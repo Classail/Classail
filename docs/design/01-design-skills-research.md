@@ -6,18 +6,21 @@ Ngày khảo sát: 03/11/2026. Mục tiêu: chọn bộ công cụ để tái c�
 
 Bộ công cụ đề xuất (theo thứ tự ưu tiên):
 
-| #   | Công cụ                                                          | Vai trò trong quy trình                                                                              | Trạng thái trong repo                                  |
-| --- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| 1   | **Figma plugin chính thức cho Claude Code** (bộ skill `figma-*`) | Đọc design hiện tại, dựng token/component library và màn hình trực tiếp trong Figma, design-to-code. | Có sẵn khi cài plugin; cần kết nối Figma MCP (xem §5). |
-| 2   | **`frontend-design`** (Anthropic, chính thức)                    | Định hướng thẩm mỹ, chống "AI slop", quy trình plan → review → build → critique khi code UI.         | Đã vendor vào `.claude/skills/frontend-design/`.       |
-| 3   | **`ui-ux-pro-max`** (nextlevelbuilder)                           | Sinh design system (palette, font pairing, style) có lý do; 119 quy tắc UX; hướng dẫn theo stack.    | Cài qua CLI theo máy (xem §4).                         |
-| 4   | **`web-design-guidelines`** (Vercel)                             | Audit code UI theo hơn 100 quy tắc accessibility/UX; bám sát NFR-05 của BRD.                         | Cài qua `npx skills add` (xem §4).                     |
-| 5   | **DESIGN.md** (chuẩn do Google Stitch khởi xướng)                | Một file ở gốc repo mô tả design system để mọi agent (Claude, Cursor, Codex) sinh UI nhất quán.      | Sẽ tạo ở bước 1 của quy trình (§3).                    |
-| 6   | `impeccable` (pbakaus), `taste-skill` (Leonxlnx)                 | Tùy chọn: lệnh `/critique`, `/audit`, `/polish`; hợp landing/marketing hơn là app nghiệp vụ.         | Không bắt buộc.                                        |
+| #   | Công cụ                                                          | Vai trò trong quy trình                                                                                           | Trạng thái trong repo                              |
+| --- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 1   | **Figma plugin chính thức cho Claude Code** (bộ skill `figma-*`) | Dựng token/component library có variant và màn hình trực tiếp trong Figma, design-to-code.                        | Đã cài; cần đăng nhập qua `/mcp` (xem §5).         |
+| 2   | **`frontend-design`** (Anthropic, chính thức)                    | Định hướng thẩm mỹ, chống "AI slop", quy trình plan → review → build → critique khi code UI.                      | Đã vendor vào `.claude/skills/frontend-design/`.   |
+| 3   | **`ui-ux-pro-max`** (nextlevelbuilder)                           | Sinh design system (palette, font pairing, style) có lý do; 119 quy tắc UX; hướng dẫn theo stack.                 | Cài qua CLI theo máy (xem §4).                     |
+| 4   | **`web-design-guidelines`** (Vercel)                             | Audit code UI theo hơn 100 quy tắc accessibility/UX; bám sát NFR-05 của BRD.                                      | Cài qua `npx skills add` (xem §4).                 |
+| 5   | **DESIGN.md** (chuẩn do Google Stitch khởi xướng)                | Một file ở gốc repo mô tả design system để mọi agent (Claude, Cursor, Codex) sinh UI nhất quán.                   | Sẽ tạo ở bước 1 của quy trình (§3).                |
+| 6   | `impeccable` (pbakaus)                                           | Pass cuối: `/impeccable critique`, `audit`, `harden`, `onboard` (empty state), `document` (sinh DESIGN.md).       | Tùy chọn, cài qua `npx impeccable install` (§4.6). |
+| 7   | Bridge `figma-ui-mcp` (TranHoaiHung)                             | Đọc/ghi Figma không cần seat Dev Mode; đã dùng để audit file DEMO. Có `setupDesignTokens`, component, screenshot. | Đang kết nối trong phiên này (§4.8).               |
+
+Cập nhật 03/11/2026 (phiên trên máy, Claude desktop): đã **kết nối được Figma** qua bridge `figma-ui-mcp` (§4.8) và đọc toàn bộ file DEMO; kết quả đối chiếu ở tài liệu 03. Plugin Figma chính thức (`figma@claude-plugins-official`) vẫn cần đăng nhập qua `/mcp` trước khi dùng bộ skill `figma-*`.
 
 Hai ràng buộc quan trọng khi khảo sát:
 
-- Phiên làm việc này **chưa kết nối được Figma** (connector Figma ở trạng thái chưa kết nối, và MCP của plugin bị proxy chặn), nên chưa quan sát được design hiện tại. Kế hoạch ở tài liệu 02 được xây từ BRD, không từ file Figma.
+- Có **hai đường ghi vào Figma** với vai trò khác nhau: bridge `figma-ui-mcp` (nhanh, không cần seat Dev Mode, API riêng) và plugin chính thức (Plugin API đầy đủ, có skill `figma-generate-library`, `figma-generate-design`). Nhóm nên chọn một đường cho foundations để tránh hai kiểu token khác nhau trong cùng file; khuyến nghị ở §3 bước 2.
 - Phần lớn skill bên thứ ba chỉ là file `SKILL.md` + dữ liệu; giá trị nằm ở quy trình chúng ép agent tuân theo, không phải "phép màu". Nhóm vẫn phải chốt brief và review.
 
 ## 2. Tiêu chí đánh giá
@@ -127,10 +130,23 @@ python3 .claude/skills/ui-ux-pro-max/scripts/search.py "live timer countdown loc
 - DESIGN.md là file Markdown ở gốc repo mô tả design system cho agent, do Google Stitch khởi xướng và được cộng đồng chuẩn hóa. `VoltAgent/awesome-design-md` tập hợp hơn 50 DESIGN.md trích từ sản phẩm thật (Stripe, Linear, Vercel...) để tham khảo cấu trúc.
 - Với Aquora: viết DESIGN.md riêng (không chép của thương hiệu khác, phù hợp CON-04 của BRD về không sao chép giao diện sản phẩm tham khảo).
 
-### 4.6 Tùy chọn: `impeccable`, `taste-skill`
+### 4.6 Tùy chọn: `impeccable`, `taste-skill`, `audit-ui`, `figma-suite`
 
-- `impeccable` (pbakaus, Apache-2.0): bộ lệnh `/critique`, `/audit`, `/polish`, `/bolder`, `/quieter`... hữu ích cho pass cuối trước khi giao. Số lệnh khác nhau giữa các bản (17–23).
-- `taste-skill` (Leonxlnx): mạnh ở landing/editorial, tự ghi là **ngoài phạm vi** với dashboard, bảng dày và luồng nhiều bước. Aquora chủ yếu là luồng nhiều bước nên không ưu tiên.
+Đã đọc trực tiếp README của ba repo đầu (03/11/2026):
+
+- `impeccable` (pbakaus, Apache-2.0, hơn 2.600 commit): gọi dạng `/impeccable <lệnh> <đích>`. Nhóm lệnh: _Steer_ (`bolder`, `quieter`, `distill`, `colorize`, `typeset`, `layout`, `animate`, `delight`), _Review_ (`critique` chấm điểm UX, `audit` accessibility/performance/theming/responsive), _Finish_ (`polish`, `harden` lỗi/i18n/overflow, `clarify` copy, `adapt` thiết bị, `onboard` empty state & first-run), _Plan_ (`shape`, `init` viết `PRODUCT.md`, `document` viết `DESIGN.md`, `extract` gom pattern vào design system). Kèm bộ dò "slop" 62 quy tắc chạy offline. README nói rõ mạnh nhất trên giao diện đã có và có màn hình app. Cài: `npx impeccable install` ở gốc repo rồi `/impeccable init`; hoặc `/plugin marketplace add pbakaus/impeccable`. Phù hợp Aquora cho pass cuối từng lát cắt và để `harden`/`onboard` các trạng thái rỗng/lỗi.
+- `taste-skill` (Leonxlnx, MIT): từ v2.1 có đường riêng cho dashboard/app (`inspect.mjs --app`), tự kiểm tra trong trình duyệt ở 3 bề ngang; mỗi lần build 30–45 phút và "vài trăm nghìn token", cần Node 22 + Chrome. Vẫn thiên về landing và ảnh từ kho mở; với Aquora chỉ cân nhắc cho trang vào (C-01) nếu muốn, không dùng cho luồng nghiệp vụ.
+- `awesome-design-md` (VoltAgent, MIT, 84 ví dụ): cấu trúc DESIGN.md chuẩn 9 mục: Visual Theme & Atmosphere · Color Palette & Roles · Typography Rules · Component Stylings · Layout Principles · Depth & Elevation · Do's and Don'ts · Responsive Behavior · Agent Prompt Guide. `DESIGN.md` nháp của Aquora đi theo khung này (gộp Component vào tài liệu 02 §7).
+- `audit-ui` (mblode, `npx -y skills add mblode/agent-skills --skill audit-ui`): pass QA có hệ thống, thay thế được cho `impeccable audit` nếu không muốn cài cả bộ.
+- `figma-suite` (robukh): bộ skill cộng đồng quét library Figma để sinh quy tắc dự án, có `build-library` và `sync --to-figma`; chạy trên MCP chính thức. Chưa đọc trực tiếp; chỉ cân nhắc khi đã có file v2 ổn định.
+
+### 4.8 Bridge `figma-ui-mcp` (đang kết nối trong phiên này)
+
+- Nguồn: `figma-ui-mcp` (TranHoaiHung; có bản fork tiếng Việt kiettt8-product cùng tên tool), dự án độc lập, không thuộc Figma hay Anthropic. Cài: `claude mcp add --scope user figma-ui-mcp -- npx figma-ui-mcp`, rồi import `plugin.zip` vào **Figma Desktop** (Plugins → Development → Import plugin from manifest) và chạy plugin; bridge mở HTTP ở `localhost:38451`, không cần API key hay seat Dev Mode.
+- Tool: `figma_status` (kiểm tra kết nối, tên file, trang hiện tại), `figma_read` (get_page_nodes, get_design, scan_design, get_variables, get_styles, get_local_components, screenshot, export…), `figma_write` (JS trong sandbox riêng: `setupDesignTokens`, `applyVariable`, `createComponent`, `instantiate`, `loadIcon`, batch), `figma_docs` (quy tắc bắt buộc đọc trước khi ghi), `figma_rules` (sinh rule sheet từ file).
+- Điểm mạnh: đọc được ngay mọi trang, chụp màn hình trả thẳng về Claude, ép token-first/component-first (cấm hex cứng, cấm emoji làm icon). Đã dùng để audit file DEMO (tài liệu 03).
+- Hạn chế gặp phải: `screenshot` chỉ chụp node trên trang đang mở trong Figma; `get_variables`/`get_styles` trả về hàng trăm KB với file có rác import; mỗi lần `figma_write` là sandbox mới (phải khai báo lại biến); tự sinh frame `🎨 Design Library` ở toạ độ âm; quy ước đặt tên của bridge (kebab-case `btn/primary`) khác quy ước Figma thường dùng, nhóm cần thống nhất trước.
+- Khuyến nghị: dùng bridge cho **đọc, audit, chụp và sửa nhỏ**; dùng plugin chính thức (`figma-generate-library`) cho **foundations và component set có variant**, vì bridge chưa thấy API tạo component set/variant property. Nếu nhóm không có seat phù hợp thì bridge vẫn dựng được toàn bộ bằng component rời + variable, chấp nhận thiếu variant.
 
 ### 4.7 Bảng so sánh
 
@@ -167,7 +183,7 @@ npx skills add pbakaus/impeccable
 
 Sau khi cài plugin Figma, gõ `/mcp` trong Claude Code để đăng nhập Figma; `/plugin` phải hiện Figma plugin Enabled và Figma MCP Connected.
 
-### 5.2 Trên Claude Code web (cloud session như phiên này)
+### 5.2 Trên Claude Code web (cloud session)
 
 - Kết nối connector Figma tại claude.ai → Settings → Connectors (`https://claude.ai/customize/connectors`), rồi **mở phiên mới** (connector chỉ được đọc lúc phiên bắt đầu).
 - Trong cài đặt môi trường cloud (menu môi trường ở thanh tiêu đề phiên → Edit → Network access), thêm `mcp.figma.com` vào Allowed domains (giữ tick "Allow package managers"). Phiên này bị proxy trả 403 khi plugin Figma mở tunnel tới MCP của Figma.
@@ -183,7 +199,8 @@ Repo đã có `.agents/skills` và `.github/skills` (do Nx sinh) và nay có `.c
 - **Thời gian sinh**: một màn hình phức tạp bằng `figma-generate-design` có thể mất tới ~10 phút; nên dựng foundations và component trước, màn hình chỉ lắp ghép.
 - **Drift**: ba nguồn (Figma, DESIGN.md, code) dễ lệch; quy ước "Figma trước, DESIGN.md kế, code sau" ở bước 5.
 - **Số liệu phổ biến** (stars, lượt cài) của các skill lệch nhau nhiều giữa các trang tổng hợp; không dùng để quyết định.
-- Phiên này không fetch được trang web ngoài danh sách cho phép, nên phần mô tả `impeccable`, `taste-skill`, `awesome-design-md` dựa trên kết quả tìm kiếm, chưa đọc trực tiếp repo. `frontend-design`, `web-design-guidelines`, `ui-ux-pro-max` và bộ `figma-*` đã đọc trực tiếp nội dung SKILL.md.
+- `frontend-design`, `web-design-guidelines`, `ui-ux-pro-max`, bộ `figma-*`, README của `impeccable`, `taste-skill`, `awesome-design-md` và tài liệu `figma_docs` của bridge đã đọc trực tiếp. `figma-suite`, `audit-ui` mới đọc qua trang tổng hợp.
+- Cảnh báo từ cộng đồng về `figma-generate-library`: một thử nghiệm (03/2026) ghi nhận skill **thay thế toàn bộ trang** của file đang mở; chỉ chạy trên file v2 mới, không chạy trên file DEMO.
 
 ## 7. Nguồn
 
@@ -193,5 +210,7 @@ Repo đã có `.agents/skills` và `.github/skills` (do Nx sinh) và nay có `.c
 - Anthropic: [anthropics/skills](https://github.com/anthropics/skills) (frontend-design, đọc trực tiếp).
 - nextlevelbuilder: [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (đọc trực tiếp README.vi.md và SKILL.md).
 - Vercel: [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) (web-design-guidelines, đọc trực tiếp).
-- pbakaus: [impeccable](https://github.com/pbakaus/impeccable); Leonxlnx: [taste-skill](https://github.com/Leonxlnx/taste-skill); VoltAgent: [awesome-design-md](https://github.com/VoltAgent/awesome-design-md).
+- pbakaus: [impeccable](https://github.com/pbakaus/impeccable); Leonxlnx: [taste-skill](https://github.com/Leonxlnx/taste-skill); VoltAgent: [awesome-design-md](https://github.com/VoltAgent/awesome-design-md) (đọc trực tiếp 03/11/2026).
+- Bridge: [figma-ui-mcp trên npm](https://socket.dev/npm/package/figma-ui-mcp), [mô tả trên Glama](https://glama.ai/mcp/servers/kiettt8-product/figma-ui-mcp); tài liệu `figma_docs` đọc trực tiếp từ bridge.
+- Khác: [robukh/figma-suite](https://github.com/robukh/figma-suite), [audit-ui (mblode)](https://claudemarketplaces.com/skills/mblode/agent-skills/audit-ui), [thử nghiệm figma-generate-library (Classmethod, 03/2026)](https://dev.classmethod.jp/articles/claude-code-use-figma-design-system-auto-generate/), [Figma to Storybook skill (Pixelmatters)](https://www.pixelmatters.com/insights/figma-to-storybook-claude-skill).
 - Tổng hợp cộng đồng: [Best Claude Code skills for UI design (Subframe)](https://www.subframe.com/tips/best-claude-code-skills-for-ui-design), [Top design skills (Composio)](https://composio.dev/content/top-design-skills), [Top Claude skills for UI/UX engineers (Snyk)](https://snyk.io/articles/top-claude-skills-ui-ux-engineers/), [Claude Code frontend design skills (Chase AI)](https://www.chaseai.io/blog/claude-code-frontend-design-skills), [Skill Arena: frontend-design](https://happycapy.ai/skill-arena/frontend-design), [DESIGN.md guide (Better Stack)](https://betterstack.com/community/guides/ai/design-md-ai/), [Figma MCP + Claude Code workflow (Skillselion)](https://skillselion.com/guides/figma-mcp-design-to-code-workflow).

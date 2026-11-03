@@ -1,6 +1,6 @@
 # Aquora
 
-Intelligent Assessment Platform (IAP) — nền tảng tạo và tổ chức quiz: quiz trực tiếp có timer/leaderboard và bài tự làm theo lớp. Đặc tả nghiệp vụ ở [docs/brd](docs/brd/IAP_BRD_MVP_v0.3.md).
+Intelligent Assessment Platform (IAP) — nền tảng tạo và tổ chức quiz: quiz trực tiếp có timer/leaderboard và bài tự làm theo lớp. Đặc tả nghiệp vụ ở [docs/brd](docs/brd/IAP_BRD_MVP_v0.4.md).
 
 ## Cấu trúc
 
