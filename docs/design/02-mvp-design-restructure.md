@@ -1,8 +1,20 @@
 # Kế hoạch tái cấu trúc design cho MVP
 
-Tài liệu này là "khung xương" cho design v2 của Aquora, xây từ BRD v0.3 (`docs/brd/IAP_BRD_MVP_v0.3.md`). Mục đích: trước khi vẽ lại bất kỳ màn hình nào, nhóm thống nhất kiến trúc thông tin, danh sách màn hình, trạng thái bắt buộc và foundations. Mỗi màn hình đều trỏ về mã yêu cầu (BR/RB/NFR) để truy ngược được, đúng tinh thần BRD §4.3.
+Tài liệu này là "khung xương" cho design v2 của Aquora, xây từ BRD v0.3, cập nhật theo v0.4 (`docs/brd/IAP_BRD_MVP_v0.4.md`). Mục đích: trước khi vẽ lại bất kỳ màn hình nào, nhóm thống nhất kiến trúc thông tin, danh sách màn hình, trạng thái bắt buộc và foundations. Mỗi màn hình đều trỏ về mã yêu cầu (BR/RB/NFR) để truy ngược được, đúng tinh thần BRD §4.3.
 
-Lưu ý: tài liệu viết khi chưa xem được file Figma hiện tại (xem tài liệu 01, §5). Khi kết nối được Figma, bước đầu tiên là đối chiếu file cũ với bản đồ màn hình ở §4 để biết cái gì giữ, cái gì bỏ.
+Đã đối chiếu với file Figma hiện tại (DEMO) ở tài liệu 03: file cũ là đặc tả lại Wayground, khoảng 14/34 màn hình có bố cục tham khảo được, không có foundations/component dùng lại được, và luồng live vi phạm RB-16/RB-28. Kết luận: dựng file **Aquora · Design v2** theo tài liệu này; bản nháp foundations đã ghi ở `DESIGN.md` gốc repo (§6 dưới đây chỉ còn là tóm tắt).
+
+## 0. Thay đổi mô hình tài khoản (03/11/2026, quyết định của chủ dự án)
+
+Khác với BRD v0.3 (Q04: chọn vai trò khi đăng ký; §5.2: quản trị tổ chức ngoài phạm vi), luồng chốt là:
+
+- Mọi người **đăng ký tài khoản bình thường**, không chọn vai trò. Một tài khoản dùng cho mọi lớp và tổ chức.
+- **Admin** là người đại diện trường/tổ chức đăng ký gói **Enterprise** (A-01). Admin mời thành viên vào Organization và gán vai trò (Giảng viên / Người học / Quản trị) khi mời (A-02, A-03).
+- **TH1** email đã có tài khoản: nhận email mời hoặc thông báo trong app, chấp nhận hoặc từ chối (I-01).
+- **TH2** email chưa có tài khoản: tổ chức tạo tài khoản, người dùng kích hoạt (đặt tên, mật khẩu) rồi chấp nhận hay từ chối lời mời (I-02 → I-01).
+- Khách live vẫn vào bằng PIN không cần tài khoản (không đổi).
+
+Hệ quả: C-02 bỏ bước chọn vai trò; thêm lane "08 Tổ chức" với A-01 → A-03 và I-01 → I-02. **Không có ràng buộc tổ chức**: mọi tài khoản đều soạn quiz, tổ chức live, giao bài và làm bài; vai trò trong tổ chức chỉ phân nhóm thành viên. Đã ghi vào BRD v0.4 (§2.4, BR-12, BR-ORG-01..04, RB-31..34, DR-11/12, Q04, Q09).
 
 ## 1. Nguyên tắc thiết kế rút từ BRD
 
@@ -67,7 +79,7 @@ Ký hiệu trạng thái bắt buộc: **R** rỗng, **L** đang tải, **E** l�
 | ID   | Màn hình              | Nội dung chính                                                   | Trạng thái | Căn cứ           |
 | ---- | --------------------- | ---------------------------------------------------------------- | ---------- | ---------------- |
 | C-01 | Trang vào             | Ô PIN 6 số rất lớn, nút "Vào phòng"; phụ: Đăng nhập, Đăng ký.    | E          | RB-06, BR-GST-01 |
-| C-02 | Đăng ký               | Email, mật khẩu, tên hiển thị, chọn vai trò Giáo viên/Người học. | E          | Q04, USER_ROLES  |
+| C-02 | Đăng ký               | Email, mật khẩu, tên hiển thị. Không chọn vai trò (xem §0).      | E          | §0               |
 | C-03 | Xác minh email        | Trạng thái chờ xác minh, gửi lại.                                | E          | BR-TEA-01        |
 | C-04 | Đăng nhập             | Email/mật khẩu; quay về đúng đường dẫn sau đăng nhập (returnTo). | E          | BR-LRN-02        |
 | C-05 | Quên/đặt lại mật khẩu |                                                                  | E          | BR-TEA-01        |
@@ -104,6 +116,16 @@ Ký hiệu trạng thái bắt buộc: **R** rỗng, **L** đang tải, **E** l�
 | S-08 | Xung đột nhiều thiết bị | Thông báo "Bài đã được cập nhật ở thiết bị khác" + tải lại, không ghi đè im lặng.                               | –          | §7.3                    |
 | S-09 | Lịch sử                 | Các bài và live lớp đã tham gia.                                                                                | R L        | BR-LRN-07               |
 
+### 4.3b Tổ chức (Enterprise) và lời mời
+
+| ID   | Màn hình                  | Nội dung chính                                                                                                          | Trạng thái | Căn cứ |
+| ---- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------- | ------ |
+| A-01 | Đăng ký tổ chức           | Tên trường/tổ chức, tên miền email (tuỳ chọn), email người đại diện (tài khoản đang đăng nhập), gói Enterprise.         | E          | §0     |
+| A-02 | Thành viên tổ chức        | Bảng tên, email, vai trò, trạng thái (Đã tham gia / Chờ chấp nhận / Chưa kích hoạt / Đã từ chối), gửi lại, đổi vai trò. | R L E      | §0     |
+| A-03 | Mời thành viên            | Dán email, chọn vai trò; xem trước: email đã có tài khoản (TH1) hay chưa (TH2) trước khi gửi.                           | E          | §0     |
+| I-01 | Lời mời vào tổ chức (TH1) | Tên tổ chức, người mời, vai trò, hạn; Chấp nhận / Từ chối; trạng thái đã chấp nhận.                                     | E K        | §0     |
+| I-02 | Kích hoạt tài khoản (TH2) | Email cố định, đặt tên hiển thị và mật khẩu; sau đó sang I-01. Trạng thái liên kết hết hạn.                             | E          | §0     |
+
 ### 4.4 Khách tham gia live (dùng chung cho live lớp sau đăng nhập)
 
 | ID   | Màn hình                     | Nội dung chính                                                                                         | Trạng thái | Căn cứ              |
@@ -131,7 +153,7 @@ Mọi màn hình có dữ liệu từ máy chủ phải thiết kế ít nhất:
 
 ## 6. Foundations đề xuất (cần chốt ở bước 1 của quy trình)
 
-Các giá trị dưới đây là điểm xuất phát để chạy `ui-ux-pro-max --design-system` và review bằng `frontend-design`; không phải quyết định cuối.
+Bản nháp đầy đủ (hex theo vai trò, thang chữ, bố cục từng bề mặt, nhãn trạng thái, giọng văn) nằm ở `DESIGN.md` gốc repo, trạng thái v0 chưa chốt. Các gạch đầu dòng dưới đây là tóm tắt nguyên tắc; khi hai nơi lệch nhau thì `DESIGN.md` thắng.
 
 - **Màu theo vai trò, không theo hex.** Token semantic tối thiểu: `bg/surface/surface-raised`, `text/text-muted`, `border`, `primary` (hành động chính), `accent` (live/timer), `success/warning/danger/info` (trạng thái), `choice-a/b/c/d` (4 lựa chọn; phải phân biệt được bằng ký tự A–D và hình, không chỉ màu). Tương phản chữ ≥ 4.5:1. Chuẩn bị mode sáng; mode tối để sau MVP.
 - **Chữ:** một họ sans cho UI (hỗ trợ tiếng Việt đầy đủ, ví dụ Be Vietnam Pro, Inter, hoặc Source Sans 3) và tùy chọn một họ display cho PIN/timer/số điểm. Thang: 12/14/16/18/20/24/32/48/72 (PIN và timer dùng 48–72). Body 16px, line-height 1.5, dòng < 80 ký tự.
@@ -167,7 +189,7 @@ Kết quả chốt ghi vào `DESIGN.md` ở gốc repo và vào Figma variables 
 7. `06 Flow · Lớp & Báo cáo` – T-09 → T-12, S-01, S-02, S-09.
 8. `07 Auth & Lỗi` – C-01 → C-06.
 9. `08 Prototype` – luồng click cho buổi thử KPI-04/05.
-10. `99 Archive` – frame từ file cũ còn giữ để tham chiếu.
+10. `99 Archive` – link tới file DEMO và các frame được đánh dấu "Giữ/Sửa" ở tài liệu 03 §3, dán lại để tham chiếu.
 
 Quy ước đặt tên frame: `<ID> <Tên> / <trạng thái> / <breakpoint>`, ví dụ `G-03 Trả lời / locked / 360`.
 
