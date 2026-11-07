@@ -102,4 +102,4 @@ Phần này mô tả cách repo được bảo vệ. Hướng dẫn từng bư�
 - Ruleset `main-quality`: bắt buộc PR, CI job `main` phải xanh, nhánh phải cập nhật với `main`, cấm force-push và xoá `main`.
 - `.github/CODEOWNERS`: owner là reviewer mặc định cho mọi file.
 - Chỉ bật Squash merge; tự động xoá nhánh sau khi merge.
-- Hiện trạng (07/11/2026): hai ruleset trên đang bật từ 05/11. `main` còn thêm branch protection kiểu cũ (1 approval, review của Code Owners) chồng lên, cần xoá để chỉ còn rulesets; chi tiết và lệnh xoá ở `docs/github-setup.md`.
+- Hiện trạng (07/11/2026): hai ruleset trên đang bật từ 05/11; `main` chỉ được bảo vệ bằng rulesets, không dùng branch protection kiểu cũ (`docs/github-setup.md`).

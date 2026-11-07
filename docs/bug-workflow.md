@@ -163,7 +163,7 @@ Sau đó xem **Audit log** của rule, rồi đóng Bug thử vừa tạo.
 
 ### 7.5 GitHub
 
-- **Bảo vệ nhánh `main`:** theo `docs/github-setup.md` (ruleset `main-owner-merge`, `main-quality`; chỉ owner merge, CI `main` xanh, squash merge). Cách cũ: Settings → Branches → Add rule cho `main`. Bật: bắt buộc qua PR với 1 approval, bắt buộc job `CI / main` xanh, bắt buộc review từ Code Owners. Không bật "Do not allow bypassing", vì CODEOWNERS chỉ có `@namdin05` nên PR của chính chủ dự án chạm file khoá không ai khác duyệt được. Không đặt `notify-jira` làm check bắt buộc (job này bị bỏ qua trên PR). Repo private cần GitHub Pro (miễn phí với GitHub Student Developer Pack) mới bật được.
+- **Bảo vệ nhánh `main`:** dùng hai ruleset theo `docs/github-setup.md` (`main-owner-merge`, `main-quality`: chỉ owner merge, CI `main` xanh, nhánh theo kịp `main`, squash merge), không dùng branch protection kiểu cũ. Chỉ đặt job `main` làm check bắt buộc, không đặt `notify-jira` (job này bị bỏ qua trên PR). Repo private cần GitHub Pro (miễn phí với GitHub Student Developer Pack) mới bật được.
 - **GitHub Issues:** repo đã có `.github/ISSUE_TEMPLATE/config.yml` chuyển người báo lỗi sang Jira. Muốn chắc chắn thì tắt hẳn Issues ở Settings → General → Features.
 - **Template PR** ở `.github/pull_request_template.md`.
 
