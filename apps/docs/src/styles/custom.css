@@ -1,0 +1,79 @@
+/* Màu và chữ lấy từ DESIGN.md (bg, surface, border, text, primary, live). */
+:root {
+  --sl-font: 'Be Vietnam Pro', system-ui, sans-serif;
+  --aq-live: #e4572e;
+}
+
+/* Mode tối */
+:root {
+  --sl-color-accent-low: #0b3134;
+  --sl-color-accent: #2fa3a8;
+  --sl-color-accent-high: #bfe6e5;
+  --sl-color-white: #f2f7f6;
+  --sl-color-gray-1: #d5ddda;
+  --sl-color-gray-2: #b4c2bf;
+  --sl-color-gray-3: #8a9c9f;
+  --sl-color-gray-4: #56696e;
+  --sl-color-gray-5: #2b3f44;
+  --sl-color-gray-6: #18303a;
+  --sl-color-black: #10262b;
+}
+
+/* Mode sáng */
+:root[data-theme='light'] {
+  --sl-color-accent-low: #cfe7e6;
+  --sl-color-accent: #0b6e73;
+  --sl-color-accent-high: #063f42;
+  --sl-color-white: #15262b;
+  --sl-color-gray-1: #15262b;
+  --sl-color-gray-2: #2b3f44;
+  --sl-color-gray-3: #56696e;
+  --sl-color-gray-4: #8a9c9f;
+  --sl-color-gray-5: #d5ddda;
+  --sl-color-gray-6: #eef2f1;
+  --sl-color-gray-7: #f7f9f8;
+  --sl-color-black: #ffffff;
+}
+
+/* Landing */
+.hero .tagline {
+  max-width: 40rem;
+}
+.aq-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 999px;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-2);
+}
+.aq-pill::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--aq-live);
+}
+.aq-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+.aq-stats > div {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 12px;
+  padding: 1rem;
+}
+.aq-stats strong {
+  display: block;
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--sl-color-accent);
+}
+.aq-stats span {
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-3);
+}

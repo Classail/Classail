@@ -61,3 +61,8 @@ vite.config.*.timestamp*
 # Next.js
 .next
 out
+
+# docs site: nội dung sinh từ docs/ bởi apps/docs/scripts/sync-docs.mjs
+apps/docs/src/content/docs/*
+!apps/docs/src/content/docs/index.mdx
+apps/docs/.astro

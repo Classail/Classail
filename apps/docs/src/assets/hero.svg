@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" width="480" height="400" role="img" aria-label="Minh hoạ màn hình host của phiên live: PIN, timer và bốn lựa chọn A, B, C, D">
+  <rect x="8" y="8" width="464" height="384" rx="12" fill="#10262B"/>
+  <text x="36" y="52" fill="#8A9C9F" font-family="Be Vietnam Pro, sans-serif" font-size="13" font-weight="600">PIN</text>
+  <text x="36" y="86" fill="#F2F7F6" font-family="Be Vietnam Pro, sans-serif" font-size="34" font-weight="800" letter-spacing="2">482 913</text>
+  <circle cx="404" cy="68" r="34" fill="none" stroke="#2B3F44" stroke-width="7"/>
+  <circle cx="404" cy="68" r="34" fill="none" stroke="#E4572E" stroke-width="7" stroke-linecap="round" stroke-dasharray="214" stroke-dashoffset="72" transform="rotate(-90 404 68)"/>
+  <text x="404" y="77" fill="#F2F7F6" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-size="24" font-weight="800">14</text>
+  <text x="36" y="140" fill="#8A9C9F" font-family="Be Vietnam Pro, sans-serif" font-size="13">Câu 3 / 10 · 18/24 đã trả lời</text>
+  <text x="36" y="172" fill="#F2F7F6" font-family="Be Vietnam Pro, sans-serif" font-size="20" font-weight="700">Thủ đô của Việt Nam là?</text>
+  <g font-family="Be Vietnam Pro, sans-serif" font-size="15" font-weight="500" fill="#F2F7F6">
+    <rect x="36" y="200" width="196" height="76" rx="12" fill="#2C5F9E"/>
+    <circle cx="64" cy="238" r="10" fill="#F2F7F6"/>
+    <text x="86" y="243">A  Huế</text>
+    <rect x="248" y="200" width="196" height="76" rx="12" fill="#9A3F57"/>
+    <rect x="266" y="228" width="20" height="20" fill="#F2F7F6"/>
+    <text x="298" y="243">B  Hà Nội</text>
+    <rect x="36" y="290" width="196" height="76" rx="12" fill="#8A6A00"/>
+    <path d="M64 318 L75 338 L53 338 Z" fill="#F2F7F6"/>
+    <text x="86" y="333">C  Đà Nẵng</text>
+    <rect x="248" y="290" width="196" height="76" rx="12" fill="#2E7D5B"/>
+    <path d="M276 316 L288 328 L276 340 L264 328 Z" fill="#F2F7F6"/>
+    <text x="298" y="333">D  Cần Thơ</text>
+  </g>
+</svg>

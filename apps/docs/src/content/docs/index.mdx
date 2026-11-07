@@ -1,0 +1,119 @@
+---
+title: Aquora
+description: Tài liệu dự án Aquora — nền tảng tạo và tổ chức quiz cho lớp học.
+template: splash
+editUrl: false
+hero:
+  title: Tạo quiz một lần, dùng cho cả lớp học trực tiếp lẫn bài tự làm.
+  tagline: Aquora (Intelligent Assessment Platform) giúp giáo viên soạn quiz, tổ chức phiên live có PIN, timer và leaderboard, hoặc giao bài cho lớp rồi theo dõi ai đã làm. Đây là toàn bộ tài liệu của dự án.
+  image:
+    file: ../../assets/hero.svg
+    alt: Minh hoạ màn hình host của phiên live với PIN, timer và bốn lựa chọn A–D
+  actions:
+    - text: Đọc BRD
+      link: /Aquora/brd/iap-brd-mvp-v0-5/
+      icon: right-arrow
+    - text: Kiến trúc hệ thống
+      link: /Aquora/architecture/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<span class="aq-pill">MVP · đang phát triển</span>
+
+<div class="aq-stats">
+  <div>
+    <strong>2</strong>
+    <span>chế độ: live và bài tự làm</span>
+  </div>
+  <div>
+    <strong>3</strong>
+    <span>bề mặt: Teacher, Learner, Guest</span>
+  </div>
+  <div>
+    <strong>12</strong>
+    <span>nhóm yêu cầu nghiệp vụ (BR)</span>
+  </div>
+  <div>
+    <strong>79</strong>
+    <span>endpoint REST trong backend NestJS</span>
+  </div>
+</div>
+
+## Sản phẩm làm gì
+
+<CardGrid>
+  <Card title="Quiz trực tiếp" icon="rocket">
+    Giáo viên mở phòng, chia sẻ PIN. Khách nhập tên hoặc thành viên lớp đăng
+    nhập để vào. Mỗi câu có timer, giáo viên chuyển câu, leaderboard hiện khi
+    kết thúc.
+  </Card>
+  <Card title="Bài tự làm" icon="pencil">
+    Giao cho một lớp hoặc mở link. Người học lưu tiến độ, tiếp tục trên thiết bị
+    khác, nộp một lần; giáo viên đóng bài và công bố.
+  </Card>
+  <Card title="Lớp và báo cáo" icon="list-format">
+    Quản lý danh sách lớp, biết ai chưa làm, xem kết quả cá nhân và tỷ lệ đúng
+    từng câu.
+  </Card>
+  <Card title="Tổ chức (Enterprise)" icon="seti:folder">
+    Trường hoặc đơn vị đăng ký tổ chức; quản trị viên mời thành viên qua email
+    và gán vai trò.
+  </Card>
+</CardGrid>
+
+## Tài liệu
+
+<CardGrid>
+  <LinkCard
+    title="Yêu cầu nghiệp vụ (BRD)"
+    description="Phạm vi MVP, yêu cầu BR, quy tắc RB, dữ liệu DR, NFR và tiêu chí nghiệm thu."
+    href="/Aquora/brd/iap-brd-mvp-v0-5/"
+  />
+  <LinkCard
+    title="Đặc tả phần mềm (SRS)"
+    description="Yêu cầu chức năng chi tiết, use case, API và ràng buộc kỹ thuật."
+    href="/Aquora/srs/"
+  />
+  <LinkCard
+    title="Danh mục tính năng"
+    description="Tính năng theo người dùng, truy ngược về mã yêu cầu trong BRD."
+    href="/Aquora/features/"
+  />
+  <LinkCard
+    title="Kiến trúc"
+    description="Monorepo Nx, frontend Next.js, backend NestJS, Supabase, realtime Socket.IO."
+    href="/Aquora/architecture/"
+  />
+  <LinkCard
+    title="Backend"
+    description="Quy ước REST, danh sách endpoint và cách kết nối Supabase."
+    href="/Aquora/backend/rest-api/"
+  />
+  <LinkCard
+    title="Design pattern"
+    description="Quy ước tổ chức module, xử lý lỗi, contracts và các pattern dùng trong code."
+    href="/Aquora/patterns/"
+  />
+  <LinkCard
+    title="Quyết định kiến trúc (ADR)"
+    description="Mỗi quyết định có đánh đổi quan trọng được ghi một bản."
+    href="/Aquora/adr/"
+  />
+  <LinkCard
+    title="Design"
+    description="DESIGN.md foundations, bản dựng Design v2 trên canvas Claude Design và hướng dẫn AI sinh màn hình."
+    href="/Aquora/design/"
+  />
+  <LinkCard
+    title="Quy trình"
+    description="Git workflow, xử lý lỗi với Jira và GitHub, chạy dự án bằng Docker."
+    href="/Aquora/process/bug-workflow/"
+  />
+  <LinkCard
+    title="Bắt đầu phát triển"
+    description="Cài đặt, chạy API và các lệnh Nx thường dùng."
+    href="/Aquora/getting-started/"
+  />
+</CardGrid>

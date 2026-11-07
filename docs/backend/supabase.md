@@ -104,7 +104,7 @@ pnpm nx run api:db-seed
 ```
 
 - `db-migrate` áp dụng mọi migration lên database của `DIRECT_URL`. Migration đầu tiên tạo bảng nghiệp vụ, bật RLS cho mọi bảng, và tạo trigger: khi Supabase Auth có người dùng mới (`auth.users`), tự thêm một dòng `public.accounts` cùng `id`.
-- `db-seed` thêm dữ liệu mẫu HCMUS giống bản demo (tổ chức, tài khoản Nguyễn Thu Hà, Lê Quang Vinh, Trần Minh, quiz công khai). Tài khoản mẫu được tạo qua Supabase Admin API nên đăng nhập được bằng mật khẩu `Aquora@2026` (đặt trong `apps/api/prisma/seed.ts`; chỉ dùng cho database dev). Chưa điền `SUPABASE_URL` và `SUPABASE_SECRET_KEY` thì seed chỉ chèn bảng `accounts`, không đăng nhập được.
+- `db-seed` thêm dữ liệu mẫu HCMUS giống bản demo (tổ chức, tài khoản Nguyễn Thu Hà, Lê Quang Vinh, Trần Minh, quiz công khai). Tài khoản mẫu được tạo qua Supabase Admin API nên đăng nhập được bằng mật khẩu đặt trong `apps/api/prisma/seed.ts` (chỉ dùng cho database dev; tài liệu này đăng công khai nên không ghi lại mật khẩu). Chưa điền `SUPABASE_URL` và `SUPABASE_SECRET_KEY` thì seed chỉ chèn bảng `accounts`, không đăng nhập được.
 - Chạy trong Docker thì thêm tiền tố `docker compose run --rm workspace`, ví dụ `docker compose run --rm workspace pnpm nx run api:db-migrate`.
 
 Trigger trong migration đầu tiên (để hiểu, không cần chạy tay):

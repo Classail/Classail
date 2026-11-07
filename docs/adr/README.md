@@ -1,0 +1,37 @@
+# Architecture Decision Records
+
+Mỗi quyết định kỹ thuật có đánh đổi quan trọng được ghi một file `NNNN-tieu-de.md` trong thư mục này. ADR đã chấp nhận không sửa nội dung; khi đổi ý thì viết ADR mới và đánh dấu ADR cũ là _Bị thay thế bởi NNNN_.
+
+## Danh sách
+
+| ADR                                    | Quyết định                                                         | Trạng thái |
+| -------------------------------------- | ------------------------------------------------------------------ | ---------- |
+| [0001](0001-stack-do-an.md)            | Stack đồ án: NestJS làm framework chính, Next.js, monorepo Nx      | Đã chốt    |
+| [0002](0002-kien-truc-backend.md)      | Kiến trúc NestJS, Next.js và design pattern; Prisma, Supabase Auth | Đã chốt    |
+| [0003](0003-realtime-live.md)          | Realtime cho live: Socket.IO chỉ báo hiệu, dữ liệu lấy qua REST    | Đã chốt    |
+| [0004](0004-docs-site-github-pages.md) | Site tài liệu Astro Starlight trên GitHub Pages                    | Đã chốt    |
+
+## Mẫu
+
+```md
+# NNNN. Tiêu đề quyết định
+
+- Trạng thái: Đề xuất | Chấp nhận | Bị thay thế bởi NNNN
+- Ngày: DD/MM/YYYY
+
+## Bối cảnh
+
+Vấn đề cần quyết định và các ràng buộc.
+
+## Quyết định
+
+Chọn gì.
+
+## Hệ quả
+
+Được gì, mất gì, việc phải làm tiếp.
+
+## Phương án đã cân nhắc
+
+Các lựa chọn khác và vì sao không chọn.
+```
