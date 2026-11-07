@@ -1,5 +1,8 @@
-# Chủ dự án duyệt mọi thay đổi cấu trúc backend, schema, hợp đồng API và tài liệu kiến trúc (ADR-0002 mục 5).
-# Có hiệu lực khi nhánh main bật "Require review from Code Owners" trong Settings → Branches.
+# Owner mặc định cho toàn bộ repo — tự động được request review trên mọi PR.
+* @namdin05
+
+# Các vùng khoá cấu trúc (ADR-0002 mục 5): thay đổi cấu trúc backend, schema, hợp đồng API, tài liệu kiến trúc
+# và cấu hình GitHub luôn cần chủ dự án duyệt. Dòng `*` ở trên đã bao gồm; giữ danh sách để biết vùng nào bị khoá.
 /apps/api/structure.json @namdin05
 /apps/api/scripts/ @namdin05
 /apps/api/prisma/ @namdin05
