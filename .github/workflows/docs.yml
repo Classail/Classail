@@ -1,0 +1,65 @@
+name: Docs
+
+# Build site tài liệu (apps/docs) từ docs/ và DESIGN.md, deploy lên GitHub Pages khi main thay đổi.
+# PR chỉ build để kiểm tra (gồm quét secret), không deploy.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'DESIGN.md'
+      - 'README.md'
+      - 'apps/docs/**'
+      - '.github/workflows/docs.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'DESIGN.md'
+      - 'README.md'
+      - 'apps/docs/**'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      # sync docs → astro build → quét secret trong dist/ (fail nếu có)
+      - run: pnpm nx run @aquora/docs:build --skip-nx-cache
+
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: apps/docs/dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,41 @@
+{
+  "name": "@aquora/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync": "node scripts/sync-docs.mjs",
+    "dev": "node scripts/sync-docs.mjs && astro dev",
+    "build": "node scripts/sync-docs.mjs && astro build && node scripts/check-secrets.mjs",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.42.9",
+    "@fontsource/be-vietnam-pro": "^5.3.0",
+    "astro": "7.3.8",
+    "astro-mermaid": "2.2.0",
+    "mermaid": "12.3.0"
+  },
+  "nx": {
+    "targets": {
+      "build": {
+        "inputs": [
+          "default",
+          "{workspaceRoot}/docs/**/*",
+          "{workspaceRoot}/DESIGN.md",
+          "{workspaceRoot}/README.md"
+        ],
+        "outputs": [
+          "{projectRoot}/dist"
+        ],
+        "cache": true
+      },
+      "dev": {
+        "continuous": true
+      },
+      "preview": {
+        "continuous": true
+      }
+    }
+  }
+}

@@ -11,3 +11,7 @@ docs/brd
 # Sinh tự động
 apps/web/next-env.d.ts
 apps/api/src/generated
+apps/docs/src/content/docs/*
+!apps/docs/src/content/docs/index.mdx
+apps/docs/.astro
+apps/docs/dist
