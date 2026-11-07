@@ -4,13 +4,18 @@ Repo: `namdin05/Aquora` (private, tài khoản cá nhân). Quy ước làm việ
 
 ## Hiện trạng (07/11/2026)
 
-`main` đang được bảo vệ bằng **branch protection kiểu cũ** (bật bằng API): bắt buộc PR, 1 approval, review của Code Owners, CI `main` xanh; admin bỏ qua được. Cách này chưa chặn collaborator bấm merge và buộc mỗi PR của owner phải bỏ qua bằng quyền admin. Khi tạo hai ruleset ở dưới, **xoá branch protection kiểu cũ** để không chồng quy tắc:
+Đã làm xong phần setup ở dưới:
+
+- Hai ruleset `main-owner-merge` và `main-quality` **đang bật từ 05/11/2026**, cấu hình đúng như `.github/rulesets/*.json`.
+- Repo chỉ cho squash merge (tiêu đề là tiêu đề PR), tự xoá nhánh sau khi merge, không bật auto-merge.
+
+Ngoài ra `main` còn **branch protection kiểu cũ** (bật bằng API ngày 07/11/2026): bắt buộc 1 approval, review của Code Owners, CI `main` xanh; admin bỏ qua được. Lớp này chồng lên ruleset `main-quality` (vốn để 0 approval vì không tự duyệt PR của mình được), nên PR của owner chỉ merge được bằng quyền admin (`gh pr merge <số> --squash --admin`). Owner xoá lớp này để chỉ còn rulesets:
 
 ```bash
 gh api -X DELETE repos/namdin05/Aquora/branches/main/protection
 ```
 
-Tài khoản `namdin05` đã bật được branch protection cho repo private, nên rulesets cũng dùng được.
+Lưu ý khi merge: `main-quality` bắt nhánh phải cập nhật theo `main` (Require branches to be up to date) và không ai bỏ qua được, kể cả admin. PR bị tụt sau `main` thì cập nhật nhánh (nút **Update branch** hoặc merge `main` vào nhánh), chờ CI `main` xanh lại rồi mới merge.
 
 ## Ý tưởng
 
