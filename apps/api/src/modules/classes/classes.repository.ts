@@ -1,0 +1,101 @@
+import type {
+  Account,
+  ClassMember,
+  Classroom,
+  Organization,
+} from '../../generated/prisma/client';
+
+/** Một dòng ở trang Lớp học (T-11): kèm số người học đang trong lớp (removedAt null). */
+export type ClassListItem = Classroom & { _count: { members: number } };
+
+/** Lớp kèm tên tổ chức và số người học đang trong lớp (T-12). */
+export type ClassroomWithStats = ClassListItem & {
+  org: Pick<Organization, 'name'>;
+};
+
+/** Một người học trong danh sách lớp, kèm tên và email lấy từ tài khoản. */
+export type ClassMemberWithAccount = ClassMember & {
+  account: Pick<Account, 'name' | 'email'>;
+};
+
+/** Một lớp của người học (S-11), kèm tên giáo viên và tên tổ chức. */
+export type MyClassItem = ClassMember & {
+  classroom: Classroom & {
+    owner: Pick<Account, 'name'>;
+    org: Pick<Organization, 'name'>;
+    /** Số thành viên chưa bị loại (removedAt null). */
+    _count: { members: number };
+  };
+};
+
+export interface ClassListFilter {
+  ownerId: string;
+  orgId: string;
+  /** Bỏ trống: mọi lớp; true: chỉ lớp lưu trữ; false: chỉ lớp đang dùng. */
+  archived?: boolean;
+  q?: string;
+  skip: number;
+  take: number;
+  orderBy: Partial<Record<'createdAt' | 'name', 'asc' | 'desc'>>;
+}
+
+export interface NewClassroom {
+  orgId: string;
+  ownerId: string;
+  name: string;
+  code: string;
+}
+
+/** Token để Nest tiêm cài đặt (ClassesPrismaRepository) vào service. */
+export const CLASSES_REPOSITORY = Symbol('CLASSES_REPOSITORY');
+
+/**
+ * Truy cập dữ liệu lớp và thành viên lớp. Service chỉ biết interface này; test thay bằng đối tượng giả.
+ * Repository không quyết định nghiệp vụ (quyền, lưu trữ, mã hết hiệu lực) — việc đó ở service và policy.
+ */
+export interface ClassesRepository {
+  /** Lớp của một giáo viên trong một tổ chức, lọc archived theo archivedAt, tìm `q` theo tên lớp. */
+  listByOwner(
+    filter: ClassListFilter,
+  ): Promise<{ items: ClassListItem[]; total: number }>;
+
+  /** Lớp theo id kèm tên tổ chức và số người học đang trong lớp. */
+  findById(id: string): Promise<ClassroomWithStats | null>;
+
+  /** Lớp đang dùng mã `code` (đã chuẩn hoá chữ hoa); mã cũ sau khi đổi không còn tìm thấy (RB-21). */
+  findByCode(code: string): Promise<Classroom | null>;
+
+  /** Mã đã có lớp nào dùng chưa, để sinh mã không trùng. */
+  codeExists(code: string): Promise<boolean>;
+
+  /** Tạo lớp với mã đã sinh. */
+  create(data: NewClassroom): Promise<ClassroomWithStats>;
+
+  /** Đổi tên lớp. */
+  rename(id: string, name: string): Promise<ClassroomWithStats>;
+
+  /** Ghi archivedAt; lớp và lịch sử hoạt động giữ nguyên. */
+  archive(id: string, at: Date): Promise<ClassroomWithStats>;
+
+  /** Ghi đè mã; mã cũ hết hiệu lực ngay (RB-21). */
+  setCode(id: string, code: string): Promise<void>;
+
+  /** Người học đang trong lớp (removedAt null), sắp theo tên. */
+  listMembers(classId: string): Promise<ClassMemberWithAccount[]>;
+
+  /** Dòng thành viên của một tài khoản trong lớp, kể cả đã bị loại (removedAt khác null). */
+  findMember(classId: string, accountId: string): Promise<ClassMember | null>;
+
+  /** Thêm người học, hoặc đưa người đã bị loại vào lại (removedAt null, joinedAt = at); không tạo dòng trùng. */
+  upsertMember(classId: string, accountId: string, at: Date): Promise<void>;
+
+  /** Ghi removedAt, không xoá dòng, để giữ lịch sử (RB-23). */
+  markMemberRemoved(
+    classId: string,
+    accountId: string,
+    at: Date,
+  ): Promise<void>;
+
+  /** Lớp tài khoản đang là thành viên (removedAt null), kèm giáo viên và tổ chức, mới vào trước. */
+  listByMember(accountId: string): Promise<MyClassItem[]>;
+}

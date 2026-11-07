@@ -1,0 +1,133 @@
+# Tổ chức, thành viên, lời mời, kích hoạt (E9, SCRUM-96).
+# Chạy "loginAdmin" (Lê Quang Vinh, quản trị HCMUS) và "loginInvitee" (Trần Minh, có lời mời chờ) trước.
+# Cẩn thận: database dùng chung cả nhóm; đổi vai trò, loại thành viên là thay đổi thật. Chạy lại db-seed để khôi phục dữ liệu mẫu.
+
+@adminEmail = vinh.lq@hcmus.edu.vn
+@inviteeEmail = minh.tran@hcmus.edu.vn
+@adminToken = {{loginAdmin.response.body.$.access_token}}
+@inviteeToken = {{loginInvitee.response.body.$.access_token}}
+@orgId = 0a000000-0000-4000-8000-000000000001
+@learnerMemberId = {{learners.response.body.$.data[0].id}}
+@invitationId = {{myInvites.response.body.$[0].memberId}}
+# Token kích hoạt (TH2) nằm trong liên kết của email mời; khi dev, email được in ra log của API.
+@activationToken = dan-token-trong-email-kich-hoat
+
+### Đăng nhập tài khoản quản trị
+# @name loginAdmin
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Đăng nhập người được mời
+# @name loginInvitee
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{inviteeEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Đăng ký tổ chức mới; người tạo thành quản trị (A-01; BR-ORG-01). Tài khoản đã dạy hoặc học thì bị chặn (RB-44)
+POST {{baseUrl}}/organizations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Khoa Công nghệ Thông tin, Trường ĐH Khoa học Tự nhiên",
+  "domain": "fit.hcmus.edu.vn"
+}
+
+### Thông tin tổ chức (A-02)
+GET {{baseUrl}}/organizations/{{orgId}}
+Authorization: Bearer {{adminToken}}
+
+### Sửa tên, tên miền; gửi "domain": null để bỏ tên miền
+PATCH {{baseUrl}}/organizations/{{orgId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM"
+}
+
+### Thành viên và lời mời: lọc role (ADMIN, TEACHER, LEARNER), status (JOINED, PENDING, INACTIVE, DECLINED), q (BR-ORG-03)
+GET {{baseUrl}}/organizations/{{orgId}}/members?status=JOINED&page=1&pageSize=20
+Authorization: Bearer {{adminToken}}
+
+### Chỉ Người học, để lấy id thành viên cho hai request sau
+# @name learners
+GET {{baseUrl}}/organizations/{{orgId}}/members?role=LEARNER&page=1&pageSize=20
+Authorization: Bearer {{adminToken}}
+
+### Đổi vai trò, chỉ giữa TEACHER và LEARNER (RB-44)
+PATCH {{baseUrl}}/organizations/{{orgId}}/members/{{learnerMemberId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "role": "TEACHER"
+}
+
+### Loại khỏi tổ chức, không xoá dữ liệu của họ (204; RB-34)
+DELETE {{baseUrl}}/organizations/{{orgId}}/members/{{learnerMemberId}}
+Authorization: Bearer {{adminToken}}
+
+### Xem trước từng email: TH1 (đã có tài khoản), TH2 (chưa có), SKIP, BUSY, ADMIN, INVALID (A-03)
+POST {{baseUrl}}/organizations/{{orgId}}/invitations/preview
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "emails": ["khoa.lt@hcmus.edu.vn", "trang.lt@hcmus.edu.vn", "khong-hop-le"],
+  "role": "LEARNER"
+}
+
+### Gửi lời mời cho nhiều email, trả kết quả từng email (RB-32)
+POST {{baseUrl}}/organizations/{{orgId}}/invitations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "emails": ["khoa.lt@hcmus.edu.vn"],
+  "role": "LEARNER"
+}
+
+### Gửi lại hoặc mời lại (memberId của lời mời PENDING hoặc hết hạn)
+POST {{baseUrl}}/organizations/{{orgId}}/members/{{learnerMemberId}}/resend-invitation
+Authorization: Bearer {{adminToken}}
+
+### Người được mời: lời mời đang chờ (lấy memberId cho các request sau)
+# @name myInvites
+GET {{baseUrl}}/me/invitations
+Authorization: Bearer {{inviteeToken}}
+
+### Chi tiết lời mời (I-01)
+GET {{baseUrl}}/invitations/{{invitationId}}
+Authorization: Bearer {{inviteeToken}}
+
+### Chấp nhận lời mời (RB-33, RB-44)
+POST {{baseUrl}}/invitations/{{invitationId}}/accept
+Authorization: Bearer {{inviteeToken}}
+
+### Từ chối lời mời (RB-33)
+POST {{baseUrl}}/invitations/{{invitationId}}/decline
+Authorization: Bearer {{inviteeToken}}
+
+### Kiểm tra liên kết kích hoạt còn hạn (không cần đăng nhập; I-02)
+GET {{baseUrl}}/activations/{{activationToken}}
+
+### Kích hoạt tài khoản: đặt tên và mật khẩu từ 8 ký tự (không cần đăng nhập)
+POST {{baseUrl}}/activations/{{activationToken}}
+Content-Type: application/json
+
+{
+  "name": "Lê Tuấn Khoa",
+  "password": "matkhau-thu-123"
+}

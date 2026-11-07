@@ -16,5 +16,7 @@ module.exports = {
     '^.+\\.[tj]s$': ['@swc/jest', swcJestConfig],
   },
   moduleFileExtensions: ['ts', 'js', 'html'],
+  // Import kèm đuôi .js (Prisma Client, @aquora/contracts) trỏ tới tệp .ts.
+  moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
   coverageDirectory: 'test-output/jest/coverage',
 };

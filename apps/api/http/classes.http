@@ -1,0 +1,92 @@
+# Lớp học và danh sách lớp (E4, SCRUM-92).
+# Chạy "loginTeacher" (Nguyễn Thu Hà, chủ lớp CSC10004 · Nhóm 2) và "loginLearner" (Hoàng Lan Chi, người học trong lớp) trước.
+# Cẩn thận: database dùng chung cả nhóm. Các request sửa, lưu trữ, đổi mã dùng lớp mới tạo ở "createClass".
+
+@teacherEmail = ha.nt@hcmus.edu.vn
+@learnerEmail = chi.hl@hcmus.edu.vn
+@teacherToken = {{loginTeacher.response.body.$.access_token}}
+@learnerToken = {{loginLearner.response.body.$.access_token}}
+# Lớp mẫu của Thu Hà
+@classId = 0d000000-0000-4000-8000-000000000001
+@classCode = K7M2QX
+@newClassId = {{createClass.response.body.$.id}}
+@memberAccountId = {{members.response.body.$[0].accountId}}
+
+### Đăng nhập giảng viên
+# @name loginTeacher
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{teacherEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Đăng nhập người học
+# @name loginLearner
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{learnerEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Lớp của tôi (giảng viên): archived, q tìm theo tên, sort (createdAt, name), mặc định -createdAt
+GET {{baseUrl}}/classes?archived=false&sort=-createdAt&page=1&pageSize=20
+Authorization: Bearer {{teacherToken}}
+
+### Tạo lớp trong tổ chức đang làm việc; cần vai trò Giảng viên (RB-46)
+# @name createClass
+POST {{baseUrl}}/classes
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "name": "CSC10004 · Nhóm 3 (thử)"
+}
+
+### Chi tiết lớp mẫu
+GET {{baseUrl}}/classes/{{classId}}
+Authorization: Bearer {{teacherToken}}
+
+### Đổi tên lớp
+PATCH {{baseUrl}}/classes/{{newClassId}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "name": "CSC10004 · Nhóm 3"
+}
+
+### Đổi mã vào lớp; mã cũ không nhận người mới (RB-21)
+POST {{baseUrl}}/classes/{{newClassId}}/rotate-code
+Authorization: Bearer {{teacherToken}}
+
+### Lưu trữ lớp: chặn thành viên và hoạt động mới, giữ lịch sử (RB-24)
+POST {{baseUrl}}/classes/{{newClassId}}/archive
+Authorization: Bearer {{teacherToken}}
+
+### Thành viên lớp mẫu (mảng, không phân trang)
+# @name members
+GET {{baseUrl}}/classes/{{classId}}/members
+Authorization: Bearer {{teacherToken}}
+
+### Loại thành viên khỏi lớp (204). Xoá thật trên lớp mẫu; chạy lại db-seed để thêm lại
+DELETE {{baseUrl}}/classes/{{classId}}/members/{{memberAccountId}}
+Authorization: Bearer {{teacherToken}}
+
+### Người học vào lớp bằng mã; vào lặp trả 200 kèm alreadyMember (S-02)
+POST {{baseUrl}}/class-enrollments
+Authorization: Bearer {{learnerToken}}
+Content-Type: application/json
+
+{
+  "code": "{{classCode}}"
+}
+
+### Lớp của tôi (người học)
+GET {{baseUrl}}/me/classes
+Authorization: Bearer {{learnerToken}}

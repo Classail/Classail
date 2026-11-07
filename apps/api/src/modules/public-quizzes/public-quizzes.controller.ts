@@ -1,0 +1,84 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type {
+  Paginated,
+  PracticeAnswerResponse,
+  PublicQuizDetail,
+  PublicQuizSummary,
+} from '@aquora/contracts';
+import type { AuthUser } from '../../common/auth/auth-user';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { Public } from '../../common/auth/public.decorator';
+import { PracticeAnswerDto, PublicQuizQueryDto } from './public-quizzes.dto';
+import { PublicQuizzesService } from './public-quizzes.service';
+
+/**
+ * Controller chỉ khai báo route, nhận DTO đã kiểm tra, lấy người dùng (nếu có) và gọi đúng một hàm service.
+ * Mọi route mở (@Public): khách không token vẫn gọi được. Endpoint: docs/backend/rest-api.md, mục Public quizzes.
+ */
+@ApiTags('public-quizzes')
+@Controller('public-quizzes')
+export class PublicQuizzesController {
+  constructor(private readonly publicQuizzes: PublicQuizzesService) {}
+
+  @Public()
+  @Get()
+  @ApiOperation({
+    summary:
+      'Danh sách quiz công khai, mặc định nhiều lượt chơi trước (C-01, P-01, BR-GST-06)',
+  })
+  list(
+    @Query() query: PublicQuizQueryDto,
+  ): Promise<Paginated<PublicQuizSummary>> {
+    return this.publicQuizzes.list(query);
+  }
+
+  @Public()
+  @Get(':quizId')
+  @ApiOperation({
+    summary: 'Thông tin và câu hỏi để tự chơi, không có đáp án (P-02, RB-45)',
+  })
+  get(
+    @Param('quizId', ParseUUIDPipe) quizId: string,
+  ): Promise<PublicQuizDetail> {
+    return this.publicQuizzes.get(quizId);
+  }
+
+  @Public()
+  @Post(':quizId/practice-answers')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Gửi một câu, máy chủ trả đúng hay sai và đáp án câu đó (P-02, RB-45)',
+  })
+  answerPractice(
+    @CurrentUser() user: AuthUser | undefined,
+    @Param('quizId', ParseUUIDPipe) quizId: string,
+    @Body() dto: PracticeAnswerDto,
+  ): Promise<PracticeAnswerResponse> {
+    return this.publicQuizzes.answerPractice(user, quizId, dto);
+  }
+
+  @Public()
+  @Post(':quizId/plays')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Ghi một lượt chơi xong, chỉ tăng plays (P-02, RB-45)',
+  })
+  recordPlay(
+    @CurrentUser() user: AuthUser | undefined,
+    @Param('quizId', ParseUUIDPipe) quizId: string,
+  ): Promise<void> {
+    return this.publicQuizzes.recordPlay(user, quizId);
+  }
+}

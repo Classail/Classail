@@ -1,0 +1,405 @@
+'use client';
+
+import { useEffect } from 'react';
+import { Clock, Dices } from 'lucide-react';
+import {
+  ACCESSORIES,
+  ANIMALS,
+  COLORS,
+  Avatar,
+  Ic,
+  randomAvatar,
+  type AvatarConfig,
+} from '../../ui';
+import { useStore } from '../../mock/store';
+import { fmtClock } from '../../mock/live';
+
+/** Phiên live theo id (cập nhật theo store, kể cả khi tab khác ghi). */
+export function useLiveSession(sid?: string) {
+  return useStore((s) => s.lives.find((l) => l.id === sid));
+}
+
+/**
+ * Nhịp mô phỏng: chạy ở mọi trang live (host hoặc người tham gia), mỗi 500ms. `tickLive` idempotent
+ * nên nhiều tab cùng chạy không sao. Timer luôn tính từ mốc thời gian nên refresh không đặt lại (RB-26).
+ */
+export function useLiveTicker(sid?: string) {
+  const tick = useStore((s) => s.tickLive);
+  useEffect(() => {
+    if (!sid) return;
+    tick(sid);
+    const t = setInterval(() => tick(sid), 500);
+    return () => clearInterval(t);
+  }, [sid, tick]);
+}
+
+const pidKey = (sid: string) => `aq-pid-${sid}`;
+export function getPid(sid?: string): string | null {
+  if (!sid) return null;
+  try {
+    return localStorage.getItem(pidKey(sid));
+  } catch {
+    return null;
+  }
+}
+export function setPid(sid: string, pid: string) {
+  try {
+    localStorage.setItem(pidKey(sid), pid);
+  } catch {
+    /* bỏ qua: trình duyệt chặn lưu trữ */
+  }
+}
+export function clearPid(sid: string) {
+  try {
+    localStorage.removeItem(pidKey(sid));
+  } catch {
+    /* bỏ qua */
+  }
+}
+
+/** Đồng hồ mm:ss cạnh icon; màu `live` khi chạy, xám khi dừng; nhịp nhẹ 5 giây cuối. */
+export function TimerLabel({
+  ms,
+  active = true,
+  className = '',
+}: {
+  ms: number;
+  active?: boolean;
+  className?: string;
+}) {
+  const last = active && ms > 0 && ms <= 5000;
+  return (
+    <span
+      className={`num md ${last ? 'timer-pulse' : ''} ${className}`}
+      aria-label={`Còn ${Math.ceil(ms / 1000)} giây`}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
+        color: active ? 'var(--live)' : 'var(--muted-foreground)',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      <Ic i={Clock} size={18} />
+      {fmtClock(ms)}
+    </span>
+  );
+}
+
+/** Huy hiệu tròn lớn cho màn thông báo giữa trang (G-04, G-06, G-07, S-10). */
+export function BigIcon({
+  icon,
+  tone = 'muted',
+}: {
+  icon: React.ComponentProps<typeof Ic>['i'];
+  tone?: 'muted' | 'primary' | 'success' | 'warning';
+}) {
+  const bg = {
+    muted: 'var(--surface-raised)',
+    primary: 'var(--c-primary)',
+    success: 'var(--success-bg)',
+    warning: 'var(--warning-bg)',
+  }[tone];
+  const border = tone === 'muted' ? 'none' : '3px solid var(--ink)';
+  return (
+    <span
+      style={{
+        width: 64,
+        height: 64,
+        borderRadius: 999,
+        background: bg,
+        border,
+        color: tone === 'muted' ? 'var(--muted-foreground)' : 'var(--ink)',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Ic i={icon} size={30} />
+    </span>
+  );
+}
+
+export function CenterMessage({
+  icon,
+  tone,
+  title,
+  children,
+  visual,
+}: {
+  icon?: React.ComponentProps<typeof Ic>['i'];
+  tone?: 'muted' | 'primary' | 'success' | 'warning';
+  title: string;
+  children?: React.ReactNode;
+  visual?: React.ReactNode;
+}) {
+  return (
+    <div
+      style={{
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        textAlign: 'center',
+        padding: '24px 0',
+      }}
+    >
+      {visual ?? (icon && <BigIcon icon={icon} tone={tone} />)}
+      <h1 className="h3">{title}</h1>
+      {children && (
+        <p className="muted" style={{ maxWidth: 420 }}>
+          {children}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Khung "Bạn là …" với các dòng nhãn bên trái, giá trị bên phải. */
+export function InfoCard({
+  rows,
+}: {
+  rows: { label: string; value: React.ReactNode }[];
+}) {
+  return (
+    <div
+      className="card"
+      style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}
+    >
+      {rows.map((r) => (
+        <div
+          key={r.label}
+          style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}
+        >
+          <span className="sm muted">{r.label}</span>
+          <span
+            className="md"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              textAlign: 'right',
+            }}
+          >
+            {r.value}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export const colorName = (hex: string) =>
+  COLORS.find((c) => c.hex === hex)?.label ?? '';
+export const animalName = (id: AvatarConfig['skin']) =>
+  ANIMALS.find((a) => a.id === id)?.label ?? '';
+export const accessoryName = (id: AvatarConfig['accessory']) =>
+  ACCESSORIES.find((a) => a.id === id)?.label ?? '';
+
+/**
+ * Chọn nhân vật (BR-GST-05, RB-35): con vật, màu lông, phụ kiện hoặc ngẫu nhiên, xem trước ngay.
+ * Mỗi lựa chọn có tên chữ và aria; hoạt ảnh nhún tắt khi `prefers-reduced-motion` (CSS toàn cục).
+ */
+export function AvatarPicker({
+  value,
+  onChange,
+}: {
+  value: AvatarConfig;
+  onChange: (v: AvatarConfig) => void;
+}) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="stage">
+        <div
+          style={{
+            position: 'relative',
+            width: 104,
+            flex: 'none',
+            display: 'flex',
+            justifyContent: 'center',
+            paddingBottom: 6,
+          }}
+        >
+          <Avatar {...value} size={96} bounce />
+          <span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              left: '50%',
+              width: 72,
+              height: 10,
+              marginLeft: -36,
+              borderRadius: '50%',
+              background: 'rgba(43,35,64,.18)',
+            }}
+          />
+        </div>
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+          }}
+        >
+          <span className="cap muted">Nhân vật của bạn</span>
+          <span className="h3">
+            {animalName(value.skin)} {colorName(value.color).toLowerCase()}
+          </span>
+          <span className="sm muted" style={{ marginBottom: 8 }}>
+            {accessoryName(value.accessory)}
+          </span>
+          <button
+            type="button"
+            className="btn btn-purple btn-sm"
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => onChange(randomAvatar(value))}
+          >
+            <Ic i={Dices} size={16} stroke={2.75} />
+            Ngẫu nhiên
+          </button>
+        </div>
+      </div>
+
+      <Group label="Con vật" value={animalName(value.skin)}>
+        <div
+          role="radiogroup"
+          aria-label="Con vật"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(5,minmax(0,1fr))',
+            gap: 8,
+            paddingBottom: 4,
+          }}
+        >
+          {ANIMALS.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              role="radio"
+              aria-checked={value.skin === a.id}
+              aria-label={a.label}
+              className={`pick ${value.skin === a.id ? 'pick-on' : ''}`}
+              style={{ height: 76 }}
+              onClick={() => onChange({ ...value, skin: a.id })}
+            >
+              <Avatar
+                skin={a.id}
+                color={value.color}
+                accessory="none"
+                size={44}
+                crop="head"
+              />
+              <span>{a.label}</span>
+            </button>
+          ))}
+        </div>
+      </Group>
+
+      <Group label="Màu lông" value={colorName(value.color)}>
+        <div
+          role="radiogroup"
+          aria-label="Màu lông"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            padding: '2px 6px 6px',
+          }}
+        >
+          {COLORS.map((c) => (
+            <button
+              key={c.hex}
+              type="button"
+              role="radio"
+              aria-checked={value.color === c.hex}
+              aria-label={c.label}
+              className={`sw ${value.color === c.hex ? 'sw-on' : ''}`}
+              style={{ background: c.hex }}
+              onClick={() => onChange({ ...value, color: c.hex })}
+            >
+              {value.color === c.hex && (
+                <svg
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#2B2340"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              )}
+            </button>
+          ))}
+        </div>
+      </Group>
+
+      <Group label="Phụ kiện" value={accessoryName(value.accessory)}>
+        <div
+          role="radiogroup"
+          aria-label="Phụ kiện"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(6,minmax(0,1fr))',
+            gap: 8,
+            paddingBottom: 4,
+          }}
+        >
+          {ACCESSORIES.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              role="radio"
+              aria-checked={value.accessory === a.id}
+              aria-label={a.label}
+              className={`pick ${value.accessory === a.id ? 'pick-on' : ''}`}
+              style={{ height: 60 }}
+              onClick={() => onChange({ ...value, accessory: a.id })}
+            >
+              <Avatar
+                skin={value.skin}
+                color={value.color}
+                accessory={a.id}
+                size={44}
+                crop="head"
+              />
+            </button>
+          ))}
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function Group({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+        }}
+      >
+        <span className="label">{label}</span>
+        <span className="cap muted">{value}</span>
+      </div>
+      {children}
+    </div>
+  );
+}

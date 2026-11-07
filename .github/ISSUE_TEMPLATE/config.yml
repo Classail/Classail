@@ -1,0 +1,6 @@
+# Nhóm theo dõi lỗi và công việc trên Jira, không dùng GitHub Issues (docs/bug-workflow.md).
+blank_issues_enabled: false
+contact_links:
+  - name: Báo lỗi hoặc đề xuất trên Jira (dự án SCRUM)
+    url: https://project-datn.atlassian.net/jira/software/projects/SCRUM/boards/1
+    about: Tạo Bug trên Jira theo mẫu ở docs/bug-workflow.md mục 3.

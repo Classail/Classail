@@ -1,0 +1,118 @@
+# Quiz trực tiếp (E6, SCRUM-94). Realtime chỉ báo hiệu qua Socket.IO; mọi thao tác đi qua REST (ADR-0003).
+# Thứ tự: "login" (host), "createLive", phía khách "lookupRoom", "join", rồi host "start", khách trả lời, host chuyển câu, kết thúc.
+# Khách không đăng nhập: gửi header X-Participant-Token nhận được khi vào phòng.
+
+@email = ha.nt@hcmus.edu.vn
+@hostToken = {{login.response.body.$.access_token}}
+# Quiz "Cây AVL và cây đỏ-đen" của Thu Hà
+@quizId = 0c000000-0000-4000-8000-000000000001
+@sessionId = {{createLive.response.body.$.id}}
+@pin = {{createLive.response.body.$.pin}}
+@participantToken = {{join.response.body.$.participantToken}}
+@participantId = {{join.response.body.$.participant.id}}
+
+### Đăng nhập host (giảng viên)
+# @name login
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{seedPassword}}"
+}
+
+### Tạo phiên: kind OPEN hoặc CLASS (CLASS cần classId), advanceMode TEACHER hoặc AUTO, questionDuration 10 đến 300 giây (T-04)
+# @name createLive
+POST {{baseUrl}}/live-sessions
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{
+  "quizId": "{{quizId}}",
+  "kind": "OPEN",
+  "advanceMode": "TEACHER",
+  "questionDuration": 30
+}
+
+### Trạng thái cho màn host, kèm serverTime (T-05 đến T-07)
+GET {{baseUrl}}/live-sessions/{{sessionId}}
+Authorization: Bearer {{hostToken}}
+
+### Ẩn hoặc hiện nhân vật trên màn chiếu (RB-42)
+PATCH {{baseUrl}}/live-sessions/{{sessionId}}
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{
+  "hideAvatars": false
+}
+
+### Khách tìm phòng theo PIN (G-01)
+# @name lookupRoom
+GET {{baseUrl}}/live-rooms/{{pin}}
+
+### Khách vào phòng: tên 1 đến 16 ký tự; skin (cat, bear, fox, penguin, slime), color (mã màu), accessory (none, wizard, shades, crown, headset, bow)
+# @name join
+POST {{baseUrl}}/live-sessions/{{sessionId}}/participants
+Content-Type: application/json
+
+{
+  "name": "Minh Anh",
+  "avatar": {
+    "skin": "fox",
+    "color": "#FF9A3D",
+    "accessory": "crown"
+  }
+}
+
+### Khách: trạng thái của tôi, dùng khi nối lại (NFR-04)
+GET {{baseUrl}}/live-sessions/{{sessionId}}/participants/me
+X-Participant-Token: {{participantToken}}
+
+### Khách đổi nhân vật khi phòng còn CHỜ (RB-36)
+PATCH {{baseUrl}}/live-sessions/{{sessionId}}/participants/me
+X-Participant-Token: {{participantToken}}
+Content-Type: application/json
+
+{
+  "avatar": {
+    "skin": "penguin",
+    "color": "#4DD0F5",
+    "accessory": "headset"
+  }
+}
+
+### Host: người trong sảnh và tiến độ (mảng)
+GET {{baseUrl}}/live-sessions/{{sessionId}}/participants
+Authorization: Bearer {{hostToken}}
+
+### Host bắt đầu; cần ít nhất một người trong sảnh (RB-08)
+POST {{baseUrl}}/live-sessions/{{sessionId}}/start
+Authorization: Bearer {{hostToken}}
+
+### Khách trả lời câu 0; gửi lặp trả DUPLICATE, sau mốc hết giờ trả 409 ANSWER_LOCKED (RB-09, RB-26)
+PUT {{baseUrl}}/live-sessions/{{sessionId}}/participants/me/answers/0
+X-Participant-Token: {{participantToken}}
+Content-Type: application/json
+
+{
+  "choice": 1
+}
+
+### Host chuyển câu; fromIndex là câu đang mở trên màn host, bấm lặp không bỏ qua câu (AC-03)
+POST {{baseUrl}}/live-sessions/{{sessionId}}/next-question
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{
+  "fromIndex": 0
+}
+
+### Host kết thúc phiên (RB-05)
+POST {{baseUrl}}/live-sessions/{{sessionId}}/end
+Authorization: Bearer {{hostToken}}
+
+### Host loại người tham gia khi phòng còn CHỜ (204; RB-41). Thử ở phiên mới: sau khi bắt đầu thì không loại được
+DELETE {{baseUrl}}/live-sessions/{{sessionId}}/participants/{{participantId}}
+Authorization: Bearer {{hostToken}}

@@ -1,0 +1,174 @@
+# Quy trình xử lý lỗi
+
+Áp dụng từ 09/11/2026 cho cả nhóm. Jira (dự án `SCRUM`) là nơi duy nhất ghi lỗi. GitHub chỉ chứa code, nhánh và PR. Mọi nhánh, commit và PR đều có key Jira (ví dụ `SCRUM-123`) để Jira tự hiện nhánh, commit, PR ngay trong issue.
+
+## 1. Vòng đời của một lỗi
+
+```
+Phát hiện → Ghi Bug trên Jira → Phân loại → Sửa (nhánh fix/SCRUM-x, test tái hiện, PR) → Merge → Kiểm chứng → Đóng
+
+Trạng thái Jira:  Idea ──phân loại──▶ To Do ──bắt đầu sửa──▶ In Progress ──PR merge──▶ Testing ──đạt──▶ Done
+                                                                   ▲                         │
+                                                                   └─────── không đạt ───────┘
+```
+
+Bug mới tạo nằm ở **Idea**. Chủ dự án phân loại xong (mục 4) thì chuyển sang **To Do**.
+
+## 2. Lỗi được phát hiện ở đâu
+
+| Nguồn                                  | Ai xử lý                  | Làm gì                                                                                                           |
+| -------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| CI của PR đỏ                           | Người mở PR               | Sửa ngay trong PR đó, không tạo Bug.                                                                             |
+| CI của `main` đỏ                       | Tự động, rồi chủ dự án    | Jira tự tạo Bug nhãn `ci-main` (mục 7.3). Chủ dự án gán người sửa; không merge thêm vào `main` tới khi xanh lại. |
+| Review PR thấy lỗi ngoài phạm vi PR    | Reviewer                  | Tạo Bug riêng, không sửa lẫn vào PR đang review.                                                                 |
+| Kiểm thử theo tiêu chí nghiệm thu, e2e | thlam23 và chủ mô-đun     | Tạo Bug nhãn `qa`.                                                                                               |
+| Staging: log API, log Supabase         | Bảo Nguyễn Quốc (staging) | Lỗi 500 được ghi log với `code: INTERNAL_ERROR`. Tạo Bug nhãn `staging`.                                         |
+| Buổi thử với người dùng (SCRUM-58)     | Chủ dự án                 | Ghi lại trong buổi, sau đó tạo Bug nhãn `pilot`.                                                                 |
+
+## 3. Ghi Bug trên Jira
+
+Bấm **Create** trên [board SCRUM](https://project-datn.atlassian.net/jira/software/projects/SCRUM/boards/1).
+
+| Trường   | Cách điền                                                                                                 |
+| -------- | --------------------------------------------------------------------------------------------------------- |
+| Loại     | **Bug**.                                                                                                  |
+| Tiêu đề  | `[mô-đun] hiện tượng`, ví dụ `[live] Refresh sau mốc hết giờ vẫn gửi được đáp án`.                        |
+| Priority | Theo mức độ ở bảng bên dưới.                                                                              |
+| Parent   | Epic của mô-đun (bảng ở mục 4).                                                                           |
+| Assignee | Chủ mô-đun (bảng ở mục 4). Không rõ thì gán NamDinh.                                                      |
+| Sprint   | Sprint đang chạy nếu là S1, S2. S3, S4 để backlog.                                                        |
+| Labels   | `bug` và nguồn: `ci-main`, `qa`, `staging` hoặc `pilot`.                                                  |
+| Liên kết | **Relates** tới task tính năng gốc nếu biết. Trùng với Bug đã có thì đặt **Duplicates** rồi đóng Bug mới. |
+
+Mẫu mô tả (chép vào ô Description):
+
+```markdown
+**Môi trường:** local / Docker / staging · commit <sha> · trình duyệt <tên, phiên bản> · tài khoản mẫu <email @hcmus.edu.vn>
+
+**Bước tái hiện:**
+
+1. …
+2. …
+
+**Mong đợi:** … (mã BR, RB hoặc AC liên quan trong BRD v0.5)
+
+**Thực tế:** …
+
+**Bằng chứng:** ảnh hoặc video; request (method, URL); phản hồi `application/problem+json` (`status`, `code`, `detail`); dòng log máy chủ
+
+**Mức độ:** S1 / S2 / S3 / S4
+```
+
+Không dán token, mật khẩu hay khoá Supabase vào issue (NFR-06). Dữ liệu minh hoạ chỉ dùng dữ liệu mẫu HCMUS.
+
+### Mức độ và thời hạn sửa
+
+| Mức | Jira priority | Ví dụ                                                                                                                                  | Thời hạn (tuần MVP) |
+| --- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| S1  | Highest       | Mất dữ liệu, chấm sai điểm, lộ đáp án trước công bố (RB-16), vượt quyền (RB-19), không vào được live hay không nộp được bài, `main` đỏ | Trong ngày          |
+| S2  | High          | Một luồng chính hỏng nhưng có cách vòng; số liệu báo cáo sai                                                                           | Trong 1 ngày        |
+| S3  | Medium        | Sai thông báo lỗi, trường hợp biên, giao diện lệch                                                                                     | Nếu còn thời gian   |
+| S4  | Low           | Chính tả, căn lề                                                                                                                       | Backlog             |
+
+## 4. Phân loại và người nhận
+
+Mỗi sáng lúc 9:00 (15 phút), chủ dự án duyệt các Bug ở trạng thái Idea: xác nhận mức độ, gộp Bug trùng, chuyển sang To Do; đưa S1, S2 vào sprint đang chạy, để S3, S4 ở backlog. Gặp S1 thì báo ngay trong nhóm chat, không chờ đến sáng hôm sau.
+
+| Mô-đun, phần việc                                          | Epic                                       | Người nhận        |
+| ---------------------------------------------------------- | ------------------------------------------ | ----------------- |
+| `accounts`, `notifications`, `organizations`, phân quyền   | E2 (SCRUM-7), E9 (SCRUM-59)                | Duy Nguyễn Trường |
+| `quizzes`, `public-quizzes`, `reports` (điểm, leaderboard) | E3 (SCRUM-8), E7 (SCRUM-12)                | Hộp Nguyễn Văn    |
+| `classes`, `assignments`, seed, e2e                        | E4 (SCRUM-9), E5 (SCRUM-10), E8 (SCRUM-13) | thlam23           |
+| `live` (REST), staging                                     | E6 (SCRUM-11)                              | Bảo Nguyễn Quốc   |
+| Realtime (Socket.IO), frontend `apps/web`, chưa rõ mô-đun  | E6 (SCRUM-11), E1 (SCRUM-6)                | NamDinh           |
+
+## 5. Sửa lỗi
+
+1. Chuyển Bug sang **In Progress**.
+2. Tạo nhánh từ `main`, tên có key: `git switch -c fix/SCRUM-123-mo-ta-ngan`. Cũng có thể bấm **Create branch** trong mục Development của issue.
+3. Viết test tái hiện lỗi trước (test đỏ), rồi mới sửa (test xanh). Backend: unit test `*.spec.ts` cạnh mã, hoặc e2e trong `apps/api-e2e`. Lỗi thuần giao diện không bắt buộc có test, nhưng phải ghi cách kiểm tay trong PR.
+4. Commit theo Conventional Commits, có key: `fix(live): chặn đáp án sau mốc hết giờ khi nối lại [SCRUM-123]`.
+5. Chạy trước khi đẩy:
+
+   ```bash
+   pnpm nx affected -t lint test typecheck build
+   pnpm nx format:check
+   pnpm nx run api:check-structure
+   ```
+
+6. Mở PR vào `main`, tiêu đề có key, điền template PR. Cần một reviewer. File thuộc CODEOWNERS (schema, contracts, ADR…) cần chủ dự án duyệt.
+7. Merge khi CI xanh. Rule tự động chuyển Bug sang **Testing** (mục 7.3).
+
+Khi đã bật smart commits (mục 7.2), commit có thể ghi bình luận thẳng vào issue: `SCRUM-123 #comment đã tái hiện trên staging`. Không chuyển Done bằng commit, vì Done chỉ được đặt sau khi kiểm chứng.
+
+## 6. Kiểm chứng và đóng
+
+- Người báo lỗi (hoặc thlam23) kiểm lại theo đúng bước tái hiện, trên staging. Chưa có staging thì chạy Docker local từ `main`.
+- Đạt: chuyển **Done**, bình luận "Đã kiểm trên <môi trường>, commit <sha>".
+- Không đạt: chuyển về **In Progress**, bình luận phần còn sai.
+- Lỗi tái phát sau khi đã Done: cùng nguyên nhân thì mở lại issue cũ; khác nguyên nhân thì tạo Bug mới và đặt Relates tới issue cũ.
+
+## 7. Dựng phần nối Jira và GitHub (làm một lần)
+
+Các bước 7.1 đến 7.5 cần quyền quản trị Jira hoặc GitHub, do chủ dự án làm. Bước 7.4 có sẵn trong repo (job `notify-jira` ở `.github/workflows/ci.yml`), chỉ cần thêm secret.
+
+Hiện trạng (07/11/2026): đã có loại Bug (7.1), đã cài GitHub for Jira (7.2), hai rule A và B đã tạo và bật (7.3), nhánh `main` đã được bảo vệ (7.5). Còn lại: đặt hai secret ở 7.4.
+
+### 7.1 Thêm loại issue Bug
+
+Đã thêm ngày 07/11/2026. Đường dẫn để kiểm tra hoặc thêm loại khác: dự án SCRUM → **Space settings** (thanh bên trái, nhấn `[` nếu bị thu gọn) → **Work types** → **+ Add work type**. Bug dùng chung các trạng thái Idea, To Do, In Progress, Testing, Done với Task.
+
+### 7.2 Cài GitHub for Jira
+
+1. Jira → **Apps → Explore more apps**, tìm **GitHub for Jira** (của Atlassian, miễn phí) → **Get app**.
+2. Mở app → **Connect GitHub organization** → đăng nhập GitHub bằng tài khoản `namdin05` → cài app cho repo `Aquora` (repo private vẫn được).
+3. Chờ app đồng bộ lịch sử. Từ đó, nhánh, commit, PR có key sẽ hiện ở mục **Development** của issue.
+4. Smart commits chỉ ghi được khi email commit trùng email tài khoản Jira. Mỗi người kiểm tra `git config user.email`.
+
+### 7.3 Rule tự động trong Jira
+
+Jira → dự án SCRUM → **Project settings → Automation → Create rule**. Gói Free có **100 lượt chạy rule mỗi tháng**; hết lượt thì mọi rule dừng tới đầu tháng sau. Vì vậy chỉ dựng hai rule. Mức đã dùng xem ở **Settings → System → Automation → Usage**. Nếu sắp hết lượt, tắt rule A trước; khi đó chỉ mất phần tự chuyển trạng thái.
+
+**Rule A: PR merge → Testing** (cần làm xong 7.2)
+
+- Trigger: **Pull request merged**.
+- Condition: trạng thái của issue là To Do hoặc In Progress.
+- Action: **Transition work item** sang **Testing**; thêm bình luận `PR đã merge: {{pullRequest.url}}`.
+
+**Rule B: CI main đỏ → tạo Bug**
+
+- Trigger: **Incoming webhook**. Bấm **Save without enabling** một lần để Jira tạo URL, rồi mở lại trigger: chọn **No work items from the webhook** và bấm **Generate secret**. Jira chỉ hiện secret **một lần**; lỡ mất thì bấm **Regenerate** và cập nhật lại secret GitHub ở 7.4. Máy gọi webhook gửi secret qua header `X-Automation-Webhook-Token`.
+- Action: **Lookup work items** với JQL `project = SCRUM AND labels = ci-main AND statusCategory != Done`.
+- **If/else**, điều kiện `{{lookupIssues.size}}` bằng `0`:
+  - Đúng: **Create work item**. Loại Bug, priority Highest, nhãn `bug`, `ci-main`, assignee NamDinh. Summary: `[CI] main đỏ ở commit {{webhookData.short_sha}}`. Description: `Workflow: {{webhookData.workflow}}`, `Lần chạy: {{webhookData.run_url}}`, `Commit: {{webhookData.sha}} của {{webhookData.actor}}: {{webhookData.message}}`.
+  - Sai (đã có Bug `ci-main` đang mở): nhánh **For JQL** với cùng câu JQL → **Comment** `Lại đỏ ở {{webhookData.short_sha}}: {{webhookData.run_url}}`.
+
+### 7.4 Secret cho GitHub Actions
+
+GitHub → repo `Aquora` → **Settings → Secrets and variables → Actions → New repository secret**:
+
+- `JIRA_AUTOMATION_WEBHOOK_URL`: URL của rule B.
+- `JIRA_AUTOMATION_WEBHOOK_TOKEN`: secret của rule B.
+
+Job `notify-jira` chỉ chạy khi CI trên `main` thất bại. Nó gửi `workflow`, `run_url`, `sha`, `short_sha`, `actor` và `message` (dòng đầu của commit). Chưa có secret thì job bỏ qua, không làm CI đỏ thêm. Thử rule B mà không cần làm CI đỏ:
+
+```bash
+curl -X POST "$JIRA_AUTOMATION_WEBHOOK_URL" \
+  -H 'Content-Type: application/json' \
+  -H "X-Automation-Webhook-Token: $JIRA_AUTOMATION_WEBHOOK_TOKEN" \
+  -d '{"workflow":"CI","run_url":"https://github.com/namdin05/Aquora/actions","sha":"0000000","short_sha":"0000000","actor":"thu-nghiem","message":"thử rule B"}'
+```
+
+Sau đó xem **Audit log** của rule, rồi đóng Bug thử vừa tạo.
+
+### 7.5 GitHub
+
+- **Bảo vệ nhánh `main`:** Settings → Branches → Add rule cho `main`. Bật: bắt buộc qua PR với 1 approval, bắt buộc job `CI / main` xanh, bắt buộc review từ Code Owners. Không bật "Do not allow bypassing", vì CODEOWNERS chỉ có `@namdin05` nên PR của chính chủ dự án chạm file khoá không ai khác duyệt được. Không đặt `notify-jira` làm check bắt buộc (job này bị bỏ qua trên PR). Repo private cần GitHub Pro (miễn phí với GitHub Student Developer Pack) mới bật được.
+- **GitHub Issues:** repo đã có `.github/ISSUE_TEMPLATE/config.yml` chuyển người báo lỗi sang Jira. Muốn chắc chắn thì tắt hẳn Issues ở Settings → General → Features.
+- **Template PR** ở `.github/pull_request_template.md`.
+
+## 8. Tóm tắt cho thành viên
+
+1. Thấy lỗi thì tạo Bug trên Jira theo mẫu ở mục 3, gán chủ mô-đun.
+2. Sửa trên nhánh `fix/SCRUM-x-…`, có test tái hiện, commit và PR có key.
+3. CI xanh thì merge; người báo lỗi kiểm lại rồi chuyển Done.

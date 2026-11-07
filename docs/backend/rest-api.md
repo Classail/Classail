@@ -1,0 +1,227 @@
+# REST API của Aquora (v1)
+
+- Trạng thái: **đã chốt** (07/11/2026, cùng ADR-0002). Kiểu request/response nằm ở `libs/shared/contracts`.
+- Task Jira: SCRUM-89 (quy ước chung), SCRUM-90 đến SCRUM-96 (từng nhóm)
+- Mọi endpoint dưới đây đã có route trong controller và hiện trên Swagger tại `http://localhost:3333/api/docs`; endpoint chưa làm trả `501 NOT_IMPLEMENTED`. Thay đổi endpoint phải sửa tài liệu này và `@aquora/contracts` trong cùng PR.
+
+## 1. Quy ước chung
+
+### Địa chỉ và tên tài nguyên
+
+- Gốc: `/api/v1`. Phiên bản nằm trên URL; thay đổi phá vỡ tương thích thì mở `/api/v2`.
+- Tài nguyên là danh từ số nhiều, chữ thường, nối bằng gạch ngang: `/quizzes`, `/live-sessions`, `/class-enrollments`.
+- Lồng tối đa một cấp: `/classes/{classId}/members/{accountId}`. Sâu hơn thì đưa tài nguyên con ra gốc (`/attempts/{attemptId}`).
+- Tài nguyên của người đang đăng nhập nằm dưới `/me`: `/me/classes`, `/me/notifications`.
+- ID là UUID. JSON dùng camelCase. Thời gian theo ISO 8601 UTC, ví dụ `2026-11-07T08:00:00.000Z`.
+
+### Phương thức
+
+| Phương thức | Ý nghĩa                                                      | Thành công                                        |
+| ----------- | ------------------------------------------------------------ | ------------------------------------------------- |
+| `GET`       | Đọc, không đổi dữ liệu                                       | `200`                                             |
+| `POST`      | Tạo tài nguyên mới                                           | `201` kèm header `Location` và tài nguyên vừa tạo |
+| `PUT`       | Ghi đè toàn bộ hoặc ghi idempotent (gọi lặp ra cùng kết quả) | `200`                                             |
+| `PATCH`     | Sửa một phần                                                 | `200`                                             |
+| `DELETE`    | Xoá                                                          | `204`, không có body                              |
+
+**Chuyển trạng thái** không thuần CRUD (xuất bản, bắt đầu live, đóng bài, nộp bài, chấp nhận lời mời) dùng `POST` tới một tài nguyên điều khiển là động từ: `POST /quizzes/{id}/publish`, `POST /live-sessions/{id}/start`. Đây là ngoại lệ duy nhất cho phép động từ trên URL. Chuyển sai trạng thái trả `409`.
+
+### Danh sách, phân trang, lọc, sắp xếp
+
+- Tham số: `page` (từ 1, mặc định 1), `pageSize` (mặc định 20, tối đa 100), `sort` (tên trường, thêm `-` để giảm dần, ví dụ `sort=-updatedAt`), `q` (tìm theo chữ), lọc theo trường cụ thể (`status=PUBLISHED`).
+- Response:
+
+```json
+{
+  "data": [{ "id": "…", "title": "Cây AVL và cây đỏ-đen" }],
+  "meta": { "page": 1, "pageSize": 20, "total": 57 }
+}
+```
+
+- Một tài nguyên đơn trả thẳng đối tượng, không bọc thêm.
+
+### Xác thực
+
+- Người dùng có tài khoản: `Authorization: Bearer <access token của Supabase>`. Đăng ký, đăng nhập, xác minh email, quên và đặt lại mật khẩu do frontend gọi thẳng Supabase Auth; API không có các endpoint này.
+- Khách tham gia live: khi vào phòng nhận `participantToken`, các lời gọi sau gửi `X-Participant-Token: <token>`. Token chỉ có hiệu lực trong phiên đó.
+- Route mở (không cần đăng nhập) ghi **Mở** ở cột Quyền trong bảng mục 2.
+
+### Lỗi
+
+Mọi lỗi trả `Content-Type: application/problem+json` theo RFC 9457, có thêm `code` (mã máy đọc được) và `errors` (lỗi theo trường):
+
+```json
+{
+  "type": "https://aquora.vn/errors/validation",
+  "title": "Dữ liệu chưa hợp lệ",
+  "status": 400,
+  "code": "VALIDATION_FAILED",
+  "detail": "Có 2 trường chưa hợp lệ.",
+  "errors": [
+    {
+      "field": "questions[2].options[3]",
+      "message": "Lựa chọn không được để trống."
+    }
+  ]
+}
+```
+
+| HTTP  | Khi nào                                             | Ví dụ `code`                                                                                                             |
+| ----- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `400` | Dữ liệu vào sai định dạng                           | `VALIDATION_FAILED`                                                                                                      |
+| `401` | Thiếu hoặc sai token                                | `UNAUTHENTICATED`                                                                                                        |
+| `403` | Đã đăng nhập nhưng không có quyền                   | `NOT_OWNER` (RB-19), `ADMIN_ACCOUNT_ONLY`, `ORG_ROLE_REQUIRED` (RB-43, RB-46)                                            |
+| `404` | Không tìm thấy                                      | `QUIZ_NOT_FOUND`, `ROOM_NOT_FOUND`                                                                                       |
+| `409` | Trạng thái hiện tại không cho phép                  | `ASSIGNMENT_CLOSED`, `LIVE_ALREADY_STARTED`, `LIVE_NOT_ENDED`, `LIVE_MODE_MISMATCH`, `ANSWER_LOCKED`, `VERSION_CONFLICT` |
+| `410` | Liên kết đã hết hạn                                 | `INVITATION_EXPIRED`, `ACTIVATION_EXPIRED`                                                                               |
+| `422` | Vi phạm quy tắc nghiệp vụ dù dữ liệu đúng định dạng | `QUIZ_INVALID` (RB-01, RB-02), `LAST_ADMIN`, `ACCOUNT_IN_USE` (RB-44), `ORG_MEMBER_LIMIT`                                |
+| `429` | Gọi quá nhiều lần                                   | `RATE_LIMITED`                                                                                                           |
+
+Danh sách mã lỗi đặt ở `@aquora/contracts` (`ERROR_CODES`) để frontend hiện đúng thông báo tiếng Việt.
+
+### Ghi đồng thời và gửi lặp
+
+- **Lưu đáp án bài tự làm** dùng `PUT` (idempotent) kèm `version` của lượt làm; version cũ hơn trên máy chủ trả `409 VERSION_CONFLICT`; frontend tải lại `GET /attempts/{id}` để có trạng thái mới nhất rồi báo người học (S-08, RB-13).
+- **Trả lời live** dùng `PUT …/answers/{questionIndex}`: lần đầu ghi nhận, lần sau trả lại đúng kết quả lần đầu, không cộng điểm (RB-09, RB-10). Sau mốc hết giờ của máy chủ trả `409 ANSWER_LOCKED` (RB-26).
+- **Chuyển câu live** gửi `{ "fromIndex": <câu đang mở> }`; máy chủ chỉ chuyển khi khớp câu đang mở, nên bấm lặp không bỏ qua câu (AC-03).
+- **Timer:** response có `serverTime` để frontend tính thời gian còn lại theo giờ máy chủ, không theo giờ máy người dùng (NFR-09).
+
+### Response
+
+- Kiểu response của từng endpoint nằm ở `@aquora/contracts` và hiện trên Swagger theo kiểu trả về của controller.
+- Tạo mới (`POST` tạo tài nguyên) trả tài nguyên vừa tạo. Thao tác chuyển trạng thái trả tài nguyên sau khi đổi (ví dụ `POST /quizzes/{id}/publish` trả `QuizDetail`, `POST /live-sessions/{id}/start` trả `LiveHostView`).
+- Không có body thì trả `204`: `DELETE`, `PATCH /attempts/{id}`, `POST /me/notifications/mark-all-read`, `POST /public-quizzes/{id}/plays`.
+- `POST /class-enrollments` trả `200` kèm `alreadyMember` (vào lặp không tạo trùng), không trả `201`.
+- Trả mảng, không phân trang (số lượng nhỏ): `GET /me/classes`, `GET /me/assignments`, `GET /classes/{id}/members`, `GET /live-sessions/{id}/participants`.
+
+## 2. Danh sách endpoint
+
+Cột **Quyền**: Mở (không cần đăng nhập), Đăng nhập (mọi tài khoản), Chủ sở hữu, GV-TC (vai trò Giảng viên trong tổ chức), NH-TC (vai trò Người học trong tổ chức), QT (tài khoản quản trị tổ chức), Khách (`X-Participant-Token`).
+
+### Health (E1)
+
+| Phương thức | Đường dẫn | Quyền | Việc                               |
+| ----------- | --------- | ----- | ---------------------------------- |
+| GET         | `/health` | Mở    | Trạng thái API và kết nối database |
+
+### Accounts, notifications (E2, SCRUM-90)
+
+| Phương thức | Đường dẫn                            | Quyền     | Việc                                                         | Màn, quy tắc       |
+| ----------- | ------------------------------------ | --------- | ------------------------------------------------------------ | ------------------ |
+| GET         | `/me`                                | Đăng nhập | Hồ sơ, các tổ chức và vai trò, giao diện được dùng (`modes`) | C-07; RB-43, RB-46 |
+| PATCH       | `/me`                                | Đăng nhập | Đổi tên hiển thị                                             | C-07; BR-TEA-01    |
+| PUT         | `/me/active-organization`            | Đăng nhập | Chọn tổ chức đang làm việc                                   | C-07; RB-31        |
+| GET         | `/me/invitations`                    | Đăng nhập | Lời mời đang chờ gửi tới tôi                                 | N-01; BR-ORG-04    |
+| GET         | `/me/notifications`                  | Đăng nhập | Thông báo (lọc `unread=true`)                                | N-01               |
+| PATCH       | `/me/notifications/{notificationId}` | Đăng nhập | Đánh dấu đã đọc                                              | N-01               |
+| POST        | `/me/notifications/mark-all-read`    | Đăng nhập | Đánh dấu tất cả đã đọc                                       | N-01               |
+
+### Organizations (E9, SCRUM-96)
+
+| Phương thức | Đường dẫn                                                     | Quyền                  | Việc                                                   | Màn, quy tắc           |
+| ----------- | ------------------------------------------------------------- | ---------------------- | ------------------------------------------------------ | ---------------------- |
+| POST        | `/organizations`                                              | Đăng nhập              | Đăng ký tổ chức; tài khoản thành tài khoản quản trị    | A-01; BR-ORG-01, RB-44 |
+| GET         | `/organizations/{orgId}`                                      | QT                     | Thông tin tổ chức                                      | A-02                   |
+| PATCH       | `/organizations/{orgId}`                                      | QT                     | Sửa tên, tên miền                                      | A-02                   |
+| GET         | `/organizations/{orgId}/members`                              | QT                     | Thành viên và lời mời (lọc `role`, `status`, `q`)      | A-02; BR-ORG-03        |
+| PATCH       | `/organizations/{orgId}/members/{memberId}`                   | QT                     | Đổi vai trò giữa Giảng viên và Người học               | A-02; RB-44            |
+| DELETE      | `/organizations/{orgId}/members/{memberId}`                   | QT                     | Loại khỏi tổ chức, không xoá dữ liệu của họ            | A-02; RB-34, RB-44     |
+| POST        | `/organizations/{orgId}/invitations/preview`                  | QT                     | Xem trước từng email: TH1, TH2, bỏ qua, không mời được | A-03; BR-ORG-02        |
+| POST        | `/organizations/{orgId}/invitations`                          | QT                     | Gửi lời mời cho nhiều email, trả kết quả từng email    | A-03; RB-32, RB-44     |
+| POST        | `/organizations/{orgId}/members/{memberId}/resend-invitation` | QT                     | Gửi lại hoặc mời lại                                   | A-02; RB-32            |
+| GET         | `/invitations/{memberId}`                                     | Đăng nhập (người nhận) | Chi tiết lời mời                                       | I-01                   |
+| POST        | `/invitations/{memberId}/accept`                              | Đăng nhập (người nhận) | Chấp nhận                                              | I-01; RB-33, RB-44     |
+| POST        | `/invitations/{memberId}/decline`                             | Đăng nhập (người nhận) | Từ chối                                                | I-01; RB-33            |
+| GET         | `/activations/{token}`                                        | Mở                     | Kiểm tra liên kết kích hoạt còn hạn                    | I-02; RB-32            |
+| POST        | `/activations/{token}`                                        | Mở                     | Đặt tên, mật khẩu, kích hoạt tài khoản (TH2)           | I-02; BR-ORG-04        |
+
+### Quizzes (E3, SCRUM-91)
+
+| Phương thức | Đường dẫn                            | Quyền                     | Việc                                                               | Màn, quy tắc       |
+| ----------- | ------------------------------------ | ------------------------- | ------------------------------------------------------------------ | ------------------ |
+| GET         | `/quizzes`                           | Đăng nhập                 | Thư viện của tôi (lọc `status`, `q`)                               | T-01; BR-TEA-02    |
+| POST        | `/quizzes`                           | Đăng nhập (không phải QT) | Tạo quiz nháp                                                      | T-01; RB-43        |
+| GET         | `/quizzes/{quizId}`                  | Chủ sở hữu                | Nội dung đầy đủ, có đáp án                                         | T-02               |
+| PUT         | `/quizzes/{quizId}`                  | Chủ sở hữu                | Lưu bản nháp (tên, mô tả, câu hỏi) kèm `version`                   | T-02; BR-TEA-03    |
+| PATCH       | `/quizzes/{quizId}`                  | Chủ sở hữu                | Bật hoặc tắt công khai                                             | T-03; RB-45        |
+| DELETE      | `/quizzes/{quizId}`                  | Chủ sở hữu                | Xoá quiz chưa có hoạt động                                         | T-01               |
+| GET         | `/quizzes/{quizId}/validation`       | Chủ sở hữu                | Danh sách lỗi cần sửa trước khi xuất bản                           | T-03; RB-01, RB-02 |
+| POST        | `/quizzes/{quizId}/publish`          | Chủ sở hữu                | Xuất bản, chọn công khai hay không                                 | T-03; RB-03, RB-45 |
+| POST        | `/quizzes/{quizId}/duplicate`        | Đăng nhập                 | Nhân bản quiz của mình hoặc quiz công khai thành bản nháp riêng tư | T-01, P-02; RB-45  |
+| GET         | `/quizzes/{quizId}/revision`         | Chủ sở hữu                | Bản sửa của quiz đã xuất bản (nếu có)                              | T-02; RB-04        |
+| POST        | `/quizzes/{quizId}/revision`         | Chủ sở hữu                | Tạo bản sửa (hoặc trả bản đang có)                                 | T-02               |
+| POST        | `/quizzes/{quizId}/revision/publish` | Chủ sở hữu                | Xuất bản bản sửa, hoạt động đã mở giữ bản cũ                       | T-03; RB-04        |
+
+### Public quizzes (BR-GST-06)
+
+| Phương thức | Đường dẫn                                   | Quyền | Việc                                                            | Màn, quy tắc |
+| ----------- | ------------------------------------------- | ----- | --------------------------------------------------------------- | ------------ |
+| GET         | `/public-quizzes`                           | Mở    | Danh sách quiz công khai (`q`, `sort=-plays`)                   | C-01, P-01   |
+| GET         | `/public-quizzes/{quizId}`                  | Mở    | Thông tin và câu hỏi, **không có đáp án**                       | P-02         |
+| POST        | `/public-quizzes/{quizId}/practice-answers` | Mở    | Gửi một câu, máy chủ trả đúng hay sai và đáp án đúng của câu đó | P-02; RB-45  |
+| POST        | `/public-quizzes/{quizId}/plays`            | Mở    | Ghi một lượt chơi xong (tăng `plays`)                           | P-02; RB-45  |
+
+### Classes (E4, SCRUM-92)
+
+| Phương thức | Đường dẫn                                | Quyền      | Việc                                      | Màn, quy tắc       |
+| ----------- | ---------------------------------------- | ---------- | ----------------------------------------- | ------------------ |
+| GET         | `/classes`                               | GV-TC      | Lớp tôi dạy (lọc `archived`)              | T-11; RB-46        |
+| POST        | `/classes`                               | GV-TC      | Tạo lớp, sinh mã                          | T-11; BR-09        |
+| GET         | `/classes/{classId}`                     | Chủ sở hữu | Chi tiết lớp                              | T-12               |
+| PATCH       | `/classes/{classId}`                     | Chủ sở hữu | Đổi tên                                   | T-12               |
+| POST        | `/classes/{classId}/archive`             | Chủ sở hữu | Lưu trữ lớp                               | T-12; RB-21        |
+| POST        | `/classes/{classId}/rotate-code`         | Chủ sở hữu | Đổi mã, mã cũ hết hiệu lực                | T-12; RB-21        |
+| GET         | `/classes/{classId}/members`             | Chủ sở hữu | Danh sách lớp                             | T-12               |
+| DELETE      | `/classes/{classId}/members/{accountId}` | Chủ sở hữu | Loại người học khỏi lớp                   | T-12; RB-23        |
+| POST        | `/class-enrollments`                     | NH-TC      | Vào lớp bằng mã (gọi lặp không tạo trùng) | S-02; RB-21, RB-46 |
+| GET         | `/me/classes`                            | NH-TC      | Lớp của tôi                               | S-11               |
+
+### Assignments (E5, SCRUM-93)
+
+| Phương thức | Đường dẫn                                       | Quyền      | Việc                                                     | Màn, quy tắc             |
+| ----------- | ----------------------------------------------- | ---------- | -------------------------------------------------------- | ------------------------ |
+| POST        | `/assignments`                                  | GV-TC      | Giao bài cho một lớp hoặc mở link; chụp nội dung quiz    | T-04; RB-04, RB-22       |
+| GET         | `/assignments`                                  | GV-TC      | Bài tôi đã giao (lọc `classId`, `status`)                | T-10                     |
+| GET         | `/assignments/{assignmentId}`                   | Chủ sở hữu | Theo dõi: chưa làm, đang làm, đã nộp                     | T-08; RB-30              |
+| POST        | `/assignments/{assignmentId}/close`             | Chủ sở hữu | Đóng bài, chốt mọi lượt đang làm, công bố                | T-08; RB-15, RB-20       |
+| GET         | `/me/assignments`                               | NH-TC      | Bài được giao cho tôi                                    | S-01                     |
+| POST        | `/assignments/{assignmentId}/attempts`          | NH-TC      | Bắt đầu lượt làm (đã có thì trả lượt cũ)                 | S-03; RB-11              |
+| GET         | `/attempts/{attemptId}`                         | Người làm  | Câu hỏi (không có đáp án), câu trả lời đã lưu, `version` | S-04; RB-16              |
+| PUT         | `/attempts/{attemptId}/answers/{questionIndex}` | Người làm  | Lưu một câu trả lời kèm `version`                        | S-04, S-08; RB-13, RB-20 |
+| PATCH       | `/attempts/{attemptId}`                         | Người làm  | Nhớ câu đang xem                                         | S-04                     |
+| POST        | `/attempts/{attemptId}/submit`                  | Người làm  | Nộp bài                                                  | S-05; RB-14              |
+| GET         | `/attempts/{attemptId}/result`                  | Người làm  | Kết quả sau khi công bố                                  | S-06, S-07; RB-16        |
+
+### Live (E6, SCRUM-94)
+
+| Phương thức | Đường dẫn                                                            | Quyền                                         | Việc                                                                                                    | Màn, quy tắc                          |
+| ----------- | -------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| POST        | `/live-sessions`                                                     | Đăng nhập (không phải QT); live lớp cần GV-TC | Tạo phiên: mở hoặc theo lớp, cách chuyển câu, thời lượng câu; sinh PIN                                  | T-04; RB-04, RB-25, RB-38             |
+| GET         | `/live-sessions/{sessionId}`                                         | Chủ phiên                                     | Trạng thái cho màn host, câu hiện tại, `serverTime`                                                     | T-05 đến T-07                         |
+| PATCH       | `/live-sessions/{sessionId}`                                         | Chủ phiên                                     | Ẩn hoặc hiện nhân vật trên màn chiếu                                                                    | T-05; RB-42                           |
+| POST        | `/live-sessions/{sessionId}/start`                                   | Chủ phiên                                     | Bắt đầu (cần ít nhất một người)                                                                         | T-05; RB-07, RB-08                    |
+| POST        | `/live-sessions/{sessionId}/next-question`                           | Chủ phiên                                     | Chuyển câu (chế độ giáo viên chuyển)                                                                    | T-06; RB-08                           |
+| POST        | `/live-sessions/{sessionId}/end`                                     | Chủ phiên                                     | Kết thúc phiên                                                                                          | T-06; RB-05                           |
+| GET         | `/live-sessions/{sessionId}/participants`                            | Chủ phiên                                     | Người trong sảnh và tiến độ                                                                             | T-05, T-06                            |
+| DELETE      | `/live-sessions/{sessionId}/participants/{participantId}`            | Chủ phiên                                     | Loại người tham gia khi phòng còn CHỜ                                                                   | T-05; RB-41                           |
+| GET         | `/live-rooms/{pin}`                                                  | Mở                                            | Tìm phòng theo PIN: không có, đang chờ, đã chạy, đã kết thúc                                            | G-01, G-07; RB-06, RB-07              |
+| POST        | `/live-sessions/{sessionId}/participants`                            | Mở (live lớp cần NH-TC trong danh sách)       | Vào phòng với tên và nhân vật, nhận `participantToken`                                                  | G-01, G-02, S-10; RB-22, RB-35, RB-40 |
+| GET         | `/live-sessions/{sessionId}/participants/me`                         | Khách                                         | Trạng thái của tôi: câu hiện tại (không có đáp án), đã trả lời chưa, `serverTime`; dùng khi kết nối lại | G-02 đến G-06; NFR-04                 |
+| PATCH       | `/live-sessions/{sessionId}/participants/me`                         | Khách                                         | Đổi nhân vật khi phòng còn CHỜ                                                                          | G-02; RB-36                           |
+| PUT         | `/live-sessions/{sessionId}/participants/me/answers/{questionIndex}` | Khách                                         | Trả lời một câu (idempotent)                                                                            | G-03, G-04; RB-09, RB-10, RB-26       |
+
+Realtime (Socket.IO, SCRUM-94, ADR-0003): máy chủ phát một sự kiện `live.changed` với `reason` là `participant.joined`, `participant.updated`, `participant.left`, `answer.received`, `session.updated`, `session.started`, `question.opened` hoặc `session.ended`. Tín hiệu chỉ báo "có thay đổi"; frontend gọi lại endpoint REST tương ứng. Người nhận và endpoint cần gọi của từng `reason` xem ADR-0003 mục 4. Hết giờ không có tín hiệu: máy khách tự khoá theo `questionEndsAt` và gọi lại REST.
+
+### Reports (E7, SCRUM-95)
+
+| Phương thức | Đường dẫn                                | Quyền                                          | Việc                                                       | Màn, quy tắc             |
+| ----------- | ---------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------- | ------------------------ |
+| GET         | `/activities`                            | Đăng nhập                                      | Danh sách hoạt động của tôi: live và bài giao (lọc `type`) | T-10                     |
+| GET         | `/live-sessions/{sessionId}/leaderboard` | Chủ phiên: toàn bộ; Khách: top 10 và hạng mình | Bảng xếp hạng cuối phiên, đồng hạng 1, 1, 3                | T-07, G-05; RB-28, RB-29 |
+| GET         | `/live-sessions/{sessionId}/report`      | Chủ phiên                                      | Báo cáo phiên live: từng người, từng câu                   | T-09; RB-17, RB-18       |
+| GET         | `/assignments/{assignmentId}/report`     | Chủ sở hữu                                     | Báo cáo bài giao: lượt chốt, tỷ lệ đúng từng câu           | T-09; RB-30              |
+| GET         | `/live-sessions/{sessionId}/report.csv`  | Chủ phiên                                      | Xuất CSV                                                   | T-09                     |
+| GET         | `/assignments/{assignmentId}/report.csv` | Chủ sở hữu                                     | Xuất CSV                                                   | T-09                     |
+| GET         | `/me/history`                            | Đăng nhập                                      | Lịch sử làm bài và live của tôi                            | S-09                     |
+
+Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/practice/[quizId]`) là mã mới cho hai màn thêm ngày 06/11/2026; cần bổ sung vào bản đồ màn hình ở `docs/design/02`.

@@ -1,0 +1,191 @@
+import type { QuestionSnapshot } from '@aquora/contracts';
+import type {
+  Account,
+  Assignment,
+  AssignmentRecipient,
+  AssignmentStatus,
+  Attempt,
+  AttemptAnswer,
+  ClassMember,
+  Classroom,
+  Question,
+  Quiz,
+} from '../../generated/prisma/client';
+
+/** Bài giao kèm lớp (null khi giao bằng link): tên để hiển thị, orgId để kiểm tra vai trò (RB-46). */
+export type AssignmentRecord = Assignment & {
+  classroom: Pick<Classroom, 'name' | 'orgId'> | null;
+};
+
+/**
+ * Một dòng danh sách T-10. `_count.recipients`: số người được giao;
+ * `_count.attempts`: số lượt đã chốt (SUBMITTED hoặc AUTO_CLOSED, RB-30), đếm bằng _count có where.
+ */
+export type AssignmentListItem = AssignmentRecord & {
+  _count: { recipients: number; attempts: number };
+};
+
+/** Lượt làm kèm các câu trả lời đã lưu (mỗi câu tối đa một dòng). */
+export type AttemptWithAnswers = Attempt & { answers: AttemptAnswer[] };
+
+/** Bài giao kèm danh sách được giao và mọi lượt làm, cho màn theo dõi T-08 (RB-30). */
+export type AssignmentWithProgress = AssignmentRecord & {
+  recipients: AssignmentRecipient[];
+  attempts: AttemptWithAnswers[];
+};
+
+/** Lượt làm kèm bài giao (bản chụp câu hỏi, trạng thái bài) cho S-04 đến S-07. */
+export type AttemptWithAssignment = AttemptWithAnswers & {
+  assignment: AssignmentRecord;
+};
+
+/** Một dòng S-01: bài có tôi trong danh sách được giao, `attempts` chỉ gồm lượt của tôi (0 hoặc 1 phần tử). */
+export type MyAssignmentItem = AssignmentRecord & {
+  attempts: AttemptWithAnswers[];
+};
+
+/** Quiz nguồn để kiểm tra và chụp nội dung khi giao bài (RB-03, RB-04); câu hỏi sắp theo position. */
+export type QuizForSnapshot = Pick<
+  Quiz,
+  'id' | 'ownerId' | 'title' | 'status'
+> & {
+  questions: Question[];
+};
+
+/** Lớp đích khi giao bài, kèm thành viên còn trong lớp (removedAt null) và tên tài khoản của họ. */
+export type ClassWithRoster = Pick<
+  Classroom,
+  'id' | 'orgId' | 'ownerId' | 'name' | 'archivedAt'
+> & {
+  members: (Pick<ClassMember, 'accountId'> & {
+    account: Pick<Account, 'name'>;
+  })[];
+};
+
+/** Một người trong danh sách được giao, chụp tên lúc giao (RB-22, RB-23). */
+export interface RecipientData {
+  accountId: string;
+  name: string;
+}
+
+export interface NewAssignment {
+  ownerId: string;
+  quizId: string;
+  /** null: giao bằng link. */
+  classId: string | null;
+  title: string;
+  /** Bản chụp câu hỏi lúc giao (RB-04), lưu vào cột Json questions. */
+  questions: QuestionSnapshot[];
+  /** Danh sách được giao chốt lúc giao; rỗng khi giao bằng link. */
+  recipients: RecipientData[];
+  openedAt: Date;
+}
+
+export interface AssignmentListFilter {
+  ownerId: string;
+  classId?: string;
+  status?: AssignmentStatus;
+  q?: string;
+  skip: number;
+  take: number;
+  orderBy: Partial<Record<'openedAt' | 'title', 'asc' | 'desc'>>;
+}
+
+export interface NewAttempt {
+  assignmentId: string;
+  accountId: string;
+  /** Tên chụp vào danh sách được giao; chỉ dùng khi addRecipient. */
+  name: string;
+  /** true với bài giao bằng link: thêm người gọi vào danh sách được giao trong cùng giao dịch. */
+  addRecipient: boolean;
+  startedAt: Date;
+}
+
+export interface SavedAnswer {
+  version: number;
+  savedAt: Date;
+}
+
+/** Token để Nest tiêm cài đặt (AssignmentsPrismaRepository) vào service. */
+export const ASSIGNMENTS_REPOSITORY = Symbol('ASSIGNMENTS_REPOSITORY');
+
+/**
+ * Truy cập dữ liệu bài giao, danh sách được giao, lượt làm. Service chỉ biết interface này; test thay bằng đối tượng giả.
+ * Repository không quyết định nghiệp vụ (quyền, trạng thái) — việc đó ở service và policy. Các hàm ghi có điều kiện
+ * (closeWithAttempts, startAttempt, saveAnswerIfVersion, submitIfInProgress) là chỗ giữ RB-20 khi ghi trùng lúc.
+ */
+export interface AssignmentsRepository {
+  /** Quiz nguồn kèm câu hỏi theo position, để kiểm tra chủ sở hữu, trạng thái và chụp nội dung. */
+  findQuizForSnapshot(quizId: string): Promise<QuizForSnapshot | null>;
+
+  /** Lớp đích kèm thành viên còn trong lớp (removedAt null). */
+  findClassWithRoster(classId: string): Promise<ClassWithRoster | null>;
+
+  /** Trong một giao dịch: tạo bài giao (bản chụp câu hỏi) và danh sách được giao. */
+  create(data: NewAssignment): Promise<AssignmentWithProgress>;
+
+  /** Bài của một giáo viên, có lọc, phân trang, đếm tổng trong một giao dịch. */
+  listByOwner(
+    filter: AssignmentListFilter,
+  ): Promise<{ items: AssignmentListItem[]; total: number }>;
+
+  /** Bài giao kèm lớp, không kèm lượt làm. */
+  findById(id: string): Promise<AssignmentRecord | null>;
+
+  /** Bài giao kèm danh sách được giao và mọi lượt làm (kèm câu trả lời). */
+  findWithProgress(id: string): Promise<AssignmentWithProgress | null>;
+
+  /**
+   * Trong một giao dịch: OPEN → CLOSED (closedAt = at) và chốt mọi lượt IN_PROGRESS thành AUTO_CLOSED (RB-15).
+   * Trả null khi bài không còn OPEN (một yêu cầu đóng khác vừa thắng, RB-20).
+   */
+  closeWithAttempts(
+    assignmentId: string,
+    at: Date,
+  ): Promise<AssignmentWithProgress | null>;
+
+  /** Bài có `accountId` trong danh sách được giao, kèm lượt của chính người đó. */
+  listForRecipient(accountId: string): Promise<MyAssignmentItem[]>;
+
+  /** Dòng danh sách được giao của một tài khoản trong một bài, nếu có. */
+  findRecipient(
+    assignmentId: string,
+    accountId: string,
+  ): Promise<AssignmentRecipient | null>;
+
+  /** Lượt của một tài khoản trong một bài (tối đa một, RB-11). */
+  findAttemptOf(
+    assignmentId: string,
+    accountId: string,
+  ): Promise<AttemptWithAnswers | null>;
+
+  /**
+   * Trong một giao dịch có khoá dòng bài giao: tạo lượt IN_PROGRESS (và dòng danh sách được giao nếu addRecipient).
+   * Trùng khoá (assignmentId, accountId) thì trả lượt đã có (RB-11). Trả null khi bài không còn OPEN (RB-20).
+   */
+  startAttempt(data: NewAttempt): Promise<AttemptWithAnswers | null>;
+
+  /** Lượt làm kèm câu trả lời và bài giao. */
+  findAttemptById(attemptId: string): Promise<AttemptWithAssignment | null>;
+
+  /**
+   * Ghi một câu trả lời nếu lượt còn IN_PROGRESS và version trên database bằng `expectedVersion`, rồi tăng version.
+   * Trả null khi không khớp (thiết bị khác vừa lưu, vừa nộp hoặc bài vừa đóng; RB-13, RB-20).
+   */
+  saveAnswerIfVersion(
+    attemptId: string,
+    questionIndex: number,
+    choice: number | null,
+    expectedVersion: number,
+    at: Date,
+  ): Promise<SavedAnswer | null>;
+
+  /** Ghi câu đang xem của lượt còn IN_PROGRESS; không đổi version. */
+  setCurrentIndex(attemptId: string, currentIndex: number): Promise<void>;
+
+  /** IN_PROGRESS → SUBMITTED có điều kiện (submittedAt = at), tăng version; null nếu lượt không còn IN_PROGRESS. */
+  submitIfInProgress(
+    attemptId: string,
+    at: Date,
+  ): Promise<AttemptWithAssignment | null>;
+}

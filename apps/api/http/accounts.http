@@ -1,0 +1,44 @@
+# Tài khoản (E2, SCRUM-90).
+# Bấm "Send Request" trên request "login" trước; token dùng cho các request sau trong file này (hết hạn sau 1 giờ).
+# Đổi @email sang tài khoản mẫu khác để thử vai trò khác (bảng tài khoản ở apps/api/README.md).
+
+@email = ha.nt@hcmus.edu.vn
+@token = {{login.response.body.$.access_token}}
+@orgHcmus = 0a000000-0000-4000-8000-000000000001
+
+### Đăng nhập Supabase bằng tài khoản mẫu
+# @name login
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{seedPassword}}"
+}
+
+### Hồ sơ, các tổ chức, vai trò và giao diện được dùng (C-07; RB-43, RB-46)
+GET {{baseUrl}}/me
+Authorization: Bearer {{token}}
+
+### Đổi tên hiển thị, 1 đến 40 ký tự (C-07)
+PATCH {{baseUrl}}/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Nguyễn Thu Hà"
+}
+
+### Chọn tổ chức đang làm việc; gửi null để bỏ chọn (RB-31)
+PUT {{baseUrl}}/me/active-organization
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "organizationId": "{{orgHcmus}}"
+}
+
+### Lời mời đang chờ gửi tới tôi (đổi @email thành minh.tran@hcmus.edu.vn để thấy lời mời mẫu)
+GET {{baseUrl}}/me/invitations
+Authorization: Bearer {{token}}

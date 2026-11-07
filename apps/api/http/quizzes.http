@@ -1,0 +1,105 @@
+# Thư viện và soạn quiz (E3, SCRUM-91). Đăng nhập bằng Nguyễn Thu Hà (chủ 4 quiz mẫu).
+# Chạy "login" trước. "createQuiz" tạo quiz nháp mới; các request sửa, xuất bản, xoá dùng quiz đó để không đụng quiz mẫu.
+
+@email = ha.nt@hcmus.edu.vn
+@token = {{login.response.body.$.access_token}}
+# Quiz mẫu của Thu Hà: AVL (đã xuất bản, công khai), Ôn tập C++ (đã xuất bản, riêng tư), Đồ thị (nháp)
+@publishedQuizId = 0c000000-0000-4000-8000-000000000001
+@privateQuizId = 0c000000-0000-4000-8000-000000000003
+@draftQuizId = 0c000000-0000-4000-8000-000000000004
+@newQuizId = {{createQuiz.response.body.$.id}}
+@newQuizVersion = {{createQuiz.response.body.$.version}}
+
+### Đăng nhập Supabase bằng tài khoản mẫu
+# @name login
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{seedPassword}}"
+}
+
+### Thư viện của tôi: status (DRAFT, PUBLISHED), q tìm theo tên, sort (updatedAt, title, createdAt; dấu - là giảm dần)
+GET {{baseUrl}}/quizzes?status=PUBLISHED&q=AVL&sort=-updatedAt&page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Tạo quiz nháp trống (T-01)
+# @name createQuiz
+POST {{baseUrl}}/quizzes
+Authorization: Bearer {{token}}
+
+### Chi tiết quiz (của tôi)
+GET {{baseUrl}}/quizzes/{{publishedQuizId}}
+Authorization: Bearer {{token}}
+
+### Lưu nháp: thay toàn bộ nội dung; mỗi câu đúng 4 lựa chọn; version sai trả 409 VERSION_CONFLICT
+PUT {{baseUrl}}/quizzes/{{newQuizId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Danh sách liên kết (thử REST Client)",
+  "description": "Quiz thử, xoá sau khi xong.",
+  "questions": [
+    {
+      "text": "Chèn vào đầu danh sách liên kết đơn có độ phức tạp…",
+      "options": ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
+      "correctIndex": 0
+    },
+    {
+      "text": "Nút cuối của danh sách liên kết đơn trỏ tới…",
+      "options": ["Nút đầu", "NULL", "Chính nó", "Nút giữa"],
+      "correctIndex": 1
+    }
+  ],
+  "version": {{newQuizVersion}}
+}
+
+### Kiểm tra trước khi xuất bản: danh sách lỗi theo câu
+GET {{baseUrl}}/quizzes/{{newQuizId}}/validation
+Authorization: Bearer {{token}}
+
+### Xuất bản; chọn PRIVATE hoặc PUBLIC (RB-45)
+POST {{baseUrl}}/quizzes/{{newQuizId}}/publish
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "visibility": "PRIVATE"
+}
+
+### Bật hoặc tắt công khai quiz đã xuất bản (BR-TEA-09)
+PATCH {{baseUrl}}/quizzes/{{newQuizId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "visibility": "PUBLIC"
+}
+
+### Nhân bản thành bản nháp riêng tư của tôi; title bỏ trống thì thêm hậu tố "(bản sao)"
+POST {{baseUrl}}/quizzes/{{publishedQuizId}}/duplicate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Cây AVL (bản sao thử)"
+}
+
+### Bản sửa đang có của quiz đã xuất bản (T-02)
+GET {{baseUrl}}/quizzes/{{newQuizId}}/revision
+Authorization: Bearer {{token}}
+
+### Tạo bản sửa (bản nháp gắn với quiz đã xuất bản)
+POST {{baseUrl}}/quizzes/{{newQuizId}}/revision
+Authorization: Bearer {{token}}
+
+### Xuất bản bản sửa thay cho bản đang dùng; hoạt động đã mở vẫn dùng bản chụp cũ (RB-04)
+POST {{baseUrl}}/quizzes/{{newQuizId}}/revision/publish
+Authorization: Bearer {{token}}
+
+### Xoá quiz thử (204)
+DELETE {{baseUrl}}/quizzes/{{newQuizId}}
+Authorization: Bearer {{token}}

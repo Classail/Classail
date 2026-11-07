@@ -1,7 +1,7 @@
 <!-- nx configuration start-->
 <!-- Leave the start & end comments to automatically receive updates. -->
 
-# General Guidelines for working with Nx
+## General Guidelines for working with Nx
 
 - For navigating/exploring the workspace, invoke the `nx-workspace` skill first - it has patterns for querying projects, targets, and dependencies
 - When running tasks (for example build, lint, test, e2e, etc.), always prefer running the task through `nx` (i.e. `nx run`, `nx run-many`, `nx affected`) instead of using the underlying tooling directly
@@ -21,3 +21,46 @@
 - The `nx-generate` skill handles generator discovery internally - don't call nx_docs just to look up generator syntax
 
 <!-- nx configuration end-->
+
+# Aquora (IAP): quy tắc chung cho mọi agent
+
+File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và Antigravity. `CLAUDE.md` import file này bằng dòng `@AGENTS.md`; phần còn lại của `CLAUDE.md` là khối Nx do Nx tự thêm. Muốn đổi quy tắc thì sửa ở đây, không thêm quy tắc vào `CLAUDE.md` hay file riêng của từng công cụ. Các khối Nx (giữa hai dòng `nx configuration`) do `nx configure-ai-agents` cập nhật, không sửa tay.
+
+## Dự án
+
+- Nền tảng quiz: quiz trực tiếp bằng PIN và bài tự làm theo lớp. Đặc tả nghiệp vụ: `docs/brd/IAP_BRD_MVP_v0.5.md` (mã BR, RB, AC, NFR); dẫn mã này khi giải thích quyết định.
+- Monorepo Nx, pnpm 10, Node 24:
+  - `apps/web`: Next.js App Router, chỉ là lớp giao diện, hiện chạy bằng dữ liệu mẫu ở `apps/web/src/mock`. Thiết kế theo `DESIGN.md`.
+  - `apps/api`: NestJS, REST tiền tố `/api/v1`, Swagger ở `/api/docs`. Hướng dẫn: `apps/api/README.md`.
+  - `libs/shared/contracts` (`@aquora/contracts`): kiểu request/response, hằng số, mã lỗi dùng chung cho web và api.
+- Kiến trúc đã chốt: `docs/adr/0001-stack-do-an.md`, `0002-kien-truc-backend.md`, `0003-realtime-live.md`. Database là Supabase Postgres qua Prisma 7; realtime dùng Socket.IO trong NestJS, chỉ báo hiệu, dữ liệu lấy qua REST.
+
+## Quy tắc bắt buộc
+
+- Mọi quy tắc nghiệp vụ và kiểm tra quyền nằm ở NestJS. Next.js không dùng Route Handlers hay Server Actions cho nghiệp vụ, không đọc ghi database; Supabase ở frontend chỉ dùng cho Auth.
+- Backend có khung cố định: chỉ điền thân các hàm đánh dấu `TODO(SCRUM-xx)` trong `apps/api/src`, không tạo, xoá hay đổi tên tệp. CI chặn bằng `pnpm nx run api:check-structure`. Cần tệp mới thì báo chủ dự án (`apps/api/README.md`, mục "Cần thêm tệp, đổi schema hay hợp đồng API").
+- Đổi request/response: sửa `libs/shared/contracts` và `docs/backend/rest-api.md` trong cùng PR. Thêm hay đổi endpoint thì sửa request mẫu trong `apps/api/http/*.http`.
+- Đổi schema database: thêm migration mới trong `apps/api/prisma/migrations`, không sửa migration đã áp.
+- Dữ liệu mẫu, ví dụ và test chỉ dùng HCMUS (Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM): email `@hcmus.edu.vn`, mã môn `CSC…`. Không dùng dữ liệu của trường khác.
+- Không commit `.env`, khoá `sb_secret_…`, mật khẩu database hay token. Khoá secret chỉ dùng ở máy chủ, không đưa vào frontend.
+- Tài liệu, chú thích code và thông báo lỗi cho người dùng viết tiếng Việt; tên biến, hàm, tệp viết tiếng Anh.
+
+## Git, Jira và lỗi
+
+- Jira dự án `SCRUM`. Nhánh có key: `feat/SCRUM-123-mo-ta`, `fix/SCRUM-123-mo-ta`. Commit theo Conventional Commits kèm key, ví dụ `fix(live): chặn đáp án sau hạn [SCRUM-123]`. Tiêu đề PR có key, điền `.github/pull_request_template.md`.
+- Nhánh `main` được bảo vệ: phải qua PR, 1 người duyệt, CI xanh.
+- Quy trình ghi và sửa lỗi: `docs/bug-workflow.md` (sửa lỗi phải có test tái hiện).
+
+## Lệnh thường dùng
+
+- Chạy: `pnpm nx dev @aquora/web` (cổng 3000), `pnpm nx serve api` (cổng 3333). Docker: `docs/docker.md`.
+- Trước khi đẩy code: `pnpm nx affected -t lint test typecheck build`, `pnpm nx format:check`, `pnpm nx run api:check-structure`.
+- Database: `pnpm nx run api:db-migrate`, `api:db-seed`, `api:db-studio`; cấu hình `apps/api/.env` theo `docs/backend/supabase.md`.
+- Gọi thử API: REST Client với các tệp trong `apps/api/http/` (`apps/api/README.md`).
+
+## Cấu hình agent
+
+- Quy tắc: `AGENTS.md` (file này). Claude Code đọc qua dòng `@AGENTS.md` trong `CLAUDE.md`; Codex, Cursor, Antigravity đọc trực tiếp.
+- Skill dùng chung: `.agents/skills/` (Codex, Cursor, Antigravity). Claude Code nhận skill Nx qua plugin khai báo trong `.claude/settings.json`; skill chỉ cho Claude đặt ở `.claude/skills/`.
+- MCP mỗi công cụ một tệp: `.claude/settings.json`, `.codex/config.toml`, `.gemini/settings.json` (Gemini CLI). Cursor và Antigravity cấu hình MCP trong ứng dụng (Nx Console).
+- Làm mới khối Nx, skill Nx và MCP: `pnpm nx configure-ai-agents --agents claude codex cursor gemini`.

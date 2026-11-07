@@ -1,0 +1,61 @@
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../../generated/prisma/client';
+import type { Env } from '../../config/env.validation';
+import { AppError } from '../../common/errors/app-error';
+
+/**
+ * Cửa duy nhất vào Postgres của Supabase. Repository gọi `this.prisma.db.<model>`;
+ * giao dịch: `this.prisma.db.$transaction(async (tx) => { … })`.
+ * Chưa có DATABASE_URL thì `db` ném 503 DATABASE_NOT_CONFIGURED thay vì làm API dừng.
+ */
+@Injectable()
+export class PrismaService implements OnModuleDestroy {
+  private readonly logger = new Logger(PrismaService.name);
+  private readonly client: PrismaClient | null;
+
+  constructor(config: ConfigService<Env, true>) {
+    const url = config.get('DATABASE_URL', { infer: true });
+    this.client = url
+      ? new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) })
+      : null;
+    if (!url)
+      this.logger.warn(
+        'Chưa có DATABASE_URL: API chạy không database (xem docs/backend/supabase.md).',
+      );
+  }
+
+  get isConfigured(): boolean {
+    return this.client !== null;
+  }
+
+  get db(): PrismaClient {
+    if (!this.client)
+      throw new AppError(
+        'DATABASE_NOT_CONFIGURED',
+        'API chưa nối database. Điền DATABASE_URL trong apps/api/.env (docs/backend/supabase.md).',
+      );
+    return this.client;
+  }
+
+  /** Dùng cho /health: thử một truy vấn ngắn, quá thời gian thì coi là không kết nối được. */
+  async ping(timeoutMs = 2000): Promise<boolean> {
+    if (!this.client) return false;
+    const query = this.client.$queryRaw`select 1`;
+    const timeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('timeout')), timeoutMs),
+    );
+    try {
+      await Promise.race([query, timeout]);
+      return true;
+    } catch (e) {
+      this.logger.warn(`Không kết nối được database: ${(e as Error).message}`);
+      return false;
+    }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.client?.$disconnect();
+  }
+}

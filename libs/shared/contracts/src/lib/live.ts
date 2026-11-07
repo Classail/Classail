@@ -1,0 +1,180 @@
+// Nhóm live (SCRUM-94). REST là nguồn sự thật; Socket.IO chỉ báo có thay đổi (docs/adr/0003-realtime-live.md).
+import type { Id, IsoDate, QuestionForPlayer, WithServerTime } from './http.js';
+import type {
+  LiveAdvanceMode,
+  LiveKind,
+  LiveSessionStatus,
+} from './statuses.js';
+
+/** Nhân vật chọn từ danh mục cố định (RB-35). */
+export interface AvatarInput {
+  /** Con vật, cùng tên trường với AvatarConfig ở apps/web/src/ui/Character.tsx. */
+  skin: string;
+  color: string;
+  accessory: string;
+}
+
+/** POST /live-sessions */
+export interface CreateLiveRequest {
+  quizId: Id;
+  kind: LiveKind;
+  /** Bắt buộc khi kind = CLASS. */
+  classId?: Id;
+  advanceMode: LiveAdvanceMode;
+  /** Giây mỗi câu, 10 đến 300, mặc định 30 (RB-25). */
+  questionDuration: number;
+}
+
+export interface CreateLiveResponse {
+  id: Id;
+  pin: string;
+}
+
+/**
+ * POST /live-sessions/{id}/next-question — câu đang mở mà host nhìn thấy khi bấm. Máy chủ chỉ chuyển khi khớp
+ * currentIndex; bấm lặp (gửi lại cùng fromIndex) không bỏ qua câu (AC-03).
+ */
+export interface NextQuestionRequest {
+  fromIndex: number;
+}
+
+/** PATCH /live-sessions/{id} */
+export interface UpdateLiveRequest {
+  hideAvatars: boolean;
+}
+
+export interface ParticipantView {
+  id: Id;
+  name: string;
+  avatar: AvatarInput;
+  joinedAt: IsoDate;
+  /** Chế độ tự động: câu người này đang làm (RB-38). */
+  currentIndex: number;
+  answeredCurrent: boolean;
+  finished: boolean;
+}
+
+/** GET /live-sessions/{id} (T-05 đến T-07) */
+export interface LiveHostView extends WithServerTime {
+  id: Id;
+  pin: string;
+  title: string;
+  kind: LiveKind;
+  classId: Id | null;
+  advanceMode: LiveAdvanceMode;
+  questionDuration: number;
+  status: LiveSessionStatus;
+  hideAvatars: boolean;
+  questionCount: number;
+  /** Chế độ giáo viên chuyển câu: câu đang mở. */
+  currentIndex: number | null;
+  /** Host thấy đáp án sau khi câu khoá (không chiếu trước, RB-16). */
+  currentQuestion: (QuestionForPlayer & { correctIndex: number | null }) | null;
+  questionStartedAt: IsoDate | null;
+  /** Mốc khoá câu theo giờ máy chủ (RB-26). */
+  questionEndsAt: IsoDate | null;
+  answeredCount: number;
+  participantCount: number;
+  startedAt: IsoDate | null;
+  endedAt: IsoDate | null;
+}
+
+/** GET /live-rooms/{pin} (G-01, G-07) */
+export interface LiveRoomLookup {
+  sessionId: Id;
+  status: LiveSessionStatus;
+  kind: LiveKind;
+  title: string;
+  /** false khi phòng đã chạy hoặc đã kết thúc (RB-06, RB-07). */
+  joinable: boolean;
+}
+
+/** POST /live-sessions/{id}/participants */
+export interface JoinLiveRequest {
+  /** 1 đến 16 ký tự (RB-40); live lớp dùng tên tài khoản nếu bỏ trống. */
+  name?: string;
+  avatar: AvatarInput;
+}
+
+export interface JoinLiveResponse {
+  participant: ParticipantView;
+  /** Gửi kèm header X-Participant-Token cho các lời gọi sau. */
+  participantToken: string;
+}
+
+/** PATCH /live-sessions/{id}/participants/me (G-02, RB-36) */
+export interface UpdateParticipantRequest {
+  avatar: AvatarInput;
+}
+
+/** GET /live-sessions/{id}/participants/me (G-02 đến G-06, kết nối lại) */
+export interface ParticipantStateView extends WithServerTime {
+  sessionId: Id;
+  status: LiveSessionStatus;
+  participant: ParticipantView;
+  questionCount: number;
+  /** Câu hiện tại của người này, không có đáp án (RB-16). */
+  question: QuestionForPlayer | null;
+  questionEndsAt: IsoDate | null;
+  /** Lựa chọn đã gửi cho câu hiện tại; không nói đúng sai trước khi kết thúc. */
+  myChoice: number | null;
+  kicked: boolean;
+}
+
+/** PUT /live-sessions/{id}/participants/me/answers/{questionIndex} */
+export interface LiveAnswerRequest {
+  choice: number;
+}
+
+export interface LiveAnswerResponse {
+  /** ACCEPTED: ghi nhận lần đầu. DUPLICATE: đã ghi nhận trước đó, giữ đáp án cũ (RB-09, RB-10). */
+  outcome: 'ACCEPTED' | 'DUPLICATE';
+  choice: number;
+  answeredAt: IsoDate;
+}
+
+// ---------- Realtime (ADR-0003) ----------
+
+/**
+ * Kết nối Socket.IO: `io(API_ORIGIN + LIVE_SOCKET.namespace, { path: LIVE_SOCKET.path, auth })`.
+ * Máy khách chỉ nghe sự kiện `LIVE_SOCKET.event`, không emit gì: mọi thao tác đi qua REST.
+ */
+export const LIVE_SOCKET = {
+  namespace: '/live',
+  path: '/api/socket.io',
+  event: 'live.changed',
+} as const;
+
+/**
+ * Trường `auth` khi bắt tay. Chủ phiên gửi JWT Supabase, người tham gia gửi participantToken nhận khi vào phòng.
+ * Không đặt token trên URL. Máy chủ tự cho kết nối vào phòng; máy khách không chọn phòng (RB-19).
+ */
+export type LiveSocketAuth =
+  | { sessionId: Id; token: string }
+  | { sessionId: Id; participantToken: string };
+
+/**
+ * Lý do của tín hiệu. Người nhận và endpoint cần gọi lại xem bảng ở ADR-0003.
+ * - participant.joined, participant.updated, answer.received, session.updated: chỉ chủ phiên.
+ * - participant.left: chủ phiên, và riêng người bị loại (RB-41).
+ * - session.started, question.opened, session.ended: cả phòng.
+ * Hết giờ không có tín hiệu: máy khách đã có questionEndsAt nên tự khoá và gọi lại REST đúng mốc đó.
+ */
+export const LIVE_SIGNAL_REASONS = [
+  'participant.joined',
+  'participant.updated',
+  'participant.left',
+  'answer.received',
+  'session.updated',
+  'session.started',
+  'question.opened',
+  'session.ended',
+] as const;
+export type LiveSignalReason = (typeof LIVE_SIGNAL_REASONS)[number];
+
+/** Payload của sự kiện `live.changed`. Không mang dữ liệu nghiệp vụ: nhận xong thì gọi lại REST (RISK-04). */
+export interface LiveSignal {
+  sessionId: Id;
+  reason: LiveSignalReason;
+  serverTime: IsoDate;
+}

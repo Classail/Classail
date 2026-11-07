@@ -1,0 +1,218 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
+import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import type {
+  CreateLiveResponse,
+  JoinLiveResponse,
+  LiveAnswerResponse,
+  LiveHostView,
+  LiveRoomLookup,
+  ParticipantStateView,
+  ParticipantView,
+} from '@aquora/contracts';
+import type { AuthUser } from '../../common/auth/auth-user';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { ParticipantToken } from '../../common/auth/participant-token.decorator';
+import { Public } from '../../common/auth/public.decorator';
+import {
+  CreateLiveDto,
+  JoinLiveDto,
+  LiveAnswerDto,
+  LiveRoomParamsDto,
+  NextQuestionDto,
+  UpdateLiveDto,
+  UpdateParticipantDto,
+} from './live.dto';
+import { LiveService } from './live.service';
+
+/**
+ * Controller chỉ khai báo route, nhận DTO đã kiểm tra, lấy người dùng hoặc token người chơi và gọi đúng một
+ * hàm service. Không viết nghiệp vụ, không gọi Prisma ở đây. Endpoint: docs/backend/rest-api.md, mục Live.
+ * Route của người chơi là @Public(): khách xác thực bằng header X-Participant-Token (@ParticipantToken()).
+ */
+@ApiTags('live')
+@Controller()
+export class LiveController {
+  constructor(private readonly live: LiveService) {}
+
+  // ---------- Chủ phiên (giáo viên) ----------
+
+  @Post('live-sessions')
+  @ApiOperation({
+    summary:
+      'Tạo phiên live mở hoặc theo lớp, sinh PIN (T-04, RB-04, RB-25, RB-38, RB-46)',
+  })
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateLiveDto,
+  ): Promise<CreateLiveResponse> {
+    return this.live.create(user, dto);
+  }
+
+  @Get('live-sessions/:sessionId')
+  @ApiOperation({
+    summary:
+      'Trạng thái cho màn host, câu hiện tại, serverTime (T-05 đến T-07, RB-16, RB-26)',
+  })
+  getHostView(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<LiveHostView> {
+    return this.live.getHostView(user, sessionId);
+  }
+
+  @Patch('live-sessions/:sessionId')
+  @ApiOperation({
+    summary: 'Ẩn hoặc hiện nhân vật trên màn chiếu (T-05, RB-42)',
+  })
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: UpdateLiveDto,
+  ): Promise<LiveHostView> {
+    return this.live.update(user, sessionId, dto);
+  }
+
+  @Post('live-sessions/:sessionId/start')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Bắt đầu, cần ít nhất một người (T-05, RB-05, RB-07, RB-08)',
+  })
+  start(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<LiveHostView> {
+    return this.live.start(user, sessionId);
+  }
+
+  @Post('live-sessions/:sessionId/next-question')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Chuyển câu ở chế độ giáo viên chuyển (T-06, RB-08, RB-27)',
+  })
+  nextQuestion(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: NextQuestionDto,
+  ): Promise<LiveHostView> {
+    return this.live.nextQuestion(user, sessionId, dto);
+  }
+
+  @Post('live-sessions/:sessionId/end')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Kết thúc phiên (T-06, RB-05, RB-39)' })
+  end(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<LiveHostView> {
+    return this.live.end(user, sessionId);
+  }
+
+  @Get('live-sessions/:sessionId/participants')
+  @ApiOperation({
+    summary: 'Người trong sảnh và tiến độ (T-05, T-06, RB-38, RB-39)',
+  })
+  listParticipants(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<ParticipantView[]> {
+    return this.live.listParticipants(user, sessionId);
+  }
+
+  // ---------- Người chơi (khách hoặc tài khoản) ----------
+
+  @Public()
+  @Get('live-rooms/:pin')
+  @ApiOperation({
+    summary:
+      'Tìm phòng theo PIN: không có, đang chờ, đã chạy, đã kết thúc (G-01, G-07, RB-06, RB-07)',
+  })
+  lookupRoom(@Param() params: LiveRoomParamsDto): Promise<LiveRoomLookup> {
+    return this.live.lookupRoom(params.pin);
+  }
+
+  @Public()
+  @Post('live-sessions/:sessionId/participants')
+  @ApiOperation({
+    summary:
+      'Vào phòng với tên và nhân vật, nhận participantToken (G-01, G-02, S-10, RB-22, RB-35, RB-40)',
+  })
+  join(
+    @CurrentUser() user: AuthUser | undefined,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: JoinLiveDto,
+  ): Promise<JoinLiveResponse> {
+    return this.live.join(user, sessionId, dto);
+  }
+
+  @Public()
+  @ApiSecurity('participant')
+  @Get('live-sessions/:sessionId/participants/me')
+  @ApiOperation({
+    summary:
+      'Trạng thái của tôi khi vào lại: câu hiện tại không có đáp án, serverTime (G-02 đến G-06, RB-16, RB-38, NFR-04)',
+  })
+  getMyState(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @ParticipantToken() token: string,
+  ): Promise<ParticipantStateView> {
+    return this.live.getMyState(sessionId, token);
+  }
+
+  @Public()
+  @ApiSecurity('participant')
+  @Patch('live-sessions/:sessionId/participants/me')
+  @ApiOperation({
+    summary: 'Đổi nhân vật khi phòng còn CHỜ (G-02, RB-35, RB-36)',
+  })
+  updateMyAvatar(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @ParticipantToken() token: string,
+    @Body() dto: UpdateParticipantDto,
+  ): Promise<ParticipantStateView> {
+    return this.live.updateMyAvatar(sessionId, token, dto);
+  }
+
+  @Public()
+  @ApiSecurity('participant')
+  @Put('live-sessions/:sessionId/participants/me/answers/:questionIndex')
+  @ApiOperation({
+    summary:
+      'Trả lời một câu, gửi lặp không cộng điểm (G-03, G-04, RB-09, RB-10, RB-26)',
+  })
+  answer(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Param('questionIndex', ParseIntPipe) questionIndex: number,
+    @ParticipantToken() token: string,
+    @Body() dto: LiveAnswerDto,
+  ): Promise<LiveAnswerResponse> {
+    return this.live.answer(sessionId, token, questionIndex, dto);
+  }
+
+  // ---------- Chủ phiên: đặt sau các route participants/me để route tĩnh khớp trước ----------
+
+  @Delete('live-sessions/:sessionId/participants/:participantId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Loại người tham gia khi phòng còn CHỜ (T-05, RB-41)',
+  })
+  kick(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Param('participantId', ParseUUIDPipe) participantId: string,
+  ): Promise<void> {
+    return this.live.kick(user, sessionId, participantId);
+  }
+}

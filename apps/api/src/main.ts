@@ -1,32 +1,70 @@
-/**
- * This is not a production server yet!
- * This is only a minimal backend to get started.
- */
-
-import { Logger } from '@nestjs/common';
+import { Logger, VersioningType } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app/app.module';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { AppModule } from './app.module';
+import type { Env } from './config/env.validation';
+import { createValidationPipe } from './common/http/validation-pipe';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  const globalPrefix = 'api';
-  app.setGlobalPrefix(globalPrefix);
-  const port = process.env.PORT || 3333;
+  const config = app.get(ConfigService<Env, true>);
+
+  // Mọi route nằm dưới /api/v1 (docs/backend/rest-api.md).
+  app.setGlobalPrefix('api');
+  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+  app.enableCors({
+    origin: config
+      .get('WEB_ORIGIN', { infer: true })
+      .split(',')
+      .map((o) => o.trim()),
+  });
+  app.useGlobalPipes(createValidationPipe());
+
+  const swagger = new DocumentBuilder()
+    .setTitle('Aquora API')
+    .setDescription(
+      'REST API v1. Quy ước và danh sách endpoint: docs/backend/rest-api.md. ' +
+        'Route trả 501 NOT_IMPLEMENTED là phần còn TODO.',
+    )
+    .setVersion('1')
+    .addBearerAuth(
+      { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      'supabase',
+    )
+    .addApiKey(
+      { type: 'apiKey', in: 'header', name: 'X-Participant-Token' },
+      'participant',
+    )
+    .addApiKey(
+      { type: 'apiKey', in: 'header', name: 'X-Dev-Account-Id' },
+      'dev-account',
+    )
+    .addSecurityRequirements('supabase')
+    .addSecurityRequirements('dev-account')
+    .build();
+  SwaggerModule.setup(
+    'api/docs',
+    app,
+    SwaggerModule.createDocument(app, swagger),
+    { jsonDocumentUrl: 'api/docs-json' },
+  );
+
+  const port = config.get('PORT', { infer: true });
   await app.listen(port);
-  // Set when Nx waits for this server to be ready
-  if (process.env.NX_READY_SIGNAL_SOCKET) {
+  // Báo cho Nx biết server đã sẵn sàng (nx serve).
+  if (process.env['NX_READY_SIGNAL_SOCKET']) {
     try {
-      // Function keeps TypeScript and bundlers from rewriting or bundling the import
       const load = new Function('s', 'return import(s)') as (
         s: string,
       ) => Promise<{ emitReadySignal(server: unknown): boolean }>;
       (await load('@nx/js/ready-signal')).emitReadySignal(app.getHttpServer());
     } catch {
-      // @nx/js isn't installed
+      // @nx/js chưa cài
     }
   }
   Logger.log(
-    `🚀 Application is running on: http://localhost:${port}/${globalPrefix}`,
+    `API chạy tại http://localhost:${port}/api/v1, Swagger tại http://localhost:${port}/api/docs`,
   );
 }
 

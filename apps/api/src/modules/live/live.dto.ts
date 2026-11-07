@@ -1,0 +1,171 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsDefined,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import {
+  LIVE_ADVANCE_MODES,
+  LIVE_KINDS,
+  type AvatarInput,
+  type NextQuestionRequest,
+  type CreateLiveRequest,
+  type JoinLiveRequest,
+  type LiveAdvanceMode,
+  type LiveAnswerRequest,
+  type LiveKind,
+  type UpdateLiveRequest,
+  type UpdateParticipantRequest,
+} from '@aquora/contracts';
+
+// Request DTO của mô-đun live. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// DTO chỉ kiểm tra định dạng. Quy tắc theo trạng thái phiên (RB-06, RB-07, RB-36), tên chỉ toàn khoảng trắng
+// (RB-40, NAME_INVALID) và giá trị nhân vật có trong danh mục (RB-35) kiểm tra ở service.
+
+export class AvatarInputDto implements AvatarInput {
+  @ApiProperty({
+    maxLength: 32,
+    example: 'cat',
+    description: 'Con vật trong danh mục cố định (RB-35)',
+  })
+  @IsString()
+  @IsNotEmpty({ message: 'Chọn con vật cho nhân vật.' })
+  @MaxLength(32)
+  skin!: string;
+
+  @ApiProperty({
+    maxLength: 32,
+    example: '#FF9A3D',
+    description: 'Màu trong danh mục cố định (RB-35)',
+  })
+  @IsString()
+  @IsNotEmpty({ message: 'Chọn màu cho nhân vật.' })
+  @MaxLength(32)
+  color!: string;
+
+  @ApiProperty({
+    maxLength: 32,
+    example: 'crown',
+    description: 'Phụ kiện trong danh mục cố định (RB-35)',
+  })
+  @IsString()
+  @IsNotEmpty({ message: 'Chọn phụ kiện cho nhân vật.' })
+  @MaxLength(32)
+  accessory!: string;
+}
+
+export class CreateLiveDto implements CreateLiveRequest {
+  @ApiProperty({ format: 'uuid', description: 'Quiz đã xuất bản (RB-03)' })
+  @IsUUID('all', { message: 'quizId phải là UUID.' })
+  quizId!: string;
+
+  @ApiProperty({
+    enum: LIVE_KINDS,
+    description:
+      'OPEN: ai có PIN cũng vào. CLASS: chỉ người trong danh sách lớp (RB-22).',
+  })
+  @IsIn(LIVE_KINDS)
+  kind!: LiveKind;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Bắt buộc khi kind = CLASS; live mở thì bỏ qua.',
+  })
+  @ValidateIf((dto: CreateLiveDto) => dto.kind === 'CLASS')
+  @IsUUID('all', { message: 'Live lớp cần chọn lớp.' })
+  classId?: string;
+
+  @ApiProperty({
+    enum: LIVE_ADVANCE_MODES,
+    default: 'TEACHER',
+    description:
+      'TEACHER: giáo viên chuyển câu. AUTO: mỗi người tự sang câu (RB-38). Không đổi sau khi bắt đầu (RB-37).',
+  })
+  @IsIn(LIVE_ADVANCE_MODES)
+  advanceMode!: LiveAdvanceMode;
+
+  @ApiProperty({
+    minimum: 10,
+    maximum: 300,
+    default: 30,
+    description: 'Giây mỗi câu (RB-25).',
+  })
+  @IsInt()
+  @Min(10, { message: 'Thời lượng mỗi câu từ 10 đến 300 giây.' })
+  @Max(300, { message: 'Thời lượng mỗi câu từ 10 đến 300 giây.' })
+  questionDuration!: number;
+}
+
+export class UpdateLiveDto implements UpdateLiveRequest {
+  @ApiProperty({
+    description:
+      'true: ẩn nhân vật trên màn chiếu (sảnh và bảng xếp hạng của giáo viên) (RB-42).',
+  })
+  @IsBoolean()
+  hideAvatars!: boolean;
+}
+
+/** Tham số đường dẫn GET /live-rooms/{pin}. */
+export class LiveRoomParamsDto {
+  @ApiProperty({ example: '482913', pattern: '^\\d{6}$' })
+  @Matches(/^\d{6}$/, { message: 'PIN gồm 6 chữ số.' })
+  pin!: string;
+}
+
+export class JoinLiveDto implements JoinLiveRequest {
+  @ApiPropertyOptional({
+    minLength: 1,
+    maxLength: 16,
+    description:
+      'Bắt buộc với live mở; live lớp bỏ trống thì dùng tên tài khoản (RB-40).',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(1, 16, { message: 'Tên hiển thị từ 1 đến 16 ký tự.' })
+  name?: string;
+
+  @ApiProperty({ type: AvatarInputDto })
+  @IsDefined({ message: 'Chọn nhân vật trước khi vào phòng.' })
+  @ValidateNested()
+  @Type(() => AvatarInputDto)
+  avatar!: AvatarInputDto;
+}
+
+export class UpdateParticipantDto implements UpdateParticipantRequest {
+  @ApiProperty({ type: AvatarInputDto })
+  @IsDefined({ message: 'Chọn nhân vật.' })
+  @ValidateNested()
+  @Type(() => AvatarInputDto)
+  avatar!: AvatarInputDto;
+}
+
+export class LiveAnswerDto implements LiveAnswerRequest {
+  @ApiProperty({ minimum: 0, maximum: 3, description: 'Lựa chọn 0 đến 3' })
+  @IsInt()
+  @Min(0, { message: 'Lựa chọn từ 0 đến 3.' })
+  @Max(3, { message: 'Lựa chọn từ 0 đến 3.' })
+  choice!: number;
+}
+
+export class NextQuestionDto implements NextQuestionRequest {
+  @ApiProperty({
+    minimum: 0,
+    description: 'Câu đang mở mà host nhìn thấy (LiveHostView.currentIndex)',
+  })
+  @IsInt()
+  @Min(0)
+  fromIndex!: number;
+}

@@ -1,0 +1,110 @@
+# Bài tự làm (E5, SCRUM-93).
+# Thứ tự: "loginTeacher", "loginLearner", "createAssignment", rồi phía người học "startAttempt", lưu đáp án, nộp.
+# Giảng viên: Nguyễn Thu Hà. Người học: Trần Minh (thuộc lớp CSC10004 · Nhóm 2).
+
+@teacherEmail = ha.nt@hcmus.edu.vn
+@learnerEmail = minh.tran@hcmus.edu.vn
+@teacherToken = {{loginTeacher.response.body.$.access_token}}
+@learnerToken = {{loginLearner.response.body.$.access_token}}
+# Quiz "Ôn tập C++ cơ bản" (đã xuất bản, riêng tư) và lớp mẫu
+@quizId = 0c000000-0000-4000-8000-000000000003
+@classId = 0d000000-0000-4000-8000-000000000001
+@assignmentId = {{createAssignment.response.body.$.id}}
+@attemptId = {{startAttempt.response.body.$.id}}
+@attemptVersion = {{startAttempt.response.body.$.version}}
+
+### Đăng nhập giảng viên
+# @name loginTeacher
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{teacherEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Đăng nhập người học
+# @name loginLearner
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{learnerEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Giao bài cho lớp; classId null là giao bằng link. Chụp nội dung quiz lúc giao (RB-04, RB-22)
+# @name createAssignment
+POST {{baseUrl}}/assignments
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "quizId": "{{quizId}}",
+  "classId": "{{classId}}"
+}
+
+### Bài đã giao: lọc classId, status (OPEN, CLOSED)
+GET {{baseUrl}}/assignments?status=OPEN
+Authorization: Bearer {{teacherToken}}
+
+### Chi tiết bài giao và tiến độ từng người
+GET {{baseUrl}}/assignments/{{assignmentId}}
+Authorization: Bearer {{teacherToken}}
+
+### Người học: bài được giao cho tôi (mảng)
+GET {{baseUrl}}/me/assignments
+Authorization: Bearer {{learnerToken}}
+
+### Bắt đầu hoặc tiếp tục lượt làm; mỗi tài khoản một lượt (RB-11)
+# @name startAttempt
+POST {{baseUrl}}/assignments/{{assignmentId}}/attempts
+Authorization: Bearer {{learnerToken}}
+
+### Xem lượt làm: câu hỏi không kèm đáp án (RB-16)
+GET {{baseUrl}}/attempts/{{attemptId}}
+Authorization: Bearer {{learnerToken}}
+
+### Lưu đáp án câu 0; choice null để bỏ chọn; version sai trả 409 VERSION_CONFLICT (RB-13)
+# @name saveAnswer
+PUT {{baseUrl}}/attempts/{{attemptId}}/answers/0
+Authorization: Bearer {{learnerToken}}
+Content-Type: application/json
+
+{
+  "choice": 1,
+  "version": {{attemptVersion}}
+}
+
+### Lưu đáp án câu 1 với version mới từ "saveAnswer"
+PUT {{baseUrl}}/attempts/{{attemptId}}/answers/1
+Authorization: Bearer {{learnerToken}}
+Content-Type: application/json
+
+{
+  "choice": 0,
+  "version": {{saveAnswer.response.body.$.version}}
+}
+
+### Lưu câu đang làm để mở lại trên thiết bị khác (204)
+PATCH {{baseUrl}}/attempts/{{attemptId}}
+Authorization: Bearer {{learnerToken}}
+Content-Type: application/json
+
+{
+  "currentIndex": 1
+}
+
+### Nộp bài; nộp lặp trả cùng trạng thái, không tạo lượt thứ hai (RB-14)
+POST {{baseUrl}}/attempts/{{attemptId}}/submit
+Authorization: Bearer {{learnerToken}}
+
+### Giảng viên đóng bài: chốt các lượt đang làm (RB-15)
+POST {{baseUrl}}/assignments/{{assignmentId}}/close
+Authorization: Bearer {{teacherToken}}
+
+### Người học xem kết quả sau khi bài đóng (RB-16)
+GET {{baseUrl}}/attempts/{{attemptId}}/result
+Authorization: Bearer {{learnerToken}}

@@ -1,0 +1,168 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type {
+  AssignmentDetail,
+  AssignmentSummary,
+  AttemptResult,
+  AttemptView,
+  MyAssignmentView,
+  Paginated,
+  SaveAnswerResponse,
+} from '@aquora/contracts';
+import type { AuthUser } from '../../common/auth/auth-user';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import {
+  AssignmentQueryDto,
+  CreateAssignmentDto,
+  SaveAnswerDto,
+  UpdateAttemptDto,
+} from './assignments.dto';
+import { AssignmentsService } from './assignments.service';
+
+/**
+ * Controller chỉ khai báo route, nhận DTO đã kiểm tra, lấy người dùng và gọi đúng một hàm service.
+ * Không viết nghiệp vụ, không gọi Prisma ở đây. Endpoint: docs/backend/rest-api.md, mục Assignments.
+ * Route đủ đường dẫn vì mô-đun có ba gốc: /assignments, /me/assignments, /attempts.
+ */
+@ApiTags('assignments')
+@Controller()
+export class AssignmentsController {
+  constructor(private readonly assignments: AssignmentsService) {}
+
+  @Post('assignments')
+  @ApiOperation({
+    summary:
+      'Giao bài cho lớp hoặc mở link, chụp nội dung quiz (T-04, RB-03, RB-04, RB-22, RB-46)',
+  })
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateAssignmentDto,
+  ): Promise<AssignmentDetail> {
+    return this.assignments.create(user, dto);
+  }
+
+  @Get('assignments')
+  @ApiOperation({ summary: 'Bài tôi đã giao (T-10, RB-46)' })
+  list(
+    @CurrentUser() user: AuthUser,
+    @Query() query: AssignmentQueryDto,
+  ): Promise<Paginated<AssignmentSummary>> {
+    return this.assignments.list(user, query);
+  }
+
+  @Get('assignments/:assignmentId')
+  @ApiOperation({
+    summary: 'Theo dõi: chưa làm, đang làm, đã nộp, bị chốt (T-08, RB-30)',
+  })
+  get(
+    @CurrentUser() user: AuthUser,
+    @Param('assignmentId', ParseUUIDPipe) assignmentId: string,
+  ): Promise<AssignmentDetail> {
+    return this.assignments.get(user, assignmentId);
+  }
+
+  @Post('assignments/:assignmentId/close')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Đóng bài, chốt mọi lượt đang làm, công bố kết quả (T-08, RB-12, RB-15, RB-20)',
+  })
+  close(
+    @CurrentUser() user: AuthUser,
+    @Param('assignmentId', ParseUUIDPipe) assignmentId: string,
+  ): Promise<AssignmentDetail> {
+    return this.assignments.close(user, assignmentId);
+  }
+
+  @Get('me/assignments')
+  @ApiOperation({ summary: 'Bài được giao cho tôi (S-01, RB-16, RB-46)' })
+  listMine(@CurrentUser() user: AuthUser): Promise<MyAssignmentView[]> {
+    return this.assignments.listMine(user);
+  }
+
+  @Post('assignments/:assignmentId/attempts')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Bắt đầu lượt làm, đã có thì trả lượt cũ (S-03, RB-11, RB-22, RB-46)',
+  })
+  startAttempt(
+    @CurrentUser() user: AuthUser,
+    @Param('assignmentId', ParseUUIDPipe) assignmentId: string,
+  ): Promise<AttemptView> {
+    return this.assignments.startAttempt(user, assignmentId);
+  }
+
+  @Get('attempts/:attemptId')
+  @ApiOperation({
+    summary:
+      'Câu hỏi (không có đáp án), câu trả lời đã lưu, version (S-04, RB-13, RB-16)',
+  })
+  getAttempt(
+    @CurrentUser() user: AuthUser,
+    @Param('attemptId', ParseUUIDPipe) attemptId: string,
+  ): Promise<AttemptView> {
+    return this.assignments.getAttempt(user, attemptId);
+  }
+
+  @Put('attempts/:attemptId/answers/:questionIndex')
+  @ApiOperation({
+    summary:
+      'Lưu một câu trả lời kèm version; version cũ trả 409 VERSION_CONFLICT (S-04, S-08, RB-13, RB-20)',
+  })
+  saveAnswer(
+    @CurrentUser() user: AuthUser,
+    @Param('attemptId', ParseUUIDPipe) attemptId: string,
+    @Param('questionIndex', ParseIntPipe) questionIndex: number,
+    @Body() dto: SaveAnswerDto,
+  ): Promise<SaveAnswerResponse> {
+    return this.assignments.saveAnswer(user, attemptId, questionIndex, dto);
+  }
+
+  @Patch('attempts/:attemptId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Nhớ câu đang xem (S-04, RB-13)' })
+  updateAttempt(
+    @CurrentUser() user: AuthUser,
+    @Param('attemptId', ParseUUIDPipe) attemptId: string,
+    @Body() dto: UpdateAttemptDto,
+  ): Promise<void> {
+    return this.assignments.updateAttempt(user, attemptId, dto);
+  }
+
+  @Post('attempts/:attemptId/submit')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Nộp bài; nộp lặp trả cùng trạng thái (S-05, RB-14, RB-20)',
+  })
+  submit(
+    @CurrentUser() user: AuthUser,
+    @Param('attemptId', ParseUUIDPipe) attemptId: string,
+  ): Promise<AttemptView> {
+    return this.assignments.submit(user, attemptId);
+  }
+
+  @Get('attempts/:attemptId/result')
+  @ApiOperation({
+    summary: 'Kết quả sau khi công bố (S-06, S-07, RB-16, RB-17, RB-18)',
+  })
+  getResult(
+    @CurrentUser() user: AuthUser,
+    @Param('attemptId', ParseUUIDPipe) attemptId: string,
+  ): Promise<AttemptResult> {
+    return this.assignments.getResult(user, attemptId);
+  }
+}

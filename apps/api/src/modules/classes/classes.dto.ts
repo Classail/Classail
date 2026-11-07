@@ -1,0 +1,76 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import {
+  IsBoolean,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+} from 'class-validator';
+import type {
+  ClassQuery,
+  CreateClassRequest,
+  EnrollRequest,
+  UpdateClassRequest,
+} from '@aquora/contracts';
+import { PageQueryDto } from '../../common/http/pagination.dto';
+
+// Request DTO của mô-đun classes. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// DTO chỉ kiểm tra định dạng; mã có tồn tại, lớp có lưu trữ hay không (RB-21) kiểm tra ở service.
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+/** `sort` cho phép createdAt, name (mặc định "-createdAt"); `q` tìm theo tên lớp. */
+export class ClassQueryDto extends PageQueryDto implements ClassQuery {
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Bỏ trống: mọi lớp; true: chỉ lớp lưu trữ; false: chỉ lớp đang dùng',
+  })
+  @IsOptional()
+  // Query string luôn là chữ, và chuyển kiểu ngầm (enableImplicitConversion) đã biến 'false' thành true trước
+  // khi tới đây, nên đọc giá trị gốc obj[key] rồi đổi 'true'/'false'; giá trị khác để IsBoolean báo lỗi.
+  @Transform(({ obj, key }: { obj: Record<string, unknown>; key: string }) =>
+    obj[key] === 'true' ? true : obj[key] === 'false' ? false : obj[key],
+  )
+  @IsBoolean({ message: 'archived chỉ nhận true hoặc false.' })
+  archived?: boolean;
+}
+
+export class CreateClassDto implements CreateClassRequest {
+  @ApiProperty({ maxLength: 80, example: 'CSC10004 · Nhóm 2' })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Nhập tên lớp.' })
+  @MaxLength(80, { message: 'Tên lớp tối đa 80 ký tự.' })
+  name!: string;
+}
+
+export class UpdateClassDto implements UpdateClassRequest {
+  @ApiProperty({ maxLength: 80, example: 'CSC10004 · Nhóm 2' })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Nhập tên lớp.' })
+  @MaxLength(80, { message: 'Tên lớp tối đa 80 ký tự.' })
+  name!: string;
+}
+
+export class EnrollDto implements EnrollRequest {
+  @ApiProperty({
+    minLength: 6,
+    maxLength: 6,
+    example: 'K7M2QX',
+    description:
+      'Mã lớp 6 ký tự; không phân biệt hoa thường, khoảng trắng hai đầu bị bỏ',
+  })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsString()
+  @Length(6, 6, { message: 'Mã lớp gồm đúng 6 ký tự.' })
+  @Matches(/^[A-Z0-9]{6}$/, { message: 'Mã lớp chỉ gồm chữ và số.' })
+  code!: string;
+}

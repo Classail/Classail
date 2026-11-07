@@ -2,6 +2,10 @@ const { NxAppWebpackPlugin } = require('@nx/webpack/app-plugin');
 const { join } = require('path');
 
 module.exports = {
+  // Prisma Client sinh ra (src/generated/prisma) import kèm đuôi .js trỏ tới tệp .ts.
+  resolve: {
+    extensionAlias: { '.js': ['.ts', '.js'] },
+  },
   output: {
     path: join(__dirname, 'dist'),
     clean: true,
