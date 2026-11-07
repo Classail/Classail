@@ -1,0 +1,21 @@
+import { Module } from '@nestjs/common';
+import { PublicQuizzesController } from './public-quizzes.controller';
+import { PublicQuizzesPolicy } from './public-quizzes.policy';
+import { PublicQuizzesPrismaRepository } from './public-quizzes.prisma-repository';
+import { PUBLIC_QUIZZES_REPOSITORY } from './public-quizzes.repository';
+import { PublicQuizzesService } from './public-quizzes.service';
+
+@Module({
+  controllers: [PublicQuizzesController],
+  providers: [
+    PublicQuizzesService,
+    PublicQuizzesPolicy,
+    // Repository pattern: service nhận interface qua token; đổi cài đặt chỉ sửa dòng này.
+    {
+      provide: PUBLIC_QUIZZES_REPOSITORY,
+      useClass: PublicQuizzesPrismaRepository,
+    },
+  ],
+  exports: [PublicQuizzesService],
+})
+export class PublicQuizzesModule {}

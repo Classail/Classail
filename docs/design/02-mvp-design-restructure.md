@@ -1,8 +1,8 @@
 # Kế hoạch tái cấu trúc design cho MVP
 
-Tài liệu này là "khung xương" cho design v2 của Aquora, xây từ BRD v0.3, cập nhật theo v0.4 (`docs/brd/IAP_BRD_MVP_v0.4.md`). Mục đích: trước khi vẽ lại bất kỳ màn hình nào, nhóm thống nhất kiến trúc thông tin, danh sách màn hình, trạng thái bắt buộc và foundations. Mỗi màn hình đều trỏ về mã yêu cầu (BR/RB/NFR) để truy ngược được, đúng tinh thần BRD §4.3.
+Tài liệu này là "khung xương" cho design v2 của Aquora, xây từ BRD v0.3, cập nhật theo v0.4 và v0.5 (`docs/brd/IAP_BRD_MVP_v0.5.md`, bản hiện hành; các mã BR/RB/AC/Q trong tài liệu này trỏ về v0.5). Mục đích: trước khi vẽ lại bất kỳ màn hình nào, nhóm thống nhất kiến trúc thông tin, danh sách màn hình, trạng thái bắt buộc và foundations. Mỗi màn hình đều trỏ về mã yêu cầu (BR/RB/NFR) để truy ngược được, đúng tinh thần BRD §4.3.
 
-Đã đối chiếu với file Figma hiện tại (DEMO) ở tài liệu 03: file cũ là đặc tả lại Wayground, khoảng 14/34 màn hình có bố cục tham khảo được, không có foundations/component dùng lại được, và luồng live vi phạm RB-16/RB-28. Kết luận: dựng file **Aquora · Design v2** theo tài liệu này; bản nháp foundations đã ghi ở `DESIGN.md` gốc repo (§6 dưới đây chỉ còn là tóm tắt).
+Cập nhật 06/11/2026: design dựng trên canvas Claude Design (tài liệu `05`); nhóm không dùng Figma nữa. Bản demo cũ là đặc tả lại Wayground, không có foundations/component dùng lại được và luồng live vi phạm RB-16/RB-28, nên Design v2 dựng mới theo tài liệu này; bản nháp foundations đã ghi ở `DESIGN.md` gốc repo (§6 dưới đây chỉ còn là tóm tắt).
 
 ## 0. Thay đổi mô hình tài khoản (03/11/2026, quyết định của chủ dự án)
 
@@ -46,7 +46,7 @@ Ba bề mặt dùng chung một design system (§6, §7) nhưng khác mật đ�
 ```
 Public
 ├── Trang vào (nhập PIN nổi bật + nút Đăng nhập/Đăng ký)        BR-GST-01
-├── Đăng nhập / Đăng ký (chọn vai trò) / Xác minh email / Quên mật khẩu   BR-TEA-01, BR-LRN-01, Q04
+├── Đăng nhập / Đăng ký (không chọn vai trò) / Xác minh email / Quên mật khẩu   BR-TEA-01, BR-LRN-01, §0
 └── /join/:pin  (khách)                                           BR-GST-01..04
 
 Teacher
@@ -57,11 +57,13 @@ Teacher
 │   └── Bài giao: Theo dõi hoàn thành → Đóng → Báo cáo            BR-TEA-07, BR-CLS-04
 ├── Lớp học                                                       BR-CLS-01..03
 │   └── Lớp: Roster · Mã tham gia · Hoạt động của lớp · Lưu trữ
-└── Tài khoản
+├── Tài khoản (hồ sơ, đổi tổ chức, đăng xuất) và Thông báo        §0, BR-ORG-03
+└── Quản trị tổ chức (chỉ vai trò Quản trị): Đăng ký tổ chức · Thành viên · Mời   BR-ORG-01..04
 
 Learner
 ├── Trang chính: Bài được giao (mở / đã nộp / đã chốt) + Lớp của tôi   BR-LRN-02/06, BR-CLS-05
-├── Tham gia lớp bằng mã                                          BR-CLS-02
+├── Lớp của tôi: lớp đang học, lớp đã lưu trữ                     BR-CLS-05
+├── Tham gia lớp bằng mã hoặc mã QR                               BR-CLS-02
 ├── Làm bài: /a/:assignmentId                                     BR-LRN-03..05
 ├── Live lớp: /live/:sessionId (dùng lại UI khách, có tài khoản)  §7.3
 ├── Kết quả: /a/:assignmentId/result, /live/:sessionId/result     BR-LRN-07, BR-GST-04
@@ -76,31 +78,34 @@ Ký hiệu trạng thái bắt buộc: **R** rỗng, **L** đang tải, **E** l�
 
 ### 4.1 Dùng chung
 
-| ID   | Màn hình              | Nội dung chính                                                   | Trạng thái | Căn cứ           |
-| ---- | --------------------- | ---------------------------------------------------------------- | ---------- | ---------------- |
-| C-01 | Trang vào             | Ô PIN 6 số rất lớn, nút "Vào phòng"; phụ: Đăng nhập, Đăng ký.    | E          | RB-06, BR-GST-01 |
-| C-02 | Đăng ký               | Email, mật khẩu, tên hiển thị. Không chọn vai trò (xem §0).      | E          | §0               |
-| C-03 | Xác minh email        | Trạng thái chờ xác minh, gửi lại.                                | E          | BR-TEA-01        |
-| C-04 | Đăng nhập             | Email/mật khẩu; quay về đúng đường dẫn sau đăng nhập (returnTo). | E          | BR-LRN-02        |
-| C-05 | Quên/đặt lại mật khẩu |                                                                  | E          | BR-TEA-01        |
-| C-06 | Không có quyền / 404  | Giải thích và lối ra (về trang chính, nhập PIN khác).            | –          | RB-19, NFR-02    |
+| ID         | Màn hình              | Nội dung chính                                                                                                                                                                                | Trạng thái | Căn cứ           |
+| ---------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------- |
+| C-01       | Trang vào             | Ô PIN 6 số rất lớn, nút "Vào phòng"; phụ: Đăng nhập, Đăng ký.                                                                                                                                 | E          | RB-06, BR-GST-01 |
+| C-02       | Đăng ký               | Email, mật khẩu, tên hiển thị. Không chọn vai trò (xem §0).                                                                                                                                   | E          | §0               |
+| C-03       | Xác minh email        | Trạng thái chờ xác minh, gửi lại.                                                                                                                                                             | E          | BR-TEA-01        |
+| C-04       | Đăng nhập             | Email/mật khẩu; quay về đúng đường dẫn sau đăng nhập (returnTo).                                                                                                                              | E          | BR-LRN-02        |
+| C-05       | Quên/đặt lại mật khẩu |                                                                                                                                                                                               | E          | BR-TEA-01        |
+| C-06       | Không có quyền / 404  | Giải thích và lối ra (về trang chính, nhập PIN khác).                                                                                                                                         | –          | RB-19, NFR-02    |
+| C-07       | Tài khoản             | Hồ sơ, tổ chức đang dùng và đổi tổ chức, đăng xuất. Thêm sau rà soát BRD v0.5.                                                                                                                | L E        | BR-ORG-03        |
+| N-01       | Thông báo             | Lời mời vào tổ chức, thông báo hệ thống; đánh dấu đã đọc.                                                                                                                                     | R L E      | RB-32, BR-ORG-02 |
+| E-01..E-04 | Email hệ thống        | Mời (TH1), kích hoạt tài khoản (TH2), xác minh email, đặt lại mật khẩu. Hạn liên kết: lời mời 7 ngày (RB-32), kích hoạt 7 ngày, xác minh 24 giờ, đặt lại 30 phút (chủ dự án chốt 04/11/2026). | –          | RB-32, BR-TEA-01 |
 
 ### 4.2 Giáo viên
 
-| ID   | Màn hình                      | Nội dung chính                                                                                                                                          | Trạng thái | Căn cứ                   |
-| ---- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------ |
-| T-01 | Thư viện quiz                 | Danh sách quiz của mình, nhãn DRAFT/PUBLISHED, số câu, nút "Tạo quiz", hành động Tổ chức ngay trên thẻ.                                                 | R L E      | BR-TEA-02, QUIZ_STATUSES |
-| T-02 | Soạn quiz (editor)            | Tên, mô tả; danh sách câu kéo thả; mỗi câu: nội dung + 4 lựa chọn + chọn đúng 1 đáp án; lưu nháp tự động.                                               | R L E O    | BR-TEA-03, RB-01/02      |
-| T-03 | Kiểm tra & xuất bản           | Danh sách lỗi theo câu (thiếu nội dung, thiếu lựa chọn, chưa chọn đáp án), chặn xuất bản khi còn lỗi.                                                   | E          | AC-01, RB-01..03         |
-| T-04 | Tổ chức (chọn chế độ)         | Hai lựa chọn ngang hàng: "Quiz trực tiếp" / "Giao bài". Live: đối tượng (mở/lớp), thời lượng 10–300s mặc định 30s. Giao bài: một lớp hoặc link mở.      | E          | BR-TEA-05/07, RB-25, Q06 |
-| T-05 | Sảnh chờ (host)               | PIN cực lớn + link, danh sách người đã vào (đếm), nút "Bắt đầu" chỉ bật khi ≥1 người.                                                                   | R L O      | RB-07/08, BR-TEA-06      |
-| T-06 | Điều khiển câu hỏi (host)     | Câu hiện tại, 4 lựa chọn (không đánh dấu đáp án đúng cho người chiếu), timer lớn, "x/y đã trả lời", nút Chuyển câu (xác nhận khi chuyển sớm), Kết thúc. | O K        | BR-TEA-06, RB-26/27      |
-| T-07 | Kết thúc live → Leaderboard   | Bảng toàn bộ người tham gia, đồng hạng 1,1,3, phân biệt tên trùng; nút sang Báo cáo.                                                                    | L          | BR-LIV-02, RB-28/29      |
-| T-08 | Giao bài: theo dõi hoàn thành | Roster đã chốt với trạng thái NOT_STARTED / IN_PROGRESS / SUBMITTED / AUTO_CLOSED, tỷ lệ hoàn tất, nút "Đóng bài" có xác nhận.                          | R L E      | BR-CLS-04, RB-15/30      |
-| T-09 | Báo cáo hoạt động             | Tổng quan (điểm, độ chính xác), tab Theo người tham gia / Theo câu (tỷ lệ đúng, mẫu số = lượt đã chốt), mở từng lượt.                                   | R L E      | BR-TEA-08, RB-17/18      |
-| T-10 | Danh sách hoạt động           | Live và bài giao của mình, lọc theo trạng thái WAITING/RUNNING/ENDED, OPEN/CLOSED.                                                                      | R L E      | BR-TEA-07/08             |
-| T-11 | Danh sách lớp                 | Lớp đang hoạt động/lưu trữ, nút "Tạo lớp".                                                                                                              | R L E      | BR-CLS-01                |
-| T-12 | Chi tiết lớp                  | Mã tham gia (đổi mã), roster (loại thành viên), hoạt động của lớp, lưu trữ lớp.                                                                         | R L E      | BR-CLS-02, RB-21/24      |
+| ID   | Màn hình                      | Nội dung chính                                                                                                                                                                                                                           | Trạng thái | Căn cứ                    |
+| ---- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------- |
+| T-01 | Thư viện quiz                 | Danh sách quiz của mình, nhãn DRAFT/PUBLISHED, số câu, nút "Tạo quiz", hành động Tổ chức ngay trên thẻ.                                                                                                                                  | R L E      | BR-TEA-02, QUIZ_STATUSES  |
+| T-02 | Soạn quiz (editor)            | Tên, mô tả; danh sách câu kéo thả; mỗi câu: nội dung + 4 lựa chọn + chọn đúng 1 đáp án; lưu nháp tự động.                                                                                                                                | R L E O    | BR-TEA-03, RB-01/02       |
+| T-03 | Kiểm tra & xuất bản           | Danh sách lỗi theo câu (thiếu nội dung, thiếu lựa chọn, chưa chọn đáp án), chặn xuất bản khi còn lỗi.                                                                                                                                    | E          | AC-01, RB-01..03          |
+| T-04 | Tổ chức (chọn chế độ)         | Hai lựa chọn ngang hàng: "Quiz trực tiếp" / "Giao bài". Live: đối tượng (mở/lớp), cách chuyển câu (giáo viên chuyển hoặc tự động theo người tham gia, BR-LIV-03), thời lượng 10–300s mặc định 30s. Giao bài: một lớp hoặc link mở.       | E          | BR-TEA-05/07, RB-25, Q06  |
+| T-05 | Sảnh chờ (host)               | PIN cực lớn + link, nút chiếu mã QR (hộp làm mờ nền), danh sách người đã vào (đếm), loại người chơi (RB-41), công tắc ẩn nhân vật trên màn chiếu (RB-42), nhãn chế độ chuyển câu, bản live lớp. Nút "Bắt đầu" chỉ bật khi ≥1 người.      | R L O      | RB-07/08/41/42, BR-TEA-06 |
+| T-06 | Điều khiển câu hỏi (host)     | Câu hiện tại, 4 lựa chọn (không đánh dấu đáp án đúng cho người chiếu), timer lớn, "x/y đã trả lời", nút Chuyển câu (xác nhận khi chuyển sớm), Kết thúc; danh sách người tham gia; chế độ tự động chuyển câu hiển thị tiến độ từng người. | O K        | BR-TEA-06, RB-26/27       |
+| T-07 | Kết thúc live → Leaderboard   | Bảng toàn bộ người tham gia, đồng hạng 1,1,3, phân biệt tên trùng; nút sang Báo cáo.                                                                                                                                                     | L          | BR-LIV-02, RB-28/29       |
+| T-08 | Giao bài: theo dõi hoàn thành | Roster đã chốt với trạng thái NOT_STARTED / IN_PROGRESS / SUBMITTED / AUTO_CLOSED, tỷ lệ hoàn tất, nút "Đóng bài" có xác nhận.                                                                                                           | R L E      | BR-CLS-04, RB-15/30       |
+| T-09 | Báo cáo hoạt động             | Tổng quan (điểm, độ chính xác), tab Theo người tham gia / Theo câu (tỷ lệ đúng, mẫu số = lượt đã chốt), mở từng lượt.                                                                                                                    | R L E      | BR-TEA-08, RB-17/18       |
+| T-10 | Danh sách hoạt động           | Live và bài giao của mình, lọc theo trạng thái WAITING/RUNNING/ENDED, OPEN/CLOSED.                                                                                                                                                       | R L E      | BR-TEA-07/08              |
+| T-11 | Danh sách lớp                 | Lớp đang hoạt động/lưu trữ, nút "Tạo lớp".                                                                                                                                                                                               | R L E      | BR-CLS-01                 |
+| T-12 | Chi tiết lớp                  | Mã tham gia (đổi mã), nút Chiếu mã QR (hộp làm mờ nền vì có dữ liệu cá nhân), roster (loại thành viên), hoạt động của lớp, lưu trữ lớp.                                                                                                  | R L E      | BR-CLS-02, RB-21/24       |
 
 ### 4.3 Người học có tài khoản
 
@@ -115,30 +120,32 @@ Ký hiệu trạng thái bắt buộc: **R** rỗng, **L** đang tải, **E** l�
 | S-07 | Kết quả cá nhân         | Điểm, độ chính xác, số đúng/sai/chưa trả lời; xem lại từng câu với đáp án đúng (chỉ sau công bố).               | L E D      | BR-LRN-07, RB-17        |
 | S-08 | Xung đột nhiều thiết bị | Thông báo "Bài đã được cập nhật ở thiết bị khác" + tải lại, không ghi đè im lặng.                               | –          | §7.3                    |
 | S-09 | Lịch sử                 | Các bài và live lớp đã tham gia.                                                                                | R L        | BR-LRN-07               |
+| S-10 | Vào live lớp            | Phòng live của lớp (dùng lại UI khách, có tài khoản): chưa bắt đầu, đã bắt đầu, đã đóng, không có quyền.        | D          | §7.3, RB-19             |
+| S-11 | Lớp của tôi             | Danh sách lớp đang học và đã lưu trữ; vào lớp bằng mã hoặc mã QR (S-02 từ mã QR).                               | R L E      | BR-CLS-05               |
 
 ### 4.3b Tổ chức (Enterprise) và lời mời
 
-| ID   | Màn hình                  | Nội dung chính                                                                                                          | Trạng thái | Căn cứ |
-| ---- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------- | ------ |
-| A-01 | Đăng ký tổ chức           | Tên trường/tổ chức, tên miền email (tuỳ chọn), email người đại diện (tài khoản đang đăng nhập), gói Enterprise.         | E          | §0     |
-| A-02 | Thành viên tổ chức        | Bảng tên, email, vai trò, trạng thái (Đã tham gia / Chờ chấp nhận / Chưa kích hoạt / Đã từ chối), gửi lại, đổi vai trò. | R L E      | §0     |
-| A-03 | Mời thành viên            | Dán email, chọn vai trò; xem trước: email đã có tài khoản (TH1) hay chưa (TH2) trước khi gửi.                           | E          | §0     |
-| I-01 | Lời mời vào tổ chức (TH1) | Tên tổ chức, người mời, vai trò, hạn; Chấp nhận / Từ chối; trạng thái đã chấp nhận.                                     | E K        | §0     |
-| I-02 | Kích hoạt tài khoản (TH2) | Email cố định, đặt tên hiển thị và mật khẩu; sau đó sang I-01. Trạng thái liên kết hết hạn.                             | E          | §0     |
+| ID   | Màn hình                  | Nội dung chính                                                                                                                                                                 | Trạng thái | Căn cứ |
+| ---- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------ |
+| A-01 | Đăng ký tổ chức           | Tên trường/tổ chức, tên miền email (tuỳ chọn), email người đại diện (tài khoản đang đăng nhập), gói Enterprise (giá và số thành viên là dữ liệu mẫu, chưa có bước thanh toán). | E          | §0     |
+| A-02 | Thành viên tổ chức        | Bảng tên, email, vai trò, trạng thái (Đã tham gia / Chờ chấp nhận / Chưa kích hoạt / Đã từ chối), gửi lại, đổi vai trò.                                                        | R L E      | §0     |
+| A-03 | Mời thành viên            | Dán email, chọn vai trò; xem trước: email đã có tài khoản (TH1) hay chưa (TH2) trước khi gửi.                                                                                  | E          | §0     |
+| I-01 | Lời mời vào tổ chức (TH1) | Tên tổ chức, người mời, vai trò, hạn; Chấp nhận / Từ chối; trạng thái đã chấp nhận.                                                                                            | E K        | §0     |
+| I-02 | Kích hoạt tài khoản (TH2) | Email cố định, đặt tên hiển thị và mật khẩu; sau đó sang I-01. Trạng thái liên kết hết hạn.                                                                                    | E          | §0     |
 
 ### 4.4 Khách tham gia live (dùng chung cho live lớp sau đăng nhập)
 
-| ID   | Màn hình                     | Nội dung chính                                                                                         | Trạng thái | Căn cứ              |
-| ---- | ---------------------------- | ------------------------------------------------------------------------------------------------------ | ---------- | ------------------- |
-| G-01 | Nhập PIN + tên               | PIN đã điền sẵn nếu vào bằng link; tên hiển thị bắt buộc không trống.                                  | E          | BR-GST-01, RB-06    |
-| G-02 | Sảnh chờ                     | "Đã vào phòng, chờ giáo viên bắt đầu", tên mình, số người trong phòng.                                 | O          | RB-07               |
-| G-03 | Trả lời câu hỏi              | Nội dung câu, 4 nút lựa chọn lớn, timer; sau khi bấm: "Đã nhận" và khóa (không đổi lựa chọn).          | O K        | BR-GST-02, RB-09/10 |
-| G-04 | Hết giờ / chờ câu tiếp       | "Hết giờ" hoặc "Đã trả lời, chờ câu tiếp"; không hiện đúng/sai, không hiện điểm.                       | O          | RB-16/26            |
-| G-05 | Kết thúc → Leaderboard       | Top 10 + hạng mình; kết quả cá nhân (điểm, độ chính xác).                                              | L          | BR-GST-04, RB-28/29 |
-| G-06 | Nối lại                      | Sau refresh: khôi phục đúng danh tính và trạng thái câu hiện tại; nếu hết hạn truy cập thì giải thích. | O E        | BR-GST-03, NFR-04   |
-| G-07 | Phòng đã kết thúc/không nhận | PIN không tồn tại, phòng đã chạy (không nhận người mới) hoặc đã kết thúc.                              | E          | RB-06/07            |
+| ID   | Màn hình                     | Nội dung chính                                                                                                                                                                             | Trạng thái | Căn cứ              |
+| ---- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------------------- |
+| G-01 | Nhập PIN + tên               | PIN đã điền sẵn nếu vào bằng link; tên hiển thị bắt buộc không trống.                                                                                                                      | E          | BR-GST-01, RB-06    |
+| G-02 | Sảnh chờ                     | "Đã vào phòng, chờ giáo viên bắt đầu", tên và nhân vật của mình, số người trong phòng, cách chơi (giáo viên chuyển câu hoặc tự động); trạng thái bị loại khỏi phòng. Đã vẽ lại 04/11/2026. | O          | RB-07, RB-41        |
+| G-03 | Trả lời câu hỏi              | Nội dung câu, 4 nút lựa chọn lớn, timer; sau khi bấm: "Đã nhận" và khóa (không đổi lựa chọn).                                                                                              | O K        | BR-GST-02, RB-09/10 |
+| G-04 | Hết giờ / chờ câu tiếp       | "Hết giờ" hoặc "Đã trả lời, chờ câu tiếp"; không hiện đúng/sai, không hiện điểm.                                                                                                           | O          | RB-16/26            |
+| G-05 | Kết thúc → Leaderboard       | Top 10 + hạng mình; kết quả cá nhân (điểm, độ chính xác).                                                                                                                                  | L          | BR-GST-04, RB-28/29 |
+| G-06 | Nối lại                      | Sau refresh: khôi phục đúng danh tính và trạng thái câu hiện tại; nếu hết hạn truy cập thì giải thích.                                                                                     | O E        | BR-GST-03, NFR-04   |
+| G-07 | Phòng đã kết thúc/không nhận | PIN không tồn tại, phòng đã chạy (không nhận người mới) hoặc đã kết thúc.                                                                                                                  | E          | RB-06/07            |
 
-Tổng: 6 + 12 + 9 + 7 = 34 màn hình, mỗi màn hình có 1–5 trạng thái. Đây là phạm vi tối thiểu để KPI-01 (hoàn tất hai chế độ) có thể nghiệm thu.
+Tổng: 8 + 12 + 11 + 5 + 7 = 43 màn hình và 4 email (47 mã), mỗi màn hình có 1–8 trạng thái; canvas có 228 artboard gồm bản desktop của Người học và Khách, chế độ tự động chuyển câu và các hộp xác nhận (xem `05`). Đây là phạm vi tối thiểu để KPI-01 (hoàn tất hai chế độ) có thể nghiệm thu.
 
 ## 5. Ma trận trạng thái bắt buộc
 
@@ -151,75 +158,70 @@ Mọi màn hình có dữ liệu từ máy chủ phải thiết kế ít nhất:
 | Có hạn/khóa                      | Hết giờ; đã đóng; đã nộp                                          | "Hết giờ cho câu này. Chờ giáo viên chuyển câu."                      |
 | Có quyền                         | Không có quyền; không trong danh sách được giao                   | "Bài này được giao cho lớp khác. Hỏi giáo viên để được thêm vào lớp." |
 
+Độ phủ trên canvas (04/11/2026): tất cả màn hình có dữ liệu từ máy chủ ở cột "Trạng thái" §4 đều có artboard cho từng trạng thái liệt kê (R rỗng, L đang tải, E lỗi, O mất kết nối, K khóa, D không có quyền); bảng trạng thái chi tiết ở `05` §3.
+
 ## 6. Foundations đề xuất (cần chốt ở bước 1 của quy trình)
 
 Bản nháp đầy đủ (hex theo vai trò, thang chữ, bố cục từng bề mặt, nhãn trạng thái, giọng văn) nằm ở `DESIGN.md` gốc repo, trạng thái v0 chưa chốt. Các gạch đầu dòng dưới đây là tóm tắt nguyên tắc; khi hai nơi lệch nhau thì `DESIGN.md` thắng.
 
-- **Màu theo vai trò, không theo hex.** Token semantic tối thiểu: `bg/surface/surface-raised`, `text/text-muted`, `border`, `primary` (hành động chính), `accent` (live/timer), `success/warning/danger/info` (trạng thái), `choice-a/b/c/d` (4 lựa chọn; phải phân biệt được bằng ký tự A–D và hình, không chỉ màu). Tương phản chữ ≥ 4.5:1. Chuẩn bị mode sáng; mode tối để sau MVP.
-- **Chữ:** một họ sans cho UI (hỗ trợ tiếng Việt đầy đủ, ví dụ Be Vietnam Pro, Inter, hoặc Source Sans 3) và tùy chọn một họ display cho PIN/timer/số điểm. Thang: 12/14/16/18/20/24/32/48/72 (PIN và timer dùng 48–72). Body 16px, line-height 1.5, dòng < 80 ký tự.
-- **Khoảng cách:** thang 4px (4, 8, 12, 16, 24, 32, 48). Vùng chạm ≥ 44×44, khoảng cách giữa các nút lựa chọn ≥ 8px.
-- **Bán kính:** hai mức (nhỏ cho input/badge, lớn cho thẻ/nút lựa chọn), tránh một bán kính cho mọi thứ.
+- **Màu theo vai trò, không theo hex.** Token semantic tối thiểu: `bg/surface/surface-raised`, `text/text-muted`, `border`, `primary` (hành động chính), `accent` (live/timer), `success/warning/danger/info` (trạng thái), `choice-a/b/c/d` (4 lựa chọn; phân biệt bằng vòng tròn có chữ A–D, không dùng hình vuông/tam giác và không chỉ bằng màu). Tương phản chữ ≥ 4.5:1. Chuẩn bị mode sáng; mode tối để sau MVP.
+- **Chữ:** Baloo 2 là họ chữ duy nhất (đủ dấu tiếng Việt, bold không vỡ dấu; chốt 04/11/2026 thay cho Nunito và các đề xuất ban đầu). Thang: 12/14/16/20/24/28/48/76 (PIN dùng 76, số lớn 48). Mobile 16px/24, desktop 15px/22, dòng < 80 ký tự.
+- **Khoảng cách:** thang 4px (4, 8, 12, 16, 24, 32, 48). Vùng chạm ≥ 44×44 (nút nhỏ 36 ở desktop, 40–44 ở mobile), khoảng cách giữa các nút đáp án 20px (màn host 24px).
+- **Bán kính và độ nổi:** 12/16/20/24 theo cỡ thành phần; nút và thẻ có viền ink 3px và bóng cứng 6px (phong cách Chibi / Playful 3D-Tactile). Mỗi vai trò có một màu chính riêng cho nút và nhãn vai trò (vàng, xanh lá, xanh ngọc, tím).
 - **Chuyển động:** chỉ cho phản hồi hành động (đã nhận câu trả lời, chuyển câu, đếm ngược 5 giây cuối); tôn trọng `prefers-reduced-motion`.
-- **Giọng văn:** tiếng Việt, câu chủ động, nút nói đúng việc ("Xuất bản", "Bắt đầu phiên", "Nộp bài"), một tên gọi xuyên suốt (Quiz, Phiên trực tiếp, Bài được giao, Lớp, Lượt làm) đúng §2.3 BRD.
+- **Giọng văn:** tiếng Việt, câu chủ động, nút nói đúng việc ("Xuất bản", "Bắt đầu phiên", "Nộp bài"), một tên gọi xuyên suốt (Quiz, Phiên trực tiếp, Quiz trực tiếp, Bài được giao, Lớp, Lượt làm, Người tham gia, Người học) đúng §2.3 BRD; không dùng "người chơi/học viên/học sinh" (ngoại lệ: nút "Sẵn sàng chiến!") và không đưa mã BRD vào chữ hiển thị cho người dùng.
 
-Kết quả chốt ghi vào `DESIGN.md` ở gốc repo và vào Figma variables với code syntax `var(--...)` trùng tên.
+Kết quả chốt ghi vào `DESIGN.md` ở gốc repo; token CSS trùng tên với `var(--...)` ở canvas (`05` §2).
 
 ## 7. Danh mục component
 
-| Nhóm        | Component                                                                                                                            | Variant/props chính                                                                     |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| Nền tảng    | Button, IconButton, TextInput, Textarea, Select, Checkbox/Radio, Toggle, Toast, Dialog (xác nhận), Tabs, Table, Pagination, Skeleton | size, variant (primary/secondary/danger/ghost), state, loading                          |
-| Trạng thái  | StatusBadge                                                                                                                          | QuizStatus, LiveSessionStatus, AssignmentStatus, CompletionStatus (`@aquora/contracts`) |
-| Quiz        | QuestionEditorCard, ChoiceInput (4 lựa chọn + chọn đáp án), QuestionListItem (kéo thả), ValidationSummary                            | error, selected                                                                         |
-| Live        | PinDisplay, PinInput, Timer (vòng/thanh + số), ChoiceButton (A–D, có icon hình), AnsweredCounter, ParticipantChip, ConnectionBanner  | answered/locked/disabled, timeLeft, sync state                                          |
-| Leaderboard | LeaderboardRow (hạng, tên, điểm; nổi bật "bạn"), LeaderboardList (top 10 + hạng mình)                                                | tie, isMe                                                                               |
-| Bài giao    | SaveIndicator, QuestionNavigator, SubmitDialog (số câu trống), CompletionRow (roster + trạng thái), CompletionStat                   | status                                                                                  |
-| Báo cáo     | ScoreSummary, PerQuestionBar (tỷ lệ đúng, có số và nhãn), AttemptRow                                                                 | noData                                                                                  |
-| Lớp         | ClassCard, JoinCodeCard (đổi mã), RosterRow (loại thành viên)                                                                        | archived                                                                                |
-| Trống/Lỗi   | EmptyState (icon + tiêu đề + hành động), ErrorState (chuyện gì + làm gì), ForbiddenState                                             | action                                                                                  |
+| Nhóm        | Component                                                                                                                                                                                        | Variant/props chính                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Nền tảng    | Button, IconButton, TextInput, Textarea, Select, Checkbox/Radio, Toggle, Toast, Dialog (xác nhận), Tabs, Table, Pagination, Skeleton                                                             | size, variant (primary/secondary/danger/ghost), state, loading                          |
+| Trạng thái  | StatusBadge                                                                                                                                                                                      | QuizStatus, LiveSessionStatus, AssignmentStatus, CompletionStatus (`@aquora/contracts`) |
+| Quiz        | QuestionEditorCard, ChoiceInput (4 lựa chọn + chọn đáp án), QuestionListItem (kéo thả), ValidationSummary                                                                                        | error, selected                                                                         |
+| Live        | PinDisplay, PinInput, Timer (vòng/thanh + số), ChoiceButton (A–D, vòng chữ), AvatarPicker/Avatar (nhân vật tự vẽ), QrCard (mã QR, hộp chiếu), AnsweredCounter, ParticipantChip, ConnectionBanner | answered/locked/disabled, timeLeft, sync state                                          |
+| Leaderboard | LeaderboardRow (hạng, tên, điểm; nổi bật "bạn"), LeaderboardList (top 10 + hạng mình)                                                                                                            | tie, isMe                                                                               |
+| Bài giao    | SaveIndicator, QuestionNavigator, SubmitDialog (số câu trống), CompletionRow (roster + trạng thái), CompletionStat                                                                               | status                                                                                  |
+| Báo cáo     | ScoreSummary, PerQuestionBar (tỷ lệ đúng, có số và nhãn), AttemptRow                                                                                                                             | noData                                                                                  |
+| Lớp         | ClassCard, JoinCodeCard (đổi mã), RosterRow (loại thành viên)                                                                                                                                    | archived                                                                                |
+| Trống/Lỗi   | EmptyState (icon + tiêu đề + hành động), ErrorState (chuyện gì + làm gì), ForbiddenState                                                                                                         | action                                                                                  |
 
-## 8. Cấu trúc file Figma v2 (đề xuất trang)
+## 8. Cấu trúc canvas
 
-1. `00 Cover` – tên, phiên bản, link BRD, trạng thái review.
-2. `01 Foundations` – variables (primitive/semantic), text styles, effect styles, lưới và breakpoint (360 / 768 / 1024 / 1440).
-3. `02 Components` – một section mỗi nhóm ở §7, mỗi component có bảng variant.
-4. `03 Flow · Chuẩn bị quiz` – T-01 → T-04 (desktop), kèm trạng thái.
-5. `04 Flow · Live` – T-05 → T-07 (desktop host) và G-01 → G-07 (mobile 360), đặt cạnh nhau theo thời gian để thấy đồng bộ.
-6. `05 Flow · Bài tự làm` – T-08 (desktop) và S-03 → S-08 (mobile 360).
-7. `06 Flow · Lớp & Báo cáo` – T-09 → T-12, S-01, S-02, S-09.
-8. `07 Auth & Lỗi` – C-01 → C-06.
-9. `08 Prototype` – luồng click cho buổi thử KPI-04/05.
-10. `99 Archive` – link tới file DEMO và các frame được đánh dấu "Giữ/Sửa" ở tài liệu 03 §3, dán lại để tham chiếu.
+Canvas Claude Design chia 5 page theo vai trò: Chung, Giáo viên, Khách live, Người học, Quản trị tổ chức. Mỗi page có các hàng theo luồng; luồng chính nối bằng link để bấm thử (Play). Vị trí từng màn hình và trạng thái ở tài liệu `05`.
 
-Quy ước đặt tên frame: `<ID> <Tên> / <trạng thái> / <breakpoint>`, ví dụ `G-03 Trả lời / locked / 360`.
+Quy ước tên artboard: `<ID> <Tên> / <trạng thái>`, bản desktop của màn mobile thêm hậu tố `desktop`, ví dụ `G-03 Trả lời / locked`.
 
 ## 9. Definition of done cho design
 
 Một màn hình được coi là xong khi:
 
 - Có đủ trạng thái theo §4–§5 và breakpoint theo bề mặt (§2).
-- Chỉ dùng variable/style của Foundations; không có hex rải rác (kiểm tra bằng `use_figma` inventory).
+- Chỉ dùng token của Foundations (`DESIGN.md` §2); không có hex rải rác.
 - Mọi điều khiển chính có nhãn chữ; thứ tự focus bàn phím được ghi chú; lỗi có chữ và icon, không chỉ màu (NFR-05).
-- Không hiển thị đáp án đúng, điểm, hạng ở bất kỳ frame nào trước thời điểm công bố (RB-16); leaderboard không có email (RB-29).
+- Không hiển thị đáp án đúng, điểm, hạng ở bất kỳ artboard nào trước thời điểm công bố (RB-16); leaderboard không có email (RB-29).
 - Copy tiếng Việt đã review theo §6 (giọng văn) và thuật ngữ §2.3 BRD.
-- Có link từ frame về mã BR/RB trong mô tả frame.
+- Có ghi chú mã BR/RB liên quan trên artboard.
 
-## 10. Phân công đề xuất
+## 10. Cách làm việc sau khi có bản dựng
 
-Chia theo lát cắt để mỗi người sở hữu trọn một luồng từ Figma đến code; thứ tự khớp BRD §13.2.
+Chủ dự án chốt ngày 06/11/2026: **một người dựng toàn bộ frontend** (`apps/web`), các thành viên khác làm backend. Design (canvas, `DESIGN.md`, `apps/web/src/ui`) chỉ còn là **mẫu chuẩn**: khi phát sinh màn hình mới, thành viên tự dùng AI tạo ra mà không lệch giao diện. Backlog Jira vì thế không còn task frontend; việc API đi theo epic năng lực E1–E9 và mỗi epic bắt đầu bằng một task hợp đồng API (SCRUM-89 đến SCRUM-96), để frontend dựng song song bằng dữ liệu mẫu.
 
-| Lát cắt                     | Màn hình                 | Owner | Reviewer | Phụ thuộc      |
-| --------------------------- | ------------------------ | ----- | -------- | -------------- |
-| 0. Foundations + Components | §6, §7, trang 01–02      |       |          | DESIGN.md chốt |
-| 1. Auth                     | C-01 → C-06              |       |          | 0              |
-| 2. Quiz                     | T-01 → T-04              |       |          | 0              |
-| 3. Lớp & roster             | T-11, T-12, S-01, S-02   |       |          | 0, 1           |
-| 4. Giao bài & làm bài       | T-08, S-03 → S-09        |       |          | 2, 3           |
-| 5. Live, timer, leaderboard | T-05 → T-07, G-01 → G-07 |       |          | 2              |
-| 6. Báo cáo                  | T-09, T-10, S-07         |       |          | 4, 5           |
-| 7. Prototype buổi thử       | trang 08                 |       |          | 1–6            |
+| Việc                                                              | Ai làm                            | Ở đâu                                                                                                                            |
+| ----------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Dựng toàn bộ màn hình theo canvas, dữ liệu mẫu trước, nối API sau | Chủ dự án (một người)             | `apps/web`: 43 màn hình và 4 email với dữ liệu mẫu trong `apps/web/src/mock` (xem README của app)                                |
+| API theo epic, bắt đầu bằng hợp đồng API                          | Thành viên backend                | Jira epic E1–E9; hợp đồng ở task SCRUM-89 đến SCRUM-96                                                                           |
+| Màn hình phát sinh                                                | Người cần màn hình đó             | Dùng AI theo quy trình bên dưới; hướng dẫn cho AI ở `docs/design/06-ai-screen-guide.md`, `DESIGN.md` §10 và `apps/web/README.md` |
+| Chốt design và bộ hướng dẫn cho AI                                | Chủ dự án, người phụ trách design | Epic E10 trên Jira                                                                                                               |
 
-Mỗi lát cắt: 1 PR design (link Figma + ảnh 360px/desktop) → review theo §9 → 1 PR code dùng `figma-design-to-code` → audit bằng `web-design-guidelines`.
+Quy trình thêm một màn hình mới:
+
+1. Đặt mã màn hình mới vào bản đồ §4 (nhóm Chung, Giáo viên, Người học, Khách, Tổ chức) kèm căn cứ BR/RB.
+2. Nhờ AI sinh màn hình: đưa `DESIGN.md`, `apps/web/README.md` và một màn hình tương tự làm mẫu. AI dùng `ui/` và `shells/` có sẵn, thêm đường dẫn vào `routes.ts`, đặt màn hình ở `screens/<nhóm>/` và gắn route bằng `page.tsx` trong `src/app/`.
+3. Đủ trạng thái theo §5 (rỗng, đang tải, lỗi, và mất kết nối, đã khoá, không có quyền nếu áp dụng); kiểm tra ở 360px và 1280px; không thêm tính năng ngoài BRD §5.1.
+4. Nếu màn hình đáng giữ làm mẫu: thêm artboard lên canvas, cập nhật bản đồ §4, `DESIGN.md` và số artboard ở `05`.
+5. Review theo §9 trước khi gộp.
 
 ## 11. Ngoài phạm vi design MVP
 

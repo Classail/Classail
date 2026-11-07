@@ -1,0 +1,22 @@
+# Quiz công khai và tự chơi (BR-GST-06, RB-45). Không cần đăng nhập.
+
+# Quiz mẫu công khai: Toán rời rạc (Lương Hải Yến)
+@quizId = 0c000000-0000-4000-8000-000000000006
+
+### Danh sách quiz công khai: q tìm theo tên quiz hoặc tác giả; sort (plays, updatedAt, title), mặc định -plays
+GET {{baseUrl}}/public-quizzes?sort=-plays&page=1&pageSize=12
+
+### Chi tiết để tự chơi
+GET {{baseUrl}}/public-quizzes/{{quizId}}
+
+### Chấm một câu khi tự chơi: trả đúng sai và đáp án đúng (chỉ ở tự chơi)
+POST {{baseUrl}}/public-quizzes/{{quizId}}/practice-answers
+Content-Type: application/json
+
+{
+  "questionIndex": 0,
+  "choice": 1
+}
+
+### Ghi một lượt chơi khi người chơi làm hết câu (204)
+POST {{baseUrl}}/public-quizzes/{{quizId}}/plays

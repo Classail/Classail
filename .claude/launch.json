@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["nx", "dev", "@aquora/web"],
+      "port": 3000
+    },
+    {
+      "name": "api",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["nx", "serve", "api"],
+      "port": 3333,
+      "url": "http://localhost:3333"
+    }
+  ]
+}

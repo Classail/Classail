@@ -1,0 +1,314 @@
+'use client';
+
+import {
+  CircleCheck,
+  CircleX,
+  Info,
+  Loader2,
+  RefreshCw,
+  TriangleAlert,
+  WifiOff,
+  type LucideIcon,
+} from 'lucide-react';
+import { Button } from './Button';
+import { Ic } from './Ic';
+import { Card } from './Layout';
+
+const TONES = {
+  success: ['var(--success)', 'var(--success-bg)', CircleCheck],
+  warning: ['var(--warning)', 'var(--warning-bg)', TriangleAlert],
+  danger: ['var(--destructive)', 'var(--danger-bg)', CircleX],
+  info: ['var(--info)', 'var(--info-bg)', Info],
+} as const;
+
+/** Thông báo trong trang: luôn có chữ và icon, không chỉ màu (NFR-05). */
+export function Notice({
+  tone,
+  title,
+  children,
+  icon,
+}: {
+  tone: keyof typeof TONES;
+  title: string;
+  children?: React.ReactNode;
+  icon?: LucideIcon;
+}) {
+  const [color, bg, Def] = TONES[tone];
+  return (
+    <div
+      role="status"
+      style={{
+        display: 'grid',
+        gridTemplateColumns: '20px 1fr',
+        gap: '4px 12px',
+        alignItems: 'start',
+        padding: '12px 16px',
+        borderRadius: 'var(--radius-lg)',
+        border: '2.5px solid var(--ink)',
+        background: bg,
+        color,
+        boxShadow: '0 3px 0 0 rgba(43,35,64,.2)',
+      }}
+    >
+      <Ic i={icon ?? Def} size={20} />
+      <span
+        className="sm md"
+        style={{ lineHeight: '20px', color: 'var(--ink)' }}
+      >
+        {title}
+      </span>
+      <span />
+      {children && (
+        <span className="sm" style={{ color: 'var(--foreground)' }}>
+          {children}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function OfflineBanner({
+  text = 'Mất kết nối. Đang kết nối lại…',
+  sub,
+}: {
+  text?: string;
+  sub?: string;
+}) {
+  return (
+    <div
+      role="status"
+      className="banner-up"
+      style={{
+        display: 'flex',
+        gap: 10,
+        alignItems: 'flex-start',
+        padding: '10px 16px',
+        background: 'var(--warning-bg)',
+        color: 'var(--warning)',
+        borderBottom: '3px solid var(--ink)',
+      }}
+    >
+      <Ic i={WifiOff} size={18} style={{ marginTop: 2 }} />
+      <span className="sm md">
+        {text}
+        {sub && (
+          <span
+            className="sm"
+            style={{
+              display: 'block',
+              color: 'var(--muted-foreground)',
+              fontWeight: 700,
+            }}
+          >
+            {sub}
+          </span>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** Đã lưu · Đang lưu… · Chưa lưu được (DESIGN.md §6). */
+export function SaveIndicator({
+  state,
+  time = '14:02',
+  onRetry,
+}: {
+  state: 'saved' | 'saving' | 'failed';
+  time?: string;
+  onRetry?: () => void;
+}) {
+  if (state === 'saved')
+    return (
+      <span
+        className="sm"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 6,
+          color: 'var(--success)',
+        }}
+      >
+        <Ic i={CircleCheck} />
+        Đã lưu {time}
+      </span>
+    );
+  if (state === 'saving')
+    return (
+      <span
+        className="sm muted"
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+      >
+        <Ic i={Loader2} className="animate-spin" />
+        Đang lưu…
+      </span>
+    );
+  return (
+    <span
+      className="sm"
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 8,
+        color: 'var(--warning)',
+      }}
+    >
+      <Ic i={TriangleAlert} />
+      Chưa lưu được
+      {onRetry && (
+        <Button size="sm" variant="secondary" onClick={onRetry}>
+          Thử lại
+        </Button>
+      )}
+    </span>
+  );
+}
+
+/** Màn hình rỗng là lời mời: icon trong huy hiệu tròn màu c-primary của vai trò. */
+export function EmptyState({
+  icon = Info,
+  title,
+  text,
+  action,
+}: {
+  icon?: LucideIcon;
+  title: string;
+  text: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 8,
+        padding: '48px 24px',
+        textAlign: 'center',
+      }}
+    >
+      <span
+        style={{
+          width: 56,
+          height: 56,
+          borderRadius: 999,
+          background: 'var(--c-primary)',
+          border: '3px solid var(--ink)',
+          boxShadow: '0 4px 0 0 var(--c-primary-shade),0 4px 0 3px var(--ink)',
+          color: 'var(--ink)',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: 12,
+        }}
+      >
+        <Ic i={icon} size={26} />
+      </span>
+      <h2 className="h2">{title}</h2>
+      <p
+        className="sm"
+        style={{ maxWidth: 420, color: 'var(--muted-foreground)' }}
+      >
+        {text}
+      </p>
+      {action && <div style={{ marginTop: 12 }}>{action}</div>}
+    </div>
+  );
+}
+
+/** Lỗi: chuyện gì + làm gì tiếp (DESIGN.md §8). */
+export function ErrorState({
+  title = 'Chưa tải được dữ liệu',
+  text = 'Kiểm tra kết nối mạng rồi bấm Thử lại.',
+  onRetry,
+  bare,
+}: {
+  title?: string;
+  text?: string;
+  onRetry?: () => void;
+  bare?: boolean;
+}) {
+  const body = (
+    <EmptyState
+      icon={TriangleAlert}
+      title={title}
+      text={text}
+      action={
+        onRetry && (
+          <Button variant="secondary" icon={RefreshCw} onClick={onRetry}>
+            Thử lại
+          </Button>
+        )
+      }
+    />
+  );
+  return bare ? body : <Card>{body}</Card>;
+}
+
+/** Khung tải (skeleton): không dùng spinner toàn trang (DESIGN.md §6). */
+export function Skel({ w = '100%' }: { w?: number | string }) {
+  return <span className="skel skel-pulse" style={{ width: w }} />;
+}
+
+export function SkelCards({ n = 3 }: { n?: number }) {
+  const ws = [180, 150, 200, 170, 190, 160];
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Đang tải"
+      style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+    >
+      {ws.slice(0, n).map((w, i) => (
+        <div
+          key={i}
+          className="card"
+          style={{
+            padding: 16,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+            boxShadow: 'var(--shadow-xs)',
+          }}
+        >
+          <Skel w={w} />
+          <Skel w="90%" />
+          <Skel w="45%" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SkelTable({
+  heads,
+  rows = 5,
+}: {
+  heads: string[];
+  rows?: number;
+}) {
+  const ws = [180, 90, 60, 120, 100, 80];
+  return (
+    <div className="card" style={{ overflow: 'hidden' }} aria-busy="true">
+      <table className="table">
+        <thead>
+          <tr>
+            {heads.map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: rows }).map((_, i) => (
+            <tr key={i}>
+              {heads.map((h, j) => (
+                <td key={h}>
+                  <Skel w={ws[(i + j) % ws.length]} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

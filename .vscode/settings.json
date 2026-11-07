@@ -1,0 +1,13 @@
+{
+  "rest-client.environmentVariables": {
+    "$shared": {
+      "baseUrl": "http://localhost:3333/api/v1",
+      "supabaseUrl": "https://ooczjgfvrmsppghvfhdv.supabase.co",
+      "publishableKey": "sb_publishable_etns5PssEcyHVGNR-ZFaRA_aB4FYpwy",
+      "seedPassword": "Aquora@2026"
+    },
+    "local": {
+      "baseUrl": "http://localhost:3333/api/v1"
+    }
+  }
+}

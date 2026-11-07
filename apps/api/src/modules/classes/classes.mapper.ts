@@ -1,0 +1,71 @@
+import type {
+  ClassDetail,
+  ClassMemberView,
+  ClassSummary,
+  EnrollResponse,
+  MyClassView,
+} from '@aquora/contracts';
+import type { Classroom } from '../../generated/prisma/client';
+import type {
+  ClassListItem,
+  ClassMemberWithAccount,
+  ClassroomWithStats,
+  MyClassItem,
+} from './classes.repository';
+
+// Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
+// Làm sẵn vì chỉ chép trường. memberCount lấy từ _count đã lọc removedAt null ở repository.
+
+export function toClassSummary(item: ClassListItem): ClassSummary {
+  return {
+    id: item.id,
+    name: item.name,
+    code: item.code,
+    archived: item.archivedAt !== null,
+    memberCount: item._count.members,
+    createdAt: item.createdAt.toISOString(),
+  };
+}
+
+export function toClassDetail(classroom: ClassroomWithStats): ClassDetail {
+  return {
+    ...toClassSummary(classroom),
+    orgId: classroom.orgId,
+    orgName: classroom.org.name,
+  };
+}
+
+/** Chỉ chủ lớp xem được (có email người học). */
+export function toClassMemberView(
+  member: ClassMemberWithAccount,
+): ClassMemberView {
+  return {
+    accountId: member.accountId,
+    name: member.account.name,
+    email: member.account.email,
+    joinedAt: member.joinedAt.toISOString(),
+  };
+}
+
+export function toMyClassView(item: MyClassItem): MyClassView {
+  return {
+    id: item.classroom.id,
+    name: item.classroom.name,
+    teacherName: item.classroom.owner.name,
+    orgName: item.classroom.org.name,
+    archived: item.classroom.archivedAt !== null,
+    memberCount: item.classroom._count.members,
+    joinedAt: item.joinedAt.toISOString(),
+  };
+}
+
+export function toEnrollResponse(
+  classroom: Pick<Classroom, 'id' | 'name'>,
+  alreadyMember: boolean,
+): EnrollResponse {
+  return {
+    classId: classroom.id,
+    className: classroom.name,
+    alreadyMember,
+  };
+}

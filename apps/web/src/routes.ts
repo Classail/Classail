@@ -1,0 +1,82 @@
+import type { Mode } from './mock/types';
+
+/**
+ * Đường dẫn dùng chung. Mọi liên kết trong app đi qua đây để không lệch giữa các màn hình.
+ * URL viết bằng tiếng Anh; mã màn hình (C-01, T-05, …) theo docs/design/02 §4.
+ */
+export const P = {
+  // Chung
+  enter: '/', // C-01 Trang vào
+  login: (returnTo?: string) =>
+    returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : '/login', // C-04
+  register: '/register', // C-02
+  verifyEmail: (email?: string) =>
+    email
+      ? `/verify-email?email=${encodeURIComponent(email)}`
+      : '/verify-email', // C-03
+  forgot: '/forgot-password', // C-05 (yêu cầu)
+  reset: '/reset-password', // C-05 (đặt mật khẩu mới)
+  forbidden: '/forbidden', // C-06
+  forbiddenRole: '/forbidden?type=role', // C-06: trang thuộc giao diện khác
+  forbiddenOrg: '/forbidden?type=org', // C-06: lớp, giao bài, Người học chỉ có trong tổ chức
+  account: '/account', // C-07
+  notifications: '/notifications', // N-01
+  email: (id: 'invitation' | 'activation' | 'verify' | 'reset') =>
+    `/emails/${id}`, // E-01..E-04
+
+  // Quiz công khai (ai cũng xem và tự chơi)
+  explore: '/explore',
+  practice: (quizId: string) => `/practice/${quizId}`,
+
+  // Giáo viên
+  quizzes: '/teacher/quizzes', // T-01
+  quizEdit: (id: string) => `/teacher/quizzes/${id}`, // T-02
+  quizPublish: (id: string) => `/teacher/quizzes/${id}/publish`, // T-03
+  quizHost: (id: string) => `/teacher/quizzes/${id}/host`, // T-04
+  activities: '/teacher/activities', // T-10
+  assignment: (id: string) => `/teacher/assignments/${id}`, // T-08
+  report: (id: string) => `/teacher/activities/${id}/report`, // T-09 (live_* hoặc asg_*)
+  classes: '/teacher/classes', // T-11
+  classDetail: (id: string) => `/teacher/classes/${id}`, // T-12
+
+  // Host live (T-05 → T-07 theo trạng thái phiên)
+  host: (sid: string) => `/host/${sid}`,
+
+  // Khách live (G-01 → G-07) và live lớp (S-10)
+  joinRoom: (pin?: string) => (pin ? `/join?pin=${pin}` : '/join'), // G-01
+  room: (sid: string) => `/room/${sid}`, // G-02 → G-06
+  roomClosed: (reason?: 'not_found' | 'started' | 'ended') =>
+    `/room-unavailable${reason ? `?reason=${reason}` : ''}`, // G-07
+  classLive: '/learn/live', // S-10
+
+  // Người học
+  learnerHome: '/learn', // S-01
+  myClasses: '/learn/classes', // S-11
+  joinClass: (code?: string) =>
+    code ? `/learn/join-class?code=${code}` : '/learn/join-class', // S-02
+  attempt: (aid: string) => `/learn/assignments/${aid}`, // S-03
+  attemptDo: (aid: string) => `/learn/assignments/${aid}/attempt`, // S-04, S-05, S-08
+  attemptResult: (aid: string) => `/learn/assignments/${aid}/result`, // S-06, S-07
+  history: '/learn/history', // S-09
+
+  // Quản trị tổ chức
+  orgCreate: '/org/new', // A-01
+  orgMembers: '/org/members', // A-02
+  orgInvite: '/org/invite', // A-03
+  invitation: (memberId: string) => `/invitations/${memberId}`, // I-01
+  activate: (token: string) => `/activate/${token}`, // I-02
+} as const;
+
+/**
+ * Trang đầu của từng giao diện (Giáo viên, Người học, Quản trị). Chỉ dùng khi người dùng chủ động chọn
+ * giao diện; trang mặc định sau đăng nhập và các nút "Về trang chính" là trang vào P.enter (người chơi thường).
+ */
+export const homeFor = (mode: Mode) =>
+  mode === 'admin'
+    ? P.orgMembers
+    : mode === 'learner'
+      ? P.learnerHome
+      : P.quizzes;
+
+export const BASE_URL =
+  typeof window !== 'undefined' ? window.location.origin : 'https://aquora.vn';

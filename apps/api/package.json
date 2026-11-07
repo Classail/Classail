@@ -77,7 +77,76 @@
       "test": {
         "options": {
           "passWithNoTests": true
+        },
+        "dependsOn": [
+          "db-generate"
+        ]
+      },
+      "db-generate": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "prisma generate",
+          "cwd": "apps/api"
+        },
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/prisma/schema.prisma",
+          "{projectRoot}/prisma.config.ts"
+        ],
+        "outputs": [
+          "{projectRoot}/src/generated/prisma"
+        ]
+      },
+      "db-migrate": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "prisma migrate deploy",
+          "cwd": "apps/api"
         }
+      },
+      "db-seed": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "prisma db seed",
+          "cwd": "apps/api"
+        }
+      },
+      "db-studio": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "prisma studio",
+          "cwd": "apps/api"
+        },
+        "continuous": true
+      },
+      "check-structure": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "node apps/api/scripts/check-structure.mjs"
+        },
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/src/**/*",
+          "{projectRoot}/structure.json",
+          "{projectRoot}/scripts/check-structure.mjs"
+        ]
+      },
+      "build": {
+        "dependsOn": [
+          "^build",
+          "db-generate"
+        ]
+      },
+      "typecheck": {
+        "dependsOn": [
+          "^typecheck",
+          "db-generate"
+        ]
+      },
+      "lint": {
+        "dependsOn": [
+          "db-generate"
+        ]
       }
     },
     "tags": [

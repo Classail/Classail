@@ -1,0 +1,119 @@
+// Nhóm báo cáo (SCRUM-95). Điểm và hạng tính ở máy chủ (RB-17, RB-18, RB-28).
+import type { Id, IsoDate } from './http.js';
+import type {
+  AssignmentStatus,
+  CompletionStatus,
+  LiveAdvanceMode,
+  LiveSessionStatus,
+} from './statuses.js';
+import type { AvatarInput } from './live.js';
+
+export const ACTIVITY_TYPES = ['LIVE', 'ASSIGNMENT'] as const;
+export type ActivityType = (typeof ACTIVITY_TYPES)[number];
+
+export interface ActivityQuery {
+  type?: ActivityType;
+  page?: number;
+  pageSize?: number;
+}
+
+/** GET /activities (T-10) */
+export interface ActivityView {
+  id: Id;
+  type: ActivityType;
+  title: string;
+  className: string | null;
+  /** Live: WAITING/RUNNING/ENDED. Bài giao: OPEN/CLOSED. */
+  status: LiveSessionStatus | AssignmentStatus;
+  /** Chỉ live: chế độ chuyển câu (BR-TEA-08). */
+  advanceMode: LiveAdvanceMode | null;
+  /** Live: số người tham gia. Bài giao: số lượt chốt. */
+  participantCount: number;
+  /** Chỉ bài giao: số người được giao (T-10 "x/y đã nộp"); live là null. */
+  recipientCount: number | null;
+  createdAt: IsoDate;
+  endedAt: IsoDate | null;
+}
+
+/** Một dòng bảng xếp hạng; đồng điểm đồng hạng 1, 1, 3 (RB-28). */
+export interface LeaderboardRow {
+  rank: number;
+  participantId: Id;
+  /** Tên trùng đã có hậu tố (2), (3) (RB-29). */
+  name: string;
+  avatar: AvatarInput | null;
+  score: number;
+  correctCount: number;
+}
+
+/** GET /live-sessions/{id}/leaderboard: host thấy toàn bộ; người chơi thấy top 10 và hạng mình (RB-29). */
+export interface LeaderboardView {
+  sessionId: Id;
+  rows: LeaderboardRow[];
+  me: LeaderboardRow | null;
+  total: number;
+}
+
+export interface QuestionStat {
+  index: number;
+  text: string;
+  correctIndex: number;
+  /** Số người chọn từng lựa chọn A, B, C, D. */
+  choiceCounts: [number, number, number, number];
+  answeredCount: number;
+  correctCount: number;
+  /** Tỷ lệ đúng = đúng / mẫu số (RB-18, RB-30). */
+  accuracy: number;
+}
+
+export interface ParticipantResultRow {
+  id: Id;
+  /** Live: hạng theo điểm (RB-28). Bài giao: null. */
+  rank: number | null;
+  name: string;
+  status: CompletionStatus | null;
+  correctCount: number;
+  /** Sai và bỏ trống tính riêng (RB-18). */
+  wrongCount: number;
+  blankCount: number;
+  score: number;
+  accuracy: number;
+}
+
+/** GET /live-sessions/{id}/report, GET /assignments/{id}/report (T-09) */
+export interface ActivityReport {
+  activityId: Id;
+  type: ActivityType;
+  title: string;
+  className: string | null;
+  advanceMode: LiveAdvanceMode | null;
+  questionCount: number;
+  /** Bài giao: số lượt chốt; live: số người tham gia. */
+  denominator: number;
+  /** Chỉ bài giao: số người được giao; hoàn tất = denominator / recipientCount (RB-30, AC-12). */
+  recipientCount: number | null;
+  averageScore: number;
+  averageAccuracy: number;
+  participants: ParticipantResultRow[];
+  questions: QuestionStat[];
+  createdAt: IsoDate;
+  endedAt: IsoDate | null;
+}
+
+/** GET /me/history (S-09) */
+export interface HistoryItem {
+  type: ActivityType;
+  activityId: Id;
+  title: string;
+  className: string | null;
+  /** null khi kết quả chưa công bố (RB-16). */
+  score: number | null;
+  correctCount: number | null;
+  questionCount: number;
+  /** Chỉ live: hạng của tôi và số người tham gia (S-09 "hạng x/y"). */
+  rank: number | null;
+  participantTotal: number | null;
+  finishedAt: IsoDate | null;
+  /** Bài giao: mở được trang kết quả. */
+  attemptId: Id | null;
+}

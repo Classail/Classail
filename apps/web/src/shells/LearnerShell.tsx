@@ -1,0 +1,347 @@
+'use client';
+
+import { Link, useLocation } from '@/lib/router';
+import { History, House, KeyRound, User } from 'lucide-react';
+import { Ic } from '../ui/Ic';
+import { RoleBadge, type Role } from '../ui/Badge';
+import { P } from '../routes';
+import { useIsMobile } from '../mock/demo';
+import { AccountMenu } from './AccountMenu';
+import { Bell_, Brand, JoinPinNav, LogoMark } from './parts';
+
+export type LearnerNav = 'Trang chính' | 'Lịch sử' | 'Tài khoản';
+const NAV: { label: LearnerNav; icon: typeof User; to: string }[] = [
+  { label: 'Trang chính', icon: House, to: P.learnerHome },
+  { label: 'Lịch sử', icon: History, to: P.history },
+  { label: 'Tài khoản', icon: User, to: P.account },
+];
+
+type Props = {
+  title: React.ReactNode;
+  /** Phần bên phải thanh tiêu đề (trạng thái lưu, timer, …). */
+  right?: React.ReactNode;
+  children: React.ReactNode;
+  /** Thanh hành động cố định ở đáy (mobile) hoặc cuối cột (desktop). */
+  footer?: React.ReactNode;
+  banner?: React.ReactNode;
+  active?: LearnerNav;
+  role?: Extract<Role, 'learner' | 'guest' | 'invite' | 'admin'>;
+  /** Có thanh bên (Người học) hay không (Khách live: không thanh bên, cột 640). */
+  sidebar?: boolean;
+  /** Thanh tab dưới đáy (mobile) cho các trang chính. */
+  tabs?: boolean;
+  /** Bỏ chuông thông báo (màn làm bài, live). */
+  noBell?: boolean;
+  /** Mobile: cuộn bên trong khung thay vì cuộn trang (màn làm bài, live). */
+  fixedHeight?: boolean;
+};
+
+/**
+ * Learner / Guest: một cột ở < 1024px (header 52, nội dung, hành động ở đáy), có thanh bên 256px
+ * và cột nội dung 760px từ 1024px. Khách live dùng `sidebar={false}`: cột 640, thanh tiêu đề có logo.
+ */
+export function LearnerShell({
+  title,
+  right,
+  children,
+  footer,
+  banner,
+  active = 'Trang chính',
+  role = 'learner',
+  sidebar = true,
+  tabs = true,
+  noBell,
+  fixedHeight,
+}: Props) {
+  const mobile = useIsMobile();
+  const themeCls = `role-${role === 'invite' ? 'admin' : role}`;
+  const bell = !noBell && role === 'learner' ? <Bell_ /> : null;
+
+  if (mobile) {
+    return (
+      <div
+        className={`aq m dots ${themeCls}`}
+        style={{
+          width: '100%',
+          minHeight: fixedHeight ? undefined : '100dvh',
+          height: fixedHeight ? '100dvh' : undefined,
+          display: 'flex',
+          flexDirection: 'column',
+          position: 'relative',
+          overflow: fixedHeight ? 'hidden' : undefined,
+        }}
+      >
+        <header
+          style={{
+            height: 52,
+            flex: 'none',
+            padding: '0 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            background: 'var(--background)',
+            borderBottom: '3px solid var(--ink)',
+            position: 'sticky',
+            top: 0,
+            zIndex: 20,
+          }}
+        >
+          <span
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              minWidth: 0,
+            }}
+          >
+            <RoleBadge role={role} />
+            <span
+              className="sm md"
+              style={{
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {title}
+            </span>
+          </span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {right}
+            {bell}
+          </span>
+        </header>
+        {banner}
+        <main
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflow: fixedHeight ? 'auto' : undefined,
+            padding: 16,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 16,
+          }}
+        >
+          {children}
+        </main>
+        {footer && (
+          <footer
+            style={{
+              padding: '12px 16px 20px',
+              background: 'var(--background)',
+              borderTop: '3px solid var(--ink)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+              position: 'sticky',
+              bottom: 0,
+              zIndex: 20,
+            }}
+          >
+            {footer}
+          </footer>
+        )}
+        {tabs && sidebar && <MobileTabs active={active} />}
+      </div>
+    );
+  }
+
+  const width = sidebar ? undefined : 640;
+  const lead = sidebar ? (
+    <span
+      className="h3"
+      style={{
+        minWidth: 0,
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+      }}
+    >
+      {title}
+    </span>
+  ) : (
+    <span
+      style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}
+    >
+      <LogoMark />
+      <span className="h3" style={{ fontSize: 20 }}>
+        Aquora
+      </span>
+      <RoleBadge role={role} />
+      <span
+        className="md"
+        style={{
+          minWidth: 0,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          color: 'var(--muted-foreground)',
+        }}
+      >
+        {title}
+      </span>
+    </span>
+  );
+  return (
+    <div
+      className={`aq dots ${themeCls}`}
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        width: '100%',
+        minHeight: '100vh',
+        position: 'relative',
+      }}
+    >
+      {sidebar && (
+        <nav
+          aria-label="Điều hướng"
+          style={{
+            flex: '0 0 256px',
+            minWidth: 0,
+            maxWidth: 256,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            padding: 12,
+            background: 'var(--sidebar)',
+            borderRight: '3px solid var(--sidebar-border)',
+            position: 'sticky',
+            top: 0,
+            alignSelf: 'flex-start',
+            minHeight: '100vh',
+          }}
+        >
+          <Brand />
+          <div style={{ padding: '0 8px 6px' }}>
+            <RoleBadge role={role} />
+          </div>
+          <span className="navlabel">Học tập</span>
+          {NAV.map((n) => (
+            <Link
+              key={n.label}
+              to={n.to}
+              className={`navitem ${n.label === active ? 'navitem-active' : ''}`}
+              aria-current={n.label === active ? 'page' : undefined}
+            >
+              <Ic i={n.icon} size={18} />
+              {n.label}
+            </Link>
+          ))}
+          <JoinPinNav />
+          <div style={{ flex: 1 }} />
+          <AccountMenu />
+        </nav>
+      )}
+      <div
+        style={{
+          flex: '999 1 560px',
+          minWidth: 0,
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <header
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            minHeight: 64,
+            padding: '0 28px',
+            background: 'var(--background)',
+            borderBottom: '3px solid var(--ink)',
+          }}
+        >
+          {lead}
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {right}
+            {bell}
+          </span>
+        </header>
+        {banner}
+        <div
+          style={{
+            flex: 1,
+            padding: '28px 24px',
+            display: 'flex',
+            justifyContent: 'center',
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: width,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+            }}
+          >
+            {children}
+            {footer && (
+              <div
+                className="dfoot"
+                style={{
+                  marginTop: 'auto',
+                  paddingTop: 8,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 10,
+                }}
+              >
+                {footer}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MobileTabs({ active }: { active: LearnerNav }) {
+  const loc = useLocation();
+  return (
+    <nav
+      className="tabbar"
+      aria-label="Điều hướng"
+      style={{ position: 'sticky', bottom: 0, zIndex: 20 }}
+    >
+      {NAV.map((n) => (
+        <Link
+          key={n.label}
+          to={n.to}
+          className={n.label === active || loc.pathname === n.to ? 'on' : ''}
+          aria-current={n.label === active ? 'page' : undefined}
+        >
+          <Ic i={n.icon} size={20} />
+          {n.label}
+        </Link>
+      ))}
+      <Link to={P.enter}>
+        <Ic i={KeyRound} size={20} />
+        Nhập mã
+      </Link>
+    </nav>
+  );
+}
+
+/** Khách live: cùng khung, không thanh bên, không chuông. */
+export function GuestShell(
+  p: Omit<Props, 'sidebar' | 'role' | 'noBell'> & {
+    role?: 'guest' | 'learner';
+  },
+) {
+  return (
+    <LearnerShell
+      {...p}
+      sidebar={false}
+      role={p.role ?? 'guest'}
+      noBell
+      tabs={false}
+    />
+  );
+}

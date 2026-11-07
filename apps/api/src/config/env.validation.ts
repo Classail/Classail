@@ -1,0 +1,105 @@
+import { plainToInstance, Type } from 'class-transformer';
+import {
+  IsBooleanString,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Max,
+  Min,
+  validateSync,
+} from 'class-validator';
+
+export enum NodeEnv {
+  Development = 'development',
+  Test = 'test',
+  Production = 'production',
+}
+
+/**
+ * Biến môi trường của API (mẫu ở apps/api/.env.example, giải thích ở docs/backend/supabase.md mục 4).
+ * Khi chưa nối Supabase, các biến Supabase bỏ trống được: API vẫn chạy, /health báo database chưa cấu hình,
+ * route cần database hay đăng nhập trả 503. Ở production thì bắt buộc đủ.
+ */
+export class Env {
+  @IsEnum(NodeEnv)
+  NODE_ENV: NodeEnv = NodeEnv.Development;
+
+  // Biến môi trường luôn là chuỗi; @Type đổi sang số trước khi kiểm tra.
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  PORT = 3333;
+
+  /** Origin của frontend được gọi API, nhiều giá trị cách nhau bằng dấu phẩy. */
+  @IsString()
+  WEB_ORIGIN = 'http://localhost:3000';
+
+  /** Transaction pooler (cổng 6543) cho lúc chạy. */
+  @IsOptional()
+  @IsString()
+  DATABASE_URL?: string;
+
+  /** Session pooler (cổng 5432) cho migration; API không dùng lúc chạy. */
+  @IsOptional()
+  @IsString()
+  DIRECT_URL?: string;
+
+  @IsOptional()
+  @IsUrl({ require_tld: false })
+  SUPABASE_URL?: string;
+
+  /** Secret key (sb_secret_…), chỉ dùng cho Admin API. Không bao giờ đưa ra frontend. */
+  @IsOptional()
+  @IsString()
+  SUPABASE_SECRET_KEY?: string;
+
+  @IsOptional()
+  @IsUrl({ require_tld: false })
+  SUPABASE_JWKS_URL?: string;
+
+  /** Chỉ khi dự án Supabase còn ký token bằng legacy JWT secret. */
+  @IsOptional()
+  @IsString()
+  SUPABASE_JWT_SECRET?: string;
+
+  /**
+   * Chỉ khi phát triển: cho phép header X-Dev-Account-Id thay token (SCRUM-21, thử API trên Swagger
+   * trước khi frontend đăng nhập được). Luôn tắt ở production.
+   */
+  @IsOptional()
+  @IsBooleanString()
+  AUTH_DEV_BYPASS?: string;
+}
+
+export function validateEnv(raw: Record<string, unknown>): Env {
+  const env = plainToInstance(Env, raw, { enableImplicitConversion: true });
+  const errors = validateSync(env, { skipMissingProperties: false });
+  const problems = errors.map(
+    (e) => `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`,
+  );
+
+  if (env.NODE_ENV === NodeEnv.Production) {
+    for (const key of [
+      'DATABASE_URL',
+      'SUPABASE_URL',
+      'SUPABASE_SECRET_KEY',
+    ] as const) {
+      if (!env[key]) problems.push(`${key}: bắt buộc ở production`);
+    }
+    if (!env.SUPABASE_JWKS_URL && !env.SUPABASE_JWT_SECRET)
+      problems.push(
+        'SUPABASE_JWKS_URL hoặc SUPABASE_JWT_SECRET: bắt buộc ở production',
+      );
+    if (env.AUTH_DEV_BYPASS === 'true')
+      problems.push('AUTH_DEV_BYPASS: không được bật ở production');
+  }
+
+  if (problems.length)
+    throw new Error(
+      `Biến môi trường của API chưa hợp lệ (xem apps/api/.env.example):\n- ${problems.join('\n- ')}`,
+    );
+  return env;
+}

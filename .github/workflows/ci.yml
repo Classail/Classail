@@ -24,7 +24,7 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: 'pnpm'
 
       - run: pnpm install --frozen-lockfile
@@ -33,4 +33,36 @@ jobs:
       - uses: nrwl/nx-set-shas@v4
 
       - run: pnpm nx format:check
+      # Khoá cấu trúc apps/api/src (ADR-0002 mục 5): thêm hay xoá tệp mà không sửa structure.json thì lỗi.
+      - run: pnpm nx run api:check-structure
       - run: pnpm nx affected -t lint test build typecheck e2e
+
+  # main đỏ: gọi rule "CI main đỏ → tạo Bug" của Jira Automation (docs/bug-workflow.md mục 7.3, 7.4).
+  # Chưa có secret thì bỏ qua, không làm CI đỏ thêm.
+  notify-jira:
+    needs: main
+    if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Báo Jira tạo Bug
+        env:
+          WEBHOOK_URL: ${{ secrets.JIRA_AUTOMATION_WEBHOOK_URL }}
+          WEBHOOK_TOKEN: ${{ secrets.JIRA_AUTOMATION_WEBHOOK_TOKEN }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_TOKEN" ]; then
+            echo "::notice::Chưa cấu hình JIRA_AUTOMATION_WEBHOOK_URL và JIRA_AUTOMATION_WEBHOOK_TOKEN, bỏ qua."
+            exit 0
+          fi
+          jq -n \
+            --arg workflow "$GITHUB_WORKFLOW" \
+            --arg run_url "$RUN_URL" \
+            --arg sha "$GITHUB_SHA" \
+            --arg actor "$GITHUB_ACTOR" \
+            --arg message "$COMMIT_MESSAGE" \
+            '{workflow: $workflow, run_url: $run_url, sha: $sha, short_sha: $sha[0:7], actor: $actor, message: ($message | split("\n")[0])}' \
+          | curl --fail --silent --show-error -X POST "$WEBHOOK_URL" \
+              -H 'Content-Type: application/json' \
+              -H "X-Automation-Webhook-Token: $WEBHOOK_TOKEN" \
+              --data-binary @-

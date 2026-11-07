@@ -1,0 +1,165 @@
+# Kết nối Supabase
+
+- Trạng thái: khung `apps/api` đã dựng (ADR-0002) và đã chạy thử migration, seed trên Postgres cục bộ. **Chưa có dự án Supabase nào được nối**; `apps/web` vẫn chạy bằng dữ liệu mẫu.
+- Ai làm: một người (chủ dự án hoặc người phụ trách SCRUM-15) tạo dự án và chia khoá; mỗi thành viên làm từ mục 3.
+- Cách viết code backend sau khi nối: `apps/api/README.md`.
+
+## 1. Supabase dùng vào việc gì
+
+| Thành phần                              | Dùng                                                                       | Ai gọi                                                                                            |
+| --------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Postgres                                | Toàn bộ dữ liệu nghiệp vụ (quiz, lớp, live, bài giao, tổ chức)             | Chỉ NestJS, qua Prisma                                                                            |
+| Auth                                    | Đăng ký, đăng nhập, xác minh email, đặt lại mật khẩu, phát JWT             | Frontend gọi trực tiếp; NestJS chỉ xác thực JWT và dùng Admin API khi mời người chưa có tài khoản |
+| Data API (PostgREST), Realtime, Storage | Không dùng ở MVP (realtime của live dùng Socket.IO trong NestJS, ADR-0003) | Không ai                                                                                          |
+
+Frontend **không** đọc ghi bảng qua Supabase. Mọi dữ liệu nghiệp vụ đi qua REST của NestJS (`docs/backend/rest-api.md`).
+
+## 2. Tạo dự án (làm một lần cho cả nhóm)
+
+1. Vào https://supabase.com/dashboard, tạo organization cho nhóm, mời thành viên ở **Organization → Team**.
+2. **New project:** tên `aquora-dev`, region **Southeast Asia (Singapore)** cho gần Việt Nam, đặt **Database password** đủ mạnh và lưu vào trình quản lý mật khẩu của nhóm (không gửi qua chat công khai).
+3. **Authentication → URL Configuration:**
+   - Site URL: `http://localhost:3000`
+   - Redirect URLs: thêm `http://localhost:3000/**`. Khi có môi trường staging, thêm địa chỉ của staging.
+4. **Authentication → Sign In / Providers → Email:** bật Email và **Confirm email** (BRD BR-TEA-01: xác minh email). Không bật đăng nhập bằng mạng xã hội (BRD Q04: chưa có SSO).
+5. **Authentication → Emails:** sửa mẫu email xác minh và đặt lại mật khẩu sang tiếng Việt theo nội dung ở `apps/web/src/screens/common/EmailPreview.tsx`. Liên kết xác minh trỏ về `/verify-email`, liên kết đặt lại mật khẩu trỏ về `/reset-password`.
+6. **Settings → Data API:** bỏ schema `public` khỏi danh sách schema được mở, vì frontend không đọc bảng qua Data API. Migration của khung còn bật RLS cho mọi bảng và không tạo policy nào, nên lỡ mở lại cũng không đọc được bảng bằng khoá công khai.
+
+Muốn tách hẳn dữ liệu thử của từng người: tạo thêm dự án riêng, hoặc chạy Supabase trên máy (mục 7).
+
+## 3. Lấy khoá và chuỗi kết nối
+
+| Giá trị                                                                    | Lấy ở đâu                                                                         | Dùng cho                             | Bí mật?                                                  |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------- |
+| Project URL `https://<project-ref>.supabase.co`                            | **Project Settings → API Keys** hoặc nút **Connect**                              | Web và API                           | Không                                                    |
+| Publishable key (`sb_publishable_…`; dự án cũ gọi là `anon` key)           | **Project Settings → API Keys**                                                   | Web (Supabase Auth trên trình duyệt) | Không, nhưng đừng đăng công khai                         |
+| Secret key (`sb_secret_…`; dự án cũ gọi là `service_role` key)             | **Project Settings → API Keys**                                                   | Chỉ API (Admin API khi mời TH2)      | **Có.** Bỏ qua mọi quyền; không bao giờ đưa vào frontend |
+| JWKS URL `https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json` | **Project Settings → JWT Keys**                                                   | API xác thực token đăng nhập         | Không                                                    |
+| Legacy JWT secret                                                          | **Project Settings → JWT Keys** (chỉ khi dự án vẫn ký token bằng khoá dùng chung) | API, thay cho JWKS                   | **Có**                                                   |
+| `DATABASE_URL`: Transaction pooler, cổng `6543`                            | Nút **Connect → ORMs → Prisma**                                                   | API khi chạy                         | **Có** (chứa mật khẩu database)                          |
+| `DIRECT_URL`: Session pooler, cổng `5432`                                  | Nút **Connect → ORMs → Prisma**                                                   | Chạy migration                       | **Có**                                                   |
+
+Dạng chuỗi kết nối (thay phần trong ngoặc nhọn):
+
+```
+DATABASE_URL="postgresql://postgres.{project-ref}:{db-password}@{pooler-host}:6543/postgres"
+DIRECT_URL="postgresql://postgres.{project-ref}:{db-password}@{pooler-host}:5432/postgres"
+```
+
+- `{pooler-host}` có dạng `aws-…-ap-southeast-1.pooler.supabase.com`, chép đúng từ nút Connect.
+- Mật khẩu có ký tự đặc biệt (`@`, `#`, `/`, `:`) phải mã hoá URL, ví dụ `@` thành `%40`.
+- API dùng Prisma 7 với driver `pg` (`@prisma/adapter-pg`), không cần thêm tham số `pgbouncer=true` như hướng dẫn Prisma cũ.
+- Dùng pooler cho cả hai chuỗi. Chuỗi "Direct connection" (`db.{project-ref}.supabase.co`) chỉ có IPv6, thường không chạy được trong Docker hay mạng chỉ có IPv4.
+
+## 4. Điền biến môi trường
+
+Không commit tệp `.env` thật (đã nằm trong `.gitignore`). Chép từ tệp mẫu rồi điền:
+
+```bash
+cp apps/api/.env.example apps/api/.env
+```
+
+```bash
+cp apps/web/.env.example apps/web/.env.local
+```
+
+`apps/api/.env`:
+
+```
+PORT=3333
+WEB_ORIGIN=http://localhost:3000
+DATABASE_URL=…            # Transaction pooler, cổng 6543
+DIRECT_URL=…              # Session pooler, cổng 5432
+SUPABASE_URL=https://{project-ref}.supabase.co
+SUPABASE_SECRET_KEY=sb_secret_…
+SUPABASE_JWKS_URL=https://{project-ref}.supabase.co/auth/v1/.well-known/jwks.json
+# Chỉ khi dự án dùng legacy JWT secret thay cho JWKS:
+# SUPABASE_JWT_SECRET=…
+```
+
+`apps/web/.env.local`:
+
+```
+NEXT_PUBLIC_API_URL=http://localhost:3333/api/v1
+NEXT_PUBLIC_SUPABASE_URL=https://{project-ref}.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_…
+# true: chạy bằng dữ liệu mẫu, không gọi API (mặc định khi chưa có backend)
+NEXT_PUBLIC_USE_MOCK=true
+```
+
+API kiểm tra biến môi trường khi khởi động (`src/config/env.validation.ts`): thiếu hoặc sai định dạng thì dừng ngay và in tên biến, không chạy nửa vời.
+
+**Chạy bằng Docker** (`docs/docker.md`): service `api` đọc `apps/api/.env`, service `web` đọc `apps/web/.env.local`. Sửa `.env` xong chạy `docker compose restart api web`.
+
+## 5. Tạo bảng và dữ liệu mẫu
+
+Schema nằm ở `apps/api/prisma/schema.prisma` (dựng sẵn, chỉ chủ dự án duyệt thay đổi). Lần đầu nối database:
+
+```bash
+pnpm nx run api:db-migrate
+```
+
+```bash
+pnpm nx run api:db-seed
+```
+
+- `db-migrate` áp dụng mọi migration lên database của `DIRECT_URL`. Migration đầu tiên tạo bảng nghiệp vụ, bật RLS cho mọi bảng, và tạo trigger: khi Supabase Auth có người dùng mới (`auth.users`), tự thêm một dòng `public.accounts` cùng `id`.
+- `db-seed` thêm dữ liệu mẫu HCMUS giống bản demo (tổ chức, tài khoản Nguyễn Thu Hà, Lê Quang Vinh, Trần Minh, quiz công khai). Tài khoản mẫu được tạo qua Supabase Admin API nên đăng nhập được bằng mật khẩu `Aquora@2026` (đặt trong `apps/api/prisma/seed.ts`; chỉ dùng cho database dev). Chưa điền `SUPABASE_URL` và `SUPABASE_SECRET_KEY` thì seed chỉ chèn bảng `accounts`, không đăng nhập được.
+- Chạy trong Docker thì thêm tiền tố `docker compose run --rm workspace`, ví dụ `docker compose run --rm workspace pnpm nx run api:db-migrate`.
+
+Trigger trong migration đầu tiên (để hiểu, không cần chạy tay):
+
+```sql
+create function public.handle_new_auth_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.accounts (id, email, name)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)));
+  return new;
+end;
+$$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_auth_user();
+```
+
+Frontend gửi tên hiển thị khi đăng ký qua `options.data.name` của `supabase.auth.signUp`, trigger đọc lại từ `raw_user_meta_data`.
+
+## 6. Kiểm tra đã nối được
+
+1. Chạy API (`pnpm nx serve api` hoặc `docker compose up`).
+2. Mở http://localhost:3333/api/v1/health. Kết quả đúng: `{"status":"ok","database":"up"}`.
+3. Mở http://localhost:3333/api/docs, bấm **Authorize**, dán access token lấy từ frontend sau khi đăng nhập (trong DevTools: `(await supabase.auth.getSession()).data.session.access_token`), gọi thử `GET /me`.
+
+## 7. Chạy Supabase trên máy (tuỳ chọn)
+
+Cần Docker. Hợp khi mạng yếu hoặc muốn dữ liệu riêng:
+
+```bash
+npx supabase@latest init
+```
+
+```bash
+npx supabase@latest start
+```
+
+`supabase start` in ra API URL (`http://127.0.0.1:54321`), DB URL (`postgresql://postgres:postgres@127.0.0.1:54322/postgres`), publishable và secret key. Điền vào `.env` như mục 4, dùng cùng DB URL cho `DATABASE_URL` và `DIRECT_URL`. Email xác minh khi chạy trên máy không gửi ra ngoài; xem ở Inbucket tại địa chỉ `supabase start` in ra. Dừng bằng `npx supabase@latest stop`.
+
+## 8. Gặp lỗi
+
+| Hiện tượng                                    | Nguyên nhân thường gặp                                                                                               | Cách sửa                                                                                                                                                                |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `P1001: Can't reach database server`          | Dùng chuỗi Direct connection (IPv6) hoặc sai host                                                                    | Dùng chuỗi pooler ở mục 3                                                                                                                                               |
+| `Tenant or user not found`                    | User trong chuỗi pooler thiếu phần dự án                                                                             | User phải là `postgres.{project-ref}`, không phải `postgres`                                                                                                            |
+| `prepared statement "…" already exists`       | Chạy migration bằng chuỗi Transaction pooler (6543)                                                                  | Migration dùng `DIRECT_URL` (Session pooler, 5432); `DATABASE_URL` cổng 6543 chỉ để API chạy                                                                            |
+| `password authentication failed`              | Mật khẩu có ký tự đặc biệt chưa mã hoá                                                                               | Mã hoá URL mật khẩu, hoặc đặt lại mật khẩu database ở **Project Settings → Database**                                                                                   |
+| API trả `401 UNAUTHENTICATED` dù đã đăng nhập | Sai `SUPABASE_JWKS_URL`, hoặc dự án dùng legacy JWT secret                                                           | Kiểm tra mục **JWT Keys**; dùng `SUPABASE_JWT_SECRET` nếu dự án chưa chuyển sang khoá ký mới                                                                            |
+| Không nhận được email xác minh                | Máy chủ email mặc định của Supabase chỉ gửi tới thành viên trong Team của organization và giới hạn vài email mỗi giờ | Khi phát triển: thêm người thử vào Team, hoặc xác nhận tay ở **Authentication → Users**. Trước pilot: cấu hình SMTP riêng ở **Authentication → Emails → SMTP Settings** |
+| Đăng ký xong không có dòng trong `accounts`   | Chưa chạy migration nên thiếu trigger                                                                                | Chạy `pnpm nx run api:db-migrate`                                                                                                                                       |
+
+## 9. Quy tắc an toàn
+
+- Secret key và mật khẩu database chỉ nằm trong `apps/api/.env` trên máy mình và trình quản lý mật khẩu của nhóm. Lỡ đưa lên Git hay chat thì báo chủ dự án để tạo khoá mới ngay (**Project Settings → API Keys**, **Database → Reset password**).
+- Không dán chuỗi kết nối hay khoá vào issue Jira, PR hay ảnh chụp màn hình.
+- Mỗi môi trường (dev, staging) một dự án Supabase riêng; không thử nghiệm trên database của pilot.

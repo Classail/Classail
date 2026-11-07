@@ -1,0 +1,497 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from '@/lib/router';
+import { Link2, QrCode, RefreshCw, Users } from 'lucide-react';
+import { TeacherShell } from '../../shells';
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  QrCard,
+  SkelTable,
+  StatusBadge,
+  toast,
+  type BadgeKind,
+} from '../../ui';
+import { P, BASE_URL } from '../../routes';
+import { useStore } from '../../mock/store';
+import { useMockQuery } from '../../mock/demo';
+import type { ClassMember } from '../../mock/types';
+import { useIsOwner } from './Gate';
+import { dayShort, dmy } from './format';
+
+type Act = {
+  id: string;
+  title: string;
+  kind: string;
+  at: number;
+  badge: BadgeKind;
+  to: string;
+};
+
+/** T-12 Chi tiết lớp: mã tham gia, QR, roster, hoạt động, lưu trữ. */
+export default function ClassDetail() {
+  const { classId = '' } = useParams();
+  const nav = useNavigate();
+  const cls = useStore((s) => s.classes.find((c) => c.id === classId));
+  const assignments = useStore((s) => s.assignments);
+  const lives = useStore((s) => s.lives);
+  const quizzes = useStore((s) => s.quizzes);
+  const rotateCode = useStore((s) => s.rotateCode);
+  const archiveClass = useStore((s) => s.archiveClass);
+  const removeMember = useStore((s) => s.removeClassMember);
+  const owner = useIsOwner(cls?.ownerId);
+  const q = useMockQuery(cls);
+
+  const [qr, setQr] = useState(false);
+  const [rotate, setRotate] = useState(false);
+  const [removing, setRemoving] = useState<ClassMember | null>(null);
+  const [archive, setArchive] = useState(false);
+  const [picker, setPicker] = useState(false);
+
+  const acts = useMemo<Act[]>(() => {
+    const a: Act[] = assignments
+      .filter((x) => x.classId === classId)
+      .map((x) => ({
+        id: x.id,
+        title: x.title,
+        kind: 'Giao bài',
+        at: x.createdAt,
+        badge: x.status === 'open' ? 'assign-open' : 'assign-closed',
+        to: x.status === 'open' ? P.assignment(x.id) : P.report(x.id),
+      }));
+    const b: Act[] = lives
+      .filter((x) => x.classId === classId)
+      .map((x) => ({
+        id: x.id,
+        title: x.title,
+        kind: 'Trực tiếp',
+        at: x.createdAt,
+        badge:
+          x.status === 'waiting'
+            ? 'live-waiting'
+            : x.status === 'running'
+              ? 'live-running'
+              : 'live-ended',
+        to: x.status === 'ended' ? P.report(x.id) : P.host(x.id),
+      }));
+    return [...a, ...b].sort((p, r) => r.at - p.at);
+  }, [assignments, lives, classId]);
+
+  if (!cls || !owner) return <Navigate to={P.forbidden} replace />;
+
+  const link = `${BASE_URL}${P.joinClass(cls.code)}`;
+  const shortLink = link.replace(/^https?:\/\//, '');
+  const copy = () => {
+    void navigator.clipboard?.writeText(link);
+    toast('Đã sao chép link');
+  };
+  const sub = cls.archived
+    ? `Đã lưu trữ · tạo ${dmy(cls.createdAt)}`
+    : `Tạo ${dmy(cls.createdAt)} · ${cls.members.length} người học`;
+  const published = quizzes.filter(
+    (x) =>
+      x.ownerId === cls.ownerId && x.status === 'published' && !x.revisionOf,
+  );
+
+  const head = (actions?: React.ReactNode) => ({
+    title: cls.name,
+    sub,
+    actions,
+  });
+
+  if (q.state === 'loading')
+    return (
+      <TeacherShell active="Lớp" {...head()}>
+        <SkelTable heads={['Tên', 'Email', 'Tham gia', '']} rows={4} />
+      </TeacherShell>
+    );
+  if (q.state === 'error')
+    return (
+      <TeacherShell active="Lớp" {...head()}>
+        <ErrorState title="Không tải được chi tiết lớp" onRetry={q.retry} />
+      </TeacherShell>
+    );
+
+  const members = q.state === 'empty' ? [] : cls.members;
+
+  return (
+    <TeacherShell
+      active="Lớp"
+      {...head(
+        cls.archived ? undefined : (
+          <Button
+            onClick={() => setPicker(true)}
+            disabled={published.length === 0}
+          >
+            Giao bài cho lớp
+          </Button>
+        ),
+      )}
+    >
+      {cls.archived ? (
+        <Card style={{ padding: '20px 24px' }}>
+          <span className="label muted">Mã tham gia</span>
+          <p className="sm muted" style={{ marginTop: 6 }}>
+            Lớp đã lưu trữ nên không còn mã tham gia và không nhận thành viên
+            hay hoạt động mới. Lịch sử và kết quả cũ được giữ nguyên.
+          </p>
+        </Card>
+      ) : (
+        <Card
+          style={{
+            padding: '20px 24px',
+            display: 'flex',
+            gap: 28,
+            alignItems: 'center',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div
+            style={{
+              flex: 1,
+              minWidth: 280,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <span className="label muted">Mã tham gia</span>
+            <div
+              className="num"
+              style={{
+                fontSize: 32,
+                lineHeight: '40px',
+                fontWeight: 700,
+                letterSpacing: '.06em',
+              }}
+            >
+              {cls.code}
+            </div>
+            <p className="sm muted">
+              Người học nhập mã ở Vào lớp bằng mã, hoặc bấm Chiếu mã QR để cả
+              lớp quét vào lớp ngay. Đổi mã khi mã bị lộ: mã QR đổi theo, mã cũ
+              không nhận người mới, thành viên hiện tại giữ nguyên.
+            </p>
+            <span className="sm md num muted">{shortLink}</span>
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              alignItems: 'stretch',
+            }}
+          >
+            <Button icon={QrCode} onClick={() => setQr(true)}>
+              Chiếu mã QR
+            </Button>
+            <Button variant="secondary" icon={Link2} onClick={copy}>
+              Sao chép link
+            </Button>
+            <Button
+              variant="secondary"
+              icon={RefreshCw}
+              onClick={() => setRotate(true)}
+            >
+              Đổi mã
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      <div
+        style={{
+          display: 'flex',
+          gap: 24,
+          alignItems: 'flex-start',
+          flexWrap: 'wrap',
+        }}
+        className={qr ? 'blur-pii' : undefined}
+      >
+        <Card style={{ flex: '1 1 420px', minWidth: 0, overflow: 'hidden' }}>
+          {members.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="Chưa có người học nào"
+              text="Chia sẻ mã tham gia hoặc chiếu mã QR để người học vào lớp."
+              action={
+                cls.archived ? undefined : (
+                  <Button icon={QrCode} onClick={() => setQr(true)}>
+                    Chiếu mã QR
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '12px 16px',
+                  borderBottom: '2px solid var(--border)',
+                }}
+              >
+                <span className="label">Người học · {members.length}</span>
+                <span className="cap muted">
+                  Loại khỏi lớp không xoá kết quả cũ
+                </span>
+              </div>
+              <div style={{ maxHeight: 420, overflow: 'auto' }}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Tên</th>
+                      <th>Email</th>
+                      <th>Tham gia</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {members.map((m) => (
+                      <tr key={m.accountId}>
+                        <td className="md">{m.name}</td>
+                        <td className="muted">{m.email}</td>
+                        <td className="muted">Vào {dmy(m.joinedAt)}</td>
+                        <td style={{ textAlign: 'right' }}>
+                          {!cls.archived && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              style={{ color: 'var(--danger)' }}
+                              onClick={() => setRemoving(m)}
+                            >
+                              Loại khỏi lớp
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </Card>
+        <Card
+          style={{ flex: '0 1 360px', minWidth: 280, padding: '16px 20px' }}
+        >
+          <span className="label">Hoạt động của lớp</span>
+          {acts.length === 0 ? (
+            <p className="sm muted" style={{ marginTop: 8 }}>
+              Lớp chưa có hoạt động nào.
+            </p>
+          ) : (
+            <ul>
+              {acts.map((a) => (
+                <li
+                  key={a.id}
+                  style={{
+                    display: 'flex',
+                    gap: 12,
+                    alignItems: 'center',
+                    padding: '12px 0',
+                    borderBottom: '1px solid var(--border)',
+                  }}
+                >
+                  <Link
+                    to={a.to}
+                    className="md"
+                    style={{
+                      flex: 1,
+                      color: 'var(--text)',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    {a.title}
+                  </Link>
+                  <span className="sm muted">
+                    {a.kind} · {dayShort(a.at)}
+                  </span>
+                  <StatusBadge kind={a.badge} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      {!cls.archived && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Button
+            variant="ghost"
+            style={{ color: 'var(--danger)' }}
+            onClick={() => setArchive(true)}
+          >
+            Lưu trữ lớp
+          </Button>
+        </div>
+      )}
+
+      {qr && (
+        <Dialog
+          title="Quét để vào lớp"
+          blur
+          width={520}
+          onClose={() => setQr(false)}
+          actions={
+            <>
+              <Button variant="secondary" icon={Link2} onClick={copy}>
+                Sao chép link
+              </Button>
+              <Button onClick={() => setQr(false)}>Đóng</Button>
+            </>
+          }
+        >
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 16,
+              textAlign: 'center',
+            }}
+          >
+            <p className="sm muted" style={{ marginTop: -8 }}>
+              {cls.name}
+            </p>
+            <QrCard
+              value={link}
+              size={220}
+              label={`Mã QR vào lớp ${cls.name}`}
+            />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span className="label muted">Hoặc nhập mã</span>
+              <span
+                className="num"
+                style={{
+                  fontSize: 40,
+                  lineHeight: '48px',
+                  fontWeight: 700,
+                  letterSpacing: '.06em',
+                }}
+              >
+                {cls.code}
+              </span>
+            </div>
+            <p className="sm muted" style={{ maxWidth: 380 }}>
+              Mở camera điện thoại và quét mã. Người học đăng nhập rồi vào lớp.
+              Mã đổi thì mã QR trên màn hình này hết hiệu lực.
+            </p>
+          </div>
+        </Dialog>
+      )}
+      {rotate && (
+        <Dialog
+          title="Đổi mã tham gia?"
+          onClose={() => setRotate(false)}
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => setRotate(false)}>
+                Huỷ
+              </Button>
+              <Button
+                onClick={() => {
+                  const c = rotateCode(cls.id);
+                  setRotate(false);
+                  toast(`Đã đổi mã thành ${c}`);
+                }}
+              >
+                Đổi mã
+              </Button>
+            </>
+          }
+        >
+          Mã mới có hiệu lực ngay và mã QR đổi theo. Mã cũ không nhận người mới;
+          thành viên hiện tại giữ nguyên.
+        </Dialog>
+      )}
+      {removing && (
+        <Dialog
+          title={`Loại ${removing.name} khỏi lớp?`}
+          onClose={() => setRemoving(null)}
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => setRemoving(null)}>
+                Huỷ
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  removeMember(cls.id, removing.accountId);
+                  setRemoving(null);
+                  toast('Đã loại khỏi lớp');
+                }}
+              >
+                Loại khỏi lớp
+              </Button>
+            </>
+          }
+        >
+          Bài đã giao và kết quả cũ của họ giữ nguyên. Họ không nhận hoạt động
+          mới của lớp này.
+        </Dialog>
+      )}
+      {archive && (
+        <Dialog
+          title="Lưu trữ lớp?"
+          onClose={() => setArchive(false)}
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => setArchive(false)}>
+                Huỷ
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  archiveClass(cls.id);
+                  setArchive(false);
+                  toast('Đã lưu trữ lớp');
+                }}
+              >
+                Lưu trữ lớp
+              </Button>
+            </>
+          }
+        >
+          Lớp sẽ không nhận thành viên hay hoạt động mới. Hoạt động đang mở vẫn
+          tiếp tục và lịch sử được giữ nguyên.
+        </Dialog>
+      )}
+      {picker && (
+        <Dialog
+          title="Chọn quiz để giao cho lớp"
+          onClose={() => setPicker(false)}
+          actions={
+            <Button variant="ghost" onClick={() => setPicker(false)}>
+              Huỷ
+            </Button>
+          }
+        >
+          <ul style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {published.map((x) => (
+              <li key={x.id}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-full"
+                  style={{ justifyContent: 'space-between' }}
+                  onClick={() =>
+                    nav(`${P.quizHost(x.id)}?mode=assign&class=${cls.id}`)
+                  }
+                >
+                  <span>{x.title}</span>
+                  <span className="muted num">{x.questions.length} câu</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Dialog>
+      )}
+    </TeacherShell>
+  );
+}

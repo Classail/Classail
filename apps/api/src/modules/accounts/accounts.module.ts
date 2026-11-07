@@ -1,0 +1,19 @@
+import { Module } from '@nestjs/common';
+import { AccountsController } from './accounts.controller';
+import { AccountsPolicy } from './accounts.policy';
+import { AccountsPrismaRepository } from './accounts.prisma-repository';
+import { ACCOUNTS_REPOSITORY } from './accounts.repository';
+import { AccountsService } from './accounts.service';
+
+// ClockService, PrismaService, SupabaseAdminService đến từ mô-đun @Global() ở infrastructure, không cần import.
+@Module({
+  controllers: [AccountsController],
+  providers: [
+    AccountsService,
+    AccountsPolicy,
+    // Repository pattern: service nhận interface qua token; đổi cài đặt chỉ sửa dòng này.
+    { provide: ACCOUNTS_REPOSITORY, useClass: AccountsPrismaRepository },
+  ],
+  exports: [AccountsService],
+})
+export class AccountsModule {}

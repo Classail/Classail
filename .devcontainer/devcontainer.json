@@ -1,0 +1,21 @@
+{
+  "name": "Aquora",
+  "dockerComposeFile": ["../docker-compose.yml"],
+  "service": "workspace",
+  "runServices": ["workspace"],
+  "workspaceFolder": "/workspace",
+  "shutdownAction": "stopCompose",
+  "remoteUser": "node",
+  "postCreateCommand": "pnpm install --frozen-lockfile",
+  "forwardPorts": [3000, 3333],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "nrwl.angular-console",
+        "bradlc.vscode-tailwindcss"
+      ]
+    }
+  }
+}

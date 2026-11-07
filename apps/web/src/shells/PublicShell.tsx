@@ -1,0 +1,91 @@
+'use client';
+
+import { Link } from '@/lib/router';
+import { LogoMark } from './parts';
+import { WorkspaceLinks } from './WorkspaceLinks';
+import { P } from '../routes';
+import { useMe } from '../mock/store';
+
+/** Trang chung (đăng nhập, lỗi, vào bằng PIN, email): nền kem chấm bi, một cột ở giữa, màu vàng. */
+export function PublicShell({
+  children,
+  width = 440,
+  nav = true,
+  className = '',
+}: {
+  children: React.ReactNode;
+  width?: number;
+  nav?: boolean;
+  className?: string;
+}) {
+  const me = useMe();
+  return (
+    <div
+      className={`aq dots ${className}`}
+      style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}
+    >
+      <header
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          padding: '12px 20px',
+        }}
+      >
+        <Link
+          to={P.enter}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            textDecoration: 'none',
+            color: 'var(--ink)',
+          }}
+        >
+          <LogoMark />
+          <span className="h3" style={{ fontSize: 20 }}>
+            Aquora
+          </span>
+        </Link>
+        {nav && (
+          <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {me ? (
+              <WorkspaceLinks size="sm" />
+            ) : (
+              <>
+                <Link className="btn btn-ghost btn-sm" to={P.login()}>
+                  Đăng nhập
+                </Link>
+                <Link className="btn btn-secondary btn-sm" to={P.register}>
+                  Đăng ký
+                </Link>
+              </>
+            )}
+          </span>
+        )}
+      </header>
+      <main
+        style={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '16px 16px 48px',
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            maxWidth: width,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 16,
+          }}
+        >
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}

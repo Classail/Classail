@@ -1,0 +1,189 @@
+import type { AvatarInput, QuestionSnapshot } from '@aquora/contracts';
+import type {
+  Classroom,
+  LiveAdvanceMode,
+  LiveAnswer,
+  LiveKind,
+  LiveParticipant,
+  LiveSession,
+  Question,
+  Quiz,
+} from '../../generated/prisma/client';
+
+/** Phiên live kèm tên quiz (LiveHostView.title, LiveRoomLookup.title). */
+export type LiveSessionWithQuiz = LiveSession & { quiz: Pick<Quiz, 'title'> };
+
+/** Người tham gia kèm các đáp án đã ghi nhận (answeredCurrent, myChoice, kiểm tra gửi lặp). */
+export type ParticipantWithAnswers = LiveParticipant & {
+  answers: LiveAnswer[];
+};
+
+/** Quiz kèm câu hỏi đã sắp theo position, để chụp bản câu hỏi khi mở live (RB-04). */
+export type QuizForSnapshot = Quiz & { questions: Question[] };
+
+/** Phần của lớp cần để kiểm tra quyền mở live lớp (RB-21, RB-46) và lớp lưu trữ. */
+export type ClassForLive = Pick<
+  Classroom,
+  'id' | 'orgId' | 'ownerId' | 'archivedAt'
+>;
+
+export interface CreateLiveData {
+  /** Tên quiz chụp lúc tạo phiên (RB-04). */
+  title: string;
+  ownerId: string;
+  quizId: string;
+  /** null khi kind = OPEN. */
+  classId: string | null;
+  kind: LiveKind;
+  advanceMode: LiveAdvanceMode;
+  questionDuration: number;
+  pin: string;
+  /** Bản chụp câu hỏi lúc mở (RB-04), ghi vào cột Json questions. */
+  questions: QuestionSnapshot[];
+}
+
+export interface NewParticipantData {
+  sessionId: string;
+  /** null: khách không đăng nhập. */
+  accountId: string | null;
+  /** Tên đã chuẩn hoá và đã thêm hậu tố (2), (3) nếu trùng (RB-29, RB-40). */
+  name: string;
+  avatar: AvatarInput;
+  /** hashToken(participantToken); token gốc không lưu (DR-04). */
+  tokenHash: string;
+}
+
+/** Tiến độ riêng của một người ở chế độ tự động (RB-38). */
+export interface ParticipantProgress {
+  currentIndex: number;
+  /** Mốc máy chủ giao câu currentIndex cho người này; null khi đã làm hết câu. */
+  questionStartedAt: Date | null;
+  /** Có giá trị khi người này đã làm hết câu. */
+  finishedAt: Date | null;
+}
+
+export interface LiveAnswerData {
+  participantId: string;
+  questionIndex: number;
+  choice: number;
+  correct: boolean;
+  /** POINTS_PER_CORRECT nếu đúng, 0 nếu sai; không có điểm tốc độ (RB-17). */
+  points: number;
+  answeredAt: Date;
+}
+
+/** Token để Nest tiêm cài đặt (LivePrismaRepository) vào service. */
+export const LIVE_REPOSITORY = Symbol('LIVE_REPOSITORY');
+
+/**
+ * Truy cập dữ liệu live. Service chỉ biết interface này; test thay bằng đối tượng giả.
+ * Repository không quyết định nghiệp vụ (quyền, trạng thái, khoá câu) — việc đó ở service, policy và strategy.
+ * Hàm ghi có điều kiện (trả boolean) là "so sánh rồi ghi": trả false khi dữ liệu đã đổi, service tự xử lý.
+ */
+export interface LiveRepository {
+  // ---------- Dữ liệu của mô-đun khác (chỉ đọc) ----------
+
+  /** Quiz kèm câu hỏi theo position; null nếu không có. */
+  findQuizForSnapshot(quizId: string): Promise<QuizForSnapshot | null>;
+
+  /** Lớp theo id; null nếu không có. */
+  findClass(classId: string): Promise<ClassForLive | null>;
+
+  /** Tài khoản đang có trong danh sách lớp (class_members, removedAt null) (RB-22). */
+  isInClassRoster(classId: string, accountId: string): Promise<boolean>;
+
+  // ---------- Phiên ----------
+
+  /** PIN đang được một phiên chưa ENDED dùng (RB-06). */
+  isPinInUse(pin: string): Promise<boolean>;
+
+  /** Tạo phiên WAITING kèm bản chụp câu hỏi. */
+  createSession(data: CreateLiveData): Promise<LiveSessionWithQuiz>;
+
+  /** Phiên theo id, kèm tên quiz; null nếu không có. */
+  findSessionById(id: string): Promise<LiveSessionWithQuiz | null>;
+
+  /** Phiên theo PIN: ưu tiên phiên chưa ENDED, không có thì phiên ENDED tạo gần nhất. */
+  findSessionByPin(pin: string): Promise<LiveSessionWithQuiz | null>;
+
+  /** Bật hoặc tắt ẩn nhân vật trên màn chiếu (RB-42). */
+  setHideAvatars(id: string, hideAvatars: boolean): Promise<void>;
+
+  /**
+   * Trong một giao dịch: WAITING → RUNNING nếu status vẫn WAITING, ghi startedAt; TEACHER mở câu 0;
+   * AUTO giao câu 0 cho mọi người chưa bị loại. Trả false nếu phiên không còn WAITING.
+   */
+  startSession(id: string, mode: LiveAdvanceMode, at: Date): Promise<boolean>;
+
+  /** Chế độ giáo viên: mở câu fromIndex + 1 nếu currentIndex vẫn là fromIndex (bấm lặp không bỏ câu, AC-03). */
+  openNextQuestion(id: string, fromIndex: number, at: Date): Promise<boolean>;
+
+  /** WAITING hoặc RUNNING → ENDED, ghi endedAt và endedEarly. Trả false nếu đã ENDED. */
+  endSession(id: string, endedEarly: boolean, at: Date): Promise<boolean>;
+
+  // ---------- Người tham gia ----------
+
+  /** Người chưa bị loại, theo joinedAt tăng dần, kèm đáp án. */
+  listActiveParticipants(sessionId: string): Promise<ParticipantWithAnswers[]>;
+
+  /** Số người chưa bị loại (RB-08). */
+  countActiveParticipants(sessionId: string): Promise<number>;
+
+  /** Tên mọi người trong phiên, kể cả người đã bị loại (ràng buộc unique sessionId + name). */
+  listNames(sessionId: string): Promise<string[]>;
+
+  /** Một người của phiên theo id (kể cả đã bị loại); null nếu không có. */
+  findParticipant(
+    sessionId: string,
+    participantId: string,
+  ): Promise<LiveParticipant | null>;
+
+  /** Người tham gia theo bản băm token (X-Participant-Token), kèm đáp án. */
+  findParticipantByTokenHash(
+    tokenHash: string,
+  ): Promise<ParticipantWithAnswers | null>;
+
+  /** Người chưa bị loại của phiên gắn với tài khoản (live lớp vào lại, RB-07, RB-09). */
+  findParticipantByAccount(
+    sessionId: string,
+    accountId: string,
+  ): Promise<ParticipantWithAnswers | null>;
+
+  /** Thêm người tham gia. Tên trùng do ghi đồng thời làm lỗi unique (P2002); service sinh tên lại. */
+  addParticipant(data: NewParticipantData): Promise<ParticipantWithAnswers>;
+
+  /** Thay token của người tham gia (vào lại từ thiết bị khác); token cũ hết hiệu lực. */
+  replaceToken(participantId: string, tokenHash: string): Promise<void>;
+
+  /** Đổi nhân vật (RB-36). */
+  updateAvatar(
+    participantId: string,
+    avatar: AvatarInput,
+  ): Promise<ParticipantWithAnswers>;
+
+  /** Ghi kickedAt; không xoá dòng để giữ tên và lịch sử (RB-41). */
+  kickParticipant(participantId: string, at: Date): Promise<void>;
+
+  /** Chế độ tự động: ghi tiến độ mới nếu currentIndex vẫn là fromIndex (RB-38). */
+  moveParticipant(
+    participantId: string,
+    fromIndex: number,
+    next: ParticipantProgress,
+  ): Promise<boolean>;
+
+  /** Chế độ tự động: số người chưa bị loại mà chưa làm xong (finishedAt null) (RB-39). */
+  countUnfinished(sessionId: string): Promise<number>;
+
+  // ---------- Đáp án ----------
+
+  /** Số người chưa bị loại đã trả lời câu questionIndex (T-06). */
+  countAnswers(sessionId: string, questionIndex: number): Promise<number>;
+
+  /**
+   * Idempotent: ghi đáp án nếu chưa có (khoá participantId + questionIndex). Đã có thì trả bản cũ với
+   * created = false, không ghi đè, không cộng điểm (RB-09, RB-10).
+   */
+  insertAnswerIfAbsent(
+    data: LiveAnswerData,
+  ): Promise<{ answer: LiveAnswer; created: boolean }>;
+}

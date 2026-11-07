@@ -1,0 +1,52 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { validateEnv } from './config/env.validation';
+import { SupabaseJwtGuard } from './common/auth/supabase-jwt.guard';
+import { ProblemDetailsFilter } from './common/errors/problem-details.filter';
+import { PrismaModule } from './infrastructure/prisma/prisma.module';
+import { SupabaseAdminModule } from './infrastructure/supabase/supabase-admin.module';
+import { MailModule } from './infrastructure/mail/mail.module';
+import { ClockModule } from './infrastructure/clock/clock.module';
+import { HealthModule } from './modules/health/health.module';
+import { QuizzesModule } from './modules/quizzes/quizzes.module';
+import { AccountsModule } from './modules/accounts/accounts.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { OrganizationsModule } from './modules/organizations/organizations.module';
+import { PublicQuizzesModule } from './modules/public-quizzes/public-quizzes.module';
+import { ClassesModule } from './modules/classes/classes.module';
+import { AssignmentsModule } from './modules/assignments/assignments.module';
+import { LiveModule } from './modules/live/live.module';
+import { ReportsModule } from './modules/reports/reports.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
+      // Chạy từ gốc repo (nx serve, Docker) đọc apps/api/.env; chạy trong apps/api đọc .env.
+      envFilePath: ['apps/api/.env', '.env'],
+    }),
+    EventEmitterModule.forRoot(),
+    PrismaModule,
+    SupabaseAdminModule,
+    MailModule,
+    ClockModule,
+    HealthModule,
+    QuizzesModule,
+    AccountsModule,
+    NotificationsModule,
+    OrganizationsModule,
+    PublicQuizzesModule,
+    ClassesModule,
+    AssignmentsModule,
+    LiveModule,
+    ReportsModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: SupabaseJwtGuard },
+    { provide: APP_FILTER, useClass: ProblemDetailsFilter },
+  ],
+})
+export class AppModule {}

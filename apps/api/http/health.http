@@ -1,0 +1,6 @@
+# Health (E1). Không cần đăng nhập.
+# Cách dùng REST Client: apps/api/README.md mục "Gọi thử API bằng REST Client".
+# Swagger cùng các endpoint: http://localhost:3333/api/docs
+
+### Trạng thái API, kết nối database và Supabase Admin
+GET {{baseUrl}}/health

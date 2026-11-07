@@ -1,0 +1,36 @@
+@import 'tailwindcss';
+@import './tokens.css';
+@import './chibi.css';
+@import './app.css';
+
+@theme inline {
+  --font-sans: 'Baloo 2', system-ui, sans-serif;
+  --color-ink: var(--ink);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-muted-fg: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-bg: var(--primary-bg);
+  --color-c-primary: var(--c-primary);
+  --color-c-primary-shade: var(--c-primary-shade);
+  --color-c-success: var(--c-success);
+  --color-c-danger: var(--c-danger);
+  --color-c-info: var(--c-info);
+  --color-c-purple: var(--c-purple);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-live: var(--live);
+  --color-live-bg: var(--live-bg);
+  --color-host-bg: var(--host-bg);
+  --color-host-surface: var(--host-surface);
+  --color-host-border: var(--host-border);
+}

@@ -3,5 +3,7 @@ packages:
   - 'apps/*'
   - 'libs/shared/*'
 onlyBuiltDependencies:
+  - '@prisma/engines'
   - '@swc/core'
   - 'nx'
+  - 'prisma'

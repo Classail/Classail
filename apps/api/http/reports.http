@@ -1,0 +1,65 @@
+# Chấm điểm, leaderboard và báo cáo (E7, SCRUM-95).
+# Biến của REST Client chỉ có hiệu lực trong một file: dán id phiên live (từ live.http) và id bài giao (từ assignments.http) vào hai biến dưới.
+
+@teacherEmail = ha.nt@hcmus.edu.vn
+@learnerEmail = minh.tran@hcmus.edu.vn
+@teacherToken = {{loginTeacher.response.body.$.access_token}}
+@learnerToken = {{loginLearner.response.body.$.access_token}}
+@sessionId = dan-id-phien-live-da-ket-thuc
+@assignmentId = dan-id-bai-giao
+# Khách xem leaderboard bằng token nhận khi vào phòng (live.http)
+@participantToken = dan-participant-token
+
+### Đăng nhập giảng viên
+# @name loginTeacher
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{teacherEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Đăng nhập người học
+# @name loginLearner
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{learnerEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Hoạt động của tôi: live và bài giao, lọc type (LIVE, ASSIGNMENT) (T-10)
+GET {{baseUrl}}/activities?type=LIVE&page=1&pageSize=20
+Authorization: Bearer {{teacherToken}}
+
+### Leaderboard cuối phiên, host thấy toàn bộ (RB-28, RB-29)
+GET {{baseUrl}}/live-sessions/{{sessionId}}/leaderboard
+Authorization: Bearer {{teacherToken}}
+
+### Leaderboard phía khách: top 10 và hạng của mình
+GET {{baseUrl}}/live-sessions/{{sessionId}}/leaderboard
+X-Participant-Token: {{participantToken}}
+
+### Báo cáo phiên live: từng người, từng câu (T-09; RB-17, RB-18)
+GET {{baseUrl}}/live-sessions/{{sessionId}}/report
+Authorization: Bearer {{teacherToken}}
+
+### Báo cáo bài giao: tỷ lệ hoàn tất, từng người, từng câu (RB-30)
+GET {{baseUrl}}/assignments/{{assignmentId}}/report
+Authorization: Bearer {{teacherToken}}
+
+### Xuất CSV báo cáo phiên live
+GET {{baseUrl}}/live-sessions/{{sessionId}}/report.csv
+Authorization: Bearer {{teacherToken}}
+
+### Xuất CSV báo cáo bài giao
+GET {{baseUrl}}/assignments/{{assignmentId}}/report.csv
+Authorization: Bearer {{teacherToken}}
+
+### Lịch sử làm bài và live của tôi (S-09)
+GET {{baseUrl}}/me/history?page=1&pageSize=20
+Authorization: Bearer {{learnerToken}}

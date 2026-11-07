@@ -1,0 +1,251 @@
+import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import type {
+  AssignmentDetail,
+  AssignmentStatus,
+  AssignmentSummary,
+  AttemptResult,
+  AttemptStatus,
+  AttemptView,
+  MyAssignmentView,
+  Paginated,
+  SaveAnswerResponse,
+} from '@aquora/contracts';
+import type { AuthUser } from '../../common/auth/auth-user';
+import { EVENTS } from '../../common/events';
+import type { Transitions } from '../../common/state-machine';
+import { ClockService } from '../../infrastructure/clock/clock.service';
+import type {
+  AssignmentQueryDto,
+  CreateAssignmentDto,
+  SaveAnswerDto,
+  UpdateAttemptDto,
+} from './assignments.dto';
+import { AssignmentsPolicy } from './assignments.policy';
+import {
+  ASSIGNMENTS_REPOSITORY,
+  type AssignmentsRepository,
+} from './assignments.repository';
+
+/** Bài giao: MỞ → ĐÓNG, giáo viên đóng thủ công, không mở lại (RB-12). Chuyển sai: ASSIGNMENT_CLOSED. */
+export const ASSIGNMENT_TRANSITIONS: Transitions<AssignmentStatus> = {
+  OPEN: ['CLOSED'],
+  CLOSED: [],
+};
+
+/** Lượt làm: tự nộp (RB-14) hoặc bị chốt khi đóng bài (RB-15); đã chốt thì không đổi nữa. */
+export const ATTEMPT_TRANSITIONS: Transitions<AttemptStatus> = {
+  IN_PROGRESS: ['SUBMITTED', 'AUTO_CLOSED'],
+  SUBMITTED: [],
+  AUTO_CLOSED: [],
+};
+
+/**
+ * Use case của bài tự làm (E5, SCRUM-93). Đặc tả sống: hành động createAssignment, closeAssignment, startAttempt,
+ * saveAnswer (ok | closed | conflict), setAttemptIndex, submitAttempt ở apps/web/src/mock/store.ts; chấm điểm ở
+ * apps/web/src/mock/scoring.ts. Endpoint: docs/backend/rest-api.md, mục Assignments.
+ *
+ * Mọi hàm còn TODO. Xem mẫu đã làm ở modules/quizzes (list, get, findOwned) trước khi viết.
+ * Chuyển trạng thái đi qua assertTransition (common/state-machine.ts) với hai bảng ở trên; giờ luôn lấy từ clock.now().
+ */
+@Injectable()
+export class AssignmentsService {
+  // protected (không phải private) chỉ để tsc (noUnusedLocals) không báo lỗi khi mọi thân hàm còn TODO;
+  // đổi lại thành private khi đã dùng hết.
+  constructor(
+    @Inject(ASSIGNMENTS_REPOSITORY)
+    protected readonly repo: AssignmentsRepository,
+    protected readonly policy: AssignmentsPolicy,
+    protected readonly clock: ClockService,
+    protected readonly events: EventEmitter2,
+  ) {}
+
+  /**
+   * POST /assignments — giao bài cho một lớp hoặc mở link (T-04, BR-TEA-07).
+   * Quy tắc:
+   * - Cần vai trò Giảng viên (policy.assertCanAssign; giao lớp thì ở tổ chức của lớp), sai thì ORG_ROLE_REQUIRED (RB-46).
+   * - Quiz phải có (QUIZ_NOT_FOUND), của người gọi (NOT_OWNER, RB-19) và đã PUBLISHED (QUIZ_NOT_PUBLISHED, RB-03).
+   * - Giao lớp: lớp phải có (CLASS_NOT_FOUND), người gọi là chủ lớp (NOT_OWNER, RB-21), lớp chưa lưu trữ (CLASS_ARCHIVED).
+   *   Danh sách được giao là thành viên còn trong lớp lúc này, chụp kèm tên; thêm hay loại thành viên sau đó không đổi
+   *   bài này (RB-22, RB-23).
+   * - Giao bằng link (classId null): danh sách được giao rỗng lúc giao; ai có link bắt đầu làm thì được thêm vào (startAttempt).
+   * - Chụp câu hỏi của quiz thành QuestionSnapshot[] theo position (RB-04); title lấy tên quiz; openedAt = clock.now().
+   * - Giao lại cùng quiz tạo hoạt động độc lập (RB-11). Tạo bài và danh sách trong một giao dịch (repo.create).
+   */
+  async create(
+    user: AuthUser,
+    dto: CreateAssignmentDto,
+  ): Promise<AssignmentDetail> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-93): giao quiz ${dto.quizId} cho ${dto.classId ? `lớp ${dto.classId}` : 'link'} bởi ${user.id}`,
+    );
+  }
+
+  /**
+   * GET /assignments — bài tôi đã giao (T-10).
+   * Quy tắc:
+   * - Cần vai trò Giảng viên (ORG_ROLE_REQUIRED, RB-46).
+   * - Chỉ bài của người gọi; lọc classId, status, q theo tên bài; sort cho phép openedAt, title; mặc định openedAt giảm dần.
+   * - submittedCount đếm lượt đã chốt (SUBMITTED hoặc AUTO_CLOSED, RB-30). Phân trang bằng toSkipTake, paginate.
+   */
+  async list(
+    user: AuthUser,
+    query: AssignmentQueryDto,
+  ): Promise<Paginated<AssignmentSummary>> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-93): liệt kê bài đã giao của ${user.id} (lớp ${query.classId ?? 'mọi lớp'}, trạng thái ${query.status ?? 'mọi trạng thái'})`,
+    );
+  }
+
+  /**
+   * GET /assignments/{id} — theo dõi bài giao (T-08, RB-30).
+   * Quy tắc:
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND; chỉ chủ sở hữu (NOT_OWNER, RB-19).
+   * - Mỗi người trong danh sách được giao có trạng thái NOT_STARTED, IN_PROGRESS, SUBMITTED hoặc AUTO_CLOSED;
+   *   người chưa bắt đầu không có lượt, không có điểm 0 (RB-15, RB-30).
+   * - completionRate = lượt chốt / số người được giao x 100, làm tròn 2 chữ số (RB-30, AC-12: 20/30 → 66,67).
+   */
+  async get(user: AuthUser, assignmentId: string): Promise<AssignmentDetail> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-93): lấy tiến độ bài ${assignmentId} cho ${user.id}`,
+    );
+  }
+
+  /**
+   * POST /assignments/{id}/close — đóng bài và công bố kết quả (T-08, BR-TEA-07).
+   * Quy tắc:
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND; chỉ chủ sở hữu (NOT_OWNER, RB-19).
+   * - Chỉ OPEN → CLOSED (assertTransition với ASSIGNMENT_TRANSITIONS); đã đóng thì ASSIGNMENT_CLOSED (RB-12).
+   * - Một giao dịch (repo.closeWithAttempts): đặt CLOSED, closedAt = clock.now() và chốt mọi lượt IN_PROGRESS thành
+   *   AUTO_CLOSED theo đáp án đã lưu (RB-15). Repo trả null nghĩa là yêu cầu đóng khác vừa thắng → ASSIGNMENT_CLOSED (RB-20).
+   * - Người chưa bắt đầu không được tạo lượt, không có điểm 0 (RB-15, RB-30).
+   * - Giao dịch xong mới phát EVENTS.assignmentClosed (AssignmentClosedEvent: assignmentId, title, recipientIds là người
+   *   có lượt đã chốt) để notifications báo kết quả; kết quả công bố từ lúc này (RB-16).
+   */
+  async close(user: AuthUser, assignmentId: string): Promise<AssignmentDetail> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-93): đóng bài ${assignmentId} của ${user.id}, chốt lượt đang làm rồi phát ${EVENTS.assignmentClosed}`,
+    );
+  }
+
+  /**
+   * GET /me/assignments — bài được giao cho tôi (S-01).
+   * Quy tắc:
+   * - Cần vai trò Người học (policy.assertLearner, ORG_ROLE_REQUIRED, RB-46).
+   * - Bài có người gọi trong danh sách được giao: bài theo lớp chốt lúc giao (RB-22, RB-23); bài giao bằng link chỉ có
+   *   sau khi đã bắt đầu làm.
+   * - Kèm lượt của tôi nếu có (attemptId, attemptStatus, answeredCount); correctCount chỉ có khi bài đã CLOSED (RB-16).
+   * - Sắp: đang làm, chưa làm, chờ công bố, đã đóng; cùng nhóm thì mới giao trước (apps/web/src/screens/learner/data.tsx).
+   */
+  async listMine(user: AuthUser): Promise<MyAssignmentView[]> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-93): liệt kê bài được giao cho ${user.id}`,
+    );
+  }
+
+  /**
+   * POST /assignments/{id}/attempts — bắt đầu lượt làm, đã có thì trả lượt cũ (S-03, RB-11).
+   * Quy tắc:
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND.
+   * - Quyền theo policy.assertCanStart: bài theo lớp cần vai trò Người học ở tổ chức của lớp (ORG_ROLE_REQUIRED, RB-46)
+   *   và có trong danh sách chốt lúc giao (NOT_A_RECIPIENT, RB-22, RB-23); bài giao bằng link thì người có vai trò
+   *   Người học ở một tổ chức có link đều làm được (ORG_ROLE_REQUIRED nếu không, RB-46), bắt đầu thì được thêm vào danh sách.
+   * - Một lượt mỗi tài khoản (RB-11): đã có lượt (mọi trạng thái, kể cả khi bài đã đóng) thì trả lượt đó, không tạo mới;
+   *   gọi lặp hay hai thiết bị cùng lúc vẫn ra một lượt (khoá duy nhất assignmentId + accountId).
+   * - Chưa có lượt mà bài đã CLOSED thì ASSIGNMENT_CLOSED; repo.startAttempt trả null (bài vừa đóng) cũng vậy (RB-20).
+   * - startedAt = clock.now(); response không có đáp án đúng (RB-16).
+   */
+  async startAttempt(
+    user: AuthUser,
+    assignmentId: string,
+  ): Promise<AttemptView> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-93): bắt đầu lượt làm bài ${assignmentId} cho ${user.id}`,
+    );
+  }
+
+  /**
+   * GET /attempts/{id} — câu hỏi và câu trả lời đã lưu (S-04, RB-13, RB-16).
+   * Quy tắc:
+   * - Không có lượt thì ATTEMPT_NOT_FOUND; chỉ người làm (policy.assertAttemptOwner, NOT_OWNER, RB-19).
+   * - questions không có correctIndex (toQuestionsForPlayer, RB-16); answers đủ độ dài số câu, câu chưa chọn là null.
+   * - Trả version và currentIndex để thiết bị khác tiếp tục đúng chỗ (RB-13).
+   */
+  async getAttempt(user: AuthUser, attemptId: string): Promise<AttemptView> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-93): lấy lượt ${attemptId} cho ${user.id}`,
+    );
+  }
+
+  /**
+   * PUT /attempts/{id}/answers/{questionIndex} — lưu một câu trả lời (S-04, S-08, RB-13, RB-20).
+   * Quy tắc:
+   * - Không có lượt thì ATTEMPT_NOT_FOUND; chỉ người làm (NOT_OWNER, RB-19).
+   * - questionIndex trong [0, số câu của bản chụp), sai thì VALIDATION_FAILED.
+   * - Lượt đã SUBMITTED thì ATTEMPT_SUBMITTED (RB-14); lượt AUTO_CLOSED hoặc bài CLOSED thì ASSIGNMENT_CLOSED (RB-15).
+   * - Ghi có điều kiện version (repo.saveAnswerIfVersion, savedAt = clock.now()): choice null là bỏ chọn; khớp thì
+   *   version + 1. Không ghi đè im lặng (RB-13).
+   * - Repo trả null: đọc lại lượt; đã nộp, bị chốt hay bài vừa đóng thì ATTEMPT_SUBMITTED / ASSIGNMENT_CLOSED (đóng thắng,
+   *   không nhận đáp án sau khi đóng, RB-20); còn lại VERSION_CONFLICT để giao diện tải lại bản mới nhất (S-08).
+   */
+  async saveAnswer(
+    user: AuthUser,
+    attemptId: string,
+    questionIndex: number,
+    dto: SaveAnswerDto,
+  ): Promise<SaveAnswerResponse> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-93): lưu câu ${questionIndex} = ${dto.choice ?? 'bỏ chọn'} (version ${dto.version}) của lượt ${attemptId} cho ${user.id}`,
+    );
+  }
+
+  /**
+   * PATCH /attempts/{id} — nhớ câu đang xem (S-04).
+   * Quy tắc:
+   * - Không có lượt thì ATTEMPT_NOT_FOUND; chỉ người làm (NOT_OWNER, RB-19).
+   * - currentIndex trong [0, số câu của bản chụp), sai thì VALIDATION_FAILED.
+   * - Chỉ lượt IN_PROGRESS: đã nộp thì ATTEMPT_SUBMITTED, bị chốt hay bài đã đóng thì ASSIGNMENT_CLOSED.
+   * - Không tăng version vì không đổi câu trả lời (repo.setCurrentIndex).
+   */
+  async updateAttempt(
+    user: AuthUser,
+    attemptId: string,
+    dto: UpdateAttemptDto,
+  ): Promise<void> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-93): ghi câu đang xem ${dto.currentIndex} của lượt ${attemptId} cho ${user.id}`,
+    );
+  }
+
+  /**
+   * POST /attempts/{id}/submit — nộp bài (S-05, RB-14).
+   * Quy tắc:
+   * - Không có lượt thì ATTEMPT_NOT_FOUND; chỉ người làm (NOT_OWNER, RB-19).
+   * - Đã SUBMITTED thì trả lại đúng lượt đó, không lỗi, không tạo lượt thứ hai (RB-14).
+   * - Lượt AUTO_CLOSED hoặc bài CLOSED thì ASSIGNMENT_CLOSED (RB-15, RB-20).
+   * - IN_PROGRESS → SUBMITTED (assertTransition với ATTEMPT_TRANSITIONS), submittedAt = clock.now(), version + 1, qua
+   *   repo.submitIfInProgress; repo trả null (vừa bị đóng hoặc vừa nộp ở thiết bị khác) thì đọc lại và áp lại hai quy tắc
+   *   trên (RB-20).
+   * - Nộp xong khoá sửa (RB-14); response không có điểm hay đáp án trước công bố (RB-16).
+   */
+  async submit(user: AuthUser, attemptId: string): Promise<AttemptView> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-93): nộp lượt ${attemptId} cho ${user.id}`,
+    );
+  }
+
+  /**
+   * GET /attempts/{id}/result — kết quả sau công bố (S-06, S-07, RB-16).
+   * Quy tắc:
+   * - Không có lượt thì ATTEMPT_NOT_FOUND; chỉ người làm (NOT_OWNER, RB-19).
+   * - Bài còn OPEN thì RESULT_NOT_PUBLISHED, kể cả khi đã nộp (RB-16).
+   * - score = POINTS_PER_CORRECT x số câu đúng, sai và chưa trả lời đều 0 điểm (RB-17); accuracy = đúng / tổng số câu
+   *   x 100, làm tròn 2 chữ số (RB-18, AC-07: 3 đúng, 1 sai, 1 trống → 300 điểm, 60).
+   * - status phân biệt SUBMITTED với AUTO_CLOSED (RB-15).
+   */
+  async getResult(user: AuthUser, attemptId: string): Promise<AttemptResult> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-93): lấy kết quả lượt ${attemptId} cho ${user.id}`,
+    );
+  }
+}
