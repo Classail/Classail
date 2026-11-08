@@ -1,7 +1,8 @@
 # Kết nối Supabase
 
-- Trạng thái: khung `apps/api` đã dựng (ADR-0002) và đã chạy thử migration, seed trên Postgres cục bộ. **Chưa có dự án Supabase nào được nối**; `apps/web` vẫn chạy bằng dữ liệu mẫu.
-- Ai làm: một người (chủ dự án hoặc người phụ trách SCRUM-15) tạo dự án và chia khoá; mỗi thành viên làm từ mục 3.
+- Trạng thái (08/11/2026): **dự án Supabase dev dùng chung đã tạo và nối**; đã áp mọi migration trong `apps/api/prisma/migrations` và đã seed dữ liệu mẫu HCMUS. `apps/web` vẫn chạy bằng dữ liệu mẫu, chưa nối Supabase Auth.
+- Thành viên **không làm mục 2 và không cần chạy mục 5** lần đầu: chỉ làm mục 3–4. Project URL và publishable key có sẵn trong `.vscode/settings.json` (biến `supabaseUrl`, `publishableKey`); `DATABASE_URL`, `DIRECT_URL` và `SUPABASE_SECRET_KEY` xin chủ dự án qua trình quản lý mật khẩu của nhóm.
+- Database dùng chung cả nhóm: lệnh ghi dữ liệu, `db-seed` hay migration mới ảnh hưởng mọi người.
 - Cách viết code backend sau khi nối: `apps/api/README.md`.
 
 ## 1. Supabase dùng vào việc gì
@@ -14,7 +15,9 @@
 
 Frontend **không** đọc ghi bảng qua Supabase. Mọi dữ liệu nghiệp vụ đi qua REST của NestJS (`docs/backend/rest-api.md`).
 
-## 2. Tạo dự án (làm một lần cho cả nhóm)
+## 2. Tạo dự án (đã làm, giữ để tham khảo)
+
+Dự án dev hiện tại do chủ dự án tạo. Các bước cấu hình Auth dưới đây (3 đến 6) cần làm xong trước khi frontend nối Supabase Auth; khi làm thì đánh dấu lại ở đây.
 
 1. Vào https://supabase.com/dashboard, tạo organization cho nhóm, mời thành viên ở **Organization → Team**.
 2. **New project:** tên `aquora-dev`, region **Southeast Asia (Singapore)** cho gần Việt Nam, đặt **Database password** đủ mạnh và lưu vào trình quản lý mật khẩu của nhóm (không gửi qua chat công khai).
@@ -46,7 +49,7 @@ DATABASE_URL="postgresql://postgres.{project-ref}:{db-password}@{pooler-host}:65
 DIRECT_URL="postgresql://postgres.{project-ref}:{db-password}@{pooler-host}:5432/postgres"
 ```
 
-- `{pooler-host}` có dạng `aws-…-ap-southeast-1.pooler.supabase.com`, chép đúng từ nút Connect.
+- `{pooler-host}` có dạng `aws-…-<region>.pooler.supabase.com`, chép đúng từ nút Connect.
 - Mật khẩu có ký tự đặc biệt (`@`, `#`, `/`, `:`) phải mã hoá URL, ví dụ `@` thành `%40`.
 - API dùng Prisma 7 với driver `pg` (`@prisma/adapter-pg`), không cần thêm tham số `pgbouncer=true` như hướng dẫn Prisma cũ.
 - Dùng pooler cho cả hai chuỗi. Chuỗi "Direct connection" (`db.{project-ref}.supabase.co`) chỉ có IPv6, thường không chạy được trong Docker hay mạng chỉ có IPv4.
@@ -93,7 +96,7 @@ API kiểm tra biến môi trường khi khởi động (`src/config/env.validat
 
 ## 5. Tạo bảng và dữ liệu mẫu
 
-Schema nằm ở `apps/api/prisma/schema.prisma` (dựng sẵn, chỉ chủ dự án duyệt thay đổi). Lần đầu nối database:
+Schema nằm ở `apps/api/prisma/schema.prisma` (dựng sẵn, chỉ chủ dự án duyệt thay đổi). Database dev dùng chung đã chạy hai lệnh dưới; chỉ chạy lại khi có migration mới trên `main`, khi cần khôi phục dữ liệu mẫu, hoặc khi nối một database mới (dự án riêng, Supabase trên máy):
 
 ```bash
 pnpm nx run api:db-migrate
