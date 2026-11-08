@@ -35,7 +35,7 @@ Nguyên tắc:
 
 - **Một nguồn sự thật:** máy chủ quyết định quyền, điểm, timer, trạng thái. Frontend không chứa quy tắc nào mà máy chủ không kiểm tra lại (NFR-02).
 - **Next.js không gọi database.** Không dùng Route Handlers, Server Actions hay Supabase client để đọc ghi bảng nghiệp vụ; Supabase client ở frontend chỉ dùng cho Auth.
-- **REST trước, realtime sau.** Mọi thao tác live có endpoint REST để khôi phục trạng thái sau refresh. Gateway Socket.IO (ADR-0003, SCRUM-94) chỉ báo có thay đổi để máy khách gọi lại REST, thêm sau khi REST chạy.
+- **REST trước, realtime sau.** Mọi thao tác live có endpoint REST để khôi phục trạng thái sau refresh. Gateway Socket.IO (ADR-0003, SCRUM-99) chỉ báo có thay đổi để máy khách gọi lại REST, thêm sau khi REST chạy.
 
 ## 2. Kiến trúc NestJS: modular monolith theo lớp
 
@@ -103,7 +103,7 @@ Danh sách mô-đun:
 | `public-quizzes` | Danh sách công khai, tự chơi, lượt chơi                            | E3                  |
 | `classes`        | Lớp, roster, mã vào lớp, lớp của tôi                               | E4, SCRUM-92        |
 | `assignments`    | Giao bài, lượt làm, lưu đáp án, nộp, đóng                          | E5, SCRUM-93        |
-| `live`           | Phiên live, người tham gia, điều khiển, trả lời (sau thêm Gateway) | E6, SCRUM-94        |
+| `live`           | Phiên live, người tham gia, điều khiển, trả lời, Gateway Socket.IO | E6, SCRUM-94        |
 | `reports`        | Báo cáo hoạt động, leaderboard, lịch sử, xuất CSV                  | E7, SCRUM-95        |
 
 ## 3. Design pattern ở backend

@@ -7,7 +7,7 @@ export const EVENTS = {
   invitationCreated: 'invitation.created',
   /** assignments phát khi đóng bài; notifications báo kết quả cho người học. */
   assignmentClosed: 'assignment.closed',
-  /** live phát mỗi khi trạng thái phiên đổi; Gateway Socket.IO (SCRUM-94, ADR-0003) đẩy tín hiệu cho trình duyệt. */
+  /** live phát mỗi khi trạng thái phiên đổi; live.gateway.ts (SCRUM-99, ADR-0003) đẩy tín hiệu cho trình duyệt. */
   liveChanged: 'live.changed',
 } as const;
 

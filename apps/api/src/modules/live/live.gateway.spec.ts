@@ -1,0 +1,429 @@
+import { type INestApplication, NotImplementedException } from '@nestjs/common';
+import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
+import { IoAdapter } from '@nestjs/platform-socket.io';
+import { Test } from '@nestjs/testing';
+import {
+  LIVE_SIGNAL_REASONS,
+  LIVE_SOCKET,
+  type LiveSignal,
+  type LiveSignalReason,
+} from '@aquora/contracts';
+import type { AddressInfo } from 'node:net';
+import { io, type Socket as ClientSocket } from 'socket.io-client';
+import type { AuthUser } from '../../common/auth/auth-user';
+import { hashToken } from '../../common/auth/participant-token.decorator';
+import { SupabaseJwtGuard } from '../../common/auth/supabase-jwt.guard';
+import { AppError } from '../../common/errors/app-error';
+import { EVENTS, type LiveChangedEvent } from '../../common/events';
+import { ClockService } from '../../infrastructure/clock/clock.service';
+import { LiveGateway, liveRooms, signalRooms } from './live.gateway';
+import { LivePolicy } from './live.policy';
+import { LIVE_REPOSITORY, type LiveRepository } from './live.repository';
+
+// Gateway chạy trên Socket.IO thật (cổng ngẫu nhiên), máy khách là socket.io-client như frontend.
+// Repository và guard JWT là đối tượng giả: không cần database hay Supabase (ADR-0003 mục 7, phần Unit).
+
+// Guard import jose (gói ESM, Jest không đọc được). Test dùng guard giả nên không cần jose thật.
+jest.mock('jose', () => ({}));
+
+const NOW = new Date('2026-11-07T08:00:00.000Z');
+const SESSION = '44444444-4444-4444-8444-444444444444';
+const OTHER_SESSION = '55555555-5555-4555-8555-555555555555';
+
+const HA: AuthUser = {
+  id: '11111111-1111-4111-8111-111111111111',
+  email: 'ha.nt@hcmus.edu.vn',
+  name: 'Nguyễn Thu Hà',
+  activeOrgId: null,
+  memberships: [],
+};
+const OTHER: AuthUser = {
+  ...HA,
+  id: '22222222-2222-4222-8222-222222222222',
+  email: 'minh.lq@hcmus.edu.vn',
+  name: 'Lê Quang Minh',
+};
+
+type FakeParticipant = { id: string; sessionId: string; kickedAt: Date | null };
+const P = {
+  an: {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    sessionId: SESSION,
+    kickedAt: null,
+  },
+  binh: {
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    sessionId: SESSION,
+    kickedAt: null,
+  },
+  kicked: {
+    id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    sessionId: SESSION,
+    kickedAt: NOW,
+  },
+  stranger: {
+    id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    sessionId: OTHER_SESSION,
+    kickedAt: null,
+  },
+} satisfies Record<string, FakeParticipant>;
+const BY_HASH = new Map<string, FakeParticipant>(
+  Object.entries(P).map(([name, p]) => [hashToken(`token-${name}`), p]),
+);
+
+const repo = {
+  findParticipantByTokenHash: jest.fn(
+    async (hash: string) => BY_HASH.get(hash) ?? null,
+  ),
+  findSessionById: jest.fn(async (id: string) =>
+    id === SESSION || id === OTHER_SESSION ? { id, ownerId: HA.id } : null,
+  ),
+};
+
+const JWT: Record<string, AuthUser> = { 'jwt-ha': HA, 'jwt-other': OTHER };
+const guard = {
+  authenticate: jest.fn(async (headers: Record<string, string | undefined>) => {
+    if (headers['x-dev-account-id'] === HA.id) return HA;
+    const header = headers['authorization'];
+    if (!header) return null;
+    const user = JWT[header.replace('Bearer ', '')];
+    if (!user)
+      throw new AppError(
+        'UNAUTHENTICATED',
+        'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Đăng nhập lại.',
+      );
+    return user;
+  }),
+};
+
+// assertParticipantOf và assertNotKicked còn TODO(SCRUM-94) ở live.policy.ts: thay tạm bằng đúng quy tắc trong
+// JSDoc của chúng. Khi SCRUM-94 xong thì xoá hai spyOn này để test chạy với policy thật.
+const policy = new LivePolicy();
+jest.spyOn(policy, 'assertParticipantOf').mockImplementation(((
+  p: FakeParticipant | null,
+  sessionId: string,
+) => {
+  if (!p || p.sessionId !== sessionId)
+    throw new AppError(
+      'PARTICIPANT_NOT_FOUND',
+      'Không tìm thấy người tham gia trong phiên này.',
+    );
+}) as never);
+jest.spyOn(policy, 'assertNotKicked').mockImplementation(((
+  p: FakeParticipant,
+) => {
+  if (p.kickedAt)
+    throw new AppError('PARTICIPANT_KICKED', 'Bạn đã bị mời khỏi phòng.');
+}) as never);
+
+describe('signalRooms: người nhận theo bảng ADR-0003 mục 4', () => {
+  const host = liveRooms.host(SESSION);
+  const all = liveRooms.all(SESSION);
+
+  it.each<LiveSignalReason>([
+    'participant.joined',
+    'participant.updated',
+    'answer.received',
+    'session.updated',
+  ])('%s: chỉ chủ phiên', (reason) => {
+    expect(signalRooms({ sessionId: SESSION, reason })).toEqual([host]);
+  });
+
+  it.each<LiveSignalReason>([
+    'session.started',
+    'question.opened',
+    'session.ended',
+  ])('%s: cả phòng', (reason) => {
+    expect(signalRooms({ sessionId: SESSION, reason })).toEqual([all]);
+  });
+
+  it('participant.left: chủ phiên và riêng người bị loại (RB-41)', () => {
+    expect(
+      signalRooms({
+        sessionId: SESSION,
+        reason: 'participant.left',
+        participantId: P.an.id,
+      }),
+    ).toEqual([host, liveRooms.participant(SESSION, P.an.id)]);
+  });
+
+  it('mọi lý do trong hợp đồng đều có người nhận', () => {
+    for (const reason of LIVE_SIGNAL_REASONS)
+      expect(
+        signalRooms({ sessionId: SESSION, reason }).length,
+      ).toBeGreaterThan(0);
+  });
+});
+
+describe('LiveGateway (Socket.IO thật)', () => {
+  let app: INestApplication;
+  let url: string;
+  let events: EventEmitter2;
+  const open: ClientSocket[] = [];
+  const inbox = new Map<ClientSocket, LiveSignal[]>();
+  const sessionOf = new Map<ClientSocket, string>();
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [EventEmitterModule.forRoot()],
+      providers: [
+        LiveGateway,
+        { provide: LIVE_REPOSITORY, useValue: repo as Partial<LiveRepository> },
+        { provide: LivePolicy, useValue: policy },
+        { provide: SupabaseJwtGuard, useValue: guard },
+        { provide: ClockService, useValue: { now: () => NOW } },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication({ logger: false });
+    app.useWebSocketAdapter(new IoAdapter(app));
+    await app.listen(0, '127.0.0.1');
+    const { port } = app.getHttpServer().address() as AddressInfo;
+    url = `http://127.0.0.1:${port}${LIVE_SOCKET.namespace}`;
+    events = app.get(EventEmitter2);
+  });
+
+  afterEach(() => {
+    for (const c of open.splice(0)) c.disconnect();
+    inbox.clear();
+    sessionOf.clear();
+    jest.clearAllMocks();
+  });
+
+  afterAll(() => app.close());
+
+  function connect(
+    auth: Record<string, string>,
+    headers?: Record<string, string>,
+  ): ClientSocket {
+    const c = io(url, {
+      path: LIVE_SOCKET.path,
+      auth,
+      extraHeaders: headers,
+      transports: ['websocket'],
+      reconnection: false,
+      forceNew: true,
+    });
+    open.push(c);
+    inbox.set(c, []);
+    sessionOf.set(c, auth['sessionId'] ?? '');
+    c.on(LIVE_SOCKET.event, (s: LiveSignal) => inbox.get(c)?.push(s));
+    return c;
+  }
+
+  function connected(c: ClientSocket): Promise<ClientSocket> {
+    return new Promise((resolve, reject) => {
+      c.once('connect', () => resolve(c));
+      c.once('connect_error', reject);
+    });
+  }
+
+  function rejected(
+    c: ClientSocket,
+  ): Promise<{ message: string; code: string | undefined }> {
+    return new Promise((resolve, reject) => {
+      c.once('connect', () => reject(new Error('Kết nối không bị từ chối')));
+      c.once('connect_error', (e: Error & { data?: { code?: string } }) =>
+        resolve({ message: e.message, code: e.data?.code }),
+      );
+    });
+  }
+
+  const host = () =>
+    connected(connect({ sessionId: SESSION, token: 'jwt-ha' }));
+  const player = (name: keyof typeof P, sessionId = SESSION) =>
+    connected(connect({ sessionId, participantToken: `token-${name}` }));
+
+  function emit(event: LiveChangedEvent): void {
+    events.emit(EVENTS.liveChanged, event);
+  }
+
+  /**
+   * Đồng bộ trước khi đọc hộp thư: phát session.ended cho phiên của từng máy khách rồi chờ nó tới.
+   * Socket.IO giữ đúng thứ tự trên một kết nối, nên tín hiệu nào chưa tới trước mốc này là không được gửi.
+   * Trả lý do đã nhận trước mốc, theo thứ tự.
+   */
+  async function settle(...cs: ClientSocket[]): Promise<LiveSignalReason[][]> {
+    const waits = cs.map(
+      (c) =>
+        new Promise<void>((resolve) => {
+          const on = (s: LiveSignal) => {
+            if (s.reason !== 'session.ended') return;
+            c.off(LIVE_SOCKET.event, on);
+            resolve();
+          };
+          c.on(LIVE_SOCKET.event, on);
+        }),
+    );
+    for (const sessionId of new Set(cs.map((c) => sessionOf.get(c) ?? '')))
+      emit({ sessionId, reason: 'session.ended' });
+    await Promise.all(waits);
+    return cs.map((c) =>
+      (inbox.get(c) ?? []).slice(0, -1).map((s) => s.reason),
+    );
+  }
+
+  describe('bắt tay', () => {
+    it('người tham gia vào bằng participantToken của đúng phiên', async () => {
+      await expect(player('an')).resolves.toBeTruthy();
+      expect(repo.findParticipantByTokenHash).toHaveBeenCalledWith(
+        hashToken('token-an'),
+      );
+    });
+
+    it('chủ phiên vào bằng JWT Supabase, xác thực như REST', async () => {
+      await expect(host()).resolves.toBeTruthy();
+      expect(guard.authenticate).toHaveBeenCalledWith(
+        expect.objectContaining({ authorization: 'Bearer jwt-ha' }),
+      );
+    });
+
+    it('khi phát triển, header X-Dev-Account-Id thay được token (AUTH_DEV_BYPASS)', async () => {
+      const c = connect({ sessionId: SESSION }, { 'X-Dev-Account-Id': HA.id });
+      await expect(connected(c)).resolves.toBeTruthy();
+    });
+
+    it.each<[string, Record<string, string>, string]>([
+      [
+        'participantToken sai',
+        { sessionId: SESSION, participantToken: 'token-gia' },
+        'PARTICIPANT_NOT_FOUND',
+      ],
+      [
+        'participantToken của phiên khác (không tiết lộ phiên đó, AC-08)',
+        { sessionId: SESSION, participantToken: 'token-stranger' },
+        'PARTICIPANT_NOT_FOUND',
+      ],
+      [
+        'người đã bị loại (RB-41)',
+        { sessionId: SESSION, participantToken: 'token-kicked' },
+        'PARTICIPANT_KICKED',
+      ],
+      ['không gửi token nào', { sessionId: SESSION }, 'UNAUTHENTICATED'],
+      [
+        'JWT sai hoặc hết hạn',
+        { sessionId: SESSION, token: 'jwt-het-han' },
+        'UNAUTHENTICATED',
+      ],
+      [
+        'tài khoản không phải chủ phiên (RB-19)',
+        { sessionId: SESSION, token: 'jwt-other' },
+        'NOT_OWNER',
+      ],
+      [
+        'phiên không tồn tại',
+        {
+          sessionId: '66666666-6666-4666-8666-666666666666',
+          token: 'jwt-ha',
+        },
+        'LIVE_NOT_FOUND',
+      ],
+      [
+        'sessionId không phải UUID',
+        { sessionId: '482913', token: 'jwt-ha' },
+        'LIVE_NOT_FOUND',
+      ],
+    ])('từ chối khi %s', async (_, auth, code) => {
+      await expect(rejected(connect(auth))).resolves.toMatchObject({ code });
+    });
+
+    it('lý do từ chối viết tiếng Việt để giao diện hiện được', async () => {
+      const { message } = await rejected(
+        connect({ sessionId: SESSION, participantToken: 'token-kicked' }),
+      );
+      expect(message).toBe('Bạn đã bị mời khỏi phòng.');
+    });
+
+    it('repository còn TODO thì báo NOT_IMPLEMENTED thay vì lỗi chung', async () => {
+      repo.findParticipantByTokenHash.mockRejectedValueOnce(
+        new NotImplementedException(
+          'TODO(SCRUM-94): findUnique liveParticipant',
+        ),
+      );
+      await expect(
+        rejected(connect({ sessionId: SESSION, participantToken: 'token-an' })),
+      ).resolves.toMatchObject({ code: 'NOT_IMPLEMENTED' });
+    });
+  });
+
+  describe('tín hiệu', () => {
+    it('payload chỉ có sessionId, reason và serverTime theo giờ máy chủ (RISK-04, NFR-09)', async () => {
+      const h = await host();
+      const received = new Promise<LiveSignal>((resolve) =>
+        h.once(LIVE_SOCKET.event, resolve),
+      );
+      emit({ sessionId: SESSION, reason: 'participant.joined' });
+
+      expect(await received).toEqual({
+        sessionId: SESSION,
+        reason: 'participant.joined',
+        serverTime: NOW.toISOString(),
+      });
+    });
+
+    it('participant.joined, participant.updated, answer.received, session.updated chỉ tới chủ phiên (mọi tab)', async () => {
+      const [tab1, tab2, an, binh] = await Promise.all([
+        host(),
+        host(),
+        player('an'),
+        player('binh'),
+      ]);
+      const hostOnly: LiveSignalReason[] = [
+        'participant.joined',
+        'participant.updated',
+        'answer.received',
+        'session.updated',
+      ];
+      for (const reason of hostOnly) emit({ sessionId: SESSION, reason });
+
+      expect(await settle(tab1, tab2, an, binh)).toEqual([
+        hostOnly,
+        hostOnly,
+        [],
+        [],
+      ]);
+    });
+
+    it('session.started, question.opened tới cả phòng; người ở phiên khác không nhận (RB-19)', async () => {
+      const [h, an, stranger] = await Promise.all([
+        host(),
+        player('an'),
+        player('stranger', OTHER_SESSION),
+      ]);
+      emit({ sessionId: SESSION, reason: 'session.started' });
+      emit({ sessionId: SESSION, reason: 'question.opened' });
+
+      const both = ['session.started', 'question.opened'];
+      expect(await settle(h, an, stranger)).toEqual([both, both, []]);
+    });
+
+    it('participant.left: chủ phiên và người bị loại nhận tín hiệu, rồi người bị loại bị ngắt kết nối', async () => {
+      const [h, an, binh] = await Promise.all([
+        host(),
+        player('an'),
+        player('binh'),
+      ]);
+      const anDisconnected = new Promise<string>((resolve) =>
+        an.once('disconnect', resolve),
+      );
+
+      emit({
+        sessionId: SESSION,
+        reason: 'participant.left',
+        participantId: P.an.id,
+      });
+
+      expect(await anDisconnected).toBe('io server disconnect');
+      expect(inbox.get(an)?.map((s) => s.reason)).toEqual(['participant.left']);
+      expect(await settle(h, binh)).toEqual([['participant.left'], []]);
+    });
+
+    it('không phát gì khi có người kết nối hay ngắt kết nối (NFR-04)', async () => {
+      const h = await host();
+      const an = await player('an');
+      an.disconnect();
+      await player('binh');
+
+      expect(await settle(h)).toEqual([[]]);
+    });
+  });
+});

@@ -128,7 +128,7 @@ Gateway nghe `EVENTS.liveChanged` (`@OnEvent`) và phát theo bảng:
 
 ## Hệ quả
 
-- Khi bắt đầu SCRUM-94, chủ dự án thêm `apps/api/src/modules/live/live.gateway.ts` (và spec) vào `apps/api/structure.json`, cài `@nestjs/websockets`, `@nestjs/platform-socket.io`, `socket.io` cho api và `socket.io-client` cho web. Thành viên điền thân hàm theo `TODO` như các mô-đun khác.
+- Gateway do chủ dự án làm ở SCRUM-99 (08/11/2026): `apps/api/src/modules/live/live.gateway.ts` và spec có trong `apps/api/structure.json`; đã cài `@nestjs/websockets`, `@nestjs/platform-socket.io`, `socket.io` và `socket.io-client`. Bắt tay gọi lại `LivePolicy` và `SupabaseJwtGuard.authenticate` nên dùng cùng quy tắc với REST. CORS của Socket.IO lấy `WEB_ORIGIN` như REST (`main.ts`).
 - `live.service.ts` chỉ gọi `emitChanged`, không biết đến Socket.IO. Gateway là adapter bên ngoài, nghe domain event (ADR-0002 mục 3, mẫu 8).
 - Frontend: thay đồng bộ giữa tab bằng sự kiện `storage` ở `apps/web/src/mock/store.ts` bằng một hook nghe `live.changed` rồi gọi lại API. Khi chưa có backend, mock phát tín hiệu giả cùng kiểu `LiveSignal`.
 - `docs/backend/rest-api.md` trỏ về bảng tín hiệu ở mục 4.

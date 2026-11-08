@@ -52,7 +52,7 @@ Mọi lỗi trả `Content-Type: application/problem+json` theo RFC 9457, có th
 
 ```json
 {
-  "type": "https://aquora.vn/errors/validation",
+  "type": "https://aquora.vn/errors/validation-failed",
   "title": "Dữ liệu chưa hợp lệ",
   "status": 400,
   "code": "VALIDATION_FAILED",
@@ -77,7 +77,7 @@ Mọi lỗi trả `Content-Type: application/problem+json` theo RFC 9457, có th
 | `422` | Vi phạm quy tắc nghiệp vụ dù dữ liệu đúng định dạng | `QUIZ_INVALID` (RB-01, RB-02), `LAST_ADMIN`, `ACCOUNT_IN_USE` (RB-44), `ORG_MEMBER_LIMIT`                                |
 | `429` | Gọi quá nhiều lần                                   | `RATE_LIMITED`                                                                                                           |
 
-Danh sách mã lỗi đặt ở `@aquora/contracts` (`ERROR_CODES`) để frontend hiện đúng thông báo tiếng Việt.
+Danh sách mã lỗi đặt ở `@aquora/contracts` (`ERROR_CODES`) để frontend hiện đúng thông báo tiếng Việt. `type` là `https://aquora.vn/errors/` cộng mã viết thường, nối bằng gạch ngang. Ví dụ cho từng loại lỗi (nghiệp vụ, lỗi theo trường, trường lạ, 501 của hàm còn TODO, 500 không lộ chi tiết): `apps/api/src/common/errors/problem-details.filter.spec.ts`.
 
 ### Ghi đồng thời và gửi lặp
 
@@ -210,7 +210,9 @@ Cột **Quyền**: Mở (không cần đăng nhập), Đăng nhập (mọi tài 
 | PATCH       | `/live-sessions/{sessionId}/participants/me`                         | Khách                                         | Đổi nhân vật khi phòng còn CHỜ                                                                          | G-02; RB-36                           |
 | PUT         | `/live-sessions/{sessionId}/participants/me/answers/{questionIndex}` | Khách                                         | Trả lời một câu (idempotent)                                                                            | G-03, G-04; RB-09, RB-10, RB-26       |
 
-Realtime (Socket.IO, SCRUM-94, ADR-0003): máy chủ phát một sự kiện `live.changed` với `reason` là `participant.joined`, `participant.updated`, `participant.left`, `answer.received`, `session.updated`, `session.started`, `question.opened` hoặc `session.ended`. Tín hiệu chỉ báo "có thay đổi"; frontend gọi lại endpoint REST tương ứng. Người nhận và endpoint cần gọi của từng `reason` xem ADR-0003 mục 4. Hết giờ không có tín hiệu: máy khách tự khoá theo `questionEndsAt` và gọi lại REST.
+Realtime (Socket.IO, SCRUM-99, ADR-0003): máy chủ phát một sự kiện `live.changed` với `reason` là `participant.joined`, `participant.updated`, `participant.left`, `answer.received`, `session.updated`, `session.started`, `question.opened` hoặc `session.ended`. Tín hiệu chỉ báo "có thay đổi"; frontend gọi lại endpoint REST tương ứng. Người nhận và endpoint cần gọi của từng `reason` xem ADR-0003 mục 4. Hết giờ không có tín hiệu: máy khách tự khoá theo `questionEndsAt` và gọi lại REST.
+
+Kết nối: namespace `/live`, path `/api/socket.io` (`LIVE_SOCKET`), trường `auth` là `{ sessionId, token }` (chủ phiên, JWT Supabase) hoặc `{ sessionId, participantToken }` (người tham gia). Bắt tay lỗi thì máy khách nhận `connect_error` có `message` tiếng Việt và `data.code`: `UNAUTHENTICATED`, `LIVE_NOT_FOUND`, `NOT_OWNER`, `PARTICIPANT_NOT_FOUND`, `PARTICIPANT_KICKED`. Khi bật `AUTH_DEV_BYPASS`, header `X-Dev-Account-Id` trong yêu cầu bắt tay thay được `token`. Cài đặt: `apps/api/src/modules/live/live.gateway.ts`.
 
 ### Reports (E7, SCRUM-95)
 

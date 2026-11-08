@@ -75,26 +75,50 @@ docs: BRD v0.4 (mô hình tổ chức)
    ```
    Chỉ `--force-with-lease` trên **nhánh của mình**, không bao giờ force-push `main`.
 5. Push và mở PR vào `main`, điền đủ PR template.
-6. Chờ CI xanh, xử lý review comment.
+6. Chờ CI xanh, xử lý review comment (mục 6).
 7. Owner merge bằng **Squash and merge**; tiêu đề squash commit theo Conventional Commits. Nhánh được xoá sau khi merge.
+8. Jira tự chuyển task sang **Testing**. Người review thử lại trên `main` rồi chuyển **Done** khi task đạt Definition of Done (mục 6).
 
 ## 5. Pull Request
 
 - Tiêu đề PR theo Conventional Commits, có key Jira (vì nó trở thành commit trên `main` khi squash).
+- Mô tả PR và commit message chỉ ghi key Jira của **chính task PR đó**. Squash commit lấy cả mô tả PR, nên key nào có trong mô tả thì Jira nối PR với task đó và rule tự động chuyển task sang Testing khi merge (`docs/bug-workflow.md` mục 7.3). Cần nhắc task khác thì ghi tên task hoặc mô-đun, không ghi key.
 - Mô tả: làm gì, vì sao, cách test, ảnh chụp nếu có UI, link BRD/ADR liên quan.
 - Thay đổi DB/Supabase (migration, RLS) phải ghi rõ trong PR và có cách rollback.
 - Quyết định kỹ thuật có đánh đổi lớn → thêm ADR trong `docs/adr/`.
 - Mở PR dạng **Draft** khi chưa xong; chuyển sang Ready khi muốn review.
 - Giữ PR nhỏ (lý tưởng < 400 dòng thay đổi, không tính lockfile/generated).
 
-## 6. Quy tắc riêng cho AI agent
+## 6. Review và Definition of Done
+
+Mỗi task có người làm (assignee trên Jira), người review, tiêu chí hoàn thành và cách demo (BRD mục 13.2).
+
+### Review
+
+- Người review mặc định là owner (`namdin05`): `.github/CODEOWNERS` tự yêu cầu owner review mọi PR.
+- Người review đọc diff, chạy lại phần "Cách kiểm tra" trong PR và để nhận xét. Người làm sửa rồi trả lời từng nhận xét. Ruleset `main-quality` chặn merge khi còn hội thoại chưa giải quyết.
+- Owner merge PR nghĩa là đã duyệt. Ruleset đặt số approval bắt buộc là 0 vì GitHub không cho tự approve PR của chính mình, mà PR của owner cũng phải qua ruleset. PR của thành viên vẫn chỉ vào `main` sau khi owner đọc và merge.
+- PR của owner đụng tới phần việc của thành viên (hợp đồng API, schema, cấu trúc `apps/api/src`): nhờ thành viên đó xem trước khi merge.
+
+### Definition of Done
+
+Task chỉ chuyển **Done** khi đủ cả sáu điều:
+
+1. **Đạt tiêu chí hoàn thành** ghi trên Jira. Tiêu chí nào chưa đạt thì ghi lý do trong PR và tạo task tiếp theo.
+2. **Có test:** backend đổi các `it.todo` của phần mình thành test thật; sửa lỗi có test tái hiện (`docs/bug-workflow.md`); luồng quan trọng có kiểm tra tự động (NFR-08).
+3. **CI xanh** và nhánh theo kịp `main`: lint, test, typecheck, build, format, `api:check-structure`.
+4. **Tài liệu khớp code:** đổi request/response thì sửa `libs/shared/contracts`, `docs/backend/rest-api.md` và tệp `apps/api/http/*.http`; đổi cách cài đặt hay chạy thì sửa README hoặc `docs/`.
+5. **Demo được:** PR ghi cách kiểm tra (request `.http`, Swagger, ảnh chụp màn hình) để người review làm lại được.
+6. **Đã merge** vào `main` và người review đã thử lại trên `main`.
+
+## 7. Quy tắc riêng cho AI agent
 
 - Không commit, push, mở PR khi người dùng chưa yêu cầu.
 - Không bao giờ: push lên `main`, merge PR, bật auto-merge, force-push nhánh của người khác, bỏ qua hook (`--no-verify`), sửa cấu hình branch protection/ruleset.
 - Đang ở `main` mà cần commit → tạo nhánh mới trước.
 - Không dùng lệnh git tương tác (`rebase -i`, `add -i`).
 
-## 7. Cấu hình GitHub (đã/ cần bật)
+## 8. Cấu hình GitHub (đã/ cần bật)
 
 Phần này mô tả cách repo được bảo vệ. Hướng dẫn từng bước: xem [`docs/github-setup.md`](./github-setup.md).
 

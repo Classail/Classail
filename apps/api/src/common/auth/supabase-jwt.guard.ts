@@ -50,22 +50,34 @@ export class SupabaseJwtGuard implements CanActivate {
       ctx.getClass(),
     ]);
     const req = ctx.switchToHttp().getRequest<Req>();
-    const accountId = await this.resolveAccountId(req);
+    const user = await this.authenticate(req.headers);
 
-    if (!accountId) {
+    if (!user) {
       if (isPublic) return true;
       throw new AppError(
         'UNAUTHENTICATED',
         'Cần đăng nhập để dùng chức năng này.',
       );
     }
-    req.user = await this.loadUser(accountId);
+    req.user = user;
     return true;
   }
 
+  /**
+   * Xác thực từ header Authorization (hoặc X-Dev-Account-Id khi bật AUTH_DEV_BYPASS).
+   * Không có thông tin đăng nhập thì null; token sai thì ném UNAUTHENTICATED.
+   * Gateway Socket.IO (live.gateway.ts) gọi lại hàm này lúc bắt tay để hai nơi xác thực giống nhau.
+   */
+  async authenticate(headers: Req['headers']): Promise<AuthUser | null> {
+    const accountId = await this.resolveAccountId(headers);
+    return accountId ? this.loadUser(accountId) : null;
+  }
+
   /** Trả id tài khoản từ token (hoặc header dev); không có thông tin đăng nhập thì null. */
-  private async resolveAccountId(req: Req): Promise<string | null> {
-    const devId = req.headers[DEV_HEADER];
+  private async resolveAccountId(
+    headers: Req['headers'],
+  ): Promise<string | null> {
+    const devId = headers[DEV_HEADER];
     if (
       devId &&
       this.config.get('AUTH_DEV_BYPASS', { infer: true }) === 'true'
@@ -78,7 +90,7 @@ export class SupabaseJwtGuard implements CanActivate {
       return devId;
     }
 
-    const header = req.headers['authorization'];
+    const header = headers['authorization'];
     if (!header) return null;
     const [scheme, token] = header.split(' ');
     if (scheme?.toLowerCase() !== 'bearer' || !token)
