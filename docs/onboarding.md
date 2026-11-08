@@ -39,6 +39,28 @@ Việc backend còn lại, theo task Jira (người nhận xem trên Jira):
 
 Đếm lại bằng `grep -rhoE "TODO\(SCRUM-[0-9]+\)" apps/api/src | sort | uniq -c`.
 
+### Các task backend có phải đợi nhau không
+
+Viết code và unit test thì không phải đợi ai:
+
+- Không mô-đun nào import mô-đun khác; mỗi mô-đun đọc database qua repository của mình.
+- Phần dùng chung đã làm xong và cố định: schema Prisma, `@aquora/contracts`, guard JWT (`apps/api/src/common/auth`), định dạng lỗi, phân trang, gửi mail, đồng hồ.
+- Unit test thay repository bằng đối tượng giả (`jest.fn`), không cần database. Mẫu: `quizzes.service.spec.ts`.
+- Mỗi task nằm trong thư mục mô-đun riêng nên không sửa trùng tệp của nhau.
+
+Chỉ phải đợi khi thử trọn luồng với dữ liệu thật:
+
+| Task                       | Đợi                                                                                      | Trong lúc chờ                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| SCRUM-95 `reports`         | Lượt làm bài của SCRUM-93 và phiên live của SCRUM-94 (seed chưa có hai loại dữ liệu này) | Unit test bằng dữ liệu giả                                                               |
+| SCRUM-90 `notifications`   | Sự kiện `EVENTS.assignmentClosed` (SCRUM-93) và `EVENTS.invitationCreated` (SCRUM-96)    | Gọi thẳng hàm `@OnEvent` trong test, dữ liệu theo kiểu ở `apps/api/src/common/events.ts` |
+| SCRUM-99 gateway Socket.IO | Các thao tác của `live` gọi `emitChanged` (SCRUM-94)                                     | Làm phần bắt tay và gán phòng                                                            |
+| Nối frontend với API thật  | Mô-đun tương ứng làm xong                                                                | Nối dần theo mô-đun xong trước                                                           |
+
+Các task còn lại thử thật được ngay: seed đã có tài khoản, tổ chức, lớp CSC10004 · Nhóm 2 và 6 quiz đã xuất bản.
+
+Cần thống nhất trước: cách chấm điểm có ở hai nơi, `scoreAnswers` trong `assignments.mapper.ts` (SCRUM-93) và `defaultScorer` trong `reports.service.ts` (SCRUM-95). Cả hai làm theo `apps/web/src/mock/scoring.ts` (RB-17, RB-18) và dùng chung ví dụ AC-07 trong test (5 câu: 3 đúng, 1 sai, 1 trống → 300 điểm, độ chính xác 60), để điểm ở màn làm bài khớp với báo cáo.
+
 ## 3. Cài đặt lần đầu
 
 1. **Xin quyền** từ chủ dự án (GitHub `namdin05`): collaborator của repo `namdin05/Aquora`, thành viên dự án Jira `SCRUM`, và các giá trị bí mật cho `apps/api/.env` (bước 4).
