@@ -20,7 +20,7 @@ Cập nhật bảng này khi xong một mốc.
 | Backend `apps/api`           | Khung đủ 10 mô-đun, 79 endpoint đã khai báo trên Swagger. `health` xong; `quizzes.list` và `quizzes.get` làm trọn để làm mẫu. Các route còn lại trả `501 NOT_IMPLEMENTED` kèm mã task, thân hàm đánh dấu `TODO(SCRUM-xx)`. |
 | Hợp đồng `@aquora/contracts` | Đủ kiểu request/response cho 79 endpoint, mã lỗi, trạng thái nghiệp vụ, hằng số Socket.IO (`LIVE_SOCKET`).                                                                                                                 |
 | Database                     | Supabase dev **dùng chung cả nhóm**: đã áp mọi migration, đã seed dữ liệu mẫu HCMUS (tài khoản, tổ chức, 6 quiz, lớp CSC10004 · Nhóm 2).                                                                                   |
-| Realtime cho live            | Đã chốt (ADR-0003): Socket.IO trong NestJS chỉ báo hiệu `live.changed`, máy khách gọi lại REST. Gateway chưa làm (SCRUM-99, chủ dự án).                                                                                    |
+| Realtime cho live            | Đã chốt (ADR-0003): Socket.IO trong NestJS chỉ báo hiệu `live.changed`, máy khách gọi lại REST. Gateway phía backend đã có (`live.gateway.ts`, SCRUM-99); frontend chưa nối.                                               |
 | Gọi thử API                  | Request mẫu cho đủ 79 endpoint ở `apps/api/http/*.http` (extension REST Client).                                                                                                                                           |
 | CI và quy trình              | CI chạy format, kiểm tra cấu trúc backend, `nx affected -t lint test build typecheck e2e`. `main` chỉ nhận PR qua squash, CI xanh. Jira tự chuyển task sang Testing khi PR merge, tự tạo Bug khi CI `main` đỏ.             |
 | Site tài liệu                | https://namdin05.github.io/Aquora/, build từ `docs/` mỗi khi `main` đổi (ADR-0004).                                                                                                                                        |
@@ -50,12 +50,12 @@ Viết code và unit test thì không phải đợi ai:
 
 Chỉ phải đợi khi thử trọn luồng với dữ liệu thật:
 
-| Task                       | Đợi                                                                                      | Trong lúc chờ                                                                            |
-| -------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| SCRUM-95 `reports`         | Lượt làm bài của SCRUM-93 và phiên live của SCRUM-94 (seed chưa có hai loại dữ liệu này) | Unit test bằng dữ liệu giả                                                               |
-| SCRUM-90 `notifications`   | Sự kiện `EVENTS.assignmentClosed` (SCRUM-93) và `EVENTS.invitationCreated` (SCRUM-96)    | Gọi thẳng hàm `@OnEvent` trong test, dữ liệu theo kiểu ở `apps/api/src/common/events.ts` |
-| SCRUM-99 gateway Socket.IO | Các thao tác của `live` gọi `emitChanged` (SCRUM-94)                                     | Làm phần bắt tay và gán phòng                                                            |
-| Nối frontend với API thật  | Mô-đun tương ứng làm xong                                                                | Nối dần theo mô-đun xong trước                                                           |
+| Task                       | Đợi                                                                                                       | Trong lúc chờ                                                                            |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| SCRUM-95 `reports`         | Lượt làm bài của SCRUM-93 và phiên live của SCRUM-94 (seed chưa có hai loại dữ liệu này)                  | Unit test bằng dữ liệu giả                                                               |
+| SCRUM-90 `notifications`   | Sự kiện `EVENTS.assignmentClosed` (SCRUM-93) và `EVENTS.invitationCreated` (SCRUM-96)                     | Gọi thẳng hàm `@OnEvent` trong test, dữ liệu theo kiểu ở `apps/api/src/common/events.ts` |
+| SCRUM-99 gateway Socket.IO | SCRUM-94 điền `findParticipantByTokenHash`, `assertParticipantOf`, `assertNotKicked` và gọi `emitChanged` | Gateway đã xong bắt tay, gán phòng, phát tín hiệu; test chạy với repository giả          |
+| Nối frontend với API thật  | Mô-đun tương ứng làm xong                                                                                 | Nối dần theo mô-đun xong trước                                                           |
 
 Các task còn lại thử thật được ngay: seed đã có tài khoản, tổ chức, lớp CSC10004 · Nhóm 2 và 6 quiz đã xuất bản.
 
@@ -123,7 +123,7 @@ Cần thống nhất trước: cách chấm điểm có ở hai nơi, `scoreAnsw
    pnpm nx format:check && pnpm nx run api:check-structure
    ```
 
-6. Mở PR, tiêu đề có key, điền mẫu PR. CI phải xanh và nhánh phải theo kịp `main`; chủ dự án duyệt và merge (squash). Khi merge, Jira tự chuyển task sang **Testing**.
+6. Mở PR, tiêu đề có key, điền mẫu PR. CI phải xanh và nhánh phải theo kịp `main`; chủ dự án duyệt và merge (squash). Khi merge, Jira tự chuyển task sang **Testing**; người review thử lại trên `main` rồi chuyển **Done** theo Definition of Done (`docs/git-workflow.md` mục 6).
 7. Gặp lỗi: ghi Bug và sửa theo `docs/bug-workflow.md` (sửa lỗi phải có test tái hiện).
 
 Những điều dễ sai:

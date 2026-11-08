@@ -134,6 +134,7 @@ Jira → dự án SCRUM → **Project settings → Automation → Create rule**.
 - Trigger: **Pull request merged**.
 - Condition: trạng thái của issue là To Do hoặc In Progress.
 - Action: **Transition work item** sang **Testing**; thêm bình luận `PR đã merge: {{pullRequest.url}}`.
+- Rule chạy với mọi task có key trong tên nhánh, tiêu đề PR hoặc commit. Squash commit lấy cả mô tả PR, nên key nhắc trong mô tả cũng tính. Ngày 08/11/2026, một PR chỉ sửa tài liệu có nhắc key hai task live trong mô tả, nên cả hai bị chuyển nhầm sang Testing. Vì vậy mô tả PR chỉ ghi key của chính task PR đó (`docs/git-workflow.md` mục 5).
 
 **Rule B: CI main đỏ → tạo Bug**
 

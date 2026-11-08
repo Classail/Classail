@@ -1,0 +1,213 @@
+// Test mẫu cho định dạng lỗi chung (SCRUM-89, docs/backend/rest-api.md mục 1): mọi lỗi ra RFC 9457 kèm `code`.
+import {
+  ArgumentsHost,
+  Logger,
+  NotFoundException,
+  NotImplementedException,
+} from '@nestjs/common';
+import type { ProblemDetails } from '@aquora/contracts';
+import { Type } from 'class-transformer';
+import {
+  ArrayMinSize,
+  IsInt,
+  IsString,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { createValidationPipe } from '../http/validation-pipe';
+import { AppError } from './app-error';
+import { ProblemDetailsFilter } from './problem-details.filter';
+
+class OptionDto {
+  @IsString({ message: 'Đáp án phải là chuỗi.' })
+  @MinLength(1, { message: 'Đáp án không được để trống.' })
+  text!: string;
+}
+
+class QuestionDto {
+  @IsString({ message: 'Nội dung câu hỏi phải là chuỗi.' })
+  @MinLength(1, { message: 'Nội dung câu hỏi không được để trống.' })
+  text!: string;
+
+  @ValidateNested({ each: true })
+  @Type(() => OptionDto)
+  @ArrayMinSize(2, { message: 'Câu hỏi cần ít nhất 2 đáp án.' })
+  options!: OptionDto[];
+}
+
+class QuizDto {
+  @IsString({ message: 'Tên quiz phải là chuỗi.' })
+  @MinLength(1, { message: 'Tên quiz không được để trống.' })
+  title!: string;
+
+  @IsInt({ message: 'Thời gian mỗi câu phải là số nguyên.' })
+  @Min(5, { message: 'Thời gian mỗi câu tối thiểu 5 giây.' })
+  questionDuration!: number;
+
+  @ValidateNested({ each: true })
+  @Type(() => QuestionDto)
+  questions!: QuestionDto[];
+}
+
+/** Chạy filter như Nest làm khi một route ném lỗi, trả status, content-type và body đã gửi. */
+function render(exception: unknown) {
+  const res = {
+    status: jest.fn().mockReturnThis(),
+    type: jest.fn().mockReturnThis(),
+    json: jest.fn().mockReturnThis(),
+  };
+  const host = {
+    switchToHttp: () => ({ getResponse: () => res }),
+  } as unknown as ArgumentsHost;
+  new ProblemDetailsFilter().catch(exception, host);
+  return {
+    status: res.status.mock.calls[0][0] as number,
+    contentType: res.type.mock.calls[0][0] as string,
+    body: res.json.mock.calls[0][0] as ProblemDetails,
+  };
+}
+
+/** Lỗi mà ValidationPipe toàn cục ném ra khi body không hợp lệ. */
+async function validationError(body: unknown): Promise<unknown> {
+  try {
+    await createValidationPipe().transform(body, {
+      type: 'body',
+      metatype: QuizDto,
+    });
+  } catch (e) {
+    return e;
+  }
+  throw new Error('Body hợp lệ, không có lỗi để kiểm tra');
+}
+
+describe('ProblemDetailsFilter', () => {
+  it('lỗi nghiệp vụ: status theo mã, application/problem+json, thông báo tiếng Việt', () => {
+    const { status, contentType, body } = render(
+      new AppError('ASSIGNMENT_CLOSED', 'Bài đã đóng, không lưu thêm được.'),
+    );
+
+    expect(status).toBe(409);
+    expect(contentType).toBe('application/problem+json');
+    expect(body).toEqual({
+      type: 'https://aquora.vn/errors/assignment-closed',
+      title: 'Trạng thái hiện tại không cho phép',
+      status: 409,
+      code: 'ASSIGNMENT_CLOSED',
+      detail: 'Bài đã đóng, không lưu thêm được.',
+    });
+  });
+
+  it('không có quyền và không tìm thấy dùng 403, 404 với mã riêng của mô-đun', () => {
+    expect(render(new AppError('NOT_OWNER')).body).toMatchObject({
+      status: 403,
+      code: 'NOT_OWNER',
+      title: 'Không có quyền',
+    });
+    expect(render(new AppError('CLASS_NOT_FOUND')).body).toMatchObject({
+      status: 404,
+      code: 'CLASS_NOT_FOUND',
+      title: 'Không tìm thấy',
+    });
+  });
+
+  it('hết hạn trả 410 để giao diện hiện trạng thái "liên kết đã hết hạn"', () => {
+    expect(render(new AppError('INVITATION_EXPIRED')).body).toMatchObject({
+      status: 410,
+      code: 'INVITATION_EXPIRED',
+    });
+  });
+
+  it('dữ liệu không hợp lệ: 400 VALIDATION_FAILED kèm lỗi theo từng trường, có đường dẫn mảng lồng nhau', async () => {
+    const error = await validationError({
+      title: '',
+      questionDuration: 2,
+      questions: [
+        {
+          text: 'Thủ đô của Việt Nam?',
+          options: [{ text: 'Hà Nội' }, { text: 'Huế' }],
+        },
+        { text: '', options: [{ text: 'A' }, { text: '' }] },
+      ],
+    });
+    const { status, body } = render(error);
+
+    expect(status).toBe(400);
+    expect(body.code).toBe('VALIDATION_FAILED');
+    expect(body.detail).toBe('Có 4 trường chưa hợp lệ.');
+    expect(body.errors).toEqual([
+      { field: 'title', message: 'Tên quiz không được để trống.' },
+      {
+        field: 'questionDuration',
+        message: 'Thời gian mỗi câu tối thiểu 5 giây.',
+      },
+      {
+        field: 'questions[1].text',
+        message: 'Nội dung câu hỏi không được để trống.',
+      },
+      {
+        field: 'questions[1].options[1].text',
+        message: 'Đáp án không được để trống.',
+      },
+    ]);
+  });
+
+  it('trường lạ trong body bị từ chối, không âm thầm bỏ qua', async () => {
+    const { body } = render(
+      await validationError({
+        title: 'Cấu trúc dữ liệu',
+        questionDuration: 20,
+        questions: [],
+        isAdmin: true,
+      }),
+    );
+
+    expect(body.code).toBe('VALIDATION_FAILED');
+    expect(body.errors).toEqual([
+      { field: 'isAdmin', message: 'property isAdmin should not exist' },
+    ]);
+  });
+
+  it('hàm còn TODO trả 501 NOT_IMPLEMENTED kèm tên task thay vì 500', () => {
+    const { status, body } = render(
+      new NotImplementedException('TODO(SCRUM-91): tạo quiz nháp'),
+    );
+
+    expect(status).toBe(501);
+    expect(body).toMatchObject({
+      code: 'NOT_IMPLEMENTED',
+      detail: 'TODO(SCRUM-91): tạo quiz nháp',
+    });
+  });
+
+  it('HttpException của Nest (route không tồn tại) đổi sang mã chung', () => {
+    expect(
+      render(new NotFoundException('Cannot GET /api/v1/x')).body,
+    ).toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+      detail: 'Cannot GET /api/v1/x',
+    });
+  });
+
+  it('lỗi không lường trước: 500 INTERNAL_ERROR, không lộ thông tin bên trong', () => {
+    const log = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
+    const { status, body } = render(
+      new Error('connect ECONNREFUSED 10.0.0.5:6543 password=...'),
+    );
+
+    expect(status).toBe(500);
+    expect(body).toEqual({
+      type: 'https://aquora.vn/errors/internal-error',
+      title: 'Lỗi',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      detail: 'Máy chủ gặp lỗi. Thử lại sau.',
+    });
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+});

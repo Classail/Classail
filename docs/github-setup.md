@@ -7,7 +7,7 @@ Repo: `namdin05/Aquora` (private, tài khoản cá nhân). Quy ước làm việ
 Đã làm xong phần setup ở dưới:
 
 - Hai ruleset `main-owner-merge` và `main-quality` **đang bật từ 05/11/2026**, cấu hình đúng như `.github/rulesets/*.json`.
-- Repo chỉ cho squash merge (tiêu đề là tiêu đề PR), tự xoá nhánh sau khi merge, không bật auto-merge.
+- Repo chỉ cho squash merge (tiêu đề commit là tiêu đề PR, nội dung commit là mô tả PR), tự xoá nhánh sau khi merge, không bật auto-merge. Vì nội dung commit lấy mô tả PR, mô tả chỉ ghi key Jira của chính task PR đó (`docs/git-workflow.md` mục 5).
 - Không dùng branch protection kiểu cũ (Settings → Branches). Lớp này từng bật thêm ngày 07/11/2026 (1 approval, review của Code Owners) và đã xoá cùng ngày vì chồng quy tắc với `main-quality`. Đừng bật lại; muốn đổi quy tắc thì sửa ruleset.
 
 Owner merge bằng quyền bypass của `main-owner-merge` (Restrict updates chặn mọi người, kể cả owner, nếu không bypass): trên web tích ô bypass rules cạnh nút merge; bằng CLI là `gh pr merge <số> --squash --admin`. Bypass này không bỏ qua được `main-quality`.
@@ -39,7 +39,7 @@ gh api -X POST repos/namdin05/Aquora/rulesets --input .github/rulesets/main-qual
 Chỉ cho phép squash merge và tự xoá nhánh sau khi merge:
 
 ```bash
-gh api -X PATCH repos/namdin05/Aquora -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false -F delete_branch_on_merge=true -f squash_merge_commit_title=PR_TITLE
+gh api -X PATCH repos/namdin05/Aquora -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false -F delete_branch_on_merge=true -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY
 ```
 
 Kiểm tra:
@@ -81,7 +81,7 @@ gh api repos/namdin05/Aquora/rulesets --jq '.[] | .name + " " + .enforcement'
 
 **Settings → General → Pull Requests**:
 
-- Bỏ tích **Allow merge commits** và **Allow rebase merging**, giữ **Allow squash merging** (Default commit message: _Pull request title_).
+- Bỏ tích **Allow merge commits** và **Allow rebase merging**, giữ **Allow squash merging** (Default commit message: _Pull request title and description_).
 - Tích **Automatically delete head branches**.
 - Không tích **Allow auto-merge**.
 

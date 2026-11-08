@@ -26,6 +26,7 @@ SCRUM-
 ## Checklist
 
 - [ ] Tên nhánh và tiêu đề PR có key Jira; tiêu đề theo Conventional Commits
+- [ ] Đạt Definition of Done (`docs/git-workflow.md` mục 6): đủ tiêu chí trên Jira, có test, tài liệu khớp code, mục "Cách kiểm tra" làm lại được
 - [ ] Sửa lỗi: có test tái hiện lỗi (đỏ trước khi sửa, xanh sau khi sửa); lỗi thuần giao diện thì đã ghi cách kiểm tay ở trên
 - [ ] Thêm hoặc xoá tệp trong `apps/api/src`: đã cập nhật `apps/api/structure.json`
 - [ ] Có migration hoặc đổi RLS: thêm migration mới (không sửa migration đã áp) và ghi cách rollback

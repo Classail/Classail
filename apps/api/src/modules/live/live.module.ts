@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { SupabaseJwtGuard } from '../../common/auth/supabase-jwt.guard';
 import { LiveController } from './live.controller';
+import { LiveGateway } from './live.gateway';
 import { LivePolicy } from './live.policy';
 import { LivePrismaRepository } from './live.prisma-repository';
 import { LIVE_REPOSITORY } from './live.repository';
@@ -13,8 +15,11 @@ import { LiveService } from './live.service';
     LivePolicy,
     // Repository pattern: service nhận interface qua token; đổi cài đặt chỉ sửa dòng này.
     { provide: LIVE_REPOSITORY, useClass: LivePrismaRepository },
+    // Socket.IO (ADR-0003): nghe EVENTS.liveChanged; bắt tay xác thực JWT giống guard của REST.
+    LiveGateway,
+    SupabaseJwtGuard,
   ],
-  // reports (bảng xếp hạng) và Gateway (thêm sau) dùng lại service.
+  // reports (bảng xếp hạng) dùng lại service.
   exports: [LiveService],
 })
 export class LiveModule {}

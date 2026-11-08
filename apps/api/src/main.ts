@@ -1,24 +1,43 @@
-import { Logger, VersioningType } from '@nestjs/common';
+import { type INestApplication, Logger, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { IoAdapter } from '@nestjs/platform-socket.io';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { ServerOptions } from 'socket.io';
 import { AppModule } from './app.module';
 import type { Env } from './config/env.validation';
 import { createValidationPipe } from './common/http/validation-pipe';
 
+/** Socket.IO (live.gateway.ts, ADR-0003) dùng cùng danh sách origin với REST. */
+class CorsIoAdapter extends IoAdapter {
+  constructor(
+    app: INestApplication,
+    private readonly origins: string[],
+  ) {
+    super(app);
+  }
+
+  override createIOServer(port: number, options?: ServerOptions) {
+    return super.createIOServer(port, {
+      ...options,
+      cors: { origin: this.origins },
+    });
+  }
+}
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService<Env, true>);
+  const origins = config
+    .get('WEB_ORIGIN', { infer: true })
+    .split(',')
+    .map((o) => o.trim());
 
   // Mọi route nằm dưới /api/v1 (docs/backend/rest-api.md).
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
-  app.enableCors({
-    origin: config
-      .get('WEB_ORIGIN', { infer: true })
-      .split(',')
-      .map((o) => o.trim()),
-  });
+  app.enableCors({ origin: origins });
+  app.useWebSocketAdapter(new CorsIoAdapter(app, origins));
   app.useGlobalPipes(createValidationPipe());
 
   const swagger = new DocumentBuilder()
