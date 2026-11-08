@@ -2,6 +2,7 @@
 
 Toàn bộ tài liệu được build thành site tại **https://namdin05.github.io/Aquora/** (`apps/docs`, xem [ADR-0004](adr/0004-docs-site-github-pages.md)). Site **công khai**: không ghi secret, mật khẩu hay dữ liệu thật vào các file ở đây.
 
+- `onboarding.md` — **Đọc đầu tiên:** hiện trạng dự án, cài đặt, quy trình làm một task, bảng cần gì thì đọc gì.
 - `brd/` — Đặc tả yêu cầu nghiệp vụ (BRD). Bản hiện tại: `IAP_BRD_MVP_v0.5.md` (v0.3, v0.4 giữ lại để đối chiếu).
 - `srs/` — Đặc tả yêu cầu phần mềm theo từng lát cắt (chưa viết).
 - `features/` — Danh mục tính năng, truy ngược về mã BRD.

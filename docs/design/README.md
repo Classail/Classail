@@ -10,4 +10,4 @@ Tài liệu phục vụ việc tái cấu trúc toàn bộ design của Aquora c
 
 Frontend dựng từ canvas nằm ở [`apps/web`](../../apps/web/README.md) (dữ liệu mẫu, chưa có API); quy trình thêm màn hình mới ở `02` §10 và `DESIGN.md` §10.
 
-Skill `frontend-design` (Anthropic, Apache-2.0) đã được vendor vào `.claude/skills/frontend-design/` để Claude Code trong repo này tự dùng khi làm UI. Foundations đề xuất (bản nháp v0) nằm ở [`DESIGN.md`](../../DESIGN.md) gốc repo.
+Skill `frontend-design` (Anthropic, Apache-2.0) đã được vendor vào `.claude/skills/frontend-design/` để Claude Code trong repo này tự dùng khi làm UI. Foundations (bản nháp v0.2, phong cách Chibi) nằm ở [`DESIGN.md`](../../DESIGN.md) gốc repo.

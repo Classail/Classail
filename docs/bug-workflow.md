@@ -112,7 +112,7 @@ Khi đã bật smart commits (mục 7.2), commit có thể ghi bình luận th�
 
 Các bước 7.1 đến 7.5 cần quyền quản trị Jira hoặc GitHub, do chủ dự án làm. Bước 7.4 có sẵn trong repo (job `notify-jira` ở `.github/workflows/ci.yml`), chỉ cần thêm secret.
 
-Hiện trạng (07/11/2026): đã có loại Bug (7.1), đã cài GitHub for Jira (7.2), hai rule A và B đã tạo và bật (7.3), nhánh `main` đã được bảo vệ (7.5). Còn lại: đặt hai secret ở 7.4.
+Hiện trạng (08/11/2026): đã làm xong cả mục 7. Có loại Bug (7.1), đã cài GitHub for Jira (7.2), hai rule A và B đã tạo và bật (7.3), đã đặt hai secret và thử rule B thành công bằng Bug thử SCRUM-100 (7.4), nhánh `main` được bảo vệ bằng rulesets (7.5).
 
 ### 7.1 Thêm loại issue Bug
 

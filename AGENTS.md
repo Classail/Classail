@@ -26,9 +26,15 @@
 
 File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và Antigravity. `CLAUDE.md` import file này bằng dòng `@AGENTS.md`; phần còn lại của `CLAUDE.md` là khối Nx do Nx tự thêm. Muốn đổi quy tắc thì sửa ở đây, không thêm quy tắc vào `CLAUDE.md` hay file riêng của từng công cụ. Các khối Nx (giữa hai dòng `nx configuration`) do `nx configure-ai-agents` cập nhật, không sửa tay.
 
+## Đọc trước khi làm
+
+- `docs/onboarding.md`: hiện trạng dự án (cái gì xong, cái gì còn TODO theo task Jira), cài đặt, quy trình làm một task, và bảng "cần gì thì đọc gì". Đọc tệp này khi bắt đầu phiên làm việc mới.
+- Task backend: `apps/api/README.md` (mục "Làm một task" và "Quy tắc khi viết code"), JSDoc "Quy tắc" trong service, mục tương ứng ở `docs/backend/rest-api.md`.
+- Hành vi mong đợi của một thao tác: hàm cùng tên trong `apps/web/src/mock/store.ts` (đặc tả sống của frontend).
+
 ## Dự án
 
-- Nền tảng quiz: quiz trực tiếp bằng PIN và bài tự làm theo lớp. Đặc tả nghiệp vụ: `docs/brd/IAP_BRD_MVP_v0.5.md` (mã BR, RB, AC, NFR); dẫn mã này khi giải thích quyết định.
+- Nền tảng quiz: quiz trực tiếp bằng PIN và bài tự làm theo lớp. MVP hoàn thiện trong 09/11 đến 13/11/2026. Đặc tả nghiệp vụ: `docs/brd/IAP_BRD_MVP_v0.5.md` (mã BR, RB, AC, NFR); dẫn mã này khi giải thích quyết định.
 - Monorepo Nx, pnpm 10, Node 24:
   - `apps/web`: Next.js App Router, chỉ là lớp giao diện, hiện chạy bằng dữ liệu mẫu ở `apps/web/src/mock`. Thiết kế theo `DESIGN.md`.
   - `apps/api`: NestJS, REST tiền tố `/api/v1`, Swagger ở `/api/docs`. Hướng dẫn: `apps/api/README.md`.
@@ -41,6 +47,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 - Backend có khung cố định: chỉ điền thân các hàm đánh dấu `TODO(SCRUM-xx)` trong `apps/api/src`, không tạo, xoá hay đổi tên tệp. CI chặn bằng `pnpm nx run api:check-structure`. Cần tệp mới thì báo chủ dự án (`apps/api/README.md`, mục "Cần thêm tệp, đổi schema hay hợp đồng API").
 - Đổi request/response: sửa `libs/shared/contracts` và `docs/backend/rest-api.md` trong cùng PR. Thêm hay đổi endpoint thì sửa request mẫu trong `apps/api/http/*.http`.
 - Đổi schema database: thêm migration mới trong `apps/api/prisma/migrations`, không sửa migration đã áp.
+- Database Supabase dev dùng chung cả nhóm: hỏi người dùng trước khi chạy lệnh ghi lên đó (migration, `db-seed`, request tạo, sửa, xoá).
 - Dữ liệu mẫu, ví dụ và test chỉ dùng HCMUS (Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM): email `@hcmus.edu.vn`, mã môn `CSC…`. Không dùng dữ liệu của trường khác.
 - Không commit `.env`, khoá `sb_secret_…`, mật khẩu database hay token. Khoá secret chỉ dùng ở máy chủ, không đưa vào frontend.
 - Tài liệu, chú thích code và thông báo lỗi cho người dùng viết tiếng Việt; tên biến, hàm, tệp viết tiếng Anh.

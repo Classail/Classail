@@ -1,6 +1,6 @@
 # Hướng dẫn cho AI sinh màn hình mới
 
-Dành cho thành viên dùng AI (Claude Code, Cursor, Copilot…) để thêm màn hình phát sinh vào `apps/web` mà không lệch giao diện. Frontend do một người sở hữu; tài liệu này giúp người khác đóng góp màn hình mà người đó chỉ cần review. Nguyên tắc: **AI không vẽ lại giao diện, AI lắp ghép từ bộ thành phần và khung có sẵn.**
+Dành cho thành viên dùng AI (Claude Code, Codex, Cursor, Antigravity…) để thêm màn hình phát sinh vào `apps/web` mà không lệch giao diện. Frontend do một người sở hữu; tài liệu này giúp người khác đóng góp màn hình mà người đó chỉ cần review. Nguyên tắc: **AI không vẽ lại giao diện, AI lắp ghép từ bộ thành phần và khung có sẵn.**
 
 ## 1. Đưa gì cho AI
 

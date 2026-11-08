@@ -26,6 +26,12 @@ const KEEP = new Set(['index.mdx']); // trang viết tay trong apps/docs
 const ROUTES = [
   { src: 'README.md', dest: 'getting-started.md', title: 'Bắt đầu', order: 0 },
   {
+    src: 'docs/onboarding.md',
+    dest: 'process/onboarding.md',
+    title: 'Thành viên mới',
+    order: 0,
+  },
+  {
     src: 'DESIGN.md',
     dest: 'design/foundations.md',
     title: 'Design foundations (DESIGN.md)',
