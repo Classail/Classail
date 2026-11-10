@@ -1,10 +1,10 @@
 // Nhóm bài tự làm (SCRUM-93).
-import type { Id, IsoDate, QuestionForPlayer } from './http.js';
+import type { Id, IsoDate, QuestionForPlayer } from './http';
 import type {
   AssignmentStatus,
   AttemptStatus,
   CompletionStatus,
-} from './statuses.js';
+} from './statuses';
 
 /** POST /assignments */
 export interface CreateAssignmentRequest {

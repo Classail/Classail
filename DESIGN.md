@@ -177,9 +177,9 @@ Không nên: eyebrow viết hoa tracked-out; bóng mờ xám hay gradient; icon 
 
 Khi sinh UI cho Aquora (màn hình phát sinh, sửa màn hình có sẵn):
 
-1. Đọc file này, `apps/web/README.md` và `docs/design/06-ai-screen-guide.md` (prompt mẫu, khuôn màn hình, danh sách kiểm tra) trước. Tìm một màn hình tương tự trong `apps/web/src/pages/**` hoặc artboard cùng nhóm làm mẫu.
+1. Đọc file này, `apps/web/README.md` và `docs/design/06-ai-screen-guide.md` (prompt mẫu, khuôn màn hình, danh sách kiểm tra) trước. Tìm một màn hình tương tự trong `apps/web/src/screens/**` hoặc artboard cùng nhóm làm mẫu.
 2. Dùng tên token (không hex), thành phần ở `apps/web/src/ui` (Button, Form, Badge, Feedback, Layout, Character, Toast) và khung ở `apps/web/src/shells` (TeacherShell, LearnerShell, GuestShell, HostShell, PublicShell). Không vẽ lại nút, thẻ, ô nhập; không dùng shadcn/ui làm lớp hình ảnh.
 3. Đường dẫn khai báo ở `apps/web/src/routes.ts`; màn hình đặt ở `apps/web/src/screens/<nhóm>/` và gắn vào route bằng một `page.tsx` trong `apps/web/src/app/` (Next.js App Router); trang cần đăng nhập đặt trong nhóm `(app)`, dưới thư mục giao diện (`teacher/`, `learn/`, `org/`). URL viết tiếng Anh (`/teacher/quizzes`, `/learn/history`), chữ hiển thị vẫn tiếng Việt.
-4. Mỗi màn hình có dữ liệu máy chủ kèm trạng thái rỗng, đang tải, lỗi (và mất kết nối, đã khoá, không có quyền nếu áp dụng) bằng `useMockQuery`, `EmptyState`, `ErrorState`, `Skel*`; bảng Demo ở góc trái dưới của app ép được các trạng thái để kiểm tra.
+4. Mỗi màn hình có dữ liệu máy chủ kèm trạng thái rỗng, đang tải, lỗi (và mất kết nối, đã khoá, không có quyền nếu áp dụng) bằng `useMockQuery`, `EmptyState`, `ErrorState`, `Skel*`; bảng Demo ở góc phải dưới của app ép được các trạng thái để kiểm tra.
 5. Kiểm tra ở 360px và 1280px (Teacher từ 1024px); thuật ngữ và giọng văn theo §8; không thêm tính năng ngoài BRD §5.1.
-6. Màn hình đáng giữ làm mẫu thì thêm artboard lên canvas và cập nhật `docs/design/02` §4 và `05`.
+6. Thêm mã màn hình, artboard và cập nhật số liệu theo quy trình "Thêm một màn hình mới" ở `docs/design/README.md`.

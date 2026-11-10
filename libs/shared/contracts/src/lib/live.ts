@@ -1,10 +1,6 @@
 // Nhóm live (SCRUM-94). REST là nguồn sự thật; Socket.IO chỉ báo có thay đổi (docs/adr/0003-realtime-live.md).
-import type { Id, IsoDate, QuestionForPlayer, WithServerTime } from './http.js';
-import type {
-  LiveAdvanceMode,
-  LiveKind,
-  LiveSessionStatus,
-} from './statuses.js';
+import type { Id, IsoDate, QuestionForPlayer, WithServerTime } from './http';
+import type { LiveAdvanceMode, LiveKind, LiveSessionStatus } from './statuses';
 
 /** Nhân vật chọn từ danh mục cố định (RB-35). */
 export interface AvatarInput {

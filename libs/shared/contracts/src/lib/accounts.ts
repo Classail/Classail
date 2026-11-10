@@ -1,6 +1,6 @@
 // Nhóm tài khoản và thông báo (SCRUM-90). Đăng ký, đăng nhập, xác minh, đặt lại mật khẩu do Supabase Auth xử lý.
-import type { Id, IsoDate } from './http.js';
-import type { MemberStatus, Mode, OrgRole } from './statuses.js';
+import type { Id, IsoDate } from './http';
+import type { MemberStatus, Mode, OrgRole } from './statuses';
 
 export interface MembershipView {
   orgId: Id;

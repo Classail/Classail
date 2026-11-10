@@ -3,8 +3,8 @@ import {
   LIVE_SESSION_STATUSES,
   ORG_ROLES,
   POINTS_PER_CORRECT,
-} from './statuses.js';
-import { ERROR_CODES } from './errors.js';
+} from './statuses';
+import { ERROR_CODES } from './errors';
 
 describe('statuses', () => {
   it('keeps live session lifecycle order (RB-05)', () => {

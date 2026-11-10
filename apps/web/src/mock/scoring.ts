@@ -1,6 +1,7 @@
+import { POINTS_PER_CORRECT } from '@aquora/contracts';
 import type { Attempt, LiveSession, Question } from './types';
 
-/** RB-17: mỗi câu đúng 100 điểm; độ chính xác = đúng / tổng số câu × 100, làm tròn 2 chữ số. */
+/** RB-17: mỗi câu đúng POINTS_PER_CORRECT (100) điểm, dùng chung với backend; độ chính xác = đúng / tổng số câu × 100, làm tròn 2 chữ số. */
 export type Score = {
   total: number;
   correct: number;
@@ -29,7 +30,7 @@ export function scoreAnswers(
     correct,
     wrong,
     blank,
-    points: correct * 100,
+    points: correct * POINTS_PER_CORRECT,
     accuracy: total ? Math.round((correct / total) * 10000) / 100 : 0,
   };
 }

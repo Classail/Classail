@@ -58,6 +58,7 @@ export default defineConfig({
           dir('ADR', 'adr', true),
         ]),
         ...group('Thiết kế', [dir('Design', 'design')]),
+        ...group('Kiểm thử', [dir('Kiểm thử', 'testing')]),
         ...group('Quy trình', [dir('Quy trình', 'process')]),
       ],
     }),

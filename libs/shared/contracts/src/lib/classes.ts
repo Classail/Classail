@@ -1,5 +1,5 @@
 // Nhóm lớp học (SCRUM-92). Lớp chỉ có trong tổ chức (RB-46).
-import type { Id, IsoDate } from './http.js';
+import type { Id, IsoDate } from './http';
 
 export interface ClassQuery {
   archived?: boolean;

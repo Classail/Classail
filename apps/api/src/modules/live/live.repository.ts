@@ -97,7 +97,10 @@ export interface LiveRepository {
   /** PIN đang được một phiên chưa ENDED dùng (RB-06). */
   isPinInUse(pin: string): Promise<boolean>;
 
-  /** Tạo phiên WAITING kèm bản chụp câu hỏi. */
+  /**
+   * Tạo phiên WAITING kèm bản chụp câu hỏi. PIN trùng với phiên chưa ENDED do ghi đồng thời làm lỗi unique
+   * (P2002, index live_sessions_active_pin_key); service sinh PIN khác rồi thử lại.
+   */
   createSession(data: CreateLiveData): Promise<LiveSessionWithQuiz>;
 
   /** Phiên theo id, kèm tên quiz; null nếu không có. */
