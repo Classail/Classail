@@ -1,6 +1,6 @@
 # DESIGN.md — Aquora (IAP)
 
-Trạng thái: **bản nháp v0.2, chưa chốt** (04/11/2026). Hướng hình ảnh: **Chibi / Playful 3D-Tactile** (quyết định của chủ dự án 04/11/2026, thay cho bản v0.1 kiểu shadcn/ui trung tính). Đã dựng 228 artboard (5 page theo vai trò) cho 43 màn hình và 4 email trên Claude Design theo hướng này (xem `docs/design/05`); Đã dựng frontend từ canvas này ở `apps/web` (dữ liệu mẫu, chưa có API). Đây là nguồn sự thật dùng chung cho canvas, code và mọi agent AI sinh UI trong repo. Mọi thay đổi design đi theo thứ tự: sửa trên canvas → cập nhật file này → sửa code. Căn cứ: BRD v0.5 (`docs/brd`), kế hoạch tái cấu trúc (`docs/design/02`). CON-04 đã được sửa ở BRD v0.5 (Q10): không sao chép tài sản nhận diện của sản phẩm khác, phong cách chibi và nhân vật tự vẽ được phép.
+Trạng thái: **v1.0, đã chốt** ngày 10/11/2026, chủ sản phẩm Đinh Hoàng Nam duyệt (lịch sử: v0.1 kiểu shadcn/ui trung tính; v0.2 bản nháp Chibi ngày 04/11/2026). Hướng hình ảnh: **Chibi / Playful 3D-Tactile** (quyết định của chủ dự án 04/11/2026). Biên bản chốt: `docs/design/07-design-v2-review.md`. Đã dựng 228 artboard (5 page theo vai trò) cho 43 màn hình và 4 email trên Claude Design theo hướng này (xem `docs/design/05`); Đã dựng frontend từ canvas này ở `apps/web` (dữ liệu mẫu, chưa có API). Đây là nguồn sự thật dùng chung cho canvas, code và mọi agent AI sinh UI trong repo. Mọi thay đổi design đi theo thứ tự: sửa trên canvas → cập nhật file này → sửa code. Căn cứ: BRD v0.6 (`docs/brd`), kế hoạch tái cấu trúc (`docs/design/02`). CON-04 đã được sửa ở BRD v0.5 (Q10): không sao chép tài sản nhận diện của sản phẩm khác, phong cách chibi và nhân vật tự vẽ được phép.
 
 ## 1. Sản phẩm và không khí
 
@@ -183,3 +183,13 @@ Khi sinh UI cho Aquora (màn hình phát sinh, sửa màn hình có sẵn):
 4. Mỗi màn hình có dữ liệu máy chủ kèm trạng thái rỗng, đang tải, lỗi (và mất kết nối, đã khoá, không có quyền nếu áp dụng) bằng `useMockQuery`, `EmptyState`, `ErrorState`, `Skel*`; bảng Demo ở góc phải dưới của app ép được các trạng thái để kiểm tra.
 5. Kiểm tra ở 360px và 1280px (Teacher từ 1024px); thuật ngữ và giọng văn theo §8; không thêm tính năng ngoài BRD §5.1.
 6. Thêm mã màn hình, artboard và cập nhật số liệu theo quy trình "Thêm một màn hình mới" ở `docs/design/README.md`.
+
+## 11. Quyết định đã chốt
+
+Chủ sản phẩm xác nhận ngày 10/11/2026 khi chốt v1.0:
+
+- **Hạn liên kết trong email:** lời mời và liên kết kích hoạt 7 ngày (RB-32), xác minh email 24 giờ, đặt lại mật khẩu 30 phút. Email E-01..E-04 và màn hết hạn ghi đúng các hạn này.
+- **Giá và thanh toán Enterprise:** thẻ gói ở A-01 dùng dữ liệu mẫu, có chú thích là dữ liệu mẫu; chưa có bước thanh toán, tạo tổ chức xong dùng ngay.
+- **Không có bản tablet cho giáo viên:** giao diện giáo viên dùng máy tính từ 1024px (NFR-05, Q13); người học và khách dùng bản 360px và desktop (§5).
+- **Nhân vật trên màn chiếu:** giáo viên có công tắc ẩn nhân vật ở T-05 (RB-42, Q11); nhân vật không xuất hiện ở màn đang trả lời (§9).
+- **Ô đáp án ở T-02:** giữ ô một dòng cho MVP; đáp án dài cuộn ngang khi sửa.

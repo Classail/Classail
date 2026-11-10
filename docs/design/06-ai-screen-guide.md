@@ -85,6 +85,8 @@ export default function Classes() {
 
 Quy tắc cho store (zustand v5): **không** viết bộ chọn trả về mảng/đối tượng mới như `useStore((s) => s.x.filter(...))`; chọn `s.x` rồi lọc bằng `useMemo` ở component. Làm sai sẽ gặp lỗi "getSnapshot should be cached" và trang trắng.
 
+Màn hình mẫu dựng trước khi có §7, nên có thể còn chỗ chưa đạt (ví dụ T-12 ghi nhãn "Người học · 28" có dấu "·"). Chép bố cục từ mẫu, nhưng chữ và thành phần thì đối chiếu §7, không chép nguyên.
+
 ## 4. Chọn khung, mẫu và thành phần
 
 | Loại màn hình                                | Khung                              | Màn hình mẫu                                    |
@@ -142,9 +144,11 @@ Cách thử:
 4. Người review chấm từng mục §7 trên bản cuối, chụp 360px và 1280px.
 5. Mục nào hay bị sửa tay thì bổ sung vào §1, §2 hoặc §7, rồi ghi ở cột cuối.
 
-Yêu cầu màn hình dùng để thử: _(chủ dự án điền trước khi gửi)_
+Yêu cầu màn hình dùng để thử (chủ dự án chọn ngày 10/11/2026):
 
-| Ngày | Người thử | Công cụ AI | Số lần nhờ AI sửa | Chỗ sửa tay (số, liệt kê) | Mục §7 chưa đạt | PR hoặc nhánh | Đạt (≤ 3 chỗ, đủ §7) | Đã bổ sung vào gói |
-| ---- | --------- | ---------- | ----------------- | ------------------------- | --------------- | ------------- | -------------------- | ------------------ |
-|      |           |            |                   |                           |                 |               |                      |                    |
-|      |           |            |                   |                           |                 |               |                      |                    |
+> **T-13 Chi tiết người học trong lớp** (Giáo viên, `TeacherShell`). Mở từ tên người học trong roster của T-12. Hiện: tên, lớp, ngày vào lớp; số liệu tổng (bài được giao, lượt đã chốt, độ chính xác trung bình của các bài đã đóng, số phiên trực tiếp đã tham gia); bảng bài được giao cho người này (trạng thái bài, trạng thái lượt làm, điểm và độ chính xác chỉ khi bài đã đóng, RB-16); bảng phiên trực tiếp của lớp (đã tham gia hay không, điểm khi phiên đã kết thúc). Đủ trạng thái rỗng, đang tải, lỗi, không có quyền (không phải chủ lớp hoặc người không thuộc lớp, RB-19). Dữ liệu lấy từ store, không thêm hành động mới. Căn cứ: BR-CLS-02, BR-06.
+
+| Ngày       | Người thử                         | Công cụ AI                        | Số lần nhờ AI sửa | Chỗ sửa tay (số, liệt kê)                                                                                  | Mục §7 chưa đạt | PR hoặc nhánh                                                                            | Đạt (≤ 3 chỗ, đủ §7) | Đã bổ sung vào gói                                                       |
+| ---------- | --------------------------------- | --------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------ |
+| 10/11/2026 | Claude Code (agent AI, lần thử 1) | Claude Opus 5.5 trong Claude Code | 0                 | 2: hai nhãn số đếm dùng dấu "·" ("Bài được giao · 4") theo mẫu T-12, sai §7; đổi thành "Bài được giao (4)" | Không           | Nhánh `docs/SCRUM-1-SCRUM-73-SCRUM-98-chot-tai-lieu`, `screens/teacher/ClassLearner.tsx` | Đạt (2 chỗ, đủ §7)   | §3 thêm lưu ý: màn mẫu có thể chưa đạt §7, đối chiếu §7 thay vì chép mẫu |
+|            |                                   |                                   |                   |                                                                                                            |                 |                                                                                          |                      |                                                                          |

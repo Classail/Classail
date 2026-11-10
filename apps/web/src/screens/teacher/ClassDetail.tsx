@@ -255,7 +255,11 @@ export default function ClassDetail() {
                   <tbody>
                     {members.map((m) => (
                       <tr key={m.accountId}>
-                        <td className="md">{m.name}</td>
+                        <td className="md">
+                          <Link to={P.classLearner(cls.id, m.accountId)}>
+                            {m.name}
+                          </Link>
+                        </td>
                         <td className="muted">{m.email}</td>
                         <td className="muted">Vào {dmy(m.joinedAt)}</td>
                         <td style={{ textAlign: 'right' }}>
