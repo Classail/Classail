@@ -16,14 +16,14 @@ Bug mới tạo nằm ở **Idea**. Chủ dự án phân loại xong (mục 4) t
 
 ## 2. Lỗi được phát hiện ở đâu
 
-| Nguồn                                  | Ai xử lý                  | Làm gì                                                                                                           |
-| -------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| CI của PR đỏ                           | Người mở PR               | Sửa ngay trong PR đó, không tạo Bug.                                                                             |
-| CI của `main` đỏ                       | Tự động, rồi chủ dự án    | Jira tự tạo Bug nhãn `ci-main` (mục 7.3). Chủ dự án gán người sửa; không merge thêm vào `main` tới khi xanh lại. |
-| Review PR thấy lỗi ngoài phạm vi PR    | Reviewer                  | Tạo Bug riêng, không sửa lẫn vào PR đang review.                                                                 |
-| Kiểm thử theo tiêu chí nghiệm thu, e2e | thlam23 và chủ mô-đun     | Tạo Bug nhãn `qa`.                                                                                               |
-| Staging: log API, log Supabase         | Bảo Nguyễn Quốc (staging) | Lỗi 500 được ghi log với `code: INTERNAL_ERROR`. Tạo Bug nhãn `staging`.                                         |
-| Buổi thử với người dùng (SCRUM-58)     | Chủ dự án                 | Ghi lại trong buổi, sau đó tạo Bug nhãn `pilot`.                                                                 |
+| Nguồn                                  | Ai xử lý               | Làm gì                                                                                                           |
+| -------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| CI của PR đỏ                           | Người mở PR            | Sửa ngay trong PR đó, không tạo Bug.                                                                             |
+| CI của `main` đỏ                       | Tự động, rồi chủ dự án | Jira tự tạo Bug nhãn `ci-main` (mục 7.3). Chủ dự án gán người sửa; không merge thêm vào `main` tới khi xanh lại. |
+| Review PR thấy lỗi ngoài phạm vi PR    | Reviewer               | Tạo Bug riêng, không sửa lẫn vào PR đang review.                                                                 |
+| Kiểm thử theo tiêu chí nghiệm thu, e2e | NamDinh và chủ mô-đun  | Tạo Bug nhãn `qa`.                                                                                               |
+| Staging: log API, log Supabase         | NamDinh (staging)      | Lỗi 500 được ghi log với `code: INTERNAL_ERROR`. Tạo Bug nhãn `staging`.                                         |
+| Buổi thử với người dùng (SCRUM-58)     | Chủ dự án              | Ghi lại trong buổi, sau đó tạo Bug nhãn `pilot`.                                                                 |
 
 ## 3. Ghi Bug trên Jira
 
@@ -74,13 +74,15 @@ Không dán token, mật khẩu hay khoá Supabase vào issue (NFR-06). Dữ li�
 
 Mỗi sáng lúc 9:00 (15 phút), chủ dự án duyệt các Bug ở trạng thái Idea: xác nhận mức độ, gộp Bug trùng, chuyển sang To Do; đưa S1, S2 vào sprint đang chạy, để S3, S4 ở backlog. Gặp S1 thì báo ngay trong nhóm chat, không chờ đến sáng hôm sau.
 
-| Mô-đun, phần việc                                          | Epic                                       | Người nhận        |
-| ---------------------------------------------------------- | ------------------------------------------ | ----------------- |
-| `accounts`, `notifications`, `organizations`, phân quyền   | E2 (SCRUM-7), E9 (SCRUM-59)                | Duy Nguyễn Trường |
-| `quizzes`, `public-quizzes`, `reports` (điểm, leaderboard) | E3 (SCRUM-8), E7 (SCRUM-12)                | Hộp Nguyễn Văn    |
-| `classes`, `assignments`, seed, e2e                        | E4 (SCRUM-9), E5 (SCRUM-10), E8 (SCRUM-13) | thlam23           |
-| `live` (REST), staging                                     | E6 (SCRUM-11)                              | Bảo Nguyễn Quốc   |
-| Realtime (Socket.IO), frontend `apps/web`, chưa rõ mô-đun  | E6 (SCRUM-11), E1 (SCRUM-6)                | NamDinh           |
+| Mô-đun, phần việc                                           | Epic                        | Người nhận        |
+| ----------------------------------------------------------- | --------------------------- | ----------------- |
+| `accounts`, `notifications`, `organizations`, phân quyền    | E2 (SCRUM-7), E9 (SCRUM-59) | Duy Nguyễn Trường |
+| `quizzes`, `public-quizzes`, `reports` (điểm, leaderboard)  | E3 (SCRUM-8), E7 (SCRUM-12) | Hộp Nguyễn Văn    |
+| Realtime: gateway Socket.IO, hook `live.changed` ở frontend | E6 (SCRUM-11)               | Hộp Nguyễn Văn    |
+| `classes`, `assignments`, seed dữ liệu                      | E4 (SCRUM-9), E5 (SCRUM-10) | thlam23           |
+| `live` (REST)                                               | E6 (SCRUM-11)               | Bảo Nguyễn Quốc   |
+| Staging, kiểm thử nghiệm thu và e2e, tải, sao lưu           | E1 (SCRUM-6), E8 (SCRUM-13) | NamDinh           |
+| Frontend `apps/web` (trừ hook realtime), chưa rõ mô-đun     | E1 (SCRUM-6)                | NamDinh           |
 
 ## 5. Sửa lỗi
 
@@ -103,7 +105,7 @@ Khi đã bật smart commits (mục 7.2), commit có thể ghi bình luận th�
 
 ## 6. Kiểm chứng và đóng
 
-- Người báo lỗi (hoặc thlam23) kiểm lại theo đúng bước tái hiện, trên staging. Chưa có staging thì chạy Docker local từ `main`.
+- Người báo lỗi (hoặc NamDinh, người phụ trách kiểm thử) kiểm lại theo đúng bước tái hiện, trên staging. Chưa có staging thì chạy Docker local từ `main`.
 - Đạt: chuyển **Done**, bình luận "Đã kiểm trên <môi trường>, commit <sha>".
 - Không đạt: chuyển về **In Progress**, bình luận phần còn sai.
 - Lỗi tái phát sau khi đã Done: cùng nguyên nhân thì mở lại issue cũ; khác nguyên nhân thì tạo Bug mới và đặt Relates tới issue cũ.
