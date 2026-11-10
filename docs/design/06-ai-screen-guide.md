@@ -134,7 +134,7 @@ Làm tiếp theo quy trình "Thêm một màn hình mới" ở [`docs/design/REA
 
 ## 9. Kết quả dùng thử
 
-Gói hướng dẫn này đạt khi **hai thành viên khác nhau** dùng nó để sinh **cùng một yêu cầu màn hình**, và mỗi kết quả đạt §7 với **không quá 3 chỗ sửa tay**.
+Không bắt buộc: ngày 10/11/2026 chủ sản phẩm bỏ tiêu chí hai thành viên thử, gói hướng dẫn được coi là xong khi có `DESIGN.md` §10 và tài liệu này. Bảng dưới để ghi lần thử khi có, giúp phát hiện chỗ gói còn thiếu. Một kết quả tốt là đạt §7 với **không quá 3 chỗ sửa tay**.
 
 Cách thử:
 
