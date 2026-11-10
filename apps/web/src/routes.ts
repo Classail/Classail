@@ -38,6 +38,8 @@ export const P = {
   report: (id: string) => `/teacher/activities/${id}/report`, // T-09 (live_* hoặc asg_*)
   classes: '/teacher/classes', // T-11
   classDetail: (id: string) => `/teacher/classes/${id}`, // T-12
+  classLearner: (classId: string, accountId: string) =>
+    `/teacher/classes/${classId}/learners/${accountId}`, // T-13
 
   // Host live (T-05 → T-07 theo trạng thái phiên)
   host: (sid: string) => `/host/${sid}`,

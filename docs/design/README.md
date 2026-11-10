@@ -11,7 +11,7 @@ Tài liệu phục vụ việc tái cấu trúc toàn bộ design của Aquora c
 
 Frontend dựng từ canvas nằm ở [`apps/web`](../../apps/web/README.md) (dữ liệu mẫu, chưa có API). Thêm màn hình mới theo quy trình ở mục dưới.
 
-Skill `frontend-design` (Anthropic, Apache-2.0) đã được vendor vào `.claude/skills/frontend-design/` để Claude Code trong repo này tự dùng khi làm UI. Foundations (bản nháp v0.2, phong cách Chibi) nằm ở [`DESIGN.md`](../../DESIGN.md) gốc repo.
+Skill `frontend-design` (Anthropic, Apache-2.0) đã được vendor vào `.claude/skills/frontend-design/` để Claude Code trong repo này tự dùng khi làm UI. Foundations (v1.0, đã chốt 10/11/2026, phong cách Chibi) nằm ở [`DESIGN.md`](../../DESIGN.md) gốc repo.
 
 ## Thêm một màn hình mới
 
@@ -37,13 +37,11 @@ Skill `frontend-design` (Anthropic, Apache-2.0) đã được vendor vào `.clau
 4. **Thêm artboard lên canvas** (nhờ Claude Design) nếu màn hình dùng lâu dài hoặc đáng làm mẫu:
    - Mỗi trạng thái ở bước 1 một artboard, tên `<mã> <Tên> / <trạng thái>`; bản desktop của màn mobile thêm hậu tố "desktop".
    - Đặt vào page theo vai trò (`05`, bảng page) và hàng cùng nhóm; nối link từ nút chính nếu màn hình nằm trong một luồng.
-5. **Cập nhật số liệu** trong cùng PR, để mọi nơi ghi cùng một con số:
-   - `05`: tổng artboard và số màn hình ở dòng 11, số artboard của page trong bảng page, dòng của nhóm trong bảng "Màn hình và trạng thái đã có artboard".
-   - `DESIGN.md` dòng 3: số artboard và số màn hình.
-   - `02` §4: dòng "Tổng" cuối §4.4; `02` §10: số màn hình trong bảng phân công.
-   - Bảng tệp ở đầu trang này: số artboard của `05`.
+5. **Cập nhật số liệu** trong cùng PR. Có hai loại số, sửa đúng loại:
+   - **Số mã màn hình** (luôn đổi khi thêm mã): `02` §4 dòng "Tổng" cuối §4.4 (số màn hình, số mã); `02` §10 số màn hình của `apps/web` trong bảng phân công.
+   - **Số trên canvas** (chỉ đổi khi làm bước 4): `05` dòng 11 (tổng artboard, số màn hình có artboard), số artboard của page trong bảng page, dòng của nhóm trong bảng "Màn hình và trạng thái đã có artboard"; `DESIGN.md` dòng 3; bảng tệp ở đầu trang này.
 
-   Kiểm tra nhanh: `grep -rn "228\|43 màn\|47 mã" DESIGN.md docs/design` phải ra cùng một bộ số mới.
+   Không làm bước 4 thì ghi "chưa có artboard" ở dòng của mã trong `02` §4 và để nguyên số trên canvas. Kiểm tra nhanh: `grep -rn "228\|43 màn\|44 màn\|48 mã" DESIGN.md docs/design` (thay bằng bộ số hiện tại): số mã ở `02` khớp nhau, số canvas ở `05`, `DESIGN.md`, `README.md` khớp nhau.
 
 6. **Mở PR** theo `docs/git-workflow.md`: ảnh chụp 360px và 1280px, link artboard, mã BR/RB. Người review là chủ sản phẩm hoặc người phụ trách design, chấm theo định nghĩa hoàn thành ở `02` §9 và danh sách `06` §7.
 7. **Cần endpoint mới:** mở task API theo epic tương ứng và cập nhật hợp đồng (`libs/shared/contracts`, `docs/backend/rest-api.md`) trước khi nối API.
@@ -52,6 +50,6 @@ Skill `frontend-design` (Anthropic, Apache-2.0) đã được vendor vào `.clau
 
 Quy trình được coi là dùng được khi một người chưa làm design thêm thử một màn hình theo đúng các bước trên và tài liệu khớp số liệu sau PR. Ghi mỗi lần thử một dòng:
 
-| Ngày | Người thử | Màn hình thêm thử (mã, tên) | PR  | Bước bị vướng | Tài liệu khớp số liệu sau PR (có/không, chỗ lệch) | Sửa quy trình |
-| ---- | --------- | --------------------------- | --- | ------------- | ------------------------------------------------- | ------------- |
-|      |           |                             |     |               |                                                   |               |
+| Ngày       | Người thử                                          | Màn hình thêm thử (mã, tên)       | PR                                                   | Bước bị vướng                                                                                                                                                                                                                                                            | Tài liệu khớp số liệu sau PR (có/không, chỗ lệch)                                           | Sửa quy trình                                                                                                  |
+| ---------- | -------------------------------------------------- | --------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 10/11/2026 | Claude Code (agent AI, theo yêu cầu của chủ dự án) | T-13 Chi tiết người học trong lớp | Nhánh `docs/SCRUM-1-SCRUM-73-SCRUM-98-chot-tai-lieu` | Bước 5: quy trình bắt cập nhật số artboard và số màn hình ở mọi nơi, nhưng bỏ qua bước 4 (không thêm artboard) thì không rõ số nào đổi. Bước 3: typecheck của web cần `libs/shared/contracts/dist` mà target không khai báo, nên bản checkout mới (và CI) báo lỗi TS6305 | Có: `02` §4 và §10 lên 44 màn hình, 48 mã; số canvas (228 artboard, 43 màn hình) giữ nguyên | Bước 5 tách "số mã màn hình" và "số trên canvas"; typecheck của `@aquora/web` thêm `dependsOn: ["^typecheck"]` |

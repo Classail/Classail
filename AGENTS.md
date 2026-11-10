@@ -34,7 +34,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 
 ## Dự án
 
-- Nền tảng quiz: quiz trực tiếp bằng PIN và bài tự làm theo lớp. MVP hoàn thiện trong 09/11 đến 13/11/2026. Đặc tả nghiệp vụ: `docs/brd/IAP_BRD_MVP_v0.5.md` (mã BR, RB, AC, NFR); dẫn mã này khi giải thích quyết định.
+- Nền tảng quiz: quiz trực tiếp bằng PIN và bài tự làm theo lớp. MVP hoàn thiện trong 09/11 đến 13/11/2026. Đặc tả nghiệp vụ: `docs/brd/IAP_BRD_MVP_v0.6.md` (mã BR, RB, AC, NFR); dẫn mã này khi giải thích quyết định.
 - Monorepo Nx, pnpm 10, Node 24:
   - `apps/web`: Next.js App Router, chỉ là lớp giao diện, hiện chạy bằng dữ liệu mẫu ở `apps/web/src/mock`. Thiết kế theo `DESIGN.md`.
   - `apps/api`: NestJS, REST tiền tố `/api/v1`, Swagger ở `/api/docs`. Hướng dẫn: `apps/api/README.md`.

@@ -4,7 +4,7 @@ Ngày dựng: 04/11/2026. Canvas Claude Design là nơi dựng design duy nhất
 
 Link canvas: https://claude.ai/artifact/4K2dvcH2knZaUCUCm4wo1J (riêng tư; chủ canvas chia sẻ qua menu Share để nhóm xem và comment).
 
-Đối chiếu: BRD v0.5 (`docs/brd/IAP_BRD_MVP_v0.5.md`), `DESIGN.md` v0.2, khung xương màn hình ở `02`. Khi canvas và `DESIGN.md` lệch nhau thì `DESIGN.md` thắng, sửa canvas theo.
+Đối chiếu: BRD v0.6 (`docs/brd/IAP_BRD_MVP_v0.6.md`), `DESIGN.md` v1.0 (đã chốt 10/11/2026), khung xương màn hình ở `02`. Khi canvas và `DESIGN.md` lệch nhau thì `DESIGN.md` thắng, sửa canvas theo.
 
 ## 1. Có gì trên canvas
 
@@ -81,9 +81,9 @@ Ngoài bảng trên:
 
 ## 6. Chưa làm và cần nhóm kiểm tra
 
-- Nhóm mở link, kiểm tra theo định nghĩa hoàn thành ở `02` §9, ghi comment ngay trên artboard.
-- Không làm bản tablet 768 (đã chốt, NFR-05 chỉ yêu cầu desktop từ 1024px cho giáo viên); từ 1100px trở xuống, thanh bên thu còn 208px, bảng thu lề ô và cuộn ngang trong thẻ thay vì cắt cột; đã kiểm tra mọi artboard co giãn ở 1024px. Ô nhập đáp án của T-02 vẫn cắt chữ ở đáp án dài (ô một dòng, cuộn khi sửa).
-- Dữ liệu mẫu giả định (INT2210 · Nhóm 2, Cây AVL, PIN 482 913); gắn seed của `apps/api` thì đổi copy.
+- Đã review và chốt ngày 10/11/2026 (`07-design-v2-review.md`): canvas không có comment; `DESIGN.md` lên v1.0. Comment mới thì ghi ngay trên artboard, xử lý theo quy trình ở `README.md`.
+- Không làm bản tablet 768 (đã chốt, NFR-05 chỉ yêu cầu desktop từ 1024px cho giáo viên); từ 1100px trở xuống, thanh bên thu còn 208px, bảng thu lề ô và cuộn ngang trong thẻ thay vì cắt cột; đã kiểm tra mọi artboard co giãn ở 1024px. Ô nhập đáp án của T-02 vẫn cắt chữ ở đáp án dài (ô một dòng, cuộn khi sửa); chủ sản phẩm chấp nhận cho MVP ngày 10/11/2026.
+- Dữ liệu mẫu giả định (INT2210 · Nhóm 2, Cây AVL, PIN 482 913) chưa khớp seed HCMUS (CSC10004 · Nhóm 2): đổi copy trên canvas ở SCRUM-101.
 - Giá và thanh toán Enterprise dùng dữ liệu mẫu (chủ dự án chốt 04/11/2026): thẻ gói ở A-01 ghi 2.400.000 đ / năm, tối đa 200 thành viên kèm chú thích là dữ liệu mẫu; chưa có bước thanh toán, tạo tổ chức xong là dùng ngay. BRD chưa có mô hình doanh thu nên khi chốt giá thì đổi copy.
 - Sửa design trên canvas này rồi cập nhật `DESIGN.md`.
 - Q10 đến Q13 đã đóng ở BRD v0.5: phong cách chibi và nhân vật tự vẽ được phép (CON-04); nhân vật chỉ trong phiên live; giáo viên ẩn được nhân vật trên màn chiếu; tự động chuyển câu áp dụng cho live mở và live lớp; giáo viên tự loại người tham gia.

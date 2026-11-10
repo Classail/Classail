@@ -5,6 +5,7 @@ Kịch bản cho buổi review canvas Design v2 và chốt `DESIGN.md` từ bả
 - Canvas: https://claude.ai/artifact/4K2dvcH2knZaUCUCm4wo1J (228 artboard, 5 page theo vai trò; xem [05-claude-design-v2.md](05-claude-design-v2.md)).
 - Tiêu chí hoàn thành: `DESIGN.md` v1.0 được chủ sản phẩm duyệt; mọi comment trên canvas đã xử lý hoặc có issue.
 - Căn cứ chấm: định nghĩa hoàn thành cho design ở [02-mvp-design-restructure.md](02-mvp-design-restructure.md) §9.
+- **Kết quả (10/11/2026):** chủ sản phẩm Đinh Hoàng Nam duyệt `DESIGN.md` v1.0 và giữ cả bốn quyết định ở mục 3. Canvas không có comment nào khi chốt. Hai chỗ lệch đã biết ở mục 4: một chuyển thành SCRUM-101, một chấp nhận cho MVP.
 
 ## 1. Trước buổi họp (nhóm tự làm)
 
@@ -35,40 +36,42 @@ Kịch bản cho buổi review canvas Design v2 và chốt `DESIGN.md` từ bả
 
 ## 3. Quyết định cần xác nhận
 
-| Quyết định                   | Hiện trạng                                                                           | Nguồn                    | Giữ / Sửa | Ghi chú |
-| ---------------------------- | ------------------------------------------------------------------------------------ | ------------------------ | --------- | ------- |
-| Hạn liên kết trong email     | Lời mời và kích hoạt 7 ngày (RB-32), xác minh email 24 giờ, đặt lại mật khẩu 30 phút | `05` §5, chốt 04/11/2026 |           |         |
-| Giá và thanh toán Enterprise | Thẻ gói ở A-01 dùng dữ liệu mẫu, có chú thích; chưa có bước thanh toán               | `05` §6, chốt 04/11/2026 |           |         |
-| Bản tablet cho giáo viên     | Không làm; giáo viên dùng máy tính từ 1024px (NFR-05, Q13)                           | `05` §6                  |           |         |
-| Nhân vật trên màn chiếu      | Giáo viên có công tắc ẩn nhân vật ở T-05 (RB-42, Q11)                                | `05` §5                  |           |         |
+| Quyết định                   | Hiện trạng                                                                           | Nguồn                    | Giữ / Sửa | Ghi chú                                |
+| ---------------------------- | ------------------------------------------------------------------------------------ | ------------------------ | --------- | -------------------------------------- |
+| Hạn liên kết trong email     | Lời mời và kích hoạt 7 ngày (RB-32), xác minh email 24 giờ, đặt lại mật khẩu 30 phút | `05` §5, chốt 04/11/2026 | Giữ       | Chốt 10/11/2026, ghi ở `DESIGN.md` §11 |
+| Giá và thanh toán Enterprise | Thẻ gói ở A-01 dùng dữ liệu mẫu, có chú thích; chưa có bước thanh toán               | `05` §6, chốt 04/11/2026 | Giữ       | Chốt 10/11/2026, ghi ở `DESIGN.md` §11 |
+| Bản tablet cho giáo viên     | Không làm; giáo viên dùng máy tính từ 1024px (NFR-05, Q13)                           | `05` §6                  | Giữ       | Chốt 10/11/2026, ghi ở `DESIGN.md` §11 |
+| Nhân vật trên màn chiếu      | Giáo viên có công tắc ẩn nhân vật ở T-05 (RB-42, Q11)                                | `05` §5                  | Giữ       | Chốt 10/11/2026, ghi ở `DESIGN.md` §11 |
 
 ## 4. Comment và chỗ lệch cần xử lý
 
 Đã biết trước buổi họp:
 
-| Artboard hoặc tệp | Vấn đề                                                                                            | Đề xuất                                                                                | Xử lý | Issue |
-| ----------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----- | ----- |
-| Nhiều artboard    | Dữ liệu mẫu trên canvas dùng mã môn INT2210, không phải HCMUS. Code đã đổi sang CSC10004 · Nhóm 2 | Đổi copy trên canvas sang CSC10004 · Nhóm 2 cho khớp seed và quy tắc dữ liệu mẫu HCMUS |       |       |
-| T-02              | Ô nhập đáp án một dòng, đáp án dài bị cắt (cuộn khi sửa)                                          | Chấp nhận cho MVP, hoặc đổi sang ô nhiều dòng                                          |       |       |
+| Artboard hoặc tệp | Vấn đề                                                                                            | Đề xuất                                                                                | Xử lý                                          | Issue     |
+| ----------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- | --------- |
+| Nhiều artboard    | Dữ liệu mẫu trên canvas dùng mã môn INT2210, không phải HCMUS. Code đã đổi sang CSC10004 · Nhóm 2 | Đổi copy trên canvas sang CSC10004 · Nhóm 2 cho khớp seed và quy tắc dữ liệu mẫu HCMUS | Issue                                          | SCRUM-101 |
+| T-02              | Ô nhập đáp án một dòng, đáp án dài bị cắt (cuộn khi sửa)                                          | Chấp nhận cho MVP, hoặc đổi sang ô nhiều dòng                                          | Không sửa: chấp nhận cho MVP (`DESIGN.md` §11) |           |
 
 Comment của nhóm (người tổng hợp điền):
 
-| Artboard | Comment | Người ghi | Xử lý (sửa / issue / không sửa) | Issue |
-| -------- | ------- | --------- | ------------------------------- | ----- |
-|          |         |           |                                 |       |
+| Artboard | Comment                                    | Người ghi | Xử lý (sửa / issue / không sửa) | Issue |
+| -------- | ------------------------------------------ | --------- | ------------------------------- | ----- |
+| Không có | Canvas chưa có comment nào ngày 10/11/2026 |           |                                 |       |
 
 ## 5. Chốt `DESIGN.md` v1.0
 
-Duyệt từng mục, đánh dấu khi chủ sản phẩm đồng ý:
+Duyệt từng mục, đánh dấu khi chủ sản phẩm đồng ý. Chủ sản phẩm duyệt cả sáu mục ngày 10/11/2026:
 
-- [ ] §1 Sản phẩm và không khí; §2 Màu theo vai trò (khớp `apps/web/src/styles/tokens.css`).
-- [ ] §3 Chữ; §3b Bộ component và icon (khớp `apps/web/src/ui`).
-- [ ] §4 Khoảng cách, bán kính, vùng chạm; §5 Bố cục theo bề mặt.
-- [ ] §6 Trạng thái là nội dung; §7 Chuyển động; §8 Giọng văn; §9 Nên / không nên.
-- [ ] §10 Hướng dẫn cho agent (trỏ tới quy trình thêm màn hình ở `docs/design/README.md`).
-- [ ] Các quyết định ở mục 3 đã được ghi vào phần tương ứng.
+- [x] §1 Sản phẩm và không khí; §2 Màu theo vai trò (khớp `apps/web/src/styles/tokens.css`).
+- [x] §3 Chữ; §3b Bộ component và icon (khớp `apps/web/src/ui`).
+- [x] §4 Khoảng cách, bán kính, vùng chạm; §5 Bố cục theo bề mặt.
+- [x] §6 Trạng thái là nội dung; §7 Chuyển động; §8 Giọng văn; §9 Nên / không nên.
+- [x] §10 Hướng dẫn cho agent (trỏ tới quy trình thêm màn hình ở `docs/design/README.md`).
+- [x] Các quyết định ở mục 3 đã được ghi vào phần tương ứng.
 
 ## 6. Sau buổi họp
+
+Đã làm ngày 10/11/2026: không có comment chốt "sửa ngay"; issue SCRUM-101 cho dữ liệu mẫu trên canvas; `DESIGN.md` lên v1.0; `05` §6 đã cập nhật.
 
 1. Sửa canvas theo các comment chốt "sửa ngay"; mở issue Jira cho các comment chốt "issue", ghi mã vào bảng mục 4.
 2. Đổi dòng trạng thái đầu `DESIGN.md` thành "**v1.0, đã chốt**" kèm ngày và người duyệt; cập nhật `05` §6 (việc nhóm cần kiểm tra) cho khớp.
