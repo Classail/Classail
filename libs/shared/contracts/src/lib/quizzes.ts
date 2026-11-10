@@ -1,6 +1,6 @@
 // Nhóm quiz (SCRUM-91) và quiz công khai (BR-GST-06, RB-45).
-import type { Id, IsoDate, QuestionForPlayer } from './http.js';
-import type { QuizStatus, QuizVisibility } from './statuses.js';
+import type { Id, IsoDate, QuestionForPlayer } from './http';
+import type { QuizStatus, QuizVisibility } from './statuses';
 
 export interface QuestionInput {
   text: string;

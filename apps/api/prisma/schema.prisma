@@ -3,9 +3,11 @@
 // Chuỗi kết nối cấu hình ở prisma.config.ts (CLI) và src/infrastructure/prisma/prisma.service.ts (lúc chạy).
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "cjs"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  // partialIndexes: unique có điều kiện, dùng cho PIN của phiên chưa kết thúc (RB-06).
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -323,7 +325,7 @@ model AttemptAnswer {
 
 // ---------- Live ----------
 
-/// DR-03. title, questions là bản chụp lúc tạo phiên (RB-04). PIN duy nhất giữa các phiên chưa kết thúc (kiểm tra ở service).
+/// DR-03. title, questions là bản chụp lúc tạo phiên (RB-04). PIN duy nhất giữa các phiên chưa kết thúc (RB-06): service kiểm tra trước, database chặn ghi đồng thời.
 model LiveSession {
   id                String          @id @default(uuid()) @db.Uuid
   ownerId           String          @map("owner_id") @db.Uuid
@@ -353,6 +355,8 @@ model LiveSession {
   classroom    Classroom?        @relation(fields: [classId], references: [id], onDelete: SetNull)
   participants LiveParticipant[]
 
+  // RB-06: hai phiên chưa ENDED không trùng PIN; phiên đã kết thúc được dùng lại PIN.
+  @@unique([pin], map: "live_sessions_active_pin_key", where: raw("status <> 'ENDED'"))
   @@index([pin, status])
   @@index([ownerId])
   @@map("live_sessions")

@@ -2,8 +2,8 @@
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Next.js options go here
-  // See: https://nextjs.org/docs/app/api-reference/config/next-config-js
+  // @aquora/contracts xuất mã TypeScript gốc (libs/shared/contracts), Next.js biên dịch cùng ứng dụng.
+  transpilePackages: ['@aquora/contracts'],
 };
 
 module.exports = nextConfig;

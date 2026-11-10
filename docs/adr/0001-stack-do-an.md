@@ -18,11 +18,11 @@ BRD để ngỏ stack (CON-03). Repo đã có khung NestJS (`apps/api`) và bả
 
 ## Đề xuất (cần chốt ở các task tương ứng)
 
-| Chủ đề                     | Đề xuất                                                                                                                                                                                                                | Task                        |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| Cơ sở dữ liệu và đăng nhập | Postgres và Auth của Supabase như backlog đang giả định; NestJS xác thực JWT Supabase bằng một Guard và tự kiểm tra quyền theo vai trò trong tổ chức. Chọn một ORM (Prisma, TypeORM hoặc Drizzle) khi thiết kế schema. | SCRUM-15, SCRUM-21          |
-| Realtime cho live          | **Đã chốt ở ADR-0003:** Socket.IO trong NestJS chỉ báo hiệu, máy khách gọi lại REST; timer tính theo mốc của máy chủ (NFR-09); SSE là phương án dự phòng.                                                              | SCRUM-94 (hợp đồng sự kiện) |
-| Hợp đồng API               | `@nestjs/swagger` sinh OpenAPI từ controller; kiểu dùng chung đặt ở `@aquora/contracts`; frontend import kiểu từ đó.                                                                                                   | SCRUM-89                    |
+| Chủ đề                     | Đề xuất                                                                                                                                                                                      | Task                        |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Cơ sở dữ liệu và đăng nhập | Postgres và Auth của Supabase như backlog đang giả định; NestJS xác thực JWT Supabase bằng một Guard và tự kiểm tra quyền theo vai trò trong tổ chức. **Đã chốt ở ADR-0002:** ORM là Prisma. | SCRUM-15, SCRUM-21          |
+| Realtime cho live          | **Đã chốt ở ADR-0003:** Socket.IO trong NestJS chỉ báo hiệu, máy khách gọi lại REST; timer tính theo mốc của máy chủ (NFR-09); SSE là phương án dự phòng.                                    | SCRUM-94 (hợp đồng sự kiện) |
+| Hợp đồng API               | `@nestjs/swagger` sinh OpenAPI từ controller; kiểu dùng chung đặt ở `@aquora/contracts`; frontend import kiểu từ đó.                                                                         | SCRUM-89                    |
 
 ## Mô-đun NestJS tương ứng với frontend
 

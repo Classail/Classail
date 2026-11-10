@@ -7,7 +7,51 @@ Tài liệu phục vụ việc tái cấu trúc toàn bộ design của Aquora c
 | [02-mvp-design-restructure.md](02-mvp-design-restructure.md) | Kế hoạch tái cấu trúc design: kiến trúc thông tin, bản đồ màn hình theo BRD, foundations, cấu trúc canvas, phân công.                                                        |
 | [05-claude-design-v2.md](05-claude-design-v2.md)             | Bản dựng Design v2 trên Claude Design (canvas, 228 artboard chia 5 page theo vai trò, có link luồng): vị trí, token, quy tắc, việc nhóm cần kiểm tra.                        |
 | [06-ai-screen-guide.md](06-ai-screen-guide.md)               | Hướng dẫn cho AI sinh màn hình mới vào `apps/web` đúng Design v2: ngữ cảnh cần đưa, prompt mẫu, khuôn một màn hình, chọn khung và thành phần, danh sách kiểm tra chống lệch. |
+| [07-design-v2-review.md](07-design-v2-review.md)             | Kịch bản buổi review và chốt Design v2 cùng `DESIGN.md` với chủ sản phẩm: chuẩn bị, việc cần xem, biên bản chốt.                                                             |
 
-Frontend dựng từ canvas nằm ở [`apps/web`](../../apps/web/README.md) (dữ liệu mẫu, chưa có API); quy trình thêm màn hình mới ở `02` §10 và `DESIGN.md` §10.
+Frontend dựng từ canvas nằm ở [`apps/web`](../../apps/web/README.md) (dữ liệu mẫu, chưa có API). Thêm màn hình mới theo quy trình ở mục dưới.
 
 Skill `frontend-design` (Anthropic, Apache-2.0) đã được vendor vào `.claude/skills/frontend-design/` để Claude Code trong repo này tự dùng khi làm UI. Foundations (bản nháp v0.2, phong cách Chibi) nằm ở [`DESIGN.md`](../../DESIGN.md) gốc repo.
+
+## Thêm một màn hình mới
+
+Áp dụng khi cần một màn hình chưa có trong bản đồ `02` §4. Mục tiêu: canvas, `DESIGN.md`, tài liệu và code khớp nhau. Mọi thay đổi design đi theo thứ tự: canvas → `DESIGN.md` → code.
+
+1. **Đặt mã màn hình.** Lấy số tiếp theo trong nhóm và thêm một dòng vào bảng của nhóm đó ở `02` §4: mã, tên, nội dung chính, căn cứ BR/RB, trạng thái bắt buộc (R rỗng, L đang tải, E lỗi, O mất kết nối, K đã khoá, D không có quyền).
+
+   | Tiền tố | Nhóm                              | Mục ở `02` |
+   | ------- | --------------------------------- | ---------- |
+   | `C`     | Dùng chung (vào, đăng nhập, lỗi)  | §4.1       |
+   | `N`     | Thông báo                         | §4.1       |
+   | `E`     | Email hệ thống                    | §4.1       |
+   | `T`     | Giáo viên                         | §4.2       |
+   | `S`     | Người học có tài khoản            | §4.3       |
+   | `A`     | Quản trị tổ chức                  | §4.3b      |
+   | `I`     | Lời mời, kích hoạt tài khoản      | §4.3b      |
+   | `G`     | Khách tham gia live (cả live lớp) | §4.4       |
+
+   Màn hình phải nằm trong phạm vi BRD §5.1. Tính năng ngoài phạm vi thì hỏi chủ sản phẩm trước.
+
+2. **Sinh màn hình bằng gói hướng dẫn AI** ([06-ai-screen-guide.md](06-ai-screen-guide.md)): đưa ngữ cảnh theo §1, dùng prompt mẫu ở §2, đăng ký route theo §6.
+3. **Tự kiểm tra:** đủ trạng thái theo `06` §5; đạt danh sách chống lệch ở `06` §7 ở 360px và 1280px (Teacher từ 1024px); `pnpm nx run-many -t typecheck lint build -p @aquora/web` qua.
+4. **Thêm artboard lên canvas** (nhờ Claude Design) nếu màn hình dùng lâu dài hoặc đáng làm mẫu:
+   - Mỗi trạng thái ở bước 1 một artboard, tên `<mã> <Tên> / <trạng thái>`; bản desktop của màn mobile thêm hậu tố "desktop".
+   - Đặt vào page theo vai trò (`05`, bảng page) và hàng cùng nhóm; nối link từ nút chính nếu màn hình nằm trong một luồng.
+5. **Cập nhật số liệu** trong cùng PR, để mọi nơi ghi cùng một con số:
+   - `05`: tổng artboard và số màn hình ở dòng 11, số artboard của page trong bảng page, dòng của nhóm trong bảng "Màn hình và trạng thái đã có artboard".
+   - `DESIGN.md` dòng 3: số artboard và số màn hình.
+   - `02` §4: dòng "Tổng" cuối §4.4; `02` §10: số màn hình trong bảng phân công.
+   - Bảng tệp ở đầu trang này: số artboard của `05`.
+
+   Kiểm tra nhanh: `grep -rn "228\|43 màn\|47 mã" DESIGN.md docs/design` phải ra cùng một bộ số mới.
+
+6. **Mở PR** theo `docs/git-workflow.md`: ảnh chụp 360px và 1280px, link artboard, mã BR/RB. Người review là chủ sản phẩm hoặc người phụ trách design, chấm theo định nghĩa hoàn thành ở `02` §9 và danh sách `06` §7.
+7. **Cần endpoint mới:** mở task API theo epic tương ứng và cập nhật hợp đồng (`libs/shared/contracts`, `docs/backend/rest-api.md`) trước khi nối API.
+
+### Lần thử quy trình
+
+Quy trình được coi là dùng được khi một người chưa làm design thêm thử một màn hình theo đúng các bước trên và tài liệu khớp số liệu sau PR. Ghi mỗi lần thử một dòng:
+
+| Ngày | Người thử | Màn hình thêm thử (mã, tên) | PR  | Bước bị vướng | Tài liệu khớp số liệu sau PR (có/không, chỗ lệch) | Sửa quy trình |
+| ---- | --------- | --------------------------- | --- | ------------- | ------------------------------------------------- | ------------- |
+|      |           |                             |     |               |                                                   |               |

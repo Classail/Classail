@@ -1,6 +1,6 @@
 // Nhóm tổ chức, thành viên, lời mời, kích hoạt (SCRUM-96).
-import type { Id, IsoDate } from './http.js';
-import type { MemberStatus, OrgRole } from './statuses.js';
+import type { Id, IsoDate } from './http';
+import type { MemberStatus, OrgRole } from './statuses';
 
 /** POST /organizations */
 export interface CreateOrganizationRequest {

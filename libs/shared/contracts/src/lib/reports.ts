@@ -1,12 +1,12 @@
 // Nhóm báo cáo (SCRUM-95). Điểm và hạng tính ở máy chủ (RB-17, RB-18, RB-28).
-import type { Id, IsoDate } from './http.js';
+import type { Id, IsoDate } from './http';
 import type {
   AssignmentStatus,
   CompletionStatus,
   LiveAdvanceMode,
   LiveSessionStatus,
-} from './statuses.js';
-import type { AvatarInput } from './live.js';
+} from './statuses';
+import type { AvatarInput } from './live';
 
 export const ACTIVITY_TYPES = ['LIVE', 'ASSIGNMENT'] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];

@@ -128,7 +128,23 @@ Mỗi màn hình có dữ liệu máy chủ có đủ: **rỗng** (lời mời h
 
 ## 8. Sau khi có màn hình mới
 
-1. Chụp màn hình ở 360px và 1280px đính vào PR; người phụ trách frontend review theo §7.
-2. Thêm mã màn hình vào bản đồ `docs/design/02` §4.
-3. Nếu màn hình đáng giữ làm mẫu: thêm artboard lên canvas (nhờ Claude Design), cập nhật số artboard ở `DESIGN.md` và `docs/design/05`.
-4. Nếu cần endpoint mới ở NestJS: mở task API theo epic tương ứng và cập nhật hợp đồng API (xem `docs/adr/0001-stack-do-an.md`).
+Làm tiếp theo quy trình "Thêm một màn hình mới" ở [`docs/design/README.md`](README.md): thêm artboard lên canvas, cập nhật số liệu ở `DESIGN.md`, `02` và `05`, mở PR có ảnh 360px và 1280px để chủ sản phẩm hoặc người phụ trách design review theo §7.
+
+## 9. Kết quả dùng thử
+
+Gói hướng dẫn này đạt khi **hai thành viên khác nhau** dùng nó để sinh **cùng một yêu cầu màn hình**, và mỗi kết quả đạt §7 với **không quá 3 chỗ sửa tay**.
+
+Cách thử:
+
+1. Chủ dự án chọn một màn hình chưa có trong `02` §4 nhưng nằm trong BRD §5.1, viết yêu cầu một đoạn (mục đích, dữ liệu, trạng thái cần có) và gửi giống hệt cho hai người.
+2. Mỗi người làm riêng trên nhánh của mình: đưa ngữ cảnh theo §1, dùng prompt §2, không xem kết quả của người kia.
+3. Đếm **chỗ sửa tay**: mỗi lần tự sửa code AI sinh ra để đạt một mục của §7 tính là một chỗ (đổi thành phần, sửa thuật ngữ, thêm trạng thái thiếu, bỏ màu cứng…). Lần nhờ AI sửa tiếp bằng prompt không tính.
+4. Người review chấm từng mục §7 trên bản cuối, chụp 360px và 1280px.
+5. Mục nào hay bị sửa tay thì bổ sung vào §1, §2 hoặc §7, rồi ghi ở cột cuối.
+
+Yêu cầu màn hình dùng để thử: _(chủ dự án điền trước khi gửi)_
+
+| Ngày | Người thử | Công cụ AI | Số lần nhờ AI sửa | Chỗ sửa tay (số, liệt kê) | Mục §7 chưa đạt | PR hoặc nhánh | Đạt (≤ 3 chỗ, đủ §7) | Đã bổ sung vào gói |
+| ---- | --------- | ---------- | ----------------- | ------------------------- | --------------- | ------------- | -------------------- | ------------------ |
+|      |           |            |                   |                           |                 |               |                      |                    |
+|      |           |            |                   |                           |                 |               |                      |                    |

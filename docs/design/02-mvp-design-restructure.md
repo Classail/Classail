@@ -208,20 +208,14 @@ Một màn hình được coi là xong khi:
 
 Chủ dự án chốt ngày 06/11/2026: **một người dựng toàn bộ frontend** (`apps/web`), các thành viên khác làm backend. Design (canvas, `DESIGN.md`, `apps/web/src/ui`) chỉ còn là **mẫu chuẩn**: khi phát sinh màn hình mới, thành viên tự dùng AI tạo ra mà không lệch giao diện. Backlog Jira vì thế không còn task frontend; việc API đi theo epic năng lực E1–E9 và mỗi epic bắt đầu bằng một task hợp đồng API (SCRUM-89 đến SCRUM-96), để frontend dựng song song bằng dữ liệu mẫu.
 
-| Việc                                                              | Ai làm                            | Ở đâu                                                                                                                            |
-| ----------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Dựng toàn bộ màn hình theo canvas, dữ liệu mẫu trước, nối API sau | Chủ dự án (một người)             | `apps/web`: 43 màn hình và 4 email với dữ liệu mẫu trong `apps/web/src/mock` (xem README của app)                                |
-| API theo epic, bắt đầu bằng hợp đồng API                          | Thành viên backend                | Jira epic E1–E9; hợp đồng ở task SCRUM-89 đến SCRUM-96                                                                           |
-| Màn hình phát sinh                                                | Người cần màn hình đó             | Dùng AI theo quy trình bên dưới; hướng dẫn cho AI ở `docs/design/06-ai-screen-guide.md`, `DESIGN.md` §10 và `apps/web/README.md` |
-| Chốt design và bộ hướng dẫn cho AI                                | Chủ dự án, người phụ trách design | Epic E10 trên Jira                                                                                                               |
+| Việc                                                              | Ai làm                            | Ở đâu                                                                                                                                             |
+| ----------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dựng toàn bộ màn hình theo canvas, dữ liệu mẫu trước, nối API sau | Chủ dự án (một người)             | `apps/web`: 43 màn hình và 4 email với dữ liệu mẫu trong `apps/web/src/mock` (xem README của app)                                                 |
+| API theo epic, bắt đầu bằng hợp đồng API                          | Thành viên backend                | Jira epic E1–E9; hợp đồng ở task SCRUM-89 đến SCRUM-96                                                                                            |
+| Màn hình phát sinh                                                | Người cần màn hình đó             | Dùng AI theo quy trình ở `docs/design/README.md`; hướng dẫn cho AI ở `docs/design/06-ai-screen-guide.md`, `DESIGN.md` §10 và `apps/web/README.md` |
+| Chốt design và bộ hướng dẫn cho AI                                | Chủ dự án, người phụ trách design | Epic E10 trên Jira                                                                                                                                |
 
-Quy trình thêm một màn hình mới:
-
-1. Đặt mã màn hình mới vào bản đồ §4 (nhóm Chung, Giáo viên, Người học, Khách, Tổ chức) kèm căn cứ BR/RB.
-2. Nhờ AI sinh màn hình: đưa `DESIGN.md`, `apps/web/README.md` và một màn hình tương tự làm mẫu. AI dùng `ui/` và `shells/` có sẵn, thêm đường dẫn vào `routes.ts`, đặt màn hình ở `screens/<nhóm>/` và gắn route bằng `page.tsx` trong `src/app/`.
-3. Đủ trạng thái theo §5 (rỗng, đang tải, lỗi, và mất kết nối, đã khoá, không có quyền nếu áp dụng); kiểm tra ở 360px và 1280px; không thêm tính năng ngoài BRD §5.1.
-4. Nếu màn hình đáng giữ làm mẫu: thêm artboard lên canvas, cập nhật bản đồ §4, `DESIGN.md` và số artboard ở `05`.
-5. Review theo §9 trước khi gộp.
+Quy trình thêm một màn hình mới (đặt mã, sinh bằng AI, thêm artboard, cập nhật số liệu, review) nằm ở mục "Thêm một màn hình mới" của `docs/design/README.md`.
 
 ## 11. Ngoài phạm vi design MVP
 

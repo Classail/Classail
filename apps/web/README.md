@@ -60,8 +60,9 @@ Vai trò chỉ có nghĩa trong một tổ chức, nên sau khi đăng nhập (k
 - Dùng token qua biến CSS (`var(--ink)`, `var(--c-primary)`, …) hoặc lớp Tailwind đã ánh xạ (`text-ink`, `bg-c-primary`). Không viết hex. Màu vai trò đổi bằng class `role-*` ở khung.
 - Mỗi màn có dữ liệu máy chủ phải có đủ rỗng, đang tải, lỗi (và mất kết nối, đã khoá, không có quyền nếu áp dụng). Dùng `useMockQuery` (`mock/demo.ts`) và `ErrorState`/`EmptyState`/`Skel*`; bảng **Demo** ở góc phải dưới ép được các trạng thái này.
 - Copy tiếng Việt theo `DESIGN.md` §8; mã BRD không hiện trong giao diện.
+- Kiểu request/response, mã lỗi và hằng số dùng chung với backend import từ `@aquora/contracts` (`libs/shared/contracts`), không định nghĩa lại. Ví dụ: `mock/scoring.ts` lấy `POINTS_PER_CORRECT`. Khi nối API thật, kiểu trả về của các hàm trong `mock/store.ts` chuyển dần sang kiểu ở contracts.
 - Dữ liệu mẫu nằm ở localStorage nên `components/Providers.tsx` chỉ dựng giao diện sau khi trình duyệt đã gắn (tránh lệch SSR). Khi có API thật: thay thân các hàm trong `mock/store.ts` bằng lời gọi `fetch` tới NestJS (giữ nguyên tên và kiểu trả về), bỏ cổng này, gỡ `DemoDock`, rồi có thể chuyển các trang đọc dữ liệu sang Server Components.
 
 ## Thêm màn hình mới (cho thành viên dùng AI)
 
-Xem `docs/design/06-ai-screen-guide.md` (prompt mẫu, khuôn màn hình, danh sách kiểm tra) và `DESIGN.md` §10.
+Làm theo quy trình "Thêm một màn hình mới" ở `docs/design/README.md` (đặt mã, sinh bằng AI, thêm artboard, cập nhật số liệu, review). Hướng dẫn cho AI: `docs/design/06-ai-screen-guide.md` (prompt mẫu, khuôn màn hình, danh sách kiểm tra) và `DESIGN.md` §10.
