@@ -4,6 +4,7 @@
 - Thành viên **không làm mục 2 và không cần chạy mục 5** lần đầu: chỉ làm mục 3–4. Project URL và publishable key có sẵn trong `.vscode/settings.json` (biến `supabaseUrl`, `publishableKey`); `DATABASE_URL`, `DIRECT_URL` và `SUPABASE_SECRET_KEY` xin chủ dự án qua trình quản lý mật khẩu của nhóm.
 - Database dùng chung cả nhóm: lệnh ghi dữ liệu, `db-seed` hay migration mới ảnh hưởng mọi người.
 - Cách viết code backend sau khi nối: `apps/api/README.md`.
+- Ba database dev, staging, production dùng vào việc gì và ai được ghi: [databases.md](databases.md).
 
 ## 1. Supabase dùng vào việc gì
 
@@ -17,7 +18,7 @@ Frontend **không** đọc ghi bảng qua Supabase. Mọi dữ liệu nghiệp v
 
 ## 2. Tạo dự án (đã làm, giữ để tham khảo)
 
-Dự án dev hiện tại do chủ dự án tạo. Các bước cấu hình Auth dưới đây (3 đến 6) cần làm xong trước khi frontend nối Supabase Auth; khi làm thì đánh dấu lại ở đây.
+Dự án dev hiện tại do chủ dự án tạo: thực tế là một dự án Supabase có sẵn được dùng lại, ở vùng eu-west-1 thay vì Singapore như bước 2 (staging và production đặt ở Singapore, xem [databases.md](databases.md)). Các bước cấu hình Auth dưới đây (3 đến 6) cần làm xong trước khi frontend nối Supabase Auth; khi làm thì đánh dấu lại ở đây.
 
 1. Vào https://supabase.com/dashboard, tạo organization cho nhóm, mời thành viên ở **Organization → Team**.
 2. **New project:** tên `aquora-dev`, region **Southeast Asia (Singapore)** cho gần Việt Nam, đặt **Database password** đủ mạnh và lưu vào trình quản lý mật khẩu của nhóm (không gửi qua chat công khai).
@@ -165,4 +166,4 @@ npx supabase@latest start
 
 - Secret key và mật khẩu database chỉ nằm trong `apps/api/.env` trên máy mình và trình quản lý mật khẩu của nhóm. Lỡ đưa lên Git hay chat thì báo chủ dự án để tạo khoá mới ngay (**Project Settings → API Keys**, **Database → Reset password**).
 - Không dán chuỗi kết nối hay khoá vào issue Jira, PR hay ảnh chụp màn hình.
-- Mỗi môi trường (dev, staging) một dự án Supabase riêng; không thử nghiệm trên database của pilot.
+- Mỗi môi trường (dev, staging, production) một dự án Supabase riêng; không thử nghiệm trên database của pilot ([databases.md](databases.md)).
