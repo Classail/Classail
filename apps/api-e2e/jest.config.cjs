@@ -15,6 +15,9 @@ module.exports = {
   globalTeardown: '<rootDir>/src/support/global-teardown.ts',
   setupFiles: ['<rootDir>/src/support/test-setup.ts'],
   testEnvironment: 'node',
+  // Các bộ test dùng chung một database và đổi trạng thái (gửi lại lời mời, chuyển câu): chạy lần lượt.
+  maxWorkers: 1,
+  testTimeout: 30000,
   transform: {
     '^.+\\.[tj]s$': ['@swc/jest', swcJestConfig],
   },

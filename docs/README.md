@@ -10,7 +10,8 @@ Toàn bộ tài liệu được build thành site tại **https://namdin05.githu
 - `patterns/` — Design pattern và quy ước code.
 - `adr/` — Architecture Decision Records: mỗi quyết định kỹ thuật có đánh đổi quan trọng ghi một file `NNNN-tieu-de.md`. Hiện có `0001-stack-do-an.md` (NestJS làm framework chính, Next.js, Nx), `0002-kien-truc-backend.md` (kiến trúc NestJS, Next.js và design pattern), `0003-realtime-live.md` (Socket.IO chỉ báo hiệu, REST trả dữ liệu) và `0004-docs-site-github-pages.md` (site tài liệu Astro Starlight trên GitHub Pages), đều đã chốt.
 - `design/` — Kế hoạch tái cấu trúc design cho MVP, bản dựng Design v2 trên canvas Claude Design, cách frontend `apps/web` dựng từ canvas và hướng dẫn AI sinh màn hình mới, quy trình thêm màn hình mới, kịch bản review Design v2. Foundations: `DESIGN.md` ở gốc repo.
-- `testing/` — Kiểm thử với người dùng và nghiệm thu: kịch bản buổi thử với giáo viên và người học, cách tính KPI-04 đến KPI-06.
+- `testing/` — Kiểm thử và nghiệm thu: bộ e2e của API chạy trong CI và bảng đối chiếu AC (`e2e.md`), biên bản thủ công mất mạng và lệch đồng hồ (`network-and-clock.md`), kịch bản buổi thử với giáo viên và người học, cách tính KPI-04 đến KPI-06 (`user-trial.md`).
+- `operations/` — Vận hành staging và pilot: sổ tay vận hành (`runbook.md`), chính sách dữ liệu cho pilot (`data-policy.md`, bản nháp chờ duyệt).
 - `git-workflow.md` — Quy ước nhánh, commit, PR (người và AI agent); `github-setup.md` — cấu hình GitHub để chỉ owner merge vào `main`.
 - `bug-workflow.md` — Quy trình xử lý lỗi: phát hiện, ghi Bug trên Jira, phân loại, sửa theo nhánh và PR có key, kiểm chứng; cách nối Jira với GitHub (GitHub for Jira, rule tự động, CI báo Bug khi `main` đỏ).
 - `docker.md` — Chạy dự án bằng Docker Compose (môi trường chung cho cả nhóm), Dev Container cho VS Code, cách dọn và xử lý lỗi.

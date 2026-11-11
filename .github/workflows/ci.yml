@@ -13,6 +13,21 @@ permissions:
 jobs:
   main:
     runs-on: ubuntu-latest
+    # Postgres tạm cho e2e (docs/testing/e2e.md): migrate, seed, fixtures rồi bỏ khi job xong. Không dùng Supabase.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          # Chỉ nhận kết nối trong job, không cần mật khẩu.
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: aquora_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v5
         with:
@@ -35,7 +50,23 @@ jobs:
       - run: pnpm nx format:check
       # Khoá cấu trúc apps/api/src (ADR-0002 mục 5): thêm hay xoá tệp mà không sửa structure.json thì lỗi.
       - run: pnpm nx run api:check-structure
-      - run: pnpm nx affected -t lint test build typecheck e2e
+      - run: pnpm nx affected -t lint test build typecheck
+
+      # e2e chỉ chạy khi api hoặc api-e2e bị ảnh hưởng. API đăng nhập bằng X-Dev-Account-Id trên database tạm.
+      - name: e2e
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5432/aquora_e2e
+          DIRECT_URL: postgresql://postgres@localhost:5432/aquora_e2e
+          AUTH_DEV_BYPASS: 'true'
+        run: |
+          if pnpm nx show projects --affected -t e2e | grep -q api-e2e; then
+            pnpm nx run api:db-generate
+            pnpm nx run api:db-migrate
+            pnpm nx run api:db-seed
+            pnpm nx affected -t e2e
+          else
+            echo "Không có dự án e2e bị ảnh hưởng."
+          fi
 
   # main đỏ: gọi rule "CI main đỏ → tạo Bug" của Jira Automation (docs/bug-workflow.md mục 7.3, 7.4).
   # Chưa có secret thì bỏ qua, không làm CI đỏ thêm.
