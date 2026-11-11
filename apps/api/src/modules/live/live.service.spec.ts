@@ -955,6 +955,36 @@ describe('LiveService', () => {
   });
 
   describe('kick', () => {
+    it('từ chối chủ phòng khác (RB-19)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      await expect(
+        service.kick(OTHER, session().id, participantRow().id),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+    it.each(['RUNNING', 'ENDED'] as const)(
+      'kiểm lại trạng thái %s khi bắt đầu/kết thúc xen vào lúc loại người (RB-41)',
+      async (status) => {
+        const { service, repo, events } = await setup();
+        repo.findSessionById
+          .mockResolvedValueOnce(session())
+          .mockResolvedValue(session({ status }));
+        Object.assign(repo, {
+          findParticipant: jest.fn().mockResolvedValue(participantRow()),
+          kickParticipant: jest
+            .fn()
+            .mockRejectedValue(new Error('LIVE_KICK_CLOSED')),
+        });
+        await expect(
+          service.kick(HA, session().id, participantRow().id),
+        ).rejects.toMatchObject({
+          code: status === 'RUNNING' ? 'LIVE_ALREADY_STARTED' : 'LIVE_ENDED',
+        });
+        expect(events.emit).not.toHaveBeenCalled();
+      },
+    );
+
     it.each(['RUNNING', 'ENDED'] as const)(
       'không loại người khi phiên %s (RB-41)',
       async (status) => {
@@ -1024,6 +1054,27 @@ describe('LiveService', () => {
   });
 
   describe('join', () => {
+    it('sinh lại tên khi tên vừa bị người khác dùng (RB-40)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      const listNames = jest
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(['Minh Anh']);
+      const addParticipant = jest
+        .fn()
+        .mockRejectedValueOnce({ code: 'P2002' })
+        .mockImplementation(async (data) => participantRow(data));
+      Object.assign(repo, { listNames, addParticipant });
+      const result = await service.join(undefined, session().id, {
+        name: 'Minh Anh',
+      });
+      expect(result.participant.name).toBe('Minh Anh (2)');
+      expect(addParticipant).toHaveBeenCalledTimes(2);
+      expect(addParticipant.mock.calls[0][0].name).toBe('Minh Anh');
+      expect(addParticipant.mock.calls[1][0].name).toBe('Minh Anh (2)');
+    });
+
     it('gán nhân vật ngẫu nhiên khi không chọn và không lưu vào hồ sơ (RB-35, RB-36)', async () => {
       const { service, repo } = await setup();
       repo.findSessionById.mockResolvedValue(session());

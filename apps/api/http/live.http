@@ -180,3 +180,73 @@ Authorization: Bearer {{hostToken}}
 ### Host loại người tham gia khi phòng còn CHỜ (204; RB-41). Thử ở phiên mới: sau khi bắt đầu thì không loại được
 DELETE {{baseUrl}}/live-sessions/{{sessionId}}/participants/{{participantId}}
 Authorization: Bearer {{hostToken}}
+
+### SCRUM-84: tạo phòng riêng để kiểm tra sảnh, không ảnh hưởng phiên kiểm tra điều khiển
+# @name createLobbyCheck
+POST {{baseUrl}}/live-sessions
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{
+  "quizId": "{{quizId}}",
+  "kind": "OPEN",
+  "advanceMode": "TEACHER",
+  "questionDuration": 30
+}
+
+### Sảnh rỗng: mong đợi 409 LIVE_NO_PARTICIPANTS (RB-08)
+POST {{baseUrl}}/live-sessions/{{createLobbyCheck.response.body.$.id}}/start
+Authorization: Bearer {{hostToken}}
+
+### Tên toàn khoảng trắng: mong đợi 400 NAME_INVALID (RB-40)
+POST {{baseUrl}}/live-sessions/{{createLobbyCheck.response.body.$.id}}/participants
+Content-Type: application/json
+
+{ "name": "   " }
+
+### Tên 17 ký tự: mong đợi 400 VALIDATION_FAILED (DTO)
+POST {{baseUrl}}/live-sessions/{{createLobbyCheck.response.body.$.id}}/participants
+Content-Type: application/json
+
+{ "name": "12345678901234567" }
+
+### Vào sảnh với tên được trim (RB-40)
+# @name joinLobbyCheck
+POST {{baseUrl}}/live-sessions/{{createLobbyCheck.response.body.$.id}}/participants
+Content-Type: application/json
+
+{ "name": "  Minh Anh  " }
+
+### Người khác trùng tên: mong đợi Minh Anh (2), id khác người trước
+# @name joinLobbyDuplicate
+POST {{baseUrl}}/live-sessions/{{createLobbyCheck.response.body.$.id}}/participants
+Content-Type: application/json
+
+{ "name": "Minh Anh" }
+
+### Loại người đầu khi CHỜ: 204; chạy lại vẫn 204 (RB-41)
+DELETE {{baseUrl}}/live-sessions/{{createLobbyCheck.response.body.$.id}}/participants/{{joinLobbyCheck.response.body.$.participant.id}}
+Authorization: Bearer {{hostToken}}
+
+### Người bị loại vẫn đọc được trạng thái kicked = true
+GET {{baseUrl}}/live-sessions/{{createLobbyCheck.response.body.$.id}}/participants/me
+X-Participant-Token: {{joinLobbyCheck.response.body.$.participantToken}}
+
+### Người bị loại vào lại bằng tên khác: tạo danh tính và token mới
+POST {{baseUrl}}/live-sessions/{{createLobbyCheck.response.body.$.id}}/participants
+Content-Type: application/json
+
+{ "name": "Minh An" }
+
+### Bắt đầu phiên kiểm tra sảnh
+POST {{baseUrl}}/live-sessions/{{createLobbyCheck.response.body.$.id}}/start
+Authorization: Bearer {{hostToken}}
+
+### Đã bắt đầu thì không loại được: mong đợi 409 LIVE_ALREADY_STARTED
+DELETE {{baseUrl}}/live-sessions/{{createLobbyCheck.response.body.$.id}}/participants/{{joinLobbyDuplicate.response.body.$.participant.id}}
+Authorization: Bearer {{hostToken}}
+
+
+### Kết thúc phiên kiểm tra sảnh
+POST {{baseUrl}}/live-sessions/{{createLobbyCheck.response.body.$.id}}/end
+Authorization: Bearer {{hostToken}}
