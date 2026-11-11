@@ -1,6 +1,7 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { requireOwner } from '../../common/access/org-access';
+import { AppError } from '../../common/errors/app-error';
 import type {
   Assignment,
   LiveParticipant,
@@ -33,9 +34,9 @@ export class ReportsPolicy {
    * WAITING hoặc RUNNING thì LIVE_NOT_ENDED; không lộ điểm hay đúng/sai khi phiên còn chạy (RB-39).
    */
   assertLiveEnded(session: Pick<LiveSession, 'id' | 'status'>): void {
-    throw new NotImplementedException(
-      `TODO(SCRUM-95): chặn xem kết quả phiên ${session.id} khi status ${session.status} khác ENDED`,
-    );
+    if (session.status !== 'ENDED') {
+      throw new AppError('LIVE_NOT_ENDED', 'Phiên trực tiếp chưa kết thúc.');
+    }
   }
 
   /**
@@ -57,8 +58,36 @@ export class ReportsPolicy {
     user: AuthUser | undefined,
     tokenHash: string | undefined,
   ): LeaderboardViewer {
-    throw new NotImplementedException(
-      `TODO(SCRUM-95): xác định người xem bảng xếp hạng phiên của ${session.ownerId} (${session.participants.length} người tham gia) cho ${user?.id ?? 'khách'}, ${tokenHash ? 'có' : 'không có'} token`,
+    if (user && user.id === session.ownerId) {
+      return { role: 'HOST' };
+    }
+    let participant: (typeof session.participants)[number] | undefined;
+    if (tokenHash) {
+      participant = session.participants.find((p) => p.tokenHash === tokenHash);
+    } else if (user) {
+      participant =
+        session.participants.find(
+          (p) => p.accountId === user.id && p.kickedAt === null,
+        ) ?? session.participants.find((p) => p.accountId === user.id);
+    }
+    if (participant) {
+      if (participant.kickedAt !== null) {
+        throw new AppError(
+          'PARTICIPANT_KICKED',
+          'Người tham gia đã bị mời ra khỏi phòng.',
+        );
+      }
+      return { role: 'PARTICIPANT', participantId: participant.id };
+    }
+    if (!user && !tokenHash) {
+      throw new AppError(
+        'UNAUTHENTICATED',
+        'Cần đăng nhập hoặc gửi X-Participant-Token.',
+      );
+    }
+    throw new AppError(
+      'PARTICIPANT_NOT_FOUND',
+      'Không tìm thấy người tham gia trong phiên này.',
     );
   }
 
@@ -71,9 +100,13 @@ export class ReportsPolicy {
     viewer: LeaderboardViewer,
     ranked: T[],
   ): { rows: T[]; me: T | null } {
-    throw new NotImplementedException(
-      `TODO(SCRUM-95): cắt bảng ${ranked.length} dòng cho người xem ${viewer.role} (top ${LEADERBOARD_TOP_N} và hạng mình)`,
-    );
+    if (viewer.role === 'HOST') {
+      return { rows: ranked, me: null };
+    }
+    const rows = ranked.slice(0, LEADERBOARD_TOP_N);
+    const me =
+      ranked.find((r) => r.participantId === viewer.participantId) ?? null;
+    return { rows, me };
   }
 
   /**
@@ -83,8 +116,6 @@ export class ReportsPolicy {
   isAssignmentResultPublished(
     assignment: Pick<Assignment, 'id' | 'status'>,
   ): boolean {
-    throw new NotImplementedException(
-      `TODO(SCRUM-95): kết quả bài giao ${assignment.id} chỉ công bố khi status ${assignment.status} là CLOSED`,
-    );
+    return assignment.status === 'CLOSED';
   }
 }
