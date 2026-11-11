@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Baloo_2 } from 'next/font/google';
+import localFont from 'next/font/local';
 import { Providers } from '@/components/Providers';
 import '@/styles/globals.css';
 
 // Baloo 2 là họ chữ duy nhất, có đủ dấu tiếng Việt (DESIGN.md §3).
-const baloo = Baloo_2({
-  subsets: ['vietnamese', 'latin'],
-  weight: ['500', '600', '700', '800'],
+// Đóng gói font để build CI không cần tải tài nguyên Google Fonts.
+const baloo = localFont({
+  src: './fonts/Baloo2-Variable.ttf',
+  weight: '400 800',
   variable: '--font-baloo',
   display: 'swap',
 });
