@@ -1,16 +1,23 @@
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
+import type { ClassMember } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { ClassesPolicy } from './classes.policy';
 import {
   CLASSES_REPOSITORY,
   type ClassesRepository,
   type ClassroomWithStats,
+  type MyClassItem,
 } from './classes.repository';
-import { ClassesService } from './classes.service';
+import {
+  CLASS_CODE_ALPHABET,
+  CLASS_CODE_LENGTH,
+  ClassesService,
+  newClassCode,
+} from './classes.service';
 
 // Mẫu unit test cho service: repository là đối tượng giả (jest.fn), không cần database.
-// Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong.
+// Viết test cho từng quy tắc trước khi viết thân hàm; các test bỏ trống đã được hoàn tất.
 
 const HCMUS = '55555555-5555-4555-8555-555555555555';
 const HA: AuthUser = {
@@ -28,6 +35,30 @@ const GV_KHAC: AuthUser = {
 };
 const NOW = new Date('2026-11-07T08:00:00.000Z');
 
+const NH: AuthUser = {
+  ...HA,
+  id: '33333333-3333-4333-8333-333333333333',
+  email: 'minh.tran@hcmus.edu.vn',
+  name: 'Trần Minh',
+  memberships: [{ orgId: HCMUS, role: 'LEARNER' }],
+};
+const NH_ORG_KHAC: AuthUser = {
+  ...NH,
+  activeOrgId: '77777777-7777-4777-8777-777777777777',
+  memberships: [
+    {
+      orgId: '77777777-7777-4777-8777-777777777777',
+      role: 'LEARNER',
+    },
+  ],
+};
+const ADMIN: AuthUser = {
+  ...HA,
+  id: '44444444-4444-4444-8444-444444444444',
+  email: 'admin@hcmus.edu.vn',
+  memberships: [{ orgId: HCMUS, role: 'ADMIN' }],
+};
+
 const classroom = (
   patch: Partial<ClassroomWithStats> = {},
 ): ClassroomWithStats => ({
@@ -43,19 +74,50 @@ const classroom = (
   ...patch,
 });
 
+const classMember = (patch: Partial<ClassMember> = {}): ClassMember => ({
+  classId: classroom().id,
+  accountId: NH.id,
+  joinedAt: NOW,
+  removedAt: null,
+  ...patch,
+});
+
+const myClass = (patch: Partial<MyClassItem> = {}): MyClassItem => ({
+  ...classMember(),
+  classroom: {
+    ...classroom(),
+    owner: { name: HA.name },
+    org: { name: 'Trường ĐH Khoa học Tự nhiên, ĐHQG-HCM' },
+  },
+  ...patch,
+});
+
 async function setup() {
-  const repo: jest.Mocked<Pick<ClassesRepository, 'findById'>> = {
+  const repo: jest.Mocked<ClassesRepository> = {
+    listByOwner: jest.fn(),
     findById: jest.fn(),
+    findByCode: jest.fn(),
+    codeExists: jest.fn(),
+    create: jest.fn(),
+    rename: jest.fn(),
+    archive: jest.fn(),
+    setCode: jest.fn(),
+    listMembers: jest.fn(),
+    findMember: jest.fn(),
+    upsertMember: jest.fn(),
+    markMemberRemoved: jest.fn(),
+    listByMember: jest.fn(),
   };
+  const clock = { now: jest.fn(() => NOW) };
   const moduleRef = await Test.createTestingModule({
     providers: [
       ClassesService,
       ClassesPolicy,
       { provide: CLASSES_REPOSITORY, useValue: repo },
-      { provide: ClockService, useValue: { now: () => NOW } },
+      { provide: ClockService, useValue: clock },
     ],
   }).compile();
-  return { service: moduleRef.get(ClassesService), repo };
+  return { service: moduleRef.get(ClassesService), repo, clock };
 }
 
 describe('ClassesService', () => {
@@ -90,64 +152,281 @@ describe('ClassesService', () => {
   });
 
   describe('newClassCode', () => {
-    it.todo(
-      'sinh đúng 6 ký tự, chỉ trong ABCDEFGHJKLMNPQRSTUVWXYZ23456789 (RB-21)',
-    );
+    it('sinh đúng 6 ký tự, chỉ trong ABCDEFGHJKLMNPQRSTUVWXYZ23456789 (RB-21)', () => {
+      const code = newClassCode();
+      expect(code).toHaveLength(CLASS_CODE_LENGTH);
+      expect(code).toMatch(new RegExp(`^[${CLASS_CODE_ALPHABET}]+$`));
+    });
   });
 
   describe('list', () => {
-    it.todo('chỉ lớp của người gọi trong tổ chức đang làm việc (RB-31, RB-46)');
-    it.todo(
-      'chưa chọn tổ chức hoặc không phải Giảng viên thì ORG_ROLE_REQUIRED',
-    );
-    it.todo('lọc archived true/false, bỏ trống thì mọi lớp');
-    it.todo('memberCount không đếm người đã bị loại');
+    it('chỉ lớp của người gọi trong tổ chức đang làm việc (RB-31, RB-46)', async () => {
+      const { service, repo } = await setup();
+      repo.listByOwner.mockResolvedValue({ items: [classroom()], total: 1 });
+      await service.list(HA, {
+        archived: false,
+        q: 'CSC',
+        page: 2,
+        pageSize: 5,
+        sort: 'name',
+      });
+      expect(repo.listByOwner).toHaveBeenCalledWith({
+        ownerId: HA.id,
+        orgId: HCMUS,
+        archived: false,
+        q: 'CSC',
+        skip: 5,
+        take: 5,
+        orderBy: { name: 'asc' },
+      });
+    });
+    it('chưa chọn tổ chức hoặc không phải Giảng viên thì ORG_ROLE_REQUIRED', async () => {
+      const { service, repo } = await setup();
+      await expect(
+        service.list({ ...HA, activeOrgId: null }, {}),
+      ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
+      await expect(service.list(ADMIN, {})).rejects.toMatchObject({
+        code: 'ORG_ROLE_REQUIRED',
+      });
+      expect(repo.listByOwner).not.toHaveBeenCalled();
+    });
+    it('lọc archived true/false, bỏ trống thì mọi lớp', async () => {
+      const { service, repo } = await setup();
+      repo.listByOwner.mockResolvedValue({ items: [], total: 0 });
+      await service.list(HA, { archived: true });
+      await service.list(HA, { archived: false });
+      await service.list(HA, {});
+      expect(
+        repo.listByOwner.mock.calls.map(([filter]) => filter.archived),
+      ).toEqual([true, false, undefined]);
+    });
+    it('memberCount không đếm người đã bị loại', async () => {
+      const { service, repo } = await setup();
+      repo.listByOwner.mockResolvedValue({
+        items: [classroom({ _count: { members: 2 } })],
+        total: 1,
+      });
+      const result = await service.list(HA, {});
+      expect(result.data[0].memberCount).toBe(2);
+    });
   });
 
   describe('create', () => {
-    it.todo('tạo lớp trong activeOrgId, chủ lớp là người gọi (BR-09)');
-    it.todo(
-      'chặn tài khoản ngoài tổ chức và tài khoản quản trị (RB-43, RB-46)',
-    );
-    it.todo('sinh lại mã khi trùng, tối đa 5 lần (RB-21)');
+    it('tạo lớp trong activeOrgId, chủ lớp là người gọi (BR-09)', async () => {
+      const { service, repo } = await setup();
+      repo.codeExists.mockResolvedValue(false);
+      repo.create.mockResolvedValue(classroom());
+      await service.create(HA, { name: 'CSC10004 · Nhóm 2' });
+      expect(repo.create).toHaveBeenCalledWith({
+        orgId: HCMUS,
+        ownerId: HA.id,
+        name: 'CSC10004 · Nhóm 2',
+        code: expect.stringMatching(/^[A-Z2-9]{6}$/),
+      });
+    });
+    it('chặn tài khoản ngoài tổ chức và tài khoản quản trị (RB-43, RB-46)', async () => {
+      const { service, repo } = await setup();
+      await expect(
+        service.create({ ...HA, activeOrgId: null }, { name: 'Lớp' }),
+      ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
+      await expect(
+        service.create(ADMIN, { name: 'Lớp' }),
+      ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
+      expect(repo.codeExists).not.toHaveBeenCalled();
+    });
+    it('sinh lại mã khi trùng, tối đa 5 lần (RB-21)', async () => {
+      const { service, repo } = await setup();
+      repo.codeExists
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(false);
+      repo.create.mockResolvedValue(classroom());
+      await service.create(HA, { name: 'Lớp mới' });
+      expect(repo.codeExists).toHaveBeenCalledTimes(5);
+      expect(repo.create).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('rename, archive', () => {
-    it.todo('đổi tên lớp lưu trữ thì CLASS_ARCHIVED');
-    it.todo('lưu trữ ghi archivedAt theo giờ máy chủ');
-    it.todo('lưu trữ lớp đã lưu trữ thì CLASS_ARCHIVED');
+    it('đổi tên lớp lưu trữ thì CLASS_ARCHIVED', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom({ archivedAt: NOW }));
+      await expect(
+        service.rename(HA, classroom().id, { name: 'Tên mới' }),
+      ).rejects.toMatchObject({ code: 'CLASS_ARCHIVED' });
+      expect(repo.rename).not.toHaveBeenCalled();
+    });
+    it('lưu trữ ghi archivedAt theo giờ máy chủ', async () => {
+      const { service, repo, clock } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.archive.mockResolvedValue(classroom({ archivedAt: NOW }));
+      await service.archive(HA, classroom().id);
+      expect(clock.now).toHaveBeenCalled();
+      expect(repo.archive).toHaveBeenCalledWith(classroom().id, NOW);
+    });
+    it('lưu trữ lớp đã lưu trữ thì CLASS_ARCHIVED', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom({ archivedAt: NOW }));
+      await expect(service.archive(HA, classroom().id)).rejects.toMatchObject({
+        code: 'CLASS_ARCHIVED',
+      });
+      expect(repo.archive).not.toHaveBeenCalled();
+    });
   });
 
   describe('rotateCode', () => {
-    it.todo('đổi mã, mã cũ hết hiệu lực (RB-21)');
-    it.todo('lớp lưu trữ thì CLASS_ARCHIVED');
+    it('đổi mã, mã cũ hết hiệu lực (RB-21)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.codeExists.mockResolvedValue(false);
+      const result = await service.rotateCode(HA, classroom().id);
+      expect(result.code).toMatch(/^[A-Z2-9]{6}$/);
+      expect(repo.setCode).toHaveBeenCalledWith(classroom().id, result.code);
+    });
+    it('lớp lưu trữ thì CLASS_ARCHIVED', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom({ archivedAt: NOW }));
+      await expect(
+        service.rotateCode(HA, classroom().id),
+      ).rejects.toMatchObject({ code: 'CLASS_ARCHIVED' });
+      expect(repo.setCode).not.toHaveBeenCalled();
+    });
   });
 
   describe('listMembers, removeMember', () => {
-    it.todo('chỉ người chưa bị loại, sắp theo tên');
-    it.todo('loại người học ghi removedAt, không xoá dòng (RB-23)');
-    it.todo('tài khoản chưa từng ở lớp thì MEMBER_NOT_FOUND');
-    it.todo('loại lặp không đổi removedAt');
-    it.todo('lớp lưu trữ thì CLASS_ARCHIVED');
+    it('chỉ người chưa bị loại, sắp theo tên', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.listMembers.mockResolvedValue([
+        {
+          ...classMember(),
+          account: { name: 'Trần Minh', email: NH.email },
+        },
+      ]);
+      await expect(service.listMembers(HA, classroom().id)).resolves.toEqual([
+        expect.objectContaining({ accountId: NH.id, name: NH.name }),
+      ]);
+      expect(repo.listMembers).toHaveBeenCalledWith(classroom().id);
+    });
+    it('loại người học ghi removedAt, không xoá dòng (RB-23)', async () => {
+      const { service, repo, clock } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.findMember.mockResolvedValue(classMember());
+      await service.removeMember(HA, classroom().id, NH.id);
+      expect(repo.markMemberRemoved).toHaveBeenCalledWith(
+        classroom().id,
+        NH.id,
+        NOW,
+      );
+      expect(clock.now).toHaveBeenCalled();
+    });
+    it('tài khoản chưa từng ở lớp thì MEMBER_NOT_FOUND', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.findMember.mockResolvedValue(null);
+      await expect(
+        service.removeMember(HA, classroom().id, NH.id),
+      ).rejects.toMatchObject({ code: 'MEMBER_NOT_FOUND' });
+      expect(repo.markMemberRemoved).not.toHaveBeenCalled();
+    });
+    it('loại lặp không đổi removedAt', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.findMember.mockResolvedValue(classMember({ removedAt: NOW }));
+      await service.removeMember(HA, classroom().id, NH.id);
+      expect(repo.markMemberRemoved).not.toHaveBeenCalled();
+    });
+    it('lớp lưu trữ thì CLASS_ARCHIVED', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom({ archivedAt: NOW }));
+      await expect(
+        service.removeMember(HA, classroom().id, NH.id),
+      ).rejects.toMatchObject({ code: 'CLASS_ARCHIVED' });
+      expect(repo.findMember).not.toHaveBeenCalled();
+    });
   });
 
   describe('enroll', () => {
-    it.todo(
-      'tài khoản không có vai trò Người học thì ORG_ROLE_REQUIRED (AC-11)',
-    );
-    it.todo('mã sai hoặc mã cũ thì CLASS_CODE_INVALID (RB-21)');
-    it.todo(
-      'Người học của tổ chức khác nhập đúng mã thì ORG_ROLE_REQUIRED (RB-46)',
-    );
-    it.todo('lớp lưu trữ thì CLASS_ARCHIVED (RB-21)');
-    it.todo('vào lặp trả alreadyMember true, không tạo trùng (RB-21)');
-    it.todo('người đã bị loại nhập lại mã thì vào lại, alreadyMember false');
+    it('tài khoản không có vai trò Người học thì ORG_ROLE_REQUIRED (AC-11)', async () => {
+      const { service, repo } = await setup();
+      await expect(
+        service.enroll(HA, { code: 'K7M2QX' }),
+      ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
+      expect(repo.findByCode).not.toHaveBeenCalled();
+    });
+    it('mã sai hoặc mã cũ thì CLASS_CODE_INVALID (RB-21)', async () => {
+      const { service, repo } = await setup();
+      repo.findByCode.mockResolvedValue(null);
+      await expect(
+        service.enroll(NH, { code: 'K7M2QX' }),
+      ).rejects.toMatchObject({ code: 'CLASS_CODE_INVALID' });
+    });
+    it('Người học của tổ chức khác nhập đúng mã thì ORG_ROLE_REQUIRED (RB-46)', async () => {
+      const { service, repo } = await setup();
+      repo.findByCode.mockResolvedValue(classroom());
+      await expect(
+        service.enroll(NH_ORG_KHAC, { code: classroom().code }),
+      ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
+      expect(repo.findMember).not.toHaveBeenCalled();
+    });
+    it('lớp lưu trữ thì CLASS_ARCHIVED (RB-21)', async () => {
+      const { service, repo } = await setup();
+      repo.findByCode.mockResolvedValue(classroom({ archivedAt: NOW }));
+      await expect(
+        service.enroll(NH, { code: classroom().code }),
+      ).rejects.toMatchObject({ code: 'CLASS_ARCHIVED' });
+      expect(repo.findMember).not.toHaveBeenCalled();
+    });
+    it('vào lặp trả alreadyMember true, không tạo trùng (RB-21)', async () => {
+      const { service, repo } = await setup();
+      repo.findByCode.mockResolvedValue(classroom());
+      repo.findMember.mockResolvedValue(classMember());
+      await expect(
+        service.enroll(NH, { code: classroom().code }),
+      ).resolves.toEqual({
+        classId: classroom().id,
+        className: classroom().name,
+        alreadyMember: true,
+      });
+      expect(repo.upsertMember).not.toHaveBeenCalled();
+    });
+    it('người đã bị loại nhập lại mã thì vào lại, alreadyMember false', async () => {
+      const { service, repo, clock } = await setup();
+      repo.findByCode.mockResolvedValue(classroom());
+      repo.findMember.mockResolvedValue(classMember({ removedAt: NOW }));
+      await expect(
+        service.enroll(NH, { code: classroom().code }),
+      ).resolves.toMatchObject({ alreadyMember: false });
+      expect(repo.upsertMember).toHaveBeenCalledWith(
+        classroom().id,
+        NH.id,
+        NOW,
+      );
+      expect(clock.now).toHaveBeenCalled();
+    });
   });
 
   describe('listMine', () => {
-    it.todo('chỉ lớp đang là thành viên (removedAt null), mới vào trước');
-    it.todo(
-      'tài khoản không có vai trò Người học thì ORG_ROLE_REQUIRED (RB-46)',
-    );
+    it('chỉ lớp đang là thành viên (removedAt null), mới vào trước', async () => {
+      const { service, repo } = await setup();
+      repo.listByMember.mockResolvedValue([myClass()]);
+      await expect(service.listMine(NH)).resolves.toEqual([
+        expect.objectContaining({
+          id: classroom().id,
+          teacherName: HA.name,
+          joinedAt: NOW.toISOString(),
+        }),
+      ]);
+      expect(repo.listByMember).toHaveBeenCalledWith(NH.id);
+    });
+    it('tài khoản không có vai trò Người học thì ORG_ROLE_REQUIRED (RB-46)', async () => {
+      const { service, repo } = await setup();
+      await expect(service.listMine(HA)).rejects.toMatchObject({
+        code: 'ORG_ROLE_REQUIRED',
+      });
+      expect(repo.listByMember).not.toHaveBeenCalled();
+    });
   });
 });

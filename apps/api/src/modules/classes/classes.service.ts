@@ -1,4 +1,5 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
 import type {
   ClassDetail,
   ClassMemberView,
@@ -10,6 +11,7 @@ import type {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
+import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import type {
   ClassQueryDto,
@@ -18,6 +20,13 @@ import type {
   UpdateClassDto,
 } from './classes.dto';
 import { ClassesPolicy } from './classes.policy';
+import {
+  toClassDetail,
+  toClassMemberView,
+  toClassSummary,
+  toEnrollResponse,
+  toMyClassView,
+} from './classes.mapper';
 import {
   CLASSES_REPOSITORY,
   type ClassesRepository,
@@ -34,9 +43,10 @@ export const CLASS_CODE_LENGTH = 6;
  * Hàm không kiểm tra trùng: service gọi repo.codeExists và thử lại (tối đa 5 lần).
  */
 export function newClassCode(): string {
-  throw new NotImplementedException(
-    `TODO(SCRUM-92): ghép ${CLASS_CODE_LENGTH} ký tự ngẫu nhiên từ "${CLASS_CODE_ALPHABET}" bằng randomInt`,
-  );
+  let code = '';
+  for (let index = 0; index < CLASS_CODE_LENGTH; index += 1)
+    code += CLASS_CODE_ALPHABET[randomInt(CLASS_CODE_ALPHABET.length)];
+  return code;
 }
 
 /**
@@ -64,9 +74,19 @@ export class ClassesService {
     user: AuthUser,
     query: ClassQueryDto,
   ): Promise<Paginated<ClassSummary>> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-92): liệt kê lớp của ${user.id} trong tổ chức ${user.activeOrgId ?? '(chưa chọn)'} (archived ${query.archived ?? 'bất kỳ'}, q "${query.q ?? ''}")`,
-    );
+    const orgId = this.requireActiveOrganization(user);
+    this.policy.assertTeacherIn(user, orgId);
+    const { items, total } = await this.repo.listByOwner({
+      ownerId: user.id,
+      orgId,
+      archived: query.archived,
+      q: query.q,
+      ...toSkipTake(query),
+      orderBy: toOrderBy(query.sort, ['createdAt', 'name'], {
+        createdAt: 'desc',
+      }),
+    });
+    return paginate(items.map(toClassSummary), total, query);
   }
 
   /**
@@ -78,9 +98,17 @@ export class ClassesService {
    * - mã sinh bằng newClassCode(), trùng (repo.codeExists) thì sinh lại, tối đa 5 lần (RB-21).
    */
   async create(user: AuthUser, dto: CreateClassDto): Promise<ClassDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-92): tạo lớp "${dto.name}" trong tổ chức ${user.activeOrgId ?? '(chưa chọn)'} cho ${user.id}`,
+    const orgId = this.requireActiveOrganization(user);
+    this.policy.assertTeacherIn(user, orgId);
+    const { result } = await this.withAvailableCode((code) =>
+      this.repo.create({
+        orgId,
+        ownerId: user.id,
+        name: dto.name,
+        code,
+      }),
     );
+    return toClassDetail(result);
   }
 
   /**
@@ -90,9 +118,7 @@ export class ClassesService {
    */
   async get(user: AuthUser, classId: string): Promise<ClassDetail> {
     const classroom = await this.findOwned(user, classId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-92): trả toClassDetail cho lớp ${classroom.id}`,
-    );
+    return toClassDetail(classroom);
   }
 
   /**
@@ -105,9 +131,8 @@ export class ClassesService {
     dto: UpdateClassDto,
   ): Promise<ClassDetail> {
     const classroom = await this.findOwned(user, classId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-92): đổi tên lớp ${classroom.id} thành "${dto.name}"`,
-    );
+    this.assertNotArchived(classroom.archivedAt !== null);
+    return toClassDetail(await this.repo.rename(classId, dto.name));
   }
 
   /**
@@ -119,9 +144,8 @@ export class ClassesService {
    */
   async archive(user: AuthUser, classId: string): Promise<ClassDetail> {
     const classroom = await this.findOwned(user, classId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-92): lưu trữ lớp ${classroom.id} lúc ${this.clock.now().toISOString()}`,
-    );
+    this.assertNotArchived(classroom.archivedAt !== null);
+    return toClassDetail(await this.repo.archive(classId, this.clock.now()));
   }
 
   /**
@@ -136,9 +160,11 @@ export class ClassesService {
     classId: string,
   ): Promise<RotateCodeResponse> {
     const classroom = await this.findOwned(user, classId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-92): đổi mã ${classroom.code} của lớp ${classroom.id}`,
-    );
+    this.assertNotArchived(classroom.archivedAt !== null);
+    const { code } = await this.withAvailableCode(async (candidate) => {
+      await this.repo.setCode(classroom.id, candidate);
+    });
+    return { code };
   }
 
   /**
@@ -150,10 +176,8 @@ export class ClassesService {
     user: AuthUser,
     classId: string,
   ): Promise<ClassMemberView[]> {
-    const classroom = await this.findOwned(user, classId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-92): liệt kê người học của lớp ${classroom.id} qua toClassMemberView`,
-    );
+    await this.findOwned(user, classId);
+    return (await this.repo.listMembers(classId)).map(toClassMemberView);
   }
 
   /**
@@ -170,9 +194,15 @@ export class ClassesService {
     accountId: string,
   ): Promise<void> {
     const classroom = await this.findOwned(user, classId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-92): loại ${accountId} khỏi lớp ${classroom.id} lúc ${this.clock.now().toISOString()}`,
-    );
+    this.assertNotArchived(classroom.archivedAt !== null);
+    const member = await this.repo.findMember(classId, accountId);
+    if (!member)
+      throw new AppError(
+        'MEMBER_NOT_FOUND',
+        'Không tìm thấy người học trong lớp.',
+      );
+    if (member.removedAt !== null) return;
+    await this.repo.markMemberRemoved(classId, accountId, this.clock.now());
   }
 
   /**
@@ -189,9 +219,19 @@ export class ClassesService {
    *   người bị loại nhập lại mã thì vào lại; muốn chặn thì giáo viên đổi mã). Trả toEnrollResponse.
    */
   async enroll(user: AuthUser, dto: EnrollDto): Promise<EnrollResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-92): ${user.id} vào lớp bằng mã ${dto.code} lúc ${this.clock.now().toISOString()}`,
-    );
+    this.policy.assertLearner(user);
+    const classroom = await this.repo.findByCode(dto.code);
+    if (!classroom)
+      throw new AppError('CLASS_CODE_INVALID', 'Mã lớp không hợp lệ.');
+    this.policy.assertLearner(user, classroom.orgId);
+    if (classroom.archivedAt !== null)
+      throw new AppError('CLASS_ARCHIVED', 'Lớp đã được lưu trữ.');
+
+    const member = await this.repo.findMember(classroom.id, user.id);
+    if (member?.removedAt === null) return toEnrollResponse(classroom, true);
+
+    await this.repo.upsertMember(classroom.id, user.id, this.clock.now());
+    return toEnrollResponse(classroom, false);
   }
 
   /**
@@ -203,9 +243,8 @@ export class ClassesService {
    *   @aquora/contracts. Trả mảng, không phân trang.
    */
   async listMine(user: AuthUser): Promise<MyClassView[]> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-92): liệt kê lớp ${user.id} đang tham gia qua toMyClassView`,
-    );
+    this.policy.assertLearner(user);
+    return (await this.repo.listByMember(user.id)).map(toMyClassView);
   }
 
   /**
@@ -222,5 +261,45 @@ export class ClassesService {
     this.policy.assertOwner(user, classroom);
     this.policy.assertTeacherIn(user, classroom.orgId);
     return classroom;
+  }
+
+  private requireActiveOrganization(user: AuthUser): string {
+    if (!user.activeOrgId)
+      throw new AppError(
+        'ORG_ROLE_REQUIRED',
+        'Cần chọn tổ chức đang làm việc để dùng lớp.',
+      );
+    return user.activeOrgId;
+  }
+
+  private assertNotArchived(archived: boolean): void {
+    if (archived) throw new AppError('CLASS_ARCHIVED', 'Lớp đã được lưu trữ.');
+  }
+
+  private async withAvailableCode<T>(
+    save: (code: string) => Promise<T>,
+  ): Promise<{ code: string; result: T }> {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const code = newClassCode();
+      if (await this.repo.codeExists(code)) continue;
+      try {
+        return { code, result: await save(code) };
+      } catch (error) {
+        if (!this.isUniqueViolation(error)) throw error;
+      }
+    }
+    throw new AppError(
+      'INTERNAL_ERROR',
+      'Không thể sinh mã lớp duy nhất, vui lòng thử lại.',
+    );
+  }
+
+  private isUniqueViolation(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2002'
+    );
   }
 }
