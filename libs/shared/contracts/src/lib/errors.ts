@@ -60,6 +60,7 @@ export const ERROR_CODES = [
   'PARTICIPANT_NOT_FOUND',
   'PARTICIPANT_KICKED',
   'NAME_INVALID',
+  'AVATAR_INVALID',
   'ANSWER_LOCKED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

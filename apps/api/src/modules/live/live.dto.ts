@@ -2,7 +2,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsDefined,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -88,25 +87,27 @@ export class CreateLiveDto implements CreateLiveRequest {
   @IsUUID('all', { message: 'Live lớp cần chọn lớp.' })
   classId?: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     enum: LIVE_ADVANCE_MODES,
     default: 'TEACHER',
     description:
       'TEACHER: giáo viên chuyển câu. AUTO: mỗi người tự sang câu (RB-38). Không đổi sau khi bắt đầu (RB-37).',
   })
+  @IsOptional()
   @IsIn(LIVE_ADVANCE_MODES)
-  advanceMode!: LiveAdvanceMode;
+  advanceMode?: LiveAdvanceMode;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     minimum: 10,
     maximum: 300,
     default: 30,
     description: 'Giây mỗi câu (RB-25).',
   })
+  @IsOptional()
   @IsInt()
   @Min(10, { message: 'Thời lượng mỗi câu từ 10 đến 300 giây.' })
   @Max(300, { message: 'Thời lượng mỗi câu từ 10 đến 300 giây.' })
-  questionDuration!: number;
+  questionDuration?: number;
 }
 
 export class UpdateLiveDto implements UpdateLiveRequest {
@@ -137,19 +138,19 @@ export class JoinLiveDto implements JoinLiveRequest {
   @Length(1, 16, { message: 'Tên hiển thị từ 1 đến 16 ký tự.' })
   name?: string;
 
-  @ApiProperty({ type: AvatarInputDto })
-  @IsDefined({ message: 'Chọn nhân vật trước khi vào phòng.' })
+  @ApiPropertyOptional({ type: AvatarInputDto })
+  @IsOptional()
   @ValidateNested()
   @Type(() => AvatarInputDto)
-  avatar!: AvatarInputDto;
+  avatar?: AvatarInputDto;
 }
 
 export class UpdateParticipantDto implements UpdateParticipantRequest {
-  @ApiProperty({ type: AvatarInputDto })
-  @IsDefined({ message: 'Chọn nhân vật.' })
+  @ApiPropertyOptional({ type: AvatarInputDto })
+  @IsOptional()
   @ValidateNested()
   @Type(() => AvatarInputDto)
-  avatar!: AvatarInputDto;
+  avatar?: AvatarInputDto;
 }
 
 export class LiveAnswerDto implements LiveAnswerRequest {

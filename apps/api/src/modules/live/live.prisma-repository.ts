@@ -1,11 +1,13 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { AvatarInput } from '@aquora/contracts';
+import { Prisma } from '../../generated/prisma/client';
 import type {
   LiveAdvanceMode,
   LiveAnswer,
   LiveParticipant,
 } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { AppError } from '../../common/errors/app-error';
 import type {
   ClassForLive,
   CreateLiveData,
@@ -25,33 +27,54 @@ export class LivePrismaRepository implements LiveRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findQuizForSnapshot(quizId: string): Promise<QuizForSnapshot | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): findUnique quiz ${quizId} kèm questions orderBy position asc`,
-    );
+    return this.prisma.db.quiz.findUnique({
+      where: { id: quizId },
+      include: { questions: { orderBy: { position: 'asc' } } },
+    });
   }
 
   findClass(classId: string): Promise<ClassForLive | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): findUnique classroom ${classId}, select id, orgId, ownerId, archivedAt`,
-    );
+    return this.prisma.db.classroom.findUnique({
+      where: { id: classId },
+      select: { id: true, orgId: true, ownerId: true, archivedAt: true },
+    });
   }
 
   isInClassRoster(classId: string, accountId: string): Promise<boolean> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): count classMember where classId ${classId}, accountId ${accountId}, removedAt null; > 0 thì true`,
-    );
+    return this.prisma.db.classMember
+      .count({ where: { classId, accountId, removedAt: null } })
+      .then((count) => count > 0);
   }
 
   isPinInUse(pin: string): Promise<boolean> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): count liveSession where pin ${pin} và status khác ENDED (dùng index pin, status); > 0 thì true`,
-    );
+    return this.prisma.db.liveSession
+      .count({ where: { pin, status: { not: 'ENDED' } } })
+      .then((count) => count > 0);
   }
 
   createSession(data: CreateLiveData): Promise<LiveSessionWithQuiz> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): create liveSession của ${data.ownerId} từ quiz ${data.quizId} (${data.kind}, lớp ${data.classId ?? 'không'}, ${data.advanceMode}, ${data.questionDuration} giây, PIN ${data.pin}, ${data.questions.length} câu chụp vào cột questions, tên "${data.title}" vào cột title)`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      // Khoá theo PIN để hai yêu cầu tạo phòng đồng thời không dùng chung một PIN.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${data.pin})) IS NULL AS locked`;
+      const inUse = await tx.liveSession.count({
+        where: { pin: data.pin, status: { not: 'ENDED' } },
+      });
+      if (inUse) throw new Error('PIN_IN_USE');
+      return tx.liveSession.create({
+        data: {
+          ownerId: data.ownerId,
+          quizId: data.quizId,
+          classId: data.classId,
+          title: data.title,
+          kind: data.kind,
+          advanceMode: data.advanceMode,
+          questionDuration: data.questionDuration,
+          pin: data.pin,
+          questions: data.questions as unknown as Prisma.InputJsonValue,
+        },
+        include: withQuizTitle,
+      });
+    });
   }
 
   // Mẫu đã làm: một truy vấn, kèm tên quiz.
@@ -63,104 +86,196 @@ export class LivePrismaRepository implements LiveRepository {
   }
 
   findSessionByPin(pin: string): Promise<LiveSessionWithQuiz | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): findFirst liveSession where pin ${pin} và status khác ENDED; không có thì findFirst pin ${pin} orderBy createdAt desc; include quiz.title`,
-    );
+    return this.prisma.db.liveSession
+      .findFirst({
+        where: { pin, status: { not: 'ENDED' } },
+        orderBy: { createdAt: 'desc' },
+        include: withQuizTitle,
+      })
+      .then(
+        (session) =>
+          session ??
+          this.prisma.db.liveSession.findFirst({
+            where: { pin },
+            orderBy: { createdAt: 'desc' },
+            include: withQuizTitle,
+          }),
+      );
   }
 
   setHideAvatars(id: string, hideAvatars: boolean): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): update liveSession ${id} set hideAvatars = ${hideAvatars}`,
-    );
+    return this.prisma.db.liveSession
+      .update({ where: { id }, data: { hideAvatars } })
+      .then(() => undefined);
   }
 
   startSession(id: string, mode: LiveAdvanceMode, at: Date): Promise<boolean> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): trong một giao dịch, updateMany liveSession ${id} where status WAITING set RUNNING, startedAt ${at.toISOString()} (count 0 thì trả false); ${mode} = TEACHER: currentIndex 0, questionStartedAt ${at.toISOString()}; AUTO: updateMany liveParticipant chưa bị loại set currentIndex 0, questionStartedAt ${at.toISOString()}`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      const result = await tx.liveSession.updateMany({
+        where: { id, status: 'WAITING' },
+        data: {
+          status: 'RUNNING',
+          startedAt: at,
+          ...(mode === 'TEACHER'
+            ? { currentIndex: 0, questionStartedAt: at }
+            : {}),
+        },
+      });
+      if (result.count !== 1) return false;
+      if (mode === 'AUTO')
+        await tx.liveParticipant.updateMany({
+          where: { sessionId: id, kickedAt: null },
+          data: { currentIndex: 0, questionStartedAt: at },
+        });
+      return true;
+    });
   }
 
   openNextQuestion(id: string, fromIndex: number, at: Date): Promise<boolean> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): updateMany liveSession ${id} where status RUNNING, currentIndex ${fromIndex} set currentIndex ${fromIndex + 1}, questionStartedAt ${at.toISOString()}; trả count === 1`,
-    );
+    return this.prisma.db.liveSession
+      .updateMany({
+        where: { id, status: 'RUNNING', currentIndex: fromIndex },
+        data: { currentIndex: fromIndex + 1, questionStartedAt: at },
+      })
+      .then((r) => r.count === 1);
   }
 
   endSession(id: string, endedEarly: boolean, at: Date): Promise<boolean> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): updateMany liveSession ${id} where status in (WAITING, RUNNING) set ENDED, endedAt ${at.toISOString()}, endedEarly ${endedEarly}; trả count === 1`,
-    );
+    return this.prisma.db.liveSession
+      .updateMany({
+        where: { id, status: { in: ['WAITING', 'RUNNING'] } },
+        data: { status: 'ENDED', endedAt: at, endedEarly },
+      })
+      .then((r) => r.count === 1);
   }
 
   listActiveParticipants(sessionId: string): Promise<ParticipantWithAnswers[]> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): findMany liveParticipant where sessionId ${sessionId}, kickedAt null, orderBy joinedAt asc, include answers`,
-    );
+    return this.prisma.db.liveParticipant.findMany({
+      where: { sessionId, kickedAt: null },
+      orderBy: { joinedAt: 'asc' },
+      include: { answers: true },
+    });
   }
 
   countActiveParticipants(sessionId: string): Promise<number> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): count liveParticipant where sessionId ${sessionId}, kickedAt null`,
-    );
+    return this.prisma.db.liveParticipant.count({
+      where: { sessionId, kickedAt: null },
+    });
   }
 
   listNames(sessionId: string): Promise<string[]> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): findMany liveParticipant where sessionId ${sessionId} (kể cả đã bị loại), select name, trả mảng tên`,
-    );
+    return this.prisma.db.liveParticipant
+      .findMany({ where: { sessionId }, select: { name: true } })
+      .then((rows) => rows.map((row) => row.name));
   }
 
   findParticipant(
     sessionId: string,
     participantId: string,
   ): Promise<LiveParticipant | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): findFirst liveParticipant where id ${participantId}, sessionId ${sessionId}`,
-    );
+    return this.prisma.db.liveParticipant.findFirst({
+      where: { id: participantId, sessionId },
+    });
   }
 
   findParticipantByTokenHash(
     tokenHash: string,
   ): Promise<ParticipantWithAnswers | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): findUnique liveParticipant where tokenHash (${tokenHash.length} ký tự hex), include answers`,
-    );
+    return this.prisma.db.liveParticipant.findUnique({
+      where: { tokenHash },
+      include: { answers: true },
+    });
   }
 
   findParticipantByAccount(
     sessionId: string,
     accountId: string,
   ): Promise<ParticipantWithAnswers | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): findFirst liveParticipant where sessionId ${sessionId}, accountId ${accountId}, kickedAt null, include answers`,
-    );
+    return this.prisma.db.liveParticipant.findFirst({
+      where: { sessionId, accountId, kickedAt: null },
+      include: { answers: true },
+    });
   }
 
   addParticipant(data: NewParticipantData): Promise<ParticipantWithAnswers> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): create liveParticipant "${data.name}" vào phiên ${data.sessionId} (tài khoản ${data.accountId ?? 'khách'}, nhân vật ${data.avatar.skin}, tokenHash), include answers; để lỗi P2002 (trùng tên) nổi lên cho service`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      // Khoá phiên để thao tác vào phòng và bắt đầu không vượt qua nhau.
+      const rows = await tx.$queryRaw<Array<{ status: string }>>`
+        SELECT status FROM live_sessions WHERE id = ${data.sessionId}::uuid FOR UPDATE
+      `;
+      if (rows[0]?.status !== 'WAITING') throw new Error('LIVE_JOIN_CLOSED');
+      if (data.accountId) {
+        const existing = await tx.liveParticipant.findFirst({
+          where: {
+            sessionId: data.sessionId,
+            accountId: data.accountId,
+            kickedAt: null,
+          },
+        });
+        if (existing) {
+          return tx.liveParticipant.update({
+            where: { id: existing.id },
+            data: { tokenHash: data.tokenHash },
+            include: { answers: true },
+          });
+        }
+      }
+      return tx.liveParticipant.create({
+        data: {
+          sessionId: data.sessionId,
+          accountId: data.accountId,
+          name: data.name,
+          avatar: data.avatar as unknown as Prisma.InputJsonValue,
+          tokenHash: data.tokenHash,
+        },
+        include: { answers: true },
+      });
+    });
   }
 
   replaceToken(participantId: string, tokenHash: string): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): update liveParticipant ${participantId} set tokenHash mới (${tokenHash.length} ký tự hex)`,
-    );
+    return this.prisma.db.liveParticipant
+      .update({ where: { id: participantId }, data: { tokenHash } })
+      .then(() => undefined);
   }
 
   updateAvatar(
     participantId: string,
     avatar: AvatarInput,
   ): Promise<ParticipantWithAnswers> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): update liveParticipant ${participantId} set avatar ${avatar.skin}/${avatar.color}/${avatar.accessory}, include answers`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ status: string }>>`
+        SELECT status FROM live_sessions
+        WHERE id = (SELECT session_id FROM live_participants WHERE id = ${participantId}::uuid)
+        FOR UPDATE
+      `;
+      if (rows[0]?.status !== 'WAITING') throw new Error('LIVE_AVATAR_CLOSED');
+      const participant = await tx.liveParticipant.findUnique({
+        where: { id: participantId },
+      });
+      if (!participant || participant.kickedAt)
+        throw new AppError('PARTICIPANT_KICKED', 'Bạn đã bị loại khỏi phòng.');
+      return tx.liveParticipant.update({
+        where: { id: participantId },
+        data: { avatar: avatar as unknown as Prisma.InputJsonValue },
+        include: { answers: true },
+      });
+    });
   }
 
   kickParticipant(participantId: string, at: Date): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): updateMany liveParticipant ${participantId} where kickedAt null set kickedAt ${at.toISOString()}`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ status: string }>>`
+        SELECT status FROM live_sessions
+        WHERE id = (SELECT session_id FROM live_participants WHERE id = ${participantId}::uuid)
+        FOR UPDATE
+      `;
+      if (rows[0]?.status !== 'WAITING') throw new Error('LIVE_KICK_CLOSED');
+      await tx.liveParticipant.updateMany({
+        where: { id: participantId, kickedAt: null },
+        data: { kickedAt: at },
+      });
+    });
   }
 
   moveParticipant(
@@ -168,28 +283,93 @@ export class LivePrismaRepository implements LiveRepository {
     fromIndex: number,
     next: ParticipantProgress,
   ): Promise<boolean> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): updateMany liveParticipant ${participantId} where currentIndex ${fromIndex} set currentIndex ${next.currentIndex}, questionStartedAt ${next.questionStartedAt?.toISOString() ?? 'null'}, finishedAt ${next.finishedAt?.toISOString() ?? 'null'}; trả count === 1`,
-    );
+    return this.prisma.db.liveParticipant
+      .updateMany({
+        where: { id: participantId, currentIndex: fromIndex },
+        data: {
+          currentIndex: next.currentIndex,
+          questionStartedAt: next.questionStartedAt,
+          finishedAt: next.finishedAt,
+        },
+      })
+      .then((r) => r.count === 1);
   }
 
   countUnfinished(sessionId: string): Promise<number> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): count liveParticipant where sessionId ${sessionId}, kickedAt null, finishedAt null`,
-    );
+    return this.prisma.db.liveParticipant.count({
+      where: { sessionId, kickedAt: null, finishedAt: null },
+    });
   }
 
   countAnswers(sessionId: string, questionIndex: number): Promise<number> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): count liveAnswer where questionIndex ${questionIndex}, participant { sessionId ${sessionId}, kickedAt null }`,
-    );
+    return this.prisma.db.liveAnswer.count({
+      where: { questionIndex, participant: { sessionId, kickedAt: null } },
+    });
   }
 
   insertAnswerIfAbsent(
     data: LiveAnswerData,
   ): Promise<{ answer: LiveAnswer; created: boolean }> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): create liveAnswer (${data.participantId}, câu ${data.questionIndex}, chọn ${data.choice}, đúng ${data.correct}, ${data.points} điểm, lúc ${data.answeredAt.toISOString()}) → created true; bắt lỗi P2002 trên khoá chính thì findUnique bản cũ → created false`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      // Khoá phiên trước khi kiểm hạn để chuyển câu/kết thúc không xen vào giữa kiểm và ghi.
+      const sessions = await tx.$queryRaw<
+        Array<{
+          status: string;
+          advance_mode: string;
+          current_index: number | null;
+          question_started_at: Date | null;
+          question_duration: number;
+        }>
+      >`
+        SELECT status, advance_mode, current_index, question_started_at, question_duration
+        FROM live_sessions
+        WHERE id = (SELECT session_id FROM live_participants WHERE id = ${data.participantId}::uuid)
+        FOR UPDATE
+      `;
+      const key = {
+        participantId_questionIndex: {
+          participantId: data.participantId,
+          questionIndex: data.questionIndex,
+        },
+      };
+      const previous = await tx.liveAnswer.findUnique({ where: key });
+      if (previous) return { answer: previous, created: false };
+      const session = sessions[0];
+      if (!session || session.status !== 'RUNNING')
+        throw new AppError('ANSWER_LOCKED', 'Phiên không còn nhận đáp án.');
+      const participants = await tx.$queryRaw<
+        Array<{
+          current_index: number;
+          question_started_at: Date | null;
+          kicked_at: Date | null;
+        }>
+      >`
+        SELECT current_index, question_started_at, kicked_at
+        FROM live_participants WHERE id = ${data.participantId}::uuid FOR UPDATE
+      `;
+      const participant = participants[0];
+      const index =
+        session.advance_mode === 'AUTO'
+          ? participant?.current_index
+          : session.current_index;
+      const startedAt =
+        session.advance_mode === 'AUTO'
+          ? participant?.question_started_at
+          : session.question_started_at;
+      if (
+        !participant ||
+        participant.kicked_at ||
+        index !== data.questionIndex ||
+        !startedAt ||
+        data.answeredAt.getTime() >=
+          startedAt.getTime() + session.question_duration * 1000
+      )
+        throw new AppError(
+          'ANSWER_LOCKED',
+          'Câu hỏi đã khoá hoặc chưa được mở.',
+        );
+      const answer = await tx.liveAnswer.create({ data });
+      return { answer, created: true };
+    });
   }
 }

@@ -1,4 +1,3 @@
-import { NotImplementedException } from '@nestjs/common';
 import type {
   AvatarInput,
   LiveHostView,
@@ -69,9 +68,17 @@ export function toParticipantView(
   participant: ParticipantWithAnswers,
   progress: ProgressView,
 ): ParticipantView {
-  throw new NotImplementedException(
-    `TODO(SCRUM-94): đổi người tham gia ${participant.id} (câu ${progress.currentIndex}, xong ${progress.finished}) sang ParticipantView, avatar qua readAvatar, joinedAt ISO`,
-  );
+  return {
+    id: participant.id,
+    name: participant.name,
+    avatar: readAvatar(participant),
+    joinedAt: participant.joinedAt.toISOString(),
+    currentIndex: progress.currentIndex,
+    answeredCurrent: participant.answers.some(
+      (a) => a.questionIndex === progress.currentIndex,
+    ),
+    finished: progress.finished,
+  };
 }
 
 export interface HostViewStats {
@@ -93,9 +100,42 @@ export function toLiveHostView(
   stats: HostViewStats,
   serverTime: Date,
 ): LiveHostView {
-  throw new NotImplementedException(
-    `TODO(SCRUM-94): dựng LiveHostView cho phiên ${session.id} (${stats.participantCount} người, ${stats.answeredCount} đã trả lời, khoá lúc ${stats.questionEndsAt?.toISOString() ?? 'null'}, hiện đáp án ${stats.revealAnswer}) với serverTime ${serverTime.toISOString()}`,
-  );
+  const questions = readSnapshot(session);
+  const current =
+    session.advanceMode === 'TEACHER' && session.currentIndex !== null
+      ? questions[session.currentIndex]
+      : undefined;
+  return {
+    id: session.id,
+    pin: session.pin,
+    title: session.title,
+    kind: session.kind,
+    classId: session.classId,
+    advanceMode: session.advanceMode,
+    questionDuration: session.questionDuration,
+    status: session.status,
+    hideAvatars: session.hideAvatars,
+    questionCount: questions.length,
+    currentIndex:
+      session.advanceMode === 'TEACHER' ? session.currentIndex : null,
+    currentQuestion:
+      current && session.currentIndex !== null
+        ? {
+            ...toQuestionForPlayer(current, session.currentIndex),
+            correctIndex: stats.revealAnswer ? current.correctIndex : null,
+          }
+        : null,
+    questionStartedAt:
+      session.advanceMode === 'TEACHER'
+        ? (session.questionStartedAt?.toISOString() ?? null)
+        : null,
+    questionEndsAt: stats.questionEndsAt?.toISOString() ?? null,
+    answeredCount: stats.answeredCount,
+    participantCount: stats.participantCount,
+    startedAt: session.startedAt?.toISOString() ?? null,
+    endedAt: session.endedAt?.toISOString() ?? null,
+    serverTime: serverTime.toISOString(),
+  };
 }
 
 /** Câu người chơi đang làm, do service tính bằng strategy. */
@@ -117,7 +157,20 @@ export function toParticipantState(
   current: PlayerQuestion | null,
   serverTime: Date,
 ): ParticipantStateView {
-  throw new NotImplementedException(
-    `TODO(SCRUM-94): dựng ParticipantStateView cho ${participant.id} trong phiên ${session.id} (câu ${current?.index ?? progress.currentIndex}, khoá lúc ${current?.endsAt.toISOString() ?? 'null'}) với serverTime ${serverTime.toISOString()}`,
-  );
+  const snapshot = current ? readSnapshot(session)[current.index] : undefined;
+  return {
+    sessionId: session.id,
+    status: session.status,
+    participant: toParticipantView(participant, progress),
+    questionCount: readSnapshot(session).length,
+    question:
+      snapshot && current ? toQuestionForPlayer(snapshot, current.index) : null,
+    questionEndsAt: current?.endsAt.toISOString() ?? null,
+    myChoice: current
+      ? (participant.answers.find((a) => a.questionIndex === current.index)
+          ?.choice ?? null)
+      : null,
+    kicked: participant.kickedAt !== null,
+    serverTime: serverTime.toISOString(),
+  };
 }

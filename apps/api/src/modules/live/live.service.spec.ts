@@ -1,6 +1,8 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
+import type { LiveParticipant } from '../../generated/prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { hashToken } from '../../common/auth/participant-token.decorator';
 import { canTransition } from '../../common/state-machine';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { readSnapshot, toQuestionForPlayer } from './live.mapper';
@@ -9,12 +11,22 @@ import {
   LIVE_REPOSITORY,
   type LiveRepository,
   type LiveSessionWithQuiz,
+  type QuizForSnapshot,
+  type ParticipantWithAnswers,
 } from './live.repository';
-import { LIVE_TRANSITIONS, LiveService } from './live.service';
+import {
+  LIVE_TRANSITIONS,
+  LiveService,
+  autoAdvance,
+  newPin,
+  resolveAvatar,
+  teacherAdvance,
+  uniqueName,
+} from './live.service';
 
 // Mẫu unit test cho service: repository và EventEmitter2 là đối tượng giả (jest.fn), không cần database.
 // Giờ máy chủ cố định qua ClockService giả (NFR-09): test timer bằng cách đổi NOW, không dùng setTimeout.
-// Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong.
+// Các quy tắc live được kiểm tra bằng repository và đồng hồ giả, không ghi database.
 
 const HA: AuthUser = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -28,6 +40,7 @@ const OTHER: AuthUser = {
   id: '22222222-2222-4222-8222-222222222222',
 };
 const NOW = new Date('2026-11-07T08:00:00.000Z');
+const CAT = { skin: 'cat', color: '#FF9A3D', accessory: 'none' };
 
 const session = (
   patch: Partial<LiveSessionWithQuiz> = {},
@@ -59,6 +72,44 @@ const session = (
   quiz: { title: 'Cây AVL và cây đỏ-đen' },
   ...patch,
 });
+
+const quiz = (patch: Partial<QuizForSnapshot> = {}): QuizForSnapshot =>
+  ({
+    id: session().quizId,
+    ownerId: HA.id,
+    title: session().title,
+    status: 'PUBLISHED',
+    revisionOfId: null,
+    questions: [
+      { text: 'Câu 1?', options: ['A', 'B', 'C', 'D'], correctIndex: 1 },
+    ],
+    ...patch,
+  }) as QuizForSnapshot;
+
+const participantRow = (
+  patch: Partial<ParticipantWithAnswers> = {},
+): ParticipantWithAnswers =>
+  ({
+    id: '55555555-5555-4555-8555-555555555555',
+    sessionId: session().id,
+    accountId: null,
+    name: 'Minh',
+    avatar: CAT,
+    tokenHash: 'hash',
+    joinedAt: NOW,
+    kickedAt: null,
+    currentIndex: 0,
+    questionStartedAt: null,
+    finishedAt: null,
+    answers: [],
+    ...patch,
+  }) as ParticipantWithAnswers;
+
+const twoQuestions = (): LiveSessionWithQuiz['questions'] =>
+  [
+    readSnapshot(session())[0],
+    readSnapshot(session())[0],
+  ] as unknown as LiveSessionWithQuiz['questions'];
 
 async function setup() {
   const repo: jest.Mocked<Pick<LiveRepository, 'findSessionById'>> = {
@@ -122,175 +173,1453 @@ describe('LiveService', () => {
   });
 
   describe('create', () => {
-    it.todo(
-      'tạo phiên WAITING với PIN 6 chữ số chưa dùng bởi phiên chưa kết thúc (RB-06)',
+    it('tạo phiên WAITING với PIN 6 chữ số chưa dùng (RB-06)', async () => {
+      const { service, repo } = await setup();
+      const quiz = {
+        id: session().quizId,
+        ownerId: HA.id,
+        title: session().title,
+        status: 'PUBLISHED',
+        revisionOfId: null,
+        questions: [
+          { text: 'Câu 1?', options: ['A', 'B', 'C', 'D'], correctIndex: 1 },
+        ],
+      } as unknown as QuizForSnapshot;
+      const createSession = jest.fn().mockResolvedValue(session());
+      Object.assign(repo, {
+        findQuizForSnapshot: jest.fn().mockResolvedValue(quiz),
+        isPinInUse: jest.fn().mockResolvedValue(false),
+        createSession,
+      });
+      const result = await service.create(HA, {
+        quizId: quiz.id,
+        kind: 'OPEN',
+        advanceMode: 'TEACHER',
+        questionDuration: 30,
+      });
+      expect(result.id).toBe(session().id);
+      expect(result.pin).toMatch(/^[1-9]\d{5}$/);
+      expect(createSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pin: result.pin,
+          classId: null,
+          questions: [
+            { text: 'Câu 1?', options: ['A', 'B', 'C', 'D'], correctIndex: 1 },
+          ],
+        }),
+      );
+    });
+    it('dùng chế độ giáo viên và 30 giây khi không gửi cấu hình (RB-25)', async () => {
+      const { service, repo } = await setup();
+      const createSession = jest.fn().mockResolvedValue(session());
+      Object.assign(repo, {
+        findQuizForSnapshot: jest.fn().mockResolvedValue(quiz()),
+        isPinInUse: jest.fn().mockResolvedValue(false),
+        createSession,
+      });
+      await service.create(HA, { quizId: session().quizId, kind: 'OPEN' });
+      expect(createSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          advanceMode: 'TEACHER',
+          questionDuration: 30,
+        }),
+      );
+    });
+    it('chụp câu hỏi tại lúc tạo; thay đổi quiz sau đó không đổi dữ liệu đã gửi (RB-04)', async () => {
+      const { service, repo } = await setup();
+      const source = quiz();
+      const createSession = jest.fn().mockResolvedValue(session());
+      Object.assign(repo, {
+        findQuizForSnapshot: jest.fn().mockResolvedValue(source),
+        isPinInUse: jest.fn().mockResolvedValue(false),
+        createSession,
+      });
+      await service.create(HA, {
+        quizId: source.id,
+        kind: 'OPEN',
+        advanceMode: 'TEACHER',
+        questionDuration: 30,
+      });
+      source.questions[0].text = 'Câu hỏi đã sửa';
+      expect(createSession.mock.calls[0][0].questions[0].text).toBe('Câu 1?');
+    });
+    it('phân biệt quiz không có và quiz không thuộc người gọi', async () => {
+      const { service, repo } = await setup();
+      const findQuizForSnapshot = jest
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(quiz({ ownerId: OTHER.id }));
+      Object.assign(repo, { findQuizForSnapshot });
+      const dto = {
+        quizId: session().quizId,
+        kind: 'OPEN' as const,
+        advanceMode: 'TEACHER' as const,
+        questionDuration: 30,
+      };
+      await expect(service.create(HA, dto)).rejects.toMatchObject({
+        code: 'QUIZ_NOT_FOUND',
+      });
+      await expect(service.create(HA, dto)).rejects.toMatchObject({
+        code: 'NOT_OWNER',
+      });
+    });
+    it.each([
+      { status: 'DRAFT' as const },
+      { revisionOfId: '77777777-7777-4777-8777-777777777777' },
+    ])(
+      'chỉ cho quiz đã xuất bản và không phải bản sửa: %p (RB-03)',
+      async (patch) => {
+        const { service, repo } = await setup();
+        Object.assign(repo, {
+          findQuizForSnapshot: jest.fn().mockResolvedValue(quiz(patch)),
+        });
+        await expect(
+          service.create(HA, {
+            quizId: session().quizId,
+            kind: 'OPEN',
+            advanceMode: 'TEACHER',
+            questionDuration: 30,
+          }),
+        ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLISHED' });
+      },
     );
-    it.todo(
-      'chụp câu hỏi của quiz vào phiên; sửa quiz sau đó không đổi phiên (RB-04)',
+    it('live mở bỏ qua classId', async () => {
+      const { service, repo } = await setup();
+      const createSession = jest.fn().mockResolvedValue(session());
+      const findClass = jest.fn();
+      Object.assign(repo, {
+        findQuizForSnapshot: jest.fn().mockResolvedValue(quiz()),
+        isPinInUse: jest.fn().mockResolvedValue(false),
+        createSession,
+        findClass,
+      });
+      await service.create(HA, {
+        quizId: session().quizId,
+        kind: 'OPEN',
+        classId: '66666666-6666-4666-8666-666666666666',
+        advanceMode: 'TEACHER',
+        questionDuration: 30,
+      });
+      expect(findClass).not.toHaveBeenCalled();
+      expect(createSession).toHaveBeenCalledWith(
+        expect.objectContaining({ classId: null }),
+      );
+    });
+    it('tài khoản chỉ có vai trò quản trị không mở được live (RB-43)', async () => {
+      const { service, repo } = await setup();
+      Object.assign(repo, {
+        findQuizForSnapshot: jest.fn().mockResolvedValue(quiz()),
+      });
+      await expect(
+        service.create(
+          { ...HA, memberships: [{ orgId: HA.id, role: 'ADMIN' }] },
+          {
+            quizId: session().quizId,
+            kind: 'OPEN',
+            advanceMode: 'TEACHER',
+            questionDuration: 30,
+          },
+        ),
+      ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
+    });
+    it('live lớp cần vai trò Giảng viên và là chủ lớp (RB-46)', async () => {
+      const { service, repo } = await setup();
+      const classroom = {
+        id: '66666666-6666-4666-8666-666666666666',
+        orgId: HA.id,
+        ownerId: HA.id,
+        archivedAt: null,
+      };
+      Object.assign(repo, {
+        findQuizForSnapshot: jest
+          .fn()
+          .mockResolvedValueOnce(quiz())
+          .mockResolvedValueOnce(quiz({ ownerId: OTHER.id })),
+        findClass: jest.fn().mockResolvedValue(classroom),
+      });
+      const dto = {
+        quizId: session().quizId,
+        kind: 'CLASS' as const,
+        classId: classroom.id,
+        advanceMode: 'TEACHER' as const,
+        questionDuration: 30,
+      };
+      await expect(service.create(HA, dto)).rejects.toMatchObject({
+        code: 'ORG_ROLE_REQUIRED',
+      });
+      await expect(
+        service.create(
+          {
+            ...HA,
+            memberships: [{ orgId: HA.id, role: 'TEACHER' }],
+            id: OTHER.id,
+          },
+          dto,
+        ),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    });
+    it.each(['missing', 'archived'] as const)(
+      'live lớp báo lỗi khi lớp %s',
+      async (kind) => {
+        const { service, repo } = await setup();
+        Object.assign(repo, {
+          findQuizForSnapshot: jest.fn().mockResolvedValue(quiz()),
+          findClass: jest.fn().mockResolvedValue(
+            kind === 'missing'
+              ? null
+              : {
+                  id: '66666666-6666-4666-8666-666666666666',
+                  ownerId: HA.id,
+                  orgId: HA.id,
+                  archivedAt: NOW,
+                },
+          ),
+        });
+        await expect(
+          service.create(HA, {
+            quizId: session().quizId,
+            kind: 'CLASS',
+            classId: '66666666-6666-4666-8666-666666666666',
+            advanceMode: 'TEACHER',
+            questionDuration: 30,
+          }),
+        ).rejects.toMatchObject({
+          code: kind === 'missing' ? 'CLASS_NOT_FOUND' : 'CLASS_ARCHIVED',
+        });
+      },
     );
-    it.todo(
-      'trả QUIZ_NOT_FOUND khi không có quiz, NOT_OWNER khi quiz của người khác',
-    );
-    it.todo('trả QUIZ_NOT_PUBLISHED khi quiz còn nháp hoặc là bản sửa (RB-03)');
-    it.todo('chặn tài khoản quản trị tổ chức mở live (RB-43)');
-    it.todo(
-      'live lớp cần vai trò Giảng viên ở tổ chức của lớp và là chủ lớp (RB-46)',
-    );
-    it.todo(
-      'live lớp trả CLASS_NOT_FOUND khi không có lớp, CLASS_ARCHIVED khi lớp đã lưu trữ',
-    );
-    it.todo('live mở bỏ qua classId');
   });
 
   describe('getHostView', () => {
-    it.todo(
-      'chỉ hiện correctIndex khi câu hiện tại đã khoá hoặc phiên đã kết thúc (RB-16)',
-    );
-    it.todo(
-      'questionEndsAt = questionStartedAt + questionDuration, serverTime theo clock (RB-26, NFR-09)',
-    );
-    it.todo('answeredCount chỉ đếm người chưa bị loại đã trả lời câu hiện tại');
-    it.todo(
-      'chế độ tự động: mọi người xong thì phiên tự kết thúc khi đọc (RB-39)',
-    );
+    it('chỉ hiện correctIndex khi câu đã khoá (RB-16)', async () => {
+      const { service, repo } = await setup();
+      const countActiveParticipants = jest.fn().mockResolvedValue(1);
+      const countAnswers = jest.fn().mockResolvedValue(0);
+      Object.assign(repo, { countActiveParticipants, countAnswers });
+      repo.findSessionById.mockResolvedValue(
+        session({
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: NOW,
+        }),
+      );
+      const open = await service.getHostView(HA, session().id);
+      expect(open.currentQuestion?.correctIndex).toBeNull();
+      repo.findSessionById.mockResolvedValue(
+        session({
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: new Date(NOW.getTime() - 30000),
+        }),
+      );
+      const closed = await service.getHostView(HA, session().id);
+      expect(closed.currentQuestion?.correctIndex).toBe(1);
+    });
+    it('trả mốc hết giờ và giờ máy chủ (RB-26, NFR-09)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ status: 'RUNNING', currentIndex: 0, questionStartedAt: NOW }),
+      );
+      Object.assign(repo, {
+        countActiveParticipants: jest.fn().mockResolvedValue(1),
+        countAnswers: jest.fn().mockResolvedValue(0),
+      });
+      const view = await service.getHostView(HA, session().id);
+      expect(view.questionEndsAt).toBe(
+        new Date(NOW.getTime() + 30000).toISOString(),
+      );
+      expect(view.serverTime).toBe(NOW.toISOString());
+    });
+    it('đếm đáp án câu hiện tại qua repository đã lọc người bị loại', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ status: 'RUNNING', currentIndex: 0, questionStartedAt: NOW }),
+      );
+      const countAnswers = jest.fn().mockResolvedValue(2);
+      Object.assign(repo, {
+        countActiveParticipants: jest.fn().mockResolvedValue(3),
+        countAnswers,
+      });
+      const view = await service.getHostView(HA, session().id);
+      expect(view.answeredCount).toBe(2);
+      expect(countAnswers).toHaveBeenCalledWith(session().id, 0);
+    });
+    it('chế độ tự động kết thúc khi mọi người đã xong (RB-39)', async () => {
+      const { service, repo, events } = await setup();
+      const running = session({ status: 'RUNNING', advanceMode: 'AUTO' });
+      const ended = session({
+        status: 'ENDED',
+        advanceMode: 'AUTO',
+        endedAt: NOW,
+      });
+      repo.findSessionById
+        .mockResolvedValueOnce(running)
+        .mockResolvedValue(ended);
+      const endSession = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, {
+        listActiveParticipants: jest.fn().mockResolvedValue([]),
+        countUnfinished: jest.fn().mockResolvedValue(0),
+        countActiveParticipants: jest.fn().mockResolvedValue(0),
+        endSession,
+      });
+      const view = await service.getHostView(HA, running.id);
+      expect(view.status).toBe('ENDED');
+      expect(endSession).toHaveBeenCalledWith(running.id, false, NOW);
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: running.id,
+        reason: 'session.ended',
+      });
+    });
   });
 
   describe('update', () => {
-    it.todo(
-      'đổi hideAvatars ở mọi trạng thái, không đổi dữ liệu nhân vật (RB-42)',
+    it.each(['WAITING', 'RUNNING', 'ENDED'] as const)(
+      'đổi hideAvatars ở trạng thái %s và phát tín hiệu (RB-42)',
+      async (status) => {
+        const { service, repo, events } = await setup();
+        const before = session({ status });
+        const after = session({ status, hideAvatars: true });
+        repo.findSessionById
+          .mockResolvedValueOnce(before)
+          .mockResolvedValue(after);
+        const setHideAvatars = jest.fn().mockResolvedValue(undefined);
+        Object.assign(repo, {
+          setHideAvatars,
+          countActiveParticipants: jest.fn().mockResolvedValue(0),
+          countAnswers: jest.fn().mockResolvedValue(0),
+        });
+        const view = await service.update(HA, before.id, { hideAvatars: true });
+        expect(view.hideAvatars).toBe(true);
+        expect(setHideAvatars).toHaveBeenCalledWith(before.id, true);
+        expect(events.emit).toHaveBeenCalledWith('live.changed', {
+          sessionId: before.id,
+          reason: 'session.updated',
+        });
+      },
     );
-    it.todo('phát live.changed session.updated');
   });
 
   describe('start', () => {
-    it.todo('trả LIVE_NO_PARTICIPANTS khi chưa có người chưa bị loại (RB-08)');
-    it.todo(
-      'trả LIVE_ALREADY_STARTED khi đang chạy, LIVE_ENDED khi đã kết thúc (RB-05)',
+    it('trả LIVE_NO_PARTICIPANTS khi chưa có người chưa bị loại (RB-08)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      Object.assign(repo, {
+        countActiveParticipants: jest.fn().mockResolvedValue(0),
+      });
+      await expect(service.start(HA, session().id)).rejects.toMatchObject({
+        code: 'LIVE_NO_PARTICIPANTS',
+      });
+    });
+    it.each(['RUNNING', 'ENDED'] as const)(
+      'không bắt đầu phiên đã %s (RB-05)',
+      async (status) => {
+        const { service, repo } = await setup();
+        repo.findSessionById.mockResolvedValue(session({ status }));
+        await expect(service.start(HA, session().id)).rejects.toMatchObject({
+          code: status === 'RUNNING' ? 'LIVE_ALREADY_STARTED' : 'LIVE_ENDED',
+        });
+      },
     );
-    it.todo(
-      'chế độ giáo viên mở câu 0 lúc clock.now(); chế độ tự động giao câu 0 cho từng người (RB-38)',
-    );
-    it.todo(
-      'bấm bắt đầu lặp đồng thời (repo.startSession false) trả LIVE_ALREADY_STARTED',
-    );
-    it.todo('phát live.changed session.started');
+    it('chế độ tự động giao câu đầu cho từng người cùng giờ máy chủ (RB-38)', async () => {
+      const { service, repo } = await setup();
+      const waiting = session({ advanceMode: 'AUTO' });
+      const running = session({
+        status: 'RUNNING',
+        advanceMode: 'AUTO',
+        startedAt: NOW,
+      });
+      repo.findSessionById
+        .mockResolvedValueOnce(waiting)
+        .mockResolvedValue(running);
+      const startSession = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, {
+        countActiveParticipants: jest.fn().mockResolvedValue(1),
+        startSession,
+        listActiveParticipants: jest.fn().mockResolvedValue([]),
+        countUnfinished: jest.fn().mockResolvedValue(1),
+      });
+      const view = await service.start(HA, waiting.id);
+      expect(startSession).toHaveBeenCalledWith(waiting.id, 'AUTO', NOW);
+      expect(view.status).toBe('RUNNING');
+      expect(view.currentQuestion).toBeNull();
+    });
+    it('gửi bắt đầu đồng thời chỉ một lần thành công', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      Object.assign(repo, {
+        countActiveParticipants: jest.fn().mockResolvedValue(1),
+        startSession: jest.fn().mockResolvedValue(false),
+      });
+      await expect(service.start(HA, session().id)).rejects.toMatchObject({
+        code: 'LIVE_ALREADY_STARTED',
+      });
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+    it('bắt đầu đúng một lần và phát tín hiệu (RB-08)', async () => {
+      const { service, repo, events } = await setup();
+      const waiting = session();
+      const running = session({
+        status: 'RUNNING',
+        currentIndex: 0,
+        questionStartedAt: NOW,
+        startedAt: NOW,
+      });
+      repo.findSessionById
+        .mockResolvedValueOnce(waiting)
+        .mockResolvedValue(running);
+      const startSession = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, {
+        countActiveParticipants: jest.fn().mockResolvedValue(1),
+        countAnswers: jest.fn().mockResolvedValue(0),
+        startSession,
+      });
+      const view = await service.start(HA, waiting.id);
+      expect(view.status).toBe('RUNNING');
+      expect(view.currentIndex).toBe(0);
+      expect(startSession).toHaveBeenCalledWith(waiting.id, 'TEACHER', NOW);
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: waiting.id,
+        reason: 'session.started',
+      });
+    });
   });
 
   describe('nextQuestion', () => {
-    it.todo('chỉ chế độ giáo viên và chỉ khi đang chạy (RB-08, RB-39)');
-    it.todo('chuyển sớm thì câu cũ khoá ngay (RB-27)');
-    it.todo('đang ở câu cuối thì kết thúc phiên với endedEarly false');
-    it.todo('bấm chuyển lặp đồng thời không bỏ qua câu (AC-03)');
-    it.todo('phát live.changed question.opened');
+    it.each([
+      {
+        mode: 'AUTO' as const,
+        status: 'RUNNING' as const,
+        code: 'LIVE_MODE_MISMATCH',
+      },
+      {
+        mode: 'TEACHER' as const,
+        status: 'WAITING' as const,
+        code: 'LIVE_NOT_RUNNING',
+      },
+      {
+        mode: 'TEACHER' as const,
+        status: 'ENDED' as const,
+        code: 'LIVE_ENDED',
+      },
+    ])(
+      'chỉ chuyển câu khi giáo viên điều khiển phiên đang chạy: %p',
+      async ({ mode, status, code }) => {
+        const { service, repo } = await setup();
+        repo.findSessionById.mockResolvedValue(
+          session({ advanceMode: mode, status }),
+        );
+        await expect(
+          service.nextQuestion(HA, session().id, { fromIndex: 0 }),
+        ).rejects.toMatchObject({ code });
+      },
+    );
+    it('chuyển sớm khóa ngay câu cũ và phát question.opened (RB-27)', async () => {
+      const { service, repo, events } = await setup();
+      const questions = [
+        readSnapshot(session())[0],
+        {
+          text: 'Câu 2?',
+          options: ['A', 'B', 'C', 'D'] as [string, string, string, string],
+          correctIndex: 2,
+        },
+      ] as unknown as LiveSessionWithQuiz['questions'];
+      const first = session({
+        status: 'RUNNING',
+        questions,
+        currentIndex: 0,
+        questionStartedAt: NOW,
+      });
+      const second = session({
+        status: 'RUNNING',
+        questions,
+        currentIndex: 1,
+        questionStartedAt: NOW,
+      });
+      repo.findSessionById
+        .mockResolvedValueOnce(first)
+        .mockResolvedValue(second);
+      const openNextQuestion = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, {
+        openNextQuestion,
+        countActiveParticipants: jest.fn().mockResolvedValue(1),
+        countAnswers: jest.fn().mockResolvedValue(0),
+      });
+      const view = await service.nextQuestion(HA, first.id, { fromIndex: 0 });
+      expect(view.currentIndex).toBe(1);
+      expect(openNextQuestion).toHaveBeenCalledWith(first.id, 0, NOW);
+      expect(
+        teacherAdvance.isLocked(
+          second,
+          { kickedAt: null } as LiveParticipant,
+          0,
+          NOW,
+        ),
+      ).toBe(true);
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: first.id,
+        reason: 'question.opened',
+      });
+    });
+    it('câu cuối kết thúc phiên, không tính kết thúc sớm', async () => {
+      const { service, repo, events } = await setup();
+      const running = session({
+        status: 'RUNNING',
+        currentIndex: 0,
+        questionStartedAt: NOW,
+      });
+      const ended = session({
+        status: 'ENDED',
+        currentIndex: 0,
+        questionStartedAt: NOW,
+        endedAt: NOW,
+      });
+      repo.findSessionById
+        .mockResolvedValueOnce(running)
+        .mockResolvedValueOnce(running)
+        .mockResolvedValue(ended);
+      const endSession = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, {
+        endSession,
+        countActiveParticipants: jest.fn().mockResolvedValue(1),
+        countAnswers: jest.fn().mockResolvedValue(0),
+      });
+      const view = await service.nextQuestion(HA, running.id, { fromIndex: 0 });
+      expect(view.status).toBe('ENDED');
+      expect(endSession).toHaveBeenCalledWith(running.id, false, NOW);
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: running.id,
+        reason: 'session.ended',
+      });
+    });
+    it('fromIndex cũ không chuyển thêm câu (AC-03)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ status: 'RUNNING', currentIndex: 1, questionStartedAt: NOW }),
+      );
+      const openNextQuestion = jest.fn();
+      Object.assign(repo, {
+        countActiveParticipants: jest.fn().mockResolvedValue(1),
+        countAnswers: jest.fn().mockResolvedValue(0),
+        openNextQuestion,
+      });
+      const view = await service.nextQuestion(HA, session().id, {
+        fromIndex: 0,
+      });
+      expect(view.currentIndex).toBe(1);
+      expect(openNextQuestion).not.toHaveBeenCalled();
+    });
   });
 
   describe('end', () => {
-    it.todo(
-      'WAITING hoặc RUNNING sang ENDED; gọi lặp trả trạng thái hiện tại (RB-05)',
+    it.each(['WAITING', 'RUNNING'] as const)(
+      'kết thúc phiên %s đúng một lần và phát session.ended',
+      async (status) => {
+        const { service, repo, events } = await setup();
+        const before = session({
+          status,
+          currentIndex: status === 'RUNNING' ? 0 : null,
+        });
+        const after = session({
+          status: 'ENDED',
+          currentIndex: before.currentIndex,
+          endedAt: NOW,
+        });
+        repo.findSessionById
+          .mockResolvedValueOnce(before)
+          .mockResolvedValue(after);
+        const endSession = jest.fn().mockResolvedValue(true);
+        Object.assign(repo, {
+          endSession,
+          countActiveParticipants: jest.fn().mockResolvedValue(0),
+          countAnswers: jest.fn().mockResolvedValue(0),
+        });
+        const view = await service.end(HA, before.id);
+        expect(view.status).toBe('ENDED');
+        expect(endSession).toHaveBeenCalledWith(
+          before.id,
+          status === 'WAITING',
+          NOW,
+        );
+        expect(events.emit).toHaveBeenCalledWith('live.changed', {
+          sessionId: before.id,
+          reason: 'session.ended',
+        });
+      },
     );
-    it.todo(
-      'endedEarly theo số câu đã mở (giáo viên) hoặc người chưa xong (tự động)',
-    );
-    it.todo('phát live.changed session.ended');
+    it('gọi kết thúc lặp trả phiên đã kết thúc và không phát thêm tín hiệu', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ status: 'ENDED', endedAt: NOW }),
+      );
+      const endSession = jest.fn();
+      Object.assign(repo, {
+        endSession,
+        countActiveParticipants: jest.fn().mockResolvedValue(0),
+        countAnswers: jest.fn().mockResolvedValue(0),
+      });
+      expect((await service.end(HA, session().id)).status).toBe('ENDED');
+      expect(endSession).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+    it('chế độ tự động tính endedEarly từ người chưa hoàn tất', async () => {
+      const { service, repo } = await setup();
+      const running = session({ status: 'RUNNING', advanceMode: 'AUTO' });
+      repo.findSessionById
+        .mockResolvedValueOnce(running)
+        .mockResolvedValue(
+          session({ status: 'ENDED', advanceMode: 'AUTO', endedAt: NOW }),
+        );
+      const endSession = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, {
+        listActiveParticipants: jest.fn().mockResolvedValue([]),
+        countUnfinished: jest.fn().mockResolvedValue(1),
+        countActiveParticipants: jest.fn().mockResolvedValue(1),
+        endSession,
+      });
+      await service.end(HA, running.id);
+      expect(endSession).toHaveBeenCalledWith(running.id, true, NOW);
+    });
   });
 
   describe('listParticipants', () => {
-    it.todo(
-      'chỉ người chưa bị loại theo thứ tự vào phòng, không có đúng sai (RB-16, RB-39)',
-    );
-    it.todo(
-      'chế độ tự động trả câu đang làm của từng người theo giờ máy chủ (RB-38)',
-    );
+    it('trả người còn trong phòng theo thứ tự repository, không lộ đáp án (RB-16)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      const listActiveParticipants = jest.fn().mockResolvedValue([
+        participantRow({ name: 'Minh', answers: [] }),
+        participantRow({
+          id: '66666666-6666-4666-8666-666666666666',
+          name: 'An',
+          answers: [],
+        }),
+      ]);
+      Object.assign(repo, { listActiveParticipants });
+      const rows = await service.listParticipants(HA, session().id);
+      expect(rows.map((p) => p.name)).toEqual(['Minh', 'An']);
+      expect(rows[0]).not.toHaveProperty('answers');
+      expect(rows[0]).not.toHaveProperty('email');
+      expect(listActiveParticipants).toHaveBeenCalledWith(session().id);
+    });
+    it('chế độ tự động bù tiến độ theo giờ máy chủ (RB-38)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({
+          status: 'RUNNING',
+          advanceMode: 'AUTO',
+          questions: twoQuestions(),
+        }),
+      );
+      const before = participantRow({
+        questionStartedAt: new Date(NOW.getTime() - 30000),
+      });
+      const after = participantRow({ currentIndex: 1, questionStartedAt: NOW });
+      const listActiveParticipants = jest
+        .fn()
+        .mockResolvedValueOnce([before])
+        .mockResolvedValueOnce([after]);
+      const moveParticipant = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, {
+        listActiveParticipants,
+        moveParticipant,
+        countUnfinished: jest.fn().mockResolvedValue(1),
+      });
+      const rows = await service.listParticipants(HA, session().id);
+      expect(rows[0].currentIndex).toBe(1);
+      expect(moveParticipant).toHaveBeenCalledWith(
+        before.id,
+        0,
+        expect.objectContaining({ currentIndex: 1, questionStartedAt: NOW }),
+      );
+    });
   });
 
   describe('kick', () => {
-    it.todo(
-      'chỉ loại khi phòng CHỜ, sau đó trả LIVE_ALREADY_STARTED hoặc LIVE_ENDED (RB-41)',
+    it.each(['RUNNING', 'ENDED'] as const)(
+      'không loại người khi phiên %s (RB-41)',
+      async (status) => {
+        const { service, repo } = await setup();
+        repo.findSessionById.mockResolvedValue(session({ status }));
+        await expect(
+          service.kick(HA, session().id, participantRow().id),
+        ).rejects.toMatchObject({
+          code: status === 'RUNNING' ? 'LIVE_ALREADY_STARTED' : 'LIVE_ENDED',
+        });
+      },
     );
-    it.todo('trả PARTICIPANT_NOT_FOUND khi người không thuộc phiên');
-    it.todo('loại lặp không lỗi; ghi kickedAt theo clock, không xoá dòng');
-    it.todo('phát live.changed participant.left kèm participantId');
+    it('báo không tìm thấy người ngoài phiên', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      Object.assign(repo, {
+        findParticipant: jest.fn().mockResolvedValue(null),
+      });
+      await expect(
+        service.kick(HA, session().id, participantRow().id),
+      ).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
+    });
+    it('loại đúng một lần theo giờ máy chủ và báo participant.left (RB-41)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      const kickParticipant = jest.fn().mockResolvedValue(undefined);
+      const findParticipant = jest
+        .fn()
+        .mockResolvedValueOnce(participantRow())
+        .mockResolvedValue(participantRow({ kickedAt: NOW }));
+      Object.assign(repo, { findParticipant, kickParticipant });
+      await service.kick(HA, session().id, participantRow().id);
+      await service.kick(HA, session().id, participantRow().id);
+      expect(kickParticipant).toHaveBeenCalledTimes(1);
+      expect(kickParticipant).toHaveBeenCalledWith(participantRow().id, NOW);
+      expect(events.emit).toHaveBeenCalledTimes(1);
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: session().id,
+        reason: 'participant.left',
+        participantId: participantRow().id,
+      });
+    });
   });
 
   describe('lookupRoom', () => {
-    it.todo('trả ROOM_NOT_FOUND khi không có phòng với PIN');
-    it.todo('ưu tiên phòng chưa kết thúc; joinable chỉ khi CHỜ (RB-06, RB-07)');
+    it('trả ROOM_NOT_FOUND khi không có phòng với PIN', async () => {
+      const { service, repo } = await setup();
+      Object.assign(repo, {
+        findSessionByPin: jest.fn().mockResolvedValue(null),
+      });
+      await expect(service.lookupRoom('482913')).rejects.toMatchObject({
+        code: 'ROOM_NOT_FOUND',
+      });
+    });
+    it.each(['WAITING', 'RUNNING', 'ENDED'] as const)(
+      'phòng %s có trạng thái joinable đúng (RB-06, RB-07)',
+      async (status) => {
+        const { service, repo } = await setup();
+        Object.assign(repo, {
+          findSessionByPin: jest.fn().mockResolvedValue(session({ status })),
+        });
+        const room = await service.lookupRoom(session().pin);
+        expect(room.status).toBe(status);
+        expect(room.joinable).toBe(status === 'WAITING');
+      },
+    );
   });
 
   describe('join', () => {
-    it.todo(
-      'trả LIVE_NOT_FOUND khi không có phiên, LIVE_ENDED khi đã kết thúc (RB-06)',
+    it('gán nhân vật ngẫu nhiên khi không chọn và không lưu vào hồ sơ (RB-35, RB-36)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      const addParticipant = jest.fn().mockImplementation(async (data) => ({
+        ...data,
+        id: '55555555-5555-4555-8555-555555555555',
+        joinedAt: NOW,
+        kickedAt: null,
+        currentIndex: 0,
+        questionStartedAt: null,
+        finishedAt: null,
+        answers: [],
+      }));
+      Object.assign(repo, {
+        listNames: jest.fn().mockResolvedValue([]),
+        addParticipant,
+      });
+      const result = await service.join(undefined, session().id, {
+        name: 'Minh',
+      });
+      expect(result.participant.avatar).toEqual(
+        expect.objectContaining({
+          skin: expect.any(String),
+          color: expect.any(String),
+          accessory: expect.any(String),
+        }),
+      );
+      expect(addParticipant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sessionId: session().id,
+          accountId: null,
+          avatar: result.participant.avatar,
+        }),
+      );
+    });
+    it('từ chối nhân vật ngoài danh mục (RB-35)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      const listNames = jest.fn();
+      Object.assign(repo, { listNames, addParticipant: jest.fn() });
+      await expect(
+        service.join(undefined, session().id, {
+          name: 'Minh',
+          avatar: { ...CAT, color: 'red' },
+        }),
+      ).rejects.toMatchObject({ code: 'AVATAR_INVALID' });
+      expect(listNames).not.toHaveBeenCalled();
+    });
+    it('phân biệt phòng không có, đã chạy và đã kết thúc (RB-06, RB-07)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(session({ status: 'RUNNING' }))
+        .mockResolvedValue(session({ status: 'ENDED' }));
+      const dto = { name: 'Minh', avatar: CAT };
+      await expect(
+        service.join(undefined, session().id, dto),
+      ).rejects.toMatchObject({ code: 'LIVE_NOT_FOUND' });
+      await expect(
+        service.join(undefined, session().id, dto),
+      ).rejects.toMatchObject({ code: 'LIVE_ALREADY_STARTED' });
+      await expect(
+        service.join(undefined, session().id, dto),
+      ).rejects.toMatchObject({ code: 'LIVE_ENDED' });
+    });
+    it.each([' ', '                  ', 'Tên quá dài hơn 16 ký tự'])(
+      'tên %p không hợp lệ (RB-40)',
+      async (name) => {
+        const { service, repo } = await setup();
+        repo.findSessionById.mockResolvedValue(session());
+        await expect(
+          service.join(undefined, session().id, { name, avatar: CAT }),
+        ).rejects.toMatchObject({ code: 'NAME_INVALID' });
+      },
     );
-    it.todo(
-      'người mới vào khi phiên đang chạy thì LIVE_ALREADY_STARTED (RB-07)',
-    );
-    it.todo(
-      'live mở: tên trim 1 đến 16 ký tự, không chỉ khoảng trắng, sai thì NAME_INVALID (RB-40)',
-    );
-    it.todo('tên trùng thêm hậu tố (2), (3) (RB-29, RB-40)');
-    it.todo(
-      'live lớp: chưa đăng nhập thì UNAUTHENTICATED, ngoài danh sách lớp thì NOT_IN_CLASS_ROSTER (RB-22, RB-46)',
-    );
-    it.todo('live lớp: bỏ trống tên thì dùng tên tài khoản (BR-LRN-08)');
-    it.todo(
-      'live lớp: tài khoản đã vào được cấp token mới cho dòng cũ, kể cả khi đang chạy (RB-07, RB-09)',
-    );
-    it.todo('chỉ lưu hashToken, trả participantToken gốc một lần (DR-04)');
-    it.todo('phát live.changed participant.joined');
+    it('trim tên, thêm hậu tố để phân biệt trùng và chỉ lưu hash token (RB-29, DR-04)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      const addParticipant = jest
+        .fn()
+        .mockImplementation(async (data) => participantRow(data));
+      Object.assign(repo, {
+        listNames: jest.fn().mockResolvedValue(['Minh', 'Minh (2)']),
+        addParticipant,
+      });
+      const result = await service.join(undefined, session().id, {
+        name: '  Minh  ',
+        avatar: CAT,
+      });
+      expect(result.participant.name).toBe('Minh (3)');
+      expect(addParticipant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Minh (3)',
+          tokenHash: hashToken(result.participantToken),
+        }),
+      );
+      expect(addParticipant.mock.calls[0][0].tokenHash).not.toBe(
+        result.participantToken,
+      );
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: session().id,
+        reason: 'participant.joined',
+      });
+    });
+    it('live lớp chặn khách và người ngoài danh sách (RB-22, RB-46)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({
+          kind: 'CLASS',
+          classId: '66666666-6666-4666-8666-666666666666',
+        }),
+      );
+      const isInClassRoster = jest.fn().mockResolvedValue(false);
+      Object.assign(repo, { isInClassRoster });
+      const dto = {
+        avatar: { skin: 'cat', color: 'orange', accessory: 'none' },
+      };
+      await expect(
+        service.join(undefined, session().id, dto),
+      ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+      await expect(service.join(HA, session().id, dto)).rejects.toMatchObject({
+        code: 'NOT_IN_CLASS_ROSTER',
+      });
+      expect(isInClassRoster).toHaveBeenCalledWith(
+        '66666666-6666-4666-8666-666666666666',
+        HA.id,
+      );
+    });
+    it('live lớp dùng tên tài khoản khi vào phòng (BR-LRN-08)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ kind: 'CLASS', classId: HA.id }),
+      );
+      const addParticipant = jest
+        .fn()
+        .mockImplementation(async (data) => participantRow(data));
+      Object.assign(repo, {
+        isInClassRoster: jest.fn().mockResolvedValue(true),
+        findParticipantByAccount: jest.fn().mockResolvedValue(null),
+        listNames: jest.fn().mockResolvedValue([]),
+        addParticipant,
+      });
+      const result = await service.join(HA, session().id, { avatar: CAT });
+      expect(result.participant.name).toBe(HA.name);
+      expect(addParticipant).toHaveBeenCalledWith(
+        expect.objectContaining({ name: HA.name, accountId: HA.id }),
+      );
+    });
+    it('live lớp cấp token mới cho cùng người khi phiên đang chạy (RB-07, RB-09)', async () => {
+      const { service, repo } = await setup();
+      const live = session({
+        kind: 'CLASS',
+        classId: '66666666-6666-4666-8666-666666666666',
+        status: 'RUNNING',
+      });
+      repo.findSessionById.mockResolvedValue(live);
+      const person = {
+        id: '55555555-5555-4555-8555-555555555555',
+        sessionId: live.id,
+        accountId: HA.id,
+        name: HA.name,
+        avatar: { skin: 'cat', color: 'orange', accessory: 'none' },
+        tokenHash: 'old-hash',
+        joinedAt: NOW,
+        kickedAt: null,
+        currentIndex: 0,
+        questionStartedAt: NOW,
+        finishedAt: null,
+        answers: [],
+      };
+      const replaceToken = jest.fn().mockResolvedValue(undefined);
+      const addParticipant = jest.fn();
+      Object.assign(repo, {
+        isInClassRoster: jest.fn().mockResolvedValue(true),
+        findParticipantByAccount: jest.fn().mockResolvedValue(person),
+        replaceToken,
+        addParticipant,
+      });
+      const result = await service.join(HA, live.id, { avatar: person.avatar });
+      expect(result.participant.id).toBe(person.id);
+      expect(result.participantToken).toEqual(expect.any(String));
+      expect(replaceToken).toHaveBeenCalledWith(person.id, expect.any(String));
+      expect(addParticipant).not.toHaveBeenCalled();
+    });
   });
 
   describe('getMyState', () => {
-    it.todo(
-      'trả PARTICIPANT_NOT_FOUND khi token sai hoặc thuộc phiên khác (AC-08)',
+    it.each([null, participantRow({ sessionId: OTHER.id })])(
+      'token sai hoặc phiên khác trả PARTICIPANT_NOT_FOUND (AC-08)',
+      async (me) => {
+        const { service, repo } = await setup();
+        Object.assign(repo, {
+          findParticipantByTokenHash: jest.fn().mockResolvedValue(me),
+        });
+        await expect(
+          service.getMyState(session().id, 'token'),
+        ).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
+      },
     );
-    it.todo('người bị loại nhận kicked = true (RB-41)');
-    it.todo(
-      'câu hiện tại không có correctIndex, myChoice không kèm đúng sai (RB-16)',
-    );
-    it.todo(
-      'refresh không đặt lại timer; chế độ tự động hết giờ tự sang câu (RB-26, RB-38)',
-    );
+    it('người bị loại vẫn thấy trạng thái kicked (RB-41)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValue(participantRow({ kickedAt: NOW })),
+      });
+      const state = await service.getMyState(session().id, 'token');
+      expect(state.kicked).toBe(true);
+      expect(state.question).toBeNull();
+    });
+    it('câu hiện tại không lộ correctIndex hoặc kết quả, chỉ có myChoice (RB-16)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ status: 'RUNNING', currentIndex: 0, questionStartedAt: NOW }),
+      );
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(
+          participantRow({
+            answers: [
+              {
+                questionIndex: 0,
+                choice: 1,
+                correct: true,
+                points: 100,
+                answeredAt: NOW,
+              },
+            ] as ParticipantWithAnswers['answers'],
+          }),
+        ),
+      });
+      const state = await service.getMyState(session().id, 'token');
+      expect(state.question).not.toHaveProperty('correctIndex');
+      expect(state.myChoice).toBe(1);
+      expect(state).not.toHaveProperty('correct');
+    });
+    it('refresh giữ timer máy chủ; chế độ tự động sang câu sau khi hết giờ (RB-26, RB-38)', async () => {
+      const { service, repo } = await setup();
+      const live = session({
+        status: 'RUNNING',
+        advanceMode: 'AUTO',
+        questions: twoQuestions(),
+      });
+      repo.findSessionById.mockResolvedValue(live);
+      const before = participantRow({
+        questionStartedAt: new Date(NOW.getTime() - 30000),
+      });
+      const after = participantRow({ currentIndex: 1, questionStartedAt: NOW });
+      const findParticipantByTokenHash = jest
+        .fn()
+        .mockResolvedValueOnce(before)
+        .mockResolvedValue(after);
+      const moveParticipant = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, {
+        findParticipantByTokenHash,
+        listActiveParticipants: jest.fn().mockResolvedValue([before]),
+        countUnfinished: jest.fn().mockResolvedValue(1),
+        moveParticipant,
+      });
+      const state = await service.getMyState(live.id, 'token');
+      expect(state.question?.index).toBe(1);
+      expect(state.questionEndsAt).toBe(
+        new Date(NOW.getTime() + 30000).toISOString(),
+      );
+      expect(moveParticipant).toHaveBeenCalledWith(
+        before.id,
+        0,
+        expect.objectContaining({ currentIndex: 1 }),
+      );
+    });
   });
 
   describe('updateMyAvatar', () => {
-    it.todo(
-      'chỉ đổi khi phòng CHỜ, sau đó trả LIVE_ALREADY_STARTED hoặc LIVE_ENDED (RB-36)',
+    const person = (kickedAt: Date | null = null) => ({
+      id: '55555555-5555-4555-8555-555555555555',
+      sessionId: session().id,
+      accountId: null,
+      name: 'Minh',
+      avatar: CAT,
+      tokenHash: 'hash',
+      joinedAt: NOW,
+      kickedAt,
+      currentIndex: 0,
+      questionStartedAt: null,
+      finishedAt: null,
+      answers: [],
+    });
+    it('đổi nhân vật trong phòng CHỜ và phát participant.updated (RB-36)', async () => {
+      const { service, repo, events } = await setup();
+      const updated = { ...person(), avatar: { ...CAT, skin: 'fox' } };
+      repo.findSessionById.mockResolvedValue(session());
+      const updateAvatar = jest.fn().mockResolvedValue(updated);
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValueOnce(person())
+          .mockResolvedValueOnce(updated),
+        updateAvatar,
+      });
+      const result = await service.updateMyAvatar(session().id, 'token', {
+        avatar: updated.avatar,
+      });
+      expect(result.participant.avatar).toEqual(updated.avatar);
+      expect(updateAvatar).toHaveBeenCalledWith(person().id, updated.avatar);
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: session().id,
+        reason: 'participant.updated',
+      });
+    });
+    it.each(['RUNNING', 'ENDED'] as const)(
+      'khóa đổi nhân vật khi phiên %s',
+      async (status) => {
+        const { service, repo, events } = await setup();
+        repo.findSessionById.mockResolvedValue(session({ status }));
+        const updateAvatar = jest.fn();
+        Object.assign(repo, {
+          findParticipantByTokenHash: jest.fn().mockResolvedValue(person()),
+          updateAvatar,
+        });
+        await expect(
+          service.updateMyAvatar(session().id, 'token', { avatar: CAT }),
+        ).rejects.toMatchObject({
+          code: status === 'RUNNING' ? 'LIVE_ALREADY_STARTED' : 'LIVE_ENDED',
+        });
+        expect(updateAvatar).not.toHaveBeenCalled();
+        expect(events.emit).not.toHaveBeenCalled();
+      },
     );
-    it.todo('người bị loại trả PARTICIPANT_KICKED (RB-41)');
-    it.todo('phát live.changed participant.updated để sảnh tải lại');
+    it('người bị loại không đổi được nhân vật (RB-41)', async () => {
+      const { service, repo } = await setup();
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(person(NOW)),
+      });
+      await expect(
+        service.updateMyAvatar(session().id, 'token', { avatar: CAT }),
+      ).rejects.toMatchObject({ code: 'PARTICIPANT_KICKED' });
+    });
+    it('đổi sang nhân vật ngẫu nhiên khác nhân vật hiện tại (RB-35)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      let current = person();
+      const updateAvatar = jest.fn().mockImplementation(async (_id, avatar) => {
+        current = { ...current, avatar };
+        return current;
+      });
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockImplementation(async () => current),
+        updateAvatar,
+      });
+      const result = await service.updateMyAvatar(session().id, 'token', {});
+      expect(result.participant.avatar).not.toEqual(CAT);
+      expect(updateAvatar).toHaveBeenCalledWith(
+        person().id,
+        result.participant.avatar,
+      );
+    });
+    it('từ chối nhân vật ngoài danh mục khi đổi (RB-35)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      const updateAvatar = jest.fn();
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(person()),
+        updateAvatar,
+      });
+      await expect(
+        service.updateMyAvatar(session().id, 'token', {
+          avatar: { ...CAT, accessory: 'sword' },
+        }),
+      ).rejects.toMatchObject({ code: 'AVATAR_INVALID' });
+      expect(updateAvatar).not.toHaveBeenCalled();
+    });
+    it('từ chối giá trị ngoài danh mục, và chọn ngẫu nhiên từ danh mục (RB-35)', () => {
+      expect(() => resolveAvatar({ ...CAT, skin: 'dragon' })).toThrow();
+      for (let i = 0; i < 30; i++) {
+        const avatar = resolveAvatar();
+        expect(['cat', 'bear', 'fox', 'penguin', 'slime']).toContain(
+          avatar.skin,
+        );
+        expect([
+          '#FF9A3D',
+          '#FF8FB1',
+          '#5EE6C0',
+          '#B58CFF',
+          '#4DD0F5',
+          '#FFE14D',
+        ]).toContain(avatar.color);
+        expect([
+          'none',
+          'wizard',
+          'shades',
+          'crown',
+          'headset',
+          'bow',
+        ]).toContain(avatar.accessory);
+      }
+    });
   });
 
   describe('answer', () => {
-    it.todo(
-      'ghi lần đầu trả ACCEPTED, 100 điểm nếu đúng, 0 nếu sai, không điểm tốc độ (RB-17)',
+    it('ghi lần đầu trả ACCEPTED, 100 điểm nếu đúng (RB-17)', async () => {
+      const { service, repo, events } = await setup();
+      const person = {
+        id: '55555555-5555-4555-8555-555555555555',
+        sessionId: session().id,
+        kickedAt: null,
+        finishedAt: null,
+        currentIndex: 0,
+        questionStartedAt: NOW,
+        answers: [],
+      };
+      const live = session({
+        status: 'RUNNING',
+        currentIndex: 0,
+        questionStartedAt: NOW,
+      });
+      repo.findSessionById.mockResolvedValue(live);
+      const insertAnswerIfAbsent = jest.fn().mockResolvedValue({
+        created: true,
+        answer: { choice: 1, answeredAt: NOW },
+      });
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(person),
+        insertAnswerIfAbsent,
+      });
+      await expect(
+        service.answer(live.id, 'token', 0, { choice: 1 }),
+      ).resolves.toEqual({
+        outcome: 'ACCEPTED',
+        choice: 1,
+        answeredAt: NOW.toISOString(),
+      });
+      expect(insertAnswerIfAbsent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          participantId: person.id,
+          choice: 1,
+          correct: true,
+          points: 100,
+        }),
+      );
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: live.id,
+        reason: 'answer.received',
+      });
+    });
+    it('gửi lặp trả DUPLICATE với lựa chọn cũ, kể cả khi phiên đã kết thúc (RB-09, RB-10)', async () => {
+      const { service, repo, events } = await setup();
+      const person = {
+        id: '55555555-5555-4555-8555-555555555555',
+        sessionId: session().id,
+        kickedAt: null,
+        answers: [{ questionIndex: 0, choice: 2, answeredAt: NOW }],
+      };
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(person),
+      });
+      await expect(
+        service.answer(session().id, 'token', 0, { choice: 1 }),
+      ).resolves.toEqual({
+        outcome: 'DUPLICATE',
+        choice: 2,
+        answeredAt: NOW.toISOString(),
+      });
+      expect(repo.findSessionById).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+    it('gửi đồng thời trả DUPLICATE với đáp án đã lưu, không phát tín hiệu', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ status: 'RUNNING', currentIndex: 0, questionStartedAt: NOW }),
+      );
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValue(participantRow()),
+        insertAnswerIfAbsent: jest.fn().mockResolvedValue({
+          created: false,
+          answer: { choice: 2, answeredAt: NOW },
+        }),
+      });
+      const response = await service.answer(session().id, 'token', 0, {
+        choice: 1,
+      });
+      expect(response).toEqual({
+        outcome: 'DUPLICATE',
+        choice: 2,
+        answeredAt: NOW.toISOString(),
+      });
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+    it('tại mốc hết giờ trả ANSWER_LOCKED theo giờ máy chủ (RB-26, NFR-09)', async () => {
+      const { service, repo } = await setup();
+      const person = {
+        id: '55555555-5555-4555-8555-555555555555',
+        sessionId: session().id,
+        kickedAt: null,
+        finishedAt: null,
+        currentIndex: 0,
+        answers: [],
+      };
+      repo.findSessionById.mockResolvedValue(
+        session({
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: new Date(NOW.getTime() - 30000),
+        }),
+      );
+      const insertAnswerIfAbsent = jest.fn();
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(person),
+        insertAnswerIfAbsent,
+      });
+      await expect(
+        service.answer(session().id, 'token', 0, { choice: 1 }),
+      ).rejects.toMatchObject({ code: 'ANSWER_LOCKED' });
+      expect(insertAnswerIfAbsent).not.toHaveBeenCalled();
+    });
+    it.each([1, 2])(
+      'câu %s không phải câu đang mở trả ANSWER_LOCKED (RB-27)',
+      async (questionIndex) => {
+        const { service, repo } = await setup();
+        repo.findSessionById.mockResolvedValue(
+          session({
+            status: 'RUNNING',
+            currentIndex: 0,
+            questionStartedAt: NOW,
+          }),
+        );
+        Object.assign(repo, {
+          findParticipantByTokenHash: jest
+            .fn()
+            .mockResolvedValue(participantRow()),
+        });
+        await expect(
+          service.answer(session().id, 'token', questionIndex, { choice: 1 }),
+        ).rejects.toMatchObject({ code: 'ANSWER_LOCKED' });
+      },
     );
-    it.todo(
-      'gửi lặp trả DUPLICATE với lựa chọn cũ, kể cả khi đã chuyển câu hoặc kết thúc (RB-09, RB-10)',
+    it.each(['WAITING', 'ENDED'] as const)(
+      'phiên %s không nhận đáp án',
+      async (status) => {
+        const { service, repo } = await setup();
+        repo.findSessionById.mockResolvedValue(session({ status }));
+        Object.assign(repo, {
+          findParticipantByTokenHash: jest
+            .fn()
+            .mockResolvedValue(participantRow()),
+        });
+        await expect(
+          service.answer(session().id, 'token', 0, { choice: 1 }),
+        ).rejects.toMatchObject({
+          code: status === 'WAITING' ? 'LIVE_NOT_RUNNING' : 'LIVE_ENDED',
+        });
+      },
     );
-    it.todo('gửi đồng thời (insertAnswerIfAbsent created false) trả DUPLICATE');
-    it.todo(
-      'tại hoặc sau mốc hết giờ trả ANSWER_LOCKED theo giờ máy chủ (RB-26, NFR-09)',
-    );
-    it.todo('câu đã qua hoặc chưa tới trả ANSWER_LOCKED (RB-27, RB-38)');
-    it.todo('phiên chưa chạy trả LIVE_NOT_RUNNING, đã kết thúc trả LIVE_ENDED');
-    it.todo('người bị loại trả PARTICIPANT_KICKED (RB-41)');
-    it.todo('chế độ giáo viên không tự chuyển câu sau khi trả lời (RB-08)');
-    it.todo(
-      'chế độ tự động sang câu tiếp ngay; người cuối cùng xong thì phiên kết thúc (RB-38, RB-39)',
-    );
-    it.todo(
-      'ghi lần đầu phát live.changed answer.received; DUPLICATE không phát',
-    );
+    it('người bị loại không gửi được đáp án (RB-41)', async () => {
+      const { service, repo } = await setup();
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValue(participantRow({ kickedAt: NOW })),
+      });
+      await expect(
+        service.answer(session().id, 'token', 0, { choice: 1 }),
+      ).rejects.toMatchObject({ code: 'PARTICIPANT_KICKED' });
+    });
+    it('chế độ giáo viên nhận đáp án nhưng không tự chuyển câu (RB-08)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ status: 'RUNNING', currentIndex: 0, questionStartedAt: NOW }),
+      );
+      const moveParticipant = jest.fn();
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValue(participantRow()),
+        insertAnswerIfAbsent: jest.fn().mockResolvedValue({
+          created: true,
+          answer: { choice: 1, answeredAt: NOW },
+        }),
+        moveParticipant,
+      });
+      expect(
+        (await service.answer(session().id, 'token', 0, { choice: 1 })).outcome,
+      ).toBe('ACCEPTED');
+      expect(moveParticipant).not.toHaveBeenCalled();
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: session().id,
+        reason: 'answer.received',
+      });
+    });
+    it('chế độ tự động chuyển câu sau đáp án và người cuối xong thì kết thúc (RB-38, RB-39)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ status: 'RUNNING', advanceMode: 'AUTO' }),
+      );
+      const me = participantRow({ questionStartedAt: NOW });
+      const moveParticipant = jest.fn().mockResolvedValue(true);
+      const endSession = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(me),
+        listActiveParticipants: jest.fn().mockResolvedValue([me]),
+        countUnfinished: jest
+          .fn()
+          .mockResolvedValueOnce(1)
+          .mockResolvedValue(0),
+        insertAnswerIfAbsent: jest.fn().mockResolvedValue({
+          created: true,
+          answer: { choice: 1, answeredAt: NOW },
+        }),
+        moveParticipant,
+        endSession,
+      });
+      const response = await service.answer(session().id, 'token', 0, {
+        choice: 1,
+      });
+      expect(response.outcome).toBe('ACCEPTED');
+      expect(moveParticipant).toHaveBeenCalledWith(
+        me.id,
+        0,
+        expect.objectContaining({ currentIndex: 1, finishedAt: NOW }),
+      );
+      expect(endSession).toHaveBeenCalledWith(session().id, false, NOW);
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: session().id,
+        reason: 'session.ended',
+      });
+    });
   });
 
   describe('hàm phụ và strategy', () => {
-    it.todo('newPin trả đúng 6 chữ số, 100000 đến 999999 (RB-06)');
-    it.todo('uniqueName giống apps/web/src/mock/live.ts (RB-29, RB-40)');
-    it.todo(
-      'teacherAdvance: câu chung của phòng, khoá tại mốc hết giờ, không tự chuyển (RB-08, RB-26)',
-    );
-    it.todo(
-      'autoAdvance: câu hiện tại tính theo giờ máy chủ, hết giờ tự sang câu, hết câu thì null (RB-38)',
-    );
+    const participant = (
+      patch: Partial<LiveParticipant> = {},
+    ): LiveParticipant => ({
+      id: '55555555-5555-4555-8555-555555555555',
+      sessionId: session().id,
+      accountId: null,
+      name: 'Minh',
+      avatar: { skin: 'cat', color: 'orange', accessory: 'none' },
+      tokenHash: 'hash',
+      joinedAt: NOW,
+      kickedAt: null,
+      currentIndex: 0,
+      questionStartedAt: NOW,
+      finishedAt: null,
+      ...patch,
+    });
+    it('newPin trả đúng 6 chữ số, 100000 đến 999999 (RB-06)', () => {
+      for (let i = 0; i < 100; i++) expect(newPin()).toMatch(/^[1-9]\d{5}$/);
+    });
+    it('uniqueName giữ tên trùng như người riêng (RB-40)', () => {
+      expect(uniqueName([], 'Minh')).toBe('Minh');
+      expect(uniqueName(['Minh', 'Minh (2)'], 'Minh')).toBe('Minh (3)');
+    });
+    it('teacherAdvance khoá đúng tại hạn máy chủ, không tự chuyển (RB-26)', () => {
+      const live = session({
+        status: 'RUNNING',
+        currentIndex: 0,
+        questionStartedAt: NOW,
+      });
+      const person = participant();
+      expect(
+        teacherAdvance.isLocked(
+          live,
+          person,
+          0,
+          new Date(NOW.getTime() + 29999),
+        ),
+      ).toBe(false);
+      expect(
+        teacherAdvance.isLocked(
+          live,
+          person,
+          0,
+          new Date(NOW.getTime() + 30000),
+        ),
+      ).toBe(true);
+      expect(
+        teacherAdvance.currentQuestion(
+          live,
+          person,
+          new Date(NOW.getTime() + 60000),
+        )?.index,
+      ).toBe(0);
+    });
+    it('autoAdvance tính câu và mốc giờ riêng, hết câu thì null (RB-38)', () => {
+      const live = session({
+        status: 'RUNNING',
+        advanceMode: 'AUTO',
+        questions: [
+          ...(session().questions as object[]),
+          ...(session().questions as object[]),
+        ],
+      });
+      const person = participant();
+      expect(
+        autoAdvance.currentQuestion(
+          live,
+          person,
+          new Date(NOW.getTime() + 30000),
+        )?.index,
+      ).toBe(1);
+      expect(
+        autoAdvance.currentQuestion(
+          live,
+          person,
+          new Date(NOW.getTime() + 30000),
+        )?.startedAt,
+      ).toEqual(new Date(NOW.getTime() + 30000));
+      expect(
+        autoAdvance.currentQuestion(
+          live,
+          person,
+          new Date(NOW.getTime() + 60000),
+        ),
+      ).toBeNull();
+    });
   });
 });

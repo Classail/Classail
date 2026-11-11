@@ -194,6 +194,8 @@ Cột **Quyền**: Mở (không cần đăng nhập), Đăng nhập (mọi tài 
 
 ### Live (E6, SCRUM-94)
 
+Tạo phiên: nếu không gửi `advanceMode` thì dùng `TEACHER`; nếu không gửi `questionDuration` thì dùng 30 giây (RB-25).
+
 | Phương thức | Đường dẫn                                                            | Quyền                                         | Việc                                                                                                    | Màn, quy tắc                          |
 | ----------- | -------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | POST        | `/live-sessions`                                                     | Đăng nhập (không phải QT); live lớp cần GV-TC | Tạo phiên: mở hoặc theo lớp, cách chuyển câu, thời lượng câu; sinh PIN                                  | T-04; RB-04, RB-25, RB-38             |

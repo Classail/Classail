@@ -1,9 +1,11 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
   requireOwner,
   requireRegularAccount,
+  requireTeacherRole,
 } from '../../common/access/org-access';
+import { AppError } from '../../common/errors/app-error';
 import type {
   LiveParticipant,
   LiveSession,
@@ -39,9 +41,9 @@ export class LivePolicy {
    * Sai thì REGULAR_ACCOUNT_ONLY, ORG_ROLE_REQUIRED hoặc NOT_OWNER.
    */
   assertCanCreateForClass(user: AuthUser, classroom: ClassForLive): void {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): kiểm tra ${user.id} mở live cho lớp ${classroom.id} (tổ chức ${classroom.orgId}, chủ ${classroom.ownerId})`,
-    );
+    requireRegularAccount(user);
+    requireTeacherRole(user, classroom.orgId);
+    requireOwner(user, classroom.ownerId);
   }
 
   /**
@@ -52,9 +54,10 @@ export class LivePolicy {
     user: AuthUser | undefined,
     inRoster: boolean,
   ): asserts user is AuthUser {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): kiểm tra ${user?.id ?? 'khách'} vào live lớp (trong danh sách: ${inRoster})`,
-    );
+    if (!user)
+      throw new AppError('UNAUTHENTICATED', 'Hãy đăng nhập để vào live lớp.');
+    if (!inRoster)
+      throw new AppError('NOT_IN_CLASS_ROSTER', 'Bạn không thuộc lớp này.');
   }
 
   /**
@@ -65,15 +68,16 @@ export class LivePolicy {
     participant: P | null,
     sessionId: string,
   ): asserts participant is P {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): kiểm tra người tham gia ${participant?.sessionId ?? 'không có'} thuộc phiên ${sessionId}`,
-    );
+    if (!participant || participant.sessionId !== sessionId)
+      throw new AppError(
+        'PARTICIPANT_NOT_FOUND',
+        'Không tìm thấy người tham gia trong phiên này.',
+      );
   }
 
   /** Người đã bị loại không đổi nhân vật, không trả lời được (PARTICIPANT_KICKED, RB-41). */
   assertNotKicked(participant: Pick<LiveParticipant, 'id' | 'kickedAt'>): void {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): chặn ${participant.id} nếu kickedAt (${participant.kickedAt?.toISOString() ?? 'null'}) khác null`,
-    );
+    if (participant.kickedAt)
+      throw new AppError('PARTICIPANT_KICKED', 'Bạn đã bị loại khỏi phòng.');
   }
 }

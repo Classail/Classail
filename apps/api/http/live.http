@@ -31,7 +31,7 @@ Content-Type: application/json
 {
   "quizId": "{{quizId}}",
   "kind": "OPEN",
-  "advanceMode": "TEACHER",
+  "advanceMode": "AUTO",
   "questionDuration": 30
 }
 
@@ -66,6 +66,14 @@ Content-Type: application/json
   }
 }
 
+### Khách vào phòng với nhân vật ngẫu nhiên do máy chủ gán (RB-35)
+POST {{baseUrl}}/live-sessions/{{sessionId}}/participants
+Content-Type: application/json
+
+{
+  "name": "Minh Anh"
+}
+
 ### Khách: trạng thái của tôi, dùng khi nối lại (NFR-04)
 GET {{baseUrl}}/live-sessions/{{sessionId}}/participants/me
 X-Participant-Token: {{participantToken}}
@@ -82,6 +90,13 @@ Content-Type: application/json
     "accessory": "headset"
   }
 }
+
+### Khách chọn lại nhân vật ngẫu nhiên khi phòng còn CHỜ
+PATCH {{baseUrl}}/live-sessions/{{sessionId}}/participants/me
+X-Participant-Token: {{participantToken}}
+Content-Type: application/json
+
+{}
 
 ### Host: người trong sảnh và tiến độ (mảng)
 GET {{baseUrl}}/live-sessions/{{sessionId}}/participants
