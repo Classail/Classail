@@ -38,6 +38,7 @@ export default function JoinRoom() {
   const [live, setLive] = useState<LiveRoomLookup | null>(null);
   const [lookupError, setLookupError] = useState('');
   const [joining, setJoining] = useState(false);
+  const joiningRef = useRef(false);
   const pinRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -94,7 +95,8 @@ export default function JoinRoom() {
   );
 
   const joinClass = async () => {
-    if (!live || joining) return;
+    if (!live || joiningRef.current) return;
+    joiningRef.current = true;
     setJoining(true);
     setLookupError('');
     try {
@@ -112,6 +114,7 @@ export default function JoinRoom() {
         error instanceof Error ? error.message : 'Không vào được live của lớp.',
       );
     } finally {
+      joiningRef.current = false;
       setJoining(false);
     }
   };
@@ -133,6 +136,7 @@ export default function JoinRoom() {
   }
 
   const submit = async () => {
+    if (joiningRef.current) return;
     const e: { pin?: string; name?: string } = {};
     if (pin.length !== 6) e.pin = 'Nhập mã PIN gồm 6 số.';
     const t = name.trim();
@@ -141,6 +145,8 @@ export default function JoinRoom() {
     setErrors(e);
     if (e.pin) return pinRef.current?.focus();
     if (e.name) return nameRef.current?.focus();
+    joiningRef.current = true;
+    setLookupError('');
     setJoining(true);
     try {
       const room = await liveApi.lookup(pin);
@@ -154,10 +160,16 @@ export default function JoinRoom() {
       setPid(room.sessionId, result.participant.id);
       nav(P.room(room.sessionId), { state: { joined: true } });
     } catch (error) {
+      if (error instanceof LiveApiError && error.code === 'NAME_INVALID') {
+        setErrors({ name: error.message });
+        nameRef.current?.focus();
+        return;
+      }
       setLookupError(
         error instanceof Error ? error.message : 'Không vào được phòng.',
       );
     } finally {
+      joiningRef.current = false;
       setJoining(false);
     }
   };

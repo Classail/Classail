@@ -244,7 +244,7 @@ export default function RealRoom() {
         />
       }
       footer={
-        state.status === 'WAITING' ? (
+        state.status === 'WAITING' && !state.kicked ? (
           <>
             <Button
               full
@@ -284,6 +284,7 @@ export default function RealRoom() {
         {state.kicked ? (
           <>
             <h1>Bạn đã được mời ra khỏi phòng</h1>
+            <p>Bạn có thể vào lại bằng tên hiển thị khác khi phòng còn chờ.</p>
             <Button to={P.joinRoom(room?.pin)}>Vào lại</Button>
           </>
         ) : state.status === 'WAITING' ? (
@@ -355,7 +356,7 @@ export default function RealRoom() {
           </>
         )}
       </div>
-      {editing && draft && (
+      {editing && draft && state.status === 'WAITING' && !state.kicked && (
         <Dialog
           title="Sửa nhân vật"
           onClose={() => setEditing(false)}

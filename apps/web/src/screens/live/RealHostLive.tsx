@@ -14,6 +14,9 @@ export default function RealHostLive() {
   const { sid = '' } = useParams();
   const [session, setSession] = useState<LiveHostView | null>(null);
   const [people, setPeople] = useState<ParticipantView[]>([]);
+  const [kickCandidate, setKickCandidate] = useState<ParticipantView | null>(
+    null,
+  );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -300,6 +303,39 @@ export default function RealHostLive() {
         <section className="card-host" style={{ padding: 24 }}>
           <h2>Người tham gia</h2>
           {people.length === 0 && <p>Chưa có ai vào phòng.</p>}
+          {kickCandidate && session.status === 'WAITING' && (
+            <div style={{ color: 'var(--ink)' }}>
+              <Dialog
+                title="Loại người tham gia?"
+                onClose={busy ? undefined : () => setKickCandidate(null)}
+                actions={
+                  <>
+                    <Button
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => setKickCandidate(null)}
+                    >
+                      Hủy
+                    </Button>
+                    <Button
+                      variant="danger"
+                      disabled={busy || !!error}
+                      onClick={() => {
+                        const person = kickCandidate;
+                        setKickCandidate(null);
+                        void act(() => liveApi.kick(sid, person.id));
+                      }}
+                    >
+                      Loại khỏi phòng
+                    </Button>
+                  </>
+                }
+              >
+                {kickCandidate.name} sẽ bị loại khỏi sảnh chờ. Người này có thể
+                vào lại bằng tên khác.
+              </Dialog>
+            </div>
+          )}
           <ul style={{ listStyle: 'none', padding: 0 }}>
             {people.map((person) => (
               <li
@@ -337,8 +373,8 @@ export default function RealHostLive() {
                   <Button
                     variant="dark"
                     size="sm"
-                    disabled={busy}
-                    onClick={() => void act(() => liveApi.kick(sid, person.id))}
+                    disabled={busy || !!error}
+                    onClick={() => setKickCandidate(person)}
                   >
                     Loại
                   </Button>
