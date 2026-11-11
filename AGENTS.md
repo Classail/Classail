@@ -51,6 +51,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 - Dữ liệu mẫu, ví dụ và test chỉ dùng HCMUS (Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM): email `@hcmus.edu.vn`, mã môn `CSC…`. Không dùng dữ liệu của trường khác.
 - Không commit `.env`, khoá `sb_secret_…`, mật khẩu database hay token. Khoá secret chỉ dùng ở máy chủ, không đưa vào frontend.
 - Tài liệu, chú thích code và thông báo lỗi cho người dùng viết tiếng Việt; tên biến, hàm, tệp viết tiếng Anh.
+- Các trang dưới "Tài liệu Aquora (bản đọc từ repo)" trên Confluence do workflow `Confluence` sinh từ repo: sửa tài liệu trong repo, không sửa các trang đó qua Atlassian MCP (`docs/confluence.md`).
 
 ## Git, Jira và lỗi
 
