@@ -210,4 +210,17 @@ describe('ProblemDetailsFilter', () => {
     expect(log).toHaveBeenCalled();
     log.mockRestore();
   });
+
+  it('lỗi xác thực JWT Supabase (SCRUM-21): trả 401 UNAUTHENTICATED', () => {
+    const { status, body } = render(
+      new AppError('UNAUTHENTICATED', 'Cần đăng nhập để dùng chức năng này.'),
+    );
+
+    expect(status).toBe(401);
+    expect(body).toMatchObject({
+      status: 401,
+      code: 'UNAUTHENTICATED',
+      detail: 'Cần đăng nhập để dùng chức năng này.',
+    });
+  });
 });
