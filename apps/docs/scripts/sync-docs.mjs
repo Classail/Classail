@@ -61,6 +61,12 @@ const ROUTES = [
     title: 'Chạy bằng Docker',
     order: 4,
   },
+  {
+    src: 'docs/confluence.md',
+    dest: 'process/confluence.md',
+    title: 'Bản đọc trên Confluence',
+    order: 5,
+  },
 ];
 
 // Thư mục con của docs/ được chép nguyên cấu trúc. README.md → trang index của mục.

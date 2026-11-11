@@ -1,0 +1,73 @@
+name: Confluence
+
+# Chép tài liệu trong repo sang Confluence để đọc (docs/confluence.md). Repo vẫn là nguồn duy nhất.
+# PR: chỉ sinh trang và quét secret. main hoặc chạy tay: sinh, quét, rồi tạo/cập nhật trang.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'apps/api/prisma/schema.prisma'
+      - 'apps/docs/scripts/sync-confluence.mjs'
+      - '.github/workflows/confluence.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'apps/api/prisma/schema.prisma'
+      - 'apps/docs/scripts/sync-confluence.mjs'
+      - '.github/workflows/confluence.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Không huỷ lần chạy đang ghi dở; các lần merge liền nhau chạy lần lượt.
+concurrency:
+  group: confluence-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Lịch sử đầy đủ để ghi commit sửa lần cuối của từng file vào đầu trang.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Sinh trang (không gọi Confluence)
+        run: node apps/docs/scripts/sync-confluence.mjs --dry-run
+
+      - name: Quét secret trong nội dung sẽ đẩy lên
+        run: node apps/docs/scripts/check-secrets.mjs
+
+      - name: Nhắc vẽ lại sơ đồ khi schema đổi
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null \
+            && git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -qx 'apps/api/prisma/schema.prisma'; then
+            echo "::warning::schema.prisma đã đổi: trang Mô hình dữ liệu tự cập nhật, còn whiteboard Sơ đồ quan hệ dữ liệu phải vẽ lại (docs/confluence.md mục 2)."
+          fi
+
+      - name: Đồng bộ lên Confluence
+        if: github.event_name != 'pull_request'
+        env:
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+        run: |
+          if [ -z "$CONFLUENCE_EMAIL" ] || [ -z "$CONFLUENCE_API_TOKEN" ]; then
+            echo "::notice::Chưa cấu hình CONFLUENCE_EMAIL và CONFLUENCE_API_TOKEN, bỏ qua (docs/confluence.md mục 3)."
+            exit 0
+          fi
+          node apps/docs/scripts/sync-confluence.mjs

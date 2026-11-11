@@ -288,6 +288,10 @@ importers:
       mermaid:
         specifier: 12.3.0
         version: 12.3.0
+    devDependencies:
+      marked:
+        specifier: 16.4.2
+        version: 16.4.2
 
   apps/web:
     dependencies:

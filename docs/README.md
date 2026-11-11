@@ -15,6 +15,7 @@ Toàn bộ tài liệu được build thành site tại **https://namdin05.githu
 - `git-workflow.md` — Quy ước nhánh, commit, PR (người và AI agent); `github-setup.md` — cấu hình GitHub để chỉ owner merge vào `main`.
 - `bug-workflow.md` — Quy trình xử lý lỗi: phát hiện, ghi Bug trên Jira, phân loại, sửa theo nhánh và PR có key, kiểm chứng; cách nối Jira với GitHub (GitHub for Jira, rule tự động, CI báo Bug khi `main` đỏ).
 - `docker.md` — Chạy dự án bằng Docker Compose (môi trường chung cho cả nhóm), Dev Container cho VS Code, cách dọn và xử lý lỗi.
+- `confluence.md` — Bản đọc trên Confluence: workflow chép tài liệu và mô hình dữ liệu sang Confluence sau mỗi lần merge; sửa ở repo, không sửa trên Confluence.
 - `backend/` — Quy ước REST và danh sách endpoint (`rest-api.md`), hướng dẫn kết nối Supabase (`supabase.md`), ba database dev, staging, production (`databases.md`). Cách viết code backend: `apps/api/README.md`.
 
 Thêm trang mới: tạo file `.md` trong thư mục tương ứng (dòng `# Tiêu đề` đầu tiên thành tiêu đề trang; `README.md` thành trang mở đầu của mục). File lẻ ở gốc `docs/` phải khai báo trong `ROUTES` của `apps/docs/scripts/sync-docs.mjs`. Xem trước: `pnpm nx dev @aquora/docs`.
