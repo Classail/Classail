@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type {
   AssignmentDetail,
@@ -12,8 +12,10 @@ import type {
   SaveAnswerResponse,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { AppError } from '../../common/errors/app-error';
 import { EVENTS } from '../../common/events';
-import type { Transitions } from '../../common/state-machine';
+import { assertTransition, type Transitions } from '../../common/state-machine';
+import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import type {
   AssignmentQueryDto,
@@ -22,6 +24,15 @@ import type {
   UpdateAttemptDto,
 } from './assignments.dto';
 import { AssignmentsPolicy } from './assignments.policy';
+import {
+  readSnapshot,
+  toAssignmentDetail,
+  toAssignmentSummary,
+  toAttemptResult,
+  toAttemptView,
+  toMyAssignmentView,
+  toSaveAnswerResponse,
+} from './assignments.mapper';
 import {
   ASSIGNMENTS_REPOSITORY,
   type AssignmentsRepository,
@@ -76,9 +87,50 @@ export class AssignmentsService {
     user: AuthUser,
     dto: CreateAssignmentDto,
   ): Promise<AssignmentDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): giao quiz ${dto.quizId} cho ${dto.classId ? `lớp ${dto.classId}` : 'link'} bởi ${user.id}`,
-    );
+    const classroom = dto.classId
+      ? await this.repo.findClassWithRoster(dto.classId)
+      : null;
+    if (dto.classId && !classroom)
+      throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
+    if (classroom) {
+      this.policy.assertCanAssign(user, classroom.orgId);
+      this.policy.assertClassOwner(user, classroom);
+      if (classroom.archivedAt)
+        throw new AppError('CLASS_ARCHIVED', 'Lớp đã được lưu trữ.');
+    } else {
+      this.policy.assertCanAssign(user);
+    }
+
+    const quiz = await this.repo.findQuizForSnapshot(dto.quizId);
+    if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
+    this.policy.assertQuizOwner(user, quiz);
+    if (quiz.status !== 'PUBLISHED')
+      throw new AppError(
+        'QUIZ_NOT_PUBLISHED',
+        'Chỉ có thể giao quiz đã xuất bản.',
+      );
+
+    const recipients = classroom
+      ? classroom.members.map((member) => ({
+          accountId: member.accountId,
+          name: member.account.name,
+        }))
+      : [];
+
+    const assignment = await this.repo.create({
+      ownerId: user.id,
+      quizId: quiz.id,
+      classId: dto.classId,
+      title: quiz.title,
+      questions: quiz.questions.map((question) => ({
+        text: question.text,
+        options: question.options as [string, string, string, string],
+        correctIndex: question.correctIndex as number,
+      })),
+      recipients,
+      openedAt: this.clock.now(),
+    });
+    return toAssignmentDetail(assignment);
   }
 
   /**
@@ -92,9 +144,18 @@ export class AssignmentsService {
     user: AuthUser,
     query: AssignmentQueryDto,
   ): Promise<Paginated<AssignmentSummary>> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): liệt kê bài đã giao của ${user.id} (lớp ${query.classId ?? 'mọi lớp'}, trạng thái ${query.status ?? 'mọi trạng thái'})`,
-    );
+    this.policy.assertCanAssign(user);
+    const { items, total } = await this.repo.listByOwner({
+      ownerId: user.id,
+      classId: query.classId,
+      status: query.status,
+      q: query.q,
+      ...toSkipTake(query),
+      orderBy: toOrderBy(query.sort, ['openedAt', 'title'], {
+        openedAt: 'desc',
+      }),
+    });
+    return paginate(items.map(toAssignmentSummary), total, query);
   }
 
   /**
@@ -106,9 +167,11 @@ export class AssignmentsService {
    * - completionRate = lượt chốt / số người được giao x 100, làm tròn 2 chữ số (RB-30, AC-12: 20/30 → 66,67).
    */
   async get(user: AuthUser, assignmentId: string): Promise<AssignmentDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): lấy tiến độ bài ${assignmentId} cho ${user.id}`,
-    );
+    const assignment = await this.repo.findWithProgress(assignmentId);
+    if (!assignment)
+      throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
+    this.policy.assertOwner(user, assignment);
+    return toAssignmentDetail(assignment);
   }
 
   /**
@@ -123,9 +186,36 @@ export class AssignmentsService {
    *   có lượt đã chốt) để notifications báo kết quả; kết quả công bố từ lúc này (RB-16).
    */
   async close(user: AuthUser, assignmentId: string): Promise<AssignmentDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): đóng bài ${assignmentId} của ${user.id}, chốt lượt đang làm rồi phát ${EVENTS.assignmentClosed}`,
+    const assignment = await this.repo.findById(assignmentId);
+    if (!assignment)
+      throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
+    this.policy.assertOwner(user, assignment);
+    assertTransition(
+      ASSIGNMENT_TRANSITIONS,
+      assignment.status,
+      'CLOSED',
+      'ASSIGNMENT_CLOSED',
     );
+    const closed = await this.repo.closeWithAttempts(
+      assignmentId,
+      this.clock.now(),
+    );
+    if (!closed)
+      throw new AppError(
+        'ASSIGNMENT_CLOSED',
+        'Bài giao đã được đóng bởi yêu cầu khác.',
+      );
+    this.events.emit(EVENTS.assignmentClosed, {
+      assignmentId: closed.id,
+      title: closed.title,
+      recipientIds: closed.attempts
+        .filter(
+          (attempt) =>
+            attempt.status === 'SUBMITTED' || attempt.status === 'AUTO_CLOSED',
+        )
+        .map((attempt) => attempt.accountId),
+    });
+    return toAssignmentDetail(closed);
   }
 
   /**
@@ -138,9 +228,24 @@ export class AssignmentsService {
    * - Sắp: đang làm, chưa làm, chờ công bố, đã đóng; cùng nhóm thì mới giao trước (apps/web/src/screens/learner/data.tsx).
    */
   async listMine(user: AuthUser): Promise<MyAssignmentView[]> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): liệt kê bài được giao cho ${user.id}`,
-    );
+    this.policy.assertLearner(user);
+    const items = await this.repo.listForRecipient(user.id);
+    const rank = (item: (typeof items)[number]): number => {
+      const attempt = item.attempts[0];
+      if (item.status === 'CLOSED') return 3;
+      if (attempt?.status === 'IN_PROGRESS') return 0;
+      if (!attempt) return 1;
+      return 2;
+    };
+    return items
+      .map((item, index) => ({ item, index }))
+      .sort(
+        (a, b) =>
+          rank(a.item) - rank(b.item) ||
+          b.item.openedAt.getTime() - a.item.openedAt.getTime() ||
+          a.index - b.index,
+      )
+      .map(({ item }) => toMyAssignmentView(item));
   }
 
   /**
@@ -159,9 +264,24 @@ export class AssignmentsService {
     user: AuthUser,
     assignmentId: string,
   ): Promise<AttemptView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): bắt đầu lượt làm bài ${assignmentId} cho ${user.id}`,
-    );
+    const assignment = await this.repo.findById(assignmentId);
+    if (!assignment)
+      throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
+    const recipient = await this.repo.findRecipient(assignmentId, user.id);
+    this.policy.assertCanStart(user, assignment, recipient);
+
+    const existing = await this.repo.findAttemptOf(assignmentId, user.id);
+    if (existing) return toAttemptView({ ...existing, assignment });
+
+    const attempt = await this.repo.startAttempt({
+      assignmentId,
+      accountId: user.id,
+      name: user.name,
+      addRecipient: assignment.classId === null,
+      startedAt: this.clock.now(),
+    });
+    if (!attempt) throw new AppError('ASSIGNMENT_CLOSED', 'Bài giao đã đóng.');
+    return toAttemptView({ ...attempt, assignment });
   }
 
   /**
@@ -172,9 +292,11 @@ export class AssignmentsService {
    * - Trả version và currentIndex để thiết bị khác tiếp tục đúng chỗ (RB-13).
    */
   async getAttempt(user: AuthUser, attemptId: string): Promise<AttemptView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): lấy lượt ${attemptId} cho ${user.id}`,
-    );
+    const attempt = await this.repo.findAttemptById(attemptId);
+    if (!attempt)
+      throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
+    this.policy.assertAttemptOwner(user, attempt);
+    return toAttemptView(attempt);
   }
 
   /**
@@ -194,8 +316,32 @@ export class AssignmentsService {
     questionIndex: number,
     dto: SaveAnswerDto,
   ): Promise<SaveAnswerResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): lưu câu ${questionIndex} = ${dto.choice ?? 'bỏ chọn'} (version ${dto.version}) của lượt ${attemptId} cho ${user.id}`,
+    const attempt = await this.repo.findAttemptById(attemptId);
+    if (!attempt)
+      throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
+    this.policy.assertAttemptOwner(user, attempt);
+    this.assertQuestionIndex(
+      questionIndex,
+      readSnapshot(attempt.assignment.questions).length,
+    );
+    this.assertCanChangeAttempt(attempt);
+
+    const saved = await this.repo.saveAnswerIfVersion(
+      attemptId,
+      questionIndex,
+      dto.choice,
+      dto.version,
+      this.clock.now(),
+    );
+    if (saved) return toSaveAnswerResponse(saved);
+
+    const current = await this.repo.findAttemptById(attemptId);
+    if (!current)
+      throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
+    this.assertAttemptRaceState(current);
+    throw new AppError(
+      'VERSION_CONFLICT',
+      'Lượt làm bài đã thay đổi, hãy tải lại trước khi lưu.',
     );
   }
 
@@ -212,9 +358,16 @@ export class AssignmentsService {
     attemptId: string,
     dto: UpdateAttemptDto,
   ): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): ghi câu đang xem ${dto.currentIndex} của lượt ${attemptId} cho ${user.id}`,
+    const attempt = await this.repo.findAttemptById(attemptId);
+    if (!attempt)
+      throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
+    this.policy.assertAttemptOwner(user, attempt);
+    this.assertQuestionIndex(
+      dto.currentIndex,
+      readSnapshot(attempt.assignment.questions).length,
     );
+    this.assertCanChangeAttempt(attempt);
+    await this.repo.setCurrentIndex(attemptId, dto.currentIndex);
   }
 
   /**
@@ -229,9 +382,30 @@ export class AssignmentsService {
    * - Nộp xong khoá sửa (RB-14); response không có điểm hay đáp án trước công bố (RB-16).
    */
   async submit(user: AuthUser, attemptId: string): Promise<AttemptView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): nộp lượt ${attemptId} cho ${user.id}`,
+    const attempt = await this.repo.findAttemptById(attemptId);
+    if (!attempt)
+      throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
+    this.policy.assertAttemptOwner(user, attempt);
+    if (attempt.status === 'SUBMITTED') return toAttemptView(attempt);
+    this.assertCanChangeAttempt(attempt);
+    assertTransition(
+      ATTEMPT_TRANSITIONS,
+      attempt.status,
+      'SUBMITTED',
+      'ATTEMPT_SUBMITTED',
     );
+    const submitted = await this.repo.submitIfInProgress(
+      attemptId,
+      this.clock.now(),
+    );
+    if (submitted) return toAttemptView(submitted);
+
+    const current = await this.repo.findAttemptById(attemptId);
+    if (!current)
+      throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
+    if (current.status === 'SUBMITTED') return toAttemptView(current);
+    this.assertAttemptRaceState(current);
+    throw new AppError('VERSION_CONFLICT', 'Lượt làm bài đã thay đổi.');
   }
 
   /**
@@ -244,8 +418,55 @@ export class AssignmentsService {
    * - status phân biệt SUBMITTED với AUTO_CLOSED (RB-15).
    */
   async getResult(user: AuthUser, attemptId: string): Promise<AttemptResult> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): lấy kết quả lượt ${attemptId} cho ${user.id}`,
+    const attempt = await this.repo.findAttemptById(attemptId);
+    if (!attempt)
+      throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
+    this.policy.assertAttemptOwner(user, attempt);
+    if (attempt.assignment.status !== 'CLOSED')
+      throw new AppError(
+        'RESULT_NOT_PUBLISHED',
+        'Kết quả chỉ được công bố sau khi bài giao đóng.',
+      );
+    return toAttemptResult(attempt);
+  }
+
+  private assertQuestionIndex(index: number, questionCount: number): void {
+    if (!Number.isInteger(index) || index < 0 || index >= questionCount)
+      throw new AppError(
+        'VALIDATION_FAILED',
+        'Chỉ số câu hỏi phải nằm trong phạm vi của bài.',
+      );
+  }
+
+  private assertCanChangeAttempt(
+    attempt: Awaited<ReturnType<AssignmentsRepository['findAttemptById']>> &
+      object,
+  ): void {
+    if (
+      attempt.assignment.status === 'CLOSED' ||
+      attempt.status === 'AUTO_CLOSED'
+    )
+      throw new AppError('ASSIGNMENT_CLOSED', 'Bài giao đã đóng.');
+    if (attempt.status === 'SUBMITTED')
+      throw new AppError('ATTEMPT_SUBMITTED', 'Lượt làm bài đã được nộp.');
+    assertTransition(
+      ATTEMPT_TRANSITIONS,
+      attempt.status,
+      'SUBMITTED',
+      'ATTEMPT_SUBMITTED',
     );
+  }
+
+  private assertAttemptRaceState(
+    attempt: Awaited<ReturnType<AssignmentsRepository['findAttemptById']>> &
+      object,
+  ): void {
+    if (
+      attempt.assignment.status === 'CLOSED' ||
+      attempt.status === 'AUTO_CLOSED'
+    )
+      throw new AppError('ASSIGNMENT_CLOSED', 'Bài giao đã đóng.');
+    if (attempt.status === 'SUBMITTED')
+      throw new AppError('ATTEMPT_SUBMITTED', 'Lượt làm bài đã được nộp.');
   }
 }

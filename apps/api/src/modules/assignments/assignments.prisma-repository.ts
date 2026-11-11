@@ -1,4 +1,5 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client';
 import type { AssignmentRecipient } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
@@ -28,86 +29,233 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
   constructor(protected readonly prisma: PrismaService) {}
 
   findQuizForSnapshot(quizId: string): Promise<QuizForSnapshot | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): quiz.findUnique quiz ${quizId}, select id, ownerId, title, status, kèm questions orderBy position asc`,
-    );
+    return this.prisma.db.quiz.findUnique({
+      where: { id: quizId },
+      select: {
+        id: true,
+        ownerId: true,
+        title: true,
+        status: true,
+        questions: { orderBy: { position: 'asc' } },
+      },
+    });
   }
 
   findClassWithRoster(classId: string): Promise<ClassWithRoster | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): classroom.findUnique lớp ${classId}, select id, orgId, ownerId, name, archivedAt, kèm members where removedAt null (select accountId, account.name)`,
-    );
+    return this.prisma.db.classroom.findUnique({
+      where: { id: classId },
+      select: {
+        id: true,
+        orgId: true,
+        ownerId: true,
+        name: true,
+        archivedAt: true,
+        members: {
+          where: { removedAt: null },
+          select: { accountId: true, account: { select: { name: true } } },
+        },
+      },
+    });
   }
 
   create(data: NewAssignment): Promise<AssignmentWithProgress> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): assignment.create cho quiz ${data.quizId} của ${data.ownerId} (lớp ${data.classId ?? 'link'}, tên "${data.title}", ${data.questions.length} câu chụp vào questions, openedAt ${data.openedAt.toISOString()}) kèm nested recipients.createMany ${data.recipients.length} người; include classroom, recipients, attempts.answers`,
-    );
+    return this.prisma.db.assignment.create({
+      data: {
+        ownerId: data.ownerId,
+        quizId: data.quizId,
+        classId: data.classId,
+        title: data.title,
+        questions: data.questions as unknown as Prisma.InputJsonValue,
+        openedAt: data.openedAt,
+        recipients: {
+          createMany: { data: data.recipients },
+        },
+      },
+      include: {
+        classroom: { select: { name: true, orgId: true } },
+        recipients: true,
+        attempts: { include: { answers: true } },
+      },
+    });
   }
 
-  listByOwner(
+  async listByOwner(
     filter: AssignmentListFilter,
   ): Promise<{ items: AssignmentListItem[]; total: number }> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): trong $transaction([findMany, count]) lọc ownerId ${filter.ownerId}, classId ${filter.classId ?? 'mọi lớp'}, status ${filter.status ?? 'mọi trạng thái'}, title contains "${filter.q ?? ''}" (insensitive); orderBy ${JSON.stringify(filter.orderBy)}, skip ${filter.skip}, take ${filter.take}; include classroom và _count { recipients, attempts where status in [SUBMITTED, AUTO_CLOSED] }`,
-    );
+    const where = {
+      ownerId: filter.ownerId,
+      ...(filter.classId ? { classId: filter.classId } : {}),
+      ...(filter.status ? { status: filter.status } : {}),
+      ...(filter.q
+        ? { title: { contains: filter.q, mode: 'insensitive' as const } }
+        : {}),
+    };
+    const [items, total] = await this.prisma.db.$transaction([
+      this.prisma.db.assignment.findMany({
+        where,
+        orderBy: filter.orderBy,
+        skip: filter.skip,
+        take: filter.take,
+        include: {
+          classroom: { select: { name: true, orgId: true } },
+          _count: {
+            select: {
+              recipients: true,
+              attempts: {
+                where: { status: { in: ['SUBMITTED', 'AUTO_CLOSED'] } },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.db.assignment.count({ where }),
+    ]);
+    return { items, total };
   }
 
   findById(id: string): Promise<AssignmentRecord | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): assignment.findUnique bài ${id}, include classroom { name, orgId }`,
-    );
+    return this.prisma.db.assignment.findUnique({
+      where: { id },
+      include: { classroom: { select: { name: true, orgId: true } } },
+    });
   }
 
   findWithProgress(id: string): Promise<AssignmentWithProgress | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): assignment.findUnique bài ${id}, include classroom, recipients orderBy name, attempts include answers`,
-    );
+    return this.prisma.db.assignment.findUnique({
+      where: { id },
+      include: {
+        classroom: { select: { name: true, orgId: true } },
+        recipients: { orderBy: { name: 'asc' } },
+        attempts: { include: { answers: true } },
+      },
+    });
   }
 
   closeWithAttempts(
     assignmentId: string,
     at: Date,
   ): Promise<AssignmentWithProgress | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): trong một giao dịch, assignment.updateMany where id ${assignmentId} và status OPEN → CLOSED, closedAt ${at.toISOString()} (count 0 thì trả null); attempt.updateMany where assignmentId ${assignmentId} và status IN_PROGRESS → AUTO_CLOSED, closedAt ${at.toISOString()}, version increment 1; rồi đọc lại như findWithProgress`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      const updated = await tx.assignment.updateMany({
+        where: { id: assignmentId, status: 'OPEN' },
+        data: { status: 'CLOSED', closedAt: at },
+      });
+      if (updated.count === 0) return null;
+      await tx.attempt.updateMany({
+        where: { assignmentId, status: 'IN_PROGRESS' },
+        data: {
+          status: 'AUTO_CLOSED',
+          closedAt: at,
+          version: { increment: 1 },
+        },
+      });
+      return tx.assignment.findUnique({
+        where: { id: assignmentId },
+        include: {
+          classroom: { select: { name: true, orgId: true } },
+          recipients: { orderBy: { name: 'asc' } },
+          attempts: { include: { answers: true } },
+        },
+      });
+    });
   }
 
   listForRecipient(accountId: string): Promise<MyAssignmentItem[]> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): assignment.findMany where recipients some accountId ${accountId}, orderBy openedAt desc, include classroom và attempts where accountId ${accountId} include answers`,
-    );
+    return this.prisma.db.assignment.findMany({
+      where: { recipients: { some: { accountId } } },
+      orderBy: { openedAt: 'desc' },
+      include: {
+        classroom: { select: { name: true, orgId: true } },
+        attempts: {
+          where: { accountId },
+          include: { answers: true },
+        },
+      },
+    });
   }
 
   findRecipient(
     assignmentId: string,
     accountId: string,
   ): Promise<AssignmentRecipient | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): assignmentRecipient.findUnique where assignmentId_accountId { ${assignmentId}, ${accountId} }`,
-    );
+    return this.prisma.db.assignmentRecipient.findUnique({
+      where: { assignmentId_accountId: { assignmentId, accountId } },
+    });
   }
 
   findAttemptOf(
     assignmentId: string,
     accountId: string,
   ): Promise<AttemptWithAnswers | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): attempt.findUnique where assignmentId_accountId { ${assignmentId}, ${accountId} }, include answers`,
-    );
+    return this.prisma.db.attempt.findUnique({
+      where: { assignmentId_accountId: { assignmentId, accountId } },
+      include: { answers: true },
+    });
   }
 
   startAttempt(data: NewAttempt): Promise<AttemptWithAnswers | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): trong một giao dịch, khoá dòng bài ${data.assignmentId} (SELECT … FOR UPDATE qua tx.$queryRaw), status khác OPEN thì trả null; addRecipient = ${data.addRecipient} thì upsert recipient { ${data.accountId}, "${data.name}" }; attempt.create { ${data.accountId}, startedAt ${data.startedAt.toISOString()} } include answers; lỗi P2002 (trùng khoá) thì trả lượt đã có`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM assignments WHERE id = ${data.assignmentId} FOR UPDATE`;
+      const assignment = await tx.assignment.findUnique({
+        where: { id: data.assignmentId },
+        select: { status: true },
+      });
+      if (!assignment || assignment.status !== 'OPEN') return null;
+      if (data.addRecipient)
+        await tx.assignmentRecipient.upsert({
+          where: {
+            assignmentId_accountId: {
+              assignmentId: data.assignmentId,
+              accountId: data.accountId,
+            },
+          },
+          update: { name: data.name },
+          create: {
+            assignmentId: data.assignmentId,
+            accountId: data.accountId,
+            name: data.name,
+          },
+        });
+      try {
+        return await tx.attempt.create({
+          data: {
+            assignmentId: data.assignmentId,
+            accountId: data.accountId,
+            startedAt: data.startedAt,
+          },
+          include: { answers: true },
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          const existing = await tx.attempt.findUnique({
+            where: {
+              assignmentId_accountId: {
+                assignmentId: data.assignmentId,
+                accountId: data.accountId,
+              },
+            },
+            include: { answers: true },
+          });
+          if (existing) return existing;
+        }
+        throw error;
+      }
+    });
   }
 
   findAttemptById(attemptId: string): Promise<AttemptWithAssignment | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): attempt.findUnique lượt ${attemptId}, include answers và assignment include classroom { name, orgId }`,
-    );
+    return this.prisma.db.attempt.findUnique({
+      where: { id: attemptId },
+      include: {
+        answers: true,
+        assignment: {
+          include: { classroom: { select: { name: true, orgId: true } } },
+        },
+      },
+    });
   }
 
   saveAnswerIfVersion(
@@ -117,23 +265,68 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     expectedVersion: number,
     at: Date,
   ): Promise<SavedAnswer | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): trong một giao dịch, attempt.updateMany where id ${attemptId}, version ${expectedVersion}, status IN_PROGRESS, assignment.status OPEN → version increment 1 (count 0 thì trả null); attemptAnswer.upsert { ${attemptId}, câu ${questionIndex} } choice ${choice ?? 'null'}, updatedAt ${at.toISOString()}; trả { version: ${expectedVersion + 1}, savedAt }`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      const updated = await tx.attempt.updateMany({
+        where: {
+          id: attemptId,
+          version: expectedVersion,
+          status: 'IN_PROGRESS',
+          assignment: { status: 'OPEN' },
+        },
+        data: { version: { increment: 1 } },
+      });
+      if (updated.count === 0) return null;
+      await tx.attemptAnswer.upsert({
+        where: {
+          attemptId_questionIndex: { attemptId, questionIndex },
+        },
+        update: { choice, updatedAt: at },
+        create: { attemptId, questionIndex, choice, updatedAt: at },
+      });
+      return { version: expectedVersion + 1, savedAt: at };
+    });
   }
 
   setCurrentIndex(attemptId: string, currentIndex: number): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): attempt.updateMany where id ${attemptId} và status IN_PROGRESS → currentIndex ${currentIndex}, không tăng version`,
-    );
+    return this.prisma.db.attempt
+      .updateMany({
+        where: {
+          id: attemptId,
+          status: 'IN_PROGRESS',
+          assignment: { status: 'OPEN' },
+        },
+        data: { currentIndex },
+      })
+      .then(() => undefined);
   }
 
   submitIfInProgress(
     attemptId: string,
     at: Date,
   ): Promise<AttemptWithAssignment | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): trong một giao dịch, attempt.updateMany where id ${attemptId}, status IN_PROGRESS, assignment.status OPEN → SUBMITTED, submittedAt ${at.toISOString()}, version increment 1 (count 0 thì trả null); rồi đọc lại như findAttemptById`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      const updated = await tx.attempt.updateMany({
+        where: {
+          id: attemptId,
+          status: 'IN_PROGRESS',
+          assignment: { status: 'OPEN' },
+        },
+        data: {
+          status: 'SUBMITTED',
+          submittedAt: at,
+          version: { increment: 1 },
+        },
+      });
+      if (updated.count === 0) return null;
+      return tx.attempt.findUnique({
+        where: { id: attemptId },
+        include: {
+          answers: true,
+          assignment: {
+            include: { classroom: { select: { name: true, orgId: true } } },
+          },
+        },
+      });
+    });
   }
 }
