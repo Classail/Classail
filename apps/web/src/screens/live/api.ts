@@ -1,0 +1,179 @@
+import { getSupabase } from '@/lib/supabase';
+import type {
+  CreateLiveRequest,
+  CreateLiveResponse,
+  JoinLiveRequest,
+  JoinLiveResponse,
+  LiveHostView,
+  LiveRoomLookup,
+  ParticipantStateView,
+  ParticipantView,
+  QuizSummary,
+  QuizDetail,
+  ClassSummary,
+  Paginated,
+  UpdateParticipantRequest,
+} from '@aquora/contracts';
+
+const apiUrl =
+  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3333/api/v1';
+export class LiveApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  credentials?: 'host' | string,
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body) headers.set('Content-Type', 'application/json');
+  if (credentials === 'host') {
+    const { data } = (await getSupabase()?.auth.getSession()) ?? {
+      data: { session: null },
+    };
+    if (!data.session)
+      throw new LiveApiError(
+        401,
+        'UNAUTHENTICATED',
+        'Bạn cần đăng nhập để tổ chức phiên.',
+      );
+    headers.set('Authorization', `Bearer ${data.session.access_token}`);
+  } else if (credentials) {
+    headers.set('X-Participant-Token', credentials);
+  }
+  const response = await fetch(`${apiUrl}${path}`, {
+    ...init,
+    headers,
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as {
+      code?: string;
+      detail?: string;
+      title?: string;
+    } | null;
+    throw new LiveApiError(
+      response.status,
+      body?.code ?? 'HTTP_ERROR',
+      body?.detail ?? body?.title ?? 'Không kết nối được máy chủ.',
+    );
+  }
+  return response.status === 204
+    ? (undefined as T)
+    : (response.json() as Promise<T>);
+}
+
+export const liveApi = {
+  classes: () =>
+    request<Paginated<ClassSummary>>(
+      '/classes?archived=false&pageSize=100',
+      {},
+      'host',
+    ),
+  quizzes: () =>
+    request<Paginated<QuizSummary>>(
+      '/quizzes?status=PUBLISHED&pageSize=100',
+      {},
+      'host',
+    ),
+  quiz: (id: string) => request<QuizDetail>(`/quizzes/${id}`, {}, 'host'),
+  create: (data: CreateLiveRequest) =>
+    request<CreateLiveResponse>(
+      '/live-sessions',
+      { method: 'POST', body: JSON.stringify(data) },
+      'host',
+    ),
+  host: (id: string) =>
+    request<LiveHostView>(`/live-sessions/${id}`, {}, 'host'),
+  participants: (id: string) =>
+    request<ParticipantView[]>(`/live-sessions/${id}/participants`, {}, 'host'),
+  updateHost: (id: string, hideAvatars: boolean) =>
+    request<LiveHostView>(
+      `/live-sessions/${id}`,
+      { method: 'PATCH', body: JSON.stringify({ hideAvatars }) },
+      'host',
+    ),
+  start: (id: string) =>
+    request<LiveHostView>(
+      `/live-sessions/${id}/start`,
+      { method: 'POST' },
+      'host',
+    ),
+  next: (id: string, fromIndex: number) =>
+    request<LiveHostView>(
+      `/live-sessions/${id}/next-question`,
+      { method: 'POST', body: JSON.stringify({ fromIndex }) },
+      'host',
+    ),
+  end: (id: string) =>
+    request<LiveHostView>(
+      `/live-sessions/${id}/end`,
+      { method: 'POST' },
+      'host',
+    ),
+  kick: (id: string, participantId: string) =>
+    request<void>(
+      `/live-sessions/${id}/participants/${participantId}`,
+      { method: 'DELETE' },
+      'host',
+    ),
+  lookup: (pin: string) => request<LiveRoomLookup>(`/live-rooms/${pin}`),
+  join: (id: string, data: JoinLiveRequest, authenticated = false) =>
+    request<JoinLiveResponse>(
+      `/live-sessions/${id}/participants`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+      authenticated ? 'host' : undefined,
+    ),
+  me: (id: string, token: string) =>
+    request<ParticipantStateView>(
+      `/live-sessions/${id}/participants/me`,
+      {},
+      token,
+    ),
+  avatar: (id: string, token: string, data: UpdateParticipantRequest) =>
+    request<ParticipantStateView>(
+      `/live-sessions/${id}/participants/me`,
+      { method: 'PATCH', body: JSON.stringify(data) },
+      token,
+    ),
+  answer: (id: string, token: string, index: number, choice: number) =>
+    request<void>(
+      `/live-sessions/${id}/participants/me/answers/${index}`,
+      { method: 'PUT', body: JSON.stringify({ choice }) },
+      token,
+    ),
+};
+
+const tokenKey = (id: string) => `aq-live-token-${id}`;
+export function saveParticipantToken(id: string, token: string) {
+  localStorage.setItem(tokenKey(id), token);
+}
+export function getParticipantToken(id: string) {
+  return localStorage.getItem(tokenKey(id));
+}
+export function clearParticipantToken(id: string) {
+  localStorage.removeItem(tokenKey(id));
+}
+export function saveRoomInfo(id: string, pin: string, title: string) {
+  localStorage.setItem(`aq-live-room-${id}`, JSON.stringify({ pin, title }));
+}
+export function getRoomInfo(id: string): { pin: string; title: string } | null {
+  try {
+    return JSON.parse(localStorage.getItem(`aq-live-room-${id}`) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+export const isRealSession = (id?: string) =>
+  Boolean(id && /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id));

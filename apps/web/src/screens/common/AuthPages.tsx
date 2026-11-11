@@ -30,6 +30,7 @@ export function LoginPage() {
   const [sp] = useSearchParams();
   const returnTo = safeReturnTo(sp.get('returnTo'));
   const login = useStore((s) => s.login);
+  const loginFromAuth = useStore((s) => s.loginFromAuth);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -50,8 +51,12 @@ export function LoginPage() {
     try {
       if (!isMockMode() && isSupabaseConfigured()) {
         try {
-          await signInWithPassword(cleanEmail, password);
-          login(cleanEmail, password);
+          const { user } = await signInWithPassword(cleanEmail, password);
+          loginFromAuth(
+            user.id,
+            user.email ?? cleanEmail,
+            String(user.user_metadata?.name ?? ''),
+          );
           nav(returnTo ?? home(), { replace: true });
           return;
         } catch (err: unknown) {

@@ -1,6 +1,6 @@
 # @aquora/web
 
-Frontend của Aquora: **Next.js (App Router)**, React 19, Tailwind 4, Zustand, Lucide, dựng từ canvas Design v2 (`DESIGN.md`). **Chưa có API**: mọi dữ liệu là dữ liệu mẫu trong `src/mock`, lưu ở localStorage của trình duyệt. Backend là NestJS (`apps/api`); Next.js ở đây chỉ làm lớp giao diện (không dùng Route Handlers hay Server Actions cho nghiệp vụ, xem `docs/adr/0001-stack-do-an.md`).
+Frontend của Aquora: **Next.js (App Router)**, React 19, Tailwind 4, Zustand, Lucide, dựng từ canvas Design v2 (`DESIGN.md`). Luồng tổ chức live gọi NestJS qua `NEXT_PUBLIC_API_URL` để lấy quiz đã xuất bản, danh sách lớp, tạo phiên và theo dõi màn host. Đăng nhập cho luồng này dùng Supabase Auth qua `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Các API tương ứng phải được triển khai ở backend; phần danh sách lớp thuộc mô-đun `classes`. Màn khách và danh mục nhân vật được tích hợp trong các PR riêng; các màn soạn quiz, bài giao và quản lý lớp ngoài luồng live vẫn dùng `src/mock`. Backend là NestJS (`apps/api`); Next.js chỉ làm lớp giao diện (không dùng Route Handlers hay Server Actions cho nghiệp vụ, xem `docs/adr/0001-stack-do-an.md`).
 
 ```bash
 pnpm nx dev @aquora/web          # http://localhost:3000
