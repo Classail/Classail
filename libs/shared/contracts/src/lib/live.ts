@@ -10,6 +10,13 @@ export interface AvatarInput {
   accessory: string;
 }
 
+/** GET /live-avatars: danh mục nhân vật cố định do API công bố (RB-35). */
+export interface LiveAvatarCatalog {
+  animals: { id: string; label: string }[];
+  colors: { hex: string; label: string }[];
+  accessories: { id: string; label: string }[];
+}
+
 /** POST /live-sessions */
 export interface CreateLiveRequest {
   quizId: Id;

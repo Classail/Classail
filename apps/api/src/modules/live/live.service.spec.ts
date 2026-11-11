@@ -24,6 +24,34 @@ import {
   uniqueName,
 } from './live.service';
 
+describe('Danh mục nhân vật live', () => {
+  it('trả đủ lựa chọn có mã duy nhất và tên chữ cho màn chọn (RB-35)', () => {
+    const catalog = LiveService.prototype.getAvatarCatalog();
+    expect(catalog.animals.map((item) => item.id)).toEqual([
+      'cat',
+      'bear',
+      'fox',
+      'penguin',
+      'slime',
+    ]);
+    expect(catalog.colors).toHaveLength(6);
+    expect(catalog.accessories).toHaveLength(6);
+    expect(catalog.accessories.some((item) => item.id === 'none')).toBe(true);
+    for (const items of [
+      catalog.animals,
+      catalog.colors,
+      catalog.accessories,
+    ]) {
+      expect(items.every((item) => item.label.trim().length > 0)).toBe(true);
+    }
+    const colors = catalog.colors.map((item) => item.hex);
+    expect(new Set(colors).size).toBe(colors.length);
+    expect(colors.every((color) => /^#[0-9A-F]{6}$/i.test(color))).toBe(true);
+    const accessories = catalog.accessories.map((item) => item.id);
+    expect(new Set(accessories).size).toBe(accessories.length);
+  });
+});
+
 // Mẫu unit test cho service: repository và EventEmitter2 là đối tượng giả (jest.fn), không cần database.
 // Giờ máy chủ cố định qua ClockService giả (NFR-09): test timer bằng cách đổi NOW, không dùng setTimeout.
 // Các quy tắc live được kiểm tra bằng repository và đồng hồ giả, không ghi database.

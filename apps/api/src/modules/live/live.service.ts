@@ -6,6 +6,7 @@ import type {
   CreateLiveResponse,
   JoinLiveResponse,
   LiveAnswerResponse,
+  LiveAvatarCatalog,
   LiveHostView,
   LiveRoomLookup,
   LiveSessionStatus,
@@ -287,6 +288,34 @@ export function resolveAvatar(avatar?: AvatarInput): AvatarInput {
  */
 @Injectable()
 export class LiveService {
+  getAvatarCatalog(): LiveAvatarCatalog {
+    return {
+      animals: [
+        { id: 'cat', label: 'Mèo' },
+        { id: 'bear', label: 'Gấu' },
+        { id: 'fox', label: 'Cáo' },
+        { id: 'penguin', label: 'Cánh cụt' },
+        { id: 'slime', label: 'Slime' },
+      ],
+      colors: [
+        { hex: '#FF9A3D', label: 'Cam' },
+        { hex: '#FF8FB1', label: 'Hồng' },
+        { hex: '#5EE6C0', label: 'Bạc hà' },
+        { hex: '#B58CFF', label: 'Tím' },
+        { hex: '#4DD0F5', label: 'Xanh trời' },
+        { hex: '#FFE14D', label: 'Chanh' },
+      ],
+      accessories: [
+        { id: 'none', label: 'Không' },
+        { id: 'wizard', label: 'Nón phù thủy' },
+        { id: 'shades', label: 'Kính râm' },
+        { id: 'crown', label: 'Vương miện' },
+        { id: 'headset', label: 'Tai nghe' },
+        { id: 'bow', label: 'Nơ hồng' },
+      ],
+    };
+  }
+
   constructor(
     @Inject(LIVE_REPOSITORY) private readonly repo: LiveRepository,
     private readonly policy: LivePolicy,
