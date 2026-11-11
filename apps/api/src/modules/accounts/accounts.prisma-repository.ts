@@ -1,4 +1,4 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   AccountProfile,
@@ -11,29 +11,63 @@ export class AccountsPrismaRepository implements AccountsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findProfile(accountId: string): Promise<AccountProfile | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): account.findUnique where id = ${accountId}, include memberships where status JOINED (include org select name, orderBy invitedAt asc); database ${this.prisma.isConfigured ? 'đã nối' : 'chưa nối'}`,
-    );
+    return this.prisma.db.account.findUnique({
+      where: { id: accountId },
+      include: {
+        memberships: {
+          where: { status: 'JOINED' },
+          include: { org: { select: { name: true } } },
+          orderBy: { invitedAt: 'asc' },
+        },
+      },
+    });
   }
 
   updateName(accountId: string, name: string): Promise<AccountProfile> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): account.update where id = ${accountId} data name = "${name}", include memberships JOINED kèm org.name như findProfile`,
-    );
+    return this.prisma.db.account.update({
+      where: { id: accountId },
+      data: { name },
+      include: {
+        memberships: {
+          where: { status: 'JOINED' },
+          include: { org: { select: { name: true } } },
+          orderBy: { invitedAt: 'asc' },
+        },
+      },
+    });
   }
 
-  setActiveOrg(accountId: string, orgId: string): Promise<AccountProfile> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): account.update where id = ${accountId} data activeOrgId = ${orgId}, include memberships JOINED kèm org.name như findProfile`,
-    );
+  setActiveOrg(
+    accountId: string,
+    orgId: string | null,
+  ): Promise<AccountProfile> {
+    return this.prisma.db.account.update({
+      where: { id: accountId },
+      data: { activeOrgId: orgId },
+      include: {
+        memberships: {
+          where: { status: 'JOINED' },
+          include: { org: { select: { name: true } } },
+          orderBy: { invitedAt: 'asc' },
+        },
+      },
+    });
   }
 
   listInvitations(
     accountId: string,
     email: string,
   ): Promise<InvitationRecord[]> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): orgMember.findMany where status in [PENDING, INACTIVE] và OR [accountId = ${accountId}, email = "${email.toLowerCase()}" (mode insensitive)], include org select name và invitedBy select name, orderBy invitedAt desc`,
-    );
+    return this.prisma.db.orgMember.findMany({
+      where: {
+        status: { in: ['PENDING', 'INACTIVE'] },
+        OR: [{ accountId }, { email: { equals: email, mode: 'insensitive' } }],
+      },
+      include: {
+        org: { select: { name: true } },
+        invitedBy: { select: { name: true } },
+      },
+      orderBy: { invitedAt: 'desc' },
+    });
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Notification } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
@@ -11,35 +11,60 @@ import type {
 export class NotificationsPrismaRepository implements NotificationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  listByAccount(
+  async listByAccount(
     filter: NotificationListFilter,
   ): Promise<{ items: Notification[]; total: number }> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): trong một $transaction, notification.findMany where accountId = ${filter.accountId}${filter.unread ? ', readAt null' : ''}, orderBy ${JSON.stringify(filter.orderBy)}, skip ${filter.skip}, take ${filter.take}, và notification.count cùng where (xem QuizzesPrismaRepository.listByOwner); database ${this.prisma.isConfigured ? 'đã nối' : 'chưa nối'}`,
-    );
+    const where = {
+      accountId: filter.accountId,
+      ...(filter.unread ? { readAt: null } : {}),
+    };
+    const [items, total] = await this.prisma.db.$transaction([
+      this.prisma.db.notification.findMany({
+        where,
+        orderBy: filter.orderBy,
+        skip: filter.skip,
+        take: filter.take,
+      }),
+      this.prisma.db.notification.count({ where }),
+    ]);
+    return { items, total };
   }
 
   findById(id: string): Promise<Notification | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): notification.findUnique where id = ${id}`,
-    );
+    return this.prisma.db.notification.findUnique({
+      where: { id },
+    });
   }
 
   setReadAt(id: string, readAt: Date | null): Promise<Notification> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): notification.update where id = ${id} data readAt = ${readAt?.toISOString() ?? 'null'}`,
-    );
+    return this.prisma.db.notification.update({
+      where: { id },
+      data: { readAt },
+    });
   }
 
-  markAllRead(accountId: string, at: Date): Promise<number> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): notification.updateMany where accountId = ${accountId}, readAt null data readAt = ${at.toISOString()}, trả count`,
-    );
+  async markAllRead(accountId: string, at: Date): Promise<number> {
+    const result = await this.prisma.db.notification.updateMany({
+      where: {
+        accountId,
+        readAt: null,
+      },
+      data: { readAt: at },
+    });
+    return result.count;
   }
 
-  createMany(data: NotificationData[]): Promise<number> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): notification.createMany với ${data.length} dòng (accountId, kind, title, text, memberId), trả count`,
-    );
+  async createMany(data: NotificationData[]): Promise<number> {
+    if (data.length === 0) return 0;
+    const result = await this.prisma.db.notification.createMany({
+      data: data.map((d) => ({
+        accountId: d.accountId,
+        kind: d.kind,
+        title: d.title,
+        text: d.text,
+        memberId: d.memberId,
+      })),
+    });
+    return result.count;
   }
 }

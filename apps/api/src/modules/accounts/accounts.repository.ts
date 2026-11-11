@@ -33,7 +33,10 @@ export interface AccountsRepository {
   updateName(accountId: string, name: string): Promise<AccountProfile>;
 
   /** Ghi tổ chức đang làm việc (accounts.active_org_id), trả hồ sơ mới như findProfile. */
-  setActiveOrg(accountId: string, orgId: string): Promise<AccountProfile>;
+  setActiveOrg(
+    accountId: string,
+    orgId: string | null,
+  ): Promise<AccountProfile>;
 
   /** Lời mời PENDING hoặc INACTIVE gửi tới tài khoản (theo accountId hoặc email), mới nhất trước. */
   listInvitations(

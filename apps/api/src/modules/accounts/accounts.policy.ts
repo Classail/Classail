@@ -1,7 +1,8 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Id, Mode } from '@aquora/contracts';
 import { canTeachClasses, modesFor } from '../../common/access/org-access';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { AppError } from '../../common/errors/app-error';
 
 /**
  * Quyền và giao diện của tài khoản đang đăng nhập. Service gọi policy; policy ném AppError khi không được phép.
@@ -25,8 +26,12 @@ export class AccountsPolicy {
    * Sai thì ORGANIZATION_NOT_FOUND (404, không lộ tổ chức mình không thuộc về).
    */
   assertJoined(user: AuthUser, orgId: Id): void {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): kiểm tra ${user.id} đã tham gia (JOINED) tổ chức ${orgId}`,
-    );
+    const joined = user.memberships.some((m) => m.orgId === orgId);
+    if (!joined) {
+      throw new AppError(
+        'ORGANIZATION_NOT_FOUND',
+        'Không tìm thấy tổ chức hoặc bạn chưa tham gia tổ chức này.',
+      );
+    }
   }
 }

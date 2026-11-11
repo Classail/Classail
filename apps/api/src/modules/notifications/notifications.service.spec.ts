@@ -59,9 +59,46 @@ async function setup() {
 
 describe('NotificationsService', () => {
   describe('list', () => {
-    it.todo('chỉ lấy thông báo của người gọi, mới nhất trước (RB-19)');
-    it.todo('unread=true chỉ lấy thông báo chưa đọc');
-    it.todo('phân trang mặc định trang 1, 20 dòng');
+    it('chỉ lấy thông báo của người gọi, mới nhất trước (RB-19)', async () => {
+      const { service, repo } = await setup();
+      repo.listByAccount.mockResolvedValue({
+        items: [notification()],
+        total: 1,
+      });
+      const res = await service.list(MINH, {});
+      expect(repo.listByAccount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: MINH.id,
+          orderBy: { createdAt: 'desc' },
+        }),
+      );
+      expect(res.data).toHaveLength(1);
+      expect(res.meta.total).toBe(1);
+    });
+
+    it('unread=true chỉ lấy thông báo chưa đọc', async () => {
+      const { service, repo } = await setup();
+      repo.listByAccount.mockResolvedValue({ items: [], total: 0 });
+      await service.list(MINH, { unread: true });
+      expect(repo.listByAccount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: MINH.id,
+          unread: true,
+        }),
+      );
+    });
+
+    it('phân trang mặc định trang 1, 20 dòng', async () => {
+      const { service, repo } = await setup();
+      repo.listByAccount.mockResolvedValue({ items: [], total: 0 });
+      await service.list(MINH, {});
+      expect(repo.listByAccount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skip: 0,
+          take: 20,
+        }),
+      );
+    });
   });
 
   describe('update', () => {
@@ -82,27 +119,127 @@ describe('NotificationsService', () => {
       expect(repo.setReadAt).not.toHaveBeenCalled();
     });
 
-    it.todo('read=true đặt readAt theo giờ máy chủ');
-    it.todo('đã đọc rồi thì giữ readAt cũ (gọi lặp ra cùng kết quả)');
-    it.todo('read=false đặt readAt null');
+    it('read=true đặt readAt theo giờ máy chủ', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(notification({ readAt: null }));
+      repo.setReadAt.mockResolvedValue(notification({ readAt: NOW }));
+      const res = await service.update(MINH, notification().id, { read: true });
+      expect(repo.setReadAt).toHaveBeenCalledWith(notification().id, NOW);
+      expect(res.read).toBe(true);
+    });
+
+    it('đã đọc rồi thì giữ readAt cũ (gọi lặp ra cùng kết quả)', async () => {
+      const { service, repo } = await setup();
+      const existingReadAt = new Date('2026-11-01T00:00:00Z');
+      repo.findById.mockResolvedValue(notification({ readAt: existingReadAt }));
+      const res = await service.update(MINH, notification().id, { read: true });
+      expect(repo.setReadAt).not.toHaveBeenCalled();
+      expect(res.read).toBe(true);
+    });
+
+    it('read=false đặt readAt null', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(notification({ readAt: NOW }));
+      repo.setReadAt.mockResolvedValue(notification({ readAt: null }));
+      const res = await service.update(MINH, notification().id, {
+        read: false,
+      });
+      expect(repo.setReadAt).toHaveBeenCalledWith(notification().id, null);
+      expect(res.read).toBe(false);
+    });
   });
 
   describe('markAllRead', () => {
-    it.todo('chỉ đánh dấu thông báo chưa đọc của người gọi, theo giờ máy chủ');
-    it.todo('gọi lặp không lỗi');
+    it('chỉ đánh dấu thông báo chưa đọc của người gọi, theo giờ máy chủ', async () => {
+      const { service, repo } = await setup();
+      repo.markAllRead.mockResolvedValue(3);
+      await service.markAllRead(MINH);
+      expect(repo.markAllRead).toHaveBeenCalledWith(MINH.id, NOW);
+    });
+
+    it('gọi lặp không lỗi', async () => {
+      const { service, repo } = await setup();
+      repo.markAllRead.mockResolvedValue(0);
+      await expect(service.markAllRead(MINH)).resolves.not.toThrow();
+    });
   });
 
   describe('onInvitationCreated', () => {
-    it.todo(
-      'TH1 tạo thông báo INVITE có memberId, nội dung theo vai trò (BR-ORG-04)',
-    );
-    it.todo('TH2 (accountId null) không tạo thông báo');
+    it('TH1 tạo thông báo INVITE có memberId, nội dung theo vai trò (BR-ORG-04)', async () => {
+      const { service, repo } = await setup();
+      repo.createMany.mockResolvedValue(1);
+      await service.onInvitationCreated({
+        memberId: 'm-123',
+        orgId: 'org-1',
+        orgName: 'HCMUS',
+        role: 'TEACHER',
+        accountId: MINH.id,
+        invitedByName: 'Lê Quang Vinh',
+        email: MINH.email,
+        activationToken: null,
+      });
+      expect(repo.createMany).toHaveBeenCalledWith([
+        {
+          accountId: MINH.id,
+          kind: 'INVITE',
+          title: 'Lời mời vào HCMUS',
+          text: 'Lê Quang Vinh mời bạn tham gia với vai trò Giảng viên. Lời mời hết hạn sau 7 ngày.',
+          memberId: 'm-123',
+        },
+      ]);
+    });
+
+    it('TH2 (accountId null) không tạo thông báo', async () => {
+      const { service, repo } = await setup();
+      await service.onInvitationCreated({
+        memberId: 'm-456',
+        orgId: 'org-1',
+        orgName: 'HCMUS',
+        role: 'LEARNER',
+        accountId: null,
+        invitedByName: 'Lê Quang Vinh',
+        email: 'newuser@example.com',
+        activationToken: 'token-abc',
+      });
+      expect(repo.createMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('onAssignmentClosed', () => {
-    it.todo(
-      'tạo một thông báo SYSTEM "Bài đã đóng: …" cho mỗi người được giao',
-    );
-    it.todo('không có người được giao thì không gọi repository');
+    it('tạo một thông báo SYSTEM "Bài đã đóng: …" cho mỗi người được giao', async () => {
+      const { service, repo } = await setup();
+      repo.createMany.mockResolvedValue(2);
+      await service.onAssignmentClosed({
+        assignmentId: 'a-1',
+        title: 'Bài kiểm tra số 1',
+        recipientIds: ['user-1', 'user-2'],
+      });
+      expect(repo.createMany).toHaveBeenCalledWith([
+        {
+          accountId: 'user-1',
+          kind: 'SYSTEM',
+          title: 'Bài đã đóng: Bài kiểm tra số 1',
+          text: 'Kết quả của bạn đã được công bố.',
+          memberId: null,
+        },
+        {
+          accountId: 'user-2',
+          kind: 'SYSTEM',
+          title: 'Bài đã đóng: Bài kiểm tra số 1',
+          text: 'Kết quả của bạn đã được công bố.',
+          memberId: null,
+        },
+      ]);
+    });
+
+    it('không có người được giao thì không gọi repository', async () => {
+      const { service, repo } = await setup();
+      await service.onAssignmentClosed({
+        assignmentId: 'a-2',
+        title: 'Bài kiểm tra rỗng',
+        recipientIds: [],
+      });
+      expect(repo.createMany).not.toHaveBeenCalled();
+    });
   });
 });
