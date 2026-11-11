@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type {
   Paginated,
   PracticeAnswerResponse,
@@ -7,7 +7,12 @@ import type {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
+import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import {
+  toPublicQuizDetail,
+  toPublicQuizSummary,
+} from './public-quizzes.mapper';
 import type {
   PracticeAnswerDto,
   PublicQuizQueryDto,
@@ -33,7 +38,9 @@ export class PublicQuizzesService {
     @Inject(PUBLIC_QUIZZES_REPOSITORY)
     private readonly repo: PublicQuizzesRepository,
     private readonly policy: PublicQuizzesPolicy,
-    private readonly clock: ClockService,
+    // `protected` thay cho `private`: mô-đun không đọc giờ trực tiếp, nhưng giữ chữ ký tiêm;
+    // tsc (noUnusedLocals) báo lỗi thuộc tính private chưa đọc.
+    protected readonly clock: ClockService,
   ) {}
 
   /**
@@ -45,9 +52,14 @@ export class PublicQuizzesService {
    * - chỉ tên hiển thị của tác giả, không email (RB-45) — toPublicQuizSummary.
    */
   async list(query: PublicQuizQueryDto): Promise<Paginated<PublicQuizSummary>> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): liệt kê quiz công khai (q "${query.q ?? ''}", sort ${query.sort ?? '-plays'}, trang ${query.page ?? 1})`,
-    );
+    const { items, total } = await this.repo.listPublic({
+      q: query.q,
+      ...toSkipTake(query),
+      orderBy: toOrderBy(query.sort, ['plays', 'updatedAt', 'title'], {
+        plays: 'desc',
+      }),
+    });
+    return paginate(items.map(toPublicQuizSummary), total, query);
   }
 
   /**
@@ -58,9 +70,7 @@ export class PublicQuizzesService {
    */
   async get(quizId: string): Promise<PublicQuizDetail> {
     const quiz = await this.findPlayable(quizId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): trả toPublicQuizDetail cho quiz ${quiz.id}, không kèm correctIndex`,
-    );
+    return toPublicQuizDetail(quiz);
   }
 
   /**
@@ -79,9 +89,22 @@ export class PublicQuizzesService {
   ): Promise<PracticeAnswerResponse> {
     this.policy.assertCanPractice(user);
     const quiz = await this.findPlayable(quizId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): chấm câu ${dto.questionIndex} (chọn ${dto.choice}) của quiz ${quiz.id} cho ${user?.id ?? 'khách'}`,
-    );
+    const question = quiz.questions[dto.questionIndex];
+    if (!question) {
+      throw new AppError('VALIDATION_FAILED', 'Câu hỏi không nằm trong quiz.', [
+        {
+          field: 'questionIndex',
+          message: 'Vị trí câu nằm ngoài số câu của quiz.',
+        },
+      ]);
+    }
+    if (question.correctIndex === null) {
+      throw new AppError('QUIZ_INVALID', 'Quiz chưa có đáp án cho câu này.');
+    }
+    return {
+      correct: dto.choice === question.correctIndex,
+      correctIndex: question.correctIndex,
+    };
   }
 
   /**
@@ -94,9 +117,7 @@ export class PublicQuizzesService {
   async recordPlay(user: AuthUser | undefined, quizId: string): Promise<void> {
     this.policy.assertCanPractice(user);
     const quiz = await this.findPlayable(quizId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): tăng plays của quiz ${quiz.id} cho ${user?.id ?? 'khách'} lúc ${this.clock.now().toISOString()}`,
-    );
+    await this.repo.incrementPlays(quiz.id);
   }
 
   /** Khung dựng sẵn: tìm quiz, không có thì QUIZ_NOT_PUBLIC, không công khai thì policy ném QUIZ_NOT_PUBLIC. */

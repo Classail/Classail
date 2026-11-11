@@ -1,9 +1,14 @@
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { AppError } from '../../common/errors/app-error';
+import type { Question } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { PublicQuizzesPolicy } from './public-quizzes.policy';
+import { PublicQuizzesPrismaRepository } from './public-quizzes.prisma-repository';
 import {
   PUBLIC_QUIZZES_REPOSITORY,
+  type PublicQuizListItem,
   type PublicQuizWithQuestions,
   type PublicQuizzesRepository,
 } from './public-quizzes.repository';
@@ -21,7 +26,45 @@ const QUAN_TRI: AuthUser = {
     { orgId: '55555555-5555-4555-8555-555555555555', role: 'ADMIN' },
   ],
 };
+const REGULAR_USER: AuthUser = {
+  id: '11111111-1111-4111-8111-111111111111',
+  email: 'minh.tran@hcmus.edu.vn',
+  name: 'Trần Nhật Minh',
+  activeOrgId: null,
+  memberships: [],
+};
 const NOW = new Date('2026-11-07T08:00:00.000Z');
+const QUIZ_ID = '33333333-3333-4333-8333-333333333333';
+
+const question = (patch: Partial<Question> = {}): Question => ({
+  id: '22222222-2222-4222-8222-222222222222',
+  quizId: QUIZ_ID,
+  position: 0,
+  text: 'Chiều cao của cây AVL có n nút là?',
+  options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
+  correctIndex: 1,
+  ...patch,
+});
+
+const publicQuizListItem = (
+  patch: Partial<PublicQuizListItem> = {},
+): PublicQuizListItem => ({
+  id: QUIZ_ID,
+  ownerId: '11111111-1111-4111-8111-111111111111',
+  owner: { name: 'Nguyễn Thu Hà' },
+  title: 'Cây AVL và cây đỏ-đen',
+  description: 'Ôn tập CSC10004',
+  status: 'PUBLISHED',
+  visibility: 'PUBLIC',
+  plays: 12,
+  version: 1,
+  revisionOfId: null,
+  publishedAt: NOW,
+  createdAt: NOW,
+  updatedAt: NOW,
+  _count: { questions: 2 },
+  ...patch,
+});
 
 const publicQuiz = (
   patch: Partial<PublicQuizWithQuestions> = {},
@@ -60,6 +103,25 @@ async function setup() {
   return { service: moduleRef.get(PublicQuizzesService), repo };
 }
 
+/** Prisma giả để kiểm tra truy vấn repository dựng ra; không chứng minh Postgres thật lọc đúng. */
+function setupRepo() {
+  const findMany = jest.fn();
+  const count = jest.fn();
+  const findUnique = jest.fn();
+  const executeRaw = jest.fn();
+  const db = {
+    quiz: { findMany, count, findUnique },
+    $transaction: jest.fn((operations: Promise<unknown>[]) =>
+      Promise.all(operations),
+    ),
+    $executeRaw: executeRaw,
+  };
+  const repo = new PublicQuizzesPrismaRepository({
+    db,
+  } as unknown as PrismaService);
+  return { repo, findMany, count, findUnique, executeRaw };
+}
+
 describe('PublicQuizzesService', () => {
   describe('khung dựng sẵn', () => {
     it('trả QUIZ_NOT_PUBLIC khi không có quiz (cùng mã với quiz riêng tư)', async () => {
@@ -83,30 +145,380 @@ describe('PublicQuizzesService', () => {
   });
 
   describe('list', () => {
-    it.todo('chỉ lấy quiz PUBLISHED và PUBLIC (RB-45)');
-    it.todo('mặc định sắp nhiều lượt chơi trước (-plays)');
-    it.todo('tìm theo tên quiz hoặc tên tác giả (BR-GST-06)');
-    it.todo('chỉ có tên tác giả, không có email (RB-45)');
+    it('mặc định sắp nhiều lượt chơi trước (-plays)', async () => {
+      const { service, repo } = await setup();
+      repo.listPublic.mockResolvedValue({ items: [], total: 0 });
+      await service.list({});
+      expect(repo.listPublic).toHaveBeenCalledWith({
+        q: undefined,
+        skip: 0,
+        take: 20,
+        orderBy: { plays: 'desc' },
+      });
+    });
+
+    it('tìm theo tên quiz hoặc tên tác giả: chuyển q cho repository (BR-GST-06)', async () => {
+      const { service, repo } = await setup();
+      repo.listPublic.mockResolvedValue({ items: [], total: 0 });
+      await service.list({ q: 'Nguyễn Thu Hà' });
+      expect(repo.listPublic.mock.calls[0][0].q).toBe('Nguyễn Thu Hà');
+    });
+
+    it('phân trang bằng page và pageSize', async () => {
+      const { service, repo } = await setup();
+      repo.listPublic.mockResolvedValue({ items: [], total: 0 });
+      const result = await service.list({ page: 3, pageSize: 5 });
+      expect(repo.listPublic.mock.calls[0][0]).toMatchObject({
+        skip: 10,
+        take: 5,
+      });
+      expect(result.meta).toEqual({ page: 3, pageSize: 5, total: 0 });
+    });
+
+    it('nhận sort updatedAt và title, trường lạ quay về -plays', async () => {
+      const { service, repo } = await setup();
+      repo.listPublic.mockResolvedValue({ items: [], total: 0 });
+      await service.list({ sort: 'title' });
+      await service.list({ sort: '-updatedAt' });
+      await service.list({ sort: 'status' });
+      expect(repo.listPublic.mock.calls[0][0].orderBy).toEqual({
+        title: 'asc',
+      });
+      expect(repo.listPublic.mock.calls[1][0].orderBy).toEqual({
+        updatedAt: 'desc',
+      });
+      expect(repo.listPublic.mock.calls[2][0].orderBy).toEqual({
+        plays: 'desc',
+      });
+    });
+
+    it('chỉ có tên tác giả, không có email (RB-45)', async () => {
+      const { service, repo } = await setup();
+      const item = publicQuizListItem({ plays: 128 });
+      repo.listPublic.mockResolvedValue({ items: [item], total: 1 });
+      const result = await service.list({});
+      expect(result.data[0]).toEqual({
+        id: item.id,
+        title: item.title,
+        description: item.description,
+        authorName: 'Nguyễn Thu Hà',
+        questionCount: 2,
+        plays: 128,
+        updatedAt: NOW.toISOString(),
+      });
+      expect(result.data[0]).not.toHaveProperty('email');
+      expect(result.data[0]).not.toHaveProperty('owner');
+    });
   });
 
   describe('get', () => {
-    it.todo('trả QUIZ_NOT_PUBLIC với quiz riêng tư hoặc nháp (RB-45)');
-    it.todo('câu hỏi không có correctIndex (RB-16)');
+    it.each([
+      ['riêng tư', { visibility: 'PRIVATE' as const }],
+      ['nháp', { status: 'DRAFT' as const }],
+      [
+        'nháp nhưng bật công khai',
+        { status: 'DRAFT' as const, visibility: 'PUBLIC' as const },
+      ],
+    ])('trả QUIZ_NOT_PUBLIC với quiz %s (RB-45)', async (_label, patch) => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(publicQuiz(patch));
+      await expect(service.get(QUIZ_ID)).rejects.toMatchObject({
+        code: 'QUIZ_NOT_PUBLIC',
+      });
+    });
+
+    it('câu hỏi không có correctIndex (RB-16)', async () => {
+      const { service, repo } = await setup();
+      const first = question({ position: 0 });
+      const second = question({
+        id: '22222222-2222-4222-8222-222222222223',
+        position: 1,
+        text: 'Cây đỏ-đen có bao nhiêu màu?',
+        options: ['1', '2', '3', '4'],
+        correctIndex: 3,
+      });
+      repo.findById.mockResolvedValue(
+        publicQuiz({ questions: [first, second] }),
+      );
+      const detail = await service.get(QUIZ_ID);
+      expect(detail.authorName).toBe('Nguyễn Thu Hà');
+      expect(detail.questionCount).toBe(2);
+      expect(detail.questions).toEqual([
+        { index: 0, text: first.text, options: first.options },
+        { index: 1, text: second.text, options: second.options },
+      ]);
+      for (const item of detail.questions) {
+        expect(item).not.toHaveProperty('correctIndex');
+      }
+    });
+
+    it('không lộ email tác giả (RB-45)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(publicQuiz());
+      const detail = await service.get(QUIZ_ID);
+      expect(detail).not.toHaveProperty('email');
+      expect(detail).not.toHaveProperty('owner');
+    });
   });
 
   describe('answerPractice', () => {
-    it.todo('khách (user undefined) tự chơi được');
-    it.todo('trả correct và correctIndex của đúng câu được hỏi');
-    it.todo(
-      'questionIndex vượt số câu thì VALIDATION_FAILED (field questionIndex)',
-    );
-    it.todo('trả QUIZ_NOT_PUBLIC khi quiz vừa tắt công khai');
-    it.todo('không ghi gì vào database: không lượt làm, không tăng plays');
+    const twoQuestionQuiz = () =>
+      publicQuiz({
+        questions: [
+          question({ position: 0, correctIndex: 1 }),
+          question({
+            id: '22222222-2222-4222-8222-222222222223',
+            position: 1,
+            text: 'Cây đỏ-đen có bao nhiêu màu?',
+            options: ['1', '2', '3', '4'],
+            correctIndex: 3,
+          }),
+        ],
+      });
+
+    it('khách (user undefined) tự chơi được', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(twoQuestionQuiz());
+      await expect(
+        service.answerPractice(undefined, QUIZ_ID, {
+          questionIndex: 0,
+          choice: 1,
+        }),
+      ).resolves.toEqual({ correct: true, correctIndex: 1 });
+    });
+
+    it('tài khoản thường tự chơi được, chọn sai vẫn trả correctIndex của câu hỏi', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(twoQuestionQuiz());
+      await expect(
+        service.answerPractice(REGULAR_USER, QUIZ_ID, {
+          questionIndex: 1,
+          choice: 0,
+        }),
+      ).resolves.toEqual({ correct: false, correctIndex: 3 });
+    });
+
+    it('chỉ trả correctIndex của đúng câu được hỏi', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(twoQuestionQuiz());
+      await expect(
+        service.answerPractice(undefined, QUIZ_ID, {
+          questionIndex: 1,
+          choice: 3,
+        }),
+      ).resolves.toEqual({ correct: true, correctIndex: 3 });
+    });
+
+    it('questionIndex vượt số câu thì VALIDATION_FAILED kèm field questionIndex', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(twoQuestionQuiz());
+      const error = await service
+        .answerPractice(undefined, QUIZ_ID, { questionIndex: 2, choice: 0 })
+        .catch((e: unknown) => e);
+      expect(error).toMatchObject({ code: 'VALIDATION_FAILED' });
+      expect((error as { fieldErrors: unknown }).fieldErrors).toEqual([
+        { field: 'questionIndex', message: expect.any(String) },
+      ]);
+    });
+
+    it('questionIndex âm cũng VALIDATION_FAILED', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(twoQuestionQuiz());
+      await expect(
+        service.answerPractice(undefined, QUIZ_ID, {
+          questionIndex: -1,
+          choice: 0,
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    });
+
+    it('trả QUIZ_NOT_PUBLIC khi quiz vừa tắt công khai', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(
+        publicQuiz({ visibility: 'PRIVATE', questions: [question()] }),
+      );
+      await expect(
+        service.answerPractice(undefined, QUIZ_ID, {
+          questionIndex: 0,
+          choice: 1,
+        }),
+      ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLIC' });
+    });
+
+    it('không ghi gì vào database: không lượt làm, không tăng plays', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(twoQuestionQuiz());
+      await service.answerPractice(undefined, QUIZ_ID, {
+        questionIndex: 0,
+        choice: 1,
+      });
+      expect(repo.findById).toHaveBeenCalledTimes(1);
+      expect(repo.incrementPlays).not.toHaveBeenCalled();
+      expect(repo.listPublic).not.toHaveBeenCalled();
+    });
+
+    it('quiz PUBLISHED/PUBLIC thiếu đáp án thì QUIZ_INVALID, không chấm bừa', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(
+        publicQuiz({ questions: [question({ correctIndex: null })] }),
+      );
+      await expect(
+        service.answerPractice(undefined, QUIZ_ID, {
+          questionIndex: 0,
+          choice: 1,
+        }),
+      ).rejects.toMatchObject({ code: 'QUIZ_INVALID' });
+      expect(repo.incrementPlays).not.toHaveBeenCalled();
+    });
   });
 
   describe('recordPlay', () => {
-    it.todo('tăng plays thêm 1 qua repo.incrementPlays (RB-45)');
-    it.todo('trả QUIZ_NOT_PUBLIC với quiz không công khai');
-    it.todo('chặn tài khoản quản trị tổ chức (REGULAR_ACCOUNT_ONLY, RB-43)');
+    it('khách chơi xong thì tăng plays thêm 1 qua repo.incrementPlays (RB-45)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(publicQuiz());
+      await expect(service.recordPlay(undefined, QUIZ_ID)).resolves.toBe(
+        undefined,
+      );
+      expect(repo.findById).toHaveBeenCalledTimes(1);
+      expect(repo.incrementPlays).toHaveBeenCalledTimes(1);
+      expect(repo.incrementPlays).toHaveBeenCalledWith(QUIZ_ID);
+    });
+
+    it('tài khoản thường cũng ghi được lượt chơi', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(publicQuiz());
+      await service.recordPlay(REGULAR_USER, QUIZ_ID);
+      expect(repo.incrementPlays).toHaveBeenCalledWith(QUIZ_ID);
+    });
+
+    it('trả QUIZ_NOT_PUBLIC với quiz không công khai, không tăng plays', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(publicQuiz({ visibility: 'PRIVATE' }));
+      await expect(
+        service.recordPlay(undefined, QUIZ_ID),
+      ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLIC' });
+      expect(repo.incrementPlays).not.toHaveBeenCalled();
+    });
+
+    it('quiz còn nháp cũng không ghi lượt', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(publicQuiz({ status: 'DRAFT' }));
+      await expect(
+        service.recordPlay(undefined, QUIZ_ID),
+      ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLIC' });
+      expect(repo.incrementPlays).not.toHaveBeenCalled();
+    });
+
+    it('chặn tài khoản quản trị tổ chức (REGULAR_ACCOUNT_ONLY, RB-43)', async () => {
+      const { service, repo } = await setup();
+      await expect(service.recordPlay(QUAN_TRI, QUIZ_ID)).rejects.toMatchObject(
+        { code: 'REGULAR_ACCOUNT_ONLY' },
+      );
+      expect(repo.findById).not.toHaveBeenCalled();
+      expect(repo.incrementPlays).not.toHaveBeenCalled();
+    });
+
+    it('không nuốt lỗi ghi tại write boundary: quiz vừa tắt công khai hoặc bị xoá thì reject QUIZ_NOT_PUBLIC', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(publicQuiz());
+      repo.incrementPlays.mockRejectedValue(
+        new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.'),
+      );
+      await expect(
+        service.recordPlay(undefined, QUIZ_ID),
+      ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLIC' });
+      expect(repo.incrementPlays).toHaveBeenCalledWith(QUIZ_ID);
+    });
+  });
+
+  // PRISMA GIẢ: kiểm tra repository dựng đúng truy vấn. Không chứng minh Postgres thật lọc/sắp xếp
+  // hay chống mất lượt đồng thời; phần đó cần xác minh trên database dev (chưa chạy ở lượt này).
+  describe('PublicQuizzesPrismaRepository: truy vấn', () => {
+    it('listPublic chỉ truy vấn quiz PUBLISHED/PUBLIC, tìm q ở title hoặc owner.name (RB-45, BR-GST-06)', async () => {
+      const { repo, findMany, count } = setupRepo();
+      findMany.mockResolvedValue([publicQuizListItem()]);
+      count.mockResolvedValue(1);
+      await repo.listPublic({
+        q: 'AVL',
+        skip: 20,
+        take: 10,
+        orderBy: { plays: 'desc' },
+      });
+      const where = {
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+        OR: [
+          { title: { contains: 'AVL', mode: 'insensitive' } },
+          { owner: { name: { contains: 'AVL', mode: 'insensitive' } } },
+        ],
+      };
+      expect(findMany).toHaveBeenCalledWith({
+        where,
+        orderBy: { plays: 'desc' },
+        skip: 20,
+        take: 10,
+        include: {
+          owner: { select: { name: true } },
+          _count: { select: { questions: true } },
+        },
+      });
+      expect(count).toHaveBeenCalledWith({ where });
+    });
+
+    it('listPublic không có q thì không lọc OR', async () => {
+      const { repo, findMany, count } = setupRepo();
+      findMany.mockResolvedValue([]);
+      count.mockResolvedValue(0);
+      await repo.listPublic({
+        skip: 0,
+        take: 20,
+        orderBy: { plays: 'desc' },
+      });
+      const where = { status: 'PUBLISHED', visibility: 'PUBLIC' };
+      expect(findMany.mock.calls[0][0].where).toEqual(where);
+      expect(count).toHaveBeenCalledWith({ where });
+    });
+
+    it('findById lấy tên tác giả và câu hỏi đã sắp theo position', async () => {
+      const { repo, findUnique } = setupRepo();
+      findUnique.mockResolvedValue(null);
+      await expect(repo.findById(QUIZ_ID)).resolves.toBeNull();
+      expect(findUnique).toHaveBeenCalledWith({
+        where: { id: QUIZ_ID },
+        include: {
+          owner: { select: { name: true } },
+          questions: { orderBy: { position: 'asc' } },
+        },
+      });
+    });
+
+    it('incrementPlays là một câu UPDATE nguyên tử có điều kiện PUBLISHED/PUBLIC, tham số hoá, không đụng updated_at', async () => {
+      const { repo, executeRaw } = setupRepo();
+      executeRaw.mockResolvedValue(1);
+      await expect(repo.incrementPlays(QUIZ_ID)).resolves.toBeUndefined();
+      expect(executeRaw).toHaveBeenCalledTimes(1);
+      const [sqlParts, ...values] = executeRaw.mock.calls[0] as [
+        TemplateStringsArray,
+        ...unknown[],
+      ];
+      const sql = sqlParts.join('?');
+      expect(sql).toContain('UPDATE quizzes');
+      expect(sql).toContain('SET plays = plays + 1');
+      expect(sql).toContain('WHERE id = ?::uuid');
+      expect(sql).toContain("status = 'PUBLISHED'");
+      expect(sql).toContain("visibility = 'PUBLIC'");
+      expect(sql).not.toContain(QUIZ_ID);
+      expect(sql.toLowerCase()).not.toContain('updated_at');
+      expect(values).toEqual([QUIZ_ID]);
+    });
+
+    it('incrementPlays 0 dòng (quiz bị xoá hoặc vừa tắt công khai giữa đọc và ghi) thì QUIZ_NOT_PUBLIC', async () => {
+      const { repo, executeRaw } = setupRepo();
+      executeRaw.mockResolvedValue(0);
+      await expect(repo.incrementPlays(QUIZ_ID)).rejects.toMatchObject({
+        code: 'QUIZ_NOT_PUBLIC',
+      });
+      expect(executeRaw).toHaveBeenCalledTimes(1);
+    });
   });
 });

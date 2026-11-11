@@ -1,5 +1,6 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
-import type { QuizVisibility } from '../../generated/prisma/client';
+import { Injectable } from '@nestjs/common';
+import { Prisma, type QuizVisibility } from '../../generated/prisma/client';
+import { AppError } from '../../common/errors/app-error';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   QuizContent,
@@ -56,25 +57,78 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
   }
 
   findRevisionOf(quizId: string): Promise<QuizWithQuestions | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): tìm quiz có revisionOfId = ${quizId}, kèm câu hỏi`,
-    );
+    return this.prisma.db.quiz.findUnique({
+      where: { revisionOfId: quizId },
+      include: withQuestions,
+    });
   }
 
-  countActivities(quizId: string): Promise<number> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): đếm assignments và liveSessions của quiz ${quizId}`,
-    );
+  async countActivities(quizId: string): Promise<number> {
+    const quiz = await this.prisma.db.quiz.findUnique({
+      where: { id: quizId },
+      select: { _count: { select: { assignments: true, liveSessions: true } } },
+    });
+    if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
+    return quiz._count.assignments + quiz._count.liveSessions;
   }
 
-  createDraft(
+  async createDraft(
     ownerId: string,
     content: QuizContent,
     revisionOfId?: string,
   ): Promise<QuizWithQuestions> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): tạo quiz nháp của ${ownerId} (${content.questions.length} câu, revisionOf ${revisionOfId ?? 'không'}) bằng nested create questions`,
-    );
+    try {
+      return await this.prisma.db.quiz.create({
+        data: {
+          ownerId,
+          title: content.title,
+          description: content.description,
+          revisionOfId,
+          questions: {
+            create: content.questions.map((question, position) => ({
+              text: question.text,
+              options: [...question.options],
+              correctIndex: question.correctIndex,
+              position,
+            })),
+          },
+        },
+        include: withQuestions,
+      });
+    } catch (error) {
+      // Hai tab cùng tạo bản sửa: khoá unique revisionOfId chọn đúng một bản.
+      if (
+        revisionOfId &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const existing = await this.findRevisionOf(revisionOfId);
+        if (existing) return existing;
+      }
+      if (
+        revisionOfId &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        const cause = (
+          error.meta?.['driverAdapterError'] as
+            | { cause?: { kind?: string; constraint?: { index?: string } } }
+            | undefined
+        )?.cause;
+        if (
+          cause?.kind === 'ForeignKeyConstraintViolation' &&
+          cause.constraint?.index === 'quizzes_revision_of_id_fkey'
+        ) {
+          const source = await this.prisma.db.quiz.findUnique({
+            where: { id: revisionOfId },
+            select: { id: true },
+          });
+          if (!source)
+            throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz gốc.');
+        }
+      }
+      throw error;
+    }
   }
 
   saveDraft(
@@ -82,30 +136,177 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     expectedVersion: number,
     content: QuizContent,
   ): Promise<QuizWithQuestions | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): trong một giao dịch, updateMany quiz ${id} where version = ${expectedVersion} (count 0 thì trả null), xoá rồi tạo lại ${content.questions.length} câu, tăng version`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      const updated = await tx.quiz.updateMany({
+        where: { id, version: expectedVersion, status: 'DRAFT' },
+        data: {
+          title: content.title,
+          description: content.description,
+          version: { increment: 1 },
+        },
+      });
+      if (updated.count === 0) return null;
+      await tx.question.deleteMany({ where: { quizId: id } });
+      await tx.question.createMany({
+        data: content.questions.map((question, position) => ({
+          quizId: id,
+          position,
+          text: question.text,
+          options: [...question.options],
+          correctIndex: question.correctIndex,
+        })),
+      });
+      return tx.quiz.findUniqueOrThrow({
+        where: { id },
+        include: withQuestions,
+      });
+    });
   }
 
-  setVisibility(id: string, visibility: QuizVisibility): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): cập nhật visibility = ${visibility} cho quiz ${id}`,
-    );
+  async setVisibility(id: string, visibility: QuizVisibility): Promise<void> {
+    const updated = await this.prisma.db.quiz.updateMany({
+      where: {
+        id,
+        ...(visibility === 'PUBLIC'
+          ? { status: 'PUBLISHED', revisionOfId: null }
+          : {}),
+      },
+      data: { visibility },
+    });
+    if (updated.count === 0)
+      throw new AppError(
+        'QUIZ_NOT_PUBLISHED',
+        'Quiz không còn tồn tại hoặc chưa xuất bản.',
+      );
   }
 
-  publish(id: string, visibility: QuizVisibility, at: Date): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): đặt status PUBLISHED, visibility ${visibility}, publishedAt ${at.toISOString()} cho quiz ${id}`,
-    );
+  async publish(
+    id: string,
+    visibility: QuizVisibility,
+    at: Date,
+  ): Promise<void> {
+    const published = await this.prisma.db.quiz.updateMany({
+      where: { id, status: { in: ['DRAFT', 'PUBLISHED'] }, revisionOfId: null },
+      data: {
+        status: 'PUBLISHED',
+        visibility,
+        publishedAt: at,
+        updatedAt: at,
+        version: { increment: 1 },
+      },
+    });
+    if (published.count === 0) {
+      const quiz = await this.prisma.db.quiz.findUnique({
+        where: { id },
+        select: { id: true },
+      });
+      if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
+      throw new AppError(
+        'VERSION_CONFLICT',
+        'Quiz đã thay đổi trạng thái hoặc là bản sửa.',
+      );
+    }
   }
 
   applyRevision(revisionId: string, targetId: string, at: Date): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): trong một giao dịch, chép tên, mô tả, câu hỏi của ${revisionId} sang ${targetId} (publishedAt ${at.toISOString()}, tăng version) rồi xoá ${revisionId}`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      // Khoá bản sửa trước quiz gốc, giữ cùng thứ tự cho các lượt áp dụng.
+      const locked = await tx.quiz.updateMany({
+        where: { id: revisionId, status: 'DRAFT', revisionOfId: targetId },
+        data: { updatedAt: at },
+      });
+      if (locked.count === 0) {
+        const revision = await tx.quiz.findUnique({
+          where: { id: revisionId },
+          select: { id: true },
+        });
+        if (!revision)
+          throw new AppError(
+            'REVISION_NOT_FOUND',
+            'Bản sửa không còn tồn tại.',
+          );
+        throw new AppError(
+          'VERSION_CONFLICT',
+          'Bản sửa không còn đúng trạng thái hoặc không thuộc quiz gốc.',
+        );
+      }
+      const revision = await tx.quiz.findUnique({
+        where: { id: revisionId },
+        include: withQuestions,
+      });
+      if (!revision)
+        throw new AppError('REVISION_NOT_FOUND', 'Bản sửa không còn tồn tại.');
+      const applied = await tx.quiz.updateMany({
+        where: {
+          id: targetId,
+          status: 'PUBLISHED',
+          revisionOfId: null,
+          ownerId: revision.ownerId,
+        },
+        data: {
+          title: revision.title,
+          description: revision.description,
+          publishedAt: at,
+          updatedAt: at,
+          version: { increment: 1 },
+        },
+      });
+      if (applied.count === 0) {
+        const target = await tx.quiz.findUnique({
+          where: { id: targetId },
+          select: { id: true, status: true, revisionOfId: true },
+        });
+        if (!target)
+          throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz gốc.');
+        if (target.status !== 'PUBLISHED' || target.revisionOfId !== null)
+          throw new AppError('QUIZ_NOT_PUBLISHED', 'Quiz gốc chưa xuất bản.');
+        throw new AppError('VERSION_CONFLICT', 'Bản sửa không khớp quiz gốc.');
+      }
+      await tx.question.deleteMany({ where: { quizId: targetId } });
+      await tx.question.createMany({
+        data: revision.questions.map((question, position) => ({
+          quizId: targetId,
+          position,
+          text: question.text,
+          options: [...question.options],
+          correctIndex: question.correctIndex,
+        })),
+      });
+      const removed = await tx.quiz.deleteMany({
+        where: { id: revisionId, status: 'DRAFT', revisionOfId: targetId },
+      });
+      if (removed.count === 0)
+        throw new AppError('REVISION_NOT_FOUND', 'Bản sửa không còn tồn tại.');
+    });
   }
 
-  delete(id: string): Promise<void> {
-    throw new NotImplementedException(`TODO(SCRUM-91): xoá quiz ${id}`);
+  async delete(id: string): Promise<void> {
+    try {
+      const deleted = await this.prisma.db.quiz.deleteMany({
+        where: { id, assignments: { none: {} }, liveSessions: { none: {} } },
+      });
+      if (deleted.count === 0) {
+        const quiz = await this.prisma.db.quiz.findUnique({
+          where: { id },
+          select: { id: true },
+        });
+        if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
+        throw new AppError(
+          'QUIZ_HAS_ACTIVITIES',
+          'Không thể xoá quiz đã có hoạt động.',
+        );
+      }
+    } catch (error) {
+      // Khoá ngoại Restrict bảo vệ cả hoạt động vừa được tạo đồng thời.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      )
+        throw new AppError(
+          'QUIZ_HAS_ACTIVITIES',
+          'Không thể xoá quiz đã có hoạt động.',
+        );
+      throw error;
+    }
   }
 }

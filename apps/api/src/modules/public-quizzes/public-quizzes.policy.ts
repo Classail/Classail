@@ -1,6 +1,7 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { requireRegularAccount } from '../../common/access/org-access';
+import { AppError } from '../../common/errors/app-error';
 import type { Quiz } from '../../generated/prisma/client';
 
 /**
@@ -15,9 +16,8 @@ export class PublicQuizzesPolicy {
    * để không lộ quiz riêng tư có hay không; P-02 hiện "Quiz không còn công khai").
    */
   assertPlayable(quiz: Pick<Quiz, 'status' | 'visibility'>): void {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): quiz ${quiz.status}/${quiz.visibility} chỉ chơi được khi PUBLISHED và PUBLIC, sai thì AppError QUIZ_NOT_PUBLIC`,
-    );
+    if (quiz.status !== 'PUBLISHED' || quiz.visibility !== 'PUBLIC')
+      throw new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.');
   }
 
   /** Khách và tài khoản thường tự chơi được; tài khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY (RB-43). */
