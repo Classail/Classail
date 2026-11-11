@@ -123,7 +123,7 @@ Cần thống nhất trước: cách chấm điểm có ở hai nơi, `scoreAnsw
    pnpm nx format:check && pnpm nx run api:check-structure
    ```
 
-6. Mở PR, tiêu đề có key, điền mẫu PR. Chỉ key trong tiêu đề quyết định task; mô tả và commit không ghi key task khác (`docs/git-workflow.md` mục 5). CI phải xanh và nhánh phải theo kịp `main`; chủ dự án duyệt và merge (squash). Khi merge, task theo key trong tiêu đề được chuyển sang **Testing**; người review thử lại trên `main` rồi chuyển **Done** theo Definition of Done (`docs/git-workflow.md` mục 6).
+6. Mở PR, tiêu đề có key, điền mẫu PR. Chỉ key trong tiêu đề quyết định task; mô tả và commit không ghi key task khác (`docs/git-workflow.md` mục 5). CI phải xanh (không cần cập nhật nhánh theo `main`, trừ khi có xung đột); chủ dự án duyệt và merge (squash). Khi merge, task theo key trong tiêu đề được chuyển sang **Testing**; người review thử lại trên `main` rồi chuyển **Done** theo Definition of Done (`docs/git-workflow.md` mục 6).
 7. Gặp lỗi: ghi Bug và sửa theo `docs/bug-workflow.md` (sửa lỗi phải có test tái hiện).
 
 Những điều dễ sai:

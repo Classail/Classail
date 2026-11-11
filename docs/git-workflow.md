@@ -111,7 +111,7 @@ Task chỉ chuyển **Done** khi đủ cả sáu điều:
 
 1. **Đạt tiêu chí hoàn thành** ghi trên Jira. Tiêu chí nào chưa đạt thì ghi lý do trong PR và tạo task tiếp theo.
 2. **Có test:** backend đổi các `it.todo` của phần mình thành test thật; sửa lỗi có test tái hiện (`docs/bug-workflow.md`); luồng quan trọng có kiểm tra tự động (NFR-08).
-3. **CI xanh** và nhánh theo kịp `main`: lint, test, typecheck, build, format, `api:check-structure`.
+3. **CI xanh** trên PR và trên `main` sau khi merge: lint, test, typecheck, build, format, `api:check-structure`.
 4. **Tài liệu khớp code:** đổi request/response thì sửa `libs/shared/contracts`, `docs/backend/rest-api.md` và tệp `apps/api/http/*.http`; đổi cách cài đặt hay chạy thì sửa README hoặc `docs/`.
 5. **Demo được:** PR ghi cách kiểm tra (request `.http`, Swagger, ảnh chụp màn hình) để người review làm lại được.
 6. **Đã merge** vào `main` và người review đã thử lại trên `main`.
