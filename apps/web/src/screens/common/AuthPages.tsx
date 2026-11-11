@@ -156,7 +156,7 @@ export function LoginPage() {
   );
 }
 
-/** C-02 Đăng ký: không chọn vai trò; một tài khoản dùng cho mọi lớp và tổ chức. */
+/** C-02 Đăng ký [SCRUM-20]: không chọn vai trò (BR-01, BR-TEA-01, Q04, RB-31); một tài khoản dùng chung cho mọi lớp và tổ chức. */
 export function RegisterPage() {
   const nav = useNavigate();
   const register = useStore((s) => s.register);
@@ -254,8 +254,10 @@ export function RegisterPage() {
           {submitting ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}
         </Button>
         <p className="sm muted">
-          Một tài khoản dùng cho mọi lớp và tổ chức. Không cần chọn vai trò; bạn
-          soạn quiz, tổ chức live và làm bài đều được.
+          Một tài khoản dùng chung cho mọi lớp và tổ chức (BR-01, Q04). Không
+          cần chọn vai trò; bạn có thể tự do soạn quiz, tổ chức live và làm bài.
+          Vai trò (Quản trị, Giảng viên, Người học) chỉ do Quản trị viên chỉ
+          định khi tham gia Tổ chức (RB-31).
         </p>
       </form>
     </Frame>
