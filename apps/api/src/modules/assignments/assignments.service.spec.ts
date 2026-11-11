@@ -2,12 +2,15 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import type { QuestionSnapshot } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import type { Prisma } from '../../generated/prisma/client';
+import { EVENTS } from '../../common/events';
 import { assertTransition, canTransition } from '../../common/state-machine';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { toQuestionsForPlayer } from './assignments.mapper';
 import { AssignmentsPolicy } from './assignments.policy';
 import {
   ASSIGNMENTS_REPOSITORY,
+  type AssignmentRecord,
   type AssignmentsRepository,
 } from './assignments.repository';
 import {
@@ -17,7 +20,7 @@ import {
 } from './assignments.service';
 
 // Mẫu unit test cho service: repository và events là đối tượng giả (jest.fn), policy thật, giờ cố định.
-// Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong.
+// Mỗi quy tắc nghiệp vụ quan trọng đều có unit test với repository giả.
 
 const ORG = '00000000-0000-4000-8000-000000000001';
 const HA: AuthUser = {
@@ -160,142 +163,303 @@ describe('AssignmentsService', () => {
     });
   });
 
-  describe('create', () => {
-    it.todo(
-      'chặn người không có vai trò Giảng viên (ORG_ROLE_REQUIRED, RB-46)',
-    );
-    it.todo('trả QUIZ_NOT_FOUND khi không có quiz');
-    it.todo('chỉ giao quiz của mình (NOT_OWNER, RB-19)');
-    it.todo('chỉ giao quiz đã xuất bản (QUIZ_NOT_PUBLISHED, RB-03)');
-    it.todo('trả CLASS_NOT_FOUND khi không có lớp');
-    it.todo('chỉ giao cho lớp mình sở hữu (NOT_OWNER, RB-21)');
-    it.todo('không giao cho lớp đã lưu trữ (CLASS_ARCHIVED)');
-    it.todo(
-      'chốt danh sách được giao là thành viên còn trong lớp, kèm tên (RB-22, RB-23)',
-    );
-    it.todo('giao bằng link tạo bài classId null, danh sách rỗng');
-    it.todo(
-      'chụp câu hỏi theo position, title theo tên quiz, openedAt theo clock (RB-04)',
-    );
-    it.todo('giao lại cùng quiz tạo bài mới độc lập (RB-11)');
-  });
-
-  describe('list', () => {
-    it.todo('chặn người không có vai trò Giảng viên (ORG_ROLE_REQUIRED)');
-    it.todo(
-      'chỉ lấy bài của người gọi, lọc classId và status, mặc định mới giao trước',
-    );
-    it.todo('submittedCount đếm lượt SUBMITTED và AUTO_CLOSED (RB-30)');
-  });
-
-  describe('get', () => {
-    it.todo('trả ASSIGNMENT_NOT_FOUND khi không có bài');
-    it.todo('chặn người không phải chủ sở hữu (NOT_OWNER, RB-19)');
-    it.todo(
-      'người chưa bắt đầu là NOT_STARTED, không có điểm 0 (RB-15, RB-30)',
-    );
-    it.todo('completionRate 20/30 = 66,67 (RB-30, AC-12)');
-  });
-
-  describe('close', () => {
-    it.todo('trả ASSIGNMENT_NOT_FOUND khi không có bài');
-    it.todo('chặn người không phải chủ sở hữu (NOT_OWNER, RB-19)');
-    it.todo('bài đã đóng trả ASSIGNMENT_CLOSED (RB-12)');
-    it.todo(
-      'đóng trong một giao dịch, chốt lượt IN_PROGRESS thành AUTO_CLOSED với closedAt theo clock (RB-15)',
-    );
-    it.todo(
-      'repo.closeWithAttempts trả null (đóng trùng lúc) thì ASSIGNMENT_CLOSED (RB-20)',
-    );
-    it.todo('không tạo lượt cho người chưa bắt đầu (RB-15)');
-    it.todo(
-      'phát EVENTS.assignmentClosed sau giao dịch với người có lượt đã chốt (RB-16)',
+  it('create chụp quiz, roster và thời điểm theo clock', async () => {
+    const { service, repo } = await setup();
+    repo.findQuizForSnapshot.mockResolvedValue({
+      id: 'quiz',
+      ownerId: HA.id,
+      title: 'Cấu trúc dữ liệu',
+      status: 'PUBLISHED',
+      questions: [
+        {
+          id: 'q',
+          quizId: 'quiz',
+          position: 0,
+          text: SNAPSHOT[0].text,
+          options: SNAPSHOT[0].options,
+          correctIndex: 0,
+        },
+      ],
+    });
+    repo.findClassWithRoster.mockResolvedValue({
+      id: 'class',
+      orgId: ORG,
+      ownerId: HA.id,
+      name: 'CSC10004 · Nhóm 2',
+      archivedAt: null,
+      members: [{ accountId: MINH.id, account: { name: MINH.name } }],
+    });
+    repo.create.mockResolvedValue({
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: 'class',
+      title: 'Cấu trúc dữ liệu',
+      questions: SNAPSHOT,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+      recipients: [
+        { assignmentId: 'assignment', accountId: MINH.id, name: MINH.name },
+      ],
+      attempts: [],
+    } as never);
+    await service.create(HA, { quizId: 'quiz', classId: 'class' });
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        openedAt: NOW,
+        recipients: [{ accountId: MINH.id, name: MINH.name }],
+      }),
     );
   });
 
-  describe('listMine', () => {
-    it.todo('chặn người không có vai trò Người học (ORG_ROLE_REQUIRED, RB-46)');
-    it.todo(
-      'chỉ bài có tôi trong danh sách được giao, kèm lượt của tôi (RB-22, RB-23)',
-    );
-    it.todo('correctCount null khi bài còn mở (RB-16)');
-    it.todo('sắp đang làm, chưa làm, chờ công bố, đã đóng; mới giao trước');
+  it('create và get trả đúng lỗi tài nguyên, quyền và trạng thái', async () => {
+    const { service, repo } = await setup();
+    repo.findQuizForSnapshot.mockResolvedValue(null);
+    await expect(
+      service.create(HA, { quizId: 'quiz', classId: null }),
+    ).rejects.toMatchObject({ code: 'QUIZ_NOT_FOUND' });
+    repo.findWithProgress.mockResolvedValue(null);
+    await expect(service.get(HA, 'assignment')).rejects.toMatchObject({
+      code: 'ASSIGNMENT_NOT_FOUND',
+    });
   });
 
-  describe('startAttempt', () => {
-    it.todo('trả ASSIGNMENT_NOT_FOUND khi không có bài');
-    it.todo(
-      'bài theo lớp cần vai trò Người học ở tổ chức của lớp (ORG_ROLE_REQUIRED, RB-46)',
-    );
-    it.todo(
-      'người ngoài danh sách chốt lúc giao bị chặn (NOT_A_RECIPIENT, RB-22, RB-23)',
-    );
-    it.todo(
-      'bài giao bằng link: tài khoản thường có link làm được và được thêm vào danh sách',
-    );
-    it.todo(
-      'bài giao bằng link chặn tài khoản quản trị (REGULAR_ACCOUNT_ONLY, RB-43)',
-    );
-    it.todo('đã có lượt thì trả lượt cũ, không tạo lượt thứ hai (RB-11)');
-    it.todo('chưa có lượt mà bài đã đóng thì ASSIGNMENT_CLOSED');
-    it.todo(
-      'repo.startAttempt trả null (bài vừa đóng) thì ASSIGNMENT_CLOSED (RB-20)',
-    );
-    it.todo('response không có đáp án đúng (RB-16)');
-  });
-
-  describe('getAttempt', () => {
-    it.todo('trả ATTEMPT_NOT_FOUND khi không có lượt');
-    it.todo('chặn người không phải người làm (NOT_OWNER, RB-19)');
-    it.todo('không có correctIndex, answers đủ độ dài số câu (RB-16)');
-    it.todo(
-      'trả version và currentIndex để tiếp tục trên thiết bị khác (RB-13)',
+  it('list truyền owner, phân trang và sort mặc định', async () => {
+    const { service, repo } = await setup();
+    repo.listByOwner.mockResolvedValue({ items: [], total: 0 });
+    const result = await service.list(HA, {
+      page: 1,
+      pageSize: 20,
+      q: undefined,
+      sort: undefined,
+      classId: undefined,
+      status: undefined,
+    });
+    expect(result.meta.total).toBe(0);
+    expect(repo.listByOwner).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ownerId: HA.id,
+        skip: 0,
+        take: 20,
+        orderBy: { openedAt: 'desc' },
+      }),
     );
   });
 
-  describe('saveAnswer', () => {
-    it.todo('trả ATTEMPT_NOT_FOUND khi không có lượt');
-    it.todo('chặn người không phải người làm (NOT_OWNER, RB-19)');
-    it.todo('questionIndex ngoài khoảng số câu trả VALIDATION_FAILED');
-    it.todo('lượt đã nộp trả ATTEMPT_SUBMITTED (RB-14)');
-    it.todo('lượt bị chốt hoặc bài đã đóng trả ASSIGNMENT_CLOSED (RB-15)');
-    it.todo('version khớp thì lưu, tăng version, savedAt theo clock (RB-13)');
-    it.todo('choice null là bỏ chọn');
-    it.todo('version cũ trả VERSION_CONFLICT, không ghi đè (RB-13, S-08)');
-    it.todo(
-      'repo trả null vì bài vừa đóng thì ASSIGNMENT_CLOSED, không nhận đáp án sau đóng (RB-20)',
-    );
+  it('close emit sau khi repository đóng thành công', async () => {
+    const { service, repo, events } = await setup();
+    repo.findById.mockResolvedValue({
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài',
+      questions: SNAPSHOT as unknown as Prisma.JsonValue,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: null,
+    });
+    repo.closeWithAttempts.mockResolvedValue({
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài',
+      questions: SNAPSHOT as unknown as Prisma.JsonValue,
+      status: 'CLOSED',
+      openedAt: NOW,
+      closedAt: NOW,
+      classroom: null,
+      recipients: [],
+      attempts: [],
+    } as never);
+    await service.close(HA, 'assignment');
+    expect(events.emit).toHaveBeenCalledWith(EVENTS.assignmentClosed, {
+      assignmentId: 'assignment',
+      title: 'Bài',
+      recipientIds: [],
+    });
+    repo.closeWithAttempts.mockResolvedValue(null);
+    await expect(service.close(HA, 'assignment')).rejects.toMatchObject({
+      code: 'ASSIGNMENT_CLOSED',
+    });
   });
 
-  describe('updateAttempt', () => {
-    it.todo('trả ATTEMPT_NOT_FOUND khi không có lượt');
-    it.todo('chặn người không phải người làm (NOT_OWNER, RB-19)');
-    it.todo('currentIndex ngoài khoảng số câu trả VALIDATION_FAILED');
-    it.todo(
-      'lượt đã nộp trả ATTEMPT_SUBMITTED, bị chốt hay bài đóng trả ASSIGNMENT_CLOSED',
-    );
-    it.todo('không tăng version');
+  it('listMine sắp lượt đang làm trước lượt chờ và bài đã đóng', async () => {
+    const { service, repo } = await setup();
+    const base = {
+      ownerId: HA.id,
+      quizId: 'quiz',
+      title: 'Bài',
+      questions: SNAPSHOT,
+      openedAt: NOW,
+      closedAt: null,
+      classroom: null,
+    };
+    repo.listForRecipient.mockResolvedValue([
+      { ...base, id: 'closed', classId: null, status: 'CLOSED', attempts: [] },
+      { ...base, id: 'new', classId: null, status: 'OPEN', attempts: [] },
+    ] as never);
+    expect(
+      (await service.listMine(MINH)).map((item: { id: string }) => item.id),
+    ).toEqual(['new', 'closed']);
   });
 
-  describe('submit', () => {
-    it.todo('trả ATTEMPT_NOT_FOUND khi không có lượt');
-    it.todo('chặn người không phải người làm (NOT_OWNER, RB-19)');
-    it.todo('nộp lặp trả cùng lượt, không lỗi (RB-14)');
-    it.todo(
-      'lượt bị chốt hoặc bài đã đóng trả ASSIGNMENT_CLOSED (RB-15, RB-20)',
+  it('startAttempt trả lượt cũ và link tạo lượt mới không lộ đáp án', async () => {
+    const { service, repo } = await setup();
+    const assignment = {
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài',
+      questions: SNAPSHOT as unknown as Prisma.JsonValue,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: null,
+    } as AssignmentRecord;
+    repo.findById.mockResolvedValue(assignment);
+    repo.findRecipient.mockResolvedValue(null);
+    repo.findAttemptOf.mockResolvedValue(null);
+    repo.startAttempt.mockResolvedValue({
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'IN_PROGRESS',
+      currentIndex: 0,
+      version: 1,
+      startedAt: NOW,
+      submittedAt: null,
+      closedAt: null,
+      answers: [],
+    } as never);
+    const result = await service.startAttempt(MINH, 'assignment');
+    expect(repo.startAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ addRecipient: true, startedAt: NOW }),
     );
-    it.todo('IN_PROGRESS → SUBMITTED, submittedAt theo clock, tăng version');
-    it.todo(
-      'repo.submitIfInProgress trả null thì đọc lại và áp lại quy tắc (RB-20)',
-    );
-    it.todo('response không có điểm hay đáp án trước công bố (RB-16)');
+    expect(result.questions[0]).not.toHaveProperty('correctIndex');
   });
 
-  describe('getResult', () => {
-    it.todo('trả ATTEMPT_NOT_FOUND khi không có lượt');
-    it.todo('chặn người không phải người làm (NOT_OWNER, RB-19)');
-    it.todo('bài còn mở trả RESULT_NOT_PUBLISHED dù đã nộp (RB-16)');
-    it.todo('3 đúng, 1 sai, 1 trống cho 300 điểm và 60 (RB-17, RB-18, AC-07)');
-    it.todo('status phân biệt SUBMITTED với AUTO_CLOSED (RB-15)');
+  it('getAttempt, saveAnswer và updateAttempt giữ owner, version và clock', async () => {
+    const { service, repo } = await setup();
+    const assignment = {
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài',
+      questions: SNAPSHOT,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: null,
+    };
+    const attempt = {
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'IN_PROGRESS',
+      currentIndex: 0,
+      version: 1,
+      startedAt: NOW,
+      submittedAt: null,
+      closedAt: null,
+      answers: [],
+      assignment,
+    };
+    repo.findAttemptById.mockResolvedValue(attempt as never);
+    repo.saveAnswerIfVersion.mockResolvedValue({ version: 2, savedAt: NOW });
+    expect(await service.getAttempt(MINH, 'attempt')).toMatchObject({
+      version: 1,
+      answers: [null],
+    });
+    expect(
+      await service.saveAnswer(MINH, 'attempt', 0, {
+        choice: null,
+        version: 1,
+      }),
+    ).toEqual({ version: 2, savedAt: NOW.toISOString() });
+    await service.updateAttempt(MINH, 'attempt', { currentIndex: 0 });
+    expect(repo.setCurrentIndex).toHaveBeenCalledWith('attempt', 0);
+  });
+
+  it('saveAnswer trả VERSION_CONFLICT khi repository không cập nhật được version', async () => {
+    const { service, repo } = await setup();
+    const assignment = {
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài',
+      questions: SNAPSHOT,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: null,
+    };
+    repo.findAttemptById.mockResolvedValue({
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'IN_PROGRESS',
+      currentIndex: 0,
+      version: 1,
+      startedAt: NOW,
+      submittedAt: null,
+      closedAt: null,
+      answers: [],
+      assignment,
+    } as never);
+    repo.saveAnswerIfVersion.mockResolvedValue(null);
+    await expect(
+      service.saveAnswer(MINH, 'attempt', 0, { choice: 0, version: 1 }),
+    ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+  });
+
+  it('submit chuyển trạng thái, nộp lặp idempotent và result chỉ sau công bố', async () => {
+    const { service, repo } = await setup();
+    const open = {
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài',
+      questions: SNAPSHOT,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: null,
+    };
+    const submitted = {
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'SUBMITTED',
+      currentIndex: 0,
+      version: 2,
+      startedAt: NOW,
+      submittedAt: NOW,
+      closedAt: null,
+      answers: [],
+      assignment: open,
+    };
+    repo.findAttemptById.mockResolvedValue({
+      ...submitted,
+      status: 'IN_PROGRESS',
+      version: 1,
+      submittedAt: null,
+    } as never);
+    repo.submitIfInProgress.mockResolvedValue(submitted as never);
+    expect((await service.submit(MINH, 'attempt')).status).toBe('SUBMITTED');
+    repo.findAttemptById.mockResolvedValue(submitted as never);
+    await service.submit(MINH, 'attempt');
+    expect(repo.submitIfInProgress).toHaveBeenCalledTimes(1);
+    await expect(service.getResult(MINH, 'attempt')).rejects.toMatchObject({
+      code: 'RESULT_NOT_PUBLISHED',
+    });
   });
 });

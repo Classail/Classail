@@ -1,4 +1,3 @@
-import { NotImplementedException } from '@nestjs/common';
 import {
   POINTS_PER_CORRECT,
   type AssignmentDetail,
@@ -61,9 +60,12 @@ export function toAnswerArray(
   questionCount: number,
   answers: AttemptAnswer[],
 ): (number | null)[] {
-  throw new NotImplementedException(
-    `TODO(SCRUM-93): dựng mảng ${questionCount} phần tử từ ${answers.length} dòng AttemptAnswer theo questionIndex`,
-  );
+  const result = Array<number | null>(questionCount).fill(null);
+  for (const answer of answers) {
+    if (answer.questionIndex >= 0 && answer.questionIndex < questionCount)
+      result[answer.questionIndex] = answer.choice;
+  }
+  return result;
 }
 
 /** Chấm theo bản chụp: đúng khi choice = correctIndex; độ chính xác chia cho tổng số câu, kể cả câu bỏ trống (RB-18). */
@@ -71,18 +73,37 @@ export function scoreAnswers(
   snapshot: QuestionSnapshot[],
   answers: (number | null)[],
 ): Score {
-  throw new NotImplementedException(
-    `TODO(SCRUM-93): đếm câu đúng của ${answers.length} câu trả lời trên ${snapshot.length} câu, ${POINTS_PER_CORRECT} điểm mỗi câu đúng, accuracy = Math.round(đúng / tổng x 10000) / 100`,
+  const correctCount = snapshot.reduce(
+    (count, question, index) =>
+      count + (answers[index] === question.correctIndex ? 1 : 0),
+    0,
   );
+  const questionCount = snapshot.length;
+  return {
+    correctCount,
+    questionCount,
+    score: correctCount * POINTS_PER_CORRECT,
+    accuracy: questionCount
+      ? Math.round((correctCount / questionCount) * 10000) / 100
+      : 0,
+  };
 }
 
 /** Dòng T-10. submittedCount là số lượt đã chốt (`_count.attempts`); className null khi giao bằng link. */
 export function toAssignmentSummary(
   item: AssignmentListItem,
 ): AssignmentSummary {
-  throw new NotImplementedException(
-    `TODO(SCRUM-93): đổi bài ${item.id} sang AssignmentSummary (recipientCount = ${item._count.recipients}, submittedCount = ${item._count.attempts})`,
-  );
+  return {
+    id: item.id,
+    title: item.title,
+    classId: item.classId,
+    className: item.classroom?.name ?? null,
+    status: item.status,
+    recipientCount: item._count.recipients,
+    submittedCount: item._count.attempts,
+    openedAt: item.openedAt.toISOString(),
+    closedAt: item.closedAt?.toISOString() ?? null,
+  };
 }
 
 /**
@@ -93,9 +114,26 @@ export function toRecipientProgress(
   recipient: AssignmentRecipient,
   attempt: AttemptWithAnswers | undefined,
 ): RecipientProgress {
-  throw new NotImplementedException(
-    `TODO(SCRUM-93): tiến độ của ${recipient.accountId} (${recipient.name}), lượt ${attempt?.id ?? 'chưa bắt đầu'}`,
-  );
+  if (!attempt)
+    return {
+      accountId: recipient.accountId,
+      name: recipient.name,
+      status: 'NOT_STARTED',
+      answeredCount: 0,
+      submittedAt: null,
+    };
+
+  return {
+    accountId: recipient.accountId,
+    name: recipient.name,
+    status: attempt.status,
+    answeredCount: attempt.answers.filter((answer) => answer.choice !== null)
+      .length,
+    submittedAt:
+      attempt.submittedAt?.toISOString() ??
+      attempt.closedAt?.toISOString() ??
+      null,
+  };
 }
 
 /**
@@ -105,9 +143,35 @@ export function toRecipientProgress(
 export function toAssignmentDetail(
   assignment: AssignmentWithProgress,
 ): AssignmentDetail {
-  throw new NotImplementedException(
-    `TODO(SCRUM-93): đổi bài ${assignment.id} sang AssignmentDetail (${assignment.recipients.length} người được giao, ${assignment.attempts.length} lượt), dùng toRecipientProgress`,
-  );
+  const finalized = assignment.attempts.filter(
+    (attempt) =>
+      attempt.status === 'SUBMITTED' || attempt.status === 'AUTO_CLOSED',
+  ).length;
+  const recipientCount = assignment.recipients.length;
+  return {
+    id: assignment.id,
+    title: assignment.title,
+    classId: assignment.classId,
+    className: assignment.classroom?.name ?? null,
+    status: assignment.status,
+    recipientCount,
+    submittedCount: finalized,
+    openedAt: assignment.openedAt.toISOString(),
+    closedAt: assignment.closedAt?.toISOString() ?? null,
+    quizId: assignment.quizId,
+    questionCount: readSnapshot(assignment.questions).length,
+    completionRate: recipientCount
+      ? Math.round((finalized / recipientCount) * 10000) / 100
+      : 0,
+    recipients: assignment.recipients.map((recipient) =>
+      toRecipientProgress(
+        recipient,
+        assignment.attempts.find(
+          (attempt) => attempt.accountId === recipient.accountId,
+        ),
+      ),
+    ),
+  };
 }
 
 /**
@@ -115,16 +179,47 @@ export function toAssignmentDetail(
  * đã CLOSED và có lượt, còn lại null (RB-16).
  */
 export function toMyAssignmentView(item: MyAssignmentItem): MyAssignmentView {
-  throw new NotImplementedException(
-    `TODO(SCRUM-93): đổi bài ${item.id} (${item.status}) sang MyAssignmentView với ${item.attempts.length} lượt của tôi`,
-  );
+  const attempt = item.attempts[0];
+  const snapshot = readSnapshot(item.questions);
+  const answers = attempt
+    ? toAnswerArray(snapshot.length, attempt.answers)
+    : [];
+  const score =
+    item.status === 'CLOSED' && attempt
+      ? scoreAnswers(snapshot, answers)
+      : null;
+  return {
+    id: item.id,
+    title: item.title,
+    className: item.classroom?.name ?? null,
+    status: item.status,
+    questionCount: snapshot.length,
+    attemptId: attempt?.id ?? null,
+    attemptStatus: attempt?.status ?? null,
+    answeredCount: attempt
+      ? attempt.answers.filter((answer) => answer.choice !== null).length
+      : 0,
+    correctCount: score?.correctCount ?? null,
+    openedAt: item.openedAt.toISOString(),
+  };
 }
 
 /** Màn làm bài S-04: câu hỏi qua toQuestionsForPlayer (không có đáp án, RB-16), answers qua toAnswerArray. */
 export function toAttemptView(attempt: AttemptWithAssignment): AttemptView {
-  throw new NotImplementedException(
-    `TODO(SCRUM-93): đổi lượt ${attempt.id} (${attempt.status}, version ${attempt.version}) của bài ${attempt.assignment.id} sang AttemptView`,
-  );
+  const snapshot = readSnapshot(attempt.assignment.questions);
+  return {
+    id: attempt.id,
+    assignmentId: attempt.assignmentId,
+    title: attempt.assignment.title,
+    status: attempt.status,
+    assignmentStatus: attempt.assignment.status,
+    questions: toQuestionsForPlayer(snapshot),
+    answers: toAnswerArray(snapshot.length, attempt.answers),
+    currentIndex: attempt.currentIndex,
+    version: attempt.version,
+    startedAt: attempt.startedAt.toISOString(),
+    submittedAt: attempt.submittedAt?.toISOString() ?? null,
+  };
 }
 
 /** Mẫu đã làm. */
@@ -137,7 +232,23 @@ export function toSaveAnswerResponse(saved: SavedAnswer): SaveAnswerResponse {
  * score, accuracy theo scoreAnswers (RB-17, RB-18); status phân biệt SUBMITTED với AUTO_CLOSED (RB-15).
  */
 export function toAttemptResult(attempt: AttemptWithAssignment): AttemptResult {
-  throw new NotImplementedException(
-    `TODO(SCRUM-93): đổi lượt ${attempt.id} của bài ${attempt.assignment.id} sang AttemptResult, items theo bản chụp kèm correctIndex`,
-  );
+  const snapshot = readSnapshot(attempt.assignment.questions);
+  const answers = toAnswerArray(snapshot.length, attempt.answers);
+  const score = scoreAnswers(snapshot, answers);
+  return {
+    attemptId: attempt.id,
+    title: attempt.assignment.title,
+    status: attempt.status,
+    correctCount: score.correctCount,
+    questionCount: score.questionCount,
+    score: score.score,
+    accuracy: score.accuracy,
+    items: snapshot.map((question, index) => ({
+      index,
+      text: question.text,
+      options: question.options,
+      choice: answers[index],
+      correctIndex: question.correctIndex,
+    })),
+  };
 }

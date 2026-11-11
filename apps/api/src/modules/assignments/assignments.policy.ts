@@ -1,7 +1,9 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Id } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { AppError } from '../../common/errors/app-error';
 import {
+  requireRegularAccount,
   requireLearnerRole,
   requireOwner,
   requireTeacherRole,
@@ -62,9 +64,18 @@ export class AssignmentsPolicy {
     assignment: AssignmentRecord,
     recipient: Pick<AssignmentRecipient, 'accountId'> | null,
   ): void {
-    throw new NotImplementedException(
-      `TODO(SCRUM-93): kiểm tra ${user.id} được bắt đầu bài ${assignment.id} (lớp ${assignment.classId ?? 'link'}, trong danh sách: ${recipient ? 'có' : 'không'})`,
-    );
+    if (assignment.classId) {
+      requireLearnerRole(user, assignment.classroom?.orgId);
+      if (!recipient)
+        throw new AppError(
+          'NOT_A_RECIPIENT',
+          'Bạn không có trong danh sách được giao bài này.',
+        );
+      return;
+    }
+
+    requireRegularAccount(user);
+    requireLearnerRole(user);
   }
 
   /** Mẫu đã làm: xem, lưu, nộp, xem kết quả lượt làm chỉ dành cho người làm (RB-19, AC-08). */
