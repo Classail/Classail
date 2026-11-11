@@ -17,6 +17,7 @@ import type {
   CreateLiveResponse,
   JoinLiveResponse,
   LiveAnswerResponse,
+  LiveAvatarCatalog,
   LiveHostView,
   LiveRoomLookup,
   ParticipantStateView,
@@ -46,6 +47,16 @@ import { LiveService } from './live.service';
 @Controller()
 export class LiveController {
   constructor(private readonly live: LiveService) {}
+
+  @Public()
+  @Get('live-avatars')
+  @ApiOperation({
+    summary:
+      'Danh mục con vật, màu và phụ kiện cho nhân vật live (G-01, G-02, RB-35)',
+  })
+  getAvatarCatalog(): LiveAvatarCatalog {
+    return this.live.getAvatarCatalog();
+  }
 
   // ---------- Chủ phiên (giáo viên) ----------
 

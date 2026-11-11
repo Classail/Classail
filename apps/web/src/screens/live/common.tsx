@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import type { LiveAvatarCatalog } from '@aquora/contracts';
 import { Clock, Dices } from 'lucide-react';
 import {
   ACCESSORIES,
@@ -8,7 +9,6 @@ import {
   COLORS,
   Avatar,
   Ic,
-  randomAvatar,
   type AvatarConfig,
 } from '../../ui';
 import { useStore } from '../../mock/store';
@@ -198,6 +198,22 @@ export const animalName = (id: AvatarConfig['skin']) =>
 export const accessoryName = (id: AvatarConfig['accessory']) =>
   ACCESSORIES.find((a) => a.id === id)?.label ?? '';
 
+let catalogRequest: Promise<LiveAvatarCatalog> | undefined;
+function fetchAvatarCatalog(): Promise<LiveAvatarCatalog> {
+  catalogRequest ??= fetch(
+    `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3333/api/v1'}/live-avatars`,
+  )
+    .then(async (response) => {
+      if (!response.ok) throw new Error('Không tải được danh mục nhân vật.');
+      return (await response.json()) as LiveAvatarCatalog;
+    })
+    .catch((error: unknown) => {
+      catalogRequest = undefined;
+      throw error;
+    });
+  return catalogRequest;
+}
+
 /**
  * Chọn nhân vật (BR-GST-05, RB-35): con vật, màu lông, phụ kiện hoặc ngẫu nhiên, xem trước ngay.
  * Mỗi lựa chọn có tên chữ và aria; hoạt ảnh nhún tắt khi `prefers-reduced-motion` (CSS toàn cục).
@@ -209,8 +225,52 @@ export function AvatarPicker({
   value: AvatarConfig;
   onChange: (v: AvatarConfig) => void;
 }) {
+  const [catalog, setCatalog] = useState<LiveAvatarCatalog | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    fetchAvatarCatalog().then(
+      (data) => {
+        if (active) setCatalog(data);
+      },
+      () => {
+        if (active) setLoadError(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+  const animals =
+    catalog?.animals.filter((item) => ANIMALS.some((a) => a.id === item.id)) ??
+    [];
+  const colors =
+    catalog?.colors.filter((item) => COLORS.some((c) => c.hex === item.hex)) ??
+    [];
+  const accessories =
+    catalog?.accessories.filter((item) =>
+      ACCESSORIES.some((a) => a.id === item.id),
+    ) ?? [];
+  const randomize = () => {
+    if (!animals.length || !colors.length || !accessories.length) return;
+    const pick = <T,>(items: T[]) =>
+      items[Math.floor(Math.random() * items.length)];
+    const next = {
+      skin: pick(animals).id as AvatarConfig['skin'],
+      color: pick(colors).hex,
+      accessory: pick(accessories).id as AvatarConfig['accessory'],
+    };
+    onChange(next);
+  };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {!catalog && (
+        <p className="sm muted" role="status">
+          {loadError
+            ? 'Không tải được danh mục nhân vật từ API.'
+            : 'Đang tải danh mục nhân vật…'}
+        </p>
+      )}
       <div className="stage">
         <div
           style={{
@@ -248,16 +308,23 @@ export function AvatarPicker({
         >
           <span className="cap muted">Nhân vật của bạn</span>
           <span className="h3">
-            {animalName(value.skin)} {colorName(value.color).toLowerCase()}
+            {animals.find((a) => a.id === value.skin)?.label ??
+              animalName(value.skin)}{' '}
+            {(
+              colors.find((c) => c.hex === value.color)?.label ??
+              colorName(value.color)
+            ).toLowerCase()}
           </span>
           <span className="sm muted" style={{ marginBottom: 8 }}>
-            {accessoryName(value.accessory)}
+            {accessories.find((a) => a.id === value.accessory)?.label ??
+              accessoryName(value.accessory)}
           </span>
           <button
             type="button"
             className="btn btn-purple btn-sm"
             style={{ alignSelf: 'flex-start' }}
-            onClick={() => onChange(randomAvatar(value))}
+            onClick={randomize}
+            disabled={!catalog}
           >
             <Ic i={Dices} size={16} stroke={2.75} />
             Ngẫu nhiên
@@ -265,7 +332,13 @@ export function AvatarPicker({
         </div>
       </div>
 
-      <Group label="Con vật" value={animalName(value.skin)}>
+      <Group
+        label="Con vật"
+        value={
+          animals.find((a) => a.id === value.skin)?.label ??
+          animalName(value.skin)
+        }
+      >
         <div
           role="radiogroup"
           aria-label="Con vật"
@@ -276,7 +349,7 @@ export function AvatarPicker({
             paddingBottom: 4,
           }}
         >
-          {ANIMALS.map((a) => (
+          {animals.map((a) => (
             <button
               key={a.id}
               type="button"
@@ -285,10 +358,12 @@ export function AvatarPicker({
               aria-label={a.label}
               className={`pick ${value.skin === a.id ? 'pick-on' : ''}`}
               style={{ height: 76 }}
-              onClick={() => onChange({ ...value, skin: a.id })}
+              onClick={() =>
+                onChange({ ...value, skin: a.id as AvatarConfig['skin'] })
+              }
             >
               <Avatar
-                skin={a.id}
+                skin={a.id as AvatarConfig['skin']}
                 color={value.color}
                 accessory="none"
                 size={44}
@@ -300,7 +375,13 @@ export function AvatarPicker({
         </div>
       </Group>
 
-      <Group label="Màu lông" value={colorName(value.color)}>
+      <Group
+        label="Màu lông"
+        value={
+          colors.find((c) => c.hex === value.color)?.label ??
+          colorName(value.color)
+        }
+      >
         <div
           role="radiogroup"
           aria-label="Màu lông"
@@ -310,7 +391,7 @@ export function AvatarPicker({
             padding: '2px 6px 6px',
           }}
         >
-          {COLORS.map((c) => (
+          {colors.map((c) => (
             <button
               key={c.hex}
               type="button"
@@ -341,7 +422,13 @@ export function AvatarPicker({
         </div>
       </Group>
 
-      <Group label="Phụ kiện" value={accessoryName(value.accessory)}>
+      <Group
+        label="Phụ kiện"
+        value={
+          accessories.find((a) => a.id === value.accessory)?.label ??
+          accessoryName(value.accessory)
+        }
+      >
         <div
           role="radiogroup"
           aria-label="Phụ kiện"
@@ -352,7 +439,7 @@ export function AvatarPicker({
             paddingBottom: 4,
           }}
         >
-          {ACCESSORIES.map((a) => (
+          {accessories.map((a) => (
             <button
               key={a.id}
               type="button"
@@ -361,12 +448,17 @@ export function AvatarPicker({
               aria-label={a.label}
               className={`pick ${value.accessory === a.id ? 'pick-on' : ''}`}
               style={{ height: 60 }}
-              onClick={() => onChange({ ...value, accessory: a.id })}
+              onClick={() =>
+                onChange({
+                  ...value,
+                  accessory: a.id as AvatarConfig['accessory'],
+                })
+              }
             >
               <Avatar
                 skin={value.skin}
                 color={value.color}
-                accessory={a.id}
+                accessory={a.id as AvatarConfig['accessory']}
                 size={44}
                 crop="head"
               />

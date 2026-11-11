@@ -11,6 +11,9 @@
 @participantToken = {{join.response.body.$.participantToken}}
 @participantId = {{join.response.body.$.participant.id}}
 
+### Danh mục nhân vật cho màn chọn (SCRUM-83, không cần đăng nhập)
+GET {{baseUrl}}/live-avatars
+
 ### Đăng nhập host (giảng viên)
 # @name login
 POST {{supabaseUrl}}/auth/v1/token?grant_type=password
