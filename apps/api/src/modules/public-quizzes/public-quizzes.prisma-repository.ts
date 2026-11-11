@@ -1,4 +1,6 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { AppError } from '../../common/errors/app-error';
+import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   PublicQuizListFilter,
@@ -9,26 +11,58 @@ import type {
 
 @Injectable()
 export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
-  // `protected` thay cho `private` (khác quizzes): khi mọi hàm còn TODO, tsc (noUnusedLocals) báo lỗi thuộc tính private chưa đọc.
-  constructor(protected readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  listPublic(
+  async listPublic(
     filter: PublicQuizListFilter,
   ): Promise<{ items: PublicQuizListItem[]; total: number }> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): trong một $transaction, findMany + count quiz where status PUBLISHED, visibility PUBLIC và (nếu có q "${filter.q ?? ''}") OR title / owner.name contains q mode insensitive; orderBy ${JSON.stringify(filter.orderBy)}, skip ${filter.skip}, take ${filter.take}; include owner select { name } (không lấy email, RB-45) và _count select { questions }`,
-    );
+    const where: Prisma.QuizWhereInput = {
+      status: 'PUBLISHED',
+      visibility: 'PUBLIC',
+      ...(filter.q
+        ? {
+            OR: [
+              { title: { contains: filter.q, mode: 'insensitive' } },
+              { owner: { name: { contains: filter.q, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
+    };
+    const [items, total] = await this.prisma.db.$transaction([
+      this.prisma.db.quiz.findMany({
+        where,
+        orderBy: filter.orderBy,
+        skip: filter.skip,
+        take: filter.take,
+        include: {
+          owner: { select: { name: true } },
+          _count: { select: { questions: true } },
+        },
+      }),
+      this.prisma.db.quiz.count({ where }),
+    ]);
+    return { items, total };
   }
 
   findById(id: string): Promise<PublicQuizWithQuestions | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): findUnique quiz ${id}, include owner select { name } và questions orderBy position asc (dùng this.prisma.db)`,
-    );
+    return this.prisma.db.quiz.findUnique({
+      where: { id },
+      include: {
+        owner: { select: { name: true } },
+        questions: { orderBy: { position: 'asc' } },
+      },
+    });
   }
 
-  incrementPlays(id: string): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): tăng plays của quiz ${id} thêm 1 bằng một câu lệnh. Lưu ý quiz.update({ plays: { increment: 1 } }) làm đổi updatedAt (@updatedAt) khiến quiz thành "mới sửa" ở T-01; dùng $executeRaw UPDATE quizzes SET plays = plays + 1 WHERE id = ${id}`,
-    );
+  async incrementPlays(id: string): Promise<void> {
+    const updatedRows = await this.prisma.db.$executeRaw`
+      UPDATE quizzes
+      SET plays = plays + 1
+      WHERE id = ${id}::uuid
+        AND status = 'PUBLISHED'::"QuizStatus"
+        AND visibility = 'PUBLIC'::"QuizVisibility"
+    `;
+    if (updatedRows === 0)
+      throw new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.');
   }
 }

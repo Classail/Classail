@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type {
   Paginated,
   QuizDetail,
@@ -67,9 +67,13 @@ export class QuizzesService {
    * "Quiz chưa đặt tên", một câu trống 4 lựa chọn rỗng, correctIndex null.
    */
   async create(user: AuthUser): Promise<QuizDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): tạo quiz nháp cho ${user.id}`,
-    );
+    this.policy.assertCanAuthor(user);
+    const quiz = await this.repo.createDraft(user.id, {
+      title: 'Quiz chưa đặt tên',
+      description: '',
+      questions: [{ text: '', options: ['', '', '', ''], correctIndex: null }],
+    });
+    return toQuizDetail(quiz);
   }
 
   /**
@@ -82,9 +86,24 @@ export class QuizzesService {
     quizId: string,
     dto: SaveQuizDto,
   ): Promise<QuizDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): lưu nháp quiz ${quizId} (version ${dto.version}) cho ${user.id}`,
-    );
+    this.policy.assertCanAuthor(user);
+    const quiz = await this.findOwned(user, quizId);
+    if (quiz.status !== 'DRAFT')
+      throw new AppError(
+        'VERSION_CONFLICT',
+        'Quiz đã xuất bản; hãy tạo bản sửa.',
+      );
+    const saved = await this.repo.saveDraft(quizId, dto.version, {
+      title: dto.title,
+      description: dto.description,
+      questions: dto.questions,
+    });
+    if (!saved)
+      throw new AppError(
+        'VERSION_CONFLICT',
+        'Quiz đã thay đổi. Hãy tải lại trước khi lưu.',
+      );
+    return toQuizDetail(saved);
   }
 
   /**
@@ -97,9 +116,15 @@ export class QuizzesService {
     quizId: string,
     dto: UpdateQuizVisibilityDto,
   ): Promise<QuizDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): đổi visibility quiz ${quizId} thành ${dto.visibility} cho ${user.id}`,
-    );
+    this.policy.assertCanAuthor(user);
+    const quiz = await this.findOwned(user, quizId);
+    if (dto.visibility === 'PUBLIC' && quiz.status !== 'PUBLISHED')
+      throw new AppError(
+        'QUIZ_NOT_PUBLISHED',
+        'Chỉ quiz đã xuất bản mới được công khai.',
+      );
+    await this.repo.setVisibility(quizId, dto.visibility);
+    return this.get(user, quizId);
   }
 
   /**
@@ -107,9 +132,14 @@ export class QuizzesService {
    * Quy tắc: chủ sở hữu; quiz đã có live hay bài giao thì không xoá (QUIZ_HAS_ACTIVITIES) để giữ báo cáo.
    */
   async remove(user: AuthUser, quizId: string): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): xoá quiz ${quizId} cho ${user.id}`,
-    );
+    this.policy.assertCanAuthor(user);
+    await this.findOwned(user, quizId);
+    if ((await this.repo.countActivities(quizId)) > 0)
+      throw new AppError(
+        'QUIZ_HAS_ACTIVITIES',
+        'Không thể xoá quiz đã có hoạt động.',
+      );
+    await this.repo.delete(quizId);
   }
 
   /**
@@ -118,9 +148,9 @@ export class QuizzesService {
    * đúng một đáp án (correctIndex 0..3). Giống apps/web/src/screens/teacher/validate.ts.
    */
   async validate(user: AuthUser, quizId: string): Promise<QuizValidation> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): kiểm tra quiz ${quizId} cho ${user.id}`,
-    );
+    this.policy.assertCanAuthor(user);
+    const quiz = await this.findOwned(user, quizId);
+    return this.validateContent(quiz);
   }
 
   /**
@@ -133,9 +163,16 @@ export class QuizzesService {
     quizId: string,
     dto: PublishQuizDto,
   ): Promise<QuizDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): xuất bản quiz ${quizId} (${dto.visibility}) cho ${user.id}`,
-    );
+    this.policy.assertCanAuthor(user);
+    const quiz = await this.findOwned(user, quizId);
+    if (quiz.revisionOfId !== null)
+      throw new AppError(
+        'VERSION_CONFLICT',
+        'Bản sửa phải được xuất bản qua quiz gốc.',
+      );
+    this.assertValidContent(quiz);
+    await this.repo.publish(quizId, dto.visibility, this.clock.now());
+    return this.get(user, quizId);
   }
 
   /**
@@ -148,16 +185,30 @@ export class QuizzesService {
     quizId: string,
     dto: DuplicateQuizDto,
   ): Promise<QuizDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): nhân bản quiz ${quizId} thành "${dto.title ?? '(bản sao)'}" cho ${user.id}`,
-    );
+    this.policy.assertCanAuthor(user);
+    const quiz = await this.repo.findById(quizId);
+    if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
+    this.policy.assertCanDuplicate(user, quiz);
+    const copy = await this.repo.createDraft(user.id, {
+      title: dto.title ?? `${quiz.title} (bản sao)`,
+      description: quiz.description,
+      questions: quiz.questions.map((question) => ({
+        text: question.text,
+        options: [...question.options],
+        correctIndex: question.correctIndex,
+      })),
+    });
+    return toQuizDetail(copy);
   }
 
   /** GET /quizzes/{id}/revision — bản sửa đang có; không có thì REVISION_NOT_FOUND. Chủ sở hữu. */
   async getRevision(user: AuthUser, quizId: string): Promise<QuizDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): lấy bản sửa của quiz ${quizId} cho ${user.id}`,
-    );
+    this.policy.assertCanAuthor(user);
+    await this.findOwned(user, quizId);
+    const revision = await this.repo.findRevisionOf(quizId);
+    if (!revision)
+      throw new AppError('REVISION_NOT_FOUND', 'Chưa có bản sửa của quiz.');
+    return toQuizDetail(revision);
   }
 
   /**
@@ -165,9 +216,29 @@ export class QuizzesService {
    * Quy tắc: chủ sở hữu; quiz phải PUBLISHED (QUIZ_NOT_PUBLISHED); đã có bản sửa thì trả bản đó.
    */
   async createRevision(user: AuthUser, quizId: string): Promise<QuizDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): tạo bản sửa cho quiz ${quizId} của ${user.id}`,
+    this.policy.assertCanAuthor(user);
+    const quiz = await this.findOwned(user, quizId);
+    if (quiz.status !== 'PUBLISHED')
+      throw new AppError(
+        'QUIZ_NOT_PUBLISHED',
+        'Chỉ tạo bản sửa cho quiz đã xuất bản.',
+      );
+    const existing = await this.repo.findRevisionOf(quizId);
+    if (existing) return toQuizDetail(existing);
+    const revision = await this.repo.createDraft(
+      user.id,
+      {
+        title: quiz.title,
+        description: quiz.description,
+        questions: quiz.questions.map((question) => ({
+          text: question.text,
+          options: [...question.options],
+          correctIndex: question.correctIndex,
+        })),
+      },
+      quizId,
     );
+    return toQuizDetail(revision);
   }
 
   /**
@@ -176,9 +247,90 @@ export class QuizzesService {
    * Live và bài giao đã mở giữ bản chụp cũ nên không bị ảnh hưởng.
    */
   async publishRevision(user: AuthUser, quizId: string): Promise<QuizDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-91): xuất bản bản sửa của quiz ${quizId} cho ${user.id} lúc ${this.clock.now().toISOString()}`,
-    );
+    this.policy.assertCanAuthor(user);
+    const quiz = await this.findOwned(user, quizId);
+    if (quiz.status !== 'PUBLISHED' || quiz.revisionOfId !== null)
+      throw new AppError(
+        'QUIZ_NOT_PUBLISHED',
+        'Chỉ áp dụng bản sửa cho quiz gốc đã xuất bản.',
+      );
+    const revision = await this.repo.findRevisionOf(quizId);
+    if (!revision)
+      throw new AppError('REVISION_NOT_FOUND', 'Chưa có bản sửa của quiz.');
+    this.policy.assertOwner(user, revision);
+    if (
+      revision.status !== 'DRAFT' ||
+      revision.revisionOfId !== quizId ||
+      revision.id === quizId
+    )
+      throw new AppError(
+        'VERSION_CONFLICT',
+        'Bản sửa không còn đúng trạng thái hoặc không thuộc quiz gốc.',
+      );
+    this.assertValidContent(revision);
+    await this.repo.applyRevision(revision.id, quizId, this.clock.now());
+    return this.get(user, quizId);
+  }
+
+  private assertValidContent(quiz: QuizWithQuestions): void {
+    const validation = this.validateContent(quiz);
+    if (!validation.valid)
+      throw new AppError(
+        'QUIZ_INVALID',
+        'Quiz chưa hợp lệ. Hãy sửa các lỗi trước khi xuất bản.',
+        validation.issues.map((issue) => ({
+          field:
+            issue.questionIndex === null
+              ? issue.field
+              : `questions[${issue.questionIndex}].${issue.field}`,
+          message: issue.message,
+        })),
+      );
+  }
+
+  private validateContent(quiz: QuizWithQuestions): QuizValidation {
+    const issues: QuizValidation['issues'] = [];
+    if (!quiz.title.trim())
+      issues.push({
+        questionIndex: null,
+        field: 'title',
+        message: 'Quiz chưa có tên.',
+      });
+    if (quiz.questions.length < 1 || quiz.questions.length > 100)
+      issues.push({
+        questionIndex: null,
+        field: 'questions',
+        message: 'Quiz phải có từ 1 đến 100 câu hỏi.',
+      });
+    quiz.questions.forEach((question, questionIndex) => {
+      if (!question.text.trim())
+        issues.push({
+          questionIndex,
+          field: 'text',
+          message: 'Thiếu nội dung câu hỏi.',
+        });
+      if (
+        question.options.length !== 4 ||
+        question.options.some((option) => !option.trim())
+      )
+        issues.push({
+          questionIndex,
+          field: 'options',
+          message: 'Mỗi câu có đúng 4 lựa chọn không trống.',
+        });
+      if (
+        question.correctIndex === null ||
+        !Number.isInteger(question.correctIndex) ||
+        question.correctIndex < 0 ||
+        question.correctIndex > 3
+      )
+        issues.push({
+          questionIndex,
+          field: 'correctIndex',
+          message: 'Chọn một đáp án đúng từ 0 đến 3.',
+        });
+    });
+    return { valid: issues.length === 0, issues };
   }
 
   /** Mẫu đã làm: tìm quiz, không có thì 404, không phải chủ sở hữu thì 403. */

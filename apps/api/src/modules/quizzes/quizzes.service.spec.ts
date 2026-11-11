@@ -1,8 +1,12 @@
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
+import { Prisma } from '../../generated/prisma/client';
+import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import type { SaveQuizDto } from './quizzes.dto';
 import { QuizzesPolicy } from './quizzes.policy';
+import { QuizzesPrismaRepository } from './quizzes.prisma-repository';
 import {
   QUIZZES_REPOSITORY,
   type QuizWithQuestions,
@@ -43,9 +47,37 @@ const quiz = (patch: Partial<QuizWithQuestions> = {}): QuizWithQuestions => ({
   ...patch,
 });
 
+const question = (
+  patch: Partial<QuizWithQuestions['questions'][number]> = {},
+): QuizWithQuestions['questions'][number] => ({
+  id: '44444444-4444-4444-8444-444444444444',
+  quizId: quiz().id,
+  position: 0,
+  text: 'Độ phức tạp tìm kiếm trên cây AVL?',
+  options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+  correctIndex: 1,
+  ...patch,
+});
+const ADMIN: AuthUser = {
+  ...HA,
+  memberships: [
+    { orgId: '55555555-5555-4555-8555-555555555555', role: 'ADMIN' },
+  ],
+};
+
 async function setup() {
-  const repo: jest.Mocked<Pick<QuizzesRepository, 'listByOwner' | 'findById'>> =
-    { listByOwner: jest.fn(), findById: jest.fn() };
+  const repo: jest.Mocked<QuizzesRepository> = {
+    listByOwner: jest.fn(),
+    findById: jest.fn(),
+    createDraft: jest.fn(),
+    saveDraft: jest.fn(),
+    setVisibility: jest.fn(),
+    publish: jest.fn(),
+    findRevisionOf: jest.fn(),
+    countActivities: jest.fn(),
+    applyRevision: jest.fn(),
+    delete: jest.fn(),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       QuizzesService,
@@ -93,37 +125,1190 @@ describe('QuizzesService', () => {
   });
 
   describe('create', () => {
-    it.todo('tạo quiz nháp riêng tư có một câu trống');
-    it.todo('chặn tài khoản quản trị tổ chức (RB-43)');
+    it('tài khoản ngoài tổ chức tạo nháp riêng tư có một câu trống (RB-01, RB-46)', async () => {
+      const { service, repo } = await setup();
+      repo.createDraft.mockResolvedValue(
+        quiz({
+          title: 'Quiz chưa đặt tên',
+          status: 'DRAFT',
+          publishedAt: null,
+          questions: [
+            {
+              id: '44444444-4444-4444-8444-444444444444',
+              quizId: quiz().id,
+              position: 0,
+              text: '',
+              options: ['', '', '', ''],
+              correctIndex: null,
+            },
+          ],
+        }),
+      );
+
+      const result = await service.create(HA);
+
+      expect(repo.createDraft).toHaveBeenCalledWith(HA.id, {
+        title: 'Quiz chưa đặt tên',
+        description: '',
+        questions: [
+          { text: '', options: ['', '', '', ''], correctIndex: null },
+        ],
+      });
+      expect(result).toEqual({
+        id: quiz().id,
+        title: 'Quiz chưa đặt tên',
+        description: '',
+        status: 'DRAFT',
+        visibility: 'PRIVATE',
+        plays: 0,
+        version: 1,
+        revisionOfId: null,
+        questions: [
+          {
+            id: '44444444-4444-4444-8444-444444444444',
+            text: '',
+            options: ['', '', '', ''],
+            correctIndex: null,
+          },
+        ],
+        publishedAt: null,
+        updatedAt: NOW.toISOString(),
+      });
+    });
+    it('chặn tài khoản quản trị tổ chức trước khi ghi dữ liệu (RB-43)', async () => {
+      const { service, repo } = await setup();
+      repo.createDraft.mockResolvedValue(
+        quiz({ status: 'DRAFT', publishedAt: null }),
+      );
+      const admin: AuthUser = {
+        ...HA,
+        memberships: [
+          { orgId: '55555555-5555-4555-8555-555555555555', role: 'ADMIN' },
+        ],
+      };
+
+      await expect(service.create(admin)).rejects.toMatchObject({
+        code: 'REGULAR_ACCOUNT_ONLY',
+      });
+      expect(repo.createDraft).not.toHaveBeenCalled();
+    });
   });
 
   describe('save', () => {
-    it.todo('chỉ sửa được quiz DRAFT');
-    it.todo('trả VERSION_CONFLICT khi version cũ');
+    const draft: SaveQuizDto = {
+      title: '',
+      description: '',
+      version: 3,
+      questions: [
+        {
+          text: 'Câu thứ hai lên đầu',
+          options: ['', '', '', ''],
+          correctIndex: null,
+        },
+        { text: '', options: ['', '', '', ''], correctIndex: null },
+      ],
+    };
+    it('lưu nháp chưa đầy đủ và giữ thứ tự câu (RB-01)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz({ status: 'DRAFT', version: 3 }));
+      repo.saveDraft.mockResolvedValue(
+        quiz({ status: 'DRAFT', title: '', version: 4 }),
+      );
+      const result = await service.save(HA, quiz().id, draft);
+      expect(repo.saveDraft).toHaveBeenCalledWith(quiz().id, 3, {
+        title: '',
+        description: '',
+        questions: draft.questions,
+      });
+      expect(result).toMatchObject({ status: 'DRAFT', title: '', version: 4 });
+    });
+    it('chỉ sửa được quiz DRAFT (RB-04)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      await expect(service.save(HA, quiz().id, draft)).rejects.toMatchObject({
+        code: 'VERSION_CONFLICT',
+      });
+      expect(repo.saveDraft).not.toHaveBeenCalled();
+    });
+    it('trả VERSION_CONFLICT khi version cũ hoặc quiz vừa được xuất bản', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz({ status: 'DRAFT', version: 3 }));
+      repo.saveDraft.mockResolvedValue(null);
+      await expect(service.save(HA, quiz().id, draft)).rejects.toMatchObject({
+        code: 'VERSION_CONFLICT',
+      });
+    });
+    it('chặn người khác trước khi lưu (RB-19)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz({ status: 'DRAFT' }));
+      await expect(service.save(OTHER, quiz().id, draft)).rejects.toMatchObject(
+        { code: 'NOT_OWNER' },
+      );
+      expect(repo.saveDraft).not.toHaveBeenCalled();
+    });
   });
 
   describe('validate và publish', () => {
-    it.todo(
-      'báo lỗi câu thiếu nội dung, thiếu lựa chọn, chưa chọn đáp án (RB-01, RB-02)',
+    it('báo lỗi câu thiếu nội dung, thiếu lựa chọn, chưa chọn đáp án (RB-01, RB-02)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(
+        quiz({
+          title: ' \n ',
+          questions: [
+            question({
+              text: ' \t ',
+              options: ['A', ' ', 'C', 'D'],
+              correctIndex: null,
+            }),
+          ],
+        }),
+      );
+      await expect(service.validate(HA, quiz().id)).resolves.toEqual({
+        valid: false,
+        issues: [
+          { questionIndex: null, field: 'title', message: 'Quiz chưa có tên.' },
+          {
+            questionIndex: 0,
+            field: 'text',
+            message: 'Thiếu nội dung câu hỏi.',
+          },
+          {
+            questionIndex: 0,
+            field: 'options',
+            message: 'Mỗi câu có đúng 4 lựa chọn không trống.',
+          },
+          {
+            questionIndex: 0,
+            field: 'correctIndex',
+            message: 'Chọn một đáp án đúng từ 0 đến 3.',
+          },
+        ],
+      });
+    });
+    it.each([0, 101])(
+      'không xuất bản được bộ có %i câu (RB-01)',
+      async (count) => {
+        const { service, repo } = await setup();
+        repo.findById.mockResolvedValue(
+          quiz({ questions: Array.from({ length: count }, () => question()) }),
+        );
+        await expect(service.validate(HA, quiz().id)).resolves.toMatchObject({
+          valid: false,
+          issues: [{ questionIndex: null, field: 'questions' }],
+        });
+      },
     );
-    it.todo('không xuất bản quiz còn lỗi (QUIZ_INVALID)');
-    it.todo(
-      'xuất bản đặt publishedAt theo giờ máy chủ và visibility theo yêu cầu',
+    it.each([1, 100])(
+      'chấp nhận %i câu hợp lệ ở hai biên (RB-01)',
+      async (count) => {
+        const { service, repo } = await setup();
+        repo.findById.mockResolvedValue(
+          quiz({ questions: Array.from({ length: count }, () => question()) }),
+        );
+        await expect(service.validate(HA, quiz().id)).resolves.toEqual({
+          valid: true,
+          issues: [],
+        });
+      },
     );
+    it.each([-1, 4, 1.5, Number.NaN])(
+      'từ chối correctIndex %s (RB-02)',
+      async (correctIndex) => {
+        const { service, repo } = await setup();
+        repo.findById.mockResolvedValue(
+          quiz({ questions: [question({ correctIndex })] }),
+        );
+        await expect(service.validate(HA, quiz().id)).resolves.toMatchObject({
+          valid: false,
+          issues: [{ questionIndex: 0, field: 'correctIndex' }],
+        });
+      },
+    );
+    it.each([0, 3])(
+      'chấp nhận correctIndex %i ở hai biên (RB-02)',
+      async (correctIndex) => {
+        const { service, repo } = await setup();
+        repo.findById.mockResolvedValue(
+          quiz({ questions: [question({ correctIndex })] }),
+        );
+        await expect(service.validate(HA, quiz().id)).resolves.toEqual({
+          valid: true,
+          issues: [],
+        });
+      },
+    );
+    it.each([
+      ['A', 'B', 'C'],
+      ['A', 'B', 'C', 'D', 'E'],
+    ])('phát hiện số lựa chọn sai %j', async (...options) => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(
+        quiz({ questions: [question({ options })] }),
+      );
+      await expect(service.validate(HA, quiz().id)).resolves.toMatchObject({
+        valid: false,
+        issues: [{ field: 'options', questionIndex: 0 }],
+      });
+    });
+    it('chặn người khác kiểm tra nội dung riêng tư (RB-19)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      await expect(service.validate(OTHER, quiz().id)).rejects.toMatchObject({
+        code: 'NOT_OWNER',
+      });
+    });
+    it('không xuất bản quiz còn lỗi, trả đường dẫn trường cần sửa (QUIZ_INVALID)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(
+        quiz({
+          status: 'DRAFT',
+          title: ' ',
+          questions: [
+            question({
+              text: '',
+              options: ['', 'B', 'C', 'D'],
+              correctIndex: null,
+            }),
+          ],
+        }),
+      );
+      await expect(
+        service.publish(HA, quiz().id, { visibility: 'PUBLIC' }),
+      ).rejects.toMatchObject({
+        code: 'QUIZ_INVALID',
+        status: 422,
+        fieldErrors: [
+          { field: 'title', message: 'Quiz chưa có tên.' },
+          { field: 'questions[0].text', message: 'Thiếu nội dung câu hỏi.' },
+          {
+            field: 'questions[0].options',
+            message: 'Mỗi câu có đúng 4 lựa chọn không trống.',
+          },
+          {
+            field: 'questions[0].correctIndex',
+            message: 'Chọn một đáp án đúng từ 0 đến 3.',
+          },
+        ],
+      });
+      expect(repo.publish).not.toHaveBeenCalled();
+    });
+    it.each(['PUBLIC', 'PRIVATE'] as const)(
+      'xuất bản đặt giờ máy chủ, visibility %s và trả bản đã lưu',
+      async (visibility) => {
+        const { service, repo } = await setup();
+        repo.findById
+          .mockResolvedValueOnce(
+            quiz({
+              status: 'DRAFT',
+              version: 3,
+              questions: [question()],
+              publishedAt: null,
+            }),
+          )
+          .mockResolvedValueOnce(
+            quiz({
+              visibility,
+              version: 4,
+              publishedAt: NOW,
+              questions: [question()],
+            }),
+          );
+        await expect(
+          service.publish(HA, quiz().id, { visibility }),
+        ).resolves.toMatchObject({
+          id: quiz().id,
+          status: 'PUBLISHED',
+          visibility,
+          version: 4,
+          publishedAt: NOW.toISOString(),
+        });
+        expect(repo.publish).toHaveBeenCalledWith(quiz().id, visibility, NOW);
+        expect(repo.findById).toHaveBeenCalledTimes(2);
+      },
+    );
+    it.each([0, 101])(
+      'publish chặn %i câu và chỉ đúng trường questions',
+      async (count) => {
+        const { service, repo } = await setup();
+        repo.findById.mockResolvedValue(
+          quiz({
+            status: 'DRAFT',
+            questions: Array.from({ length: count }, () => question()),
+          }),
+        );
+        await expect(
+          service.publish(HA, quiz().id, { visibility: 'PRIVATE' }),
+        ).rejects.toMatchObject({
+          code: 'QUIZ_INVALID',
+          fieldErrors: [
+            {
+              field: 'questions',
+              message: 'Quiz phải có từ 1 đến 100 câu hỏi.',
+            },
+          ],
+        });
+        expect(repo.publish).not.toHaveBeenCalled();
+      },
+    );
+    it('không dùng endpoint publish thường cho bản sửa', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(
+        quiz({
+          status: 'DRAFT',
+          revisionOfId: '66666666-6666-4666-8666-666666666666',
+          questions: [question()],
+        }),
+      );
+      await expect(
+        service.publish(HA, quiz().id, { visibility: 'PUBLIC' }),
+      ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+      expect(repo.publish).not.toHaveBeenCalled();
+    });
+    it('cho phép xuất bản lại quiz gốc hợp lệ theo JSDoc và mock, không sửa nội dung', async () => {
+      const { service, repo } = await setup();
+      repo.findById
+        .mockResolvedValueOnce(quiz({ questions: [question()] }))
+        .mockResolvedValueOnce(
+          quiz({ version: 2, visibility: 'PRIVATE', questions: [question()] }),
+        );
+      await expect(
+        service.publish(HA, quiz().id, { visibility: 'PRIVATE' }),
+      ).resolves.toMatchObject({
+        status: 'PUBLISHED',
+        version: 2,
+        visibility: 'PRIVATE',
+        publishedAt: NOW.toISOString(),
+      });
+      expect(repo.publish).toHaveBeenCalledWith(quiz().id, 'PRIVATE', NOW);
+    });
+    it('chặn người khác xuất bản quiz (RB-19)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(
+        quiz({ status: 'DRAFT', questions: [question()] }),
+      );
+      await expect(
+        service.publish(OTHER, quiz().id, { visibility: 'PUBLIC' }),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(repo.publish).not.toHaveBeenCalled();
+    });
+    it('publish không tìm thấy quiz thì 404', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(null);
+      await expect(
+        service.publish(HA, quiz().id, { visibility: 'PRIVATE' }),
+      ).rejects.toMatchObject({ code: 'QUIZ_NOT_FOUND' });
+      expect(repo.publish).not.toHaveBeenCalled();
+    });
+    it('publish giữ lỗi trạng thái từ repository khi quiz đổi sau lần đọc', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(
+        quiz({ status: 'DRAFT', questions: [question()] }),
+      );
+      repo.publish.mockRejectedValue(
+        new AppError('VERSION_CONFLICT', 'Quiz đã thay đổi trạng thái.'),
+      );
+      await expect(
+        service.publish(HA, quiz().id, { visibility: 'PRIVATE' }),
+      ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+      expect(repo.findById).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('visibility và duplicate', () => {
-    it.todo('chỉ công khai quiz đã xuất bản (RB-45)');
-    it.todo('nhân bản quiz công khai của người khác thành nháp riêng tư');
-    it.todo('không nhân bản quiz riêng tư của người khác');
+    it('chỉ công khai quiz đã xuất bản (RB-45)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz({ status: 'DRAFT' }));
+      await expect(
+        service.updateVisibility(HA, quiz().id, { visibility: 'PUBLIC' }),
+      ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLISHED' });
+      expect(repo.setVisibility).not.toHaveBeenCalled();
+    });
+    it.each(['PUBLIC', 'PRIVATE'] as const)(
+      'chủ sở hữu đổi visibility thành %s',
+      async (visibility) => {
+        const { service, repo } = await setup();
+        repo.findById
+          .mockResolvedValueOnce(quiz())
+          .mockResolvedValueOnce(quiz({ visibility }));
+        await expect(
+          service.updateVisibility(HA, quiz().id, { visibility }),
+        ).resolves.toMatchObject({ visibility });
+        expect(repo.setVisibility).toHaveBeenCalledWith(quiz().id, visibility);
+      },
+    );
+    it('cho phép giữ nháp riêng tư', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz({ status: 'DRAFT' }));
+      await expect(
+        service.updateVisibility(HA, quiz().id, { visibility: 'PRIVATE' }),
+      ).resolves.toMatchObject({ status: 'DRAFT', visibility: 'PRIVATE' });
+    });
+    it('chặn người khác thay visibility (RB-19)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      await expect(
+        service.updateVisibility(OTHER, quiz().id, { visibility: 'PUBLIC' }),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(repo.setVisibility).not.toHaveBeenCalled();
+    });
+    it('nhân bản quiz công khai của người khác thành nháp riêng tư độc lập (RB-45)', async () => {
+      const { service, repo } = await setup();
+      const source = quiz({
+        visibility: 'PUBLIC',
+        plays: 12,
+        questions: [question()],
+      });
+      repo.findById.mockResolvedValue(source);
+      repo.createDraft.mockResolvedValue(
+        quiz({
+          id: '66666666-6666-4666-8666-666666666666',
+          ownerId: OTHER.id,
+          title: 'Cây AVL và cây đỏ-đen (bản sao)',
+          status: 'DRAFT',
+          visibility: 'PRIVATE',
+          plays: 0,
+          publishedAt: null,
+        }),
+      );
+      await expect(
+        service.duplicate(OTHER, source.id, {}),
+      ).resolves.toMatchObject({
+        title: 'Cây AVL và cây đỏ-đen (bản sao)',
+        status: 'DRAFT',
+        visibility: 'PRIVATE',
+        plays: 0,
+        revisionOfId: null,
+        publishedAt: null,
+      });
+      expect(repo.createDraft).toHaveBeenCalledWith(OTHER.id, {
+        title: 'Cây AVL và cây đỏ-đen (bản sao)',
+        description: '',
+        questions: [
+          {
+            text: 'Độ phức tạp tìm kiếm trên cây AVL?',
+            options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+            correctIndex: 1,
+          },
+        ],
+      });
+      const copied = repo.createDraft.mock.calls[0][1];
+      copied.questions[0].options[0] = 'Nội dung bản sao';
+      expect(source.questions[0].options[0]).toBe('O(1)');
+    });
+    it.each([
+      { status: 'PUBLISHED', visibility: 'PRIVATE' },
+      { status: 'DRAFT', visibility: 'PUBLIC' },
+    ] as const)(
+      'không nhân bản quiz người khác với trạng thái %j',
+      async (patch) => {
+        const { service, repo } = await setup();
+        repo.findById.mockResolvedValue(quiz(patch));
+        await expect(
+          service.duplicate(OTHER, quiz().id, {}),
+        ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLIC' });
+        expect(repo.createDraft).not.toHaveBeenCalled();
+      },
+    );
+    it('chủ sở hữu nhân bản nháp riêng tư với tên tự chọn', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz({ status: 'DRAFT' }));
+      repo.createDraft.mockResolvedValue(
+        quiz({ status: 'DRAFT', title: 'Ôn tập CSC10004' }),
+      );
+      await expect(
+        service.duplicate(HA, quiz().id, { title: 'Ôn tập CSC10004' }),
+      ).resolves.toMatchObject({ title: 'Ôn tập CSC10004', status: 'DRAFT' });
+      expect(repo.createDraft).toHaveBeenCalledWith(HA.id, {
+        title: 'Ôn tập CSC10004',
+        description: '',
+        questions: [],
+      });
+    });
+    it('không nhân bản quiz không tồn tại', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(null);
+      await expect(service.duplicate(HA, quiz().id, {})).rejects.toMatchObject({
+        code: 'QUIZ_NOT_FOUND',
+      });
+      expect(repo.createDraft).not.toHaveBeenCalled();
+    });
+    it('chặn quản trị nhân bản kể cả quiz công khai (RB-43)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz({ visibility: 'PUBLIC' }));
+      await expect(
+        service.duplicate(ADMIN, quiz().id, {}),
+      ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
+      expect(repo.createDraft).not.toHaveBeenCalled();
+    });
   });
 
   describe('revision', () => {
-    it.todo('tạo bản sửa chỉ cho quiz đã xuất bản, có rồi thì trả bản cũ');
-    it.todo('xuất bản bản sửa chép nội dung vào quiz gốc (RB-04)');
+    it('lấy bản sửa hiện có của chủ sở hữu', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      repo.findRevisionOf.mockResolvedValue(
+        quiz({
+          id: '66666666-6666-4666-8666-666666666666',
+          revisionOfId: quiz().id,
+          status: 'DRAFT',
+          publishedAt: null,
+        }),
+      );
+      await expect(service.getRevision(HA, quiz().id)).resolves.toMatchObject({
+        id: '66666666-6666-4666-8666-666666666666',
+        revisionOfId: quiz().id,
+        status: 'DRAFT',
+      });
+      expect(repo.findRevisionOf).toHaveBeenCalledWith(quiz().id);
+    });
+    it('không có bản sửa thì REVISION_NOT_FOUND', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      repo.findRevisionOf.mockResolvedValue(null);
+      await expect(service.getRevision(HA, quiz().id)).rejects.toMatchObject({
+        code: 'REVISION_NOT_FOUND',
+      });
+    });
+    it('chặn người khác đọc bản sửa trước khi truy vấn (RB-19)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      await expect(service.getRevision(OTHER, quiz().id)).rejects.toMatchObject(
+        { code: 'NOT_OWNER' },
+      );
+      expect(repo.findRevisionOf).not.toHaveBeenCalled();
+    });
+    it('chỉ tạo bản sửa cho quiz đã xuất bản', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz({ status: 'DRAFT' }));
+      await expect(service.createRevision(HA, quiz().id)).rejects.toMatchObject(
+        { code: 'QUIZ_NOT_PUBLISHED' },
+      );
+      expect(repo.createDraft).not.toHaveBeenCalled();
+    });
+    it('đã có bản sửa thì trả bản cũ kể cả còn thiếu nội dung', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      repo.findRevisionOf.mockResolvedValue(
+        quiz({
+          id: '66666666-6666-4666-8666-666666666666',
+          status: 'DRAFT',
+          title: '',
+          revisionOfId: quiz().id,
+        }),
+      );
+      await expect(
+        service.createRevision(HA, quiz().id),
+      ).resolves.toMatchObject({
+        id: '66666666-6666-4666-8666-666666666666',
+        title: '',
+        revisionOfId: quiz().id,
+      });
+      expect(repo.createDraft).not.toHaveBeenCalled();
+    });
+    it('tạo bản sửa nháp riêng tư từ nội dung hiện hành với câu độc lập (RB-04)', async () => {
+      const { service, repo } = await setup();
+      const source = quiz({
+        plays: 9,
+        visibility: 'PUBLIC',
+        questions: [question()],
+      });
+      repo.findById.mockResolvedValue(source);
+      repo.findRevisionOf.mockResolvedValue(null);
+      repo.createDraft.mockResolvedValue(
+        quiz({
+          id: '66666666-6666-4666-8666-666666666666',
+          status: 'DRAFT',
+          revisionOfId: source.id,
+          publishedAt: null,
+        }),
+      );
+      await expect(
+        service.createRevision(HA, source.id),
+      ).resolves.toMatchObject({
+        status: 'DRAFT',
+        visibility: 'PRIVATE',
+        plays: 0,
+        revisionOfId: source.id,
+        publishedAt: null,
+      });
+      expect(repo.createDraft).toHaveBeenCalledWith(
+        HA.id,
+        {
+          title: 'Cây AVL và cây đỏ-đen',
+          description: '',
+          questions: [
+            {
+              text: 'Độ phức tạp tìm kiếm trên cây AVL?',
+              options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+              correctIndex: 1,
+            },
+          ],
+        },
+        source.id,
+      );
+      repo.createDraft.mock.calls[0][1].questions[0].options[0] = 'Bản sửa';
+      expect(source.questions[0].options[0]).toBe('O(1)');
+    });
+    it('chặn người khác tạo bản sửa (RB-19)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      await expect(
+        service.createRevision(OTHER, quiz().id),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(repo.findRevisionOf).not.toHaveBeenCalled();
+      expect(repo.createDraft).not.toHaveBeenCalled();
+    });
+    it('xuất bản bản sửa trả quiz gốc, nội dung mới và giữ visibility/plays (RB-04)', async () => {
+      const { service, repo } = await setup();
+      const revisionId = '66666666-6666-4666-8666-666666666666';
+      repo.findById
+        .mockResolvedValueOnce(
+          quiz({ version: 7, visibility: 'PUBLIC', plays: 18 }),
+        )
+        .mockResolvedValueOnce(
+          quiz({
+            version: 8,
+            visibility: 'PUBLIC',
+            plays: 18,
+            title: 'Ôn tập CSC10004',
+            questions: [question()],
+            publishedAt: NOW,
+          }),
+        );
+      repo.findRevisionOf.mockResolvedValue(
+        quiz({
+          id: revisionId,
+          revisionOfId: quiz().id,
+          status: 'DRAFT',
+          title: 'Ôn tập CSC10004',
+          questions: [question()],
+        }),
+      );
+      await expect(
+        service.publishRevision(HA, quiz().id),
+      ).resolves.toMatchObject({
+        id: quiz().id,
+        title: 'Ôn tập CSC10004',
+        status: 'PUBLISHED',
+        version: 8,
+        visibility: 'PUBLIC',
+        plays: 18,
+        revisionOfId: null,
+        publishedAt: NOW.toISOString(),
+      });
+      expect(repo.applyRevision).toHaveBeenCalledWith(
+        revisionId,
+        quiz().id,
+        NOW,
+      );
+      expect(repo.findRevisionOf).toHaveBeenCalledWith(quiz().id);
+      expect(repo.publish).not.toHaveBeenCalled();
+      expect(repo.setVisibility).not.toHaveBeenCalled();
+    });
+    it('không xuất bản bản sửa còn lỗi và chỉ đúng câu thứ hai', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      repo.findRevisionOf.mockResolvedValue(
+        quiz({
+          id: '66666666-6666-4666-8666-666666666666',
+          revisionOfId: quiz().id,
+          status: 'DRAFT',
+          questions: [question(), question({ correctIndex: null })],
+        }),
+      );
+      await expect(
+        service.publishRevision(HA, quiz().id),
+      ).rejects.toMatchObject({
+        code: 'QUIZ_INVALID',
+        fieldErrors: [
+          {
+            field: 'questions[1].correctIndex',
+            message: 'Chọn một đáp án đúng từ 0 đến 3.',
+          },
+        ],
+      });
+      expect(repo.applyRevision).not.toHaveBeenCalled();
+    });
+    it('publishRevision yêu cầu quiz gốc đã xuất bản', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz({ status: 'DRAFT' }));
+      await expect(
+        service.publishRevision(HA, quiz().id),
+      ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLISHED' });
+      expect(repo.findRevisionOf).not.toHaveBeenCalled();
+      expect(repo.applyRevision).not.toHaveBeenCalled();
+    });
+    it('publishRevision không tìm thấy quiz gốc thì QUIZ_NOT_FOUND', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(null);
+      await expect(
+        service.publishRevision(HA, quiz().id),
+      ).rejects.toMatchObject({ code: 'QUIZ_NOT_FOUND' });
+      expect(repo.applyRevision).not.toHaveBeenCalled();
+    });
+    it('publishRevision chưa có bản sửa thì REVISION_NOT_FOUND', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      repo.findRevisionOf.mockResolvedValue(null);
+      await expect(
+        service.publishRevision(HA, quiz().id),
+      ).rejects.toMatchObject({ code: 'REVISION_NOT_FOUND' });
+      expect(repo.applyRevision).not.toHaveBeenCalled();
+    });
+    it('chặn người khác xuất bản bản sửa của quiz gốc', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      await expect(
+        service.publishRevision(OTHER, quiz().id),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(repo.findRevisionOf).not.toHaveBeenCalled();
+      expect(repo.applyRevision).not.toHaveBeenCalled();
+    });
+    it('kiểm tra cả chủ sở hữu của bản sửa trước khi áp dụng', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      repo.findRevisionOf.mockResolvedValue(
+        quiz({
+          status: 'DRAFT',
+          ownerId: OTHER.id,
+          revisionOfId: quiz().id,
+          questions: [question()],
+        }),
+      );
+      await expect(
+        service.publishRevision(HA, quiz().id),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(repo.applyRevision).not.toHaveBeenCalled();
+    });
+    it.each([
+      { status: 'PUBLISHED' as const, revisionOfId: quiz().id },
+      { status: 'DRAFT' as const, revisionOfId: null },
+      {
+        status: 'DRAFT' as const,
+        revisionOfId: '77777777-7777-4777-8777-777777777777',
+      },
+    ])('không áp dụng bản sửa sai trạng thái/quan hệ %j', async (patch) => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      repo.findRevisionOf.mockResolvedValue(
+        quiz({
+          id: '66666666-6666-4666-8666-666666666666',
+          questions: [question()],
+          ...patch,
+        }),
+      );
+      await expect(
+        service.publishRevision(HA, quiz().id),
+      ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+      expect(repo.applyRevision).not.toHaveBeenCalled();
+    });
+    it('giữ lỗi apply khi revision biến mất sau lần đọc', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      repo.findRevisionOf.mockResolvedValue(
+        quiz({
+          id: '66666666-6666-4666-8666-666666666666',
+          status: 'DRAFT',
+          revisionOfId: quiz().id,
+          questions: [question()],
+        }),
+      );
+      repo.applyRevision.mockRejectedValue(
+        new AppError('REVISION_NOT_FOUND', 'Bản sửa không còn tồn tại.'),
+      );
+      await expect(
+        service.publishRevision(HA, quiz().id),
+      ).rejects.toMatchObject({ code: 'REVISION_NOT_FOUND' });
+      expect(repo.findById).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('giới hạn tài khoản quản trị (RB-43)', () => {
+    const actions: [string, (service: QuizzesService) => Promise<unknown>][] = [
+      [
+        'save',
+        (service) =>
+          service.save(ADMIN, quiz().id, {
+            title: '',
+            description: '',
+            questions: [],
+            version: 1,
+          }),
+      ],
+      ['validate', (service) => service.validate(ADMIN, quiz().id)],
+      [
+        'publish',
+        (service) =>
+          service.publish(ADMIN, quiz().id, { visibility: 'PUBLIC' }),
+      ],
+      [
+        'visibility',
+        (service) =>
+          service.updateVisibility(ADMIN, quiz().id, { visibility: 'PUBLIC' }),
+      ],
+      ['remove', (service) => service.remove(ADMIN, quiz().id)],
+      ['getRevision', (service) => service.getRevision(ADMIN, quiz().id)],
+      ['createRevision', (service) => service.createRevision(ADMIN, quiz().id)],
+      [
+        'publishRevision',
+        (service) => service.publishRevision(ADMIN, quiz().id),
+      ],
+    ];
+    it.each(actions)(
+      'chặn quản trị gọi %s dù trùng ownerId',
+      async (_name, invoke) => {
+        const { service, repo } = await setup();
+        repo.findById.mockResolvedValue(quiz({ status: 'DRAFT' }));
+        await expect(invoke(service)).rejects.toMatchObject({
+          code: 'REGULAR_ACCOUNT_ONLY',
+        });
+        expect(repo.saveDraft).not.toHaveBeenCalled();
+        expect(repo.setVisibility).not.toHaveBeenCalled();
+        expect(repo.delete).not.toHaveBeenCalled();
+        expect(repo.createDraft).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('remove', () => {
-    it.todo('không xoá quiz đã có hoạt động (QUIZ_HAS_ACTIVITIES)');
+    it.each([1, 2])(
+      'không xoá quiz có %i hoạt động (QUIZ_HAS_ACTIVITIES)',
+      async (count) => {
+        const { service, repo } = await setup();
+        repo.findById.mockResolvedValue(quiz());
+        repo.countActivities.mockResolvedValue(count);
+        await expect(service.remove(HA, quiz().id)).rejects.toMatchObject({
+          code: 'QUIZ_HAS_ACTIVITIES',
+        });
+        expect(repo.delete).not.toHaveBeenCalled();
+      },
+    );
+    it('xoá quiz chưa có hoạt động', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      repo.countActivities.mockResolvedValue(0);
+      await expect(service.remove(HA, quiz().id)).resolves.toBeUndefined();
+      expect(repo.delete).toHaveBeenCalledWith(quiz().id);
+    });
+    it('giữ lỗi khi hoạt động được tạo đồng thời lúc xoá', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      repo.countActivities.mockResolvedValue(0);
+      repo.delete.mockRejectedValue(
+        new AppError('QUIZ_HAS_ACTIVITIES', 'Quiz đã có hoạt động.'),
+      );
+      await expect(service.remove(HA, quiz().id)).rejects.toMatchObject({
+        code: 'QUIZ_HAS_ACTIVITIES',
+      });
+    });
+    it('chặn người khác xoá trước khi đếm hoạt động (RB-19)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      await expect(service.remove(OTHER, quiz().id)).rejects.toMatchObject({
+        code: 'NOT_OWNER',
+      });
+      expect(repo.countActivities).not.toHaveBeenCalled();
+      expect(repo.delete).not.toHaveBeenCalled();
+    });
+  });
+});
+
+// Adapter Prisma giả: kiểm tra dịch lỗi, không chứng minh race hoặc FK trên Postgres thật.
+describe('QuizzesPrismaRepository.createDraft: lỗi khi tạo bản sửa', () => {
+  const content = { title: 'Ôn tập CSC10004', description: '', questions: [] };
+  const foreignKeyError = (constraint = 'quizzes_revision_of_id_fkey') =>
+    new Prisma.PrismaClientKnownRequestError('Vi phạm khoá ngoại.', {
+      code: 'P2003',
+      clientVersion: '7.10.1',
+      meta: {
+        modelName: 'Quiz',
+        driverAdapterError: {
+          cause: {
+            kind: 'ForeignKeyConstraintViolation',
+            originalCode: '23503',
+            constraint: { index: constraint },
+          },
+        },
+      },
+    });
+  function setupAdapter() {
+    const create = jest.fn();
+    const findUnique = jest.fn();
+    const repo = new QuizzesPrismaRepository({
+      db: { quiz: { create, findUnique } },
+    } as unknown as PrismaService);
+    return { repo, create, findUnique };
+  }
+  it('quiz gốc bị xoá trước INSERT bản sửa thì trả QUIZ_NOT_FOUND/404', async () => {
+    const { repo, create, findUnique } = setupAdapter();
+    create.mockRejectedValue(foreignKeyError());
+    findUnique.mockResolvedValue(null);
+    await expect(
+      repo.createDraft(HA.id, content, quiz().id),
+    ).rejects.toMatchObject({
+      code: 'QUIZ_NOT_FOUND',
+      status: 404,
+    });
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { id: quiz().id },
+      select: { id: true },
+    });
+  });
+  it('giữ nguyên lỗi FK nếu quiz gốc vẫn tồn tại', async () => {
+    const { repo, create, findUnique } = setupAdapter();
+    const error = foreignKeyError();
+    create.mockRejectedValue(error);
+    findUnique.mockResolvedValue({ id: quiz().id });
+    await expect(repo.createDraft(HA.id, content, quiz().id)).rejects.toBe(
+      error,
+    );
+  });
+  it('không dịch FK owner thành lỗi quiz dù quiz gốc đã bị xoá', async () => {
+    const { repo, create, findUnique } = setupAdapter();
+    const error = foreignKeyError('quizzes_owner_id_fkey');
+    create.mockRejectedValue(error);
+    findUnique.mockResolvedValue(null);
+    await expect(repo.createDraft(HA.id, content, quiz().id)).rejects.toBe(
+      error,
+    );
+    expect(findUnique).not.toHaveBeenCalled();
+  });
+  it('không dịch lỗi FK khi tạo nháp thường không có revisionOfId', async () => {
+    const { repo, create, findUnique } = setupAdapter();
+    const error = foreignKeyError('quizzes_owner_id_fkey');
+    create.mockRejectedValue(error);
+    await expect(repo.createDraft(HA.id, content)).rejects.toBe(error);
+    expect(findUnique).not.toHaveBeenCalled();
+  });
+  it('vẫn phục hồi P2002 bằng bản sửa đã được tab khác tạo', async () => {
+    const { repo, create, findUnique } = setupAdapter();
+    create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Bản sửa đã tồn tại.', {
+        code: 'P2002',
+        clientVersion: '7.10.1',
+      }),
+    );
+    const existing = quiz({
+      id: '66666666-6666-4666-8666-666666666666',
+      status: 'DRAFT',
+      revisionOfId: quiz().id,
+    });
+    findUnique.mockResolvedValue(existing);
+    await expect(repo.createDraft(HA.id, content, quiz().id)).resolves.toBe(
+      existing,
+    );
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { revisionOfId: quiz().id },
+      include: { questions: { orderBy: { position: 'asc' } } },
+    });
+  });
+  it('giữ nguyên lỗi khác dù quiz gốc không còn', async () => {
+    const { repo, create, findUnique } = setupAdapter();
+    const error = new Error('Kết nối bị ngắt.');
+    create.mockRejectedValue(error);
+    findUnique.mockResolvedValue(null);
+    await expect(repo.createDraft(HA.id, content, quiz().id)).rejects.toBe(
+      error,
+    );
+    expect(findUnique).not.toHaveBeenCalled();
+  });
+});
+
+// Kiểm tra lệnh ghi qua adapter giả; không thực thi predicate trên Postgres thật.
+describe('QuizzesPrismaRepository.publish', () => {
+  function setupAdapter() {
+    const updateMany = jest.fn();
+    const findUnique = jest.fn();
+    const repo = new QuizzesPrismaRepository({
+      db: { quiz: { updateMany, findUnique } },
+    } as unknown as PrismaService);
+    return { repo, updateMany, findUnique };
+  }
+  it('chuyển đúng nháp gốc sang PUBLISHED, ghi visibility/giờ và tăng version', async () => {
+    const { repo, updateMany } = setupAdapter();
+    updateMany.mockResolvedValue({ count: 1 });
+    await expect(
+      repo.publish(quiz().id, 'PUBLIC', NOW),
+    ).resolves.toBeUndefined();
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: quiz().id,
+        status: { in: ['DRAFT', 'PUBLISHED'] },
+        revisionOfId: null,
+      },
+      data: {
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+        publishedAt: NOW,
+        updatedAt: NOW,
+        version: { increment: 1 },
+      },
+    });
+  });
+  it('quiz biến mất trước ghi trả QUIZ_NOT_FOUND', async () => {
+    const { repo, updateMany, findUnique } = setupAdapter();
+    updateMany.mockResolvedValue({ count: 0 });
+    findUnique.mockResolvedValue(null);
+    await expect(repo.publish(quiz().id, 'PRIVATE', NOW)).rejects.toMatchObject(
+      { code: 'QUIZ_NOT_FOUND' },
+    );
+  });
+  it('không ghi được do trạng thái hoặc bản sửa thì VERSION_CONFLICT', async () => {
+    const { repo, updateMany, findUnique } = setupAdapter();
+    updateMany.mockResolvedValue({ count: 0 });
+    findUnique.mockResolvedValue({ id: quiz().id });
+    await expect(repo.publish(quiz().id, 'PRIVATE', NOW)).rejects.toMatchObject(
+      { code: 'VERSION_CONFLICT' },
+    );
+  });
+});
+
+// Chỉ kiểm tra các thao tác cùng transaction callback và lỗi; mock không chứng minh rollback DB.
+describe('QuizzesPrismaRepository.applyRevision', () => {
+  const revisionId = '66666666-6666-4666-8666-666666666666';
+  function setupAdapter() {
+    const revision = quiz({
+      id: revisionId,
+      revisionOfId: quiz().id,
+      status: 'DRAFT',
+      title: 'Ôn tập CSC10004',
+      description: 'Cấu trúc dữ liệu',
+      questions: [
+        question({ position: 0 }),
+        question({ position: 1, text: 'Câu thứ hai', correctIndex: 3 }),
+      ],
+    });
+    const tx = {
+      quiz: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUnique: jest.fn().mockResolvedValue(revision),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      question: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 2 }),
+        createMany: jest.fn().mockResolvedValue({ count: 2 }),
+      },
+    };
+    const transaction = jest.fn(
+      async (operation: (client: typeof tx) => Promise<void>) => operation(tx),
+    );
+    const repo = new QuizzesPrismaRepository({
+      db: { $transaction: transaction },
+    } as unknown as PrismaService);
+    return { repo, tx, transaction, revision };
+  }
+  it('thay nội dung/câu theo thứ tự, tăng version rồi xoá revision trong một transaction', async () => {
+    const { repo, tx, transaction, revision } = setupAdapter();
+    await expect(
+      repo.applyRevision(revisionId, quiz().id, NOW),
+    ).resolves.toBeUndefined();
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(tx.quiz.updateMany).toHaveBeenNthCalledWith(1, {
+      where: { id: revisionId, status: 'DRAFT', revisionOfId: quiz().id },
+      data: { updatedAt: NOW },
+    });
+    expect(tx.quiz.findUnique).toHaveBeenCalledWith({
+      where: { id: revisionId },
+      include: { questions: { orderBy: { position: 'asc' } } },
+    });
+    expect(tx.quiz.updateMany).toHaveBeenNthCalledWith(2, {
+      where: {
+        id: quiz().id,
+        status: 'PUBLISHED',
+        revisionOfId: null,
+        ownerId: HA.id,
+      },
+      data: {
+        title: 'Ôn tập CSC10004',
+        description: 'Cấu trúc dữ liệu',
+        publishedAt: NOW,
+        updatedAt: NOW,
+        version: { increment: 1 },
+      },
+    });
+    expect(tx.question.deleteMany).toHaveBeenCalledWith({
+      where: { quizId: quiz().id },
+    });
+    expect(tx.question.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          quizId: quiz().id,
+          position: 0,
+          text: 'Độ phức tạp tìm kiếm trên cây AVL?',
+          options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+          correctIndex: 1,
+        },
+        {
+          quizId: quiz().id,
+          position: 1,
+          text: 'Câu thứ hai',
+          options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+          correctIndex: 3,
+        },
+      ],
+    });
+    expect(tx.quiz.deleteMany).toHaveBeenCalledWith({
+      where: { id: revisionId, status: 'DRAFT', revisionOfId: quiz().id },
+    });
+    tx.question.createMany.mock.calls[0][0].data[0].options[0] =
+      'Thay đổi bản chép';
+    expect(revision.questions[0].options[0]).toBe('O(1)');
+  });
+  it('revision bị xoá trước transaction thì REVISION_NOT_FOUND và không ghi quiz gốc', async () => {
+    const { repo, tx } = setupAdapter();
+    tx.quiz.updateMany.mockResolvedValueOnce({ count: 0 });
+    tx.quiz.findUnique.mockResolvedValue(null);
+    await expect(
+      repo.applyRevision(revisionId, quiz().id, NOW),
+    ).rejects.toMatchObject({ code: 'REVISION_NOT_FOUND' });
+    expect(tx.quiz.updateMany).toHaveBeenCalledTimes(1);
+    expect(tx.question.deleteMany).not.toHaveBeenCalled();
+    expect(tx.quiz.deleteMany).not.toHaveBeenCalled();
+  });
+  it('revision sai quan hệ/trạng thái trả VERSION_CONFLICT trước khi thay câu', async () => {
+    const { repo, tx } = setupAdapter();
+    tx.quiz.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      repo.applyRevision(revisionId, quiz().id, NOW),
+    ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+    expect(tx.question.deleteMany).not.toHaveBeenCalled();
+  });
+  it.each([
+    { target: null, code: 'QUIZ_NOT_FOUND' },
+    { target: quiz({ status: 'DRAFT' }), code: 'QUIZ_NOT_PUBLISHED' },
+    { target: quiz({ revisionOfId: revisionId }), code: 'QUIZ_NOT_PUBLISHED' },
+    { target: quiz({ ownerId: OTHER.id }), code: 'VERSION_CONFLICT' },
+  ])(
+    'target không dùng được thì $code, chưa thay câu hoặc xoá revision',
+    async ({ target, code }) => {
+      const { repo, tx, revision } = setupAdapter();
+      tx.quiz.updateMany
+        .mockResolvedValueOnce({ count: 1 })
+        .mockResolvedValueOnce({ count: 0 });
+      tx.quiz.findUnique
+        .mockResolvedValueOnce(revision)
+        .mockResolvedValueOnce(target);
+      await expect(
+        repo.applyRevision(revisionId, quiz().id, NOW),
+      ).rejects.toMatchObject({ code });
+      expect(tx.question.deleteMany).not.toHaveBeenCalled();
+      expect(tx.quiz.deleteMany).not.toHaveBeenCalled();
+    },
+  );
+  it('tạo câu lỗi thì transaction reject, không xoá revision hay nuốt lỗi', async () => {
+    const { repo, tx } = setupAdapter();
+    const error = new Error('Không ghi được câu hỏi.');
+    tx.question.createMany.mockRejectedValue(error);
+    await expect(repo.applyRevision(revisionId, quiz().id, NOW)).rejects.toBe(
+      error,
+    );
+    expect(tx.quiz.deleteMany).not.toHaveBeenCalled();
+  });
+  it('xoá revision không thành công thì transaction reject', async () => {
+    const { repo, tx } = setupAdapter();
+    tx.quiz.deleteMany.mockResolvedValue({ count: 0 });
+    await expect(
+      repo.applyRevision(revisionId, quiz().id, NOW),
+    ).rejects.toMatchObject({ code: 'REVISION_NOT_FOUND' });
   });
 });
