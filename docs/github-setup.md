@@ -12,7 +12,7 @@ Repo: `namdin05/Aquora` (private, tài khoản cá nhân). Quy ước làm việ
 
 Owner merge bằng quyền bypass của `main-owner-merge` (Restrict updates chặn mọi người, kể cả owner, nếu không bypass): trên web tích ô bypass rules cạnh nút merge; bằng CLI là `gh pr merge <số> --squash --admin`. Bypass này không bỏ qua được `main-quality`.
 
-Lưu ý khi merge: `main-quality` bắt nhánh phải cập nhật theo `main` (Require branches to be up to date) và không ai bỏ qua được, kể cả admin. PR bị tụt sau `main` thì cập nhật nhánh (nút **Update branch** hoặc merge `main` vào nhánh), chờ CI `main` xanh lại rồi mới merge.
+Lưu ý khi merge: từ 11/11/2026 `main-quality` không còn bắt nhánh cập nhật theo `main` (bỏ tích Require branches to be up to date), để merge liên tiếp nhiều PR mà không phải update branch và chờ CI chạy lại sau mỗi lần merge. CI `main` trên PR vẫn bắt buộc xanh. Hai PR cùng sửa một tệp dùng chung (`libs/shared/contracts`, `schema.prisma`, cấu hình CI) thì merge từng cái, cập nhật nhánh cái sau và chờ CI xanh lại. Sau mỗi lần merge, CI chạy lại trên `main`; `main` đỏ thì Jira tự tạo Bug (`docs/bug-workflow.md` mục 7.3) và sửa ngay trước khi merge tiếp.
 
 ## Ý tưởng
 
@@ -73,7 +73,7 @@ gh api repos/namdin05/Aquora/rulesets --jq '.[] | .name + " " + .enforcement'
      - Require conversation resolution before merging
      - Allowed merge methods: **Squash**
    - **Require status checks to pass**
-     - Require branches to be up to date before merging
+     - Không tích Require branches to be up to date before merging
      - Add checks → `main` (job trong `.github/workflows/ci.yml`; phải có ít nhất 1 lần CI chạy thì mới tìm thấy)
 4. Create.
 

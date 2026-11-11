@@ -202,7 +202,7 @@ Sau đó xem **Audit log** của rule, rồi đóng Bug thử vừa tạo.
 
 ### 7.5 GitHub
 
-- **Bảo vệ nhánh `main`:** dùng hai ruleset theo `docs/github-setup.md` (`main-owner-merge`, `main-quality`: chỉ owner merge, CI `main` xanh, nhánh theo kịp `main`, squash merge), không dùng branch protection kiểu cũ. Chỉ đặt job `main` làm check bắt buộc, không đặt `notify-jira` (job này bị bỏ qua trên PR) hay `pr-merged` của workflow `Jira` (chỉ chạy sau khi merge). Repo private cần GitHub Pro (miễn phí với GitHub Student Developer Pack) mới bật được.
+- **Bảo vệ nhánh `main`:** dùng hai ruleset theo `docs/github-setup.md` (`main-owner-merge`, `main-quality`: chỉ owner merge, CI `main` xanh, squash merge; không bắt nhánh theo kịp `main`), không dùng branch protection kiểu cũ. Chỉ đặt job `main` làm check bắt buộc, không đặt `notify-jira` (job này bị bỏ qua trên PR) hay `pr-merged` của workflow `Jira` (chỉ chạy sau khi merge). Repo private cần GitHub Pro (miễn phí với GitHub Student Developer Pack) mới bật được.
 - **GitHub Issues:** repo đã có `.github/ISSUE_TEMPLATE/config.yml` chuyển người báo lỗi sang Jira. Muốn chắc chắn thì tắt hẳn Issues ở Settings → General → Features.
 - **Template PR** ở `.github/pull_request_template.md`.
 
