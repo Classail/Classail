@@ -1,0 +1,82 @@
+# Kiểm thử e2e của API
+
+Bộ e2e ở `apps/api-e2e` gọi API thật qua HTTP, trên một database Postgres tạm có dữ liệu cố định. Bộ này chạy trong CI mỗi khi `api` hoặc `api-e2e` thay đổi, và là bằng chứng tự động cho các tiêu chí nghiệm thu (BRD mục 12.2, 12.3; SCRUM-53).
+
+## 1. Cách hoạt động
+
+| Phần          | Cách làm                                                                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database      | Postgres tạm: service `postgres` của job CI, hoặc container trên máy. Không chạy trên Supabase dev dùng chung hay staging.                                                                        |
+| Dữ liệu       | `prisma migrate deploy`, rồi `prisma db seed` (không có Supabase Auth nên id tài khoản cố định), rồi `src/support/fixtures.ts` thêm bài giao, lượt làm, phiên live, lời mời ở trạng thái cần thử. |
+| Đăng nhập     | API chạy với `AUTH_DEV_BYPASS=true`; test gửi `X-Dev-Account-Id` thay token. Khách live gửi `X-Participant-Token` như frontend.                                                                   |
+| Endpoint TODO | Hàm còn `TODO(SCRUM-xx)` trả 501. Kiểm tra gặp 501 được ghi là **đang chờ endpoint**, không làm CI đỏ. Endpoint nào được cài xong thì kiểm tra của nó tự có hiệu lực.                             |
+| Kết quả       | Cuối mỗi lần chạy, console in số kiểm tra chạy trên endpoint thật và số đang chờ theo task. Chi tiết ở `apps/api-e2e/test-output/e2e-checks.tsv`.                                                 |
+
+`E2E_STRICT=true` coi 501 là lỗi. Dùng khi nghiệm thu, lúc mọi endpoint phải xong.
+
+Fixtures chặn chạy trên database không phải localhost (hay service `postgres` của CI), vì chúng xoá và ghi đè dữ liệu.
+
+## 2. Chạy trên máy
+
+Cần Docker. Dùng cổng 55432 để không đụng Postgres khác trên máy.
+
+```bash
+docker run -d --name aquora-e2e-pg -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=aquora_e2e -p 55432:5432 postgres:17-alpine
+```
+
+Mỗi terminal chạy e2e đặt biến môi trường trỏ vào container. Biến môi trường được ưu tiên hơn `apps/api/.env`, nên API và Prisma dùng database tạm thay vì Supabase dev:
+
+```bash
+export DATABASE_URL=postgresql://postgres@localhost:55432/aquora_e2e DIRECT_URL=postgresql://postgres@localhost:55432/aquora_e2e AUTH_DEV_BYPASS=true
+```
+
+Lần đầu (và mỗi khi có migration mới):
+
+```bash
+pnpm nx run api:db-migrate && pnpm nx run api:db-seed
+```
+
+Chạy e2e (Nx tự build và bật API ở cổng 3333; tắt `nx serve api` đang chạy trước):
+
+```bash
+pnpm nx run api-e2e:e2e
+```
+
+Chạy lại bao nhiêu lần cũng được: fixtures đặt lại trạng thái ban đầu mỗi lần. Dọn container: `docker rm -f aquora-e2e-pg`.
+
+## 3. Viết thêm test
+
+- Đặt test theo nhóm nghiệp vụ trong `apps/api-e2e/src/<nhóm>/<tên>.spec.ts`, bọc bằng `describeDb` để tự bỏ qua khi không có database.
+- Gọi API bằng `as('ha')`, `participant(token)`, `anon()` trong `src/support/http.ts`; kiểm tra bằng `expectStatus(res, [mã mong đợi], 'mô tả')`. Hàm trả `false` khi endpoint còn 501: bỏ qua các kiểm tra body phía sau.
+- Mỗi nhóm kiểm tra từ chối có một **kiểm tra đối chứng**: chủ sở hữu làm được. Không có đối chứng thì "người khác bị từ chối" có thể đúng chỉ vì endpoint từ chối tất cả.
+- Bị từ chối vì không có quyền chấp nhận `DENIED` (403 hoặc 404, RB-19). Mã cụ thể hơn khi đặc tả nói rõ, ví dụ 403 cho tài khoản ngoài tổ chức vào lớp (AC-11), 410 cho lời mời hết hạn.
+- Dữ liệu cần thêm: khai báo id ở `src/support/data.ts` (tiền tố `0e…`), ghi ở `fixtures.ts`, xoá dữ liệu test tạo ra trong `cleanUp()`. Chỉ dùng dữ liệu HCMUS (`@hcmus.edu.vn`, mã môn `CSC…`).
+- Kiểm tra trạng thái database sau thao tác (không tạo trùng, không xoá) bằng `count()` trong `src/support/db.ts`.
+- Các bộ test chạy lần lượt (`maxWorkers: 1`) vì dùng chung database; test đổi trạng thái đặt sau test chỉ đọc trong cùng tệp.
+
+Một kiểm tra đỏ sau khi endpoint được cài: đọc thông báo (mã mong đợi, mã nhận được, body), so với `docs/backend/rest-api.md` và BRD. Lỗi ở API thì ghi Bug theo `docs/bug-workflow.md`; test hay fixtures sai đặc tả thì sửa test trong cùng PR và ghi lý do.
+
+## 4. Đối chiếu tiêu chí nghiệm thu
+
+Trạng thái ngày 09/11/2026. "Tự động" nghĩa là có kiểm tra trong bộ e2e (có thể đang chờ endpoint); phần còn lại cần thêm test hoặc biên bản thủ công.
+
+| AC    | Đã có                                                                                                                                                                                                  | Còn thiếu                                                                                |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| AC-01 |                                                                                                                                                                                                        | Chặn xuất bản quiz thiếu nội dung, chỉ rõ lỗi                                            |
+| AC-02 |                                                                                                                                                                                                        | Luồng live đủ với một giáo viên và hai khách (e2e hoặc thủ công)                         |
+| AC-03 | Gửi lặp không tăng điểm, bấm chuyển lặp không bỏ câu (`live/timer-reconnect.spec.ts`)                                                                                                                  | Đáp án lần đầu cho câu đã đóng                                                           |
+| AC-04 |                                                                                                                                                                                                        | Một lượt duy nhất khi mở ở thiết bị khác                                                 |
+| AC-05 |                                                                                                                                                                                                        | Nộp khoá sửa, đóng bài chốt lượt, không tạo điểm 0                                       |
+| AC-06 |                                                                                                                                                                                                        | Lưu, nộp đồng thời với đóng                                                              |
+| AC-07 |                                                                                                                                                                                                        | Tính điểm 300 và 60%, mẫu số báo cáo                                                     |
+| AC-08 | Đổi ID, PIN, token không đọc được dữ liệu người khác (`access/cross-access.spec.ts`)                                                                                                                   | Sửa quiz không đổi nội dung hoạt động đã mở (RB-04)                                      |
+| AC-09 | Không lộ đáp án cho người làm, khách tự chơi, người tham gia live; kết nối lại giữ danh tính                                                                                                           | Mất mạng thật ([network-and-clock.md](network-and-clock.md)), đo tải (SCRUM-54, staging) |
+| AC-10 |                                                                                                                                                                                                        | Sao lưu và khôi phục (SCRUM-56), tài liệu vận hành và chính sách dữ liệu (SCRUM-57)      |
+| AC-11 | Tài khoản ngoài tổ chức bị chặn khi nhập mã, giảng viên khác và người học không xem danh sách lớp                                                                                                      | Vào lặp không trùng, đổi mã chặn mã cũ                                                   |
+| AC-12 |                                                                                                                                                                                                        | Tỷ lệ 66,67% với 30 người, đổi roster không sửa bài cũ                                   |
+| AC-13 | Chặn sau mốc hết giờ kể cả khi máy khách lùi giờ, mốc hết giờ không đổi khi đọc lại, hết giờ không tự chuyển câu                                                                                       | Refresh trên trình duyệt (thủ công)                                                      |
+| AC-14 | Bảng xếp hạng không chứa email                                                                                                                                                                         | Đồng hạng 1, 1, 3; hơn 10 người; tên trùng                                               |
+| AC-15 |                                                                                                                                                                                                        | Chế độ tự động chuyển câu                                                                |
+| AC-16 |                                                                                                                                                                                                        | Nhân vật (hỗ trợ, không chặn Core)                                                       |
+| AC-17 | Chỉ Quản trị quản lý thành viên, tách Quản trị và Giảng viên, không loại quản trị cuối, lời mời hết hạn, từ chối, loại thành viên giữ dữ liệu, mời không trùng (`organizations/organizations.spec.ts`) | Đăng ký tổ chức, mời email mới (TH2) và kích hoạt                                        |
+| AC-18 | Quiz riêng tư không mở qua đường dẫn công khai, không lộ đáp án khi tự chơi                                                                                                                            | Bật, tắt công khai, nhân bản                                                             |

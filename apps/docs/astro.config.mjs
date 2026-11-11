@@ -59,6 +59,7 @@ export default defineConfig({
         ]),
         ...group('Thiết kế', [dir('Design', 'design')]),
         ...group('Kiểm thử', [dir('Kiểm thử', 'testing')]),
+        ...group('Vận hành', [dir('Vận hành', 'operations')]),
         ...group('Quy trình', [dir('Quy trình', 'process')]),
       ],
     }),

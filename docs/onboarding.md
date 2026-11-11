@@ -151,6 +151,8 @@ Những điều dễ sai:
 | Bảo vệ nhánh `main`, cách owner merge                | `docs/github-setup.md`                                                                |
 | Ghi và sửa lỗi, Jira và GitHub                       | `docs/bug-workflow.md`                                                                |
 | Chạy bằng Docker, Dev Container                      | `docs/docker.md`                                                                      |
+| Kiểm thử e2e, bảng đối chiếu AC                      | `docs/testing/e2e.md`, `apps/api-e2e`                                                 |
+| Vận hành, xem log, sự cố, chính sách dữ liệu pilot   | `docs/operations/runbook.md`, `docs/operations/data-policy.md`                        |
 | Site tài liệu                                        | `docs/adr/0004-docs-site-github-pages.md`, `apps/docs`                                |
 
 ## 6. Dùng agent AI
