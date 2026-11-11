@@ -18,6 +18,7 @@ export default function RealHostLive() {
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [clockOffset, setClockOffset] = useState(0);
+  const latestServerTime = useRef(0);
   const [accessError, setAccessError] = useState<number | null>(null);
   const stopPolling = useRef(false);
 
@@ -44,12 +45,18 @@ export default function RealHostLive() {
 
   const refresh = useCallback(async () => {
     if (stopPolling.current) return;
+    const sentAt = performance.now();
     const [nextSession, nextPeople] = await Promise.all([
       liveApi.host(sid),
       liveApi.participants(sid),
     ]);
+    const receivedAt = performance.now();
+    const serverTime = Date.parse(nextSession.serverTime);
+    if (serverTime < latestServerTime.current) return;
+    latestServerTime.current = serverTime;
     setSession(nextSession);
-    setClockOffset(Date.parse(nextSession.serverTime) - Date.now());
+    setNow(receivedAt);
+    setClockOffset(serverTime - (sentAt + receivedAt) / 2);
     setPeople(nextPeople);
     setError('');
   }, [sid]);
@@ -59,7 +66,7 @@ export default function RealHostLive() {
     setAccessError(null);
     void refresh().catch(handleError);
     const timer = setInterval(() => void refresh().catch(handleError), 2000);
-    const clock = setInterval(() => setNow(Date.now()), 500);
+    const clock = setInterval(() => setNow(performance.now()), 250);
     return () => {
       clearInterval(timer);
       clearInterval(clock);

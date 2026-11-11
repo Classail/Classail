@@ -1211,6 +1211,32 @@ describe('LiveService', () => {
   });
 
   describe('getMyState', () => {
+    it('đọc lại sau hết giờ vẫn giữ câu và hạn cũ ở chế độ giáo viên (AC-13)', async () => {
+      const { service, repo } = await setup();
+      const startedAt = new Date(NOW.getTime() - 31000);
+      repo.findSessionById.mockResolvedValue(
+        session({
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: startedAt,
+        }),
+      );
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValue(participantRow()),
+      });
+      const first = await service.getMyState(session().id, 'token');
+      const restored = await service.getMyState(session().id, 'token');
+      expect(restored.question?.index).toBe(0);
+      expect(restored.questionEndsAt).toBe(
+        new Date(startedAt.getTime() + 30000).toISOString(),
+      );
+      expect(restored.questionEndsAt).toBe(first.questionEndsAt);
+      expect(restored.serverTime).toBe(NOW.toISOString());
+      expect(restored.question).not.toHaveProperty('correctIndex');
+    });
+
     it.each([null, participantRow({ sessionId: OTHER.id })])(
       'token sai hoặc phiên khác trả PARTICIPANT_NOT_FOUND (AC-08)',
       async (me) => {
@@ -1425,6 +1451,41 @@ describe('LiveService', () => {
   });
 
   describe('answer', () => {
+    it.each([-1, 0, 1])(
+      'biên hết giờ lệch %s ms: chỉ nhận trước hạn (AC-13)',
+      async (offset) => {
+        const { service, repo, events } = await setup();
+        repo.findSessionById.mockResolvedValue(
+          session({
+            status: 'RUNNING',
+            currentIndex: 0,
+            questionStartedAt: new Date(NOW.getTime() - 30000 - offset),
+          }),
+        );
+        const insertAnswerIfAbsent = jest.fn().mockResolvedValue({
+          created: true,
+          answer: { choice: 1, answeredAt: NOW },
+        });
+        Object.assign(repo, {
+          findParticipantByTokenHash: jest
+            .fn()
+            .mockResolvedValue(participantRow()),
+          insertAnswerIfAbsent,
+        });
+        const request = service.answer(session().id, 'token', 0, { choice: 1 });
+        if (offset < 0) {
+          await expect(request).resolves.toMatchObject({ outcome: 'ACCEPTED' });
+          expect(insertAnswerIfAbsent).toHaveBeenCalledTimes(1);
+        } else {
+          await expect(request).rejects.toMatchObject({
+            code: 'ANSWER_LOCKED',
+          });
+          expect(insertAnswerIfAbsent).not.toHaveBeenCalled();
+          expect(events.emit).not.toHaveBeenCalled();
+        }
+      },
+    );
+
     it('ghi lần đầu trả ACCEPTED, 100 điểm nếu đúng (RB-17)', async () => {
       const { service, repo, events } = await setup();
       const person = {
@@ -1743,4 +1804,49 @@ describe('LiveService', () => {
       ).toBeNull();
     });
   });
+});
+
+describe('LivePrismaRepository: khóa đáp án', () => {
+  it.each([
+    { status: 'RUNNING', index: 1, elapsed: 0 },
+    { status: 'ENDED', index: 0, elapsed: 0 },
+    { status: 'RUNNING', index: 0, elapsed: 30000 },
+    { status: 'RUNNING', index: 0, elapsed: 30001 },
+  ])(
+    'không ghi đáp án mới sau chuyển câu, kết thúc hoặc hết hạn: %p (RB-20, AC-13)',
+    async ({ status, index, elapsed }) => {
+      const tx = {
+        $queryRaw: jest
+          .fn()
+          .mockResolvedValueOnce([
+            {
+              status,
+              advance_mode: 'TEACHER',
+              current_index: index,
+              question_started_at: new Date(NOW.getTime() - elapsed),
+              question_duration: 30,
+            },
+          ])
+          .mockResolvedValueOnce([{ current_index: 0, kicked_at: null }]),
+        liveAnswer: {
+          findUnique: jest.fn().mockResolvedValue(null),
+          create: jest.fn(),
+        },
+      };
+      const repository = new LivePrismaRepository({
+        db: { $transaction: (run: (value: typeof tx) => unknown) => run(tx) },
+      } as unknown as PrismaService);
+      await expect(
+        repository.insertAnswerIfAbsent({
+          participantId: 'participant',
+          questionIndex: 0,
+          choice: 1,
+          correct: true,
+          points: 100,
+          answeredAt: NOW,
+        }),
+      ).rejects.toMatchObject({ code: 'ANSWER_LOCKED' });
+      expect(tx.liveAnswer.create).not.toHaveBeenCalled();
+    },
+  );
 });

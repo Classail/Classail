@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ParticipantStateView } from '@aquora/contracts';
 import { useNavigate, useParams } from '@/lib/router';
 import { GuestShell } from '../../shells';
@@ -8,6 +8,7 @@ import {
   Avatar,
   AvatarFace,
   Button,
+  Choice,
   Dialog,
   StatusBadge,
   toast,
@@ -30,6 +31,10 @@ export default function RealRoom() {
   const [token, setToken] = useState<string | null>(null);
   const [room, setRoom] = useState<{ pin: string; title: string } | null>(null);
   const [ready, setReady] = useState(false);
+  const busyRef = useRef(false);
+  const mutationVersion = useRef(0);
+  const latestServerTime = useRef(0);
+  const expiredDeadline = useRef('');
 
   useEffect(() => {
     setToken(getParticipantToken(sid));
@@ -38,11 +43,22 @@ export default function RealRoom() {
   }, [sid]);
 
   const refresh = useCallback(async () => {
+    const version = mutationVersion.current;
     const current = getParticipantToken(sid);
     if (!current)
       throw new Error('Không tìm thấy vé vào phòng trên trình duyệt này.');
+    const sentAt = performance.now();
     const next = await liveApi.me(sid, current);
-    setClockOffset(Date.parse(next.serverTime) - Date.now());
+    const receivedAt = performance.now();
+    const serverTime = Date.parse(next.serverTime);
+    if (
+      version !== mutationVersion.current ||
+      serverTime < latestServerTime.current
+    )
+      return;
+    latestServerTime.current = serverTime;
+    setNow(receivedAt);
+    setClockOffset(serverTime - (sentAt + receivedAt) / 2);
     setState(next);
     setError('');
   }, [sid]);
@@ -58,15 +74,50 @@ export default function RealRoom() {
         ),
       2000,
     );
-    const clock = setInterval(() => setNow(Date.now()), 500);
+    const clock = setInterval(() => setNow(performance.now()), 250);
     return () => {
       clearInterval(poll);
       clearInterval(clock);
     };
   }, [refresh]);
 
+  useEffect(() => {
+    const deadline = state?.questionEndsAt;
+    if (
+      !deadline ||
+      expiredDeadline.current === deadline ||
+      state?.kicked ||
+      state?.status !== 'RUNNING'
+    )
+      return;
+    const delay =
+      Math.max(0, Date.parse(deadline) - performance.now() - clockOffset) + 300;
+    const timer = setTimeout(() => {
+      expiredDeadline.current = deadline;
+      void refresh().catch(() =>
+        setError('Không tải được trạng thái sau khi hết giờ. Đang thử lại…'),
+      );
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [
+    state?.questionEndsAt,
+    state?.kicked,
+    state?.status,
+    clockOffset,
+    refresh,
+  ]);
+
   const saveAvatar = async () => {
-    if (!token || !draft || busy) return;
+    if (
+      !token ||
+      !draft ||
+      busyRef.current ||
+      state?.kicked ||
+      state?.status !== 'WAITING'
+    )
+      return;
+    busyRef.current = true;
+    mutationVersion.current++;
     setBusy(true);
     try {
       const next = await liveApi.avatar(sid, token, { avatar: draft });
@@ -79,21 +130,50 @@ export default function RealRoom() {
         'danger',
       );
     } finally {
+      mutationVersion.current++;
+      busyRef.current = false;
       setBusy(false);
     }
   };
   const answer = async (choice: number) => {
-    if (!token || !state?.question || busy) return;
+    if (
+      !token ||
+      !state?.question ||
+      busyRef.current ||
+      error ||
+      state.kicked ||
+      state.status !== 'RUNNING' ||
+      state.myChoice !== null ||
+      !state.questionEndsAt ||
+      performance.now() + clockOffset >= Date.parse(state.questionEndsAt)
+    )
+      return;
+    const index = state.question.index;
+    busyRef.current = true;
+    mutationVersion.current++;
     setBusy(true);
     try {
-      await liveApi.answer(sid, token, state.question.index, choice);
-      await refresh();
+      const result = await liveApi.answer(sid, token, index, choice);
+      mutationVersion.current++;
+      setState((current) =>
+        current?.question?.index === index
+          ? {
+              ...current,
+              myChoice: result.choice,
+              participant: { ...current.participant, answeredCurrent: true },
+            }
+          : current,
+      );
+      await refresh().catch(() =>
+        setError('Đáp án đã được nhận. Đang tải lại trạng thái…'),
+      );
     } catch (e) {
       toast(
         e instanceof Error ? e.message : 'Không gửi được câu trả lời.',
         'danger',
       );
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -117,7 +197,15 @@ export default function RealRoom() {
     return (
       <GuestShell title={room?.title ?? 'Phòng live'}>
         <p role="alert">{error}</p>
-        <Button onClick={() => void refresh()}>Thử lại</Button>
+        <Button
+          onClick={() =>
+            void refresh().catch(() =>
+              setError('Không tải được phòng. Hãy thử lại.'),
+            )
+          }
+        >
+          Thử lại
+        </Button>
       </GuestShell>
     );
   if (!state)
@@ -135,7 +223,11 @@ export default function RealRoom() {
         ),
       )
     : 0;
-  const locked = state.participant.answeredCurrent || seconds === 0;
+  const locked =
+    state.participant.answeredCurrent ||
+    state.myChoice !== null ||
+    seconds === 0 ||
+    !!error;
 
   return (
     <GuestShell
@@ -216,23 +308,38 @@ export default function RealRoom() {
             </h1>
             {state.question ? (
               <>
-                <p>Còn {seconds} giây</p>
+                <p role="timer">
+                  {seconds > 0
+                    ? `Còn ${seconds} giây`
+                    : 'Hết giờ, đã khóa nhận đáp án'}
+                </p>
                 <h2>{state.question.text}</h2>
-                <div style={{ display: 'grid', gap: 12, width: '100%' }}>
+                <div style={{ display: 'grid', gap: 20, width: '100%' }}>
                   {state.question.options.map((option, i) => (
-                    <Button
+                    <Choice
                       key={i}
-                      full
-                      variant={state.myChoice === i ? 'success' : 'secondary'}
+                      letter={(['a', 'b', 'c', 'd'] as const)[i]}
+                      state={
+                        state.myChoice === i
+                          ? 'locked-selected'
+                          : locked
+                            ? 'locked'
+                            : 'default'
+                      }
                       disabled={locked || busy}
                       onClick={() => void answer(i)}
                     >
-                      {String.fromCharCode(65 + i)}. {option}
-                    </Button>
+                      {option}
+                    </Choice>
                   ))}
                 </div>
                 {state.participant.answeredCurrent && (
                   <p>Đã ghi nhận đáp án. Đang chờ câu tiếp theo…</p>
+                )}
+                {!state.participant.answeredCurrent && seconds === 0 && (
+                  <p role="status">
+                    Bạn chưa trả lời câu này. Chờ giáo viên chuyển câu.
+                  </p>
                 )}
               </>
             ) : (

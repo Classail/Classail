@@ -110,6 +110,48 @@ Authorization: Bearer {{hostToken}}
 POST {{baseUrl}}/live-sessions/{{sessionId}}/start
 Authorization: Bearer {{hostToken}}
 
+### SCRUM-43: tạo phòng riêng để kiểm tra timer
+# @name createTimerCheck
+POST {{baseUrl}}/live-sessions
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{
+  "quizId": "{{quizId}}",
+  "kind": "OPEN",
+  "advanceMode": "TEACHER",
+  "questionDuration": 30
+}
+
+### Vào sảnh với tên được trim (RB-40)
+# @name joinTimerCheck
+POST {{baseUrl}}/live-sessions/{{createTimerCheck.response.body.$.id}}/participants
+Content-Type: application/json
+
+{ "name": "  Minh Anh  " }
+
+### Bắt đầu phiên timer
+POST {{baseUrl}}/live-sessions/{{createTimerCheck.response.body.$.id}}/start
+Authorization: Bearer {{hostToken}}
+
+### SCRUM-43: lấy mốc questionEndsAt/serverTime; gọi lại không đặt lại timer
+GET {{baseUrl}}/live-sessions/{{createTimerCheck.response.body.$.id}}/participants/me
+X-Participant-Token: {{joinTimerCheck.response.body.$.participantToken}}
+
+### Đợi qua questionEndsAt rồi gửi lần đầu: mong đợi 409 ANSWER_LOCKED (AC-13)
+# Không chạy request trả lời này trước hạn nếu muốn kiểm tra đáp án mới sau hạn.
+# Sau hết giờ GET me vẫn ở câu 0 trong chế độ TEACHER, không tự chuyển câu.
+PUT {{baseUrl}}/live-sessions/{{createTimerCheck.response.body.$.id}}/participants/me/answers/0
+X-Participant-Token: {{joinTimerCheck.response.body.$.participantToken}}
+Content-Type: application/json
+
+{ "choice": 1 }
+
+### Kết thúc phiên kiểm tra sảnh/timer sau khi thử xong
+POST {{baseUrl}}/live-sessions/{{createTimerCheck.response.body.$.id}}/end
+Authorization: Bearer {{hostToken}}
+
+
 ### Khách trả lời câu 0; gửi lặp trả DUPLICATE, sau mốc hết giờ trả 409 ANSWER_LOCKED (RB-09, RB-26)
 PUT {{baseUrl}}/live-sessions/{{sessionId}}/participants/me/answers/0
 X-Participant-Token: {{participantToken}}
