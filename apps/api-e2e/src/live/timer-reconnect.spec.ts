@@ -128,16 +128,21 @@ describeDb('Timer và kết nối lại (SCRUM-55)', () => {
   describe('Bấm chuyển câu lặp không bỏ câu (AC-03)', () => {
     const url = `/live-sessions/${LIVE.running.id}/next-question`;
 
+    // fromIndex khác câu đang mở (bấm lặp, gửi lại) trả trạng thái hiện tại, không chuyển
+    // (JSDoc LiveService.nextQuestion, AC-03); không phải lỗi 409.
     it('chỉ chuyển khi fromIndex khớp câu đang mở', async () => {
       const wrong = await as('ha').post(url, { fromIndex: 1 });
-      if (!expectStatus(wrong, [409], 'Hà chuyển câu với fromIndex sai'))
+      if (!expectStatus(wrong, [200], 'Hà chuyển câu với fromIndex sai'))
         return;
+      expect(wrong.data.currentIndex).toBe(0);
 
       const ok = await as('ha').post(url, { fromIndex: 0 });
       if (!expectStatus(ok, [200], 'Hà chuyển từ câu 0')) return;
+      expect(ok.data.currentIndex).toBe(1);
 
       const repeat = await as('ha').post(url, { fromIndex: 0 });
-      expectStatus(repeat, [409], 'Hà bấm chuyển lặp từ câu 0');
+      if (expectStatus(repeat, [200], 'Hà bấm chuyển lặp từ câu 0'))
+        expect(repeat.data.currentIndex).toBe(1);
 
       expect(
         await count(`live_sessions where id = $1 and current_index = 1`, [
