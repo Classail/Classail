@@ -13,6 +13,7 @@ import type {
   ClassSummary,
   Paginated,
   UpdateParticipantRequest,
+  LiveAnswerResponse,
 } from '@aquora/contracts';
 
 const apiUrl =
@@ -147,7 +148,7 @@ export const liveApi = {
       token,
     ),
   answer: (id: string, token: string, index: number, choice: number) =>
-    request<void>(
+    request<LiveAnswerResponse>(
       `/live-sessions/${id}/participants/me/answers/${index}`,
       { method: 'PUT', body: JSON.stringify({ choice }) },
       token,
