@@ -242,6 +242,9 @@ describe('OrganizationsService', () => {
         }),
       );
       expect(res.id).toBe(ORG_ID);
+      expect(res.plan).toBe('enterprise');
+      expect(res.maxMembers).toBe(200);
+      expect(res.memberCount).toBe(1);
     });
 
     it('chặn tài khoản đã soạn quiz, dạy hoặc học (ACCOUNT_IN_USE, RB-44)', async () => {
