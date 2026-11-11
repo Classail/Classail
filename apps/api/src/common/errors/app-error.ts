@@ -60,6 +60,7 @@ export const ERROR_HTTP_STATUS: Record<ErrorCode, HttpStatus> = {
   PARTICIPANT_NOT_FOUND: HttpStatus.NOT_FOUND,
   PARTICIPANT_KICKED: HttpStatus.FORBIDDEN,
   NAME_INVALID: HttpStatus.BAD_REQUEST,
+  AVATAR_INVALID: HttpStatus.BAD_REQUEST,
   ANSWER_LOCKED: HttpStatus.CONFLICT,
 };
 

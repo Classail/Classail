@@ -1,5 +1,7 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { POINTS_PER_CORRECT } from '@aquora/contracts';
 import type {
   CreateLiveResponse,
   JoinLiveResponse,
@@ -7,14 +9,19 @@ import type {
   LiveHostView,
   LiveRoomLookup,
   LiveSessionStatus,
+  AvatarInput,
   ParticipantStateView,
   ParticipantView,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
-import { hashToken } from '../../common/auth/participant-token.decorator';
+import {
+  hashToken,
+  newToken,
+} from '../../common/auth/participant-token.decorator';
 import { AppError } from '../../common/errors/app-error';
 import { EVENTS, type LiveChangedEvent } from '../../common/events';
 import type { Transitions } from '../../common/state-machine';
+import { assertTransition } from '../../common/state-machine';
 import type {
   LiveAdvanceMode,
   LiveParticipant,
@@ -30,6 +37,13 @@ import type {
   UpdateParticipantDto,
 } from './live.dto';
 import { LivePolicy } from './live.policy';
+import {
+  readSnapshot,
+  toLiveHostView,
+  toParticipantState,
+  toParticipantView,
+  toRoomLookup,
+} from './live.mapper';
 import {
   LIVE_REPOSITORY,
   type LiveRepository,
@@ -103,15 +117,24 @@ export interface AdvanceStrategy {
  * Hết giờ thì khoá nhận nhưng không tự chuyển (RB-26); giáo viên chuyển sớm thì câu cũ khoá ngay (RB-27).
  */
 export const teacherAdvance: AdvanceStrategy = {
-  currentQuestion(session, participant, now) {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): phiên ${session.id} RUNNING thì trả câu ${session.currentIndex} của ${participant.id}, startedAt = questionStartedAt, endsAt = startedAt + ${session.questionDuration} giây (lúc ${now.toISOString()})`,
-    );
+  currentQuestion(session, participant) {
+    if (
+      session.status !== 'RUNNING' ||
+      session.currentIndex === null ||
+      !session.questionStartedAt ||
+      participant.kickedAt
+    )
+      return null;
+    const startedAt = session.questionStartedAt;
+    return {
+      index: session.currentIndex,
+      startedAt,
+      endsAt: new Date(startedAt.getTime() + session.questionDuration * 1000),
+    };
   },
   isLocked(session, participant, questionIndex, now) {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): câu ${questionIndex} khoá với ${participant.id} khi khác currentIndex ${session.currentIndex} hoặc ${now.toISOString()} >= endsAt`,
-    );
+    const current = this.currentQuestion(session, participant, now);
+    return !current || current.index !== questionIndex || now >= current.endsAt;
   },
   // Mẫu đã làm: chế độ giáo viên không làm gì thêm sau khi nhận đáp án.
   afterAnswer: () => ({ kind: 'STAY' }),
@@ -125,19 +148,45 @@ export const teacherAdvance: AdvanceStrategy = {
  */
 export const autoAdvance: AdvanceStrategy = {
   currentQuestion(session, participant, now) {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): tính câu hiện tại của ${participant.id} (lưu câu ${participant.currentIndex} từ ${participant.questionStartedAt?.toISOString() ?? 'null'}, mỗi câu ${session.questionDuration} giây) tại ${now.toISOString()}`,
+    if (
+      session.status !== 'RUNNING' ||
+      participant.kickedAt ||
+      participant.finishedAt ||
+      !participant.questionStartedAt
+    )
+      return null;
+    const duration = session.questionDuration * 1000;
+    const elapsed = Math.max(
+      0,
+      Math.floor(
+        (now.getTime() - participant.questionStartedAt.getTime()) / duration,
+      ),
     );
+    const index = participant.currentIndex + elapsed;
+    if (index >= readSnapshot(session).length) return null;
+    const startedAt = new Date(
+      participant.questionStartedAt.getTime() + elapsed * duration,
+    );
+    return {
+      index,
+      startedAt,
+      endsAt: new Date(startedAt.getTime() + duration),
+    };
   },
   isLocked(session, participant, questionIndex, now) {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): câu ${questionIndex} khoá với ${participant.id} nếu khác câu hiện tại của autoAdvance.currentQuestion (phiên ${session.id}, lúc ${now.toISOString()}); câu đã qua bị chặn (RB-38)`,
-    );
+    const current = this.currentQuestion(session, participant, now);
+    return !current || current.index !== questionIndex || now >= current.endsAt;
   },
   afterAnswer(session, participant, questionIndex, now) {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): ADVANCE ${participant.id} sang câu ${questionIndex + 1}, questionStartedAt ${now.toISOString()}; hết câu của phiên ${session.id} thì questionStartedAt null, finishedAt ${now.toISOString()}`,
-    );
+    const finished = questionIndex + 1 >= readSnapshot(session).length;
+    return {
+      kind: 'ADVANCE',
+      progress: {
+        currentIndex: questionIndex + 1,
+        questionStartedAt: finished ? null : now,
+        finishedAt: finished ? now : null,
+      },
+    };
   },
 };
 
@@ -153,9 +202,7 @@ export const ADVANCE_STRATEGIES: Readonly<
 
 /** PIN 6 chữ số ngẫu nhiên, 100000 đến 999999 (RB-06). Service gọi lặp tới khi repo.isPinInUse trả false. */
 export function newPin(): string {
-  throw new NotImplementedException(
-    'TODO(SCRUM-94): sinh chuỗi 6 chữ số bằng randomInt(100000, 1000000) của node:crypto',
-  );
+  return String(randomInt(100000, 1000000));
 }
 
 /**
@@ -163,9 +210,62 @@ export function newPin(): string {
  * `name` đã trim. Giống uniqueName ở apps/web/src/mock/live.ts.
  */
 export function uniqueName(existing: readonly string[], name: string): string {
-  throw new NotImplementedException(
-    `TODO(SCRUM-94): trả "${name}" nếu chưa có trong ${existing.length} tên, không thì "${name} (n)" với n nhỏ nhất từ 2`,
-  );
+  if (!existing.includes(name)) return name;
+  for (let n = 2; ; n++) {
+    const candidate = `${name} (${n})`;
+    if (!existing.includes(candidate)) return candidate;
+  }
+}
+
+/** Danh mục nhân vật cố định, đồng nhất với Character.tsx (RB-35). */
+const AVATAR_ANIMALS = [
+  { id: 'cat', label: 'Mèo' },
+  { id: 'bear', label: 'Gấu' },
+  { id: 'fox', label: 'Cáo' },
+  { id: 'penguin', label: 'Cánh cụt' },
+  { id: 'slime', label: 'Slime' },
+] as const;
+const AVATAR_SKINS = AVATAR_ANIMALS.map((item) => item.id);
+
+const AVATAR_CATALOG = {
+  animals: AVATAR_ANIMALS.map(({ id, label }) => ({ id, label })),
+  colors: [
+    { hex: '#FF9A3D', label: 'Cam' },
+    { hex: '#FF8FB1', label: 'Hồng' },
+    { hex: '#5EE6C0', label: 'Bạc hà' },
+    { hex: '#B58CFF', label: 'Tím' },
+    { hex: '#4DD0F5', label: 'Xanh trời' },
+    { hex: '#FFE14D', label: 'Chanh' },
+  ],
+  accessories: [
+    { id: 'none', label: 'Không' },
+    { id: 'wizard', label: 'Nón phù thủy' },
+    { id: 'shades', label: 'Kính râm' },
+    { id: 'crown', label: 'Vương miện' },
+    { id: 'headset', label: 'Tai nghe' },
+    { id: 'bow', label: 'Nơ hồng' },
+  ],
+};
+const AVATAR_COLORS = AVATAR_CATALOG.colors.map((item) => item.hex);
+const AVATAR_ACCESSORIES = AVATAR_CATALOG.accessories.map((item) => item.id);
+
+/** Không tin giá trị nhân vật từ máy khách; thiếu lựa chọn thì máy chủ chọn ngẫu nhiên. */
+export function resolveAvatar(avatar?: AvatarInput): AvatarInput {
+  if (!avatar)
+    return {
+      skin: AVATAR_SKINS[randomInt(AVATAR_SKINS.length)],
+      color: AVATAR_COLORS[randomInt(AVATAR_COLORS.length)],
+      accessory: AVATAR_ACCESSORIES[randomInt(AVATAR_ACCESSORIES.length)],
+    };
+  if (
+    !AVATAR_SKINS.includes(avatar.skin as (typeof AVATAR_SKINS)[number]) ||
+    !AVATAR_COLORS.includes(avatar.color as (typeof AVATAR_COLORS)[number]) ||
+    !AVATAR_ACCESSORIES.includes(
+      avatar.accessory as (typeof AVATAR_ACCESSORIES)[number],
+    )
+  )
+    throw new AppError('AVATAR_INVALID', 'Nhân vật không thuộc danh mục.');
+  return avatar;
 }
 
 /**
@@ -212,8 +312,60 @@ export class LiveService {
     user: AuthUser,
     dto: CreateLiveDto,
   ): Promise<CreateLiveResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): tạo phiên ${dto.kind}/${dto.advanceMode} từ quiz ${dto.quizId} (lớp ${dto.classId ?? 'không'}, ${dto.questionDuration} giây) cho ${user.id}`,
+    const quiz = await this.repo.findQuizForSnapshot(dto.quizId);
+    if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
+    this.policy.assertQuizOwner(user, quiz);
+    if (quiz.status !== 'PUBLISHED' || quiz.revisionOfId)
+      throw new AppError(
+        'QUIZ_NOT_PUBLISHED',
+        'Chỉ mở live từ quiz đã xuất bản.',
+      );
+    let classId: string | null = null;
+    if (dto.kind === 'CLASS') {
+      if (!dto.classId) throw new AppError('CLASS_NOT_FOUND', 'Chưa chọn lớp.');
+      const classroom = await this.repo.findClass(dto.classId);
+      if (!classroom)
+        throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
+      if (classroom.archivedAt)
+        throw new AppError('CLASS_ARCHIVED', 'Lớp đã được lưu trữ.');
+      this.policy.assertCanCreateForClass(user, classroom);
+      classId = classroom.id;
+    } else this.policy.assertCanCreateOpen(user);
+    const questions = quiz.questions.map((q) => ({
+      text: q.text,
+      options: q.options as [string, string, string, string],
+      correctIndex: q.correctIndex,
+    }));
+    if (!questions.length || questions.some((q) => q.correctIndex === null))
+      throw new AppError('QUIZ_INVALID', 'Quiz chưa có câu hỏi hợp lệ.');
+    const snapshot = questions.map((q) => ({
+      ...q,
+      correctIndex: q.correctIndex as number,
+    }));
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const pin = newPin();
+      if (await this.repo.isPinInUse(pin)) continue;
+      try {
+        const session = await this.repo.createSession({
+          title: quiz.title,
+          ownerId: user.id,
+          quizId: quiz.id,
+          classId,
+          kind: dto.kind,
+          advanceMode: dto.advanceMode ?? 'TEACHER',
+          questionDuration: dto.questionDuration ?? 30,
+          pin,
+          questions: snapshot,
+        });
+        return { id: session.id, pin };
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== 'PIN_IN_USE')
+          throw error;
+      }
+    }
+    throw new AppError(
+      'INTERNAL_ERROR',
+      'Không tạo được PIN phòng. Vui lòng thử lại.',
     );
   }
 
@@ -229,9 +381,32 @@ export class LiveService {
    * - serverTime = clock.now() (NFR-09). Dựng bằng toLiveHostView.
    */
   async getHostView(user: AuthUser, sessionId: string): Promise<LiveHostView> {
-    const session = await this.findHostedSession(user, sessionId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): dựng màn host cho phiên ${session.id} (${session.status}, ${session.advanceMode}) lúc ${this.clock.now().toISOString()}`,
+    let session = await this.findHostedSession(user, sessionId);
+    if (session.advanceMode === 'AUTO') session = await this.syncAuto(session);
+    const now = this.clock.now();
+    const participants = await this.repo.countActiveParticipants(session.id);
+    const answeredCount =
+      session.advanceMode === 'AUTO'
+        ? participants - (await this.repo.countUnfinished(session.id))
+        : session.currentIndex === null
+          ? 0
+          : await this.repo.countAnswers(session.id, session.currentIndex);
+    const endsAt =
+      session.advanceMode === 'TEACHER' && session.questionStartedAt
+        ? new Date(
+            session.questionStartedAt.getTime() +
+              session.questionDuration * 1000,
+          )
+        : null;
+    return toLiveHostView(
+      session,
+      {
+        participantCount: participants,
+        answeredCount,
+        questionEndsAt: endsAt,
+        revealAnswer: session.status === 'ENDED' || (!!endsAt && now >= endsAt),
+      },
+      now,
     );
   }
 
@@ -246,10 +421,10 @@ export class LiveService {
     sessionId: string,
     dto: UpdateLiveDto,
   ): Promise<LiveHostView> {
-    const session = await this.findHostedSession(user, sessionId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): đặt hideAvatars = ${dto.hideAvatars} cho phiên ${session.id}`,
-    );
+    await this.findHostedSession(user, sessionId);
+    await this.repo.setHideAvatars(sessionId, dto.hideAvatars);
+    this.emitChanged(sessionId, 'session.updated');
+    return this.getHostView(user, sessionId);
   }
 
   /**
@@ -264,9 +439,31 @@ export class LiveService {
    */
   async start(user: AuthUser, sessionId: string): Promise<LiveHostView> {
     const session = await this.findHostedSession(user, sessionId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): bắt đầu phiên ${session.id} (${session.status}) lúc ${this.clock.now().toISOString()}`,
+    if (session.status === 'ENDED')
+      throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
+    assertTransition(
+      LIVE_TRANSITIONS,
+      session.status,
+      'RUNNING',
+      'LIVE_ALREADY_STARTED',
     );
+    if ((await this.repo.countActiveParticipants(sessionId)) === 0)
+      throw new AppError(
+        'LIVE_NO_PARTICIPANTS',
+        'Cần ít nhất một người tham gia.',
+      );
+    if (
+      !(await this.repo.startSession(
+        sessionId,
+        session.advanceMode,
+        this.clock.now(),
+      ))
+    )
+      throw new AppError('LIVE_ALREADY_STARTED', 'Phiên đã bắt đầu.');
+    this.emitChanged(sessionId, 'session.started');
+    if (session.advanceMode === 'TEACHER')
+      this.emitChanged(sessionId, 'question.opened');
+    return this.getHostView(user, sessionId);
   }
 
   /**
@@ -287,9 +484,30 @@ export class LiveService {
     dto: NextQuestionDto,
   ): Promise<LiveHostView> {
     const session = await this.findHostedSession(user, sessionId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): mở câu sau câu ${dto.fromIndex} (đang mở ${session.currentIndex}) của phiên ${session.id} lúc ${this.clock.now().toISOString()}`,
-    );
+    if (session.advanceMode !== 'TEACHER')
+      throw new AppError(
+        'LIVE_MODE_MISMATCH',
+        'Chế độ tự động không chuyển câu thủ công.',
+      );
+    if (session.status === 'WAITING')
+      throw new AppError('LIVE_NOT_RUNNING', 'Phiên chưa bắt đầu.');
+    if (session.status === 'ENDED')
+      throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
+    if (dto.fromIndex !== session.currentIndex)
+      return this.getHostView(user, sessionId);
+    if (session.currentIndex === null)
+      throw new AppError('LIVE_NOT_RUNNING', 'Chưa mở câu hỏi.');
+    if (session.currentIndex + 1 >= readSnapshot(session).length)
+      return this.end(user, sessionId);
+    if (
+      await this.repo.openNextQuestion(
+        sessionId,
+        dto.fromIndex,
+        this.clock.now(),
+      )
+    )
+      this.emitChanged(sessionId, 'question.opened');
+    return this.getHostView(user, sessionId);
   }
 
   /**
@@ -302,10 +520,18 @@ export class LiveService {
    * - endedAt = clock.now(); emitChanged 'session.ended'. Bảng xếp hạng và báo cáo thuộc mô-đun reports.
    */
   async end(user: AuthUser, sessionId: string): Promise<LiveHostView> {
-    const session = await this.findHostedSession(user, sessionId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): kết thúc phiên ${session.id} (${session.status}) lúc ${this.clock.now().toISOString()}`,
-    );
+    let session = await this.findHostedSession(user, sessionId);
+    if (session.advanceMode === 'AUTO') session = await this.syncAuto(session);
+    if (session.status === 'ENDED') return this.getHostView(user, sessionId);
+    assertTransition(LIVE_TRANSITIONS, session.status, 'ENDED', 'LIVE_ENDED');
+    const early =
+      session.advanceMode === 'AUTO'
+        ? (await this.repo.countUnfinished(sessionId)) > 0
+        : session.currentIndex === null ||
+          session.currentIndex + 1 < readSnapshot(session).length;
+    if (await this.repo.endSession(sessionId, early, this.clock.now()))
+      this.emitChanged(sessionId, 'session.ended');
+    return this.getHostView(user, sessionId);
   }
 
   /**
@@ -319,9 +545,20 @@ export class LiveService {
     sessionId: string,
   ): Promise<ParticipantView[]> {
     const session = await this.findHostedSession(user, sessionId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): liệt kê người tham gia phiên ${session.id} (${session.advanceMode})`,
-    );
+    if (session.advanceMode === 'AUTO') await this.syncAuto(session);
+    const current = await this.repo.listActiveParticipants(sessionId);
+    const now = this.clock.now();
+    return current.map((person) => {
+      const question = ADVANCE_STRATEGIES[session.advanceMode].currentQuestion(
+        session,
+        person,
+        now,
+      );
+      return toParticipantView(person, {
+        currentIndex: question?.index ?? person.currentIndex,
+        finished: !!person.finishedAt,
+      });
+    });
   }
 
   /**
@@ -339,9 +576,24 @@ export class LiveService {
     participantId: string,
   ): Promise<void> {
     const session = await this.findHostedSession(user, sessionId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): loại ${participantId} khỏi phiên ${session.id} (${session.status}) lúc ${this.clock.now().toISOString()}`,
-    );
+    this.assertWaiting(session.status);
+    const person = await this.repo.findParticipant(sessionId, participantId);
+    if (!person)
+      throw new AppError(
+        'PARTICIPANT_NOT_FOUND',
+        'Không tìm thấy người tham gia.',
+      );
+    if (person.kickedAt) return;
+    try {
+      await this.repo.kickParticipant(participantId, this.clock.now());
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'LIVE_KICK_CLOSED')
+        throw error;
+      const current = await this.repo.findSessionById(sessionId);
+      this.assertWaiting(current?.status ?? 'ENDED');
+      return;
+    }
+    this.emitChanged(sessionId, 'participant.left', participantId);
   }
 
   // ---------- Người chơi (khách hoặc tài khoản) ----------
@@ -353,7 +605,10 @@ export class LiveService {
    * Dựng bằng toRoomLookup.
    */
   async lookupRoom(pin: string): Promise<LiveRoomLookup> {
-    throw new NotImplementedException(`TODO(SCRUM-94): tìm phòng PIN ${pin}`);
+    const session = await this.repo.findSessionByPin(pin);
+    if (!session)
+      throw new AppError('ROOM_NOT_FOUND', 'Không tìm thấy phòng với PIN này.');
+    return toRoomLookup(session);
   }
 
   /**
@@ -376,8 +631,77 @@ export class LiveService {
     sessionId: string,
     dto: JoinLiveDto,
   ): Promise<JoinLiveResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): ${user?.id ?? 'khách'} vào phiên ${sessionId} với tên "${dto.name ?? ''}" và nhân vật ${dto.avatar.skin}`,
+    const session = await this.repo.findSessionById(sessionId);
+    if (!session)
+      throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
+    if (session.status === 'ENDED')
+      throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
+    if (session.kind === 'CLASS') {
+      const inRoster =
+        !!user &&
+        !!session.classId &&
+        (await this.repo.isInClassRoster(session.classId, user.id));
+      this.policy.assertCanJoinClassLive(user, inRoster);
+      const existing = await this.repo.findParticipantByAccount(
+        sessionId,
+        user.id,
+      );
+      if (existing) {
+        const participantToken = newToken();
+        await this.repo.replaceToken(existing.id, hashToken(participantToken));
+        return {
+          participant: toParticipantView(existing, {
+            currentIndex: existing.currentIndex,
+            finished: !!existing.finishedAt,
+          }),
+          participantToken,
+        };
+      }
+    }
+    this.assertWaiting(session.status);
+    const name = (
+      session.kind === 'CLASS' ? (user?.name ?? '') : (dto.name ?? '')
+    ).trim();
+    if (!name || (session.kind === 'OPEN' && name.length > 16))
+      throw new AppError(
+        'NAME_INVALID',
+        'Tên hiển thị phải có từ 1 đến 16 ký tự.',
+      );
+    const avatar = resolveAvatar(dto.avatar);
+    const participantToken = newToken();
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const candidate = uniqueName(await this.repo.listNames(sessionId), name);
+      try {
+        const participant = await this.repo.addParticipant({
+          sessionId,
+          accountId: user?.id ?? null,
+          name: candidate,
+          avatar,
+          tokenHash: hashToken(participantToken),
+        });
+        this.emitChanged(sessionId, 'participant.joined');
+        return {
+          participant: toParticipantView(participant, {
+            currentIndex: 0,
+            finished: false,
+          }),
+          participantToken,
+        };
+      } catch (error) {
+        if (error instanceof Error && error.message === 'LIVE_JOIN_CLOSED')
+          throw new AppError('LIVE_ALREADY_STARTED', 'Phiên đã bắt đầu.');
+        if (!(
+          error &&
+          typeof error === 'object' &&
+          'code' in error &&
+          error.code === 'P2002'
+        ))
+          throw error;
+      }
+    }
+    throw new AppError(
+      'NAME_INVALID',
+      'Không thể tạo tên riêng cho người tham gia.',
     );
   }
 
@@ -394,9 +718,29 @@ export class LiveService {
     sessionId: string,
     token: string,
   ): Promise<ParticipantStateView> {
-    const me = await this.findMe(sessionId, token);
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): trạng thái của ${me.id} trong phiên ${sessionId} lúc ${this.clock.now().toISOString()}`,
+    let me = await this.findMe(sessionId, token);
+    let session = await this.repo.findSessionById(sessionId);
+    if (!session)
+      throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
+    if (session.advanceMode === 'AUTO') {
+      session = await this.syncAuto(session);
+      me = await this.findMe(sessionId, token);
+    }
+    const now = this.clock.now();
+    const current = ADVANCE_STRATEGIES[session.advanceMode].currentQuestion(
+      session,
+      me,
+      now,
+    );
+    return toParticipantState(
+      session,
+      me,
+      {
+        currentIndex: current?.index ?? me.currentIndex,
+        finished: !!me.finishedAt,
+      },
+      current,
+      now,
     );
   }
 
@@ -415,9 +759,32 @@ export class LiveService {
     dto: UpdateParticipantDto,
   ): Promise<ParticipantStateView> {
     const me = await this.findMe(sessionId, token);
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): đổi nhân vật của ${me.id} trong phiên ${sessionId} thành ${dto.avatar.skin}/${dto.avatar.color}/${dto.avatar.accessory}`,
-    );
+    this.policy.assertNotKicked(me);
+    const session = await this.repo.findSessionById(sessionId);
+    if (!session)
+      throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
+    this.assertWaiting(session.status);
+    let avatar = resolveAvatar(dto.avatar);
+    if (!dto.avatar) {
+      const previous = me.avatar as unknown as AvatarInput;
+      while (
+        avatar.skin === previous.skin &&
+        avatar.color === previous.color &&
+        avatar.accessory === previous.accessory
+      )
+        avatar = resolveAvatar();
+    }
+    try {
+      await this.repo.updateAvatar(me.id, avatar);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'LIVE_AVATAR_CLOSED') {
+        const current = await this.repo.findSessionById(sessionId);
+        this.assertWaiting(current?.status ?? 'ENDED');
+      }
+      throw error;
+    }
+    this.emitChanged(sessionId, 'participant.updated');
+    return this.getMyState(sessionId, token);
   }
 
   /**
@@ -443,13 +810,123 @@ export class LiveService {
     questionIndex: number,
     dto: LiveAnswerDto,
   ): Promise<LiveAnswerResponse> {
-    const me = await this.findMe(sessionId, token);
-    throw new NotImplementedException(
-      `TODO(SCRUM-94): ghi lựa chọn ${dto.choice} cho câu ${questionIndex} của ${me.id} trong phiên ${sessionId} lúc ${this.clock.now().toISOString()}`,
+    let me = await this.findMe(sessionId, token);
+    this.policy.assertNotKicked(me);
+    const duplicate = me.answers.find((a) => a.questionIndex === questionIndex);
+    if (duplicate)
+      return {
+        outcome: 'DUPLICATE',
+        choice: duplicate.choice,
+        answeredAt: duplicate.answeredAt.toISOString(),
+      };
+    let session = await this.repo.findSessionById(sessionId);
+    if (!session)
+      throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
+    if (session.status === 'WAITING')
+      throw new AppError('LIVE_NOT_RUNNING', 'Phiên chưa bắt đầu.');
+    if (session.status === 'ENDED')
+      throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
+    if (session.advanceMode === 'AUTO') {
+      session = await this.syncAuto(session);
+      if (session.status === 'ENDED')
+        throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
+      me = await this.findMe(sessionId, token);
+    }
+    const now = this.clock.now();
+    if (
+      ADVANCE_STRATEGIES[session.advanceMode].isLocked(
+        session,
+        me,
+        questionIndex,
+        now,
+      )
+    )
+      throw new AppError('ANSWER_LOCKED', 'Câu hỏi đã khoá hoặc chưa được mở.');
+    const snapshot = readSnapshot(session)[questionIndex];
+    if (!snapshot || dto.choice < 0 || dto.choice >= snapshot.options.length)
+      throw new AppError('ANSWER_LOCKED', 'Lựa chọn không hợp lệ.');
+    const result = await this.repo.insertAnswerIfAbsent({
+      participantId: me.id,
+      questionIndex,
+      choice: dto.choice,
+      correct: dto.choice === snapshot.correctIndex,
+      points: dto.choice === snapshot.correctIndex ? POINTS_PER_CORRECT : 0,
+      answeredAt: now,
+    });
+    const response: LiveAnswerResponse = {
+      outcome: result.created ? 'ACCEPTED' : 'DUPLICATE',
+      choice: result.answer.choice,
+      answeredAt: result.answer.answeredAt.toISOString(),
+    };
+    if (!result.created) return response;
+    const action = ADVANCE_STRATEGIES[session.advanceMode].afterAnswer(
+      session,
+      me,
+      questionIndex,
+      now,
     );
+    if (action.kind === 'ADVANCE')
+      await this.repo.moveParticipant(me.id, me.currentIndex, action.progress);
+    if (
+      session.advanceMode === 'AUTO' &&
+      (await this.repo.countUnfinished(sessionId)) === 0
+    ) {
+      if (await this.repo.endSession(sessionId, false, now))
+        this.emitChanged(sessionId, 'session.ended');
+    } else this.emitChanged(sessionId, 'answer.received');
+    return response;
   }
 
   // ---------- Hàm dùng chung ----------
+
+  private assertWaiting(status: LiveSessionStatus): void {
+    if (status === 'RUNNING')
+      throw new AppError('LIVE_ALREADY_STARTED', 'Phiên đã bắt đầu.');
+    if (status === 'ENDED')
+      throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
+  }
+
+  /** Bù các câu hết hạn theo đồng hồ máy chủ, không tạo timer nền. */
+  private async syncAuto(
+    session: LiveSessionWithQuiz,
+  ): Promise<LiveSessionWithQuiz> {
+    if (session.advanceMode !== 'AUTO' || session.status !== 'RUNNING')
+      return session;
+    const now = this.clock.now();
+    for (const participant of await this.repo.listActiveParticipants(
+      session.id,
+    )) {
+      if (participant.finishedAt || !participant.questionStartedAt) continue;
+      const current = autoAdvance.currentQuestion(session, participant, now);
+      if (!current) {
+        await this.repo.moveParticipant(
+          participant.id,
+          participant.currentIndex,
+          {
+            currentIndex: readSnapshot(session).length,
+            questionStartedAt: null,
+            finishedAt: now,
+          },
+        );
+      } else if (current.index > participant.currentIndex) {
+        await this.repo.moveParticipant(
+          participant.id,
+          participant.currentIndex,
+          {
+            currentIndex: current.index,
+            questionStartedAt: current.startedAt,
+            finishedAt: null,
+          },
+        );
+      }
+    }
+    if ((await this.repo.countUnfinished(session.id)) === 0) {
+      if (await this.repo.endSession(session.id, false, now))
+        this.emitChanged(session.id, 'session.ended');
+      return (await this.repo.findSessionById(session.id)) ?? session;
+    }
+    return session;
+  }
 
   /** Mẫu đã làm: tìm phiên, không có thì 404 LIVE_NOT_FOUND, không phải chủ phiên thì 403 NOT_OWNER. */
   private async findHostedSession(

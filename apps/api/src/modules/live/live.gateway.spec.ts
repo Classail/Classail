@@ -96,25 +96,7 @@ const guard = {
   }),
 };
 
-// assertParticipantOf và assertNotKicked còn TODO(SCRUM-94) ở live.policy.ts: thay tạm bằng đúng quy tắc trong
-// JSDoc của chúng. Khi SCRUM-94 xong thì xoá hai spyOn này để test chạy với policy thật.
 const policy = new LivePolicy();
-jest.spyOn(policy, 'assertParticipantOf').mockImplementation(((
-  p: FakeParticipant | null,
-  sessionId: string,
-) => {
-  if (!p || p.sessionId !== sessionId)
-    throw new AppError(
-      'PARTICIPANT_NOT_FOUND',
-      'Không tìm thấy người tham gia trong phiên này.',
-    );
-}) as never);
-jest.spyOn(policy, 'assertNotKicked').mockImplementation(((
-  p: FakeParticipant,
-) => {
-  if (p.kickedAt)
-    throw new AppError('PARTICIPANT_KICKED', 'Bạn đã bị mời khỏi phòng.');
-}) as never);
 
 describe('signalRooms: người nhận theo bảng ADR-0003 mục 4', () => {
   const host = liveRooms.host(SESSION);
@@ -330,14 +312,12 @@ describe('LiveGateway (Socket.IO thật)', () => {
       const { message } = await rejected(
         connect({ sessionId: SESSION, participantToken: 'token-kicked' }),
       );
-      expect(message).toBe('Bạn đã bị mời khỏi phòng.');
+      expect(message).toBe('Bạn đã bị loại khỏi phòng.');
     });
 
-    it('repository còn TODO thì báo NOT_IMPLEMENTED thay vì lỗi chung', async () => {
+    it('lỗi chưa triển khai thì báo NOT_IMPLEMENTED thay vì lỗi chung', async () => {
       repo.findParticipantByTokenHash.mockRejectedValueOnce(
-        new NotImplementedException(
-          'TODO(SCRUM-94): findUnique liveParticipant',
-        ),
+        new NotImplementedException('Chức năng chưa được triển khai.'),
       );
       await expect(
         rejected(connect({ sessionId: SESSION, participantToken: 'token-an' })),

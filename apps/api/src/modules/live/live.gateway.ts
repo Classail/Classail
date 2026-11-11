@@ -211,7 +211,7 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection {
       code = e.code;
       message = e.detail ?? e.code;
     } else if (e instanceof NotImplementedException) {
-      // Repository hoặc policy còn TODO(SCRUM-94).
+      // Giữ mã lỗi riêng cho phần chưa triển khai ở mô-đun khác.
       code = 'NOT_IMPLEMENTED';
       message = e.message;
     } else {
