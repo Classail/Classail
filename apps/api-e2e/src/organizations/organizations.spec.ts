@@ -170,9 +170,14 @@ describeDb('Tổ chức và lời mời (SCRUM-66)', () => {
 
   describe('Tài khoản chưa kích hoạt (RB-33)', () => {
     it('liên kết kích hoạt hết hạn không dùng được', async () => {
+      // Xem liên kết hết hạn vẫn trả 200 với expired true để I-02 hiện trạng thái hết hạn
+      // (JSDoc getActivation, ActivationView); chỉ POST kích hoạt mới bị chặn bằng 410.
       const view = await anon().get(`/activations/${EXPIRED_ACTIVATION_TOKEN}`);
-      if (expectStatus(view, [410], 'mở liên kết kích hoạt hết hạn'))
-        expect(view.data.code).toBe('ACTIVATION_EXPIRED');
+      if (expectStatus(view, [200], 'mở liên kết kích hoạt hết hạn')) {
+        expect(view.data.expired).toBe(true);
+        expect(view.data).not.toHaveProperty('token');
+        expect(view.data).not.toHaveProperty('accountId');
+      }
 
       const res = await anon().post(
         `/activations/${EXPIRED_ACTIVATION_TOKEN}`,
