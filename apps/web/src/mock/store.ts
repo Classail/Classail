@@ -4,6 +4,7 @@ import type { AvatarConfig } from '../ui/Character';
 import { avatarFor } from '../ui/Character';
 import { createSeed, rng, type Db } from './seed';
 import { autoState, uniqueName, validName } from './live';
+import { getSupabase } from '@/lib/supabase';
 import type {
   Account,
   Assignment,
@@ -38,6 +39,7 @@ export type ClassJoinResult =
 type Actions = {
   // phiên đăng nhập
   login: (email: string, password: string) => 'ok' | 'invalid';
+  loginFromAuth: (id: string, email: string, name: string) => void;
   logout: () => void;
   register: (name: string, email: string, password: string) => Account;
   switchAccount: (id: Id) => void;
@@ -205,7 +207,39 @@ export const useStore = create<State>()(
         set({ currentId: acc.id, mode: defaultMode(acc) });
         return 'ok';
       },
-      logout: () => set({ currentId: null }),
+      loginFromAuth: (id, email, name) => {
+        const existing = get().accounts.find(
+          (a) => a.email.toLowerCase() === email.toLowerCase(),
+        );
+        if (existing) {
+          set({ currentId: existing.id, mode: defaultMode(existing) });
+          return;
+        }
+        const displayName = name.trim() || email.split('@')[0];
+        const account: Account = {
+          id,
+          name: displayName,
+          email,
+          initials: displayName
+            .split(/\s+/)
+            .map((word) => word[0])
+            .slice(-2)
+            .join('')
+            .toUpperCase(),
+          memberships: [],
+          activeOrgId: null,
+          emailVerified: true,
+        };
+        set((state) => ({
+          accounts: [...state.accounts, account],
+          currentId: id,
+          mode: 'teacher',
+        }));
+      },
+      logout: () => {
+        void getSupabase()?.auth.signOut();
+        set({ currentId: null });
+      },
       register: (name, email) => {
         const acc: Account = {
           id: uid('acc'),
