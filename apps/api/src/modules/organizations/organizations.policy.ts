@@ -1,7 +1,8 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { InviteOutcome, OrgRole } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { requireAdminOf } from '../../common/access/org-access';
+import { AppError } from '../../common/errors/app-error';
 import type { OrgMember } from '../../generated/prisma/client';
 import type { AccountWithUsage } from './organizations.repository';
 
@@ -28,9 +29,8 @@ export class OrganizationsPolicy {
    * INACTIVE, DECLINED).
    */
   isAdminAccount(account: AccountWithUsage): boolean {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): xét ${account.memberships.length} dòng org_members của ${account.id}, chỉ tính JOINED`,
-    );
+    const joined = account.memberships.filter((m) => m.status === 'JOINED');
+    return joined.length > 0 && joined.every((m) => m.role === 'ADMIN');
   }
 
   /**
@@ -39,8 +39,20 @@ export class OrganizationsPolicy {
    * lượt làm, phiên live lớn hơn 0.
    */
   usedAsRegular(account: AccountWithUsage): boolean {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): kiểm tra vai trò JOINED và số hoạt động (${JSON.stringify(account._count)}) của ${account.id}`,
+    const hasRegularRole = account.memberships.some(
+      (m) =>
+        m.status === 'JOINED' && (m.role === 'TEACHER' || m.role === 'LEARNER'),
+    );
+    if (hasRegularRole) return true;
+    const c = account._count;
+    return (
+      c.quizzes > 0 ||
+      c.classesOwned > 0 ||
+      c.classMemberships > 0 ||
+      c.assignmentsOwned > 0 ||
+      c.assignmentsGiven > 0 ||
+      c.attempts > 0 ||
+      c.liveSessions > 0
     );
   }
 
@@ -54,9 +66,16 @@ export class OrganizationsPolicy {
     account: AccountWithUsage,
     role: OrgRole,
   ): InviteConflict | null {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): xét xung đột khi mời ${account.id} làm ${role}`,
-    );
+    if (role === 'ADMIN' && this.usedAsRegular(account)) {
+      return 'BUSY';
+    }
+    if (
+      (role === 'TEACHER' || role === 'LEARNER') &&
+      this.isAdminAccount(account)
+    ) {
+      return 'ADMIN';
+    }
+    return null;
   }
 
   /**
@@ -64,9 +83,12 @@ export class OrganizationsPolicy {
    * dạy hoặc học. Hãy đăng ký tổ chức bằng email khác."). Tài khoản quản trị của tổ chức khác thì được.
    */
   assertCanCreateOrganization(account: AccountWithUsage): void {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): kiểm tra ${account.id} được đăng ký tổ chức`,
-    );
+    if (this.usedAsRegular(account)) {
+      throw new AppError(
+        'ACCOUNT_IN_USE',
+        'Tài khoản này đã dùng để soạn quiz, dạy hoặc học. Hãy đăng ký tổ chức bằng email khác.',
+      );
+    }
   }
 
   /**
@@ -74,9 +96,9 @@ export class OrganizationsPolicy {
    * ("Lời mời này gửi tới tài khoản khác.").
    */
   assertRecipient(user: AuthUser, member: Pick<OrgMember, 'accountId'>): void {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): so ${member.accountId ?? 'null'} với người gọi ${user.id}`,
-    );
+    if (member.accountId !== user.id) {
+      throw new AppError('NOT_OWNER', 'Lời mời này gửi tới tài khoản khác.');
+    }
   }
 
   /**
@@ -85,9 +107,12 @@ export class OrganizationsPolicy {
    * tài khoản phù hợp.").
    */
   assertCanChangeRole(member: Pick<OrgMember, 'role'>, role: OrgRole): void {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): kiểm tra đổi vai trò ${member.role} → ${role}`,
-    );
+    if (member.role === 'ADMIN' || role === 'ADMIN') {
+      throw new AppError(
+        'ROLE_CHANGE_NOT_ALLOWED',
+        'Không đổi vai trò giữa Quản trị và Giảng viên/Người học. Hãy loại khỏi tổ chức rồi mời tài khoản phù hợp.',
+      );
+    }
   }
 
   /**
@@ -98,8 +123,15 @@ export class OrganizationsPolicy {
     member: Pick<OrgMember, 'role' | 'status'>,
     joinedAdminCount: number,
   ): void {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): kiểm tra loại dòng ${member.role} ${member.status} khi tổ chức có ${joinedAdminCount} quản trị viên JOINED`,
-    );
+    if (
+      member.role === 'ADMIN' &&
+      member.status === 'JOINED' &&
+      joinedAdminCount <= 1
+    ) {
+      throw new AppError(
+        'LAST_ADMIN',
+        'Không thể loại quản trị viên cuối cùng của tổ chức.',
+      );
+    }
   }
 }

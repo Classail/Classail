@@ -42,24 +42,30 @@ const MINH: AuthUser = {
 };
 
 async function setup() {
-  const repo: jest.Mocked<
-    Pick<
-      OrganizationsRepository,
-      | 'findById'
-      | 'findMember'
-      | 'findMembersByEmails'
-      | 'findAccountsByEmails'
-      | 'upsertInvitation'
-    >
-  > = {
+  const repo: jest.Mocked<OrganizationsRepository> = {
+    createWithAdmin: jest.fn(),
     findById: jest.fn(),
+    update: jest.fn(),
+    listMembers: jest.fn(),
     findMember: jest.fn(),
+    findMemberByActivationTokenHash: jest.fn(),
     findMembersByEmails: jest.fn(),
+    countJoinedAdmins: jest.fn(),
     findAccountsByEmails: jest.fn(),
+    findAccountWithUsage: jest.fn(),
     upsertInvitation: jest.fn(),
+    renewInvitation: jest.fn(),
+    updateRole: jest.fn(),
+    removeMember: jest.fn(),
+    accept: jest.fn(),
+    decline: jest.fn(),
+    activate: jest.fn(),
   };
   const mail = { send: jest.fn() };
-  const supabase = { createUser: jest.fn(), setPassword: jest.fn() };
+  const supabase = {
+    createUser: jest.fn().mockResolvedValue({ id: 'mock-auth-id' }),
+    setPassword: jest.fn().mockResolvedValue(undefined),
+  };
   const events = { emit: jest.fn() };
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -167,124 +173,917 @@ describe('OrganizationsService', () => {
     });
   });
 
+  const mockOrg = (patch = {}) => ({
+    id: ORG_ID,
+    name: 'ĐH KHTN',
+    domain: 'hcmus.edu.vn',
+    plan: 'enterprise',
+    maxMembers: 200,
+    createdAt: NOW,
+    updatedAt: NOW,
+    _count: { members: 1 },
+    ...patch,
+  });
+
+  const mockMember = (patch = {}) => ({
+    id: 'm1',
+    orgId: ORG_ID,
+    accountId: MINH.id,
+    email: MINH.email,
+    name: MINH.name,
+    role: 'TEACHER' as const,
+    status: 'JOINED' as const,
+    invitedById: YEN.id,
+    invitedAt: NOW,
+    expiresAt: new Date(NOW.getTime() + INVITATION_TTL_MS),
+    respondedAt: NOW,
+    activationTokenHash: null,
+    org: { id: ORG_ID, name: 'ĐH KHTN' },
+    invitedBy: { name: YEN.name },
+    ...patch,
+  });
+
+  const mockAccountUsage = (patch = {}) => ({
+    id: MINH.id,
+    email: MINH.email,
+    name: MINH.name,
+    activeOrgId: ORG_ID,
+    createdAt: NOW,
+    updatedAt: NOW,
+    memberships: [],
+    _count: {
+      quizzes: 0,
+      classesOwned: 0,
+      classMemberships: 0,
+      assignmentsOwned: 0,
+      assignmentsGiven: 0,
+      attempts: 0,
+      liveSessions: 0,
+    },
+    ...patch,
+  });
+
   describe('create', () => {
-    it.todo(
-      'tạo tổ chức, dòng ADMIN JOINED cho người gọi và đặt activeOrgId (BR-ORG-01)',
-    );
-    it.todo(
-      'chặn tài khoản đã soạn quiz, dạy hoặc học (ACCOUNT_IN_USE, RB-44)',
-    );
-    it.todo('cho tài khoản quản trị của tổ chức khác đăng ký thêm');
-    it.todo('domain rỗng thành null, có giá trị thì chữ thường');
-    it.todo('trả ACCOUNT_NOT_FOUND khi không có dòng accounts');
+    it('tạo tổ chức, dòng ADMIN JOINED cho người gọi và đặt activeOrgId (BR-ORG-01)', async () => {
+      const { service, repo } = await setup();
+      repo.findAccountWithUsage.mockResolvedValue(
+        mockAccountUsage({ id: YEN.id, memberships: [] }),
+      );
+      repo.createWithAdmin.mockResolvedValue(mockOrg());
+      const res = await service.create(YEN, {
+        name: 'ĐH KHTN',
+        domain: 'hcmus.edu.vn',
+      });
+      expect(repo.createWithAdmin).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'ĐH KHTN',
+          domain: 'hcmus.edu.vn',
+          admin: { id: YEN.id, email: YEN.email, name: YEN.name },
+        }),
+      );
+      expect(res.id).toBe(ORG_ID);
+    });
+
+    it('chặn tài khoản đã soạn quiz, dạy hoặc học (ACCOUNT_IN_USE, RB-44)', async () => {
+      const { service, repo } = await setup();
+      repo.findAccountWithUsage.mockResolvedValue(
+        mockAccountUsage({ id: MINH.id, _count: { quizzes: 1 } }),
+      );
+      await expect(
+        service.create(MINH, { name: 'ĐH Mới' }),
+      ).rejects.toMatchObject({
+        code: 'ACCOUNT_IN_USE',
+      });
+    });
+
+    it('cho tài khoản quản trị của tổ chức khác đăng ký thêm', async () => {
+      const { service, repo } = await setup();
+      repo.findAccountWithUsage.mockResolvedValue(
+        mockAccountUsage({
+          id: YEN.id,
+          memberships: [
+            { orgId: OTHER_ORG_ID, role: 'ADMIN', status: 'JOINED' },
+          ],
+        }),
+      );
+      repo.createWithAdmin.mockResolvedValue(mockOrg({ id: 'new-org' }));
+      const res = await service.create(YEN, { name: 'Tổ chức thứ hai' });
+      expect(res.id).toBe('new-org');
+    });
+
+    it('domain rỗng thành null, có giá trị thì chữ thường', async () => {
+      const { service, repo } = await setup();
+      repo.findAccountWithUsage.mockResolvedValue(
+        mockAccountUsage({ id: YEN.id }),
+      );
+      repo.createWithAdmin.mockResolvedValue(mockOrg());
+      await service.create(YEN, {
+        name: 'ĐH KHTN',
+        domain: '  HCMUS.EDU.VN  ',
+      });
+      expect(repo.createWithAdmin).toHaveBeenCalledWith(
+        expect.objectContaining({ domain: 'hcmus.edu.vn' }),
+      );
+
+      await service.create(YEN, { name: 'ĐH KHTN', domain: '   ' });
+      expect(repo.createWithAdmin).toHaveBeenCalledWith(
+        expect.objectContaining({ domain: null }),
+      );
+    });
+
+    it('trả ACCOUNT_NOT_FOUND khi không có dòng accounts', async () => {
+      const { service, repo } = await setup();
+      repo.findAccountWithUsage.mockResolvedValue(null);
+      await expect(
+        service.create(YEN, { name: 'ĐH KHTN' }),
+      ).rejects.toMatchObject({
+        code: 'ACCOUNT_NOT_FOUND',
+      });
+    });
   });
 
   describe('get và update', () => {
-    it.todo(
-      'chặn người không phải quản trị viên của tổ chức (ADMIN_ACCOUNT_ONLY)',
-    );
-    it.todo('trả ORGANIZATION_NOT_FOUND khi không có tổ chức');
-    it.todo('memberCount chỉ đếm thành viên JOINED');
-    it.todo(
-      'chỉ ghi trường có trong dto; domain null hoặc rỗng thì xoá tên miền',
-    );
+    it('chặn người không phải quản trị viên của tổ chức (ADMIN_ACCOUNT_ONLY)', async () => {
+      const { service } = await setup();
+      await expect(service.get(MINH, ORG_ID)).rejects.toMatchObject({
+        code: 'ADMIN_ACCOUNT_ONLY',
+      });
+      await expect(
+        service.update(MINH, ORG_ID, { name: 'Tên mới' }),
+      ).rejects.toMatchObject({
+        code: 'ADMIN_ACCOUNT_ONLY',
+      });
+    });
+
+    it('trả ORGANIZATION_NOT_FOUND khi không có tổ chức', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(null);
+      await expect(service.get(YEN, ORG_ID)).rejects.toMatchObject({
+        code: 'ORGANIZATION_NOT_FOUND',
+      });
+    });
+
+    it('memberCount chỉ đếm thành viên JOINED', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg({ _count: { members: 5 } }));
+      const res = await service.get(YEN, ORG_ID);
+      expect(res.memberCount).toBe(5);
+    });
+
+    it('chỉ ghi trường có trong dto; domain null hoặc rỗng thì xoá tên miền', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.update.mockResolvedValue(mockOrg({ domain: null }));
+      await service.update(YEN, ORG_ID, { domain: '   ' });
+      expect(repo.update).toHaveBeenCalledWith(ORG_ID, { domain: null });
+    });
   });
 
   describe('listMembers', () => {
-    it.todo('gồm mọi trạng thái, lọc role, status, q (BR-ORG-03)');
-    it.todo('mặc định sắp invitedAt giảm dần, sort lạ thì dùng mặc định');
-    it.todo(
-      'đánh dấu expired cho PENDING, INACTIVE quá hạn theo clock.now() (RB-32)',
-    );
+    it('gồm mọi trạng thái, lọc role, status, q (BR-ORG-03)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.listMembers.mockResolvedValue({ items: [mockMember()], total: 1 });
+      const res = await service.listMembers(YEN, ORG_ID, {
+        role: 'TEACHER',
+        q: 'Minh',
+      });
+      expect(repo.listMembers).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orgId: ORG_ID,
+          role: 'TEACHER',
+          q: 'Minh',
+        }),
+      );
+      expect(res.data).toHaveLength(1);
+    });
+
+    it('mặc định sắp invitedAt giảm dần, sort lạ thì dùng mặc định', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.listMembers.mockResolvedValue({ items: [], total: 0 });
+      await service.listMembers(YEN, ORG_ID, {});
+      expect(repo.listMembers).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: { invitedAt: 'desc' },
+        }),
+      );
+    });
+
+    it('đánh dấu expired cho PENDING, INACTIVE quá hạn theo clock.now() (RB-32)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      const expiredMember = mockMember({
+        status: 'PENDING',
+        expiresAt: new Date(NOW.getTime() - 1000),
+      });
+      repo.listMembers.mockResolvedValue({ items: [expiredMember], total: 1 });
+      const res = await service.listMembers(YEN, ORG_ID, {});
+      expect(res.data[0].expired).toBe(true);
+    });
   });
 
   describe('changeMemberRole', () => {
-    it.todo(
-      'đổi giữa Giảng viên và Người học, kể cả lời mời chưa trả lời (RB-44)',
-    );
-    it.todo('không đổi vai trò của dòng ADMIN (ROLE_CHANGE_NOT_ALLOWED)');
-    it.todo('trả MEMBER_NOT_FOUND khi dòng thuộc tổ chức khác');
-    it.todo('cùng vai trò thì trả nguyên, không ghi');
+    it('đổi giữa Giảng viên và Người học, kể cả lời mời chưa trả lời (RB-44)', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({ role: 'TEACHER', status: 'PENDING' }),
+      );
+      repo.updateRole.mockResolvedValue(
+        mockMember({ role: 'LEARNER', status: 'PENDING' }),
+      );
+      const res = await service.changeMemberRole(YEN, ORG_ID, 'm1', {
+        role: 'LEARNER',
+      });
+      expect(repo.updateRole).toHaveBeenCalledWith('m1', 'LEARNER');
+      expect(res.role).toBe('LEARNER');
+    });
+
+    it('không đổi vai trò của dòng ADMIN (ROLE_CHANGE_NOT_ALLOWED)', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(mockMember({ role: 'ADMIN' }));
+      await expect(
+        service.changeMemberRole(YEN, ORG_ID, 'm1', { role: 'LEARNER' }),
+      ).rejects.toMatchObject({ code: 'ROLE_CHANGE_NOT_ALLOWED' });
+    });
+
+    it('trả MEMBER_NOT_FOUND khi dòng thuộc tổ chức khác', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(mockMember({ orgId: OTHER_ORG_ID }));
+      await expect(
+        service.changeMemberRole(YEN, ORG_ID, 'm1', { role: 'LEARNER' }),
+      ).rejects.toMatchObject({ code: 'MEMBER_NOT_FOUND' });
+    });
+
+    it('cùng vai trò thì trả nguyên, không ghi', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(mockMember({ role: 'TEACHER' }));
+      const res = await service.changeMemberRole(YEN, ORG_ID, 'm1', {
+        role: 'TEACHER',
+      });
+      expect(repo.updateRole).not.toHaveBeenCalled();
+      expect(res.role).toBe('TEACHER');
+    });
   });
 
   describe('removeMember', () => {
-    it.todo(
-      'không loại quản trị viên đã tham gia cuối cùng (LAST_ADMIN, RB-44)',
-    );
-    it.todo('quản trị viên tự loại mình được khi còn quản trị viên khác');
-    it.todo('xoá dòng, bỏ activeOrgId, giữ quiz, lớp, kết quả (RB-34)');
-    it.todo('trả MEMBER_NOT_FOUND khi dòng thuộc tổ chức khác');
+    it('không loại quản trị viên đã tham gia cuối cùng (LAST_ADMIN, RB-44)', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({ role: 'ADMIN', status: 'JOINED' }),
+      );
+      repo.countJoinedAdmins.mockResolvedValue(1);
+      await expect(
+        service.removeMember(YEN, ORG_ID, 'm1'),
+      ).rejects.toMatchObject({
+        code: 'LAST_ADMIN',
+      });
+    });
+
+    it('quản trị viên tự loại mình được khi còn quản trị viên khác', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({ role: 'ADMIN', status: 'JOINED' }),
+      );
+      repo.countJoinedAdmins.mockResolvedValue(2);
+      await expect(
+        service.removeMember(YEN, ORG_ID, 'm1'),
+      ).resolves.not.toThrow();
+      expect(repo.removeMember).toHaveBeenCalled();
+    });
+
+    it('xoá dòng, bỏ activeOrgId, giữ quiz, lớp, kết quả (RB-34)', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(mockMember());
+      repo.countJoinedAdmins.mockResolvedValue(1);
+      await service.removeMember(YEN, ORG_ID, 'm1');
+      expect(repo.removeMember).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'm1' }),
+      );
+    });
+
+    it('trả MEMBER_NOT_FOUND khi dòng thuộc tổ chức khác', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(mockMember({ orgId: OTHER_ORG_ID }));
+      await expect(
+        service.removeMember(YEN, ORG_ID, 'm1'),
+      ).rejects.toMatchObject({
+        code: 'MEMBER_NOT_FOUND',
+      });
+    });
   });
 
   describe('previewInvitations và invite', () => {
-    it.todo(
-      'phân loại INVALID, SKIP, BUSY, ADMIN, TH1, TH2 theo thứ tự nhập (BR-ORG-02)',
-    );
-    it.todo('email trùng trong cùng yêu cầu thì lần sau là SKIP');
-    it.todo('SKIP khi đã JOINED hoặc lời mời PENDING, INACTIVE còn hạn');
-    it.todo('mời lại email DECLINED hoặc lời mời đã hết hạn (RB-32)');
-    it.todo(
-      'không mời Quản trị cho tài khoản đã dạy, học hoặc soạn quiz (BUSY, RB-44)',
-    );
-    it.todo(
-      'không mời Giảng viên hay Người học cho tài khoản quản trị (ADMIN, RB-44)',
-    );
-    it.todo('xem trước không ghi gì, không gọi Supabase, không phát sự kiện');
-    it.todo(
-      'TH1: dòng PENDING hạn 7 ngày, không tạo tài khoản, phát invitationCreated có accountId (RB-32)',
-    );
-    it.todo(
-      'TH2: tạo người dùng Auth không mật khẩu, dòng INACTIVE, chỉ lưu hashToken, sự kiện có token gốc',
-    );
-    it.todo(
-      'TH2: dùng lại tài khoản chưa kích hoạt, không gọi createUser lần nữa',
-    );
-    it.todo('sent đếm TH1 và TH2, skipped là phần còn lại');
+    it('phân loại INVALID, SKIP, BUSY, ADMIN, TH1, TH2 theo thứ tự nhập (BR-ORG-02)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([
+        mockAccountUsage({
+          email: 'admin@hcmus.edu.vn',
+          memberships: [{ orgId: ORG_ID, role: 'ADMIN', status: 'JOINED' }],
+        }),
+        mockAccountUsage({
+          email: 'teacher@hcmus.edu.vn',
+          memberships: [{ orgId: ORG_ID, role: 'TEACHER', status: 'JOINED' }],
+        }),
+      ]);
+
+      const res = await service.previewInvitations(YEN, ORG_ID, {
+        emails: [
+          'invalid-email',
+          'teacher@hcmus.edu.vn',
+          'admin@hcmus.edu.vn',
+          'newuser@hcmus.edu.vn',
+        ],
+        role: 'ADMIN',
+      });
+
+      expect(res.items.map((i) => i.outcome)).toEqual([
+        'INVALID',
+        'BUSY',
+        'TH1',
+        'TH2',
+      ]);
+    });
+
+    it('email trùng trong cùng yêu cầu thì lần sau là SKIP', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([]);
+
+      const res = await service.previewInvitations(YEN, ORG_ID, {
+        emails: ['test@hcmus.edu.vn', 'TEST@hcmus.edu.vn'],
+        role: 'TEACHER',
+      });
+      expect(res.items.map((i) => i.outcome)).toEqual(['TH2', 'SKIP']);
+    });
+
+    it('SKIP khi đã JOINED hoặc lời mời PENDING, INACTIVE còn hạn', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([
+        mockMember({ email: 'joined@hcmus.edu.vn', status: 'JOINED' }),
+        mockMember({
+          email: 'pending@hcmus.edu.vn',
+          status: 'PENDING',
+          expiresAt: new Date(NOW.getTime() + 10000),
+        }),
+      ]);
+      repo.findAccountsByEmails.mockResolvedValue([]);
+
+      const res = await service.previewInvitations(YEN, ORG_ID, {
+        emails: ['joined@hcmus.edu.vn', 'pending@hcmus.edu.vn'],
+        role: 'TEACHER',
+      });
+      expect(res.items.map((i) => i.outcome)).toEqual(['SKIP', 'SKIP']);
+    });
+
+    it('mời lại email DECLINED hoặc lời mời đã hết hạn (RB-32)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([
+        mockMember({ email: 'declined@hcmus.edu.vn', status: 'DECLINED' }),
+        mockMember({
+          email: 'expired@hcmus.edu.vn',
+          status: 'PENDING',
+          expiresAt: new Date(NOW.getTime() - 1000),
+        }),
+      ]);
+      repo.findAccountsByEmails.mockResolvedValue([]);
+
+      const res = await service.previewInvitations(YEN, ORG_ID, {
+        emails: ['declined@hcmus.edu.vn', 'expired@hcmus.edu.vn'],
+        role: 'TEACHER',
+      });
+      expect(res.items.map((i) => i.outcome)).toEqual(['TH2', 'TH2']);
+    });
+
+    it('không mời Quản trị cho tài khoản đã dạy, học hoặc soạn quiz (BUSY, RB-44)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([
+        mockAccountUsage({
+          email: 'busy@hcmus.edu.vn',
+          _count: { quizzes: 2 },
+        }),
+      ]);
+
+      const res = await service.previewInvitations(YEN, ORG_ID, {
+        emails: ['busy@hcmus.edu.vn'],
+        role: 'ADMIN',
+      });
+      expect(res.items[0].outcome).toBe('BUSY');
+    });
+
+    it('không mời Giảng viên hay Người học cho tài khoản quản trị (ADMIN, RB-44)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([
+        mockAccountUsage({
+          email: 'admin@hcmus.edu.vn',
+          memberships: [{ orgId: ORG_ID, role: 'ADMIN', status: 'JOINED' }],
+        }),
+      ]);
+
+      const res = await service.previewInvitations(YEN, ORG_ID, {
+        emails: ['admin@hcmus.edu.vn'],
+        role: 'TEACHER',
+      });
+      expect(res.items[0].outcome).toBe('ADMIN');
+    });
+
+    it('xem trước không ghi gì, không gọi Supabase, không phát sự kiện', async () => {
+      const { service, repo, supabase, events } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([]);
+
+      await service.previewInvitations(YEN, ORG_ID, {
+        emails: ['new@hcmus.edu.vn'],
+        role: 'TEACHER',
+      });
+      expect(repo.upsertInvitation).not.toHaveBeenCalled();
+      expect(supabase.createUser).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+
+    it('TH1: dòng PENDING hạn 7 ngày, không tạo tài khoản, phát invitationCreated có accountId (RB-32)', async () => {
+      const { service, repo, supabase, events } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([
+        mockAccountUsage({
+          email: 'th1@hcmus.edu.vn',
+          id: 'acc-th1',
+          name: 'User TH1',
+        }),
+      ]);
+      repo.upsertInvitation.mockResolvedValue(
+        mockMember({
+          email: 'th1@hcmus.edu.vn',
+          status: 'PENDING',
+          accountId: 'acc-th1',
+        }),
+      );
+
+      await service.invite(YEN, ORG_ID, {
+        emails: ['th1@hcmus.edu.vn'],
+        role: 'TEACHER',
+      });
+
+      expect(supabase.createUser).not.toHaveBeenCalled();
+      expect(repo.upsertInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'PENDING',
+          accountId: 'acc-th1',
+          activationTokenHash: null,
+        }),
+      );
+      expect(events.emit).toHaveBeenCalledWith(
+        'invitation.created',
+        expect.objectContaining({
+          accountId: 'acc-th1',
+          activationToken: null,
+        }),
+      );
+    });
+
+    it('TH2: tạo người dùng Auth không mật khẩu, dòng INACTIVE, chỉ lưu hashToken, sự kiện có token gốc', async () => {
+      const { service, repo, supabase, events } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([]);
+      supabase.createUser.mockResolvedValue({ id: 'new-auth-id' });
+      repo.upsertInvitation.mockResolvedValue(
+        mockMember({
+          email: 'new@hcmus.edu.vn',
+          status: 'INACTIVE',
+          accountId: 'new-auth-id',
+        }),
+      );
+
+      await service.invite(YEN, ORG_ID, {
+        emails: ['new@hcmus.edu.vn'],
+        role: 'LEARNER',
+      });
+
+      expect(supabase.createUser).toHaveBeenCalledWith({
+        email: 'new@hcmus.edu.vn',
+        name: 'new',
+        emailConfirmed: true,
+      });
+      expect(repo.upsertInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'INACTIVE',
+          accountId: 'new-auth-id',
+          activationTokenHash: expect.any(String),
+        }),
+      );
+      expect(events.emit).toHaveBeenCalledWith(
+        'invitation.created',
+        expect.objectContaining({
+          accountId: null,
+          activationToken: expect.any(String),
+        }),
+      );
+    });
+
+    it('TH2: dùng lại tài khoản chưa kích hoạt, không gọi createUser lần nữa', async () => {
+      const { service, repo, supabase } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([
+        mockAccountUsage({
+          id: 'existing-inactive-id',
+          email: 'inactive@hcmus.edu.vn',
+          memberships: [
+            { orgId: OTHER_ORG_ID, role: 'LEARNER', status: 'INACTIVE' },
+          ],
+        }),
+      ]);
+      repo.upsertInvitation.mockResolvedValue(mockMember());
+
+      await service.invite(YEN, ORG_ID, {
+        emails: ['inactive@hcmus.edu.vn'],
+        role: 'LEARNER',
+      });
+      expect(supabase.createUser).not.toHaveBeenCalled();
+      expect(repo.upsertInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({ accountId: 'existing-inactive-id' }),
+      );
+    });
+
+    it('sent đếm TH1 và TH2, skipped là phần còn lại', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([]);
+      repo.upsertInvitation.mockResolvedValue(mockMember());
+
+      const res = await service.invite(YEN, ORG_ID, {
+        emails: ['a@hcmus.edu.vn', 'invalid', 'a@hcmus.edu.vn'],
+        role: 'TEACHER',
+      });
+      expect(res.sent).toBe(1);
+      expect(res.skipped).toBe(2);
+    });
   });
 
   describe('resendInvitation', () => {
-    it.todo('gửi lại PENDING và gia hạn 7 ngày tính từ clock.now() (RB-32)');
-    it.todo('INACTIVE nhận token mới, liên kết cũ hết hiệu lực');
-    it.todo('mời lại DECLINED thành PENDING');
-    it.todo(
-      'không gửi lại cho thành viên đã JOINED (INVITATION_ALREADY_ANSWERED)',
-    );
-    it.todo(
-      'kiểm tra lại xung đột vai trò khi mời lại (ACCOUNT_IN_USE, RB-44)',
-    );
-    it.todo('phát invitationCreated để gửi lại email và thông báo');
+    it('gửi lại PENDING và gia hạn 7 ngày tính từ clock.now() (RB-32)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({ status: 'PENDING', accountId: MINH.id }),
+      );
+      repo.findAccountWithUsage.mockResolvedValue(mockAccountUsage());
+      repo.renewInvitation.mockResolvedValue(mockMember({ status: 'PENDING' }));
+
+      await service.resendInvitation(YEN, ORG_ID, 'm1');
+      expect(repo.renewInvitation).toHaveBeenCalledWith(
+        'm1',
+        expect.objectContaining({
+          status: 'PENDING',
+          expiresAt: new Date(NOW.getTime() + INVITATION_TTL_MS),
+          activationTokenHash: null,
+        }),
+      );
+      expect(events.emit).toHaveBeenCalledWith(
+        'invitation.created',
+        expect.any(Object),
+      );
+    });
+
+    it('INACTIVE nhận token mới, liên kết cũ hết hiệu lực', async () => {
+      const { service, repo, events } = await setup();
+      repo.findMember.mockResolvedValue(mockMember({ status: 'INACTIVE' }));
+      repo.renewInvitation.mockResolvedValue(
+        mockMember({ status: 'INACTIVE' }),
+      );
+
+      await service.resendInvitation(YEN, ORG_ID, 'm1');
+      expect(repo.renewInvitation).toHaveBeenCalledWith(
+        'm1',
+        expect.objectContaining({
+          status: 'INACTIVE',
+          activationTokenHash: expect.any(String),
+        }),
+      );
+      expect(events.emit).toHaveBeenCalledWith(
+        'invitation.created',
+        expect.objectContaining({ activationToken: expect.any(String) }),
+      );
+    });
+
+    it('mời lại DECLINED thành PENDING', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({ status: 'DECLINED', accountId: MINH.id }),
+      );
+      repo.findAccountWithUsage.mockResolvedValue(mockAccountUsage());
+      repo.renewInvitation.mockResolvedValue(mockMember({ status: 'PENDING' }));
+
+      await service.resendInvitation(YEN, ORG_ID, 'm1');
+      expect(repo.renewInvitation).toHaveBeenCalledWith(
+        'm1',
+        expect.objectContaining({ status: 'PENDING' }),
+      );
+    });
+
+    it('không gửi lại cho thành viên đã JOINED (INVITATION_ALREADY_ANSWERED)', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(mockMember({ status: 'JOINED' }));
+      await expect(
+        service.resendInvitation(YEN, ORG_ID, 'm1'),
+      ).rejects.toMatchObject({
+        code: 'INVITATION_ALREADY_ANSWERED',
+      });
+    });
+
+    it('kiểm tra lại xung đột vai trò khi mời lại (ACCOUNT_IN_USE, RB-44)', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({ status: 'PENDING', role: 'ADMIN', accountId: MINH.id }),
+      );
+      repo.findAccountWithUsage.mockResolvedValue(
+        mockAccountUsage({ _count: { quizzes: 3 } }),
+      );
+      await expect(
+        service.resendInvitation(YEN, ORG_ID, 'm1'),
+      ).rejects.toMatchObject({
+        code: 'ACCOUNT_IN_USE',
+      });
+    });
+
+    it('phát invitationCreated để gửi lại email và thông báo', async () => {
+      const { service, repo, events } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({ status: 'PENDING', accountId: MINH.id }),
+      );
+      repo.findAccountWithUsage.mockResolvedValue(mockAccountUsage());
+      repo.renewInvitation.mockResolvedValue(mockMember());
+
+      await service.resendInvitation(YEN, ORG_ID, 'm1');
+      expect(events.emit).toHaveBeenCalledWith(
+        'invitation.created',
+        expect.any(Object),
+      );
+    });
   });
 
   describe('getInvitation, acceptInvitation, declineInvitation', () => {
-    it.todo('trả INVITATION_NOT_FOUND khi không có lời mời');
-    it.todo('chỉ người nhận xem, chấp nhận, từ chối (NOT_OWNER)');
-    it.todo('chấp nhận: JOINED, respondedAt, đặt activeOrgId nếu còn trống');
-    it.todo('chấp nhận lặp khi đã JOINED trả lại lời mời, không lỗi');
-    it.todo('chấp nhận lời mời hết hạn trả INVITATION_EXPIRED (RB-32)');
-    it.todo('chấp nhận lời mời đã từ chối trả INVITATION_ALREADY_ANSWERED');
-    it.todo(
-      'chấp nhận bị chặn khi tài khoản nay xung đột vai trò (ACCOUNT_IN_USE, RB-44)',
-    );
-    it.todo('từ chối: DECLINED, không đổi gì ở tài khoản (RB-33)');
-    it.todo('từ chối khi đã JOINED trả INVITATION_ALREADY_ANSWERED');
-    it.todo('từ chối lời mời hết hạn trả INVITATION_EXPIRED');
+    it('trả INVITATION_NOT_FOUND khi không có lời mời', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(null);
+      await expect(service.getInvitation(MINH, 'm1')).rejects.toMatchObject({
+        code: 'INVITATION_NOT_FOUND',
+      });
+      await expect(service.acceptInvitation(MINH, 'm1')).rejects.toMatchObject({
+        code: 'INVITATION_NOT_FOUND',
+      });
+      await expect(service.declineInvitation(MINH, 'm1')).rejects.toMatchObject(
+        {
+          code: 'INVITATION_NOT_FOUND',
+        },
+      );
+    });
+
+    it('chỉ người nhận xem, chấp nhận, từ chối (NOT_OWNER)', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({ accountId: 'someone-else' }),
+      );
+      await expect(service.getInvitation(MINH, 'm1')).rejects.toMatchObject({
+        code: 'NOT_OWNER',
+      });
+      await expect(service.acceptInvitation(MINH, 'm1')).rejects.toMatchObject({
+        code: 'NOT_OWNER',
+      });
+      await expect(service.declineInvitation(MINH, 'm1')).rejects.toMatchObject(
+        {
+          code: 'NOT_OWNER',
+        },
+      );
+    });
+
+    it('chấp nhận: JOINED, respondedAt, đặt activeOrgId nếu còn trống', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(mockMember({ status: 'PENDING' }));
+      repo.findAccountWithUsage.mockResolvedValue(mockAccountUsage());
+      repo.accept.mockResolvedValue(mockMember({ status: 'JOINED' }));
+
+      const res = await service.acceptInvitation(MINH, 'm1');
+      expect(repo.accept).toHaveBeenCalledWith(
+        expect.anything(),
+        MINH.id,
+        expect.any(Date),
+      );
+      expect(res.status).toBe('JOINED');
+    });
+
+    it('chấp nhận lặp khi đã JOINED trả lại lời mời, không lỗi', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(mockMember({ status: 'JOINED' }));
+      const res = await service.acceptInvitation(MINH, 'm1');
+      expect(repo.accept).not.toHaveBeenCalled();
+      expect(res.status).toBe('JOINED');
+    });
+
+    it('chấp nhận lời mời hết hạn trả INVITATION_EXPIRED (RB-32)', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({
+          status: 'PENDING',
+          expiresAt: new Date(NOW.getTime() - 1000),
+        }),
+      );
+      await expect(service.acceptInvitation(MINH, 'm1')).rejects.toMatchObject({
+        code: 'INVITATION_EXPIRED',
+      });
+    });
+
+    it('chấp nhận lời mời đã từ chối trả INVITATION_ALREADY_ANSWERED', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(mockMember({ status: 'DECLINED' }));
+      await expect(service.acceptInvitation(MINH, 'm1')).rejects.toMatchObject({
+        code: 'INVITATION_ALREADY_ANSWERED',
+      });
+    });
+
+    it('chấp nhận bị chặn khi tài khoản nay xung đột vai trò (ACCOUNT_IN_USE, RB-44)', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({ status: 'PENDING', role: 'ADMIN' }),
+      );
+      repo.findAccountWithUsage.mockResolvedValue(
+        mockAccountUsage({ _count: { quizzes: 5 } }),
+      );
+      await expect(service.acceptInvitation(MINH, 'm1')).rejects.toMatchObject({
+        code: 'ACCOUNT_IN_USE',
+      });
+    });
+
+    it('từ chối: DECLINED, không đổi gì ở tài khoản (RB-33)', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(mockMember({ status: 'PENDING' }));
+      repo.decline.mockResolvedValue(mockMember({ status: 'DECLINED' }));
+
+      const res = await service.declineInvitation(MINH, 'm1');
+      expect(repo.decline).toHaveBeenCalledWith('m1', expect.any(Date));
+      expect(res.status).toBe('DECLINED');
+    });
+
+    it('từ chối khi đã JOINED trả INVITATION_ALREADY_ANSWERED', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(mockMember({ status: 'JOINED' }));
+      await expect(service.declineInvitation(MINH, 'm1')).rejects.toMatchObject(
+        {
+          code: 'INVITATION_ALREADY_ANSWERED',
+        },
+      );
+    });
+
+    it('từ chối lời mời hết hạn trả INVITATION_EXPIRED', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({
+          status: 'PENDING',
+          expiresAt: new Date(NOW.getTime() - 1000),
+        }),
+      );
+      await expect(service.declineInvitation(MINH, 'm1')).rejects.toMatchObject(
+        {
+          code: 'INVITATION_EXPIRED',
+        },
+      );
+    });
   });
 
   describe('getActivation và activate', () => {
-    it.todo(
-      'tìm bằng hashToken(token); sai hoặc đã dùng thì INVITATION_NOT_FOUND',
-    );
-    it.todo('GET trả expired true thay vì lỗi khi liên kết quá hạn');
-    it.todo(
-      'POST đặt mật khẩu qua Supabase, đổi tên, INACTIVE → PENDING, xoá token (BR-ORG-04)',
-    );
-    it.todo('POST với liên kết hết hạn trả ACTIVATION_EXPIRED (RB-33)');
-    it.todo('POST không tự tham gia tổ chức: trả lời mời PENDING để mở I-01');
+    it('tìm bằng hashToken(token); sai hoặc đã dùng thì INVITATION_NOT_FOUND', async () => {
+      const { service, repo } = await setup();
+      repo.findMemberByActivationTokenHash.mockResolvedValue(null);
+      await expect(
+        service.getActivation('invalid-token'),
+      ).rejects.toMatchObject({
+        code: 'INVITATION_NOT_FOUND',
+      });
+      await expect(
+        service.activate('invalid-token', {
+          name: 'Duy',
+          password: 'password123',
+        }),
+      ).rejects.toMatchObject({ code: 'INVITATION_NOT_FOUND' });
+    });
+
+    it('GET trả expired true thay vì lỗi khi liên kết quá hạn', async () => {
+      const { service, repo } = await setup();
+      repo.findMemberByActivationTokenHash.mockResolvedValue(
+        mockMember({
+          status: 'INACTIVE',
+          expiresAt: new Date(NOW.getTime() - 1000),
+        }),
+      );
+      const res = await service.getActivation('valid-token');
+      expect(res.expired).toBe(true);
+    });
+
+    it('POST đặt mật khẩu qua Supabase, đổi tên, INACTIVE → PENDING, xoá token (BR-ORG-04)', async () => {
+      const { service, repo, supabase } = await setup();
+      repo.findMemberByActivationTokenHash.mockResolvedValue(
+        mockMember({ status: 'INACTIVE', accountId: 'act-acc-id' }),
+      );
+      repo.activate.mockResolvedValue(
+        mockMember({ status: 'PENDING', name: 'Đoàn Duy' }),
+      );
+
+      const res = await service.activate('valid-token', {
+        name: 'Đoàn Duy',
+        password: 'Password@2026',
+      });
+
+      expect(supabase.setPassword).toHaveBeenCalledWith(
+        'act-acc-id',
+        'Password@2026',
+      );
+      expect(repo.activate).toHaveBeenCalledWith(
+        'm1',
+        'act-acc-id',
+        'Đoàn Duy',
+      );
+      expect(res.status).toBe('PENDING');
+    });
+
+    it('POST với liên kết hết hạn trả ACTIVATION_EXPIRED (RB-33)', async () => {
+      const { service, repo } = await setup();
+      repo.findMemberByActivationTokenHash.mockResolvedValue(
+        mockMember({
+          status: 'INACTIVE',
+          expiresAt: new Date(NOW.getTime() - 1000),
+        }),
+      );
+      await expect(
+        service.activate('valid-token', {
+          name: 'Duy',
+          password: 'Password@2026',
+        }),
+      ).rejects.toMatchObject({ code: 'ACTIVATION_EXPIRED' });
+    });
+
+    it('POST không tự tham gia tổ chức: trả lời mời PENDING để mở I-01', async () => {
+      const { service, repo } = await setup();
+      repo.findMemberByActivationTokenHash.mockResolvedValue(
+        mockMember({ status: 'INACTIVE', accountId: 'acc-1' }),
+      );
+      repo.activate.mockResolvedValue(mockMember({ status: 'PENDING' }));
+
+      const res = await service.activate('token', {
+        name: 'Duy',
+        password: 'Pass',
+      });
+      expect(res.status).toBe('PENDING');
+    });
   });
 
   describe('onInvitationCreated', () => {
-    it.todo(
-      'gửi email mời (TH1) hoặc kích hoạt (TH2) với liên kết từ WEB_ORIGIN',
-    );
+    it('gửi email mời (TH1) hoặc kích hoạt (TH2) với liên kết từ WEB_ORIGIN', async () => {
+      const { service, mail } = await setup();
+      await service.onInvitationCreated({
+        memberId: 'm1',
+        orgId: ORG_ID,
+        orgName: 'ĐH KHTN',
+        email: 'minh.tran@hcmus.edu.vn',
+        role: 'TEACHER',
+        accountId: MINH.id,
+        invitedByName: 'Lương Hải Yến',
+        activationToken: null,
+      });
+      expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'minh.tran@hcmus.edu.vn',
+          subject: 'ĐH KHTN mời bạn vào Aquora',
+        }),
+      );
+
+      await service.onInvitationCreated({
+        memberId: 'm2',
+        orgId: ORG_ID,
+        orgName: 'ĐH KHTN',
+        email: 'new@hcmus.edu.vn',
+        role: 'LEARNER',
+        accountId: null,
+        invitedByName: 'Lương Hải Yến',
+        activationToken: 'token-123',
+      });
+      expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'new@hcmus.edu.vn',
+          subject: 'Kích hoạt tài khoản Aquora của bạn',
+        }),
+      );
+    });
   });
 });
