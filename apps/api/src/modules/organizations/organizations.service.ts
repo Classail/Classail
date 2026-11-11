@@ -1,18 +1,27 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import type {
-  InvitationView,
-  InviteResponse,
   ActivationView,
+  InvitationView,
+  InviteOutcome,
+  InviteResponse,
+  InviteResultItem,
   MemberStatus,
   MemberView,
   OrganizationView,
+  OrgRole,
   Paginated,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import {
+  hashToken,
+  newToken,
+} from '../../common/auth/participant-token.decorator';
+import { AppError } from '../../common/errors/app-error';
 import { EVENTS, type InvitationCreatedEvent } from '../../common/events';
-import type { Transitions } from '../../common/state-machine';
+import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
+import { assertTransition, type Transitions } from '../../common/state-machine';
 import type { Env } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import {
@@ -28,12 +37,24 @@ import type {
   UpdateMemberDto,
   UpdateOrganizationDto,
 } from './organizations.dto';
-import { toInvitationMail } from './organizations.mapper';
+import {
+  isInvitationExpired,
+  toActivationView,
+  toInvitationCreatedEvent,
+  toInvitationMail,
+  toInvitationView,
+  toInviteResponse,
+  toMemberView,
+  toOrganizationView,
+} from './organizations.mapper';
 import { OrganizationsPolicy } from './organizations.policy';
 import {
   ORGANIZATIONS_REPOSITORY,
+  type AccountWithUsage,
   type OrganizationsRepository,
 } from './organizations.repository';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Hạn lời mời và liên kết kích hoạt: 7 ngày tính từ invitedAt (RB-32, chủ dự án chốt 04/11/2026). */
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -54,23 +75,8 @@ export const MEMBER_TRANSITIONS: Transitions<MemberStatus> = {
   JOINED: [],
 };
 
-/**
- * Use case của tổ chức, thành viên, lời mời và kích hoạt (E9, SCRUM-96). Đặc tả sống: hành động createOrg, invite,
- * resendInvite, changeMemberRole, removeMember, acceptInvite, declineInvite, activateAccount và hàm isAdminAccount,
- * usedAsRegular, inviteConflict ở apps/web/src/mock/store.ts; màn A-01 (OrgCreate.tsx), A-02 (Members.tsx),
- * A-03 (InviteDialog.tsx), I-01 (Invitation.tsx), I-02 (Activate.tsx) ở apps/web/src/screens/admin.
- * Endpoint: docs/backend/rest-api.md, mục Organizations.
- *
- * Mọi hàm endpoint còn TODO. Xem mẫu đã làm ở modules/quizzes (list, get, findOwned) trước khi viết.
- * Gợi ý hàm riêng nên thêm khi viết thân hàm: findAsAdmin(user, orgId) (policy.assertAdminOf rồi repo.findById,
- * không có thì ORGANIZATION_NOT_FOUND), findMemberOf(orgId, memberId) (dòng thuộc tổ chức khác cũng là MEMBER_NOT_FOUND),
- * findInvitationFor(user, memberId) (INVITATION_NOT_FOUND rồi policy.assertRecipient), classify(orgId, emails, role).
- * Mọi mốc giờ lấy từ clock.now() (NFR-09). Token kích hoạt: newToken(), hashToken() ở common/auth/participant-token.decorator.ts.
- */
 @Injectable()
 export class OrganizationsService {
-  // repo, policy, events, supabase để protected (không phải private) chỉ vì mọi thân hàm dùng tới còn TODO:
-  // noUnusedLocals báo lỗi thuộc tính private chưa đọc. Đổi lại thành private khi đã dùng.
   constructor(
     @Inject(ORGANIZATIONS_REPOSITORY)
     protected readonly repo: OrganizationsRepository,
@@ -84,80 +90,98 @@ export class OrganizationsService {
 
   /**
    * POST /organizations — đăng ký tổ chức (A-01).
-   * Quy tắc:
-   * - BR-ORG-01, RB-44: repo.findAccountWithUsage(user.id) (không có thì ACCOUNT_NOT_FOUND) rồi
-   *   policy.assertCanCreateOrganization: tài khoản đã soạn quiz, tạo hay tham gia lớp, giao hay được giao bài, có lượt
-   *   làm, mở live hoặc có vai trò Giảng viên/Người học ở tổ chức nào thì ACCOUNT_IN_USE. Tài khoản quản trị của tổ
-   *   chức khác vẫn đăng ký thêm được.
-   * - Tên đã trim ở DTO; domain chữ thường, chuỗi rỗng thì null. plan "enterprise", maxMembers 200 theo mặc định schema (gửi lời mời mà số thành viên JOINED, PENDING, INACTIVE
-   *   vượt maxMembers thì ORG_MEMBER_LIMIT);
-   *   chưa có thanh toán (dữ liệu mẫu ở A-01).
-   * - repo.createWithAdmin trong một giao dịch: tạo tổ chức, dòng ADMIN JOINED cho người gọi (invitedById null,
-   *   invitedAt = expiresAt = respondedAt = clock.now()), đặt activeOrgId của người gọi sang tổ chức mới.
-   * - Trả toOrganizationView (memberCount 1). Frontend gọi lại GET /me để nhận modes ['admin'] (RB-43).
    */
   async create(
     user: AuthUser,
     dto: CreateOrganizationDto,
   ): Promise<OrganizationView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): đăng ký tổ chức "${dto.name}" (tên miền ${dto.domain || 'không có'}) cho ${user.id}`,
-    );
+    const account = await this.repo.findAccountWithUsage(user.id);
+    if (!account) {
+      throw new AppError('ACCOUNT_NOT_FOUND', 'Không tìm thấy tài khoản.');
+    }
+    this.policy.assertCanCreateOrganization(account);
+
+    const domain = dto.domain?.trim().toLowerCase() || null;
+    const org = await this.repo.createWithAdmin({
+      name: dto.name.trim(),
+      domain,
+      admin: { id: user.id, email: user.email, name: user.name },
+      at: this.clock.now(),
+    });
+    return toOrganizationView(org);
   }
 
   /**
    * GET /organizations/{orgId} — thông tin tổ chức (A-02).
-   * Quy tắc: chỉ quản trị viên đã tham gia tổ chức này (policy.assertAdminOf, sai thì ADMIN_ACCOUNT_ONLY, RB-43);
-   * không có thì ORGANIZATION_NOT_FOUND; memberCount chỉ đếm JOINED. Trả toOrganizationView.
    */
   async get(user: AuthUser, orgId: string): Promise<OrganizationView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): đọc tổ chức ${orgId} cho quản trị viên ${user.id}`,
-    );
+    this.policy.assertAdminOf(user, orgId);
+    const org = await this.repo.findById(orgId);
+    if (!org) {
+      throw new AppError('ORGANIZATION_NOT_FOUND', 'Không tìm thấy tổ chức.');
+    }
+    return toOrganizationView(org);
   }
 
   /**
    * PATCH /organizations/{orgId} — sửa tên, tên miền (A-02).
-   * Quy tắc: như get() (ADMIN_ACCOUNT_ONLY, ORGANIZATION_NOT_FOUND); chỉ ghi trường có trong dto; domain null hoặc
-   * chuỗi rỗng thì xoá tên miền, có giá trị thì chữ thường. Trả toOrganizationView.
    */
   async update(
     user: AuthUser,
     orgId: string,
     dto: UpdateOrganizationDto,
   ): Promise<OrganizationView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): sửa tổ chức ${orgId} (${Object.keys(dto).join(', ') || 'không có trường nào'}) cho ${user.id}`,
-    );
+    this.policy.assertAdminOf(user, orgId);
+    const existing = await this.repo.findById(orgId);
+    if (!existing) {
+      throw new AppError('ORGANIZATION_NOT_FOUND', 'Không tìm thấy tổ chức.');
+    }
+
+    const domain =
+      dto.domain !== undefined
+        ? dto.domain?.trim().toLowerCase() || null
+        : undefined;
+    const name = dto.name !== undefined ? dto.name.trim() : undefined;
+
+    const org = await this.repo.update(orgId, { name, domain });
+    return toOrganizationView(org);
   }
 
   /**
    * GET /organizations/{orgId}/members — thành viên và lời mời (A-02, BR-ORG-03).
-   * Quy tắc:
-   * - Chỉ quản trị viên của tổ chức (ADMIN_ACCOUNT_ONLY).
-   * - Gồm mọi trạng thái: đã tham gia (JOINED), chờ chấp nhận (PENDING), chưa kích hoạt (INACTIVE), đã từ chối (DECLINED).
-   * - Lọc role, status, q (tên hoặc email); sort cho phép invitedAt, name, email, mặc định invitedAt giảm dần (toOrderBy);
-   *   phân trang bằng toSkipTake và paginate như QuizzesService.list.
-   * - expired tính trong toMemberView với clock.now() (RB-32), để A-02 hiện "Hết hạn" và nút gửi lại.
    */
   async listMembers(
     user: AuthUser,
     orgId: string,
     query: MemberQueryDto,
   ): Promise<Paginated<MemberView>> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): liệt kê thành viên tổ chức ${orgId} (role ${query.role ?? 'mọi'}, status ${query.status ?? 'mọi'}) cho ${user.id}`,
+    this.policy.assertAdminOf(user, orgId);
+    const org = await this.repo.findById(orgId);
+    if (!org) {
+      throw new AppError('ORGANIZATION_NOT_FOUND', 'Không tìm thấy tổ chức.');
+    }
+
+    const filter = {
+      orgId,
+      role: query.role,
+      status: query.status,
+      q: query.q?.trim(),
+      ...toSkipTake(query),
+      orderBy: toOrderBy(query.sort, ['invitedAt', 'name', 'email'], {
+        invitedAt: 'desc',
+      }),
+    };
+    const { items, total } = await this.repo.listMembers(filter);
+    const now = this.clock.now();
+    return paginate(
+      items.map((m) => toMemberView(m, now)),
+      total,
+      query,
     );
   }
 
   /**
    * PATCH /organizations/{orgId}/members/{memberId} — đổi vai trò (A-02, RB-44).
-   * Quy tắc:
-   * - Chỉ quản trị viên của tổ chức (ADMIN_ACCOUNT_ONLY); dòng không có hoặc thuộc tổ chức khác thì MEMBER_NOT_FOUND.
-   * - Chỉ giữa TEACHER và LEARNER (policy.assertCanChangeRole): dòng đang ADMIN thì ROLE_CHANGE_NOT_ALLOWED; muốn đổi thì
-   *   loại khỏi tổ chức rồi mời tài khoản phù hợp. DTO đã chặn role ADMIN (400 VALIDATION_FAILED).
-   * - Áp dụng cho cả lời mời chưa trả lời; cùng vai trò thì trả nguyên, không ghi.
-   * - Không đụng lớp, bài giao, kết quả đã có. Trả toMemberView(member, clock.now()).
    */
   async changeMemberRole(
     user: AuthUser,
@@ -165,196 +189,480 @@ export class OrganizationsService {
     memberId: string,
     dto: UpdateMemberDto,
   ): Promise<MemberView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): đổi vai trò dòng ${memberId} ở tổ chức ${orgId} thành ${dto.role} cho ${user.id}`,
-    );
+    this.policy.assertAdminOf(user, orgId);
+    const member = await this.repo.findMember(memberId);
+    if (!member || member.orgId !== orgId) {
+      throw new AppError(
+        'MEMBER_NOT_FOUND',
+        'Không tìm thấy thành viên trong tổ chức này.',
+      );
+    }
+    this.policy.assertCanChangeRole(member, dto.role);
+    if (member.role === dto.role) {
+      return toMemberView(member, this.clock.now());
+    }
+    const updated = await this.repo.updateRole(memberId, dto.role);
+    return toMemberView(updated, this.clock.now());
   }
 
   /**
    * DELETE /organizations/{orgId}/members/{memberId} — loại khỏi tổ chức (A-02, RB-34, RB-44).
-   * Quy tắc:
-   * - Chỉ quản trị viên của tổ chức (ADMIN_ACCOUNT_ONLY); dòng phải thuộc orgId (MEMBER_NOT_FOUND).
-   * - Tổ chức luôn còn ít nhất một quản trị viên đã tham gia: policy.assertCanRemove(member, repo.countJoinedAdmins(orgId))
-   *   ném LAST_ADMIN (RB-44). Quản trị viên tự loại mình được khi còn người khác.
-   * - repo.removeMember xoá dòng (với lời mời là huỷ lời mời) và bỏ activeOrgId nếu đang trỏ tới tổ chức này.
-   * - RB-34: không xoá quiz, lớp, bài giao, kết quả của người đó; không xoá tài khoản hay người dùng Auth (kể cả TH2
-   *   chưa kích hoạt).
    */
   async removeMember(
     user: AuthUser,
     orgId: string,
     memberId: string,
   ): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): loại dòng ${memberId} khỏi tổ chức ${orgId} cho ${user.id}`,
-    );
+    this.policy.assertAdminOf(user, orgId);
+    const member = await this.repo.findMember(memberId);
+    if (!member || member.orgId !== orgId) {
+      throw new AppError(
+        'MEMBER_NOT_FOUND',
+        'Không tìm thấy thành viên trong tổ chức này.',
+      );
+    }
+    const adminCount = await this.repo.countJoinedAdmins(orgId);
+    this.policy.assertCanRemove(member, adminCount);
+    await this.repo.removeMember(member);
   }
 
   /**
    * POST /organizations/{orgId}/invitations/preview — xem trước từng email (A-03, BR-ORG-02).
-   * Quy tắc:
-   * - Chỉ quản trị viên của tổ chức (ADMIN_ACCOUNT_ONLY). Không ghi gì, không gọi Supabase, không phát sự kiện.
-   * - Phân loại mỗi email theo thứ tự nhập (giống invite trong apps/web/src/mock/store.ts):
-   *   1. Trim, chữ thường; email trùng trong cùng yêu cầu thì lần sau là SKIP.
-   *   2. INVALID: sai định dạng (/^[^\s@]+@[^\s@]+\.[^\s@]+$/).
-   *   3. SKIP: tổ chức đã có dòng của email ở JOINED, hoặc PENDING/INACTIVE còn hạn (repo.findMembersByEmails).
-   *      Dòng DECLINED hoặc lời mời đã hết hạn thì mời lại được (RB-32).
-   *   4. Email đã có tài khoản (repo.findAccountsByEmails): policy.inviteConflict trả BUSY (mời Quản trị cho tài khoản
-   *      đã dạy, học hoặc soạn quiz) hoặc ADMIN (mời Giảng viên/Người học cho tài khoản quản trị) theo RB-44; không xung
-   *      đột thì TH1.
-   *   5. Chưa có tài khoản thì TH2. Tài khoản do một lời mời TH2 khác tạo mà chưa kích hoạt (mọi dòng org_members của
-   *      nó đều INACTIVE) cũng tính TH2.
-   * - Trả toInviteResponse(items): sent là số email sẽ gửi (TH1 + TH2), skipped là phần còn lại.
    */
   async previewInvitations(
     user: AuthUser,
     orgId: string,
     dto: InviteDto,
   ): Promise<InviteResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): xem trước ${dto.emails.length} email vai trò ${dto.role} ở tổ chức ${orgId} cho ${user.id}`,
+    this.policy.assertAdminOf(user, orgId);
+    const org = await this.repo.findById(orgId);
+    if (!org) {
+      throw new AppError('ORGANIZATION_NOT_FOUND', 'Không tìm thấy tổ chức.');
+    }
+    const { items } = await this.classifyInvitations(
+      orgId,
+      dto.emails,
+      dto.role,
     );
+    return toInviteResponse(items);
   }
 
   /**
    * POST /organizations/{orgId}/invitations — gửi lời mời (A-03, RB-32, RB-44).
-   * Quy tắc:
-   * - Chỉ quản trị viên của tổ chức (ADMIN_ACCOUNT_ONLY); phân loại như previewInvitations (TH1, TH2, SKIP, BUSY, ADMIN,
-   *   INVALID). SKIP, BUSY, ADMIN, INVALID không ghi gì.
-   * - Mỗi email TH1 hoặc TH2: repo.upsertInvitation theo (orgId, email), tạo dòng mới hoặc ghi đè dòng DECLINED/hết hạn
-   *   (DR-12); role theo dto, invitedById = user.id, invitedAt = clock.now(), expiresAt = invitedAt + INVITATION_TTL_MS.
-   * - TH1: status PENDING, accountId của tài khoản sẵn có, không token; không tạo tài khoản mới (RB-32).
-   * - TH2: supabase.createUser({ email, name: phần trước @, emailConfirmed: true }) không mật khẩu (trigger tạo dòng
-   *   accounts cùng id); tài khoản TH2 chưa kích hoạt có sẵn thì dùng lại id, không gọi createUser lần nữa.
-   *   token = newToken(); chỉ lưu hashToken(token) vào activationTokenHash; status INACTIVE (tài khoản chưa kích hoạt, RB-32).
-   * - Ghi xong mỗi email: events.emit(EVENTS.invitationCreated, toInvitationCreatedEvent(member, user.name, token hoặc null)).
-   *   onInvitationCreated gửi email qua MAIL_SERVICE; notifications tạo thông báo trong ứng dụng cho TH1 (BR-ORG-04).
-   * - Trả toInviteResponse(items) theo thứ tự nhập.
    */
   async invite(
     user: AuthUser,
     orgId: string,
     dto: InviteDto,
   ): Promise<InviteResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): mời ${dto.emails.length} email vai trò ${dto.role} vào tổ chức ${orgId} (người mời ${user.id}, hạn tới ${new Date(this.clock.now().getTime() + INVITATION_TTL_MS).toISOString()})`,
+    this.policy.assertAdminOf(user, orgId);
+    const org = await this.repo.findById(orgId);
+    if (!org) {
+      throw new AppError('ORGANIZATION_NOT_FOUND', 'Không tìm thấy tổ chức.');
+    }
+
+    const { items, classified } = await this.classifyInvitations(
+      orgId,
+      dto.emails,
+      dto.role,
     );
+    const now = this.clock.now();
+    const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
+
+    for (const item of classified) {
+      if (item.outcome === 'TH1') {
+        const account = item.account!;
+        const member = await this.repo.upsertInvitation({
+          orgId,
+          email: item.normalizedEmail,
+          name: account.name,
+          role: dto.role,
+          status: 'PENDING',
+          accountId: account.id,
+          invitedById: user.id,
+          invitedAt: now,
+          expiresAt,
+          activationTokenHash: null,
+        });
+        this.events.emit(
+          EVENTS.invitationCreated,
+          toInvitationCreatedEvent(member, user.name, null),
+        );
+      } else if (item.outcome === 'TH2') {
+        let accountId: string | undefined = item.account?.id;
+        const name = item.normalizedEmail.split('@')[0];
+        if (!accountId) {
+          const res = (await this.supabase.createUser({
+            email: item.normalizedEmail,
+            name,
+            emailConfirmed: true,
+          })) as unknown;
+          accountId =
+            typeof res === 'string' ? res : (res as { id?: string })?.id;
+        }
+        if (!accountId) {
+          throw new AppError('INTERNAL_ERROR', 'Không thể tạo tài khoản.');
+        }
+        const token = newToken();
+        const tokenHash = hashToken(token);
+        const member = await this.repo.upsertInvitation({
+          orgId,
+          email: item.normalizedEmail,
+          name,
+          role: dto.role,
+          status: 'INACTIVE',
+          accountId,
+          invitedById: user.id,
+          invitedAt: now,
+          expiresAt,
+          activationTokenHash: tokenHash,
+        });
+        this.events.emit(
+          EVENTS.invitationCreated,
+          toInvitationCreatedEvent(member, user.name, token),
+        );
+      }
+    }
+
+    return toInviteResponse(items);
   }
 
   /**
    * POST /organizations/{orgId}/members/{memberId}/resend-invitation — gửi lại hoặc mời lại (A-02, RB-32).
-   * Quy tắc:
-   * - Chỉ quản trị viên của tổ chức (ADMIN_ACCOUNT_ONLY); dòng phải thuộc orgId (MEMBER_NOT_FOUND).
-   * - Trạng thái mới qua assertTransition(MEMBER_TRANSITIONS, status, next, 'INVITATION_ALREADY_ANSWERED'):
-   *   PENDING → PENDING (gửi lại, kể cả đã hết hạn); INACTIVE → INACTIVE (token mới, liên kết cũ hết hiệu lực);
-   *   DECLINED → PENDING (mời lại). JOINED thì INVITATION_ALREADY_ANSWERED.
-   * - Tài khoản đã kích hoạt (PENDING, DECLINED): repo.findAccountWithUsage rồi policy.inviteConflict với vai trò của
-   *   dòng; có xung đột thì ACCOUNT_IN_USE (RB-44).
-   * - repo.renewInvitation: invitedById = user.id, invitedAt = clock.now(), expiresAt = invitedAt + INVITATION_TTL_MS,
-   *   respondedAt null, activationTokenHash mới (chỉ khi INACTIVE).
-   * - Phát EVENTS.invitationCreated như invite() để gửi lại email và thông báo. Trả toMemberView(member, clock.now()).
    */
   async resendInvitation(
     user: AuthUser,
     orgId: string,
     memberId: string,
   ): Promise<MemberView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): gửi lại lời mời ${memberId} của tổ chức ${orgId} cho ${user.id} lúc ${this.clock.now().toISOString()}`,
+    this.policy.assertAdminOf(user, orgId);
+    const member = await this.repo.findMember(memberId);
+    if (!member || member.orgId !== orgId) {
+      throw new AppError(
+        'MEMBER_NOT_FOUND',
+        'Không tìm thấy lời mời trong tổ chức này.',
+      );
+    }
+
+    let nextStatus: Extract<MemberStatus, 'PENDING' | 'INACTIVE'>;
+    if (member.status === 'PENDING') {
+      nextStatus = 'PENDING';
+    } else if (member.status === 'INACTIVE') {
+      nextStatus = 'INACTIVE';
+    } else if (member.status === 'DECLINED') {
+      nextStatus = 'PENDING';
+    } else {
+      assertTransition(
+        MEMBER_TRANSITIONS,
+        member.status,
+        'PENDING',
+        'INVITATION_ALREADY_ANSWERED',
+      );
+      nextStatus = 'PENDING';
+    }
+
+    assertTransition(
+      MEMBER_TRANSITIONS,
+      member.status,
+      nextStatus,
+      'INVITATION_ALREADY_ANSWERED',
     );
+
+    if (member.status !== 'INACTIVE' && member.accountId) {
+      const account = await this.repo.findAccountWithUsage(member.accountId);
+      if (account) {
+        const conflict = this.policy.inviteConflict(account, member.role);
+        if (conflict) {
+          throw new AppError(
+            'ACCOUNT_IN_USE',
+            'Tài khoản này có vai trò xung đột với tổ chức.',
+          );
+        }
+      }
+    }
+
+    let token: string | null = null;
+    let activationTokenHash: string | null = null;
+    if (nextStatus === 'INACTIVE') {
+      token = newToken();
+      activationTokenHash = hashToken(token);
+    }
+
+    const now = this.clock.now();
+    const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
+    const renewed = await this.repo.renewInvitation(memberId, {
+      status: nextStatus,
+      invitedById: user.id,
+      invitedAt: now,
+      expiresAt,
+      activationTokenHash,
+    });
+
+    this.events.emit(
+      EVENTS.invitationCreated,
+      toInvitationCreatedEvent(renewed, user.name, token),
+    );
+    return toMemberView(renewed, now);
   }
 
   /**
    * GET /invitations/{memberId} — chi tiết lời mời cho người nhận (I-01).
-   * Quy tắc: repo.findMember, không có thì INVITATION_NOT_FOUND; chỉ người nhận (policy.assertRecipient, sai thì
-   * NOT_OWNER). Trả mọi trạng thái để I-01 hiện chờ, đã chấp nhận, đã từ chối, hết hạn (toInvitationView với
-   * clock.now(), RB-32). I-01 nhắc người nhận không bắt buộc tham gia (BR-ORG-04).
    */
   async getInvitation(
     user: AuthUser,
     memberId: string,
   ): Promise<InvitationView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): đọc lời mời ${memberId} cho người nhận ${user.id}`,
-    );
+    const member = await this.repo.findMember(memberId);
+    if (!member) {
+      throw new AppError('INVITATION_NOT_FOUND', 'Không tìm thấy lời mời.');
+    }
+    this.policy.assertRecipient(user, member);
+    return toInvitationView(member, this.clock.now());
   }
 
   /**
    * POST /invitations/{memberId}/accept — chấp nhận (I-01, RB-33, RB-44).
-   * Quy tắc:
-   * - Như getInvitation: INVITATION_NOT_FOUND, NOT_OWNER.
-   * - Đã JOINED thì trả lại lời mời (gọi lặp không lỗi). Còn lại qua
-   *   assertTransition(MEMBER_TRANSITIONS, status, 'JOINED', 'INVITATION_ALREADY_ANSWERED'): DECLINED (hay INACTIVE)
-   *   thì INVITATION_ALREADY_ANSWERED.
-   * - expiresAt <= clock.now() thì INVITATION_EXPIRED; quản trị viên phải gửi lại (RB-32).
-   * - RB-44 kiểm tra lại lúc chấp nhận vì tài khoản có thể đã đổi từ lúc mời: repo.findAccountWithUsage(user.id) rồi
-   *   policy.inviteConflict(account, member.role); có xung đột thì ACCOUNT_IN_USE.
-   * - repo.accept trong một giao dịch: JOINED, respondedAt = clock.now(), activeOrgId = orgId nếu đang null, đánh dấu đã
-   *   đọc thông báo của lời mời. Trả toInvitationView; frontend gọi lại GET /me để thấy vai trò mới.
    */
   async acceptInvitation(
     user: AuthUser,
     memberId: string,
   ): Promise<InvitationView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): chấp nhận lời mời ${memberId} của ${user.id} lúc ${this.clock.now().toISOString()}`,
+    const member = await this.repo.findMember(memberId);
+    if (!member) {
+      throw new AppError('INVITATION_NOT_FOUND', 'Không tìm thấy lời mời.');
+    }
+    this.policy.assertRecipient(user, member);
+    if (member.status === 'JOINED') {
+      return toInvitationView(member, this.clock.now());
+    }
+    assertTransition(
+      MEMBER_TRANSITIONS,
+      member.status,
+      'JOINED',
+      'INVITATION_ALREADY_ANSWERED',
     );
+    const now = this.clock.now();
+    if (isInvitationExpired(member, now)) {
+      throw new AppError('INVITATION_EXPIRED', 'Lời mời đã hết hạn.');
+    }
+
+    const account = await this.repo.findAccountWithUsage(user.id);
+    if (account) {
+      const conflict = this.policy.inviteConflict(account, member.role);
+      if (conflict) {
+        throw new AppError(
+          'ACCOUNT_IN_USE',
+          'Tài khoản của bạn xung đột vai trò với lời mời này.',
+        );
+      }
+    }
+
+    const accepted = await this.repo.accept(member, user.id, now);
+    return toInvitationView(accepted, now);
   }
 
   /**
    * POST /invitations/{memberId}/decline — từ chối (I-01, RB-33).
-   * Quy tắc:
-   * - Như getInvitation: INVITATION_NOT_FOUND, NOT_OWNER.
-   * - Đã DECLINED thì trả lại lời mời (gọi lặp không lỗi). Còn lại qua
-   *   assertTransition(MEMBER_TRANSITIONS, status, 'DECLINED', 'INVITATION_ALREADY_ANSWERED'): JOINED (hay INACTIVE) thì
-   *   INVITATION_ALREADY_ANSWERED; đã tham gia muốn rời thì nhờ quản trị viên loại khỏi tổ chức.
-   * - expiresAt <= clock.now() thì INVITATION_EXPIRED.
-   * - repo.decline: DECLINED, respondedAt = clock.now(), đánh dấu đã đọc thông báo. Không đổi gì ở tài khoản (RB-33).
    */
   async declineInvitation(
     user: AuthUser,
     memberId: string,
   ): Promise<InvitationView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): từ chối lời mời ${memberId} của ${user.id} lúc ${this.clock.now().toISOString()}`,
+    const member = await this.repo.findMember(memberId);
+    if (!member) {
+      throw new AppError('INVITATION_NOT_FOUND', 'Không tìm thấy lời mời.');
+    }
+    this.policy.assertRecipient(user, member);
+    if (member.status === 'DECLINED') {
+      return toInvitationView(member, this.clock.now());
+    }
+    assertTransition(
+      MEMBER_TRANSITIONS,
+      member.status,
+      'DECLINED',
+      'INVITATION_ALREADY_ANSWERED',
     );
+    const now = this.clock.now();
+    if (isInvitationExpired(member, now)) {
+      throw new AppError('INVITATION_EXPIRED', 'Lời mời đã hết hạn.');
+    }
+
+    const declined = await this.repo.decline(memberId, now);
+    return toInvitationView(declined, now);
   }
 
   /**
    * GET /activations/{token} — kiểm tra liên kết kích hoạt (I-02, RB-32). Route mở, không cần đăng nhập.
-   * Quy tắc: repo.findMemberByActivationTokenHash(hashToken(token)); không có (sai, đã dùng, đã bị thay khi gửi lại) thì
-   * INVITATION_NOT_FOUND. Hết hạn vẫn trả 200 với expired true để I-02 hiện trạng thái hết hạn (toActivationView với
-   * clock.now()). Không trả token hay accountId.
    */
   async getActivation(token: string): Promise<ActivationView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): kiểm tra liên kết kích hoạt ${token.slice(0, 6)}…`,
+    const member = await this.repo.findMemberByActivationTokenHash(
+      hashToken(token),
     );
+    if (!member) {
+      throw new AppError(
+        'INVITATION_NOT_FOUND',
+        'Liên kết kích hoạt không hợp lệ hoặc đã được sử dụng.',
+      );
+    }
+    return toActivationView(member, this.clock.now());
   }
 
   /**
    * POST /activations/{token} — đặt tên, mật khẩu, kích hoạt tài khoản TH2 (I-02, BR-ORG-04). Route mở.
-   * Quy tắc:
-   * - Tìm như getActivation (INVITATION_NOT_FOUND); expiresAt <= clock.now() thì ACTIVATION_EXPIRED: tài khoản chưa
-   *   kích hoạt không đăng nhập được cho đến khi được mời lại (RB-33).
-   * - assertTransition(MEMBER_TRANSITIONS, status, 'PENDING', 'INVITATION_ALREADY_ANSWERED').
-   * - supabase.setPassword(member.accountId, dto.password) (đồng thời xác nhận email); mật khẩu không lưu ở database
-   *   của Aquora, không ghi log.
-   * - repo.activate: tên dto.name (đã trim ở DTO) cho dòng org_members và accounts, status PENDING, xoá
-   *   activationTokenHash (liên kết chỉ dùng một lần).
-   * - Chưa tự tham gia tổ chức: người nhận đăng nhập bằng email và mật khẩu vừa đặt rồi chấp nhận hoặc từ chối ở I-01
-   *   (BR-ORG-04). Trả toInvitationView để frontend mở I-01 theo memberId.
    */
   async activate(token: string, dto: ActivateDto): Promise<InvitationView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-96): kích hoạt tài khoản bằng liên kết ${token.slice(0, 6)}… cho "${dto.name}" lúc ${this.clock.now().toISOString()}`,
+    const tokenHash = hashToken(token);
+    const member = await this.repo.findMemberByActivationTokenHash(tokenHash);
+    if (!member) {
+      throw new AppError(
+        'INVITATION_NOT_FOUND',
+        'Liên kết kích hoạt không hợp lệ hoặc đã được sử dụng.',
+      );
+    }
+    const now = this.clock.now();
+    if (isInvitationExpired(member, now)) {
+      throw new AppError(
+        'ACTIVATION_EXPIRED',
+        'Liên kết kích hoạt đã hết hạn.',
+      );
+    }
+    assertTransition(
+      MEMBER_TRANSITIONS,
+      member.status,
+      'PENDING',
+      'INVITATION_ALREADY_ANSWERED',
     );
+
+    await this.supabase.setPassword(member.accountId!, dto.password);
+    const activated = await this.repo.activate(
+      member.id,
+      member.accountId!,
+      dto.name,
+    );
+    return toInvitationView(activated, now);
+  }
+
+  private async classifyInvitations(
+    orgId: string,
+    rawEmails: string[],
+    role: OrgRole,
+  ): Promise<{
+    items: InviteResultItem[];
+    classified: {
+      rawEmail: string;
+      normalizedEmail: string;
+      outcome: InviteOutcome;
+      account?: AccountWithUsage;
+    }[];
+  }> {
+    const seen = new Set<string>();
+    const validEmails: string[] = [];
+
+    for (const email of rawEmails) {
+      const norm = email.trim().toLowerCase();
+      if (norm && EMAIL_RE.test(norm) && !seen.has(norm)) {
+        seen.add(norm);
+        validEmails.push(norm);
+      }
+    }
+
+    const [existingMembers, existingAccounts] = await Promise.all([
+      validEmails.length > 0
+        ? this.repo.findMembersByEmails(orgId, validEmails)
+        : [],
+      validEmails.length > 0 ? this.repo.findAccountsByEmails(validEmails) : [],
+    ]);
+
+    const memberByEmail = new Map(
+      existingMembers.map((m) => [m.email.toLowerCase(), m]),
+    );
+    const accountByEmail = new Map(
+      existingAccounts.map((a) => [a.email.toLowerCase(), a]),
+    );
+    const now = this.clock.now();
+
+    const items: InviteResultItem[] = [];
+    const classified: {
+      rawEmail: string;
+      normalizedEmail: string;
+      outcome: InviteOutcome;
+      account?: AccountWithUsage;
+    }[] = [];
+
+    const evaluatedInOrder = new Set<string>();
+
+    for (const email of rawEmails) {
+      const norm = email.trim().toLowerCase();
+      if (evaluatedInOrder.has(norm)) {
+        items.push({ email, outcome: 'SKIP' });
+        continue;
+      }
+      evaluatedInOrder.add(norm);
+
+      if (!EMAIL_RE.test(norm)) {
+        items.push({ email, outcome: 'INVALID' });
+        continue;
+      }
+
+      const existingMember = memberByEmail.get(norm);
+      if (existingMember) {
+        if (
+          existingMember.status === 'JOINED' ||
+          (!isInvitationExpired(existingMember, now) &&
+            (existingMember.status === 'PENDING' ||
+              existingMember.status === 'INACTIVE'))
+        ) {
+          items.push({ email, outcome: 'SKIP' });
+          continue;
+        }
+      }
+
+      const account = accountByEmail.get(norm);
+      if (account) {
+        const isUnactivatedTh2 =
+          account.memberships.length > 0 &&
+          account.memberships.every((m) => m.status === 'INACTIVE');
+        if (isUnactivatedTh2) {
+          items.push({ email, outcome: 'TH2' });
+          classified.push({
+            rawEmail: email,
+            normalizedEmail: norm,
+            outcome: 'TH2',
+            account,
+          });
+          continue;
+        }
+
+        const conflict = this.policy.inviteConflict(account, role);
+        if (conflict) {
+          items.push({ email, outcome: conflict });
+          continue;
+        }
+
+        items.push({ email, outcome: 'TH1' });
+        classified.push({
+          rawEmail: email,
+          normalizedEmail: norm,
+          outcome: 'TH1',
+          account,
+        });
+        continue;
+      }
+
+      items.push({ email, outcome: 'TH2' });
+      classified.push({
+        rawEmail: email,
+        normalizedEmail: norm,
+        outcome: 'TH2',
+      });
+    }
+
+    return { items, classified };
   }
 
   /**
    * Nghe EVENTS.invitationCreated (invite, resendInvitation phát): gửi email mời (TH1, liên kết tới I-01) hoặc email
    * kích hoạt (TH2, liên kết tới I-02) qua MAIL_SERVICE. Nội dung soạn ở toInvitationMail (mapper).
-   * Mẫu đã làm (một dòng); notifications nghe cùng sự kiện để tạo thông báo trong ứng dụng.
    */
   @OnEvent(EVENTS.invitationCreated)
   async onInvitationCreated(event: InvitationCreatedEvent): Promise<void> {

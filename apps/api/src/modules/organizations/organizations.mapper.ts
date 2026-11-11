@@ -1,4 +1,3 @@
-import { NotImplementedException } from '@nestjs/common';
 import type {
   ActivationView,
   InvitationView,
@@ -132,7 +131,25 @@ export function toInvitationMail(
   event: InvitationCreatedEvent,
   webOrigin: string,
 ): MailMessage {
-  throw new NotImplementedException(
-    `TODO(SCRUM-96): soạn email ${event.activationToken ? 'kích hoạt' : 'mời'} tới ${event.email} (tổ chức ${event.orgName}, liên kết từ ${webOrigin})`,
-  );
+  const origin = webOrigin.replace(/\/$/, '');
+  const roleLabel =
+    event.role === 'ADMIN'
+      ? 'Quản trị'
+      : event.role === 'TEACHER'
+        ? 'Giảng viên'
+        : 'Người học';
+
+  if (!event.activationToken) {
+    return {
+      to: event.email,
+      subject: `${event.orgName} mời bạn vào Aquora`,
+      text: `${event.invitedByName} đã mời bạn tham gia tổ chức với vai trò ${roleLabel}.\nChấp nhận hoặc từ chối trong Aquora. Lời mời hết hạn sau 7 ngày.\n${origin}/invitations/${event.memberId}`,
+    };
+  }
+
+  return {
+    to: event.email,
+    subject: 'Kích hoạt tài khoản Aquora của bạn',
+    text: `${event.orgName} đã tạo tài khoản cho bạn. Kích hoạt để đặt tên hiển thị và mật khẩu, rồi chấp nhận hoặc từ chối lời mời.\nLiên kết kích hoạt có hiệu lực 7 ngày.\n${origin}/activate/${event.activationToken}`,
+  };
 }
