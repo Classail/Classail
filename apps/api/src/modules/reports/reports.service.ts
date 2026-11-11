@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   POINTS_PER_CORRECT,
   type ActivityReport,
@@ -9,13 +9,81 @@ import {
   type QuestionSnapshot,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { hashToken } from '../../common/auth/participant-token.decorator';
+import { AppError } from '../../common/errors/app-error';
+import { paginate, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import type { ActivityQueryDto, HistoryQueryDto } from './reports.dto';
+import {
+  REPORT_CSV_HEADER,
+  toAssignmentActivityView,
+  toAttemptHistoryItem,
+  toCsv,
+  toLeaderboardRow,
+  toLiveActivityView,
+  toLiveHistoryItem,
+  toParticipantResultRow,
+  toQuestionStat,
+  toReportCsvRow,
+} from './reports.mapper';
 import { ReportsPolicy } from './reports.policy';
 import {
   REPORTS_REPOSITORY,
   type ReportsRepository,
 } from './reports.repository';
+
+/** Bản chụp câu hỏi lưu dạng Json; dữ liệu cũ hoặc hỏng thì coi như không có câu nào. */
+function toQuestionSnapshots(value: unknown): QuestionSnapshot[] {
+  return Array.isArray(value) ? (value as QuestionSnapshot[]) : [];
+}
+
+/** Đáp án lưu trong DB chỉ có dòng cho câu đã tương tác; dựng lại mảng theo questionIndex. */
+function choicesByQuestionIndex(
+  questions: readonly QuestionSnapshot[],
+  answers: readonly { questionIndex: number; choice: number | null }[],
+): (number | null)[] {
+  return questions.map(
+    (_, index) =>
+      answers.find((a) => a.questionIndex === index)?.choice ?? null,
+  );
+}
+
+function toQuestionStats(
+  questions: readonly QuestionSnapshot[],
+  participantChoices: readonly (readonly (number | null)[])[],
+  denominator: number,
+) {
+  return questions.map((question, index) =>
+    toQuestionStat(
+      index,
+      question,
+      participantChoices.map((choices) => choices[index]),
+      denominator,
+    ),
+  );
+}
+
+function averageScoreOf(
+  scores: readonly ScoreResult[],
+  denominator: number,
+): number {
+  const totalPoints = scores.reduce((sum, score) => sum + score.points, 0);
+  return denominator > 0
+    ? Math.round((totalPoints / denominator) * 100) / 100
+    : 0;
+}
+
+function averageAccuracyOf(
+  scores: readonly ScoreResult[],
+  denominator: number,
+  questionCount: number,
+): number {
+  const totalCorrect = scores.reduce((sum, score) => sum + score.correct, 0);
+  const totalAnswers = denominator * questionCount;
+  return totalAnswers > 0
+    ? Math.round((totalCorrect / totalAnswers) * 10000) / 100
+    : 0;
+}
 
 // ---------- Strategy chấm điểm (ADR-0002 mục 3, pattern 7) ----------
 
@@ -53,9 +121,24 @@ export interface Scorer {
 export const defaultScorer: Scorer = {
   pointsPerCorrect: POINTS_PER_CORRECT,
   score(questions, choices) {
-    throw new NotImplementedException(
-      `TODO(SCRUM-95): chấm ${questions.length} câu với ${choices.length} lựa chọn: so choices[i] với correctIndex để đếm đúng, sai, trống; points = đúng × ${POINTS_PER_CORRECT}; accuracy = Math.round(đúng / tổng × 10000) / 100`,
-    );
+    let correct = 0;
+    let wrong = 0;
+    let blank = 0;
+    questions.forEach((question, index) => {
+      const choice = choices[index];
+      if (choice === null || choice === undefined) blank++;
+      else if (choice === question.correctIndex) correct++;
+      else wrong++;
+    });
+    const total = questions.length;
+    return {
+      total,
+      correct,
+      wrong,
+      blank,
+      points: correct * POINTS_PER_CORRECT,
+      accuracy: total > 0 ? Math.round((correct / total) * 10000) / 100 : 0,
+    };
   },
 };
 
@@ -68,9 +151,14 @@ export const defaultScorer: Scorer = {
 export function rankRows<T extends { score: number }>(
   rows: readonly T[],
 ): (T & { rank: number })[] {
-  throw new NotImplementedException(
-    `TODO(SCRUM-95): xếp hạng ${rows.length} dòng theo điểm giảm dần, đồng điểm đồng hạng (1, 1, 3)`,
-  );
+  const sorted = [...rows].sort((a, b) => b.score - a.score);
+  let currentRank = 1;
+  return sorted.map((row, index) => {
+    if (index > 0 && row.score !== sorted[index - 1].score) {
+      currentRank = index + 1;
+    }
+    return { ...row, rank: currentRank };
+  });
 }
 
 // ---------- Use case ----------
@@ -90,11 +178,12 @@ export class ReportsService {
   /** Strategy chấm điểm; đổi cách chấm chỉ sửa dòng này. */
   private readonly scorer: Scorer = defaultScorer;
 
-  // repo, policy để protected (không phải private) chỉ vì mọi thân hàm còn TODO: noUnusedLocals báo lỗi private chưa đọc.
+  // clock để protected (không phải private) vì service chỉ đọc dữ liệu, không dùng giờ máy chủ;
+  // noUnusedLocals báo lỗi thuộc tính private không được đọc.
   constructor(
-    @Inject(REPORTS_REPOSITORY) protected readonly repo: ReportsRepository,
-    protected readonly policy: ReportsPolicy,
-    private readonly clock: ClockService,
+    @Inject(REPORTS_REPOSITORY) private readonly repo: ReportsRepository,
+    private readonly policy: ReportsPolicy,
+    protected readonly clock: ClockService,
   ) {}
 
   /**
@@ -110,9 +199,20 @@ export class ReportsService {
     user: AuthUser,
     query: ActivityQueryDto,
   ): Promise<Paginated<ActivityView>> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-95): hoạt động của ${user.id} (type ${query.type ?? 'tất cả'}, trang ${query.page ?? 1})`,
+    const { skip, take } = toSkipTake(query);
+    const { items, total } = await this.repo.listActivitiesByOwner({
+      ownerId: user.id,
+      type: query.type,
+      q: query.q,
+      skip,
+      take,
+    });
+    const data = items.map((item) =>
+      item.type === 'LIVE'
+        ? toLiveActivityView(item.live)
+        : toAssignmentActivityView(item.assignment),
     );
+    return paginate(data, total, query);
   }
 
   /**
@@ -134,9 +234,57 @@ export class ReportsService {
     sessionId: string,
     participantToken?: string,
   ): Promise<LeaderboardView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-95): bảng xếp hạng phiên ${sessionId} cho ${user?.id ?? 'khách'} (${participantToken ? 'có' : 'không có'} X-Participant-Token), ${this.scorer.pointsPerCorrect} điểm mỗi câu đúng`,
+    const session = await this.repo.findLiveWithResults(sessionId);
+    if (!session) {
+      throw new AppError(
+        'LIVE_NOT_FOUND',
+        'Không tìm thấy phiên trực tiếp này.',
+      );
+    }
+    const tokenHash = participantToken
+      ? hashToken(participantToken)
+      : undefined;
+    const viewer = this.policy.resolveLeaderboardViewer(
+      session,
+      user,
+      tokenHash,
     );
+    this.policy.assertLiveEnded(session);
+
+    const questions = toQuestionSnapshots(session.questions);
+    const candidates = session.participants
+      .filter((participant) => participant.kickedAt === null)
+      .map((participant) => {
+        const result = this.scorer.score(
+          questions,
+          choicesByQuestionIndex(questions, participant.answers),
+        );
+        return {
+          participantId: participant.id,
+          participant,
+          result,
+          score: result.points,
+          correctCount: result.correct,
+        };
+      });
+    const ranked = rankRows(candidates);
+    const visible = this.policy.visibleLeaderboard(viewer, ranked);
+    const toRow = (
+      row: (typeof ranked)[number],
+    ): ReturnType<typeof toLeaderboardRow> =>
+      toLeaderboardRow(
+        row.participant,
+        row.result,
+        row.rank,
+        session.hideAvatars,
+      );
+
+    return {
+      sessionId: session.id,
+      rows: visible.rows.map(toRow),
+      me: visible.me ? toRow(visible.me) : null,
+      total: ranked.length,
+    };
   }
 
   /**
@@ -156,9 +304,63 @@ export class ReportsService {
     user: AuthUser,
     sessionId: string,
   ): Promise<ActivityReport> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-95): báo cáo phiên live ${sessionId} cho ${user.id}`,
+    const session = await this.repo.findLiveWithResults(sessionId);
+    if (!session) {
+      throw new AppError(
+        'LIVE_NOT_FOUND',
+        'Không tìm thấy phiên trực tiếp này.',
+      );
+    }
+    this.policy.assertOwner(user, session);
+    this.policy.assertLiveEnded(session);
+
+    const questions = toQuestionSnapshots(session.questions);
+    const activeParticipants = session.participants.filter(
+      (participant) => participant.kickedAt === null,
     );
+    const scored = activeParticipants.map((participant) => {
+      const choices = choicesByQuestionIndex(questions, participant.answers);
+      return {
+        participant,
+        choices,
+        result: this.scorer.score(questions, choices),
+      };
+    });
+    const denominator = scored.length;
+    const participantRows = scored.map(({ participant, result }) =>
+      toParticipantResultRow(
+        { id: participant.id, name: participant.name, status: null },
+        result,
+      ),
+    );
+
+    return {
+      activityId: session.id,
+      type: 'LIVE',
+      title: session.quiz.title,
+      className: session.classroom?.name ?? null,
+      advanceMode: session.advanceMode,
+      questionCount: questions.length,
+      denominator,
+      recipientCount: null,
+      averageScore: averageScoreOf(
+        scored.map(({ result }) => result),
+        denominator,
+      ),
+      averageAccuracy: averageAccuracyOf(
+        scored.map(({ result }) => result),
+        denominator,
+        questions.length,
+      ),
+      participants: rankRows(participantRows),
+      questions: toQuestionStats(
+        questions,
+        scored.map(({ choices }) => choices),
+        denominator,
+      ),
+      createdAt: session.createdAt.toISOString(),
+      endedAt: session.endedAt ? session.endedAt.toISOString() : null,
+    };
   }
 
   /**
@@ -176,9 +378,72 @@ export class ReportsService {
     user: AuthUser,
     assignmentId: string,
   ): Promise<ActivityReport> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-95): báo cáo bài giao ${assignmentId} cho ${user.id}`,
+    const assignment = await this.repo.findAssignmentWithResults(assignmentId);
+    if (!assignment) {
+      throw new AppError(
+        'ASSIGNMENT_NOT_FOUND',
+        'Không tìm thấy bài giao này.',
+      );
+    }
+    this.policy.assertOwner(user, assignment);
+
+    const questions = toQuestionSnapshots(assignment.questions);
+    const closedAttempts = assignment.attempts.filter(
+      (attempt) =>
+        attempt.status === 'SUBMITTED' || attempt.status === 'AUTO_CLOSED',
     );
+    const scored = closedAttempts.map((attempt) => {
+      const choices = choicesByQuestionIndex(questions, attempt.answers);
+      return {
+        attempt,
+        choices,
+        result: this.scorer.score(questions, choices),
+      };
+    });
+    const denominator = scored.length;
+    const participantRows = scored
+      .map(({ attempt, result }) =>
+        toParticipantResultRow(
+          {
+            id: attempt.accountId,
+            name:
+              assignment.recipients.find(
+                (recipient) => recipient.accountId === attempt.accountId,
+              )?.name ?? attempt.account.name,
+            status: attempt.status,
+          },
+          result,
+        ),
+      )
+      .sort((a, b) => b.score - a.score);
+
+    return {
+      activityId: assignment.id,
+      type: 'ASSIGNMENT',
+      title: assignment.title,
+      className: assignment.classroom?.name ?? null,
+      advanceMode: null,
+      questionCount: questions.length,
+      denominator,
+      recipientCount: assignment.recipients.length,
+      averageScore: averageScoreOf(
+        scored.map(({ result }) => result),
+        denominator,
+      ),
+      averageAccuracy: averageAccuracyOf(
+        scored.map(({ result }) => result),
+        denominator,
+        questions.length,
+      ),
+      participants: participantRows,
+      questions: toQuestionStats(
+        questions,
+        scored.map(({ choices }) => choices),
+        denominator,
+      ),
+      createdAt: assignment.openedAt.toISOString(),
+      endedAt: assignment.closedAt ? assignment.closedAt.toISOString() : null,
+    };
   }
 
   /**
@@ -192,9 +457,18 @@ export class ReportsService {
     user: AuthUser,
     sessionId: string,
   ): Promise<string> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-95): xuất CSV phiên live ${sessionId} cho ${user.id} lúc ${this.clock.now().toISOString()}`,
+    const report = await this.getLiveReport(user, sessionId);
+    const rows = report.participants.map((participant) =>
+      toReportCsvRow(participant.name, {
+        total: report.questionCount,
+        correct: participant.correctCount,
+        wrong: participant.wrongCount,
+        blank: participant.blankCount,
+        points: participant.score,
+        accuracy: participant.accuracy,
+      }),
     );
+    return toCsv([REPORT_CSV_HEADER, ...rows]);
   }
 
   /**
@@ -207,9 +481,18 @@ export class ReportsService {
     user: AuthUser,
     assignmentId: string,
   ): Promise<string> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-95): xuất CSV bài giao ${assignmentId} cho ${user.id}`,
+    const report = await this.getAssignmentReport(user, assignmentId);
+    const rows = report.participants.map((participant) =>
+      toReportCsvRow(participant.name, {
+        total: report.questionCount,
+        correct: participant.correctCount,
+        wrong: participant.wrongCount,
+        blank: participant.blankCount,
+        points: participant.score,
+        accuracy: participant.accuracy,
+      }),
     );
+    return toCsv([REPORT_CSV_HEADER, ...rows]);
   }
 
   /**
@@ -226,8 +509,34 @@ export class ReportsService {
     user: AuthUser,
     query: HistoryQueryDto,
   ): Promise<Paginated<HistoryItem>> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-95): lịch sử của ${user.id} (trang ${query.page ?? 1})`,
-    );
+    const { skip, take } = toSkipTake(query);
+    const { items, total } = await this.repo.listHistoryByAccount({
+      accountId: user.id,
+      skip,
+      take,
+    });
+    const data = items.map((item) => {
+      if (item.type === 'ASSIGNMENT') {
+        const record = item.attempt;
+        const questions = toQuestionSnapshots(record.assignment.questions);
+        const score = this.policy.isAssignmentResultPublished(record.assignment)
+          ? this.scorer.score(
+              questions,
+              choicesByQuestionIndex(questions, record.answers),
+            )
+          : null;
+        return toAttemptHistoryItem(record, score);
+      }
+      const record = item.participation;
+      const questions = toQuestionSnapshots(record.session.questions);
+      return toLiveHistoryItem(
+        record,
+        this.scorer.score(
+          questions,
+          choicesByQuestionIndex(questions, record.answers),
+        ),
+      );
+    });
+    return paginate(data, total, query);
   }
 }

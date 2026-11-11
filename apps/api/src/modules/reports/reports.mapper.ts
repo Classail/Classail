@@ -1,6 +1,6 @@
-import { NotImplementedException } from '@nestjs/common';
 import type {
   ActivityView,
+  AvatarInput,
   CompletionStatus,
   HistoryItem,
   LeaderboardRow,
@@ -22,18 +22,38 @@ import type { ScoreResult } from './reports.service';
 
 /** Một dòng T-10 kiểu live: title = tên quiz, status = trạng thái phiên, advanceMode của phiên (BR-TEA-08), participantCount = _count.participants. */
 export function toLiveActivityView(item: LiveActivityRecord): ActivityView {
-  throw new NotImplementedException(
-    `TODO(SCRUM-95): đổi phiên live ${item.id} (${item.quiz.title}) sang ActivityView`,
-  );
+  return {
+    id: item.id,
+    type: 'LIVE',
+    title: item.quiz.title,
+    className: item.classroom?.name ?? null,
+    status: item.status,
+    advanceMode: item.advanceMode,
+    participantCount: item._count.participants,
+    recipientCount: null,
+    createdAt: item.createdAt.toISOString(),
+    endedAt: item.endedAt ? item.endedAt.toISOString() : null,
+  };
 }
 
 /** Một dòng T-10 kiểu bài giao: advanceMode null, participantCount = số lượt đã chốt, createdAt = openedAt, endedAt = closedAt. */
 export function toAssignmentActivityView(
   item: AssignmentActivityRecord,
 ): ActivityView {
-  throw new NotImplementedException(
-    `TODO(SCRUM-95): đổi bài giao ${item.id} (${item.title}) sang ActivityView`,
-  );
+  return {
+    id: item.id,
+    type: 'ASSIGNMENT',
+    title: item.title,
+    className: item.classroom?.name ?? null,
+    status: item.status,
+    advanceMode: null,
+    participantCount: item._count.attempts,
+    recipientCount:
+      (item._count as { attempts: number; recipients?: number }).recipients ??
+      null,
+    createdAt: item.openedAt.toISOString(),
+    endedAt: item.closedAt ? item.closedAt.toISOString() : null,
+  };
 }
 
 /**
@@ -46,9 +66,16 @@ export function toLeaderboardRow(
   rank: number,
   hideAvatars: boolean,
 ): LeaderboardRow {
-  throw new NotImplementedException(
-    `TODO(SCRUM-95): dòng hạng ${rank} cho ${participant.id} (${score.points} điểm, ẩn nhân vật: ${hideAvatars})`,
-  );
+  return {
+    rank,
+    participantId: participant.id,
+    name: participant.name,
+    avatar: hideAvatars
+      ? null
+      : ((participant.avatar as AvatarInput | null) ?? null),
+    score: score.points,
+    correctCount: score.correct,
+  };
 }
 
 /** Một dòng từng người ở T-09: live có status null; bài giao có status của lượt (SUBMITTED, AUTO_CLOSED). */
@@ -56,9 +83,17 @@ export function toParticipantResultRow(
   participant: { id: string; name: string; status: CompletionStatus | null },
   score: ScoreResult,
 ): ParticipantResultRow {
-  throw new NotImplementedException(
-    `TODO(SCRUM-95): dòng kết quả của ${participant.id} (${participant.status ?? 'live'}, ${score.points} điểm)`,
-  );
+  return {
+    id: participant.id,
+    rank: null,
+    name: participant.name,
+    status: participant.status,
+    correctCount: score.correct,
+    wrongCount: score.wrong,
+    blankCount: score.blank,
+    score: score.points,
+    accuracy: score.accuracy,
+  };
 }
 
 /**
@@ -72,9 +107,36 @@ export function toQuestionStat(
   choices: readonly (number | null | undefined)[],
   denominator: number,
 ): QuestionStat {
-  throw new NotImplementedException(
-    `TODO(SCRUM-95): thống kê câu ${index + 1} "${question.text}" từ ${choices.length} lựa chọn, mẫu số ${denominator}`,
-  );
+  const choiceCounts: [number, number, number, number] = [0, 0, 0, 0];
+  let answeredCount = 0;
+  let correctCount = 0;
+
+  for (const choice of choices) {
+    if (choice !== null && choice !== undefined) {
+      answeredCount++;
+      if (choice >= 0 && choice <= 3) {
+        choiceCounts[choice]++;
+      }
+      if (choice === question.correctIndex) {
+        correctCount++;
+      }
+    }
+  }
+
+  const accuracy =
+    denominator > 0
+      ? Math.round((correctCount / denominator) * 10000) / 100
+      : 0;
+
+  return {
+    index,
+    text: question.text,
+    correctIndex: question.correctIndex,
+    choiceCounts,
+    answeredCount,
+    correctCount,
+    accuracy,
+  };
 }
 
 /**
@@ -85,9 +147,24 @@ export function toAttemptHistoryItem(
   record: HistoryAttemptRecord,
   score: ScoreResult | null,
 ): HistoryItem {
-  throw new NotImplementedException(
-    `TODO(SCRUM-95): dòng lịch sử lượt ${record.id} của bài ${record.assignment.title} (${score ? `${score.points} điểm` : 'chưa công bố'})`,
-  );
+  const questions = Array.isArray(record.assignment.questions)
+    ? (record.assignment.questions as unknown as QuestionSnapshot[])
+    : [];
+  const finishedDate = record.submittedAt ?? record.closedAt;
+
+  return {
+    type: 'ASSIGNMENT',
+    activityId: record.assignment.id,
+    title: record.assignment.title,
+    className: record.assignment.classroom?.name ?? null,
+    score: score ? score.points : null,
+    correctCount: score ? score.correct : null,
+    questionCount: questions.length,
+    rank: null,
+    participantTotal: null,
+    finishedAt: finishedDate ? finishedDate.toISOString() : null,
+    attemptId: record.id,
+  };
 }
 
 /** Một dòng lịch sử live (S-09): phiên đã ENDED nên luôn có điểm; finishedAt = finishedAt ?? session.endedAt; attemptId null. */
@@ -95,9 +172,24 @@ export function toLiveHistoryItem(
   record: HistoryLiveRecord,
   score: ScoreResult,
 ): HistoryItem {
-  throw new NotImplementedException(
-    `TODO(SCRUM-95): dòng lịch sử live ${record.session.id} (${record.session.quiz.title}, ${score.points} điểm)`,
-  );
+  const questions = Array.isArray(record.session.questions)
+    ? (record.session.questions as unknown as QuestionSnapshot[])
+    : [];
+  const finishedDate = record.finishedAt ?? record.session.endedAt;
+
+  return {
+    type: 'LIVE',
+    activityId: record.session.id,
+    title: record.session.quiz.title,
+    className: record.session.classroom?.name ?? null,
+    score: score.points,
+    correctCount: score.correct,
+    questionCount: questions.length,
+    rank: null,
+    participantTotal: null,
+    finishedAt: finishedDate ? finishedDate.toISOString() : null,
+    attemptId: null,
+  };
 }
 
 /** Cột CSV báo cáo, giống nút Xuất CSV ở apps/web/src/screens/teacher/ActivityReport.tsx. Không có email (RB-29). */
@@ -115,9 +207,14 @@ export function toReportCsvRow(
   name: string,
   score: ScoreResult,
 ): (string | number)[] {
-  throw new NotImplementedException(
-    `TODO(SCRUM-95): dòng CSV của ${name} (${score.points} điểm)`,
-  );
+  return [
+    name,
+    score.points,
+    score.correct,
+    score.wrong,
+    score.blank,
+    score.accuracy,
+  ];
 }
 
 /**
@@ -126,7 +223,12 @@ export function toReportCsvRow(
  * Ô chữ bắt đầu bằng = + - @ thì thêm `'` phía trước để Excel không chạy công thức (tên do khách tự đặt).
  */
 export function toCsv(rows: readonly (readonly (string | number)[])[]): string {
-  throw new NotImplementedException(
-    `TODO(SCRUM-95): ghép ${rows.length} dòng thành CSV`,
-  );
+  const escapeCell = (v: string | number): string => {
+    let s = String(v ?? '');
+    if (typeof v === 'string' && /^[=+\-@]/.test(s)) {
+      s = `'${s}`;
+    }
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  return '\uFEFF' + rows.map((r) => r.map(escapeCell).join(',')).join('\n');
 }

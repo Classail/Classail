@@ -1,16 +1,29 @@
 import { Test } from '@nestjs/testing';
-import { POINTS_PER_CORRECT } from '@aquora/contracts';
+import { POINTS_PER_CORRECT, type QuestionSnapshot } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { hashToken } from '../../common/auth/participant-token.decorator';
+import type {
+  AssignmentStatus,
+  AttemptStatus,
+} from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { toCsv } from './reports.mapper';
 import { ReportsPolicy } from './reports.policy';
 import {
   REPORTS_REPOSITORY,
+  type AssignmentActivityRecord,
+  type AssignmentWithResults,
+  type HistoryAttemptRecord,
+  type HistoryLiveRecord,
+  type LiveActivityRecord,
+  type LiveParticipantWithAnswers,
+  type LiveSessionWithResults,
   type ReportsRepository,
 } from './reports.repository';
-import { defaultScorer, ReportsService } from './reports.service';
+import { defaultScorer, rankRows, ReportsService } from './reports.service';
 
-// Mẫu unit test cho service: repository là đối tượng giả (jest.fn), policy thật, giờ cố định; không cần database.
-// Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong.
+// Unit test service: repository là đối tượng giả (jest.fn), policy thật, giờ cố định; không cần database.
+// Mỗi ca bám một quy tắc BRD (RB-16, RB-17, RB-18, RB-19, RB-28, RB-29, RB-30) hoặc tiêu chí AC-07/AC-12/AC-14.
 
 const HA: AuthUser = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -24,6 +37,256 @@ const OTHER: AuthUser = {
   id: '22222222-2222-4222-8222-222222222222',
 };
 const NOW = new Date('2026-11-07T08:00:00.000Z');
+const CREATED = new Date('2026-11-07T07:00:00.000Z');
+const ENDED = new Date('2026-11-07T07:30:00.000Z');
+const SESSION_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const ASSIGNMENT_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const OPTIONS: [string, string, string, string] = ['A', 'B', 'C', 'D'];
+
+const QUESTIONS: QuestionSnapshot[] = [
+  { text: 'Câu 1', options: OPTIONS, correctIndex: 0 },
+  { text: 'Câu 2', options: OPTIONS, correctIndex: 1 },
+  { text: 'Câu 3', options: OPTIONS, correctIndex: 2 },
+  { text: 'Câu 4', options: OPTIONS, correctIndex: 3 },
+  { text: 'Câu 5', options: OPTIONS, correctIndex: 0 },
+];
+
+const TEN_QUESTIONS: QuestionSnapshot[] = Array.from(
+  { length: 10 },
+  (_, index) => ({
+    text: `Câu ${index + 1}`,
+    options: OPTIONS,
+    correctIndex: 0,
+  }),
+);
+
+const ALL_CORRECT = [0, 1, 2, 3, 0];
+const ALL_WRONG = [1, 0, 0, 0, 1];
+const DEFAULT_AVATAR = { skin: 'cat', color: 'blue', accessory: 'none' };
+
+let sequence = 0;
+
+function liveAnswers(
+  participantId: string,
+  choices: readonly (number | null)[],
+  questions: readonly QuestionSnapshot[] = QUESTIONS,
+) {
+  return choices.flatMap((choice, questionIndex) =>
+    choice === null || choice === undefined
+      ? []
+      : [
+          {
+            participantId,
+            questionIndex,
+            choice,
+            correct: choice === questions[questionIndex]?.correctIndex,
+            points: choice === questions[questionIndex]?.correctIndex ? 100 : 0,
+            answeredAt: NOW,
+          },
+        ],
+  );
+}
+
+function participant(
+  overrides: {
+    id?: string;
+    name?: string;
+    choices?: readonly (number | null)[];
+    questions?: readonly QuestionSnapshot[];
+    accountId?: string | null;
+    kickedAt?: Date | null;
+    tokenHash?: string;
+    joinedAt?: Date;
+    finishedAt?: Date | null;
+  } = {},
+): LiveParticipantWithAnswers {
+  const id = overrides.id ?? `participant-${++sequence}`;
+  return {
+    id,
+    sessionId: SESSION_ID,
+    accountId: overrides.accountId ?? null,
+    name: overrides.name ?? `Người chơi ${id}`,
+    avatar: DEFAULT_AVATAR as LiveParticipantWithAnswers['avatar'],
+    tokenHash: overrides.tokenHash ?? `token-hash-${id}`,
+    joinedAt: overrides.joinedAt ?? NOW,
+    kickedAt: overrides.kickedAt ?? null,
+    currentIndex: 0,
+    questionStartedAt: null,
+    finishedAt: overrides.finishedAt ?? null,
+    answers: liveAnswers(
+      id,
+      overrides.choices ?? [],
+      overrides.questions ?? QUESTIONS,
+    ),
+  };
+}
+
+function session(
+  overrides: Partial<LiveSessionWithResults> = {},
+): LiveSessionWithResults {
+  return {
+    id: SESSION_ID,
+    ownerId: HA.id,
+    quizId: 'quiz-1',
+    classId: null,
+    title: 'Cấu trúc dữ liệu',
+    kind: 'OPEN',
+    advanceMode: 'TEACHER',
+    questionDuration: 30,
+    pin: '123456',
+    status: 'ENDED',
+    hideAvatars: false,
+    questions: QUESTIONS as unknown as LiveSessionWithResults['questions'],
+    currentIndex: 4,
+    questionStartedAt: null,
+    createdAt: CREATED,
+    startedAt: CREATED,
+    endedAt: ENDED,
+    endedEarly: false,
+    quiz: { title: 'Cấu trúc dữ liệu' },
+    classroom: null,
+    participants: [],
+    ...overrides,
+  };
+}
+
+function liveActivity(
+  overrides: Partial<LiveActivityRecord> = {},
+): LiveActivityRecord {
+  return {
+    ...session(),
+    quiz: { title: 'Cấu trúc dữ liệu' },
+    classroom: { name: 'CSC10004 · Nhóm 2' },
+    _count: { participants: 5 },
+    ...overrides,
+  };
+}
+
+function attempt(overrides: {
+  id?: string;
+  accountId: string;
+  accountName?: string;
+  status?: AttemptStatus;
+  choices?: readonly (number | null)[];
+  questions?: readonly QuestionSnapshot[];
+  startedAt?: Date;
+  submittedAt?: Date | null;
+  closedAt?: Date | null;
+}) {
+  const id = overrides.id ?? `attempt-${++sequence}`;
+  const status = overrides.status ?? 'SUBMITTED';
+  return {
+    id,
+    assignmentId: ASSIGNMENT_ID,
+    accountId: overrides.accountId,
+    status,
+    currentIndex: 0,
+    version: 1,
+    startedAt: overrides.startedAt ?? NOW,
+    submittedAt: overrides.submittedAt ?? (status === 'SUBMITTED' ? NOW : null),
+    closedAt: overrides.closedAt ?? (status === 'AUTO_CLOSED' ? NOW : null),
+    answers: liveAnswers(
+      id,
+      overrides.choices ?? [],
+      overrides.questions ?? QUESTIONS,
+    ).map((answer) => ({
+      attemptId: id,
+      questionIndex: answer.questionIndex,
+      choice: answer.choice,
+      updatedAt: NOW,
+    })),
+    account: { name: overrides.accountName ?? 'Tài khoản' },
+  };
+}
+
+function assignment(
+  overrides: Partial<AssignmentWithResults> = {},
+): AssignmentWithResults {
+  return {
+    id: ASSIGNMENT_ID,
+    ownerId: HA.id,
+    quizId: 'quiz-1',
+    classId: null,
+    title: 'Bài tập tuần 10',
+    questions: QUESTIONS as unknown as AssignmentWithResults['questions'],
+    status: 'OPEN',
+    openedAt: CREATED,
+    closedAt: null,
+    classroom: { name: 'CSC10004 · Nhóm 2' },
+    recipients: [],
+    attempts: [],
+    ...overrides,
+  };
+}
+
+function assignmentActivity(
+  overrides: Partial<AssignmentActivityRecord> = {},
+): AssignmentActivityRecord {
+  return {
+    ...assignment(),
+    classroom: { name: 'CSC10004 · Nhóm 2' },
+    _count: { attempts: 3 },
+    ...overrides,
+  };
+}
+
+function historyAttempt(
+  overrides: {
+    id?: string;
+    attemptStatus?: AttemptStatus;
+    assignmentStatus?: AssignmentStatus;
+    choices?: readonly (number | null)[];
+    startedAt?: Date;
+  } = {},
+): HistoryAttemptRecord {
+  const assignmentStatus = overrides.assignmentStatus ?? 'CLOSED';
+  const base = attempt({
+    id: overrides.id,
+    accountId: HA.id,
+    status: overrides.attemptStatus ?? 'SUBMITTED',
+    choices: overrides.choices ?? ALL_CORRECT,
+    startedAt: overrides.startedAt,
+    closedAt: assignmentStatus === 'CLOSED' ? ENDED : null,
+  });
+  return {
+    ...base,
+    assignment: {
+      id: ASSIGNMENT_ID,
+      title: 'Bài tập tuần 10',
+      questions: QUESTIONS as never,
+      status: assignmentStatus,
+      closedAt: assignmentStatus === 'CLOSED' ? ENDED : null,
+      classroom: { name: 'CSC10004 · Nhóm 2' },
+    },
+  };
+}
+
+function historyLive(
+  overrides: {
+    id?: string;
+    choices?: readonly (number | null)[];
+    joinedAt?: Date;
+    endedAt?: Date | null;
+  } = {},
+): HistoryLiveRecord {
+  const base = participant({
+    id: overrides.id,
+    accountId: HA.id,
+    choices: overrides.choices ?? ALL_CORRECT,
+    joinedAt: overrides.joinedAt,
+  });
+  return {
+    ...base,
+    session: {
+      id: SESSION_ID,
+      questions: QUESTIONS as never,
+      status: 'ENDED',
+      endedAt: overrides.endedAt ?? ENDED,
+      quiz: { title: 'Cấu trúc dữ liệu' },
+      classroom: { name: 'CSC10004 · Nhóm 2' },
+    },
+  };
+}
 
 async function setup() {
   const repo: jest.Mocked<ReportsRepository> = {
@@ -69,89 +332,836 @@ describe('ReportsService', () => {
   });
 
   describe('defaultScorer và rankRows', () => {
-    it.todo(
-      'AC-07: 5 câu, 3 đúng, 1 sai, 1 trống → 300 điểm, 60%, sai và trống tách riêng (RB-17, RB-18)',
-    );
-    it.todo('độ chính xác làm tròn 2 chữ số: 2/3 câu đúng → 66.67 (RB-17)');
-    it.todo('thiếu phần tử hoặc null trong choices tính là trống');
-    it.todo('quiz 0 câu cho độ chính xác 0, không chia cho 0');
-    it.todo(
-      'rankRows: điểm 200, 300, 300 → hạng 1, 1, 3; không dùng thời gian phá hoà (RB-28)',
-    );
+    it('AC-07: 5 câu, 3 đúng, 1 sai, 1 trống → 300 điểm, 60%, sai và trống tách riêng (RB-17, RB-18)', () => {
+      const score = defaultScorer.score(QUESTIONS, [0, 1, 2, 0, null]);
+
+      expect(score).toEqual({
+        total: 5,
+        correct: 3,
+        wrong: 1,
+        blank: 1,
+        points: 300,
+        accuracy: 60,
+      });
+    });
+
+    it('độ chính xác làm tròn 2 chữ số: 2/3 câu đúng → 66.67 (RB-17)', () => {
+      const score = defaultScorer.score(QUESTIONS.slice(0, 3), [0, 1, 0]);
+
+      expect(score.correct).toBe(2);
+      expect(score.wrong).toBe(1);
+      expect(score.accuracy).toBe(66.67);
+    });
+
+    it('thiếu phần tử hoặc null trong choices tính là trống', () => {
+      const score = defaultScorer.score(QUESTIONS, [0]);
+
+      expect(score.correct).toBe(1);
+      expect(score.wrong).toBe(0);
+      expect(score.blank).toBe(4);
+
+      const withUndefined = defaultScorer.score(QUESTIONS, [
+        0,
+        undefined,
+        null,
+      ]);
+      expect(withUndefined.correct).toBe(1);
+      expect(withUndefined.blank).toBe(4);
+    });
+
+    it('quiz 0 câu cho độ chính xác 0, không chia cho 0', () => {
+      const score = defaultScorer.score([], []);
+
+      expect(score).toEqual({
+        total: 0,
+        correct: 0,
+        wrong: 0,
+        blank: 0,
+        points: 0,
+        accuracy: 0,
+      });
+      expect(Number.isNaN(score.accuracy)).toBe(false);
+    });
+
+    it('rankRows: điểm 200, 300, 300 → hạng 1, 1, 3; không dùng thời gian phá hoà (RB-28)', () => {
+      const ranked = rankRows([
+        { id: 'thap', score: 200 },
+        { id: 'som', score: 300 },
+        { id: 'muon', score: 300 },
+      ]);
+
+      expect(ranked.map((row) => row.id)).toEqual(['som', 'muon', 'thap']);
+      expect(ranked.map((row) => row.rank)).toEqual([1, 1, 3]);
+    });
   });
 
   describe('listActivities (T-10)', () => {
-    it.todo(
-      'chỉ lấy hoạt động của người gọi, live và bài giao trộn chung, mới nhất trước (RB-19)',
-    );
-    it.todo('lọc type LIVE hoặc ASSIGNMENT, tìm theo tên, phân trang');
-    it.todo('live kèm advanceMode, bài giao advanceMode null (BR-TEA-08)');
-    it.todo(
-      'participantCount: live đếm người chưa bị mời ra, bài giao đếm lượt đã chốt (RB-30)',
-    );
+    it('chỉ lấy hoạt động của người gọi, live và bài giao trộn chung, mới nhất trước (RB-19)', async () => {
+      const { service, repo } = await setup();
+      const live = liveActivity({
+        id: 'live-1',
+        createdAt: new Date('2026-11-07T09:00:00.000Z'),
+      });
+      const given = assignmentActivity({
+        id: 'assignment-1',
+        openedAt: new Date('2026-11-07T08:00:00.000Z'),
+      });
+      repo.listActivitiesByOwner.mockResolvedValue({
+        items: [
+          { type: 'LIVE', live },
+          { type: 'ASSIGNMENT', assignment: given },
+        ],
+        total: 2,
+      });
+
+      const result = await service.listActivities(HA, {});
+
+      expect(repo.listActivitiesByOwner).toHaveBeenCalledWith(
+        expect.objectContaining({ ownerId: HA.id, skip: 0, take: 20 }),
+      );
+      expect(result.data.map((item) => item.id)).toEqual([
+        'live-1',
+        'assignment-1',
+      ]);
+      expect(result.meta).toEqual({ page: 1, pageSize: 20, total: 2 });
+    });
+
+    it('lọc type LIVE hoặc ASSIGNMENT, tìm theo tên, phân trang', async () => {
+      const { service, repo } = await setup();
+      repo.listActivitiesByOwner.mockResolvedValue({ items: [], total: 0 });
+
+      const result = await service.listActivities(HA, {
+        type: 'LIVE',
+        q: 'AVL',
+        page: 2,
+        pageSize: 5,
+      });
+
+      expect(repo.listActivitiesByOwner).toHaveBeenCalledWith({
+        ownerId: HA.id,
+        type: 'LIVE',
+        q: 'AVL',
+        skip: 5,
+        take: 5,
+      });
+      expect(result.meta).toEqual({ page: 2, pageSize: 5, total: 0 });
+    });
+
+    it('live kèm advanceMode, bài giao advanceMode null (BR-TEA-08)', async () => {
+      const { service, repo } = await setup();
+      repo.listActivitiesByOwner.mockResolvedValue({
+        items: [
+          { type: 'LIVE', live: liveActivity({ advanceMode: 'AUTO' }) },
+          {
+            type: 'ASSIGNMENT',
+            assignment: assignmentActivity({ id: 'assignment-1' }),
+          },
+        ],
+        total: 2,
+      });
+
+      const result = await service.listActivities(HA, {});
+
+      expect(result.data[0].advanceMode).toBe('AUTO');
+      expect(result.data[1].advanceMode).toBeNull();
+    });
+
+    it('participantCount: live đếm người chưa bị mời ra, bài giao đếm lượt đã chốt (RB-30)', async () => {
+      const { service, repo } = await setup();
+      const live = liveActivity({ _count: { participants: 4 } });
+      const given = assignmentActivity({ _count: { attempts: 3 } });
+      (given._count as { attempts: number; recipients?: number }).recipients =
+        30;
+      repo.listActivitiesByOwner.mockResolvedValue({
+        items: [
+          { type: 'LIVE', live },
+          { type: 'ASSIGNMENT', assignment: given },
+        ],
+        total: 2,
+      });
+
+      const result = await service.listActivities(HA, {});
+
+      expect(result.data[0].participantCount).toBe(4);
+      expect(result.data[0].recipientCount).toBeNull();
+      expect(result.data[1].participantCount).toBe(3);
+      expect(result.data[1].recipientCount).toBe(30);
+    });
   });
 
   describe('getLeaderboard (T-07, G-05)', () => {
-    it.todo('trả LIVE_NOT_FOUND khi không có phiên');
-    it.todo('phiên chưa ENDED thì LIVE_NOT_ENDED (RB-16, RB-28)');
-    it.todo('chủ phiên thấy toàn bộ bảng, me null (RB-29)');
-    it.todo(
-      'người chơi gửi X-Participant-Token thấy top 10 và dòng của mình dù ngoài top 10 (RB-29, AC-14)',
-    );
-    it.todo('nhận người chơi bằng tài khoản đã vào phòng khi không gửi token');
-    it.todo('không token, không đăng nhập: UNAUTHENTICATED');
-    it.todo('token sai hoặc người ngoài phiên: PARTICIPANT_NOT_FOUND (RB-29)');
-    it.todo('người bị mời ra: PARTICIPANT_KICKED, không có trong bảng');
-    it.todo(
-      'đồng điểm đồng hạng 1, 1, 3; không dùng thời gian phá hoà (RB-28, AC-14)',
-    );
-    it.todo(
-      'không có email; tên trùng giữ hậu tố (2), (3); avatar null khi hideAvatars (RB-29)',
-    );
+    it('trả LIVE_NOT_FOUND khi không có phiên', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(null);
+
+      await expect(
+        service.getLeaderboard(HA, SESSION_ID),
+      ).rejects.toMatchObject({ code: 'LIVE_NOT_FOUND' });
+    });
+
+    it('phiên chưa ENDED thì LIVE_NOT_ENDED (RB-16, RB-28)', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({ status: 'RUNNING', participants: [participant()] }),
+      );
+
+      await expect(
+        service.getLeaderboard(HA, SESSION_ID),
+      ).rejects.toMatchObject({ code: 'LIVE_NOT_ENDED' });
+    });
+
+    it('chủ phiên thấy toàn bộ bảng, me null (RB-29)', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          participants: [
+            participant({ id: 'p1', choices: ALL_CORRECT }),
+            participant({ id: 'p2', choices: [0, 1, 2, null, null] }),
+            participant({ id: 'p3', choices: [] }),
+          ],
+        }),
+      );
+
+      const result = await service.getLeaderboard(HA, SESSION_ID);
+
+      expect(result.total).toBe(3);
+      expect(result.me).toBeNull();
+      expect(result.rows.map((row) => row.score)).toEqual([500, 300, 0]);
+      expect(result.rows.map((row) => row.rank)).toEqual([1, 2, 3]);
+    });
+
+    it('người chơi gửi X-Participant-Token thấy top 10 và dòng của mình dù ngoài top 10 (RB-29, AC-14)', async () => {
+      const { service, repo } = await setup();
+      const leaders = Array.from({ length: 12 }, (_, index) =>
+        participant({
+          id: `leader-${index}`,
+          name: `Dẫn đầu ${index + 1}`,
+          choices: ALL_CORRECT,
+        }),
+      );
+      const me = participant({
+        id: 'me',
+        name: 'Người hạng chót',
+        choices: ALL_WRONG,
+        tokenHash: hashToken('token-cua-toi'),
+      });
+      repo.findLiveWithResults.mockResolvedValue(
+        session({ participants: [...leaders, me] }),
+      );
+
+      const result = await service.getLeaderboard(
+        undefined,
+        SESSION_ID,
+        'token-cua-toi',
+      );
+
+      expect(result.rows).toHaveLength(10);
+      expect(result.total).toBe(13);
+      expect(result.me).not.toBeNull();
+      expect(result.me?.participantId).toBe('me');
+      expect(result.me?.rank).toBe(13);
+      expect(result.rows.some((row) => row.participantId === 'me')).toBe(false);
+    });
+
+    it('nhận người chơi bằng tài khoản đã vào phòng khi không gửi token', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          participants: [
+            participant({
+              id: 'p-account',
+              accountId: OTHER.id,
+              choices: ALL_CORRECT,
+            }),
+          ],
+        }),
+      );
+
+      const result = await service.getLeaderboard(OTHER, SESSION_ID);
+
+      expect(result.me?.participantId).toBe('p-account');
+      expect(result.me?.score).toBe(500);
+    });
+
+    it('không token, không đăng nhập: UNAUTHENTICATED', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({ participants: [participant()] }),
+      );
+
+      await expect(
+        service.getLeaderboard(undefined, SESSION_ID),
+      ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    });
+
+    it('token sai hoặc người ngoài phiên: PARTICIPANT_NOT_FOUND (RB-29)', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({ participants: [participant({ id: 'p1' })] }),
+      );
+
+      await expect(
+        service.getLeaderboard(undefined, SESSION_ID, 'token-sai'),
+      ).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
+      await expect(
+        service.getLeaderboard(OTHER, SESSION_ID),
+      ).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
+    });
+
+    it('người bị mời ra: PARTICIPANT_KICKED, không có trong bảng', async () => {
+      const { service, repo } = await setup();
+      const kicked = participant({
+        id: 'kicked',
+        kickedAt: NOW,
+        tokenHash: hashToken('token-bi-kick'),
+        choices: ALL_CORRECT,
+      });
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          participants: [participant({ id: 'p1' }), kicked],
+        }),
+      );
+
+      await expect(
+        service.getLeaderboard(undefined, SESSION_ID, 'token-bi-kick'),
+      ).rejects.toMatchObject({ code: 'PARTICIPANT_KICKED' });
+
+      const hostView = await service.getLeaderboard(HA, SESSION_ID);
+      expect(hostView.rows.map((row) => row.participantId)).not.toContain(
+        'kicked',
+      );
+      expect(hostView.total).toBe(1);
+    });
+
+    it('đồng điểm đồng hạng 1, 1, 3; không dùng thời gian phá hoà (RB-28, AC-14)', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          participants: [
+            participant({ id: 'nhanh', choices: [0, 1, 2, null, null] }),
+            participant({ id: 'cham', choices: [0, 1, 2, null, null] }),
+            participant({ id: 'thap', choices: [0, 1, null, null, null] }),
+          ],
+        }),
+      );
+
+      const result = await service.getLeaderboard(HA, SESSION_ID);
+
+      expect(result.rows.map((row) => row.participantId)).toEqual([
+        'nhanh',
+        'cham',
+        'thap',
+      ]);
+      expect(result.rows.map((row) => row.rank)).toEqual([1, 1, 3]);
+    });
+
+    it('không có email; tên trùng giữ hậu tố (2), (3); avatar null khi hideAvatars (RB-29)', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          hideAvatars: true,
+          participants: [
+            participant({ id: 'p1', name: 'Trần Minh', choices: ALL_CORRECT }),
+            participant({
+              id: 'p2',
+              name: 'Trần Minh (2)',
+              choices: ALL_CORRECT,
+            }),
+          ],
+        }),
+      );
+
+      const result = await service.getLeaderboard(HA, SESSION_ID);
+
+      expect(result.rows.map((row) => row.name)).toEqual([
+        'Trần Minh',
+        'Trần Minh (2)',
+      ]);
+      for (const row of result.rows) {
+        expect(row).not.toHaveProperty('email');
+        expect(row.avatar).toBeNull();
+      }
+    });
   });
 
   describe('getLiveReport (T-09)', () => {
-    it.todo('trả LIVE_NOT_FOUND khi không có phiên');
-    it.todo('chặn người không phải chủ phiên (NOT_OWNER, RB-19)');
-    it.todo('phiên chưa ENDED thì LIVE_NOT_ENDED (BR-TEA-08)');
-    it.todo(
-      'kết thúc sớm vẫn chia cho tổng số câu bản chụp; sai và trống tách riêng (RB-18)',
-    );
-    it.todo(
-      'mẫu số là số người tham gia; tỷ lệ đúng từng câu = đúng / mẫu số, làm tròn 2 chữ số',
-    );
-    it.todo('participants sắp theo hạng, không gồm người bị mời ra');
-    it.todo('báo cáo có advanceMode của phiên (BR-TEA-08)');
+    it('trả LIVE_NOT_FOUND khi không có phiên', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(null);
+
+      await expect(service.getLiveReport(HA, SESSION_ID)).rejects.toMatchObject(
+        {
+          code: 'LIVE_NOT_FOUND',
+        },
+      );
+    });
+
+    it('chặn người không phải chủ phiên (NOT_OWNER, RB-19)', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(session());
+
+      await expect(
+        service.getLiveReport(OTHER, SESSION_ID),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    });
+
+    it('phiên chưa ENDED thì LIVE_NOT_ENDED (BR-TEA-08)', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({ status: 'WAITING' }),
+      );
+
+      await expect(service.getLiveReport(HA, SESSION_ID)).rejects.toMatchObject(
+        {
+          code: 'LIVE_NOT_ENDED',
+        },
+      );
+    });
+
+    it('kết thúc sớm vẫn chia cho tổng số câu bản chụp; sai và trống tách riêng (RB-18)', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          questions:
+            TEN_QUESTIONS as unknown as LiveSessionWithResults['questions'],
+          endedEarly: true,
+          participants: [
+            participant({
+              id: 'p1',
+              name: 'Trả lời 3 câu',
+              choices: [0, 0, 0],
+              questions: TEN_QUESTIONS,
+            }),
+          ],
+        }),
+      );
+
+      const report = await service.getLiveReport(HA, SESSION_ID);
+
+      expect(report.questionCount).toBe(10);
+      expect(report.denominator).toBe(1);
+      expect(report.participants[0]).toMatchObject({
+        id: 'p1',
+        correctCount: 3,
+        wrongCount: 0,
+        blankCount: 7,
+        score: 300,
+        accuracy: 30,
+      });
+    });
+
+    it('mẫu số là số người tham gia; tỷ lệ đúng từng câu = đúng / mẫu số, làm tròn 2 chữ số', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          participants: [
+            participant({ id: 'p1', choices: ALL_CORRECT }),
+            participant({ id: 'p2', choices: ALL_CORRECT }),
+            participant({ id: 'p3', choices: [0, 0, 0, 0, 0] }),
+            participant({ id: 'p4', choices: [1, 0, 0, 0, 0] }),
+            participant({ id: 'p5', choices: [null, null, null, null, null] }),
+          ],
+        }),
+      );
+
+      const report = await service.getLiveReport(HA, SESSION_ID);
+
+      expect(report.denominator).toBe(5);
+      expect(report.questions[0]).toMatchObject({
+        index: 0,
+        correctCount: 3,
+        answeredCount: 4,
+        accuracy: 60,
+      });
+      expect(report.questions[1]).toMatchObject({
+        index: 1,
+        correctCount: 2,
+        answeredCount: 4,
+        accuracy: 40,
+      });
+      expect(report.averageScore).toBe(260);
+      expect(report.averageAccuracy).toBe(52);
+    });
+
+    it('participants sắp theo hạng, không gồm người bị mời ra', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          participants: [
+            participant({ id: 'p1', choices: [0, 1, 2, null, null] }),
+            participant({ id: 'p2', choices: [0, 1, null, null, null] }),
+            participant({
+              id: 'bi-kick',
+              choices: ALL_CORRECT,
+              kickedAt: NOW,
+            }),
+          ],
+        }),
+      );
+
+      const report = await service.getLiveReport(HA, SESSION_ID);
+
+      expect(report.denominator).toBe(2);
+      expect(report.participants.map((row) => row.id)).toEqual(['p1', 'p2']);
+      expect(report.participants.map((row) => row.rank)).toEqual([1, 2]);
+      expect(report.participants.map((row) => row.id)).not.toContain('bi-kick');
+    });
+
+    it('báo cáo có advanceMode của phiên (BR-TEA-08)', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({ advanceMode: 'AUTO' }),
+      );
+
+      const report = await service.getLiveReport(HA, SESSION_ID);
+
+      expect(report.advanceMode).toBe('AUTO');
+      expect(report.title).toBe('Cấu trúc dữ liệu');
+      expect(report.className).toBeNull();
+    });
   });
 
   describe('getAssignmentReport (T-09)', () => {
-    it.todo('trả ASSIGNMENT_NOT_FOUND khi không có bài');
-    it.todo('chặn người không phải chủ bài (NOT_OWNER, RB-19)');
-    it.todo('đọc được khi bài còn OPEN; chỉ tính lượt SUBMITTED, AUTO_CLOSED');
-    it.todo(
-      'AC-12: 30 người được giao, 20 lượt chốt → denominator 20; 10 người chưa bắt đầu không có dòng điểm 0 (RB-30)',
-    );
-    it.todo(
-      'tên lấy từ danh sách được giao, không có thì tên tài khoản; không có email',
-    );
+    it('trả ASSIGNMENT_NOT_FOUND khi không có bài', async () => {
+      const { service, repo } = await setup();
+      repo.findAssignmentWithResults.mockResolvedValue(null);
+
+      await expect(
+        service.getAssignmentReport(HA, ASSIGNMENT_ID),
+      ).rejects.toMatchObject({ code: 'ASSIGNMENT_NOT_FOUND' });
+    });
+
+    it('chặn người không phải chủ bài (NOT_OWNER, RB-19)', async () => {
+      const { service, repo } = await setup();
+      repo.findAssignmentWithResults.mockResolvedValue(assignment());
+
+      await expect(
+        service.getAssignmentReport(OTHER, ASSIGNMENT_ID),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    });
+
+    it('đọc được khi bài còn OPEN; chỉ tính lượt SUBMITTED, AUTO_CLOSED', async () => {
+      const { service, repo } = await setup();
+      repo.findAssignmentWithResults.mockResolvedValue(
+        assignment({
+          status: 'OPEN',
+          attempts: [
+            attempt({
+              id: 'submitted',
+              accountId: 'acc-1',
+              status: 'SUBMITTED',
+              choices: ALL_CORRECT,
+            }),
+            attempt({
+              id: 'auto-closed',
+              accountId: 'acc-2',
+              status: 'AUTO_CLOSED',
+              choices: [0, 1, null, null, null],
+            }),
+            attempt({
+              id: 'in-progress',
+              accountId: 'acc-3',
+              status: 'IN_PROGRESS',
+              choices: ALL_CORRECT,
+            }),
+          ],
+        }),
+      );
+
+      const report = await service.getAssignmentReport(HA, ASSIGNMENT_ID);
+
+      expect(report.denominator).toBe(2);
+      expect(report.participants.map((row) => row.status)).toEqual([
+        'SUBMITTED',
+        'AUTO_CLOSED',
+      ]);
+      expect(report.participants.map((row) => row.score)).toEqual([500, 200]);
+      expect(report.averageScore).toBe(350);
+      expect(report.questions[2]).toMatchObject({
+        correctCount: 1,
+        answeredCount: 1,
+        accuracy: 50,
+      });
+    });
+
+    it('AC-12: 30 người được giao, 20 lượt chốt → denominator 20; 10 người chưa bắt đầu không có dòng điểm 0 (RB-30)', async () => {
+      const { service, repo } = await setup();
+      const recipients = Array.from({ length: 30 }, (_, index) => ({
+        assignmentId: ASSIGNMENT_ID,
+        accountId: `acc-${index}`,
+        name: `Sinh viên ${index + 1}`,
+      }));
+      const attempts = recipients.slice(0, 20).map((recipient, index) =>
+        attempt({
+          id: `attempt-${index}`,
+          accountId: recipient.accountId,
+          status: 'SUBMITTED',
+          choices: ALL_CORRECT,
+        }),
+      );
+      repo.findAssignmentWithResults.mockResolvedValue(
+        assignment({ recipients, attempts }),
+      );
+
+      const report = await service.getAssignmentReport(HA, ASSIGNMENT_ID);
+
+      expect(report.denominator).toBe(20);
+      expect(report.recipientCount).toBe(30);
+      expect(report.participants).toHaveLength(20);
+      expect(report.participants.every((row) => row.score === 500)).toBe(true);
+      expect(report.participants.some((row) => row.score === 0)).toBe(false);
+    });
+
+    it('tên lấy từ danh sách được giao, không có thì tên tài khoản; không có email', async () => {
+      const { service, repo } = await setup();
+      repo.findAssignmentWithResults.mockResolvedValue(
+        assignment({
+          recipients: [
+            {
+              assignmentId: ASSIGNMENT_ID,
+              accountId: 'acc-trong-danh-sach',
+              name: 'Tên trong danh sách',
+            },
+          ],
+          attempts: [
+            attempt({
+              accountId: 'acc-trong-danh-sach',
+              accountName: 'Tên tài khoản',
+              choices: ALL_CORRECT,
+            }),
+            attempt({
+              accountId: 'acc-ngoai-danh-sach',
+              accountName: 'Tên ngoài danh sách',
+              choices: ALL_CORRECT,
+            }),
+          ],
+        }),
+      );
+
+      const report = await service.getAssignmentReport(HA, ASSIGNMENT_ID);
+
+      expect(report.participants.map((row) => row.name)).toEqual([
+        'Tên trong danh sách',
+        'Tên ngoài danh sách',
+      ]);
+      for (const row of report.participants) {
+        expect(row).not.toHaveProperty('email');
+      }
+    });
   });
 
   describe('xuất CSV (T-09)', () => {
-    it.todo(
-      'CSV live: cùng quyền như báo cáo; cột Người tham gia, Điểm, Đúng, Sai, Trống, Độ chính xác (%); sắp theo hạng',
-    );
-    it.todo('CSV bài giao: chỉ lượt đã chốt, cùng quyền như báo cáo');
-    it.todo(
-      'CSV có BOM UTF-8, ô trong ngoặc kép, dấu " nhân đôi, chặn ô bắt đầu bằng = + - @',
-    );
+    it('CSV live: cùng quyền như báo cáo; cột Người tham gia, Điểm, Đúng, Sai, Trống, Độ chính xác (%); sắp theo hạng', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          participants: [
+            participant({
+              id: 'p1',
+              name: 'Nguyễn Thu Hà',
+              choices: ALL_CORRECT,
+            }),
+            participant({
+              id: 'p2',
+              name: 'Trần Minh',
+              choices: [0, 1, null, null, null],
+            }),
+          ],
+        }),
+      );
+
+      const csv = await service.exportLiveReportCsv(HA, SESSION_ID);
+      const lines = csv.split('\n');
+
+      expect(csv.startsWith('\uFEFF')).toBe(true);
+      expect(lines[0]).toBe(
+        '\uFEFF"Người tham gia","Điểm","Đúng","Sai","Trống","Độ chính xác (%)"',
+      );
+      expect(lines[1]).toBe('"Nguyễn Thu Hà","500","5","0","0","100"');
+      expect(lines[2]).toBe('"Trần Minh","200","2","0","3","40"');
+
+      repo.findLiveWithResults.mockResolvedValue(session());
+      await expect(
+        service.exportLiveReportCsv(OTHER, SESSION_ID),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    });
+
+    it('CSV bài giao: chỉ lượt đã chốt, cùng quyền như báo cáo', async () => {
+      const { service, repo } = await setup();
+      repo.findAssignmentWithResults.mockResolvedValue(
+        assignment({
+          recipients: [
+            {
+              assignmentId: ASSIGNMENT_ID,
+              accountId: 'acc-1',
+              name: 'Lê Thu Trang',
+            },
+            {
+              assignmentId: ASSIGNMENT_ID,
+              accountId: 'acc-2',
+              name: 'Đỗ Đức Mạnh',
+            },
+            {
+              assignmentId: ASSIGNMENT_ID,
+              accountId: 'acc-3',
+              name: 'Chưa nộp',
+            },
+          ],
+          attempts: [
+            attempt({
+              accountId: 'acc-1',
+              status: 'SUBMITTED',
+              choices: ALL_CORRECT,
+            }),
+            attempt({
+              accountId: 'acc-2',
+              status: 'AUTO_CLOSED',
+              choices: [0, 1, null, null, null],
+            }),
+            attempt({
+              accountId: 'acc-3',
+              status: 'IN_PROGRESS',
+              choices: ALL_CORRECT,
+            }),
+          ],
+        }),
+      );
+
+      const csv = await service.exportAssignmentReportCsv(HA, ASSIGNMENT_ID);
+      const lines = csv.split('\n');
+
+      expect(lines).toHaveLength(3);
+      expect(lines[1]).toBe('"Lê Thu Trang","500","5","0","0","100"');
+      expect(lines[2]).toBe('"Đỗ Đức Mạnh","200","2","0","3","40"');
+
+      repo.findAssignmentWithResults.mockResolvedValue(assignment());
+      await expect(
+        service.exportAssignmentReportCsv(OTHER, ASSIGNMENT_ID),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    });
+
+    it('CSV có BOM UTF-8, ô trong ngoặc kép, dấu " nhân đôi, chặn ô bắt đầu bằng = + - @', () => {
+      const csv = toCsv([
+        ['Người tham gia', 'Điểm'],
+        ['=SUM(A1)', 100],
+        ['+1+1', 50],
+        ['-2+5', 0],
+        ['@cmd', 0],
+        ['Nguyễn "Hà"', 300],
+      ]);
+
+      expect(csv.startsWith('\uFEFF')).toBe(true);
+      expect(csv).toContain('"\'=SUM(A1)","100"');
+      expect(csv).toContain('"\'+1+1","50"');
+      expect(csv).toContain('"\'-2+5","0"');
+      expect(csv).toContain('"\'@cmd","0"');
+      expect(csv).toContain('"Nguyễn ""Hà""","300"');
+    });
   });
 
   describe('listHistory (S-09)', () => {
-    it.todo(
-      'chỉ lượt làm của người gọi và live ENDED đã tham gia bằng tài khoản này',
-    );
-    it.todo('bài giao chưa CLOSED: score và correctCount null (RB-16)');
-    it.todo('người chưa bắt đầu không có dòng (RB-30)');
-    it.todo('mới nhất trước, phân trang page, pageSize');
+    it('chỉ lượt làm của người gọi và live ENDED đã tham gia bằng tài khoản này', async () => {
+      const { service, repo } = await setup();
+      repo.listHistoryByAccount.mockResolvedValue({
+        items: [
+          { type: 'ASSIGNMENT', attempt: historyAttempt() },
+          {
+            type: 'LIVE',
+            participation: historyLive({ choices: [0, 1, 2, null, null] }),
+          },
+        ],
+        total: 2,
+      });
+
+      const result = await service.listHistory(HA, {});
+
+      expect(repo.listHistoryByAccount).toHaveBeenCalledWith({
+        accountId: HA.id,
+        skip: 0,
+        take: 20,
+      });
+      expect(result.data.map((item) => item.type)).toEqual([
+        'ASSIGNMENT',
+        'LIVE',
+      ]);
+      expect(result.data[1].score).toBe(300);
+      expect(result.data[1].questionCount).toBe(5);
+      expect(result.meta.total).toBe(2);
+    });
+
+    it('bài giao chưa CLOSED: score và correctCount null (RB-16)', async () => {
+      const { service, repo } = await setup();
+      repo.listHistoryByAccount.mockResolvedValue({
+        items: [
+          {
+            type: 'ASSIGNMENT',
+            attempt: historyAttempt({ assignmentStatus: 'OPEN' }),
+          },
+          {
+            type: 'ASSIGNMENT',
+            attempt: historyAttempt({
+              id: 'attempt-closed',
+              assignmentStatus: 'CLOSED',
+            }),
+          },
+        ],
+        total: 2,
+      });
+
+      const result = await service.listHistory(HA, {});
+
+      expect(result.data[0]).toMatchObject({
+        score: null,
+        correctCount: null,
+        attemptId: expect.any(String),
+      });
+      expect(result.data[1]).toMatchObject({ score: 500, correctCount: 5 });
+    });
+
+    it('người chưa bắt đầu không có dòng (RB-30)', async () => {
+      const { service, repo } = await setup();
+      repo.listHistoryByAccount.mockResolvedValue({ items: [], total: 0 });
+
+      const result = await service.listHistory(HA, {});
+
+      expect(result.data).toEqual([]);
+      expect(result.meta.total).toBe(0);
+    });
+
+    it('mới nhất trước, phân trang page, pageSize', async () => {
+      const { service, repo } = await setup();
+      repo.listHistoryByAccount.mockResolvedValue({
+        items: [
+          {
+            type: 'LIVE',
+            participation: historyLive({
+              id: 'moi-nhat',
+              joinedAt: new Date('2026-11-07T09:00:00.000Z'),
+            }),
+          },
+          {
+            type: 'ASSIGNMENT',
+            attempt: historyAttempt({
+              id: 'cu-hon',
+              startedAt: new Date('2026-11-06T09:00:00.000Z'),
+            }),
+          },
+        ],
+        total: 25,
+      });
+
+      const result = await service.listHistory(HA, { page: 3, pageSize: 10 });
+
+      expect(repo.listHistoryByAccount).toHaveBeenCalledWith({
+        accountId: HA.id,
+        skip: 20,
+        take: 10,
+      });
+      expect(result.data.map((item) => item.activityId)).toEqual([
+        SESSION_ID,
+        ASSIGNMENT_ID,
+      ]);
+      expect(result.meta).toEqual({ page: 3, pageSize: 10, total: 25 });
+    });
   });
 });
