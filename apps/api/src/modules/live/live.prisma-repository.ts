@@ -111,6 +111,20 @@ export class LivePrismaRepository implements LiveRepository {
 
   startSession(id: string, mode: LiveAdvanceMode, at: Date): Promise<boolean> {
     return this.prisma.db.$transaction(async (tx) => {
+      // Dùng cùng khoá với vào/loại người để số người không đổi giữa kiểm tra và bắt đầu (RB-08).
+      const rows = await tx.$queryRaw<Array<{ status: string }>>`
+        SELECT status FROM live_sessions WHERE id = ${id}::uuid FOR UPDATE
+      `;
+      if (rows[0]?.status !== 'WAITING') return false;
+      if (
+        (await tx.liveParticipant.count({
+          where: { sessionId: id, kickedAt: null },
+        })) === 0
+      )
+        throw new AppError(
+          'LIVE_NO_PARTICIPANTS',
+          'Cần ít nhất một người tham gia.',
+        );
       const result = await tx.liveSession.updateMany({
         where: { id, status: 'WAITING' },
         data: {

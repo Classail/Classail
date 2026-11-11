@@ -7,6 +7,9 @@ import { canTransition } from '../../common/state-machine';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { readSnapshot, toQuestionForPlayer } from './live.mapper';
 import { LivePolicy } from './live.policy';
+import { LivePrismaRepository } from './live.prisma-repository';
+import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
+
 import {
   LIVE_REPOSITORY,
   type LiveRepository,
@@ -69,6 +72,81 @@ const OTHER: AuthUser = {
 };
 const NOW = new Date('2026-11-07T08:00:00.000Z');
 const CAT = { skin: 'cat', color: '#FF9A3D', accessory: 'none' };
+
+describe('LivePrismaRepository: bắt đầu phiên', () => {
+  it.each(['TEACHER', 'AUTO'] as const)(
+    'bắt đầu %s khi còn người và khởi tạo đúng mốc thời gian (RB-08)',
+    async (mode) => {
+      const tx = {
+        $queryRaw: jest.fn().mockResolvedValue([{ status: 'WAITING' }]),
+        liveParticipant: {
+          count: jest.fn().mockResolvedValue(1),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        liveSession: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      };
+      const repository = new LivePrismaRepository({
+        db: { $transaction: (run: (value: typeof tx) => unknown) => run(tx) },
+      } as unknown as PrismaService);
+      await expect(repository.startSession('session', mode, NOW)).resolves.toBe(
+        true,
+      );
+      expect(tx.liveParticipant.count).toHaveBeenCalledWith({
+        where: { sessionId: 'session', kickedAt: null },
+      });
+      expect(tx.liveSession.updateMany).toHaveBeenCalledWith({
+        where: { id: 'session', status: 'WAITING' },
+        data: {
+          status: 'RUNNING',
+          startedAt: NOW,
+          ...(mode === 'TEACHER'
+            ? { currentIndex: 0, questionStartedAt: NOW }
+            : {}),
+        },
+      });
+      if (mode === 'AUTO') {
+        expect(tx.liveParticipant.updateMany).toHaveBeenCalledWith({
+          where: { sessionId: 'session', kickedAt: null },
+          data: { currentIndex: 0, questionStartedAt: NOW },
+        });
+      } else expect(tx.liveParticipant.updateMany).not.toHaveBeenCalled();
+    },
+  );
+  it('không bắt đầu phòng nếu người cuối bị loại trước khi lấy khoá (RB-08)', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ status: 'WAITING' }]),
+      liveParticipant: { count: jest.fn().mockResolvedValue(0) },
+      liveSession: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    };
+    const repository = new LivePrismaRepository({
+      db: { $transaction: (run: (value: typeof tx) => unknown) => run(tx) },
+    } as unknown as PrismaService);
+    await expect(
+      repository.startSession('session', 'TEACHER', NOW),
+    ).rejects.toMatchObject({ code: 'LIVE_NO_PARTICIPANTS' });
+    expect(tx.liveSession.updateMany).not.toHaveBeenCalled();
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.liveParticipant.count.mock.invocationCallOrder[0],
+    );
+  });
+  it.each(['RUNNING', 'ENDED'])(
+    'không bắt đầu lại phiên %s sau khi lấy khoá (RB-05)',
+    async (status) => {
+      const tx = {
+        $queryRaw: jest.fn().mockResolvedValue([{ status }]),
+        liveParticipant: { count: jest.fn().mockResolvedValue(1) },
+        liveSession: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      };
+      const repository = new LivePrismaRepository({
+        db: { $transaction: (run: (value: typeof tx) => unknown) => run(tx) },
+      } as unknown as PrismaService);
+      await expect(
+        repository.startSession('session', 'TEACHER', NOW),
+      ).resolves.toBe(false);
+      expect(tx.liveSession.updateMany).not.toHaveBeenCalled();
+    },
+  );
+});
 
 const session = (
   patch: Partial<LiveSessionWithQuiz> = {},
@@ -157,6 +235,21 @@ async function setup() {
 }
 
 describe('LiveService', () => {
+  describe('quyền điều khiển phiên', () => {
+    it.each(['start', 'nextQuestion', 'end'] as const)(
+      '%s từ chối tài khoản khác trước khi ghi dữ liệu (RB-19)',
+      async (action) => {
+        const { service, repo, events } = await setup();
+        repo.findSessionById.mockResolvedValue(session());
+        const request =
+          action === 'nextQuestion'
+            ? service.nextQuestion(OTHER, session().id, { fromIndex: 0 })
+            : service[action](OTHER, session().id);
+        await expect(request).rejects.toMatchObject({ code: 'NOT_OWNER' });
+        expect(events.emit).not.toHaveBeenCalled();
+      },
+    );
+  });
   describe('bảng chuyển trạng thái (mẫu đã làm, RB-05)', () => {
     it('chỉ đi WAITING → RUNNING → ENDED hoặc WAITING → ENDED, không quay ngược', () => {
       expect(canTransition(LIVE_TRANSITIONS, 'WAITING', 'RUNNING')).toBe(true);

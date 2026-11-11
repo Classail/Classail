@@ -34,7 +34,7 @@ Content-Type: application/json
 {
   "quizId": "{{quizId}}",
   "kind": "OPEN",
-  "advanceMode": "AUTO",
+  "advanceMode": "TEACHER",
   "questionDuration": 30
 }
 
@@ -106,6 +106,7 @@ GET {{baseUrl}}/live-sessions/{{sessionId}}/participants
 Authorization: Bearer {{hostToken}}
 
 ### Host bắt đầu; cần ít nhất một người trong sảnh (RB-08)
+# SCRUM-42: gọi lại sau khi thành công phải trả 409 LIVE_ALREADY_STARTED.
 POST {{baseUrl}}/live-sessions/{{sessionId}}/start
 Authorization: Bearer {{hostToken}}
 
@@ -119,6 +120,8 @@ Content-Type: application/json
 }
 
 ### Host chuyển câu; fromIndex là câu đang mở trên màn host, bấm lặp không bỏ qua câu (AC-03)
+# SCRUM-42: chạy hai lần cùng fromIndex = 0, câu hiện tại vẫn là 1 (quiz có ít nhất 2 câu).
+# Sau chuyển sớm, người chưa trả lời gửi câu 0 phải nhận 409 ANSWER_LOCKED.
 POST {{baseUrl}}/live-sessions/{{sessionId}}/next-question
 Authorization: Bearer {{hostToken}}
 Content-Type: application/json
@@ -128,6 +131,7 @@ Content-Type: application/json
 }
 
 ### Host kết thúc phiên (RB-05)
+# SCRUM-42: gọi lặp vẫn trả ENDED; lấy trạng thái người tham gia xác nhận phiên đã kết thúc.
 POST {{baseUrl}}/live-sessions/{{sessionId}}/end
 Authorization: Bearer {{hostToken}}
 

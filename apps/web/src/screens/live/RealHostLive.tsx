@@ -5,8 +5,10 @@ import type { LiveHostView, ParticipantView } from '@aquora/contracts';
 import { useParams } from '@/lib/router';
 import { HostShell } from '../../shells';
 import { AvatarFace, Button, StatusBadge, toast } from '../../ui';
+import { Dialog } from '../../ui';
 import { P } from '../../routes';
 import { LiveApiError, liveApi } from './api';
+import { HostChoice } from '../../ui';
 
 export default function RealHostLive() {
   const { sid = '' } = useParams();
@@ -35,6 +37,10 @@ export default function RealHostLive() {
         : 'Không kết nối được API. Hãy thử lại.',
     );
   }, []);
+  const busyRef = useRef(false);
+  const [confirmation, setConfirmation] = useState<
+    { kind: 'next'; fromIndex: number } | { kind: 'end' } | null
+  >(null);
 
   const refresh = useCallback(async () => {
     if (stopPolling.current) return;
@@ -61,7 +67,8 @@ export default function RealHostLive() {
   }, [refresh, handleError]);
 
   const act = async (operation: () => Promise<unknown>) => {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       await operation();
@@ -70,6 +77,7 @@ export default function RealHostLive() {
       handleError(e);
       toast(e instanceof Error ? e.message : 'Thao tác thất bại.', 'danger');
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -104,10 +112,7 @@ export default function RealHostLive() {
     return (
       <HostShell title="Phiên live">
         <p className="card-host" style={{ padding: 24 }}>
-          {error}{' '}
-          <Button onClick={() => void refresh().catch(handleError)}>
-            Thử lại
-          </Button>
+          {error} <Button onClick={() => void act(refresh)}>Thử lại</Button>
         </p>
       </HostShell>
     );
@@ -159,7 +164,7 @@ export default function RealHostLive() {
         >
           {session.status === 'WAITING' && (
             <Button
-              disabled={busy || people.length === 0}
+              disabled={busy || !!error || people.length === 0}
               onClick={() => void act(() => liveApi.start(sid))}
             >
               Bắt đầu phiên
@@ -168,10 +173,13 @@ export default function RealHostLive() {
           {session.status === 'RUNNING' &&
             session.advanceMode === 'TEACHER' && (
               <Button
-                disabled={busy || session.currentIndex === null}
+                disabled={busy || !!error || session.currentIndex === null}
                 onClick={() => {
                   const index = session.currentIndex;
-                  if (index !== null) void act(() => liveApi.next(sid, index));
+                  if (index === null) return;
+                  if (seconds > 0)
+                    setConfirmation({ kind: 'next', fromIndex: index });
+                  else void act(() => liveApi.next(sid, index));
                 }}
               >
                 Chuyển câu
@@ -180,8 +188,8 @@ export default function RealHostLive() {
           {session.status !== 'ENDED' && (
             <Button
               variant="dark"
-              disabled={busy}
-              onClick={() => void act(() => liveApi.end(sid))}
+              disabled={busy || !!error}
+              onClick={() => setConfirmation({ kind: 'end' })}
             >
               Kết thúc phiên
             </Button>
@@ -243,8 +251,11 @@ export default function RealHostLive() {
               </h2>
               {session.advanceMode === 'TEACHER' && (
                 <p>
-                  Còn {seconds} giây · {session.answeredCount}/{people.length}{' '}
-                  đã trả lời
+                  {seconds > 0
+                    ? `Còn ${seconds} giây`
+                    : 'Hết giờ, đã khóa nhận đáp án'}
+                  {' — '}
+                  {session.answeredCount}/{people.length} đã trả lời
                 </p>
               )}
               {session.advanceMode === 'AUTO' && (
@@ -255,19 +266,16 @@ export default function RealHostLive() {
               {question && (
                 <>
                   <h3>{question.text}</h3>
-                  <ol type="A">
+                  <div style={{ display: 'grid', gap: 24, marginTop: 24 }}>
                     {question.options.map((choice, i) => (
-                      <li
+                      <HostChoice
                         key={i}
-                        style={{
-                          padding: 8,
-                          fontWeight: question.correctIndex === i ? 700 : 400,
-                        }}
+                        letter={(['a', 'b', 'c', 'd'] as const)[i]}
                       >
                         {choice}
-                      </li>
+                      </HostChoice>
                     ))}
-                  </ol>
+                  </div>
                 </>
               )}
             </>
@@ -296,7 +304,7 @@ export default function RealHostLive() {
                   padding: 8,
                 }}
               >
-                {!session.hideAvatars && (
+                {!session.hideAvatars && session.status !== 'RUNNING' && (
                   <AvatarFace
                     avatar={
                       person.avatar as Parameters<
@@ -307,6 +315,17 @@ export default function RealHostLive() {
                   />
                 )}
                 <span style={{ flex: 1 }}>{person.name}</span>
+                {session.status === 'RUNNING' && (
+                  <span className="sm">
+                    {session.advanceMode === 'AUTO'
+                      ? person.finished
+                        ? 'Đã hoàn tất'
+                        : `Câu ${Math.min(person.currentIndex + 1, session.questionCount)}/${session.questionCount}`
+                      : person.answeredCurrent
+                        ? 'Đã trả lời'
+                        : 'Chưa trả lời'}
+                  </span>
+                )}
                 {session.status === 'WAITING' && (
                   <Button
                     variant="dark"
@@ -322,6 +341,55 @@ export default function RealHostLive() {
           </ul>
         </section>
       </div>
+      {confirmation && (
+        <div style={{ color: 'var(--ink)' }}>
+          <Dialog
+            title={
+              confirmation.kind === 'next'
+                ? 'Chuyển câu sớm?'
+                : 'Kết thúc phiên?'
+            }
+            onClose={busy ? undefined : () => setConfirmation(null)}
+            actions={
+              <>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => setConfirmation(null)}
+                >
+                  Hủy
+                </Button>
+                <Button
+                  variant={confirmation.kind === 'next' ? 'primary' : 'danger'}
+                  disabled={busy || !!error}
+                  onClick={() => {
+                    const pending = confirmation;
+                    setConfirmation(null);
+                    if (pending.kind === 'next') {
+                      if (
+                        session.status !== 'RUNNING' ||
+                        session.currentIndex !== pending.fromIndex
+                      ) {
+                        toast('Câu hỏi đã thay đổi. Hãy kiểm tra lại.');
+                        return;
+                      }
+                      void act(() => liveApi.next(sid, pending.fromIndex));
+                    } else void act(() => liveApi.end(sid));
+                  }}
+                >
+                  {confirmation.kind === 'next'
+                    ? 'Chuyển câu'
+                    : 'Kết thúc phiên'}
+                </Button>
+              </>
+            }
+          >
+            {confirmation.kind === 'next'
+              ? `Còn ${Math.max(0, people.length - session.answeredCount)} người chưa trả lời. Chuyển câu sẽ khóa ngay câu hiện tại và không hoàn lại thời gian.`
+              : 'Phiên sẽ kết thúc và không thể mở lại. Câu chưa làm được tính là chưa trả lời.'}
+          </Dialog>
+        </div>
+      )}
     </HostShell>
   );
 }
