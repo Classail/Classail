@@ -43,7 +43,66 @@ const PEOPLE: Person[] = [
   { key: 'linh', name: 'Vũ Mai Linh', email: 'linh.vm@hcmus.edu.vn' },
   { key: 'manh', name: 'Đỗ Đức Mạnh', email: 'manh.dd@hcmus.edu.vn' },
   { key: 'chi', name: 'Hoàng Lan Chi', email: 'chi.hl@hcmus.edu.vn' },
+  {
+    key: 'learner01',
+    name: 'Nguyễn Minh Anh',
+    email: 'learner01@hcmus.edu.vn',
+  },
+  {
+    key: 'learner02',
+    name: 'Nguyễn Minh Anh',
+    email: 'learner02@hcmus.edu.vn',
+  },
+  { key: 'learner03', name: 'Lê Hoàng Nam', email: 'learner03@hcmus.edu.vn' },
+  { key: 'learner04', name: 'Lê Hoàng Nam', email: 'learner04@hcmus.edu.vn' },
+  { key: 'learner05', name: 'Phạm Gia Hân', email: 'learner05@hcmus.edu.vn' },
+  { key: 'learner06', name: 'Võ Thành Đạt', email: 'learner06@hcmus.edu.vn' },
+  { key: 'learner07', name: 'Trần Ngọc Mai', email: 'learner07@hcmus.edu.vn' },
+  {
+    key: 'learner08',
+    name: 'Nguyễn Khánh Linh',
+    email: 'learner08@hcmus.edu.vn',
+  },
+  { key: 'learner09', name: 'Bùi Quốc Bảo', email: 'learner09@hcmus.edu.vn' },
+  {
+    key: 'learner10',
+    name: 'Đặng Thuỳ Dương',
+    email: 'learner10@hcmus.edu.vn',
+  },
+  { key: 'learner11', name: 'Phan Nhật Minh', email: 'learner11@hcmus.edu.vn' },
+  {
+    key: 'learner12',
+    name: 'Huỳnh Gia Khang',
+    email: 'learner12@hcmus.edu.vn',
+  },
+  { key: 'learner13', name: 'Lý Minh Khoa', email: 'learner13@hcmus.edu.vn' },
+  { key: 'learner14', name: 'Cao Mỹ Duyên', email: 'learner14@hcmus.edu.vn' },
+  { key: 'learner15', name: 'Hồ Đức Anh', email: 'learner15@hcmus.edu.vn' },
+  { key: 'learner16', name: 'Trương Hoài An', email: 'learner16@hcmus.edu.vn' },
+  { key: 'learner17', name: 'Nguyễn Thảo Vy', email: 'learner17@hcmus.edu.vn' },
+  { key: 'learner18', name: 'Lê Phương Nhi', email: 'learner18@hcmus.edu.vn' },
+  { key: 'learner19', name: 'Đỗ Minh Quân', email: 'learner19@hcmus.edu.vn' },
+  { key: 'learner20', name: 'Tạ Quốc Khánh', email: 'learner20@hcmus.edu.vn' },
+  { key: 'learner21', name: 'Mai Thanh Tùng', email: 'learner21@hcmus.edu.vn' },
+  { key: 'learner22', name: 'Đinh Bảo Ngọc', email: 'learner22@hcmus.edu.vn' },
+  { key: 'learner23', name: 'Phạm Ngọc Anh', email: 'learner23@hcmus.edu.vn' },
+  { key: 'learner24', name: 'Vũ Quang Huy', email: 'learner24@hcmus.edu.vn' },
+  { key: 'learner25', name: 'Trần Gia Bảo', email: 'learner25@hcmus.edu.vn' },
+  { key: 'outside', name: 'Nguyễn Minh Anh', email: 'outside@hcmus.edu.vn' },
 ];
+
+const HCMUS_LEARNER_KEYS = [
+  'minh',
+  'trang',
+  'linh',
+  'manh',
+  'chi',
+  ...Array.from(
+    { length: 25 },
+    (_, i) => `learner${String(i + 1).padStart(2, '0')}`,
+  ),
+] as const;
+const OUTSIDE_CLASS_KEY = 'outside';
 
 /** id cố định khi không có Supabase Auth. */
 const fixedId = (i: number) =>
@@ -290,7 +349,255 @@ const QUIZZES: {
       ['Có bao nhiêu cách xếp 3 người vào 3 ghế?', ['6', '3', '9', '27'], 0],
     ],
   },
+  {
+    id: '0c000000-0000-4000-8000-000000000007',
+    owner: 'ha',
+    title: 'CSC10004 · Cấu trúc dữ liệu tổng hợp',
+    description: 'Bài kiểm tra 10 câu cho lớp CSC10004 · Nhóm 2.',
+    status: 'PUBLISHED',
+    visibility: 'PRIVATE',
+    plays: 0,
+    questions: [
+      [
+        'Cấu trúc dữ liệu nào hoạt động theo nguyên tắc vào trước, ra trước?',
+        ['Hàng đợi', 'Ngăn xếp', 'Cây nhị phân', 'Bảng băm'],
+        0,
+      ],
+      [
+        'Tìm kiếm nhị phân trên mảng đã sắp xếp có độ phức tạp thời gian là…',
+        ['O(n)', 'O(log n)', 'O(n log n)', 'O(1)'],
+        1,
+      ],
+      [
+        'Phép duyệt cây nào thường cho thứ tự tăng dần trên cây tìm kiếm nhị phân?',
+        ['Pre-order', 'Post-order', 'In-order', 'Level-order'],
+        2,
+      ],
+      [
+        'Trong danh sách liên kết đơn, phần tử cuối có con trỏ next bằng…',
+        ['Phần tử đầu', 'Chính nó', 'Một nút bất kỳ', 'null'],
+        3,
+      ],
+      [
+        'Thuật toán sắp xếp nào có độ phức tạp trung bình O(n log n)?',
+        ['Merge sort', 'Linear search', 'Bubble sort luôn luôn', 'Hashing'],
+        0,
+      ],
+      [
+        'Trong bảng băm, va chạm xảy ra khi…',
+        [
+          'Bảng không còn ô trống',
+          'Hai khoá có cùng vị trí băm',
+          'Khoá có giá trị âm',
+          'Một phần tử bị xoá',
+        ],
+        1,
+      ],
+      [
+        'Cây AVL duy trì điều kiện nào sau mỗi phép cập nhật?',
+        [
+          'Mọi nút có đúng hai con',
+          'Mọi lá ở cùng một mức',
+          'Hệ số cân bằng mỗi nút thuộc {-1, 0, 1}',
+          'Gốc luôn là phần tử nhỏ nhất',
+        ],
+        2,
+      ],
+      [
+        'Độ phức tạp bộ nhớ của một ngăn xếp chứa n phần tử là…',
+        ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+        2,
+      ],
+      [
+        'Trong đồ thị, BFS thường sử dụng cấu trúc nào để lưu các đỉnh chờ duyệt?',
+        ['Hàng đợi', 'Ngăn xếp', 'Heap tối đa', 'Bảng ánh xạ'],
+        0,
+      ],
+      [
+        'Một cạnh của đồ thị vô hướng nối…',
+        ['Một đỉnh với chính nó', 'Hai đỉnh', 'Ba đỉnh', 'Một cây'],
+        1,
+      ],
+    ],
+  },
+  {
+    id: '0c000000-0000-4000-8000-000000000008',
+    owner: 'huy',
+    title: 'CSC10001 · Nhập môn lập trình',
+    description: 'Bài kiểm tra 5 câu có kết quả mẫu cho lớp CSC10001.',
+    status: 'PUBLISHED',
+    visibility: 'PRIVATE',
+    plays: 0,
+    questions: [
+      [
+        'Kiểu dữ liệu nào thường lưu một số nguyên trong C++?',
+        ['int', 'string', 'bool', 'char'],
+        0,
+      ],
+      [
+        'Từ khoá nào dùng để rẽ nhánh theo điều kiện?',
+        ['for', 'if', 'include', 'return'],
+        1,
+      ],
+      [
+        'Vòng lặp nào kiểm tra điều kiện sau khi chạy thân vòng lặp?',
+        ['for', 'while', 'do…while', 'switch'],
+        2,
+      ],
+      [
+        'Chỉ số đầu tiên của mảng trong C++ thường là…',
+        ['-1', '0', '1', 'Tuỳ kích thước mảng'],
+        1,
+      ],
+      ['Toán tử so sánh bằng trong C++ là…', ['=', '==', '!=', '=>'], 1],
+    ],
+  },
 ];
+
+type QuizFixture = (typeof QUIZZES)[number];
+type AttemptFixture = {
+  id: string;
+  accountKey: string;
+  status: 'SUBMITTED' | 'AUTO_CLOSED';
+  choices: (number | null)[];
+};
+
+const CLASS_HA_ID = '0d000000-0000-4000-8000-000000000001';
+const CLASS_HUY_ID = '0d000000-0000-4000-8000-000000000002';
+const ASSIGNMENT_10_ID = '0e000000-0000-4000-8000-000000000001';
+const ASSIGNMENT_5_ID = '0e000000-0000-4000-8000-000000000002';
+
+function findQuiz(id: string): QuizFixture {
+  const quiz = QUIZZES.find((item) => item.id === id);
+  if (!quiz) throw new Error(`Thiếu quiz mẫu ${id}`);
+  return quiz;
+}
+
+function findPerson(key: string): Person {
+  const person = PEOPLE.find((item) => item.key === key);
+  if (!person) throw new Error(`Thiếu người mẫu ${key}`);
+  return person;
+}
+
+function questionSnapshot(quiz: QuizFixture) {
+  return quiz.questions.map(([text, options, correctIndex]) => ({
+    text,
+    options,
+    correctIndex,
+  }));
+}
+
+function wrongChoice(correctIndex: number): number {
+  return (correctIndex + 1) % 4;
+}
+
+function choicesWithCorrectCount(questions: Q[], correctCount: number) {
+  return questions.map(([, , correctIndex], index) =>
+    index < correctCount ? correctIndex : wrongChoice(correctIndex),
+  );
+}
+
+async function seedAssignment(
+  now: number,
+  ids: Record<string, string>,
+  quiz: QuizFixture,
+  config: {
+    id: string;
+    ownerKey: string;
+    classId: string;
+    title: string;
+    status: 'OPEN' | 'CLOSED';
+    recipientKeys: readonly string[];
+    attempts: readonly AttemptFixture[];
+  },
+) {
+  const openedAt = new Date(now - 2 * DAY);
+  const closedAt = config.status === 'CLOSED' ? new Date(now - DAY) : null;
+  const snapshot = questionSnapshot(quiz);
+
+  await prisma.assignment.upsert({
+    where: { id: config.id },
+    update: {
+      ownerId: ids[config.ownerKey],
+      quizId: quiz.id,
+      classId: config.classId,
+      title: config.title,
+      questions: snapshot,
+      status: config.status,
+      openedAt,
+      closedAt,
+    },
+    create: {
+      id: config.id,
+      ownerId: ids[config.ownerKey],
+      quizId: quiz.id,
+      classId: config.classId,
+      title: config.title,
+      questions: snapshot,
+      status: config.status,
+      openedAt,
+      closedAt,
+    },
+  });
+
+  // Xoá con của fixture trước khi tạo lại để seed nhiều lần vẫn cho cùng một kết quả.
+  await prisma.attempt.deleteMany({ where: { assignmentId: config.id } });
+  await prisma.assignmentRecipient.deleteMany({
+    where: { assignmentId: config.id },
+  });
+  await prisma.assignmentRecipient.createMany({
+    data: config.recipientKeys.map((key) => ({
+      assignmentId: config.id,
+      accountId: ids[key],
+      name: findPerson(key).name,
+    })),
+  });
+
+  for (const [index, fixture] of config.attempts.entries()) {
+    const startedAt = new Date(now - (index + 1) * 60 * 60 * 1000);
+    const submittedAt =
+      fixture.status === 'SUBMITTED'
+        ? new Date(startedAt.getTime() + 20 * 60 * 1000)
+        : null;
+    const attemptClosedAt = fixture.status === 'AUTO_CLOSED' ? closedAt : null;
+    const attempt = await prisma.attempt.upsert({
+      where: {
+        assignmentId_accountId: {
+          assignmentId: config.id,
+          accountId: ids[fixture.accountKey],
+        },
+      },
+      update: {
+        status: fixture.status,
+        currentIndex: fixture.choices.length,
+        version: 2,
+        startedAt,
+        submittedAt,
+        closedAt: attemptClosedAt,
+      },
+      create: {
+        id: fixture.id,
+        assignmentId: config.id,
+        accountId: ids[fixture.accountKey],
+        status: fixture.status,
+        currentIndex: fixture.choices.length,
+        version: 2,
+        startedAt,
+        submittedAt,
+        closedAt: attemptClosedAt,
+      },
+    });
+    await prisma.attemptAnswer.deleteMany({ where: { attemptId: attempt.id } });
+    await prisma.attemptAnswer.createMany({
+      data: fixture.choices.map((choice, questionIndex) => ({
+        attemptId: attempt.id,
+        questionIndex,
+        choice,
+        updatedAt: submittedAt ?? attemptClosedAt ?? startedAt,
+      })),
+    });
+  }
+}
 
 async function main() {
   const now = Date.now();
@@ -326,6 +633,12 @@ async function main() {
     ['linh', ORG_HCMUS, 'LEARNER'],
     ['manh', ORG_HCMUS, 'LEARNER'],
     ['chi', ORG_HCMUS, 'LEARNER'],
+    ...HCMUS_LEARNER_KEYS.slice(5).map((key): [string, string, OrgRole] => [
+      key,
+      ORG_HCMUS,
+      'LEARNER',
+    ]),
+    [OUTSIDE_CLASS_KEY, ORG_HCMUS, 'LEARNER'],
     ['yen', ORG_CSC, 'TEACHER'],
   ];
   for (const [key, orgId, role] of members) {
@@ -407,29 +720,108 @@ async function main() {
     });
   }
 
-  // Lớp của Thu Hà, mã K7M2QX (dùng trong hướng dẫn demo).
-  const CLASS_ID = '0d000000-0000-4000-8000-000000000001';
-  await prisma.classroom.upsert({
-    where: { id: CLASS_ID },
-    update: {},
-    create: {
-      id: CLASS_ID,
-      orgId: ORG_HCMUS,
-      ownerId: ids['ha'],
+  const classFixtures = [
+    {
+      id: CLASS_HA_ID,
+      ownerKey: 'ha',
       name: 'CSC10004 · Nhóm 2',
       code: 'K7M2QX',
+      memberKeys: HCMUS_LEARNER_KEYS,
     },
-  });
-  for (const key of ['minh', 'trang', 'linh', 'manh', 'chi']) {
-    await prisma.classMember.upsert({
-      where: { classId_accountId: { classId: CLASS_ID, accountId: ids[key] } },
-      update: { removedAt: null },
-      create: { classId: CLASS_ID, accountId: ids[key] },
+    {
+      id: CLASS_HUY_ID,
+      ownerKey: 'huy',
+      name: 'CSC10001 · Nhóm 1',
+      code: 'M4R7TX',
+      memberKeys: HCMUS_LEARNER_KEYS.slice(0, 10),
+    },
+  ] as const;
+  for (const fixture of classFixtures) {
+    await prisma.classroom.upsert({
+      where: { id: fixture.id },
+      update: {
+        orgId: ORG_HCMUS,
+        ownerId: ids[fixture.ownerKey],
+        name: fixture.name,
+        code: fixture.code,
+        archivedAt: null,
+      },
+      create: {
+        id: fixture.id,
+        orgId: ORG_HCMUS,
+        ownerId: ids[fixture.ownerKey],
+        name: fixture.name,
+        code: fixture.code,
+      },
+    });
+    await prisma.classMember.deleteMany({ where: { classId: fixture.id } });
+    await prisma.classMember.createMany({
+      data: fixture.memberKeys.map((key) => ({
+        classId: fixture.id,
+        accountId: ids[key],
+      })),
     });
   }
 
+  const quiz10 = findQuiz('0c000000-0000-4000-8000-000000000007');
+  const quiz5 = findQuiz('0c000000-0000-4000-8000-000000000008');
+  const submittedAttempts = HCMUS_LEARNER_KEYS.slice(0, 20).map(
+    (accountKey, index): AttemptFixture => ({
+      id: `0f000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+      accountKey,
+      status: 'SUBMITTED',
+      // Mười hai kết quả bằng 500 điểm để thử đồng hạng; các kết quả còn lại đa dạng.
+      choices: choicesWithCorrectCount(
+        quiz10.questions,
+        index < 12 ? 5 : index - 11,
+      ),
+    }),
+  );
+  await seedAssignment(now, ids, quiz10, {
+    id: ASSIGNMENT_10_ID,
+    ownerKey: 'ha',
+    classId: CLASS_HA_ID,
+    title: 'Bài kiểm tra CSC10004 · 10 câu',
+    status: 'OPEN',
+    recipientKeys: HCMUS_LEARNER_KEYS,
+    attempts: submittedAttempts,
+  });
+
+  const fiveChoices = quiz5.questions.map(([, , correctIndex], index) =>
+    index < 3 ? correctIndex : index === 3 ? wrongChoice(correctIndex) : null,
+  );
+  await seedAssignment(now, ids, quiz5, {
+    id: ASSIGNMENT_5_ID,
+    ownerKey: 'huy',
+    classId: CLASS_HUY_ID,
+    title: 'Bài kiểm tra CSC10001 · 5 câu',
+    status: 'CLOSED',
+    recipientKeys: HCMUS_LEARNER_KEYS.slice(0, 10),
+    attempts: [
+      {
+        id: '0f000000-0000-4000-8000-000000000021',
+        accountKey: 'minh',
+        status: 'SUBMITTED',
+        choices: fiveChoices,
+      },
+      {
+        id: '0f000000-0000-4000-8000-000000000022',
+        accountKey: 'trang',
+        status: 'AUTO_CLOSED',
+        choices: [
+          quiz5.questions[0][2],
+          wrongChoice(quiz5.questions[1][2]),
+          null,
+          quiz5.questions[3][2],
+          null,
+        ],
+      },
+    ],
+  });
+
   console.log(
-    `Đã seed ${PEOPLE.length} tài khoản, 2 tổ chức, ${QUIZZES.length} quiz, 1 lớp.` +
+    `Đã seed ${PEOPLE.length} tài khoản (30 người học trong lớp và 1 ngoài lớp), 2 tổ chức, ` +
+      `${QUIZZES.length} quiz, 2 lớp, 2 bài giao.` +
       (admin
         ? ` Đăng nhập bằng email ở trên, mật khẩu ${SEED_PASSWORD}.`
         : ' Không có Supabase Auth: tài khoản chỉ có trong bảng accounts, chưa đăng nhập được.'),
