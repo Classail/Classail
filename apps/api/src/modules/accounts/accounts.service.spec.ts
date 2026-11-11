@@ -265,6 +265,24 @@ describe('AccountsService', () => {
       });
       expect(res.activeOrgId).toBe(HCMUS);
     });
+
+    it('organizationId = null về ngữ cảnh cá nhân, bỏ qua kiểm tra tổ chức (C-07)', async () => {
+      const { service, repo } = await setup();
+      repo.setActiveOrg.mockResolvedValue({
+        id: HA.id,
+        email: HA.email,
+        name: HA.name,
+        activeOrgId: null,
+        createdAt: NOW,
+        updatedAt: NOW,
+        memberships: [],
+      });
+      const res = await service.setActiveOrganization(HA, {
+        organizationId: null,
+      });
+      expect(repo.setActiveOrg).toHaveBeenCalledWith(HA.id, null);
+      expect(res.activeOrgId).toBeNull();
+    });
   });
 
   describe('listInvitations', () => {
