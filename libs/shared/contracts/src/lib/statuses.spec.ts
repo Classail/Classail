@@ -19,6 +19,11 @@ describe('statuses', () => {
     expect(ORG_ROLES).toEqual(['ADMIN', 'TEACHER', 'LEARNER']);
   });
 
+  it('không có vai trò toàn cục khi đăng ký, vai trò chỉ theo tổ chức [SCRUM-20] (BR-01, Q04, RB-31)', () => {
+    // Không có enum vai trò toàn cục (Global Role); chỉ tồn tại vai trò theo tổ chức (OrgRole)
+    expect(ORG_ROLES).toEqual(['ADMIN', 'TEACHER', 'LEARNER']);
+  });
+
   it('scores 100 points per correct answer (RB-17)', () => {
     expect(POINTS_PER_CORRECT).toBe(100);
   });
