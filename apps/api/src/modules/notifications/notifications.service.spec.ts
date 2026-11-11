@@ -88,6 +88,16 @@ describe('NotificationsService', () => {
       );
     });
 
+    it('unread=true trả đúng số thông báo chưa đọc qua meta.total (số chưa đọc theo N-01)', async () => {
+      const { service, repo } = await setup();
+      repo.listByAccount.mockResolvedValue({
+        items: [notification({ readAt: null })],
+        total: 5,
+      });
+      const res = await service.list(MINH, { unread: true });
+      expect(res.meta.total).toBe(5);
+    });
+
     it('phân trang mặc định trang 1, 20 dòng', async () => {
       const { service, repo } = await setup();
       repo.listByAccount.mockResolvedValue({ items: [], total: 0 });
