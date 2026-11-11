@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@/lib/router';
+import { signOut } from '@/lib/supabase';
 import { ChevronDown, LogOut, User } from 'lucide-react';
 import { Ic } from '../ui/Ic';
 import { modesFor, useMe, useStore } from '../mock/store';
@@ -75,6 +76,7 @@ export function AccountMenu() {
               ),
             )}
           {item('Đăng xuất', LogOut, () => {
+            void signOut();
             logout();
             nav(P.login());
           })}
