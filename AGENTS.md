@@ -54,7 +54,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 
 ## Git, Jira và lỗi
 
-- Quy ước nhánh, commit, PR: `docs/git-workflow.md`. Jira dự án `SCRUM`; nhánh có key: `feat/SCRUM-123-mo-ta`, `fix/SCRUM-123-mo-ta`. Commit theo Conventional Commits kèm key, ví dụ `fix(live): chặn đáp án sau hạn [SCRUM-123]`. Tiêu đề PR có key, điền `.github/pull_request_template.md`.
+- Quy ước nhánh, commit, PR: `docs/git-workflow.md`. Jira dự án `SCRUM`; nhánh có key: `feat/SCRUM-123-mo-ta`, `fix/SCRUM-123-mo-ta`. Commit theo Conventional Commits kèm key, ví dụ `fix(live): chặn đáp án sau hạn [SCRUM-123]`. Tiêu đề PR có key, điền `.github/pull_request_template.md`. Chỉ key trong tiêu đề PR quyết định task nào chuyển trạng thái; mô tả PR và commit không ghi key của task khác (CI chặn, `docs/git-workflow.md` mục 5).
 - Không ai push thẳng `main`; mọi thay đổi qua PR, CI xanh, chỉ chủ repo (`namdin05`) merge bằng Squash and merge (`docs/github-setup.md`).
 - Agent: không commit, push hay mở PR khi người dùng chưa yêu cầu; không bao giờ push lên `main`, merge PR, bật auto-merge, force-push nhánh của người khác, bỏ qua hook (`--no-verify`) hay sửa cấu hình branch protection/ruleset. Đang ở `main` mà cần commit thì tạo nhánh mới trước.
 - Quy trình ghi và sửa lỗi: `docs/bug-workflow.md` (sửa lỗi phải có test tái hiện).

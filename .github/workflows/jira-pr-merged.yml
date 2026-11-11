@@ -1,0 +1,47 @@
+name: Jira
+
+# PR merge vào main: chuyển task có key trong TIÊU ĐỀ PR sang Testing (docs/git-workflow.md mục 5,
+# docs/bug-workflow.md mục 7.3). Chỉ đọc tiêu đề, không đọc tên nhánh, mô tả hay commit, nên nhắc
+# task khác trong mô tả không làm task đó đổi trạng thái.
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  pr-merged:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Báo Jira chuyển task sang Testing
+        env:
+          WEBHOOK_URL: ${{ secrets.JIRA_PR_MERGED_WEBHOOK_URL }}
+          WEBHOOK_TOKEN: ${{ secrets.JIRA_PR_MERGED_WEBHOOK_TOKEN }}
+          # Tiêu đề do người mở PR nhập: chỉ đọc qua biến môi trường, không chèn thẳng vào lệnh.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          keys=$(printf '%s' "$PR_TITLE" | grep -oE 'SCRUM-[0-9]+' | sort -u || true)
+          if [ -z "$keys" ]; then
+            echo "Tiêu đề PR không có key Jira, không chuyển task nào."
+            exit 0
+          fi
+          echo "Task theo tiêu đề PR: $(echo $keys)"
+          if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_TOKEN" ]; then
+            echo "::notice::Chưa cấu hình JIRA_PR_MERGED_WEBHOOK_URL và JIRA_PR_MERGED_WEBHOOK_TOKEN, bỏ qua."
+            exit 0
+          fi
+          printf '%s\n' $keys | jq -R . | jq -s \
+            --arg pr_url "$PR_URL" \
+            --arg pr_number "$PR_NUMBER" \
+            --arg pr_title "$PR_TITLE" \
+            '{issues: ., pr_url: $pr_url, pr_number: $pr_number, pr_title: $pr_title}' \
+          | curl --fail --silent --show-error -X POST "$WEBHOOK_URL" \
+              -H 'Content-Type: application/json' \
+              -H "X-Automation-Webhook-Token: $WEBHOOK_TOKEN" \
+              --data-binary @-

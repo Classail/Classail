@@ -1,12 +1,12 @@
 <!--
-Tiêu đề PR theo Conventional Commits, có key Jira: <loại>(<phạm vi>): <mô tả> [SCRUM-xxx]
-Ví dụ: fix(live): chặn đáp án sau mốc hết giờ khi nối lại [SCRUM-123]
-Quy ước: docs/git-workflow.md. Sửa lỗi: docs/bug-workflow.md.
+Tiêu đề PR theo Conventional Commits, có key Jira: <loại>(<phạm vi>): <mô tả> [SCRUM-số]
+Chỉ key trong tiêu đề quyết định task nào chuyển sang Testing khi merge. Mô tả và commit không ghi key
+của task khác (CI chặn); cần nhắc thì ghi tên mô-đun hoặc số PR. Quy ước: docs/git-workflow.md mục 5.
 -->
 
 ## Jira
 
-SCRUM-
+<!-- Key của PR này, giống key trong tiêu đề. -->
 
 ## Mục đích
 

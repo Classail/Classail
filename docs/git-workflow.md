@@ -77,12 +77,17 @@ docs: BRD v0.4 (mô hình tổ chức)
 5. Push và mở PR vào `main`, điền đủ PR template.
 6. Chờ CI xanh, xử lý review comment (mục 6).
 7. Owner merge bằng **Squash and merge**; tiêu đề squash commit theo Conventional Commits. Nhánh được xoá sau khi merge.
-8. Jira tự chuyển task sang **Testing**. Người review thử lại trên `main` rồi chuyển **Done** khi task đạt Definition of Done (mục 6).
+8. Workflow `Jira` chuyển task có key trong tiêu đề PR sang **Testing** (mục 5). Người review thử lại trên `main` rồi chuyển **Done** khi task đạt Definition of Done (mục 6).
 
 ## 5. Pull Request
 
 - Tiêu đề PR theo Conventional Commits, có key Jira (vì nó trở thành commit trên `main` khi squash).
-- Mô tả PR và commit message chỉ ghi key Jira của **chính task PR đó**. Squash commit lấy cả mô tả PR, nên key nào có trong mô tả thì Jira nối PR với task đó và rule tự động chuyển task sang Testing khi merge (`docs/bug-workflow.md` mục 7.3). Cần nhắc task khác thì ghi tên task hoặc mô-đun, không ghi key.
+- **Quy tắc gắn task: tiêu đề PR là nơi duy nhất quyết định PR thuộc task nào.**
+  - Key nào có trong tiêu đề thì task đó được chuyển sang **Testing** khi PR merge (workflow `.github/workflows/jira-pr-merged.yml`, chỉ đọc tiêu đề). PR làm hai task thì ghi cả hai key: `test(e2e): … [SCRUM-23] [SCRUM-66]`.
+  - Tên nhánh có key thì tiêu đề phải có key đó.
+  - Mô tả PR và commit message không ghi key của task không có trong tiêu đề. Jira nối PR với mọi key nó thấy ở mô tả và commit, nên một câu "chưa làm phần của SCRUM-93" cũng làm PR hiện trên SCRUM-93. Cần nhắc task khác thì ghi tên mô-đun, tên task hoặc số PR.
+  - PR không thuộc task nào (cấu hình, dependency) thì tiêu đề, tên nhánh, mô tả và commit đều không có key.
+  - CI (bước "Key Jira chỉ theo tiêu đề PR" của job `main`) chặn PR vi phạm, kể cả khi sửa mô tả sau khi mở PR. Sửa xong tiêu đề hoặc mô tả thì CI tự chạy lại.
 - Mô tả: làm gì, vì sao, cách test, ảnh chụp nếu có UI, link BRD/ADR liên quan.
 - Thay đổi DB/Supabase (migration, RLS) phải ghi rõ trong PR và có cách rollback.
 - Quyết định kỹ thuật có đánh đổi lớn → thêm ADR trong `docs/adr/`.

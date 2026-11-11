@@ -143,7 +143,7 @@ Khi đã bật smart commits (mục 7.2), commit có thể ghi bình luận th�
 
 Các bước 7.1 đến 7.5 cần quyền quản trị Jira hoặc GitHub, do chủ dự án làm. Bước 7.4 có sẵn trong repo (job `notify-jira` ở `.github/workflows/ci.yml`), chỉ cần thêm secret.
 
-Hiện trạng (08/11/2026): đã làm xong cả mục 7. Có loại Bug (7.1), đã cài GitHub for Jira (7.2), hai rule A và B đã tạo và bật (7.3), đã đặt hai secret và thử rule B thành công bằng Bug thử SCRUM-100 (7.4), nhánh `main` được bảo vệ bằng rulesets (7.5).
+Hiện trạng (08/11/2026): đã làm xong cả mục 7. Có loại Bug (7.1), đã cài GitHub for Jira (7.2), hai rule A và B đã tạo và bật (7.3; ngày 11/11/2026 rule A chuyển sang nhận task từ workflow `Jira` theo tiêu đề PR, cần làm theo bước "Chuyển từ rule cũ"), đã đặt hai secret và thử rule B thành công bằng Bug thử SCRUM-100 (7.4), nhánh `main` được bảo vệ bằng rulesets (7.5).
 
 ### 7.1 Thêm loại issue Bug
 
@@ -160,12 +160,15 @@ Hiện trạng (08/11/2026): đã làm xong cả mục 7. Có loại Bug (7.1), 
 
 Jira → dự án SCRUM → **Project settings → Automation → Create rule**. Gói Free có **100 lượt chạy rule mỗi tháng**; hết lượt thì mọi rule dừng tới đầu tháng sau. Vì vậy chỉ dựng hai rule. Mức đã dùng xem ở **Settings → System → Automation → Usage**. Nếu sắp hết lượt, tắt rule A trước; khi đó chỉ mất phần tự chuyển trạng thái.
 
-**Rule A: PR merge → Testing** (cần làm xong 7.2)
+**Rule A: PR merge → Testing** (nhận task từ workflow `Jira`, chỉ theo tiêu đề PR)
 
-- Trigger: **Pull request merged**.
+Workflow `.github/workflows/jira-pr-merged.yml` chạy khi một PR merge vào `main`, lấy các key trong **tiêu đề PR** rồi gọi webhook của rule này. Rule không dùng trigger "Pull request merged" của Jira nữa: trigger đó chạy cho mọi task Jira nối với PR, gồm cả key chỉ được nhắc trong mô tả. Ngày 08/11 và 11/11/2026, các PR nhắc key của task khác trong mô tả đã làm những task đó bị chuyển nhầm sang Testing.
+
+- Trigger: **Incoming webhook**. Bấm **Save without enabling** một lần để Jira tạo URL, rồi mở lại trigger: chọn **Work items provided in the webhook HTTP POST body** và bấm **Generate secret** (cách giữ secret như rule B).
 - Condition: trạng thái của issue là To Do hoặc In Progress.
-- Action: **Transition work item** sang **Testing**; thêm bình luận `PR đã merge: {{pullRequest.url}}`.
-- Rule chạy với mọi task có key trong tên nhánh, tiêu đề PR hoặc commit. Squash commit lấy cả mô tả PR, nên key nhắc trong mô tả cũng tính. Ngày 08/11/2026, một PR chỉ sửa tài liệu có nhắc key hai task live trong mô tả, nên cả hai bị chuyển nhầm sang Testing. Vì vậy mô tả PR chỉ ghi key của chính task PR đó (`docs/git-workflow.md` mục 5).
+- Action: **Transition work item** sang **Testing**; thêm bình luận `PR đã merge: {{webhookData.pr_url}}. Người báo lỗi hoặc QA kiểm lại rồi chuyển Done (docs/bug-workflow.md mục 6).`
+- Body webhook có dạng `{"issues": ["SCRUM-93"], "pr_url": "…", "pr_number": "36", "pr_title": "…"}`; Jira chạy rule một lần cho mỗi key trong `issues`.
+- Chuyển từ rule cũ: tạo rule mới và đặt hai secret ở 7.4, merge thử một PR, thấy task sang Testing thì **tắt rule cũ** dùng trigger "Pull request merged". Để cả hai cùng bật thì rule cũ vẫn chuyển nhầm và tốn gấp đôi lượt chạy.
 
 **Rule B: CI main đỏ → tạo Bug**
 
@@ -181,6 +184,10 @@ GitHub → repo `Aquora` → **Settings → Secrets and variables → Actions �
 
 - `JIRA_AUTOMATION_WEBHOOK_URL`: URL của rule B.
 - `JIRA_AUTOMATION_WEBHOOK_TOKEN`: secret của rule B.
+- `JIRA_PR_MERGED_WEBHOOK_URL`: URL của rule A.
+- `JIRA_PR_MERGED_WEBHOOK_TOKEN`: secret của rule A.
+
+Workflow `Jira` (rule A) chạy khi PR merge vào `main`; tiêu đề không có key hoặc chưa có secret thì bỏ qua.
 
 Job `notify-jira` chỉ chạy khi CI trên `main` thất bại. Nó gửi `workflow`, `run_url`, `sha`, `short_sha`, `actor` và `message` (dòng đầu của commit). Chưa có secret thì job bỏ qua, không làm CI đỏ thêm. Thử rule B mà không cần làm CI đỏ:
 
@@ -195,7 +202,7 @@ Sau đó xem **Audit log** của rule, rồi đóng Bug thử vừa tạo.
 
 ### 7.5 GitHub
 
-- **Bảo vệ nhánh `main`:** dùng hai ruleset theo `docs/github-setup.md` (`main-owner-merge`, `main-quality`: chỉ owner merge, CI `main` xanh, nhánh theo kịp `main`, squash merge), không dùng branch protection kiểu cũ. Chỉ đặt job `main` làm check bắt buộc, không đặt `notify-jira` (job này bị bỏ qua trên PR). Repo private cần GitHub Pro (miễn phí với GitHub Student Developer Pack) mới bật được.
+- **Bảo vệ nhánh `main`:** dùng hai ruleset theo `docs/github-setup.md` (`main-owner-merge`, `main-quality`: chỉ owner merge, CI `main` xanh, nhánh theo kịp `main`, squash merge), không dùng branch protection kiểu cũ. Chỉ đặt job `main` làm check bắt buộc, không đặt `notify-jira` (job này bị bỏ qua trên PR) hay `pr-merged` của workflow `Jira` (chỉ chạy sau khi merge). Repo private cần GitHub Pro (miễn phí với GitHub Student Developer Pack) mới bật được.
 - **GitHub Issues:** repo đã có `.github/ISSUE_TEMPLATE/config.yml` chuyển người báo lỗi sang Jira. Muốn chắc chắn thì tắt hẳn Issues ở Settings → General → Features.
 - **Template PR** ở `.github/pull_request_template.md`.
 
