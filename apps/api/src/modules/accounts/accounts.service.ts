@@ -1,13 +1,15 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { InvitationView, MeResponse } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { AppError } from '../../common/errors/app-error';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import type { SetActiveOrganizationDto, UpdateMeDto } from './accounts.dto';
-import { toInvitationView } from './accounts.mapper';
+import { toInvitationView, toMeResponse } from './accounts.mapper';
 import { AccountsPolicy } from './accounts.policy';
 import {
   ACCOUNTS_REPOSITORY,
+  type AccountProfile,
   type AccountsRepository,
 } from './accounts.repository';
 
@@ -38,9 +40,11 @@ export class AccountsService {
    * - Ghép bằng toMeResponse ở accounts.mapper.ts.
    */
   async getMe(user: AuthUser): Promise<MeResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): dựng MeResponse cho ${user.id} (modes ${this.policy.modes(user).join(', ')}; Supabase ${this.supabase.isConfigured ? 'đã' : 'chưa'} cấu hình)`,
-    );
+    const profile = await this.repo.findProfile(user.id);
+    if (!profile) {
+      throw new AppError('ACCOUNT_NOT_FOUND', 'Không tìm thấy tài khoản.');
+    }
+    return this.buildMeResponse(profile, user);
   }
 
   /**
@@ -51,9 +55,8 @@ export class AccountsService {
    * - repo.updateName(user.id, dto.name) rồi trả MeResponse như getMe().
    */
   async updateMe(user: AuthUser, dto: UpdateMeDto): Promise<MeResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): đổi tên của ${user.id} thành "${dto.name}"`,
-    );
+    const profile = await this.repo.updateName(user.id, dto.name);
+    return this.buildMeResponse(profile, user);
   }
 
   /**
@@ -67,9 +70,30 @@ export class AccountsService {
     user: AuthUser,
     dto: SetActiveOrganizationDto,
   ): Promise<MeResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): đặt tổ chức đang làm việc của ${user.id} thành ${dto.organizationId}`,
-    );
+    if (dto.organizationId !== null) {
+      this.policy.assertJoined(user, dto.organizationId);
+    }
+    const profile = await this.repo.setActiveOrg(user.id, dto.organizationId);
+    return this.buildMeResponse(profile, user);
+  }
+
+  private async buildMeResponse(
+    profile: AccountProfile,
+    user: AuthUser,
+  ): Promise<MeResponse> {
+    let emailVerified = false;
+    if (this.supabase.isConfigured) {
+      try {
+        emailVerified = await this.supabase.isEmailConfirmed(user.id);
+      } catch {
+        emailVerified = false;
+      }
+    }
+    return toMeResponse(profile, {
+      emailVerified,
+      modes: this.policy.modes(user),
+      canTeachClasses: this.policy.canTeachClasses(user),
+    });
   }
 
   /**

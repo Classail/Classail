@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import type { NotificationView, Paginated } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -9,14 +9,17 @@ import {
   type InvitationCreatedEvent,
 } from '../../common/events';
 import type { Notification } from '../../generated/prisma/client';
+import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import type {
   NotificationQueryDto,
   UpdateNotificationDto,
 } from './notifications.dto';
+import { toNotificationView } from './notifications.mapper';
 import { NotificationsPolicy } from './notifications.policy';
 import {
   NOTIFICATIONS_REPOSITORY,
+  type NotificationData,
   type NotificationsRepository,
 } from './notifications.repository';
 
@@ -49,9 +52,13 @@ export class NotificationsService {
     user: AuthUser,
     query: NotificationQueryDto,
   ): Promise<Paginated<NotificationView>> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): liệt kê thông báo của ${user.id}${query.unread ? ' (chỉ chưa đọc)' : ''}, trang ${query.page ?? 1}`,
-    );
+    const { items, total } = await this.repo.listByAccount({
+      accountId: user.id,
+      unread: query.unread,
+      ...toSkipTake(query),
+      orderBy: toOrderBy(query.sort, ['createdAt'], { createdAt: 'desc' }),
+    });
+    return paginate(items.map(toNotificationView), total, query);
   }
 
   /**
@@ -68,9 +75,17 @@ export class NotificationsService {
     dto: UpdateNotificationDto,
   ): Promise<NotificationView> {
     const notification = await this.findOwned(user, notificationId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): đặt read = ${dto.read} cho thông báo ${notification.id} của ${user.id}`,
-    );
+    let updated: Notification;
+    if (dto.read) {
+      if (notification.readAt) {
+        updated = notification;
+      } else {
+        updated = await this.repo.setReadAt(notification.id, this.clock.now());
+      }
+    } else {
+      updated = await this.repo.setReadAt(notification.id, null);
+    }
+    return toNotificationView(updated);
   }
 
   /**
@@ -80,9 +95,7 @@ export class NotificationsService {
    * - readAt = clock.now(); gọi lặp không lỗi (không còn gì để đổi thì thôi).
    */
   async markAllRead(user: AuthUser): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): đánh dấu mọi thông báo chưa đọc của ${user.id} là đã đọc lúc ${this.clock.now().toISOString()}`,
-    );
+    await this.repo.markAllRead(user.id, this.clock.now());
   }
 
   /**
@@ -96,9 +109,24 @@ export class NotificationsService {
    */
   @OnEvent(EVENTS.invitationCreated)
   async onInvitationCreated(event: InvitationCreatedEvent): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): tạo thông báo INVITE cho ${event.accountId ?? '(TH2: không tạo)'} về lời mời ${event.memberId} vào ${event.orgName} (${event.role}) do ${event.invitedByName} gửi`,
-    );
+    if (!event.accountId) return;
+
+    const roleLabel =
+      event.role === 'ADMIN'
+        ? 'Quản trị'
+        : event.role === 'TEACHER'
+          ? 'Giảng viên'
+          : 'Người học';
+
+    await this.repo.createMany([
+      {
+        accountId: event.accountId,
+        kind: 'INVITE',
+        title: `Lời mời vào ${event.orgName}`,
+        text: `${event.invitedByName} mời bạn tham gia với vai trò ${roleLabel}. Lời mời hết hạn sau 7 ngày.`,
+        memberId: event.memberId,
+      },
+    ]);
   }
 
   /**
@@ -110,9 +138,18 @@ export class NotificationsService {
    */
   @OnEvent(EVENTS.assignmentClosed)
   async onAssignmentClosed(event: AssignmentClosedEvent): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-90): tạo ${event.recipientIds.length} thông báo SYSTEM "Bài đã đóng: ${event.title}" cho bài ${event.assignmentId}`,
+    if (!event.recipientIds || event.recipientIds.length === 0) return;
+
+    const notifications: NotificationData[] = event.recipientIds.map(
+      (recipientId) => ({
+        accountId: recipientId,
+        kind: 'SYSTEM',
+        title: `Bài đã đóng: ${event.title}`,
+        text: 'Kết quả của bạn đã được công bố.',
+        memberId: null,
+      }),
     );
+    await this.repo.createMany(notifications);
   }
 
   /** Mẫu đã làm (giống QuizzesService.findOwned): tìm thông báo, không có thì 404, không phải của mình thì 403. */

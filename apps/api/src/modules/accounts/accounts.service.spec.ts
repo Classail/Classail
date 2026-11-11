@@ -92,23 +92,179 @@ describe('AccountsService', () => {
   });
 
   describe('getMe', () => {
-    it.todo('trả ACCOUNT_NOT_FOUND khi không có hồ sơ');
-    it.todo('memberships chỉ gồm tổ chức JOINED, kèm tên tổ chức (RB-31)');
-    it.todo('tính modes và canTeachClasses theo vai trò (RB-43, RB-46)');
-    it.todo('emailVerified lấy từ Supabase; Supabase chưa cấu hình thì false');
+    it('trả ACCOUNT_NOT_FOUND khi không có hồ sơ', async () => {
+      const { service, repo } = await setup();
+      repo.findProfile.mockResolvedValue(null);
+      await expect(service.getMe(HA)).rejects.toMatchObject({
+        code: 'ACCOUNT_NOT_FOUND',
+      });
+    });
+
+    it('memberships chỉ gồm tổ chức JOINED, kèm tên tổ chức (RB-31)', async () => {
+      const { service, repo, supabase } = await setup();
+      supabase.isEmailConfirmed.mockResolvedValue(true);
+      repo.findProfile.mockResolvedValue({
+        id: HA.id,
+        email: HA.email,
+        name: HA.name,
+        activeOrgId: HCMUS,
+        createdAt: NOW,
+        updatedAt: NOW,
+        memberships: [
+          {
+            id: 'm1',
+            orgId: HCMUS,
+            accountId: HA.id,
+            email: HA.email,
+            name: HA.name,
+            role: 'TEACHER',
+            status: 'JOINED',
+            invitedById: ADMIN.id,
+            invitedAt: NOW,
+            expiresAt: NOW,
+            respondedAt: NOW,
+            activationTokenHash: null,
+            org: { name: 'ĐH KHTN' },
+          },
+        ],
+      });
+      const me = await service.getMe(HA);
+      expect(me.memberships).toEqual([
+        { orgId: HCMUS, orgName: 'ĐH KHTN', role: 'TEACHER' },
+      ]);
+    });
+
+    it('tính modes và canTeachClasses theo vai trò (RB-43, RB-46)', async () => {
+      const { service, repo } = await setup();
+      repo.findProfile.mockResolvedValue({
+        id: HA.id,
+        email: HA.email,
+        name: HA.name,
+        activeOrgId: HCMUS,
+        createdAt: NOW,
+        updatedAt: NOW,
+        memberships: [],
+      });
+      const meTeacher = await service.getMe(HA);
+      expect(meTeacher.modes).toEqual(['teacher']);
+      expect(meTeacher.canTeachClasses).toBe(true);
+
+      repo.findProfile.mockResolvedValue({
+        id: ADMIN.id,
+        email: ADMIN.email,
+        name: ADMIN.name,
+        activeOrgId: HCMUS,
+        createdAt: NOW,
+        updatedAt: NOW,
+        memberships: [],
+      });
+      const meAdmin = await service.getMe(ADMIN);
+      expect(meAdmin.modes).toEqual(['admin']);
+      expect(meAdmin.canTeachClasses).toBe(false);
+    });
+
+    it('emailVerified lấy từ Supabase; Supabase chưa cấu hình thì false', async () => {
+      const { service, repo, supabase } = await setup();
+      repo.findProfile.mockResolvedValue({
+        id: HA.id,
+        email: HA.email,
+        name: HA.name,
+        activeOrgId: HCMUS,
+        createdAt: NOW,
+        updatedAt: NOW,
+        memberships: [],
+      });
+      supabase.isEmailConfirmed.mockResolvedValue(true);
+      const res1 = await service.getMe(HA);
+      expect(res1.emailVerified).toBe(true);
+
+      supabase.isConfigured = false;
+      const res2 = await service.getMe(HA);
+      expect(res2.emailVerified).toBe(false);
+    });
   });
 
   describe('updateMe', () => {
-    it.todo('ghi tên đã trim rồi trả MeResponse mới (BR-TEA-01)');
-    it.todo('tài khoản quản trị cũng đổi được tên của mình (RB-43)');
+    it('ghi tên đã trim rồi trả MeResponse mới (BR-TEA-01)', async () => {
+      const { service, repo } = await setup();
+      repo.updateName.mockResolvedValue({
+        id: HA.id,
+        email: HA.email,
+        name: 'Nguyễn Thu Hà Mới',
+        activeOrgId: HCMUS,
+        createdAt: NOW,
+        updatedAt: NOW,
+        memberships: [],
+      });
+      const res = await service.updateMe(HA, { name: 'Nguyễn Thu Hà Mới' });
+      expect(repo.updateName).toHaveBeenCalledWith(HA.id, 'Nguyễn Thu Hà Mới');
+      expect(res.name).toBe('Nguyễn Thu Hà Mới');
+    });
+
+    it('tài khoản quản trị cũng đổi được tên của mình (RB-43)', async () => {
+      const { service, repo } = await setup();
+      repo.updateName.mockResolvedValue({
+        id: ADMIN.id,
+        email: ADMIN.email,
+        name: 'Lê Quang Vinh Mới',
+        activeOrgId: HCMUS,
+        createdAt: NOW,
+        updatedAt: NOW,
+        memberships: [],
+      });
+      const res = await service.updateMe(ADMIN, { name: 'Lê Quang Vinh Mới' });
+      expect(repo.updateName).toHaveBeenCalledWith(
+        ADMIN.id,
+        'Lê Quang Vinh Mới',
+      );
+      expect(res.name).toBe('Lê Quang Vinh Mới');
+    });
   });
 
   describe('setActiveOrganization', () => {
-    it.todo('chỉ chọn được tổ chức đã tham gia (RB-31)');
-    it.todo(
-      'tổ chức chưa tham gia hoặc chỉ có lời mời trả ORGANIZATION_NOT_FOUND',
-    );
-    it.todo('chọn lại tổ chức đang chọn vẫn thành công (idempotent)');
+    it('chỉ chọn được tổ chức đã tham gia (RB-31)', async () => {
+      const { service, repo } = await setup();
+      repo.setActiveOrg.mockResolvedValue({
+        id: HA.id,
+        email: HA.email,
+        name: HA.name,
+        activeOrgId: HCMUS,
+        createdAt: NOW,
+        updatedAt: NOW,
+        memberships: [],
+      });
+      const res = await service.setActiveOrganization(HA, {
+        organizationId: HCMUS,
+      });
+      expect(repo.setActiveOrg).toHaveBeenCalledWith(HA.id, HCMUS);
+      expect(res.activeOrgId).toBe(HCMUS);
+    });
+
+    it('tổ chức chưa tham gia hoặc chỉ có lời mời trả ORGANIZATION_NOT_FOUND', async () => {
+      const { service, repo } = await setup();
+      const otherOrg = '99999999-9999-4999-8999-999999999999';
+      await expect(
+        service.setActiveOrganization(HA, { organizationId: otherOrg }),
+      ).rejects.toMatchObject({ code: 'ORGANIZATION_NOT_FOUND' });
+      expect(repo.setActiveOrg).not.toHaveBeenCalled();
+    });
+
+    it('chọn lại tổ chức đang chọn vẫn thành công (idempotent)', async () => {
+      const { service, repo } = await setup();
+      repo.setActiveOrg.mockResolvedValue({
+        id: HA.id,
+        email: HA.email,
+        name: HA.name,
+        activeOrgId: HCMUS,
+        createdAt: NOW,
+        updatedAt: NOW,
+        memberships: [],
+      });
+      const res = await service.setActiveOrganization(HA, {
+        organizationId: HCMUS,
+      });
+      expect(res.activeOrgId).toBe(HCMUS);
+    });
   });
 
   describe('listInvitations', () => {
@@ -134,8 +290,15 @@ describe('AccountsService', () => {
       });
     });
 
-    it.todo(
-      'chỉ trả lời mời PENDING hoặc INACTIVE, không trả JOINED, DECLINED (BR-ORG-04, kiểm tra ở repository)',
-    );
+    it('chỉ trả lời mời PENDING hoặc INACTIVE, không trả JOINED, DECLINED (BR-ORG-04, kiểm tra ở repository)', async () => {
+      const { service, repo } = await setup();
+      repo.listInvitations.mockResolvedValue([
+        invitation({ status: 'PENDING' }),
+        invitation({ status: 'INACTIVE' }),
+      ]);
+      const views = await service.listInvitations(HA);
+      expect(views).toHaveLength(2);
+      expect(views.map((v) => v.status)).toEqual(['PENDING', 'INACTIVE']);
+    });
   });
 });
