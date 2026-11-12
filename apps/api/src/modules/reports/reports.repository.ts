@@ -36,7 +36,7 @@ export type ActivityRecord =
 export interface ActivityListFilter {
   ownerId: string;
   type?: ActivityType;
-  /** Tìm theo tên: live dùng tên quiz, bài giao dùng Assignment.title. */
+  /** Tìm theo tên bản chụp: LiveSession.title hoặc Assignment.title (RB-04). */
   q?: string;
   skip: number;
   take: number;
@@ -74,9 +74,12 @@ export type HistoryAttemptRecord = AttemptWithAnswers & {
   };
 };
 
-/** Lịch sử, dòng live: lần tham gia của tôi kèm đáp án, phiên (bản chụp câu hỏi), tên quiz và tên lớp. */
+/** Lịch sử, dòng live: lần tham gia của tôi kèm đáp án, phiên (bản chụp tên và câu hỏi), tên quiz nguồn và tên lớp. */
 export type HistoryLiveRecord = LiveParticipantWithAnswers & {
-  session: Pick<LiveSession, 'id' | 'questions' | 'status' | 'endedAt'> & {
+  session: Pick<
+    LiveSession,
+    'id' | 'title' | 'questions' | 'status' | 'endedAt'
+  > & {
     quiz: Pick<Quiz, 'title'>;
     classroom: Pick<Classroom, 'name'> | null;
   };

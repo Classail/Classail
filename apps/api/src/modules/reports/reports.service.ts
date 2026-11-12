@@ -298,7 +298,7 @@ export class ReportsService {
    * - denominator = số người tham gia được tính; questions: toQuestionStat, accuracy = correctCount / denominator (RB-18).
    * - averageScore = tổng điểm / denominator; averageAccuracy = tổng đúng / (denominator × số câu) × 100, làm tròn
    *   2 chữ số; denominator 0 thì 0.
-   * - Có advanceMode của phiên (BR-TEA-08); title là tên quiz; className là tên lớp hoặc null (live mở bằng PIN).
+   * - Có advanceMode của phiên (BR-TEA-08); title là tên quiz chụp lúc tạo phiên (RB-04); className là tên lớp hoặc null (live mở bằng PIN).
    */
   async getLiveReport(
     user: AuthUser,
@@ -337,7 +337,7 @@ export class ReportsService {
     return {
       activityId: session.id,
       type: 'LIVE',
-      title: session.quiz.title,
+      title: session.title,
       className: session.classroom?.name ?? null,
       advanceMode: session.advanceMode,
       questionCount: questions.length,

@@ -20,12 +20,12 @@ import type { ScoreResult } from './reports.service';
 // Đổi read model sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Không bao giờ đưa email vào response hay CSV (RB-29). Điểm đã chấm sẵn bằng Scorer ở service, mapper không tự tính điểm.
 
-/** Một dòng T-10 kiểu live: title = tên quiz, status = trạng thái phiên, advanceMode của phiên (BR-TEA-08), participantCount = _count.participants. */
+/** Một dòng T-10 kiểu live: title = tên quiz chụp lúc tạo phiên (RB-04), status = trạng thái phiên, advanceMode của phiên (BR-TEA-08), participantCount = _count.participants. */
 export function toLiveActivityView(item: LiveActivityRecord): ActivityView {
   return {
     id: item.id,
     type: 'LIVE',
-    title: item.quiz.title,
+    title: item.title,
     className: item.classroom?.name ?? null,
     status: item.status,
     advanceMode: item.advanceMode,
@@ -167,7 +167,7 @@ export function toAttemptHistoryItem(
   };
 }
 
-/** Một dòng lịch sử live (S-09): phiên đã ENDED nên luôn có điểm; finishedAt = finishedAt ?? session.endedAt; attemptId null. */
+/** Một dòng lịch sử live (S-09): tên theo bản chụp lúc tạo phiên (RB-04); phiên đã ENDED nên luôn có điểm; finishedAt = finishedAt ?? session.endedAt; attemptId null. */
 export function toLiveHistoryItem(
   record: HistoryLiveRecord,
   score: ScoreResult,
@@ -180,7 +180,7 @@ export function toLiveHistoryItem(
   return {
     type: 'LIVE',
     activityId: record.session.id,
-    title: record.session.quiz.title,
+    title: record.session.title,
     className: record.session.classroom?.name ?? null,
     score: score.points,
     correctCount: score.correct,
