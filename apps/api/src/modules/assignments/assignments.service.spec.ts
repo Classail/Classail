@@ -515,6 +515,68 @@ describe('AssignmentsService', () => {
     expect(result.questions[0]).not.toHaveProperty('correctIndex');
   });
 
+  it('startAttempt trả lại đúng lượt cũ và không tạo lượt thứ hai (RB-11)', async () => {
+    const { service, repo } = await setup();
+    const assignment = {
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài',
+      questions: SNAPSHOT as unknown as Prisma.JsonValue,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: null,
+    } as AssignmentRecord;
+    const existingAttempt = {
+      id: 'attempt-existing',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'IN_PROGRESS',
+      currentIndex: 0,
+      version: 3,
+      startedAt: NOW,
+      submittedAt: null,
+      closedAt: null,
+      answers: [],
+    };
+    repo.findById.mockResolvedValue(assignment);
+    repo.findRecipient.mockResolvedValue(null);
+    repo.findAttemptOf.mockResolvedValue(existingAttempt as never);
+
+    const result = await service.startAttempt(MINH, 'assignment');
+
+    expect(result.id).toBe(existingAttempt.id);
+    expect(result.version).toBe(existingAttempt.version);
+    expect(repo.startAttempt).not.toHaveBeenCalled();
+  });
+
+  it('không tạo lượt mới cho bài đã đóng (RB-12, RB-20)', async () => {
+    const { service, repo } = await setup();
+    const assignment = {
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài',
+      questions: SNAPSHOT as unknown as Prisma.JsonValue,
+      status: 'CLOSED',
+      openedAt: NOW,
+      closedAt: NOW,
+      classroom: null,
+    } as AssignmentRecord;
+    repo.findById.mockResolvedValue(assignment);
+    repo.findRecipient.mockResolvedValue(null);
+    repo.findAttemptOf.mockResolvedValue(null);
+    repo.startAttempt.mockResolvedValue(null);
+
+    await expect(
+      service.startAttempt(MINH, 'assignment'),
+    ).rejects.toMatchObject({ code: 'ASSIGNMENT_CLOSED' });
+    expect(repo.startAttempt).toHaveBeenCalled();
+  });
+
   it('getAttempt, saveAnswer và updateAttempt giữ owner, version và clock', async () => {
     const { service, repo } = await setup();
     const assignment = {
