@@ -1,4 +1,5 @@
 import type {
+  ClassCodeLookup,
   ClassDetail,
   ClassMemberView,
   ClassSummary,
@@ -12,6 +13,12 @@ import type {
   ClassroomWithStats,
   MyClassItem,
 } from './classes.repository';
+
+export function toClassCodeLookup(
+  classroom: Pick<Classroom, 'id' | 'name'>,
+): ClassCodeLookup {
+  return { id: classroom.id, name: classroom.name };
+}
 
 // Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Làm sẵn vì chỉ chép trường. memberCount lấy từ _count đã lọc removedAt null ở repository.

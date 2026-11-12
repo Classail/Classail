@@ -12,6 +12,9 @@
 @newClassId = {{createClass.response.body.$.id}}
 @memberAccountId = {{members.response.body.$[0].accountId}}
 
+### Tra cứu mã lớp từ link/QR (public, không cần đăng nhập; chỉ trả id và tên lớp)
+GET {{baseUrl}}/class-enrollments/{{classCode}}
+
 ### Đăng nhập giảng viên
 # @name loginTeacher
 POST {{supabaseUrl}}/auth/v1/token?grant_type=password
