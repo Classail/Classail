@@ -11,6 +11,8 @@ import { AssignmentsPolicy } from './assignments.policy';
 import {
   ASSIGNMENTS_REPOSITORY,
   type AssignmentRecord,
+  type AssignmentWithProgress,
+  type AttemptWithAnswers,
   type AssignmentsRepository,
 } from './assignments.repository';
 import {
@@ -693,6 +695,200 @@ describe('AssignmentsService', () => {
     expect(repo.submitIfInProgress).toHaveBeenCalledTimes(1);
     await expect(service.getResult(MINH, 'attempt')).rejects.toMatchObject({
       code: 'RESULT_NOT_PUBLISHED',
+    });
+  });
+});
+
+describe('SCRUM-50: tiến độ lớp theo danh sách đã giao', () => {
+  const assignmentId = 'assignment-csc10004';
+  const questions = [0, 1, 2].map((index) => ({
+    ...SNAPSHOT[0],
+    text: `CSC10004 câu ${index + 1}`,
+  }));
+  const recipients = Array.from({ length: 30 }, (_, index) => ({
+    assignmentId,
+    accountId: `hcmus-${index}`,
+    name: `Sinh viên HCMUS ${index + 1}`,
+  }));
+  function makeAttempt(
+    index: number,
+    status: AttemptWithAnswers['status'],
+  ): AttemptWithAnswers {
+    return {
+      id: `attempt-${index}`,
+      assignmentId,
+      accountId: recipients[index].accountId,
+      status,
+      currentIndex: 1,
+      version: 3,
+      startedAt: NOW,
+      submittedAt: status === 'SUBMITTED' ? NOW : null,
+      closedAt: status === 'AUTO_CLOSED' ? NOW : null,
+      answers: [0, null, 1].map((choice, questionIndex) => ({
+        attemptId: `attempt-${index}`,
+        questionIndex,
+        choice,
+        updatedAt: NOW,
+      })),
+    };
+  }
+  function fixture(
+    overrides: Partial<AssignmentWithProgress> = {},
+  ): AssignmentWithProgress {
+    return {
+      id: assignmentId,
+      ownerId: HA.id,
+      quizId: 'quiz-csc10004',
+      classId: 'class-csc10004',
+      title: 'CSC10004 · Bài giao',
+      questions,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+      recipients,
+      attempts: Array.from({ length: 20 }, (_, index) =>
+        makeAttempt(index, index < 15 ? 'SUBMITTED' : 'IN_PROGRESS'),
+      ),
+      ...overrides,
+    };
+  }
+
+  it('AC-12: 15 nộp/5 đang làm/10 chưa bắt đầu → đóng bài có 20/30 = 66.67%', async () => {
+    const { service, repo, events } = await setup();
+    const open = fixture();
+    repo.findWithProgress.mockResolvedValue(open);
+    const before = await service.get(HA, assignmentId);
+    expect(before).toMatchObject({
+      recipientCount: 30,
+      submittedCount: 15,
+      completionRate: 50,
+      questionCount: 3,
+    });
+    expect(
+      before.recipients.filter((r) => r.status === 'SUBMITTED'),
+    ).toHaveLength(15);
+    expect(
+      before.recipients.filter((r) => r.status === 'IN_PROGRESS'),
+    ).toHaveLength(5);
+    expect(
+      before.recipients.filter((r) => r.status === 'NOT_STARTED'),
+    ).toHaveLength(10);
+    const closed = fixture({
+      status: 'CLOSED',
+      closedAt: NOW,
+      attempts: open.attempts.map((a, index) =>
+        index < 15 ? a : makeAttempt(index, 'AUTO_CLOSED'),
+      ),
+    });
+    repo.findById.mockResolvedValue(open);
+    repo.closeWithAttempts.mockResolvedValue(closed);
+    const after = await service.close(HA, assignmentId);
+    expect(after).toMatchObject({
+      recipientCount: 30,
+      submittedCount: 20,
+      completionRate: 66.67,
+    });
+    expect(
+      after.recipients.filter((r) => r.status === 'AUTO_CLOSED'),
+    ).toHaveLength(5);
+    expect(
+      after.recipients.filter((r) => r.status === 'NOT_STARTED'),
+    ).toHaveLength(10);
+    expect(events.emit).toHaveBeenCalledWith(
+      EVENTS.assignmentClosed,
+      expect.objectContaining({
+        recipientIds: recipients.slice(0, 20).map((r) => r.accountId),
+      }),
+    );
+  });
+
+  it.each(['NOT_STARTED', 'IN_PROGRESS', 'SUBMITTED', 'AUTO_CLOSED'] as const)(
+    '%s có dữ liệu tiến độ nhưng không có trường điểm/đáp án',
+    async (status) => {
+      const { service, repo } = await setup();
+      repo.findWithProgress.mockResolvedValue(
+        fixture({
+          recipients: [recipients[0]],
+          status: status === 'AUTO_CLOSED' ? 'CLOSED' : 'OPEN',
+          attempts: status === 'NOT_STARTED' ? [] : [makeAttempt(0, status)],
+        }),
+      );
+      const result = await service.get(HA, assignmentId);
+      expect(result.recipients[0]).toEqual({
+        accountId: recipients[0].accountId,
+        name: recipients[0].name,
+        status,
+        answeredCount: status === 'NOT_STARTED' ? 0 : 2,
+        submittedAt:
+          status === 'SUBMITTED' || status === 'AUTO_CLOSED'
+            ? NOW.toISOString()
+            : null,
+      });
+      expect(Object.keys(result.recipients[0]).sort()).toEqual([
+        'accountId',
+        'answeredCount',
+        'name',
+        'status',
+        'submittedAt',
+      ]);
+      expect(repo.startAttempt).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([MINH, { ...HA, id: 'other-teacher' }])(
+    'khác chủ bài không đọc được tiến độ ($id)',
+    async (user) => {
+      const { service, repo } = await setup();
+      repo.findWithProgress.mockResolvedValue(fixture());
+      await expect(service.get(user, assignmentId)).rejects.toMatchObject({
+        code: 'NOT_OWNER',
+      });
+    },
+  );
+
+  it('danh sách rỗng trả 0%, không chia cho 0 hoặc tự sinh lượt', async () => {
+    const { service, repo } = await setup();
+    repo.findWithProgress.mockResolvedValue(
+      fixture({ recipients: [], attempts: [] }),
+    );
+    const result = await service.get(HA, assignmentId);
+    expect(result).toMatchObject({
+      recipientCount: 0,
+      submittedCount: 0,
+      completionRate: 0,
+      recipients: [],
+    });
+    expect(repo.startAttempt).not.toHaveBeenCalled();
+  });
+
+  it('đọc recipients đã chốt, không tải lại roster và tên tài khoản hiện tại', async () => {
+    const { service, repo } = await setup();
+    repo.findWithProgress.mockResolvedValue(
+      fixture({
+        recipients: [{ ...recipients[0], name: 'Tên HCMUS lúc giao' }],
+        attempts: [],
+      }),
+    );
+    const result = await service.get(HA, assignmentId);
+    expect(result.recipients).toHaveLength(1);
+    expect(result.recipients[0].name).toBe('Tên HCMUS lúc giao');
+    expect(repo.findClassWithRoster).not.toHaveBeenCalled();
+  });
+
+  it('danh sách bài theo lớp truyền owner/classId và dùng số lượt chốt', async () => {
+    const { service, repo } = await setup();
+    repo.listByOwner.mockResolvedValue({
+      items: [{ ...fixture(), _count: { recipients: 30, attempts: 20 } }],
+      total: 1,
+    });
+    const result = await service.list(HA, { classId: 'class-csc10004' });
+    expect(repo.listByOwner).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: HA.id, classId: 'class-csc10004' }),
+    );
+    expect(result.data[0]).toMatchObject({
+      recipientCount: 30,
+      submittedCount: 20,
     });
   });
 });
