@@ -684,6 +684,178 @@ describe('ReportsService', () => {
     });
   });
 
+  describe('SCRUM-48: biên quyền và top 10', () => {
+    it.each(['WAITING', 'RUNNING'] as const)(
+      '%s không công bố cho cả host và người chơi hợp lệ',
+      async (status) => {
+        const { service, repo } = await setup();
+        repo.findLiveWithResults.mockResolvedValue(
+          session({
+            status,
+            participants: [participant({ tokenHash: hashToken('minh') })],
+          }),
+        );
+        await expect(
+          service.getLeaderboard(HA, SESSION_ID),
+        ).rejects.toMatchObject({ code: 'LIVE_NOT_ENDED' });
+        await expect(
+          service.getLeaderboard(undefined, SESSION_ID, 'minh'),
+        ).rejects.toMatchObject({ code: 'LIVE_NOT_ENDED' });
+      },
+    );
+
+    it.each([0, 9, 10, 11])(
+      'top 10 không mở rộng vì đồng hạng; người %s giữ hạng toàn phiên',
+      async (viewerIndex) => {
+        const { service, repo } = await setup();
+        const counts = [10, 10, 9, 8, 7, 6, 5, 4, 3, 2, 2, 0];
+        const ranks = [1, 1, 3, 4, 5, 6, 7, 8, 9, 10, 10, 12];
+        const people = counts.map((correct, index) =>
+          participant({
+            id: `hcmus-${index}`,
+            name: `Minh ${index + 1}`,
+            questions: TEN_QUESTIONS,
+            choices: Array.from({ length: 10 }, (_, q) =>
+              q < correct ? 0 : 1,
+            ),
+            tokenHash: hashToken(`token-${index}`),
+          }),
+        );
+        repo.findLiveWithResults.mockResolvedValue(
+          session({ questions: TEN_QUESTIONS as never, participants: people }),
+        );
+        const host = await service.getLeaderboard(HA, SESSION_ID);
+        const player = await service.getLeaderboard(
+          undefined,
+          SESSION_ID,
+          `token-${viewerIndex}`,
+        );
+        expect(host.rows.map((row) => row.rank)).toEqual(ranks);
+        expect(host.rows.map((row) => row.score)).toEqual(
+          counts.map((n) => n * 100),
+        );
+        expect(host.rows).toHaveLength(12);
+        expect(host.me).toBeNull();
+        expect(player.rows).toEqual(host.rows.slice(0, 10));
+        expect(player.total).toBe(12);
+        expect(player.me).toEqual(host.rows[viewerIndex]);
+        expect(
+          player.rows.some(
+            (row) => row.participantId === `hcmus-${viewerIndex}`,
+          ),
+        ).toBe(viewerIndex < 10);
+        for (const row of [...player.rows, player.me]) {
+          expect(Object.keys(row ?? {}).sort()).toEqual([
+            'avatar',
+            'correctCount',
+            'name',
+            'participantId',
+            'rank',
+            'score',
+          ]);
+        }
+      },
+    );
+
+    it('thời điểm vào, trả lời và hoàn tất khác nhau không phá hòa', async () => {
+      const { service, repo } = await setup();
+      const slow = participant({
+        id: 'slow',
+        choices: ALL_CORRECT,
+        joinedAt: CREATED,
+        finishedAt: ENDED,
+      });
+      const fast = participant({
+        id: 'fast',
+        choices: ALL_CORRECT,
+        joinedAt: new Date(CREATED.getTime() + 60000),
+        finishedAt: new Date(CREATED.getTime() + 180000),
+      });
+      slow.answers.forEach((answer) => {
+        answer.answeredAt = ENDED;
+      });
+      fast.answers.forEach((answer) => {
+        answer.answeredAt = new Date(CREATED.getTime() + 120000);
+      });
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          participants: [
+            slow,
+            fast,
+            participant({ id: 'third', choices: [0] }),
+          ],
+        }),
+      );
+      const result = await service.getLeaderboard(HA, SESSION_ID);
+      expect(
+        result.rows.map(({ participantId, rank }) => [participantId, rank]),
+      ).toEqual([
+        ['slow', 1],
+        ['fast', 1],
+        ['third', 3],
+      ]);
+    });
+
+    it('token phiên khác không được thay bằng tài khoản hay tên trùng', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          participants: [
+            participant({
+              accountId: OTHER.id,
+              name: OTHER.name,
+              tokenHash: hashToken('trong-phien'),
+            }),
+          ],
+        }),
+      );
+      await expect(
+        service.getLeaderboard(OTHER, SESSION_ID, 'phien-khac'),
+      ).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
+      expect(
+        (await service.getLeaderboard(OTHER, SESSION_ID)).me,
+      ).not.toBeNull();
+    });
+
+    it('tài khoản vào lại được nhận theo lượt còn hiệu lực, không chọn lượt đã bị mời ra', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          participants: [
+            participant({
+              id: 'old',
+              accountId: OTHER.id,
+              kickedAt: NOW,
+              tokenHash: hashToken('old'),
+            }),
+            participant({
+              id: 'active',
+              accountId: OTHER.id,
+              choices: ALL_CORRECT,
+            }),
+          ],
+        }),
+      );
+      const result = await service.getLeaderboard(OTHER, SESSION_ID);
+      expect(result.total).toBe(1);
+      expect(result.me?.participantId).toBe('active');
+      await expect(
+        service.getLeaderboard(undefined, SESSION_ID, 'old'),
+      ).rejects.toMatchObject({ code: 'PARTICIPANT_KICKED' });
+    });
+
+    it('host xem phiên ENDED rỗng nhận bảng rỗng, không tạo dòng điểm 0', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(session());
+      await expect(service.getLeaderboard(HA, SESSION_ID)).resolves.toEqual({
+        sessionId: SESSION_ID,
+        rows: [],
+        me: null,
+        total: 0,
+      });
+    });
+  });
+
   describe('getLiveReport (T-09)', () => {
     it('trả LIVE_NOT_FOUND khi không có phiên', async () => {
       const { service, repo } = await setup();
