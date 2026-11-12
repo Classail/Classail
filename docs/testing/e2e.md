@@ -4,15 +4,15 @@ Bộ e2e ở `apps/api-e2e` gọi API thật qua HTTP, trên một database Post
 
 ## 1. Cách hoạt động
 
-| Phần          | Cách làm                                                                                                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Database      | Postgres tạm: service `postgres` của job CI, hoặc container trên máy. Không chạy trên Supabase dev dùng chung hay staging.                                                                        |
-| Dữ liệu       | `prisma migrate deploy`, rồi `prisma db seed` (không có Supabase Auth nên id tài khoản cố định), rồi `src/support/fixtures.ts` thêm bài giao, lượt làm, phiên live, lời mời ở trạng thái cần thử. |
-| Đăng nhập     | API chạy với `AUTH_DEV_BYPASS=true`; test gửi `X-Dev-Account-Id` thay token. Khách live gửi `X-Participant-Token` như frontend.                                                                   |
-| Endpoint TODO | Hàm còn `TODO(SCRUM-xx)` trả 501. Kiểm tra gặp 501 được ghi là **đang chờ endpoint**, không làm CI đỏ. Endpoint nào được cài xong thì kiểm tra của nó tự có hiệu lực.                             |
-| Kết quả       | Cuối mỗi lần chạy, console in số kiểm tra chạy trên endpoint thật và số đang chờ theo task. Chi tiết ở `apps/api-e2e/test-output/e2e-checks.tsv`.                                                 |
+| Phần          | Cách làm                                                                                                                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database      | Postgres tạm: service `postgres` của job CI, hoặc container trên máy. Không chạy trên Supabase dev dùng chung hay staging.                                                                                  |
+| Dữ liệu       | `prisma migrate deploy`, rồi `prisma db seed` (không có Supabase Auth nên id tài khoản cố định), rồi `src/support/fixtures.ts` thêm bài giao, lượt làm, phiên live, lời mời ở trạng thái cần thử.           |
+| Đăng nhập     | API chạy với `AUTH_DEV_BYPASS=true`; test gửi `X-Dev-Account-Id` thay token. Khách live gửi `X-Participant-Token` như frontend.                                                                             |
+| Endpoint TODO | Hàm còn `TODO(SCRUM-xx)` trả 501. CI chạy với `E2E_STRICT=true` từ 11/11/2026 (mọi endpoint đã cài xong) nên gặp 501 là đỏ. Chạy trên máy không đặt biến này thì 501 chỉ được ghi là **đang chờ endpoint**. |
+| Kết quả       | Cuối mỗi lần chạy, console in số kiểm tra chạy trên endpoint thật và số đang chờ theo task. Chi tiết ở `apps/api-e2e/test-output/e2e-checks.tsv`.                                                           |
 
-`E2E_STRICT=true` coi 501 là lỗi. Dùng khi nghiệm thu, lúc mọi endpoint phải xong.
+`E2E_STRICT=true` coi 501 là lỗi. CI luôn đặt biến này; trên máy thì thêm vào lệnh chạy khi muốn kiểm giống CI.
 
 Fixtures chặn chạy trên database không phải localhost (hay service `postgres` của CI), vì chúng xoá và ghi đè dữ liệu.
 

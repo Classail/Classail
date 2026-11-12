@@ -72,7 +72,7 @@ Quy tắc (NFR-06, NFR-07):
 
 - [ ] Chính sách dữ liệu được chủ sản phẩm duyệt ([data-policy.md](data-policy.md), bảng duyệt cuối tệp).
 - [ ] Sao lưu và thử khôi phục thành công một lần, có biên bản (SCRUM-56, NFR-06).
-- [ ] Bộ e2e chạy với `E2E_STRICT=true` không còn kiểm tra nào chờ endpoint ([testing/e2e.md](../testing/e2e.md)).
+- [x] Bộ e2e chạy với `E2E_STRICT=true` không còn kiểm tra nào chờ endpoint ([testing/e2e.md](../testing/e2e.md)); CI bật từ 11/11/2026.
 - [ ] Kịch bản mất mạng, lệch đồng hồ đạt ([testing/network-and-clock.md](../testing/network-and-clock.md)); đo tải đạt NFR-01 (SCRUM-54).
 - [ ] Render ở gói không ngủ trong thời gian pilot; SMTP riêng cho Supabase Auth và email mời.
 - [ ] Xoá tài khoản seed và dữ liệu thử khỏi staging (hoặc tạo dự án Supabase mới cho pilot), đổi khoá `sb_secret_…` nếu đã từng chia sẻ trong nhóm.
