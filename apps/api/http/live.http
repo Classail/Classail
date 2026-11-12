@@ -180,6 +180,55 @@ Content-Type: application/json
   "fromIndex": 0
 }
 
+### SCRUM-80: phiên riêng AUTO, mỗi người có tiến độ riêng
+# @name createAutoCheck
+POST {{baseUrl}}/live-sessions
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{ "quizId": "{{quizId}}", "kind": "OPEN", "advanceMode": "AUTO", "questionDuration": 30 }
+
+### Người A vào trước khi bắt đầu
+# @name joinAutoA
+POST {{baseUrl}}/live-sessions/{{createAutoCheck.response.body.$.id}}/participants
+Content-Type: application/json
+
+{ "name": "Minh Anh" }
+
+### Người B vào trước khi bắt đầu
+# @name joinAutoB
+POST {{baseUrl}}/live-sessions/{{createAutoCheck.response.body.$.id}}/participants
+Content-Type: application/json
+
+{ "name": "Minh An" }
+
+### Bắt đầu AUTO
+POST {{baseUrl}}/live-sessions/{{createAutoCheck.response.body.$.id}}/start
+Authorization: Bearer {{hostToken}}
+
+### A trả lời câu 0 trước hạn; gọi lặp vẫn DUPLICATE
+PUT {{baseUrl}}/live-sessions/{{createAutoCheck.response.body.$.id}}/participants/me/answers/0
+X-Participant-Token: {{joinAutoA.response.body.$.participantToken}}
+Content-Type: application/json
+
+{ "choice": 1 }
+
+### Đọc A: đã sang câu 1, gọi lại không đặt lại timer
+GET {{baseUrl}}/live-sessions/{{createAutoCheck.response.body.$.id}}/participants/me
+X-Participant-Token: {{joinAutoA.response.body.$.participantToken}}
+
+### Đọc B: trước hạn còn câu 0; qua hạn tự sang câu tiếp
+GET {{baseUrl}}/live-sessions/{{createAutoCheck.response.body.$.id}}/participants/me
+X-Participant-Token: {{joinAutoB.response.body.$.participantToken}}
+
+### Host xem tiến độ riêng, khi tất cả xong phiên tự ENDED
+GET {{baseUrl}}/live-sessions/{{createAutoCheck.response.body.$.id}}
+Authorization: Bearer {{hostToken}}
+
+### Kết thúc phòng AUTO thử nếu không chờ tất cả làm xong
+POST {{baseUrl}}/live-sessions/{{createAutoCheck.response.body.$.id}}/end
+Authorization: Bearer {{hostToken}}
+
 ### Host kết thúc phiên (RB-05)
 # SCRUM-42: gọi lặp vẫn trả ENDED; lấy trạng thái người tham gia xác nhận phiên đã kết thúc.
 POST {{baseUrl}}/live-sessions/{{sessionId}}/end

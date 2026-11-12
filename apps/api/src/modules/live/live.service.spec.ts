@@ -1807,6 +1807,50 @@ describe('LiveService', () => {
     });
   });
 
+  describe('tiến độ tự động của từng người', () => {
+    it('hết giờ chỉ bù người chậm, giữ timer người vừa nhận câu mới và chưa kết thúc phòng', async () => {
+      const { service, repo } = await setup();
+      const live = session({
+        status: 'RUNNING',
+        advanceMode: 'AUTO',
+        questions: twoQuestions(),
+      });
+      const fast = participantRow({
+        id: '11111111-1111-4111-8111-111111111111',
+        currentIndex: 1,
+        questionStartedAt: new Date(NOW.getTime() - 5000),
+      });
+      const slow = participantRow({
+        questionStartedAt: new Date(NOW.getTime() - 31000),
+      });
+      const moveParticipant = jest.fn().mockResolvedValue(true),
+        endSession = jest.fn();
+      repo.findSessionById.mockResolvedValue(live);
+      Object.assign(repo, {
+        listActiveParticipants: jest.fn().mockResolvedValue([fast, slow]),
+        moveParticipant,
+        countUnfinished: jest.fn().mockResolvedValue(2),
+        endSession,
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(fast),
+      });
+      const state = await service.getMyState(live.id, 'token');
+      expect(state.question?.index).toBe(1);
+      expect(state.questionEndsAt).toBe(
+        new Date(NOW.getTime() + 25000).toISOString(),
+      );
+      expect(moveParticipant).toHaveBeenCalledTimes(1);
+      expect(moveParticipant).toHaveBeenCalledWith(
+        slow.id,
+        0,
+        expect.objectContaining({
+          currentIndex: 1,
+          questionStartedAt: new Date(NOW.getTime() - 1000),
+        }),
+      );
+      expect(endSession).not.toHaveBeenCalled();
+      expect(state.participant.finished).toBe(false);
+    });
+  });
   describe('hàm phụ và strategy', () => {
     const participant = (
       patch: Partial<LiveParticipant> = {},

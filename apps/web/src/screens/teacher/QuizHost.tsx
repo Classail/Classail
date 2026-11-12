@@ -1,12 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClassSummary, QuizDetail } from '@aquora/contracts';
 import { useNavigate, useParams } from '@/lib/router';
 import { TeacherShell } from '../../shells';
 import { Button, Card, Notice, Radio, TextField } from '../../ui';
 import { P } from '../../routes';
-import { liveApi } from '../live/api';
+import { LiveApiError, liveApi } from '../live/api';
 
 /** T-04: chọn quiz và lớp từ database, sau đó tạo phiên live qua API. */
 export default function QuizHost() {
@@ -21,13 +21,17 @@ export default function QuizHost() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [classError, setClassError] = useState('');
+  const creatingRef = useRef(false);
+  const [needsLogin, setNeedsLogin] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       setQuiz(await liveApi.quiz(quizId));
       setError('');
+      setNeedsLogin(false);
     } catch (cause) {
+      setNeedsLogin(cause instanceof LiveApiError && cause.status === 401);
       setError(cause instanceof Error ? cause.message : 'Không tải được quiz.');
     } finally {
       setLoading(false);
@@ -41,7 +45,9 @@ export default function QuizHost() {
         setClassError('');
       },
       () =>
-        setClassError('Chưa tải được lớp từ API. Bạn vẫn có thể tạo phòng mở.'),
+        setClassError(
+          'Chưa tải được danh sách lớp. Bạn vẫn có thể tạo phòng mở.',
+        ),
     );
   }, [load]);
 
@@ -49,7 +55,8 @@ export default function QuizHost() {
   const validDuration =
     /^\d+$/.test(duration.trim()) && seconds >= 10 && seconds <= 300;
   const create = async () => {
-    if (!quiz || !validDuration || creating) return;
+    if (!quiz || !validDuration || creatingRef.current) return;
+    creatingRef.current = true;
     setCreating(true);
     setError('');
     try {
@@ -62,10 +69,12 @@ export default function QuizHost() {
       });
       nav(P.host(session.id));
     } catch (cause) {
+      setNeedsLogin(cause instanceof LiveApiError && cause.status === 401);
       setError(
         cause instanceof Error ? cause.message : 'Không tạo được phiên.',
       );
     } finally {
+      creatingRef.current = false;
       setCreating(false);
     }
   };
@@ -80,14 +89,25 @@ export default function QuizHost() {
           gap: 20,
         }}
       >
-        {loading && <p>Đang tải quiz từ API…</p>}
+        {loading && <p>Đang tải quiz…</p>}
         {error && (
           <Notice tone="warning" title="Chưa thực hiện được">
             {error}{' '}
-            <Button size="sm" onClick={() => void load()}>
-              Thử lại
-            </Button>
+            {needsLogin ? (
+              <Button size="sm" to={P.login(P.quizHost(quizId))}>
+                Đăng nhập
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => void load()}>
+                Thử lại
+              </Button>
+            )}
           </Notice>
+        )}
+        {!loading && (!quiz || quiz.status !== 'PUBLISHED') && (
+          <Button variant="ghost" to={P.quizzes}>
+            Về danh sách quiz
+          </Button>
         )}
         {!loading && quiz && (
           <Card
@@ -153,6 +173,19 @@ export default function QuizHost() {
                     onChange={() => setAdvance('AUTO')}
                   />
                 </fieldset>
+                <Notice
+                  tone="info"
+                  title={
+                    advance === 'AUTO'
+                      ? 'Mỗi người có tiến độ riêng'
+                      : 'Cả phòng cùng một câu'
+                  }
+                >
+                  {advance === 'AUTO'
+                    ? 'Mỗi câu có thời gian riêng. Trả lời hoặc hết giờ sẽ tự sang câu tiếp; người làm xong chờ cả phòng hoàn tất. Giáo viên vẫn có thể kết thúc sớm.'
+                    : 'Hết giờ chỉ khóa nhận đáp án. Giáo viên bấm Chuyển câu để cả phòng sang câu tiếp.'}{' '}
+                  Không đổi chế độ sau khi phiên bắt đầu.
+                </Notice>
                 <div style={{ maxWidth: 320 }}>
                   <TextField
                     label="Thời gian mỗi câu (giây)"
@@ -178,7 +211,7 @@ export default function QuizHost() {
                     disabled={!validDuration || creating}
                     onClick={() => void create()}
                   >
-                    Tạo phiên
+                    {creating ? 'Đang tạo phiên…' : 'Tạo phiên'}
                   </Button>
                 </div>
               </>
