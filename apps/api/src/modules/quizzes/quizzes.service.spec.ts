@@ -640,6 +640,195 @@ describe('QuizzesService', () => {
       ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
       expect(repo.createDraft).not.toHaveBeenCalled();
     });
+    it('chủ sở hữu nhân bản quiz PUBLISHED/PRIVATE giữ mô tả, thứ tự nhiều câu và đặt lại trạng thái nháp (BR-TEA-02, RB-45)', async () => {
+      const { service, repo } = await setup();
+      const q1 = question({
+        id: '44444444-4444-4444-8444-444444444441',
+        position: 0,
+        text: 'Độ phức tạp tìm kiếm trên cây AVL?',
+        options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+        correctIndex: 1,
+      });
+      const q2 = question({
+        id: '44444444-4444-4444-8444-444444444442',
+        position: 1,
+        text: 'Tính chất nút gốc của cây đỏ-đen?',
+        options: ['Luôn đỏ', 'Tùy chiều cao', 'Không có màu', 'Luôn đen'],
+        correctIndex: 3,
+      });
+      const source = quiz({
+        description: 'Cấu trúc dữ liệu và giải thuật — CSC10004',
+        status: 'PUBLISHED',
+        visibility: 'PRIVATE',
+        plays: 19,
+        version: 4,
+        questions: [q1, q2],
+      });
+      const clonedQuizId = '66666666-6666-4666-8666-666666666666';
+      repo.findById.mockResolvedValue(source);
+      repo.createDraft.mockResolvedValue(
+        quiz({
+          id: clonedQuizId,
+          ownerId: HA.id,
+          title: 'Cây AVL và cây đỏ-đen (bản sao)',
+          description: source.description,
+          status: 'DRAFT',
+          visibility: 'PRIVATE',
+          plays: 0,
+          version: 1,
+          revisionOfId: null,
+          publishedAt: null,
+          questions: [
+            {
+              ...q1,
+              id: '77777777-7777-4777-8777-777777777771',
+              quizId: clonedQuizId,
+              options: [...q1.options],
+            },
+            {
+              ...q2,
+              id: '77777777-7777-4777-8777-777777777772',
+              quizId: clonedQuizId,
+              options: [...q2.options],
+            },
+          ],
+        }),
+      );
+
+      const result = await service.duplicate(HA, source.id, {});
+
+      expect(repo.createDraft).toHaveBeenCalledTimes(1);
+      expect(repo.createDraft.mock.calls[0]).toHaveLength(2);
+      expect(repo.createDraft).toHaveBeenCalledWith(HA.id, {
+        title: 'Cây AVL và cây đỏ-đen (bản sao)',
+        description: 'Cấu trúc dữ liệu và giải thuật — CSC10004',
+        questions: [
+          {
+            text: 'Độ phức tạp tìm kiếm trên cây AVL?',
+            options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+            correctIndex: 1,
+          },
+          {
+            text: 'Tính chất nút gốc của cây đỏ-đen?',
+            options: ['Luôn đỏ', 'Tùy chiều cao', 'Không có màu', 'Luôn đen'],
+            correctIndex: 3,
+          },
+        ],
+      });
+      expect(result).toEqual({
+        id: clonedQuizId,
+        title: 'Cây AVL và cây đỏ-đen (bản sao)',
+        description: 'Cấu trúc dữ liệu và giải thuật — CSC10004',
+        status: 'DRAFT',
+        visibility: 'PRIVATE',
+        plays: 0,
+        version: 1,
+        revisionOfId: null,
+        publishedAt: null,
+        updatedAt: NOW.toISOString(),
+        questions: [
+          {
+            id: '77777777-7777-4777-8777-777777777771',
+            text: 'Độ phức tạp tìm kiếm trên cây AVL?',
+            options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+            correctIndex: 1,
+          },
+          {
+            id: '77777777-7777-4777-8777-777777777772',
+            text: 'Tính chất nút gốc của cây đỏ-đen?',
+            options: ['Luôn đỏ', 'Tùy chiều cao', 'Không có màu', 'Luôn đen'],
+            correctIndex: 3,
+          },
+        ],
+      });
+      const copied = repo.createDraft.mock.calls[0][1];
+      copied.questions[0].options[1] = 'Đã sửa câu 1';
+      copied.questions[1].options[3] = 'Đã sửa câu 2';
+      expect(source.plays).toBe(19);
+      expect(source.version).toBe(4);
+      expect(source.questions[0].options[1]).toBe('O(log n)');
+      expect(source.questions[1].options[3]).toBe('Luôn đen');
+    });
+    it('chủ sở hữu nhân bản được bản sửa của chính mình thành nháp gốc độc lập, người khác bị từ chối 404 (BR-TEA-02, RB-19)', async () => {
+      const { service, repo } = await setup();
+      const revisionSource = quiz({
+        id: '66666666-6666-4666-8666-666666666666',
+        ownerId: HA.id,
+        title: 'Cây AVL — bản đang sửa',
+        description: 'Bản nháp sửa nội dung CSC10004',
+        status: 'DRAFT',
+        visibility: 'PRIVATE',
+        revisionOfId: quiz().id,
+        publishedAt: null,
+        questions: [
+          question({ quizId: '66666666-6666-4666-8666-666666666666' }),
+        ],
+      });
+      repo.findById.mockResolvedValue(revisionSource);
+      repo.createDraft.mockResolvedValue(
+        quiz({
+          id: '77777777-7777-4777-8777-777777777777',
+          ownerId: HA.id,
+          title: 'Cây AVL — bản đang sửa (bản sao)',
+          description: revisionSource.description,
+          status: 'DRAFT',
+          visibility: 'PRIVATE',
+          revisionOfId: null,
+          publishedAt: null,
+          questions: [
+            question({
+              id: '88888888-8888-4888-8888-888888888888',
+              quizId: '77777777-7777-4777-8777-777777777777',
+            }),
+          ],
+        }),
+      );
+
+      await expect(
+        service.duplicate(HA, revisionSource.id, {}),
+      ).resolves.toMatchObject({
+        id: '77777777-7777-4777-8777-777777777777',
+        title: 'Cây AVL — bản đang sửa (bản sao)',
+        status: 'DRAFT',
+        visibility: 'PRIVATE',
+        revisionOfId: null,
+      });
+      expect(repo.createDraft).toHaveBeenCalledTimes(1);
+      expect(repo.createDraft.mock.calls[0]).toHaveLength(2);
+
+      await expect(
+        service.duplicate(OTHER, revisionSource.id, {}),
+      ).rejects.toMatchObject({
+        code: 'QUIZ_NOT_PUBLIC',
+        status: 404,
+      });
+      expect(repo.createDraft).toHaveBeenCalledTimes(1);
+    });
+    it('giữ nguyên title rỗng khi người gọi chủ động truyền chuỗi rỗng cho bản nháp', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      repo.createDraft.mockResolvedValue(
+        quiz({
+          id: '66666666-6666-4666-8666-666666666666',
+          status: 'DRAFT',
+          title: '',
+          publishedAt: null,
+        }),
+      );
+
+      await expect(
+        service.duplicate(HA, quiz().id, { title: '' }),
+      ).resolves.toMatchObject({
+        id: '66666666-6666-4666-8666-666666666666',
+        title: '',
+        status: 'DRAFT',
+      });
+      expect(repo.createDraft).toHaveBeenCalledWith(HA.id, {
+        title: '',
+        description: '',
+        questions: [],
+      });
+    });
   });
 
   describe('revision', () => {
