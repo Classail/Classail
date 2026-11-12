@@ -221,6 +221,14 @@ Nhân vật (RB-35, RB-36): `GET /live-avatars` công khai trả `{ animals: [{ 
 
 ### Reports (E7, SCRUM-95)
 
+Báo cáo và CSV chỉ dành cho chủ hoạt động sau khi live `ENDED` hoặc bài giao `CLOSED` (BR-TEA-08).
+Bài còn `OPEN` trả `409 RESULT_NOT_PUBLISHED`, kể cả đã có lượt nộp; xem tiến độ qua `GET /assignments/{id}`.
+Người khác chủ sở hữu vẫn bị từ chối quyền trước khi kiểm tra công bố (RB-19).
+
+`denominator` là số lượt đã chốt (`SUBMITTED`, `AUTO_CLOSED`) của bài giao hoặc số người được tính trong live.
+Khi `denominator = 0`, `participants` rỗng, các số đếm và tỷ lệ bằng 0; giao diện hiển thị **chưa có dữ liệu**,
+phân biệt với `denominator > 0` nhưng tỷ lệ đúng 0%. Người chưa bắt đầu và lượt đang làm không vào mẫu số bài giao.
+
 | Phương thức | Đường dẫn                                | Quyền                                          | Việc                                                       | Màn, quy tắc             |
 | ----------- | ---------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------- | ------------------------ |
 | GET         | `/activities`                            | Đăng nhập                                      | Danh sách hoạt động của tôi: live và bài giao (lọc `type`) | T-10                     |

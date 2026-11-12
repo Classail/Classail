@@ -146,17 +146,37 @@ describeDb('Truy cập chéo (SCRUM-23, RB-19)', () => {
   describe('Bài giao và lượt làm', () => {
     const a = ASSIGNMENTS.haOpen;
 
-    it('chủ bài đọc được theo dõi và báo cáo (đối chứng)', async () => {
+    it('chủ bài theo dõi OPEN nhưng chỉ đọc report/CSV sau CLOSED (đối chứng)', async () => {
       expectStatus(
         await as('ha').get(`/assignments/${a}`),
         [200],
-        'Hà theo dõi bài',
+        'Hà theo dõi bài OPEN',
       );
-      expectStatus(
-        await as('ha').get(`/assignments/${a}/report`),
-        [200],
-        'Hà xem báo cáo bài',
+      for (const suffix of ['report', 'report.csv']) {
+        const res = await as('ha').get(`/assignments/${a}/${suffix}`);
+        if (
+          expectStatus(res, [409], `Hà chưa được xem ${suffix} trước công bố`)
+        ) {
+          expect(res.data.code).toBe('RESULT_NOT_PUBLISHED');
+        }
+      }
+      // Tạo bài độc lập để không đóng fixture OPEN mà các kiểm tra quyền/lượt làm còn dùng.
+      const created = await as('ha').post('/assignments', {
+        quizId: QUIZZES.cppPrivate,
+        classId: CLASSES.haClass,
+      });
+      if (!expectStatus(created, [201], 'Hà tạo bài giao đối chứng')) return;
+      const closed = await as('ha').post(
+        `/assignments/${created.data.id}/close`,
       );
+      if (!expectStatus(closed, [200], 'Hà đóng bài giao đối chứng')) return;
+      for (const suffix of ['report', 'report.csv']) {
+        expectStatus(
+          await as('ha').get(`/assignments/${created.data.id}/${suffix}`),
+          [200],
+          `Hà xem ${suffix} sau công bố`,
+        );
+      }
     });
 
     it('giảng viên B không theo dõi, đóng hay xem báo cáo bài của A', async () => {
