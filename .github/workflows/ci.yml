@@ -96,6 +96,8 @@ jobs:
           DATABASE_URL: postgresql://postgres@localhost:5432/aquora_e2e
           DIRECT_URL: postgresql://postgres@localhost:5432/aquora_e2e
           AUTH_DEV_BYPASS: 'true'
+          # Mọi endpoint đã cài xong: endpoint nào trả 501 là lỗi, không còn ghi "đang chờ" (docs/testing/e2e.md).
+          E2E_STRICT: 'true'
         run: |
           if pnpm nx show projects --affected -t e2e | grep -q api-e2e; then
             pnpm nx run api:db-generate
