@@ -9,6 +9,7 @@ import { Dialog } from '../../ui';
 import { P } from '../../routes';
 import { LiveApiError, liveApi } from './api';
 import { HostChoice } from '../../ui';
+import styles from './live.module.css';
 
 export default function RealHostLive() {
   const { sid = '' } = useParams();
@@ -171,6 +172,7 @@ export default function RealHostLive() {
           style={{
             display: 'flex',
             gap: 12,
+            flexWrap: 'wrap',
             justifyContent: 'flex-end',
             width: '100%',
           }}
@@ -211,6 +213,7 @@ export default function RealHostLive() {
       }
     >
       <div
+        className={styles.hostGrid}
         style={{
           width: '100%',
           maxWidth: 980,
@@ -218,10 +221,20 @@ export default function RealHostLive() {
           padding: 24,
           display: 'grid',
           gap: 24,
-          gridTemplateColumns: 'minmax(0,1fr) minmax(260px,380px)',
         }}
       >
         <section className="card-host" style={{ padding: 28 }}>
+          <p className="sm" style={{ marginBottom: 16 }}>
+            {session.kind === 'CLASS'
+              ? 'Live lớp · Cần tài khoản thuộc lớp'
+              : 'Live mở · Vào bằng PIN'}
+            {' · '}
+            {session.advanceMode === 'AUTO'
+              ? 'Tự động theo từng người'
+              : 'Giáo viên chuyển câu'}
+            {' · '}
+            {session.questionDuration} giây/câu
+          </p>
           {session.status === 'WAITING' ? (
             <>
               <p>
@@ -258,9 +271,9 @@ export default function RealHostLive() {
           ) : session.status === 'RUNNING' ? (
             <>
               <h2>
-                Câu{' '}
-                {session.currentIndex === null ? '—' : session.currentIndex + 1}{' '}
-                / {session.questionCount}
+                {session.advanceMode === 'AUTO'
+                  ? 'Tiến độ của phòng'
+                  : `Câu ${(session.currentIndex ?? 0) + 1} / ${session.questionCount}`}
               </h2>
               {session.advanceMode === 'TEACHER' && (
                 <p>
@@ -273,7 +286,10 @@ export default function RealHostLive() {
               )}
               {session.advanceMode === 'AUTO' && (
                 <p>
-                  Người tham gia tự chuyển câu sau khi trả lời hoặc hết giờ.
+                  Người tham gia tự chuyển câu sau khi trả lời hoặc hết giờ.{' '}
+                  {people.filter((person) => person.finished).length}/
+                  {people.length} người đã hoàn tất. Phiên tự kết thúc khi tất
+                  cả hoàn tất.
                 </p>
               )}
               {question && (
@@ -371,7 +387,11 @@ export default function RealHostLive() {
                     size={30}
                   />
                 )}
-                <span style={{ flex: 1 }}>{person.name}</span>
+                <span
+                  style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
+                >
+                  {person.name}
+                </span>
                 {session.status === 'RUNNING' && (
                   <span className="sm">
                     {session.advanceMode === 'AUTO'

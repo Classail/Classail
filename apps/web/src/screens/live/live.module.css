@@ -1,0 +1,13 @@
+.hostGrid {
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 380px);
+}
+
+.hostGrid > section {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .hostGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

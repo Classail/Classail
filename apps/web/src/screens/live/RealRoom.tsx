@@ -329,51 +329,64 @@ export default function RealRoom() {
           </>
         ) : state.status === 'RUNNING' ? (
           <>
-            <h1>
-              Câu{' '}
-              {state.question
-                ? state.question.index + 1
-                : state.participant.currentIndex + 1}{' '}
-              / {state.questionCount}
-            </h1>
-            {state.question ? (
+            {state.participant.finished ? (
               <>
-                <p role="timer">
-                  {seconds > 0
-                    ? `Còn ${seconds} giây`
-                    : 'Hết giờ, đã khóa nhận đáp án'}
+                <h1>Đã hoàn thành {state.questionCount} câu</h1>
+                <p role="status">
+                  Đang chờ những người còn lại hoàn tất hoặc giáo viên kết thúc
+                  phiên. Giữ màn hình này mở.
                 </p>
-                <h2>{state.question.text}</h2>
-                <div style={{ display: 'grid', gap: 20, width: '100%' }}>
-                  {state.question.options.map((option, i) => (
-                    <Choice
-                      key={i}
-                      letter={(['a', 'b', 'c', 'd'] as const)[i]}
-                      state={
-                        state.myChoice === i
-                          ? 'locked-selected'
-                          : locked
-                            ? 'locked'
-                            : 'default'
-                      }
-                      disabled={locked || busy}
-                      onClick={() => void answer(i)}
-                    >
-                      {option}
-                    </Choice>
-                  ))}
-                </div>
-                {state.participant.answeredCurrent && (
-                  <p>Đã ghi nhận đáp án. Đang chờ câu tiếp theo…</p>
-                )}
-                {!state.participant.answeredCurrent && seconds === 0 && (
-                  <p role="status">
-                    Bạn chưa trả lời câu này. Chờ giáo viên chuyển câu.
-                  </p>
-                )}
+                <p>Kết quả chưa được công bố khi phiên còn chạy.</p>
               </>
             ) : (
-              <p>Đang chờ câu hỏi tiếp theo…</p>
+              <>
+                <h1>
+                  Câu{' '}
+                  {state.question
+                    ? state.question.index + 1
+                    : state.participant.currentIndex + 1}{' '}
+                  / {state.questionCount}
+                </h1>
+                {state.question ? (
+                  <>
+                    <p role="timer">
+                      {seconds > 0
+                        ? `Còn ${seconds} giây`
+                        : 'Hết giờ, đã khóa nhận đáp án'}
+                    </p>
+                    <h2>{state.question.text}</h2>
+                    <div style={{ display: 'grid', gap: 20, width: '100%' }}>
+                      {state.question.options.map((option, i) => (
+                        <Choice
+                          key={i}
+                          letter={(['a', 'b', 'c', 'd'] as const)[i]}
+                          state={
+                            state.myChoice === i
+                              ? 'locked-selected'
+                              : locked
+                                ? 'locked'
+                                : 'default'
+                          }
+                          disabled={locked || busy}
+                          onClick={() => void answer(i)}
+                        >
+                          {option}
+                        </Choice>
+                      ))}
+                    </div>
+                    {state.participant.answeredCurrent && (
+                      <p>Đã ghi nhận đáp án. Đang chờ câu tiếp theo…</p>
+                    )}
+                    {!state.participant.answeredCurrent && seconds === 0 && (
+                      <p role="status">
+                        Câu này đã hết giờ. Đang cập nhật trạng thái phòng…
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p>Đang chờ câu hỏi tiếp theo…</p>
+                )}
+              </>
             )}
           </>
         ) : (
