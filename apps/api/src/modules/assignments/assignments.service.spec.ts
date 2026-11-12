@@ -163,6 +163,177 @@ describe('AssignmentsService', () => {
     });
   });
 
+  describe('kết quả cá nhân và thời điểm công bố (BR-LRN-07, RB-16, RB-19)', () => {
+    function personalAttempt(
+      assignmentStatus: 'OPEN' | 'CLOSED',
+      status: 'IN_PROGRESS' | 'SUBMITTED' | 'AUTO_CLOSED',
+    ): NonNullable<
+      Awaited<ReturnType<AssignmentsRepository['findAttemptById']>>
+    > {
+      return {
+        id: 'personal-attempt',
+        assignmentId: 'personal-assignment',
+        accountId: MINH.id,
+        status,
+        currentIndex: 3,
+        version: 4,
+        startedAt: NOW,
+        submittedAt: status === 'SUBMITTED' ? NOW : null,
+        closedAt: assignmentStatus === 'CLOSED' ? NOW : null,
+        answers: [0, 1, 2, 0].map((choice, questionIndex) => ({
+          attemptId: 'personal-attempt',
+          questionIndex,
+          choice,
+          updatedAt: NOW,
+        })),
+        assignment: {
+          id: 'personal-assignment',
+          ownerId: HA.id,
+          quizId: 'quiz',
+          classId: 'class',
+          title: 'CSC10004 — bài cá nhân',
+          status: assignmentStatus,
+          openedAt: NOW,
+          closedAt: assignmentStatus === 'CLOSED' ? NOW : null,
+          classroom: { name: 'CSC10004', orgId: ORG },
+          questions: [0, 1, 2, 3, 0].map((correctIndex, index) => ({
+            ...SNAPSHOT[0],
+            text: `CSC10004 câu ${index + 1}`,
+            correctIndex,
+          })) as Prisma.JsonValue,
+        },
+      };
+    }
+
+    it.each([
+      ['OPEN', 'IN_PROGRESS'],
+      ['OPEN', 'SUBMITTED'],
+      ['CLOSED', 'SUBMITTED'],
+      ['CLOSED', 'AUTO_CLOSED'],
+    ] as const)(
+      'màn làm bài %s/%s chỉ trả lựa chọn, không trả đáp án hay điểm',
+      async (assignmentStatus, status) => {
+        const { service, repo } = await setup();
+        const attempt = personalAttempt(assignmentStatus, status);
+        repo.findAttemptById.mockResolvedValue(attempt);
+        const view = await service.getAttempt(MINH, attempt.id);
+        expect(view.answers).toEqual([0, 1, 2, 0, null]);
+        expect(view).toMatchObject({
+          id: attempt.id,
+          status,
+          assignmentStatus,
+        });
+        expect(view.questions).toEqual(
+          toQuestionsForPlayer(
+            attempt.assignment.questions as unknown as QuestionSnapshot[],
+          ),
+        );
+        expect(JSON.stringify(view)).not.toMatch(
+          /"correctIndex"|"correctCount"|"score"|"points"/,
+        );
+      },
+    );
+
+    it.each(['IN_PROGRESS', 'SUBMITTED'] as const)(
+      'lượt %s chưa được xem kết quả khi bài còn OPEN',
+      async (status) => {
+        const { service, repo } = await setup();
+        const attempt = personalAttempt('OPEN', status);
+        repo.findAttemptById.mockResolvedValue(attempt);
+        await expect(service.getResult(MINH, attempt.id)).rejects.toMatchObject(
+          { status: 409, code: 'RESULT_NOT_PUBLISHED' },
+        );
+      },
+    );
+
+    it.each(['SUBMITTED', 'AUTO_CLOSED'] as const)(
+      'lượt %s được xem điểm và đáp án snapshot sau công bố, kể cả câu bỏ trống',
+      async (status) => {
+        const { service, repo } = await setup();
+        const attempt = personalAttempt('CLOSED', status);
+        repo.findAttemptById.mockResolvedValue(attempt);
+        const result = await service.getResult(MINH, attempt.id);
+        expect(result).toMatchObject({
+          attemptId: attempt.id,
+          title: attempt.assignment.title,
+          status,
+          score: 300,
+          correctCount: 3,
+          questionCount: 5,
+          accuracy: 60,
+        });
+        expect(
+          result.items.map(({ choice, correctIndex }) => [
+            choice,
+            correctIndex,
+          ]),
+        ).toEqual([
+          [0, 0],
+          [1, 1],
+          [2, 2],
+          [0, 3],
+          [null, 0],
+        ]);
+      },
+    );
+
+    it.each([
+      ['OPEN', HA],
+      ['CLOSED', HA],
+      ['OPEN', { ...MINH, id: 'other-learner', email: 'huy@hcmus.edu.vn' }],
+      ['CLOSED', { ...MINH, id: 'other-learner', email: 'huy@hcmus.edu.vn' }],
+    ] as const)(
+      'bài %s: chủ bài và người học khác đều không được đọc lượt hay kết quả cá nhân',
+      async (assignmentStatus, user) => {
+        const { service, repo } = await setup();
+        const attempt = personalAttempt(assignmentStatus, 'SUBMITTED');
+        repo.findAttemptById.mockResolvedValue(attempt);
+        for (const read of [
+          service.getAttempt.bind(service),
+          service.getResult.bind(service),
+        ]) {
+          await expect(read(user, attempt.id)).rejects.toMatchObject({
+            status: 403,
+            code: 'NOT_OWNER',
+          });
+        }
+      },
+    );
+
+    it.each([
+      ['OPEN', 'IN_PROGRESS', null],
+      ['OPEN', 'SUBMITTED', null],
+      ['CLOSED', 'SUBMITTED', 3],
+      ['CLOSED', 'AUTO_CLOSED', 3],
+      ['CLOSED', null, null],
+    ] as const)(
+      'thẻ của tôi %s/%s chỉ có số câu đúng sau công bố và có lượt',
+      async (assignmentStatus, status, correctCount) => {
+        const { service, repo } = await setup();
+        const attempt = personalAttempt(
+          assignmentStatus,
+          status ?? 'SUBMITTED',
+        );
+        repo.listForRecipient.mockResolvedValue([
+          { ...attempt.assignment, attempts: status ? [attempt] : [] },
+        ]);
+        const [card] = await service.listMine(MINH);
+        expect(repo.listForRecipient).toHaveBeenCalledWith(MINH.id);
+        expect(card).toMatchObject({
+          id: attempt.assignmentId,
+          attemptId: status ? attempt.id : null,
+          attemptStatus: status,
+          answeredCount: status ? 4 : 0,
+          correctCount,
+          questionCount: 5,
+        });
+        expect(JSON.stringify(card)).not.toMatch(
+          /"correctIndex"|"answers"|"points"/,
+        );
+      },
+    );
+  });
+
   it('create chụp quiz, roster và thời điểm theo clock', async () => {
     const { service, repo } = await setup();
     repo.findQuizForSnapshot.mockResolvedValue({

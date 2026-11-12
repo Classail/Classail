@@ -1059,6 +1059,92 @@ describe('ReportsService', () => {
     });
   });
 
+  describe('lịch sử cá nhân và công bố (BR-LRN-07, RB-16, RB-19)', () => {
+    it.each(['IN_PROGRESS', 'SUBMITTED'] as const)(
+      'bài OPEN có lượt %s vẫn ẩn điểm và số câu đúng',
+      async (attemptStatus) => {
+        const { service, repo } = await setup();
+        const record = historyAttempt({
+          assignmentStatus: 'OPEN',
+          attemptStatus,
+        });
+        repo.listHistoryByAccount.mockResolvedValue({
+          items: [{ type: 'ASSIGNMENT', attempt: record }],
+          total: 1,
+        });
+        const result = await service.listHistory(HA, {});
+        expect(result.data[0]).toMatchObject({
+          type: 'ASSIGNMENT',
+          activityId: ASSIGNMENT_ID,
+          attemptId: record.id,
+          score: null,
+          correctCount: null,
+          questionCount: 5,
+        });
+        expect(JSON.stringify(result)).not.toMatch(
+          /"correctIndex"|"answers"|"points"/,
+        );
+      },
+    );
+
+    it.each(['SUBMITTED', 'AUTO_CLOSED'] as const)(
+      'bài CLOSED có lượt %s tính điểm theo snapshot, kể cả câu bỏ trống',
+      async (attemptStatus) => {
+        const { service, repo } = await setup();
+        const record = historyAttempt({
+          assignmentStatus: 'CLOSED',
+          attemptStatus,
+          choices: [0, 1, 2, 0, null],
+        });
+        repo.listHistoryByAccount.mockResolvedValue({
+          items: [{ type: 'ASSIGNMENT', attempt: record }],
+          total: 1,
+        });
+        const result = await service.listHistory(HA, {});
+        expect(result.data[0]).toMatchObject({
+          attemptId: record.id,
+          score: 300,
+          correctCount: 3,
+          questionCount: 5,
+          finishedAt: (record.submittedAt ?? record.closedAt)?.toISOString(),
+        });
+        expect(JSON.stringify(result)).not.toMatch(
+          /"correctIndex"|"answers"|"points"/,
+        );
+      },
+    );
+
+    it('live kết thúc chỉ trả điểm của người gọi, không trả lựa chọn hay đáp án', async () => {
+      const { service, repo } = await setup();
+      repo.listHistoryByAccount.mockResolvedValue({
+        items: [
+          {
+            type: 'LIVE',
+            participation: historyLive({ choices: [0, 1, null, null, null] }),
+          },
+        ],
+        total: 1,
+      });
+      const result = await service.listHistory(HA, { page: 2, pageSize: 3 });
+      expect(repo.listHistoryByAccount).toHaveBeenCalledWith({
+        accountId: HA.id,
+        skip: 3,
+        take: 3,
+      });
+      expect(result.data[0]).toMatchObject({
+        type: 'LIVE',
+        activityId: SESSION_ID,
+        score: 200,
+        correctCount: 2,
+        questionCount: 5,
+        attemptId: null,
+      });
+      expect(JSON.stringify(result)).not.toMatch(
+        /"correctIndex"|"answers"|"points"|"email"/,
+      );
+    });
+  });
+
   describe('listHistory (S-09)', () => {
     it('chỉ lượt làm của người gọi và live ENDED đã tham gia bằng tài khoản này', async () => {
       const { service, repo } = await setup();
