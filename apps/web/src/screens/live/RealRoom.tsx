@@ -314,8 +314,14 @@ export default function RealRoom() {
         {state.kicked ? (
           <>
             <h1>Bạn đã được mời ra khỏi phòng</h1>
-            <p>Bạn có thể vào lại bằng tên hiển thị khác khi phòng còn chờ.</p>
+            <p>
+              Bạn có thể thử vào lại khi phòng còn chờ. Với live mở, hãy dùng
+              tên hiển thị khác.
+            </p>
             <Button to={P.joinRoom(room?.pin)}>Vào lại</Button>
+            <Button variant="ghost" to={P.enter}>
+              Về trang đầu
+            </Button>
           </>
         ) : state.status === 'WAITING' ? (
           <>

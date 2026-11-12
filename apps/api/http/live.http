@@ -307,3 +307,55 @@ Authorization: Bearer {{hostToken}}
 ### Kết thúc phiên kiểm tra sảnh
 POST {{baseUrl}}/live-sessions/{{createLobbyCheck.response.body.$.id}}/end
 Authorization: Bearer {{hostToken}}
+
+### SCRUM-87: tạo live lớp riêng
+# @name createClassLiveCheck
+POST {{baseUrl}}/live-sessions
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{ "quizId": "{{quizId}}", "kind": "CLASS", "classId": "0d000000-0000-4000-8000-000000000001", "advanceMode": "TEACHER", "questionDuration": 30 }
+
+### Tìm PIN tương ứng QR/link: kind CLASS
+GET {{baseUrl}}/live-rooms/{{createClassLiveCheck.response.body.$.pin}}
+
+### Chưa đăng nhập: UNAUTHENTICATED
+POST {{baseUrl}}/live-sessions/{{createClassLiveCheck.response.body.$.id}}/participants
+Content-Type: application/json
+
+{}
+
+### Đăng nhập học sinh thuộc lớp mẫu HCMUS
+# @name loginClassStudent
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{ "email": "chi.hl@hcmus.edu.vn", "password": "{{seedPassword}}" }
+
+### Không gửi tên: dùng tên tài khoản; khi RUNNING chỉ kết nối lại người đã tham gia
+# @name joinClassStudentCheck
+POST {{baseUrl}}/live-sessions/{{createClassLiveCheck.response.body.$.id}}/participants
+Authorization: Bearer {{loginClassStudent.response.body.$.access_token}}
+Content-Type: application/json
+
+{}
+
+### Giáo viên chủ lớp không trong danh sách học sinh: NOT_IN_CLASS_ROSTER
+POST {{baseUrl}}/live-sessions/{{createClassLiveCheck.response.body.$.id}}/participants
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{}
+
+### Bắt đầu rồi gọi lại joinClassStudentCheck: cùng participant.id, token mới
+POST {{baseUrl}}/live-sessions/{{createClassLiveCheck.response.body.$.id}}/start
+Authorization: Bearer {{hostToken}}
+
+### Trạng thái dùng token lần vào gần nhất
+GET {{baseUrl}}/live-sessions/{{createClassLiveCheck.response.body.$.id}}/participants/me
+X-Participant-Token: {{joinClassStudentCheck.response.body.$.participantToken}}
+
+### Kết thúc rồi thử vào lại: LIVE_ENDED
+POST {{baseUrl}}/live-sessions/{{createClassLiveCheck.response.body.$.id}}/end
+Authorization: Bearer {{hostToken}}

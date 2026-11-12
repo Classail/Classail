@@ -33,9 +33,14 @@ export default function RoomClosed() {
     <GuestShell
       title="Aquora"
       footer={
-        <Button full to={P.joinRoom()}>
-          Nhập mã PIN khác
-        </Button>
+        <>
+          <Button full to={P.joinRoom()}>
+            Nhập mã PIN khác
+          </Button>
+          <Button full variant="ghost" to={P.enter}>
+            Về trang đầu
+          </Button>
+        </>
       }
     >
       <CenterMessage icon={v.icon} title={v.title}>
