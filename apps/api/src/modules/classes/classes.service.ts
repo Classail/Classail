@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type {
+  ClassCodeLookup,
   ClassDetail,
   ClassMemberView,
   ClassSummary,
@@ -22,6 +23,7 @@ import type {
 import { ClassesPolicy } from './classes.policy';
 import {
   toClassDetail,
+  toClassCodeLookup,
   toClassMemberView,
   toClassSummary,
   toEnrollResponse,
@@ -61,6 +63,20 @@ export class ClassesService {
     private readonly policy: ClassesPolicy,
     private readonly clock: ClockService,
   ) {}
+
+  /**
+   * GET /class-enrollments/{code} — tra cứu lớp cho link hoặc QR (S-02, BR-CLS-02, RB-21).
+   * Route mở, chỉ trả id và tên lớp; không đọc hay trả roster, email, giáo viên hoặc tổ chức.
+   * Mã sai trả CLASS_CODE_INVALID; lớp đã lưu trữ trả CLASS_ARCHIVED để màn vào lớp báo đúng.
+   */
+  async lookupByCode(code: string): Promise<ClassCodeLookup> {
+    const classroom = await this.repo.findByCode(code);
+    if (!classroom)
+      throw new AppError('CLASS_CODE_INVALID', 'Mã lớp không hợp lệ.');
+    if (classroom.archivedAt !== null)
+      throw new AppError('CLASS_ARCHIVED', 'Lớp đã được lưu trữ.');
+    return toClassCodeLookup(classroom);
+  }
 
   /**
    * GET /classes — lớp tôi dạy (T-11, RB-46).

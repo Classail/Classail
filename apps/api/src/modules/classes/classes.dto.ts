@@ -74,3 +74,21 @@ export class EnrollDto implements EnrollRequest {
   @Matches(/^[A-Z0-9]{6}$/, { message: 'Mã lớp chỉ gồm chữ và số.' })
   code!: string;
 }
+
+/** Tham số đường dẫn GET /class-enrollments/{code}; mã được chuẩn hóa trước khi vào service. */
+export class ClassCodeParamsDto implements Pick<EnrollRequest, 'code'> {
+  @ApiProperty({
+    minLength: 6,
+    maxLength: 6,
+    example: 'K7M2QX',
+    description:
+      'Mã lớp 6 ký tự; không phân biệt hoa thường, khoảng trắng hai đầu bị bỏ',
+  })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsString()
+  @Length(6, 6, { message: 'Mã lớp gồm đúng 6 ký tự.' })
+  @Matches(/^[A-Z0-9]{6}$/, { message: 'Mã lớp chỉ gồm chữ và số.' })
+  code!: string;
+}

@@ -14,6 +14,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
   ClassDetail,
+  ClassCodeLookup,
   ClassMemberView,
   ClassSummary,
   EnrollResponse,
@@ -23,7 +24,9 @@ import type {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { Public } from '../../common/auth/public.decorator';
 import {
+  ClassCodeParamsDto,
   ClassQueryDto,
   CreateClassDto,
   EnrollDto,
@@ -40,6 +43,16 @@ import { ClassesService } from './classes.service';
 @Controller()
 export class ClassesController {
   constructor(private readonly classes: ClassesService) {}
+
+  @Public()
+  @Get('class-enrollments/:code')
+  @ApiOperation({
+    summary:
+      'Tra cứu mã lớp cho link hoặc QR, không trả dữ liệu cá nhân (S-02, BR-CLS-02, RB-21)',
+  })
+  lookupByCode(@Param() params: ClassCodeParamsDto): Promise<ClassCodeLookup> {
+    return this.classes.lookupByCode(params.code);
+  }
 
   @Get('classes')
   @ApiOperation({ summary: 'Lớp tôi dạy, lọc archived (T-11, RB-46)' })

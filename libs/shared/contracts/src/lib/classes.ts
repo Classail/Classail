@@ -39,6 +39,12 @@ export interface RotateCodeResponse {
   code: string;
 }
 
+/** GET /class-enrollments/{code} (S-02, BR-CLS-02, RB-21) */
+export interface ClassCodeLookup {
+  id: Id;
+  name: string;
+}
+
 /** GET /classes/{id}/members */
 export interface ClassMemberView {
   accountId: Id;

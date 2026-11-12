@@ -1,8 +1,16 @@
 import { Test } from '@nestjs/testing';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import type { ClassCodeLookup } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
-import type { ClassMember } from '../../generated/prisma/client';
+import { IS_PUBLIC } from '../../common/auth/public.decorator';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import type { ClassMember } from '../../generated/prisma/client';
 import { ClassesPolicy } from './classes.policy';
+import { ClassesController } from './classes.controller';
+import { ClassCodeParamsDto } from './classes.dto';
+import { ClassesPrismaRepository } from './classes.prisma-repository';
 import {
   CLASSES_REPOSITORY,
   type ClassesRepository,
@@ -121,6 +129,72 @@ async function setup() {
 }
 
 describe('ClassesService', () => {
+  describe('lookupByCode', () => {
+    it('trả thông tin tối thiểu của lớp hợp lệ, không lộ dữ liệu cá nhân', async () => {
+      const { service, repo } = await setup();
+      repo.findByCode.mockResolvedValue(classroom());
+
+      await expect(service.lookupByCode(classroom().code)).resolves.toEqual({
+        id: classroom().id,
+        name: classroom().name,
+      } satisfies ClassCodeLookup);
+    });
+
+    it('mã sai hoặc mã cũ trả CLASS_CODE_INVALID', async () => {
+      const { service, repo } = await setup();
+      repo.findByCode.mockResolvedValue(null);
+
+      await expect(service.lookupByCode('K7M2QX')).rejects.toMatchObject({
+        code: 'CLASS_CODE_INVALID',
+      });
+    });
+
+    it('lớp lưu trữ trả CLASS_ARCHIVED', async () => {
+      const { service, repo } = await setup();
+      repo.findByCode.mockResolvedValue(classroom({ archivedAt: NOW }));
+
+      await expect(
+        service.lookupByCode(classroom().code),
+      ).rejects.toMatchObject({ code: 'CLASS_ARCHIVED' });
+    });
+  });
+
+  describe('ClassCodeParamsDto và controller', () => {
+    it('chuẩn hóa mã path và từ chối mã sai định dạng', async () => {
+      const dto = plainToInstance(ClassCodeParamsDto, { code: ' k7m2qx ' });
+      expect(dto.code).toBe('K7M2QX');
+      await expect(validate(dto)).resolves.toHaveLength(0);
+
+      const invalid = plainToInstance(ClassCodeParamsDto, { code: 'K7M2Q!' });
+      await expect(validate(invalid)).resolves.not.toHaveLength(0);
+
+      const wrongLength = plainToInstance(ClassCodeParamsDto, {
+        code: 'SHORT',
+      });
+      await expect(validate(wrongLength)).resolves.not.toHaveLength(0);
+    });
+
+    it('route là public và controller chỉ ủy quyền cho service', async () => {
+      const lookupByCode = jest.fn().mockResolvedValue({
+        id: classroom().id,
+        name: classroom().name,
+      });
+      const controller = new ClassesController({
+        lookupByCode,
+      } as unknown as ClassesService);
+      const result = await controller.lookupByCode({ code: classroom().code });
+
+      expect(result).toEqual({ id: classroom().id, name: classroom().name });
+      expect(lookupByCode).toHaveBeenCalledWith(classroom().code);
+      expect(
+        Reflect.getMetadata(
+          IS_PUBLIC,
+          ClassesController.prototype.lookupByCode,
+        ),
+      ).toBe(true);
+    });
+  });
+
   describe('khung dựng sẵn (findOwned)', () => {
     it('trả CLASS_NOT_FOUND khi không có lớp', async () => {
       const { service, repo } = await setup();
@@ -136,6 +210,23 @@ describe('ClassesService', () => {
       await expect(
         service.listMembers(GV_KHAC, classroom().id),
       ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    });
+
+    it('chặn người học đọc danh sách lớp đầy đủ (NOT_OWNER, BR-CLS-05)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      await expect(
+        service.listMembers(NH, classroom().id),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(repo.listMembers).not.toHaveBeenCalled();
+    });
+
+    it('chặn giáo viên khác xem chi tiết lớp (RB-19, RB-21)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      await expect(service.get(GV_KHAC, classroom().id)).rejects.toMatchObject({
+        code: 'NOT_OWNER',
+      });
     });
 
     it('chặn chủ lớp không còn vai trò Giảng viên trong tổ chức (ORG_ROLE_REQUIRED, RB-46)', async () => {
@@ -310,6 +401,23 @@ describe('ClassesService', () => {
       ]);
       expect(repo.listMembers).toHaveBeenCalledWith(classroom().id);
     });
+    it('lớp lưu trữ vẫn xem được chi tiết và roster để giữ lịch sử (RB-24)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom({ archivedAt: NOW }));
+      repo.listMembers.mockResolvedValue([
+        {
+          ...classMember(),
+          account: { name: NH.name, email: NH.email },
+        },
+      ]);
+
+      await expect(service.get(HA, classroom().id)).resolves.toEqual(
+        expect.objectContaining({ archived: true }),
+      );
+      await expect(service.listMembers(HA, classroom().id)).resolves.toEqual([
+        expect.objectContaining({ accountId: NH.id, name: NH.name }),
+      ]);
+    });
     it('loại người học ghi removedAt, không xoá dòng (RB-23)', async () => {
       const { service, repo, clock } = await setup();
       repo.findById.mockResolvedValue(classroom());
@@ -362,6 +470,29 @@ describe('ClassesService', () => {
       await expect(
         service.enroll(NH, { code: 'K7M2QX' }),
       ).rejects.toMatchObject({ code: 'CLASS_CODE_INVALID' });
+    });
+
+    it('mã cũ bị chặn sau khi đổi mã lớp (RB-21)', async () => {
+      const { service, repo } = await setup();
+      const oldCode = classroom().code;
+      let activeCode = oldCode;
+      repo.findById.mockImplementation(async () =>
+        classroom({ code: activeCode }),
+      );
+      repo.codeExists.mockResolvedValue(false);
+      repo.setCode.mockImplementation(async (_classId, code) => {
+        activeCode = code;
+      });
+      repo.findByCode.mockImplementation(async (code) =>
+        code === activeCode ? classroom({ code: activeCode }) : null,
+      );
+
+      await service.rotateCode(HA, classroom().id);
+
+      await expect(service.enroll(NH, { code: oldCode })).rejects.toMatchObject(
+        { code: 'CLASS_CODE_INVALID' },
+      );
+      expect(repo.upsertMember).not.toHaveBeenCalled();
     });
     it('Người học của tổ chức khác nhập đúng mã thì ORG_ROLE_REQUIRED (RB-46)', async () => {
       const { service, repo } = await setup();
@@ -427,6 +558,22 @@ describe('ClassesService', () => {
         code: 'ORG_ROLE_REQUIRED',
       });
       expect(repo.listByMember).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('ClassesPrismaRepository.findByCode', () => {
+  it('tìm đúng mã lớp đã chuẩn hóa và không truy vấn roster', async () => {
+    const findUnique = jest.fn().mockResolvedValue(classroom());
+    const repo = new ClassesPrismaRepository({
+      db: { classroom: { findUnique } },
+    } as unknown as PrismaService);
+
+    await expect(repo.findByCode(classroom().code)).resolves.toEqual(
+      classroom(),
+    );
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { code: classroom().code },
     });
   });
 });
