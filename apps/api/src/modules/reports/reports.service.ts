@@ -367,7 +367,7 @@ export class ReportsService {
    * GET /assignments/{id}/report — báo cáo bài giao: lượt chốt, tỷ lệ đúng từng câu (T-09, RB-30, AC-12).
    * Quy tắc:
    * - Không có bài: ASSIGNMENT_NOT_FOUND; không phải chủ sở hữu: NOT_OWNER (policy.assertOwner, RB-19).
-   * - Chủ bài đọc được cả khi bài còn OPEN để theo dõi; chỉ tính lượt đã chốt (SUBMITTED, AUTO_CLOSED).
+   * - Chỉ đọc sau khi bài CLOSED (BR-TEA-08); bài OPEN trả RESULT_NOT_PUBLISHED. Tiến độ xem qua GET /assignments/{id}.
    * - denominator = số lượt chốt (RB-30). Người chưa bắt đầu (không có lượt) và đang làm không có dòng; không tạo
    *   điểm 0 cho người chưa bắt đầu (RB-30, AC-12).
    * - participants: status = trạng thái lượt; name = tên trong danh sách được giao, không có thì tên tài khoản; không email.
@@ -386,6 +386,12 @@ export class ReportsService {
       );
     }
     this.policy.assertOwner(user, assignment);
+    if (!this.policy.isAssignmentResultPublished(assignment)) {
+      throw new AppError(
+        'RESULT_NOT_PUBLISHED',
+        'Báo cáo chỉ được công bố sau khi bài giao đóng.',
+      );
+    }
 
     const questions = toQuestionSnapshots(assignment.questions);
     const closedAttempts = assignment.attempts.filter(
@@ -474,7 +480,7 @@ export class ReportsService {
   /**
    * GET /assignments/{id}/report.csv — xuất CSV báo cáo bài giao (T-09).
    * Quy tắc:
-   * - Cùng quyền như getAssignmentReport: ASSIGNMENT_NOT_FOUND, NOT_OWNER.
+   * - Cùng quyền và điều kiện CLOSED như getAssignmentReport: ASSIGNMENT_NOT_FOUND, NOT_OWNER, RESULT_NOT_PUBLISHED.
    * - Chỉ lượt đã chốt (RB-30), điểm giảm dần; cột và mã hoá như exportLiveReportCsv. Không có email (RB-29).
    */
   async exportAssignmentReportCsv(

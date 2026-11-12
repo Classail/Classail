@@ -110,8 +110,8 @@ export class ReportsPolicy {
   }
 
   /**
-   * Người học chỉ thấy điểm bài giao sau khi bài CLOSED (RB-16). Dùng cho lịch sử S-09.
-   * Giáo viên (chủ bài) xem báo cáo bất cứ lúc nào, không qua hàm này.
+   * Điểm và báo cáo bài giao chỉ công bố sau khi CLOSED (RB-16, BR-TEA-08).
+   * Dùng cho báo cáo, CSV và lịch sử; chủ bài theo dõi tiến độ qua endpoint bài giao.
    */
   isAssignmentResultPublished(
     assignment: Pick<Assignment, 'id' | 'status'>,

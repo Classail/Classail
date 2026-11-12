@@ -1077,11 +1077,12 @@ describe('ReportsService', () => {
       ).rejects.toMatchObject({ code: 'NOT_OWNER' });
     });
 
-    it('đọc được khi bài còn OPEN; chỉ tính lượt SUBMITTED, AUTO_CLOSED', async () => {
+    it('bài CLOSED chỉ tính lượt SUBMITTED, AUTO_CLOSED', async () => {
       const { service, repo } = await setup();
       repo.findAssignmentWithResults.mockResolvedValue(
         assignment({
-          status: 'OPEN',
+          status: 'CLOSED',
+          closedAt: ENDED,
           attempts: [
             attempt({
               id: 'submitted',
@@ -1137,7 +1138,12 @@ describe('ReportsService', () => {
         }),
       );
       repo.findAssignmentWithResults.mockResolvedValue(
-        assignment({ recipients, attempts }),
+        assignment({
+          status: 'CLOSED',
+          closedAt: ENDED,
+          recipients,
+          attempts,
+        }),
       );
 
       const report = await service.getAssignmentReport(HA, ASSIGNMENT_ID);
@@ -1153,6 +1159,8 @@ describe('ReportsService', () => {
       const { service, repo } = await setup();
       repo.findAssignmentWithResults.mockResolvedValue(
         assignment({
+          status: 'CLOSED',
+          closedAt: ENDED,
           recipients: [
             {
               assignmentId: ASSIGNMENT_ID,
@@ -1185,6 +1193,171 @@ describe('ReportsService', () => {
         expect(row).not.toHaveProperty('email');
       }
     });
+  });
+
+  describe('SCRUM-49: công bố và mẫu số báo cáo', () => {
+    it.each(['report', 'csv'] as const)(
+      'bài OPEN có lượt đã nộp vẫn chặn %s cho chủ bài',
+      async (kind) => {
+        const { service, repo } = await setup();
+        repo.findAssignmentWithResults.mockResolvedValue(
+          assignment({
+            status: 'OPEN',
+            attempts: [attempt({ accountId: HA.id, choices: ALL_CORRECT })],
+          }),
+        );
+        const request =
+          kind === 'report'
+            ? service.getAssignmentReport(HA, ASSIGNMENT_ID)
+            : service.exportAssignmentReportCsv(HA, ASSIGNMENT_ID);
+        await expect(request).rejects.toMatchObject({
+          code: 'RESULT_NOT_PUBLISHED',
+          status: 409,
+        });
+      },
+    );
+
+    it.each(['report', 'csv'] as const)(
+      'kiểm tra owner trước trạng thái công bố khi đọc %s',
+      async (kind) => {
+        const { service, repo } = await setup();
+        repo.findAssignmentWithResults.mockResolvedValue(
+          assignment({ status: 'OPEN' }),
+        );
+        const request =
+          kind === 'report'
+            ? service.getAssignmentReport(OTHER, ASSIGNMENT_ID)
+            : service.exportAssignmentReportCsv(OTHER, ASSIGNMENT_ID);
+        await expect(request).rejects.toMatchObject({
+          code: 'NOT_OWNER',
+          status: 403,
+        });
+      },
+    );
+
+    it.each(['LIVE', 'ASSIGNMENT'] as const)(
+      '%s không có lượt khác với có lượt nhưng 0 câu đúng',
+      async (type) => {
+        const { service, repo } = await setup();
+        const get = () =>
+          type === 'LIVE'
+            ? service.getLiveReport(HA, SESSION_ID)
+            : service.getAssignmentReport(HA, ASSIGNMENT_ID);
+        repo.findLiveWithResults.mockResolvedValue(session());
+        repo.findAssignmentWithResults.mockResolvedValue(
+          assignment({ status: 'CLOSED', closedAt: ENDED }),
+        );
+        const empty = await get();
+        expect(empty).toMatchObject({
+          denominator: 0,
+          participants: [],
+          averageScore: 0,
+          averageAccuracy: 0,
+        });
+        expect(empty.questions).toHaveLength(5);
+        expect(
+          empty.questions.every(
+            (q) =>
+              q.answeredCount === 0 &&
+              q.correctCount === 0 &&
+              q.accuracy === 0 &&
+              q.choiceCounts.every((n) => n === 0),
+          ),
+        ).toBe(true);
+        repo.findLiveWithResults.mockResolvedValue(
+          session({ participants: [participant({ choices: ALL_WRONG })] }),
+        );
+        repo.findAssignmentWithResults.mockResolvedValue(
+          assignment({
+            status: 'CLOSED',
+            closedAt: ENDED,
+            attempts: [attempt({ accountId: HA.id, choices: ALL_WRONG })],
+          }),
+        );
+        const wrong = await get();
+        expect(wrong.denominator).toBe(1);
+        expect(wrong.participants[0]).toMatchObject({
+          score: 0,
+          wrongCount: 5,
+          blankCount: 0,
+        });
+        expect(
+          wrong.questions.every(
+            (q) => q.accuracy === 0 && q.answeredCount === 1,
+          ),
+        ).toBe(true);
+      },
+    );
+
+    it.each(['LIVE', 'ASSIGNMENT'] as const)(
+      '%s: AC-07 và câu trống vẫn thuộc mẫu số từng câu',
+      async (type) => {
+        const { service, repo } = await setup();
+        const choices = [0, 1, 2, 0, null];
+        repo.findLiveWithResults.mockResolvedValue(
+          session({
+            participants: [
+              participant({ id: 'scored', choices }),
+              participant({ id: 'blank', choices: [] }),
+              participant({
+                id: 'kicked',
+                choices: ALL_CORRECT,
+                kickedAt: NOW,
+              }),
+            ],
+          }),
+        );
+        repo.findAssignmentWithResults.mockResolvedValue(
+          assignment({
+            status: 'CLOSED',
+            closedAt: ENDED,
+            recipients: Array.from({ length: 30 }, (_, i) => ({
+              assignmentId: ASSIGNMENT_ID,
+              accountId: `hcmus-${i}`,
+              name: `HCMUS ${i}`,
+            })),
+            attempts: [
+              attempt({ accountId: 'hcmus-0', choices, status: 'SUBMITTED' }),
+              attempt({
+                accountId: 'hcmus-1',
+                choices: [],
+                status: 'AUTO_CLOSED',
+              }),
+              attempt({
+                accountId: 'hcmus-2',
+                choices: ALL_CORRECT,
+                status: 'IN_PROGRESS',
+              }),
+            ],
+          }),
+        );
+        const report =
+          type === 'LIVE'
+            ? await service.getLiveReport(HA, SESSION_ID)
+            : await service.getAssignmentReport(HA, ASSIGNMENT_ID);
+        expect(report.denominator).toBe(2);
+        expect(report.participants).toHaveLength(2);
+        expect(report.participants[0]).toMatchObject({
+          score: 300,
+          accuracy: 60,
+          correctCount: 3,
+          wrongCount: 1,
+          blankCount: 1,
+        });
+        expect(report.averageScore).toBe(150);
+        expect(report.averageAccuracy).toBe(30);
+        expect(report.questions[0]).toMatchObject({
+          answeredCount: 1,
+          correctCount: 1,
+          accuracy: 50,
+        });
+        expect(report.questions[4]).toMatchObject({
+          answeredCount: 0,
+          correctCount: 0,
+          accuracy: 0,
+        });
+      },
+    );
   });
 
   describe('xuất CSV (T-09)', () => {
@@ -1227,6 +1400,8 @@ describe('ReportsService', () => {
       const { service, repo } = await setup();
       repo.findAssignmentWithResults.mockResolvedValue(
         assignment({
+          status: 'CLOSED',
+          closedAt: ENDED,
           recipients: [
             {
               assignmentId: ASSIGNMENT_ID,

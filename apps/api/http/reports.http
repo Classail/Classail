@@ -6,7 +6,8 @@
 @teacherToken = {{loginTeacher.response.body.$.access_token}}
 @learnerToken = {{loginLearner.response.body.$.access_token}}
 @sessionId = dan-id-phien-live-da-ket-thuc
-@assignmentId = dan-id-bai-giao
+@assignmentId = dan-id-bai-giao-da-dong
+@openAssignmentId = dan-id-bai-giao-con-mo
 # Khách xem leaderboard bằng token nhận khi vào phòng (live.http)
 @participantToken = dan-participant-token
 
@@ -48,7 +49,15 @@ X-Participant-Token: {{participantToken}}
 GET {{baseUrl}}/live-sessions/{{sessionId}}/report
 Authorization: Bearer {{teacherToken}}
 
-### Báo cáo bài giao: tỷ lệ hoàn tất, từng người, từng câu (RB-30)
+### Bài còn OPEN: chủ bài nhận 409 RESULT_NOT_PUBLISHED (BR-TEA-08)
+GET {{baseUrl}}/assignments/{{openAssignmentId}}/report
+Authorization: Bearer {{teacherToken}}
+
+### CSV bài còn OPEN: cũng nhận 409 RESULT_NOT_PUBLISHED
+GET {{baseUrl}}/assignments/{{openAssignmentId}}/report.csv
+Authorization: Bearer {{teacherToken}}
+
+### Báo cáo bài CLOSED: từng người, từng câu; denominator=0 nghĩa là chưa có dữ liệu (RB-30)
 GET {{baseUrl}}/assignments/{{assignmentId}}/report
 Authorization: Bearer {{teacherToken}}
 

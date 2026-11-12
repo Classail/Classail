@@ -80,7 +80,10 @@ export interface ParticipantResultRow {
   accuracy: number;
 }
 
-/** GET /live-sessions/{id}/report, GET /assignments/{id}/report (T-09) */
+/**
+ * GET /live-sessions/{id}/report, GET /assignments/{id}/report (T-09).
+ * Chỉ chủ hoạt động, sau ENDED hoặc CLOSED; bài OPEN trả RESULT_NOT_PUBLISHED.
+ */
 export interface ActivityReport {
   activityId: Id;
   type: ActivityType;
@@ -88,7 +91,10 @@ export interface ActivityReport {
   className: string | null;
   advanceMode: LiveAdvanceMode | null;
   questionCount: number;
-  /** Bài giao: số lượt chốt; live: số người tham gia. */
+  /**
+   * Bài giao: số lượt chốt; live: số người tham gia được tính.
+   * Bằng 0 nghĩa là chưa có dữ liệu: UI không diễn giải accuracy = 0 như tỷ lệ đúng có mẫu số.
+   */
   denominator: number;
   /** Chỉ bài giao: số người được giao; hoàn tất = denominator / recipientCount (RB-30, AC-12). */
   recipientCount: number | null;
