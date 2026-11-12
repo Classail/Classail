@@ -38,7 +38,7 @@ export default function RealHostLive() {
     setError(
       failure instanceof Error
         ? failure.message
-        : 'Không kết nối được API. Hãy thử lại.',
+        : 'Chưa kết nối được với phòng. Hãy thử lại.',
     );
   }, []);
   const busyRef = useRef(false);
@@ -123,13 +123,16 @@ export default function RealHostLive() {
       <HostShell title="Phiên live">
         <p className="card-host" style={{ padding: 24 }}>
           {error} <Button onClick={() => void act(refresh)}>Thử lại</Button>
+          <Button variant="dark" to={P.enter}>
+            Về trang đầu
+          </Button>
         </p>
       </HostShell>
     );
   if (!session)
     return (
       <HostShell title="Phiên live">
-        <p style={{ padding: 24 }}>Đang tải phiên từ API…</p>
+        <p style={{ padding: 24 }}>Đang tải phòng…</p>
       </HostShell>
     );
 
@@ -298,7 +301,18 @@ export default function RealHostLive() {
               </div>
             </>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <div role="alert">
+              <p>{error}</p>
+              <Button
+                variant="dark"
+                disabled={busy}
+                onClick={() => void act(refresh)}
+              >
+                Thử kết nối lại
+              </Button>
+            </div>
+          )}
         </section>
         <section className="card-host" style={{ padding: 24 }}>
           <h2>Người tham gia</h2>

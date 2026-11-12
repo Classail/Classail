@@ -161,6 +161,14 @@ Content-Type: application/json
   "choice": 1
 }
 
+### SCRUM-44: đổi lựa chọn sau khi đã nhận, vẫn DUPLICATE với lựa chọn đầu
+# Chạy sau request trả lời câu 0 trước hạn. Gọi lại cả sau chuyển câu/kết thúc.
+PUT {{baseUrl}}/live-sessions/{{sessionId}}/participants/me/answers/0
+X-Participant-Token: {{participantToken}}
+Content-Type: application/json
+
+{ "choice": 2 }
+
 ### Host chuyển câu; fromIndex là câu đang mở trên màn host, bấm lặp không bỏ qua câu (AC-03)
 # SCRUM-42: chạy hai lần cùng fromIndex = 0, câu hiện tại vẫn là 1 (quiz có ít nhất 2 câu).
 # Sau chuyển sớm, người chưa trả lời gửi câu 0 phải nhận 409 ANSWER_LOCKED.

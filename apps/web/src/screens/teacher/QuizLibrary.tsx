@@ -22,7 +22,9 @@ export default function QuizLibrary() {
       setError('');
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'Không tải được quiz từ API.',
+        cause instanceof Error
+          ? cause.message
+          : 'Chưa tải được danh sách quiz. Hãy thử lại.',
       );
     } finally {
       setLoading(false);
@@ -41,7 +43,7 @@ export default function QuizLibrary() {
   );
 
   return (
-    <TeacherShell active="Quiz" title="Quiz của tôi" sub="Dữ liệu từ máy chủ">
+    <TeacherShell active="Quiz" title="Quiz của tôi">
       <div
         style={{
           maxWidth: 880,
@@ -66,7 +68,7 @@ export default function QuizLibrary() {
             </Button>
           </Notice>
         )}
-        {loading && <p>Đang tải quiz từ API…</p>}
+        {loading && <p>Đang tải quiz…</p>}
         {!loading && !error && shown.length === 0 && (
           <Card style={{ padding: 24 }}>
             Không có quiz đã xuất bản phù hợp với tìm kiếm.
