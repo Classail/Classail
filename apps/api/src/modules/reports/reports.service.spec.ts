@@ -1164,4 +1164,149 @@ describe('ReportsService', () => {
       expect(result.meta).toEqual({ page: 3, pageSize: 10, total: 25 });
     });
   });
+  describe('SCRUM-88: chế độ chuyển câu trong báo cáo và hoạt động', () => {
+    it.each(['TEACHER', 'AUTO'] as const)(
+      '%s kết thúc sớm giữ nguyên chế độ, snapshot và câu trống',
+      async (advanceMode) => {
+        const { service, repo } = await setup();
+        repo.findLiveWithResults.mockResolvedValue(
+          session({
+            advanceMode,
+            endedEarly: true,
+            participants: [
+              participant({ id: 'answered', choices: [0, 1] }),
+              participant({ id: 'wrong', choices: [1] }),
+              participant({
+                id: 'kicked',
+                choices: ALL_CORRECT,
+                kickedAt: NOW,
+              }),
+            ],
+          }),
+        );
+        const report = await service.getLiveReport(HA, SESSION_ID);
+        expect(report).toMatchObject({
+          advanceMode,
+          questionCount: 5,
+          denominator: 2,
+          averageScore: 100,
+          averageAccuracy: 20,
+        });
+        expect(report.participants).toHaveLength(2);
+        expect(report.participants[0]).toMatchObject({
+          score: 200,
+          accuracy: 40,
+          correctCount: 2,
+          wrongCount: 0,
+          blankCount: 3,
+        });
+        expect(report.participants[1]).toMatchObject({
+          score: 0,
+          correctCount: 0,
+          wrongCount: 1,
+          blankCount: 4,
+        });
+        expect(report.questions[0]).toMatchObject({
+          answeredCount: 2,
+          correctCount: 1,
+          accuracy: 50,
+        });
+        expect(report.questions[4]).toMatchObject({
+          answeredCount: 0,
+          correctCount: 0,
+          accuracy: 0,
+        });
+      },
+    );
+
+    it('activities trộn hai chế độ và bài giao: giữ mode/null, owner và phân trang', async () => {
+      const { service, repo } = await setup();
+      repo.listActivitiesByOwner.mockResolvedValue({
+        items: [
+          {
+            type: 'LIVE',
+            live: liveActivity({ id: 'teacher', advanceMode: 'TEACHER' }),
+          },
+          {
+            type: 'LIVE',
+            live: liveActivity({ id: 'auto', advanceMode: 'AUTO' }),
+          },
+          {
+            type: 'ASSIGNMENT',
+            assignment: assignmentActivity({ id: 'assignment' }),
+          },
+        ],
+        total: 7,
+      });
+      const report = await service.listActivities(HA, {
+        q: 'CSC10004',
+        page: 2,
+        pageSize: 3,
+      });
+      expect(repo.listActivitiesByOwner).toHaveBeenCalledWith({
+        ownerId: HA.id,
+        type: undefined,
+        q: 'CSC10004',
+        skip: 3,
+        take: 3,
+      });
+      expect(
+        report.data.map(({ id, advanceMode }) => [id, advanceMode]),
+      ).toEqual([
+        ['teacher', 'TEACHER'],
+        ['auto', 'AUTO'],
+        ['assignment', null],
+      ]);
+      expect(report.meta).toEqual({ page: 2, pageSize: 3, total: 7 });
+    });
+
+    it.each([
+      ['TEACHER', 'WAITING'],
+      ['TEACHER', 'RUNNING'],
+      ['AUTO', 'WAITING'],
+      ['AUTO', 'RUNNING'],
+    ] as const)(
+      '%s/%s không lộ báo cáo và không bỏ qua quyền owner',
+      async (advanceMode, status) => {
+        const { service, repo } = await setup();
+        repo.findLiveWithResults.mockResolvedValue(
+          session({
+            advanceMode,
+            status,
+            participants: [participant({ choices: ALL_CORRECT })],
+          }),
+        );
+        await expect(
+          service.getLiveReport(HA, SESSION_ID),
+        ).rejects.toMatchObject({ code: 'LIVE_NOT_ENDED' });
+        await expect(
+          service.getLiveReport(OTHER, SESSION_ID),
+        ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      },
+    );
+
+    it('AUTO có đáp án rời rạc/khác thứ tự vẫn chấm theo questionIndex của snapshot', async () => {
+      const { service, repo } = await setup();
+      const person = participant({ choices: [0, null, null, null, 0] });
+      person.answers.reverse();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          advanceMode: 'AUTO',
+          endedEarly: true,
+          participants: [person],
+        }),
+      );
+      const report = await service.getLiveReport(HA, SESSION_ID);
+      expect(report.participants[0]).toMatchObject({
+        score: 200,
+        accuracy: 40,
+        blankCount: 3,
+        wrongCount: 0,
+      });
+      expect(report.questions.map((q) => q.accuracy)).toEqual([
+        100, 0, 0, 0, 100,
+      ]);
+      expect(report.questionCount).toBe(5);
+    });
+  });
 });
