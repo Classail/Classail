@@ -6,6 +6,7 @@ import { useParams } from '@/lib/router';
 import { HostShell } from '../../shells';
 import { AvatarFace, Button, StatusBadge, toast } from '../../ui';
 import { Dialog } from '../../ui';
+import { QRCodeSVG } from 'qrcode.react';
 import { P } from '../../routes';
 import { LiveApiError, liveApi } from './api';
 import { HostChoice } from '../../ui';
@@ -15,6 +16,7 @@ export default function RealHostLive() {
   const { sid = '' } = useParams();
   const [session, setSession] = useState<LiveHostView | null>(null);
   const [people, setPeople] = useState<ParticipantView[]>([]);
+  const [showQr, setShowQr] = useState(false);
   const [kickCandidate, setKickCandidate] = useState<ParticipantView | null>(
     null,
   );
@@ -238,7 +240,8 @@ export default function RealHostLive() {
           {session.status === 'WAITING' ? (
             <>
               <p>
-                Vào <b>{link}</b> hoặc nhập PIN:
+                Vào <b style={{ overflowWrap: 'anywhere' }}>{link}</b> hoặc nhập
+                PIN:
               </p>
               <p className="pin">
                 {session.pin.slice(0, 3)} {session.pin.slice(3)}
@@ -249,9 +252,18 @@ export default function RealHostLive() {
                   void navigator.clipboard
                     .writeText(link)
                     .then(() => toast('Đã sao chép link'))
+                    .catch(() =>
+                      toast(
+                        'Không sao chép được. Hãy chọn và sao chép đường dẫn phía trên.',
+                        'danger',
+                      ),
+                    )
                 }
               >
                 Sao chép link
+              </Button>
+              <Button variant="dark" onClick={() => setShowQr(true)}>
+                Chiếu mã QR
               </Button>
               <p style={{ marginTop: 20 }}>
                 Có {people.length} người đã vào. Cần ít nhất một người để bắt
@@ -261,6 +273,7 @@ export default function RealHostLive() {
                 <input
                   type="checkbox"
                   checked={!session.hideAvatars}
+                  disabled={busy || !!error}
                   onChange={(e) =>
                     void act(() => liveApi.updateHost(sid, !e.target.checked))
                   }
@@ -418,6 +431,45 @@ export default function RealHostLive() {
           </ul>
         </section>
       </div>
+      {showQr && session.status === 'WAITING' && (
+        <div style={{ color: 'var(--ink)' }}>
+          <Dialog
+            title="Quét mã để vào phòng"
+            onClose={() => setShowQr(false)}
+            actions={
+              <Button onClick={() => setShowQr(false)}>Đóng mã QR</Button>
+            }
+          >
+            <div
+              style={{
+                textAlign: 'center',
+                display: 'grid',
+                gap: 16,
+                justifyItems: 'center',
+              }}
+            >
+              <QRCodeSVG
+                value={link}
+                size={240}
+                marginSize={4}
+                style={{
+                  maxWidth: '100%',
+                  height: 'auto',
+                  background: 'white',
+                }}
+              />
+              <strong className="h2">
+                PIN: {session.pin.slice(0, 3)} {session.pin.slice(3)}
+              </strong>
+              <p>
+                {session.kind === 'CLASS'
+                  ? 'Đăng nhập tài khoản thuộc lớp để tham gia.'
+                  : 'Không cần tài khoản. Nhập tên để tham gia.'}
+              </p>
+            </div>
+          </Dialog>
+        </div>
+      )}
       {confirmation && (
         <div style={{ color: 'var(--ink)' }}>
           <Dialog

@@ -43,7 +43,7 @@ async function request<T>(
       throw new LiveApiError(
         401,
         'UNAUTHENTICATED',
-        'Bạn cần đăng nhập để tổ chức phiên.',
+        'Bạn cần đăng nhập để tiếp tục.',
       );
     headers.set('Authorization', `Bearer ${data.session.access_token}`);
   } else if (credentials) {

@@ -1054,6 +1054,43 @@ describe('LiveService', () => {
   });
 
   describe('join', () => {
+    it('không cấp token kết nối lại nếu tài khoản đã bị loại khỏi danh sách lớp', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ kind: 'CLASS', classId: HA.id, status: 'RUNNING' }),
+      );
+      const findParticipantByAccount = jest
+          .fn()
+          .mockResolvedValue(participantRow({ accountId: HA.id })),
+        replaceToken = jest.fn();
+      Object.assign(repo, {
+        isInClassRoster: jest.fn().mockResolvedValue(false),
+        findParticipantByAccount,
+        replaceToken,
+      });
+      await expect(service.join(HA, session().id, {})).rejects.toMatchObject({
+        code: 'NOT_IN_CLASS_ROSTER',
+      });
+      expect(findParticipantByAccount).not.toHaveBeenCalled();
+      expect(replaceToken).not.toHaveBeenCalled();
+    });
+    it('live lớp mới không nhận người mới sau khi bắt đầu', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ kind: 'CLASS', classId: HA.id, status: 'RUNNING' }),
+      );
+      const addParticipant = jest.fn();
+      Object.assign(repo, {
+        isInClassRoster: jest.fn().mockResolvedValue(true),
+        findParticipantByAccount: jest.fn().mockResolvedValue(null),
+        addParticipant,
+      });
+      await expect(service.join(HA, session().id, {})).rejects.toMatchObject({
+        code: 'LIVE_ALREADY_STARTED',
+      });
+      expect(addParticipant).not.toHaveBeenCalled();
+    });
+
     it('sinh lại tên khi tên vừa bị người khác dùng (RB-40)', async () => {
       const { service, repo } = await setup();
       repo.findSessionById.mockResolvedValue(session());

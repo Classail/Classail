@@ -21,6 +21,7 @@ import {
   saveRoomInfo,
 } from './api';
 import type { LiveRoomLookup } from '@aquora/contracts';
+import { getSupabase } from '@/lib/supabase';
 
 const fmt = (digits: string) =>
   digits.length > 3 ? `${digits.slice(0, 3)} ${digits.slice(3)}` : digits;
@@ -36,34 +37,78 @@ export default function JoinRoom() {
   const [avatar, setAvatar] = useState<AvatarConfig>(() => randomAvatar());
   const [errors, setErrors] = useState<{ pin?: string; name?: string }>({});
   const [live, setLive] = useState<LiveRoomLookup | null>(null);
+  const [lookedUpPin, setLookedUpPin] = useState('');
   const [lookupError, setLookupError] = useState('');
   const [joining, setJoining] = useState(false);
   const joiningRef = useRef(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const pinRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    setPin(initial);
+    setLive(null);
+    setErrors({});
+    setLookupError('');
+  }, [initial]);
+
+  useEffect(() => {
     document.title = 'Vào phòng · Aquora';
+    const auth = getSupabase()?.auth;
+    if (!auth) {
+      setAuthReady(true);
+      return;
+    }
+    let active = true;
+    const { data: subscription } = auth.onAuthStateChange((_event, session) => {
+      if (active) {
+        setAccountEmail(session?.user.email ?? null);
+        setAuthReady(true);
+      }
+    });
+    void auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (active) {
+          if (!error) setAccountEmail(data.session?.user.email ?? null);
+          setAuthReady(true);
+        }
+      })
+      .catch(() => {
+        if (active) setAuthReady(true);
+      });
+    return () => {
+      active = false;
+      subscription.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
+    setLive(null);
     if (pin.length !== 6) {
+      setLookingUp(false);
       setLive(null);
       setLookupError('');
       return;
     }
     let active = true;
+    setLookingUp(true);
     liveApi.lookup(pin).then(
       (room) => {
         if (active) {
           setLive(room);
+          setLookedUpPin(pin);
+          setLookingUp(false);
           setLookupError('');
         }
       },
       () => {
         if (active) {
           setLive(null);
-          setLookupError('Không tìm thấy phòng hoặc API chưa sẵn sàng.');
+          setLookingUp(false);
+          setLookupError('Chưa tìm được phòng. Kiểm tra mã PIN và thử lại.');
         }
       },
     );
@@ -72,7 +117,11 @@ export default function JoinRoom() {
     };
   }, [pin]);
 
-  if (prefilled && live && live.status !== 'WAITING')
+  if (
+    live &&
+    (live.status === 'ENDED' ||
+      (live.status === 'RUNNING' && live.kind !== 'CLASS'))
+  )
     return (
       <Navigate
         to={P.roomClosed(live.status === 'RUNNING' ? 'started' : 'ended')}
@@ -82,6 +131,7 @@ export default function JoinRoom() {
 
   const shell = (children: React.ReactNode, footer?: React.ReactNode) => (
     <GuestShell
+      role={live?.kind === 'CLASS' ? 'learner' : 'guest'}
       title={live ? live.title : 'Vào phòng'}
       right={
         live?.status === 'WAITING' ? (
@@ -110,6 +160,13 @@ export default function JoinRoom() {
         nav(P.login(P.joinRoom(pin)));
         return;
       }
+      if (
+        error instanceof LiveApiError &&
+        ['LIVE_ENDED', 'LIVE_ALREADY_STARTED'].includes(error.code)
+      ) {
+        nav(P.roomClosed(error.code === 'LIVE_ENDED' ? 'ended' : 'started'));
+        return;
+      }
       setLookupError(
         error instanceof Error ? error.message : 'Không vào được live của lớp.',
       );
@@ -125,13 +182,58 @@ export default function JoinRoom() {
         <h1 className="h3">Phòng của lớp</h1>
         <Notice tone="info" title="Đây là live của lớp">
           Vào bằng tài khoản của bạn, không cần nhập tên.
+          {accountEmail && <p>Đang dùng: {accountEmail}</p>}
         </Notice>
+        {live.status === 'RUNNING' && (
+          <Notice tone="warning" title="Phiên đang chạy">
+            Chỉ người đã tham gia phiên này mới có thể kết nối lại.
+          </Notice>
+        )}
         <AvatarPicker value={avatar} onChange={setAvatar} />
         {lookupError && <Notice tone="warning" title={lookupError} />}
       </>,
-      <Button full disabled={joining} onClick={() => void joinClass()}>
-        Vào live của lớp
-      </Button>,
+      <>
+        {accountEmail ? (
+          <>
+            <Button
+              full
+              disabled={joining || !authReady}
+              onClick={() => void joinClass()}
+            >
+              {joining
+                ? 'Đang vào phòng…'
+                : live.status === 'RUNNING'
+                  ? 'Kết nối lại phiên'
+                  : 'Vào live của lớp'}
+            </Button>
+            <Button
+              full
+              variant="ghost"
+              disabled={joining}
+              onClick={async () => {
+                const result = await getSupabase()?.auth.signOut();
+                if (result?.error) {
+                  setLookupError('Chưa đăng xuất được. Hãy thử lại.');
+                  return;
+                }
+                nav(P.login(P.joinRoom(pin)));
+              }}
+            >
+              Đổi tài khoản
+            </Button>
+          </>
+        ) : (
+          <Button full disabled={!authReady} to={P.login(P.joinRoom(pin))}>
+            Đăng nhập để vào lớp
+          </Button>
+        )}
+        <Button full variant="ghost" to={P.joinRoom()}>
+          Nhập PIN khác
+        </Button>
+        <Button full variant="ghost" to={P.enter}>
+          Về trang đầu
+        </Button>
+      </>,
     );
   }
 
@@ -149,7 +251,13 @@ export default function JoinRoom() {
     setLookupError('');
     setJoining(true);
     try {
-      const room = await liveApi.lookup(pin);
+      // API vào phòng vẫn kiểm tra quyền và trạng thái; không tìm lại PIN vừa lấy được.
+      const room =
+        live && lookedUpPin === pin ? live : await liveApi.lookup(pin);
+      if (room.kind === 'CLASS') {
+        setLive(room);
+        return;
+      }
       if (room.status !== 'WAITING') {
         nav(P.roomClosed(room.status === 'RUNNING' ? 'started' : 'ended'));
         return;
@@ -203,6 +311,7 @@ export default function JoinRoom() {
         onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
       />
       {lookupError && <Notice tone="warning" title={lookupError} />}
+      {lookingUp && <p role="status">Đang tìm phòng…</p>}
       <TextField
         ref={nameRef}
         label="Tên hiển thị"
@@ -226,14 +335,17 @@ export default function JoinRoom() {
         full
         variant="success"
         icon={Rocket}
-        disabled={joining}
+        disabled={joining || lookingUp}
         onClick={submit}
       >
-        Sẵn sàng chiến!
+        {joining ? 'Đang vào phòng…' : 'Vào phòng'}
       </Button>
       <p className="cap muted" style={{ textAlign: 'center' }}>
         Không cần tài khoản.
       </p>
+      <Button full variant="ghost" to={prefilled ? P.joinRoom() : P.enter}>
+        {prefilled ? 'Nhập PIN khác' : 'Về trang đầu'}
+      </Button>
     </>,
   );
 }
