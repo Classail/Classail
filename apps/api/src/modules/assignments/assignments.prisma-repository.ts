@@ -266,6 +266,10 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     at: Date,
   ): Promise<SavedAnswer | null> {
     return this.prisma.db.$transaction(async (tx) => {
+      // Cùng khóa dòng bài giao với closeWithAttempts để save có thứ tự hiệu lực rõ ràng.
+      const assignment = await this.lockAssignmentForAttempt(tx, attemptId);
+      if (!assignment) return null;
+
       const updated = await tx.attempt.updateMany({
         where: {
           id: attemptId,
@@ -305,6 +309,10 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     at: Date,
   ): Promise<AttemptWithAssignment | null> {
     return this.prisma.db.$transaction(async (tx) => {
+      // Cùng khóa dòng bài giao với closeWithAttempts để submit không vượt qua mốc đóng.
+      const assignment = await this.lockAssignmentForAttempt(tx, attemptId);
+      if (!assignment) return null;
+
       const updated = await tx.attempt.updateMany({
         where: {
           id: attemptId,
@@ -328,5 +336,19 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         },
       });
     });
+  }
+
+  private async lockAssignmentForAttempt(
+    tx: Prisma.TransactionClient,
+    attemptId: string,
+  ): Promise<boolean> {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT a.id
+      FROM assignments AS a
+      INNER JOIN attempts AS t ON t.assignment_id = a.id
+      WHERE t.id = ${attemptId}
+      FOR UPDATE OF a
+    `;
+    return rows.length > 0;
   }
 }

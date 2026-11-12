@@ -6,8 +6,10 @@ import type { Prisma } from '../../generated/prisma/client';
 import { EVENTS } from '../../common/events';
 import { assertTransition, canTransition } from '../../common/state-machine';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { toQuestionsForPlayer } from './assignments.mapper';
 import { AssignmentsPolicy } from './assignments.policy';
+import { AssignmentsPrismaRepository } from './assignments.prisma-repository';
 import {
   ASSIGNMENTS_REPOSITORY,
   type AssignmentRecord,
@@ -655,6 +657,138 @@ describe('AssignmentsService', () => {
     ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
   });
 
+  it('saveAnswer lưu sửa/bỏ chọn và getAttempt khôi phục đúng đáp án đã nhận (AC-04, RB-13)', async () => {
+    const { service, repo } = await setup();
+    const assignment = {
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài CSC10004',
+      questions: SNAPSHOT,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: null,
+    };
+    const attempt = {
+      id: 'attempt',
+      assignmentId: assignment.id,
+      accountId: MINH.id,
+      status: 'IN_PROGRESS',
+      currentIndex: 0,
+      version: 1,
+      startedAt: NOW,
+      submittedAt: null,
+      closedAt: null,
+      answers: [],
+      assignment,
+    };
+
+    repo.findAttemptById.mockResolvedValueOnce(attempt as never);
+    repo.saveAnswerIfVersion.mockResolvedValueOnce({
+      version: 2,
+      savedAt: NOW,
+    });
+    await service.saveAnswer(MINH, attempt.id, 0, { choice: 2, version: 1 });
+    expect(repo.saveAnswerIfVersion).toHaveBeenCalledWith(
+      attempt.id,
+      0,
+      2,
+      1,
+      NOW,
+    );
+
+    const savedChoice = {
+      attemptId: attempt.id,
+      questionIndex: 0,
+      choice: 2,
+      updatedAt: NOW,
+    };
+    repo.findAttemptById.mockResolvedValueOnce({
+      ...attempt,
+      version: 2,
+      answers: [savedChoice],
+    } as never);
+    expect((await service.getAttempt(MINH, attempt.id)).answers).toEqual([2]);
+
+    repo.findAttemptById.mockResolvedValueOnce({
+      ...attempt,
+      version: 2,
+      answers: [savedChoice],
+    } as never);
+    repo.saveAnswerIfVersion.mockResolvedValueOnce({
+      version: 3,
+      savedAt: NOW,
+    });
+    await service.saveAnswer(MINH, attempt.id, 0, { choice: null, version: 2 });
+    expect(repo.saveAnswerIfVersion).toHaveBeenLastCalledWith(
+      attempt.id,
+      0,
+      null,
+      2,
+      NOW,
+    );
+
+    repo.findAttemptById.mockResolvedValueOnce({
+      ...attempt,
+      version: 3,
+      answers: [{ ...savedChoice, choice: null }],
+    } as never);
+    expect((await service.getAttempt(MINH, attempt.id)).answers).toEqual([
+      null,
+    ]);
+  });
+
+  it.each([
+    ['SUBMITTED', 'OPEN', 'ATTEMPT_SUBMITTED'],
+    ['IN_PROGRESS', 'CLOSED', 'ASSIGNMENT_CLOSED'],
+    ['AUTO_CLOSED', 'OPEN', 'ASSIGNMENT_CLOSED'],
+  ] as const)(
+    'saveAnswer báo %s/%s khi xung đột xảy ra trong lúc ghi (RB-20)',
+    async (attemptStatus, assignmentStatus, code) => {
+      const { service, repo } = await setup();
+      const assignment = {
+        id: 'assignment',
+        ownerId: HA.id,
+        quizId: 'quiz',
+        classId: null,
+        title: 'Bài CSC10004',
+        questions: SNAPSHOT,
+        status: 'OPEN' as const,
+        openedAt: NOW,
+        closedAt: null,
+        classroom: null,
+      };
+      const attempt = {
+        id: 'attempt',
+        assignmentId: assignment.id,
+        accountId: MINH.id,
+        status: 'IN_PROGRESS' as const,
+        currentIndex: 0,
+        version: 1,
+        startedAt: NOW,
+        submittedAt: null,
+        closedAt: null,
+        answers: [],
+        assignment,
+      };
+      repo.findAttemptById
+        .mockResolvedValueOnce(attempt as never)
+        .mockResolvedValueOnce({
+          ...attempt,
+          status: attemptStatus,
+          assignment: { ...assignment, status: assignmentStatus },
+        } as never);
+      repo.saveAnswerIfVersion.mockResolvedValue(null);
+
+      await expect(
+        service.saveAnswer(MINH, attempt.id, 0, { choice: 1, version: 1 }),
+      ).rejects.toMatchObject({ code });
+      expect(repo.findAttemptById).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it('submit chuyển trạng thái, nộp lặp idempotent và result chỉ sau công bố', async () => {
     const { service, repo } = await setup();
     const open = {
@@ -696,6 +830,343 @@ describe('AssignmentsService', () => {
     await expect(service.getResult(MINH, 'attempt')).rejects.toMatchObject({
       code: 'RESULT_NOT_PUBLISHED',
     });
+  });
+
+  it('submit cạnh tranh trả lại lượt đã nộp bởi thiết bị khác', async () => {
+    const { service, repo } = await setup();
+    const assignment = {
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài',
+      questions: SNAPSHOT,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: null,
+    };
+    const inProgress = {
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'IN_PROGRESS',
+      currentIndex: 0,
+      version: 1,
+      startedAt: NOW,
+      submittedAt: null,
+      closedAt: null,
+      answers: [
+        {
+          attemptId: 'attempt',
+          questionIndex: 0,
+          choice: 0,
+          updatedAt: NOW,
+        },
+      ],
+      assignment,
+    };
+    const submitted = {
+      ...inProgress,
+      status: 'SUBMITTED',
+      version: 2,
+      submittedAt: NOW,
+    };
+    repo.findAttemptById
+      .mockResolvedValueOnce(inProgress as never)
+      .mockResolvedValueOnce(submitted as never);
+    repo.submitIfInProgress.mockResolvedValue(null);
+
+    const view = await service.submit(MINH, 'attempt');
+
+    expect(view).toMatchObject({
+      status: 'SUBMITTED',
+      version: 2,
+      submittedAt: NOW.toISOString(),
+      answers: [0],
+    });
+    expect(view.questions[0]).not.toHaveProperty('correctIndex');
+    expect(repo.submitIfInProgress).toHaveBeenCalledWith('attempt', NOW);
+  });
+
+  it('submit cạnh tranh với đóng bài trả ASSIGNMENT_CLOSED', async () => {
+    const { service, repo } = await setup();
+    const openAssignment = {
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài',
+      questions: SNAPSHOT,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: null,
+    };
+    const closedAssignment = {
+      ...openAssignment,
+      status: 'CLOSED',
+      closedAt: NOW,
+    };
+    const inProgress = {
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'IN_PROGRESS',
+      currentIndex: 0,
+      version: 1,
+      startedAt: NOW,
+      submittedAt: null,
+      closedAt: null,
+      answers: [],
+      assignment: openAssignment,
+    };
+    const autoClosed = {
+      ...inProgress,
+      status: 'AUTO_CLOSED',
+      version: 2,
+      closedAt: NOW,
+      assignment: closedAssignment,
+    };
+    repo.findAttemptById
+      .mockResolvedValueOnce(inProgress as never)
+      .mockResolvedValueOnce(autoClosed as never);
+    repo.submitIfInProgress.mockResolvedValue(null);
+
+    await expect(service.submit(MINH, 'attempt')).rejects.toMatchObject({
+      code: 'ASSIGNMENT_CLOSED',
+    });
+  });
+
+  it('không cho sửa đáp án hoặc vị trí sau khi đã nộp', async () => {
+    const { service, repo } = await setup();
+    const assignment = {
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài',
+      questions: SNAPSHOT,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: null,
+    };
+    repo.findAttemptById.mockResolvedValue({
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'SUBMITTED',
+      currentIndex: 0,
+      version: 2,
+      startedAt: NOW,
+      submittedAt: NOW,
+      closedAt: null,
+      answers: [],
+      assignment,
+    } as never);
+
+    await expect(
+      service.saveAnswer(MINH, 'attempt', 0, { choice: 0, version: 2 }),
+    ).rejects.toMatchObject({ code: 'ATTEMPT_SUBMITTED' });
+    await expect(
+      service.updateAttempt(MINH, 'attempt', { currentIndex: 0 }),
+    ).rejects.toMatchObject({ code: 'ATTEMPT_SUBMITTED' });
+    expect(repo.saveAnswerIfVersion).not.toHaveBeenCalled();
+    expect(repo.setCurrentIndex).not.toHaveBeenCalled();
+  });
+});
+
+describe('AssignmentsPrismaRepository.saveAnswerIfVersion', () => {
+  function setupAdapter() {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const upsert = jest.fn().mockResolvedValue(undefined);
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'assignment' }]),
+      attempt: { updateMany },
+      attemptAnswer: { upsert },
+    };
+    const transaction = jest.fn(
+      async (operation: (client: typeof tx) => Promise<unknown>) =>
+        operation(tx),
+    );
+    const repo = new AssignmentsPrismaRepository({
+      db: { $transaction: transaction },
+    } as unknown as PrismaService);
+    return { repo, updateMany, upsert, transaction };
+  }
+
+  it('ghi có điều kiện version và cập nhật updatedAt trong cùng transaction (RB-13, NFR-03)', async () => {
+    const { repo, updateMany, upsert, transaction } = setupAdapter();
+    await expect(
+      repo.saveAnswerIfVersion('attempt', 0, 2, 7, NOW),
+    ).resolves.toEqual({ version: 8, savedAt: NOW });
+
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'attempt',
+        version: 7,
+        status: 'IN_PROGRESS',
+        assignment: { status: 'OPEN' },
+      },
+      data: { version: { increment: 1 } },
+    });
+    expect(upsert).toHaveBeenCalledWith({
+      where: {
+        attemptId_questionIndex: { attemptId: 'attempt', questionIndex: 0 },
+      },
+      update: { choice: 2, updatedAt: NOW },
+      create: {
+        attemptId: 'attempt',
+        questionIndex: 0,
+        choice: 2,
+        updatedAt: NOW,
+      },
+    });
+  });
+
+  it('không upsert khi version cũ hoặc lượt đã đóng, trả null cho service phát hiện xung đột', async () => {
+    const { repo, updateMany, upsert } = setupAdapter();
+    updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      repo.saveAnswerIfVersion('attempt', 0, null, 7, NOW),
+    ).resolves.toBeNull();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe('SCRUM-37: cạnh tranh đóng bài với lưu và nộp', () => {
+  function fixtures() {
+    const assignment = {
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Bài',
+      questions: SNAPSHOT,
+      status: 'OPEN' as const,
+      openedAt: NOW,
+      closedAt: null,
+      classroom: null,
+    };
+    const attempt = {
+      id: 'attempt',
+      assignmentId: assignment.id,
+      accountId: MINH.id,
+      status: 'IN_PROGRESS' as const,
+      currentIndex: 0,
+      version: 1,
+      startedAt: NOW,
+      submittedAt: null,
+      closedAt: null,
+      answers: [],
+      assignment,
+    };
+    const autoClosed = {
+      ...attempt,
+      status: 'AUTO_CLOSED' as const,
+      closedAt: NOW,
+      assignment: { ...assignment, status: 'CLOSED' as const, closedAt: NOW },
+    };
+    const closed = {
+      ...assignment,
+      status: 'CLOSED' as const,
+      closedAt: NOW,
+      recipients: [],
+      attempts: [autoClosed],
+    };
+    return { assignment, attempt, autoClosed, closed };
+  }
+
+  it('close thắng save thì không nhận đáp án sau mốc đóng', async () => {
+    const { service, repo } = await setup();
+    const { assignment, attempt, autoClosed, closed } = fixtures();
+    let current = attempt as typeof attempt | typeof autoClosed;
+    repo.findById.mockResolvedValue(assignment as never);
+    repo.findAttemptById.mockImplementation(async () => current as never);
+    repo.closeWithAttempts.mockImplementation(async () => {
+      current = autoClosed;
+      return closed as never;
+    });
+    repo.saveAnswerIfVersion.mockResolvedValue(null);
+
+    const [closeResult, saveResult] = await Promise.allSettled([
+      service.close(HA, assignment.id),
+      service.saveAnswer(MINH, attempt.id, 0, { choice: 0, version: 1 }),
+    ]);
+
+    expect(closeResult.status).toBe('fulfilled');
+    expect(saveResult).toMatchObject({
+      status: 'rejected',
+      reason: { code: 'ASSIGNMENT_CLOSED' },
+    });
+  });
+
+  it('close thắng submit thì lượt đang làm thành AUTO_CLOSED', async () => {
+    const { service, repo } = await setup();
+    const { assignment, attempt, autoClosed, closed } = fixtures();
+    let current = attempt as typeof attempt | typeof autoClosed;
+    repo.findById.mockResolvedValue(assignment as never);
+    repo.findAttemptById.mockImplementation(async () => current as never);
+    repo.closeWithAttempts.mockImplementation(async () => {
+      current = autoClosed;
+      return closed as never;
+    });
+    repo.submitIfInProgress.mockResolvedValue(null);
+
+    const [closeResult, submitResult] = await Promise.allSettled([
+      service.close(HA, assignment.id),
+      service.submit(MINH, attempt.id),
+    ]);
+
+    expect(closeResult.status).toBe('fulfilled');
+    expect(submitResult).toMatchObject({
+      status: 'rejected',
+      reason: { code: 'ASSIGNMENT_CLOSED' },
+    });
+  });
+});
+
+describe('SCRUM-37: khóa transaction ghi', () => {
+  function repositoryWithTransaction() {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'assignment' }]),
+      attempt: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
+      attemptAnswer: { upsert: jest.fn().mockResolvedValue(undefined) },
+    };
+    const prisma = {
+      db: {
+        $transaction: jest.fn(
+          async (callback: (client: typeof tx) => unknown) => callback(tx),
+        ),
+      },
+    };
+    return { repository: new AssignmentsPrismaRepository(prisma as never), tx };
+  }
+
+  it('save khóa assignment trước khi update attempt', async () => {
+    const { repository, tx } = repositoryWithTransaction();
+    await repository.saveAnswerIfVersion('attempt', 0, 1, 1, NOW);
+
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.attempt.updateMany.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('submit khóa assignment trước khi update attempt', async () => {
+    const { repository, tx } = repositoryWithTransaction();
+    await repository.submitIfInProgress('attempt', NOW);
+
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.attempt.updateMany.mock.invocationCallOrder[0],
+    );
   });
 });
 
