@@ -267,7 +267,7 @@ export function AvatarPicker({
       {!catalog && (
         <p className="sm muted" role="status">
           {loadError
-            ? 'Không tải được danh mục nhân vật từ API.'
+            ? 'Chưa tải được danh sách nhân vật. Hãy thử lại.'
             : 'Đang tải danh mục nhân vật…'}
         </p>
       )}

@@ -1502,6 +1502,46 @@ describe('LiveService', () => {
   });
 
   describe('answer', () => {
+    it.each(['RUNNING', 'ENDED'] as const)(
+      'retry giữ đáp án đầu tiên khi phiên %s, không ghi hoặc phát thêm',
+      async (status) => {
+        const { service, repo, events } = await setup();
+        const answeredAt = new Date(NOW.getTime() - 60000);
+        Object.assign(repo, {
+          findParticipantByTokenHash: jest.fn().mockResolvedValue(
+            participantRow({
+              answers: [
+                {
+                  participantId: participantRow().id,
+                  questionIndex: 0,
+                  choice: 1,
+                  answeredAt,
+                  correct: true,
+                  points: 100,
+                },
+              ],
+            }),
+          ),
+          insertAnswerIfAbsent: jest.fn(),
+        });
+        repo.findSessionById.mockResolvedValue(
+          session({ status, currentIndex: 1 }),
+        );
+        const result = await service.answer(session().id, 'token', 0, {
+          choice: 2,
+        });
+        expect(result).toEqual({
+          outcome: 'DUPLICATE',
+          choice: 1,
+          answeredAt: answeredAt.toISOString(),
+        });
+        expect(
+          (repo as unknown as LiveRepository).insertAnswerIfAbsent,
+        ).not.toHaveBeenCalled();
+        expect(events.emit).not.toHaveBeenCalled();
+      },
+    );
+
     it.each([-1, 0, 1])(
       'biên hết giờ lệch %s ms: chỉ nhận trước hạn (AC-13)',
       async (offset) => {

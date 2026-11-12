@@ -70,7 +70,7 @@ export default function RealRoom() {
     const poll = setInterval(
       () =>
         void refresh().catch(() =>
-          setError('Mất kết nối tới API. Đang thử lại…'),
+          setError('Mất kết nối với phòng. Đang thử lại…'),
         ),
       2000,
     );
@@ -168,6 +168,11 @@ export default function RealRoom() {
         setError('Đáp án đã được nhận. Đang tải lại trạng thái…'),
       );
     } catch (e) {
+      await refresh().catch(() =>
+        setError(
+          'Chưa xác nhận được đáp án. Hãy kết nối lại để kiểm tra trước khi gửi tiếp.',
+        ),
+      );
       toast(
         e instanceof Error ? e.message : 'Không gửi được câu trả lời.',
         'danger',
@@ -191,6 +196,9 @@ export default function RealRoom() {
           Không tìm thấy vé vào phòng. Hãy nhập lại PIN trên cùng trình duyệt.
         </p>
         <Button to={P.joinRoom(room?.pin)}>Nhập PIN</Button>
+        <Button variant="ghost" to={P.enter}>
+          Về trang đầu
+        </Button>
       </GuestShell>
     );
   if (error && !state)
@@ -205,6 +213,12 @@ export default function RealRoom() {
           }
         >
           Thử lại
+        </Button>
+        <Button variant="ghost" to={P.joinRoom(room?.pin)}>
+          Vào lại bằng PIN
+        </Button>
+        <Button variant="ghost" to={P.enter}>
+          Về trang đầu
         </Button>
       </GuestShell>
     );
@@ -249,6 +263,7 @@ export default function RealRoom() {
             <Button
               full
               variant="secondary"
+              disabled={busy || !!error}
               onClick={() => {
                 setDraft(avatar);
                 setEditing(true);
@@ -281,6 +296,21 @@ export default function RealRoom() {
           padding: 24,
         }}
       >
+        {error && (
+          <div role="alert" style={{ width: '100%' }}>
+            <p>{error}</p>
+            <Button
+              disabled={busy}
+              onClick={() =>
+                void refresh().catch(() =>
+                  setError('Chưa kết nối được phòng. Hãy thử lại.'),
+                )
+              }
+            >
+              Thử kết nối lại
+            </Button>
+          </div>
+        )}
         {state.kicked ? (
           <>
             <h1>Bạn đã được mời ra khỏi phòng</h1>
@@ -296,7 +326,6 @@ export default function RealRoom() {
               Trong phòng: <AvatarFace avatar={avatar} size={28} />{' '}
               {state.participant.name}
             </p>
-            {error && <p role="alert">{error}</p>}
           </>
         ) : state.status === 'RUNNING' ? (
           <>
@@ -346,7 +375,6 @@ export default function RealRoom() {
             ) : (
               <p>Đang chờ câu hỏi tiếp theo…</p>
             )}
-            {error && <p role="alert">{error}</p>}
           </>
         ) : (
           <>
