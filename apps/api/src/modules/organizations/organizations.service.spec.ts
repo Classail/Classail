@@ -343,6 +343,13 @@ describe('OrganizationsService', () => {
   });
 
   describe('listMembers', () => {
+    it('chặn người không phải quản trị viên của tổ chức (ADMIN_ACCOUNT_ONLY, RB-43)', async () => {
+      const { service } = await setup();
+      await expect(service.listMembers(MINH, ORG_ID, {})).rejects.toMatchObject(
+        { code: 'ADMIN_ACCOUNT_ONLY' },
+      );
+    });
+
     it('gồm mọi trạng thái, lọc role, status, q (BR-ORG-03)', async () => {
       const { service, repo } = await setup();
       repo.findById.mockResolvedValue(mockOrg());
@@ -387,6 +394,13 @@ describe('OrganizationsService', () => {
   });
 
   describe('changeMemberRole', () => {
+    it('chặn người không phải quản trị viên của tổ chức (ADMIN_ACCOUNT_ONLY, RB-43)', async () => {
+      const { service } = await setup();
+      await expect(
+        service.changeMemberRole(MINH, ORG_ID, 'm1', { role: 'LEARNER' }),
+      ).rejects.toMatchObject({ code: 'ADMIN_ACCOUNT_ONLY' });
+    });
+
     it('đổi giữa Giảng viên và Người học, kể cả lời mời chưa trả lời (RB-44)', async () => {
       const { service, repo } = await setup();
       repo.findMember.mockResolvedValue(
@@ -430,6 +444,13 @@ describe('OrganizationsService', () => {
   });
 
   describe('removeMember', () => {
+    it('chặn người không phải quản trị viên của tổ chức (ADMIN_ACCOUNT_ONLY, RB-43)', async () => {
+      const { service } = await setup();
+      await expect(
+        service.removeMember(MINH, ORG_ID, 'm1'),
+      ).rejects.toMatchObject({ code: 'ADMIN_ACCOUNT_ONLY' });
+    });
+
     it('không loại quản trị viên đã tham gia cuối cùng (LAST_ADMIN, RB-44)', async () => {
       const { service, repo } = await setup();
       repo.findMember.mockResolvedValue(
