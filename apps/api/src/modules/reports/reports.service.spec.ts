@@ -279,6 +279,7 @@ function historyLive(
     ...base,
     session: {
       id: SESSION_ID,
+      title: 'Cấu trúc dữ liệu',
       questions: QUESTIONS as never,
       status: 'ENDED',
       endedAt: overrides.endedAt ?? ENDED,
@@ -311,6 +312,70 @@ async function setup() {
 }
 
 describe('ReportsService', () => {
+  describe('snapshot title (RB-04, AC-08)', () => {
+    const title = 'CSC10004 HCMUS — Phiên bản A';
+    const revisedTitle = 'CSC10004 HCMUS — Phiên bản B';
+
+    it('giữ tên hoạt động live và bài giao sau khi quiz nguồn đổi tên', async () => {
+      const { service, repo } = await setup();
+      const live = liveActivity({ title, quiz: { title } });
+      const given = assignmentActivity({ title });
+      repo.listActivitiesByOwner.mockResolvedValue({
+        items: [
+          { type: 'LIVE', live },
+          { type: 'ASSIGNMENT', assignment: given },
+        ],
+        total: 2,
+      });
+      const before = await service.listActivities(HA, {});
+      live.quiz.title = revisedTitle;
+      const after = await service.listActivities(HA, {});
+      expect(before.data.map((item) => item.title)).toEqual([title, title]);
+      expect(after).toEqual(before);
+    });
+
+    it('giữ báo cáo live cũ gồm tên, câu hỏi và điểm sau đổi tên quiz nguồn', async () => {
+      const { service, repo } = await setup();
+      const live = session({
+        title,
+        quiz: { title },
+        participants: [participant({ choices: ALL_CORRECT })],
+      });
+      repo.findLiveWithResults.mockResolvedValue(live);
+      const before = await service.getLiveReport(HA, SESSION_ID);
+      live.quiz.title = revisedTitle;
+      const after = await service.getLiveReport(HA, SESSION_ID);
+      expect(before.title).toBe(title);
+      expect(after).toEqual(before);
+      expect(after.participants[0]).toMatchObject({
+        score: 500,
+        accuracy: 100,
+      });
+    });
+
+    it('giữ tên và kết quả lịch sử live cùng bài giao khi quiz nguồn đổi tên', async () => {
+      const { service, repo } = await setup();
+      const live = historyLive();
+      Object.assign(live.session, { title });
+      live.session.quiz.title = title;
+      const given = historyAttempt();
+      given.assignment.title = title;
+      repo.listHistoryByAccount.mockResolvedValue({
+        items: [
+          { type: 'LIVE', participation: live },
+          { type: 'ASSIGNMENT', attempt: given },
+        ],
+        total: 2,
+      });
+      const before = await service.listHistory(HA, {});
+      live.session.quiz.title = revisedTitle;
+      const after = await service.listHistory(HA, {});
+      expect(before.data.map((item) => item.title)).toEqual([title, title]);
+      expect(after).toEqual(before);
+      expect(after.data[0]).toMatchObject({ score: 500, questionCount: 5 });
+    });
+  });
+
   describe('khung mô-đun', () => {
     it('dựng được service với repository giả, policy thật và giờ cố định', async () => {
       const { service } = await setup();

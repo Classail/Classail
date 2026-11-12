@@ -64,9 +64,7 @@ export class ReportsPrismaRepository implements ReportsRepository {
     const q = filter.q?.trim();
     const liveWhere = {
       ownerId: filter.ownerId,
-      ...(q
-        ? { quiz: { title: { contains: q, mode: 'insensitive' as const } } }
-        : {}),
+      ...(q ? { title: { contains: q, mode: 'insensitive' as const } } : {}),
     };
     const assignmentWhere = {
       ownerId: filter.ownerId,
@@ -190,6 +188,7 @@ export class ReportsPrismaRepository implements ReportsRepository {
             session: {
               select: {
                 id: true,
+                title: true,
                 questions: true,
                 status: true,
                 endedAt: true,
