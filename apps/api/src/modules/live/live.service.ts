@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { POINTS_PER_CORRECT } from '@aquora/contracts';
+import { defaultScorer } from '../../common/scoring';
 import type {
   CreateLiveResponse,
   JoinLiveResponse,
@@ -874,12 +874,13 @@ export class LiveService {
     const snapshot = readSnapshot(session)[questionIndex];
     if (!snapshot || dto.choice < 0 || dto.choice >= snapshot.options.length)
       throw new AppError('ANSWER_LOCKED', 'Lựa chọn không hợp lệ.');
+    const score = defaultScorer.score([snapshot], [dto.choice]);
     const result = await this.repo.insertAnswerIfAbsent({
       participantId: me.id,
       questionIndex,
       choice: dto.choice,
-      correct: dto.choice === snapshot.correctIndex,
-      points: dto.choice === snapshot.correctIndex ? POINTS_PER_CORRECT : 0,
+      correct: score.correct === 1,
+      points: score.points,
       answeredAt: now,
     });
     const response: LiveAnswerResponse = {

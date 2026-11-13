@@ -7,7 +7,7 @@ import { EVENTS } from '../../common/events';
 import { assertTransition, canTransition } from '../../common/state-machine';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
-import { toQuestionsForPlayer } from './assignments.mapper';
+import { scoreAnswers, toQuestionsForPlayer } from './assignments.mapper';
 import { AssignmentsPolicy } from './assignments.policy';
 import { AssignmentsPrismaRepository } from './assignments.prisma-repository';
 import {
@@ -1360,6 +1360,32 @@ describe('SCRUM-50: tiến độ lớp theo danh sách đã giao', () => {
     expect(result.data[0]).toMatchObject({
       recipientCount: 30,
       submittedCount: 20,
+    });
+  });
+});
+
+describe('Adapter chấm bài tự làm (SCRUM-47)', () => {
+  const questions: QuestionSnapshot[] = [0, 1, 2, 3, 0].map((correctIndex) => ({
+    text: 'CSC10004: chọn đáp án đúng',
+    options: ['A', 'B', 'C', 'D'],
+    correctIndex,
+  }));
+
+  it('AC-07 giữ hợp đồng kết quả cũ: 300 điểm, 60%', () => {
+    expect(scoreAnswers(questions, [0, 1, 2, 0, null])).toEqual({
+      correctCount: 3,
+      questionCount: 5,
+      score: 300,
+      accuracy: 60,
+    });
+  });
+
+  it('đáp án thiếu không thu nhỏ mẫu số', () => {
+    expect(scoreAnswers(questions, [0, 1])).toEqual({
+      correctCount: 2,
+      questionCount: 5,
+      score: 200,
+      accuracy: 40,
     });
   });
 });
