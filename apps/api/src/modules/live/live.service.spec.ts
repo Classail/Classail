@@ -1659,6 +1659,40 @@ describe('LiveService', () => {
         reason: 'answer.received',
       });
     });
+    it('đáp án sai lưu 0 điểm và không lộ kết quả chấm (RB-16, RB-17)', async () => {
+      const { service, repo } = await setup();
+      const live = session({
+        status: 'RUNNING',
+        currentIndex: 0,
+        questionStartedAt: NOW,
+      });
+      repo.findSessionById.mockResolvedValue(live);
+      const insertAnswerIfAbsent = jest.fn().mockResolvedValue({
+        created: true,
+        answer: { choice: 0, answeredAt: NOW },
+      });
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValue(participantRow()),
+        insertAnswerIfAbsent,
+      });
+      await expect(
+        service.answer(live.id, 'token', 0, { choice: 0 }),
+      ).resolves.toEqual({
+        outcome: 'ACCEPTED',
+        choice: 0,
+        answeredAt: NOW.toISOString(),
+      });
+      expect(insertAnswerIfAbsent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          choice: 0,
+          correct: false,
+          points: 0,
+        }),
+      );
+    });
+
     it('gửi lặp trả DUPLICATE với lựa chọn cũ, kể cả khi phiên đã kết thúc (RB-09, RB-10)', async () => {
       const { service, repo, events } = await setup();
       const person = {

@@ -1,5 +1,4 @@
 import {
-  POINTS_PER_CORRECT,
   type AssignmentDetail,
   type AssignmentSummary,
   type AttemptResult,
@@ -10,6 +9,7 @@ import {
   type RecipientProgress,
   type SaveAnswerResponse,
 } from '@aquora/contracts';
+import { defaultScorer } from '../../common/scoring';
 import type {
   Assignment,
   AssignmentRecipient,
@@ -73,19 +73,12 @@ export function scoreAnswers(
   snapshot: QuestionSnapshot[],
   answers: (number | null)[],
 ): Score {
-  const correctCount = snapshot.reduce(
-    (count, question, index) =>
-      count + (answers[index] === question.correctIndex ? 1 : 0),
-    0,
-  );
-  const questionCount = snapshot.length;
+  const result = defaultScorer.score(snapshot, answers);
   return {
-    correctCount,
-    questionCount,
-    score: correctCount * POINTS_PER_CORRECT,
-    accuracy: questionCount
-      ? Math.round((correctCount / questionCount) * 10000) / 100
-      : 0,
+    correctCount: result.correct,
+    questionCount: result.total,
+    score: result.points,
+    accuracy: result.accuracy,
   };
 }
 

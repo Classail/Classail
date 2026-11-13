@@ -15,7 +15,7 @@ import type {
   HistoryLiveRecord,
   LiveActivityRecord,
 } from './reports.repository';
-import type { ScoreResult } from './reports.service';
+import type { ScoreResult } from '../../common/scoring';
 
 // Đổi read model sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Không bao giờ đưa email vào response hay CSV (RB-29). Điểm đã chấm sẵn bằng Scorer ở service, mapper không tự tính điểm.
