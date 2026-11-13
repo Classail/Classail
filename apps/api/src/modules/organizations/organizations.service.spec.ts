@@ -1156,5 +1156,52 @@ describe('OrganizationsService', () => {
         }),
       );
     });
+
+    it('mẫu email E-01 và E-02 chứa đúng nội dung, hạn 7 ngày và vai trò người nhận (E-01, E-02)', async () => {
+      const { service, mail } = await setup();
+      await service.onInvitationCreated({
+        memberId: 'm1',
+        orgId: ORG_ID,
+        orgName: 'ĐH KHTN',
+        email: 'teacher@hcmus.edu.vn',
+        role: 'TEACHER',
+        accountId: MINH.id,
+        invitedByName: 'Lương Hải Yến',
+        activationToken: null,
+      });
+
+      expect(mail.send).toHaveBeenCalledWith({
+        to: 'teacher@hcmus.edu.vn',
+        subject: 'ĐH KHTN mời bạn vào Aquora',
+        text: expect.stringContaining('vai trò Giảng viên'),
+      });
+      expect(mail.send).toHaveBeenCalledWith({
+        to: 'teacher@hcmus.edu.vn',
+        subject: 'ĐH KHTN mời bạn vào Aquora',
+        text: expect.stringContaining('Lời mời hết hạn sau 7 ngày.'),
+      });
+
+      await service.onInvitationCreated({
+        memberId: 'm2',
+        orgId: ORG_ID,
+        orgName: 'ĐH KHTN',
+        email: 'learner@hcmus.edu.vn',
+        role: 'LEARNER',
+        accountId: null,
+        invitedByName: 'Lương Hải Yến',
+        activationToken: 'token-abc',
+      });
+
+      expect(mail.send).toHaveBeenCalledWith({
+        to: 'learner@hcmus.edu.vn',
+        subject: 'Kích hoạt tài khoản Aquora của bạn',
+        text: expect.stringContaining('Liên kết kích hoạt có hiệu lực 7 ngày.'),
+      });
+      expect(mail.send).toHaveBeenCalledWith({
+        to: 'learner@hcmus.edu.vn',
+        subject: 'Kích hoạt tài khoản Aquora của bạn',
+        text: expect.stringContaining('/activate/token-abc'),
+      });
+    });
   });
 });
