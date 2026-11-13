@@ -12,6 +12,7 @@ import {
   type QuizWithQuestions,
   type QuizzesRepository,
 } from './quizzes.repository';
+import { toQuizSummary } from './quizzes.mapper';
 import { QuizzesService } from './quizzes.service';
 
 // Mẫu unit test cho service: repository là đối tượng giả (jest.fn), không cần database.
@@ -103,6 +104,72 @@ describe('QuizzesService', () => {
           orderBy: { updatedAt: 'desc' },
         }),
       );
+    });
+
+    it('trả cờ hasRevision đúng theo sự tồn tại của bản sửa nháp trong danh sách (RB-04)', async () => {
+      const { service, repo } = await setup();
+      repo.listByOwner.mockResolvedValue({
+        items: [
+          {
+            ...quiz({
+              id: '11111111-2222-4333-8444-555555555555',
+              title: 'Quiz đang có bản sửa',
+            }),
+            _count: { questions: 5, assignments: 2, liveSessions: 1 },
+            revision: { id: '66666666-6666-4666-8666-666666666666' },
+          },
+          {
+            ...quiz({
+              id: '22222222-3333-4444-8555-666666666666',
+              title: 'Quiz không có bản sửa',
+            }),
+            _count: { questions: 10, assignments: 0, liveSessions: 0 },
+            revision: null,
+          },
+        ],
+        total: 2,
+      });
+
+      const result = await service.list(HA, {});
+
+      expect(result.data).toHaveLength(2);
+      expect(result.data[0]).toMatchObject({
+        id: '11111111-2222-4333-8444-555555555555',
+        hasRevision: true,
+        questionCount: 5,
+        runs: 3,
+      });
+      expect(result.data[1]).toMatchObject({
+        id: '22222222-3333-4444-8555-666666666666',
+        hasRevision: false,
+        questionCount: 10,
+        runs: 0,
+      });
+      expect(result.meta.total).toBe(2);
+    });
+  });
+
+  describe('toQuizSummary: cờ hasRevision (T-01, RB-04)', () => {
+    it('chuyển item có revision thành hasRevision: true', () => {
+      const summary = toQuizSummary({
+        ...quiz(),
+        _count: { questions: 3, assignments: 1, liveSessions: 2 },
+        revision: { id: '66666666-6666-4666-8666-666666666666' },
+      });
+      expect(summary.hasRevision).toBe(true);
+      expect(summary.runs).toBe(3);
+      expect(summary.questionCount).toBe(3);
+    });
+
+    it('chuyển item không có revision thành hasRevision: false', () => {
+      const summary = toQuizSummary({
+        ...quiz(),
+        _count: { questions: 4, assignments: 0, liveSessions: 0 },
+        revision: null,
+      });
+      expect(summary.hasRevision).toBe(false);
+      expect(summary.runs).toBe(0);
+      expect(summary.questionCount).toBe(4);
     });
   });
 
@@ -245,6 +312,96 @@ describe('QuizzesService', () => {
         { code: 'NOT_OWNER' },
       );
       expect(repo.saveDraft).not.toHaveBeenCalled();
+    });
+
+    it('lưu bản sửa theo revisionId với đúng CAS version và giữ liên kết revisionOfId (RB-04)', async () => {
+      const { service, repo } = await setup();
+      const revisionId = '66666666-6666-4666-8666-666666666666';
+      const rootId = quiz().id;
+      const revisionDraft: SaveQuizDto = {
+        title: 'Bản sửa CSC10004',
+        description: 'Mô tả bản sửa',
+        version: 1,
+        questions: [
+          {
+            text: 'Câu hỏi mới trong bản sửa?',
+            options: ['A', 'B', 'C', 'D'],
+            correctIndex: 0,
+          },
+        ],
+      };
+      repo.findById.mockResolvedValue(
+        quiz({
+          id: revisionId,
+          status: 'DRAFT',
+          revisionOfId: rootId,
+          version: 1,
+        }),
+      );
+      repo.saveDraft.mockResolvedValue(
+        quiz({
+          id: revisionId,
+          status: 'DRAFT',
+          revisionOfId: rootId,
+          version: 2,
+          title: revisionDraft.title,
+          description: revisionDraft.description,
+          questions: [
+            question({
+              quizId: revisionId,
+              text: revisionDraft.questions[0].text,
+              options: revisionDraft.questions[0].options,
+              correctIndex: revisionDraft.questions[0].correctIndex,
+            }),
+          ],
+        }),
+      );
+
+      const result = await service.save(HA, revisionId, revisionDraft);
+
+      expect(repo.saveDraft).toHaveBeenCalledWith(revisionId, 1, {
+        title: revisionDraft.title,
+        description: revisionDraft.description,
+        questions: revisionDraft.questions,
+      });
+      expect(result).toMatchObject({
+        id: revisionId,
+        status: 'DRAFT',
+        revisionOfId: rootId,
+        version: 2,
+        title: 'Bản sửa CSC10004',
+      });
+    });
+
+    it('từ chối lưu bản sửa khi version bị cũ (stale version) với VERSION_CONFLICT', async () => {
+      const { service, repo } = await setup();
+      const revisionId = '66666666-6666-4666-8666-666666666666';
+      const rootId = quiz().id;
+      repo.findById.mockResolvedValue(
+        quiz({
+          id: revisionId,
+          status: 'DRAFT',
+          revisionOfId: rootId,
+          version: 2,
+        }),
+      );
+      repo.saveDraft.mockResolvedValue(null);
+
+      await expect(
+        service.save(HA, revisionId, {
+          title: 'Bản sửa cũ',
+          description: '',
+          version: 1,
+          questions: [],
+        }),
+      ).rejects.toMatchObject({
+        code: 'VERSION_CONFLICT',
+      });
+      expect(repo.saveDraft).toHaveBeenCalledWith(
+        revisionId,
+        1,
+        expect.objectContaining({ title: 'Bản sửa cũ' }),
+      );
     });
   });
 
@@ -1110,6 +1267,137 @@ describe('QuizzesService', () => {
       ).rejects.toMatchObject({ code: 'REVISION_NOT_FOUND' });
       expect(repo.findById).toHaveBeenCalledTimes(1);
     });
+
+    it('xuất bản bản sửa sau khi lưu nháp lấy đúng nội dung mới nhất đã lưu của bản sửa', async () => {
+      const { service, repo } = await setup();
+      const rootId = quiz().id;
+      const revisionId = '66666666-6666-4666-8666-666666666666';
+      const rootBefore = quiz({
+        id: rootId,
+        version: 3,
+        visibility: 'PUBLIC',
+        plays: 5,
+        title: 'Cây AVL và cây đỏ-đen',
+      });
+      const savedRevision = quiz({
+        id: revisionId,
+        revisionOfId: rootId,
+        status: 'DRAFT',
+        version: 2,
+        title: 'Cây AVL và cây đỏ-đen (bản cập nhật)',
+        description: 'Đã bổ sung câu hỏi mới',
+        questions: [
+          question({
+            id: '77777777-7777-4777-8777-777777777777',
+            quizId: revisionId,
+            text: 'Cây đỏ-đen có chiều cao tối đa bao nhiêu?',
+            options: ['O(1)', '2 log(n+1)', 'O(n)', 'O(n²)'],
+            correctIndex: 1,
+          }),
+        ],
+      });
+      const rootAfter = quiz({
+        id: rootId,
+        version: 4,
+        visibility: 'PUBLIC',
+        plays: 5,
+        title: 'Cây AVL và cây đỏ-đen (bản cập nhật)',
+        description: 'Đã bổ sung câu hỏi mới',
+        questions: savedRevision.questions.map((q) => ({
+          ...q,
+          quizId: rootId,
+        })),
+        publishedAt: NOW,
+      });
+
+      repo.findById
+        .mockResolvedValueOnce(rootBefore)
+        .mockResolvedValueOnce(rootAfter);
+      repo.findRevisionOf.mockResolvedValue(savedRevision);
+
+      const result = await service.publishRevision(HA, rootId);
+
+      expect(repo.findRevisionOf).toHaveBeenCalledWith(rootId);
+      expect(repo.applyRevision).toHaveBeenCalledWith(revisionId, rootId, NOW);
+      expect(repo.findById).toHaveBeenLastCalledWith(rootId);
+      expect(result).toMatchObject({
+        id: rootId,
+        title: 'Cây AVL và cây đỏ-đen (bản cập nhật)',
+        description: 'Đã bổ sung câu hỏi mới',
+        status: 'PUBLISHED',
+        version: 4,
+        visibility: 'PUBLIC',
+        plays: 5,
+        revisionOfId: null,
+        publishedAt: NOW.toISOString(),
+      });
+    });
+
+    it('từ chối xuất bản nếu bản sửa sau khi lưu có nội dung không hợp lệ (QUIZ_INVALID)', async () => {
+      const { service, repo } = await setup();
+      const rootId = quiz().id;
+      const revisionId = '66666666-6666-4666-8666-666666666666';
+      repo.findById.mockResolvedValue(quiz({ id: rootId }));
+      repo.findRevisionOf.mockResolvedValue(
+        quiz({
+          id: revisionId,
+          revisionOfId: rootId,
+          status: 'DRAFT',
+          title: '   ',
+          questions: [question({ text: '', correctIndex: null })],
+        }),
+      );
+
+      await expect(service.publishRevision(HA, rootId)).rejects.toMatchObject({
+        code: 'QUIZ_INVALID',
+        fieldErrors: expect.arrayContaining([
+          expect.objectContaining({ field: 'title' }),
+          expect.objectContaining({ field: 'questions[0].text' }),
+          expect.objectContaining({ field: 'questions[0].correctIndex' }),
+        ]),
+      });
+      expect(repo.applyRevision).not.toHaveBeenCalled();
+    });
+
+    it('chặn xuất bản khi quiz mục tiêu chính là một bản sửa (revisionOfId khác null)', async () => {
+      const { service, repo } = await setup();
+      const revisionAsTargetId = '66666666-6666-4666-8666-666666666666';
+      repo.findById.mockResolvedValue(
+        quiz({
+          id: revisionAsTargetId,
+          status: 'PUBLISHED',
+          revisionOfId: '77777777-7777-4777-8777-777777777777',
+        }),
+      );
+
+      await expect(
+        service.publishRevision(HA, revisionAsTargetId),
+      ).rejects.toMatchObject({
+        code: 'QUIZ_NOT_PUBLISHED',
+      });
+      expect(repo.findRevisionOf).not.toHaveBeenCalled();
+      expect(repo.applyRevision).not.toHaveBeenCalled();
+    });
+
+    it('chặn áp dụng khi revision có id trùng quiz gốc (VERSION_CONFLICT)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz());
+      repo.findRevisionOf.mockResolvedValue(
+        quiz({
+          id: quiz().id,
+          status: 'DRAFT',
+          revisionOfId: quiz().id,
+          questions: [question()],
+        }),
+      );
+
+      await expect(
+        service.publishRevision(HA, quiz().id),
+      ).rejects.toMatchObject({
+        code: 'VERSION_CONFLICT',
+      });
+      expect(repo.applyRevision).not.toHaveBeenCalled();
+    });
   });
 
   describe('giới hạn tài khoản quản trị (RB-43)', () => {
@@ -1499,5 +1787,17 @@ describe('QuizzesPrismaRepository.applyRevision', () => {
     await expect(
       repo.applyRevision(revisionId, quiz().id, NOW),
     ).rejects.toMatchObject({ code: 'REVISION_NOT_FOUND' });
+  });
+  it('revision biến mất ngay sau khi khoá thì ném REVISION_NOT_FOUND và không update gốc', async () => {
+    const { repo, tx } = setupAdapter();
+    tx.quiz.updateMany.mockResolvedValueOnce({ count: 1 });
+    tx.quiz.findUnique.mockResolvedValueOnce(null);
+
+    await expect(
+      repo.applyRevision(revisionId, quiz().id, NOW),
+    ).rejects.toMatchObject({ code: 'REVISION_NOT_FOUND' });
+    expect(tx.quiz.updateMany).toHaveBeenCalledTimes(1);
+    expect(tx.question.deleteMany).not.toHaveBeenCalled();
+    expect(tx.quiz.deleteMany).not.toHaveBeenCalled();
   });
 });
