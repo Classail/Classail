@@ -1062,6 +1062,35 @@ describe('OrganizationsService', () => {
       expect(res.expired).toBe(true);
     });
 
+    it('kích hoạt xong lời mời ở trạng thái PENDING, chỉ khi chấp nhận mới tạo vai trò JOINED (BR-ORG-04, RB-33)', async () => {
+      const { service, repo, supabase } = await setup();
+      repo.findMemberByActivationTokenHash.mockResolvedValue(
+        mockMember({
+          status: 'INACTIVE',
+          accountId: 'acc-th2',
+          expiresAt: new Date(NOW.getTime() + 100000),
+        }),
+      );
+      repo.activate.mockResolvedValue(
+        mockMember({
+          status: 'PENDING',
+          accountId: 'acc-th2',
+        }),
+      );
+
+      const activated = await service.activate('valid-token', {
+        name: 'Người dùng mới',
+        password: 'password123',
+      });
+
+      expect(supabase.setPassword).toHaveBeenCalledWith(
+        'acc-th2',
+        'password123',
+      );
+      expect(activated.status).toBe('PENDING');
+      expect(repo.accept).not.toHaveBeenCalled();
+    });
+
     it('POST đặt mật khẩu qua Supabase, đổi tên, INACTIVE → PENDING, xoá token (BR-ORG-04)', async () => {
       const { service, repo, supabase } = await setup();
       repo.findMemberByActivationTokenHash.mockResolvedValue(
