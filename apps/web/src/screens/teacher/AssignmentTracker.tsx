@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Navigate, useParams } from '@/lib/router';
+import { useState } from 'react';
+import { useParams } from '@/lib/router';
 import { Link2, Users } from 'lucide-react';
+import type { AssignmentDetail, CompletionStatus } from '@aquora/contracts';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -17,92 +18,100 @@ import {
   type BadgeKind,
 } from '../../ui';
 import { P, BASE_URL } from '../../routes';
-import { useStore } from '../../mock/store';
-import { useMockQuery } from '../../mock/demo';
-import type { AttemptStatus } from '../../mock/types';
-import { Gate, useIsOwner } from './Gate';
+import { api, errorMessage, isApiError } from '../../lib/api';
+import { useApiQuery } from '../../lib/query';
+import { Forbidden, Gate } from './Gate';
 import { dayTime, hhmm } from './format';
 
-const KIND: Record<AttemptStatus, BadgeKind> = {
-  not_started: 'attempt-not-started',
-  in_progress: 'attempt-in-progress',
-  submitted: 'attempt-submitted',
-  auto_closed: 'attempt-auto-closed',
+const KIND: Record<CompletionStatus, BadgeKind> = {
+  NOT_STARTED: 'attempt-not-started',
+  IN_PROGRESS: 'attempt-in-progress',
+  SUBMITTED: 'attempt-submitted',
+  AUTO_CLOSED: 'attempt-auto-closed',
 };
 
-/** T-08 Giao bài: theo dõi hoàn thành. */
+/** T-08 Giao bài: theo dõi hoàn thành. Số liệu và quyền chủ sở hữu do API quyết định (RB-19, RB-30). */
 export default function AssignmentTracker() {
   const { id = '' } = useParams();
-  const asg = useStore((s) => s.assignments.find((a) => a.id === id));
-  const accounts = useStore((s) => s.accounts);
-  const closeAssignment = useStore((s) => s.closeAssignment);
-  const owner = useIsOwner(asg?.ownerId);
   const [confirm, setConfirm] = useState(false);
+  const [closing, setClosing] = useState(false);
 
-  const rows = useMemo(() => {
-    if (!asg) return [];
-    const base = asg.roster.map((r) => ({
-      accountId: r.accountId,
-      name: r.name,
-    }));
-    const known = new Set(base.map((r) => r.accountId));
-    // Link mở: người tự vào làm bài cũng hiện trong danh sách.
-    Object.keys(asg.attempts)
-      .filter((k) => !known.has(k))
-      .forEach((k) =>
-        base.push({
-          accountId: k,
-          name: accounts.find((a) => a.id === k)?.name ?? 'Người học',
-        }),
-      );
-    return base.map((r) => ({
-      ...r,
-      attempt: asg.attempts[r.accountId] ?? {
-        accountId: r.accountId,
-        status: 'not_started' as const,
-        answers: [],
-        index: 0,
-        version: 0,
-      },
-    }));
-  }, [asg, accounts]);
+  const q = useApiQuery(
+    ['assignment', id],
+    () => api<AssignmentDetail>(`/assignments/${id}`),
+    {
+      // Link mở: danh sách chỉ có ý nghĩa khi đã có ít nhất một lượt.
+      isEmpty: (d) =>
+        d.recipients.length === 0 ||
+        (!d.classId && !d.recipients.some((r) => r.status !== 'NOT_STARTED')),
+    },
+  );
+  const asg = q.data;
 
-  const started = rows.some((r) => r.attempt.status !== 'not_started');
-  const q = useMockQuery(rows, {
-    isEmpty: (d) =>
-      d.length === 0 ||
-      (!asg?.classId && !d.some((r) => r.attempt.status !== 'not_started')),
-  });
+  // Không có bài, id sai dạng hoặc không phải chủ sở hữu: trang Không có quyền (RB-19).
+  if (
+    q.state === 'error' &&
+    isApiError(
+      q.error,
+      'NOT_OWNER',
+      'ASSIGNMENT_NOT_FOUND',
+      'VALIDATION_FAILED',
+    )
+  )
+    return <Forbidden />;
 
-  if (!asg) return <Navigate to={P.forbidden} replace />;
-  if (!owner) return <Navigate to={P.forbidden} replace />;
-
-  const total = asg.questions.length;
-  const closed = asg.status === 'closed';
-  const sub = `${asg.classId ? `Giao cho ${asg.className}` : 'Giao bài · Link mở'} · ${
-    closed
-      ? `Đã đóng lúc ${hhmm(asg.closedAt ?? asg.createdAt)}`
-      : `Đang mở từ ${dayTime(asg.createdAt).toLowerCase()}`
-  }`;
-  const count = (st: AttemptStatus) =>
-    rows.filter((r) => r.attempt.status === st).length;
-  const submitted = count('submitted');
-  const working = count('in_progress');
-  const autoClosed = count('auto_closed');
-  const notStarted = count('not_started');
-  // RB-30: hoàn tất = lượt chốt (đã nộp + bị chốt khi đóng) / danh sách được giao.
+  const rows = asg?.recipients ?? [];
+  const total = asg?.questionCount ?? 0;
+  const closed = asg?.status === 'CLOSED';
+  const sub = asg
+    ? `${asg.classId ? `Giao cho ${asg.className}` : 'Giao bài · Link mở'} · ${
+        closed
+          ? `Đã đóng lúc ${hhmm(Date.parse(asg.closedAt ?? asg.openedAt))}`
+          : `Đang mở từ ${dayTime(Date.parse(asg.openedAt)).toLowerCase()}`
+      }`
+    : undefined;
+  const count = (st: CompletionStatus) =>
+    rows.filter((r) => r.status === st).length;
+  const submitted = count('SUBMITTED');
+  const working = count('IN_PROGRESS');
+  const autoClosed = count('AUTO_CLOSED');
+  const notStarted = count('NOT_STARTED');
+  const started = rows.some((r) => r.status !== 'NOT_STARTED');
+  // RB-30: hoàn tất = lượt chốt (đã nộp + bị chốt khi đóng) / danh sách được giao; tỷ lệ lấy từ API.
   const finalized = submitted + autoClosed;
-  const pct = rows.length ? Math.round((finalized / rows.length) * 100) : 0;
-  const link = `${BASE_URL}${P.attempt(asg.id)}`;
+  const recipients = asg?.recipientCount ?? rows.length;
+  const pct = Math.round(asg?.completionRate ?? 0);
+  const link = `${BASE_URL}${P.attempt(id)}`;
   const copy = () => {
     void navigator.clipboard?.writeText(link);
     toast('Đã sao chép link');
   };
 
+  const close = async () => {
+    setClosing(true);
+    try {
+      const next = await api<AssignmentDetail>(`/assignments/${id}/close`, {
+        method: 'POST',
+      });
+      q.setData(next);
+      setConfirm(false);
+      toast('Đã đóng bài');
+    } catch (e) {
+      toast(errorMessage(e, 'Không đóng được bài. Thử lại sau.'), 'danger');
+      // Bài đã được đóng ở nơi khác: tải lại để hiện trạng thái mới.
+      if (isApiError(e, 'ASSIGNMENT_CLOSED')) {
+        setConfirm(false);
+        void q.reload();
+      }
+    } finally {
+      setClosing(false);
+    }
+  };
+
   return (
     <TeacherShell
       active="Hoạt động"
-      title={asg.title}
+      title={asg?.title ?? 'Giao bài'}
       sub={sub}
       actions={
         q.state === 'ready' || q.state === 'empty' ? (
@@ -111,7 +120,7 @@ export default function AssignmentTracker() {
               Sao chép link
             </Button>
             {closed ? (
-              <Button to={P.report(asg.id)}>Xem báo cáo</Button>
+              <Button to={P.report(id)}>Xem báo cáo</Button>
             ) : (
               <Button variant="danger" onClick={() => setConfirm(true)}>
                 Đóng bài
@@ -156,7 +165,7 @@ export default function AssignmentTracker() {
           <Stat
             label="Đã nộp"
             value={submitted}
-            sub={`trên ${rows.length} người học`}
+            sub={`trên ${recipients} người học`}
           />
           {closed ? (
             <Stat
@@ -175,10 +184,13 @@ export default function AssignmentTracker() {
           <Stat
             label="Hoàn tất"
             value={`${pct}%`}
-            sub={`${finalized} / ${rows.length}`}
+            sub={`${finalized} / ${recipients}`}
           />
         </div>
-        <ProgressBar value={pct} label={`Tỷ lệ hoàn tất ${pct}%`} />
+        <ProgressBar
+          value={asg?.completionRate ?? 0}
+          label={`Tỷ lệ hoàn tất ${pct}%`}
+        />
         <Card style={{ overflow: 'hidden' }}>
           <div
             style={{
@@ -203,26 +215,23 @@ export default function AssignmentTracker() {
             </thead>
             <tbody>
               {rows.map((r) => {
-                const answered = r.attempt.answers.filter(
-                  (v) => v !== null && v !== undefined,
-                ).length;
-                const none = r.attempt.status === 'not_started';
+                const none = r.status === 'NOT_STARTED';
                 return (
                   <tr key={r.accountId}>
                     <td className="md">{r.name}</td>
                     <td>
-                      <StatusBadge kind={KIND[r.attempt.status]} />
+                      <StatusBadge kind={KIND[r.status]} />
                     </td>
                     <td className="num">
                       {none
                         ? closed
                           ? 'Không có lượt'
                           : '—'
-                        : `${answered}/${total}`}
+                        : `${r.answeredCount}/${total}`}
                     </td>
                     <td className="num muted">
-                      {r.attempt.submittedAt && r.attempt.status === 'submitted'
-                        ? hhmm(r.attempt.submittedAt)
+                      {r.submittedAt && r.status === 'SUBMITTED'
+                        ? hhmm(Date.parse(r.submittedAt))
                         : '—'}
                     </td>
                   </tr>
@@ -239,16 +248,17 @@ export default function AssignmentTracker() {
           onClose={() => setConfirm(false)}
           actions={
             <>
-              <Button variant="ghost" onClick={() => setConfirm(false)}>
+              <Button
+                variant="ghost"
+                disabled={closing}
+                onClick={() => setConfirm(false)}
+              >
                 Huỷ
               </Button>
               <Button
                 variant="danger"
-                onClick={() => {
-                  closeAssignment(asg.id);
-                  setConfirm(false);
-                  toast('Đã đóng bài');
-                }}
+                disabled={closing}
+                onClick={() => void close()}
               >
                 Đóng bài
               </Button>

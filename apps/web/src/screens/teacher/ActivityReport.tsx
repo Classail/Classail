@@ -1,176 +1,180 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Navigate, useParams } from '@/lib/router';
-import { Check, FileText, Minus, X } from 'lucide-react';
+import { useState } from 'react';
+import { useParams } from '@/lib/router';
+import { FileText } from 'lucide-react';
+import type {
+  ActivityReport as ActivityReportView,
+  ActivityType,
+  CompletionStatus,
+} from '@aquora/contracts';
 import { TeacherShell } from '../../shells';
 import {
   Button,
   Card,
-  Dialog,
   EmptyState,
-  Ic,
-  Key,
   ProgressBar,
   SkelTable,
   Stat,
   StatusBadge,
   Tabs,
-  LETTERS,
+  toast,
   type BadgeKind,
 } from '../../ui';
 import { P } from '../../routes';
-import { useStore } from '../../mock/store';
-import { useMockQuery } from '../../mock/demo';
-import {
-  fmtPct,
-  leaderboard,
-  questionStats,
-  scoreAnswers,
-  scoreAttempt,
-  type Score,
-} from '../../mock/scoring';
-import type { Question } from '../../mock/types';
-import { Gate, useIsOwner } from './Gate';
+import { api, downloadFile, errorMessage, isApiError } from '../../lib/api';
+import { useApiQuery } from '../../lib/query';
+import { Forbidden, Gate } from './Gate';
 import { downloadCsv, hhmm, liveModeLabel } from './format';
 
-type Row = {
-  id: string;
-  name: string;
-  badge?: BadgeKind;
-  rank?: number;
-  score: Score;
-  get: (i: number) => number | null | undefined;
+const fmtPct = (v: number) =>
+  `${(Math.round(v * 100) / 100).toLocaleString('vi-VN')}%`;
+
+const ATTEMPT_BADGE: Partial<Record<CompletionStatus, BadgeKind>> = {
+  SUBMITTED: 'attempt-submitted',
+  AUTO_CLOSED: 'attempt-auto-closed',
 };
 
-/** T-09 Báo cáo hoạt động (live hoặc bài giao). RB-17/18: 100 điểm mỗi câu, độ chính xác theo tổng số câu. */
+const BASE: Record<ActivityType, string> = {
+  LIVE: '/live-sessions',
+  ASSIGNMENT: '/assignments',
+};
+
+/**
+ * Id trên URL là UUID của phiên live hoặc bài giao (như GET /activities trả về). Có thể kèm tiền tố
+ * `live_`/`asg_` để chỉ rõ loại; không có thì thử báo cáo live trước, không thấy phiên thì sang bài giao.
+ */
+function parseId(raw: string): { id: string; type: ActivityType | null } {
+  if (raw.startsWith('live_')) return { id: raw.slice(5), type: 'LIVE' };
+  if (raw.startsWith('asg_')) return { id: raw.slice(4), type: 'ASSIGNMENT' };
+  return { id: raw, type: null };
+}
+
+async function fetchReport(raw: string) {
+  const { id, type } = parseId(raw);
+  const get = (t: ActivityType) =>
+    api<ActivityReportView>(`${BASE[t]}/${id}/report`);
+  if (type) return { type, report: await get(type) };
+  try {
+    return { type: 'LIVE' as const, report: await get('LIVE') };
+  } catch (e) {
+    if (!isApiError(e, 'LIVE_NOT_FOUND')) throw e;
+    return { type: 'ASSIGNMENT' as const, report: await get('ASSIGNMENT') };
+  }
+}
+
+/** T-09 Báo cáo hoạt động (live hoặc bài giao). Điểm, hạng, độ chính xác lấy từ API (RB-17, RB-18, RB-28, RB-30). */
 export default function ActivityReport() {
-  const { id = '' } = useParams();
-  const live = useStore((s) => s.lives.find((l) => l.id === id));
-  const asg = useStore((s) => s.assignments.find((a) => a.id === id));
-  const accounts = useStore((s) => s.accounts);
-  const owner = useIsOwner(live?.ownerId ?? asg?.ownerId);
+  const { id: rawId = '' } = useParams();
   const [tab, setTab] = useState<'people' | 'questions'>('people');
-  const [view, setView] = useState<Row | null>(null);
 
-  const questions: Question[] = (live ?? asg)?.questions ?? [];
+  const q = useApiQuery(['activity-report', rawId], () => fetchReport(rawId), {
+    // denominator = 0: chưa có lượt chốt, không diễn giải tỷ lệ 0 là tỷ lệ đúng.
+    isEmpty: (d) => d.report.denominator === 0,
+  });
 
-  const { rows, expected } = useMemo(() => {
-    if (live) {
-      const board = leaderboard(live);
-      const r: Row[] = board.map((b) => ({
-        id: b.id,
-        name: b.name,
-        rank: b.rank,
-        score: b.score,
-        get: (i) => live.answers[b.id]?.[i],
-      }));
-      return { rows: live.status === 'ended' ? r : [], expected: board.length };
-    }
-    if (asg) {
-      const r: Row[] = Object.values(asg.attempts)
-        .filter((a) => a.status === 'submitted' || a.status === 'auto_closed')
-        .map((a) => ({
-          id: a.accountId,
-          name:
-            asg.roster.find((x) => x.accountId === a.accountId)?.name ??
-            accounts.find((x) => x.id === a.accountId)?.name ??
-            'Người học',
-          badge: (a.status === 'submitted'
-            ? 'attempt-submitted'
-            : 'attempt-auto-closed') as BadgeKind,
-          score: scoreAttempt(asg.questions, a),
-          get: (i: number) => a.answers[i],
-        }))
-        .sort((x, y) => y.score.points - x.score.points);
-      return { rows: r, expected: asg.roster.length || r.length };
-    }
-    return { rows: [] as Row[], expected: 0 };
-  }, [live, asg, accounts]);
+  // Không có hoạt động, id sai dạng hoặc không phải chủ (RB-19): trang Không có quyền.
+  if (
+    q.state === 'error' &&
+    isApiError(
+      q.error,
+      'NOT_OWNER',
+      'LIVE_NOT_FOUND',
+      'ASSIGNMENT_NOT_FOUND',
+      'VALIDATION_FAILED',
+    )
+  )
+    return <Forbidden />;
 
-  const q = useMockQuery(rows, { isEmpty: (d) => d.length === 0 });
+  // Báo cáo chỉ có sau khi phiên kết thúc hoặc bài đóng (BR-TEA-08): hiện như trạng thái rỗng.
+  const liveNotEnded =
+    q.state === 'error' && isApiError(q.error, 'LIVE_NOT_ENDED');
+  const assignmentOpen =
+    q.state === 'error' && isApiError(q.error, 'RESULT_NOT_PUBLISHED');
+  const gateState = liveNotEnded || assignmentOpen ? 'empty' : q.state;
 
-  if ((!live && !asg) || !owner) return <Navigate to={P.forbidden} replace />;
+  const report = q.data?.report;
+  const live = q.data?.type === 'LIVE';
+  const { id } = parseId(rawId);
+  const rows = report?.participants ?? [];
+  const n = report?.questionCount ?? 0;
+  const denominator = report?.denominator ?? 0;
+  const expected = report?.recipientCount ?? denominator;
 
-  const title = (live ?? asg)?.title ?? '';
-  const sub = live
-    ? `Trực tiếp · ${live.className ?? 'Mở bằng PIN'} · Chế độ: ${liveModeLabel(live.mode)}${
-        live.endedAt ? ` · Kết thúc ${hhmm(live.endedAt)}` : ' · Chưa kết thúc'
-      }`
-    : `Giao bài · ${asg?.className ?? 'Link mở'} · ${
-        asg?.status === 'closed'
-          ? `Đã đóng ${hhmm(asg.closedAt ?? asg.createdAt)}`
-          : 'Đang mở'
-      }`;
+  const title = report?.title ?? '';
+  const type = q.data?.type;
+  const endedAt = report?.endedAt ? Date.parse(report.endedAt) : null;
+  const sub = !report
+    ? undefined
+    : live
+      ? `Trực tiếp · ${report.className ?? 'Mở bằng PIN'} · Chế độ: ${liveModeLabel(
+          report.advanceMode === 'AUTO' ? 'auto' : 'teacher',
+        )}${endedAt ? ` · Kết thúc ${hhmm(endedAt)}` : ' · Chưa kết thúc'}`
+      : `Giao bài · ${report.className ?? 'Link mở'} · ${
+          endedAt ? `Đã đóng ${hhmm(endedAt)}` : 'Đang mở'
+        }`;
 
-  const n = questions.length;
   const sum = rows.reduce(
     (a, r) => ({
-      points: a.points + r.score.points,
-      correct: a.correct + r.score.correct,
-      blank: a.blank + r.score.blank,
+      correct: a.correct + r.correctCount,
+      blank: a.blank + r.blankCount,
     }),
-    { points: 0, correct: 0, blank: 0 },
+    { correct: 0, blank: 0 },
   );
-  const avg = rows.length ? sum.points / rows.length : 0;
-  const answerSlots = rows.length * n;
-  const accuracy = answerSlots
-    ? Math.round((sum.correct / answerSlots) * 10000) / 100
-    : 0;
-  const stats = questionStats(questions, rows);
+  const answerSlots = denominator * n;
+  const stats = report?.questions ?? [];
 
-  const exportCsv = () => {
-    if (tab === 'people')
-      downloadCsv(`bao-cao-${id}.csv`, [
-        ['Người tham gia', 'Điểm', 'Đúng', 'Sai', 'Trống', 'Độ chính xác (%)'],
-        ...rows.map((r) => [
-          r.name,
-          r.score.points,
-          r.score.correct,
-          r.score.wrong,
-          r.score.blank,
-          r.score.accuracy,
-        ]),
-      ]);
-    else
-      downloadCsv(`bao-cao-theo-cau-${id}.csv`, [
-        ['Câu', 'Nội dung', 'Đúng', 'Tổng lượt', 'Tỷ lệ đúng (%)'],
-        ...stats.map((s) => [
-          s.index + 1,
-          s.question.text,
-          s.right,
-          s.n,
-          s.rate === null ? '' : Math.round(s.rate * 100) / 100,
-        ]),
-      ]);
+  const exportCsv = async () => {
+    if (!report || !type) return;
+    if (tab === 'people') {
+      // CSV theo người do máy chủ tạo (RB-29: không có email).
+      try {
+        await downloadFile(
+          `${BASE[type]}/${id}/report.csv`,
+          `bao-cao-${id}.csv`,
+        );
+      } catch (e) {
+        toast(errorMessage(e, 'Không tải được tệp CSV.'), 'danger');
+      }
+      return;
+    }
+    // API chưa có CSV theo câu: ghép từ số liệu từng câu của báo cáo.
+    downloadCsv(`bao-cao-theo-cau-${id}.csv`, [
+      ['Câu', 'Nội dung', 'Đúng', 'Tổng lượt', 'Tỷ lệ đúng (%)'],
+      ...stats.map((s) => [
+        s.index + 1,
+        s.text,
+        s.correctCount,
+        denominator,
+        s.accuracy,
+      ]),
+    ]);
   };
 
   return (
     <TeacherShell
       active="Hoạt động"
-      title={`Báo cáo · ${title}`}
+      title={report ? `Báo cáo · ${title}` : 'Báo cáo'}
       sub={sub}
       actions={
         q.state === 'ready' ? (
-          <Button variant="secondary" icon={FileText} onClick={exportCsv}>
+          <Button
+            variant="secondary"
+            icon={FileText}
+            onClick={() => void exportCsv()}
+          >
             Xuất CSV
           </Button>
         ) : undefined
       }
     >
       <Gate
-        state={q.state}
+        state={gateState}
         retry={q.retry}
         error={{ title: 'Không tải được báo cáo' }}
         loading={
           <SkelTable
-            heads={[
-              'Người tham gia',
-              'Lượt làm',
-              'Điểm',
-              'Đúng · sai · trống',
-              '',
-            ]}
+            heads={['Người tham gia', 'Lượt làm', 'Điểm', 'Đúng · sai · trống']}
             rows={4}
           />
         }
@@ -179,19 +183,29 @@ export default function ActivityReport() {
             <EmptyState
               icon={FileText}
               title={
-                live && live.status !== 'ended'
+                liveNotEnded
                   ? 'Phiên chưa kết thúc'
-                  : 'Chưa có lượt nào được chốt'
+                  : assignmentOpen
+                    ? 'Bài giao chưa đóng'
+                    : 'Chưa có lượt nào được chốt'
               }
               text={
-                live && live.status !== 'ended'
+                liveNotEnded
                   ? 'Báo cáo xuất hiện khi phiên trực tiếp kết thúc.'
-                  : 'Báo cáo xuất hiện khi có ít nhất một lượt đã nộp hoặc bài được đóng.'
+                  : assignmentOpen
+                    ? 'Báo cáo xuất hiện khi bài được đóng. Trong lúc bài mở, xem tiến độ ở trang theo dõi.'
+                    : 'Báo cáo xuất hiện khi có ít nhất một lượt đã nộp hoặc bài được đóng.'
               }
               action={
-                <Button variant="secondary" to={P.activities}>
-                  Về Hoạt động
-                </Button>
+                assignmentOpen ? (
+                  <Button variant="secondary" to={P.assignment(id)}>
+                    Xem tiến độ
+                  </Button>
+                ) : (
+                  <Button variant="secondary" to={P.activities}>
+                    Về Hoạt động
+                  </Button>
+                )
               }
             />
           </Card>
@@ -200,17 +214,17 @@ export default function ActivityReport() {
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
           <Stat
             label="Điểm trung bình"
-            value={Math.round(avg)}
+            value={Math.round(report?.averageScore ?? 0)}
             sub={`trên thang ${n * 100} điểm`}
           />
           <Stat
             label="Độ chính xác"
-            value={fmtPct(accuracy)}
+            value={fmtPct(report?.averageAccuracy ?? 0)}
             sub={`${sum.correct} / ${answerSlots} câu đúng`}
           />
           <Stat
             label={live ? 'Người tham gia' : 'Lượt đã chốt'}
-            value={rows.length}
+            value={denominator}
             sub={live ? 'có mặt khi kết thúc' : `trên ${expected} người học`}
           />
           {live ? (
@@ -222,7 +236,7 @@ export default function ActivityReport() {
           ) : (
             <Stat
               label="Chưa có lượt"
-              value={Math.max(0, expected - rows.length)}
+              value={Math.max(0, expected - denominator)}
               sub="không tính vào mẫu số"
             />
           )}
@@ -245,31 +259,24 @@ export default function ActivityReport() {
                   <th>{live ? 'Hạng' : 'Lượt làm'}</th>
                   <th>Điểm</th>
                   <th>Đúng · sai · trống</th>
-                  <th />
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id}>
-                    <td className="md">{r.name}</td>
-                    <td className={live ? 'num' : undefined}>
-                      {r.badge ? <StatusBadge kind={r.badge} /> : r.rank}
-                    </td>
-                    <td className="num md">{r.score.points}</td>
-                    <td className="num muted">
-                      {r.score.correct} · {r.score.wrong} · {r.score.blank}
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setView(r)}
-                      >
-                        Xem lượt
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((r) => {
+                  const badge = r.status ? ATTEMPT_BADGE[r.status] : undefined;
+                  return (
+                    <tr key={r.id}>
+                      <td className="md">{r.name}</td>
+                      <td className={live ? 'num' : undefined}>
+                        {badge ? <StatusBadge kind={badge} /> : r.rank}
+                      </td>
+                      <td className="num md">{r.score}</td>
+                      <td className="num muted">
+                        {r.correctCount} · {r.wrongCount} · {r.blankCount}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </Card>
@@ -282,12 +289,12 @@ export default function ActivityReport() {
                 borderBottom: '1px solid var(--border)',
               }}
             >
-              Mẫu số là lượt đã chốt ({rows.length}). Câu dưới 60% đúng tô màu
+              Mẫu số là lượt đã chốt ({denominator}). Câu dưới 60% đúng tô màu
               cảnh báo kèm số.
             </div>
             <ul>
               {stats.map((s) => {
-                const low = s.rate !== null && s.rate < 60;
+                const low = s.accuracy < 60;
                 return (
                   <li
                     key={s.index}
@@ -302,24 +309,18 @@ export default function ActivityReport() {
                     }}
                   >
                     <span className="num muted">Câu {s.index + 1}</span>
-                    <span className="sm md">{s.question.text}</span>
-                    {s.rate === null ? (
-                      <span className="sm muted">Chưa có dữ liệu</span>
-                    ) : (
-                      <span aria-hidden="true">
-                        <ProgressBar value={s.rate} />
-                      </span>
-                    )}
+                    <span className="sm md">{s.text}</span>
+                    <span aria-hidden="true">
+                      <ProgressBar value={s.accuracy} />
+                    </span>
                     <span
                       className="sm num"
                       style={{ color: low ? 'var(--warning)' : undefined }}
                     >
-                      <span className="md">
-                        {s.rate === null ? '—' : fmtPct(s.rate)}
-                      </span>
+                      <span className="md">{fmtPct(s.accuracy)}</span>
                       <br />
                       <span className="muted">
-                        đúng · {s.right}/{s.n}
+                        đúng · {s.correctCount}/{denominator}
                       </span>
                     </span>
                   </li>
@@ -329,100 +330,6 @@ export default function ActivityReport() {
           </Card>
         )}
       </Gate>
-
-      {view && (
-        <Dialog
-          title={`Lượt làm của ${view.name}`}
-          width={640}
-          onClose={() => setView(null)}
-          actions={<Button onClick={() => setView(null)}>Đóng</Button>}
-        >
-          <p className="sm muted" style={{ marginBottom: 12 }}>
-            {view.score.points} điểm ·{' '}
-            {fmtPct(scoreAnswers(questions, view.get).accuracy)} · đúng{' '}
-            {view.score.correct}, sai {view.score.wrong}, chưa trả lời{' '}
-            {view.score.blank}
-          </p>
-          <ul style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {questions.map((qn, i) => {
-              const v = view.get(i);
-              const blank = v === null || v === undefined;
-              const right = !blank && v === qn.correct;
-              return (
-                <li
-                  key={qn.id}
-                  style={{
-                    borderBottom: '1px solid var(--border)',
-                    paddingBottom: 10,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: 8,
-                      alignItems: 'flex-start',
-                    }}
-                  >
-                    <span className="md" style={{ flex: 1 }}>
-                      Câu {i + 1}. {qn.text}
-                    </span>
-                    <span
-                      className="sm md"
-                      style={{
-                        display: 'inline-flex',
-                        gap: 4,
-                        alignItems: 'center',
-                        color: blank
-                          ? 'var(--muted-foreground)'
-                          : right
-                            ? 'var(--success)'
-                            : 'var(--danger)',
-                      }}
-                    >
-                      <Ic i={blank ? Minus : right ? Check : X} size={16} />
-                      {blank ? 'Chưa trả lời' : right ? 'Đúng' : 'Sai'}
-                    </span>
-                  </div>
-                  <div
-                    className="sm"
-                    style={{
-                      display: 'flex',
-                      gap: 8,
-                      alignItems: 'center',
-                      marginTop: 6,
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    {!blank && (
-                      <>
-                        <span className="muted">Đã chọn</span>
-                        <Key letter={LETTERS[v as number]} size={24} />
-                        <span>{qn.options[v as number]}</span>
-                      </>
-                    )}
-                  </div>
-                  {!right && qn.correct !== null && (
-                    <div
-                      className="sm"
-                      style={{
-                        display: 'flex',
-                        gap: 8,
-                        alignItems: 'center',
-                        marginTop: 6,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <span className="muted">Đáp án đúng</span>
-                      <Key letter={LETTERS[qn.correct]} size={24} />
-                      <span>{qn.options[qn.correct]}</span>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </Dialog>
-      )}
     </TeacherShell>
   );
 }
