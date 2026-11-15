@@ -8,31 +8,48 @@ import {
   Button,
   Card,
   Dialog,
+  ErrorState,
   Notice,
   Radio,
   Skel,
   TextField,
   toast,
 } from '../../ui';
-import { useDemo, useMockQuery } from '../../mock/demo';
-import { useMe, useStore } from '../../mock/store';
-import { ORG_ROLE_LABEL } from '../../mock/types';
+import type { InvitationView, MeResponse, OrgRole } from '@aquora/contracts';
+import { api, errorMessage, fieldErrors } from '../../lib/api';
+import { useApiQuery } from '../../lib/query';
+import { useMe, useSession } from '../../lib/session';
 import { P } from '../../routes';
 import { LearnerShell, TeacherShell } from '../../shells';
 
 const SUB = 'Hồ sơ, tổ chức và đăng nhập';
 
+const ORG_ROLE_LABEL: Record<OrgRole, string> = {
+  ADMIN: 'Quản trị',
+  TEACHER: 'Giảng viên',
+  LEARNER: 'Người học',
+};
+
 /** C-07 Tài khoản: hồ sơ, tổ chức đang làm việc, đăng xuất. Khung theo giao diện đang dùng (Giáo viên / Người học). */
 export function AccountPage() {
-  const mode = useStore((s) => s.mode);
+  const mode = useSession((s) => s.mode);
+  const status = useSession((s) => s.status);
+  const load = useSession((s) => s.load);
   const me = useMe();
-  const q = useMockQuery(me);
-  const body =
-    q.state === 'loading' || !me ? (
-      <LoadingCard />
-    ) : (
-      <AccountBody notice={q.state === 'error'} />
-    );
+  const loading = !me && status !== 'error';
+  const body = me ? (
+    <AccountBody me={me} />
+  ) : status === 'error' ? (
+    <div style={{ maxWidth: 760 }}>
+      <ErrorState
+        title="Không tải được tài khoản"
+        text="Máy chủ không phản hồi. Kiểm tra mạng rồi bấm Thử lại."
+        onRetry={() => void load()}
+      />
+    </div>
+  ) : (
+    <LoadingCard />
+  );
   if (mode === 'learner')
     return (
       <LearnerShell title="Tài khoản" active="Tài khoản">
@@ -42,7 +59,7 @@ export function AccountPage() {
   return (
     <TeacherShell
       title="Tài khoản"
-      sub={q.state === 'loading' ? 'Đang tải' : SUB}
+      sub={loading ? 'Đang tải' : SUB}
       active="Tài khoản"
     >
       {body}
@@ -79,30 +96,28 @@ function LoadingCard() {
   );
 }
 
-function AccountBody({ notice }: { notice: boolean }) {
+function AccountBody({ me }: { me: MeResponse }) {
   const nav = useNavigate();
-  const me = useMe();
-  const orgs = useStore((s) => s.orgs);
-  const updateName = useStore((s) => s.updateName);
-  const setActiveOrg = useStore((s) => s.setActiveOrg);
-  const logout = useStore((s) => s.logout);
-  const offline = useDemo((s) => s.offline);
-  const [name, setName] = useState(me?.name ?? '');
+  const setActiveOrg = useSession((s) => s.setActiveOrg);
+  const signOut = useSession((s) => s.signOut);
+  const [name, setName] = useState(me.name);
   const [nameError, setNameError] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [dialog, setDialog] = useState(false);
-  const [pick, setPick] = useState<string>(me?.activeOrgId ?? '');
-  useEffect(() => setName(me?.name ?? ''), [me?.name]);
-  if (!me) return null;
+  const [pick, setPick] = useState<string>(me.activeOrgId ?? '');
+  useEffect(() => setName(me.name), [me.name]);
+  // Lời mời đang chờ gửi tới tài khoản này (GET /me/invitations), mở I-01 để chấp nhận hay từ chối.
+  const invitations = useApiQuery(
+    ['me-invitations', me.id],
+    () => api<InvitationView[]>('/me/invitations'),
+    { isEmpty: (d) => d.length === 0 },
+  );
 
-  const myOrgs = me.memberships
-    .map((m) => ({ org: orgs.find((o) => o.id === m.orgId), role: m.role }))
-    .filter(
-      (x): x is { org: (typeof orgs)[number]; role: typeof x.role } => !!x.org,
-    );
-  const showNotice = notice || saveFailed;
+  const myOrgs = me.memberships;
 
-  const save = () => {
+  const save = async () => {
     const t = name.trim();
     if (!t || t.length > 40) {
       setNameError('Nhập tên hiển thị, tối đa 40 ký tự.');
@@ -110,29 +125,41 @@ function AccountBody({ notice }: { notice: boolean }) {
       return;
     }
     setNameError('');
-    if (offline) {
+    setSaving(true);
+    try {
+      const updated = await api<MeResponse>('/me', {
+        method: 'PATCH',
+        body: { name: t },
+      });
+      useSession.setState({ me: updated });
+      setSaveFailed(false);
+      toast('Đã lưu thay đổi');
+    } catch (e) {
+      const fe = fieldErrors(e);
+      setNameError(fe.name ?? '');
       setSaveFailed(true);
-      return;
+      if (!fe.name) toast(errorMessage(e, 'Chưa lưu được hồ sơ.'), 'danger');
+    } finally {
+      setSaving(false);
     }
-    updateName(t);
-    setSaveFailed(false);
-    toast('Đã lưu thay đổi');
   };
 
-  const switchTo = (orgId: string) => {
-    if (orgId) setActiveOrg(orgId);
-    else
-      useStore.setState((s) => ({
-        accounts: s.accounts.map((a) =>
-          a.id === s.currentId ? { ...a, activeOrgId: null } : a,
-        ),
-      }));
-    const o = myOrgs.find((x) => x.org.id === orgId);
-    toast(
-      o
-        ? `Đã chuyển sang ${o.org.name} (${ORG_ROLE_LABEL[o.role]})`
-        : 'Đã chuyển sang tài khoản cá nhân',
-    );
+  const switchTo = async (orgId: string) => {
+    if (switching) return;
+    setSwitching(true);
+    try {
+      await setActiveOrg(orgId || null);
+      const o = myOrgs.find((x) => x.orgId === orgId);
+      toast(
+        o
+          ? `Đã chuyển sang ${o.orgName} (${ORG_ROLE_LABEL[o.role]})`
+          : 'Đã chuyển sang tài khoản cá nhân',
+      );
+    } catch (e) {
+      toast(errorMessage(e, 'Chưa chuyển được tổ chức.'), 'danger');
+    } finally {
+      setSwitching(false);
+    }
   };
 
   return (
@@ -144,7 +171,7 @@ function AccountBody({ notice }: { notice: boolean }) {
         gap: 20,
       }}
     >
-      {showNotice && (
+      {saveFailed && (
         <Notice tone="warning" title="Chưa lưu được hồ sơ">
           Mất kết nối hoặc tên chưa hợp lệ. Sửa tên rồi bấm Lưu thay đổi; các
           thay đổi khác không bị mất.
@@ -173,7 +200,9 @@ function AccountBody({ notice }: { notice: boolean }) {
           readOnly
         />
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button onClick={save}>Lưu thay đổi</Button>
+          <Button disabled={saving} onClick={() => void save()}>
+            Lưu thay đổi
+          </Button>
         </div>
       </Card>
 
@@ -217,9 +246,9 @@ function AccountBody({ notice }: { notice: boolean }) {
           </p>
         ) : (
           <ul>
-            {myOrgs.map(({ org, role }) => (
+            {myOrgs.map(({ orgId, orgName, role }) => (
               <li
-                key={org.id}
+                key={orgId}
                 style={{
                   display: 'flex',
                   gap: 12,
@@ -230,19 +259,20 @@ function AccountBody({ notice }: { notice: boolean }) {
               >
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span className="md" style={{ display: 'block' }}>
-                    {org.name}
+                    {orgName}
                   </span>
                   <span className="sm muted">
                     Vai trò: {ORG_ROLE_LABEL[role]}
                   </span>
                 </span>
-                {me.activeOrgId === org.id ? (
+                {me.activeOrgId === orgId ? (
                   <Badge bg="var(--success-bg)">Đang làm việc</Badge>
                 ) : (
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => switchTo(org.id)}
+                    disabled={switching}
+                    onClick={() => void switchTo(orgId)}
                   >
                     Chuyển sang
                   </Button>
@@ -250,6 +280,60 @@ function AccountBody({ notice }: { notice: boolean }) {
               </li>
             ))}
           </ul>
+        )}
+        {invitations.state === 'ready' && invitations.data && (
+          <>
+            <h3 className="md" style={{ marginTop: 8 }}>
+              Lời mời đang chờ
+            </h3>
+            <ul>
+              {invitations.data.map((inv) => (
+                <li
+                  key={inv.memberId}
+                  style={{
+                    display: 'flex',
+                    gap: 12,
+                    alignItems: 'center',
+                    padding: '12px 0',
+                    borderBottom: '2px solid var(--border)',
+                  }}
+                >
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span className="md" style={{ display: 'block' }}>
+                      {inv.orgName}
+                    </span>
+                    <span className="sm muted">
+                      Vai trò: {ORG_ROLE_LABEL[inv.role]} · {inv.invitedBy} mời
+                    </span>
+                  </span>
+                  {inv.expired ? (
+                    <Badge>Hết hạn</Badge>
+                  ) : (
+                    <Button size="sm" to={P.invitation(inv.memberId)}>
+                      Xem lời mời
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {invitations.state === 'error' && (
+          <p
+            className="sm muted"
+            style={{
+              display: 'flex',
+              gap: 8,
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              padding: '8px 0',
+            }}
+          >
+            Không tải được lời mời đang chờ.
+            <Button variant="ghost" size="sm" onClick={invitations.retry}>
+              Thử lại
+            </Button>
+          </p>
         )}
       </Card>
 
@@ -269,10 +353,7 @@ function AccountBody({ notice }: { notice: boolean }) {
           <Button
             variant="secondary"
             icon={LogOut}
-            onClick={() => {
-              logout();
-              nav(P.login());
-            }}
+            onClick={() => void signOut().then(() => nav(P.login()))}
           >
             Đăng xuất
           </Button>
@@ -294,9 +375,10 @@ function AccountBody({ notice }: { notice: boolean }) {
                 Huỷ
               </Button>
               <Button
+                disabled={switching}
                 onClick={() => {
-                  switchTo(pick);
                   setDialog(false);
+                  void switchTo(pick);
                 }}
               >
                 Chuyển
@@ -305,14 +387,14 @@ function AccountBody({ notice }: { notice: boolean }) {
           }
         >
           <div className="field">
-            {myOrgs.map(({ org, role }) => (
+            {myOrgs.map(({ orgId, orgName, role }) => (
               <Radio
-                key={org.id}
+                key={orgId}
                 name="org"
-                label={org.name}
+                label={orgName}
                 sub={ORG_ROLE_LABEL[role]}
-                checked={pick === org.id}
-                onChange={() => setPick(org.id)}
+                checked={pick === orgId}
+                onChange={() => setPick(orgId)}
               />
             ))}
             <Radio
