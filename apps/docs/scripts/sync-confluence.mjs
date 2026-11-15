@@ -79,6 +79,7 @@ const TREE = [
     children: [
       { src: 'docs/testing/e2e.md' },
       { src: 'docs/testing/network-and-clock.md' },
+      { src: 'docs/testing/load-test.md' },
       { src: 'docs/testing/user-trial.md' },
     ],
   },
