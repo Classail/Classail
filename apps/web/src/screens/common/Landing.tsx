@@ -5,7 +5,9 @@ import { Link, useNavigate } from '@/lib/router';
 import { TriangleAlert } from 'lucide-react';
 import { Avatar, Button, Ic, avatarFor } from '../../ui';
 import { useIsMobile } from '../../mock/demo';
-import { useMe, useStore } from '../../mock/store';
+import type { LiveRoomLookup } from '@aquora/contracts';
+import { api, errorMessage, isApiError } from '../../lib/api';
+import { useMe } from '../../lib/session';
 import { P } from '../../routes';
 import { LogoMark, WorkspaceLinks } from '../../shells';
 import { PublicQuizSection } from './PublicQuizzes';
@@ -27,24 +29,35 @@ export function Landing() {
   const mobile = useIsMobile();
   const nav = useNavigate();
   const me = useMe();
-  const lives = useStore((s) => s.lives);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(false);
+  const [checking, setChecking] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  const submit = (e?: React.FormEvent) => {
+  const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
+    if (checking) return;
     if (pin.length !== 6) {
       setError(SHORT);
       input.current?.focus();
       return;
     }
-    if (!lives.some((l) => l.pin === pin)) {
-      setError(NOT_FOUND);
+    // Chỉ kiểm tra phòng có tồn tại (GET /live-rooms/{pin}); trạng thái phòng do màn G-01 xử lý.
+    setChecking(true);
+    try {
+      await api<LiveRoomLookup>(`/live-rooms/${pin}`, { auth: false });
+    } catch (err) {
+      setChecking(false);
+      setError(
+        isApiError(err, 'ROOM_NOT_FOUND')
+          ? NOT_FOUND
+          : errorMessage(err, 'Chưa kiểm tra được mã PIN. Thử lại.'),
+      );
       input.current?.focus();
       return;
     }
+    setChecking(false);
     setError('');
     nav(P.joinRoom(pin));
   };
@@ -151,7 +164,7 @@ export function Landing() {
           <span className="sm md">Vào phòng</span>
         </header>
         <form
-          onSubmit={submit}
+          onSubmit={(e) => void submit(e)}
           style={{
             flex: 1,
             padding: 16,
@@ -178,7 +191,7 @@ export function Landing() {
             {boxes}
             {hint}
           </div>
-          <Button type="submit" full>
+          <Button type="submit" full disabled={checking}>
             Vào phòng
           </Button>
           <div
@@ -285,7 +298,7 @@ export function Landing() {
           </p>
         </div>
         <form
-          onSubmit={submit}
+          onSubmit={(e) => void submit(e)}
           className="card"
           style={{
             width: '100%',
@@ -301,7 +314,7 @@ export function Landing() {
             {boxes}
             {hint}
           </div>
-          <Button type="submit" full size="lg">
+          <Button type="submit" full size="lg" disabled={checking}>
             Vào phòng
           </Button>
           <p className="sm muted" style={{ textAlign: 'center' }}>

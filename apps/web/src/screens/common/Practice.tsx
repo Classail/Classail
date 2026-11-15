@@ -8,19 +8,29 @@ import {
   Card,
   Choice,
   EmptyState,
+  ErrorState,
   Ic,
   LETTERS,
   ProgressBar,
+  Skel,
   Stat,
   toast,
   type ChoiceState,
 } from '../../ui';
+import type {
+  PracticeAnswerResponse,
+  PublicQuizDetail,
+  QuizDetail,
+} from '@aquora/contracts';
 import { PublicShell } from '../../shells';
-import { modesFor, useMe, useStore } from '../../mock/store';
+import { api, errorMessage, isApiError } from '../../lib/api';
+import { useApiQuery } from '../../lib/query';
+import { useMe, useSession } from '../../lib/session';
 import { P } from '../../routes';
-import { usePublicQuizzes } from './PublicQuizzes';
 
 type Step = 'intro' | number | 'done';
+/** Lựa chọn của người chơi và kết quả máy chủ chấm cho câu đó (đáp án chỉ có sau khi gửi, RB-45). */
+type Answer = { choice: number; result: PracticeAnswerResponse | null };
 
 /**
  * Tự chơi quiz công khai: một mình, không giới hạn thời gian, đáp án đúng hiện ngay sau mỗi câu.
@@ -30,12 +40,57 @@ export function PracticePage() {
   const { quizId = '' } = useParams();
   const nav = useNavigate();
   const me = useMe();
-  const quiz = usePublicQuizzes().find((q) => q.id === quizId);
-  const recordPractice = useStore((s) => s.recordPractice);
-  const duplicateQuiz = useStore((s) => s.duplicateQuiz);
-  const setMode = useStore((s) => s.setMode);
+  // Route mở; đã đăng nhập thì vẫn gửi header để máy chủ chặn tài khoản quản trị (REGULAR_ACCOUNT_ONLY, RB-43).
+  const q = useApiQuery(
+    ['public-quiz', quizId],
+    () => api<PublicQuizDetail>(`/public-quizzes/${quizId}`),
+    { enabled: !!quizId },
+  );
+  const setMode = useSession((s) => s.setMode);
   const [step, setStep] = useState<Step>('intro');
-  const [answers, setAnswers] = useState<(number | null)[]>([]);
+  const [answers, setAnswers] = useState<(Answer | null)[]>([]);
+  const [sending, setSending] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const quiz = q.data;
+
+  if (q.state === 'loading')
+    return (
+      <PublicShell width={640}>
+        <Card
+          aria-busy="true"
+          aria-label="Đang tải"
+          style={{
+            padding: 28,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 14,
+          }}
+        >
+          <Skel w={160} />
+          <Skel w="80%" />
+          <Skel w="50%" />
+          <Skel w="90%" />
+        </Card>
+      </PublicShell>
+    );
+
+  // Máy chủ không phản hồi: cho thử lại. Quiz không còn công khai hay không tồn tại: báo trạng thái rỗng bên dưới.
+  if (
+    q.state === 'error' &&
+    !isApiError(q.error, 'QUIZ_NOT_PUBLIC', 'NOT_FOUND', 'VALIDATION_FAILED')
+  )
+    return (
+      <PublicShell width={640}>
+        <ErrorState
+          title="Không tải được quiz"
+          text={errorMessage(
+            q.error,
+            'Máy chủ không phản hồi. Kiểm tra mạng rồi bấm Thử lại.',
+          )}
+          onRetry={q.retry}
+        />
+      </PublicShell>
+    );
 
   if (!quiz)
     return (
@@ -49,21 +104,29 @@ export function PracticePage() {
     );
 
   const n = quiz.questions.length;
-  const correctCount = answers.filter(
-    (a, i) => a !== null && a === quiz.questions[i]?.correct,
-  ).length;
-  const canCopy =
-    !!me && modesFor(me).includes('teacher') && quiz.ownerId !== me.id;
+  const correctCount = answers.filter((a) => a?.result?.correct).length;
+  // Hợp đồng không trả chủ quiz; máy chủ cho nhân bản cả quiz của mình lẫn quiz công khai (RB-45).
+  const canCopy = !!me && me.modes.includes('teacher');
 
   const start = () => {
     setAnswers(Array(n).fill(null));
     setStep(0);
   };
-  const copy = () => {
-    const id = duplicateQuiz(quiz.id);
-    setMode('teacher');
-    toast('Đã nhân bản về thư viện của bạn');
-    nav(P.quizEdit(id));
+  const copy = async () => {
+    if (copying) return;
+    setCopying(true);
+    try {
+      const copied = await api<QuizDetail>(`/quizzes/${quiz.id}/duplicate`, {
+        method: 'POST',
+        body: {},
+      });
+      setMode('teacher');
+      toast('Đã nhân bản về thư viện của bạn');
+      nav(P.quizEdit(copied.id));
+    } catch (e) {
+      toast(errorMessage(e, 'Chưa nhân bản được quiz. Thử lại.'), 'danger');
+      setCopying(false);
+    }
   };
 
   if (step === 'intro')
@@ -80,8 +143,8 @@ export function PracticePage() {
           <span className="cap muted">Quiz công khai · tự chơi</span>
           <h1 className="h1">{quiz.title}</h1>
           <p className="muted" style={{ fontWeight: 700 }}>
-            {quiz.author} · {n} câu · {quiz.plays.toLocaleString('vi-VN')} lượt
-            chơi
+            {quiz.authorName} · {n} câu · {quiz.plays.toLocaleString('vi-VN')}{' '}
+            lượt chơi
           </p>
           {quiz.description && <p>{quiz.description}</p>}
           <ul
@@ -96,7 +159,13 @@ export function PracticePage() {
             Bắt đầu
           </Button>
           {canCopy && (
-            <Button variant="secondary" icon={Copy} full onClick={copy}>
+            <Button
+              variant="secondary"
+              icon={Copy}
+              full
+              disabled={copying}
+              onClick={() => void copy()}
+            >
               Nhân bản về thư viện
             </Button>
           )}
@@ -138,7 +207,13 @@ export function PracticePage() {
             Chơi lại
           </Button>
           {canCopy && (
-            <Button variant="secondary" icon={Copy} full onClick={copy}>
+            <Button
+              variant="secondary"
+              icon={Copy}
+              full
+              disabled={copying}
+              onClick={() => void copy()}
+            >
               Nhân bản về thư viện
             </Button>
           )}
@@ -156,22 +231,46 @@ export function PracticePage() {
 
   const i = step;
   const qn = quiz.questions[i];
-  const picked = answers[i];
-  const revealed = picked !== null && picked !== undefined;
+  const answer = answers[i];
+  const picked = answer?.choice ?? null;
+  const correctIndex = answer?.result?.correctIndex ?? null;
+  const revealed = correctIndex !== null;
   const stateOf = (k: number): ChoiceState => {
-    if (!revealed) return 'default';
-    if (k === qn.correct) return 'correct';
+    if (!revealed) return k === picked ? 'selected' : 'default';
+    if (k === correctIndex) return 'correct';
     if (k === picked) return 'wrong';
     return 'locked';
   };
-  const choose = (k: number) => {
-    if (revealed) return;
-    setAnswers((a) => a.map((x, j) => (j === i ? k : x)));
+  const choose = async (k: number) => {
+    if (revealed || sending) return;
+    setSending(true);
+    setAnswers((a) =>
+      a.map((x, j) => (j === i ? { choice: k, result: null } : x)),
+    );
+    try {
+      const result = await api<PracticeAnswerResponse>(
+        `/public-quizzes/${quiz.id}/practice-answers`,
+        {
+          method: 'POST',
+          body: { questionIndex: qn.index, choice: k },
+        },
+      );
+      setAnswers((a) => a.map((x, j) => (j === i ? { choice: k, result } : x)));
+    } catch (e) {
+      // Chưa chấm được thì bỏ lựa chọn để người chơi chọn lại.
+      setAnswers((a) => a.map((x, j) => (j === i ? null : x)));
+      toast(errorMessage(e, 'Chưa gửi được câu trả lời. Thử lại.'), 'danger');
+    } finally {
+      setSending(false);
+    }
   };
   const next = () => {
     if (i + 1 < n) setStep(i + 1);
     else {
-      recordPractice(quiz.id);
+      // Chỉ tăng lượt chơi; lỗi không chặn màn kết quả (kết quả không lưu, RB-45).
+      void api(`/public-quizzes/${quiz.id}/plays`, {
+        method: 'POST',
+      }).catch(() => undefined);
       setStep('done');
     }
   };
@@ -193,7 +292,7 @@ export function PracticePage() {
             key={k}
             letter={LETTERS[k]}
             state={stateOf(k)}
-            onClick={() => choose(k)}
+            onClick={() => void choose(k)}
           >
             {opt}
           </Choice>
@@ -204,12 +303,12 @@ export function PracticePage() {
           className="md"
           role="status"
           style={{
-            color: picked === qn.correct ? 'var(--success)' : 'var(--danger)',
+            color: picked === correctIndex ? 'var(--success)' : 'var(--danger)',
           }}
         >
-          {picked === qn.correct
+          {picked === correctIndex
             ? 'Chính xác!'
-            : `Chưa đúng. Đáp án đúng là ${LETTERS[qn.correct ?? 0].toUpperCase()}.`}
+            : `Chưa đúng. Đáp án đúng là ${LETTERS[correctIndex].toUpperCase()}.`}
         </p>
       )}
       <Button full size="lg" disabled={!revealed} onClick={next}>
