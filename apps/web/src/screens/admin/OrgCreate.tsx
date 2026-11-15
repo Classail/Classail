@@ -4,8 +4,13 @@ import { useState } from 'react';
 import { useNavigate } from '@/lib/router';
 import { CircleCheck } from 'lucide-react';
 import { TeacherShell } from '../../shells';
+import type {
+  CreateOrganizationRequest,
+  OrganizationView,
+} from '@aquora/contracts';
+import { api, errorMessage, fieldErrors, isApiError } from '@/lib/api';
+import { hasRole, useMe, useSession } from '@/lib/session';
 import { Badge, Button, Card, Ic, Notice, TextField, toast } from '../../ui';
-import { usedAsRegular, useMe, useStore } from '../../mock/store';
 import { P } from '../../routes';
 
 const DOMAIN_RE = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i;
@@ -20,24 +25,46 @@ const PERKS = [
 export function OrgCreatePage() {
   const me = useMe();
   const nav = useNavigate();
-  const createOrg = useStore((s) => s.createOrg);
-  // RB-44: tài khoản đã dạy hoặc học không thành tài khoản quản trị.
-  const blocked = useStore((s) => !!me && usedAsRegular(s, me));
+  const load = useSession((s) => s.load);
+  const setMode = useSession((s) => s.setMode);
+  // RB-44: tài khoản đã dạy hoặc học không thành tài khoản quản trị. /me chỉ cho biết vai trò Giảng viên, Người học;
+  // tài khoản đã soạn quiz hay làm bài thì API trả ACCOUNT_IN_USE khi bấm tạo.
+  const [inUse, setInUse] = useState(false);
+  const blocked = inUse || hasRole(me, 'TEACHER') || hasRole(me, 'LEARNER');
   const [name, setName] = useState('');
   const [domain, setDomain] = useState('');
+  const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; domain?: string }>({});
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || blocked) return;
     const next: typeof errors = {};
     if (!name.trim()) next.name = 'Nhập tên trường hoặc tổ chức.';
     if (domain.trim() && !DOMAIN_RE.test(domain.trim()))
       next.domain = 'Tên miền chưa đúng, ví dụ hcmus.edu.vn.';
     setErrors(next);
     if (next.name || next.domain) return;
-    if (!createOrg(name, domain.trim().toLowerCase())) return;
-    toast('Đã tạo tổ chức');
-    nav(P.orgMembers);
+    const body: CreateOrganizationRequest = { name: name.trim() };
+    if (domain.trim()) body.domain = domain.trim().toLowerCase();
+    setSaving(true);
+    try {
+      await api<OrganizationView>('/organizations', { method: 'POST', body });
+      // API đặt tổ chức mới làm tổ chức đang làm việc; tải lại /me để có vai trò Quản trị.
+      await load();
+      setMode('admin');
+      toast('Đã tạo tổ chức');
+      nav(P.orgMembers);
+    } catch (err) {
+      if (isApiError(err, 'ACCOUNT_IN_USE')) setInUse(true);
+      else if (isApiError(err, 'VALIDATION_FAILED')) {
+        const f = fieldErrors(err);
+        setErrors({ name: f.name, domain: f.domain });
+        if (!f.name && !f.domain) toast(errorMessage(err), 'danger');
+      } else toast(errorMessage(err, 'Chưa tạo được tổ chức.'), 'danger');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -48,7 +75,7 @@ export function OrgCreatePage() {
       sub="Dành cho người đại diện trường hoặc tổ chức"
     >
       <form
-        onSubmit={submit}
+        onSubmit={(e) => void submit(e)}
         noValidate
         style={{
           display: 'flex',
@@ -107,7 +134,7 @@ export function OrgCreatePage() {
             <Button variant="ghost" to={P.quizzes}>
               Huỷ
             </Button>
-            <Button type="submit" disabled={blocked}>
+            <Button type="submit" disabled={blocked || saving}>
               Tạo tổ chức
             </Button>
           </div>

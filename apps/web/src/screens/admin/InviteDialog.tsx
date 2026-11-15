@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@/lib/router';
 import {
   Info,
@@ -10,58 +10,60 @@ import {
   UserPlus,
   type LucideIcon,
 } from 'lucide-react';
+import type {
+  InviteOutcome,
+  InviteRequest,
+  InviteResponse,
+  OrgRole,
+} from '@aquora/contracts';
+import { api, errorMessage, isApiError } from '@/lib/api';
 import { Button, Dialog, Ic, SelectField, TextArea, toast } from '../../ui';
-import { useDemo } from '../../mock/demo';
-import { inviteConflict, useStore } from '../../mock/store';
-import { ORG_ROLE_LABEL, type OrgRole } from '../../mock/types';
 import { P } from '../../routes';
-import { useAdminOrg } from './hooks';
+import { ORG_ROLE_LABEL, useDebounced, useOnline } from './hooks';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-type Kind = 'th1' | 'th2' | 'invalid' | 'skip' | 'busy' | 'admin';
-type Row = { email: string; kind: Kind };
+/** Mỗi lần mời tối đa 50 email (InviteDto). */
+const MAX_EMAILS = 50;
 
 const KIND: Record<
-  Kind,
+  InviteOutcome,
   { icon: LucideIcon; color: string; bg: string; note: string; tag: string }
 > = {
-  th1: {
+  TH1: {
     icon: Mail,
     color: 'var(--info)',
     bg: 'var(--info-bg)',
     note: 'Đã có tài khoản · nhận email và thông báo trong app',
     tag: 'TH1 · Mời',
   },
-  th2: {
+  TH2: {
     icon: UserPlus,
     color: 'var(--warning)',
     bg: 'var(--warning-bg)',
     note: 'Chưa có tài khoản · tạo tài khoản, gửi liên kết kích hoạt',
     tag: 'TH2 · Tạo',
   },
-  invalid: {
+  INVALID: {
     icon: TriangleAlert,
     color: 'var(--danger)',
     bg: 'var(--danger-bg)',
     note: 'Chưa đúng định dạng email',
     tag: 'Sai',
   },
-  busy: {
+  BUSY: {
     icon: TriangleAlert,
     color: 'var(--warning)',
     bg: 'var(--warning-bg)',
     note: 'Tài khoản này đang dùng để dạy hoặc học. Quản trị cần email riêng',
     tag: 'Không mời',
   },
-  admin: {
+  ADMIN: {
     icon: TriangleAlert,
     color: 'var(--warning)',
     bg: 'var(--warning-bg)',
     note: 'Đây là tài khoản quản trị, không mời làm Giảng viên hay Người học',
     tag: 'Không mời',
   },
-  skip: {
+  SKIP: {
     icon: Info,
     color: 'var(--muted-foreground)',
     bg: '#F3EFFA',
@@ -70,72 +72,130 @@ const KIND: Record<
   },
 };
 
-/** A-03 Mời thành viên: dán nhiều email, chọn vai trò, xem trước TH1/TH2 trước khi gửi. */
-export function InviteDialog() {
+/** Tách ô nhập thành danh sách email (chữ thường, bỏ trùng), giữ thứ tự để báo "email thứ N". */
+function parseEmails(text: string) {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of text.split(/[\s,;]+/)) {
+    const email = raw.trim().toLowerCase();
+    if (!email || seen.has(email)) continue;
+    seen.add(email);
+    out.push(email);
+  }
+  return out;
+}
+
+/**
+ * A-03 Mời thành viên: dán nhiều email, chọn vai trò, xem trước TH1/TH2 trước khi gửi. Phân loại từng email
+ * (TH1, TH2, bỏ qua, xung đột vai trò RB-44, sai định dạng) do API làm qua POST …/invitations/preview.
+ */
+export function InviteDialog({
+  orgId,
+  onSent,
+}: {
+  orgId: string;
+  onSent?: () => void;
+}) {
   const nav = useNavigate();
-  const { orgMembers } = useAdminOrg();
-  const accounts = useStore((s) => s.accounts);
-  const classes = useStore((s) => s.classes);
-  const assignments = useStore((s) => s.assignments);
-  const lives = useStore((s) => s.lives);
-  const db = useMemo(
-    () => ({ classes, assignments, lives }),
-    [classes, assignments, lives],
-  );
-  const invite = useStore((s) => s.invite);
-  const offline = useDemo((s) => s.offline);
+  const online = useOnline();
   const [text, setText] = useState('');
-  const [role, setRole] = useState<OrgRole>('teacher');
+  const [role, setRole] = useState<OrgRole>('TEACHER');
+  const [sending, setSending] = useState(false);
+  // Tăng để xem trước lại (sau khi gửi lỗi giữa chừng).
+  const [tick, setTick] = useState(0);
+  const [preview, setPreview] = useState<{
+    key: string;
+    res: InviteResponse;
+  } | null>(null);
+  const [previewError, setPreviewError] = useState<{
+    key: string;
+    message: string;
+  } | null>(null);
   const close = useCallback(() => nav(P.orgMembers), [nav]);
 
-  const { rows, firstInvalid } = useMemo(() => {
-    const seen = new Set<string>();
-    const out: Row[] = [];
-    let bad = -1;
-    const now = Date.now();
-    text
-      .split(/[\s,;]+/)
-      .map((t) => t.trim().toLowerCase())
-      .filter(Boolean)
-      .forEach((email) => {
-        if (seen.has(email)) return;
-        seen.add(email);
-        if (!EMAIL_RE.test(email)) {
-          if (bad < 0) bad = out.length + 1;
-          out.push({ email, kind: 'invalid' });
-          return;
-        }
-        const dup = orgMembers.some(
-          (m) =>
-            m.email === email &&
-            (m.status === 'joined' ||
-              (m.status !== 'declined' && m.expiresAt > now)),
-        );
-        if (dup) {
-          out.push({ email, kind: 'skip' });
-          return;
-        }
-        const acc = accounts.find((a) => a.email === email);
-        out.push({
-          email,
-          kind: inviteConflict(db, acc, role) ?? (acc ? 'th1' : 'th2'),
+  const emails = useMemo(() => parseEmails(text), [text]);
+  const tooMany = emails.length > MAX_EMAILS;
+  const reqKey = JSON.stringify([emails, role, tick]);
+  const debouncedKey = useDebounced(reqKey, 350);
+
+  useEffect(() => {
+    const [list, r] = JSON.parse(debouncedKey) as [string[], OrgRole];
+    if (list.length === 0 || list.length > MAX_EMAILS) return;
+    let alive = true;
+    const body: InviteRequest = { emails: list, role: r };
+    api<InviteResponse>(`/organizations/${orgId}/invitations/preview`, {
+      method: 'POST',
+      body,
+    })
+      .then((res) => {
+        if (!alive) return;
+        setPreview({ key: debouncedKey, res });
+        setPreviewError(null);
+      })
+      .catch((e: unknown) => {
+        if (!alive) return;
+        setPreviewError({
+          key: debouncedKey,
+          message: errorMessage(e, 'Chưa xem trước được danh sách email.'),
         });
       });
-    return { rows: out, firstInvalid: bad };
-  }, [text, orgMembers, accounts, db, role]);
+    return () => {
+      alive = false;
+    };
+  }, [debouncedKey, orgId]);
 
-  const sendable = rows.filter((r) => r.kind === 'th1' || r.kind === 'th2');
+  // Kết quả xem trước khớp đúng ô nhập và vai trò hiện tại thì mới cho gửi.
+  const fresh = preview?.key === reqKey;
+  const rows = emails.length > 0 && !tooMany ? (preview?.res.items ?? []) : [];
+  const firstInvalid = fresh
+    ? rows.findIndex((r) => r.outcome === 'INVALID') + 1
+    : 0;
+  const sendable = fresh
+    ? rows.filter((r) => r.outcome === 'TH1' || r.outcome === 'TH2')
+    : [];
   const hasInvalid = firstInvalid > 0;
-  const canSend = sendable.length > 0 && !hasInvalid && !offline;
+  const canSend = sendable.length > 0 && !hasInvalid && online && !sending;
+  const loadError =
+    previewError?.key === reqKey && emails.length > 0
+      ? previewError.message
+      : undefined;
+  const inputError = tooMany
+    ? `Mỗi lần mời tối đa ${MAX_EMAILS} email. Bớt email rồi gửi lại.`
+    : hasInvalid
+      ? `Email thứ ${firstInvalid} chưa đúng định dạng. Sửa rồi gửi lại.`
+      : loadError;
 
-  const send = () => {
+  const send = async () => {
     if (!canSend) return;
-    const res = invite(
-      sendable.map((r) => r.email),
-      role,
-    );
-    toast(res.sent === 1 ? 'Đã gửi lời mời' : `Đã gửi ${res.sent} lời mời`);
-    nav(P.orgMembers);
+    setSending(true);
+    try {
+      const body: InviteRequest = {
+        emails: sendable.map((r) => r.email),
+        role,
+      };
+      const res = await api<InviteResponse>(
+        `/organizations/${orgId}/invitations`,
+        { method: 'POST', body },
+      );
+      if (res.sent === 0)
+        toast('Không có email nào cần mời. Danh sách đã thay đổi.', 'warning');
+      else
+        toast(res.sent === 1 ? 'Đã gửi lời mời' : `Đã gửi ${res.sent} lời mời`);
+      onSent?.();
+      nav(P.orgMembers);
+    } catch (e) {
+      if (isApiError(e, 'AUTH_NOT_CONFIGURED'))
+        toast(
+          'Máy chủ chưa cấu hình dịch vụ đăng nhập nên chưa tạo được tài khoản cho email mới (TH2). Chỉ mời được email đã có tài khoản.',
+          'danger',
+        );
+      else toast(errorMessage(e, 'Chưa gửi được lời mời.'), 'danger');
+      // Có thể một phần đã gửi: xem trước lại để hiện đúng trạng thái từng email.
+      setTick((n) => n + 1);
+      onSent?.();
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -148,7 +208,7 @@ export function InviteDialog() {
           <Button variant="ghost" onClick={close}>
             Huỷ
           </Button>
-          <Button icon={Send} disabled={!canSend} onClick={send}>
+          <Button icon={Send} disabled={!canSend} onClick={() => void send()}>
             {sendable.length > 0 && !hasInvalid
               ? `Gửi lời mời (${sendable.length})`
               : 'Gửi lời mời'}
@@ -162,11 +222,7 @@ export function InviteDialog() {
           value={text}
           rows={3}
           placeholder={'ten@truong.edu.vn\nten.khac@truong.edu.vn'}
-          error={
-            hasInvalid
-              ? `Email thứ ${firstInvalid} chưa đúng định dạng. Sửa rồi gửi lại.`
-              : undefined
-          }
+          error={inputError}
           onChange={(e) => setText(e.target.value)}
         />
         <SelectField
@@ -174,12 +230,12 @@ export function InviteDialog() {
           value={role}
           hint="Giảng viên và Người học đổi qua lại được. Quản trị là tài khoản riêng."
           onChange={(e) => setRole(e.target.value as OrgRole)}
-          options={(['teacher', 'learner', 'admin'] as OrgRole[]).map((r) => ({
+          options={(['TEACHER', 'LEARNER', 'ADMIN'] as OrgRole[]).map((r) => ({
             value: r,
             label: ORG_ROLE_LABEL[r],
           }))}
         />
-        {offline && (
+        {!online && (
           <p className="sm" style={{ color: 'var(--warning)' }} role="status">
             Đang mất kết nối. Chờ kết nối lại rồi gửi lời mời.
           </p>
@@ -188,11 +244,11 @@ export function InviteDialog() {
           <div>
             <span className="label">Xem trước · {rows.length} email</span>
             <ul>
-              {rows.map((r) => {
-                const k = KIND[r.kind];
+              {rows.map((r, i) => {
+                const k = KIND[r.outcome];
                 return (
                   <li
-                    key={r.email}
+                    key={`${i}-${r.email}`}
                     style={{
                       display: 'flex',
                       gap: 12,

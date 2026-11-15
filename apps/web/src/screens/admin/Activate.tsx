@@ -12,42 +12,76 @@ import {
   TextField,
   toast,
 } from '../../ui';
-import { useMockQuery } from '../../mock/demo';
-import { useStore } from '../../mock/store';
+import type {
+  ActivateRequest,
+  ActivationView,
+  InvitationView,
+} from '@aquora/contracts';
+import { api, errorMessage, fieldErrors, isApiError } from '@/lib/api';
+import { useApiQuery } from '@/lib/query';
 import { P } from '../../routes';
 
-/** I-02 Kích hoạt tài khoản (TH2): email cố định, đặt tên hiển thị và mật khẩu, rồi sang I-01. */
+/** I-02 Kích hoạt tài khoản (TH2): email cố định, đặt tên hiển thị và mật khẩu, rồi sang I-01. Route mở. */
 export function ActivatePage() {
   const { token = '' } = useParams();
   const nav = useNavigate();
-  const member = useStore((s) => s.members.find((m) => m.token === token));
-  const org = useStore((s) => s.orgs.find((o) => o.id === member?.orgId));
-  const activate = useStore((s) => s.activateAccount);
-  const q = useMockQuery(member);
+  const q = useApiQuery(
+    ['activation', token],
+    () =>
+      api<ActivationView>(`/activations/${encodeURIComponent(token)}`, {
+        auth: false,
+      }),
+    { enabled: !!token },
+  );
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
+  const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; password?: string }>(
     {},
   );
 
-  const expired = !member || member.expiresAt < Date.now();
+  const activation = q.data;
+  // Liên kết không tồn tại hoặc đã dùng (INVITATION_NOT_FOUND) cũng coi như hết hiệu lực.
+  const invalid =
+    q.state === 'error' && isApiError(q.error, 'INVITATION_NOT_FOUND');
+  const expired = invalid || (!!activation && activation.expired);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!member) return;
+    if (!activation || saving) return;
     const next: typeof errors = {};
     if (!name.trim()) next.name = 'Nhập tên hiển thị.';
     if (password.length < 8) next.password = 'Mật khẩu cần ít nhất 8 ký tự.';
     setErrors(next);
     if (next.name || next.password) return;
-    const memberId = member.id;
-    if (activate(token, name, password) === 'ok') {
+    const body: ActivateRequest = { name: name.trim(), password };
+    setSaving(true);
+    try {
+      const inv = await api<InvitationView>(
+        `/activations/${encodeURIComponent(token)}`,
+        { method: 'POST', body, auth: false },
+      );
       toast('Đã kích hoạt tài khoản');
-      nav(P.invitation(memberId), { replace: true });
-    } else {
-      setErrors({
-        password: 'Chưa kích hoạt được. Hỏi quản trị viên gửi lại lời mời.',
-      });
+      // I-01 cần đăng nhập: chưa đăng nhập thì sang C-04 rồi quay lại lời mời.
+      nav(P.invitation(inv.memberId), { replace: true });
+    } catch (err) {
+      if (isApiError(err, 'ACTIVATION_EXPIRED', 'INVITATION_NOT_FOUND'))
+        q.retry();
+      else if (isApiError(err, 'VALIDATION_FAILED')) {
+        const f = fieldErrors(err);
+        setErrors({
+          name: f.name,
+          password: f.password ?? (f.name ? undefined : errorMessage(err)),
+        });
+      } else
+        setErrors({
+          password: errorMessage(
+            err,
+            'Chưa kích hoạt được. Hỏi quản trị viên gửi lại lời mời.',
+          ),
+        });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -64,14 +98,20 @@ export function ActivatePage() {
         <Skel w="80%" />
       </div>
     );
-  } else if (q.state === 'error') {
-    body = <ErrorState bare onRetry={q.retry} title="Chưa tải được lời mời" />;
   } else if (expired) {
     body = (
       <EmptyState
         icon={TriangleAlert}
-        title="Liên kết kích hoạt đã hết hạn"
-        text={`Liên kết có hiệu lực 7 ngày. Hỏi quản trị viên ${org?.name ?? 'tổ chức'} gửi lại lời mời${member ? ` cho ${member.email}` : ''}.`}
+        title={
+          invalid
+            ? 'Liên kết kích hoạt không còn hiệu lực'
+            : 'Liên kết kích hoạt đã hết hạn'
+        }
+        text={
+          invalid
+            ? 'Liên kết sai hoặc đã được dùng. Nếu đã kích hoạt, hãy đăng nhập; nếu chưa, hỏi quản trị viên gửi lại lời mời.'
+            : `Liên kết có hiệu lực 7 ngày. Hỏi quản trị viên ${activation?.orgName ?? 'tổ chức'} gửi lại lời mời${activation ? ` cho ${activation.email}` : ''}.`
+        }
       />
     );
     footer = (
@@ -79,15 +119,17 @@ export function ActivatePage() {
         Về trang vào
       </Button>
     );
+  } else if (q.state === 'error' || !activation) {
+    body = <ErrorState bare onRetry={q.retry} title="Chưa tải được lời mời" />;
   } else {
     body = (
       <form
         id="activate-form"
-        onSubmit={submit}
+        onSubmit={(e) => void submit(e)}
         noValidate
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
-        <TextField label="Email" readOnly value={member.email} />
+        <TextField label="Email" readOnly value={activation.email} />
         <TextField
           label="Tên hiển thị"
           placeholder="Tên hiện với lớp và bảng xếp hạng"
@@ -112,7 +154,7 @@ export function ActivatePage() {
       </form>
     );
     footer = (
-      <Button full type="submit" form="activate-form">
+      <Button full type="submit" form="activate-form" disabled={saving}>
         Kích hoạt và tiếp tục
       </Button>
     );
@@ -135,8 +177,8 @@ export function ActivatePage() {
         <>
           <h1 className="h3">Kích hoạt tài khoản</h1>
           <p className="sm muted">
-            {org?.name ?? 'Tổ chức'} đã tạo tài khoản cho bạn. Đặt tên và mật
-            khẩu để bắt đầu.
+            {activation?.orgName ?? 'Tổ chức'} đã tạo tài khoản cho bạn. Đặt tên
+            và mật khẩu để bắt đầu.
           </p>
         </>
       )}
