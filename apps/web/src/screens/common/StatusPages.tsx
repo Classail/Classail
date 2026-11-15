@@ -3,7 +3,7 @@
 import { useSearchParams } from '@/lib/router';
 import { Lock } from 'lucide-react';
 import { Button, Ic } from '../../ui';
-import { useMe } from '../../mock/store';
+import { useMe } from '../../lib/session';
 import { P } from '../../routes';
 import { Frame, StatusIcon } from './Frame';
 

@@ -13,13 +13,6 @@ export function isSupabaseConfigured(): boolean {
 }
 
 /**
- * Kiểm tra xem ứng dụng có đang chạy ở chế độ Mock hoàn toàn hay không.
- */
-export function isMockMode(): boolean {
-  return process.env.NEXT_PUBLIC_USE_MOCK === 'true';
-}
-
-/**
  * Lấy Supabase client singleton trên trình duyệt (dùng Publishable key / Anon key).
  */
 export function getSupabase(): SupabaseClient | null {

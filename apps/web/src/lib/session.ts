@@ -1,0 +1,168 @@
+import { create } from 'zustand';
+import type {
+  MeResponse,
+  Mode,
+  NotificationView,
+  OrgRole,
+  Paginated,
+} from '@aquora/contracts';
+import {
+  api,
+  ApiError,
+  authHeaders,
+  getDevAccountId,
+  setDevAccountId,
+} from './api';
+import { getSupabase, signOut as supabaseSignOut } from './supabase';
+
+/**
+ * Phiên đăng nhập của web: hồ sơ người đang đăng nhập lấy từ GET /me (giao diện được dùng, tổ chức, vai trò
+ * đều do API tính theo RB-43, RB-46). Giao diện đang chọn (Giáo viên, Người học, Quản trị) lưu ở trình duyệt.
+ */
+export type SessionStatus = 'loading' | 'ready' | 'anonymous' | 'error';
+
+const MODE_KEY = 'aq-mode';
+
+function readMode(): Mode | null {
+  try {
+    const m = localStorage.getItem(MODE_KEY);
+    return m === 'teacher' || m === 'learner' || m === 'admin' ? m : null;
+  } catch {
+    return null;
+  }
+}
+
+type SessionState = {
+  me: MeResponse | null;
+  /** Số thông báo chưa đọc (chuông ở thanh trên, N-01). */
+  unread: number;
+  loadUnread: () => Promise<void>;
+  setUnread: (n: number) => void;
+  status: SessionStatus;
+  error: string;
+  mode: Mode;
+  /** Tải lại hồ sơ từ /me (sau đăng nhập, đổi tên, đổi tổ chức, chấp nhận lời mời…). */
+  load: () => Promise<MeResponse | null>;
+  setMode: (mode: Mode) => void;
+  setActiveOrg: (orgId: string | null) => Promise<void>;
+  signOut: () => Promise<void>;
+};
+
+export const useSession = create<SessionState>()((set, get) => ({
+  me: null,
+  unread: 0,
+  loadUnread: async () => {
+    if (!get().me) return;
+    try {
+      const page = await api<Paginated<NotificationView>>('/me/notifications', {
+        query: { unread: true, pageSize: 1 },
+      });
+      set({ unread: page.meta.total });
+    } catch {
+      // Chuông không quan trọng bằng màn đang mở: lỗi thì giữ số cũ.
+    }
+  },
+  setUnread: (unread) => set({ unread }),
+  status: 'loading',
+  error: '',
+  mode: 'teacher',
+  load: async () => {
+    const headers = await authHeaders();
+    if (Object.keys(headers).length === 0) {
+      set({ me: null, status: 'anonymous', error: '' });
+      return null;
+    }
+    try {
+      const me = await api<MeResponse>('/me');
+      const saved = readMode();
+      const mode = saved && me.modes.includes(saved) ? saved : defaultMode(me);
+      set({ me, status: 'ready', error: '', mode });
+      void get().loadUnread();
+      return me;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        if (getDevAccountId()) setDevAccountId(null);
+        set({ me: null, status: 'anonymous', error: '' });
+        return null;
+      }
+      set({
+        status: get().me ? 'ready' : 'error',
+        error: e instanceof ApiError ? e.message : 'Không tải được tài khoản.',
+      });
+      return get().me;
+    }
+  },
+  setMode: (mode) => {
+    try {
+      localStorage.setItem(MODE_KEY, mode);
+    } catch {
+      // Không lưu được thì chỉ giữ trong phiên.
+    }
+    set({ mode });
+  },
+  setActiveOrg: async (orgId) => {
+    await api('/me/active-organization', {
+      method: 'PUT',
+      body: { organizationId: orgId },
+    });
+    await get().load();
+  },
+  signOut: async () => {
+    setDevAccountId(null);
+    await supabaseSignOut();
+    set({ me: null, status: 'anonymous', error: '', unread: 0 });
+  },
+}));
+
+let started = false;
+/** Gọi một lần khi app gắn vào trình duyệt: tải /me và theo dõi đăng nhập, đăng xuất của Supabase. */
+export function startSession() {
+  if (started) return;
+  started = true;
+  void useSession.getState().load();
+  getSupabase()?.auth.onAuthStateChange((event) => {
+    if (
+      event === 'SIGNED_IN' ||
+      event === 'SIGNED_OUT' ||
+      event === 'USER_UPDATED'
+    )
+      void useSession.getState().load();
+  });
+}
+
+/** Hồ sơ người đang đăng nhập, null khi chưa đăng nhập. */
+export const useMe = () => useSession((s) => s.me);
+
+export const hasRole = (me: MeResponse | null | undefined, role: OrgRole) =>
+  !!me && me.memberships.some((m) => m.role === role);
+
+/** Vai trò của tài khoản trong tổ chức đang làm việc. */
+export const activeRole = (me: MeResponse | null | undefined) =>
+  me?.memberships.find((m) => m.orgId === me.activeOrgId)?.role ?? null;
+
+export const activeOrg = (me: MeResponse | null | undefined) =>
+  me?.memberships.find((m) => m.orgId === me.activeOrgId) ?? null;
+
+/** Tài khoản quản trị tổ chức (RB-43): chỉ có giao diện Quản trị. */
+export const isAdminAccount = (me: MeResponse | null | undefined) =>
+  !!me && me.modes.length === 1 && me.modes[0] === 'admin';
+
+export const canTeachClasses = (me: MeResponse | null | undefined) =>
+  !!me && me.canTeachClasses;
+
+/** Giao diện mở ra sau khi đăng nhập. */
+export function defaultMode(me: MeResponse): Mode {
+  if (me.canTeachClasses && me.modes.includes('teacher')) return 'teacher';
+  if (me.modes.includes('admin') && !me.modes.includes('teacher'))
+    return 'admin';
+  if (hasRole(me, 'LEARNER') && me.modes.includes('learner')) return 'learner';
+  return me.modes[0] ?? 'teacher';
+}
+
+export const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(-2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('');

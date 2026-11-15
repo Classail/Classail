@@ -1,22 +1,48 @@
 'use client';
 
 import { useEffect } from 'react';
+import type { Mode } from '@aquora/contracts';
 import { Navigate, useLocation } from '@/lib/router';
 import {
   canTeachClasses,
   isAdminAccount,
-  modesFor,
   useMe,
-  useStore,
-} from '@/mock/store';
-import type { Mode } from '@/mock/types';
+  useSession,
+} from '@/lib/session';
 import { P } from '@/routes';
+import { ErrorState, SkelCards } from '@/ui';
+
+function SessionLoading() {
+  return (
+    <div
+      className="aq dots"
+      style={{ minHeight: '100vh', padding: 28 }}
+      aria-busy="true"
+    >
+      <SkelCards n={3} />
+    </div>
+  );
+}
 
 /** Cần đăng nhập: chưa đăng nhập thì sang C-04, sau đó quay về đúng đường dẫn (returnTo). */
 export function RequireAuth({ children }: { children: React.ReactNode }) {
-  const me = useMe();
+  const status = useSession((s) => s.status);
+  const error = useSession((s) => s.error);
+  const load = useSession((s) => s.load);
   const loc = useLocation();
-  if (!me) return <Navigate to={P.login(loc.pathname + loc.search)} replace />;
+  if (status === 'loading') return <SessionLoading />;
+  if (status === 'error')
+    return (
+      <div className="aq dots" style={{ minHeight: '100vh', padding: 28 }}>
+        <ErrorState
+          title="Không tải được tài khoản"
+          text={error}
+          onRetry={() => void load()}
+        />
+      </div>
+    );
+  if (status === 'anonymous')
+    return <Navigate to={P.login(loc.pathname + loc.search)} replace />;
   return <>{children}</>;
 }
 
@@ -33,9 +59,9 @@ export function RequireMode({
   children: React.ReactNode;
 }) {
   const me = useMe();
-  const current = useStore((s) => s.mode);
-  const setMode = useStore((s) => s.setMode);
-  const allowed = !!me && modesFor(me).includes(mode);
+  const current = useSession((s) => s.mode);
+  const setMode = useSession((s) => s.setMode);
+  const allowed = !!me && me.modes.includes(mode);
   useEffect(() => {
     if (allowed && current !== mode) setMode(mode);
   }, [allowed, current, mode, setMode]);
@@ -44,7 +70,7 @@ export function RequireMode({
   if (!allowed)
     return (
       <Navigate
-        to={me && isAdminAccount(me) ? P.forbiddenRole : P.forbiddenOrg}
+        to={isAdminAccount(me) ? P.forbiddenRole : P.forbiddenOrg}
         replace
       />
     );
@@ -58,17 +84,15 @@ export function RequireOrgTeacher({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-/** Chỉ chủ sở hữu mở trang soạn, xuất bản, tổ chức của một quiz (RB-19). */
+/**
+ * Trang soạn, xuất bản, tổ chức của một quiz. Quyền chủ sở hữu do API kiểm (RB-19): màn nhận lỗi
+ * NOT_OWNER hoặc QUIZ_NOT_FOUND thì tự sang trang Không có quyền, nên ở đây chỉ giữ chỗ.
+ */
 export function RequireQuizOwner({
-  quizId,
   children,
 }: {
   quizId: string;
   children: React.ReactNode;
 }) {
-  const me = useMe();
-  const quiz = useStore((s) => s.quizzes.find((q) => q.id === quizId));
-  if (quiz && quiz.ownerId !== me?.id)
-    return <Navigate to={`${P.forbidden}?type=generic`} replace />;
   return <>{children}</>;
 }

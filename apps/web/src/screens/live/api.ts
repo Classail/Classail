@@ -1,4 +1,4 @@
-import { getSupabase } from '@/lib/supabase';
+import { authHeaders } from '@/lib/api';
 import type {
   CreateLiveRequest,
   CreateLiveResponse,
@@ -36,16 +36,15 @@ async function request<T>(
   const headers = new Headers(init.headers);
   if (init.body) headers.set('Content-Type', 'application/json');
   if (credentials === 'host') {
-    const { data } = (await getSupabase()?.auth.getSession()) ?? {
-      data: { session: null },
-    };
-    if (!data.session)
+    // Cùng cách xác thực với lib/api.ts: Bearer Supabase, hoặc X-Dev-Account-Id ở chế độ dev.
+    const auth = await authHeaders();
+    if (Object.keys(auth).length === 0)
       throw new LiveApiError(
         401,
         'UNAUTHENTICATED',
         'Bạn cần đăng nhập để tiếp tục.',
       );
-    headers.set('Authorization', `Bearer ${data.session.access_token}`);
+    for (const [k, v] of Object.entries(auth)) headers.set(k, v);
   } else if (credentials) {
     headers.set('X-Participant-Token', credentials);
   }
