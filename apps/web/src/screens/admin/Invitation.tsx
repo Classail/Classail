@@ -1,7 +1,7 @@
 'use client';
 
-import { Navigate, useParams } from '@/lib/router';
-import { useNavigate } from '@/lib/router';
+import { useState } from 'react';
+import { Navigate, useNavigate, useParams } from '@/lib/router';
 import {
   Building2,
   CircleCheck,
@@ -10,37 +10,75 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { LearnerShell } from '../../shells';
+import type { InvitationView } from '@aquora/contracts';
+import { api, errorMessage, isApiError } from '@/lib/api';
+import { useApiQuery } from '@/lib/query';
+import { useSession } from '@/lib/session';
 import { Button, Card, ErrorState, Ic, Notice, Skel, toast } from '../../ui';
-import { useMockQuery } from '../../mock/demo';
-import { useMe, useStore } from '../../mock/store';
-import { ORG_ROLE_LABEL } from '../../mock/types';
 import { P } from '../../routes';
-import { fmtDate } from './hooks';
+import { fmtDate, ORG_ROLE_LABEL } from './hooks';
 
-/** I-01 Lời mời vào tổ chức (TH1): chờ, đã chấp nhận, hết hạn, đã từ chối. Chỉ người nhận xem được. */
+/** I-01 Lời mời vào tổ chức (TH1): chờ, đã chấp nhận, hết hạn, đã từ chối. Chỉ người nhận xem được (API kiểm). */
 export function InvitationPage() {
   const { memberId = '' } = useParams();
-  const me = useMe();
   const nav = useNavigate();
-  const member = useStore((s) => s.members.find((m) => m.id === memberId));
-  const org = useStore((s) => s.orgs.find((o) => o.id === member?.orgId));
-  const accept = useStore((s) => s.acceptInvite);
-  const decline = useStore((s) => s.declineInvite);
-  const q = useMockQuery(member);
+  const load = useSession((s) => s.load);
+  const q = useApiQuery(['invitation', memberId], () =>
+    api<InvitationView>(`/invitations/${encodeURIComponent(memberId)}`),
+  );
+  const [busy, setBusy] = useState(false);
 
-  if (!member || !org || !me || member.accountId !== me.id)
+  // Không phải người nhận, không có lời mời hoặc id sai: không tiết lộ lời mời, sang C-06.
+  if (
+    q.state === 'error' &&
+    isApiError(
+      q.error,
+      'NOT_OWNER',
+      'INVITATION_NOT_FOUND',
+      'VALIDATION_FAILED',
+    )
+  )
     return <Navigate to={P.forbidden} replace />;
 
+  const inv = q.data;
   const home = P.enter;
-  const expired = member.status === 'pending' && member.expiresAt < Date.now();
-  const state: 'pending' | 'accepted' | 'expired' | 'declined' = expired
-    ? 'expired'
-    : member.status === 'joined'
+  const state: 'pending' | 'accepted' | 'expired' | 'declined' = !inv
+    ? 'pending'
+    : inv.status === 'JOINED'
       ? 'accepted'
-      : member.status === 'declined'
+      : inv.status === 'DECLINED'
         ? 'declined'
-        : 'pending';
-  const roleLabel = ORG_ROLE_LABEL[member.role];
+        : inv.expired
+          ? 'expired'
+          : 'pending';
+  const roleLabel = inv ? ORG_ROLE_LABEL[inv.role] : '';
+
+  const answer = async (kind: 'accept' | 'decline') => {
+    if (!inv || busy) return;
+    setBusy(true);
+    try {
+      const next = await api<InvitationView>(
+        `/invitations/${encodeURIComponent(inv.memberId)}/${kind}`,
+        { method: 'POST' },
+      );
+      if (kind === 'accept') {
+        q.setData(next);
+        // Có tổ chức mới: tải lại /me để cập nhật vai trò và giao diện được dùng.
+        await load();
+        toast('Đã tham gia tổ chức');
+      } else {
+        toast('Đã từ chối lời mời', 'info');
+        nav(home);
+      }
+    } catch (err) {
+      toast(errorMessage(err, 'Chưa trả lời được lời mời.'), 'danger');
+      // Lời mời có thể đã hết hạn hoặc đã được trả lời ở nơi khác: tải lại để hiện đúng trạng thái.
+      if (isApiError(err, 'INVITATION_EXPIRED', 'INVITATION_ALREADY_ANSWERED'))
+        void q.reload();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   let body: React.ReactNode;
   let footer: React.ReactNode;
@@ -63,7 +101,7 @@ export function InvitationPage() {
     );
   } else if (q.state === 'error') {
     body = <ErrorState onRetry={q.retry} title="Chưa tải được lời mời" />;
-  } else {
+  } else if (inv) {
     body = (
       <>
         <Card
@@ -92,7 +130,7 @@ export function InvitationPage() {
             </span>
             <span>
               <span className="h3" style={{ display: 'block' }}>
-                {org.name}
+                {inv.orgName}
               </span>
               <span className="sm muted">Gói Enterprise</span>
             </span>
@@ -101,9 +139,9 @@ export function InvitationPage() {
             className="sm"
             style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
           >
-            <Row k="Người mời" v={member.invitedBy} />
+            <Row k="Người mời" v={inv.invitedBy} />
             <Row k="Vai trò" v={roleLabel} />
-            <Row k="Hạn chấp nhận" v={fmtDate(member.expiresAt)} num />
+            <Row k="Hạn chấp nhận" v={fmtDate(inv.expiresAt)} num />
           </div>
         </Card>
         {state === 'pending' && (
@@ -115,7 +153,7 @@ export function InvitationPage() {
         {state === 'accepted' && (
           <Notice
             tone="success"
-            title={`Đã tham gia ${org.name}`}
+            title={`Đã tham gia ${inv.orgName}`}
             icon={CircleCheck}
           >
             Vai trò: {roleLabel}. Quản trị viên có thể đổi vai trò của bạn sau.
@@ -127,8 +165,8 @@ export function InvitationPage() {
             title="Lời mời đã hết hạn"
             icon={TriangleAlert}
           >
-            Hạn chấp nhận là {fmtDate(member.expiresAt)}. Hỏi quản trị viên gửi
-            lại lời mời.
+            Hạn chấp nhận là {fmtDate(inv.expiresAt)}. Hỏi quản trị viên gửi lại
+            lời mời.
           </Notice>
         )}
         {state === 'declined' && (
@@ -144,23 +182,14 @@ export function InvitationPage() {
   if (q.state === 'ready' && state === 'pending') {
     footer = (
       <>
-        <Button
-          full
-          onClick={() => {
-            accept(member.id);
-            toast('Đã tham gia tổ chức');
-          }}
-        >
+        <Button full disabled={busy} onClick={() => void answer('accept')}>
           Chấp nhận
         </Button>
         <Button
           full
           variant="ghost"
-          onClick={() => {
-            decline(member.id);
-            toast('Đã từ chối lời mời', 'info');
-            nav(home);
-          }}
+          disabled={busy}
+          onClick={() => void answer('decline')}
         >
           Từ chối
         </Button>

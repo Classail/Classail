@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate } from '@/lib/router';
 import {
+  ChevronLeft,
+  ChevronRight,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -11,6 +13,16 @@ import {
   UserMinus,
   Users,
 } from 'lucide-react';
+import type {
+  MemberStatus,
+  MemberView,
+  OrganizationView,
+  OrgRole,
+  Paginated,
+  UpdateMemberRequest,
+} from '@aquora/contracts';
+import { api, errorMessage, isApiError, type QueryParams } from '@/lib/api';
+import { useApiQuery } from '@/lib/query';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -28,52 +40,117 @@ import {
   toast,
   type BadgeKind,
 } from '../../ui';
-import { useDemo, useMockQuery } from '../../mock/demo';
-import { useStore } from '../../mock/store';
-import {
-  ORG_ROLE_LABEL,
-  type MemberStatus,
-  type OrgMember,
-  type OrgRole,
-} from '../../mock/types';
 import { P } from '../../routes';
 import { InviteDialog } from './InviteDialog';
-import { fmtDate, useAdminOrg } from './hooks';
+import {
+  fmtDate,
+  ORG_ROLE_LABEL,
+  useAdminOrg,
+  useDebounced,
+  useOnline,
+} from './hooks';
 
 const STATUS_BADGE: Record<MemberStatus, BadgeKind> = {
-  joined: 'member-joined',
-  pending: 'member-pending',
-  inactive: 'member-inactive',
-  declined: 'member-declined',
+  JOINED: 'member-joined',
+  PENDING: 'member-pending',
+  INACTIVE: 'member-inactive',
+  DECLINED: 'member-declined',
 };
 /** RB-44: Quản trị là tài khoản riêng, không đổi qua lại với Giảng viên/Người học. */
 const roleChoices = (r: OrgRole): OrgRole[] =>
-  r === 'admin' ? ['admin'] : ['teacher', 'learner'];
+  r === 'ADMIN' ? ['ADMIN'] : ['TEACHER', 'LEARNER'];
 const ROLE_SUB: Record<OrgRole, string> = {
-  admin: 'Tài khoản quản trị riêng: chỉ mời và quản lý thành viên.',
-  teacher:
+  ADMIN: 'Tài khoản quản trị riêng: chỉ mời và quản lý thành viên.',
+  TEACHER:
     'Phân nhóm trong tổ chức; vẫn soạn quiz và tổ chức live như mọi tài khoản thường.',
-  learner: 'Phân nhóm trong tổ chức.',
+  LEARNER: 'Phân nhóm trong tổ chức.',
 };
 const HEADS = ['Tên', 'Email', 'Vai trò', 'Trạng thái', ''];
+const PAGE_SIZE = 20;
 
 type Filter = 'all' | OrgRole;
 type Menu = { id: string; x: number; y: number; up: boolean };
+type Summary = {
+  org: OrganizationView;
+  counts: Record<MemberStatus, number>;
+  /** Số quản trị viên đã tham gia, để khoá thao tác với quản trị viên cuối cùng (RB-44). */
+  joinedAdmins: number;
+};
 
 /** A-02 Thành viên tổ chức. Với `invite` mở thêm hộp thoại A-03 (Mời thành viên). */
 export function MembersPage({ invite = false }: { invite?: boolean }) {
-  const { org, orgMembers, isAdmin, noOrg, joinedAdmins } = useAdminOrg();
-  const changeRole = useStore((s) => s.changeMemberRole);
-  const removeMember = useStore((s) => s.removeMember);
-  const resend = useStore((s) => s.resendInvite);
-  const offline = useDemo((s) => s.offline);
-  const q = useMockQuery(orgMembers, { isEmpty: (d) => d.length === 0 });
+  const { org: membership, orgId, isAdmin, noOrg } = useAdminOrg();
+  const offline = !useOnline();
 
   const [search, setSearch] = useState('');
+  const q = useDebounced(search.trim(), 300);
   const [filter, setFilter] = useState<Filter>('all');
+  const [page, setPage] = useState(1);
   const [menu, setMenu] = useState<Menu | null>(null);
-  const [roleFor, setRoleFor] = useState<OrgMember | null>(null);
-  const [removeFor, setRemoveFor] = useState<OrgMember | null>(null);
+  const [roleFor, setRoleFor] = useState<MemberView | null>(null);
+  const [removeFor, setRemoveFor] = useState<MemberView | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const base = `/organizations/${orgId}`;
+  // Thông tin tổ chức và số lượng theo trạng thái (thẻ thống kê); không phụ thuộc bộ lọc.
+  const summary = useApiQuery<Summary>(
+    ['org-summary', orgId],
+    async () => {
+      const count = (query: QueryParams) =>
+        api<Paginated<MemberView>>(`${base}/members`, {
+          query: { ...query, pageSize: 1 },
+        }).then((p) => p.meta.total);
+      const [org, joined, pending, inactive, declined, joinedAdmins] =
+        await Promise.all([
+          api<OrganizationView>(base),
+          count({ status: 'JOINED' }),
+          count({ status: 'PENDING' }),
+          count({ status: 'INACTIVE' }),
+          count({ status: 'DECLINED' }),
+          count({ status: 'JOINED', role: 'ADMIN' }),
+        ]);
+      return {
+        org,
+        counts: {
+          JOINED: joined,
+          PENDING: pending,
+          INACTIVE: inactive,
+          DECLINED: declined,
+        },
+        joinedAdmins,
+      };
+    },
+    {
+      enabled: !!orgId,
+      isEmpty: (d) => Object.values(d.counts).every((n) => n === 0),
+    },
+  );
+  // Một trang thành viên theo vai trò và từ khoá; lọc, tìm, phân trang ở máy chủ.
+  const list = useApiQuery(
+    ['org-members', orgId, filter, q, page],
+    () =>
+      api<Paginated<MemberView>>(`${base}/members`, {
+        query: {
+          role: filter === 'all' ? undefined : filter,
+          q: q || undefined,
+          page,
+          pageSize: PAGE_SIZE,
+        },
+      }),
+    { enabled: !!orgId },
+  );
+  // Giữ trang cũ trong lúc tải trang mới (gõ tìm kiếm, đổi bộ lọc) để bảng không nháy.
+  const [stale, setStale] = useState<Paginated<MemberView>>();
+  useEffect(() => {
+    if (list.data) setStale(list.data);
+  }, [list.data]);
+  const pageData = list.data ?? stale;
+
+  // Loại người cuối cùng của trang: lùi về trang trước.
+  useEffect(() => {
+    if (list.data && list.data.data.length === 0 && page > 1)
+      setPage((p) => p - 1);
+  }, [list.data, page]);
 
   useEffect(() => {
     if (!menu) return;
@@ -91,32 +168,42 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
     };
   }, [menu]);
 
-  const counts = useMemo(() => {
-    const c = { joined: 0, pending: 0, inactive: 0, declined: 0 };
-    orgMembers.forEach((m) => c[m.status]++);
-    return c;
-  }, [orgMembers]);
-
-  const rows = useMemo(() => {
-    const t = search.trim().toLowerCase();
-    return orgMembers.filter(
-      (m) =>
-        (filter === 'all' || m.role === filter) &&
-        (!t ||
-          m.name.toLowerCase().includes(t) ||
-          m.email.toLowerCase().includes(t)),
-    );
-  }, [orgMembers, search, filter]);
-
   if (noOrg) return <Navigate to={P.orgCreate} replace />;
-  if (!isAdmin || !org) return <Navigate to={P.forbidden} replace />;
+  if (
+    !isAdmin ||
+    !orgId ||
+    isApiError(summary.error, 'ADMIN_ACCOUNT_ONLY', 'ORGANIZATION_NOT_FOUND')
+  )
+    return <Navigate to={P.forbidden} replace />;
 
-  const isLastAdmin = (m: OrgMember) =>
-    m.role === 'admin' && m.status === 'joined' && joinedAdmins.length <= 1;
-  const expired = (m: OrgMember) =>
-    m.status !== 'joined' &&
-    m.status !== 'declined' &&
-    m.expiresAt < Date.now();
+  const org = summary.data?.org;
+  const counts = summary.data?.counts ?? {
+    JOINED: 0,
+    PENDING: 0,
+    INACTIVE: 0,
+    DECLINED: 0,
+  };
+  const rows = pageData?.data ?? [];
+  const total = pageData?.meta.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const refresh = () => {
+    void list.reload();
+    void summary.reload();
+  };
+  const replaceRow = (updated: MemberView) => {
+    const cur = list.data;
+    if (cur)
+      list.setData({
+        ...cur,
+        data: cur.data.map((x) => (x.id === updated.id ? updated : x)),
+      });
+  };
+
+  const isLastAdmin = (m: MemberView) =>
+    m.role === 'ADMIN' &&
+    m.status === 'JOINED' &&
+    (summary.data?.joinedAdmins ?? 1) <= 1;
 
   const inviteBtn = (
     <Button icon={Plus} to={P.orgInvite} disabled={offline}>
@@ -124,38 +211,99 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
     </Button>
   );
 
-  const onRole = (m: OrgMember, role: OrgRole) => {
+  /** Đổi vai trò giữa Giảng viên và Người học (RB-44); trả true khi đã lưu. */
+  const saveRole = async (m: MemberView, role: OrgRole) => {
+    if (role === m.role || role === 'ADMIN' || busy) return false;
+    setBusy(true);
+    try {
+      const body: UpdateMemberRequest = { role };
+      const updated = await api<MemberView>(`${base}/members/${m.id}`, {
+        method: 'PATCH',
+        body,
+      });
+      replaceRow(updated);
+      if (filter !== 'all') void list.reload();
+      toast('Đã lưu vai trò');
+      return true;
+    } catch (e) {
+      toast(errorMessage(e, 'Chưa lưu được vai trò.'), 'danger');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onRole = (m: MemberView, role: OrgRole) => {
     if (role === m.role) return;
     if (isLastAdmin(m)) {
       toast('Tổ chức cần ít nhất một quản trị viên.', 'warning');
       return;
     }
-    changeRole(m.id, role);
-    toast('Đã lưu vai trò');
+    void saveRole(m, role);
   };
 
-  const openMenu = (e: React.MouseEvent<HTMLElement>, m: OrgMember) => {
+  /** Gửi lại lời mời đang chờ hoặc mời lại người đã từ chối (RB-32). */
+  const resend = async (m: MemberView) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const updated = await api<MemberView>(
+        `${base}/members/${m.id}/resend-invitation`,
+        { method: 'POST' },
+      );
+      replaceRow(updated);
+      void summary.reload();
+      toast(m.status === 'DECLINED' ? 'Đã mời lại' : 'Đã gửi lại lời mời');
+    } catch (e) {
+      toast(errorMessage(e, 'Chưa gửi lại được lời mời.'), 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Loại khỏi tổ chức (RB-34): chỉ gỡ vai trò, không xoá dữ liệu của họ. */
+  const remove = async (m: MemberView) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api<void>(`${base}/members/${m.id}`, { method: 'DELETE' });
+      toast(`Đã loại ${m.name} khỏi tổ chức`);
+      setRemoveFor(null);
+      refresh();
+    } catch (e) {
+      toast(errorMessage(e, 'Chưa loại được thành viên.'), 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openMenu = (e: React.MouseEvent<HTMLElement>, m: MemberView) => {
     if (menu?.id === m.id) return setMenu(null);
     const r = e.currentTarget.getBoundingClientRect();
     const up = window.innerHeight - r.bottom < 170;
     setMenu({ id: m.id, x: r.right, y: up ? r.top : r.bottom, up });
   };
 
-  const menuMember = menu
-    ? orgMembers.find((m) => m.id === menu.id)
-    : undefined;
+  const menuMember = menu ? rows.find((m) => m.id === menu.id) : undefined;
 
   let body: React.ReactNode;
-  if (q.state === 'loading') body = <SkelTable heads={HEADS} rows={4} />;
-  else if (q.state === 'error')
+  if (summary.state === 'error' || (list.state === 'error' && !pageData))
     body = (
       <ErrorState
         title="Không tải được danh sách thành viên"
-        text="Máy chủ không phản hồi. Dữ liệu của bạn không bị mất; kiểm tra mạng rồi bấm Thử lại."
-        onRetry={q.retry}
+        text={
+          (summary.error ?? list.error)?.message ??
+          'Máy chủ không phản hồi. Dữ liệu của bạn không bị mất; kiểm tra mạng rồi bấm Thử lại.'
+        }
+        onRetry={() => {
+          summary.retry();
+          list.retry();
+        }}
       />
     );
-  else if (q.state === 'empty')
+  else if (summary.state === 'loading' || !pageData)
+    body = <SkelTable heads={HEADS} rows={4} />;
+  else if (summary.state === 'empty')
     body = (
       <Card>
         <EmptyState
@@ -174,20 +322,20 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
     body = (
       <>
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-          <Stat label="Thành viên" value={counts.joined} sub="đã tham gia" />
+          <Stat label="Thành viên" value={counts.JOINED} sub="đã tham gia" />
           <Stat
             label="Chờ chấp nhận"
-            value={counts.pending}
+            value={counts.PENDING}
             sub="đã có tài khoản (TH1)"
             color="var(--info)"
           />
           <Stat
             label="Chưa kích hoạt"
-            value={counts.inactive}
+            value={counts.INACTIVE}
             sub="tài khoản do tổ chức tạo (TH2)"
             color="var(--warning)"
           />
-          <Stat label="Đã từ chối" value={counts.declined} />
+          <Stat label="Đã từ chối" value={counts.DECLINED} />
         </div>
         <div
           style={{
@@ -218,7 +366,10 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
               type="text"
               placeholder="Tìm theo tên hoặc email"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               style={{ paddingLeft: 38 }}
             />
           </label>
@@ -227,27 +378,18 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
             role="group"
             aria-label="Lọc theo vai trò"
           >
-            <Chip active={filter === 'all'} onClick={() => setFilter('all')}>
-              Tất cả
-            </Chip>
-            <Chip
-              active={filter === 'teacher'}
-              onClick={() => setFilter('teacher')}
-            >
-              Giảng viên
-            </Chip>
-            <Chip
-              active={filter === 'learner'}
-              onClick={() => setFilter('learner')}
-            >
-              Người học
-            </Chip>
-            <Chip
-              active={filter === 'admin'}
-              onClick={() => setFilter('admin')}
-            >
-              Quản trị
-            </Chip>
+            {(['all', 'TEACHER', 'LEARNER', 'ADMIN'] as Filter[]).map((f) => (
+              <Chip
+                key={f}
+                active={filter === f}
+                onClick={() => {
+                  setFilter(f);
+                  setPage(1);
+                }}
+              >
+                {f === 'all' ? 'Tất cả' : ORG_ROLE_LABEL[f]}
+              </Chip>
+            ))}
           </div>
         </div>
         <Card style={{ overflow: 'hidden' }}>
@@ -269,9 +411,9 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                       className="input"
                       aria-label={`Vai trò của ${m.name}`}
                       value={m.role}
-                      disabled={offline || m.role === 'admin'}
+                      disabled={offline || busy || m.role === 'ADMIN'}
                       title={
-                        m.role === 'admin'
+                        m.role === 'ADMIN'
                           ? 'Quản trị là tài khoản riêng, không đổi vai trò.'
                           : undefined
                       }
@@ -292,7 +434,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                   </td>
                   <td>
                     <StatusBadge kind={STATUS_BADGE[m.status]} />
-                    {expired(m) && (
+                    {m.expired && (
                       <span
                         className="cap"
                         style={{
@@ -314,30 +456,24 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                         alignItems: 'center',
                       }}
                     >
-                      {(m.status === 'pending' || m.status === 'inactive') && (
+                      {(m.status === 'PENDING' || m.status === 'INACTIVE') && (
                         <Button
                           size="sm"
                           variant="ghost"
                           icon={Send}
-                          disabled={offline}
-                          onClick={() => {
-                            resend(m.id);
-                            toast('Đã gửi lại lời mời');
-                          }}
+                          disabled={offline || busy}
+                          onClick={() => void resend(m)}
                         >
                           Gửi lại
                         </Button>
                       )}
-                      {m.status === 'declined' && (
+                      {m.status === 'DECLINED' && (
                         <Button
                           size="sm"
                           variant="ghost"
                           icon={Send}
-                          disabled={offline}
-                          onClick={() => {
-                            resend(m.id);
-                            toast('Đã mời lại');
-                          }}
+                          disabled={offline || busy}
+                          onClick={() => void resend(m)}
                         >
                           Mời lại
                         </Button>
@@ -372,6 +508,41 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
             </tbody>
           </table>
         </Card>
+        {total > PAGE_SIZE && (
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <span className="sm muted num">
+              Trang {page}/{pages} · {total} thành viên
+            </span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={ChevronLeft}
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Trang trước
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={ChevronRight}
+                disabled={page >= pages}
+                onClick={() => setPage((p) => Math.min(pages, p + 1))}
+              >
+                Trang sau
+              </Button>
+            </div>
+          </div>
+        )}
         <p className="sm muted">
           Vai trò chỉ dùng để phân nhóm trong tổ chức. Mọi tài khoản, trong hay
           ngoài tổ chức, đều soạn quiz, tổ chức live, giao bài và làm bài.
@@ -384,7 +555,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
       role="admin"
       active="Thành viên"
       title="Thành viên"
-      sub={`${org.name} · Enterprise${org.domain ? ` · ${org.domain}` : ''}`}
+      sub={`${org?.name ?? membership?.orgName ?? ''} · Enterprise${org?.domain ? ` · ${org.domain}` : ''}`}
       actions={inviteBtn}
       banner={
         offline ? (
@@ -418,14 +589,14 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
             type="button"
             role="menuitem"
             className="navitem"
-            disabled={offline || menuMember.role === 'admin'}
+            disabled={offline || busy || menuMember.role === 'ADMIN'}
             style={{
               width: '100%',
               background: 'transparent',
               cursor: 'pointer',
             }}
             title={
-              menuMember.role === 'admin'
+              menuMember.role === 'ADMIN'
                 ? 'Quản trị là tài khoản riêng, không đổi vai trò.'
                 : undefined
             }
@@ -441,7 +612,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
             type="button"
             role="menuitem"
             className="navitem"
-            disabled={offline || isLastAdmin(menuMember)}
+            disabled={offline || busy || isLastAdmin(menuMember)}
             title={
               isLastAdmin(menuMember)
                 ? 'Tổ chức cần ít nhất một quản trị viên.'
@@ -476,10 +647,9 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
           member={roleFor}
           lastAdmin={isLastAdmin(roleFor)}
           onClose={() => setRoleFor(null)}
-          onSave={(role) => {
-            changeRole(roleFor.id, role);
-            toast('Đã lưu vai trò');
-            setRoleFor(null);
+          saving={busy}
+          onSave={async (role) => {
+            if (await saveRole(roleFor, role)) setRoleFor(null);
           }}
         />
       )}
@@ -494,11 +664,8 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
               </Button>
               <Button
                 variant="danger"
-                onClick={() => {
-                  removeMember(removeFor.id);
-                  toast(`Đã loại ${removeFor.name} khỏi tổ chức`);
-                  setRemoveFor(null);
-                }}
+                disabled={busy || offline}
+                onClick={() => void remove(removeFor)}
               >
                 Loại khỏi tổ chức
               </Button>
@@ -509,7 +676,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
           tổ chức. Bạn ấy có thể được mời lại sau.
         </Dialog>
       )}
-      {invite && <InviteDialog />}
+      {invite && <InviteDialog orgId={orgId} onSent={refresh} />}
     </TeacherShell>
   );
 }
@@ -517,16 +684,18 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
 function RoleDialog({
   member,
   lastAdmin,
+  saving,
   onClose,
   onSave,
 }: {
-  member: OrgMember;
+  member: MemberView;
   lastAdmin: boolean;
+  saving: boolean;
   onClose: () => void;
   onSave: (r: OrgRole) => void;
 }) {
   const [role, setRole] = useState<OrgRole>(member.role);
-  const blocked = lastAdmin && role !== 'admin';
+  const blocked = lastAdmin && role !== 'ADMIN';
   return (
     <Dialog
       title={`Đổi vai trò của ${member.name}`}
@@ -537,7 +706,7 @@ function RoleDialog({
             Huỷ
           </Button>
           <Button
-            disabled={blocked || role === member.role}
+            disabled={blocked || saving || role === member.role}
             onClick={() => onSave(role)}
           >
             Lưu vai trò
