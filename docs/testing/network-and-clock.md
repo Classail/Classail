@@ -2,7 +2,7 @@
 
 Biên bản thủ công cho SCRUM-55 (NFR-04, NFR-09, AC-09, AC-13). Phần máy chủ (chặn đúng hạn, gửi lặp, kết nối lại không tạo người trùng) đã có kiểm tra tự động trong `apps/api-e2e/src/live/timer-reconnect.spec.ts` ([e2e.md](e2e.md)). Tài liệu này phủ phần cần trình duyệt thật: mất mạng, refresh, đổi giờ máy.
 
-Chạy khi frontend đã gọi API thật (hiện `apps/web` còn dùng dữ liệu mẫu), trên staging hoặc trên máy với `nx serve api` và `nx dev @aquora/web`.
+Các màn live (vào phòng, phòng chờ, câu hỏi, kết thúc) đã gọi API thật. Chạy trên staging với thiết bị thật, hoặc trên máy với `nx serve api` và `nx dev @aquora/web` (mục 4). Kết quả các lần chạy ở mục 5.
 
 ## 1. Chuẩn bị
 
@@ -46,3 +46,48 @@ Mỗi lần chạy chép bảng sau vào một comment trên SCRUM-55 (hoặc t�
 | Lỗi đã ghi              | mã Bug Jira (nhãn `live`)                             |
 
 Kịch bản không đạt thì ghi Bug theo `docs/bug-workflow.md`, kèm bước tái hiện từ bảng trên.
+
+## 4. Chạy trên một máy, không có điện thoại
+
+Dùng khi chưa có staging hay thiết bị thật. Cách này kiểm được logic đồng bộ của máy khách và máy chủ, nhưng không thay được lần chạy trên thiết bị thật (mục 5 ghi rõ giới hạn).
+
+1. **Database tạm:** Postgres Docker như [e2e.md](e2e.md) mục 2, một database riêng (ví dụ `aquora_nc`), chạy `api:db-migrate` và `api:db-seed`. Không dùng Supabase dev dùng chung.
+2. **API:** `pnpm nx build api`, rồi chạy `apps/api/dist/main.js` với `DATABASE_URL`, `DIRECT_URL` trỏ vào database tạm, `AUTH_DEV_BYPASS=true`, `WEB_ORIGIN=http://localhost:3000,http://127.0.0.1:3000`.
+3. **Web:** `NEXT_PUBLIC_API_URL=http://localhost:3333/api/v1 NEXT_PUBLIC_USE_MOCK=false pnpm nx dev @aquora/web`.
+4. **Giáo viên:** gọi API bằng header `X-Dev-Account-Id` của tài khoản seed Hà (`apps/api/http/live.http`): tạo phiên `OPEN` với quiz "Ôn tập C++ cơ bản", bắt đầu, chuyển câu, kết thúc.
+5. **Hai người tham gia:** một tab mở `http://localhost:3000/join?pin=…`, một tab mở `http://127.0.0.1:3000/join?pin=…`. Hai origin khác nhau nên token người tham gia (lưu trong `localStorage`) không dùng chung.
+6. **Mô phỏng trong console của tab:**
+   - **Mất mạng:** bọc `window.fetch` để ném lỗi khi bật cờ, ví dụ `window.fetch = (...a) => window.__offline ? Promise.reject(new TypeError('offline')) : origFetch(...a)`, rồi đặt `window.__offline = true` hoặc `false`. Màn live lấy dữ liệu qua REST (Socket.IO chỉ báo hiệu, ADR-0003), nên chặn `fetch` tương đương mất mạng với màn hình.
+   - **Mạng chậm:** chèn `await new Promise(r => setTimeout(r, 2500))` trước các request tới `/answers/`.
+   - **Lệch giờ:** thay `window.Date` bằng lớp con có `now()` cộng hoặc trừ 5 phút. Cách này đổi giờ mà trang nhìn thấy, không đổi giờ hệ điều hành.
+
+## 5. Kết quả
+
+### Lần 1: 13/11/2026, trên máy
+
+| Mục                   | Ghi                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Người chạy            | Claude Code, theo yêu cầu của NamDinh                                                                               |
+| Môi trường, mã commit | Máy macOS, API và web cùng commit `81799bb` (`main`), Postgres 17 Docker, seed HCMUS                                |
+| Thiết bị, trình duyệt | Trình duyệt Chromium tích hợp trong ứng dụng Claude, hai tab hai origin; giáo viên thao tác qua API                 |
+| Cách mô phỏng         | Mục 4: chặn `fetch` để mất mạng, trì hoãn request trả lời để mạng chậm, ghi đè `Date` để lệch giờ                   |
+| Phiên                 | Phiên 1: 4 câu, 30 giây mỗi câu. Phiên 2: 4 câu, 60 giây mỗi câu (đủ thời gian cho các kịch bản cần nhiều thao tác) |
+
+| Mã    | Kết quả   | Ghi nhận                                                                                                                                                                                                                                                                                      |
+| ----- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NC-01 | Đạt       | Trả lời khi còn 5 giây: được ghi nhận, giáo viên thấy 1/2 đã trả lời                                                                                                                                                                                                                          |
+| NC-02 | Đạt       | Hết giờ: giao diện hiện "Hết giờ, đã khóa nhận đáp án", 4 nút bị khoá; gửi thẳng lên API bằng token người tham gia vẫn bị chặn `409 ANSWER_LOCKED`                                                                                                                                            |
+| NC-03 | Đạt       | Lùi giờ 5 phút: đồng hồ hiện "Còn 24 giây" khi máy chủ còn 23,8 giây; sau hạn bị chặn như NC-02 (máy chủ không dùng giờ máy khách)                                                                                                                                                            |
+| NC-04 | Đạt       | Tiến giờ 5 phút: đồng hồ hiện "Còn 53 giây" sau 8 giây của câu 60 giây, không báo hết giờ; trả lời được                                                                                                                                                                                       |
+| NC-05 | Đạt       | Mất mạng 30 giây từ lúc còn 21 giây: đồng hồ trên máy tự về 0 và khoá câu; có mạng lại thì 1,5 giây sau đúng trạng thái; gửi bù đáp án bị `409`                                                                                                                                               |
+| NC-06 | Đạt       | Mất mạng 30 giây, giáo viên chuyển câu ở giây thứ 2: có mạng lại thì 0,25 giây sau thấy câu 2, đồng hồ còn 3 giây (tính từ lúc chuyển, không đặt lại 30 giây)                                                                                                                                 |
+| NC-07 | Đạt       | Refresh khi còn 15 giây: vẫn là người cũ (token giữ nguyên), đồng hồ khớp máy chủ (8 giây so với 7,75 giây), giáo viên vẫn thấy 2 người                                                                                                                                                       |
+| NC-08 | Đạt       | Mạng chậm 2,5 giây, bấm cùng đáp án 5 lần trong 0,5 giây: chỉ 1 request được gửi, database có 1 câu trả lời, 100 điểm                                                                                                                                                                         |
+| NC-09 | Đạt       | Hai lệnh "Câu tiếp" cùng `fromIndex` gửi cùng lúc: chỉ chuyển một câu (câu 3 sang câu 4). Màn giáo viên còn khoá nút khi đang gửi (`busyRef` ở `RealHostLive.tsx`)                                                                                                                            |
+| NC-10 | Đạt       | Người tham gia bấm đáp án (request chậm 4 giây), giáo viên chuyển câu ngay: đáp án tới sau bị `409`, database không lưu, người tham gia sang câu 2                                                                                                                                            |
+| NC-11 | Không đạt | Mất mạng, giáo viên kết thúc phiên: có mạng lại thì 1,8 giây sau thấy "Phiên đã kết thúc · Cảm ơn Minh A đã tham gia.", nhưng **không thấy kết quả của mình**. API bảng xếp hạng cho khách (`GET /live-sessions/{id}/leaderboard`) trả đúng hạng và điểm; màn `RealRoom.tsx` chưa gọi API này |
+| NC-12 | Đạt       | Mất mạng 2 phút qua lúc chuyển câu và kết thúc phiên: có mạng lại vẫn là người cũ, không cần nhập lại PIN, giáo viên không thấy người trùng                                                                                                                                                   |
+
+**Đánh giá:** đồng bộ lại chậm nhất 1,8 giây (NFR-04 yêu cầu ≤ 15 giây); không tạo người hay lượt trùng, không đặt lại đồng hồ; máy chủ chặn đúng hạn bất kể giờ máy khách (NFR-09). Còn NC-11: màn kết thúc của người tham gia chưa hiện kết quả.
+
+**Giới hạn của lần này:** mất mạng và lệch giờ là mô phỏng trong trang, không tắt mạng thật hay đổi giờ hệ điều hành; chưa chạy trên điện thoại; màn giáo viên không được mở (giáo viên thao tác qua API). Cần chạy lại trên staging với một máy tính và một điện thoại thật trước pilot (runbook mục 6).
