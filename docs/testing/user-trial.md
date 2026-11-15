@@ -10,6 +10,8 @@ Kịch bản và phiếu ghi cho buổi thử khả năng dùng (BRD v0.5: OBJ-0
 
 Không đủ người thử, hoặc ứng dụng chưa chạy được luồng cần đo, thì ghi **"chưa đánh giá"**, không suy ra số liệu (BRD mục 12.1).
 
+**Trạng thái ngày 13/11/2026 (hết Sprint 0): chưa đánh giá.** Chưa đạt điều kiện đầu tiên ở mục 1: trên frontend, chỉ đăng nhập và các màn live gọi API thật; lớp, soạn quiz, bài tự làm và báo cáo vẫn chạy dữ liệu mẫu, nên G1, G2, G4 và H2 chưa đo được trên ứng dụng thật. Chủ dự án quyết định dời buổi thử sang khi frontend nối API đủ hai chế độ. KPI-04, KPI-05, KPI-06 ở mục 6 giữ "chưa đánh giá" tới lần thử đó.
+
 ## 1. Điều kiện trước buổi thử
 
 - [ ] Ứng dụng chạy cả hai chế độ với API thật (KPI-01 đạt), trên staging hoặc một máy dùng chung mạng với người thử.
