@@ -14,6 +14,7 @@ import type {
   Paginated,
   UpdateParticipantRequest,
   LiveAnswerResponse,
+  LeaderboardView,
 } from '@aquora/contracts';
 
 const apiUrl =
@@ -152,6 +153,9 @@ export const liveApi = {
       { method: 'PUT', body: JSON.stringify({ choice }) },
       token,
     ),
+  /** Bảng xếp hạng cuối phiên của người chơi: top 10 và dòng của mình (G-05, RB-28, RB-29). */
+  leaderboard: (id: string, token: string) =>
+    request<LeaderboardView>(`/live-sessions/${id}/leaderboard`, {}, token),
 };
 
 const tokenKey = (id: string) => `aq-live-token-${id}`;
