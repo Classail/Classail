@@ -13,6 +13,8 @@ Dành cho người trực staging và pilot. Người trực mặc định là c
 
 Pilot dùng lại hạ tầng staging (đồ án không có môi trường production riêng). Trước pilot phải làm đủ danh sách ở mục 6.
 
+Staging chưa dựng: SCRUM-17 dời sang Sprint 1 (16/11–29/11/2026). Các mục nói tới Render, Vercel, `deploy-staging` và `docs/staging.md` áp dụng từ lúc đó; trước đó mọi buổi thử chạy trên máy (mục 2 bước 1–2).
+
 ## 2. Dựng một môi trường mới
 
 Thành viên mới dựng được môi trường chỉ từ tài liệu (NFR-08):
@@ -87,7 +89,7 @@ NFR-07 yêu cầu ghi được chủ thể, hoạt động và thời điểm c�
 
 **Còn thiếu:** không ghi được ai đổi vai trò hay loại thành viên, ai đổi mã lớp, ai loại người tham gia live, và lịch sử thay đổi (database chỉ giữ trạng thái cuối).
 
-**Đề xuất** (cần chủ dự án quyết định vì phải thêm tệp ở `apps/api/src`): một listener ghi một dòng log JSON cho mỗi thao tác trong danh sách dưới, gồm `actorId`, `action`, `targetId`, `orgId`, `at`; không ghi email, tên, đáp án hay token. Log đọc ở Render, chỉ người trực xem được. Nếu cần giữ lâu hơn thời hạn log của Render thì ghi vào bảng `audit_logs` (cần migration mới).
+**Đề xuất** (cần chủ dự án quyết định vì phải thêm tệp ở `apps/api/src`; ngày 13/11/2026 chủ dự án quyết định để sprint sau, làm trước pilot): một listener ghi một dòng log JSON cho mỗi thao tác trong danh sách dưới, gồm `actorId`, `action`, `targetId`, `orgId`, `at`; không ghi email, tên, đáp án hay token. Log đọc ở Render, chỉ người trực xem được. Nếu cần giữ lâu hơn thời hạn log của Render thì ghi vào bảng `audit_logs` (cần migration mới).
 
 | Nhóm     | Thao tác cần ghi                                                                            |
 | -------- | ------------------------------------------------------------------------------------------- |
