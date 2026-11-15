@@ -10,56 +10,28 @@ Tệp này đăng công khai trên site tài liệu: không ghi secret, mật kh
 - Đồ án capstone. **MVP hoàn thiện trong 09/11 đến 13/11/2026** (Sprint 0 trên Jira, dự án `SCRUM`).
 - Nguồn sự thật, theo thứ tự ưu tiên khi mâu thuẫn: BRD v0.6 (`docs/brd/IAP_BRD_MVP_v0.6.md`, mã BR, RB, AC, NFR) → các ADR trong `docs/adr` → `DESIGN.md` → code.
 
-## 2. Hiện trạng (08/11/2026)
+## 2. Hiện trạng (13/11/2026, hết Sprint 0)
 
 Cập nhật bảng này khi xong một mốc.
 
-| Phần                         | Trạng thái                                                                                                                                                                                                                                |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend `apps/web`          | Đủ màn hình dựng từ canvas Design v2, chạy bằng dữ liệu mẫu (`src/mock`, lưu ở localStorage). **Chưa gọi API, chưa nối Supabase Auth.** Do chủ dự án làm.                                                                                 |
-| Backend `apps/api`           | Khung đủ 10 mô-đun, 79 endpoint đã khai báo trên Swagger. `health` xong; `quizzes.list` và `quizzes.get` làm trọn để làm mẫu. Các route còn lại trả `501 NOT_IMPLEMENTED` kèm mã task, thân hàm đánh dấu `TODO(SCRUM-xx)`.                |
-| Hợp đồng `@aquora/contracts` | Đủ kiểu request/response cho 79 endpoint, mã lỗi, trạng thái nghiệp vụ, hằng số Socket.IO (`LIVE_SOCKET`).                                                                                                                                |
-| Database                     | Supabase dev **dùng chung cả nhóm**: đã áp mọi migration, đã seed dữ liệu mẫu HCMUS (tài khoản, tổ chức, 6 quiz, lớp CSC10004 · Nhóm 2).                                                                                                  |
-| Realtime cho live            | Đã chốt (ADR-0003): Socket.IO trong NestJS chỉ báo hiệu `live.changed`, máy khách gọi lại REST. Gateway phía backend đã có (`live.gateway.ts`, SCRUM-99); frontend chưa nối.                                                              |
-| Gọi thử API                  | Request mẫu cho đủ 79 endpoint ở `apps/api/http/*.http` (extension REST Client).                                                                                                                                                          |
-| CI và quy trình              | CI chạy format, kiểm tra cấu trúc backend, `nx affected -t lint test build typecheck e2e`. `main` chỉ nhận PR qua squash, CI xanh. Khi PR merge, task có key trong tiêu đề PR được chuyển sang Testing; CI `main` đỏ thì Jira tự tạo Bug. |
-| Site tài liệu                | https://namdin05.github.io/Aquora/, build từ `docs/` mỗi khi `main` đổi (ADR-0004).                                                                                                                                                       |
+| Phần                         | Trạng thái                                                                                                                                                                                                                                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend `apps/api`           | Đủ 10 mô-đun, mọi endpoint đã cài, không còn thân hàm `TODO(SCRUM-xx)`. Chấm điểm dùng chung một mô-đun cho live và bài tự làm.                                                                                                                                                                             |
+| Frontend `apps/web`          | Đăng ký, đăng nhập (Supabase Auth) và các màn live (vào phòng, phòng chờ, câu hỏi, màn giáo viên) đã gọi API thật; màn live hỏi lại REST mỗi 2 giây, chưa nối Socket.IO. Lớp, soạn quiz, bài tự làm, báo cáo, tổ chức vẫn chạy dữ liệu mẫu (`src/mock`, bật bằng `NEXT_PUBLIC_USE_MOCK`). Do chủ dự án làm. |
+| Hợp đồng `@aquora/contracts` | Đủ kiểu request/response cho mọi endpoint, mã lỗi, trạng thái nghiệp vụ, hằng số Socket.IO (`LIVE_SOCKET`).                                                                                                                                                                                                 |
+| Database                     | Supabase dev **dùng chung cả nhóm**: đã áp mọi migration, đã seed dữ liệu mẫu HCMUS (tài khoản, tổ chức, 6 quiz, lớp CSC10004 · Nhóm 2).                                                                                                                                                                    |
+| Realtime cho live            | Đã chốt (ADR-0003): Socket.IO trong NestJS chỉ báo hiệu `live.changed`, máy khách gọi lại REST. Gateway phía backend đã có (`live.gateway.ts`).                                                                                                                                                             |
+| Kiểm thử                     | Unit test cho mọi service; e2e chạy trong CI với `E2E_STRICT=true` (`docs/testing/e2e.md`). Kiểm thử mất mạng, lệch đồng hồ lần 1 trên máy: `docs/testing/network-and-clock.md` mục 5.                                                                                                                      |
+| Gọi thử API                  | Request mẫu cho mọi endpoint ở `apps/api/http/*.http` (extension REST Client).                                                                                                                                                                                                                              |
+| CI và quy trình              | CI chạy format, kiểm tra cấu trúc backend, `nx affected -t lint test build typecheck e2e`. `main` chỉ nhận PR qua squash, CI xanh, không cần cập nhật nhánh theo `main`. Khi PR merge, task có key trong tiêu đề PR được chuyển sang Testing; CI `main` đỏ thì Jira tự tạo Bug.                             |
+| Site tài liệu                | https://namdin05.github.io/Aquora/, build từ `docs/` mỗi khi `main` đổi (ADR-0004); bản đọc trên Confluence (`docs/confluence.md`).                                                                                                                                                                         |
 
-Việc backend còn lại, theo task Jira (người nhận xem trên Jira):
+Việc còn lại sau Sprint 0 (xem Jira để biết người nhận và sprint):
 
-| Task     | Mô-đun                      | Số chỗ `TODO` |
-| -------- | --------------------------- | ------------- |
-| SCRUM-90 | `accounts`, `notifications` | 18            |
-| SCRUM-91 | `quizzes`, `public-quizzes` | 27            |
-| SCRUM-92 | `classes`                   | 24            |
-| SCRUM-93 | `assignments`               | 35            |
-| SCRUM-94 | `live` (REST)               | 51            |
-| SCRUM-95 | `reports`                   | 26            |
-| SCRUM-96 | `organizations`             | 39            |
-
-Đếm lại bằng `grep -rhoE "TODO\(SCRUM-[0-9]+\)" apps/api/src | sort | uniq -c`.
-
-### Các task backend có phải đợi nhau không
-
-Viết code và unit test thì không phải đợi ai:
-
-- Không mô-đun nào import mô-đun khác; mỗi mô-đun đọc database qua repository của mình.
-- Phần dùng chung đã làm xong và cố định: schema Prisma, `@aquora/contracts`, guard JWT (`apps/api/src/common/auth`), định dạng lỗi, phân trang, gửi mail, đồng hồ.
-- Unit test thay repository bằng đối tượng giả (`jest.fn`), không cần database. Mẫu: `quizzes.service.spec.ts`.
-- Mỗi task nằm trong thư mục mô-đun riêng nên không sửa trùng tệp của nhau.
-
-Chỉ phải đợi khi thử trọn luồng với dữ liệu thật:
-
-| Task                       | Đợi                                                                                                       | Trong lúc chờ                                                                            |
-| -------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| SCRUM-95 `reports`         | Lượt làm bài của SCRUM-93 và phiên live của SCRUM-94 (seed chưa có hai loại dữ liệu này)                  | Unit test bằng dữ liệu giả                                                               |
-| SCRUM-90 `notifications`   | Sự kiện `EVENTS.assignmentClosed` (SCRUM-93) và `EVENTS.invitationCreated` (SCRUM-96)                     | Gọi thẳng hàm `@OnEvent` trong test, dữ liệu theo kiểu ở `apps/api/src/common/events.ts` |
-| SCRUM-99 gateway Socket.IO | SCRUM-94 điền `findParticipantByTokenHash`, `assertParticipantOf`, `assertNotKicked` và gọi `emitChanged` | Gateway đã xong bắt tay, gán phòng, phát tín hiệu; test chạy với repository giả          |
-| Nối frontend với API thật  | Mô-đun tương ứng làm xong                                                                                 | Nối dần theo mô-đun xong trước                                                           |
-
-Các task còn lại thử thật được ngay: seed đã có tài khoản, tổ chức, lớp CSC10004 · Nhóm 2 và 6 quiz đã xuất bản.
-
-Cần thống nhất trước: cách chấm điểm có ở hai nơi, `scoreAnswers` trong `assignments.mapper.ts` (SCRUM-93) và `defaultScorer` trong `reports.service.ts` (SCRUM-95). Cả hai làm theo `apps/web/src/mock/scoring.ts` (RB-17, RB-18) và dùng chung ví dụ AC-07 trong test (5 câu: 3 đúng, 1 sai, 1 trống → 300 điểm, độ chính xác 60), để điểm ở màn làm bài khớp với báo cáo.
+- Nối các màn frontend còn chạy dữ liệu mẫu với API.
+- Staging và deploy tự động, đo tải, sao lưu và thử khôi phục: làm khi dựng staging.
+- Buổi thử với giáo viên và người học (`docs/testing/user-trial.md`): chờ frontend nối API đủ hai chế độ.
+- Trước pilot: duyệt chính sách dữ liệu (`docs/operations/data-policy.md`), nhật ký thao tác quan trọng (`docs/operations/runbook.md` mục 7), chạy lại kiểm thử mất mạng trên thiết bị thật.
 
 ## 3. Cài đặt lần đầu
 
@@ -86,7 +58,8 @@ Cần thống nhất trước: cách chấm điểm có ở hai nơi, `scoreAnsw
    - `SUPABASE_URL` lấy theo `supabaseUrl` trong `.vscode/settings.json`; `SUPABASE_JWKS_URL` là `SUPABASE_URL` thêm `/auth/v1/.well-known/jwks.json`.
    - `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_SECRET_KEY`: xin chủ dự án qua trình quản lý mật khẩu của nhóm, không gửi qua chat công khai.
    - Không cần chạy migrate hay seed: database dùng chung đã có schema và dữ liệu mẫu.
-   - Frontend chạy bằng dữ liệu mẫu nên chưa cần `apps/web/.env.local`.
+   - Frontend: `cp apps/web/.env.example apps/web/.env.local`. `NEXT_PUBLIC_API_URL=http://localhost:3333/api/v1`; `NEXT_PUBLIC_SUPABASE_URL` giống `SUPABASE_URL` ở trên; `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` là khoá `sb_publishable_…` (khoá công khai, xin chủ dự án hoặc xem Supabase → Settings → API Keys). Bỏ trống ba biến này và đặt `NEXT_PUBLIC_USE_MOCK=true` thì web chạy hoàn toàn bằng dữ liệu mẫu.
+   - Không muốn đụng database dùng chung (thử migration, chạy e2e, thử kịch bản ghi nhiều): dùng Postgres Docker trên máy theo `docs/testing/e2e.md` mục 2 và đặt `AUTH_DEV_BYPASS=true`.
 
 5. **Chạy:**
 

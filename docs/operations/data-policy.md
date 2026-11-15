@@ -1,6 +1,6 @@
 # Chính sách dữ liệu cho pilot
 
-**Trạng thái: bản nháp v0.1 (09/11/2026), chờ chủ sản phẩm duyệt.** BRD mục 9 yêu cầu chốt chính sách lưu giữ, xoá và truy cập hỗ trợ trước pilot với dữ liệu thật (NFR-06, NFR-07, AC-10, Q05). Các mục đánh dấu **[Cần chốt]** là đề xuất của nhóm, chủ sản phẩm quyết định trước khi duyệt.
+**Trạng thái: bản nháp v0.1 (09/11/2026), chờ chủ sản phẩm duyệt.** Ngày 13/11/2026 giữ nguyên các đề xuất, chốt trước pilot. BRD mục 9 yêu cầu chốt chính sách lưu giữ, xoá và truy cập hỗ trợ trước pilot với dữ liệu thật (NFR-06, NFR-07, AC-10, Q05). Các mục đánh dấu **[Cần chốt]** là đề xuất của nhóm, chủ sản phẩm quyết định trước khi duyệt.
 
 ## 1. Phạm vi
 
