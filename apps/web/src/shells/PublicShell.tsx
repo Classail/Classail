@@ -4,7 +4,7 @@ import { Link } from '@/lib/router';
 import { LogoMark } from './parts';
 import { WorkspaceLinks } from './WorkspaceLinks';
 import { P } from '../routes';
-import { useMe } from '../mock/store';
+import { useMe } from '../lib/session';
 
 /** Trang chung (đăng nhập, lỗi, vào bằng PIN, email): nền kem chấm bi, một cột ở giữa, màu vàng. */
 export function PublicShell({

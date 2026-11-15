@@ -4,7 +4,7 @@ import { Bell, GraduationCap, KeyRound } from 'lucide-react';
 import { Link } from '@/lib/router';
 import { Ic } from '../ui/Ic';
 import { P } from '../routes';
-import { useStore } from '../mock/store';
+import { useSession } from '../lib/session';
 
 /** Logo Aquora: ô vàng của vai trò với mũ tốt nghiệp. */
 export function LogoMark({ size = 36 }: { size?: number }) {
@@ -74,11 +74,7 @@ export function JoinPinNav() {
 
 /** Chuông thông báo (mở N-01), có số chưa đọc. */
 export function Bell_() {
-  const unread = useStore(
-    (s) =>
-      s.notifications.filter((n) => n.accountId === s.currentId && !n.read)
-        .length,
-  );
+  const unread = useSession((s) => s.unread);
   return (
     <Link
       to={P.notifications}

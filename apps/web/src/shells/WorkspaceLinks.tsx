@@ -2,15 +2,15 @@
 
 import { BookOpen, GraduationCap, PenLine, ShieldCheck } from 'lucide-react';
 import { Button } from '../ui';
-import { canTeachClasses, modesFor, useMe } from '../mock/store';
-import type { Account, Mode } from '../mock/types';
+import type { MeResponse, Mode } from '@aquora/contracts';
+import { canTeachClasses, useMe } from '../lib/session';
 import { homeFor } from '../routes';
 
 /**
  * Tên giao diện theo tài khoản. Giao diện Giáo viên của tài khoản ngoài tổ chức (không có lớp)
  * gọi là "Soạn quiz", vì vai trò Giảng viên chỉ có trong tổ chức.
  */
-export function modeLabel(mode: Mode, acc: Account | null | undefined) {
+export function modeLabel(mode: Mode, acc: MeResponse | null | undefined) {
   if (mode === 'admin') return { label: 'Quản trị tổ chức', icon: ShieldCheck };
   if (mode === 'learner') return { label: 'Người học', icon: BookOpen };
   return canTeachClasses(acc)
@@ -33,7 +33,7 @@ export function WorkspaceLinks({
   if (!me) return null;
   return (
     <>
-      {modesFor(me).map((m) => {
+      {me.modes.map((m) => {
         const l = modeLabel(m, me);
         return (
           <Button

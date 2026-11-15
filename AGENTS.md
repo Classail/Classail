@@ -36,7 +36,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 
 - Nền tảng quiz: quiz trực tiếp bằng PIN và bài tự làm theo lớp. MVP hoàn thiện trong 09/11 đến 13/11/2026. Đặc tả nghiệp vụ: `docs/brd/IAP_BRD_MVP_v0.6.md` (mã BR, RB, AC, NFR); dẫn mã này khi giải thích quyết định.
 - Monorepo Nx, pnpm 10, Node 24:
-  - `apps/web`: Next.js App Router, chỉ là lớp giao diện, hiện chạy bằng dữ liệu mẫu ở `apps/web/src/mock`. Thiết kế theo `DESIGN.md`.
+  - `apps/web`: Next.js App Router, chỉ là lớp giao diện, gọi API NestJS qua `apps/web/src/lib/api.ts`, đăng nhập Supabase Auth. Thiết kế theo `DESIGN.md`.
   - `apps/api`: NestJS, REST tiền tố `/api/v1`, Swagger ở `/api/docs`. Hướng dẫn: `apps/api/README.md`.
   - `libs/shared/contracts` (`@aquora/contracts`): kiểu request/response, hằng số, mã lỗi dùng chung cho web và api.
 - Kiến trúc đã chốt: `docs/adr/0001-stack-do-an.md`, `0002-kien-truc-backend.md`, `0003-realtime-live.md`. Database là Supabase Postgres qua Prisma 7; realtime dùng Socket.IO trong NestJS, chỉ báo hiệu, dữ liệu lấy qua REST.

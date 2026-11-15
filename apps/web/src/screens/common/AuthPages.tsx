@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from '@/lib/router';
 import {
-  isMockMode,
   isSupabaseConfigured,
   resendVerificationEmail,
   resetPasswordForEmail,
@@ -13,8 +12,9 @@ import {
 } from '@/lib/supabase';
 import { Mail, MailX, RefreshCw } from 'lucide-react';
 import { Button, Ic, Notice, TextField, toast } from '../../ui';
-import { useDemo } from '../../mock/demo';
-import { useMe, useStore } from '../../mock/store';
+import { devBypassEnabled, setDevAccountId } from '@/lib/api';
+import { DEV_ACCOUNTS } from '@/lib/devAccounts';
+import { useMe, useSession } from '@/lib/session';
 import { P } from '../../routes';
 import { Frame, StatusIcon, safeReturnTo } from './Frame';
 
@@ -24,18 +24,51 @@ const EMAIL_FORMAT = 'Email chưa đúng định dạng, ví dụ ban@truong.edu
 /** Không có returnTo thì về trang vào; người dùng tự chọn giao diện vai trò từ đó. */
 const home = () => P.enter;
 
+const NOT_CONFIGURED =
+  'Đăng nhập chưa được cấu hình: thiếu NEXT_PUBLIC_SUPABASE_URL hoặc NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.';
+
+/** Lỗi Supabase Auth (tiếng Anh) sang câu tiếng Việt cho người dùng. */
+function authError(err: unknown, fallback: string) {
+  const msg = err instanceof Error ? err.message.toLowerCase() : '';
+  if (msg.includes('email not confirmed'))
+    return 'Email chưa được xác minh. Mở liên kết trong email rồi đăng nhập lại.';
+  if (
+    msg.includes('invalid login credentials') ||
+    msg.includes('invalid_grant')
+  )
+    return 'Email hoặc mật khẩu không đúng. Thử lại hoặc đặt lại mật khẩu.';
+  if (msg.includes('already registered') || msg.includes('user already exists'))
+    return 'Email này đã có tài khoản. Đăng nhập hoặc đặt lại mật khẩu.';
+  if (msg.includes('rate limit') || msg.includes('too many'))
+    return 'Bạn thao tác quá nhanh. Đợi một phút rồi thử lại.';
+  if (msg.includes('password'))
+    return 'Mật khẩu chưa hợp lệ: cần ít nhất 8 ký tự.';
+  if (msg.includes('fetch')) return 'Không kết nối được máy chủ đăng nhập.';
+  return fallback;
+}
+
 /** C-04 Đăng nhập: quay về đúng đường dẫn sau đăng nhập (returnTo). */
 export function LoginPage() {
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const returnTo = safeReturnTo(sp.get('returnTo'));
-  const login = useStore((s) => s.login);
-  const loginFromAuth = useStore((s) => s.loginFromAuth);
+  const load = useSession((s) => s.load);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [emailError, setEmailError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  /** Sau khi có phiên: tải hồ sơ từ /me rồi về trang đang mở dở. */
+  const finish = async () => {
+    const me = await load();
+    if (!me) {
+      setError('Không tải được tài khoản. Kiểm tra máy chủ rồi thử lại.');
+      return false;
+    }
+    nav(returnTo ?? home(), { replace: true });
+    return true;
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,60 +79,41 @@ export function LoginPage() {
       setEmailError(EMAIL_FORMAT);
       return;
     }
-
+    if (!isSupabaseConfigured()) {
+      setError(
+        devBypassEnabled()
+          ? 'Máy này chạy không có Supabase: chọn một tài khoản mẫu bên dưới.'
+          : NOT_CONFIGURED,
+      );
+      return;
+    }
     setSubmitting(true);
     try {
-      if (!isMockMode() && isSupabaseConfigured()) {
-        try {
-          const { user } = await signInWithPassword(cleanEmail, password);
-          loginFromAuth(
-            user.id,
-            user.email ?? cleanEmail,
-            String(user.user_metadata?.name ?? ''),
-          );
-          nav(returnTo ?? home(), { replace: true });
-          return;
-        } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : '';
-          if (msg.toLowerCase().includes('email not confirmed')) {
-            setError(
-              'Email chưa được xác minh. Vui lòng kiểm tra hộp thư email của bạn.',
-            );
-            return;
-          }
-          if (
-            msg.toLowerCase().includes('invalid login credentials') ||
-            msg.toLowerCase().includes('invalid_grant')
-          ) {
-            // Thử kiểm tra tài khoản demo nếu đang dùng mật khẩu thử
-            if (login(cleanEmail, password) !== 'invalid') {
-              nav(returnTo ?? home(), { replace: true });
-              return;
-            }
-            setError(
-              'Email hoặc mật khẩu không đúng. Thử lại hoặc đặt lại mật khẩu.',
-            );
-            return;
-          }
-          if (login(cleanEmail, password) !== 'invalid') {
-            nav(returnTo ?? home(), { replace: true });
-            return;
-          }
-          setError(
-            msg ||
-              'Email hoặc mật khẩu không đúng. Thử lại hoặc đặt lại mật khẩu.',
-          );
-          return;
-        }
-      }
-
-      if (login(cleanEmail, password) === 'invalid') {
-        setError(
+      await signInWithPassword(cleanEmail, password);
+      await finish();
+    } catch (err) {
+      setError(
+        authError(
+          err,
           'Email hoặc mật khẩu không đúng. Thử lại hoặc đặt lại mật khẩu.',
+        ),
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const devLogin = async (id: string) => {
+    setError('');
+    setSubmitting(true);
+    setDevAccountId(id);
+    try {
+      if (!(await finish())) {
+        setDevAccountId(null);
+        setError(
+          'Không tìm thấy tài khoản mẫu. Chạy pnpm nx run api:db-seed trên database của máy rồi thử lại.',
         );
-        return;
       }
-      nav(returnTo ?? home(), { replace: true });
     } finally {
       setSubmitting(false);
     }
@@ -151,12 +165,32 @@ export function LoginPage() {
         <Button type="submit" full disabled={submitting}>
           {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
         </Button>
-        <p className="cap muted">
-          Tài khoản dùng thử: <b>ha.nt@hcmus.edu.vn</b> (Giáo viên),{' '}
-          <b>vinh.lq@hcmus.edu.vn</b> (Quản trị) hoặc{' '}
-          <b>minh.tran@hcmus.edu.vn</b> (Người học). Mật khẩu bất kỳ từ 8 ký tự.
-        </p>
       </form>
+      {devBypassEnabled() && (
+        <section
+          aria-label="Tài khoản mẫu"
+          style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+        >
+          <Notice
+            tone="warning"
+            title="Chế độ phát triển: đăng nhập bằng tài khoản mẫu"
+          >
+            Chỉ có khi bật NEXT_PUBLIC_AUTH_DEV_BYPASS và API bật
+            AUTH_DEV_BYPASS.
+          </Notice>
+          {DEV_ACCOUNTS.map((a) => (
+            <Button
+              key={a.id}
+              variant="secondary"
+              full
+              disabled={submitting}
+              onClick={() => void devLogin(a.id)}
+            >
+              {a.name} · {a.note}
+            </Button>
+          ))}
+        </section>
+      )}
     </Frame>
   );
 }
@@ -164,8 +198,6 @@ export function LoginPage() {
 /** C-02 Đăng ký [SCRUM-20]: không chọn vai trò (BR-01, BR-TEA-01, Q04, RB-31); một tài khoản dùng chung cho mọi lớp và tổ chức. */
 export function RegisterPage() {
   const nav = useNavigate();
-  const register = useStore((s) => s.register);
-  const accounts = useStore((s) => s.accounts);
   const [f, setF] = useState({ email: '', password: '', name: '' });
   const [err, setErr] = useState({ email: '', password: '', name: '' });
   const [submitting, setSubmitting] = useState(false);
@@ -175,39 +207,24 @@ export function RegisterPage() {
     const next = { email: '', password: '', name: '' };
     const email = f.email.trim().toLowerCase();
     if (!EMAIL_RE.test(email)) next.email = EMAIL_FORMAT;
-    else if (accounts.some((a) => a.email === email))
-      next.email =
-        'Email này đã có tài khoản. Đăng nhập hoặc đặt lại mật khẩu.';
     if (f.password.length < 8) next.password = 'Mật khẩu cần ít nhất 8 ký tự.';
     if (!f.name.trim() || f.name.trim().length > 40)
       next.name = 'Nhập tên hiển thị, tối đa 40 ký tự.';
     setErr(next);
     if (next.email || next.password || next.name) return;
 
+    if (!isSupabaseConfigured()) {
+      toast(NOT_CONFIGURED, 'danger');
+      return;
+    }
     setSubmitting(true);
     try {
-      if (!isMockMode() && isSupabaseConfigured()) {
-        try {
-          await signUpWithPassword(f.name, email, f.password);
-        } catch (supabaseErr: unknown) {
-          const msg = supabaseErr instanceof Error ? supabaseErr.message : '';
-          if (
-            msg.toLowerCase().includes('already registered') ||
-            msg.toLowerCase().includes('user already exists')
-          ) {
-            setErr({
-              ...next,
-              email:
-                'Email này đã có tài khoản. Đăng nhập hoặc đặt lại mật khẩu.',
-            });
-            return;
-          }
-          toast(msg || 'Không thể tạo tài khoản qua Supabase.', 'danger');
-        }
-      }
-
-      register(f.name, email, f.password);
+      await signUpWithPassword(f.name, email, f.password);
       nav(P.verifyEmail(email));
+    } catch (e) {
+      const msg = authError(e, 'Chưa tạo được tài khoản. Thử lại sau.');
+      if (msg.startsWith('Email này')) setErr({ ...next, email: msg });
+      else toast(msg, 'danger');
     } finally {
       setSubmitting(false);
     }
@@ -276,9 +293,7 @@ export function VerifyEmailPage() {
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const me = useMe();
-  const verifyEmail = useStore((s) => s.verifyEmail);
-  const force = useDemo((s) => s.force);
-  const offline = useDemo((s) => s.offline);
+  const [failed, setFailed] = useState(false);
   const email = sp.get('email') ?? me?.email ?? 'ban@truong.edu.vn';
   const [left, setLeft] = useState(RESEND_SECONDS);
   useEffect(() => {
@@ -286,7 +301,6 @@ export function VerifyEmailPage() {
     const t = setTimeout(() => setLeft((n) => n - 1), 1000);
     return () => clearTimeout(t);
   }, [left]);
-  const failed = force === 'error' || offline;
 
   const links = (
     <p className="sm" style={{ textAlign: 'center' }}>
@@ -296,29 +310,23 @@ export function VerifyEmailPage() {
   );
 
   const resend = async () => {
-    if (failed) {
-      toast('Chưa gửi được email. Kiểm tra mạng rồi thử lại.', 'danger');
+    if (!isSupabaseConfigured()) {
+      toast(NOT_CONFIGURED, 'danger');
       return;
     }
-    if (!isMockMode() && isSupabaseConfigured()) {
-      try {
-        await resendVerificationEmail(email);
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : '';
-        toast(msg || 'Chưa gửi được email xác minh.', 'danger');
-        return;
-      }
+    try {
+      await resendVerificationEmail(email);
+    } catch (err: unknown) {
+      setFailed(true);
+      toast(authError(err, 'Chưa gửi được email xác minh.'), 'danger');
+      return;
     }
+    setFailed(false);
     toast('Đã gửi lại email xác minh');
     setLeft(RESEND_SECONDS);
   };
-  const confirm = () => {
-    if (me) {
-      verifyEmail();
-      toast('Đã xác minh email');
-      nav(home(), { replace: true });
-    } else nav(P.login());
-  };
+  // Liên kết trong email xác minh xong thì mở trang đăng nhập; nút này cho người đã bấm liên kết ở máy khác.
+  const confirm = () => nav(me ? home() : P.login(), { replace: true });
   const mm = `00:${String(left).padStart(2, '0')}`;
 
   if (failed)
@@ -384,10 +392,6 @@ export function VerifyEmailPage() {
       <Button full onClick={confirm}>
         Tôi đã xác minh
       </Button>
-      <p className="cap muted" style={{ textAlign: 'center' }}>
-        Bản demo không gửi email thật.{' '}
-        <Link to={P.email('verify')}>Xem email mẫu</Link>
-      </p>
     </Frame>
   );
 }
@@ -415,15 +419,19 @@ export function ForgotPage() {
 
     setSubmitting(true);
     try {
-      if (!isMockMode() && isSupabaseConfigured()) {
-        try {
-          await resetPasswordForEmail(cleanEmail);
-        } catch (err: unknown) {
-          // Tuân thủ NFR-06: Không log mật khẩu/token ra console
-          const msg = err instanceof Error ? err.message : '';
-          toast(msg || 'Chưa gửi được liên kết đặt lại mật khẩu.', 'danger');
-          return;
-        }
+      if (!isSupabaseConfigured()) {
+        toast(NOT_CONFIGURED, 'danger');
+        return;
+      }
+      try {
+        await resetPasswordForEmail(cleanEmail);
+      } catch (err: unknown) {
+        // NFR-06: không ghi mật khẩu hay token ra console.
+        toast(
+          authError(err, 'Chưa gửi được liên kết đặt lại mật khẩu.'),
+          'danger',
+        );
+        return;
       }
       setSent(true);
     } finally {
@@ -453,13 +461,6 @@ export function ForgotPage() {
             có hiệu lực 30 phút.
           </p>
         </div>
-        <Button to={P.reset} full>
-          Mở liên kết đặt lại (demo)
-        </Button>
-        <p className="cap muted" style={{ textAlign: 'center' }}>
-          Bản demo không gửi email thật.{' '}
-          <Link to={P.email('reset')}>Xem email mẫu</Link>
-        </p>
       </Frame>
     );
 
@@ -508,14 +509,21 @@ export function ResetPasswordPage() {
 
     setSubmitting(true);
     try {
-      if (!isMockMode() && isSupabaseConfigured()) {
-        try {
-          await updatePassword(f.password);
-        } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : '';
-          toast(msg || 'Không thể cập nhật mật khẩu mới.', 'danger');
-          return;
-        }
+      if (!isSupabaseConfigured()) {
+        toast(NOT_CONFIGURED, 'danger');
+        return;
+      }
+      try {
+        await updatePassword(f.password);
+      } catch (err: unknown) {
+        toast(
+          authError(
+            err,
+            'Liên kết đặt lại đã hết hạn hoặc không hợp lệ. Gửi lại liên kết mới.',
+          ),
+          'danger',
+        );
+        return;
       }
 
       toast('Đã đổi mật khẩu. Đăng nhập bằng mật khẩu mới.');

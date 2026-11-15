@@ -3,8 +3,8 @@
 import { Navigate } from '@/lib/router';
 import { ErrorState } from '../../ui';
 import { P } from '../../routes';
-import { useMe } from '../../mock/store';
-import type { QueryState } from '../../mock/demo';
+import { useMe } from '../../lib/session';
+import type { QueryState } from '../../lib/query';
 
 /** Chọn thân trang theo trạng thái truy vấn: đang tải, lỗi, rỗng hoặc có dữ liệu. */
 export function Gate({

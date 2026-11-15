@@ -5,7 +5,7 @@ import { BookOpen, Play, User, Users } from 'lucide-react';
 import { Ic } from '../ui/Ic';
 import { RoleBadge, type Role } from '../ui/Badge';
 import { P } from '../routes';
-import { canTeachClasses, useMe, useStore } from '../mock/store';
+import { canTeachClasses, useMe, useSession } from '../lib/session';
 import { AccountMenu } from './AccountMenu';
 import { Bell_, Brand, JoinPinNav } from './parts';
 
@@ -34,7 +34,7 @@ export function TeacherShell({
   children: React.ReactNode;
   banner?: React.ReactNode;
 }) {
-  const mode = useStore((s) => s.mode);
+  const mode = useSession((s) => s.mode);
   const me = useMe();
   const orgTeacher = canTeachClasses(me);
   const role = roleProp ?? (mode === 'admin' ? 'admin' : 'teacher');

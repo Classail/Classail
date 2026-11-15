@@ -2,20 +2,19 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@/lib/router';
-import { signOut } from '@/lib/supabase';
 import { ChevronDown, LogOut, User } from 'lucide-react';
 import { Ic } from '../ui/Ic';
-import { modesFor, useMe, useStore } from '../mock/store';
+import { activeOrg, initials, useMe, useSession } from '../lib/session';
 import { P, homeFor } from '../routes';
 import { modeLabel } from './WorkspaceLinks';
 
 /** Chân thanh bên: tên, tổ chức và menu tài khoản (chuyển giao diện tài khoản được dùng, đăng xuất). */
 export function AccountMenu() {
   const me = useMe();
-  const mode = useStore((s) => s.mode);
-  const org = useStore((s) => s.orgs.find((o) => o.id === me?.activeOrgId));
-  const setMode = useStore((s) => s.setMode);
-  const logout = useStore((s) => s.logout);
+  const mode = useSession((s) => s.mode);
+  const org = activeOrg(me);
+  const setMode = useSession((s) => s.setMode);
+  const signOut = useSession((s) => s.signOut);
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -63,7 +62,7 @@ export function AccountMenu() {
           }}
         >
           {item('Tài khoản', User, () => nav(P.account))}
-          {modesFor(me)
+          {me.modes
             .filter((m) => m !== mode)
             .map((m) =>
               item(
@@ -76,9 +75,7 @@ export function AccountMenu() {
               ),
             )}
           {item('Đăng xuất', LogOut, () => {
-            void signOut();
-            logout();
-            nav(P.login());
+            void signOut().then(() => nav(P.login()));
           })}
         </div>
       )}
@@ -101,7 +98,7 @@ export function AccountMenu() {
           color: 'inherit',
         }}
       >
-        <span className="avatar">{me.initials}</span>
+        <span className="avatar">{initials(me.name)}</span>
         <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <span
             className="sm md"
@@ -123,7 +120,7 @@ export function AccountMenu() {
               textOverflow: 'ellipsis',
             }}
           >
-            {org ? org.name : me.email}
+            {org ? org.orgName : me.email}
           </span>
         </span>
         <span
