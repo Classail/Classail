@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from '@/lib/router';
 import { Plus, Play } from 'lucide-react';
+import type { ActivityType, ActivityView, Paginated } from '@aquora/contracts';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -14,9 +15,8 @@ import {
   type BadgeKind,
 } from '../../ui';
 import { P } from '../../routes';
-import { useMe, useStore } from '../../mock/store';
-import { useMockQuery } from '../../mock/demo';
-import { activeParticipants } from '../../mock/live';
+import { api } from '../../lib/api';
+import { useApiQuery } from '../../lib/query';
 import { Gate } from './Gate';
 import { dayTime, liveModeLabel } from './format';
 
@@ -25,82 +25,92 @@ type Item = {
   title: string;
   mode: string;
   badge: BadgeKind;
-  status: 'waiting' | 'running' | 'ended' | 'open' | 'closed';
   people: string;
   at: number;
   to: string;
 };
 
-const FILTERS: { id: Item['status'] | 'all'; label: string }[] = [
+const PAGE_SIZE = 20;
+
+/** API chỉ lọc theo loại hoạt động (ActivityQuery.type), nên chip lọc theo loại thay cho trạng thái. */
+const FILTERS: { id: ActivityType | 'all'; label: string }[] = [
   { id: 'all', label: 'Tất cả' },
-  { id: 'waiting', label: 'Đang chờ' },
-  { id: 'running', label: 'Đang chạy' },
-  { id: 'ended', label: 'Đã kết thúc' },
-  { id: 'open', label: 'Đang mở' },
-  { id: 'closed', label: 'Đã đóng' },
+  { id: 'LIVE', label: 'Trực tiếp' },
+  { id: 'ASSIGNMENT', label: 'Giao bài' },
 ];
 
-/** T-10 Danh sách hoạt động (live và bài giao của tôi). */
+const BADGE: Record<ActivityView['status'], BadgeKind> = {
+  WAITING: 'live-waiting',
+  RUNNING: 'live-running',
+  ENDED: 'live-ended',
+  OPEN: 'assign-open',
+  CLOSED: 'assign-closed',
+};
+
+/**
+ * Một dòng hoạt động. Liên kết dùng id gốc (UUID) của phiên hoặc bài giao; T-09 tự nhận loại từ API.
+ * Live chưa kết thúc mở màn host; bài còn mở mở màn theo dõi T-08.
+ */
+function toItem(a: ActivityView): Item {
+  if (a.type === 'LIVE')
+    return {
+      id: a.id,
+      title: a.title,
+      mode: `Trực tiếp · ${liveModeLabel(a.advanceMode === 'AUTO' ? 'auto' : 'teacher')}`,
+      badge: BADGE[a.status],
+      people: `${a.participantCount} người`,
+      at: Date.parse(a.createdAt),
+      to: a.status === 'ENDED' ? P.report(a.id) : P.host(a.id),
+    };
+  return {
+    id: a.id,
+    title: a.title,
+    mode: 'Giao bài',
+    badge: BADGE[a.status],
+    people: `${a.participantCount}/${a.recipientCount ?? a.participantCount} đã nộp`,
+    at: Date.parse(a.createdAt),
+    to: a.status === 'CLOSED' ? P.report(a.id) : P.assignment(a.id),
+  };
+}
+
+/** T-10 Danh sách hoạt động (live và bài giao của tôi), mới nhất trước, phân trang ở máy chủ. */
 export default function Activities() {
   const nav = useNavigate();
-  const me = useMe();
-  const lives = useStore((s) => s.lives);
-  const assignments = useStore((s) => s.assignments);
-  const [filter, setFilter] = useState<Item['status'] | 'all'>('all');
+  const [filter, setFilter] = useState<ActivityType | 'all'>('all');
+  const [page, setPage] = useState(1);
 
-  const items = useMemo<Item[]>(() => {
-    const a: Item[] = lives
-      .filter((l) => l.ownerId === me?.id)
-      .map((l) => ({
-        id: l.id,
-        title: l.title,
-        mode: `Trực tiếp · ${liveModeLabel(l.mode)}`,
-        badge:
-          l.status === 'waiting'
-            ? 'live-waiting'
-            : l.status === 'running'
-              ? 'live-running'
-              : 'live-ended',
-        status: l.status,
-        people: `${activeParticipants(l).length} người`,
-        at: l.createdAt,
-        to: l.status === 'ended' ? P.report(l.id) : P.host(l.id),
-      }));
-    const b: Item[] = assignments
-      .filter((x) => x.ownerId === me?.id)
-      .map((x) => {
-        const done = Object.values(x.attempts).filter(
-          (t) => t.status === 'submitted' || t.status === 'auto_closed',
-        ).length;
-        const total = x.roster.length || Object.keys(x.attempts).length;
-        return {
-          id: x.id,
-          title: x.title,
-          mode: 'Giao bài',
-          badge: x.status === 'open' ? 'assign-open' : 'assign-closed',
-          status: x.status,
-          people: `${done}/${total} đã nộp`,
-          at: x.createdAt,
-          to: x.status === 'closed' ? P.report(x.id) : P.assignment(x.id),
-        };
-      });
-    return [...a, ...b].sort((p, q) => q.at - p.at);
-  }, [lives, assignments, me]);
-
-  const q = useMockQuery(items, { isEmpty: (d) => d.length === 0 });
-  const shown = items.filter((i) => filter === 'all' || i.status === filter);
+  const q = useApiQuery(
+    ['activities', filter, page],
+    () =>
+      api<Paginated<ActivityView>>('/activities', {
+        query: {
+          type: filter === 'all' ? undefined : filter,
+          page,
+          pageSize: PAGE_SIZE,
+        },
+      }),
+    // Chỉ hiện trạng thái rỗng khi chưa có hoạt động nào; lọc ra rỗng thì báo trong bảng.
+    { isEmpty: (d) => d.meta.total === 0 && filter === 'all' },
+  );
+  const shown = (q.data?.data ?? []).map(toItem);
+  const pages = q.data
+    ? Math.max(1, Math.ceil(q.data.meta.total / q.data.meta.pageSize))
+    : 1;
 
   const chips = (
     <div
       style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
       role="group"
-      aria-label="Lọc theo trạng thái"
+      aria-label="Lọc theo loại hoạt động"
     >
       {FILTERS.map((f) => (
         <Chip
           key={f.id}
           active={filter === f.id}
-          onClick={() => setFilter(f.id)}
+          onClick={() => {
+            setFilter(f.id);
+            setPage(1);
+          }}
         >
           {f.label}
         </Chip>
@@ -188,12 +198,45 @@ export default function Activities() {
                     className="muted"
                     style={{ textAlign: 'center', height: 80 }}
                   >
-                    Không có hoạt động nào ở trạng thái này.
+                    Không có hoạt động nào thuộc loại này.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
+          {pages > 1 && (
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '12px 16px',
+                borderTop: '2px solid var(--border)',
+              }}
+            >
+              <span className="cap muted">
+                Trang {page} / {pages}
+              </span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                >
+                  Trang trước
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page >= pages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Trang sau
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       </Gate>
     </TeacherShell>
