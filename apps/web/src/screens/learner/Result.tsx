@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  POINTS_PER_CORRECT,
+  type AttemptResult,
+  type AttemptView,
+  type MyAssignmentView,
+} from '@aquora/contracts';
 import { Navigate, useParams } from '@/lib/router';
 import { Check, CircleCheck, Minus, X } from 'lucide-react';
 import {
@@ -13,20 +19,51 @@ import {
   StatusBadge,
 } from '../../ui';
 import { LearnerShell } from '../../shells';
-import { useMockQuery } from '../../mock/demo';
-import { useMe, useStore } from '../../mock/store';
-import { fmtPct, scoreAttempt } from '../../mock/scoring';
+import { useApiQuery } from '../../lib/query';
+import { api, isApiError } from '../../lib/api';
+import { useMe } from '../../lib/session';
 import { P } from '../../routes';
-import { dmy, hm } from './data';
+import { dmy, findMyAssignment, fmtPct, hm } from './data';
 
 const L = ['A', 'B', 'C', 'D'];
 
-/** S-06 Chờ công bố (bài còn mở) và S-07 Kết quả cá nhân (bài đã đóng, RB-16/RB-17). */
+type Loaded =
+  /** Bài không có trong danh sách của tôi (RB-19). */
+  | { kind: 'none' }
+  | { kind: 'no-attempt'; row: MyAssignmentView }
+  /** Bài còn mở: API trả RESULT_NOT_PUBLISHED (RB-16), lấy lượt để biết đã nộp lúc nào. */
+  | { kind: 'pending'; row: MyAssignmentView; attempt: AttemptView }
+  | { kind: 'result'; row: MyAssignmentView; result: AttemptResult };
+
+async function loadResult(aid: string): Promise<Loaded> {
+  const row = await findMyAssignment(aid);
+  if (!row) return { kind: 'none' };
+  if (!row.attemptId) return { kind: 'no-attempt', row };
+  try {
+    const result = await api<AttemptResult>(
+      `/attempts/${row.attemptId}/result`,
+    );
+    return { kind: 'result', row, result };
+  } catch (e) {
+    if (!isApiError(e, 'RESULT_NOT_PUBLISHED')) throw e;
+    const attempt = await api<AttemptView>(`/attempts/${row.attemptId}`);
+    return { kind: 'pending', row, attempt };
+  }
+}
+
+/** S-06 Chờ công bố (bài còn mở) và S-07 Kết quả cá nhân (bài đã đóng, RB-16/RB-17). Điểm do máy chủ tính. */
 export function Result() {
   const { aid = '' } = useParams();
   const me = useMe();
-  const asg = useStore((s) => s.assignments.find((a) => a.id === aid));
-  const q = useMockQuery(asg);
+  const q = useApiQuery(
+    ['attempt-result', aid, me?.id],
+    () => loadResult(aid),
+    {
+      enabled: !!me && !!aid,
+    },
+  );
+  const d = q.data;
+  const asg = d && d.kind !== 'none' ? d.row : undefined;
 
   const home = (
     <Button to={P.learnerHome} full>
@@ -66,6 +103,9 @@ export function Result() {
         <SkelCards n={2} />
       </>,
     );
+  // GET /me/assignments trả 403 khi tài khoản không phải Người học trong tổ chức nào (RB-46).
+  if (q.state === 'error' && q.error?.status === 403)
+    return <Navigate to={P.forbiddenOrg} replace />;
   if (q.state === 'error')
     return shell(
       <ErrorState
@@ -75,8 +115,7 @@ export function Result() {
       />,
     );
 
-  const att = me ? asg?.attempts[me.id] : undefined;
-  if (!asg || !me || !asg.roster.some((r) => r.accountId === me.id))
+  if (!d || d.kind === 'none' || !asg)
     return shell(
       <Notice tone="warning" title="Bạn không xem được kết quả này">
         Kết quả chỉ hiện cho người đã làm bài này. Nếu bạn nghĩ đây là nhầm lẫn,
@@ -86,12 +125,14 @@ export function Result() {
     );
 
   if (
-    asg.status === 'open' &&
-    (!att || att.status === 'not_started' || att.status === 'in_progress')
+    asg.status === 'OPEN' &&
+    (d.kind === 'no-attempt' ||
+      (d.kind === 'pending' && d.attempt.status === 'IN_PROGRESS'))
   )
     return <Navigate to={P.attempt(aid)} replace />;
 
-  if (asg.status === 'open')
+  if (d.kind === 'pending') {
+    const att = d.attempt;
     // S-06: đã nộp, chờ công bố. Không điểm, không tín hiệu đúng/sai.
     return shell(
       <>
@@ -171,9 +212,10 @@ export function Result() {
       </>,
       { footer: home, tabs: false, title: asg.title },
     );
+  }
 
   // S-07: bài đã đóng
-  if (!att || att.status === 'not_started')
+  if (d.kind !== 'result')
     return shell(
       <div className="card">
         <EmptyState
@@ -184,7 +226,9 @@ export function Result() {
       </div>,
     );
 
-  const score = scoreAttempt(asg.questions, att);
+  const res = d.result;
+  const blank = res.items.filter((it) => it.choice === null).length;
+  const wrong = res.questionCount - res.correctCount - blank;
   return shell(
     <>
       <div
@@ -205,15 +249,14 @@ export function Result() {
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <h1 className="h3">{asg.title}</h1>
+            <h1 className="h3">{res.title}</h1>
             <span className="sm muted">
-              {asg.className ?? 'Giao qua link'} · Đã đóng{' '}
-              {asg.closedAt ? hm(asg.closedAt) : ''}
+              {asg.className ?? 'Giao qua link'} · Đã đóng
             </span>
           </div>
           <StatusBadge
             kind={
-              att.status === 'auto_closed'
+              res.status === 'AUTO_CLOSED'
                 ? 'attempt-auto-closed'
                 : 'attempt-submitted'
             }
@@ -222,13 +265,15 @@ export function Result() {
         <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span className="display num">
-              {score.points}
-              <span className="h3 muted">/{score.total * 100}</span>
+              {res.score}
+              <span className="h3 muted">
+                /{res.questionCount * POINTS_PER_CORRECT}
+              </span>
             </span>
             <span className="sm muted">điểm</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span className="display num">{fmtPct(score.accuracy)}</span>
+            <span className="display num">{fmtPct(res.accuracy)}</span>
             <span className="sm muted">độ chính xác</span>
           </div>
         </div>
@@ -236,11 +281,11 @@ export function Result() {
           className="sm"
           style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}
         >
-          <span className="md">{score.correct} đúng</span>
-          <span className="md">{score.wrong} sai</span>
-          <span className="muted md">{score.blank} chưa trả lời</span>
+          <span className="md">{res.correctCount} đúng</span>
+          <span className="md">{wrong} sai</span>
+          <span className="muted md">{blank} chưa trả lời</span>
         </div>
-        {att.status === 'auto_closed' && (
+        {res.status === 'AUTO_CLOSED' && (
           <Notice tone="warning" title="Lượt của bạn bị chốt khi đóng bài">
             Bài được đóng khi bạn chưa nộp; các câu đã chọn được tính, câu chưa
             làm tính là chưa trả lời.
@@ -257,21 +302,21 @@ export function Result() {
           <span className="label">Xem lại từng câu</span>
         </div>
         <ul>
-          {asg.questions.map((qn, i) => {
-            const v = att.answers[i];
-            const blank = v === null || v === undefined;
-            const ok = !blank && v === qn.correct;
+          {res.items.map((qn, i) => {
+            const v = qn.choice;
+            const blank = v === null;
+            const ok = !blank && v === qn.correctIndex;
             const status = blank ? 'Chưa trả lời' : ok ? 'Đúng' : 'Sai';
             return (
               <li
-                key={qn.id}
+                key={qn.index}
                 style={{
                   display: 'flex',
                   gap: 12,
                   alignItems: 'flex-start',
                   padding: '12px 16px',
                   borderBottom:
-                    i < asg.questions.length - 1
+                    i < res.items.length - 1
                       ? '1px solid var(--border)'
                       : undefined,
                 }}
@@ -309,17 +354,14 @@ export function Result() {
                   }}
                 >
                   <span className="sm md">
-                    Câu {i + 1} · {qn.text}
+                    Câu {qn.index + 1} · {qn.text}
                   </span>
                   <span className="cap muted">
-                    Bạn chọn{' '}
-                    {blank
-                      ? '—'
-                      : `${L[v as number]}. ${qn.options[v as number]}`}
+                    Bạn chọn {blank ? '—' : `${L[v]}. ${qn.options[v]}`}
                   </span>
-                  {!ok && qn.correct !== null && (
+                  {!ok && (
                     <span className="cap" style={{ color: 'var(--success)' }}>
-                      Đáp án {L[qn.correct]}. {qn.options[qn.correct]}
+                      Đáp án {L[qn.correctIndex]}. {qn.options[qn.correctIndex]}
                     </span>
                   )}
                 </span>

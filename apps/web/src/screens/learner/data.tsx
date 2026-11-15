@@ -1,123 +1,96 @@
 'use client';
 
-import { useMemo } from 'react';
-import { Link } from '@/lib/router';
-import { useMe, useStore } from '../../mock/store';
-import { scoreAttempt, type Score } from '../../mock/scoring';
 import type {
-  Assignment,
-  Attempt,
-  Classroom,
-  LiveSession,
-} from '../../mock/types';
+  HistoryItem,
+  IsoDate,
+  MyAssignmentView,
+  MyClassView,
+  Paginated,
+} from '@aquora/contracts';
+import { Link } from '@/lib/router';
+import { api } from '../../lib/api';
 import { StatusBadge, type BadgeKind } from '../../ui';
 import { P } from '../../routes';
 
-export const hm = (t: number) =>
+type When = IsoDate | number;
+
+export const hm = (t: When) =>
   new Date(t).toLocaleTimeString('vi-VN', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
   });
-export const dm = (t: number) => {
+export const dm = (t: When) => {
   const d = new Date(t);
   const today = new Date();
   if (d.toDateString() === today.toDateString()) return 'Hôm nay';
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
-export const dmy = (t: number) => {
+export const dmy = (t: When) => {
   const d = new Date(t);
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 };
 
+/** Tỷ lệ máy chủ đã làm tròn 2 chữ số (RB-18), hiện theo kiểu Việt Nam: 66,67%. */
+export const fmtPct = (v: number) =>
+  `${(Math.round(v * 100) / 100).toLocaleString('vi-VN')}%`;
+
+// ---- Gọi API của người học ----
+
+/** GET /me/assignments (S-01): máy chủ đã sắp đang làm, chưa làm, chờ công bố, đã đóng. */
+export const fetchMyAssignments = () =>
+  api<MyAssignmentView[]>('/me/assignments');
+
+/** GET /me/classes (S-11). */
+export const fetchMyClasses = () => api<MyClassView[]>('/me/classes');
+
+/** GET /me/history (S-09), mới nhất trước. */
+export const fetchMyHistory = () =>
+  api<Paginated<HistoryItem>>('/me/history', { query: { pageSize: 100 } });
+
+/**
+ * Bài được giao cho tôi theo id trên URL, kèm id lượt làm nếu đã bắt đầu. Đường dẫn của người học dùng id bài
+ * (`/learn/assignments/{aid}`), còn API lượt làm dùng id lượt: lấy từ GET /me/assignments.
+ * null: bài không có trong danh sách của tôi (không được giao, hoặc bài giao bằng link chưa bắt đầu).
+ */
+export async function findMyAssignment(
+  aid: string,
+): Promise<MyAssignmentView | null> {
+  const rows = await fetchMyAssignments();
+  return rows.find((r) => r.id === aid) ?? null;
+}
+
+// ---- Trạng thái thẻ bài ----
+
 export type Phase = 'doing' | 'todo' | 'waiting' | 'closed';
-export type Row = {
-  a: Assignment;
-  att: Attempt;
-  phase: Phase;
-  score: Score | null;
-  teacher: string;
-};
+export type Row = MyAssignmentView;
 
-const ORDER: Record<Phase, number> = {
-  doing: 0,
-  todo: 1,
-  waiting: 2,
-  closed: 3,
-};
-
-export function phaseOf(a: Assignment, att: Attempt | undefined): Phase {
-  if (a.status === 'closed') return 'closed';
-  if (!att || att.status === 'not_started') return 'todo';
-  if (att.status === 'in_progress') return 'doing';
-  if (att.status === 'submitted') return 'waiting';
+export function phaseOf(r: Row): Phase {
+  if (r.status === 'CLOSED') return 'closed';
+  if (!r.attemptStatus) return 'todo';
+  if (r.attemptStatus === 'IN_PROGRESS') return 'doing';
+  if (r.attemptStatus === 'SUBMITTED') return 'waiting';
   return 'closed';
 }
 
-/** Dữ liệu của người học đang đăng nhập: bài được giao, lớp, live lớp đang chờ, lịch sử live. */
-export function useLearnerData() {
-  const me = useMe();
-  const assignments = useStore((s) => s.assignments);
-  const classes = useStore((s) => s.classes);
-  const lives = useStore((s) => s.lives);
-  const accounts = useStore((s) => s.accounts);
-  return useMemo(() => {
-    const id = me?.id ?? '';
-    const nameOf = (ownerId: string) =>
-      accounts.find((a) => a.id === ownerId)?.name ?? 'Giáo viên';
-    const rows: Row[] = assignments
-      .filter((a) => a.roster.some((r) => r.accountId === id))
-      .map((a) => {
-        const att = a.attempts[id];
-        const phase = phaseOf(a, att);
-        const score =
-          att && (att.status === 'submitted' || att.status === 'auto_closed')
-            ? scoreAttempt(a.questions, att)
-            : null;
-        return { a, att, phase, score, teacher: nameOf(a.ownerId) };
-      })
-      .sort(
-        (x, y) =>
-          ORDER[x.phase] - ORDER[y.phase] || y.a.createdAt - x.a.createdAt,
-      );
-    const myClasses: Classroom[] = classes.filter((c) =>
-      c.members.some((m) => m.accountId === id),
-    );
-    const waitingLive: LiveSession | undefined = lives.find(
-      (l) =>
-        l.kind === 'class' &&
-        l.status === 'waiting' &&
-        myClasses.some((c) => c.id === l.classId && !c.archived),
-    );
-    const doneLives = lives.filter(
-      (l) =>
-        l.status === 'ended' && l.participants.some((p) => p.accountId === id),
-    );
-    return { me, rows, myClasses, waitingLive, doneLives, nameOf };
-  }, [me, assignments, classes, lives, accounts]);
-}
-
 export function badgeOf(r: Row): BadgeKind {
-  if (r.a.status === 'closed') {
-    if (r.att?.status === 'auto_closed') return 'attempt-auto-closed';
+  if (r.status === 'CLOSED') {
+    if (r.attemptStatus === 'AUTO_CLOSED') return 'attempt-auto-closed';
     return 'assign-closed';
   }
-  if (!r.att || r.att.status === 'not_started') return 'attempt-not-started';
-  if (r.att.status === 'in_progress') return 'attempt-in-progress';
+  if (!r.attemptStatus) return 'attempt-not-started';
+  if (r.attemptStatus === 'IN_PROGRESS') return 'attempt-in-progress';
   return 'attempt-submitted';
 }
 
-export function answered(att: Attempt | undefined) {
-  return att
-    ? att.answers.filter((v) => v !== null && v !== undefined).length
-    : 0;
+export function cardTarget(r: Row) {
+  const phase = phaseOf(r);
+  if (phase === 'waiting' || phase === 'closed') return P.attemptResult(r.id);
+  return P.attempt(r.id);
 }
 
-export function cardTarget(r: Row) {
-  if (r.phase === 'waiting' || r.phase === 'closed')
-    return P.attemptResult(r.a.id);
-  return P.attempt(r.a.id);
-}
+/** Bài thuộc lớp nào: MyAssignmentView chỉ có tên lớp (không có id lớp) nên ghép theo tên. */
+export const inClass = (r: Row, c: MyClassView) => r.className === c.name;
 
 /** Thẻ bài được giao (S-01, S-11). */
 export function AssignmentCard({
@@ -127,23 +100,27 @@ export function AssignmentCard({
   r: Row;
   showClass?: boolean;
 }) {
-  const n = r.a.questions.length;
-  const cls = showClass ? (r.a.className ?? 'Giao qua link') : null;
+  const n = r.questionCount;
+  const phase = phaseOf(r);
+  const cls = showClass ? (r.className ?? 'Giao qua link') : null;
   let line = '';
   let cta = '';
-  if (r.phase === 'doing') {
-    line = `Đang mở · ${answered(r.att)}/${n} câu`;
+  if (phase === 'doing') {
+    line = `Đang mở · ${r.answeredCount}/${n} câu`;
     cta = 'Tiếp tục làm bài';
-  } else if (r.phase === 'todo') {
+  } else if (phase === 'todo') {
     line = 'Đang mở';
     cta = 'Bắt đầu làm bài';
-  } else if (r.phase === 'waiting') {
+  } else if (phase === 'waiting') {
     line = 'Chờ công bố';
-    cta = r.att.submittedAt ? `Đã nộp lúc ${hm(r.att.submittedAt)}` : 'Đã nộp';
+    cta = 'Đã nộp';
   } else {
-    const got = r.score ? `${r.score.correct}/${n} đúng` : 'Không có lượt nộp';
+    const got =
+      r.attemptId && r.correctCount !== null
+        ? `${r.correctCount}/${n} đúng`
+        : 'Không có lượt nộp';
     line = `Đã chốt · ${got}`;
-    cta = r.score ? 'Xem kết quả' : 'Xem chi tiết';
+    cta = r.attemptId ? 'Xem kết quả' : 'Xem chi tiết';
   }
   return (
     <Link
@@ -166,7 +143,7 @@ export function AssignmentCard({
           alignItems: 'flex-start',
         }}
       >
-        <span className="md">{r.a.title}</span>
+        <span className="md">{r.title}</span>
         <StatusBadge kind={badgeOf(r)} />
       </div>
       <span className="sm muted">

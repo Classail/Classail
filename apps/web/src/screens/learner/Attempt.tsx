@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { AttemptView, SaveAnswerResponse } from '@aquora/contracts';
 import { Navigate, useNavigate, useParams } from '@/lib/router';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 import {
@@ -16,12 +17,21 @@ import {
   type ChoiceState,
 } from '../../ui';
 import { LearnerShell } from '../../shells';
-import { useDemo, useMockQuery } from '../../mock/demo';
-import { useMe, useStore } from '../../mock/store';
+import { useApiQuery } from '../../lib/query';
+import { api, errorMessage, isApiError } from '../../lib/api';
+import { useMe } from '../../lib/session';
 import { P } from '../../routes';
-import { answered, hm } from './data';
+import { findMyAssignment, hm } from './data';
 
 type Save = 'saved' | 'saving' | 'failed';
+/** Kết quả đẩy hàng đợi lưu: xong, lỗi mạng (giữ hàng đợi để Thử lại), hoặc dừng (xung đột, bài đóng…). */
+type Drain = 'ok' | 'failed' | 'stopped';
+
+/** Chu kỳ kiểm tra bản mới trên máy chủ khi tab đang mở (S-08: tab hay thiết bị khác vừa ghi). */
+const POLL_MS = 20_000;
+
+const countAnswered = (answers: (number | null | undefined)[]) =>
+  answers.filter((v) => v !== null && v !== undefined).length;
 
 /** Thanh điều hướng câu: đã trả lời, đang xem, chưa trả lời; có nhãn chữ cho trình đọc. */
 function QuestionNav({
@@ -80,47 +90,205 @@ function QuestionNav({
   );
 }
 
-/** S-04 Làm bài, S-05 Xác nhận nộp, S-08 Xung đột nhiều thiết bị. Không hiện đúng/sai (RB-16). */
+/**
+ * S-04 Làm bài, S-05 Xác nhận nộp, S-08 Xung đột nhiều thiết bị. Không hiện đúng/sai (RB-16).
+ * Mỗi lần chọn lưu ngay bằng PUT /attempts/{id}/answers/{i} kèm version; các lần chọn được xếp hàng và gửi lần
+ * lượt để version luôn khớp. Version cũ (409 VERSION_CONFLICT) nghĩa là tab hay thiết bị khác vừa ghi: hiện hộp
+ * Tải lại, không ghi đè im lặng (RB-13). Bài bị đóng giữa chừng (ASSIGNMENT_CLOSED) thì khoá và chốt (RB-15, RB-20).
+ */
 export function Attempt() {
   const { aid = '' } = useParams();
   const nav = useNavigate();
   const me = useMe();
-  const asg = useStore((s) => s.assignments.find((a) => a.id === aid));
-  const saveAnswer = useStore((s) => s.saveAnswer);
-  const setIdx = useStore((s) => s.setAttemptIndex);
-  const submit = useStore((s) => s.submitAttempt);
-  const other = useStore((s) => s.simulateOtherDevice);
-  const offline = useDemo((s) => s.offline);
-  const q = useMockQuery(asg);
-
-  const att = me ? asg?.attempts[me.id] : undefined;
-  const [index, setIndex] = useState(att?.index ?? 0);
-  const [save, setSave] = useState<Save>('saved');
-  const [pending, setPending] = useState<{ qi: number; choice: number } | null>(
-    null,
+  // Đường dẫn chỉ có id bài: lấy id lượt từ GET /me/assignments rồi đọc lượt (GET /attempts/{id}).
+  const q = useApiQuery(
+    ['attempt', aid, me?.id],
+    async () => {
+      const row = await findMyAssignment(aid);
+      if (!row?.attemptId) return null;
+      return api<AttemptView>(`/attempts/${row.attemptId}`);
+    },
+    { enabled: !!me && !!aid },
   );
+  const att = q.data ?? undefined;
+  const setAtt = q.setData;
+
+  /** null: chưa chuyển câu, dùng câu đang xem đã lưu trên máy chủ (RB-13). */
+  const [index, setIndex] = useState<number | null>(null);
+  const [save, setSave] = useState<Save>('saved');
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  /** Lựa chọn chưa lưu xong, theo chỉ số câu. */
+  const [pending, setPending] = useState<Record<number, number | null>>({});
   const [confirm, setConfirm] = useState(false);
   const [submitErr, setSubmitErr] = useState(false);
-  const [conflict, setConflict] = useState<{ qs: number[]; at: number } | null>(
-    null,
-  );
-  const knownVersion = useRef(att?.version ?? 0);
-  const knownAnswers = useRef(att?.answers ?? []);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const [submitting, setSubmitting] = useState(false);
+  const [conflict, setConflict] = useState<{
+    qs: number[];
+    at: number;
+    fresh: AttemptView;
+  } | null>(null);
 
-  // Phát hiện ghi từ thiết bị khác (S-08): version đổi mà không phải do chính tab này ghi.
-  const version = att?.version;
+  const attemptId = useRef<string | null>(null);
+  const version = useRef(0);
+  const known = useRef<(number | null)[]>([]);
+  const queue = useRef(new Map<number, number | null>());
+  const running = useRef<Promise<Drain> | null>(null);
+  const conflictOpen = useRef(false);
+
+  // Lần đầu có lượt: nhớ version và đáp án máy chủ đang giữ.
   useEffect(() => {
-    if (!att || version === undefined || version === knownVersion.current)
+    if (!att || attemptId.current === att.id) return;
+    attemptId.current = att.id;
+    version.current = att.version;
+    known.current = [...att.answers];
+  }, [att]);
+  useEffect(() => {
+    conflictOpen.current = !!conflict;
+  }, [conflict]);
+
+  const syncPending = () => setPending(Object.fromEntries(queue.current));
+
+  /** Nhận bản mới nhất của máy chủ làm bản đang hiện. */
+  const apply = (fresh: AttemptView) => {
+    version.current = fresh.version;
+    known.current = [...fresh.answers];
+    setAtt(fresh);
+  };
+
+  const fetchFresh = () => api<AttemptView>(`/attempts/${attemptId.current}`);
+
+  /** So bản trên máy chủ với bản tab này biết: bài đóng hay đã nộp thì nhận luôn; version khác thì báo xung đột. */
+  const onFresh = (fresh: AttemptView) => {
+    if (fresh.status !== 'IN_PROGRESS' || fresh.assignmentStatus === 'CLOSED') {
+      queue.current.clear();
+      syncPending();
+      setSave('saved');
+      apply(fresh);
       return;
-    if (att.status !== 'in_progress') return;
-    const qs = att.answers
-      .map((v, i) => (v !== knownAnswers.current[i] ? i : -1))
+    }
+    if (fresh.version === version.current) return;
+    const qs = fresh.answers
+      .map((v, i) => (v !== (known.current[i] ?? null) ? i : -1))
       .filter((i) => i >= 0);
-    setConflict({ qs, at: att.savedAt ?? Date.now() });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version]);
+    setConflict({ qs, at: Date.now(), fresh });
+  };
+
+  const onSaveError = async (e: unknown): Promise<Drain> => {
+    if (isApiError(e) && e.status === 0) {
+      // Mất mạng: giữ hàng đợi, hiện băng cảnh báo và nút Thử lại.
+      setSave('failed');
+      return 'failed';
+    }
+    queue.current.clear();
+    syncPending();
+    setSave('saved');
+    if (isApiError(e, 'ATTEMPT_SUBMITTED')) {
+      nav(P.attemptResult(aid), { replace: true });
+      return 'stopped';
+    }
+    if (isApiError(e, 'VERSION_CONFLICT', 'ASSIGNMENT_CLOSED')) {
+      try {
+        const fresh = await fetchFresh();
+        if (
+          isApiError(e, 'VERSION_CONFLICT') &&
+          fresh.version === version.current
+        )
+          apply(fresh);
+        else onFresh(fresh);
+      } catch {
+        if (isApiError(e, 'ASSIGNMENT_CLOSED'))
+          setAtt((d) =>
+            d
+              ? { ...d, assignmentStatus: 'CLOSED', status: 'AUTO_CLOSED' }
+              : (d ?? null),
+          );
+        else setSave('failed');
+      }
+      return 'stopped';
+    }
+    toast(errorMessage(e, 'Chưa lưu được câu trả lời.'), 'danger');
+    return 'stopped';
+  };
+
+  /** Gửi lần lượt các lựa chọn trong hàng đợi, mỗi lần một yêu cầu với version mới nhất. */
+  const drain = async (): Promise<Drain> => {
+    while (queue.current.size > 0) {
+      const [qi, choice] = queue.current.entries().next().value as [
+        number,
+        number | null,
+      ];
+      setSave('saving');
+      try {
+        const r = await api<SaveAnswerResponse>(
+          `/attempts/${attemptId.current}/answers/${qi}`,
+          { method: 'PUT', body: { choice, version: version.current } },
+        );
+        version.current = r.version;
+        known.current[qi] = choice;
+        setSavedAt(r.savedAt);
+        // Trong lúc gửi có thể đã chọn lại câu này: giữ lại để gửi tiếp.
+        if (queue.current.get(qi) === choice) queue.current.delete(qi);
+        syncPending();
+        setAtt((d) =>
+          d
+            ? {
+                ...d,
+                version: r.version,
+                answers: d.answers.map((v, i) => (i === qi ? choice : v)),
+              }
+            : (d ?? null),
+        );
+      } catch (e) {
+        return onSaveError(e);
+      }
+    }
+    setSave('saved');
+    return 'ok';
+  };
+
+  const flush = () => {
+    if (!running.current)
+      running.current = drain().finally(() => {
+        running.current = null;
+      });
+    return running.current;
+  };
+
+  // Kiểm tra bản mới khi quay lại tab và theo chu kỳ (S-08); chỉ khi không đang lưu.
+  const checkRemote = async () => {
+    if (
+      !attemptId.current ||
+      running.current ||
+      queue.current.size > 0 ||
+      conflictOpen.current
+    )
+      return;
+    try {
+      onFresh(await fetchFresh());
+    } catch {
+      // Lỗi mạng lúc kiểm tra ngầm: bỏ qua, lần lưu tới sẽ báo.
+    }
+  };
+  const checkRef = useRef(checkRemote);
+  useEffect(() => {
+    checkRef.current = checkRemote;
+  });
+  const watching =
+    !!att && att.status === 'IN_PROGRESS' && att.assignmentStatus === 'OPEN';
+  useEffect(() => {
+    if (!watching) return;
+    const check = () => {
+      if (document.visibilityState === 'visible') void checkRef.current();
+    };
+    const timer = window.setInterval(check, POLL_MS);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [watching]);
 
   const back = (
     <Button to={P.learnerHome} variant="secondary" full>
@@ -147,6 +315,12 @@ export function Attempt() {
         </div>
       </LearnerShell>
     );
+  // Không có quyền hay không thấy lượt: về màn giới thiệu bài, màn đó báo đúng trạng thái.
+  if (
+    q.state === 'error' &&
+    (q.error?.status === 403 || q.error?.status === 404)
+  )
+    return <Navigate to={P.attempt(aid)} replace />;
   if (q.state === 'error')
     return (
       <LearnerShell
@@ -164,49 +338,26 @@ export function Attempt() {
       </LearnerShell>
     );
 
-  if (
-    !asg ||
-    !me ||
-    !att ||
-    !asg.roster.some((r) => r.accountId === me.id) ||
-    att.status === 'not_started'
-  )
-    return <Navigate to={P.attempt(aid)} replace />;
-  if (att.status === 'submitted' && asg.status === 'open')
+  // Chưa có lượt (chưa bấm Bắt đầu) hoặc không được giao: về S-03.
+  if (!att) return <Navigate to={P.attempt(aid)} replace />;
+  if (att.status === 'SUBMITTED')
     return <Navigate to={P.attemptResult(aid)} replace />;
 
-  const n = asg.questions.length;
-  const locked = asg.status === 'closed' || att.status === 'auto_closed';
-  const cur = Math.min(index, n - 1);
-  const qn = asg.questions[cur];
-  const selected =
-    pending && pending.qi === cur
-      ? pending.choice
-      : ((att.answers[cur] as number | null | undefined) ?? null);
+  const n = att.questions.length;
+  const locked =
+    att.assignmentStatus === 'CLOSED' || att.status === 'AUTO_CLOSED';
+  const cur = Math.max(0, Math.min(index ?? att.currentIndex, n - 1));
+  const qn = att.questions[cur];
   const shownAnswers = att.answers.map((v, i) =>
-    pending && pending.qi === i ? pending.choice : v,
+    i in pending ? pending[i] : v,
   );
+  const selected = shownAnswers[cur] ?? null;
+  const pendingQs = Object.keys(pending).map(Number);
 
   const commit = (qi: number, choice: number) => {
-    if (offline) {
-      setPending({ qi, choice });
-      setSave('failed');
-      return;
-    }
-    setPending({ qi, choice });
-    setSave('saving');
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      saveAnswer(aid, me.id, qi, choice);
-      const fresh = useStore.getState().assignments.find((a) => a.id === aid)
-        ?.attempts[me.id];
-      if (fresh) {
-        knownVersion.current = fresh.version;
-        knownAnswers.current = fresh.answers;
-      }
-      setPending(null);
-      setSave('saved');
-    }, 280);
+    queue.current.set(qi, choice);
+    syncPending();
+    void flush();
   };
   const choose = (c: number) => {
     if (locked || conflict) return;
@@ -215,30 +366,61 @@ export function Attempt() {
   const go = (i: number) => {
     const next = Math.max(0, Math.min(n - 1, i));
     setIndex(next);
-    setIdx(aid, me.id, next);
+    if (locked) return;
+    // Nhớ câu đang xem để thiết bị khác mở đúng chỗ (RB-13); lỗi thì bỏ qua, không chặn làm bài.
+    void api(`/attempts/${att.id}`, {
+      method: 'PATCH',
+      body: { currentIndex: next },
+    }).catch((e: unknown) => {
+      if (isApiError(e, 'ASSIGNMENT_CLOSED', 'ATTEMPT_SUBMITTED'))
+        void checkRef.current();
+    });
   };
   const empties = shownAnswers
     .map((v, i) => (v === null || v === undefined ? i + 1 : 0))
     .filter(Boolean);
 
-  const doSubmit = () => {
-    if (offline) {
-      setConfirm(false);
-      setSubmitErr(true);
-      return;
-    }
-    const r = submit(aid, me.id);
+  const doSubmit = async () => {
     setConfirm(false);
-    setSubmitErr(false);
-    if (r === 'ok') {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      // Lưu hết lựa chọn còn trong hàng đợi trước khi nộp.
+      const saved = await flush();
+      if (saved === 'failed') {
+        setSubmitErr(true);
+        return;
+      }
+      if (saved === 'stopped') return;
+      await api<AttemptView>(`/attempts/${att.id}/submit`, { method: 'POST' });
+      setSubmitErr(false);
       toast('Đã nộp bài');
       nav(P.attemptResult(aid));
+    } catch (e) {
+      if (isApiError(e) && e.status === 0) setSubmitErr(true);
+      else if (isApiError(e, 'ASSIGNMENT_CLOSED')) {
+        setSubmitErr(false);
+        try {
+          onFresh(await fetchFresh());
+        } catch {
+          setAtt((d) =>
+            d
+              ? { ...d, assignmentStatus: 'CLOSED', status: 'AUTO_CLOSED' }
+              : (d ?? null),
+          );
+        }
+      } else {
+        setSubmitErr(false);
+        toast(errorMessage(e, 'Chưa nộp được bài. Thử lại.'), 'danger');
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
   const reload = () => {
-    knownVersion.current = att.version;
-    knownAnswers.current = att.answers;
-    setPending(null);
+    if (conflict) apply(conflict.fresh);
+    queue.current.clear();
+    syncPending();
     setSave('saved');
     setConflict(null);
   };
@@ -250,7 +432,7 @@ export function Attempt() {
         variant="secondary"
         icon={RefreshCw}
         style={{ flex: 1 }}
-        onClick={() => pending && commit(pending.qi, pending.choice)}
+        onClick={() => void flush()}
       >
         Thử lại
       </Button>
@@ -283,7 +465,7 @@ export function Attempt() {
           Câu tiếp
         </Button>
       </div>
-      <Button full onClick={() => setConfirm(true)}>
+      <Button full onClick={() => setConfirm(true)} disabled={submitting}>
         Nộp bài
       </Button>
     </>
@@ -301,16 +483,11 @@ export function Attempt() {
       tabs={false}
       noBell
       fixedHeight
-      right={
-        <SaveIndicator
-          state={save}
-          time={att.savedAt ? hm(att.savedAt) : undefined}
-        />
-      }
+      right={<SaveIndicator state={save} time={savedAt ? hm(savedAt) : ''} />}
       banner={
-        failed && pending ? (
+        failed && pendingQs.length > 0 ? (
           <OfflineBanner
-            text={`Chưa lưu được câu ${pending.qi + 1}. Kiểm tra mạng rồi bấm Thử lại.`}
+            text={`Chưa lưu được câu ${pendingQs.map((i) => i + 1).join(', ')}. Kiểm tra mạng rồi bấm Thử lại.`}
             sub="Các câu đã lưu trước đó vẫn an toàn."
           />
         ) : undefined
@@ -341,32 +518,6 @@ export function Attempt() {
           </Choice>
         ))}
       </div>
-      {!locked && (
-        <div
-          style={{
-            border: '2px dashed var(--border)',
-            borderRadius: 16,
-            padding: '8px 12px',
-            display: 'flex',
-            gap: 10,
-            alignItems: 'center',
-            flexWrap: 'wrap',
-          }}
-        >
-          <span className="cap muted" style={{ flex: 1, minWidth: 160 }}>
-            Chỉ để demo: đã trả lời {answered(att)}/{n} câu. Giả lập một thiết
-            bị khác trả lời câu chưa làm.
-          </span>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => other(aid, me.id)}
-          >
-            Giả lập thiết bị khác
-          </Button>
-        </div>
-      )}
-
       {confirm && (
         <Dialog
           title="Nộp bài?"
@@ -382,7 +533,7 @@ export function Attempt() {
               >
                 Xem lại
               </Button>
-              <Button onClick={doSubmit}>Nộp bài</Button>
+              <Button onClick={() => void doSubmit()}>Nộp bài</Button>
             </>
           }
         >
@@ -402,7 +553,7 @@ export function Attempt() {
               <Button variant="ghost" onClick={() => setSubmitErr(false)}>
                 Để sau
               </Button>
-              <Button icon={RefreshCw} onClick={doSubmit}>
+              <Button icon={RefreshCw} onClick={() => void doSubmit()}>
                 Thử lại
               </Button>
             </>
@@ -436,9 +587,9 @@ export function Attempt() {
             </Button>
           }
         >
-          Giáo viên đã đóng bài{asg.closedAt ? ` lúc ${hm(asg.closedAt)}` : ''}.
-          Lượt của bạn được chốt với {answered(att)}/{n} câu đã trả lời. Kết quả
-          hiện ở Trang chính.
+          Giáo viên đã đóng bài. Lượt của bạn được chốt với{' '}
+          {countAnswered(att.answers)}/{n} câu đã trả lời. Kết quả hiện ở Trang
+          chính.
         </Dialog>
       )}
     </LearnerShell>
