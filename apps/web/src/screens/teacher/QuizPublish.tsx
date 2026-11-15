@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from '@/lib/router';
 import { CircleAlert, CircleCheck } from 'lucide-react';
+import type { QuizDetail, QuizValidation } from '@aquora/contracts';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -15,53 +16,108 @@ import {
   toast,
 } from '../../ui';
 import { P } from '../../routes';
-import { useStore } from '../../mock/store';
-import { useMockQuery } from '../../mock/demo';
-import { questionTitle, validateQuiz } from './validate';
+import { errorMessage, isApiError } from '../../lib/api';
+import { useApiQuery } from '../../lib/query';
+import { QUIZ_FORBIDDEN, isQuizForbidden, quizApi } from './quizApi';
+import { questionTitle, splitIssues } from './validate';
 
-/** T-03 Kiểm tra và xuất bản. Chặn xuất bản khi còn lỗi. */
+type PublishData = {
+  quiz: QuizDetail;
+  validation: QuizValidation;
+  /** Quiz gốc khi đang xuất bản lại một bản sửa (lấy trạng thái công khai hiện tại). */
+  original: QuizDetail | null;
+};
+
+async function loadPublish(quizId: string): Promise<PublishData> {
+  const [quiz, validation] = await Promise.all([
+    quizApi.get(quizId),
+    quizApi.validation(quizId),
+  ]);
+  const original = quiz.revisionOfId
+    ? await quizApi.get(quiz.revisionOfId)
+    : null;
+  return { quiz, validation, original };
+}
+
+/** T-03 Kiểm tra và xuất bản. Lỗi lấy từ GET /quizzes/{id}/validation; chặn xuất bản khi còn lỗi. */
 export default function QuizPublish() {
   const { quizId = '' } = useParams();
-  const nav = useNavigate();
-  const quiz = useStore((s) => s.quizzes.find((x) => x.id === quizId));
-  const publishQuiz = useStore((s) => s.publishQuiz);
-  const publishRevision = useStore((s) => s.publishRevision);
-  const setVisibility = useStore((s) => s.setQuizVisibility);
-  const original = useStore((s) =>
-    s.quizzes.find((x) => x.id === (quiz?.revisionOf ?? quiz?.id)),
+  const q = useApiQuery(['quiz-publish', quizId], () => loadPublish(quizId), {
+    enabled: !!quizId,
+  });
+
+  if (isQuizForbidden(q.error)) return <Navigate to={QUIZ_FORBIDDEN} replace />;
+  const sub = q.data
+    ? `${q.data.quiz.title} · ${q.data.quiz.questions.length} câu`
+    : undefined;
+
+  if (q.state === 'loading' || !q.data)
+    return (
+      <TeacherShell active="Quiz" title="Kiểm tra & xuất bản" sub={sub}>
+        {q.state === 'error' ? (
+          <ErrorState onRetry={q.retry} />
+        ) : (
+          <SkelCards n={2} />
+        )}
+      </TeacherShell>
+    );
+
+  return (
+    <PublishBody
+      key={q.data.quiz.id}
+      data={q.data}
+      sub={sub ?? ''}
+      reload={q.reload}
+    />
   );
-  const [isPublic, setIsPublic] = useState(original?.visibility === 'public');
-  const q = useMockQuery(quiz);
+}
 
-  if (!quiz) return <Navigate to={P.forbidden} replace />;
-  const sub = `${quiz.title} · ${quiz.questions.length} câu`;
+function PublishBody({
+  data,
+  sub,
+  reload,
+}: {
+  data: PublishData;
+  sub: string;
+  reload: () => Promise<void>;
+}) {
+  const nav = useNavigate();
+  const { quiz, validation, original } = data;
+  const [isPublic, setIsPublic] = useState(
+    (original ?? quiz).visibility === 'PUBLIC',
+  );
+  const [busy, setBusy] = useState(false);
 
-  if (q.state === 'loading')
-    return (
-      <TeacherShell active="Quiz" title="Kiểm tra & xuất bản" sub={sub}>
-        <SkelCards n={2} />
-      </TeacherShell>
-    );
-  if (q.state === 'error')
-    return (
-      <TeacherShell active="Quiz" title="Kiểm tra & xuất bản" sub={sub}>
-        <ErrorState onRetry={q.retry} />
-      </TeacherShell>
-    );
+  const { global, perQuestion } = splitIssues(validation.issues);
+  const total = validation.issues.length;
+  const valid = validation.valid && total === 0;
+  const isRevision = !!quiz.revisionOfId;
 
-  const { issues, global } = validateQuiz(quiz);
-  const total = issues.length + global.length;
-  const valid = total === 0;
-  const isRevision = !!quiz.revisionOf;
-
-  const publish = () => {
-    if (!valid) return;
-    const target = quiz.revisionOf ?? quiz.id;
-    if (isRevision) publishRevision(quiz.id);
-    else publishQuiz(quiz.id);
-    setVisibility(target, isPublic ? 'public' : 'private');
-    toast(isPublic ? 'Đã xuất bản và công khai' : 'Đã xuất bản');
-    nav(P.quizHost(target));
+  const publish = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    const visibility = isPublic ? 'PUBLIC' : 'PRIVATE';
+    const target = quiz.revisionOfId ?? quiz.id;
+    try {
+      if (quiz.revisionOfId) {
+        // Bản sửa xuất bản qua quiz gốc; công khai là thuộc tính của quiz gốc nên đổi riêng nếu khác.
+        const published = await quizApi.publishRevision(quiz.revisionOfId);
+        if (published.visibility !== visibility)
+          await quizApi.setVisibility(target, visibility);
+      } else {
+        await quizApi.publish(quiz.id, visibility);
+      }
+      toast(isPublic ? 'Đã xuất bản và công khai' : 'Đã xuất bản');
+      nav(P.quizHost(target));
+    } catch (e) {
+      toast(errorMessage(e, 'Chưa xuất bản được quiz. Hãy thử lại.'), 'danger');
+      // Quiz đổi ở nơi khác hoặc còn lỗi: tải lại kết quả kiểm tra để hiện đúng.
+      if (
+        isApiError(e, 'QUIZ_INVALID', 'VERSION_CONFLICT', 'QUIZ_NOT_PUBLISHED')
+      )
+        await reload();
+      setBusy(false);
+    }
   };
 
   return (
@@ -94,12 +150,12 @@ export default function QuizPublish() {
           </Notice>
         )}
         <ul aria-label="Kết quả kiểm tra">
-          {global.map((m) => (
-            <li key={m} style={rowStyle}>
+          {global.map((it) => (
+            <li key={`${it.field}-${it.message}`} style={rowStyle}>
               <span style={{ color: 'var(--danger)' }}>
                 <Ic i={CircleAlert} size={20} />
               </span>
-              <span style={{ flex: 1 }}>{m}</span>
+              <span style={{ flex: 1 }}>{it.message}</span>
               <Button size="sm" variant="ghost" to={P.quizEdit(quiz.id)}>
                 Sửa
               </Button>
@@ -128,19 +184,19 @@ export default function QuizPublish() {
                   </span>
                 </li>
               ))
-            : issues.map((it, k) => (
-                <li key={`${it.index}-${k}`} style={rowStyle}>
+            : perQuestion.map((it, k) => (
+                <li key={`${it.questionIndex}-${k}`} style={rowStyle}>
                   <span style={{ color: 'var(--danger)' }}>
                     <Ic i={CircleAlert} size={20} />
                   </span>
                   <span className="md" style={{ width: 72 }}>
-                    Câu {it.index + 1}
+                    Câu {it.questionIndex + 1}
                   </span>
                   <span style={{ flex: 1 }}>{it.message}</span>
                   <Button
                     size="sm"
                     variant="ghost"
-                    to={`${P.quizEdit(quiz.id)}?q=${it.index + 1}`}
+                    to={`${P.quizEdit(quiz.id)}?q=${it.questionIndex + 1}`}
                   >
                     Sửa
                   </Button>
@@ -186,7 +242,7 @@ export default function QuizPublish() {
           <Button variant="ghost" to={P.quizEdit(quiz.id)}>
             Quay lại soạn
           </Button>
-          <Button disabled={!valid} onClick={publish}>
+          <Button disabled={!valid || busy} onClick={publish}>
             {isRevision ? 'Xuất bản lại' : 'Xuất bản'}
           </Button>
         </div>
