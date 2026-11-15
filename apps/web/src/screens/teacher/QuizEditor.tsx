@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Navigate,
   useNavigate,
@@ -34,26 +34,60 @@ import {
   toast,
 } from '../../ui';
 import { P } from '../../routes';
-import { useStore } from '../../mock/store';
-import { useDemo, useMockQuery } from '../../mock/demo';
-import type { Question, Quiz } from '../../mock/types';
+import type { QuestionInput, QuizDetail } from '@aquora/contracts';
+import {
+  NETWORK_ERROR,
+  errorMessage,
+  fieldErrors,
+  isApiError,
+} from '../../lib/api';
+import { useApiQuery } from '../../lib/query';
 import { dmy, hhmm } from './format';
-import { isBlankQuestion, questionIssues } from './validate';
+import {
+  QUIZ_FORBIDDEN,
+  isQuizForbidden,
+  quizApi,
+  toQuestionInput,
+} from './quizApi';
+import { isBlankQuestion, issuesByQuestion, questionIssues } from './validate';
 
-const blank = (): Question => ({
-  id: `q_${Math.random().toString(36).slice(2, 8)}`,
+/** Câu hỏi đang soạn: `key` chỉ dùng phía máy khách vì API tạo lại id câu sau mỗi lần lưu. */
+type DraftQuestion = QuestionInput & { key: string };
+type Draft = {
+  title: string;
+  description: string;
+  questions: DraftQuestion[];
+};
+type SaveState = 'saved' | 'saving' | 'failed' | 'conflict';
+
+/** Giới hạn của API (SaveQuizDto). */
+const MAX_QUESTIONS = 100;
+
+const newKey = () => `k_${Math.random().toString(36).slice(2, 10)}`;
+const blank = (): DraftQuestion => ({
+  key: newKey(),
   text: '',
   options: ['', '', '', ''],
-  correct: null,
+  correctIndex: null,
+});
+const toDraft = (quiz: QuizDetail): Draft => ({
+  title: quiz.title,
+  description: quiz.description,
+  questions: quiz.questions.map((qn) => ({
+    ...toQuestionInput(qn),
+    key: qn.id,
+  })),
 });
 
-/** T-02 Soạn quiz (editor). */
+/** T-02 Soạn quiz (editor): GET /quizzes/{id}, lưu nháp PUT kèm version, bản sửa qua /revision. */
 export default function QuizEditorPage() {
   const { quizId = '' } = useParams();
-  const quiz = useStore((s) => s.quizzes.find((x) => x.id === quizId));
-  const q = useMockQuery(quiz);
+  const q = useApiQuery(['quiz', quizId], () => quizApi.get(quizId), {
+    enabled: !!quizId,
+  });
+  const quiz = q.data;
 
-  if (!quiz) return <Navigate to={P.forbidden} replace />;
+  if (isQuizForbidden(q.error)) return <Navigate to={QUIZ_FORBIDDEN} replace />;
 
   if (q.state === 'loading')
     return (
@@ -115,11 +149,11 @@ export default function QuizEditorPage() {
       </TeacherShell>
     );
 
-  if (q.state === 'error')
+  if (q.state === 'error' || !quiz)
     return (
       <TeacherShell
         active="Quiz"
-        title={quiz.title}
+        title="Soạn quiz"
         actions={
           <Button variant="secondary" to={P.quizzes}>
             Về thư viện quiz
@@ -128,82 +162,159 @@ export default function QuizEditorPage() {
       >
         <ErrorState
           title="Không mở được quiz"
-          text="Máy chủ không phản hồi. Quiz của bạn không bị mất; kiểm tra mạng rồi bấm Thử lại."
+          text={
+            q.error && q.error.status !== 0
+              ? `${q.error.message} Quiz của bạn không bị mất.`
+              : 'Máy chủ không phản hồi. Quiz của bạn không bị mất; kiểm tra mạng rồi bấm Thử lại.'
+          }
           onRetry={q.retry}
         />
       </TeacherShell>
     );
 
-  return <EditorBody key={quiz.id} quiz={quiz} />;
+  return <EditorBody key={quiz.id} quiz={quiz} onReload={q.retry} />;
 }
 
-function EditorBody({ quiz }: { quiz: Quiz }) {
+function EditorBody({
+  quiz,
+  onReload,
+}: {
+  quiz: QuizDetail;
+  onReload: () => void;
+}) {
   const nav = useNavigate();
   const [sp] = useSearchParams();
-  const saveQuiz = useStore((s) => s.saveQuiz);
-  const createRevision = useStore((s) => s.createRevision);
-  const deleteQuiz = useStore((s) => s.deleteQuiz);
-  const original = useStore((s) =>
-    quiz.revisionOf
-      ? s.quizzes.find((x) => x.id === quiz.revisionOf)
-      : undefined,
-  );
-  const existingRevision = useStore((s) =>
-    s.quizzes.find((x) => x.revisionOf === quiz.id),
-  );
-  const offline = useDemo((s) => s.offline);
 
-  const readOnly = quiz.status === 'published';
-  const [draft, setDraft] = useState<Quiz>(quiz);
+  const readOnly = quiz.status === 'PUBLISHED';
+  const isRevision = !!quiz.revisionOfId;
+  const [draft, setDraft] = useState<Draft>(() => toDraft(quiz));
   const [cur, setCur] = useState(() => {
     const n = Number(sp.get('q'));
     return n >= 1 && n <= quiz.questions.length ? n - 1 : 0;
   });
   const [dirty, setDirty] = useState(false);
-  const [save, setSave] = useState<'saved' | 'saving' | 'failed'>('saved');
-  const [savedAt, setSavedAt] = useState(quiz.updatedAt);
+  const [save, setSave] = useState<SaveState>('saved');
+  const [saveError, setSaveError] = useState('');
+  /** Lỗi theo trường của lần lưu gần nhất (VALIDATION_FAILED), ví dụ `questions[2].text`. */
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
+  const [savedAt, setSavedAt] = useState(() => Date.parse(quiz.updatedAt));
   const [tick, setTick] = useState(0);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [busy, setBusy] = useState(false);
+  /** Quiz gốc (khi đang sửa bản sửa) để ghi ngày xuất bản. */
+  const [original, setOriginal] = useState<QuizDetail | null>(null);
+  /** Bản sửa đang có (khi xem quiz đã xuất bản) để đổi nút Tạo / Mở bản sửa. */
+  const [existingRevision, setExistingRevision] = useState(false);
+
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  /** Version máy chủ đang giữ; mỗi lần lưu thành công API tăng version. */
+  const versionRef = useRef(quiz.version);
+  /** Đếm số lần sửa để biết lần lưu vừa xong có còn là bản mới nhất không. */
+  const editGen = useRef(0);
+  /** Các lần lưu chạy nối tiếp để không gửi hai PUT cùng một version. */
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const stopped = useRef(false);
+  /** Đã gặp VERSION_CONFLICT: ngừng tự lưu cho tới khi tải lại. */
+  const conflictRef = useRef(false);
 
-  // Lưu nháp tự động sau mỗi thay đổi (debounce). Mất kết nối thì báo "Chưa lưu được".
   useEffect(() => {
-    if (!dirty || readOnly) return;
-    setSave('saving');
-    const t = setTimeout(() => {
-      if (useDemo.getState().offline) {
-        setSave('failed');
-        return;
-      }
-      saveQuiz(draftRef.current);
-      setSavedAt(Date.now());
-      setSave('saved');
-      setDirty(false);
-    }, 700);
-    return () => clearTimeout(t);
-  }, [draft, dirty, offline, tick, readOnly, saveQuiz]);
+    let alive = true;
+    if (quiz.revisionOfId)
+      quizApi
+        .get(quiz.revisionOfId)
+        .then((o) => alive && setOriginal(o))
+        .catch(() => undefined);
+    else if (quiz.status === 'PUBLISHED')
+      quizApi
+        .revision(quiz.id)
+        .then((r) => alive && setExistingRevision(!!r))
+        .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [quiz.id, quiz.revisionOfId, quiz.status]);
 
-  // Rời trang khi còn thay đổi chưa lưu: lưu ngay nếu có mạng.
-  useEffect(
-    () => () => {
-      if (dirtyRef.current && !useDemo.getState().offline)
-        saveQuiz(draftRef.current);
-    },
-    [saveQuiz],
+  const enqueue = useCallback((job: () => Promise<void>) => {
+    const next = chain.current.then(job, job);
+    chain.current = next.catch(() => undefined);
+    return next;
+  }, []);
+
+  /** PUT /quizzes/{id} với nội dung đang soạn và version hiện tại. */
+  const persist = useCallback(
+    () =>
+      quizApi
+        .save(quiz.id, {
+          title: draftRef.current.title,
+          description: draftRef.current.description,
+          questions: draftRef.current.questions.map(toQuestionInput),
+          version: versionRef.current,
+        })
+        .then((saved) => {
+          versionRef.current = saved.version;
+          return saved;
+        }),
+    [quiz.id],
   );
 
-  const update = (fn: (d: Quiz) => Quiz) => {
+  // Lưu nháp tự động sau mỗi thay đổi (debounce 700 ms). Lỗi thì báo "Chưa lưu được" và cho Thử lại.
+  useEffect(() => {
+    if (!dirty || readOnly || conflictRef.current) return;
+    setSave('saving');
+    const t = setTimeout(() => {
+      void enqueue(async () => {
+        if (stopped.current) return;
+        const gen = editGen.current;
+        try {
+          const saved = await persist();
+          setSavedAt(Date.parse(saved.updatedAt));
+          setServerErrors({});
+          setSaveError('');
+          if (editGen.current === gen) {
+            setDirty(false);
+            setSave('saved');
+          }
+        } catch (e) {
+          if (isApiError(e, 'VERSION_CONFLICT')) {
+            conflictRef.current = true;
+            setSaveError(e.message);
+            setSave('conflict');
+            return;
+          }
+          const fields = fieldErrors(e);
+          setServerErrors(fields);
+          setSaveError(errorMessage(e, 'Chưa lưu được bản nháp.'));
+          setSave('failed');
+          if (isApiError(e) && e.status !== 0)
+            toast(errorMessage(e, 'Chưa lưu được bản nháp.'), 'danger');
+        }
+      });
+    }, 700);
+    return () => clearTimeout(t);
+  }, [draft, dirty, tick, readOnly, enqueue, persist]);
+
+  // Rời trang khi còn thay đổi chưa lưu: gửi lần lưu cuối (không chờ kết quả).
+  useEffect(
+    () => () => {
+      if (dirtyRef.current && !stopped.current && !conflictRef.current)
+        enqueue(() => persist().then(() => undefined)).catch(() => undefined);
+    },
+    [enqueue, persist],
+  );
+
+  const update = (fn: (d: Draft) => Draft) => {
     if (readOnly) return;
+    editGen.current += 1;
     setDraft((d) => fn(d));
     setDirty(true);
   };
-  const setQ = (i: number, fn: (qn: Question) => Question) =>
+  const setQ = (i: number, fn: (qn: DraftQuestion) => DraftQuestion) =>
     update((d) => ({
       ...d,
       questions: d.questions.map((x, k) => (k === i ? fn(x) : x)),
@@ -224,6 +335,10 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
     setCur(to);
   };
   const add = () => {
+    if (n >= MAX_QUESTIONS) {
+      toast(`Một quiz tối đa ${MAX_QUESTIONS} câu.`, 'danger');
+      return;
+    }
     update((d) => ({ ...d, questions: [...d.questions, blank()] }));
     setCur(n);
   };
@@ -236,30 +351,46 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
     setConfirmDelete(false);
   };
   const duplicate = () => {
+    if (n >= MAX_QUESTIONS) {
+      toast(`Một quiz tối đa ${MAX_QUESTIONS} câu.`, 'danger');
+      return;
+    }
     update((d) => {
       const arr = [...d.questions];
       arr.splice(idx + 1, 0, {
         ...qn,
-        id: blank().id,
-        options: [...qn.options] as Question['options'],
+        key: newKey(),
+        options: [...qn.options] as QuestionInput['options'],
       });
       return { ...d, questions: arr };
     });
     setCur(idx + 1);
   };
 
+  // Gợi ý tức thì theo RB-01, RB-02 cộng lỗi theo trường của lần lưu gần nhất từ API.
+  const serverByQ = useMemo(
+    () => issuesByQuestion(serverErrors),
+    [serverErrors],
+  );
   const issuesByQ = useMemo(
     () =>
-      draft.questions.map((x) => (isBlankQuestion(x) ? [] : questionIssues(x))),
-    [draft.questions],
+      draft.questions.map((x, i) => [
+        ...(serverByQ[i] ?? []),
+        ...(isBlankQuestion(x) ? [] : questionIssues(x)),
+      ]),
+    [draft.questions, serverByQ],
   );
+  const qServerError = (field: string) =>
+    serverErrors[`questions[${idx}].${field}`];
+  const optionError = (i: number) =>
+    serverErrors[`questions[${idx}].options[${i}]`];
 
-  const isRevision = !!quiz.revisionOf;
+  const originalDate = original?.publishedAt ?? original?.updatedAt;
   const subText = readOnly
     ? 'Đã xuất bản · chỉ xem'
     : isRevision
-      ? `Bản sửa của bản đã xuất bản ${original ? dmy(original.updatedAt) : ''} · lưu tự động`
-      : save === 'failed'
+      ? `Bản sửa của bản đã xuất bản ${originalDate ? dmy(Date.parse(originalDate)) : ''} · lưu tự động`
+      : save === 'failed' || save === 'conflict'
         ? 'Nháp · chưa lưu được'
         : quiz.questions.length === 0 && n === 0
           ? 'Nháp'
@@ -267,16 +398,39 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
 
   const canPublish = !readOnly && save === 'saved' && !dirty && n > 0;
 
-  const createRev = () => {
-    const id = createRevision(quiz.id);
-    toast(existingRevision ? 'Đã mở bản sửa' : 'Đã tạo bản sửa', 'info');
-    nav(P.quizEdit(id));
+  const createRev = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const rev = await quizApi.createRevision(quiz.id);
+      toast(existingRevision ? 'Đã mở bản sửa' : 'Đã tạo bản sửa', 'info');
+      nav(P.quizEdit(rev.id));
+    } catch (e) {
+      toast(errorMessage(e, 'Chưa tạo được bản sửa. Hãy thử lại.'), 'danger');
+      setBusy(false);
+    }
   };
-  const cancelRevision = () => {
+  const cancelRevision = async () => {
+    if (busy) return;
+    setBusy(true);
+    stopped.current = true;
     dirtyRef.current = false;
-    deleteQuiz(quiz.id);
-    toast('Đã huỷ bản sửa', 'info');
-    nav(P.quizzes);
+    try {
+      // Chờ lần lưu đang chạy xong rồi mới xoá bản sửa (DELETE /quizzes/{id của bản sửa}).
+      await enqueue(() => quizApi.remove(quiz.id));
+      toast('Đã huỷ bản sửa', 'info');
+      nav(P.quizzes);
+    } catch (e) {
+      stopped.current = false;
+      toast(errorMessage(e, 'Chưa huỷ được bản sửa. Hãy thử lại.'), 'danger');
+      setConfirmCancel(false);
+      setBusy(false);
+    }
+  };
+  const reloadAfterConflict = () => {
+    stopped.current = true;
+    dirtyRef.current = false;
+    onReload();
   };
 
   return (
@@ -286,12 +440,12 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
       sub={subText}
       actions={
         readOnly ? (
-          <Button onClick={createRev}>
+          <Button onClick={createRev} disabled={busy}>
             {existingRevision ? 'Mở bản sửa' : 'Tạo bản sửa'}
           </Button>
         ) : (
           <>
-            {save === 'failed' ? (
+            {save === 'conflict' ? null : save === 'failed' ? (
               <Button
                 size="sm"
                 variant="secondary"
@@ -329,13 +483,31 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
           lại để dùng bản sửa cho hoạt động mới.
         </Notice>
       )}
-      {save === 'failed' && (
-        <Notice
-          tone="warning"
-          title={`Mất kết nối. Chưa lưu được câu ${idx + 1}.`}
-        >
-          Nội dung bạn gõ vẫn còn trên máy này. Kiểm tra mạng rồi bấm Thử lại;
-          không xuất bản được khi còn thay đổi chưa lưu.
+      {save === 'failed' &&
+        (saveError === NETWORK_ERROR ? (
+          <Notice
+            tone="warning"
+            title={`Mất kết nối. Chưa lưu được câu ${idx + 1}.`}
+          >
+            Nội dung bạn gõ vẫn còn trên máy này. Kiểm tra mạng rồi bấm Thử lại;
+            không xuất bản được khi còn thay đổi chưa lưu.
+          </Notice>
+        ) : (
+          <Notice tone="warning" title={saveError}>
+            {Object.keys(serverErrors).length > 0
+              ? 'Sửa các ô được đánh dấu rồi lưu lại; '
+              : 'Bấm Thử lại sau ít phút; '}
+            nội dung bạn gõ vẫn còn trên máy này. Không xuất bản được khi còn
+            thay đổi chưa lưu.
+          </Notice>
+        ))}
+      {save === 'conflict' && (
+        <Notice tone="warning" title={saveError}>
+          Quiz vừa được lưu hoặc xuất bản ở nơi khác (tab hay thiết bị khác).
+          Tải lại để xem bản mới nhất; thay đổi chưa lưu ở đây sẽ mất.{' '}
+          <Button size="sm" variant="secondary" onClick={reloadAfterConflict}>
+            Tải lại
+          </Button>
         </Notice>
       )}
 
@@ -384,7 +556,7 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
             >
               {draft.questions.map((x, i) => (
                 <li
-                  key={x.id}
+                  key={x.key}
                   draggable={!readOnly}
                   onDragStart={() => setDragFrom(i)}
                   onDragOver={(e) => {
@@ -468,6 +640,7 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
               variant={n === 0 ? 'primary' : 'secondary'}
               full
               icon={Plus}
+              disabled={n >= MAX_QUESTIONS}
               onClick={add}
             >
               Thêm câu
@@ -497,6 +670,8 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
               label="Tên quiz"
               value={draft.title}
               readOnly={readOnly}
+              maxLength={120}
+              error={serverErrors.title}
               placeholder="Ví dụ: Cây AVL"
               onChange={(e) => update((d) => ({ ...d, title: e.target.value }))}
             />
@@ -504,6 +679,8 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
               label="Mô tả (tuỳ chọn)"
               value={draft.description}
               readOnly={readOnly}
+              maxLength={500}
+              error={serverErrors.description}
               placeholder="Lớp, tuần, chủ đề"
               onChange={(e) =>
                 update((d) => ({ ...d, description: e.target.value }))
@@ -574,6 +751,8 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
                 label="Nội dung câu hỏi"
                 value={qn.text}
                 readOnly={readOnly}
+                maxLength={500}
+                error={qServerError('text')}
                 onChange={(e) =>
                   setQ(idx, (x) => ({ ...x, text: e.target.value }))
                 }
@@ -603,11 +782,16 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
                         type="text"
                         value={o}
                         readOnly={readOnly}
+                        maxLength={200}
+                        aria-invalid={optionError(i) ? true : undefined}
+                        title={optionError(i)}
                         aria-label={`Lựa chọn ${'ABCD'[i]}`}
                         style={{ flex: '1 1 200px', width: 'auto' }}
                         onChange={(e) =>
                           setQ(idx, (x) => {
-                            const opts = [...x.options] as Question['options'];
+                            const opts = [
+                              ...x.options,
+                            ] as QuestionInput['options'];
                             opts[i] = e.target.value;
                             return { ...x, options: opts };
                           })
@@ -622,20 +806,20 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
                           cursor: readOnly ? 'default' : 'pointer',
                           padding: '6px 12px',
                           borderRadius: 999,
-                          border: `2.5px solid ${qn.correct === i ? 'var(--ink)' : 'var(--border)'}`,
+                          border: `2.5px solid ${qn.correctIndex === i ? 'var(--ink)' : 'var(--border)'}`,
                           background:
-                            qn.correct === i
+                            qn.correctIndex === i
                               ? 'var(--success-bg)'
                               : 'transparent',
                         }}
                       >
                         <input
                           type="radio"
-                          name={`correct-${qn.id}`}
-                          checked={qn.correct === i}
+                          name={`correct-${qn.key}`}
+                          checked={qn.correctIndex === i}
                           disabled={readOnly}
                           onChange={() =>
-                            setQ(idx, (x) => ({ ...x, correct: i }))
+                            setQ(idx, (x) => ({ ...x, correctIndex: i }))
                           }
                           style={{
                             width: 20,
@@ -648,7 +832,21 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
                     </div>
                   ))}
                 </div>
-                {qn.correct === null && !isBlankQuestion(qn) ? (
+                {optionError(0) ||
+                optionError(1) ||
+                optionError(2) ||
+                optionError(3) ||
+                qServerError('options') ||
+                qServerError('correctIndex') ? (
+                  <div className="hint hint-error" role="alert">
+                    <Ic i={TriangleAlert} size={16} />
+                    <span>
+                      {[0, 1, 2, 3].map(optionError).find(Boolean) ??
+                        qServerError('options') ??
+                        qServerError('correctIndex')}
+                    </span>
+                  </div>
+                ) : qn.correctIndex === null && !isBlankQuestion(qn) ? (
                   <div className="hint hint-error" role="alert">
                     <Ic i={TriangleAlert} size={16} />
                     <span>
@@ -720,7 +918,7 @@ function EditorBody({ quiz }: { quiz: Quiz }) {
               <Button variant="ghost" onClick={() => setConfirmCancel(false)}>
                 Giữ bản sửa
               </Button>
-              <Button variant="danger" onClick={cancelRevision}>
+              <Button variant="danger" onClick={cancelRevision} disabled={busy}>
                 Huỷ bản sửa
               </Button>
             </>
