@@ -1,15 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ParticipantStateView } from '@aquora/contracts';
+import type { LeaderboardView, ParticipantStateView } from '@aquora/contracts';
 import { useNavigate, useParams } from '@/lib/router';
 import { GuestShell } from '../../shells';
 import {
   Avatar,
   AvatarFace,
   Button,
+  Card,
   Choice,
   Dialog,
+  Stat,
   StatusBadge,
   toast,
   type AvatarConfig,
@@ -31,6 +33,8 @@ export default function RealRoom() {
   const [token, setToken] = useState<string | null>(null);
   const [room, setRoom] = useState<{ pin: string; title: string } | null>(null);
   const [ready, setReady] = useState(false);
+  const [board, setBoard] = useState<LeaderboardView | null>(null);
+  const [boardError, setBoardError] = useState('');
   const busyRef = useRef(false);
   const mutationVersion = useRef(0);
   const latestServerTime = useRef(0);
@@ -106,6 +110,24 @@ export default function RealRoom() {
     clockOffset,
     refresh,
   ]);
+
+  // Kết quả chỉ công bố khi phiên đã kết thúc (RB-16, RB-28): tải bảng xếp hạng một lần, lỗi thì cho thử lại.
+  const loadBoard = useCallback(async () => {
+    const current = getParticipantToken(sid);
+    if (!current) return;
+    try {
+      setBoard(await liveApi.leaderboard(sid, current));
+      setBoardError('');
+    } catch (e) {
+      setBoardError(
+        e instanceof Error ? e.message : 'Không tải được kết quả cuối phiên.',
+      );
+    }
+  }, [sid]);
+  const ended = state?.status === 'ENDED' && !state.kicked;
+  useEffect(() => {
+    if (ended && !board) void loadBoard();
+  }, [ended, board, loadBoard]);
 
   const saveAvatar = async () => {
     if (
@@ -399,6 +421,18 @@ export default function RealRoom() {
           <>
             <h1>Phiên đã kết thúc</h1>
             <p>Cảm ơn {state.participant.name} đã tham gia.</p>
+            {board ? (
+              <FinalResult board={board} questionCount={state.questionCount} />
+            ) : boardError ? (
+              <div role="alert" style={{ width: '100%' }}>
+                <p>{boardError}</p>
+                <Button onClick={() => void loadBoard()}>
+                  Tải lại kết quả
+                </Button>
+              </div>
+            ) : (
+              <p role="status">Đang tải kết quả…</p>
+            )}
             <Button to={P.enter}>Về trang đầu</Button>
           </>
         )}
@@ -422,5 +456,91 @@ export default function RealRoom() {
         </Dialog>
       )}
     </GuestShell>
+  );
+}
+
+/** G-05: kết quả của mình (hạng, điểm, số câu đúng) và top 10; đồng điểm đồng hạng, không có email (RB-28, RB-29). */
+function FinalResult({
+  board,
+  questionCount,
+}: {
+  board: LeaderboardView;
+  questionCount: number;
+}) {
+  const { me } = board;
+  const accuracy =
+    me && questionCount > 0
+      ? Math.round((me.correctCount / questionCount) * 100)
+      : null;
+  return (
+    <>
+      {me && (
+        <div
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 12, width: '100%' }}
+        >
+          <Stat
+            label="Hạng của bạn"
+            value={`${me.rank} / ${board.total}`}
+            color="var(--primary)"
+          />
+          <Stat label="Điểm" value={me.score} />
+          <Stat
+            label="Câu đúng"
+            value={`${me.correctCount} / ${questionCount}`}
+            sub={accuracy === null ? undefined : `${accuracy}% chính xác`}
+          />
+        </div>
+      )}
+      <Card style={{ overflow: 'hidden', width: '100%' }}>
+        <table className="table" aria-label="Bảng xếp hạng top 10">
+          <thead>
+            <tr>
+              <th>Hạng</th>
+              <th>Người tham gia</th>
+              <th>Điểm</th>
+            </tr>
+          </thead>
+          <tbody>
+            {board.rows.map((row) => {
+              const mine = row.participantId === me?.participantId;
+              return (
+                <tr
+                  key={row.participantId}
+                  aria-current={mine ? 'true' : undefined}
+                  style={mine ? { background: 'var(--primary-bg)' } : undefined}
+                >
+                  <td className="num">{row.rank}</td>
+                  <td className="md">
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      {row.avatar && (
+                        <AvatarFace
+                          avatar={row.avatar as AvatarConfig}
+                          size={28}
+                        />
+                      )}
+                      {row.name}
+                      {mine && ' (bạn)'}
+                    </span>
+                  </td>
+                  <td className="num md">{row.score}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </Card>
+      {me &&
+        !board.rows.some((row) => row.participantId === me.participantId) && (
+          <p>
+            Bạn xếp hạng {me.rank} với {me.score} điểm, ngoài top 10.
+          </p>
+        )}
+    </>
   );
 }
