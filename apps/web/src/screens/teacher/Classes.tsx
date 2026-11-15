@@ -1,6 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import type {
+  AssignmentSummary,
+  ClassDetail,
+  ClassSummary,
+  Paginated,
+} from '@aquora/contracts';
 import { Link, useNavigate } from '@/lib/router';
 import { Plus, Users } from 'lucide-react';
 import { TeacherShell } from '../../shells';
@@ -15,42 +21,74 @@ import {
   toast,
 } from '../../ui';
 import { P } from '../../routes';
-import { useMe, useStore } from '../../mock/store';
-import { useMockQuery } from '../../mock/demo';
+import { api, errorMessage, fieldErrors } from '../../lib/api';
+import { useApiQuery } from '../../lib/query';
 import { Gate } from './Gate';
+import { ts } from './classApi';
+
+type ClassesData = {
+  classes: ClassSummary[];
+  /** Số bài đã giao theo id lớp (API chưa cho lọc phiên trực tiếp theo lớp). */
+  acts: Record<string, number>;
+};
+
+/** Lớp tôi dạy (gồm lớp lưu trữ, xếp sau lớp đang dùng) và số bài đã giao cho từng lớp. */
+async function loadClasses(): Promise<ClassesData> {
+  const [classes, assignments] = await Promise.all([
+    api<Paginated<ClassSummary>>('/classes', { query: { pageSize: 100 } }),
+    api<Paginated<AssignmentSummary>>('/assignments', {
+      query: { pageSize: 100 },
+    }),
+  ]);
+  const acts: Record<string, number> = {};
+  for (const a of assignments.data)
+    if (a.classId) acts[a.classId] = (acts[a.classId] ?? 0) + 1;
+  return {
+    classes: [...classes.data].sort(
+      (a, b) =>
+        Number(a.archived) - Number(b.archived) ||
+        ts(b.createdAt) - ts(a.createdAt),
+    ),
+    acts,
+  };
+}
 
 /** T-11 Danh sách lớp. */
 export default function Classes() {
   const nav = useNavigate();
-  const me = useMe();
-  const classes = useStore((s) => s.classes);
-  const lives = useStore((s) => s.lives);
-  const assignments = useStore((s) => s.assignments);
-  const createClass = useStore((s) => s.createClass);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const mine = useMemo(
-    () =>
-      [...classes.filter((c) => c.ownerId === me?.id)].sort(
-        (a, b) =>
-          Number(a.archived) - Number(b.archived) || b.createdAt - a.createdAt,
-      ),
-    [classes, me],
-  );
-  const q = useMockQuery(mine, { isEmpty: (d) => d.length === 0 });
+  const q = useApiQuery('teacher-classes', loadClasses, {
+    isEmpty: (d) => d.classes.length === 0,
+  });
+  const mine = q.data?.classes ?? [];
 
-  const submit = () => {
+  const submit = async () => {
+    if (busy) return;
     if (!name.trim()) {
       setErr('Nhập tên lớp, ví dụ CSC10004 · Nhóm 2.');
       return;
     }
-    const id = createClass(name);
-    setOpen(false);
-    setName('');
-    toast('Đã tạo lớp');
-    nav(P.classDetail(id));
+    setBusy(true);
+    try {
+      const created = await api<ClassDetail>('/classes', {
+        method: 'POST',
+        body: { name: name.trim() },
+      });
+      setOpen(false);
+      setName('');
+      toast('Đã tạo lớp');
+      nav(P.classDetail(created.id));
+    } catch (e) {
+      const fe = fieldErrors(e);
+      if (fe.name) setErr(fe.name);
+      else toast(errorMessage(e, 'Không tạo được lớp.'), 'danger');
+    } finally {
+      setBusy(false);
+    }
   };
   const openDialog = () => {
     setErr('');
@@ -96,9 +134,7 @@ export default function Classes() {
           }}
         >
           {mine.map((c) => {
-            const acts =
-              assignments.filter((a) => a.classId === c.id).length +
-              lives.filter((l) => l.classId === c.id).length;
+            const acts = q.data?.acts[c.id] ?? 0;
             return (
               <Link
                 key={c.id}
@@ -135,7 +171,7 @@ export default function Classes() {
                 <div style={{ display: 'flex', gap: 16 }} className="sm muted">
                   <span>
                     <span className="md" style={{ color: 'var(--text)' }}>
-                      {c.members.length}
+                      {c.memberCount}
                     </span>{' '}
                     người học
                   </span>
@@ -161,7 +197,9 @@ export default function Classes() {
               <Button variant="ghost" onClick={() => setOpen(false)}>
                 Huỷ
               </Button>
-              <Button onClick={submit}>Tạo lớp</Button>
+              <Button onClick={() => void submit()} disabled={busy}>
+                Tạo lớp
+              </Button>
             </>
           }
         >
@@ -175,7 +213,7 @@ export default function Classes() {
               setName(e.target.value);
               setErr('');
             }}
-            onKeyDown={(e) => e.key === 'Enter' && submit()}
+            onKeyDown={(e) => e.key === 'Enter' && void submit()}
           />
         </Dialog>
       )}
