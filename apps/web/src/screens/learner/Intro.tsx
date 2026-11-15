@@ -1,22 +1,36 @@
 'use client';
 
+import { useState } from 'react';
+import type { AttemptView } from '@aquora/contracts';
 import { Navigate, useNavigate, useParams } from '@/lib/router';
-import { Button, ErrorState, Notice, Skel, StatusBadge } from '../../ui';
+import { Button, ErrorState, Notice, Skel, StatusBadge, toast } from '../../ui';
 import { LearnerShell } from '../../shells';
-import { useMockQuery } from '../../mock/demo';
-import { useMe, useStore } from '../../mock/store';
+import { useApiQuery } from '../../lib/query';
+import { api, errorMessage, isApiError } from '../../lib/api';
+import { useMe } from '../../lib/session';
 import { P } from '../../routes';
-import { answered, hm } from './data';
+import { findMyAssignment } from './data';
 
-/** S-03 Trước khi làm: Bắt đầu / Tiếp tục; không có quyền khi không thuộc danh sách được giao (RB-19). */
+/**
+ * S-03 Trước khi làm: Bắt đầu / Tiếp tục; không có quyền khi không thuộc danh sách được giao (RB-19, RB-22).
+ * Thông tin bài lấy từ GET /me/assignments (GET /assignments/{id} chỉ dành cho người giao bài). Bài giao bằng link
+ * chưa bắt đầu chưa có trong danh sách: chỉ biết được bài khi bấm Bắt đầu (POST /assignments/{id}/attempts).
+ */
 export function Intro() {
   const { aid = '' } = useParams();
   const me = useMe();
-  const asg = useStore((s) => s.assignments.find((a) => a.id === aid));
-  const owner = useStore((s) => s.accounts.find((x) => x.id === asg?.ownerId));
-  const start = useStore((s) => s.startAttempt);
   const nav = useNavigate();
-  const q = useMockQuery(asg);
+  const q = useApiQuery(
+    ['my-assignment', aid, me?.id],
+    () => findMyAssignment(aid),
+    { enabled: !!me && !!aid },
+  );
+  const [starting, setStarting] = useState(false);
+  /** Kết quả bấm Bắt đầu khi bài không có trong danh sách của tôi. */
+  const [blocked, setBlocked] = useState<null | 'not-recipient' | 'not-found'>(
+    null,
+  );
+  const asg = q.data;
 
   const home = (
     <Button to={P.learnerHome} variant="secondary" full>
@@ -55,6 +69,9 @@ export function Intro() {
         ))}
       </>,
     );
+  // GET /me/assignments trả 403 khi tài khoản không phải Người học trong tổ chức nào (RB-46).
+  if (q.state === 'error' && q.error?.status === 403)
+    return <Navigate to={P.forbiddenOrg} replace />;
   if (q.state === 'error')
     return shell(
       <ErrorState
@@ -65,7 +82,7 @@ export function Intro() {
       home,
     );
 
-  if (!asg || !me)
+  if (blocked === 'not-found')
     return shell(
       <ErrorState
         title="Không tìm thấy bài"
@@ -74,9 +91,7 @@ export function Intro() {
       home,
     );
 
-  const inRoster = asg.roster.some((r) => r.accountId === me.id);
-  const att = asg.attempts[me.id];
-  const n = asg.questions.length;
+  const n = asg?.questionCount;
   const head = (
     <div
       className="card"
@@ -90,22 +105,23 @@ export function Intro() {
           alignItems: 'flex-start',
         }}
       >
-        <h1 className="h3">{asg.title}</h1>
-        <StatusBadge
-          kind={asg.status === 'open' ? 'assign-open' : 'assign-closed'}
-        />
+        <h1 className="h3">{asg?.title ?? 'Bài được giao'}</h1>
+        {asg && (
+          <StatusBadge
+            kind={asg.status === 'OPEN' ? 'assign-open' : 'assign-closed'}
+          />
+        )}
       </div>
-      <p className="sm muted">
-        {[asg.className, owner?.name].filter(Boolean).join(' · ') ||
-          'Giao qua link'}
-      </p>
+      <p className="sm muted">{asg?.className ?? 'Giao qua link'}</p>
       <div
         className="sm"
         style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}
       >
-        <span>
-          <span className="md num">{n}</span> câu
-        </span>
+        {n !== undefined && (
+          <span>
+            <span className="md num">{n}</span> câu
+          </span>
+        )}
         <span>
           <span className="md">4</span> lựa chọn / câu
         </span>
@@ -114,13 +130,13 @@ export function Intro() {
     </div>
   );
 
-  if (!inRoster)
+  if (blocked === 'not-recipient')
     return shell(
       <>
         {head}
         <Notice tone="warning" title="Bài này được giao cho lớp khác">
-          Bạn không trong danh sách {asg.className ?? 'được giao'} lúc giao bài.
-          Hỏi giáo viên để được thêm vào lớp.
+          Bạn không trong danh sách {asg?.className ?? 'được giao'} lúc giao
+          bài. Hỏi giáo viên để được thêm vào lớp.
         </Notice>
       </>,
       <Button to={P.learnerHome} full>
@@ -129,16 +145,41 @@ export function Intro() {
     );
 
   if (
-    asg.status === 'closed' ||
-    att?.status === 'submitted' ||
-    att?.status === 'auto_closed'
+    asg &&
+    (asg.status === 'CLOSED' ||
+      asg.attemptStatus === 'SUBMITTED' ||
+      asg.attemptStatus === 'AUTO_CLOSED')
   )
     return <Navigate to={P.attemptResult(aid)} replace />;
 
-  const doing = att?.status === 'in_progress';
-  const go = () => {
-    if (!doing) start(aid, me.id);
-    nav(P.attemptDo(aid));
+  const doing = asg?.attemptStatus === 'IN_PROGRESS';
+  const go = async () => {
+    if (doing) {
+      nav(P.attemptDo(aid));
+      return;
+    }
+    if (starting) return;
+    setStarting(true);
+    try {
+      // Đã có lượt thì API trả lượt cũ, không tạo thêm (RB-11).
+      await api<AttemptView>(`/assignments/${aid}/attempts`, {
+        method: 'POST',
+      });
+      nav(P.attemptDo(aid));
+    } catch (e) {
+      if (isApiError(e, 'NOT_A_RECIPIENT')) setBlocked('not-recipient');
+      // Id trên URL sai định dạng (400) cũng là không tìm thấy bài.
+      else if (
+        isApiError(e) &&
+        (e.code === 'ASSIGNMENT_NOT_FOUND' || e.status === 400)
+      )
+        setBlocked('not-found');
+      else if (isApiError(e, 'ORG_ROLE_REQUIRED'))
+        nav(P.forbiddenOrg, { replace: true });
+      else toast(errorMessage(e, 'Chưa bắt đầu được bài. Thử lại.'), 'danger');
+    } finally {
+      setStarting(false);
+    }
   };
   return shell(
     <>
@@ -169,9 +210,9 @@ export function Intro() {
           <span className="sm">
             Đã trả lời{' '}
             <span className="md num">
-              {answered(att)} / {n}
+              {asg?.answeredCount ?? 0} / {n}
             </span>{' '}
-            câu{att?.savedAt ? ` · lưu lần cuối ${hm(att.savedAt)}.` : '.'}
+            câu.
           </span>
         ) : (
           <span className="sm muted">
@@ -185,7 +226,7 @@ export function Intro() {
           : 'Nộp xong không sửa được. Chưa nộp thì bài vẫn mở đến khi giáo viên đóng.'}
       </Notice>
     </>,
-    <Button full onClick={go}>
+    <Button full onClick={() => void go()} disabled={starting}>
       {doing ? 'Tiếp tục làm bài' : 'Bắt đầu làm bài'}
     </Button>,
   );

@@ -1,58 +1,82 @@
 'use client';
 
+import type { HistoryItem, MyAssignmentView } from '@aquora/contracts';
 import { Link } from '@/lib/router';
 import { History as HistoryIcon } from 'lucide-react';
 import { EmptyState, ErrorState, Skel, StatusBadge } from '../../ui';
 import { LearnerShell } from '../../shells';
-import { useMockQuery } from '../../mock/demo';
-import { leaderboard } from '../../mock/scoring';
-import { badgeOf, cardTarget, dm, useLearnerData } from './data';
+import { useApiQuery } from '../../lib/query';
+import { useMe } from '../../lib/session';
+import { P } from '../../routes';
+import {
+  badgeOf,
+  cardTarget,
+  dm,
+  fetchMyAssignments,
+  fetchMyHistory,
+} from './data';
 import type { BadgeKind } from '../../ui';
 
 type Item = {
   id: string;
-  at: number;
   title: string;
   sub: string;
   badge: BadgeKind;
   to?: string;
 };
 
-/** S-09 Lịch sử: bài đã làm và live đã tham gia. */
-export function History() {
-  const d = useLearnerData();
-  const items: Item[] = [
-    ...d.rows
-      .filter((r) => r.att && r.att.status !== 'not_started')
-      .map((r): Item => {
-        const n = r.a.questions.length;
-        const result =
-          r.a.status === 'closed' && r.score
-            ? ` · ${r.score.correct}/${n} đúng`
-            : '';
-        return {
-          id: r.a.id,
-          at: r.att.submittedAt ?? r.att.savedAt ?? r.a.createdAt,
-          title: r.a.title,
-          sub: `Giao bài · ${r.a.className ?? 'Giao qua link'} · ${dm(r.att.submittedAt ?? r.a.createdAt)}${result}`,
-          badge: badgeOf(r),
-          to: cardTarget(r),
-        };
-      }),
-    ...d.doneLives.map((l): Item => {
-      const board = leaderboard(l);
-      const mine = board.find((b) => b.accountId === d.me?.id);
-      return {
-        id: l.id,
-        at: l.endedAt ?? l.createdAt,
-        title: l.title,
-        sub: `Live · ${l.className ?? 'Live mở'} · ${dm(l.endedAt ?? l.createdAt)}${mine ? ` · hạng ${mine.rank}/${board.length}` : ''}`,
-        badge: 'live-ended',
-      };
-    }),
-  ].sort((a, b) => b.at - a.at);
+/**
+ * Dòng lịch sử. HistoryItem không có trạng thái lượt hay bài nên nhãn và đích lấy từ dòng tương ứng của
+ * GET /me/assignments; không có (hiếm, ví dụ bài cũ) thì suy từ việc đã có điểm hay chưa.
+ */
+function toItem(h: HistoryItem, mine: MyAssignmentView[]): Item {
+  const n = h.questionCount;
+  if (h.type === 'LIVE') {
+    const rank =
+      h.rank !== null && h.participantTotal !== null
+        ? ` · hạng ${h.rank}/${h.participantTotal}`
+        : '';
+    return {
+      id: `live-${h.activityId}`,
+      title: h.title,
+      sub: `Live · ${h.className ?? 'Live mở'}${h.finishedAt ? ` · ${dm(h.finishedAt)}` : ''}${rank}`,
+      badge: 'live-ended',
+    };
+  }
+  const row = mine.find((r) => r.id === h.activityId);
+  const at = h.finishedAt ?? row?.openedAt;
+  // Điểm chỉ có sau khi bài đóng (RB-16).
+  const result =
+    h.correctCount !== null ? ` · ${h.correctCount}/${n} đúng` : '';
+  return {
+    id: `asg-${h.activityId}`,
+    title: h.title,
+    sub: `Giao bài · ${h.className ?? 'Giao qua link'}${at ? ` · ${dm(at)}` : ''}${result}`,
+    badge: row
+      ? badgeOf(row)
+      : h.score !== null
+        ? 'assign-closed'
+        : 'attempt-submitted',
+    to: row ? cardTarget(row) : P.attemptResult(h.activityId),
+  };
+}
 
-  const q = useMockQuery(items, { isEmpty: (x) => x.length === 0 });
+/** S-09 Lịch sử: bài đã làm và live đã tham gia (GET /me/history, mới nhất trước). */
+export function History() {
+  const me = useMe();
+  const q = useApiQuery(
+    ['learner-history', me?.id],
+    async () => {
+      const [page, mine] = await Promise.all([
+        fetchMyHistory(),
+        // Không phải Người học trong tổ chức nào thì không có bài giao, chỉ có lịch sử live.
+        fetchMyAssignments().catch(() => [] as MyAssignmentView[]),
+      ]);
+      return page.data.map((h) => toItem(h, mine));
+    },
+    { enabled: !!me, isEmpty: (x) => x.length === 0 },
+  );
+  const items = q.data ?? [];
   const shell = (children: React.ReactNode) => (
     <LearnerShell title="Lịch sử" active="Lịch sử">
       <h1 className="h3">Lịch sử</h1>

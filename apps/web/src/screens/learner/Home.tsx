@@ -1,22 +1,39 @@
 'use client';
 
 import { useNavigate } from '@/lib/router';
-import { ChevronRight, PenLine, Radio } from 'lucide-react';
+import { ChevronRight, PenLine } from 'lucide-react';
 import { Link } from '@/lib/router';
 import { Button, EmptyState, ErrorState, Ic, SkelCards } from '../../ui';
 import { LearnerShell } from '../../shells';
-import { useMockQuery } from '../../mock/demo';
-import { useStore } from '../../mock/store';
+import { useApiQuery } from '../../lib/query';
+import { useMe, useSession } from '../../lib/session';
 import { P } from '../../routes';
-import { AssignmentCard, useLearnerData } from './data';
+import {
+  AssignmentCard,
+  fetchMyAssignments,
+  fetchMyClasses,
+  inClass,
+} from './data';
 
+/** S-01 Trang chính người học: bài được giao (GET /me/assignments) và lớp của tôi (GET /me/classes). */
 export function Home() {
-  const d = useLearnerData();
-  const setMode = useStore((s) => s.setMode);
+  const me = useMe();
+  const setMode = useSession((s) => s.setMode);
   const nav = useNavigate();
-  const q = useMockQuery(d, {
-    isEmpty: (x) => x.rows.length === 0 && x.myClasses.length === 0,
-  });
+  const q = useApiQuery(
+    ['learner-home', me?.id],
+    async () => {
+      const [rows, myClasses] = await Promise.all([
+        fetchMyAssignments(),
+        fetchMyClasses(),
+      ]);
+      return { rows, myClasses };
+    },
+    {
+      enabled: !!me,
+      isEmpty: (x) => x.rows.length === 0 && x.myClasses.length === 0,
+    },
+  );
 
   const shell = (children: React.ReactNode) => (
     <LearnerShell title="Aquora" active="Trang chính">
@@ -26,10 +43,11 @@ export function Home() {
   const greeting = (
     <div>
       <p className="sm muted">Xin chào</p>
-      <h1 className="h3">{d.me?.name}</h1>
+      <h1 className="h3">{me?.name}</h1>
     </div>
   );
-  const teach = (
+  // Lối tắt sang giao diện Giáo viên chỉ hiện khi tài khoản được dùng giao diện đó (RB-43).
+  const teach = me?.modes.includes('teacher') && (
     <section
       className="card"
       style={{
@@ -102,46 +120,16 @@ export function Home() {
       </>,
     );
 
-  const live = d.waitingLive;
+  const d = q.data ?? { rows: [], myClasses: [] };
   return shell(
     <>
       {greeting}
-      {live && (
-        <Link
-          to={P.classLive}
-          className="card"
-          style={{
-            padding: '14px 16px',
-            display: 'flex',
-            gap: 12,
-            alignItems: 'center',
-            textDecoration: 'none',
-            color: 'var(--ink)',
-            background: 'var(--live-bg)',
-          }}
-        >
-          <span style={{ color: 'var(--live)', display: 'inline-flex' }}>
-            <Ic i={Radio} size={22} />
-          </span>
-          <span style={{ flex: 1 }}>
-            <span className="sm md" style={{ display: 'block' }}>
-              Live đang chờ: {live.title}
-            </span>
-            <span className="cap muted">
-              {live.className} · vào bằng PIN hoặc mã QR của giáo viên
-            </span>
-          </span>
-          <span className="sm md" style={{ color: 'var(--primary)' }}>
-            Vào
-          </span>
-        </Link>
-      )}
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span className="label">Bài được giao</span>
         {d.rows.length === 0 ? (
           <p className="sm muted">Chưa có bài nào được giao cho bạn.</p>
         ) : (
-          d.rows.map((r) => <AssignmentCard key={r.a.id} r={r} />)
+          d.rows.map((r) => <AssignmentCard key={r.id} r={r} />)
         )}
       </section>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -170,7 +158,7 @@ export function Home() {
                   {c.name}
                 </span>
                 <span className="sm muted">
-                  {d.rows.filter((r) => r.a.classId === c.id).length} bài
+                  {d.rows.filter((r) => inClass(r, c)).length} bài
                 </span>
                 <Ic i={ChevronRight} size={18} />
               </Link>

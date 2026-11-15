@@ -1,24 +1,39 @@
 'use client';
 
-import { Link } from '@/lib/router';
-import { LogIn, Radio, School } from 'lucide-react';
+import type { MyClassView } from '@aquora/contracts';
+import { LogIn, School } from 'lucide-react';
 import {
   Button,
   EmptyState,
   ErrorState,
-  Ic,
   SkelCards,
   StatusBadge,
 } from '../../ui';
 import { LearnerShell } from '../../shells';
-import { useMockQuery } from '../../mock/demo';
+import { useApiQuery } from '../../lib/query';
+import { useMe } from '../../lib/session';
 import { P } from '../../routes';
-import { AssignmentCard, useLearnerData } from './data';
+import {
+  AssignmentCard,
+  fetchMyAssignments,
+  fetchMyClasses,
+  inClass,
+} from './data';
 
 /** S-11 Lớp của tôi: lớp đang học và đã lưu trữ; chỉ thấy bài của mình và số người học. */
 export function MyClasses() {
-  const d = useLearnerData();
-  const q = useMockQuery(d, { isEmpty: (x) => x.myClasses.length === 0 });
+  const me = useMe();
+  const q = useApiQuery(
+    ['my-classes', me?.id],
+    async () => {
+      const [myClasses, rows] = await Promise.all([
+        fetchMyClasses(),
+        fetchMyAssignments(),
+      ]);
+      return { myClasses, rows };
+    },
+    { enabled: !!me, isEmpty: (x) => x.myClasses.length === 0 },
+  );
   const back = (
     <Button to={P.learnerHome} variant="secondary" full>
       Về trang chính
@@ -53,11 +68,11 @@ export function MyClasses() {
       />,
     );
 
+  const d = q.data ?? { myClasses: [], rows: [] };
   const active = d.myClasses.filter((c) => !c.archived);
   const archived = d.myClasses.filter((c) => c.archived);
-  const block = (c: (typeof d.myClasses)[number]) => {
-    const rows = d.rows.filter((r) => r.a.classId === c.id);
-    const live = d.waitingLive?.classId === c.id ? d.waitingLive : undefined;
+  const block = (c: MyClassView) => {
+    const rows = d.rows.filter((r) => inClass(r, c));
     return (
       <section
         key={c.id}
@@ -86,7 +101,7 @@ export function MyClasses() {
             />
           </div>
           <p className="sm muted">
-            Giáo viên: {d.nameOf(c.ownerId)} · {c.members.length} người học
+            Giáo viên: {c.teacherName} · {c.memberCount} người học
           </p>
           {c.archived && (
             <p className="sm">
@@ -95,43 +110,11 @@ export function MyClasses() {
             </p>
           )}
         </div>
-        {live && (
-          <Link
-            to={P.classLive}
-            className="card"
-            style={{
-              padding: '14px 16px',
-              display: 'flex',
-              gap: 12,
-              alignItems: 'center',
-              textDecoration: 'none',
-              color: 'var(--ink)',
-              background: 'var(--live-bg)',
-            }}
-          >
-            <span style={{ color: 'var(--live)', display: 'inline-flex' }}>
-              <Ic i={Radio} size={22} />
-            </span>
-            <span style={{ flex: 1 }}>
-              <span className="sm md" style={{ display: 'block' }}>
-                Live đang chờ: {live.title}
-              </span>
-              <span className="cap muted">
-                Vào bằng PIN hoặc mã QR của giáo viên
-              </span>
-            </span>
-            <span className="sm md" style={{ color: 'var(--primary)' }}>
-              Vào
-            </span>
-          </Link>
-        )}
         <span className="label">Bài được giao của lớp</span>
         {rows.length === 0 ? (
           <p className="sm muted">Lớp chưa có bài được giao cho bạn.</p>
         ) : (
-          rows.map((r) => (
-            <AssignmentCard key={r.a.id} r={r} showClass={false} />
-          ))
+          rows.map((r) => <AssignmentCard key={r.id} r={r} showClass={false} />)
         )}
       </section>
     );
