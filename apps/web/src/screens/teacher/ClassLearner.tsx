@@ -1,7 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
-import { Link, Navigate, useParams } from '@/lib/router';
+import type {
+  ActivityReport,
+  AssignmentDetail,
+  CompletionStatus,
+} from '@aquora/contracts';
+import { Link, useParams } from '@/lib/router';
 import { ArrowLeft, ClipboardList } from 'lucide-react';
 import { TeacherShell } from '../../shells';
 import {
@@ -15,18 +19,24 @@ import {
   type BadgeKind,
 } from '../../ui';
 import { P } from '../../routes';
-import { useStore } from '../../mock/store';
-import { useMockQuery } from '../../mock/demo';
-import { scoreAttempt, scoreParticipant } from '../../mock/scoring';
-import type { AttemptStatus } from '../../mock/types';
-import { useIsOwner } from './Gate';
+import { api } from '../../lib/api';
+import { useApiQuery } from '../../lib/query';
+import { Forbidden } from './Gate';
 import { dmy } from './format';
+import {
+  getClass,
+  getClassAssignments,
+  getClassMembers,
+  isClassForbidden,
+  memberNotFound,
+  ts,
+} from './classApi';
 
-const ATTEMPT: Record<AttemptStatus, BadgeKind> = {
-  not_started: 'attempt-not-started',
-  in_progress: 'attempt-in-progress',
-  submitted: 'attempt-submitted',
-  auto_closed: 'attempt-auto-closed',
+const ATTEMPT: Record<CompletionStatus, BadgeKind> = {
+  NOT_STARTED: 'attempt-not-started',
+  IN_PROGRESS: 'attempt-in-progress',
+  SUBMITTED: 'attempt-submitted',
+  AUTO_CLOSED: 'attempt-auto-closed',
 };
 
 type AsgRow = {
@@ -34,104 +44,107 @@ type AsgRow = {
   title: string;
   at: number;
   open: boolean;
-  attempt: AttemptStatus;
+  attempt: CompletionStatus;
   /** Điểm và độ chính xác, chỉ có khi bài đã đóng và lượt đã chốt (RB-15, RB-16). */
   result: { points: number; accuracy: number } | null;
 };
 
-type LiveRow = {
-  id: string;
-  title: string;
-  at: number;
-  status: 'waiting' | 'running' | 'ended';
-  /** Điểm của người học, chỉ có khi phiên đã kết thúc và người học có tham gia (RB-28). */
-  points: number | null;
-  joined: boolean;
-};
+const locked = (s: CompletionStatus) =>
+  s === 'SUBMITTED' || s === 'AUTO_CLOSED';
 
-/** T-13 Chi tiết người học trong lớp: bài được giao, lượt làm, kết quả đã công bố, phiên trực tiếp của lớp. */
+/**
+ * Người học trong lớp và kết quả của họ ở các bài giao cho lớp. Người không có trong danh sách lớp (chưa vào
+ * hoặc đã bị loại) đi nhánh Không có quyền như mock. Trạng thái lượt lấy từ danh sách được giao của từng bài
+ * (GET /assignments/{id}); điểm chỉ đọc từ báo cáo sau khi bài đóng (GET /assignments/{id}/report, RB-16).
+ */
+async function loadLearner(classId: string, accountId: string) {
+  const [cls, members, assignments] = await Promise.all([
+    getClass(classId),
+    getClassMembers(classId),
+    getClassAssignments(classId),
+  ]);
+  const member = members.find((m) => m.accountId === accountId);
+  if (!member) throw memberNotFound();
+
+  const rows = await Promise.all(
+    assignments.map(async (a): Promise<AsgRow | null> => {
+      const detail = await api<AssignmentDetail>(`/assignments/${a.id}`);
+      const recipient = detail.recipients.find(
+        (r) => r.accountId === accountId,
+      );
+      if (!recipient) return null;
+      let result: AsgRow['result'] = null;
+      if (a.status === 'CLOSED' && locked(recipient.status)) {
+        // Dòng báo cáo bài giao có id là accountId của người làm (getAssignmentReport).
+        const report = await api<ActivityReport>(`/assignments/${a.id}/report`);
+        const row = report.participants.find((p) => p.id === accountId);
+        if (row) result = { points: row.score, accuracy: row.accuracy };
+      }
+      return {
+        id: a.id,
+        title: a.title,
+        at: ts(a.openedAt),
+        open: a.status === 'OPEN',
+        attempt: recipient.status,
+        result,
+      };
+    }),
+  );
+  return {
+    cls,
+    member,
+    asgRows: rows.filter((r): r is AsgRow => r !== null),
+  };
+}
+
+/** T-13 Chi tiết người học trong lớp: bài được giao, lượt làm, kết quả đã công bố. */
 export default function ClassLearner() {
   const { classId = '', accountId = '' } = useParams();
-  const classes = useStore((s) => s.classes);
-  const assignments = useStore((s) => s.assignments);
-  const lives = useStore((s) => s.lives);
-
-  const cls = useMemo(
-    () => classes.find((c) => c.id === classId),
-    [classes, classId],
-  );
-  const member = useMemo(
-    () => cls?.members.find((m) => m.accountId === accountId),
-    [cls, accountId],
-  );
-  const owner = useIsOwner(cls?.ownerId);
-
-  const asgRows = useMemo<AsgRow[]>(
-    () =>
-      assignments
-        .filter(
-          (a) =>
-            a.classId === classId &&
-            a.roster.some((r) => r.accountId === accountId),
-        )
-        .map((a) => {
-          const attempt = a.attempts[accountId];
-          const status: AttemptStatus = attempt?.status ?? 'not_started';
-          const locked = status === 'submitted' || status === 'auto_closed';
-          const score =
-            attempt && a.status === 'closed' && locked
-              ? scoreAttempt(a.questions, attempt)
-              : null;
-          return {
-            id: a.id,
-            title: a.title,
-            at: a.createdAt,
-            open: a.status === 'open',
-            attempt: status,
-            result: score
-              ? { points: score.points, accuracy: score.accuracy }
-              : null,
-          };
-        })
-        .sort((p, q) => q.at - p.at),
-    [assignments, classId, accountId],
-  );
-
-  const liveRows = useMemo<LiveRow[]>(
-    () =>
-      lives
-        .filter((s) => s.classId === classId)
-        .map((s) => {
-          const p = s.participants.find(
-            (x) => x.accountId === accountId && !x.kicked,
-          );
-          return {
-            id: s.id,
-            title: s.title,
-            at: s.createdAt,
-            status: s.status,
-            joined: !!p,
-            points:
-              p && s.status === 'ended'
-                ? scoreParticipant(s, p.id).points
-                : null,
-          };
-        })
-        .sort((p, q) => q.at - p.at),
-    [lives, classId, accountId],
-  );
-
-  const q = useMockQuery(
-    { asgRows, liveRows },
-    { isEmpty: (d) => d.asgRows.length === 0 && d.liveRows.length === 0 },
+  const q = useApiQuery(
+    ['class-learner', classId, accountId],
+    () => loadLearner(classId, accountId),
+    {
+      enabled: !!classId && !!accountId,
+      isEmpty: (d) => d.asgRows.length === 0,
+    },
   );
 
   // Không phải chủ lớp, hoặc người này không thuộc lớp: không lộ việc lớp hay người học có tồn tại (RB-19).
-  if (!cls || !owner || !member) return <Navigate to={P.forbidden} replace />;
+  if (q.error && isClassForbidden(q.error)) return <Forbidden />;
+
+  if (q.state === 'loading')
+    return (
+      <TeacherShell active="Lớp" title="Người học">
+        <SkelTable heads={['Bài được giao', 'Lượt làm', 'Kết quả']} rows={4} />
+      </TeacherShell>
+    );
+  if (q.state === 'error' || !q.data)
+    return (
+      <TeacherShell
+        active="Lớp"
+        title="Người học"
+        actions={
+          <Button
+            variant="secondary"
+            icon={ArrowLeft}
+            to={P.classDetail(classId)}
+          >
+            Về lớp
+          </Button>
+        }
+      >
+        <ErrorState
+          title="Không tải được kết quả của người học"
+          onRetry={q.retry}
+        />
+      </TeacherShell>
+    );
+
+  const { cls, member, asgRows } = q.data;
 
   const head = {
     title: member.name,
-    sub: `${cls.name}, vào lớp ${dmy(member.joinedAt)}`,
+    sub: `${cls.name}, vào lớp ${dmy(ts(member.joinedAt))}`,
     actions: (
       <Button variant="secondary" icon={ArrowLeft} to={P.classDetail(cls.id)}>
         Về lớp
@@ -139,21 +152,6 @@ export default function ClassLearner() {
     ),
   };
 
-  if (q.state === 'loading')
-    return (
-      <TeacherShell active="Lớp" {...head}>
-        <SkelTable heads={['Bài được giao', 'Lượt làm', 'Kết quả']} rows={4} />
-      </TeacherShell>
-    );
-  if (q.state === 'error')
-    return (
-      <TeacherShell active="Lớp" {...head}>
-        <ErrorState
-          title="Không tải được kết quả của người học"
-          onRetry={q.retry}
-        />
-      </TeacherShell>
-    );
   if (q.state === 'empty')
     return (
       <TeacherShell active="Lớp" {...head}>
@@ -161,7 +159,7 @@ export default function ClassLearner() {
           <EmptyState
             icon={ClipboardList}
             title="Người học này chưa có hoạt động nào"
-            text="Bài giao cho lớp và phiên trực tiếp của lớp sẽ hiện ở đây khi có."
+            text="Bài giao cho lớp sẽ hiện ở đây khi có."
             action={
               <Button to={P.classDetail(cls.id)}>Giao bài cho lớp</Button>
             }
@@ -170,9 +168,7 @@ export default function ClassLearner() {
       </TeacherShell>
     );
 
-  const done = asgRows.filter(
-    (r) => r.attempt === 'submitted' || r.attempt === 'auto_closed',
-  ).length;
+  const done = asgRows.filter((r) => locked(r.attempt)).length;
   const graded = asgRows.filter((r) => r.result);
   const avg = graded.length
     ? Math.round(
@@ -181,7 +177,6 @@ export default function ClassLearner() {
           100,
       ) / 100
     : null;
-  const joinedLives = liveRows.filter((r) => r.joined).length;
 
   return (
     <TeacherShell active="Lớp" {...head}>
@@ -196,11 +191,6 @@ export default function ClassLearner() {
           label="Độ chính xác trung bình"
           value={avg === null ? 'Chưa có' : `${avg}%`}
           sub="các bài đã đóng"
-        />
-        <Stat
-          label="Phiên trực tiếp"
-          value={`${joinedLives}/${liveRows.length}`}
-          sub="đã tham gia"
         />
       </div>
 
@@ -250,72 +240,6 @@ export default function ClassLearner() {
                     ) : (
                       <span className="muted">
                         {r.open ? 'Chờ đóng bài' : 'Không có điểm'}
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
-
-      <Card style={{ marginTop: 24, overflow: 'hidden' }}>
-        <div
-          style={{
-            padding: '12px 16px',
-            borderBottom: '2px solid var(--border)',
-          }}
-        >
-          <span className="label">
-            Phiên trực tiếp của lớp ({liveRows.length})
-          </span>
-        </div>
-        {liveRows.length === 0 ? (
-          <p className="sm muted" style={{ padding: '16px' }}>
-            Lớp chưa có phiên trực tiếp nào.
-          </p>
-        ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Phiên</th>
-                <th>Trạng thái</th>
-                <th style={{ textAlign: 'right' }}>Điểm</th>
-              </tr>
-            </thead>
-            <tbody>
-              {liveRows.map((r) => (
-                <tr key={r.id}>
-                  <td className="md">
-                    {r.status === 'ended' ? (
-                      <Link to={P.report(r.id)}>{r.title}</Link>
-                    ) : (
-                      r.title
-                    )}
-                    <div className="cap muted">{dmy(r.at)}</div>
-                  </td>
-                  <td>
-                    <StatusBadge
-                      kind={
-                        r.status === 'waiting'
-                          ? 'live-waiting'
-                          : r.status === 'running'
-                            ? 'live-running'
-                            : 'live-ended'
-                      }
-                    />
-                  </td>
-                  <td className="num" style={{ textAlign: 'right' }}>
-                    {r.points !== null ? (
-                      `${r.points} điểm`
-                    ) : (
-                      <span className="muted">
-                        {!r.joined
-                          ? 'Không tham gia'
-                          : r.status === 'ended'
-                            ? 'Không có điểm'
-                            : 'Chờ kết thúc'}
                       </span>
                     )}
                   </td>

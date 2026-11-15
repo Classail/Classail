@@ -1,7 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from '@/lib/router';
+import type {
+  ClassDetail as ClassDetailView,
+  ClassMemberView,
+  Paginated,
+  QuizSummary,
+  RotateCodeResponse,
+} from '@aquora/contracts';
+import { Link, useNavigate, useParams } from '@/lib/router';
 import { Link2, QrCode, RefreshCw, Users } from 'lucide-react';
 import { TeacherShell } from '../../shells';
 import {
@@ -17,11 +24,17 @@ import {
   type BadgeKind,
 } from '../../ui';
 import { P, BASE_URL } from '../../routes';
-import { useStore } from '../../mock/store';
-import { useMockQuery } from '../../mock/demo';
-import type { ClassMember } from '../../mock/types';
-import { useIsOwner } from './Gate';
+import { api, errorMessage } from '../../lib/api';
+import { useApiQuery } from '../../lib/query';
+import { Forbidden } from './Gate';
 import { dayShort, dmy } from './format';
+import {
+  getClass,
+  getClassAssignments,
+  getClassMembers,
+  isClassForbidden,
+  ts,
+} from './classApi';
 
 type Act = {
   id: string;
@@ -32,56 +45,91 @@ type Act = {
   to: string;
 };
 
+/** Lớp, danh sách người học và hoạt động của lớp (hiện chỉ có bài giao, xem loadClass). */
+async function loadClass(classId: string) {
+  const [cls, members, assignments] = await Promise.all([
+    getClass(classId),
+    getClassMembers(classId),
+    getClassAssignments(classId),
+  ]);
+  return { cls, members, assignments };
+}
+
+/** Quiz đã xuất bản của tôi để giao cho lớp (bản sửa luôn là nháp nên không lọt vào). */
+async function loadPublished() {
+  const page = await api<Paginated<QuizSummary>>('/quizzes', {
+    query: { status: 'PUBLISHED', pageSize: 100 },
+  });
+  return page.data;
+}
+
 /** T-12 Chi tiết lớp: mã tham gia, QR, roster, hoạt động, lưu trữ. */
 export default function ClassDetail() {
   const { classId = '' } = useParams();
   const nav = useNavigate();
-  const cls = useStore((s) => s.classes.find((c) => c.id === classId));
-  const assignments = useStore((s) => s.assignments);
-  const lives = useStore((s) => s.lives);
-  const quizzes = useStore((s) => s.quizzes);
-  const rotateCode = useStore((s) => s.rotateCode);
-  const archiveClass = useStore((s) => s.archiveClass);
-  const removeMember = useStore((s) => s.removeClassMember);
-  const owner = useIsOwner(cls?.ownerId);
-  const q = useMockQuery(cls);
+  const q = useApiQuery(['class', classId], () => loadClass(classId), {
+    enabled: !!classId,
+  });
+  const quizzes = useApiQuery('published-quizzes', loadPublished);
+  const published = quizzes.data ?? [];
 
   const [qr, setQr] = useState(false);
   const [rotate, setRotate] = useState(false);
-  const [removing, setRemoving] = useState<ClassMember | null>(null);
+  const [removing, setRemoving] = useState<ClassMemberView | null>(null);
   const [archive, setArchive] = useState(false);
   const [picker, setPicker] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const acts = useMemo<Act[]>(() => {
-    const a: Act[] = assignments
-      .filter((x) => x.classId === classId)
-      .map((x) => ({
+  const assignments = q.data?.assignments;
+  const acts = useMemo<Act[]>(
+    () =>
+      (assignments ?? []).map((x) => ({
         id: x.id,
         title: x.title,
         kind: 'Giao bài',
-        at: x.createdAt,
-        badge: x.status === 'open' ? 'assign-open' : 'assign-closed',
-        to: x.status === 'open' ? P.assignment(x.id) : P.report(x.id),
-      }));
-    const b: Act[] = lives
-      .filter((x) => x.classId === classId)
-      .map((x) => ({
-        id: x.id,
-        title: x.title,
-        kind: 'Trực tiếp',
-        at: x.createdAt,
-        badge:
-          x.status === 'waiting'
-            ? 'live-waiting'
-            : x.status === 'running'
-              ? 'live-running'
-              : 'live-ended',
-        to: x.status === 'ended' ? P.report(x.id) : P.host(x.id),
-      }));
-    return [...a, ...b].sort((p, r) => r.at - p.at);
-  }, [assignments, lives, classId]);
+        at: ts(x.openedAt),
+        badge: x.status === 'OPEN' ? 'assign-open' : 'assign-closed',
+        to: x.status === 'OPEN' ? P.assignment(x.id) : P.report(x.id),
+      })),
+    [assignments],
+  );
 
-  if (!cls || !owner) return <Navigate to={P.forbidden} replace />;
+  if (q.error && isClassForbidden(q.error)) return <Forbidden />;
+
+  if (q.state === 'loading')
+    return (
+      <TeacherShell active="Lớp" title="Lớp">
+        <SkelTable heads={['Tên', 'Email', 'Tham gia', '']} rows={4} />
+      </TeacherShell>
+    );
+  if (q.state === 'error' || !q.data)
+    return (
+      <TeacherShell active="Lớp" title="Lớp">
+        <ErrorState title="Không tải được chi tiết lớp" onRetry={q.retry} />
+      </TeacherShell>
+    );
+
+  const data = q.data;
+  const { cls, members } = data;
+  /** Sửa dữ liệu đang hiện sau khi ghi thành công, không tải lại cả trang. */
+  const patch = (fn: (d: typeof data) => typeof data) =>
+    q.setData((d) => fn(d ?? data));
+  const setCls = (next: Partial<ClassDetailView>) =>
+    patch((d) => ({ ...d, cls: { ...d.cls, ...next } }));
+
+  /** Chạy một thao tác ghi; lỗi hiện toast, lớp không còn quyền thì tải lại để sang trang Không có quyền. */
+  const run = async (fn: () => Promise<void>, fallback: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      toast(errorMessage(e, fallback), 'danger');
+      void q.reload();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const link = `${BASE_URL}${P.joinClass(cls.code)}`;
   const shortLink = link.replace(/^https?:\/\//, '');
@@ -90,33 +138,14 @@ export default function ClassDetail() {
     toast('Đã sao chép link');
   };
   const sub = cls.archived
-    ? `Đã lưu trữ · tạo ${dmy(cls.createdAt)}`
-    : `Tạo ${dmy(cls.createdAt)} · ${cls.members.length} người học`;
-  const published = quizzes.filter(
-    (x) =>
-      x.ownerId === cls.ownerId && x.status === 'published' && !x.revisionOf,
-  );
+    ? `Đã lưu trữ · tạo ${dmy(ts(cls.createdAt))}`
+    : `Tạo ${dmy(ts(cls.createdAt))} · ${cls.memberCount} người học`;
 
   const head = (actions?: React.ReactNode) => ({
     title: cls.name,
     sub,
     actions,
   });
-
-  if (q.state === 'loading')
-    return (
-      <TeacherShell active="Lớp" {...head()}>
-        <SkelTable heads={['Tên', 'Email', 'Tham gia', '']} rows={4} />
-      </TeacherShell>
-    );
-  if (q.state === 'error')
-    return (
-      <TeacherShell active="Lớp" {...head()}>
-        <ErrorState title="Không tải được chi tiết lớp" onRetry={q.retry} />
-      </TeacherShell>
-    );
-
-  const members = q.state === 'empty' ? [] : cls.members;
 
   return (
     <TeacherShell
@@ -261,7 +290,7 @@ export default function ClassDetail() {
                           </Link>
                         </td>
                         <td className="muted">{m.email}</td>
-                        <td className="muted">Vào {dmy(m.joinedAt)}</td>
+                        <td className="muted">Vào {dmy(ts(m.joinedAt))}</td>
                         <td style={{ textAlign: 'right' }}>
                           {!cls.archived && (
                             <Button
@@ -400,11 +429,18 @@ export default function ClassDetail() {
                 Huỷ
               </Button>
               <Button
-                onClick={() => {
-                  const c = rotateCode(cls.id);
-                  setRotate(false);
-                  toast(`Đã đổi mã thành ${c}`);
-                }}
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const { code } = await api<RotateCodeResponse>(
+                      `/classes/${cls.id}/rotate-code`,
+                      { method: 'POST' },
+                    );
+                    setCls({ code });
+                    setRotate(false);
+                    toast(`Đã đổi mã thành ${code}`);
+                  }, 'Không đổi được mã tham gia.')
+                }
               >
                 Đổi mã
               </Button>
@@ -426,11 +462,25 @@ export default function ClassDetail() {
               </Button>
               <Button
                 variant="danger"
-                onClick={() => {
-                  removeMember(cls.id, removing.accountId);
-                  setRemoving(null);
-                  toast('Đã loại khỏi lớp');
-                }}
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const id = removing.accountId;
+                    await api(`/classes/${cls.id}/members/${id}`, {
+                      method: 'DELETE',
+                    });
+                    patch((d) => ({
+                      ...d,
+                      cls: {
+                        ...d.cls,
+                        memberCount: Math.max(0, d.cls.memberCount - 1),
+                      },
+                      members: d.members.filter((m) => m.accountId !== id),
+                    }));
+                    setRemoving(null);
+                    toast('Đã loại khỏi lớp');
+                  }, 'Không loại được người học khỏi lớp.')
+                }
               >
                 Loại khỏi lớp
               </Button>
@@ -452,11 +502,18 @@ export default function ClassDetail() {
               </Button>
               <Button
                 variant="danger"
-                onClick={() => {
-                  archiveClass(cls.id);
-                  setArchive(false);
-                  toast('Đã lưu trữ lớp');
-                }}
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const next = await api<ClassDetailView>(
+                      `/classes/${cls.id}/archive`,
+                      { method: 'POST' },
+                    );
+                    setCls(next);
+                    setArchive(false);
+                    toast('Đã lưu trữ lớp');
+                  }, 'Không lưu trữ được lớp.')
+                }
               >
                 Lưu trữ lớp
               </Button>
@@ -489,7 +546,7 @@ export default function ClassDetail() {
                   }
                 >
                   <span>{x.title}</span>
-                  <span className="muted num">{x.questions.length} câu</span>
+                  <span className="muted num">{x.questionCount} câu</span>
                 </button>
               </li>
             ))}
