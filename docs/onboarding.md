@@ -121,6 +121,7 @@ Những điều dễ sai:
 | Tổng quan kiến trúc                                  | `docs/architecture/README.md`                                                         |
 | Giao diện, token, thêm màn hình mới                  | `DESIGN.md`, `docs/design/06-ai-screen-guide.md`, `apps/web/README.md`                |
 | Nhánh, commit, PR, quy tắc cho agent                 | `docs/git-workflow.md`, `AGENTS.md`                                                   |
+| Cấu hình agent: quy tắc, skill, MCP ở đâu            | `docs/agents.md`                                                                      |
 | Bảo vệ nhánh `main`, cách owner merge                | `docs/github-setup.md`                                                                |
 | Ghi và sửa lỗi, Jira và GitHub                       | `docs/bug-workflow.md`                                                                |
 | Chạy bằng Docker, Dev Container                      | `docs/docker.md`                                                                      |
@@ -134,5 +135,5 @@ Những điều dễ sai:
 
 - Quy tắc chung nằm ở `AGENTS.md`. Codex, Cursor, Antigravity và Gemini CLI đọc trực tiếp; Claude Code đọc qua `CLAUDE.md`. Không viết quy tắc riêng cho từng công cụ.
 - Mở đầu phiên làm task bằng một câu như: _"Đọc AGENTS.md và docs/onboarding.md, rồi làm SCRUM-91: hàm `create` trong `quizzes.service.ts`"_. Agent sẽ tự tìm đến JSDoc "Quy tắc" ở service, mục tương ứng trong `rest-api.md` và BRD.
-- Skill Nx dùng chung ở `.agents/skills/`; MCP của Nx khai báo ở `.codex/config.toml`, `.gemini/settings.json` và plugin Nx trong `.claude/settings.json`. Jira và Supabase MCP không cấu hình trong repo: ai cần thì tự kết nối bằng tài khoản của mình.
+- Skill của mọi công cụ chỉ viết ở `.agents/skills/`; Claude Code đọc qua link do `pnpm agents:link` tạo. MCP của Nx khai báo ở `.codex/config.toml`, `.gemini/settings.json` và plugin Nx trong `.claude/settings.json`. Jira và Supabase MCP không cấu hình trong repo: ai cần thì tự kết nối bằng tài khoản của mình. Muốn thêm gì thì sửa ở đâu: `docs/agents.md`.
 - Agent không commit, push hay mở PR khi chưa được yêu cầu, không merge PR, không đổi cấu hình bảo vệ nhánh, không đưa secret vào code hay tài liệu, và hỏi trước khi chạy lệnh ghi lên database dùng chung (migration, seed, xoá dữ liệu).

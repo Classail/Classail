@@ -1,0 +1,58 @@
+# Cấu hình agent AI
+
+Repo dùng chung cho năm công cụ: Claude Code, Codex, Cursor, Gemini CLI và Antigravity. Mọi thứ viết tay cho agent nằm ở **hai chỗ**:
+
+- **Quy tắc:** `AGENTS.md` ở gốc repo.
+- **Skill:** `.agents/skills/<tên>/SKILL.md`.
+
+Các thư mục `.claude/`, `.codex/`, `.cursor/`, `.gemini/` chỉ còn phần riêng mà từng công cụ bắt buộc phải đọc ở chỗ của nó (cài đặt, MCP, lệnh do Nx sinh). Không viết quy tắc hay skill vào đó.
+
+## 1. Mỗi công cụ đọc gì
+
+| Công cụ     | Quy tắc                                 | Skill                                                 | Phần riêng                                                          |
+| ----------- | --------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------- |
+| Claude Code | `CLAUDE.md`, tệp này import `AGENTS.md` | `.claude/skills/`: link tới `.agents/skills/` (mục 3) | `.claude/settings.json`: plugin Nx (skill và MCP của Nx), sandbox   |
+| Codex       | `AGENTS.md`                             | `.agents/skills/`                                     | `.codex/config.toml` (MCP Nx), `.codex/agents/`                     |
+| Cursor      | `AGENTS.md`                             | `.agents/skills/`                                     | `.cursor/agents/`, `.cursor/commands/`; MCP cấu hình trong ứng dụng |
+| Gemini CLI  | `AGENTS.md` (`contextFileName`)         | `.agents/skills/`                                     | `.gemini/settings.json` (MCP Nx), `.gemini/commands/`               |
+| Antigravity | `AGENTS.md`                             | `.agents/skills/`                                     | MCP cấu hình trong ứng dụng                                         |
+
+`AGENTS.md` phải nằm ở gốc repo vì các công cụ chỉ tìm nó ở đó. `CLAUDE.md` chỉ có dòng `@AGENTS.md` và khối Nx, không thêm quy tắc.
+
+Antigravity còn đọc `.agents/rules/` và bản cũ `.agent/` (không có "s"). Repo không dùng hai chỗ này: quy tắc chỉ viết ở `AGENTS.md`.
+
+## 2. Muốn thêm gì thì sửa ở đâu
+
+| Muốn                                   | Sửa ở                                                                                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Thêm hoặc đổi quy tắc cho mọi agent    | `AGENTS.md`                                                                                                                                      |
+| Thêm skill cho mọi agent               | Tạo `.agents/skills/<tên>/SKILL.md`, rồi chạy `pnpm agents:link`                                                                                 |
+| Sửa skill có sẵn                       | `.agents/skills/<tên>/`; Claude Code thấy ngay qua link                                                                                          |
+| Đổi skill, MCP hoặc lệnh của Nx        | Không sửa tay. Chạy `pnpm nx configure-ai-agents` (mục 4)                                                                                        |
+| Thêm MCP cho cả nhóm                   | Mỗi công cụ một tệp: `.mcp.json` (Claude), `.codex/config.toml`, `.gemini/settings.json`; Cursor, Antigravity trong ứng dụng. Bàn với nhóm trước |
+| MCP cá nhân (Jira, Supabase…)          | Cấu hình trên máy mình, không commit                                                                                                             |
+| Cài đặt riêng của mình cho Claude Code | `.claude/settings.local.json` (đã gitignore)                                                                                                     |
+
+Skill viết theo chuẩn Agent Skills: thư mục mang tên skill, trong có `SKILL.md` với frontmatter `name` và `description`. Viết bằng tiếng Việt như các tài liệu khác.
+
+## 3. Claude Code dùng chung skill thế nào
+
+Claude Code chưa đọc `.agents/skills/`, nhưng chấp nhận mỗi thư mục trong `.claude/skills/` là một symlink. Script [`.agents/scripts/link-claude-skills.mjs`](../.agents/scripts/link-claude-skills.mjs) tạo các link đó:
+
+- Chạy tự động sau `pnpm install`. Chạy tay: `pnpm agents:link` (sau khi thêm, xoá hay đổi tên skill).
+- Mỗi skill trong `.agents/skills/` có một link `.claude/skills/<tên>`. Link cũ không còn nguồn bị gỡ.
+- macOS, Linux dùng symlink tương đối; Windows dùng junction, không cần quyền admin hay Developer Mode.
+- Bỏ qua skill của Nx (`nx-*`, `link-workspace-packages`, `monitor-ci`): Claude đã nhận chúng qua plugin `nx@nx-claude-plugins`, link thêm sẽ thành hai bản.
+- `.claude/skills/` đã gitignore. Gặp thư mục thật ở đó, script không đụng vào và in cảnh báo: chuyển nó sang `.agents/skills/` rồi chạy lại.
+
+Mở Claude Code sau khi link (hoặc gõ `/skills`) để thấy skill mới.
+
+## 4. Làm mới phần do Nx sinh
+
+```bash
+pnpm nx configure-ai-agents --agents claude codex cursor gemini
+```
+
+Lệnh này cập nhật khối Nx trong `AGENTS.md` và `CLAUDE.md` (giữa hai dòng `nx configuration`), skill Nx trong `.agents/skills/`, MCP và lệnh trong `.codex/`, `.cursor/`, `.gemini/`. Kiểm tra mà không sửa gì: thêm `--check`.
+
+Sau khi chạy, xem `git status`: skill tự viết (ví dụ `frontend-design`) phải còn nguyên. Nx thêm skill mới không có tiền tố `nx-` thì bổ sung tên vào `FROM_NX_PLUGIN` trong script ở mục 3.

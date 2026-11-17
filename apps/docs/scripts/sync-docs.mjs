@@ -44,6 +44,12 @@ const ROUTES = [
     order: 1,
   },
   {
+    src: 'docs/agents.md',
+    dest: 'process/agents.md',
+    title: 'Cấu hình agent AI',
+    order: 1,
+  },
+  {
     src: 'docs/github-setup.md',
     dest: 'process/github-setup.md',
     title: 'Cấu hình GitHub',

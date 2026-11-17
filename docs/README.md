@@ -13,6 +13,7 @@ Toàn bộ tài liệu được build thành site tại **https://namdin05.githu
 - `testing/` — Kiểm thử và nghiệm thu: bộ e2e của API chạy trong CI và bảng đối chiếu AC (`e2e.md`), biên bản thủ công mất mạng và lệch đồng hồ (`network-and-clock.md`), kịch bản buổi thử với giáo viên và người học, cách tính KPI-04 đến KPI-06 (`user-trial.md`).
 - `operations/` — Vận hành staging và pilot: sổ tay vận hành (`runbook.md`), chính sách dữ liệu cho pilot (`data-policy.md`, bản nháp chờ duyệt).
 - `git-workflow.md` — Quy ước nhánh, commit, PR (người và AI agent); `github-setup.md` — cấu hình GitHub để chỉ owner merge vào `main`.
+- `agents.md` — Cấu hình agent AI: quy tắc ở `AGENTS.md`, skill ở `.agents/skills/` dùng chung cho Claude Code, Codex, Cursor, Gemini CLI, Antigravity; muốn thêm gì thì sửa ở đâu.
 - `bug-workflow.md` — Quy trình xử lý lỗi: phát hiện, ghi Bug trên Jira, phân loại, sửa theo nhánh và PR có key, kiểm chứng; cách nối Jira với GitHub (GitHub for Jira, rule tự động, CI báo Bug khi `main` đỏ).
 - `docker.md` — Chạy dự án bằng Docker Compose (môi trường chung cho cả nhóm), Dev Container cho VS Code, cách dọn và xử lý lỗi.
 - `confluence.md` — Bản đọc trên Confluence: workflow chép tài liệu và mô hình dữ liệu sang Confluence sau mỗi lần merge; sửa ở repo, không sửa trên Confluence.

@@ -3,7 +3,8 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
-    "postinstall": "prisma generate --config apps/api/prisma.config.ts"
+    "postinstall": "prisma generate --config apps/api/prisma.config.ts && node .agents/scripts/link-claude-skills.mjs",
+    "agents:link": "node .agents/scripts/link-claude-skills.mjs"
   },
   "private": true,
   "devDependencies": {
