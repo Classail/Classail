@@ -126,6 +126,7 @@ Những điều dễ sai:
 | Chạy bằng Docker, Dev Container                      | `docs/docker.md`                                                                      |
 | Kiểm thử e2e, bảng đối chiếu AC                      | `docs/testing/e2e.md`, `apps/api-e2e`                                                 |
 | Vận hành, xem log, sự cố, chính sách dữ liệu pilot   | `docs/operations/runbook.md`, `docs/operations/data-policy.md`                        |
+| Môi trường staging, deploy, quay lại bản cũ          | `docs/staging.md`                                                                     |
 | Site tài liệu                                        | `docs/adr/0004-docs-site-github-pages.md`, `apps/docs`                                |
 | Bản đọc trên Confluence                              | `docs/confluence.md`                                                                  |
 
