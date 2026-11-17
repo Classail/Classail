@@ -7,7 +7,7 @@
 pnpm-lock.yaml
 docs/brd
 # Skill vendor nguyên văn từ anthropics/skills, không format lại
-.claude/skills/frontend-design/SKILL.md
+.agents/skills/frontend-design/SKILL.md
 # Sinh tự động
 apps/web/next-env.d.ts
 apps/api/src/generated

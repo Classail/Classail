@@ -50,6 +50,8 @@ Thumbs.db
 .github/instructions/nx.instructions.md
 
 .claude/worktrees
+# link do .agents/scripts/link-claude-skills.mjs tạo; skill viết ở .agents/skills (docs/agents.md)
+.claude/skills/
 .claude/settings.local.json
 .nx/polygraph
 .nx/self-healing

@@ -70,6 +70,6 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 ## Cấu hình agent
 
 - Quy tắc: `AGENTS.md` (file này). Claude Code đọc qua dòng `@AGENTS.md` trong `CLAUDE.md`; Codex, Cursor, Antigravity đọc trực tiếp.
-- Skill dùng chung: `.agents/skills/` (Codex, Cursor, Antigravity). Claude Code nhận skill Nx qua plugin khai báo trong `.claude/settings.json`; skill chỉ cho Claude đặt ở `.claude/skills/`.
+- Skill: chỉ viết ở `.agents/skills/` (Codex, Cursor, Gemini CLI, Antigravity đọc trực tiếp). Claude Code đọc qua link trong `.claude/skills/` do `pnpm agents:link` tạo (tự chạy sau `pnpm install`); skill Nx thì Claude nhận qua plugin trong `.claude/settings.json`. Không viết skill hay quy tắc vào `.claude/`, `.codex/`, `.cursor/`, `.gemini/`. Hướng dẫn đầy đủ: `docs/agents.md`.
 - MCP mỗi công cụ một tệp: `.claude/settings.json`, `.codex/config.toml`, `.gemini/settings.json` (Gemini CLI). Cursor và Antigravity cấu hình MCP trong ứng dụng (Nx Console).
 - Làm mới khối Nx, skill Nx và MCP: `pnpm nx configure-ai-agents --agents claude codex cursor gemini`.
