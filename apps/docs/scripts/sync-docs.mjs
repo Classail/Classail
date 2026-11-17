@@ -67,6 +67,12 @@ const ROUTES = [
     title: 'Bản đọc trên Confluence',
     order: 5,
   },
+  {
+    src: 'docs/staging.md',
+    dest: 'process/staging.md',
+    title: 'Môi trường staging',
+    order: 6,
+  },
 ];
 
 // Thư mục con của docs/ được chép nguyên cấu trúc. README.md → trang index của mục.

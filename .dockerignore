@@ -6,3 +6,10 @@ node_modules
 .git
 coverage
 tmp
+# Không đưa biến môi trường hay secret vào build context.
+**/.env
+**/.env.*
+!**/.env.example
+apps/api/src/generated
+**/out-tsc
+**/test-output

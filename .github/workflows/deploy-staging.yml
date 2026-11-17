@@ -1,0 +1,131 @@
+# Deploy API lên staging (docs/staging.md) sau khi CI của main xanh.
+# Web do Vercel tự deploy khi main đổi; workflow này chỉ lo API (Render) và migration của database staging.
+#
+# Quay lại bản ổn định: Actions → deploy-staging → Run workflow, nhập mã commit cũ trên main.
+# Image của commit đó đã có trên GHCR nên chỉ deploy lại, không build. Migration chỉ đi tiến:
+# commit cũ không có migration mới hơn nên bước migrate không đổi gì database.
+#
+# Cấu hình (Settings → Environments → staging). Thiếu thì bước tương ứng được bỏ qua kèm thông báo, không làm đỏ:
+#   secrets.STAGING_DIRECT_URL      chuỗi Session pooler (cổng 5432) của dự án Supabase staging
+#   secrets.RENDER_DEPLOY_HOOK_URL  Deploy Hook của dịch vụ API trên Render
+#   vars.STAGING_API_URL            địa chỉ API staging, ví dụ https://aquora-api-staging.onrender.com
+name: deploy-staging
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'Mã commit trên main cần deploy (để trống: commit mới nhất). Dùng để quay lại bản cũ.'
+        required: false
+
+# Không chạy chồng hai lần deploy; lần sau chờ lần trước xong.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_API_URL }}
+    env:
+      SHA: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
+      DIRECT_URL: ${{ secrets.STAGING_DIRECT_URL }}
+      DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      API_URL: ${{ vars.STAGING_API_URL }}
+    steps:
+      - name: Kiểm tra cấu hình
+        id: config
+        run: |
+          # Image luôn được build (chỉ cần GITHUB_TOKEN) để tạo được dịch vụ Render lần đầu.
+          # Migrate cần STAGING_DIRECT_URL; deploy cần RENDER_DEPLOY_HOOK_URL và STAGING_API_URL.
+          if [ -n "$DIRECT_URL" ]; then echo "migrate=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice::Chưa có STAGING_DIRECT_URL, bỏ qua migration. Xem docs/staging.md."
+            echo "migrate=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$DEPLOY_HOOK" ] && [ -n "$API_URL" ]; then echo "deploy=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice::Chưa có RENDER_DEPLOY_HOOK_URL hoặc STAGING_API_URL, chỉ build image. Xem docs/staging.md."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"; fi
+          # Tên image trên GHCR phải viết thường.
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/aquora-api" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image của commit này đã có chưa (quay lại bản cũ thì có sẵn)
+        id: image
+        run: |
+          if docker manifest inspect "$IMAGE:$SHA" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.image.outputs.exists == 'false'
+
+      - name: Build và đẩy image API
+        if: steps.image.outputs.exists == 'false'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/api.Dockerfile
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.SHA }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: pnpm/action-setup@v4
+        if: steps.config.outputs.migrate == 'true'
+
+      - uses: actions/setup-node@v5
+        if: steps.config.outputs.migrate == 'true'
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Áp migration lên database staging
+        if: steps.config.outputs.migrate == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir apps/api exec prisma migrate deploy
+
+      - name: Deploy lên Render
+        if: steps.config.outputs.deploy == 'true'
+        run: |
+          IMG=$(printf '%s' "$IMAGE:$SHA" | jq -sRr @uri)
+          curl -fsS -X POST "${DEPLOY_HOOK}&imgURL=${IMG}" > /dev/null
+          echo "Đã yêu cầu Render deploy $IMAGE:$SHA"
+
+      - name: Chờ API staging sẵn sàng
+        if: steps.config.outputs.deploy == 'true'
+        run: |
+          # Render cần vài phút để kéo image và chuyển lưu lượng sang bản mới.
+          sleep 60
+          for i in $(seq 1 30); do
+            body=$(curl -fsS -m 20 "$API_URL/api/v1/health" || true)
+            if echo "$body" | grep -q '"database":"up"'; then
+              echo "API staging sẵn sàng: $body"
+              exit 0
+            fi
+            echo "Lần $i: chưa sẵn sàng (${body:-không phản hồi}), chờ 20 giây"
+            sleep 20
+          done
+          echo "::error::API staging không sẵn sàng sau khoảng 11 phút. Xem log trên Render."
+          exit 1
