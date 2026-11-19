@@ -13,7 +13,10 @@ import type {
   AvatarInput,
   ParticipantStateView,
   ParticipantView,
+  LiveForm,
+  LiveFormAnswers,
 } from '@aquora/contracts';
+import { validateLiveForm, validateLiveFormAnswers } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
   hashToken,
@@ -350,6 +353,7 @@ export class LiveService {
         'Chỉ mở live từ quiz đã xuất bản.',
       );
     let classId: string | null = null;
+    let joinForm: LiveForm | null = null;
     if (dto.kind === 'CLASS') {
       if (!dto.classId) throw new AppError('CLASS_NOT_FOUND', 'Chưa chọn lớp.');
       const classroom = await this.repo.findClass(dto.classId);
@@ -359,6 +363,16 @@ export class LiveService {
         throw new AppError('CLASS_ARCHIVED', 'Lớp đã được lưu trữ.');
       this.policy.assertCanCreateForClass(user, classroom);
       classId = classroom.id;
+      joinForm = dto.form ?? (classroom.liveForm as LiveForm | null);
+      if (joinForm) {
+        const issues = validateLiveForm(joinForm);
+        if (issues.length)
+          throw new AppError(
+            'VALIDATION_FAILED',
+            'Biểu mẫu chưa hợp lệ.',
+            issues,
+          );
+      }
     } else this.policy.assertCanCreateOpen(user);
     const questions = quiz.questions.map((q) => ({
       text: q.text,
@@ -380,6 +394,7 @@ export class LiveService {
           ownerId: user.id,
           quizId: quiz.id,
           classId,
+          joinForm,
           kind: dto.kind,
           advanceMode: dto.advanceMode ?? 'TEACHER',
           questionDuration: dto.questionDuration ?? 30,
@@ -583,10 +598,14 @@ export class LiveService {
         person,
         now,
       );
-      return toParticipantView(person, {
-        currentIndex: question?.index ?? person.currentIndex,
-        finished: !!person.finishedAt,
-      });
+      return {
+        ...toParticipantView(person, {
+          currentIndex: question?.index ?? person.currentIndex,
+          finished: !!person.finishedAt,
+        }),
+        formAnswers:
+          (person.formAnswers as LiveFormAnswers | null) ?? undefined,
+      };
     });
   }
 
@@ -665,6 +684,7 @@ export class LiveService {
       throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
     if (session.status === 'ENDED')
       throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
+    const form = session.joinForm as LiveForm | null;
     if (session.kind === 'CLASS') {
       const inRoster =
         !!user &&
@@ -688,8 +708,28 @@ export class LiveService {
       }
     }
     this.assertWaiting(session.status);
+    if (session.kind === 'CLASS' && form) {
+      const issues = validateLiveFormAnswers(form, dto.formAnswers ?? {});
+      if (issues.length)
+        throw new AppError(
+          'VALIDATION_FAILED',
+          'Dữ liệu biểu mẫu chưa hợp lệ.',
+          issues,
+        );
+    } else if (dto.formAnswers && Object.keys(dto.formAnswers).length) {
+      throw new AppError('VALIDATION_FAILED', 'Phòng này không dùng biểu mẫu.');
+    }
+    const displayField = form?.fields.find((field) => field.displayName);
+    const identifierField = form?.fields.find((field) => field.identifier);
+    const identifierValue = identifierField
+      ? dto.formAnswers?.[identifierField.id]?.trim()
+      : undefined;
     const name = (
-      session.kind === 'CLASS' ? (user?.name ?? '') : (dto.name ?? '')
+      session.kind === 'CLASS'
+        ? ((displayField ? dto.formAnswers?.[displayField.id] : user?.name) ??
+          user?.name ??
+          '')
+        : (dto.name ?? '')
     ).trim();
     if (!name || (session.kind === 'OPEN' && name.length > 16))
       throw new AppError(
@@ -707,6 +747,8 @@ export class LiveService {
           name: candidate,
           avatar,
           tokenHash: hashToken(participantToken),
+          formAnswers: dto.formAnswers,
+          identifierValue,
         });
         this.emitChanged(sessionId, 'participant.joined');
         return {
@@ -717,6 +759,25 @@ export class LiveService {
           participantToken,
         };
       } catch (error) {
+        if (
+          error &&
+          typeof error === 'object' &&
+          'code' in error &&
+          error.code === 'P2002' &&
+          identifierValue &&
+          'meta' in error &&
+          JSON.stringify(error.meta).includes('identifier_value')
+        )
+          throw new AppError(
+            'VALIDATION_FAILED',
+            'Mã định danh đã có trong phiên.',
+            [
+              {
+                field: `formAnswers.${identifierField?.id}`,
+                message: 'Mã định danh đã có trong phiên.',
+              },
+            ],
+          );
         if (error instanceof Error && error.message === 'LIVE_JOIN_CLOSED')
           throw new AppError('LIVE_ALREADY_STARTED', 'Phiên đã bắt đầu.');
         if (!(

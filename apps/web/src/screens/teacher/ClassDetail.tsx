@@ -7,7 +7,10 @@ import type {
   Paginated,
   QuizSummary,
   RotateCodeResponse,
+  LiveForm,
 } from '@aquora/contracts';
+import { validateLiveForm } from '@aquora/contracts';
+import FormEditor from '../live/FormEditor';
 import { Link, useNavigate, useParams } from '@/lib/router';
 import { Link2, QrCode, RefreshCw, Users } from 'lucide-react';
 import { TeacherShell } from '../../shells';
@@ -79,6 +82,7 @@ export default function ClassDetail() {
   const [archive, setArchive] = useState(false);
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [formDraft, setFormDraft] = useState<LiveForm | null>(null);
 
   const assignments = q.data?.assignments;
   const acts = useMemo<Act[]>(
@@ -161,6 +165,55 @@ export default function ClassDetail() {
         ),
       )}
     >
+      <Card style={{ padding: 20, marginBottom: 20 }}>
+        <h2 className="h3">Biểu mẫu vào live của lớp</h2>
+        <p className="sm muted">
+          Mẫu này được chụp khi mở phiên; bạn có thể chỉnh riêng từng phiên.
+        </p>
+        {formDraft === null ? (
+          <>
+            <p>
+              {cls.liveForm
+                ? `${cls.liveForm.fields.length} trường đã lưu`
+                : 'Chưa đặt biểu mẫu mặc định.'}
+            </p>
+            {!cls.archived && (
+              <Button
+                onClick={() =>
+                  setFormDraft(structuredClone(cls.liveForm ?? { fields: [] }))
+                }
+              >
+                Chỉnh biểu mẫu
+              </Button>
+            )}
+          </>
+        ) : (
+          <>
+            <FormEditor value={formDraft} onChange={setFormDraft} />
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <Button
+                disabled={busy || validateLiveForm(formDraft).length > 0}
+                onClick={() =>
+                  void run(async () => {
+                    const saved = await api<ClassDetailView>(
+                      `/classes/${classId}/live-form`,
+                      { method: 'PATCH', body: { form: formDraft } },
+                    );
+                    setCls(saved);
+                    setFormDraft(null);
+                    toast('Đã lưu biểu mẫu live của lớp');
+                  }, 'Không lưu được biểu mẫu.')
+                }
+              >
+                Lưu biểu mẫu
+              </Button>
+              <Button variant="secondary" onClick={() => setFormDraft(null)}>
+                Hủy
+              </Button>
+            </div>
+          </>
+        )}
+      </Card>
       {cls.archived ? (
         <Card style={{ padding: '20px 24px' }}>
           <span className="label muted">Mã tham gia</span>

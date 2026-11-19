@@ -108,6 +108,8 @@ function participant(
     name: overrides.name ?? `Người chơi ${id}`,
     avatar: DEFAULT_AVATAR as LiveParticipantWithAnswers['avatar'],
     tokenHash: overrides.tokenHash ?? `token-hash-${id}`,
+    formAnswers: null,
+    identifierValue: null,
     joinedAt: overrides.joinedAt ?? NOW,
     kickedAt: overrides.kickedAt ?? null,
     currentIndex: 0,
@@ -129,6 +131,7 @@ function session(
     ownerId: HA.id,
     quizId: 'quiz-1',
     classId: null,
+    joinForm: null,
     title: 'Cấu trúc dữ liệu',
     kind: 'OPEN',
     advanceMode: 'TEACHER',
@@ -1361,6 +1364,32 @@ describe('ReportsService', () => {
   });
 
   describe('xuất CSV (T-09)', () => {
+    it('CSV live lớp kèm giá trị biểu mẫu và giữ an toàn ô do người chơi nhập', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          joinForm: {
+            fields: [
+              { id: 'mssv', label: 'MSSV' },
+              { id: 'note', label: 'Ghi chú' },
+            ],
+          },
+          participants: [
+            {
+              ...participant({
+                id: 'p-form',
+                name: 'Nguyễn Minh An',
+                choices: ALL_CORRECT,
+              }),
+              formAnswers: { mssv: '00123456', note: '=1+1' },
+            },
+          ],
+        }),
+      );
+      const csv = await service.exportLiveReportCsv(HA, SESSION_ID);
+      expect(csv).toContain('"MSSV","Ghi chú"');
+      expect(csv).toContain('"00123456","\'=1+1"');
+    });
     it('CSV live: cùng quyền như báo cáo; cột Người tham gia, Điểm, Đúng, Sai, Trống, Độ chính xác (%); sắp theo hạng', async () => {
       const { service, repo } = await setup();
       repo.findLiveWithResults.mockResolvedValue(

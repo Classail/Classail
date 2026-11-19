@@ -75,6 +75,7 @@ const classroom = (
   ownerId: HA.id,
   name: 'CSC10004 · Nhóm 2',
   code: 'K7M2QX',
+  liveForm: null,
   archivedAt: null,
   createdAt: NOW,
   org: { name: 'Trường ĐH Khoa học Tự nhiên, ĐHQG-HCM' },
@@ -108,6 +109,7 @@ async function setup() {
     codeExists: jest.fn(),
     create: jest.fn(),
     rename: jest.fn(),
+    setLiveForm: jest.fn(),
     archive: jest.fn(),
     setCode: jest.fn(),
     listMembers: jest.fn(),
@@ -129,6 +131,36 @@ async function setup() {
 }
 
 describe('ClassesService', () => {
+  describe('biểu mẫu live mặc định (F13)', () => {
+    it('chỉ chủ lớp đang hoạt động lưu được mẫu hợp lệ', async () => {
+      const { service, repo } = await setup();
+      const form = {
+        fields: [
+          {
+            id: 'student-code',
+            type: 'NUMBER' as const,
+            label: 'MSSV',
+            required: true,
+            minLength: 8,
+            maxLength: 8,
+            identifier: true,
+          },
+        ],
+      };
+      repo.findById.mockResolvedValue(classroom());
+      repo.setLiveForm.mockResolvedValue(classroom({ liveForm: form }));
+      await expect(
+        service.setLiveForm(HA, classroom().id, form),
+      ).resolves.toMatchObject({ liveForm: form });
+      expect(repo.setLiveForm).toHaveBeenCalledWith(classroom().id, form);
+      await expect(
+        service.setLiveForm(HA, classroom().id, {
+          fields: [...form.fields, ...form.fields],
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+      expect(repo.setLiveForm).toHaveBeenCalledTimes(1);
+    });
+  });
   describe('lookupByCode', () => {
     it('trả thông tin tối thiểu của lớp hợp lệ, không lộ dữ liệu cá nhân', async () => {
       const { service, repo } = await setup();

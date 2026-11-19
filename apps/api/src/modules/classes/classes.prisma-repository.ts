@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import type { LiveForm } from '@aquora/contracts';
+import { Prisma } from '../../generated/prisma/client';
 import type { ClassMember, Classroom } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
@@ -78,6 +80,17 @@ export class ClassesPrismaRepository implements ClassesRepository {
     return this.prisma.db.classroom.update({
       where: { id },
       data: { name },
+      include: {
+        org: { select: { name: true } },
+        _count: { select: { members: { where: { removedAt: null } } } },
+      },
+    });
+  }
+
+  setLiveForm(id: string, form: LiveForm): Promise<ClassroomWithStats> {
+    return this.prisma.db.classroom.update({
+      where: { id },
+      data: { liveForm: form as unknown as Prisma.InputJsonValue },
       include: {
         org: { select: { name: true } },
         _count: { select: { members: { where: { removedAt: null } } } },

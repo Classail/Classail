@@ -6,6 +6,7 @@ import type {
   ParticipantView,
   QuestionForPlayer,
   QuestionSnapshot,
+  LiveForm,
 } from '@aquora/contracts';
 import type {
   LiveParticipant,
@@ -50,6 +51,7 @@ export function toRoomLookup(session: LiveSessionWithQuiz): LiveRoomLookup {
     kind: session.kind,
     title: session.title,
     joinable: session.status === 'WAITING',
+    form: session.joinForm as LiveForm | null,
   };
 }
 
@@ -111,6 +113,7 @@ export function toLiveHostView(
     title: session.title,
     kind: session.kind,
     classId: session.classId,
+    form: session.joinForm as LiveForm | null,
     advanceMode: session.advanceMode,
     questionDuration: session.questionDuration,
     status: session.status,

@@ -5,6 +5,84 @@ import { anon, as, expectStatus, participant } from '../support/http';
 const describeDb = hasDatabase() ? describe : describe.skip;
 
 describeDb('Live lớp: PIN, quyền thành viên và kết nối lại', () => {
+  it('biểu mẫu ba trường chặn câu trả lời sai qua HTTP và nhận câu trả lời hợp lệ', async () => {
+    const form = {
+      fields: [
+        {
+          id: 'mssv',
+          type: 'NUMBER',
+          label: 'MSSV',
+          required: true,
+          minLength: 8,
+          maxLength: 8,
+          identifier: true,
+        },
+        {
+          id: 'name',
+          type: 'LETTERS',
+          label: 'Họ tên',
+          required: true,
+          displayName: true,
+        },
+        { id: 'email', type: 'EMAIL', label: 'Email', required: true },
+      ],
+    };
+    const created = await as('ha').post('/live-sessions', {
+      quizId: QUIZZES.cppPrivate,
+      kind: 'CLASS',
+      classId: CLASSES.haClass,
+      advanceMode: 'TEACHER',
+      questionDuration: 120,
+      form,
+    });
+    if (!expectStatus(created, [201], 'tạo live lớp với biểu mẫu ba trường'))
+      return;
+    const url = `/live-sessions/${created.data.id}/participants`;
+    const lookup = await anon().get(`/live-rooms/${created.data.pin}`);
+    if (!expectStatus(lookup, [200], 'đọc biểu mẫu ba trường qua PIN')) return;
+    expect(lookup.data.form).toEqual(form);
+
+    for (const [answers, field] of [
+      [
+        {
+          mssv: '12A45678',
+          name: 'Trần Minh',
+          email: 'minh.tran@hcmus.edu.vn',
+        },
+        'mssv',
+      ],
+      [
+        { mssv: '00123456', name: 'Minh 2', email: 'minh.tran@hcmus.edu.vn' },
+        'name',
+      ],
+      [{ mssv: '00123456', name: 'Trần Minh', email: 'sai-email' }, 'email'],
+    ] as const) {
+      const rejected = await as('minh').post(url, { formAnswers: answers });
+      if (
+        !expectStatus(rejected, [400], `chặn ${field} sai định dạng qua HTTP`)
+      )
+        return;
+      expect(rejected.data.code).toBe('VALIDATION_FAILED');
+    }
+
+    const formAnswers = {
+      mssv: '00123456',
+      name: 'Trần Minh',
+      email: 'minh.tran@hcmus.edu.vn',
+    };
+    const joined = await as('minh').post(url, { formAnswers });
+    if (!expectStatus(joined, [201], 'nhận biểu mẫu ba trường hợp lệ')) return;
+    expect(joined.data.participant.name).toBe('Trần Minh');
+    const participants = await as('ha').get(url);
+    if (
+      !expectStatus(participants, [200], 'giáo viên đọc câu trả lời biểu mẫu')
+    )
+      return;
+    expect(participants.data).toEqual(
+      expect.arrayContaining([expect.objectContaining({ formAnswers })]),
+    );
+  });
+
   it('dùng tên tài khoản, chỉ người đã vào được kết nối lại khi chạy và không vào sau kết thúc', async () => {
     const created = await as('ha').post('/live-sessions', {
       quizId: QUIZZES.cppPrivate,

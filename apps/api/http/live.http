@@ -4,6 +4,7 @@
 
 @email = ha.nt@hcmus.edu.vn
 @hostToken = {{login.response.body.$.access_token}}
+@learnerToken = {{loginLearner.response.body.$.access_token}}
 # Quiz "Cây AVL và cây đỏ-đen" của Thu Hà
 @quizId = 0c000000-0000-4000-8000-000000000001
 @sessionId = {{createLive.response.body.$.id}}
@@ -26,6 +27,18 @@ Content-Type: application/json
 }
 
 ### Tạo phiên: kind OPEN hoặc CLASS (CLASS cần classId), advanceMode TEACHER hoặc AUTO, questionDuration 10 đến 300 giây (T-04)
+### Đăng nhập người học cho ví dụ live lớp
+# @name loginLearner
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "chi.hl@hcmus.edu.vn",
+  "password": "{{seedPassword}}"
+}
+
+### Tạo phiên: kind OPEN hoặc CLASS (CLASS cần classId), advanceMode TEACHER hoặc AUTO, questionDuration 10 đến 300 giây (T-04)
 # @name createLive
 POST {{baseUrl}}/live-sessions
 Authorization: Bearer {{hostToken}}
@@ -41,6 +54,21 @@ Content-Type: application/json
 ### Trạng thái cho màn host, kèm serverTime (T-05 đến T-07)
 GET {{baseUrl}}/live-sessions/{{sessionId}}
 Authorization: Bearer {{hostToken}}
+
+### Ví dụ tạo live lớp với biểu mẫu riêng của phiên (F13; sửa classId trước khi gọi)
+POST {{baseUrl}}/live-sessions
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{
+  "quizId": "{{quizId}}",
+  "kind": "CLASS",
+  "classId": "0d000000-0000-4000-8000-000000000001",
+  "form": { "fields": [
+    { "id": "student-code", "type": "NUMBER", "label": "MSSV", "required": true, "minLength": 8, "maxLength": 8, "identifier": true },
+    { "id": "full-name", "type": "LETTERS", "label": "Họ tên", "required": true, "displayName": true }
+  ] }
+}
 
 ### Ẩn hoặc hiện nhân vật trên màn chiếu (RB-42)
 PATCH {{baseUrl}}/live-sessions/{{sessionId}}
@@ -80,6 +108,15 @@ Content-Type: application/json
 ### Khách: trạng thái của tôi, dùng khi nối lại (NFR-04)
 GET {{baseUrl}}/live-sessions/{{sessionId}}/participants/me
 X-Participant-Token: {{participantToken}}
+
+### Ví dụ vào live lớp có biểu mẫu (F13; dùng sessionId của phiên CLASS và token người học)
+POST {{baseUrl}}/live-sessions/{{sessionId}}/participants
+Authorization: Bearer {{learnerToken}}
+Content-Type: application/json
+
+{
+  "formAnswers": { "student-code": "23120001", "full-name": "Nguyễn Minh Anh" }
+}
 
 ### Khách đổi nhân vật khi phòng còn CHỜ (RB-36)
 PATCH {{baseUrl}}/live-sessions/{{sessionId}}/participants/me

@@ -10,6 +10,7 @@ import type {
   Paginated,
   RotateCodeResponse,
 } from '@aquora/contracts';
+import { validateLiveForm, type LiveForm } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
@@ -135,6 +136,19 @@ export class ClassesService {
   async get(user: AuthUser, classId: string): Promise<ClassDetail> {
     const classroom = await this.findOwned(user, classId);
     return toClassDetail(classroom);
+  }
+
+  async setLiveForm(
+    user: AuthUser,
+    classId: string,
+    form: LiveForm,
+  ): Promise<ClassDetail> {
+    const classroom = await this.findOwned(user, classId);
+    this.assertNotArchived(classroom.archivedAt !== null);
+    const issues = validateLiveForm(form);
+    if (issues.length)
+      throw new AppError('VALIDATION_FAILED', 'Biểu mẫu chưa hợp lệ.', issues);
+    return toClassDetail(await this.repo.setLiveForm(classId, form));
   }
 
   /**

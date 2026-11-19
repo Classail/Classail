@@ -8,4 +8,5 @@ export * from './lib/quizzes';
 export * from './lib/classes';
 export * from './lib/assignments';
 export * from './lib/live';
+export * from './lib/live-form';
 export * from './lib/reports';

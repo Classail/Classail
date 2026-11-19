@@ -1,4 +1,9 @@
-import type { AvatarInput, QuestionSnapshot } from '@aquora/contracts';
+import type {
+  AvatarInput,
+  QuestionSnapshot,
+  LiveForm,
+  LiveFormAnswers,
+} from '@aquora/contracts';
 import type {
   Classroom,
   LiveAdvanceMode,
@@ -24,7 +29,7 @@ export type QuizForSnapshot = Quiz & { questions: Question[] };
 /** Phần của lớp cần để kiểm tra quyền mở live lớp (RB-21, RB-46) và lớp lưu trữ. */
 export type ClassForLive = Pick<
   Classroom,
-  'id' | 'orgId' | 'ownerId' | 'archivedAt'
+  'id' | 'orgId' | 'ownerId' | 'archivedAt' | 'liveForm'
 >;
 
 export interface CreateLiveData {
@@ -34,6 +39,7 @@ export interface CreateLiveData {
   quizId: string;
   /** null khi kind = OPEN. */
   classId: string | null;
+  joinForm?: LiveForm | null;
   kind: LiveKind;
   advanceMode: LiveAdvanceMode;
   questionDuration: number;
@@ -51,6 +57,8 @@ export interface NewParticipantData {
   avatar: AvatarInput;
   /** hashToken(participantToken); token gốc không lưu (DR-04). */
   tokenHash: string;
+  formAnswers?: LiveFormAnswers;
+  identifierValue?: string;
 }
 
 /** Tiến độ riêng của một người ở chế độ tự động (RB-38). */

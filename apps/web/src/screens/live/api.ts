@@ -24,6 +24,7 @@ export class LiveApiError extends Error {
     public status: number,
     public code: string,
     message: string,
+    public fieldErrors: { field: string; message: string }[] = [],
   ) {
     super(message);
   }
@@ -59,11 +60,13 @@ async function request<T>(
       code?: string;
       detail?: string;
       title?: string;
+      errors?: { field: string; message: string }[];
     } | null;
     throw new LiveApiError(
       response.status,
       body?.code ?? 'HTTP_ERROR',
       body?.detail ?? body?.title ?? 'Không kết nối được máy chủ.',
+      body?.errors ?? [],
     );
   }
   return response.status === 204
