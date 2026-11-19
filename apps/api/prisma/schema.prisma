@@ -220,6 +220,7 @@ model Classroom {
   orgId      String    @map("org_id") @db.Uuid
   ownerId    String    @map("owner_id") @db.Uuid
   name       String
+  liveForm   Json?     @map("live_form")
   /// 6 ký tự, không dùng ký tự dễ nhầm (0, O, 1, I); đổi mã thì mã cũ hết hiệu lực (RB-21).
   code       String    @unique
   archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
@@ -331,6 +332,7 @@ model LiveSession {
   ownerId           String          @map("owner_id") @db.Uuid
   quizId            String          @map("quiz_id") @db.Uuid
   classId           String?         @map("class_id") @db.Uuid
+  joinForm          Json?            @map("join_form")
   /** Tên quiz chụp lúc tạo phiên (RB-04), không đổi khi quiz đổi tên. */
   title             String
   kind              LiveKind
@@ -371,6 +373,8 @@ model LiveParticipant {
   name              String
   /// Nhân vật: con vật, màu, phụ kiện (RB-35). Không lưu vào hồ sơ tài khoản (RB-36).
   avatar            Json
+  formAnswers       Json?      @map("form_answers")
+  identifierValue   String?    @map("identifier_value")
   tokenHash         String    @unique @map("token_hash")
   joinedAt          DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
   kickedAt          DateTime? @map("kicked_at") @db.Timestamptz(3)
@@ -384,6 +388,7 @@ model LiveParticipant {
   answers LiveAnswer[]
 
   @@unique([sessionId, name])
+  @@unique([sessionId, identifierValue])
   @@index([sessionId])
   @@map("live_participants")
 }

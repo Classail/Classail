@@ -20,7 +20,8 @@ import {
   saveParticipantToken,
   saveRoomInfo,
 } from './api';
-import type { LiveRoomLookup } from '@aquora/contracts';
+import type { LiveRoomLookup, LiveFormAnswers } from '@aquora/contracts';
+import { validateLiveFormAnswers } from '@aquora/contracts';
 import { getSupabase } from '@/lib/supabase';
 
 const fmt = (digits: string) =>
@@ -34,6 +35,8 @@ export default function JoinRoom() {
   const prefilled = initial.length === 6;
   const [pin, setPin] = useState(initial);
   const [name, setName] = useState('');
+  const [formAnswers, setFormAnswers] = useState<LiveFormAnswers>({});
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [avatar, setAvatar] = useState<AvatarConfig>(() => randomAvatar());
   const [errors, setErrors] = useState<{ pin?: string; name?: string }>({});
   const [live, setLive] = useState<LiveRoomLookup | null>(null);
@@ -51,6 +54,8 @@ export default function JoinRoom() {
     setPin(initial);
     setLive(null);
     setErrors({});
+    setFormAnswers({});
+    setFormErrors({});
     setLookupError('');
   }, [initial]);
 
@@ -87,6 +92,8 @@ export default function JoinRoom() {
 
   useEffect(() => {
     setLive(null);
+    setFormAnswers({});
+    setFormErrors({});
     if (pin.length !== 6) {
       setLookingUp(false);
       setLive(null);
@@ -146,16 +153,46 @@ export default function JoinRoom() {
 
   const joinClass = async () => {
     if (!live || joiningRef.current) return;
+    if (live.form && live.status === 'WAITING') {
+      const issues = validateLiveFormAnswers(live.form, formAnswers);
+      if (issues.length) {
+        setFormErrors(
+          Object.fromEntries(
+            issues.map((issue) => [
+              issue.field.replace('formAnswers.', ''),
+              issue.message,
+            ]),
+          ),
+        );
+        return;
+      }
+    }
     joiningRef.current = true;
     setJoining(true);
     setLookupError('');
     try {
-      const result = await liveApi.join(live.sessionId, { avatar }, true);
+      const result = await liveApi.join(
+        live.sessionId,
+        { avatar, ...(live.form ? { formAnswers } : {}) },
+        true,
+      );
       saveParticipantToken(live.sessionId, result.participantToken);
       saveRoomInfo(live.sessionId, pin, live.title);
       setPid(live.sessionId, result.participant.id);
       nav(P.room(live.sessionId), { state: { joined: true } });
     } catch (error) {
+      if (error instanceof LiveApiError && error.fieldErrors.length) {
+        setFormErrors(
+          Object.fromEntries(
+            error.fieldErrors
+              .filter((issue) => issue.field.startsWith('formAnswers.'))
+              .map((issue) => [
+                issue.field.replace('formAnswers.', ''),
+                issue.message,
+              ]),
+          ),
+        );
+      }
       if (error instanceof LiveApiError && error.status === 401) {
         nav(P.login(P.joinRoom(pin)));
         return;
@@ -184,6 +221,54 @@ export default function JoinRoom() {
           Vào bằng tài khoản của bạn, không cần nhập tên.
           {accountEmail && <p>Đang dùng: {accountEmail}</p>}
         </Notice>
+        {live.form?.fields.map((field) => (
+          <div key={field.id} className="field">
+            <label htmlFor={`live-form-${field.id}`} className="label">
+              {field.label}
+              {field.required ? ' *' : ''}
+            </label>
+            {field.type === 'SELECT' ? (
+              <select
+                id={`live-form-${field.id}`}
+                value={formAnswers[field.id] ?? ''}
+                onChange={(e) => {
+                  setFormAnswers((answers) => ({
+                    ...answers,
+                    [field.id]: e.target.value,
+                  }));
+                  setFormErrors((errors) => ({ ...errors, [field.id]: '' }));
+                }}
+              >
+                <option value="">Chọn…</option>
+                {field.options?.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                id={`live-form-${field.id}`}
+                type={field.type === 'EMAIL' ? 'email' : 'text'}
+                inputMode={field.type === 'NUMBER' ? 'numeric' : undefined}
+                placeholder={field.placeholder}
+                value={formAnswers[field.id] ?? ''}
+                onChange={(e) => {
+                  setFormAnswers((answers) => ({
+                    ...answers,
+                    [field.id]: e.target.value,
+                  }));
+                  setFormErrors((errors) => ({ ...errors, [field.id]: '' }));
+                }}
+              />
+            )}
+            {formErrors[field.id] && (
+              <span role="alert" style={{ color: 'var(--danger)' }}>
+                {formErrors[field.id]}
+              </span>
+            )}
+          </div>
+        ))}
         {live.status === 'RUNNING' && (
           <Notice tone="warning" title="Phiên đang chạy">
             Chỉ người đã tham gia phiên này mới có thể kết nối lại.

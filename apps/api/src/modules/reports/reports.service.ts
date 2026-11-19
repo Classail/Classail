@@ -417,8 +417,18 @@ export class ReportsService {
     sessionId: string,
   ): Promise<string> {
     const report = await this.getLiveReport(user, sessionId);
-    const rows = report.participants.map((participant) =>
-      toReportCsvRow(participant.name, {
+    const session = await this.repo.findLiveWithResults(sessionId);
+    const form = session?.joinForm as {
+      fields: { id: string; label: string }[];
+    } | null;
+    const answers = new Map(
+      (session?.participants ?? []).map((person) => [
+        person.id,
+        person.formAnswers as Record<string, string> | null,
+      ]),
+    );
+    const rows = report.participants.map((participant) => [
+      ...toReportCsvRow(participant.name, {
         total: report.questionCount,
         correct: participant.correctCount,
         wrong: participant.wrongCount,
@@ -426,8 +436,17 @@ export class ReportsService {
         points: participant.score,
         accuracy: participant.accuracy,
       }),
-    );
-    return toCsv([REPORT_CSV_HEADER, ...rows]);
+      ...(form?.fields ?? []).map(
+        (field) => answers.get(participant.id)?.[field.id] ?? '',
+      ),
+    ]);
+    return toCsv([
+      [
+        ...REPORT_CSV_HEADER,
+        ...(form?.fields ?? []).map((field) => field.label),
+      ],
+      ...rows,
+    ]);
   }
 
   /**

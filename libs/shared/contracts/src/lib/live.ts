@@ -2,6 +2,31 @@
 import type { Id, IsoDate, QuestionForPlayer, WithServerTime } from './http';
 import type { LiveAdvanceMode, LiveKind, LiveSessionStatus } from './statuses';
 
+/** Biểu mẫu vào live lớp. ID ổn định để câu trả lời không phụ thuộc thứ tự trường. */
+export type LiveFormFieldType =
+  'NUMBER' | 'LETTERS' | 'TEXT' | 'EMAIL' | 'SELECT';
+export interface LiveFormField {
+  id: string;
+  type: LiveFormFieldType;
+  label: string;
+  placeholder?: string;
+  required: boolean;
+  minLength?: number;
+  maxLength?: number;
+  minValue?: number;
+  maxValue?: number;
+  options?: string[];
+  identifier?: boolean;
+  displayName?: boolean;
+}
+export interface LiveForm {
+  fields: LiveFormField[];
+}
+export type LiveFormAnswers = Record<string, string>;
+export interface UpdateLiveFormRequest {
+  form: LiveForm;
+}
+
 /** Nhân vật chọn từ danh mục cố định (RB-35). */
 export interface AvatarInput {
   /** Con vật, cùng tên trường với AvatarConfig ở apps/web/src/ui/Character.tsx. */
@@ -26,6 +51,8 @@ export interface CreateLiveRequest {
   advanceMode?: LiveAdvanceMode;
   /** Giây mỗi câu, 10 đến 300, mặc định 30 (RB-25). */
   questionDuration?: number;
+  /** Bỏ trống để chụp mẫu mặc định của lớp. */
+  form?: LiveForm;
 }
 
 export interface CreateLiveResponse {
@@ -55,6 +82,8 @@ export interface ParticipantView {
   currentIndex: number;
   answeredCurrent: boolean;
   finished: boolean;
+  /** Chỉ endpoint của host trả giá trị biểu mẫu. */
+  formAnswers?: LiveFormAnswers;
 }
 
 /** GET /live-sessions/{id} (T-05 đến T-07) */
@@ -64,6 +93,7 @@ export interface LiveHostView extends WithServerTime {
   title: string;
   kind: LiveKind;
   classId: Id | null;
+  form: LiveForm | null;
   advanceMode: LiveAdvanceMode;
   questionDuration: number;
   status: LiveSessionStatus;
@@ -90,6 +120,7 @@ export interface LiveRoomLookup {
   title: string;
   /** false khi phòng đã chạy hoặc đã kết thúc (RB-06, RB-07). */
   joinable: boolean;
+  form: LiveForm | null;
 }
 
 /** POST /live-sessions/{id}/participants */
@@ -98,6 +129,7 @@ export interface JoinLiveRequest {
   name?: string;
   /** Bỏ trống để máy chủ gán ngẫu nhiên (RB-35). */
   avatar?: AvatarInput;
+  formAnswers?: LiveFormAnswers;
 }
 
 export interface JoinLiveResponse {

@@ -1,4 +1,78 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  validateLiveForm,
+  validateLiveFormAnswers,
+  type LiveForm,
+} from '@aquora/contracts';
+
+describe('Biểu mẫu live lớp (F13)', () => {
+  const form: LiveForm = {
+    fields: [
+      {
+        id: 'mssv',
+        type: 'NUMBER',
+        label: 'MSSV',
+        required: true,
+        minLength: 8,
+        maxLength: 8,
+        identifier: true,
+      },
+      {
+        id: 'name',
+        type: 'LETTERS',
+        label: 'Họ tên',
+        required: true,
+        displayName: true,
+      },
+      { id: 'note', type: 'TEXT', label: 'Ghi chú', required: false },
+      { id: 'email', type: 'EMAIL', label: 'Email', required: false },
+      {
+        id: 'group',
+        type: 'SELECT',
+        label: 'Nhóm',
+        required: true,
+        options: ['Nhóm 1', 'Nhóm 2'],
+      },
+    ],
+  };
+  it('nhận đủ năm kiểu trường và giữ số 0 đầu MSSV', () => {
+    expect(validateLiveForm(form)).toEqual([]);
+    expect(
+      validateLiveFormAnswers(form, {
+        mssv: '00123456',
+        name: 'Nguyễn Văn An',
+        note: 'CSC10004',
+        email: 'an.nv@hcmus.edu.vn',
+        group: 'Nhóm 1',
+      }),
+    ).toEqual([]);
+  });
+  it.each([
+    [{ mssv: '12A45678', name: 'Nguyễn Văn An', group: 'Nhóm 1' }, 'mssv'],
+    [{ mssv: '12345678', name: 'An 2', group: 'Nhóm 1' }, 'name'],
+    [
+      { mssv: '12345678', name: 'An', email: 'sai-email', group: 'Nhóm 1' },
+      'email',
+    ],
+    [{ mssv: '12345678', name: 'An', group: 'Nhóm 3' }, 'group'],
+  ])('chặn dữ liệu sai định dạng của %s', (answers, field) => {
+    expect(
+      validateLiveFormAnswers(form, answers).some(
+        (issue) => issue.field === `formAnswers.${field}`,
+      ),
+    ).toBe(true);
+  });
+  it('chặn quá sáu trường và hai mã định danh', () => {
+    expect(
+      validateLiveForm({ fields: [...form.fields, ...form.fields] }),
+    ).not.toEqual([]);
+    expect(
+      validateLiveForm({
+        fields: [form.fields[0], { ...form.fields[1], identifier: true }],
+      }),
+    ).not.toEqual([]);
+  });
+});
 import { Test } from '@nestjs/testing';
 import type { LiveParticipant } from '../../generated/prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -156,6 +230,7 @@ const session = (
   title: 'Cây AVL và cây đỏ-đen',
   quizId: '33333333-3333-4333-8333-333333333333',
   classId: null,
+  joinForm: null,
   kind: 'OPEN',
   advanceMode: 'TEACHER',
   questionDuration: 30,
@@ -1054,6 +1129,61 @@ describe('LiveService', () => {
   });
 
   describe('join', () => {
+    it('kiểm tra biểu mẫu ở API, lưu câu trả lời, dùng tên hiển thị và mã định danh', async () => {
+      const { service, repo } = await setup();
+      const form: LiveForm = {
+        fields: [
+          {
+            id: 'mssv',
+            type: 'NUMBER',
+            label: 'MSSV',
+            required: true,
+            minLength: 8,
+            maxLength: 8,
+            identifier: true,
+          },
+          {
+            id: 'name',
+            type: 'LETTERS',
+            label: 'Họ tên',
+            required: true,
+            displayName: true,
+          },
+        ],
+      };
+      repo.findSessionById.mockResolvedValue(
+        session({
+          kind: 'CLASS',
+          classId: HA.id,
+          joinForm: form as unknown as LiveSessionWithQuiz['joinForm'],
+        }),
+      );
+      const addParticipant = jest
+        .fn()
+        .mockImplementation(async (data) => participantRow(data));
+      Object.assign(repo, {
+        isInClassRoster: jest.fn().mockResolvedValue(true),
+        findParticipantByAccount: jest.fn().mockResolvedValue(null),
+        listNames: jest.fn().mockResolvedValue([]),
+        addParticipant,
+      });
+      await expect(
+        service.join(HA, session().id, {
+          formAnswers: { mssv: 'abc', name: 'An' },
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+      expect(addParticipant).not.toHaveBeenCalled();
+      await service.join(HA, session().id, {
+        formAnswers: { mssv: '00123456', name: 'Nguyễn Văn An' },
+      });
+      expect(addParticipant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Nguyễn Văn An',
+          identifierValue: '00123456',
+          formAnswers: { mssv: '00123456', name: 'Nguyễn Văn An' },
+        }),
+      );
+    });
     it('không cấp token kết nối lại nếu tài khoản đã bị loại khỏi danh sách lớp', async () => {
       const { service, repo } = await setup();
       repo.findSessionById.mockResolvedValue(
@@ -1418,6 +1548,8 @@ describe('LiveService', () => {
       name: 'Minh',
       avatar: CAT,
       tokenHash: 'hash',
+      formAnswers: null,
+      identifierValue: null,
       joinedAt: NOW,
       kickedAt,
       currentIndex: 0,
@@ -1932,6 +2064,8 @@ describe('LiveService', () => {
       name: 'Minh',
       avatar: { skin: 'cat', color: 'orange', accessory: 'none' },
       tokenHash: 'hash',
+      formAnswers: null,
+      identifierValue: null,
       joinedAt: NOW,
       kickedAt: null,
       currentIndex: 0,

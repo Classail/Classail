@@ -4,8 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AssignmentDetail,
   ClassSummary,
+  ClassDetail,
+  LiveForm,
   QuizDetail,
 } from '@aquora/contracts';
+import { validateLiveForm } from '@aquora/contracts';
+import FormEditor from '../live/FormEditor';
 import { ClipboardList, Play } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
 import { useNavigate, useParams, useSearchParams } from '@/lib/router';
@@ -44,6 +48,7 @@ export default function QuizHost() {
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
   const [classes, setClasses] = useState<ClassSummary[]>([]);
   const [audience, setAudience] = useState('open');
+  const [formDraft, setFormDraft] = useState<LiveForm | null>(null);
   const [advance, setAdvance] = useState<'TEACHER' | 'AUTO'>('TEACHER');
   const [duration, setDuration] = useState('30');
   const [loading, setLoading] = useState(true);
@@ -84,7 +89,13 @@ export default function QuizHost() {
   const validDuration =
     /^\d+$/.test(duration.trim()) && seconds >= 10 && seconds <= 300;
   const create = async () => {
-    if (!quiz || !validDuration || creatingRef.current) return;
+    if (
+      !quiz ||
+      !validDuration ||
+      creatingRef.current ||
+      (formDraft && validateLiveForm(formDraft).length > 0)
+    )
+      return;
     creatingRef.current = true;
     setCreating(true);
     setError('');
@@ -95,6 +106,7 @@ export default function QuizHost() {
         ...(audience === 'open' ? {} : { classId: audience }),
         advanceMode: advance,
         questionDuration: seconds,
+        ...(audience !== 'open' && formDraft ? { form: formDraft } : {}),
       });
       nav(P.host(session.id));
     } catch (cause) {
@@ -316,7 +328,10 @@ export default function QuizHost() {
                       label="Mở bằng mã PIN"
                       sub="Ai có PIN cũng vào được, không cần tài khoản."
                       checked={audience === 'open'}
-                      onChange={() => setAudience('open')}
+                      onChange={() => {
+                        setAudience('open');
+                        setFormDraft(null);
+                      }}
                     />
                     {classes.map((item) => (
                       <Radio
@@ -325,7 +340,10 @@ export default function QuizHost() {
                         label={`Lớp ${item.name}`}
                         sub={`${item.memberCount} người học`}
                         checked={audience === item.id}
-                        onChange={() => setAudience(item.id)}
+                        onChange={() => {
+                          setAudience(item.id);
+                          setFormDraft(null);
+                        }}
                       />
                     ))}
                     {classError && (
@@ -334,6 +352,52 @@ export default function QuizHost() {
                       </p>
                     )}
                   </fieldset>
+                  {audience !== 'open' && (
+                    <div className="field">
+                      <strong>Biểu mẫu vào live</strong>
+                      <p className="sm muted">
+                        Mặc định dùng mẫu của lớp. Có thể chỉnh riêng cho phiên
+                        này.
+                      </p>
+                      {formDraft ? (
+                        <>
+                          <FormEditor
+                            value={formDraft}
+                            onChange={setFormDraft}
+                          />
+                          <Button
+                            variant="ghost"
+                            onClick={() => setFormDraft(null)}
+                          >
+                            Dùng mẫu lớp
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          onClick={() =>
+                            void api<ClassDetail>(`/classes/${audience}`).then(
+                              (cls) =>
+                                setFormDraft(
+                                  structuredClone(
+                                    cls.liveForm ?? { fields: [] },
+                                  ),
+                                ),
+                              (cause) =>
+                                setError(
+                                  errorMessage(
+                                    cause,
+                                    'Không tải được biểu mẫu lớp.',
+                                  ),
+                                ),
+                            )
+                          }
+                        >
+                          Chỉnh riêng cho phiên này
+                        </Button>
+                      )}
+                    </div>
+                  )}
                   <fieldset className="field" style={{ border: 0, padding: 0 }}>
                     <legend className="label">Cách chuyển câu</legend>
                     <Radio

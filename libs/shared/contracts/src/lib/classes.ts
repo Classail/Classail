@@ -1,5 +1,6 @@
 // Nhóm lớp học (SCRUM-92). Lớp chỉ có trong tổ chức (RB-46).
 import type { Id, IsoDate } from './http';
+import type { LiveForm } from './live';
 
 export interface ClassQuery {
   archived?: boolean;
@@ -22,6 +23,7 @@ export interface ClassSummary {
 export interface ClassDetail extends ClassSummary {
   orgId: Id;
   orgName: string;
+  liveForm: LiveForm | null;
 }
 
 /** POST /classes */

@@ -39,6 +39,7 @@ export function toClassDetail(classroom: ClassroomWithStats): ClassDetail {
     ...toClassSummary(classroom),
     orgId: classroom.orgId,
     orgName: classroom.org.name,
+    liveForm: classroom.liveForm as ClassDetail['liveForm'],
   };
 }
 

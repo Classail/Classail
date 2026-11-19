@@ -163,19 +163,20 @@ Cột **Quyền**: Mở (không cần đăng nhập), Đăng nhập (mọi tài 
 
 ### Classes (E4, SCRUM-92)
 
-| Phương thức | Đường dẫn                                | Quyền      | Việc                                              | Màn, quy tắc           |
-| ----------- | ---------------------------------------- | ---------- | ------------------------------------------------- | ---------------------- |
-| GET         | `/class-enrollments/{code}`              | Mở         | Tra cứu mã lớp cho link/QR, chỉ trả id và tên lớp | S-02; BR-CLS-02, RB-21 |
-| GET         | `/classes`                               | GV-TC      | Lớp tôi dạy (lọc `archived`)                      | T-11; RB-46            |
-| POST        | `/classes`                               | GV-TC      | Tạo lớp, sinh mã                                  | T-11; BR-09            |
-| GET         | `/classes/{classId}`                     | Chủ sở hữu | Chi tiết lớp                                      | T-12                   |
-| PATCH       | `/classes/{classId}`                     | Chủ sở hữu | Đổi tên                                           | T-12                   |
-| POST        | `/classes/{classId}/archive`             | Chủ sở hữu | Lưu trữ lớp                                       | T-12; RB-21            |
-| POST        | `/classes/{classId}/rotate-code`         | Chủ sở hữu | Đổi mã, mã cũ hết hiệu lực                        | T-12; RB-21            |
-| GET         | `/classes/{classId}/members`             | Chủ sở hữu | Danh sách lớp                                     | T-12                   |
-| DELETE      | `/classes/{classId}/members/{accountId}` | Chủ sở hữu | Loại người học khỏi lớp                           | T-12; RB-23            |
-| POST        | `/class-enrollments`                     | NH-TC      | Vào lớp bằng mã (gọi lặp không tạo trùng)         | S-02; RB-21, RB-46     |
-| GET         | `/me/classes`                            | NH-TC      | Lớp của tôi                                       | S-11                   |
+| Phương thức | Đường dẫn                                | Quyền      | Việc                                                              | Màn, quy tắc           |
+| ----------- | ---------------------------------------- | ---------- | ----------------------------------------------------------------- | ---------------------- |
+| GET         | `/class-enrollments/{code}`              | Mở         | Tra cứu mã lớp cho link/QR, chỉ trả id và tên lớp                 | S-02; BR-CLS-02, RB-21 |
+| GET         | `/classes`                               | GV-TC      | Lớp tôi dạy (lọc `archived`)                                      | T-11; RB-46            |
+| POST        | `/classes`                               | GV-TC      | Tạo lớp, sinh mã                                                  | T-11; BR-09            |
+| GET         | `/classes/{classId}`                     | Chủ sở hữu | Chi tiết lớp                                                      | T-12                   |
+| PATCH       | `/classes/{classId}`                     | Chủ sở hữu | Đổi tên                                                           | T-12                   |
+| PATCH       | `/classes/{classId}/live-form`           | Chủ sở hữu | Lưu biểu mẫu mặc định của lớp (`{ "form": { "fields": [...] } }`) | F13                    |
+| POST        | `/classes/{classId}/archive`             | Chủ sở hữu | Lưu trữ lớp                                                       | T-12; RB-21            |
+| POST        | `/classes/{classId}/rotate-code`         | Chủ sở hữu | Đổi mã, mã cũ hết hiệu lực                                        | T-12; RB-21            |
+| GET         | `/classes/{classId}/members`             | Chủ sở hữu | Danh sách lớp                                                     | T-12                   |
+| DELETE      | `/classes/{classId}/members/{accountId}` | Chủ sở hữu | Loại người học khỏi lớp                                           | T-12; RB-23            |
+| POST        | `/class-enrollments`                     | NH-TC      | Vào lớp bằng mã (gọi lặp không tạo trùng)                         | S-02; RB-21, RB-46     |
+| GET         | `/me/classes`                            | NH-TC      | Lớp của tôi                                                       | S-11                   |
 
 `GET /class-enrollments/{code}` chuẩn hóa mã không phân biệt hoa thường và trả `200` với `{ "id": "…", "name": "CSC10004 · Nhóm 2" }` khi mã hợp lệ. Mã không tồn tại hoặc đã bị đổi trả `404 CLASS_CODE_INVALID`; lớp đã lưu trữ trả `409 CLASS_ARCHIVED`. Endpoint không trả roster, email, tên giáo viên hay thông tin tổ chức. Hạ tầng hiện chưa có bộ giới hạn tần suất production-grade theo IP; cần đặt rate-limit ở reverse proxy/API gateway trước khi mở public production (xem blocker của SCRUM-79).
 
@@ -202,19 +203,23 @@ Tạo phiên: nếu không gửi `advanceMode` thì dùng `TEACHER`; nếu khôn
 | Phương thức | Đường dẫn                                                            | Quyền                                         | Việc                                                                                                    | Màn, quy tắc                          |
 | ----------- | -------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | GET         | `/live-avatars`                                                      | Mở                                            | Danh mục con vật, màu và phụ kiện từ cấu hình API                                                       | G-01, G-02; RB-35                     |
-| POST        | `/live-sessions`                                                     | Đăng nhập (không phải QT); live lớp cần GV-TC | Tạo phiên: mở hoặc theo lớp, cách chuyển câu, thời lượng câu; sinh PIN                                  | T-04; RB-04, RB-25, RB-38             |
+| POST        | `/live-sessions`                                                     | Đăng nhập (không phải QT); live lớp cần GV-TC | Tạo phiên: mở hoặc theo lớp, cách chuyển câu, thời lượng câu, biểu mẫu riêng nếu có; sinh PIN           | T-04; RB-04, RB-25, RB-38             |
 | GET         | `/live-sessions/{sessionId}`                                         | Chủ phiên                                     | Trạng thái cho màn host, câu hiện tại, `serverTime`                                                     | T-05 đến T-07                         |
 | PATCH       | `/live-sessions/{sessionId}`                                         | Chủ phiên                                     | Ẩn hoặc hiện nhân vật trên màn chiếu                                                                    | T-05; RB-42                           |
 | POST        | `/live-sessions/{sessionId}/start`                                   | Chủ phiên                                     | Bắt đầu (cần ít nhất một người)                                                                         | T-05; RB-07, RB-08                    |
 | POST        | `/live-sessions/{sessionId}/next-question`                           | Chủ phiên                                     | Chuyển câu (chế độ giáo viên chuyển)                                                                    | T-06; RB-08                           |
 | POST        | `/live-sessions/{sessionId}/end`                                     | Chủ phiên                                     | Kết thúc phiên                                                                                          | T-06; RB-05                           |
-| GET         | `/live-sessions/{sessionId}/participants`                            | Chủ phiên                                     | Người trong sảnh và tiến độ                                                                             | T-05, T-06                            |
+| GET         | `/live-sessions/{sessionId}/participants`                            | Chủ phiên                                     | Người trong sảnh, tiến độ và giá trị biểu mẫu đã nhập                                                   | T-05, T-06                            |
 | DELETE      | `/live-sessions/{sessionId}/participants/{participantId}`            | Chủ phiên                                     | Loại người tham gia khi phòng còn CHỜ                                                                   | T-05; RB-41                           |
-| GET         | `/live-rooms/{pin}`                                                  | Mở                                            | Tìm phòng theo PIN: không có, đang chờ, đã chạy, đã kết thúc                                            | G-01, G-07; RB-06, RB-07              |
-| POST        | `/live-sessions/{sessionId}/participants`                            | Mở (live lớp cần NH-TC trong danh sách)       | Vào phòng với tên và nhân vật, nhận `participantToken`                                                  | G-01, G-02, S-10; RB-22, RB-35, RB-40 |
+| GET         | `/live-rooms/{pin}`                                                  | Mở                                            | Tìm phòng theo PIN và nhận biểu mẫu của phiên nếu là live lớp                                           | G-01, G-07; RB-06, RB-07              |
+| POST        | `/live-sessions/{sessionId}/participants`                            | Mở (live lớp cần NH-TC trong danh sách)       | Vào phòng với tên, nhân vật và `formAnswers` nếu phiên có biểu mẫu; nhận `participantToken`             | G-01, G-02, S-10; RB-22, RB-35, RB-40 |
 | GET         | `/live-sessions/{sessionId}/participants/me`                         | Khách                                         | Trạng thái của tôi: câu hiện tại (không có đáp án), đã trả lời chưa, `serverTime`; dùng khi kết nối lại | G-02 đến G-06; NFR-04                 |
 | PATCH       | `/live-sessions/{sessionId}/participants/me`                         | Khách                                         | Đổi nhân vật khi phòng còn CHỜ                                                                          | G-02; RB-36                           |
 | PUT         | `/live-sessions/{sessionId}/participants/me/answers/{questionIndex}` | Khách                                         | Trả lời một câu (idempotent)                                                                            | G-03, G-04; RB-09, RB-10, RB-26       |
+
+Biểu mẫu live lớp (F13): `PATCH /classes/{classId}/live-form` nhận `{ "form": { "fields": [...] } }` và trả `ClassDetail.liveForm`. Mỗi trường có `id` ổn định, `type` (`NUMBER`, `LETTERS`, `TEXT`, `EMAIL`, `SELECT`), `label`, `required`; có thể thêm `placeholder`, `minLength`, `maxLength`, `minValue`, `maxValue`, `options`, `identifier`, `displayName`. Tối đa 6 trường; chỉ một trường được đánh dấu mã định danh và một trường tên hiển thị. `NUMBER` là **chuỗi chữ số** để giữ số 0 đầu MSSV. `SELECT` cần danh sách lựa chọn. Lưu mẫu của lớp chỉ dành cho chủ lớp đang hoạt động.
+
+Khi `POST /live-sessions` tạo phiên `CLASS`, có thể gửi `form` riêng; bỏ trống thì chụp `liveForm` của lớp vào phiên. `GET /live-rooms/{pin}` và `GET /live-sessions/{id}` trả `form` của phiên. Người mới vào live lớp gửi `formAnswers` là đối tượng `id → chuỗi`; API kiểm tra lại mọi trường và trả `400 VALIDATION_FAILED` kèm `errors` theo trường khi sai. Mã định danh không trùng trong phiên; tên hiển thị dùng làm tên người chơi. Chỉ host thấy `formAnswers` ở danh sách người tham gia; CSV báo cáo phiên thêm cột theo thứ tự trường của biểu mẫu. Live mở bằng PIN giữ nguyên luồng cũ.
 
 Realtime (Socket.IO, SCRUM-99, ADR-0003): máy chủ phát một sự kiện `live.changed` với `reason` là `participant.joined`, `participant.updated`, `participant.left`, `answer.received`, `session.updated`, `session.started`, `question.opened` hoặc `session.ended`. Tín hiệu chỉ báo "có thay đổi"; frontend gọi lại endpoint REST tương ứng. Người nhận và endpoint cần gọi của từng `reason` xem ADR-0003 mục 4. Hết giờ không có tín hiệu: máy khách tự khoá theo `questionEndsAt` và gọi lại REST.
 

@@ -404,6 +404,15 @@ export default function RealHostLive() {
                   style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
                 >
                   {person.name}
+                  {session.form?.fields.map((field) => (
+                    <span
+                      key={field.id}
+                      className="sm muted"
+                      style={{ display: 'block' }}
+                    >
+                      {field.label}: {person.formAnswers?.[field.id] || '—'}
+                    </span>
+                  ))}
                 </span>
                 {session.status === 'RUNNING' && (
                   <span className="sm">

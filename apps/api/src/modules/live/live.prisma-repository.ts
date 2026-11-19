@@ -36,7 +36,13 @@ export class LivePrismaRepository implements LiveRepository {
   findClass(classId: string): Promise<ClassForLive | null> {
     return this.prisma.db.classroom.findUnique({
       where: { id: classId },
-      select: { id: true, orgId: true, ownerId: true, archivedAt: true },
+      select: {
+        id: true,
+        orgId: true,
+        ownerId: true,
+        archivedAt: true,
+        liveForm: true,
+      },
     });
   }
 
@@ -65,6 +71,9 @@ export class LivePrismaRepository implements LiveRepository {
           ownerId: data.ownerId,
           quizId: data.quizId,
           classId: data.classId,
+          joinForm: data.joinForm
+            ? (data.joinForm as unknown as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
           title: data.title,
           kind: data.kind,
           advanceMode: data.advanceMode,
@@ -241,6 +250,10 @@ export class LivePrismaRepository implements LiveRepository {
           name: data.name,
           avatar: data.avatar as unknown as Prisma.InputJsonValue,
           tokenHash: data.tokenHash,
+          formAnswers: data.formAnswers
+            ? (data.formAnswers as unknown as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
+          identifierValue: data.identifierValue,
         },
         include: { answers: true },
       });

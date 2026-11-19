@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  Allow,
   IsBoolean,
   IsIn,
   IsInt,
@@ -23,6 +24,8 @@ import {
   type NextQuestionRequest,
   type CreateLiveRequest,
   type JoinLiveRequest,
+  type LiveForm,
+  type LiveFormAnswers,
   type LiveAdvanceMode,
   type LiveAnswerRequest,
   type LiveKind,
@@ -67,6 +70,9 @@ export class AvatarInputDto implements AvatarInput {
 }
 
 export class CreateLiveDto implements CreateLiveRequest {
+  @Allow()
+  @ApiPropertyOptional({ description: 'Biểu mẫu riêng của phiên live lớp.' })
+  form?: LiveForm;
   @ApiProperty({ format: 'uuid', description: 'Quiz đã xuất bản (RB-03)' })
   @IsUUID('all', { message: 'quizId phải là UUID.' })
   quizId!: string;
@@ -127,6 +133,9 @@ export class LiveRoomParamsDto {
 }
 
 export class JoinLiveDto implements JoinLiveRequest {
+  @Allow()
+  @ApiPropertyOptional({ description: 'Giá trị biểu mẫu vào live lớp.' })
+  formAnswers?: LiveFormAnswers;
   @ApiPropertyOptional({
     minLength: 1,
     maxLength: 16,

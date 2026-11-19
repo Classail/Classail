@@ -55,6 +55,20 @@ Content-Type: application/json
 GET {{baseUrl}}/classes/{{classId}}
 Authorization: Bearer {{teacherToken}}
 
+### Đặt biểu mẫu mặc định cho lớp mới tạo (F13; không chạy trên lớp mẫu dùng chung)
+PATCH {{baseUrl}}/classes/{{newClassId}}/live-form
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "form": {
+    "fields": [
+      { "id": "student-code", "type": "NUMBER", "label": "MSSV", "required": true, "minLength": 8, "maxLength": 8, "identifier": true },
+      { "id": "full-name", "type": "LETTERS", "label": "Họ tên", "required": true, "displayName": true }
+    ]
+  }
+}
+
 ### Đổi tên lớp
 PATCH {{baseUrl}}/classes/{{newClassId}}
 Authorization: Bearer {{teacherToken}}
