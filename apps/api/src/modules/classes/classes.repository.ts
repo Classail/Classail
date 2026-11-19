@@ -2,6 +2,7 @@ import type {
   Account,
   ClassMember,
   Classroom,
+  MemberStatus,
   Organization,
 } from '../../generated/prisma/client';
 import type { LiveForm } from '@aquora/contracts';
@@ -14,10 +15,23 @@ export type ClassroomWithStats = ClassListItem & {
   org: Pick<Organization, 'name'>;
 };
 
-/** Một người học trong danh sách lớp, kèm tên và email lấy từ tài khoản. */
+/** Một người học trong danh sách lớp, kèm tên và email lấy từ tài khoản và thông tin membership trong tổ chức. */
 export type ClassMemberWithAccount = ClassMember & {
-  account: Pick<Account, 'name' | 'email'>;
+  account: Pick<Account, 'name' | 'email'> & {
+    memberships?: { studentId: string | null; status: MemberStatus }[];
+  };
 };
+
+export interface OrgMemberStudentInfo {
+  id: string;
+  orgId: string;
+  accountId: string | null;
+  studentId: string | null;
+  email: string;
+  name: string;
+  status: MemberStatus;
+  activationTokenHash: string | null;
+}
 
 /** Một lớp của người học (S-11), kèm tên giáo viên và tên tổ chức. */
 export type MyClassItem = ClassMember & {
@@ -100,4 +114,86 @@ export interface ClassesRepository {
 
   /** Lớp tài khoản đang là thành viên (removedAt null), kèm giáo viên và tổ chức, mới vào trước. */
   listByMember(accountId: string): Promise<MyClassItem[]>;
+
+  /** Tìm thành viên tổ chức theo MSSV. */
+  findOrgMemberByStudentId(
+    orgId: string,
+    studentId: string,
+  ): Promise<OrgMemberStudentInfo | null>;
+
+  /** Tìm thành viên tổ chức theo email. */
+  findOrgMemberByEmail(
+    orgId: string,
+    email: string,
+  ): Promise<OrgMemberStudentInfo | null>;
+
+  /** Tìm tài khoản theo email. */
+  findAccountByEmail(
+    email: string,
+  ): Promise<Pick<Account, 'id' | 'name' | 'email'> | null>;
+
+  /** Batch: tìm tất cả thành viên tổ chức theo danh sách MSSV. */
+  findOrgMembersByStudentIds(
+    orgId: string,
+    studentIds: string[],
+  ): Promise<OrgMemberStudentInfo[]>;
+
+  /** Batch: tìm tất cả thành viên tổ chức theo danh sách email. */
+  findOrgMembersByEmails(
+    orgId: string,
+    emails: string[],
+  ): Promise<OrgMemberStudentInfo[]>;
+
+  /** Batch: tìm tất cả tài khoản theo danh sách email. */
+  findAccountsByEmails(
+    emails: string[],
+  ): Promise<Pick<Account, 'id' | 'name' | 'email'>[]>;
+
+  /** Thêm hoặc cập nhật sinh viên vào tổ chức và đưa vào lớp. Trả orgMemberId để phát event đúng. */
+  importStudentToClass(params: {
+    orgId: string;
+    classId: string;
+    accountId: string;
+    studentId: string;
+    name: string;
+    email: string;
+    status: MemberStatus;
+    invitedById: string;
+    at: Date;
+    expiresAt: Date;
+    activationTokenHash: string | null;
+  }): Promise<{ isNewMember: boolean; orgMemberId: string }>;
+
+  /** Nhập nhiều sinh viên trong một transaction. */
+  importStudentsToClassBatch(
+    paramsList: {
+      orgId: string;
+      classId: string;
+      accountId: string;
+      studentId: string;
+      name: string;
+      email: string;
+      status: MemberStatus;
+      invitedById: string;
+      at: Date;
+      expiresAt: Date;
+      activationTokenHash: string | null;
+    }[],
+  ): Promise<{ isNewMember: boolean; orgMemberId: string }[]>;
+
+  /** Tìm danh sách sinh viên chưa kích hoạt trong lớp kèm thông tin org_members. */
+  findUnactivatedMembers(
+    classId: string,
+    orgId: string,
+    accountId?: string,
+  ): Promise<
+    { accountId: string; email: string; name: string; orgMemberId: string }[]
+  >;
+
+  /** Cập nhật token kích hoạt mới khi gửi lại. */
+  updateActivationToken(
+    orgMemberId: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void>;
 }

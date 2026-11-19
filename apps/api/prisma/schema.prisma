@@ -128,6 +128,7 @@ model OrgMember {
   id                  String       @id @default(uuid()) @db.Uuid
   orgId               String       @map("org_id") @db.Uuid
   accountId           String?      @map("account_id") @db.Uuid
+  studentId           String?      @map("student_id")
   email               String
   name                String
   role                OrgRole

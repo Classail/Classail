@@ -52,7 +52,59 @@ export interface ClassMemberView {
   accountId: Id;
   name: string;
   email: string;
+  studentId?: string | null;
+  status?: 'JOINED' | 'INACTIVE';
   joinedAt: IsoDate;
+}
+
+/** Một dòng sinh viên trong file import (F11, SCRUM-146). */
+export interface ImportStudentRow {
+  studentId: string;
+  name: string;
+  email: string;
+}
+
+export type ImportStudentOutcome =
+  | 'VALID'
+  | 'ALREADY_IN_CLASS'
+  | 'EXISTING_ACCOUNT'
+  | 'DUPLICATE_IN_FILE'
+  | 'DUPLICATE_STUDENT_ID_DIFF_EMAIL'
+  | 'INVALID_EMAIL'
+  | 'MISSING_STUDENT_ID'
+  | 'MISSING_NAME';
+
+export interface ImportPreviewItem {
+  row: number;
+  studentId: string;
+  name: string;
+  email: string;
+  outcome: ImportStudentOutcome;
+  message?: string;
+}
+
+/** POST /classes/{id}/members/import/preview */
+export interface ImportStudentsPreviewRequest {
+  students: ImportStudentRow[];
+}
+
+export interface ImportStudentsPreviewResponse {
+  total: number;
+  validCount: number;
+  errorCount: number;
+  items: ImportPreviewItem[];
+}
+
+/** POST /classes/{id}/members/import */
+export interface ImportStudentsRequest {
+  students: ImportStudentRow[];
+}
+
+export interface ImportStudentsResponse {
+  totalAdded: number;
+  newAccountsCreated: number;
+  alreadyInClass: number;
+  items: ImportPreviewItem[];
 }
 
 /** POST /class-enrollments (S-02) */

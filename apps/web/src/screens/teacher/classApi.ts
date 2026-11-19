@@ -2,6 +2,9 @@ import type {
   AssignmentSummary,
   ClassDetail,
   ClassMemberView,
+  ImportStudentRow,
+  ImportStudentsPreviewResponse,
+  ImportStudentsResponse,
   Paginated,
 } from '@aquora/contracts';
 import { api, ApiError, isApiError } from '../../lib/api';
@@ -32,6 +35,50 @@ export const getClass = (classId: string) =>
 
 export const getClassMembers = (classId: string) =>
   api<ClassMemberView[]>(`/classes/${classId}/members`);
+
+/** Xem trước danh sách sinh viên import vào lớp (F11, SCRUM-146). */
+export const previewImportStudents = (
+  classId: string,
+  students: ImportStudentRow[],
+) =>
+  api<ImportStudentsPreviewResponse>(
+    `/classes/${classId}/members/import/preview`,
+    {
+      method: 'POST',
+      body: { students },
+    },
+  );
+
+/** Thực hiện import danh sách sinh viên vào lớp (F11, SCRUM-146). */
+export const importStudents = (classId: string, students: ImportStudentRow[]) =>
+  api<ImportStudentsResponse>(`/classes/${classId}/members/import`, {
+    method: 'POST',
+    body: { students },
+  });
+
+/** Gửi lại email kích hoạt cho 1 sinh viên (SCRUM-146). */
+export const resendActivation = (classId: string, accountId: string) =>
+  api<{ resent: true }>(
+    `/classes/${classId}/members/${accountId}/resend-activation`,
+    {
+      method: 'POST',
+    },
+  );
+
+/** Gửi lại email kích hoạt cho tất cả sinh viên chưa kích hoạt trong lớp (SCRUM-146). */
+export const resendAllActivations = (classId: string) =>
+  api<{ resentCount: number }>(
+    `/classes/${classId}/members/resend-all-activations`,
+    {
+      method: 'POST',
+    },
+  );
+
+/** Loại người học khỏi lớp (RB-23). */
+export const removeMember = (classId: string, accountId: string) =>
+  api<void>(`/classes/${classId}/members/${accountId}`, {
+    method: 'DELETE',
+  });
 
 /** Bài tôi đã giao cho một lớp (GET /assignments lọc classId), mới giao trước. */
 export async function getClassAssignments(classId: string) {
