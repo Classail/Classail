@@ -193,6 +193,7 @@ describe('OrganizationsService', () => {
     name: MINH.name,
     role: 'TEACHER' as const,
     status: 'JOINED' as const,
+    studentId: null,
     invitedById: YEN.id,
     invitedAt: NOW,
     expiresAt: new Date(NOW.getTime() + INVITATION_TTL_MS),

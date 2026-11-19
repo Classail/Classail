@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -18,6 +19,8 @@ import type {
   ClassMemberView,
   ClassSummary,
   EnrollResponse,
+  ImportStudentsPreviewResponse,
+  ImportStudentsResponse,
   MyClassView,
   Paginated,
   RotateCodeResponse,
@@ -31,6 +34,7 @@ import {
   ClassQueryDto,
   CreateClassDto,
   EnrollDto,
+  ImportStudentsDto,
   UpdateClassDto,
 } from './classes.dto';
 import { ClassesService } from './classes.service';
@@ -129,6 +133,69 @@ export class ClassesController {
     @Param('classId', ParseUUIDPipe) classId: string,
   ): Promise<ClassMemberView[]> {
     return this.classes.listMembers(user, classId);
+  }
+
+  @Get('classes/members/template')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header(
+    'Content-Disposition',
+    'attachment; filename="mau_nhap_sinh_vien.csv"',
+  )
+  @ApiOperation({ summary: 'Tải file mẫu nhập sinh viên vào lớp (F11)' })
+  getImportTemplate(): string {
+    return this.classes.getImportTemplate();
+  }
+
+  @Post('classes/:classId/members/import/preview')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Xem trước danh sách sinh viên nhập vào lớp (F11)',
+  })
+  previewImport(
+    @CurrentUser() user: AuthUser,
+    @Param('classId', ParseUUIDPipe) classId: string,
+    @Body() dto: ImportStudentsDto,
+  ): Promise<ImportStudentsPreviewResponse> {
+    return this.classes.previewImportStudents(user, classId, dto);
+  }
+
+  @Post('classes/:classId/members/import')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Nhập danh sách sinh viên vào lớp (F11)',
+  })
+  importStudents(
+    @CurrentUser() user: AuthUser,
+    @Param('classId', ParseUUIDPipe) classId: string,
+    @Body() dto: ImportStudentsDto,
+  ): Promise<ImportStudentsResponse> {
+    return this.classes.importStudents(user, classId, dto);
+  }
+
+  @Post('classes/:classId/members/:accountId/resend-activation')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Gửi lại email kích hoạt cho một sinh viên chưa kích hoạt (F11)',
+  })
+  resendActivation(
+    @CurrentUser() user: AuthUser,
+    @Param('classId', ParseUUIDPipe) classId: string,
+    @Param('accountId', ParseUUIDPipe) accountId: string,
+  ): Promise<{ resent: true }> {
+    return this.classes.resendActivation(user, classId, accountId);
+  }
+
+  @Post('classes/:classId/members/resend-all-activations')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Gửi lại email kích hoạt cho tất cả sinh viên chưa kích hoạt trong lớp (F11)',
+  })
+  resendAllActivations(
+    @CurrentUser() user: AuthUser,
+    @Param('classId', ParseUUIDPipe) classId: string,
+  ): Promise<{ resentCount: number }> {
+    return this.classes.resendAllActivations(user, classId);
   }
 
   @Delete('classes/:classId/members/:accountId')
