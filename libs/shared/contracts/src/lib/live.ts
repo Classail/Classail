@@ -1,5 +1,6 @@
 // Nhóm live (SCRUM-94). REST là nguồn sự thật; Socket.IO chỉ báo có thay đổi (docs/adr/0003-realtime-live.md).
 import type { Id, IsoDate, QuestionForPlayer, WithServerTime } from './http';
+import type { AnswerValue } from './question-types';
 import type { LiveAdvanceMode, LiveKind, LiveSessionStatus } from './statuses';
 
 /** Biểu mẫu vào live lớp. ID ổn định để câu trả lời không phụ thuộc thứ tự trường. */
@@ -160,13 +161,19 @@ export interface ParticipantStateView extends WithServerTime {
 
 /** PUT /live-sessions/{id}/participants/me/answers/{questionIndex} */
 export interface LiveAnswerRequest {
+  /** SINGLE_CHOICE, TRUE_FALSE (0 Đúng, 1 Sai), POLL. */
   choice: number;
+  /** Dạng khác (F19 chuyển sang: gửi response, bỏ choice). Đặc tả: docs/backend/question-types.md mục 4. */
+  response?: AnswerValue;
 }
 
 export interface LiveAnswerResponse {
   /** ACCEPTED: ghi nhận lần đầu. DUPLICATE: đã ghi nhận trước đó, giữ đáp án cũ (RB-09, RB-10). */
   outcome: 'ACCEPTED' | 'DUPLICATE';
-  choice: number;
+  /** null khi câu không phải dạng chọn một (dạng mới, F19): khi đó đọc response. */
+  choice: number | null;
+  /** Dạng khác SINGLE_CHOICE, TRUE_FALSE, POLL (F19); null với câu chọn một. */
+  response?: AnswerValue | null;
   answeredAt: IsoDate;
 }
 

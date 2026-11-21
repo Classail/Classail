@@ -40,6 +40,8 @@ const question = (patch: Partial<Question> = {}): Question => ({
   id: '22222222-2222-4222-8222-222222222222',
   quizId: QUIZ_ID,
   position: 0,
+  type: 'SINGLE_CHOICE',
+  details: null,
   text: 'Chiều cao của cây AVL có n nút là?',
   options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
   correctIndex: 1,

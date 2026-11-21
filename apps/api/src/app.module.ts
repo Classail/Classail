@@ -19,6 +19,7 @@ import { ClassesModule } from './modules/classes/classes.module';
 import { AssignmentsModule } from './modules/assignments/assignments.module';
 import { LiveModule } from './modules/live/live.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { PaperExamsModule } from './modules/paper-exams/paper-exams.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { ReportsModule } from './modules/reports/reports.module';
     AssignmentsModule,
     LiveModule,
     ReportsModule,
+    PaperExamsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: SupabaseJwtGuard },

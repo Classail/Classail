@@ -1,0 +1,449 @@
+// Dạng câu hỏi (E11, BRD v0.7 RB-02a đến RB-02h, RB-17a). Đặc tả: docs/backend/question-types.md.
+//
+// Câu trắc nghiệm một đáp án cũ giữ nguyên kiểu QuestionInput, QuestionSnapshot, QuestionForPlayer (không có `type`
+// hoặc `type: 'SINGLE_CHOICE'`), nên dữ liệu và bản chụp đã có vẫn đọc được. Các dạng mới dùng kiểu Any… ở dưới;
+// endpoint chuyển sang kiểu Any… theo bảng "Việc của từng feature" trong docs/backend/question-types.md.
+import type { QuestionForPlayer, QuestionSnapshot } from './http';
+import type { QuestionInput } from './quizzes';
+
+export const QUESTION_TYPES = [
+  'SINGLE_CHOICE',
+  'MULTIPLE_CHOICE',
+  'TRUE_FALSE',
+  'FILL_IN',
+  'ORDERING',
+  'MATCHING',
+  'POLL',
+  'OPEN_ENDED',
+] as const;
+export type QuestionType = (typeof QUESTION_TYPES)[number];
+
+/** Dạng không chấm: không tính vào tổng điểm, số câu và độ chính xác (RB-17a). */
+export const UNGRADED_QUESTION_TYPES: readonly QuestionType[] = [
+  'POLL',
+  'OPEN_ENDED',
+];
+
+/** Dạng in được lên phiếu tô của kiểm tra giấy (RB-47). Dạng khác bị loại khi tạo bài kiểm tra giấy. */
+export const PAPER_QUESTION_TYPES: readonly QuestionType[] = [
+  'SINGLE_CHOICE',
+  'MULTIPLE_CHOICE',
+  'TRUE_FALSE',
+];
+
+/** Giới hạn theo dạng (RB-02a đến RB-02h). [Cần chốt] trong BRD v0.7; đổi ở đây là đổi cho cả web và API. */
+export const QUESTION_LIMITS = {
+  textMaxLength: 500,
+  optionMaxLength: 200,
+  /** MULTIPLE_CHOICE dùng đúng 4 lựa chọn như SINGLE_CHOICE để giao diện và phiếu tô giống nhau. */
+  choiceOptionCount: 4,
+  pollOptions: { min: 2, max: 6 },
+  orderingItems: { min: 3, max: 6 },
+  matchingPairs: { min: 3, max: 6 },
+  fillInAnswers: { min: 1, max: 10, maxLength: 100 },
+  openEndedMaxLength: { default: 500, max: 2000 },
+} as const;
+
+/** Nhãn hai lựa chọn của TRUE_FALSE; lựa chọn 0 là Đúng, 1 là Sai. */
+export const TRUE_FALSE_OPTIONS = ['Đúng', 'Sai'] as const;
+
+export function questionTypeOf(question: {
+  type?: QuestionType;
+}): QuestionType {
+  return question.type ?? 'SINGLE_CHOICE';
+}
+
+export function isGradedType(type: QuestionType): boolean {
+  return !UNGRADED_QUESTION_TYPES.includes(type);
+}
+
+// ---------- Nội dung câu khi soạn (chủ sở hữu thấy đáp án) ----------
+
+type Four = [string, string, string, string];
+
+export type SingleChoiceInput = QuestionInput & { type?: 'SINGLE_CHOICE' };
+
+export interface MultipleChoiceInput {
+  type: 'MULTIPLE_CHOICE';
+  text: string;
+  options: Four;
+  /** Ít nhất một, tăng dần, không trùng. Đúng khi chọn đủ và không chọn thừa; không có điểm từng phần. */
+  correctIndexes: number[];
+}
+
+export interface TrueFalseInput {
+  type: 'TRUE_FALSE';
+  text: string;
+  /** null khi còn là nháp. */
+  correct: boolean | null;
+}
+
+/** Cách so câu trả lời điền với đáp án chấp nhận (RB-02d). */
+export interface FillInMatching {
+  /** false: không phân biệt chữ hoa, chữ thường. */
+  caseSensitive: boolean;
+  /** true: bỏ dấu tiếng Việt khi so ("Hà Nội" khớp "ha noi"). */
+  ignoreDiacritics: boolean;
+  /** true: bỏ mọi khoảng trắng khi so; false: chỉ gộp khoảng trắng liền nhau và bỏ ở hai đầu. */
+  ignoreWhitespace: boolean;
+  /** true: so theo giá trị số ("0,5" khớp "0.50"); câu trả lời không phải số là sai. */
+  numeric: boolean;
+}
+
+export interface FillInInput extends FillInMatching {
+  type: 'FILL_IN';
+  text: string;
+  acceptedAnswers: string[];
+}
+
+export interface OrderingInput {
+  type: 'ORDERING';
+  text: string;
+  /** Thứ tự đúng. Người làm thấy các mục đã trộn. */
+  items: string[];
+}
+
+export interface MatchingPair {
+  left: string;
+  right: string;
+}
+
+export interface MatchingInput {
+  type: 'MATCHING';
+  text: string;
+  /** Mỗi vế trái ghép đúng với vế phải cùng dòng. Người làm thấy vế phải đã trộn. */
+  pairs: MatchingPair[];
+}
+
+export interface PollInput {
+  type: 'POLL';
+  text: string;
+  options: string[];
+}
+
+export interface OpenEndedInput {
+  type: 'OPEN_ENDED';
+  text: string;
+  /** Số ký tự tối đa của câu trả lời; mặc định QUESTION_LIMITS.openEndedMaxLength.default. */
+  maxLength: number;
+}
+
+export type AnyQuestionInput =
+  | SingleChoiceInput
+  | MultipleChoiceInput
+  | TrueFalseInput
+  | FillInInput
+  | OrderingInput
+  | MatchingInput
+  | PollInput
+  | OpenEndedInput;
+
+// ---------- Bản chụp khi mở hoạt động (có đáp án, chỉ ở máy chủ, RB-04) ----------
+
+export type SingleChoiceSnapshot = QuestionSnapshot & {
+  type?: 'SINGLE_CHOICE';
+};
+
+export interface MultipleChoiceSnapshot {
+  type: 'MULTIPLE_CHOICE';
+  text: string;
+  options: Four;
+  correctIndexes: number[];
+}
+
+export interface TrueFalseSnapshot {
+  type: 'TRUE_FALSE';
+  text: string;
+  correct: boolean;
+}
+
+export interface FillInSnapshot extends FillInMatching {
+  type: 'FILL_IN';
+  text: string;
+  acceptedAnswers: string[];
+}
+
+export interface OrderingSnapshot {
+  type: 'ORDERING';
+  text: string;
+  /** Thứ tự đúng. */
+  items: string[];
+  /** Thứ tự hiện cho người làm: mục thứ k trên màn hình là items[displayOrder[k]]. Trộn một lần lúc chụp. */
+  displayOrder: number[];
+}
+
+export interface MatchingSnapshot {
+  type: 'MATCHING';
+  text: string;
+  pairs: MatchingPair[];
+  /** Vế phải thứ k trên màn hình là pairs[rightOrder[k]].right. Trộn một lần lúc chụp. */
+  rightOrder: number[];
+}
+
+export interface PollSnapshot {
+  type: 'POLL';
+  text: string;
+  options: string[];
+}
+
+export interface OpenEndedSnapshot {
+  type: 'OPEN_ENDED';
+  text: string;
+  maxLength: number;
+}
+
+export type AnyQuestionSnapshot =
+  | SingleChoiceSnapshot
+  | MultipleChoiceSnapshot
+  | TrueFalseSnapshot
+  | FillInSnapshot
+  | OrderingSnapshot
+  | MatchingSnapshot
+  | PollSnapshot
+  | OpenEndedSnapshot;
+
+// ---------- Câu gửi cho người làm: không có đáp án, không có tín hiệu suy ra đáp án (RB-16) ----------
+
+export type SingleChoiceForPlayer = QuestionForPlayer & {
+  type?: 'SINGLE_CHOICE';
+};
+
+export interface MultipleChoiceForPlayer {
+  index: number;
+  type: 'MULTIPLE_CHOICE';
+  text: string;
+  options: Four;
+}
+
+export interface TrueFalseForPlayer {
+  index: number;
+  type: 'TRUE_FALSE';
+  text: string;
+}
+
+export interface FillInForPlayer {
+  index: number;
+  type: 'FILL_IN';
+  text: string;
+  /** Gợi ý bàn phím số; không lộ đáp án. */
+  numeric: boolean;
+}
+
+export interface OrderingForPlayer {
+  index: number;
+  type: 'ORDERING';
+  text: string;
+  /** Đã trộn theo displayOrder. */
+  items: string[];
+}
+
+export interface MatchingForPlayer {
+  index: number;
+  type: 'MATCHING';
+  text: string;
+  left: string[];
+  /** Đã trộn theo rightOrder. */
+  right: string[];
+}
+
+export interface PollForPlayer {
+  index: number;
+  type: 'POLL';
+  text: string;
+  options: string[];
+}
+
+export interface OpenEndedForPlayer {
+  index: number;
+  type: 'OPEN_ENDED';
+  text: string;
+  maxLength: number;
+}
+
+export type AnyQuestionForPlayer =
+  | SingleChoiceForPlayer
+  | MultipleChoiceForPlayer
+  | TrueFalseForPlayer
+  | FillInForPlayer
+  | OrderingForPlayer
+  | MatchingForPlayer
+  | PollForPlayer
+  | OpenEndedForPlayer;
+
+// ---------- Câu trả lời ----------
+
+/**
+ * Câu trả lời của một câu, theo dạng:
+ * - SINGLE_CHOICE, TRUE_FALSE (0 Đúng, 1 Sai), POLL: `{ choice }`.
+ * - MULTIPLE_CHOICE: `{ choices }`, chỉ số lựa chọn, không trùng.
+ * - FILL_IN, OPEN_ENDED: `{ text }`.
+ * - ORDERING: `{ order }`, order[k] là vị trí trên màn hình của mục người làm đặt ở chỗ thứ k.
+ * - MATCHING: `{ matches }`, matches[i] là vị trí trên màn hình của vế phải ghép với vế trái i; null là chưa ghép.
+ * null hoặc thiếu là chưa trả lời.
+ */
+export type AnswerValue =
+  | { choice: number }
+  | { choices: number[] }
+  | { text: string }
+  | { order: number[] }
+  | { matches: (number | null)[] };
+
+/** CORRECT, WRONG, BLANK chỉ cho dạng chấm; POLL và OPEN_ENDED luôn UNGRADED (RB-17a). */
+export type AnswerGrade = 'CORRECT' | 'WRONG' | 'BLANK' | 'UNGRADED';
+
+/** Chuẩn hoá chữ trước khi so đáp án điền (RB-02d). Dùng chung cho web và API để chấm giống nhau. */
+export function normalizeFillIn(
+  value: string,
+  matching: Pick<
+    FillInMatching,
+    'caseSensitive' | 'ignoreDiacritics' | 'ignoreWhitespace'
+  >,
+): string {
+  let text = value.normalize('NFC').trim();
+  text = matching.ignoreWhitespace
+    ? text.replace(/\s+/g, '')
+    : text.replace(/\s+/g, ' ');
+  if (!matching.caseSensitive) text = text.toLocaleLowerCase('vi');
+  if (matching.ignoreDiacritics)
+    text = text
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .normalize('NFC');
+  return text;
+}
+
+/** Đọc số kiểu Việt Nam hoặc quốc tế: "0,5", "0.5", "-12", "1e3". Không phải số thì null. */
+export function parseNumericAnswer(value: string): number | null {
+  const text = value.trim().replace(/\s+/g, '').replace(',', '.');
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(text)) return null;
+  const n = Number(text);
+  return Number.isFinite(n) ? n : null;
+}
+
+const isIndex = (value: unknown, length: number): value is number =>
+  Number.isInteger(value) &&
+  (value as number) >= 0 &&
+  (value as number) < length;
+
+/**
+ * Chấm một câu (RB-17, RB-17a, RB-02b đến RB-02f). Câu trả lời sai định dạng (sai dạng, chỉ số ngoài khoảng)
+ * tính là WRONG, không ném lỗi: kiểm tra định dạng là việc của DTO trước khi lưu.
+ */
+export function gradeAnswer(
+  question: AnyQuestionSnapshot,
+  answer: AnswerValue | null | undefined,
+): AnswerGrade {
+  const type = questionTypeOf(question);
+  if (!isGradedType(type)) return 'UNGRADED';
+  if (answer === null || answer === undefined) return 'BLANK';
+
+  switch (question.type) {
+    case undefined:
+    case 'SINGLE_CHOICE': {
+      if (!('choice' in answer)) return 'WRONG';
+      return answer.choice === question.correctIndex ? 'CORRECT' : 'WRONG';
+    }
+    case 'TRUE_FALSE': {
+      if (!('choice' in answer)) return 'WRONG';
+      return answer.choice === (question.correct ? 0 : 1) ? 'CORRECT' : 'WRONG';
+    }
+    case 'MULTIPLE_CHOICE': {
+      if (!('choices' in answer)) return 'WRONG';
+      if (answer.choices.length === 0) return 'BLANK';
+      const chosen = new Set(answer.choices);
+      const expected = new Set(question.correctIndexes);
+      if (chosen.size !== answer.choices.length) return 'WRONG';
+      return chosen.size === expected.size &&
+        [...chosen].every((c) => expected.has(c))
+        ? 'CORRECT'
+        : 'WRONG';
+    }
+    case 'FILL_IN': {
+      if (!('text' in answer)) return 'WRONG';
+      if (!answer.text.trim()) return 'BLANK';
+      if (question.numeric) {
+        const given = parseNumericAnswer(answer.text);
+        if (given === null) return 'WRONG';
+        return question.acceptedAnswers.some((accepted) => {
+          const n = parseNumericAnswer(accepted);
+          return (
+            n !== null && Math.abs(n - given) <= 1e-9 * Math.max(1, Math.abs(n))
+          );
+        })
+          ? 'CORRECT'
+          : 'WRONG';
+      }
+      const given = normalizeFillIn(answer.text, question);
+      return question.acceptedAnswers.some(
+        (accepted) => normalizeFillIn(accepted, question) === given,
+      )
+        ? 'CORRECT'
+        : 'WRONG';
+    }
+    case 'ORDERING': {
+      if (!('order' in answer)) return 'WRONG';
+      const n = question.items.length;
+      if (answer.order.length === 0) return 'BLANK';
+      if (answer.order.length !== n) return 'WRONG';
+      return answer.order.every(
+        (shown, k) => isIndex(shown, n) && question.displayOrder[shown] === k,
+      )
+        ? 'CORRECT'
+        : 'WRONG';
+    }
+    case 'MATCHING': {
+      if (!('matches' in answer)) return 'WRONG';
+      const n = question.pairs.length;
+      if (answer.matches.every((m) => m === null)) return 'BLANK';
+      if (answer.matches.length !== n) return 'WRONG';
+      return answer.matches.every(
+        (shown, i) => isIndex(shown, n) && question.rightOrder[shown] === i,
+      )
+        ? 'CORRECT'
+        : 'WRONG';
+    }
+    default:
+      return 'UNGRADED';
+  }
+}
+
+/** Đáp án đúng của một câu để hiện sau khi công bố (RB-16). null với dạng không chấm. */
+export type CorrectAnswer =
+  | { choice: number }
+  | { choices: number[] }
+  | { acceptedAnswers: string[] }
+  | { order: number[] }
+  | { matches: number[] };
+
+/** Đáp án đúng viết theo vị trí trên màn hình người làm (cùng hệ chỉ số với AnswerValue). */
+export function correctAnswerOf(
+  question: AnyQuestionSnapshot,
+): CorrectAnswer | null {
+  switch (question.type) {
+    case undefined:
+    case 'SINGLE_CHOICE':
+      return { choice: question.correctIndex };
+    case 'TRUE_FALSE':
+      return { choice: question.correct ? 0 : 1 };
+    case 'MULTIPLE_CHOICE':
+      return { choices: [...question.correctIndexes] };
+    case 'FILL_IN':
+      return { acceptedAnswers: [...question.acceptedAnswers] };
+    case 'ORDERING': {
+      const order = question.items.map((_, k) =>
+        question.displayOrder.indexOf(k),
+      );
+      return { order };
+    }
+    case 'MATCHING': {
+      const matches = question.pairs.map((_, i) =>
+        question.rightOrder.indexOf(i),
+      );
+      return { matches };
+    }
+    default:
+      return null;
+  }
+}

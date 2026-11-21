@@ -47,7 +47,7 @@ const TREE = [
       { title: 'Bản đọc trên Confluence', src: 'docs/confluence.md' },
     ],
   },
-  { title: 'BRD MVP v0.6 (hiện hành)', src: 'docs/brd/IAP_BRD_MVP_v0.6.md' },
+  { title: 'BRD MVP v0.7 (hiện hành)', src: 'docs/brd/IAP_BRD_MVP_v0.7.md' },
   {
     title: 'Kiến trúc',
     src: 'docs/architecture/README.md',
@@ -62,6 +62,8 @@ const TREE = [
     title: 'Backend',
     children: [
       { title: 'REST API', src: 'docs/backend/rest-api.md' },
+      { title: 'Dạng câu hỏi', src: 'docs/backend/question-types.md' },
+      { title: 'Kiểm tra giấy', src: 'docs/backend/paper-exams.md' },
       { title: 'Kết nối Supabase', src: 'docs/backend/supabase.md' },
       {
         title: 'Ba database: dev, staging, production',

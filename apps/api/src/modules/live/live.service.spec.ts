@@ -1684,6 +1684,7 @@ describe('LiveService', () => {
                   participantId: participantRow().id,
                   questionIndex: 0,
                   choice: 1,
+                  response: null,
                   answeredAt,
                   correct: true,
                   points: 100,
