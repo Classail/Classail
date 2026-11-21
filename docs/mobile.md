@@ -32,17 +32,72 @@ pnpm nx run-many -t lint test typecheck -p @aquora/mobile
 pnpm nx export @aquora/mobile -- --platform ios --platform android
 ```
 
-## 3. Build bằng EAS
+## 3. Build, phát hành thử và cập nhật (F32)
 
-Cần tài khoản Expo (`npx eas-cli login`) và dự án EAS đã liên kết (`npx eas-cli init` trong `apps/mobile`, ghi `extra.eas.projectId` vào `app.json`). Biến `EXPO_PUBLIC_*` của từng môi trường đặt ở EAS (Project → Environment variables): môi trường `development` trỏ API dev, `preview` trỏ staging.
+Căn cứ BRD v0.9: BR-16, NFR-13, RISK-12. Hướng dẫn cho giảng viên: [docs/operations/huong-dan-app-giang-vien.md](operations/huong-dan-app-giang-vien.md).
 
-| Profile       | Dùng cho                                     | Lệnh                                                        |
-| ------------- | -------------------------------------------- | ----------------------------------------------------------- |
-| `development` | Dev build có dev client, cài máy của nhóm    | `pnpm nx eas-build @aquora/mobile -- --profile development` |
-| `preview`     | Bản cài nội bộ cho giảng viên thử (APK, ipa) | `pnpm nx eas-build @aquora/mobile -- --profile preview`     |
-| `production`  | Phát hành cửa hàng (F32)                     | `pnpm nx eas-build @aquora/mobile -- --profile production`  |
+### 3.1. Tài khoản cần có
+
+| Tài khoản               | Dùng cho                                                  | Chi phí                   | Ai giữ     |
+| ----------------------- | --------------------------------------------------------- | ------------------------- | ---------- |
+| Expo (expo.dev)         | EAS Build, EAS Update, biến môi trường của từng bản build | Miễn phí (giới hạn build) | Chủ dự án  |
+| Apple Developer Program | TestFlight, cài trên iPhone của giảng viên pilot          | 99 USD mỗi năm            | [Cần chốt] |
+| Google Play Console     | Kênh Internal testing (không bắt buộc: có thể gửi APK)    | 25 USD một lần            | [Cần chốt] |
+| Sentry (sentry.io)      | Theo dõi crash của app                                    | Miễn phí (gói Developer)  | Chủ dự án  |
+
+Chưa có tài khoản Apple thì pilot chỉ chạy trên Android (APK) hoặc iPhone đã đăng ký trong bản build `development`; ghi rủi ro vào RISK-12.
+
+### 3.2. Lần đầu
+
+1. `npx eas-cli login`, rồi trong `apps/mobile`: `npx eas-cli init` (ghi `extra.eas.projectId` vào `app.json`) và `npx eas-cli update:configure` (ghi `updates.url`). Commit hai thay đổi này.
+2. Biến môi trường trên EAS (Project → Environment variables), mỗi môi trường `development`, `preview`, `production`:
+   - `EXPO_PUBLIC_API_URL` (API staging cho `preview`), `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+   - `EXPO_PUBLIC_SENTRY_DSN`: DSN của project Sentry `aquora-teacher` (khoá công khai).
+   - Tải sourcemap lên Sentry để đọc được stack trace: `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (bí mật, chọn "Secret"). Chưa có thì đặt `SENTRY_DISABLE_AUTO_UPLOAD=true` để build không lỗi.
+3. Không đặt khoá `sb_secret_…`, `GEMINI_API_KEY` hay mật khẩu database vào app: mọi biến `EXPO_PUBLIC_*` đều nằm lộ trong tệp cài đặt.
+
+### 3.3. Các bản build
+
+| Profile       | Kênh cập nhật | Dùng cho                                                            | Lệnh                                                        |
+| ------------- | ------------- | ------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `development` | `development` | Dev build có dev client, cài máy của nhóm                           | `pnpm nx eas-build @aquora/mobile -- --profile development` |
+| `preview`     | `preview`     | Android: tệp APK gửi link cho giảng viên pilot; iOS: máy đã đăng ký | `pnpm nx eas-build @aquora/mobile -- --profile preview`     |
+| `production`  | `production`  | TestFlight (iOS) và Internal testing (Android), sau đó cửa hàng     | `pnpm nx eas-build @aquora/mobile -- --profile production`  |
+
+- **TestFlight:** build `production` cho iOS rồi `npx eas-cli submit --platform ios --profile production` (lần đầu EAS hỏi tài khoản Apple và tạo app trên App Store Connect). Thêm email giảng viên vào nhóm thử nội bộ trên TestFlight.
+- **Android:** gửi link APK của bản `preview` (giảng viên bật "Cài ứng dụng không rõ nguồn gốc"), hoặc `npx eas-cli submit --platform android --profile production` vào kênh Internal testing khi có Play Console.
+- Phiên bản: `version` trong `app.json` (1.0.0); số build tự tăng trên EAS (`appVersionSource: remote`).
 
 Target build của Expo tên là `eas-build` (không phải `build`) để `nx affected -t build` trong CI không gọi EAS.
+
+### 3.4. Cập nhật OTA cho bản sửa nhỏ
+
+App dùng `expo-updates` với `runtimeVersion` theo `version` của app. Sửa chỉ ở JavaScript (giao diện, chữ, logic) thì không cần build lại:
+
+```bash
+cd apps/mobile && npx eas-cli update --channel preview --environment preview --message "Sửa chữ màn quét"
+```
+
+- Lần mở app tiếp theo, app tải bản mới ở nền rồi hỏi "Khởi động lại" (`src/lib/use-ota-update.ts`); ảnh đang chờ gửi vẫn giữ trong hàng đợi.
+- Đổi thư viện có mã native, quyền camera, `app.json` hay nâng Expo SDK: phải tăng `version` và build lại; bản cũ không nhận OTA của bản mới.
+- Bản sửa lỗi: kênh `preview` trước, kiểm trên máy pilot, rồi `--channel production`. Quay lại bản trước: `npx eas-cli update:republish` chọn bản cũ.
+- Cuối màn "Lớp của tôi" có dòng phiên bản (`1.0.0 · preview · bản cập nhật 3f2a9c1d`); giảng viên báo lỗi thì chụp dòng này.
+
+### 3.5. Theo dõi crash
+
+Sentry (`@sentry/react-native`) bật khi bản build có `EXPO_PUBLIC_SENTRY_DSN`, không bật khi chạy dev (`src/lib/monitoring.ts`). Môi trường trên Sentry là kênh cập nhật, `dist` là mã bản OTA.
+
+Dữ liệu gửi đi chỉ là thông tin kỹ thuật (RB-53, RB-80): tắt PII mặc định, không chụp màn hình, không replay; mọi sự kiện và breadcrumb đi qua `src/lib/scrub.ts`, bỏ user, request, extra, thay email, mã UUID, dãy số từ 6 chữ số (MSSV), token, bỏ truy vấn URL (URL ký của ảnh) và tên tệp ảnh. Có test ở `scrub.spec.ts`. Thêm chỗ ghi lỗi mới thì không đưa họ tên, MSSV hay nội dung bài vào message.
+
+Trước buổi pilot: mở Sentry → Alerts, tạo cảnh báo email khi có crash mới ở môi trường `preview` hoặc `production`.
+
+### 3.6. Danh sách trước buổi pilot
+
+- [ ] Staging chạy bản API mới nhất, migration đã áp; tài khoản giảng viên pilot (`@hcmus.edu.vn`) có lớp và bài kiểm tra.
+- [ ] Bản build cài được trên máy của 2 giảng viên pilot (một iPhone qua TestFlight hoặc máy đăng ký, một Android qua APK), đăng nhập được.
+- [ ] Quét thử 5 phiếu in thật trên mạng trường; tắt Wi-Fi giữa chừng rồi bật lại, không mất phiếu.
+- [ ] Sentry nhận được một lỗi thử (bản `preview`) và không có MSSV, họ tên trong sự kiện.
+- [ ] Gửi giảng viên hướng dẫn ở `docs/operations/huong-dan-app-giang-vien.md` và số liên hệ hỗ trợ trong buổi.
 
 ## 4. Quét phiếu trắc nghiệm (F27)
 
@@ -77,7 +132,8 @@ apps/mobile/
                             exams/[examId] (bài, scan, review), sheets/[sheetId], class-essays/[classId],
                             essays/[examId] (bài tự luận, pages), essay-scripts/[scriptId]
   src/scan/                 hàng đợi ảnh, lưu tệp, tải lên, tự chụp khi máy đứng yên, trình quét tài liệu, nhãn
-  src/lib/                  env, supabase (đăng nhập, SecureStore), api (gọi REST, lỗi RFC 9457), session, teacher
+  src/lib/                  env, supabase (đăng nhập, SecureStore), api (gọi REST, lỗi RFC 9457), session, teacher,
+                            monitoring và scrub (Sentry), use-ota-update (EAS Update), app-info (dòng phiên bản)
   src/components/ui.tsx     nút, ô nhập, thẻ, nhãn, trạng thái rỗng/tải/lỗi theo DESIGN.md v2.0
   src/theme.ts              token Đất sét
 ```
