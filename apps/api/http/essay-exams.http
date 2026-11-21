@@ -1,0 +1,93 @@
+# Bài kiểm tra tự luận trên giấy (E13, F28 đến F30). Đặc tả: docs/backend/essay-exams.md.
+# Chạy "loginTeacher" (Nguyễn Thu Hà, chủ lớp CSC10004 · Nhóm 2) trước.
+# Cẩn thận: database dùng chung cả nhóm. Các request sửa, chốt dùng bài mới tạo ở "createEssayExam".
+# Endpoint còn TODO trả 501 NOT_IMPLEMENTED cho tới khi feature tương ứng merge.
+
+@teacherEmail = ha.nt@hcmus.edu.vn
+@teacherToken = {{loginTeacher.response.body.$.access_token}}
+@classId = 0d000000-0000-4000-8000-000000000001
+@examId = {{createEssayExam.response.body.$.id}}
+
+### Đăng nhập giảng viên
+# @name loginTeacher
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{teacherEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Tạo bài tự luận 3 câu có rubric (F28): tổng điểm tiêu chí bằng điểm tối đa từng câu
+# @name createEssayExam
+POST {{baseUrl}}/essay-exams
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "classId": "{{classId}}",
+  "title": "Thử: kiểm tra giữa kỳ CSC10004 · tự luận",
+  "questions": [
+    {
+      "text": "Trình bày cách xử lý đụng độ bằng dò tuyến tính.",
+      "maxPoints": 3,
+      "sampleAnswer": "Tìm ô trống kế tiếp theo bước 1, vòng về đầu bảng khi hết.",
+      "rubric": [
+        { "description": "Nêu đúng ý tưởng dò tuyến tính", "points": 2 },
+        { "description": "Có ví dụ minh hoạ", "points": 1 }
+      ],
+      "answerLines": 8
+    },
+    {
+      "text": "So sánh cây AVL và cây nhị phân tìm kiếm thường.",
+      "maxPoints": 4,
+      "sampleAnswer": "AVL luôn cân bằng chiều cao nên tìm kiếm O(log n) trong trường hợp xấu nhất.",
+      "rubric": [
+        { "description": "Nêu điều kiện cân bằng của AVL", "points": 2 },
+        { "description": "So sánh độ phức tạp tìm kiếm", "points": 2 }
+      ],
+      "answerLines": 8
+    },
+    {
+      "text": "Khi nào nên dùng danh sách liên kết thay cho mảng?",
+      "maxPoints": 3,
+      "sampleAnswer": "Khi thêm, xoá ở giữa nhiều và không cần truy cập theo chỉ số.",
+      "rubric": [{ "description": "Nêu đúng trường hợp và lý do", "points": 3 }],
+      "answerLines": 6
+    }
+  ]
+}
+
+### Danh sách bài tự luận của lớp
+GET {{baseUrl}}/essay-exams?classId={{classId}}
+Authorization: Bearer {{teacherToken}}
+
+### Chi tiết bài: câu, rubric, vùng trả lời từng câu trên phiếu
+GET {{baseUrl}}/essay-exams/{{examId}}
+Authorization: Bearer {{teacherToken}}
+
+### Sửa rubric câu 1 (vẫn được sau khi chốt đề nếu giữ điểm tối đa)
+PATCH {{baseUrl}}/essay-exams/{{examId}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "aiEnabled": true
+}
+
+### PDF phiếu trống (mở bằng trình xem PDF)
+GET {{baseUrl}}/essay-exams/{{examId}}/pdf?kind=sheet
+Authorization: Bearer {{teacherToken}}
+
+### PDF phiếu in sẵn tên cả lớp
+GET {{baseUrl}}/essay-exams/{{examId}}/pdf?kind=roster-sheets
+Authorization: Bearer {{teacherToken}}
+
+### Chốt đề: sang COLLECTING
+POST {{baseUrl}}/essay-exams/{{examId}}/lock
+Authorization: Bearer {{teacherToken}}
+
+### Bài làm (F30, còn TODO)
+GET {{baseUrl}}/essay-exams/{{examId}}/scripts
+Authorization: Bearer {{teacherToken}}

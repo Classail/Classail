@@ -23,6 +23,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { PaperExamsModule } from './modules/paper-exams/paper-exams.module';
 import { SubjectsModule } from './modules/subjects/subjects.module';
 import { GradebookModule } from './modules/gradebook/gradebook.module';
+import { EssayExamsModule } from './modules/essay-exams/essay-exams.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { GradebookModule } from './modules/gradebook/gradebook.module';
     PaperExamsModule,
     SubjectsModule,
     GradebookModule,
+    EssayExamsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: SupabaseJwtGuard },

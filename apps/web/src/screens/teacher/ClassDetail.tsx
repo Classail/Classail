@@ -175,6 +175,9 @@ export default function ClassDetail() {
       {...head(
         cls.archived ? undefined : (
           <div style={{ display: 'flex', gap: 8 }}>
+            <Button variant="secondary" to={P.essayExams(cls.id)}>
+              Bài tự luận
+            </Button>
             <Button
               variant="secondary"
               icon={Upload}

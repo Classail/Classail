@@ -29,6 +29,12 @@ import {
 
 export const SHEET_RECOGNIZER = Symbol('SHEET_RECOGNIZER');
 
+/** Phần bố cục đủ để tìm tờ phiếu trong ảnh: mốc góc và vùng QR. Phiếu tự luận dùng chung (essaySheetGeometry). */
+export type SheetFrame = Pick<
+  PaperSheetGeometry,
+  'page' | 'fiducials' | 'fiducialSize' | 'qr'
+>;
+
 /**
  * Đọc một ảnh phiếu theo bố cục ở @aquora/contracts (paperSheetGeometry). Không biết gì về đáp án hay lớp:
  * trả MSSV, mã đề, QR và độ đậm từng ô. Chấm điểm, khớp sinh viên, quyết định ô tô theo dạng câu làm ở
@@ -140,7 +146,7 @@ export class SharpSheetRecognizer implements SheetRecognizer {
   }
 
   /** Xoay theo EXIF, đổi xám, thu nhỏ cạnh dài về MAX_SIDE (không phóng to). Ảnh hỏng thì PAPER_SHEET_IMAGE_INVALID. */
-  private async decode(image: Buffer): Promise<GrayImage> {
+  async decode(image: Buffer): Promise<GrayImage> {
     try {
       const { data, info } = await sharp(image, { failOn: 'error' })
         .rotate()
@@ -170,7 +176,7 @@ export class SharpSheetRecognizer implements SheetRecognizer {
    * Tìm bốn mốc góc và trả phép biến đổi từ milimét trên phiếu sang điểm ảnh. Thử các bộ bốn khối vuông đặc lớn
    * nhất, chấm theo độ khớp kích thước mốc (8 mm) và độ méo; chiều trên dưới chọn theo vùng QR (ô đặc nhất).
    */
-  locateSheet(img: GrayImage, g: PaperSheetGeometry): Homography | null {
+  locateSheet(img: GrayImage, g: SheetFrame): Homography | null {
     const maxSide = Math.max(img.width, img.height);
     const window = Math.round(maxSide / 12) | 1;
     const mask = adaptiveThreshold(img, window, 0.25);
@@ -277,11 +283,7 @@ export class SharpSheetRecognizer implements SheetRecognizer {
   }
 
   /** Điểm khớp (càng nhỏ càng tốt): kích thước từng mốc so với 8 mm và độ chênh tỷ lệ hai trục; null nếu vô lý. */
-  private scoreFit(
-    h: Homography,
-    g: PaperSheetGeometry,
-    pts: Blob[],
-  ): number | null {
+  private scoreFit(h: Homography, g: SheetFrame, pts: Blob[]): number | null {
     let score = 0;
     for (let i = 0; i < 4; i++) {
       const scale = localScale(h, g.fiducials[i]);
@@ -376,10 +378,10 @@ export class SharpSheetRecognizer implements SheetRecognizer {
   }
 
   /** Nắn vùng QR (kèm lề) về ảnh vuông rồi đọc bằng jsQR; thử hai độ phân giải. Không đọc được thì null. */
-  private readQr(
+  readQr(
     img: GrayImage,
     h: Homography,
-    g: PaperSheetGeometry,
+    g: Pick<PaperSheetGeometry, 'qr'>,
   ): string | null {
     const margin = 3;
     const rect = {

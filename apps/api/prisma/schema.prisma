@@ -127,6 +127,27 @@ enum QuizReportReason {
   OTHER
 }
 
+/// RB-75: NHÁP → ĐANG NHẬN BÀI → ĐÃ CÔNG BỐ.
+enum EssayExamStatus {
+  DRAFT
+  COLLECTING
+  PUBLISHED
+}
+
+/// Bài làm của một sinh viên (DR-21).
+enum EssayScriptStatus {
+  INCOMPLETE
+  AI_PENDING
+  NEEDS_REVIEW
+  APPROVED
+}
+
+enum EssayPageStatus {
+  MATCHED
+  NEEDS_REVIEW
+  REJECTED
+}
+
 enum LiveStatus {
   WAITING
   RUNNING
@@ -167,6 +188,8 @@ model Account {
   paperExams         PaperExam[]
   paperSheets        PaperSheet[]          @relation("PaperSheetStudent")
   quizReports        QuizReport[]
+  essayExams         EssayExam[]
+  essayScripts       EssayScript[]         @relation("EssayScriptStudent")
 
   @@map("accounts")
 }
@@ -354,6 +377,7 @@ model Classroom {
   assignments  Assignment[]
   liveSessions LiveSession[]
   paperExams   PaperExam[]
+  essayExams   EssayExam[]
 
   @@index([ownerId])
   @@index([subjectId])
@@ -672,4 +696,144 @@ model AuditLog {
   @@index([actorId, at])
   @@index([targetId])
   @@map("audit_logs")
+}
+
+/// Bài kiểm tra tự luận trên giấy (BR-TEA-15, RB-75, DR-20). Câu và rubric ở EssayQuestion.
+model EssayExam {
+  id          String          @id @default(uuid()) @db.Uuid
+  ownerId     String          @map("owner_id") @db.Uuid
+  classId     String          @map("class_id") @db.Uuid
+  title       String
+  status      EssayExamStatus @default(DRAFT)
+  /// Tắt thì không gọi AI, giảng viên chấm tay toàn bộ (NFR-14).
+  aiEnabled   Boolean         @default(true) @map("ai_enabled")
+  /// Số trang in một bộ phiếu, tính từ essayLayout khi lưu câu.
+  pageCount   Int             @default(0) @map("page_count")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  lockedAt    DateTime?       @map("locked_at") @db.Timestamptz(3)
+  publishedAt DateTime?       @map("published_at") @db.Timestamptz(3)
+
+  owner     Account         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  classroom Classroom       @relation(fields: [classId], references: [id], onDelete: Cascade)
+  questions EssayQuestion[]
+  scripts   EssayScript[]
+  pages     EssayPage[]
+  aiCalls   AiCall[]
+
+  @@index([ownerId, createdAt])
+  @@index([classId])
+  @@map("essay_exams")
+}
+
+/// Một câu tự luận: nội dung, điểm tối đa, đáp án mẫu, rubric (RB-75).
+model EssayQuestion {
+  id           String @id @default(uuid()) @db.Uuid
+  examId       String @map("exam_id") @db.Uuid
+  position     Int
+  text         String
+  /// Bước 0,25; bằng tổng điểm tiêu chí.
+  maxPoints    Float  @map("max_points")
+  sampleAnswer String @default("") @map("sample_answer")
+  /// EssayCriterion[]: { description, points }.
+  rubric       Json
+  answerLines  Int    @map("answer_lines")
+
+  exam EssayExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, position])
+  @@map("essay_questions")
+}
+
+/// Bài làm của một sinh viên trong một bài tự luận (DR-21).
+model EssayScript {
+  id         String            @id @default(uuid()) @db.Uuid
+  examId     String            @map("exam_id") @db.Uuid
+  /// MSSV đọc từ QR hoặc lưới tô, hoặc giảng viên sửa.
+  studentId  String?           @map("student_id")
+  accountId  String?           @map("account_id") @db.Uuid
+  status     EssayScriptStatus @default(INCOMPLETE)
+  /// Tổng điểm đã duyệt, thang 10 (RB-82).
+  grade10    Float?
+  approvedBy String?           @map("approved_by") @db.Uuid
+  approvedAt DateTime?         @map("approved_at") @db.Timestamptz(3)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  exam    EssayExam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  account Account?      @relation("EssayScriptStudent", fields: [accountId], references: [id], onDelete: SetNull)
+  pages   EssayPage[]
+  answers EssayAnswer[]
+
+  @@unique([examId, studentId])
+  @@index([examId, status])
+  @@map("essay_scripts")
+}
+
+/// Một ảnh trang phiếu tự luận đã quét (RB-76, RB-77). Ảnh ở kho riêng tư, xoá 30 ngày sau khi công bố (RB-53).
+model EssayPage {
+  id             String          @id @default(uuid()) @db.Uuid
+  examId         String          @map("exam_id") @db.Uuid
+  scriptId       String?         @map("script_id") @db.Uuid
+  pageNumber     Int?            @map("page_number")
+  imagePath      String          @map("image_path")
+  qrPayload      String?         @map("qr_payload")
+  studentIdRead  String?         @map("student_id_read")
+  status         EssayPageStatus @default(NEEDS_REVIEW)
+  /// Lý do chờ xem lại: không đọc được QR, MSSV, trang của bài khác (RB-77).
+  issues         String[]
+  /// Mã app sinh lúc chụp; gửi lại cùng mã thì trả trang đã có (như RB-73).
+  clientUploadId String?         @map("client_upload_id") @db.Uuid
+  scannedAt      DateTime        @default(now()) @map("scanned_at") @db.Timestamptz(3)
+
+  exam   EssayExam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  script EssayScript? @relation(fields: [scriptId], references: [id], onDelete: SetNull)
+
+  @@unique([examId, clientUploadId])
+  @@index([scriptId])
+  @@map("essay_pages")
+}
+
+/// Câu trả lời của một câu trong bài làm: chữ AI chép, điểm gợi ý, điểm chốt và người duyệt (RB-78, RB-82).
+model EssayAnswer {
+  id            String    @id @default(uuid()) @db.Uuid
+  scriptId      String    @map("script_id") @db.Uuid
+  questionIndex Int       @map("question_index")
+  /// Ảnh vùng trả lời đã cắt (kho riêng tư).
+  regionPath    String?   @map("region_path")
+  transcript    String?
+  /// EssayCriterionScore[]
+  aiScores      Json?     @map("ai_scores")
+  aiComment     String?   @map("ai_comment")
+  aiConfidence  Float?    @map("ai_confidence")
+  needsManual   Boolean   @default(false) @map("needs_manual")
+  /// EssayCriterionScore[]
+  finalScores   Json?     @map("final_scores")
+  finalComment  String?   @map("final_comment")
+  reviewedBy    String?   @map("reviewed_by") @db.Uuid
+  reviewedAt    DateTime? @map("reviewed_at") @db.Timestamptz(3)
+
+  script EssayScript @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+
+  @@unique([scriptId, questionIndex])
+  @@map("essay_answers")
+}
+
+/// Nhật ký mỗi lần gọi AI (RB-81, DR-22). Không lưu ảnh, chữ viết hay danh tính sinh viên.
+model AiCall {
+  id            String   @id @default(uuid()) @db.Uuid
+  examId        String   @map("exam_id") @db.Uuid
+  questionIndex Int      @map("question_index")
+  model         String
+  /// Số token hoặc số ảnh tính phí.
+  units         Int
+  /// Chi phí ước tính (USD).
+  costUsd       Float    @map("cost_usd")
+  ok            Boolean
+  errorCode     String?  @map("error_code")
+  at            DateTime @default(now()) @db.Timestamptz(3)
+
+  exam EssayExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId, at])
+  @@index([at])
+  @@map("ai_calls")
 }
