@@ -1,5 +1,6 @@
 // Nhóm quiz (SCRUM-91) và quiz công khai (BR-GST-06, RB-45).
 import type { Id, IsoDate, QuestionForPlayer } from './http';
+import type { AnyQuestionInput } from './question-types';
 import type { QuizStatus, QuizVisibility } from './statuses';
 
 export interface QuestionInput {
@@ -120,4 +121,52 @@ export interface PracticeAnswerRequest {
 export interface PracticeAnswerResponse {
   correct: boolean;
   correctIndex: number;
+}
+
+// ---------- Nhập câu hỏi từ file (F9, BRD v0.7 BR-TEA-14, RB-61) ----------
+
+export const QUESTION_IMPORT_FORMATS = ['json', 'csv', 'xlsx'] as const;
+export type QuestionImportFormat = (typeof QUESTION_IMPORT_FORMATS)[number];
+
+/** Giới hạn mỗi lần nhập (RB-61). */
+export const QUESTION_IMPORT_LIMITS = {
+  maxBytes: 2 * 1024 * 1024,
+  maxQuestions: 200,
+} as const;
+
+/**
+ * Cột của file CSV, Excel (dòng đầu là tiêu đề, đúng tên dưới đây). JSON là mảng AnyQuestionInput.
+ * - `type`: SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE, FILL_IN, ORDERING, MATCHING, POLL, OPEN_ENDED; bỏ trống là SINGLE_CHOICE.
+ * - `text`: nội dung câu.
+ * - `option1` … `option6`: lựa chọn; ORDERING là các mục theo thứ tự đúng; MATCHING là "vế trái | vế phải".
+ * - `answer`: SINGLE_CHOICE "B" hoặc "2"; MULTIPLE_CHOICE "A,C"; TRUE_FALSE "Đúng" hoặc "Sai";
+ *   FILL_IN các đáp án chấp nhận cách nhau bằng "|"; dạng khác bỏ trống.
+ * Đặc tả đầy đủ và file mẫu: docs/backend/question-types.md mục 6.
+ */
+export const QUESTION_IMPORT_COLUMNS = [
+  'type',
+  'text',
+  'option1',
+  'option2',
+  'option3',
+  'option4',
+  'option5',
+  'option6',
+  'answer',
+] as const;
+
+export interface QuestionImportIssue {
+  /** Dòng trong file, tính cả dòng tiêu đề (dòng dữ liệu đầu tiên là 2); JSON là vị trí trong mảng, từ 1. */
+  row: number;
+  field?: string;
+  message: string;
+}
+
+/** POST /quizzes/import/preview (multipart `file`): đọc và kiểm tra, chưa ghi gì. */
+export interface QuestionImportPreview {
+  format: QuestionImportFormat;
+  /** Câu đọc được, theo thứ tự file; rỗng nếu file không đọc được. */
+  questions: AnyQuestionInput[];
+  /** Có phần tử nào thì nhập bị từ chối toàn bộ (RB-61). */
+  issues: QuestionImportIssue[];
 }

@@ -1,0 +1,83 @@
+# Môn học và kho quiz theo môn (F10). Đặc tả: docs/backend/rest-api.md mục Subjects.
+# Chạy "loginTeacher" (Nguyễn Thu Hà, giảng viên tổ chức HCMUS) trước.
+# Cẩn thận: database dùng chung cả nhóm. Các request sửa dùng môn mới tạo ở "createSubject".
+
+@teacherEmail = ha.nt@hcmus.edu.vn
+@teacherToken = {{loginTeacher.response.body.$.access_token}}
+@quizId = 0c000000-0000-4000-8000-000000000001
+@classId = 0d000000-0000-4000-8000-000000000001
+@subjectId = {{createSubject.response.body.$.id}}
+
+### Đăng nhập giảng viên
+# @name loginTeacher
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{teacherEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Môn học của tôi (archived, q, sort code, name, createdAt)
+GET {{baseUrl}}/subjects?q=CSC
+Authorization: Bearer {{teacherToken}}
+
+### Tạo môn
+# @name createSubject
+POST {{baseUrl}}/subjects
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "code": "CSC10004",
+  "name": "Cấu trúc dữ liệu và giải thuật"
+}
+
+### Chi tiết môn: lớp theo học kỳ, kho quiz
+GET {{baseUrl}}/subjects/{{subjectId}}
+Authorization: Bearer {{teacherToken}}
+
+### Đổi tên môn
+PATCH {{baseUrl}}/subjects/{{subjectId}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "name": "Cấu trúc dữ liệu và giải thuật (CLC)"
+}
+
+### Thêm quiz vào kho của môn
+POST {{baseUrl}}/subjects/{{subjectId}}/quizzes
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "quizIds": ["{{quizId}}"]
+}
+
+### Tạo lớp mới của môn, chép form live từ lớp cũ
+POST {{baseUrl}}/subjects/{{subjectId}}/classes
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "name": "24CLC03",
+  "semester": "HK2",
+  "academicYear": "2026-2027",
+  "copyLiveFormFromClassId": "{{classId}}"
+}
+
+### Xếp lớp có sẵn vào môn
+PUT {{baseUrl}}/subjects/{{subjectId}}/classes/{{classId}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "semester": "HK1",
+  "academicYear": "2026-2027"
+}
+
+### Bỏ quiz khỏi kho
+DELETE {{baseUrl}}/subjects/{{subjectId}}/quizzes/{{quizId}}
+Authorization: Bearer {{teacherToken}}

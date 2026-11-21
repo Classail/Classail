@@ -199,6 +199,8 @@ describe('OrganizationsService', () => {
     expiresAt: new Date(NOW.getTime() + INVITATION_TTL_MS),
     respondedAt: NOW,
     activationTokenHash: null,
+    activationSentAt: null,
+    activationSendCount: 0,
     org: { id: ORG_ID, name: 'ĐH KHTN' },
     invitedBy: { name: YEN.name },
     ...patch,

@@ -91,6 +91,7 @@ const TREE = [
     children: [
       { src: 'docs/operations/runbook.md' },
       { src: 'docs/operations/data-policy.md' },
+      { src: 'docs/operations/email.md' },
     ],
   },
 ];

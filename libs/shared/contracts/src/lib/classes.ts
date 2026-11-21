@@ -1,6 +1,7 @@
 // Nhóm lớp học (SCRUM-92). Lớp chỉ có trong tổ chức (RB-46).
 import type { Id, IsoDate } from './http';
 import type { LiveForm } from './live';
+import type { Semester } from './subjects';
 
 export interface ClassQuery {
   archived?: boolean;
@@ -13,6 +14,12 @@ export interface ClassQuery {
 export interface ClassSummary {
   id: Id;
   name: string;
+  /** Môn của lớp (F10, RB-55); null là "Chưa phân loại". */
+  subjectId?: Id | null;
+  subjectCode?: string | null;
+  semester?: Semester | null;
+  /** Ví dụ "2026-2027". */
+  academicYear?: string | null;
   code: string;
   archived: boolean;
   memberCount: number;

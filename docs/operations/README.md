@@ -6,6 +6,7 @@ Tài liệu dựng, triển khai và vận hành Aquora cho staging và pilot (S
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | [runbook.md](runbook.md)         | Dựng môi trường, kiểm tra trước buổi dùng, xem log, xử lý sự cố thường gặp, nhật ký thao tác, danh sách trước pilot. |
 | [data-policy.md](data-policy.md) | Chính sách dữ liệu cho pilot (bản nháp, chờ chủ sản phẩm duyệt): dữ liệu thu thập, lưu giữ, xoá, truy cập hỗ trợ.    |
+| [email.md](email.md)             | SMTP cho API và Supabase Auth, mẫu email tiếng Việt, cách thử gửi 50 email kích hoạt.                                |
 
 Tài liệu liên quan:
 

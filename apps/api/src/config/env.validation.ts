@@ -72,6 +72,31 @@ export class Env {
   @IsOptional()
   @IsBooleanString()
   AUTH_DEV_BYPASS?: string;
+
+  /**
+   * SMTP gửi email của API (lời mời, kích hoạt, thông báo thêm vào lớp; docs/operations/email.md). Bỏ trống
+   * SMTP_HOST thì in email ra log (ConsoleMailService). Email đặt lại mật khẩu do Supabase Auth gửi bằng SMTP riêng.
+   */
+  @IsOptional()
+  @IsString()
+  SMTP_HOST?: string;
+
+  @IsOptional()
+  @IsInt()
+  SMTP_PORT?: number;
+
+  @IsOptional()
+  @IsString()
+  SMTP_USER?: string;
+
+  @IsOptional()
+  @IsString()
+  SMTP_PASSWORD?: string;
+
+  /** Địa chỉ người gửi, ví dụ "Aquora <no-reply@aquora.vn>". */
+  @IsOptional()
+  @IsString()
+  MAIL_FROM?: string;
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -95,6 +120,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       );
     if (env.AUTH_DEV_BYPASS === 'true')
       problems.push('AUTH_DEV_BYPASS: không được bật ở production');
+    if (env.SMTP_HOST && !env.MAIL_FROM)
+      problems.push('MAIL_FROM: bắt buộc khi có SMTP_HOST');
   }
 
   if (problems.length)
