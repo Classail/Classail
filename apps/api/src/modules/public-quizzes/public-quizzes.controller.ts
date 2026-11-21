@@ -15,11 +15,16 @@ import type {
   PracticeAnswerResponse,
   PublicQuizDetail,
   PublicQuizSummary,
+  QuizReportReceipt,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { Public } from '../../common/auth/public.decorator';
-import { PracticeAnswerDto, PublicQuizQueryDto } from './public-quizzes.dto';
+import {
+  PracticeAnswerDto,
+  PublicQuizQueryDto,
+  ReportQuizDto,
+} from './public-quizzes.dto';
 import { PublicQuizzesService } from './public-quizzes.service';
 
 /**
@@ -80,5 +85,17 @@ export class PublicQuizzesController {
     @Param('quizId', ParseUUIDPipe) quizId: string,
   ): Promise<void> {
     return this.publicQuizzes.recordPlay(user, quizId);
+  }
+
+  @Post(':quizId/reports')
+  @ApiOperation({
+    summary: 'Báo cáo quiz công khai vi phạm, cần đăng nhập (P-02, RB-67, F38)',
+  })
+  report(
+    @CurrentUser() user: AuthUser,
+    @Param('quizId', ParseUUIDPipe) quizId: string,
+    @Body() dto: ReportQuizDto,
+  ): Promise<QuizReportReceipt> {
+    return this.publicQuizzes.report(user, quizId, dto);
   }
 }

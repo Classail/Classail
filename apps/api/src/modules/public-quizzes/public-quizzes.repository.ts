@@ -1,4 +1,10 @@
-import type { Account, Question, Quiz } from '../../generated/prisma/client';
+import type { QuizReportReason } from '@aquora/contracts';
+import type {
+  Account,
+  Question,
+  Quiz,
+  QuizReport,
+} from '../../generated/prisma/client';
 
 /** Một dòng danh sách công khai: chỉ tên hiển thị của tác giả (không email, RB-45) và số câu. */
 export type PublicQuizListItem = Quiz & {
@@ -37,4 +43,16 @@ export interface PublicQuizzesRepository {
 
   /** Tăng plays thêm 1 bằng một câu lệnh nguyên tử (nhiều người chơi xong cùng lúc không mất lượt). */
   incrementPlays(id: string): Promise<void>;
+
+  /**
+   * Ghi một báo cáo vi phạm (RB-67, DR-18). Trả null khi tài khoản đã báo cáo quiz này (vi phạm unique
+   * quiz_id + reporter_id, mã Prisma P2002), để service trả QUIZ_ALREADY_REPORTED.
+   */
+  createReport(data: {
+    quizId: string;
+    reporterId: string;
+    reason: QuizReportReason;
+    note: string;
+    createdAt: Date;
+  }): Promise<QuizReport | null>;
 }

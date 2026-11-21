@@ -18,7 +18,7 @@ Chưa có `apps/api/.env` thì API vẫn chạy: `/api/v1/health` báo `database
 
 ## Gọi thử API bằng REST Client
 
-Request mẫu cho đủ 79 endpoint nằm ở `apps/api/http/`, mỗi mô-đun một tệp (`accounts.http`, `quizzes.http`, `live.http`…). Mở bằng extension **REST Client** (`humao.rest-client`; VS Code gợi ý cài khi mở repo).
+Request mẫu cho mọi endpoint nằm ở `apps/api/http/`, mỗi mô-đun một tệp (`accounts.http`, `quizzes.http`, `live.http`…). Mở bằng extension **REST Client** (`humao.rest-client`; VS Code gợi ý cài khi mở repo).
 
 1. Chạy API (`pnpm nx serve api` hoặc Docker).
 2. Mở một tệp `.http`, chọn môi trường **local** (Ctrl+Alt+E, macOS Cmd+Alt+E). Biến chung (`baseUrl`, `supabaseUrl`, `publishableKey`, `seedPassword`) ở `.vscode/settings.json`.
@@ -56,7 +56,7 @@ apps/api/
     common/                                    auth (guard JWT Supabase, @CurrentUser, @Public, @ParticipantToken),
                                                access (quy tắc vai trò RB-43, RB-46), errors (AppError, định dạng lỗi),
                                                http (phân trang, ValidationPipe), state-machine.ts, events.ts
-    infrastructure/                            prisma, supabase (Admin API), mail, clock
+    infrastructure/                            prisma, supabase (Admin API), mail, clock, audit (ghi audit_logs từ EVENTS.auditAction)
     generated/prisma/                          Prisma Client sinh tự động (không commit, không sửa)
     modules/<mô-đun>/                          mỗi mô-đun đúng 9 tệp:
       <m>.controller.ts    route; gọi một hàm service; không nghiệp vụ

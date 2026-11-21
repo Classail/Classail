@@ -42,3 +42,29 @@ Content-Type: application/json
 ### Lời mời đang chờ gửi tới tôi (đổi @email thành minh.tran@hcmus.edu.vn để thấy lời mời mẫu)
 GET {{baseUrl}}/me/invitations
 Authorization: Bearer {{token}}
+
+### Đồng ý điều khoản phiên bản hiện hành, LEGAL_TERMS_VERSION ở contracts (RB-62, F36)
+POST {{baseUrl}}/me/terms-acceptance
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "termsVersion": "1.0"
+}
+
+### Có xoá được tài khoản không, lý do chặn (RB-65, F36)
+GET {{baseUrl}}/me/deletion-check
+Authorization: Bearer {{token}}
+
+### Tải dữ liệu của tôi, JSON (RB-66, F36)
+GET {{baseUrl}}/me/export
+Authorization: Bearer {{token}}
+
+### Xoá tài khoản (RB-63, F36). KHÔNG chạy với tài khoản mẫu trên database dùng chung: tạo tài khoản thử riêng.
+DELETE {{baseUrl}}/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "confirmEmail": "{{email}}"
+}

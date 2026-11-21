@@ -1,4 +1,10 @@
 import type {
+  AccountDeletionBlocker,
+  OrgRole,
+  QuizStatus,
+  QuizVisibility,
+} from '@aquora/contracts';
+import type {
   Account,
   OrgMember,
   Organization,
@@ -17,6 +23,46 @@ export type InvitationRecord = OrgMember & {
   org: Pick<Organization, 'name'>;
   invitedBy: Pick<Account, 'name'> | null;
 };
+
+/** Dữ liệu thô cho GET /me/export (RB-66); mapper toAccountExport đổi sang AccountExport. Chỉ của chính tài khoản. */
+export interface AccountExportRecord {
+  account: Account;
+  memberships: {
+    orgName: string;
+    role: OrgRole;
+    studentId: string | null;
+    respondedAt: Date | null;
+  }[];
+  classes: { className: string; subjectCode: string | null; joinedAt: Date }[];
+  attempts: {
+    assignmentTitle: string;
+    className: string | null;
+    submittedAt: Date | null;
+    /** null khi bài chưa công bố kết quả (RB-16). */
+    score: number | null;
+    correct: number | null;
+    total: number;
+  }[];
+  liveParticipations: {
+    quizTitle: string;
+    displayName: string;
+    endedAt: Date | null;
+    score: number;
+  }[];
+  paperExams: {
+    title: string;
+    className: string;
+    score10: number | null;
+    publishedAt: Date;
+  }[];
+  quizzes: {
+    id: string;
+    title: string;
+    status: QuizStatus;
+    visibility: QuizVisibility;
+    updatedAt: Date;
+  }[];
+}
 
 /** Token để Nest tiêm cài đặt (AccountsPrismaRepository) vào service. */
 export const ACCOUNTS_REPOSITORY = Symbol('ACCOUNTS_REPOSITORY');
@@ -43,4 +89,28 @@ export interface AccountsRepository {
     accountId: string,
     email: string,
   ): Promise<InvitationRecord[]>;
+
+  /** Ghi terms_version, terms_accepted_at (RB-62, DR-17), trả hồ sơ mới như findProfile. */
+  acceptTerms(
+    accountId: string,
+    termsVersion: string,
+    at: Date,
+  ): Promise<AccountProfile>;
+
+  /**
+   * Lý do chặn xoá (RB-65), rỗng khi xoá được: ORG_ADMIN_WITH_MEMBERS (là ADMIN JOINED của tổ chức còn dòng
+   * org_members khác chưa bị loại), LIVE_RUNNING (chủ phiên LOBBY hoặc RUNNING), ASSIGNMENT_OPEN (chủ bài giao OPEN),
+   * PAPER_EXAM_OPEN (chủ bài kiểm tra giấy chưa PUBLISHED mà đã có phiếu).
+   */
+  findDeletionBlockers(accountId: string): Promise<AccountDeletionBlocker[]>;
+
+  /**
+   * Ẩn danh tài khoản trong một giao dịch (RB-64): name = DELETED_ACCOUNT_NAME, email = `deleted-<id>@deleted.invalid`
+   * (giải phóng email để đăng ký lại), active_org_id = null, deleted_at = at; quiz của tài khoản chuyển PRIVATE;
+   * xoá thông báo của tài khoản. Không xoá lượt làm, điểm, phiếu, câu trả lời live hay dòng org_members (giữ MSSV).
+   */
+  anonymize(accountId: string, at: Date): Promise<void>;
+
+  /** Dữ liệu của chính tài khoản cho tệp tải về (RB-66). */
+  findExportData(accountId: string): Promise<AccountExportRecord>;
 }

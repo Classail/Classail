@@ -1,6 +1,22 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, Max, Min } from 'class-validator';
-import type { PracticeAnswerRequest, PublicQuizQuery } from '@aquora/contracts';
+import { Transform, type TransformFnParams } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import {
+  QUIZ_REPORT_NOTE_MAX_LENGTH,
+  QUIZ_REPORT_REASONS,
+  type PracticeAnswerRequest,
+  type PublicQuizQuery,
+  type QuizReportReason,
+  type ReportQuizRequest,
+} from '@aquora/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
 // Request DTO của mô-đun public-quizzes. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
@@ -26,4 +42,26 @@ export class PracticeAnswerDto implements PracticeAnswerRequest {
   @Min(0)
   @Max(3, { message: 'Mỗi câu có đúng 4 lựa chọn.' })
   choice!: number;
+}
+
+const trim = ({ value }: TransformFnParams): unknown =>
+  typeof value === 'string' ? value.trim() : value;
+
+export class ReportQuizDto implements ReportQuizRequest {
+  @ApiProperty({ enum: QUIZ_REPORT_REASONS, example: 'INAPPROPRIATE' })
+  @IsIn(QUIZ_REPORT_REASONS, { message: 'Chọn một lý do báo cáo.' })
+  reason!: QuizReportReason;
+
+  @ApiProperty({
+    required: false,
+    maxLength: QUIZ_REPORT_NOTE_MAX_LENGTH,
+    example: 'Câu 3 chứa nội dung quảng cáo.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(QUIZ_REPORT_NOTE_MAX_LENGTH, {
+    message: `Ghi chú tối đa ${QUIZ_REPORT_NOTE_MAX_LENGTH} ký tự.`,
+  })
+  note?: string;
 }

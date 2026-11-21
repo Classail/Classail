@@ -89,7 +89,9 @@ NFR-07 yêu cầu ghi được chủ thể, hoạt động và thời điểm c�
 
 **Còn thiếu:** không ghi được ai đổi vai trò hay loại thành viên, ai đổi mã lớp, ai loại người tham gia live, và lịch sử thay đổi (database chỉ giữ trạng thái cuối).
 
-**Đề xuất** (cần chủ dự án quyết định vì phải thêm tệp ở `apps/api/src`; ngày 13/11/2026 chủ dự án quyết định để sprint sau, làm trước pilot): một listener ghi một dòng log JSON cho mỗi thao tác trong danh sách dưới, gồm `actorId`, `action`, `targetId`, `orgId`, `at`; không ghi email, tên, đáp án hay token. Log đọc ở Render, chỉ người trực xem được. Nếu cần giữ lâu hơn thời hạn log của Render thì ghi vào bảng `audit_logs` (cần migration mới).
+**Đã chốt (BRD v0.8 RB-69, SCRUM-171):** mỗi thao tác trong bảng dưới phát `EVENTS.auditAction` (`apps/api/src/common/events.ts`) sau khi ghi thành công; `infrastructure/audit/audit.listener.ts` ghi một dòng vào bảng `audit_logs` gồm `actor_id`, `action` (danh sách `AUDIT_ACTIONS` ở `@aquora/contracts`), `target_id`, `org_id`, `at`. Không ghi email, tên, đáp án hay token. Bảng bật RLS, không có endpoint: chỉ người trực đọc trên Supabase (SQL Editor). Giữ 12 tháng ([Cần chốt]). Phần ghi do F38 (SCRUM-176) làm.
+
+Ẩn quiz công khai vi phạm (RB-68): đội vận hành đặt `quizzes.public_hidden_at` và ghi `quiz.public_hide` (bỏ ẩn: đặt null, ghi `quiz.public_unhide`); cách chạy viết ở đây khi F38 xong.
 
 | Nhóm     | Thao tác cần ghi                                                                            |
 | -------- | ------------------------------------------------------------------------------------------- |

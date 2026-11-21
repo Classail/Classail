@@ -1,10 +1,21 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { InvitationView, MeResponse } from '@aquora/contracts';
+import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import type {
+  AccountDeletionCheck,
+  AccountExport,
+  InvitationView,
+  MeResponse,
+} from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
-import type { SetActiveOrganizationDto, UpdateMeDto } from './accounts.dto';
+import type {
+  AcceptTermsDto,
+  DeleteAccountDto,
+  SetActiveOrganizationDto,
+  UpdateMeDto,
+} from './accounts.dto';
 import { toInvitationView, toMeResponse } from './accounts.mapper';
 import { AccountsPolicy } from './accounts.policy';
 import {
@@ -26,6 +37,7 @@ export class AccountsService {
     private readonly policy: AccountsPolicy,
     private readonly clock: ClockService,
     private readonly supabase: SupabaseAdminService,
+    protected readonly events: EventEmitter2,
   ) {}
 
   /**
@@ -108,5 +120,62 @@ export class AccountsService {
     const now = this.clock.now();
     const records = await this.repo.listInvitations(user.id, user.email);
     return records.map((r) => toInvitationView(r, now));
+  }
+
+  // ---------- Quyền dữ liệu cá nhân (F36, SCRUM-174; BRD v0.8 BR-14, RB-62 đến RB-66) ----------
+
+  /**
+   * POST /me/terms-acceptance — đồng ý điều khoản phiên bản hiện hành (RB-62).
+   * Quy tắc:
+   * - dto.termsVersion khác LEGAL_TERMS_VERSION (contracts) thì TERMS_VERSION_OUTDATED (409): web đang giữ trang cũ.
+   * - repo.acceptTerms(user.id, dto.termsVersion, clock.now()); đồng ý lại cùng phiên bản vẫn 200 và ghi lại thời điểm.
+   * - Trả MeResponse như getMe() (mustAcceptTerms = false).
+   * - Mọi loại tài khoản, kể cả tài khoản quản trị tổ chức, đều phải đồng ý.
+   */
+  async acceptTerms(user: AuthUser, dto: AcceptTermsDto): Promise<MeResponse> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-174): đồng ý điều khoản ${dto.termsVersion} cho ${user.id}`,
+    );
+  }
+
+  /**
+   * GET /me/deletion-check — xoá được không và lý do chặn (RB-65), để web hiện trước khi hỏi email xác nhận.
+   * Quy tắc:
+   * - blockers = repo.findDeletionBlockers(user.id); canDelete = blockers rỗng.
+   */
+  async checkDeletion(user: AuthUser): Promise<AccountDeletionCheck> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-174): kiểm tra chặn xoá tài khoản ${user.id}`,
+    );
+  }
+
+  /**
+   * DELETE /me — xoá tài khoản của chính mình (RB-63, RB-64, RB-65). Không hoàn tác.
+   * Quy tắc:
+   * - dto.confirmEmail khác user.email (so không phân biệt chữ hoa) thì ACCOUNT_DELETE_CONFIRM_MISMATCH (400).
+   * - repo.findDeletionBlockers(user.id) không rỗng thì ACCOUNT_DELETE_BLOCKED (409), thông báo nêu lý do bằng tiếng Việt.
+   * - Thứ tự: repo.anonymize(user.id, clock.now()) trước, rồi supabase.deleteUser(user.id) để không đăng nhập được nữa.
+   *   Supabase lỗi thì vẫn coi là đã xoá (dòng đã ẩn danh, guard chặn tài khoản có deleted_at) và ghi log lỗi không kèm email.
+   * - Phát EVENTS.auditAction { action: 'account.delete', actorId: user.id, targetId: user.id } (F38 ghi nhật ký).
+   * - Guard (common/auth/supabase-jwt.guard.ts) phải từ chối tài khoản có deleted_at như không có tài khoản: token cũ
+   *   còn hạn tới 1 giờ sau khi xoá.
+   */
+  async deleteMe(user: AuthUser, dto: DeleteAccountDto): Promise<void> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-174): xoá tài khoản ${user.id} sau khi xác nhận ${dto.confirmEmail.length} ký tự`,
+    );
+  }
+
+  /**
+   * GET /me/export — tải dữ liệu của tôi (RB-66).
+   * Quy tắc:
+   * - repo.findExportData(user.id) rồi toAccountExport(record, clock.now()) ở accounts.mapper.ts.
+   * - Chỉ dữ liệu của chính người gọi; điểm bài về nhà chỉ có khi bài đã công bố (RB-16); không có đáp án đúng.
+   * - Giới hạn tần suất RATE_LIMITS.exportData (RB-70) do F37 gắn ở controller.
+   */
+  async exportMyData(user: AuthUser): Promise<AccountExport> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-174): tải dữ liệu của tài khoản ${user.id}`,
+    );
   }
 }

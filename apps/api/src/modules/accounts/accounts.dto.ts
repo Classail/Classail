@@ -8,6 +8,8 @@ import {
   ValidateIf,
 } from 'class-validator';
 import type {
+  AcceptTermsRequest,
+  DeleteAccountRequest,
   SetActiveOrganizationRequest,
   UpdateMeRequest,
 } from '@aquora/contracts';
@@ -37,4 +39,27 @@ export class SetActiveOrganizationDto implements SetActiveOrganizationRequest {
   @ValidateIf((_: unknown, value: unknown) => value !== null)
   @IsUUID('all', { message: 'organizationId phải là UUID hoặc null.' })
   organizationId!: string | null;
+}
+
+export class AcceptTermsDto implements AcceptTermsRequest {
+  @ApiProperty({
+    example: '1.0',
+    description: 'Phải bằng LEGAL_TERMS_VERSION ở contracts (RB-62)',
+  })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(20)
+  termsVersion!: string;
+}
+
+export class DeleteAccountDto implements DeleteAccountRequest {
+  @ApiProperty({
+    example: 'minh.tran@hcmus.edu.vn',
+    description: 'Nhập lại email của tài khoản để xác nhận (RB-63)',
+  })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1, { message: 'Nhập email của bạn để xác nhận.' })
+  @MaxLength(320)
+  confirmEmail!: string;
 }

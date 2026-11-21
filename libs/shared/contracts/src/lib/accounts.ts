@@ -1,6 +1,12 @@
 // Nhóm tài khoản và thông báo (SCRUM-90). Đăng ký, đăng nhập, xác minh, đặt lại mật khẩu do Supabase Auth xử lý.
 import type { Id, IsoDate } from './http';
-import type { MemberStatus, Mode, OrgRole } from './statuses';
+import type {
+  MemberStatus,
+  Mode,
+  OrgRole,
+  QuizStatus,
+  QuizVisibility,
+} from './statuses';
 
 export interface MembershipView {
   orgId: Id;
@@ -22,6 +28,10 @@ export interface MeResponse {
   modes: Mode[];
   /** Có vai trò Giảng viên ở một tổ chức: mở Lớp và Giao bài (RB-46). */
   canTeachClasses: boolean;
+  /** Phiên bản điều khoản đã đồng ý; null khi chưa đồng ý lần nào (RB-62). */
+  termsAcceptedVersion: string | null;
+  /** true khi termsAcceptedVersion khác LEGAL_TERMS_VERSION: web chặn trang làm việc và hỏi đồng ý (RB-62). */
+  mustAcceptTerms: boolean;
 }
 
 /** PATCH /me */
@@ -71,4 +81,90 @@ export interface NotificationQuery {
 /** PATCH /me/notifications/{id} */
 export interface UpdateNotificationRequest {
   read: boolean;
+}
+
+// ---------- Quyền dữ liệu cá nhân (BR-14, RB-62 đến RB-66, F36) ----------
+
+/** Phiên bản điều khoản sử dụng và chính sách quyền riêng tư hiện hành. Đổi nội dung trang pháp lý thì tăng số này. */
+export const LEGAL_TERMS_VERSION = '1.0';
+/** Ngày hiệu lực hiện trên trang pháp lý (YYYY-MM-DD). */
+export const LEGAL_TERMS_EFFECTIVE_DATE = '2026-12-25';
+
+/** Tên hiện thay cho tài khoản đã xoá ở báo cáo, bảng điểm, danh sách lớp (RB-64). */
+export const DELETED_ACCOUNT_NAME = 'Tài khoản đã xoá';
+
+/** POST /me/terms-acceptance */
+export interface AcceptTermsRequest {
+  /** Phải bằng LEGAL_TERMS_VERSION; khác thì 409 TERMS_VERSION_OUTDATED (web tải lại trang pháp lý). */
+  termsVersion: string;
+}
+
+/** Lý do chặn xoá tài khoản (RB-65). */
+export type AccountDeletionBlocker =
+  | 'ORG_ADMIN_WITH_MEMBERS'
+  | 'LIVE_RUNNING'
+  | 'ASSIGNMENT_OPEN'
+  | 'PAPER_EXAM_OPEN';
+
+/** GET /me/deletion-check — web hiện lý do trước khi cho nhập email xác nhận. */
+export interface AccountDeletionCheck {
+  canDelete: boolean;
+  blockers: AccountDeletionBlocker[];
+}
+
+/** DELETE /me */
+export interface DeleteAccountRequest {
+  /** Nhập lại đúng email của tài khoản, so không phân biệt chữ hoa (RB-63). */
+  confirmEmail: string;
+}
+
+/** GET /me/export — tệp "Dữ liệu của tôi" (RB-66). Chỉ dữ liệu của chính người tải. */
+export interface AccountExport {
+  exportedAt: IsoDate;
+  termsAcceptedVersion: string | null;
+  termsAcceptedAt: IsoDate | null;
+  profile: { id: Id; email: string; name: string; createdAt: IsoDate };
+  /** Tổ chức đã tham gia, kèm MSSV nếu giảng viên đã nhập vào danh sách lớp. */
+  memberships: {
+    orgName: string;
+    role: OrgRole;
+    studentId: string | null;
+    joinedAt: IsoDate | null;
+  }[];
+  classes: {
+    className: string;
+    subjectCode: string | null;
+    joinedAt: IsoDate;
+  }[];
+  /** Lượt làm bài về nhà; điểm chỉ có khi đã công bố. */
+  attempts: {
+    assignmentTitle: string;
+    className: string | null;
+    submittedAt: IsoDate | null;
+    score: number | null;
+    correct: number | null;
+    total: number;
+  }[];
+  /** Lượt chơi live bằng tài khoản hoặc đã được gắn theo MSSV (RB-58). */
+  liveParticipations: {
+    quizTitle: string;
+    displayName: string;
+    endedAt: IsoDate | null;
+    score: number;
+  }[];
+  /** Kiểm tra giấy đã công bố. */
+  paperExams: {
+    title: string;
+    className: string;
+    score10: number | null;
+    publishedAt: IsoDate;
+  }[];
+  /** Quiz mình sở hữu, không kèm nội dung câu. */
+  quizzes: {
+    id: Id;
+    title: string;
+    status: QuizStatus;
+    visibility: QuizVisibility;
+    updatedAt: IsoDate;
+  }[];
 }

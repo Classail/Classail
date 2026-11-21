@@ -97,6 +97,11 @@ export class Env {
   @IsOptional()
   @IsString()
   MAIL_FROM?: string;
+
+  /** Hộp thư hỗ trợ nhận báo cáo quiz vi phạm (RB-67, F38). Bỏ trống thì chỉ lưu báo cáo, không gửi email. */
+  @IsOptional()
+  @IsString()
+  SUPPORT_EMAIL?: string;
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {

@@ -118,6 +118,15 @@ enum PaperSheetSource {
   UPLOAD
 }
 
+/// Lý do báo cáo quiz công khai (RB-67).
+enum QuizReportReason {
+  SPAM
+  INAPPROPRIATE
+  COPYRIGHT
+  INCORRECT
+  OTHER
+}
+
 enum LiveStatus {
   WAITING
   RUNNING
@@ -129,12 +138,17 @@ enum LiveStatus {
 /// DR-01. id trùng auth.users.id của Supabase; dòng được tạo bởi trigger on_auth_user_created.
 /// Trạng thái xác minh email nằm ở auth.users (email_confirmed_at), không lưu lặp ở đây.
 model Account {
-  id          String   @id @db.Uuid
-  email       String   @unique
-  name        String
-  activeOrgId String?  @map("active_org_id") @db.Uuid
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id              String    @id @db.Uuid
+  email           String    @unique
+  name            String
+  activeOrgId     String?   @map("active_org_id") @db.Uuid
+  /// Phiên bản điều khoản đã đồng ý và thời điểm đồng ý (RB-62, DR-17); null khi chưa đồng ý.
+  termsVersion    String?   @map("terms_version")
+  termsAcceptedAt DateTime? @map("terms_accepted_at") @db.Timestamptz(3)
+  /// Thời điểm xoá tài khoản (RB-63, RB-64); dòng giữ lại dưới tên ẩn danh để bảng điểm không đổi.
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   activeOrg          Organization?         @relation("ActiveOrganization", fields: [activeOrgId], references: [id], onDelete: SetNull)
   memberships        OrgMember[]           @relation("MemberAccount")
@@ -152,6 +166,7 @@ model Account {
   subjects           Subject[]
   paperExams         PaperExam[]
   paperSheets        PaperSheet[]          @relation("PaperSheetStudent")
+  quizReports        QuizReport[]
 
   @@map("accounts")
 }
@@ -224,20 +239,22 @@ model Notification {
 
 /// DR-02. Bản sửa của quiz đã xuất bản là một quiz nháp có revisionOfId (tối đa một bản sửa mỗi quiz).
 model Quiz {
-  id           String         @id @default(uuid()) @db.Uuid
-  ownerId      String         @map("owner_id") @db.Uuid
-  title        String
-  description  String         @default("")
-  status       QuizStatus     @default(DRAFT)
-  visibility   QuizVisibility @default(PRIVATE)
+  id             String         @id @default(uuid()) @db.Uuid
+  ownerId        String         @map("owner_id") @db.Uuid
+  title          String
+  description    String         @default("")
+  status         QuizStatus     @default(DRAFT)
+  visibility     QuizVisibility @default(PRIVATE)
   /// Số lượt tự chơi khi công khai (RB-45).
-  plays        Int            @default(0)
+  plays          Int            @default(0)
   /// Tăng mỗi lần lưu; client gửi kèm để phát hiện ghi đè (409 VERSION_CONFLICT).
-  version      Int            @default(1)
-  revisionOfId String?        @unique @map("revision_of_id") @db.Uuid
-  publishedAt  DateTime?      @map("published_at") @db.Timestamptz(3)
-  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version        Int            @default(1)
+  revisionOfId   String?        @unique @map("revision_of_id") @db.Uuid
+  publishedAt    DateTime?      @map("published_at") @db.Timestamptz(3)
+  /// Đội vận hành ẩn khỏi danh sách công khai sau báo cáo vi phạm (RB-68); khác null thì không bật Công khai lại được.
+  publicHiddenAt DateTime?      @map("public_hidden_at") @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   owner        Account       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   questions    Question[]
@@ -247,6 +264,7 @@ model Quiz {
   liveSessions LiveSession[]
   paperExams   PaperExam[]
   subjects     SubjectQuiz[]
+  reports      QuizReport[]
 
   @@index([ownerId])
   @@index([visibility, status])
@@ -616,4 +634,39 @@ model PaperSheet {
   @@index([examId, status])
   @@index([examId, studentId])
   @@map("paper_sheets")
+}
+
+/// Báo cáo quiz công khai vi phạm (RB-67, DR-18). Mỗi tài khoản báo cáo một quiz một lần.
+model QuizReport {
+  id         String           @id @default(uuid()) @db.Uuid
+  quizId     String           @map("quiz_id") @db.Uuid
+  reporterId String           @map("reporter_id") @db.Uuid
+  reason     QuizReportReason
+  /// Tối đa 500 ký tự; rỗng khi không ghi.
+  note       String           @default("")
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  quiz     Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  reporter Account @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, reporterId])
+  @@index([createdAt])
+  @@map("quiz_reports")
+}
+
+/// Nhật ký thao tác quan trọng (NFR-07, RB-69, DR-19). Không khoá ngoại để dòng còn lại khi tài khoản, lớp hay quiz bị
+/// xoá. Không ghi email, tên, đáp án hay token. action lấy từ AUDIT_ACTIONS ở @aquora/contracts.
+model AuditLog {
+  id       String   @id @default(uuid()) @db.Uuid
+  /// null khi thao tác do hệ thống hoặc đội vận hành chạy script.
+  actorId  String?  @map("actor_id") @db.Uuid
+  action   String
+  targetId String?  @map("target_id") @db.Uuid
+  orgId    String?  @map("org_id") @db.Uuid
+  at       DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([at])
+  @@index([actorId, at])
+  @@index([targetId])
+  @@map("audit_logs")
 }

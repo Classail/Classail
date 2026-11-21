@@ -1,6 +1,11 @@
 // Domain event giữa các mô-đun (@nestjs/event-emitter). Mô-đun phát sự kiện không gọi trực tiếp mô-đun nghe.
 // Phát: this.events.emit(EVENTS.invitationCreated, payload). Nghe: @OnEvent(EVENTS.invitationCreated) trong service.
-import type { Id, LiveSignalReason, OrgRole } from '@aquora/contracts';
+import type {
+  AuditAction,
+  Id,
+  LiveSignalReason,
+  OrgRole,
+} from '@aquora/contracts';
 
 export const EVENTS = {
   /** organizations phát; notifications tạo thông báo, organizations gửi email. */
@@ -9,6 +14,8 @@ export const EVENTS = {
   assignmentClosed: 'assignment.closed',
   /** live phát mỗi khi trạng thái phiên đổi; live.gateway.ts (SCRUM-99, ADR-0003) đẩy tín hiệu cho trình duyệt. */
   liveChanged: 'live.changed',
+  /** Mọi mô-đun phát sau thao tác quan trọng (RB-69); infrastructure/audit/audit.listener.ts ghi audit_logs (F38). */
+  auditAction: 'audit.action',
 } as const;
 
 export interface InvitationCreatedEvent {
@@ -36,4 +43,14 @@ export interface LiveChangedEvent {
   reason: LiveSignalReason;
   /** Chỉ có ở participant.left khi chủ phiên loại một người: Gateway báo riêng người đó rồi ngắt kết nối (RB-41). */
   participantId?: Id;
+}
+
+/** Phát sau khi thao tác đã ghi thành công vào database, không phát khi thao tác lỗi. Không kèm email, tên, đáp án. */
+export interface AuditActionEvent {
+  /** Người thực hiện; null khi hệ thống tự làm (ví dụ tự kết thúc live) hoặc script vận hành. */
+  actorId: Id | null;
+  action: AuditAction;
+  /** Đối tượng chính: quiz, lớp, bài giao, phiên live, thành viên, tài khoản. */
+  targetId: Id | null;
+  orgId: Id | null;
 }

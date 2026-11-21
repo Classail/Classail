@@ -1,10 +1,13 @@
-import type {
-  InvitationView,
-  MembershipView,
-  MeResponse,
-  Mode,
+import {
+  LEGAL_TERMS_VERSION,
+  type AccountExport,
+  type InvitationView,
+  type MembershipView,
+  type MeResponse,
+  type Mode,
 } from '@aquora/contracts';
 import type {
+  AccountExportRecord,
   AccountProfile,
   InvitationRecord,
   MembershipWithOrg,
@@ -39,6 +42,8 @@ export function toMeResponse(
     memberships: profile.memberships.map(toMembershipView),
     modes: extras.modes,
     canTeachClasses: extras.canTeachClasses,
+    termsAcceptedVersion: profile.termsVersion,
+    mustAcceptTerms: profile.termsVersion !== LEGAL_TERMS_VERSION,
   };
 }
 
@@ -57,5 +62,52 @@ export function toInvitationView(
     invitedAt: record.invitedAt.toISOString(),
     expiresAt: record.expiresAt.toISOString(),
     expired: record.expiresAt.getTime() < now.getTime(),
+  };
+}
+
+/** GET /me/export (RB-66): ngày giờ sang ISO, không thêm trường nào ngoài AccountExport. */
+export function toAccountExport(
+  record: AccountExportRecord,
+  exportedAt: Date,
+): AccountExport {
+  const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
+  const { account } = record;
+  return {
+    exportedAt: exportedAt.toISOString(),
+    termsAcceptedVersion: account.termsVersion,
+    termsAcceptedAt: iso(account.termsAcceptedAt),
+    profile: {
+      id: account.id,
+      email: account.email,
+      name: account.name,
+      createdAt: account.createdAt.toISOString(),
+    },
+    memberships: record.memberships.map((m) => ({
+      orgName: m.orgName,
+      role: m.role,
+      studentId: m.studentId,
+      joinedAt: iso(m.respondedAt),
+    })),
+    classes: record.classes.map((c) => ({
+      className: c.className,
+      subjectCode: c.subjectCode,
+      joinedAt: c.joinedAt.toISOString(),
+    })),
+    attempts: record.attempts.map((a) => ({
+      ...a,
+      submittedAt: iso(a.submittedAt),
+    })),
+    liveParticipations: record.liveParticipations.map((p) => ({
+      ...p,
+      endedAt: iso(p.endedAt),
+    })),
+    paperExams: record.paperExams.map((e) => ({
+      ...e,
+      publishedAt: e.publishedAt.toISOString(),
+    })),
+    quizzes: record.quizzes.map((q) => ({
+      ...q,
+      updatedAt: q.updatedAt.toISOString(),
+    })),
   };
 }

@@ -66,17 +66,17 @@ Mọi lỗi trả `Content-Type: application/problem+json` theo RFC 9457, có th
 }
 ```
 
-| HTTP  | Khi nào                                             | Ví dụ `code`                                                                                                                                                                                                                                        |
-| ----- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `400` | Dữ liệu vào sai định dạng                           | `VALIDATION_FAILED`                                                                                                                                                                                                                                 |
-| `401` | Thiếu hoặc sai token                                | `UNAUTHENTICATED`                                                                                                                                                                                                                                   |
-| `403` | Đã đăng nhập nhưng không có quyền                   | `NOT_OWNER` (RB-19), `ADMIN_ACCOUNT_ONLY`, `ORG_ROLE_REQUIRED` (RB-43, RB-46)                                                                                                                                                                       |
-| `404` | Không tìm thấy                                      | `QUIZ_NOT_FOUND`, `ROOM_NOT_FOUND`, `PAPER_EXAM_NOT_FOUND`, `PAPER_SHEET_NOT_FOUND`, `SUBJECT_NOT_FOUND`                                                                                                                                            |
-| `409` | Trạng thái hiện tại không cho phép                  | `ASSIGNMENT_CLOSED`, `LIVE_ALREADY_STARTED`, `LIVE_NOT_ENDED`, `LIVE_MODE_MISMATCH`, `ANSWER_LOCKED`, `VERSION_CONFLICT`, `PAPER_EXAM_LOCKED`, `PAPER_SHEETS_NEED_REVIEW`, `SUBJECT_CODE_TAKEN`, `STUDENT_ALREADY_LINKED`, `STUDENT_ALREADY_JOINED` |
-| `410` | Liên kết đã hết hạn                                 | `INVITATION_EXPIRED`, `ACTIVATION_EXPIRED`                                                                                                                                                                                                          |
-| `422` | Vi phạm quy tắc nghiệp vụ dù dữ liệu đúng định dạng | `QUIZ_INVALID` (RB-01, RB-02), `LAST_ADMIN`, `ACCOUNT_IN_USE` (RB-44), `ORG_MEMBER_LIMIT`, `PAPER_EXAM_TOO_MANY_QUESTIONS`, `PAPER_SHEET_UNREADABLE`                                                                                                |
-| `429` | Gọi quá nhiều lần                                   | `RATE_LIMITED`, `ACTIVATION_RESEND_LIMIT` (RB-57)                                                                                                                                                                                                   |
-| `503` | Dịch vụ phụ thuộc chưa sẵn sàng                     | `DATABASE_NOT_CONFIGURED`, `AUTH_NOT_CONFIGURED`, `FILE_STORAGE_UNAVAILABLE` (kho ảnh phiếu)                                                                                                                                                        |
+| HTTP  | Khi nào                                             | Ví dụ `code`                                                                                                                                                                                                                                                                                                                                            |
+| ----- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400` | Dữ liệu vào sai định dạng                           | `VALIDATION_FAILED`, `ACCOUNT_DELETE_CONFIRM_MISMATCH` (RB-63)                                                                                                                                                                                                                                                                                          |
+| `401` | Thiếu hoặc sai token                                | `UNAUTHENTICATED`                                                                                                                                                                                                                                                                                                                                       |
+| `403` | Đã đăng nhập nhưng không có quyền                   | `NOT_OWNER` (RB-19), `ADMIN_ACCOUNT_ONLY`, `ORG_ROLE_REQUIRED` (RB-43, RB-46), `QUIZ_REPORT_OWN` (RB-67)                                                                                                                                                                                                                                                |
+| `404` | Không tìm thấy                                      | `QUIZ_NOT_FOUND`, `ROOM_NOT_FOUND`, `PAPER_EXAM_NOT_FOUND`, `PAPER_SHEET_NOT_FOUND`, `SUBJECT_NOT_FOUND`                                                                                                                                                                                                                                                |
+| `409` | Trạng thái hiện tại không cho phép                  | `ASSIGNMENT_CLOSED`, `LIVE_ALREADY_STARTED`, `LIVE_NOT_ENDED`, `LIVE_MODE_MISMATCH`, `ANSWER_LOCKED`, `VERSION_CONFLICT`, `PAPER_EXAM_LOCKED`, `PAPER_SHEETS_NEED_REVIEW`, `SUBJECT_CODE_TAKEN`, `STUDENT_ALREADY_LINKED`, `STUDENT_ALREADY_JOINED`, `TERMS_VERSION_OUTDATED`, `ACCOUNT_DELETE_BLOCKED`, `QUIZ_ALREADY_REPORTED`, `QUIZ_PUBLIC_BLOCKED` |
+| `410` | Liên kết đã hết hạn                                 | `INVITATION_EXPIRED`, `ACTIVATION_EXPIRED`                                                                                                                                                                                                                                                                                                              |
+| `422` | Vi phạm quy tắc nghiệp vụ dù dữ liệu đúng định dạng | `QUIZ_INVALID` (RB-01, RB-02), `LAST_ADMIN`, `ACCOUNT_IN_USE` (RB-44), `ORG_MEMBER_LIMIT`, `PAPER_EXAM_TOO_MANY_QUESTIONS`, `PAPER_SHEET_UNREADABLE`                                                                                                                                                                                                    |
+| `429` | Gọi quá nhiều lần                                   | `RATE_LIMITED` (ngưỡng `RATE_LIMITS` ở contracts, header `Retry-After`, RB-70), `ACTIVATION_RESEND_LIMIT` (RB-57)                                                                                                                                                                                                                                       |
+| `503` | Dịch vụ phụ thuộc chưa sẵn sàng                     | `DATABASE_NOT_CONFIGURED`, `AUTH_NOT_CONFIGURED`, `FILE_STORAGE_UNAVAILABLE` (kho ảnh phiếu)                                                                                                                                                                                                                                                            |
 
 Danh sách mã lỗi đặt ở `@aquora/contracts` (`ERROR_CODES`) để frontend hiện đúng thông báo tiếng Việt. `type` là `https://aquora.vn/errors/` cộng mã viết thường, nối bằng gạch ngang. Ví dụ cho từng loại lỗi (nghiệp vụ, lỗi theo trường, trường lạ, 501 của hàm còn TODO, 500 không lộ chi tiết): `apps/api/src/common/errors/problem-details.filter.spec.ts`.
 
@@ -116,6 +116,15 @@ Cột **Quyền**: Mở (không cần đăng nhập), Đăng nhập (mọi tài 
 | GET         | `/me/notifications`                  | Đăng nhập | Thông báo (lọc `unread=true`)                                | N-01               |
 | PATCH       | `/me/notifications/{notificationId}` | Đăng nhập | Đánh dấu đã đọc                                              | N-01               |
 | POST        | `/me/notifications/mark-all-read`    | Đăng nhập | Đánh dấu tất cả đã đọc                                       | N-01               |
+
+Quyền dữ liệu cá nhân (F36, BRD v0.8 BR-14, RB-62 đến RB-66). `GET /me` có thêm `termsAcceptedVersion` và `mustAcceptTerms`: `mustAcceptTerms = true` thì web chặn trang làm việc, hiện trang điều khoản và gọi `POST /me/terms-acceptance`. Phiên bản hiện hành: `LEGAL_TERMS_VERSION` ở contracts. Tài khoản đã xoá (`accounts.deleted_at` khác null) bị guard từ chối như không có tài khoản; ở báo cáo, bảng điểm, danh sách lớp hiện tên `DELETED_ACCOUNT_NAME`.
+
+| Phương thức | Đường dẫn              | Quyền     | Việc                                                                     | Màn, quy tắc      |
+| ----------- | ---------------------- | --------- | ------------------------------------------------------------------------ | ----------------- |
+| POST        | `/me/terms-acceptance` | Đăng nhập | Đồng ý điều khoản phiên bản hiện hành (`termsVersion`), trả `MeResponse` | RB-62             |
+| GET         | `/me/deletion-check`   | Đăng nhập | Có xoá được tài khoản không, lý do chặn (`AccountDeletionCheck`)         | C-07; RB-65       |
+| DELETE      | `/me`                  | Đăng nhập | Xoá tài khoản, body `confirmEmail`; `204`                                | C-07; RB-63–RB-65 |
+| GET         | `/me/export`           | Đăng nhập | Tải dữ liệu của tôi (`AccountExport`, JSON)                              | C-07; RB-66       |
 
 ### Organizations (E9, SCRUM-96)
 
@@ -166,12 +175,15 @@ Dạng câu hỏi (BRD v0.7 RB-02a đến RB-02h): mỗi câu có `type` (`SINGL
 
 ### Public quizzes (BR-GST-06)
 
-| Phương thức | Đường dẫn                                   | Quyền | Việc                                                            | Màn, quy tắc |
-| ----------- | ------------------------------------------- | ----- | --------------------------------------------------------------- | ------------ |
-| GET         | `/public-quizzes`                           | Mở    | Danh sách quiz công khai (`q`, `sort=-plays`)                   | C-01, P-01   |
-| GET         | `/public-quizzes/{quizId}`                  | Mở    | Thông tin và câu hỏi, **không có đáp án**                       | P-02         |
-| POST        | `/public-quizzes/{quizId}/practice-answers` | Mở    | Gửi một câu, máy chủ trả đúng hay sai và đáp án đúng của câu đó | P-02; RB-45  |
-| POST        | `/public-quizzes/{quizId}/plays`            | Mở    | Ghi một lượt chơi xong (tăng `plays`)                           | P-02; RB-45  |
+| Phương thức | Đường dẫn                                   | Quyền     | Việc                                                                                                           | Màn, quy tắc |
+| ----------- | ------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------- | ------------ |
+| GET         | `/public-quizzes`                           | Mở        | Danh sách quiz công khai (`q`, `sort=-plays`)                                                                  | C-01, P-01   |
+| GET         | `/public-quizzes/{quizId}`                  | Mở        | Thông tin và câu hỏi, **không có đáp án**                                                                      | P-02         |
+| POST        | `/public-quizzes/{quizId}/practice-answers` | Mở        | Gửi một câu, máy chủ trả đúng hay sai và đáp án đúng của câu đó                                                | P-02; RB-45  |
+| POST        | `/public-quizzes/{quizId}/plays`            | Mở        | Ghi một lượt chơi xong (tăng `plays`)                                                                          | P-02; RB-45  |
+| POST        | `/public-quizzes/{quizId}/reports`          | Đăng nhập | Báo cáo vi phạm (`ReportQuizRequest`), trả `QuizReportReceipt`; gửi email tới hộp thư hỗ trợ (`SUPPORT_EMAIL`) | P-02; RB-67  |
+
+Quiz bị ẩn (`quizzes.public_hidden_at` khác null, RB-68) không có ở `GET /public-quizzes`, mọi route `/public-quizzes/{quizId}` trả `404 QUIZ_NOT_PUBLIC`; chủ quiz bật công khai (`PATCH /quizzes/{quizId}`, `POST .../publish` với `PUBLIC`) nhận `409 QUIZ_PUBLIC_BLOCKED`. Đội vận hành ẩn và bỏ ẩn theo `docs/operations/runbook.md` mục 7 (F38).
 
 ### Subjects (F10)
 

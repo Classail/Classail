@@ -8,7 +8,7 @@ Tệp này đăng công khai trên site tài liệu: không ghi secret, mật kh
 
 - **Aquora (Intelligent Assessment Platform)**: nền tảng quiz cho lớp học. Hai chế độ chính: **quiz trực tiếp** (giáo viên mở phòng, người chơi vào bằng PIN, timer từng câu, leaderboard) và **bài tự làm** giao theo lớp (lưu tiến độ, nộp một lần, giáo viên đóng bài và công bố). Thêm: tổ chức (trường đăng ký gói Enterprise, mời thành viên, gán vai trò), quiz công khai (ai cũng tự chơi, người soạn quiz nhân bản được).
 - Đồ án capstone. **MVP hoàn thiện trong 09/11 đến 13/11/2026** (Sprint 0 trên Jira, dự án `SCRUM`).
-- Nguồn sự thật, theo thứ tự ưu tiên khi mâu thuẫn: BRD v0.7 (`docs/brd/IAP_BRD_MVP_v0.7.md`, mã BR, RB, AC, NFR) → các ADR trong `docs/adr` → `DESIGN.md` → code.
+- Nguồn sự thật, theo thứ tự ưu tiên khi mâu thuẫn: BRD v0.8 (`docs/brd/IAP_BRD_MVP_v0.8.md`, mã BR, RB, AC, NFR) → các ADR trong `docs/adr` → `DESIGN.md` → code.
 
 ## 2. Hiện trạng (13/11/2026, hết Sprint 0)
 
@@ -111,7 +111,7 @@ Những điều dễ sai:
 
 | Cần                                                  | Đọc                                                                                   |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Nghiệp vụ, mã BR, RB, AC, NFR                        | `docs/brd/IAP_BRD_MVP_v0.7.md` (v0.3 đến v0.6 chỉ để đối chiếu)                       |
+| Nghiệp vụ, mã BR, RB, AC, NFR                        | `docs/brd/IAP_BRD_MVP_v0.8.md` (v0.3 đến v0.7 chỉ để đối chiếu)                       |
 | Vì sao chọn NestJS, Next.js, Nx                      | `docs/adr/0001-stack-do-an.md`                                                        |
 | Kiến trúc backend, 12 design pattern, cấu trúc 9 tệp | `docs/adr/0002-kien-truc-backend.md`, `apps/api/README.md`, `docs/patterns/README.md` |
 | Danh sách endpoint, quy ước REST, định dạng lỗi      | `docs/backend/rest-api.md`, `libs/shared/contracts/src/lib/*.ts`                      |

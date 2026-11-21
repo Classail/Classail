@@ -9,6 +9,7 @@ import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { SupabaseAdminModule } from './infrastructure/supabase/supabase-admin.module';
 import { MailModule } from './infrastructure/mail/mail.module';
 import { ClockModule } from './infrastructure/clock/clock.module';
+import { AuditModule } from './infrastructure/audit/audit.module';
 import { HealthModule } from './modules/health/health.module';
 import { QuizzesModule } from './modules/quizzes/quizzes.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
@@ -36,6 +37,7 @@ import { GradebookModule } from './modules/gradebook/gradebook.module';
     SupabaseAdminModule,
     MailModule,
     ClockModule,
+    AuditModule,
     HealthModule,
     QuizzesModule,
     AccountsModule,
