@@ -123,6 +123,39 @@ export interface PracticeAnswerResponse {
   correctIndex: number;
 }
 
+// ---------- Báo cáo quiz công khai vi phạm (BR-15, RB-67, RB-68, F38) ----------
+
+export const QUIZ_REPORT_REASONS = [
+  'SPAM',
+  'INAPPROPRIATE',
+  'COPYRIGHT',
+  'INCORRECT',
+  'OTHER',
+] as const;
+export type QuizReportReason = (typeof QUIZ_REPORT_REASONS)[number];
+
+/** Nhãn hiện ở hộp báo cáo; thứ tự như QUIZ_REPORT_REASONS. */
+export const QUIZ_REPORT_REASON_LABELS: Record<QuizReportReason, string> = {
+  SPAM: 'Spam hoặc quảng cáo',
+  INAPPROPRIATE: 'Nội dung không phù hợp',
+  COPYRIGHT: 'Vi phạm bản quyền',
+  INCORRECT: 'Sai kiến thức',
+  OTHER: 'Lý do khác',
+};
+
+export const QUIZ_REPORT_NOTE_MAX_LENGTH = 500;
+
+/** POST /public-quizzes/{quizId}/reports — cần đăng nhập. */
+export interface ReportQuizRequest {
+  reason: QuizReportReason;
+  /** Tuỳ chọn, tối đa QUIZ_REPORT_NOTE_MAX_LENGTH ký tự sau khi trim. */
+  note?: string;
+}
+
+export interface QuizReportReceipt {
+  reportedAt: IsoDate;
+}
+
 // ---------- Nhập câu hỏi từ file (F9, BRD v0.7 BR-TEA-14, RB-61) ----------
 
 export const QUESTION_IMPORT_FORMATS = ['json', 'csv', 'xlsx'] as const;

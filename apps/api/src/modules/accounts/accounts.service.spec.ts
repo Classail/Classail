@@ -1,3 +1,4 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
@@ -60,6 +61,10 @@ async function setup() {
     updateName: jest.fn(),
     setActiveOrg: jest.fn(),
     listInvitations: jest.fn(),
+    acceptTerms: jest.fn(),
+    findDeletionBlockers: jest.fn(),
+    anonymize: jest.fn(),
+    findExportData: jest.fn(),
   };
   const supabase = { isConfigured: true, isEmailConfirmed: jest.fn() };
   const moduleRef = await Test.createTestingModule({
@@ -69,6 +74,7 @@ async function setup() {
       { provide: ACCOUNTS_REPOSITORY, useValue: repo },
       { provide: ClockService, useValue: { now: () => NOW } },
       { provide: SupabaseAdminService, useValue: supabase },
+      { provide: EventEmitter2, useValue: { emit: jest.fn() } },
     ],
   }).compile();
   return {
@@ -111,6 +117,9 @@ describe('AccountsService', () => {
         email: HA.email,
         name: HA.name,
         activeOrgId: HCMUS,
+        termsVersion: null,
+        termsAcceptedAt: null,
+        deletedAt: null,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [
@@ -147,6 +156,9 @@ describe('AccountsService', () => {
         email: HA.email,
         name: HA.name,
         activeOrgId: HCMUS,
+        termsVersion: null,
+        termsAcceptedAt: null,
+        deletedAt: null,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -160,6 +172,9 @@ describe('AccountsService', () => {
         email: ADMIN.email,
         name: ADMIN.name,
         activeOrgId: HCMUS,
+        termsVersion: null,
+        termsAcceptedAt: null,
+        deletedAt: null,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -176,6 +191,9 @@ describe('AccountsService', () => {
         email: HA.email,
         name: HA.name,
         activeOrgId: HCMUS,
+        termsVersion: null,
+        termsAcceptedAt: null,
+        deletedAt: null,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -198,6 +216,9 @@ describe('AccountsService', () => {
         email: HA.email,
         name: 'Nguyễn Thu Hà Mới',
         activeOrgId: HCMUS,
+        termsVersion: null,
+        termsAcceptedAt: null,
+        deletedAt: null,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -214,6 +235,9 @@ describe('AccountsService', () => {
         email: ADMIN.email,
         name: 'Lê Quang Vinh Mới',
         activeOrgId: HCMUS,
+        termsVersion: null,
+        termsAcceptedAt: null,
+        deletedAt: null,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -235,6 +259,9 @@ describe('AccountsService', () => {
         email: HA.email,
         name: HA.name,
         activeOrgId: HCMUS,
+        termsVersion: null,
+        termsAcceptedAt: null,
+        deletedAt: null,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -262,6 +289,9 @@ describe('AccountsService', () => {
         email: HA.email,
         name: HA.name,
         activeOrgId: HCMUS,
+        termsVersion: null,
+        termsAcceptedAt: null,
+        deletedAt: null,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -279,6 +309,9 @@ describe('AccountsService', () => {
         email: HA.email,
         name: HA.name,
         activeOrgId: null,
+        termsVersion: null,
+        termsAcceptedAt: null,
+        deletedAt: null,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -324,5 +357,38 @@ describe('AccountsService', () => {
       expect(views).toHaveLength(2);
       expect(views.map((v) => v.status)).toEqual(['PENDING', 'INACTIVE']);
     });
+  });
+
+  describe('acceptTerms (F36, SCRUM-174)', () => {
+    it.todo(
+      'phiên bản khác LEGAL_TERMS_VERSION trả TERMS_VERSION_OUTDATED (RB-62)',
+    );
+    it.todo(
+      'ghi phiên bản và thời điểm theo clock.now(), trả mustAcceptTerms = false',
+    );
+    it.todo('đồng ý lại cùng phiên bản vẫn thành công');
+  });
+
+  describe('checkDeletion (F36, SCRUM-174)', () => {
+    it.todo('canDelete = true khi không có lý do chặn');
+    it.todo('trả đủ lý do chặn từ repository (RB-65)');
+  });
+
+  describe('deleteMe (F36, SCRUM-174)', () => {
+    it.todo(
+      'email xác nhận sai trả ACCOUNT_DELETE_CONFIRM_MISMATCH, không gọi anonymize (RB-63)',
+    );
+    it.todo('email xác nhận khác chữ hoa vẫn hợp lệ');
+    it.todo(
+      'còn lý do chặn trả ACCOUNT_DELETE_BLOCKED, không gọi anonymize (RB-65)',
+    );
+    it.todo('ẩn danh trước rồi xoá người dùng Supabase (RB-64)');
+    it.todo('Supabase lỗi sau khi đã ẩn danh vẫn coi là xoá xong');
+    it.todo('phát sự kiện nhật ký account.delete (RB-69)');
+  });
+
+  describe('exportMyData (F36, SCRUM-174)', () => {
+    it.todo('chỉ đọc dữ liệu của chính người gọi (RB-66)');
+    it.todo('ngày giờ trả dạng ISO, exportedAt theo clock.now()');
   });
 });

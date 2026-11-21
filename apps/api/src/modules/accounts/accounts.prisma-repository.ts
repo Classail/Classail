@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotImplementedException } from '@nestjs/common';
+import type { AccountDeletionBlocker } from '@aquora/contracts';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
+  AccountExportRecord,
   AccountProfile,
   AccountsRepository,
   InvitationRecord,
@@ -69,5 +71,33 @@ export class AccountsPrismaRepository implements AccountsRepository {
       },
       orderBy: { invitedAt: 'desc' },
     });
+  }
+
+  acceptTerms(
+    accountId: string,
+    termsVersion: string,
+    at: Date,
+  ): Promise<AccountProfile> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-174): account.update ${accountId} data termsVersion ${termsVersion}, termsAcceptedAt ${at.toISOString()}; include memberships như findProfile`,
+    );
+  }
+
+  findDeletionBlockers(accountId: string): Promise<AccountDeletionBlocker[]> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-174): đếm song song (Promise.all) tổ chức ${accountId} là ADMIN còn thành viên khác, liveSession LOBBY/RUNNING, assignment OPEN, paperExam chưa PUBLISHED có phiếu`,
+    );
+  }
+
+  anonymize(accountId: string, at: Date): Promise<void> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-174): $transaction: account.update ${accountId} (tên, email ẩn danh, activeOrgId null, deletedAt ${at.toISOString()}), quiz.updateMany visibility PRIVATE, notification.deleteMany (database ${this.prisma.isConfigured ? 'đã nối' : 'chưa nối'})`,
+    );
+  }
+
+  findExportData(accountId: string): Promise<AccountExportRecord> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-174): đọc song song account, org_members JOINED, class_members, attempts (điểm chỉ khi đã công bố), live_participants theo accountId hoặc linkedAccountId, paper_sheets đã công bố, quizzes của ${accountId}`,
+    );
   }
 }

@@ -1,9 +1,29 @@
-import { Body, Controller, Get, Patch, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { InvitationView, MeResponse } from '@aquora/contracts';
+import type {
+  AccountDeletionCheck,
+  AccountExport,
+  InvitationView,
+  MeResponse,
+} from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
-import { SetActiveOrganizationDto, UpdateMeDto } from './accounts.dto';
+import {
+  AcceptTermsDto,
+  DeleteAccountDto,
+  SetActiveOrganizationDto,
+  UpdateMeDto,
+} from './accounts.dto';
 import { AccountsService } from './accounts.service';
 
 /**
@@ -53,5 +73,44 @@ export class AccountsController {
   })
   listInvitations(@CurrentUser() user: AuthUser): Promise<InvitationView[]> {
     return this.accounts.listInvitations(user);
+  }
+
+  @Post('terms-acceptance')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Đồng ý điều khoản phiên bản hiện hành (RB-62, F36)',
+  })
+  acceptTerms(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: AcceptTermsDto,
+  ): Promise<MeResponse> {
+    return this.accounts.acceptTerms(user, dto);
+  }
+
+  @Get('deletion-check')
+  @ApiOperation({
+    summary: 'Có xoá được tài khoản không và lý do chặn (C-07, RB-65, F36)',
+  })
+  checkDeletion(@CurrentUser() user: AuthUser): Promise<AccountDeletionCheck> {
+    return this.accounts.checkDeletion(user);
+  }
+
+  @Delete()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary:
+      'Xoá tài khoản của tôi, xác nhận bằng email (C-07, RB-63 đến RB-65, F36)',
+  })
+  deleteMe(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: DeleteAccountDto,
+  ): Promise<void> {
+    return this.accounts.deleteMe(user, dto);
+  }
+
+  @Get('export')
+  @ApiOperation({ summary: 'Tải dữ liệu của tôi (C-07, RB-66, F36)' })
+  exportMyData(@CurrentUser() user: AuthUser): Promise<AccountExport> {
+    return this.accounts.exportMyData(user);
   }
 }

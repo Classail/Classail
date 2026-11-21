@@ -47,7 +47,7 @@ const TREE = [
       { title: 'Bản đọc trên Confluence', src: 'docs/confluence.md' },
     ],
   },
-  { title: 'BRD MVP v0.7 (hiện hành)', src: 'docs/brd/IAP_BRD_MVP_v0.7.md' },
+  { title: 'BRD v0.8 (hiện hành)', src: 'docs/brd/IAP_BRD_MVP_v0.8.md' },
   {
     title: 'Kiến trúc',
     src: 'docs/architecture/README.md',

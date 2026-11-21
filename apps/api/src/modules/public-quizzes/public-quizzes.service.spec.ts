@@ -1,8 +1,10 @@
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import type { Question } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { MAIL_SERVICE } from '../../infrastructure/mail/mail.service';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { PublicQuizzesPolicy } from './public-quizzes.policy';
 import { PublicQuizzesPrismaRepository } from './public-quizzes.prisma-repository';
@@ -62,6 +64,7 @@ const publicQuizListItem = (
   version: 1,
   revisionOfId: null,
   publishedAt: NOW,
+  publicHiddenAt: null,
   createdAt: NOW,
   updatedAt: NOW,
   _count: { questions: 2 },
@@ -82,6 +85,7 @@ const publicQuiz = (
   version: 1,
   revisionOfId: null,
   publishedAt: NOW,
+  publicHiddenAt: null,
   createdAt: NOW,
   updatedAt: NOW,
   questions: [],
@@ -93,6 +97,7 @@ async function setup() {
     listPublic: jest.fn(),
     findById: jest.fn(),
     incrementPlays: jest.fn(),
+    createReport: jest.fn(),
   };
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -100,6 +105,8 @@ async function setup() {
       PublicQuizzesPolicy,
       { provide: PUBLIC_QUIZZES_REPOSITORY, useValue: repo },
       { provide: ClockService, useValue: { now: () => NOW } },
+      { provide: ConfigService, useValue: { get: jest.fn() } },
+      { provide: MAIL_SERVICE, useValue: { send: jest.fn() } },
     ],
   }).compile();
   return { service: moduleRef.get(PublicQuizzesService), repo };
@@ -520,4 +527,13 @@ describe('PublicQuizzesService', () => {
       expect(executeRaw).toHaveBeenCalledTimes(1);
     });
   });
+});
+
+describe('PublicQuizzesService.report (F38, SCRUM-176)', () => {
+  it.todo('quiz không còn công khai hoặc đã bị ẩn trả QUIZ_NOT_PUBLIC (RB-68)');
+  it.todo('chủ quiz tự báo cáo trả QUIZ_REPORT_OWN (RB-67)');
+  it.todo('báo cáo lặp trả QUIZ_ALREADY_REPORTED');
+  it.todo('lưu lý do, ghi chú đã trim, thời điểm theo clock.now()');
+  it.todo('có SUPPORT_EMAIL thì gửi email không kèm email người báo cáo');
+  it.todo('gửi email lỗi vẫn trả reportedAt');
 });

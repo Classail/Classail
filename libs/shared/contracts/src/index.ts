@@ -14,3 +14,4 @@ export * from './lib/question-types';
 export * from './lib/paper-exams';
 export * from './lib/subjects';
 export * from './lib/gradebook';
+export * from './lib/operations';

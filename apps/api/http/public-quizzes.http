@@ -1,4 +1,4 @@
-# Quiz công khai và tự chơi (BR-GST-06, RB-45). Không cần đăng nhập.
+# Quiz công khai và tự chơi (BR-GST-06, RB-45). Không cần đăng nhập, trừ báo cáo vi phạm (cuối file).
 
 # Quiz mẫu công khai: Toán rời rạc (Lương Hải Yến)
 @quizId = 0c000000-0000-4000-8000-000000000006
@@ -20,3 +20,24 @@ Content-Type: application/json
 
 ### Ghi một lượt chơi khi người chơi làm hết câu (204)
 POST {{baseUrl}}/public-quizzes/{{quizId}}/plays
+
+### Báo cáo vi phạm cần đăng nhập (RB-67, F38): đăng nhập bằng request "login" ở cuối file trước
+# @name login
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "minh.tran@hcmus.edu.vn",
+  "password": "{{seedPassword}}"
+}
+
+### Báo cáo quiz công khai vi phạm; báo cáo lặp trả 409 QUIZ_ALREADY_REPORTED
+POST {{baseUrl}}/public-quizzes/{{quizId}}/reports
+Authorization: Bearer {{login.response.body.$.access_token}}
+Content-Type: application/json
+
+{
+  "reason": "INCORRECT",
+  "note": "Câu 2 có đáp án đúng chưa chính xác."
+}

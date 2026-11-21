@@ -93,6 +93,12 @@ export class SupabaseAdminService {
     if (error) throw new Error(`Supabase updateUserById: ${error.message}`);
   }
 
+  /** Xoá người dùng Auth khi xoá tài khoản (RB-63). Dòng accounts không có khoá ngoại tới auth.users nên không bị xoá theo. */
+  async deleteUser(userId: string): Promise<void> {
+    const { error } = await this.admin.deleteUser(userId);
+    if (error) throw new Error(`Supabase deleteUser: ${error.message}`);
+  }
+
   async isEmailConfirmed(userId: string): Promise<boolean> {
     const { data, error } = await this.admin.getUserById(userId);
     if (error) throw new Error(`Supabase getUserById: ${error.message}`);

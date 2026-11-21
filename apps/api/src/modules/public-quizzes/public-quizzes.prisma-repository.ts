@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotImplementedException } from '@nestjs/common';
+import type { QuizReportReason } from '@aquora/contracts';
 import { AppError } from '../../common/errors/app-error';
-import type { Prisma } from '../../generated/prisma/client';
+import type { Prisma, QuizReport } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   PublicQuizListFilter,
@@ -65,5 +66,17 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
     `;
     if (updatedRows === 0)
       throw new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.');
+  }
+
+  createReport(data: {
+    quizId: string;
+    reporterId: string;
+    reason: QuizReportReason;
+    note: string;
+    createdAt: Date;
+  }): Promise<QuizReport | null> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-176): quizReport.create quiz ${data.quizId} lý do ${data.reason}; bắt P2002 trả null`,
+    );
   }
 }

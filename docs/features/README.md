@@ -1,6 +1,6 @@
 # Danh mục tính năng
 
-Tính năng của MVP nhóm theo người dùng, truy ngược về mã yêu cầu trong [BRD v0.7](../brd/IAP_BRD_MVP_v0.7.md) mục 7. Cột trạng thái cập nhật khi tính năng được merge vào `main`; tiến độ chi tiết theo dõi trên Jira (dự án SCRUM).
+Tính năng của MVP nhóm theo người dùng, truy ngược về mã yêu cầu trong [BRD v0.8](../brd/IAP_BRD_MVP_v0.8.md) mục 7. Cột trạng thái cập nhật khi tính năng được merge vào `main`; tiến độ chi tiết theo dõi trên Jira (dự án SCRUM).
 
 Trạng thái: ⬜ chưa bắt đầu · 🟨 đang làm · ✅ đã xong
 

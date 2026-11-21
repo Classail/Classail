@@ -1,0 +1,73 @@
+// Vận hành bản phát hành (BRD v0.8 NFR-07, NFR-10, RB-69, RB-70; F37, F38).
+import type { Id, IsoDate } from './http';
+
+// ---------- Nhật ký thao tác quan trọng (RB-69, DR-19) ----------
+
+/** Hành động được ghi nhật ký. Thêm hành động thì thêm ở đây và cập nhật docs/operations/runbook.md mục 7. */
+export const AUDIT_ACTIONS = [
+  // Tổ chức
+  'org.invite',
+  'org.invite_resend',
+  'org.invite_accept',
+  'org.invite_decline',
+  'org.member_role_change',
+  'org.member_remove',
+  'account.activate',
+  // Quiz
+  'quiz.publish',
+  'quiz.visibility_change',
+  'quiz.delete',
+  'quiz.public_hide',
+  'quiz.public_unhide',
+  // Lớp
+  'class.create',
+  'class.code_reset',
+  'class.archive',
+  'class.learner_remove',
+  'class.roster_import',
+  // Bài giao, kiểm tra giấy
+  'assignment.create',
+  'assignment.close',
+  'paper_exam.publish',
+  // Live
+  'live.create',
+  'live.start',
+  'live.end',
+  'live.participant_kick',
+  // Tài khoản
+  'account.delete',
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+/** Một dòng nhật ký. Không có email, tên, đáp án hay token. Chỉ người trực đọc trên database, không có endpoint. */
+export interface AuditLogEntry {
+  actorId: Id | null;
+  action: AuditAction;
+  targetId: Id | null;
+  orgId: Id | null;
+  at: IsoDate;
+}
+
+// ---------- Giới hạn tần suất (RB-70, NFR-10) ----------
+
+export interface RateLimitRule {
+  /** Số lần tối đa trong một cửa sổ. */
+  limit: number;
+  windowSeconds: number;
+  /** Đếm theo IP (khách chưa đăng nhập) hay theo tài khoản. */
+  by: 'ip' | 'account';
+}
+
+/**
+ * Ngưỡng mặc định đề xuất ([Cần chốt] ở BRD v0.8 RB-70). Vượt ngưỡng: 429 RATE_LIMITED, header Retry-After (giây).
+ * Đổi ở đây là đổi cho cả web (thông báo) và API.
+ */
+export const RATE_LIMITS = {
+  joinRoom: { limit: 20, windowSeconds: 60, by: 'ip' },
+  importFile: { limit: 10, windowSeconds: 600, by: 'account' },
+  uploadPaperSheet: { limit: 120, windowSeconds: 60, by: 'account' },
+  resendEmail: { limit: 5, windowSeconds: 3600, by: 'account' },
+  reportQuiz: { limit: 10, windowSeconds: 3600, by: 'account' },
+  exportData: { limit: 3, windowSeconds: 3600, by: 'account' },
+} as const satisfies Record<string, RateLimitRule>;
+export type RateLimitKey = keyof typeof RATE_LIMITS;

@@ -1,14 +1,21 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type {
   Paginated,
   PracticeAnswerResponse,
   PublicQuizDetail,
   PublicQuizSummary,
+  QuizReportReceipt,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
+import type { Env } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import {
+  MAIL_SERVICE,
+  type MailService,
+} from '../../infrastructure/mail/mail.service';
 import {
   toPublicQuizDetail,
   toPublicQuizSummary,
@@ -16,6 +23,7 @@ import {
 import type {
   PracticeAnswerDto,
   PublicQuizQueryDto,
+  ReportQuizDto,
 } from './public-quizzes.dto';
 import { PublicQuizzesPolicy } from './public-quizzes.policy';
 import {
@@ -41,6 +49,8 @@ export class PublicQuizzesService {
     // `protected` thay cho `private`: mô-đun không đọc giờ trực tiếp, nhưng giữ chữ ký tiêm;
     // tsc (noUnusedLocals) báo lỗi thuộc tính private chưa đọc.
     protected readonly clock: ClockService,
+    protected readonly config: ConfigService<Env, true>,
+    @Inject(MAIL_SERVICE) protected readonly mail: MailService,
   ) {}
 
   /**
@@ -118,6 +128,29 @@ export class PublicQuizzesService {
     this.policy.assertCanPractice(user);
     const quiz = await this.findPlayable(quizId);
     await this.repo.incrementPlays(quiz.id);
+  }
+
+  /**
+   * POST /public-quizzes/{quizId}/reports — báo cáo quiz công khai vi phạm (P-02, RB-67; F38, SCRUM-176).
+   * Quy tắc:
+   * - Cần đăng nhập (controller không có @Public); tài khoản quản trị tổ chức cũng báo cáo được.
+   * - Quiz phải đang chơi được: findPlayable(quizId) (PUBLISHED, PUBLIC, chưa bị ẩn); không thì QUIZ_NOT_PUBLIC.
+   *   F38 thêm điều kiện public_hidden_at null vào policy.assertPlayable và repo.listPublic (RB-68).
+   * - Chủ quiz báo cáo quiz của mình thì QUIZ_REPORT_OWN (403).
+   * - repo.createReport({ quizId, reporterId: user.id, reason, note: dto.note ?? '', createdAt: clock.now() });
+   *   trả null thì QUIZ_ALREADY_REPORTED (409).
+   * - SUPPORT_EMAIL có giá trị thì gửi email qua MAIL_SERVICE: tên quiz, id quiz, lý do (QUIZ_REPORT_REASON_LABELS),
+   *   ghi chú, thời điểm; không kèm email người báo cáo. Gửi lỗi thì log, vẫn trả 201 (báo cáo đã lưu).
+   * - Trả { reportedAt }. Giới hạn tần suất RATE_LIMITS.reportQuiz (RB-70) do F37 gắn ở controller.
+   */
+  async report(
+    user: AuthUser,
+    quizId: string,
+    dto: ReportQuizDto,
+  ): Promise<QuizReportReceipt> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-176): ${user.id} báo cáo quiz ${quizId} lý do ${dto.reason}`,
+    );
   }
 
   /** Khung dựng sẵn: tìm quiz, không có thì QUIZ_NOT_PUBLIC, không công khai thì policy ném QUIZ_NOT_PUBLIC. */
