@@ -74,7 +74,7 @@ Tiêu chí của F22: bộ 40 ảnh thử chụp bằng điện thoại, nhiều
 - Giảng viên xem ảnh qua URL ký có hạn 10 phút (`PaperSheetDetail.imageUrl`); không lưu URL này.
 - Trước khi lưu, ảnh được xoay theo EXIF, thu nhỏ cạnh dài về 2000 điểm ảnh, nén JPEG và **bỏ toàn bộ metadata** (EXIF, vị trí GPS của điện thoại).
 - Tạo bucket trên từng dự án Supabase (dev, staging, release): **Storage → New bucket**, tên `paper-sheets`, **tắt Public bucket**, giới hạn kích thước tệp 5 MB, MIME `image/jpeg`. Chưa có bucket thì endpoint quét trả `503 FILE_STORAGE_UNAVAILABLE`.
-- Thời hạn giữ ảnh: [Cần chốt] ở BRD v0.7 (đề xuất xoá ảnh 30 ngày sau khi công bố, giữ kết quả).
+- Thời hạn giữ ảnh: xoá ảnh 30 ngày sau khi công bố, giữ kết quả (đã chốt ở BRD v0.9 RB-53). Ảnh phiếu trắc nghiệm không gửi ra bên ngoài; chỉ vùng câu trả lời của phiếu tự luận được gửi tới nhà cung cấp AI theo RB-80 (F29).
 
 ## 6. Bảng dữ liệu
 

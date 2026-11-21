@@ -97,15 +97,16 @@ const DOC_DIRS = [
 
 // Ghi đè tiêu đề/thứ tự cho file không có H1 phù hợp.
 const OVERRIDES = {
-  'docs/brd/IAP_BRD_MVP_v0.8.md': {
-    title: 'BRD v0.8 (hiện hành)',
+  'docs/brd/IAP_BRD_MVP_v0.9.md': {
+    title: 'BRD v0.9 (hiện hành)',
     order: 1,
   },
-  'docs/brd/IAP_BRD_MVP_v0.7.md': { title: 'BRD MVP v0.7 (lưu trữ)', order: 2 },
-  'docs/brd/IAP_BRD_MVP_v0.6.md': { title: 'BRD MVP v0.6 (lưu trữ)', order: 3 },
-  'docs/brd/IAP_BRD_MVP_v0.5.md': { title: 'BRD MVP v0.5 (lưu trữ)', order: 4 },
-  'docs/brd/IAP_BRD_MVP_v0.4.md': { title: 'BRD MVP v0.4 (lưu trữ)', order: 5 },
-  'docs/brd/IAP_BRD_MVP_v0.3.md': { title: 'BRD MVP v0.3 (lưu trữ)', order: 6 },
+  'docs/brd/IAP_BRD_MVP_v0.8.md': { title: 'BRD v0.8 (lưu trữ)', order: 2 },
+  'docs/brd/IAP_BRD_MVP_v0.7.md': { title: 'BRD MVP v0.7 (lưu trữ)', order: 3 },
+  'docs/brd/IAP_BRD_MVP_v0.6.md': { title: 'BRD MVP v0.6 (lưu trữ)', order: 4 },
+  'docs/brd/IAP_BRD_MVP_v0.5.md': { title: 'BRD MVP v0.5 (lưu trữ)', order: 5 },
+  'docs/brd/IAP_BRD_MVP_v0.4.md': { title: 'BRD MVP v0.4 (lưu trữ)', order: 6 },
+  'docs/brd/IAP_BRD_MVP_v0.3.md': { title: 'BRD MVP v0.3 (lưu trữ)', order: 7 },
 };
 
 const toPosix = (p) => p.split('\\').join('/');
