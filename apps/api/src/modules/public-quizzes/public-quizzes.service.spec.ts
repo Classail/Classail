@@ -111,9 +111,6 @@ function setupRepo() {
   const executeRaw = jest.fn();
   const db = {
     quiz: { findMany, count, findUnique },
-    $transaction: jest.fn((operations: Promise<unknown>[]) =>
-      Promise.all(operations),
-    ),
     $executeRaw: executeRaw,
   };
   const repo = new PublicQuizzesPrismaRepository({

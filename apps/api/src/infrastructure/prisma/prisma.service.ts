@@ -18,7 +18,15 @@ export class PrismaService implements OnModuleDestroy {
   constructor(config: ConfigService<Env, true>) {
     const url = config.get('DATABASE_URL', { infer: true });
     this.client = url
-      ? new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) })
+      ? new PrismaClient({
+          adapter: new PrismaPg({
+            connectionString: url,
+            // Mặc định pg đóng kết nối rảnh sau 10 giây; lần gọi kế tiếp phải bắt tay TCP, TLS và
+            // đăng nhập lại, mất vài lượt đi về database. Giữ kết nối rảnh 5 phút cho đỡ mở lại.
+            idleTimeoutMillis: 5 * 60_000,
+            keepAlive: true,
+          }),
+        })
       : null;
     if (!url)
       this.logger.warn(

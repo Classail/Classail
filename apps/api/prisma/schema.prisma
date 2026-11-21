@@ -7,7 +7,9 @@ generator client {
   output          = "../src/generated/prisma"
   moduleFormat    = "cjs"
   // partialIndexes: unique có điều kiện, dùng cho PIN của phiên chưa kết thúc (RB-06).
-  previewFeatures = ["partialIndexes"]
+  // relationJoins: include lấy bảng liên quan trong cùng một câu SQL (JOIN) thay vì mỗi bảng một câu.
+  // Mỗi câu SQL là một lượt đi về database; database dev ở Ireland, mỗi lượt khoảng 200 ms.
+  previewFeatures = ["partialIndexes", "relationJoins"]
 }
 
 datasource db {

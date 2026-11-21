@@ -90,7 +90,8 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         ? { title: { contains: filter.q, mode: 'insensitive' as const } }
         : {}),
     };
-    const [items, total] = await this.prisma.db.$transaction([
+    // Chạy song song, không bọc giao dịch: BEGIN và COMMIT tốn thêm hai lượt đi về database.
+    const [items, total] = await Promise.all([
       this.prisma.db.assignment.findMany({
         where,
         orderBy: filter.orderBy,
