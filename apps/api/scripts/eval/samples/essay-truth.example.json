@@ -1,0 +1,37 @@
+{
+  "examId": "0f000000-0000-4000-8000-000000000031",
+  "questions": [
+    {
+      "text": "Trình bày cách xử lý đụng độ bằng dò tuyến tính trong bảng băm.",
+      "maxPoints": 3,
+      "sampleAnswer": "Khi ô đã có khoá, xét lần lượt ô kế tiếp (i+1, i+2, …) theo vòng tròn cho tới khi gặp ô trống. Ví dụ bảng 10 ô, khoá 12 và 22 cùng băm vào ô 2 thì 22 nằm ở ô 3.",
+      "rubric": [
+        {
+          "description": "Nêu đúng ý tưởng xét ô kế tiếp tới khi gặp ô trống",
+          "points": 2
+        },
+        { "description": "Có ví dụ minh hoạ đúng", "points": 1 }
+      ],
+      "answerLines": 8
+    }
+  ],
+  "pages": [
+    {
+      "image": "tu-luan/w01-trang1-iphone13.jpg",
+      "studentId": "22120001",
+      "page": 1,
+      "writer": "W01",
+      "phone": "iPhone 13",
+      "light": "đèn phòng",
+      "answers": {
+        "0": {
+          "transcript": "Khi đụng độ thì xét ô tiếp theo i+1, i+2 cho tới khi gặp ô trống. VD khoá 12 và 22 vào ô 2 thì 22 ở ô 3.",
+          "scores": [
+            { "criterion": 0, "points": 2 },
+            { "criterion": 1, "points": 1 }
+          ]
+        }
+      }
+    }
+  ]
+}
