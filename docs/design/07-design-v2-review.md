@@ -47,10 +47,10 @@ Kịch bản cho buổi review canvas Design v2 và chốt `DESIGN.md` từ bả
 
 Đã biết trước buổi họp:
 
-| Artboard hoặc tệp | Vấn đề                                                                                            | Đề xuất                                                                                | Xử lý                                          | Issue     |
-| ----------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- | --------- |
-| Nhiều artboard    | Dữ liệu mẫu trên canvas dùng mã môn INT2210, không phải HCMUS. Code đã đổi sang CSC10004 · Nhóm 2 | Đổi copy trên canvas sang CSC10004 · Nhóm 2 cho khớp seed và quy tắc dữ liệu mẫu HCMUS | Issue                                          | SCRUM-101 |
-| T-02              | Ô nhập đáp án một dòng, đáp án dài bị cắt (cuộn khi sửa)                                          | Chấp nhận cho MVP, hoặc đổi sang ô nhiều dòng                                          | Không sửa: chấp nhận cho MVP (`DESIGN.md` §11) |           |
+| Artboard hoặc tệp | Vấn đề                                                                                            | Đề xuất                                                                                | Xử lý                                                                                  | Issue     |
+| ----------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------- |
+| Nhiều artboard    | Dữ liệu mẫu trên canvas dùng mã môn INT2210, không phải HCMUS. Code đã đổi sang CSC10004 · Nhóm 2 | Đổi copy trên canvas sang CSC10004 · Nhóm 2 cho khớp seed và quy tắc dữ liệu mẫu HCMUS | Đã sửa trên canvas ngày 21/11/2026 (bản 50): mã môn, email `@hcmus.edu.vn`, tên trường | SCRUM-101 |
+| T-02              | Ô nhập đáp án một dòng, đáp án dài bị cắt (cuộn khi sửa)                                          | Chấp nhận cho MVP, hoặc đổi sang ô nhiều dòng                                          | Không sửa: chấp nhận cho MVP (`DESIGN.md` §11)                                         |           |
 
 Comment của nhóm (người tổng hợp điền):
 

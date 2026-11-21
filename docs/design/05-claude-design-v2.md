@@ -83,7 +83,6 @@ Ngoài bảng trên:
 
 - Đã review và chốt ngày 10/11/2026 (`07-design-v2-review.md`): canvas không có comment; `DESIGN.md` lên v1.0. Comment mới thì ghi ngay trên artboard, xử lý theo quy trình ở `README.md`.
 - Không làm bản tablet 768 (đã chốt, NFR-05 chỉ yêu cầu desktop từ 1024px cho giáo viên); từ 1100px trở xuống, thanh bên thu còn 208px, bảng thu lề ô và cuộn ngang trong thẻ thay vì cắt cột; đã kiểm tra mọi artboard co giãn ở 1024px. Ô nhập đáp án của T-02 vẫn cắt chữ ở đáp án dài (ô một dòng, cuộn khi sửa); chủ sản phẩm chấp nhận cho MVP ngày 10/11/2026.
-- Dữ liệu mẫu giả định (INT2210 · Nhóm 2, Cây AVL, PIN 482 913) chưa khớp seed HCMUS (CSC10004 · Nhóm 2): đổi copy trên canvas ở SCRUM-101.
 - Giá và thanh toán Enterprise dùng dữ liệu mẫu (chủ dự án chốt 04/11/2026): thẻ gói ở A-01 ghi 2.400.000 đ / năm, tối đa 200 thành viên kèm chú thích là dữ liệu mẫu; chưa có bước thanh toán, tạo tổ chức xong là dùng ngay. BRD chưa có mô hình doanh thu nên khi chốt giá thì đổi copy.
 - Sửa design trên canvas này rồi cập nhật `DESIGN.md`.
 - Q10 đến Q13 đã đóng ở BRD v0.5: phong cách chibi và nhân vật tự vẽ được phép (CON-04); nhân vật chỉ trong phiên live; giáo viên ẩn được nhân vật trên màn chiếu; tự động chuyển câu áp dụng cho live mở và live lớp; giáo viên tự loại người tham gia.
@@ -92,13 +91,13 @@ Ngoài bảng trên:
 
 Ngày 06/11/2026 đã dựng frontend `apps/web` từ canvas này (Next.js, React, Tailwind, Lucide; dữ liệu mẫu, chưa có API). Quan hệ giữa canvas và code:
 
-| Canvas                                                                                | Code                                                                                                                                                                  |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Token trong `<helmet>` và class `.btn`…                                               | `apps/web/src/styles/tokens.css`, `chibi.css` (cùng tên biến và class)                                                                                                |
-| Shell (Teacher, Learner, Host, Guest)                                                 | `apps/web/src/shells` (một khung responsive thay cho cặp artboard mobile 360 và desktop 1280)                                                                         |
-| Thành phần (nút, ô nhập, nhãn, lựa chọn)                                              | `apps/web/src/ui`; nhân vật SVG ở `ui/Character.tsx` (xuất từ `LobbyJoin.tsx`)                                                                                        |
-| Màn hình và trạng thái                                                                | `apps/web/src/screens/<nhóm>` (route ở `src/app`): common (C, N, E), teacher (T-01 đến T-04, T-08 đến T-12), live (T-05 đến T-07, G, S-10), learner (S), admin (A, I) |
-| Trạng thái rỗng, tải, lỗi, mất kết nối                                                | `useMockQuery` và bảng Demo trong app (ép trạng thái để xem từng artboard tương ứng)                                                                                  |
-| Dữ liệu mẫu giả định (canvas: INT2210; code đã đổi sang HCMUS, CSC10004; PIN 482 913) | `apps/web/src/mock/seed.ts`                                                                                                                                           |
+| Canvas                                                                                                             | Code                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Token trong `<helmet>` và class `.btn`…                                                                            | `apps/web/src/styles/tokens.css`, `chibi.css` (cùng tên biến và class)                                                                                                |
+| Shell (Teacher, Learner, Host, Guest)                                                                              | `apps/web/src/shells` (một khung responsive thay cho cặp artboard mobile 360 và desktop 1280)                                                                         |
+| Thành phần (nút, ô nhập, nhãn, lựa chọn)                                                                           | `apps/web/src/ui`; nhân vật SVG ở `ui/Character.tsx` (xuất từ `LobbyJoin.tsx`)                                                                                        |
+| Màn hình và trạng thái                                                                                             | `apps/web/src/screens/<nhóm>` (route ở `src/app`): common (C, N, E), teacher (T-01 đến T-04, T-08 đến T-12), live (T-05 đến T-07, G, S-10), learner (S), admin (A, I) |
+| Trạng thái rỗng, tải, lỗi, mất kết nối                                                                             | `useMockQuery` và bảng Demo trong app (ép trạng thái để xem từng artboard tương ứng)                                                                                  |
+| Dữ liệu mẫu HCMUS (CSC10004 · Nhóm 2, email `@hcmus.edu.vn`, PIN 482 913), canvas và code giống nhau từ 21/11/2026 | `apps/web/src/mock/seed.ts`                                                                                                                                           |
 
 Khi canvas và code lệch nhau thì `DESIGN.md` thắng; sửa theo thứ tự canvas, `DESIGN.md`, code.
