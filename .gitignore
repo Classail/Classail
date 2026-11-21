@@ -68,3 +68,18 @@ out
 apps/docs/src/content/docs/*
 !apps/docs/src/content/docs/index.mdx
 apps/docs/.astro
+
+# Expo
+node_modules/
+.expo/
+.yarn/
+dist/
+npm-debug.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+web-build/
+cache/

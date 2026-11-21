@@ -11,6 +11,7 @@ Mỗi quyết định kỹ thuật có đánh đổi quan trọng được ghi m
 | [0003](0003-realtime-live.md)          | Realtime cho live: Socket.IO chỉ báo hiệu, dữ liệu lấy qua REST    | Đã chốt    |
 | [0004](0004-docs-site-github-pages.md) | Site tài liệu Astro Starlight trên GitHub Pages                    | Đã chốt    |
 | [0005](0005-nhan-dang-phieu-o-api.md)  | Nhận dạng phiếu tô ở API bằng sharp và thuật toán TypeScript       | Đề xuất    |
+| [0006](0006-app-giang-vien-expo.md)    | App giảng viên bằng Expo (React Native) trong monorepo Nx          | Đề xuất    |
 
 ## Mẫu
 

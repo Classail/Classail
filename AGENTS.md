@@ -38,8 +38,9 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 - Monorepo Nx, pnpm 10, Node 24:
   - `apps/web`: Next.js App Router, chỉ là lớp giao diện, gọi API NestJS qua `apps/web/src/lib/api.ts`, đăng nhập Supabase Auth. Thiết kế theo `DESIGN.md`.
   - `apps/api`: NestJS, REST tiền tố `/api/v1`, Swagger ở `/api/docs`. Hướng dẫn: `apps/api/README.md`.
+  - `apps/mobile`: app giảng viên Expo (React Native), chấm bài kiểm tra giấy; gọi API như web, đăng nhập Supabase Auth. Hướng dẫn: `docs/mobile.md`, ADR-0006.
   - `libs/shared/contracts` (`@aquora/contracts`): kiểu request/response, hằng số, mã lỗi dùng chung cho web và api.
-- Kiến trúc đã chốt: `docs/adr/0001-stack-do-an.md`, `0002-kien-truc-backend.md`, `0003-realtime-live.md`. Database là Supabase Postgres qua Prisma 7; realtime dùng Socket.IO trong NestJS, chỉ báo hiệu, dữ liệu lấy qua REST.
+- Kiến trúc đã chốt: `docs/adr/0001-stack-do-an.md`, `0002-kien-truc-backend.md`, `0003-realtime-live.md`; app di động: `0006-app-giang-vien-expo.md`. Database là Supabase Postgres qua Prisma 7; realtime dùng Socket.IO trong NestJS, chỉ báo hiệu, dữ liệu lấy qua REST.
 
 ## Quy tắc bắt buộc
 
@@ -62,7 +63,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 
 ## Lệnh thường dùng
 
-- Chạy: `pnpm nx dev @aquora/web` (cổng 3000), `pnpm nx serve api` (cổng 3333). Docker: `docs/docker.md`.
+- Chạy: `pnpm nx dev @aquora/web` (cổng 3000), `pnpm nx serve api` (cổng 3333), `pnpm nx start @aquora/mobile` (app Expo). Docker: `docs/docker.md`.
 - Trước khi đẩy code: `pnpm nx affected -t lint test typecheck build`, `pnpm nx format:check`, `pnpm nx run api:check-structure`.
 - Database: `pnpm nx run api:db-migrate`, `api:db-seed`, `api:db-studio`; cấu hình `apps/api/.env` theo `docs/backend/supabase.md`.
 - Gọi thử API: REST Client với các tệp trong `apps/api/http/` (`apps/api/README.md`).

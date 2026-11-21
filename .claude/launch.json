@@ -13,6 +13,31 @@
       "runtimeArgs": ["nx", "serve", "api"],
       "port": 3333,
       "url": "http://localhost:3333"
+    },
+    {
+      "name": "mobile-web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "apps/mobile",
+        "exec",
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8081"
+      ],
+      "port": 8081
+    },
+    {
+      "name": "api-mobile",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["nx", "serve", "api"],
+      "port": 3333,
+      "url": "http://localhost:3333",
+      "env": {
+        "WEB_ORIGIN": "http://localhost:3000,http://localhost:8081"
+      }
     }
   ]
 }
