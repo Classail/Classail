@@ -8,7 +8,7 @@ import { DefaultPaperExamPdfRenderer, PAPER_EXAM_PDF } from './paper-exams.pdf';
 import { PaperExamsPolicy } from './paper-exams.policy';
 import { PaperExamsPrismaRepository } from './paper-exams.prisma-repository';
 import {
-  OpenCvSheetRecognizer,
+  SharpSheetRecognizer,
   SHEET_RECOGNIZER,
 } from './paper-exams.recognizer';
 import { PAPER_EXAMS_REPOSITORY } from './paper-exams.repository';
@@ -24,7 +24,7 @@ import { PaperSheetsService } from './paper-sheets.service';
     // Repository và adapter nhận qua token; đổi cài đặt (thư viện PDF, nhận dạng, nơi lưu ảnh) chỉ sửa ở đây.
     { provide: PAPER_EXAMS_REPOSITORY, useClass: PaperExamsPrismaRepository },
     { provide: PAPER_EXAM_PDF, useClass: DefaultPaperExamPdfRenderer },
-    { provide: SHEET_RECOGNIZER, useClass: OpenCvSheetRecognizer },
+    { provide: SHEET_RECOGNIZER, useClass: SharpSheetRecognizer },
     {
       provide: PAPER_SHEET_IMAGE_STORE,
       useClass: SupabasePaperSheetImageStore,

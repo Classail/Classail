@@ -170,8 +170,11 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.4",
     "jose": "^6.2.15",
+    "jsqr": "1.4.0",
+    "pdf-lib": "1.17.1",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.0",
+    "sharp": "0.35.5",
     "socket.io": "^4.8.4",
     "tslib": "^2.3.0"
   },

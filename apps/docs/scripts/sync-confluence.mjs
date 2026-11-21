@@ -56,6 +56,7 @@ const TREE = [
       { src: 'docs/adr/0002-kien-truc-backend.md' },
       { src: 'docs/adr/0003-realtime-live.md' },
       { src: 'docs/adr/0004-docs-site-github-pages.md' },
+      { src: 'docs/adr/0005-nhan-dang-phieu-o-api.md' },
     ],
   },
   {
