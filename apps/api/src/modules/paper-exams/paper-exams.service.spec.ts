@@ -1,4 +1,6 @@
 import { Test } from '@nestjs/testing';
+import { paperSheetQrPayload, type PaperRecognition } from '@aquora/contracts';
+import type { UploadedSheetFile } from './paper-exams.dto';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PAPER_SHEET_IMAGE_STORE } from './paper-exams.image-store';
@@ -84,6 +86,14 @@ async function setup() {
     updateSheetResults: jest.fn(),
     deleteSheet: jest.fn(),
   } satisfies Record<keyof PaperExamsRepository, jest.Mock>;
+  const recognizer = { recognize: jest.fn() };
+  const images = {
+    put: jest.fn().mockResolvedValue(`exam/anh.jpg`),
+    signedUrl: jest
+      .fn()
+      .mockResolvedValue({ url: 'https://kho-anh/ky', expiresAt: NOW }),
+    remove: jest.fn().mockResolvedValue(undefined),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       PaperExamsService,
@@ -91,8 +101,8 @@ async function setup() {
       PaperExamsPolicy,
       { provide: PAPER_EXAMS_REPOSITORY, useValue: repo },
       { provide: PAPER_EXAM_PDF, useValue: {} },
-      { provide: SHEET_RECOGNIZER, useValue: {} },
-      { provide: PAPER_SHEET_IMAGE_STORE, useValue: {} },
+      { provide: SHEET_RECOGNIZER, useValue: recognizer },
+      { provide: PAPER_SHEET_IMAGE_STORE, useValue: images },
       { provide: ClockService, useValue: { now: () => NOW } },
     ],
   }).compile();
@@ -100,6 +110,8 @@ async function setup() {
     exams: moduleRef.get(PaperExamsService),
     sheets: moduleRef.get(PaperSheetsService),
     repo,
+    recognizer,
+    images,
   };
 }
 
@@ -193,29 +205,103 @@ describe('PaperExamsService', () => {
 });
 
 describe('PaperSheetsService', () => {
+  const VERSION_ID = '66666666-6666-4666-8666-666666666666';
+  const OTHER_EXAM = '88888888-8888-4888-8888-888888888888';
+  /** Bài 3 câu: một đáp án (đúng C), nhiều đáp án (đúng A, D), Đúng/Sai (đúng Sai); mã 101 giữ thứ tự gốc. */
+  const scanningExam = (patch: Partial<PaperExamWithVersions> = {}) =>
+    exam({
+      status: 'SCANNING',
+      questions: [
+        { text: 'Câu 1', options: ['A', 'B', 'C', 'D'], correctIndex: 2 },
+        {
+          type: 'MULTIPLE_CHOICE',
+          text: 'Câu 2',
+          options: ['A', 'B', 'C', 'D'],
+          correctIndexes: [0, 3],
+        },
+        { type: 'TRUE_FALSE', text: 'Câu 3', correct: false },
+      ],
+      versions: [
+        {
+          id: VERSION_ID,
+          examId: exam().id,
+          code: '101',
+          questionOrder: [0, 1, 2],
+          optionOrders: [
+            [0, 1, 2, 3],
+            [0, 1, 2, 3],
+            [0, 1],
+          ],
+        },
+      ],
+      ...patch,
+    });
+  const recognition = (
+    patch: Partial<PaperRecognition> = {},
+  ): PaperRecognition => ({
+    spec: 1,
+    studentId: '20120001',
+    versionCode: '101',
+    qrPayload: null,
+    marks: [[2], [0, 3], [1]],
+    fill: [
+      [0, 0, 0.9, 0, 0],
+      [0.9, 0, 0, 0.9, 0],
+      [0, 0.9, 0, 0, 0],
+    ],
+    confidence: 0.9,
+    issues: [],
+    ...patch,
+  });
+  const jpeg: UploadedSheetFile = {
+    buffer: Buffer.from('anh'),
+    mimetype: 'image/jpeg',
+    size: 1000,
+    originalname: 'phieu.jpg',
+  };
+  const sheetRow = (
+    patch: Partial<PaperSheetWithExam> = {},
+  ): PaperSheetWithExam => ({
+    id: '77777777-7777-4777-8777-777777777777',
+    examId: exam().id,
+    versionId: VERSION_ID,
+    studentId: '20120001',
+    accountId: null,
+    source: 'CAMERA',
+    imagePath: `${exam().id}/a.jpg`,
+    status: 'NEEDS_REVIEW',
+    recognition: recognition() as never,
+    marks: [[2], [0, 3], [1]],
+    result: null,
+    issues: ['NOT_IN_ROSTER'],
+    scannedAt: NOW,
+    reviewedAt: null,
+    reviewedBy: null,
+    exam: scanningExam(),
+    account: null,
+    ...patch,
+  });
+
+  async function scanning(patch: Partial<PaperExamWithVersions> = {}) {
+    const ctx = await setup();
+    const e = scanningExam(patch);
+    ctx.repo.findExamById.mockResolvedValue(e);
+    ctx.repo.listRoster.mockResolvedValue([
+      { accountId: 'sv-1', name: 'Trần Minh', studentId: '20120001' },
+    ]);
+    ctx.repo.findSheetsByStudentId.mockResolvedValue([]);
+    ctx.repo.createSheet.mockImplementation(async (data) =>
+      sheetRow({ ...data, exam: e } as never),
+    );
+    ctx.repo.updateSheet.mockImplementation(async (_id, data) =>
+      sheetRow({ ...data, exam: e } as never),
+    );
+    return { ...ctx, e };
+  }
+
   it('list chỉ cho chủ bài, mới quét trước (mẫu đã làm)', async () => {
-    const { sheets, repo } = await setup();
-    repo.findExamById.mockResolvedValue(exam({ status: 'SCANNING' }));
-    const sheet = {
-      id: '77777777-7777-4777-8777-777777777777',
-      examId: exam().id,
-      versionId: exam().versions[0].id,
-      studentId: '20120001',
-      accountId: null,
-      source: 'CAMERA',
-      imagePath: `${exam().id}/a.jpg`,
-      status: 'NEEDS_REVIEW',
-      recognition: {},
-      marks: [[0]],
-      result: null,
-      issues: ['NOT_IN_ROSTER'],
-      scannedAt: NOW,
-      reviewedAt: null,
-      reviewedBy: null,
-      exam: exam({ status: 'SCANNING' }),
-      account: null,
-    } satisfies PaperSheetWithExam;
-    repo.listSheets.mockResolvedValue({ items: [sheet], total: 1 });
+    const { sheets, repo } = await scanning();
+    repo.listSheets.mockResolvedValue({ items: [sheetRow()], total: 1 });
     const page = await sheets.list(HA, exam().id, { status: 'NEEDS_REVIEW' });
     expect(repo.listSheets).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -232,21 +318,230 @@ describe('PaperSheetsService', () => {
     });
   });
 
-  describe('upload (F22)', () => {
-    it.todo(
-      'bài DRAFT thì PAPER_EXAM_NOT_LOCKED; PUBLISHED thì PAPER_EXAM_PUBLISHED',
-    );
-    it.todo('ảnh sai định dạng hoặc quá 10 MB thì PAPER_SHEET_IMAGE_INVALID');
-    it.todo('không thấy mốc góc thì PAPER_SHEET_UNREADABLE, không lưu ảnh');
-    it.todo(
-      'MSSV không có trong lớp thì NOT_IN_ROSTER; trùng phiếu khác thì DUPLICATE_STUDENT',
-    );
-    it.todo('câu một đáp án tô hai ô thì MULTIPLE_MARKS và chấm sai câu đó');
-    it.todo('không có issue thì CONFIRMED và có kết quả theo mã đề');
+  describe('upload', () => {
+    it('bài chưa chốt đề thì PAPER_EXAM_NOT_LOCKED; đã công bố thì PAPER_EXAM_PUBLISHED', async () => {
+      const { sheets, repo } = await setup();
+      repo.findExamById.mockResolvedValueOnce(exam({ status: 'DRAFT' }));
+      await expect(
+        sheets.upload(HA, exam().id, jpeg, { source: 'CAMERA' }),
+      ).rejects.toMatchObject({
+        code: 'PAPER_EXAM_NOT_LOCKED',
+      });
+      repo.findExamById.mockResolvedValueOnce(exam({ status: 'PUBLISHED' }));
+      await expect(
+        sheets.upload(HA, exam().id, jpeg, { source: 'CAMERA' }),
+      ).rejects.toMatchObject({
+        code: 'PAPER_EXAM_PUBLISHED',
+      });
+    });
+
+    it('ảnh không phải JPEG, PNG hoặc quá 10 MB thì PAPER_SHEET_IMAGE_INVALID, không nhận dạng', async () => {
+      const { sheets, recognizer } = await scanning();
+      for (const file of [
+        undefined,
+        { ...jpeg, mimetype: 'image/gif' },
+        { ...jpeg, size: 11 * 1024 * 1024 },
+      ])
+        await expect(
+          sheets.upload(HA, exam().id, file, { source: 'UPLOAD' }),
+        ).rejects.toMatchObject({
+          code: 'PAPER_SHEET_IMAGE_INVALID',
+        });
+      expect(recognizer.recognize).not.toHaveBeenCalled();
+    });
+
+    it('phiếu rõ, MSSV trong lớp: CONFIRMED, chấm theo mã đề, lưu ảnh', async () => {
+      const { sheets, repo, recognizer, images } = await scanning();
+      recognizer.recognize.mockResolvedValue(recognition());
+      const view = await sheets.upload(HA, exam().id, jpeg, {
+        source: 'CAMERA',
+      });
+      expect(recognizer.recognize).toHaveBeenCalledWith(jpeg.buffer, 'Q20', 3);
+      expect(images.put).toHaveBeenCalledWith(exam().id, jpeg.buffer);
+      expect(repo.createSheet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'CONFIRMED',
+          accountId: 'sv-1',
+          versionId: VERSION_ID,
+          issues: [],
+          scannedAt: NOW,
+        }),
+      );
+      expect(view.result).toMatchObject({ correctCount: 3, grade10: 10 });
+    });
+
+    it('MSSV ngoài lớp và trùng phiếu khác: NEEDS_REVIEW kèm NOT_IN_ROSTER, DUPLICATE_STUDENT (RB-49)', async () => {
+      const { sheets, repo, recognizer } = await scanning();
+      recognizer.recognize.mockResolvedValue(
+        recognition({ studentId: '20129999' }),
+      );
+      repo.findSheetsByStudentId.mockResolvedValue([sheetRow()]);
+      const view = await sheets.upload(HA, exam().id, jpeg, {
+        source: 'CAMERA',
+      });
+      expect(view.status).toBe('NEEDS_REVIEW');
+      expect(view.issues).toEqual(
+        expect.arrayContaining(['NOT_IN_ROSTER', 'DUPLICATE_STUDENT']),
+      );
+    });
+
+    it('câu một đáp án tô hai ô: MULTIPLE_MARKS, chấm sai; ô thừa ngoài 2 ô của Đúng/Sai bị bỏ (RB-50)', async () => {
+      const { sheets, recognizer } = await scanning();
+      recognizer.recognize.mockResolvedValue(
+        recognition({
+          marks: [
+            [1, 2],
+            [0, 3],
+            [1, 3],
+          ],
+        }),
+      );
+      const view = await sheets.upload(HA, exam().id, jpeg, {
+        source: 'CAMERA',
+      });
+      expect(view.issues).toContain('MULTIPLE_MARKS');
+      expect(view.result).toMatchObject({ correctCount: 2, wrongCount: 1 });
+    });
+
+    it('ô mờ trong các ô có nghĩa: LOW_CONFIDENCE', async () => {
+      const { sheets, recognizer } = await scanning();
+      recognizer.recognize.mockResolvedValue(
+        recognition({
+          fill: [
+            [0, 0.3, 0.9, 0, 0],
+            [0.9, 0, 0, 0.9, 0],
+            [0, 0.9, 0, 0, 0.35],
+          ],
+        }),
+      );
+      const view = await sheets.upload(HA, exam().id, jpeg, {
+        source: 'CAMERA',
+      });
+      expect(view.issues).toEqual(['LOW_CONFIDENCE']);
+    });
+
+    it('bài một mã đề, vùng mã đề trống: dùng mã duy nhất; QR in sẵn MSSV bù cho vùng MSSV không đọc được', async () => {
+      const { sheets, recognizer } = await scanning();
+      recognizer.recognize.mockResolvedValue(
+        recognition({
+          studentId: null,
+          versionCode: null,
+          issues: ['STUDENT_ID_UNREADABLE', 'VERSION_UNREADABLE'],
+          qrPayload: paperSheetQrPayload(exam().id, '20120001'),
+        }),
+      );
+      const view = await sheets.upload(HA, exam().id, jpeg, {
+        source: 'CAMERA',
+      });
+      expect(view).toMatchObject({
+        status: 'CONFIRMED',
+        studentId: '20120001',
+        versionCode: '101',
+      });
+    });
+
+    it('QR của bài khác: WRONG_EXAM', async () => {
+      const { sheets, recognizer } = await scanning();
+      recognizer.recognize.mockResolvedValue(
+        recognition({ qrPayload: paperSheetQrPayload(OTHER_EXAM) }),
+      );
+      const view = await sheets.upload(HA, exam().id, jpeg, {
+        source: 'CAMERA',
+      });
+      expect(view.issues).toContain('WRONG_EXAM');
+    });
+
+    it('mã đề không thuộc bài: VERSION_UNREADABLE, chưa chấm', async () => {
+      const { sheets, recognizer } = await scanning();
+      recognizer.recognize.mockResolvedValue(
+        recognition({ versionCode: '109' }),
+      );
+      const view = await sheets.upload(HA, exam().id, jpeg, {
+        source: 'CAMERA',
+      });
+      expect(view.issues).toContain('VERSION_UNREADABLE');
+      expect(view.result).toBeNull();
+    });
   });
 
-  describe('update (F22)', () => {
-    it.todo('sửa MSSV, mã đề, ô tô thì tính lại issues và chấm lại');
-    it.todo('REJECTED không tính điểm; ghi reviewedAt, reviewedBy');
+  describe('update', () => {
+    it('xác nhận khi chưa có mã đề thì VALIDATION_FAILED', async () => {
+      const { sheets, repo } = await scanning({ versions: [] });
+      repo.findSheetById.mockResolvedValue(
+        sheetRow({ versionId: null, exam: scanningExam({ versions: [] }) }),
+      );
+      await expect(
+        sheets.update(HA, sheetRow().id, { status: 'CONFIRMED' }),
+      ).rejects.toMatchObject({
+        code: 'VALIDATION_FAILED',
+      });
+    });
+
+    it('sửa MSSV và ô tô rồi xác nhận: chấm lại, bỏ ô mờ, ghi người xem (RB-50)', async () => {
+      const { sheets, repo } = await scanning();
+      repo.findSheetById.mockResolvedValue(
+        sheetRow({
+          studentId: null,
+          issues: ['STUDENT_ID_UNREADABLE', 'LOW_CONFIDENCE'],
+        }),
+      );
+      await sheets.update(HA, sheetRow().id, {
+        studentId: '20120001',
+        marks: [[2], [0], [1]],
+        status: 'CONFIRMED',
+      });
+      expect(repo.updateSheet).toHaveBeenCalledWith(
+        sheetRow().id,
+        expect.objectContaining({
+          studentId: '20120001',
+          accountId: 'sv-1',
+          status: 'CONFIRMED',
+          issues: [],
+          reviewedAt: NOW,
+          reviewedBy: HA.id,
+          result: expect.objectContaining({ correctCount: 2 }),
+        }),
+      );
+    });
+
+    it('ô tô ngoài 0 đến 4 hoặc nhiều câu hơn đề thì VALIDATION_FAILED', async () => {
+      const { sheets, repo } = await scanning();
+      repo.findSheetById.mockResolvedValue(sheetRow());
+      await expect(
+        sheets.update(HA, sheetRow().id, { marks: [[7]] }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+      await expect(
+        sheets.update(HA, sheetRow().id, { marks: [[0], [0], [0], [0]] }),
+      ).rejects.toMatchObject({
+        code: 'VALIDATION_FAILED',
+      });
+    });
+
+    it('loại phiếu: REJECTED', async () => {
+      const { sheets, repo } = await scanning();
+      repo.findSheetById.mockResolvedValue(sheetRow());
+      await sheets.update(HA, sheetRow().id, { status: 'REJECTED' });
+      expect(repo.updateSheet).toHaveBeenCalledWith(
+        sheetRow().id,
+        expect.objectContaining({ status: 'REJECTED' }),
+      );
+    });
+  });
+
+  it('get trả URL ảnh có hạn; remove xoá phiếu rồi xoá ảnh', async () => {
+    const { sheets, repo, images } = await scanning();
+    repo.findSheetById.mockResolvedValue(sheetRow());
+    expect((await sheets.get(HA, sheetRow().id)).imageUrl).toBe(
+      'https://kho-anh/ky',
+    );
+    await sheets.remove(HA, sheetRow().id);
+    expect(repo.deleteSheet).toHaveBeenCalledWith(sheetRow().id);
+    expect(images.remove).toHaveBeenCalledWith([sheetRow().imagePath]);
+    repo.findSheetById.mockResolvedValue(
+      sheetRow({ exam: scanningExam({ status: 'PUBLISHED' }) }),
+    );
+    await expect(sheets.remove(HA, sheetRow().id)).rejects.toMatchObject({
+      code: 'PAPER_EXAM_PUBLISHED',
+    });
   });
 });
