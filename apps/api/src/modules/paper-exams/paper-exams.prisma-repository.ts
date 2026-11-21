@@ -199,6 +199,16 @@ export class PaperExamsPrismaRepository implements PaperExamsRepository {
     });
   }
 
+  findSheetByClientUploadId(
+    examId: string,
+    clientUploadId: string,
+  ): Promise<PaperSheetWithExam | null> {
+    return this.prisma.db.paperSheet.findUnique({
+      where: { examId_clientUploadId: { examId, clientUploadId } },
+      include: sheetInclude,
+    });
+  }
+
   findSheetsByStudentId(
     examId: string,
     studentId: string,

@@ -80,6 +80,7 @@ async function setup() {
     listSheets: jest.fn(),
     listAllSheets: jest.fn(),
     findSheetById: jest.fn(),
+    findSheetByClientUploadId: jest.fn(),
     findSheetsByStudentId: jest.fn(),
     createSheet: jest.fn(),
     updateSheet: jest.fn(),
@@ -277,6 +278,7 @@ describe('PaperSheetsService', () => {
     scannedAt: NOW,
     reviewedAt: null,
     reviewedBy: null,
+    clientUploadId: null,
     exam: scanningExam(),
     account: null,
     ...patch,
@@ -333,6 +335,56 @@ describe('PaperSheetsService', () => {
       ).rejects.toMatchObject({
         code: 'PAPER_EXAM_PUBLISHED',
       });
+    });
+
+    it('gửi lại cùng clientUploadId thì trả phiếu đã có, không nhận dạng hay lưu ảnh lần nữa (RB-73)', async () => {
+      const { sheets, repo, recognizer, images } = await scanning();
+      const clientUploadId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      repo.findSheetByClientUploadId.mockResolvedValue(
+        sheetRow({ clientUploadId }),
+      );
+      const view = await sheets.upload(HA, exam().id, jpeg, {
+        source: 'CAMERA',
+        clientUploadId,
+      });
+      expect(view.id).toBe(sheetRow().id);
+      expect(repo.findSheetByClientUploadId).toHaveBeenCalledWith(
+        exam().id,
+        clientUploadId,
+      );
+      expect(recognizer.recognize).not.toHaveBeenCalled();
+      expect(images.put).not.toHaveBeenCalled();
+      expect(repo.createSheet).not.toHaveBeenCalled();
+    });
+
+    it('hai lần gửi cùng mã chạy song song: lần thua xoá ảnh vừa lưu và trả phiếu của lần thắng', async () => {
+      const { sheets, repo, recognizer, images } = await scanning();
+      const clientUploadId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+      recognizer.recognize.mockResolvedValue(recognition());
+      repo.findSheetByClientUploadId
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(sheetRow({ clientUploadId }));
+      repo.createSheet.mockRejectedValueOnce(
+        Object.assign(new Error('Unique constraint'), { code: 'P2002' }),
+      );
+      const view = await sheets.upload(HA, exam().id, jpeg, {
+        source: 'CAMERA',
+        clientUploadId,
+      });
+      expect(view.id).toBe(sheetRow().id);
+      expect(images.remove).toHaveBeenCalledWith(['exam/anh.jpg']);
+    });
+
+    it('lỗi khác khi lưu phiếu vẫn ném ra, không nuốt lỗi', async () => {
+      const { sheets, repo, recognizer } = await scanning();
+      recognizer.recognize.mockResolvedValue(recognition());
+      repo.createSheet.mockRejectedValueOnce(new Error('mất kết nối'));
+      await expect(
+        sheets.upload(HA, exam().id, jpeg, {
+          source: 'CAMERA',
+          clientUploadId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        }),
+      ).rejects.toThrow('mất kết nối');
     });
 
     it('ảnh không phải JPEG, PNG hoặc quá 10 MB thì PAPER_SHEET_IMAGE_INVALID, không nhận dạng', async () => {

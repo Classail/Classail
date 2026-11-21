@@ -605,32 +605,35 @@ model PaperExamVersion {
 
 /// DR-15. Một phiếu đã quét. Ảnh nằm ở Supabase Storage (bucket riêng tư), chỉ lưu đường dẫn (RB-53).
 model PaperSheet {
-  id          String           @id @default(uuid()) @db.Uuid
-  examId      String           @map("exam_id") @db.Uuid
-  versionId   String?          @map("version_id") @db.Uuid
+  id             String           @id @default(uuid()) @db.Uuid
+  examId         String           @map("exam_id") @db.Uuid
+  versionId      String?          @map("version_id") @db.Uuid
   /// MSSV đọc được hoặc giảng viên sửa; 8 chữ số.
-  studentId   String?          @map("student_id")
+  studentId      String?          @map("student_id")
   /// Sinh viên khớp MSSV trong danh sách lớp (RB-49).
-  accountId   String?          @map("account_id") @db.Uuid
-  source      PaperSheetSource
-  imagePath   String           @map("image_path")
-  status      PaperSheetStatus @default(NEEDS_REVIEW)
+  accountId      String?          @map("account_id") @db.Uuid
+  source         PaperSheetSource
+  imagePath      String           @map("image_path")
+  status         PaperSheetStatus @default(NEEDS_REVIEW)
   /// PaperRecognition: kết quả thô của phần nhận dạng.
-  recognition Json
+  recognition    Json
   /// Ô đã chốt theo vị trí in (number[][]); ban đầu bằng recognition.marks.
-  marks       Json
+  marks          Json
   /// PaperScore; null khi chưa chấm được (thiếu mã đề).
-  result      Json?
+  result         Json?
   /// PaperSheetIssue[]: lý do phải xem lại (RB-50).
-  issues      String[]
-  scannedAt   DateTime         @default(now()) @map("scanned_at") @db.Timestamptz(3)
-  reviewedAt  DateTime?        @map("reviewed_at") @db.Timestamptz(3)
-  reviewedBy  String?          @map("reviewed_by") @db.Uuid
+  issues         String[]
+  scannedAt      DateTime         @default(now()) @map("scanned_at") @db.Timestamptz(3)
+  reviewedAt     DateTime?        @map("reviewed_at") @db.Timestamptz(3)
+  reviewedBy     String?          @map("reviewed_by") @db.Uuid
+  /// Mã do app sinh lúc chụp (RB-73): gửi lại cùng ảnh từ hàng đợi thì trả phiếu đã có, không tạo phiếu thứ hai.
+  clientUploadId String?          @map("client_upload_id") @db.Uuid
 
   exam    PaperExam         @relation(fields: [examId], references: [id], onDelete: Cascade)
   version PaperExamVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
   account Account?          @relation("PaperSheetStudent", fields: [accountId], references: [id], onDelete: SetNull)
 
+  @@unique([examId, clientUploadId])
   @@index([examId, status])
   @@index([examId, studentId])
   @@map("paper_sheets")

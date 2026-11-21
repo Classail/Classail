@@ -91,7 +91,11 @@ export default function ClassesScreen() {
           <Link
             href={{
               pathname: '/classes/[classId]',
-              params: { classId: item.id, name: item.name },
+              params: {
+                classId: item.id,
+                name: item.name,
+                memberCount: String(item.memberCount),
+              },
             }}
             asChild
           >

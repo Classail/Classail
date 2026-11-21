@@ -35,7 +35,15 @@
         }
       ],
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Aquora dùng camera để chụp phiếu trả lời của sinh viên và gửi tới máy chủ của trường để chấm.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
     ]
   }
 }

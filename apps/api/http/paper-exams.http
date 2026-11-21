@@ -82,6 +82,10 @@ Content-Disposition: form-data; name="source"
 
 UPLOAD
 --AquoraBoundary
+Content-Disposition: form-data; name="clientUploadId"
+
+5f1d2c9e-8a7b-4c3d-9e2f-1a2b3c4d5e6f
+--AquoraBoundary
 Content-Disposition: form-data; name="image"; filename="phieu.jpg"
 Content-Type: image/jpeg
 

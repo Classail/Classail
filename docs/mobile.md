@@ -44,12 +44,26 @@ Cần tài khoản Expo (`npx eas-cli login`) và dự án EAS đã liên kết 
 
 Target build của Expo tên là `eas-build` (không phải `build`) để `nx affected -t build` trong CI không gọi EAS.
 
-## 4. Cấu trúc
+## 4. Quét phiếu trắc nghiệm (F27)
+
+Luồng: Lớp của tôi → lớp → bài kiểm tra giấy (đang nhận phiếu) → **Quét phiếu**. Căn cứ: BRD v0.9 RB-71 đến RB-74, NFR-13.
+
+- **Chụp:** camera sau, khung A4 có bốn góc để đặt bốn mốc đen của phiếu. Bật "Tự chụp" thì app chụp khi máy đứng yên khoảng 0,7 giây (đọc gia tốc kế), và chỉ chụp tiếp khi đã thấy máy di chuyển sang phiếu khác. Nút chụp tay luôn dùng được.
+- **Hàng đợi** (`src/scan/queue.ts`): chụp xong ảnh chuyển vào `Documents/scan-queue/` của app, danh sách lưu ở `queue.json` trước khi tải lên, nên tắt app không mất ảnh. Có mạng thì gửi lần lượt; mất mạng thì giữ, thử lại sau 2, 5, 15, 30 rồi 60 giây, và chạy lại ngay khi có mạng hoặc mở lại app. Tải lên xong thì xoá ảnh; ảnh quá 7 ngày chưa gửi được thì xoá (màn bài báo trước 24 giờ).
+- **Không trùng phiếu:** mỗi ảnh có `clientUploadId` sinh lúc chụp; máy chủ gặp lại mã này thì trả phiếu đã có (`docs/backend/paper-exams.md` mục 4).
+- **Ảnh không đọc được mốc góc** (`PAPER_SHEET_UNREADABLE`) hay bài không còn nhận phiếu: bỏ ảnh, báo giảng viên chụp lại; không thử lại.
+- **Kết quả:** thẻ dưới màn quét hiện phiếu vừa chấm (MSSV, tên, mã đề, điểm thang 10) hoặc lý do chờ xem lại. Màn bài có danh sách phiếu, số sinh viên chưa có phiếu và hàng chờ xem lại; mở phiếu để xem ảnh, sửa MSSV, mã đề, ô tô rồi xác nhận hoặc loại.
+
+Giới hạn hiện tại: tự chụp dựa vào việc máy đứng yên, chưa tự nhận ra bốn mốc góc ngay trên máy; ảnh thiếu mốc góc bị máy chủ từ chối trong vài giây và app báo chụp lại. Nhận mốc góc trên máy cần VisionCamera và frame processor (ADR-0006), làm khi có bộ ảnh thử của F31.
+
+## 5. Cấu trúc
 
 ```
 apps/mobile/
   app.json, eas.json        cấu hình Expo và EAS (tên app, mã định danh vn.aquora.teacher)
-  src/app/                  route của Expo Router: _layout, login, index (lớp của tôi), classes/[classId]
+  src/app/                  route của Expo Router: _layout, login, index (lớp của tôi), classes/[classId],
+                            exams/[examId] (bài, scan, review), sheets/[sheetId]
+  src/scan/                 hàng đợi ảnh, lưu tệp, tải lên, tự chụp khi máy đứng yên, nhãn phiếu
   src/lib/                  env, supabase (đăng nhập, SecureStore), api (gọi REST, lỗi RFC 9457), session, teacher
   src/components/ui.tsx     nút, ô nhập, thẻ, nhãn, trạng thái rỗng/tải/lỗi theo DESIGN.md v2.0
   src/theme.ts              token Đất sét

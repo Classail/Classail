@@ -117,6 +117,8 @@ export interface NewPaperSheet {
   result: Prisma.InputJsonValue | null;
   issues: PaperSheetIssue[];
   scannedAt: Date;
+  /** Mã app sinh lúc chụp (RB-73); null khi tải từ web. */
+  clientUploadId: string | null;
 }
 
 export interface PaperSheetPatch {
@@ -159,6 +161,12 @@ export interface PaperExamsRepository {
     examId: string,
     studentId: string,
   ): Promise<PaperSheet[]>;
+  /** Phiếu của bài có mã tải lên này (RB-73); null khi chưa có. */
+  findSheetByClientUploadId(
+    examId: string,
+    clientUploadId: string,
+  ): Promise<PaperSheetWithExam | null>;
+  /** Trùng (examId, clientUploadId) thì ném lỗi Prisma P2002; service xử lý. */
   createSheet(data: NewPaperSheet): Promise<PaperSheetWithExam>;
   updateSheet(id: string, patch: PaperSheetPatch): Promise<PaperSheetWithExam>;
   /** Cập nhật kết quả nhiều phiếu trong một giao dịch (chấm lại khi sửa đáp án, RB-52). */
