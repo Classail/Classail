@@ -1,11 +1,16 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { initMonitoring, withMonitoring } from '../lib/monitoring';
 import { SessionProvider } from '../lib/session';
+import { useOtaUpdate } from '../lib/use-ota-update';
 import { ScanQueueProvider } from '../scan/queue-context';
 import { colors } from '../theme';
 
-export default function RootLayout() {
+initMonitoring();
+
+function RootLayout() {
+  useOtaUpdate();
   return (
     <SafeAreaProvider>
       <SessionProvider>
@@ -45,9 +50,27 @@ export default function RootLayout() {
               name="sheets/[sheetId]"
               options={{ title: 'Phiếu' }}
             />
+            <Stack.Screen
+              name="class-essays/[classId]"
+              options={{ title: 'Bài tự luận' }}
+            />
+            <Stack.Screen
+              name="essays/[examId]/index"
+              options={{ title: 'Bài tự luận' }}
+            />
+            <Stack.Screen
+              name="essays/[examId]/pages"
+              options={{ title: 'Trang chờ xử lý' }}
+            />
+            <Stack.Screen
+              name="essay-scripts/[scriptId]"
+              options={{ title: 'Bài làm' }}
+            />
           </Stack>
         </ScanQueueProvider>
       </SessionProvider>
     </SafeAreaProvider>
   );
 }
+
+export default withMonitoring(RootLayout);

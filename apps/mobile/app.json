@@ -49,7 +49,16 @@
         {
           "cameraPermission": "Aquora dùng camera để quét phiếu tự luận của sinh viên và gửi tới máy chủ của trường để chấm."
         }
-      ]
-    ]
+      ],
+      "@sentry/react-native",
+      "expo-updates"
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

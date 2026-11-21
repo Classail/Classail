@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Button, Card, StateView, text } from '../components/ui';
 import { api } from '../lib/api';
+import { appVersionLabel } from '../lib/app-info';
 import { classMeta } from '../lib/format';
 import { useSession } from '../lib/session';
 import { useApi } from '../lib/use-api';
@@ -80,6 +81,14 @@ export default function ClassesScreen() {
             {me?.name} · {items.length} lớp đang hoạt động
           </Text>
         }
+        ListFooterComponent={
+          <Text
+            style={[text.muted, styles.version]}
+            accessibilityLabel={`Phiên bản ${appVersionLabel()}`}
+          >
+            Aquora Giảng viên {appVersionLabel()}
+          </Text>
+        }
         ListEmptyComponent={
           <StateView
             kind="empty"
@@ -121,6 +130,7 @@ export default function ClassesScreen() {
 }
 
 const styles = StyleSheet.create({
+  version: { textAlign: 'center', fontSize: 12, marginTop: space.lg },
   list: {
     padding: space.lg,
     gap: space.md,
