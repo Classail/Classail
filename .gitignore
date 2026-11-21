@@ -83,3 +83,5 @@ npm-debug.*
 *.orig.*
 web-build/
 cache/
+# Bộ ảnh đo độ chính xác (F31): có chữ viết thật, không commit
+eval-data/

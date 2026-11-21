@@ -131,6 +131,20 @@
           "{projectRoot}/scripts/check-structure.mjs"
         ]
       },
+      "eval-paper": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "tsx --tsconfig tsconfig.app.json scripts/eval/paper-eval.ts",
+          "cwd": "apps/api"
+        }
+      },
+      "eval-essay": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "tsx --tsconfig tsconfig.app.json scripts/eval/essay-eval.ts",
+          "cwd": "apps/api"
+        }
+      },
       "build": {
         "dependsOn": [
           "^build",
