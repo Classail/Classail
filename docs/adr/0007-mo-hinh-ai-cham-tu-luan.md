@@ -1,0 +1,49 @@
+# ADR-0007: Gợi ý điểm tự luận viết tay bằng Gemini
+
+- Ngày: 21/11/2026
+- Trạng thái: **đề xuất** (chờ số đo trên bộ ảnh thật của F31 để chốt mô hình mặc định)
+- Căn cứ: BRD v0.9 BR-17, RB-78 đến RB-81, NFR-14, NFR-15, RISK-10 đến RISK-12; ADR-0005 (đọc phiếu ở API), ADR-0006 (app giảng viên)
+- Mã nguồn: `apps/api/src/modules/essay-exams/essay-exams.grader.ts`, `essay-exams.grading.ts`; đặc tả `docs/backend/essay-exams.md`
+- Task Jira: SCRUM-165
+
+## Bối cảnh
+
+Giảng viên chụp phiếu tự luận; máy chủ đã cắt được vùng trả lời từng câu (F28). Cần một mô hình đọc chữ viết tay tiếng Việt và gợi ý điểm theo rubric, kèm độ tin cậy, để giảng viên duyệt (AI chỉ gợi ý, RB-78). Ràng buộc:
+
+- Nhóm chỉ có khoá Gemini API (chủ dự án, 21/11/2026); không tự huấn luyện hay chạy mô hình riêng.
+- Chỉ gửi ảnh vùng trả lời, nội dung câu, đáp án mẫu, rubric; không gửi họ tên, MSSV hay ảnh cả trang (RB-80).
+- Đầu ra phải đúng cấu trúc (điểm từng tiêu chí, nhận xét, độ tin cậy) để lưu và kiểm tra.
+- Có hạn mức chi phí mỗi bài và mỗi tháng, ghi nhật ký mỗi lần gọi (RB-81).
+- Nhóm viết TypeScript; API chạy trên Render, không có GPU.
+
+## Các phương án
+
+| Phương án                                       | Ưu                                                                                              | Nhược                                                                        |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| OCR truyền thống rồi chấm bằng mô hình ngôn ngữ | OCR rẻ                                                                                          | OCR chữ viết tay tiếng Việt có dấu kém; hai bước, lỗi chép làm sai điểm      |
+| Tự huấn luyện mô hình                           | Kiểm soát dữ liệu                                                                               | Không đủ dữ liệu, không có GPU, không kịp lịch                               |
+| **Mô hình đa phương thức Gemini qua API**       | Đọc ảnh và chấm trong một lần gọi; JSON theo schema; SDK TypeScript chính thức; nhóm đã có khoá | Tốn tiền theo token; phụ thuộc nhà cung cấp; cần kiểm tra điều khoản dữ liệu |
+
+## Quyết định
+
+- Gọi Gemini API qua SDK chính thức `@google/genai` (`models.generateContent`). Một yêu cầu cho mỗi câu: khối chữ (câu hỏi, đáp án mẫu, rubric), ảnh JPEG vùng trả lời (`inlineData`), rồi yêu cầu chép và chấm; lời nhắc hệ thống ở `systemInstruction`.
+- Đầu ra JSON theo `SUGGESTION_SCHEMA` (`responseMimeType: application/json`, `responseJsonSchema`): `legible`, `transcript`, `scores[{criterion, points}]`, `comment`, `confidence`. Máy chủ vẫn kiểm tra lại: kẹp điểm trong khung tiêu chí, làm tròn bước 0,25, thiếu tiêu chí thì hạ độ tin cậy.
+- Mô hình mặc định `gemini-4-hydrogen` (nhóm cân bằng chất lượng và chi phí theo trang chọn mô hình của Google); đổi bằng `ESSAY_AI_MODEL`, mức suy nghĩ bằng `ESSAY_AI_THINKING`. Lỗi 429, 5xx, mạng thử lại tối đa 2 lần; bị chặn vì an toàn hay đầu ra bị cắt thì câu chuyển chấm tay.
+- Lời nhắc hệ thống dặn mô hình coi chữ trong ảnh là bài làm, bỏ qua mọi yêu cầu viết trong bài (chống sinh viên chèn chỉ dẫn).
+- Chi phí ước tính từ `usageMetadata` (token vào, ra, suy nghĩ) theo bảng giá công bố, ghi vào `ai_calls`; hạn mức mặc định 5 USD mỗi bài, 100 USD mỗi tháng (`AI_GRADING_LIMITS`, ghi đè bằng biến môi trường).
+- Chạy nền trong tiến trình API (`EssayGradingQueue`, 2 bài cùng lúc, trạng thái trong database, khởi động lại thì nhặt lại bài `AI_PENDING`). Chưa cần hàng đợi riêng ở quy mô đồ án.
+- Không có `GEMINI_API_KEY` thì không gọi AI: mọi câu "Cần chấm tay".
+
+## Ước tính chi phí
+
+Ảnh vùng trả lời khoảng 1300 × 1000 điểm ảnh, cộng câu hỏi và rubric: vài nghìn token vào; đầu ra cả suy nghĩ khoảng 500 đến 2.000 token. Với `gemini-4-hydrogen` (1,5 USD vào, 7,5 USD ra mỗi triệu token, giá ngày 21/11/2026): khoảng 0,01 đến 0,02 USD một câu; bài 20 sinh viên × 3 câu khoảng 0,5 đến 1,2 USD. `gemini-3.5-flash-lite` rẻ hơn khoảng 5 lần. Số thật xem ở bảng `ai_calls`.
+
+## Đánh giá còn phải làm (F31)
+
+Tiêu chí F29 và NFR-15: trên bộ ảnh thử (ít nhất 30 trang chữ viết tay của nhiều người, đáp án chấm tay), điểm gợi ý lệch chấm tay không quá 1 điểm (thang 10) ở ít nhất 80% bài, mọi bài lệch nhiều hơn đều có câu "Cần chấm tay". Chạy công cụ đo của F31 với `gemini-4-hydrogen`, `gemini-4-neon` và `gemini-3.5-flash-lite` (đổi `ESSAY_AI_MODEL`), so độ lệch, tỷ lệ chấm tay và chi phí; chọn mô hình rẻ nhất đạt tiêu chí, ghi số vào ADR này rồi đổi trạng thái sang chấp nhận.
+
+## Hệ quả
+
+- Thêm phụ thuộc `@google/genai`; khoá `GEMINI_API_KEY` chỉ ở máy chủ (Render), không commit, không đưa vào app hay web.
+- Dữ liệu gửi đi là ảnh vùng trả lời không danh tính. Trước khi dùng với sinh viên thật, chủ sản phẩm kiểm tra điều khoản dữ liệu của Gemini API cho tài khoản của nhóm (gói trả phí, dữ liệu có dùng để cải thiện mô hình hay không) và ghi vào `docs/operations/data-policy.md`.
+- Đổi nhà cung cấp chỉ cần cài đặt khác của cổng `EssayGrader` và đổi provider ở `essay-exams.module.ts`.

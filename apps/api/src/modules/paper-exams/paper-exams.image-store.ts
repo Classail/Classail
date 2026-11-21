@@ -21,6 +21,8 @@ export interface PaperSheetImageStore {
   put(examId: string, image: Buffer): Promise<string>;
   signedUrl(path: string): Promise<{ url: string; expiresAt: Date }>;
   remove(paths: string[]): Promise<void>;
+  /** Đọc lại ảnh đã lưu (vùng trả lời tự luận gửi AI chấm, F29). */
+  get(path: string): Promise<Buffer>;
 }
 
 /**
@@ -75,6 +77,15 @@ export class SupabasePaperSheetImageStore implements PaperSheetImageStore {
       this.logger.warn(
         `Không xoá được ${paths.length} ảnh phiếu: ${error.message}`,
       );
+  }
+
+  async get(path: string): Promise<Buffer> {
+    const { data, error } = await this.supabase
+      .bucket(PAPER_SHEET_BUCKET)
+      .download(path);
+    if (error || !data)
+      throw this.unavailable('đọc', error?.message ?? 'không có dữ liệu');
+    return Buffer.from(await data.arrayBuffer());
   }
 
   private unavailable(action: string, detail: string): AppError {

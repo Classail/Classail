@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../generated/prisma/client';
+import type { EssayScriptStatus } from '@aquora/contracts';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   EssayExamListFilter,
@@ -8,7 +9,11 @@ import type {
   EssayExamWithQuestions,
   EssayQuestionData,
   EssayRosterStudent,
+  EssaySuggestionData,
+  NewAiCall,
   NewEssayExam,
+  NewEssayPage,
+  ScriptForGrading,
 } from './essay-exams.repository';
 
 const examInclude = {
@@ -130,5 +135,156 @@ export class EssayExamsPrismaRepository implements EssayExamsRepository {
 
   async deleteExam(id: string): Promise<void> {
     await this.prisma.db.essayExam.delete({ where: { id } });
+  }
+
+  findPageByClientUploadId(examId: string, clientUploadId: string) {
+    return this.prisma.db.essayPage.findUnique({
+      where: { examId_clientUploadId: { examId, clientUploadId } },
+    });
+  }
+
+  findOrCreateScript(
+    examId: string,
+    studentId: string,
+    accountId: string | null,
+  ) {
+    return this.prisma.db.essayScript.upsert({
+      where: { examId_studentId: { examId, studentId } },
+      create: { examId, studentId, accountId },
+      update: accountId ? { accountId } : {},
+    });
+  }
+
+  createPage(data: NewEssayPage) {
+    return this.prisma.db.essayPage.create({ data });
+  }
+
+  async upsertAnswerRegion(
+    scriptId: string,
+    questionIndex: number,
+    regionPath: string,
+  ): Promise<string | null> {
+    const existing = await this.prisma.db.essayAnswer.findUnique({
+      where: { scriptId_questionIndex: { scriptId, questionIndex } },
+      select: { regionPath: true },
+    });
+    const reset = {
+      regionPath,
+      transcript: null,
+      aiScores: Prisma.DbNull,
+      aiComment: null,
+      aiConfidence: null,
+      needsManual: false,
+    };
+    await this.prisma.db.essayAnswer.upsert({
+      where: { scriptId_questionIndex: { scriptId, questionIndex } },
+      create: { scriptId, questionIndex, regionPath },
+      update: reset,
+    });
+    return existing?.regionPath ?? null;
+  }
+
+  async countMatchedPages(scriptId: string): Promise<number> {
+    const rows = await this.prisma.db.essayPage.findMany({
+      where: { scriptId, status: 'MATCHED', pageNumber: { not: null } },
+      select: { pageNumber: true },
+      distinct: ['pageNumber'],
+    });
+    return rows.length;
+  }
+
+  async setScriptStatus(
+    scriptId: string,
+    status: EssayScriptStatus,
+  ): Promise<void> {
+    await this.prisma.db.essayScript.update({
+      where: { id: scriptId },
+      data: { status },
+    });
+  }
+
+  findScriptForGrading(scriptId: string): Promise<ScriptForGrading | null> {
+    return this.prisma.db.essayScript.findUnique({
+      where: { id: scriptId },
+      include: {
+        exam: { include: { questions: { orderBy: { position: 'asc' } } } },
+        answers: { orderBy: { questionIndex: 'asc' } },
+      },
+    });
+  }
+
+  async saveSuggestion(
+    answerId: string,
+    data: EssaySuggestionData,
+  ): Promise<void> {
+    await this.prisma.db.essayAnswer.update({
+      where: { id: answerId },
+      data: {
+        ...data,
+        aiScores: data.aiScores as unknown as Prisma.InputJsonValue,
+      },
+    });
+  }
+
+  async markManual(answerIds: string[]): Promise<void> {
+    if (!answerIds.length) return;
+    await this.prisma.db.essayAnswer.updateMany({
+      where: { id: { in: answerIds } },
+      data: { needsManual: true },
+    });
+  }
+
+  async recordAiCall(data: NewAiCall): Promise<void> {
+    await this.prisma.db.aiCall.create({ data });
+  }
+
+  async sumAiCost(examId: string): Promise<number> {
+    const r = await this.prisma.db.aiCall.aggregate({
+      where: { examId },
+      _sum: { costUsd: true },
+    });
+    return r._sum.costUsd ?? 0;
+  }
+
+  async sumAiCostSince(since: Date): Promise<number> {
+    const r = await this.prisma.db.aiCall.aggregate({
+      where: { at: { gte: since } },
+      _sum: { costUsd: true },
+    });
+    return r._sum.costUsd ?? 0;
+  }
+
+  async listScriptIdsByStatus(status: EssayScriptStatus): Promise<string[]> {
+    const rows = await this.prisma.db.essayScript.findMany({
+      where: { status },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  }
+
+  async resetSuggestions(examId: string): Promise<string[]> {
+    return this.prisma.db.$transaction(async (tx) => {
+      const scripts = await tx.essayScript.findMany({
+        where: { examId, status: { in: ['AI_PENDING', 'NEEDS_REVIEW'] } },
+        select: { id: true },
+      });
+      const ids = scripts.map((s) => s.id);
+      if (!ids.length) return [];
+      await tx.essayAnswer.updateMany({
+        where: { scriptId: { in: ids }, reviewedAt: null },
+        data: {
+          transcript: null,
+          aiScores: Prisma.DbNull,
+          aiComment: null,
+          aiConfidence: null,
+          needsManual: false,
+        },
+      });
+      await tx.essayScript.updateMany({
+        where: { id: { in: ids } },
+        data: { status: 'AI_PENDING' },
+      });
+      return ids;
+    });
   }
 }
