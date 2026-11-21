@@ -336,6 +336,16 @@ export interface PaperRecognition {
   issues: PaperSheetIssue[];
 }
 
+/**
+ * Trường chữ của POST /paper-exams/{id}/sheets (multipart/form-data, kèm tệp `image`).
+ * clientUploadId: UUID app sinh lúc chụp; gửi lại cùng mã (hàng đợi khi mất mạng, RB-73) thì máy chủ trả phiếu đã
+ * có thay vì tạo phiếu mới.
+ */
+export interface UploadPaperSheetFields {
+  source: PaperSheetSource;
+  clientUploadId?: Id;
+}
+
 export interface PaperSheetQuery extends PageQuery {
   status?: PaperSheetStatus;
 }

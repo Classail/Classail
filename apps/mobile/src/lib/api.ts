@@ -35,6 +35,8 @@ export function toApiError(status: number, body: unknown): ApiError {
 export interface ApiOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  /** multipart/form-data (ảnh phiếu); không đặt Content-Type để fetch tự thêm boundary. */
+  form?: FormData;
   /** Truyền token sẵn có (ví dụ ngay sau khi đăng nhập); bỏ trống thì lấy từ phiên Supabase. */
   token?: string | null;
   fetchImpl?: typeof fetch;
@@ -48,7 +50,8 @@ export async function api<T>(
     options.token === undefined ? await getAccessToken() : options.token;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (options.body !== undefined && !options.form)
+    headers['Content-Type'] = 'application/json';
 
   let res: Response;
   try {
@@ -56,7 +59,8 @@ export async function api<T>(
       method: options.method ?? 'GET',
       headers,
       body:
-        options.body === undefined ? undefined : JSON.stringify(options.body),
+        options.form ??
+        (options.body === undefined ? undefined : JSON.stringify(options.body)),
     });
   } catch {
     throw new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR);

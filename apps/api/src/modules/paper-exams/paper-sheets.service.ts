@@ -101,6 +101,8 @@ export class PaperSheetsService {
    *   không lưu gì: giảng viên chụp lại.
    * - Đánh giá (evaluate): khớp mã đề, MSSV với danh sách lớp, ô mờ, tô nhiều ô, chấm. Có lý do thì NEEDS_REVIEW,
    *   không có thì CONFIRMED (RB-50).
+   * - Có clientUploadId (app gửi từ hàng đợi, RB-73): đã có phiếu cùng mã thì trả phiếu đó, không nhận dạng lại;
+   *   hai lần gửi đồng thời thì lần thua (P2002) xoá ảnh vừa lưu và trả phiếu của lần thắng.
    */
   async upload(
     user: AuthUser,
@@ -119,13 +121,27 @@ export class PaperSheetsService {
         'PAPER_SHEET_IMAGE_INVALID',
         'Gửi một ảnh JPEG hoặc PNG, tối đa 10 MB.',
       );
+    const clientUploadId = dto.clientUploadId ?? null;
+    if (clientUploadId) {
+      const existing = await this.repo.findSheetByClientUploadId(
+        exam.id,
+        clientUploadId,
+      );
+      if (existing) return toPaperSheetView(existing);
+    }
     const questions = this.questionsOf(exam);
     const recognition = await this.recognizer.recognize(
       file.buffer,
       exam.layout,
       questions.length,
     );
-    return this.saveSheet(exam, file.buffer, dto.source, recognition);
+    return this.saveSheet(
+      exam,
+      file.buffer,
+      dto.source,
+      recognition,
+      clientUploadId,
+    );
   }
 
   /**
@@ -170,7 +186,9 @@ export class PaperSheetsService {
           throw error;
         recognition = this.unreadableRecognition(questions.length);
       }
-      views.push(await this.saveSheet(exam, image, 'UPLOAD', recognition));
+      views.push(
+        await this.saveSheet(exam, image, 'UPLOAD', recognition, null),
+      );
     }
     return views;
   }
@@ -389,6 +407,7 @@ export class PaperSheetsService {
     image: Buffer,
     source: PaperSheetSource,
     recognition: PaperRecognition,
+    clientUploadId: string | null,
   ): Promise<PaperSheetView> {
     const evaluation = await this.evaluate(exam, {
       studentId: recognition.studentId,
@@ -399,20 +418,34 @@ export class PaperSheetsService {
       recognitionIssues: recognition.issues,
     });
     const imagePath = await this.images.put(exam.id, image);
-    const sheet = await this.repo.createSheet({
-      examId: exam.id,
-      versionId: evaluation.version?.id ?? null,
-      studentId: evaluation.studentId,
-      accountId: evaluation.accountId,
-      source,
-      imagePath,
-      status: evaluation.issues.length ? 'NEEDS_REVIEW' : 'CONFIRMED',
-      recognition: recognition as unknown as Prisma.InputJsonValue,
-      marks: evaluation.marks,
-      result: evaluation.result as unknown as Prisma.InputJsonValue | null,
-      issues: evaluation.issues,
-      scannedAt: this.clock.now(),
-    });
+    let sheet: PaperSheetWithExam;
+    try {
+      sheet = await this.repo.createSheet({
+        examId: exam.id,
+        versionId: evaluation.version?.id ?? null,
+        studentId: evaluation.studentId,
+        accountId: evaluation.accountId,
+        source,
+        imagePath,
+        status: evaluation.issues.length ? 'NEEDS_REVIEW' : 'CONFIRMED',
+        recognition: recognition as unknown as Prisma.InputJsonValue,
+        marks: evaluation.marks,
+        result: evaluation.result as unknown as Prisma.InputJsonValue | null,
+        issues: evaluation.issues,
+        scannedAt: this.clock.now(),
+        clientUploadId,
+      });
+    } catch (error) {
+      if (!clientUploadId || !isUniqueViolation(error)) throw error;
+      // Lần gửi khác cùng mã vừa tạo phiếu trước (RB-73): bỏ ảnh của lần này, trả phiếu đã có.
+      await this.images.remove([imagePath]);
+      const existing = await this.repo.findSheetByClientUploadId(
+        exam.id,
+        clientUploadId,
+      );
+      if (!existing) throw error;
+      return toPaperSheetView(existing);
+    }
     return toPaperSheetView(sheet);
   }
 
@@ -483,4 +516,13 @@ export class PaperSheetsService {
     this.policy.assertOwner(user, sheet.exam);
     return sheet;
   }
+}
+
+/** Lỗi Prisma vi phạm unique (P2002), không import lớp lỗi của Prisma vào service. */
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
 }

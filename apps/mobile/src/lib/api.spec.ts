@@ -74,3 +74,19 @@ describe('api', () => {
     expect(e.message).toContain('502');
   });
 });
+
+describe('api multipart', () => {
+  it('gửi FormData nguyên vẹn và không tự đặt Content-Type', async () => {
+    const fetchImpl = jest.fn(async () => json(201, { id: 's1' }));
+    const form = new FormData();
+    form.append('source', 'CAMERA');
+    await api('/paper-exams/e1/sheets', { method: 'POST', form, fetchImpl });
+    const init = (
+      fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
+    )[1];
+    expect(init.body).toBe(form);
+    expect(
+      (init.headers as Record<string, string>)['Content-Type'],
+    ).toBeUndefined();
+  });
+});

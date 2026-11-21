@@ -16,6 +16,7 @@ import {
   Min,
 } from 'class-validator';
 import {
+  type UploadPaperSheetFields,
   PAPER_EXAM_STATUSES,
   PAPER_LIMITS,
   PAPER_SHEET_LAYOUTS,
@@ -190,10 +191,19 @@ export class PaperSheetQueryDto
 }
 
 /** Trường đi kèm ảnh trong multipart/form-data của POST /paper-exams/{id}/sheets. */
-export class UploadPaperSheetDto {
+export class UploadPaperSheetDto implements UploadPaperSheetFields {
   @ApiProperty({ enum: PAPER_SHEET_SOURCES, example: 'CAMERA' })
   @IsIn(PAPER_SHEET_SOURCES, { message: 'Nguồn ảnh là CAMERA hoặc UPLOAD.' })
   source!: PaperSheetSource;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Mã app sinh lúc chụp; gửi lại cùng mã thì trả phiếu đã có (RB-73)',
+  })
+  @IsOptional()
+  @IsUUID('all', { message: 'clientUploadId phải là UUID.' })
+  clientUploadId?: string;
 }
 
 export class UpdatePaperSheetDto implements UpdatePaperSheetRequest {

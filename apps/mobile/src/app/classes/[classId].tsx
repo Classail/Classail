@@ -1,6 +1,13 @@
 import type { Paginated, PaperExamSummary } from '@aquora/contracts';
-import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Link, Redirect, Stack, useLocalSearchParams } from 'expo-router';
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Badge, Card, StateView, text } from '../../components/ui';
 import { api } from '../../lib/api';
 import { PAPER_EXAM_STATUS_LABEL } from '../../lib/format';
@@ -16,9 +23,10 @@ const TONE = {
 
 export default function ClassPaperExamsScreen() {
   const { status } = useSession();
-  const { classId, name } = useLocalSearchParams<{
+  const { classId, name, memberCount } = useLocalSearchParams<{
     classId: string;
     name?: string;
+    memberCount?: string;
   }>();
   const exams = useApi(
     () =>
@@ -87,25 +95,38 @@ export default function ClassPaperExamsScreen() {
           />
         }
         renderItem={({ item }) => (
-          <Card>
-            <View style={styles.row}>
-              <Text style={[text.h3, { flex: 1 }]}>{item.title}</Text>
-              <Badge
-                label={PAPER_EXAM_STATUS_LABEL[item.status]}
-                tone={TONE[item.status]}
-              />
-            </View>
-            <Text style={text.muted}>
-              {item.questionCount} câu · {item.versionCount} mã đề ·{' '}
-              {item.sheetCount} phiếu đã quét
-            </Text>
-            {item.needsReviewCount > 0 ? (
-              <Badge
-                label={`${item.needsReviewCount} phiếu cần xem lại`}
-                tone="warning"
-              />
-            ) : null}
-          </Card>
+          <Link
+            href={{
+              pathname: '/exams/[examId]',
+              params: { examId: item.id, memberCount: memberCount ?? '' },
+            }}
+            asChild
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Mở bài ${item.title}`}
+            >
+              <Card>
+                <View style={styles.row}>
+                  <Text style={[text.h3, { flex: 1 }]}>{item.title}</Text>
+                  <Badge
+                    label={PAPER_EXAM_STATUS_LABEL[item.status]}
+                    tone={TONE[item.status]}
+                  />
+                </View>
+                <Text style={text.muted}>
+                  {item.questionCount} câu · {item.versionCount} mã đề ·{' '}
+                  {item.sheetCount} phiếu đã quét
+                </Text>
+                {item.needsReviewCount > 0 ? (
+                  <Badge
+                    label={`${item.needsReviewCount} phiếu cần xem lại`}
+                    tone="warning"
+                  />
+                ) : null}
+              </Card>
+            </Pressable>
+          </Link>
         )}
       />
     </>

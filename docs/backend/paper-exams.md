@@ -64,6 +64,8 @@ Nhận dạng chạy ở API (`SharpSheetRecognizer`, `paper-exams.recognizer.ts
 - Có mã đề thì chấm. Có lý do nào thì `NEEDS_REVIEW`, không thì `CONFIRMED`.
 - Giảng viên sửa ở `PATCH /paper-sheets/{id}`: đánh giá lại, sửa ô thì bỏ lý do ô mờ. Xác nhận cần mã đề, MSSV và không trùng phiếu khác; MSSV ngoài lớp vẫn xác nhận được nhưng không vào bảng điểm.
 
+Gửi từ app (F27, BRD v0.9 RB-73): app sinh `clientUploadId` (UUID) lúc chụp và gửi kèm ảnh. Máy chủ lưu mã này ở `paper_sheets.client_upload_id` (unique theo bài); gửi lại cùng mã sau khi mất mạng giữa chừng thì trả phiếu đã có, không nhận dạng lại. Hai lần gửi cùng mã chạy song song thì lần thua xoá ảnh vừa lưu và trả phiếu của lần thắng. Web không gửi mã này.
+
 Tiêu chí của F22: bộ 40 ảnh thử chụp bằng điện thoại, nhiều điều kiện ánh sáng, đọc đúng ít nhất 98% ô tô; mọi phiếu đọc sai đều nằm trong hàng chờ.
 
 ## 5. Ảnh phiếu
