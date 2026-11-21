@@ -85,6 +85,37 @@ export interface ParticipantView {
   finished: boolean;
   /** Chỉ endpoint của host trả giá trị biểu mẫu. */
   formAnswers?: LiveFormAnswers;
+  /**
+   * Live lớp, chỉ host thấy (F14, RB-58): sinh viên được gắn kết quả. null là "Ngoài danh sách".
+   * Live mở: không có trường này.
+   */
+  linkedStudent?: LinkedStudent | null;
+}
+
+/** Sinh viên trong danh sách lớp được gắn với một người tham gia live lớp (RB-58). */
+export interface LinkedStudent {
+  accountId: Id;
+  name: string;
+  studentId: string | null;
+  /** true: giảng viên ghép tay; false: tự gắn vì mã định danh khớp MSSV. */
+  manual: boolean;
+}
+
+/** PATCH /live-sessions/{id}/participants/{participantId}/link: ghép tay sau phiên; null là bỏ gắn (F14, RB-58). */
+export interface LinkParticipantRequest {
+  accountId: Id | null;
+}
+
+/** GET /live-sessions/{id}/roster: đối chiếu người tham gia với danh sách lớp (F14). Chỉ live lớp, chỉ host. */
+export interface LiveRosterView {
+  sessionId: Id;
+  classId: Id;
+  /** Người tham gia đã gắn sinh viên. */
+  linked: (ParticipantView & { linkedStudent: LinkedStudent })[];
+  /** Người tham gia "Ngoài danh sách": mã định danh không khớp MSSV nào trong lớp. */
+  outsideRoster: ParticipantView[];
+  /** Sinh viên trong lớp chưa có người tham gia nào được gắn. */
+  absent: { accountId: Id; name: string; studentId: string | null }[];
 }
 
 /** GET /live-sessions/{id} (T-05 đến T-07) */

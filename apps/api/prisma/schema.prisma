@@ -8,7 +8,7 @@ generator client {
   moduleFormat    = "cjs"
   // partialIndexes: unique có điều kiện, dùng cho PIN của phiên chưa kết thúc (RB-06).
   // relationJoins: include lấy bảng liên quan trong cùng một câu SQL (JOIN) thay vì mỗi bảng một câu.
-  // Mỗi câu SQL là một lượt đi về database; database dev ở Ireland, mỗi lượt khoảng 200 ms.
+  // Mỗi câu SQL là một lượt đi về database, nên càng ít câu càng nhanh.
   previewFeatures = ["partialIndexes", "relationJoins"]
 }
 
@@ -75,6 +75,13 @@ enum LiveAdvanceMode {
 }
 
 /// CHỜ → ĐANG CHẠY → KẾT THÚC, không quay ngược (RB-05).
+/// Học kỳ của lớp (RB-55); HK3 là học kỳ hè.
+enum Semester {
+  HK1
+  HK2
+  HK3
+}
+
 /// Dạng câu hỏi (RB-02a đến RB-02h). Câu cũ là SINGLE_CHOICE. Phần riêng của từng dạng: docs/backend/question-types.md.
 enum QuestionType {
   SINGLE_CHOICE
@@ -140,7 +147,9 @@ model Account {
   assignmentsGiven   AssignmentRecipient[]
   attempts           Attempt[]
   liveSessions       LiveSession[]
-  liveParticipations LiveParticipant[]
+  liveParticipations LiveParticipant[]     @relation("LiveParticipantAccount")
+  linkedLiveEntries  LiveParticipant[]     @relation("LiveParticipantLinked")
+  subjects           Subject[]
   paperExams         PaperExam[]
   paperSheets        PaperSheet[]          @relation("PaperSheetStudent")
 
@@ -157,6 +166,7 @@ model Organization {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   members        OrgMember[]
+  subjects       Subject[]
   classes        Classroom[]
   activeAccounts Account[]   @relation("ActiveOrganization")
 
@@ -180,6 +190,9 @@ model OrgMember {
   respondedAt         DateTime?    @map("responded_at") @db.Timestamptz(3)
   /// Băm SHA-256 của token kích hoạt (TH2); token gốc chỉ nằm trong email.
   activationTokenHash String?      @unique @map("activation_token_hash")
+  /// Lần gửi email kích hoạt gần nhất và số lần gửi trong giờ hiện tại: tối đa 5 lần mỗi giờ (RB-57).
+  activationSentAt    DateTime?    @map("activation_sent_at") @db.Timestamptz(3)
+  activationSendCount Int          @default(0) @map("activation_send_count")
 
   org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   account   Account?     @relation("MemberAccount", fields: [accountId], references: [id], onDelete: SetNull)
@@ -233,6 +246,7 @@ model Quiz {
   assignments  Assignment[]
   liveSessions LiveSession[]
   paperExams   PaperExam[]
+  subjects     SubjectQuiz[]
 
   @@index([ownerId])
   @@index([visibility, status])
@@ -259,28 +273,72 @@ model Question {
   @@map("questions")
 }
 
+// ---------- Môn học ----------
+
+/// DR-16. Môn học của một giảng viên trong một tổ chức (RB-54).
+model Subject {
+  id         String    @id @default(uuid()) @db.Uuid
+  orgId      String    @map("org_id") @db.Uuid
+  ownerId    String    @map("owner_id") @db.Uuid
+  /// Mã môn, ví dụ CSC10004; không trùng giữa các môn của cùng giảng viên.
+  code       String
+  name       String
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  org     Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  owner   Account       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  classes Classroom[]
+  quizzes SubjectQuiz[]
+
+  @@unique([ownerId, code])
+  @@index([orgId])
+  @@map("subjects")
+}
+
+/// Kho quiz của môn: một quiz gắn được vào nhiều môn (RB-55).
+model SubjectQuiz {
+  subjectId String   @map("subject_id") @db.Uuid
+  quizId    String   @map("quiz_id") @db.Uuid
+  addedAt   DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  quiz    Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@id([subjectId, quizId])
+  @@index([quizId])
+  @@map("subject_quizzes")
+}
+
 // ---------- Lớp ----------
 
 /// DR-09. Lớp chỉ có trong tổ chức (RB-46).
 model Classroom {
-  id         String    @id @default(uuid()) @db.Uuid
-  orgId      String    @map("org_id") @db.Uuid
-  ownerId    String    @map("owner_id") @db.Uuid
-  name       String
-  liveForm   Json?     @map("live_form")
+  id           String    @id @default(uuid()) @db.Uuid
+  orgId        String    @map("org_id") @db.Uuid
+  ownerId      String    @map("owner_id") @db.Uuid
+  name         String
+  /// Môn của lớp (RB-55); null là "Chưa phân loại".
+  subjectId    String?   @map("subject_id") @db.Uuid
+  semester     Semester?
+  /// Năm học dạng "2026-2027".
+  academicYear String?   @map("academic_year")
+  liveForm     Json?     @map("live_form")
   /// 6 ký tự, không dùng ký tự dễ nhầm (0, O, 1, I); đổi mã thì mã cũ hết hiệu lực (RB-21).
-  code       String    @unique
-  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  code         String    @unique
+  archivedAt   DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   org          Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
   owner        Account       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  subject      Subject?      @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   members      ClassMember[]
   assignments  Assignment[]
   liveSessions LiveSession[]
   paperExams   PaperExam[]
 
   @@index([ownerId])
+  @@index([subjectId])
   @@map("classes")
 }
 
@@ -427,6 +485,14 @@ model LiveParticipant {
   avatar            Json
   formAnswers       Json?     @map("form_answers")
   identifierValue   String?   @map("identifier_value")
+  /// Live lớp: sinh viên trong danh sách lớp được gắn kết quả (RB-58). Tự gắn khi identifierValue khớp MSSV, hoặc
+  /// giảng viên ghép tay sau phiên; null là "Ngoài danh sách" (live lớp) hoặc không áp dụng (live mở).
+  linkedAccountId   String?   @map("linked_account_id") @db.Uuid
+  linkedAt          DateTime? @map("linked_at") @db.Timestamptz(3)
+  /// true: giảng viên ghép tay; false: tự gắn theo MSSV.
+  linkedManually    Boolean   @default(false) @map("linked_manually")
+  /// RB-58: giảng viên cho MSSV này vào lại từ thiết bị khác; lần vào kế tiếp thay token cũ rồi xoá mốc này.
+  rejoinAllowedAt   DateTime? @map("rejoin_allowed_at") @db.Timestamptz(3)
   tokenHash         String    @unique @map("token_hash")
   joinedAt          DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
   kickedAt          DateTime? @map("kicked_at") @db.Timestamptz(3)
@@ -435,12 +501,15 @@ model LiveParticipant {
   questionStartedAt DateTime? @map("question_started_at") @db.Timestamptz(3)
   finishedAt        DateTime? @map("finished_at") @db.Timestamptz(3)
 
-  session LiveSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  account Account?     @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  answers LiveAnswer[]
+  session       LiveSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  account       Account?     @relation("LiveParticipantAccount", fields: [accountId], references: [id], onDelete: SetNull)
+  linkedAccount Account?     @relation("LiveParticipantLinked", fields: [linkedAccountId], references: [id], onDelete: SetNull)
+  answers       LiveAnswer[]
 
   @@unique([sessionId, name])
   @@unique([sessionId, identifierValue])
+  /// RB-58: một sinh viên chỉ được gắn với một người tham gia trong mỗi phiên.
+  @@unique([sessionId, linkedAccountId])
   @@index([sessionId])
   @@map("live_participants")
 }

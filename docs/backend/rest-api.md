@@ -66,16 +66,16 @@ Mọi lỗi trả `Content-Type: application/problem+json` theo RFC 9457, có th
 }
 ```
 
-| HTTP  | Khi nào                                             | Ví dụ `code`                                                                                                                                                              |
-| ----- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `400` | Dữ liệu vào sai định dạng                           | `VALIDATION_FAILED`                                                                                                                                                       |
-| `401` | Thiếu hoặc sai token                                | `UNAUTHENTICATED`                                                                                                                                                         |
-| `403` | Đã đăng nhập nhưng không có quyền                   | `NOT_OWNER` (RB-19), `ADMIN_ACCOUNT_ONLY`, `ORG_ROLE_REQUIRED` (RB-43, RB-46)                                                                                             |
-| `404` | Không tìm thấy                                      | `QUIZ_NOT_FOUND`, `ROOM_NOT_FOUND`, `PAPER_EXAM_NOT_FOUND`, `PAPER_SHEET_NOT_FOUND`                                                                                       |
-| `409` | Trạng thái hiện tại không cho phép                  | `ASSIGNMENT_CLOSED`, `LIVE_ALREADY_STARTED`, `LIVE_NOT_ENDED`, `LIVE_MODE_MISMATCH`, `ANSWER_LOCKED`, `VERSION_CONFLICT`, `PAPER_EXAM_LOCKED`, `PAPER_SHEETS_NEED_REVIEW` |
-| `410` | Liên kết đã hết hạn                                 | `INVITATION_EXPIRED`, `ACTIVATION_EXPIRED`                                                                                                                                |
-| `422` | Vi phạm quy tắc nghiệp vụ dù dữ liệu đúng định dạng | `QUIZ_INVALID` (RB-01, RB-02), `LAST_ADMIN`, `ACCOUNT_IN_USE` (RB-44), `ORG_MEMBER_LIMIT`, `PAPER_EXAM_TOO_MANY_QUESTIONS`, `PAPER_SHEET_UNREADABLE`                      |
-| `429` | Gọi quá nhiều lần                                   | `RATE_LIMITED`                                                                                                                                                            |
+| HTTP  | Khi nào                                             | Ví dụ `code`                                                                                                                                                                                                                                        |
+| ----- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400` | Dữ liệu vào sai định dạng                           | `VALIDATION_FAILED`                                                                                                                                                                                                                                 |
+| `401` | Thiếu hoặc sai token                                | `UNAUTHENTICATED`                                                                                                                                                                                                                                   |
+| `403` | Đã đăng nhập nhưng không có quyền                   | `NOT_OWNER` (RB-19), `ADMIN_ACCOUNT_ONLY`, `ORG_ROLE_REQUIRED` (RB-43, RB-46)                                                                                                                                                                       |
+| `404` | Không tìm thấy                                      | `QUIZ_NOT_FOUND`, `ROOM_NOT_FOUND`, `PAPER_EXAM_NOT_FOUND`, `PAPER_SHEET_NOT_FOUND`, `SUBJECT_NOT_FOUND`                                                                                                                                            |
+| `409` | Trạng thái hiện tại không cho phép                  | `ASSIGNMENT_CLOSED`, `LIVE_ALREADY_STARTED`, `LIVE_NOT_ENDED`, `LIVE_MODE_MISMATCH`, `ANSWER_LOCKED`, `VERSION_CONFLICT`, `PAPER_EXAM_LOCKED`, `PAPER_SHEETS_NEED_REVIEW`, `SUBJECT_CODE_TAKEN`, `STUDENT_ALREADY_LINKED`, `STUDENT_ALREADY_JOINED` |
+| `410` | Liên kết đã hết hạn                                 | `INVITATION_EXPIRED`, `ACTIVATION_EXPIRED`                                                                                                                                                                                                          |
+| `422` | Vi phạm quy tắc nghiệp vụ dù dữ liệu đúng định dạng | `QUIZ_INVALID` (RB-01, RB-02), `LAST_ADMIN`, `ACCOUNT_IN_USE` (RB-44), `ORG_MEMBER_LIMIT`, `PAPER_EXAM_TOO_MANY_QUESTIONS`, `PAPER_SHEET_UNREADABLE`                                                                                                |
+| `429` | Gọi quá nhiều lần                                   | `RATE_LIMITED`, `ACTIVATION_RESEND_LIMIT` (RB-57)                                                                                                                                                                                                   |
 
 Danh sách mã lỗi đặt ở `@aquora/contracts` (`ERROR_CODES`) để frontend hiện đúng thông báo tiếng Việt. `type` là `https://aquora.vn/errors/` cộng mã viết thường, nối bằng gạch ngang. Ví dụ cho từng loại lỗi (nghiệp vụ, lỗi theo trường, trường lạ, 501 của hàm còn TODO, 500 không lộ chi tiết): `apps/api/src/common/errors/problem-details.filter.spec.ts`.
 
@@ -152,6 +152,15 @@ Cột **Quyền**: Mở (không cần đăng nhập), Đăng nhập (mọi tài 
 | POST        | `/quizzes/{quizId}/revision`         | Chủ sở hữu                | Tạo bản sửa (hoặc trả bản đang có)                                 | T-02               |
 | POST        | `/quizzes/{quizId}/revision/publish` | Chủ sở hữu                | Xuất bản bản sửa, hoạt động đã mở giữ bản cũ                       | T-03; RB-04        |
 
+Nhập câu hỏi từ file (F9, BR-TEA-14, RB-61): `multipart/form-data`, trường `file` (.json, .csv UTF-8, .xlsx; tối đa 2 MB, 200 câu). Định dạng cột: `QUESTION_IMPORT_COLUMNS` ở contracts và [question-types.md](question-types.md) mục 6. File có dòng lỗi thì không nhập câu nào.
+
+| Phương thức | Đường dẫn                            | Quyền                     | Việc                                                     | Màn, quy tắc     |
+| ----------- | ------------------------------------ | ------------------------- | -------------------------------------------------------- | ---------------- |
+| GET         | `/quizzes/import/templates/{format}` | Đăng nhập                 | Tải file mẫu (`json`, `csv`, `xlsx`)                     | BR-TEA-14        |
+| POST        | `/quizzes/import/preview`            | Đăng nhập (không phải QT) | Đọc file, trả câu đọc được và lỗi từng dòng; chưa ghi gì | BR-TEA-14; RB-61 |
+| POST        | `/quizzes/import`                    | Đăng nhập (không phải QT) | Tạo quiz nháp mới từ file (trường `title` tùy chọn)      | BR-TEA-14; RB-61 |
+| POST        | `/quizzes/{quizId}/import`           | Chủ sở hữu                | Thêm câu vào cuối quiz nháp, kèm trường `version`        | BR-TEA-14; RB-61 |
+
 Dạng câu hỏi (BRD v0.7 RB-02a đến RB-02h): mỗi câu có `type` (`SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE`, `FILL_IN`, `ORDERING`, `MATCHING`, `POLL`, `OPEN_ENDED`); thiếu `type` là `SINGLE_CHOICE`. Nội dung từng dạng, câu trả lời (`AnswerValue`) và cách chấm: [question-types.md](question-types.md). F18 chuyển `SaveQuizRequest.questions`, `QuizDetail.questions` sang `AnyQuestionInput`; F19, F20 thêm `response` vào câu trả lời live và bài tự làm (trường đã có trong contracts, tùy chọn).
 
 ### Public quizzes (BR-GST-06)
@@ -162,6 +171,21 @@ Dạng câu hỏi (BRD v0.7 RB-02a đến RB-02h): mỗi câu có `type` (`SINGL
 | GET         | `/public-quizzes/{quizId}`                  | Mở    | Thông tin và câu hỏi, **không có đáp án**                       | P-02         |
 | POST        | `/public-quizzes/{quizId}/practice-answers` | Mở    | Gửi một câu, máy chủ trả đúng hay sai và đáp án đúng của câu đó | P-02; RB-45  |
 | POST        | `/public-quizzes/{quizId}/plays`            | Mở    | Ghi một lượt chơi xong (tăng `plays`)                           | P-02; RB-45  |
+
+### Subjects (F10)
+
+Môn học và kho quiz theo môn (BRD v0.7 BR-TEA-11, RB-54, RB-55). Môn thuộc tổ chức đang làm việc của người gọi; cần vai trò Giảng viên ở đó. Lớp "Chưa phân loại" là lớp có `subjectId` null. `ClassSummary` có thêm `subjectId`, `subjectCode`, `semester` (`HK1`, `HK2`, `HK3`), `academicYear` ("2026-2027").
+
+| Phương thức | Đường dẫn                                 | Quyền   | Việc                                                                           | Quy tắc   |
+| ----------- | ----------------------------------------- | ------- | ------------------------------------------------------------------------------ | --------- |
+| GET         | `/subjects`                               | GV-TC   | Môn của tôi (`archived`, `q`, sort `code`, `name`, `createdAt`)                | BR-TEA-11 |
+| POST        | `/subjects`                               | GV-TC   | Tạo môn: `code` (ví dụ CSC10004), `name`                                       | RB-54     |
+| GET         | `/subjects/{subjectId}`                   | Chủ môn | Môn kèm lớp theo học kỳ (`terms`) và kho quiz                                  | BR-TEA-11 |
+| PATCH       | `/subjects/{subjectId}`                   | Chủ môn | Đổi mã, tên, lưu trữ (`archived`)                                              | RB-54     |
+| POST        | `/subjects/{subjectId}/quizzes`           | Chủ môn | Thêm quiz của tôi vào kho (`quizIds`), quiz đã có thì bỏ qua                   | RB-55     |
+| DELETE      | `/subjects/{subjectId}/quizzes/{quizId}`  | Chủ môn | Bỏ quiz khỏi kho, không xoá quiz                                               | RB-55     |
+| POST        | `/subjects/{subjectId}/classes`           | Chủ môn | Tạo lớp của môn: `name`, `semester`, `academicYear`, `copyLiveFormFromClassId` | RB-55     |
+| PUT         | `/subjects/{subjectId}/classes/{classId}` | Chủ môn | Xếp lớp có sẵn vào môn và học kỳ                                               | RB-55     |
 
 ### Classes (E4, SCRUM-92)
 
@@ -219,6 +243,14 @@ Tạo phiên: nếu không gửi `advanceMode` thì dùng `TEACHER`; nếu khôn
 | PATCH       | `/live-sessions/{sessionId}/participants/me`                         | Khách                                         | Đổi nhân vật khi phòng còn CHỜ                                                                          | G-02; RB-36                           |
 | PUT         | `/live-sessions/{sessionId}/participants/me/answers/{questionIndex}` | Khách                                         | Trả lời một câu (idempotent)                                                                            | G-03, G-04; RB-09, RB-10, RB-26       |
 
+Live lớp không cần đăng nhập (F14, RB-22, RB-24, RB-58): người vào bằng PIN hoặc QR và form; mã định danh khớp MSSV của sinh viên trong lớp thì kết quả gắn vào sinh viên đó (`ParticipantView.linkedStudent`, chỉ host thấy), không khớp là "Ngoài danh sách". Cùng MSSV vào lần hai từ thiết bị khác trả `409 STUDENT_ALREADY_JOINED` cho tới khi host cho vào lại.
+
+| Phương thức | Đường dẫn                                                              | Quyền     | Việc                                                           | Quy tắc |
+| ----------- | ---------------------------------------------------------------------- | --------- | -------------------------------------------------------------- | ------- |
+| GET         | `/live-sessions/{sessionId}/roster`                                    | Chủ phiên | Đã gắn, "Ngoài danh sách", sinh viên vắng (chỉ phiên `CLASS`)  | RB-58   |
+| PATCH       | `/live-sessions/{sessionId}/participants/{participantId}/link`         | Chủ phiên | Ghép tay với sinh viên trong lớp (`accountId`), null là bỏ gắn | RB-58   |
+| POST        | `/live-sessions/{sessionId}/participants/{participantId}/allow-rejoin` | Chủ phiên | Cho MSSV này vào lại từ thiết bị khác                          | RB-58   |
+
 Biểu mẫu live lớp (F13): `PATCH /classes/{classId}/live-form` nhận `{ "form": { "fields": [...] } }` và trả `ClassDetail.liveForm`. Mỗi trường có `id` ổn định, `type` (`NUMBER`, `LETTERS`, `TEXT`, `EMAIL`, `SELECT`), `label`, `required`; có thể thêm `placeholder`, `minLength`, `maxLength`, `minValue`, `maxValue`, `options`, `identifier`, `displayName`. Tối đa 6 trường; chỉ một trường được đánh dấu mã định danh và một trường tên hiển thị. `NUMBER` là **chuỗi chữ số** để giữ số 0 đầu MSSV. `SELECT` cần danh sách lựa chọn. Lưu mẫu của lớp chỉ dành cho chủ lớp đang hoạt động.
 
 Khi `POST /live-sessions` tạo phiên `CLASS`, có thể gửi `form` riêng; bỏ trống thì chụp `liveForm` của lớp vào phiên. `GET /live-rooms/{pin}` và `GET /live-sessions/{id}` trả `form` của phiên. Người mới vào live lớp gửi `formAnswers` là đối tượng `id → chuỗi`; API kiểm tra lại mọi trường và trả `400 VALIDATION_FAILED` kèm `errors` theo trường khi sai. Mã định danh không trùng trong phiên; tên hiển thị dùng làm tên người chơi. Chỉ host thấy `formAnswers` ở danh sách người tham gia; CSV báo cáo phiên thêm cột theo thứ tự trường của biểu mẫu. Live mở bằng PIN giữ nguyên luồng cũ.
@@ -248,6 +280,16 @@ phân biệt với `denominator > 0` nhưng tỷ lệ đúng 0%. Người chưa 
 | GET         | `/live-sessions/{sessionId}/report.csv`  | Chủ phiên                                      | Xuất CSV                                                   | T-09                     |
 | GET         | `/assignments/{assignmentId}/report.csv` | Chủ sở hữu                                     | Xuất CSV                                                   | T-09                     |
 | GET         | `/me/history`                            | Đăng nhập                                      | Lịch sử làm bài và live của tôi                            | S-09                     |
+
+### Gradebook (F16)
+
+Bảng điểm lớp tính từ hoạt động đã công bố, không lưu riêng (BRD v0.7 BR-TEA-13, BR-LRN-09, RB-60): bài về nhà đã đóng, live lớp đã kết thúc (chỉ người đã gắn sinh viên), kiểm tra giấy đã công bố. Ô sinh viên không tham gia là `null`, không tính 0; `average10` là trung bình thang 10 của các ô có điểm. Bài về nhà gồm cả sinh viên chưa kích hoạt (`RecipientProgress.activated`, F15, RB-59).
+
+| Phương thức | Đường dẫn                           | Quyền   | Việc                                           | Quy tắc          |
+| ----------- | ----------------------------------- | ------- | ---------------------------------------------- | ---------------- |
+| GET         | `/classes/{classId}/gradebook`      | Chủ lớp | Bảng điểm: cột là hoạt động, dòng là sinh viên | BR-TEA-13; RB-60 |
+| GET         | `/classes/{classId}/gradebook.xlsx` | Chủ lớp | Xuất Excel, MSSV dạng chữ                      | BR-TEA-13        |
+| GET         | `/me/grades`                        | NH-TC   | Điểm đã công bố của tôi ở mọi lớp              | BR-LRN-09; RB-60 |
 
 ### Paper exams (E12, F21 đến F23)
 

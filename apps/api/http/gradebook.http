@@ -1,0 +1,46 @@
+# Bảng điểm lớp và điểm của sinh viên (F16). Đặc tả: docs/backend/rest-api.md mục Gradebook.
+# Chạy "loginTeacher" (Nguyễn Thu Hà, chủ lớp CSC10004 · Nhóm 2) và "loginLearner" (Hoàng Lan Chi) trước.
+
+@teacherEmail = ha.nt@hcmus.edu.vn
+@learnerEmail = chi.hl@hcmus.edu.vn
+@teacherToken = {{loginTeacher.response.body.$.access_token}}
+@learnerToken = {{loginLearner.response.body.$.access_token}}
+@classId = 0d000000-0000-4000-8000-000000000001
+
+### Đăng nhập giảng viên
+# @name loginTeacher
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{teacherEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Đăng nhập người học
+# @name loginLearner
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{learnerEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Bảng điểm lớp (chủ lớp)
+GET {{baseUrl}}/classes/{{classId}}/gradebook
+Authorization: Bearer {{teacherToken}}
+
+### Xuất Excel bảng điểm
+GET {{baseUrl}}/classes/{{classId}}/gradebook.xlsx
+Authorization: Bearer {{teacherToken}}
+
+### Điểm của tôi ở mọi lớp (người học)
+GET {{baseUrl}}/me/grades
+Authorization: Bearer {{learnerToken}}
+
+### Người học mở bảng điểm lớp: phải bị từ chối (NOT_OWNER)
+GET {{baseUrl}}/classes/{{classId}}/gradebook
+Authorization: Bearer {{learnerToken}}

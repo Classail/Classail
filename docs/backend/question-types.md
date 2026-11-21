@@ -60,3 +60,29 @@ Hợp đồng request, response đã có đủ trường mới (tùy chọn) đ�
 | Quiz công khai (tự chơi)                  | Đi cùng F19 hoặc F20: `PublicQuizDetail.questions` và `PracticeAnswerRequest` theo dạng mới                                                                                                                                                                             |
 
 Thứ tự gợi ý: F18 trước (có câu dạng mới trong database), F19 và F20 làm song song sau khi F18 lưu được câu.
+
+## 6. Nhập câu hỏi từ file
+
+F9 (BR-TEA-14, RB-61) đọc file ở API (`QuestionImportParser`, `apps/api/src/modules/quizzes/quiz-import.parser.ts`). Tối đa 2 MB, 200 câu mỗi lần; có dòng lỗi thì không nhập câu nào.
+
+- **JSON:** mảng `AnyQuestionInput`, giống body của `PUT /quizzes/{id}`.
+- **CSV (UTF-8) và Excel (trang tính đầu):** dòng đầu là tiêu đề, đúng tên cột ở `QUESTION_IMPORT_COLUMNS`.
+
+| Cột                     | Nội dung                                                                                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                  | Một trong tám dạng ở mục 1; bỏ trống là `SINGLE_CHOICE`                                                                                                           |
+| `text`                  | Nội dung câu                                                                                                                                                      |
+| `option1` đến `option6` | Lựa chọn; `ORDERING` là các mục theo thứ tự đúng; `MATCHING` là `vế trái \| vế phải`; `TRUE_FALSE`, `FILL_IN`, `OPEN_ENDED` để trống                              |
+| `answer`                | `SINGLE_CHOICE`: `B` hoặc `2`; `MULTIPLE_CHOICE`: `A,C`; `TRUE_FALSE`: `Đúng` hoặc `Sai`; `FILL_IN`: các đáp án chấp nhận cách nhau bằng `\|`; dạng khác để trống |
+
+Ví dụ CSV:
+
+```csv
+type,text,option1,option2,option3,option4,option5,option6,answer
+SINGLE_CHOICE,Độ phức tạp tìm kiếm trên cây AVL?,O(1),O(log n),O(n),O(n log n),,,B
+MULTIPLE_CHOICE,Cấu trúc nào là tuyến tính?,Mảng,Cây,Danh sách liên kết,Đồ thị,,,"A,C"
+TRUE_FALSE,Ngăn xếp hoạt động theo LIFO,,,,,,,Đúng
+FILL_IN,Mã môn Cấu trúc dữ liệu ở HCMUS là?,,,,,,,CSC10004
+```
+
+Cách so của `FILL_IN` khi nhập từ file dùng mặc định (không phân biệt hoa thường, không bỏ dấu); giảng viên chỉnh sau trên trang soạn quiz.

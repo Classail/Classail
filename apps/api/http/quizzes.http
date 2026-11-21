@@ -103,3 +103,35 @@ Authorization: Bearer {{token}}
 ### Xoá quiz thử (204)
 DELETE {{baseUrl}}/quizzes/{{newQuizId}}
 Authorization: Bearer {{token}}
+
+### Nhập câu hỏi từ file (F9): tải file mẫu CSV
+GET {{baseUrl}}/quizzes/import/templates/csv
+Authorization: Bearer {{token}}
+
+### Nhập câu hỏi: xem trước (đặt file thử ở apps/api/http/samples/cau-hoi.csv, chỉ dữ liệu HCMUS)
+POST {{baseUrl}}/quizzes/import/preview
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=AquoraBoundary
+
+--AquoraBoundary
+Content-Disposition: form-data; name="file"; filename="cau-hoi.csv"
+Content-Type: text/csv
+
+< ./samples/cau-hoi.csv
+--AquoraBoundary--
+
+### Nhập câu hỏi: tạo quiz nháp mới từ file
+POST {{baseUrl}}/quizzes/import
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=AquoraBoundary
+
+--AquoraBoundary
+Content-Disposition: form-data; name="title"
+
+Ôn tập CSC10004 từ file
+--AquoraBoundary
+Content-Disposition: form-data; name="file"; filename="cau-hoi.csv"
+Content-Type: text/csv
+
+< ./samples/cau-hoi.csv
+--AquoraBoundary--

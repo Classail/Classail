@@ -12,3 +12,5 @@ export * from './lib/live-form';
 export * from './lib/reports';
 export * from './lib/question-types';
 export * from './lib/paper-exams';
+export * from './lib/subjects';
+export * from './lib/gradebook';

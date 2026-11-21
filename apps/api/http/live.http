@@ -396,3 +396,20 @@ X-Participant-Token: {{joinClassStudentCheck.response.body.$.participantToken}}
 ### Kết thúc rồi thử vào lại: LIVE_ENDED
 POST {{baseUrl}}/live-sessions/{{createClassLiveCheck.response.body.$.id}}/end
 Authorization: Bearer {{hostToken}}
+
+### Live lớp (F14): đối chiếu người tham gia với danh sách lớp
+GET {{baseUrl}}/live-sessions/{{sessionId}}/roster
+Authorization: Bearer {{hostToken}}
+
+### Ghép tay người "Ngoài danh sách" với một sinh viên trong lớp (accountId null để bỏ gắn)
+PATCH {{baseUrl}}/live-sessions/{{sessionId}}/participants/{{participantId}}/link
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{
+  "accountId": "0b000000-0000-4000-8000-000000000003"
+}
+
+### Cho MSSV của người này vào lại từ thiết bị khác
+POST {{baseUrl}}/live-sessions/{{sessionId}}/participants/{{participantId}}/allow-rejoin
+Authorization: Bearer {{hostToken}}

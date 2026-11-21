@@ -1,0 +1,159 @@
+import { Test } from '@nestjs/testing';
+import type { AuthUser } from '../../common/auth/auth-user';
+import { ClockService } from '../../infrastructure/clock/clock.service';
+import { toSubjectDetail } from './subjects.mapper';
+import { SubjectsPolicy } from './subjects.policy';
+import {
+  SUBJECTS_REPOSITORY,
+  type SubjectsRepository,
+  type SubjectWithContent,
+} from './subjects.repository';
+import { SubjectsService } from './subjects.service';
+
+const NOW = new Date('2026-11-21T08:00:00.000Z');
+const ORG_ID = '99999999-9999-4999-8999-999999999999';
+const HA: AuthUser = {
+  id: '11111111-1111-4111-8111-111111111111',
+  email: 'ha.nt@hcmus.edu.vn',
+  name: 'Nguyễn Thu Hà',
+  activeOrgId: ORG_ID,
+  memberships: [{ orgId: ORG_ID, role: 'TEACHER' }],
+};
+const LEARNER: AuthUser = {
+  ...HA,
+  id: '22222222-2222-4222-8222-222222222222',
+  memberships: [{ orgId: ORG_ID, role: 'LEARNER' }],
+};
+
+const subject = (
+  patch: Partial<SubjectWithContent> = {},
+): SubjectWithContent => ({
+  id: '33333333-3333-4333-8333-333333333333',
+  orgId: ORG_ID,
+  ownerId: HA.id,
+  code: 'CSC10004',
+  name: 'Cấu trúc dữ liệu và giải thuật',
+  archivedAt: null,
+  createdAt: NOW,
+  _count: { classes: 0, quizzes: 0 },
+  classes: [],
+  quizzes: [],
+  ...patch,
+});
+
+async function setup() {
+  const repo = {
+    list: jest.fn(),
+    findById: jest.fn(),
+    findByCode: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    findOwnedQuizIds: jest.fn(),
+    addQuizzes: jest.fn(),
+    removeQuiz: jest.fn(),
+    findClassById: jest.fn(),
+    createClass: jest.fn(),
+    assignClass: jest.fn(),
+  } satisfies Record<keyof SubjectsRepository, jest.Mock>;
+  const moduleRef = await Test.createTestingModule({
+    providers: [
+      SubjectsService,
+      SubjectsPolicy,
+      { provide: SUBJECTS_REPOSITORY, useValue: repo },
+      { provide: ClockService, useValue: { now: () => NOW } },
+    ],
+  }).compile();
+  return { service: moduleRef.get(SubjectsService), repo };
+}
+
+describe('SubjectsService', () => {
+  describe('khung dựng sẵn', () => {
+    it('list lấy môn của tôi trong tổ chức đang làm việc, sắp theo mã (mẫu đã làm)', async () => {
+      const { service, repo } = await setup();
+      repo.list.mockResolvedValue({ items: [subject()], total: 1 });
+      const page = await service.list(HA, {});
+      expect(repo.list).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ownerId: HA.id,
+          orgId: ORG_ID,
+          archived: false,
+          orderBy: { code: 'asc' },
+        }),
+      );
+      expect(page.data[0]).toMatchObject({ code: 'CSC10004', archived: false });
+    });
+
+    it('người học không có trang Môn học (ORG_ROLE_REQUIRED, RB-46)', async () => {
+      const { service } = await setup();
+      await expect(service.list(LEARNER, {})).rejects.toMatchObject({
+        code: 'ORG_ROLE_REQUIRED',
+      });
+    });
+
+    it('giảng viên khác nhận NOT_OWNER; không có môn thì SUBJECT_NOT_FOUND', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValueOnce(subject({ ownerId: LEARNER.id }));
+      await expect(service.get(HA, subject().id)).rejects.toMatchObject({
+        code: 'NOT_OWNER',
+      });
+      repo.findById.mockResolvedValueOnce(null);
+      await expect(service.get(HA, subject().id)).rejects.toMatchObject({
+        code: 'SUBJECT_NOT_FOUND',
+      });
+    });
+
+    it('toSubjectDetail gom lớp theo học kỳ, mới nhất trước', () => {
+      const cls = (
+        id: string,
+        academicYear: string | null,
+        semester: 'HK1' | 'HK2' | null,
+      ) => ({
+        id,
+        orgId: ORG_ID,
+        ownerId: HA.id,
+        name: id,
+        code: 'K7M2QX',
+        subjectId: subject().id,
+        semester,
+        academicYear,
+        liveForm: null,
+        archivedAt: null,
+        createdAt: NOW,
+        _count: { members: 3 },
+      });
+      const detail = toSubjectDetail(
+        subject({
+          classes: [
+            cls('a', '2025-2026', 'HK2'),
+            cls('b', '2026-2027', 'HK1'),
+            cls('c', null, null),
+          ],
+        }),
+      );
+      expect(
+        detail.terms.map((t) => `${t.academicYear} ${t.semester}`),
+      ).toEqual(['2026-2027 HK1', '2025-2026 HK2', 'null null']);
+    });
+  });
+
+  describe('create, update (F10)', () => {
+    it.todo('mã môn trùng môn khác của tôi thì SUBJECT_CODE_TAKEN (RB-54)');
+    it.todo(
+      'lưu trữ môn đặt archivedAt theo giờ máy chủ, không đụng lớp hay quiz',
+    );
+  });
+
+  describe('kho quiz (F10)', () => {
+    it.todo('chỉ thêm quiz của tôi; quiz đã có thì bỏ qua (RB-55)');
+    it.todo('môn lưu trữ thì SUBJECT_ARCHIVED');
+  });
+
+  describe('lớp của môn (F10)', () => {
+    it.todo(
+      'tạo lớp có học kỳ, năm học, sinh mã lớp; chép form live từ lớp cũ cùng môn',
+    );
+    it.todo(
+      'xếp lớp "Chưa phân loại" vào môn; lớp của người khác thì NOT_OWNER',
+    );
+  });
+});

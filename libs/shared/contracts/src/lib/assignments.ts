@@ -38,6 +38,8 @@ export interface RecipientProgress {
   accountId: Id;
   name: string;
   status: CompletionStatus;
+  /** false: sinh viên do giảng viên nhập chưa kích hoạt tài khoản (F15, RB-59); hiện "Chưa kích hoạt". */
+  activated?: boolean;
   answeredCount: number;
   submittedAt: IsoDate | null;
 }

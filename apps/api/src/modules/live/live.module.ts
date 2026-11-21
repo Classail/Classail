@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { SupabaseJwtGuard } from '../../common/auth/supabase-jwt.guard';
+import { LiveRosterController } from './live-roster.controller';
+import { LiveRosterService } from './live-roster.service';
 import { LiveController } from './live.controller';
 import { LiveGateway } from './live.gateway';
 import { LivePolicy } from './live.policy';
@@ -9,9 +11,10 @@ import { LiveService } from './live.service';
 
 // EventEmitter2 (EventEmitterModule.forRoot), ClockService và PrismaService đến từ module toàn cục ở app.module.ts.
 @Module({
-  controllers: [LiveController],
+  controllers: [LiveController, LiveRosterController],
   providers: [
     LiveService,
+    LiveRosterService,
     LivePolicy,
     // Repository pattern: service nhận interface qua token; đổi cài đặt chỉ sửa dòng này.
     { provide: LIVE_REPOSITORY, useClass: LivePrismaRepository },
