@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Aquora Giảng viên",
+    "slug": "aquora-teacher",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "aquora-teacher",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "vn.aquora.teacher"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#F3F2F8"
+      },
+      "edgeToEdgeEnabled": true,
+      "package": "vn.aquora.teacher"
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F3F2F8"
+        }
+      ],
+      "expo-router",
+      "expo-secure-store"
+    ]
+  }
+}

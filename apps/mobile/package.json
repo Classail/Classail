@@ -1,0 +1,34 @@
+{
+  "name": "@aquora/mobile",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "eas-build-pre-install": "cd ../../ && node tools/scripts/eas-build-pre-install.mjs . apps/mobile",
+    "eas-build-post-install": "cd ../../ && node tools/scripts/eas-build-post-install.mjs . apps/mobile"
+  },
+  "dependencies": {
+    "@aquora/contracts": "workspace:*",
+    "@expo/metro": "*",
+    "@expo/vector-icons": "*",
+    "@supabase/supabase-js": "^2.119.0",
+    "@testing-library/react-native": "*",
+    "expo": "*",
+    "expo-constants": "~56.0.27",
+    "expo-linking": "~56.0.19",
+    "expo-router": "~56.2.22",
+    "expo-secure-store": "~56.0.4",
+    "expo-splash-screen": "*",
+    "expo-status-bar": "*",
+    "expo-system-ui": "*",
+    "jest-expo": "*",
+    "react": "*",
+    "react-native": "*",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-screens": "~4.26.2",
+    "react-native-svg": "*",
+    "react-native-svg-transformer": "*",
+    "react-native-url-polyfill": "^4.0.0",
+    "react-native-web": "*"
+  },
+  "main": "expo-router/entry"
+}
