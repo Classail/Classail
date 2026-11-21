@@ -4,6 +4,7 @@ import {
   ESSAY_SHEET_SPEC_VERSION,
   essaySheetGeometry,
   parseEssaySheetQr,
+  type EssayPageIssue,
   type EssayPageReading,
   type EssayRegion,
   type SheetRect,
@@ -21,9 +22,7 @@ import {
   type Homography,
 } from '../paper-exams/paper-exams.vision';
 
-/** Lý do một trang phải chờ giảng viên xử lý (RB-77). */
-export type EssayPageIssue =
-  'QR_UNREADABLE' | 'WRONG_EXAM' | 'STUDENT_ID_UNREADABLE' | 'LOW_CONFIDENCE';
+export type { EssayPageIssue };
 
 export interface EssayAnswerCrop {
   questionIndex: number;
@@ -44,12 +43,14 @@ export const ESSAY_PAGE_READER = Symbol('ESSAY_PAGE_READER');
 export interface EssayPageReader {
   /**
    * Đọc một ảnh trang của bài `examId` có bố cục `regions` (essayLayout). Không thấy bốn mốc góc thì ném
-   * ESSAY_PAGE_UNREADABLE. Đọc được QR thì biết trang và cắt vùng trả lời các câu trên trang đó.
+   * ESSAY_PAGE_UNREADABLE. Đọc được QR thì biết trang và cắt vùng trả lời các câu trên trang đó. `page` có giá trị
+   * (giảng viên gán trang chờ, RB-77) thì cắt theo trang đó, không cần QR.
    */
   read(
     image: Buffer,
     examId: string,
     regions: EssayRegion[],
+    page?: number,
   ): Promise<EssayPageRead>;
 }
 
@@ -68,6 +69,7 @@ export class SharpEssayPageReader implements EssayPageReader {
     image: Buffer,
     examId: string,
     regions: EssayRegion[],
+    pageOverride?: number,
   ): Promise<EssayPageRead> {
     const g = essaySheetGeometry();
     const gray = await this.sheet.decode(image);
@@ -91,7 +93,8 @@ export class SharpEssayPageReader implements EssayPageReader {
       if (!studentId) issues.add('STUDENT_ID_UNREADABLE');
     }
 
-    const page = qr && !issues.has('WRONG_EXAM') ? qr.page : null;
+    const page =
+      pageOverride ?? (qr && !issues.has('WRONG_EXAM') ? qr.page : null);
     const onPage = page === null ? [] : regions.filter((r) => r.page === page);
     const crops: EssayAnswerCrop[] = [];
     for (const r of onPage)

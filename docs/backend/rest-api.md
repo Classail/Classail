@@ -333,22 +333,25 @@ Phiếu `NEEDS_REVIEW` có `issues`: `STUDENT_ID_UNREADABLE`, `VERSION_UNREADABL
 
 ### Essay exams (E13, F28 đến F30)
 
-Bài kiểm tra tự luận trên giấy (BRD v0.9 BR-17, BR-TEA-15, RB-75 đến RB-82). Luồng, phiếu, đọc trang: [essay-exams.md](essay-exams.md). Mọi endpoint cần vai trò Giảng viên trong tổ chức của lớp; sau khi tạo chỉ chủ bài thao tác. Trạng thái `DRAFT` → `COLLECTING` → `PUBLISHED`.
+Bài kiểm tra tự luận trên giấy (BRD v0.9 BR-17, BR-TEA-15, RB-75 đến RB-82). Luồng, phiếu, đọc trang: [essay-exams.md](essay-exams.md). Mọi endpoint cần vai trò Giảng viên trong tổ chức của lớp; sau khi tạo chỉ chủ bài thao tác. Riêng `my-result` cho sinh viên có bài làm đã duyệt trong bài đã công bố. Trạng thái `DRAFT` → `COLLECTING` → `PUBLISHED`.
 
-| Phương thức | Đường dẫn                                 | Quyền   | Việc                                                                                         | Feature, quy tắc  |
-| ----------- | ----------------------------------------- | ------- | -------------------------------------------------------------------------------------------- | ----------------- |
-| GET         | `/essay-exams`                            | GV-TC   | Bài tôi tạo (lọc `classId`, `status`, `q`)                                                   | F28               |
-| POST        | `/essay-exams`                            | GV-TC   | Tạo bài cho một lớp: câu, điểm tối đa, đáp án mẫu, rubric, số dòng                           | F28; RB-75        |
-| GET         | `/essay-exams/{examId}`                   | Chủ bài | Câu, rubric, đáp án mẫu, vùng trả lời từng câu trên phiếu                                    | F28               |
-| PATCH       | `/essay-exams/{examId}`                   | Chủ bài | Sửa tên, câu, rubric, bật tắt AI (sau khi chốt chỉ tên, AI, rubric, đáp án mẫu)              | F28; RB-75        |
-| DELETE      | `/essay-exams/{examId}`                   | Chủ bài | Xoá bài nháp                                                                                 | F28               |
-| POST        | `/essay-exams/{examId}/lock`              | Chủ bài | Chốt đề, sang `COLLECTING`                                                                   | F28; RB-75        |
-| GET         | `/essay-exams/{examId}/pdf`               | Chủ bài | PDF phiếu: `kind=sheet` (một bộ trống), `kind=roster-sheets` (mỗi sinh viên một bộ)          | F28; RB-76        |
-| POST        | `/essay-exams/{examId}/pages`             | Chủ bài | `multipart/form-data`: `image`, `clientUploadId`; đọc trang, gom bài làm, xếp hàng gợi ý     | F29; RB-76, RB-77 |
-| GET         | `/essay-exams/{examId}/scripts`           | Chủ bài | Bài làm: trạng thái, số trang đã nhận, điểm đã duyệt                                         | F30               |
-| GET         | `/essay-scripts/{scriptId}`               | Chủ bài | Từng câu: chữ AI chép, điểm gợi ý, độ tin cậy, URL ảnh vùng trả lời 10 phút                  | F30; RB-78        |
-| PATCH       | `/essay-scripts/{scriptId}`               | Chủ bài | Sửa điểm từng tiêu chí, nhận xét, duyệt                                                      | F30; RB-78, RB-82 |
-| POST        | `/essay-exams/{examId}/approve-confident` | Chủ bài | Duyệt hàng loạt bài mà mọi câu trên ngưỡng tin cậy                                           | F30; RB-79        |
-| POST        | `/essay-exams/{examId}/publish`           | Chủ bài | Công bố vào bảng điểm lớp (thang 10); còn bài chưa duyệt thì `409 ESSAY_SCRIPTS_NEED_REVIEW` | F30; RB-82        |
+| Phương thức | Đường dẫn                                 | Quyền     | Việc                                                                                         | Feature, quy tắc  |
+| ----------- | ----------------------------------------- | --------- | -------------------------------------------------------------------------------------------- | ----------------- |
+| GET         | `/essay-exams`                            | GV-TC     | Bài tôi tạo (lọc `classId`, `status`, `q`)                                                   | F28               |
+| POST        | `/essay-exams`                            | GV-TC     | Tạo bài cho một lớp: câu, điểm tối đa, đáp án mẫu, rubric, số dòng                           | F28; RB-75        |
+| GET         | `/essay-exams/{examId}`                   | Chủ bài   | Câu, rubric, đáp án mẫu, vùng trả lời từng câu trên phiếu                                    | F28               |
+| PATCH       | `/essay-exams/{examId}`                   | Chủ bài   | Sửa tên, câu, rubric, bật tắt AI (sau khi chốt chỉ tên, AI, rubric, đáp án mẫu)              | F28; RB-75        |
+| DELETE      | `/essay-exams/{examId}`                   | Chủ bài   | Xoá bài nháp                                                                                 | F28               |
+| POST        | `/essay-exams/{examId}/lock`              | Chủ bài   | Chốt đề, sang `COLLECTING`                                                                   | F28; RB-75        |
+| GET         | `/essay-exams/{examId}/pdf`               | Chủ bài   | PDF phiếu: `kind=sheet` (một bộ trống), `kind=roster-sheets` (mỗi sinh viên một bộ)          | F28; RB-76        |
+| POST        | `/essay-exams/{examId}/pages`             | Chủ bài   | `multipart/form-data`: `image`, `clientUploadId`; đọc trang, gom bài làm, xếp hàng gợi ý     | F29; RB-76, RB-77 |
+| GET         | `/essay-exams/{examId}/scripts`           | Chủ bài   | Bài làm: trạng thái, số trang đã nhận, điểm đã duyệt                                         | F30               |
+| GET         | `/essay-scripts/{scriptId}`               | Chủ bài   | Từng câu: chữ AI chép, điểm gợi ý, độ tin cậy, URL ảnh vùng trả lời 10 phút                  | F30; RB-78        |
+| PATCH       | `/essay-scripts/{scriptId}`               | Chủ bài   | Sửa điểm từng tiêu chí, nhận xét, duyệt                                                      | F30; RB-78, RB-82 |
+| POST        | `/essay-exams/{examId}/approve-confident` | Chủ bài   | Duyệt hàng loạt bài mà mọi câu trên ngưỡng tin cậy                                           | F30; RB-79        |
+| POST        | `/essay-exams/{examId}/publish`           | Chủ bài   | Công bố vào bảng điểm lớp (thang 10); còn bài chưa duyệt thì `409 ESSAY_SCRIPTS_NEED_REVIEW` | F30; RB-82        |
+| GET         | `/essay-exams/{examId}/pages`             | Chủ bài   | Trang ảnh đã nhận (lọc `status`, ví dụ `NEEDS_REVIEW`), URL ảnh 10 phút                      | F30; RB-77        |
+| PATCH       | `/essay-pages/{pageId}`                   | Chủ bài   | Gán trang chờ cho MSSV và số trang, hoặc `reject: true` để bỏ trang                          | F30; RB-77        |
+| GET         | `/essay-exams/{examId}/my-result`         | Đăng nhập | Điểm từng câu, từng tiêu chí và nhận xét đã duyệt của tôi sau khi công bố                    | F30; RB-78        |
 
 Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/practice/[quizId]`) là mã mới cho hai màn thêm ngày 06/11/2026; cần bổ sung vào bản đồ màn hình ở `docs/design/02`.

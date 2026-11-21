@@ -56,6 +56,7 @@ const examRow = (
   createdAt: NOW,
   lockedAt: null,
   publishedAt: null,
+  imagesPurgedAt: null,
   classroom: { name: 'CSC10004 · Nhóm 2' },
   questions: [
     {
@@ -96,6 +97,18 @@ async function setup() {
     sumAiCostSince: jest.fn(),
     listScriptIdsByStatus: jest.fn(),
     resetSuggestions: jest.fn().mockResolvedValue([]),
+    listScripts: jest.fn(),
+    findScriptById: jest.fn(),
+    findScriptByAccount: jest.fn(),
+    listScriptsForApproval: jest.fn(),
+    saveReview: jest.fn().mockResolvedValue(undefined),
+    countPending: jest.fn(),
+    listPages: jest.fn(),
+    findPageById: jest.fn(),
+    updatePage: jest.fn(),
+    listExamsToPurge: jest.fn(),
+    listImagePaths: jest.fn(),
+    markImagesPurged: jest.fn(),
   };
   const reader = { read: jest.fn() };
   const images = {
@@ -441,13 +454,427 @@ describe('EssayExamsService', () => {
     });
   });
 
-  describe('F30', () => {
-    it.todo(
-      'reviewScript: điểm tiêu chí không vượt điểm tiêu chí, duyệt ghi người duyệt và thời điểm (SCRUM-166)',
-    );
-    it.todo('approveConfident: bỏ qua bài có câu cần chấm tay (SCRUM-166)');
-    it.todo(
-      'publish: còn bài chưa duyệt thì ESSAY_SCRIPTS_NEED_REVIEW (SCRUM-166)',
-    );
+  describe('F30: duyệt, công bố', () => {
+    const SCRIPT_ID = '0e000000-0000-4000-8000-000000000001';
+    const PAGE_ID = '0c000000-0000-4000-8000-000000000001';
+    const STUDENT = '22120001';
+    const collecting = (patch: Partial<EssayExamWithQuestions> = {}) =>
+      examRow({
+        status: 'COLLECTING',
+        _count: { scripts: 1, pages: 1 },
+        ...patch,
+      });
+    const answer = (patch: Record<string, unknown> = {}) => ({
+      id: 'a0',
+      scriptId: SCRIPT_ID,
+      questionIndex: 0,
+      regionPath: 'exam/q0.jpg',
+      transcript: 'Dò tuyến tính tìm ô kế tiếp.',
+      aiScores: [
+        { criterion: 0, points: 2 },
+        { criterion: 1, points: 0.5 },
+      ],
+      aiComment: 'Thiếu ví dụ đầy đủ.',
+      aiConfidence: 0.9,
+      needsManual: false,
+      finalScores: null,
+      finalComment: null,
+      reviewedBy: null,
+      reviewedAt: null,
+      ...patch,
+    });
+    const script = (patch: Record<string, unknown> = {}, exam = collecting()) =>
+      ({
+        id: SCRIPT_ID,
+        examId: EXAM_ID,
+        studentId: STUDENT,
+        accountId: 'acc-1',
+        status: 'NEEDS_REVIEW',
+        grade10: null,
+        approvedBy: null,
+        approvedAt: null,
+        createdAt: NOW,
+        account: { name: 'Trần Minh Khoa' },
+        pages: [{ pageNumber: 1 }],
+        exam,
+        answers: [answer()],
+        ...patch,
+      }) as never;
+
+    it('listScripts: tên lấy từ tài khoản hoặc danh sách lớp, đếm trang khác nhau', async () => {
+      const { service, repo } = await setup();
+      repo.findExamById.mockResolvedValue(collecting());
+      repo.listScripts.mockResolvedValue([
+        script({ pages: [{ pageNumber: 1 }, { pageNumber: 1 }] }),
+        script({
+          id: 's2',
+          studentId: '22120002',
+          accountId: null,
+          account: null,
+          pages: [],
+        }),
+      ]);
+      repo.listRoster.mockResolvedValue([
+        { accountId: 'acc-2', name: 'Lê Thảo Vy', studentId: '22120002' },
+      ]);
+      const list = await service.listScripts(HA, EXAM_ID);
+      expect(list.map((s) => [s.studentName, s.pagesReceived])).toEqual([
+        ['Trần Minh Khoa', 1],
+        ['Lê Thảo Vy', 0],
+      ]);
+    });
+
+    it('getScript: không phải chủ bài thì NOT_OWNER; có URL ảnh vùng trả lời', async () => {
+      const { service, repo, images } = await setup();
+      repo.findScriptById.mockResolvedValue(script());
+      images.signedUrl.mockResolvedValue({
+        url: 'https://ky/q0',
+        expiresAt: NOW,
+      });
+      await expect(service.getScript(HUY, SCRIPT_ID)).rejects.toMatchObject({
+        code: 'NOT_OWNER',
+      });
+      const detail = await service.getScript(HA, SCRIPT_ID);
+      expect(detail.answerImageUrls).toEqual(['https://ky/q0']);
+      expect(detail.answers[0]).toMatchObject({
+        aiConfidence: 0.9,
+        needsManual: false,
+      });
+    });
+
+    it('reviewScript: điểm vượt điểm tiêu chí hoặc thiếu tiêu chí thì ESSAY_SCORES_INVALID', async () => {
+      const { service, repo } = await setup();
+      repo.findScriptById.mockResolvedValue(script());
+      await expect(
+        service.reviewScript(HA, SCRIPT_ID, {
+          answers: [
+            {
+              questionIndex: 0,
+              scores: [
+                { criterion: 0, points: 2.5 },
+                { criterion: 1, points: 1 },
+              ],
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({ code: 'ESSAY_SCORES_INVALID' });
+      await expect(
+        service.reviewScript(HA, SCRIPT_ID, {
+          answers: [
+            { questionIndex: 0, scores: [{ criterion: 0, points: 2 }] },
+          ],
+        }),
+      ).rejects.toMatchObject({ code: 'ESSAY_SCORES_INVALID' });
+      expect(repo.saveReview).not.toHaveBeenCalled();
+    });
+
+    it('reviewScript: sửa một câu rồi duyệt ghi người duyệt, thời điểm, điểm thang 10 (RB-78, RB-82)', async () => {
+      const { service, repo, images } = await setup();
+      repo.findScriptById.mockResolvedValue(script());
+      images.signedUrl.mockResolvedValue({ url: 'u', expiresAt: NOW });
+      await service.reviewScript(HA, SCRIPT_ID, {
+        answers: [
+          {
+            questionIndex: 0,
+            scores: [
+              { criterion: 1, points: 1 },
+              { criterion: 0, points: 1.5 },
+            ],
+            comment: 'Ví dụ tốt.',
+          },
+        ],
+        approve: true,
+      });
+      expect(repo.saveReview).toHaveBeenCalledWith(SCRIPT_ID, {
+        answers: [
+          {
+            questionIndex: 0,
+            finalScores: [
+              { criterion: 0, points: 1.5 },
+              { criterion: 1, points: 1 },
+            ],
+            finalComment: 'Ví dụ tốt.',
+          },
+        ],
+        reviewerId: HA.id,
+        at: NOW,
+        status: 'APPROVED',
+        approval: { grade10: 8.33 },
+      });
+    });
+
+    it('reviewScript: duyệt nhận điểm AI cho câu chưa sửa; câu cần chấm tay chưa có điểm thì chặn (RB-79)', async () => {
+      const { service, repo, images } = await setup();
+      images.signedUrl.mockResolvedValue({ url: 'u', expiresAt: NOW });
+      repo.findScriptById.mockResolvedValue(script());
+      await service.reviewScript(HA, SCRIPT_ID, { approve: true });
+      expect(repo.saveReview).toHaveBeenCalledWith(
+        SCRIPT_ID,
+        expect.objectContaining({
+          answers: [
+            {
+              questionIndex: 0,
+              finalScores: answer().aiScores,
+              finalComment: 'Thiếu ví dụ đầy đủ.',
+            },
+          ],
+          approval: { grade10: 8.33 },
+        }),
+      );
+
+      repo.findScriptById.mockResolvedValue(
+        script({ answers: [answer({ needsManual: true })] }),
+      );
+      await expect(
+        service.reviewScript(HA, SCRIPT_ID, { approve: true }),
+      ).rejects.toMatchObject({ code: 'ESSAY_SCORES_INVALID' });
+    });
+
+    it('reviewScript: đang chờ AI thì ESSAY_SCRIPT_NOT_READY; đã công bố thì ESSAY_EXAM_PUBLISHED', async () => {
+      const { service, repo } = await setup();
+      repo.findScriptById.mockResolvedValue(script({ status: 'AI_PENDING' }));
+      await expect(
+        service.reviewScript(HA, SCRIPT_ID, { approve: true }),
+      ).rejects.toMatchObject({ code: 'ESSAY_SCRIPT_NOT_READY' });
+      repo.findScriptById.mockResolvedValue(
+        script({}, collecting({ status: 'PUBLISHED' })),
+      );
+      await expect(
+        service.reviewScript(HA, SCRIPT_ID, { approve: true }),
+      ).rejects.toMatchObject({ code: 'ESSAY_EXAM_PUBLISHED' });
+    });
+
+    it('reviewScript: sửa điểm bài đã duyệt mà không duyệt lại thì quay về chờ duyệt', async () => {
+      const { service, repo, images } = await setup();
+      images.signedUrl.mockResolvedValue({ url: 'u', expiresAt: NOW });
+      repo.findScriptById.mockResolvedValue(
+        script({ status: 'APPROVED', grade10: 8.33 }),
+      );
+      await service.reviewScript(HA, SCRIPT_ID, {
+        answers: [
+          {
+            questionIndex: 0,
+            scores: [
+              { criterion: 0, points: 2 },
+              { criterion: 1, points: 1 },
+            ],
+          },
+        ],
+      });
+      expect(repo.saveReview).toHaveBeenCalledWith(
+        SCRIPT_ID,
+        expect.objectContaining({ status: 'NEEDS_REVIEW', approval: null }),
+      );
+    });
+
+    it('approveConfident: bỏ qua bài có câu cần chấm tay hoặc dưới ngưỡng (RB-79)', async () => {
+      const { service, repo } = await setup();
+      repo.findExamById.mockResolvedValue(collecting());
+      repo.listScriptsForApproval.mockResolvedValue([
+        script(),
+        script({ id: 's2', answers: [answer({ needsManual: true })] }),
+        script({ id: 's3', answers: [answer({ aiConfidence: 0.5 })] }),
+        script({ id: 's4', answers: [] }),
+      ]);
+      await expect(service.approveConfident(HA, EXAM_ID)).resolves.toEqual({
+        approvedCount: 1,
+        skippedCount: 3,
+      });
+      expect(repo.saveReview).toHaveBeenCalledTimes(1);
+      expect(repo.saveReview).toHaveBeenCalledWith(
+        SCRIPT_ID,
+        expect.objectContaining({
+          status: 'APPROVED',
+          approval: { grade10: 8.33 },
+        }),
+      );
+    });
+
+    it('publish: còn bài chưa duyệt hoặc trang chờ thì ESSAY_SCRIPTS_NEED_REVIEW', async () => {
+      const { service, repo } = await setup();
+      repo.findExamById.mockResolvedValue(collecting());
+      repo.countPending.mockResolvedValue({ scripts: 2, pages: 1 });
+      await expect(service.publish(HA, EXAM_ID)).rejects.toMatchObject({
+        code: 'ESSAY_SCRIPTS_NEED_REVIEW',
+        message:
+          'Còn 2 bài làm chưa duyệt và 1 trang chờ xử lý. Xử lý hết rồi công bố.',
+      });
+      repo.findExamById.mockResolvedValue(
+        collecting({ _count: { scripts: 0, pages: 0 } }),
+      );
+      await expect(service.publish(HA, EXAM_ID)).rejects.toMatchObject({
+        code: 'ESSAY_SCRIPTS_NEED_REVIEW',
+      });
+      expect(repo.updateExam).not.toHaveBeenCalled();
+    });
+
+    it('publish: duyệt hết thì PUBLISHED, ghi mốc công bố (RB-82)', async () => {
+      const { service, repo } = await setup();
+      repo.findExamById.mockResolvedValue(collecting());
+      repo.countPending.mockResolvedValue({ scripts: 0, pages: 0 });
+      repo.updateExam.mockResolvedValue(
+        collecting({ status: 'PUBLISHED', publishedAt: NOW }),
+      );
+      const exam = await service.publish(HA, EXAM_ID);
+      expect(repo.updateExam).toHaveBeenCalledWith(EXAM_ID, {
+        status: 'PUBLISHED',
+        publishedAt: NOW,
+      });
+      expect(exam.status).toBe('PUBLISHED');
+    });
+
+    describe('resolvePage (RB-77)', () => {
+      const page = (patch: Record<string, unknown> = {}) =>
+        ({
+          id: PAGE_ID,
+          examId: EXAM_ID,
+          scriptId: null,
+          pageNumber: null,
+          imagePath: 'exam/trang.jpg',
+          qrPayload: null,
+          studentIdRead: null,
+          status: 'NEEDS_REVIEW',
+          issues: ['QR_UNREADABLE', 'STUDENT_ID_UNREADABLE'],
+          clientUploadId: null,
+          scannedAt: NOW,
+          exam: collecting(),
+          ...patch,
+        }) as never;
+
+      it('bỏ trang thì REJECTED', async () => {
+        const { service, repo, images } = await setup();
+        repo.findPageById.mockResolvedValue(page());
+        repo.updatePage.mockImplementation(
+          async (_id, data) =>
+            ({
+              ...(page() as object),
+              ...data,
+            }) as never,
+        );
+        images.signedUrl.mockResolvedValue({ url: 'u', expiresAt: NOW });
+        const view = await service.resolvePage(HA, PAGE_ID, { reject: true });
+        expect(view.status).toBe('REJECTED');
+      });
+
+      it('MSSV ngoài danh sách lớp hoặc trang vượt số trang in thì VALIDATION_FAILED', async () => {
+        const { service, repo } = await setup();
+        repo.findPageById.mockResolvedValue(page());
+        repo.listRoster.mockResolvedValue([
+          { accountId: 'acc-1', name: 'Trần Minh Khoa', studentId: STUDENT },
+        ]);
+        await expect(
+          service.resolvePage(HA, PAGE_ID, { studentId: '99999999', page: 1 }),
+        ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+        await expect(
+          service.resolvePage(HA, PAGE_ID, { studentId: STUDENT, page: 2 }),
+        ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+      });
+
+      it('gán trang: cắt vùng câu theo trang đã gán, đủ trang thì xếp hàng gợi ý', async () => {
+        const { service, repo, reader, images, grading } = await setup();
+        repo.findPageById.mockResolvedValue(page());
+        repo.listRoster.mockResolvedValue([
+          { accountId: 'acc-1', name: 'Trần Minh Khoa', studentId: STUDENT },
+        ]);
+        repo.findOrCreateScript.mockResolvedValue({
+          id: SCRIPT_ID,
+          status: 'INCOMPLETE',
+        } as never);
+        images.get.mockResolvedValue(Buffer.from('anh'));
+        images.signedUrl.mockResolvedValue({ url: 'u', expiresAt: NOW });
+        reader.read.mockResolvedValue({
+          reading: {},
+          issues: [],
+          crops: [{ questionIndex: 0, image: Buffer.from('q0') }],
+        });
+        repo.updatePage.mockImplementation(
+          async (_id, data) =>
+            ({
+              ...(page() as object),
+              ...data,
+            }) as never,
+        );
+        repo.upsertAnswerRegion.mockResolvedValue(null);
+        repo.countMatchedPages.mockResolvedValue(1);
+        const view = await service.resolvePage(HA, PAGE_ID, {
+          studentId: STUDENT,
+          page: 1,
+        });
+        expect(reader.read).toHaveBeenCalledWith(
+          expect.any(Buffer),
+          EXAM_ID,
+          expect.any(Array),
+          1,
+        );
+        expect(repo.findOrCreateScript).toHaveBeenCalledWith(
+          EXAM_ID,
+          STUDENT,
+          'acc-1',
+        );
+        expect(view).toMatchObject({ status: 'MATCHED', page: 1 });
+        expect(repo.setScriptStatus).toHaveBeenCalledWith(
+          SCRIPT_ID,
+          'AI_PENDING',
+        );
+        expect(grading.enqueue).toHaveBeenCalledWith(SCRIPT_ID);
+      });
+
+      it('trang đã khớp thì không xử lý lại', async () => {
+        const { service, repo } = await setup();
+        repo.findPageById.mockResolvedValue(page({ status: 'MATCHED' }));
+        await expect(
+          service.resolvePage(HA, PAGE_ID, { reject: true }),
+        ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+      });
+    });
+
+    it('myResult: bài chưa công bố thì ESSAY_EXAM_NOT_FOUND; trả điểm, nhận xét đã duyệt, không có độ tin cậy', async () => {
+      const { service, repo } = await setup();
+      const student: AuthUser = {
+        ...HA,
+        id: 'acc-1',
+        email: 'khoa.tm@hcmus.edu.vn',
+        memberships: [{ orgId: HCMUS, role: 'LEARNER' }],
+      } as AuthUser;
+      repo.findExamById.mockResolvedValue(collecting());
+      await expect(service.myResult(student, EXAM_ID)).rejects.toMatchObject({
+        code: 'ESSAY_EXAM_NOT_FOUND',
+      });
+      const published = collecting({ status: 'PUBLISHED', publishedAt: NOW });
+      repo.findExamById.mockResolvedValue(published);
+      repo.findScriptByAccount.mockResolvedValue(
+        script(
+          {
+            status: 'APPROVED',
+            grade10: 8.33,
+            answers: [
+              answer({
+                finalScores: [
+                  { criterion: 0, points: 1.5 },
+                  { criterion: 1, points: 1 },
+                ],
+                finalComment: 'Ví dụ tốt.',
+              }),
+            ],
+          },
+          published,
+        ),
+      );
+      const result = await service.myResult(student, EXAM_ID);
+      expect(result).toMatchObject({
+        points: 2.5,
+        grade10: 8.33,
+        totalPoints: 3,
+      });
+      expect(result.questions[0]).toMatchObject({
+        comment: 'Ví dụ tốt.',
+        rubric: [
+          expect.objectContaining({ awarded: 1.5 }),
+          expect.objectContaining({ awarded: 1 }),
+        ],
+      });
+      expect(JSON.stringify(result)).not.toContain('aiConfidence');
+      expect(repo.findScriptByAccount).toHaveBeenCalledWith(EXAM_ID, 'acc-1');
+    });
   });
 });

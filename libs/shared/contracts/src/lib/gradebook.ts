@@ -5,10 +5,14 @@ export const GRADEBOOK_ACTIVITY_TYPES = [
   'ASSIGNMENT',
   'LIVE',
   'PAPER_EXAM',
+  'ESSAY_EXAM',
 ] as const;
 export type GradebookActivityType = (typeof GRADEBOOK_ACTIVITY_TYPES)[number];
 
-/** Một cột: một hoạt động đã công bố của lớp (bài về nhà đã đóng, live lớp đã kết thúc, kiểm tra giấy đã công bố). */
+/**
+ * Một cột: một hoạt động đã công bố của lớp (bài về nhà đã đóng, live lớp đã kết thúc, kiểm tra giấy đã công bố, bài
+ * tự luận đã công bố). ESSAY_EXAM: questionCount là số câu tự luận, ô có score là tổng điểm đã duyệt (RB-82).
+ */
 export interface GradebookColumn {
   activityId: Id;
   type: GradebookActivityType;
@@ -20,8 +24,9 @@ export interface GradebookColumn {
 
 /** Một ô; null ở mảng cells là sinh viên không tham gia hoạt động (để trống, không tính 0, RB-60). */
 export interface GradebookCell {
+  /** Số câu đúng; ESSAY_EXAM luôn 0 (chấm theo rubric, xem score). */
   correctCount: number;
-  /** correctCount × POINTS_PER_CORRECT (RB-17). */
+  /** correctCount × POINTS_PER_CORRECT (RB-17); ESSAY_EXAM là tổng điểm giảng viên đã duyệt. */
   score: number;
   /** Thang 10, làm tròn 2 chữ số. */
   grade10: number;

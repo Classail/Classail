@@ -28,8 +28,10 @@ import {
   type EssayExamDetail,
   type EssayExamSummary,
   type EssayPageReceipt,
+  type EssayPageView,
   type EssayScriptDetail,
   type EssayScriptView,
+  type MyEssayResult,
   type Paginated,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -37,7 +39,10 @@ import { CurrentUser } from '../../common/auth/current-user.decorator';
 import {
   CreateEssayExamDto,
   EssayExamQueryDto,
+  EssayPageQueryDto,
   EssayPdfQueryDto,
+  ResolveEssayPageDto,
+  ReviewEssayScriptDto,
   UpdateEssayExamDto,
   UploadEssayPageDto,
 } from './essay-exams.dto';
@@ -51,7 +56,8 @@ const pageUpload = FileInterceptor('image', {
 });
 
 /**
- * Controller chỉ khai báo route và gọi đúng một hàm service. Hai gốc đường dẫn (/essay-exams, /essay-scripts) nên
+ * Controller chỉ khai báo route và gọi đúng một hàm service. Ba gốc đường dẫn (/essay-exams, /essay-scripts,
+ * /essay-pages) nên
  * @Controller() để trống. Endpoint: docs/backend/rest-api.md, mục Essay exams.
  */
 @ApiTags('essay-exams')
@@ -195,8 +201,9 @@ export class EssayExamsController {
   reviewScript(
     @CurrentUser() user: AuthUser,
     @Param('scriptId', ParseUUIDPipe) scriptId: string,
+    @Body() dto: ReviewEssayScriptDto,
   ): Promise<EssayScriptDetail> {
-    return this.exams.reviewScript(user, scriptId);
+    return this.exams.reviewScript(user, scriptId, dto);
   }
 
   @Post('essay-exams/:examId/approve-confident')
@@ -219,5 +226,41 @@ export class EssayExamsController {
     @Param('examId', ParseUUIDPipe) examId: string,
   ): Promise<EssayExamDetail> {
     return this.exams.publish(user, examId);
+  }
+
+  @Get('essay-exams/:examId/pages')
+  @ApiOperation({
+    summary: 'Trang ảnh đã nhận, lọc trang chờ xử lý (F30, RB-77)',
+  })
+  listPages(
+    @CurrentUser() user: AuthUser,
+    @Param('examId', ParseUUIDPipe) examId: string,
+    @Query() query: EssayPageQueryDto,
+  ): Promise<EssayPageView[]> {
+    return this.exams.listPages(user, examId, query);
+  }
+
+  @Patch('essay-pages/:pageId')
+  @ApiOperation({
+    summary:
+      'Gán trang chờ cho sinh viên và số trang, hoặc bỏ trang (F30, RB-77)',
+  })
+  resolvePage(
+    @CurrentUser() user: AuthUser,
+    @Param('pageId', ParseUUIDPipe) pageId: string,
+    @Body() dto: ResolveEssayPageDto,
+  ): Promise<EssayPageView> {
+    return this.exams.resolvePage(user, pageId, dto);
+  }
+
+  @Get('essay-exams/:examId/my-result')
+  @ApiOperation({
+    summary: 'Điểm và nhận xét đã duyệt của tôi (sinh viên, F30, RB-78)',
+  })
+  myResult(
+    @CurrentUser() user: AuthUser,
+    @Param('examId', ParseUUIDPipe) examId: string,
+  ): Promise<MyEssayResult> {
+    return this.exams.myResult(user, examId);
   }
 }

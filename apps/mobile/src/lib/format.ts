@@ -1,4 +1,8 @@
-import type { PaperExamStatus, Semester } from '@aquora/contracts';
+import type {
+  EssayExamStatus,
+  PaperExamStatus,
+  Semester,
+} from '@aquora/contracts';
 
 const SEMESTER_LABEL: Record<Semester, string> = {
   HK1: 'HK1',
@@ -23,3 +27,14 @@ export const PAPER_EXAM_STATUS_LABEL: Record<PaperExamStatus, string> = {
   SCANNING: 'Đang nhận phiếu',
   PUBLISHED: 'Đã công bố',
 };
+
+export const ESSAY_EXAM_STATUS_LABEL: Record<EssayExamStatus, string> = {
+  DRAFT: 'Nháp',
+  COLLECTING: 'Đang nhận bài',
+  PUBLISHED: 'Đã công bố',
+};
+
+/** Điểm kiểu Việt Nam: 8,25. */
+export function formatPoints(n: number): string {
+  return n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+}

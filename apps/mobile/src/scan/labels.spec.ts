@@ -1,5 +1,10 @@
 import type { PaperSheetView } from '@aquora/contracts';
-import { formatGrade, missingCount, sheetSummary } from './labels';
+import {
+  essayPageSummary,
+  formatGrade,
+  missingCount,
+  sheetSummary,
+} from './labels';
 
 const base: PaperSheetView = {
   id: 's1',
@@ -50,5 +55,28 @@ describe('nhãn phiếu', () => {
       { accountId: null, status: 'NEEDS_REVIEW' as const },
     ];
     expect(missingCount(30, sheets)).toBe(29);
+  });
+});
+
+describe('essayPageSummary', () => {
+  it('trang đã gom và trang chờ xử lý', () => {
+    expect(
+      essayPageSummary({
+        pageId: 'p1',
+        scriptId: 's1',
+        studentId: '22120001',
+        page: 2,
+        status: 'MATCHED',
+      }),
+    ).toBe('Đã nhận: 22120001 · trang 2');
+    expect(
+      essayPageSummary({
+        pageId: 'p2',
+        scriptId: null,
+        studentId: null,
+        page: null,
+        status: 'NEEDS_REVIEW',
+      }),
+    ).toContain('Gán MSSV');
   });
 });

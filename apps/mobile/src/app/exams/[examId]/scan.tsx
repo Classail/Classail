@@ -13,7 +13,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, StateView } from '../../../components/ui';
-import { ISSUE_LABEL, sheetSummary } from '../../../scan/labels';
+import {
+  ISSUE_LABEL,
+  essayPageSummary,
+  sheetSummary,
+} from '../../../scan/labels';
 import { useScanQueue } from '../../../scan/queue-context';
 import {
   motionSpread,
@@ -24,13 +28,16 @@ import {
 import { colors, radius, space } from '../../../theme';
 
 // Màn quét phiếu trắc nghiệm hàng loạt (F27, BRD v0.9 RB-72, RB-73). Chụp xong là vào hàng đợi trên máy rồi tải lên;
-// không chờ máy chủ nên chụp được liên tục, kết quả từng phiếu hiện ở thẻ dưới cùng khi có.
+// không chờ máy chủ nên chụp được liên tục, kết quả từng phiếu hiện ở thẻ dưới cùng khi có. `kind=essay`: chụp từng
+// trang phiếu tự luận bằng camera thường khi máy không có trình quét tài liệu (F30, RB-76).
 
 export default function ScanScreen() {
-  const { examId, title } = useLocalSearchParams<{
+  const { examId, title, kind } = useLocalSearchParams<{
     examId: string;
     title?: string;
+    kind?: string;
   }>();
+  const essay = kind === 'essay';
   const [permission, requestPermission] = useCameraPermissions();
   const { queue, items, online, outcomes } = useScanQueue();
   const camera = useRef<CameraView>(null);
@@ -55,13 +62,13 @@ export default function ScanScreen() {
       setFlash(true);
       setTimeout(() => setFlash(false), 150);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await queue.enqueue(examId, photo.uri);
+      await queue.enqueue(examId, photo.uri, essay ? 'essay' : 'paper');
       setShotCount((n) => n + 1);
       void queue.process();
     } finally {
       setBusy(false);
     }
-  }, [busy, examId, queue, ready]);
+  }, [busy, essay, examId, queue, ready]);
 
   // Tự chụp khi máy đứng yên (RB-72): theo dõi gia tốc kế 20 lần mỗi giây.
   useEffect(() => {
@@ -107,7 +114,10 @@ export default function ScanScreen() {
   return (
     <View style={styles.root}>
       <Stack.Screen
-        options={{ title: title ?? 'Quét phiếu', headerShown: false }}
+        options={{
+          title: title ?? (essay ? 'Chụp trang tự luận' : 'Quét phiếu'),
+          headerShown: false,
+        }}
       />
       <CameraView
         ref={camera}
@@ -152,20 +162,24 @@ export default function ScanScreen() {
             <View
               style={[
                 styles.result,
-                last.kind === 'uploaded' &&
-                  last.sheet.status === 'CONFIRMED' &&
+                ((last.kind === 'uploaded' &&
+                  last.sheet.status === 'CONFIRMED') ||
+                  (last.kind === 'essay-uploaded' &&
+                    last.page.status === 'MATCHED')) &&
                   styles.resultOk,
               ]}
               accessibilityLiveRegion="polite"
             >
               <Text style={styles.resultText}>
-                {last.kind === 'uploaded'
-                  ? last.sheet.status === 'CONFIRMED'
-                    ? `Đã chấm: ${sheetSummary(last.sheet)}`
-                    : `Cần xem lại: ${last.sheet.issues.map((i) => ISSUE_LABEL[i]).join(', ')}`
-                  : last.kind === 'dropped'
-                    ? last.message
-                    : 'Một ảnh quá 7 ngày chưa gửi được đã bị xoá.'}
+                {last.kind === 'essay-uploaded'
+                  ? essayPageSummary(last.page)
+                  : last.kind === 'uploaded'
+                    ? last.sheet.status === 'CONFIRMED'
+                      ? `Đã chấm: ${sheetSummary(last.sheet)}`
+                      : `Cần xem lại: ${last.sheet.issues.map((i) => ISSUE_LABEL[i]).join(', ')}`
+                    : last.kind === 'dropped'
+                      ? last.message
+                      : 'Một ảnh quá 7 ngày chưa gửi được đã bị xoá.'}
               </Text>
             </View>
           ) : null}

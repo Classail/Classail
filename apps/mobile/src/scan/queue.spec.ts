@@ -7,6 +7,7 @@ import {
   retryDelayMs,
   UploadQueue,
   type QueueItem,
+  type Uploader,
   type QueueStore,
   type ScanOutcome,
 } from './queue';
@@ -50,10 +51,7 @@ function memoryStore(initial: QueueItem[] = []) {
   return { store, saved: () => saved, files };
 }
 
-function setup(
-  upload: (item: QueueItem) => Promise<PaperSheetView>,
-  initial: QueueItem[] = [],
-) {
+function setup(upload: Uploader, initial: QueueItem[] = []) {
   let now = new Date('2026-11-21T08:00:00.000Z');
   let n = 0;
   const mem = memoryStore(initial);
@@ -96,6 +94,23 @@ describe('UploadQueue', () => {
     expect(mem.files.size).toBe(0);
     expect(outcomes).toEqual([
       expect.objectContaining({ kind: 'uploaded', id: 'id-1' }),
+    ]);
+  });
+
+  it('trang tự luận (F30): lưu loại ảnh, báo kết quả essay-uploaded', async () => {
+    const page = {
+      pageId: 'p1',
+      scriptId: 's1',
+      studentId: '22120001',
+      page: 1,
+      status: 'MATCHED' as const,
+    };
+    const { queue, mem, outcomes } = setup(async () => page);
+    await queue.enqueue(EXAM, 'cache/trang.jpg', 'essay');
+    expect(mem.saved()).toEqual([expect.objectContaining({ kind: 'essay' })]);
+    await queue.process();
+    expect(outcomes).toEqual([
+      { kind: 'essay-uploaded', id: 'id-1', examId: EXAM, page },
     ]);
   });
 

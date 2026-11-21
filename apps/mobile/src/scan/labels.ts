@@ -1,4 +1,6 @@
 import type {
+  EssayPageReceipt,
+  EssayScriptStatus,
   PaperSheetIssue,
   PaperSheetStatus,
   PaperSheetView,
@@ -49,4 +51,20 @@ export function missingCount(
       .map((s) => s.accountId),
   );
   return Math.max(0, memberCount - linked.size);
+}
+
+export const ESSAY_SCRIPT_STATUS_LABEL: Record<EssayScriptStatus, string> = {
+  INCOMPLETE: 'Thiếu trang',
+  AI_PENDING: 'AI đang gợi ý',
+  NEEDS_REVIEW: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+};
+
+/** Một dòng về trang tự luận vừa gửi: "22120001 · trang 2" hoặc lý do chờ xử lý (RB-77). */
+export function essayPageSummary(page: EssayPageReceipt): string {
+  if (page.status === 'MATCHED')
+    return `Đã nhận: ${page.studentId ?? 'chưa rõ MSSV'}${page.page ? ` · trang ${page.page}` : ''}`;
+  return page.studentId
+    ? `Trang của ${page.studentId} chờ xử lý: không đọc được số trang`
+    : 'Trang chờ xử lý: không đọc được mã QR hay MSSV. Gán MSSV ở danh sách trang chờ.';
 }

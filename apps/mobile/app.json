@@ -43,6 +43,12 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "react-native-document-scanner-plugin",
+        {
+          "cameraPermission": "Aquora dùng camera để quét phiếu tự luận của sinh viên và gửi tới máy chủ của trường để chấm."
+        }
       ]
     ]
   }

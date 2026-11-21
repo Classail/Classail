@@ -56,14 +56,27 @@ Luồng: Lớp của tôi → lớp → bài kiểm tra giấy (đang nhận phi
 
 Giới hạn hiện tại: tự chụp dựa vào việc máy đứng yên, chưa tự nhận ra bốn mốc góc ngay trên máy; ảnh thiếu mốc góc bị máy chủ từ chối trong vài giây và app báo chụp lại. Nhận mốc góc trên máy cần VisionCamera và frame processor (ADR-0006), làm khi có bộ ảnh thử của F31.
 
-## 5. Cấu trúc
+## 5. Chụp và duyệt bài tự luận (F30)
+
+Luồng: Lớp của tôi → lớp → **Bài tự luận của lớp** → bài (đang nhận bài). Căn cứ: BRD v0.9 RB-76 đến RB-82, AC-27; API ở `docs/backend/essay-exams.md` mục 3c.
+
+- **Quét các trang bài làm:** mở trình quét tài liệu của hệ điều hành qua thư viện `react-native-document-scanner-plugin` (VisionKit trên iOS, ML Kit trên Android): tự tìm mép giấy, nắn thẳng, chụp nhiều trang liền rồi trả ảnh từng trang. Mỗi trang vào hàng đợi như phiếu trắc nghiệm (loại `essay`, cùng `clientUploadId`, cùng thử lại khi mất mạng) và gửi tới `POST /essay-exams/{id}/pages`; máy chủ đọc QR hoặc MSSV và gom trang theo sinh viên.
+- Thư viện cần module gốc nên **chỉ có trong bản build** (`development`, `preview`, `production` của EAS hoặc `expo run`), không có trong Expo Go hay bản web. Khi không có, app ẩn nút quét và dùng **Chụp bằng camera** (màn quét của F27 với `kind=essay`, chụp từng trang).
+- **Bài làm:** danh sách theo MSSV với trạng thái (thiếu trang, AI đang gợi ý, chờ duyệt, đã duyệt) và điểm thang 10. Mở một bài để xem ảnh câu trả lời, chữ AI chép, điểm AI gợi ý và độ tin cậy; sửa điểm từng tiêu chí (nhập `1,5` hay `1.5` đều được), nhận xét, rồi **Duyệt bài này**; app mở bài chờ duyệt tiếp theo.
+- **Trang chờ xử lý:** trang không đọc được QR, MSSV hay của bài khác; nhập MSSV và số trang để gom vào bài làm, hoặc bỏ trang.
+- **Duyệt bài chắc chắn** (mọi câu có gợi ý AI trên ngưỡng 0,7) và **Công bố điểm** có trên app như trên web; công bố bị chặn khi còn bài chưa duyệt hay trang chờ.
+
+Cần đo ở F31: trình quét tài liệu cắt sát mép giấy và có thể lọc màu; bốn mốc góc nằm trong lề nên vẫn còn trên ảnh, nhưng cần kiểm tra tỷ lệ đọc được trên bộ ảnh thật.
+
+## 6. Cấu trúc
 
 ```
 apps/mobile/
   app.json, eas.json        cấu hình Expo và EAS (tên app, mã định danh vn.aquora.teacher)
   src/app/                  route của Expo Router: _layout, login, index (lớp của tôi), classes/[classId],
-                            exams/[examId] (bài, scan, review), sheets/[sheetId]
-  src/scan/                 hàng đợi ảnh, lưu tệp, tải lên, tự chụp khi máy đứng yên, nhãn phiếu
+                            exams/[examId] (bài, scan, review), sheets/[sheetId], class-essays/[classId],
+                            essays/[examId] (bài tự luận, pages), essay-scripts/[scriptId]
+  src/scan/                 hàng đợi ảnh, lưu tệp, tải lên, tự chụp khi máy đứng yên, trình quét tài liệu, nhãn
   src/lib/                  env, supabase (đăng nhập, SecureStore), api (gọi REST, lỗi RFC 9457), session, teacher
   src/components/ui.tsx     nút, ô nhập, thẻ, nhãn, trạng thái rỗng/tải/lỗi theo DESIGN.md v2.0
   src/theme.ts              token Đất sét

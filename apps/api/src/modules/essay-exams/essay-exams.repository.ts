@@ -1,6 +1,11 @@
 import type { EssayCriterion, EssayExamStatus } from '@aquora/contracts';
-import type { EssayCriterionScore, EssayScriptStatus } from '@aquora/contracts';
 import type {
+  EssayCriterionScore,
+  EssayPageStatus,
+  EssayScriptStatus,
+} from '@aquora/contracts';
+import type {
+  Account,
   Classroom,
   EssayAnswer,
   EssayExam,
@@ -49,6 +54,7 @@ export interface EssayExamPatch {
   pageCount?: number;
   status?: EssayExamStatus;
   lockedAt?: Date;
+  publishedAt?: Date;
   /** Có thì thay toàn bộ câu (xoá câu cũ, tạo lại theo thứ tự) trong cùng giao dịch. */
   questions?: EssayQuestionData[];
 }
@@ -97,6 +103,36 @@ export interface NewAiCall {
   errorCode: string | null;
   at: Date;
 }
+
+/** Bài làm kèm số trang đã khớp và tên tài khoản sinh viên (danh sách bài làm, F30). */
+export type EssayScriptRow = EssayScript & {
+  account: Pick<Account, 'name'> | null;
+  pages: Pick<EssayPage, 'pageNumber'>[];
+};
+
+/** Bài làm đầy đủ để duyệt: bài thi (câu, rubric), câu trả lời, trang đã khớp. */
+export type EssayScriptFull = EssayScriptRow & {
+  exam: EssayExamWithQuestions;
+  answers: EssayAnswer[];
+};
+
+/** Điểm chốt của một câu do giảng viên sửa hoặc nhận từ gợi ý AI (RB-78, RB-82). */
+export interface EssayFinalAnswer {
+  questionIndex: number;
+  finalScores: EssayCriterionScore[];
+  finalComment: string | null;
+}
+
+export interface EssayReviewData {
+  answers: EssayFinalAnswer[];
+  reviewerId: string;
+  at: Date;
+  status: EssayScriptStatus;
+  /** Có khi duyệt: điểm thang 10 và người duyệt; null thì xoá thông tin duyệt cũ (bài quay lại chờ duyệt). */
+  approval: { grade10: number } | null;
+}
+
+export type EssayPageWithExam = EssayPage & { exam: EssayExamWithQuestions };
 
 export const ESSAY_EXAMS_REPOSITORY = Symbol('ESSAY_EXAMS_REPOSITORY');
 
@@ -154,4 +190,40 @@ export interface EssayExamsRepository {
    * các bài làm đã đặt lại.
    */
   resetSuggestions(examId: string): Promise<string[]>;
+
+  // ---------- Duyệt và công bố (F30) ----------
+
+  /** Bài làm của bài, theo MSSV. */
+  listScripts(examId: string): Promise<EssayScriptRow[]>;
+  findScriptById(scriptId: string): Promise<EssayScriptFull | null>;
+  /** Bài làm của tài khoản trong bài (trang kết quả của sinh viên). */
+  findScriptByAccount(
+    examId: string,
+    accountId: string,
+  ): Promise<EssayScriptFull | null>;
+  /** Bài làm chờ duyệt kèm câu trả lời (duyệt hàng loạt, RB-79). */
+  listScriptsForApproval(examId: string): Promise<EssayScriptFull[]>;
+  /** Ghi điểm chốt các câu (tạo câu trả lời nếu chưa có) và trạng thái bài làm trong một giao dịch. */
+  saveReview(scriptId: string, data: EssayReviewData): Promise<void>;
+  /** Số bài làm chưa APPROVED và số trang NEEDS_REVIEW của bài (chặn công bố). */
+  countPending(examId: string): Promise<{ scripts: number; pages: number }>;
+
+  listPages(examId: string, status?: EssayPageStatus): Promise<EssayPage[]>;
+  findPageById(pageId: string): Promise<EssayPageWithExam | null>;
+  updatePage(
+    pageId: string,
+    data: {
+      scriptId: string | null;
+      pageNumber: number | null;
+      studentIdRead: string | null;
+      status: EssayPageStatus;
+    },
+  ): Promise<EssayPage>;
+
+  /** Bài đã công bố trước `before` mà chưa xoá ảnh (RB-53). */
+  listExamsToPurge(before: Date): Promise<string[]>;
+  /** Đường dẫn mọi ảnh trang và ảnh vùng trả lời của bài. */
+  listImagePaths(examId: string): Promise<string[]>;
+  /** Bỏ đường dẫn ảnh vùng trả lời và ghi mốc đã xoá ảnh. */
+  markImagesPurged(examId: string, at: Date): Promise<void>;
 }

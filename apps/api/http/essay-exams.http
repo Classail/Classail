@@ -1,10 +1,12 @@
 # Bài kiểm tra tự luận trên giấy (E13, F28 đến F30). Đặc tả: docs/backend/essay-exams.md.
-# Chạy "loginTeacher" (Nguyễn Thu Hà, chủ lớp CSC10004 · Nhóm 2) trước.
+# Chạy "loginTeacher" (Nguyễn Thu Hà, chủ lớp CSC10004 · Nhóm 2) trước; xem điểm của sinh viên thì chạy "loginLearner"
+# (Hoàng Lan Chi, người học trong lớp).
 # Cẩn thận: database dùng chung cả nhóm. Các request sửa, chốt dùng bài mới tạo ở "createEssayExam".
-# Endpoint còn TODO trả 501 NOT_IMPLEMENTED cho tới khi feature tương ứng merge.
 
 @teacherEmail = ha.nt@hcmus.edu.vn
+@learnerEmail = chi.hl@hcmus.edu.vn
 @teacherToken = {{loginTeacher.response.body.$.access_token}}
+@learnerToken = {{loginLearner.response.body.$.access_token}}
 @classId = 0d000000-0000-4000-8000-000000000001
 @examId = {{createEssayExam.response.body.$.id}}
 
@@ -16,6 +18,17 @@ Content-Type: application/json
 
 {
   "email": "{{teacherEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Đăng nhập người học
+# @name loginLearner
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{learnerEmail}}",
   "password": "{{seedPassword}}"
 }
 
@@ -104,6 +117,61 @@ Content-Type: image/jpeg
 < ./samples/trang-tu-luan.jpg
 --AquoraBoundary--
 
-### Bài làm (F30, còn TODO)
+### Bài làm của bài (F30)
 GET {{baseUrl}}/essay-exams/{{examId}}/scripts
 Authorization: Bearer {{teacherToken}}
+
+### Một bài làm: chữ AI chép, điểm gợi ý, URL ảnh từng câu. Đặt @scriptId từ kết quả trên
+@scriptId = 0e000000-0000-4000-8000-000000000001
+GET {{baseUrl}}/essay-scripts/{{scriptId}}
+Authorization: Bearer {{teacherToken}}
+
+### Sửa điểm câu 1 (đủ mọi tiêu chí) và duyệt; câu khác nhận điểm AI gợi ý
+PATCH {{baseUrl}}/essay-scripts/{{scriptId}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "answers": [
+    {
+      "questionIndex": 0,
+      "scores": [
+        { "criterion": 0, "points": 1.5 },
+        { "criterion": 1, "points": 1 }
+      ],
+      "comment": "Nêu đúng ý tưởng, ví dụ còn thiếu bước dò."
+    }
+  ],
+  "approve": true
+}
+
+### Duyệt hàng loạt bài mà mọi câu trên ngưỡng tin cậy
+POST {{baseUrl}}/essay-exams/{{examId}}/approve-confident
+Authorization: Bearer {{teacherToken}}
+
+### Trang chờ xử lý (không đọc được QR, MSSV, trang của bài khác)
+GET {{baseUrl}}/essay-exams/{{examId}}/pages?status=NEEDS_REVIEW
+Authorization: Bearer {{teacherToken}}
+
+### Gán trang chờ cho sinh viên và số trang. Đặt @pageId từ kết quả trên
+@pageId = 0c000000-0000-4000-8000-000000000001
+PATCH {{baseUrl}}/essay-pages/{{pageId}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "studentId": "22120001", "page": 1 }
+
+### Bỏ trang chụp nhầm
+PATCH {{baseUrl}}/essay-pages/{{pageId}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "reject": true }
+
+### Công bố điểm vào bảng điểm lớp
+POST {{baseUrl}}/essay-exams/{{examId}}/publish
+Authorization: Bearer {{teacherToken}}
+
+### Sinh viên xem điểm và nhận xét của mình sau khi công bố
+GET {{baseUrl}}/essay-exams/{{examId}}/my-result
+Authorization: Bearer {{learnerToken}}

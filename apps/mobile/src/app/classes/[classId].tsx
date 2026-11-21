@@ -1,5 +1,11 @@
 import type { Paginated, PaperExamSummary } from '@aquora/contracts';
-import { Link, Redirect, Stack, useLocalSearchParams } from 'expo-router';
+import {
+  Link,
+  Redirect,
+  Stack,
+  useLocalSearchParams,
+  useRouter,
+} from 'expo-router';
 import {
   FlatList,
   Pressable,
@@ -8,7 +14,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Badge, Card, StateView, text } from '../../components/ui';
+import { Badge, Button, Card, StateView, text } from '../../components/ui';
 import { api } from '../../lib/api';
 import { PAPER_EXAM_STATUS_LABEL } from '../../lib/format';
 import { useSession } from '../../lib/session';
@@ -23,6 +29,7 @@ const TONE = {
 
 export default function ClassPaperExamsScreen() {
   const { status } = useSession();
+  const router = useRouter();
   const { classId, name, memberCount } = useLocalSearchParams<{
     classId: string;
     name?: string;
@@ -37,8 +44,26 @@ export default function ClassPaperExamsScreen() {
   );
 
   if (status === 'signedOut') return <Redirect href="/login" />;
+  // Bài tự luận (F30) có màn riêng; nút luôn hiện, kể cả khi danh sách trắc nghiệm lỗi.
+  const essays = (
+    <View style={styles.essays}>
+      <Button
+        label="Bài tự luận của lớp"
+        variant="secondary"
+        onPress={() =>
+          router.push({
+            pathname: '/class-essays/[classId]',
+            params: { classId, name: name ?? '' },
+          })
+        }
+      />
+    </View>
+  );
   const title = (
-    <Stack.Screen options={{ title: name ?? 'Bài kiểm tra giấy' }} />
+    <>
+      <Stack.Screen options={{ title: name ?? 'Bài kiểm tra giấy' }} />
+      {essays}
+    </>
   );
 
   if (exams.loading)
@@ -141,4 +166,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  essays: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    backgroundColor: colors.bg,
+  },
 });

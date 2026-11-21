@@ -17,7 +17,7 @@ import {
   type QueueItem,
   type ScanOutcome,
 } from './queue';
-import { uploadQueuedSheet } from './upload';
+import { uploadQueued } from './upload';
 
 interface QueueValue {
   queue: UploadQueue;
@@ -36,7 +36,7 @@ export function ScanQueueProvider({ children }: { children: ReactNode }) {
     () =>
       new UploadQueue(
         fileQueueStore,
-        uploadQueuedSheet,
+        uploadQueued,
         () => new Date(),
         randomUUID,
       ),
