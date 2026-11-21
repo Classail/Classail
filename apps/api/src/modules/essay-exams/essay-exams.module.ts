@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
 import { EssayExamsController } from './essay-exams.controller';
-import { ESSAY_GRADER, NotConfiguredEssayGrader } from './essay-exams.grader';
+import {
+  PAPER_SHEET_IMAGE_STORE,
+  SupabasePaperSheetImageStore,
+} from '../paper-exams/paper-exams.image-store';
+import { GeminiEssayGrader, ESSAY_GRADER } from './essay-exams.grader';
+import { EssayGradingQueue } from './essay-exams.grading';
 import {
   ESSAY_PAGE_READER,
   SharpEssayPageReader,
@@ -16,11 +21,17 @@ import { EssayExamsService } from './essay-exams.service';
   providers: [
     EssayExamsService,
     EssayExamsPolicy,
-    // Repository và adapter nhận qua token; F29 thay NotConfiguredEssayGrader bằng cài đặt gọi mô hình AI đã chọn.
+    EssayGradingQueue,
+    // Repository và adapter nhận qua token. GeminiEssayGrader không gọi AI khi thiếu GEMINI_API_KEY (ADR-0007).
+    // Ảnh trang và vùng trả lời dùng chung kho riêng tư `paper-sheets` với phiếu trắc nghiệm (RB-53).
     { provide: ESSAY_EXAMS_REPOSITORY, useClass: EssayExamsPrismaRepository },
     { provide: ESSAY_SHEET_PDF, useClass: PdfLibEssaySheetRenderer },
     { provide: ESSAY_PAGE_READER, useClass: SharpEssayPageReader },
-    { provide: ESSAY_GRADER, useClass: NotConfiguredEssayGrader },
+    { provide: ESSAY_GRADER, useClass: GeminiEssayGrader },
+    {
+      provide: PAPER_SHEET_IMAGE_STORE,
+      useClass: SupabasePaperSheetImageStore,
+    },
   ],
 })
 export class EssayExamsModule {}

@@ -32,6 +32,28 @@ Bố cục bằng milimét trên A4 dọc, hàm `essaySheetGeometry()` và `essa
 
 Bộ thử: ảnh tổng hợp vẽ theo bố cục, xoay nghiêng, nền bàn (`essay-exams.page-reader.spec.ts`). Bộ ảnh chụp thật là việc của F31.
 
+## 3b. Nhận ảnh trang và gợi ý điểm (F29)
+
+`POST /essay-exams/{id}/pages` (`EssayExamsService.uploadPage`):
+
+1. Chủ bài, bài `COLLECTING`; ảnh JPEG hoặc PNG tối đa 10 MB. Có `clientUploadId` đã nhận thì trả trang cũ; hai lần gửi song song thì lần thua xoá ảnh của mình.
+2. Đọc trang (mục 3). Không thấy mốc góc thì `422 ESSAY_PAGE_UNREADABLE`, không lưu gì.
+3. Có MSSV và không phải trang của bài khác: tìm hoặc tạo bài làm (`essay_scripts`, unique bài + MSSV), khớp tài khoản theo danh sách lớp. Thiếu MSSV hoặc trang của bài khác: trang `NEEDS_REVIEW`, không gắn bài làm (F30 xử lý).
+4. Lưu ảnh trang và ảnh vùng trả lời từng câu vào kho riêng tư `paper-sheets` (RB-53); chụp lại trang thì thay ảnh vùng và xoá gợi ý cũ.
+5. Đủ mọi trang in (`page_count`) thì bài làm sang `AI_PENDING` và vào hàng đợi.
+
+Hàng đợi `EssayGradingQueue` (`essay-exams.grading.ts`), chạy nền trong tiến trình API, 2 bài cùng lúc:
+
+- AI tắt cho bài hoặc chưa có `GEMINI_API_KEY`: mọi câu "Cần chấm tay", không gọi AI (NFR-14).
+- Trước mỗi lần gọi: tổng chi phí của bài (`ESSAY_AI_BUDGET_EXAM_USD`, mặc định 5) hoặc của tháng (`ESSAY_AI_BUDGET_MONTH_USD`, mặc định 100) chạm hạn mức thì dừng, câu còn lại chấm tay (RB-81).
+- Gọi `EssayGrader.suggest` (Gemini, ADR-0007) với ảnh vùng trả lời, nội dung câu, đáp án mẫu, rubric (RB-80); ghi `ai_calls` mỗi lần, kể cả khi lỗi (mô hình, token, chi phí ước tính, mã lỗi).
+- Độ tin cậy dưới `ESSAY_LIMITS.confidenceThreshold` (0,7), chữ không đọc được, bị từ chối, bị cắt hay lỗi: câu `needs_manual` (RB-79).
+- Xong mọi câu thì bài làm sang `NEEDS_REVIEW` để giảng viên duyệt (F30). API khởi động lại thì nhặt lại bài `AI_PENDING`.
+- Sửa rubric hay đáp án mẫu khi `COLLECTING`: xoá gợi ý chưa duyệt, đưa bài làm về `AI_PENDING` và gợi ý lại (RB-75).
+- Không ghi chữ, ảnh hay danh tính sinh viên vào log.
+
+Cấu hình (`apps/api/.env`, Render): `GEMINI_API_KEY` (bí mật, chỉ máy chủ), `ESSAY_AI_MODEL` (mặc định `gemini-4-hydrogen`), `ESSAY_AI_THINKING` (mức suy nghĩ, bỏ trống theo mặc định của mô hình), `ESSAY_AI_BUDGET_EXAM_USD`, `ESSAY_AI_BUDGET_MONTH_USD`.
+
 ## 4. Dữ liệu (DR-20 đến DR-22)
 
 | Bảng              | Nội dung                                                                                                     |
@@ -52,8 +74,8 @@ Bộ thử: ảnh tổng hợp vẽ theo bố cục, xoay nghiêng, nền bàn (
 
 ## 6. Việc của từng feature
 
-| Feature                             | Việc                                                                                                                                                                                                                                             |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| F28 Mẫu phiếu và rubric (SCRUM-164) | Đã làm: hợp đồng, bố cục, migration, tạo sửa chốt bài, PDF, đọc trang và cắt vùng, màn soạn bài trên web                                                                                                                                         |
-| F29 Chấm bằng AI (SCRUM-165)        | `uploadPage` (nhận ảnh, lưu kho riêng tư, gom bài làm, lưu ảnh vùng cắt); chạy nền gợi ý bằng `EssayGrader` (thay `NotConfiguredEssayGrader`, ghi ADR chọn mô hình); ghi `ai_calls`; ngưỡng tin cậy và hạn mức chi phí; gợi ý lại khi rubric đổi |
-| F30 Duyệt và công bố (SCRUM-166)    | Danh sách và chi tiết bài làm, sửa điểm, duyệt, duyệt hàng loạt, công bố vào bảng điểm (thang 10), màn duyệt trên web và app                                                                                                                     |
+| Feature                             | Việc                                                                                                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F28 Mẫu phiếu và rubric (SCRUM-164) | Đã làm: hợp đồng, bố cục, migration, tạo sửa chốt bài, PDF, đọc trang và cắt vùng, màn soạn bài trên web                                                                                                |
+| F29 Chấm bằng AI (SCRUM-165)        | Đã làm: nhận ảnh trang, gom bài làm, lưu vùng cắt, hàng đợi gợi ý bằng Gemini (ADR-0007), nhật ký `ai_calls`, ngưỡng tin cậy, hạn mức chi phí, gợi ý lại khi rubric đổi. Còn: số đo trên bộ ảnh của F31 |
+| F30 Duyệt và công bố (SCRUM-166)    | Danh sách và chi tiết bài làm, sửa điểm, duyệt, duyệt hàng loạt, công bố vào bảng điểm (thang 10), màn duyệt trên web và app                                                                            |

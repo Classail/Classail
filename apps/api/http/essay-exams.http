@@ -88,6 +88,22 @@ Authorization: Bearer {{teacherToken}}
 POST {{baseUrl}}/essay-exams/{{examId}}/lock
 Authorization: Bearer {{teacherToken}}
 
+### Gửi một ảnh trang phiếu tự luận (F29). Đặt ảnh thử ở apps/api/http/samples/trang-tu-luan.jpg (không commit ảnh có dữ liệu thật)
+POST {{baseUrl}}/essay-exams/{{examId}}/pages
+Authorization: Bearer {{teacherToken}}
+Content-Type: multipart/form-data; boundary=AquoraBoundary
+
+--AquoraBoundary
+Content-Disposition: form-data; name="clientUploadId"
+
+7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f
+--AquoraBoundary
+Content-Disposition: form-data; name="image"; filename="trang-tu-luan.jpg"
+Content-Type: image/jpeg
+
+< ./samples/trang-tu-luan.jpg
+--AquoraBoundary--
+
 ### Bài làm (F30, còn TODO)
 GET {{baseUrl}}/essay-exams/{{examId}}/scripts
 Authorization: Bearer {{teacherToken}}

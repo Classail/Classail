@@ -45,6 +45,15 @@ export const ESSAY_LIMITS = {
   confidenceThreshold: 0.7,
 } as const;
 
+/**
+ * Hạn mức chi phí gọi AI mặc định (RB-81, [Cần chốt] khi có hợp đồng). Đơn vị USD, theo chi phí ước tính từ số token.
+ * API đọc ESSAY_AI_BUDGET_EXAM_USD, ESSAY_AI_BUDGET_MONTH_USD để ghi đè.
+ */
+export const AI_GRADING_LIMITS = {
+  perExamUsd: 5,
+  perMonthUsd: 100,
+} as const;
+
 export interface EssayCriterion {
   description: string;
   points: number;

@@ -3,6 +3,7 @@ import {
   IsBooleanString,
   IsEnum,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUrl,
@@ -97,6 +98,33 @@ export class Env {
   @IsOptional()
   @IsString()
   MAIL_FROM?: string;
+
+  /**
+   * Khoá Gemini API cho gợi ý điểm tự luận (F29, RB-80). Chỉ ở máy chủ, không commit. Bỏ trống thì không gọi AI: mọi
+   * câu chuyển "Cần chấm tay" (RB-79).
+   */
+  @IsOptional()
+  @IsString()
+  GEMINI_API_KEY?: string;
+
+  /** Mô hình Gemini chấm tự luận; mặc định gemini-4-hydrogen (ADR-0007). */
+  @IsOptional()
+  @IsString()
+  ESSAY_AI_MODEL?: string;
+
+  /** Mức suy nghĩ của mô hình: minimal, low, medium, high, xhigh; bỏ trống thì theo mặc định của mô hình. */
+  @IsOptional()
+  @IsString()
+  ESSAY_AI_THINKING?: string;
+
+  /** Hạn mức chi phí AI mỗi bài và mỗi tháng (USD); mặc định AI_GRADING_LIMITS ở contracts (RB-81). */
+  @IsOptional()
+  @IsNumber()
+  ESSAY_AI_BUDGET_EXAM_USD?: number;
+
+  @IsOptional()
+  @IsNumber()
+  ESSAY_AI_BUDGET_MONTH_USD?: number;
 
   /** Hộp thư hỗ trợ nhận báo cáo quiz vi phạm (RB-67, F38). Bỏ trống thì chỉ lưu báo cáo, không gửi email. */
   @IsOptional()

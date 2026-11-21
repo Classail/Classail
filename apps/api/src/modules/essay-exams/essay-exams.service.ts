@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
 import {
   ESSAY_LIMITS,
+  PAPER_LIMITS,
   essayLayout,
   type ApproveConfidentResponse,
   type EssayExamDetail,
@@ -13,7 +14,12 @@ import {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
+import type { EssayPage } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import {
+  PAPER_SHEET_IMAGE_STORE,
+  type PaperSheetImageStore,
+} from '../paper-exams/paper-exams.image-store';
 import type {
   CreateEssayExamDto,
   EssayExamQueryDto,
@@ -22,7 +28,7 @@ import type {
   UpdateEssayExamDto,
   UploadEssayPageDto,
 } from './essay-exams.dto';
-import { ESSAY_GRADER, type EssayGrader } from './essay-exams.grader';
+import { EssayGradingQueue } from './essay-exams.grading';
 import { toEssayExamDetail, toEssayExamSummary } from './essay-exams.mapper';
 import {
   ESSAY_PAGE_READER,
@@ -36,6 +42,11 @@ import {
   type EssayExamWithQuestions,
   type EssayQuestionData,
 } from './essay-exams.repository';
+
+type EssayPageRow = Pick<
+  EssayPage,
+  'id' | 'scriptId' | 'studentIdRead' | 'pageNumber' | 'status'
+>;
 
 /** Tệp ảnh trang nhận qua multipart (Multer). */
 export interface UploadedEssayPage {
@@ -66,9 +77,10 @@ export class EssayExamsService {
     @Inject(ESSAY_SHEET_PDF)
     private readonly renderer: EssaySheetPdfRenderer,
     @Inject(ESSAY_PAGE_READER)
-    protected readonly reader: EssayPageReader,
-    @Inject(ESSAY_GRADER)
-    protected readonly grader: EssayGrader,
+    private readonly reader: EssayPageReader,
+    @Inject(PAPER_SHEET_IMAGE_STORE)
+    private readonly images: PaperSheetImageStore,
+    private readonly grading: EssayGradingQueue,
     private readonly clock: ClockService,
   ) {}
 
@@ -146,6 +158,15 @@ export class EssayExamsService {
       if (exam.status !== 'DRAFT' && !this.sameStructure(exam, questions))
         this.policy.assertDraft(exam);
     }
+    const rubricChanged =
+      exam.status === 'COLLECTING' &&
+      questions !== undefined &&
+      questions.some(
+        (q, k) =>
+          JSON.stringify(q.rubric) !==
+            JSON.stringify(exam.questions[k]?.rubric) ||
+          q.sampleAnswer !== exam.questions[k]?.sampleAnswer,
+      );
     const updated = await this.repo.updateExam(exam.id, {
       title: dto.title,
       aiEnabled: dto.aiEnabled,
@@ -157,6 +178,10 @@ export class EssayExamsService {
           }
         : {}),
     });
+    // Rubric hay đáp án mẫu đổi khi đang nhận bài: gợi ý lại các câu chưa duyệt (RB-75).
+    if (rubricChanged)
+      for (const scriptId of await this.repo.resetSuggestions(exam.id))
+        this.grading.enqueue(scriptId);
     return toEssayExamDetail(updated);
   }
 
@@ -230,9 +255,103 @@ export class EssayExamsService {
     file: UploadedEssayPage | undefined,
     dto: UploadEssayPageDto,
   ): Promise<EssayPageReceipt> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-165): nhận trang ${file?.originalname ?? '(không có tệp)'} của bài ${examId} từ ${user.id}, mã ${dto.clientUploadId ?? '-'}`,
-    );
+    const exam = await this.findOwned(user, examId);
+    this.policy.assertCollecting(exam);
+    if (
+      !file ||
+      !PAPER_LIMITS.imageTypes.includes(file.mimetype) ||
+      file.size > PAPER_LIMITS.maxImageBytes
+    )
+      throw new AppError(
+        'PAPER_SHEET_IMAGE_INVALID',
+        'Gửi một ảnh JPEG hoặc PNG, tối đa 10 MB.',
+      );
+    const clientUploadId = dto.clientUploadId ?? null;
+    if (clientUploadId) {
+      const existing = await this.repo.findPageByClientUploadId(
+        exam.id,
+        clientUploadId,
+      );
+      if (existing) return this.receipt(existing);
+    }
+
+    const regions = essayLayout(
+      exam.questions.map((q) => q.answerLines),
+    ).regions;
+    const read = await this.reader.read(file.buffer, exam.id, regions);
+    const studentId = read.reading.studentId;
+    const usable = studentId !== null && !read.issues.includes('WRONG_EXAM');
+
+    let scriptId: string | null = null;
+    if (usable) {
+      const roster = await this.repo.listRoster(exam.classId);
+      const accountId =
+        roster.find((s) => s.studentId === studentId)?.accountId ?? null;
+      scriptId = (
+        await this.repo.findOrCreateScript(
+          exam.id,
+          studentId as string,
+          accountId,
+        )
+      ).id;
+    }
+    const matched = scriptId !== null && read.reading.page !== null;
+
+    const imagePath = await this.images.put(exam.id, file.buffer);
+    let page: EssayPageRow;
+    try {
+      page = await this.repo.createPage({
+        examId: exam.id,
+        scriptId,
+        pageNumber: read.reading.page,
+        imagePath,
+        qrPayload: read.reading.qrPayload,
+        studentIdRead: studentId,
+        status: matched ? 'MATCHED' : 'NEEDS_REVIEW',
+        issues: read.issues,
+        clientUploadId,
+        scannedAt: this.clock.now(),
+      });
+    } catch (error) {
+      // Hai lần gửi cùng mã song song: lần thua bỏ ảnh của mình, trả trang của lần thắng (như RB-73).
+      if (!clientUploadId || (error as { code?: unknown })?.code !== 'P2002')
+        throw error;
+      await this.images.remove([imagePath]);
+      const existing = await this.repo.findPageByClientUploadId(
+        exam.id,
+        clientUploadId,
+      );
+      if (!existing) throw error;
+      return this.receipt(existing);
+    }
+
+    if (matched && scriptId) {
+      for (const crop of read.crops) {
+        const regionPath = await this.images.put(exam.id, crop.image);
+        const old = await this.repo.upsertAnswerRegion(
+          scriptId,
+          crop.questionIndex,
+          regionPath,
+        );
+        if (old) await this.images.remove([old]);
+      }
+      // Đủ mọi trang in thì xếp hàng gợi ý điểm (chạy nền, không chờ).
+      if ((await this.repo.countMatchedPages(scriptId)) >= exam.pageCount) {
+        await this.repo.setScriptStatus(scriptId, 'AI_PENDING');
+        this.grading.enqueue(scriptId);
+      }
+    }
+    return this.receipt(page);
+  }
+
+  private receipt(page: EssayPageRow): EssayPageReceipt {
+    return {
+      pageId: page.id,
+      scriptId: page.scriptId,
+      studentId: page.studentIdRead,
+      page: page.pageNumber,
+      status: page.status === 'MATCHED' ? 'MATCHED' : 'NEEDS_REVIEW',
+    };
   }
 
   // ---------- F30 (SCRUM-166): duyệt và công bố ----------

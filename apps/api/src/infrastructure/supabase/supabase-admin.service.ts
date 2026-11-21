@@ -27,6 +27,7 @@ export interface StorageBucket {
     expiresIn: number,
   ): Promise<{ data: { signedUrl: string } | null; error: StorageError }>;
   remove(paths: string[]): Promise<{ error: StorageError }>;
+  download(path: string): Promise<{ data: Blob | null; error: StorageError }>;
 }
 
 /**

@@ -4,14 +4,15 @@ Mỗi quyết định kỹ thuật có đánh đổi quan trọng được ghi m
 
 ## Danh sách
 
-| ADR                                    | Quyết định                                                         | Trạng thái |
-| -------------------------------------- | ------------------------------------------------------------------ | ---------- |
-| [0001](0001-stack-do-an.md)            | Stack đồ án: NestJS làm framework chính, Next.js, monorepo Nx      | Đã chốt    |
-| [0002](0002-kien-truc-backend.md)      | Kiến trúc NestJS, Next.js và design pattern; Prisma, Supabase Auth | Đã chốt    |
-| [0003](0003-realtime-live.md)          | Realtime cho live: Socket.IO chỉ báo hiệu, dữ liệu lấy qua REST    | Đã chốt    |
-| [0004](0004-docs-site-github-pages.md) | Site tài liệu Astro Starlight trên GitHub Pages                    | Đã chốt    |
-| [0005](0005-nhan-dang-phieu-o-api.md)  | Nhận dạng phiếu tô ở API bằng sharp và thuật toán TypeScript       | Đề xuất    |
-| [0006](0006-app-giang-vien-expo.md)    | App giảng viên bằng Expo (React Native) trong monorepo Nx          | Đề xuất    |
+| ADR                                     | Quyết định                                                         | Trạng thái |
+| --------------------------------------- | ------------------------------------------------------------------ | ---------- |
+| [0001](0001-stack-do-an.md)             | Stack đồ án: NestJS làm framework chính, Next.js, monorepo Nx      | Đã chốt    |
+| [0002](0002-kien-truc-backend.md)       | Kiến trúc NestJS, Next.js và design pattern; Prisma, Supabase Auth | Đã chốt    |
+| [0003](0003-realtime-live.md)           | Realtime cho live: Socket.IO chỉ báo hiệu, dữ liệu lấy qua REST    | Đã chốt    |
+| [0004](0004-docs-site-github-pages.md)  | Site tài liệu Astro Starlight trên GitHub Pages                    | Đã chốt    |
+| [0005](0005-nhan-dang-phieu-o-api.md)   | Nhận dạng phiếu tô ở API bằng sharp và thuật toán TypeScript       | Đề xuất    |
+| [0006](0006-app-giang-vien-expo.md)     | App giảng viên bằng Expo (React Native) trong monorepo Nx          | Đề xuất    |
+| [0007](0007-mo-hinh-ai-cham-tu-luan.md) | Gợi ý điểm tự luận viết tay bằng Gemini                            | Đề xuất    |
 
 ## Mẫu
 
