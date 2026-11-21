@@ -66,16 +66,16 @@ Mọi lỗi trả `Content-Type: application/problem+json` theo RFC 9457, có th
 }
 ```
 
-| HTTP  | Khi nào                                             | Ví dụ `code`                                                                                                             |
-| ----- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `400` | Dữ liệu vào sai định dạng                           | `VALIDATION_FAILED`                                                                                                      |
-| `401` | Thiếu hoặc sai token                                | `UNAUTHENTICATED`                                                                                                        |
-| `403` | Đã đăng nhập nhưng không có quyền                   | `NOT_OWNER` (RB-19), `ADMIN_ACCOUNT_ONLY`, `ORG_ROLE_REQUIRED` (RB-43, RB-46)                                            |
-| `404` | Không tìm thấy                                      | `QUIZ_NOT_FOUND`, `ROOM_NOT_FOUND`                                                                                       |
-| `409` | Trạng thái hiện tại không cho phép                  | `ASSIGNMENT_CLOSED`, `LIVE_ALREADY_STARTED`, `LIVE_NOT_ENDED`, `LIVE_MODE_MISMATCH`, `ANSWER_LOCKED`, `VERSION_CONFLICT` |
-| `410` | Liên kết đã hết hạn                                 | `INVITATION_EXPIRED`, `ACTIVATION_EXPIRED`                                                                               |
-| `422` | Vi phạm quy tắc nghiệp vụ dù dữ liệu đúng định dạng | `QUIZ_INVALID` (RB-01, RB-02), `LAST_ADMIN`, `ACCOUNT_IN_USE` (RB-44), `ORG_MEMBER_LIMIT`                                |
-| `429` | Gọi quá nhiều lần                                   | `RATE_LIMITED`                                                                                                           |
+| HTTP  | Khi nào                                             | Ví dụ `code`                                                                                                                                                              |
+| ----- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400` | Dữ liệu vào sai định dạng                           | `VALIDATION_FAILED`                                                                                                                                                       |
+| `401` | Thiếu hoặc sai token                                | `UNAUTHENTICATED`                                                                                                                                                         |
+| `403` | Đã đăng nhập nhưng không có quyền                   | `NOT_OWNER` (RB-19), `ADMIN_ACCOUNT_ONLY`, `ORG_ROLE_REQUIRED` (RB-43, RB-46)                                                                                             |
+| `404` | Không tìm thấy                                      | `QUIZ_NOT_FOUND`, `ROOM_NOT_FOUND`, `PAPER_EXAM_NOT_FOUND`, `PAPER_SHEET_NOT_FOUND`                                                                                       |
+| `409` | Trạng thái hiện tại không cho phép                  | `ASSIGNMENT_CLOSED`, `LIVE_ALREADY_STARTED`, `LIVE_NOT_ENDED`, `LIVE_MODE_MISMATCH`, `ANSWER_LOCKED`, `VERSION_CONFLICT`, `PAPER_EXAM_LOCKED`, `PAPER_SHEETS_NEED_REVIEW` |
+| `410` | Liên kết đã hết hạn                                 | `INVITATION_EXPIRED`, `ACTIVATION_EXPIRED`                                                                                                                                |
+| `422` | Vi phạm quy tắc nghiệp vụ dù dữ liệu đúng định dạng | `QUIZ_INVALID` (RB-01, RB-02), `LAST_ADMIN`, `ACCOUNT_IN_USE` (RB-44), `ORG_MEMBER_LIMIT`, `PAPER_EXAM_TOO_MANY_QUESTIONS`, `PAPER_SHEET_UNREADABLE`                      |
+| `429` | Gọi quá nhiều lần                                   | `RATE_LIMITED`                                                                                                                                                            |
 
 Danh sách mã lỗi đặt ở `@aquora/contracts` (`ERROR_CODES`) để frontend hiện đúng thông báo tiếng Việt. `type` là `https://aquora.vn/errors/` cộng mã viết thường, nối bằng gạch ngang. Ví dụ cho từng loại lỗi (nghiệp vụ, lỗi theo trường, trường lạ, 501 của hàm còn TODO, 500 không lộ chi tiết): `apps/api/src/common/errors/problem-details.filter.spec.ts`.
 
@@ -151,6 +151,8 @@ Cột **Quyền**: Mở (không cần đăng nhập), Đăng nhập (mọi tài 
 | GET         | `/quizzes/{quizId}/revision`         | Chủ sở hữu                | Bản sửa của quiz đã xuất bản (nếu có)                              | T-02; RB-04        |
 | POST        | `/quizzes/{quizId}/revision`         | Chủ sở hữu                | Tạo bản sửa (hoặc trả bản đang có)                                 | T-02               |
 | POST        | `/quizzes/{quizId}/revision/publish` | Chủ sở hữu                | Xuất bản bản sửa, hoạt động đã mở giữ bản cũ                       | T-03; RB-04        |
+
+Dạng câu hỏi (BRD v0.7 RB-02a đến RB-02h): mỗi câu có `type` (`SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE`, `FILL_IN`, `ORDERING`, `MATCHING`, `POLL`, `OPEN_ENDED`); thiếu `type` là `SINGLE_CHOICE`. Nội dung từng dạng, câu trả lời (`AnswerValue`) và cách chấm: [question-types.md](question-types.md). F18 chuyển `SaveQuizRequest.questions`, `QuizDetail.questions` sang `AnyQuestionInput`; F19, F20 thêm `response` vào câu trả lời live và bài tự làm (trường đã có trong contracts, tùy chọn).
 
 ### Public quizzes (BR-GST-06)
 
@@ -246,5 +248,32 @@ phân biệt với `denominator > 0` nhưng tỷ lệ đúng 0%. Người chưa 
 | GET         | `/live-sessions/{sessionId}/report.csv`  | Chủ phiên                                      | Xuất CSV                                                   | T-09                     |
 | GET         | `/assignments/{assignmentId}/report.csv` | Chủ sở hữu                                     | Xuất CSV                                                   | T-09                     |
 | GET         | `/me/history`                            | Đăng nhập                                      | Lịch sử làm bài và live của tôi                            | S-09                     |
+
+### Paper exams (E12, F21 đến F23)
+
+Kiểm tra giấy và chấm bằng ảnh phiếu (BRD v0.7 BR-13, BR-TEA-10, RB-47 đến RB-53). Luồng, bố cục phiếu, nhận dạng, ảnh: [paper-exams.md](paper-exams.md). Mọi endpoint cần vai trò Giảng viên trong tổ chức của lớp; sau khi tạo chỉ chủ bài thao tác (RB-19, RB-46). Trạng thái bài `DRAFT` → `SCANNING` → `PUBLISHED`.
+
+| Phương thức | Đường dẫn                                 | Quyền   | Việc                                                                                                          | Feature, quy tắc  |
+| ----------- | ----------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------- | ----------------- |
+| GET         | `/paper-exams`                            | GV-TC   | Bài tôi tạo (lọc `classId`, `status`, `q`)                                                                    | F21               |
+| POST        | `/paper-exams`                            | GV-TC   | Tạo bài từ quiz đã xuất bản cho một lớp: bố cục, số mã đề, cách trộn                                          | F21; RB-47, RB-48 |
+| GET         | `/paper-exams/{examId}`                   | Chủ bài | Câu (có đáp án), câu bị loại, mã đề                                                                           | F21               |
+| PATCH       | `/paper-exams/{examId}`                   | Chủ bài | Đổi tên, bố cục, số mã đề, cách trộn (chỉ `DRAFT`, trừ đổi tên)                                               | F21; RB-48        |
+| DELETE      | `/paper-exams/{examId}`                   | Chủ bài | Xoá bài chưa có phiếu                                                                                         | F21               |
+| POST        | `/paper-exams/{examId}/versions`          | Chủ bài | Trộn lại mọi mã đề (chỉ `DRAFT`)                                                                              | F21; RB-48        |
+| POST        | `/paper-exams/{examId}/lock`              | Chủ bài | Chốt đề, sang `SCANNING`                                                                                      | F21; RB-48        |
+| GET         | `/paper-exams/{examId}/pdf`               | Chủ bài | PDF: `kind=exam&version=101` (đề), `kind=sheet` (phiếu trống), `kind=roster-sheets` (phiếu in sẵn tên cả lớp) | F21               |
+| POST        | `/paper-exams/{examId}/sheets`            | Chủ bài | `multipart/form-data`: `image` (JPEG, PNG, tối đa 10 MB), `source` (`CAMERA`, `UPLOAD`); nhận dạng, chấm, lưu | F22; RB-49, RB-50 |
+| POST        | `/paper-exams/{examId}/sheet-files`       | Chủ bài | `multipart/form-data`: `file` là PDF quét, mỗi trang một phiếu                                                | F22               |
+| GET         | `/paper-exams/{examId}/sheets`            | Chủ bài | Phiếu của bài (lọc `status`; hàng chờ là `NEEDS_REVIEW`)                                                      | F22; RB-50        |
+| GET         | `/paper-sheets/{sheetId}`                 | Chủ bài | Phiếu, URL ảnh có hạn 10 phút, kết quả nhận dạng thô                                                          | F22; RB-53        |
+| PATCH       | `/paper-sheets/{sheetId}`                 | Chủ bài | Sửa MSSV, mã đề, ô tô; xác nhận (`CONFIRMED`) hoặc loại (`REJECTED`)                                          | F22; RB-50        |
+| DELETE      | `/paper-sheets/{sheetId}`                 | Chủ bài | Xoá phiếu và ảnh                                                                                              | F22               |
+| PATCH       | `/paper-exams/{examId}/questions/{index}` | Chủ bài | Sửa đáp án đúng của một câu, chấm lại mọi phiếu                                                               | F23; RB-52        |
+| GET         | `/paper-exams/{examId}/results`           | Chủ bài | Kết quả từng sinh viên, thống kê từng câu, sinh viên chưa có phiếu                                            | F23; RB-51        |
+| GET         | `/paper-exams/{examId}/results.xlsx`      | Chủ bài | Xuất Excel                                                                                                    | F23               |
+| POST        | `/paper-exams/{examId}/publish`           | Chủ bài | Công bố điểm vào bảng điểm lớp (còn phiếu `NEEDS_REVIEW` thì `409 PAPER_SHEETS_NEED_REVIEW`)                  | F23; RB-51        |
+
+Phiếu `NEEDS_REVIEW` có `issues`: `STUDENT_ID_UNREADABLE`, `VERSION_UNREADABLE`, `NOT_IN_ROSTER`, `DUPLICATE_STUDENT`, `LOW_CONFIDENCE`, `MULTIPLE_MARKS`, `WRONG_EXAM`. `marks[p]` luôn theo vị trí in trên phiếu (câu p của mã đề, ô 0 là A); kết quả (`PaperScore`) theo câu gốc. Request mẫu: `apps/api/http/paper-exams.http`.
 
 Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/practice/[quizId]`) là mã mới cho hai màn thêm ngày 06/11/2026; cần bổ sung vào bản đồ màn hình ở `docs/design/02`.

@@ -65,7 +65,7 @@ Tần suất: luôn luôn / thỉnh thoảng (ước lượng x/10 lần) / mộ
 
 ## Mong đợi
 
-… (mã BR, RB hoặc AC trong BRD v0.6)
+… (mã BR, RB hoặc AC trong BRD v0.7)
 
 ## Thực tế
 

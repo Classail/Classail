@@ -1,0 +1,62 @@
+# Dạng câu hỏi
+
+Đặc tả kỹ thuật cho E11 (dạng câu hỏi mới), theo BRD v0.7 RB-02, RB-02a đến RB-02h, RB-17a. Hợp đồng nằm ở `libs/shared/contracts/src/lib/question-types.ts`; đổi lưu xuống và đọc lên nằm ở `apps/api/src/common/questions.ts`.
+
+## 1. Tám dạng
+
+| `type`            | Người làm thấy                     | Đáp án                      | Câu trả lời (`AnswerValue`)                   | Chấm                                 |
+| ----------------- | ---------------------------------- | --------------------------- | --------------------------------------------- | ------------------------------------ |
+| `SINGLE_CHOICE`   | 4 lựa chọn                         | `correctIndex`              | `{ choice }`                                  | Đúng khi chọn đúng ô                 |
+| `MULTIPLE_CHOICE` | 4 lựa chọn                         | `correctIndexes` (≥ 1)      | `{ choices }`                                 | Chọn đủ, không thừa; không điểm phần |
+| `TRUE_FALSE`      | Đúng, Sai                          | `correct`                   | `{ choice }`: 0 là Đúng, 1 là Sai             | Đúng khi chọn đúng ô                 |
+| `FILL_IN`         | Ô nhập (bàn phím số nếu `numeric`) | `acceptedAnswers` + cách so | `{ text }`                                    | Khớp một đáp án sau khi chuẩn hoá    |
+| `ORDERING`        | Các mục đã trộn                    | Thứ tự nhập là thứ tự đúng  | `{ order }`: vị trí trên màn hình             | Đúng toàn bộ thứ tự                  |
+| `MATCHING`        | Vế trái, vế phải đã trộn           | Mỗi dòng là một cặp đúng    | `{ matches }`: vị trí vế phải cho mỗi vế trái | Đúng mọi cặp                         |
+| `POLL`            | 2 đến 6 lựa chọn                   | Không có                    | `{ choice }`                                  | Không chấm                           |
+| `OPEN_ENDED`      | Ô nhập dài                         | Không có                    | `{ text }`                                    | Không chấm                           |
+
+Giới hạn số lựa chọn, số mục, độ dài: `QUESTION_LIMITS` ở contracts. Đây là mặc định đề xuất, BRD v0.7 ghi [Cần chốt]; đổi một chỗ là web và API cùng đổi.
+
+Câu không có `type` là `SINGLE_CHOICE`. Nhờ vậy câu cũ trong database, bản chụp cũ trong `assignments.questions`, `live_sessions.questions` và mọi response cũ vẫn đọc được mà không cần chuyển dữ liệu.
+
+## 2. Lưu trong bảng `questions`
+
+Migration `20261121120000_question_types_and_paper_exams` thêm hai cột, không đổi dữ liệu có sẵn:
+
+| Cột             | Nội dung                                                                                                                                                                                                                                                             |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`          | `QuestionType`, mặc định `SINGLE_CHOICE`                                                                                                                                                                                                                             |
+| `options`       | Lựa chọn (một đáp án, nhiều đáp án, khảo sát), các mục theo thứ tự đúng (sắp xếp), vế trái (ghép cặp); rỗng với dạng khác                                                                                                                                            |
+| `correct_index` | Chỉ `SINGLE_CHOICE`; null khi còn nháp                                                                                                                                                                                                                               |
+| `details`       | Phần còn lại của dạng, **có đáp án**: `{ correctIndexes }`, `{ correct }`, `{ acceptedAnswers, caseSensitive, ignoreDiacritics, ignoreWhitespace, numeric }`, `{}` (sắp xếp), `{ rights }` (ghép cặp), `{ maxLength }` (trả lời mở); null với một đáp án và khảo sát |
+
+Không đọc ghi `details` trực tiếp: dùng `toQuestionData` (nội dung soạn → hàng), `toQuestionInput` (hàng → nội dung soạn), `toQuestionSnapshot` (hàng → bản chụp), `toQuestionForPlayer` (bản chụp → câu gửi người làm) ở `apps/api/src/common/questions.ts`.
+
+Câu trả lời: `attempt_answers` và `live_answers` thêm cột `response` (`AnswerValue`). Dạng chọn một (`SINGLE_CHOICE`, `TRUE_FALSE`, `POLL`) vẫn ghi `choice` như cũ, `response` null; dạng khác ghi `response`, `choice` null. `live_answers.correct` null với dạng không chấm.
+
+## 3. Bản chụp và thứ tự trộn
+
+`toQuestionSnapshot` chạy khi mở hoạt động (RB-04). Sắp xếp và ghép cặp trộn một lần ở đây và lưu vào bản chụp (`displayOrder`, `rightOrder`), nên mọi người cùng hoạt động thấy cùng thứ tự và máy chủ chấm lại được bất cứ lúc nào (RB-17a). `SINGLE_CHOICE` giữ đúng dạng `QuestionSnapshot` cũ, không thêm `type`.
+
+Câu gửi người làm (`AnyQuestionForPlayer`) không có đáp án và không có thứ tự gốc (RB-16). Test `câu gửi người làm không có đáp án ở mọi dạng` ở `common/questions.spec.ts` kiểm tra việc này.
+
+## 4. Chấm
+
+`gradeAnswer(snapshot, answer)` ở contracts trả `CORRECT`, `WRONG`, `BLANK` hoặc `UNGRADED`. Web (tự chơi, dữ liệu mẫu) và API dùng chung hàm này nên chấm giống nhau. Câu trả lời sai định dạng tính `WRONG`, không ném lỗi; DTO kiểm tra định dạng trước khi lưu.
+
+Điền đáp án chuẩn hoá bằng `normalizeFillIn`: gộp khoảng trắng và bỏ ở hai đầu (hoặc bỏ hết nếu `ignoreWhitespace`), đổi chữ thường nếu không phân biệt hoa thường, bỏ dấu và đổi đ thành d nếu `ignoreDiacritics`. `numeric` so theo giá trị bằng `parseNumericAnswer` ("0,5" khớp "0.50").
+
+Tổng điểm, số câu và độ chính xác chỉ tính câu chấm được (`isGradedType`, RB-17a). `correctAnswerOf` trả đáp án đúng theo vị trí trên màn hình để hiện sau khi công bố (RB-16).
+
+## 5. Việc của từng feature
+
+Hợp đồng request, response đã có đủ trường mới (tùy chọn) để code cũ chạy như trước. Mỗi feature chuyển phần của mình sang dạng mới:
+
+| Feature                                   | Việc                                                                                                                                                                                                                                                                    |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F18 Soạn và nhập file (SCRUM-153)         | `SaveQuizRequest.questions` và `QuizDetail.questions` dùng `AnyQuestionInput`; kiểm tra hợp lệ theo RB-02a đến RB-02h (`QuizIssue.field` thêm tên trường của dạng); lưu bằng `toQuestionData`, đọc bằng `toQuestionInput`; nhập file nhận cột dạng câu; editor trên web |
+| F19 Live (SCRUM-154)                      | Chụp bằng `toQuestionSnapshot`; câu gửi người chơi bằng `toQuestionForPlayer`; nhận `LiveAnswerRequest.response`; chấm bằng `gradeAnswer`, ghi `correct` null và `points` 0 với dạng không chấm; màn host và người chơi cho từng dạng                                   |
+| F20 Bài tự làm, chấm, báo cáo (SCRUM-155) | Như F19 cho bài tự làm (`SaveAnswerRequest.response`); `Scorer` chấm bằng `gradeAnswer` và bỏ câu không chấm khỏi tổng (RB-17a); `AttemptResult.items`, `QuestionStat` cho từng dạng (khảo sát: tỷ lệ chọn; trả lời mở: danh sách câu trả lời)                          |
+| Quiz công khai (tự chơi)                  | Đi cùng F19 hoặc F20: `PublicQuizDetail.questions` và `PracticeAnswerRequest` theo dạng mới                                                                                                                                                                             |
+
+Thứ tự gợi ý: F18 trước (có câu dạng mới trong database), F19 và F20 làm song song sau khi F18 lưu được câu.

@@ -75,6 +75,42 @@ enum LiveAdvanceMode {
 }
 
 /// CHỜ → ĐANG CHẠY → KẾT THÚC, không quay ngược (RB-05).
+/// Dạng câu hỏi (RB-02a đến RB-02h). Câu cũ là SINGLE_CHOICE. Phần riêng của từng dạng: docs/backend/question-types.md.
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  FILL_IN
+  ORDERING
+  MATCHING
+  POLL
+  OPEN_ENDED
+}
+
+/// RB-48: DRAFT còn đổi bố cục và mã đề; SCANNING đã chốt đề, nhận phiếu; PUBLISHED đã công bố điểm.
+enum PaperExamStatus {
+  DRAFT
+  SCANNING
+  PUBLISHED
+}
+
+enum PaperSheetLayout {
+  Q20
+  Q40
+  Q60
+}
+
+enum PaperSheetStatus {
+  NEEDS_REVIEW
+  CONFIRMED
+  REJECTED
+}
+
+enum PaperSheetSource {
+  CAMERA
+  UPLOAD
+}
+
 enum LiveStatus {
   WAITING
   RUNNING
@@ -93,9 +129,9 @@ model Account {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  activeOrg          Organization?     @relation("ActiveOrganization", fields: [activeOrgId], references: [id], onDelete: SetNull)
-  memberships        OrgMember[]       @relation("MemberAccount")
-  invitationsSent    OrgMember[]       @relation("MemberInviter")
+  activeOrg          Organization?         @relation("ActiveOrganization", fields: [activeOrgId], references: [id], onDelete: SetNull)
+  memberships        OrgMember[]           @relation("MemberAccount")
+  invitationsSent    OrgMember[]           @relation("MemberInviter")
   notifications      Notification[]
   quizzes            Quiz[]
   classesOwned       Classroom[]
@@ -105,6 +141,8 @@ model Account {
   attempts           Attempt[]
   liveSessions       LiveSession[]
   liveParticipations LiveParticipant[]
+  paperExams         PaperExam[]
+  paperSheets        PaperSheet[]          @relation("PaperSheetStudent")
 
   @@map("accounts")
 }
@@ -194,20 +232,26 @@ model Quiz {
   revision     Quiz?         @relation("QuizRevision")
   assignments  Assignment[]
   liveSessions LiveSession[]
+  paperExams   PaperExam[]
 
   @@index([ownerId])
   @@index([visibility, status])
   @@map("quizzes")
 }
 
-/// 4 lựa chọn, đúng một đáp án (RB-01, RB-02). correctIndex null khi còn là nháp.
+/// Một câu của quiz (RB-02). options: lựa chọn (SINGLE_CHOICE, MULTIPLE_CHOICE, POLL), mục theo thứ tự đúng
+/// (ORDERING) hoặc vế trái (MATCHING); TRUE_FALSE, FILL_IN, OPEN_ENDED để rỗng. correctIndex chỉ dùng cho
+/// SINGLE_CHOICE, null khi còn là nháp. details: phần riêng còn lại của dạng, có đáp án, không bao giờ gửi cho
+/// người làm (docs/backend/question-types.md mục 2).
 model Question {
-  id           String   @id @default(uuid()) @db.Uuid
-  quizId       String   @map("quiz_id") @db.Uuid
+  id           String       @id @default(uuid()) @db.Uuid
+  quizId       String       @map("quiz_id") @db.Uuid
   position     Int
+  type         QuestionType @default(SINGLE_CHOICE)
   text         String
   options      String[]
-  correctIndex Int?     @map("correct_index")
+  correctIndex Int?         @map("correct_index")
+  details      Json?
 
   quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
 
@@ -234,6 +278,7 @@ model Classroom {
   members      ClassMember[]
   assignments  Assignment[]
   liveSessions LiveSession[]
+  paperExams   PaperExam[]
 
   @@index([ownerId])
   @@map("classes")
@@ -317,8 +362,10 @@ model Attempt {
 model AttemptAnswer {
   attemptId     String   @map("attempt_id") @db.Uuid
   questionIndex Int      @map("question_index")
-  /// null: đã bỏ chọn.
+  /// SINGLE_CHOICE, TRUE_FALSE, POLL: lựa chọn; null là đã bỏ chọn hoặc dạng khác.
   choice        Int?
+  /// Dạng khác: AnswerValue ở @aquora/contracts ({ choices }, { text }, { order }, { matches }).
+  response      Json?
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
@@ -335,8 +382,10 @@ model LiveSession {
   ownerId           String          @map("owner_id") @db.Uuid
   quizId            String          @map("quiz_id") @db.Uuid
   classId           String?         @map("class_id") @db.Uuid
-  joinForm          Json?            @map("join_form")
-  /** Tên quiz chụp lúc tạo phiên (RB-04), không đổi khi quiz đổi tên. */
+  joinForm          Json?           @map("join_form")
+  /**
+   * Tên quiz chụp lúc tạo phiên (RB-04), không đổi khi quiz đổi tên.
+   */
   title             String
   kind              LiveKind
   advanceMode       LiveAdvanceMode @map("advance_mode")
@@ -376,8 +425,8 @@ model LiveParticipant {
   name              String
   /// Nhân vật: con vật, màu, phụ kiện (RB-35). Không lưu vào hồ sơ tài khoản (RB-36).
   avatar            Json
-  formAnswers       Json?      @map("form_answers")
-  identifierValue   String?    @map("identifier_value")
+  formAnswers       Json?     @map("form_answers")
+  identifierValue   String?   @map("identifier_value")
   tokenHash         String    @unique @map("token_hash")
   joinedAt          DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
   kickedAt          DateTime? @map("kicked_at") @db.Timestamptz(3)
@@ -400,9 +449,13 @@ model LiveParticipant {
 model LiveAnswer {
   participantId String   @map("participant_id") @db.Uuid
   questionIndex Int      @map("question_index")
-  choice        Int
-  correct       Boolean
-  /// 100 nếu đúng, 0 nếu sai; không có điểm tốc độ (RB-17).
+  /// SINGLE_CHOICE, TRUE_FALSE, POLL: lựa chọn; null với dạng khác.
+  choice        Int?
+  /// Dạng khác: AnswerValue ở @aquora/contracts.
+  response      Json?
+  /// null với dạng không chấm (POLL, OPEN_ENDED, RB-17a).
+  correct       Boolean?
+  /// 100 nếu đúng, 0 nếu sai hoặc không chấm; không có điểm tốc độ (RB-17).
   points        Int
   answeredAt    DateTime @default(now()) @map("answered_at") @db.Timestamptz(3)
 
@@ -410,4 +463,88 @@ model LiveAnswer {
 
   @@id([participantId, questionIndex])
   @@map("live_answers")
+}
+
+// ---------- Kiểm tra giấy (E12) ----------
+
+/// DR-13. questions là bản chụp các câu in được của quiz lúc tạo (RB-04, RB-47), kiểu AnyQuestionSnapshot[].
+model PaperExam {
+  id               String           @id @default(uuid()) @db.Uuid
+  ownerId          String           @map("owner_id") @db.Uuid
+  classId          String           @map("class_id") @db.Uuid
+  quizId           String           @map("quiz_id") @db.Uuid
+  title            String
+  status           PaperExamStatus  @default(DRAFT)
+  layout           PaperSheetLayout
+  /// 1 đến 4 mã đề (RB-48).
+  versionCount     Int              @default(1) @map("version_count")
+  shuffleQuestions Boolean          @default(true) @map("shuffle_questions")
+  shuffleOptions   Boolean          @default(true) @map("shuffle_options")
+  questions        Json
+  /// Câu của quiz bị loại vì không in được: { quizIndex, type, text }[].
+  excluded         Json             @default("[]")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  lockedAt         DateTime?        @map("locked_at") @db.Timestamptz(3)
+  publishedAt      DateTime?        @map("published_at") @db.Timestamptz(3)
+
+  owner     Account            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  classroom Classroom          @relation(fields: [classId], references: [id], onDelete: Cascade)
+  quiz      Quiz               @relation(fields: [quizId], references: [id], onDelete: Restrict)
+  versions  PaperExamVersion[]
+  sheets    PaperSheet[]
+
+  @@index([ownerId])
+  @@index([classId])
+  @@map("paper_exams")
+}
+
+/// DR-14. Một mã đề: thứ tự câu và thứ tự lựa chọn đã trộn (RB-48).
+model PaperExamVersion {
+  id            String @id @default(uuid()) @db.Uuid
+  examId        String @map("exam_id") @db.Uuid
+  /// 3 chữ số, ví dụ "101".
+  code          String
+  /// questionOrder[p]: vị trí trong PaperExam.questions của câu in ở vị trí p.
+  questionOrder Int[]  @map("question_order")
+  /// optionOrders[p][j]: lựa chọn gốc của ô j ở câu in vị trí p (number[][]).
+  optionOrders  Json   @map("option_orders")
+
+  exam   PaperExam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  sheets PaperSheet[]
+
+  @@unique([examId, code])
+  @@map("paper_exam_versions")
+}
+
+/// DR-15. Một phiếu đã quét. Ảnh nằm ở Supabase Storage (bucket riêng tư), chỉ lưu đường dẫn (RB-53).
+model PaperSheet {
+  id          String           @id @default(uuid()) @db.Uuid
+  examId      String           @map("exam_id") @db.Uuid
+  versionId   String?          @map("version_id") @db.Uuid
+  /// MSSV đọc được hoặc giảng viên sửa; 8 chữ số.
+  studentId   String?          @map("student_id")
+  /// Sinh viên khớp MSSV trong danh sách lớp (RB-49).
+  accountId   String?          @map("account_id") @db.Uuid
+  source      PaperSheetSource
+  imagePath   String           @map("image_path")
+  status      PaperSheetStatus @default(NEEDS_REVIEW)
+  /// PaperRecognition: kết quả thô của phần nhận dạng.
+  recognition Json
+  /// Ô đã chốt theo vị trí in (number[][]); ban đầu bằng recognition.marks.
+  marks       Json
+  /// PaperScore; null khi chưa chấm được (thiếu mã đề).
+  result      Json?
+  /// PaperSheetIssue[]: lý do phải xem lại (RB-50).
+  issues      String[]
+  scannedAt   DateTime         @default(now()) @map("scanned_at") @db.Timestamptz(3)
+  reviewedAt  DateTime?        @map("reviewed_at") @db.Timestamptz(3)
+  reviewedBy  String?          @map("reviewed_by") @db.Uuid
+
+  exam    PaperExam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  version PaperExamVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  account Account?          @relation("PaperSheetStudent", fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([examId, status])
+  @@index([examId, studentId])
+  @@map("paper_sheets")
 }

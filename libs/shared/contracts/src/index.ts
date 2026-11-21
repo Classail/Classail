@@ -10,3 +10,5 @@ export * from './lib/assignments';
 export * from './lib/live';
 export * from './lib/live-form';
 export * from './lib/reports';
+export * from './lib/question-types';
+export * from './lib/paper-exams';

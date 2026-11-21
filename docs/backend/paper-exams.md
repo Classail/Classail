@@ -1,0 +1,76 @@
+# Kiểm tra giấy
+
+Đặc tả kỹ thuật cho E12 (kiểm tra giấy và chấm bằng ảnh), theo BRD v0.7 BR-13, BR-TEA-10, RB-47 đến RB-53. Hợp đồng ở `libs/shared/contracts/src/lib/paper-exams.ts`; mô-đun API ở `apps/api/src/modules/paper-exams`; endpoint ở [rest-api.md](rest-api.md) mục Paper exams.
+
+## 1. Luồng
+
+1. **Tạo bài (F21):** giảng viên chọn quiz đã xuất bản và lớp, bố cục phiếu (`Q20`, `Q40`, `Q60`), 1 đến 4 mã đề, có trộn câu, trộn lựa chọn hay không. Bài chụp các câu in được (một đáp án, nhiều đáp án, Đúng/Sai); câu khác ghi vào `excludedQuestions` (RB-47).
+2. **Chốt đề và in (F21):** `POST /paper-exams/{id}/lock` chuyển `DRAFT` sang `SCANNING`. In đề theo từng mã đề và phiếu tô (trống hoặc in sẵn họ tên, MSSV cả lớp).
+3. **Quét (F22, app giảng viên F27):** mỗi ảnh gửi `POST /paper-exams/{id}/sheets`. API nhận dạng, khớp sinh viên, chấm và lưu. Phiếu chắc chắn thành `CONFIRMED`; phiếu có vấn đề thành `NEEDS_REVIEW` kèm `issues` (RB-50).
+4. **Xem lại (F22):** giảng viên mở hàng chờ (`GET …/sheets?status=NEEDS_REVIEW`), xem ảnh, sửa MSSV, mã đề, ô tô, rồi xác nhận hoặc loại.
+5. **Kết quả và công bố (F23):** sửa đáp án thì chấm lại mọi phiếu (RB-52); xem kết quả và thống kê; xuất Excel; công bố vào bảng điểm lớp (F16). Còn phiếu chờ xem lại thì chưa công bố được (RB-51).
+
+Trạng thái bài: `DRAFT` → `SCANNING` → `PUBLISHED`, không quay lại (RB-48).
+
+## 2. Bố cục phiếu
+
+`paperSheetGeometry(layout)` ở contracts trả toạ độ milimét của mọi phần tử trên tờ A4 dọc, gốc ở góc trên bên trái. Phần in PDF (F21) vẽ đúng các toạ độ này; phần nhận dạng (F22) và khung ngắm của app (F27) đọc đúng các toạ độ này. Đổi bố cục thì đổi ở contracts và tăng `PAPER_SHEET_SPEC_VERSION`.
+
+| Phần tử   | Vị trí                                                                                                    |
+| --------- | --------------------------------------------------------------------------------------------------------- |
+| Mốc góc   | 4 ô vuông đen đặc cạnh 8 mm, tâm cách mép giấy 14 mm                                                      |
+| QR        | Ô 30 mm ở góc trên phải (x 160, y 24); nội dung `paperSheetQrPayload(examId, studentId?)`                 |
+| Đầu phiếu | Vùng x 20, y 24, rộng 132, cao 30: tên bài, họ tên, lớp (chỉ để người đọc)                                |
+| MSSV      | 8 cột × 10 hàng chữ số từ x 20, y 62; bước 7 mm ngang, 6 mm dọc                                           |
+| Mã đề     | 3 cột × 10 hàng từ x 90, y 62                                                                             |
+| Câu hỏi   | Mỗi cột 20 câu, mỗi câu 5 ô (A đến E) đường kính 5 mm; cột cách nhau 60 mm, hàng cách nhau 7 mm, từ y 135 |
+
+Test ở `paper-exams.spec.ts` kiểm tra mọi ô nằm trong tờ, không chồng nhau và không đè mốc góc với cả ba bố cục.
+
+## 3. Mã đề và chấm
+
+Mỗi mã đề (`PaperExamVersionView`) có `questionOrder[p]` (câu gốc in ở vị trí p) và `optionOrders[p][j]` (lựa chọn gốc của ô j ở câu p). Mã đề là `101`, `102`… Đúng/Sai không trộn lựa chọn (A là Đúng, B là Sai).
+
+Chấm một phiếu: ô đã tô theo vị trí in (`marks`) → `toOriginalAnswers(version, marks)` → `gradePaperSheet(questions, answers)`. Kết quả (`PaperScore`) có số đúng, sai, trống, điểm 100 mỗi câu đúng như live và bài tự làm (RB-17), độ chính xác và điểm thang 10 (RB-51). Câu một đáp án hoặc Đúng/Sai tô từ hai ô tính sai (RB-50).
+
+## 4. Nhận dạng ảnh (F22)
+
+Nhận dạng chạy ở API (`SheetRecognizer`, `paper-exams.recognizer.ts`) để web tải ảnh và app chụp ảnh dùng chung một bộ đọc. Hai ngày đầu của F22 chọn thư viện và ghi ADR.
+
+1. Chuẩn hoá ảnh: xoay theo EXIF, đổi xám, cân bằng sáng.
+2. Tìm 4 mốc góc; không đủ thì `PAPER_SHEET_UNREADABLE`, không lưu gì.
+3. Biến đổi phối cảnh về hệ toạ độ milimét; đọc QR.
+4. Đo tỷ lệ điểm tối trong mỗi ô: từ `PAPER_RECOGNITION.markedFill` (0,45) trở lên là đã tô; từ `ambiguousFill` (0,25) đến 0,45 là ô mờ (`LOW_CONFIDENCE`). Chỉnh ngưỡng theo bộ ảnh thử rồi ghi số mới ở đây.
+5. MSSV, mã đề: mỗi cột đúng một ô; không thì `STUDENT_ID_UNREADABLE`, `VERSION_UNREADABLE`.
+
+`PaperSheetsService` làm phần còn lại: khớp MSSV với danh sách lớp (`NOT_IN_ROSTER`, `DUPLICATE_STUDENT`, RB-49), kiểm tra QR đúng bài (`WRONG_EXAM`), tô nhiều ô ở câu một đáp án (`MULTIPLE_MARKS`), chấm khi có mã đề.
+
+Tiêu chí của F22: bộ 40 ảnh thử chụp bằng điện thoại, nhiều điều kiện ánh sáng, đọc đúng ít nhất 98% ô tô; mọi phiếu đọc sai đều nằm trong hàng chờ.
+
+## 5. Ảnh phiếu
+
+Ảnh có MSSV và chữ viết của sinh viên (RB-53):
+
+- Lưu ở bucket **riêng tư** `paper-sheets` trên Supabase Storage, đường dẫn `<examId>/<uuid>.jpg`. Chỉ API đọc ghi bằng secret key (`PaperSheetImageStore`, `paper-exams.image-store.ts`). Bảng `paper_sheets` chỉ lưu đường dẫn.
+- Giảng viên xem ảnh qua URL ký có hạn 10 phút (`PaperSheetDetail.imageUrl`); không lưu URL này.
+- Tạo bucket trên Supabase dev, staging (Storage → New bucket, tắt Public) trước khi chạy F22. Chưa có bucket thì endpoint quét trả lỗi.
+- Thời hạn giữ ảnh: [Cần chốt] ở BRD v0.7 (đề xuất xoá ảnh 30 ngày sau khi công bố, giữ kết quả).
+
+## 6. Bảng dữ liệu
+
+| Bảng                  | Nội dung chính                                                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `paper_exams`         | Chủ bài, lớp, quiz, tên, trạng thái, bố cục, số mã đề, cách trộn, `questions` (bản chụp), `excluded`, mốc chốt và công bố (DR-13)                      |
+| `paper_exam_versions` | Mã đề, `question_order`, `option_orders` (DR-14)                                                                                                       |
+| `paper_sheets`        | Mã đề, MSSV, sinh viên khớp, nguồn, `image_path`, `recognition` (thô), `marks` (đã chốt), `result`, `issues`, trạng thái, người và mốc xem lại (DR-15) |
+
+## 7. Việc của từng feature
+
+| Feature                        | Hàm còn `TODO`                                                                                                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F21 (SCRUM-156)                | `PaperExamsService`: `create`, `update`, `regenerateVersions`, `lock`, `remove`, `pdf`, `buildVersions`; `DefaultPaperExamPdfRenderer` (chọn thư viện PDF) |
+| F22 (SCRUM-157)                | `PaperSheetsService`: `upload`, `uploadPdf`, `get`, `update`, `remove`; `OpenCvSheetRecognizer`; `SupabasePaperSheetImageStore`                            |
+| F23 (SCRUM-158)                | `PaperExamsService`: `updateAnswerKey`, `results`, `exportResults`, `publish` (cần bảng điểm lớp của F16)                                                  |
+| F27 app giảng viên (SCRUM-163) | Gọi `POST /paper-exams/{id}/sheets` với `source = CAMERA`; khung ngắm theo `paperSheetGeometry`                                                            |
+
+Đã làm sẵn: repository Prisma, mapper, policy, DTO, controller, `list` và `get` của bài, `list` của phiếu, các hàm thuần ở contracts (bố cục, QR, đổi mã đề, chấm).

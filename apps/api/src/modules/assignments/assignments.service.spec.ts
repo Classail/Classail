@@ -188,6 +188,7 @@ describe('AssignmentsService', () => {
           attemptId: 'personal-attempt',
           questionIndex,
           choice,
+          response: null,
           updatedAt: NOW,
         })),
         assignment: {
@@ -350,6 +351,8 @@ describe('AssignmentsService', () => {
           id: 'q',
           quizId: 'quiz',
           position: 0,
+          type: 'SINGLE_CHOICE',
+          details: null,
           text: SNAPSHOT[0].text,
           options: SNAPSHOT[0].options,
           correctIndex: 0,
@@ -1199,6 +1202,7 @@ describe('SCRUM-50: tiến độ lớp theo danh sách đã giao', () => {
         attemptId: `attempt-${index}`,
         questionIndex,
         choice,
+        response: null,
         updatedAt: NOW,
       })),
     };

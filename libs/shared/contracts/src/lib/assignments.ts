@@ -1,5 +1,6 @@
 // Nhóm bài tự làm (SCRUM-93).
 import type { Id, IsoDate, QuestionForPlayer } from './http';
+import type { AnswerValue } from './question-types';
 import type {
   AssignmentStatus,
   AttemptStatus,
@@ -83,8 +84,10 @@ export interface AttemptView {
 
 /** PUT /attempts/{id}/answers/{questionIndex} */
 export interface SaveAnswerRequest {
-  /** null: bỏ chọn. */
+  /** SINGLE_CHOICE, TRUE_FALSE, POLL; null: bỏ chọn. */
   choice: number | null;
+  /** Dạng khác (F20 chuyển sang). Đặc tả: docs/backend/question-types.md mục 4. */
+  response?: AnswerValue | null;
   version: number;
 }
 
