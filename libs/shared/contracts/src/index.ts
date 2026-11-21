@@ -15,3 +15,4 @@ export * from './lib/paper-exams';
 export * from './lib/subjects';
 export * from './lib/gradebook';
 export * from './lib/operations';
+export * from './lib/essay-exams';

@@ -40,6 +40,8 @@ export const P = {
   classDetail: (id: string) => `/teacher/classes/${id}`, // T-12
   classLearner: (classId: string, accountId: string) =>
     `/teacher/classes/${classId}/learners/${accountId}`, // T-13
+  essayExams: (classId: string) => `/teacher/classes/${classId}/essay-exams`, // F28: bài tự luận của lớp
+  essayExam: (id: string) => `/teacher/essay-exams/${id}`, // F28: soạn câu và rubric
 
   // Host live (T-05 → T-07 theo trạng thái phiên)
   host: (sid: string) => `/host/${sid}`,
