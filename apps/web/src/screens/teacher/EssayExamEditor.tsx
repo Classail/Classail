@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Download, Lock, Plus, Trash2 } from 'lucide-react';
+import { ClipboardCheck, Download, Lock, Plus, Trash2 } from 'lucide-react';
 import {
   ESSAY_LIMITS,
   type EssayExamDetail,
@@ -165,6 +165,15 @@ export default function EssayExamEditor() {
           >
             Phiếu in sẵn tên
           </Button>
+          {!draft && (
+            <Button
+              variant="secondary"
+              icon={ClipboardCheck}
+              to={P.essayReview(exam.id)}
+            >
+              Bài làm và duyệt
+            </Button>
+          )}
           {draft && (
             <Button
               variant="secondary"

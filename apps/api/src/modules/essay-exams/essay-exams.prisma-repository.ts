@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { EssayScriptStatus } from '@aquora/contracts';
+import type { EssayPageStatus, EssayScriptStatus } from '@aquora/contracts';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
@@ -8,7 +8,10 @@ import type {
   EssayExamsRepository,
   EssayExamWithQuestions,
   EssayQuestionData,
+  EssayReviewData,
   EssayRosterStudent,
+  EssayScriptFull,
+  EssayScriptRow,
   EssaySuggestionData,
   NewAiCall,
   NewEssayExam,
@@ -21,6 +24,20 @@ const examInclude = {
   questions: { orderBy: { position: 'asc' } },
   _count: { select: { scripts: true, pages: true } },
 } satisfies Prisma.EssayExamInclude;
+
+const scriptRowInclude = {
+  account: { select: { name: true } },
+  pages: {
+    where: { status: 'MATCHED', pageNumber: { not: null } },
+    select: { pageNumber: true },
+  },
+} satisfies Prisma.EssayScriptInclude;
+
+const scriptFullInclude = {
+  ...scriptRowInclude,
+  exam: { include: examInclude },
+  answers: { orderBy: { questionIndex: 'asc' } },
+} satisfies Prisma.EssayScriptInclude;
 
 const questionRows = (questions: EssayQuestionData[]) =>
   questions.map((q, position) => ({
@@ -286,5 +303,160 @@ export class EssayExamsPrismaRepository implements EssayExamsRepository {
       });
       return ids;
     });
+  }
+
+  // ---------- Duyệt và công bố (F30) ----------
+
+  listScripts(examId: string): Promise<EssayScriptRow[]> {
+    return this.prisma.db.essayScript.findMany({
+      where: { examId },
+      include: scriptRowInclude,
+      orderBy: [{ studentId: 'asc' }, { createdAt: 'asc' }],
+    });
+  }
+
+  findScriptById(scriptId: string): Promise<EssayScriptFull | null> {
+    return this.prisma.db.essayScript.findUnique({
+      where: { id: scriptId },
+      include: scriptFullInclude,
+    });
+  }
+
+  findScriptByAccount(
+    examId: string,
+    accountId: string,
+  ): Promise<EssayScriptFull | null> {
+    return this.prisma.db.essayScript.findFirst({
+      where: { examId, accountId },
+      include: scriptFullInclude,
+    });
+  }
+
+  listScriptsForApproval(examId: string): Promise<EssayScriptFull[]> {
+    return this.prisma.db.essayScript.findMany({
+      where: { examId, status: 'NEEDS_REVIEW' },
+      include: scriptFullInclude,
+    });
+  }
+
+  async saveReview(scriptId: string, data: EssayReviewData): Promise<void> {
+    await this.prisma.db.$transaction(async (tx) => {
+      for (const a of data.answers) {
+        const final = {
+          finalScores: a.finalScores as unknown as Prisma.InputJsonValue,
+          finalComment: a.finalComment,
+          reviewedBy: data.reviewerId,
+          reviewedAt: data.at,
+        };
+        await tx.essayAnswer.upsert({
+          where: {
+            scriptId_questionIndex: {
+              scriptId,
+              questionIndex: a.questionIndex,
+            },
+          },
+          create: { scriptId, questionIndex: a.questionIndex, ...final },
+          update: final,
+        });
+      }
+      await tx.essayScript.update({
+        where: { id: scriptId },
+        data: data.approval
+          ? {
+              status: data.status,
+              grade10: data.approval.grade10,
+              approvedBy: data.reviewerId,
+              approvedAt: data.at,
+            }
+          : {
+              status: data.status,
+              grade10: null,
+              approvedBy: null,
+              approvedAt: null,
+            },
+      });
+    });
+  }
+
+  async countPending(
+    examId: string,
+  ): Promise<{ scripts: number; pages: number }> {
+    const [scripts, pages] = await Promise.all([
+      this.prisma.db.essayScript.count({
+        where: { examId, status: { not: 'APPROVED' } },
+      }),
+      this.prisma.db.essayPage.count({
+        where: { examId, status: 'NEEDS_REVIEW' },
+      }),
+    ]);
+    return { scripts, pages };
+  }
+
+  listPages(examId: string, status?: EssayPageStatus) {
+    return this.prisma.db.essayPage.findMany({
+      where: { examId, ...(status ? { status } : {}) },
+      orderBy: { scannedAt: 'asc' },
+    });
+  }
+
+  findPageById(pageId: string) {
+    return this.prisma.db.essayPage.findUnique({
+      where: { id: pageId },
+      include: { exam: { include: examInclude } },
+    });
+  }
+
+  updatePage(
+    pageId: string,
+    data: {
+      scriptId: string | null;
+      pageNumber: number | null;
+      studentIdRead: string | null;
+      status: EssayPageStatus;
+    },
+  ) {
+    return this.prisma.db.essayPage.update({ where: { id: pageId }, data });
+  }
+
+  async listExamsToPurge(before: Date): Promise<string[]> {
+    const rows = await this.prisma.db.essayExam.findMany({
+      where: {
+        status: 'PUBLISHED',
+        publishedAt: { lt: before },
+        imagesPurgedAt: null,
+      },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  }
+
+  async listImagePaths(examId: string): Promise<string[]> {
+    const [pages, answers] = await Promise.all([
+      this.prisma.db.essayPage.findMany({
+        where: { examId },
+        select: { imagePath: true },
+      }),
+      this.prisma.db.essayAnswer.findMany({
+        where: { script: { examId }, regionPath: { not: null } },
+        select: { regionPath: true },
+      }),
+    ]);
+    return [
+      ...pages.map((p) => p.imagePath),
+      ...answers.flatMap((a) => (a.regionPath ? [a.regionPath] : [])),
+    ];
+  }
+
+  async markImagesPurged(examId: string, at: Date): Promise<void> {
+    await this.prisma.db.$transaction([
+      this.prisma.db.essayAnswer.updateMany({
+        where: { script: { examId } },
+        data: { regionPath: null },
+      }),
+      this.prisma.db.essayExam.update({
+        where: { id: examId },
+        data: { imagesPurgedAt: at },
+      }),
+    ]);
   }
 }

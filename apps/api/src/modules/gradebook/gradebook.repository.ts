@@ -11,10 +11,15 @@ export interface GradebookStudent {
   activated: boolean;
 }
 
-/** Kết quả của một sinh viên ở một hoạt động, đã chấm (số câu đúng trên số câu chấm được). */
+/**
+ * Kết quả của một sinh viên ở một hoạt động, đã chấm (số câu đúng trên số câu chấm được). Bài tự luận chấm theo
+ * rubric nên có sẵn điểm: `points` (tổng điểm đã duyệt) và `grade10` (thang 10, RB-82), correctCount để 0.
+ */
 export interface GradebookResult {
   accountId: string;
   correctCount: number;
+  points?: number;
+  grade10?: number;
 }
 
 /** Một hoạt động đã công bố của lớp kèm kết quả từng sinh viên (RB-60). */
@@ -37,6 +42,8 @@ export interface GradebookRepository {
    * - ASSIGNMENT: bài giao cho lớp đã CLOSED; kết quả là lượt SUBMITTED, AUTO_CLOSED.
    * - LIVE: phiên CLASS của lớp đã ENDED; kết quả theo linkedAccountId (RB-58), người "Ngoài danh sách" không vào.
    * - PAPER_EXAM: bài kiểm tra giấy của lớp đã PUBLISHED; kết quả là phiếu CONFIRMED có accountId.
+   * - ESSAY_EXAM: bài tự luận của lớp đã PUBLISHED (publishedAt); kết quả là bài làm APPROVED có accountId, kèm
+   *   points (tổng finalScores) và grade10 của bài làm; questionCount là số câu (F30, RB-82).
    */
   listPublishedActivities(classId: string): Promise<GradebookActivity[]>;
   /** Lớp tôi đang học (chưa bị loại), kèm mã môn. */

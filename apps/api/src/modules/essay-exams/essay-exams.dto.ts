@@ -11,6 +11,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -20,9 +21,15 @@ import {
 import {
   ESSAY_EXAM_STATUSES,
   ESSAY_LIMITS,
+  ESSAY_PAGE_STATUSES,
   ESSAY_PDF_KINDS,
   type CreateEssayExamRequest,
   type EssayCriterion,
+  type EssayCriterionScore,
+  type EssayPageQuery,
+  type EssayPageStatus,
+  type ResolveEssayPageRequest,
+  type ReviewEssayScriptRequest,
   type EssayExamQuery,
   type EssayExamStatus,
   type EssayPdfKind,
@@ -167,4 +174,87 @@ export class UploadEssayPageDto {
   @IsOptional()
   @IsUUID()
   clientUploadId?: string;
+}
+
+// ---------- Duyệt bài làm, trang chờ (F30) ----------
+
+export class EssayCriterionScoreDto implements EssayCriterionScore {
+  @ApiProperty({ description: 'Vị trí tiêu chí trong rubric của câu' })
+  @IsInt()
+  @Min(0)
+  criterion!: number;
+
+  @ApiProperty({ example: 1.5 })
+  @IsNumber()
+  @Min(0)
+  @Max(ESSAY_LIMITS.questionPoints.max)
+  points!: number;
+}
+
+export class EssayAnswerReviewDto {
+  @ApiProperty()
+  @IsInt()
+  @Min(0)
+  questionIndex!: number;
+
+  @ApiProperty({ type: [EssayCriterionScoreDto] })
+  @IsArray()
+  @ArrayMaxSize(ESSAY_LIMITS.criteria.max)
+  @ValidateNested({ each: true })
+  @Type(() => EssayCriterionScoreDto)
+  scores!: EssayCriterionScoreDto[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(ESSAY_LIMITS.commentMaxLength)
+  comment?: string;
+}
+
+export class ReviewEssayScriptDto implements ReviewEssayScriptRequest {
+  @ApiPropertyOptional({ type: [EssayAnswerReviewDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ESSAY_LIMITS.questions.max)
+  @ValidateNested({ each: true })
+  @Type(() => EssayAnswerReviewDto)
+  answers?: EssayAnswerReviewDto[];
+
+  @ApiPropertyOptional({
+    description: 'true: duyệt bài; câu chưa sửa lấy điểm AI gợi ý',
+  })
+  @IsOptional()
+  @IsBoolean()
+  approve?: boolean;
+}
+
+export class EssayPageQueryDto implements EssayPageQuery {
+  @ApiPropertyOptional({ enum: ESSAY_PAGE_STATUSES })
+  @IsOptional()
+  @IsIn(ESSAY_PAGE_STATUSES)
+  status?: EssayPageStatus;
+}
+
+export class ResolveEssayPageDto implements ResolveEssayPageRequest {
+  @ApiPropertyOptional({
+    example: '22120001',
+    description: 'MSSV trong danh sách lớp',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Matches(/^\d{1,20}$/, { message: 'MSSV chỉ gồm chữ số.' })
+  studentId?: string;
+
+  @ApiPropertyOptional({ description: 'Số trang (từ 1)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({ description: 'true: bỏ trang này' })
+  @IsOptional()
+  @IsBoolean()
+  reject?: boolean;
 }

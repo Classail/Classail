@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   AI_GRADING_LIMITS,
@@ -24,17 +30,23 @@ import {
 /** Số bài làm gợi ý cùng lúc; mỗi bài gợi ý lần lượt từng câu để kiểm tra hạn mức trước mỗi lần gọi. */
 const CONCURRENCY = 2;
 
+/** Chu kỳ dọn ảnh bài đã công bố quá hạn giữ ảnh (RB-53). */
+const PURGE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Hàng đợi gợi ý điểm chạy nền trong tiến trình API (F29, BRD v0.9 RB-78 đến RB-81). Bài làm đủ trang ở trạng thái
  * AI_PENDING được xếp hàng; API khởi động lại thì nhặt lại các bài AI_PENDING. Trạng thái nằm trong database nên mất
- * tiến trình giữa chừng chỉ làm gợi ý lại các câu chưa xong.
+ * tiến trình giữa chừng chỉ làm gợi ý lại các câu chưa xong. Cùng tiến trình nền dọn ảnh bài đã công bố quá
+ * ESSAY_LIMITS.imageRetentionDays ngày (F30, RB-53).
  */
 @Injectable()
-export class EssayGradingQueue implements OnModuleInit {
+export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(EssayGradingQueue.name);
   private readonly pending: string[] = [];
   private readonly queued = new Set<string>();
   private running = 0;
+  private purgeTimer: ReturnType<typeof setInterval> | null = null;
   private readonly budgetExam: number;
   private readonly budgetMonth: number;
 
@@ -62,6 +74,35 @@ export class EssayGradingQueue implements OnModuleInit {
       // Chưa nối database (chạy dev không có .env): bỏ qua, không chặn API khởi động.
       this.logger.warn(`Không nhặt lại được bài chờ gợi ý: ${String(error)}`);
     }
+    const purge = () =>
+      this.purgeExpiredImages().catch((error) =>
+        this.logger.warn(`Không dọn được ảnh phiếu tự luận: ${String(error)}`),
+      );
+    void purge();
+    this.purgeTimer = setInterval(() => void purge(), PURGE_INTERVAL_MS);
+    this.purgeTimer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.purgeTimer) clearInterval(this.purgeTimer);
+    this.purgeTimer = null;
+  }
+
+  /**
+   * Xoá ảnh trang và ảnh vùng trả lời của bài đã công bố quá ESSAY_LIMITS.imageRetentionDays ngày, giữ điểm và nhận
+   * xét (RB-53). Trả số bài đã dọn.
+   */
+  async purgeExpiredImages(): Promise<number> {
+    const now = this.clock.now();
+    const before = new Date(
+      now.getTime() - ESSAY_LIMITS.imageRetentionDays * DAY_MS,
+    );
+    const examIds = await this.repo.listExamsToPurge(before);
+    for (const examId of examIds) {
+      await this.images.remove(await this.repo.listImagePaths(examId));
+      await this.repo.markImagesPurged(examId, now);
+    }
+    return examIds.length;
   }
 
   /** Xếp hàng một bài làm; đã trong hàng thì bỏ qua. */

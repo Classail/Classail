@@ -42,6 +42,8 @@ export const P = {
     `/teacher/classes/${classId}/learners/${accountId}`, // T-13
   essayExams: (classId: string) => `/teacher/classes/${classId}/essay-exams`, // F28: bài tự luận của lớp
   essayExam: (id: string) => `/teacher/essay-exams/${id}`, // F28: soạn câu và rubric
+  essayReview: (id: string) => `/teacher/essay-exams/${id}/review`, // F30: bài làm, trang chờ, công bố
+  essayScript: (id: string) => `/teacher/essay-scripts/${id}`, // F30: duyệt một bài làm
 
   // Host live (T-05 → T-07 theo trạng thái phiên)
   host: (sid: string) => `/host/${sid}`,
@@ -62,6 +64,7 @@ export const P = {
   attemptDo: (aid: string) => `/learn/assignments/${aid}/attempt`, // S-04, S-05, S-08
   attemptResult: (aid: string) => `/learn/assignments/${aid}/result`, // S-06, S-07
   history: '/learn/history', // S-09
+  myEssayResult: (examId: string) => `/learn/essay-exams/${examId}`, // F30: điểm, nhận xét bài tự luận
 
   // Quản trị tổ chức
   orgCreate: '/org/new', // A-01

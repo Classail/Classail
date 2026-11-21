@@ -13,10 +13,18 @@ import type {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Ô từ số câu đúng; kết quả có sẵn điểm (bài tự luận) thì dùng điểm đó. */
 export function toGradebookCell(
   correctCount: number,
   questionCount: number,
+  graded?: { points?: number; grade10?: number },
 ): GradebookCell {
+  if (graded?.grade10 !== undefined)
+    return {
+      correctCount,
+      score: graded.points ?? 0,
+      grade10: round2(graded.grade10),
+    };
   return {
     correctCount,
     score: correctCount * POINTS_PER_CORRECT,
@@ -56,7 +64,7 @@ export function toClassGradebook(
     (a, b) => a.publishedAt.getTime() - b.publishedAt.getTime(),
   );
   const lookup = sorted.map(
-    (a) => new Map(a.results.map((r) => [r.accountId, r.correctCount])),
+    (a) => new Map(a.results.map((r) => [r.accountId, r])),
   );
   return {
     classId: classroom.id,
@@ -64,10 +72,10 @@ export function toClassGradebook(
     columns: sorted.map(toGradebookColumn),
     rows: students.map((s) => {
       const cells = sorted.map((a, k) => {
-        const correct = lookup[k].get(s.accountId);
-        return correct === undefined
+        const result = lookup[k].get(s.accountId);
+        return result === undefined
           ? null
-          : toGradebookCell(correct, a.questionCount);
+          : toGradebookCell(result.correctCount, a.questionCount, result);
       });
       return {
         accountId: s.accountId,

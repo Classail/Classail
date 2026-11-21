@@ -54,11 +54,25 @@ Hàng đợi `EssayGradingQueue` (`essay-exams.grading.ts`), chạy nền trong 
 
 Cấu hình (`apps/api/.env`, Render): `GEMINI_API_KEY` (bí mật, chỉ máy chủ), `ESSAY_AI_MODEL` (mặc định `gemini-4-hydrogen`), `ESSAY_AI_THINKING` (mức suy nghĩ, bỏ trống theo mặc định của mô hình), `ESSAY_AI_BUDGET_EXAM_USD`, `ESSAY_AI_BUDGET_MONTH_USD`.
 
+## 3c. Duyệt, công bố, trang chờ (F30)
+
+- `GET /essay-exams/{id}/scripts`: bài làm theo MSSV; tên lấy từ tài khoản, chưa khớp tài khoản thì từ danh sách lớp; số trang khác nhau đã nhận; điểm thang 10 khi đã duyệt.
+- `GET /essay-scripts/{id}`: mỗi câu một dòng (kể cả câu thiếu trang, khi đó "Cần chấm tay"): chữ AI chép, điểm AI gợi ý, độ tin cậy, điểm chốt, nhận xét; URL ảnh vùng trả lời 10 phút (RB-53).
+- `PATCH /essay-scripts/{id}` (`ReviewEssayScriptRequest`):
+  - Điểm phải đủ mọi tiêu chí của câu, mỗi tiêu chí một lần, từ 0 đến điểm tiêu chí, bước 0,25; sai thì `422 ESSAY_SCORES_INVALID` kèm từng trường.
+  - `approve: true`: câu chưa sửa nhận điểm AI gợi ý (và nhận xét AI); câu "Cần chấm tay" chưa có điểm chốt thì `422 ESSAY_SCORES_INVALID` (RB-79). Ghi người duyệt, thời điểm, `grade10 = tổng điểm / tổng điểm tối đa × 10` làm tròn hai chữ số; điểm AI gợi ý giữ nguyên làm lịch sử (RB-82).
+  - Bài làm đang `AI_PENDING` thì `409 ESSAY_SCRIPT_NOT_READY`; sửa điểm bài đã duyệt mà không duyệt lại thì bài về `NEEDS_REVIEW`.
+- `POST /essay-exams/{id}/approve-confident`: duyệt các bài `NEEDS_REVIEW` mà mọi câu có gợi ý AI, không "Cần chấm tay", độ tin cậy từ 0,7; trả số bài đã duyệt và bỏ qua (RB-79).
+- `GET /essay-exams/{id}/pages?status=NEEDS_REVIEW` và `PATCH /essay-pages/{id}` (RB-77): gán trang chờ cho một MSSV có trong danh sách lớp và số trang (từ 1 đến số trang in), máy chủ cắt vùng câu theo trang đã gán và xếp hàng gợi ý khi bài đủ trang; hoặc `reject: true` để bỏ trang (chụp nhầm, trang của bài khác). Trang đã khớp thì không xử lý lại. Bài làm đã duyệt thì không nhận thêm trang.
+- `POST /essay-exams/{id}/publish`: chưa có bài làm, còn bài chưa duyệt hoặc còn trang chờ thì `409 ESSAY_SCRIPTS_NEED_REVIEW` (thông báo nói rõ còn bao nhiêu). Công bố thì `PUBLISHED`, ghi `published_at`; bảng điểm lớp có cột `ESSAY_EXAM` (thang 10) từ bài làm đã duyệt có tài khoản (RB-60, RB-82). Sau công bố không sửa điểm.
+- `GET /essay-exams/{id}/my-result`: sinh viên xem điểm từng câu, từng tiêu chí và nhận xét giảng viên đã duyệt; không có độ tin cậy, điểm AI gợi ý hay chữ AI chép (RB-78). Bài chưa công bố thì `404 ESSAY_EXAM_NOT_FOUND`.
+- Xoá ảnh (RB-53): `EssayGradingQueue.purgeExpiredImages` chạy khi API khởi động và mỗi 6 giờ, xoá ảnh trang và ảnh vùng trả lời của bài đã công bố quá `ESSAY_LIMITS.imageRetentionDays` (30) ngày, ghi `essay_exams.images_purged_at`; điểm và nhận xét giữ nguyên. Sau đó URL ảnh trả `null`.
+
 ## 4. Dữ liệu (DR-20 đến DR-22)
 
 | Bảng              | Nội dung                                                                                                     |
 | ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| `essay_exams`     | Chủ bài, lớp, tên, trạng thái, bật tắt AI, số trang, mốc chốt đề và công bố                                  |
+| `essay_exams`     | Chủ bài, lớp, tên, trạng thái, bật tắt AI, số trang, mốc chốt đề, công bố và đã xoá ảnh                      |
 | `essay_questions` | Thứ tự, nội dung, điểm tối đa (bước 0,25), đáp án mẫu, rubric (`[{ description, points }]`), số dòng         |
 | `essay_scripts`   | Bài làm của một sinh viên: MSSV, tài khoản khớp, trạng thái, điểm thang 10 đã duyệt, người và lúc duyệt      |
 | `essay_pages`     | Ảnh trang đã quét, trang số, QR, MSSV đọc được, trạng thái, lý do, `client_upload_id` chống gửi trùng        |
@@ -74,8 +88,8 @@ Cấu hình (`apps/api/.env`, Render): `GEMINI_API_KEY` (bí mật, chỉ máy c
 
 ## 6. Việc của từng feature
 
-| Feature                             | Việc                                                                                                                                                                                                    |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F28 Mẫu phiếu và rubric (SCRUM-164) | Đã làm: hợp đồng, bố cục, migration, tạo sửa chốt bài, PDF, đọc trang và cắt vùng, màn soạn bài trên web                                                                                                |
-| F29 Chấm bằng AI (SCRUM-165)        | Đã làm: nhận ảnh trang, gom bài làm, lưu vùng cắt, hàng đợi gợi ý bằng Gemini (ADR-0007), nhật ký `ai_calls`, ngưỡng tin cậy, hạn mức chi phí, gợi ý lại khi rubric đổi. Còn: số đo trên bộ ảnh của F31 |
-| F30 Duyệt và công bố (SCRUM-166)    | Danh sách và chi tiết bài làm, sửa điểm, duyệt, duyệt hàng loạt, công bố vào bảng điểm (thang 10), màn duyệt trên web và app                                                                            |
+| Feature                             | Việc                                                                                                                                                                                                                                                                                               |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F28 Mẫu phiếu và rubric (SCRUM-164) | Đã làm: hợp đồng, bố cục, migration, tạo sửa chốt bài, PDF, đọc trang và cắt vùng, màn soạn bài trên web                                                                                                                                                                                           |
+| F29 Chấm bằng AI (SCRUM-165)        | Đã làm: nhận ảnh trang, gom bài làm, lưu vùng cắt, hàng đợi gợi ý bằng Gemini (ADR-0007), nhật ký `ai_calls`, ngưỡng tin cậy, hạn mức chi phí, gợi ý lại khi rubric đổi. Còn: số đo trên bộ ảnh của F31                                                                                            |
+| F30 Duyệt và công bố (SCRUM-166)    | Đã làm: danh sách và chi tiết bài làm, sửa điểm, duyệt, duyệt hàng loạt, trang chờ, công bố, kết quả của sinh viên, xoá ảnh sau 30 ngày, màn duyệt trên web, chụp nhiều trang và duyệt trên app. Còn: truy vấn cột `ESSAY_EXAM` trong `GradebookPrismaRepository` sau khi bảng điểm lớp (F16) xong |

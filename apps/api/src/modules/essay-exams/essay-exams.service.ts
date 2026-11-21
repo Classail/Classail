@@ -1,20 +1,28 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   ESSAY_LIMITS,
   PAPER_LIMITS,
   essayLayout,
   type ApproveConfidentResponse,
+  type EssayCriterion,
+  type EssayCriterionScore,
   type EssayExamDetail,
   type EssayExamSummary,
   type EssayPageReceipt,
+  type EssayPageView,
   type EssayScriptDetail,
   type EssayScriptView,
+  type MyEssayResult,
   type Paginated,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
-import type { EssayPage } from '../../generated/prisma/client';
+import type {
+  EssayAnswer,
+  EssayPage,
+  EssayQuestion,
+} from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import {
   PAPER_SHEET_IMAGE_STORE,
@@ -23,15 +31,28 @@ import {
 import type {
   CreateEssayExamDto,
   EssayExamQueryDto,
+  EssayPageQueryDto,
   EssayPdfQueryDto,
   EssayQuestionDto,
+  ResolveEssayPageDto,
+  ReviewEssayScriptDto,
   UpdateEssayExamDto,
   UploadEssayPageDto,
 } from './essay-exams.dto';
 import { EssayGradingQueue } from './essay-exams.grading';
-import { toEssayExamDetail, toEssayExamSummary } from './essay-exams.mapper';
+import {
+  sumScores,
+  toEssayAnswerViews,
+  toEssayExamDetail,
+  toEssayExamSummary,
+  toEssayPageView,
+  toEssayScriptView,
+  toGrade10,
+  toMyEssayResult,
+} from './essay-exams.mapper';
 import {
   ESSAY_PAGE_READER,
+  type EssayAnswerCrop,
   type EssayPageReader,
 } from './essay-exams.page-reader';
 import { ESSAY_SHEET_PDF, type EssaySheetPdfRenderer } from './essay-exams.pdf';
@@ -40,7 +61,9 @@ import {
   ESSAY_EXAMS_REPOSITORY,
   type EssayExamsRepository,
   type EssayExamWithQuestions,
+  type EssayFinalAnswer,
   type EssayQuestionData,
+  type EssayScriptFull,
 } from './essay-exams.repository';
 
 type EssayPageRow = Pick<
@@ -66,7 +89,7 @@ const isStep = (n: number) =>
  * docs/backend/essay-exams.md.
  * - F28 (SCRUM-164, đã làm): tạo, sửa, chốt bài, rubric, PDF phiếu, đọc trang và cắt vùng câu (page-reader).
  * - F29 (SCRUM-165): nhận ảnh trang, gom bài làm, gợi ý điểm bằng AI, nhật ký gọi AI.
- * - F30 (SCRUM-166): danh sách bài làm, duyệt, duyệt hàng loạt, công bố vào bảng điểm.
+ * - F30 (SCRUM-166): danh sách bài làm, duyệt, duyệt hàng loạt, xử lý trang chờ, công bố, kết quả của sinh viên.
  */
 @Injectable()
 export class EssayExamsService {
@@ -275,10 +298,11 @@ export class EssayExamsService {
       if (existing) return this.receipt(existing);
     }
 
-    const regions = essayLayout(
-      exam.questions.map((q) => q.answerLines),
-    ).regions;
-    const read = await this.reader.read(file.buffer, exam.id, regions);
+    const read = await this.reader.read(
+      file.buffer,
+      exam.id,
+      this.regionsOf(exam),
+    );
     const studentId = read.reading.studentId;
     const usable = studentId !== null && !read.issues.includes('WRONG_EXAM');
 
@@ -325,22 +349,7 @@ export class EssayExamsService {
       return this.receipt(existing);
     }
 
-    if (matched && scriptId) {
-      for (const crop of read.crops) {
-        const regionPath = await this.images.put(exam.id, crop.image);
-        const old = await this.repo.upsertAnswerRegion(
-          scriptId,
-          crop.questionIndex,
-          regionPath,
-        );
-        if (old) await this.images.remove([old]);
-      }
-      // Đủ mọi trang in thì xếp hàng gợi ý điểm (chạy nền, không chờ).
-      if ((await this.repo.countMatchedPages(scriptId)) >= exam.pageCount) {
-        await this.repo.setScriptStatus(scriptId, 'AI_PENDING');
-        this.grading.enqueue(scriptId);
-      }
-    }
+    if (matched && scriptId) await this.attachCrops(exam, scriptId, read.crops);
     return this.receipt(page);
   }
 
@@ -356,13 +365,19 @@ export class EssayExamsService {
 
   // ---------- F30 (SCRUM-166): duyệt và công bố ----------
 
-  /** GET /essay-exams/{id}/scripts — bài làm của bài (lọc status), kèm số trang đã nhận và điểm đã duyệt. */
+  /** GET /essay-exams/{id}/scripts — bài làm của bài theo MSSV, kèm số trang đã nhận và điểm đã duyệt. */
   async listScripts(
     user: AuthUser,
     examId: string,
   ): Promise<EssayScriptView[]> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-166): danh sách bài làm của bài ${examId} cho ${user.id}`,
+    const exam = await this.findOwned(user, examId);
+    const [rows, roster] = await Promise.all([
+      this.repo.listScripts(exam.id),
+      this.repo.listRoster(exam.classId),
+    ]);
+    const names = new Map(roster.map((r) => [r.studentId, r.name]));
+    return rows.map((r) =>
+      toEssayScriptView(r, names.get(r.studentId) ?? null),
     );
   }
 
@@ -371,42 +386,424 @@ export class EssayExamsService {
     user: AuthUser,
     scriptId: string,
   ): Promise<EssayScriptDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-166): bài làm ${scriptId} cho ${user.id}`,
+    const script = await this.findOwnedScript(user, scriptId);
+    let rosterName: string | null = null;
+    if (!script.account) {
+      const roster = await this.repo.listRoster(script.exam.classId);
+      rosterName =
+        roster.find((r) => r.studentId === script.studentId)?.name ?? null;
+    }
+    const answers = toEssayAnswerViews(script);
+    const answerImageUrls = await Promise.all(
+      script.exam.questions.map(async (q) => {
+        const path = script.answers.find(
+          (a) => a.questionIndex === q.position,
+        )?.regionPath;
+        return path ? (await this.images.signedUrl(path)).url : null;
+      }),
     );
+    return {
+      ...toEssayScriptView(script, rosterName),
+      answers,
+      answerImageUrls,
+    };
   }
 
   /**
-   * PATCH /essay-scripts/{id} — sửa điểm từng tiêu chí (không vượt điểm tiêu chí), nhận xét; approve = true thì duyệt:
-   * mọi câu phải có điểm chốt; ghi người duyệt, thời điểm, giữ điểm AI gợi ý để làm lịch sử (RB-78, RB-82).
+   * PATCH /essay-scripts/{id} — sửa điểm từng tiêu chí (đủ mọi tiêu chí của câu, không vượt điểm tiêu chí, bước 0,25),
+   * nhận xét; approve = true thì duyệt.
+   * Quy tắc:
+   * - Bài đã công bố thì ESSAY_EXAM_PUBLISHED; bài làm đang chờ AI gợi ý thì ESSAY_SCRIPT_NOT_READY.
+   * - Duyệt: câu chưa có điểm chốt lấy điểm AI gợi ý; câu "Cần chấm tay" chưa có điểm chốt thì ESSAY_SCORES_INVALID
+   *   (RB-79). Ghi người duyệt, thời điểm, điểm thang 10; giữ điểm AI gợi ý làm lịch sử (RB-78, RB-82).
+   * - Sửa điểm bài đã duyệt mà không duyệt lại thì bài quay về chờ duyệt.
    */
   async reviewScript(
     user: AuthUser,
     scriptId: string,
+    dto: ReviewEssayScriptDto,
   ): Promise<EssayScriptDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-166): duyệt bài làm ${scriptId} bởi ${user.id}`,
-    );
+    const script = await this.findOwnedScript(user, scriptId);
+    this.policy.assertCollecting(script.exam);
+    if (script.status === 'AI_PENDING')
+      throw new AppError(
+        'ESSAY_SCRIPT_NOT_READY',
+        'AI đang gợi ý điểm cho bài này. Chờ gợi ý xong rồi duyệt.',
+      );
+    const questions = script.exam.questions;
+    const edits = this.validateReview(questions, dto.answers ?? []);
+    if (!edits.length && !dto.approve) return this.getScript(user, scriptId);
+
+    const answers: EssayFinalAnswer[] = [...edits];
+    let approval: { grade10: number } | null = null;
+    if (dto.approve) {
+      const missing: { field: string; message: string }[] = [];
+      let points = 0;
+      for (const q of questions) {
+        const edited = edits.find((e) => e.questionIndex === q.position);
+        const final = edited
+          ? edited.finalScores
+          : this.acceptedScores(q, script.answers, false);
+        if (!final) {
+          missing.push({
+            field: `answers[${q.position}]`,
+            message: `Câu ${q.position + 1} cần chấm tay trước khi duyệt.`,
+          });
+          continue;
+        }
+        points += sumScores(final);
+        const saved = script.answers.find(
+          (a) => a.questionIndex === q.position,
+        );
+        if (!edited && !Array.isArray(saved?.finalScores))
+          answers.push({
+            questionIndex: q.position,
+            finalScores: final,
+            finalComment: saved?.aiComment ?? null,
+          });
+      }
+      if (missing.length)
+        throw new AppError(
+          'ESSAY_SCORES_INVALID',
+          'Còn câu chưa có điểm.',
+          missing,
+        );
+      approval = { grade10: toGrade10(points, this.totalPoints(questions)) };
+    }
+
+    await this.repo.saveReview(script.id, {
+      answers,
+      reviewerId: user.id,
+      at: this.clock.now(),
+      status: approval
+        ? 'APPROVED'
+        : script.status === 'APPROVED'
+          ? 'NEEDS_REVIEW'
+          : script.status,
+      approval,
+    });
+    return this.getScript(user, scriptId);
   }
 
-  /** POST /essay-exams/{id}/approve-confident — duyệt hàng loạt bài mà mọi câu trên ngưỡng tin cậy (RB-79). */
+  /**
+   * POST /essay-exams/{id}/approve-confident — duyệt hàng loạt bài chờ duyệt mà mọi câu có gợi ý AI, không "Cần chấm
+   * tay" và độ tin cậy từ ngưỡng trở lên (RB-79). Câu giảng viên đã sửa giữ điểm đã sửa.
+   */
   async approveConfident(
     user: AuthUser,
     examId: string,
   ): Promise<ApproveConfidentResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-166): duyệt hàng loạt bài ${examId} bởi ${user.id}`,
+    const exam = await this.findOwned(user, examId);
+    this.policy.assertCollecting(exam);
+    const scripts = await this.repo.listScriptsForApproval(exam.id);
+    const total = this.totalPoints(exam.questions);
+    let approvedCount = 0;
+    for (const script of scripts) {
+      const finals = exam.questions.map((q) => ({
+        q,
+        scores: this.acceptedScores(q, script.answers, true),
+      }));
+      if (finals.some((f) => !f.scores)) continue;
+      const answers: EssayFinalAnswer[] = [];
+      let points = 0;
+      for (const { q, scores } of finals) {
+        const s = scores as EssayCriterionScore[];
+        points += sumScores(s);
+        const saved = script.answers.find(
+          (a) => a.questionIndex === q.position,
+        );
+        if (!Array.isArray(saved?.finalScores))
+          answers.push({
+            questionIndex: q.position,
+            finalScores: s,
+            finalComment: saved?.aiComment ?? null,
+          });
+      }
+      await this.repo.saveReview(script.id, {
+        answers,
+        reviewerId: user.id,
+        at: this.clock.now(),
+        status: 'APPROVED',
+        approval: { grade10: toGrade10(points, total) },
+      });
+      approvedCount++;
+    }
+    return { approvedCount, skippedCount: scripts.length - approvedCount };
+  }
+
+  /**
+   * POST /essay-exams/{id}/publish — chưa có bài làm, còn bài chưa duyệt hoặc còn trang chờ xử lý thì
+   * ESSAY_SCRIPTS_NEED_REVIEW; công bố thì PUBLISHED, bảng điểm lớp có thêm cột theo thang 10 (RB-60, RB-82), ảnh xoá
+   * sau ESSAY_LIMITS.imageRetentionDays ngày (RB-53, EssayGradingQueue.purgeExpiredImages).
+   */
+  async publish(user: AuthUser, examId: string): Promise<EssayExamDetail> {
+    const exam = await this.findOwned(user, examId);
+    this.policy.assertCollecting(exam);
+    if (exam._count.scripts === 0)
+      throw new AppError(
+        'ESSAY_SCRIPTS_NEED_REVIEW',
+        'Chưa có bài làm nào để công bố.',
+      );
+    const pending = await this.repo.countPending(exam.id);
+    if (pending.scripts > 0 || pending.pages > 0) {
+      const parts = [
+        pending.scripts > 0 ? `${pending.scripts} bài làm chưa duyệt` : null,
+        pending.pages > 0 ? `${pending.pages} trang chờ xử lý` : null,
+      ].filter(Boolean);
+      throw new AppError(
+        'ESSAY_SCRIPTS_NEED_REVIEW',
+        `Còn ${parts.join(' và ')}. Xử lý hết rồi công bố.`,
+      );
+    }
+    const updated = await this.repo.updateExam(exam.id, {
+      status: 'PUBLISHED',
+      publishedAt: this.clock.now(),
+    });
+    return toEssayExamDetail(updated);
+  }
+
+  /** GET /essay-exams/{id}/pages — trang ảnh đã nhận (lọc status), kèm URL ảnh 10 phút khi ảnh còn (RB-53, RB-77). */
+  async listPages(
+    user: AuthUser,
+    examId: string,
+    query: EssayPageQueryDto,
+  ): Promise<EssayPageView[]> {
+    const exam = await this.findOwned(user, examId);
+    const pages = await this.repo.listPages(exam.id, query.status);
+    return Promise.all(
+      pages.map(async (p) =>
+        toEssayPageView(
+          p,
+          exam.imagesPurgedAt
+            ? null
+            : (await this.images.signedUrl(p.imagePath)).url,
+        ),
+      ),
     );
   }
 
   /**
-   * POST /essay-exams/{id}/publish — còn bài chưa duyệt thì ESSAY_SCRIPTS_NEED_REVIEW; công bố thì PUBLISHED, thêm cột
-   * vào bảng điểm lớp theo thang 10 (RB-60, RB-82), hẹn xoá ảnh sau 30 ngày (RB-53).
+   * PATCH /essay-pages/{id} — xử lý trang chờ (RB-77).
+   * Quy tắc:
+   * - Chỉ chủ bài, bài đang nhận bài; trang đã khớp (MATCHED) thì không xử lý lại (VALIDATION_FAILED).
+   * - reject = true: bỏ trang (REJECTED), không gom vào bài làm nào.
+   * - Gán: MSSV phải có trong danh sách lớp, số trang từ 1 đến số trang in; bài làm của MSSV đã duyệt thì
+   *   ESSAY_SCRIPT_NOT_READY. Cắt vùng câu theo số trang đã gán như trang đọc được; đủ trang thì xếp hàng gợi ý.
    */
-  async publish(user: AuthUser, examId: string): Promise<EssayExamDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-166): công bố bài ${examId} bởi ${user.id}`,
+  async resolvePage(
+    user: AuthUser,
+    pageId: string,
+    dto: ResolveEssayPageDto,
+  ): Promise<EssayPageView> {
+    const page = await this.repo.findPageById(pageId);
+    if (!page)
+      throw new AppError('ESSAY_PAGE_NOT_FOUND', 'Không tìm thấy trang ảnh.');
+    const exam = page.exam;
+    this.policy.assertOwner(user, exam);
+    this.policy.assertCollecting(exam);
+    if (page.status === 'MATCHED')
+      throw new AppError(
+        'VALIDATION_FAILED',
+        'Trang này đã gom vào bài làm, không cần xử lý.',
+      );
+
+    if (dto.reject) {
+      const rejected = await this.repo.updatePage(page.id, {
+        scriptId: null,
+        pageNumber: page.pageNumber,
+        studentIdRead: page.studentIdRead,
+        status: 'REJECTED',
+      });
+      return this.pageView(rejected, exam);
+    }
+
+    const errors: { field: string; message: string }[] = [];
+    const roster = await this.repo.listRoster(exam.classId);
+    const student = dto.studentId
+      ? roster.find((r) => r.studentId === dto.studentId)
+      : undefined;
+    if (!dto.studentId)
+      errors.push({ field: 'studentId', message: 'Nhập MSSV của trang này.' });
+    else if (!student)
+      errors.push({
+        field: 'studentId',
+        message: 'MSSV không có trong danh sách lớp.',
+      });
+    if (!dto.page || dto.page > exam.pageCount)
+      errors.push({
+        field: 'page',
+        message: `Số trang từ 1 đến ${exam.pageCount}.`,
+      });
+    if (errors.length)
+      throw new AppError('VALIDATION_FAILED', 'Chưa gán được trang.', errors);
+
+    const studentId = dto.studentId as string;
+    const pageNumber = dto.page as number;
+    const script = await this.repo.findOrCreateScript(
+      exam.id,
+      studentId,
+      student?.accountId ?? null,
     );
+    if (script.status === 'APPROVED')
+      throw new AppError(
+        'ESSAY_SCRIPT_NOT_READY',
+        'Bài làm của sinh viên này đã duyệt. Sửa điểm để bỏ duyệt trước khi thêm trang.',
+      );
+    const read = await this.reader.read(
+      await this.images.get(page.imagePath),
+      exam.id,
+      this.regionsOf(exam),
+      pageNumber,
+    );
+    const updated = await this.repo.updatePage(page.id, {
+      scriptId: script.id,
+      pageNumber,
+      studentIdRead: studentId,
+      status: 'MATCHED',
+    });
+    await this.attachCrops(exam, script.id, read.crops);
+    return this.pageView(updated, exam);
+  }
+
+  /**
+   * GET /essay-exams/{id}/my-result — điểm và nhận xét đã duyệt của tôi (RB-78, AC-27).
+   * Quy tắc: bài chưa công bố thì ESSAY_EXAM_NOT_FOUND (không lộ bài đang chấm); tôi không có bài làm đã duyệt trong
+   * bài thì ESSAY_SCRIPT_NOT_FOUND. Không trả độ tin cậy, điểm AI gợi ý hay chữ AI chép.
+   */
+  async myResult(user: AuthUser, examId: string): Promise<MyEssayResult> {
+    const exam = await this.repo.findExamById(examId);
+    if (!exam || exam.status !== 'PUBLISHED')
+      throw new AppError('ESSAY_EXAM_NOT_FOUND', 'Không tìm thấy bài tự luận.');
+    const script = await this.repo.findScriptByAccount(exam.id, user.id);
+    if (!script || script.status !== 'APPROVED')
+      throw new AppError(
+        'ESSAY_SCRIPT_NOT_FOUND',
+        'Bạn chưa có điểm bài tự luận này.',
+      );
+    return toMyEssayResult(script);
+  }
+
+  /**
+   * Điểm từng câu sẽ chốt khi duyệt: điểm giảng viên đã sửa, nếu không thì điểm AI gợi ý khi câu không "Cần chấm tay".
+   * `confidentOnly` (duyệt hàng loạt): mọi câu phải có gợi ý AI trên ngưỡng, kể cả câu đã sửa (RB-79).
+   */
+  private acceptedScores(
+    q: EssayQuestion,
+    answers: EssayAnswer[],
+    confidentOnly: boolean,
+  ): EssayCriterionScore[] | null {
+    const a = answers.find((x) => x.questionIndex === q.position);
+    if (!a) return null;
+    const confident =
+      !a.needsManual &&
+      Array.isArray(a.aiScores) &&
+      (a.aiConfidence ?? 0) >= ESSAY_LIMITS.confidenceThreshold;
+    if (confidentOnly && !confident) return null;
+    if (Array.isArray(a.finalScores))
+      return a.finalScores as unknown as EssayCriterionScore[];
+    if (a.needsManual || !Array.isArray(a.aiScores)) return null;
+    return a.aiScores as unknown as EssayCriterionScore[];
+  }
+
+  /** Kiểm tra điểm giảng viên nhập; sai thì ESSAY_SCORES_INVALID kèm từng trường. */
+  private validateReview(
+    questions: EssayQuestion[],
+    answers: ReviewEssayScriptDto['answers'] & object,
+  ): EssayFinalAnswer[] {
+    const errors: { field: string; message: string }[] = [];
+    const seen = new Set<number>();
+    answers.forEach((a, i) => {
+      const q = questions.find((x) => x.position === a.questionIndex);
+      if (!q || seen.has(a.questionIndex)) {
+        errors.push({
+          field: `answers[${i}].questionIndex`,
+          message: q ? 'Câu bị lặp.' : 'Không có câu này trong bài.',
+        });
+        return;
+      }
+      seen.add(a.questionIndex);
+      const rubric = q.rubric as unknown as EssayCriterion[];
+      const given = new Map(a.scores.map((s) => [s.criterion, s.points]));
+      if (given.size !== a.scores.length || given.size !== rubric.length)
+        errors.push({
+          field: `answers[${i}].scores`,
+          message: `Chấm đủ ${rubric.length} tiêu chí của câu ${q.position + 1}, mỗi tiêu chí một lần.`,
+        });
+      a.scores.forEach((s, j) => {
+        const c = rubric[s.criterion];
+        if (!c)
+          errors.push({
+            field: `answers[${i}].scores[${j}].criterion`,
+            message: 'Không có tiêu chí này.',
+          });
+        else if (s.points > c.points + 1e-9 || !isStep(s.points))
+          errors.push({
+            field: `answers[${i}].scores[${j}].points`,
+            message: `Điểm từ 0 đến ${c.points}, theo bước 0,25.`,
+          });
+      });
+    });
+    if (errors.length)
+      throw new AppError('ESSAY_SCORES_INVALID', 'Điểm chưa hợp lệ.', errors);
+    return answers.map((a) => ({
+      questionIndex: a.questionIndex,
+      finalScores: [...a.scores]
+        .sort((x, y) => x.criterion - y.criterion)
+        .map((s) => ({ criterion: s.criterion, points: s.points })),
+      finalComment: a.comment ? a.comment : null,
+    }));
+  }
+
+  private totalPoints(questions: EssayQuestion[]): number {
+    return questions.reduce((sum, q) => sum + q.maxPoints, 0);
+  }
+
+  private regionsOf(exam: EssayExamWithQuestions) {
+    return essayLayout(exam.questions.map((q) => q.answerLines)).regions;
+  }
+
+  private async pageView(
+    page: EssayPage,
+    exam: EssayExamWithQuestions,
+  ): Promise<EssayPageView> {
+    return toEssayPageView(
+      page,
+      exam.imagesPurgedAt
+        ? null
+        : (await this.images.signedUrl(page.imagePath)).url,
+    );
+  }
+
+  /** Lưu ảnh vùng trả lời từng câu của trang; bài làm đủ trang thì xếp hàng gợi ý điểm (chạy nền, không chờ). */
+  private async attachCrops(
+    exam: EssayExamWithQuestions,
+    scriptId: string,
+    crops: EssayAnswerCrop[],
+  ): Promise<void> {
+    for (const crop of crops) {
+      const regionPath = await this.images.put(exam.id, crop.image);
+      const old = await this.repo.upsertAnswerRegion(
+        scriptId,
+        crop.questionIndex,
+        regionPath,
+      );
+      if (old) await this.images.remove([old]);
+    }
+    if ((await this.repo.countMatchedPages(scriptId)) >= exam.pageCount) {
+      await this.repo.setScriptStatus(scriptId, 'AI_PENDING');
+      this.grading.enqueue(scriptId);
+    }
+  }
+
+  private async findOwnedScript(
+    user: AuthUser,
+    scriptId: string,
+  ): Promise<EssayScriptFull> {
+    const script = await this.repo.findScriptById(scriptId);
+    if (!script)
+      throw new AppError('ESSAY_SCRIPT_NOT_FOUND', 'Không tìm thấy bài làm.');
+    this.policy.assertOwner(user, script.exam);
+    return script;
   }
 
   // ---------- Hàm dùng chung ----------

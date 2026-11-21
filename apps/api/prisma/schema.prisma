@@ -700,18 +700,20 @@ model AuditLog {
 
 /// Bài kiểm tra tự luận trên giấy (BR-TEA-15, RB-75, DR-20). Câu và rubric ở EssayQuestion.
 model EssayExam {
-  id          String          @id @default(uuid()) @db.Uuid
-  ownerId     String          @map("owner_id") @db.Uuid
-  classId     String          @map("class_id") @db.Uuid
-  title       String
-  status      EssayExamStatus @default(DRAFT)
+  id             String          @id @default(uuid()) @db.Uuid
+  ownerId        String          @map("owner_id") @db.Uuid
+  classId        String          @map("class_id") @db.Uuid
+  title          String
+  status         EssayExamStatus @default(DRAFT)
   /// Tắt thì không gọi AI, giảng viên chấm tay toàn bộ (NFR-14).
-  aiEnabled   Boolean         @default(true) @map("ai_enabled")
+  aiEnabled      Boolean         @default(true) @map("ai_enabled")
   /// Số trang in một bộ phiếu, tính từ essayLayout khi lưu câu.
-  pageCount   Int             @default(0) @map("page_count")
-  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  lockedAt    DateTime?       @map("locked_at") @db.Timestamptz(3)
-  publishedAt DateTime?       @map("published_at") @db.Timestamptz(3)
+  pageCount      Int             @default(0) @map("page_count")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  lockedAt       DateTime?       @map("locked_at") @db.Timestamptz(3)
+  publishedAt    DateTime?       @map("published_at") @db.Timestamptz(3)
+  /// Đã xoá ảnh trang và ảnh vùng trả lời (30 ngày sau khi công bố, RB-53); điểm giữ nguyên.
+  imagesPurgedAt DateTime?       @map("images_purged_at") @db.Timestamptz(3)
 
   owner     Account         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   classroom Classroom       @relation(fields: [classId], references: [id], onDelete: Cascade)
@@ -722,6 +724,7 @@ model EssayExam {
 
   @@index([ownerId, createdAt])
   @@index([classId])
+  @@index([status, publishedAt])
   @@map("essay_exams")
 }
 

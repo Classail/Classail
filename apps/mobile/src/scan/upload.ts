@@ -1,4 +1,8 @@
-import type { PaperSheetView, UploadPaperSheetFields } from '@aquora/contracts';
+import type {
+  EssayPageReceipt,
+  PaperSheetView,
+  UploadPaperSheetFields,
+} from '@aquora/contracts';
 import { api } from '../lib/api';
 import type { QueueItem } from './queue';
 
@@ -26,4 +30,30 @@ export async function uploadQueuedSheet(
       form,
     },
   );
+}
+
+/** Gửi một trang phiếu tự luận (F30): máy chủ đọc QR, MSSV, gom trang theo sinh viên (RB-76, RB-77). */
+export async function uploadQueuedEssayPage(
+  item: QueueItem,
+): Promise<EssayPageReceipt> {
+  const form = new FormData();
+  form.append('image', {
+    uri: item.fileUri,
+    name: `${item.id}.jpg`,
+    type: 'image/jpeg',
+  } as unknown as Blob);
+  form.append('clientUploadId', item.id);
+  return api<EssayPageReceipt>(
+    `/essay-exams/${encodeURIComponent(item.examId)}/pages`,
+    { method: 'POST', form },
+  );
+}
+
+/** Chọn endpoint theo loại ảnh trong hàng đợi. */
+export function uploadQueued(
+  item: QueueItem,
+): Promise<PaperSheetView | EssayPageReceipt> {
+  return item.kind === 'essay'
+    ? uploadQueuedEssayPage(item)
+    : uploadQueuedSheet(item);
 }

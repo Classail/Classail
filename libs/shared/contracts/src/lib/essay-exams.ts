@@ -28,6 +28,18 @@ export const ESSAY_SCRIPT_STATUSES = [
  */
 export type EssayScriptStatus = (typeof ESSAY_SCRIPT_STATUSES)[number];
 
+export const ESSAY_PAGE_STATUSES = [
+  'MATCHED',
+  'NEEDS_REVIEW',
+  'REJECTED',
+] as const;
+/** Trang ảnh: đã gom vào bài làm, chờ giảng viên xử lý (RB-77), hoặc giảng viên bỏ. */
+export type EssayPageStatus = (typeof ESSAY_PAGE_STATUSES)[number];
+
+/** Lý do một trang chờ giảng viên xử lý (RB-77). */
+export type EssayPageIssue =
+  'QR_UNREADABLE' | 'WRONG_EXAM' | 'STUDENT_ID_UNREADABLE' | 'LOW_CONFIDENCE';
+
 /** Giới hạn của bài tự luận (RB-75). [Cần chốt] cùng BRD; đổi ở đây là đổi cho web, app và API. */
 export const ESSAY_LIMITS = {
   titleMaxLength: 120,
@@ -43,6 +55,9 @@ export const ESSAY_LIMITS = {
   answerLines: { min: 3, max: 16, default: 8 },
   /** Độ tin cậy dưới ngưỡng thì "Cần chấm tay" (RB-79, [Cần chốt]). */
   confidenceThreshold: 0.7,
+  commentMaxLength: 2000,
+  /** Xoá ảnh trang và ảnh vùng trả lời sau ngần này ngày kể từ khi công bố, giữ điểm (RB-53, đã chốt ở v0.9). */
+  imageRetentionDays: 30,
 } as const;
 
 /**
@@ -301,10 +316,61 @@ export interface ReviewEssayScriptRequest {
   approve?: boolean;
 }
 
+/** GET /essay-exams/{id}/pages?status=: trang ảnh đã nhận, để xử lý trang chờ (RB-77). */
+export interface EssayPageQuery {
+  status?: EssayPageStatus;
+}
+
+export interface EssayPageView {
+  id: Id;
+  scriptId: Id | null;
+  /** MSSV đọc được trên trang (hoặc giảng viên gán). */
+  studentId: string | null;
+  page: number | null;
+  status: EssayPageStatus;
+  issues: EssayPageIssue[];
+  scannedAt: IsoDate;
+  /** URL có hạn 10 phút; null khi ảnh đã xoá theo RB-53. */
+  imageUrl: string | null;
+}
+
+/**
+ * PATCH /essay-pages/{id}: gán trang chờ cho sinh viên (MSSV trong danh sách lớp) và số trang, hoặc bỏ trang
+ * (reject = true). Gán xong thì cắt vùng câu như trang đọc được, đủ trang thì xếp hàng gợi ý điểm (RB-77).
+ */
+export interface ResolveEssayPageRequest {
+  studentId?: string;
+  page?: number;
+  reject?: boolean;
+}
+
 /** POST /essay-exams/{id}/approve-confident: duyệt hàng loạt bài mà mọi câu đều trên ngưỡng (RB-79). */
 export interface ApproveConfidentResponse {
   approvedCount: number;
   skippedCount: number;
+}
+
+/**
+ * GET /essay-exams/{id}/my-result: điểm và nhận xét đã duyệt của tôi sau khi công bố (RB-78). Không có độ tin cậy,
+ * điểm AI gợi ý hay chữ AI chép.
+ */
+export interface MyEssayResult {
+  examId: Id;
+  title: string;
+  classId: Id;
+  className: string;
+  publishedAt: IsoDate;
+  totalPoints: number;
+  points: number;
+  grade10: number;
+  questions: {
+    index: number;
+    text: string;
+    maxPoints: number;
+    points: number;
+    rubric: (EssayCriterion & { awarded: number })[];
+    comment: string | null;
+  }[];
 }
 
 /** Trường chữ của POST /essay-exams/{id}/pages (multipart, kèm tệp `image`). */

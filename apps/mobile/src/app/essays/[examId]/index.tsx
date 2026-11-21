@@ -1,0 +1,289 @@
+import type {
+  ApproveConfidentResponse,
+  EssayExamDetail,
+  EssayPageView,
+  EssayScriptView,
+} from '@aquora/contracts';
+import {
+  Link,
+  Redirect,
+  Stack,
+  useLocalSearchParams,
+  useRouter,
+} from 'expo-router';
+import { useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Badge, Button, Card, StateView, text } from '../../../components/ui';
+import { ApiError, api } from '../../../lib/api';
+import { ESSAY_EXAM_STATUS_LABEL, formatPoints } from '../../../lib/format';
+import { useSession } from '../../../lib/session';
+import { useApi } from '../../../lib/use-api';
+import {
+  documentScannerAvailable,
+  scanDocumentPages,
+} from '../../../scan/document-scanner';
+import { ESSAY_SCRIPT_STATUS_LABEL } from '../../../scan/labels';
+import { useScanQueue } from '../../../scan/queue-context';
+import { colors, space } from '../../../theme';
+
+const SCRIPT_TONE = {
+  INCOMPLETE: 'warning',
+  AI_PENDING: 'info',
+  NEEDS_REVIEW: 'draft',
+  APPROVED: 'success',
+} as const;
+
+/**
+ * Một bài tự luận trên app (F30, BRD v0.9 BR-TEA-15, RB-76 đến RB-82): chụp các trang bài làm (trình quét tài liệu
+ * của máy, hoặc camera), xem bài làm theo MSSV, xử lý trang chờ, duyệt hàng loạt và công bố.
+ */
+export default function EssayExamScreen() {
+  const { status } = useSession();
+  const router = useRouter();
+  const { examId } = useLocalSearchParams<{ examId: string }>();
+  const { queue, items, online, outcomes } = useScanQueue();
+  const [busy, setBusy] = useState(false);
+  const lastOutcome = outcomes.find((o) => o.examId === examId)?.id;
+  const id = encodeURIComponent(examId);
+  const data = useApi(async () => {
+    const [exam, scripts, pages] = await Promise.all([
+      api<EssayExamDetail>(`/essay-exams/${id}`),
+      api<EssayScriptView[]>(`/essay-exams/${id}/scripts`),
+      api<EssayPageView[]>(`/essay-exams/${id}/pages?status=NEEDS_REVIEW`),
+    ]);
+    return { exam, scripts, pages };
+  }, [examId, lastOutcome]);
+
+  if (status === 'signedOut') return <Redirect href="/login" />;
+  if (data.loading)
+    return <StateView kind="loading" title="Đang tải bài tự luận…" />;
+  if (data.error && !data.data)
+    return (
+      <StateView
+        kind="error"
+        title="Không tải được bài tự luận"
+        text={data.error.message}
+        actionLabel="Thử lại"
+        onAction={data.reload}
+      />
+    );
+  if (!data.data) return null;
+
+  const { exam, scripts, pages } = data.data;
+  const collecting = exam.status === 'COLLECTING';
+  const waiting = items.filter((i) => i.examId === examId).length;
+  const approved = scripts.filter((s) => s.status === 'APPROVED').length;
+
+  const scan = async () => {
+    try {
+      const uris = await scanDocumentPages();
+      for (const uri of uris) await queue.enqueue(examId, uri, 'essay');
+      if (uris.length) void queue.process();
+    } catch {
+      Alert.alert(
+        'Không mở được trình quét',
+        'Dùng Chụp bằng camera để chụp từng trang.',
+      );
+    }
+  };
+
+  const run = async (action: () => Promise<string>) => {
+    setBusy(true);
+    try {
+      Alert.alert('Xong', await action());
+      data.reload();
+    } catch (e) {
+      Alert.alert(
+        'Chưa làm được',
+        e instanceof ApiError ? e.message : 'Có lỗi xảy ra. Thử lại sau.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const approveConfident = () =>
+    run(async () => {
+      const r = await api<ApproveConfidentResponse>(
+        `/essay-exams/${id}/approve-confident`,
+        { method: 'POST' },
+      );
+      return r.approvedCount
+        ? `Đã duyệt ${r.approvedCount} bài; ${r.skippedCount} bài cần duyệt từng bài.`
+        : 'Không có bài nào đủ chắc chắn để duyệt hàng loạt.';
+    });
+
+  const publish = () =>
+    Alert.alert(
+      'Công bố điểm?',
+      'Điểm thang 10 vào bảng điểm lớp, sinh viên xem được điểm và nhận xét. Sau khi công bố không sửa điểm được nữa.',
+      [
+        { text: 'Huỷ', style: 'cancel' },
+        {
+          text: 'Công bố',
+          onPress: () =>
+            void run(async () => {
+              await api(`/essay-exams/${id}/publish`, { method: 'POST' });
+              return 'Đã công bố điểm.';
+            }),
+        },
+      ],
+    );
+
+  return (
+    <>
+      <Stack.Screen options={{ title: exam.title }} />
+      <FlatList
+        data={scripts}
+        keyExtractor={(s) => s.id}
+        contentContainerStyle={styles.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={data.refreshing}
+            onRefresh={data.reload}
+          />
+        }
+        ListHeaderComponent={
+          <View style={{ gap: space.md, marginBottom: space.sm }}>
+            <Card>
+              <View style={styles.row}>
+                <Text style={[text.h3, { flex: 1 }]}>{exam.className}</Text>
+                <Badge
+                  label={ESSAY_EXAM_STATUS_LABEL[exam.status]}
+                  tone={collecting ? 'info' : 'draft'}
+                />
+              </View>
+              <Text style={text.muted}>
+                {exam.questions.length} câu · {exam.pageCount} trang mỗi bài ·{' '}
+                {scripts.length} bài làm · {approved} đã duyệt
+              </Text>
+              {waiting > 0 ? (
+                <Badge
+                  label={`${waiting} trang chờ tải lên${online ? '' : ' · đang mất mạng'}`}
+                  tone="warning"
+                />
+              ) : null}
+              {collecting ? (
+                <>
+                  {documentScannerAvailable() ? (
+                    <Button
+                      label="Quét các trang bài làm"
+                      onPress={() => void scan()}
+                    />
+                  ) : null}
+                  <Button
+                    label="Chụp bằng camera"
+                    variant={
+                      documentScannerAvailable() ? 'secondary' : 'primary'
+                    }
+                    onPress={() =>
+                      router.push({
+                        pathname: '/exams/[examId]/scan',
+                        params: { examId, title: exam.title, kind: 'essay' },
+                      })
+                    }
+                  />
+                </>
+              ) : (
+                <Text style={text.muted}>
+                  {exam.status === 'DRAFT'
+                    ? 'Chốt đề trên trang web trước khi chụp bài làm.'
+                    : 'Bài đã công bố điểm, không nhận thêm trang.'}
+                </Text>
+              )}
+              {pages.length > 0 ? (
+                <Button
+                  label={`Xử lý ${pages.length} trang chờ`}
+                  variant="secondary"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/essays/[examId]/pages',
+                      params: { examId },
+                    })
+                  }
+                />
+              ) : null}
+              {collecting && scripts.length > 0 ? (
+                <View style={styles.actions}>
+                  <Button
+                    label="Duyệt bài chắc chắn"
+                    variant="secondary"
+                    disabled={busy}
+                    onPress={() => void approveConfident()}
+                  />
+                  <Button
+                    label="Công bố điểm"
+                    variant="ghost"
+                    disabled={busy}
+                    onPress={publish}
+                  />
+                </View>
+              ) : null}
+            </Card>
+            <Text style={text.muted}>Bài làm theo MSSV</Text>
+          </View>
+        }
+        ListEmptyComponent={
+          <StateView
+            kind="empty"
+            title="Chưa có bài làm"
+            text="Quét từng trang phiếu tự luận; các trang được gom theo MSSV in trong mã QR hoặc tô trên phiếu."
+          />
+        }
+        renderItem={({ item }) => (
+          <Link
+            href={{
+              pathname: '/essay-scripts/[scriptId]',
+              params: { scriptId: item.id },
+            }}
+            asChild
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Mở bài làm ${item.studentId ?? ''}`}
+            >
+              <Card>
+                <View style={styles.row}>
+                  <Text style={[text.body, { flex: 1 }]}>
+                    {[item.studentId, item.studentName]
+                      .filter(Boolean)
+                      .join(' · ') || 'Chưa rõ sinh viên'}
+                  </Text>
+                  <Badge
+                    label={ESSAY_SCRIPT_STATUS_LABEL[item.status]}
+                    tone={SCRIPT_TONE[item.status]}
+                  />
+                </View>
+                <Text style={text.muted}>
+                  {item.pagesReceived}/{exam.pageCount} trang
+                  {item.grade10 !== null
+                    ? ` · ${formatPoints(item.grade10)} điểm`
+                    : ''}
+                </Text>
+              </Card>
+            </Pressable>
+          </Link>
+        )}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: {
+    padding: space.lg,
+    gap: space.md,
+    flexGrow: 1,
+    backgroundColor: colors.bg,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  actions: { gap: space.sm },
+});

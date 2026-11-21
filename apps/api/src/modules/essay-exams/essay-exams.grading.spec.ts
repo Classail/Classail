@@ -91,9 +91,15 @@ function setup(opts: { configured?: boolean; spent?: number } = {}) {
     sumAiCost: jest.fn().mockResolvedValue(opts.spent ?? 0),
     sumAiCostSince: jest.fn().mockResolvedValue(0),
     listScriptIdsByStatus: jest.fn().mockResolvedValue([]),
+    listExamsToPurge: jest.fn().mockResolvedValue([]),
+    listImagePaths: jest.fn(),
+    markImagesPurged: jest.fn(),
   };
   const grader = { configured: opts.configured ?? true, suggest: jest.fn() };
-  const images = { get: jest.fn().mockResolvedValue(Buffer.from('vung')) };
+  const images = {
+    get: jest.fn().mockResolvedValue(Buffer.from('vung')),
+    remove: jest.fn().mockResolvedValue(undefined),
+  };
   const config = { get: jest.fn().mockReturnValue(undefined) };
   const queue = new EssayGradingQueue(
     repo as never,
@@ -233,5 +239,26 @@ describe('EssayGradingQueue.gradeScript', () => {
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));
     expect(repo.findScriptForGrading).toHaveBeenCalledWith('s1');
+  });
+});
+
+describe('EssayGradingQueue.purgeExpiredImages (RB-53)', () => {
+  it('xoá ảnh bài công bố quá 30 ngày, giữ điểm, ghi mốc đã xoá', async () => {
+    const { queue, repo, images } = setup();
+    repo.listExamsToPurge.mockResolvedValue([EXAM_ID]);
+    repo.listImagePaths.mockResolvedValue(['e/trang.jpg', 'e/q0.jpg']);
+    await expect(queue.purgeExpiredImages()).resolves.toBe(1);
+    expect(repo.listExamsToPurge).toHaveBeenCalledWith(
+      new Date(NOW.getTime() - 30 * 24 * 60 * 60 * 1000),
+    );
+    expect(images.remove).toHaveBeenCalledWith(['e/trang.jpg', 'e/q0.jpg']);
+    expect(repo.markImagesPurged).toHaveBeenCalledWith(EXAM_ID, NOW);
+  });
+
+  it('onModuleInit hẹn giờ dọn ảnh, onModuleDestroy huỷ hẹn giờ', async () => {
+    const { queue, repo } = setup();
+    await queue.onModuleInit();
+    expect(repo.listExamsToPurge).toHaveBeenCalled();
+    queue.onModuleDestroy();
   });
 });

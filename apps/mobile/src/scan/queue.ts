@@ -1,14 +1,18 @@
-import type { PaperSheetView } from '@aquora/contracts';
+import type { EssayPageReceipt, PaperSheetView } from '@aquora/contracts';
 import { ApiError } from '../lib/api';
 
 // Hàng đợi ảnh phiếu trên máy (BRD v0.9 RB-73): chụp xong là vào hàng đợi, tải lên lần lượt khi có mạng, tắt app không
 // mất ảnh. Ảnh xoá ngay khi tải lên xong, xoá sau 7 ngày nếu vẫn chưa tải được. Mỗi ảnh có một mã (clientUploadId)
 // gửi kèm, nên gửi lại sau khi mất mạng giữa chừng không tạo phiếu trùng.
 
+/** Ảnh phiếu trắc nghiệm (F27) hay trang phiếu tự luận (F30); ảnh lưu từ bản cũ không có trường này là `paper`. */
+export type QueueKind = 'paper' | 'essay';
+
 export interface QueueItem {
   /** clientUploadId: UUID sinh lúc chụp. */
   id: string;
   examId: string;
+  kind?: QueueKind;
   fileUri: string;
   createdAt: string;
   attempts: number;
@@ -25,11 +29,19 @@ export interface QueueStore {
   deleteFile(uri: string): Promise<void>;
 }
 
-export type Uploader = (item: QueueItem) => Promise<PaperSheetView>;
+export type Uploader = (
+  item: QueueItem,
+) => Promise<PaperSheetView | EssayPageReceipt>;
 
 /** Kết quả một ảnh đã xử lý xong, hiện ngay ở màn quét. */
 export type ScanOutcome =
   | { kind: 'uploaded'; id: string; examId: string; sheet: PaperSheetView }
+  | {
+      kind: 'essay-uploaded';
+      id: string;
+      examId: string;
+      page: EssayPageReceipt;
+    }
   | {
       kind: 'dropped';
       id: string;
@@ -57,6 +69,10 @@ const DROP_CODES = new Set([
   'PAPER_EXAM_NOT_LOCKED',
   'PAPER_EXAM_PUBLISHED',
   'PAPER_EXAM_NOT_FOUND',
+  'ESSAY_PAGE_UNREADABLE',
+  'ESSAY_EXAM_NOT_LOCKED',
+  'ESSAY_EXAM_PUBLISHED',
+  'ESSAY_EXAM_NOT_FOUND',
   'NOT_OWNER',
   'VALIDATION_FAILED',
 ]);
@@ -68,7 +84,11 @@ export function classifyError(error: unknown): 'drop' | 'retry' {
 }
 
 export function dropMessage(error: unknown): string {
-  if (error instanceof ApiError && error.code === 'PAPER_SHEET_UNREADABLE')
+  if (
+    error instanceof ApiError &&
+    (error.code === 'PAPER_SHEET_UNREADABLE' ||
+      error.code === 'ESSAY_PAGE_UNREADABLE')
+  )
     return 'Không thấy đủ bốn mốc góc của phiếu. Chụp lại cho phiếu nằm trọn trong khung.';
   if (error instanceof ApiError) return error.message;
   return 'Không gửi được ảnh này.';
@@ -129,13 +149,18 @@ export class UploadQueue {
   }
 
   /** Thêm ảnh vừa chụp; lưu hàng đợi trước khi trả để tắt app ngay sau đó cũng không mất. */
-  async enqueue(examId: string, photoUri: string): Promise<QueueItem> {
+  async enqueue(
+    examId: string,
+    photoUri: string,
+    kind: QueueKind = 'paper',
+  ): Promise<QueueItem> {
     await this.load();
     const id = this.newId();
     const fileUri = await this.store.adopt(photoUri, id);
     const item: QueueItem = {
       id,
       examId,
+      kind,
       fileUri,
       createdAt: this.now().toISOString(),
       attempts: 0,
@@ -162,14 +187,23 @@ export class UploadQueue {
           !item.nextAttemptAt || new Date(item.nextAttemptAt) <= this.now();
         if (!due) continue;
         try {
-          const sheet = await this.upload(item);
+          const result = await this.upload(item);
           await this.finish(item);
-          this.emit({
-            kind: 'uploaded',
-            id: item.id,
-            examId: item.examId,
-            sheet,
-          });
+          this.emit(
+            item.kind === 'essay'
+              ? {
+                  kind: 'essay-uploaded',
+                  id: item.id,
+                  examId: item.examId,
+                  page: result as EssayPageReceipt,
+                }
+              : {
+                  kind: 'uploaded',
+                  id: item.id,
+                  examId: item.examId,
+                  sheet: result as PaperSheetView,
+                },
+          );
         } catch (error) {
           if (classifyError(error) === 'drop') {
             await this.finish(item);
