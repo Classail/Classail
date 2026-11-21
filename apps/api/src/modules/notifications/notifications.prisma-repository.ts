@@ -18,7 +18,8 @@ export class NotificationsPrismaRepository implements NotificationsRepository {
       accountId: filter.accountId,
       ...(filter.unread ? { readAt: null } : {}),
     };
-    const [items, total] = await this.prisma.db.$transaction([
+    // Chạy song song, không bọc giao dịch: BEGIN và COMMIT tốn thêm hai lượt đi về database.
+    const [items, total] = await Promise.all([
       this.prisma.db.notification.findMany({
         where,
         orderBy: filter.orderBy,

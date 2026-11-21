@@ -18,7 +18,7 @@ Frontend **không** đọc ghi bảng qua Supabase. Mọi dữ liệu nghiệp v
 
 ## 2. Tạo dự án (đã làm, giữ để tham khảo)
 
-Dự án dev hiện tại do chủ dự án tạo: thực tế là một dự án Supabase có sẵn được dùng lại, ở vùng eu-west-1 thay vì Singapore như bước 2 (staging và production đặt ở Singapore, xem [databases.md](databases.md)). Các bước cấu hình Auth dưới đây (3 đến 6) cần làm xong trước khi frontend nối Supabase Auth; khi làm thì đánh dấu lại ở đây.
+Dự án dev hiện tại do chủ dự án tạo ở vùng Singapore như bước 2, dùng từ 21/11/2026 (dự án dev cũ ở eu-west-1 đã thôi dùng; staging và production cũng ở Singapore, xem [databases.md](databases.md)). Ai còn chuỗi kết nối cũ thì xin lại `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_SECRET_KEY` và lấy URL, publishable key mới ở `.vscode/settings.json`. Các bước cấu hình Auth dưới đây (3 đến 6) cần làm xong trước khi frontend nối Supabase Auth; khi làm thì đánh dấu lại ở đây.
 
 1. Vào https://supabase.com/dashboard, tạo organization cho nhóm, mời thành viên ở **Organization → Team**.
 2. **New project:** tên `aquora-dev`, region **Southeast Asia (Singapore)** cho gần Việt Nam, đặt **Database password** đủ mạnh và lưu vào trình quản lý mật khẩu của nhóm (không gửi qua chat công khai).

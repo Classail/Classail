@@ -39,7 +39,7 @@ Bộ e2e trong CI không dùng database nào ở trên: mỗi lần chạy có m
 
 - **Phát hiện lỗi chỉ có trên hạ tầng thật** trước khi người dùng gặp: thiếu biến môi trường, CORS, Socket.IO qua Render, kết nối pooler, email.
 - **Migration được thử trên một database đã có dữ liệu** trước khi chạy lên production. Migration lỗi thì lỗi ở đây.
-- **Đo hiệu năng đúng điều kiện** (SCRUM-54, NFR-01): máy chủ ở Singapore, gần người dùng Việt Nam như production. Database dev ở eu-west-1 (Ireland), mỗi lượt đi về chậm hơn khoảng 250 ms, nên đo trên dev sẽ xấu hơn thực tế.
+- **Đo hiệu năng đúng điều kiện** (SCRUM-54, NFR-01): máy chủ ở Singapore, gần người dùng Việt Nam như production. Database dev cũng ở Singapore (từ 21/11/2026), nhưng cả nhóm dùng chung và dữ liệu lộn xộn, nên số đo chính thức lấy trên staging.
 - **Dữ liệu ổn định cho kiểm thử:** e2e trên hạ tầng thật, biên bản mất mạng và lệch giờ, buổi thử với giáo viên (SCRUM-58) không bị ai seed hay xoá giữa chừng.
 - **Chỗ để thử khôi phục bản sao lưu** (SCRUM-56) mà không đụng tới dữ liệu thật.
 - **Demo cho giảng viên hướng dẫn** bằng link cố định, luôn là bản mới nhất đã qua review.
@@ -75,7 +75,7 @@ Bộ e2e trong CI không dùng database nào ở trên: mỗi lần chạy có m
 | Ai ghi dữ liệu      | Cả nhóm                             | Workflow, người kiểm thử                | Người dùng thật                                         |
 | Loại dữ liệu        | Test, lộn xộn                       | Seed HCMUS, ổn định                     | Thật                                                    |
 | Migration chạy bằng | Tay (`pnpm nx run api:db-migrate`)  | Workflow `deploy-staging` sau khi merge | Quy trình deploy, có duyệt                              |
-| Vùng                | eu-west-1 (Ireland)                 | Singapore                               | Singapore                                               |
+| Vùng                | Singapore (từ 21/11/2026)           | Singapore                               | Singapore                                               |
 | Khoá nằm ở đâu      | `apps/api/.env` trên máy từng người | Render, GitHub Environment `staging`    | Render, GitHub Environment `production`; chỉ người trực |
 | Xoá làm lại được    | Bất cứ lúc nào                      | Khi cần, báo nhóm trước                 | Không                                                   |
 | Sao lưu             | Không cần                           | Dùng để thử khôi phục                   | Bắt buộc                                                |

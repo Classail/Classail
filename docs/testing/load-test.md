@@ -73,7 +73,7 @@ Sửa tạm bản build (`PrismaPg({ connectionString, max: 40 })`), 4000 khách
 - Vào phòng khoá dòng phiên (`SELECT … FROM live_sessions … FOR UPDATE` trong `live.prisma-repository.ts`), nên các lượt vào cùng một phiên chạy lần lượt. Khi hàng đợi vượt 2 giây (mặc định `maxWait` của transaction Prisma), API trả `INTERNAL_ERROR`; log ghi `Transaction API error: Unable to start a transaction in the given time`. Tăng pool không giúp vì nghẽn ở khoá và CPU, không ở số kết nối. Rải lượt vào phòng (500 đồng thời) thì 4000 lượt vào đều thành công.
 - Gọi lại REST ngay khi có tín hiệu làm N yêu cầu đến cùng một lúc, nặng hơn hỏi lại đều đặn mỗi 2 giây.
 
-**Giới hạn của lần đo.** Máy tạo tải, API và database chung một máy; không có độ trễ mạng giữa API và database. Supabase của dự án ở `eu-west-1`: nếu API đặt ở vùng khác, mỗi truy vấn thêm hàng chục đến hàng trăm ms và giới hạn sẽ thấp hơn nhiều. Số liệu dùng để so sánh và tìm điểm nghẽn, chưa phải năng lực của staging.
+**Giới hạn của lần đo.** Máy tạo tải, API và database chung một máy; không có độ trễ mạng giữa API và database. Lúc đo, Supabase dev còn ở `eu-west-1` (từ 21/11/2026 đã chuyển sang Singapore): nếu API đặt ở vùng khác database, mỗi truy vấn thêm hàng chục đến hàng trăm ms và giới hạn sẽ thấp hơn nhiều. Số liệu dùng để so sánh và tìm điểm nghẽn, chưa phải năng lực của staging.
 
 ## 4. Đề xuất
 
