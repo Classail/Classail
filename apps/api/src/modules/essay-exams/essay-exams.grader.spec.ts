@@ -239,6 +239,7 @@ describe('GeminiEssayGrader', () => {
     await expect(g.suggest(input)).rejects.toMatchObject({
       code: 'API_ERROR',
       usage: expect.objectContaining({ attempts: 3 }),
+      httpStatus: 503,
     });
     expect(generateContent).toHaveBeenCalledTimes(3);
   });

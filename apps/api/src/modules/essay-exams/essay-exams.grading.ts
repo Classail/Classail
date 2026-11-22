@@ -40,6 +40,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Giờ Việt Nam (UTC+7, không đổi giờ theo mùa): hạn mức tháng tính từ 00:00 ngày 1 giờ Việt Nam (RB-81). */
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
+/** Mô tả lỗi gợi ý để ghi log: mã lỗi, mã HTTP (nếu có), số lần gửi. Không có nội dung bài làm. */
+export function describeError(error: unknown): string {
+  if (!(error instanceof EssayGraderError)) return 'INTERNAL';
+  const parts: string[] = [error.code];
+  if (error.httpStatus !== null) parts.push(`HTTP ${error.httpStatus}`);
+  if (error.usage) parts.push(`${error.usage.attempts} lần gửi`);
+  return parts.join(', ');
+}
+
 /** Đầu tháng hiện tại theo giờ Việt Nam, dạng thời điểm UTC. */
 export function vnMonthStart(now: Date): Date {
   const vn = new Date(now.getTime() + VN_OFFSET_MS);
@@ -287,9 +296,9 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
         });
         await this.repo.markManual([answer.id], 'AI_ERROR');
         done.add(answer.id);
-        // Không ghi chữ, ảnh hay danh tính sinh viên vào log.
+        // Không ghi chữ, ảnh hay danh tính sinh viên vào log; chỉ mã lỗi, mã HTTP và số lần gửi.
         this.logger.warn(
-          `Gợi ý câu ${answer.questionIndex} của bài làm ${script.id} lỗi: ${error instanceof EssayGraderError ? error.code : 'INTERNAL'}`,
+          `Gợi ý câu ${answer.questionIndex} của bài làm ${script.id} lỗi: ${describeError(error)}`,
         );
       }
     }
