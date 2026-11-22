@@ -178,6 +178,9 @@ export default function ClassDetail() {
             <Button variant="secondary" to={P.essayExams(cls.id)}>
               Bài tự luận
             </Button>
+            <Button variant="secondary" to={P.classTools(cls.id)}>
+              Chọn người, chia nhóm
+            </Button>
             <Button
               variant="secondary"
               icon={Upload}
