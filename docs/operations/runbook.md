@@ -84,6 +84,7 @@ Quy tắc (NFR-06, NFR-07):
 - [ ] Xoá tài khoản seed và dữ liệu thử khỏi staging (hoặc tạo dự án Supabase mới cho pilot), đổi khoá `sb_secret_…` nếu đã từng chia sẻ trong nhóm.
 - [ ] Người trực và người dự phòng có quyền vào Render, Supabase, Vercel; danh sách truy cập cập nhật.
 - [ ] Nhật ký thao tác quan trọng đã có (mục 7).
+- [ ] Chấm tự luận có AI: dự án Google Cloud của `GEMINI_API_KEY` đã bật Cloud Billing (Gemini API gói Paid Services, ADR-0007 mục "Điều khoản dữ liệu"); chưa bật thì để trống `GEMINI_API_KEY` trên môi trường dùng thật.
 - [ ] Giới hạn tần suất, CAPTCHA, Sentry và `health-check` đã bật trên môi trường dùng thật, thử theo mục 8.
 
 ## 7. Nhật ký thao tác quan trọng (NFR-07)

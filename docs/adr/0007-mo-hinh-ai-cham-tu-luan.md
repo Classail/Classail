@@ -42,8 +42,25 @@ Giảng viên chụp phiếu tự luận; máy chủ đã cắt được vùng t
 
 Tiêu chí F29 và NFR-15: trên bộ ảnh thử (ít nhất 30 trang chữ viết tay của nhiều người, đáp án chấm tay), điểm gợi ý lệch chấm tay không quá 1 điểm (thang 10) ở ít nhất 80% bài, mọi bài lệch nhiều hơn đều có câu "Cần chấm tay". Chạy công cụ đo của F31 với `gemini-4-hydrogen`, `gemini-4-neon` và `gemini-3.5-flash-lite` (đổi `ESSAY_AI_MODEL`), so độ lệch, tỷ lệ chấm tay và chi phí; chọn mô hình rẻ nhất đạt tiêu chí, ghi số vào ADR này rồi đổi trạng thái sang chấp nhận.
 
+## Điều khoản dữ liệu của Gemini API (RB-80, SCRUM-189)
+
+Kiểm ngày 22/11/2026 trên "Gemini API Additional Terms of Service" (`ai.google.dev/gemini-api/terms`, bản có hiệu lực 23/03/2026); người kiểm: Đinh Hoàng Nam.
+
+| Gói                                                                            | Google dùng dữ liệu thế nào                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Unpaid Services** (dự án Google Cloud của khoá chưa có tài khoản thanh toán) | Dùng lời nhắc, tệp tải lên (cả ảnh) và câu trả lời để cung cấp, cải thiện, phát triển sản phẩm và công nghệ học máy; người đánh giá có thể đọc (sau khi tách khỏi tài khoản, khoá, dự án). Google dặn không gửi thông tin cá nhân hay nhạy cảm. **Không đạt RB-80.**   |
+| **Paid Services** (gọi qua dự án Google Cloud có Cloud Billing đang hoạt động) | Không dùng lời nhắc và câu trả lời để cải thiện sản phẩm. Ghi log trong thời gian giới hạn (trang không nêu số ngày) chỉ để phát hiện vi phạm chính sách sử dụng và cho yêu cầu pháp lý; dữ liệu có thể được lưu tạm ở bất kỳ nước nào Google có cơ sở. **Đạt RB-80.** |
+
+- Gói được tính theo dự án của khoá: bật Cloud Billing là Paid Services kể cả khi lượng dùng vẫn trong hạn mức miễn phí.
+- Điều khoản yêu cầu người dùng từ 18 tuổi và dùng cho mục đích công việc. Người gọi AI là giảng viên; bài làm là của sinh viên đại học (thường từ 18 tuổi), đã bỏ họ tên và MSSV trước khi gửi (RB-80).
+- **Hiện trạng 22/11/2026:** dự án của `GEMINI_API_KEY` **chưa bật thanh toán**, tức đang ở Unpaid Services. Chỉ được thử bằng ảnh mẫu không phải bài thật. Trước buổi chấm tự luận thật đầu tiên: bật Cloud Billing cho dự án đó, ghi ngày bật vào bảng dưới; chưa bật thì để trống `GEMINI_API_KEY` ở môi trường dùng thật (mọi câu thành "Cần chấm tay").
+
+| Ngày       | Gói             | Người kiểm     | Ghi chú                                         |
+| ---------- | --------------- | -------------- | ----------------------------------------------- |
+| 22/11/2026 | Unpaid Services | Đinh Hoàng Nam | Chưa bật thanh toán; không dùng AI với bài thật |
+
 ## Hệ quả
 
 - Thêm phụ thuộc `@google/genai`; khoá `GEMINI_API_KEY` chỉ ở máy chủ (Render), không commit, không đưa vào app hay web.
-- Dữ liệu gửi đi là ảnh vùng trả lời không danh tính. Trước khi dùng với sinh viên thật, chủ sản phẩm kiểm tra điều khoản dữ liệu của Gemini API cho tài khoản của nhóm (gói trả phí, dữ liệu có dùng để cải thiện mô hình hay không) và ghi vào `docs/operations/data-policy.md`.
+- Dữ liệu gửi đi là ảnh vùng trả lời không danh tính. Chỉ dùng với sinh viên thật khi khoá ở gói Paid Services (mục "Điều khoản dữ liệu của Gemini API"); `docs/operations/data-policy.md` mục 4 ghi cùng hiện trạng.
 - Đổi nhà cung cấp chỉ cần cài đặt khác của cổng `EssayGrader` và đổi provider ở `essay-exams.module.ts`.
