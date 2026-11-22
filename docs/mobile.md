@@ -14,7 +14,7 @@ App di động cho giảng viên chấm bài kiểm tra trên giấy (Epic E13).
    ```
 
 5. Mở app:
-   - **Xem nhanh giao diện:** bấm `w` để mở bản web (react-native-web). SecureStore không có trên web nên phiên lưu bằng localStorage; bản web không phát hành.
+   - **Xem nhanh giao diện:** bấm `w` để mở bản web (react-native-web). SecureStore không có trên web nên phiên lưu bằng localStorage; `expo-file-system` cũng không có nên hàng đợi ảnh chỉ giữ trong bộ nhớ (đóng tab là mất) và không có bộ nhớ đệm khi mất mạng; bản web không phát hành.
    - **Điện thoại thật:** cài bản dev build (mục 3) rồi quét QR của Metro. Điện thoại không gọi được `localhost` của máy tính: đặt `EXPO_PUBLIC_API_URL` bằng IP LAN, ví dụ `http://192.168.1.10:3333/api/v1`, và thêm địa chỉ đó vào `WEB_ORIGIN` của API nếu chạy bản web.
    - **Simulator iOS, emulator Android:** cần Xcode hoặc Android Studio; `pnpm nx run-ios @aquora/mobile`, `pnpm nx run-android @aquora/mobile`.
 

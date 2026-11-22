@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
 import type { QueueItem, QueueStore } from './queue';
 
 // Lưu hàng đợi trong thư mục tài liệu riêng của app (không bị hệ điều hành dọn như thư mục cache, không lộ ra thư viện
@@ -13,7 +14,27 @@ function ensureDir(): Directory {
   return d;
 }
 
-export const fileQueueStore: QueueStore = {
+/**
+ * Bản web (`expo start --web`, chỉ để xem giao diện khi phát triển) không có expo-file-system: hàng đợi giữ trong bộ
+ * nhớ, đóng tab là mất; ảnh dùng thẳng đường dẫn tạm của trình duyệt.
+ */
+let memory: QueueItem[] = [];
+const memoryQueueStore: QueueStore = {
+  async load() {
+    return memory;
+  },
+  async save(items) {
+    memory = items;
+  },
+  async adopt(sourceUri) {
+    return sourceUri;
+  },
+  async deleteFile() {
+    return undefined;
+  },
+};
+
+const nativeQueueStore: QueueStore = {
   async load() {
     const f = indexFile();
     if (!f.exists) return [];
@@ -44,3 +65,6 @@ export const fileQueueStore: QueueStore = {
     if (f.exists) f.delete();
   },
 };
+
+export const fileQueueStore: QueueStore =
+  Platform.OS === 'web' ? memoryQueueStore : nativeQueueStore;
