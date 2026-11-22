@@ -35,6 +35,8 @@ Test ở `paper-exams.spec.ts` kiểm tra mọi ô nằm trong tờ, không ch�
 - Số thứ tự câu và chữ ở đầu phiếu in đen bình thường.
 - Font chuẩn của `pdf-lib` không mã hoá được chữ tiếng Việt có dấu: nhúng font TTF có tiếng Việt (ví dụ Be Vietnam Pro, Noto Sans) qua `@pdf-lib/fontkit`.
 
+**Phiếu in sẵn tên** (`kind=roster-sheets`): mỗi sinh viên đang trong lớp một phiếu, ghi họ tên, MSSV (MSSV có trong QR). Bài gắn buổi thi (phòng thi, F46) thì phiếu ghi thêm "Phòng · Ghế · Mã đề" cạnh dòng tên phiếu, lấy từ `exam_participants` (nhãn ghế theo bản sao sơ đồ của buổi). Phiếu xếp theo buổi thi tạo trước, rồi theo thứ tự ghế, để giám thị phát theo chỗ; sinh viên không thuộc buổi nào xếp cuối theo tên. Mã đề in trên phiếu chỉ để nhắc: sinh viên vẫn tô ô mã đề, phần chấm đọc ô tô.
+
 ## 3. Mã đề và chấm
 
 Mỗi mã đề (`PaperExamVersionView`) có `questionOrder[p]` (câu gốc in ở vị trí p) và `optionOrders[p][j]` (lựa chọn gốc của ô j ở câu p). Mã đề là `101`, `102`… Đúng/Sai không trộn lựa chọn (A là Đúng, B là Sai).

@@ -27,7 +27,7 @@ Căn cứ: BRD v1.0 mục 7.7, BR-19, BR-TEA-19 đến BR-TEA-21, RB-87 đến R
 - Buổi gắn bài giấy có mã đề: mỗi lần xếp, đổi chỗ hay đổi danh sách thì gán lại (`assignVersions`).
 - Hai ghế có người kề nhau (trên, dưới, trái, phải trong lưới, không cách lối đi hay ô trống) không cùng mã nếu xếp được. Thuật toán tô tham lam theo thứ tự ô, chọn mã chưa bị ghế kề dùng và ít người nhận nhất (giãn cách so le vẫn dùng đều các mã); hai mã mà còn trùng thì dùng bàn cờ. Số cặp còn trùng lưu ở `versionConflicts`.
 - PDF "Danh sách theo chỗ" có cột mã đề.
-- Chưa làm: in ghế và mã đề lên phiếu tô in sẵn tên. Phần in PDF của bài kiểm tra giấy còn là TODO của SCRUM-156; khi phần đó xong, phiếu của bài gắn buổi thi lấy ghế và mã đề từ `exam_participants`.
+- Phiếu tô in sẵn tên của bài giấy (`/paper-exams/{id}/pdf?kind=roster-sheets`) ghi phòng, ghế, mã đề của từng người và xếp theo buổi rồi theo ghế (xem `paper-exams.md`, mục "Phiếu in sẵn tên").
 
 ## 5. Coi thi (RB-91)
 

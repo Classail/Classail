@@ -45,6 +45,21 @@ export interface RosterStudent {
   accountId: string;
   name: string;
   studentId: string | null;
+  /** Phòng, nhãn ghế và mã đề theo buổi thi của bài (F46, RB-90); không có buổi thi thì bỏ trống. */
+  room?: string | null;
+  seat?: string | null;
+  versionCode?: string | null;
+}
+
+/** Chỗ của một sinh viên trong buổi thi gắn bài giấy (exam_participants, RB-89, RB-90). */
+export interface SeatAssignment {
+  accountId: string;
+  seatingId: string;
+  roomName: string;
+  /** Bản sao RoomLayout của buổi thi */
+  layout: Prisma.JsonValue;
+  seatIndex: number | null;
+  versionCode: string | null;
 }
 
 export interface PaperExamListFilter {
@@ -149,6 +164,8 @@ export interface PaperExamsRepository {
   deleteExam(id: string): Promise<void>;
   /** Sinh viên đang trong lớp (removedAt null), kèm MSSV của thành viên tổ chức (RB-49). */
   listRoster(classId: string): Promise<RosterStudent[]>;
+  /** Chỗ ngồi và mã đề của sinh viên trong các buổi thi gắn bài (F46), buổi tạo trước đứng trước. */
+  listSeatAssignments(examId: string): Promise<SeatAssignment[]>;
 
   listSheets(
     filter: PaperSheetListFilter,

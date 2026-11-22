@@ -7,6 +7,7 @@ import {
   PAPER_LIMITS,
   PAPER_QUESTION_TYPES,
   questionTypeOf,
+  seatLabels,
   toOriginalAnswers,
   type AnyQuestionSnapshot,
   type Paginated,
@@ -17,6 +18,7 @@ import {
   type PaperResultRow,
   type PaperScore,
   type PublishPaperExamResponse,
+  type RoomLayout,
 } from '@aquora/contracts';
 import type { Prisma } from '../../generated/prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -47,6 +49,8 @@ import {
   type NewPaperExamVersion,
   type PaperExamsRepository,
   type PaperExamWithVersions,
+  type RosterStudent,
+  type SeatAssignment,
 } from './paper-exams.repository';
 
 /**
@@ -296,7 +300,8 @@ export class PaperExamsService {
   /**
    * GET /paper-exams/{id}/pdf — PDF đề theo mã đề, phiếu trống hoặc phiếu in sẵn tên cả lớp (F21).
    * Quy tắc: kind = exam cần version thuộc bài (VALIDATION_FAILED nếu thiếu, NOT_FOUND nếu không có);
-   * roster-sheets lấy repo.listRoster(classId); in được cả khi DRAFT (in thử) để kiểm tra bố cục.
+   * roster-sheets lấy repo.listRoster(classId); bài gắn buổi thi thì mỗi phiếu ghi phòng, ghế, mã đề và phiếu
+   * xếp theo buổi rồi theo ghế để phát theo chỗ (F46, RB-90); in được cả khi DRAFT (in thử) để kiểm tra bố cục.
    */
   async pdf(
     user: AuthUser,
@@ -332,8 +337,11 @@ export class PaperExamsService {
     }
 
     // roster-sheets
-    const students = await this.repo.listRoster(exam.classId);
-    return this.renderer.renderSheets(input, students);
+    const [students, seats] = await Promise.all([
+      this.repo.listRoster(exam.classId),
+      this.repo.listSeatAssignments(exam.id),
+    ]);
+    return this.renderer.renderSheets(input, withSeats(students, seats));
   }
 
   /**
@@ -842,4 +850,46 @@ export class PaperExamsService {
     this.policy.assertOwner(user, exam);
     return exam;
   }
+}
+
+/**
+ * Ghép phòng, nhãn ghế (seatLabels của bản sao sơ đồ) và mã đề vào danh sách lớp (F46). Người có chỗ xếp theo thứ
+ * tự repo trả về (buổi tạo trước, rồi ghế); người không thuộc buổi thi nào xếp cuối, giữ thứ tự tên.
+ */
+export function withSeats(
+  students: RosterStudent[],
+  seats: SeatAssignment[],
+): RosterStudent[] {
+  if (seats.length === 0) return students;
+  const labels = new Map<string, (string | null)[]>();
+  const rank = new Map<string, { order: number; seat: SeatAssignment }>();
+  seats.forEach((seat, order) => {
+    if (rank.has(seat.accountId)) return;
+    rank.set(seat.accountId, { order, seat });
+    if (!labels.has(seat.seatingId))
+      labels.set(
+        seat.seatingId,
+        seatLabels(seat.layout as unknown as RoomLayout),
+      );
+  });
+  return students
+    .map((student, index) => {
+      const found = rank.get(student.accountId);
+      if (!found) return { student, order: seats.length + index };
+      const { seat, order } = found;
+      return {
+        order,
+        student: {
+          ...student,
+          room: seat.roomName,
+          seat:
+            seat.seatIndex === null
+              ? null
+              : (labels.get(seat.seatingId)?.[seat.seatIndex] ?? null),
+          versionCode: seat.versionCode,
+        },
+      };
+    })
+    .sort((a, b) => a.order - b.order)
+    .map((x) => x.student);
 }
