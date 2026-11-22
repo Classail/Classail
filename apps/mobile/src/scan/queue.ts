@@ -13,6 +13,8 @@ export interface QueueItem {
   id: string;
   examId: string;
   kind?: QueueKind;
+  /** Tài khoản đã chụp ảnh; chỉ gửi bằng phiên của chính tài khoản này. Ảnh từ bản cũ không có: coi là của người đang đăng nhập. */
+  accountId?: string;
   fileUri: string;
   createdAt: string;
   attempts: number;
@@ -117,6 +119,11 @@ export class UploadQueue {
   private running = false;
   private listeners = new Set<Listener>();
   private outcomeListeners = new Set<OutcomeListener>();
+  /**
+   * Tài khoản đang đăng nhập: chỉ gửi ảnh của tài khoản này (máy dùng chung, đổi tài khoản). null là chưa đăng nhập,
+   * không gửi gì; undefined là chưa đặt (không lọc).
+   */
+  private account: string | null | undefined = undefined;
 
   constructor(
     private readonly store: QueueStore,
@@ -136,6 +143,18 @@ export class UploadQueue {
 
   snapshot(): QueueItem[] {
     return [...this.items];
+  }
+
+  /** Đặt tài khoản đang đăng nhập (null khi đăng xuất). Ảnh của tài khoản khác giữ nguyên, chờ chủ của nó đăng nhập. */
+  setAccount(accountId: string | null): void {
+    this.account = accountId;
+  }
+
+  /** Ảnh này được gửi bằng phiên hiện tại không. */
+  ownedByCurrent(item: QueueItem): boolean {
+    if (this.account === undefined) return true;
+    if (this.account === null) return false;
+    return (item.accountId ?? this.account) === this.account;
   }
 
   subscribe(listener: Listener): () => void {
@@ -161,6 +180,7 @@ export class UploadQueue {
       id,
       examId,
       kind,
+      ...(this.account ? { accountId: this.account } : {}),
       fileUri,
       createdAt: this.now().toISOString(),
       attempts: 0,
@@ -183,6 +203,7 @@ export class UploadQueue {
     try {
       await this.purgeExpired();
       for (const item of [...this.items]) {
+        if (!this.ownedByCurrent(item)) continue;
         const due =
           !item.nextAttemptAt || new Date(item.nextAttemptAt) <= this.now();
         if (!due) continue;
@@ -238,12 +259,13 @@ export class UploadQueue {
 
   /** Thời điểm sớm nhất cần chạy lại process() (ms tính từ bây giờ); null khi hàng đợi rỗng. */
   nextWakeMs(): number | null {
-    if (!this.items.length) return null;
+    const mine = this.items.filter((i) => this.ownedByCurrent(i));
+    if (!mine.length) return null;
     const now = this.now().getTime();
     return Math.max(
       0,
       Math.min(
-        ...this.items.map((i) =>
+        ...mine.map((i) =>
           i.nextAttemptAt ? new Date(i.nextAttemptAt).getTime() - now : 0,
         ),
       ),

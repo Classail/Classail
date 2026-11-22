@@ -41,6 +41,7 @@ export default function ClassPaperExamsScreen() {
         `/paper-exams?classId=${encodeURIComponent(classId)}&pageSize=100`,
       ),
     [classId],
+    { cacheKey: `paper-exams-${classId}` },
   );
 
   if (status === 'signedOut') return <Redirect href="/login" />;

@@ -9,16 +9,20 @@ import {
 } from 'react-native';
 import { Card, StateView, text } from '../../../components/ui';
 import { api } from '../../../lib/api';
+import { fetchAllPages, MAX_PAGE_SIZE } from '../../../lib/paging';
 import { useApi } from '../../../lib/use-api';
 import { ISSUE_LABEL, sheetSummary } from '../../../scan/labels';
 import { colors, space } from '../../../theme';
 
 export default function ReviewQueueScreen() {
   const { examId } = useLocalSearchParams<{ examId: string }>();
+  // Lấy đủ mọi trang của hàng chờ, không chỉ 100 phiếu đầu (RB-74).
   const sheets = useApi(
     () =>
-      api<Paginated<PaperSheetView>>(
-        `/paper-exams/${encodeURIComponent(examId)}/sheets?status=NEEDS_REVIEW&pageSize=100`,
+      fetchAllPages((page) =>
+        api<Paginated<PaperSheetView>>(
+          `/paper-exams/${encodeURIComponent(examId)}/sheets?status=NEEDS_REVIEW&pageSize=${MAX_PAGE_SIZE}&page=${page}`,
+        ),
       ),
     [examId],
   );
@@ -40,7 +44,7 @@ export default function ReviewQueueScreen() {
     <>
       <Stack.Screen options={{ title: 'Phiếu cần xem lại' }} />
       <FlatList
-        data={sheets.data?.data ?? []}
+        data={sheets.data ?? []}
         keyExtractor={(s) => s.id}
         contentContainerStyle={styles.list}
         refreshControl={

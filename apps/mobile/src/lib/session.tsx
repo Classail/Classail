@@ -8,9 +8,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import * as Network from 'expo-network';
 import { api, ApiError } from './api';
 import { signInErrorMessage } from './auth-messages';
 import { isAuthConfigured } from './env';
+import { clearLocalCache, readCachedMe, writeCachedMe } from './local-cache';
+import { profileWhenOffline } from './offline';
 import { getSupabase } from './supabase';
 import { canUseTeacherApp, NOT_TEACHER_MESSAGE } from './teacher';
 
@@ -19,6 +22,8 @@ type Status = 'loading' | 'signedOut' | 'signedIn';
 interface SessionValue {
   status: Status;
   me: MeResponse | null;
+  /** Đang dùng hồ sơ đã lưu vì không gọi được máy chủ; có mạng lại thì tự nạp lại. */
+  offline: boolean;
   /** Thông báo hiện ở màn đăng nhập (ví dụ tài khoản không phải giảng viên). */
   notice: string | null;
   signIn: (email: string, password: string) => Promise<string | null>;
@@ -33,6 +38,7 @@ const AUTH_NOT_CONFIGURED =
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [me, setMe] = useState<MeResponse | null>(null);
+  const [offline, setOffline] = useState(false);
   const [notice, setNotice] = useState<string | null>(
     isAuthConfigured() ? null : AUTH_NOT_CONFIGURED,
   );
@@ -49,10 +55,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return NOT_TEACHER_MESSAGE;
       }
       setMe(profile);
+      setOffline(false);
       setStatus('signedIn');
       setNotice(null);
+      void writeCachedMe(profile);
       return null;
     } catch (e) {
+      // Mất mạng mà đã từng đăng nhập: dùng hồ sơ đã lưu để vẫn quét được, ảnh nằm trong hàng đợi (RB-73).
+      const cached = profileWhenOffline(e, await readCachedMe());
+      if (cached) {
+        setMe(cached);
+        setOffline(true);
+        setStatus('signedIn');
+        setNotice(null);
+        return null;
+      }
       const message =
         e instanceof ApiError
           ? e.message
@@ -104,13 +121,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await getSupabase()?.auth.signOut();
+    await clearLocalCache();
     setMe(null);
+    setOffline(false);
     setStatus('signedOut');
   }, []);
 
+  // Có mạng lại khi đang dùng hồ sơ đã lưu: nạp lại hồ sơ (máy chủ có thể đã gỡ vai trò Giảng viên).
+  useEffect(() => {
+    if (!offline) return;
+    const sub = Network.addNetworkStateListener((state) => {
+      if (state.isConnected && state.isInternetReachable !== false)
+        void getSupabase()
+          ?.auth.getSession()
+          .then(({ data }) => {
+            if (data.session) void loadMe(data.session.access_token);
+          });
+    });
+    return () => sub.remove();
+  }, [offline, loadMe]);
+
   const value = useMemo(
-    () => ({ status, me, notice, signIn, signOut }),
-    [status, me, notice, signIn, signOut],
+    () => ({ status, me, offline, notice, signIn, signOut }),
+    [status, me, offline, notice, signIn, signOut],
   );
   return (
     <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

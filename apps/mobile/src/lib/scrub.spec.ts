@@ -76,3 +76,20 @@ describe('scrub (F32)', () => {
     });
   });
 });
+
+describe('scrubEvent contexts (SCRUM-183)', () => {
+  it('chỉ giữ ngữ cảnh kỹ thuật, bỏ tags và ngữ cảnh do màn hình đặt', () => {
+    const e = scrubEvent({
+      contexts: {
+        os: { name: 'iOS' },
+        device: { model: 'iPhone' },
+        app: { app_version: '1.0.0' },
+        screen: { studentName: 'Trần Minh Khoa', studentId: '22120001' },
+      },
+      tags: { student: 'Trần Minh Khoa' },
+    });
+    expect(e).not.toHaveProperty('tags');
+    expect(Object.keys(e.contexts as object)).toEqual(['os', 'device', 'app']);
+    expect(JSON.stringify(e)).not.toMatch(/Khoa|22120001/);
+  });
+});
