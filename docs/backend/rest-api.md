@@ -377,4 +377,23 @@ Trò chơi lớp học trình chiếu (BRD v1.0 BR-18, BR-TEA-16, BR-TEA-17, RB-
 | PUT         | `/games/{gameId}/image` | Chủ   | `multipart/form-data`: `image` (JPEG, PNG, tối đa 5 MB), thay ảnh cũ; Ô chữ thì `422 GAME_IMAGE_INVALID` | F43; RB-85             |
 | DELETE      | `/games/{gameId}/image` | Chủ   | Bỏ ảnh của Lật tranh                                                                                     | F43; RB-85             |
 
+### Exam rooms (E14, F45 đến F47)
+
+Sơ đồ phòng thi, buổi thi, xếp chỗ, mã đề theo chỗ, coi thi (BRD v1.0 BR-19, BR-TEA-19 đến BR-TEA-21, RB-87 đến RB-92). Quy tắc, màn hình: [exam-rooms.md](exam-rooms.md). Mọi endpoint cần vai trò Giảng viên trong tổ chức (GV-TC); sau khi tạo chỉ chủ thao tác. Buổi đã kết thúc thì các thao tác sửa trả `409 SEATING_FINISHED`.
+
+| Phương thức        | Đường dẫn                                             | Quyền | Việc                                                                                                    | Feature, quy tắc       |
+| ------------------ | ----------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------- | ---------------------- |
+| GET, POST          | `/exam-rooms`                                         | GV-TC | Sơ đồ phòng của tôi; tạo sơ đồ (`name`, `layout`)                                                       | F45; RB-87             |
+| GET, PATCH, DELETE | `/exam-rooms/{roomId}`                                | Chủ   | Xem, sửa, xoá sơ đồ; buổi thi đã tạo giữ bản sao                                                        | F45; RB-87             |
+| GET                | `/exam-seatings`                                      | GV-TC | Buổi thi của tôi (lọc `classId`)                                                                        | F45                    |
+| POST               | `/exam-seatings`                                      | GV-TC | Tạo buổi cho lớp của mình trên sơ đồ của mình, gắn bài giấy tuỳ chọn                                    | F45; RB-88             |
+| GET, PATCH, DELETE | `/exam-seatings/{seatingId}`                          | Chủ   | Chi tiết (sơ đồ, người dự thi, ghế, mã đề, điểm danh, vi phạm); sửa tên, giờ, ghi chú, `participantIds` | F45; RB-88             |
+| POST               | `/exam-seatings/{seatingId}/arrange`                  | Chủ   | Xếp chỗ (`order`, `spacing`) và gán mã đề; thiếu ghế thì `409 SEATING_NOT_ENOUGH_SEATS`                 | F45, F46; RB-89, RB-90 |
+| POST               | `/exam-seatings/{seatingId}/move`                     | Chủ   | Chuyển một người sang ghế; ghế có người thì đổi chỗ                                                     | F45; RB-89             |
+| PUT                | `/exam-seatings/{seatingId}/attendance`               | Chủ   | Điểm danh một người: `PRESENT`, `ABSENT`, `LATE` hay `null`                                             | F47; RB-91             |
+| POST, DELETE       | `/exam-seatings/{seatingId}/incidents[/{incidentId}]` | Chủ   | Ghi, xoá vi phạm                                                                                        | F47; RB-91             |
+| POST               | `/exam-seatings/{seatingId}/finish`, `/reopen`        | Chủ   | Kết thúc; mở lại trong 24 giờ (`409 SEATING_REOPEN_EXPIRED`)                                            | F47; RB-91             |
+| GET                | `/exam-seatings/{seatingId}/pdf?kind=`                | Chủ   | `seat-list`, `sign-sheet`, `minutes`                                                                    | F46, F47; RB-90, RB-91 |
+| GET                | `/exam-seatings/{seatingId}/reconcile`                | Chủ   | Đối chiếu điểm danh với phiếu đã xác nhận của bài giấy                                                  | F47; RB-92             |
+
 Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/practice/[quizId]`) là mã mới cho hai màn thêm ngày 06/11/2026; cần bổ sung vào bản đồ màn hình ở `docs/design/02`.

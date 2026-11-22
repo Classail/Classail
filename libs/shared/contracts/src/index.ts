@@ -17,3 +17,4 @@ export * from './lib/gradebook';
 export * from './lib/operations';
 export * from './lib/essay-exams';
 export * from './lib/games';
+export * from './lib/exam-seating';

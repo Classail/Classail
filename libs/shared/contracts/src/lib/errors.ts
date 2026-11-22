@@ -97,6 +97,13 @@ export const ERROR_CODES = [
   // Trò chơi lớp học (BRD v1.0 RB-83 đến RB-86)
   'GAME_NOT_FOUND',
   'GAME_IMAGE_INVALID',
+  // Phòng thi (BRD v1.0 RB-87 đến RB-92)
+  'EXAM_ROOM_NOT_FOUND',
+  'EXAM_SEATING_NOT_FOUND',
+  'SEATING_NOT_ENOUGH_SEATS',
+  'SEATING_STUDENT_TAKEN',
+  'SEATING_FINISHED',
+  'SEATING_REOPEN_EXPIRED',
   // Môn học, danh sách lớp, nhập file (RB-54 đến RB-61)
   'SUBJECT_NOT_FOUND',
   'SUBJECT_CODE_TAKEN',

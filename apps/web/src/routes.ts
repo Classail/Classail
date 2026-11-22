@@ -47,6 +47,9 @@ export const P = {
   games: '/teacher/games', // F42, F43: trò chơi lớp học
   gameEdit: (id: string) => `/teacher/games/${id}`, // F42, F43: soạn trò chơi
   gamePlay: (id: string) => `/teacher/games/${id}/play`, // F42, F43: trình chiếu
+  examRooms: '/teacher/exam-rooms', // F45: phòng thi (sơ đồ phòng, buổi thi)
+  examRoom: (id: string) => `/teacher/exam-rooms/${id}`, // F45: vẽ sơ đồ phòng
+  examSeating: (id: string) => `/teacher/exam-seatings/${id}`, // F45 đến F47: buổi thi
 
   // Host live (T-05 → T-07 theo trạng thái phiên)
   host: (sid: string) => `/host/${sid}`,

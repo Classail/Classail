@@ -164,6 +164,27 @@ enum GameKind {
   PICTURE
 }
 
+/// Buổi thi đang diễn ra hay đã kết thúc (BRD v1.0 RB-91).
+enum ExamSeatingStatus {
+  OPEN
+  FINISHED
+}
+
+/// Điểm danh trong buổi thi (RB-91).
+enum ExamAttendance {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+/// Cách xử lý vi phạm trong phòng thi (RB-91).
+enum ExamIncidentAction {
+  REMIND
+  RECORD
+  SUSPEND
+  OTHER
+}
+
 enum EssayScriptStatus {
   INCOMPLETE
   AI_PENDING
@@ -221,6 +242,9 @@ model Account {
   essayScripts       EssayScript[]         @relation("EssayScriptStudent")
   essayScoreEvents   EssayScoreEvent[]     @relation("EssayScoreEventActor")
   games              Game[]
+  examRooms          ExamRoom[]
+  examSeatings       ExamSeating[]
+  examParticipations ExamParticipant[]
 
   @@map("accounts")
 }
@@ -409,6 +433,7 @@ model Classroom {
   liveSessions LiveSession[]
   paperExams   PaperExam[]
   essayExams   EssayExam[]
+  examSeatings ExamSeating[]
 
   @@index([ownerId])
   @@index([subjectId])
@@ -631,11 +656,12 @@ model PaperExam {
   /// Đã xoá ảnh mọi phiếu (30 ngày sau khi công bố, RB-53); điểm giữ nguyên.
   imagesPurgedAt   DateTime?        @map("images_purged_at") @db.Timestamptz(3)
 
-  owner     Account            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  classroom Classroom          @relation(fields: [classId], references: [id], onDelete: Cascade)
-  quiz      Quiz               @relation(fields: [quizId], references: [id], onDelete: Restrict)
-  versions  PaperExamVersion[]
-  sheets    PaperSheet[]
+  owner        Account            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  classroom    Classroom          @relation(fields: [classId], references: [id], onDelete: Cascade)
+  quiz         Quiz               @relation(fields: [quizId], references: [id], onDelete: Restrict)
+  versions     PaperExamVersion[]
+  sheets       PaperSheet[]
+  examSeatings ExamSeating[]
 
   @@index([ownerId])
   @@index([classId])
@@ -925,4 +951,93 @@ model Game {
 
   @@index([ownerId, updatedAt])
   @@map("games")
+}
+
+// ---------- Phòng thi (E14, v1.1) ----------
+
+/// DR-24. Sơ đồ phòng của giảng viên (RB-87); layout là RoomLayout ở @aquora/contracts.
+model ExamRoom {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String   @map("owner_id") @db.Uuid
+  name      String
+  layout    Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner Account @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@map("exam_rooms")
+}
+
+/// DR-25. Buổi thi của một lớp trên bản sao sơ đồ phòng (RB-88); gắn bài kiểm tra giấy tuỳ chọn để gán mã đề (RB-90)
+/// và đối chiếu phiếu (RB-92).
+model ExamSeating {
+  id               String            @id @default(uuid()) @db.Uuid
+  ownerId          String            @map("owner_id") @db.Uuid
+  classId          String            @map("class_id") @db.Uuid
+  paperExamId      String?           @map("paper_exam_id") @db.Uuid
+  title            String
+  roomName         String            @map("room_name")
+  /// Bản sao RoomLayout lúc tạo buổi; sửa sơ đồ gốc không ảnh hưởng.
+  layout           Json
+  startsAt         DateTime?         @map("starts_at") @db.Timestamptz(3)
+  durationMin      Int?              @map("duration_min")
+  /// SeatingOrder, SeatingSpacing của lần xếp gần nhất.
+  seatOrder        String?           @map("seat_order")
+  seatSpacing      String?           @map("seat_spacing")
+  versionConflicts Int               @default(0) @map("version_conflicts")
+  note             String            @default("")
+  status           ExamSeatingStatus @default(OPEN)
+  finishedAt       DateTime?         @map("finished_at") @db.Timestamptz(3)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner        Account           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  classroom    Classroom         @relation(fields: [classId], references: [id], onDelete: Cascade)
+  paperExam    PaperExam?        @relation(fields: [paperExamId], references: [id], onDelete: SetNull)
+  participants ExamParticipant[]
+  incidents    ExamIncident[]
+
+  @@index([ownerId, createdAt])
+  @@index([classId])
+  @@index([paperExamId])
+  @@map("exam_seatings")
+}
+
+/// Một sinh viên dự thi: ghế, mã đề được gán, điểm danh (DR-25). Tên và MSSV chụp lúc thêm vào buổi.
+model ExamParticipant {
+  id          String          @id @default(uuid()) @db.Uuid
+  seatingId   String          @map("seating_id") @db.Uuid
+  accountId   String          @map("account_id") @db.Uuid
+  name        String
+  studentId   String?         @map("student_id")
+  seatIndex   Int?            @map("seat_index")
+  /// Mã đề được gán theo ghế, ví dụ "101" (RB-90).
+  versionCode String?         @map("version_code")
+  attendance  ExamAttendance?
+  arrivedAt   DateTime?       @map("arrived_at") @db.Timestamptz(3)
+
+  seating ExamSeating @relation(fields: [seatingId], references: [id], onDelete: Cascade)
+  account Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([seatingId, accountId])
+  @@unique([seatingId, seatIndex])
+  @@map("exam_participants")
+}
+
+/// DR-26. Vi phạm ghi trong buổi thi (RB-91).
+model ExamIncident {
+  id        String             @id @default(uuid()) @db.Uuid
+  seatingId String             @map("seating_id") @db.Uuid
+  accountId String?            @map("account_id") @db.Uuid
+  behavior  String
+  action    ExamIncidentAction
+  note      String             @default("")
+  createdBy String             @map("created_by") @db.Uuid
+  at        DateTime           @default(now()) @db.Timestamptz(3)
+
+  seating ExamSeating @relation(fields: [seatingId], references: [id], onDelete: Cascade)
+
+  @@index([seatingId, at])
+  @@map("exam_incidents")
 }

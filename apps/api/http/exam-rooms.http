@@ -1,0 +1,82 @@
+# Phòng thi (E14, F45 đến F47). Đặc tả: docs/backend/exam-rooms.md, BRD v1.0 RB-87 đến RB-92.
+# Chạy "loginTeacher" (Nguyễn Thu Hà, chủ lớp CSC10004 · Nhóm 2) trước.
+# Cẩn thận: database dùng chung cả nhóm. Các request sửa, xoá dùng sơ đồ và buổi thi mới tạo ở "createRoom", "createSeating".
+
+@teacherEmail = ha.nt@hcmus.edu.vn
+@teacherToken = {{loginTeacher.response.body.$.access_token}}
+@classId = 0d000000-0000-4000-8000-000000000001
+@roomId = {{createRoom.response.body.$.id}}
+@seatingId = {{createSeating.response.body.$.id}}
+
+### Đăng nhập giảng viên
+# @name loginTeacher
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{teacherEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Tạo sơ đồ phòng 2 hàng × 3 cột, lối đi ở giữa (4 ghế)
+# @name createRoom
+POST {{baseUrl}}/exam-rooms
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "name": "I.42",
+  "layout": {
+    "rows": 2,
+    "cols": 3,
+    "cells": ["SEAT", "AISLE", "SEAT", "SEAT", "AISLE", "SEAT"],
+    "labels": [null, null, null, null, null, null],
+    "board": "TOP"
+  }
+}
+
+### Sơ đồ phòng của tôi
+GET {{baseUrl}}/exam-rooms
+Authorization: Bearer {{teacherToken}}
+
+### Tạo buổi thi cho lớp (thêm "paperExamId" để gán mã đề theo chỗ)
+# @name createSeating
+POST {{baseUrl}}/exam-seatings
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "classId": "{{classId}}",
+  "roomId": "{{roomId}}",
+  "title": "Giữa kỳ CSC10004 · phòng I.42",
+  "startsAt": "2026-12-28T01:30:00.000Z",
+  "durationMin": 90
+}
+
+### Xếp chỗ theo MSSV, mọi ghế (lớp đông hơn số ghế thì 409 SEATING_NOT_ENOUGH_SEATS)
+POST {{baseUrl}}/exam-seatings/{{seatingId}}/arrange
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "order": "STUDENT_ID", "spacing": "EVERY" }
+
+### Chi tiết buổi thi
+GET {{baseUrl}}/exam-seatings/{{seatingId}}
+Authorization: Bearer {{teacherToken}}
+
+### Biên bản phòng thi (PDF)
+GET {{baseUrl}}/exam-seatings/{{seatingId}}/pdf?kind=minutes
+Authorization: Bearer {{teacherToken}}
+
+### Kết thúc buổi thi
+POST {{baseUrl}}/exam-seatings/{{seatingId}}/finish
+Authorization: Bearer {{teacherToken}}
+
+### Xoá buổi thi
+DELETE {{baseUrl}}/exam-seatings/{{seatingId}}
+Authorization: Bearer {{teacherToken}}
+
+### Xoá sơ đồ phòng
+DELETE {{baseUrl}}/exam-rooms/{{roomId}}
+Authorization: Bearer {{teacherToken}}

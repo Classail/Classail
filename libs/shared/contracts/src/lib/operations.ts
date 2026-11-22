@@ -29,6 +29,9 @@ export const AUDIT_ACTIONS = [
   'assignment.create',
   'assignment.close',
   'paper_exam.publish',
+  // Phòng thi (BRD v1.0 RB-91)
+  'exam_seating.finish',
+  'exam_seating.reopen',
   // Live
   'live.create',
   'live.start',
