@@ -12,6 +12,7 @@ import {
   MinLength,
 } from 'class-validator';
 import {
+  ACCOUNT_LIMITS,
   MEMBER_STATUSES,
   ORG_ROLES,
   type ActivateRequest,
@@ -94,12 +95,12 @@ export class UpdateOrganizationDto implements UpdateOrganizationRequest {
 export class MemberQueryDto extends PageQueryDto implements MemberQuery {
   @ApiPropertyOptional({ enum: ORG_ROLES })
   @IsOptional()
-  @IsIn(ORG_ROLES)
+  @IsIn(ORG_ROLES, { message: 'Vai trò không hợp lệ.' })
   role?: OrgRole;
 
   @ApiPropertyOptional({ enum: MEMBER_STATUSES })
   @IsOptional()
-  @IsIn(MEMBER_STATUSES)
+  @IsIn(MEMBER_STATUSES, { message: 'Trạng thái thành viên không hợp lệ.' })
   status?: MemberStatus;
 }
 
@@ -120,24 +121,32 @@ export class InviteDto implements InviteRequest {
     description:
       'Email sai định dạng không làm hỏng cả yêu cầu: service trả outcome INVALID cho email đó',
   })
-  @IsArray()
+  @IsArray({ message: 'Danh sách email phải là một mảng.' })
   @ArrayMinSize(1, { message: 'Nhập ít nhất một email.' })
   @ArrayMaxSize(50, { message: 'Mỗi lần mời tối đa 50 email.' })
-  @IsString({ each: true })
+  @IsString({ each: true, message: 'Mỗi email phải là chữ.' })
   @MaxLength(254, { each: true, message: 'Email tối đa 254 ký tự.' })
   emails!: string[];
 
   @ApiProperty({ enum: ORG_ROLES })
-  @IsIn(ORG_ROLES)
+  @IsIn(ORG_ROLES, {
+    message: 'Vai trò chỉ là Giảng viên, Người học hoặc Quản trị viên.',
+  })
   role!: OrgRole;
 }
 
 export class ActivateDto implements ActivateRequest {
-  @ApiProperty({ minLength: 1, maxLength: 60, example: 'Hoàng Gia Khánh' })
+  @ApiProperty({
+    minLength: 1,
+    maxLength: ACCOUNT_LIMITS.nameMaxLength,
+    example: 'Hoàng Gia Khánh',
+  })
   @Transform(trim)
   @IsString()
   @MinLength(1, { message: 'Tên hiển thị không được để trống.' })
-  @MaxLength(60, { message: 'Tên hiển thị tối đa 60 ký tự.' })
+  @MaxLength(ACCOUNT_LIMITS.nameMaxLength, {
+    message: `Tên hiển thị tối đa ${ACCOUNT_LIMITS.nameMaxLength} ký tự.`,
+  })
   name!: string;
 
   @ApiProperty({ minLength: 8, maxLength: 72, format: 'password' })

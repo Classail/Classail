@@ -10,6 +10,14 @@ import {
   type InvitationRecord,
 } from './accounts.repository';
 import { AccountsService } from './accounts.service';
+import {
+  createValidationPipe,
+  vietnameseMessage,
+} from '../../common/http/validation-pipe';
+import { AcceptTermsDto, UpdateMeDto } from './accounts.dto';
+import { ImportStudentsDto } from '../classes/classes.dto';
+import { InviteDto } from '../organizations/organizations.dto';
+import { AddSubjectQuizzesDto } from '../subjects/subjects.dto';
 
 // Mẫu unit test cho service: repository và Supabase là đối tượng giả (jest.fn), không cần database hay mạng.
 // Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong.
@@ -390,5 +398,83 @@ describe('AccountsService', () => {
   describe('exportMyData (F36, SCRUM-174)', () => {
     it.todo('chỉ đọc dữ liệu của chính người gọi (RB-66)');
     it.todo('ngày giờ trả dạng ISO, exportedAt theo clock.now()');
+  });
+});
+
+describe('Thông báo kiểm tra dữ liệu tiếng Việt (SCRUM-188)', () => {
+  const pipe = createValidationPipe();
+  const fieldErrorsOf = async (
+    metatype: new () => object,
+    value: unknown,
+  ): Promise<{ field: string; message: string }[]> => {
+    try {
+      await pipe.transform(value, { type: 'body', metatype });
+    } catch (e) {
+      return (e as { fieldErrors?: { field: string; message: string }[] })
+        .fieldErrors as { field: string; message: string }[];
+    }
+    throw new Error('Không có lỗi kiểm tra dữ liệu');
+  };
+  const noEnglish = (errors: { message: string }[]) =>
+    errors.every((e) => !/\b(must|should)\b/.test(e.message));
+
+  it('câu mặc định tiếng Anh của class-validator được đổi sang tiếng Việt', () => {
+    expect(vietnameseMessage('isString', 'name must be a string')).toBe(
+      'Phải là chuỗi chữ.',
+    );
+    expect(
+      vietnameseMessage(
+        'maxLength',
+        'name must be shorter than or equal to 20 characters',
+      ),
+    ).toBe('Tối đa 20 ký tự.');
+    expect(
+      vietnameseMessage('whitelistValidation', 'property foo should not exist'),
+    ).toBe('Trường này không được phép gửi lên.');
+    expect(vietnameseMessage('isUuid', 'Tên đã có message riêng.')).toBe(
+      'Tên đã có message riêng.',
+    );
+  });
+
+  it('accounts: thiếu phiên bản điều khoản, tên quá 60 ký tự', async () => {
+    // Pipe tự đổi số sang chuỗi (enableImplicitConversion) nên thử bằng trường bị thiếu.
+    const e1 = await fieldErrorsOf(AcceptTermsDto, {});
+    expect(e1[0]).toMatchObject({ field: 'termsVersion' });
+    expect(noEnglish(e1)).toBe(true);
+    const e2 = await fieldErrorsOf(UpdateMeDto, { name: 'a'.repeat(61) });
+    expect(e2[0].message).toBe('Tên hiển thị tối đa 60 ký tự.');
+  });
+
+  it('classes: dòng nhập danh sách lớp thiếu trường, trường lạ', async () => {
+    const e = await fieldErrorsOf(ImportStudentsDto, {
+      students: [{ name: 'Trần Minh Khoa' }],
+      extra: true,
+    });
+    expect(e.map((x) => x.field)).toEqual(
+      expect.arrayContaining([
+        'students[0].studentId',
+        'students[0].email',
+        'extra',
+      ]),
+    );
+    expect(noEnglish(e)).toBe(true);
+  });
+
+  it('organizations: vai trò mời không hợp lệ', async () => {
+    const e = await fieldErrorsOf(InviteDto, {
+      emails: ['khoa.tm@hcmus.edu.vn'],
+      role: 'OWNER',
+    });
+    expect(e[0]).toMatchObject({ field: 'role' });
+    expect(noEnglish(e)).toBe(true);
+  });
+
+  it('subjects: thêm quá 100 quiz một lần', async () => {
+    const ids = Array.from(
+      { length: 101 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    );
+    const e = await fieldErrorsOf(AddSubjectQuizzesDto, { quizIds: ids });
+    expect(e[0].message).toBe('Mỗi lần thêm tối đa 100 quiz.');
   });
 });

@@ -34,9 +34,15 @@ export interface MeResponse {
   mustAcceptTerms: boolean;
 }
 
+/** Giới hạn của tài khoản; dùng chung cho đổi tên (C-07) và kích hoạt (I-02). */
+export const ACCOUNT_LIMITS = {
+  /** Tên hiển thị 1 đến 60 ký tự, đủ cho họ tên đầy đủ tiếng Việt. */
+  nameMaxLength: 60,
+} as const;
+
 /** PATCH /me */
 export interface UpdateMeRequest {
-  /** 1 đến 40 ký tự (giống C-07). */
+  /** 1 đến ACCOUNT_LIMITS.nameMaxLength ký tự. */
   name: string;
 }
 

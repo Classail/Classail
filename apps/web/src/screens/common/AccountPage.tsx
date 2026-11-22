@@ -15,7 +15,12 @@ import {
   TextField,
   toast,
 } from '../../ui';
-import type { InvitationView, MeResponse, OrgRole } from '@aquora/contracts';
+import {
+  ACCOUNT_LIMITS,
+  type InvitationView,
+  type MeResponse,
+  type OrgRole,
+} from '@aquora/contracts';
 import { api, errorMessage, fieldErrors } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { useMe, useSession } from '../../lib/session';
@@ -119,8 +124,10 @@ function AccountBody({ me }: { me: MeResponse }) {
 
   const save = async () => {
     const t = name.trim();
-    if (!t || t.length > 40) {
-      setNameError('Nhập tên hiển thị, tối đa 40 ký tự.');
+    if (!t || t.length > ACCOUNT_LIMITS.nameMaxLength) {
+      setNameError(
+        `Nhập tên hiển thị, tối đa ${ACCOUNT_LIMITS.nameMaxLength} ký tự.`,
+      );
       setSaveFailed(true);
       return;
     }

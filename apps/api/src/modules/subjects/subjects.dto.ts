@@ -85,9 +85,9 @@ export class UpdateSubjectDto implements UpdateSubjectRequest {
 
 export class AddSubjectQuizzesDto implements AddSubjectQuizzesRequest {
   @ApiProperty({ type: [String], format: 'uuid' })
-  @IsArray()
+  @IsArray({ message: 'Danh sách quiz phải là một mảng.' })
   @ArrayMinSize(1, { message: 'Chọn ít nhất một quiz.' })
-  @ArrayMaxSize(100)
+  @ArrayMaxSize(100, { message: 'Mỗi lần thêm tối đa 100 quiz.' })
   @IsUUID('all', { each: true, message: 'quizIds phải là UUID.' })
   quizIds!: string[];
 }

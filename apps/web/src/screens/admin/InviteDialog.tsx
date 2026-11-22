@@ -221,7 +221,7 @@ export function InviteDialog({
           label="Email (mỗi dòng một email)"
           value={text}
           rows={3}
-          placeholder={'ten@truong.edu.vn\nten.khac@truong.edu.vn'}
+          placeholder={'ten@hcmus.edu.vn\nten.khac@hcmus.edu.vn'}
           error={inputError}
           onChange={(e) => setText(e.target.value)}
         />

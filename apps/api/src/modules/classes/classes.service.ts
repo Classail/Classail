@@ -293,8 +293,7 @@ export class ClassesService {
    * Quy tắc:
    * - cần vai trò Người học ở ít nhất một tổ chức: policy.assertLearner(user), sai thì ORG_ROLE_REQUIRED (RB-46);
    * - lớp tài khoản đang là thành viên (removedAt null) ở mọi tổ chức, mới vào trước, gồm cả lớp lưu trữ
-   *   (S-11 hiện riêng nhóm lưu trữ). MyClassView chưa có cờ archived: hỏi chủ dự án trước khi thêm vào
-   *   @aquora/contracts. Trả mảng, không phân trang.
+   *   (S-11 hiện riêng nhóm lưu trữ theo cờ `archived` của MyClassView). Trả mảng, không phân trang.
    */
   async listMine(user: AuthUser): Promise<MyClassView[]> {
     this.policy.assertLearner(user);
