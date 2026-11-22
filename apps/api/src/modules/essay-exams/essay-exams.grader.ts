@@ -49,6 +49,8 @@ export class EssayGraderError extends Error {
       | 'NOT_CONFIGURED',
     message: string,
     readonly usage: EssayGradeUsage | null = null,
+    /** Mã HTTP Gemini trả ở lần gửi cuối (429, 503…) khi API_ERROR; null khi lỗi mạng hay lỗi khác. */
+    readonly httpStatus: number | null = null,
   ) {
     super(message);
     this.name = 'EssayGraderError';
@@ -324,12 +326,17 @@ export class GeminiEssayGrader implements EssayGrader {
               ? `${error.status} ${error.message}`
               : String(error);
           // Lỗi trước khi mô hình trả lời không tính phí; vẫn ghi số lần đã gửi vào nhật ký.
-          throw new EssayGraderError('API_ERROR', message, {
-            model: this.model,
-            units: 0,
-            costUsd: 0,
-            attempts: attempt + 1,
-          });
+          throw new EssayGraderError(
+            'API_ERROR',
+            message,
+            {
+              model: this.model,
+              units: 0,
+              costUsd: 0,
+              attempts: attempt + 1,
+            },
+            error instanceof ApiError ? error.status : null,
+          );
         }
         await new Promise((r) => setTimeout(r, this.retryDelays[attempt]));
       }

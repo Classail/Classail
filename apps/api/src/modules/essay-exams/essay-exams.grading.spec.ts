@@ -2,7 +2,11 @@ import {
   EssayGraderError,
   type EssayGradeSuggestion,
 } from './essay-exams.grader';
-import { EssayGradingQueue, vnMonthStart } from './essay-exams.grading';
+import {
+  EssayGradingQueue,
+  describeError,
+  vnMonthStart,
+} from './essay-exams.grading';
 import type { ScriptForGrading } from './essay-exams.repository';
 
 // Hàng đợi gợi ý điểm (F29): repository, kho ảnh và bộ chấm là đối tượng giả; không gọi AI thật.
@@ -440,5 +444,28 @@ describe('EssayGradingQueue, SCRUM-182', () => {
         attempts: 3,
       }),
     );
+  });
+});
+
+describe('describeError: log khi gọi AI lỗi', () => {
+  it('ghi mã lỗi, mã HTTP và số lần gửi, không có nội dung bài làm', () => {
+    const usage = {
+      model: 'gemini-4-hydrogen',
+      units: 0,
+      costUsd: 0,
+      attempts: 3,
+    };
+    expect(
+      describeError(
+        new EssayGraderError('API_ERROR', '503 quá tải', usage, 503),
+      ),
+    ).toBe('API_ERROR, HTTP 503, 3 lần gửi');
+    expect(
+      describeError(new EssayGraderError('API_ERROR', 'fetch failed', usage)),
+    ).toBe('API_ERROR, 3 lần gửi');
+    expect(describeError(new EssayGraderError('REFUSAL', 'chặn'))).toBe(
+      'REFUSAL',
+    );
+    expect(describeError(new Error('x'))).toBe('INTERNAL');
   });
 });

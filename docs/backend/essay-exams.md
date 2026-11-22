@@ -52,7 +52,7 @@ Hàng đợi `EssayGradingQueue` (`essay-exams.grading.ts`), chạy nền trong 
 - Đọc lại bài làm trước mỗi lần gọi: AI vừa bị tắt thì câu còn lại chấm tay, không gọi thêm (AC-28); rubric, đáp án mẫu hay ảnh vùng đổi trong lúc chờ AI thì bỏ gợi ý đó.
 - Chỉ chuyển `NEEDS_REVIEW` khi mọi câu có ảnh đã có gợi ý hoặc cờ chấm tay. Xếp hàng lại một bài đang chấm thì bài được chấm thêm một lượt khi lượt hiện tại xong. API khởi động lại thì nhặt lại bài `AI_PENDING`.
 - Sửa rubric hay đáp án mẫu khi `COLLECTING` (RB-75): câu đổi số tiêu chí hay điểm tiêu chí thì xoá điểm chốt của câu đó ở mọi bài làm, bài đã duyệt về `NEEDS_REVIEW` và bỏ điểm thang 10; chỉ đổi mô tả thì giữ điểm chốt. Sau đó xoá gợi ý của các câu chưa có điểm chốt, đưa bài về `AI_PENDING` và gợi ý lại.
-- Không ghi chữ, ảnh hay danh tính sinh viên vào log.
+- Không ghi chữ, ảnh hay danh tính sinh viên vào log. Gọi AI lỗi thì log máy chủ ghi câu, id bài làm, mã lỗi, mã HTTP Gemini trả (nếu có) và số lần gửi, ví dụ `API_ERROR, HTTP 503, 3 lần gửi`.
 
 Cấu hình (`apps/api/.env`, Render): `GEMINI_API_KEY` (bí mật, chỉ máy chủ), `ESSAY_AI_MODEL` (mặc định `gemini-4-hydrogen`), `ESSAY_AI_THINKING` (mức suy nghĩ, bỏ trống theo mặc định của mô hình), `ESSAY_AI_BUDGET_EXAM_USD`, `ESSAY_AI_BUDGET_MONTH_USD`.
 
