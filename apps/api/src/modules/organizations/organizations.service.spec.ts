@@ -3,7 +3,9 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
+import { EVENTS } from '../../common/events';
 import { assertTransition, canTransition } from '../../common/state-machine';
+import { NodeEnv, validateEnv } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { MAIL_SERVICE } from '../../infrastructure/mail/mail.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
@@ -60,6 +62,8 @@ async function setup() {
     accept: jest.fn(),
     decline: jest.fn(),
     activate: jest.fn(),
+    findMembersByEmailAcrossOrgs: jest.fn(),
+    updateActivationToken: jest.fn(),
   };
   const mail = { send: jest.fn() };
   const supabase = {
@@ -67,12 +71,13 @@ async function setup() {
     setPassword: jest.fn().mockResolvedValue(undefined),
   };
   const events = { emit: jest.fn() };
+  const clock = { now: jest.fn().mockReturnValue(NOW) };
   const moduleRef = await Test.createTestingModule({
     providers: [
       OrganizationsService,
       OrganizationsPolicy,
       { provide: ORGANIZATIONS_REPOSITORY, useValue: repo },
-      { provide: ClockService, useValue: { now: () => NOW } },
+      { provide: ClockService, useValue: clock },
       {
         provide: ConfigService,
         useValue: { get: () => 'http://localhost:3000' },
@@ -89,6 +94,7 @@ async function setup() {
     mail,
     supabase,
     events,
+    clock,
   };
 }
 
@@ -127,9 +133,9 @@ describe('OrganizationsService', () => {
       );
     });
 
-    it('chặn chấp nhận khi chưa kích hoạt hoặc đã từ chối, và mọi chuyển từ JOINED', () => {
+    it('chặn chấp nhận khi đã từ chối, và mọi chuyển từ JOINED (F12 cho phép INACTIVE -> JOINED cho sinh viên)', () => {
       expect(canTransition(MEMBER_TRANSITIONS, 'INACTIVE', 'JOINED')).toBe(
-        false,
+        true,
       );
       expect(canTransition(MEMBER_TRANSITIONS, 'DECLINED', 'JOINED')).toBe(
         false,
@@ -1119,8 +1125,45 @@ describe('OrganizationsService', () => {
         'm1',
         'act-acc-id',
         'Đoàn Duy',
+        'PENDING',
       );
       expect(res.status).toBe('PENDING');
+    });
+
+    it('kích hoạt tài khoản sinh viên (LEARNER) chuyển thẳng thành JOINED (F12)', async () => {
+      const { service, repo, supabase } = await setup();
+      repo.findMemberByActivationTokenHash.mockResolvedValue(
+        mockMember({
+          role: 'LEARNER',
+          status: 'INACTIVE',
+          accountId: 'acc-student',
+          expiresAt: new Date(NOW.getTime() + 100000),
+        }),
+      );
+      repo.activate.mockResolvedValue(
+        mockMember({
+          role: 'LEARNER',
+          status: 'JOINED',
+          accountId: 'acc-student',
+        }),
+      );
+
+      const activated = await service.activate('valid-token', {
+        name: 'Sinh viên A',
+        password: 'password123',
+      });
+
+      expect(supabase.setPassword).toHaveBeenCalledWith(
+        'acc-student',
+        'password123',
+      );
+      expect(repo.activate).toHaveBeenCalledWith(
+        expect.any(String),
+        'acc-student',
+        'Sinh viên A',
+        'JOINED',
+      );
+      expect(activated.status).toBe('JOINED');
     });
 
     it('POST với liên kết hết hạn trả ACTIVATION_EXPIRED (RB-33)', async () => {
@@ -1237,6 +1280,154 @@ describe('OrganizationsService', () => {
         subject: 'Kích hoạt tài khoản Aquora của bạn',
         text: expect.stringContaining('/activate/token-abc'),
       });
+    });
+  });
+
+  describe('resendActivation (F12)', () => {
+    it('gửi lại email kích hoạt thành công cho tài khoản INACTIVE, phát invitationCreated', async () => {
+      const { service, repo, events } = await setup();
+      const member = mockMember({
+        email: 'student@hcmus.edu.vn',
+        status: 'INACTIVE',
+        role: 'LEARNER',
+      });
+      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([member]);
+      repo.updateActivationToken.mockResolvedValue(member);
+
+      const res = await service.resendActivationByEmail('student@hcmus.edu.vn');
+      expect(res).toEqual({ resent: true });
+      expect(repo.updateActivationToken).toHaveBeenCalledWith(
+        member.id,
+        expect.any(String),
+        expect.any(Date),
+      );
+      expect(events.emit).toHaveBeenCalledWith(
+        EVENTS.invitationCreated,
+        expect.objectContaining({ email: 'student@hcmus.edu.vn' }),
+      );
+    });
+
+    it('gửi lại qua token đã hết hạn thành công (resendActivationByToken)', async () => {
+      const { service, repo } = await setup();
+      const member = mockMember({
+        email: 'student@hcmus.edu.vn',
+        status: 'INACTIVE',
+      });
+      repo.findMemberByActivationTokenHash.mockResolvedValue(member);
+      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([member]);
+      repo.updateActivationToken.mockResolvedValue(member);
+
+      const res = await service.resendActivationByToken('some-token');
+      expect(res).toEqual({ resent: true });
+    });
+
+    it('token không tồn tại hoặc đã dùng khi gửi lại thì ném INVITATION_NOT_FOUND', async () => {
+      const { service, repo } = await setup();
+      repo.findMemberByActivationTokenHash.mockResolvedValue(null);
+      await expect(
+        service.resendActivationByToken('invalid-token'),
+      ).rejects.toMatchObject({ code: 'INVITATION_NOT_FOUND' });
+    });
+
+    it('chặn gửi lại quá 3 lần mỗi giờ với mã RATE_LIMITED (DoD F12)', async () => {
+      const { service, repo } = await setup();
+      const member = mockMember({
+        email: 'ratelimit@hcmus.edu.vn',
+        status: 'INACTIVE',
+      });
+      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([member]);
+      repo.updateActivationToken.mockResolvedValue(member);
+
+      await service.resendActivationByEmail('ratelimit@hcmus.edu.vn');
+      await service.resendActivationByEmail('ratelimit@hcmus.edu.vn');
+      await service.resendActivationByEmail('ratelimit@hcmus.edu.vn');
+
+      await expect(
+        service.resendActivationByEmail('ratelimit@hcmus.edu.vn'),
+      ).rejects.toMatchObject({
+        code: 'RATE_LIMITED',
+      });
+    });
+
+    it('cho phép gửi lại sau 1 giờ', async () => {
+      const { service, repo, clock } = await setup();
+      const member = mockMember({
+        email: 'ratelimit2@hcmus.edu.vn',
+        status: 'INACTIVE',
+      });
+      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([member]);
+      repo.updateActivationToken.mockResolvedValue(member);
+
+      await service.resendActivationByEmail('ratelimit2@hcmus.edu.vn');
+      await service.resendActivationByEmail('ratelimit2@hcmus.edu.vn');
+      await service.resendActivationByEmail('ratelimit2@hcmus.edu.vn');
+
+      // Chuyển clock sang 1 giờ 1 giây sau
+      clock.now.mockReturnValue(new Date(NOW.getTime() + 3601 * 1000));
+
+      const res = await service.resendActivationByEmail(
+        'ratelimit2@hcmus.edu.vn',
+      );
+      expect(res).toEqual({ resent: true });
+    });
+
+    it('tài khoản đã JOINED thì từ chối gửi lại với INVITATION_ALREADY_ANSWERED', async () => {
+      const { service, repo } = await setup();
+      const member = mockMember({
+        email: 'joined@hcmus.edu.vn',
+        status: 'JOINED',
+      });
+      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([member]);
+
+      await expect(
+        service.resendActivationByEmail('joined@hcmus.edu.vn'),
+      ).rejects.toMatchObject({ code: 'INVITATION_ALREADY_ANSWERED' });
+    });
+
+    it('email không tồn tại thì ném INVITATION_NOT_FOUND', async () => {
+      const { service, repo } = await setup();
+      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([]);
+
+      await expect(
+        service.resendActivationByEmail('notfound@hcmus.edu.vn'),
+      ).rejects.toMatchObject({ code: 'INVITATION_NOT_FOUND' });
+    });
+  });
+
+  describe('validateEnv (DoD F12)', () => {
+    it('API từ chối khởi động khi AUTH_DEV_BYPASS bật cùng NODE_ENV=production', () => {
+      expect(() =>
+        validateEnv({
+          NODE_ENV: NodeEnv.Production,
+          AUTH_DEV_BYPASS: 'true',
+          DATABASE_URL: 'postgresql://test',
+          SUPABASE_URL: 'https://test.supabase.co',
+          SUPABASE_SECRET_KEY: 'sb_secret_test',
+          SUPABASE_JWKS_URL: 'https://test.supabase.co/.well-known/jwks.json',
+        }),
+      ).toThrow('AUTH_DEV_BYPASS: không được bật ở production');
+    });
+
+    it('API khởi động được khi AUTH_DEV_BYPASS tắt ở production', () => {
+      expect(() =>
+        validateEnv({
+          NODE_ENV: NodeEnv.Production,
+          AUTH_DEV_BYPASS: 'false',
+          DATABASE_URL: 'postgresql://test',
+          SUPABASE_URL: 'https://test.supabase.co',
+          SUPABASE_SECRET_KEY: 'sb_secret_test',
+          SUPABASE_JWKS_URL: 'https://test.supabase.co/.well-known/jwks.json',
+        }),
+      ).not.toThrow();
+    });
+
+    it('API cho phép AUTH_DEV_BYPASS ở môi trường development', () => {
+      expect(() =>
+        validateEnv({
+          NODE_ENV: NodeEnv.Development,
+          AUTH_DEV_BYPASS: 'true',
+        }),
+      ).not.toThrow();
     });
   });
 });

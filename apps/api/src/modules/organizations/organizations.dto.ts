@@ -21,6 +21,7 @@ import {
   type MemberQuery,
   type MemberStatus,
   type OrgRole,
+  type ResendActivationRequest,
   type UpdateMemberRequest,
   type UpdateOrganizationRequest,
 } from '@aquora/contracts';
@@ -154,4 +155,20 @@ export class ActivateDto implements ActivateRequest {
   @MinLength(8, { message: 'Mật khẩu cần ít nhất 8 ký tự.' })
   @MaxLength(72, { message: 'Mật khẩu tối đa 72 ký tự.' })
   password!: string;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_MESSAGE = 'Email chưa đúng định dạng, ví dụ ban@hcmus.edu.vn.';
+
+export class ResendActivationDto implements ResendActivationRequest {
+  @ApiProperty({
+    maxLength: 254,
+    example: 'sinhvien@hcmus.edu.vn',
+    description: 'Email nhận lại liên kết kích hoạt',
+  })
+  @Transform(trim)
+  @IsString()
+  @MaxLength(254, { message: 'Email tối đa 254 ký tự.' })
+  @Matches(EMAIL_PATTERN, { message: EMAIL_MESSAGE })
+  email!: string;
 }

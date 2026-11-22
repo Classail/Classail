@@ -67,7 +67,12 @@ export function LoginPage() {
       setError('Không tải được tài khoản. Kiểm tra máy chủ rồi thử lại.');
       return false;
     }
-    nav(returnTo ?? home(), { replace: true });
+    const defaultHome =
+      me.memberships.length > 0 &&
+      me.memberships.every((m) => m.role === 'LEARNER')
+        ? P.learnerHome
+        : home();
+    nav(returnTo ?? defaultHome, { replace: true });
     return true;
   };
 

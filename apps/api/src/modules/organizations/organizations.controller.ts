@@ -19,6 +19,7 @@ import type {
   MemberView,
   OrganizationView,
   Paginated,
+  ResendActivationResponse,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
@@ -28,6 +29,7 @@ import {
   CreateOrganizationDto,
   InviteDto,
   MemberQueryDto,
+  ResendActivationDto,
   UpdateMemberDto,
   UpdateOrganizationDto,
 } from './organizations.dto';
@@ -201,5 +203,30 @@ export class OrganizationsController {
     @Body() dto: ActivateDto,
   ): Promise<InvitationView> {
     return this.organizations.activate(token, dto);
+  }
+
+  @Public()
+  @Post('activations/resend')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Gửi lại email kích hoạt cho sinh viên/người dùng TH2 (I-02, F12)',
+  })
+  resendActivation(
+    @Body() dto: ResendActivationDto,
+  ): Promise<ResendActivationResponse> {
+    return this.organizations.resendActivationByEmail(dto.email);
+  }
+
+  @Public()
+  @Post('activations/:token/resend')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Gửi lại email kích hoạt khi link kích hoạt đã hết hạn (I-02, F12)',
+  })
+  resendActivationByToken(
+    @Param('token') token: string,
+  ): Promise<ResendActivationResponse> {
+    return this.organizations.resendActivationByToken(token);
   }
 }

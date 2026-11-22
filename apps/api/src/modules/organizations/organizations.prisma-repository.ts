@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { OrgMember, OrgRole } from '../../generated/prisma/client';
+import type {
+  MemberStatus,
+  OrgMember,
+  OrgRole,
+} from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   AccountWithUsage,
@@ -318,22 +322,66 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
     memberId: string,
     accountId: string,
     name: string,
+    targetStatus: MemberStatus = 'PENDING',
   ): Promise<MemberRecord> {
     return this.prisma.db.$transaction(async (tx) => {
+      const now = new Date();
       const updated = await tx.orgMember.update({
         where: { id: memberId },
         data: {
-          status: 'PENDING',
+          status: targetStatus,
           name,
           activationTokenHash: null,
+          ...(targetStatus === 'JOINED' ? { respondedAt: now } : {}),
         },
         include: withOrgAndInviter,
       });
       await tx.account.update({
         where: { id: accountId },
-        data: { name },
+        data: {
+          name,
+          ...(targetStatus === 'JOINED' ? { activeOrgId: updated.orgId } : {}),
+        },
       });
+      if (targetStatus === 'JOINED') {
+        await tx.orgMember.updateMany({
+          where: {
+            accountId,
+            role: 'LEARNER',
+            status: 'INACTIVE',
+          },
+          data: {
+            status: 'JOINED',
+            activationTokenHash: null,
+            respondedAt: now,
+          },
+        });
+      }
       return updated;
+    });
+  }
+
+  findMembersByEmailAcrossOrgs(email: string): Promise<MemberRecord[]> {
+    return this.prisma.db.orgMember.findMany({
+      where: { email },
+      include: withOrgAndInviter,
+      orderBy: { invitedAt: 'desc' },
+    });
+  }
+
+  updateActivationToken(
+    memberId: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<MemberRecord> {
+    return this.prisma.db.orgMember.update({
+      where: { id: memberId },
+      data: {
+        activationTokenHash: tokenHash,
+        expiresAt,
+        status: 'INACTIVE',
+      },
+      include: withOrgAndInviter,
     });
   }
 }

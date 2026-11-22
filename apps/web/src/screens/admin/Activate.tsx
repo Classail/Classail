@@ -8,6 +8,7 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  Notice,
   Skel,
   TextField,
   toast,
@@ -16,15 +17,19 @@ import type {
   ActivateRequest,
   ActivationView,
   InvitationView,
+  ResendActivationResponse,
 } from '@aquora/contracts';
 import { api, errorMessage, fieldErrors, isApiError } from '@/lib/api';
 import { useApiQuery } from '@/lib/query';
+import { isSupabaseConfigured, signInWithPassword } from '@/lib/supabase';
+import { useSession } from '@/lib/session';
 import { P } from '../../routes';
 
-/** I-02 Kích hoạt tài khoản (TH2): email cố định, đặt tên hiển thị và mật khẩu, rồi sang I-01. Route mở. */
+/** I-02 Kích hoạt tài khoản (TH2): email cố định, đặt tên hiển thị và mật khẩu, rồi sang I-01 hoặc vào lớp. Route mở. */
 export function ActivatePage() {
   const { token = '' } = useParams();
   const nav = useNavigate();
+  const load = useSession((s) => s.load);
   const q = useApiQuery(
     ['activation', token],
     () =>
@@ -40,11 +45,67 @@ export function ActivatePage() {
     {},
   );
 
+  // Trạng thái gửi lại email kích hoạt (F12)
+  const [resendEmail, setResendEmail] = useState('');
+  const [resending, setResending] = useState(false);
+  const [resendDone, setResendDone] = useState(false);
+  const [resendError, setResendError] = useState('');
+  const [resendSuccess, setResendSuccess] = useState('');
+
   const activation = q.data;
   // Liên kết không tồn tại hoặc đã dùng (INVITATION_NOT_FOUND) cũng coi như hết hiệu lực.
   const invalid =
     q.state === 'error' && isApiError(q.error, 'INVITATION_NOT_FOUND');
   const expired = invalid || (!!activation && activation.expired);
+
+  const handleResend = async () => {
+    const targetEmail = (activation?.email ?? resendEmail).trim();
+    if (!targetEmail) {
+      setResendError('Vui lòng nhập địa chỉ email của bạn.');
+      return;
+    }
+    setResending(true);
+    setResendError('');
+    setResendSuccess('');
+    try {
+      if (token && !invalid) {
+        await api<ResendActivationResponse>(
+          `/activations/${encodeURIComponent(token)}/resend`,
+          { method: 'POST', auth: false },
+        );
+      } else {
+        await api<ResendActivationResponse>('/activations/resend', {
+          method: 'POST',
+          body: { email: targetEmail },
+          auth: false,
+        });
+      }
+      setResendDone(true);
+      setResendSuccess(
+        'Đã gửi lại email kích hoạt mới. Vui lòng kiểm tra hộp thư của bạn.',
+      );
+      toast('Đã gửi lại email kích hoạt');
+    } catch (err) {
+      if (isApiError(err, 'RATE_LIMITED')) {
+        setResendError(
+          'Bạn đã yêu cầu gửi lại quá số lần cho phép trong một giờ (tối đa 3 lần). Vui lòng thử lại sau.',
+        );
+      } else if (isApiError(err, 'INVITATION_ALREADY_ANSWERED')) {
+        setResendError('Tài khoản này đã được kích hoạt. Vui lòng đăng nhập.');
+      } else if (isApiError(err, 'INVITATION_NOT_FOUND')) {
+        setResendError('Không tìm thấy thông tin kích hoạt cho email này.');
+      } else {
+        setResendError(
+          errorMessage(
+            err,
+            'Không thể gửi lại email kích hoạt. Vui lòng thử lại sau.',
+          ),
+        );
+      }
+    } finally {
+      setResending(false);
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,8 +123,27 @@ export function ActivatePage() {
         { method: 'POST', body, auth: false },
       );
       toast('Đã kích hoạt tài khoản');
-      // I-01 cần đăng nhập: chưa đăng nhập thì sang C-04 rồi quay lại lời mời.
-      nav(P.invitation(inv.memberId), { replace: true });
+
+      // Tự động đăng nhập nếu có cấu hình Supabase
+      if (isSupabaseConfigured()) {
+        try {
+          await signInWithPassword(activation.email, password);
+          await load();
+          if (inv.role === 'LEARNER') {
+            nav(P.learnerHome, { replace: true });
+            return;
+          }
+        } catch {
+          // Bỏ qua lỗi tự đăng nhập, chuyển sang điều hướng thông thường
+        }
+      }
+
+      // Người học chuyển thẳng đến trang chủ người học; vai trò khác đến I-01
+      if (inv.role === 'LEARNER') {
+        nav(P.learnerHome, { replace: true });
+      } else {
+        nav(P.invitation(inv.memberId), { replace: true });
+      }
     } catch (err) {
       if (isApiError(err, 'ACTIVATION_EXPIRED', 'INVITATION_NOT_FOUND'))
         q.retry();
@@ -100,24 +180,71 @@ export function ActivatePage() {
     );
   } else if (expired) {
     body = (
-      <EmptyState
-        icon={TriangleAlert}
-        title={
-          invalid
-            ? 'Liên kết kích hoạt không còn hiệu lực'
-            : 'Liên kết kích hoạt đã hết hạn'
-        }
-        text={
-          invalid
-            ? 'Liên kết sai hoặc đã được dùng. Nếu đã kích hoạt, hãy đăng nhập; nếu chưa, hỏi quản trị viên gửi lại lời mời.'
-            : `Liên kết có hiệu lực 7 ngày. Hỏi quản trị viên ${activation?.orgName ?? 'tổ chức'} gửi lại lời mời${activation ? ` cho ${activation.email}` : ''}.`
-        }
-      />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <EmptyState
+          icon={TriangleAlert}
+          title={
+            invalid
+              ? 'Liên kết kích hoạt không còn hiệu lực hoặc đã dùng'
+              : 'Liên kết kích hoạt đã hết hạn'
+          }
+          text={
+            invalid
+              ? 'Liên kết sai hoặc đã được sử dụng để kích hoạt tài khoản. Nếu đã kích hoạt, hãy đăng nhập; nếu chưa, bạn có thể gửi lại email kích hoạt bên dưới.'
+              : `Liên kết có hiệu lực 7 ngày. Bạn có thể yêu cầu gửi lại email kích hoạt mới${activation ? ` cho ${activation.email}` : ''}.`
+          }
+        />
+
+        {resendDone && (
+          <Notice tone="success" title="Đã gửi email kích hoạt">
+            {resendSuccess}
+          </Notice>
+        )}
+
+        {resendError && (
+          <Notice tone="danger" title="Không thể gửi lại">
+            {resendError}
+          </Notice>
+        )}
+
+        {invalid && !resendDone && (
+          <TextField
+            label="Email của bạn"
+            placeholder="nhap.email@hcmus.edu.vn"
+            type="email"
+            value={resendEmail}
+            onChange={(e) => setResendEmail(e.target.value)}
+          />
+        )}
+
+        {!resendDone && (
+          <Button
+            full
+            variant="primary"
+            onClick={() => void handleResend()}
+            disabled={resending}
+          >
+            {resending ? 'Đang gửi...' : 'Gửi lại email kích hoạt'}
+          </Button>
+        )}
+      </div>
     );
     footer = (
-      <Button full variant="secondary" to={P.enter}>
-        Về trang vào
-      </Button>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 8,
+          width: '100%',
+        }}
+      >
+        <Button full variant="secondary" to={P.login()}>
+          Đến trang đăng nhập
+        </Button>
+        <Button full variant="ghost" to={P.enter}>
+          Về trang chủ
+        </Button>
+      </div>
     );
   } else if (q.state === 'error' || !activation) {
     body = <ErrorState bare onRetry={q.retry} title="Chưa tải được lời mời" />;
