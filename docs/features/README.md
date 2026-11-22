@@ -1,6 +1,6 @@
 # Danh mục tính năng
 
-Tính năng của MVP nhóm theo người dùng, truy ngược về mã yêu cầu trong [BRD v0.9](../brd/IAP_BRD_MVP_v0.9.md) mục 7. Cột trạng thái cập nhật khi tính năng được merge vào `main`; tiến độ chi tiết theo dõi trên Jira (dự án SCRUM).
+Tính năng của MVP nhóm theo người dùng, truy ngược về mã yêu cầu trong [BRD v1.0](../brd/IAP_BRD_MVP_v1.0.md) mục 7. Cột trạng thái cập nhật khi tính năng được merge vào `main`; tiến độ chi tiết theo dõi trên Jira (dự án SCRUM).
 
 Trạng thái: ⬜ chưa bắt đầu · 🟨 đang làm · ✅ đã xong
 
@@ -57,3 +57,16 @@ Trạng thái: ⬜ chưa bắt đầu · 🟨 đang làm · ✅ đã xong
 | ----------------------------------------------------- | ---------------- | ---------- |
 | Kết quả cá nhân và lịch sử của người học              | BR-LRN-07        | ⬜         |
 | Báo cáo hoạt động: từng lượt làm, tỷ lệ đúng từng câu | BR-06, BR-TEA-08 | ⬜         |
+
+## Công cụ lớp học và phòng thi (v1.1)
+
+| Tính năng                                                  | Mã BRD                                       | Trạng thái |
+| ---------------------------------------------------------- | -------------------------------------------- | ---------- |
+| F42 Trò chơi Ô chữ từ khoá trình chiếu                     | BR-18, BR-TEA-16; RB-83, 84, 86              | ⬜         |
+| F43 Trò chơi Lật tranh trình chiếu                         | BR-18, BR-TEA-17; RB-83, 85, 86              | ⬜         |
+| F44 Trò chơi qua PIN (v1.2)                                | BR-TEA-18                                    | ⬜         |
+| F45 Sơ đồ phòng thi và xếp chỗ                             | BR-19, BR-TEA-19, BR-TEA-20; RB-87 đến RB-89 | ⬜         |
+| F46 Mã đề theo chỗ ngồi, in phiếu có ghế                   | BR-TEA-20; RB-90                             | ⬜         |
+| F47 Coi thi: điểm danh, vi phạm, biên bản, đối chiếu phiếu | BR-TEA-21; RB-91, RB-92                      | ⬜         |
+| F48 Đồng hồ phòng thi                                      | BR-TEA-22; RB-93                             | ⬜         |
+| F49 Chọn người trả lời, chia nhóm                          | BR-TEA-23; RB-94                             | ⬜         |

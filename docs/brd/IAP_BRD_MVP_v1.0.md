@@ -1,0 +1,789 @@
+**INTELLIGENT ASSESSMENT PLATFORM**
+
+Nền tảng quiz giáo dục
+
+# **ĐẶC TẢ YÊU CẦU** **NGHIỆP VỤ**
+
+## *Business Requirements Document*
+
+## *Bản phát hành 1.0*
+
+Quiz trực tiếp và bài tự làm
+
+Phiên bản 1.0  
+Ngày 22 tháng 11 năm 2026
+
+Nhóm thực hiện  Aquora  
+Giảng viên hướng dẫn  Trần Duy Hoàng
+
+# **Mục lục**
+
+Đặc tả nghiệp vụ cho bản phát hành v1.0 (25/12/2026) gồm hai chế độ tổ chức quiz, lớp học theo môn, kiểm tra giấy và app giảng viên chấm bài giấy; từ phiên bản tài liệu 1.0 có thêm công cụ lớp học và phòng thi cho bản v1.1 (mục 7.7).
+
+1  Thông tin đề tài	3
+
+2  Tổng quan tài liệu	4
+
+3  Bối cảnh và cơ hội kinh doanh	5
+
+4  Mục tiêu nghiệp vụ	6
+
+5  Phạm vi và các bên liên quan	7
+
+6  Hiện trạng và nghiệp vụ đề xuất	8
+
+7  Danh mục yêu cầu nghiệp vụ	9
+
+8  Quy tắc nghiệp vụ	14
+
+9  Yêu cầu dữ liệu nghiệp vụ	17
+
+10  Yêu cầu phi chức năng mức nghiệp vụ	18
+
+11  Giả định ràng buộc và rủi ro	19
+
+12  Chỉ số thành công và tiêu chí nghiệm thu	22
+
+13  Sản phẩm bàn giao và định hướng tiếp theo	25
+
+Mục 7 phân nhóm yêu cầu theo giáo viên, người học và khách. Mục 8 quy định cách chấm, quyền và vòng đời. Mục 11 ghi các mặc định đã review và chốt. Mục 12 dùng để nghiệm thu.
+
+# **1** **Thông tin đề tài**
+
+Đề tài đề xuất: Xây dựng nền tảng tạo và tổ chức quiz phục vụ học tập trực tiếp và tự làm.
+
+| Thuộc tính | Nội dung |
+| :---: | :---- |
+| **Tên làm việc** | Intelligent Assessment Platform (IAP) |
+| **Loại tài liệu** | Business Requirements Document (BRD) |
+| **Phạm vi phiên bản** | MVP cho giáo viên, giảng viên và người học |
+| **Phiên bản tài liệu** | 0.7 |
+| **Ngày cập nhật** | 10/11/2026 |
+| **Trạng thái** | Đã chốt Q01–Q13 (10/11/2026); dùng làm cơ sở xây dựng và nghiệm thu MVP |
+| **Nhóm thực hiện** | Aquora: Đinh Hoàng Nam (trưởng nhóm), Nguyễn Quốc Bảo, Nguyễn Trường Duy, Nguyễn Văn Hộp, \[họ tên thành viên thlam23\] |
+| **Môn học hoặc đơn vị** | \[Điền theo đề tài thực tế\] |
+| **Giảng viên hướng dẫn** | Trần Duy Hoàng |
+| **Người duyệt phạm vi** | Đinh Hoàng Nam (chủ sản phẩm) |
+
+## **Phạm vi sử dụng**
+
+Tài liệu xác định bài toán, phạm vi, vai trò, yêu cầu và điều kiện nghiệm thu của MVP. Nhóm dùng BRD làm cơ sở xây dựng đặc tả chức năng cho từng lát cắt, thiết kế giao diện, lựa chọn giải pháp, cài đặt và kiểm thử.
+
+MVP phải có cả quiz trực tiếp, bài tự làm, leaderboard, timer và lớp học/danh sách lớp. Khách được tham gia quiz trực tiếp; người làm bài tự làm phải có tài khoản. AI tạo câu hỏi nằm ngoài phiên bản này. Dự kiến triển khai trong repo mới; khả năng kế thừa code demo QForge sẽ được đánh giá riêng.
+
+# **2** **Tổng quan tài liệu**
+
+## **2.1 Mục đích tài liệu**
+
+Chuẩn hóa cách hiểu về sản phẩm trước khi nhóm bắt đầu phát triển. Tài liệu mô tả kết quả người dùng cần đạt, các quy tắc bảo vệ tính đúng đắn của bài làm và tiêu chí có thể quan sát khi nghiệm thu. Chi tiết endpoint, bảng cơ sở dữ liệu và công nghệ được xác định trong bước thiết kế tiếp theo.
+
+## **2.2 Đối tượng sử dụng tài liệu**
+
+Chủ sản phẩm dùng để review phạm vi và ưu tiên. Nhóm phát triển và thiết kế dùng để chia việc và phác thảo luồng. Người kiểm thử dùng mã yêu cầu để xây dựng kịch bản nghiệm thu. Giáo viên thí điểm, giảng viên hướng dẫn hoặc người đánh giá dùng để đối chiếu sản phẩm bàn giao với mục tiêu.
+
+## **2.3 Định nghĩa ngắn**
+
+| Thuật ngữ | Định nghĩa |
+| :---: | :---- |
+| **Quiz** | Bộ câu hỏi và đáp án dùng lại cho nhiều hoạt động học tập. |
+| **Phiên trực tiếp** | Một lần tổ chức quiz cùng thời điểm: giáo viên mở, theo dõi và kết thúc phiên; câu hỏi chuyển do giáo viên bấm hoặc tự động theo từng người tham gia tùy chế độ đã chọn (BR-LIV-03). |
+| **Bài được giao** | Một hoạt động mà người học làm theo tiến độ riêng; không cần giáo viên cùng online. |
+| **Người tham gia** | Danh tính live gắn với tài khoản hoặc là khách. |
+| **Lớp và danh sách lớp** | Nhóm người học có tài khoản do giáo viên quản lý. Danh sách được giao được chốt cho từng hoạt động. |
+| **Lượt làm** | Một lần làm bài cá nhân trong một hoạt động cụ thể. |
+| **Câu trả lời** | Lựa chọn của người học, khác với đáp án đúng dùng để chấm. |
+| **Kết quả và báo cáo** | Kết quả mô tả một lượt làm; báo cáo tổng hợp toàn bộ hoạt động. |
+| **Tổ chức** | Trường hoặc đơn vị đăng ký gói Enterprise; có ít nhất một quản trị viên. |
+| **Quiz công khai** | Quiz đã xuất bản mà chủ sở hữu bật Công khai: hiện ở trang chủ để mọi người xem và tự chơi; tài khoản soạn quiz khác nhân bản được (RB-45). |
+| **Tự chơi** | Chơi một mình một quiz công khai, không giới hạn thời gian, đáp án hiện sau mỗi câu; không phải hoạt động, không tạo lượt làm hay báo cáo. |
+| **Tài khoản quản trị tổ chức** | Tài khoản riêng chỉ dùng cổng quản trị của tổ chức (thành viên, lời mời, vai trò); không soạn quiz, không dạy, không làm bài (RB-43). Mọi tài khoản khác là **tài khoản thường**. |
+| **Thành viên tổ chức** | Tài khoản đã chấp nhận lời mời vào một tổ chức, kèm vai trò trong tổ chức đó (Quản trị, Giảng viên, Người học). Vai trò Quản trị chỉ gán cho tài khoản quản trị tổ chức. |
+| **Lời mời** | Yêu cầu do quản trị viên gửi tới một email để tham gia tổ chức; có hạn và có thể từ chối. |
+
+Mã BR chỉ yêu cầu nghiệp vụ; RB chỉ quy tắc; DR chỉ dữ liệu; NFR chỉ chất lượng; AC chỉ nghiệm thu. Các mã trong BRD thuộc hệ đánh số riêng, không thay thế mã US trong PRD.
+
+## **2.4 Thay đổi so với phiên bản 0.9**
+
+| Mục | Thay đổi (22/11/2026, chủ sản phẩm quyết định) |
+| :---: | :---- |
+| Phạm vi | Thêm nhóm **công cụ lớp học và phòng thi** cho bản v1.1 (từ 28/12/2026), không đổi phạm vi v1.0: hai trò chơi trình chiếu trong lớp, sơ đồ phòng thi và xếp chỗ, coi thi, đồng hồ phòng thi, chọn người và chia nhóm (mục 5.4, 7.7). |
+| Trò chơi | **Ô chữ từ khoá** và **Lật tranh**: giảng viên soạn câu hỏi, chiếu bảng trò chơi lên màn hình, lớp trả lời theo đội, giảng viên mở hàng hay ô (BR-18, BR-TEA-16, BR-TEA-17, RB-83 đến RB-86). Đợt sau: sinh viên chơi bằng PIN như live (BR-TEA-18, đặc tả khi đưa vào sprint). |
+| Phòng thi | Sơ đồ phòng tuỳ biến theo cấu trúc từng phòng; xếp sinh viên của lớp vào chỗ theo nhiều cách; gán mã đề để người ngồi cạnh không trùng đề; điểm danh, ghi vi phạm, xuất danh sách ký tên và biên bản; đối chiếu người có mặt với phiếu đã quét (BR-19, BR-TEA-19 đến BR-TEA-21, RB-87 đến RB-92). |
+| Công cụ trên lớp | Đồng hồ phòng thi trình chiếu; chọn ngẫu nhiên sinh viên trả lời và chia nhóm ngẫu nhiên (BR-TEA-22, BR-TEA-23, RB-93, RB-94). |
+| Cần chốt | Điểm mặc định của trò chơi theo đội (RB-86); số đội tối đa; mẫu biên bản phòng thi theo quy chế của trường (RB-91). |
+| Mã mới | BR-18, BR-19, BR-TEA-16 đến BR-TEA-23, RB-83 đến RB-94, DR-23 đến DR-26, NFR-16, AC-29 đến AC-34, RISK-13. Mọi mã khác giữ nguyên nghĩa. |
+
+## **2.5 Thay đổi ở phiên bản 0.9 (so với 0.8)**
+
+| Mục | Thay đổi (21/11/2026, chủ sản phẩm quyết định, SCRUM-162) |
+| :---: | :---- |
+| Phạm vi | App giảng viên chấm bài giấy, phiếu tự luận viết tay và chấm tự luận bằng AI chuyển từ lộ trình vào bản phát hành v1.0 (chủ sản phẩm kéo Epic E13 lên Sprint 1). Mục 5.1, 5.2, 5.4 sửa theo. |
+| App giảng viên | App di động (iOS, Android) chỉ cho giảng viên: quét phiếu trắc nghiệm hàng loạt, hàng đợi khi mất mạng, xem lại phiếu, chụp phiếu tự luận, duyệt điểm (BR-16, RB-71 đến RB-74, NFR-13, AC-26). |
+| Tự luận và AI | Bài kiểm tra tự luận trên giấy: câu, điểm tối đa, đáp án mẫu, rubric; phiếu tự luận có QR và khung từng câu; AI chép chữ viết tay và gợi ý điểm theo rubric, giảng viên duyệt rồi mới công bố (BR-17, BR-TEA-15, RB-75 đến RB-82, DR-20 đến DR-22, NFR-14, NFR-15, AC-27, AC-28). |
+| Ảnh phiếu | RB-53 sửa: vùng câu trả lời tự luận được gửi tới nhà cung cấp AI theo RB-80; chốt thời hạn giữ ảnh 30 ngày sau khi công bố. |
+| Đã chốt | RB-51: bảng điểm lớp dùng thang 10 (làm tròn hai chữ số). RB-53: xoá ảnh phiếu 30 ngày sau khi công bố, giữ kết quả. |
+| Cần chốt | Nhà cung cấp và mô hình AI (F29 thử 2 đến 3 mô hình, ghi ADR); hạn mức chi phí AI mỗi bài và mỗi tháng (RB-81, mặc định trong `AI_GRADING_LIMITS` khi có hợp đồng); ngưỡng độ tin cậy để đánh dấu chấm tay (RB-79, mặc định 0,7); ngưỡng chất lượng NFR-15. |
+| Mã mới | BR-16, BR-17, BR-TEA-15, RB-71 đến RB-82, DR-20 đến DR-22, NFR-13 đến NFR-15, AC-26 đến AC-28, RISK-10 đến RISK-12. Sửa nghĩa: RB-51, RB-53 (đã chốt mục cần chốt), BR-13 (thêm tự luận). Mọi mã khác giữ nguyên nghĩa. |
+
+## **2.6 Thay đổi ở phiên bản 0.8 (so với 0.7)**
+
+| Mục | Thay đổi (21/11/2026, chủ sản phẩm quyết định, SCRUM-171) |
+| :---: | :---- |
+| Phạm vi | Từ MVP sang bản phát hành v1.0 ngày 25/12/2026 cho giảng viên và sinh viên dùng thật. Giữ toàn bộ yêu cầu của v0.7; viết lại mục 5.1, 5.2, thêm mục 5.4 Lộ trình sau v1.0. |
+| Quyền dữ liệu cá nhân | Điều khoản sử dụng và chính sách quyền riêng tư có phiên bản, đồng ý trước khi dùng; tự xoá tài khoản; tải dữ liệu của tôi (BR-14, RB-62 đến RB-66, DR-17, NFR-12, AC-23). |
+| Nội dung công khai | Báo cáo quiz công khai vi phạm, ẩn quiz khỏi trang chủ (BR-15, RB-67, RB-68, DR-18, AC-24). |
+| Vận hành | Nhật ký thao tác quan trọng lên ưu tiên Cao (NFR-07, RB-69, DR-19); giới hạn tần suất và CAPTCHA (NFR-10, RB-70); theo dõi lỗi và cảnh báo (NFR-11); AC-25. |
+| Lộ trình | App giảng viên chấm bài giấy và tự luận viết tay chấm bằng AI, hình ảnh trong câu hỏi, hạn nộp tự động chuyển sang v1.1 (mục 5.4); chưa có mã BR, thêm khi đặc tả. |
+| Cần chốt | Giữ hay xoá MSSV trong danh sách lớp khi sinh viên xoá tài khoản (RB-64, cần hỏi nhà trường); thời hạn giữ nhật ký thao tác (RB-69, mặc định 12 tháng); ngưỡng giới hạn tần suất (RB-70, mặc định ghi ở `RATE_LIMITS` trong `@aquora/contracts`). Code dựng theo mặc định đề xuất. |
+| Mã mới | BR-14, BR-15, RB-62 đến RB-70, DR-17 đến DR-19, NFR-10 đến NFR-12, AC-23 đến AC-25. Sửa nghĩa: DR-08 (chi tiết nhật ký ở DR-19), NFR-07 (ưu tiên Cao). Mọi mã khác giữ nguyên nghĩa. |
+
+## **2.7 Thay đổi ở phiên bản 0.7 (so với 0.6)**
+
+| Mục | Thay đổi (21/11/2026, chủ sản phẩm quyết định, SCRUM-152) |
+| :---: | :---- |
+| Dạng câu hỏi | Ngoài trắc nghiệm một đáp án, quiz có thêm nhiều đáp án, Đúng/Sai, điền đáp án, sắp xếp thứ tự, ghép cặp, khảo sát, trả lời mở (BR-02, BR-TEA-03, RB-02, RB-02a đến RB-02h, RB-17a, DR-02, DR-06). Câu đã có giữ nguyên là trắc nghiệm một đáp án; hoạt động đã mở không đổi (RB-04). |
+| Kiểm tra giấy | Giảng viên tạo bài kiểm tra trên giấy từ quiz, in đề theo mã đề và phiếu tô, quét ảnh phiếu để chấm, xem lại phiếu chưa chắc chắn và công bố điểm vào bảng điểm lớp (BR-13, BR-TEA-10, RB-47 đến RB-53, DR-13 đến DR-15, AC-19, AC-20). OMR bỏ khỏi mục ngoài phạm vi (5.2). |
+| Môn học và lớp theo học kỳ | Giảng viên quản lý môn học (mã môn CSC…), lớp thuộc môn và học kỳ, kho quiz theo môn (BR-TEA-11, RB-54, RB-55, DR-16, DR-09 sửa). SCRUM-143. |
+| Danh sách lớp do giảng viên nhập | Giảng viên nhập sinh viên từ file; sinh viên chưa có tài khoản được tạo tài khoản chờ kích hoạt và kích hoạt bằng link gửi tới đúng email (BR-TEA-12, RB-56, RB-57; sửa BR-09, RB-21, RB-46). Nhập roster CSV bỏ khỏi mục ngoài phạm vi. SCRUM-143. |
+| Live ở lớp không cần đăng nhập | Vào bằng PIN hoặc QR và form thông tin; kết quả gắn vào sinh viên khi mã định danh khớp MSSV, không khớp thì "Ngoài danh sách" và giảng viên ghép tay (sửa BR-LRN-08, BR-TEA-05, RB-22, RB-24; thêm RB-58, DR-04 sửa). Quyết định 14/11/2026. SCRUM-143. |
+| Bài về nhà và bảng điểm | Bài về nhà vẫn bắt buộc tài khoản (RB-11), giao cả sinh viên chưa kích hoạt (RB-59); bảng điểm lớp và trang điểm của sinh viên (BR-TEA-13, BR-LRN-09, RB-60). Nhập câu hỏi từ file JSON, CSV, Excel (BR-TEA-14, RB-61). SCRUM-143. |
+| Chưa đổi | AI, tự luận viết tay và app di động vẫn ngoài phạm vi; đưa vào ở bản sau cùng NFR về ảnh phiếu và quy tắc dùng AI. |
+| Cần chốt | Giới hạn số lựa chọn, số mục từng dạng (RB-02a đến RB-02h, đang theo `QUESTION_LIMITS` ở `@aquora/contracts`); thời hạn giữ ảnh phiếu (RB-53); điểm thang 10 hay thang 100 khi đưa vào bảng điểm lớp (RB-51). Mặc định đề xuất ghi ngay trong từng quy tắc; code dựng theo mặc định đó. |
+| Mã mới | BR-13, BR-TEA-10 đến BR-TEA-14, BR-LRN-09, RB-02a đến RB-02h, RB-17a, RB-47 đến RB-61, DR-13 đến DR-16, AC-19 đến AC-22. Sửa nghĩa: BR-02, BR-09, BR-TEA-03, BR-TEA-05, BR-LRN-08, RB-02, RB-21, RB-22, RB-24, RB-46, DR-02, DR-04, DR-06, DR-09. Mọi mã khác giữ nguyên nghĩa. |
+
+## **2.8 Thay đổi ở phiên bản 0.6 (so với 0.5)**
+
+| Mục | Thay đổi (10/11/2026, chủ sản phẩm quyết định) |
+| :---: | :---- |
+| Chốt Q01–Q13 | Giữ toàn bộ mặc định đề xuất của Q01, Q02, Q03, Q05, Q06, Q07, Q08; xác nhận lại Q04, Q09 (đã chốt 03/11 và 06/11) và Q10 đến Q13 (đã chốt 04/11). Không có quy tắc nghiệp vụ nào đổi; code đang dựng theo các mặc định này. Bảng chốt và câu hỏi đã xem xét: `docs/brd/q01-q13-decision-review.md`. |
+| Q05 | Giữ tải pilot một lớp theo mục 10. Lớp, lịch pilot và chính sách lưu giữ, xoá, truy cập dữ liệu chốt trong chính sách dữ liệu pilot (`docs/operations/data-policy.md`) trước khi dùng dữ liệu thật. |
+| Thông tin đề tài | Điền tên nhóm, thành viên, giảng viên hướng dẫn và người duyệt phạm vi ở mục 1. |
+| Ràng buộc | CON-03: stack đã chốt ở ADR-0001 đến ADR-0003 (NestJS, Next.js, Supabase Postgres qua Prisma, Socket.IO). CON-05: thành viên đã chốt, lịch MVP 09/11 đến 13/11/2026. |
+| Mã | Không thêm, không bỏ mã nào; mọi mã BR, RB, DR, NFR, AC giữ nguyên nghĩa so với v0.5. |
+
+## **2.9 Thay đổi ở phiên bản 0.5 (so với 0.4)**
+
+| Mục | Thay đổi (04/11/2026, chủ sản phẩm quyết định) |
+| :---: | :---- |
+| Hướng hình ảnh | Chọn phong cách **Chibi / Playful 3D-Tactile** (nút như đồ chơi, viền đậm, bóng cứng) cho toàn sản phẩm; nguồn sự thật là DESIGN.md. CON-04 được sửa cho phù hợp (xem Q10). |
+| Nhân vật | Người tham gia live **chọn nhân vật** khi vào sảnh (con vật, màu, phụ kiện lấy từ danh mục cố định); nhân vật hiện ở sảnh, màn chờ và leaderboard. Đưa vào MVP, không còn là phần ngoài phạm vi. |
+| Vào phòng | Màn chiếu của giáo viên có mã QR chứa link vào phòng (kèm PIN và link sao chép). Có trang nhập mã PIN trên web cho người dùng máy tính, cạnh bản di động. |
+| Vào lớp bằng mã QR | Trang chi tiết lớp của giáo viên có nút Chiếu mã QR, mở hộp mã QR cỡ lớn chứa link vào lớp để cả lớp quét. Khi chiếu, thông tin phía sau (tên, email người học) được làm mờ vì là dữ liệu cá nhân. Đổi mã lớp thì mã QR đổi theo và mã cũ không nhận người mới (RB-21). |
+| Chế độ chuyển câu | Giáo viên chọn khi tạo phiên live: **giáo viên chuyển câu** (như trước) hoặc **tự động theo người tham gia**, trong đó mỗi người chọn xong là sang câu tiếp ngay, không chờ giáo viên bấm. |
+| Rà soát với màn hình | 04/11/2026: làm rõ RB-08, mục 2.3, 5.1, 6.3, BR-LIV-01, Q01, Q06 cho chế độ tự động; BR-LIV-03 nâng lên Cao, nhân vật tách khỏi AC-02 sang AC-16; thêm RB-40, RB-41, BR-LRN-08; bổ sung BR-TEA-01, 02, 04, 05, 06, 08 và BR-LRN-02. |
+| Tài khoản quản trị riêng | 06/11/2026: quản trị tổ chức dùng **tài khoản riêng**, tách khỏi giảng viên và người học. Tài khoản quản trị chỉ dùng cổng quản trị; tài khoản thường không vào được cổng quản trị. Một người vừa quản trị vừa dạy dùng hai tài khoản với hai email. Sửa mục 2.3, 5.1, 5.3, 6.3, 7.6, BR-01, BR-12, BR-TEA-01, BR-ORG-01..03, RB-31, DR-01, Q04, Q09; thêm RB-43, RB-44, AC-17. |
+| Quiz công khai và phạm vi tổ chức | 06/11/2026: trang chủ có **quiz công khai** để mọi người tự chơi; khi xuất bản, chủ sở hữu bật Công khai (mặc định riêng tư); tài khoản soạn quiz nhân bản được quiz công khai về thư viện. **Lớp, giao bài và giao diện Người học chỉ có trong tổ chức**: tài khoản ngoài tổ chức vẫn soạn quiz, xuất bản và mở live bằng PIN, nhưng không tạo lớp, không giao bài, không vào lớp bằng mã. Sửa mục 2.3, 5.1, 5.2, 7.6, BR-01, BR-09, BR-TEA-01, BR-TEA-07, RB-21, DR-02, AC-11, Q09; thêm BR-TEA-09, BR-GST-06, RB-45, RB-46, AC-18. |
+| Mã mới | BR-TEA-09, BR-GST-06, RB-45, RB-46, AC-18 (06/11/2026); RB-43, RB-44, AC-17 (06/11/2026); BR-LRN-08, RB-40, RB-41, RB-42, AC-16, Q13 và các mục sửa ở dòng trên; BR-GST-05, BR-LIV-03, RB-35 đến RB-39, DR-03 và DR-04 (sửa), BR-LIV-02, RB-25, RB-26 và RB-29 (sửa), CON-04 (sửa), AC-15, Q10 (đã chốt), Q11, Q12. |
+
+## **2.10 Thay đổi ở phiên bản 0.4 (so với 0.3)**
+
+| Mục | Thay đổi (03/11/2026, chủ sản phẩm quyết định) |
+| :---: | :---- |
+| Tài khoản | Mọi người đăng ký **tài khoản bình thường**, không chọn vai trò khi đăng ký. Một tài khoản dùng cho cả soạn quiz, tổ chức lớp lẫn làm bài; **không có ràng buộc** nào buộc phải thuộc tổ chức mới được soạn quiz. |
+| Tổ chức | Thêm **tổ chức (gói Enterprise)**: người đại diện trường/đơn vị đăng ký và trở thành quản trị viên; quản trị viên mời thành viên và gán vai trò trong tổ chức. |
+| Lời mời | TH1 email đã có tài khoản: nhận email mời hoặc thông báo trong ứng dụng, chấp nhận hoặc từ chối. TH2 email chưa có tài khoản: hệ thống tạo tài khoản, người nhận kích hoạt (đặt tên hiển thị, mật khẩu) rồi chấp nhận hoặc từ chối lời mời. |
+| Mã mới | BR-12, BR-ORG-01..04, RB-31..34, DR-11, DR-12, Q04 (sửa), Q09. |
+
+# **3** **Bối cảnh và cơ hội kinh doanh**
+
+## **3.1 Bối cảnh**
+
+Hoạt động ôn tập có thể diễn ra ngay trong lớp hoặc ngoài giờ học. Giáo viên cần chuẩn bị nội dung, tổ chức cho người học trả lời và xem kết quả để lựa chọn nội dung cần giải thích lại. Một bộ quiz có thể được dùng trong cả hai hoàn cảnh nếu nội dung được tách khỏi từng lần tổ chức.
+
+Wayground có tài liệu chính thức cho phiên live, giao bài không đồng bộ và báo cáo theo người học, câu hỏi \[R1-R3\]. Quiz.com thể hiện cách vào chơi bằng PIN và điểm vào công cụ tạo quiz trên trang công khai \[R4\]. Đây là nguồn tham khảo giải ph	áp; chưa đủ để kết luận nhu cầu hoặc khả năng trả phí của nhóm người dùng mục tiêu.
+
+## **3.2 Vấn đề hiện tại**
+
+Giả thuyết nghiệp vụ là giáo viên có thể phải dùng nhiều công cụ để soạn câu hỏi, tổ chức buổi học và tổng hợp bài tự làm. Khi nội dung và kết quả không được liên kết, việc sử dụng lại quiz và tìm câu cả nhóm gặp khó khăn trở nên tốn thao tác. Cần kiểm chứng giả thuyết qua quan sát người dùng trước khi mở rộng sản phẩm.
+
+Workspace hiện có QForge phục vụ demo luồng trực tiếp. Bản demo không được xem là bằng chứng rằng sản phẩm mới đã hỗ trợ tài khoản người học, bài được giao hoặc lưu tiến độ nhiều thiết bị.
+
+## **3.3 Cơ hội**
+
+Cơ hội của MVP là cung cấp một vòng công việc ngắn: tạo quiz, chọn cách tổ chức, thu câu trả lời và xem báo cáo. Giá trị cần kiểm chứng nằm ở khả năng dùng lại nội dung và giúp giáo viên nhìn được tình hình trả lời và người còn thiếu bài theo lớp.
+
+Chưa chốt mô hình doanh thu hoặc kế hoạch thương mại hóa. MVP ưu tiên học cách người dùng vận hành hai chế độ; thanh toán, marketplace và tính năng doanh nghiệp được xem xét sau khi có bằng chứng sử dụng.
+
+# **4** **Mục tiêu nghiệp vụ**
+
+## **4.1 Mục tiêu tổng quát**
+
+Xây dựng nền tảng web giúp giáo viên tạo quiz một lần, tổ chức live có timer/leaderboard hoặc giao bài theo lớp, rồi xem kết quả và tình trạng hoàn thành.
+
+## **4.2 Mục tiêu cụ thể**
+
+| Mã | Mục tiêu | Biểu hiện cần đạt |
+| :---: | :---- | :---- |
+| **OBJ-01** | Chuẩn bị nội dung | Giáo viên tự tạo, lưu nháp, xuất bản và dùng lại quiz. |
+| **OBJ-02** | Tổ chức trực tiếp | Khách hoặc thành viên lớp vào bằng PIN; có timer, tiến độ và leaderboard cuối phiên. |
+| **OBJ-03** | Hỗ trợ tự làm | Người học có tài khoản lưu tiến độ, tiếp tục và nộp bài. |
+| **OBJ-04** | Bảo đảm kết quả đúng | Gửi lặp, mất mạng và đóng bài không gây chấm trùng hoặc sai điểm. |
+| **OBJ-05** | Theo dõi lớp học | Quản lý danh sách lớp, xem người còn thiếu bài, kết quả cá nhân và tỷ lệ đúng từng câu. |
+| **OBJ-06** | Kiểm chứng khả năng dùng | Quan sát giáo viên và người học hoàn thành các luồng trước pilot. |
+
+## **4.3 Mục tiêu học tập**
+
+Nhóm thể hiện năng lực khảo sát vấn đề, phân biệt yêu cầu và giải pháp, xác định vòng đời dữ liệu, thiết kế phân quyền, xây dựng luồng có nhiều người dùng và kiểm thử tình huống đồng thời. Mỗi quyết định triển khai cần truy ngược được về mục tiêu hoặc yêu cầu nghiệp vụ.
+
+Mục tiêu học tập được đánh giá bằng chất lượng lập luận, tài liệu và bằng chứng chạy hệ thống. Chưa có căn cứ khẳng định sản phẩm cải thiện thành tích học tập; đánh giá tác động đó cần một nghiên cứu riêng.
+
+# **5** **Phạm vi và các bên liên quan**
+
+## **5.1 Phạm vi trong dự án**
+
+Bản phát hành v1.0 (25/12/2026) bao gồm tài khoản; tổ chức gói Enterprise với tài khoản quản trị riêng mời thành viên; môn học, lớp theo học kỳ và danh sách lớp nhập từ file; thư viện/editor quiz với tám dạng câu (RB-02a đến RB-02h) và nhập câu hỏi từ file; xuất bản và dùng lại nội dung; quiz công khai ở trang chủ để tự chơi và nhân bản; live bằng PIN có timer và nhân vật người tham gia, live lớp không cần đăng nhập; bài tự làm qua link hoặc giao lớp; lưu tiến độ; chấm điểm; leaderboard cuối live, báo cáo và bảng điểm lớp; kiểm tra giấy chấm bằng ảnh phiếu tô và phiếu tự luận chấm có AI gợi ý (BR-13, BR-17); app giảng viên trên điện thoại để quét phiếu và duyệt điểm (BR-16). Từ v0.8 thêm các yêu cầu để người dùng thật sử dụng: quyền dữ liệu cá nhân (BR-14), báo cáo nội dung công khai (BR-15), nhật ký thao tác (NFR-07), chống lạm dụng và giám sát (NFR-10, NFR-11).
+
+Chi tiết đề xuất: live mở cho khách hoặc live lớp nhận diện bằng tài khoản; timer theo câu, giáo viên chuyển câu hoặc tự động chuyển theo người tham gia; leaderboard cuối live. Bài tự làm một lượt/tài khoản, mở/đóng thủ công. Các mặc định này đã chốt ở mục 11.2.
+
+## **5.2 Ngoài phạm vi**
+
+Ngoài phạm vi v1.0: AI sinh câu hỏi hay chấm điểm không qua giảng viên duyệt, nhập PDF/DOCX; điền đáp án viết tay trên phiếu trắc nghiệm, đọc tên viết tay; media trong câu hỏi; app cho người học; thư viện cộng đồng đầy đủ (đánh giá, bình luận, gắn thẻ, theo dõi tác giả; v1.0 chỉ có danh sách quiz công khai, tự chơi, nhân bản và báo cáo vi phạm); LMS/SIS, đồng giảng viên; thi lại, lịch mở/hạn nộp tự động, timer bài tự làm, điểm tốc độ; leaderboard giữa câu/dài hạn; thanh toán và chống gian lận thi chính thức. Các mục đã lên kế hoạch cho bản sau ghi ở mục 5.4; công cụ lớp học và phòng thi (mục 7.7) thuộc bản v1.1.
+
+## **5.3 Bên liên quan**
+
+| Bên liên quan | Vai trò và lợi ích |
+| :---: | :---- |
+| **Giáo viên và giảng viên** | Tạo nội dung, điều hành hoạt động, đọc báo cáo để chọn nội dung ôn tập. |
+| **Người học có tài khoản** | Tham gia lớp, làm bài/live theo lớp, lưu tiến độ và xem kết quả của mình. |
+| **Khách tham gia live** | Vào bằng PIN, tên hiển thị và nhân vật tự chọn; trả lời trong buổi học. |
+| **Chủ sản phẩm** | Chốt phạm vi, ưu tiên và nghiệm thu giá trị. |
+| **Nhóm phát triển và kiểm thử** | Thiết kế, triển khai, vận hành thí điểm và thu bằng chứng nghiệm thu. |
+| **Giảng viên hướng dẫn** | Góp ý và đánh giá nếu đề tài dùng trong học phần hoặc đồ án. |
+| **Quản trị viên tổ chức** | Người đại diện trường/đơn vị đăng ký gói Enterprise bằng tài khoản quản trị riêng; mời thành viên, gán vai trò, theo dõi trạng thái lời mời. Không soạn quiz hay dạy bằng tài khoản này (RB-43). |
+
+Khách là hình thức tham gia live, không phải vai trò quản trị. MVP có một cổng quản trị tổ chức tối thiểu: thành viên, lời mời, vai trò. Cổng này chỉ mở cho tài khoản quản trị tổ chức, và tài khoản quản trị chỉ dùng cổng này (RB-43). Vai trò Giảng viên, Người học chỉ có hiệu lực trong tổ chức; tài khoản thường không thuộc tổ chức nào vẫn soạn quiz, tổ chức lớp và làm bài bình thường.
+
+## **5.4 Lộ trình sau v1.0**
+
+Các mục dưới đây chưa có mã BR; đặc tả và gán mã khi đưa vào sprint. Thứ tự có thể đổi theo phản hồi của người dùng sau release.
+
+| Bản | Nội dung | Ghi chú |
+| :---: | :---- | :---- |
+| v1.1 (từ 28/12/2026) | Điền đáp án viết tay trên phiếu, chấm phiếu giảng viên tự in, đọc tên viết tay (mốc M4 của app giảng viên) | Đặc tả khi có bộ ảnh thử đủ lớn (F31) |
+| v1.1 | Hình ảnh trong câu hỏi và lựa chọn | Bỏ "media" khỏi 5.2 khi đặc tả |
+| v1.1 | Hạn nộp tự động cho bài về nhà | Bỏ "hạn nộp tự động" khỏi 5.2 khi đặc tả; máy chủ chặn theo giờ máy chủ (NFR-09) |
+| v1.1 | Trò chơi lớp học trình chiếu: Ô chữ từ khoá, Lật tranh | Đã đặc tả: BR-18, BR-TEA-16, BR-TEA-17, RB-83 đến RB-86 |
+| v1.1 | Phòng thi: sơ đồ phòng, xếp chỗ, mã đề theo chỗ, coi thi, đối chiếu bài nộp | Đã đặc tả: BR-19, BR-TEA-19 đến BR-TEA-21, RB-87 đến RB-92 |
+| v1.1 | Đồng hồ phòng thi, chọn người trả lời, chia nhóm | Đã đặc tả: BR-TEA-22, BR-TEA-23, RB-93, RB-94 |
+| v1.2 | Trò chơi lớp học qua PIN: sinh viên trả lời và đoán từ khoá trên máy, máy chủ chấm và mở ô | BR-TEA-18; đặc tả và gán RB khi đưa vào sprint (dùng lại phòng live, ADR-0003) |
+
+# **6** **Hiện trạng và nghiệp vụ đề xuất**
+
+## **6.1 Hiện trạng**
+
+Nhóm đã có nguồn nghiên cứu và bản demo QForge. Sản phẩm mới đang ở bước xác định yêu cầu; stack, kiến trúc và mức kế thừa code chưa chốt. Chưa có số liệu quan sát người dùng hoặc kết quả thí điểm để dùng làm baseline.
+
+## **6.2 Nghiệp vụ đề xuất**
+
+Giáo viên quản lý quiz trong không gian cá nhân. Khi xuất bản, quiz đủ điều kiện để mở một hoạt động. Mỗi hoạt động giữ nội dung ổn định tại thời điểm mở; giáo viên vẫn có thể chuẩn bị bản sửa cho lần tổ chức tiếp theo mà không làm thay đổi bài đang làm.
+
+Giáo viên tạo lớp, chia sẻ mã để người học đăng nhập tham gia và quản lý roster. Hoạt động lớp chốt danh sách được giao để biết ai chưa làm. Live mở vẫn cho khách; live lớp chỉ nhận tài khoản được giao. Hai chế độ dùng chung nội dung và cách chấm.
+
+## **6.3 Luồng nghiệp vụ tổng quát**
+
+## **Tổ chức và lời mời**
+
+Người đại diện dùng một tài khoản chưa soạn quiz, dạy hay học (thường là email riêng cho việc quản trị) đăng ký tổ chức (gói Enterprise) → tài khoản thành tài khoản quản trị tổ chức → nhập email và vai trò để mời → email đã có tài khoản nhận lời mời (chấp nhận/từ chối); email chưa có tài khoản được tạo tài khoản, kích hoạt rồi chấp nhận/từ chối → thành viên và vai trò xuất hiện trong danh sách tổ chức.
+
+## **Chuẩn bị quiz**
+
+Đăng nhập → tạo quiz → thêm câu hỏi → lưu nháp → kiểm tra hợp lệ → xuất bản → chọn tổ chức trực tiếp hoặc giao bài.
+
+## **Quiz trực tiếp**
+
+Chọn quiz, thời lượng và đối tượng → mở phòng CHỜ → chia sẻ PIN → khách nhập tên và chọn nhân vật hoặc thành viên đăng nhập → bắt đầu/mở câu → đếm ngược/khóa khi hết giờ → giáo viên chuyển câu, hoặc ở chế độ tự động mỗi người chọn xong là sang câu tiếp → kết thúc → leaderboard, kết quả và báo cáo.
+
+## **Bài tự làm**
+
+Chọn quiz, giao một lớp hoặc mở link → người học đăng nhập/kiểm tra quyền → bắt đầu/tiếp tục → lưu và sửa → nộp → chờ công bố → giáo viên đóng/chốt → kết quả và báo cáo, gồm người chưa làm theo danh sách được giao.
+
+Khi mất kết nối, hệ thống phân biệt dữ liệu đã được nhận với thao tác chưa xác nhận. Khi kết nối trở lại, người dùng nhận trạng thái đang có hiệu lực; không tự tạo thêm người tham gia hoặc lượt làm.
+
+# **7** **Danh mục yêu cầu nghiệp vụ**
+
+## **7.1 Yêu cầu nghiệp vụ mức tổng thể**
+
+Cao là yêu cầu cần có để hoàn thành MVP hai chế độ. Trung bình là yêu cầu hỗ trợ có thể làm sau luồng cốt lõi, nhưng phải hoàn thành trước khi pilot nếu được giữ trong phạm vi duyệt.
+
+| Mã | Tên yêu cầu | Mô tả nghiệp vụ | Ưu tiên |
+| :---: | :---- | :---- | :---: |
+| **BR-01** | Tài khoản và quyền | Tài khoản thường không chọn vai trò khi đăng ký; ngoài tổ chức chỉ soạn quiz, xuất bản và mở live bằng PIN; lớp, giao bài và giao diện Người học cần vai trò trong tổ chức (RB-46); tài khoản quản trị tổ chức tách riêng, chỉ dùng cổng quản trị (RB-43). Quản lý truy cập của người dùng có tài khoản và khách live; bảo vệ dữ liệu đúng phạm vi. | Cao |
+| **BR-02** | Nội dung quiz | Cho phép tạo, lưu nháp, kiểm tra, xuất bản và dùng lại quiz cá nhân; mỗi câu thuộc một dạng (RB-02a đến RB-02h). | Cao |
+| **BR-03** | Quiz trực tiếp | Hỗ trợ PIN, sảnh chờ, điều khiển câu hỏi, timer và kết thúc phiên. | Cao |
+| **BR-04** | Bài tự làm | Hỗ trợ giao link, nhận diện tài khoản, lưu tiến độ, nộp và đóng bài. | Cao |
+| **BR-05** | Chấm và công bố | Tính điểm theo quy tắc chung; công bố đúng thời điểm cho từng chế độ. | Cao |
+| **BR-06** | Kết quả và báo cáo | Cung cấp kết quả cá nhân và tổng hợp theo người tham gia, từng câu. | Cao |
+| **BR-07** | Dữ liệu ổn định | Bảo vệ nội dung hoạt động và kết quả trước sửa quiz, gửi lặp hoặc thao tác đồng thời. | Cao |
+| **BR-08** | Khả năng tiếp tục | Khôi phục trạng thái và thời gian còn lại; không tạo lượt trùng hoặc đặt lại timer. | Cao |
+| **BR-09** | Lớp và roster | Tạo/quản lý lớp theo môn học và học kỳ; danh sách lớp do giảng viên nhập từ file (MSSV, họ tên, email), sinh viên kích hoạt tài khoản qua email; lớp chỉ có trong tổ chức (RB-46, RB-21). | Cao |
+| **BR-10** | Giao và theo dõi lớp | Giao hoạt động một lớp, kiểm tra quyền và xác định ai chưa hoàn thành. | Cao |
+| **BR-11** | Leaderboard | Xếp hạng cuối live theo điểm, hỗ trợ đồng hạng và giới hạn hiển thị. | Cao |
+| **BR-12** | Tổ chức và lời mời | Đăng ký tổ chức gói Enterprise bằng tài khoản quản trị riêng; quản trị viên mời thành viên theo email, gán vai trò; xử lý hai trường hợp đã có và chưa có tài khoản. | Cao |
+| **BR-13** | Kiểm tra giấy | Tạo bài kiểm tra trên giấy (trắc nghiệm từ quiz, hoặc tự luận theo rubric) cho một lớp, in đề theo mã đề và phiếu tô, chấm bằng ảnh phiếu, xem lại phiếu chưa chắc chắn, công bố điểm vào bảng điểm lớp (RB-47 đến RB-53). | Cao |
+| **BR-14** | Quyền dữ liệu cá nhân | Người dùng đọc điều khoản sử dụng và chính sách quyền riêng tư, đồng ý trước khi dùng; tự xoá tài khoản và tải dữ liệu của mình (RB-62 đến RB-66). | Cao |
+| **BR-15** | Nội dung công khai an toàn | Người dùng đã đăng nhập báo cáo quiz công khai vi phạm; quiz bị ẩn không còn ở trang chủ và không bật công khai lại được (RB-67, RB-68). | Cao |
+| **BR-16** | App giảng viên | Giảng viên dùng app trên điện thoại để quét phiếu hàng loạt kể cả khi mạng yếu, xem điểm, xử lý phiếu chưa chắc chắn và duyệt điểm tự luận; nhận dạng và chấm chạy ở máy chủ như web (RB-71 đến RB-74). | Cao |
+| **BR-17** | Tự luận chấm có AI gợi ý | Giảng viên soạn bài tự luận có rubric, in phiếu tự luận, chụp bài làm; AI chép chữ viết tay và gợi ý điểm từng tiêu chí; giảng viên sửa, duyệt và công bố vào bảng điểm lớp (RB-75 đến RB-82). | Cao |
+| **BR-18** | Trò chơi lớp học (v1.1) | Giảng viên soạn trò chơi từ câu hỏi và đáp án ngắn (Ô chữ từ khoá, Lật tranh), chiếu lên màn hình lớp và điều khiển lượt chơi theo đội; kết quả trò chơi không vào bảng điểm (RB-83 đến RB-86). | Trung bình |
+| **BR-19** | Hỗ trợ phòng thi (v1.1) | Giảng viên dựng sơ đồ phòng theo cấu trúc thật, xếp sinh viên của lớp vào chỗ, gán mã đề theo chỗ ngồi, điểm danh và ghi vi phạm trong buổi thi, xuất danh sách ký tên và biên bản, đối chiếu người có mặt với phiếu đã quét (RB-87 đến RB-92). | Trung bình |
+
+Yêu cầu chi tiết ở 7.2-7.5 phân bổ trách nhiệm theo người dùng. Không coi một màn hình xuất hiện là đủ nghiệm thu; cần chứng minh quy trình và các tình huống lỗi liên quan.
+
+## **7.2 Yêu cầu nghiệp vụ cho giáo viên**
+
+| Mã | Tên yêu cầu | Mô tả nghiệp vụ | Ưu tiên |
+| :---: | :---- | :---- | :---: |
+| **BR-TEA-01** | Tài khoản | Đăng ký email, xác minh, đăng nhập, đăng xuất, đổi tên hiển thị và khôi phục mật khẩu theo chính sách được duyệt; người thuộc nhiều tổ chức chọn được tổ chức đang làm việc (RB-31). Không chọn vai trò; mọi tài khoản thường đều soạn quiz, xuất bản và mở live bằng PIN; tạo lớp và giao bài cần vai trò Giảng viên trong tổ chức (RB-46); tài khoản quản trị tổ chức không soạn quiz (RB-43). | Cao |
+| **BR-TEA-02** | Thư viện cá nhân | Xem danh sách và mở quiz thuộc sở hữu; thấy trạng thái nháp hoặc đã xuất bản; nhân bản một quiz để dùng lại. | Cao |
+| **BR-TEA-03** | Soạn quiz | Nhập tên, mô tả, câu hỏi; chọn dạng từng câu và nhập lựa chọn, đáp án theo dạng (RB-02a đến RB-02h); thêm, xóa, đổi thứ tự câu; lưu và mở lại bản nháp. | Cao |
+| **BR-TEA-04** | Xuất bản và cập nhật | Chỉ xuất bản quiz hợp lệ; tạo bản sửa từ quiz đã xuất bản và xuất bản lại mà không đổi nội dung các hoạt động đã mở (RB-04). | Cao |
+| **BR-TEA-05** | Tổ chức live | Chọn live mở hoặc lớp, thời lượng, chế độ chuyển câu; live lớp dùng form thông tin của lớp hoặc form riêng của phiên (trường mã định danh, trường tên hiển thị) và sau phiên ghép tay người "Ngoài danh sách" với sinh viên (RB-58); chia sẻ PIN, link hoặc mã QR để người dùng điện thoại quét vào thẳng phòng, quản lý sảnh gồm loại người tham gia khỏi sảnh (RB-41), bắt đầu/chuyển câu/kết thúc. | Cao |
+| **BR-TEA-06** | Theo dõi live | Xem danh sách người tham gia và số người đã trả lời câu hiện tại; ở chế độ tự động xem tiến độ (số câu đã qua) của từng người; đồng bộ đúng tiến trình. | Cao |
+| **BR-TEA-07** | Giao và đóng bài | Giao một lớp hoặc mở link; xem người chưa làm/đang làm/đã nộp; đóng và công bố. Chỉ Giảng viên trong tổ chức (RB-46). | Cao |
+| **BR-TEA-08** | Báo cáo hoạt động | Mở lại báo cáo của mình; xem từng lượt làm và thống kê từng câu sau kết thúc hoặc đóng bài; báo cáo và danh sách hoạt động cho biết chế độ chuyển câu của phiên live. | Cao |
+| **BR-TEA-09** | Quiz công khai | Khi xuất bản, chủ sở hữu bật hoặc tắt Công khai (mặc định riêng tư); thư viện đánh dấu quiz đang công khai; nhân bản quiz công khai của người khác về thư viện của mình thành bản nháp riêng tư (RB-45). | Trung bình |
+| **BR-TEA-10** | Kiểm tra giấy | Chọn quiz và lớp, bố cục phiếu (20, 40 hoặc 60 câu) và 1 đến 4 mã đề có trộn câu, trộn lựa chọn; in đề, phiếu trống hoặc phiếu in sẵn tên cả lớp; chụp hoặc tải ảnh phiếu đã làm; xem lại và sửa phiếu chưa chắc chắn; sửa đáp án và chấm lại; xem kết quả, thống kê từng câu, xuất Excel; công bố điểm (RB-47 đến RB-53). | Cao |
+| **BR-TEA-11** | Môn học | Tạo, sửa, lưu trữ môn học (mã môn, tên môn); trang môn xếp các lớp theo học kỳ, năm học và có kho quiz của môn; tạo lớp mới từ trang môn, sao chép form live của lớp cũ cùng môn; giao bài hoặc mở live từ trang môn (RB-54, RB-55). | Cao |
+| **BR-TEA-12** | Nhập danh sách lớp | Nhập sinh viên từ file .csv hoặc .xlsx (MSSV, họ tên, email, tối đa 500 dòng) có xem trước và báo lỗi từng dòng; thấy trạng thái Đã kích hoạt, Chưa kích hoạt; gửi lại email kích hoạt cho một người hoặc mọi người chưa kích hoạt; xoá sinh viên khỏi lớp giữ lịch sử (RB-23, RB-56, RB-57). | Cao |
+| **BR-TEA-13** | Bảng điểm lớp | Mỗi lớp một bảng điểm: dòng là sinh viên (MSSV, họ tên, trạng thái kích hoạt), cột là hoạt động đã công bố (bài về nhà, live lớp, kiểm tra giấy), cột trung bình; xuất Excel giữ MSSV dạng chữ (RB-60). | Cao |
+| **BR-TEA-14** | Nhập câu hỏi từ file | Nhập câu hỏi từ .json, .csv (UTF-8) hoặc .xlsx vào quiz nháp mới hoặc cuối quiz nháp đang mở; có file mẫu, xem trước và báo lỗi từng dòng; nhập tất cả hoặc không nhập (RB-61). | Cao |
+| **BR-TEA-15** | Tự luận trên giấy | Tạo bài tự luận cho một lớp: các câu, điểm tối đa, đáp án mẫu và rubric (tiêu chí, điểm từng tiêu chí); in phiếu tự luận trống hoặc in sẵn tên cả lớp; chụp bài làm bằng app; xem chữ AI chép cạnh ảnh từng câu, sửa điểm, duyệt từng bài hoặc hàng loạt; công bố điểm và nhận xét (RB-75 đến RB-82). | Cao |
+| **BR-TEA-16** | Trò chơi Ô chữ từ khoá (v1.1) | Soạn từ khoá chính và mỗi chữ cái của từ khoá một hàng (câu hỏi, đáp án chứa chữ cái đó); chiếu bảng ô chữ, chọn hàng, mở đáp án khi lớp trả lời đúng; mở từ khoá khi có đội đoán đúng (RB-83, RB-84, RB-86). | Trung bình |
+| **BR-TEA-17** | Trò chơi Lật tranh (v1.1) | Tải một ảnh, chọn lưới ô che ảnh, mỗi ô một câu hỏi; trả lời đúng thì lật ô đó; đoán đúng từ khoá của bức tranh thì lật toàn bộ (RB-83, RB-85, RB-86). | Trung bình |
+| **BR-TEA-18** | Trò chơi qua PIN (v1.2) | Sinh viên vào trò chơi bằng PIN như live, trả lời và đoán từ khoá trên máy; máy chủ chấm, mở ô và xếp hạng đội. Đặc tả khi đưa vào sprint. | Thấp |
+| **BR-TEA-19** | Sơ đồ phòng thi (v1.1) | Dựng sơ đồ phòng dạng lưới theo cấu trúc từng phòng: ghế, lối đi, ô trống, ghế không dùng, hướng bảng; đặt tên phòng và dùng lại cho nhiều buổi thi (RB-87). | Trung bình |
+| **BR-TEA-20** | Xếp chỗ và mã đề (v1.1) | Tạo buổi thi cho một lớp trên một sơ đồ phòng, có thể gắn bài kiểm tra giấy của lớp; xếp sinh viên ngẫu nhiên, theo MSSV hoặc theo tên, có giãn cách; kéo thả đổi chỗ; gán mã đề để người ngồi kề không trùng đề; in sơ đồ và danh sách theo chỗ (RB-88 đến RB-90). | Trung bình |
+| **BR-TEA-21** | Coi thi và đối chiếu (v1.1) | Trong buổi thi đánh dấu có mặt, vắng, đổi chỗ; ghi vi phạm; kết thúc buổi để chốt; xuất danh sách ký tên và biên bản phòng thi; đối chiếu người có mặt với phiếu kiểm tra giấy đã quét (RB-91, RB-92). | Trung bình |
+| **BR-TEA-22** | Đồng hồ phòng thi (v1.1) | Chiếu tên bài, phòng, giờ bắt đầu, thời lượng, giờ hiện tại và thời gian còn lại; nhắc ở các mốc; cộng thêm giờ (RB-93). | Thấp |
+| **BR-TEA-23** | Chọn người và chia nhóm (v1.1) | Chọn ngẫu nhiên một sinh viên của lớp để trả lời, không lặp người đến khi hết lượt; chia lớp thành nhóm ngẫu nhiên đều số người; dùng nhóm làm đội trong trò chơi (RB-94). | Thấp |
+
+Giáo viên không được xem hoặc thao tác quiz, bài làm và báo cáo của giáo viên khác chỉ bằng cách thay đường dẫn hoặc mã hoạt động. Bài tự làm chưa đóng chỉ cần hiển thị tiến độ bắt đầu và nộp.
+
+## **7.3 Yêu cầu nghiệp vụ cho người học có tài khoản**
+
+| Mã | Tên yêu cầu | Mô tả nghiệp vụ | Ưu tiên |
+| :---: | :---- | :---- | :---: |
+| **BR-LRN-01** | Tài khoản người học | Đăng ký, xác minh, đăng nhập, đăng xuất và khôi phục mật khẩu. | Cao |
+| **BR-LRN-02** | Vào bài được giao | Mở link/hoạt động lớp; đăng nhập và kiểm tra danh sách được giao; quay lại đúng bài hoặc đúng lớp sau đăng nhập, kể cả khi vào bằng link hoặc mã QR; mã lớp từ QR được điền sẵn. | Cao |
+| **BR-LRN-03** | Bắt đầu hoặc tiếp tục | Bài đang mở cho phép bắt đầu; mở lại cùng bài và tài khoản tiếp tục đúng lượt, kể cả thiết bị khác. | Cao |
+| **BR-LRN-04** | Làm bài và lưu tiến độ | Chọn câu theo thứ tự tùy ý; sửa trước nộp; thấy trạng thái lưu và khôi phục đáp án đã được nhận. | Cao |
+| **BR-LRN-05** | Nộp bài | Xác nhận nộp, thấy cảnh báo câu trống; nộp xong bị khóa sửa, không tạo lượt mới khi gửi lặp. | Cao |
+| **BR-LRN-06** | Theo dõi trạng thái | Phân biệt đang làm, đã nộp chờ công bố và đã chốt; khi giáo viên đóng bài thì không tiếp tục trả lời. | Cao |
+| **BR-LRN-07** | Lịch sử và kết quả | Xem các bài tự làm đã tham gia và kết quả cá nhân sau công bố; không truy cập lượt làm người khác. | Cao |
+| **BR-LRN-08** | Vào live lớp | Sinh viên vào live lớp bằng PIN hoặc mã QR, không cần tài khoản: điền form thông tin của phiên (đang đăng nhập thì điền sẵn từ hồ sơ); kết quả gắn vào sinh viên khi mã định danh khớp MSSV trong danh sách lớp (RB-22, RB-58). | Cao |
+| **BR-LRN-09** | Điểm của tôi | Xem điểm đã công bố của mình ở mọi lớp, theo từng hoạt động; không xem được điểm người khác (RB-60). | Cao |
+
+Tài khoản dùng cho lớp, bài tự làm và live lớp; lịch sử các hoạt động này gắn đúng người. Live mở vẫn cho khách; không gán lịch sử khách vào tài khoản hoặc roster dựa trên tên.
+
+Một tài khoản mở cùng bài trên nhiều tab hoặc thiết bị vẫn chỉ có một lượt làm. Thay đổi xung đột phải được thông báo và đồng bộ lại; hệ thống không âm thầm ghi đè dữ liệu mới hơn.
+
+## **7.4 Yêu cầu nghiệp vụ cho khách tham gia live**
+
+| Mã | Tên yêu cầu | Mô tả nghiệp vụ | Ưu tiên |
+| :---: | :---- | :---- | :---: |
+| **BR-GST-01** | Vào bằng PIN | Nhập PIN hợp lệ và tên hiển thị hợp lệ (RB-40) để vào sảnh, không cần đăng ký tài khoản. | Cao |
+| **BR-GST-02** | Trả lời trực tiếp | Nhận câu đang mở và thời gian còn lại; gửi một lựa chọn trước hạn, biết đã được nhận hay chưa. | Cao |
+| **BR-GST-03** | Kết nối trở lại | Refresh hoặc nối lại trong cùng phiên trình duyệt khôi phục đúng danh tính khi thông tin truy cập còn hợp lệ. | Cao |
+| **BR-GST-04** | Xem kết quả cá nhân | Sau live, xem leaderboard, hạng mình và kết quả cá nhân; không có điểm/thứ hạng khi phiên còn chạy. | Cao |
+| **BR-GST-05** | Chọn nhân vật | Khi vào sảnh, người tham gia chọn con vật, màu và phụ kiện hoặc bấm ngẫu nhiên; xem trước ngay; không chọn thì hệ thống gán một nhân vật ngẫu nhiên. Sửa được trong lúc phòng còn ở trạng thái CHỜ. | Trung bình |
+| **BR-GST-06** | Tự chơi quiz công khai | Trang chủ và trang Khám phá liệt kê quiz công khai (tên, tác giả, số câu, lượt chơi), tìm theo tên hoặc tác giả; ai cũng tự chơi được, kể cả khách; đáp án đúng hiện sau mỗi câu, cuối bài có số câu đúng, điểm và tỷ lệ đúng; kết quả không lưu (RB-45). | Trung bình |
+
+## **Phạm vi truy cập tối thiểu**
+
+| Chủ thể | Được phép | Không được cấp mặc định |
+| :---: | :---- | :---- |
+| **Giáo viên** | Lớp, quiz và hoạt động của mình; báo cáo nhóm mình. | Lớp/bài làm/báo cáo giáo viên khác. |
+| **Người học** | Lớp mình, hoạt động được giao, lượt và kết quả cá nhân. | Roster đầy đủ, lượt người khác; đáp án trước công bố. |
+| **Khách live** | Câu/timer live mở; leaderboard cuối phiên và kết quả cá nhân. | Live lớp, báo cáo nhóm; khôi phục bằng tên. |
+
+PIN và link dùng để tìm hoạt động, không thay thế quyền đọc dữ liệu cá nhân. Tên hiển thị có thể trùng; hệ thống phải phân biệt được những người tham gia đó. Người vận hành chỉ được tiếp cận dữ liệu hỗ trợ theo chính sách được chốt trước pilot.
+
+## **7.5 Yêu cầu về lớp timer và leaderboard**
+
+| Mã | Tên yêu cầu | Mô tả nghiệp vụ | Ưu tiên |
+| :---: | :---- | :---- | :---: |
+| **BR-CLS-01** | Quản lý lớp | Giáo viên tạo/sửa tên, mô tả và lưu trữ lớp của mình. | Cao |
+| **BR-CLS-02** | Thành viên | Người học đăng nhập vào bằng mã hoặc quét mã QR do giáo viên hiển thị; giáo viên xem roster, đổi mã và loại thành viên. | Cao |
+| **BR-CLS-03** | Giao hoạt động | Giao một lớp; chốt danh sách được giao. Người ngoài không vào được chỉ bằng link/PIN. | Cao |
+| **BR-CLS-04** | Theo dõi hoàn thành | Xem ai chưa bắt đầu/chưa tham gia, đang làm, đã nộp hoặc bị chốt. | Cao |
+| **BR-CLS-05** | Truy cập của người học | Xem lớp mình và hoạt động được giao, kết quả cá nhân sau công bố; không xem roster đầy đủ. | Cao |
+| **BR-LIV-01** | Timer câu hỏi | Cấu hình thời lượng trước mở live; đồng bộ đếm ngược; hết giờ khóa nhận; sau đó giáo viên chuyển câu hoặc hệ thống tự sang câu tiếp tùy chế độ (BR-LIV-03). | Cao |
+| **BR-LIV-02** | Xếp hạng cuối live | Sau kết thúc hiển thị điểm giảm dần, đồng hạng, top 10 và hạng bản thân kèm nhân vật; không hiện email. | Cao |
+| **BR-LIV-03** | Chế độ chuyển câu | Giáo viên chọn trước khi mở phòng: giáo viên chuyển câu (mặc định) hoặc tự động theo người tham gia. Ở chế độ tự động, người tham gia chọn xong thì sang câu tiếp ngay; giáo viên theo dõi tiến độ từng người và có thể kết thúc phiên. | Cao |
+
+Danh sách được giao chốt tại lúc mở hoạt động. Đổi thành viên sau đó chỉ tác động hoạt động mới; không sửa quyền hoặc kết quả cũ. Lưu trữ lớp chặn người/hoạt động mới, vẫn giữ lịch sử và hoạt động đang mở.
+
+Đề xuất timer chỉ áp dụng live và leaderboard chỉ ở cuối live; không thêm điểm tốc độ, timer bài tự làm hoặc xếp hạng dài hạn. Các giới hạn này được review ở Q06-Q08.
+
+## **7.6 Yêu cầu nghiệp vụ cho quản trị viên tổ chức**
+
+| Mã | Tên yêu cầu | Mô tả nghiệp vụ | Ưu tiên |
+| :---: | :---- | :---- | :---: |
+| **BR-ORG-01** | Đăng ký tổ chức | Người đại diện đăng ký tổ chức gói Enterprise (tên tổ chức, tên miền email tuỳ chọn) bằng một tài khoản chưa dùng để soạn quiz, dạy hay học; tài khoản đó thành tài khoản quản trị tổ chức và là quản trị viên đầu tiên (RB-44). | Cao |
+| **BR-ORG-02** | Mời thành viên | Nhập một hoặc nhiều email, chọn vai trò trong tổ chức (Quản trị, Giảng viên, Người học); hệ thống cho biết email nào đã có tài khoản trước khi gửi, và chặn email không hợp vai trò theo RB-44. | Cao |
+| **BR-ORG-03** | Theo dõi lời mời | Xem trạng thái từng thành viên: đã tham gia, chờ chấp nhận, chưa kích hoạt, đã từ chối; gửi lại hoặc mời lại; đổi vai trò giữa Giảng viên và Người học; loại khỏi tổ chức. | Cao |
+| **BR-ORG-04** | Phía người được mời | Email đã có tài khoản: nhận email mời và thông báo trong ứng dụng, chấp nhận hoặc từ chối. Email chưa có tài khoản: tài khoản được tạo, người nhận kích hoạt bằng liên kết rồi chấp nhận hoặc từ chối. | Cao |
+
+Tài khoản thường không thuộc tổ chức nào vẫn soạn quiz, xuất bản (kể cả công khai) và tổ chức live bằng PIN. Lớp, giao bài và giao diện Người học chỉ có trong tổ chức: vai trò Giảng viên mở lớp và giao bài, vai trò Người học mở việc vào lớp bằng mã, làm bài được giao và live lớp (RB-46). Vai trò không hạn chế việc soạn quiz của tài khoản thường. Vai trò Quản trị thì khác: nó thuộc về tài khoản quản trị tổ chức, tài khoản chỉ dùng cổng quản trị (RB-43, RB-44).
+
+## **7.7 Công cụ lớp học và phòng thi (v1.1)**
+
+Nhóm này dành cho giảng viên trong tổ chức, dùng trên lớp và trong phòng thi; không thay đổi cách chấm điểm, bảng điểm hay quyền của các nhóm khác. Trò chơi lớp học không có điểm trong bảng điểm lớp. Sơ đồ phòng và buổi thi là công cụ tổ chức thi của giảng viên, không thay hệ thống quản lý thi của trường.
+
+| Nhóm | Yêu cầu | Quy tắc |
+| :---: | :---- | :---- |
+| Trò chơi lớp học | BR-18, BR-TEA-16, BR-TEA-17, BR-TEA-18 | RB-83 đến RB-86 |
+| Phòng thi | BR-19, BR-TEA-19, BR-TEA-20, BR-TEA-21 | RB-87 đến RB-92 |
+| Công cụ trên lớp | BR-TEA-22, BR-TEA-23 | RB-93, RB-94 |
+
+# **8** **Quy tắc nghiệp vụ**
+
+| Mã | Nội dung |
+| :---: | :---- |
+| **RB-01** | Quiz nháp được phép chưa đầy đủ; muốn xuất bản phải có tên và từ 1 đến 100 câu. |
+| **RB-02** | Mỗi câu có nội dung không trống (tối đa 500 ký tự) và thuộc một dạng; lựa chọn, mục và đáp án theo dạng ở RB-02a đến RB-02h. Câu tạo trước v0.7 là trắc nghiệm một đáp án. |
+| **RB-02a** | Trắc nghiệm một đáp án: đúng 4 lựa chọn không trống, đúng 1 đáp án đúng. |
+| **RB-02b** | Nhiều đáp án: đúng 4 lựa chọn không trống, ít nhất 1 đáp án đúng. Đúng khi chọn đủ các đáp án đúng và không chọn thừa; không có điểm từng phần. |
+| **RB-02c** | Đúng/Sai: hai lựa chọn cố định Đúng, Sai; một đáp án đúng. |
+| **RB-02d** | Điền đáp án: 1 đến 10 đáp án chấp nhận, mỗi đáp án tối đa 100 ký tự. Đúng khi khớp một đáp án chấp nhận. Giảng viên chọn có phân biệt chữ hoa hay không (mặc định không), có bỏ dấu tiếng Việt khi so hay không (mặc định không), có bỏ mọi khoảng trắng hay không (mặc định chỉ gộp khoảng trắng liền nhau và bỏ ở hai đầu); đáp án số so theo giá trị, chấp nhận dấu phẩy hoặc dấu chấm thập phân. |
+| **RB-02e** | Sắp xếp thứ tự: 3 đến 6 mục không trống, giảng viên nhập theo thứ tự đúng; người làm thấy các mục đã trộn. Đúng khi đúng toàn bộ thứ tự. |
+| **RB-02f** | Ghép cặp: 3 đến 6 cặp, hai vế không trống; người làm thấy vế phải đã trộn. Đúng khi mọi cặp đều đúng. |
+| **RB-02g** | Khảo sát: 2 đến 6 lựa chọn không trống, không có đáp án đúng. |
+| **RB-02h** | Trả lời mở: người làm nhập chữ, tối đa 500 ký tự mặc định (giảng viên đặt đến 2000); không có đáp án đúng. |
+| **RB-03** | Chỉ quiz đã xuất bản hợp lệ mới mở được phiên live hoặc bài được giao. |
+| **RB-04** | Mỗi hoạt động giữ nguyên bộ nội dung tại thời điểm mở; sửa quiz không đổi bài đang làm hoặc báo cáo cũ. |
+| **RB-05** | Phiên live có vòng đời CHỜ → ĐANG CHẠY → KẾT THÚC; không quay ngược hoặc mở lại trong MVP. |
+| **RB-06** | PIN gồm 6 chữ số, không trùng giữa các phòng đang mở; phòng kết thúc không nhận người mới. |
+| **RB-07** | Chỉ nhận khách mới khi live còn CHỜ. Người đã vào được nối lại khi phiên chạy nếu quyền truy cập còn hợp lệ. |
+| **RB-08** | Giáo viên chỉ bắt đầu live khi có ít nhất một người tham gia. Ở chế độ giáo viên chuyển câu, giáo viên điều khiển chuyển câu và hệ thống không tự chuyển; ở chế độ tự động theo RB-38. Cả hai chế độ không tính điểm tốc độ. |
+| **RB-09** | Mỗi người chỉ có một lượt/phiên: live lớp theo tài khoản, live mở theo danh tính khách. Chỉ nhận câu đang mở, trước hạn; không đổi lựa chọn đã nhận. |
+| **RB-10** | Gửi lặp cùng câu và lựa chọn không tạo thêm đáp án hoặc điểm, kể cả khi phiên vừa chuyển câu hoặc kết thúc. |
+
+Các quy tắc ở mục 8 là baseline chi tiết. Các mặc định ở mục 11.2 đã chốt ngày 10/11/2026: giữ nguyên baseline.
+
+## **8 Quy tắc nghiệp vụ tiếp theo**
+
+| Mã | Nội dung |
+| :---: | :---- |
+| **RB-11** | Bài tự làm bắt buộc tài khoản; mỗi tài khoản có một lượt trong mỗi bài được giao. Giao lại cùng quiz tạo hoạt động độc lập. |
+| **RB-12** | Bài được giao có vòng đời MỞ → ĐÓNG. Giáo viên mở và đóng thủ công; chưa có lịch hoặc hạn tự động. |
+| **RB-13** | Trước nộp khi bài còn mở, người học được sửa lựa chọn và tiếp tục dữ liệu đã lưu trên thiết bị khác. |
+| **RB-14** | Nộp bài phải xác nhận; nộp xong không sửa hoặc làm lại. Nộp lặp chỉ trả về cùng trạng thái, không tạo lượt thứ hai. |
+| **RB-15** | Đóng bài chốt lượt đã bắt đầu theo đáp án đã lưu; phân biệt tự nộp với bị chốt khi đóng. Người chưa bắt đầu không bị tạo lượt điểm 0\. |
+| **RB-16** | Kết quả được công bố khi live kết thúc hoặc bài tự làm đóng. Không tiết lộ đáp án đúng hay tín hiệu suy ra đúng/sai cho người học trước đó. |
+| **RB-17** | Mỗi câu đúng được 100 điểm; sai hoặc chưa trả lời được 0\. Độ chính xác bằng số đúng chia tổng số câu, nhân 100 và làm tròn hai chữ số thập phân. |
+| **RB-17a** | Khảo sát và trả lời mở không chấm: không tính vào tổng điểm, số câu, số đúng/sai/chưa trả lời và độ chính xác; báo cáo vẫn hiện tỷ lệ chọn từng lựa chọn (khảo sát) và danh sách câu trả lời (trả lời mở). Thứ tự trộn của sắp xếp và ghép cặp chốt một lần khi mở hoạt động; mọi người cùng hoạt động thấy cùng thứ tự. |
+| **RB-18** | Kết thúc live sớm vẫn dùng tổng số câu của quiz để tính độ chính xác. Sai và chưa trả lời là hai số liệu tách riêng. |
+| **RB-19** | Quyền gắn chủ sở hữu, lượt làm hoặc danh sách được giao; ID, PIN, link, mã lớp hay tên không cấp quyền dữ liệu người khác. |
+| **RB-20** | Khi lưu, nộp hoặc chuyển câu trùng lúc đóng/kết thúc, hệ thống xác định một thứ tự hiệu lực; không nhận đáp án mới sau thời điểm đã đóng. |
+
+Ví dụ: quiz 5 câu, đúng 3, sai 1 và chưa trả lời 1 cho kết quả 300 điểm, độ chính xác 60%. Với báo cáo từng câu, mẫu số là tổng lượt đã được chốt trong hoạt động; không có lượt thì hiển thị chưa có dữ liệu.
+
+## **8 Quy tắc lớp timer và leaderboard**
+
+| Mã | Nội dung |
+| :---: | :---- |
+| **RB-21** | Mỗi lớp do một giáo viên sở hữu; thành viên là tài khoản có vai trò Người học trong tổ chức (RB-46), do giảng viên nhập từ file (RB-56). Nhập lặp hay vào mã lớp lặp không tạo thành viên trùng; mã đổi hoặc lớp lưu trữ không nhận người mới. [Cần chốt] giữ mã lớp và QR cho sinh viên tự vào hay lớp chỉ nhận sinh viên do giảng viên nhập (mặc định: giữ). |
+| **RB-22** | Hoạt động lớp gắn với một lớp, chốt danh sách được giao khi mở. Bài về nhà: người ngoài danh sách không vào được bằng link. Live lớp: ai có PIN hoặc QR cũng vào được bằng form thông tin; chỉ người khớp danh sách lớp được gắn kết quả (RB-58). |
+| **RB-23** | Thêm/xóa thành viên sau giao chỉ ảnh hưởng hoạt động mới. Quyền, roster và kết quả hoạt động cũ giữ nguyên; chưa chỉnh danh sách được giao. |
+| **RB-24** | Lưu trữ lớp chặn thành viên/hoạt động mới; hoạt động đã mở tiếp tục và lịch sử được giữ. Không gán người tham gia vào danh sách lớp theo tên: chỉ theo MSSV (mã định danh của form) hoặc giảng viên ghép tay (RB-58). |
+| **RB-25** | Live chọn trước mở một thời lượng chung cho mọi câu (ở chế độ tự động, đếm riêng cho từng người, xem RB-38), đề xuất 30 giây trong khoảng 10-300 giây. Mỗi câu đếm từ lúc máy chủ mở. |
+| **RB-26** | Tại hoặc sau mốc hết giờ, chặn câu trả lời mới; ở chế độ giáo viên chuyển câu thì hết giờ không tự chuyển câu. Nối lại/refresh không đặt lại timer; chưa pause/gia hạn. |
+| **RB-27** | Retry đáp án đã nhận trước hạn vẫn hợp lệ và không cộng điểm lặp. Giáo viên chuyển sớm/kết thúc sau xác nhận sẽ khóa nhận; không tính điểm tốc độ. |
+| **RB-28** | Leaderboard chỉ công bố sau live kết thúc: điểm giảm dần, đồng hạng 1,1,3. Không dùng thời gian trả lời phá hòa. |
+| **RB-29** | Người tham gia thấy tối đa 10 người và hạng mình; giáo viên thấy toàn bộ. Không hiện email, không cấp quyền người ngoài phiên; phân biệt tên trùng; mỗi dòng hiện kèm nhân vật (RB-35). |
+| **RB-30** | Lớp phân biệt chưa bắt đầu/chưa tham gia, đang làm, đã nộp, bị chốt. Hoàn tất \= lượt chốt/danh sách được giao; tỷ lệ đúng câu dùng lượt chốt. Không tạo điểm 0 cho người chưa bắt đầu. |
+| **RB-31** | Một tài khoản có thể thuộc nhiều tổ chức, mỗi tổ chức một vai trò. Vai trò do quản trị viên gán khi mời và đổi được sau trong phạm vi RB-44; không có vai trò toàn hệ thống. |
+| **RB-32** | Lời mời gắn với email, có hạn (đề xuất 7 ngày). Email đã có tài khoản thì không tạo tài khoản mới; email chưa có thì tạo tài khoản ở trạng thái chưa kích hoạt. Hết hạn thì quản trị viên gửi lại. |
+| **RB-33** | Người được mời có quyền từ chối; từ chối hoặc hết hạn không thay đổi tài khoản của họ. Tài khoản chưa kích hoạt mà lời mời hết hạn thì không đăng nhập được cho đến khi được mời lại. |
+| **RB-34** | Loại thành viên khỏi tổ chức không xoá quiz, lớp hay kết quả do người đó tạo; chỉ gỡ vai trò trong tổ chức. |
+| **RB-35** | Nhân vật gồm ba thuộc tính chọn từ danh mục cố định của hệ thống (đề xuất 5 con vật, 6 màu, 6 phụ kiện); không tải ảnh hoặc nhập nội dung tự do. Mỗi lựa chọn có tên chữ, không chỉ phân biệt bằng màu hay hình. Người tham gia không chọn thì được gán ngẫu nhiên. |
+| **RB-36** | Nhân vật chỉ để nhận ra nhau trong một phiên live; không là định danh, không cấp quyền, không thay thế việc phân biệt tên trùng. Chỉ sửa được khi phòng ở trạng thái CHỜ; sau khi bắt đầu thì giữ nguyên đến hết phiên. Nhân vật không lưu vào hồ sơ tài khoản trong MVP. |
+| **RB-37** | Chế độ chuyển câu được chọn khi tạo phiên và không đổi sau khi phòng bắt đầu. Mặc định là giáo viên chuyển câu (Q01). |
+| **RB-38** | Chế độ tự động: mỗi người có tiến độ riêng. Khi máy chủ nhận lựa chọn đầu tiên cho câu hiện tại, người đó sang câu tiếp ngay và không sửa lại được. Thời gian mỗi câu đếm riêng từ lúc máy chủ giao câu cho người đó; hết giờ mà chưa chọn thì câu tính là chưa trả lời và tự sang câu tiếp. Trả lời cho câu đã qua bị chặn. Refresh hoặc nối lại khôi phục đúng câu hiện tại và thời gian còn lại, không đặt lại timer. |
+| **RB-39** | Chế độ tự động vẫn theo RB-16: không báo đúng/sai hay điểm cho người tham gia khi phiên còn chạy. Giáo viên chỉ thấy tiến độ (số câu đã qua của từng người), không điều khiển câu. Phiên kết thúc khi mọi người tham gia làm hết câu hoặc khi giáo viên bấm kết thúc; câu chưa làm tính là chưa trả lời (RB-18). Bảng xếp hạng theo RB-28 và RB-29. |
+| **RB-40** | Tên hiển thị của người tham gia live gồm 1 đến 16 ký tự, không chỉ toàn khoảng trắng. Tên trùng trong cùng phòng được đánh số (ví dụ "Minh Anh", "Minh Anh (2)") nhưng vẫn là hai người riêng. Hệ thống không lọc từ ngữ tự động trong MVP; giáo viên xử lý bằng RB-41 (Q13). |
+| **RB-41** | Khi phòng ở trạng thái CHỜ, giáo viên được loại một người tham gia khỏi phòng (ví dụ tên không phù hợp); người đó thấy thông báo và có thể vào lại bằng tên khác. Sau khi phòng bắt đầu không loại người tham gia, chỉ kết thúc phiên; kết quả đã có giữ nguyên. |
+| **RB-42** | Giáo viên có công tắc ẩn hoặc hiện nhân vật trên màn chiếu (sảnh chờ và bảng xếp hạng của giáo viên); mặc định hiện. Công tắc không ảnh hưởng màn hình điện thoại của người tham gia và không đổi dữ liệu nhân vật. |
+| **RB-43** | Quản trị tổ chức dùng tài khoản riêng. Tài khoản quản trị tổ chức chỉ dùng cổng quản trị (thành viên, lời mời, vai trò) và trang tài khoản của mình; không soạn quiz, không tổ chức live hay giao bài, không tạo hay tham gia lớp, không làm bài. Tài khoản thường không vào được cổng quản trị. Máy chủ chặn theo loại tài khoản; truy cập sai loại nhận trang không có quyền, không redirect im lặng. |
+| **RB-44** | Tài khoản đã soạn quiz, tạo hay tham gia lớp, có lượt làm hoặc có vai trò Giảng viên/Người học ở bất kỳ tổ chức nào thì không đăng ký tổ chức và không nhận lời mời vai trò Quản trị; người đó dùng email khác. Tài khoản quản trị không nhận lời mời vai trò Giảng viên/Người học. Không đổi vai trò giữa Quản trị và Giảng viên/Người học; muốn đổi thì loại khỏi tổ chức rồi mời tài khoản phù hợp. Tổ chức luôn còn ít nhất một quản trị viên đã tham gia. |
+| **RB-45** | Chỉ quiz đã xuất bản mới công khai được; chỉ chủ sở hữu bật hoặc tắt, tắt thì quiz biến khỏi trang chủ ngay. Quiz công khai chỉ hiện tên hiển thị của tác giả, không hiện email. Tự chơi không phải hoạt động: không tạo lượt làm, không vào báo cáo hay bảng xếp hạng, không ảnh hưởng hoạt động đang mở; chỉ tăng số lượt chơi. Đáp án đúng chỉ hiện trong tự chơi, không lộ ở live hay bài được giao dùng cùng quiz (RB-16 giữ nguyên). Nhân bản tạo bản nháp riêng tư thuộc người nhân bản, không liên kết với bản gốc. |
+| **RB-46** | Vai trò chỉ có hiệu lực trong tổ chức. Tài khoản thường ngoài tổ chức có không gian soạn quiz, xuất bản và mở live bằng PIN, không có lớp, giao bài hay giao diện Người học. Tạo lớp và giao bài cần vai trò Giảng viên ở một tổ chức; vào lớp bằng mã và làm bài được giao cần vai trò Người học; live lớp không cần tài khoản (RB-58). Giảng viên thêm người học vào tổ chức khi nhập danh sách lớp (RB-56), không cần quản trị viên mời. Truy cập thiếu vai trò nhận trang không có quyền kèm lời giải thích. |
+| **RB-47** | Bài kiểm tra giấy chỉ in được câu trắc nghiệm một đáp án, nhiều đáp án và Đúng/Sai; câu dạng khác của quiz bị loại và liệt kê cho giảng viên thấy. Quiz phải đã xuất bản; bài chụp nội dung lúc tạo như RB-04. Số câu không vượt sức chứa bố cục phiếu (20, 40 hoặc 60). |
+| **RB-48** | Bài kiểm tra giấy có vòng đời NHÁP → ĐANG NHẬN PHIẾU → ĐÃ CÔNG BỐ. Khi còn nháp được đổi bố cục, số mã đề (1 đến 4) và cách trộn; chốt đề rồi không đổi mã đề nữa vì phiếu đã in theo mã đề. Mỗi mã đề có thứ tự câu và thứ tự lựa chọn riêng; Đúng/Sai không trộn lựa chọn. Chỉ chủ bài, là Giảng viên trong tổ chức của lớp, xem và thao tác (RB-19, RB-46). |
+| **RB-49** | Phiếu gắn với sinh viên khi MSSV đọc được (8 chữ số) khớp MSSV của sinh viên đang trong danh sách lớp; không khớp hoặc hai phiếu cùng MSSV thì chờ giảng viên xử lý. |
+| **RB-50** | Phiếu phải chờ giảng viên xem lại khi: không đọc được MSSV hoặc mã đề, MSSV ngoài danh sách hoặc trùng, có ô tô mờ, câu một đáp án hoặc Đúng/Sai tô từ hai ô, hoặc phiếu thuộc bài khác. Câu tô nhiều ô ở dạng một đáp án tính sai; ô trống tính chưa trả lời. Giảng viên sửa MSSV, mã đề, ô tô rồi xác nhận hoặc loại phiếu. |
+| **RB-51** | Chấm phiếu theo đáp án của mã đề đọc được, cùng cách chấm RB-17 (số đúng, sai, chưa trả lời, điểm 100 mỗi câu đúng, độ chính xác) và thêm điểm thang 10 làm tròn hai chữ số. Chỉ phiếu đã xác nhận được tính vào kết quả và đưa vào bảng điểm lớp khi công bố; còn phiếu chờ xem lại thì chưa công bố được. Bảng điểm lớp dùng thang 10 (đã chốt ở v0.9). |
+| **RB-52** | Giảng viên sửa đáp án đúng của một câu khi bài đang nhận phiếu thì mọi phiếu được chấm lại ngay. Sau khi công bố không sửa đáp án hay phiếu. |
+| **RB-53** | Ảnh phiếu có MSSV và chữ viết của sinh viên: lưu ở kho riêng tư, chỉ chủ bài xem qua đường dẫn có hạn, không công khai. Không gửi ra bên ngoài, trừ vùng câu trả lời của phiếu tự luận gửi tới nhà cung cấp AI theo RB-80. Xoá ảnh 30 ngày sau khi công bố, giữ kết quả chấm (đã chốt ở v0.9). |
+| **RB-54** | Môn học do một giảng viên sở hữu trong một tổ chức; mã môn không trùng giữa các môn của cùng giảng viên. Lưu trữ môn không xoá lớp hay quiz. Lớp chưa chọn môn hiện ở nhóm "Chưa phân loại". |
+| **RB-55** | Lớp thuộc tối đa một môn, có học kỳ (HK1, HK2, HK3 là học kỳ hè) và năm học (ví dụ 2026-2027). Một quiz gắn được vào nhiều môn; kho quiz của môn chỉ gồm quiz của chính giảng viên. |
+| **RB-56** | Nhập danh sách lớp: mỗi dòng có MSSV (8 chữ số), họ tên, email; MSSV duy nhất trong tổ chức, cùng MSSV khác email thì báo lỗi. Email chưa có tài khoản: tạo tài khoản chờ kích hoạt, thêm vào tổ chức với vai trò Người học, thêm vào lớp và gửi email kích hoạt. Email đã có tài khoản: thêm vào lớp và gửi thông báo. Một sinh viên ở nhiều lớp, nhiều giảng viên vẫn chỉ một tài khoản và chỉ kích hoạt một lần. |
+| **RB-57** | Tài khoản do giảng viên nhập chỉ kích hoạt bằng link một lần gửi tới đúng email, hạn 7 ngày (RB-32); không kích hoạt bằng MSSV, mã nhập tay hay do giảng viên làm hộ. Link hết hạn hoặc đã dùng thì được gửi lại; gửi lại tối đa 5 lần mỗi giờ cho một người. |
+| **RB-58** | Người tham gia live lớp được gắn vào sinh viên khi mã định danh của form khớp MSSV của sinh viên đang trong danh sách lớp; không khớp thì vẫn chơi và đánh dấu "Ngoài danh sách". Một MSSV chỉ vào một lần mỗi phiên; vào lần hai từ thiết bị khác bị chặn cho tới khi giảng viên cho vào lại. Sau phiên, giảng viên ghép tay người "Ngoài danh sách" với một sinh viên chưa có kết quả trong phiên, hoặc bỏ qua. |
+| **RB-59** | Giao bài về nhà cho lớp chốt cả sinh viên chưa kích hoạt; họ làm được khi đã kích hoạt và bài còn mở. Bài đóng trước khi họ kích hoạt thì không có lượt, không có điểm 0 (RB-15). |
+| **RB-60** | Bảng điểm lớp gom hoạt động đã công bố của lớp: bài về nhà đã đóng, live lớp đã kết thúc (chỉ người đã gắn), kiểm tra giấy đã công bố. Ô của hoạt động sinh viên không tham gia để trống, không tính 0; trung bình theo thang 10 của các ô có điểm (RB-51). Sinh viên chỉ xem dòng của mình. |
+| **RB-61** | Nhập câu hỏi từ file: tối đa 2 MB và 200 câu mỗi lần; cột tối thiểu là dạng câu, nội dung, các lựa chọn, đáp án đúng; đọc và kiểm tra ở máy chủ; file có dòng lỗi thì không nhập câu nào. |
+| **RB-62** | Điều khoản sử dụng và chính sách quyền riêng tư có phiên bản. Người dùng có tài khoản phải đồng ý phiên bản hiện hành trước khi dùng các chức năng sau đăng nhập: sau khi đăng ký, sau khi kích hoạt tài khoản do giảng viên nhập, và khi điều khoản đổi phiên bản. Hệ thống lưu phiên bản và thời điểm đồng ý. Khách live thấy liên kết chính sách ở màn vào phòng; không thu thêm dữ liệu ngoài form thông tin (DR-04). |
+| **RB-63** | Chỉ chính người dùng xoá được tài khoản của mình, xác nhận bằng cách nhập lại đúng email; không ai xoá hộ, không hoàn tác. Sau khi xoá không đăng nhập được; email dùng lại được để đăng ký tài khoản mới (không nhận lại dữ liệu cũ). |
+| **RB-64** | Khi xoá tài khoản: xoá họ tên, email và thông tin đăng nhập; kết quả đã nộp, điểm trong bảng điểm và phiếu kiểm tra giấy giữ lại dưới tên "Tài khoản đã xoá" để báo cáo và bảng điểm của giảng viên không đổi. Quiz của người dùng bị gỡ khỏi danh sách công khai; hoạt động đã mở giữ nguyên bản chụp (RB-04). [Cần chốt] MSSV trong danh sách lớp do giảng viên nhập là dữ liệu của tổ chức: mặc định giữ lại để đối chiếu điểm. |
+| **RB-65** | Chặn xoá tài khoản và báo rõ lý do khi: là tài khoản quản trị tổ chức mà tổ chức còn thành viên khác; đang chủ trì phiên live chưa kết thúc; có bài giao hoặc bài kiểm tra giấy đang mở. |
+| **RB-66** | Tải dữ liệu của tôi: một tệp JSON gồm hồ sơ, tổ chức và vai trò, lớp đã tham gia, lượt làm bài và điểm đã công bố, lượt tham gia live gắn với tài khoản, điểm kiểm tra giấy đã công bố, quiz mình sở hữu (tên, trạng thái). Không gồm dữ liệu của người khác hay đáp án đúng chưa công bố. |
+| **RB-67** | Báo cáo quiz công khai vi phạm: chỉ tài khoản đã đăng nhập, không báo cáo quiz của chính mình; chọn một lý do (spam, nội dung không phù hợp, vi phạm bản quyền, sai kiến thức, khác) và ghi chú tuỳ chọn tối đa 500 ký tự; mỗi tài khoản báo cáo một quiz một lần. Báo cáo gửi tới hộp thư hỗ trợ; chủ quiz không biết ai báo cáo. |
+| **RB-68** | Đội vận hành quyết định ẩn quiz sau khi xem báo cáo. Quiz bị ẩn không hiện ở trang chủ, không chơi thử hay nhân bản qua link công khai; chủ quiz vẫn dùng quiz cho lớp và live của mình nhưng không bật Công khai lại được (báo lỗi rõ). Ẩn và bỏ ẩn ghi nhật ký (RB-69). |
+| **RB-69** | Nhật ký thao tác ghi chủ thể, hành động, đối tượng, tổ chức và thời điểm cho: mời, gửi lại lời mời, chấp nhận, từ chối, đổi vai trò, loại thành viên, kích hoạt tài khoản; xuất bản, bật hoặc tắt công khai, xoá quiz; tạo lớp, đổi mã lớp, lưu trữ lớp, loại người học, nhập danh sách lớp; giao và đóng bài; tạo, bắt đầu, kết thúc phiên live và loại người tham gia; công bố kiểm tra giấy; xoá tài khoản, ẩn quiz. Không ghi email, tên, đáp án hay token. Chỉ người trực vận hành xem. [Cần chốt] thời hạn giữ, mặc định 12 tháng. |
+| **RB-70** | Máy chủ giới hạn tần suất các thao tác dễ bị lạm dụng: vào phòng bằng PIN, nhập file, tải ảnh phiếu, gửi lại email, báo cáo vi phạm, tải dữ liệu của tôi. Vượt ngưỡng thì báo "Bạn thao tác quá nhanh, thử lại sau N giây"; không đổi dữ liệu và không cho biết tài khoản hay email có tồn tại hay không. Đăng ký và quên mật khẩu có CAPTCHA. |
+| **RB-71** | App giảng viên chỉ cho tài khoản có vai trò Giảng viên trong tổ chức (RB-46); tài khoản quản trị tổ chức không dùng app (RB-43). App thấy đúng lớp, bài kiểm tra giấy mà giảng viên thấy trên web; mọi kiểm tra quyền ở máy chủ. |
+| **RB-72** | Quét phiếu trắc nghiệm bằng app: tự chụp khi thấy đủ bốn mốc góc và ảnh đủ nét, chụp liên tục nhiều phiếu; mỗi ảnh gửi lên máy chủ nhận dạng và chấm như ảnh tải lên web (RB-49, RB-50), hiện ngay MSSV, mã đề, điểm hoặc lý do chờ xem lại. |
+| **RB-73** | Mất mạng thì ảnh vào hàng đợi trên máy, tự tải lên khi có mạng; tắt app không mất ảnh. Ảnh trên máy nằm trong vùng riêng của app, xoá ngay khi tải lên thành công và xoá sau 7 ngày nếu chưa tải được (báo giảng viên trước khi xoá). Gửi lặp cùng một ảnh không tạo hai phiếu. |
+| **RB-74** | App hiện danh sách phiếu đã quét của bài, phiếu chờ xem lại và số sinh viên trong danh sách lớp chưa có phiếu; giảng viên sửa MSSV, mã đề, ô tô và xác nhận ngay trên app như trên web. |
+| **RB-75** | Bài tự luận thuộc một lớp, có 1 đến 10 câu; mỗi câu có nội dung, điểm tối đa (tổng quy về thang 10), đáp án mẫu và rubric gồm 1 đến 6 tiêu chí, mỗi tiêu chí có mô tả và điểm. Vòng đời NHÁP → ĐANG NHẬN BÀI → ĐÃ CÔNG BỐ như RB-48; chốt đề rồi không sửa câu, điểm tối đa; rubric sửa được tới khi công bố và các bài đã chấm được gợi ý lại. |
+| **RB-76** | Phiếu tự luận in theo bài: mỗi trang có QR chứa mã bài, mã sinh viên (nếu in sẵn tên) và số trang, ô tô MSSV, bốn mốc góc và khung trả lời của từng câu, có thể nhiều trang. Máy chủ gom các trang của cùng sinh viên theo QR hoặc MSSV và tách vùng từng câu theo mốc góc. |
+| **RB-77** | Trang không đọc được QR và MSSV, trang thuộc bài khác, hoặc thiếu trang so với số trang in thì chờ giảng viên xử lý như RB-50. |
+| **RB-78** | AI chỉ gợi ý: với mỗi câu trả về chữ chép lại, điểm từng tiêu chí, nhận xét ngắn và độ tin cậy từ 0 đến 1. Điểm chính thức là điểm giảng viên đã duyệt; chưa duyệt thì không công bố được. Sinh viên thấy điểm và nhận xét giảng viên đã duyệt, không thấy độ tin cậy. |
+| **RB-79** | Câu có độ tin cậy dưới ngưỡng ([Cần chốt], mặc định 0,7), chữ không đọc được, hoặc AI lỗi thì đánh dấu "Cần chấm tay". Duyệt hàng loạt chỉ áp dụng cho bài mà mọi câu đều trên ngưỡng; bài có câu cần chấm tay phải duyệt từng bài. |
+| **RB-80** | Gửi tới nhà cung cấp AI chỉ ảnh vùng câu trả lời, nội dung câu, đáp án mẫu và rubric; không gửi họ tên, MSSV, email hay ảnh cả trang. Chỉ dùng nhà cung cấp cam kết không dùng dữ liệu để huấn luyện mô hình. Khoá AI chỉ ở máy chủ. |
+| **RB-81** | Mỗi lần gọi AI ghi nhật ký: bài, câu, mô hình, số token hoặc ảnh, chi phí ước tính, thời điểm, kết quả thành công hay lỗi; không ghi ảnh hay chữ của sinh viên vào nhật ký. Có hạn mức chi phí mỗi bài và mỗi tháng ([Cần chốt]); chạm hạn mức thì dừng gợi ý, báo giảng viên và các câu còn lại chuyển "Cần chấm tay". |
+| **RB-82** | Lưu lịch sử điểm của từng câu: điểm AI gợi ý, điểm giảng viên chốt, người duyệt và thời điểm. Công bố thì thêm cột vào bảng điểm lớp (RB-60) theo thang 10; sau công bố không sửa điểm. |
+| **RB-83** | Trò chơi lớp học (Ô chữ từ khoá, Lật tranh) do tài khoản có vai trò Giảng viên trong tổ chức tạo và chỉ chủ trò chơi xem, sửa, xoá, trình chiếu (như RB-46). Trò chơi có tên (1 đến 120 ký tự) và các câu; mỗi câu có nội dung (1 đến 500 ký tự) và một đáp án ngắn. Đáp án và từ khoá so khớp sau chuẩn hoá: viết hoa, bỏ dấu tiếng Việt (Đ thành D), bỏ khoảng trắng và ký tự không phải chữ hay số. Sửa trò chơi không ảnh hưởng lượt đang trình chiếu đã mở trước đó. |
+| **RB-84** | Ô chữ từ khoá: từ khoá chính 3 đến 15 ký tự sau chuẩn hoá; số hàng bằng số ký tự của từ khoá. Hàng thứ i có câu hỏi và đáp án 2 đến 20 ký tự sau chuẩn hoá, đáp án phải chứa ký tự thứ i của từ khoá; giảng viên chọn vị trí của ký tự đó trong đáp án khi ký tự xuất hiện nhiều lần (mặc định lần đầu). Bảng căn các hàng để ký tự từ khoá nằm cùng một cột (cột từ khoá); mỗi hàng hiện số ô bằng độ dài đáp án. Từ khoá có thể kèm gợi ý (tối đa 200 ký tự). |
+| **RB-85** | Lật tranh: một ảnh JPEG hoặc PNG tối đa 5 MB, lưu ở kho riêng tư như ảnh phiếu (RB-53), chỉ chủ trò chơi xem bằng đường dẫn có hạn; lưới từ 2×2 đến 5×5 ô, mỗi ô một câu (số câu bằng số ô). Từ khoá của bức tranh 1 đến 60 ký tự, có thể kèm tối đa 5 cách viết khác được chấp nhận. Ô chưa lật che kín phần ảnh tương ứng; trước khi lật hết, bảng không để lộ ảnh qua đường dẫn hay kích thước tệp khác với ảnh gốc. |
+| **RB-86** | Trình chiếu trò chơi: chỉ trò chơi hợp lệ theo RB-84, RB-85 mới trình chiếu được. Giảng viên chọn hàng hoặc ô, câu hỏi hiện lên (có đếm giờ tuỳ chọn 10 đến 120 giây); bấm Đúng thì mở đáp án hàng hoặc lật ô, bấm Sai hay Bỏ qua thì hàng hoặc ô bị đánh dấu chưa mở và chọn lại được về sau. Có thể chơi theo 2 đến 8 đội ([Cần chốt] số đội tối đa): trả lời đúng một câu cộng điểm cho đội trả lời ([Cần chốt], mặc định 10), đoán đúng từ khoá cộng điểm lớn hơn khi còn nhiều hàng hoặc ô chưa mở ([Cần chốt], mặc định 10 × số chưa mở + 20). Đoán từ khoá được bất kỳ lúc nào; đoán đúng thì mở toàn bộ và kết thúc lượt. Tiến độ lượt chơi lưu trên máy trình chiếu, không ghi lên máy chủ, không vào bảng điểm; đóng rồi mở lại trên cùng máy thì tiếp tục được. |
+| **RB-87** | Sơ đồ phòng: tài khoản Giảng viên trong tổ chức tạo sơ đồ phòng, thuộc chủ sơ đồ. Sơ đồ có tên phòng (1 đến 60 ký tự, ví dụ "I.42"), lưới 1 đến 30 hàng × 1 đến 30 cột; mỗi ô là ghế, lối đi, ô trống hoặc ghế không dùng (hỏng, chỗ giám thị); hướng bảng ở trên hoặc dưới sơ đồ. Ghế đánh số tự động theo hàng từ phía bảng và từ trái qua phải (A1, A2…, B1…), giảng viên đổi được nhãn từng ghế (1 đến 8 ký tự, không trùng trong phòng). Sơ đồ có ít nhất một ghế. Sửa hay xoá sơ đồ không đổi các buổi thi đã tạo (RB-88). |
+| **RB-88** | Buổi thi: chủ lớp tạo buổi thi cho một lớp của mình trên một sơ đồ phòng; buổi thi chụp bản sao sơ đồ lúc tạo. Có thể gắn một bài kiểm tra giấy của cùng lớp. Danh sách dự thi lấy từ danh sách lớp lúc tạo (sinh viên chưa bị loại, RB-23); giảng viên bỏ bớt người (thi phòng khác) hay thêm lại người của lớp. Một lớp chia nhiều phòng thì tạo nhiều buổi; khi các buổi cùng gắn một bài kiểm tra giấy, một sinh viên chỉ được xếp ở một buổi (máy chủ chặn). Tên buổi 1 đến 120 ký tự, thời điểm bắt đầu và thời lượng (5 đến 300 phút) tuỳ chọn. |
+| **RB-89** | Xếp chỗ: theo thứ tự ngẫu nhiên, theo MSSV tăng dần, hoặc theo tên tiếng Việt (tên, rồi họ đệm); giãn cách mọi ghế, cách một ghế (so le như bàn cờ) hoặc cách một hàng; ghế không dùng không được xếp. Ghế dùng được ít hơn số người dự thi thì báo thiếu bao nhiêu ghế và không xếp. Xếp lại thay toàn bộ chỗ cũ. Giảng viên kéo thả để đổi chỗ hai người hay chuyển một người sang ghế trống; máy chủ kiểm tra mỗi người một ghế, mỗi ghế một người. Thứ tự ngẫu nhiên do máy chủ tạo. Buổi thi đã kết thúc (RB-91) thì không xếp hay đổi chỗ được nữa. |
+| **RB-90** | Mã đề theo chỗ: buổi thi gắn bài kiểm tra giấy có từ hai mã đề thì gán mã đề cho từng người theo ghế sao cho hai ghế kề nhau (trên, dưới, trái, phải trong lưới, không cách lối đi hay ô trống) không cùng mã nếu sắp xếp được; không được thì báo số cặp kề trùng mã. Đổi chỗ hay xếp lại thì gán lại. Danh sách theo chỗ (ghế, MSSV, họ tên, mã đề) và sơ đồ in được (PDF) để dán cửa phòng và phát đề; phiếu tô in sẵn tên của bài gắn buổi thi ghi thêm ghế và mã đề được gán. |
+| **RB-91** | Coi thi: trong buổi thi, chủ buổi đánh dấu từng người có mặt, vắng hoặc đến muộn (kèm giờ), chuyển người sang ghế trống, ghi vi phạm (người, giờ, hành vi, cách xử lý: nhắc nhở, lập biên bản, đình chỉ, khác) và ghi chú chung của phòng. Kết thúc buổi thi thì chốt điểm danh và vi phạm; mở lại được trong 24 giờ, mỗi lần kết thúc hay mở lại đều ghi nhật ký thao tác (RB-69). Xuất danh sách ký tên (ghế, MSSV, họ tên, mã đề, cột ký tên) và biên bản phòng thi (số dự thi, có mặt, vắng, danh sách vi phạm, ghi chú; [Cần chốt] mẫu theo quy chế của trường) dạng PDF. |
+| **RB-92** | Đối chiếu bài nộp: buổi thi gắn bài kiểm tra giấy thì so điểm danh với phiếu đã xác nhận của bài theo MSSV: có mặt mà chưa có phiếu, vắng mà có phiếu, phiếu có MSSV không thuộc buổi thi nào của bài, phiếu có mã đề khác mã đề được gán theo ghế. Chỉ báo để giảng viên xử lý, không tự sửa phiếu hay điểm. |
+| **RB-93** | Đồng hồ phòng thi: màn hình chiếu tên bài, phòng, giờ bắt đầu, thời lượng, giờ hiện tại, thời gian còn lại và giờ thu bài; nhắc bằng chữ lớn ở các mốc (mặc định còn 15 và 5 phút, giảng viên đổi được); cộng thêm giờ; tạm dừng không có. Chạy theo đồng hồ máy trình chiếu, không ghi lên máy chủ, không dùng làm căn cứ hạn nộp của hoạt động nào. Mở từ buổi thi thì lấy sẵn tên, phòng, giờ bắt đầu và thời lượng. |
+| **RB-94** | Chọn người và chia nhóm: dùng danh sách lớp (sinh viên chưa bị loại) của lớp giảng viên sở hữu. Chọn người: mỗi lần chọn ngẫu nhiên một người chưa được chọn trong lượt; hết người thì báo và bắt đầu lượt mới; giảng viên bỏ được người vắng khỏi lượt. Chia nhóm: theo số nhóm (2 đến 20) hoặc số người mỗi nhóm (2 đến 20), số người giữa các nhóm chênh nhau tối đa 1; đặt tên nhóm và dùng các nhóm làm đội cho trò chơi trình chiếu (RB-86). Không lưu lên máy chủ, không ảnh hưởng điểm hay danh sách lớp. |
+
+Ví dụ: giao 30 người, 20 lượt đã chốt cho tỷ lệ hoàn tất 66,67%. Hai người 500 điểm cùng hạng 1, người 400 điểm tiếp theo hạng 3\. Live mở không có roster nên không suy ra người vắng.
+
+# **9** **Yêu cầu dữ liệu nghiệp vụ**
+
+Những nhóm dưới đây mô tả thông tin nghiệp vụ cần giữ, không phải thiết kế bảng cơ sở dữ liệu. Dữ liệu lịch sử phải đủ để giải thích kết quả kể cả khi quiz gốc có bản sửa.
+
+| Mã | Nhóm dữ liệu | Thông tin cần quản lý |
+| :---: | :---- | :---- |
+| **DR-01** | Tài khoản | Danh tính đăng nhập, email, tên hiển thị, trạng thái xác minh/kích hoạt và thông tin kiểm soát phiên đăng nhập. Loại tài khoản: thường hoặc quản trị tổ chức (RB-43). Không có trường vai trò toàn hệ thống; vai trò trong tổ chức nằm ở DR-11. |
+| **DR-02** | Quiz và nội dung | Chủ sở hữu, tên, mô tả, bản nháp, bản xuất bản; thứ tự câu, dạng câu, lựa chọn hoặc mục và đáp án theo dạng (RB-02a đến RB-02h); trạng thái công khai và số lượt tự chơi (RB-45). |
+| **DR-03** | Hoạt động học tập | Loại live/tự làm, đối tượng mở/lớp, chế độ chuyển câu (giáo viên hoặc tự động), nội dung ổn định, trạng thái, thời lượng và mốc đóng câu để đồng bộ timer. |
+| **DR-04** | Tham gia live | Phiên, tài khoản hoặc danh tính khách, giá trị form thông tin và mã định danh, sinh viên được gắn (tự động hoặc ghép tay, RB-58), tên hiển thị, nhân vật (con vật, màu, phụ kiện), trạng thái, quyền khôi phục và, ở chế độ tự động, câu hiện tại cùng mốc hết giờ của từng người. |
+| **DR-05** | Lượt làm tự làm | Bài được giao, tài khoản, thời điểm bắt đầu/nộp/chốt, tiến độ và lý do kết thúc lượt. |
+| **DR-06** | Câu trả lời | Lượt làm, câu hỏi, câu trả lời theo dạng câu (lựa chọn, các lựa chọn, chữ, thứ tự, các cặp ghép), thông tin cập nhật và trạng thái chốt cần để xử lý gửi lặp/xung đột. |
+| **DR-07** | Kết quả và báo cáo | Tổng câu, số đúng/sai/chưa trả lời, điểm, độ chính xác; dữ liệu đủ để tổng hợp từng người và từng câu. |
+| **DR-08** | Dấu vết và chính sách | Các mốc mở/bắt đầu/hết giờ/chuyển/nộp/đóng; chủ thể, thời điểm, sao lưu và giữ/xóa. Nhật ký thao tác quan trọng ở DR-19. |
+| **DR-09** | Lớp học | Giáo viên sở hữu, môn học, học kỳ, năm học, tên/mô tả, mã tham gia, form thông tin live và trạng thái hoạt động/lưu trữ. |
+| **DR-10** | Thành viên và người được giao | Tài khoản, lớp, thời điểm tham gia/loại; danh sách cố định cho từng hoạt động và trạng thái hoàn thành. |
+| **DR-11** | Tổ chức và thành viên tổ chức | Tên tổ chức, tên miền email, gói, quản trị viên; thành viên gồm tài khoản, vai trò trong tổ chức, thời điểm tham gia/loại. |
+| **DR-12** | Lời mời | Tổ chức, email, vai trò đề xuất, người mời, thời điểm gửi/hết hạn, trạng thái (chờ, chấp nhận, từ chối, hết hạn), liên kết kích hoạt nếu tài khoản mới. |
+| **DR-13** | Bài kiểm tra giấy | Chủ bài, lớp, quiz nguồn, tên, bố cục phiếu, số mã đề, cách trộn, bản chụp câu in được và câu bị loại, trạng thái, mốc chốt đề và công bố. |
+| **DR-14** | Mã đề | Bài, mã 3 chữ số, thứ tự câu và thứ tự lựa chọn của từng câu. |
+| **DR-15** | Phiếu đã quét | Bài, mã đề đọc được, MSSV, sinh viên khớp, nguồn (chụp hoặc tải lên), đường dẫn ảnh, kết quả nhận dạng thô, ô đã chốt, kết quả chấm, lý do cần xem lại, trạng thái, người và mốc xem lại. |
+| **DR-16** | Môn học | Giảng viên sở hữu, tổ chức, mã môn, tên môn, trạng thái lưu trữ; các quiz trong kho của môn. |
+| **DR-17** | Đồng ý và xoá tài khoản | Phiên bản điều khoản đã đồng ý và thời điểm đồng ý; thời điểm xoá tài khoản. |
+| **DR-18** | Báo cáo vi phạm | Quiz, người báo cáo, lý do, ghi chú, thời điểm; thời điểm quiz bị ẩn khỏi danh sách công khai. |
+| **DR-19** | Nhật ký thao tác | Chủ thể, hành động, đối tượng, tổ chức, thời điểm (RB-69). Không chứa email, tên, đáp án hay token. |
+| **DR-20** | Bài tự luận | Chủ bài, lớp, tên, các câu (nội dung, điểm tối đa, đáp án mẫu), rubric từng câu (tiêu chí, mô tả, điểm), trạng thái, mốc chốt đề và công bố. |
+| **DR-21** | Bài làm tự luận đã quét | Bài, sinh viên khớp, các trang (ảnh, số trang, nguồn), vùng từng câu, chữ AI chép, điểm AI gợi ý từng tiêu chí, nhận xét, độ tin cậy, cờ cần chấm tay, điểm chốt, người duyệt, thời điểm. |
+| **DR-22** | Nhật ký gọi AI | Bài, câu, mô hình, lượng dùng, chi phí ước tính, thời điểm, kết quả (RB-81). Không chứa ảnh, chữ viết hay danh tính sinh viên. |
+| **DR-23** | Trò chơi lớp học | Chủ trò chơi, loại (Ô chữ từ khoá, Lật tranh), tên, các câu (nội dung, đáp án), từ khoá và gợi ý, vị trí chữ của từ khoá trong từng đáp án; với Lật tranh: ảnh (đường dẫn kho riêng tư), lưới, các cách viết khác của từ khoá. Không lưu tiến độ lượt chơi (RB-86). |
+| **DR-24** | Sơ đồ phòng | Chủ sơ đồ, tên phòng, số hàng, số cột, loại từng ô (ghế, lối đi, trống, không dùng), nhãn ghế, hướng bảng. |
+| **DR-25** | Buổi thi và chỗ ngồi | Chủ buổi, lớp, bài kiểm tra giấy gắn kèm, bản sao sơ đồ, tên, giờ bắt đầu, thời lượng, cách xếp, danh sách dự thi; mỗi người: ghế, mã đề được gán, điểm danh (có mặt, vắng, đến muộn, giờ), lần đổi chỗ; trạng thái và thời điểm kết thúc. |
+| **DR-26** | Biên bản phòng thi | Buổi thi, các vi phạm (sinh viên, giờ, hành vi, cách xử lý, người ghi) và ghi chú chung. |
+
+Không coi tên hiển thị là định danh duy nhất. Không lưu mật khẩu dưới dạng đọc được; không ghi token truy cập vào log. Chính sách lưu giữ, xóa và truy cập hỗ trợ phải được thống nhất trước pilot với dữ liệu thật.
+
+# **10** **Yêu cầu phi chức năng mức nghiệp vụ**
+
+Các ngưỡng là mục tiêu nghiệm thu đề xuất trong môi trường pilot được ghi lại, chưa phải kết quả đo. Phạm vi tải gồm một phòng live 1 giáo viên và 30 khách, quiz 10 câu; thử riêng live lớp 30 tài khoản và bài tự làm 30 tài khoản đồng thời.
+
+| Mã | Nhóm | Tiêu chí cần đạt | Ưu tiên |
+| :---: | :---- | :---- | :---: |
+| **NFR-01** | Hiệu năng | Với mạng ổn định, p95 lưu/gửi/nộp không quá 2 giây; p95 cập nhật câu live không quá 3 giây. | Cao |
+| **NFR-02** | Bảo mật và quyền | Kiểm soát phía máy chủ; không lộ đáp án trước công bố; không vượt quyền/roster bằng ID, PIN, link hoặc mã lớp; leaderboard không hiện email. | Cao |
+| **NFR-03** | Nhất quán | Không mất đáp án đã xác nhận hoặc chấm trùng; trạng thái cuối đúng khi gửi lặp và thao tác đồng thời. | Cao |
+| **NFR-04** | Khôi phục kết nối | Mất mạng 30 giây rồi nối lại: đồng bộ trạng thái trong 15 giây, không tạo người/lượt trùng hoặc đặt lại timer. | Cao |
+| **NFR-05** | Khả năng sử dụng | Người học dùng được ở bề ngang 360px và trên máy tính (từ 1024px); điều khiển chính có nhãn và dùng bằng bàn phím; lỗi không chỉ thể hiện bằng màu. | Cao |
+| **NFR-06** | An toàn dữ liệu | Không log mật khẩu/token; sao lưu và thử khôi phục thành công trước pilot dữ liệu thật. | Cao |
+| **NFR-07** | Truy vết vận hành | Ghi được chủ thể, hoạt động và thời điểm của thao tác quan trọng để điều tra sai lệch; giới hạn người xem log. | Cao |
+| **NFR-08** | Bàn giao và phát triển | Có hướng dẫn dựng môi trường, cấu hình mẫu không chứa bí mật và kiểm tra tự động cho luồng quan trọng. | Cao |
+| **NFR-09** | Thời gian hiệu lực | Máy khách lệch giờ ±5 phút, refresh/reconnect qua mốc hết giờ vẫn bị máy chủ chặn đúng hạn; không lấy giờ máy khách để chấm. | Cao |
+| **NFR-10** | Chống lạm dụng | Giới hạn tần suất ở máy chủ theo IP và theo tài khoản (RB-70); CAPTCHA cho đăng ký và quên mật khẩu; vượt ngưỡng không làm hỏng dữ liệu hay lộ thông tin tài khoản. | Cao |
+| **NFR-11** | Giám sát | Lỗi ở web và API được ghi vào công cụ theo dõi, không kèm email, tên, đáp án hay token; kiểm tra sức khoẻ API định kỳ và báo người trực khi lỗi kéo dài quá 5 phút. | Cao |
+| **NFR-12** | Quyền riêng tư | Chỉ thu dữ liệu cần cho chức năng; chính sách dữ liệu tuân thủ quy định bảo vệ dữ liệu cá nhân hiện hành của Việt Nam, được chủ sản phẩm duyệt và giảng viên hướng dẫn xem lại trước release. | Cao |
+| **NFR-13** | App giảng viên | Chạy trên iOS và Android còn được hãng hỗ trợ; quét 30 phiếu trắc nghiệm trong dưới 5 phút với mạng ổn định; mất mạng hoặc tắt app giữa chừng không mất ảnh đã chụp (RB-73); phiên đăng nhập lưu trong kho bảo mật của hệ điều hành. | Cao |
+| **NFR-14** | Dữ liệu gửi AI | Tuân thủ RB-80, RB-81; có thể chứng minh bằng nhật ký rằng không có họ tên, MSSV hay ảnh cả trang được gửi đi; tắt được AI cho từng bài, khi đó giảng viên chấm tay toàn bộ. | Cao |
+| **NFR-15** | Chất lượng gợi ý AI | [Cần chốt ngưỡng] Trên bộ ảnh thử (F31), điểm AI gợi ý lệch chấm tay không quá 1 điểm (thang 10) ở ít nhất 80% bài, và mọi bài lệch nhiều hơn đều có câu bị đánh dấu "Cần chấm tay"; gợi ý cho bài 20 phiếu xong trong 10 phút. | Cao |
+| **NFR-16** | Trình chiếu trong lớp | Màn trò chơi và đồng hồ phòng thi đọc được từ cuối phòng học 60 chỗ trên máy chiếu 1280×720 (chữ câu hỏi tối thiểu 32 px, số đồng hồ tối thiểu 120 px); điều khiển được hoàn toàn bằng bàn phím; không gọi máy chủ trong lúc chơi hay đếm giờ, mất mạng giữa chừng vẫn chạy tiếp. |
+
+p95 nghĩa là ít nhất 95% mẫu quan sát đáp ứng ngưỡng. Biên bản đo phải nêu số mẫu, cấu hình triển khai, số người đồng thời và điều kiện mạng; không dùng một lần bấm thành công để kết luận đạt.
+
+# **11** **Giả định ràng buộc và rủi ro**
+
+## **11.1 Giả định**
+
+| Mã | Nội dung và cách xác nhận |
+| :---: | :---- |
+| **ASM-01** | Mục đích ban đầu là ôn tập/đánh giá thường xuyên. Chủ sản phẩm xác nhận tình huống pilot trước khi mời người dùng. |
+| **ASM-02** | Giáo viên chuẩn bị nội dung hợp pháp và kiểm tra đáp án; nhóm dùng câu hỏi mẫu do mình tạo cho kiểm thử. |
+| **ASM-03** | Người tham gia có trình duyệt hiện đại và Internet. Cần ghi lại môi trường thử và kiểm tra mất mạng. |
+| **ASM-04** | Có thể tiếp cận 3 giáo viên và 5 người học để thử khả năng dùng; đây là mẫu dự kiến, chưa có người cam kết. |
+| **ASM-05** | Có môi trường staging, dịch vụ email phục vụ xác minh/khôi phục và nơi lưu dữ liệu; tech lead đánh giá chi phí và khả năng cấp trước build. |
+
+## **11.2 Ràng buộc**
+
+| Mã | Nội dung |
+| :---: | :---- |
+| **CON-01** | MVP phải có cả live và bài tự làm; không thay một chế độ bằng mock để tuyên bố hoàn thành. |
+| **CON-02** | Live cho khách; bài tự làm yêu cầu tài khoản người học. Chưa có AI trong MVP. |
+| **CON-03** | Repo mới, không kế thừa code demo. Stack đã chốt ở ADR-0001 đến ADR-0003: NestJS là backend và nơi đặt mọi quy tắc nghiệp vụ, Next.js chỉ là giao diện, Supabase Postgres qua Prisma, realtime bằng Socket.IO. |
+| **CON-04** | Nhóm thiết kế giải pháp và dữ liệu phù hợp với nghiệp vụ giáo dục; không sao chép nội dung, tài sản nhận diện hay giao diện nguyên mẫu của sản phẩm tham khảo (Wayground, Kahoot, Quiz.com), gồm nhân vật, meme, tên màu đáp án và hiệu ứng đặc trưng của họ. Phong cách hình ảnh riêng của IAP (Chibi, nhân vật tự vẽ) được phép. |
+| **CON-05** | Thành viên đã chốt (mục 1); MVP hoàn thiện trong 09/11 đến 13/11/2026; hạ tầng dùng gói miễn phí, ngân sách phát sinh (gói không ngủ trong ngày đo tải và pilot) do chủ sản phẩm duyệt. |
+
+## **Các lựa chọn chi tiết đã review**
+
+| Mã | Mặc định đề xuất | Người quyết định |
+| :---: | :---- | :---- |
+| **Q01** | Chế độ mặc định: live do giáo viên chuyển câu (chế độ tự động theo Q12); 4 lựa chọn, 1 đáp án đúng; đúng \+100 điểm. | Chủ sản phẩm (đã chốt 10/11/2026: giữ) |
+| **Q02** | Một lượt/tài khoản/bài được giao; được sửa trước nộp và tiếp tục nhiều thiết bị. | Chủ sản phẩm (đã chốt 10/11/2026: giữ) |
+| **Q03** | Bài tự làm đóng thủ công; chỉ công bố khi đóng; chốt cả lượt chưa nộp. | Chủ sản phẩm (đã chốt 10/11/2026: giữ) |
+| **Q04** | Email/mật khẩu, xác minh; **không chọn vai trò khi đăng ký**; vai trò trong tổ chức do quản trị viên cấp khi mời; quản trị tổ chức là tài khoản riêng (RB-43, chốt 06/11/2026); chưa có SSO. | Chủ sản phẩm (đã chốt 03/11/2026) |
+| **Q05** | Tải pilot một lớp theo mục 10; chính sách dữ liệu và lịch pilot cần chốt riêng. | Chủ sản phẩm và tech lead (đã chốt 10/11/2026: giữ; chi tiết pilot ở chính sách dữ liệu) |
+| **Q06** | Timer live chung mọi câu: 30 giây, 10-300 giây; hết giờ khóa nhận, giáo viên chuyển câu hoặc tự sang câu tiếp ở chế độ tự động; chưa timer tự làm. | Chủ sản phẩm (đã chốt 10/11/2026: giữ) |
+| **Q07** | Một giáo viên/lớp; vào bằng mã; giao một lớp và chốt roster lúc mở; thay thành viên chỉ ảnh hưởng hoạt động mới. | Chủ sản phẩm (đã chốt 10/11/2026: giữ) |
+| **Q08** | Leaderboard cuối live, top 10 và hạng mình, đồng hạng theo điểm; chưa BXH bài tự làm/giữa câu/dài hạn. | Chủ sản phẩm (đã chốt 10/11/2026: giữ) |
+| **Q09** | Tổ chức gói Enterprise: đăng ký tự phục vụ, không cần duyệt; lời mời hạn 7 ngày; vai trò Quản trị/Giảng viên/Người học; tài khoản thường ngoài tổ chức vẫn soạn quiz. Đã chốt 06/11/2026: quản trị viên dùng tài khoản riêng, chỉ dùng cổng quản trị (RB-43, RB-44); lớp, giao bài và giao diện Người học chỉ có trong tổ chức (RB-46); có quiz công khai để tự chơi và nhân bản (RB-45). | Chủ sản phẩm (đã chốt 03/11/2026) |
+| **Q10** | Hướng hình ảnh Chibi / Playful 3D-Tactile cho toàn sản phẩm; sửa CON-04 theo hướng chỉ cấm sao chép tài sản nhận diện của sản phẩm khác; giữ tùy biến nhân vật trong MVP (BR-GST-05, RB-35/36). Prototype: `docs/design/prototypes/chibi-buttons/LobbyJoin.tsx`. | Chủ sản phẩm (đã chốt 04/11/2026) |
+| **Q11** | Nhân vật chỉ áp dụng cho phiên live, không lưu theo tài khoản; danh mục 5 con vật × 6 màu × 6 phụ kiện; sửa được đến khi giáo viên bắt đầu; ưu tiên Trung bình (không chặn bàn giao pilot nếu các yêu cầu Cao đã đạt). Đã chốt 04/11/2026: giáo viên có công tắc ẩn nhân vật trên màn chiếu (RB-42). | Chủ sản phẩm (đã chốt 04/11/2026) |
+| **Q12** | Chế độ tự động chuyển câu: vẫn dùng thời gian mỗi câu (mặc định 30 giây, đếm riêng từng người), không có điểm tốc độ, phiên tự kết thúc khi mọi người làm xong, người đến sau khi phòng đã chạy vẫn không vào được (RB-06). Đã chốt 04/11/2026: áp dụng cho cả live mở và live lớp. Chưa làm xáo thứ tự câu cho từng người. | Chủ sản phẩm (đã chốt 04/11/2026) |
+| **Q13** | Ưu tiên: BR-LIV-03 (chế độ tự động) là Cao và nằm trong Core; BR-GST-05 (nhân vật) là Trung bình, nghiệm thu bằng AC-16 ngoài Core. Đã chốt 04/11/2026: giữ hai mức ưu tiên này; không lọc tên tự động, giáo viên tự loại người tham gia (RB-41); giáo viên chỉ dùng máy tính từ 1024px, chưa có bản máy tính bảng. | Chủ sản phẩm (đã chốt 04/11/2026) |
+
+Chủ sản phẩm đã yêu cầu lớp học/danh sách lớp, timer và leaderboard. Q06-Q08 chỉ review cách vận hành chi tiết. Toàn bộ Q01–Q13 đã chốt ngày 10/11/2026, giữ mặc định đề xuất. Hạn nộp tự động, làm lại sau khi nộp, đồng giảng một lớp, timer riêng từng câu và leaderboard giữa câu nằm ngoài MVP.
+
+## **11.3 Rủi ro**
+
+| Mã | Rủi ro | Cách xử lý đề xuất |
+| :---: | :---- | :---- |
+| **RISK-01** | Phạm vi hai chế độ kéo dài lịch. | Build từng lát cắt có demo; bảo vệ danh sách ngoài phạm vi. |
+| **RISK-02** | Sửa quiz làm đổi lịch sử. | Kiểm thử nội dung hoạt động ổn định; chọn cơ chế bảo vệ ở bước thiết kế. |
+| **RISK-03** | Gửi lặp hoặc đóng đồng thời làm sai điểm. | Kiểm thử cạnh tranh và xác nhận chỉ một kết quả cuối. |
+| **RISK-04** | Lộ bài làm hoặc đáp án trước công bố. | Kiểm tra quyền, dữ liệu trả về và luồng realtime cho từng chủ thể. |
+| **RISK-05** | Khách mất danh tính hoặc nhập tên giả. | Giải thích giới hạn khôi phục; không dùng kết quả live như xác minh danh tính. |
+| **RISK-06** | Người dùng không thấy giá trị hoặc khó thao tác. | Quan sát thử sớm, ghi bước mắc kẹt và điều chỉnh trước mở rộng. |
+| **RISK-07** | Email, hosting hoặc mạng không ổn định. | Dựng staging sớm; thử lỗi, khôi phục và cách quay lại bản ổn định. |
+| **RISK-08** | Đồng hồ khách lệch hoặc reconnect kéo dài thời gian. | Máy chủ quyết định hạn; thử biên hết giờ, lệch đồng hồ và gửi lặp. |
+| **RISK-09** | Roster đổi làm sai báo cáo hoặc quyền cũ. | Chốt danh sách khi giao; thử thêm/xóa thành viên, lưu trữ lớp và truy cập ngoài danh sách. |
+| **RISK-10** | AI chấm sai hoặc thiên lệch với chữ viết tay tiếng Việt. | AI chỉ gợi ý, giảng viên duyệt (RB-78); đo trên bộ ảnh thử trước khi dùng thật (NFR-15); ngưỡng tin cậy đẩy câu khó sang chấm tay (RB-79). |
+| **RISK-11** | Lộ dữ liệu sinh viên qua nhà cung cấp AI. | Chỉ gửi vùng câu trả lời, không danh tính (RB-80); chọn nhà cung cấp không huấn luyện bằng dữ liệu; nhật ký gọi AI (RB-81). |
+| **RISK-12** | Chi phí AI vượt dự tính hoặc không có tài khoản phát hành app (Apple, Google). | Hạn mức chi phí (RB-81); bản thử phát hành nội bộ qua EAS, TestFlight, APK trước khi lên cửa hàng. |
+| **RISK-13** | Sơ đồ phòng và xếp chỗ làm lộ hay sai danh sách dự thi (in nhầm buổi, xếp trùng người giữa hai phòng). | Buổi thi chụp danh sách lớp lúc tạo; máy chủ chặn một người ở hai buổi của cùng bài (RB-88); bản in ghi tên buổi, phòng và giờ tạo. |
+
+# **12** **Chỉ số thành công và tiêu chí nghiệm thu**
+
+## **12.1 Chỉ số thành công**
+
+Baseline hiện chưa đo. KPI-01 đến KPI-03 là điều kiện chức năng; KPI-04 đến KPI-06 kiểm chứng khả năng sử dụng và giá trị ở mẫu nhỏ. Không diễn giải kết quả đó thành bằng chứng thị trường hoặc cải thiện điểm học tập.
+
+| Mã | Chỉ số | Mức kỳ vọng đề xuất | Thời điểm |
+| :---: | :---- | :---- | :---: |
+| **KPI-01** | Hoàn tất hai chế độ | Tạo lớp/quiz → live có timer → leaderboard; giao lớp → tự làm → đóng → kết quả và người chưa làm. | Trước pilot |
+| **KPI-02** | Điểm và trạng thái đúng | 100% bộ tình huống điểm, gửi lặp, đóng đồng thời và lịch sử đã định nghĩa đạt. | Trước pilot |
+| **KPI-03** | Quyền và khôi phục | Qua kiểm tra truy cập chéo, giấu đáp án, reconnect và resume theo NFR. | Trước pilot |
+| **KPI-04** | Giáo viên tự vận hành | Ít nhất 2/3 giáo viên tạo lớp/quiz, host live có timer, đọc leaderboard và giao bài lớp không cần trợ giúp trực tiếp. | Buổi thử |
+| **KPI-05** | Người học hoàn thành | Ít nhất 4/5 người thử hoàn thành luồng ở mỗi chế độ; ghi riêng lỗi vào phòng, đăng nhập và nộp. | Buổi thử |
+| **KPI-06** | Dùng lại nội dung có ích | Ít nhất 2/3 giáo viên dùng cùng quiz cho cả hai chế độ và phản hồi về báo cáo. | Hai tuần pilot |
+
+Chủ sản phẩm phụ trách ghi nhận KPI người dùng; nhóm phát triển và kiểm thử thu bằng chứng chức năng/chất lượng. Mốc lịch thực tế và danh sách người tham gia phải được lập trước pilot. Nếu chưa đủ người thử thì báo chưa đánh giá, không thay bằng số liệu giả định.
+
+## **12.2 Tiêu chí nghiệm thu**
+
+| Mã | Tình huống và kết quả mong đợi | Đối chiếu |
+| :---: | :---- | :---- |
+| **AC-01** | Giáo viên xuất bản quiz hợp lệ; bản thiếu nội dung hoặc không đủ 4 lựa chọn/1 đáp án bị chặn và chỉ rõ lỗi. | BR-02; RB-01-03 |
+| **AC-02** | Một giáo viên và ít nhất hai khách hoàn thành live bằng PIN. Chuyển câu đồng bộ, kết thúc có kết quả và báo cáo. Sảnh chờ của khách hiển thị đúng trạng thái đã vào phòng. | BR-03; BR-GST-01-04; RB-07 |
+| **AC-03** | Gửi lặp cùng đáp án không tăng điểm; đáp án lần đầu cho câu đã đóng bị chặn; bấm chuyển lặp không bỏ qua câu. | RB-09-10; NFR-03 |
+| **AC-04** | Người học vào link, đăng nhập rồi quay lại bài; lưu, mở lại ở thiết bị khác vẫn có đúng một lượt và đáp án đã nhận. | BR-04; BR-LRN-02-04 |
+| **AC-05** | Nộp khóa sửa và chờ công bố. Giáo viên đóng bài chốt lượt còn mở; không tạo điểm 0 cho người chưa bắt đầu. | RB-11-16 |
+| **AC-06** | Lưu/nộp đồng thời với đóng có trạng thái cuối nhất quán; không nhận thêm đáp án sau đóng. | RB-20; NFR-03 |
+| **AC-07** | Quiz 5 câu với 3 đúng, 1 sai, 1 trống cho 300 điểm và 60%; báo cáo từng câu đúng mẫu số. | BR-05-06; RB-17-18 |
+| **AC-08** | Sửa/xuất bản lại quiz không đổi nội dung hoạt động đã mở; thay ID, PIN hoặc link không đọc được dữ liệu người khác. | BR-07; RB-04/19 |
+| **AC-09** | Không lộ đáp án trước công bố; refresh/mất mạng khôi phục đúng danh tính và trạng thái; đo đủ ngưỡng pilot. | BR-08; NFR-01-05 |
+| **AC-10** | Có dữ liệu mẫu, bằng chứng kiểm thử, sao lưu/khôi phục, hướng dẫn cài đặt và chính sách dữ liệu cho pilot thật. | NFR-06-08; mục 13 |
+
+Dữ liệu nghiệm thu tối thiểu: 2 giáo viên để thử truy cập chéo; 30 tài khoản người học; quiz 10 câu và quiz 5 câu có kết quả tính trước; bài mở/đóng, lượt tự nộp/bị chốt và phòng đang chờ/đang chạy/kết thúc. Bộ tải live dùng 30 khách riêng.
+
+Điều kiện bàn giao pilot: toàn bộ yêu cầu Cao và các yêu cầu hỗ trợ đã được duyệt có bằng chứng đạt; không còn lỗi chặn luồng, lộ dữ liệu hoặc chấm sai. Một chế độ chưa đạt thì MVP chưa hoàn thành.
+
+## **12.3 Nghiệm thu core bổ sung**
+
+| Mã | Tình huống và kết quả mong đợi | Đối chiếu |
+| :---: | :---- | :---- |
+| **AC-11** | Tạo lớp, vào mã bằng tài khoản có vai trò Người học trong tổ chức; tài khoản ngoài tổ chức nhập mã nhận trang không có quyền; join lặp không trùng. Đổi mã chặn mã cũ; người ngoài/giáo viên khác không đọc roster. | BR-09; RB-21 |
+| **AC-12** | Giao lớp có 30 người, 20 lượt chốt cho tỷ lệ 66,67%; 10 người chưa bắt đầu không có điểm 0\. Đổi roster hoặc lưu trữ không sửa bài cũ. | BR-10; RB-22-24/30 |
+| **AC-13** | Timer 30 giây khóa đúng hạn: gửi mới tại/sau mốc bị chặn; retry đáp án đã nhận không tăng điểm. Refresh, lệch giờ và reconnect không đặt lại timer. | BR-LIV-01; RB-25-27; NFR-09 |
+| **AC-14** | Leaderboard chỉ hiện sau live; điểm bằng nhau đồng hạng 1,1,3. Thử hơn 10 người, tên trùng, hạng mình và chặn người ngoài; không lộ email. | BR-11; RB-28-29 |
+| **AC-15** | Phiên chế độ tự động: người tham gia chọn xong sang câu tiếp ngay, hết giờ tự sang câu, không sửa đáp án đã gửi; refresh giữa chừng khôi phục đúng câu và thời gian còn lại; giáo viên thấy tiến độ nhưng không thấy đúng/sai; phiên tự kết thúc khi cả phòng xong. | BR-LIV-03; RB-38-39; RB-16 |
+| **AC-16** | Nhân vật (yêu cầu hỗ trợ, ngoài điều kiện Core): mỗi người tham gia chọn hoặc được gán nhân vật từ danh mục cố định; sửa được khi phòng CHỜ, khóa sau khi bắt đầu; hiện ở sảnh giáo viên, sảnh khách và leaderboard; không lưu vào tài khoản; không thay việc phân biệt tên trùng. | BR-GST-05; RB-35-36 |
+| **AC-17** | Tài khoản mới đăng ký tổ chức và thành tài khoản quản trị; mời một email đã có tài khoản và một email mới, cả hai chấp nhận được. Tài khoản quản trị mở trang soạn quiz, lớp hoặc làm bài nhận trang không có quyền; tài khoản giảng viên mở cổng quản trị cũng vậy. Mời vai trò Quản trị cho email đang là giảng viên bị chặn; không đổi được vai trò Giảng viên sang Quản trị; không loại được quản trị viên cuối cùng. | BR-12; BR-ORG-01..04; RB-31-34, RB-43-44 |
+| **AC-18** | Chủ sở hữu bật Công khai khi xuất bản, quiz hiện ở trang chủ với tên tác giả, không có email; khách chơi thử 4 câu, thấy đáp án sau mỗi câu và kết quả cuối, không có lượt làm hay báo cáo mới; tài khoản khác nhân bản được thành bản nháp riêng tư; tắt Công khai thì quiz biến khỏi trang chủ và link tự chơi báo không còn công khai. Tài khoản ngoài tổ chức không thấy Lớp và không chọn được Giao bài. | BR-TEA-09; BR-GST-06; RB-45, RB-46 |
+| **AC-19** | Quiz có đủ 8 dạng câu: soạn, kiểm tra, xuất bản; chơi live và làm bài tự làm với từng dạng; nhiều đáp án chọn thiếu một đáp án đúng là sai; điền "ha noi" khớp "Hà Nội" khi bật bỏ dấu; sắp xếp và ghép cặp sai một vị trí là sai; khảo sát và trả lời mở không vào tổng số câu hay độ chính xác. Hoạt động mở trước v0.7 vẫn xem được báo cáo. | BR-02; RB-02a..h, RB-17a, RB-04 |
+| **AC-20** | Bài kiểm tra giấy 30 phiếu, 2 mã đề, in trên A4 bằng máy in thường: quét bằng điện thoại, điểm khớp chấm tay; phiếu MSSV sai, tô hai ô ở câu một đáp án hoặc ô mờ đều vào hàng chờ; sửa đáp án một câu thì điểm cả bài đổi theo; công bố xong điểm hiện ở bảng điểm lớp; giảng viên khác không mở được bài hay ảnh phiếu. | BR-13, BR-TEA-10; RB-47..53 |
+| **AC-21** | Giảng viên tạo môn CSC10004, hai lớp ở HK1 và HK2, giao cùng một quiz cho cả hai lớp; nhập file 100 sinh viên, nhập lại không trùng; sinh viên mới nhận email, kích hoạt, thấy mọi lớp đã được thêm; link dùng lần hai bị từ chối; giảng viên khác không xem được môn hay lớp. | BR-09, BR-TEA-11, BR-TEA-12; RB-54..57 |
+| **AC-22** | Live lớp 30 người không đăng nhập: người nhập đúng MSSV có điểm trong bảng điểm lớp, người nhập sai hiện "Ngoài danh sách" và ghép tay được; bài về nhà giao cả người chưa kích hoạt, họ kích hoạt rồi nộp được; bảng điểm và file Excel khớp báo cáo từng hoạt động; sinh viên chỉ thấy điểm của mình. | BR-LRN-08, BR-LRN-09, BR-TEA-13; RB-22, RB-24, RB-58..60 |
+| **AC-23** | Tài khoản mới phải đồng ý điều khoản trước khi vào trang làm việc; đổi phiên bản điều khoản thì được hỏi lại. Sinh viên xoá tài khoản: không đăng nhập được, bảng điểm của giảng viên vẫn đủ điểm dưới tên "Tài khoản đã xoá". Tài khoản quản trị tổ chức còn thành viên bị chặn xoá. Tệp tải dữ liệu chỉ có dữ liệu của chính người tải. | BR-14; RB-62–66; NFR-12 |
+| **AC-24** | Hai tài khoản báo cáo cùng một quiz công khai; báo cáo lặp bị chặn; chủ quiz không tự báo cáo được. Quiz bị ẩn biến khỏi trang chủ, link chơi thử báo không tồn tại, chủ quiz không bật Công khai lại được. | BR-15; RB-67, RB-68 |
+| **AC-25** | Vượt ngưỡng vào phòng bằng PIN bị chặn tạm thời với thông báo rõ; một lỗi cố ý ở web và ở API xuất hiện trong công cụ theo dõi; nhật ký có dòng cho mời thành viên, xuất bản quiz, đóng bài, kết thúc live, xoá tài khoản và không chứa email hay đáp án. | NFR-07, NFR-10, NFR-11; RB-69, RB-70 |
+| **AC-26** | Giảng viên đăng nhập app, chọn lớp và bài kiểm tra giấy, quét 30 phiếu in thử của một lớp HCMUS trong dưới 5 phút; phiếu đọc sai đều vào hàng chờ và xử lý được trên app; tắt mạng giữa chừng rồi bật lại không mất phiếu, không tạo phiếu trùng. Tài khoản Người học hay quản trị tổ chức không vào được app. | BR-16; RB-71–74; NFR-13 |
+| **AC-27** | Bài tự luận 3 câu có rubric, 20 sinh viên, mỗi bài 2 trang: in phiếu, chụp bằng app, các trang gom đúng sinh viên; AI gợi ý điểm; giảng viên sửa một câu, duyệt và công bố; điểm và nhận xét hiện ở trang điểm của sinh viên và bảng điểm lớp. | BR-17, BR-TEA-15; RB-75–79, RB-82 |
+| **AC-28** | Nhật ký gọi AI có đủ dòng cho mỗi câu đã gợi ý và không chứa họ tên, MSSV; chạm hạn mức chi phí thì dừng gợi ý và câu còn lại chuyển "Cần chấm tay"; tắt AI cho một bài thì không có lần gọi nào. | NFR-14; RB-80, RB-81 |
+| **AC-29** | Giảng viên tạo Ô chữ từ khoá "HASHMAP" (7 hàng); hàng có đáp án không chứa chữ cái tương ứng bị báo lỗi tại chỗ. Trình chiếu trên máy chiếu 1280×720 với 3 đội: các hàng căn đúng cột từ khoá, mở hàng khi bấm Đúng, đoán từ khoá giữa chừng cộng điểm theo RB-86; tải lại trang vẫn giữ tiến độ. | BR-18, BR-TEA-16; RB-83, RB-84, RB-86; NFR-16 |
+| **AC-30** | Giảng viên tạo Lật tranh lưới 3×3 với một ảnh 2 MB; người khác mở đường dẫn ảnh hay gọi API trò chơi bị chặn. Trình chiếu: ô chưa lật che kín ảnh, lật từng ô khi bấm Đúng, đoán đúng từ khoá lật toàn bộ. | BR-TEA-17; RB-83, RB-85, RB-86 |
+| **AC-31** | Giảng viên dựng sơ đồ phòng I.42 8 hàng × 10 cột có lối đi giữa và 2 ghế không dùng; tạo buổi thi cho lớp CSC10004 40 sinh viên, xếp ngẫu nhiên cách một ghế khi không đủ ghế thì báo thiếu; đủ ghế thì mỗi người một ghế, kéo thả đổi chỗ đúng; in sơ đồ và danh sách theo chỗ. | BR-19, BR-TEA-19, BR-TEA-20; RB-87 đến RB-89 |
+| **AC-32** | Buổi thi gắn bài kiểm tra giấy 2 mã đề: hai ghế kề nhau không cùng mã; phiếu in sẵn tên có ghế và mã đề; chia lớp hai phòng, xếp một sinh viên vào cả hai buổi bị chặn. | BR-TEA-20; RB-88, RB-90 |
+| **AC-33** | Trong buổi thi: đánh dấu 2 vắng, 1 đến muộn, ghi 1 vi phạm, chuyển 1 người sang ghế trống; kết thúc buổi thì không sửa được, mở lại trong 24 giờ được; xuất danh sách ký tên và biên bản đúng số liệu. Sau khi quét phiếu: báo người có mặt chưa có phiếu và phiếu sai mã đề so với ghế. | BR-TEA-21; RB-91, RB-92 |
+| **AC-34** | Đồng hồ phòng thi chạy đúng từ giờ bắt đầu, nhắc ở mốc 15 và 5 phút, cộng thêm 10 phút; ngắt mạng vẫn chạy. Chọn người 30 lần trong lớp 30 sinh viên không lặp ai; chia 30 người thành 4 nhóm có 8, 8, 7, 7 người. | BR-TEA-22, BR-TEA-23; RB-93, RB-94; NFR-16 |
+
+## **Dữ liệu và kịch bản bổ sung**
+
+Tạo hai lớp thuộc hai giáo viên; một tài khoản ngoài lớp; người chưa làm, đang làm, tự nộp và bị chốt; hai người trùng tên; hơn 10 kết quả có điểm hòa. Thử live mở cho khách và live lớp yêu cầu tài khoản riêng.
+
+Sau giao, thêm một người và loại một người: danh sách/quyền bài cũ giữ nguyên theo RB-23; hoạt động mới dùng roster mới. Lưu trữ lớp chặn tham gia và giao mới, không mất lịch sử hoặc chặn nộp bài đang mở.
+
+Timer thử trước hạn, đúng hạn và sau hạn; lệch đồng hồ khách ±5 phút; mất mạng qua mốc hết giờ; lặp chuyển câu, chuyển sớm và kết thúc. Hết giờ chỉ khóa nhận, không tự chuyển câu hoặc nhận bù khi reconnect.
+
+Core hoàn thành khi cả AC-01-AC-15, AC-17 cùng ngưỡng NFR đạt. AC-18 (quiz công khai, Trung bình) cần đạt trước pilot nếu BR-TEA-09 và BR-GST-06 được giữ, không chặn Core. AC-16 thuộc yêu cầu hỗ trợ (Trung bình): cần đạt trước pilot nếu BR-GST-05 được giữ, nhưng không chặn việc tuyên bố Core. Không bỏ lớp, timer hoặc leaderboard để chỉ nghiệm thu luồng demo cũ. Bản phát hành v1.0 cần đạt thêm AC-16 đến AC-28.
+
+# **13** **Sản phẩm bàn giao và định hướng tiếp theo**
+
+## **13.1 Sản phẩm bàn giao**
+
+* BRD được review cùng danh sách quyết định và thay đổi phạm vi; wireframe của hai luồng và trạng thái lỗi.  
+* Repo nguồn, cấu hình mẫu, hướng dẫn cài đặt và triển khai; script chuẩn bị dữ liệu và bộ dữ liệu mẫu.  
+* Ứng dụng staging chạy cả live và tự làm; kế hoạch kiểm thử, bằng chứng nghiệm thu, số đo chất lượng và hướng dẫn vận hành.  
+* Kịch bản demo và slide trình bày; video nếu nhóm hoặc đơn vị đánh giá yêu cầu.
+
+## **13.2 Tài liệu chuyển tiếp**
+
+Sau khi review Q01-Q13, nhóm phác thảo hai luồng, đánh giá repo/stack và chia issue theo lát cắt. Chỉ viết SRS hoặc use case chi tiết, hợp đồng API và thiết kế dữ liệu cho phần sắp build. ADR được ghi khi có đánh đổi quan trọng cần giữ lý do.
+
+Thứ tự đề xuất: nền repo/CI → tài khoản/quiz → lớp/roster → giao bài → live/timer/leaderboard → báo cáo và pilot. Mỗi lát cắt có owner, reviewer, acceptance criteria và demo; không mặc định lịch sprint khi chưa biết nguồn lực.
+
+## **13.3 Kết luận**
+
+Bản phát hành v1.0 hoàn thiện vòng công việc của giảng viên: soạn quiz nhiều dạng câu, tổ chức live, giao bài về nhà, kiểm tra giấy trắc nghiệm và tự luận có AI gợi ý, app chấm bài trên điện thoại và bảng điểm lớp, cùng các yêu cầu để người dùng thật sử dụng an toàn (quyền dữ liệu cá nhân, báo cáo vi phạm, nhật ký, giám sát). Sau release, nhóm sửa lỗi từ người dùng thật và làm các mục ở 5.4; AI và các tích hợp chỉ đưa vào khi có nhu cầu cụ thể.
+
+## **13.4 Tài liệu tham khảo**
+
+\[T0\] FIT HCMUS EC Project Assignment 2026 v1.0, tháng 03/2026. Tài liệu đầu vào tham khảo cấu trúc BRD.
+
+[\[R1\] Wayground Live Session Modes](https://help.wayground.com/support/solutions/articles/158000404918-live-session-modes-on-wayground)
+
+[\[R2\] Wayground Start or Assign Assessment](https://help.wayground.com/support/solutions/articles/158000404066-assessment-start-a-live-session-or-assign-a-session-as-homework)
+
+[\[R3\] Wayground Reports](https://help.wayground.com/support/solutions/articles/158000404058-reports-on-wayground)
+
+[\[R4\] Quiz.com Trang chủ](https://quiz.com/)
+
+Nguồn sản phẩm được khảo sát ngày 28/10/2026. 
