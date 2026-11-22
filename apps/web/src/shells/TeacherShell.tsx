@@ -12,6 +12,7 @@ import { Bell_, Brand, JoinPinNav } from './parts';
 export type TeacherNav =
   | 'Quiz'
   | 'Hoạt động'
+  | 'Môn học'
   | 'Lớp'
   | 'Trò chơi'
   | 'Phòng thi'
@@ -53,6 +54,7 @@ export function TeacherShell({
           // Lớp chỉ có trong tổ chức.
           ...(orgTeacher
             ? [
+                { label: 'Môn học' as const, icon: BookOpen, to: P.subjects },
                 { label: 'Lớp' as const, icon: Users, to: P.classes },
                 { label: 'Trò chơi' as const, icon: Gamepad2, to: P.games },
                 {

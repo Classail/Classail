@@ -204,25 +204,25 @@ Môn học và kho quiz theo môn (BRD v0.7 BR-TEA-11, RB-54, RB-55). Môn thu�
 
 ### Classes (E4, SCRUM-92)
 
-| Phương thức | Đường dẫn                                                  | Quyền      | Việc                                                              | Màn, quy tắc           |
-| ----------- | ---------------------------------------------------------- | ---------- | ----------------------------------------------------------------- | ---------------------- |
-| GET         | `/class-enrollments/{code}`                                | Mở         | Tra cứu mã lớp cho link/QR, chỉ trả id và tên lớp                 | S-02; BR-CLS-02, RB-21 |
-| GET         | `/classes`                                                 | GV-TC      | Lớp tôi dạy (lọc `archived`)                                      | T-11; RB-46            |
-| POST        | `/classes`                                                 | GV-TC      | Tạo lớp, sinh mã                                                  | T-11; BR-09            |
-| GET         | `/classes/{classId}`                                       | Chủ sở hữu | Chi tiết lớp                                                      | T-12                   |
-| PATCH       | `/classes/{classId}`                                       | Chủ sở hữu | Đổi tên                                                           | T-12                   |
-| PATCH       | `/classes/{classId}/live-form`                             | Chủ sở hữu | Lưu biểu mẫu mặc định của lớp (`{ "form": { "fields": [...] } }`) | F13                    |
-| POST        | `/classes/{classId}/archive`                               | Chủ sở hữu | Lưu trữ lớp                                                       | T-12; RB-21            |
-| POST        | `/classes/{classId}/rotate-code`                           | Chủ sở hữu | Đổi mã, mã cũ hết hiệu lực                                        | T-12; RB-21            |
-| GET         | `/classes/{classId}/members`                               | Chủ sở hữu | Danh sách lớp                                                     | T-12                   |
-| DELETE      | `/classes/{classId}/members/{accountId}`                   | Chủ sở hữu | Loại người học khỏi lớp                                           | T-12; RB-23            |
-| GET         | `/classes/members/template`                                | GV-TC      | Tải file mẫu nhập danh sách lớp (CSV)                             | F11; RB-56             |
-| POST        | `/classes/{classId}/members/import/preview`                | Chủ sở hữu | Xem trước từng dòng: hợp lệ, lỗi, đã có tài khoản                 | F11; RB-56             |
-| POST        | `/classes/{classId}/members/import`                        | Chủ sở hữu | Nhập các dòng hợp lệ, tạo tài khoản chờ kích hoạt, gửi email      | F11; RB-56, RB-57      |
-| POST        | `/classes/{classId}/members/{accountId}/resend-activation` | Chủ sở hữu | Gửi lại email kích hoạt một sinh viên                             | F12; RB-57             |
-| POST        | `/classes/{classId}/members/resend-all-activations`        | Chủ sở hữu | Gửi lại cho mọi sinh viên chưa kích hoạt                          | F12; RB-57             |
-| POST        | `/class-enrollments`                                       | NH-TC      | Vào lớp bằng mã (gọi lặp không tạo trùng)                         | S-02; RB-21, RB-46     |
-| GET         | `/me/classes`                                              | NH-TC      | Lớp của tôi                                                       | S-11                   |
+| Phương thức | Đường dẫn                                                  | Quyền      | Việc                                                                | Màn, quy tắc           |
+| ----------- | ---------------------------------------------------------- | ---------- | ------------------------------------------------------------------- | ---------------------- |
+| GET         | `/class-enrollments/{code}`                                | Mở         | Tra cứu mã lớp cho link/QR, chỉ trả id và tên lớp                   | S-02; BR-CLS-02, RB-21 |
+| GET         | `/classes`                                                 | GV-TC      | Lớp tôi dạy (lọc `archived`, `subjectId`; `none` là chưa phân loại) | T-11; RB-46; F10       |
+| POST        | `/classes`                                                 | GV-TC      | Tạo lớp, sinh mã                                                    | T-11; BR-09            |
+| GET         | `/classes/{classId}`                                       | Chủ sở hữu | Chi tiết lớp                                                        | T-12                   |
+| PATCH       | `/classes/{classId}`                                       | Chủ sở hữu | Đổi tên                                                             | T-12                   |
+| PATCH       | `/classes/{classId}/live-form`                             | Chủ sở hữu | Lưu biểu mẫu mặc định của lớp (`{ "form": { "fields": [...] } }`)   | F13                    |
+| POST        | `/classes/{classId}/archive`                               | Chủ sở hữu | Lưu trữ lớp                                                         | T-12; RB-21            |
+| POST        | `/classes/{classId}/rotate-code`                           | Chủ sở hữu | Đổi mã, mã cũ hết hiệu lực                                          | T-12; RB-21            |
+| GET         | `/classes/{classId}/members`                               | Chủ sở hữu | Danh sách lớp                                                       | T-12                   |
+| DELETE      | `/classes/{classId}/members/{accountId}`                   | Chủ sở hữu | Loại người học khỏi lớp                                             | T-12; RB-23            |
+| GET         | `/classes/members/template`                                | GV-TC      | Tải file mẫu nhập danh sách lớp (CSV)                               | F11; RB-56             |
+| POST        | `/classes/{classId}/members/import/preview`                | Chủ sở hữu | Xem trước từng dòng: hợp lệ, lỗi, đã có tài khoản                   | F11; RB-56             |
+| POST        | `/classes/{classId}/members/import`                        | Chủ sở hữu | Nhập các dòng hợp lệ, tạo tài khoản chờ kích hoạt, gửi email        | F11; RB-56, RB-57      |
+| POST        | `/classes/{classId}/members/{accountId}/resend-activation` | Chủ sở hữu | Gửi lại email kích hoạt một sinh viên                               | F12; RB-57             |
+| POST        | `/classes/{classId}/members/resend-all-activations`        | Chủ sở hữu | Gửi lại cho mọi sinh viên chưa kích hoạt                            | F12; RB-57             |
+| POST        | `/class-enrollments`                                       | NH-TC      | Vào lớp bằng mã (gọi lặp không tạo trùng)                           | S-02; RB-21, RB-46     |
+| GET         | `/me/classes`                                              | NH-TC      | Lớp của tôi                                                         | S-11                   |
 
 `GET /class-enrollments/{code}` chuẩn hóa mã không phân biệt hoa thường và trả `200` với `{ "id": "…", "name": "CSC10004 · Nhóm 2" }` khi mã hợp lệ. Mã không tồn tại hoặc đã bị đổi trả `404 CLASS_CODE_INVALID`; lớp đã lưu trữ trả `409 CLASS_ARCHIVED`. Endpoint không trả roster, email, tên giáo viên hay thông tin tổ chức. Giới hạn tần suất theo RB-70 (`RATE_LIMITS` ở contracts) chưa có ở API, làm trong SCRUM-175. Gửi lại email kích hoạt tối đa 5 lần mỗi giờ mỗi người (RB-57) chưa được kiểm (SCRUM-146).
 

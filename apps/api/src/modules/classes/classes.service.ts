@@ -122,6 +122,7 @@ export class ClassesService {
       orgId,
       archived: query.archived,
       q: query.q,
+      subjectId: query.subjectId,
       ...toSkipTake(query),
       orderBy: toOrderBy(query.sort, ['createdAt', 'name'], {
         createdAt: 'desc',

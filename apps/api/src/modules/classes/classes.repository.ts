@@ -4,11 +4,15 @@ import type {
   Classroom,
   MemberStatus,
   Organization,
+  Subject,
 } from '../../generated/prisma/client';
 import type { LiveForm } from '@aquora/contracts';
 
 /** Một dòng ở trang Lớp học (T-11): kèm số người học đang trong lớp (removedAt null). */
-export type ClassListItem = Classroom & { _count: { members: number } };
+export type ClassListItem = Classroom & {
+  _count: { members: number };
+  subject?: Pick<Subject, 'id' | 'code'> | null;
+};
 
 /** Lớp kèm tên tổ chức và số người học đang trong lớp (T-12). */
 export type ClassroomWithStats = ClassListItem & {
@@ -49,6 +53,7 @@ export interface ClassListFilter {
   /** Bỏ trống: mọi lớp; true: chỉ lớp lưu trữ; false: chỉ lớp đang dùng. */
   archived?: boolean;
   q?: string;
+  subjectId?: string;
   skip: number;
   take: number;
   orderBy: Partial<Record<'createdAt' | 'name', 'asc' | 'desc'>>;
