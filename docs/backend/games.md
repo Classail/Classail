@@ -24,7 +24,7 @@ Căn cứ: BRD v1.0 mục 7.7, BR-18, BR-TEA-16, BR-TEA-17, RB-83 đến RB-86, 
 
 `/teacher/games/{id}/play`, màn nền tối chữ lớn:
 
-1. Thiết lập: không chia đội hoặc 2 đến 8 đội (đặt tên), đếm giờ mỗi câu (không đếm, 10 đến 120 giây).
+1. Thiết lập: không chia đội hoặc 2 đến 8 đội (đặt tên, hoặc lấy tên các nhóm đã chia ở trang lớp trên máy này, F49, RB-94; lớp chia quá 8 nhóm thì chỉ lấy 8 nhóm đầu), đếm giờ mỗi câu (không đếm, 10 đến 120 giây).
 2. Chọn hàng hay ô (bấm hoặc phím số 1 đến 9): câu hỏi hiện chữ lớn kèm số chữ của đáp án và đồng hồ. Bấm tên đội trả lời đúng (hoặc "Đúng" khi không chia đội) để mở hàng hay lật ô và cộng `GAME_SCORING.correct` (10) điểm; "Sai" đánh dấu đỏ, chọn lại được về sau; "Xem đáp án" chỉ hiện chữ, không mở; "Bỏ qua" đóng.
 3. Đoán từ khoá bất kỳ lúc nào (nút hoặc phím K): gõ từ khoá đội đọc, "Kiểm tra" so bằng `answerMatches`; đúng thì chọn đội để mở toàn bộ và cộng `keywordPoints(số chưa mở)` = 20 + 10 × số hàng hay ô chưa mở.
 4. Bảng điểm đội xếp theo điểm. "Chơi lại" xoá tiến độ.

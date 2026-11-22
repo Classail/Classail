@@ -26,8 +26,10 @@ import {
 } from '../../ui';
 import { P } from '../../routes';
 import { useApiQuery } from '../../lib/query';
+import { loadGroups } from '../../lib/classGroups';
 import { Gate } from './Gate';
 import { getGame } from './gameApi';
+import { listMyClasses } from './examRoomApi';
 
 const STAGE = '#0C0C14';
 const LIME = '#C6FF3D';
@@ -139,7 +141,26 @@ function Setup({
     Array.from({ length: GAME_LIMITS.teams.max }, (_, i) => `Đội ${i + 1}`),
   );
   const [timer, setTimer] = useState('30');
+  const [fromClass, setFromClass] = useState('');
   const n = Number(count);
+  // Nhóm đã chia ở trang lớp (F49, RB-94) lưu trên máy này; lớp nào có từ 2 nhóm thì lấy tên nhóm làm tên đội.
+  const classes = useApiQuery(['game-team-classes'], () => listMyClasses());
+  const withGroups = (classes.data?.data ?? [])
+    .map((c) => ({ id: c.id, name: c.name, groups: loadGroups(c.id) }))
+    .filter((c) => c.groups.length >= GAME_LIMITS.teams.min);
+  const pickClassGroups = (classId: string) => {
+    setFromClass(classId);
+    const groups = withGroups.find((c) => c.id === classId)?.groups;
+    if (!groups) return;
+    setCount(String(Math.min(groups.length, GAME_LIMITS.teams.max)));
+    setNames(
+      Array.from(
+        { length: GAME_LIMITS.teams.max },
+        (_, i) => groups[i]?.name || `Đội ${i + 1}`,
+      ),
+    );
+  };
+  const picked = withGroups.find((c) => c.id === fromClass);
   return (
     <TeacherShell
       active="Trò chơi"
@@ -183,6 +204,27 @@ function Setup({
             ]}
           />
         </div>
+        {withGroups.length > 0 && (
+          <SelectField
+            label="Lấy đội từ nhóm đã chia của lớp"
+            value={fromClass}
+            onChange={(e) => pickClassGroups(e.target.value)}
+            options={[
+              { value: '', label: 'Không, tự đặt tên đội' },
+              ...withGroups.map((c) => ({
+                value: c.id,
+                label: `${c.name} · ${c.groups.length} nhóm`,
+              })),
+            ]}
+          />
+        )}
+        {picked && picked.groups.length > GAME_LIMITS.teams.max && (
+          <p className="sm" style={{ color: 'var(--destructive)' }}>
+            Lớp chia {picked.groups.length} nhóm, trò chơi tối đa{' '}
+            {GAME_LIMITS.teams.max} đội: chỉ lấy {GAME_LIMITS.teams.max} nhóm
+            đầu. Chia lại ít nhóm hơn ở trang lớp nếu cần.
+          </p>
+        )}
         {n > 0 && (
           <div
             style={{
