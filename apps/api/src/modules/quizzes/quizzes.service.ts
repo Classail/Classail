@@ -1,3 +1,4 @@
+import { toQuestionData, toQuestionInput } from '../../common/questions';
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   Paginated,
@@ -16,7 +17,11 @@ import type {
   SaveQuizDto,
   UpdateQuizVisibilityDto,
 } from './quizzes.dto';
-import { toQuizDetail, toQuizSummary } from './quizzes.mapper';
+import {
+  toQuizDetail,
+  toQuizSummary,
+  validateQuestionInput,
+} from './quizzes.mapper';
 import { QuizzesPolicy } from './quizzes.policy';
 import {
   QUIZZES_REPOSITORY,
@@ -71,7 +76,13 @@ export class QuizzesService {
     const quiz = await this.repo.createDraft(user.id, {
       title: 'Quiz chưa đặt tên',
       description: '',
-      questions: [{ text: '', options: ['', '', '', ''], correctIndex: null }],
+      questions: [
+        toQuestionData({
+          text: '',
+          options: ['', '', '', ''],
+          correctIndex: null,
+        }),
+      ],
     });
     return toQuizDetail(quiz);
   }
@@ -96,7 +107,7 @@ export class QuizzesService {
     const saved = await this.repo.saveDraft(quizId, dto.version, {
       title: dto.title,
       description: dto.description,
-      questions: dto.questions,
+      questions: dto.questions.map(toQuestionData),
     });
     if (!saved)
       throw new AppError(
@@ -192,11 +203,9 @@ export class QuizzesService {
     const copy = await this.repo.createDraft(user.id, {
       title: dto.title ?? `${quiz.title} (bản sao)`,
       description: quiz.description,
-      questions: quiz.questions.map((question) => ({
-        text: question.text,
-        options: [...question.options],
-        correctIndex: question.correctIndex,
-      })),
+      questions: quiz.questions.map((question) =>
+        toQuestionData(toQuestionInput(question)),
+      ),
     });
     return toQuizDetail(copy);
   }
@@ -230,11 +239,9 @@ export class QuizzesService {
       {
         title: quiz.title,
         description: quiz.description,
-        questions: quiz.questions.map((question) => ({
-          text: question.text,
-          options: [...question.options],
-          correctIndex: question.correctIndex,
-        })),
+        questions: quiz.questions.map((question) =>
+          toQuestionData(toQuestionInput(question)),
+        ),
       },
       quizId,
     );
@@ -302,34 +309,19 @@ export class QuizzesService {
         field: 'questions',
         message: 'Quiz phải có từ 1 đến 100 câu hỏi.',
       });
-    quiz.questions.forEach((question, questionIndex) => {
-      if (!question.text.trim())
-        issues.push({
-          questionIndex,
-          field: 'text',
-          message: 'Thiếu nội dung câu hỏi.',
-        });
-      if (
-        question.options.length !== 4 ||
-        question.options.some((option) => !option.trim())
-      )
-        issues.push({
-          questionIndex,
-          field: 'options',
-          message: 'Mỗi câu có đúng 4 lựa chọn không trống.',
-        });
-      if (
-        question.correctIndex === null ||
-        !Number.isInteger(question.correctIndex) ||
-        question.correctIndex < 0 ||
-        question.correctIndex > 3
-      )
-        issues.push({
-          questionIndex,
-          field: 'correctIndex',
-          message: 'Chọn một đáp án đúng từ 0 đến 3.',
-        });
-    });
+    quiz.questions.forEach((question, i) =>
+      issues.push(
+        ...validateQuestionInput(
+          {
+            ...toQuestionInput(question),
+            ...(['SINGLE_CHOICE', 'MULTIPLE_CHOICE'].includes(question.type)
+              ? { options: question.options }
+              : {}),
+          },
+          i,
+        ),
+      ),
+    );
     return { valid: issues.length === 0, issues };
   }
 

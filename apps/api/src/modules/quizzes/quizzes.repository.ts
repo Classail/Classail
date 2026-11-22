@@ -1,3 +1,4 @@
+import type { QuestionData } from '../../common/questions';
 import type {
   Question,
   Quiz,
@@ -13,12 +14,6 @@ export type QuizListItem = Quiz & {
   _count: { questions: number; assignments: number; liveSessions: number };
   revision: { id: string } | null;
 };
-
-export interface QuestionData {
-  text: string;
-  options: string[];
-  correctIndex: number | null;
-}
 
 export interface QuizContent {
   title: string;

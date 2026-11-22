@@ -1,4 +1,12 @@
-import type { QuestionInput, QuizDetail, QuizSummary } from '@aquora/contracts';
+import type { QuizIssue } from '@aquora/contracts';
+import {
+  QUESTION_TYPES,
+  QUESTION_LIMITS,
+  parseNumericAnswer,
+  type QuestionType,
+} from '@aquora/contracts';
+import type { QuizDetail, QuizSummary } from '@aquora/contracts';
+import { toQuestionInput } from '../../common/questions';
 import type { QuizListItem, QuizWithQuestions } from './quizzes.repository';
 
 // Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
@@ -30,11 +38,153 @@ export function toQuizDetail(quiz: QuizWithQuestions): QuizDetail {
     revisionOfId: quiz.revisionOfId,
     questions: quiz.questions.map((q) => ({
       id: q.id,
-      text: q.text,
-      options: q.options as QuestionInput['options'],
-      correctIndex: q.correctIndex,
+      ...toQuestionInput(q),
     })),
     publishedAt: quiz.publishedAt?.toISOString() ?? null,
     updatedAt: quiz.updatedAt.toISOString(),
   };
+}
+
+/** Quy tắc xuất bản/nhập file dùng chung (RB-02a..h); nhận unknown để báo lỗi JSON sai cấu trúc. */
+export function validateQuestionInput(
+  input: unknown,
+  questionIndex: number,
+): QuizIssue[] {
+  const issues: QuizIssue[] = [];
+  const issue = (field: QuizIssue['field'], message: string) =>
+    issues.push({ questionIndex, field, message });
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    issue('text', 'Câu hỏi phải là một đối tượng.');
+    return issues;
+  }
+  const q = input as Record<string, unknown>;
+  const type = q.type === undefined ? 'SINGLE_CHOICE' : q.type;
+  if (!QUESTION_TYPES.includes(type as QuestionType)) {
+    issue('type', 'Dạng câu hỏi không hợp lệ.');
+    return issues;
+  }
+  if (typeof q.text !== 'string' || !q.text.trim())
+    issue('text', 'Thiếu nội dung câu hỏi.');
+  else if (q.text.length > QUESTION_LIMITS.textMaxLength)
+    issue('text', 'Nội dung câu hỏi tối đa 500 ký tự.');
+  const strings = (
+    value: unknown,
+    min: number,
+    max: number,
+    length: number = QUESTION_LIMITS.optionMaxLength,
+  ): value is string[] =>
+    Array.isArray(value) &&
+    value.length >= min &&
+    value.length <= max &&
+    value.every(
+      (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= length,
+    );
+  const index = (n: unknown) =>
+    Number.isInteger(n) &&
+    (n as number) >= 0 &&
+    (n as number) < QUESTION_LIMITS.choiceOptionCount;
+  switch (type) {
+    case 'SINGLE_CHOICE':
+    case 'MULTIPLE_CHOICE':
+      if (!strings(q.options, 4, 4))
+        issue('options', 'Mỗi câu có đúng 4 lựa chọn không trống.');
+      if (type === 'SINGLE_CHOICE' && !index(q.correctIndex))
+        issue('correctIndex', 'Chọn một đáp án đúng từ 0 đến 3.');
+      if (
+        type === 'MULTIPLE_CHOICE' &&
+        (!Array.isArray(q.correctIndexes) ||
+          q.correctIndexes.length < 1 ||
+          !q.correctIndexes.every(index) ||
+          new Set(q.correctIndexes).size !== q.correctIndexes.length)
+      )
+        issue(
+          'correctIndexes',
+          'Chọn ít nhất một đáp án đúng từ 0 đến 3, không trùng.',
+        );
+      break;
+    case 'TRUE_FALSE':
+      if (typeof q.correct !== 'boolean')
+        issue('correct', 'Chọn đáp án Đúng hoặc Sai.');
+      break;
+    case 'FILL_IN':
+      if (
+        !strings(
+          q.acceptedAnswers,
+          QUESTION_LIMITS.fillInAnswers.min,
+          QUESTION_LIMITS.fillInAnswers.max,
+          QUESTION_LIMITS.fillInAnswers.maxLength,
+        )
+      )
+        issue(
+          'acceptedAnswers',
+          'Nhập từ 1 đến 10 đáp án, mỗi đáp án từ 1 đến 100 ký tự.',
+        );
+      else if (
+        q.numeric === true &&
+        q.acceptedAnswers.some((a) => parseNumericAnswer(a) === null)
+      )
+        issue('acceptedAnswers', 'Đáp án số phải đọc được thành số.');
+      for (const field of [
+        'numeric',
+        'caseSensitive',
+        'ignoreDiacritics',
+        'ignoreWhitespace',
+      ])
+        if (q[field] !== undefined && typeof q[field] !== 'boolean')
+          issue(
+            'acceptedAnswers',
+            'Quy tắc so đáp án phải là giá trị boolean.',
+          );
+      break;
+    case 'ORDERING':
+      if (
+        !strings(
+          q.items,
+          QUESTION_LIMITS.orderingItems.min,
+          QUESTION_LIMITS.orderingItems.max,
+        )
+      )
+        issue(
+          'items',
+          'Nhập từ 3 đến 6 mục không trống, tối đa 200 ký tự mỗi mục.',
+        );
+      break;
+    case 'MATCHING':
+      if (
+        !Array.isArray(q.pairs) ||
+        q.pairs.length < QUESTION_LIMITS.matchingPairs.min ||
+        q.pairs.length > QUESTION_LIMITS.matchingPairs.max ||
+        q.pairs.some(
+          (p) =>
+            !p || typeof p !== 'object' || !strings([p.left, p.right], 2, 2),
+        )
+      )
+        issue(
+          'pairs',
+          'Nhập từ 3 đến 6 cặp, mỗi vế không trống và tối đa 200 ký tự.',
+        );
+      break;
+    case 'POLL':
+      if (
+        !strings(
+          q.options,
+          QUESTION_LIMITS.pollOptions.min,
+          QUESTION_LIMITS.pollOptions.max,
+        )
+      )
+        issue(
+          'options',
+          'Nhập từ 2 đến 6 lựa chọn không trống, tối đa 200 ký tự.',
+        );
+      break;
+    case 'OPEN_ENDED':
+      if (
+        !Number.isInteger(q.maxLength) ||
+        (q.maxLength as number) < 1 ||
+        (q.maxLength as number) > QUESTION_LIMITS.openEndedMaxLength.max
+      )
+        issue('maxLength', 'Giới hạn trả lời phải là số nguyên từ 1 đến 2000.');
+      break;
+  }
+  return issues;
 }

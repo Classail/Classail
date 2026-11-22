@@ -43,7 +43,7 @@ export interface QuizDetail {
   version: number;
   /** Có giá trị khi đây là bản sửa của một quiz đã xuất bản. */
   revisionOfId: Id | null;
-  questions: (QuestionInput & { id: Id })[];
+  questions: (AnyQuestionInput & { id: Id })[];
   publishedAt: IsoDate | null;
   updatedAt: IsoDate;
 }
@@ -52,7 +52,7 @@ export interface QuizDetail {
 export interface SaveQuizRequest {
   title: string;
   description: string;
-  questions: QuestionInput[];
+  questions: AnyQuestionInput[];
   /** Version đang sửa; khác máy chủ thì trả 409 VERSION_CONFLICT. */
   version: number;
 }
@@ -76,7 +76,19 @@ export interface DuplicateQuizRequest {
 export interface QuizIssue {
   /** null: lỗi chung của quiz (ví dụ thiếu tên). */
   questionIndex: number | null;
-  field: 'title' | 'text' | 'options' | 'correctIndex' | 'questions';
+  field:
+    | 'title'
+    | 'text'
+    | 'options'
+    | 'correctIndex'
+    | 'questions'
+    | 'type'
+    | 'correctIndexes'
+    | 'correct'
+    | 'acceptedAnswers'
+    | 'items'
+    | 'pairs'
+    | 'maxLength';
   message: string;
 }
 

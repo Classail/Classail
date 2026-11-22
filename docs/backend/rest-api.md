@@ -164,7 +164,7 @@ Hiện trạng cần sửa (soát nghiệp vụ 21/11, `docs/testing/soat-nghiep
 | POST        | `/quizzes/{quizId}/revision`         | Chủ sở hữu                | Tạo bản sửa (hoặc trả bản đang có)                                 | T-02               |
 | POST        | `/quizzes/{quizId}/revision/publish` | Chủ sở hữu                | Xuất bản bản sửa, hoạt động đã mở giữ bản cũ                       | T-03; RB-04        |
 
-Nhập câu hỏi từ file (F9, BR-TEA-14, RB-61): `multipart/form-data`, trường `file` (.json, .csv UTF-8, .xlsx; tối đa 2 MB, 200 câu). Định dạng cột: `QUESTION_IMPORT_COLUMNS` ở contracts và [question-types.md](question-types.md) mục 6. File có dòng lỗi thì không nhập câu nào.
+Nhập câu hỏi từ file (F9, BR-TEA-14, RB-61): `multipart/form-data`, trường `file` (.json, .csv UTF-8, .xlsx; tối đa 2 MB, 200 câu). Định dạng cột: `QUESTION_IMPORT_COLUMNS` ở contracts và [question-types.md](question-types.md) mục 6. File có dòng lỗi thì không nhập câu nào. File mẫu có đủ 8 dạng. Khi tạo quiz mới hoặc nhập nối, tổng số câu không vượt 100 (kiểm tra trước khi ghi). Bản nháp cho phép thiếu đáp án nhưng phải đúng kiểu và giới hạn; xuất bản kiểm tra đầy đủ từng dạng. Ghép cặp có 3–6 cặp theo QUESTION_LIMITS.
 
 | Phương thức | Đường dẫn                            | Quyền                     | Việc                                                     | Màn, quy tắc     |
 | ----------- | ------------------------------------ | ------------------------- | -------------------------------------------------------- | ---------------- |
@@ -173,7 +173,7 @@ Nhập câu hỏi từ file (F9, BR-TEA-14, RB-61): `multipart/form-data`, trư�
 | POST        | `/quizzes/import`                    | Đăng nhập (không phải QT) | Tạo quiz nháp mới từ file (trường `title` tùy chọn)      | BR-TEA-14; RB-61 |
 | POST        | `/quizzes/{quizId}/import`           | Chủ sở hữu                | Thêm câu vào cuối quiz nháp, kèm trường `version`        | BR-TEA-14; RB-61 |
 
-Dạng câu hỏi (BRD v0.7 RB-02a đến RB-02h): mỗi câu có `type` (`SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE`, `FILL_IN`, `ORDERING`, `MATCHING`, `POLL`, `OPEN_ENDED`); thiếu `type` là `SINGLE_CHOICE`. Nội dung từng dạng, câu trả lời (`AnswerValue`) và cách chấm: [question-types.md](question-types.md). F18 chuyển `SaveQuizRequest.questions`, `QuizDetail.questions` sang `AnyQuestionInput`; F19, F20 thêm `response` vào câu trả lời live và bài tự làm (trường đã có trong contracts, tùy chọn).
+Dạng câu hỏi (BRD v0.7 RB-02a đến RB-02h): mỗi câu có `type` (`SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE`, `FILL_IN`, `ORDERING`, `MATCHING`, `POLL`, `OPEN_ENDED`); thiếu `type` là `SINGLE_CHOICE`. Nội dung từng dạng, câu trả lời (`AnswerValue`) và cách chấm: [question-types.md](question-types.md). `SaveQuizRequest.questions` và `QuizDetail.questions` dùng `AnyQuestionInput` (8 dạng); F19, F20 thêm `response` vào câu trả lời live và bài tự làm (trường đã có trong contracts, tùy chọn).
 
 ### Public quizzes (BR-GST-06)
 

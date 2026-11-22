@@ -1,5 +1,9 @@
 'use client';
 
+import { QuestionTypeEditor } from './QuestionTypeEditor';
+import { ImportQuestionsDialog } from './ImportQuestionsDialog';
+import { QuestionPreview } from './QuestionPreview';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Navigate,
@@ -24,17 +28,21 @@ import {
   EmptyState,
   ErrorState,
   Ic,
-  Key,
   Notice,
   SaveIndicator,
   Skel,
   TextArea,
   TextField,
-  LETTERS,
+  SelectField,
   toast,
 } from '../../ui';
 import { P } from '../../routes';
-import type { QuestionInput, QuizDetail } from '@aquora/contracts';
+import {
+  QUESTION_TYPES,
+  type AnyQuestionInput,
+  type QuestionType,
+  type QuizDetail,
+} from '@aquora/contracts';
 import {
   NETWORK_ERROR,
   errorMessage,
@@ -47,12 +55,19 @@ import {
   QUIZ_FORBIDDEN,
   isQuizForbidden,
   quizApi,
+  importIntoQuiz,
   toQuestionInput,
 } from './quizApi';
-import { isBlankQuestion, issuesByQuestion, questionIssues } from './validate';
+import {
+  createQuestion,
+  QUESTION_LABELS,
+  isBlankQuestion,
+  issuesByQuestion,
+  questionIssues,
+} from './validate';
 
 /** Câu hỏi đang soạn: `key` chỉ dùng phía máy khách vì API tạo lại id câu sau mỗi lần lưu. */
-type DraftQuestion = QuestionInput & { key: string };
+type DraftQuestion = AnyQuestionInput & { key: string };
 type Draft = {
   title: string;
   description: string;
@@ -64,11 +79,9 @@ type SaveState = 'saved' | 'saving' | 'failed' | 'conflict';
 const MAX_QUESTIONS = 100;
 
 const newKey = () => `k_${Math.random().toString(36).slice(2, 10)}`;
-const blank = (): DraftQuestion => ({
+const blank = (type: QuestionType = 'SINGLE_CHOICE'): DraftQuestion => ({
+  ...createQuestion(type),
   key: newKey(),
-  text: '',
-  options: ['', '', '', ''],
-  correctIndex: null,
 });
 const toDraft = (quiz: QuizDetail): Draft => ({
   title: quiz.title,
@@ -204,6 +217,9 @@ function EditorBody({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [newType, setNewType] = useState<QuestionType>('SINGLE_CHOICE');
+  const [preview, setPreview] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   /** Quiz gốc (khi đang sửa bản sửa) để ghi ngày xuất bản. */
   const [original, setOriginal] = useState<QuizDetail | null>(null);
   /** Bản sửa đang có (khi xem quiz đã xuất bản) để đổi nút Tạo / Mở bản sửa. */
@@ -265,7 +281,7 @@ function EditorBody({
 
   // Lưu nháp tự động sau mỗi thay đổi (debounce 700 ms). Lỗi thì báo "Chưa lưu được" và cho Thử lại.
   useEffect(() => {
-    if (!dirty || readOnly || conflictRef.current) return;
+    if (!dirty || readOnly || showImport || conflictRef.current) return;
     setSave('saving');
     const t = setTimeout(() => {
       void enqueue(async () => {
@@ -297,7 +313,7 @@ function EditorBody({
       });
     }, 700);
     return () => clearTimeout(t);
-  }, [draft, dirty, tick, readOnly, enqueue, persist]);
+  }, [draft, dirty, tick, readOnly, showImport, enqueue, persist]);
 
   // Rời trang khi còn thay đổi chưa lưu: gửi lần lưu cuối (không chờ kết quả).
   useEffect(
@@ -339,7 +355,7 @@ function EditorBody({
       toast(`Một quiz tối đa ${MAX_QUESTIONS} câu.`, 'danger');
       return;
     }
-    update((d) => ({ ...d, questions: [...d.questions, blank()] }));
+    update((d) => ({ ...d, questions: [...d.questions, blank(newType)] }));
     setCur(n);
   };
   const remove = () => {
@@ -358,9 +374,8 @@ function EditorBody({
     update((d) => {
       const arr = [...d.questions];
       arr.splice(idx + 1, 0, {
-        ...qn,
+        ...structuredClone(qn),
         key: newKey(),
-        options: [...qn.options] as QuestionInput['options'],
       });
       return { ...d, questions: arr };
     });
@@ -382,8 +397,6 @@ function EditorBody({
   );
   const qServerError = (field: string) =>
     serverErrors[`questions[${idx}].${field}`];
-  const optionError = (i: number) =>
-    serverErrors[`questions[${idx}].options[${i}]`];
 
   const originalDate = original?.publishedAt ?? original?.updatedAt;
   const subText = readOnly
@@ -459,6 +472,13 @@ function EditorBody({
                 time={hhmm(savedAt)}
               />
             )}
+            <Button
+              variant="secondary"
+              disabled={busy || save === 'conflict'}
+              onClick={() => setShowImport(true)}
+            >
+              Nhập từ file
+            </Button>
             {isRevision && (
               <Button variant="ghost" onClick={() => setConfirmCancel(true)}>
                 Huỷ bản sửa
@@ -534,7 +554,7 @@ function EditorBody({
             <>
               <span className="label">0 câu</span>
               <p className="sm muted">
-                Thêm câu đầu tiên. Mỗi câu có 4 lựa chọn và đúng một đáp án.
+                Chọn dạng và thêm câu đầu tiên để bắt đầu.
               </p>
             </>
           ) : (
@@ -619,7 +639,8 @@ function EditorBody({
                         textOverflow: 'ellipsis',
                       }}
                     >
-                      Câu {i + 1} · {x.text.trim() || 'Chưa có nội dung'}
+                      Câu {i + 1} · {QUESTION_LABELS[x.type ?? 'SINGLE_CHOICE']}{' '}
+                      · {x.text.trim() || 'Chưa có nội dung'}
                     </span>
                     {issuesByQ[i].length > 0 && (
                       <span
@@ -634,6 +655,17 @@ function EditorBody({
                 </li>
               ))}
             </ul>
+          )}
+          {!readOnly && (
+            <SelectField
+              label="Dạng câu mới"
+              value={newType}
+              onChange={(e) => setNewType(e.target.value as QuestionType)}
+              options={QUESTION_TYPES.map((type) => ({
+                value: type,
+                label: QUESTION_LABELS[type],
+              }))}
+            />
           )}
           {!readOnly && (
             <Button
@@ -757,111 +789,47 @@ function EditorBody({
                   setQ(idx, (x) => ({ ...x, text: e.target.value }))
                 }
               />
-              <div className="field">
-                <span className="label" id="opts-label">
-                  4 lựa chọn
-                </span>
-                <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-                  role="radiogroup"
-                  aria-labelledby="opts-label"
-                >
-                  {qn.options.map((o, i) => (
-                    <div
-                      key={i}
-                      style={{
-                        display: 'flex',
-                        gap: 12,
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <Key letter={LETTERS[i]} />
-                      <input
-                        className="input"
-                        type="text"
-                        value={o}
-                        readOnly={readOnly}
-                        maxLength={200}
-                        aria-invalid={optionError(i) ? true : undefined}
-                        title={optionError(i)}
-                        aria-label={`Lựa chọn ${'ABCD'[i]}`}
-                        style={{ flex: '1 1 200px', width: 'auto' }}
-                        onChange={(e) =>
-                          setQ(idx, (x) => {
-                            const opts = [
-                              ...x.options,
-                            ] as QuestionInput['options'];
-                            opts[i] = e.target.value;
-                            return { ...x, options: opts };
-                          })
-                        }
-                      />
-                      <label
-                        className="sm md"
-                        style={{
-                          display: 'inline-flex',
-                          gap: 8,
-                          alignItems: 'center',
-                          cursor: readOnly ? 'default' : 'pointer',
-                          padding: '6px 12px',
-                          borderRadius: 999,
-                          border: `2.5px solid ${qn.correctIndex === i ? 'var(--ink)' : 'var(--border)'}`,
-                          background:
-                            qn.correctIndex === i
-                              ? 'var(--success-bg)'
-                              : 'transparent',
-                        }}
-                      >
-                        <input
-                          type="radio"
-                          name={`correct-${qn.key}`}
-                          checked={qn.correctIndex === i}
-                          disabled={readOnly}
-                          onChange={() =>
-                            setQ(idx, (x) => ({ ...x, correctIndex: i }))
-                          }
-                          style={{
-                            width: 20,
-                            height: 20,
-                            accentColor: 'var(--primary)',
-                          }}
-                        />
-                        Đáp án đúng
-                      </label>
-                    </div>
-                  ))}
-                </div>
-                {optionError(0) ||
-                optionError(1) ||
-                optionError(2) ||
-                optionError(3) ||
-                qServerError('options') ||
-                qServerError('correctIndex') ? (
-                  <div className="hint hint-error" role="alert">
-                    <Ic i={TriangleAlert} size={16} />
-                    <span>
-                      {[0, 1, 2, 3].map(optionError).find(Boolean) ??
-                        qServerError('options') ??
-                        qServerError('correctIndex')}
-                    </span>
-                  </div>
-                ) : qn.correctIndex === null && !isBlankQuestion(qn) ? (
-                  <div className="hint hint-error" role="alert">
-                    <Ic i={TriangleAlert} size={16} />
-                    <span>
-                      Chọn đúng một đáp án cho câu này trước khi xuất bản.
-                    </span>
-                  </div>
-                ) : (
-                  <div className="hint">
-                    <span>
-                      Đúng một đáp án mỗi câu. Người học thấy A–D theo thứ tự
-                      này.
-                    </span>
-                  </div>
-                )}
-              </div>
+              <SelectField
+                label="Dạng câu hỏi"
+                value={qn.type ?? 'SINGLE_CHOICE'}
+                disabled={readOnly || !isBlankQuestion(qn)}
+                hint={
+                  !isBlankQuestion(qn)
+                    ? 'Chỉ đổi dạng khi câu còn trống.'
+                    : undefined
+                }
+                options={QUESTION_TYPES.map((type) => ({
+                  value: type,
+                  label: QUESTION_LABELS[type],
+                }))}
+                onChange={(e) =>
+                  setQ(idx, (x) => ({
+                    ...createQuestion(e.target.value as QuestionType),
+                    key: x.key,
+                  }))
+                }
+              />
+              <QuestionTypeEditor
+                value={qn}
+                readOnly={readOnly}
+                onChange={(value) =>
+                  setQ(idx, (x) => ({ ...value, key: x.key }))
+                }
+              />
+              {issuesByQ[idx]?.length > 0 && (
+                <Notice tone="warning" title="Câu hỏi cần bổ sung">
+                  {issuesByQ[idx].join(' ')}
+                </Notice>
+              )}
+              <Button variant="secondary" onClick={() => setPreview((v) => !v)}>
+                {preview ? 'Đóng xem trước' : 'Xem trước như người làm thấy'}
+              </Button>
+              {preview && (
+                <QuestionPreview
+                  key={`${qn.key}-${JSON.stringify(toQuestionInput(qn))}`}
+                  question={qn}
+                />
+              )}
               <div
                 style={{
                   display: 'flex',
@@ -927,6 +895,37 @@ function EditorBody({
           Mọi thay đổi trong bản sửa sẽ mất. Quiz đã xuất bản và các hoạt động
           đã mở không đổi.
         </Dialog>
+      )}
+      {showImport && (
+        <ImportQuestionsDialog
+          quizId={quiz.id}
+          onClose={() => setShowImport(false)}
+          onImportInto={async (file) => {
+            let imported: QuizDetail | undefined;
+            await enqueue(async () => {
+              if (dirtyRef.current) await persist();
+              imported = await importIntoQuiz(
+                quiz.id,
+                versionRef.current,
+                file,
+              );
+              versionRef.current = imported.version;
+              const next = toDraft(imported);
+              draftRef.current = next;
+              dirtyRef.current = false;
+              stopped.current = true;
+              setDraft(next);
+              setDirty(false);
+              setSave('saved');
+            });
+            if (!imported) throw new Error('Không nhập được file.');
+            return imported;
+          }}
+          onImported={() => {
+            setShowImport(false);
+            onReload();
+          }}
+        />
       )}
     </TeacherShell>
   );

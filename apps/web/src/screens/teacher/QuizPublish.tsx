@@ -19,7 +19,7 @@ import { P } from '../../routes';
 import { errorMessage, isApiError } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { QUIZ_FORBIDDEN, isQuizForbidden, quizApi } from './quizApi';
-import { questionTitle, splitIssues } from './validate';
+import { questionTitle, QUESTION_LABELS, splitIssues } from './validate';
 
 type PublishData = {
   quiz: QuizDetail;
@@ -137,16 +137,15 @@ function PublishBody({
       >
         {valid ? (
           <Notice tone="success" title="Quiz hợp lệ">
-            {quiz.questions.length} câu, mỗi câu 4 lựa chọn và đúng một đáp án.
-            Sau khi xuất bản bạn tổ chức live hoặc giao bài được ngay.
+            {quiz.questions.length} câu hợp lệ theo dạng đã chọn. Sau khi xuất
+            bản bạn tổ chức live hoặc giao bài được ngay.
           </Notice>
         ) : (
           <Notice
             tone="danger"
             title={`${total} lỗi cần sửa trước khi xuất bản`}
           >
-            Quiz chỉ xuất bản được khi mọi câu có nội dung, đủ 4 lựa chọn và
-            đúng một đáp án.
+            Quiz chỉ xuất bản được khi mọi câu hợp lệ theo dạng đã chọn.
           </Notice>
         )}
         <ul aria-label="Kết quả kiểm tra">
@@ -169,6 +168,9 @@ function PublishBody({
                   </span>
                   <span style={{ flex: 1 }}>
                     {questionTitle(qn, i).split(' · ').slice(1).join(' · ')}
+                    <span className="cap muted" style={{ display: 'block' }}>
+                      {QUESTION_LABELS[qn.type ?? 'SINGLE_CHOICE']}
+                    </span>
                   </span>
                   <span
                     className="sm"

@@ -87,6 +87,8 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
           revisionOfId,
           questions: {
             create: content.questions.map((question, position) => ({
+              type: question.type,
+              details: question.details ?? Prisma.DbNull,
               text: question.text,
               options: [...question.options],
               correctIndex: question.correctIndex,
@@ -152,6 +154,8 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
         data: content.questions.map((question, position) => ({
           quizId: id,
           position,
+          type: question.type,
+          details: question.details ?? Prisma.DbNull,
           text: question.text,
           options: [...question.options],
           correctIndex: question.correctIndex,
@@ -268,6 +272,8 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
         data: revision.questions.map((question, position) => ({
           quizId: targetId,
           position,
+          type: question.type,
+          details: question.details ?? Prisma.DbNull,
           text: question.text,
           options: [...question.options],
           correctIndex: question.correctIndex,
