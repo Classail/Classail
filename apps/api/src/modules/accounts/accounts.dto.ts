@@ -7,11 +7,12 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import type {
-  AcceptTermsRequest,
-  DeleteAccountRequest,
-  SetActiveOrganizationRequest,
-  UpdateMeRequest,
+import {
+  ACCOUNT_LIMITS,
+  type AcceptTermsRequest,
+  type DeleteAccountRequest,
+  type SetActiveOrganizationRequest,
+  type UpdateMeRequest,
 } from '@aquora/contracts';
 
 // Request DTO của mô-đun accounts. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
@@ -20,11 +21,17 @@ const trim = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim() : value;
 
 export class UpdateMeDto implements UpdateMeRequest {
-  @ApiProperty({ minLength: 1, maxLength: 40, example: 'Nguyễn Thu Hà' })
+  @ApiProperty({
+    minLength: 1,
+    maxLength: ACCOUNT_LIMITS.nameMaxLength,
+    example: 'Nguyễn Thu Hà',
+  })
   @Transform(trim)
-  @IsString()
+  @IsString({ message: 'Tên hiển thị phải là chữ.' })
   @MinLength(1, { message: 'Tên hiển thị không được để trống.' })
-  @MaxLength(40, { message: 'Tên hiển thị tối đa 40 ký tự.' })
+  @MaxLength(ACCOUNT_LIMITS.nameMaxLength, {
+    message: `Tên hiển thị tối đa ${ACCOUNT_LIMITS.nameMaxLength} ký tự.`,
+  })
   name!: string;
 }
 
@@ -46,9 +53,9 @@ export class AcceptTermsDto implements AcceptTermsRequest {
     example: '1.0',
     description: 'Phải bằng LEGAL_TERMS_VERSION ở contracts (RB-62)',
   })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(20)
+  @IsString({ message: 'Phiên bản điều khoản phải là chữ.' })
+  @MinLength(1, { message: 'Thiếu phiên bản điều khoản.' })
+  @MaxLength(20, { message: 'Phiên bản điều khoản tối đa 20 ký tự.' })
   termsVersion!: string;
 }
 
@@ -58,8 +65,8 @@ export class DeleteAccountDto implements DeleteAccountRequest {
     description: 'Nhập lại email của tài khoản để xác nhận (RB-63)',
   })
   @Transform(trim)
-  @IsString()
+  @IsString({ message: 'Email xác nhận phải là chữ.' })
   @MinLength(1, { message: 'Nhập email của bạn để xác nhận.' })
-  @MaxLength(320)
+  @MaxLength(320, { message: 'Email tối đa 320 ký tự.' })
   confirmEmail!: string;
 }

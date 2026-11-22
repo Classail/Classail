@@ -164,7 +164,7 @@ describe('ProblemDetailsFilter', () => {
 
     expect(body.code).toBe('VALIDATION_FAILED');
     expect(body.errors).toEqual([
-      { field: 'isAdmin', message: 'property isAdmin should not exist' },
+      { field: 'isAdmin', message: 'Trường này không được phép gửi lên.' },
     ]);
   });
 

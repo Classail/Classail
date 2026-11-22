@@ -48,14 +48,14 @@ const MAILS: Record<string, Mail> = {
   },
   verify: {
     tag: 'Xác minh email khi đăng ký',
-    to: 'ban@truong.edu.vn',
+    to: 'ban@hcmus.edu.vn',
     subject: 'Xác minh email Aquora',
     title: 'Xác minh địa chỉ email của bạn',
     body: [
       'Bấm nút dưới đây để hoàn tất đăng ký. Bạn cần xác minh trước khi soạn quiz hoặc làm bài.',
     ],
     cta: 'Xác minh email',
-    href: P.verifyEmail('ban@truong.edu.vn'),
+    href: P.verifyEmail('ban@hcmus.edu.vn'),
     note: 'Liên kết có hiệu lực 24 giờ. Hết hạn thì yêu cầu gửi lại ở màn Xác minh email.',
   },
   reset: {

@@ -29,27 +29,27 @@ const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
 export class ImportStudentRowDto implements ImportStudentRow {
-  @ApiProperty({ example: '20120001' })
+  @ApiProperty({ example: '22120001' })
   @Transform(trim)
-  @IsString()
+  @IsString({ message: 'MSSV phải là chữ số dạng chuỗi.' })
   studentId!: string;
 
-  @ApiProperty({ example: 'Nguyễn Văn A' })
+  @ApiProperty({ example: 'Trần Minh Khoa' })
   @Transform(trim)
-  @IsString()
+  @IsString({ message: 'Họ tên phải là chữ.' })
   name!: string;
 
-  @ApiProperty({ example: 'a.nguyen@hcmus.edu.vn' })
+  @ApiProperty({ example: 'khoa.tm@hcmus.edu.vn' })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
-  @IsString()
+  @IsString({ message: 'Email phải là chữ.' })
   email!: string;
 }
 
 export class ImportStudentsDto implements ImportStudentsRequest {
   @ApiProperty({ type: [ImportStudentRowDto], maxItems: 500 })
-  @IsArray()
+  @IsArray({ message: 'Danh sách sinh viên phải là một mảng.' })
   @ArrayMaxSize(500, { message: 'Tối đa 500 dòng.' })
   @ValidateNested({ each: true })
   @Type(() => ImportStudentRowDto)

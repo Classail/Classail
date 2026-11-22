@@ -17,9 +17,10 @@ import { DEV_ACCOUNTS } from '@/lib/devAccounts';
 import { useMe, useSession } from '@/lib/session';
 import { P } from '../../routes';
 import { Frame, StatusIcon, safeReturnTo } from './Frame';
+import { ACCOUNT_LIMITS } from '@aquora/contracts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const EMAIL_FORMAT = 'Email chưa đúng định dạng, ví dụ ban@truong.edu.vn.';
+const EMAIL_FORMAT = 'Email chưa đúng định dạng, ví dụ ban@hcmus.edu.vn.';
 
 /** Không có returnTo thì về trang vào; người dùng tự chọn giao diện vai trò từ đó. */
 const home = () => P.enter;
@@ -208,8 +209,8 @@ export function RegisterPage() {
     const email = f.email.trim().toLowerCase();
     if (!EMAIL_RE.test(email)) next.email = EMAIL_FORMAT;
     if (f.password.length < 8) next.password = 'Mật khẩu cần ít nhất 8 ký tự.';
-    if (!f.name.trim() || f.name.trim().length > 40)
-      next.name = 'Nhập tên hiển thị, tối đa 40 ký tự.';
+    if (!f.name.trim() || f.name.trim().length > ACCOUNT_LIMITS.nameMaxLength)
+      next.name = `Nhập tên hiển thị, tối đa ${ACCOUNT_LIMITS.nameMaxLength} ký tự.`;
     setErr(next);
     if (next.email || next.password || next.name) return;
 
@@ -250,7 +251,7 @@ export function RegisterPage() {
           label="Email"
           type="email"
           autoComplete="email"
-          placeholder="ban@truong.edu.vn"
+          placeholder="ban@hcmus.edu.vn"
           value={f.email}
           error={err.email}
           onChange={(e) => setF({ ...f, email: e.target.value })}
@@ -294,7 +295,7 @@ export function VerifyEmailPage() {
   const [sp] = useSearchParams();
   const me = useMe();
   const [failed, setFailed] = useState(false);
-  const email = sp.get('email') ?? me?.email ?? 'ban@truong.edu.vn';
+  const email = sp.get('email') ?? me?.email ?? 'ban@hcmus.edu.vn';
   const [left, setLeft] = useState(RESEND_SECONDS);
   useEffect(() => {
     if (left <= 0) return;
@@ -479,7 +480,7 @@ export function ForgotPage() {
         <TextField
           label="Email"
           type="email"
-          placeholder="ban@truong.edu.vn"
+          placeholder="ban@hcmus.edu.vn"
           value={email}
           error={error}
           onChange={(e) => setEmail(e.target.value)}
