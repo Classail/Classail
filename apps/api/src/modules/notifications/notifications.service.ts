@@ -6,6 +6,7 @@ import { AppError } from '../../common/errors/app-error';
 import {
   EVENTS,
   type AssignmentClosedEvent,
+  type EssayAiBudgetReachedEvent,
   type InvitationCreatedEvent,
 } from '../../common/events';
 import type { Notification } from '../../generated/prisma/client';
@@ -150,6 +151,29 @@ export class NotificationsService {
       }),
     );
     await this.repo.createMany(notifications);
+  }
+
+  /**
+   * Nghe EVENTS.essayAiBudgetReached (hàng đợi gợi ý điểm tự luận phát) — báo chủ bài AI đã dừng vì chạm hạn mức chi
+   * phí, các câu còn lại cần chấm tay (RB-81, SCRUM-182). Một thông báo SYSTEM, memberId null.
+   */
+  @OnEvent(EVENTS.essayAiBudgetReached)
+  async onEssayAiBudgetReached(
+    event: EssayAiBudgetReachedEvent,
+  ): Promise<void> {
+    const limit =
+      event.scope === 'EXAM'
+        ? 'hạn mức chi phí của bài'
+        : 'hạn mức chi phí AI của tháng';
+    await this.repo.createMany([
+      {
+        accountId: event.accountId,
+        kind: 'SYSTEM',
+        title: `AI dừng gợi ý: ${event.examTitle}`,
+        text: `Đã chạm ${limit}. Các câu chưa có gợi ý chuyển "Cần chấm tay"; bạn vẫn chấm và duyệt bình thường.`,
+        memberId: null,
+      },
+    ]);
   }
 
   /** Mẫu đã làm (giống QuizzesService.findOwned): tìm thông báo, không có thì 404, không phải của mình thì 403. */

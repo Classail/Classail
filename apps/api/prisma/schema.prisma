@@ -135,6 +135,29 @@ enum EssayExamStatus {
 }
 
 /// Bài làm của một sinh viên (DR-21).
+/// Lý do một câu tự luận cần chấm tay (RB-79, RB-81).
+enum EssayManualReason {
+  LOW_CONFIDENCE
+  ILLEGIBLE
+  AI_ERROR
+  AI_DISABLED
+  BUDGET
+}
+
+/// Loại sự kiện trong lịch sử điểm từng câu (RB-82).
+enum EssayScoreEventKind {
+  /// AI gợi ý điểm (scores, comment, confidence).
+  AI_SUGGESTED
+  /// Câu chuyển chấm tay (reason).
+  MANUAL_REQUIRED
+  /// Giảng viên lưu điểm chốt (scores, comment, actorId).
+  LECTURER_SCORED
+  /// Gợi ý AI bị bỏ: chụp lại trang, trang chuyển sang bài khác hoặc sửa rubric.
+  SUGGESTION_CLEARED
+  /// Điểm chốt bị bỏ vì rubric của câu đổi (RB-75).
+  FINAL_CLEARED
+}
+
 enum EssayScriptStatus {
   INCOMPLETE
   AI_PENDING
@@ -190,6 +213,7 @@ model Account {
   quizReports        QuizReport[]
   essayExams         EssayExam[]
   essayScripts       EssayScript[]         @relation("EssayScriptStudent")
+  essayScoreEvents   EssayScoreEvent[]     @relation("EssayScoreEventActor")
 
   @@map("accounts")
 }
@@ -703,20 +727,22 @@ model AuditLog {
 
 /// Bài kiểm tra tự luận trên giấy (BR-TEA-15, RB-75, DR-20). Câu và rubric ở EssayQuestion.
 model EssayExam {
-  id             String          @id @default(uuid()) @db.Uuid
-  ownerId        String          @map("owner_id") @db.Uuid
-  classId        String          @map("class_id") @db.Uuid
-  title          String
-  status         EssayExamStatus @default(DRAFT)
+  id                 String          @id @default(uuid()) @db.Uuid
+  ownerId            String          @map("owner_id") @db.Uuid
+  classId            String          @map("class_id") @db.Uuid
+  title              String
+  status             EssayExamStatus @default(DRAFT)
   /// Tắt thì không gọi AI, giảng viên chấm tay toàn bộ (NFR-14).
-  aiEnabled      Boolean         @default(true) @map("ai_enabled")
+  aiEnabled          Boolean         @default(true) @map("ai_enabled")
   /// Số trang in một bộ phiếu, tính từ essayLayout khi lưu câu.
-  pageCount      Int             @default(0) @map("page_count")
-  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  lockedAt       DateTime?       @map("locked_at") @db.Timestamptz(3)
-  publishedAt    DateTime?       @map("published_at") @db.Timestamptz(3)
+  pageCount          Int             @default(0) @map("page_count")
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  lockedAt           DateTime?       @map("locked_at") @db.Timestamptz(3)
+  publishedAt        DateTime?       @map("published_at") @db.Timestamptz(3)
   /// Đã xoá ảnh trang và ảnh vùng trả lời (30 ngày sau khi công bố, RB-53); điểm giữ nguyên.
-  imagesPurgedAt DateTime?       @map("images_purged_at") @db.Timestamptz(3)
+  imagesPurgedAt     DateTime?       @map("images_purged_at") @db.Timestamptz(3)
+  /// Lần gần nhất đã báo chủ bài chạm hạn mức chi phí AI (RB-81); báo lại khi sang tháng mới.
+  aiBudgetNotifiedAt DateTime?       @map("ai_budget_notified_at") @db.Timestamptz(3)
 
   owner     Account         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   classroom Classroom       @relation(fields: [classId], references: [id], onDelete: Cascade)
@@ -764,10 +790,11 @@ model EssayScript {
   approvedAt DateTime?         @map("approved_at") @db.Timestamptz(3)
   createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  exam    EssayExam     @relation(fields: [examId], references: [id], onDelete: Cascade)
-  account Account?      @relation("EssayScriptStudent", fields: [accountId], references: [id], onDelete: SetNull)
-  pages   EssayPage[]
-  answers EssayAnswer[]
+  exam        EssayExam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  account     Account?          @relation("EssayScriptStudent", fields: [accountId], references: [id], onDelete: SetNull)
+  pages       EssayPage[]
+  answers     EssayAnswer[]
+  scoreEvents EssayScoreEvent[]
 
   @@unique([examId, studentId])
   @@index([examId, status])
@@ -800,22 +827,24 @@ model EssayPage {
 
 /// Câu trả lời của một câu trong bài làm: chữ AI chép, điểm gợi ý, điểm chốt và người duyệt (RB-78, RB-82).
 model EssayAnswer {
-  id            String    @id @default(uuid()) @db.Uuid
-  scriptId      String    @map("script_id") @db.Uuid
-  questionIndex Int       @map("question_index")
+  id            String             @id @default(uuid()) @db.Uuid
+  scriptId      String             @map("script_id") @db.Uuid
+  questionIndex Int                @map("question_index")
   /// Ảnh vùng trả lời đã cắt (kho riêng tư).
-  regionPath    String?   @map("region_path")
+  regionPath    String?            @map("region_path")
   transcript    String?
   /// EssayCriterionScore[]
-  aiScores      Json?     @map("ai_scores")
-  aiComment     String?   @map("ai_comment")
-  aiConfidence  Float?    @map("ai_confidence")
-  needsManual   Boolean   @default(false) @map("needs_manual")
+  aiScores      Json?              @map("ai_scores")
+  aiComment     String?            @map("ai_comment")
+  aiConfidence  Float?             @map("ai_confidence")
+  needsManual   Boolean            @default(false) @map("needs_manual")
+  /// Lý do cần chấm tay; null khi needsManual = false.
+  manualReason  EssayManualReason? @map("manual_reason")
   /// EssayCriterionScore[]
-  finalScores   Json?     @map("final_scores")
-  finalComment  String?   @map("final_comment")
-  reviewedBy    String?   @map("reviewed_by") @db.Uuid
-  reviewedAt    DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  finalScores   Json?              @map("final_scores")
+  finalComment  String?            @map("final_comment")
+  reviewedBy    String?            @map("reviewed_by") @db.Uuid
+  reviewedAt    DateTime?          @map("reviewed_at") @db.Timestamptz(3)
 
   script EssayScript @relation(fields: [scriptId], references: [id], onDelete: Cascade)
 
@@ -823,10 +852,34 @@ model EssayAnswer {
   @@map("essay_answers")
 }
 
-/// Nhật ký mỗi lần gọi AI (RB-81, DR-22). Không lưu ảnh, chữ viết hay danh tính sinh viên.
+/// Lịch sử điểm từng câu (RB-82): mỗi lần AI gợi ý, câu chuyển chấm tay, giảng viên lưu điểm hay điểm bị bỏ là một
+/// dòng; không sửa, không xoá (trừ khi xoá bài làm hay bài).
+model EssayScoreEvent {
+  id            String              @id @default(uuid()) @db.Uuid
+  scriptId      String              @map("script_id") @db.Uuid
+  questionIndex Int                 @map("question_index")
+  kind          EssayScoreEventKind
+  /// EssayCriterionScore[]; có ở AI_SUGGESTED, LECTURER_SCORED.
+  scores        Json?
+  comment       String?
+  confidence    Float?
+  reason        EssayManualReason?
+  /// Giảng viên thực hiện; null khi AI hoặc hệ thống.
+  actorId       String?             @map("actor_id") @db.Uuid
+  at            DateTime            @default(now()) @db.Timestamptz(3)
+
+  script EssayScript @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  actor  Account?    @relation("EssayScoreEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([scriptId, questionIndex, at])
+  @@map("essay_score_events")
+}
+
+/// Nhật ký mỗi lần gọi AI (RB-81, DR-22). Không lưu ảnh, chữ viết hay danh tính sinh viên. Xoá bài thì giữ dòng
+/// (examId thành null) để tổng chi phí tháng không giảm.
 model AiCall {
   id            String   @id @default(uuid()) @db.Uuid
-  examId        String   @map("exam_id") @db.Uuid
+  examId        String?  @map("exam_id") @db.Uuid
   questionIndex Int      @map("question_index")
   model         String
   /// Số token hoặc số ảnh tính phí.
@@ -835,9 +888,11 @@ model AiCall {
   costUsd       Float    @map("cost_usd")
   ok            Boolean
   errorCode     String?  @map("error_code")
+  /// Số lần gửi yêu cầu, kể cả các lần thử lại khi lỗi 429, 5xx, mạng.
+  attempts      Int      @default(1)
   at            DateTime @default(now()) @db.Timestamptz(3)
 
-  exam EssayExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  exam EssayExam? @relation(fields: [examId], references: [id], onDelete: SetNull)
 
   @@index([examId, at])
   @@index([at])

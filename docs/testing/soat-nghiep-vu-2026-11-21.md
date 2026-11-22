@@ -148,7 +148,7 @@ Bốn cặp trùng nhau giữa các mảng (G3 = T5, G5 = T9, G7 = T14, G11 = Q1
 | T22 | Thấp         | Làm sạch báo cáo lỗi: JSDoc nói bỏ `contexts` nhưng code không bỏ; không lọc họ tên                                                               | RB-53, NFR-13                                                         | SCRUM-183            |
 | T23 | Thấp         | Test thiếu cho các quy tắc quan trọng                                                                                                             | RB-73, RB-75, RB-77, RB-79, RB-81                                     | theo từng mục        |
 
-Đã sửa sau lượt soát: T1, T3, T4, T6, T7, T10 (SCRUM-181); G1, G13, G14 (SCRUM-184); G7, G8, T11, T12, T13, T14, T21, T22 (SCRUM-183); A19, A20, A21, A22 (SCRUM-188: thông báo kiểm tra dữ liệu luôn tiếng Việt, email mẫu HCMUS, tên hiển thị tối đa 60 ký tự).
+Đã sửa sau lượt soát: T1, T3, T4, T6, T7, T10 (SCRUM-181); G1, G13, G14 (SCRUM-184); G7, G8, T11, T12, T13, T14, T21, T22 (SCRUM-183); A19, A20, A21, A22 (SCRUM-188: thông báo kiểm tra dữ liệu luôn tiếng Việt, email mẫu HCMUS, tên hiển thị tối đa 60 ký tự); T2, T8, T17, T18, T20 (SCRUM-182: báo chủ bài và lý do `BUDGET` khi chạm hạn mức, bỏ mã `AI_BUDGET_EXCEEDED`; lịch sử điểm từng câu `essay_score_events`, chủ dự án chốt RB-82 lưu mọi lần đổi; tháng theo giờ Việt Nam; `ai_calls.attempts`; xoá bài giữ nhật ký AI).
 
 Chi tiết từng phát hiện (tệp và dòng, mô tả, hướng sửa) đã chép vào mô tả hoặc bình luận của task Jira tương ứng.
 

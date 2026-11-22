@@ -183,6 +183,7 @@ describe('GeminiEssayGrader', () => {
       model: 'gemini-4-hydrogen',
       units: 3000,
       costUsd: estimateCostUsd('gemini-4-hydrogen', META),
+      attempts: 1,
     });
   });
 
@@ -213,16 +214,32 @@ describe('GeminiEssayGrader', () => {
     await expect(g.suggest(input)).rejects.toMatchObject({ code: 'TRUNCATED' });
   });
 
-  it('429 thì thử lại; 400 thì báo lỗi ngay', async () => {
+  it('429 thì thử lại và đếm số lần gửi; 400 thì báo lỗi ngay', async () => {
     const g = grader();
     generateContent
       .mockRejectedValueOnce(new ApiError(429))
       .mockResolvedValueOnce(reply(GOOD));
-    await expect(g.suggest(input)).resolves.toMatchObject({ legible: true });
+    await expect(g.suggest(input)).resolves.toMatchObject({
+      legible: true,
+      usage: expect.objectContaining({ attempts: 2 }),
+    });
     expect(generateContent).toHaveBeenCalledTimes(2);
     generateContent.mockReset();
     generateContent.mockRejectedValue(new ApiError(400));
-    await expect(g.suggest(input)).rejects.toMatchObject({ code: 'API_ERROR' });
+    await expect(g.suggest(input)).rejects.toMatchObject({
+      code: 'API_ERROR',
+      usage: { attempts: 1, units: 0, costUsd: 0 },
+    });
     expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('hết lượt thử lại khi 503 thì lỗi ghi đủ 3 lần gửi (SCRUM-182)', async () => {
+    const g = grader();
+    generateContent.mockRejectedValue(new ApiError(503));
+    await expect(g.suggest(input)).rejects.toMatchObject({
+      code: 'API_ERROR',
+      usage: expect.objectContaining({ attempts: 3 }),
+    });
+    expect(generateContent).toHaveBeenCalledTimes(3);
   });
 });

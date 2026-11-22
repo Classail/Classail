@@ -57,6 +57,7 @@ const examRow = (
   lockedAt: null,
   publishedAt: null,
   imagesPurgedAt: null,
+  aiBudgetNotifiedAt: null,
   classroom: { name: 'CSC10004 · Nhóm 2' },
   questions: [
     {
@@ -93,6 +94,7 @@ async function setup() {
     saveSuggestion: jest.fn(),
     markManual: jest.fn(),
     recordAiCall: jest.fn(),
+    markBudgetNotified: jest.fn(),
     sumAiCost: jest.fn(),
     sumAiCostSince: jest.fn(),
     listScriptIdsByStatus: jest.fn(),
@@ -482,6 +484,7 @@ describe('EssayExamsService', () => {
       aiComment: 'Thiếu ví dụ đầy đủ.',
       aiConfidence: 0.9,
       needsManual: false,
+      manualReason: null,
       finalScores: null,
       finalComment: null,
       reviewedBy: null,
@@ -503,6 +506,7 @@ describe('EssayExamsService', () => {
         pages: [{ pageNumber: 1 }],
         exam,
         answers: [answer()],
+        scoreEvents: [],
         ...patch,
       }) as never;
 
@@ -544,7 +548,75 @@ describe('EssayExamsService', () => {
       expect(detail.answers[0]).toMatchObject({
         aiConfidence: 0.9,
         needsManual: false,
+        manualReason: null,
+        history: [],
       });
+    });
+
+    it('getScript: trả lý do chấm tay và lịch sử điểm từng câu, cũ trước (RB-79, RB-82, SCRUM-182)', async () => {
+      const { service, repo, images } = await setup();
+      images.signedUrl.mockResolvedValue({
+        url: 'https://ky/q0',
+        expiresAt: NOW,
+      });
+      const t = (m: number) => new Date(NOW.getTime() + m * 60_000);
+      repo.findScriptById.mockResolvedValue(
+        script({
+          answers: [answer({ needsManual: true, manualReason: 'BUDGET' })],
+          scoreEvents: [
+            {
+              questionIndex: 0,
+              kind: 'AI_SUGGESTED',
+              scores: [{ criterion: 0, points: 2 }],
+              comment: 'Thiếu ví dụ đầy đủ.',
+              confidence: 0.9,
+              reason: null,
+              actor: null,
+              at: t(0),
+            },
+            {
+              questionIndex: 0,
+              kind: 'LECTURER_SCORED',
+              scores: [
+                { criterion: 0, points: 2 },
+                { criterion: 1, points: 1 },
+              ],
+              comment: 'Tốt',
+              confidence: null,
+              reason: null,
+              actor: { name: 'Nguyễn Thu Hà' },
+              at: t(5),
+            },
+            {
+              questionIndex: 1,
+              kind: 'MANUAL_REQUIRED',
+              scores: null,
+              comment: null,
+              confidence: null,
+              reason: 'BUDGET',
+              actor: null,
+              at: t(6),
+            },
+          ],
+        }),
+      );
+      const detail = await service.getScript(HA, SCRIPT_ID);
+      expect(detail.answers[0].manualReason).toBe('BUDGET');
+      expect(detail.answers[0].history).toEqual([
+        expect.objectContaining({ kind: 'AI_SUGGESTED', actorName: null }),
+        {
+          kind: 'LECTURER_SCORED',
+          scores: [
+            { criterion: 0, points: 2 },
+            { criterion: 1, points: 1 },
+          ],
+          comment: 'Tốt',
+          confidence: null,
+          reason: null,
+          actorName: 'Nguyễn Thu Hà',
+          at: t(5).toISOString(),
+        },
+      ]);
     });
 
     it('reviewScript: điểm vượt điểm tiêu chí hoặc thiếu tiêu chí thì ESSAY_SCORES_INVALID', async () => {
