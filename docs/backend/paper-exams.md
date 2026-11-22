@@ -88,11 +88,11 @@ Tiêu chí của F22: bộ 40 ảnh thử chụp bằng điện thoại, nhiều
 
 ## 7. Việc của từng feature
 
-| Feature                        | Hàm còn `TODO`                                                                                                                                             |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F21 (SCRUM-156)                | `PaperExamsService`: `create`, `update`, `regenerateVersions`, `lock`, `remove`, `pdf`, `buildVersions`; `DefaultPaperExamPdfRenderer` (chọn thư viện PDF) |
-| F22 (SCRUM-157)                | Đã làm: `SharpSheetRecognizer`, `PaperSheetsService` (`upload`, `uploadPdf`, `get`, `update`, `remove`), `SupabasePaperSheetImageStore`                    |
-| F23 (SCRUM-158)                | `PaperExamsService`: `updateAnswerKey`, `results`, `exportResults`, `publish` (cần bảng điểm lớp của F16)                                                  |
-| F27 app giảng viên (SCRUM-163) | Gọi `POST /paper-exams/{id}/sheets` với `source = CAMERA`; khung ngắm theo `paperSheetGeometry`                                                            |
+| Feature                        | Hàm còn `TODO`                                                                                                                                                                                                                                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F21 (SCRUM-156)                | Đã làm: `PaperExamsService` (`create`, `update`, `regenerateVersions`, `lock`, `remove`, `pdf`, `buildVersions`), `DefaultPaperExamPdfRenderer` (pdf-lib, font Baloo 2, `renderExam` và `renderSheets`). Web: danh sách bài (`PaperExams.tsx`), soạn/xem/in (`PaperExamEditor.tsx`), `paperApi.ts`. |
+| F22 (SCRUM-157)                | Đã làm: `SharpSheetRecognizer`, `PaperSheetsService` (`upload`, `uploadPdf`, `get`, `update`, `remove`), `SupabasePaperSheetImageStore`                                                                                                                                                             |
+| F23 (SCRUM-158)                | Đã làm: `PaperExamsService` (`updateAnswerKey`, `results`, `exportResults`, `publish`), xuất Excel bằng `exceljs`, chặn trùng MSSV (G6), yêu cầu ít nhất 1 phiếu CONFIRMED (G15). Web: xem kết quả, thống kê câu, sửa đáp án chấm lại, xuất Excel, công bố điểm (`PaperExamEditor.tsx`).            |
+| F27 app giảng viên (SCRUM-163) | Gọi `POST /paper-exams/{id}/sheets` với `source = CAMERA`; khung ngắm theo `paperSheetGeometry`                                                                                                                                                                                                     |
 
 Đã làm sẵn: repository Prisma, mapper, policy, DTO, controller, `list` và `get` của bài, `list` của phiếu, các hàm thuần ở contracts (bố cục, QR, đổi mã đề, chấm).
