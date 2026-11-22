@@ -257,4 +257,33 @@ export class PaperExamsPrismaRepository implements PaperExamsRepository {
   async deleteSheet(id: string): Promise<void> {
     await this.prisma.db.paperSheet.delete({ where: { id } });
   }
+
+  // ---------- Xoá ảnh 30 ngày sau khi công bố (RB-53, SCRUM-184) ----------
+
+  async listExamsToPurge(before: Date): Promise<string[]> {
+    const rows = await this.prisma.db.paperExam.findMany({
+      where: {
+        status: 'PUBLISHED',
+        publishedAt: { lt: before },
+        imagesPurgedAt: null,
+      },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  }
+
+  async listSheetImagePaths(examId: string): Promise<string[]> {
+    const rows = await this.prisma.db.paperSheet.findMany({
+      where: { examId },
+      select: { imagePath: true },
+    });
+    return rows.map((r) => r.imagePath);
+  }
+
+  async markImagesPurged(examId: string, at: Date): Promise<void> {
+    await this.prisma.db.paperExam.update({
+      where: { id: examId },
+      data: { imagesPurgedAt: at },
+    });
+  }
 }

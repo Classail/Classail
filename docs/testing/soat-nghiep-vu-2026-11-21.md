@@ -24,7 +24,7 @@ Bốn cặp trùng nhau giữa các mảng (G3 = T5, G5 = T9, G7 = T14, G11 = Q1
 4. **Luồng sinh viên:** sinh viên do giảng viên nhập phải chấp nhận lời mời sau khi kích hoạt mới vào được lớp (A5, trái AC-21). SCRUM-147.
 5. **Dạng câu hỏi mới (E11):** soạn, nhân bản, live, chấm điểm, giao bài, tự chơi chỉ hiểu trắc nghiệm một đáp án; nhân bản hay xuất bản bản sửa có thể làm mất dạng câu đã có (Q2 đến Q5, G4). SCRUM-153, 154, 155.
 6. **Nhật ký thao tác và quiz bị ẩn:** chưa có nơi nào phát sự kiện nhật ký (A3, Q8); quiz bị ẩn vẫn bật lại Công khai, nhân bản được (Q6). SCRUM-176.
-7. **Ảnh có dữ liệu sinh viên:** ảnh phiếu trắc nghiệm không bao giờ bị xoá (G1, trái RB-53). SCRUM-184.
+7. **Ảnh có dữ liệu sinh viên (đã sửa):** ảnh phiếu trắc nghiệm không bao giờ bị xoá (G1, trái RB-53). SCRUM-184 đã sửa cùng G13 (phiếu của bài khác xác nhận được) và thông báo tiếng Việt của G14.
 
 ## 3. Cần chủ dự án quyết
 

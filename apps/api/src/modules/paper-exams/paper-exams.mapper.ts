@@ -80,12 +80,12 @@ export function toPaperSheetView(sheet: PaperSheetWithExam): PaperSheetView {
 /** `image` do PaperSheetImageStore.signedUrl trả về; URL có hạn, không lưu vào database (RB-53). */
 export function toPaperSheetDetail(
   sheet: PaperSheetWithExam,
-  image: { url: string; expiresAt: Date },
+  image: { url: string; expiresAt: Date } | null,
 ): PaperSheetDetail {
   return {
     ...toPaperSheetView(sheet),
-    imageUrl: image.url,
-    imageUrlExpiresAt: image.expiresAt.toISOString(),
+    imageUrl: image?.url ?? null,
+    imageUrlExpiresAt: image?.expiresAt.toISOString() ?? null,
     recognition: sheet.recognition as unknown as PaperRecognition,
     marks: sheet.marks as number[][],
   };

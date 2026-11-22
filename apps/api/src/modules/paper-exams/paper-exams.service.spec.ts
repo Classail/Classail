@@ -52,6 +52,7 @@ const exam = (
   createdAt: NOW,
   lockedAt: null,
   publishedAt: null,
+  imagesPurgedAt: null,
   classroom: { name: 'CSC10004 · Nhóm 2' },
   _count: { versions: 1, sheets: 0 },
   needsReviewCount: 0,
@@ -86,6 +87,9 @@ async function setup() {
     updateSheet: jest.fn(),
     updateSheetResults: jest.fn(),
     deleteSheet: jest.fn(),
+    listExamsToPurge: jest.fn().mockResolvedValue([]),
+    listSheetImagePaths: jest.fn(),
+    markImagesPurged: jest.fn(),
   } satisfies Record<keyof PaperExamsRepository, jest.Mock>;
   const recognizer = { recognize: jest.fn() };
   const images = {
@@ -569,6 +573,38 @@ describe('PaperSheetsService', () => {
       });
     });
 
+    it('phiếu của bài khác (WRONG_EXAM) không xác nhận được, chỉ loại (RB-50, SCRUM-184)', async () => {
+      const { sheets, repo } = await scanning();
+      repo.findSheetById.mockResolvedValue(
+        sheetRow({
+          recognition: recognition({
+            qrPayload: paperSheetQrPayload(OTHER_EXAM),
+          }) as never,
+          issues: ['WRONG_EXAM'],
+        }),
+      );
+      await expect(
+        sheets.update(HA, sheetRow().id, { status: 'CONFIRMED' }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+      expect(repo.updateSheet).not.toHaveBeenCalled();
+      await sheets.update(HA, sheetRow().id, { status: 'REJECTED' });
+      expect(repo.updateSheet).toHaveBeenCalledWith(
+        sheetRow().id,
+        expect.objectContaining({ status: 'REJECTED' }),
+      );
+    });
+
+    it('trùng MSSV với phiếu khác (DUPLICATE_STUDENT) thì không xác nhận được (RB-49)', async () => {
+      const { sheets, repo } = await scanning();
+      repo.findSheetById.mockResolvedValue(sheetRow());
+      repo.findSheetsByStudentId.mockResolvedValue([
+        { id: 'phieu-khac', status: 'CONFIRMED' } as never,
+      ]);
+      await expect(
+        sheets.update(HA, sheetRow().id, { status: 'CONFIRMED' }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    });
+
     it('loại phiếu: REJECTED', async () => {
       const { sheets, repo } = await scanning();
       repo.findSheetById.mockResolvedValue(sheetRow());
@@ -577,6 +613,44 @@ describe('PaperSheetsService', () => {
         sheetRow().id,
         expect.objectContaining({ status: 'REJECTED' }),
       );
+    });
+  });
+
+  describe('xoá ảnh 30 ngày sau khi công bố (RB-53, SCRUM-184)', () => {
+    it('xoá ảnh mọi phiếu của bài công bố quá 30 ngày, giữ điểm, ghi mốc đã xoá', async () => {
+      const { sheets, repo, images } = await setup();
+      repo.listExamsToPurge.mockResolvedValue([exam().id]);
+      repo.listSheetImagePaths.mockResolvedValue(['e/a.jpg', 'e/b.jpg']);
+      await expect(sheets.purgeExpiredImages()).resolves.toBe(1);
+      expect(repo.listExamsToPurge).toHaveBeenCalledWith(
+        new Date(NOW.getTime() - 30 * 24 * 60 * 60 * 1000),
+      );
+      expect(images.remove).toHaveBeenCalledWith(['e/a.jpg', 'e/b.jpg']);
+      expect(repo.markImagesPurged).toHaveBeenCalledWith(exam().id, NOW);
+    });
+
+    it('ảnh đã xoá thì phiếu trả imageUrl null, không ký URL', async () => {
+      const { sheets, repo, images } = await setup();
+      repo.findSheetById.mockResolvedValue(
+        sheetRow({
+          exam: scanningExam({
+            status: 'PUBLISHED',
+            publishedAt: NOW,
+            imagesPurgedAt: NOW,
+          }),
+        }),
+      );
+      repo.findExamById.mockResolvedValue(scanningExam());
+      const detail = await sheets.get(HA, sheetRow().id);
+      expect(detail.imageUrl).toBeNull();
+      expect(images.signedUrl).not.toHaveBeenCalled();
+    });
+
+    it('onModuleInit hẹn giờ dọn ảnh, onModuleDestroy huỷ hẹn giờ', async () => {
+      const { sheets, repo } = await setup();
+      await sheets.onModuleInit();
+      expect(repo.listExamsToPurge).toHaveBeenCalled();
+      sheets.onModuleDestroy();
     });
   });
 

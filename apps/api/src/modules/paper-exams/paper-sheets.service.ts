@@ -1,6 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import {
   PAPER_LIMITS,
+  PAPER_SHEET_IMAGE_RETENTION_DAYS,
   PAPER_SHEET_SPEC_VERSION,
   gradePaperSheet,
   parsePaperSheetQr,
@@ -80,8 +87,15 @@ interface SheetEvaluation {
  * mục 4. Ảnh vào từ app giảng viên (chụp) hoặc web (tải lên); nhận dạng bằng SheetRecognizer, lưu ảnh bằng
  * PaperSheetImageStore, chấm bằng gradePaperSheet của @aquora/contracts.
  */
+/** Chu kỳ dọn ảnh phiếu của bài đã công bố quá hạn giữ ảnh (RB-53). */
+const PURGE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
-export class PaperSheetsService {
+export class PaperSheetsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(PaperSheetsService.name);
+  private purgeTimer: ReturnType<typeof setInterval> | null = null;
+
   constructor(
     @Inject(PAPER_EXAMS_REPOSITORY)
     private readonly repo: PaperExamsRepository,
@@ -92,6 +106,39 @@ export class PaperSheetsService {
     private readonly images: PaperSheetImageStore,
     private readonly clock: ClockService,
   ) {}
+
+  /** Dọn ảnh khi API khởi động và mỗi 6 giờ; lỗi (chưa nối database khi chạy dev) không chặn API. */
+  async onModuleInit(): Promise<void> {
+    const purge = () =>
+      this.purgeExpiredImages().catch((error) =>
+        this.logger.warn(`Không dọn được ảnh phiếu: ${String(error)}`),
+      );
+    await purge();
+    this.purgeTimer = setInterval(() => void purge(), PURGE_INTERVAL_MS);
+    this.purgeTimer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.purgeTimer) clearInterval(this.purgeTimer);
+    this.purgeTimer = null;
+  }
+
+  /**
+   * Xoá ảnh mọi phiếu của bài đã công bố quá PAPER_SHEET_IMAGE_RETENTION_DAYS ngày (RB-53, đã chốt ở v0.9): ảnh có MSSV
+   * và chữ viết của sinh viên. Phiếu, điểm và kết quả giữ nguyên; ghi mốc đã xoá. Trả số bài đã dọn.
+   */
+  async purgeExpiredImages(): Promise<number> {
+    const now = this.clock.now();
+    const before = new Date(
+      now.getTime() - PAPER_SHEET_IMAGE_RETENTION_DAYS * DAY_MS,
+    );
+    const examIds = await this.repo.listExamsToPurge(before);
+    for (const examId of examIds) {
+      await this.images.remove(await this.repo.listSheetImagePaths(examId));
+      await this.repo.markImagesPurged(examId, now);
+    }
+    return examIds.length;
+  }
 
   /**
    * POST /paper-exams/{id}/sheets — nhận một ảnh phiếu, nhận dạng, chấm và lưu.
@@ -211,12 +258,17 @@ export class PaperSheetsService {
     return paginate(items.map(toPaperSheetView), total, query);
   }
 
-  /** GET /paper-sheets/{id} — phiếu kèm URL ảnh có hạn 10 phút và kết quả nhận dạng thô (RB-53). */
+  /**
+   * GET /paper-sheets/{id} — phiếu kèm URL ảnh có hạn 10 phút và kết quả nhận dạng thô (RB-53). Ảnh đã xoá theo hạn
+   * giữ ảnh thì imageUrl null.
+   */
   async get(user: AuthUser, sheetId: string): Promise<PaperSheetDetail> {
     const sheet = await this.findOwnedSheet(user, sheetId);
     return toPaperSheetDetail(
       sheet,
-      await this.images.signedUrl(sheet.imagePath),
+      sheet.exam.imagesPurgedAt
+        ? null
+        : await this.images.signedUrl(sheet.imagePath),
     );
   }
 
@@ -225,8 +277,8 @@ export class PaperSheetsService {
    * Quy tắc:
    * - Bài đang nhận phiếu (assertScanning). marks theo vị trí in: tối đa số câu, mỗi ô 0 đến 4, không trùng.
    * - Đánh giá lại như upload(); giảng viên đã sửa ô thì bỏ lý do ô mờ.
-   * - CONFIRMED cần mã đề hợp lệ, MSSV và không trùng phiếu khác (VALIDATION_FAILED nếu thiếu); ngoài danh sách
-   *   lớp vẫn xác nhận được nhưng không vào bảng điểm. Không gửi status thì tự chọn theo lý do còn lại.
+   * - CONFIRMED cần mã đề hợp lệ, MSSV, không trùng phiếu khác và không phải phiếu của bài khác (VALIDATION_FAILED nếu
+   *   thiếu; phiếu của bài khác chỉ loại được); ngoài danh sách lớp vẫn xác nhận được nhưng không vào bảng điểm. Không gửi status thì tự chọn theo lý do còn lại.
    * - REJECTED giữ phiếu, không tính điểm. Ghi reviewedAt, reviewedBy.
    */
   async update(
@@ -263,6 +315,18 @@ export class PaperSheetsService {
       const blocking = evaluation.issues.filter(
         (i) => i !== 'NOT_IN_ROSTER' && i !== 'LOW_CONFIDENCE',
       );
+      // Phiếu của bài khác bị chấm theo đáp án của bài này nếu xác nhận; QR không sửa được nên chỉ loại (RB-50).
+      if (blocking.includes('WRONG_EXAM'))
+        throw new AppError(
+          'VALIDATION_FAILED',
+          'Phiếu này thuộc bài kiểm tra khác, không xác nhận được. Hãy loại phiếu.',
+          [
+            {
+              field: 'status',
+              message: 'Phiếu của bài khác chỉ loại được.',
+            },
+          ],
+        );
       if (
         !evaluation.version ||
         !evaluation.studentId ||
