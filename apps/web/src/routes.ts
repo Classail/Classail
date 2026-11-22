@@ -41,6 +41,7 @@ export const P = {
   classLearner: (classId: string, accountId: string) =>
     `/teacher/classes/${classId}/learners/${accountId}`, // T-13
   essayExams: (classId: string) => `/teacher/classes/${classId}/essay-exams`, // F28: bài tự luận của lớp
+  classTools: (classId: string) => `/teacher/classes/${classId}/tools`, // F49: chọn người, chia nhóm
   essayExam: (id: string) => `/teacher/essay-exams/${id}`, // F28: soạn câu và rubric
   essayReview: (id: string) => `/teacher/essay-exams/${id}/review`, // F30: bài làm, trang chờ, công bố
   essayScript: (id: string) => `/teacher/essay-scripts/${id}`, // F30: duyệt một bài làm
