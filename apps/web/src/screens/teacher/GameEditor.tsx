@@ -343,9 +343,9 @@ function KeywordEditor({
                           height: 28,
                           display: 'grid',
                           placeItems: 'center',
-                          fontWeight: 700,
+                          fontWeight: 600,
                           borderRadius: 6,
-                          border: cell ? '2px solid var(--ink)' : 'none',
+                          border: cell ? '2px solid var(--text-muted)' : 'none',
                           background:
                             cell && c === preview.keyColumn
                               ? '#FFC53D'
@@ -447,7 +447,6 @@ function PictureEditor({
                 position: 'relative',
                 borderRadius: 12,
                 overflow: 'hidden',
-                border: '2px solid var(--ink)',
               }}
             >
               <img
@@ -473,7 +472,7 @@ function PictureEditor({
                       display: 'grid',
                       placeItems: 'center',
                       color: '#fff',
-                      fontWeight: 800,
+                      fontWeight: 600,
                       textShadow: '0 1px 3px rgba(0,0,0,.7)',
                     }}
                   >

@@ -201,7 +201,7 @@ function Picker({
             display: 'grid',
             placeItems: 'center',
             fontSize: 'clamp(32px, 5vw, 56px)',
-            fontWeight: 800,
+            fontWeight: 600,
             lineHeight: 1.15,
           }}
         >
@@ -242,7 +242,7 @@ function Picker({
         </div>
         {picked.length > 0 && (
           <div style={{ width: '100%', textAlign: 'left' }}>
-            <h3 className="sm" style={{ fontWeight: 700 }}>
+            <h3 className="sm" style={{ fontWeight: 600 }}>
               Đã gọi ({picked.length})
             </h3>
             <ol className="sm muted" style={{ paddingLeft: 20, margin: 0 }}>

@@ -299,7 +299,7 @@ function Projector({
       >
         <div>
           <div
-            style={{ fontSize: 'clamp(28px, 3.5vw, 56px)', fontWeight: 800 }}
+            style={{ fontSize: 'clamp(28px, 3.5vw, 56px)', fontWeight: 600 }}
           >
             {cfg.title || 'Phòng thi'}
           </div>
@@ -355,7 +355,7 @@ function Projector({
         <div
           style={{
             fontSize: 'clamp(120px, 22vw, 320px)',
-            fontWeight: 800,
+            fontWeight: 600,
             lineHeight: 1,
             fontVariantNumeric: 'tabular-nums',
             color: s.phase === 'ENDED' || warn ? '#FF6B5B' : '#C6FF3D',
@@ -373,7 +373,7 @@ function Projector({
               background: '#FFC53D',
               color: '#0C0C14',
               fontSize: 'clamp(28px, 4vw, 64px)',
-              fontWeight: 800,
+              fontWeight: 600,
             }}
           >
             Còn {s.alert} phút
@@ -416,7 +416,7 @@ function Info({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <div style={{ color: '#B9B4D6', fontSize: '0.7em' }}>{label}</div>
-      <div style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+      <div style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
         {value}
       </div>
     </div>

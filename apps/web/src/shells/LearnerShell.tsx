@@ -36,6 +36,8 @@ type Props = {
   noBell?: boolean;
   /** Mobile: cuộn bên trong khung thay vì cuộn trang (màn làm bài, live). */
   fixedHeight?: boolean;
+  /** Sân khấu (`theme-stage`, nền tối): màn live của khách và người học (DESIGN.md §1, §5). */
+  stage?: boolean;
 };
 
 /**
@@ -54,15 +56,16 @@ export function LearnerShell({
   tabs = true,
   noBell,
   fixedHeight,
+  stage,
 }: Props) {
   const mobile = useIsMobile();
-  const themeCls = `role-${role === 'invite' ? 'admin' : role}`;
+  const themeCls = `role-${role === 'invite' ? 'admin' : role}${stage ? ' theme-stage' : ''}`;
   const bell = !noBell && role === 'learner' ? <Bell_ /> : null;
 
   if (mobile) {
     return (
       <div
-        className={`aq m dots ${themeCls}`}
+        className={`aq m page-bg ${themeCls}`}
         style={{
           width: '100%',
           minHeight: fixedHeight ? undefined : '100dvh',
@@ -75,15 +78,14 @@ export function LearnerShell({
       >
         <header
           style={{
-            height: 52,
+            height: 60,
             flex: 'none',
             padding: '0 16px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 12,
-            background: 'var(--background)',
-            borderBottom: '3px solid var(--ink)',
+            background: 'var(--bg)',
             position: 'sticky',
             top: 0,
             zIndex: 20,
@@ -131,9 +133,11 @@ export function LearnerShell({
         {footer && (
           <footer
             style={{
-              padding: '12px 16px 20px',
-              background: 'var(--background)',
-              borderTop: '3px solid var(--ink)',
+              margin: '0 8px 8px',
+              padding: '14px 16px 18px',
+              background: 'var(--surface)',
+              borderRadius: 28,
+              boxShadow: 'var(--shadow-card)',
               display: 'flex',
               flexDirection: 'column',
               gap: 10,
@@ -188,7 +192,7 @@ export function LearnerShell({
   );
   return (
     <div
-      className={`aq dots ${themeCls}`}
+      className={`aq page-bg ${themeCls}`}
       style={{
         display: 'flex',
         flexWrap: 'wrap',
@@ -209,7 +213,6 @@ export function LearnerShell({
             gap: 6,
             padding: 12,
             background: 'var(--sidebar)',
-            borderRight: '3px solid var(--sidebar-border)',
             position: 'sticky',
             top: 0,
             alignSelf: 'flex-start',
@@ -253,8 +256,7 @@ export function LearnerShell({
             gap: 12,
             minHeight: 64,
             padding: '0 28px',
-            background: 'var(--background)',
-            borderBottom: '3px solid var(--ink)',
+            background: 'var(--bg)',
           }}
         >
           {lead}
@@ -331,7 +333,7 @@ function MobileTabs({ active }: { active: LearnerNav }) {
   );
 }
 
-/** Khách live: cùng khung, không thanh bên, không chuông. */
+/** Khách và người học khi chơi live: cùng khung, không thanh bên, không chuông, Sân khấu. */
 export function GuestShell(
   p: Omit<Props, 'sidebar' | 'role' | 'noBell'> & {
     role?: 'guest' | 'learner';
@@ -344,6 +346,7 @@ export function GuestShell(
       role={p.role ?? 'guest'}
       noBell
       tabs={false}
+      stage
     />
   );
 }

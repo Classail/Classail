@@ -49,7 +49,7 @@ export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
       <h3 className="h3" style={{ overflowWrap: 'anywhere' }}>
         {quiz.title}
       </h3>
-      <p className="sm muted" style={{ fontWeight: 700 }}>
+      <p className="sm muted">
         {quiz.authorName} · {quiz.questionCount} câu
       </p>
       {quiz.description && <p className="sm">{quiz.description}</p>}
@@ -109,7 +109,7 @@ export function PublicQuizSection({ limit = 6 }: { limit?: number }) {
           <h2 id="public-quizzes" className="h2">
             Quiz công khai
           </h2>
-          <p className="sm muted" style={{ fontWeight: 700 }}>
+          <p className="sm muted">
             Do giảng viên chia sẻ. Tự chơi một mình, không cần tài khoản.
           </p>
         </div>
@@ -145,7 +145,7 @@ export function ExplorePage() {
     <PublicShell width={1600}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <h1 className="h1">Quiz công khai</h1>
-        <p className="muted" style={{ fontWeight: 700 }}>
+        <p className="muted" style={{ fontWeight: 600 }}>
           {q.state === 'loading' || q.state === 'error'
             ? 'Quiz do giảng viên chia sẻ.'
             : `${total} quiz do giảng viên chia sẻ.`}{' '}

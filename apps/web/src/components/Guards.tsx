@@ -15,7 +15,7 @@ import { ErrorState, SkelCards } from '@/ui';
 function SessionLoading() {
   return (
     <div
-      className="aq dots"
+      className="aq page-bg"
       style={{ minHeight: '100vh', padding: 28 }}
       aria-busy="true"
     >
@@ -33,7 +33,7 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
   if (status === 'loading') return <SessionLoading />;
   if (status === 'error')
     return (
-      <div className="aq dots" style={{ minHeight: '100vh', padding: 28 }}>
+      <div className="aq page-bg" style={{ minHeight: '100vh', padding: 28 }}>
         <ErrorState
           title="Không tải được tài khoản"
           text={error}

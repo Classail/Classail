@@ -80,15 +80,19 @@ export function Landing() {
                 flex: 1,
                 minWidth: 0,
                 height: h,
-                border: `3px solid ${error ? 'var(--c-danger-shade)' : 'var(--ink)'}`,
                 borderRadius: 'var(--radius-md)',
-                background: '#fff',
-                boxShadow: `inset 0 4px 0 0 ${error ? '#FFE1EA' : '#EDE9F7'}${active ? ',0 0 0 5px var(--accent)' : ''}`,
+                background: 'var(--input-bg)',
+                boxShadow: error
+                  ? 'inset 0 0 0 2px var(--danger), 0 0 0 4px var(--danger-bg)'
+                  : active
+                    ? 'inset 0 0 0 2px var(--primary-face), 0 0 0 4px var(--ring)'
+                    : 'inset 0 0 0 1px var(--border), var(--shadow-inset-input)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: mobile ? 28 : 40,
-                fontWeight: 700,
+                fontFamily: 'var(--font-display)',
+                fontWeight: 600,
               }}
             >
               {pin[i] ?? ''}
@@ -143,7 +147,7 @@ export function Landing() {
   if (mobile) {
     return (
       <div
-        className="aq m dots"
+        className="aq m page-bg"
         style={{
           minHeight: '100dvh',
           display: 'flex',
@@ -157,8 +161,7 @@ export function Landing() {
             padding: '0 16px',
             display: 'flex',
             alignItems: 'center',
-            background: 'var(--background)',
-            borderBottom: '3px solid var(--ink)',
+            background: 'var(--bg)',
           }}
         >
           <span className="sm md">Vào phòng</span>
@@ -238,7 +241,7 @@ export function Landing() {
 
   return (
     <div
-      className="aq dots"
+      className="aq page-bg"
       style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
     >
       <header
@@ -249,8 +252,7 @@ export function Landing() {
           gap: 12,
           minHeight: 72,
           padding: '12px 48px',
-          borderBottom: '3px solid var(--ink)',
-          background: 'var(--background)',
+          background: 'var(--bg)',
         }}
       >
         <LogoMark />
@@ -292,7 +294,7 @@ export function Landing() {
           <h1 className="display">Vào phòng</h1>
           <p
             className="muted"
-            style={{ fontSize: 18, lineHeight: '28px', fontWeight: 700 }}
+            style={{ fontSize: 18, lineHeight: '28px', fontWeight: 600 }}
           >
             Nhập mã PIN do giáo viên chia sẻ, hoặc quét mã QR trên màn chiếu.
           </p>

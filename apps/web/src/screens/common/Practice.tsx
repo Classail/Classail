@@ -142,7 +142,7 @@ export function PracticePage() {
         >
           <span className="cap muted">Quiz công khai · tự chơi</span>
           <h1 className="h1">{quiz.title}</h1>
-          <p className="muted" style={{ fontWeight: 700 }}>
+          <p className="muted" style={{ fontWeight: 600 }}>
             {quiz.authorName} · {n} câu · {quiz.plays.toLocaleString('vi-VN')}{' '}
             lượt chơi
           </p>
@@ -192,7 +192,7 @@ export function PracticePage() {
             <Ic i={Trophy} size={36} />
           </span>
           <h1 className="h1">Xong rồi!</h1>
-          <p className="muted" style={{ fontWeight: 700 }}>
+          <p className="muted" style={{ fontWeight: 600 }}>
             {quiz.title}
           </p>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>

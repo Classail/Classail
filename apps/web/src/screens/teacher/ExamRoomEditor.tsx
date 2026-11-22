@@ -33,7 +33,7 @@ import { Gate } from './Gate';
 import { deleteExamRoom, getExamRoom, updateExamRoom } from './examRoomApi';
 
 export const CELL_STYLE: Record<RoomCellType, React.CSSProperties> = {
-  SEAT: { background: 'var(--surface)', border: '2px solid var(--ink)' },
+  SEAT: { background: 'var(--surface)', border: '2px solid var(--text-muted)' },
   AISLE: { background: 'transparent', border: '2px dashed #C9C4DE' },
   EMPTY: { background: 'transparent', border: '2px solid transparent' },
   DISABLED: {
@@ -151,7 +151,7 @@ function Editor({ initial }: { initial: ExamRoomView }) {
         borderRadius: 8,
         background: 'var(--ink)',
         color: '#fff',
-        fontWeight: 700,
+        fontWeight: 600,
         fontSize: 13,
       }}
     >
@@ -293,7 +293,7 @@ function Editor({ initial }: { initial: ExamRoomView }) {
                       height: cellSize,
                       borderRadius: 6,
                       fontSize: 10,
-                      fontWeight: 700,
+                      fontWeight: 600,
                       cursor: 'pointer',
                       color: 'var(--ink)',
                       padding: 0,

@@ -224,25 +224,25 @@ export function Switch({
         width: 52,
         height: 30,
         borderRadius: 999,
-        border: '3px solid var(--ink)',
-        background: checked ? 'var(--c-primary)' : 'var(--muted)',
+        border: 0,
+        background: checked ? 'var(--c-primary)' : 'var(--c-disabled)',
         padding: 0,
         position: 'relative',
         cursor: 'pointer',
         flex: 'none',
-        boxShadow: '0 3px 0 0 var(--ink)',
+        boxShadow: 'inset 0 1px 2px rgba(31,27,58,.12)',
       }}
     >
       <span
         style={{
           position: 'absolute',
-          top: 2,
-          left: checked ? 24 : 2,
-          width: 20,
-          height: 20,
+          top: 3,
+          left: checked ? 25 : 3,
+          width: 24,
+          height: 24,
           borderRadius: 999,
           background: '#fff',
-          border: '2.5px solid var(--ink)',
+          boxShadow: '0 1px 3px rgba(31,27,58,.25)',
           transition: 'left .12s',
         }}
       />

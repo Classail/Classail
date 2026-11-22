@@ -257,7 +257,7 @@ export default function EssayScriptReview() {
                   )}
                   {a?.transcript && (
                     <div>
-                      <span className="sm" style={{ fontWeight: 700 }}>
+                      <span className="sm" style={{ fontWeight: 600 }}>
                         AI chép lại
                       </span>
                       <p className="sm" style={{ whiteSpace: 'pre-wrap' }}>

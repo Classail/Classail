@@ -306,7 +306,7 @@ function SeatMap({
         borderRadius: 8,
         background: 'var(--ink)',
         color: '#fff',
-        fontWeight: 700,
+        fontWeight: 600,
         fontSize: 13,
       }}
     >
@@ -362,7 +362,7 @@ function SeatMap({
                 }}
               >
                 {labels[i] && (
-                  <span style={{ fontWeight: 800 }}>
+                  <span style={{ fontWeight: 600 }}>
                     {labels[i]}
                     {p?.versionCode ? ` · ${p.versionCode}` : ''}
                   </span>

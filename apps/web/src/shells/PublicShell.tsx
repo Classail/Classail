@@ -21,7 +21,7 @@ export function PublicShell({
   const me = useMe();
   return (
     <div
-      className={`aq dots ${className}`}
+      className={`aq page-bg ${className}`}
       style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}
     >
       <header

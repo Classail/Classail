@@ -20,17 +20,17 @@ src/
       teacher/    giao diện Giáo viên (/teacher/quizzes, /teacher/classes…), layout.tsx bọc RequireMode teacher; host/ cũng vậy
       learn/      giao diện Người học (/learn, /learn/assignments/[aid]…), RequireMode learner
       org/        Quản trị tổ chức (/org/members, /org/invite: RequireMode admin; /org/new: đăng ký tổ chức)
-    layout.tsx    font Baloo 2 (next/font), metadata, Providers
+    layout.tsx    font Lexend và Unbounded (Fontsource, đóng gói cục bộ), metadata, Providers
     not-found.tsx 404 (C-06)
   screens/        màn hình theo nhóm: common · teacher · live (host + khách + live lớp) · learner · admin
-  ui/             thành phần Chibi dùng chung: Button, Form, Badge, Feedback, Layout (Card, Dialog, Choice…), Character (nhân vật SVG), Toast
+  ui/             thành phần dùng chung (giao diện v2.0): Button, Form, Badge, Feedback, Layout (Card, Dialog, Choice…), Character (nhân vật SVG), Toast
   shells/         khung theo vai trò: TeacherShell, LearnerShell, GuestShell, HostShell, PublicShell
   components/     Providers (gắn trình duyệt, tải phiên, Toaster), Guards (RequireAuth, RequireMode, RequireOrgTeacher)
   lib/            api.ts (gọi REST, lỗi ApiError), query.ts (useApiQuery), session.ts (GET /me, giao diện đang dùng),
                   supabase.ts (Supabase Auth), devAccounts.ts (tài khoản mẫu cho chế độ dev), router.tsx (điều hướng)
   mock/           bản đặc tả hành vi cũ (store, scoring) để đối chiếu; màn hình không đọc dữ liệu từ đây nữa
   routes.ts       mọi đường dẫn (P.xxx), dùng thay cho chuỗi cứng
-  styles/         tokens.css (token DESIGN.md §2), chibi.css (nút, thẻ, ô nhập… cùng class với canvas), app.css, globals.css
+  styles/         tokens.css (token v2.0 DESIGN.md §2: Đất sét, `theme-stage`, `role-*`), clay.css (nút, thẻ, ô nhập, lựa chọn A–D…), app.css, globals.css
 ```
 
 ## Chạy trên máy

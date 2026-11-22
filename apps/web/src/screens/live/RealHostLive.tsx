@@ -422,7 +422,15 @@ export default function RealHostLive() {
                       )}
                     </section>
                   )}
-                  <div style={{ display: 'grid', gap: 24, marginTop: 24 }}>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns:
+                        'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+                      gap: 20,
+                      marginTop: 24,
+                    }}
+                  >
                     {('options' in question
                       ? question.options
                       : question.type === 'TRUE_FALSE'
@@ -432,21 +440,15 @@ export default function RealHostLive() {
                           : 'left' in question
                             ? question.left
                             : []
-                    ).map((choice, i) =>
-                      i < 4 ? (
-                        <HostChoice
-                          key={i}
-                          letter={(['a', 'b', 'c', 'd'] as const)[i]}
-                        >
-                          {choice}
-                        </HostChoice>
-                      ) : (
-                        <div className="choice-host" key={i}>
-                          <strong>{String.fromCharCode(65 + i)}</strong>
-                          <span>{choice}</span>
-                        </div>
-                      ),
-                    )}
+                    ).map((choice, i) => (
+                      <HostChoice
+                        key={i}
+                        letter={(['a', 'b', 'c', 'd'] as const)[i % 4]}
+                        label={String.fromCharCode(65 + i)}
+                      >
+                        {choice}
+                      </HostChoice>
+                    ))}
                   </div>
                 </>
               )}

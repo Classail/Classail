@@ -48,20 +48,16 @@ export function Stat({
         boxShadow: 'var(--shadow-sm)',
       }}
     >
-      <span className="sm muted" style={{ fontWeight: 800 }}>
+      <span className="sm muted" style={{ fontWeight: 500 }}>
         {label}
       </span>
       <span
         className="num"
-        style={{ fontSize: 30, lineHeight: '36px', fontWeight: 700, color }}
+        style={{ fontSize: 30, lineHeight: '36px', fontWeight: 600, color }}
       >
         {value}
       </span>
-      {sub && (
-        <span className="sm muted" style={{ fontWeight: 700 }}>
-          {sub}
-        </span>
-      )}
+      {sub && <span className="sm muted">{sub}</span>}
     </div>
   );
 }
@@ -136,7 +132,7 @@ export function ProgressBar({
   );
 }
 
-/** Hộp thoại: thẻ bo 24 trên lớp phủ; blur=true khi chiếu cho cả phòng (QR, PIN). */
+/** Hộp thoại: thẻ bo 28 trên lớp phủ; blur=true khi chiếu cho cả phòng (QR, PIN). */
 export function Dialog({
   title,
   children,
@@ -230,22 +226,30 @@ export function Dialog({
 export type Letter = 'a' | 'b' | 'c' | 'd';
 export const LETTERS: Letter[] = ['a', 'b', 'c', 'd'];
 
-/** Nhãn A–D: chữ cái trong viên tròn nền màu lựa chọn, cùng một hình cho cả bốn. */
-export function Key({ letter, size = 32 }: { letter: Letter; size?: number }) {
+/** Nhãn A–D: chữ cái trong ô bo 12 nền màu lựa chọn (Sân khấu: ô tối trên khối màu). */
+export function Key({
+  letter,
+  size = 40,
+  label,
+}: {
+  letter: Letter;
+  size?: number;
+  /** Chữ hiện trong ô khi khác `letter` (lựa chọn thứ 5 trở đi: E, F… dùng lại màu A–D). */
+  label?: string;
+}) {
   return (
     <span
       className="key"
-      style={{
-        width: size,
-        height: size,
-        borderRadius: 999,
-        border: '2.5px solid var(--ink)',
-        background: `var(--choice-${letter})`,
-        boxShadow: '0 2px 0 0 var(--ink)',
-        fontSize: size <= 32 ? 15 : 18,
-      }}
+      style={
+        {
+          '--choice': `var(--choice-${letter})`,
+          width: size,
+          height: size,
+          fontSize: size <= 40 ? 16 : 22,
+        } as React.CSSProperties
+      }
     >
-      <span>{letter.toUpperCase()}</span>
+      {label ?? letter.toUpperCase()}
     </span>
   );
 }
@@ -253,82 +257,102 @@ export function Key({ letter, size = 32 }: { letter: Letter; size?: number }) {
 export type ChoiceState =
   'default' | 'selected' | 'locked' | 'locked-selected' | 'correct' | 'wrong';
 
-/** Lựa chọn A–D (QuizOptionButton). Bốn nút xếp dọc cách nhau 20px (đặt gap-5 ở nơi dùng). */
+/**
+ * Lựa chọn A–D (QuizOptionButton). Đất sét: thẻ trắng, ô chữ cái màu; Sân khấu (`theme-stage`): cả khối màu đặc.
+ * Bốn nút xếp dọc cách nhau 14–16px. Đúng/sai chỉ hiện sau công bố.
+ */
 export function Choice({
   letter,
+  label,
   children,
   state = 'default',
   onClick,
   disabled,
 }: {
   letter: Letter;
+  label?: string;
   children: React.ReactNode;
   state?: ChoiceState;
   onClick?: () => void;
   disabled?: boolean;
 }) {
-  const ring = {
-    '--shade': `var(--choice-${letter}-shade)`,
-    background: `var(--choice-${letter}-bg)`,
-  } as React.CSSProperties;
-  let style: React.CSSProperties = {};
+  const selected = state === 'selected' || state === 'locked-selected';
+  const dis =
+    disabled ||
+    state === 'locked' ||
+    state === 'locked-selected' ||
+    state === 'correct' ||
+    state === 'wrong';
+  const cls = [
+    'choice',
+    selected && 'choice-selected',
+    state === 'correct' && 'choice-correct',
+    state === 'wrong' && 'choice-wrong',
+  ]
+    .filter(Boolean)
+    .join(' ');
   let tail: React.ReactNode = null;
-  let dis = disabled;
-  if (state === 'selected') style = ring;
-  if (state === 'locked') dis = true;
-  if (state === 'locked-selected') {
-    style = ring;
-    dis = true;
+  if (state === 'selected')
+    tail = (
+      <span
+        style={{
+          marginLeft: 'auto',
+          display: 'inline-flex',
+          color: 'var(--role-ink)',
+        }}
+      >
+        <Ic i={Check} size={20} />
+      </span>
+    );
+  if (state === 'locked-selected')
     tail = (
       <span style={{ marginLeft: 'auto', display: 'inline-flex' }}>
         <Ic i={Lock} size={18} />
+        <span className="sr-only">Đã khoá</span>
       </span>
     );
-  }
-  if (state === 'correct') {
-    style = {
-      '--shade': 'var(--c-success-shade)',
-      background: 'var(--success-bg)',
-    } as React.CSSProperties;
+  if (state === 'correct')
     tail = (
       <span
+        className="sm md"
         style={{
           marginLeft: 'auto',
           color: 'var(--success)',
           display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
         }}
       >
-        <Ic i={Check} size={24} />
+        <Ic i={Check} size={20} />
+        Đúng
       </span>
     );
-  }
-  if (state === 'wrong') {
-    style = {
-      '--shade': 'var(--c-danger-shade)',
-      background: 'var(--danger-bg)',
-    } as React.CSSProperties;
+  if (state === 'wrong')
     tail = (
       <span
+        className="sm md"
         style={{
           marginLeft: 'auto',
           color: 'var(--danger)',
           display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
         }}
       >
-        <Ic i={X} size={22} />
+        <Ic i={X} size={20} />
+        Sai
       </span>
     );
-  }
   return (
     <button
       type="button"
-      className="choice"
-      style={style}
+      className={cls}
+      style={{ '--choice': `var(--choice-${letter})` } as React.CSSProperties}
       disabled={dis}
-      aria-pressed={state === 'selected' || state === 'locked-selected'}
+      aria-pressed={selected}
       onClick={onClick}
     >
-      <Key letter={letter} />
+      <Key letter={letter} label={label} />
       <span style={{ minWidth: 0, flex: 1 }}>{children}</span>
       {tail}
     </button>
@@ -338,37 +362,32 @@ export function Choice({
 /** Lựa chọn trên màn host (nền tối, không có đáp án đúng cho người chiếu cho tới khi công bố). */
 export function HostChoice({
   letter,
+  label,
   children,
   correct,
 }: {
   letter: Letter;
+  label?: string;
   children: React.ReactNode;
   correct?: boolean;
 }) {
   return (
-    <div className={`choice-host ${correct ? 'choice-host-correct' : ''}`}>
-      <Key letter={letter} size={40} />
-      <span
-        style={{
-          fontSize: 22,
-          lineHeight: '30px',
-          fontWeight: 800,
-          minWidth: 0,
-        }}
-      >
-        {children}
-      </span>
+    <div
+      className={`choice-host ${correct ? 'choice-host-correct' : ''}`}
+      style={{ '--choice': `var(--choice-${letter})` } as React.CSSProperties}
+    >
+      <Key letter={letter} size={56} label={label} />
+      <span style={{ minWidth: 0 }}>{children}</span>
       {correct && (
         <span
-          className="sm md"
+          className="badge tone-success"
           style={{
             marginLeft: 'auto',
             flex: 'none',
-            whiteSpace: 'nowrap',
-            color: 'var(--c-success)',
-            display: 'inline-flex',
-            gap: 6,
-            alignItems: 'center',
+            fontSize: 16,
+            lineHeight: '22px',
+            padding: '6px 14px',
+            background: 'var(--surface)',
           }}
         >
           <Ic i={Check} size={18} />
@@ -397,12 +416,11 @@ export function QrCard({
         display: 'inline-flex',
         padding: 12,
         background: '#fff',
-        border: '3px solid var(--ink)',
         borderRadius: 20,
-        boxShadow: '0 4px 0 0 #CFCBE0,0 4px 0 3px var(--ink)',
+        boxShadow: 'var(--shadow-card)',
       }}
     >
-      <QRCodeSVG value={value} size={size} fgColor="#2B2340" level="M" />
+      <QRCodeSVG value={value} size={size} fgColor="#1F1B3A" level="M" />
     </div>
   );
 }

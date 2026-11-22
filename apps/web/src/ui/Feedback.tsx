@@ -44,10 +44,8 @@ export function Notice({
         alignItems: 'start',
         padding: '12px 16px',
         borderRadius: 'var(--radius-lg)',
-        border: '2.5px solid var(--ink)',
         background: bg,
         color,
-        boxShadow: '0 3px 0 0 rgba(43,35,64,.2)',
       }}
     >
       <Ic i={icon ?? Def} size={20} />
@@ -85,7 +83,6 @@ export function OfflineBanner({
         padding: '10px 16px',
         background: 'var(--warning-bg)',
         color: 'var(--warning)',
-        borderBottom: '3px solid var(--ink)',
       }}
     >
       <Ic i={WifiOff} size={18} style={{ marginTop: 2 }} />
@@ -97,7 +94,7 @@ export function OfflineBanner({
             style={{
               display: 'block',
               color: 'var(--muted-foreground)',
-              fontWeight: 700,
+              fontWeight: 400,
             }}
           >
             {sub}
@@ -164,7 +161,7 @@ export function SaveIndicator({
   );
 }
 
-/** Màn hình rỗng là lời mời: icon trong huy hiệu tròn màu c-primary của vai trò. */
+/** Màn hình rỗng là lời mời: icon 24 trong ô bo 16 nền `role-bg` của vai trò (DESIGN.md §3b). */
 export function EmptyState({
   icon = Info,
   title,
@@ -189,20 +186,18 @@ export function EmptyState({
     >
       <span
         style={{
-          width: 56,
-          height: 56,
-          borderRadius: 999,
-          background: 'var(--c-primary)',
-          border: '3px solid var(--ink)',
-          boxShadow: '0 4px 0 0 var(--c-primary-shade),0 4px 0 3px var(--ink)',
-          color: 'var(--ink)',
+          width: 52,
+          height: 52,
+          borderRadius: 16,
+          background: 'var(--role-bg)',
+          color: 'var(--role-ink)',
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
           marginBottom: 12,
         }}
       >
-        <Ic i={icon} size={26} />
+        <Ic i={icon} size={24} />
       </span>
       <h2 className="h2">{title}</h2>
       <p

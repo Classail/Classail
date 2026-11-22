@@ -203,7 +203,6 @@ export function NotificationsPage() {
                   height: 40,
                   borderRadius: 999,
                   background: n.read ? '#fff' : 'var(--c-primary)',
-                  border: '2.5px solid var(--ink)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',

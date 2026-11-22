@@ -152,9 +152,7 @@ export function Result() {
               height: 64,
               borderRadius: 999,
               background: 'var(--c-primary)',
-              border: '3px solid var(--ink)',
-              boxShadow:
-                '0 4px 0 0 var(--c-primary-shade),0 4px 0 3px var(--ink)',
+              boxShadow: 'var(--shadow-sm)',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -307,7 +305,7 @@ export function Result() {
         <div
           style={{
             padding: '14px 16px',
-            borderBottom: '2px solid var(--border)',
+            borderBottom: '1px solid var(--border)',
           }}
         >
           <span className="label">Xem lại từng câu</span>
@@ -366,7 +364,6 @@ export function Result() {
                     height: 28,
                     flex: 'none',
                     borderRadius: 999,
-                    border: '2.5px solid var(--ink)',
                     background: ungraded
                       ? 'var(--surface)'
                       : blank

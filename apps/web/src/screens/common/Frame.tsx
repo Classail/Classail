@@ -32,7 +32,7 @@ export function Frame({
   if (mobile) {
     return (
       <div
-        className="aq m dots"
+        className="aq m page-bg"
         style={{
           minHeight: '100dvh',
           display: 'flex',
@@ -46,8 +46,7 @@ export function Frame({
             padding: '0 16px',
             display: 'flex',
             alignItems: 'center',
-            background: 'var(--background)',
-            borderBottom: '3px solid var(--ink)',
+            background: 'var(--bg)',
           }}
         >
           <span className="sm md">{title}</span>
@@ -70,7 +69,7 @@ export function Frame({
             style={{
               padding: '12px 16px 20px',
               background: 'var(--background)',
-              borderTop: '3px solid var(--ink)',
+              borderTop: '1px solid var(--border)',
               display: 'flex',
               flexDirection: 'column',
               gap: 10,
@@ -151,7 +150,6 @@ export function StatusIcon({
         borderRadius: 999,
         background: bg,
         color: fg,
-        border: '3px solid var(--ink)',
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',

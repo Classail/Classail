@@ -1,85 +1,196 @@
-/* Token Aquora: lấy từ DESIGN.md §2, giữ nguyên tên biến của canvas Design v2. */
+/*
+ * Token Aquora v2.0 (DESIGN.md §2, §3, §3b, §4): Đất sét là mặc định ở :root, Sân khấu là theme `theme-stage`
+ * đặt ở gốc của màn live (host, khách, live lớp). Màu theo vai trò ghi đè ở `role-*`. Không gradient.
+ * Cuối tệp là bí danh cho tên biến cũ (v1.0) để màn hình chưa đổi tên vẫn nhận màu mới; màn mới dùng tên chính.
+ */
 :root {
-  --font: var(--font-baloo), 'Baloo 2', system-ui, sans-serif;
+  --font: 'Lexend Variable', 'Lexend', system-ui, sans-serif;
+  --font-display: 'Unbounded Variable', 'Unbounded', var(--font);
+
+  /* Nền và chữ */
+  --bg: #f3f2f8;
   --surface: #ffffff;
-  --surface-raised: #f3effa;
-  --text: #2b2340;
-  --text-muted: #6e6890;
-  --ink: #2b2340;
-  --bg: #fff8e7;
-  --dots: #f1e7cc;
-  --background: #ffffff;
-  --foreground: #2b2340;
-  --card: #ffffff;
-  --card-foreground: #2b2340;
-  --muted: #f3effa;
-  --muted-foreground: #6e6890;
-  --accent: #efe6ff;
-  --accent-foreground: #2b2340;
-  --secondary: #fff1c9;
-  --border: #e6e3f0;
-  --input: #2b2340;
-  --ring: #a66cff;
-  --primary: #6e3bcc;
-  --primary-foreground: #ffffff;
-  --primary-hover: #5a2eab;
-  --primary-bg: #efe6ff;
-  --on-primary: #ffffff;
-  --destructive: #c92a5c;
-  --c-primary: #ffc53d;
-  --c-primary-shade: #d98e00;
-  --c-success: #58cc02;
-  --c-success-shade: #3e9a00;
-  --c-danger: #ff5c8a;
-  --c-danger-shade: #c92a5c;
-  --c-info: #1cc8ee;
-  --c-info-shade: #0e8fb0;
-  --c-purple: #a66cff;
-  --c-purple-shade: #6e3bcc;
-  --c-neutral: #ffffff;
-  --c-neutral-shade: #cfcbe0;
-  --c-disabled: #e6e3f0;
-  --c-disabled-shade: #b9b4cc;
-  --success: #2e7d00;
-  --success-bg: #e3f8cf;
-  --warning: #b35c00;
-  --warning-bg: #fff1c9;
-  --danger: #c92a5c;
-  --danger-bg: #ffe1ea;
-  --info: #0b7a99;
-  --info-bg: #d9f6fc;
+  --muted: #f7f6fb;
+  --border: #eceaf4;
+  --ink: #1f1b3a;
+  --text-muted: #5f5b7d;
+  --primary: #4b3bd1;
+  --primary-face: #6c5cff;
+  --ring: rgba(108, 92, 255, 0.32);
+  --input-bg: #ffffff;
+  --scrim: rgba(31, 27, 58, 0.5);
+
+  /* Vai trò (mặc định Giáo viên, vàng; trang chung cũng dùng vàng) */
+  --c-primary: #ffb82e;
+  --on-primary: #3a2200;
+  --role-bg: #fff0d6;
+  --role-ink: #8a4b00;
+
+  /* Nút nguy hiểm, vô hiệu */
+  --c-danger: #d93468;
+  --on-danger: #ffffff;
+  --c-disabled: #eceaf3;
+  --on-disabled: #7e7a98;
+
+  /* Trạng thái: chữ / nền */
+  --success: #1e7a45;
+  --success-bg: #ddf6e7;
+  --warning: #8f4a00;
+  --warning-bg: #ffefd2;
+  --danger: #b3214e;
+  --danger-bg: #ffe3eb;
+  --info: #0b6a85;
+  --info-bg: #dcf3fa;
+  --neutral: #55527a;
+  --neutral-bg: #efedf6;
   --live: #e8552b;
   --live-bg: #ffe3d6;
-  --live-on-dark: #ffc53d;
-  --choice-a: #1cc8ee;
-  --choice-b: #a66cff;
-  --choice-c: #ffc53d;
-  --choice-d: #58cc02;
-  --choice-a-shade: #0e8fb0;
-  --choice-b-shade: #6e3bcc;
-  --choice-c-shade: #d98e00;
-  --choice-d-shade: #3e9a00;
-  --choice-a-bg: #d9f6fc;
-  --choice-b-bg: #efe6ff;
-  --choice-c-bg: #fff1c9;
-  --choice-d-bg: #e3f8cf;
-  --host-bg: #1e1b33;
-  --host-dots: #2a2645;
-  --host-surface: #2a2645;
-  --host-border: #3f3a66;
-  --host-shade: #141127;
-  --text-on-dark: #ffffff;
-  --text-muted-on-dark: #b9b4d6;
-  --sidebar: #ffffff;
-  --sidebar-accent: #ffc53d;
-  --sidebar-accent-foreground: #2b2340;
-  --sidebar-border: #2b2340;
-  --radius-sm: 12px;
+
+  /* Lựa chọn A–D: Đất sét là nền ô chữ cái trên thẻ trắng */
+  --choice-a: #7fe0f5;
+  --choice-b: #c9a8ff;
+  --choice-c: #ffd27a;
+  --choice-d: #a8e87a;
+  --on-choice: #1f1b3a;
+
+  /* Bán kính (§4) */
+  --radius-xs: 12px;
+  --radius-sm: 14px;
   --radius-md: 16px;
   --radius-lg: 20px;
   --radius-xl: 24px;
-  --depth: 6px;
-  --shadow-card: 0 6px 0 0 #cfcbe0, 0 6px 0 3px var(--ink);
-  --shadow-sm: 0 4px 0 0 #cfcbe0, 0 4px 0 3px var(--ink);
-  --shadow-xs: 0 3px 0 0 #cfcbe0;
+  --radius-2xl: 28px;
+
+  /* Bóng mềm: công cụ tạo độ nổi duy nhất (§3b) */
+  --shadow-sm:
+    0 1px 2px rgba(31, 27, 58, 0.06), 0 8px 18px -10px rgba(31, 27, 58, 0.22);
+  --shadow-card:
+    0 1px 2px rgba(31, 27, 58, 0.06), 0 22px 40px -22px rgba(31, 27, 58, 0.34);
+  --shadow-inset-input: inset 0 2px 4px rgba(31, 27, 58, 0.05);
+  --face-light: inset 0 2px 0 rgba(255, 255, 255, 0.55);
+  --face-dark: inset 0 -4px 0 rgba(0, 0, 0, 0.14);
+}
+
+/* Màu theo vai trò (Đất sét) */
+.role-learner {
+  --c-primary: #6ccb45;
+  --on-primary: #0f3300;
+  --role-bg: #e1f7d6;
+  --role-ink: #24661a;
+}
+.role-guest {
+  --c-primary: #3ccbef;
+  --on-primary: #00323f;
+  --role-bg: #dcf3fa;
+  --role-ink: #0b6a85;
+}
+.role-admin {
+  --c-primary: #aa80fa;
+  --on-primary: #1e0b45;
+  --role-bg: #eee6ff;
+  --role-ink: #5a2eab;
+}
+
+/* Sân khấu: nền tối, tương phản cao. Cùng tên token nên component không cần biến thể riêng. */
+.theme-stage {
+  --bg: #0c0c14;
+  --surface: #161624;
+  --muted: #1f1f33;
+  --border: #2a2a42;
+  --ink: #f2f2f7;
+  --text-muted: #a6a6c2;
+  --primary: #3de0ff;
+  --primary-face: #3de0ff;
+  --ring: rgba(61, 224, 255, 0.4);
+  --input-bg: #10101b;
+  --scrim: rgba(0, 0, 0, 0.6);
+
+  --c-danger: #ff5c8a;
+  --on-danger: #2a0010;
+  --c-disabled: #1a1a28;
+  --on-disabled: #6e6e8a;
+
+  --success: #8cf5a8;
+  --success-bg: rgba(140, 245, 168, 0.12);
+  --warning: #ffc46b;
+  --warning-bg: rgba(255, 196, 107, 0.14);
+  --danger: #ff7fa0;
+  --danger-bg: rgba(255, 92, 138, 0.14);
+  --info: #7fe6ff;
+  --info-bg: rgba(61, 224, 255, 0.12);
+  --neutral: #a6a6c2;
+  --neutral-bg: rgba(255, 255, 255, 0.08);
+  --live: #c6ff3d;
+  --live-bg: rgba(198, 255, 61, 0.12);
+
+  --choice-a: #3de0ff;
+  --choice-b: #b18cff;
+  --choice-c: #ffd23d;
+  --choice-d: #c6ff3d;
+  --on-choice: #0c0c14;
+
+  /* Sân khấu không đổ bóng ra ngoài: viền trong và vệt sáng 1px phía trên */
+  --shadow-sm:
+    inset 0 0 0 1px var(--border), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-card:
+    inset 0 0 0 1px var(--border), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-inset-input: inset 0 0 0 1px var(--border);
+
+  /* Giáo viên trên màn chiếu */
+  --c-primary: #ffd23d;
+  --on-primary: #1a1400;
+  --role-bg: rgba(255, 210, 61, 0.14);
+  --role-ink: #ffd23d;
+
+  color-scheme: dark;
+}
+.theme-stage.role-learner,
+.theme-stage .role-learner,
+.role-learner .theme-stage {
+  --c-primary: #86e35f;
+  --on-primary: #0f2a00;
+  --role-bg: rgba(134, 227, 95, 0.14);
+  --role-ink: #86e35f;
+}
+.theme-stage.role-guest,
+.theme-stage .role-guest,
+.role-guest .theme-stage {
+  --c-primary: #3de0ff;
+  --on-primary: #00242e;
+  --role-bg: rgba(61, 224, 255, 0.14);
+  --role-ink: #3de0ff;
+}
+
+/*
+ * Bí danh tên cũ (v1.0). Khai báo ở `*` để luôn tính theo token của chính phần tử (theme, vai trò của tổ tiên),
+ * không bị chốt giá trị ở :root.
+ */
+* {
+  --foreground: var(--ink);
+  --text: var(--ink);
+  --background: var(--surface);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--role-bg);
+  --secondary: var(--muted);
+  --primary-bg: var(--role-bg);
+  --primary-hover: color-mix(in srgb, var(--primary) 80%, #000);
+  --destructive: var(--danger);
+  --surface-raised: var(--muted);
+  --c-primary-shade: color-mix(in srgb, var(--c-primary) 72%, #000);
+  --c-danger-shade: color-mix(in srgb, var(--c-danger) 72%, #000);
+  --c-success: var(--success);
+  --c-success-shade: var(--success);
+  --c-info: var(--info);
+  --c-purple: #aa80fa;
+  --shadow-xs: var(--shadow-sm);
+  --host-bg: var(--bg);
+  --host-surface: var(--surface);
+  --host-border: var(--border);
+  --text-on-dark: var(--ink);
+  --text-muted-on-dark: var(--text-muted);
+  --sidebar: transparent;
+  --sidebar-border: transparent;
+  --line: var(--border);
 }

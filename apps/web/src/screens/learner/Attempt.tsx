@@ -81,19 +81,24 @@ function QuestionNav({
             style={{
               width: 32,
               height: 32,
-              borderRadius: 'var(--radius-sm)',
-              border: '2px solid var(--ink)',
+              border: 0,
+              borderRadius: 999,
               fontFamily: 'inherit',
               fontSize: 14,
-              fontWeight: 800,
+              fontWeight: 600,
               cursor: disabled ? 'not-allowed' : 'pointer',
               background: cur
-                ? 'var(--c-primary)'
+                ? 'var(--ink)'
                 : done
-                  ? 'var(--primary-bg)'
+                  ? 'var(--role-bg)'
                   : 'var(--surface)',
-              color: 'var(--ink)',
-              boxShadow: cur ? '0 3px 0 0 var(--c-primary-shade)' : undefined,
+              color: cur
+                ? 'var(--surface)'
+                : done
+                  ? 'var(--role-ink)'
+                  : 'var(--ink)',
+              boxShadow:
+                cur || done ? undefined : 'inset 0 0 0 1px var(--border)',
             }}
           >
             {i + 1}
