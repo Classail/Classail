@@ -51,6 +51,7 @@ export const P = {
   examRooms: '/teacher/exam-rooms', // F45: phòng thi (sơ đồ phòng, buổi thi)
   examRoom: (id: string) => `/teacher/exam-rooms/${id}`, // F45: vẽ sơ đồ phòng
   examSeating: (id: string) => `/teacher/exam-seatings/${id}`, // F45 đến F47: buổi thi
+  examClock: '/teacher/exam-clock', // F48: đồng hồ phòng thi trình chiếu
 
   // Host live (T-05 → T-07 theo trạng thái phiên)
   host: (sid: string) => `/host/${sid}`,

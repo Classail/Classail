@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { DoorOpen, Plus } from 'lucide-react';
+import { DoorOpen, Plus, Timer } from 'lucide-react';
 import {
   ROOM_LIMITS,
   blankRoomLayout,
@@ -68,6 +68,9 @@ export default function ExamRooms() {
       sub="Dựng sơ đồ phòng theo cấu trúc thật, xếp sinh viên vào chỗ, gán mã đề theo chỗ, điểm danh và lập biên bản."
       actions={
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Button variant="secondary" icon={Timer} to={P.examClock}>
+            Đồng hồ phòng thi
+          </Button>
           <Button
             variant="secondary"
             icon={DoorOpen}
