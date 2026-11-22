@@ -10,12 +10,14 @@ import {
 } from '../../common/access/org-access';
 import type {
   Assignment,
-  AssignmentRecipient,
   Attempt,
   Classroom,
   Quiz,
 } from '../../generated/prisma/client';
-import type { AssignmentRecord } from './assignments.repository';
+import type {
+  AssignmentRecipientProgress,
+  AssignmentRecord,
+} from './assignments.repository';
 
 /**
  * Quyền với bài giao và lượt làm. Service gọi policy trước khi đọc hay ghi; policy ném AppError khi không được phép.
@@ -55,17 +57,26 @@ export class AssignmentsPolicy {
    * Bắt đầu làm bài (S-03).
    * - Bài theo lớp (classId khác null): cần vai trò Người học ở tổ chức của lớp (requireLearnerRole với
    *   assignment.classroom.orgId, ORG_ROLE_REQUIRED, RB-46) và có trong danh sách chốt lúc giao (`recipient` khác null),
-   *   không thì NOT_A_RECIPIENT (RB-22, RB-23). Vào lớp sau khi giao không làm được bài cũ.
+   *   không thì NOT_A_RECIPIENT (RB-22, RB-23). Tài khoản vừa kích hoạt còn PENDING được đi tiếp để làm bài;
+   *   vào lớp sau khi giao không làm được bài cũ.
    * - Bài giao bằng link (classId null): cần vai trò Người học ở một tổ chức (requireLearnerRole, ORG_ROLE_REQUIRED,
    *   RB-46: làm bài được giao cần vai trò Người học); tài khoản quản trị tổ chức vì vậy cũng bị chặn (RB-43).
    */
   assertCanStart(
     user: AuthUser,
     assignment: AssignmentRecord,
-    recipient: Pick<AssignmentRecipient, 'accountId'> | null,
+    recipient: AssignmentRecipientProgress | null,
   ): void {
     if (assignment.classId) {
-      requireLearnerRole(user, assignment.classroom?.orgId);
+      const orgId = assignment.classroom?.orgId;
+      const isActivatedPending =
+        !!orgId &&
+        !!recipient?.account?.memberships.some(
+          (membership) =>
+            membership.orgId === orgId && membership.status === 'PENDING',
+        );
+      // Vai trò trước, danh sách sau: người không có vai trò Người học nhận ORG_ROLE_REQUIRED (RB-46).
+      if (!isActivatedPending) requireLearnerRole(user, orgId);
       if (!recipient)
         throw new AppError(
           'NOT_A_RECIPIENT',

@@ -22,6 +22,7 @@ import { api, errorMessage, isApiError } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { Forbidden, Gate } from './Gate';
 import { dayTime, hhmm } from './format';
+import { resendActivation } from './classApi';
 
 const KIND: Record<CompletionStatus, BadgeKind> = {
   NOT_STARTED: 'attempt-not-started',
@@ -35,6 +36,7 @@ export default function AssignmentTracker() {
   const { id = '' } = useParams();
   const [confirm, setConfirm] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [resending, setResending] = useState<string | null>(null);
 
   const q = useApiQuery(
     ['assignment', id],
@@ -75,7 +77,10 @@ export default function AssignmentTracker() {
   const submitted = count('SUBMITTED');
   const working = count('IN_PROGRESS');
   const autoClosed = count('AUTO_CLOSED');
-  const notStarted = count('NOT_STARTED');
+  const inactive = rows.filter((r) => r.activated === false).length;
+  const notStarted = rows.filter(
+    (r) => r.activated !== false && r.status === 'NOT_STARTED',
+  ).length;
   const started = rows.some((r) => r.status !== 'NOT_STARTED');
   // RB-30: hoàn tất = lượt chốt (đã nộp + bị chốt khi đóng) / danh sách được giao; tỷ lệ lấy từ API.
   const finalized = submitted + autoClosed;
@@ -85,6 +90,19 @@ export default function AssignmentTracker() {
   const copy = () => {
     void navigator.clipboard?.writeText(link);
     toast('Đã sao chép link');
+  };
+
+  const resend = async (accountId: string, name: string) => {
+    if (!asg?.classId || resending) return;
+    setResending(accountId);
+    try {
+      await resendActivation(asg.classId, accountId);
+      toast(`Đã gửi lại email kích hoạt cho ${name}`);
+    } catch (e) {
+      toast(errorMessage(e, 'Không gửi lại được email kích hoạt.'), 'danger');
+    } finally {
+      setResending(null);
+    }
   };
 
   const close = async () => {
@@ -182,6 +200,11 @@ export default function AssignmentTracker() {
             sub={closed ? 'không tạo lượt' : 'chưa mở bài'}
           />
           <Stat
+            label="Chưa kích hoạt"
+            value={inactive}
+            sub="đã chốt danh sách"
+          />
+          <Stat
             label="Hoàn tất"
             value={`${pct}%`}
             sub={`${finalized} / ${recipients}`}
@@ -211,16 +234,20 @@ export default function AssignmentTracker() {
                 <th>Lượt làm</th>
                 <th>Đã trả lời</th>
                 <th>Nộp lúc</th>
+                <th aria-label="Thao tác" />
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => {
-                const none = r.status === 'NOT_STARTED';
+                const unactivated = r.activated === false;
+                const none = !unactivated && r.status === 'NOT_STARTED';
                 return (
                   <tr key={r.accountId}>
                     <td className="md">{r.name}</td>
                     <td>
-                      <StatusBadge kind={KIND[r.status]} />
+                      <StatusBadge
+                        kind={unactivated ? 'member-inactive' : KIND[r.status]}
+                      />
                     </td>
                     <td className="num">
                       {none
@@ -233,6 +260,22 @@ export default function AssignmentTracker() {
                       {r.submittedAt && r.status === 'SUBMITTED'
                         ? hhmm(Date.parse(r.submittedAt))
                         : '—'}
+                    </td>
+                    <td className="num">
+                      {unactivated && asg?.classId ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={resending !== null}
+                          onClick={() => void resend(r.accountId, r.name)}
+                        >
+                          {resending === r.accountId
+                            ? 'Đang gửi…'
+                            : 'Gửi lại email'}
+                        </Button>
+                      ) : (
+                        '—'
+                      )}
                     </td>
                   </tr>
                 );

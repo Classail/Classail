@@ -7,7 +7,11 @@ import { EVENTS } from '../../common/events';
 import { assertTransition, canTransition } from '../../common/state-machine';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
-import { scoreAnswers, toQuestionsForPlayer } from './assignments.mapper';
+import {
+  scoreAnswers,
+  toQuestionsForPlayer,
+  toRecipientProgress,
+} from './assignments.mapper';
 import { AssignmentsPolicy } from './assignments.policy';
 import { AssignmentsPrismaRepository } from './assignments.prisma-repository';
 import {
@@ -164,6 +168,30 @@ describe('AssignmentsService', () => {
         options: SNAPSHOT[0].options,
       });
       expect(q).not.toHaveProperty('correctIndex');
+    });
+
+    it('đánh dấu người nhận chưa kích hoạt mà không tạo lượt hay điểm 0 (RB-59)', () => {
+      const result = toRecipientProgress(
+        {
+          assignmentId: 'assignment',
+          accountId: MINH.id,
+          name: MINH.name,
+          account: {
+            memberships: [{ orgId: ORG, status: 'INACTIVE' }],
+          },
+        } as never,
+        undefined,
+        ORG,
+      );
+
+      expect(result).toEqual({
+        accountId: MINH.id,
+        name: MINH.name,
+        status: 'NOT_STARTED',
+        activated: false,
+        answeredCount: 0,
+        submittedAt: null,
+      });
     });
   });
 
@@ -486,6 +514,34 @@ describe('AssignmentsService', () => {
     ).toEqual(['new', 'closed']);
   });
 
+  it('listMine cho người vừa kích hoạt thấy bài đã chốt theo lớp (RB-59)', async () => {
+    const { service, repo } = await setup();
+    repo.listForRecipient.mockResolvedValue([
+      {
+        id: 'assignment',
+        ownerId: HA.id,
+        quizId: 'quiz',
+        classId: 'class',
+        title: 'Bài CSC',
+        questions: SNAPSHOT,
+        status: 'OPEN',
+        openedAt: NOW,
+        closedAt: null,
+        classroom: { name: 'CSC10003 · Nhóm 1', orgId: ORG },
+        attempts: [],
+      },
+    ] as never);
+
+    const result = await service.listMine({ ...MINH, memberships: [] });
+
+    expect(result[0]).toMatchObject({
+      id: 'assignment',
+      classId: 'class',
+      className: 'CSC10003 · Nhóm 1',
+      attemptId: null,
+    });
+  });
+
   it('startAttempt trả lượt cũ và link tạo lượt mới không lộ đáp án', async () => {
     const { service, repo } = await setup();
     const assignment = {
@@ -582,6 +638,70 @@ describe('AssignmentsService', () => {
       service.startAttempt(MINH, 'assignment'),
     ).rejects.toMatchObject({ code: 'ASSIGNMENT_CLOSED' });
     expect(repo.startAttempt).toHaveBeenCalled();
+  });
+
+  it('người vừa kích hoạt thấy bài lớp nhưng bài đã đóng không tạo lượt (RB-15, RB-59)', async () => {
+    const { service, repo } = await setup();
+    const pendingStudent = { ...MINH, memberships: [] };
+    const assignment = {
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: 'class',
+      title: 'Bài CSC',
+      questions: SNAPSHOT as unknown as Prisma.JsonValue,
+      status: 'CLOSED',
+      openedAt: NOW,
+      closedAt: NOW,
+      classroom: { name: 'CSC10003 · Nhóm 1', orgId: ORG },
+    } as AssignmentRecord;
+    repo.findById.mockResolvedValue(assignment);
+    repo.findRecipient.mockResolvedValue({
+      assignmentId: assignment.id,
+      accountId: pendingStudent.id,
+      name: pendingStudent.name,
+      account: { memberships: [{ orgId: ORG, status: 'PENDING' }] },
+    } as never);
+    repo.findAttemptOf.mockResolvedValue(null);
+    repo.startAttempt.mockResolvedValue(null);
+
+    await expect(
+      service.startAttempt(pendingStudent, assignment.id),
+    ).rejects.toMatchObject({ code: 'ASSIGNMENT_CLOSED' });
+    expect(repo.startAttempt).toHaveBeenCalled();
+  });
+
+  it('bài theo lớp: thiếu vai trò Người học báo ORG_ROLE_REQUIRED trước, có vai trò mà ngoài danh sách báo NOT_A_RECIPIENT (RB-22, RB-46)', async () => {
+    const { service, repo } = await setup();
+    const admin: AuthUser = {
+      ...MINH,
+      id: '33333333-3333-4333-8333-333333333333',
+      email: 'vinh.pq@hcmus.edu.vn',
+      name: 'Phạm Quang Vinh',
+      memberships: [{ orgId: ORG, role: 'ADMIN' }],
+    };
+    repo.findById.mockResolvedValue({
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: 'class',
+      title: 'Bài CSC',
+      questions: SNAPSHOT as unknown as Prisma.JsonValue,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: { name: 'CSC10003 · Nhóm 1', orgId: ORG },
+    } as AssignmentRecord);
+    repo.findRecipient.mockResolvedValue(null);
+    repo.findAttemptOf.mockResolvedValue(null);
+
+    await expect(
+      service.startAttempt(admin, 'assignment'),
+    ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
+    await expect(
+      service.startAttempt(MINH, 'assignment'),
+    ).rejects.toMatchObject({ code: 'NOT_A_RECIPIENT' });
+    expect(repo.startAttempt).not.toHaveBeenCalled();
   });
 
   it('getAttempt, saveAnswer và updateAttempt giữ owner, version và clock', async () => {

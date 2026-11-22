@@ -218,15 +218,19 @@ export class AssignmentsService {
   /**
    * GET /me/assignments — bài được giao cho tôi (S-01).
    * Quy tắc:
-   * - Cần vai trò Người học (policy.assertLearner, ORG_ROLE_REQUIRED, RB-46).
+   * - Cần vai trò Người học (policy.assertLearner, ORG_ROLE_REQUIRED, RB-46), trừ tài khoản vừa kích hoạt
+   *   còn PENDING nhưng đã có bài chốt theo lớp.
    * - Bài có người gọi trong danh sách được giao: bài theo lớp chốt lúc giao (RB-22, RB-23); bài giao bằng link chỉ có
    *   sau khi đã bắt đầu làm.
    * - Kèm lượt của tôi nếu có (attemptId, attemptStatus, answeredCount); correctCount chỉ có khi bài đã CLOSED (RB-16).
    * - Sắp: đang làm, chưa làm, chờ công bố, đã đóng; cùng nhóm thì mới giao trước (apps/web/src/screens/learner/data.tsx).
    */
   async listMine(user: AuthUser): Promise<MyAssignmentView[]> {
-    this.policy.assertLearner(user);
     const items = await this.repo.listForRecipient(user.id);
+    // Sinh viên vừa kích hoạt có thể vẫn còn ở trạng thái PENDING trong tổ chức,
+    // nhưng đã có bài chốt theo lớp. Cho phép họ thấy bài; các bài link vẫn cần
+    // vai trò learner như quy tắc cũ.
+    if (!items.some((item) => item.classId)) this.policy.assertLearner(user);
     const rank = (item: (typeof items)[number]): number => {
       const attempt = item.attempts[0];
       if (item.status === 'CLOSED') return 3;

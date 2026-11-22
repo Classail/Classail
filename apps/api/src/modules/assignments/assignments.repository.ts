@@ -10,6 +10,7 @@ import type {
   Classroom,
   Question,
   Quiz,
+  OrgMember,
 } from '../../generated/prisma/client';
 
 /** Bài giao kèm lớp (null khi giao bằng link): tên để hiển thị, orgId để kiểm tra vai trò (RB-46). */
@@ -30,8 +31,14 @@ export type AttemptWithAnswers = Attempt & { answers: AttemptAnswer[] };
 
 /** Bài giao kèm danh sách được giao và mọi lượt làm, cho màn theo dõi T-08 (RB-30). */
 export type AssignmentWithProgress = AssignmentRecord & {
-  recipients: AssignmentRecipient[];
+  recipients: AssignmentRecipientProgress[];
   attempts: AttemptWithAnswers[];
+};
+
+export type AssignmentRecipientProgress = AssignmentRecipient & {
+  account?: {
+    memberships: Pick<OrgMember, 'orgId' | 'status'>[];
+  };
 };
 
 /** Lượt làm kèm bài giao (bản chụp câu hỏi, trạng thái bài) cho S-04 đến S-07. */
@@ -151,7 +158,7 @@ export interface AssignmentsRepository {
   findRecipient(
     assignmentId: string,
     accountId: string,
-  ): Promise<AssignmentRecipient | null>;
+  ): Promise<AssignmentRecipientProgress | null>;
 
   /** Lượt của một tài khoản trong một bài (tối đa một, RB-11). */
   findAttemptOf(

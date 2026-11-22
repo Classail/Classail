@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
-import type { AssignmentRecipient } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   AssignmentListFilter,
   AssignmentListItem,
   AssignmentRecord,
+  AssignmentRecipientProgress,
   AssignmentsRepository,
   AssignmentWithProgress,
   AttemptWithAnswers,
@@ -27,6 +27,16 @@ import type {
 export class AssignmentsPrismaRepository implements AssignmentsRepository {
   // protected (không phải private) chỉ để tsc (noUnusedLocals) không báo lỗi khi mọi thân hàm còn TODO.
   constructor(protected readonly prisma: PrismaService) {}
+
+  private readonly recipientInclude = {
+    account: {
+      select: {
+        memberships: {
+          select: { orgId: true, status: true },
+        },
+      },
+    },
+  } as const;
 
   findQuizForSnapshot(quizId: string): Promise<QuizForSnapshot | null> {
     return this.prisma.db.quiz.findUnique({
@@ -73,7 +83,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
       },
       include: {
         classroom: { select: { name: true, orgId: true } },
-        recipients: true,
+        recipients: { include: this.recipientInclude },
         attempts: { include: { answers: true } },
       },
     });
@@ -126,7 +136,10 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
       where: { id },
       include: {
         classroom: { select: { name: true, orgId: true } },
-        recipients: { orderBy: { name: 'asc' } },
+        recipients: {
+          orderBy: { name: 'asc' },
+          include: this.recipientInclude,
+        },
         attempts: { include: { answers: true } },
       },
     });
@@ -154,7 +167,10 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         where: { id: assignmentId },
         include: {
           classroom: { select: { name: true, orgId: true } },
-          recipients: { orderBy: { name: 'asc' } },
+          recipients: {
+            orderBy: { name: 'asc' },
+            include: this.recipientInclude,
+          },
           attempts: { include: { answers: true } },
         },
       });
@@ -163,7 +179,27 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
 
   listForRecipient(accountId: string): Promise<MyAssignmentItem[]> {
     return this.prisma.db.assignment.findMany({
-      where: { recipients: { some: { accountId } } },
+      where: {
+        OR: [
+          { classId: null, recipients: { some: { accountId } } },
+          {
+            classId: { not: null },
+            classroom: {
+              org: {
+                members: {
+                  some: {
+                    accountId,
+                    status: { in: ['PENDING', 'JOINED'] },
+                  },
+                },
+              },
+            },
+            recipients: {
+              some: { accountId },
+            },
+          },
+        ],
+      },
       orderBy: { openedAt: 'desc' },
       include: {
         classroom: { select: { name: true, orgId: true } },
@@ -178,9 +214,10 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
   findRecipient(
     assignmentId: string,
     accountId: string,
-  ): Promise<AssignmentRecipient | null> {
+  ): Promise<AssignmentRecipientProgress | null> {
     return this.prisma.db.assignmentRecipient.findUnique({
       where: { assignmentId_accountId: { assignmentId, accountId } },
+      include: this.recipientInclude,
     });
   }
 

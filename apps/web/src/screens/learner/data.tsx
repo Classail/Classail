@@ -89,8 +89,9 @@ export function cardTarget(r: Row) {
   return P.attempt(r.id);
 }
 
-/** Bài thuộc lớp nào: MyAssignmentView chỉ có tên lớp (không có id lớp) nên ghép theo tên. */
-export const inClass = (r: Row, c: MyClassView) => r.className === c.name;
+/** Bài thuộc lớp nào: dùng id lớp, tên là fallback cho dữ liệu cũ. */
+export const inClass = (r: Row, c: MyClassView) =>
+  r.classId ? r.classId === c.id : r.className === c.name;
 
 /** Thẻ bài được giao (S-01, S-11). */
 export function AssignmentCard({

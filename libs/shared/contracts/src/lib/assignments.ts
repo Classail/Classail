@@ -63,6 +63,7 @@ export interface AssignmentDetail extends AssignmentSummary {
 export interface MyAssignmentView {
   id: Id;
   title: string;
+  classId: Id | null;
   className: string | null;
   status: AssignmentStatus;
   questionCount: number;
