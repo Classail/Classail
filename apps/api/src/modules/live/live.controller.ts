@@ -27,6 +27,7 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { ParticipantToken } from '../../common/auth/participant-token.decorator';
 import { Public } from '../../common/auth/public.decorator';
+import { RateLimit } from '../../common/http/rate-limit';
 import {
   CreateLiveDto,
   JoinLiveDto,
@@ -181,6 +182,7 @@ export class LiveController {
   // ---------- Người chơi (khách hoặc tài khoản) ----------
 
   @Public()
+  @RateLimit('joinRoom')
   @Get('live-rooms/:pin')
   @ApiOperation({
     summary:
@@ -191,6 +193,7 @@ export class LiveController {
   }
 
   @Public()
+  @RateLimit('joinRoom')
   @Post('live-sessions/:sessionId/participants')
   @ApiOperation({
     summary:

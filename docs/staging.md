@@ -50,6 +50,9 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
    | `SUPABASE_URL`        | `https://<ref>.supabase.co` của staging                                 |
    | `SUPABASE_SECRET_KEY` | khoá `sb_secret_…` của staging                                          |
    | `SUPABASE_JWKS_URL`   | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`               |
+   | `TRUST_PROXY`         | `1` (lấy IP thật sau proxy của Render để giới hạn tần suất)             |
+   | `SENTRY_DSN`          | DSN dự án `aquora-api` trên Sentry (bỏ trống thì tắt)                   |
+   | `SENTRY_ENVIRONMENT`  | `staging`                                                               |
 
    Không đặt `AUTH_DEV_BYPASS` (API từ chối khởi động nếu bật ở production). `PORT` do Render tự đặt.
 
@@ -67,6 +70,9 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
    | `NEXT_PUBLIC_SUPABASE_URL`             | `https://<ref>.supabase.co` của staging |
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | khoá `sb_publishable_…` của staging     |
    | `NEXT_PUBLIC_AUTH_DEV_BYPASS`          | `false` (không bật ở staging)           |
+   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`       | Site Key Turnstile (runbook mục 8.2)    |
+   | `NEXT_PUBLIC_SENTRY_DSN`               | DSN dự án `aquora-web` trên Sentry      |
+   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`       | `staging`                               |
 
 4. Production branch: `main`. Sau khi có địa chỉ, cập nhật `WEB_ORIGIN` trên Render và Redirect URLs của Supabase (1.1 bước 4).
 

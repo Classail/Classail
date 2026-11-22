@@ -24,6 +24,7 @@ import type {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { Public } from '../../common/auth/public.decorator';
+import { RateLimit } from '../../common/http/rate-limit';
 import {
   ActivateDto,
   CreateOrganizationDto,
@@ -141,6 +142,7 @@ export class OrganizationsController {
     return this.organizations.invite(user, orgId, dto);
   }
 
+  @RateLimit('resendEmail')
   @Post('organizations/:orgId/members/:memberId/resend-invitation')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Gửi lại hoặc mời lại (A-02, RB-32)' })
@@ -206,6 +208,7 @@ export class OrganizationsController {
   }
 
   @Public()
+  @RateLimit('resendEmail')
   @Post('activations/resend')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -218,6 +221,7 @@ export class OrganizationsController {
   }
 
   @Public()
+  @RateLimit('resendEmail')
   @Post('activations/:token/resend')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

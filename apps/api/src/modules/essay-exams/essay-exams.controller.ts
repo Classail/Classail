@@ -36,6 +36,7 @@ import {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { RateLimit } from '../../common/http/rate-limit';
 import {
   CreateEssayExamDto,
   EssayExamQueryDto,
@@ -145,6 +146,7 @@ export class EssayExamsController {
     });
   }
 
+  @RateLimit('uploadPaperSheet')
   @Post('essay-exams/:examId/pages')
   @UseInterceptors(pageUpload)
   @ApiConsumes('multipart/form-data')

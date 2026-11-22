@@ -39,6 +39,7 @@ export async function signUpWithPassword(
   name: string,
   email: string,
   password: string,
+  captchaToken?: string,
 ) {
   const sb = getSupabase();
   if (!sb) {
@@ -52,6 +53,7 @@ export async function signUpWithPassword(
       data: {
         name: name.trim(),
       },
+      captchaToken,
       emailRedirectTo:
         typeof window !== 'undefined'
           ? `${window.location.origin}/login`
@@ -66,7 +68,11 @@ export async function signUpWithPassword(
 /**
  * Đăng nhập bằng Email và Mật khẩu (C-04, BR-TEA-01).
  */
-export async function signInWithPassword(email: string, password: string) {
+export async function signInWithPassword(
+  email: string,
+  password: string,
+  captchaToken?: string,
+) {
   const sb = getSupabase();
   if (!sb) {
     throw new Error('Supabase chưa được cấu hình.');
@@ -75,6 +81,7 @@ export async function signInWithPassword(email: string, password: string) {
   const { data, error } = await sb.auth.signInWithPassword({
     email: email.trim().toLowerCase(),
     password,
+    options: { captchaToken },
   });
 
   if (error) throw error;
@@ -94,7 +101,10 @@ export async function signOut() {
  * Gửi email đặt lại mật khẩu (C-05, BR-TEA-01).
  * Tuân thủ NFR-06: Không ghi log mật khẩu hoặc token ra console.
  */
-export async function resetPasswordForEmail(email: string) {
+export async function resetPasswordForEmail(
+  email: string,
+  captchaToken?: string,
+) {
   const sb = getSupabase();
   if (!sb) {
     throw new Error('Supabase chưa được cấu hình.');
@@ -109,6 +119,7 @@ export async function resetPasswordForEmail(email: string) {
     email.trim().toLowerCase(),
     {
       redirectTo,
+      captchaToken,
     },
   );
 
@@ -136,7 +147,10 @@ export async function updatePassword(newPassword: string) {
 /**
  * Gửi lại email xác minh tài khoản (C-03).
  */
-export async function resendVerificationEmail(email: string) {
+export async function resendVerificationEmail(
+  email: string,
+  captchaToken?: string,
+) {
   const sb = getSupabase();
   if (!sb) {
     throw new Error('Supabase chưa được cấu hình.');
@@ -146,6 +160,7 @@ export async function resendVerificationEmail(email: string) {
     type: 'signup',
     email: email.trim().toLowerCase(),
     options: {
+      captchaToken,
       emailRedirectTo:
         typeof window !== 'undefined'
           ? `${window.location.origin}/login`

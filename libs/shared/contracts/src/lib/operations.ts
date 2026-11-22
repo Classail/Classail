@@ -59,6 +59,8 @@ export interface RateLimitRule {
   windowSeconds: number;
   /** Đếm theo IP (khách chưa đăng nhập) hay theo tài khoản. */
   by: 'ip' | 'account';
+  /** `failures`: chỉ tính lần gọi bị lỗi 4xx (dò PIN), để cả lớp dùng chung một IP vẫn vào phòng được. */
+  countOnly?: 'failures';
 }
 
 /**
@@ -66,7 +68,7 @@ export interface RateLimitRule {
  * Đổi ở đây là đổi cho cả web (thông báo) và API.
  */
 export const RATE_LIMITS = {
-  joinRoom: { limit: 20, windowSeconds: 60, by: 'ip' },
+  joinRoom: { limit: 20, windowSeconds: 60, by: 'ip', countOnly: 'failures' },
   importFile: { limit: 10, windowSeconds: 600, by: 'account' },
   uploadPaperSheet: { limit: 120, windowSeconds: 60, by: 'account' },
   resendEmail: { limit: 5, windowSeconds: 3600, by: 'account' },

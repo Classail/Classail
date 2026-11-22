@@ -20,6 +20,7 @@ import type {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { Public } from '../../common/auth/public.decorator';
+import { RateLimit } from '../../common/http/rate-limit';
 import {
   PracticeAnswerDto,
   PublicQuizQueryDto,
@@ -87,6 +88,7 @@ export class PublicQuizzesController {
     return this.publicQuizzes.recordPlay(user, quizId);
   }
 
+  @RateLimit('reportQuiz')
   @Post(':quizId/reports')
   @ApiOperation({
     summary: 'Báo cáo quiz công khai vi phạm, cần đăng nhập (P-02, RB-67, F38)',

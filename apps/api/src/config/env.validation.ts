@@ -75,6 +75,27 @@ export class Env {
   AUTH_DEV_BYPASS?: string;
 
   /**
+   * Số proxy đứng trước API (Render: 1) để lấy IP thật từ X-Forwarded-For khi giới hạn tần suất theo IP (F37).
+   * Bỏ trống hay 0 khi chạy trên máy: không tin header này.
+   */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  TRUST_PROXY?: number;
+
+  /** DSN của Sentry (F37, NFR-11). Bỏ trống thì không gửi lỗi đi đâu. */
+  @IsOptional()
+  @IsString()
+  SENTRY_DSN?: string;
+
+  /** Tên môi trường trên Sentry (staging, release); mặc định theo NODE_ENV. */
+  @IsOptional()
+  @IsString()
+  SENTRY_ENVIRONMENT?: string;
+
+  /**
    * SMTP gửi email của API (lời mời, kích hoạt, thông báo thêm vào lớp; docs/operations/email.md). Bỏ trống
    * SMTP_HOST thì in email ra log (ConsoleMailService). Email đặt lại mật khẩu do Supabase Auth gửi bằng SMTP riêng.
    */

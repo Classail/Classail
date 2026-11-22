@@ -115,6 +115,17 @@ async function send(path: string, opts: ApiOptions): Promise<Response> {
     const problem = (await response
       .json()
       .catch(() => null)) as Partial<ProblemDetails> | null;
+    if (response.status === 429) {
+      // Giới hạn tần suất (F37, RB-70): nói rõ phải chờ bao lâu theo Retry-After.
+      const wait = Number(response.headers.get('Retry-After'));
+      throw new ApiError(
+        429,
+        'RATE_LIMITED',
+        Number.isFinite(wait) && wait > 0
+          ? `Bạn thao tác quá nhanh, thử lại sau ${wait} giây.`
+          : 'Bạn thao tác quá nhanh, thử lại sau ít phút.',
+      );
+    }
     throw new ApiError(
       response.status,
       problem?.code ?? 'HTTP_ERROR',

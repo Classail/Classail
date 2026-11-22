@@ -1,4 +1,5 @@
 // Test mẫu cho định dạng lỗi chung (SCRUM-89, docs/backend/rest-api.md mục 1): mọi lỗi ra RFC 9457 kèm `code`.
+import { scrubEvent } from './error-tracking';
 import {
   ArgumentsHost,
   Logger,
@@ -221,6 +222,31 @@ describe('ProblemDetailsFilter', () => {
       status: 401,
       code: 'UNAUTHENTICATED',
       detail: 'Cần đăng nhập để dùng chức năng này.',
+    });
+  });
+});
+
+describe('scrubEvent (F37, NFR-06)', () => {
+  it('bỏ người dùng, body, cookie, query và header chứa token trước khi gửi Sentry', () => {
+    const event = scrubEvent({
+      type: undefined,
+      user: { id: 'acc', email: 'sv@hcmus.edu.vn', ip_address: '1.2.3.4' },
+      request: {
+        url: 'https://api/x',
+        data: { answer: 2 },
+        cookies: { sb: 'x' },
+        query_string: 'email=sv@hcmus.edu.vn',
+        headers: {
+          Authorization: 'Bearer t',
+          'X-Participant-Token': 'p',
+          'user-agent': 'UA',
+        },
+      },
+    });
+    expect(event.user).toBeUndefined();
+    expect(event.request).toEqual({
+      url: 'https://api/x',
+      headers: { 'user-agent': 'UA' },
     });
   });
 });

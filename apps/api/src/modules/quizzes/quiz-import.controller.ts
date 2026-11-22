@@ -31,6 +31,7 @@ import {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { RateLimit } from '../../common/http/rate-limit';
 import {
   QuizImportService,
   type UploadedImportFile,
@@ -98,6 +99,7 @@ export class QuizImportController {
     });
   }
 
+  @RateLimit('importFile')
   @Post('import/preview')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(fileUpload)
@@ -113,6 +115,7 @@ export class QuizImportController {
     return this.imports.preview(user, file);
   }
 
+  @RateLimit('importFile')
   @Post('import')
   @UseInterceptors(fileUpload)
   @ApiConsumes('multipart/form-data')
@@ -128,6 +131,7 @@ export class QuizImportController {
     return this.imports.importAsNewQuiz(user, file, body.title);
   }
 
+  @RateLimit('importFile')
   @Post(':quizId/import')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(fileUpload)
