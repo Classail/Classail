@@ -38,6 +38,8 @@ export const P = {
   report: (id: string) => `/teacher/activities/${id}/report`, // T-09 (live_* hoặc asg_*)
   classes: '/teacher/classes', // T-11
   classDetail: (id: string) => `/teacher/classes/${id}`, // T-12
+  subjects: '/teacher/subjects', // F10
+  subjectDetail: (id: string) => `/teacher/subjects/${id}`,
   classLearner: (classId: string, accountId: string) =>
     `/teacher/classes/${classId}/learners/${accountId}`, // T-13
   essayExams: (classId: string) => `/teacher/classes/${classId}/essay-exams`, // F28: bài tự luận của lớp

@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type {
   ClassSummary,
   Paginated,
@@ -9,6 +9,7 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { newClassCode } from '../classes/classes.service';
 import type {
   AddSubjectQuizzesDto,
   AssignClassToSubjectDto,
@@ -17,7 +18,8 @@ import type {
   SubjectQueryDto,
   UpdateSubjectDto,
 } from './subjects.dto';
-import { toSubjectSummary } from './subjects.mapper';
+import { toClassSummary } from '../classes/classes.mapper';
+import { toSubjectDetail, toSubjectSummary } from './subjects.mapper';
 import { SubjectsPolicy } from './subjects.policy';
 import {
   SUBJECTS_REPOSITORY,
@@ -68,17 +70,28 @@ export class SubjectsService {
    */
   async create(user: AuthUser, dto: CreateSubjectDto): Promise<SubjectDetail> {
     const orgId = this.activeOrg(user);
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): tạo môn ${dto.code} "${dto.name}" trong tổ chức ${orgId}`,
-    );
+    if (await this.repo.findByCode(user.id, dto.code))
+      throw new AppError('SUBJECT_CODE_TAKEN', 'Mã môn đã được sử dụng.');
+    try {
+      return toSubjectDetail(
+        await this.repo.create({
+          orgId,
+          ownerId: user.id,
+          code: dto.code,
+          name: dto.name,
+        }),
+      );
+    } catch (error) {
+      if (this.isUniqueViolation(error))
+        throw new AppError('SUBJECT_CODE_TAKEN', 'Mã môn đã được sử dụng.');
+      throw error;
+    }
   }
 
   /** GET /subjects/{id} — môn kèm lớp theo học kỳ và kho quiz (toSubjectDetail). */
   async get(user: AuthUser, subjectId: string): Promise<SubjectDetail> {
     const subject = await this.findOwned(user, subjectId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): trả toSubjectDetail của môn ${subject.id}`,
-    );
+    return toSubjectDetail(subject);
   }
 
   /**
@@ -92,9 +105,25 @@ export class SubjectsService {
     dto: UpdateSubjectDto,
   ): Promise<SubjectDetail> {
     const subject = await this.findOwned(user, subjectId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): cập nhật môn ${subject.id} ${JSON.stringify(dto)} lúc ${this.clock.now().toISOString()}`,
-    );
+    if (dto.code && dto.code !== subject.code) {
+      const duplicate = await this.repo.findByCode(user.id, dto.code);
+      if (duplicate && duplicate.id !== subject.id)
+        throw new AppError('SUBJECT_CODE_TAKEN', 'Mã môn đã được sử dụng.');
+    }
+    const { archived, ...fields } = dto;
+    const patch = {
+      ...fields,
+      ...(archived === undefined
+        ? {}
+        : { archivedAt: archived ? this.clock.now() : null }),
+    };
+    try {
+      return toSubjectDetail(await this.repo.update(subject.id, patch));
+    } catch (error) {
+      if (this.isUniqueViolation(error))
+        throw new AppError('SUBJECT_CODE_TAKEN', 'Mã môn đã được sử dụng.');
+      throw error;
+    }
   }
 
   /**
@@ -108,9 +137,13 @@ export class SubjectsService {
     dto: AddSubjectQuizzesDto,
   ): Promise<SubjectDetail> {
     const subject = await this.findOwned(user, subjectId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): thêm ${dto.quizIds.length} quiz vào kho môn ${subject.id}`,
-    );
+    this.assertNotArchived(subject.archivedAt !== null);
+    const quizIds = [...new Set(dto.quizIds)];
+    const ownedQuizIds = await this.repo.findOwnedQuizIds(user.id, quizIds);
+    if (ownedQuizIds.length === 0)
+      throw new AppError('NOT_OWNER', 'Bạn không sở hữu quiz đã chọn.');
+    await this.repo.addQuizzes(subject.id, ownedQuizIds);
+    return this.get(user, subject.id);
   }
 
   /** DELETE /subjects/{id}/quizzes/{quizId} — bỏ quiz khỏi kho, không xoá quiz. Trả 204. */
@@ -120,9 +153,8 @@ export class SubjectsService {
     quizId: string,
   ): Promise<void> {
     const subject = await this.findOwned(user, subjectId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): bỏ quiz ${quizId} khỏi kho môn ${subject.id}`,
-    );
+    this.assertNotArchived(subject.archivedAt !== null);
+    await this.repo.removeQuiz(subjectId, quizId);
   }
 
   /**
@@ -136,8 +168,43 @@ export class SubjectsService {
     dto: CreateSubjectClassDto,
   ): Promise<ClassSummary> {
     const subject = await this.findOwned(user, subjectId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): tạo lớp "${dto.name}" ${dto.semester} ${dto.academicYear} cho môn ${subject.id}`,
+    this.assertNotArchived(subject.archivedAt !== null);
+    let liveForm: unknown = null;
+    if (dto.copyLiveFormFromClassId) {
+      const source = await this.repo.findClassById(dto.copyLiveFormFromClassId);
+      if (!source) throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
+      if (
+        source.ownerId !== user.id ||
+        source.orgId !== subject.orgId ||
+        source.subjectId !== subject.id
+      )
+        throw new AppError('NOT_OWNER', 'Lớp mẫu không thuộc môn này.');
+      liveForm = source.liveForm;
+    }
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        const classroom = await this.repo.createClass({
+          orgId: subject.orgId,
+          ownerId: user.id,
+          subjectId: subject.id,
+          name: dto.name,
+          code: newClassCode(),
+          semester: dto.semester,
+          academicYear: dto.academicYear,
+          liveForm,
+        });
+        return toClassSummary({
+          ...classroom,
+          subject: { id: subject.id, code: subject.code },
+          _count: { members: 0 },
+        });
+      } catch (error) {
+        if (!this.isUniqueViolation(error)) throw error;
+      }
+    }
+    throw new AppError(
+      'INTERNAL_ERROR',
+      'Không thể sinh mã lớp duy nhất, vui lòng thử lại.',
     );
   }
 
@@ -152,9 +219,23 @@ export class SubjectsService {
     dto: AssignClassToSubjectDto,
   ): Promise<ClassSummary> {
     const subject = await this.findOwned(user, subjectId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): xếp lớp ${classId} vào môn ${subject.id}, ${dto.semester} ${dto.academicYear}`,
+    this.assertNotArchived(subject.archivedAt !== null);
+    const classroom = await this.repo.findClassById(classId);
+    if (!classroom)
+      throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
+    if (classroom.ownerId !== user.id || classroom.orgId !== subject.orgId)
+      throw new AppError('NOT_OWNER', 'Bạn không sở hữu lớp này.');
+    const updated = await this.repo.assignClass(
+      classId,
+      subject.id,
+      dto.semester,
+      dto.academicYear,
     );
+    return toClassSummary({
+      ...updated,
+      subject: { id: subject.id, code: subject.code },
+      _count: { members: 0 },
+    });
   }
 
   /** Tổ chức đang làm việc; không có hoặc không phải Giảng viên ở đó thì ORG_ROLE_REQUIRED (RB-46). */
@@ -177,6 +258,21 @@ export class SubjectsService {
     if (!subject)
       throw new AppError('SUBJECT_NOT_FOUND', 'Không tìm thấy môn học.');
     this.policy.assertOwner(user, subject);
+    this.policy.assertTeacherIn(user, subject.orgId);
     return subject;
+  }
+
+  private assertNotArchived(archived: boolean): void {
+    if (archived)
+      throw new AppError('SUBJECT_ARCHIVED', 'Môn học đã được lưu trữ.');
+  }
+
+  private isUniqueViolation(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2002'
+    );
   }
 }

@@ -1,5 +1,6 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Semester } from '@aquora/contracts';
+import { Prisma } from '../../generated/prisma/client';
 import type { Classroom, Subject } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
@@ -17,54 +18,119 @@ import type {
 export class SubjectsPrismaRepository implements SubjectsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  private readonly contentInclude = {
+    _count: { select: { classes: true, quizzes: true } },
+    classes: {
+      orderBy: { createdAt: 'desc' as const },
+      include: {
+        _count: { select: { members: { where: { removedAt: null } } } },
+      },
+    },
+    quizzes: {
+      orderBy: { addedAt: 'desc' as const },
+      include: {
+        quiz: {
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            updatedAt: true,
+            ownerId: true,
+            _count: { select: { questions: true } },
+          },
+        },
+      },
+    },
+  } as const;
+
   list(
     filter: SubjectListFilter,
   ): Promise<{ items: SubjectListItem[]; total: number }> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): subject.findMany where ownerId ${filter.ownerId}, orgId ${filter.orgId}, archived ${filter.archived ?? false}, q "${filter.q ?? ''}", include _count classes, quizzes; và count (database ${this.prisma.isConfigured ? 'đã nối' : 'chưa nối'})`,
-    );
+    const where = {
+      ownerId: filter.ownerId,
+      orgId: filter.orgId,
+      archivedAt:
+        filter.archived === undefined
+          ? undefined
+          : filter.archived
+            ? { not: null }
+            : null,
+      ...(filter.q
+        ? {
+            OR: [
+              { code: { contains: filter.q, mode: 'insensitive' as const } },
+              { name: { contains: filter.q, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
+    };
+    const include = {
+      _count: { select: { classes: true, quizzes: true } },
+    } as const;
+    return Promise.all([
+      this.prisma.db.subject.findMany({
+        where,
+        orderBy: filter.orderBy,
+        skip: filter.skip,
+        take: filter.take,
+        include,
+      }),
+      this.prisma.db.subject.count({ where }),
+    ]).then(([items, total]) => ({ items, total }));
   }
 
   findById(id: string): Promise<SubjectWithContent | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): subject.findUnique ${id} include _count, classes (kèm _count members chưa bị loại), quizzes (kèm quiz và _count questions)`,
-    );
+    return this.prisma.db.subject.findUnique({
+      where: { id },
+      include: this.contentInclude,
+    });
   }
 
   findByCode(ownerId: string, code: string): Promise<Subject | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): subject.findUnique where ownerId_code (${ownerId}, ${code})`,
-    );
+    return this.prisma.db.subject.findUnique({
+      where: { ownerId_code: { ownerId, code } },
+    });
   }
 
   create(data: NewSubject): Promise<SubjectWithContent> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): subject.create ${data.code} cho ${data.ownerId}`,
-    );
+    return this.prisma.db.subject.create({
+      data,
+      include: this.contentInclude,
+    });
   }
 
   update(id: string, patch: SubjectPatch): Promise<SubjectWithContent> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): subject.update ${id} ${JSON.stringify(patch)}`,
-    );
+    return this.prisma.db.subject.update({
+      where: { id },
+      data: patch,
+      include: this.contentInclude,
+    });
   }
 
   findOwnedQuizIds(ownerId: string, quizIds: string[]): Promise<string[]> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): quiz.findMany where ownerId ${ownerId}, id in ${quizIds.length} id, select id`,
-    );
+    if (quizIds.length === 0) return Promise.resolve([]);
+    return this.prisma.db.quiz
+      .findMany({
+        where: { ownerId, id: { in: quizIds } },
+        select: { id: true },
+      })
+      .then((quizzes) => quizzes.map((quiz) => quiz.id));
   }
 
   addQuizzes(subjectId: string, quizIds: string[]): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): subjectQuiz.createMany skipDuplicates cho môn ${subjectId}, ${quizIds.length} quiz`,
-    );
+    if (quizIds.length === 0) return Promise.resolve();
+    return this.prisma.db.subjectQuiz
+      .createMany({
+        data: quizIds.map((quizId) => ({ subjectId, quizId })),
+        skipDuplicates: true,
+      })
+      .then(() => undefined);
   }
 
   removeQuiz(subjectId: string, quizId: string): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): subjectQuiz.deleteMany where subjectId ${subjectId}, quizId ${quizId}`,
-    );
+    return this.prisma.db.subjectQuiz
+      .deleteMany({ where: { subjectId, quizId } })
+      .then(() => undefined);
   }
 
   findClassById(classId: string): Promise<Classroom | null> {
@@ -72,9 +138,21 @@ export class SubjectsPrismaRepository implements SubjectsRepository {
   }
 
   createClass(data: NewSubjectClass): Promise<Classroom> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): classroom.create "${data.name}" mã ${data.code} cho môn ${data.subjectId}, ${data.semester} ${data.academicYear}`,
-    );
+    return this.prisma.db.classroom.create({
+      data: {
+        orgId: data.orgId,
+        ownerId: data.ownerId,
+        subjectId: data.subjectId,
+        name: data.name,
+        code: data.code,
+        semester: data.semester,
+        academicYear: data.academicYear,
+        liveForm:
+          data.liveForm === null || data.liveForm === undefined
+            ? Prisma.JsonNull
+            : (data.liveForm as Prisma.InputJsonValue),
+      },
+    });
   }
 
   assignClass(
@@ -83,8 +161,9 @@ export class SubjectsPrismaRepository implements SubjectsRepository {
     semester: Semester,
     academicYear: string,
   ): Promise<Classroom> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-145): classroom.update ${classId} subjectId ${subjectId}, ${semester} ${academicYear}`,
-    );
+    return this.prisma.db.classroom.update({
+      where: { id: classId },
+      data: { subjectId, semester, academicYear },
+    });
   }
 }

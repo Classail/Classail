@@ -7,9 +7,11 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Matches,
   MaxLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import type {
@@ -71,6 +73,15 @@ export class ClassQueryDto extends PageQueryDto implements ClassQuery {
   )
   @IsBoolean({ message: 'archived chỉ nhận true hoặc false.' })
   archived?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'UUID môn học hoặc none để lấy lớp chưa phân loại',
+  })
+  @IsOptional()
+  @IsString()
+  @ValidateIf((value: ClassQueryDto) => value.subjectId !== 'none')
+  @IsUUID('all', { message: 'subjectId phải là UUID hoặc none.' })
+  subjectId?: string;
 }
 
 export class CreateClassDto implements CreateClassRequest {

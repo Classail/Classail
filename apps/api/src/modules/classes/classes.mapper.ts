@@ -27,6 +27,10 @@ export function toClassSummary(item: ClassListItem): ClassSummary {
   return {
     id: item.id,
     name: item.name,
+    subjectId: item.subjectId,
+    subjectCode: item.subject?.code ?? null,
+    semester: item.semester,
+    academicYear: item.academicYear,
     code: item.code,
     archived: item.archivedAt !== null,
     memberCount: item._count.members,

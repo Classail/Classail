@@ -36,9 +36,13 @@ export class ClassesPrismaRepository implements ClassesRepository {
       ...(filter.q
         ? { name: { contains: filter.q, mode: 'insensitive' as const } }
         : {}),
+      ...(filter.subjectId
+        ? { subjectId: filter.subjectId === 'none' ? null : filter.subjectId }
+        : {}),
     };
     const include = {
       _count: { select: { members: { where: { removedAt: null } } } },
+      subject: { select: { id: true, code: true } },
     } as const;
     // Chạy song song, không bọc giao dịch: BEGIN và COMMIT tốn thêm hai lượt đi về database.
     const [items, total] = await Promise.all([
@@ -59,6 +63,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
       where: { id },
       include: {
         org: { select: { name: true } },
+        subject: { select: { id: true, code: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
       },
     });
@@ -78,6 +83,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
       data,
       include: {
         org: { select: { name: true } },
+        subject: { select: { id: true, code: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
       },
     });
@@ -89,6 +95,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
       data: { name },
       include: {
         org: { select: { name: true } },
+        subject: { select: { id: true, code: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
       },
     });
@@ -100,6 +107,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
       data: { liveForm: form as unknown as Prisma.InputJsonValue },
       include: {
         org: { select: { name: true } },
+        subject: { select: { id: true, code: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
       },
     });

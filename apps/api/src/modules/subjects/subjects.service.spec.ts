@@ -137,23 +137,166 @@ describe('SubjectsService', () => {
   });
 
   describe('create, update (F10)', () => {
-    it.todo('mã môn trùng môn khác của tôi thì SUBJECT_CODE_TAKEN (RB-54)');
-    it.todo(
-      'lưu trữ môn đặt archivedAt theo giờ máy chủ, không đụng lớp hay quiz',
-    );
+    it('mã môn trùng môn khác của tôi thì SUBJECT_CODE_TAKEN (RB-54)', async () => {
+      const { service, repo } = await setup();
+      repo.findByCode.mockResolvedValue(subject());
+
+      await expect(
+        service.create(HA, {
+          code: 'CSC10004',
+          name: 'Cấu trúc dữ liệu và giải thuật',
+        }),
+      ).rejects.toMatchObject({ code: 'SUBJECT_CODE_TAKEN' });
+      expect(repo.create).not.toHaveBeenCalled();
+    });
+
+    it('lưu trữ môn đặt archivedAt theo giờ máy chủ, không đụng lớp hay quiz', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(subject());
+      repo.update.mockResolvedValue(subject({ archivedAt: NOW }));
+
+      await expect(
+        service.update(HA, subject().id, { archived: true }),
+      ).resolves.toMatchObject({ archived: true });
+      expect(repo.update).toHaveBeenCalledWith(subject().id, {
+        archivedAt: NOW,
+      });
+    });
+
+    it('giảng viên khác không xem hoặc sửa được môn của người sở hữu khác', async () => {
+      const { service, repo } = await setup();
+      const otherTeacher: AuthUser = {
+        ...HA,
+        id: '44444444-4444-4444-8444-444444444444',
+      };
+      repo.findById.mockResolvedValue(subject());
+
+      await expect(
+        service.get(otherTeacher, subject().id),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      await expect(
+        service.update(otherTeacher, subject().id, { name: 'Môn khác' }),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(repo.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('kho quiz (F10)', () => {
-    it.todo('chỉ thêm quiz của tôi; quiz đã có thì bỏ qua (RB-55)');
-    it.todo('môn lưu trữ thì SUBJECT_ARCHIVED');
+    it('chỉ thêm quiz của tôi; quiz đã có thì bỏ qua (RB-55)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(subject());
+      repo.findOwnedQuizIds.mockResolvedValue(['q-owned']);
+
+      await expect(
+        service.addQuizzes(HA, subject().id, {
+          quizIds: ['q-owned', 'q-owned', 'q-other'],
+        }),
+      ).resolves.toMatchObject({ id: subject().id });
+      expect(repo.findOwnedQuizIds).toHaveBeenCalledWith(HA.id, [
+        'q-owned',
+        'q-other',
+      ]);
+      expect(repo.addQuizzes).toHaveBeenCalledWith(subject().id, ['q-owned']);
+    });
+
+    it('môn lưu trữ thì SUBJECT_ARCHIVED', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(subject({ archivedAt: NOW }));
+
+      await expect(
+        service.addQuizzes(HA, subject().id, { quizIds: ['q-owned'] }),
+      ).rejects.toMatchObject({ code: 'SUBJECT_ARCHIVED' });
+      expect(repo.addQuizzes).not.toHaveBeenCalled();
+    });
   });
 
   describe('lớp của môn (F10)', () => {
-    it.todo(
-      'tạo lớp có học kỳ, năm học, sinh mã lớp; chép form live từ lớp cũ cùng môn',
-    );
-    it.todo(
-      'xếp lớp "Chưa phân loại" vào môn; lớp của người khác thì NOT_OWNER',
-    );
+    it('tạo lớp có học kỳ, năm học, sinh mã lớp; chép form live từ lớp cũ cùng môn', async () => {
+      const { service, repo } = await setup();
+      const form = { fields: [{ id: 'name', type: 'TEXT' }] };
+      const source = {
+        id: '55555555-5555-4555-8555-555555555555',
+        orgId: ORG_ID,
+        ownerId: HA.id,
+        subjectId: subject().id,
+        liveForm: form,
+      };
+      const created = {
+        ...source,
+        id: '66666666-6666-4666-8666-666666666666',
+        name: '24CLC03',
+        code: 'K7M2QX',
+        semester: 'HK2' as const,
+        academicYear: '2026-2027',
+        archivedAt: null,
+        createdAt: NOW,
+      };
+      repo.findById.mockResolvedValue(subject());
+      repo.findClassById.mockResolvedValue(source);
+      repo.createClass.mockResolvedValue(created);
+
+      await expect(
+        service.createClass(HA, subject().id, {
+          name: '24CLC03',
+          semester: 'HK2',
+          academicYear: '2026-2027',
+          copyLiveFormFromClassId: source.id,
+        }),
+      ).resolves.toMatchObject({
+        name: '24CLC03',
+        semester: 'HK2',
+        academicYear: '2026-2027',
+      });
+      expect(repo.createClass).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subjectId: subject().id,
+          semester: 'HK2',
+          academicYear: '2026-2027',
+          liveForm: form,
+        }),
+      );
+    });
+
+    it('xếp lớp "Chưa phân loại" vào môn; lớp của người khác thì NOT_OWNER', async () => {
+      const { service, repo } = await setup();
+      const unclassified = {
+        id: '77777777-7777-4777-8777-777777777777',
+        orgId: ORG_ID,
+        ownerId: HA.id,
+        subjectId: null,
+        liveForm: null,
+      };
+      const assigned = {
+        ...unclassified,
+        subjectId: subject().id,
+        name: '24CLC03',
+        code: 'A2B3C4',
+        semester: 'HK1' as const,
+        academicYear: '2026-2027',
+        archivedAt: null,
+        createdAt: NOW,
+      };
+      repo.findById.mockResolvedValue(subject());
+      repo.findClassById.mockResolvedValue(unclassified);
+      repo.assignClass.mockResolvedValue(assigned);
+
+      await expect(
+        service.assignClass(HA, subject().id, unclassified.id, {
+          semester: 'HK1',
+          academicYear: '2026-2027',
+        }),
+      ).resolves.toMatchObject({ subjectId: subject().id });
+
+      repo.findClassById.mockResolvedValue({
+        ...unclassified,
+        ownerId: LEARNER.id,
+      });
+      await expect(
+        service.assignClass(HA, subject().id, unclassified.id, {
+          semester: 'HK1',
+          academicYear: '2026-2027',
+        }),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    });
   });
 });

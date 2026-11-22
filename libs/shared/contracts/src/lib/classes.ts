@@ -6,6 +6,8 @@ import type { Semester } from './subjects';
 export interface ClassQuery {
   archived?: boolean;
   q?: string;
+  /** Lọc theo môn; giá trị `none` là các lớp chưa phân loại. */
+  subjectId?: Id | 'none';
   page?: number;
   pageSize?: number;
 }
