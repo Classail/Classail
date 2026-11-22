@@ -1,3 +1,6 @@
+import { Workbook } from 'exceljs';
+import { GradebookPrismaRepository } from './gradebook.prisma-repository';
+import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { average10, toClassGradebook } from './gradebook.mapper';
@@ -94,9 +97,193 @@ describe('GradebookService', () => {
     );
   });
 
-  it.todo(
-    'listPublishedActivities: chỉ bài đã đóng, live lớp đã kết thúc (theo linkedAccountId), kiểm tra giấy đã công bố',
-  );
-  it.todo('xuất Excel giữ MSSV dạng chữ, ô trống để trống');
-  it.todo('getMyGrades chỉ có dòng của người gọi ở mọi lớp (RB-60)');
+  it('xuất Excel giữ MSSV dạng chữ, ô trống để trống', async () => {
+    const { service, repo } = await setup();
+    repo.findClass.mockResolvedValue(CLASS);
+    repo.listStudents.mockResolvedValue([
+      { ...students[1], studentId: '02120001' },
+    ]);
+    repo.listPublishedActivities.mockResolvedValue(activities);
+    const workbook = new Workbook();
+    await workbook.xlsx.load(
+      (await service.exportClassGradebook(
+        HA,
+        CLASS.id,
+      )) as unknown as Parameters<typeof workbook.xlsx.load>[0],
+    );
+    const sheet = workbook.worksheets[0];
+    expect(sheet.getCell('B2').value).toBe('02120001');
+    expect(sheet.getCell('B2').numFmt).toBe('@');
+    expect(sheet.getCell('E2').value).toBe(4);
+    expect(sheet.getCell('F2').value).toBeNull();
+    expect(sheet.getCell('G2').value).toBe(4);
+  });
+
+  it('getMyGrades chỉ có điểm của người gọi, giữ null và xếp cột theo thời gian', async () => {
+    const { service, repo } = await setup();
+    repo.listMyClasses.mockResolvedValue([
+      { classId: CLASS.id, className: CLASS.name, subjectCode: 'CSC10004' },
+    ]);
+    repo.listPublishedActivities.mockResolvedValue(activities);
+    const result = await service.getMyGrades({ ...HA, id: 'b' });
+    expect(repo.listMyClasses).toHaveBeenCalledWith('b');
+    expect(result.classes[0]).toMatchObject({
+      cells: [{ grade10: 4 }, null],
+      average10: 4,
+    });
+    expect(result.classes[0].columns.map((c) => c.activityId)).toEqual([
+      'hw',
+      'live',
+    ]);
+    expect(JSON.stringify(result)).not.toMatch(/accountId|rows|Trần Minh/);
+    repo.listMyClasses.mockResolvedValue([]);
+    expect(await service.getMyGrades(HA)).toEqual({ classes: [] });
+  });
+
+  it('xuất Excel kiểm tra quyền trước khi đọc kết quả', async () => {
+    const { service, repo } = await setup();
+    repo.findClass.mockResolvedValue({ ...CLASS, ownerId: 'khac' });
+    await expect(
+      service.exportClassGradebook(HA, CLASS.id),
+    ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    expect(repo.listPublishedActivities).not.toHaveBeenCalled();
+  });
+});
+
+describe('GradebookPrismaRepository', () => {
+  function setupRepo() {
+    const db = {
+      classroom: { findUnique: jest.fn().mockResolvedValue({ orgId: ORG_ID }) },
+      classMember: { findMany: jest.fn().mockResolvedValue([]) },
+      assignment: { findMany: jest.fn().mockResolvedValue([]) },
+      liveSession: { findMany: jest.fn().mockResolvedValue([]) },
+      paperExam: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    return {
+      db,
+      repo: new GradebookPrismaRepository({ db } as unknown as PrismaService),
+    };
+  }
+
+  it('roster chỉ có thành viên chưa bị loại, lấy MSSV đúng tổ chức và sắp ổn định', async () => {
+    const { db, repo } = setupRepo();
+    db.classMember.findMany.mockResolvedValue([
+      { accountId: 'b', account: { name: 'Lê Hoa', memberships: [] } },
+      {
+        accountId: 'a',
+        account: {
+          name: 'Trần Minh',
+          memberships: [{ studentId: '02120001', status: 'JOINED' }],
+        },
+      },
+    ]);
+    expect(await repo.listStudents(CLASS.id)).toEqual([
+      { ...students[0], studentId: '02120001' },
+      { ...students[1], studentId: null },
+    ]);
+    expect(db.classMember.findMany.mock.calls[0][0]).toMatchObject({
+      where: { classId: CLASS.id, removedAt: null },
+      include: {
+        account: { select: { memberships: { where: { orgId: ORG_ID } } } },
+      },
+    });
+    db.classMember.findMany.mockResolvedValue([
+      {
+        classroom: {
+          id: CLASS.id,
+          name: CLASS.name,
+          subject: { code: 'CSC10004' },
+        },
+      },
+    ]);
+    expect(await repo.listMyClasses('a')).toEqual([
+      { classId: CLASS.id, className: CLASS.name, subjectCode: 'CSC10004' },
+    ]);
+    expect(db.classMember.findMany.mock.calls[1][0]).toMatchObject({
+      where: { accountId: 'a', removedAt: null },
+    });
+  });
+
+  it('gom ba nguồn công bố, chấm response lẫn choice cũ, bỏ câu không chấm', async () => {
+    const { db, repo } = setupRepo();
+    const questions = [
+      { text: 'CSC10004', options: ['A', 'B', 'C', 'D'], correctIndex: 0 },
+      {
+        type: 'MULTIPLE_CHOICE',
+        text: 'CSC10004',
+        options: ['A', 'B', 'C', 'D'],
+        correctIndexes: [0, 2],
+      },
+      { type: 'POLL', text: 'Khảo sát', options: ['A', 'B'] },
+    ];
+    const at = new Date('2026-11-20T00:00:00Z');
+    db.assignment.findMany.mockResolvedValue([
+      {
+        id: 'hw',
+        title: 'Bài CSC10004',
+        questions,
+        closedAt: at,
+        openedAt: at,
+        attempts: [
+          {
+            accountId: 'a',
+            answers: [
+              { questionIndex: 0, choice: 0, response: null },
+              { questionIndex: 1, choice: null, response: { choices: [0, 2] } },
+            ],
+          },
+        ],
+      },
+    ]);
+    db.liveSession.findMany.mockResolvedValue([
+      {
+        id: 'live',
+        title: 'Live CSC10004',
+        questions,
+        endedAt: at,
+        createdAt: at,
+        participants: [
+          {
+            linkedAccountId: 'a',
+            answers: [
+              { questionIndex: 0, correct: true },
+              { questionIndex: 2, correct: true },
+            ],
+          },
+        ],
+      },
+    ]);
+    db.paperExam.findMany.mockResolvedValue([
+      {
+        id: 'paper',
+        title: 'Kiểm tra CSC10004',
+        questions: questions.slice(0, 2),
+        publishedAt: at,
+        createdAt: at,
+        sheets: [{ accountId: 'a', result: { correctCount: 1 } }],
+      },
+    ]);
+    const results = await repo.listPublishedActivities(CLASS.id);
+    expect(results.map((a) => [a.type, a.questionCount, a.results])).toEqual([
+      ['ASSIGNMENT', 2, [{ accountId: 'a', correctCount: 2 }]],
+      ['LIVE', 2, [{ accountId: 'a', correctCount: 1 }]],
+      ['PAPER_EXAM', 2, [{ accountId: 'a', correctCount: 1 }]],
+    ]);
+    expect(db.assignment.findMany.mock.calls[0][0]).toMatchObject({
+      where: { classId: CLASS.id, status: 'CLOSED' },
+      include: {
+        attempts: { where: { status: { in: ['SUBMITTED', 'AUTO_CLOSED'] } } },
+      },
+    });
+    expect(db.liveSession.findMany.mock.calls[0][0]).toMatchObject({
+      where: { classId: CLASS.id, kind: 'CLASS', status: 'ENDED' },
+      include: { participants: { where: { linkedAccountId: { not: null } } } },
+    });
+    expect(db.paperExam.findMany.mock.calls[0][0]).toMatchObject({
+      where: { classId: CLASS.id, status: 'PUBLISHED' },
+      include: {
+        sheets: { where: { status: 'CONFIRMED', accountId: { not: null } } },
+      },
+    });
+  });
 });

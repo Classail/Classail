@@ -123,6 +123,7 @@ Ký hiệu trạng thái bắt buộc: **R** rỗng, **L** đang tải, **E** l�
 | S-09 | Lịch sử                 | Các bài và live lớp đã tham gia.                                                                                | R L        | BR-LRN-07               |
 | S-10 | Vào live lớp            | Phòng live của lớp (dùng lại UI khách, có tài khoản): chưa bắt đầu, đã bắt đầu, đã đóng, không có quyền.        | D          | §7.3, RB-19             |
 | S-11 | Lớp của tôi             | Danh sách lớp đang học và đã lưu trữ; vào lớp bằng mã hoặc mã QR (S-02 từ mã QR).                               | R L E      | BR-CLS-05               |
+| S-12 | Điểm của tôi            | Điểm đã công bố theo từng lớp, hoạt động và trung bình thang 10; chưa có artboard.                              | R L E      | BR-LRN-09, RB-60        |
 
 ### 4.3b Tổ chức (Enterprise) và lời mời
 
@@ -146,7 +147,7 @@ Ký hiệu trạng thái bắt buộc: **R** rỗng, **L** đang tải, **E** l�
 | G-06 | Nối lại                      | Sau refresh: khôi phục đúng danh tính và trạng thái câu hiện tại; nếu hết hạn truy cập thì giải thích.                                                                                     | O E        | BR-GST-03, NFR-04   |
 | G-07 | Phòng đã kết thúc/không nhận | PIN không tồn tại, phòng đã chạy (không nhận người mới) hoặc đã kết thúc.                                                                                                                  | E          | RB-06/07            |
 
-Tổng: 8 + 13 + 11 + 5 + 7 = 44 màn hình và 4 email (48 mã), mỗi màn hình có 1–8 trạng thái; canvas có 228 artboard cho 43 màn hình (T-13 thêm ngày 10/11/2026, chưa có artboard) gồm bản desktop của Người học và Khách, chế độ tự động chuyển câu và các hộp xác nhận (xem `05`). Đây là phạm vi tối thiểu để KPI-01 (hoàn tất hai chế độ) có thể nghiệm thu.
+Tổng: 8 + 13 + 12 + 5 + 7 = 45 màn hình và 4 email (49 mã), mỗi màn hình có 1–8 trạng thái; canvas có 228 artboard cho 43 màn hình (T-13 thêm ngày 10/11/2026, chưa có artboard) gồm bản desktop của Người học và Khách, chế độ tự động chuyển câu và các hộp xác nhận (xem `05`). Đây là phạm vi tối thiểu để KPI-01 (hoàn tất hai chế độ) có thể nghiệm thu.
 
 ## 5. Ma trận trạng thái bắt buộc
 
@@ -211,7 +212,7 @@ Chủ dự án chốt ngày 06/11/2026: **một người dựng toàn bộ front
 
 | Việc                                                              | Ai làm                            | Ở đâu                                                                                                                                             |
 | ----------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dựng toàn bộ màn hình theo canvas, dữ liệu mẫu trước, nối API sau | Chủ dự án (một người)             | `apps/web`: 44 màn hình và 4 email với dữ liệu mẫu trong `apps/web/src/mock` (xem README của app)                                                 |
+| Dựng toàn bộ màn hình theo canvas, dữ liệu mẫu trước, nối API sau | Chủ dự án (một người)             | `apps/web`: 45 màn hình và 4 email với dữ liệu mẫu trong `apps/web/src/mock` (xem README của app)                                                 |
 | API theo epic, bắt đầu bằng hợp đồng API                          | Thành viên backend                | Jira epic E1–E9; hợp đồng ở task SCRUM-89 đến SCRUM-96                                                                                            |
 | Màn hình phát sinh                                                | Người cần màn hình đó             | Dùng AI theo quy trình ở `docs/design/README.md`; hướng dẫn cho AI ở `docs/design/06-ai-screen-guide.md`, `DESIGN.md` §10 và `apps/web/README.md` |
 | Chốt design và bộ hướng dẫn cho AI                                | Chủ dự án, người phụ trách design | Epic E10 trên Jira                                                                                                                                |
