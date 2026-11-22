@@ -3,7 +3,11 @@ import { GradebookPrismaRepository } from './gradebook.prisma-repository';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
-import { average10, toClassGradebook } from './gradebook.mapper';
+import {
+  average10,
+  toClassGradebook,
+  toGradebookCell,
+} from './gradebook.mapper';
 import {
   GRADEBOOK_REPOSITORY,
   type GradebookRepository,
@@ -66,6 +70,15 @@ async function setup() {
 }
 
 describe('GradebookService', () => {
+  it('tính thang 10 theo số câu có chấm, không theo tổng câu có POLL/OPEN_ENDED', () => {
+    expect(toGradebookCell(2, 5, 3)).toEqual({
+      correctCount: 2,
+      score: 200,
+      grade10: 6.67,
+    });
+    expect(toGradebookCell(0, 2, 0).grade10).toBe(0);
+  });
+
   it('dựng bảng điểm: cột theo mốc công bố, ô trống không tính 0 (RB-60, mẫu đã làm)', () => {
     const gb = toClassGradebook(CLASS, students, activities);
     expect(gb.columns.map((c) => c.activityId)).toEqual(['hw', 'live']);

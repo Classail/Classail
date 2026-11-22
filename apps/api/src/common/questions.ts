@@ -129,6 +129,7 @@ export function toQuestionData(input: AnyQuestionInput): QuestionData {
 /** Hàng bảng questions → nội dung soạn cho chủ sở hữu (có đáp án). Câu cũ không có type trả SINGLE_CHOICE. */
 export function toQuestionInput(row: QuestionRow): AnyQuestionInput {
   switch (row.type) {
+    case undefined:
     case 'SINGLE_CHOICE':
       return {
         type: 'SINGLE_CHOICE',

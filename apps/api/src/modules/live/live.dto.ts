@@ -7,6 +7,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsOptional,
+  IsObject,
   IsString,
   IsUUID,
   Length,
@@ -167,11 +168,24 @@ export class UpdateParticipantDto implements UpdateParticipantRequest {
 }
 
 export class LiveAnswerDto implements LiveAnswerRequest {
-  @ApiProperty({ minimum: 0, maximum: 3, description: 'Lựa chọn 0 đến 3' })
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 3,
+    description: 'Lựa chọn 0 đến 3',
+  })
+  @IsOptional()
   @IsInt()
   @Min(0, { message: 'Lựa chọn từ 0 đến 3.' })
   @Max(3, { message: 'Lựa chọn từ 0 đến 3.' })
-  choice!: number;
+  choice?: number;
+
+  @ApiPropertyOptional({
+    type: Object,
+    description: 'Câu trả lời theo dạng câu hỏi.',
+  })
+  @IsOptional()
+  @IsObject()
+  response?: LiveAnswerRequest['response'];
 }
 
 export class NextQuestionDto implements NextQuestionRequest {

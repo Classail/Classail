@@ -1,8 +1,17 @@
-import { POINTS_PER_CORRECT, type QuestionSnapshot } from '@aquora/contracts';
+import {
+  POINTS_PER_CORRECT,
+  gradeAnswer,
+  isGradedType,
+  questionTypeOf,
+  type AnswerValue,
+  type AnyQuestionSnapshot,
+} from '@aquora/contracts';
+
+export type StoredAnswer = AnswerValue | number | null | undefined;
 
 /** Kết quả chấm một người trên một bản chụp câu hỏi (RB-17, RB-18). */
 export interface ScoreResult {
-  /** Tổng số câu của bản chụp, kể cả khi live kết thúc sớm (RB-18). */
+  /** Số câu có chấm; POLL và OPEN_ENDED không nằm trong mẫu số (RB-17a). */
   total: number;
   correct: number;
   wrong: number;
@@ -21,12 +30,12 @@ export interface ScoreResult {
 export interface Scorer {
   readonly pointsPerCorrect: number;
   /**
-   * Chấm một người. `choices[i]` là lựa chọn 0..3 ở câu i; null hoặc undefined (kể cả thiếu phần tử) là trống.
+   * Chấm một người. Dữ liệu cũ có thể truyền số choice; dữ liệu mới truyền AnswerValue.
    * @example 5 câu, 3 đúng, 1 sai, 1 trống → { total: 5, correct: 3, wrong: 1, blank: 1, points: 300, accuracy: 60 } (AC-07)
    */
   score(
-    questions: readonly QuestionSnapshot[],
-    choices: readonly (number | null | undefined)[],
+    questions: readonly AnyQuestionSnapshot[],
+    choices: readonly StoredAnswer[],
   ): ScoreResult;
 }
 
@@ -38,12 +47,18 @@ export const defaultScorer: Scorer = {
     let wrong = 0;
     let blank = 0;
     questions.forEach((question, index) => {
-      const choice = choices[index];
-      if (choice === null || choice === undefined) blank++;
-      else if (choice === question.correctIndex) correct++;
+      if (!isGradedType(questionTypeOf(question))) return;
+      const stored = choices[index];
+      const answer: AnswerValue | null | undefined =
+        typeof stored === 'number' ? { choice: stored } : stored;
+      const grade = gradeAnswer(question, answer);
+      if (grade === 'BLANK') blank++;
+      else if (grade === 'CORRECT') correct++;
       else wrong++;
     });
-    const total = questions.length;
+    const total = questions.filter((q) =>
+      isGradedType(questionTypeOf(q)),
+    ).length;
     return {
       total,
       correct,

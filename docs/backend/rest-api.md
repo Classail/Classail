@@ -82,7 +82,7 @@ Danh sách mã lỗi đặt ở `@aquora/contracts` (`ERROR_CODES`) để fronte
 
 ### Ghi đồng thời và gửi lặp
 
-- **Lưu đáp án bài tự làm** dùng `PUT` (idempotent) kèm `version` của lượt làm; version cũ hơn trên máy chủ trả `409 VERSION_CONFLICT`; frontend tải lại `GET /attempts/{id}` để có trạng thái mới nhất rồi báo người học (S-08, RB-13).
+- **Lưu đáp án bài tự làm** dùng `PUT` (idempotent) kèm `version` của lượt làm; version cũ hơn trên máy chủ trả `409 VERSION_CONFLICT`; frontend tải lại `GET /attempts/{id}` để có trạng thái mới nhất rồi báo người học (S-08, RB-13). Câu chọn một dùng `{ "choice": 0 }`; các dạng còn lại dùng `{ "response": { "choices": [0, 2] } }`, `{ "response": { "text": "..." } }`, `{ "response": { "order": [1, 0, 2] } }` hoặc `{ "response": { "matches": [1, 0, null] } }`.
 - **Trả lời live** dùng `PUT …/answers/{questionIndex}`: lần đầu ghi nhận, lần sau trả lại đúng kết quả lần đầu, không cộng điểm (RB-09, RB-10). Sau mốc hết giờ của máy chủ trả `409 ANSWER_LOCKED` (RB-26).
 - **Chuyển câu live** gửi `{ "fromIndex": <câu đang mở> }`; máy chủ chỉ chuyển khi khớp câu đang mở, nên bấm lặp không bỏ qua câu (AC-03).
 - **Timer:** response có `serverTime` để frontend tính thời gian còn lại theo giờ máy chủ, không theo giờ máy người dùng (NFR-09).
@@ -321,6 +321,8 @@ Người khác chủ sở hữu vẫn bị từ chối quyền trước khi ki�
 `denominator` là số lượt đã chốt (`SUBMITTED`, `AUTO_CLOSED`) của bài giao hoặc số người được tính trong live.
 Khi `denominator = 0`, `participants` rỗng, các số đếm và tỷ lệ bằng 0; giao diện hiển thị **chưa có dữ liệu**,
 phân biệt với `denominator > 0` nhưng tỷ lệ đúng 0%. Người chưa bắt đầu và lượt đang làm không vào mẫu số bài giao.
+`gradedQuestionCount` là số câu được chấm; `POLL` và `OPEN_ENDED` không nằm trong mẫu số điểm (RB-17a).
+Mỗi `questions[]` có `type`; câu khảo sát có `answerDistribution`, còn câu trả lời mở có `openEndedAnswers`.
 
 | Phương thức | Đường dẫn                                | Quyền                                          | Việc                                                       | Màn, quy tắc             |
 | ----------- | ---------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------- | ------------------------ |

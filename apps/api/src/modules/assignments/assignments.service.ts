@@ -17,6 +17,7 @@ import { EVENTS } from '../../common/events';
 import { assertTransition, type Transitions } from '../../common/state-machine';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { toQuestionSnapshot } from '../../common/questions';
 import type {
   AssignmentQueryDto,
   CreateAssignmentDto,
@@ -122,11 +123,7 @@ export class AssignmentsService {
       quizId: quiz.id,
       classId: dto.classId,
       title: quiz.title,
-      questions: quiz.questions.map((question) => ({
-        text: question.text,
-        options: question.options as [string, string, string, string],
-        correctIndex: question.correctIndex as number,
-      })),
+      questions: quiz.questions.map((question) => toQuestionSnapshot(question)),
       recipients,
       openedAt: this.clock.now(),
     });
@@ -326,13 +323,23 @@ export class AssignmentsService {
     );
     this.assertCanChangeAttempt(attempt);
 
-    const saved = await this.repo.saveAnswerIfVersion(
-      attemptId,
-      questionIndex,
-      dto.choice,
-      dto.version,
-      this.clock.now(),
-    );
+    const saved =
+      dto.response === undefined || dto.response === null
+        ? await this.repo.saveAnswerIfVersion(
+            attemptId,
+            questionIndex,
+            dto.choice ?? null,
+            dto.version,
+            this.clock.now(),
+          )
+        : await this.repo.saveAnswerIfVersion(
+            attemptId,
+            questionIndex,
+            dto.choice ?? null,
+            dto.version,
+            this.clock.now(),
+            dto.response,
+          );
     if (saved) return toSaveAnswerResponse(saved);
 
     const current = await this.repo.findAttemptById(attemptId);

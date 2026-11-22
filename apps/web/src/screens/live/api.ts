@@ -17,6 +17,7 @@ import type {
   UpdateParticipantRequest,
   LiveAnswerResponse,
   LeaderboardView,
+  AnswerValue,
 } from '@aquora/contracts';
 
 const apiUrl =
@@ -168,10 +169,22 @@ export const liveApi = {
       { method: 'PATCH', body: JSON.stringify(data) },
       token,
     ),
-  answer: (id: string, token: string, index: number, choice: number) =>
+  answer: (
+    id: string,
+    token: string,
+    index: number,
+    answer: number | AnswerValue,
+  ) =>
     request<LiveAnswerResponse>(
       `/live-sessions/${id}/participants/me/answers/${index}`,
-      { method: 'PUT', body: JSON.stringify({ choice }) },
+      {
+        method: 'PUT',
+        body: JSON.stringify(
+          typeof answer === 'number'
+            ? { choice: answer }
+            : { response: answer },
+        ),
+      },
       token,
     ),
   /** Bảng xếp hạng cuối phiên của người chơi: top 10 và dòng của mình (G-05, RB-28, RB-29). */

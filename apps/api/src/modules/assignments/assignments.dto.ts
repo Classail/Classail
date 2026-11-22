@@ -4,6 +4,7 @@ import {
   IsInt,
   IsOptional,
   IsUUID,
+  IsObject,
   Max,
   Min,
   ValidateIf,
@@ -44,7 +45,7 @@ export class CreateAssignmentDto implements CreateAssignmentRequest {
   @IsUUID()
   quizId!: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: String,
     format: 'uuid',
     nullable: true,
@@ -68,7 +69,16 @@ export class SaveAnswerDto implements SaveAnswerRequest {
   @IsInt()
   @Min(0, { message: 'Lựa chọn từ 0 đến 3.' })
   @Max(3, { message: 'Lựa chọn từ 0 đến 3.' })
-  choice!: number | null;
+  choice?: number | null;
+
+  @ApiPropertyOptional({
+    type: Object,
+    nullable: true,
+    description: 'Câu trả lời theo dạng của câu hỏi.',
+  })
+  @IsOptional()
+  @IsObject()
+  response?: SaveAnswerRequest['response'];
 
   @ApiProperty({
     minimum: 1,

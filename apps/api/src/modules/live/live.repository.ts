@@ -1,6 +1,7 @@
 import type {
   AvatarInput,
-  QuestionSnapshot,
+  AnswerValue,
+  AnyQuestionSnapshot,
   LiveForm,
   LiveFormAnswers,
 } from '@aquora/contracts';
@@ -45,7 +46,7 @@ export interface CreateLiveData {
   questionDuration: number;
   pin: string;
   /** Bản chụp câu hỏi lúc mở (RB-04), ghi vào cột Json questions. */
-  questions: QuestionSnapshot[];
+  questions: AnyQuestionSnapshot[];
 }
 
 export interface NewParticipantData {
@@ -76,8 +77,9 @@ export interface ParticipantProgress {
 export interface LiveAnswerData {
   participantId: string;
   questionIndex: number;
-  choice: number;
-  correct: boolean;
+  choice: number | null;
+  response?: AnswerValue | null;
+  correct: boolean | null;
   /** POINTS_PER_CORRECT nếu đúng, 0 nếu sai; không có điểm tốc độ (RB-17). */
   points: number;
   answeredAt: Date;

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { defaultScorer } from '../../common/scoring';
+import { toQuestionSnapshot } from '../../common/questions';
 import type {
   CreateLiveResponse,
   JoinLiveResponse,
@@ -380,17 +381,18 @@ export class LiveService {
           );
       }
     } else this.policy.assertCanCreateOpen(user);
-    const questions = quiz.questions.map((q) => ({
-      text: q.text,
-      options: q.options as [string, string, string, string],
-      correctIndex: q.correctIndex,
-    }));
-    if (!questions.length || questions.some((q) => q.correctIndex === null))
+    const sourceQuestions = quiz.questions;
+    const snapshot = sourceQuestions.map((question) =>
+      toQuestionSnapshot(question),
+    );
+    if (
+      !snapshot.length ||
+      sourceQuestions.some(
+        (question) =>
+          question.type === 'SINGLE_CHOICE' && question.correctIndex === null,
+      )
+    )
       throw new AppError('QUIZ_INVALID', 'Quiz chưa có câu hỏi hợp lệ.');
-    const snapshot = questions.map((q) => ({
-      ...q,
-      correctIndex: q.correctIndex as number,
-    }));
     for (let attempt = 0; attempt < 20; attempt++) {
       const pin = newPin();
       if (await this.repo.isPinInUse(pin)) continue;
@@ -1079,6 +1081,12 @@ export class LiveService {
       return {
         outcome: 'DUPLICATE',
         choice: duplicate.choice,
+        ...(duplicate.response !== null && duplicate.response !== undefined
+          ? {
+              response:
+                duplicate.response as import('@aquora/contracts').AnswerValue,
+            }
+          : {}),
         answeredAt: duplicate.answeredAt.toISOString(),
       };
     let session = await this.repo.findSessionById(sessionId);
@@ -1105,20 +1113,37 @@ export class LiveService {
     )
       throw new AppError('ANSWER_LOCKED', 'Câu hỏi đã khoá hoặc chưa được mở.');
     const snapshot = readSnapshot(session)[questionIndex];
-    if (!snapshot || dto.choice < 0 || dto.choice >= snapshot.options.length)
+    const answer =
+      dto.response ??
+      (dto.choice === undefined ? null : { choice: dto.choice });
+    if (!snapshot || !answer)
       throw new AppError('ANSWER_LOCKED', 'Lựa chọn không hợp lệ.');
-    const score = defaultScorer.score([snapshot], [dto.choice]);
+    if (
+      dto.choice !== undefined &&
+      'options' in snapshot &&
+      (dto.choice < 0 || dto.choice >= snapshot.options.length)
+    )
+      throw new AppError('ANSWER_LOCKED', 'Lựa chọn không hợp lệ.');
+    const score = defaultScorer.score([snapshot], [answer]);
     const result = await this.repo.insertAnswerIfAbsent({
       participantId: me.id,
       questionIndex,
-      choice: dto.choice,
-      correct: score.correct === 1,
+      choice: dto.choice ?? ('choice' in answer ? answer.choice : null),
+      response: dto.response ?? null,
+      correct: score.total === 0 ? null : score.correct === 1,
       points: score.points,
       answeredAt: now,
     });
     const response: LiveAnswerResponse = {
       outcome: result.created ? 'ACCEPTED' : 'DUPLICATE',
       choice: result.answer.choice,
+      ...(result.answer.response !== null &&
+      result.answer.response !== undefined
+        ? {
+            response: result.answer
+              .response as import('@aquora/contracts').AnswerValue,
+          }
+        : {}),
       answeredAt: result.answer.answeredAt.toISOString(),
     };
     if (!result.created) return response;

@@ -4,10 +4,12 @@ import type {
   LiveRoomLookup,
   ParticipantStateView,
   ParticipantView,
-  QuestionForPlayer,
-  QuestionSnapshot,
+  AnyQuestionForPlayer,
+  AnyQuestionSnapshot,
   LiveForm,
 } from '@aquora/contracts';
+import { toQuestionForPlayer as toPlayerQuestion } from '../../common/questions';
+import type { AnswerValue } from '@aquora/contracts';
 import type {
   LiveParticipant,
   LiveSession,
@@ -24,8 +26,8 @@ import type {
 /** Mẫu đã làm: bản chụp câu hỏi trong cột Json, ghi lúc tạo phiên (RB-04). */
 export function readSnapshot(
   session: Pick<LiveSession, 'questions'>,
-): QuestionSnapshot[] {
-  return session.questions as unknown as QuestionSnapshot[];
+): AnyQuestionSnapshot[] {
+  return session.questions as unknown as AnyQuestionSnapshot[];
 }
 
 /** Mẫu đã làm: nhân vật trong cột Json (RB-35). */
@@ -37,10 +39,10 @@ export function readAvatar(
 
 /** Mẫu đã làm: câu hỏi cho người chơi, bỏ correctIndex (RB-16). */
 export function toQuestionForPlayer(
-  snapshot: QuestionSnapshot,
+  snapshot: AnyQuestionSnapshot,
   index: number,
-): QuestionForPlayer {
-  return { index, text: snapshot.text, options: snapshot.options };
+): AnyQuestionForPlayer {
+  return toPlayerQuestion(snapshot, index);
 }
 
 /** Mẫu đã làm: kết quả tìm phòng theo PIN (G-01, G-07). Chỉ phòng CHỜ nhận người mới (RB-06, RB-07). */
@@ -125,7 +127,10 @@ export function toLiveHostView(
       current && session.currentIndex !== null
         ? {
             ...toQuestionForPlayer(current, session.currentIndex),
-            correctIndex: stats.revealAnswer ? current.correctIndex : null,
+            correctIndex:
+              stats.revealAnswer && 'correctIndex' in current
+                ? current.correctIndex
+                : null,
           }
         : null,
     questionStartedAt:
@@ -172,6 +177,10 @@ export function toParticipantState(
     myChoice: current
       ? (participant.answers.find((a) => a.questionIndex === current.index)
           ?.choice ?? null)
+      : null,
+    myResponse: current
+      ? ((participant.answers.find((a) => a.questionIndex === current.index)
+          ?.response as AnswerValue | null | undefined) ?? null)
       : null,
     kicked: participant.kickedAt !== null,
     serverTime: serverTime.toISOString(),

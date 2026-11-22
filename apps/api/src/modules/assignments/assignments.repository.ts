@@ -1,4 +1,4 @@
-import type { QuestionSnapshot } from '@aquora/contracts';
+import type { AnswerValue, AnyQuestionSnapshot } from '@aquora/contracts';
 import type {
   Account,
   Assignment,
@@ -75,7 +75,7 @@ export interface NewAssignment {
   classId: string | null;
   title: string;
   /** Bản chụp câu hỏi lúc giao (RB-04), lưu vào cột Json questions. */
-  questions: QuestionSnapshot[];
+  questions: AnyQuestionSnapshot[];
   /** Danh sách được giao chốt lúc giao; rỗng khi giao bằng link. */
   recipients: RecipientData[];
   openedAt: Date;
@@ -178,6 +178,7 @@ export interface AssignmentsRepository {
     choice: number | null,
     expectedVersion: number,
     at: Date,
+    response?: AnswerValue | null,
   ): Promise<SavedAnswer | null>;
 
   /** Ghi câu đang xem của lượt còn IN_PROGRESS; không đổi version. */
