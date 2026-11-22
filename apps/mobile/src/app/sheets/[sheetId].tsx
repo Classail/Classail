@@ -125,7 +125,7 @@ export default function SheetScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: s.studentId ?? 'Phiếu' }} />
+      <Stack.Screen options={{ title: 'Phiếu' }} />
       <Card>
         <View style={styles.row}>
           <Text style={[text.h3, { flex: 1 }]}>{sheetSummary(s)}</Text>

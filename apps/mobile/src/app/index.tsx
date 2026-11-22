@@ -1,6 +1,7 @@
 import type { ClassSummary, Paginated } from '@aquora/contracts';
 import { Link, Redirect, Stack } from 'expo-router';
 import {
+  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -9,19 +10,40 @@ import {
   View,
 } from 'react-native';
 import { Button, Card, StateView, text } from '../components/ui';
+import { QueueNotices } from '../components/queue-notices';
 import { api } from '../lib/api';
 import { appVersionLabel } from '../lib/app-info';
 import { classMeta } from '../lib/format';
 import { useSession } from '../lib/session';
 import { useApi } from '../lib/use-api';
+import { useScanQueue } from '../scan/queue-context';
 import { colors, space } from '../theme';
 
 export default function ClassesScreen() {
-  const { status, me, signOut } = useSession();
+  const { status, me, offline, signOut } = useSession();
+  const { items: waiting } = useScanQueue();
   const classes = useApi(
     () => api<Paginated<ClassSummary>>('/classes?archived=false&pageSize=100'),
     [status],
+    { cacheKey: me ? `classes-${me.id}` : undefined },
   );
+
+  // Đăng xuất khi còn ảnh chưa gửi: ảnh được giữ cho tài khoản này, gửi khi đăng nhập lại (tối đa 7 ngày).
+  const confirmSignOut = () => {
+    if (!waiting.length) return void signOut();
+    Alert.alert(
+      'Còn ảnh chưa gửi',
+      `${waiting.length} ảnh của bạn chưa gửi lên máy chủ. Ảnh được giữ trên máy và chỉ gửi khi bạn đăng nhập lại (tối đa 7 ngày); tài khoản khác đăng nhập trên máy này sẽ không gửi các ảnh đó.`,
+      [
+        { text: 'Ở lại', style: 'cancel' },
+        {
+          text: 'Vẫn đăng xuất',
+          style: 'destructive',
+          onPress: () => void signOut(),
+        },
+      ],
+    );
+  };
 
   if (status === 'loading')
     return <StateView kind="loading" title="Đang mở…" />;
@@ -31,11 +53,7 @@ export default function ClassesScreen() {
     <Stack.Screen
       options={{
         headerRight: () => (
-          <Button
-            label="Đăng xuất"
-            variant="ghost"
-            onPress={() => void signOut()}
-          />
+          <Button label="Đăng xuất" variant="ghost" onPress={confirmSignOut} />
         ),
       }}
     />
@@ -77,9 +95,18 @@ export default function ClassesScreen() {
           />
         }
         ListHeaderComponent={
-          <Text style={[text.muted, { marginBottom: space.sm }]}>
-            {me?.name} · {items.length} lớp đang hoạt động
-          </Text>
+          <View style={{ gap: space.sm, marginBottom: space.sm }}>
+            {offline || classes.stale ? (
+              <Text style={styles.offline}>
+                Đang mất mạng: hiện danh sách lần cuối tải được. Vẫn chụp phiếu
+                được, ảnh tự gửi khi có mạng.
+              </Text>
+            ) : null}
+            <QueueNotices />
+            <Text style={text.muted}>
+              {me?.name} · {items.length} lớp đang hoạt động
+            </Text>
+          </View>
         }
         ListFooterComponent={
           <Text
@@ -130,6 +157,13 @@ export default function ClassesScreen() {
 }
 
 const styles = StyleSheet.create({
+  offline: {
+    color: colors.warning,
+    backgroundColor: colors.warningBg,
+    padding: space.md,
+    borderRadius: 12,
+    fontSize: 14,
+  },
   version: { textAlign: 'center', fontSize: 12, marginTop: space.lg },
   list: {
     padding: space.lg,

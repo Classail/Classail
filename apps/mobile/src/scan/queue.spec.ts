@@ -235,3 +235,52 @@ describe('quy tắc hàng đợi', () => {
     expect(expiringSoon([soon, fresh], now)).toEqual([soon]);
   });
 });
+
+describe('UploadQueue theo tài khoản (SCRUM-183)', () => {
+  it('chỉ gửi ảnh của tài khoản đang đăng nhập; ảnh của người khác giữ lại, không bị xoá', async () => {
+    const upload = jest.fn(async (i: QueueItem) => sheet(i.id));
+    const { queue, mem } = setup(upload);
+    queue.setAccount('gv-a');
+    await queue.enqueue(EXAM, 'a.jpg');
+    queue.setAccount('gv-b');
+    await queue.enqueue(EXAM, 'b.jpg');
+    await queue.process();
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls[0][0]).toMatchObject({ accountId: 'gv-b' });
+    expect(mem.saved()).toEqual([
+      expect.objectContaining({ accountId: 'gv-a' }),
+    ]);
+    queue.setAccount('gv-a');
+    await queue.process();
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(mem.saved()).toEqual([]);
+  });
+
+  it('chưa đăng nhập thì không gửi, không hẹn thử lại', async () => {
+    const upload = jest.fn(async (i: QueueItem) => sheet(i.id));
+    const { queue } = setup(upload);
+    queue.setAccount('gv-a');
+    await queue.enqueue(EXAM, 'a.jpg');
+    queue.setAccount(null);
+    await queue.process();
+    expect(upload).not.toHaveBeenCalled();
+    expect(queue.nextWakeMs()).toBeNull();
+  });
+
+  it('ảnh từ bản cũ chưa có tài khoản thì gửi bằng tài khoản đang đăng nhập', async () => {
+    const upload = jest.fn(async (i: QueueItem) => sheet(i.id));
+    const old: QueueItem = {
+      id: 'cu',
+      examId: EXAM,
+      fileUri: 'queue/cu.jpg',
+      createdAt: new Date().toISOString(),
+      attempts: 0,
+      nextAttemptAt: null,
+      lastError: null,
+    };
+    const { queue } = setup(upload, [old]);
+    queue.setAccount('gv-a');
+    await queue.process();
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+});

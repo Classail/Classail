@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
+import { useSession } from '../lib/session';
 import { fileQueueStore } from './file-queue-store';
 import {
   expiringSoon,
@@ -21,6 +22,7 @@ import { uploadQueued } from './upload';
 
 interface QueueValue {
   queue: UploadQueue;
+  /** Ảnh chờ gửi của tài khoản đang đăng nhập. */
   items: QueueItem[];
   online: boolean;
   /** Kết quả mới nhất trước (tối đa 50), để màn quét và màn bài hiện ngay. */
@@ -32,6 +34,8 @@ interface QueueValue {
 const QueueContext = createContext<QueueValue | null>(null);
 
 export function ScanQueueProvider({ children }: { children: ReactNode }) {
+  const { me } = useSession();
+  const accountId = me?.id ?? null;
   const queue = useMemo(
     () =>
       new UploadQueue(
@@ -97,16 +101,24 @@ export function ScanQueueProvider({ children }: { children: ReactNode }) {
     };
   }, [queue]);
 
-  const value = useMemo(
-    () => ({
+  // Chỉ gửi ảnh của tài khoản đang đăng nhập (SCRUM-183); đổi tài khoản thì chạy lại hàng đợi.
+  useEffect(() => {
+    queue.setAccount(accountId);
+    if (accountId) void queue.process();
+  }, [queue, accountId]);
+
+  const value = useMemo(() => {
+    const mine = items.filter((i) => queue.ownedByCurrent(i));
+    return {
       queue,
-      items,
+      items: mine,
       online,
       outcomes,
-      expiring: expiringSoon(items, new Date()),
-    }),
-    [queue, items, online, outcomes],
-  );
+      expiring: expiringSoon(mine, new Date()),
+    };
+    // accountId đổi thì lọc lại dù danh sách ảnh không đổi.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queue, items, online, outcomes, accountId]);
   return (
     <QueueContext.Provider value={value}>{children}</QueueContext.Provider>
   );

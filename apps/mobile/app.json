@@ -39,7 +39,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Aquora dùng camera để chụp phiếu trả lời của sinh viên và gửi tới máy chủ của trường để chấm.",
+          "cameraPermission": "Aquora dùng camera để chụp phiếu trả lời của sinh viên và gửi tới máy chủ Aquora để chấm. Ảnh xoá khỏi máy sau khi gửi xong.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -47,7 +47,7 @@
       [
         "react-native-document-scanner-plugin",
         {
-          "cameraPermission": "Aquora dùng camera để quét phiếu tự luận của sinh viên và gửi tới máy chủ của trường để chấm."
+          "cameraPermission": "Aquora dùng camera để quét phiếu tự luận của sinh viên và gửi tới máy chủ Aquora để chấm; vùng trả lời từng câu (không có họ tên, MSSV) được gửi tới dịch vụ AI để gợi ý điểm."
         }
       ],
       "@sentry/react-native",

@@ -34,6 +34,7 @@ export default function ClassEssayExamsScreen() {
         `/essay-exams?classId=${encodeURIComponent(classId)}&pageSize=100`,
       ),
     [classId],
+    { cacheKey: `essay-exams-${classId}` },
   );
 
   if (status === 'signedOut') return <Redirect href="/login" />;

@@ -32,6 +32,7 @@ import {
 } from '../../../scan/document-scanner';
 import { ESSAY_SCRIPT_STATUS_LABEL } from '../../../scan/labels';
 import { useScanQueue } from '../../../scan/queue-context';
+import { QueueNotices } from '../../../components/queue-notices';
 import { colors, space } from '../../../theme';
 
 const SCRIPT_TONE = {
@@ -53,31 +54,45 @@ export default function EssayExamScreen() {
   const [busy, setBusy] = useState(false);
   const lastOutcome = outcomes.find((o) => o.examId === examId)?.id;
   const id = encodeURIComponent(examId);
-  const data = useApi(async () => {
-    const [exam, scripts, pages] = await Promise.all([
-      api<EssayExamDetail>(`/essay-exams/${id}`),
+  // Đề lưu lại để chụp được khi mất mạng; bài làm, trang chờ (có MSSV, họ tên) không lưu (SCRUM-183).
+  const examQ = useApi(
+    () => api<EssayExamDetail>(`/essay-exams/${id}`),
+    [examId, lastOutcome],
+    { cacheKey: `essay-exam-${examId}` },
+  );
+  const lists = useApi(async () => {
+    const [scripts, pages] = await Promise.all([
       api<EssayScriptView[]>(`/essay-exams/${id}/scripts`),
       api<EssayPageView[]>(`/essay-exams/${id}/pages?status=NEEDS_REVIEW`),
     ]);
-    return { exam, scripts, pages };
+    return { scripts, pages };
   }, [examId, lastOutcome]);
+  const data = {
+    reload: () => {
+      examQ.reload();
+      lists.reload();
+    },
+    refreshing: examQ.refreshing || lists.refreshing,
+  };
 
   if (status === 'signedOut') return <Redirect href="/login" />;
-  if (data.loading)
+  if (examQ.loading)
     return <StateView kind="loading" title="Đang tải bài tự luận…" />;
-  if (data.error && !data.data)
+  if (examQ.error && !examQ.data)
     return (
       <StateView
         kind="error"
         title="Không tải được bài tự luận"
-        text={data.error.message}
+        text={examQ.error.message}
         actionLabel="Thử lại"
         onAction={data.reload}
       />
     );
-  if (!data.data) return null;
+  if (!examQ.data) return null;
 
-  const { exam, scripts, pages } = data.data;
+  const exam = examQ.data;
+  const scripts = lists.data?.scripts ?? [];
+  const pages = lists.data?.pages ?? [];
   const collecting = exam.status === 'COLLECTING';
   const waiting = items.filter((i) => i.examId === examId).length;
   const approved = scripts.filter((s) => s.status === 'APPROVED').length;
@@ -228,6 +243,13 @@ export default function EssayExamScreen() {
                 </View>
               ) : null}
             </Card>
+            <QueueNotices examId={examId} />
+            {lists.error && !lists.data ? (
+              <Text style={text.muted}>
+                Chưa tải được bài làm ({lists.error.message}). Vẫn chụp được;
+                kéo xuống để tải lại khi có mạng.
+              </Text>
+            ) : null}
             <Text style={text.muted}>Bài làm theo MSSV</Text>
           </View>
         }

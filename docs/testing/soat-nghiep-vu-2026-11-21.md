@@ -148,6 +148,8 @@ Bốn cặp trùng nhau giữa các mảng (G3 = T5, G5 = T9, G7 = T14, G11 = Q1
 | T22 | Thấp         | Làm sạch báo cáo lỗi: JSDoc nói bỏ `contexts` nhưng code không bỏ; không lọc họ tên                                                               | RB-53, NFR-13                                                         | SCRUM-183            |
 | T23 | Thấp         | Test thiếu cho các quy tắc quan trọng                                                                                                             | RB-73, RB-75, RB-77, RB-79, RB-81                                     | theo từng mục        |
 
+Đã sửa sau lượt soát: T1, T3, T4, T6, T7, T10 (SCRUM-181); G1, G13, G14 (SCRUM-184); G7, G8, T11, T12, T13, T14, T21, T22 (SCRUM-183).
+
 Chi tiết từng phát hiện (tệp và dòng, mô tả, hướng sửa) đã chép vào mô tả hoặc bình luận của task Jira tương ứng.
 
 ## 6. Đã kiểm và đúng nghiệp vụ

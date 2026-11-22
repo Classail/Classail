@@ -28,15 +28,25 @@ interface Frameish {
   [key: string]: unknown;
 }
 
+/** Ngữ cảnh kỹ thuật được giữ trong báo cáo lỗi; mọi ngữ cảnh khác (có thể do màn hình đặt) bị bỏ. */
+const KEPT_CONTEXTS = ['os', 'device', 'app', 'runtime'];
+
 /**
- * Làm sạch một sự kiện kiểu Sentry: bỏ user, request, extra, contexts có thể chứa dữ liệu; làm sạch message, giá trị
- * exception và breadcrumb (chỉ giữ loại, mức, thời điểm, message đã làm sạch, URL đã làm sạch).
+ * Làm sạch một sự kiện kiểu Sentry: bỏ user, request, extra, tags; chỉ giữ ngữ cảnh os, device, app, runtime; làm sạch
+ * message, giá trị exception và breadcrumb (chỉ giữ loại, mức, thời điểm, message đã làm sạch, URL đã làm sạch).
  */
 export function scrubEvent<T extends object>(event: T): T {
   const e = { ...event } as Frameish;
   delete e.user;
   delete e.request;
   delete e.extra;
+  delete e.tags;
+  if (e.contexts && typeof e.contexts === 'object') {
+    const contexts = e.contexts as Frameish;
+    e.contexts = Object.fromEntries(
+      Object.entries(contexts).filter(([k]) => KEPT_CONTEXTS.includes(k)),
+    );
+  }
   if (typeof e.message === 'string') e.message = scrubText(e.message);
   const exception = e.exception as { values?: Frameish[] } | undefined;
   if (exception?.values)

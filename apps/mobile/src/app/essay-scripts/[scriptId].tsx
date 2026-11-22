@@ -151,7 +151,7 @@ export default function EssayScriptScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: s.studentId ?? 'Bài làm' }} />
+      <Stack.Screen options={{ title: 'Bài làm' }} />
       <ScrollView contentContainerStyle={styles.list}>
         <Card>
           <Text style={text.h3}>{s.studentName ?? 'Ngoài danh sách lớp'}</Text>

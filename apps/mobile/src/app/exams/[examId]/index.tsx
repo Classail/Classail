@@ -29,6 +29,8 @@ import {
   sheetSummary,
 } from '../../../scan/labels';
 import { useScanQueue } from '../../../scan/queue-context';
+import { QueueNotices } from '../../../components/queue-notices';
+import { fetchAllPages, MAX_PAGE_SIZE } from '../../../lib/paging';
 import { colors, space } from '../../../theme';
 
 const SHEET_TONE = {
@@ -46,36 +48,46 @@ export default function PaperExamScreen() {
   }>();
   const { items, online, outcomes } = useScanQueue();
   const lastOutcome = outcomes.find((o) => o.examId === examId)?.id;
-  const data = useApi(
-    async () => {
-      const [exam, sheets] = await Promise.all([
-        api<PaperExamDetail>(`/paper-exams/${encodeURIComponent(examId)}`),
+  const id = encodeURIComponent(examId);
+  // Đề lưu lại để mở được màn quét khi mất mạng; danh sách phiếu (có MSSV, họ tên) không lưu (SCRUM-183).
+  const examQ = useApi(
+    () => api<PaperExamDetail>(`/paper-exams/${id}`),
+    [examId, lastOutcome],
+    { cacheKey: `paper-exam-${examId}` },
+  );
+  // Lấy đủ mọi trang: lớp lớn hay quét lại nhiều lần có thể quá 100 phiếu (RB-74).
+  const sheetsQ = useApi(
+    () =>
+      fetchAllPages((page) =>
         api<Paginated<PaperSheetView>>(
-          `/paper-exams/${encodeURIComponent(examId)}/sheets?pageSize=100`,
+          `/paper-exams/${id}/sheets?pageSize=${MAX_PAGE_SIZE}&page=${page}`,
         ),
-      ]);
-      return { exam, sheets: sheets.data };
-    },
+      ),
     // Tải lại khi có ảnh vừa tải lên xong.
     [examId, lastOutcome],
   );
+  const reload = () => {
+    examQ.reload();
+    sheetsQ.reload();
+  };
 
   if (status === 'signedOut') return <Redirect href="/login" />;
-  if (data.loading)
+  if (examQ.loading)
     return <StateView kind="loading" title="Đang tải bài kiểm tra…" />;
-  if (data.error && !data.data)
+  if (examQ.error && !examQ.data)
     return (
       <StateView
         kind="error"
         title="Không tải được bài kiểm tra"
-        text={data.error.message}
+        text={examQ.error.message}
         actionLabel="Thử lại"
-        onAction={data.reload}
+        onAction={reload}
       />
     );
 
-  if (!data.data) return null;
-  const { exam, sheets } = data.data;
+  if (!examQ.data) return null;
+  const exam = examQ.data;
+  const sheets = sheetsQ.data ?? [];
   const waiting = items.filter((i) => i.examId === examId).length;
   const review = sheets.filter((s) => s.status === 'NEEDS_REVIEW').length;
   const members = Number(memberCount);
@@ -90,8 +102,8 @@ export default function PaperExamScreen() {
         contentContainerStyle={styles.list}
         refreshControl={
           <RefreshControl
-            refreshing={data.refreshing}
-            onRefresh={data.reload}
+            refreshing={examQ.refreshing || sheetsQ.refreshing}
+            onRefresh={reload}
           />
         }
         ListHeaderComponent={
@@ -146,6 +158,13 @@ export default function PaperExamScreen() {
                 />
               ) : null}
             </Card>
+            <QueueNotices examId={examId} />
+            {sheetsQ.error && !sheetsQ.data ? (
+              <Text style={text.muted}>
+                Chưa tải được danh sách phiếu ({sheetsQ.error.message}). Vẫn
+                quét được; kéo xuống để tải lại khi có mạng.
+              </Text>
+            ) : null}
             <Text style={text.muted}>Phiếu mới quét trước</Text>
           </View>
         }
