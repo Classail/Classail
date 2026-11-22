@@ -57,13 +57,13 @@ Hợp đồng request, response đã có đủ trường mới (tùy chọn) đ�
 | F18 Soạn và nhập file (SCRUM-153)         | `SaveQuizRequest.questions` và `QuizDetail.questions` dùng `AnyQuestionInput`; kiểm tra hợp lệ theo RB-02a đến RB-02h (`QuizIssue.field` thêm tên trường của dạng); lưu bằng `toQuestionData`, đọc bằng `toQuestionInput`; nhập file nhận cột dạng câu; editor trên web |
 | F19 Live (SCRUM-154)                      | Chụp bằng `toQuestionSnapshot`; câu gửi người chơi bằng `toQuestionForPlayer`; nhận `LiveAnswerRequest.response`; chấm bằng `gradeAnswer`, ghi `correct` null và `points` 0 với dạng không chấm; màn host và người chơi cho từng dạng                                   |
 | F20 Bài tự làm, chấm, báo cáo (SCRUM-155) | Như F19 cho bài tự làm (`SaveAnswerRequest.response`); `Scorer` chấm bằng `gradeAnswer` và bỏ câu không chấm khỏi tổng (RB-17a); `AttemptResult.items`, `QuestionStat` cho từng dạng (khảo sát: tỷ lệ chọn; trả lời mở: danh sách câu trả lời)                          |
-| Quiz công khai (tự chơi)                  | Đi cùng F19 hoặc F20: `PublicQuizDetail.questions` và `PracticeAnswerRequest` theo dạng mới                                                                                                                                                                             |
+| Quiz công khai (tự chơi)                  | Làm cùng F20 (SCRUM-155): `PublicQuizDetail.questions` gửi bản chụp đã trộn (không lộ thứ tự đúng của câu sắp xếp), `PracticeAnswerRequest` nhận `response` theo dạng mới                                                                                               |
 
 Thứ tự gợi ý: F18 trước (có câu dạng mới trong database), F19 và F20 làm song song sau khi F18 lưu được câu.
 
 ## 6. Nhập câu hỏi từ file
 
-F9 (BR-TEA-14, RB-61) đọc file ở API (`QuestionImportParser`, `apps/api/src/modules/quizzes/quiz-import.parser.ts`). Tối đa 2 MB, 200 câu mỗi lần; có dòng lỗi thì không nhập câu nào.
+F9 (BR-TEA-14, RB-61) đọc file ở API (`QuestionImportParser`, `apps/api/src/modules/quizzes/quiz-import.parser.ts`). Tối đa 2 MB, 200 câu mỗi lần; có dòng lỗi thì không nhập câu nào, kể cả không để lại quiz rỗng khi nhập thành quiz mới. Tổng số câu sau khi nhập vẫn không vượt 100 câu của một quiz (RB-01): file nhiều hơn 100 câu báo lỗi ở bước xem trước.
 
 - **JSON:** mảng `AnyQuestionInput`, giống body của `PUT /quizzes/{id}`.
 - **CSV (UTF-8) và Excel (trang tính đầu):** dòng đầu là tiêu đề, đúng tên cột ở `QUESTION_IMPORT_COLUMNS`.

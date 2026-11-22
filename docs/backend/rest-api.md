@@ -117,7 +117,7 @@ Cột **Quyền**: Mở (không cần đăng nhập), Đăng nhập (mọi tài 
 | PATCH       | `/me/notifications/{notificationId}` | Đăng nhập | Đánh dấu đã đọc                                              | N-01               |
 | POST        | `/me/notifications/mark-all-read`    | Đăng nhập | Đánh dấu tất cả đã đọc                                       | N-01               |
 
-Quyền dữ liệu cá nhân (F36, BRD v0.8 BR-14, RB-62 đến RB-66). `GET /me` có thêm `termsAcceptedVersion` và `mustAcceptTerms`: `mustAcceptTerms = true` thì web chặn trang làm việc, hiện trang điều khoản và gọi `POST /me/terms-acceptance`. Phiên bản hiện hành: `LEGAL_TERMS_VERSION` ở contracts. Tài khoản đã xoá (`accounts.deleted_at` khác null) bị guard từ chối như không có tài khoản; ở báo cáo, bảng điểm, danh sách lớp hiện tên `DELETED_ACCOUNT_NAME`.
+Quyền dữ liệu cá nhân (F36, BRD v0.8 BR-14, RB-62 đến RB-66). `GET /me` có thêm `termsAcceptedVersion` và `mustAcceptTerms`: `mustAcceptTerms = true` thì web chặn trang làm việc, hiện trang điều khoản và gọi `POST /me/terms-acceptance`. Phiên bản hiện hành: `LEGAL_TERMS_VERSION` ở contracts. Tài khoản đã xoá (`accounts.deleted_at` khác null) phải bị guard từ chối như không có tài khoản (chưa làm: `supabase-jwt.guard.ts` chưa đọc `deletedAt`, sửa trong SCRUM-174); ở báo cáo, bảng điểm, danh sách lớp hiện tên `DELETED_ACCOUNT_NAME`.
 
 | Phương thức | Đường dẫn              | Quyền     | Việc                                                                     | Màn, quy tắc      |
 | ----------- | ---------------------- | --------- | ------------------------------------------------------------------------ | ----------------- |
@@ -135,7 +135,7 @@ Quyền dữ liệu cá nhân (F36, BRD v0.8 BR-14, RB-62 đến RB-66). `GET /m
 | PATCH       | `/organizations/{orgId}`                                      | QT                     | Sửa tên, tên miền                                      | A-02                   |
 | GET         | `/organizations/{orgId}/members`                              | QT                     | Thành viên và lời mời (lọc `role`, `status`, `q`)      | A-02; BR-ORG-03        |
 | PATCH       | `/organizations/{orgId}/members/{memberId}`                   | QT                     | Đổi vai trò giữa Giảng viên và Người học               | A-02; RB-44            |
-| DELETE      | `/organizations/{orgId}/members/{memberId}`                   | QT                     | Loại khỏi tổ chức, không xoá dữ liệu của họ            | A-02; RB-34, RB-44     |
+| DELETE      | `/organizations/{orgId}/members/{memberId}`                   | QT                     | Loại khỏi tổ chức, không xoá quiz, lớp, kết quả của họ | A-02; RB-34, RB-44     |
 | POST        | `/organizations/{orgId}/invitations/preview`                  | QT                     | Xem trước từng email: TH1, TH2, bỏ qua, không mời được | A-03; BR-ORG-02        |
 | POST        | `/organizations/{orgId}/invitations`                          | QT                     | Gửi lời mời cho nhiều email, trả kết quả từng email    | A-03; RB-32, RB-44     |
 | POST        | `/organizations/{orgId}/members/{memberId}/resend-invitation` | QT                     | Gửi lại hoặc mời lại                                   | A-02; RB-32            |
@@ -144,6 +144,8 @@ Quyền dữ liệu cá nhân (F36, BRD v0.8 BR-14, RB-62 đến RB-66). `GET /m
 | POST        | `/invitations/{memberId}/decline`                             | Đăng nhập (người nhận) | Từ chối                                                | I-01; RB-33            |
 | GET         | `/activations/{token}`                                        | Mở                     | Kiểm tra liên kết kích hoạt còn hạn                    | I-02; RB-32            |
 | POST        | `/activations/{token}`                                        | Mở                     | Đặt tên, mật khẩu, kích hoạt tài khoản (TH2)           | I-02; BR-ORG-04        |
+
+Hiện trạng cần sửa (soát nghiệp vụ 21/11, `docs/testing/soat-nghiep-vu-2026-11-21.md`): loại thành viên đang xoá hẳn dòng `org_members` kèm MSSV, trái RB-34 (SCRUM-186); kích hoạt luôn chuyển dòng sang `PENDING` nên sinh viên do giảng viên nhập phải chấp nhận lời mời mới vào được lớp, trái RB-56, AC-21 (SCRUM-147).
 
 ### Quizzes (E3, SCRUM-91)
 
@@ -187,7 +189,7 @@ Quiz bị ẩn (`quizzes.public_hidden_at` khác null, RB-68) không có ở `GE
 
 ### Subjects (F10)
 
-Môn học và kho quiz theo môn (BRD v0.7 BR-TEA-11, RB-54, RB-55). Môn thuộc tổ chức đang làm việc của người gọi; cần vai trò Giảng viên ở đó. Lớp "Chưa phân loại" là lớp có `subjectId` null. `ClassSummary` có thêm `subjectId`, `subjectCode`, `semester` (`HK1`, `HK2`, `HK3`), `academicYear` ("2026-2027").
+Môn học và kho quiz theo môn (BRD v0.7 BR-TEA-11, RB-54, RB-55). Môn thuộc tổ chức đang làm việc của người gọi; cần vai trò Giảng viên ở đó. Lớp "Chưa phân loại" là lớp có `subjectId` null. `ClassSummary` có thêm `subjectId`, `subjectCode`, `semester` (`HK1`, `HK2`, `HK3`), `academicYear` ("2026-2027"); `GET /classes?subjectId=none` lọc lớp chưa phân loại. Hiện mapper lớp chưa trả bốn trường này và `ClassQuery` chưa có `subjectId` (SCRUM-145).
 
 | Phương thức | Đường dẫn                                 | Quyền   | Việc                                                                           | Quy tắc   |
 | ----------- | ----------------------------------------- | ------- | ------------------------------------------------------------------------------ | --------- |
@@ -202,22 +204,27 @@ Môn học và kho quiz theo môn (BRD v0.7 BR-TEA-11, RB-54, RB-55). Môn thu�
 
 ### Classes (E4, SCRUM-92)
 
-| Phương thức | Đường dẫn                                | Quyền      | Việc                                                              | Màn, quy tắc           |
-| ----------- | ---------------------------------------- | ---------- | ----------------------------------------------------------------- | ---------------------- |
-| GET         | `/class-enrollments/{code}`              | Mở         | Tra cứu mã lớp cho link/QR, chỉ trả id và tên lớp                 | S-02; BR-CLS-02, RB-21 |
-| GET         | `/classes`                               | GV-TC      | Lớp tôi dạy (lọc `archived`)                                      | T-11; RB-46            |
-| POST        | `/classes`                               | GV-TC      | Tạo lớp, sinh mã                                                  | T-11; BR-09            |
-| GET         | `/classes/{classId}`                     | Chủ sở hữu | Chi tiết lớp                                                      | T-12                   |
-| PATCH       | `/classes/{classId}`                     | Chủ sở hữu | Đổi tên                                                           | T-12                   |
-| PATCH       | `/classes/{classId}/live-form`           | Chủ sở hữu | Lưu biểu mẫu mặc định của lớp (`{ "form": { "fields": [...] } }`) | F13                    |
-| POST        | `/classes/{classId}/archive`             | Chủ sở hữu | Lưu trữ lớp                                                       | T-12; RB-21            |
-| POST        | `/classes/{classId}/rotate-code`         | Chủ sở hữu | Đổi mã, mã cũ hết hiệu lực                                        | T-12; RB-21            |
-| GET         | `/classes/{classId}/members`             | Chủ sở hữu | Danh sách lớp                                                     | T-12                   |
-| DELETE      | `/classes/{classId}/members/{accountId}` | Chủ sở hữu | Loại người học khỏi lớp                                           | T-12; RB-23            |
-| POST        | `/class-enrollments`                     | NH-TC      | Vào lớp bằng mã (gọi lặp không tạo trùng)                         | S-02; RB-21, RB-46     |
-| GET         | `/me/classes`                            | NH-TC      | Lớp của tôi                                                       | S-11                   |
+| Phương thức | Đường dẫn                                                  | Quyền      | Việc                                                              | Màn, quy tắc           |
+| ----------- | ---------------------------------------------------------- | ---------- | ----------------------------------------------------------------- | ---------------------- |
+| GET         | `/class-enrollments/{code}`                                | Mở         | Tra cứu mã lớp cho link/QR, chỉ trả id và tên lớp                 | S-02; BR-CLS-02, RB-21 |
+| GET         | `/classes`                                                 | GV-TC      | Lớp tôi dạy (lọc `archived`)                                      | T-11; RB-46            |
+| POST        | `/classes`                                                 | GV-TC      | Tạo lớp, sinh mã                                                  | T-11; BR-09            |
+| GET         | `/classes/{classId}`                                       | Chủ sở hữu | Chi tiết lớp                                                      | T-12                   |
+| PATCH       | `/classes/{classId}`                                       | Chủ sở hữu | Đổi tên                                                           | T-12                   |
+| PATCH       | `/classes/{classId}/live-form`                             | Chủ sở hữu | Lưu biểu mẫu mặc định của lớp (`{ "form": { "fields": [...] } }`) | F13                    |
+| POST        | `/classes/{classId}/archive`                               | Chủ sở hữu | Lưu trữ lớp                                                       | T-12; RB-21            |
+| POST        | `/classes/{classId}/rotate-code`                           | Chủ sở hữu | Đổi mã, mã cũ hết hiệu lực                                        | T-12; RB-21            |
+| GET         | `/classes/{classId}/members`                               | Chủ sở hữu | Danh sách lớp                                                     | T-12                   |
+| DELETE      | `/classes/{classId}/members/{accountId}`                   | Chủ sở hữu | Loại người học khỏi lớp                                           | T-12; RB-23            |
+| GET         | `/classes/members/template`                                | GV-TC      | Tải file mẫu nhập danh sách lớp (CSV)                             | F11; RB-56             |
+| POST        | `/classes/{classId}/members/import/preview`                | Chủ sở hữu | Xem trước từng dòng: hợp lệ, lỗi, đã có tài khoản                 | F11; RB-56             |
+| POST        | `/classes/{classId}/members/import`                        | Chủ sở hữu | Nhập các dòng hợp lệ, tạo tài khoản chờ kích hoạt, gửi email      | F11; RB-56, RB-57      |
+| POST        | `/classes/{classId}/members/{accountId}/resend-activation` | Chủ sở hữu | Gửi lại email kích hoạt một sinh viên                             | F12; RB-57             |
+| POST        | `/classes/{classId}/members/resend-all-activations`        | Chủ sở hữu | Gửi lại cho mọi sinh viên chưa kích hoạt                          | F12; RB-57             |
+| POST        | `/class-enrollments`                                       | NH-TC      | Vào lớp bằng mã (gọi lặp không tạo trùng)                         | S-02; RB-21, RB-46     |
+| GET         | `/me/classes`                                              | NH-TC      | Lớp của tôi                                                       | S-11                   |
 
-`GET /class-enrollments/{code}` chuẩn hóa mã không phân biệt hoa thường và trả `200` với `{ "id": "…", "name": "CSC10004 · Nhóm 2" }` khi mã hợp lệ. Mã không tồn tại hoặc đã bị đổi trả `404 CLASS_CODE_INVALID`; lớp đã lưu trữ trả `409 CLASS_ARCHIVED`. Endpoint không trả roster, email, tên giáo viên hay thông tin tổ chức. Hạ tầng hiện chưa có bộ giới hạn tần suất production-grade theo IP; cần đặt rate-limit ở reverse proxy/API gateway trước khi mở public production (xem blocker của SCRUM-79).
+`GET /class-enrollments/{code}` chuẩn hóa mã không phân biệt hoa thường và trả `200` với `{ "id": "…", "name": "CSC10004 · Nhóm 2" }` khi mã hợp lệ. Mã không tồn tại hoặc đã bị đổi trả `404 CLASS_CODE_INVALID`; lớp đã lưu trữ trả `409 CLASS_ARCHIVED`. Endpoint không trả roster, email, tên giáo viên hay thông tin tổ chức. Giới hạn tần suất theo RB-70 (`RATE_LIMITS` ở contracts) chưa có ở API, làm trong SCRUM-175. Gửi lại email kích hoạt tối đa 5 lần mỗi giờ mỗi người (RB-57) chưa được kiểm (SCRUM-146).
 
 ### Assignments (E5, SCRUM-93)
 
@@ -235,6 +242,8 @@ Môn học và kho quiz theo môn (BRD v0.7 BR-TEA-11, RB-54, RB-55). Môn thu�
 | POST        | `/attempts/{attemptId}/submit`                  | Người làm  | Nộp bài                                                  | S-05; RB-14              |
 | GET         | `/attempts/{attemptId}/result`                  | Người làm  | Kết quả sau khi công bố                                  | S-06, S-07; RB-16        |
 
+Danh sách được giao gồm cả sinh viên chưa kích hoạt (RB-59); màn theo dõi đọc `RecipientProgress.activated` để hiện "Chưa kích hoạt" (mapper chưa điền, SCRUM-150). Câu hỏi chụp lúc giao hiện chỉ giữ trắc nghiệm một đáp án; chụp đủ dạng câu bằng `toQuestionSnapshot` và nhận `response` là việc của SCRUM-155.
+
 ### Live (E6, SCRUM-94)
 
 Tạo phiên: nếu không gửi `advanceMode` thì dùng `TEACHER`; nếu không gửi `questionDuration` thì dùng 30 giây (RB-25).
@@ -251,7 +260,7 @@ Tạo phiên: nếu không gửi `advanceMode` thì dùng `TEACHER`; nếu khôn
 | GET         | `/live-sessions/{sessionId}/participants`                            | Chủ phiên                                     | Người trong sảnh, tiến độ và giá trị biểu mẫu đã nhập                                                   | T-05, T-06                            |
 | DELETE      | `/live-sessions/{sessionId}/participants/{participantId}`            | Chủ phiên                                     | Loại người tham gia khi phòng còn CHỜ                                                                   | T-05; RB-41                           |
 | GET         | `/live-rooms/{pin}`                                                  | Mở                                            | Tìm phòng theo PIN và nhận biểu mẫu của phiên nếu là live lớp                                           | G-01, G-07; RB-06, RB-07              |
-| POST        | `/live-sessions/{sessionId}/participants`                            | Mở (live lớp cần NH-TC trong danh sách)       | Vào phòng với tên, nhân vật và `formAnswers` nếu phiên có biểu mẫu; nhận `participantToken`             | G-01, G-02, S-10; RB-22, RB-35, RB-40 |
+| POST        | `/live-sessions/{sessionId}/participants`                            | Mở (cả live lớp, RB-58)                       | Vào phòng với tên, nhân vật và `formAnswers` nếu phiên có biểu mẫu; nhận `participantToken`             | G-01, G-02, S-10; RB-22, RB-35, RB-40 |
 | GET         | `/live-sessions/{sessionId}/participants/me`                         | Khách                                         | Trạng thái của tôi: câu hiện tại (không có đáp án), đã trả lời chưa, `serverTime`; dùng khi kết nối lại | G-02 đến G-06; NFR-04                 |
 | PATCH       | `/live-sessions/{sessionId}/participants/me`                         | Khách                                         | Đổi nhân vật khi phòng còn CHỜ                                                                          | G-02; RB-36                           |
 | PUT         | `/live-sessions/{sessionId}/participants/me/answers/{questionIndex}` | Khách                                         | Trả lời một câu (idempotent)                                                                            | G-03, G-04; RB-09, RB-10, RB-26       |
@@ -296,7 +305,7 @@ phân biệt với `denominator > 0` nhưng tỷ lệ đúng 0%. Người chưa 
 
 ### Gradebook (F16)
 
-Bảng điểm lớp tính từ hoạt động đã công bố, không lưu riêng (BRD v0.7 BR-TEA-13, BR-LRN-09, RB-60): bài về nhà đã đóng, live lớp đã kết thúc (chỉ người đã gắn sinh viên), kiểm tra giấy đã công bố. Ô sinh viên không tham gia là `null`, không tính 0; `average10` là trung bình thang 10 của các ô có điểm. Bài về nhà gồm cả sinh viên chưa kích hoạt (`RecipientProgress.activated`, F15, RB-59).
+Bảng điểm lớp tính từ hoạt động đã công bố, không lưu riêng (BRD v0.7 BR-TEA-13, BR-LRN-09, RB-60): bài về nhà đã đóng, live lớp đã kết thúc (chỉ người đã gắn sinh viên), kiểm tra giấy đã công bố, bài tự luận đã công bố (`ESSAY_EXAM`: bài làm đã duyệt, `score` là tổng điểm đã duyệt, `grade10` của bài làm; RB-82). Ô sinh viên không tham gia là `null`, không tính 0; `average10` là trung bình thang 10 của các ô có điểm. Chủ lớp phải còn vai trò Giảng viên trong tổ chức của lớp (chưa kiểm, SCRUM-185).
 
 | Phương thức | Đường dẫn                           | Quyền   | Việc                                           | Quy tắc          |
 | ----------- | ----------------------------------- | ------- | ---------------------------------------------- | ---------------- |
@@ -306,7 +315,7 @@ Bảng điểm lớp tính từ hoạt động đã công bố, không lưu riê
 
 ### Paper exams (E12, F21 đến F23)
 
-Kiểm tra giấy và chấm bằng ảnh phiếu (BRD v0.7 BR-13, BR-TEA-10, RB-47 đến RB-53). Luồng, bố cục phiếu, nhận dạng, ảnh: [paper-exams.md](paper-exams.md). Mọi endpoint cần vai trò Giảng viên trong tổ chức của lớp; sau khi tạo chỉ chủ bài thao tác (RB-19, RB-46). Trạng thái bài `DRAFT` → `SCANNING` → `PUBLISHED`.
+Kiểm tra giấy và chấm bằng ảnh phiếu (BRD v0.7 BR-13, BR-TEA-10, RB-47 đến RB-53). Luồng, bố cục phiếu, nhận dạng, ảnh: [paper-exams.md](paper-exams.md). Mọi endpoint cần vai trò Giảng viên trong tổ chức của lớp; sau khi tạo chỉ chủ bài thao tác (RB-19, RB-46). Hiện sau khi tạo code chỉ kiểm chủ bài, chưa kiểm lại vai trò (sửa trong SCRUM-185). Trạng thái bài `DRAFT` → `SCANNING` → `PUBLISHED`.
 
 | Phương thức | Đường dẫn                                 | Quyền   | Việc                                                                                                                                                                                  | Feature, quy tắc              |
 | ----------- | ----------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
@@ -333,7 +342,7 @@ Phiếu `NEEDS_REVIEW` có `issues`: `STUDENT_ID_UNREADABLE`, `VERSION_UNREADABL
 
 ### Essay exams (E13, F28 đến F30)
 
-Bài kiểm tra tự luận trên giấy (BRD v0.9 BR-17, BR-TEA-15, RB-75 đến RB-82). Luồng, phiếu, đọc trang: [essay-exams.md](essay-exams.md). Mọi endpoint cần vai trò Giảng viên trong tổ chức của lớp; sau khi tạo chỉ chủ bài thao tác. Riêng `my-result` cho sinh viên có bài làm đã duyệt trong bài đã công bố. Trạng thái `DRAFT` → `COLLECTING` → `PUBLISHED`.
+Bài kiểm tra tự luận trên giấy (BRD v0.9 BR-17, BR-TEA-15, RB-75 đến RB-82). Luồng, phiếu, đọc trang: [essay-exams.md](essay-exams.md). Mọi endpoint cần vai trò Giảng viên trong tổ chức của lớp; sau khi tạo chỉ chủ bài thao tác (hiện code chỉ kiểm chủ bài, sửa trong SCRUM-185). Riêng `my-result` cho sinh viên có bài làm đã duyệt trong bài đã công bố. Trạng thái `DRAFT` → `COLLECTING` → `PUBLISHED`.
 
 | Phương thức | Đường dẫn                                 | Quyền     | Việc                                                                                         | Feature, quy tắc  |
 | ----------- | ----------------------------------------- | --------- | -------------------------------------------------------------------------------------------- | ----------------- |
