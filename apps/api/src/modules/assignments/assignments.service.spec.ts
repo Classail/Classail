@@ -1513,3 +1513,26 @@ describe('Adapter chấm bài tự làm (SCRUM-47)', () => {
     });
   });
 });
+
+describe('AssignmentsPrismaRepository.findQuizForSnapshot (SCRUM-104)', () => {
+  it('lấy quiz và câu hỏi trong một câu SQL (join) để không trộn hai phiên bản', async () => {
+    const quiz = { id: 'quiz-1', title: 'A', questions: [] };
+    const findUnique = jest.fn().mockResolvedValue(quiz);
+    const repo = new AssignmentsPrismaRepository({
+      db: { quiz: { findUnique } },
+    } as unknown as PrismaService);
+
+    await expect(repo.findQuizForSnapshot('quiz-1')).resolves.toBe(quiz);
+    expect(findUnique).toHaveBeenCalledWith({
+      relationLoadStrategy: 'join',
+      where: { id: 'quiz-1' },
+      select: {
+        id: true,
+        ownerId: true,
+        title: true,
+        status: true,
+        questions: { orderBy: { position: 'asc' } },
+      },
+    });
+  });
+});

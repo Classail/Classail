@@ -169,8 +169,10 @@ export class LivePrismaRepository implements LiveRepository {
       );
   }
 
+  /** Một câu SQL (join) cho quiz và câu hỏi để không trộn hai phiên bản (RB-04, SCRUM-104). Đừng đổi sang 'query'. */
   findQuizForSnapshot(quizId: string): Promise<QuizForSnapshot | null> {
     return this.prisma.db.quiz.findUnique({
+      relationLoadStrategy: 'join',
       where: { id: quizId },
       include: { questions: { orderBy: { position: 'asc' } } },
     });

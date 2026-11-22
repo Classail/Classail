@@ -38,8 +38,13 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     },
   } as const;
 
+  /**
+   * Quiz và câu hỏi phải lấy trong một câu SQL (join) để cùng một snapshot: tách hai câu SELECT thì bản sửa
+   * xuất bản giữa hai câu cho tên cũ đi cùng câu hỏi mới (RB-04, SCRUM-104). Đừng đổi sang 'query'.
+   */
   findQuizForSnapshot(quizId: string): Promise<QuizForSnapshot | null> {
     return this.prisma.db.quiz.findUnique({
+      relationLoadStrategy: 'join',
       where: { id: quizId },
       select: {
         id: true,
