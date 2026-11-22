@@ -241,9 +241,9 @@ Nhập sinh viên vào lớp (F11, SCRUM-146):
 | ----------- | ----------------------------------------------- | ---------- | -------------------------------------------------------- | ------------------------ |
 | POST        | `/assignments`                                  | GV-TC      | Giao bài cho một lớp hoặc mở link; chụp nội dung quiz    | T-04; RB-04, RB-22       |
 | GET         | `/assignments`                                  | GV-TC      | Bài tôi đã giao (lọc `classId`, `status`)                | T-10                     |
-| GET         | `/assignments/{assignmentId}`                   | Chủ sở hữu | Theo dõi: chưa làm, đang làm, đã nộp                     | T-08; RB-30              |
+| GET         | `/assignments/{assignmentId}`                   | Chủ sở hữu | Theo dõi: chưa làm, đang làm, đã nộp, chưa kích hoạt     | T-08; RB-30, RB-59       |
 | POST        | `/assignments/{assignmentId}/close`             | Chủ sở hữu | Đóng bài, chốt mọi lượt đang làm, công bố                | T-08; RB-15, RB-20       |
-| GET         | `/me/assignments`                               | NH-TC      | Bài được giao cho tôi                                    | S-01                     |
+| GET         | `/me/assignments`                               | NH-TC      | Bài được giao từ mọi lớp và giảng viên                   | S-01; RB-11, RB-59       |
 | POST        | `/assignments/{assignmentId}/attempts`          | NH-TC      | Bắt đầu lượt làm (đã có thì trả lượt cũ)                 | S-03; RB-11              |
 | GET         | `/attempts/{attemptId}`                         | Người làm  | Câu hỏi (không có đáp án), câu trả lời đã lưu, `version` | S-04; RB-16              |
 | PUT         | `/attempts/{attemptId}/answers/{questionIndex}` | Người làm  | Lưu một câu trả lời kèm `version`                        | S-04, S-08; RB-13, RB-20 |
@@ -251,7 +251,9 @@ Nhập sinh viên vào lớp (F11, SCRUM-146):
 | POST        | `/attempts/{attemptId}/submit`                  | Người làm  | Nộp bài                                                  | S-05; RB-14              |
 | GET         | `/attempts/{attemptId}/result`                  | Người làm  | Kết quả sau khi công bố                                  | S-06, S-07; RB-16        |
 
-Danh sách được giao gồm cả sinh viên chưa kích hoạt (RB-59); màn theo dõi đọc `RecipientProgress.activated` để hiện "Chưa kích hoạt" (mapper chưa điền, SCRUM-150). Câu hỏi chụp lúc giao hiện chỉ giữ trắc nghiệm một đáp án; chụp đủ dạng câu bằng `toQuestionSnapshot` và nhận `response` là việc của SCRUM-155.
+Danh sách được giao gồm cả sinh viên chưa kích hoạt (RB-59). `GET /assignments/{assignmentId}` trả `RecipientProgress.activated = false` cho sinh viên đã được chốt vào lớp nhưng chưa kích hoạt; dòng này hiển thị là **Chưa kích hoạt** và không có lượt/điểm 0. Khi tài khoản được kích hoạt, sinh viên có thể xem và bắt đầu bài nếu bài còn `OPEN`. `GET /me/assignments` trả thêm `classId` để giao diện người học lọc bài theo lớp; danh sách được tổng hợp từ mọi lớp và giảng viên.
+
+Câu hỏi chụp lúc giao hiện chỉ giữ trắc nghiệm một đáp án; chụp đủ dạng câu bằng `toQuestionSnapshot` và nhận `response` là việc của SCRUM-155.
 
 ### Live (E6, SCRUM-94)
 

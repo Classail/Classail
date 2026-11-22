@@ -1,9 +1,17 @@
 'use client';
 
+import { useState } from 'react';
 import { useNavigate } from '@/lib/router';
 import { ChevronRight, PenLine } from 'lucide-react';
 import { Link } from '@/lib/router';
-import { Button, EmptyState, ErrorState, Ic, SkelCards } from '../../ui';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  Ic,
+  SelectField,
+  SkelCards,
+} from '../../ui';
 import { LearnerShell } from '../../shells';
 import { useApiQuery } from '../../lib/query';
 import { useMe, useSession } from '../../lib/session';
@@ -13,10 +21,13 @@ import {
   fetchMyAssignments,
   fetchMyClasses,
   inClass,
+  phaseOf,
 } from './data';
 
 /** S-01 Trang chính người học: bài được giao (GET /me/assignments) và lớp của tôi (GET /me/classes). */
 export function Home() {
+  const [classFilter, setClassFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const me = useMe();
   const setMode = useSession((s) => s.setMode);
   const nav = useNavigate();
@@ -121,15 +132,54 @@ export function Home() {
     );
 
   const d = q.data ?? { rows: [], myClasses: [] };
+  const filteredRows = d.rows.filter((row) => {
+    const matchesClass = classFilter === 'all' || row.classId === classFilter;
+    const matchesStatus =
+      statusFilter === 'all' || phaseOf(row) === statusFilter;
+    return matchesClass && matchesStatus;
+  });
   return shell(
     <>
       {greeting}
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span className="label">Bài được giao</span>
-        {d.rows.length === 0 ? (
-          <p className="sm muted">Chưa có bài nào được giao cho bạn.</p>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: 12,
+          }}
+        >
+          <SelectField
+            label="Lớp"
+            value={classFilter}
+            onChange={(e) => setClassFilter(e.target.value)}
+            options={[
+              { value: 'all', label: 'Tất cả lớp' },
+              ...d.myClasses.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+          />
+          <SelectField
+            label="Trạng thái"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            options={[
+              { value: 'all', label: 'Tất cả trạng thái' },
+              { value: 'todo', label: 'Chưa làm' },
+              { value: 'doing', label: 'Đang làm' },
+              { value: 'waiting', label: 'Đã nộp' },
+              { value: 'closed', label: 'Đã đóng' },
+            ]}
+          />
+        </div>
+        {filteredRows.length === 0 ? (
+          <p className="sm muted">
+            {d.rows.length === 0
+              ? 'Chưa có bài nào được giao cho bạn.'
+              : 'Không có bài phù hợp với bộ lọc.'}
+          </p>
         ) : (
-          d.rows.map((r) => <AssignmentCard key={r.id} r={r} />)
+          filteredRows.map((r) => <AssignmentCard key={r.id} r={r} />)
         )}
       </section>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
