@@ -174,6 +174,7 @@ async function setup() {
     updateExam: jest.fn(),
     deleteExam: jest.fn(),
     listRoster: jest.fn(),
+    listSeatAssignments: jest.fn().mockResolvedValue([]),
     listSheets: jest.fn(),
     listAllSheets: jest.fn(),
     findSheetById: jest.fn(),
@@ -722,6 +723,62 @@ describe('PaperExamsService', () => {
         ]),
       );
       expect(rosterPdf).toEqual(Buffer.from('%PDF-sheet'));
+    });
+
+    it('roster-sheets của bài gắn buổi thi ghi phòng, ghế, mã đề và xếp theo chỗ', async () => {
+      const { exams, repo, pdf } = await setup();
+      repo.findExamById.mockResolvedValue(exam());
+      repo.listRoster.mockResolvedValue([
+        { accountId: 'acc-a', name: 'Nguyễn Văn An', studentId: '23120001' },
+        { accountId: 'acc-b', name: 'Lê Thị Bình', studentId: '23120002' },
+        { accountId: 'acc-c', name: 'Trần Văn Cường', studentId: '23120003' },
+      ]);
+      // Hàng A: ghế, lối đi, ghế; hàng B: hai ghế, ghế cuối đặt nhãn riêng
+      const layout = {
+        rows: 2,
+        cols: 3,
+        cells: ['SEAT', 'AISLE', 'SEAT', 'SEAT', 'SEAT', 'SEAT'],
+        labels: [null, null, null, null, null, 'VIP'],
+        board: 'TOP',
+      };
+      repo.listSeatAssignments.mockResolvedValue([
+        {
+          accountId: 'acc-c',
+          seatingId: 's1',
+          roomName: 'E201',
+          layout,
+          seatIndex: 2,
+          versionCode: '101',
+        },
+        {
+          accountId: 'acc-a',
+          seatingId: 's1',
+          roomName: 'E201',
+          layout,
+          seatIndex: 5,
+          versionCode: '102',
+        },
+      ]);
+
+      await exams.pdf(HA, exam().id, { kind: 'roster-sheets' });
+
+      expect(repo.listSeatAssignments).toHaveBeenCalledWith(exam().id);
+      const students = pdf.renderSheets.mock.calls.at(-1)?.[1];
+      expect(students).toEqual([
+        expect.objectContaining({
+          accountId: 'acc-c',
+          room: 'E201',
+          seat: 'A2',
+          versionCode: '101',
+        }),
+        expect.objectContaining({
+          accountId: 'acc-a',
+          room: 'E201',
+          seat: 'VIP',
+          versionCode: '102',
+        }),
+        { accountId: 'acc-b', name: 'Lê Thị Bình', studentId: '23120002' },
+      ]);
     });
   });
 

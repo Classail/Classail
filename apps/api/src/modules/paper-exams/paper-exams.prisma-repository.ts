@@ -15,6 +15,7 @@ import type {
   PaperSheetWithExam,
   QuizForPaper,
   RosterStudent,
+  SeatAssignment,
 } from './paper-exams.repository';
 
 const examInclude = {
@@ -161,6 +162,28 @@ export class PaperExamsPrismaRepository implements PaperExamsRepository {
       accountId: m.accountId,
       name: m.account.name,
       studentId: m.account.memberships[0]?.studentId ?? null,
+    }));
+  }
+
+  async listSeatAssignments(examId: string): Promise<SeatAssignment[]> {
+    const rows = await this.prisma.db.examParticipant.findMany({
+      where: { seating: { paperExamId: examId } },
+      select: {
+        accountId: true,
+        seatingId: true,
+        seatIndex: true,
+        versionCode: true,
+        seating: { select: { roomName: true, layout: true, createdAt: true } },
+      },
+      orderBy: [{ seating: { createdAt: 'asc' } }, { seatIndex: 'asc' }],
+    });
+    return rows.map((r) => ({
+      accountId: r.accountId,
+      seatingId: r.seatingId,
+      roomName: r.seating.roomName,
+      layout: r.seating.layout,
+      seatIndex: r.seatIndex,
+      versionCode: r.versionCode,
     }));
   }
 

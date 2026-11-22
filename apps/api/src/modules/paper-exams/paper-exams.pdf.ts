@@ -324,14 +324,14 @@ export class DefaultPaperExamPdfRenderer implements PaperExamPdfRenderer {
 
     // 3. Tiêu đề và đầu phiếu
     text(input.title, g.header.x, g.header.y + 6, 12, INK);
-    text('PHIẾU TRẢ LỜI TRẮC NGHIỆM', g.header.x, g.header.y + 12, 10, INK);
-    text(`Lớp: ${input.className}`, g.header.x, g.header.y + 18, 9, GRAY);
+    text('PHIẾU TRẢ LỜI TRẮC NGHIỆM', g.header.x, g.header.y + 11.5, 10, INK);
+    text(`Lớp: ${input.className}`, g.header.x, g.header.y + 16.5, 9, GRAY);
     text(
       student
         ? `Họ tên: ${student.name}`
         : 'Họ tên: ...........................................................',
       g.header.x,
-      g.header.y + 24,
+      g.header.y + 22,
       10,
       INK,
     );
@@ -340,10 +340,18 @@ export class DefaultPaperExamPdfRenderer implements PaperExamPdfRenderer {
         ? `MSSV: ${student.studentId}`
         : 'MSSV: ...........................................................',
       g.header.x,
-      g.header.y + 30,
+      g.header.y + 27,
       9,
       GRAY,
     );
+    // Phòng, ghế, mã đề theo buổi thi (F46): giám thị phát phiếu theo chỗ; đặt cạnh dòng tên phiếu vì dòng này ngắn
+    const place = [
+      student?.room ? `Phòng ${student.room}` : null,
+      student?.seat ? `Ghế ${student.seat}` : null,
+      student?.versionCode ? `Mã đề ${student.versionCode}` : null,
+    ].filter(Boolean);
+    if (place.length > 0)
+      text(place.join(' · '), g.header.x + 68, g.header.y + 11.5, 10, INK);
 
     // Ghi chú
     text(
