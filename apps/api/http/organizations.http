@@ -131,3 +131,14 @@ Content-Type: application/json
   "name": "Lê Tuấn Khoa",
   "password": "matkhau-thu-123"
 }
+
+### Gửi lại email kích hoạt theo email (F12, tối đa 3 lần/giờ)
+POST {{baseUrl}}/activations/resend
+Content-Type: application/json
+
+{
+  "email": "khoa.lt@hcmus.edu.vn"
+}
+
+### Gửi lại email kích hoạt bằng token đã hết hạn (F12)
+POST {{baseUrl}}/activations/{{activationToken}}/resend

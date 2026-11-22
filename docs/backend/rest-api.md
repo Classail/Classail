@@ -144,6 +144,8 @@ Quyền dữ liệu cá nhân (F36, BRD v0.8 BR-14, RB-62 đến RB-66). `GET /m
 | POST        | `/invitations/{memberId}/decline`                             | Đăng nhập (người nhận) | Từ chối                                                | I-01; RB-33            |
 | GET         | `/activations/{token}`                                        | Mở                     | Kiểm tra liên kết kích hoạt còn hạn                    | I-02; RB-32            |
 | POST        | `/activations/{token}`                                        | Mở                     | Đặt tên, mật khẩu, kích hoạt tài khoản (TH2)           | I-02; BR-ORG-04        |
+| POST        | `/activations/resend`                                         | Mở                     | Gửi lại email kích hoạt (tối đa 3 lần/giờ)             | I-02; F12              |
+| POST        | `/activations/{token}/resend`                                 | Mở                     | Gửi lại email kích hoạt khi link hết hạn               | I-02; F12              |
 
 Hiện trạng cần sửa (soát nghiệp vụ 21/11, `docs/testing/soat-nghiep-vu-2026-11-21.md`): loại thành viên đang xoá hẳn dòng `org_members` kèm MSSV, trái RB-34 (SCRUM-186); kích hoạt luôn chuyển dòng sang `PENDING` nên sinh viên do giảng viên nhập phải chấp nhận lời mời mới vào được lớp, trái RB-56, AC-21 (SCRUM-147).
 

@@ -151,7 +151,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       problems.push(
         'SUPABASE_JWKS_URL hoặc SUPABASE_JWT_SECRET: bắt buộc ở production',
       );
-    if (env.AUTH_DEV_BYPASS === 'true')
+    if (env.AUTH_DEV_BYPASS === 'true' || env.AUTH_DEV_BYPASS === '1')
       problems.push('AUTH_DEV_BYPASS: không được bật ở production');
     if (env.SMTP_HOST && !env.MAIL_FROM)
       problems.push('MAIL_FROM: bắt buộc khi có SMTP_HOST');

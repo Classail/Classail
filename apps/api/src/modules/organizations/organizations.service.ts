@@ -12,6 +12,7 @@ import type {
   OrganizationView,
   OrgRole,
   Paginated,
+  ResendActivationResponse,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
@@ -69,7 +70,7 @@ export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
  * "Hết hạn" không phải trạng thái: lời mời PENDING/INACTIVE có expiresAt đã qua (isInvitationExpired ở mapper).
  */
 export const MEMBER_TRANSITIONS: Transitions<MemberStatus> = {
-  INACTIVE: ['PENDING', 'INACTIVE'],
+  INACTIVE: ['PENDING', 'INACTIVE', 'JOINED'],
   PENDING: ['JOINED', 'DECLINED', 'PENDING'],
   DECLINED: ['PENDING'],
   JOINED: [],
@@ -526,10 +527,12 @@ export class OrganizationsService {
         'Liên kết kích hoạt đã hết hạn.',
       );
     }
+    const targetStatus: MemberStatus =
+      member.role === 'LEARNER' ? 'JOINED' : 'PENDING';
     assertTransition(
       MEMBER_TRANSITIONS,
       member.status,
-      'PENDING',
+      targetStatus,
       'INVITATION_ALREADY_ANSWERED',
     );
 
@@ -538,8 +541,103 @@ export class OrganizationsService {
       member.id,
       member.accountId!,
       dto.name,
+      targetStatus,
     );
     return toInvitationView(activated, now);
+  }
+
+  private readonly resendHistory = new Map<string, number[]>();
+
+  private checkResendRateLimit(email: string): void {
+    const key = email.toLowerCase().trim();
+    const now = this.clock.now().getTime();
+    const oneHourAgo = now - 60 * 60 * 1000;
+    const timestamps = (this.resendHistory.get(key) ?? []).filter(
+      (t) => t > oneHourAgo,
+    );
+    if (timestamps.length >= 3) {
+      throw new AppError(
+        'RATE_LIMITED',
+        'Bạn đã yêu cầu gửi lại quá số lần cho phép trong một giờ. Vui lòng thử lại sau.',
+      );
+    }
+    timestamps.push(now);
+    this.resendHistory.set(key, timestamps);
+  }
+
+  /**
+   * POST /activations/resend — gửi lại email kích hoạt cho sinh viên/người dùng TH2 (I-02, F12).
+   * Giới hạn tối đa 3 lần/giờ mỗi email (RATE_LIMITED).
+   */
+  async resendActivationByEmail(
+    email: string,
+  ): Promise<ResendActivationResponse> {
+    const normalizedEmail = email.toLowerCase().trim();
+    this.checkResendRateLimit(normalizedEmail);
+
+    const members =
+      await this.repo.findMembersByEmailAcrossOrgs(normalizedEmail);
+    if (!members.length) {
+      throw new AppError(
+        'INVITATION_NOT_FOUND',
+        'Không tìm thấy thông tin kích hoạt cho email này.',
+      );
+    }
+
+    if (members.some((m) => m.status === 'JOINED')) {
+      throw new AppError(
+        'INVITATION_ALREADY_ANSWERED',
+        'Tài khoản này đã được kích hoạt. Vui lòng đăng nhập.',
+      );
+    }
+
+    const inactiveMembers = members.filter((m) => m.status === 'INACTIVE');
+    if (!inactiveMembers.length) {
+      throw new AppError(
+        'INVITATION_NOT_FOUND',
+        'Không tìm thấy lời mời chờ kích hoạt cho email này.',
+      );
+    }
+
+    const target = inactiveMembers[0];
+    const token = newToken();
+    const tokenHash = hashToken(token);
+    const now = this.clock.now();
+    const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
+
+    const renewed = await this.repo.updateActivationToken(
+      target.id,
+      tokenHash,
+      expiresAt,
+    );
+
+    this.events.emit(
+      EVENTS.invitationCreated,
+      toInvitationCreatedEvent(
+        renewed,
+        renewed.invitedBy?.name ?? renewed.org.name,
+        token,
+      ),
+    );
+
+    return { resent: true };
+  }
+
+  /**
+   * POST /activations/:token/resend — gửi lại email kích hoạt khi link đã hết hạn (I-02, F12).
+   */
+  async resendActivationByToken(
+    token: string,
+  ): Promise<ResendActivationResponse> {
+    const tokenHash = hashToken(token);
+    const member = await this.repo.findMemberByActivationTokenHash(tokenHash);
+    if (!member) {
+      throw new AppError(
+        'INVITATION_NOT_FOUND',
+        'Liên kết kích hoạt không hợp lệ hoặc đã được sử dụng.',
+      );
+    }
+    return this.resendActivationByEmail(member.email);
   }
 
   private async classifyInvitations(

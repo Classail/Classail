@@ -93,3 +93,12 @@ export interface ActivateRequest {
   /** Tối thiểu 8 ký tự. */
   password: string;
 }
+
+/** POST /activations/resend và /activations/{token}/resend (F12) */
+export interface ResendActivationRequest {
+  email: string;
+}
+
+export interface ResendActivationResponse {
+  resent: true;
+}

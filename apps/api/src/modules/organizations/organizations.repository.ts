@@ -161,10 +161,21 @@ export interface OrganizationsRepository {
   /** DECLINED, respondedAt, đánh dấu đã đọc thông báo lời mời. */
   decline(memberId: string, at: Date): Promise<MemberRecord>;
 
-  /** Trong một giao dịch: INACTIVE → PENDING, đặt tên ở dòng và ở accounts, xoá activationTokenHash. */
+  /** Trong một giao dịch: INACTIVE → PENDING (hoặc JOINED), đặt tên ở dòng và ở accounts, xoá activationTokenHash. */
   activate(
     memberId: string,
     accountId: string,
     name: string,
+    targetStatus?: MemberStatus,
+  ): Promise<MemberRecord>;
+
+  /** Tìm các dòng org_members theo email (không phân biệt org). */
+  findMembersByEmailAcrossOrgs(email: string): Promise<MemberRecord[]>;
+
+  /** Cập nhật token kích hoạt cho dòng org_members. */
+  updateActivationToken(
+    memberId: string,
+    tokenHash: string,
+    expiresAt: Date,
   ): Promise<MemberRecord>;
 }
