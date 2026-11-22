@@ -154,7 +154,13 @@ export class ReportsPrismaRepository implements ReportsRepository {
   ): Promise<{ items: HistoryRecord[]; total: number }> {
     const fetchTake = filter.skip + filter.take;
     const liveWhere = {
-      accountId: filter.accountId,
+      OR: [
+        {
+          session: { kind: 'CLASS' as const },
+          linkedAccountId: filter.accountId,
+        },
+        { session: { kind: 'OPEN' as const }, accountId: filter.accountId },
+      ],
       session: { status: 'ENDED' as const },
     };
 

@@ -12,6 +12,42 @@
 @participantToken = {{join.response.body.$.participantToken}}
 @participantId = {{join.response.body.$.participant.id}}
 
+### Điền sẵn thông tin của chính tài khoản đang đăng nhập (F14)
+GET {{baseUrl}}/live-sessions/{{sessionId}}/join-profile
+Authorization: Bearer {{learnerToken}}
+
+### Khách vào live lớp theo mẫu mặc định (F14; dùng sessionId của phiên CLASS)
+POST {{baseUrl}}/live-sessions/{{sessionId}}/participants
+Content-Type: application/json
+
+{
+  "formAnswers": { "student-code": "00123456", "full-name": "Nguyễn Văn An" }
+}
+
+### Cùng trình duyệt vào lại bằng token đã lưu, giữ nguyên điểm và đáp án
+POST {{baseUrl}}/live-sessions/{{sessionId}}/participants
+Content-Type: application/json
+
+{ "participantToken": "{{participantToken}}" }
+
+### Host cho phép MSSV này vào lại một lần từ thiết bị khác
+POST {{baseUrl}}/live-sessions/{{sessionId}}/participants/{{participantId}}/allow-rejoin
+Authorization: Bearer {{hostToken}}
+
+### Host ghép kết quả sau phiên (thay UUID bằng sinh viên có MSSV trong lớp)
+PATCH {{baseUrl}}/live-sessions/{{sessionId}}/participants/{{participantId}}/link
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{ "accountId": "0a000000-0000-4000-8000-000000000003" }
+
+### Host bỏ qua hoặc bỏ liên kết kết quả sau phiên
+PATCH {{baseUrl}}/live-sessions/{{sessionId}}/participants/{{participantId}}/link
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{ "accountId": null }
+
 ### Danh mục nhân vật cho màn chọn (SCRUM-83, không cần đăng nhập)
 GET {{baseUrl}}/live-avatars
 
@@ -412,4 +448,9 @@ Content-Type: application/json
 
 ### Cho MSSV của người này vào lại từ thiết bị khác
 POST {{baseUrl}}/live-sessions/{{sessionId}}/participants/{{participantId}}/allow-rejoin
+Authorization: Bearer {{hostToken}}
+
+
+### Đối chiếu danh sách lớp: đã gắn, Ngoài danh sách, vắng
+GET {{baseUrl}}/live-sessions/{{sessionId}}/roster
 Authorization: Bearer {{hostToken}}

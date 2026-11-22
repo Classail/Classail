@@ -591,6 +591,8 @@ model LiveParticipant {
   linkedManually    Boolean   @default(false) @map("linked_manually")
   /// RB-58: giảng viên cho MSSV này vào lại từ thiết bị khác; lần vào kế tiếp thay token cũ rồi xoá mốc này.
   rejoinAllowedAt   DateTime? @map("rejoin_allowed_at") @db.Timestamptz(3)
+  linkedStudentId   String?   @map("linked_student_id")
+  matchIgnored      Boolean   @default(false) @map("match_ignored")
   tokenHash         String    @unique @map("token_hash")
   joinedAt          DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
   kickedAt          DateTime? @map("kicked_at") @db.Timestamptz(3)

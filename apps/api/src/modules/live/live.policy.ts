@@ -47,17 +47,15 @@ export class LivePolicy {
   }
 
   /**
-   * Vào live lớp: phải đăng nhập (thiếu thì UNAUTHENTICATED) và đang có trong danh sách lớp
-   * (không thì NOT_IN_CLASS_ROSTER) (RB-22, RB-46, BR-LRN-08). `inRoster` lấy từ repo.isInClassRoster.
+   * Live lớp cho phép khách có PIN vào bằng biểu mẫu (RB-22, RB-46, RB-58).
+   * Đăng nhập và tư cách thành viên chỉ phục vụ ghép kết quả, không phải điều kiện vào phòng.
+   * Giữ tham số tương thích; service kiểm tra biểu mẫu, trạng thái phiên và quyền vào lại.
    */
   assertCanJoinClassLive(
-    user: AuthUser | undefined,
-    inRoster: boolean,
-  ): asserts user is AuthUser {
-    if (!user)
-      throw new AppError('UNAUTHENTICATED', 'Hãy đăng nhập để vào live lớp.');
-    if (!inRoster)
-      throw new AppError('NOT_IN_CLASS_ROSTER', 'Bạn không thuộc lớp này.');
+    _user: AuthUser | undefined,
+    _inRoster: boolean,
+  ): void {
+    // Không chặn khách hoặc người ngoài danh sách lớp.
   }
 
   /**

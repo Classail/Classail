@@ -67,6 +67,11 @@ export interface QuestionStat {
 }
 
 export interface ParticipantResultRow {
+  studentLink?: {
+    accountId: Id | null;
+    studentId: string | null;
+    status: 'MATCHED' | 'UNMATCHED' | 'IGNORED';
+  };
   id: Id;
   /** Live: hạng theo điểm (RB-28). Bài giao: null. */
   rank: number | null;

@@ -280,12 +280,25 @@ export class ReportsService {
       };
     });
     const denominator = scored.length;
-    const participantRows = scored.map(({ participant, result }) =>
-      toParticipantResultRow(
+    const participantRows = scored.map(({ participant, result }) => ({
+      ...toParticipantResultRow(
         { id: participant.id, name: participant.name, status: null },
         result,
       ),
-    );
+      ...(session.kind === 'CLASS'
+        ? {
+            studentLink: {
+              accountId: participant.linkedAccountId ?? null,
+              studentId: participant.linkedStudentId ?? null,
+              status: participant.linkedAccountId
+                ? ('MATCHED' as const)
+                : participant.matchIgnored
+                  ? ('IGNORED' as const)
+                  : ('UNMATCHED' as const),
+            },
+          }
+        : {}),
+    }));
 
     return {
       activityId: session.id,
@@ -439,11 +452,20 @@ export class ReportsService {
       ...(form?.fields ?? []).map(
         (field) => answers.get(participant.id)?.[field.id] ?? '',
       ),
+      ...(session?.kind === 'CLASS'
+        ? [
+            participant.studentLink?.studentId ?? '',
+            participant.studentLink?.status ?? 'UNMATCHED',
+          ]
+        : []),
     ]);
     return toCsv([
       [
         ...REPORT_CSV_HEADER,
         ...(form?.fields ?? []).map((field) => field.label),
+        ...(session?.kind === 'CLASS'
+          ? ['MSSV đã gắn', 'Trạng thái ghép']
+          : []),
       ],
       ...rows,
     ]);

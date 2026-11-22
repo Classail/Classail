@@ -1,5 +1,5 @@
-import { CLASSES, QUIZZES } from '../support/data';
-import { hasDatabase } from '../support/db';
+import { ACCOUNTS, CLASSES, QUIZZES } from '../support/data';
+import { hasDatabase, withDb } from '../support/db';
 import { anon, as, expectStatus, participant } from '../support/http';
 
 const describeDb = hasDatabase() ? describe : describe.skip;
@@ -42,6 +42,16 @@ describeDb('Live lớp: PIN, quyền thành viên và kết nối lại', () => 
     if (!expectStatus(lookup, [200], 'đọc biểu mẫu ba trường qua PIN')) return;
     expect(lookup.data.form).toEqual(form);
 
+    const tooLong = await anon().post(url, {
+      formAnswers: {
+        mssv: '00123456',
+        name: 'Nguyễn Văn Minh Anh',
+        email: 'minh.tran@hcmus.edu.vn',
+      },
+    });
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.data.code).toBe('NAME_INVALID');
+
     for (const [answers, field] of [
       [
         {
@@ -83,7 +93,19 @@ describeDb('Live lớp: PIN, quyền thành viên và kết nối lại', () => 
     );
   });
 
-  it('dùng tên tài khoản, chỉ người đã vào được kết nối lại khi chạy và không vào sau kết thúc', async () => {
+  it('khách ghép MSSV, chặn trùng, host cho vào lại và ghép tay sau phiên', async () => {
+    await withDb(async (db) => {
+      await db.query(
+        `UPDATE org_members SET student_id = CASE account_id WHEN $1::uuid THEN '00123456' WHEN $2::uuid THEN '00123457' END
+        WHERE org_id = (SELECT org_id FROM classes WHERE id = $3::uuid) AND account_id = ANY($4::uuid[])`,
+        [
+          ACCOUNTS.chi,
+          ACCOUNTS.minh,
+          CLASSES.haClass,
+          [ACCOUNTS.chi, ACCOUNTS.minh],
+        ],
+      );
+    });
     const created = await as('ha').post('/live-sessions', {
       quizId: QUIZZES.cppPrivate,
       kind: 'CLASS',
@@ -91,69 +113,198 @@ describeDb('Live lớp: PIN, quyền thành viên và kết nối lại', () => 
       advanceMode: 'TEACHER',
       questionDuration: 120,
     });
-    if (!expectStatus(created, [201], 'tạo live lớp')) return;
+    expect(created.status).toBe(201);
     const url = `/live-sessions/${created.data.id}`;
-    const found = await anon().get(`/live-rooms/${created.data.pin}`);
-    if (!expectStatus(found, [200], 'tìm live lớp bằng PIN từ link')) return;
-    expect(found.data).toMatchObject({
-      kind: 'CLASS',
-      sessionId: created.data.id,
+    const answers = {
+      'student-code': '00123456',
+      'full-name': 'Hoàng Lan Chi',
+    };
+    const results = await Promise.all([
+      anon().post(`${url}/participants`, { formAnswers: answers }),
+      anon().post(`${url}/participants`, { formAnswers: answers }),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    const joined = results.find((result) => result.status === 201);
+    const duplicate = results.find((result) => result.status === 409);
+    if (!joined || !duplicate)
+      throw new Error(
+        'Cần đúng một lượt vào thành công và một lượt trùng MSSV.',
+      );
+    expect(duplicate.data.code).toBe('STUDENT_ALREADY_JOINED');
+    const wrong = await anon().post(`${url}/participants`, {
+      formAnswers: { 'student-code': '99999999', 'full-name': 'Trần Minh' },
     });
-    if (
-      !expectStatus(
-        await anon().post(`${url}/participants`, {}),
-        [401],
-        'khách phải đăng nhập live lớp',
-      )
-    )
-      return;
-    const outsider = await as('dat').post(`${url}/participants`, {});
-    if (!expectStatus(outsider, [403], 'ngoài lớp biết PIN vẫn bị chặn'))
-      return;
-    expect(outsider.data.code).toBe('NOT_IN_CLASS_ROSTER');
-    const joined = await as('chi').post(`${url}/participants`, {});
-    if (!expectStatus(joined, [201], 'Chi vào không gửi tên')) return;
-    expect(joined.data.participant.name).toBe('Hoàng Lan Chi');
-    if (
-      !expectStatus(
-        await as('ha').post(`${url}/start`),
-        [200],
-        'bắt đầu live lớp',
-      )
-    )
-      return;
-    const restored = await as('chi').post(`${url}/participants`, {});
-    if (!expectStatus(restored, [201], 'Chi kết nối lại khi đang chạy')) return;
+    expect(wrong.status).toBe(201);
+    const guests = await Promise.all(
+      Array.from({ length: 28 }, (_, index) =>
+        anon().post(`${url}/participants`, {
+          formAnswers: {
+            'student-code': String(90000000 + index),
+            'full-name': `Sinh viên ${String.fromCharCode(65 + Math.floor(index / 26))}${String.fromCharCode(65 + (index % 26))}`,
+          },
+        }),
+      ),
+    );
+    expect(guests.every((result) => result.status === 201)).toBe(true);
+    let people = await as('ha').get(`${url}/participants`);
+    expect(
+      people.data.find(
+        (person: { id: string }) => person.id === joined.data.participant.id,
+      ).studentLink,
+    ).toMatchObject({
+      accountId: ACCOUNTS.chi,
+      studentId: '00123456',
+      status: 'MATCHED',
+    });
+    expect(
+      people.data.find(
+        (person: { id: string }) => person.id === wrong.data.participant.id,
+      ).studentLink.status,
+    ).toBe('UNMATCHED');
+    expect(joined.data.participant).not.toHaveProperty('studentLink');
+    const profile = await as('chi').get(`${url}/join-profile`);
+    expect(profile.status).toBe(200);
+    expect(profile.data.studentId).toBe('00123456');
+    const roster = await as('ha').get(`${url}/roster`);
+    expect(roster.status).toBe(200);
+    expect(
+      roster.data.linked.some(
+        (person: { linkedStudent: { accountId: string } }) =>
+          person.linkedStudent.accountId === ACCOUNTS.chi,
+      ),
+    ).toBe(true);
+    expect(
+      roster.data.outsideRoster.some(
+        (person: { id: string }) => person.id === wrong.data.participant.id,
+      ),
+    ).toBe(true);
+    expect(
+      roster.data.absent.some(
+        (student: { accountId: string }) => student.accountId === ACCOUNTS.minh,
+      ),
+    ).toBe(true);
+    expect((await as('huy').get(`${url}/roster`)).status).toBe(403);
+
+    expect((await as('ha').post(`${url}/start`)).status).toBe(200);
+    expect(
+      (
+        await participant(joined.data.participantToken).put(
+          `${url}/participants/me/answers/0`,
+          { choice: 0 },
+        )
+      ).status,
+    ).toBe(200);
+    const restored = await anon().post(`${url}/participants`, {
+      participantToken: joined.data.participantToken,
+    });
+    expect(restored.status).toBe(201);
     expect(restored.data.participant.id).toBe(joined.data.participant.id);
-    expect(restored.data.participantToken).not.toBe(
+    expect(restored.data.participantToken).toBe(joined.data.participantToken);
+    expect(
+      (
+        await as('huy').post(
+          `${url}/participants/${joined.data.participant.id}/allow-rejoin`,
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await as('ha').post(
+          `${url}/participants/${joined.data.participant.id}/allow-rejoin`,
+        )
+      ).status,
+    ).toBe(204);
+    const resumed = await anon().post(`${url}/participants`, {
+      formAnswers: answers,
+    });
+    expect(resumed.status).toBe(201);
+    expect(resumed.data.participant.id).toBe(joined.data.participant.id);
+    expect(resumed.data.participantToken).not.toBe(
       joined.data.participantToken,
     );
-    const state = await participant(restored.data.participantToken).get(
+    expect(
+      (
+        await participant(joined.data.participantToken).get(
+          `${url}/participants/me`,
+        )
+      ).status,
+    ).toBe(404);
+    const state = await participant(resumed.data.participantToken).get(
       `${url}/participants/me`,
     );
-    if (!expectStatus(state, [200], 'vé mới đọc đúng người và câu')) return;
-    expect(state.data.participant.id).toBe(joined.data.participant.id);
-    expect(state.data.question.index).toBe(0);
-    const late = await as('minh').post(`${url}/participants`, {});
-    if (
-      !expectStatus(
-        late,
-        [409],
-        'thành viên lớp chưa tham gia bị chặn khi đã chạy',
-      )
-    )
-      return;
-    expect(late.data.code).toBe('LIVE_ALREADY_STARTED');
-    if (
-      !expectStatus(
-        await as('ha').post(`${url}/end`),
-        [200],
-        'kết thúc live lớp',
-      )
-    )
-      return;
-    const closed = await as('chi').post(`${url}/participants`, {});
-    if (!expectStatus(closed, [409], 'không vào lại sau kết thúc')) return;
-    expect(closed.data.code).toBe('LIVE_ENDED');
+    expect(state.status).toBe(200);
+    expect(state.data.myChoice).toBe(0);
+    expect(
+      (await anon().post(`${url}/participants`, { formAnswers: answers }))
+        .status,
+    ).toBe(409);
+    expect(
+      (
+        await as('ha').patch(
+          `${url}/participants/${wrong.data.participant.id}/link`,
+          { accountId: ACCOUNTS.minh },
+        )
+      ).status,
+    ).toBe(409);
+    expect((await as('ha').post(`${url}/end`)).status).toBe(200);
+    expect(
+      (
+        await as('huy').patch(
+          `${url}/participants/${wrong.data.participant.id}/link`,
+          { accountId: ACCOUNTS.minh },
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await as('ha').patch(
+          `${url}/participants/${wrong.data.participant.id}/link`,
+          { accountId: ACCOUNTS.dat },
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await as('ha').patch(
+          `${url}/participants/${wrong.data.participant.id}/link`,
+          { accountId: ACCOUNTS.chi },
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await as('ha').patch(
+          `${url}/participants/${wrong.data.participant.id}/link`,
+          { accountId: ACCOUNTS.minh },
+        )
+      ).status,
+    ).toBe(200);
+    const report = await as('ha').get(`${url}/report`);
+    expect(report.status).toBe(200);
+    expect(report.data.denominator).toBe(30);
+    expect(
+      report.data.participants.find(
+        (person: { id: string }) => person.id === wrong.data.participant.id,
+      ).studentLink,
+    ).toMatchObject({
+      accountId: ACCOUNTS.minh,
+      studentId: '00123457',
+      status: 'MATCHED',
+    });
+    expect(
+      (
+        await as('ha').patch(
+          `${url}/participants/${wrong.data.participant.id}/link`,
+          { accountId: null },
+        )
+      ).status,
+    ).toBe(200);
+    people = await as('ha').get(`${url}/participants`);
+    expect(
+      people.data.find(
+        (person: { id: string }) => person.id === wrong.data.participant.id,
+      ).studentLink.status,
+    ).toBe('IGNORED');
+    expect(people.data).toHaveLength(30);
   });
 });

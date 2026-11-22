@@ -971,18 +971,8 @@ export const useStore = create<State>()(
         if (!live) return { ok: false, reason: 'not_found' };
         if (live.status === 'ended') return { ok: false, reason: 'ended' };
         if (live.status === 'running') return { ok: false, reason: 'started' };
-        if (live.kind === 'class') {
-          const cls = s.classes.find((c) => c.id === live.classId);
-          if (
-            !accountId ||
-            !cls?.members.some((m) => m.accountId === accountId)
-          )
-            return { ok: false, reason: 'not_member' };
-          const prev = live.participants.find((p) => p.accountId === accountId);
-          if (prev)
-            return { ok: true, sessionId: live.id, participantId: prev.id };
-        }
-        if (!accountId && !validName(name))
+        // Có PIN được vào live lớp; tài khoản không dùng để chiếm lại lượt chơi trên thiết bị khác.
+        if ((live.kind === 'class' || !accountId) && !validName(name))
           return { ok: false, reason: 'name' };
         const finalName = uniqueName(
           live.participants.filter((p) => !p.kicked).map((p) => p.name),

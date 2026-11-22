@@ -26,6 +26,136 @@ const withQuizTitle = { quiz: { select: { title: true } } } as const;
 export class LivePrismaRepository implements LiveRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  async listStudents(classId: string) {
+    const rows = await this.prisma.db.classMember.findMany({
+      where: { classId, removedAt: null },
+      include: {
+        classroom: { select: { orgId: true } },
+        account: {
+          select: {
+            id: true,
+            name: true,
+            memberships: { select: { orgId: true, studentId: true } },
+          },
+        },
+      },
+      orderBy: { account: { name: 'asc' } },
+    });
+    return rows.map((row) => ({
+      accountId: row.accountId,
+      name: row.account.name,
+      studentId:
+        row.account.memberships.find(
+          (member) => member.orgId === row.classroom.orgId,
+        )?.studentId ?? null,
+    }));
+  }
+
+  async findStudent(
+    classId: string,
+    filter: { studentId?: string; accountId?: string },
+  ) {
+    const classroom = await this.prisma.db.classroom.findUnique({
+      where: { id: classId },
+      select: { orgId: true },
+    });
+    if (!classroom) return null;
+    const member = await this.prisma.db.orgMember.findFirst({
+      where: {
+        orgId: classroom.orgId,
+        role: 'LEARNER',
+        status: { in: ['INACTIVE', 'JOINED'] },
+        studentId: filter.studentId ?? { not: null },
+        accountId: filter.accountId ?? { not: null },
+        account: { classMemberships: { some: { classId, removedAt: null } } },
+      },
+      select: { accountId: true, studentId: true, name: true, email: true },
+    });
+    return member?.accountId && member.studentId
+      ? { ...member, accountId: member.accountId, studentId: member.studentId }
+      : null;
+  }
+
+  findParticipantByIdentifier(sessionId: string, identifierValue: string) {
+    return this.prisma.db.liveParticipant.findUnique({
+      where: { sessionId_identifierValue: { sessionId, identifierValue } },
+      include: { answers: true },
+    });
+  }
+
+  consumeRejoin(
+    participantId: string,
+    tokenHash: string,
+  ): Promise<ParticipantWithAnswers | null> {
+    return this.prisma.db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ status: string }>>`
+        SELECT status FROM live_sessions WHERE id = (SELECT session_id FROM live_participants WHERE id = ${participantId}::uuid) FOR UPDATE
+      `;
+      if (!rows.length || rows[0].status === 'ENDED')
+        throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
+      const changed = await tx.liveParticipant.updateMany({
+        where: {
+          id: participantId,
+          rejoinAllowedAt: { not: null },
+          kickedAt: null,
+        },
+        data: { rejoinAllowedAt: null, tokenHash },
+      });
+      return changed.count
+        ? tx.liveParticipant.findUnique({
+            where: { id: participantId },
+            include: { answers: true },
+          })
+        : null;
+    });
+  }
+
+  async allowRejoin(
+    sessionId: string,
+    participantId: string,
+    at: Date,
+  ): Promise<boolean> {
+    const result = await this.prisma.db.liveParticipant.updateMany({
+      where: {
+        id: participantId,
+        sessionId,
+        kickedAt: null,
+        session: { kind: 'CLASS', status: { not: 'ENDED' } },
+      },
+      data: { rejoinAllowedAt: at },
+    });
+    return result.count === 1;
+  }
+
+  async matchParticipant(
+    sessionId: string,
+    participantId: string,
+    linkedAccountId: string | null,
+    linkedStudentId: string | null,
+    at: Date,
+  ): Promise<void> {
+    const result = await this.prisma.db.liveParticipant.updateMany({
+      where: {
+        id: participantId,
+        sessionId,
+        kickedAt: null,
+        session: { kind: 'CLASS', status: 'ENDED' },
+      },
+      data: {
+        linkedAccountId,
+        linkedStudentId,
+        matchIgnored: !linkedAccountId,
+        linkedAt: linkedAccountId ? at : null,
+        linkedManually: true,
+      },
+    });
+    if (!result.count)
+      throw new AppError(
+        'LIVE_NOT_ENDED',
+        'Chỉ ghép kết quả sau khi phiên kết thúc.',
+      );
+  }
+
   findQuizForSnapshot(quizId: string): Promise<QuizForSnapshot | null> {
     return this.prisma.db.quiz.findUnique({
       where: { id: quizId },
@@ -227,7 +357,7 @@ export class LivePrismaRepository implements LiveRepository {
         SELECT status FROM live_sessions WHERE id = ${data.sessionId}::uuid FOR UPDATE
       `;
       if (rows[0]?.status !== 'WAITING') throw new Error('LIVE_JOIN_CLOSED');
-      if (data.accountId) {
+      if (data.accountId && !data.identifierValue) {
         const existing = await tx.liveParticipant.findFirst({
           where: {
             sessionId: data.sessionId,
@@ -254,6 +384,9 @@ export class LivePrismaRepository implements LiveRepository {
             ? (data.formAnswers as unknown as Prisma.InputJsonValue)
             : Prisma.JsonNull,
           identifierValue: data.identifierValue,
+          linkedAccountId: data.linkedAccountId,
+          linkedStudentId: data.linkedStudentId,
+          linkedAt: data.linkedAt,
         },
         include: { answers: true },
       });

@@ -75,6 +75,13 @@ export interface UpdateLiveRequest {
 }
 
 export interface ParticipantView {
+  /** Chỉ host nhận thông tin gắn kết quả với danh sách lớp. */
+  studentLink?: {
+    accountId: Id | null;
+    studentId: string | null;
+    status: 'MATCHED' | 'UNMATCHED' | 'IGNORED';
+  };
+  rejoinAllowed?: boolean;
   id: Id;
   name: string;
   avatar: AvatarInput;
@@ -157,11 +164,19 @@ export interface LiveRoomLookup {
 
 /** POST /live-sessions/{id}/participants */
 export interface JoinLiveRequest {
+  /** Token đã lưu trên cùng trình duyệt, dùng để khôi phục đúng người chơi. */
+  participantToken?: string;
   /** 1 đến 16 ký tự (RB-40); live lớp dùng tên tài khoản nếu bỏ trống. */
   name?: string;
   /** Bỏ trống để máy chủ gán ngẫu nhiên (RB-35). */
   avatar?: AvatarInput;
   formAnswers?: LiveFormAnswers;
+}
+
+export interface LiveJoinProfile {
+  name: string;
+  email: string;
+  studentId: string | null;
 }
 
 export interface JoinLiveResponse {

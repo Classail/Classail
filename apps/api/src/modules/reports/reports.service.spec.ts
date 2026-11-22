@@ -115,6 +115,8 @@ function participant(
     linkedAt: null,
     linkedManually: false,
     rejoinAllowedAt: null,
+    linkedStudentId: null,
+    matchIgnored: false,
     joinedAt: overrides.joinedAt ?? NOW,
     kickedAt: overrides.kickedAt ?? null,
     currentIndex: 0,

@@ -158,13 +158,20 @@ export default function ActivityReport() {
       sub={sub}
       actions={
         q.state === 'ready' ? (
-          <Button
-            variant="secondary"
-            icon={FileText}
-            onClick={() => void exportCsv()}
-          >
-            Xuất CSV
-          </Button>
+          <>
+            {live && rows.some((row) => row.studentLink) && (
+              <Button variant="secondary" to={P.host(id)}>
+                Ghép kết quả với danh sách lớp
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              icon={FileText}
+              onClick={() => void exportCsv()}
+            >
+              Xuất CSV
+            </Button>
+          </>
         ) : undefined
       }
     >
@@ -266,7 +273,18 @@ export default function ActivityReport() {
                   const badge = r.status ? ATTEMPT_BADGE[r.status] : undefined;
                   return (
                     <tr key={r.id}>
-                      <td className="md">{r.name}</td>
+                      <td className="md">
+                        {r.name}
+                        {r.studentLink && (
+                          <div className="sm muted">
+                            {r.studentLink.status === 'MATCHED'
+                              ? `MSSV ${r.studentLink.studentId}`
+                              : r.studentLink.status === 'IGNORED'
+                                ? 'Đã bỏ qua'
+                                : 'Ngoài danh sách'}
+                          </div>
+                        )}
+                      </td>
                       <td className={live ? 'num' : undefined}>
                         {badge ? <StatusBadge kind={badge} /> : r.rank}
                       </td>

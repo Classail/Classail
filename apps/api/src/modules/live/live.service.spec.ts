@@ -295,6 +295,7 @@ const twoQuestions = (): LiveSessionWithQuiz['questions'] =>
 async function setup() {
   const repo: jest.Mocked<Pick<LiveRepository, 'findSessionById'>> = {
     findSessionById: jest.fn(),
+    ...{ listStudents: jest.fn().mockResolvedValue([]) },
   };
   const events = { emit: jest.fn() };
   const moduleRef = await Test.createTestingModule({
@@ -310,6 +311,259 @@ async function setup() {
 }
 
 describe('LiveService', () => {
+  describe('F14: gắn MSSV và vào lại', () => {
+    it.each([undefined, HA])(
+      'policy không yêu cầu đăng nhập hoặc thuộc danh sách lớp',
+      (user) => {
+        expect(() =>
+          new LivePolicy().assertCanJoinClassLive(user, false),
+        ).not.toThrow();
+      },
+    );
+    const form = {
+      fields: [
+        {
+          id: 'mssv',
+          type: 'NUMBER',
+          label: 'MSSV',
+          required: true,
+          identifier: true,
+        },
+        {
+          id: 'name',
+          type: 'TEXT',
+          label: 'Họ tên',
+          required: true,
+          displayName: true,
+        },
+      ],
+    };
+    const dto = { formAnswers: { mssv: '00123456', name: 'Nguyễn Văn An' } };
+    it.each(['Tên quá dài hơn 16 ký tự'])(
+      'live lớp từ chối tên %p (RB-40)',
+      async (name) => {
+        const { service, methods } = await setupClass();
+        await expect(
+          service.join(undefined, session().id, {
+            formAnswers: { mssv: '00123456', name },
+          }),
+        ).rejects.toMatchObject({ code: 'NAME_INVALID' });
+        expect(methods.addParticipant).not.toHaveBeenCalled();
+      },
+    );
+    it.each(['A', 'ABCDEFGHIJKLMNOP'])(
+      'live lớp nhận tên ở biên độ dài: %p',
+      async (name) => {
+        const { service, methods } = await setupClass();
+        await service.join(undefined, session().id, {
+          formAnswers: { mssv: '00123456', name: ` ${name} ` },
+        });
+        expect(methods.addParticipant).toHaveBeenCalledWith(
+          expect.objectContaining({ name }),
+        );
+      },
+    );
+    async function setupClass(
+      status: 'WAITING' | 'RUNNING' | 'ENDED' = 'WAITING',
+    ) {
+      const context = await setup();
+      context.repo.findSessionById.mockResolvedValue(
+        session({ kind: 'CLASS', classId: HA.id, status, joinForm: form }),
+      );
+      const methods = {
+        findParticipantByIdentifier: jest.fn().mockResolvedValue(null),
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(null),
+        listStudents: jest.fn().mockResolvedValue([]),
+        findStudent: jest.fn().mockResolvedValue({
+          accountId: OTHER.id,
+          studentId: '00123456',
+          name: 'Nguyễn Văn An',
+          email: 'an@hcmus.edu.vn',
+        }),
+        findParticipant: jest.fn().mockResolvedValue(participantRow()),
+        addParticipant: jest
+          .fn()
+          .mockImplementation(async (data) => participantRow(data)),
+        listNames: jest.fn().mockResolvedValue([]),
+        consumeRejoin: jest.fn().mockResolvedValue(null),
+        allowRejoin: jest.fn().mockResolvedValue(true),
+        matchParticipant: jest.fn().mockResolvedValue(undefined),
+      };
+      Object.assign(context.repo, methods);
+      return { ...context, methods };
+    }
+    it('khách được gắn theo MSSV đúng trong lớp, giữ số 0 đầu', async () => {
+      const { service, methods } = await setupClass();
+      await service.join(undefined, session().id, dto);
+      expect(methods.findStudent).toHaveBeenCalledWith(HA.id, {
+        studentId: '00123456',
+      });
+      expect(methods.addParticipant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: null,
+          linkedAccountId: OTHER.id,
+          linkedStudentId: '00123456',
+        }),
+      );
+    });
+    it('tài khoản đăng nhập không thay thế MSSV đã nhập', async () => {
+      const { service, methods } = await setupClass();
+      await service.join(HA, session().id, dto);
+      expect(methods.addParticipant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: HA.id,
+          linkedAccountId: OTHER.id,
+        }),
+      );
+    });
+    it('chặn thiết bị khác khi MSSV đã có và host chưa cho phép', async () => {
+      const { service, methods } = await setupClass();
+      methods.findParticipantByIdentifier.mockResolvedValue(participantRow());
+      await expect(
+        service.join(undefined, session().id, dto),
+      ).rejects.toMatchObject({ code: 'STUDENT_ALREADY_JOINED' });
+      expect(methods.addParticipant).not.toHaveBeenCalled();
+    });
+    it('host cho vào lại thì giữ nguyên người chơi và tiến độ khi đang chạy', async () => {
+      const { service, methods } = await setupClass('RUNNING');
+      const original = participantRow({ currentIndex: 3 });
+      methods.findParticipantByIdentifier.mockResolvedValue(original);
+      methods.consumeRejoin.mockResolvedValue(original);
+      const result = await service.join(undefined, session().id, dto);
+      expect(result.participant.id).toBe(original.id);
+      expect(result.participant.currentIndex).toBe(3);
+      expect(methods.consumeRejoin).toHaveBeenCalledWith(
+        original.id,
+        hashToken(result.participantToken),
+      );
+      expect(methods.addParticipant).not.toHaveBeenCalled();
+    });
+    it('không cho token phòng khác dùng để nối lại', async () => {
+      const { service, methods } = await setupClass();
+      methods.findParticipantByTokenHash.mockResolvedValue(
+        participantRow({ sessionId: OTHER.id }),
+      );
+      await expect(
+        service.join(undefined, session().id, {
+          participantToken: 'other-room',
+        }),
+      ).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
+    });
+    it('không cấp quyền vào lại cho người đã bị loại', async () => {
+      const { service, methods } = await setupClass();
+      methods.findParticipantByIdentifier.mockResolvedValue(
+        participantRow({ kickedAt: NOW }),
+      );
+      await expect(
+        service.join(undefined, session().id, dto),
+      ).rejects.toMatchObject({ code: 'PARTICIPANT_KICKED' });
+      expect(methods.consumeRejoin).not.toHaveBeenCalled();
+    });
+    it('xử lý trùng MSSV do hai thiết bị ghi đồng thời', async () => {
+      const { service, methods } = await setupClass();
+      methods.addParticipant.mockRejectedValue({
+        code: 'P2002',
+        meta: { target: ['session_id', 'identifier_value'] },
+      });
+      await expect(
+        service.join(undefined, session().id, dto),
+      ).rejects.toMatchObject({ code: 'STUDENT_ALREADY_JOINED' });
+      expect(methods.addParticipant).toHaveBeenCalledTimes(1);
+    });
+    it('chỉ host được cấp quyền vào lại hoặc ghép kết quả', async () => {
+      const { service, methods } = await setupClass('ENDED');
+      await expect(
+        service.allowRejoin(OTHER, session().id, participantRow().id),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      await expect(
+        service.matchParticipant(
+          OTHER,
+          session().id,
+          participantRow().id,
+          HA.id,
+        ),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(methods.matchParticipant).not.toHaveBeenCalled();
+    });
+    it('host cấp quyền vào lại trước khi kết thúc', async () => {
+      const { service, methods } = await setupClass('RUNNING');
+      await service.allowRejoin(HA, session().id, participantRow().id);
+      expect(methods.allowRejoin).toHaveBeenCalledWith(
+        session().id,
+        participantRow().id,
+        NOW,
+      );
+    });
+    it('ghép tay sau phiên vào đúng sinh viên trong lớp', async () => {
+      const { service, methods } = await setupClass('ENDED');
+      await service.matchParticipant(
+        HA,
+        session().id,
+        participantRow().id,
+        OTHER.id,
+      );
+      expect(methods.matchParticipant).toHaveBeenCalledWith(
+        session().id,
+        participantRow().id,
+        OTHER.id,
+        '00123456',
+        NOW,
+      );
+    });
+    it('bỏ qua người ngoài danh sách không gắn điểm cho ai', async () => {
+      const { service, methods } = await setupClass('ENDED');
+      await service.matchParticipant(
+        HA,
+        session().id,
+        participantRow().id,
+        null,
+      );
+      expect(methods.matchParticipant).toHaveBeenCalledWith(
+        session().id,
+        participantRow().id,
+        null,
+        null,
+        NOW,
+      );
+    });
+    it('không ghép sang sinh viên lớp khác hoặc sinh viên chưa có MSSV', async () => {
+      const { service, methods } = await setupClass('ENDED');
+      methods.findStudent.mockResolvedValue(null);
+      await expect(
+        service.matchParticipant(
+          HA,
+          session().id,
+          participantRow().id,
+          OTHER.id,
+        ),
+      ).rejects.toMatchObject({ code: 'NOT_IN_CLASS_ROSTER' });
+      expect(methods.matchParticipant).not.toHaveBeenCalled();
+    });
+    it('không ghi đè kết quả đã gắn của sinh viên khác', async () => {
+      const { service, methods } = await setupClass('ENDED');
+      methods.matchParticipant.mockRejectedValue({ code: 'P2002' });
+      await expect(
+        service.matchParticipant(
+          HA,
+          session().id,
+          participantRow().id,
+          OTHER.id,
+        ),
+      ).rejects.toMatchObject({ code: 'STUDENT_ALREADY_LINKED' });
+    });
+    it('chưa kết thúc thì chưa được ghép tay', async () => {
+      const { service, methods } = await setupClass();
+      await expect(
+        service.matchParticipant(
+          HA,
+          session().id,
+          participantRow().id,
+          OTHER.id,
+        ),
+      ).rejects.toMatchObject({ code: 'LIVE_NOT_ENDED' });
+      expect(methods.matchParticipant).not.toHaveBeenCalled();
+    });
+  });
   describe('quyền điều khiển phiên', () => {
     it.each(['start', 'nextQuestion', 'end'] as const)(
       '%s từ chối tài khoản khác trước khi ghi dữ liệu (RB-19)',
@@ -1164,6 +1418,9 @@ describe('LiveService', () => {
       Object.assign(repo, {
         isInClassRoster: jest.fn().mockResolvedValue(true),
         findParticipantByAccount: jest.fn().mockResolvedValue(null),
+        findParticipantByIdentifier: jest.fn().mockResolvedValue(null),
+        listStudents: jest.fn().mockResolvedValue([]),
+        findStudent: jest.fn().mockResolvedValue(null),
         listNames: jest.fn().mockResolvedValue([]),
         addParticipant,
       });
@@ -1184,25 +1441,24 @@ describe('LiveService', () => {
         }),
       );
     });
-    it('không cấp token kết nối lại nếu tài khoản đã bị loại khỏi danh sách lớp', async () => {
+    it('cùng thiết bị nối lại bằng token ngay cả khi phiên đang chạy', async () => {
       const { service, repo } = await setup();
       repo.findSessionById.mockResolvedValue(
         session({ kind: 'CLASS', classId: HA.id, status: 'RUNNING' }),
       );
-      const findParticipantByAccount = jest
-          .fn()
-          .mockResolvedValue(participantRow({ accountId: HA.id })),
-        replaceToken = jest.fn();
-      Object.assign(repo, {
-        isInClassRoster: jest.fn().mockResolvedValue(false),
-        findParticipantByAccount,
-        replaceToken,
+      const person = participantRow({ currentIndex: 2 });
+      const findParticipantByTokenHash = jest.fn().mockResolvedValue(person);
+      const addParticipant = jest.fn();
+      Object.assign(repo, { findParticipantByTokenHash, addParticipant });
+      const result = await service.join(undefined, session().id, {
+        participantToken: 'saved-token',
       });
-      await expect(service.join(HA, session().id, {})).rejects.toMatchObject({
-        code: 'NOT_IN_CLASS_ROSTER',
-      });
-      expect(findParticipantByAccount).not.toHaveBeenCalled();
-      expect(replaceToken).not.toHaveBeenCalled();
+      expect(result.participant.id).toBe(person.id);
+      expect(result.participantToken).toBe('saved-token');
+      expect(findParticipantByTokenHash).toHaveBeenCalledWith(
+        hashToken('saved-token'),
+      );
+      expect(addParticipant).not.toHaveBeenCalled();
     });
     it('live lớp mới không nhận người mới sau khi bắt đầu', async () => {
       const { service, repo } = await setup();
@@ -1213,6 +1469,9 @@ describe('LiveService', () => {
       Object.assign(repo, {
         isInClassRoster: jest.fn().mockResolvedValue(true),
         findParticipantByAccount: jest.fn().mockResolvedValue(null),
+        findParticipantByIdentifier: jest.fn().mockResolvedValue(null),
+        listStudents: jest.fn().mockResolvedValue([]),
+        findStudent: jest.fn().mockResolvedValue(null),
         addParticipant,
       });
       await expect(service.join(HA, session().id, {})).rejects.toMatchObject({
@@ -1346,28 +1605,50 @@ describe('LiveService', () => {
         reason: 'participant.joined',
       });
     });
-    it('live lớp chặn khách và người ngoài danh sách (RB-22, RB-46)', async () => {
+    it('khách ngoài danh sách vẫn vào được và không bị gắn sang tài khoản khác', async () => {
       const { service, repo } = await setup();
       repo.findSessionById.mockResolvedValue(
         session({
           kind: 'CLASS',
-          classId: '66666666-6666-4666-8666-666666666666',
+          classId: HA.id,
+          joinForm: {
+            fields: [
+              {
+                id: 'mssv',
+                type: 'NUMBER',
+                label: 'MSSV',
+                required: true,
+                identifier: true,
+              },
+              {
+                id: 'name',
+                type: 'TEXT',
+                label: 'Họ tên',
+                required: true,
+                displayName: true,
+              },
+            ],
+          },
         }),
       );
-      const isInClassRoster = jest.fn().mockResolvedValue(false);
-      Object.assign(repo, { isInClassRoster });
-      const dto = {
-        avatar: { skin: 'cat', color: 'orange', accessory: 'none' },
-      };
-      await expect(
-        service.join(undefined, session().id, dto),
-      ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
-      await expect(service.join(HA, session().id, dto)).rejects.toMatchObject({
-        code: 'NOT_IN_CLASS_ROSTER',
+      const addParticipant = jest
+        .fn()
+        .mockImplementation(async (data) => participantRow(data));
+      Object.assign(repo, {
+        findParticipantByIdentifier: jest.fn().mockResolvedValue(null),
+        listStudents: jest.fn().mockResolvedValue([]),
+        findStudent: jest.fn().mockResolvedValue(null),
+        listNames: jest.fn().mockResolvedValue([]),
+        addParticipant,
       });
-      expect(isInClassRoster).toHaveBeenCalledWith(
-        '66666666-6666-4666-8666-666666666666',
-        HA.id,
+      await service.join(undefined, session().id, {
+        formAnswers: { mssv: '00123456', name: 'Nguyễn Văn An' },
+      });
+      expect(addParticipant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: null,
+          linkedAccountId: undefined,
+        }),
       );
     });
     it('live lớp dùng tên tài khoản khi vào phòng (BR-LRN-08)', async () => {
@@ -1381,6 +1662,9 @@ describe('LiveService', () => {
       Object.assign(repo, {
         isInClassRoster: jest.fn().mockResolvedValue(true),
         findParticipantByAccount: jest.fn().mockResolvedValue(null),
+        findParticipantByIdentifier: jest.fn().mockResolvedValue(null),
+        listStudents: jest.fn().mockResolvedValue([]),
+        findStudent: jest.fn().mockResolvedValue(null),
         listNames: jest.fn().mockResolvedValue([]),
         addParticipant,
       });
@@ -1390,41 +1674,14 @@ describe('LiveService', () => {
         expect.objectContaining({ name: HA.name, accountId: HA.id }),
       );
     });
-    it('live lớp cấp token mới cho cùng người khi phiên đang chạy (RB-07, RB-09)', async () => {
+    it('không dùng tài khoản đăng nhập để tự chiếm lại phiên trên thiết bị khác', async () => {
       const { service, repo } = await setup();
-      const live = session({
-        kind: 'CLASS',
-        classId: '66666666-6666-4666-8666-666666666666',
-        status: 'RUNNING',
+      repo.findSessionById.mockResolvedValue(
+        session({ kind: 'CLASS', classId: HA.id, status: 'RUNNING' }),
+      );
+      await expect(service.join(HA, session().id, {})).rejects.toMatchObject({
+        code: 'LIVE_ALREADY_STARTED',
       });
-      repo.findSessionById.mockResolvedValue(live);
-      const person = {
-        id: '55555555-5555-4555-8555-555555555555',
-        sessionId: live.id,
-        accountId: HA.id,
-        name: HA.name,
-        avatar: { skin: 'cat', color: 'orange', accessory: 'none' },
-        tokenHash: 'old-hash',
-        joinedAt: NOW,
-        kickedAt: null,
-        currentIndex: 0,
-        questionStartedAt: NOW,
-        finishedAt: null,
-        answers: [],
-      };
-      const replaceToken = jest.fn().mockResolvedValue(undefined);
-      const addParticipant = jest.fn();
-      Object.assign(repo, {
-        isInClassRoster: jest.fn().mockResolvedValue(true),
-        findParticipantByAccount: jest.fn().mockResolvedValue(person),
-        replaceToken,
-        addParticipant,
-      });
-      const result = await service.join(HA, live.id, { avatar: person.avatar });
-      expect(result.participant.id).toBe(person.id);
-      expect(result.participantToken).toEqual(expect.any(String));
-      expect(replaceToken).toHaveBeenCalledWith(person.id, expect.any(String));
-      expect(addParticipant).not.toHaveBeenCalled();
     });
   });
 
@@ -1554,6 +1811,8 @@ describe('LiveService', () => {
       linkedAt: null,
       linkedManually: false,
       rejoinAllowedAt: null,
+      linkedStudentId: null,
+      matchIgnored: false,
       joinedAt: NOW,
       kickedAt,
       currentIndex: 0,
@@ -2075,6 +2334,8 @@ describe('LiveService', () => {
       linkedAt: null,
       linkedManually: false,
       rejoinAllowedAt: null,
+      linkedStudentId: null,
+      matchIgnored: false,
       joinedAt: NOW,
       kickedAt: null,
       currentIndex: 0,
