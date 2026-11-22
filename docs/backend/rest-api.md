@@ -360,7 +360,7 @@ Bài kiểm tra tự luận trên giấy (BRD v0.9 BR-17, BR-TEA-15, RB-75 đế
 | POST        | `/essay-exams/{examId}/approve-confident` | Chủ bài   | Duyệt hàng loạt bài mà mọi câu trên ngưỡng tin cậy                                           | F30; RB-79        |
 | POST        | `/essay-exams/{examId}/publish`           | Chủ bài   | Công bố vào bảng điểm lớp (thang 10); còn bài chưa duyệt thì `409 ESSAY_SCRIPTS_NEED_REVIEW` | F30; RB-82        |
 | GET         | `/essay-exams/{examId}/pages`             | Chủ bài   | Trang ảnh đã nhận (lọc `status`, ví dụ `NEEDS_REVIEW`), URL ảnh 10 phút                      | F30; RB-77        |
-| PATCH       | `/essay-pages/{pageId}`                   | Chủ bài   | Gán trang chờ cho MSSV và số trang, hoặc `reject: true` để bỏ trang                          | F30; RB-77        |
+| PATCH       | `/essay-pages/{pageId}`                   | Chủ bài   | Gán trang chờ (hoặc trang gom nhầm) cho MSSV và số trang, hoặc `reject: true` để bỏ trang    | F30; RB-77        |
 | GET         | `/essay-exams/{examId}/my-result`         | Đăng nhập | Điểm từng câu, từng tiêu chí và nhận xét đã duyệt của tôi sau khi công bố                    | F30; RB-78        |
 
 Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/practice/[quizId]`) là mã mới cho hai màn thêm ngày 06/11/2026; cần bổ sung vào bản đồ màn hình ở `docs/design/02`.

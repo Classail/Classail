@@ -27,6 +27,8 @@ const ISSUE: Record<string, string> = {
   WRONG_EXAM: 'Trang của bài khác',
   STUDENT_ID_UNREADABLE: 'Không đọc được MSSV',
   LOW_CONFIDENCE: 'Ô MSSV tô mờ',
+  NOT_IN_ROSTER: 'MSSV không có trong danh sách lớp',
+  SCRIPT_APPROVED: 'Bài làm của MSSV này đã duyệt',
 };
 
 /** Trang chờ xử lý (F30, RB-77): gán MSSV và số trang để gom vào bài làm, hoặc bỏ trang chụp nhầm. */

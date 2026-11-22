@@ -5,6 +5,7 @@ import {
   essayLayout,
   essaySheetGeometry,
   essaySheetQrPayload,
+  incompleteScoreRows,
   parseEssaySheetQr,
 } from './essay-exams';
 import { paperSheetGeometry } from './paper-exams';
@@ -71,5 +72,18 @@ describe('phiếu tự luận', () => {
       parseEssaySheetQr(essaySheetQrPayload(EXAM, 1))?.studentId,
     ).toBeNull();
     expect(parseEssaySheetQr(`aquora:paper:1:${EXAM}`)).toBeNull();
+  });
+});
+
+describe('incompleteScoreRows (SCRUM-181)', () => {
+  it('chỉ báo câu đã sửa mà còn ô trống', () => {
+    expect(
+      incompleteScoreRows([
+        { dirty: true, scores: ['1', ''] },
+        { dirty: false, scores: ['', ''] },
+        { dirty: true, scores: ['1', '0.5'] },
+        { dirty: true, scores: [' ', '1'] },
+      ]),
+    ).toEqual([0, 3]);
   });
 });

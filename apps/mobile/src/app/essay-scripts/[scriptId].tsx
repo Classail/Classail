@@ -1,5 +1,6 @@
 import {
   ESSAY_LIMITS,
+  incompleteScoreRows,
   type EssayExamDetail,
   type EssayScriptDetail,
 } from '@aquora/contracts';
@@ -94,8 +95,16 @@ export default function EssayScriptScreen() {
     );
 
   const submit = async (approve: boolean) => {
+    const blank = incompleteScoreRows(drafts);
+    if (blank.length) {
+      Alert.alert(
+        'Còn ô điểm trống',
+        `Nhập đủ điểm các tiêu chí của câu ${blank.map((i) => e.questions[i].index + 1).join(', ')}.`,
+      );
+      return;
+    }
     const answers = drafts.flatMap((d, i) =>
-      d.dirty && d.scores.every((v) => v.trim() !== '')
+      d.dirty
         ? [
             {
               questionIndex: e.questions[i].index,

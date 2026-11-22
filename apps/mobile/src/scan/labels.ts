@@ -65,6 +65,6 @@ export function essayPageSummary(page: EssayPageReceipt): string {
   if (page.status === 'MATCHED')
     return `Đã nhận: ${page.studentId ?? 'chưa rõ MSSV'}${page.page ? ` · trang ${page.page}` : ''}`;
   return page.studentId
-    ? `Trang của ${page.studentId} chờ xử lý: không đọc được số trang`
+    ? `Trang của ${page.studentId} chờ xử lý (MSSV ngoài lớp, ô MSSV mờ, thiếu số trang hoặc bài đã duyệt). Xem ở danh sách trang chờ.`
     : 'Trang chờ xử lý: không đọc được mã QR hay MSSV. Gán MSSV ở danh sách trang chờ.';
 }

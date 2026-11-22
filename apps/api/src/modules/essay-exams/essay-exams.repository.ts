@@ -176,6 +176,7 @@ export interface EssayExamsRepository {
   ): Promise<string | null>;
   /** Số trang khác nhau đã khớp (MATCHED) của bài làm. */
   countMatchedPages(scriptId: string): Promise<number>;
+  /** Đổi trạng thái; trạng thái khác APPROVED thì xoá grade10, người và lúc duyệt cùng lệnh (RB-82). */
   setScriptStatus(scriptId: string, status: EssayScriptStatus): Promise<void>;
   findScriptForGrading(scriptId: string): Promise<ScriptForGrading | null>;
   saveSuggestion(answerId: string, data: EssaySuggestionData): Promise<void>;
@@ -226,4 +227,26 @@ export interface EssayExamsRepository {
   listImagePaths(examId: string): Promise<string[]>;
   /** Bỏ đường dẫn ảnh vùng trả lời và ghi mốc đã xoá ảnh. */
   markImagesPurged(examId: string, at: Date): Promise<void>;
+
+  // ---------- Sửa lỗi gom trang, rubric (SCRUM-181) ----------
+
+  /**
+   * Gỡ ảnh vùng trả lời và gợi ý AI của các câu khỏi một bài làm (trang bị chuyển hay bỏ); giữ điểm chốt nếu có. Trả
+   * đường dẫn ảnh đã gỡ để xoá.
+   */
+  clearAnswerRegions(
+    scriptId: string,
+    questionIndexes: number[],
+  ): Promise<string[]>;
+  /** Xoá bài làm không còn trang nào gắn và không có điểm chốt nào. Trả true khi đã xoá. */
+  deleteScriptIfEmpty(scriptId: string): Promise<boolean>;
+  /**
+   * Rubric của các câu đổi số hay điểm tiêu chí (RB-75): xoá điểm chốt, nhận xét chốt, người và lúc chấm của các câu
+   * đó ở mọi bài làm của bài; bài làm đã duyệt có câu bị xoá thì về NEEDS_REVIEW và bỏ thông tin duyệt. Trả id bài
+   * làm bị ảnh hưởng.
+   */
+  resetFinalScores(
+    examId: string,
+    questionIndexes: number[],
+  ): Promise<string[]>;
 }
