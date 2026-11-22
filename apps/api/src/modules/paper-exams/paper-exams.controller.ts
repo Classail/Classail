@@ -34,6 +34,7 @@ import {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { RateLimit } from '../../common/http/rate-limit';
 import {
   CreatePaperExamDto,
   PaperExamQueryDto,
@@ -217,6 +218,7 @@ export class PaperExamsController {
     return this.exams.publish(user, examId);
   }
 
+  @RateLimit('uploadPaperSheet')
   @Post('paper-exams/:examId/sheets')
   @UseInterceptors(imageUpload)
   @ApiConsumes('multipart/form-data')
@@ -246,6 +248,7 @@ export class PaperExamsController {
     return this.sheets.upload(user, examId, image, dto);
   }
 
+  @RateLimit('uploadPaperSheet')
   @Post('paper-exams/:examId/sheet-files')
   @UseInterceptors(pdfUpload)
   @ApiConsumes('multipart/form-data')

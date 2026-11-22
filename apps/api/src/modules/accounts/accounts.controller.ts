@@ -18,6 +18,7 @@ import type {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { RateLimit } from '../../common/http/rate-limit';
 import {
   AcceptTermsDto,
   DeleteAccountDto,
@@ -108,6 +109,7 @@ export class AccountsController {
     return this.accounts.deleteMe(user, dto);
   }
 
+  @RateLimit('exportData')
   @Get('export')
   @ApiOperation({ summary: 'Tải dữ liệu của tôi (C-07, RB-66, F36)' })
   exportMyData(@CurrentUser() user: AuthUser): Promise<AccountExport> {

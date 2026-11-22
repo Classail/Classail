@@ -29,6 +29,7 @@ import type {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { Public } from '../../common/auth/public.decorator';
+import { RateLimit } from '../../common/http/rate-limit';
 import {
   ClassCodeParamsDto,
   ClassQueryDto,
@@ -146,6 +147,7 @@ export class ClassesController {
     return this.classes.getImportTemplate();
   }
 
+  @RateLimit('importFile')
   @Post('classes/:classId/members/import/preview')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -159,6 +161,7 @@ export class ClassesController {
     return this.classes.previewImportStudents(user, classId, dto);
   }
 
+  @RateLimit('importFile')
   @Post('classes/:classId/members/import')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -172,6 +175,7 @@ export class ClassesController {
     return this.classes.importStudents(user, classId, dto);
   }
 
+  @RateLimit('resendEmail')
   @Post('classes/:classId/members/:accountId/resend-activation')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -185,6 +189,7 @@ export class ClassesController {
     return this.classes.resendActivation(user, classId, accountId);
   }
 
+  @RateLimit('resendEmail')
   @Post('classes/:classId/members/resend-all-activations')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

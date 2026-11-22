@@ -1,0 +1,51 @@
+# Kiểm tra /health định kỳ (F37, NFR-11; docs/operations/runbook.md mục "Giám sát").
+# Mỗi 5 phút gọi /api/v1/health của từng địa chỉ trong vars.HEALTH_CHECK_URLS (biến cấp repo: Settings → Secrets and
+# variables → Actions → Variables; nhiều địa chỉ cách nhau bằng dấu cách, ví dụ https://aquora-api-staging.onrender.com).
+# Một địa chỉ hỏng liên tục khoảng 5 phút (5 lần thử, cách nhau 60 giây) thì job đỏ và GitHub gửi email báo lỗi
+# workflow cho người sửa lịch cron gần nhất (người trực đặt nhận thông báo Actions trong Settings → Notifications).
+# Chưa đặt biến thì bỏ qua, không đỏ. Lịch cron của GitHub có thể trễ vài phút khi hệ thống đông.
+name: health-check
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: health-check
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      URLS: ${{ vars.HEALTH_CHECK_URLS }}
+    steps:
+      - name: Gọi /health
+        run: |
+          if [ -z "$URLS" ]; then
+            echo "::notice::Chưa đặt HEALTH_CHECK_URLS, bỏ qua. Xem docs/operations/runbook.md mục Giám sát."
+            exit 0
+          fi
+          failed=0
+          for base in $URLS; do
+            ok=0
+            for i in 1 2 3 4 5; do
+              body=$(curl -fsS -m 30 "${base%/}/api/v1/health" || true)
+              if echo "$body" | grep -q '"status":"ok"' && echo "$body" | grep -q '"database":"up"'; then
+                echo "$base: ổn ($body)"
+                ok=1
+                break
+              fi
+              echo "$base lần $i: chưa ổn (${body:-không phản hồi})"
+              [ "$i" -lt 5 ] && sleep 60
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::$base không trả health ổn trong khoảng 5 phút. Xử lý theo docs/operations/runbook.md mục Sự cố."
+              failed=1
+            fi
+          done
+          exit "$failed"

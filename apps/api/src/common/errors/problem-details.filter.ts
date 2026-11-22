@@ -10,6 +10,7 @@ import {
 import type { ErrorCode, ProblemDetails } from '@aquora/contracts';
 import type { Response } from 'express';
 import { AppError } from './app-error';
+import { reportError } from './error-tracking';
 
 const TITLES: Partial<Record<number, string>> = {
   400: 'Dữ liệu chưa hợp lệ',
@@ -66,6 +67,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
+      if (status >= 500) reportError(exception);
       const res = exception.getResponse();
       const message =
         typeof res === 'string'
@@ -81,6 +83,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     }
 
     this.logger.error(exception);
+    reportError(exception);
     return this.problem(
       HttpStatus.INTERNAL_SERVER_ERROR,
       'INTERNAL_ERROR',

@@ -1,12 +1,14 @@
 import { type INestApplication, Logger, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { ServerOptions } from 'socket.io';
 import { AppModule } from './app.module';
 import type { Env } from './config/env.validation';
 import { createValidationPipe } from './common/http/validation-pipe';
+import { initErrorTracking } from './common/errors/error-tracking';
 
 /** Socket.IO (live.gateway.ts, ADR-0003) dùng cùng danh sách origin với REST. */
 class CorsIoAdapter extends IoAdapter {
@@ -26,7 +28,8 @@ class CorsIoAdapter extends IoAdapter {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  initErrorTracking();
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService<Env, true>);
   const origins = config
     .get('WEB_ORIGIN', { infer: true })
@@ -36,7 +39,11 @@ async function bootstrap() {
   // Mọi route nằm dưới /api/v1 (docs/backend/rest-api.md).
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
-  app.enableCors({ origin: origins });
+  // Sau proxy của Render: lấy IP thật của người gọi từ X-Forwarded-For để giới hạn tần suất theo IP (F37).
+  const trustProxy = config.get('TRUST_PROXY', { infer: true });
+  if (trustProxy) app.set('trust proxy', trustProxy);
+  // Retry-After của lỗi 429 phải đọc được từ web (khác origin).
+  app.enableCors({ origin: origins, exposedHeaders: ['Retry-After'] });
   app.useWebSocketAdapter(new CorsIoAdapter(app, origins));
   app.useGlobalPipes(createValidationPipe());
 

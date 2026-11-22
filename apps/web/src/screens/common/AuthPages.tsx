@@ -18,6 +18,7 @@ import { useMe, useSession } from '@/lib/session';
 import { P } from '../../routes';
 import { Frame, StatusIcon, safeReturnTo } from './Frame';
 import { ACCOUNT_LIMITS } from '@aquora/contracts';
+import { CAPTCHA_PENDING, useCaptcha } from './Turnstile';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMAIL_FORMAT = 'Email chưa đúng định dạng, ví dụ ban@hcmus.edu.vn.';
@@ -59,6 +60,7 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [emailError, setEmailError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const captcha = useCaptcha();
 
   /** Sau khi có phiên: tải hồ sơ từ /me rồi về trang đang mở dở. */
   const finish = async () => {
@@ -93,11 +95,16 @@ export function LoginPage() {
       );
       return;
     }
+    if (!captcha.ready) {
+      setError(CAPTCHA_PENDING);
+      return;
+    }
     setSubmitting(true);
     try {
-      await signInWithPassword(cleanEmail, password);
+      await signInWithPassword(cleanEmail, password, captcha.token);
       await finish();
     } catch (err) {
+      captcha.reset();
       setError(
         authError(
           err,
@@ -168,6 +175,7 @@ export function LoginPage() {
             Quên mật khẩu?
           </Link>
         </div>
+        {captcha.widget}
         <Button type="submit" full disabled={submitting}>
           {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
         </Button>
@@ -207,6 +215,7 @@ export function RegisterPage() {
   const [f, setF] = useState({ email: '', password: '', name: '' });
   const [err, setErr] = useState({ email: '', password: '', name: '' });
   const [submitting, setSubmitting] = useState(false);
+  const captcha = useCaptcha();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -223,11 +232,16 @@ export function RegisterPage() {
       toast(NOT_CONFIGURED, 'danger');
       return;
     }
+    if (!captcha.ready) {
+      toast(CAPTCHA_PENDING, 'danger');
+      return;
+    }
     setSubmitting(true);
     try {
-      await signUpWithPassword(f.name, email, f.password);
+      await signUpWithPassword(f.name, email, f.password, captcha.token);
       nav(P.verifyEmail(email));
     } catch (e) {
+      captcha.reset();
       const msg = authError(e, 'Chưa tạo được tài khoản. Thử lại sau.');
       if (msg.startsWith('Email này')) setErr({ ...next, email: msg });
       else toast(msg, 'danger');
@@ -278,6 +292,7 @@ export function RegisterPage() {
           error={err.name}
           onChange={(e) => setF({ ...f, name: e.target.value })}
         />
+        {captcha.widget}
         <Button type="submit" full disabled={submitting}>
           {submitting ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}
         </Button>
@@ -302,6 +317,7 @@ export function VerifyEmailPage() {
   const [failed, setFailed] = useState(false);
   const email = sp.get('email') ?? me?.email ?? 'ban@hcmus.edu.vn';
   const [left, setLeft] = useState(RESEND_SECONDS);
+  const captcha = useCaptcha();
   useEffect(() => {
     if (left <= 0) return;
     const t = setTimeout(() => setLeft((n) => n - 1), 1000);
@@ -320,13 +336,19 @@ export function VerifyEmailPage() {
       toast(NOT_CONFIGURED, 'danger');
       return;
     }
+    if (!captcha.ready) {
+      toast(CAPTCHA_PENDING, 'danger');
+      return;
+    }
     try {
-      await resendVerificationEmail(email);
+      await resendVerificationEmail(email, captcha.token);
     } catch (err: unknown) {
+      captcha.reset();
       setFailed(true);
       toast(authError(err, 'Chưa gửi được email xác minh.'), 'danger');
       return;
     }
+    captcha.reset();
     setFailed(false);
     toast('Đã gửi lại email xác minh');
     setLeft(RESEND_SECONDS);
@@ -356,6 +378,7 @@ export function VerifyEmailPage() {
             thử lại.
           </p>
         </div>
+        {captcha.widget}
         <Button full icon={RefreshCw} onClick={resend}>
           Gửi lại email
         </Button>
@@ -387,6 +410,7 @@ export function VerifyEmailPage() {
           . Bấm liên kết để bắt đầu dùng Aquora.
         </p>
       </div>
+      {left <= 0 && captcha.widget}
       <Button variant="secondary" full disabled={left > 0} onClick={resend}>
         Gửi lại email
       </Button>
@@ -408,6 +432,7 @@ export function ForgotPage() {
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const captcha = useCaptcha();
   const back = (
     <p className="sm" style={{ textAlign: 'center' }}>
       <Link to={P.login()}>Quay lại đăng nhập</Link>
@@ -422,6 +447,10 @@ export function ForgotPage() {
       return;
     }
     setError('');
+    if (!captcha.ready) {
+      setError(CAPTCHA_PENDING);
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -430,8 +459,9 @@ export function ForgotPage() {
         return;
       }
       try {
-        await resetPasswordForEmail(cleanEmail);
+        await resetPasswordForEmail(cleanEmail, captcha.token);
       } catch (err: unknown) {
+        captcha.reset();
         // NFR-06: không ghi mật khẩu hay token ra console.
         toast(
           authError(err, 'Chưa gửi được liên kết đặt lại mật khẩu.'),
@@ -490,6 +520,7 @@ export function ForgotPage() {
           error={error}
           onChange={(e) => setEmail(e.target.value)}
         />
+        {captcha.widget}
         <Button type="submit" full disabled={submitting}>
           {submitting ? 'Đang gửi…' : 'Gửi liên kết đặt lại'}
         </Button>

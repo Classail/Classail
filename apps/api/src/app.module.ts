@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { validateEnv } from './config/env.validation';
 import { SupabaseJwtGuard } from './common/auth/supabase-jwt.guard';
 import { ProblemDetailsFilter } from './common/errors/problem-details.filter';
+import { RateLimitInterceptor } from './common/http/rate-limit';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { SupabaseAdminModule } from './infrastructure/supabase/supabase-admin.module';
 import { MailModule } from './infrastructure/mail/mail.module';
@@ -61,6 +62,7 @@ import { ExamRoomsModule } from './modules/exam-rooms/exam-rooms.module';
   providers: [
     { provide: APP_GUARD, useClass: SupabaseJwtGuard },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
+    { provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor },
   ],
 })
 export class AppModule {}
