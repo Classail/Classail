@@ -1,7 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { AttemptView, SaveAnswerResponse } from '@aquora/contracts';
+import type {
+  AnswerValue,
+  AnyQuestionForPlayer,
+  AttemptView,
+  SaveAnswerResponse,
+} from '@aquora/contracts';
 import { Navigate, useNavigate, useParams } from '@/lib/router';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 import {
@@ -15,6 +20,8 @@ import {
   Skel,
   toast,
   type ChoiceState,
+  TextArea,
+  TextField,
 } from '../../ui';
 import { LearnerShell } from '../../shells';
 import { useApiQuery } from '../../lib/query';
@@ -30,8 +37,15 @@ type Drain = 'ok' | 'failed' | 'stopped';
 /** Chu kỳ kiểm tra bản mới trên máy chủ khi tab đang mở (S-08: tab hay thiết bị khác vừa ghi). */
 const POLL_MS = 20_000;
 
-const countAnswered = (answers: (number | null | undefined)[]) =>
+type StoredAnswer = AnswerValue | number | null;
+
+const countAnswered = (answers: (StoredAnswer | undefined)[]) =>
   answers.filter((v) => v !== null && v !== undefined).length;
+
+const answerEqual = (
+  a: StoredAnswer | undefined,
+  b: StoredAnswer | undefined,
+) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** Thanh điều hướng câu: đã trả lời, đang xem, chưa trả lời; có nhãn chữ cho trình đọc. */
 function QuestionNav({
@@ -43,7 +57,7 @@ function QuestionNav({
 }: {
   n: number;
   current: number;
-  answers: (number | null | undefined)[];
+  answers: (StoredAnswer | undefined)[];
   onGo: (i: number) => void;
   disabled?: boolean;
 }) {
@@ -90,6 +104,177 @@ function QuestionNav({
   );
 }
 
+function AnswerEditor({
+  question,
+  answer,
+  locked,
+  onChange,
+  stateOf,
+}: {
+  question: AnyQuestionForPlayer;
+  answer: StoredAnswer;
+  locked: boolean;
+  onChange: (answer: StoredAnswer) => void;
+  stateOf: (index: number) => ChoiceState;
+}) {
+  if ('options' in question) {
+    const choices =
+      answer && typeof answer === 'object' && 'choices' in answer
+        ? answer.choices
+        : [];
+    return (
+      <div
+        style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
+        role="group"
+        aria-label="Các lựa chọn"
+      >
+        {question.options.map((option, index) => (
+          <Choice
+            key={index}
+            letter={LETTERS[index]}
+            state={stateOf(index)}
+            onClick={() => {
+              if (locked) return;
+              if (question.type === 'MULTIPLE_CHOICE') {
+                const next = choices.includes(index)
+                  ? choices.filter((choice) => choice !== index)
+                  : [...choices, index].sort((a, b) => a - b);
+                onChange({ choices: next });
+              } else onChange(index);
+            }}
+          >
+            {option}
+          </Choice>
+        ))}
+      </div>
+    );
+  }
+
+  if (question.type === 'TRUE_FALSE') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {['Đúng', 'Sai'].map((label, index) => (
+          <Choice
+            key={label}
+            letter={LETTERS[index]}
+            state={stateOf(index)}
+            onClick={() => !locked && onChange(index)}
+          >
+            {label}
+          </Choice>
+        ))}
+      </div>
+    );
+  }
+
+  if (question.type === 'FILL_IN') {
+    return (
+      <TextField
+        label="Câu trả lời"
+        type={question.numeric ? 'number' : 'text'}
+        value={
+          answer && typeof answer === 'object' && 'text' in answer
+            ? answer.text
+            : ''
+        }
+        disabled={locked}
+        onChange={(event) => onChange({ text: event.target.value })}
+      />
+    );
+  }
+
+  if (question.type === 'OPEN_ENDED') {
+    return (
+      <TextArea
+        label="Câu trả lời"
+        maxLength={question.maxLength}
+        rows={6}
+        value={
+          answer && typeof answer === 'object' && 'text' in answer
+            ? answer.text
+            : ''
+        }
+        disabled={locked}
+        onChange={(event) => onChange({ text: event.target.value })}
+      />
+    );
+  }
+
+  if (question.type === 'MATCHING') {
+    const matches =
+      answer && typeof answer === 'object' && 'matches' in answer
+        ? answer.matches
+        : Array<number | null>(question.left.length).fill(null);
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {question.left.map((left, index) => (
+          <label key={left} className="field">
+            <span className="label">{left}</span>
+            <select
+              className="input"
+              disabled={locked}
+              value={matches[index] ?? ''}
+              onChange={(event) => {
+                const next = [...matches];
+                next[index] =
+                  event.target.value === '' ? null : Number(event.target.value);
+                onChange({ matches: next });
+              }}
+            >
+              <option value="">Chưa ghép</option>
+              {question.right.map((right, rightIndex) => (
+                <option key={rightIndex} value={rightIndex}>
+                  {right}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+    );
+  }
+
+  const order =
+    answer && typeof answer === 'object' && 'order' in answer
+      ? answer.order
+      : question.items.map((_, index) => index);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {order.map((itemIndex, slot) => (
+        <div
+          key={`${itemIndex}-${slot}`}
+          style={{ display: 'flex', gap: 8, alignItems: 'center' }}
+        >
+          <span className="num muted">{slot + 1}</span>
+          <span style={{ flex: 1 }}>{question.items[itemIndex]}</span>
+          <Button
+            variant="ghost"
+            disabled={locked || slot === 0}
+            onClick={() => {
+              const next = [...order];
+              [next[slot - 1], next[slot]] = [next[slot], next[slot - 1]];
+              onChange({ order: next });
+            }}
+          >
+            Lên
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={locked || slot === order.length - 1}
+            onClick={() => {
+              const next = [...order];
+              [next[slot], next[slot + 1]] = [next[slot + 1], next[slot]];
+              onChange({ order: next });
+            }}
+          >
+            Xuống
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * S-04 Làm bài, S-05 Xác nhận nộp, S-08 Xung đột nhiều thiết bị. Không hiện đúng/sai (RB-16).
  * Mỗi lần chọn lưu ngay bằng PUT /attempts/{id}/answers/{i} kèm version; các lần chọn được xếp hàng và gửi lần
@@ -118,7 +303,7 @@ export function Attempt() {
   const [save, setSave] = useState<Save>('saved');
   const [savedAt, setSavedAt] = useState<string | null>(null);
   /** Lựa chọn chưa lưu xong, theo chỉ số câu. */
-  const [pending, setPending] = useState<Record<number, number | null>>({});
+  const [pending, setPending] = useState<Record<number, StoredAnswer>>({});
   const [confirm, setConfirm] = useState(false);
   const [submitErr, setSubmitErr] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -130,8 +315,8 @@ export function Attempt() {
 
   const attemptId = useRef<string | null>(null);
   const version = useRef(0);
-  const known = useRef<(number | null)[]>([]);
-  const queue = useRef(new Map<number, number | null>());
+  const known = useRef<StoredAnswer[]>([]);
+  const queue = useRef(new Map<number, StoredAnswer>());
   const running = useRef<Promise<Drain> | null>(null);
   const conflictOpen = useRef(false);
 
@@ -168,7 +353,7 @@ export function Attempt() {
     }
     if (fresh.version === version.current) return;
     const qs = fresh.answers
-      .map((v, i) => (v !== (known.current[i] ?? null) ? i : -1))
+      .map((v, i) => (!answerEqual(v, known.current[i]) ? i : -1))
       .filter((i) => i >= 0);
     setConflict({ qs, at: Date.now(), fresh });
   };
@@ -213,28 +398,37 @@ export function Attempt() {
   /** Gửi lần lượt các lựa chọn trong hàng đợi, mỗi lần một yêu cầu với version mới nhất. */
   const drain = async (): Promise<Drain> => {
     while (queue.current.size > 0) {
-      const [qi, choice] = queue.current.entries().next().value as [
+      const [qi, answer] = queue.current.entries().next().value as [
         number,
-        number | null,
+        StoredAnswer,
       ];
       setSave('saving');
       try {
         const r = await api<SaveAnswerResponse>(
           `/attempts/${attemptId.current}/answers/${qi}`,
-          { method: 'PUT', body: { choice, version: version.current } },
+          {
+            method: 'PUT',
+            body: {
+              choice: typeof answer === 'number' ? answer : null,
+              response:
+                answer !== null && typeof answer !== 'number' ? answer : null,
+              version: version.current,
+            },
+          },
         );
         version.current = r.version;
-        known.current[qi] = choice;
+        known.current[qi] = answer;
         setSavedAt(r.savedAt);
         // Trong lúc gửi có thể đã chọn lại câu này: giữ lại để gửi tiếp.
-        if (queue.current.get(qi) === choice) queue.current.delete(qi);
+        if (answerEqual(queue.current.get(qi), answer))
+          queue.current.delete(qi);
         syncPending();
         setAtt((d) =>
           d
             ? {
                 ...d,
                 version: r.version,
-                answers: d.answers.map((v, i) => (i === qi ? choice : v)),
+                answers: d.answers.map((v, i) => (i === qi ? answer : v)),
               }
             : (d ?? null),
         );
@@ -354,14 +548,10 @@ export function Attempt() {
   const selected = shownAnswers[cur] ?? null;
   const pendingQs = Object.keys(pending).map(Number);
 
-  const commit = (qi: number, choice: number) => {
-    queue.current.set(qi, choice);
+  const commit = (qi: number, answer: StoredAnswer) => {
+    queue.current.set(qi, answer);
     syncPending();
     void flush();
-  };
-  const choose = (c: number) => {
-    if (locked || conflict) return;
-    commit(cur, c);
   };
   const go = (i: number) => {
     const next = Math.max(0, Math.min(n - 1, i));
@@ -471,8 +661,14 @@ export function Attempt() {
     </>
   );
 
+  const selectedChoices =
+    selected && typeof selected === 'object' && 'choices' in selected
+      ? selected.choices
+      : [];
   const stateOf = (i: number): ChoiceState => {
-    const sel = selected === i;
+    const sel =
+      (typeof selected === 'number' && selected === i) ||
+      selectedChoices.includes(i);
     if (locked) return sel ? 'locked-selected' : 'locked';
     return sel ? 'selected' : 'default';
   };
@@ -502,22 +698,13 @@ export function Attempt() {
         disabled={!!conflict}
       />
       <h1 className="h3">{qn.text}</h1>
-      <div
-        style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
-        role="group"
-        aria-label="Các lựa chọn"
-      >
-        {qn.options.map((opt, i) => (
-          <Choice
-            key={i}
-            letter={LETTERS[i]}
-            state={stateOf(i)}
-            onClick={() => choose(i)}
-          >
-            {opt}
-          </Choice>
-        ))}
-      </div>
+      <AnswerEditor
+        question={qn}
+        answer={selected}
+        locked={locked || !!conflict}
+        onChange={(answer) => commit(cur, answer)}
+        stateOf={stateOf}
+      />
       {confirm && (
         <Dialog
           title="Nộp bài?"

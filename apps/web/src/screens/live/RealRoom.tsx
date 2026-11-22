@@ -1,7 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { LeaderboardView, ParticipantStateView } from '@aquora/contracts';
+import type {
+  AnswerValue,
+  LeaderboardView,
+  ParticipantStateView,
+} from '@aquora/contracts';
 import { useNavigate, useParams } from '@/lib/router';
 import { GuestShell } from '../../shells';
 import {
@@ -11,6 +15,8 @@ import {
   Card,
   Choice,
   Dialog,
+  TextArea,
+  TextField,
   Stat,
   StatusBadge,
   toast,
@@ -35,6 +41,7 @@ export default function RealRoom() {
   const [ready, setReady] = useState(false);
   const [board, setBoard] = useState<LeaderboardView | null>(null);
   const [boardError, setBoardError] = useState('');
+  const [draftAnswer, setDraftAnswer] = useState<AnswerValue | null>(null);
   const busyRef = useRef(false);
   const mutationVersion = useRef(0);
   const latestServerTime = useRef(0);
@@ -111,6 +118,10 @@ export default function RealRoom() {
     refresh,
   ]);
 
+  useEffect(() => {
+    setDraftAnswer(null);
+  }, [state?.question?.index]);
+
   // Kết quả chỉ công bố khi phiên đã kết thúc (RB-16, RB-28): tải bảng xếp hạng một lần, lỗi thì cho thử lại.
   const loadBoard = useCallback(async () => {
     const current = getParticipantToken(sid);
@@ -157,7 +168,7 @@ export default function RealRoom() {
       setBusy(false);
     }
   };
-  const answer = async (choice: number) => {
+  const answer = async (value: number | AnswerValue) => {
     if (
       !token ||
       !state?.question ||
@@ -165,7 +176,7 @@ export default function RealRoom() {
       error ||
       state.kicked ||
       state.status !== 'RUNNING' ||
-      state.myChoice !== null ||
+      state.participant.answeredCurrent ||
       !state.questionEndsAt ||
       performance.now() + clockOffset >= Date.parse(state.questionEndsAt)
     )
@@ -175,13 +186,14 @@ export default function RealRoom() {
     mutationVersion.current++;
     setBusy(true);
     try {
-      const result = await liveApi.answer(sid, token, index, choice);
+      const result = await liveApi.answer(sid, token, index, value);
       mutationVersion.current++;
       setState((current) =>
         current?.question?.index === index
           ? {
               ...current,
               myChoice: result.choice,
+              myResponse: result.response ?? null,
               participant: { ...current.participant, answeredCurrent: true },
             }
           : current,
@@ -383,25 +395,108 @@ export default function RealRoom() {
                         : 'Hết giờ, đã khóa nhận đáp án'}
                     </p>
                     <h2>{state.question.text}</h2>
-                    <div style={{ display: 'grid', gap: 20, width: '100%' }}>
-                      {state.question.options.map((option, i) => (
-                        <Choice
-                          key={i}
-                          letter={(['a', 'b', 'c', 'd'] as const)[i]}
-                          state={
-                            state.myChoice === i
-                              ? 'locked-selected'
-                              : locked
-                                ? 'locked'
-                                : 'default'
+                    {('options' in state.question ||
+                      state.question.type === 'TRUE_FALSE') && (
+                      <div style={{ display: 'grid', gap: 20, width: '100%' }}>
+                        {('options' in state.question
+                          ? state.question.options
+                          : ['Đúng', 'Sai']
+                        ).map((option, i) => (
+                          <Choice
+                            key={i}
+                            letter={(['a', 'b', 'c', 'd'] as const)[i]}
+                            state={
+                              state.myChoice === i
+                                ? 'locked-selected'
+                                : locked
+                                  ? 'locked'
+                                  : 'default'
+                            }
+                            disabled={locked || busy}
+                            onClick={() => void answer(i)}
+                          >
+                            {option}
+                          </Choice>
+                        ))}
+                      </div>
+                    )}
+                    {state.question.type === 'FILL_IN' && (
+                      <>
+                        <TextField
+                          label="Câu trả lời"
+                          type={state.question.numeric ? 'number' : 'text'}
+                          value={
+                            draftAnswer && 'text' in draftAnswer
+                              ? draftAnswer.text
+                              : ''
                           }
                           disabled={locked || busy}
-                          onClick={() => void answer(i)}
+                          onChange={(event) =>
+                            setDraftAnswer({ text: event.target.value })
+                          }
+                        />
+                        <Button
+                          disabled={locked || busy}
+                          onClick={() =>
+                            draftAnswer && void answer(draftAnswer)
+                          }
                         >
-                          {option}
-                        </Choice>
-                      ))}
-                    </div>
+                          Gửi câu trả lời
+                        </Button>
+                      </>
+                    )}
+                    {state.question.type === 'OPEN_ENDED' && (
+                      <>
+                        <TextArea
+                          label="Câu trả lời"
+                          maxLength={state.question.maxLength}
+                          rows={6}
+                          value={
+                            draftAnswer && 'text' in draftAnswer
+                              ? draftAnswer.text
+                              : ''
+                          }
+                          disabled={locked || busy}
+                          onChange={(event) =>
+                            setDraftAnswer({ text: event.target.value })
+                          }
+                        />
+                        <Button
+                          disabled={locked || busy}
+                          onClick={() =>
+                            draftAnswer && void answer(draftAnswer)
+                          }
+                        >
+                          Gửi câu trả lời
+                        </Button>
+                      </>
+                    )}
+                    {state.question.type === 'ORDERING' && (
+                      <Button
+                        disabled={locked || busy}
+                        onClick={() => {
+                          if (state.question?.type !== 'ORDERING') return;
+                          void answer({
+                            order: state.question.items.map((_, i) => i),
+                          });
+                        }}
+                      >
+                        Gửi thứ tự hiện tại
+                      </Button>
+                    )}
+                    {state.question.type === 'MATCHING' && (
+                      <Button
+                        disabled={locked || busy}
+                        onClick={() => {
+                          if (state.question?.type !== 'MATCHING') return;
+                          void answer({
+                            matches: state.question.left.map(() => null),
+                          });
+                        }}
+                      >
+                        Gửi ghép đôi
+                      </Button>
+                    )}
                     {state.participant.answeredCurrent && (
                       <p>Đã ghi nhận đáp án. Đang chờ câu tiếp theo…</p>
                     )}

@@ -528,7 +528,14 @@ export class LivePrismaRepository implements LiveRepository {
           'ANSWER_LOCKED',
           'Câu hỏi đã khoá hoặc chưa được mở.',
         );
-      const answer = await tx.liveAnswer.create({ data });
+      const answer = await tx.liveAnswer.create({
+        data: {
+          ...data,
+          ...(data.response !== null && data.response !== undefined
+            ? { response: data.response as unknown as Prisma.InputJsonValue }
+            : {}),
+        } as Prisma.LiveAnswerUncheckedCreateInput,
+      });
       return { answer, created: true };
     });
   }

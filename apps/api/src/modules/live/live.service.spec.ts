@@ -3,6 +3,7 @@ import {
   validateLiveForm,
   validateLiveFormAnswers,
   type LiveForm,
+  type QuestionSnapshot,
 } from '@aquora/contracts';
 
 describe('Biểu mẫu live lớp (F13)', () => {
@@ -611,7 +612,8 @@ describe('LiveService', () => {
 
   describe('câu hỏi cho người chơi (mẫu đã làm: mapper)', () => {
     it('không có correctIndex (RB-16)', () => {
-      const [first] = readSnapshot(session());
+      // Bản chụp mẫu của session() là câu một đáp án.
+      const first = readSnapshot(session())[0] as QuestionSnapshot;
       const question = toQuestionForPlayer(first, 0);
       expect(question).toEqual({
         index: 0,

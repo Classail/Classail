@@ -4,12 +4,17 @@ import {
   type AttemptResult,
   type AttemptView,
   type MyAssignmentView,
-  type QuestionForPlayer,
-  type QuestionSnapshot,
+  type AnyQuestionForPlayer,
+  type AnyQuestionSnapshot,
+  correctAnswerOf,
+  gradeAnswer,
+  questionTypeOf,
+  type AnswerValue,
   type RecipientProgress,
   type SaveAnswerResponse,
 } from '@aquora/contracts';
-import { defaultScorer } from '../../common/scoring';
+import { defaultScorer, type StoredAnswer } from '../../common/scoring';
+import { toQuestionForPlayer } from '../../common/questions';
 import type {
   Assignment,
   AssignmentRecipient,
@@ -40,38 +45,37 @@ export interface Score {
 /** Mẫu đã làm: đọc cột Json questions thành bản chụp câu hỏi lúc giao (RB-04). */
 export function readSnapshot(
   questions: Assignment['questions'],
-): QuestionSnapshot[] {
-  return questions as unknown as QuestionSnapshot[];
+): AnyQuestionSnapshot[] {
+  return questions as unknown as AnyQuestionSnapshot[];
 }
 
 /** Mẫu đã làm: câu hỏi cho người làm bài, bỏ correctIndex (RB-16). */
 export function toQuestionsForPlayer(
-  snapshot: QuestionSnapshot[],
-): QuestionForPlayer[] {
-  return snapshot.map((q, index) => ({
-    index,
-    text: q.text,
-    options: q.options,
-  }));
+  snapshot: AnyQuestionSnapshot[],
+): AnyQuestionForPlayer[] {
+  return snapshot.map((q, index) => toQuestionForPlayer(q, index));
 }
 
 /** answers[i] là lựa chọn của câu i; câu chưa có dòng AttemptAnswer hoặc đã bỏ chọn là null. Độ dài = số câu. */
 export function toAnswerArray(
   questionCount: number,
   answers: AttemptAnswer[],
-): (number | null)[] {
-  const result = Array<number | null>(questionCount).fill(null);
+): (AnswerValue | number | null)[] {
+  const result = Array<AnswerValue | number | null>(questionCount).fill(null);
   for (const answer of answers) {
     if (answer.questionIndex >= 0 && answer.questionIndex < questionCount)
-      result[answer.questionIndex] = answer.choice;
+      result[answer.questionIndex] =
+        answer.response === null || answer.response === undefined
+          ? answer.choice
+          : (answer.response as unknown as AnswerValue);
   }
   return result;
 }
 
 /** Chấm theo bản chụp: đúng khi choice = correctIndex; độ chính xác chia cho tổng số câu, kể cả câu bỏ trống (RB-18). */
 export function scoreAnswers(
-  snapshot: QuestionSnapshot[],
-  answers: (number | null)[],
+  snapshot: AnyQuestionSnapshot[],
+  answers: StoredAnswer[],
 ): Score {
   const result = defaultScorer.score(snapshot, answers);
   return {
@@ -120,8 +124,11 @@ export function toRecipientProgress(
     accountId: recipient.accountId,
     name: recipient.name,
     status: attempt.status,
-    answeredCount: attempt.answers.filter((answer) => answer.choice !== null)
-      .length,
+    answeredCount: attempt.answers.filter(
+      (answer) =>
+        answer.choice !== null ||
+        (answer.response !== null && answer.response !== undefined),
+    ).length,
     submittedAt:
       attempt.submittedAt?.toISOString() ??
       attempt.closedAt?.toISOString() ??
@@ -190,7 +197,11 @@ export function toMyAssignmentView(item: MyAssignmentItem): MyAssignmentView {
     attemptId: attempt?.id ?? null,
     attemptStatus: attempt?.status ?? null,
     answeredCount: attempt
-      ? attempt.answers.filter((answer) => answer.choice !== null).length
+      ? attempt.answers.filter(
+          (answer) =>
+            answer.choice !== null ||
+            (answer.response !== null && answer.response !== undefined),
+        ).length
       : 0,
     correctCount: score?.correctCount ?? null,
     openedAt: item.openedAt.toISOString(),
@@ -233,15 +244,33 @@ export function toAttemptResult(attempt: AttemptWithAssignment): AttemptResult {
     title: attempt.assignment.title,
     status: attempt.status,
     correctCount: score.correctCount,
-    questionCount: score.questionCount,
+    questionCount: snapshot.length,
     score: score.score,
     accuracy: score.accuracy,
-    items: snapshot.map((question, index) => ({
-      index,
-      text: question.text,
-      options: question.options,
-      choice: answers[index],
-      correctIndex: question.correctIndex,
-    })),
+    gradedQuestionCount: score.questionCount,
+    items: snapshot.map((question, index) => {
+      const answer = answers[index];
+      const legacy = questionTypeOf(question) === 'SINGLE_CHOICE';
+      if (legacy && 'options' in question && 'correctIndex' in question) {
+        return {
+          index,
+          text: question.text,
+          options: question.options,
+          choice: typeof answer === 'number' ? answer : null,
+          correctIndex: question.correctIndex,
+        };
+      }
+      return {
+        index,
+        text: question.text,
+        type: question.type,
+        answer: (answer as AnswerValue | null | undefined) ?? null,
+        grade: gradeAnswer(
+          question,
+          typeof answer === 'number' ? { choice: answer } : answer,
+        ),
+        correctAnswer: correctAnswerOf(question),
+      };
+    }),
   };
 }

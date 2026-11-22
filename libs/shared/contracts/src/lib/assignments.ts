@@ -1,6 +1,12 @@
 // Nhóm bài tự làm (SCRUM-93).
-import type { Id, IsoDate, QuestionForPlayer } from './http';
-import type { AnswerValue } from './question-types';
+import type { Id, IsoDate } from './http';
+import type {
+  AnswerGrade,
+  AnswerValue,
+  AnyQuestionForPlayer,
+  CorrectAnswer,
+  QuestionType,
+} from './question-types';
 import type {
   AssignmentStatus,
   AttemptStatus,
@@ -75,9 +81,9 @@ export interface AttemptView {
   title: string;
   status: AttemptStatus;
   assignmentStatus: AssignmentStatus;
-  questions: QuestionForPlayer[];
-  /** answers[i] là lựa chọn của câu i; null là chưa chọn. */
-  answers: (number | null)[];
+  questions: AnyQuestionForPlayer[];
+  /** answers[i] là AnswerValue của câu i; số là dữ liệu cũ của câu chọn một. */
+  answers: (AnswerValue | number | null)[];
   currentIndex: number;
   version: number;
   startedAt: IsoDate;
@@ -86,9 +92,9 @@ export interface AttemptView {
 
 /** PUT /attempts/{id}/answers/{questionIndex} */
 export interface SaveAnswerRequest {
-  /** SINGLE_CHOICE, TRUE_FALSE, POLL; null: bỏ chọn. */
-  choice: number | null;
-  /** Dạng khác (F20 chuyển sang). Đặc tả: docs/backend/question-types.md mục 4. */
+  /** SINGLE_CHOICE, TRUE_FALSE, POLL; null: bỏ chọn. Dùng khi là câu dữ liệu cũ. */
+  choice?: number | null;
+  /** Câu trả lời của các dạng MULTIPLE, FILL_IN, ORDERING, MATCHING, OPEN_ENDED. */
   response?: AnswerValue | null;
   version: number;
 }
@@ -114,11 +120,17 @@ export interface AttemptResult {
   score: number;
   /** Tỷ lệ đúng, làm tròn 2 chữ số (RB-18). */
   accuracy: number;
+  /** Số câu có chấm; POLL và OPEN_ENDED không tính vào accuracy. */
+  gradedQuestionCount?: number;
   items: {
     index: number;
     text: string;
-    options: [string, string, string, string];
-    choice: number | null;
-    correctIndex: number;
+    type?: QuestionType;
+    options?: [string, string, string, string] | string[];
+    choice?: number | null;
+    answer?: AnswerValue | null;
+    grade?: AnswerGrade;
+    correctAnswer?: CorrectAnswer | null;
+    correctIndex?: number;
   }[];
 }

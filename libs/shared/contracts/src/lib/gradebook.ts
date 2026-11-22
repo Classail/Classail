@@ -20,6 +20,8 @@ export interface GradebookColumn {
   /** Mốc công bố: đóng bài, kết thúc phiên, công bố kiểm tra giấy. Cột xếp theo mốc này. */
   publishedAt: IsoDate;
   questionCount: number;
+  /** Số câu có chấm; không bao gồm POLL/OPEN_ENDED. */
+  gradedQuestionCount?: number;
 }
 
 /** Một ô; null ở mảng cells là sinh viên không tham gia hoạt động (để trống, không tính 0, RB-60). */

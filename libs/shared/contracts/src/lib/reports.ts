@@ -7,6 +7,7 @@ import type {
   LiveSessionStatus,
 } from './statuses';
 import type { AvatarInput } from './live';
+import type { AnswerGrade, QuestionType } from './question-types';
 
 export const ACTIVITY_TYPES = ['LIVE', 'ASSIGNMENT'] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
@@ -57,13 +58,17 @@ export interface LeaderboardView {
 export interface QuestionStat {
   index: number;
   text: string;
-  correctIndex: number;
+  type?: QuestionType;
+  correctIndex?: number;
   /** Số người chọn từng lựa chọn A, B, C, D. */
   choiceCounts: [number, number, number, number];
   answeredCount: number;
   correctCount: number;
   /** Tỷ lệ đúng = đúng / mẫu số (RB-18, RB-30). */
   accuracy: number;
+  answerDistribution?: { label: string; count: number; percentage: number }[];
+  openEndedAnswers?: string[];
+  grade?: AnswerGrade;
 }
 
 export interface ParticipantResultRow {
@@ -96,6 +101,7 @@ export interface ActivityReport {
   className: string | null;
   advanceMode: LiveAdvanceMode | null;
   questionCount: number;
+  gradedQuestionCount?: number;
   /**
    * Bài giao: số lượt chốt; live: số người tham gia được tính.
    * Bằng 0 nghĩa là chưa có dữ liệu: UI không diễn giải accuracy = 0 như tỷ lệ đúng có mẫu số.

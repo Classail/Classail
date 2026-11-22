@@ -227,8 +227,19 @@ export function Result() {
     );
 
   const res = d.result;
-  const blank = res.items.filter((it) => it.choice === null).length;
-  const wrong = res.questionCount - res.correctCount - blank;
+  const gradedQuestionCount = res.gradedQuestionCount ?? res.questionCount;
+  const blank = res.items.filter(
+    (it) =>
+      it.grade === 'BLANK' || (it.grade === undefined && it.choice === null),
+  ).length;
+  const wrong = res.items.filter(
+    (it) =>
+      it.grade === 'WRONG' ||
+      (it.grade === undefined &&
+        it.choice !== null &&
+        it.choice !== undefined &&
+        it.choice !== it.correctIndex),
+  ).length;
   return shell(
     <>
       <div
@@ -267,7 +278,7 @@ export function Result() {
             <span className="display num">
               {res.score}
               <span className="h3 muted">
-                /{res.questionCount * POINTS_PER_CORRECT}
+                /{gradedQuestionCount * POINTS_PER_CORRECT}
               </span>
             </span>
             <span className="sm muted">điểm</span>
@@ -304,9 +315,37 @@ export function Result() {
         <ul>
           {res.items.map((qn, i) => {
             const v = qn.choice;
-            const blank = v === null;
-            const ok = !blank && v === qn.correctIndex;
-            const status = blank ? 'Chưa trả lời' : ok ? 'Đúng' : 'Sai';
+            const blank =
+              qn.grade === 'BLANK' || (qn.grade === undefined && v === null);
+            const ok =
+              qn.grade === 'CORRECT' ||
+              (qn.grade === undefined && v !== null && v === qn.correctIndex);
+            const ungraded = qn.grade === 'UNGRADED';
+            const status = ungraded
+              ? 'Không chấm'
+              : blank
+                ? 'Chưa trả lời'
+                : ok
+                  ? 'Đúng'
+                  : 'Sai';
+            const answerText =
+              qn.answer && 'text' in qn.answer
+                ? qn.answer.text
+                : qn.answer && 'choices' in qn.answer
+                  ? qn.answer.choices
+                      .map((choice) => String.fromCharCode(65 + choice))
+                      .join(', ')
+                  : qn.answer && 'choice' in qn.answer
+                    ? String.fromCharCode(65 + qn.answer.choice)
+                    : qn.answer && 'order' in qn.answer
+                      ? qn.answer.order.map((item) => item + 1).join(' → ')
+                      : qn.answer && 'matches' in qn.answer
+                        ? qn.answer.matches
+                            .map((match) => (match === null ? '—' : match + 1))
+                            .join(', ')
+                        : v === null || v === undefined
+                          ? '—'
+                          : `${L[v]}`;
             return (
               <li
                 key={qn.index}
@@ -328,22 +367,29 @@ export function Result() {
                     flex: 'none',
                     borderRadius: 999,
                     border: '2.5px solid var(--ink)',
-                    background: blank
-                      ? 'var(--muted)'
-                      : ok
-                        ? 'var(--success-bg)'
-                        : 'var(--danger-bg)',
-                    color: blank
+                    background: ungraded
+                      ? 'var(--surface)'
+                      : blank
+                        ? 'var(--muted)'
+                        : ok
+                          ? 'var(--success-bg)'
+                          : 'var(--danger-bg)',
+                    color: ungraded
                       ? 'var(--muted-foreground)'
-                      : ok
-                        ? 'var(--success)'
-                        : 'var(--danger)',
+                      : blank
+                        ? 'var(--muted-foreground)'
+                        : ok
+                          ? 'var(--success)'
+                          : 'var(--danger)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Ic i={blank ? Minus : ok ? Check : X} size={16} />
+                  <Ic
+                    i={ungraded ? Minus : blank ? Minus : ok ? Check : X}
+                    size={16}
+                  />
                 </span>
                 <span
                   style={{
@@ -356,12 +402,10 @@ export function Result() {
                   <span className="sm md">
                     Câu {qn.index + 1} · {qn.text}
                   </span>
-                  <span className="cap muted">
-                    Bạn chọn {blank ? '—' : `${L[v]}. ${qn.options[v]}`}
-                  </span>
-                  {!ok && (
+                  <span className="cap muted">Bạn trả lời {answerText}</span>
+                  {!ok && !ungraded && qn.correctAnswer && (
                     <span className="cap" style={{ color: 'var(--success)' }}>
-                      Đáp án {L[qn.correctIndex]}. {qn.options[qn.correctIndex]}
+                      Đáp án đúng được công bố trong dữ liệu chấm
                     </span>
                   )}
                 </span>

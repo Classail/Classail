@@ -343,7 +343,12 @@ export default function RealHostLive() {
                 <>
                   <h3>{question.text}</h3>
                   <div style={{ display: 'grid', gap: 24, marginTop: 24 }}>
-                    {question.options.map((choice, i) => (
+                    {('options' in question
+                      ? question.options
+                      : question.type === 'TRUE_FALSE'
+                        ? ['Đúng', 'Sai']
+                        : []
+                    ).map((choice, i) => (
                       <HostChoice
                         key={i}
                         letter={(['a', 'b', 'c', 'd'] as const)[i]}

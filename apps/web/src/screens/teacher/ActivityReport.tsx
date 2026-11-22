@@ -98,6 +98,7 @@ export default function ActivityReport() {
   const { id } = parseId(rawId);
   const rows = report?.participants ?? [];
   const n = report?.questionCount ?? 0;
+  const gradedN = report?.gradedQuestionCount ?? n;
   const denominator = report?.denominator ?? 0;
   const expected = report?.recipientCount ?? denominator;
 
@@ -222,7 +223,7 @@ export default function ActivityReport() {
           <Stat
             label="Điểm trung bình"
             value={Math.round(report?.averageScore ?? 0)}
-            sub={`trên thang ${n * 100} điểm`}
+            sub={`trên thang ${gradedN * 100} điểm`}
           />
           <Stat
             label="Độ chính xác"
@@ -341,6 +342,22 @@ export default function ActivityReport() {
                         đúng · {s.correctCount}/{denominator}
                       </span>
                     </span>
+                    {((s.answerDistribution?.length ?? 0) > 0 ||
+                      (s.openEndedAnswers?.length ?? 0) > 0) && (
+                      <span
+                        className="cap muted"
+                        style={{ gridColumn: '2 / -1' }}
+                      >
+                        {s.answerDistribution?.length
+                          ? s.answerDistribution
+                              .map(
+                                (choice) =>
+                                  `${choice.label}: ${choice.count} (${fmtPct(choice.percentage)})`,
+                              )
+                              .join(' · ')
+                          : `Câu trả lời mở: ${s.openEndedAnswers?.join(' · ')}`}
+                      </span>
+                    )}
                   </li>
                 );
               })}

@@ -30,6 +30,7 @@ export interface GradebookActivity {
   publishedAt: Date;
   /** Số câu chấm được (RB-17a). */
   questionCount: number;
+  gradedQuestionCount?: number;
   results: GradebookResult[];
 }
 

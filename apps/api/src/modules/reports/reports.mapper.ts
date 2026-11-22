@@ -1,3 +1,4 @@
+import { gradeAnswer, questionTypeOf } from '@aquora/contracts';
 import type {
   ActivityView,
   AvatarInput,
@@ -5,8 +6,9 @@ import type {
   HistoryItem,
   LeaderboardRow,
   ParticipantResultRow,
-  QuestionSnapshot,
+  AnyQuestionSnapshot,
   QuestionStat,
+  AnswerValue,
 } from '@aquora/contracts';
 import type { LiveParticipant } from '../../generated/prisma/client';
 import type {
@@ -15,7 +17,7 @@ import type {
   HistoryLiveRecord,
   LiveActivityRecord,
 } from './reports.repository';
-import type { ScoreResult } from '../../common/scoring';
+import type { ScoreResult, StoredAnswer } from '../../common/scoring';
 
 // Đổi read model sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Không bao giờ đưa email vào response hay CSV (RB-29). Điểm đã chấm sẵn bằng Scorer ở service, mapper không tự tính điểm.
@@ -103,23 +105,38 @@ export function toParticipantResultRow(
  */
 export function toQuestionStat(
   index: number,
-  question: QuestionSnapshot,
-  choices: readonly (number | null | undefined)[],
+  question: AnyQuestionSnapshot,
+  choices: readonly StoredAnswer[],
   denominator: number,
 ): QuestionStat {
   const choiceCounts: [number, number, number, number] = [0, 0, 0, 0];
   let answeredCount = 0;
   let correctCount = 0;
 
-  for (const choice of choices) {
-    if (choice !== null && choice !== undefined) {
+  const answerDistribution: {
+    label: string;
+    count: number;
+    percentage: number;
+  }[] = [];
+  const openEndedAnswers: string[] = [];
+  for (const stored of choices) {
+    const answer: AnswerValue | null | undefined =
+      typeof stored === 'number' ? { choice: stored } : stored;
+    if (answer !== null && answer !== undefined) {
       answeredCount++;
-      if (choice >= 0 && choice <= 3) {
-        choiceCounts[choice]++;
+      if ('choice' in answer && answer.choice >= 0 && answer.choice <= 3) {
+        choiceCounts[answer.choice]++;
       }
-      if (choice === question.correctIndex) {
+      if ('choices' in answer) {
+        for (const choice of answer.choices) {
+          if (choice >= 0 && choice <= 3) choiceCounts[choice]++;
+        }
+      }
+      if (gradeAnswer(question, answer) === 'CORRECT') {
         correctCount++;
       }
+      if (questionTypeOf(question) === 'OPEN_ENDED' && 'text' in answer)
+        openEndedAnswers.push(answer.text);
     }
   }
 
@@ -128,15 +145,45 @@ export function toQuestionStat(
       ? Math.round((correctCount / denominator) * 10000) / 100
       : 0;
 
-  return {
+  const labels =
+    'options' in question
+      ? (question.options as readonly string[])
+      : questionTypeOf(question) === 'TRUE_FALSE'
+        ? ['Đúng', 'Sai']
+        : [];
+  if (labels.length > 0) {
+    labels.forEach((label, i) => {
+      answerDistribution.push({
+        label,
+        count: choiceCounts[i] ?? 0,
+        percentage:
+          answeredCount > 0
+            ? Math.round(((choiceCounts[i] ?? 0) / answeredCount) * 10000) / 100
+            : 0,
+      });
+    });
+  }
+
+  const result: QuestionStat = {
     index,
     text: question.text,
-    correctIndex: question.correctIndex,
+    ...(questionTypeOf(question) === 'SINGLE_CHOICE'
+      ? {
+          correctIndex:
+            'correctIndex' in question ? question.correctIndex : undefined,
+        }
+      : { type: questionTypeOf(question) }),
     choiceCounts,
     answeredCount,
     correctCount,
     accuracy,
   };
+  if (questionTypeOf(question) !== 'SINGLE_CHOICE') {
+    result.answerDistribution = answerDistribution;
+    if (questionTypeOf(question) === 'OPEN_ENDED')
+      result.openEndedAnswers = openEndedAnswers;
+  }
+  return result;
 }
 
 /**
@@ -148,7 +195,7 @@ export function toAttemptHistoryItem(
   score: ScoreResult | null,
 ): HistoryItem {
   const questions = Array.isArray(record.assignment.questions)
-    ? (record.assignment.questions as unknown as QuestionSnapshot[])
+    ? (record.assignment.questions as unknown as AnyQuestionSnapshot[])
     : [];
   const finishedDate = record.submittedAt ?? record.closedAt;
 
@@ -173,7 +220,7 @@ export function toLiveHistoryItem(
   score: ScoreResult,
 ): HistoryItem {
   const questions = Array.isArray(record.session.questions)
-    ? (record.session.questions as unknown as QuestionSnapshot[])
+    ? (record.session.questions as unknown as AnyQuestionSnapshot[])
     : [];
   const finishedDate = record.finishedAt ?? record.session.endedAt;
 
