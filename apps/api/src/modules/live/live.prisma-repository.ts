@@ -26,6 +26,19 @@ const withQuizTitle = { quiz: { select: { title: true } } } as const;
 export class LivePrismaRepository implements LiveRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  async hideAnswer(
+    sessionId: string,
+    participantId: string,
+    questionIndex: number,
+    hiddenAt: Date | null,
+  ) {
+    const result = await this.prisma.db.liveAnswer.updateMany({
+      where: { participantId, questionIndex, participant: { sessionId } },
+      data: { hiddenAt },
+    });
+    return result.count === 1;
+  }
+
   async listStudents(classId: string) {
     const rows = await this.prisma.db.classMember.findMany({
       where: { classId, removedAt: null },

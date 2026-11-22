@@ -447,3 +447,57 @@ export function correctAnswerOf(
       return null;
   }
 }
+
+/** Kiểm tra cấu trúc câu trả lời trước khi ghi; không tiết lộ đáp án đúng. */
+export function validateAnswerValue(
+  question: AnyQuestionSnapshot,
+  value: unknown,
+): string[] {
+  const invalid = ['Câu trả lời không đúng định dạng của câu hỏi.'];
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return invalid;
+  const answer = value as Record<string, unknown>;
+  const indexes = (input: unknown, length: number, complete = false) =>
+    Array.isArray(input) &&
+    input.every((item) => isIndex(item, length)) &&
+    new Set(input).size === input.length &&
+    (!complete || input.length === length);
+  switch (question.type) {
+    case undefined:
+    case 'SINGLE_CHOICE':
+    case 'POLL':
+      return Object.keys(answer).length === 1 &&
+        isIndex(answer.choice, question.options.length)
+        ? []
+        : invalid;
+    case 'TRUE_FALSE':
+      return Object.keys(answer).length === 1 && isIndex(answer.choice, 2)
+        ? []
+        : invalid;
+    case 'MULTIPLE_CHOICE':
+      return Object.keys(answer).length === 1 &&
+        indexes(answer.choices, question.options.length) &&
+        (answer.choices as unknown[]).length > 0
+        ? []
+        : invalid;
+    case 'FILL_IN':
+    case 'OPEN_ENDED':
+      return Object.keys(answer).length === 1 &&
+        typeof answer.text === 'string' &&
+        answer.text.trim().length > 0 &&
+        answer.text.length <=
+          (question.type === 'OPEN_ENDED' ? question.maxLength : 1000)
+        ? []
+        : invalid;
+    case 'ORDERING':
+      return Object.keys(answer).length === 1 &&
+        indexes(answer.order, question.items.length, true)
+        ? []
+        : invalid;
+    case 'MATCHING':
+      return Object.keys(answer).length === 1 &&
+        indexes(answer.matches, question.pairs.length, true)
+        ? []
+        : invalid;
+  }
+}

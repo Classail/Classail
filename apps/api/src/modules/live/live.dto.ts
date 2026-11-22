@@ -188,6 +188,11 @@ export class LiveAnswerDto implements LiveAnswerRequest {
   response?: LiveAnswerRequest['response'];
 }
 
+export class ModerateLiveAnswerDto {
+  @IsBoolean()
+  hidden!: boolean;
+}
+
 export class NextQuestionDto implements NextQuestionRequest {
   @ApiProperty({
     minimum: 0,

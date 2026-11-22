@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ACCOUNTS, CLASSES, QUIZZES } from '../support/data';
 import { hasDatabase, withDb } from '../support/db';
 import { anon, as, expectStatus, participant } from '../support/http';
@@ -91,6 +92,157 @@ describeDb('Live lớp: PIN, quyền thành viên và kết nối lại', () => 
     expect(participants.data).toEqual(
       expect.arrayContaining([expect.objectContaining({ formAnswers })]),
     );
+  });
+
+  it('F19: chạy đủ dạng câu, thống kê, duyệt câu mở và giữ điểm khi nối lại', async () => {
+    const quizId = randomUUID();
+    const rows = [
+      [
+        'MULTIPLE_CHOICE',
+        ['Mảng', 'Cây', 'Danh sách', 'Đồ thị'],
+        null,
+        { correctIndexes: [0, 2] },
+      ],
+      ['TRUE_FALSE', [], null, { correct: true }],
+      [
+        'FILL_IN',
+        [],
+        null,
+        {
+          acceptedAnswers: ['CSC10004'],
+          caseSensitive: false,
+          ignoreDiacritics: false,
+          ignoreWhitespace: false,
+          numeric: false,
+        },
+      ],
+      ['ORDERING', ['Một', 'Hai', 'Ba'], null, {}],
+      ['MATCHING', ['Mảng', 'Cây'], null, { rights: ['Array', 'Tree'] }],
+      ['POLL', ['CSC10004', 'CSC10007'], null, null],
+      ['OPEN_ENDED', [], null, { maxLength: 200 }],
+    ] as const;
+    await withDb(async (db) => {
+      await db.query(
+        `INSERT INTO quizzes(id,owner_id,title,status,visibility,published_at) VALUES($1,$2,'CSC10004 · Các dạng câu hỏi','PUBLISHED','PRIVATE',now())`,
+        [quizId, ACCOUNTS.ha],
+      );
+      for (const [index, row] of rows.entries())
+        await db.query(
+          `INSERT INTO questions(id,quiz_id,position,type,text,options,correct_index,details) VALUES($1,$2,$3,$4::"QuestionType",$5,$6,$7,$8::jsonb)`,
+          [
+            randomUUID(),
+            quizId,
+            index,
+            row[0],
+            `CSC10004 · Câu ${index + 1}`,
+            [...row[1]],
+            row[2],
+            JSON.stringify(row[3]),
+          ],
+        );
+    });
+    const created = await as('ha').post('/live-sessions', {
+      quizId,
+      kind: 'OPEN',
+      questionDuration: 120,
+    });
+    expect(created.status).toBe(201);
+    const base = `/live-sessions/${created.data.id}`;
+    const joined = await anon().post(`${base}/participants`, {
+      name: 'Nguyễn Văn An',
+    });
+    expect(joined.status).toBe(201);
+    expect((await as('ha').post(`${base}/start`)).status).toBe(200);
+    const player = participant(joined.data.participantToken);
+    for (let index = 0; index < rows.length; index++) {
+      const state = await player.get(`${base}/participants/me`);
+      expect(state.status).toBe(200);
+      const question = state.data.question;
+      expect(question.type).toBe(rows[index][0]);
+      expect(question).not.toHaveProperty('correctIndexes');
+      expect(question).not.toHaveProperty('acceptedAnswers');
+      expect(question).not.toHaveProperty('rightOrder');
+      const response =
+        index === 0
+          ? { choices: [0, 2] }
+          : index === 1
+            ? { choice: 0 }
+            : index === 2
+              ? { text: 'csc10004' }
+              : index === 3
+                ? {
+                    order: ['Một', 'Hai', 'Ba'].map((item) =>
+                      question.items.indexOf(item),
+                    ),
+                  }
+                : index === 4
+                  ? {
+                      matches: ['Array', 'Tree'].map((item) =>
+                        question.right.indexOf(item),
+                      ),
+                    }
+                  : index === 5
+                    ? { choice: 1 }
+                    : { text: 'Cần thêm ví dụ CSC10004' };
+      const accepted = await player.put(
+        `${base}/participants/me/answers/${index}`,
+        { response },
+      );
+      expect(accepted.status).toBe(200);
+      expect(accepted.data.outcome).toBe('ACCEPTED');
+      const retry = await player.put(
+        `${base}/participants/me/answers/${index}`,
+        { response },
+      );
+      expect(retry.status).toBe(200);
+      expect(retry.data.outcome).toBe('DUPLICATE');
+      expect(
+        (await as('ha').get(`${base}/questions/${index}/results`)).status,
+      ).toBe(409);
+      await withDb((db) =>
+        db.query(
+          `UPDATE live_sessions SET question_started_at=now()-interval '121 seconds' WHERE id=$1`,
+          [created.data.id],
+        ),
+      );
+      const stats = await as('ha').get(`${base}/questions/${index}/results`);
+      expect(stats.status).toBe(200);
+      expect(stats.data.total).toBe(1);
+      if ([2, 3, 4].includes(index))
+        expect(stats.data.distribution).toEqual([
+          expect.objectContaining({ count: 1 }),
+        ]);
+      if (index === 5) expect(stats.data.counts).toEqual([0, 1]);
+      if (index === 6) {
+        expect(stats.data.responses[0].text).toBe('Cần thêm ví dụ CSC10004');
+        expect(
+          (await as('minh').get(`${base}/questions/${index}/results`)).status,
+        ).toBe(403);
+        expect(
+          (
+            await as('ha').patch(
+              `${base}/questions/${index}/answers/${joined.data.participant.id}`,
+              { hidden: true },
+            )
+          ).status,
+        ).toBe(204);
+        const hidden = await as('ha').get(`${base}/questions/${index}/results`);
+        expect(hidden.data.responses[0].hidden).toBe(true);
+      }
+      if (index < rows.length - 1)
+        expect(
+          (await as('ha').post(`${base}/next-question`, { fromIndex: index }))
+            .status,
+        ).toBe(200);
+    }
+    expect((await as('ha').post(`${base}/end`)).status).toBe(200);
+    const board = await as('ha').get(`${base}/leaderboard`);
+    expect(board.status).toBe(200);
+    expect(board.data.rows[0].score).toBe(500);
+    const report = await as('ha').get(`${base}/report`);
+    expect(report.status).toBe(200);
+    expect(report.data.participants[0].score).toBe(500);
+    expect(report.data.participants[0].accuracy).toBe(100);
   });
 
   it('khách ghép MSSV, chặn trùng, host cho vào lại và ghép tay sau phiên', async () => {

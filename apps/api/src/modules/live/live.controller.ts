@@ -30,6 +30,7 @@ import { Public } from '../../common/auth/public.decorator';
 import {
   CreateLiveDto,
   JoinLiveDto,
+  ModerateLiveAnswerDto,
   LiveAnswerDto,
   LiveRoomParamsDto,
   NextQuestionDto,
@@ -59,6 +60,33 @@ export class LiveController {
   }
 
   // ---------- Chủ phiên (giáo viên) ----------
+
+  @Get('live-sessions/:sessionId/questions/:index/results')
+  questionResults(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Param('index', ParseIntPipe) index: number,
+  ) {
+    return this.live.questionResults(user, sessionId, index);
+  }
+
+  @Patch('live-sessions/:sessionId/questions/:index/answers/:participantId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  moderateAnswer(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Param('index', ParseIntPipe) index: number,
+    @Param('participantId', ParseUUIDPipe) participantId: string,
+    @Body() dto: ModerateLiveAnswerDto,
+  ) {
+    return this.live.moderateAnswer(
+      user,
+      sessionId,
+      index,
+      participantId,
+      dto.hidden,
+    );
+  }
 
   @Get('live-sessions/:sessionId/join-profile')
   getJoinProfile(

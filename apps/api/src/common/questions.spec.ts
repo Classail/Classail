@@ -18,6 +18,23 @@ const roundTrip = (input: AnyQuestionInput): QuestionRow => {
 const fixedRandom = () => 0;
 
 describe('common/questions', () => {
+  it('trộn lại nếu lần đầu vẫn giữ nguyên thứ tự gốc', () => {
+    const random = jest
+      .fn(() => 0)
+      .mockReturnValueOnce(2)
+      .mockReturnValueOnce(1);
+    const order = shuffledIndexes(3, random);
+    expect(order).not.toEqual([0, 1, 2]);
+    expect([...order].sort()).toEqual([0, 1, 2]);
+    expect(random).toHaveBeenCalledTimes(4);
+  });
+  it.each([0, 1])('không trộn lại vô hạn với %i phần tử', (size) => {
+    const random = jest.fn(() => 0);
+    expect(shuffledIndexes(size, random)).toEqual(
+      Array.from({ length: size }, (_, index) => index),
+    );
+    expect(random).not.toHaveBeenCalled();
+  });
   const inputs: AnyQuestionInput[] = [
     {
       type: 'SINGLE_CHOICE',

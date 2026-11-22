@@ -177,6 +177,16 @@ export interface JoinLiveRequest {
   formAnswers?: LiveFormAnswers;
 }
 
+/** Host chỉ đọc thống kê khi câu đã khoá. Không trả danh tính người gửi câu mở. */
+export interface LiveQuestionResults {
+  index: number;
+  type: import('./question-types').QuestionType;
+  counts: number[];
+  total: number;
+  distribution: { label: string; count: number }[];
+  responses: { participantId: Id; text: string; hidden: boolean }[];
+}
+
 export interface LiveJoinProfile {
   name: string;
   email: string;

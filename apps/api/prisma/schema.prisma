@@ -616,8 +616,9 @@ model LiveParticipant {
 
 /// Một đáp án mỗi người mỗi câu; gửi lặp không ghi đè, không cộng điểm (RB-09, RB-10).
 model LiveAnswer {
-  participantId String   @map("participant_id") @db.Uuid
-  questionIndex Int      @map("question_index")
+  hiddenAt      DateTime? @map("hidden_at") @db.Timestamptz(3)
+  participantId String    @map("participant_id") @db.Uuid
+  questionIndex Int       @map("question_index")
   /// SINGLE_CHOICE, TRUE_FALSE, POLL: lựa chọn; null với dạng khác.
   choice        Int?
   /// Dạng khác: AnswerValue ở @aquora/contracts.
@@ -626,7 +627,7 @@ model LiveAnswer {
   correct       Boolean?
   /// 100 nếu đúng, 0 nếu sai hoặc không chấm; không có điểm tốc độ (RB-17).
   points        Int
-  answeredAt    DateTime @default(now()) @map("answered_at") @db.Timestamptz(3)
+  answeredAt    DateTime  @default(now()) @map("answered_at") @db.Timestamptz(3)
 
   participant LiveParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
 

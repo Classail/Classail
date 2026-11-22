@@ -38,13 +38,16 @@ export type QuestionDetails =
   | { rights: string[] } // MATCHING: options là vế trái
   | { maxLength: number }; // OPEN_ENDED
 
-/** Hoán vị ngẫu nhiên 0..n-1 (Fisher-Yates, randomInt của node:crypto). */
+/** Fisher-Yates; trộn lại nếu còn đúng thứ tự gốc khi có ít nhất hai phần tử. */
 export function shuffledIndexes(n: number, random = randomInt): number[] {
   const order = Array.from({ length: n }, (_, i) => i);
-  for (let i = n - 1; i > 0; i--) {
-    const j = random(i + 1);
-    [order[i], order[j]] = [order[j], order[i]];
-  }
+  if (n < 2) return order;
+  do {
+    for (let i = n - 1; i > 0; i--) {
+      const j = random(i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+  } while (order.every((value, index) => value === index));
   return order;
 }
 

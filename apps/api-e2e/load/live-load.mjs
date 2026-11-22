@@ -177,6 +177,7 @@ async function refetch(p) {
   pollMs.push(r.ms);
   if (r.ok) {
     const st = r.json;
+    p.question = st.question;
     const key = `${st.status}:${st.question?.index ?? -1}`;
     p.seen ??= {};
     if (!p.seen[key]) p.seen[key] = now();
@@ -231,12 +232,46 @@ async function questionRound(label, action, reason, index) {
       }
       // trả lời sau khi nhận tín hiệu (hoặc sau 3 giây nếu không có), độ trễ suy nghĩ 0–3 giây
       await sleep(Math.random() * 3000);
+      const syncDeadline = now() + 10000;
+      while (
+        (!p.question || p.question.index !== index) &&
+        now() < syncDeadline
+      )
+        await sleep(10);
       const a = await call(
         'PUT',
         `/live-sessions/${sid}/participants/me/answers/${index}`,
         {
           headers: { 'X-Participant-Token': p.token },
-          body: { choice: Math.floor(Math.random() * 4) },
+          body:
+            p.question?.type === 'MULTIPLE_CHOICE'
+              ? { response: { choices: [0] } }
+              : p.question?.type === 'TRUE_FALSE'
+                ? { response: { choice: 0 } }
+                : p.question?.type === 'FILL_IN'
+                  ? { response: { text: 'CSC10004' } }
+                  : p.question?.type === 'ORDERING'
+                    ? {
+                        response: {
+                          order: p.question.items.map((_, index) => index),
+                        },
+                      }
+                    : p.question?.type === 'MATCHING'
+                      ? {
+                          response: {
+                            matches: p.question.left.map((_, index) => index),
+                          },
+                        }
+                      : p.question?.type === 'OPEN_ENDED'
+                        ? { response: { text: 'Cần thêm ví dụ CSC10004' } }
+                        : {
+                            response: {
+                              choice: Math.floor(
+                                Math.random() *
+                                  (p.question?.options?.length ?? 4),
+                              ),
+                            },
+                          },
         },
       );
       answerMs.push(a.ms);
@@ -278,22 +313,21 @@ async function questionRound(label, action, reason, index) {
   };
 }
 
-await questionRound(
-  'q1',
-  () => call('POST', `/live-sessions/${sid}/start`, { headers: HOST }),
-  'session.started',
-  0,
-);
-await questionRound(
-  'q2',
-  () =>
-    call('POST', `/live-sessions/${sid}/next-question`, {
-      headers: HOST,
-      body: { fromIndex: 0 },
-    }),
-  'question.opened',
-  1,
-);
+const rounds = Number(process.env.ROUNDS ?? 2);
+for (let index = 0; index < rounds; index++) {
+  await questionRound(
+    `q${index + 1}`,
+    () =>
+      index === 0
+        ? call('POST', `/live-sessions/${sid}/start`, { headers: HOST })
+        : call('POST', `/live-sessions/${sid}/next-question`, {
+            headers: HOST,
+            body: { fromIndex: index - 1 },
+          }),
+    index === 0 ? 'session.started' : 'question.opened',
+    index,
+  );
+}
 
 polling = false;
 await Promise.all([...pollers, hostPoller]);

@@ -434,3 +434,16 @@ Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/p
 ### Hiển thị bảng điểm lớp và điểm cá nhân (F16)
 
 Trên web, chi tiết lớp có bảng điểm và nút tải Excel có xác thực. Trang `/learn/grades` chỉ hiện điểm của người đăng nhập ở các lớp chưa bị loại. Các cột xếp theo mốc công bố; ô chưa tham gia là `null`, không tính vào trung bình. Câu khảo sát và trả lời mở không tính vào số câu chấm được. Excel giữ MSSV dạng chữ và giữ ô chưa tham gia trống.
+
+### Live đa dạng câu hỏi (F19)
+
+`POST /live-sessions` chụp mọi dạng câu hỏi bằng bộ chuyển đổi chung; thứ tự hiển thị của câu sắp xếp/ghép cặp được trộn một lần lúc mở phiên. `ParticipantStateView.question` và `LiveHostView.currentQuestion` dùng `AnyQuestionForPlayer`, không chứa đáp án đúng trước khi khoá. `GET participants/me` trả thêm `myResponse` để khôi phục câu trả lời đã gửi.
+
+`PUT /live-sessions/{id}/participants/me/answers/{index}` nhận `response: AnswerValue`; vẫn nhận `choice` của client cũ. Cấu trúc: `{ choice }` cho một đáp án, Đúng/Sai và khảo sát; `{ choices }` cho nhiều đáp án; `{ text }` cho điền/trả lời mở; `{ order }` và `{ matches }` dùng chỉ số đã hiển thị trên thiết bị. Dữ liệu sai cấu trúc, trùng chỉ số, chỉ số vượt giới hạn hoặc vượt độ dài trả `400 VALIDATION_FAILED`. Gửi lại cùng câu giữ nguyên câu trả lời đầu; không ghi đè, không cộng điểm. `gradeAnswer` trong contracts là nguồn chấm chung; khảo sát/trả lời mở không có điểm và không nằm trong mẫu số độ chính xác. Báo cáo và leaderboard có `gradedQuestionCount` khi phiên chứa câu không chấm.
+
+| Phương thức | Đường dẫn                                                       | Quyền | Kết quả                                                                                                                                                                                                                         |
+| ----------- | --------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET         | `/live-sessions/{id}/questions/{index}/results`                 | Host  | `LiveQuestionResults`: số phiếu từng lựa chọn, phân bố `distribution` của câu điền/thứ tự/ghép cặp, tổng câu trả lời và câu mở (không kèm tên người gửi). Chỉ đọc khi câu đã khoá, nếu còn nhận đáp án trả `409 ANSWER_LOCKED`. |
+| PATCH       | `/live-sessions/{id}/questions/{index}/answers/{participantId}` | Host  | `{ "hidden": true }` để ẩn câu mở trước khi chiếu; `false` để cho hiện lại. Trả 204, phát `session.updated` cho host.                                                                                                           |
+
+Host xem được thống kê theo câu ở cả chế độ giáo viên và tự động. Câu mở mặc định chưa chiếu; host duyệt/ẩn rồi chủ động bật hiển thị. Giao diện điện thoại dùng nút lên/xuống cho thứ tự và danh sách chọn cho ghép cặp, hỗ trợ bàn phím và chạm.

@@ -1,7 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { LiveAvatarCatalog } from '@aquora/contracts';
+import type {
+  LiveAvatarCatalog,
+  AnyQuestionForPlayer,
+  AnswerValue,
+} from '@aquora/contracts';
+import { Button } from '../../ui';
 import { Clock, Dices } from 'lucide-react';
 import {
   ACCESSORIES,
@@ -492,6 +497,189 @@ function Group({
         <span className="cap muted">{value}</span>
       </div>
       {children}
+    </div>
+  );
+}
+
+/** Các thao tác dùng được bằng bàn phím và chạm trên điện thoại. */
+export function LiveAnswerEditor({
+  question,
+  locked,
+  busy,
+  onSubmit,
+}: {
+  question: AnyQuestionForPlayer;
+  locked: boolean;
+  busy: boolean;
+  onSubmit: (value: AnswerValue) => void;
+}) {
+  const [text, setText] = useState('');
+  const [choices, setChoices] = useState<number[]>([]);
+  const [order, setOrder] = useState<number[]>(
+    'items' in question ? question.items.map((_, index) => index) : [],
+  );
+  const [matches, setMatches] = useState<(number | null)[]>(
+    'left' in question ? question.left.map(() => null) : [],
+  );
+  const disabled = locked || busy;
+  if (question.type === 'FILL_IN' || question.type === 'OPEN_ENDED')
+    return (
+      <div className="field" style={{ width: '100%' }}>
+        <label className="label" htmlFor="live-text-answer">
+          Câu trả lời của bạn
+        </label>
+        <textarea
+          id="live-text-answer"
+          value={text}
+          maxLength={question.type === 'OPEN_ENDED' ? question.maxLength : 1000}
+          disabled={disabled}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <Button
+          disabled={disabled || !text.trim()}
+          onClick={() => onSubmit({ text })}
+        >
+          Gửi câu trả lời
+        </Button>
+      </div>
+    );
+  if (question.type === 'ORDERING')
+    return (
+      <div style={{ width: '100%' }}>
+        <p>Chạm mũi tên để xếp thứ tự.</p>
+        <ol>
+          {order.map((item, position) => (
+            <li key={item} style={{ padding: 8 }}>
+              {question.items[item]}{' '}
+              <Button
+                size="sm"
+                disabled={disabled || position === 0}
+                aria-label={`Đưa ${question.items[item]} lên`}
+                onClick={() =>
+                  setOrder((previous) => {
+                    const next = [...previous];
+                    [next[position - 1], next[position]] = [
+                      next[position],
+                      next[position - 1],
+                    ];
+                    return next;
+                  })
+                }
+              >
+                ↑
+              </Button>{' '}
+              <Button
+                size="sm"
+                disabled={disabled || position === order.length - 1}
+                aria-label={`Đưa ${question.items[item]} xuống`}
+                onClick={() =>
+                  setOrder((previous) => {
+                    const next = [...previous];
+                    [next[position + 1], next[position]] = [
+                      next[position],
+                      next[position + 1],
+                    ];
+                    return next;
+                  })
+                }
+              >
+                ↓
+              </Button>
+            </li>
+          ))}
+        </ol>
+        <Button disabled={disabled} onClick={() => onSubmit({ order })}>
+          Gửi thứ tự
+        </Button>
+      </div>
+    );
+  if (question.type === 'MATCHING')
+    return (
+      <div style={{ width: '100%' }}>
+        <p>Chọn vế phải tương ứng cho mỗi dòng.</p>
+        {question.left.map((left, index) => (
+          <label className="field" key={index}>
+            {left}
+            <select
+              disabled={disabled}
+              value={matches[index] ?? ''}
+              onChange={(event) =>
+                setMatches((previous) =>
+                  previous.map((value, position) =>
+                    position === index
+                      ? event.target.value === ''
+                        ? null
+                        : Number(event.target.value)
+                      : value,
+                  ),
+                )
+              }
+            >
+              <option value="">Chọn cặp</option>
+              {question.right.map((right, option) => (
+                <option
+                  key={option}
+                  value={option}
+                  disabled={matches.some(
+                    (value, position) => position !== index && value === option,
+                  )}
+                >
+                  {right}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <Button
+          disabled={disabled || matches.some((value) => value === null)}
+          onClick={() => onSubmit({ matches })}
+        >
+          Gửi các cặp
+        </Button>
+      </div>
+    );
+  const options =
+    question.type === 'TRUE_FALSE'
+      ? ['Đúng', 'Sai']
+      : 'options' in question
+        ? question.options
+        : [];
+  return (
+    <div style={{ display: 'grid', gap: 16, width: '100%' }}>
+      {question.type === 'MULTIPLE_CHOICE' && (
+        <p>Chọn tất cả đáp án đúng rồi gửi.</p>
+      )}
+      {options.map((option, index) => (
+        <Button
+          key={index}
+          variant={choices.includes(index) ? 'success' : 'secondary'}
+          disabled={disabled}
+          aria-pressed={
+            question.type === 'MULTIPLE_CHOICE'
+              ? choices.includes(index)
+              : undefined
+          }
+          onClick={() =>
+            question.type === 'MULTIPLE_CHOICE'
+              ? setChoices((previous) =>
+                  previous.includes(index)
+                    ? previous.filter((value) => value !== index)
+                    : [...previous, index],
+                )
+              : onSubmit({ choice: index })
+          }
+        >
+          {String.fromCharCode(65 + index)}. {option}
+        </Button>
+      ))}
+      {question.type === 'MULTIPLE_CHOICE' && (
+        <Button
+          disabled={disabled || !choices.length}
+          onClick={() => onSubmit({ choices })}
+        >
+          Gửi đáp án
+        </Button>
+      )}
     </div>
   );
 }
