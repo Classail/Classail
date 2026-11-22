@@ -46,6 +46,9 @@ export const PAPER_SHEET_ISSUES = [
 ] as const;
 export type PaperSheetIssue = (typeof PAPER_SHEET_ISSUES)[number];
 
+/** Xoá ảnh phiếu sau ngần này ngày kể từ khi bài công bố, giữ kết quả chấm (RB-53, đã chốt ở v0.9). */
+export const PAPER_SHEET_IMAGE_RETENTION_DAYS = 30;
+
 export const PAPER_LIMITS = {
   versions: { min: 1, max: 4 },
   studentIdDigits: 8,
@@ -369,9 +372,9 @@ export interface PaperSheetView {
 
 /** GET /paper-sheets/{id} */
 export interface PaperSheetDetail extends PaperSheetView {
-  /** URL ký có hạn tới ảnh phiếu (RB-53); không lưu URL này. */
-  imageUrl: string;
-  imageUrlExpiresAt: IsoDate;
+  /** URL ký có hạn tới ảnh phiếu (RB-53); không lưu URL này. null khi ảnh đã xoá theo hạn giữ ảnh. */
+  imageUrl: string | null;
+  imageUrlExpiresAt: IsoDate | null;
   recognition: PaperRecognition;
   /** Ô đã chốt theo vị trí in (giống recognition.marks nếu chưa sửa tay). */
   marks: number[][];

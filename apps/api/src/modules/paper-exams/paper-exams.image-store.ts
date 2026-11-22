@@ -13,8 +13,8 @@ export const PAPER_SHEET_BUCKET = 'paper-sheets';
 export const PAPER_SHEET_URL_TTL_SECONDS = 10 * 60;
 
 /**
- * Lưu ảnh phiếu. Ảnh có MSSV và chữ viết của sinh viên: không công khai, không gửi ra ngoài, xoá theo thời hạn
- * giữ ảnh của BRD (RB-53, [Cần chốt] thời hạn).
+ * Lưu ảnh phiếu. Ảnh có MSSV và chữ viết của sinh viên: không công khai, không gửi ra ngoài, xoá 30 ngày sau khi bài
+ * công bố (RB-53; PaperSheetsService.purgeExpiredImages, EssayGradingQueue.purgeExpiredImages).
  */
 export interface PaperSheetImageStore {
   /** Lưu ảnh, trả đường dẫn trong bucket dạng `<examId>/<uuid>.jpg`. */

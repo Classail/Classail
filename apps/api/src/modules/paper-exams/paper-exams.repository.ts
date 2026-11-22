@@ -174,4 +174,13 @@ export interface PaperExamsRepository {
     updates: { id: string; result: Prisma.InputJsonValue | null }[],
   ): Promise<void>;
   deleteSheet(id: string): Promise<void>;
+
+  // ---------- Xoá ảnh 30 ngày sau khi công bố (RB-53, SCRUM-184) ----------
+
+  /** Bài đã công bố trước `before` mà chưa xoá ảnh. */
+  listExamsToPurge(before: Date): Promise<string[]>;
+  /** Đường dẫn ảnh mọi phiếu của bài, kể cả phiếu đã loại. */
+  listSheetImagePaths(examId: string): Promise<string[]>;
+  /** Ghi mốc đã xoá ảnh của bài; điểm và phiếu giữ nguyên. */
+  markImagesPurged(examId: string, at: Date): Promise<void>;
 }

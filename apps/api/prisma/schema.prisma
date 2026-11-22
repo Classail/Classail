@@ -597,6 +597,8 @@ model PaperExam {
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   lockedAt         DateTime?        @map("locked_at") @db.Timestamptz(3)
   publishedAt      DateTime?        @map("published_at") @db.Timestamptz(3)
+  /// Đã xoá ảnh mọi phiếu (30 ngày sau khi công bố, RB-53); điểm giữ nguyên.
+  imagesPurgedAt   DateTime?        @map("images_purged_at") @db.Timestamptz(3)
 
   owner     Account            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   classroom Classroom          @relation(fields: [classId], references: [id], onDelete: Cascade)
@@ -606,6 +608,7 @@ model PaperExam {
 
   @@index([ownerId])
   @@index([classId])
+  @@index([status, publishedAt])
   @@map("paper_exams")
 }
 

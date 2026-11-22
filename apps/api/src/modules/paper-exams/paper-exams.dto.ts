@@ -130,31 +130,31 @@ export class PaperExamQuestionParamsDto {
 
   @ApiProperty({ minimum: 0 })
   @Type(() => Number)
-  @IsInt()
-  @Min(0)
+  @IsInt({ message: 'Vị trí câu phải là số nguyên.' })
+  @Min(0, { message: 'Vị trí câu từ 0.' })
   index!: number;
 }
 
 export class UpdatePaperAnswerKeyDto implements UpdatePaperAnswerKeyRequest {
   @ApiPropertyOptional({ minimum: 0, maximum: 3, description: 'SINGLE_CHOICE' })
   @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(3)
+  @IsInt({ message: 'Đáp án đúng phải là số nguyên.' })
+  @Min(0, { message: 'Đáp án đúng từ A đến D.' })
+  @Max(3, { message: 'Đáp án đúng từ A đến D.' })
   correctIndex?: number;
 
   @ApiPropertyOptional({ type: [Number], description: 'MULTIPLE_CHOICE' })
   @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(4)
-  @IsInt({ each: true })
-  @Min(0, { each: true })
-  @Max(3, { each: true })
+  @IsArray({ message: 'Các đáp án đúng phải là danh sách.' })
+  @ArrayMaxSize(4, { message: 'Tối đa 4 đáp án đúng.' })
+  @IsInt({ each: true, message: 'Mỗi đáp án đúng phải là số nguyên.' })
+  @Min(0, { each: true, message: 'Đáp án đúng từ A đến D.' })
+  @Max(3, { each: true, message: 'Đáp án đúng từ A đến D.' })
   correctIndexes?: number[];
 
   @ApiPropertyOptional({ description: 'TRUE_FALSE' })
   @IsOptional()
-  @IsBoolean()
+  @IsBoolean({ message: 'Đáp án Đúng/Sai phải là true hoặc false.' })
   correct?: boolean;
 }
 
@@ -223,8 +223,8 @@ export class UpdatePaperSheetDto implements UpdatePaperSheetRequest {
     items: { type: 'array', items: { type: 'integer' } },
   })
   @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(60)
+  @IsArray({ message: 'Ô tô phải là danh sách theo từng câu.' })
+  @ArrayMaxSize(60, { message: 'Phiếu có tối đa 60 câu.' })
   marks?: number[][];
 
   @ApiPropertyOptional({ enum: ['CONFIRMED', 'REJECTED'] })

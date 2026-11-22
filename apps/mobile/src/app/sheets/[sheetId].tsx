@@ -146,12 +146,21 @@ export default function SheetScreen() {
           </Text>
         ) : null}
       </Card>
-      <Image
-        source={{ uri: s.imageUrl }}
-        style={styles.image}
-        resizeMode="contain"
-        accessibilityLabel="Ảnh phiếu trả lời"
-      />
+      {s.imageUrl ? (
+        <Image
+          source={{ uri: s.imageUrl }}
+          style={styles.image}
+          resizeMode="contain"
+          accessibilityLabel="Ảnh phiếu trả lời"
+        />
+      ) : (
+        <Card>
+          <Text style={text.muted}>
+            Ảnh phiếu đã được xoá 30 ngày sau khi công bố điểm; kết quả chấm giữ
+            nguyên.
+          </Text>
+        </Card>
+      )}
       {editable ? (
         <Card>
           <TextField
