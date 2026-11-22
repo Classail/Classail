@@ -50,6 +50,8 @@ export interface LeaderboardRow {
 /** GET /live-sessions/{id}/leaderboard: host thấy toàn bộ; người chơi thấy top 10 và hạng mình (RB-29). */
 export interface LeaderboardView {
   sessionId: Id;
+  /** Số câu có chấm điểm; chỉ có khi phiên chứa câu khảo sát hoặc trả lời mở. */
+  gradedQuestionCount?: number;
   rows: LeaderboardRow[];
   me: LeaderboardRow | null;
   total: number;

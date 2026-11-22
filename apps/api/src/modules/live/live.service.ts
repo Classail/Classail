@@ -1,8 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { validateAnswerValue } from '@aquora/contracts';
 import { defaultScorer } from '../../common/scoring';
-import { toQuestionSnapshot } from '../../common/questions';
+import {
+  toQuestionSnapshot,
+  toQuestionForPlayer as questionForPlayer,
+} from '../../common/questions';
 import type {
   CreateLiveResponse,
   JoinLiveResponse,
@@ -689,6 +693,134 @@ export class LiveService {
 
   // ---------- Người chơi (khách hoặc tài khoản) ----------
 
+  async questionResults(
+    user: AuthUser,
+    sessionId: string,
+    index: number,
+  ): Promise<import('@aquora/contracts').LiveQuestionResults> {
+    const session = await this.findHostedSession(user, sessionId);
+    const question = readSnapshot(session)[index];
+    if (!question) throw new AppError('NOT_FOUND', 'Không tìm thấy câu hỏi.');
+    const now = this.clock.now();
+    const participants = await this.repo.listActiveParticipants(sessionId);
+    const unlocked =
+      session.status !== 'ENDED' &&
+      (session.advanceMode === 'TEACHER'
+        ? session.currentIndex === null ||
+          index > session.currentIndex ||
+          (index === session.currentIndex &&
+            (!session.questionStartedAt ||
+              now.getTime() <
+                session.questionStartedAt.getTime() +
+                  session.questionDuration * 1000))
+        : participants.some(
+            (person) =>
+              !person.finishedAt &&
+              (person.currentIndex < index ||
+                (person.currentIndex === index &&
+                  !!person.questionStartedAt &&
+                  now.getTime() <
+                    person.questionStartedAt.getTime() +
+                      session.questionDuration * 1000)),
+          ));
+    if (unlocked)
+      throw new AppError(
+        'ANSWER_LOCKED',
+        'Thống kê chỉ hiển thị khi câu đã khoá.',
+      );
+    const answers = participants.flatMap((person) =>
+      person.answers.filter((answer) => answer.questionIndex === index),
+    );
+    const counts = Array.from(
+      {
+        length:
+          question.type === 'TRUE_FALSE'
+            ? 2
+            : 'options' in question
+              ? question.options.length
+              : 0,
+      },
+      () => 0,
+    );
+    const distribution = new Map<string, number>();
+    const displayed = questionForPlayer(question, index);
+    for (const answer of answers) {
+      const response = answer.response as
+        import('@aquora/contracts').AnswerValue | null;
+      const choices =
+        response && 'choices' in response ? response.choices : [answer.choice];
+      for (const choice of choices)
+        if (choice !== null && counts[choice] !== undefined) counts[choice]++;
+      let label: string | undefined;
+      if (question.type === 'FILL_IN' && response && 'text' in response)
+        label = response.text;
+      if (displayed.type === 'ORDERING' && response && 'order' in response)
+        label = response.order
+          .map((position) => displayed.items[position])
+          .join(' → ');
+      if (displayed.type === 'MATCHING' && response && 'matches' in response)
+        label = response.matches
+          .map(
+            (position, left) =>
+              `${displayed.left[left]} → ${position === null ? '—' : displayed.right[position]}`,
+          )
+          .join('; ');
+      if (label !== undefined)
+        distribution.set(label, (distribution.get(label) ?? 0) + 1);
+    }
+    return {
+      index,
+      type: question.type ?? 'SINGLE_CHOICE',
+      counts,
+      total: answers.length,
+      distribution: [...distribution].map(([label, count]) => ({
+        label,
+        count,
+      })),
+      responses:
+        question.type === 'OPEN_ENDED'
+          ? answers.flatMap((answer) => {
+              const response = answer.response as { text?: string } | null;
+              return typeof response?.text === 'string'
+                ? [
+                    {
+                      participantId: answer.participantId,
+                      text: response.text,
+                      hidden: !!answer.hiddenAt,
+                    },
+                  ]
+                : [];
+            })
+          : [],
+    };
+  }
+
+  async moderateAnswer(
+    user: AuthUser,
+    sessionId: string,
+    index: number,
+    participantId: string,
+    hidden: boolean,
+  ): Promise<void> {
+    const session = await this.findHostedSession(user, sessionId);
+    if (readSnapshot(session)[index]?.type !== 'OPEN_ENDED')
+      throw new AppError('VALIDATION_FAILED', 'Chỉ duyệt câu trả lời mở.');
+    await this.questionResults(user, sessionId, index);
+    if (
+      !(await this.repo.hideAnswer(
+        sessionId,
+        participantId,
+        index,
+        hidden ? this.clock.now() : null,
+      ))
+    )
+      throw new AppError(
+        'PARTICIPANT_NOT_FOUND',
+        'Không tìm thấy câu trả lời.',
+      );
+    this.emitChanged(sessionId, 'session.updated');
+  }
+
   async getJoinProfile(
     user: AuthUser,
     sessionId: string,
@@ -1116,7 +1248,7 @@ export class LiveService {
     const answer =
       dto.response ??
       (dto.choice === undefined ? null : { choice: dto.choice });
-    if (!snapshot || !answer)
+    if (!snapshot)
       throw new AppError('ANSWER_LOCKED', 'Lựa chọn không hợp lệ.');
     if (
       dto.choice !== undefined &&
@@ -1124,6 +1256,14 @@ export class LiveService {
       (dto.choice < 0 || dto.choice >= snapshot.options.length)
     )
       throw new AppError('ANSWER_LOCKED', 'Lựa chọn không hợp lệ.');
+    // Thiếu câu trả lời hoặc sai cấu trúc so với dạng câu hỏi thì từ chối, không ghi (không lộ đáp án đúng).
+    const issues = validateAnswerValue(snapshot, answer);
+    if (!answer || issues.length)
+      throw new AppError(
+        'VALIDATION_FAILED',
+        'Câu trả lời chưa hợp lệ.',
+        issues.map((message) => ({ field: 'response', message })),
+      );
     const score = defaultScorer.score([snapshot], [answer]);
     const result = await this.repo.insertAnswerIfAbsent({
       participantId: me.id,

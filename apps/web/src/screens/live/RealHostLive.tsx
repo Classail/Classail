@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   LiveHostView,
   ParticipantView,
+  LiveQuestionResults,
   ClassMemberView,
 } from '@aquora/contracts';
 import { useParams } from '@/lib/router';
@@ -20,6 +21,13 @@ export default function RealHostLive() {
   const { sid = '' } = useParams();
   const [session, setSession] = useState<LiveHostView | null>(null);
   const [people, setPeople] = useState<ParticipantView[]>([]);
+  const [results, setResults] = useState<LiveQuestionResults | null>(null);
+  const [reviewingAnswers, setReviewingAnswers] = useState(false);
+  const [showResponses, setShowResponses] = useState(false);
+  useEffect(() => {
+    setShowResponses(false);
+    setReviewingAnswers(false);
+  }, [results?.index]);
   const [roster, setRoster] = useState<ClassMemberView[]>([]);
   const [selectedStudents, setSelectedStudents] = useState<
     Record<string, string>
@@ -74,6 +82,14 @@ export default function RealHostLive() {
     setNow(receivedAt);
     setClockOffset(serverTime - (sentAt + receivedAt) / 2);
     setPeople(nextPeople);
+    if (
+      nextSession.currentIndex !== null &&
+      nextSession.questionEndsAt &&
+      Date.parse(nextSession.serverTime) >=
+        Date.parse(nextSession.questionEndsAt)
+    ) {
+      setResults(await liveApi.questionResults(sid, nextSession.currentIndex));
+    } else if (nextSession.advanceMode !== 'AUTO') setResults(null);
     setError('');
   }, [sid]);
 
@@ -342,20 +358,95 @@ export default function RealHostLive() {
               {question && (
                 <>
                   <h3>{question.text}</h3>
+                  {results && results.index === question.index && (
+                    <section aria-label="Thống kê câu hỏi">
+                      <p>{results.total} câu trả lời</p>
+                      {results.counts.map((count, index) => (
+                        <div key={index} style={{ padding: 8 }}>
+                          <span>
+                            {String.fromCharCode(65 + index)}: {count} (
+                            {results.total
+                              ? Math.round((count / results.total) * 100)
+                              : 0}
+                            %)
+                          </span>
+                          <meter
+                            aria-label={`Tỷ lệ đáp án ${index + 1}`}
+                            min={0}
+                            max={Math.max(1, results.total)}
+                            value={count}
+                            style={{ width: '100%' }}
+                          />
+                        </div>
+                      ))}
+                      {results.distribution.map((item) => (
+                        <div key={item.label} style={{ padding: 8 }}>
+                          <p>
+                            {item.label}: {item.count}
+                          </p>
+                          <meter
+                            aria-label={item.label}
+                            min={0}
+                            max={Math.max(1, results.total)}
+                            value={item.count}
+                            style={{ width: '100%' }}
+                          />
+                        </div>
+                      ))}
+                      {results.type === 'OPEN_ENDED' && (
+                        <>
+                          <Button onClick={() => setReviewingAnswers(true)}>
+                            Duyệt câu trả lời
+                          </Button>{' '}
+                          <Button
+                            onClick={() =>
+                              setShowResponses((previous) => !previous)
+                            }
+                          >
+                            {showResponses
+                              ? 'Ẩn câu trả lời trên màn chiếu'
+                              : 'Chiếu câu trả lời đã duyệt'}
+                          </Button>
+                          {showResponses && (
+                            <ul>
+                              {results.responses
+                                .filter((response) => !response.hidden)
+                                .map((response) => (
+                                  <li key={response.participantId}>
+                                    {response.text}
+                                  </li>
+                                ))}
+                            </ul>
+                          )}
+                        </>
+                      )}
+                    </section>
+                  )}
                   <div style={{ display: 'grid', gap: 24, marginTop: 24 }}>
                     {('options' in question
                       ? question.options
                       : question.type === 'TRUE_FALSE'
                         ? ['Đúng', 'Sai']
-                        : []
-                    ).map((choice, i) => (
-                      <HostChoice
-                        key={i}
-                        letter={(['a', 'b', 'c', 'd'] as const)[i]}
-                      >
-                        {choice}
-                      </HostChoice>
-                    ))}
+                        : 'items' in question
+                          ? question.items
+                          : 'left' in question
+                            ? question.left
+                            : []
+                    ).map((choice, i) =>
+                      i < 4 ? (
+                        <HostChoice
+                          key={i}
+                          letter={(['a', 'b', 'c', 'd'] as const)[i]}
+                        >
+                          {choice}
+                        </HostChoice>
+                      ) : (
+                        <div className="choice-host" key={i}>
+                          <strong>{String.fromCharCode(65 + i)}</strong>
+                          <span>{choice}</span>
+                        </div>
+                      ),
+                    )}
                   </div>
                 </>
               )}
@@ -384,6 +475,117 @@ export default function RealHostLive() {
           )}
         </section>
         <section className="card-host" style={{ padding: 24 }}>
+          {reviewingAnswers && results && (
+            <Dialog
+              title="Duyệt trước khi trình chiếu"
+              onClose={() => setReviewingAnswers(false)}
+            >
+              {results.responses.map((response) => (
+                <div key={response.participantId}>
+                  <p>{response.text}</p>
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void act(async () => {
+                        await liveApi.moderate(
+                          sid,
+                          results.index,
+                          response.participantId,
+                          !response.hidden,
+                        );
+                        setResults(
+                          await liveApi.questionResults(sid, results.index),
+                        );
+                      })
+                    }
+                  >
+                    {response.hidden ? 'Cho hiện' : 'Ẩn'}
+                  </Button>
+                </div>
+              ))}
+            </Dialog>
+          )}
+          {session.advanceMode === 'AUTO' && (
+            <section>
+              <h2>Thống kê theo câu</h2>
+              <label>
+                Chọn câu đã khoá{' '}
+                <select
+                  aria-label="Câu xem thống kê"
+                  defaultValue=""
+                  onChange={(event) => {
+                    const index = Number(event.target.value);
+                    void liveApi
+                      .questionResults(sid, index)
+                      .then(setResults)
+                      .catch(handleError);
+                  }}
+                >
+                  <option value="" disabled>
+                    Chọn câu
+                  </option>
+                  {Array.from({ length: session.questionCount }, (_, index) => (
+                    <option key={index} value={index}>
+                      Câu {index + 1}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {results && (
+                <>
+                  <p>
+                    Câu {results.index + 1}: {results.total} câu trả lời
+                  </p>
+                  {results.counts.map((count, index) => (
+                    <p key={index}>
+                      {String.fromCharCode(65 + index)}: {count} (
+                      {results.total
+                        ? Math.round((count / results.total) * 100)
+                        : 0}
+                      %)
+                    </p>
+                  ))}
+                  {results.distribution.map((item) => (
+                    <div key={item.label} style={{ padding: 8 }}>
+                      <p>
+                        {item.label}: {item.count}
+                      </p>
+                      <meter
+                        aria-label={item.label}
+                        min={0}
+                        max={Math.max(1, results.total)}
+                        value={item.count}
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                  ))}
+                  {results.type === 'OPEN_ENDED' && (
+                    <>
+                      <Button onClick={() => setReviewingAnswers(true)}>
+                        Duyệt câu trả lời
+                      </Button>
+                      <Button
+                        onClick={() => setShowResponses((value) => !value)}
+                      >
+                        Ẩn / hiện câu trả lời đã duyệt
+                      </Button>
+                      {showResponses && (
+                        <ul>
+                          {results.responses
+                            .filter((response) => !response.hidden)
+                            .map((response) => (
+                              <li key={response.participantId}>
+                                {response.text}
+                              </li>
+                            ))}
+                        </ul>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </section>
+          )}
           <h2>Người tham gia</h2>
           {rosterError && <p role="alert">{rosterError}</p>}
           {people.length === 0 && <p>Chưa có ai vào phòng.</p>}

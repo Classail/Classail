@@ -80,6 +80,7 @@ function liveAnswers(
             questionIndex,
             choice,
             response: null,
+            hiddenAt: null,
             correct: choice === questions[questionIndex]?.correctIndex,
             points: choice === questions[questionIndex]?.correctIndex ? 100 : 0,
             answeredAt: NOW,

@@ -245,8 +245,15 @@ export class ReportsService {
         session.hideAvatars,
       );
 
+    const gradedQuestionCount = questions.filter((q) =>
+      isGradedType(questionTypeOf(q)),
+    ).length;
     return {
       sessionId: session.id,
+      // Phiên có câu khảo sát hoặc trả lời mở: người chơi tính tỷ lệ đúng trên số câu có chấm.
+      ...(gradedQuestionCount < questions.length
+        ? { gradedQuestionCount }
+        : {}),
       rows: visible.rows.map(toRow),
       me: visible.me ? toRow(visible.me) : null,
       total: ranked.length,

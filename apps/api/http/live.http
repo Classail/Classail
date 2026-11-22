@@ -450,6 +450,44 @@ Content-Type: application/json
 POST {{baseUrl}}/live-sessions/{{sessionId}}/participants/{{participantId}}/allow-rejoin
 Authorization: Bearer {{hostToken}}
 
+### Câu nhiều đáp án (F19; thay index cho đúng dạng của phiên)
+PUT {{baseUrl}}/live-sessions/{{sessionId}}/participants/me/answers/0
+X-Participant-Token: {{participantToken}}
+Content-Type: application/json
+
+{ "response": { "choices": [0, 2] } }
+
+### Câu điền/trả lời mở: không gửi đáp án đúng về client
+PUT {{baseUrl}}/live-sessions/{{sessionId}}/participants/me/answers/2
+X-Participant-Token: {{participantToken}}
+Content-Type: application/json
+
+{ "response": { "text": "CSC10004" } }
+
+### Sắp xếp theo chỉ số hiển thị
+PUT {{baseUrl}}/live-sessions/{{sessionId}}/participants/me/answers/3
+X-Participant-Token: {{participantToken}}
+Content-Type: application/json
+
+{ "response": { "order": [2, 0, 1] } }
+
+### Ghép cặp theo chỉ số vế phải trên màn hình
+PUT {{baseUrl}}/live-sessions/{{sessionId}}/participants/me/answers/4
+X-Participant-Token: {{participantToken}}
+Content-Type: application/json
+
+{ "response": { "matches": [1, 0] } }
+
+### Host đọc thống kê câu đã khoá
+GET {{baseUrl}}/live-sessions/{{sessionId}}/questions/6/results
+Authorization: Bearer {{hostToken}}
+
+### Host ẩn câu trả lời mở trước khi trình chiếu
+PATCH {{baseUrl}}/live-sessions/{{sessionId}}/questions/6/answers/{{participantId}}
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{ "hidden": true }
 
 ### Đối chiếu danh sách lớp: đã gắn, Ngoài danh sách, vắng
 GET {{baseUrl}}/live-sessions/{{sessionId}}/roster

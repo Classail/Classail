@@ -94,6 +94,12 @@ export const LIVE_REPOSITORY = Symbol('LIVE_REPOSITORY');
  * Hàm ghi có điều kiện (trả boolean) là "so sánh rồi ghi": trả false khi dữ liệu đã đổi, service tự xử lý.
  */
 export interface LiveRepository {
+  hideAnswer(
+    sessionId: string,
+    participantId: string,
+    index: number,
+    at: Date | null,
+  ): Promise<boolean>;
   listStudents(
     classId: string,
   ): Promise<{ accountId: string; studentId: string | null; name: string }[]>;

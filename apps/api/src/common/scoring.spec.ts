@@ -193,3 +193,23 @@ describe('Scorer dùng chung (RB-17, RB-18)', () => {
     expect(JSON.stringify({ questions, choices })).toBe(before);
   });
 });
+
+it('khảo sát và câu mở không tham gia mẫu số điểm và độ chính xác', () => {
+  expect(
+    defaultScorer.score(
+      [
+        { type: 'TRUE_FALSE', text: 'Đúng sai', correct: true },
+        { type: 'POLL', text: 'Khảo sát', options: ['A', 'B'] },
+        { type: 'OPEN_ENDED', text: 'Ý kiến', maxLength: 200 },
+      ],
+      [{ choice: 0 }, { choice: 1 }, { text: 'Ví dụ' }],
+    ),
+  ).toEqual({
+    total: 1,
+    correct: 1,
+    wrong: 0,
+    blank: 0,
+    points: 100,
+    accuracy: 100,
+  });
+});

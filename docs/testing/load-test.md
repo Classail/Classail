@@ -87,3 +87,9 @@ Sửa tạm bản build (`PrismaPg({ connectionString, max: 40 })`), 4000 khách
 | Ngày | Môi trường | Mã commit | Kết quả | Người chạy |
 | ---- | ---------- | --------- | ------- | ---------- |
 |      | staging    |           |         |            |
+
+## F19 — tải hỗn hợp các dạng câu
+
+Script `live-load.mjs` hỗ trợ `ROUNDS=7` và `QUIZ_ID` của quiz đủ bảy dạng mới. Phản hồi được tạo theo payload REST; không đọc đáp án đúng.
+
+Lần đo local ngày 21/11/2026 với bản tích hợp live (có đồng bộ socket): 300/300 người, mỗi câu nhận đủ 300 đáp án, không lỗi API. p95 gửi đáp án lần lượt 402; 371; 748; 1011; 426; 236; 159 ms cho nhiều đáp án, Đúng/Sai, điền, sắp xếp, ghép cặp, khảo sát và mở. API và Postgres 17 chạy cùng máy Windows với bộ tạo tải. Đây là số liệu của bản tích hợp; cần đo lại staging và kiểm tra điện thoại thật trước nghiệm thu.

@@ -1,5 +1,6 @@
 import { authHeaders } from '@/lib/api';
 import type {
+  LiveQuestionResults,
   CreateLiveRequest,
   CreateLiveResponse,
   JoinLiveRequest,
@@ -78,6 +79,23 @@ async function request<T>(
 }
 
 export const liveApi = {
+  questionResults: (id: string, index: number) =>
+    request<LiveQuestionResults>(
+      `/live-sessions/${id}/questions/${index}/results`,
+      {},
+      'host',
+    ),
+  moderate: (
+    id: string,
+    index: number,
+    participantId: string,
+    hidden: boolean,
+  ) =>
+    request<void>(
+      `/live-sessions/${id}/questions/${index}/answers/${participantId}`,
+      { method: 'PATCH', body: JSON.stringify({ hidden }) },
+      'host',
+    ),
   joinProfile: (id: string) =>
     request<LiveJoinProfile>(`/live-sessions/${id}/join-profile`, {}, 'host'),
   roster: (classId: string) =>

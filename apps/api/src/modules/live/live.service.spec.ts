@@ -3,6 +3,7 @@ import {
   validateLiveForm,
   validateLiveFormAnswers,
   type LiveForm,
+  type AnyQuestionSnapshot,
   type QuestionSnapshot,
 } from '@aquora/contracts';
 
@@ -312,6 +313,157 @@ async function setup() {
 }
 
 describe('LiveService', () => {
+  describe('F19: câu hỏi đa dạng', () => {
+    const cases: {
+      question: AnyQuestionSnapshot;
+      response: import('@aquora/contracts').AnswerValue;
+      points: number;
+    }[] = [
+      {
+        question: {
+          type: 'MULTIPLE_CHOICE',
+          text: 'Chọn cấu trúc tuyến tính',
+          options: ['Mảng', 'Cây', 'Danh sách', 'Đồ thị'],
+          correctIndexes: [0, 2],
+        },
+        response: { choices: [2, 0] },
+        points: 100,
+      },
+      {
+        question: { type: 'TRUE_FALSE', text: 'Ngăn xếp LIFO', correct: true },
+        response: { choice: 0 },
+        points: 100,
+      },
+      {
+        question: {
+          type: 'FILL_IN',
+          text: 'Mã môn học',
+          acceptedAnswers: ['CSC10004'],
+          caseSensitive: false,
+          ignoreDiacritics: false,
+          ignoreWhitespace: false,
+          numeric: false,
+        },
+        response: { text: 'csc10004' },
+        points: 100,
+      },
+      {
+        question: {
+          type: 'ORDERING',
+          text: 'Sắp xếp',
+          items: ['Một', 'Hai'],
+          displayOrder: [1, 0],
+        },
+        response: { order: [1, 0] },
+        points: 100,
+      },
+      {
+        question: {
+          type: 'MATCHING',
+          text: 'Ghép',
+          pairs: [
+            { left: 'Mảng', right: 'Array' },
+            { left: 'Cây', right: 'Tree' },
+          ],
+          rightOrder: [1, 0],
+        },
+        response: { matches: [1, 0] },
+        points: 100,
+      },
+      {
+        question: {
+          type: 'POLL',
+          text: 'Bạn thích môn nào?',
+          options: ['CSC10004', 'CSC10007'],
+        },
+        response: { choice: 1 },
+        points: 0,
+      },
+      {
+        question: {
+          type: 'OPEN_ENDED',
+          text: 'Ý kiến của bạn',
+          maxLength: 200,
+        },
+        response: { text: 'Cần thêm ví dụ' },
+        points: 0,
+      },
+    ];
+    it.each(cases)(
+      'nhận và chấm $question.type bằng bộ chấm dùng chung',
+      async ({ question, response, points }) => {
+        const { service, repo } = await setup();
+        repo.findSessionById.mockResolvedValue(
+          session({
+            status: 'RUNNING',
+            currentIndex: 0,
+            questionStartedAt: NOW,
+            questions: [
+              question,
+            ] as unknown as LiveSessionWithQuiz['questions'],
+          }),
+        );
+        const insertAnswerIfAbsent = jest
+          .fn()
+          .mockImplementation(async (data) => ({
+            answer: data,
+            created: true,
+          }));
+        Object.assign(repo, {
+          findParticipantByTokenHash: jest
+            .fn()
+            .mockResolvedValue(participantRow()),
+          insertAnswerIfAbsent,
+        });
+        const result = await service.answer(session().id, 'token', 0, {
+          response,
+        });
+        expect(result).toMatchObject({ outcome: 'ACCEPTED', response });
+        expect(insertAnswerIfAbsent).toHaveBeenCalledWith(
+          expect.objectContaining({ response, points }),
+        );
+      },
+    );
+    it('không lộ đáp án và thứ tự đúng trong payload người chơi', () => {
+      for (const { question } of cases) {
+        const player = toQuestionForPlayer(question, 0);
+        expect(player).not.toHaveProperty('correctIndexes');
+        expect(player).not.toHaveProperty('acceptedAnswers');
+        expect(player).not.toHaveProperty('displayOrder');
+        expect(player).not.toHaveProperty('rightOrder');
+        expect(player).not.toHaveProperty('correct');
+      }
+    });
+    it.each([{ choices: [0, 0] }, { choices: [5] }, { text: 'x' }, null])(
+      'chặn câu trả lời sai dạng qua API: %p',
+      async (response) => {
+        const { service, repo } = await setup();
+        repo.findSessionById.mockResolvedValue(
+          session({
+            status: 'RUNNING',
+            currentIndex: 0,
+            questionStartedAt: NOW,
+            questions: [
+              cases[0].question,
+            ] as unknown as LiveSessionWithQuiz['questions'],
+          }),
+        );
+        const insertAnswerIfAbsent = jest.fn();
+        Object.assign(repo, {
+          findParticipantByTokenHash: jest
+            .fn()
+            .mockResolvedValue(participantRow()),
+          insertAnswerIfAbsent,
+        });
+        await expect(
+          service.answer(session().id, 'token', 0, {
+            response: response as never,
+          }),
+        ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+        expect(insertAnswerIfAbsent).not.toHaveBeenCalled();
+      },
+    );
+  });
   describe('F14: gắn MSSV và vào lại', () => {
     it.each([undefined, HA])(
       'policy không yêu cầu đăng nhập hoặc thuộc danh sách lớp',
@@ -618,7 +770,7 @@ describe('LiveService', () => {
       expect(question).toEqual({
         index: 0,
         text: first.text,
-        options: first.options,
+        options: 'options' in first ? first.options : [],
       });
       expect(question).not.toHaveProperty('correctIndex');
     });
@@ -1950,6 +2102,7 @@ describe('LiveService', () => {
                   questionIndex: 0,
                   choice: 1,
                   response: null,
+                  hiddenAt: null,
                   answeredAt,
                   correct: true,
                   points: 100,
