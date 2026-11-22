@@ -1,27 +1,35 @@
-# Chính sách dữ liệu cho pilot
+# Chính sách dữ liệu
 
-**Trạng thái: bản nháp v0.1 (09/11/2026), chờ chủ sản phẩm duyệt.** Ngày 13/11/2026 giữ nguyên các đề xuất, chốt trước pilot. BRD mục 9 yêu cầu chốt chính sách lưu giữ, xoá và truy cập hỗ trợ trước pilot với dữ liệu thật (NFR-06, NFR-07, AC-10, Q05). Các mục đánh dấu **[Cần chốt]** là đề xuất của nhóm, chủ sản phẩm quyết định trước khi duyệt.
+**Trạng thái: bản nháp v0.2 (21/11/2026), chờ chủ sản phẩm duyệt.** Áp dụng cho pilot và bản phát hành v1.0 (25/12/2026). Bản v0.2 cập nhật theo BRD v0.9: MSSV trong danh sách lớp, ảnh phiếu kiểm tra giấy, chấm tự luận có AI gợi ý, điều khoản có phiên bản, xoá tài khoản và tải dữ liệu của tôi, nhật ký thao tác. BRD yêu cầu chốt chính sách lưu giữ, xoá và truy cập hỗ trợ trước khi dùng dữ liệu thật (NFR-06, NFR-07, NFR-12, AC-10). Các mục đánh dấu **[Cần chốt]** là đề xuất của nhóm, chủ sản phẩm quyết định trước khi duyệt.
 
 ## 1. Phạm vi
 
-- Áp dụng cho pilot Aquora tại Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM (HCMUS): giáo viên, người học được mời vào tổ chức HCMUS, và khách tham gia live bằng PIN.
+- Áp dụng cho pilot và bản phát hành v1.0 của Aquora tại Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM (HCMUS): giáo viên, người học được mời vào tổ chức HCMUS, và khách tham gia live bằng PIN.
 - Thời gian pilot: **[Cần chốt]** ngày bắt đầu, ngày kết thúc.
 - Không áp dụng cho môi trường phát triển và staging trước pilot: các môi trường đó chỉ chứa dữ liệu mẫu HCMUS do nhóm tạo, không có dữ liệu người dùng thật.
 
 ## 2. Dữ liệu thu thập
 
-| Loại         | Gồm                                                                   | Của ai               | Để làm gì                                |
-| ------------ | --------------------------------------------------------------------- | -------------------- | ---------------------------------------- |
-| Tài khoản    | Email, tên hiển thị, mật khẩu (Supabase Auth chỉ lưu bản băm)         | Giáo viên, người học | Đăng nhập, hiện tên trong lớp và báo cáo |
-| Tổ chức      | Vai trò trong tổ chức, lời mời (người mời, thời điểm, trạng thái)     | Thành viên HCMUS     | Phân quyền (RB-31 đến RB-34)             |
-| Nội dung     | Quiz, câu hỏi, đáp án đúng                                            | Giáo viên            | Tổ chức hoạt động                        |
-| Lớp          | Danh sách lớp, thời điểm vào và bị loại                               | Người học            | Giao bài, live lớp                       |
-| Kết quả      | Lượt làm, đáp án đã chọn, thời điểm lưu và nộp, điểm                  | Người học            | Chấm điểm, báo cáo cho giáo viên         |
-| Live         | Tên do người tham gia tự đặt, nhân vật, đáp án, thời điểm trả lời     | Khách và người học   | Chấm điểm, bảng xếp hạng, báo cáo phiên  |
-| Thông báo    | Nội dung thông báo trong ứng dụng, trạng thái đã đọc                  | Giáo viên, người học | Báo lời mời, kết quả                     |
-| Log kỹ thuật | Thời điểm, đường dẫn API, mã lỗi; có thể có email trong thông báo lỗi | Mọi người dùng       | Điều tra lỗi, sự cố                      |
+| Loại                | Gồm                                                                                                     | Của ai                      | Để làm gì                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------- | ---------------------------------------------------- |
+| Tài khoản           | Email, tên hiển thị, mật khẩu (Supabase Auth chỉ lưu bản băm)                                           | Giáo viên, người học        | Đăng nhập, hiện tên trong lớp và báo cáo             |
+| Tổ chức             | Vai trò trong tổ chức, lời mời (người mời, thời điểm, trạng thái)                                       | Thành viên HCMUS            | Phân quyền (RB-31 đến RB-34)                         |
+| Nội dung            | Quiz, câu hỏi, đáp án đúng                                                                              | Giáo viên                   | Tổ chức hoạt động                                    |
+| Lớp                 | Danh sách lớp, thời điểm vào và bị loại                                                                 | Người học                   | Giao bài, live lớp                                   |
+| Kết quả             | Lượt làm, đáp án đã chọn, thời điểm lưu và nộp, điểm                                                    | Người học                   | Chấm điểm, báo cáo cho giáo viên                     |
+| Live                | Tên do người tham gia tự đặt, nhân vật, đáp án, thời điểm trả lời                                       | Khách và người học          | Chấm điểm, bảng xếp hạng, báo cáo phiên              |
+| Thông báo           | Nội dung thông báo trong ứng dụng, trạng thái đã đọc                                                    | Giáo viên, người học        | Báo lời mời, kết quả                                 |
+| Log kỹ thuật        | Thời điểm, đường dẫn API, mã lỗi; có thể có email trong thông báo lỗi                                   | Mọi người dùng              | Điều tra lỗi, sự cố                                  |
+| MSSV                | Mã số sinh viên trong danh sách lớp do giảng viên nhập (RB-56)                                          | Người học                   | Gắn kết quả live lớp, phiếu kiểm tra giấy, bảng điểm |
+| Form live lớp       | Mã định danh (thường là MSSV) và các trường giảng viên đặt (RB-58)                                      | Người tham gia live lớp     | Gắn kết quả vào sinh viên                            |
+| Ảnh phiếu           | Ảnh phiếu trắc nghiệm và trang tự luận đã làm: có MSSV, họ tên in sẵn, chữ viết tay                     | Người học                   | Nhận dạng, chấm điểm, giảng viên xem lại (RB-53)     |
+| Gợi ý của AI        | Chữ AI chép từ vùng trả lời tự luận, điểm gợi ý, độ tin cậy, nhận xét; điểm và nhận xét giảng viên chốt | Người học                   | Giảng viên duyệt điểm (RB-78, RB-82)                 |
+| Nhật ký gọi AI      | Bài, câu, mô hình, số token, chi phí ước tính, kết quả; không có ảnh, chữ hay danh tính                 | Không gắn người             | Chứng minh RB-80, RB-81, hạn mức chi phí             |
+| Điều khoản          | Phiên bản điều khoản đã đồng ý và thời điểm (RB-62)                                                     | Mọi tài khoản               | Bằng chứng đồng ý                                    |
+| Nhật ký thao tác    | Chủ thể, hành động, đối tượng, tổ chức, thời điểm; không có email, tên, đáp án (RB-69)                  | Giáo viên, quản trị tổ chức | Điều tra sự cố, vận hành                             |
+| Báo cáo lỗi của app | Loại lỗi, phiên bản app, hệ điều hành; đã lọc email, MSSV, mã, token (NFR-11)                           | Giảng viên dùng app         | Sửa lỗi app                                          |
 
-Không thu thập: số điện thoại, ngày sinh, mã số sinh viên, ảnh, vị trí. Khách live không cần email hay tài khoản; tên khách có thể là biệt danh và không dùng để xác minh danh tính (RISK-05). Nhân vật live không lưu vào tài khoản (RB-36).
+Không thu thập: số điện thoại, ngày sinh, vị trí (ảnh phiếu bị bỏ EXIF và GPS trước khi lưu). Khách live không cần email hay tài khoản; tên khách có thể là biệt danh và không dùng để xác minh danh tính (RISK-05). Nhân vật live không lưu vào tài khoản (RB-36).
 
 ## 3. Ai thấy gì
 
@@ -29,12 +37,16 @@ Quyền xem trong ứng dụng theo BRD mục 7 và RB-19: giáo viên chỉ th�
 
 ## 4. Lưu ở đâu
 
-| Nhà cung cấp | Dữ liệu                                          | Vị trí                     |
-| ------------ | ------------------------------------------------ | -------------------------- |
-| Supabase     | Database và Auth (toàn bộ dữ liệu ở mục 2)       | Singapore (ap-southeast-1) |
-| Render       | API; log kỹ thuật                                | Singapore                  |
-| Vercel       | Giao diện web; không lưu dữ liệu người dùng      | Mạng phân phối toàn cầu    |
-| GitHub       | Mã nguồn, image API; không có dữ liệu người dùng | Hoa Kỳ                     |
+| Nhà cung cấp        | Dữ liệu                                                                                                                                        | Vị trí                                                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Supabase            | Database và Auth (toàn bộ dữ liệu ở mục 2)                                                                                                     | Singapore (ap-southeast-1)                                                                                   |
+| Render              | API; log kỹ thuật                                                                                                                              | Singapore                                                                                                    |
+| Vercel              | Giao diện web; không lưu dữ liệu người dùng                                                                                                    | Mạng phân phối toàn cầu                                                                                      |
+| GitHub              | Mã nguồn, image API; không có dữ liệu người dùng                                                                                               | Hoa Kỳ                                                                                                       |
+| Supabase Storage    | Ảnh phiếu kiểm tra giấy và tự luận, bucket riêng tư `paper-sheets`                                                                             | Singapore (ap-southeast-1)                                                                                   |
+| Google (Gemini API) | Chỉ ảnh vùng trả lời từng câu tự luận, nội dung câu, đáp án mẫu, rubric; không có họ tên, MSSV hay ảnh cả trang (RB-80). Tắt được cho từng bài | **[Cần chốt]** theo điều khoản Gemini API; chỉ dùng gói cam kết không dùng dữ liệu để huấn luyện (SCRUM-189) |
+| Expo (EAS)          | Bản build và bản cập nhật của app giảng viên; không có dữ liệu người dùng                                                                      | Hoa Kỳ                                                                                                       |
+| Sentry              | Báo cáo lỗi của app giảng viên đã làm sạch (công cụ cho web và API chốt ở feature theo dõi lỗi)                                                | **[Cần chốt]** vùng dữ liệu                                                                                  |
 
 Kết nối dùng HTTPS. Khoá secret của Supabase chỉ nằm ở API trên Render, không có trong frontend hay repo. Data API của Supabase tắt cho schema `public`; mọi truy cập dữ liệu đi qua API NestJS có kiểm tra quyền.
 
@@ -51,16 +63,22 @@ Kết nối dùng HTTPS. Khoá secret của Supabase chỉ nằm ở API trên R
 
 ## 6. Lưu giữ và xoá
 
-| Dữ liệu                        | Giữ trong bao lâu                                                                                                           |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Tài khoản, lớp, quiz, kết quả  | Suốt pilot; **[Cần chốt]** xoá hết sau 30 ngày kể từ ngày kết thúc pilot. Trước khi xoá, giáo viên tải báo cáo CSV của mình |
-| Log kỹ thuật                   | Theo thời hạn mặc định của Render và Supabase; không xuất log ra nơi khác                                                   |
-| Bản sao lưu                    | **[Cần chốt]** giữ 7 ngày gần nhất, xoá cùng lúc với dữ liệu sau pilot                                                      |
-| Dữ liệu dùng cho báo cáo đồ án | Chỉ số tổng hợp (số người, tỷ lệ hoàn thành, thời gian), không có tên hay email                                             |
+| Dữ liệu                                                  | Giữ trong bao lâu                                                                                                              |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Tài khoản, lớp, quiz, kết quả                            | Suốt pilot; **[Cần chốt]** xoá hết sau 30 ngày kể từ ngày kết thúc pilot. Trước khi xoá, giáo viên tải báo cáo CSV của mình    |
+| Log kỹ thuật                                             | Theo thời hạn mặc định của Render và Supabase; không xuất log ra nơi khác                                                      |
+| Bản sao lưu                                              | **[Cần chốt]** giữ 7 ngày gần nhất, xoá cùng lúc với dữ liệu sau pilot                                                         |
+| Dữ liệu dùng cho báo cáo đồ án                           | Chỉ số tổng hợp (số người, tỷ lệ hoàn thành, thời gian), không có tên hay email                                                |
+| Ảnh phiếu trắc nghiệm, ảnh trang và vùng trả lời tự luận | Xoá 30 ngày sau khi bài công bố, giữ điểm và nhận xét (RB-53, đã chốt). Tự luận đã tự động; phiếu trắc nghiệm chưa (SCRUM-184) |
+| Ảnh chờ gửi trên điện thoại giảng viên                   | Xoá ngay khi gửi xong; chưa gửi được thì xoá sau 7 ngày (RB-73)                                                                |
+| Nhật ký thao tác                                         | **[Cần chốt]** 12 tháng (RB-69); chỉ người trực vận hành xem                                                                   |
+| Nhật ký gọi AI                                           | Theo bài; **[Cần chốt]** giữ cả khi bài bị xoá để tính chi phí (SCRUM-182)                                                     |
 
-**Yêu cầu xoá của một người dùng:** gửi cho giáo viên hoặc quản trị tổ chức, chuyển tới người trực; xử lý trong **[Cần chốt]** 7 ngày. MVP chưa có màn hình tự xoá tài khoản, người trực xử lý trên database. Xoá thẳng tài khoản người học làm mất lượt làm của họ và đổi số liệu báo cáo của giáo viên, nên đề xuất **[Cần chốt]** ẩn danh: đổi tên thành "Người dùng đã xoá", thay email bằng giá trị không định danh, xoá tài khoản khỏi Supabase Auth, giữ điểm để báo cáo không lệch.
+**Xoá tài khoản (RB-63 đến RB-65):** chính người dùng tự xoá trong trang tài khoản, xác nhận bằng email; không ai xoá hộ. Hệ thống ẩn danh: xoá họ tên, email và thông tin đăng nhập, kết quả và điểm giữ dưới tên "Tài khoản đã xoá" (`DELETED_ACCOUNT_NAME`) để báo cáo của giảng viên không đổi; MSSV trong danh sách lớp là dữ liệu của tổ chức, **[Cần chốt]** mặc định giữ. Bị chặn khi đang chủ trì live, có bài giao hay bài kiểm tra giấy đang mở, hoặc là quản trị tổ chức còn thành viên. Đang làm (SCRUM-174).
 
-**Rời lớp hay tổ chức** không xoá dữ liệu: bị loại khỏi lớp vẫn giữ lịch sử (RB-23), bị loại khỏi tổ chức vẫn giữ quiz, lớp, kết quả (RB-34).
+**Tải dữ liệu của tôi (RB-66):** một tệp JSON gồm hồ sơ, tổ chức và vai trò, lớp, lượt làm và điểm đã công bố, live gắn với tài khoản, điểm kiểm tra giấy và tự luận đã công bố, quiz mình sở hữu; không có dữ liệu người khác, độ tin cậy hay chữ AI chép.
+
+**Rời lớp hay tổ chức** không xoá dữ liệu: bị loại khỏi lớp vẫn giữ lịch sử (RB-23), bị loại khỏi tổ chức vẫn giữ quiz, lớp, kết quả (RB-34). Hiện loại khỏi tổ chức đang xoá luôn MSSV của người đó; sửa trong SCRUM-186.
 
 ## 7. Sự cố lộ dữ liệu
 
@@ -74,7 +92,9 @@ Kết nối dùng HTTPS. Khoá secret của Supabase chỉ nằm ở API trên R
 - [ ] Chủ sản phẩm chốt các mục **[Cần chốt]**.
 - [ ] Đối chiếu với quy định hiện hành về bảo vệ dữ liệu cá nhân và quy định của HCMUS về dữ liệu sinh viên (giảng viên hướng dẫn hoặc phòng ban phụ trách xác nhận).
 - [ ] Có nội dung thông báo ngắn cho người tham gia pilot: dữ liệu nào được thu thập, dùng làm gì, giữ bao lâu, liên hệ ai để xoá.
+- [ ] Ghi điều khoản Gemini API đã kiểm (gói, ngày kiểm) ở mục 4 trước buổi chấm tự luận thật (SCRUM-189).
 
-| Phiên bản | Ngày       | Người duyệt | Ghi chú      |
-| --------- | ---------- | ----------- | ------------ |
-| v0.1      | 09/11/2026 |             | Bản nháp đầu |
+| Phiên bản | Ngày       | Người duyệt | Ghi chú                                                                                                      |
+| --------- | ---------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
+| v0.1      | 09/11/2026 |             | Bản nháp đầu                                                                                                 |
+| v0.2      | 21/11/2026 |             | Theo BRD v0.9: MSSV, ảnh phiếu, AI gợi ý điểm, điều khoản, xoá tài khoản, nhật ký thao tác, nhà cung cấp mới |

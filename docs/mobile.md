@@ -97,6 +97,7 @@ Trước buổi pilot: mở Sentry → Alerts, tạo cảnh báo email khi có c
 - [ ] Bản build cài được trên máy của 2 giảng viên pilot (một iPhone qua TestFlight hoặc máy đăng ký, một Android qua APK), đăng nhập được.
 - [ ] Quét thử 5 phiếu in thật trên mạng trường; tắt Wi-Fi giữa chừng rồi bật lại, không mất phiếu.
 - [ ] Sentry nhận được một lỗi thử (bản `preview`) và không có MSSV, họ tên trong sự kiện.
+- [ ] Nếu buổi pilot chấm tự luận có AI: đã xác nhận điều khoản Gemini API không dùng dữ liệu để huấn luyện và ghi vào `docs/operations/data-policy.md` (RB-80).
 - [ ] Gửi giảng viên hướng dẫn ở `docs/operations/huong-dan-app-giang-vien.md` và số liên hệ hỗ trợ trong buổi.
 
 ## 4. Quét phiếu trắc nghiệm (F27)
@@ -104,12 +105,12 @@ Trước buổi pilot: mở Sentry → Alerts, tạo cảnh báo email khi có c
 Luồng: Lớp của tôi → lớp → bài kiểm tra giấy (đang nhận phiếu) → **Quét phiếu**. Căn cứ: BRD v0.9 RB-71 đến RB-74, NFR-13.
 
 - **Chụp:** camera sau, khung A4 có bốn góc để đặt bốn mốc đen của phiếu. Bật "Tự chụp" thì app chụp khi máy đứng yên khoảng 0,7 giây (đọc gia tốc kế), và chỉ chụp tiếp khi đã thấy máy di chuyển sang phiếu khác. Nút chụp tay luôn dùng được.
-- **Hàng đợi** (`src/scan/queue.ts`): chụp xong ảnh chuyển vào `Documents/scan-queue/` của app, danh sách lưu ở `queue.json` trước khi tải lên, nên tắt app không mất ảnh. Có mạng thì gửi lần lượt; mất mạng thì giữ, thử lại sau 2, 5, 15, 30 rồi 60 giây, và chạy lại ngay khi có mạng hoặc mở lại app. Tải lên xong thì xoá ảnh; ảnh quá 7 ngày chưa gửi được thì xoá (màn bài báo trước 24 giờ).
+- **Hàng đợi** (`src/scan/queue.ts`): chụp xong ảnh chuyển vào `Documents/scan-queue/` của app, danh sách lưu ở `queue.json` trước khi tải lên, nên tắt app không mất ảnh. Có mạng thì gửi lần lượt; mất mạng thì giữ, thử lại sau 2, 5, 15, 30 rồi 60 giây, và chạy lại ngay khi có mạng hoặc mở lại app. Tải lên xong thì xoá ảnh; ảnh quá 7 ngày chưa gửi được thì xoá. RB-73 yêu cầu báo trước khi xoá: app đã tính danh sách ảnh sắp hết hạn nhưng chưa màn nào hiện (SCRUM-183).
 - **Không trùng phiếu:** mỗi ảnh có `clientUploadId` sinh lúc chụp; máy chủ gặp lại mã này thì trả phiếu đã có (`docs/backend/paper-exams.md` mục 4).
 - **Ảnh không đọc được mốc góc** (`PAPER_SHEET_UNREADABLE`) hay bài không còn nhận phiếu: bỏ ảnh, báo giảng viên chụp lại; không thử lại.
 - **Kết quả:** thẻ dưới màn quét hiện phiếu vừa chấm (MSSV, tên, mã đề, điểm thang 10) hoặc lý do chờ xem lại. Màn bài có danh sách phiếu, số sinh viên chưa có phiếu và hàng chờ xem lại; mở phiếu để xem ảnh, sửa MSSV, mã đề, ô tô rồi xác nhận hoặc loại.
 
-Giới hạn hiện tại: tự chụp dựa vào việc máy đứng yên, chưa tự nhận ra bốn mốc góc ngay trên máy; ảnh thiếu mốc góc bị máy chủ từ chối trong vài giây và app báo chụp lại. Nhận mốc góc trên máy cần VisionCamera và frame processor (ADR-0006), làm khi có bộ ảnh thử của F31.
+Giới hạn hiện tại: tự chụp dựa vào việc máy đứng yên, chưa tự nhận ra bốn mốc góc ngay trên máy; ảnh thiếu mốc góc bị máy chủ từ chối trong vài giây và app báo chụp lại. Nhận mốc góc trên máy cần VisionCamera và frame processor (ADR-0006). RB-72 ghi "tự chụp khi thấy đủ bốn mốc góc và ảnh đủ nét": chủ dự án cần chốt v1.0 chấp nhận cách tự chụp hiện tại (ghi vào BRD) hay làm nhận mốc góc.
 
 ## 5. Chụp và duyệt bài tự luận (F30)
 

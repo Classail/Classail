@@ -4,6 +4,8 @@ Backend NestJS của Aquora. Kiến trúc và design pattern: [ADR-0002](../../d
 
 **Khung đã dựng sẵn đủ tệp.** Thành viên chỉ điền thân các hàm đánh dấu `TODO(SCRUM-xx)`, **không tạo, xoá hay đổi tên tệp** trong `src/`. CI chặn bằng `pnpm nx run api:check-structure`.
 
+Ngoại lệ: một số task phải sửa hàm đã làm xong (không có TODO), ví dụ live lớp sửa `LiveService.join`, dạng câu hỏi mới sửa `QuizzesService` và `common/scoring.ts`, nhật ký thao tác thêm điểm phát sự kiện ở nhiều service, quyền dữ liệu cá nhân sửa guard. Hàm nào được sửa thì ghi rõ trong mô tả hoặc bình luận của task trên Jira (danh sách theo lượt soát ở `docs/testing/soat-nghiep-vu-2026-11-21.md`); sửa luôn JSDoc "Quy tắc" và test của hàm đó. Vẫn không tạo, xoá hay đổi tên tệp.
+
 ## Chạy
 
 ```bash
