@@ -2615,3 +2615,20 @@ describe('LivePrismaRepository: khóa đáp án', () => {
     },
   );
 });
+
+describe('LivePrismaRepository.findQuizForSnapshot (SCRUM-104)', () => {
+  it('lấy quiz và câu hỏi trong một câu SQL (join) để không trộn hai phiên bản', async () => {
+    const quiz = { id: 'quiz-1', title: 'A', questions: [] };
+    const findUnique = jest.fn().mockResolvedValue(quiz);
+    const repo = new LivePrismaRepository({
+      db: { quiz: { findUnique } },
+    } as unknown as PrismaService);
+
+    await expect(repo.findQuizForSnapshot('quiz-1')).resolves.toBe(quiz);
+    expect(findUnique).toHaveBeenCalledWith({
+      relationLoadStrategy: 'join',
+      where: { id: 'quiz-1' },
+      include: { questions: { orderBy: { position: 'asc' } } },
+    });
+  });
+});
