@@ -197,7 +197,13 @@ function Seating({ initial }: { initial: ExamSeatingDetail }) {
         </div>
       }
     >
-      <div style={{ display: 'grid', gap: 16 }}>
+      <div
+        style={{
+          display: 'grid',
+          gap: 16,
+          gridTemplateColumns: 'minmax(0, 1fr)',
+        }}
+      >
         {!open && (
           <Notice tone="success" title="Buổi thi đã kết thúc">
             Kết thúc lúc {s.finishedAt ? vnTime(s.finishedAt) : ''}; mở lại được
@@ -290,7 +296,8 @@ function SeatMap({
       ),
     [s.participants],
   );
-  const size = s.layout.cols > 12 ? 64 : 84;
+  // Ô nhỏ dần theo số cột; sơ đồ rộng hơn khung thì cuộn ngang bên trong, không làm tràn cả trang.
+  const size = s.layout.cols > 14 ? 60 : s.layout.cols > 8 ? 68 : 84;
   const board = (
     <div
       style={{
@@ -307,7 +314,7 @@ function SeatMap({
     </div>
   );
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <div style={{ overflowX: 'auto', maxWidth: '100%', minWidth: 0 }}>
       <div style={{ display: 'grid', gap: 8, width: 'max-content' }}>
         {s.layout.board === 'TOP' && board}
         <div
@@ -414,7 +421,13 @@ function SeatsTab({
   };
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
+    <div
+      style={{
+        display: 'grid',
+        gap: 16,
+        gridTemplateColumns: 'minmax(0, 1fr)',
+      }}
+    >
       <Card
         style={{
           padding: 16,
@@ -528,7 +541,13 @@ function ProctorTab({
     );
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
+    <div
+      style={{
+        display: 'grid',
+        gap: 16,
+        gridTemplateColumns: 'minmax(0, 1fr)',
+      }}
+    >
       <Card style={{ padding: 16, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
         <Badge bg="var(--success-bg)">Có mặt {count('PRESENT')}</Badge>
         <Badge bg="#FFF0D6">Đến muộn {count('LATE')}</Badge>
