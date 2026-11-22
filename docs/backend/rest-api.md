@@ -226,6 +226,13 @@ Môn học và kho quiz theo môn (BRD v0.7 BR-TEA-11, RB-54, RB-55). Môn thu�
 
 `GET /class-enrollments/{code}` chuẩn hóa mã không phân biệt hoa thường và trả `200` với `{ "id": "…", "name": "CSC10004 · Nhóm 2" }` khi mã hợp lệ. Mã không tồn tại hoặc đã bị đổi trả `404 CLASS_CODE_INVALID`; lớp đã lưu trữ trả `409 CLASS_ARCHIVED`. Endpoint không trả roster, email, tên giáo viên hay thông tin tổ chức. Giới hạn tần suất theo RB-70 (`RATE_LIMITS` ở contracts) chưa có ở API, làm trong SCRUM-175. Gửi lại email kích hoạt tối đa 5 lần mỗi giờ mỗi người (RB-57) chưa được kiểm (SCRUM-146).
 
+Nhập sinh viên vào lớp (F11, SCRUM-146):
+
+- Tải file mẫu qua `GET /classes/members/template` (hoặc frontend tự sinh CSV), tối đa 500 dòng một lần nhập.
+- `POST /classes/{classId}/members/import/preview`: kiểm tra và phân loại từng dòng theo kết quả `outcome` (`VALID`, `EXISTING_ACCOUNT`, `ALREADY_IN_CLASS`, `DUPLICATE_IN_FILE`, `DUPLICATE_STUDENT_ID_DIFF_EMAIL`, `INVALID_EMAIL`, `MISSING_STUDENT_ID`, `MISSING_NAME`). MSSV duy nhất trong tổ chức; cùng MSSV khác email thì báo lỗi.
+- `POST /classes/{classId}/members/import`: thực hiện ghi nhận danh sách. Sinh viên chưa có tài khoản sẽ được tạo tài khoản chờ kích hoạt (`status: INACTIVE`), thêm vào tổ chức với vai trò `LEARNER`, gán vào lớp và bắn sự kiện `invitation.created` kèm token kích hoạt (F12). Sinh viên đã có tài khoản sẽ được thêm thẳng vào lớp (`status: JOINED`), nhận thông báo trong ứng dụng và email thông báo. Nếu sinh viên được thêm vào nhiều lớp thì chỉ một tài khoản và chỉ kích hoạt một lần. Nhập lại cùng file không tạo trùng.
+- `POST /classes/{classId}/members/{accountId}/resend-activation` và `POST /classes/{classId}/members/resend-all-activations`: cập nhật token kích hoạt mới và gửi lại email kích hoạt cho một hoặc toàn bộ sinh viên chưa kích hoạt trong lớp.
+
 ### Assignments (E5, SCRUM-93)
 
 | Phương thức | Đường dẫn                                       | Quyền      | Việc                                                     | Màn, quy tắc             |
