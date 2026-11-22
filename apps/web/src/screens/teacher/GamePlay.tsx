@@ -579,14 +579,17 @@ function PictureBoard({
   state: PlayState;
   onPick: (i: number) => void;
 }) {
+  // Khung ôm sát ảnh (không co ảnh bằng object-fit) để lưới ô che trùng đúng ảnh, kể cả ảnh dọc (RB-85).
   return (
     <div
       style={{
         position: 'relative',
-        width: 'min(100%, 1100px)',
+        display: 'inline-block',
+        maxWidth: 'min(100%, 1100px)',
         borderRadius: 16,
         overflow: 'hidden',
         background: '#000',
+        lineHeight: 0,
       }}
     >
       {imageUrl && (
@@ -598,10 +601,11 @@ function PictureBoard({
               : 'Bức tranh đang bị che'
           }
           style={{
-            width: '100%',
             display: 'block',
+            width: 'auto',
+            height: 'auto',
+            maxWidth: '100%',
             maxHeight: '72vh',
-            objectFit: 'contain',
           }}
         />
       )}
