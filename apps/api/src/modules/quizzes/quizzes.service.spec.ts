@@ -1,10 +1,15 @@
+import type { AnyQuestionInput, QuizIssue } from '@aquora/contracts';
+import { QUESTION_TYPES, QUESTION_IMPORT_COLUMNS } from '@aquora/contracts';
+import { QuestionImportParser } from './quiz-import.parser';
+import { QuizImportService } from './quiz-import.service';
+import { createValidationPipe } from '../../common/http/validation-pipe';
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { Prisma } from '../../generated/prisma/client';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { ClockService } from '../../infrastructure/clock/clock.service';
-import type { SaveQuizDto } from './quizzes.dto';
+import { SaveQuizDto } from './quizzes.dto';
 import { QuizzesPolicy } from './quizzes.policy';
 import { QuizzesPrismaRepository } from './quizzes.prisma-repository';
 import {
@@ -12,7 +17,7 @@ import {
   type QuizWithQuestions,
   type QuizzesRepository,
 } from './quizzes.repository';
-import { toQuizSummary } from './quizzes.mapper';
+import { toQuizSummary, validateQuestionInput } from './quizzes.mapper';
 import { QuizzesService } from './quizzes.service';
 
 // Mẫu unit test cho service: repository là đối tượng giả (jest.fn), không cần database.
@@ -223,7 +228,13 @@ describe('QuizzesService', () => {
         title: 'Quiz chưa đặt tên',
         description: '',
         questions: [
-          { text: '', options: ['', '', '', ''], correctIndex: null },
+          {
+            type: 'SINGLE_CHOICE',
+            details: null,
+            text: '',
+            options: ['', '', '', ''],
+            correctIndex: null,
+          },
         ],
       });
       expect(result).toEqual({
@@ -238,6 +249,7 @@ describe('QuizzesService', () => {
         questions: [
           {
             id: '44444444-4444-4444-8444-444444444444',
+            type: 'SINGLE_CHOICE',
             text: '',
             options: ['', '', '', ''],
             correctIndex: null,
@@ -290,7 +302,11 @@ describe('QuizzesService', () => {
       expect(repo.saveDraft).toHaveBeenCalledWith(quiz().id, 3, {
         title: '',
         description: '',
-        questions: draft.questions,
+        questions: draft.questions.map((q) => ({
+          ...q,
+          type: 'SINGLE_CHOICE',
+          details: null,
+        })),
       });
       expect(result).toMatchObject({ status: 'DRAFT', title: '', version: 4 });
     });
@@ -355,8 +371,14 @@ describe('QuizzesService', () => {
             question({
               quizId: revisionId,
               text: revisionDraft.questions[0].text,
-              options: revisionDraft.questions[0].options,
-              correctIndex: revisionDraft.questions[0].correctIndex,
+              options:
+                'options' in revisionDraft.questions[0]
+                  ? revisionDraft.questions[0].options
+                  : [],
+              correctIndex:
+                'correctIndex' in revisionDraft.questions[0]
+                  ? revisionDraft.questions[0].correctIndex
+                  : null,
             }),
           ],
         }),
@@ -367,7 +389,11 @@ describe('QuizzesService', () => {
       expect(repo.saveDraft).toHaveBeenCalledWith(revisionId, 1, {
         title: revisionDraft.title,
         description: revisionDraft.description,
-        questions: revisionDraft.questions,
+        questions: revisionDraft.questions.map((q) => ({
+          ...q,
+          type: 'SINGLE_CHOICE',
+          details: null,
+        })),
       });
       expect(result).toMatchObject({
         id: revisionId,
@@ -747,6 +773,8 @@ describe('QuizzesService', () => {
         description: '',
         questions: [
           {
+            type: 'SINGLE_CHOICE',
+            details: null,
             text: 'Độ phức tạp tìm kiếm trên cây AVL?',
             options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
             correctIndex: 1,
@@ -866,11 +894,15 @@ describe('QuizzesService', () => {
         description: 'Cấu trúc dữ liệu và giải thuật — CSC10004',
         questions: [
           {
+            type: 'SINGLE_CHOICE',
+            details: null,
             text: 'Độ phức tạp tìm kiếm trên cây AVL?',
             options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
             correctIndex: 1,
           },
           {
+            type: 'SINGLE_CHOICE',
+            details: null,
             text: 'Tính chất nút gốc của cây đỏ-đen?',
             options: ['Luôn đỏ', 'Tùy chiều cao', 'Không có màu', 'Luôn đen'],
             correctIndex: 3,
@@ -891,12 +923,14 @@ describe('QuizzesService', () => {
         questions: [
           {
             id: '77777777-7777-4777-8777-777777777771',
+            type: 'SINGLE_CHOICE',
             text: 'Độ phức tạp tìm kiếm trên cây AVL?',
             options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
             correctIndex: 1,
           },
           {
             id: '77777777-7777-4777-8777-777777777772',
+            type: 'SINGLE_CHOICE',
             text: 'Tính chất nút gốc của cây đỏ-đen?',
             options: ['Luôn đỏ', 'Tùy chiều cao', 'Không có màu', 'Luôn đen'],
             correctIndex: 3,
@@ -1089,6 +1123,8 @@ describe('QuizzesService', () => {
           description: '',
           questions: [
             {
+              type: 'SINGLE_CHOICE',
+              details: null,
               text: 'Độ phức tạp tìm kiếm trên cây AVL?',
               options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
               correctIndex: 1,
@@ -1716,6 +1752,8 @@ describe('QuizzesPrismaRepository.applyRevision', () => {
         {
           quizId: quiz().id,
           position: 0,
+          type: 'SINGLE_CHOICE',
+          details: Prisma.DbNull,
           text: 'Độ phức tạp tìm kiếm trên cây AVL?',
           options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
           correctIndex: 1,
@@ -1723,6 +1761,8 @@ describe('QuizzesPrismaRepository.applyRevision', () => {
         {
           quizId: quiz().id,
           position: 1,
+          type: 'SINGLE_CHOICE',
+          details: Prisma.DbNull,
           text: 'Câu thứ hai',
           options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
           correctIndex: 3,
@@ -1804,5 +1844,385 @@ describe('QuizzesPrismaRepository.applyRevision', () => {
     expect(tx.quiz.updateMany).toHaveBeenCalledTimes(1);
     expect(tx.question.deleteMany).not.toHaveBeenCalled();
     expect(tx.quiz.deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('Soạn tám dạng câu hỏi', () => {
+  const inputs: AnyQuestionInput[] = [
+    {
+      type: 'SINGLE_CHOICE',
+      text: 'CSC10004 FIFO?',
+      options: ['Hàng đợi', 'Ngăn xếp', 'Cây', 'Mảng'],
+      correctIndex: 0,
+    },
+    {
+      type: 'MULTIPLE_CHOICE',
+      text: 'Cấu trúc tuyến tính?',
+      options: ['Mảng', 'Cây', 'Hàng đợi', 'Đồ thị'],
+      correctIndexes: [0, 2],
+    },
+    { type: 'TRUE_FALSE', text: 'Ngăn xếp là LIFO?', correct: true },
+    {
+      type: 'FILL_IN',
+      text: 'Kết quả 1/2?',
+      acceptedAnswers: ['0,5'],
+      numeric: true,
+      caseSensitive: false,
+      ignoreDiacritics: false,
+      ignoreWhitespace: false,
+    },
+    { type: 'ORDERING', text: 'Thứ tự?', items: ['Đọc', 'Xử lý', 'Ghi'] },
+    {
+      type: 'MATCHING',
+      text: 'Ghép?',
+      pairs: [
+        { left: 'Mảng', right: 'A' },
+        { left: 'Cây', right: 'B' },
+        { left: 'Đồ thị', right: 'C' },
+      ],
+    },
+    {
+      type: 'POLL',
+      text: 'Bạn thích môn nào?',
+      options: ['CSC10004', 'CSC10002'],
+    },
+    { type: 'OPEN_ENDED', text: 'Góp ý môn CSC10004?', maxLength: 500 },
+  ];
+  const rowOf = (q: AnyQuestionInput, position = 0) => {
+    // Dựng dữ liệu lưu DB độc lập với mapper đang được kiểm tra.
+    const { type = 'SINGLE_CHOICE', text } = q;
+    const details =
+      type === 'MULTIPLE_CHOICE'
+        ? { correctIndexes: 'correctIndexes' in q ? q.correctIndexes : [] }
+        : type === 'TRUE_FALSE'
+          ? { correct: 'correct' in q ? q.correct : null }
+          : type === 'FILL_IN'
+            ? { ...q }
+            : type === 'MATCHING'
+              ? { rights: 'pairs' in q ? q.pairs.map((p) => p.right) : [] }
+              : type === 'OPEN_ENDED'
+                ? { maxLength: 'maxLength' in q ? q.maxLength : 500 }
+                : null;
+    return question({
+      type,
+      text,
+      position,
+      options:
+        'options' in q
+          ? q.options
+          : 'items' in q
+            ? q.items
+            : 'pairs' in q
+              ? q.pairs.map((p) => p.left)
+              : [],
+      correctIndex: 'correctIndex' in q ? q.correctIndex : null,
+      details: details as Prisma.JsonValue,
+    });
+  };
+  it.each(inputs.map((q) => [q.type, q] as const))(
+    'xuất bản câu %s hợp lệ',
+    async (_type, input) => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz({ questions: [rowOf(input)] }));
+      expect(await service.validate(HA, quiz().id)).toEqual({
+        valid: true,
+        issues: [],
+      });
+      await service.publish(HA, quiz().id, { visibility: 'PRIVATE' });
+      expect(repo.publish).toHaveBeenCalled();
+    },
+  );
+  it.each([
+    { ...inputs[1], correctIndexes: [] },
+    { ...inputs[1], correctIndexes: [0, 0] },
+    { ...inputs[2], correct: null },
+    { ...inputs[3], acceptedAnswers: ['ba mươi'] },
+    { ...inputs[4], items: ['A', 'B'] },
+    { ...inputs[5], pairs: [{ left: 'A', right: 'B' }] },
+    { ...inputs[6], options: ['A'] },
+    { ...inputs[7], maxLength: 2001 },
+  ] as AnyQuestionInput[])('chặn câu sai %j trước xuất bản', async (input) => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(quiz({ questions: [rowOf(input)] }));
+    expect((await service.validate(HA, quiz().id)).valid).toBe(false);
+    await expect(
+      service.publish(HA, quiz().id, { visibility: 'PRIVATE' }),
+    ).rejects.toMatchObject({ code: 'QUIZ_INVALID' });
+    expect(repo.publish).not.toHaveBeenCalled();
+  });
+  it('lưu, đọc, nhân bản và tạo bản sửa giữ type/details', async () => {
+    const { service, repo } = await setup();
+    const rows = inputs.map(rowOf);
+    const draft = quiz({ status: 'DRAFT', questions: rows });
+    repo.findById.mockResolvedValue(draft);
+    repo.saveDraft.mockResolvedValue(draft);
+    const saved = await service.save(HA, draft.id, {
+      title: draft.title,
+      description: '',
+      questions: inputs,
+      version: 1,
+    });
+    expect(saved.questions.map((q) => q.type)).toEqual(
+      inputs.map((q) => q.type),
+    );
+    expect(
+      repo.saveDraft.mock.calls[0][2].questions.map((q) => q.type),
+    ).toEqual(inputs.map((q) => q.type));
+    repo.createDraft.mockResolvedValue(draft);
+    await service.duplicate(HA, draft.id, {});
+    expect(
+      repo.createDraft.mock.calls[0][1].questions.map((q) => q.type),
+    ).toEqual(inputs.map((q) => q.type));
+    repo.findById.mockResolvedValue({ ...draft, status: 'PUBLISHED' });
+    repo.findRevisionOf.mockResolvedValue(null);
+    await service.createRevision(HA, draft.id);
+    expect(repo.createDraft.mock.calls[1][1].questions).toEqual(
+      repo.createDraft.mock.calls[0][1].questions,
+    );
+  });
+});
+
+describe('Nhập file tám dạng và DTO đa hình', () => {
+  const parser = new QuestionImportParser();
+  it.each(['json', 'csv', 'xlsx'] as const)(
+    'mẫu %s parse lại đủ tám dạng',
+    async (format) => {
+      const result = await parser.parse(await parser.template(format), format);
+      expect(result.issues).toEqual([]);
+      expect(result.questions.map((q) => q.type)).toEqual(QUESTION_TYPES);
+    },
+  );
+  it('CSV giữ BOM, dấu phẩy, nháy kép và xuống dòng; báo lỗi đúng dòng', async () => {
+    const header = QUESTION_IMPORT_COLUMNS.join(',');
+    const valid = 'SINGLE_CHOICE,"CSC10004, ""hàng đợi""\nFIFO?",A,B,C,D,,,A';
+    const invalid = 'MULTIPLE_CHOICE,CSC10004,A,B,C,D,,,"A,A"';
+    const result = await parser.parse(
+      Buffer.from('\uFEFF' + header + '\r\n' + valid + '\r\n' + invalid),
+      'csv',
+    );
+    expect(result.questions).toHaveLength(1);
+    expect(result.questions[0].text).toBe('CSC10004, "hàng đợi"\nFIFO?');
+    expect(result.issues).toEqual([
+      expect.objectContaining({ row: 4, field: 'correctIndexes' }),
+    ]);
+    expect(
+      (await parser.parse(Buffer.from(header + '\n"không đóng'), 'csv')).issues
+        .length,
+    ).toBeGreaterThan(0);
+  });
+  it.each([
+    null,
+    {},
+    [null],
+    [{ type: 'UNKNOWN', text: 'CSC10004' }],
+    [{ type: 'FILL_IN', text: 'CSC10004', acceptedAnswers: [42] }],
+  ])('JSON sai cấu trúc báo lỗi và không crash: %j', async (value) => {
+    const result = await parser.parse(
+      Buffer.from(JSON.stringify(value)),
+      'json',
+    );
+    expect(result.issues.length).toBeGreaterThan(0);
+  });
+  it('quá 200 câu không trả câu nào và file lạ bị từ chối', async () => {
+    const result = await parser.parse(
+      Buffer.from(
+        JSON.stringify(
+          Array.from({ length: 201 }, () => ({
+            type: 'POLL',
+            text: 'CSC10004',
+            options: ['A', 'B'],
+          })),
+        ),
+      ),
+      'json',
+    );
+    expect(result.questions).toEqual([]);
+    expect(result.issues).toHaveLength(1);
+    expect(parser.detectFormat('malware.exe', 'application/json')).toBeNull();
+  });
+  it('ValidationPipe giữ đủ trường của tám dạng và chặn sai kiểu', async () => {
+    const samples = (await parser.parse(await parser.template('json'), 'json'))
+      .questions;
+    const pipe = createValidationPipe();
+    const result = await pipe.transform(
+      { title: 'CSC10004', description: '', version: 1, questions: samples },
+      { type: 'body', metatype: SaveQuizDto },
+    );
+    expect(result.questions.map((q: { type: string }) => q.type)).toEqual(
+      QUESTION_TYPES,
+    );
+    expect(result.questions[3].numeric).toBe(false);
+    expect(result.questions[5].pairs).toHaveLength(3);
+    await expect(
+      pipe.transform(
+        {
+          title: 'CSC10004',
+          description: '',
+          version: 1,
+          questions: [
+            {
+              type: 'FILL_IN',
+              text: '',
+              acceptedAnswers: [],
+              numeric: 'false',
+            },
+          ],
+        },
+        { type: 'body', metatype: SaveQuizDto },
+      ),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(
+      pipe.transform(
+        {
+          title: '',
+          description: '',
+          version: 1,
+          questions: [{ type: 'OPEN_ENDED', text: '', maxLength: 2001 }],
+        },
+        { type: 'body', metatype: SaveQuizDto },
+      ),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+  it('nhập file có lỗi hoặc quá 100 câu không tạo quiz; nhập nối dùng version và giữ câu cũ', async () => {
+    const quizzes = {
+      create: jest.fn(),
+      save: jest.fn(),
+      get: jest.fn(),
+      remove: jest.fn(),
+    };
+    const imports = new QuizImportService(
+      parser,
+      quizzes as unknown as QuizzesService,
+    );
+    const upload = (buffer: Buffer) => ({
+      buffer,
+      size: buffer.length,
+      mimetype: 'application/json',
+      originalname: 'CSC10004.json',
+    });
+    await expect(
+      imports.importAsNewQuiz(HA, upload(Buffer.from('[null]')), undefined),
+    ).rejects.toMatchObject({ code: 'QUIZ_INVALID' });
+    const question = { type: 'POLL', text: 'CSC10004', options: ['A', 'B'] };
+    await expect(
+      imports.importAsNewQuiz(
+        HA,
+        upload(Buffer.from(JSON.stringify(Array(101).fill(question)))),
+        undefined,
+      ),
+    ).rejects.toMatchObject({ code: 'QUIZ_INVALID' });
+    expect(quizzes.create).not.toHaveBeenCalled();
+    const current = {
+      id: quiz().id,
+      title: 'CSC10004',
+      description: '',
+      version: 5,
+      status: 'DRAFT',
+      questions: [question],
+    };
+    quizzes.get.mockResolvedValue(current);
+    quizzes.save.mockResolvedValue(current);
+    await imports.importIntoQuiz(
+      HA,
+      current.id,
+      4,
+      upload(await parser.template('json')),
+    );
+    expect(quizzes.save).toHaveBeenCalledWith(
+      HA,
+      current.id,
+      expect.objectContaining({
+        version: 4,
+        questions: expect.arrayContaining([question]),
+      }),
+    );
+  });
+});
+
+describe('Biên RB-02a..h và nhập file nguyên vẹn', () => {
+  it('validator báo đúng trường cho giới hạn cứng và dữ liệu rỗng', async () => {
+    const parser = new QuestionImportParser();
+    const q = (await parser.parse(await parser.template('json'), 'json'))
+      .questions;
+    const invalid: [unknown, QuizIssue['field']][] = [
+      [{ ...q[0], text: 'a'.repeat(501) }, 'text'],
+      [{ ...q[0], options: ['a'.repeat(201), 'B', 'C', 'D'] }, 'options'],
+      [{ ...q[0], correctIndex: 4 }, 'correctIndex'],
+      [{ ...q[1], correctIndexes: [0.5] }, 'correctIndexes'],
+      [{ ...q[3], acceptedAnswers: [] }, 'acceptedAnswers'],
+      [
+        { ...q[3], acceptedAnswers: Array(11).fill('CSC10004') },
+        'acceptedAnswers',
+      ],
+      [{ ...q[3], acceptedAnswers: ['a'.repeat(101)] }, 'acceptedAnswers'],
+      [{ ...q[4], items: Array(7).fill('CSC10004') }, 'items'],
+      [{ ...q[4], items: ['A', '', 'C'] }, 'items'],
+      [{ ...q[5], pairs: Array(7).fill({ left: 'A', right: 'B' }) }, 'pairs'],
+      [
+        {
+          ...q[5],
+          pairs: [
+            { left: 'A', right: '' },
+            { left: 'B', right: 'C' },
+            { left: 'C', right: 'D' },
+          ],
+        },
+        'pairs',
+      ],
+      [{ ...q[6], options: Array(7).fill('CSC10004') }, 'options'],
+      [{ ...q[7], maxLength: 0 }, 'maxLength'],
+      [{ ...q[7], maxLength: 1.5 }, 'maxLength'],
+    ];
+    for (const [input, field] of invalid)
+      expect(validateQuestionInput(input, 3)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ questionIndex: 3, field }),
+        ]),
+      );
+    await expect(
+      createValidationPipe().transform(
+        {
+          title: '',
+          description: '',
+          version: 1,
+          questions: [
+            {
+              type: 'SINGLE_CHOICE',
+              text: '',
+              options: ['', '', '', '', ''],
+              correctIndex: null,
+            },
+          ],
+        },
+        { type: 'body', metatype: SaveQuizDto },
+      ),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+  it('save lỗi khi tạo quiz từ file thì dọn nháp mới tạo', async () => {
+    const parser = new QuestionImportParser();
+    const buffer = await parser.template('json');
+    const failure = new Error('Lỗi ghi thử nghiệm');
+    const quizzes = {
+      create: jest.fn().mockResolvedValue({ id: quiz().id, version: 1 }),
+      save: jest.fn().mockRejectedValue(failure),
+      remove: jest.fn().mockResolvedValue(undefined),
+    };
+    const imports = new QuizImportService(
+      parser,
+      quizzes as unknown as QuizzesService,
+    );
+    await expect(
+      imports.importAsNewQuiz(
+        HA,
+        {
+          buffer,
+          size: buffer.length,
+          mimetype: 'application/json',
+          originalname: 'CSC10004.json',
+        },
+        undefined,
+      ),
+    ).rejects.toBe(failure);
+    expect(quizzes.remove).toHaveBeenCalledWith(HA, quiz().id);
   });
 });

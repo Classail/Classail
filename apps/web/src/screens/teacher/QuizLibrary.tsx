@@ -21,6 +21,7 @@ import { errorMessage } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { Gate } from './Gate';
 import { ago } from './format';
+import { ImportQuestionsDialog } from './ImportQuestionsDialog';
 import { quizApi } from './quizApi';
 
 /** T-01 Thư viện quiz: GET /quizzes, tạo, nhân bản, xoá, mở. */
@@ -31,6 +32,7 @@ export default function QuizLibrary() {
   const [dupName, setDupName] = useState('');
   const [del, setDel] = useState<QuizSummary | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showImport, setShowImport] = useState(false);
 
   // API chỉ trả quiz của mình; bản sửa nằm trong quiz gốc (hasRevision), không hiện như một quiz riêng.
   const q = useApiQuery(['quizzes'], quizApi.list, {
@@ -95,9 +97,14 @@ export default function QuizLibrary() {
       active="Quiz"
       title="Quiz của tôi"
       actions={
-        <Button icon={Plus} onClick={create} disabled={busy}>
-          Tạo quiz
-        </Button>
+        <>
+          <Button variant="secondary" onClick={() => setShowImport(true)}>
+            Nhập từ file
+          </Button>
+          <Button icon={Plus} onClick={create} disabled={busy}>
+            Tạo quiz
+          </Button>
+        </>
       }
     >
       <Gate
@@ -304,6 +311,15 @@ export default function QuizLibrary() {
             ? 'Quiz này đã có hoạt động (live hoặc bài giao), máy chủ sẽ không cho xoá để giữ báo cáo. Bạn vẫn nhân bản hoặc tạo bản sửa được.'
             : 'Quiz và mọi câu hỏi trong đó sẽ bị xoá, không khôi phục được.'}
         </Dialog>
+      )}
+      {showImport && (
+        <ImportQuestionsDialog
+          onClose={() => setShowImport(false)}
+          onImported={(quiz) => {
+            setShowImport(false);
+            nav(P.quizEdit(quiz.id));
+          }}
+        />
       )}
     </TeacherShell>
   );

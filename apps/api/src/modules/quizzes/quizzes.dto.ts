@@ -2,8 +2,10 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
-  ArrayMinSize,
+  ValidateBy,
   IsArray,
+  IsBoolean,
+  ValidateIf,
   IsIn,
   IsInt,
   IsOptional,
@@ -18,7 +20,10 @@ import {
   QUIZ_VISIBILITIES,
   type DuplicateQuizRequest,
   type PublishQuizRequest,
-  type QuestionInput,
+  type AnyQuestionInput,
+  type QuestionType,
+  QUESTION_TYPES,
+  QUESTION_LIMITS,
   type QuizQuery,
   type QuizStatus,
   type QuizVisibility,
@@ -37,26 +42,145 @@ export class QuizQueryDto extends PageQueryDto implements QuizQuery {
   status?: QuizStatus;
 }
 
-export class QuestionInputDto implements QuestionInput {
+export class MatchingPairDto {
+  @ApiProperty({ maxLength: QUESTION_LIMITS.optionMaxLength })
+  @IsString({ message: 'Phải là chuỗi ký tự.' })
+  @MaxLength(QUESTION_LIMITS.optionMaxLength, {
+    message: 'Nội dung vượt giới hạn cho phép.',
+  })
+  left!: string;
+  @IsString({ message: 'Phải là chuỗi ký tự.' })
+  @MaxLength(QUESTION_LIMITS.optionMaxLength, {
+    message: 'Nội dung vượt giới hạn cho phép.',
+  })
+  right!: string;
+}
+
+export class QuestionInputDto {
+  @ApiPropertyOptional({ enum: QUESTION_TYPES })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsIn(QUESTION_TYPES, { message: 'Dạng câu hỏi không hợp lệ.' })
+  type?: QuestionType;
+
   @ApiProperty({ maxLength: 500 })
-  @IsString()
-  @MaxLength(500, { message: 'Câu hỏi tối đa 500 ký tự.' })
+  @IsString({ message: 'Phải là chuỗi ký tự.' })
+  @MaxLength(QUESTION_LIMITS.textMaxLength, {
+    message: 'Nội dung vượt giới hạn cho phép.',
+  })
   text!: string;
 
-  @ApiProperty({ type: [String], minItems: 4, maxItems: 4 })
-  @IsArray()
-  @ArrayMinSize(4, { message: 'Mỗi câu có đúng 4 lựa chọn.' })
-  @ArrayMaxSize(4, { message: 'Mỗi câu có đúng 4 lựa chọn.' })
-  @IsString({ each: true })
-  @MaxLength(200, { each: true, message: 'Lựa chọn tối đa 200 ký tự.' })
-  options!: [string, string, string, string];
+  @ApiPropertyOptional({ type: [String], maxItems: 6 })
+  @ValidateIf(
+    (o) =>
+      !o.type || ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'POLL'].includes(o.type),
+  )
+  @ValidateBy({
+    name: 'choiceOptions',
+    validator: {
+      validate: (value, args) =>
+        (args?.object as QuestionInputDto).type === 'POLL' ||
+        (Array.isArray(value) && value.length === 4),
+      defaultMessage: () => 'Mỗi câu trắc nghiệm có đúng 4 lựa chọn.',
+    },
+  })
+  @IsArray({ message: 'Phải là danh sách.' })
+  @ArrayMaxSize(6, { message: 'Danh sách vượt số phần tử cho phép.' })
+  @IsString({ each: true, message: 'Mỗi phần tử phải là chuỗi ký tự.' })
+  @MaxLength(QUESTION_LIMITS.optionMaxLength, {
+    each: true,
+    message: 'Giá trị phần tử không hợp lệ.',
+  })
+  options!: string[];
 
-  @ApiProperty({ type: Number, nullable: true, minimum: 0, maximum: 3 })
+  @ApiPropertyOptional({ type: Number, nullable: true, minimum: 0, maximum: 3 })
+  @ValidateIf((o) => !o.type || o.type === 'SINGLE_CHOICE')
   @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(3)
-  correctIndex!: number | null;
+  @IsInt({ message: 'Phải là số nguyên.' })
+  @Min(0, { message: 'Giá trị nhỏ hơn giới hạn cho phép.' })
+  @Max(3, { message: 'Giá trị vượt giới hạn cho phép.' })
+  correctIndex: number | null = null;
+
+  @ApiPropertyOptional({ type: [Number], maxItems: 4 })
+  @ValidateIf((o) => o.type === 'MULTIPLE_CHOICE')
+  @IsArray({ message: 'Phải là danh sách.' })
+  @ArrayMaxSize(4, { message: 'Danh sách vượt số phần tử cho phép.' })
+  @IsInt({ each: true, message: 'Giá trị phần tử không hợp lệ.' })
+  @Min(0, { each: true, message: 'Giá trị phần tử không hợp lệ.' })
+  @Max(3, { each: true, message: 'Giá trị phần tử không hợp lệ.' })
+  correctIndexes: number[] = [];
+
+  @ApiPropertyOptional({ type: Boolean, nullable: true })
+  @ValidateIf((o) => o.type === 'TRUE_FALSE')
+  @IsOptional()
+  @IsBoolean({ message: 'Phải là giá trị true hoặc false.' })
+  correct: boolean | null = null;
+
+  @ApiPropertyOptional({ type: [String], maxItems: 10 })
+  @ValidateIf((o) => o.type === 'FILL_IN')
+  @IsArray({ message: 'Phải là danh sách.' })
+  @ArrayMaxSize(QUESTION_LIMITS.fillInAnswers.max, {
+    message: 'Danh sách vượt số phần tử cho phép.',
+  })
+  @IsString({ each: true, message: 'Mỗi phần tử phải là chuỗi ký tự.' })
+  @MaxLength(QUESTION_LIMITS.fillInAnswers.maxLength, {
+    each: true,
+    message: 'Giá trị phần tử không hợp lệ.',
+  })
+  acceptedAnswers: string[] = [];
+
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  @ValidateIf((o) => o.type === 'FILL_IN')
+  @IsBoolean({ message: 'Phải là giá trị true hoặc false.' })
+  caseSensitive = false;
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  @ValidateIf((o) => o.type === 'FILL_IN')
+  @IsBoolean({ message: 'Phải là giá trị true hoặc false.' })
+  ignoreDiacritics = false;
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  @ValidateIf((o) => o.type === 'FILL_IN')
+  @IsBoolean({ message: 'Phải là giá trị true hoặc false.' })
+  ignoreWhitespace = false;
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  @ValidateIf((o) => o.type === 'FILL_IN')
+  @IsBoolean({ message: 'Phải là giá trị true hoặc false.' })
+  numeric = false;
+
+  @ApiPropertyOptional({ type: [String], maxItems: 6 })
+  @ValidateIf((o) => o.type === 'ORDERING')
+  @IsArray({ message: 'Phải là danh sách.' })
+  @ArrayMaxSize(QUESTION_LIMITS.orderingItems.max, {
+    message: 'Danh sách vượt số phần tử cho phép.',
+  })
+  @IsString({ each: true, message: 'Mỗi phần tử phải là chuỗi ký tự.' })
+  @MaxLength(QUESTION_LIMITS.optionMaxLength, {
+    each: true,
+    message: 'Giá trị phần tử không hợp lệ.',
+  })
+  items: string[] = [];
+
+  @ApiPropertyOptional({ type: [MatchingPairDto], maxItems: 6 })
+  @ValidateIf((o) => o.type === 'MATCHING')
+  @IsArray({ message: 'Phải là danh sách.' })
+  @ArrayMaxSize(QUESTION_LIMITS.matchingPairs.max, {
+    message: 'Danh sách vượt số phần tử cho phép.',
+  })
+  @ValidateNested({ each: true, message: 'Giá trị phần tử không hợp lệ.' })
+  @Type(() => MatchingPairDto)
+  pairs: MatchingPairDto[] = [];
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    maximum: 2000,
+    default: 500,
+  })
+  @ValidateIf((o) => o.type === 'OPEN_ENDED')
+  @IsInt({ message: 'Phải là số nguyên.' })
+  @Min(1, { message: 'Giá trị nhỏ hơn giới hạn cho phép.' })
+  @Max(QUESTION_LIMITS.openEndedMaxLength.max, {
+    message: 'Giá trị vượt giới hạn cho phép.',
+  })
+  maxLength: number = QUESTION_LIMITS.openEndedMaxLength.default;
 }
 
 export class SaveQuizDto implements SaveQuizRequest {
@@ -75,7 +199,7 @@ export class SaveQuizDto implements SaveQuizRequest {
   @ArrayMaxSize(100, { message: 'Một quiz tối đa 100 câu.' })
   @ValidateNested({ each: true })
   @Type(() => QuestionInputDto)
-  questions!: QuestionInputDto[];
+  questions!: AnyQuestionInput[];
 
   @ApiProperty({
     minimum: 1,

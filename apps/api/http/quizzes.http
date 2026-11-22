@@ -135,3 +135,40 @@ Content-Type: text/csv
 
 < ./samples/cau-hoi.csv
 --AquoraBoundary--
+
+### Lưu hỗn hợp 8 dạng (dùng quiz nháp/version mới nhất; không chạy trên DB chung khi chưa được phép)
+PUT {{baseUrl}}/quizzes/{{createQuiz.response.body.$.id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "CSC10004 — 8 dạng câu hỏi",
+  "description": "HCMUS",
+  "version": 1,
+  "questions": [
+    { "type": "SINGLE_CHOICE", "text": "Cấu trúc FIFO?", "options": ["Hàng đợi", "Ngăn xếp", "Cây", "Đồ thị"], "correctIndex": 0 },
+    { "type": "MULTIPLE_CHOICE", "text": "Cấu trúc tuyến tính?", "options": ["Mảng", "Cây", "Hàng đợi", "Đồ thị"], "correctIndexes": [0, 2] },
+    { "type": "TRUE_FALSE", "text": "Ngăn xếp là LIFO?", "correct": true },
+    { "type": "FILL_IN", "text": "Mã môn CTDL?", "acceptedAnswers": ["CSC10004"], "caseSensitive": false, "ignoreDiacritics": false, "ignoreWhitespace": false, "numeric": false },
+    { "type": "ORDERING", "text": "Thứ tự chương trình?", "items": ["Đọc", "Xử lý", "Ghi"] },
+    { "type": "MATCHING", "text": "Ghép cấu trúc", "pairs": [{"left":"Hàng đợi","right":"FIFO"},{"left":"Ngăn xếp","right":"LIFO"},{"left":"Mảng","right":"Chỉ số"}] },
+    { "type": "POLL", "text": "Môn học yêu thích?", "options": ["CSC10004", "CSC10002"] },
+    { "type": "OPEN_ENDED", "text": "Góp ý môn học?", "maxLength": 500 }
+  ]
+}
+
+### Mẫu nhập file đủ 8 dạng, các định dạng khác: csv, xlsx
+GET {{baseUrl}}/quizzes/import/templates/json
+Authorization: Bearer {{token}}
+
+### Xem trước file (đổi đường dẫn tới file local; chưa ghi DB)
+POST {{baseUrl}}/quizzes/import/preview
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=QuestionImport
+
+--QuestionImport
+Content-Disposition: form-data; name="file"; filename="mau-cau-hoi.json"
+Content-Type: application/json
+
+< ./mau-cau-hoi.json
+--QuestionImport--
