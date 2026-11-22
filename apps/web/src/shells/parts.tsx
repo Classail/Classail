@@ -6,21 +6,20 @@ import { Ic } from '../ui/Ic';
 import { P } from '../routes';
 import { useSession } from '../lib/session';
 
-/** Logo Aquora: ô vàng của vai trò với mũ tốt nghiệp. */
+/** Logo Aquora: khối tròn màu `c-primary` của vai trò với mũ tốt nghiệp. */
 export function LogoMark({ size = 36 }: { size?: number }) {
   return (
     <span
       style={{
         width: size,
         height: size,
-        borderRadius: 12,
+        borderRadius: 999,
         background: 'var(--c-primary)',
-        border: '2.5px solid var(--ink)',
-        color: 'var(--ink)',
+        color: 'var(--on-primary)',
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
-        boxShadow: '0 3px 0 0 var(--c-primary-shade)',
+        boxShadow: 'var(--face-light), var(--face-dark)',
         flex: 'none',
       }}
     >
@@ -95,11 +94,10 @@ export function Bell_() {
             padding: '0 4px',
             borderRadius: 999,
             background: 'var(--c-danger)',
-            border: '2px solid var(--ink)',
-            color: 'var(--ink)',
+            color: 'var(--on-danger)',
             fontSize: 11,
             lineHeight: '14px',
-            fontWeight: 800,
+            fontWeight: 600,
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',

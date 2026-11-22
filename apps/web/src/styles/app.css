@@ -1,4 +1,4 @@
-/* Lớp bổ sung cho app (ngoài canvas): nền chấm bi, focus, hoạt ảnh, responsive. */
+/* Lớp bổ sung cho app (ngoài canvas): nền, focus, hoạt ảnh, responsive. */
 @layer base {
   html,
   body,
@@ -9,53 +9,23 @@
     margin: 0;
     font-family: var(--font);
     background: var(--bg);
-    color: var(--foreground);
+    color: var(--ink);
   }
   button {
     font-family: inherit;
   }
   :focus-visible {
-    outline: 4px solid var(--accent);
+    outline: 4px solid var(--ring);
     outline-offset: 2px;
   }
 }
 
 @layer components {
-  .dots {
-    background-color: var(--bg);
-    background-image: radial-gradient(var(--dots) 2px, transparent 2px);
-    background-size: 26px 26px;
-  }
-  .dots-host {
-    background-color: var(--host-bg);
-    background-image: radial-gradient(var(--host-dots) 2px, transparent 2px);
-    background-size: 26px 26px;
-  }
-  .aq .btn-sm.btn-icon {
-    padding: 0;
-  }
-  .btn.btn-full {
-    width: 100%;
-  }
-  .btn-lg {
-    height: 60px;
-    font-size: 18px;
-    --depth: 8px;
-    padding: 0 28px;
-  }
-  .btn-success {
-    --face: var(--c-success);
-    --shade: var(--c-success-shade);
-  }
-  .btn-info {
-    --face: var(--c-info);
-    --shade: var(--c-info-shade);
-  }
   .scrim-fixed {
     position: fixed;
     inset: 0;
     z-index: 60;
-    background: rgba(43, 35, 64, 0.6);
+    background: var(--scrim);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -71,28 +41,42 @@
     user-select: none;
     pointer-events: none;
   }
+  /* Khối đáp án trên màn host (Sân khấu): mặt màu đặc của lựa chọn, cao 112, chữ 26/34 */
   .choice-host {
     display: flex;
     align-items: center;
-    gap: 16px;
-    min-height: 96px;
+    gap: 18px;
+    min-height: 112px;
     padding: 20px 24px;
     border-radius: var(--radius-xl);
-    background: var(--host-surface);
-    border: 3px solid var(--host-border);
-    box-shadow: 0 6px 0 0 var(--host-shade);
-    color: var(--text-on-dark);
+    background: var(--choice, var(--surface));
+    color: var(--on-choice);
+    font-size: 26px;
+    line-height: 34px;
+    font-weight: 600;
+    box-shadow: var(--face-light), var(--face-dark);
+  }
+  .choice-host .key {
+    width: 56px;
+    height: 56px;
+    font-size: 24px;
+    background: rgba(12, 12, 20, 0.14);
+    color: var(--on-choice);
+    font-family: var(--font-display);
+    font-weight: 800;
+    box-shadow: none;
   }
   .choice-host-correct {
-    border-color: var(--c-success);
-    box-shadow: 0 6px 0 0 var(--c-success-shade);
+    box-shadow:
+      var(--face-light),
+      0 0 0 3px var(--bg),
+      0 0 0 7px var(--success);
   }
   .card-host {
-    background: var(--host-surface);
-    border: 3px solid var(--host-border);
+    background: var(--surface);
     border-radius: var(--radius-xl);
-    box-shadow: 0 6px 0 0 var(--host-shade);
-    color: var(--text-on-dark);
+    box-shadow: var(--shadow-card);
+    color: var(--ink);
   }
   .skel-pulse {
     animation: skel 1.2s ease-in-out infinite;
@@ -134,10 +118,7 @@
 }
 @keyframes squish {
   0% {
-    transform: translateY(var(--depth)) scale(1.04, 0.92);
-  }
-  55% {
-    transform: translateY(-3px) scale(0.97, 1.05);
+    transform: translateY(1px) scale(0.99);
   }
   100% {
     transform: none;

@@ -58,13 +58,13 @@ export function btnClass({
     .join(' ');
 }
 
-/** Nút Chibi: viền ink 3px, bóng cứng, lún khi bấm (DESIGN.md §3b). Chữ luôn là màu mực. */
+/** Nút v2.0 (DESIGN.md §3b): pill, mặt màu đặc theo vai trò, chữ `on-primary`, nhấc khi hover, lún khi bấm. */
 export function Button(props: ButtonProps | LinkProps) {
   const { variant, size, icon, full, iconOnly, className, children } = props;
   const cls = btnClass({ variant, size, full, iconOnly, className });
   const inner = (
     <>
-      {icon && <Ic i={icon} size={size === 'sm' ? 16 : 18} stroke={2.75} />}
+      {icon && <Ic i={icon} size={size === 'sm' ? 16 : 18} />}
       {children}
     </>
   );

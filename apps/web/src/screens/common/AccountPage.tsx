@@ -261,7 +261,7 @@ function AccountBody({ me }: { me: MeResponse }) {
                   gap: 12,
                   alignItems: 'center',
                   padding: '12px 0',
-                  borderBottom: '2px solid var(--border)',
+                  borderBottom: '1px solid var(--border)',
                 }}
               >
                 <span style={{ flex: 1, minWidth: 0 }}>
@@ -302,7 +302,7 @@ function AccountBody({ me }: { me: MeResponse }) {
                     gap: 12,
                     alignItems: 'center',
                     padding: '12px 0',
-                    borderBottom: '2px solid var(--border)',
+                    borderBottom: '1px solid var(--border)',
                   }}
                 >
                   <span style={{ flex: 1, minWidth: 0 }}>

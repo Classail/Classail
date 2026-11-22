@@ -198,7 +198,7 @@ export default function ClassLearner() {
         <div
           style={{
             padding: '12px 16px',
-            borderBottom: '2px solid var(--border)',
+            borderBottom: '1px solid var(--border)',
           }}
         >
           <span className="label">Bài được giao ({asgRows.length})</span>

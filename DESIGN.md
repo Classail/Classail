@@ -2,7 +2,7 @@
 
 Trạng thái: **v2.0, đã chốt** ngày 17/11/2026, chủ sản phẩm Đinh Hoàng Nam duyệt. Hướng hình ảnh: **Đất sét** (khu làm việc, nền sáng) và **Sân khấu** (màn chiếu và lúc chơi live, nền tối), không gradient. Lịch sử: v0.1 kiểu shadcn/ui trung tính; v0.2 bản nháp Chibi ngày 04/11/2026; v1.0 Chibi / Playful 3D-Tactile chốt ngày 10/11/2026 (biên bản `docs/design/07-design-v2-review.md`); v2.0 thay v1.0 sau khi chủ dự án thấy bản Chibi quá đại trà và cổ điển (quyết định ở §11).
 
-Canvas Claude Design (xem `docs/design/05`) có 264 artboard chia 7 page: 228 artboard của 43 màn hình và 4 email vẫn vẽ theo v1.0; vẽ theo v2.0 gồm 9 artboard ở page "Thử nghiệm v3" (V3-Foundations là bảng token, cùng T-01, T-05, T-06, T-07, G-01, G-03, S-01, S-04) và 27 artboard ở page "Dạng câu hỏi" (màn trả lời, màn host, T-02 soạn câu và T-03 kiểm tra cho các dạng câu hỏi mới). Frontend `apps/web` vẫn chạy giao diện v1.0 cho tới khi chuyển xong (§10). Đây là nguồn sự thật dùng chung cho canvas, code và mọi agent AI sinh UI trong repo. Mọi thay đổi design đi theo thứ tự: sửa trên canvas → cập nhật file này → sửa code. Căn cứ: BRD v0.8 (`docs/brd`), kế hoạch tái cấu trúc (`docs/design/02`). CON-04 đã được sửa ở BRD v0.5 (Q10): không sao chép tài sản nhận diện của sản phẩm khác, nhân vật tự vẽ được phép.
+Canvas Claude Design (xem `docs/design/05`) có 264 artboard chia 7 page: 228 artboard của 43 màn hình và 4 email vẫn vẽ theo v1.0; vẽ theo v2.0 gồm 9 artboard ở page "Thử nghiệm v3" (V3-Foundations là bảng token, cùng T-01, T-05, T-06, T-07, G-01, G-03, S-01, S-04) và 27 artboard ở page "Dạng câu hỏi" (màn trả lời, màn host, T-02 soạn câu và T-03 kiểm tra cho các dạng câu hỏi mới). Frontend `apps/web` chạy giao diện v2.0 từ F35 (SCRUM-173, §10). Đây là nguồn sự thật dùng chung cho canvas, code và mọi agent AI sinh UI trong repo. Mọi thay đổi design đi theo thứ tự: sửa trên canvas → cập nhật file này → sửa code. Căn cứ: BRD v0.8 (`docs/brd`), kế hoạch tái cấu trúc (`docs/design/02`). CON-04 đã được sửa ở BRD v0.5 (Q10): không sao chép tài sản nhận diện của sản phẩm khác, nhân vật tự vẽ được phép.
 
 ## 1. Sản phẩm và không khí
 
@@ -72,7 +72,7 @@ Hai họ chữ, cả hai có bộ chữ tiếng Việt trên Google Fonts:
 - **Lexend** (weight 400–700) cho mọi chữ ở cả hai không khí. Lexend được thiết kế để dễ đọc, dấu tiếng Việt rõ ở cỡ nhỏ.
 - **Unbounded** (weight 600–800) chỉ cho số lớn và vài tiêu đề ngắn trên Sân khấu: PIN, timer, số người, điểm, hạng, chữ cái A–D trên khối đáp án, tiêu đề "Vào phòng", "Bảng xếp hạng". Không dùng Unbounded cho đoạn văn hay nội dung câu hỏi.
 
-Khai báo `family=Lexend:wght@400;500;600;700&family=Unbounded:wght@600;700;800`; trong code đóng gói font cục bộ như Baloo 2 hiện nay để build không cần mạng. Số lớn bật `font-variant-numeric: tabular-nums`. Khi thử font mới, kiểm tra các từ "Ướ, ỡ, ặ, ề, ỵ" ở cỡ nhỏ nhất và đậm nhất.
+Khai báo `family=Lexend:wght@400;500;600;700&family=Unbounded:wght@600;700;800`; trong code đóng gói cục bộ bằng `@fontsource-variable/lexend` và `@fontsource-variable/unbounded` (có bộ chữ tiếng Việt) để build không cần mạng; `--font` và `--font-display` ở `tokens.css`. Số lớn bật `font-variant-numeric: tabular-nums`. Khi thử font mới, kiểm tra các từ "Ướ, ỡ, ặ, ề, ỵ" ở cỡ nhỏ nhất và đậm nhất.
 
 | Token         | Họ / cỡ / dòng                             | Weight | Dùng cho                                                                                   |
 | ------------- | ------------------------------------------ | ------ | ------------------------------------------------------------------------------------------ |
@@ -90,7 +90,7 @@ Lexend không dùng weight 800: chữ đậm nhất là 600–700. Dòng chữ �
 
 ## 3b. Bộ component và icon
 
-Web dùng bộ component của Aquora (React + Tailwind, ở `apps/web/src/ui`, class dùng chung ở `apps/web/src/styles/chibi.css`) và icon **Lucide** (`lucide-react`, 18–20px, `strokeWidth` 2). Tên component trong code (`ChibiButton`, `QuizOptionButton`…) giữ nguyên khi chuyển sang v2.0, chỉ đổi lớp hình ảnh. Không dùng shadcn/ui làm lớp hình ảnh; vẫn có thể dùng Radix cho hành vi của Dialog, Select, Tabs rồi phủ class của Aquora lên.
+Web dùng bộ component của Aquora (React + Tailwind, ở `apps/web/src/ui`, class dùng chung ở `apps/web/src/styles/clay.css`) và icon **Lucide** (`lucide-react`, 18–20px, `strokeWidth` 2). Tên component trong code (`ChibiButton`, `QuizOptionButton`…) giữ nguyên khi chuyển sang v2.0, chỉ đổi lớp hình ảnh. Không dùng shadcn/ui làm lớp hình ảnh; vẫn có thể dùng Radix cho hành vi của Dialog, Select, Tabs rồi phủ class của Aquora lên.
 
 Bóng là công cụ tạo độ nổi duy nhất (không viền mực, không bóng cứng, không gradient):
 
@@ -210,7 +210,7 @@ Không nên: gradient ở bất kỳ đâu (nền, nút, chữ, thanh tiến đ�
 
 ## 10. Hướng dẫn cho agent
 
-Đang chuyển từ v1.0 sang v2.0 (F35, SCRUM-173, trước release v1.0 ngày 25/12/2026): `apps/web` vẫn chạy token Chibi (`tokens.css`, `chibi.css`, font Baloo 2) cho tới khi đổi xong một lần ở `apps/web/src/styles`, `apps/web/src/ui`, `apps/web/src/shells` và font trong `apps/web/src/app/layout.tsx`. Trong lúc đó, màn mới vẫn dùng component có sẵn; không tự vẽ kiểu v2.0 riêng lẻ trong một màn, vì khi đổi token mọi màn sẽ đổi theo.
+`apps/web` chạy v2.0 từ F35 (SCRUM-173): token ở `apps/web/src/styles/tokens.css` (Đất sét ở `:root`, Sân khấu ở `theme-stage`, vai trò ở `role-*`), thành phần ở `clay.css`, font Lexend và Unbounded. Cuối `tokens.css` còn bí danh cho tên biến v1.0 (`--foreground`, `--muted-foreground`, `--accent`, `--host-*`…) để màn cũ nhận màu mới; màn mới dùng tên token ở §2. `HostShell` và `GuestShell` (khách, người học khi chơi live) đặt `theme-stage`; màn khác không tự đổi nền.
 
 Khi sinh UI cho Aquora (màn hình phát sinh, sửa màn hình có sẵn):
 

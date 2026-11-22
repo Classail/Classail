@@ -143,7 +143,7 @@ export default function Subjects() {
               >
                 <span
                   className="num"
-                  style={{ color: 'var(--primary)', fontWeight: 800 }}
+                  style={{ color: 'var(--primary)', fontWeight: 600 }}
                 >
                   {subject.code}
                 </span>

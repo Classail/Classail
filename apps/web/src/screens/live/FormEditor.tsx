@@ -154,7 +154,7 @@ export default function FormEditor({
               display: 'flex',
               gap: 10,
               alignItems: 'center',
-              fontWeight: 700,
+              fontWeight: 600,
             }}
           >
             <input
@@ -262,7 +262,7 @@ export default function FormEditor({
                 display: 'flex',
                 gap: 10,
                 alignItems: 'center',
-                fontWeight: 700,
+                fontWeight: 600,
               }}
             >
               <input
@@ -289,7 +289,7 @@ export default function FormEditor({
                 display: 'flex',
                 gap: 10,
                 alignItems: 'center',
-                fontWeight: 700,
+                fontWeight: 600,
               }}
             >
               <input

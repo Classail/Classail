@@ -1,16 +1,10 @@
 import type { Metadata, Viewport } from 'next';
-import localFont from 'next/font/local';
 import { Providers } from '@/components/Providers';
+// Lexend cho mọi chữ, Unbounded cho số lớn trên Sân khấu (DESIGN.md §3). Font đóng gói qua Fontsource (có bộ chữ
+// tiếng Việt) để build không cần tải Google Fonts.
+import '@fontsource-variable/lexend';
+import '@fontsource-variable/unbounded';
 import '@/styles/globals.css';
-
-// Baloo 2 là họ chữ duy nhất, có đủ dấu tiếng Việt (DESIGN.md §3).
-// Đóng gói font để build CI không cần tải tài nguyên Google Fonts.
-const baloo = localFont({
-  src: './fonts/Baloo2-Variable.ttf',
-  weight: '400 800',
-  variable: '--font-baloo',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: 'Aquora · Quiz cho lớp học',
@@ -22,7 +16,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#FFF8E7',
+  themeColor: '#F3F2F8',
 };
 
 export default function RootLayout({
@@ -31,7 +25,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className={baloo.variable}>
+    <html lang="vi">
       <body>
         <Providers>{children}</Providers>
       </body>

@@ -211,7 +211,7 @@ export default function Activities() {
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 padding: '12px 16px',
-                borderTop: '2px solid var(--border)',
+                borderTop: '1px solid var(--border)',
               }}
             >
               <span className="cap muted">

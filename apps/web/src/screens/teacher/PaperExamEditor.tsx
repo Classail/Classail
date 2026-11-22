@@ -601,7 +601,7 @@ export default function PaperExamEditor() {
                         <thead>
                           <tr
                             style={{
-                              borderBottom: '2px solid var(--border)',
+                              borderBottom: '1px solid var(--border)',
                               textAlign: 'left',
                             }}
                           >

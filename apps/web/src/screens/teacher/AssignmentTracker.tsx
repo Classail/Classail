@@ -221,7 +221,7 @@ export default function AssignmentTracker() {
               justifyContent: 'space-between',
               alignItems: 'center',
               padding: '12px 16px',
-              borderBottom: '2px solid var(--border)',
+              borderBottom: '1px solid var(--border)',
             }}
           >
             <span className="label">Danh sách lớp đã chốt · {rows.length}</span>

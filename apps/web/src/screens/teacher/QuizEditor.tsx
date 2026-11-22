@@ -598,7 +598,7 @@ function EditorBody({
                     alignItems: 'flex-start',
                     padding: '8px 10px',
                     borderRadius: 14,
-                    border: `2.5px solid ${dragOver === i && dragFrom !== null ? 'var(--primary)' : i === idx ? 'var(--ink)' : 'transparent'}`,
+                    border: `2.5px solid ${dragOver === i && dragFrom !== null ? 'var(--primary)' : i === idx ? 'var(--c-primary)' : 'transparent'}`,
                     background: i === idx ? 'var(--accent)' : 'transparent',
                     opacity: dragFrom === i ? 0.5 : 1,
                   }}

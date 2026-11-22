@@ -61,7 +61,7 @@ export default function MyGrades() {
                           display: 'flex',
                           gap: 12,
                           justifyContent: 'space-between',
-                          borderTop: '2px solid var(--border)',
+                          borderTop: '1px solid var(--border)',
                           paddingTop: 12,
                         }}
                       >

@@ -66,11 +66,10 @@ export function Toaster() {
             alignItems: 'center',
             gap: 10,
             padding: '10px 16px',
-            border: '3px solid var(--ink)',
             borderRadius: 16,
             background: BG[t.tone],
-            boxShadow: '0 4px 0 0 var(--ink)',
-            fontWeight: 800,
+            color: 'var(--ink)',
+            boxShadow: 'var(--shadow-card)',
             width: '100%',
           }}
         >

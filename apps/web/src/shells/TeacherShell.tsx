@@ -81,7 +81,7 @@ export function TeacherShell({
   );
   return (
     <div
-      className={`aq dots role-${role === 'admin' ? 'admin' : 'teacher'}`}
+      className={`aq page-bg role-${role === 'admin' ? 'admin' : 'teacher'}`}
       style={{
         display: 'flex',
         flexWrap: 'wrap',
@@ -102,7 +102,6 @@ export function TeacherShell({
           gap: 6,
           padding: 12,
           background: 'var(--sidebar)',
-          borderRight: '3px solid var(--sidebar-border)',
           position: 'sticky',
           top: 0,
           alignSelf: 'flex-start',
@@ -155,11 +154,7 @@ export function TeacherShell({
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <h1 className="h1">{title}</h1>
-              {sub && (
-                <p className="sm muted" style={{ fontWeight: 700 }}>
-                  {sub}
-                </p>
-              )}
+              {sub && <p className="sm muted">{sub}</p>}
             </div>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <Bell_ />

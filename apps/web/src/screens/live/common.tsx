@@ -6,7 +6,7 @@ import type {
   AnyQuestionForPlayer,
   AnswerValue,
 } from '@aquora/contracts';
-import { Button } from '../../ui';
+import { Button, Choice, LETTERS } from '../../ui';
 import { Clock, Dices } from 'lucide-react';
 import {
   ACCESSORIES,
@@ -99,22 +99,20 @@ export function BigIcon({
   icon: React.ComponentProps<typeof Ic>['i'];
   tone?: 'muted' | 'primary' | 'success' | 'warning';
 }) {
-  const bg = {
-    muted: 'var(--surface-raised)',
-    primary: 'var(--c-primary)',
-    success: 'var(--success-bg)',
-    warning: 'var(--warning-bg)',
+  const [bg, color] = {
+    muted: ['var(--muted)', 'var(--text-muted)'],
+    primary: ['var(--role-bg)', 'var(--role-ink)'],
+    success: ['var(--success-bg)', 'var(--success)'],
+    warning: ['var(--warning-bg)', 'var(--warning)'],
   }[tone];
-  const border = tone === 'muted' ? 'none' : '3px solid var(--ink)';
   return (
     <span
       style={{
         width: 64,
         height: 64,
-        borderRadius: 999,
+        borderRadius: 20,
         background: bg,
-        border,
-        color: tone === 'muted' ? 'var(--muted-foreground)' : 'var(--ink)',
+        color,
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -326,7 +324,7 @@ export function AvatarPicker({
           </span>
           <button
             type="button"
-            className="btn btn-purple btn-sm"
+            className="btn btn-secondary btn-sm"
             style={{ alignSelf: 'flex-start' }}
             onClick={randomize}
             disabled={!catalog}
@@ -649,29 +647,36 @@ export function LiveAnswerEditor({
       {question.type === 'MULTIPLE_CHOICE' && (
         <p>Chọn tất cả đáp án đúng rồi gửi.</p>
       )}
-      {options.map((option, index) => (
-        <Button
-          key={index}
-          variant={choices.includes(index) ? 'success' : 'secondary'}
-          disabled={disabled}
-          aria-pressed={
-            question.type === 'MULTIPLE_CHOICE'
-              ? choices.includes(index)
-              : undefined
-          }
-          onClick={() =>
-            question.type === 'MULTIPLE_CHOICE'
-              ? setChoices((previous) =>
-                  previous.includes(index)
-                    ? previous.filter((value) => value !== index)
-                    : [...previous, index],
-                )
-              : onSubmit({ choice: index })
-          }
-        >
-          {String.fromCharCode(65 + index)}. {option}
-        </Button>
-      ))}
+      {options.map((option, index) => {
+        const picked = choices.includes(index);
+        return (
+          <Choice
+            key={index}
+            letter={LETTERS[index % LETTERS.length]}
+            label={String.fromCharCode(65 + index)}
+            state={
+              disabled
+                ? picked
+                  ? 'locked-selected'
+                  : 'locked'
+                : picked
+                  ? 'selected'
+                  : 'default'
+            }
+            onClick={() =>
+              question.type === 'MULTIPLE_CHOICE'
+                ? setChoices((previous) =>
+                    previous.includes(index)
+                      ? previous.filter((value) => value !== index)
+                      : [...previous, index],
+                  )
+                : (setChoices([index]), onSubmit({ choice: index }))
+            }
+          >
+            {option}
+          </Choice>
+        );
+      })}
       {question.type === 'MULTIPLE_CHOICE' && (
         <Button
           disabled={disabled || !choices.length}

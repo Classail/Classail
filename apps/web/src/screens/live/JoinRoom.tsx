@@ -479,7 +479,6 @@ export default function JoinRoom() {
     <>
       <Button
         full
-        variant="success"
         icon={Rocket}
         disabled={joining || lookingUp}
         onClick={submit}

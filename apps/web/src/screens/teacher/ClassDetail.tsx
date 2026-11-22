@@ -285,7 +285,7 @@ export default function ClassDetail() {
               style={{
                 fontSize: 32,
                 lineHeight: '40px',
-                fontWeight: 700,
+                fontWeight: 600,
                 letterSpacing: '.06em',
               }}
             >
@@ -363,7 +363,7 @@ export default function ClassDetail() {
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   padding: '12px 16px',
-                  borderBottom: '2px solid var(--border)',
+                  borderBottom: '1px solid var(--border)',
                   flexWrap: 'wrap',
                   gap: 8,
                 }}
@@ -589,7 +589,7 @@ export default function ClassDetail() {
                 style={{
                   fontSize: 40,
                   lineHeight: '48px',
-                  fontWeight: 700,
+                  fontWeight: 600,
                   letterSpacing: '.06em',
                 }}
               >

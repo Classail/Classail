@@ -2,12 +2,12 @@
 
 import type { LucideIcon } from 'lucide-react';
 
-/** Icon Lucide theo DESIGN.md §3b: nét 2.5, trang trí nên ẩn khỏi trình đọc. */
+/** Icon Lucide theo DESIGN.md §3b: nét 2, trang trí nên ẩn khỏi trình đọc. */
 export function Ic({
   i: Icon,
   size = 16,
   className,
-  stroke = 2.5,
+  stroke = 2,
   style,
 }: {
   i: LucideIcon;

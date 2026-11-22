@@ -579,7 +579,6 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
             width: 230,
             padding: 6,
             background: '#FFFFFF',
-            border: '3px solid var(--ink)',
             borderRadius: 'var(--radius-md)',
             boxShadow: 'var(--shadow-sm)',
             textAlign: 'left',

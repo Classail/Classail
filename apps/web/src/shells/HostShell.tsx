@@ -3,7 +3,7 @@
 import { RoleBadge } from '../ui/Badge';
 
 /**
- * Host khi chiếu (T-05 → T-07): nền tối `host-bg` có chấm bi, không thanh bên, chữ từ cỡ h2 trở lên.
+ * Host khi chiếu (T-05 → T-07): Sân khấu (`theme-stage`, nền tối phẳng), không thanh bên, chữ từ 20px trở lên.
  * Trên cùng: tên quiz + nhãn trạng thái + nhãn vai trò + số người. Dưới: hàng điều khiển ở góc phải.
  */
 export function HostShell({
@@ -23,12 +23,12 @@ export function HostShell({
 }) {
   return (
     <div
-      className="aq m role-teacher dots-host"
+      className="aq m role-teacher theme-stage page-bg"
       style={{
         minHeight: '100vh',
         display: 'flex',
         flexDirection: 'column',
-        color: 'var(--text-on-dark)',
+        color: 'var(--ink)',
         position: 'relative',
       }}
     >
@@ -37,10 +37,8 @@ export function HostShell({
           display: 'flex',
           alignItems: 'center',
           gap: 16,
-          minHeight: 68,
-          padding: '0 48px',
-          borderBottom: '3px solid var(--host-border)',
-          background: 'var(--host-bg)',
+          minHeight: 76,
+          padding: '0 36px',
           flexWrap: 'wrap',
         }}
       >
@@ -48,7 +46,7 @@ export function HostShell({
         {badge}
         <RoleBadge role="teacher" />
         <span style={{ flex: 1 }} />
-        <span className="md" style={{ color: 'var(--text-muted-on-dark)' }}>
+        <span className="md" style={{ color: 'var(--text-muted)' }}>
           {right}
         </span>
       </header>
@@ -57,7 +55,7 @@ export function HostShell({
         style={{
           flex: 1,
           minHeight: 0,
-          padding: '32px 48px',
+          padding: '24px 36px',
           display: 'flex',
           gap: 48,
           flexWrap: 'wrap',
@@ -73,9 +71,7 @@ export function HostShell({
             justifyContent: 'flex-end',
             gap: 12,
             minHeight: 92,
-            padding: '0 48px',
-            borderTop: '3px solid var(--host-border)',
-            background: 'var(--host-bg)',
+            padding: '0 36px',
             flexWrap: 'wrap',
           }}
         >

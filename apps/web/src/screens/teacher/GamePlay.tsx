@@ -384,7 +384,7 @@ function Board({
       >
         <div style={{ flex: 1, minWidth: 200 }}>
           <div
-            style={{ fontSize: 'clamp(24px, 2.6vw, 44px)', fontWeight: 800 }}
+            style={{ fontSize: 'clamp(24px, 2.6vw, 44px)', fontWeight: 600 }}
           >
             {game.title}
           </div>
@@ -466,7 +466,7 @@ function Board({
                 background: LIME,
                 color: STAGE,
                 fontSize: 'clamp(28px, 3.5vw, 56px)',
-                fontWeight: 800,
+                fontWeight: 600,
               }}
             >
               Từ khoá: {content.keyword}
@@ -489,7 +489,7 @@ function Board({
                     borderRadius: 14,
                     background: 'rgba(255,255,255,.08)',
                     fontSize: 'clamp(18px, 1.6vw, 28px)',
-                    fontWeight: 700,
+                    fontWeight: 600,
                   }}
                 >
                   <span>{t.name}</span>
@@ -564,7 +564,7 @@ function KeywordBoard({
                 height: size,
                 borderRadius: 999,
                 border: 'none',
-                fontWeight: 800,
+                fontWeight: 600,
                 fontSize: `calc(${size} * 0.45)`,
                 cursor: open || state.solved ? 'default' : 'pointer',
                 background: open ? LIME : failed ? '#FF6B5B' : AMBER,
@@ -586,7 +586,7 @@ function KeywordBoard({
                     display: 'grid',
                     placeItems: 'center',
                     borderRadius: 8,
-                    fontWeight: 800,
+                    fontWeight: 600,
                     fontSize: `calc(${size} * 0.55)`,
                     background: open
                       ? isKey
@@ -678,7 +678,7 @@ function PictureBoard({
                 borderRadius: 0,
                 background: failed ? '#5A2330' : '#2B2340',
                 color: failed ? '#FF6B5B' : AMBER,
-                fontWeight: 800,
+                fontWeight: 600,
                 fontSize: 'clamp(24px, 4vw, 64px)',
                 cursor: 'pointer',
               }}
@@ -798,7 +798,7 @@ function QuestionPanel({
         style={{
           color: AMBER,
           fontSize: 'clamp(22px, 2vw, 36px)',
-          fontWeight: 800,
+          fontWeight: 600,
         }}
       >
         Câu {number} · {normalizeAnswer(answer).length} chữ
@@ -812,7 +812,7 @@ function QuestionPanel({
       <div
         style={{
           fontSize: 'clamp(32px, 3.6vw, 64px)',
-          fontWeight: 800,
+          fontWeight: 600,
           lineHeight: 1.25,
           whiteSpace: 'pre-wrap',
         }}
@@ -824,7 +824,7 @@ function QuestionPanel({
           style={{
             fontSize: 'clamp(28px, 3vw, 52px)',
             color: LIME,
-            fontWeight: 800,
+            fontWeight: 600,
           }}
         >
           {answer}
@@ -883,7 +883,7 @@ function KeywordPanel({
         style={{
           color: AMBER,
           fontSize: 'clamp(22px, 2vw, 36px)',
-          fontWeight: 800,
+          fontWeight: 600,
         }}
       >
         Đoán từ khoá · đúng được {points} điểm
@@ -921,12 +921,12 @@ function KeywordPanel({
         </Button>
       </form>
       {result === 'wrong' && (
-        <div style={{ color: '#FF6B5B', fontSize: 36, fontWeight: 800 }}>
+        <div style={{ color: '#FF6B5B', fontSize: 36, fontWeight: 600 }}>
           Chưa đúng
         </div>
       )}
       {result === 'right' && (
-        <div style={{ color: LIME, fontSize: 36, fontWeight: 800 }}>
+        <div style={{ color: LIME, fontSize: 36, fontWeight: 600 }}>
           Chính xác!{teams.length > 0 ? ' Đội nào đoán?' : ''}
         </div>
       )}
