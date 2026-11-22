@@ -8,6 +8,7 @@ import {
   type EssayCriterionScore,
   type EssayExamDetail,
   type EssayExamSummary,
+  type EssayPageIssue,
   type EssayPageReceipt,
   type EssayPageView,
   type EssayScriptDetail,
@@ -78,6 +79,17 @@ export interface UploadedEssayPage {
   size: number;
   originalname: string;
 }
+
+/** Bộ điểm đủ mọi tiêu chí của rubric, mỗi tiêu chí một lần, không vượt điểm tiêu chí. */
+const fitsRubric = (
+  scores: readonly EssayCriterionScore[],
+  rubric: readonly EssayCriterion[],
+) =>
+  scores.length === rubric.length &&
+  rubric.every((c, i) => {
+    const s = scores.filter((x) => x.criterion === i);
+    return s.length === 1 && s[0].points >= 0 && s[0].points <= c.points + 1e-9;
+  });
 
 const isStep = (n: number) =>
   Math.abs(
@@ -166,7 +178,8 @@ export class EssayExamsService {
    * - Đã công bố: ESSAY_EXAM_PUBLISHED.
    * - NHÁP: sửa tên, câu (thay toàn bộ, tính lại số trang), bật tắt AI.
    * - ĐANG NHẬN BÀI: sửa tên, bật tắt AI, rubric và đáp án mẫu; số câu, nội dung câu, điểm tối đa, số dòng phải giữ
-   *   nguyên, khác thì ESSAY_EXAM_LOCKED (phiếu đã in). F29 gợi ý lại các câu đã có điểm AI khi rubric đổi.
+   *   nguyên, khác thì ESSAY_EXAM_LOCKED (phiếu đã in). Rubric đổi điểm tiêu chí thì xoá điểm chốt câu đó ở mọi bài làm
+   *   (bài đã duyệt về chờ duyệt); rubric hay đáp án mẫu đổi thì gợi ý lại các câu chưa có điểm chốt.
    */
   async update(
     user: AuthUser,
@@ -201,7 +214,20 @@ export class EssayExamsService {
           }
         : {}),
     });
-    // Rubric hay đáp án mẫu đổi khi đang nhận bài: gợi ý lại các câu chưa duyệt (RB-75).
+    // Điểm tiêu chí đổi (số tiêu chí hay điểm từng tiêu chí): điểm chốt theo rubric cũ không còn đúng, xoá ở mọi bài
+    // làm chưa công bố, kể cả bài đã duyệt (RB-75, RB-78). Chỉ đổi mô tả thì giữ điểm chốt.
+    if (exam.status === 'COLLECTING' && questions) {
+      const changed = questions.flatMap((q, k) => {
+        const before = exam.questions[k]?.rubric as unknown as
+          EssayCriterion[] | undefined;
+        const same =
+          before?.length === q.rubric.length &&
+          before.every((c, i) => c.points === q.rubric[i].points);
+        return same ? [] : [k];
+      });
+      if (changed.length) await this.repo.resetFinalScores(exam.id, changed);
+    }
+    // Rubric hay đáp án mẫu đổi khi đang nhận bài: gợi ý lại các câu chưa có điểm chốt (RB-75).
     if (rubricChanged)
       for (const scriptId of await this.repo.resetSuggestions(exam.id))
         this.grading.enqueue(scriptId);
@@ -265,8 +291,9 @@ export class EssayExamsService {
    * - Chỉ chủ bài, bài ĐANG NHẬN BÀI (policy.assertCollecting). Ảnh JPEG/PNG tối đa 10 MB như phiếu trắc nghiệm.
    * - Có clientUploadId đã nhận thì trả trang cũ (như RB-73).
    * - reader.read(image, exam.id, regions): không thấy mốc góc thì ESSAY_PAGE_UNREADABLE, không lưu.
-   * - Lưu ảnh trang ở kho riêng tư (RB-53); gom vào bài làm theo MSSV (tạo EssayScript nếu chưa có, khớp sinh viên
-   *   trong danh sách lớp); thiếu QR, MSSV, trang của bài khác thì trang NEEDS_REVIEW (RB-77).
+   * - Lưu ảnh trang ở kho riêng tư (RB-53); gom vào bài làm theo MSSV (tạo EssayScript nếu chưa có) chỉ khi MSSV có
+   *   trong danh sách lớp, ô MSSV không mờ và bài làm chưa duyệt. Thiếu QR, MSSV, trang của bài khác, MSSV ngoài lớp
+   *   (`NOT_IN_ROSTER`), ô MSSV mờ, bài làm đã duyệt (`SCRIPT_APPROVED`) thì trang NEEDS_REVIEW (RB-77).
    * - Lưu ảnh vùng trả lời (crops) cho từng câu; đủ trang thì bài làm sang AI_PENDING và xếp hàng gợi ý (chạy nền).
    * - Gợi ý: grader.suggest với ảnh vùng trả lời, nội dung câu, đáp án mẫu, rubric (RB-80); ghi AiCall mỗi lần gọi
    *   (RB-81); độ tin cậy dưới ESSAY_LIMITS.confidenceThreshold hoặc lỗi thì needsManual (RB-79); chạm hạn mức chi
@@ -304,20 +331,28 @@ export class EssayExamsService {
       this.regionsOf(exam),
     );
     const studentId = read.reading.studentId;
-    const usable = studentId !== null && !read.issues.includes('WRONG_EXAM');
+    const issues: EssayPageIssue[] = [...read.issues];
 
+    // Chỉ gom khi MSSV đáng tin (QR hoặc ô tô rõ), có trong danh sách lớp và bài làm chưa duyệt; còn lại trang chờ
+    // giảng viên xử lý, không tạo bài làm, không đụng ảnh của bài khác (RB-76, RB-77).
     let scriptId: string | null = null;
-    if (usable) {
+    if (
+      studentId !== null &&
+      !issues.includes('WRONG_EXAM') &&
+      !issues.includes('LOW_CONFIDENCE')
+    ) {
       const roster = await this.repo.listRoster(exam.classId);
-      const accountId =
-        roster.find((s) => s.studentId === studentId)?.accountId ?? null;
-      scriptId = (
-        await this.repo.findOrCreateScript(
+      const student = roster.find((s) => s.studentId === studentId);
+      if (!student) issues.push('NOT_IN_ROSTER');
+      else {
+        const script = await this.repo.findOrCreateScript(
           exam.id,
-          studentId as string,
-          accountId,
-        )
-      ).id;
+          studentId,
+          student.accountId,
+        );
+        if (script.status === 'APPROVED') issues.push('SCRIPT_APPROVED');
+        else scriptId = script.id;
+      }
     }
     const matched = scriptId !== null && read.reading.page !== null;
 
@@ -332,7 +367,7 @@ export class EssayExamsService {
         qrPayload: read.reading.qrPayload,
         studentIdRead: studentId,
         status: matched ? 'MATCHED' : 'NEEDS_REVIEW',
-        issues: read.issues,
+        issues,
         clientUploadId,
         scannedAt: this.clock.now(),
       });
@@ -585,7 +620,8 @@ export class EssayExamsService {
   /**
    * PATCH /essay-pages/{id} — xử lý trang chờ (RB-77).
    * Quy tắc:
-   * - Chỉ chủ bài, bài đang nhận bài; trang đã khớp (MATCHED) thì không xử lý lại (VALIDATION_FAILED).
+   * - Chỉ chủ bài, bài đang nhận bài. Trang đã khớp (MATCHED) cũng chuyển hay bỏ được (gom nhầm sinh viên): gỡ vùng
+   *   trả lời khỏi bài làm cũ, bài cũ rỗng thì xoá; bài làm cũ đã duyệt thì ESSAY_SCRIPT_NOT_READY.
    * - reject = true: bỏ trang (REJECTED), không gom vào bài làm nào.
    * - Gán: MSSV phải có trong danh sách lớp, số trang từ 1 đến số trang in; bài làm của MSSV đã duyệt thì
    *   ESSAY_SCRIPT_NOT_READY. Cắt vùng câu theo số trang đã gán như trang đọc được; đủ trang thì xếp hàng gợi ý.
@@ -601,11 +637,19 @@ export class EssayExamsService {
     const exam = page.exam;
     this.policy.assertOwner(user, exam);
     this.policy.assertCollecting(exam);
-    if (page.status === 'MATCHED')
-      throw new AppError(
-        'VALIDATION_FAILED',
-        'Trang này đã gom vào bài làm, không cần xử lý.',
-      );
+    // Trang đã khớp (có thể gom nhầm sinh viên) chuyển hay bỏ được, trừ khi bài làm đang giữ nó đã duyệt.
+    const attached =
+      page.status === 'MATCHED' && page.scriptId && page.pageNumber
+        ? { scriptId: page.scriptId, pageNumber: page.pageNumber }
+        : null;
+    if (attached) {
+      const owner = await this.repo.findScriptById(attached.scriptId);
+      if (owner?.status === 'APPROVED')
+        throw new AppError(
+          'ESSAY_SCRIPT_NOT_READY',
+          'Trang thuộc bài làm đã duyệt. Sửa điểm để bỏ duyệt trước khi chuyển hay bỏ trang.',
+        );
+    }
 
     if (dto.reject) {
       const rejected = await this.repo.updatePage(page.id, {
@@ -614,6 +658,7 @@ export class EssayExamsService {
         studentIdRead: page.studentIdRead,
         status: 'REJECTED',
       });
+      if (attached) await this.detachPage(exam, attached);
       return this.pageView(rejected, exam);
     }
 
@@ -661,8 +706,34 @@ export class EssayExamsService {
       studentIdRead: studentId,
       status: 'MATCHED',
     });
+    if (
+      attached &&
+      (attached.scriptId !== script.id || attached.pageNumber !== pageNumber)
+    )
+      await this.detachPage(exam, attached);
     await this.attachCrops(exam, script.id, read.crops);
     return this.pageView(updated, exam);
+  }
+
+  /**
+   * Gỡ một trang khỏi bài làm cũ (trang bị chuyển hay bỏ): gỡ ảnh vùng trả lời và gợi ý của các câu trên trang đó, xoá
+   * bài làm nếu không còn trang và chưa có điểm chốt, còn thiếu trang thì về INCOMPLETE.
+   */
+  private async detachPage(
+    exam: EssayExamWithQuestions,
+    from: { scriptId: string; pageNumber: number },
+  ): Promise<void> {
+    const questionIndexes = this.regionsOf(exam)
+      .filter((r) => r.page === from.pageNumber)
+      .map((r) => r.questionIndex);
+    const old = await this.repo.clearAnswerRegions(
+      from.scriptId,
+      questionIndexes,
+    );
+    if (old.length) await this.images.remove(old);
+    if (await this.repo.deleteScriptIfEmpty(from.scriptId)) return;
+    if ((await this.repo.countMatchedPages(from.scriptId)) < exam.pageCount)
+      await this.repo.setScriptStatus(from.scriptId, 'INCOMPLETE');
   }
 
   /**
@@ -699,8 +770,12 @@ export class EssayExamsService {
       Array.isArray(a.aiScores) &&
       (a.aiConfidence ?? 0) >= ESSAY_LIMITS.confidenceThreshold;
     if (confidentOnly && !confident) return null;
-    if (Array.isArray(a.finalScores))
-      return a.finalScores as unknown as EssayCriterionScore[];
+    const rubric = q.rubric as unknown as EssayCriterion[];
+    if (Array.isArray(a.finalScores)) {
+      const final = a.finalScores as unknown as EssayCriterionScore[];
+      // Điểm chốt theo rubric cũ (khác số tiêu chí hay vượt điểm tiêu chí) không dùng được: phải chấm lại.
+      return fitsRubric(final, rubric) ? final : null;
+    }
     if (a.needsManual || !Array.isArray(a.aiScores)) return null;
     return a.aiScores as unknown as EssayCriterionScore[];
   }

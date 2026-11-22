@@ -262,3 +262,60 @@ describe('EssayGradingQueue.purgeExpiredImages (RB-53)', () => {
     queue.onModuleDestroy();
   });
 });
+
+describe('EssayGradingQueue, SCRUM-181', () => {
+  const flush = () => new Promise((r) => setImmediate(r));
+
+  it('xếp hàng lại bài đang chấm thì chấm thêm một lượt sau khi lượt hiện tại xong', async () => {
+    const { queue } = setup();
+    let finishFirst: () => void = () => undefined;
+    const spy = jest
+      .spyOn(queue, 'gradeScript')
+      .mockImplementationOnce(() => new Promise<void>((r) => (finishFirst = r)))
+      .mockResolvedValue(undefined);
+    queue.enqueue('s1');
+    await flush();
+    queue.enqueue('s1'); // rubric đổi trong lúc đang chấm
+    expect(spy).toHaveBeenCalledTimes(1);
+    finishFirst();
+    await flush();
+    await flush();
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('tắt AI giữa lúc đang chấm: không gọi AI cho câu còn lại, câu đó chấm tay (NFR-14, AC-28)', async () => {
+    const { queue, repo, grader } = setup();
+    let saved = false;
+    repo.saveSuggestion.mockImplementation(async () => {
+      saved = true;
+    });
+    repo.findScriptForGrading.mockImplementation(async () =>
+      saved ? script({}, false) : script(),
+    );
+    grader.suggest.mockResolvedValue(suggestion());
+    await queue.gradeScript('s1');
+    expect(grader.suggest).toHaveBeenCalledTimes(1);
+    expect(repo.markManual).toHaveBeenCalledWith(['a1']);
+  });
+
+  it('rubric đổi trong lúc AI đang chấm một câu: bỏ gợi ý theo rubric cũ, bài vẫn chờ gợi ý', async () => {
+    const { queue, repo, grader } = setup();
+    let calls = 0;
+    grader.suggest.mockImplementation(async () => {
+      calls++;
+      return suggestion();
+    });
+    const changed = script();
+    (changed.exam.questions[0] as { rubric: unknown }).rubric = [
+      { description: 'Ý tưởng', points: 1 },
+      { description: 'Ví dụ', points: 2 },
+    ];
+    repo.findScriptForGrading.mockImplementation(async () =>
+      calls >= 1 ? changed : script(),
+    );
+    await queue.gradeScript('s1');
+    const savedIds = repo.saveSuggestion.mock.calls.map((c) => c[0]);
+    expect(savedIds).not.toContain('a0');
+    expect(repo.setScriptStatus).not.toHaveBeenCalledWith('s1', 'NEEDS_REVIEW');
+  });
+});

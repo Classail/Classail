@@ -216,7 +216,10 @@ export class EssayExamsPrismaRepository implements EssayExamsRepository {
   ): Promise<void> {
     await this.prisma.db.essayScript.update({
       where: { id: scriptId },
-      data: { status },
+      data:
+        status === 'APPROVED'
+          ? { status }
+          : { status, grade10: null, approvedBy: null, approvedAt: null },
     });
   }
 
@@ -458,5 +461,87 @@ export class EssayExamsPrismaRepository implements EssayExamsRepository {
         data: { imagesPurgedAt: at },
       }),
     ]);
+  }
+
+  // ---------- Sửa lỗi gom trang, rubric (SCRUM-181) ----------
+
+  async clearAnswerRegions(
+    scriptId: string,
+    questionIndexes: number[],
+  ): Promise<string[]> {
+    if (!questionIndexes.length) return [];
+    return this.prisma.db.$transaction(async (tx) => {
+      const where = { scriptId, questionIndex: { in: questionIndexes } };
+      const rows = await tx.essayAnswer.findMany({
+        where,
+        select: { regionPath: true },
+      });
+      await tx.essayAnswer.updateMany({
+        where,
+        data: {
+          regionPath: null,
+          transcript: null,
+          aiScores: Prisma.DbNull,
+          aiComment: null,
+          aiConfidence: null,
+          needsManual: false,
+        },
+      });
+      return rows.flatMap((r) => (r.regionPath ? [r.regionPath] : []));
+    });
+  }
+
+  async deleteScriptIfEmpty(scriptId: string): Promise<boolean> {
+    return this.prisma.db.$transaction(async (tx) => {
+      const [pages, scored] = await Promise.all([
+        tx.essayPage.count({ where: { scriptId } }),
+        tx.essayAnswer.count({
+          where: { scriptId, finalScores: { not: Prisma.DbNull } },
+        }),
+      ]);
+      if (pages > 0 || scored > 0) return false;
+      await tx.essayScript.delete({ where: { id: scriptId } });
+      return true;
+    });
+  }
+
+  async resetFinalScores(
+    examId: string,
+    questionIndexes: number[],
+  ): Promise<string[]> {
+    if (!questionIndexes.length) return [];
+    return this.prisma.db.$transaction(async (tx) => {
+      const where = {
+        script: { examId },
+        questionIndex: { in: questionIndexes },
+        finalScores: { not: Prisma.DbNull },
+      };
+      const rows = await tx.essayAnswer.findMany({
+        where,
+        select: { scriptId: true },
+        distinct: ['scriptId'],
+      });
+      const ids = rows.map((r) => r.scriptId);
+      if (!ids.length) return [];
+      await tx.essayAnswer.updateMany({
+        where,
+        data: {
+          finalScores: Prisma.DbNull,
+          finalComment: null,
+          reviewedBy: null,
+          reviewedAt: null,
+        },
+      });
+      await tx.essayScript.updateMany({
+        where: { id: { in: ids }, status: 'APPROVED' },
+        data: {
+          status: 'NEEDS_REVIEW',
+          grade10: null,
+          approvedBy: null,
+          approvedAt: null,
+        },
+      });
+      return ids;
+    });
   }
 }

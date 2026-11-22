@@ -19,7 +19,7 @@ Bốn cặp trùng nhau giữa các mảng (G3 = T5, G5 = T9, G7 = T14, G11 = Q1
 ## 2. Cần xử lý trước
 
 1. **Q1 (Nghiêm trọng):** live lớp vẫn bắt đăng nhập và phải có trong danh sách lớp, không gắn kết quả theo MSSV (luật v0.7). Trái RB-22, RB-46, RB-58; AC-22 không đạt và bảng điểm sẽ không có cột live lớp. SCRUM-149.
-2. **T1 (Nghiêm trọng):** trang tự luận có MSSV đọc sai, tô mờ hay ngoài lớp vẫn gom thẳng vào bài làm, có thể ghi đè ảnh và gợi ý của sinh viên khác. SCRUM-181.
+2. **T1 (Nghiêm trọng, đã sửa):** trang tự luận có MSSV đọc sai, tô mờ hay ngoài lớp vẫn gom thẳng vào bài làm, có thể ghi đè ảnh và gợi ý của sinh viên khác. SCRUM-181 đã sửa cùng T3, T4, T6, T7, T10.
 3. **Quyền và dữ liệu cá nhân:** guard chưa chặn tài khoản đã xoá (A1), ẩn danh còn giữ email và họ tên (A2), loại thành viên xoá luôn MSSV (A6), nhập danh sách lớp biến tài khoản quản trị thành Người học (A4), chỉ kiểm chủ sở hữu mà không kiểm vai trò Giảng viên trong tổ chức (A7, G5, T9). SCRUM-174, SCRUM-186, SCRUM-146, SCRUM-185.
 4. **Luồng sinh viên:** sinh viên do giảng viên nhập phải chấp nhận lời mời sau khi kích hoạt mới vào được lớp (A5, trái AC-21). SCRUM-147.
 5. **Dạng câu hỏi mới (E11):** soạn, nhân bản, live, chấm điểm, giao bài, tự chơi chỉ hiểu trắc nghiệm một đáp án; nhân bản hay xuất bản bản sửa có thể làm mất dạng câu đã có (Q2 đến Q5, G4). SCRUM-153, 154, 155.

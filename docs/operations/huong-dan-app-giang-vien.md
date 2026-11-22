@@ -43,7 +43,7 @@ Màn bài cho biết còn bao nhiêu sinh viên trong lớp chưa có phiếu.
 1. Lớp → **Bài tự luận của lớp** → chọn bài (trạng thái "Đang nhận bài").
 2. Bấm **Quét các trang bài làm**: trình quét tài liệu của điện thoại tự tìm mép giấy; chụp lần lượt **mọi trang** của các bài làm rồi bấm Lưu. Máy không có trình quét thì dùng **Chụp bằng camera** và chụp từng trang.
 3. App gửi từng trang; máy chủ đọc mã QR và MSSV trên trang, gom các trang của cùng một sinh viên. Đủ trang thì AI chép chữ và gợi ý điểm (vài phút cho cả lớp).
-4. Trang không đọc được mã QR hay MSSV vào **Trang chờ xử lý**: nhập MSSV và số trang để gom vào bài làm, hoặc Bỏ trang nếu chụp nhầm. Nên dùng phiếu in sẵn tên (MSSV nằm trong mã QR): bản hiện tại chưa kiểm MSSV tô tay có trong danh sách lớp, nên MSSV tô sai có thể bị gom nhầm bài; khi duyệt, đối chiếu ảnh với tên sinh viên.
+4. Trang không đọc được mã QR hay MSSV vào **Trang chờ xử lý**: nhập MSSV và số trang để gom vào bài làm, hoặc Bỏ trang nếu chụp nhầm. Trang có MSSV không thuộc lớp, ô MSSV tô mờ, hoặc thuộc bài làm đã duyệt cũng vào đây, không bị gom nhầm. Trang lỡ gom nhầm sinh viên vẫn chuyển được sang đúng người (trừ khi bài làm đó đã duyệt). Phiếu in sẵn tên (MSSV nằm trong mã QR) ít phải xử lý tay nhất.
 5. Trình quét tài liệu bỏ qua trang không thấy bốn ô đen ở góc mà chưa báo trên màn bài: sau mỗi lượt quét, xem cột số trang của từng bài làm và quét lại trang còn thiếu.
 
 ## 6. Duyệt và công bố điểm tự luận

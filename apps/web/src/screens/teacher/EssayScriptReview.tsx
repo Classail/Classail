@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Save, TriangleAlert } from 'lucide-react';
 import {
   ESSAY_LIMITS,
+  incompleteScoreRows,
   type EssayExamDetail,
   type EssayScriptDetail,
 } from '@aquora/contracts';
@@ -108,9 +109,15 @@ export default function EssayScriptReview() {
     );
 
   const submit = async (approve: boolean) => {
+    const blank = incompleteScoreRows(drafts);
+    if (blank.length) {
+      toast(
+        `Nhập đủ điểm các tiêu chí của câu ${blank.map((i) => e.questions[i].index + 1).join(', ')}.`,
+      );
+      return;
+    }
     const answers = drafts.flatMap((d, i) => {
       if (!d.dirty) return [];
-      if (d.scores.some((v) => v.trim() === '')) return [];
       return [
         {
           questionIndex: e.questions[i].index,
