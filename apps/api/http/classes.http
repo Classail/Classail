@@ -91,6 +91,58 @@ Authorization: Bearer {{teacherToken}}
 GET {{baseUrl}}/classes/{{classId}}/members
 Authorization: Bearer {{teacherToken}}
 
+### Tải file mẫu CSV nhập sinh viên vào lớp (F11, SCRUM-146)
+GET {{baseUrl}}/classes/members/template
+Authorization: Bearer {{teacherToken}}
+
+### Xem trước danh sách sinh viên nhập vào lớp (F11, SCRUM-146)
+POST {{baseUrl}}/classes/{{classId}}/members/import/preview
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "students": [
+    {
+      "studentId": "20120001",
+      "name": "Nguyễn Văn A",
+      "email": "a.nguyen@hcmus.edu.vn"
+    },
+    {
+      "studentId": "20120002",
+      "name": "Trần Thị B",
+      "email": "b.tran@hcmus.edu.vn"
+    }
+  ]
+}
+
+### Nhập danh sách sinh viên vào lớp (F11, SCRUM-146)
+POST {{baseUrl}}/classes/{{classId}}/members/import
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "students": [
+    {
+      "studentId": "20120001",
+      "name": "Nguyễn Văn A",
+      "email": "a.nguyen@hcmus.edu.vn"
+    },
+    {
+      "studentId": "20120002",
+      "name": "Trần Thị B",
+      "email": "b.tran@hcmus.edu.vn"
+    }
+  ]
+}
+
+### Gửi lại email kích hoạt cho một sinh viên chưa kích hoạt (F11, SCRUM-146)
+POST {{baseUrl}}/classes/{{classId}}/members/{{memberAccountId}}/resend-activation
+Authorization: Bearer {{teacherToken}}
+
+### Gửi lại email kích hoạt cho toàn bộ sinh viên chưa kích hoạt trong lớp (F11, SCRUM-146)
+POST {{baseUrl}}/classes/{{classId}}/members/resend-all-activations
+Authorization: Bearer {{teacherToken}}
+
 ### Loại thành viên khỏi lớp (204). Xoá thật trên lớp mẫu; chạy lại db-seed để thêm lại
 DELETE {{baseUrl}}/classes/{{classId}}/members/{{memberAccountId}}
 Authorization: Bearer {{teacherToken}}

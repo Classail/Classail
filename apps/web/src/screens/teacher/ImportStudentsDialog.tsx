@@ -146,6 +146,186 @@ function parseCsvContent(content: string): ImportStudentRow[] {
   return rows;
 }
 
+/** Chuyển tên cột Excel như A, B, AA sang index 0-based. */
+function colRefToIndex(col: string): number {
+  let index = 0;
+  for (let i = 0; i < col.length; i++) {
+    index = index * 26 + (col.charCodeAt(i) - 64);
+  }
+  return index - 1;
+}
+
+/** Đọc nội dung file Excel .xlsx (ZIP XML) sang danh sách ImportStudentRow. */
+async function parseXlsxContent(
+  buffer: ArrayBuffer,
+): Promise<ImportStudentRow[]> {
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+
+  // Tìm End of Central Directory Record (EOCD) từ cuối file
+  let eocdOffset = -1;
+  for (let i = bytes.length - 22; i >= 0 && i >= bytes.length - 65557; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset === -1) {
+    throw new Error('Định dạng file .xlsx không hợp lệ.');
+  }
+
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  const cdOffset = view.getUint32(eocdOffset + 16, true);
+
+  // Đọc danh mục tập tin trong ZIP
+  let p = cdOffset;
+  const files = new Map<
+    string,
+    { method: number; compSize: number; localOffset: number }
+  >();
+  for (let i = 0; i < totalEntries; i++) {
+    if (view.getUint32(p, true) !== 0x02014b50) break;
+    const method = view.getUint16(p + 10, true);
+    const compSize = view.getUint32(p + 20, true);
+    const fnLen = view.getUint16(p + 28, true);
+    const extraLen = view.getUint16(p + 30, true);
+    const commLen = view.getUint16(p + 32, true);
+    const localOffset = view.getUint32(p + 42, true);
+    const filename = new TextDecoder().decode(
+      bytes.subarray(p + 46, p + 46 + fnLen),
+    );
+    files.set(filename, { method, compSize, localOffset });
+    p += 46 + fnLen + extraLen + commLen;
+  }
+
+  const extractFileText = async (name: string): Promise<string | null> => {
+    const key = Array.from(files.keys()).find(
+      (k) => k.toLowerCase() === name.toLowerCase(),
+    );
+    if (!key) return null;
+    const entry = files.get(key)!;
+    if (view.getUint32(entry.localOffset, true) !== 0x04034b50) return null;
+    const localFnLen = view.getUint16(entry.localOffset + 26, true);
+    const localExtraLen = view.getUint16(entry.localOffset + 28, true);
+    const dataStart = entry.localOffset + 30 + localFnLen + localExtraLen;
+    const compressed = bytes.subarray(dataStart, dataStart + entry.compSize);
+
+    if (entry.method === 0) {
+      return new TextDecoder().decode(compressed);
+    }
+    if (entry.method === 8) {
+      const ds = new DecompressionStream('deflate-raw');
+      const stream = new Response(compressed).body?.pipeThrough(ds);
+      if (!stream) return null;
+      return await new Response(stream).text();
+    }
+    return null;
+  };
+
+  // Đọc bảng chuỗi dùng chung (sharedStrings.xml) nếu có
+  const sstXml = await extractFileText('xl/sharedStrings.xml');
+  const sharedStrings: string[] = [];
+  if (sstXml && typeof DOMParser !== 'undefined') {
+    const doc = new DOMParser().parseFromString(sstXml, 'application/xml');
+    const sis = doc.querySelectorAll('si');
+    sis.forEach((si) => {
+      const ts = Array.from(si.querySelectorAll('t')).map(
+        (t) => t.textContent || '',
+      );
+      sharedStrings.push(ts.join(''));
+    });
+  }
+
+  // Đọc worksheet đầu tiên
+  let sheetXml = await extractFileText('xl/worksheets/sheet1.xml');
+  if (!sheetXml) {
+    const firstSheetKey = Array.from(files.keys()).find((k) =>
+      k.toLowerCase().startsWith('xl/worksheets/sheet'),
+    );
+    if (firstSheetKey) {
+      sheetXml = await extractFileText(firstSheetKey);
+    }
+  }
+  if (!sheetXml || typeof DOMParser === 'undefined') {
+    throw new Error('Không thể đọc bảng tính từ file .xlsx.');
+  }
+
+  const doc = new DOMParser().parseFromString(sheetXml, 'application/xml');
+  const rowsXml = doc.querySelectorAll('row');
+  const table: string[][] = [];
+
+  rowsXml.forEach((r) => {
+    const rowCells: { col: number; val: string }[] = [];
+    const cells = r.querySelectorAll('c');
+    cells.forEach((c) => {
+      const ref = c.getAttribute('r') || '';
+      const colLetters = ref.replace(/[0-9]/g, '').toUpperCase();
+      const colIdx = colLetters ? colRefToIndex(colLetters) : rowCells.length;
+      const type = c.getAttribute('t');
+      let val = '';
+      if (type === 's') {
+        const v = c.querySelector('v')?.textContent?.trim();
+        const sIdx = v ? parseInt(v, 10) : -1;
+        val =
+          sIdx >= 0 && sIdx < sharedStrings.length ? sharedStrings[sIdx] : '';
+      } else if (type === 'inlineStr') {
+        val = Array.from(c.querySelectorAll('t'))
+          .map((t) => t.textContent || '')
+          .join('');
+      } else {
+        val = c.querySelector('v')?.textContent || '';
+      }
+      rowCells.push({ col: colIdx, val: val.trim() });
+    });
+
+    if (rowCells.length > 0) {
+      const maxCol = Math.max(...rowCells.map((rc) => rc.col));
+      const rowData: string[] = new Array(maxCol + 1).fill('');
+      rowCells.forEach((rc) => {
+        rowData[rc.col] = rc.val;
+      });
+      table.push(rowData);
+    }
+  });
+
+  if (table.length === 0) return [];
+  const headers = table[0].map((h) => h.toLowerCase().trim());
+  let idIdx = headers.findIndex(
+    (h) =>
+      h === 'mssv' ||
+      h.includes('mã') ||
+      h === 'student_id' ||
+      h === 'studentid',
+  );
+  let nameIdx = headers.findIndex(
+    (h) =>
+      h.includes('họ và tên') ||
+      h.includes('họ tên') ||
+      h === 'tên' ||
+      h === 'name' ||
+      h.includes('fullname'),
+  );
+  let emailIdx = headers.findIndex(
+    (h) => h.includes('email') || h.includes('thư'),
+  );
+
+  if (idIdx === -1) idIdx = 0;
+  if (nameIdx === -1) nameIdx = 1;
+  if (emailIdx === -1) emailIdx = 2;
+
+  const rows: ImportStudentRow[] = [];
+  for (let i = 1; i < table.length; i++) {
+    const cols = table[i];
+    if (!cols || cols.every((c) => !c)) continue;
+    rows.push({
+      studentId: cols[idIdx] ?? '',
+      name: cols[nameIdx] ?? '',
+      email: cols[emailIdx] ?? '',
+    });
+  }
+  return rows;
+}
+
 interface ImportStudentsDialogProps {
   classId: string;
   className: string;
@@ -184,8 +364,11 @@ export function ImportStudentsDialog({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.name.endsWith('.csv')) {
-      toast('Vui lòng chọn file định dạng .csv', 'danger');
+    const isCsv = file.name.endsWith('.csv');
+    const isXlsx = file.name.endsWith('.xlsx');
+
+    if (!isCsv && !isXlsx) {
+      toast('Vui lòng chọn file định dạng .csv hoặc .xlsx', 'danger');
       return;
     }
 
@@ -193,8 +376,15 @@ export function ImportStudentsDialog({
     setLoading(true);
 
     try {
-      const text = await file.text();
-      const rows = parseCsvContent(text);
+      let rows: ImportStudentRow[] = [];
+      if (isCsv) {
+        const text = await file.text();
+        rows = parseCsvContent(text);
+      } else {
+        const buffer = await file.arrayBuffer();
+        rows = await parseXlsxContent(buffer);
+      }
+
       if (rows.length === 0) {
         toast('File không có dữ liệu hoặc sai định dạng.', 'danger');
         setLoading(false);
@@ -309,13 +499,13 @@ export function ImportStudentsDialog({
                 {fileName ? fileName : 'Chọn file danh sách sinh viên'}
               </p>
               <p className="sm muted" style={{ marginTop: 4 }}>
-                Hỗ trợ định dạng .csv (tối đa 500 dòng)
+                Hỗ trợ định dạng .csv hoặc .xlsx (tối đa 500 dòng)
               </p>
             </div>
             <input
               id={fileInputId}
               type="file"
-              accept=".csv"
+              accept=".csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               style={{ display: 'none' }}
               onChange={(e) => void handleFileChange(e)}
             />
@@ -370,7 +560,7 @@ export function ImportStudentsDialog({
               <input
                 id={fileInputId}
                 type="file"
-                accept=".csv"
+                accept=".csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 style={{ display: 'none' }}
                 onChange={(e) => void handleFileChange(e)}
               />
