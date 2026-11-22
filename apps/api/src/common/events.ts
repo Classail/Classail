@@ -16,6 +16,8 @@ export const EVENTS = {
   liveChanged: 'live.changed',
   /** Mọi mô-đun phát sau thao tác quan trọng (RB-69); infrastructure/audit/audit.listener.ts ghi audit_logs (F38). */
   auditAction: 'audit.action',
+  /** essay-exams phát khi chạm hạn mức chi phí AI (RB-81); notifications báo chủ bài. */
+  essayAiBudgetReached: 'essay.ai-budget-reached',
 } as const;
 
 export interface InvitationCreatedEvent {
@@ -53,4 +55,14 @@ export interface AuditActionEvent {
   /** Đối tượng chính: quiz, lớp, bài giao, phiên live, thành viên, tài khoản. */
   targetId: Id | null;
   orgId: Id | null;
+}
+
+/** Hàng đợi gợi ý điểm dừng gọi AI vì chạm hạn mức; mỗi bài báo tối đa một lần mỗi tháng (giờ Việt Nam). */
+export interface EssayAiBudgetReachedEvent {
+  /** Chủ bài tự luận. */
+  accountId: Id;
+  examId: Id;
+  examTitle: string;
+  /** EXAM: hạn mức của bài; MONTH: hạn mức chung của tháng. */
+  scope: 'EXAM' | 'MONTH';
 }

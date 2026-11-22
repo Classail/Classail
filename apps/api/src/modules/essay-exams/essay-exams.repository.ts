@@ -1,6 +1,7 @@
 import type { EssayCriterion, EssayExamStatus } from '@aquora/contracts';
 import type {
   EssayCriterionScore,
+  EssayManualReason,
   EssayPageStatus,
   EssayScriptStatus,
 } from '@aquora/contracts';
@@ -11,6 +12,7 @@ import type {
   EssayExam,
   EssayPage,
   EssayQuestion,
+  EssayScoreEvent,
   EssayScript,
   Prisma,
 } from '../../generated/prisma/client';
@@ -91,6 +93,8 @@ export interface EssaySuggestionData {
   aiComment: string;
   aiConfidence: number;
   needsManual: boolean;
+  /** Có khi needsManual: LOW_CONFIDENCE hoặc ILLEGIBLE. */
+  manualReason: EssayManualReason | null;
 }
 
 export interface NewAiCall {
@@ -101,6 +105,8 @@ export interface NewAiCall {
   costUsd: number;
   ok: boolean;
   errorCode: string | null;
+  /** Số lần gửi yêu cầu, kể cả thử lại (RB-81). */
+  attempts: number;
   at: Date;
 }
 
@@ -110,10 +116,16 @@ export type EssayScriptRow = EssayScript & {
   pages: Pick<EssayPage, 'pageNumber'>[];
 };
 
-/** Bài làm đầy đủ để duyệt: bài thi (câu, rubric), câu trả lời, trang đã khớp. */
+/** Một dòng lịch sử điểm kèm tên giảng viên (RB-82). */
+export type EssayScoreEventRow = EssayScoreEvent & {
+  actor: Pick<Account, 'name'> | null;
+};
+
+/** Bài làm đầy đủ để duyệt: bài thi (câu, rubric), câu trả lời, trang đã khớp, lịch sử điểm (cũ trước). */
 export type EssayScriptFull = EssayScriptRow & {
   exam: EssayExamWithQuestions;
   answers: EssayAnswer[];
+  scoreEvents: EssayScoreEventRow[];
 };
 
 /** Điểm chốt của một câu do giảng viên sửa hoặc nhận từ gợi ý AI (RB-78, RB-82). */
@@ -167,7 +179,8 @@ export interface EssayExamsRepository {
   /** Trùng (examId, clientUploadId) thì ném lỗi Prisma P2002. */
   createPage(data: NewEssayPage): Promise<EssayPage>;
   /**
-   * Ghi ảnh vùng trả lời của một câu; chụp lại trang thì thay ảnh cũ và xoá gợi ý cũ. Trả đường dẫn ảnh cũ để xoá.
+   * Ghi ảnh vùng trả lời của một câu; chụp lại trang thì thay ảnh cũ và xoá gợi ý cũ (ghi SUGGESTION_CLEARED vào lịch
+   * sử nếu đã có gợi ý hay cờ chấm tay). Trả đường dẫn ảnh cũ để xoá.
    */
   upsertAnswerRegion(
     scriptId: string,
@@ -179,16 +192,20 @@ export interface EssayExamsRepository {
   /** Đổi trạng thái; trạng thái khác APPROVED thì xoá grade10, người và lúc duyệt cùng lệnh (RB-82). */
   setScriptStatus(scriptId: string, status: EssayScriptStatus): Promise<void>;
   findScriptForGrading(scriptId: string): Promise<ScriptForGrading | null>;
+  /** Lưu gợi ý AI và ghi AI_SUGGESTED vào lịch sử điểm cùng giao dịch (RB-82). */
   saveSuggestion(answerId: string, data: EssaySuggestionData): Promise<void>;
-  markManual(answerIds: string[]): Promise<void>;
+  /** Đánh dấu chấm tay kèm lý do; ghi MANUAL_REQUIRED vào lịch sử từng câu (RB-79, RB-82). */
+  markManual(answerIds: string[], reason: EssayManualReason): Promise<void>;
   recordAiCall(data: NewAiCall): Promise<void>;
+  /** Ghi mốc đã báo chủ bài chạm hạn mức chi phí AI (RB-81). */
+  markBudgetNotified(examId: string, at: Date): Promise<void>;
   /** Tổng chi phí ước tính đã gọi AI của một bài, và của mọi bài từ một thời điểm (RB-81). */
   sumAiCost(examId: string): Promise<number>;
   sumAiCostSince(since: Date): Promise<number>;
   listScriptIdsByStatus(status: EssayScriptStatus): Promise<string[]>;
   /**
-   * Xoá gợi ý AI chưa duyệt của mọi bài làm trong bài (rubric đổi, RB-75) và chuyển các bài đó về AI_PENDING. Trả id
-   * các bài làm đã đặt lại.
+   * Xoá gợi ý AI chưa duyệt của mọi bài làm trong bài (rubric đổi, RB-75) và chuyển các bài đó về AI_PENDING; câu có
+   * gợi ý hay cờ chấm tay thì ghi SUGGESTION_CLEARED vào lịch sử. Trả id các bài làm đã đặt lại.
    */
   resetSuggestions(examId: string): Promise<string[]>;
 
@@ -204,7 +221,10 @@ export interface EssayExamsRepository {
   ): Promise<EssayScriptFull | null>;
   /** Bài làm chờ duyệt kèm câu trả lời (duyệt hàng loạt, RB-79). */
   listScriptsForApproval(examId: string): Promise<EssayScriptFull[]>;
-  /** Ghi điểm chốt các câu (tạo câu trả lời nếu chưa có) và trạng thái bài làm trong một giao dịch. */
+  /**
+   * Ghi điểm chốt các câu (tạo câu trả lời nếu chưa có) và trạng thái bài làm trong một giao dịch. Câu có điểm hoặc
+   * nhận xét khác bản đang lưu thì ghi LECTURER_SCORED (người, thời điểm) vào lịch sử (RB-82).
+   */
   saveReview(scriptId: string, data: EssayReviewData): Promise<void>;
   /** Số bài làm chưa APPROVED và số trang NEEDS_REVIEW của bài (chặn công bố). */
   countPending(examId: string): Promise<{ scripts: number; pages: number }>;
@@ -231,8 +251,8 @@ export interface EssayExamsRepository {
   // ---------- Sửa lỗi gom trang, rubric (SCRUM-181) ----------
 
   /**
-   * Gỡ ảnh vùng trả lời và gợi ý AI của các câu khỏi một bài làm (trang bị chuyển hay bỏ); giữ điểm chốt nếu có. Trả
-   * đường dẫn ảnh đã gỡ để xoá.
+   * Gỡ ảnh vùng trả lời và gợi ý AI của các câu khỏi một bài làm (trang bị chuyển hay bỏ); giữ điểm chốt nếu có; câu
+   * có gợi ý hay cờ chấm tay thì ghi SUGGESTION_CLEARED vào lịch sử. Trả đường dẫn ảnh đã gỡ để xoá.
    */
   clearAnswerRegions(
     scriptId: string,
@@ -242,8 +262,8 @@ export interface EssayExamsRepository {
   deleteScriptIfEmpty(scriptId: string): Promise<boolean>;
   /**
    * Rubric của các câu đổi số hay điểm tiêu chí (RB-75): xoá điểm chốt, nhận xét chốt, người và lúc chấm của các câu
-   * đó ở mọi bài làm của bài; bài làm đã duyệt có câu bị xoá thì về NEEDS_REVIEW và bỏ thông tin duyệt. Trả id bài
-   * làm bị ảnh hưởng.
+   * đó ở mọi bài làm của bài, ghi FINAL_CLEARED vào lịch sử (điểm cũ còn ở dòng LECTURER_SCORED trước đó); bài làm
+   * đã duyệt có câu bị xoá thì về NEEDS_REVIEW và bỏ thông tin duyệt. Trả id bài làm bị ảnh hưởng.
    */
   resetFinalScores(
     examId: string,

@@ -100,9 +100,21 @@ export function toEssayAnswerViews(s: EssayScriptFull): EssayAnswerView[] {
       aiComment: a?.aiComment ?? null,
       aiConfidence: a?.aiConfidence ?? null,
       needsManual: a ? a.needsManual : true,
+      manualReason: a?.needsManual ? a.manualReason : null,
       finalScores: scoresOf(a?.finalScores),
       finalComment: a?.finalComment ?? null,
       reviewedAt: a?.reviewedAt?.toISOString() ?? null,
+      history: s.scoreEvents
+        .filter((e) => e.questionIndex === q.position)
+        .map((e) => ({
+          kind: e.kind,
+          scores: scoresOf(e.scores),
+          comment: e.comment,
+          confidence: e.confidence,
+          reason: e.reason,
+          actorName: e.actor?.name ?? null,
+          at: e.at.toISOString(),
+        })),
     };
   });
 }

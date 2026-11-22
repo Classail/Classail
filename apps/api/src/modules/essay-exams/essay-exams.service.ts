@@ -297,7 +297,7 @@ export class EssayExamsService {
    * - Lưu ảnh vùng trả lời (crops) cho từng câu; đủ trang thì bài làm sang AI_PENDING và xếp hàng gợi ý (chạy nền).
    * - Gợi ý: grader.suggest với ảnh vùng trả lời, nội dung câu, đáp án mẫu, rubric (RB-80); ghi AiCall mỗi lần gọi
    *   (RB-81); độ tin cậy dưới ESSAY_LIMITS.confidenceThreshold hoặc lỗi thì needsManual (RB-79); chạm hạn mức chi
-   *   phí thì dừng, AI_BUDGET_EXCEEDED, câu còn lại chuyển chấm tay; aiEnabled = false thì không gọi AI.
+   *   phí thì dừng, báo chủ bài, câu còn lại chuyển chấm tay (lý do BUDGET); aiEnabled = false thì không gọi AI.
    */
   async uploadPage(
     user: AuthUser,

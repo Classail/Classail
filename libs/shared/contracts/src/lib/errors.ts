@@ -94,7 +94,6 @@ export const ERROR_CODES = [
   'ESSAY_SCORES_INVALID',
   'ESSAY_SCRIPT_NOT_READY',
   'ESSAY_PAGE_NOT_FOUND',
-  'AI_BUDGET_EXCEEDED',
   // Môn học, danh sách lớp, nhập file (RB-54 đến RB-61)
   'SUBJECT_NOT_FOUND',
   'SUBJECT_CODE_TAKEN',

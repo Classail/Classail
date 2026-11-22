@@ -281,6 +281,87 @@ export interface EssayCriterionScore {
   points: number;
 }
 
+export const ESSAY_MANUAL_REASONS = [
+  'LOW_CONFIDENCE',
+  'ILLEGIBLE',
+  'AI_ERROR',
+  'AI_DISABLED',
+  'BUDGET',
+] as const;
+/**
+ * Lý do một câu cần chấm tay (RB-79, RB-81): AI không chắc (độ tin cậy dưới ngưỡng), chữ không đọc được, AI lỗi hay
+ * từ chối, AI tắt cho bài hoặc chưa cấu hình, chạm hạn mức chi phí của bài hay của tháng.
+ */
+export type EssayManualReason = (typeof ESSAY_MANUAL_REASONS)[number];
+
+/** Nhãn ngắn hiện cạnh cờ "Cần chấm tay" trên web và app. */
+export const ESSAY_MANUAL_REASON_LABELS: Record<EssayManualReason, string> = {
+  LOW_CONFIDENCE: 'AI không chắc',
+  ILLEGIBLE: 'Chữ khó đọc',
+  AI_ERROR: 'AI lỗi',
+  AI_DISABLED: 'AI đang tắt',
+  BUDGET: 'Hết hạn mức AI',
+};
+
+/** Nhãn cờ chấm tay của một câu: "Cần chấm tay" kèm lý do nếu có. */
+export function manualLabel(reason: EssayManualReason | null): string {
+  return reason
+    ? `Cần chấm tay · ${ESSAY_MANUAL_REASON_LABELS[reason]}`
+    : 'Cần chấm tay';
+}
+
+export const ESSAY_SCORE_EVENT_KINDS = [
+  'AI_SUGGESTED',
+  'MANUAL_REQUIRED',
+  'LECTURER_SCORED',
+  'SUGGESTION_CLEARED',
+  'FINAL_CLEARED',
+] as const;
+/**
+ * Sự kiện trong lịch sử điểm một câu (RB-82): AI gợi ý, câu chuyển chấm tay, giảng viên lưu điểm chốt, gợi ý bị bỏ
+ * (chụp lại trang, trang chuyển bài khác, sửa rubric), điểm chốt bị bỏ vì rubric đổi.
+ */
+export type EssayScoreEventKind = (typeof ESSAY_SCORE_EVENT_KINDS)[number];
+
+export const ESSAY_SCORE_EVENT_LABELS: Record<EssayScoreEventKind, string> = {
+  AI_SUGGESTED: 'AI gợi ý',
+  MANUAL_REQUIRED: 'Chuyển chấm tay',
+  LECTURER_SCORED: 'Giảng viên chấm',
+  SUGGESTION_CLEARED: 'Bỏ gợi ý AI',
+  FINAL_CLEARED: 'Bỏ điểm chốt (rubric đổi)',
+};
+
+export interface EssayScoreEventView {
+  kind: EssayScoreEventKind;
+  /** Có ở AI_SUGGESTED và LECTURER_SCORED. */
+  scores: EssayCriterionScore[] | null;
+  comment: string | null;
+  confidence: number | null;
+  reason: EssayManualReason | null;
+  /** Tên giảng viên; null khi AI hoặc hệ thống. */
+  actorName: string | null;
+  at: IsoDate;
+}
+
+/**
+ * Một dòng lịch sử điểm để hiện trên web và app, không kèm thời điểm: loại sự kiện, người, tổng điểm, độ tin cậy, lý do.
+ * Ví dụ "Giảng viên chấm · Nguyễn Thu Hà · 2,5 điểm".
+ */
+export function scoreEventSummary(e: EssayScoreEventView): string {
+  const parts = [ESSAY_SCORE_EVENT_LABELS[e.kind]];
+  if (e.actorName) parts.push(e.actorName);
+  if (e.scores) {
+    const total = e.scores.reduce((sum, c) => sum + c.points, 0);
+    parts.push(
+      `${String(Math.round(total * 100) / 100).replace('.', ',')} điểm`,
+    );
+  }
+  if (e.kind === 'AI_SUGGESTED' && e.confidence !== null)
+    parts.push(`tin cậy ${Math.round(e.confidence * 100)}%`);
+  if (e.reason) parts.push(ESSAY_MANUAL_REASON_LABELS[e.reason]);
+  return parts.join(' · ');
+}
+
 export interface EssayAnswerView {
   questionIndex: number;
   /** Chữ AI chép lại; null khi chưa có hoặc AI tắt. */
@@ -290,9 +371,13 @@ export interface EssayAnswerView {
   /** 0 đến 1; chỉ giảng viên thấy (RB-78). */
   aiConfidence: number | null;
   needsManual: boolean;
+  /** Lý do cần chấm tay; null khi needsManual = false hoặc câu chấm tay từ trước khi có lý do. */
+  manualReason: EssayManualReason | null;
   finalScores: EssayCriterionScore[] | null;
   finalComment: string | null;
   reviewedAt: IsoDate | null;
+  /** Lịch sử điểm của câu, cũ trước (RB-82); chỉ giảng viên thấy. */
+  history: EssayScoreEventView[];
 }
 
 export interface EssayScriptView {

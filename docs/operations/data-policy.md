@@ -72,7 +72,8 @@ Kết nối dùng HTTPS. Khoá secret của Supabase chỉ nằm ở API trên R
 | Ảnh phiếu trắc nghiệm, ảnh trang và vùng trả lời tự luận | Xoá 30 ngày sau khi bài công bố, giữ điểm và nhận xét (RB-53, đã chốt). Tự động cho cả phiếu trắc nghiệm và tự luận         |
 | Ảnh chờ gửi trên điện thoại giảng viên                   | Xoá ngay khi gửi xong; chưa gửi được thì xoá sau 7 ngày (RB-73)                                                             |
 | Nhật ký thao tác                                         | **[Cần chốt]** 12 tháng (RB-69); chỉ người trực vận hành xem                                                                |
-| Nhật ký gọi AI                                           | Theo bài; **[Cần chốt]** giữ cả khi bài bị xoá để tính chi phí (SCRUM-182)                                                  |
+| Nhật ký gọi AI                                           | Giữ cả khi bài bị xoá (`exam_id` thành null) để tính chi phí tháng; không chứa ảnh, chữ hay danh tính sinh viên             |
+| Lịch sử điểm tự luận                                     | Theo bài làm; xoá khi xoá bài (RB-82)                                                                                       |
 
 **Xoá tài khoản (RB-63 đến RB-65):** chính người dùng tự xoá trong trang tài khoản, xác nhận bằng email; không ai xoá hộ. Hệ thống ẩn danh: xoá họ tên, email và thông tin đăng nhập, kết quả và điểm giữ dưới tên "Tài khoản đã xoá" (`DELETED_ACCOUNT_NAME`) để báo cáo của giảng viên không đổi; MSSV trong danh sách lớp là dữ liệu của tổ chức, **[Cần chốt]** mặc định giữ. Bị chặn khi đang chủ trì live, có bài giao hay bài kiểm tra giấy đang mở, hoặc là quản trị tổ chức còn thành viên. Đang làm (SCRUM-174).
 

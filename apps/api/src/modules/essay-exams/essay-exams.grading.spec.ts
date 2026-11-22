@@ -2,7 +2,7 @@ import {
   EssayGraderError,
   type EssayGradeSuggestion,
 } from './essay-exams.grader';
-import { EssayGradingQueue } from './essay-exams.grading';
+import { EssayGradingQueue, vnMonthStart } from './essay-exams.grading';
 import type { ScriptForGrading } from './essay-exams.repository';
 
 // Hàng đợi gợi ý điểm (F29): repository, kho ảnh và bộ chấm là đối tượng giả; không gọi AI thật.
@@ -26,7 +26,10 @@ const script = (
     createdAt: NOW,
     exam: {
       id: EXAM_ID,
+      ownerId: 'gv-1',
+      title: 'Giữa kỳ CSC10004',
       aiEnabled,
+      aiBudgetNotifiedAt: null,
       questions: [
         {
           position: 0,
@@ -77,11 +80,18 @@ const suggestion = (
   comment: 'Nêu đúng ý tưởng, ví dụ chưa đủ.',
   confidence: 0.9,
   legible: true,
-  usage: { model: 'gemini-4-hydrogen', units: 1200, costUsd: 0.02 },
+  usage: {
+    model: 'gemini-4-hydrogen',
+    units: 1200,
+    costUsd: 0.02,
+    attempts: 1,
+  },
   ...patch,
 });
 
-function setup(opts: { configured?: boolean; spent?: number } = {}) {
+function setup(
+  opts: { configured?: boolean; spent?: number; spentMonth?: number } = {},
+) {
   const repo = {
     findScriptForGrading: jest.fn(),
     markManual: jest.fn(),
@@ -89,7 +99,8 @@ function setup(opts: { configured?: boolean; spent?: number } = {}) {
     saveSuggestion: jest.fn(),
     recordAiCall: jest.fn(),
     sumAiCost: jest.fn().mockResolvedValue(opts.spent ?? 0),
-    sumAiCostSince: jest.fn().mockResolvedValue(0),
+    sumAiCostSince: jest.fn().mockResolvedValue(opts.spentMonth ?? 0),
+    markBudgetNotified: jest.fn(),
     listScriptIdsByStatus: jest.fn().mockResolvedValue([]),
     listExamsToPurge: jest.fn().mockResolvedValue([]),
     listImagePaths: jest.fn(),
@@ -101,14 +112,16 @@ function setup(opts: { configured?: boolean; spent?: number } = {}) {
     remove: jest.fn().mockResolvedValue(undefined),
   };
   const config = { get: jest.fn().mockReturnValue(undefined) };
+  const events = { emit: jest.fn() };
   const queue = new EssayGradingQueue(
     repo as never,
     grader as never,
     images as never,
     { now: () => NOW } as never,
     config as never,
+    events as never,
   );
-  return { queue, repo, grader, images };
+  return { queue, repo, grader, images, events };
 }
 
 describe('EssayGradingQueue.gradeScript', () => {
@@ -127,7 +140,11 @@ describe('EssayGradingQueue.gradeScript', () => {
     });
     expect(repo.saveSuggestion).toHaveBeenCalledWith(
       'a0',
-      expect.objectContaining({ needsManual: false, aiConfidence: 0.9 }),
+      expect.objectContaining({
+        needsManual: false,
+        manualReason: null,
+        aiConfidence: 0.9,
+      }),
     );
     expect(repo.recordAiCall).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -151,12 +168,15 @@ describe('EssayGradingQueue.gradeScript', () => {
     expect(repo.saveSuggestion).toHaveBeenNthCalledWith(
       1,
       'a0',
-      expect.objectContaining({ needsManual: true }),
+      expect.objectContaining({
+        needsManual: true,
+        manualReason: 'LOW_CONFIDENCE',
+      }),
     );
     expect(repo.saveSuggestion).toHaveBeenNthCalledWith(
       2,
       'a1',
-      expect.objectContaining({ needsManual: true }),
+      expect.objectContaining({ needsManual: true, manualReason: 'ILLEGIBLE' }),
     );
   });
 
@@ -167,7 +187,10 @@ describe('EssayGradingQueue.gradeScript', () => {
       );
       await s.queue.gradeScript('s1');
       expect(s.grader.suggest).not.toHaveBeenCalled();
-      expect(s.repo.markManual).toHaveBeenCalledWith(['a0', 'a1']);
+      expect(s.repo.markManual).toHaveBeenCalledWith(
+        ['a0', 'a1'],
+        'AI_DISABLED',
+      );
       expect(s.repo.setScriptStatus).toHaveBeenCalledWith('s1', 'NEEDS_REVIEW');
     }
   });
@@ -181,6 +204,7 @@ describe('EssayGradingQueue.gradeScript', () => {
           model: 'gemini-4-hydrogen',
           units: 300,
           costUsd: 0.004,
+          attempts: 1,
         }),
       )
       .mockResolvedValueOnce(suggestion());
@@ -193,7 +217,7 @@ describe('EssayGradingQueue.gradeScript', () => {
         costUsd: 0.004,
       }),
     );
-    expect(repo.markManual).toHaveBeenCalledWith(['a0']);
+    expect(repo.markManual).toHaveBeenCalledWith(['a0'], 'AI_ERROR');
     expect(repo.saveSuggestion).toHaveBeenCalledWith('a1', expect.anything());
   });
 
@@ -202,7 +226,7 @@ describe('EssayGradingQueue.gradeScript', () => {
     repo.findScriptForGrading.mockResolvedValue(script());
     await queue.gradeScript('s1');
     expect(grader.suggest).not.toHaveBeenCalled();
-    expect(repo.markManual).toHaveBeenCalledWith(['a0', 'a1']);
+    expect(repo.markManual).toHaveBeenCalledWith(['a0', 'a1'], 'BUDGET');
     expect(repo.setScriptStatus).toHaveBeenCalledWith('s1', 'NEEDS_REVIEW');
   });
 
@@ -295,7 +319,7 @@ describe('EssayGradingQueue, SCRUM-181', () => {
     grader.suggest.mockResolvedValue(suggestion());
     await queue.gradeScript('s1');
     expect(grader.suggest).toHaveBeenCalledTimes(1);
-    expect(repo.markManual).toHaveBeenCalledWith(['a1']);
+    expect(repo.markManual).toHaveBeenCalledWith(['a1'], 'AI_DISABLED');
   });
 
   it('rubric đổi trong lúc AI đang chấm một câu: bỏ gợi ý theo rubric cũ, bài vẫn chờ gợi ý', async () => {
@@ -317,5 +341,104 @@ describe('EssayGradingQueue, SCRUM-181', () => {
     const savedIds = repo.saveSuggestion.mock.calls.map((c) => c[0]);
     expect(savedIds).not.toContain('a0');
     expect(repo.setScriptStatus).not.toHaveBeenCalledWith('s1', 'NEEDS_REVIEW');
+  });
+});
+
+describe('EssayGradingQueue, SCRUM-182', () => {
+  it('chạm hạn mức của bài: câu còn lại chấm tay lý do BUDGET, báo chủ bài một lần (RB-81)', async () => {
+    const { queue, repo, events } = setup({ spent: 5 });
+    repo.findScriptForGrading.mockResolvedValue(script());
+    await queue.gradeScript('s1');
+    expect(repo.markBudgetNotified).toHaveBeenCalledWith(EXAM_ID, NOW);
+    expect(events.emit).toHaveBeenCalledWith('essay.ai-budget-reached', {
+      accountId: 'gv-1',
+      examId: EXAM_ID,
+      examTitle: 'Giữa kỳ CSC10004',
+      scope: 'EXAM',
+    });
+  });
+
+  it('chạm hạn mức tháng giữa chừng: câu đã gợi ý giữ nguyên, câu sau chấm tay, báo scope MONTH', async () => {
+    const { queue, repo, grader, events } = setup();
+    repo.findScriptForGrading.mockResolvedValue(script());
+    grader.suggest.mockResolvedValue(suggestion());
+    repo.sumAiCostSince.mockResolvedValueOnce(0).mockResolvedValue(100);
+    await queue.gradeScript('s1');
+    expect(grader.suggest).toHaveBeenCalledTimes(1);
+    expect(repo.saveSuggestion).toHaveBeenCalledWith('a0', expect.anything());
+    expect(repo.markManual).toHaveBeenCalledWith(['a1'], 'BUDGET');
+    expect(events.emit).toHaveBeenCalledWith(
+      'essay.ai-budget-reached',
+      expect.objectContaining({ scope: 'MONTH' }),
+    );
+  });
+
+  it('đã báo trong tháng này thì không báo lại; báo từ tháng trước thì báo lại', async () => {
+    for (const [notifiedAt, expected] of [
+      [new Date('2026-11-05T00:00:00.000Z'), 0],
+      [new Date('2026-10-31T16:59:00.000Z'), 1], // 23:59 ngày 31/10 giờ Việt Nam
+    ] as const) {
+      const { queue, repo, events } = setup({ spent: 5 });
+      const s = script();
+      (s.exam as { aiBudgetNotifiedAt: Date | null }).aiBudgetNotifiedAt =
+        notifiedAt;
+      repo.findScriptForGrading.mockResolvedValue(s);
+      await queue.gradeScript('s1');
+      expect(events.emit).toHaveBeenCalledTimes(expected);
+      expect(repo.markManual).toHaveBeenCalledWith(['a0', 'a1'], 'BUDGET');
+    }
+  });
+
+  it('hạn mức tháng tính từ 00:00 ngày 1 giờ Việt Nam', async () => {
+    expect(vnMonthStart(new Date('2026-11-21T08:00:00.000Z'))).toEqual(
+      new Date('2026-10-31T17:00:00.000Z'),
+    );
+    // 18:00 UTC ngày 30/11 đã là 01:00 ngày 1/12 giờ Việt Nam.
+    expect(vnMonthStart(new Date('2026-11-30T18:00:00.000Z'))).toEqual(
+      new Date('2026-11-30T17:00:00.000Z'),
+    );
+    const { queue, repo } = setup();
+    repo.findScriptForGrading.mockResolvedValue(script());
+    await queue.gradeScript('s1').catch(() => undefined);
+    expect(repo.sumAiCostSince).toHaveBeenCalledWith(
+      new Date('2026-10-31T17:00:00.000Z'),
+    );
+  });
+
+  it('nhật ký ghi số lần gửi, kể cả khi lỗi sau các lần thử lại (RB-81)', async () => {
+    const { queue, repo, grader } = setup();
+    repo.findScriptForGrading.mockResolvedValue(script());
+    grader.suggest
+      .mockResolvedValueOnce(
+        suggestion({
+          usage: {
+            model: 'gemini-4-hydrogen',
+            units: 1200,
+            costUsd: 0.02,
+            attempts: 2,
+          },
+        }),
+      )
+      .mockRejectedValueOnce(
+        new EssayGraderError('API_ERROR', '503', {
+          model: 'gemini-4-hydrogen',
+          units: 0,
+          costUsd: 0,
+          attempts: 3,
+        }),
+      );
+    await queue.gradeScript('s1');
+    expect(repo.recordAiCall).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ ok: true, attempts: 2 }),
+    );
+    expect(repo.recordAiCall).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        ok: false,
+        errorCode: 'API_ERROR',
+        attempts: 3,
+      }),
+    );
   });
 });

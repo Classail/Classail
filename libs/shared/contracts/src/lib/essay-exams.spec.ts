@@ -6,7 +6,9 @@ import {
   essaySheetGeometry,
   essaySheetQrPayload,
   incompleteScoreRows,
+  manualLabel,
   parseEssaySheetQr,
+  scoreEventSummary,
 } from './essay-exams';
 import { paperSheetGeometry } from './paper-exams';
 
@@ -85,5 +87,45 @@ describe('incompleteScoreRows (SCRUM-181)', () => {
         { dirty: true, scores: [' ', '1'] },
       ]),
     ).toEqual([0, 3]);
+  });
+});
+
+describe('lịch sử điểm và lý do chấm tay (SCRUM-182)', () => {
+  const base = {
+    scores: null,
+    comment: null,
+    confidence: null,
+    reason: null,
+    actorName: null,
+    at: '2026-11-21T08:00:00.000Z',
+  };
+  it('tóm tắt từng loại sự kiện', () => {
+    expect(
+      scoreEventSummary({
+        ...base,
+        kind: 'AI_SUGGESTED',
+        scores: [
+          { criterion: 0, points: 2 },
+          { criterion: 1, points: 0.5 },
+        ],
+        confidence: 0.62,
+        reason: 'LOW_CONFIDENCE',
+      }),
+    ).toBe('AI gợi ý · 2,5 điểm · tin cậy 62% · AI không chắc');
+    expect(
+      scoreEventSummary({
+        ...base,
+        kind: 'LECTURER_SCORED',
+        scores: [{ criterion: 0, points: 3 }],
+        actorName: 'Nguyễn Thu Hà',
+      }),
+    ).toBe('Giảng viên chấm · Nguyễn Thu Hà · 3 điểm');
+    expect(
+      scoreEventSummary({ ...base, kind: 'MANUAL_REQUIRED', reason: 'BUDGET' }),
+    ).toBe('Chuyển chấm tay · Hết hạn mức AI');
+  });
+  it('nhãn chấm tay kèm lý do nếu có', () => {
+    expect(manualLabel('BUDGET')).toBe('Cần chấm tay · Hết hạn mức AI');
+    expect(manualLabel(null)).toBe('Cần chấm tay');
   });
 });

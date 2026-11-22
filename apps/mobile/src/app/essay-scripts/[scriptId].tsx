@@ -1,6 +1,8 @@
 import {
   ESSAY_LIMITS,
   incompleteScoreRows,
+  manualLabel,
+  scoreEventSummary,
   type EssayExamDetail,
   type EssayScriptDetail,
 } from '@aquora/contracts';
@@ -9,6 +11,7 @@ import { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -67,6 +70,8 @@ export default function EssayScriptScreen() {
   }, [scriptId]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [busy, setBusy] = useState(false);
+  /** Câu đang mở lịch sử điểm (RB-82). */
+  const [historyOpen, setHistoryOpen] = useState<number | null>(null);
 
   useEffect(() => {
     if (data.data) setDrafts(draftsOf(data.data.script, data.data.exam));
@@ -182,7 +187,10 @@ export default function EssayScriptScreen() {
                   Câu {q.index + 1} · tối đa {formatPoints(q.maxPoints)}
                 </Text>
                 {a?.needsManual !== false ? (
-                  <Badge label="Cần chấm tay" tone="warning" />
+                  <Badge
+                    label={manualLabel(a?.manualReason ?? null)}
+                    tone="warning"
+                  />
                 ) : a.aiConfidence !== null ? (
                   <Badge
                     label={`AI ${Math.round(a.aiConfidence * 100)}%`}
@@ -241,6 +249,32 @@ export default function EssayScriptScreen() {
                 accessibilityLabel={`Nhận xét câu ${q.index + 1}`}
                 onChangeText={(v) => change(i, { comment: v })}
               />
+              {a && a.history.length > 0 ? (
+                <View style={{ gap: space.xs }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => setHistoryOpen(historyOpen === i ? null : i)}
+                  >
+                    <Text style={styles.link}>
+                      {historyOpen === i ? 'Ẩn' : 'Xem'} lịch sử điểm (
+                      {a.history.length})
+                    </Text>
+                  </Pressable>
+                  {historyOpen === i
+                    ? a.history.map((e, k) => (
+                        <Text key={k} style={text.muted}>
+                          {new Date(e.at).toLocaleString('vi-VN', {
+                            timeZone: 'Asia/Ho_Chi_Minh',
+                            dateStyle: 'short',
+                            timeStyle: 'short',
+                          })}{' '}
+                          · {scoreEventSummary(e)}
+                        </Text>
+                      ))
+                    : null}
+                </View>
+              ) : null}
             </Card>
           );
         })}
@@ -275,6 +309,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.muted,
   },
   criterion: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  link: { color: colors.brand, fontSize: 15, fontWeight: '600' },
   score: {
     width: 72,
     minHeight: 44,

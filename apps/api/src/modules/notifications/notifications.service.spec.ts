@@ -252,4 +252,37 @@ describe('NotificationsService', () => {
       expect(repo.createMany).not.toHaveBeenCalled();
     });
   });
+
+  describe('onEssayAiBudgetReached (RB-81, SCRUM-182)', () => {
+    it('báo chủ bài AI dừng vì chạm hạn mức của bài hoặc của tháng', async () => {
+      const { service, repo } = await setup();
+      repo.createMany.mockResolvedValue(1);
+      await service.onEssayAiBudgetReached({
+        accountId: 'gv-1',
+        examId: 'e-1',
+        examTitle: 'Giữa kỳ CSC10004',
+        scope: 'EXAM',
+      });
+      expect(repo.createMany).toHaveBeenCalledWith([
+        expect.objectContaining({
+          accountId: 'gv-1',
+          kind: 'SYSTEM',
+          title: 'AI dừng gợi ý: Giữa kỳ CSC10004',
+          text: expect.stringContaining('hạn mức chi phí của bài'),
+          memberId: null,
+        }),
+      ]);
+      await service.onEssayAiBudgetReached({
+        accountId: 'gv-1',
+        examId: 'e-1',
+        examTitle: 'Giữa kỳ CSC10004',
+        scope: 'MONTH',
+      });
+      expect(repo.createMany).toHaveBeenLastCalledWith([
+        expect.objectContaining({
+          text: expect.stringContaining('hạn mức chi phí AI của tháng'),
+        }),
+      ]);
+    });
+  });
 });
