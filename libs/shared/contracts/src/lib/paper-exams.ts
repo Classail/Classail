@@ -397,6 +397,8 @@ export interface PaperResultRow {
   versionCode: string | null;
   status: PaperSheetStatus;
   result: PaperScore | null;
+  /** Có phiếu khác cùng MSSV/tài khoản (G6). */
+  duplicate?: boolean;
 }
 
 export interface PaperQuestionStat {

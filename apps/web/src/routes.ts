@@ -42,6 +42,8 @@ export const P = {
   subjectDetail: (id: string) => `/teacher/subjects/${id}`,
   classLearner: (classId: string, accountId: string) =>
     `/teacher/classes/${classId}/learners/${accountId}`, // T-13
+  paperExams: (classId: string) => `/teacher/classes/${classId}/paper-exams`, // F21: bài kiểm tra giấy của lớp
+  paperExam: (id: string) => `/teacher/paper-exams/${id}`, // F21: tạo bài, mã đề, in đề và phiếu
   essayExams: (classId: string) => `/teacher/classes/${classId}/essay-exams`, // F28: bài tự luận của lớp
   classTools: (classId: string) => `/teacher/classes/${classId}/tools`, // F49: chọn người, chia nhóm
   essayExam: (id: string) => `/teacher/essay-exams/${id}`, // F28: soạn câu và rubric
