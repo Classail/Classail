@@ -89,13 +89,21 @@ async function send(path: string, opts: ApiOptions): Promise<Response> {
     ...(opts.auth === false ? {} : await authHeaders()),
     ...opts.headers,
   };
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData (tải tệp): để trình duyệt tự đặt Content-Type multipart kèm boundary.
+  const form = opts.body instanceof FormData;
+  if (opts.body !== undefined && !form)
+    headers['Content-Type'] = 'application/json';
   let response: Response;
   try {
     response = await fetch(apiPath(path, opts.query), {
       method: opts.method ?? 'GET',
       headers,
-      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      body:
+        opts.body === undefined
+          ? undefined
+          : form
+            ? (opts.body as FormData)
+            : JSON.stringify(opts.body),
       cache: 'no-store',
       signal: opts.signal,
     });

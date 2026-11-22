@@ -1,0 +1,619 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ImagePlus, Play, Save, Trash2 } from 'lucide-react';
+import {
+  GAME_KIND_LABELS,
+  GAME_LIMITS,
+  keywordLayout,
+  letterPositions,
+  normalizeAnswer,
+  resolveKeyIndex,
+  validateGame,
+  type GameContent,
+  type GameDetail,
+  type GameIssue,
+  type KeywordGameContent,
+  type PictureGameContent,
+} from '@aquora/contracts';
+import { useNavigate, useParams } from '@/lib/router';
+import { TeacherShell } from '../../shells';
+import {
+  Button,
+  Card,
+  Notice,
+  SelectField,
+  SkelCards,
+  TextArea,
+  TextField,
+  toast,
+} from '../../ui';
+import { P } from '../../routes';
+import { errorMessage } from '../../lib/api';
+import { useApiQuery } from '../../lib/query';
+import { Gate } from './Gate';
+import {
+  deleteGame,
+  getGame,
+  putGameImage,
+  removeGameImage,
+  updateGame,
+} from './gameApi';
+
+const issueAt = (issues: GameIssue[], path: string) =>
+  issues.find((i) => i.path === path)?.message;
+
+/**
+ * Soạn trò chơi lớp học (F42 Ô chữ từ khoá, F43 Lật tranh; BRD v1.0 RB-83 đến RB-85). Lỗi kiểm ngay trên máy bằng
+ * validateGame (cùng hàm máy chủ dùng); bản nháp lưu được khi còn lỗi, chỉ trình chiếu khi hợp lệ (RB-86).
+ */
+export default function GameEditor() {
+  const { gameId = '' } = useParams<{ gameId: string }>();
+  const q = useApiQuery(['game', gameId], () => getGame(gameId));
+  return (
+    <Gate
+      state={q.state}
+      retry={q.retry}
+      loading={
+        <TeacherShell active="Trò chơi" title="Trò chơi">
+          <SkelCards n={3} />
+        </TeacherShell>
+      }
+      error={{ title: 'Không tải được trò chơi' }}
+    >
+      {q.data && <Editor initial={q.data} />}
+    </Gate>
+  );
+}
+
+function Editor({ initial }: { initial: GameDetail }) {
+  const navigate = useNavigate();
+  const [game, setGame] = useState(initial);
+  const [title, setTitle] = useState(initial.title);
+  const [content, setContent] = useState<GameContent>(initial.content);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const hasImage = game.imageUrl !== null;
+  const issues = useMemo(
+    () =>
+      validateGame(title, content, {
+        hasImage: content.kind === 'PICTURE' ? hasImage : undefined,
+      }),
+    [title, content, hasImage],
+  );
+
+  const change = (next: GameContent) => {
+    setContent(next);
+    setDirty(true);
+  };
+
+  const save = async () => {
+    if (busy) return null;
+    setBusy(true);
+    try {
+      const saved = await updateGame(game.id, { title, content });
+      setGame(saved);
+      setDirty(false);
+      toast(saved.valid ? 'Đã lưu, sẵn sàng trình chiếu' : 'Đã lưu bản nháp');
+      return saved;
+    } catch (e) {
+      toast(errorMessage(e, 'Không lưu được trò chơi.'));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const play = async () => {
+    const saved = dirty ? await save() : game;
+    if (saved?.valid) navigate(P.gamePlay(game.id));
+  };
+
+  const remove = async () => {
+    if (!window.confirm(`Xoá trò chơi "${game.title}"? Không khôi phục được.`))
+      return;
+    try {
+      await deleteGame(game.id);
+      navigate(P.games);
+    } catch (e) {
+      toast(errorMessage(e, 'Không xoá được trò chơi.'));
+    }
+  };
+
+  return (
+    <TeacherShell
+      active="Trò chơi"
+      title={title || GAME_KIND_LABELS[content.kind]}
+      sub={`${GAME_KIND_LABELS[content.kind]} · ${issues.length ? `còn ${issues.length} lỗi` : 'hợp lệ'}${dirty ? ' · chưa lưu' : ''}`}
+      actions={
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Button
+            variant="ghost"
+            icon={Trash2}
+            iconOnly
+            aria-label="Xoá trò chơi"
+            onClick={() => void remove()}
+          />
+          <Button
+            variant="secondary"
+            icon={Save}
+            onClick={() => void save()}
+            disabled={busy || !dirty}
+          >
+            Lưu
+          </Button>
+          <Button
+            icon={Play}
+            onClick={() => void play()}
+            disabled={busy || issues.length > 0}
+          >
+            Trình chiếu
+          </Button>
+        </div>
+      }
+    >
+      <div style={{ display: 'grid', gap: 16 }}>
+        <Card style={{ padding: 20 }}>
+          <TextField
+            label="Tên trò chơi"
+            value={title}
+            maxLength={GAME_LIMITS.titleMaxLength}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setDirty(true);
+            }}
+            error={issueAt(issues, 'title')}
+          />
+        </Card>
+        {content.kind === 'KEYWORD' ? (
+          <KeywordEditor content={content} issues={issues} onChange={change} />
+        ) : (
+          <PictureEditor
+            game={game}
+            content={content}
+            issues={issues}
+            onChange={change}
+            onImage={setGame}
+          />
+        )}
+        {issues.length > 0 && (
+          <Notice tone="warning" title="Chưa trình chiếu được">
+            Sửa {issues.length} lỗi được đánh dấu. Bản nháp vẫn lưu được.
+          </Notice>
+        )}
+      </div>
+    </TeacherShell>
+  );
+}
+
+function KeywordEditor({
+  content,
+  issues,
+  onChange,
+}: {
+  content: KeywordGameContent;
+  issues: GameIssue[];
+  onChange: (c: KeywordGameContent) => void;
+}) {
+  const key = normalizeAnswer(content.keyword);
+
+  // Số hàng theo số chữ của từ khoá (RB-84): thêm hàng trống hoặc bỏ hàng cuối khi đổi từ khoá.
+  const setKeyword = (keyword: string) => {
+    const n = normalizeAnswer(keyword).length;
+    const valid = n >= GAME_LIMITS.keyword.min && n <= GAME_LIMITS.keyword.max;
+    const rows = valid
+      ? Array.from(
+          { length: n },
+          (_, i) =>
+            content.rows[i] ?? { question: '', answer: '', keyIndex: null },
+        )
+      : content.rows;
+    onChange({ ...content, keyword, rows });
+  };
+
+  const setRow = (i: number, patch: Partial<KeywordGameContent['rows'][0]>) =>
+    onChange({
+      ...content,
+      rows: content.rows.map((r, k) => (k === i ? { ...r, ...patch } : r)),
+    });
+
+  const preview = useMemo(() => {
+    try {
+      return validateGame('x', content).length === 0
+        ? keywordLayout(content)
+        : null;
+    } catch {
+      return null;
+    }
+  }, [content]);
+
+  return (
+    <>
+      <Card style={{ padding: 20, display: 'grid', gap: 16 }}>
+        <div
+          style={{
+            display: 'grid',
+            gap: 16,
+            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+          }}
+        >
+          <TextField
+            label="Từ khoá chính"
+            placeholder="Ví dụ: Hash map"
+            value={content.keyword}
+            maxLength={GAME_LIMITS.answerRawMaxLength}
+            onChange={(e) => setKeyword(e.target.value)}
+            hint={
+              key
+                ? `Dùng để chơi: ${key} (${key.length} chữ, ${key.length} hàng)`
+                : `Từ ${GAME_LIMITS.keyword.min} đến ${GAME_LIMITS.keyword.max} chữ; dấu và khoảng trắng được bỏ khi chơi.`
+            }
+            error={issueAt(issues, 'keyword') ?? issueAt(issues, 'rows')}
+          />
+          <TextField
+            label="Gợi ý từ khoá (tuỳ chọn)"
+            value={content.hint}
+            maxLength={GAME_LIMITS.keyword.hintMaxLength}
+            onChange={(e) => onChange({ ...content, hint: e.target.value })}
+            error={issueAt(issues, 'hint')}
+          />
+        </div>
+      </Card>
+
+      {content.rows.map((row, i) => {
+        const letter = key[i];
+        const positions = letter ? letterPositions(row.answer, letter) : [];
+        const chosen = letter ? resolveKeyIndex(row, letter) : null;
+        const ans = normalizeAnswer(row.answer);
+        return (
+          <Card key={i} style={{ padding: 16, display: 'grid', gap: 12 }}>
+            <h3 className="h3">
+              Hàng {i + 1}
+              {letter && (
+                <span className="muted" style={{ fontWeight: 500 }}>
+                  {' '}
+                  · chứa chữ “{letter}”
+                </span>
+              )}
+            </h3>
+            <TextArea
+              label="Câu hỏi"
+              rows={2}
+              value={row.question}
+              maxLength={GAME_LIMITS.questionMaxLength}
+              onChange={(e) => setRow(i, { question: e.target.value })}
+              error={issueAt(issues, `rows.${i}.question`)}
+            />
+            <div
+              style={{
+                display: 'grid',
+                gap: 12,
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              }}
+            >
+              <TextField
+                label="Đáp án"
+                value={row.answer}
+                maxLength={GAME_LIMITS.answerRawMaxLength}
+                onChange={(e) =>
+                  setRow(i, { answer: e.target.value, keyIndex: null })
+                }
+                hint={ans ? `${ans} · ${ans.length} ô` : undefined}
+                error={issueAt(issues, `rows.${i}.answer`)}
+              />
+              {positions.length > 1 && (
+                <SelectField
+                  label={`Chữ “${letter}” nằm ở`}
+                  value={String(chosen ?? positions[0])}
+                  onChange={(e) =>
+                    setRow(i, { keyIndex: Number(e.target.value) })
+                  }
+                  options={positions.map((p) => ({
+                    value: String(p),
+                    label: `Ô thứ ${p + 1} (${ans.slice(0, p)}[${letter}]${ans.slice(p + 1)})`,
+                  }))}
+                />
+              )}
+            </div>
+          </Card>
+        );
+      })}
+
+      {preview && (
+        <Card style={{ padding: 20, display: 'grid', gap: 12 }}>
+          <h3 className="h3">Xem trước bảng ô chữ</h3>
+          <div style={{ overflowX: 'auto' }}>
+            <div style={{ display: 'grid', gap: 4 }}>
+              {preview.rows.map((r, i) => (
+                <div
+                  key={i}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: `repeat(${preview.columns}, 28px)`,
+                    gap: 4,
+                  }}
+                >
+                  {Array.from({ length: preview.columns }, (_, c) => {
+                    const at = c - r.offset;
+                    const cell = r.letters[at];
+                    return (
+                      <div
+                        key={c}
+                        style={{
+                          height: 28,
+                          display: 'grid',
+                          placeItems: 'center',
+                          fontWeight: 700,
+                          borderRadius: 6,
+                          border: cell ? '2px solid var(--ink)' : 'none',
+                          background:
+                            cell && c === preview.keyColumn
+                              ? '#FFC53D'
+                              : cell
+                                ? 'var(--surface)'
+                                : 'transparent',
+                        }}
+                      >
+                        {cell ?? ''}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+const GRID_OPTIONS = Array.from(
+  { length: GAME_LIMITS.picture.grid.max - GAME_LIMITS.picture.grid.min + 1 },
+  (_, i) => {
+    const n = GAME_LIMITS.picture.grid.min + i;
+    return { value: String(n), label: String(n) };
+  },
+);
+
+function PictureEditor({
+  game,
+  content,
+  issues,
+  onChange,
+  onImage,
+}: {
+  game: GameDetail;
+  content: PictureGameContent;
+  issues: GameIssue[];
+  onChange: (c: PictureGameContent) => void;
+  onImage: (g: GameDetail) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [alternatives, setAlternatives] = useState(
+    content.alternatives.join(', '),
+  );
+  useEffect(
+    () => setAlternatives(content.alternatives.join(', ')),
+    [content.alternatives],
+  );
+
+  // Đổi lưới thì giữ câu đã soạn theo thứ tự, thêm ô trống hoặc bỏ ô thừa.
+  const setGrid = (rows: number, cols: number) =>
+    onChange({
+      ...content,
+      rows,
+      cols,
+      tiles: Array.from(
+        { length: rows * cols },
+        (_, i) => content.tiles[i] ?? { question: '', answer: '' },
+      ),
+    });
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    const P = GAME_LIMITS.picture;
+    if (!P.imageTypes.includes(file.type) || file.size > P.imageMaxBytes) {
+      toast('Ảnh phải là JPEG hoặc PNG, tối đa 5 MB.');
+      return;
+    }
+    setUploading(true);
+    try {
+      onImage(await putGameImage(game.id, file));
+    } catch (e) {
+      toast(errorMessage(e, 'Không tải được ảnh.'));
+    } finally {
+      setUploading(false);
+      if (input.current) input.current.value = '';
+    }
+  };
+
+  return (
+    <>
+      <Card
+        style={{
+          padding: 20,
+          display: 'grid',
+          gap: 16,
+          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+        }}
+      >
+        <div style={{ display: 'grid', gap: 8, alignContent: 'start' }}>
+          <span className="label">Ảnh bức tranh</span>
+          {game.imageUrl ? (
+            <div
+              style={{
+                position: 'relative',
+                borderRadius: 12,
+                overflow: 'hidden',
+                border: '2px solid var(--ink)',
+              }}
+            >
+              <img
+                src={game.imageUrl}
+                alt="Ảnh của bức tranh"
+                style={{ width: '100%', display: 'block' }}
+              />
+              <div
+                aria-hidden
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'grid',
+                  gridTemplateColumns: `repeat(${content.cols}, 1fr)`,
+                  gridTemplateRows: `repeat(${content.rows}, 1fr)`,
+                }}
+              >
+                {content.tiles.map((_, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      border: '1px dashed rgba(255,255,255,.8)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      color: '#fff',
+                      fontWeight: 800,
+                      textShadow: '0 1px 3px rgba(0,0,0,.7)',
+                    }}
+                  >
+                    {i + 1}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="sm muted">
+              Chưa có ảnh. JPEG hoặc PNG, tối đa 5 MB; ảnh lưu riêng tư, chỉ bạn
+              xem được.
+            </p>
+          )}
+          {issueAt(issues, 'image') && (
+            <p className="sm" style={{ color: 'var(--destructive)' }}>
+              {issueAt(issues, 'image')}
+            </p>
+          )}
+          <input
+            ref={input}
+            type="file"
+            accept="image/jpeg,image/png"
+            hidden
+            onChange={(e) => void upload(e.target.files?.[0])}
+          />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button
+              variant="secondary"
+              icon={ImagePlus}
+              onClick={() => input.current?.click()}
+              disabled={uploading}
+            >
+              {uploading ? 'Đang tải…' : game.imageUrl ? 'Đổi ảnh' : 'Tải ảnh'}
+            </Button>
+            {game.imageUrl && (
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  void removeGameImage(game.id)
+                    .then(onImage)
+                    .catch((e) => toast(errorMessage(e, 'Không bỏ được ảnh.')))
+                }
+              >
+                Bỏ ảnh
+              </Button>
+            )}
+          </div>
+        </div>
+        <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
+          <TextField
+            label="Từ khoá của bức tranh"
+            value={content.keyword}
+            maxLength={GAME_LIMITS.picture.keywordMaxLength}
+            onChange={(e) => onChange({ ...content, keyword: e.target.value })}
+            error={issueAt(issues, 'keyword')}
+          />
+          <TextField
+            label="Cách viết khác được chấp nhận (cách nhau bằng dấu phẩy)"
+            value={alternatives}
+            onChange={(e) => setAlternatives(e.target.value)}
+            onBlur={() =>
+              onChange({
+                ...content,
+                alternatives: alternatives
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              })
+            }
+            hint={`Tối đa ${GAME_LIMITS.picture.alternatives}. Ví dụ: binary tree, cây NP`}
+            error={
+              issueAt(issues, 'alternatives') ??
+              issues.find((i) => i.path.startsWith('alternatives.'))?.message
+            }
+          />
+          <div style={{ display: 'flex', gap: 12 }}>
+            <SelectField
+              label="Số hàng ô"
+              value={String(content.rows)}
+              options={GRID_OPTIONS}
+              onChange={(e) => setGrid(Number(e.target.value), content.cols)}
+            />
+            <SelectField
+              label="Số cột ô"
+              value={String(content.cols)}
+              options={GRID_OPTIONS}
+              onChange={(e) => setGrid(content.rows, Number(e.target.value))}
+            />
+          </div>
+          {(issueAt(issues, 'grid') ?? issueAt(issues, 'tiles')) && (
+            <p className="sm" style={{ color: 'var(--destructive)' }}>
+              {issueAt(issues, 'grid') ?? issueAt(issues, 'tiles')}
+            </p>
+          )}
+        </div>
+      </Card>
+
+      {content.tiles.map((tile, i) => (
+        <Card key={i} style={{ padding: 16, display: 'grid', gap: 12 }}>
+          <h3 className="h3">Ô {i + 1}</h3>
+          <div
+            style={{
+              display: 'grid',
+              gap: 12,
+              gridTemplateColumns: 'minmax(240px, 2fr) minmax(160px, 1fr)',
+            }}
+          >
+            <TextArea
+              label="Câu hỏi"
+              rows={2}
+              value={tile.question}
+              maxLength={GAME_LIMITS.questionMaxLength}
+              onChange={(e) =>
+                onChange({
+                  ...content,
+                  tiles: content.tiles.map((t, k) =>
+                    k === i ? { ...t, question: e.target.value } : t,
+                  ),
+                })
+              }
+              error={issueAt(issues, `tiles.${i}.question`)}
+            />
+            <TextField
+              label="Đáp án"
+              value={tile.answer}
+              maxLength={GAME_LIMITS.answerRawMaxLength}
+              onChange={(e) =>
+                onChange({
+                  ...content,
+                  tiles: content.tiles.map((t, k) =>
+                    k === i ? { ...t, answer: e.target.value } : t,
+                  ),
+                })
+              }
+              error={issueAt(issues, `tiles.${i}.answer`)}
+            />
+          </div>
+        </Card>
+      ))}
+    </>
+  );
+}

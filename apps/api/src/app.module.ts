@@ -24,6 +24,7 @@ import { PaperExamsModule } from './modules/paper-exams/paper-exams.module';
 import { SubjectsModule } from './modules/subjects/subjects.module';
 import { GradebookModule } from './modules/gradebook/gradebook.module';
 import { EssayExamsModule } from './modules/essay-exams/essay-exams.module';
+import { GamesModule } from './modules/games/games.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { EssayExamsModule } from './modules/essay-exams/essay-exams.module';
     SubjectsModule,
     GradebookModule,
     EssayExamsModule,
+    GamesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: SupabaseJwtGuard },

@@ -158,6 +158,12 @@ enum EssayScoreEventKind {
   FINAL_CLEARED
 }
 
+/// Loại trò chơi lớp học (BRD v1.0 RB-84, RB-85).
+enum GameKind {
+  KEYWORD
+  PICTURE
+}
+
 enum EssayScriptStatus {
   INCOMPLETE
   AI_PENDING
@@ -214,6 +220,7 @@ model Account {
   essayExams         EssayExam[]
   essayScripts       EssayScript[]         @relation("EssayScriptStudent")
   essayScoreEvents   EssayScoreEvent[]     @relation("EssayScoreEventActor")
+  games              Game[]
 
   @@map("accounts")
 }
@@ -897,4 +904,25 @@ model AiCall {
   @@index([examId, at])
   @@index([at])
   @@map("ai_calls")
+}
+
+// ---------- Trò chơi lớp học (E14, v1.1) ----------
+
+/// DR-23. Trò chơi trình chiếu của giảng viên (RB-83). content là GameContent ở @aquora/contracts; bản nháp lưu được
+/// khi còn lỗi, chỉ trình chiếu khi hợp lệ (RB-86). Không lưu tiến độ lượt chơi.
+model Game {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String   @map("owner_id") @db.Uuid
+  kind      GameKind
+  title     String
+  content   Json
+  /// Lật tranh: ảnh trong kho riêng tư (RB-85); null khi chưa tải hay là Ô chữ.
+  imagePath String?  @map("image_path")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner Account @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, updatedAt])
+  @@map("games")
 }

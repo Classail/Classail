@@ -363,4 +363,18 @@ Bài kiểm tra tự luận trên giấy (BRD v0.9 BR-17, BR-TEA-15, RB-75 đế
 | PATCH       | `/essay-pages/{pageId}`                   | Chủ bài   | Gán trang chờ (hoặc trang gom nhầm) cho MSSV và số trang, hoặc `reject: true` để bỏ trang                 | F30; RB-77               |
 | GET         | `/essay-exams/{examId}/my-result`         | Đăng nhập | Điểm từng câu, từng tiêu chí và nhận xét đã duyệt của tôi sau khi công bố                                 | F30; RB-78               |
 
+### Games (E14, F42, F43)
+
+Trò chơi lớp học trình chiếu (BRD v1.0 BR-18, BR-TEA-16, BR-TEA-17, RB-83 đến RB-86). Luồng, quy tắc, màn hình: [games.md](games.md). Mọi endpoint cần vai trò Giảng viên trong một tổ chức (GV-TC); sau khi tạo chỉ chủ trò chơi thao tác. Bản nháp lưu được khi còn lỗi: response có `issues` và `valid`; chỉ trình chiếu khi `valid`. Tiến độ lượt chơi không lưu ở máy chủ.
+
+| Phương thức | Đường dẫn               | Quyền | Việc                                                                                                     | Feature, quy tắc       |
+| ----------- | ----------------------- | ----- | -------------------------------------------------------------------------------------------------------- | ---------------------- |
+| GET         | `/games`                | GV-TC | Trò chơi của tôi (lọc `kind`, tìm `q`), mới sửa trước                                                    | F42, F43; RB-83        |
+| POST        | `/games`                | GV-TC | Tạo `KEYWORD` (ô chữ 5 hàng trống) hoặc `PICTURE` (lưới 3×3 trống)                                       | F42, F43; RB-83        |
+| GET         | `/games/{gameId}`       | Chủ   | Nội dung, `issues`, `valid`; Lật tranh có URL ảnh 10 phút                                                | F42, F43; RB-85        |
+| PATCH       | `/games/{gameId}`       | Chủ   | Đổi `title` hay thay `content` (cùng loại); sai cấu trúc thì `422 VALIDATION_FAILED`                     | F42, F43; RB-84, RB-85 |
+| DELETE      | `/games/{gameId}`       | Chủ   | Xoá trò chơi và ảnh                                                                                      | F42, F43               |
+| PUT         | `/games/{gameId}/image` | Chủ   | `multipart/form-data`: `image` (JPEG, PNG, tối đa 5 MB), thay ảnh cũ; Ô chữ thì `422 GAME_IMAGE_INVALID` | F43; RB-85             |
+| DELETE      | `/games/{gameId}/image` | Chủ   | Bỏ ảnh của Lật tranh                                                                                     | F43; RB-85             |
+
 Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/practice/[quizId]`) là mã mới cho hai màn thêm ngày 06/11/2026; cần bổ sung vào bản đồ màn hình ở `docs/design/02`.

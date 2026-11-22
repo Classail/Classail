@@ -1,7 +1,7 @@
 'use client';
 
 import { Link } from '@/lib/router';
-import { BookOpen, Play, User, Users } from 'lucide-react';
+import { BookOpen, Gamepad2, Play, User, Users } from 'lucide-react';
 import { Ic } from '../ui/Ic';
 import { RoleBadge, type Role } from '../ui/Badge';
 import { P } from '../routes';
@@ -10,7 +10,7 @@ import { AccountMenu } from './AccountMenu';
 import { Bell_, Brand, JoinPinNav } from './parts';
 
 export type TeacherNav =
-  'Quiz' | 'Hoạt động' | 'Lớp' | 'Thành viên' | 'Tài khoản';
+  'Quiz' | 'Hoạt động' | 'Lớp' | 'Trò chơi' | 'Thành viên' | 'Tài khoản';
 
 /**
  * Teacher workspace (≥1024): thanh bên 256px, nội dung một cột rộng tối đa 1120px.
@@ -46,7 +46,10 @@ export function TeacherShell({
           { label: 'Hoạt động', icon: Play, to: P.activities },
           // Lớp chỉ có trong tổ chức.
           ...(orgTeacher
-            ? [{ label: 'Lớp' as const, icon: Users, to: P.classes }]
+            ? [
+                { label: 'Lớp' as const, icon: Users, to: P.classes },
+                { label: 'Trò chơi' as const, icon: Gamepad2, to: P.games },
+              ]
             : []),
         ];
   const tail: typeof items = [

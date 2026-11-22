@@ -1,0 +1,87 @@
+# Trò chơi lớp học trình chiếu (E14, F42, F43). Đặc tả: docs/backend/games.md, BRD v1.0 RB-83 đến RB-86.
+# Chạy "loginTeacher" (Nguyễn Thu Hà, Giảng viên trong tổ chức HCMUS) trước.
+# Cẩn thận: database dùng chung cả nhóm. Các request sửa, xoá dùng trò chơi mới tạo ở "createKeyword" hay "createPicture".
+
+@teacherEmail = ha.nt@hcmus.edu.vn
+@teacherToken = {{loginTeacher.response.body.$.access_token}}
+@keywordId = {{createKeyword.response.body.$.id}}
+@pictureId = {{createPicture.response.body.$.id}}
+
+### Đăng nhập giảng viên
+# @name loginTeacher
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{teacherEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Trò chơi của tôi (lọc kind=KEYWORD|PICTURE, tìm q)
+GET {{baseUrl}}/games?pageSize=20
+Authorization: Bearer {{teacherToken}}
+
+### Tạo Ô chữ từ khoá (nội dung trống, chưa hợp lệ)
+# @name createKeyword
+POST {{baseUrl}}/games
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "kind": "KEYWORD",
+  "title": "Ôn tập bảng băm CSC10004"
+}
+
+### Soạn Ô chữ: từ khoá "MAP" 3 hàng, hàng 3 chưa chứa chữ P nên response còn issues
+PATCH {{baseUrl}}/games/{{keywordId}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "content": {
+    "kind": "KEYWORD",
+    "keyword": "Map",
+    "hint": "Cấu trúc lưu cặp khoá và giá trị",
+    "rows": [
+      { "question": "Cấu trúc lưu cặp khoá và giá trị (tiếng Anh)?", "answer": "map", "keyIndex": null },
+      { "question": "Cấu trúc gồm các ô liên tiếp?", "answer": "mảng", "keyIndex": null },
+      { "question": "Biến lưu địa chỉ ô nhớ (tiếng Anh)?", "answer": "int", "keyIndex": null }
+    ]
+  }
+}
+
+### Tạo Lật tranh lưới 3×3
+# @name createPicture
+POST {{baseUrl}}/games
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "kind": "PICTURE",
+  "title": "Đoán cấu trúc dữ liệu"
+}
+
+### Tải ảnh cho Lật tranh (JPEG hoặc PNG, tối đa 5 MB)
+PUT {{baseUrl}}/games/{{pictureId}}/image
+Authorization: Bearer {{teacherToken}}
+Content-Type: multipart/form-data; boundary=AquoraBoundary
+
+--AquoraBoundary
+Content-Disposition: form-data; name="image"; filename="cay-nhi-phan.png"
+Content-Type: image/png
+
+< ./samples/cay-nhi-phan.png
+--AquoraBoundary--
+
+### Một trò chơi: nội dung, issues, URL ảnh có hạn
+GET {{baseUrl}}/games/{{pictureId}}
+Authorization: Bearer {{teacherToken}}
+
+### Bỏ ảnh
+DELETE {{baseUrl}}/games/{{pictureId}}/image
+Authorization: Bearer {{teacherToken}}
+
+### Xoá trò chơi (xoá luôn ảnh)
+DELETE {{baseUrl}}/games/{{keywordId}}
+Authorization: Bearer {{teacherToken}}
