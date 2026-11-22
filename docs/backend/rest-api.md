@@ -372,7 +372,7 @@ Trò chơi lớp học trình chiếu (BRD v1.0 BR-18, BR-TEA-16, BR-TEA-17, RB-
 | GET         | `/games`                | GV-TC | Trò chơi của tôi (lọc `kind`, tìm `q`), mới sửa trước                                                    | F42, F43; RB-83        |
 | POST        | `/games`                | GV-TC | Tạo `KEYWORD` (ô chữ 5 hàng trống) hoặc `PICTURE` (lưới 3×3 trống)                                       | F42, F43; RB-83        |
 | GET         | `/games/{gameId}`       | Chủ   | Nội dung, `issues`, `valid`; Lật tranh có URL ảnh 10 phút                                                | F42, F43; RB-85        |
-| PATCH       | `/games/{gameId}`       | Chủ   | Đổi `title` hay thay `content` (cùng loại); sai cấu trúc thì `422 VALIDATION_FAILED`                     | F42, F43; RB-84, RB-85 |
+| PATCH       | `/games/{gameId}`       | Chủ   | Đổi `title` hay thay `content` (cùng loại); sai cấu trúc thì `400 VALIDATION_FAILED`                     | F42, F43; RB-84, RB-85 |
 | DELETE      | `/games/{gameId}`       | Chủ   | Xoá trò chơi và ảnh                                                                                      | F42, F43               |
 | PUT         | `/games/{gameId}/image` | Chủ   | `multipart/form-data`: `image` (JPEG, PNG, tối đa 5 MB), thay ảnh cũ; Ô chữ thì `422 GAME_IMAGE_INVALID` | F43; RB-85             |
 | DELETE      | `/games/{gameId}/image` | Chủ   | Bỏ ảnh của Lật tranh                                                                                     | F43; RB-85             |
