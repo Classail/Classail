@@ -49,6 +49,9 @@ export interface CreateLiveData {
 }
 
 export interface NewParticipantData {
+  linkedAt?: Date;
+  linkedAccountId?: string;
+  linkedStudentId?: string;
   sessionId: string;
   /** null: khách không đăng nhập. */
   accountId: string | null;
@@ -89,6 +92,38 @@ export const LIVE_REPOSITORY = Symbol('LIVE_REPOSITORY');
  * Hàm ghi có điều kiện (trả boolean) là "so sánh rồi ghi": trả false khi dữ liệu đã đổi, service tự xử lý.
  */
 export interface LiveRepository {
+  listStudents(
+    classId: string,
+  ): Promise<{ accountId: string; studentId: string | null; name: string }[]>;
+  findStudent(
+    classId: string,
+    filter: { studentId?: string; accountId?: string },
+  ): Promise<{
+    accountId: string;
+    studentId: string;
+    name: string;
+    email: string;
+  } | null>;
+  findParticipantByIdentifier(
+    sessionId: string,
+    identifier: string,
+  ): Promise<ParticipantWithAnswers | null>;
+  consumeRejoin(
+    participantId: string,
+    tokenHash: string,
+  ): Promise<ParticipantWithAnswers | null>;
+  allowRejoin(
+    sessionId: string,
+    participantId: string,
+    at: Date,
+  ): Promise<boolean>;
+  matchParticipant(
+    sessionId: string,
+    participantId: string,
+    accountId: string | null,
+    studentId: string | null,
+    at: Date,
+  ): Promise<void>;
   // ---------- Dữ liệu của mô-đun khác (chỉ đọc) ----------
 
   /** Quiz kèm câu hỏi theo position; null nếu không có. */

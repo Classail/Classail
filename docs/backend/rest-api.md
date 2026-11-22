@@ -290,6 +290,26 @@ Kết nối: namespace `/live`, path `/api/socket.io` (`LIVE_SOCKET`), trường
 
 Nhân vật (RB-35, RB-36): `GET /live-avatars` công khai trả `{ animals: [{ id, label }], colors: [{ hex, label }], accessories: [{ id, label }] }` từ cấu hình cố định phía API, không đọc database và không trả ảnh. Con vật `cat`, `bear`, `fox`, `penguin`, `slime`; màu `#FF9A3D`, `#FF8FB1`, `#5EE6C0`, `#B58CFF`, `#4DD0F5`, `#FFE14D`; phụ kiện `none`, `wizard`, `shades`, `crown`, `headset`, `bow`. FE lấy danh mục qua API và dùng SVG ở `Character.tsx` để vẽ. Bỏ `avatar` khi vào phòng hoặc đổi nhân vật để máy chủ chọn ngẫu nhiên. Giá trị ngoài danh mục trả `400 AVATAR_INVALID`. Không lưu nhân vật vào hồ sơ tài khoản.
 
+#### Live lớp không cần đăng nhập (F14)
+
+Live `CLASS` nhận khách bằng PIN/QR và biểu mẫu, không yêu cầu tài khoản hoặc tư cách thành viên lớp. Tài khoản đang đăng nhập chỉ hỗ trợ điền sẵn; không dùng tài khoản để thay thế MSSV đã nhập. Nếu lớp chưa có mẫu, phiên mới dùng mẫu MSSV và Họ tên mặc định.
+
+Tên hiển thị sau khi bỏ khoảng trắng đầu/cuối phải có 1–16 ký tự cho cả live lớp và live mở (RB-40). Live lớp lấy tên từ trường `displayName` của biểu mẫu; nếu không có thì dùng tên tài khoản hoặc `name` đã nhập. Tên vượt 16 ký tự trả `400 NAME_INVALID`, kể cả khi các trường biểu mẫu khác hợp lệ.
+
+API gắn mã định danh với `OrgMember.studentId` của tổ chức sở hữu lớp và chỉ nhận sinh viên đang trong lớp (`removedAt = null`, trạng thái tổ chức `JOINED` hoặc `INACTIVE`). MSSV giữ nguyên dạng chuỗi, chỉ bỏ khoảng trắng đầu/cuối. Không khớp vẫn chơi, host thấy `studentLink.status = UNMATCHED` (Ngoài danh sách). Liên kết kết quả (`linkedAccountId`, `linkedStudentId`) tách khỏi tài khoản đăng nhập; F16 dùng liên kết này làm nguồn bảng điểm, không dùng tên hiển thị hay `accountId` đăng nhập.
+
+| Phương thức | Đường dẫn                                                       | Quyền     | Nội dung                                                                                                                                                                 |
+| ----------- | --------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET         | `/live-sessions/{id}/join-profile`                              | Đăng nhập | `{ name, email, studentId }` của chính người gọi; MSSV thuộc lớp của phiên, không khớp thì null.                                                                         |
+| POST        | `/live-sessions/{id}/participants/{participantId}/allow-rejoin` | Host      | Cho người chưa bị loại vào lại một lần trên thiết bị khác khi phiên chưa kết thúc; trả 204.                                                                              |
+| PATCH       | `/live-sessions/{id}/participants/{participantId}/link`         | Host      | Sau khi kết thúc, nhận `{ "accountId": "UUID sinh viên" }` để ghép tay, hoặc `{ "accountId": null }` để bỏ qua/bỏ liên kết; trả 200 với `ParticipantView.linkedStudent`. |
+
+`POST /live-sessions/{id}/participants` nhận thêm `participantToken` tùy chọn trong body. Cùng trình duyệt gửi token đã lưu để khôi phục đúng người chơi, kể cả khi phiên đang chạy; không tạo dòng hoặc đặt lại đáp án/timer. Token sai/phòng khác trả `404 PARTICIPANT_NOT_FOUND`; người đã bị loại trả `403 PARTICIPANT_KICKED`; phiên đã kết thúc trả `409 LIVE_ENDED`.
+
+Thiết bị khác gửi lại MSSV đã có trả `409 STUDENT_ALREADY_JOINED`: “MSSV này đã vào phòng, nếu bạn bị mất kết nối hãy báo giảng viên”. Sau khi host cấp quyền, lần vào kế tiếp dùng MSSV đó nhận token mới cho dòng người chơi cũ; token cũ hết hiệu lực, quyền vào lại được tiêu thụ nguyên tử. Không nhận người mới sau khi phiên bắt đầu.
+
+Host nhận `studentLink: { accountId, studentId, status }` và `rejoinAllowed` ở danh sách người chơi; trạng thái là `MATCHED`, `UNMATCHED`, `IGNORED`. Người chơi khác không nhận các trường này. Báo cáo host nhận cùng `studentLink`; CSV bổ sung MSSV đã gắn và trạng thái ghép. Một sinh viên chỉ có một kết quả được gắn trong phiên; ghép trùng trả `409 STUDENT_ALREADY_LINKED`, phải bỏ liên kết cũ trước. Ghép sang người không có MSSV trong lớp trả `403 NOT_IN_CLASS_ROSTER`; ghép trước khi kết thúc trả `409 LIVE_NOT_ENDED`. Live `OPEN` giữ nguyên hành vi.
+
 ### Reports (E7, SCRUM-95)
 
 Báo cáo và CSV chỉ dành cho chủ hoạt động sau khi live `ENDED` hoặc bài giao `CLOSED` (BR-TEA-08).

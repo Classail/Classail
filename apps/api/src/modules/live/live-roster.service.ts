@@ -1,8 +1,9 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { LiveRosterView, ParticipantView } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { LiveService } from './live.service';
 import { LivePolicy } from './live.policy';
 import {
   LIVE_REPOSITORY,
@@ -22,6 +23,7 @@ export class LiveRosterService {
     private readonly repo: LiveRepository,
     private readonly policy: LivePolicy,
     private readonly clock: ClockService,
+    private readonly live: LiveService,
   ) {}
 
   /**
@@ -30,9 +32,27 @@ export class LiveRosterService {
    */
   async getRoster(user: AuthUser, sessionId: string): Promise<LiveRosterView> {
     const session = await this.findHostedClassSession(user, sessionId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-149): đối chiếu người tham gia phiên ${session.id} với danh sách lớp ${session.classId}`,
+    const [students, participants] = await Promise.all([
+      this.repo.listStudents(session.classId),
+      this.live.listParticipants(user, sessionId),
+    ]);
+    const linked = participants.filter(
+      (
+        person,
+      ): person is ParticipantView & {
+        linkedStudent: NonNullable<ParticipantView['linkedStudent']>;
+      } => !!person.linkedStudent,
     );
+    const linkedIds = new Set(
+      linked.map((person) => person.linkedStudent.accountId),
+    );
+    return {
+      sessionId,
+      classId: session.classId,
+      linked,
+      outsideRoster: participants.filter((person) => !person.linkedStudent),
+      absent: students.filter((student) => !linkedIds.has(student.accountId)),
+    };
   }
 
   /**
@@ -48,9 +68,21 @@ export class LiveRosterService {
     accountId: string | null,
   ): Promise<ParticipantView> {
     const session = await this.findHostedClassSession(user, sessionId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-149): gắn người tham gia ${participantId} của phiên ${session.id} với ${accountId ?? 'không ai'} lúc ${this.clock.now().toISOString()}`,
+    await this.live.matchParticipant(
+      user,
+      session.id,
+      participantId,
+      accountId,
     );
+    const person = (await this.live.listParticipants(user, sessionId)).find(
+      (person) => person.id === participantId,
+    );
+    if (!person)
+      throw new AppError(
+        'PARTICIPANT_NOT_FOUND',
+        'Không tìm thấy người tham gia.',
+      );
+    return person;
   }
 
   /**
@@ -64,9 +96,15 @@ export class LiveRosterService {
     participantId: string,
   ): Promise<void> {
     const session = await this.findHostedClassSession(user, sessionId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-149): cho người tham gia ${participantId} của phiên ${session.id} vào lại`,
-    );
+    if (session.status === 'ENDED')
+      throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
+    if (
+      !(await this.repo.allowRejoin(sessionId, participantId, this.clock.now()))
+    )
+      throw new AppError(
+        'PARTICIPANT_NOT_FOUND',
+        'Không tìm thấy người tham gia đang hoạt động.',
+      );
   }
 
   /** Khung dựng sẵn: không có phiên thì LIVE_NOT_FOUND; không phải chủ phiên thì NOT_OWNER; phiên mở thì LIVE_MODE_MISMATCH. */

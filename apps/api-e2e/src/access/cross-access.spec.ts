@@ -288,12 +288,28 @@ describeDb('Truy cập chéo (SCRUM-23, RB-19)', () => {
       expectStatus(res, [200], 'khách đọc trạng thái của mình');
     });
 
-    it('live lớp chặn tài khoản ngoài danh sách lớp dù có PIN (RB-22)', async () => {
+    it('live lớp cho người ngoài danh sách vào và không tự gắn kết quả (F14)', async () => {
       const res = await as('dat').post(
         `/live-sessions/${LIVE.classWaiting.id}/participants`,
-        { avatar: { skin: 'cat', color: 'mint', accessory: 'none' } },
+        {},
       );
-      expectStatus(res, [403], 'Đạt vào live lớp A');
+      if (
+        !expectStatus(
+          res,
+          [201],
+          'Đạt vào live lớp A với trạng thái ngoài danh sách',
+        )
+      )
+        return;
+      const people = await as('ha').get(
+        `/live-sessions/${LIVE.classWaiting.id}/participants`,
+      );
+      expectStatus(people, [200], 'host kiểm tra người ngoài danh sách');
+      expect(
+        people.data.find(
+          (person: { id: string }) => person.id === res.data.participant.id,
+        ).studentLink,
+      ).toMatchObject({ accountId: null, status: 'UNMATCHED' });
     });
   });
 

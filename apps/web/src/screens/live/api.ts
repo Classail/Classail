@@ -12,6 +12,8 @@ import type {
   QuizDetail,
   ClassSummary,
   Paginated,
+  ClassMemberView,
+  LiveJoinProfile,
   UpdateParticipantRequest,
   LiveAnswerResponse,
   LeaderboardView,
@@ -75,6 +77,22 @@ async function request<T>(
 }
 
 export const liveApi = {
+  joinProfile: (id: string) =>
+    request<LiveJoinProfile>(`/live-sessions/${id}/join-profile`, {}, 'host'),
+  roster: (classId: string) =>
+    request<ClassMemberView[]>(`/classes/${classId}/members`, {}, 'host'),
+  allowRejoin: (id: string, participantId: string) =>
+    request<void>(
+      `/live-sessions/${id}/participants/${participantId}/allow-rejoin`,
+      { method: 'POST' },
+      'host',
+    ),
+  matchStudent: (id: string, participantId: string, accountId: string | null) =>
+    request<ParticipantView>(
+      `/live-sessions/${id}/participants/${participantId}/link`,
+      { method: 'PATCH', body: JSON.stringify({ accountId }) },
+      'host',
+    ),
   classes: () =>
     request<Paginated<ClassSummary>>(
       '/classes?archived=false&pageSize=100',

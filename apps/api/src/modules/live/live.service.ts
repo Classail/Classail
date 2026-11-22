@@ -9,6 +9,7 @@ import type {
   LiveAvatarCatalog,
   LiveHostView,
   LiveRoomLookup,
+  LiveJoinProfile,
   LiveSessionStatus,
   AvatarInput,
   ParticipantStateView,
@@ -16,7 +17,11 @@ import type {
   LiveForm,
   LiveFormAnswers,
 } from '@aquora/contracts';
-import { validateLiveForm, validateLiveFormAnswers } from '@aquora/contracts';
+import {
+  LIVE_FORM_PRESET,
+  validateLiveForm,
+  validateLiveFormAnswers,
+} from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
   hashToken,
@@ -363,7 +368,8 @@ export class LiveService {
         throw new AppError('CLASS_ARCHIVED', 'Lớp đã được lưu trữ.');
       this.policy.assertCanCreateForClass(user, classroom);
       classId = classroom.id;
-      joinForm = dto.form ?? (classroom.liveForm as LiveForm | null);
+      joinForm =
+        dto.form ?? (classroom.liveForm as LiveForm | null) ?? LIVE_FORM_PRESET;
       if (joinForm) {
         const issues = validateLiveForm(joinForm);
         if (issues.length)
@@ -592,6 +598,9 @@ export class LiveService {
     if (session.advanceMode === 'AUTO') await this.syncAuto(session);
     const current = await this.repo.listActiveParticipants(sessionId);
     const now = this.clock.now();
+    const students = session.classId
+      ? await this.repo.listStudents(session.classId)
+      : [];
     return current.map((person) => {
       const question = ADVANCE_STRATEGIES[session.advanceMode].currentQuestion(
         session,
@@ -605,6 +614,38 @@ export class LiveService {
         }),
         formAnswers:
           (person.formAnswers as LiveFormAnswers | null) ?? undefined,
+        ...(session.kind === 'CLASS'
+          ? {
+              linkedStudent: person.linkedAccountId
+                ? {
+                    accountId: person.linkedAccountId,
+                    name:
+                      students.find(
+                        (student) =>
+                          student.accountId === person.linkedAccountId,
+                      )?.name ?? person.name,
+                    studentId:
+                      person.linkedStudentId ??
+                      students.find(
+                        (student) =>
+                          student.accountId === person.linkedAccountId,
+                      )?.studentId ??
+                      null,
+                    manual: person.linkedManually,
+                  }
+                : null,
+              studentLink: {
+                accountId: person.linkedAccountId ?? null,
+                studentId: person.linkedStudentId ?? null,
+                status: person.linkedAccountId
+                  ? ('MATCHED' as const)
+                  : person.matchIgnored
+                    ? ('IGNORED' as const)
+                    : ('UNMATCHED' as const),
+              },
+              rejoinAllowed: !!person.rejoinAllowedAt,
+            }
+          : {}),
       };
     });
   }
@@ -646,10 +687,97 @@ export class LiveService {
 
   // ---------- Người chơi (khách hoặc tài khoản) ----------
 
+  async getJoinProfile(
+    user: AuthUser,
+    sessionId: string,
+  ): Promise<LiveJoinProfile> {
+    const session = await this.repo.findSessionById(sessionId);
+    if (!session)
+      throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
+    const student = session.classId
+      ? await this.repo.findStudent(session.classId, { accountId: user.id })
+      : null;
+    return {
+      name: user.name,
+      email: user.email,
+      studentId: student?.studentId ?? null,
+    };
+  }
+
+  async allowRejoin(
+    user: AuthUser,
+    sessionId: string,
+    participantId: string,
+  ): Promise<void> {
+    const session = await this.findHostedSession(user, sessionId);
+    if (session.kind !== 'CLASS')
+      throw new AppError('LIVE_MODE_MISMATCH', 'Chỉ áp dụng cho live của lớp.');
+    if (session.status === 'ENDED')
+      throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
+    if (
+      !(await this.repo.allowRejoin(sessionId, participantId, this.clock.now()))
+    )
+      throw new AppError(
+        'PARTICIPANT_NOT_FOUND',
+        'Không tìm thấy người tham gia đang hoạt động.',
+      );
+  }
+
+  async matchParticipant(
+    user: AuthUser,
+    sessionId: string,
+    participantId: string,
+    accountId: string | null,
+  ): Promise<void> {
+    const session = await this.findHostedSession(user, sessionId);
+    if (session.kind !== 'CLASS' || !session.classId)
+      throw new AppError('LIVE_MODE_MISMATCH', 'Chỉ áp dụng cho live của lớp.');
+    if (session.status !== 'ENDED')
+      throw new AppError(
+        'LIVE_NOT_ENDED',
+        'Chỉ ghép kết quả sau khi phiên kết thúc.',
+      );
+    const person = await this.repo.findParticipant(sessionId, participantId);
+    if (!person || person.kickedAt)
+      throw new AppError(
+        'PARTICIPANT_NOT_FOUND',
+        'Không tìm thấy người tham gia.',
+      );
+    const student = accountId
+      ? await this.repo.findStudent(session.classId, { accountId })
+      : null;
+    if (accountId && !student)
+      throw new AppError(
+        'NOT_IN_CLASS_ROSTER',
+        'Sinh viên không thuộc danh sách lớp có MSSV.',
+      );
+    try {
+      await this.repo.matchParticipant(
+        sessionId,
+        participantId,
+        student?.accountId ?? null,
+        student?.studentId ?? null,
+        this.clock.now(),
+      );
+    } catch (error) {
+      if (
+        error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        error.code === 'P2002'
+      )
+        throw new AppError(
+          'STUDENT_ALREADY_LINKED',
+          'Sinh viên này đã có kết quả trong phiên. Hãy bỏ liên kết cũ trước.',
+        );
+      throw error;
+    }
+  }
+
   /**
    * GET /live-rooms/{pin} — tìm phòng theo PIN (G-01, G-07). Route mở.
    * Quy tắc: PIN 6 chữ số (DTO); repo.findSessionByPin; không có thì ROOM_NOT_FOUND. Trả trạng thái để màn khách
-   * báo đúng: đang chờ (joinable), đã chạy, đã kết thúc (RB-06, RB-07); kind cho biết live lớp cần đăng nhập.
+   * báo đúng: đang chờ (joinable), đã chạy, đã kết thúc (RB-06, RB-07); live lớp trả biểu mẫu để khách nhập thông tin.
    * Dựng bằng toRoomLookup.
    */
   async lookupRoom(pin: string): Promise<LiveRoomLookup> {
@@ -663,12 +791,11 @@ export class LiveService {
    * POST /live-sessions/{id}/participants — vào phòng với tên và nhân vật, nhận participantToken (G-01, G-02, S-10).
    * Quy tắc:
    * - Phiên phải có (LIVE_NOT_FOUND); ENDED thì LIVE_ENDED (RB-06).
-   * - CLASS: policy.assertCanJoinClassLive với repo.isInClassRoster (UNAUTHENTICATED, NOT_IN_CLASS_ROSTER; RB-22,
-   *   RB-46). Tài khoản đã có trong phiên và chưa bị loại (repo.findParticipantByAccount) thì cấp token mới cho
-   *   chính dòng đó (repo.replaceToken), kể cả khi phiên đang chạy (nối lại, RB-07); không tạo người thứ hai (RB-09).
+   * - CLASS (F14): khách điền form; mã định danh khớp MSSV trong lớp thì gắn kết quả, không khớp vẫn chơi.
+   *   Token cùng trình duyệt giữ nguyên người chơi; thiết bị khác cần quyền vào lại một lần do host cấp.
    * - Người mới chỉ vào khi WAITING; RUNNING thì LIVE_ALREADY_STARTED (RB-07, Q12).
-   * - Tên: trim. Live mở bắt buộc 1 đến 16 ký tự, không chỉ khoảng trắng (NAME_INVALID, RB-40). Live lớp bỏ trống
-   *   thì dùng tên tài khoản (BR-LRN-08).
+   * - Tên: trim, bắt buộc 1 đến 16 ký tự cho cả live mở và live lớp (NAME_INVALID, RB-40).
+   *   Live lớp lấy tên từ trường hiển thị của biểu mẫu; nếu không có thì dùng tên tài khoản hoặc tên đã nhập.
    * - uniqueName với repo.listNames (RB-29, RB-40); addParticipant lỗi trùng tên do ghi đồng thời thì sinh tên lại.
    * - Nhân vật từ danh mục cố định (RB-35); chỉ thuộc phiên này, không lưu vào hồ sơ tài khoản (RB-36).
    * - Token: newToken(), chỉ lưu hashToken(token), trả token gốc một lần (DR-04). accountId = user?.id ?? null.
@@ -685,29 +812,25 @@ export class LiveService {
     if (session.status === 'ENDED')
       throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
     const form = session.joinForm as LiveForm | null;
-    if (session.kind === 'CLASS') {
-      const inRoster =
-        !!user &&
-        !!session.classId &&
-        (await this.repo.isInClassRoster(session.classId, user.id));
-      this.policy.assertCanJoinClassLive(user, inRoster);
-      const existing = await this.repo.findParticipantByAccount(
-        sessionId,
-        user.id,
+    if (session.kind === 'CLASS' && dto.participantToken) {
+      const existing = await this.repo.findParticipantByTokenHash(
+        hashToken(dto.participantToken),
       );
-      if (existing) {
-        const participantToken = newToken();
-        await this.repo.replaceToken(existing.id, hashToken(participantToken));
+      if (existing?.sessionId === sessionId) {
+        this.policy.assertNotKicked(existing);
         return {
           participant: toParticipantView(existing, {
             currentIndex: existing.currentIndex,
             finished: !!existing.finishedAt,
           }),
-          participantToken,
+          participantToken: dto.participantToken,
         };
       }
+      throw new AppError(
+        'PARTICIPANT_NOT_FOUND',
+        'Phiên trên thiết bị này đã hết hiệu lực. Hãy báo giảng viên để vào lại.',
+      );
     }
-    this.assertWaiting(session.status);
     if (session.kind === 'CLASS' && form) {
       const issues = validateLiveFormAnswers(form, dto.formAnswers ?? {});
       if (issues.length)
@@ -722,16 +845,50 @@ export class LiveService {
     const displayField = form?.fields.find((field) => field.displayName);
     const identifierField = form?.fields.find((field) => field.identifier);
     const identifierValue = identifierField
-      ? dto.formAnswers?.[identifierField.id]?.trim()
+      ? dto.formAnswers?.[identifierField.id]?.trim() || undefined
       : undefined;
+    if (session.kind === 'CLASS' && identifierValue) {
+      const existing = await this.repo.findParticipantByIdentifier(
+        sessionId,
+        identifierValue,
+      );
+      if (existing) {
+        this.policy.assertNotKicked(existing);
+        const participantToken = newToken();
+        const resumed = await this.repo.consumeRejoin(
+          existing.id,
+          hashToken(participantToken),
+        );
+        if (!resumed)
+          throw new AppError(
+            'STUDENT_ALREADY_JOINED',
+            'MSSV này đã vào phòng, nếu bạn bị mất kết nối hãy báo giảng viên',
+          );
+        return {
+          participant: toParticipantView(resumed, {
+            currentIndex: resumed.currentIndex,
+            finished: !!resumed.finishedAt,
+          }),
+          participantToken,
+        };
+      }
+    }
+    this.assertWaiting(session.status);
+    const student =
+      session.kind === 'CLASS' && session.classId && identifierValue
+        ? await this.repo.findStudent(session.classId, {
+            studentId: identifierValue,
+          })
+        : null;
     const name = (
       session.kind === 'CLASS'
         ? ((displayField ? dto.formAnswers?.[displayField.id] : user?.name) ??
           user?.name ??
+          dto.name ??
           '')
         : (dto.name ?? '')
     ).trim();
-    if (!name || (session.kind === 'OPEN' && name.length > 16))
+    if (!name || name.length > 16)
       throw new AppError(
         'NAME_INVALID',
         'Tên hiển thị phải có từ 1 đến 16 ký tự.',
@@ -749,6 +906,9 @@ export class LiveService {
           tokenHash: hashToken(participantToken),
           formAnswers: dto.formAnswers,
           identifierValue,
+          linkedAccountId: student?.accountId,
+          linkedStudentId: student?.studentId,
+          linkedAt: student ? this.clock.now() : undefined,
         });
         this.emitChanged(sessionId, 'participant.joined');
         return {
@@ -764,13 +924,25 @@ export class LiveService {
           typeof error === 'object' &&
           'code' in error &&
           error.code === 'P2002' &&
+          'meta' in error &&
+          JSON.stringify(error.meta).includes('linked_account_id')
+        )
+          throw new AppError(
+            'STUDENT_ALREADY_LINKED',
+            'Sinh viên này đã có kết quả trong phiên. Hãy báo giảng viên.',
+          );
+        if (
+          error &&
+          typeof error === 'object' &&
+          'code' in error &&
+          error.code === 'P2002' &&
           identifierValue &&
           'meta' in error &&
           JSON.stringify(error.meta).includes('identifier_value')
         )
           throw new AppError(
-            'VALIDATION_FAILED',
-            'Mã định danh đã có trong phiên.',
+            'STUDENT_ALREADY_JOINED',
+            'MSSV này đã vào phòng, nếu bạn bị mất kết nối hãy báo giảng viên',
             [
               {
                 field: `formAnswers.${identifierField?.id}`,

@@ -17,6 +17,8 @@ import { AvatarPicker, setPid } from './common';
 import {
   LiveApiError,
   liveApi,
+  getParticipantToken,
+  clearParticipantToken,
   saveParticipantToken,
   saveRoomInfo,
 } from './api';
@@ -49,6 +51,34 @@ export default function JoinRoom() {
   const [authReady, setAuthReady] = useState(false);
   const pinRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!live || live.kind !== 'CLASS' || !accountEmail) return;
+    let active = true;
+    void liveApi
+      .joinProfile(live.sessionId)
+      .then((profile) => {
+        if (!active) return;
+        setFormAnswers((previous) => {
+          const next = { ...previous };
+          for (const field of live.form?.fields ?? []) {
+            const value = field.identifier
+              ? profile.studentId
+              : field.displayName
+                ? profile.name
+                : field.type === 'EMAIL'
+                  ? profile.email
+                  : null;
+            if (value && !next[field.id]) next[field.id] = value;
+          }
+          return next;
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [live, accountEmail]);
 
   useEffect(() => {
     setPin(initial);
@@ -153,7 +183,8 @@ export default function JoinRoom() {
 
   const joinClass = async () => {
     if (!live || joiningRef.current) return;
-    if (live.form && live.status === 'WAITING') {
+    const savedToken = getParticipantToken(live.sessionId);
+    if (live.form && !savedToken) {
       const issues = validateLiveFormAnswers(live.form, formAnswers);
       if (issues.length) {
         setFormErrors(
@@ -173,8 +204,13 @@ export default function JoinRoom() {
     try {
       const result = await liveApi.join(
         live.sessionId,
-        { avatar, ...(live.form ? { formAnswers } : {}) },
-        true,
+        {
+          avatar,
+          name: name.trim() || undefined,
+          ...(live.form ? { formAnswers } : {}),
+          ...(savedToken ? { participantToken: savedToken } : {}),
+        },
+        !!accountEmail,
       );
       saveParticipantToken(live.sessionId, result.participantToken);
       saveRoomInfo(live.sessionId, pin, live.title);
@@ -193,10 +229,11 @@ export default function JoinRoom() {
           ),
         );
       }
-      if (error instanceof LiveApiError && error.status === 401) {
-        nav(P.login(P.joinRoom(pin)));
-        return;
-      }
+      if (
+        error instanceof LiveApiError &&
+        error.code === 'PARTICIPANT_NOT_FOUND'
+      )
+        clearParticipantToken(live.sessionId);
       if (
         error instanceof LiveApiError &&
         ['LIVE_ENDED', 'LIVE_ALREADY_STARTED'].includes(error.code)
@@ -218,9 +255,19 @@ export default function JoinRoom() {
       <>
         <h1 className="h3">Phòng của lớp</h1>
         <Notice tone="info" title="Đây là live của lớp">
-          Vào bằng tài khoản của bạn, không cần nhập tên.
+          Điền thông tin để tham gia, không cần tài khoản. MSSV dùng để gắn điểm
+          vào danh sách lớp.
           {accountEmail && <p>Đang dùng: {accountEmail}</p>}
         </Notice>
+        {!live.form?.fields.some((field) => field.displayName) && (
+          <TextField
+            label="Tên hiển thị"
+            value={name}
+            maxLength={16}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Nhập họ tên"
+          />
+        )}
         {live.form?.fields.map((field) => (
           <div key={field.id} className="field">
             <label htmlFor={`live-form-${field.id}`} className="label">
@@ -252,6 +299,7 @@ export default function JoinRoom() {
                 type={field.type === 'EMAIL' ? 'email' : 'text'}
                 inputMode={field.type === 'NUMBER' ? 'numeric' : undefined}
                 placeholder={field.placeholder}
+                maxLength={field.displayName ? 16 : field.maxLength}
                 value={formAnswers[field.id] ?? ''}
                 onChange={(e) => {
                   setFormAnswers((answers) => ({
@@ -309,7 +357,20 @@ export default function JoinRoom() {
           </>
         ) : (
           <Button full disabled={!authReady} to={P.login(P.joinRoom(pin))}>
-            Đăng nhập để vào lớp
+            Đăng nhập để điền sẵn thông tin
+          </Button>
+        )}
+        {!accountEmail && (
+          <Button
+            full
+            disabled={joining || !authReady}
+            onClick={() => void joinClass()}
+          >
+            {joining
+              ? 'Đang vào phòng…'
+              : live.status === 'RUNNING'
+                ? 'Kết nối lại phiên'
+                : 'Vào live của lớp'}
           </Button>
         )}
         <Button full variant="ghost" to={P.joinRoom()}>

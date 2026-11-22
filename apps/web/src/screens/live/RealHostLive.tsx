@@ -1,7 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { LiveHostView, ParticipantView } from '@aquora/contracts';
+import type {
+  LiveHostView,
+  ParticipantView,
+  ClassMemberView,
+} from '@aquora/contracts';
 import { useParams } from '@/lib/router';
 import { HostShell } from '../../shells';
 import { AvatarFace, Button, StatusBadge, toast } from '../../ui';
@@ -16,6 +20,11 @@ export default function RealHostLive() {
   const { sid = '' } = useParams();
   const [session, setSession] = useState<LiveHostView | null>(null);
   const [people, setPeople] = useState<ParticipantView[]>([]);
+  const [roster, setRoster] = useState<ClassMemberView[]>([]);
+  const [selectedStudents, setSelectedStudents] = useState<
+    Record<string, string>
+  >({});
+  const [rosterError, setRosterError] = useState('');
   const [showQr, setShowQr] = useState(false);
   const [kickCandidate, setKickCandidate] = useState<ParticipantView | null>(
     null,
@@ -31,7 +40,8 @@ export default function RealHostLive() {
   const handleError = useCallback((failure: unknown) => {
     if (
       failure instanceof LiveApiError &&
-      [401, 403, 404].includes(failure.status)
+      [401, 403, 404].includes(failure.status) &&
+      !['NOT_IN_CLASS_ROSTER', 'PARTICIPANT_NOT_FOUND'].includes(failure.code)
     ) {
       stopPolling.current = true;
       setAccessError(failure.status);
@@ -94,6 +104,30 @@ export default function RealHostLive() {
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!session?.classId || session.status !== 'ENDED') return;
+    let active = true;
+    void liveApi
+      .roster(session.classId)
+      .then((rows) => {
+        if (active) {
+          setRoster(rows);
+          setRosterError('');
+        }
+      })
+      .catch((failure) => {
+        if (active)
+          setRosterError(
+            failure instanceof Error
+              ? failure.message
+              : 'Chưa tải được danh sách lớp.',
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [session?.classId, session?.status]);
 
   if (accessError)
     return (
@@ -326,6 +360,7 @@ export default function RealHostLive() {
               <h2>Phiên đã kết thúc</h2>
               <p>{people.length} người đã tham gia.</p>
               <div style={{ marginTop: 24 }}>
+                <Button to={P.report(`live_${sid}`)}>Xem báo cáo</Button>
                 <Button to={P.enter}>Về trang đầu</Button>
               </div>
             </>
@@ -345,6 +380,7 @@ export default function RealHostLive() {
         </section>
         <section className="card-host" style={{ padding: 24 }}>
           <h2>Người tham gia</h2>
+          {rosterError && <p role="alert">{rosterError}</p>}
           {people.length === 0 && <p>Chưa có ai vào phòng.</p>}
           {kickCandidate && session.status === 'WAITING' && (
             <div style={{ color: 'var(--ink)' }}>
@@ -404,6 +440,15 @@ export default function RealHostLive() {
                   style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
                 >
                   {person.name}
+                  {person.studentLink && (
+                    <span style={{ display: 'block' }}>
+                      {person.studentLink.status === 'MATCHED'
+                        ? `Đã gắn MSSV ${person.studentLink.studentId}`
+                        : person.studentLink.status === 'IGNORED'
+                          ? 'Đã bỏ qua'
+                          : 'Ngoài danh sách'}
+                    </span>
+                  )}
                   {session.form?.fields.map((field) => (
                     <span
                       key={field.id}
@@ -414,6 +459,84 @@ export default function RealHostLive() {
                     </span>
                   ))}
                 </span>
+                {session.kind === 'CLASS' && session.status !== 'ENDED' && (
+                  <Button
+                    size="sm"
+                    variant="dark"
+                    disabled={busy || person.rejoinAllowed}
+                    onClick={() =>
+                      void act(() => liveApi.allowRejoin(sid, person.id))
+                    }
+                  >
+                    {person.rejoinAllowed
+                      ? 'Đã cho phép vào lại'
+                      : 'Cho phép vào lại'}
+                  </Button>
+                )}
+                {session.kind === 'CLASS' && session.status === 'ENDED' && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <select
+                      aria-label={`Ghép sinh viên cho ${person.name}`}
+                      value={selectedStudents[person.id] ?? ''}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setSelectedStudents((previous) => ({
+                          ...previous,
+                          [person.id]: event.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">Chọn sinh viên</option>
+                      {roster
+                        .filter((student) => student.studentId)
+                        .map((student) => (
+                          <option
+                            key={student.accountId}
+                            value={student.accountId}
+                            disabled={people.some(
+                              (other) =>
+                                other.id !== person.id &&
+                                other.studentLink?.accountId ===
+                                  student.accountId,
+                            )}
+                          >
+                            {student.studentId} · {student.name}
+                          </option>
+                        ))}
+                    </select>
+                    <Button
+                      size="sm"
+                      disabled={busy || !selectedStudents[person.id]}
+                      onClick={() =>
+                        void act(() =>
+                          liveApi.matchStudent(
+                            sid,
+                            person.id,
+                            selectedStudents[person.id],
+                          ),
+                        )
+                      }
+                    >
+                      Ghép kết quả
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="dark"
+                      disabled={
+                        busy || person.studentLink?.status === 'IGNORED'
+                      }
+                      onClick={() =>
+                        void act(() =>
+                          liveApi.matchStudent(sid, person.id, null),
+                        )
+                      }
+                    >
+                      {person.studentLink?.status === 'MATCHED'
+                        ? 'Bỏ liên kết'
+                        : 'Bỏ qua'}
+                    </Button>
+                  </div>
+                )}
                 {session.status === 'RUNNING' && (
                   <span className="sm">
                     {session.advanceMode === 'AUTO'
