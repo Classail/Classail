@@ -97,7 +97,7 @@ Trước buổi pilot: mở Sentry → Alerts, tạo cảnh báo email khi có c
 - [ ] Bản build cài được trên máy của 2 giảng viên pilot (một iPhone qua TestFlight hoặc máy đăng ký, một Android qua APK), đăng nhập được.
 - [ ] Quét thử 5 phiếu in thật trên mạng trường; tắt Wi-Fi giữa chừng rồi bật lại, không mất phiếu.
 - [ ] Sentry nhận được một lỗi thử (bản `preview`) và không có MSSV, họ tên trong sự kiện.
-- [ ] Nếu buổi pilot chấm tự luận có AI: đã xác nhận điều khoản Gemini API không dùng dữ liệu để huấn luyện và ghi vào `docs/operations/data-policy.md` (RB-80).
+- [ ] Nếu buổi pilot chấm tự luận có AI: dự án Google Cloud của `GEMINI_API_KEY` đã bật Cloud Billing (gói Paid Services, Google không dùng dữ liệu để cải thiện mô hình; ADR-0007, RB-80). Ngày 22/11/2026 chưa bật: không dùng AI với bài thật.
 - [ ] Gửi giảng viên hướng dẫn ở `docs/operations/huong-dan-app-giang-vien.md` và số liên hệ hỗ trợ trong buổi.
 
 ## 4. Quét phiếu trắc nghiệm (F27)
