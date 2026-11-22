@@ -404,3 +404,7 @@ Sơ đồ phòng thi, buổi thi, xếp chỗ, mã đề theo chỗ, coi thi (BR
 | GET                | `/exam-seatings/{seatingId}/reconcile`                | Chủ   | Đối chiếu điểm danh với phiếu đã xác nhận của bài giấy                                                  | F47; RB-92             |
 
 Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/practice/[quizId]`) là mã mới cho hai màn thêm ngày 06/11/2026; cần bổ sung vào bản đồ màn hình ở `docs/design/02`.
+
+### Hiển thị bảng điểm lớp và điểm cá nhân (F16)
+
+Trên web, chi tiết lớp có bảng điểm và nút tải Excel có xác thực. Trang `/learn/grades` chỉ hiện điểm của người đăng nhập ở các lớp chưa bị loại. Các cột xếp theo mốc công bố; ô chưa tham gia là `null`, không tính vào trung bình. Câu khảo sát và trả lời mở không tính vào số câu chấm được. Excel giữ MSSV dạng chữ và giữ ô chưa tham gia trống.

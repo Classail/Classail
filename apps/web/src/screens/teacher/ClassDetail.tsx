@@ -40,6 +40,7 @@ import {
   resendAllActivations,
   ts,
 } from './classApi';
+import { ClassGradebook } from './ClassGradebook';
 import { ImportStudentsDialog } from './ImportStudentsDialog';
 
 type Act = {
@@ -198,6 +199,7 @@ export default function ClassDetail() {
         ),
       )}
     >
+      <ClassGradebook classId={classId} />
       <Card style={{ padding: 20, marginBottom: 20 }}>
         <h2 className="h3">Biểu mẫu vào live của lớp</h2>
         <p className="sm muted">

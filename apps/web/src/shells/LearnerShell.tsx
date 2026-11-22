@@ -1,7 +1,7 @@
 'use client';
 
 import { Link, useLocation } from '@/lib/router';
-import { History, House, KeyRound, User } from 'lucide-react';
+import { GraduationCap, History, House, KeyRound, User } from 'lucide-react';
 import { Ic } from '../ui/Ic';
 import { RoleBadge, type Role } from '../ui/Badge';
 import { P } from '../routes';
@@ -9,9 +9,11 @@ import { useIsMobile } from '../mock/demo';
 import { AccountMenu } from './AccountMenu';
 import { Bell_, Brand, JoinPinNav, LogoMark } from './parts';
 
-export type LearnerNav = 'Trang chính' | 'Lịch sử' | 'Tài khoản';
+export type LearnerNav =
+  'Trang chính' | 'Điểm của tôi' | 'Lịch sử' | 'Tài khoản';
 const NAV: { label: LearnerNav; icon: typeof User; to: string }[] = [
   { label: 'Trang chính', icon: House, to: P.learnerHome },
+  { label: 'Điểm của tôi', icon: GraduationCap, to: P.myGrades },
   { label: 'Lịch sử', icon: History, to: P.history },
   { label: 'Tài khoản', icon: User, to: P.account },
 ];

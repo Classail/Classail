@@ -1,9 +1,15 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { ClassGradebook, MyGradesView } from '@aquora/contracts';
 import { requireOwner } from '../../common/access/org-access';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
-import { toClassGradebook } from './gradebook.mapper';
+import { Workbook } from 'exceljs';
+import {
+  average10,
+  toClassGradebook,
+  toGradebookCell,
+  toGradebookColumn,
+} from './gradebook.mapper';
 import {
   GRADEBOOK_REPOSITORY,
   type GradebookRepository,
@@ -45,9 +51,41 @@ export class GradebookService {
    */
   async exportClassGradebook(user: AuthUser, classId: string): Promise<Buffer> {
     const gradebook = await this.getClassGradebook(user, classId);
-    throw new NotImplementedException(
-      `TODO(SCRUM-151): xuất Excel ${gradebook.rows.length} dòng, ${gradebook.columns.length} cột`,
-    );
+    const workbook = new Workbook();
+    const sheet = workbook.addWorksheet('Bảng điểm', {
+      views: [{ state: 'frozen', ySplit: 1, xSplit: 3 }],
+    });
+    const labels = {
+      ASSIGNMENT: 'Bài về nhà',
+      LIVE: 'Phiên trực tiếp',
+      PAPER_EXAM: 'Kiểm tra giấy',
+      ESSAY_EXAM: 'Bài tự luận',
+    };
+    sheet.addRow([
+      'STT',
+      'MSSV',
+      'Họ và tên',
+      'Trạng thái',
+      ...gradebook.columns.map((c) => `${c.title} (${labels[c.type]})`),
+      'Trung bình (thang 10)',
+    ]);
+    sheet.getRow(1).font = { bold: true };
+    sheet.getColumn(2).numFmt = '@';
+    for (const [i, row] of gradebook.rows.entries()) {
+      sheet.addRow([
+        i + 1,
+        row.studentId ?? '',
+        row.name,
+        row.activated ? 'Đã kích hoạt' : 'Chưa kích hoạt',
+        ...row.cells.map((c) => c?.grade10 ?? null),
+        row.average10,
+      ]);
+    }
+    sheet.columns.forEach((c, i) => {
+      c.width = i === 0 ? 8 : i === 2 ? 28 : 22;
+      if (i >= 4) c.numFmt = '0.##';
+    });
+    return Buffer.from(await workbook.xlsx.writeBuffer());
   }
 
   /**
@@ -56,8 +94,27 @@ export class GradebookService {
    * viên); không bao giờ trả dòng của người khác (RB-19, RB-60).
    */
   async getMyGrades(user: AuthUser): Promise<MyGradesView> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-151): điểm của ${user.id} ở mọi lớp`,
-    );
+    const classes = await this.repo.listMyClasses(user.id);
+    return {
+      classes: await Promise.all(
+        classes.map(async (classroom) => {
+          const activities = [
+            ...(await this.repo.listPublishedActivities(classroom.classId)),
+          ].sort((a, b) => a.publishedAt.getTime() - b.publishedAt.getTime());
+          const cells = activities.map((a) => {
+            const own = a.results.find((r) => r.accountId === user.id);
+            return own
+              ? toGradebookCell(own.correctCount, a.questionCount)
+              : null;
+          });
+          return {
+            ...classroom,
+            columns: activities.map(toGradebookColumn),
+            cells,
+            average10: average10(cells),
+          };
+        }),
+      ),
+    };
   }
 }
