@@ -2137,6 +2137,52 @@ describe('Nhập file tám dạng và DTO đa hình', () => {
       }),
     );
   });
+  it('nhập nối vào quiz mới tạo thay câu trống mặc định, không giữ câu trống', async () => {
+    const quizzes = { save: jest.fn(), get: jest.fn() };
+    const imports = new QuizImportService(
+      parser,
+      quizzes as unknown as QuizzesService,
+    );
+    const file = await parser.template('json');
+    const upload = {
+      buffer: file,
+      size: file.length,
+      mimetype: 'application/json',
+      originalname: 'CSC10004.json',
+    };
+    const parsed = (await parser.parse(file, 'json')).questions;
+    const blank = {
+      id: 'q-blank',
+      text: ' ',
+      options: ['', '', '', ''],
+      correctIndex: null,
+    };
+    const current = {
+      id: quiz().id,
+      title: 'Quiz chưa đặt tên',
+      description: '',
+      version: 1,
+      status: 'DRAFT',
+      questions: [blank],
+    };
+    quizzes.get.mockResolvedValue(current);
+    quizzes.save.mockResolvedValue(current);
+    await imports.importIntoQuiz(HA, current.id, 1, upload);
+    expect(quizzes.save).toHaveBeenLastCalledWith(
+      HA,
+      current.id,
+      expect.objectContaining({ version: 1, questions: parsed }),
+    );
+
+    const filled = { ...blank, text: 'CSC10004: hàng đợi là gì?' };
+    quizzes.get.mockResolvedValue({ ...current, questions: [filled] });
+    await imports.importIntoQuiz(HA, current.id, 1, upload);
+    expect(quizzes.save).toHaveBeenLastCalledWith(
+      HA,
+      current.id,
+      expect.objectContaining({ questions: [filled, ...parsed] }),
+    );
+  });
 });
 
 describe('Biên RB-02a..h và nhập file nguyên vẹn', () => {

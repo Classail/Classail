@@ -2,6 +2,7 @@ import { requireRegularAccount } from '../../common/access/org-access';
 import { Injectable } from '@nestjs/common';
 import {
   QUESTION_IMPORT_LIMITS,
+  type AnyQuestionInput,
   type QuestionImportFormat,
   type QuestionImportPreview,
   type QuizDetail,
@@ -85,12 +86,17 @@ export class QuizImportService {
     requireRegularAccount(user);
     const quiz = await this.quizzes.get(user, quizId);
     const preview = await this.parser.parse(buffer, format);
-    this.assertValid(preview, quiz.questions.length + preview.questions.length);
+    // Quiz mới tạo chỉ có một câu trống mặc định: thay câu đó bằng câu trong file thay vì nối sau nó.
+    const kept =
+      quiz.questions.length === 1 && isBlankDefaultQuestion(quiz.questions[0])
+        ? []
+        : quiz.questions;
+    this.assertValid(preview, kept.length + preview.questions.length);
     return this.quizzes.save(user, quizId, {
       title: quiz.title,
       description: quiz.description,
       version,
-      questions: [...quiz.questions, ...preview.questions],
+      questions: [...kept, ...preview.questions],
     });
   }
 
@@ -133,4 +139,15 @@ export class QuizImportService {
       );
     return { buffer: file.buffer, format };
   }
+}
+
+/** Câu mặc định do QuizzesService.create sinh ra: một đáp án, chưa nhập nội dung, lựa chọn hay đáp án đúng. */
+function isBlankDefaultQuestion(question: AnyQuestionInput): boolean {
+  if (question.type !== undefined && question.type !== 'SINGLE_CHOICE')
+    return false;
+  return (
+    question.text.trim() === '' &&
+    question.options.every((option) => option.trim() === '') &&
+    question.correctIndex === null
+  );
 }
