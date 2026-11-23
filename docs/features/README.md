@@ -70,3 +70,14 @@ Trạng thái: ⬜ chưa bắt đầu · 🟨 đang làm · ✅ đã xong
 | F47 Coi thi: điểm danh, vi phạm, biên bản, đối chiếu phiếu | BR-TEA-21; RB-91, RB-92                      | ⬜         |
 | F48 Đồng hồ phòng thi                                      | BR-TEA-22; RB-93                             | ⬜         |
 | F49 Chọn người trả lời, chia nhóm                          | BR-TEA-23; RB-94                             | ⬜         |
+
+## Bổ sung cho v1.0 (chốt 22/11/2026)
+
+| Tính năng                                                                 | Mã BRD                            | Trạng thái |
+| ------------------------------------------------------------------------- | --------------------------------- | ---------- |
+| F50 Email qua Supabase Auth, thông báo trong ứng dụng thay email của API  | RB-56, RB-57, RB-95               | ⬜         |
+| F51 Bảng điểm giữ sinh viên đã rời lớp                                    | RB-60 (G9)                        | ⬜         |
+| F52 Quản trị nền tảng: hàng chờ duyệt, báo cáo vi phạm, ẩn quiz công khai | BR-15, BR-21; RB-67, RB-68, RB-98 | ⬜         |
+| F53 AI kiểm duyệt quiz trước khi công khai                                | BR-21; RB-80, RB-99               | ⬜         |
+| F54 Chuyển ngôn ngữ Việt, Anh trên web                                    | BR-20; RB-96                      | ⬜         |
+| F55 Giao diện Sáng, Tối, Theo máy                                         | BR-20; RB-97                      | ⬜         |
