@@ -1,0 +1,61 @@
+# Quản trị nền tảng (F52, RB-98): hàng chờ duyệt, báo cáo vi phạm, duyệt, từ chối, ẩn, bỏ ẩn.
+# Tài khoản cần cờ accounts.is_platform_admin = true (đặt bằng SQL, docs/operations/runbook.md mục 7.1).
+# Dán id lần kiểm (moderationId) và id quiz từ hàng chờ vào hai biến dưới.
+
+@adminEmail = huy.pq@hcmus.edu.vn
+@adminToken = {{loginAdmin.response.body.$.access_token}}
+@moderationId = dan-id-lan-kiem-duyet
+@quizId = dan-id-quiz
+
+### Đăng nhập quản trị nền tảng
+# @name loginAdmin
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Hàng chờ duyệt: quiz AI nghi ngờ hoặc lỗi, cũ nhất trước (RB-99)
+GET {{baseUrl}}/platform-admin/moderation-queue?page=1&pageSize=20
+Authorization: Bearer {{adminToken}}
+
+### Hàng báo cáo vi phạm chưa xử lý (RB-67)
+GET {{baseUrl}}/platform-admin/report-queue
+Authorization: Bearer {{adminToken}}
+
+### Nội dung quiz, lịch sử kiểm duyệt, báo cáo (không có người báo cáo)
+GET {{baseUrl}}/platform-admin/quizzes/{{quizId}}
+Authorization: Bearer {{adminToken}}
+
+### Duyệt cho công khai
+POST {{baseUrl}}/platform-admin/moderations/{{moderationId}}/approve
+Authorization: Bearer {{adminToken}}
+
+### Từ chối kèm lý do gửi chủ quiz; quiz về riêng tư
+POST {{baseUrl}}/platform-admin/moderations/{{moderationId}}/reject
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "reason": "Câu 3 có nội dung xúc phạm một nhóm người."
+}
+
+### Ẩn quiz khỏi trang công khai (RB-68)
+POST {{baseUrl}}/platform-admin/quizzes/{{quizId}}/hide
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "reason": "Quiz quảng cáo dịch vụ bên ngoài."
+}
+
+### Bỏ ẩn; quiz vẫn riêng tư, chủ quiz bật lại thì kiểm duyệt lại
+POST {{baseUrl}}/platform-admin/quizzes/{{quizId}}/unhide
+Authorization: Bearer {{adminToken}}
+
+### Bỏ qua báo cáo không vi phạm
+POST {{baseUrl}}/platform-admin/quizzes/{{quizId}}/reports/dismiss
+Authorization: Bearer {{adminToken}}

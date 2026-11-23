@@ -1,0 +1,238 @@
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import type {
+  ModerationQueueItem,
+  Paginated,
+  PlatformQuizView,
+  ReportQueueItem,
+} from '@aquora/contracts';
+import type { AuthUser } from '../../common/auth/auth-user';
+import { AppError } from '../../common/errors/app-error';
+import { EVENTS, type AuditActionEvent } from '../../common/events';
+import { paginate, toSkipTake } from '../../common/http/paginated';
+import type { PageQueryDto } from '../../common/http/pagination.dto';
+import { ClockService } from '../../infrastructure/clock/clock.service';
+import type { PlatformDecisionDto } from './platform-admin.dto';
+import {
+  toModerationQueueItem,
+  toPlatformQuizView,
+  toReportQueueItem,
+} from './platform-admin.mapper';
+import {
+  PLATFORM_ADMIN_REPOSITORY,
+  type PlatformAdminRepository,
+} from './platform-admin.repository';
+
+/**
+ * Use case của quản trị nền tảng (F52, BRD v1.0 BR-15, BR-21, RB-67, RB-68, RB-98, Q15).
+ * Quy tắc chung:
+ * - Chỉ tài khoản có cờ isPlatformAdmin (đội vận hành đặt bằng SQL); người khác, kể cả quản trị tổ chức, nhận
+ *   403 PLATFORM_ADMIN_ONLY. Quản trị nền tảng vẫn là tài khoản thường ở các màn khác.
+ * - Mỗi quyết định gửi thông báo trong ứng dụng cho chủ quiz và phát EVENTS.auditAction (RB-69).
+ */
+@Injectable()
+export class PlatformAdminService {
+  constructor(
+    @Inject(PLATFORM_ADMIN_REPOSITORY)
+    private readonly repo: PlatformAdminRepository,
+    private readonly clock: ClockService,
+    @Optional() private readonly events?: EventEmitter2,
+  ) {}
+
+  /** GET /platform-admin/moderation-queue — lần kiểm PENDING, cũ nhất trước (RB-99). */
+  async moderationQueue(
+    user: AuthUser,
+    query: PageQueryDto,
+  ): Promise<Paginated<ModerationQueueItem>> {
+    this.assertPlatformAdmin(user);
+    const { skip, take } = toSkipTake(query);
+    const { items, total } = await this.repo.listPendingModerations(skip, take);
+    return paginate(items.map(toModerationQueueItem), total, query);
+  }
+
+  /** GET /platform-admin/report-queue — quiz có báo cáo chưa xử lý (RB-67). */
+  async reportQueue(
+    user: AuthUser,
+    query: PageQueryDto,
+  ): Promise<Paginated<ReportQueueItem>> {
+    this.assertPlatformAdmin(user);
+    const { skip, take } = toSkipTake(query);
+    const { items, total } = await this.repo.listReportQueue(skip, take);
+    return paginate(items.map(toReportQueueItem), total, query);
+  }
+
+  /** GET /platform-admin/quizzes/{quizId} — nội dung, lịch sử kiểm duyệt, báo cáo (không có người báo cáo). */
+  async getQuiz(user: AuthUser, quizId: string): Promise<PlatformQuizView> {
+    this.assertPlatformAdmin(user);
+    return toPlatformQuizView(await this.findQuiz(quizId));
+  }
+
+  /**
+   * POST /platform-admin/moderations/{id}/approve — cho công khai (RB-98, RB-99).
+   * Quy tắc:
+   * - Lần kiểm phải PENDING (MODERATION_ALREADY_DECIDED).
+   * - MAKE_PUBLIC: quiz phải còn PENDING_REVIEW và đúng phiên bản nội dung đã kiểm (MODERATION_OUTDATED); duyệt thì
+   *   quiz sang PUBLIC. REVISION: quiz đang công khai, chỉ ghi APPROVED.
+   */
+  async approve(
+    user: AuthUser,
+    moderationId: string,
+  ): Promise<PlatformQuizView> {
+    this.assertPlatformAdmin(user);
+    const m = await this.findPending(moderationId);
+    const publish = m.trigger === 'MAKE_PUBLIC';
+    if (
+      publish &&
+      (m.quiz.visibility !== 'PENDING_REVIEW' ||
+        m.quiz.version !== m.quizVersion)
+    )
+      throw new AppError(
+        'MODERATION_OUTDATED',
+        'Quiz đã đổi nội dung hoặc chủ quiz đã tắt Công khai; lần kiểm này không còn áp dụng.',
+      );
+    await this.repo.approve({
+      moderationId,
+      quizId: m.quizId,
+      publish,
+      adminId: user.id,
+      at: this.clock.now(),
+      notice: {
+        accountId: m.quiz.ownerId,
+        title: 'Quiz đã được duyệt',
+        text: publish
+          ? `Quiz "${m.quiz.title}" đã được duyệt và hiện ở trang chủ.`
+          : `Bản sửa của quiz "${m.quiz.title}" đã được duyệt.`,
+      },
+    });
+    this.audit(user, 'quiz.moderation_approve', m.quizId);
+    return this.getQuiz(user, m.quizId);
+  }
+
+  /**
+   * POST /platform-admin/moderations/{id}/reject — từ chối kèm lý do (RB-98, RB-99).
+   * Quy tắc: lần kiểm phải PENDING; quiz về PRIVATE (cả khi đang công khai với bản sửa bị nghi ngờ); chủ quiz nhận
+   * thông báo kèm lý do, sửa rồi bật Công khai lại để kiểm lần nữa.
+   */
+  async reject(
+    user: AuthUser,
+    moderationId: string,
+    dto: PlatformDecisionDto,
+  ): Promise<PlatformQuizView> {
+    this.assertPlatformAdmin(user);
+    const m = await this.findPending(moderationId);
+    await this.repo.reject({
+      moderationId,
+      quizId: m.quizId,
+      reason: dto.reason,
+      adminId: user.id,
+      at: this.clock.now(),
+      notice: {
+        accountId: m.quiz.ownerId,
+        title: 'Quiz chưa được công khai',
+        text: `Quiz "${m.quiz.title}" chưa được công khai. Lý do: ${dto.reason}`,
+      },
+    });
+    this.audit(user, 'quiz.moderation_reject', m.quizId);
+    return this.getQuiz(user, m.quizId);
+  }
+
+  /**
+   * POST /platform-admin/quizzes/{quizId}/hide — ẩn khỏi trang công khai (RB-68).
+   * Quy tắc: quiz bị ẩn về PRIVATE, không bật Công khai lại được (QUIZ_PUBLIC_BLOCKED ở quizzes); báo cáo chưa xử lý
+   * và lần kiểm đang chờ được đóng; chủ quiz vẫn dùng quiz cho lớp, live của mình. Đã ẩn thì giữ nguyên (idempotent).
+   */
+  async hide(
+    user: AuthUser,
+    quizId: string,
+    dto: PlatformDecisionDto,
+  ): Promise<PlatformQuizView> {
+    this.assertPlatformAdmin(user);
+    const quiz = await this.findQuiz(quizId);
+    if (quiz.publicHiddenAt === null) {
+      await this.repo.hide({
+        quizId,
+        at: this.clock.now(),
+        notice: {
+          accountId: quiz.owner.id,
+          title: 'Quiz bị ẩn khỏi trang công khai',
+          text: `Quiz "${quiz.title}" bị ẩn khỏi trang công khai và không bật Công khai lại được. Bạn vẫn dùng quiz cho lớp và live của mình. Lý do: ${dto.reason}`,
+        },
+      });
+      this.audit(user, 'quiz.public_hide', quizId);
+    }
+    return this.getQuiz(user, quizId);
+  }
+
+  /** POST /platform-admin/quizzes/{quizId}/unhide — bỏ ẩn; quiz vẫn riêng tư, chủ quiz bật lại thì kiểm duyệt lại. */
+  async unhide(user: AuthUser, quizId: string): Promise<PlatformQuizView> {
+    this.assertPlatformAdmin(user);
+    const quiz = await this.findQuiz(quizId);
+    if (quiz.publicHiddenAt !== null) {
+      await this.repo.unhide({
+        quizId,
+        notice: {
+          accountId: quiz.owner.id,
+          title: 'Quiz được bỏ ẩn',
+          text: `Quiz "${quiz.title}" đã được bỏ ẩn. Bạn có thể bật Công khai lại; quiz sẽ được kiểm duyệt trước khi hiện ở trang chủ.`,
+        },
+      });
+      this.audit(user, 'quiz.public_unhide', quizId);
+    }
+    return this.getQuiz(user, quizId);
+  }
+
+  /** POST /platform-admin/quizzes/{quizId}/reports/dismiss — báo cáo không vi phạm: ra khỏi hàng chờ, quiz giữ nguyên. */
+  async dismissReports(
+    user: AuthUser,
+    quizId: string,
+  ): Promise<PlatformQuizView> {
+    this.assertPlatformAdmin(user);
+    await this.findQuiz(quizId);
+    const count = await this.repo.dismissReports(quizId, this.clock.now());
+    if (count > 0) this.audit(user, 'quiz.reports_dismiss', quizId);
+    return this.getQuiz(user, quizId);
+  }
+
+  private assertPlatformAdmin(user: AuthUser): void {
+    if (!user.isPlatformAdmin)
+      throw new AppError(
+        'PLATFORM_ADMIN_ONLY',
+        'Chỉ quản trị nền tảng mới làm được việc này.',
+      );
+  }
+
+  private async findQuiz(quizId: string) {
+    const quiz = await this.repo.findQuiz(quizId);
+    if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
+    return quiz;
+  }
+
+  private async findPending(moderationId: string) {
+    const m = await this.repo.findModeration(moderationId);
+    if (!m)
+      throw new AppError(
+        'MODERATION_NOT_FOUND',
+        'Không tìm thấy lần kiểm duyệt.',
+      );
+    if (m.status !== 'PENDING')
+      throw new AppError(
+        'MODERATION_ALREADY_DECIDED',
+        'Lần kiểm duyệt này đã được xử lý hoặc đã rút.',
+      );
+    return m;
+  }
+
+  private audit(
+    user: AuthUser,
+    action: AuditActionEvent['action'],
+    targetId: string,
+  ) {
+    const event: AuditActionEvent = {
+      actorId: user.id,
+      action,
+      targetId,
+      orgId: null,
+    };
+    this.events?.emit(EVENTS.auditAction, event);
+  }
+}

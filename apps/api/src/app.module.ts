@@ -27,6 +27,7 @@ import { GradebookModule } from './modules/gradebook/gradebook.module';
 import { EssayExamsModule } from './modules/essay-exams/essay-exams.module';
 import { GamesModule } from './modules/games/games.module';
 import { ExamRoomsModule } from './modules/exam-rooms/exam-rooms.module';
+import { PlatformAdminModule } from './modules/platform-admin/platform-admin.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { ExamRoomsModule } from './modules/exam-rooms/exam-rooms.module';
     EssayExamsModule,
     GamesModule,
     ExamRoomsModule,
+    PlatformAdminModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: SupabaseJwtGuard },

@@ -1,7 +1,15 @@
 'use client';
 
 import { Link } from '@/lib/router';
-import { BookOpen, DoorOpen, Gamepad2, Play, User, Users } from 'lucide-react';
+import {
+  BookOpen,
+  DoorOpen,
+  Gamepad2,
+  Play,
+  ShieldCheck,
+  User,
+  Users,
+} from 'lucide-react';
 import { Ic } from '../ui/Ic';
 import { RoleBadge, type Role } from '../ui/Badge';
 import { P } from '../routes';
@@ -20,6 +28,7 @@ export type TeacherNavId =
   | 'games'
   | 'examRooms'
   | 'members'
+  | 'platform'
   | 'account';
 
 export type TeacherNav = TeacherNavId;
@@ -70,7 +79,13 @@ export function TeacherShell({
               ]
             : []),
         ];
-  const tail: typeof items = [{ id: 'account', icon: User, to: P.account }];
+  // Quản trị nền tảng (RB-98): chỉ hiện với tài khoản có cờ, ở mọi giao diện.
+  const tail: typeof items = [
+    ...(me?.isPlatformAdmin
+      ? [{ id: 'platform' as const, icon: ShieldCheck, to: P.platform }]
+      : []),
+    { id: 'account', icon: User, to: P.account },
+  ];
   const link = (it: (typeof items)[number]) => (
     <Link
       key={it.id}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@/lib/router';
-import { ChevronDown, LogOut, User } from 'lucide-react';
+import { ChevronDown, LogOut, ShieldCheck, User } from 'lucide-react';
 import { Ic } from '../ui/Ic';
 import { activeOrg, initials, useMe, useSession } from '../lib/session';
 import { P, homeFor } from '../routes';
@@ -65,6 +65,8 @@ export function AccountMenu() {
           }}
         >
           {item(t('menu.account'), User, () => nav(P.account))}
+          {me.isPlatformAdmin &&
+            item(t('menu.platform'), ShieldCheck, () => nav(P.platform))}
           {me.modes
             .filter((m) => m !== mode)
             .map((m) =>

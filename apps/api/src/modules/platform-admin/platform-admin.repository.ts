@@ -1,0 +1,87 @@
+import type {
+  Question,
+  Quiz,
+  QuizModeration,
+  QuizReport,
+} from '../../generated/prisma/client';
+
+/** Một lần kiểm duyệt đang chờ, kèm quiz và tên chủ quiz (hàng chờ duyệt, RB-98). */
+export type PendingModerationRow = QuizModeration & {
+  quiz: Quiz & { owner: { name: string }; _count: { questions: number } };
+};
+
+/** Một quiz có báo cáo chưa xử lý (hàng báo cáo, RB-67, RB-98). */
+export interface ReportQueueRow {
+  quiz: Quiz & { owner: { name: string } };
+  reports: Pick<QuizReport, 'reason' | 'createdAt'>[];
+}
+
+/** Quiz đầy đủ cho quản trị nền tảng xem: câu hỏi, lịch sử kiểm duyệt (kèm tên người quyết), báo cáo. */
+export type PlatformQuizRecord = Quiz & {
+  owner: { id: string; name: string };
+  questions: Question[];
+  moderations: (QuizModeration & { decidedByName: string | null })[];
+  reports: Pick<QuizReport, 'reason' | 'note' | 'createdAt' | 'resolvedAt'>[];
+};
+
+export type ModerationWithQuiz = QuizModeration & { quiz: Quiz };
+
+/** Thông báo trong ứng dụng gửi chủ quiz khi quản trị nền tảng quyết định (RB-98). */
+export interface OwnerNotice {
+  accountId: string;
+  title: string;
+  text: string;
+}
+
+export const PLATFORM_ADMIN_REPOSITORY = Symbol('PLATFORM_ADMIN_REPOSITORY');
+
+/**
+ * Truy cập dữ liệu cho quản trị nền tảng. Mỗi hàm ghi chạy trong một giao dịch và kèm thông báo cho chủ quiz;
+ * service quyết định quy tắc (trạng thái hợp lệ), repository chỉ ghi.
+ */
+export interface PlatformAdminRepository {
+  /** Lần kiểm PENDING, cũ nhất trước. */
+  listPendingModerations(
+    skip: number,
+    take: number,
+  ): Promise<{ items: PendingModerationRow[]; total: number }>;
+
+  /** Quiz có báo cáo chưa xử lý, nhiều báo cáo trước rồi mới nhất trước. */
+  listReportQueue(
+    skip: number,
+    take: number,
+  ): Promise<{ items: ReportQueueRow[]; total: number }>;
+
+  findQuiz(quizId: string): Promise<PlatformQuizRecord | null>;
+
+  findModeration(id: string): Promise<ModerationWithQuiz | null>;
+
+  /** Duyệt: lần kiểm APPROVED; `publish` thì quiz sang PUBLIC. */
+  approve(input: {
+    moderationId: string;
+    quizId: string;
+    publish: boolean;
+    adminId: string;
+    at: Date;
+    notice: OwnerNotice;
+  }): Promise<void>;
+
+  /** Từ chối: lần kiểm REJECTED kèm lý do, quiz về PRIVATE. */
+  reject(input: {
+    moderationId: string;
+    quizId: string;
+    reason: string;
+    adminId: string;
+    at: Date;
+    notice: OwnerNotice;
+  }): Promise<void>;
+
+  /** Ẩn: publicHiddenAt, PRIVATE, báo cáo chưa xử lý thành đã xử lý, lần kiểm PENDING thành WITHDRAWN. */
+  hide(input: { quizId: string; at: Date; notice: OwnerNotice }): Promise<void>;
+
+  /** Bỏ ẩn: publicHiddenAt null; quiz vẫn PRIVATE, chủ quiz bật lại thì kiểm duyệt lại. */
+  unhide(input: { quizId: string; notice: OwnerNotice }): Promise<void>;
+
+  /** Bỏ qua báo cáo: báo cáo chưa xử lý thành đã xử lý; trả số báo cáo đã xử lý. */
+  dismissReports(quizId: string, at: Date): Promise<number>;
+}

@@ -97,7 +97,19 @@ NFR-07 yêu cầu ghi được chủ thể, hoạt động và thời điểm c�
 
 **Đã chốt (BRD v0.8 RB-69, SCRUM-171):** mỗi thao tác trong bảng dưới phát `EVENTS.auditAction` (`apps/api/src/common/events.ts`) sau khi ghi thành công; `infrastructure/audit/audit.listener.ts` ghi một dòng vào bảng `audit_logs` gồm `actor_id`, `action` (danh sách `AUDIT_ACTIONS` ở `@aquora/contracts`), `target_id`, `org_id`, `at`. Không ghi email, tên, đáp án hay token. Bảng bật RLS, không có endpoint: chỉ người trực đọc trên Supabase (SQL Editor). Giữ 12 tháng ([Cần chốt]). Phần ghi do F38 (SCRUM-176) làm.
 
-Ẩn quiz công khai vi phạm (RB-68): đội vận hành đặt `quizzes.public_hidden_at` và ghi `quiz.public_hide` (bỏ ẩn: đặt null, ghi `quiz.public_unhide`); cách chạy viết ở đây khi F38 xong.
+Ẩn quiz công khai vi phạm (RB-68): quản trị nền tảng làm ở mục Quản trị nền tảng trên web (F52), API ghi `quiz.public_hide` và `quiz.public_unhide`.
+
+### 7.1 Quản trị nền tảng (F52, RB-98)
+
+Quản trị nền tảng duyệt quiz AI nghi ngờ, xử lý báo cáo vi phạm, ẩn và bỏ ẩn quiz công khai; khác quản trị tổ chức (chỉ quản lý thành viên trong tổ chức). Không có màn cấp quyền: người trực đặt cờ trên Supabase (SQL Editor) cho tài khoản đã đăng ký, chỉ dùng email của đội vận hành:
+
+```sql
+UPDATE accounts SET is_platform_admin = true WHERE email = 'ops@hcmus.edu.vn';
+-- Thu hồi:
+UPDATE accounts SET is_platform_admin = false WHERE email = 'ops@hcmus.edu.vn';
+```
+
+Người đó đăng nhập lại (hoặc tải lại trang) để thấy mục Quản trị nền tảng ở thanh bên và menu tài khoản. Nên có ít nhất hai người để hàng chờ không bị dồn; quiz chờ duyệt lâu không tự công khai.
 
 | Nhóm     | Thao tác cần ghi                                                                            |
 | -------- | ------------------------------------------------------------------------------------------- |

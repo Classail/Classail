@@ -16,4 +16,6 @@ export interface AuthUser {
   name: string;
   activeOrgId: Id | null;
   memberships: AuthMembership[];
+  /** Quản trị nền tảng (RB-98); guard đọc từ accounts.is_platform_admin. Không có nghĩa là false. */
+  isPlatformAdmin?: boolean;
 }

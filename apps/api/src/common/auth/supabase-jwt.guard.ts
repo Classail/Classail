@@ -148,6 +148,7 @@ export class SupabaseJwtGuard implements CanActivate {
         email: true,
         name: true,
         activeOrgId: true,
+        isPlatformAdmin: true,
         memberships: {
           where: { status: 'JOINED' },
           select: { orgId: true, role: true },
