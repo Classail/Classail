@@ -7,6 +7,7 @@ import { Download, GraduationCap } from 'lucide-react';
 import { api, downloadFile, errorMessage } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import {
+  Badge,
   Button,
   Card,
   EmptyState,
@@ -113,7 +114,15 @@ export function ClassGradebook({ classId }: { classId: string }) {
                 <tr key={r.accountId}>
                   <td>{r.studentId ?? '—'}</td>
                   <th scope="row">{r.name}</th>
-                  <td>{r.activated ? 'Đã kích hoạt' : 'Chưa kích hoạt'}</td>
+                  <td>
+                    {r.left ? (
+                      <Badge tone="neutral">Đã rời lớp</Badge>
+                    ) : r.activated ? (
+                      'Đã kích hoạt'
+                    ) : (
+                      'Chưa kích hoạt'
+                    )}
+                  </td>
                   {r.cells.map((c, i) => (
                     <td key={gb.columns[i].activityId}>
                       {c ? (

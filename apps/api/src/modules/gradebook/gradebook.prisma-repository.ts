@@ -28,7 +28,7 @@ export class GradebookPrismaRepository implements GradebookRepository {
     const classroom = await this.findClass(classId);
     if (!classroom) return [];
     const members = await this.prisma.db.classMember.findMany({
-      where: { classId, removedAt: null },
+      where: { classId },
       include: {
         account: {
           select: {
@@ -43,11 +43,12 @@ export class GradebookPrismaRepository implements GradebookRepository {
       orderBy: { accountId: 'asc' },
     });
     return members
-      .map(({ accountId, account }) => ({
+      .map(({ accountId, account, removedAt }) => ({
         accountId,
         name: account.name,
         studentId: account.memberships[0]?.studentId ?? null,
         activated: account.memberships[0]?.status === 'JOINED',
+        left: removedAt !== null,
       }))
       .sort((a, b) => {
         if (a.studentId === null && b.studentId !== null) return 1;

@@ -58,7 +58,10 @@ export function toGradebookColumn(
   };
 }
 
-/** Cột xếp theo mốc công bố; dòng theo thứ tự danh sách lớp. */
+/**
+ * Cột xếp theo mốc công bố; dòng theo thứ tự danh sách lớp. Người đã rời lớp chỉ có dòng khi có ít nhất một điểm,
+ * gắn `left` và xếp sau người đang học (RB-60, G9).
+ */
 export function toClassGradebook(
   classroom: { id: string; name: string },
   students: readonly GradebookStudent[],
@@ -74,26 +77,38 @@ export function toClassGradebook(
     classId: classroom.id,
     className: classroom.name,
     columns: sorted.map(toGradebookColumn),
-    rows: students.map((s) => {
-      const cells = sorted.map((a, k) => {
-        const result = lookup[k].get(s.accountId);
-        return result === undefined
-          ? null
-          : toGradebookCell(
-              result.correctCount,
-              a.questionCount,
-              a.gradedQuestionCount ?? a.questionCount,
-              result,
-            );
-      });
-      return {
-        accountId: s.accountId,
-        studentId: s.studentId,
-        name: s.name,
-        activated: s.activated,
-        cells,
-        average10: average10(cells),
-      };
-    }),
+    rows: [
+      ...students.filter((s) => !s.left),
+      ...students.filter((s) => s.left),
+    ]
+      .map((s) => {
+        const cells = sorted.map((a, k) => {
+          const result = lookup[k].get(s.accountId);
+          return result === undefined ? null : toActivityCell(a, result);
+        });
+        return {
+          accountId: s.accountId,
+          studentId: s.studentId,
+          name: s.name,
+          activated: s.activated,
+          left: s.left,
+          cells,
+          average10: average10(cells),
+        };
+      })
+      .filter((row) => !row.left || row.cells.some((c) => c !== null)),
   };
+}
+
+/** Ô của một kết quả ở một hoạt động: chấm theo số câu có chấm, bài tự luận dùng điểm đã duyệt. */
+export function toActivityCell(
+  activity: GradebookActivity,
+  result: GradebookActivity['results'][number],
+): GradebookCell {
+  return toGradebookCell(
+    result.correctCount,
+    activity.questionCount,
+    activity.gradedQuestionCount ?? activity.questionCount,
+    result,
+  );
 }

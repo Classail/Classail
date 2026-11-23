@@ -40,6 +40,11 @@ export interface GradebookRow {
   name: string;
   /** false: sinh viên do giảng viên nhập chưa kích hoạt. */
   activated: boolean;
+  /**
+   * true: đã rời lớp (bị loại khỏi danh sách) nhưng có ít nhất một điểm; hiện nhãn "Đã rời lớp", xếp cuối (RB-60, G9).
+   * Người rời lớp không có điểm nào không có dòng.
+   */
+  left: boolean;
   /** cells[k] ứng với columns[k]. */
   cells: (GradebookCell | null)[];
   /** Trung bình thang 10 của các ô có điểm; null khi chưa có ô nào. */

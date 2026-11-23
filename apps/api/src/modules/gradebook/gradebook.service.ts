@@ -6,8 +6,8 @@ import { AppError } from '../../common/errors/app-error';
 import { Workbook } from 'exceljs';
 import {
   average10,
+  toActivityCell,
   toClassGradebook,
-  toGradebookCell,
   toGradebookColumn,
 } from './gradebook.mapper';
 import {
@@ -76,7 +76,11 @@ export class GradebookService {
         i + 1,
         row.studentId ?? '',
         row.name,
-        row.activated ? 'Đã kích hoạt' : 'Chưa kích hoạt',
+        row.left
+          ? 'Đã rời lớp'
+          : row.activated
+            ? 'Đã kích hoạt'
+            : 'Chưa kích hoạt',
         ...row.cells.map((c) => c?.grade10 ?? null),
         row.average10,
       ]);
@@ -103,9 +107,7 @@ export class GradebookService {
           ].sort((a, b) => a.publishedAt.getTime() - b.publishedAt.getTime());
           const cells = activities.map((a) => {
             const own = a.results.find((r) => r.accountId === user.id);
-            return own
-              ? toGradebookCell(own.correctCount, a.questionCount)
-              : null;
+            return own ? toActivityCell(a, own) : null;
           });
           return {
             ...classroom,

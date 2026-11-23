@@ -340,11 +340,11 @@ Mỗi `questions[]` có `type`; câu khảo sát có `answerDistribution`, còn 
 
 Bảng điểm lớp tính từ hoạt động đã công bố, không lưu riêng (BRD v0.7 BR-TEA-13, BR-LRN-09, RB-60): bài về nhà đã đóng, live lớp đã kết thúc (chỉ người đã gắn sinh viên), kiểm tra giấy đã công bố, bài tự luận đã công bố (`ESSAY_EXAM`: bài làm đã duyệt, `score` là tổng điểm đã duyệt, `grade10` của bài làm; RB-82). Ô sinh viên không tham gia là `null`, không tính 0; `average10` là trung bình thang 10 của các ô có điểm. Chủ lớp phải còn vai trò Giảng viên trong tổ chức của lớp (chưa kiểm, SCRUM-185).
 
-| Phương thức | Đường dẫn                           | Quyền   | Việc                                           | Quy tắc          |
-| ----------- | ----------------------------------- | ------- | ---------------------------------------------- | ---------------- |
-| GET         | `/classes/{classId}/gradebook`      | Chủ lớp | Bảng điểm: cột là hoạt động, dòng là sinh viên | BR-TEA-13; RB-60 |
-| GET         | `/classes/{classId}/gradebook.xlsx` | Chủ lớp | Xuất Excel, MSSV dạng chữ                      | BR-TEA-13        |
-| GET         | `/me/grades`                        | NH-TC   | Điểm đã công bố của tôi ở mọi lớp              | BR-LRN-09; RB-60 |
+| Phương thức | Đường dẫn                           | Quyền   | Việc                                                                                                         | Quy tắc          |
+| ----------- | ----------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------ | ---------------- |
+| GET         | `/classes/{classId}/gradebook`      | Chủ lớp | Bảng điểm: cột là hoạt động, dòng là sinh viên; người đã rời lớp có điểm giữ dòng với `left: true`, xếp cuối | BR-TEA-13; RB-60 |
+| GET         | `/classes/{classId}/gradebook.xlsx` | Chủ lớp | Xuất Excel, MSSV dạng chữ                                                                                    | BR-TEA-13        |
+| GET         | `/me/grades`                        | NH-TC   | Điểm đã công bố của tôi ở mọi lớp                                                                            | BR-LRN-09; RB-60 |
 
 ### Paper exams (E12, F21 đến F23)
 
