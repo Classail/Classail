@@ -1,8 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, type QuizVisibility } from '../../generated/prisma/client';
+import {
+  Prisma,
+  type QuizModeration,
+  type QuizVisibility,
+} from '../../generated/prisma/client';
 import { AppError } from '../../common/errors/app-error';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
+  ModerationAiCall,
+  NewQuizModeration,
   QuizContent,
   QuizListFilter,
   QuizListItem,
@@ -172,7 +178,7 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     const updated = await this.prisma.db.quiz.updateMany({
       where: {
         id,
-        ...(visibility === 'PUBLIC'
+        ...(visibility !== 'PRIVATE'
           ? { status: 'PUBLISHED', revisionOfId: null }
           : {}),
       },
@@ -183,6 +189,36 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
         'QUIZ_NOT_PUBLISHED',
         'Quiz không còn tồn tại hoặc chưa xuất bản.',
       );
+  }
+
+  latestModeration(quizId: string): Promise<QuizModeration | null> {
+    return this.prisma.db.quizModeration.findFirst({
+      where: { quizId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  recordModeration(data: NewQuizModeration): Promise<QuizModeration> {
+    return this.prisma.db.$transaction(async (tx) => {
+      await tx.quizModeration.updateMany({
+        where: { quizId: data.quizId, status: 'PENDING' },
+        data: { status: 'WITHDRAWN' },
+      });
+      return tx.quizModeration.create({ data });
+    });
+  }
+
+  async withdrawPendingModerations(quizId: string): Promise<void> {
+    await this.prisma.db.quizModeration.updateMany({
+      where: { quizId, status: 'PENDING' },
+      data: { status: 'WITHDRAWN' },
+    });
+  }
+
+  async logModerationCall(call: ModerationAiCall): Promise<void> {
+    await this.prisma.db.aiCall.create({
+      data: { ...call, examId: null, questionIndex: -1 },
+    });
   }
 
   async publish(

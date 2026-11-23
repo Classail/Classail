@@ -57,9 +57,34 @@ enum QuizStatus {
 }
 
 /// PUBLIC: hiện ở trang chủ để tự chơi và nhân bản (RB-45).
+/// PENDING_REVIEW: chủ quiz bật Công khai nhưng AI nghi ngờ hoặc lỗi, chờ quản trị nền tảng duyệt (RB-99).
 enum QuizVisibility {
   PRIVATE
   PUBLIC
+  PENDING_REVIEW
+}
+
+/// Lần kiểm duyệt được gọi khi nào (RB-99).
+enum QuizModerationTrigger {
+  MAKE_PUBLIC
+  REVISION
+}
+
+/// Kết luận của AI; ERROR khi AI lỗi, hết hạn mức hay chưa cấu hình (quiz chờ người duyệt).
+enum QuizModerationVerdict {
+  SAFE
+  SUSPICIOUS
+  ERROR
+}
+
+/// AUTO_APPROVED: AI kết luận an toàn. PENDING: chờ quản trị nền tảng. WITHDRAWN: chủ quiz tắt Công khai hoặc
+/// nội dung đã đổi trước khi được duyệt.
+enum QuizModerationStatus {
+  AUTO_APPROVED
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
 }
 
 /// MỞ → ĐÓNG, giáo viên đóng thủ công (RB-12).
@@ -351,15 +376,16 @@ model Quiz {
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  owner        Account       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner        Account          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   questions    Question[]
-  revisionOf   Quiz?         @relation("QuizRevision", fields: [revisionOfId], references: [id], onDelete: Cascade)
-  revision     Quiz?         @relation("QuizRevision")
+  revisionOf   Quiz?            @relation("QuizRevision", fields: [revisionOfId], references: [id], onDelete: Cascade)
+  revision     Quiz?            @relation("QuizRevision")
   assignments  Assignment[]
   liveSessions LiveSession[]
   paperExams   PaperExam[]
   subjects     SubjectQuiz[]
   reports      QuizReport[]
+  moderations  QuizModeration[]
 
   @@index([ownerId])
   @@index([visibility, status])
@@ -763,6 +789,34 @@ model QuizReport {
 
 /// Nhật ký thao tác quan trọng (NFR-07, RB-69, DR-19). Không khoá ngoại để dòng còn lại khi tài khoản, lớp hay quiz bị
 /// xoá. Không ghi email, tên, đáp án hay token. action lấy từ AUDIT_ACTIONS ở @aquora/contracts.
+/// Kiểm duyệt quiz công khai (DR-28, RB-99): kết quả AI và quyết định của quản trị nền tảng, cùng vòng đời quiz.
+model QuizModeration {
+  id             String                @id @default(uuid()) @db.Uuid
+  quizId         String                @map("quiz_id") @db.Uuid
+  /// quizzes.version lúc kiểm: nội dung đổi sau đó thì lần kiểm này không còn áp dụng.
+  quizVersion    Int                   @map("quiz_version")
+  trigger        QuizModerationTrigger
+  verdict        QuizModerationVerdict
+  /// Nhóm nội dung AI nghi ngờ (QUIZ_MODERATION_CATEGORIES ở contracts); rỗng khi an toàn hay lỗi.
+  categories     String[]
+  /// Lý do ngắn của AI, hoặc mô tả lỗi khi verdict = ERROR.
+  aiReason       String                @default("") @map("ai_reason")
+  aiModel        String?               @map("ai_model")
+  checkedAt      DateTime              @map("checked_at") @db.Timestamptz(3)
+  status         QuizModerationStatus
+  decidedById    String?               @map("decided_by_id") @db.Uuid
+  decidedAt      DateTime?             @map("decided_at") @db.Timestamptz(3)
+  /// Lý do từ chối gửi chủ quiz (RB-98).
+  decisionReason String?               @map("decision_reason")
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId, createdAt])
+  @@index([status, createdAt])
+  @@map("quiz_moderations")
+}
+
 model AuditLog {
   id       String   @id @default(uuid()) @db.Uuid
   /// null khi thao tác do hệ thống hoặc đội vận hành chạy script.

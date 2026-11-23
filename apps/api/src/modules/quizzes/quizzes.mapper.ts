@@ -5,8 +5,14 @@ import {
   parseNumericAnswer,
   type QuestionType,
 } from '@aquora/contracts';
-import type { QuizDetail, QuizSummary } from '@aquora/contracts';
+import type {
+  QuizDetail,
+  QuizModerationOwnerView,
+  QuizSummary,
+} from '@aquora/contracts';
 import { toQuestionInput } from '../../common/questions';
+import type { QuizModeration } from '../../generated/prisma/client';
+import type { QuizModerationInput } from './quiz-moderator';
 import type { QuizListItem, QuizWithQuestions } from './quizzes.repository';
 
 // Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
@@ -26,7 +32,10 @@ export function toQuizSummary(item: QuizListItem): QuizSummary {
 }
 
 /** Mẫu đã làm. Chỉ dùng cho chủ sở hữu vì có đáp án đúng (RB-16). */
-export function toQuizDetail(quiz: QuizWithQuestions): QuizDetail {
+export function toQuizDetail(
+  quiz: QuizWithQuestions,
+  moderation: QuizModeration | null = null,
+): QuizDetail {
   return {
     id: quiz.id,
     title: quiz.title,
@@ -42,6 +51,51 @@ export function toQuizDetail(quiz: QuizWithQuestions): QuizDetail {
     })),
     publishedAt: quiz.publishedAt?.toISOString() ?? null,
     updatedAt: quiz.updatedAt.toISOString(),
+    moderation: moderation ? toModerationOwnerView(moderation) : null,
+  };
+}
+
+/** Chủ quiz thấy trạng thái và lý do từ chối, không thấy lý do của AI (RB-99). */
+export function toModerationOwnerView(
+  m: QuizModeration,
+): QuizModerationOwnerView {
+  return {
+    status: m.status,
+    trigger: m.trigger,
+    checkedAt: m.checkedAt.toISOString(),
+    rejectedReason: m.status === 'REJECTED' ? (m.decisionReason ?? '') : null,
+    decidedAt: m.decidedAt?.toISOString() ?? null,
+  };
+}
+
+/** Mọi chuỗi chữ trong một câu hỏi (nội dung, lựa chọn, cặp ghép, đáp án mẫu…), bỏ khoá kỹ thuật như `type`. */
+function textsOf(value: unknown, out: string[] = []): string[] {
+  if (typeof value === 'string') {
+    if (value.trim()) out.push(value);
+  } else if (Array.isArray(value)) {
+    for (const v of value) textsOf(v, out);
+  } else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value))
+      if (k !== 'type' && k !== 'id') textsOf(v, out);
+  }
+  return out;
+}
+
+/** Nội dung gửi AI kiểm duyệt: tên, mô tả, chữ của từng câu; không có thông tin chủ quiz (RB-80, RB-99). */
+export function toModerationInput(
+  quiz: QuizWithQuestions,
+): QuizModerationInput {
+  return {
+    title: quiz.title,
+    description: quiz.description,
+    questions: quiz.questions.map((q) => {
+      const input = toQuestionInput(q) as unknown as Record<string, unknown>;
+      const { text, ...rest } = input;
+      return {
+        text: typeof text === 'string' ? text : '',
+        options: textsOf(rest),
+      };
+    }),
   };
 }
 

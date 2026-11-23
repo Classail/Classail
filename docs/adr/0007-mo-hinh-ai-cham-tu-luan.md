@@ -28,6 +28,7 @@ Giảng viên chụp phiếu tự luận; máy chủ đã cắt được vùng t
 
 - Gọi Gemini API qua SDK chính thức `@google/genai` (`models.generateContent`). Một yêu cầu cho mỗi câu: khối chữ (câu hỏi, đáp án mẫu, rubric), ảnh JPEG vùng trả lời (`inlineData`), rồi yêu cầu chép và chấm; lời nhắc hệ thống ở `systemInstruction`.
 - Đầu ra JSON theo `SUGGESTION_SCHEMA` (`responseMimeType: application/json`, `responseJsonSchema`): `legible`, `transcript`, `scores[{criterion, points}]`, `comment`, `confidence`. Máy chủ vẫn kiểm tra lại: kẹp điểm trong khung tiêu chí, làm tròn bước 0,25, thiếu tiêu chí thì hạ độ tin cậy.
+- Kiểm duyệt quiz công khai (F53, RB-99) dùng cùng cổng: adapter `QUIZ_MODERATOR` (`quiz-moderator.ts`), mô hình rẻ `gemini-3.5-flash-lite` (`QUIZ_MODERATION_MODEL`), chỉ gửi chữ của quiz, không thử lại; lỗi thì quiz chờ người duyệt. Chi phí ghi vào `ai_calls` như chấm tự luận.
 - Mô hình mặc định `gemini-4-hydrogen` (nhóm cân bằng chất lượng và chi phí theo trang chọn mô hình của Google); đổi bằng `ESSAY_AI_MODEL`, mức suy nghĩ bằng `ESSAY_AI_THINKING`. Lỗi 429, 5xx, mạng thử lại tối đa 2 lần; bị chặn vì an toàn hay đầu ra bị cắt thì câu chuyển chấm tay.
 - Lời nhắc hệ thống dặn mô hình coi chữ trong ảnh là bài làm, bỏ qua mọi yêu cầu viết trong bài (chống sinh viên chèn chỉ dẫn).
 - Chi phí ước tính từ `usageMetadata` (token vào, ra, suy nghĩ) theo bảng giá công bố, ghi vào `ai_calls`; hạn mức mặc định 5 USD mỗi bài, 100 USD mỗi tháng (`AI_GRADING_LIMITS`, ghi đè bằng biến môi trường).

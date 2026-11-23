@@ -18,14 +18,21 @@ import type {
   UpdateQuizVisibilityDto,
 } from './quizzes.dto';
 import {
+  toModerationInput,
   toQuizDetail,
   toQuizSummary,
   validateQuestionInput,
 } from './quizzes.mapper';
+import {
+  QUIZ_MODERATOR,
+  QuizModeratorError,
+  type QuizModerator,
+} from './quiz-moderator';
 import { QuizzesPolicy } from './quizzes.policy';
 import {
   QUIZZES_REPOSITORY,
   type QuizWithQuestions,
+  type NewQuizModeration,
   type QuizzesRepository,
 } from './quizzes.repository';
 
@@ -41,6 +48,7 @@ export class QuizzesService {
     @Inject(QUIZZES_REPOSITORY) private readonly repo: QuizzesRepository,
     private readonly policy: QuizzesPolicy,
     private readonly clock: ClockService,
+    @Inject(QUIZ_MODERATOR) private readonly moderator: QuizModerator,
   ) {}
 
   /** GET /quizzes — thư viện của tôi (T-01, BR-TEA-02). Mẫu đã làm. */
@@ -63,7 +71,8 @@ export class QuizzesService {
   /** GET /quizzes/{id} — nội dung đầy đủ cho chủ sở hữu (T-02). Mẫu đã làm. */
   async get(user: AuthUser, quizId: string): Promise<QuizDetail> {
     const quiz = await this.findOwned(user, quizId);
-    return toQuizDetail(quiz);
+    const moderation = await this.repo.latestModeration(quizId);
+    return toQuizDetail(quiz, moderation);
   }
 
   /**
@@ -118,9 +127,13 @@ export class QuizzesService {
   }
 
   /**
-   * PATCH /quizzes/{id} — bật hoặc tắt công khai (T-03, RB-45).
-   * Quy tắc: chủ sở hữu; chỉ quiz PUBLISHED mới công khai được (QUIZ_NOT_PUBLISHED); tắt thì biến
-   * khỏi trang chủ ngay.
+   * PATCH /quizzes/{id} — bật hoặc tắt công khai (T-03, RB-45, RB-99).
+   * Quy tắc:
+   * - Chủ sở hữu; chỉ quiz gốc PUBLISHED mới công khai được (QUIZ_NOT_PUBLISHED); quiz bị quản trị nền tảng ẩn
+   *   (publicHiddenAt) thì QUIZ_PUBLIC_BLOCKED (RB-68).
+   * - Bật từ PRIVATE: AI kiểm duyệt; an toàn thì PUBLIC, nghi ngờ hoặc AI lỗi thì PENDING_REVIEW (chưa hiện ở trang
+   *   chủ). Đang PUBLIC hay PENDING_REVIEW mà bật lại thì giữ nguyên, không gọi AI.
+   * - Tắt: về PRIVATE ngay; đang chờ duyệt thì lần kiểm PENDING chuyển WITHDRAWN.
    */
   async updateVisibility(
     user: AuthUser,
@@ -129,12 +142,20 @@ export class QuizzesService {
   ): Promise<QuizDetail> {
     this.policy.assertCanAuthor(user);
     const quiz = await this.findOwned(user, quizId);
-    if (dto.visibility === 'PUBLIC' && quiz.status !== 'PUBLISHED')
-      throw new AppError(
-        'QUIZ_NOT_PUBLISHED',
-        'Chỉ quiz đã xuất bản mới được công khai.',
-      );
-    await this.repo.setVisibility(quizId, dto.visibility);
+    if (dto.visibility === 'PUBLIC') {
+      if (quiz.status !== 'PUBLISHED' || quiz.revisionOfId !== null)
+        throw new AppError(
+          'QUIZ_NOT_PUBLISHED',
+          'Chỉ quiz đã xuất bản mới được công khai.',
+        );
+      this.assertNotHidden(quiz);
+      if (quiz.visibility === 'PRIVATE')
+        await this.moderateAndShow(quiz, 'MAKE_PUBLIC');
+    } else {
+      if (quiz.visibility === 'PENDING_REVIEW')
+        await this.repo.withdrawPendingModerations(quizId);
+      await this.repo.setVisibility(quizId, 'PRIVATE');
+    }
     return this.get(user, quizId);
   }
 
@@ -182,7 +203,13 @@ export class QuizzesService {
         'Bản sửa phải được xuất bản qua quiz gốc.',
       );
     this.assertValidContent(quiz);
-    await this.repo.publish(quizId, dto.visibility, this.clock.now());
+    if (dto.visibility === 'PUBLIC') this.assertNotHidden(quiz);
+    // Xuất bản ở chế độ riêng tư trước; muốn công khai thì qua kiểm duyệt như bật Công khai (RB-99).
+    await this.repo.publish(quizId, 'PRIVATE', this.clock.now());
+    if (dto.visibility === 'PUBLIC') {
+      const published = await this.findOwned(user, quizId);
+      await this.moderateAndShow(published, 'MAKE_PUBLIC');
+    }
     return this.get(user, quizId);
   }
 
@@ -276,7 +303,111 @@ export class QuizzesService {
       );
     this.assertValidContent(revision);
     await this.repo.applyRevision(revision.id, quizId, this.clock.now());
-    return this.get(user, quizId);
+    const updated = await this.findOwned(user, quizId);
+    if (updated.visibility === 'PUBLIC') {
+      // Quiz đang công khai: kiểm nội dung mới nhưng AI không tự ẩn (RB-99); nghi ngờ thì vào hàng chờ của quản
+      // trị nền tảng, quiz vẫn hiện cho tới khi có quyết định.
+      const result = await this.runModeration(updated);
+      await this.repo.recordModeration(
+        this.moderationRecord(updated, 'REVISION', result),
+      );
+    } else if (updated.visibility === 'PENDING_REVIEW') {
+      // Đang chờ duyệt mà nội dung đổi: kiểm lại nội dung mới, lần chờ cũ chuyển WITHDRAWN.
+      await this.moderateAndShow(updated, 'MAKE_PUBLIC');
+      return this.get(user, quizId);
+    }
+    return toQuizDetail(updated, await this.repo.latestModeration(quizId));
+  }
+
+  private assertNotHidden(quiz: QuizWithQuestions): void {
+    if (quiz.publicHiddenAt !== null)
+      throw new AppError(
+        'QUIZ_PUBLIC_BLOCKED',
+        'Quiz đã bị quản trị nền tảng ẩn khỏi trang công khai, không bật Công khai lại được.',
+      );
+  }
+
+  /** Gọi AI kiểm duyệt; lỗi, hết hạn mức hay chưa cấu hình thành verdict ERROR (quiz chờ người duyệt). */
+  private async runModeration(quiz: QuizWithQuestions): Promise<{
+    verdict: NewQuizModeration['verdict'];
+    categories: string[];
+    reason: string;
+    model: string | null;
+  }> {
+    try {
+      const result = await this.moderator.check(toModerationInput(quiz));
+      await this.repo
+        .logModerationCall({
+          model: result.model,
+          units: result.units,
+          costUsd: result.costUsd,
+          ok: true,
+          errorCode: null,
+        })
+        .catch(() => undefined);
+      return {
+        verdict: result.verdict,
+        categories: result.categories,
+        reason: result.reason,
+        model: result.model,
+      };
+    } catch (error) {
+      const code =
+        error instanceof QuizModeratorError ? error.code : 'API_ERROR';
+      const model = error instanceof QuizModeratorError ? error.model : null;
+      if (model)
+        await this.repo
+          .logModerationCall({
+            model,
+            units: 0,
+            costUsd: 0,
+            ok: false,
+            errorCode: code,
+          })
+          .catch(() => undefined);
+      return {
+        verdict: 'ERROR',
+        categories: [],
+        reason:
+          code === 'NOT_CONFIGURED'
+            ? 'Chưa cấu hình AI kiểm duyệt.'
+            : `AI kiểm duyệt lỗi (${code}).`,
+        model,
+      };
+    }
+  }
+
+  private moderationRecord(
+    quiz: QuizWithQuestions,
+    trigger: NewQuizModeration['trigger'],
+    result: Awaited<ReturnType<QuizzesService['runModeration']>>,
+  ): NewQuizModeration {
+    return {
+      quizId: quiz.id,
+      quizVersion: quiz.version,
+      trigger,
+      verdict: result.verdict,
+      categories: result.categories,
+      aiReason: result.reason,
+      aiModel: result.model,
+      checkedAt: this.clock.now(),
+      status: result.verdict === 'SAFE' ? 'AUTO_APPROVED' : 'PENDING',
+    };
+  }
+
+  /** Kiểm duyệt rồi đặt PUBLIC (an toàn) hoặc PENDING_REVIEW (nghi ngờ, lỗi) và ghi lần kiểm (RB-99, DR-28). */
+  private async moderateAndShow(
+    quiz: QuizWithQuestions,
+    trigger: NewQuizModeration['trigger'],
+  ): Promise<void> {
+    const result = await this.runModeration(quiz);
+    await this.repo.setVisibility(
+      quiz.id,
+      result.verdict === 'SAFE' ? 'PUBLIC' : 'PENDING_REVIEW',
+    );
+    await this.repo.recordModeration(
+      this.moderationRecord(quiz, trigger, result),
+    );
   }
 
   private assertValidContent(quiz: QuizWithQuestions): void {
