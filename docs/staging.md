@@ -107,5 +107,5 @@ Quay API về commit cũ không đụng database: commit cũ không có migratio
 ## 4. Giới hạn hiện tại
 
 - `NEXT_PUBLIC_API_URL` trên Vercel phải có tiền tố `/api/v1` (ví dụ `https://aquora-api-staging.onrender.com/api/v1`), giống `apps/web/.env.example`.
-- API gửi mail bằng `ConsoleMailService` (in ra log Render): liên kết lời mời, kích hoạt đọc trong log.
+- Email kích hoạt do Supabase Auth gửi (mẫu "Invite user"); cấu hình SMTP riêng, mẫu tiếng Việt và Redirect URLs trên trang Supabase theo `docs/operations/email.md`.
 - Render gói free tự ngủ; đo tải và buổi thử phải dùng gói không ngủ.

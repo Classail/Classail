@@ -179,13 +179,13 @@ Dạng câu hỏi (BRD v0.7 RB-02a đến RB-02h): mỗi câu có `type` (`SINGL
 
 ### Public quizzes (BR-GST-06)
 
-| Phương thức | Đường dẫn                                   | Quyền     | Việc                                                                                                           | Màn, quy tắc |
-| ----------- | ------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------- | ------------ |
-| GET         | `/public-quizzes`                           | Mở        | Danh sách quiz công khai (`q`, `sort=-plays`)                                                                  | C-01, P-01   |
-| GET         | `/public-quizzes/{quizId}`                  | Mở        | Thông tin và câu hỏi, **không có đáp án**                                                                      | P-02         |
-| POST        | `/public-quizzes/{quizId}/practice-answers` | Mở        | Gửi một câu, máy chủ trả đúng hay sai và đáp án đúng của câu đó                                                | P-02; RB-45  |
-| POST        | `/public-quizzes/{quizId}/plays`            | Mở        | Ghi một lượt chơi xong (tăng `plays`)                                                                          | P-02; RB-45  |
-| POST        | `/public-quizzes/{quizId}/reports`          | Đăng nhập | Báo cáo vi phạm (`ReportQuizRequest`), trả `QuizReportReceipt`; gửi email tới hộp thư hỗ trợ (`SUPPORT_EMAIL`) | P-02; RB-67  |
+| Phương thức | Đường dẫn                                   | Quyền     | Việc                                                                                                                               | Màn, quy tắc |
+| ----------- | ------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| GET         | `/public-quizzes`                           | Mở        | Danh sách quiz công khai (`q`, `sort=-plays`)                                                                                      | C-01, P-01   |
+| GET         | `/public-quizzes/{quizId}`                  | Mở        | Thông tin và câu hỏi, **không có đáp án**                                                                                          | P-02         |
+| POST        | `/public-quizzes/{quizId}/practice-answers` | Mở        | Gửi một câu, máy chủ trả đúng hay sai và đáp án đúng của câu đó                                                                    | P-02; RB-45  |
+| POST        | `/public-quizzes/{quizId}/plays`            | Mở        | Ghi một lượt chơi xong (tăng `plays`)                                                                                              | P-02; RB-45  |
+| POST        | `/public-quizzes/{quizId}/reports`          | Đăng nhập | Báo cáo vi phạm (`ReportQuizRequest`), trả `QuizReportReceipt`; vào hàng chờ của quản trị nền tảng, không gửi email (RB-95, RB-98) | P-02; RB-67  |
 
 Quiz bị ẩn (`quizzes.public_hidden_at` khác null, RB-68) không có ở `GET /public-quizzes`, mọi route `/public-quizzes/{quizId}` trả `404 QUIZ_NOT_PUBLIC`; chủ quiz bật công khai (`PATCH /quizzes/{quizId}`, `POST .../publish` với `PUBLIC`) nhận `409 QUIZ_PUBLIC_BLOCKED`. Đội vận hành ẩn và bỏ ẩn theo `docs/operations/runbook.md` mục 7 (F38).
 

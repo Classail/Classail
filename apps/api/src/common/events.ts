@@ -8,7 +8,7 @@ import type {
 } from '@aquora/contracts';
 
 export const EVENTS = {
-  /** organizations phát; notifications tạo thông báo, organizations gửi email. */
+  /** organizations, classes phát; notifications tạo thông báo (TH1), organizations nhờ Supabase gửi email kích hoạt (TH2, RB-95). */
   invitationCreated: 'invitation.created',
   /** assignments phát khi đóng bài; notifications báo kết quả cho người học. */
   assignmentClosed: 'assignment.closed',
@@ -18,6 +18,8 @@ export const EVENTS = {
   auditAction: 'audit.action',
   /** essay-exams phát khi chạm hạn mức chi phí AI (RB-81); notifications báo chủ bài. */
   essayAiBudgetReached: 'essay.ai-budget-reached',
+  /** classes phát khi thêm sinh viên đã có tài khoản vào lớp (nhập danh sách); notifications báo người đó (RB-56, RB-95). */
+  classMemberAdded: 'class.member-added',
 } as const;
 
 export interface InvitationCreatedEvent {
@@ -26,11 +28,20 @@ export interface InvitationCreatedEvent {
   orgName: string;
   email: string;
   role: OrgRole;
-  /** null ở TH2 (tài khoản chưa kích hoạt): chưa tạo thông báo trong ứng dụng, chỉ gửi email. */
+  /** null ở TH2 (tài khoản chưa kích hoạt): chưa tạo thông báo trong ứng dụng, chỉ gửi email kích hoạt qua Supabase. */
   accountId: Id | null;
   invitedByName: string;
   /** Chỉ có ở TH2: token gốc để ghép liên kết kích hoạt trong email. */
   activationToken: string | null;
+}
+
+export interface ClassMemberAddedEvent {
+  /** Tài khoản đã có (đã kích hoạt) vừa được thêm vào lớp. */
+  recipientIds: Id[];
+  classId: Id;
+  className: string;
+  orgName: string;
+  teacherName: string;
 }
 
 export interface AssignmentClosedEvent {

@@ -8,7 +8,6 @@ import type {
 } from '@aquora/contracts';
 import type { InvitationCreatedEvent } from '../../common/events';
 import type { OrgMember } from '../../generated/prisma/client';
-import type { MailMessage } from '../../infrastructure/mail/mail.service';
 import type {
   MemberRecord,
   OrganizationWithCount,
@@ -114,42 +113,5 @@ export function toInvitationCreatedEvent(
     accountId: activationToken ? null : member.accountId,
     invitedByName,
     activationToken,
-  };
-}
-
-/**
- * Email mời (TH1) hoặc kích hoạt (TH2), nội dung theo apps/web/src/screens/common/EmailPreview.tsx:
- * - TH1 (activationToken null): tiêu đề "<orgName> mời bạn vào Aquora"; "<invitedByName> đã mời bạn tham gia tổ chức
- *   với vai trò <vai trò>."; "Chấp nhận hoặc từ chối trong Aquora. Lời mời hết hạn sau 7 ngày."; liên kết
- *   `${webOrigin}/invitations/${memberId}` (I-01).
- * - TH2: tiêu đề "Kích hoạt tài khoản Aquora của bạn"; "<orgName> đã tạo tài khoản cho bạn. Kích hoạt để đặt tên hiển
- *   thị và mật khẩu, rồi chấp nhận hoặc từ chối lời mời."; "Liên kết kích hoạt có hiệu lực 7 ngày."; liên kết
- *   `${webOrigin}/activate/${activationToken}` (I-02).
- * Tên vai trò: ADMIN Quản trị, TEACHER Giảng viên, LEARNER Người học.
- */
-export function toInvitationMail(
-  event: InvitationCreatedEvent,
-  webOrigin: string,
-): MailMessage {
-  const origin = webOrigin.replace(/\/$/, '');
-  const roleLabel =
-    event.role === 'ADMIN'
-      ? 'Quản trị'
-      : event.role === 'TEACHER'
-        ? 'Giảng viên'
-        : 'Người học';
-
-  if (!event.activationToken) {
-    return {
-      to: event.email,
-      subject: `${event.orgName} mời bạn vào Aquora`,
-      text: `${event.invitedByName} đã mời bạn tham gia tổ chức với vai trò ${roleLabel}.\nChấp nhận hoặc từ chối trong Aquora. Lời mời hết hạn sau 7 ngày.\n${origin}/invitations/${event.memberId}`,
-    };
-  }
-
-  return {
-    to: event.email,
-    subject: 'Kích hoạt tài khoản Aquora của bạn',
-    text: `${event.orgName} đã tạo tài khoản cho bạn. Kích hoạt để đặt tên hiển thị và mật khẩu, rồi chấp nhận hoặc từ chối lời mời.\nLiên kết kích hoạt có hiệu lực 7 ngày.\n${origin}/activate/${event.activationToken}`,
   };
 }

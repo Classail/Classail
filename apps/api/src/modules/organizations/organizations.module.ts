@@ -5,7 +5,7 @@ import { OrganizationsPrismaRepository } from './organizations.prisma-repository
 import { ORGANIZATIONS_REPOSITORY } from './organizations.repository';
 import { OrganizationsService } from './organizations.service';
 
-// ClockService, MAIL_SERVICE, SupabaseAdminService, ConfigService và EventEmitter2 đến từ mô-đun toàn cục ở app.module.ts.
+// ClockService, SupabaseAdminService, ConfigService và EventEmitter2 đến từ mô-đun toàn cục ở app.module.ts.
 @Module({
   controllers: [OrganizationsController],
   providers: [

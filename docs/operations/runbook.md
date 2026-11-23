@@ -37,14 +37,14 @@ Làm trước buổi thử hay buổi pilot ít nhất 30 phút:
 
 ## 4. Xem log
 
-| Nguồn             | Ở đâu                                     | Có gì                                                                                |
-| ----------------- | ----------------------------------------- | ------------------------------------------------------------------------------------ |
-| API               | Render → dịch vụ API → **Logs**           | Log NestJS: lỗi 5xx, cảnh báo database, email (`ConsoleMailService` in liên kết mời) |
-| Database, Auth    | Supabase → **Logs** (Postgres, Auth)      | Truy vấn lỗi, đăng nhập, gửi email xác minh                                          |
-| Web               | Vercel → dự án → **Logs**                 | Lỗi build, lỗi render phía máy chủ                                                   |
-| Deploy, migration | GitHub → **Actions** → `deploy-staging`   | Build image, `prisma migrate deploy`, chờ health                                     |
-| Lỗi ứng dụng      | Sentry → dự án `aquora-api`, `aquora-web` | Lỗi 5xx của API, lỗi trình duyệt đã làm sạch (mục 8.3)                               |
-| Health định kỳ    | GitHub → **Actions** → `health-check`     | Kết quả gọi `/api/v1/health` mỗi 5 phút (mục 8.4)                                    |
+| Nguồn             | Ở đâu                                     | Có gì                                                                                          |
+| ----------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| API               | Render → dịch vụ API → **Logs**           | Log NestJS: lỗi 5xx, cảnh báo database, lỗi gửi email kích hoạt qua Supabase (không kèm token) |
+| Database, Auth    | Supabase → **Logs** (Postgres, Auth)      | Truy vấn lỗi, đăng nhập, gửi email xác minh                                                    |
+| Web               | Vercel → dự án → **Logs**                 | Lỗi build, lỗi render phía máy chủ                                                             |
+| Deploy, migration | GitHub → **Actions** → `deploy-staging`   | Build image, `prisma migrate deploy`, chờ health                                               |
+| Lỗi ứng dụng      | Sentry → dự án `aquora-api`, `aquora-web` | Lỗi 5xx của API, lỗi trình duyệt đã làm sạch (mục 8.3)                                         |
+| Health định kỳ    | GitHub → **Actions** → `health-check`     | Kết quả gọi `/api/v1/health` mỗi 5 phút (mục 8.4)                                              |
 
 Quy tắc (NFR-06, NFR-07):
 
@@ -54,18 +54,18 @@ Quy tắc (NFR-06, NFR-07):
 
 ## 5. Sự cố thường gặp
 
-| Dấu hiệu                                    | Nguyên nhân hay gặp                                                                       | Cách xử lý                                                                                                    |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Render báo deploy lỗi, API không khởi động  | Thiếu biến môi trường bắt buộc ở production (API kiểm tra lúc khởi động)                  | Đọc dòng lỗi đầu tiên trong log, bổ sung biến trên Render (`docs/staging.md` mục 1.3)                         |
-| `/health` báo `"database":"down"`           | Dự án Supabase bị tạm dừng, sai chuỗi kết nối, hết kết nối pooler                         | Mở Supabase dashboard, khôi phục dự án nếu bị dừng; kiểm tra `DATABASE_URL` dùng Transaction pooler cổng 6543 |
-| Trình duyệt báo lỗi CORS                    | Địa chỉ web không có trong `WEB_ORIGIN`                                                   | Thêm địa chỉ (cả bản xem trước của Vercel nếu cần) vào `WEB_ORIGIN` trên Render, deploy lại                   |
-| Mọi request trả 401                         | Sai `SUPABASE_JWKS_URL` hoặc dự án Supabase của web khác của API                          | So `NEXT_PUBLIC_SUPABASE_URL` trên Vercel với `SUPABASE_URL` trên Render                                      |
-| Màn live không tự cập nhật, phải tải lại    | Socket.IO không nối được: sai địa chỉ API, proxy chặn WebSocket                           | Xem tab Network của trình duyệt (`/socket.io`); dữ liệu vẫn lấy được qua REST khi tải lại (ADR-0003)          |
-| Người được mời không nhận email             | API đang dùng `ConsoleMailService`; Supabase Auth gói free giới hạn số email mỗi giờ      | Lấy liên kết trong log Render và gửi thủ công; cấu hình SMTP trước pilot                                      |
-| Người dùng báo "thao tác quá nhanh"         | Vượt `RATE_LIMITS` (mục 8.1); thiếu `TRUST_PROXY=1` thì mọi người chung một bộ đếm        | Kiểm `TRUST_PROXY` trên Render; ngưỡng sai thì sửa `RATE_LIMITS` và deploy                                    |
-| Không ai đăng nhập được sau khi bật CAPTCHA | Secret ở Supabase không khớp Site Key trên Vercel, hoặc web chưa deploy bản có ô kiểm tra | Tắt CAPTCHA ở Supabase trước, kiểm lại khoá (mục 8.2)                                                         |
-| Workflow deploy đỏ ở bước migration         | Migration lỗi trên dữ liệu staging                                                        | Không sửa migration đã áp; viết migration mới sửa lỗi; API vẫn chạy bản cũ                                    |
-| Sai điểm, lộ dữ liệu, chặn luồng chính      | Lỗi nghiệp vụ                                                                             | Mục 5.1                                                                                                       |
+| Dấu hiệu                                    | Nguyên nhân hay gặp                                                                                                            | Cách xử lý                                                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Render báo deploy lỗi, API không khởi động  | Thiếu biến môi trường bắt buộc ở production (API kiểm tra lúc khởi động)                                                       | Đọc dòng lỗi đầu tiên trong log, bổ sung biến trên Render (`docs/staging.md` mục 1.3)                         |
+| `/health` báo `"database":"down"`           | Dự án Supabase bị tạm dừng, sai chuỗi kết nối, hết kết nối pooler                                                              | Mở Supabase dashboard, khôi phục dự án nếu bị dừng; kiểm tra `DATABASE_URL` dùng Transaction pooler cổng 6543 |
+| Trình duyệt báo lỗi CORS                    | Địa chỉ web không có trong `WEB_ORIGIN`                                                                                        | Thêm địa chỉ (cả bản xem trước của Vercel nếu cần) vào `WEB_ORIGIN` trên Render, deploy lại                   |
+| Mọi request trả 401                         | Sai `SUPABASE_JWKS_URL` hoặc dự án Supabase của web khác của API                                                               | So `NEXT_PUBLIC_SUPABASE_URL` trên Vercel với `SUPABASE_URL` trên Render                                      |
+| Màn live không tự cập nhật, phải tải lại    | Socket.IO không nối được: sai địa chỉ API, proxy chặn WebSocket                                                                | Xem tab Network của trình duyệt (`/socket.io`); dữ liệu vẫn lấy được qua REST khi tải lại (ADR-0003)          |
+| Người được mời không nhận email             | Supabase chưa bật SMTP riêng (gói free giới hạn số email mỗi giờ), thiếu Redirect URL `/activate/**`, mẫu Invite user chưa dán | Xem Authentication → Logs trên Supabase; làm theo `docs/operations/email.md` mục 2, rồi gửi lại kích hoạt     |
+| Người dùng báo "thao tác quá nhanh"         | Vượt `RATE_LIMITS` (mục 8.1); thiếu `TRUST_PROXY=1` thì mọi người chung một bộ đếm                                             | Kiểm `TRUST_PROXY` trên Render; ngưỡng sai thì sửa `RATE_LIMITS` và deploy                                    |
+| Không ai đăng nhập được sau khi bật CAPTCHA | Secret ở Supabase không khớp Site Key trên Vercel, hoặc web chưa deploy bản có ô kiểm tra                                      | Tắt CAPTCHA ở Supabase trước, kiểm lại khoá (mục 8.2)                                                         |
+| Workflow deploy đỏ ở bước migration         | Migration lỗi trên dữ liệu staging                                                                                             | Không sửa migration đã áp; viết migration mới sửa lỗi; API vẫn chạy bản cũ                                    |
+| Sai điểm, lộ dữ liệu, chặn luồng chính      | Lỗi nghiệp vụ                                                                                                                  | Mục 5.1                                                                                                       |
 
 ### 5.1 Quy trình khi có sự cố
 

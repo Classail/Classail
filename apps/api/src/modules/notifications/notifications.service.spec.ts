@@ -253,6 +253,41 @@ describe('NotificationsService', () => {
     });
   });
 
+  describe('onClassMemberAdded (RB-56, RB-95)', () => {
+    it('báo mỗi sinh viên đã có tài khoản được thêm vào lớp, không gửi email', async () => {
+      const { service, repo } = await setup();
+      repo.createMany.mockResolvedValue(2);
+      await service.onClassMemberAdded({
+        recipientIds: ['user-1', 'user-2'],
+        classId: 'c-1',
+        className: 'CSC10004 · Nhóm 2',
+        orgName: 'Trường Đại học Khoa học Tự nhiên',
+        teacherName: 'Nguyễn Thu Hà',
+      });
+      expect(repo.createMany).toHaveBeenCalledWith(
+        ['user-1', 'user-2'].map((accountId) => ({
+          accountId,
+          kind: 'SYSTEM',
+          title: 'Bạn được thêm vào lớp CSC10004 · Nhóm 2',
+          text: 'Giảng viên Nguyễn Thu Hà đã thêm bạn vào lớp CSC10004 · Nhóm 2 thuộc Trường Đại học Khoa học Tự nhiên.',
+          memberId: null,
+        })),
+      );
+    });
+
+    it('danh sách rỗng thì không gọi repository', async () => {
+      const { service, repo } = await setup();
+      await service.onClassMemberAdded({
+        recipientIds: [],
+        classId: 'c-1',
+        className: 'CSC10004 · Nhóm 2',
+        orgName: 'HCMUS',
+        teacherName: 'Nguyễn Thu Hà',
+      });
+      expect(repo.createMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('onEssayAiBudgetReached (RB-81, SCRUM-182)', () => {
     it('báo chủ bài AI dừng vì chạm hạn mức của bài hoặc của tháng', async () => {
       const { service, repo } = await setup();

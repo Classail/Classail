@@ -15,6 +15,17 @@ export interface CreateAuthUserInput {
 
 type StorageError = { message: string } | null;
 
+export interface ActivationEmailInput {
+  email: string;
+  /** Trang kích hoạt của web kèm token (hạn 7 ngày, RB-57); mẫu email trên Supabase dẫn thẳng tới `{{ .RedirectTo }}`. */
+  redirectTo: string;
+  orgName: string;
+  invitedByName: string;
+}
+
+/** Kênh Supabase đã dùng để gửi email kích hoạt. */
+export type ActivationChannel = 'invite' | 'magiclink';
+
 /** Phần của Supabase Storage mà API dùng (đặt kiểu riêng để không lộ kiểu nội bộ của thư viện). */
 export interface StorageBucket {
   upload(
@@ -32,7 +43,7 @@ export interface StorageBucket {
 
 /**
  * Adapter bọc Supabase Admin API (dùng secret key). Chỉ dùng ở máy chủ cho việc frontend không làm được:
- * tạo tài khoản khi mời TH2, đặt mật khẩu khi kích hoạt, tạo tài khoản mẫu khi seed.
+ * tạo tài khoản khi mời TH2, gửi email kích hoạt (RB-95), đặt mật khẩu khi kích hoạt, tạo tài khoản mẫu khi seed.
  * Tạo người dùng Auth sẽ kích hoạt trigger tạo dòng public.accounts (docs/backend/supabase.md mục 5).
  */
 @Injectable()
@@ -84,6 +95,33 @@ export class SupabaseAdminService {
     if (error || !data.user)
       throw new Error(`Supabase createUser: ${error?.message}`);
     return data.user.id;
+  }
+
+  /**
+   * Gửi email kích hoạt bằng Supabase Auth (RB-95): mẫu "Invite user" với redirectTo là trang kích hoạt của web.
+   * Supabase chỉ mời lại được tài khoản chưa xác minh; tài khoản đã xác minh mà chưa kích hoạt (tạo trước khi
+   * chuyển email sang Supabase) thì gửi mẫu "Magic link" cùng redirectTo. API không tự gửi email.
+   */
+  async sendActivationEmail(
+    input: ActivationEmailInput,
+  ): Promise<ActivationChannel> {
+    const { error } = await this.admin.inviteUserByEmail(input.email, {
+      redirectTo: input.redirectTo,
+      data: { org_name: input.orgName, invited_by: input.invitedByName },
+    });
+    if (!error) return 'invite';
+    const exists =
+      (error as { code?: string }).code === 'email_exists' ||
+      /already been registered/i.test(error.message);
+    if (!exists)
+      throw new Error(`Supabase inviteUserByEmail: ${error.message}`);
+    const otp = await this.supabase.auth.signInWithOtp({
+      email: input.email,
+      options: { shouldCreateUser: false, emailRedirectTo: input.redirectTo },
+    });
+    if (otp.error)
+      throw new Error(`Supabase signInWithOtp: ${otp.error.message}`);
+    return 'magiclink';
   }
 
   async setPassword(userId: string, password: string): Promise<void> {
