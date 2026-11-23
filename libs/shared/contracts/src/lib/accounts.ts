@@ -32,6 +32,17 @@ export interface MeResponse {
   termsAcceptedVersion: string | null;
   /** true khi termsAcceptedVersion khác LEGAL_TERMS_VERSION: web chặn trang làm việc và hỏi đồng ý (RB-62). */
   mustAcceptTerms: boolean;
+  /** Giao diện đã chọn cho khu làm việc và trang công khai (RB-97); mặc định SYSTEM. */
+  theme: ThemePreference;
+}
+
+/** Giao diện Sáng, Tối, Theo máy (RB-97, DR-27). Màn live và màn chiếu luôn là Sân khấu, không theo lựa chọn này. */
+export const THEME_PREFERENCES = ['LIGHT', 'DARK', 'SYSTEM'] as const;
+export type ThemePreference = (typeof THEME_PREFERENCES)[number];
+
+/** PATCH /me/preferences — chỉ gửi trường cần đổi; trả MeResponse mới. */
+export interface UpdatePreferencesRequest {
+  theme?: ThemePreference;
 }
 
 /** Giới hạn của tài khoản; dùng chung cho đổi tên (C-07) và kích hoạt (I-02). */

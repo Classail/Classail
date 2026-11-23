@@ -14,6 +14,7 @@ import {
   setDevAccountId,
 } from './api';
 import { getSupabase, signOut as supabaseSignOut } from './supabase';
+import { applyAccountTheme } from './theme';
 
 /**
  * Phiên đăng nhập của web: hồ sơ người đang đăng nhập lấy từ GET /me (giao diện được dùng, tổ chức, vai trò
@@ -76,6 +77,7 @@ export const useSession = create<SessionState>()((set, get) => ({
       const me = await api<MeResponse>('/me');
       const saved = readMode();
       const mode = saved && me.modes.includes(saved) ? saved : defaultMode(me);
+      applyAccountTheme(me.theme);
       set({ me, status: 'ready', error: '', mode });
       void get().loadUnread();
       return me;

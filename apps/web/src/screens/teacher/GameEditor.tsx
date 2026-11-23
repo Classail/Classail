@@ -346,9 +346,13 @@ function KeywordEditor({
                           fontWeight: 600,
                           borderRadius: 6,
                           border: cell ? '2px solid var(--text-muted)' : 'none',
+                          color:
+                            cell && c === preview.keyColumn
+                              ? 'var(--on-primary)'
+                              : undefined,
                           background:
                             cell && c === preview.keyColumn
-                              ? '#FFC53D'
+                              ? 'var(--c-primary)'
                               : cell
                                 ? 'var(--surface)'
                                 : 'transparent',

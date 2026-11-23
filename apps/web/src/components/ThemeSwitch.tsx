@@ -1,0 +1,66 @@
+'use client';
+
+import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import type { MeResponse, ThemePreference } from '@aquora/contracts';
+import { api } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { useTheme } from '@/lib/theme';
+import { toast } from '@/ui';
+
+const OPTIONS: { id: ThemePreference; label: string; icon: LucideIcon }[] = [
+  { id: 'LIGHT', label: 'Sáng', icon: Sun },
+  { id: 'DARK', label: 'Tối', icon: Moon },
+  { id: 'SYSTEM', label: 'Theo máy', icon: Monitor },
+];
+
+/**
+ * Chọn giao diện Sáng, Tối, Theo máy (RB-97). Đổi ngay trên máy này; đã đăng nhập thì lưu lên tài khoản
+ * (PATCH /me/preferences) để máy khác cũng giữ. `compact`: chỉ icon, dùng ở đầu trang công khai.
+ */
+export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
+  const preference = useTheme((s) => s.preference);
+  const setPreference = useTheme((s) => s.setPreference);
+  const signedIn = useSession((s) => s.me !== null);
+
+  async function choose(next: ThemePreference) {
+    if (next === preference) return;
+    setPreference(next);
+    if (!signedIn) return;
+    try {
+      const me = await api<MeResponse>('/me/preferences', {
+        method: 'PATCH',
+        body: { theme: next },
+      });
+      useSession.setState({ me });
+    } catch {
+      toast(
+        'Đã đổi giao diện trên máy này nhưng chưa lưu được vào tài khoản.',
+        'warning',
+      );
+    }
+  }
+
+  return (
+    <div className="tabs" role="radiogroup" aria-label="Giao diện">
+      {OPTIONS.map(({ id, label, icon: Icon }) => {
+        const active = preference === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={compact ? label : undefined}
+            title={compact ? label : undefined}
+            className={`tab ${active ? 'tab-active' : ''}`}
+            style={compact ? { padding: '0 10px' } : { gap: 6 }}
+            onClick={() => void choose(id)}
+          >
+            <Icon size={16} aria-hidden />
+            {!compact && label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

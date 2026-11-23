@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { startSession } from '@/lib/session';
+import { startTheme } from '@/lib/theme';
 import { Toaster } from '@/ui';
 
 /**
@@ -11,6 +12,7 @@ import { Toaster } from '@/ui';
 export function Providers({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
+    startTheme();
     startSession();
     setMounted(true);
   }, []);

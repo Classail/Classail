@@ -19,6 +19,13 @@ datasource db {
 // ---------- Enum ----------
 
 /// Vai trò trong một tổ chức; không có vai trò toàn hệ thống (RB-31).
+/// Giao diện người dùng chọn cho khu làm việc và trang công khai (RB-97, DR-27).
+enum ThemePreference {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
 enum OrgRole {
   ADMIN
   TEACHER
@@ -209,17 +216,19 @@ enum LiveStatus {
 /// DR-01. id trùng auth.users.id của Supabase; dòng được tạo bởi trigger on_auth_user_created.
 /// Trạng thái xác minh email nằm ở auth.users (email_confirmed_at), không lưu lặp ở đây.
 model Account {
-  id              String    @id @db.Uuid
-  email           String    @unique
+  id              String          @id @db.Uuid
+  email           String          @unique
   name            String
-  activeOrgId     String?   @map("active_org_id") @db.Uuid
+  activeOrgId     String?         @map("active_org_id") @db.Uuid
   /// Phiên bản điều khoản đã đồng ý và thời điểm đồng ý (RB-62, DR-17); null khi chưa đồng ý.
-  termsVersion    String?   @map("terms_version")
-  termsAcceptedAt DateTime? @map("terms_accepted_at") @db.Timestamptz(3)
+  termsVersion    String?         @map("terms_version")
+  termsAcceptedAt DateTime?       @map("terms_accepted_at") @db.Timestamptz(3)
   /// Thời điểm xoá tài khoản (RB-63, RB-64); dòng giữ lại dưới tên ẩn danh để bảng điểm không đổi.
-  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?       @map("deleted_at") @db.Timestamptz(3)
+  /// Giao diện Sáng, Tối, Theo máy (RB-97); màn live luôn là Sân khấu.
+  theme           ThemePreference @default(SYSTEM)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   activeOrg          Organization?         @relation("ActiveOrganization", fields: [activeOrgId], references: [id], onDelete: SetNull)
   memberships        OrgMember[]           @relation("MemberAccount")

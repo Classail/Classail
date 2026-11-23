@@ -34,12 +34,12 @@ import { deleteExamRoom, getExamRoom, updateExamRoom } from './examRoomApi';
 
 export const CELL_STYLE: Record<RoomCellType, React.CSSProperties> = {
   SEAT: { background: 'var(--surface)', border: '2px solid var(--text-muted)' },
-  AISLE: { background: 'transparent', border: '2px dashed #C9C4DE' },
+  AISLE: { background: 'transparent', border: '2px dashed var(--text-muted)' },
   EMPTY: { background: 'transparent', border: '2px solid transparent' },
   DISABLED: {
     background:
-      'repeating-linear-gradient(45deg, #E6E2F0, #E6E2F0 4px, #F6F4FA 4px, #F6F4FA 8px)',
-    border: '2px solid #B9B4D6',
+      'repeating-linear-gradient(45deg, var(--border), var(--border) 4px, var(--muted) 4px, var(--muted) 8px)',
+    border: '2px solid var(--text-muted)',
   },
 };
 
@@ -150,7 +150,7 @@ function Editor({ initial }: { initial: ExamRoomView }) {
         padding: 6,
         borderRadius: 8,
         background: 'var(--ink)',
-        color: '#fff',
+        color: 'var(--surface)',
         fontWeight: 600,
         fontSize: 13,
       }}

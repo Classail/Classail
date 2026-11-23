@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Providers } from '@/components/Providers';
+import { THEME_BOOT_SCRIPT } from '@/lib/theme';
 // Lexend cho mọi chữ, Unbounded cho số lớn trên Sân khấu (DESIGN.md §3). Font đóng gói qua Fontsource (có bộ chữ
 // tiếng Việt) để build không cần tải Google Fonts.
 import '@fontsource-variable/lexend';
@@ -25,7 +26,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi">
+    // suppressHydrationWarning: script đầu trang đặt data-theme trước khi React gắn (RB-97, lib/theme.ts).
+    <html lang="vi" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body>
         <Providers>{children}</Providers>
       </body>

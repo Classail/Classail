@@ -44,6 +44,7 @@ export function toMeResponse(
     canTeachClasses: extras.canTeachClasses,
     termsAcceptedVersion: profile.termsVersion,
     mustAcceptTerms: profile.termsVersion !== LEGAL_TERMS_VERSION,
+    theme: profile.theme,
   };
 }
 

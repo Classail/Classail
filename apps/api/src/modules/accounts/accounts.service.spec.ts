@@ -14,7 +14,11 @@ import {
   createValidationPipe,
   vietnameseMessage,
 } from '../../common/http/validation-pipe';
-import { AcceptTermsDto, UpdateMeDto } from './accounts.dto';
+import {
+  AcceptTermsDto,
+  UpdateMeDto,
+  UpdatePreferencesDto,
+} from './accounts.dto';
 import { ImportStudentsDto } from '../classes/classes.dto';
 import { InviteDto } from '../organizations/organizations.dto';
 import { AddSubjectQuizzesDto } from '../subjects/subjects.dto';
@@ -67,6 +71,7 @@ async function setup() {
   const repo: jest.Mocked<AccountsRepository> = {
     findProfile: jest.fn(),
     updateName: jest.fn(),
+    updatePreferences: jest.fn(),
     setActiveOrg: jest.fn(),
     listInvitations: jest.fn(),
     acceptTerms: jest.fn(),
@@ -128,6 +133,7 @@ describe('AccountsService', () => {
         termsVersion: null,
         termsAcceptedAt: null,
         deletedAt: null,
+        theme: 'SYSTEM' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [
@@ -167,6 +173,7 @@ describe('AccountsService', () => {
         termsVersion: null,
         termsAcceptedAt: null,
         deletedAt: null,
+        theme: 'SYSTEM' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -183,6 +190,7 @@ describe('AccountsService', () => {
         termsVersion: null,
         termsAcceptedAt: null,
         deletedAt: null,
+        theme: 'SYSTEM' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -202,6 +210,7 @@ describe('AccountsService', () => {
         termsVersion: null,
         termsAcceptedAt: null,
         deletedAt: null,
+        theme: 'SYSTEM' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -227,6 +236,7 @@ describe('AccountsService', () => {
         termsVersion: null,
         termsAcceptedAt: null,
         deletedAt: null,
+        theme: 'SYSTEM' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -246,6 +256,7 @@ describe('AccountsService', () => {
         termsVersion: null,
         termsAcceptedAt: null,
         deletedAt: null,
+        theme: 'SYSTEM' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -256,6 +267,42 @@ describe('AccountsService', () => {
         'Lê Quang Vinh Mới',
       );
       expect(res.name).toBe('Lê Quang Vinh Mới');
+    });
+  });
+
+  describe('updatePreferences (F55)', () => {
+    const profile = (theme: 'LIGHT' | 'DARK' | 'SYSTEM') => ({
+      id: HA.id,
+      email: HA.email,
+      name: HA.name,
+      activeOrgId: HCMUS,
+      termsVersion: null,
+      termsAcceptedAt: null,
+      deletedAt: null,
+      theme,
+      createdAt: NOW,
+      updatedAt: NOW,
+      memberships: [],
+    });
+
+    it('ghi giao diện đã chọn và trả trong MeResponse (RB-97)', async () => {
+      const { service, repo, supabase } = await setup();
+      supabase.isEmailConfirmed.mockResolvedValue(true);
+      repo.updatePreferences.mockResolvedValue(profile('DARK'));
+      const me = await service.updatePreferences(HA, { theme: 'DARK' });
+      expect(repo.updatePreferences).toHaveBeenCalledWith(HA.id, {
+        theme: 'DARK',
+      });
+      expect(me.theme).toBe('DARK');
+    });
+
+    it('body rỗng thì không ghi, trả hồ sơ hiện tại', async () => {
+      const { service, repo, supabase } = await setup();
+      supabase.isEmailConfirmed.mockResolvedValue(true);
+      repo.findProfile.mockResolvedValue(profile('SYSTEM'));
+      const me = await service.updatePreferences(HA, {});
+      expect(repo.updatePreferences).not.toHaveBeenCalled();
+      expect(me.theme).toBe('SYSTEM');
     });
   });
 
@@ -270,6 +317,7 @@ describe('AccountsService', () => {
         termsVersion: null,
         termsAcceptedAt: null,
         deletedAt: null,
+        theme: 'SYSTEM' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -300,6 +348,7 @@ describe('AccountsService', () => {
         termsVersion: null,
         termsAcceptedAt: null,
         deletedAt: null,
+        theme: 'SYSTEM' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -320,6 +369,7 @@ describe('AccountsService', () => {
         termsVersion: null,
         termsAcceptedAt: null,
         deletedAt: null,
+        theme: 'SYSTEM' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -443,6 +493,8 @@ describe('Thông báo kiểm tra dữ liệu tiếng Việt (SCRUM-188)', () => 
     expect(noEnglish(e1)).toBe(true);
     const e2 = await fieldErrorsOf(UpdateMeDto, { name: 'a'.repeat(61) });
     expect(e2[0].message).toBe('Tên hiển thị tối đa 60 ký tự.');
+    const e3 = await fieldErrorsOf(UpdatePreferencesDto, { theme: 'BLUE' });
+    expect(e3[0].message).toBe('Giao diện phải là LIGHT, DARK hoặc SYSTEM.');
   });
 
   it('classes: dòng nhập danh sách lớp thiếu trường, trường lạ', async () => {

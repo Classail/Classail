@@ -69,7 +69,7 @@ type Tab = 'seats' | 'proctor' | 'people' | 'reconcile';
 const ATTENDANCE_COLOR: Record<AttendanceStatus, string> = {
   PRESENT: 'var(--success-bg)',
   ABSENT: 'var(--danger-bg)',
-  LATE: '#FFF0D6',
+  LATE: 'var(--warning-bg)',
 };
 
 const vnTime = (iso: string) =>
@@ -305,7 +305,7 @@ function SeatMap({
         padding: 6,
         borderRadius: 8,
         background: 'var(--ink)',
-        color: '#fff',
+        color: 'var(--surface)',
         fontWeight: 600,
         fontSize: 13,
       }}
@@ -353,11 +353,11 @@ function SeatMap({
                   background: p?.attendance
                     ? ATTENDANCE_COLOR[p.attendance]
                     : highlight?.has(i)
-                      ? '#FFF6D6'
+                      ? 'var(--warning-bg)'
                       : CELL_STYLE[c].background,
                   outline:
                     p && p.accountId === selected
-                      ? '3px solid #4B3BD1'
+                      ? '3px solid var(--primary)'
                       : 'none',
                 }}
               >

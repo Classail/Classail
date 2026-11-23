@@ -10,6 +10,7 @@ import { api, errorMessage, isApiError } from '../../lib/api';
 import { useMe } from '../../lib/session';
 import { P } from '../../routes';
 import { LogoMark, WorkspaceLinks } from '../../shells';
+import { ThemeSwitch } from '../../components/ThemeSwitch';
 import { PublicQuizSection } from './PublicQuizzes';
 
 const NOT_FOUND =
@@ -164,7 +165,10 @@ export function Landing() {
             background: 'var(--bg)',
           }}
         >
-          <span className="sm md">Vào phòng</span>
+          <span className="sm md" style={{ flex: 1 }}>
+            Vào phòng
+          </span>
+          <ThemeSwitch compact />
         </header>
         <form
           onSubmit={(e) => void submit(e)}
@@ -258,6 +262,7 @@ export function Landing() {
         <LogoMark />
         <span className="h2">Aquora</span>
         <span style={{ flex: 1 }} />
+        <ThemeSwitch compact />
         {me ? (
           <WorkspaceLinks />
         ) : (

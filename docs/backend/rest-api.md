@@ -107,15 +107,18 @@ Cột **Quyền**: Mở (không cần đăng nhập), Đăng nhập (mọi tài 
 
 ### Accounts, notifications (E2, SCRUM-90)
 
-| Phương thức | Đường dẫn                            | Quyền     | Việc                                                         | Màn, quy tắc       |
-| ----------- | ------------------------------------ | --------- | ------------------------------------------------------------ | ------------------ |
-| GET         | `/me`                                | Đăng nhập | Hồ sơ, các tổ chức và vai trò, giao diện được dùng (`modes`) | C-07; RB-43, RB-46 |
-| PATCH       | `/me`                                | Đăng nhập | Đổi tên hiển thị                                             | C-07; BR-TEA-01    |
-| PUT         | `/me/active-organization`            | Đăng nhập | Chọn tổ chức đang làm việc                                   | C-07; RB-31        |
-| GET         | `/me/invitations`                    | Đăng nhập | Lời mời đang chờ gửi tới tôi                                 | N-01; BR-ORG-04    |
-| GET         | `/me/notifications`                  | Đăng nhập | Thông báo (lọc `unread=true`)                                | N-01               |
-| PATCH       | `/me/notifications/{notificationId}` | Đăng nhập | Đánh dấu đã đọc                                              | N-01               |
-| POST        | `/me/notifications/mark-all-read`    | Đăng nhập | Đánh dấu tất cả đã đọc                                       | N-01               |
+| Phương thức | Đường dẫn                            | Quyền     | Việc                                                               | Màn, quy tắc       |
+| ----------- | ------------------------------------ | --------- | ------------------------------------------------------------------ | ------------------ |
+| GET         | `/me`                                | Đăng nhập | Hồ sơ, các tổ chức và vai trò, giao diện được dùng (`modes`)       | C-07; RB-43, RB-46 |
+| PATCH       | `/me`                                | Đăng nhập | Đổi tên hiển thị                                                   | C-07; BR-TEA-01    |
+| PATCH       | `/me/preferences`                    | Đăng nhập | Lưu giao diện `theme`: `LIGHT`, `DARK`, `SYSTEM`; trả `MeResponse` | C-07; RB-97        |
+| PUT         | `/me/active-organization`            | Đăng nhập | Chọn tổ chức đang làm việc                                         | C-07; RB-31        |
+| GET         | `/me/invitations`                    | Đăng nhập | Lời mời đang chờ gửi tới tôi                                       | N-01; BR-ORG-04    |
+| GET         | `/me/notifications`                  | Đăng nhập | Thông báo (lọc `unread=true`)                                      | N-01               |
+| PATCH       | `/me/notifications/{notificationId}` | Đăng nhập | Đánh dấu đã đọc                                                    | N-01               |
+| POST        | `/me/notifications/mark-all-read`    | Đăng nhập | Đánh dấu tất cả đã đọc                                             | N-01               |
+
+Lựa chọn cá nhân (F55, BRD v1.0 RB-97, DR-27): `GET /me` có thêm `theme` (mặc định `SYSTEM`). Web áp lựa chọn của tài khoản khi tải `/me` và nhớ ở trình duyệt để lần tải sau không nháy sáng; khách chọn ở đầu trang công khai, chỉ lưu ở trình duyệt.
 
 Quyền dữ liệu cá nhân (F36, BRD v0.8 BR-14, RB-62 đến RB-66). `GET /me` có thêm `termsAcceptedVersion` và `mustAcceptTerms`: `mustAcceptTerms = true` thì web chặn trang làm việc, hiện trang điều khoản và gọi `POST /me/terms-acceptance`. Phiên bản hiện hành: `LEGAL_TERMS_VERSION` ở contracts. Tài khoản đã xoá (`accounts.deleted_at` khác null) phải bị guard từ chối như không có tài khoản (chưa làm: `supabase-jwt.guard.ts` chưa đọc `deletedAt`, sửa trong SCRUM-174); ở báo cáo, bảng điểm, danh sách lớp hiện tên `DELETED_ACCOUNT_NAME`.
 

@@ -3,6 +3,7 @@ import type {
   OrgRole,
   QuizStatus,
   QuizVisibility,
+  ThemePreference,
 } from '@aquora/contracts';
 import type {
   Account,
@@ -77,6 +78,12 @@ export interface AccountsRepository {
 
   /** Ghi tên hiển thị (đã trim), trả hồ sơ mới như findProfile. */
   updateName(accountId: string, name: string): Promise<AccountProfile>;
+
+  /** Ghi lựa chọn cá nhân (giao diện, RB-97); trường undefined giữ nguyên. Trả hồ sơ mới như findProfile. */
+  updatePreferences(
+    accountId: string,
+    prefs: { theme?: ThemePreference },
+  ): Promise<AccountProfile>;
 
   /** Ghi tổ chức đang làm việc (accounts.active_org_id), trả hồ sơ mới như findProfile. */
   setActiveOrg(

@@ -22,6 +22,7 @@ import {
   type OrgRole,
 } from '@aquora/contracts';
 import { api, errorMessage, fieldErrors } from '../../lib/api';
+import { ThemeSwitch } from '../../components/ThemeSwitch';
 import { useApiQuery } from '../../lib/query';
 import { useMe, useSession } from '../../lib/session';
 import { P } from '../../routes';
@@ -342,6 +343,22 @@ function AccountBody({ me }: { me: MeResponse }) {
             </Button>
           </p>
         )}
+      </Card>
+
+      <Card
+        style={{
+          padding: 20,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 12,
+        }}
+      >
+        <h2 className="h3">Giao diện</h2>
+        <ThemeSwitch />
+        <p className="cap muted">
+          Theo máy đổi theo chế độ sáng, tối của thiết bị. Màn live và màn chiếu
+          luôn dùng nền tối Sân khấu.
+        </p>
       </Card>
 
       <Card

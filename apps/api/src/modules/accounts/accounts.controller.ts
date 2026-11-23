@@ -24,6 +24,7 @@ import {
   DeleteAccountDto,
   SetActiveOrganizationDto,
   UpdateMeDto,
+  UpdatePreferencesDto,
 } from './accounts.dto';
 import { AccountsService } from './accounts.service';
 
@@ -53,6 +54,17 @@ export class AccountsController {
     @Body() dto: UpdateMeDto,
   ): Promise<MeResponse> {
     return this.accounts.updateMe(user, dto);
+  }
+
+  @Patch('preferences')
+  @ApiOperation({
+    summary: 'Lưu lựa chọn cá nhân: giao diện Sáng, Tối, Theo máy (RB-97)',
+  })
+  updatePreferences(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpdatePreferencesDto,
+  ): Promise<MeResponse> {
+    return this.accounts.updatePreferences(user, dto);
   }
 
   @Put('active-organization')
