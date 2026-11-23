@@ -176,6 +176,8 @@
     "modules/quizzes/quiz-import.controller.ts",
     "modules/quizzes/quiz-import.parser.ts",
     "modules/quizzes/quiz-import.service.ts",
+    "modules/quizzes/quiz-moderator.spec.ts",
+    "modules/quizzes/quiz-moderator.ts",
     "modules/quizzes/quizzes.controller.ts",
     "modules/quizzes/quizzes.dto.ts",
     "modules/quizzes/quizzes.mapper.ts",

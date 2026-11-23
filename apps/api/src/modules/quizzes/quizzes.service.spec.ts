@@ -19,6 +19,7 @@ import {
 } from './quizzes.repository';
 import { toQuizSummary, validateQuestionInput } from './quizzes.mapper';
 import { QuizzesService } from './quizzes.service';
+import { QUIZ_MODERATOR, QuizModeratorError } from './quiz-moderator';
 
 // Mẫu unit test cho service: repository là đối tượng giả (jest.fn), không cần database.
 // Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong.
@@ -86,6 +87,22 @@ async function setup() {
     countActivities: jest.fn(),
     applyRevision: jest.fn(),
     delete: jest.fn(),
+    latestModeration: jest.fn().mockResolvedValue(null),
+    recordModeration: jest.fn(),
+    withdrawPendingModerations: jest.fn(),
+    logModerationCall: jest.fn().mockResolvedValue(undefined),
+  };
+  // AI kiểm duyệt giả: mặc định an toàn; từng test đổi kết quả (RB-99).
+  const moderator: { configured: boolean; check: jest.Mock } = {
+    configured: true,
+    check: jest.fn().mockResolvedValue({
+      verdict: 'SAFE',
+      categories: [],
+      reason: '',
+      model: 'gemini-test',
+      units: 120,
+      costUsd: 0.0001,
+    }),
   };
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -93,9 +110,10 @@ async function setup() {
       QuizzesPolicy,
       { provide: QUIZZES_REPOSITORY, useValue: repo },
       { provide: ClockService, useValue: { now: () => NOW } },
+      { provide: QUIZ_MODERATOR, useValue: moderator },
     ],
   }).compile();
-  return { service: moduleRef.get(QuizzesService), repo };
+  return { service: moduleRef.get(QuizzesService), repo, moderator };
 }
 
 describe('QuizzesService', () => {
@@ -257,6 +275,7 @@ describe('QuizzesService', () => {
         ],
         publishedAt: null,
         updatedAt: NOW.toISOString(),
+        moderation: null,
       });
     });
     it('chặn tài khoản quản trị tổ chức trước khi ghi dữ liệu (RB-43)', async () => {
@@ -601,6 +620,15 @@ describe('QuizzesService', () => {
               questions: [question()],
             }),
           );
+        if (visibility === 'PUBLIC')
+          repo.findById.mockResolvedValueOnce(
+            quiz({
+              visibility,
+              version: 4,
+              publishedAt: NOW,
+              questions: [question()],
+            }),
+          );
         await expect(
           service.publish(HA, quiz().id, { visibility }),
         ).resolves.toMatchObject({
@@ -610,8 +638,11 @@ describe('QuizzesService', () => {
           version: 4,
           publishedAt: NOW.toISOString(),
         });
-        expect(repo.publish).toHaveBeenCalledWith(quiz().id, visibility, NOW);
-        expect(repo.findById).toHaveBeenCalledTimes(2);
+        // Luôn xuất bản riêng tư trước; công khai đi qua kiểm duyệt AI (RB-99).
+        expect(repo.publish).toHaveBeenCalledWith(quiz().id, 'PRIVATE', NOW);
+        if (visibility === 'PUBLIC')
+          expect(repo.setVisibility).toHaveBeenCalledWith(quiz().id, 'PUBLIC');
+        else expect(repo.setVisibility).not.toHaveBeenCalled();
       },
     );
     it.each([0, 101])(
@@ -699,6 +730,192 @@ describe('QuizzesService', () => {
         service.publish(HA, quiz().id, { visibility: 'PRIVATE' }),
       ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
       expect(repo.findById).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('kiểm duyệt khi công khai (F53, RB-99)', () => {
+    const suspicious = {
+      verdict: 'SUSPICIOUS' as const,
+      categories: ['HATE' as const],
+      reason: 'Câu 2 xúc phạm một nhóm người.',
+      model: 'gemini-test',
+      units: 150,
+      costUsd: 0.0002,
+    };
+
+    it('AI kết luận an toàn: công khai ngay, ghi AUTO_APPROVED và nhật ký chi phí', async () => {
+      const { service, repo, moderator } = await setup();
+      repo.findById
+        .mockResolvedValueOnce(quiz({ version: 5, questions: [question()] }))
+        .mockResolvedValueOnce(quiz({ visibility: 'PUBLIC' }));
+      await service.updateVisibility(HA, quiz().id, { visibility: 'PUBLIC' });
+      expect(moderator.check).toHaveBeenCalledWith({
+        title: quiz().title,
+        description: '',
+        questions: [
+          {
+            text: question().text,
+            options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+          },
+        ],
+      });
+      expect(repo.setVisibility).toHaveBeenCalledWith(quiz().id, 'PUBLIC');
+      expect(repo.recordModeration).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quizId: quiz().id,
+          quizVersion: 5,
+          trigger: 'MAKE_PUBLIC',
+          verdict: 'SAFE',
+          status: 'AUTO_APPROVED',
+          checkedAt: NOW,
+        }),
+      );
+      expect(repo.logModerationCall).toHaveBeenCalledWith(
+        expect.objectContaining({ model: 'gemini-test', ok: true }),
+      );
+    });
+
+    it('AI nghi ngờ: quiz ở PENDING_REVIEW, lần kiểm PENDING kèm nhóm và lý do', async () => {
+      const { service, repo, moderator } = await setup();
+      moderator.check.mockResolvedValue(suspicious);
+      repo.findById
+        .mockResolvedValueOnce(quiz())
+        .mockResolvedValueOnce(quiz({ visibility: 'PENDING_REVIEW' }));
+      repo.latestModeration.mockResolvedValue({
+        id: 'm1',
+        quizId: quiz().id,
+        quizVersion: 1,
+        trigger: 'MAKE_PUBLIC',
+        verdict: 'SUSPICIOUS',
+        categories: ['HATE'],
+        aiReason: suspicious.reason,
+        aiModel: 'gemini-test',
+        checkedAt: NOW,
+        status: 'PENDING',
+        decidedById: null,
+        decidedAt: null,
+        decisionReason: null,
+        createdAt: NOW,
+      });
+      const detail = await service.updateVisibility(HA, quiz().id, {
+        visibility: 'PUBLIC',
+      });
+      expect(repo.setVisibility).toHaveBeenCalledWith(
+        quiz().id,
+        'PENDING_REVIEW',
+      );
+      expect(repo.recordModeration).toHaveBeenCalledWith(
+        expect.objectContaining({
+          verdict: 'SUSPICIOUS',
+          categories: ['HATE'],
+          aiReason: suspicious.reason,
+          status: 'PENDING',
+        }),
+      );
+      // Chủ quiz thấy trạng thái, không thấy lý do của AI.
+      expect(detail.visibility).toBe('PENDING_REVIEW');
+      expect(detail.moderation).toEqual({
+        status: 'PENDING',
+        trigger: 'MAKE_PUBLIC',
+        checkedAt: NOW.toISOString(),
+        rejectedReason: null,
+        decidedAt: null,
+      });
+    });
+
+    it.each([
+      ['AI lỗi', new QuizModeratorError('API_ERROR', '503', 'gemini-test')],
+      ['chưa cấu hình AI', new QuizModeratorError('NOT_CONFIGURED', 'x')],
+      ['lỗi lạ', new Error('timeout')],
+    ])('%s: quiz chờ người duyệt, verdict ERROR', async (_label, error) => {
+      const { service, repo, moderator } = await setup();
+      moderator.check.mockRejectedValue(error);
+      repo.findById
+        .mockResolvedValueOnce(quiz())
+        .mockResolvedValueOnce(quiz({ visibility: 'PENDING_REVIEW' }));
+      await service.updateVisibility(HA, quiz().id, { visibility: 'PUBLIC' });
+      expect(repo.setVisibility).toHaveBeenCalledWith(
+        quiz().id,
+        'PENDING_REVIEW',
+      );
+      expect(repo.recordModeration).toHaveBeenCalledWith(
+        expect.objectContaining({ verdict: 'ERROR', status: 'PENDING' }),
+      );
+    });
+
+    it('đang PUBLIC hay PENDING_REVIEW mà bật lại thì không gọi AI', async () => {
+      const { service, repo, moderator } = await setup();
+      for (const visibility of ['PUBLIC', 'PENDING_REVIEW'] as const) {
+        repo.findById.mockResolvedValue(quiz({ visibility }));
+        await service.updateVisibility(HA, quiz().id, {
+          visibility: 'PUBLIC',
+        });
+      }
+      expect(moderator.check).not.toHaveBeenCalled();
+      expect(repo.setVisibility).not.toHaveBeenCalled();
+    });
+
+    it('quiz bị quản trị nền tảng ẩn thì QUIZ_PUBLIC_BLOCKED, không gọi AI (RB-68)', async () => {
+      const { service, repo, moderator } = await setup();
+      repo.findById.mockResolvedValue(quiz({ publicHiddenAt: NOW }));
+      await expect(
+        service.updateVisibility(HA, quiz().id, { visibility: 'PUBLIC' }),
+      ).rejects.toMatchObject({ code: 'QUIZ_PUBLIC_BLOCKED' });
+      expect(moderator.check).not.toHaveBeenCalled();
+    });
+
+    it('tắt Công khai khi đang chờ duyệt: về PRIVATE, lần kiểm PENDING chuyển WITHDRAWN', async () => {
+      const { service, repo } = await setup();
+      repo.findById
+        .mockResolvedValueOnce(quiz({ visibility: 'PENDING_REVIEW' }))
+        .mockResolvedValueOnce(quiz());
+      await service.updateVisibility(HA, quiz().id, { visibility: 'PRIVATE' });
+      expect(repo.withdrawPendingModerations).toHaveBeenCalledWith(quiz().id);
+      expect(repo.setVisibility).toHaveBeenCalledWith(quiz().id, 'PRIVATE');
+    });
+
+    it('bản sửa của quiz đang công khai bị nghi ngờ: vào hàng chờ nhưng quiz vẫn công khai (AI không tự ẩn)', async () => {
+      const { service, repo, moderator } = await setup();
+      moderator.check.mockResolvedValue(suspicious);
+      const revisionId = '66666666-6666-4666-8666-666666666666';
+      repo.findById
+        .mockResolvedValueOnce(quiz({ visibility: 'PUBLIC' }))
+        .mockResolvedValueOnce(
+          quiz({ visibility: 'PUBLIC', version: 9, questions: [question()] }),
+        );
+      repo.findRevisionOf.mockResolvedValue(
+        quiz({
+          id: revisionId,
+          revisionOfId: quiz().id,
+          status: 'DRAFT',
+          questions: [question()],
+        }),
+      );
+      const detail = await service.publishRevision(HA, quiz().id);
+      expect(repo.setVisibility).not.toHaveBeenCalled();
+      expect(repo.recordModeration).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: 'REVISION',
+          quizVersion: 9,
+          status: 'PENDING',
+        }),
+      );
+      expect(detail.visibility).toBe('PUBLIC');
+    });
+
+    it('bản sửa của quiz riêng tư không gọi AI', async () => {
+      const { service, repo, moderator } = await setup();
+      repo.findById.mockResolvedValue(quiz({ questions: [question()] }));
+      repo.findRevisionOf.mockResolvedValue(
+        quiz({
+          id: '66666666-6666-4666-8666-666666666666',
+          revisionOfId: quiz().id,
+          status: 'DRAFT',
+          questions: [question()],
+        }),
+      );
+      await service.publishRevision(HA, quiz().id);
+      expect(moderator.check).not.toHaveBeenCalled();
     });
   });
 
@@ -936,6 +1153,7 @@ describe('QuizzesService', () => {
             correctIndex: 3,
           },
         ],
+        moderation: null,
       });
       const copied = repo.createDraft.mock.calls[0][1];
       copied.questions[0].options[1] = 'Đã sửa câu 1';

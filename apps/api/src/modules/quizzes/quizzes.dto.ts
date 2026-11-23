@@ -17,7 +17,7 @@ import {
 } from 'class-validator';
 import {
   QUIZ_STATUSES,
-  QUIZ_VISIBILITIES,
+  QUIZ_VISIBILITY_CHOICES,
   type DuplicateQuizRequest,
   type PublishQuizRequest,
   type AnyQuestionInput,
@@ -26,7 +26,7 @@ import {
   QUESTION_LIMITS,
   type QuizQuery,
   type QuizStatus,
-  type QuizVisibility,
+  type QuizVisibilityChoice,
   type SaveQuizRequest,
   type UpdateQuizVisibilityRequest,
 } from '@aquora/contracts';
@@ -211,15 +211,19 @@ export class SaveQuizDto implements SaveQuizRequest {
 }
 
 export class UpdateQuizVisibilityDto implements UpdateQuizVisibilityRequest {
-  @ApiProperty({ enum: QUIZ_VISIBILITIES })
-  @IsIn(QUIZ_VISIBILITIES)
-  visibility!: QuizVisibility;
+  @ApiProperty({ enum: QUIZ_VISIBILITY_CHOICES })
+  @IsIn(QUIZ_VISIBILITY_CHOICES, {
+    message: 'Chế độ hiển thị phải là PRIVATE hoặc PUBLIC.',
+  })
+  visibility!: QuizVisibilityChoice;
 }
 
 export class PublishQuizDto implements PublishQuizRequest {
-  @ApiProperty({ enum: QUIZ_VISIBILITIES, default: 'PRIVATE' })
-  @IsIn(QUIZ_VISIBILITIES)
-  visibility!: QuizVisibility;
+  @ApiProperty({ enum: QUIZ_VISIBILITY_CHOICES, default: 'PRIVATE' })
+  @IsIn(QUIZ_VISIBILITY_CHOICES, {
+    message: 'Chế độ hiển thị phải là PRIVATE hoặc PUBLIC.',
+  })
+  visibility!: QuizVisibilityChoice;
 }
 
 export class DuplicateQuizDto implements DuplicateQuizRequest {

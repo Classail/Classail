@@ -22,6 +22,8 @@ import { QUIZ_FORBIDDEN, isQuizForbidden, quizApi } from './quizApi';
 import { questionTitle, QUESTION_LABELS, splitIssues } from './validate';
 import { common, tr, useT } from '../../lib/i18n';
 import { dQuizPublish } from '../../lib/i18n/messages/d-quiz-publish';
+import { moderation } from '../../lib/i18n/messages/moderation';
+import { ModerationNotice } from './ModerationNotice';
 
 type PublishData = {
   quiz: QuizDetail;
@@ -89,8 +91,9 @@ function PublishBody({
 }) {
   const nav = useNavigate();
   const { quiz, validation, original } = data;
+  // Đang chờ duyệt cũng tính là đã bật Công khai (RB-99); tắt thì về riêng tư.
   const [isPublic, setIsPublic] = useState(
-    (original ?? quiz).visibility === 'PUBLIC',
+    (original ?? quiz).visibility !== 'PRIVATE',
   );
   const [busy, setBusy] = useState(false);
   const t = useT(dQuizPublish);
@@ -107,15 +110,20 @@ function PublishBody({
     const visibility = isPublic ? 'PUBLIC' : 'PRIVATE';
     const target = quiz.revisionOfId ?? quiz.id;
     try {
+      let result;
       if (quiz.revisionOfId) {
         // Bản sửa xuất bản qua quiz gốc; công khai là thuộc tính của quiz gốc nên đổi riêng nếu khác.
-        const published = await quizApi.publishRevision(quiz.revisionOfId);
-        if (published.visibility !== visibility)
-          await quizApi.setVisibility(target, visibility);
+        result = await quizApi.publishRevision(quiz.revisionOfId);
+        const wasPublic = result.visibility !== 'PRIVATE';
+        if (wasPublic !== isPublic)
+          result = await quizApi.setVisibility(target, visibility);
       } else {
-        await quizApi.publish(quiz.id, visibility);
+        result = await quizApi.publish(quiz.id, visibility);
       }
-      toast(tr(dQuizPublish, isPublic ? 'publishedPublic' : 'published'));
+      // Bật Công khai đi qua AI kiểm duyệt: nghi ngờ thì quiz chờ duyệt, chưa hiện ở trang chủ (RB-99).
+      if (result.visibility === 'PENDING_REVIEW')
+        toast(tr(moderation, 'toastPending'), 'info');
+      else toast(tr(dQuizPublish, isPublic ? 'publishedPublic' : 'published'));
       nav(P.quizHost(target));
     } catch (e) {
       toast(errorMessage(e, tr(dQuizPublish, 'publishFailed')), 'danger');
@@ -143,6 +151,7 @@ function PublishBody({
           gap: 16,
         }}
       >
+        <ModerationNotice quiz={original ?? quiz} />
         {valid ? (
           <Notice tone="success" title={t('valid.title')}>
             {t('valid.text', { count: quiz.questions.length })}

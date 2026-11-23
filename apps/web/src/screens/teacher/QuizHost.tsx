@@ -15,6 +15,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useNavigate, useParams, useSearchParams } from '@/lib/router';
 import { canTeachClasses, useMe } from '@/lib/session';
 import { TeacherShell } from '../../shells';
+import { ModerationNotice } from './ModerationNotice';
 import {
   Button,
   Card,
@@ -200,6 +201,7 @@ export default function QuizHost() {
         }}
       >
         {loading && <p>{t('loading')}</p>}
+        {quiz && <ModerationNotice quiz={quiz} />}
         {error && (
           <Notice tone="warning" title={t('notDone')}>
             {error}{' '}

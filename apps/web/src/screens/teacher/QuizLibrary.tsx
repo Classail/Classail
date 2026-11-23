@@ -25,6 +25,7 @@ import { ImportQuestionsDialog } from './ImportQuestionsDialog';
 import { quizApi } from './quizApi';
 import { common, tr, useT } from '../../lib/i18n';
 import { dQuizLibrary } from '../../lib/i18n/messages/d-quiz-library';
+import { moderation } from '../../lib/i18n/messages/moderation';
 
 /** T-01 Thư viện quiz: GET /quizzes, tạo, nhân bản, xoá, mở. */
 export default function QuizLibrary() {
@@ -36,6 +37,7 @@ export default function QuizLibrary() {
   const [busy, setBusy] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const t = useT(dQuizLibrary);
+  const tm = useT(moderation);
   const tc = useT(common);
 
   // API chỉ trả quiz của mình; bản sửa nằm trong quiz gốc (hasRevision), không hiện như một quiz riêng.
@@ -189,6 +191,11 @@ export default function QuizLibrary() {
                         <StatusBadge
                           kind={published ? 'quiz-published' : 'quiz-draft'}
                         />
+                        {quiz.visibility === 'PENDING_REVIEW' && (
+                          <span className="badge tone-warning">
+                            {tm('pendingBadge')}
+                          </span>
+                        )}
                         {quiz.visibility === 'PUBLIC' && (
                           <span
                             className="badge"

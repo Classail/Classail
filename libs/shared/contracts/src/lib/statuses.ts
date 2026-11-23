@@ -21,9 +21,18 @@ export type Mode = (typeof MODES)[number];
 export const QUIZ_STATUSES = ['DRAFT', 'PUBLISHED'] as const;
 export type QuizStatus = (typeof QUIZ_STATUSES)[number];
 
-// Công khai: hiện ở trang chủ để tự chơi và nhân bản (RB-45).
-export const QUIZ_VISIBILITIES = ['PRIVATE', 'PUBLIC'] as const;
+// Công khai: hiện ở trang chủ để tự chơi và nhân bản (RB-45). PENDING_REVIEW: đã bật Công khai nhưng AI nghi ngờ
+// hoặc lỗi, chờ quản trị nền tảng duyệt, chưa hiện ở trang chủ (RB-99). Máy chủ đặt, client không gửi giá trị này.
+export const QUIZ_VISIBILITIES = [
+  'PRIVATE',
+  'PUBLIC',
+  'PENDING_REVIEW',
+] as const;
 export type QuizVisibility = (typeof QUIZ_VISIBILITIES)[number];
+
+/** Giá trị client được gửi khi bật, tắt Công khai hoặc xuất bản. */
+export const QUIZ_VISIBILITY_CHOICES = ['PRIVATE', 'PUBLIC'] as const;
+export type QuizVisibilityChoice = (typeof QUIZ_VISIBILITY_CHOICES)[number];
 
 // Vòng đời phiên live: CHỜ → ĐANG CHẠY → KẾT THÚC, không quay ngược (RB-05).
 export const LIVE_SESSION_STATUSES = ['WAITING', 'RUNNING', 'ENDED'] as const;

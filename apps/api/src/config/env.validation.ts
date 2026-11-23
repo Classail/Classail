@@ -121,6 +121,11 @@ export class Env {
   @IsString()
   ESSAY_AI_THINKING?: string;
 
+  /** Mô hình Gemini kiểm duyệt quiz trước khi công khai; mặc định gemini-3.5-flash-lite (RB-99). */
+  @IsOptional()
+  @IsString()
+  QUIZ_MODERATION_MODEL?: string;
+
   /** Hạn mức chi phí AI mỗi bài và mỗi tháng (USD); mặc định AI_GRADING_LIMITS ở contracts (RB-81). */
   @IsOptional()
   @IsNumber()

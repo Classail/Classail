@@ -2,6 +2,10 @@ import type { QuestionData } from '../../common/questions';
 import type {
   Question,
   Quiz,
+  QuizModeration,
+  QuizModerationStatus,
+  QuizModerationTrigger,
+  QuizModerationVerdict,
   QuizStatus,
   QuizVisibility,
 } from '../../generated/prisma/client';
@@ -14,6 +18,28 @@ export type QuizListItem = Quiz & {
   _count: { questions: number; assignments: number; liveSessions: number };
   revision: { id: string } | null;
 };
+
+/** Một lần kiểm duyệt mới (DR-28). */
+export interface NewQuizModeration {
+  quizId: string;
+  quizVersion: number;
+  trigger: QuizModerationTrigger;
+  verdict: QuizModerationVerdict;
+  categories: string[];
+  aiReason: string;
+  aiModel: string | null;
+  checkedAt: Date;
+  status: QuizModerationStatus;
+}
+
+/** Chi phí một lần gọi AI kiểm duyệt, ghi vào ai_calls như chấm tự luận (RB-81). */
+export interface ModerationAiCall {
+  model: string;
+  units: number;
+  costUsd: number;
+  ok: boolean;
+  errorCode: string | null;
+}
 
 export interface QuizContent {
   title: string;
@@ -68,7 +94,20 @@ export interface QuizzesRepository {
     content: QuizContent,
   ): Promise<QuizWithQuestions | null>;
 
+  /** PUBLIC, PENDING_REVIEW chỉ đặt được cho quiz gốc đã xuất bản; không thì QUIZ_NOT_PUBLISHED. */
   setVisibility(id: string, visibility: QuizVisibility): Promise<void>;
+
+  /** Lần kiểm duyệt gần nhất của quiz, null khi chưa có (RB-99). */
+  latestModeration(quizId: string): Promise<QuizModeration | null>;
+
+  /** Ghi một lần kiểm duyệt; trước đó chuyển các lần PENDING cũ của quiz sang WITHDRAWN. */
+  recordModeration(data: NewQuizModeration): Promise<QuizModeration>;
+
+  /** Chủ quiz tắt Công khai khi đang chờ duyệt: các lần PENDING chuyển WITHDRAWN. */
+  withdrawPendingModerations(quizId: string): Promise<void>;
+
+  /** Ghi nhật ký chi phí AI (ai_calls, exam_id null, question_index -1). */
+  logModerationCall(call: ModerationAiCall): Promise<void>;
 
   publish(id: string, visibility: QuizVisibility, at: Date): Promise<void>;
 

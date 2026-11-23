@@ -1,7 +1,11 @@
 // Nhóm quiz (SCRUM-91) và quiz công khai (BR-GST-06, RB-45).
 import type { Id, IsoDate, QuestionForPlayer } from './http';
 import type { AnyQuestionInput } from './question-types';
-import type { QuizStatus, QuizVisibility } from './statuses';
+import type {
+  QuizStatus,
+  QuizVisibility,
+  QuizVisibilityChoice,
+} from './statuses';
 
 export interface QuestionInput {
   text: string;
@@ -46,6 +50,39 @@ export interface QuizDetail {
   questions: (AnyQuestionInput & { id: Id })[];
   publishedAt: IsoDate | null;
   updatedAt: IsoDate;
+  /** Lần kiểm duyệt gần nhất (RB-99); null khi quiz chưa bật Công khai lần nào. */
+  moderation: QuizModerationOwnerView | null;
+}
+
+// ---------- Kiểm duyệt quiz công khai (BR-21, RB-98, RB-99, DR-28) ----------
+
+/** Nhóm nội dung AI nghi ngờ (RB-99). */
+export const QUIZ_MODERATION_CATEGORIES = [
+  'VIOLENCE',
+  'HATE',
+  'SEXUAL',
+  'SELF_HARM',
+  'DRUGS',
+  'SCAM_SPAM',
+  'PERSONAL_INFO',
+  'OTHER',
+] as const;
+export type QuizModerationCategory =
+  (typeof QUIZ_MODERATION_CATEGORIES)[number];
+
+export type QuizModerationTrigger = 'MAKE_PUBLIC' | 'REVISION';
+export type QuizModerationVerdict = 'SAFE' | 'SUSPICIOUS' | 'ERROR';
+export type QuizModerationStatus =
+  'AUTO_APPROVED' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+
+/** Phần chủ quiz thấy: trạng thái và lý do từ chối; không có lý do của AI. */
+export interface QuizModerationOwnerView {
+  status: QuizModerationStatus;
+  trigger: QuizModerationTrigger;
+  checkedAt: IsoDate;
+  /** Lý do quản trị nền tảng ghi khi từ chối; null ở trạng thái khác. */
+  rejectedReason: string | null;
+  decidedAt: IsoDate | null;
 }
 
 /** PUT /quizzes/{id} */
@@ -59,12 +96,13 @@ export interface SaveQuizRequest {
 
 /** PATCH /quizzes/{id} */
 export interface UpdateQuizVisibilityRequest {
-  visibility: QuizVisibility;
+  /** PUBLIC qua kiểm duyệt AI: an toàn thì PUBLIC, nghi ngờ hoặc lỗi thì PENDING_REVIEW (RB-99). */
+  visibility: QuizVisibilityChoice;
 }
 
 /** POST /quizzes/{id}/publish */
 export interface PublishQuizRequest {
-  visibility: QuizVisibility;
+  visibility: QuizVisibilityChoice;
 }
 
 /** POST /quizzes/{id}/duplicate */
