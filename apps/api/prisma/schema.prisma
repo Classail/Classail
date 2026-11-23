@@ -258,6 +258,8 @@ model Account {
   deletedAt       DateTime?       @map("deleted_at") @db.Timestamptz(3)
   /// Giao diện Sáng, Tối, Theo máy (RB-97); màn live luôn là Sân khấu.
   theme           ThemePreference @default(SYSTEM)
+  /// Quản trị nền tảng (RB-98): đội vận hành đặt bằng SQL, không có màn cấp quyền.
+  isPlatformAdmin Boolean         @default(false) @map("is_platform_admin")
   /// Ngôn ngữ giao diện web: VI (mặc định) hoặc EN (RB-96).
   locale          Locale          @default(VI)
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -778,12 +780,15 @@ model QuizReport {
   /// Tối đa 500 ký tự; rỗng khi không ghi.
   note       String           @default("")
   createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Quản trị nền tảng đã xử lý (ẩn quiz hoặc bỏ qua báo cáo, RB-98); null là còn trong hàng chờ.
+  resolvedAt DateTime?        @map("resolved_at") @db.Timestamptz(3)
 
   quiz     Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
   reporter Account @relation(fields: [reporterId], references: [id], onDelete: Cascade)
 
   @@unique([quizId, reporterId])
   @@index([createdAt])
+  @@index([resolvedAt, quizId])
   @@map("quiz_reports")
 }
 

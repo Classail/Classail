@@ -14,6 +14,7 @@ export const aShell = defineMessages(
       games: 'Trò chơi',
       examRooms: 'Phòng thi',
       members: 'Thành viên',
+      platform: 'Quản trị nền tảng',
       account: 'Tài khoản',
       groupOrg: 'Tổ chức',
       groupWork: 'Làm việc',
@@ -42,6 +43,7 @@ export const aShell = defineMessages(
     },
     menu: {
       account: 'Tài khoản',
+      platform: 'Quản trị nền tảng',
       switchTo: 'Sang {mode}',
       signOut: 'Đăng xuất',
     },
@@ -89,6 +91,7 @@ export const aShell = defineMessages(
       games: 'Games',
       examRooms: 'Exam rooms',
       members: 'Members',
+      platform: 'Platform admin',
       account: 'Account',
       groupOrg: 'Organization',
       groupWork: 'Workspace',
@@ -117,6 +120,7 @@ export const aShell = defineMessages(
     },
     menu: {
       account: 'Account',
+      platform: 'Platform admin',
       switchTo: 'Switch to {mode}',
       signOut: 'Sign out',
     },

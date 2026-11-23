@@ -20,6 +20,8 @@ export const P = {
   forbiddenRole: '/forbidden?type=role', // C-06: trang thuộc giao diện khác
   forbiddenOrg: '/forbidden?type=org', // C-06: lớp, giao bài, Người học chỉ có trong tổ chức
   account: '/account', // C-07
+  platform: '/platform', // Quản trị nền tảng: hàng chờ duyệt, báo cáo (F52)
+  platformQuiz: (id: string) => `/platform/quizzes/${id}`, // Quản trị nền tảng: xem, quyết định một quiz
   notifications: '/notifications', // N-01
   email: (id: 'invitation' | 'activation' | 'verify' | 'reset') =>
     `/emails/${id}`, // E-01..E-04

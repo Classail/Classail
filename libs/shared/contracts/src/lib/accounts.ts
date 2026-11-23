@@ -36,6 +36,8 @@ export interface MeResponse {
   theme: ThemePreference;
   /** Ngôn ngữ giao diện web (RB-96); mặc định VI. */
   locale: Locale;
+  /** Quản trị nền tảng (RB-98): hiện mục Quản trị nền tảng; đội vận hành đặt trong database. */
+  isPlatformAdmin: boolean;
 }
 
 /** Ngôn ngữ giao diện web (RB-96, DR-27). Nội dung người dùng nhập và email của Supabase không dịch. */

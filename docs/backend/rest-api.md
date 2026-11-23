@@ -152,6 +152,23 @@ Quyền dữ liệu cá nhân (F36, BRD v0.8 BR-14, RB-62 đến RB-66). `GET /m
 
 Hiện trạng cần sửa (soát nghiệp vụ 21/11, `docs/testing/soat-nghiep-vu-2026-11-21.md`): loại thành viên đang xoá hẳn dòng `org_members` kèm MSSV, trái RB-34 (SCRUM-186); kích hoạt luôn chuyển dòng sang `PENDING` nên sinh viên do giảng viên nhập phải chấp nhận lời mời mới vào được lớp, trái RB-56, AC-21 (SCRUM-147).
 
+### Quản trị nền tảng (F52, BRD v1.0 RB-98)
+
+Chỉ tài khoản có `accounts.is_platform_admin = true` (đội vận hành đặt bằng SQL, `docs/operations/runbook.md` mục 7.1); người khác, kể cả quản trị tổ chức, nhận `403 PLATFORM_ADMIN_ONLY`. `GET /me` trả `isPlatformAdmin` để web hiện mục Quản trị nền tảng. Mỗi quyết định gửi thông báo trong ứng dụng cho chủ quiz và phát `EVENTS.auditAction` (`quiz.moderation_approve`, `quiz.moderation_reject`, `quiz.public_hide`, `quiz.public_unhide`, `quiz.reports_dismiss`). Request mẫu: `apps/api/http/platform-admin.http`.
+
+| Phương thức | Đường dẫn                                            | Việc                                                                                                                                   | Quy tắc      |
+| ----------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| GET         | `/platform-admin/moderation-queue`                   | Lần kiểm `PENDING`, cũ nhất trước, kèm nhóm và lý do của AI                                                                            | RB-99        |
+| GET         | `/platform-admin/report-queue`                       | Quiz có báo cáo chưa xử lý (`quiz_reports.resolved_at` null), nhiều báo cáo trước                                                      | RB-67        |
+| GET         | `/platform-admin/quizzes/{quizId}`                   | Nội dung, lịch sử kiểm duyệt, báo cáo (không có người báo cáo)                                                                         | RB-67        |
+| POST        | `/platform-admin/moderations/{moderationId}/approve` | Duyệt: `MAKE_PUBLIC` thì quiz sang `PUBLIC` (409 `MODERATION_OUTDATED` khi nội dung đổi hay chủ quiz đã tắt); `REVISION` chỉ ghi duyệt | RB-98, RB-99 |
+| POST        | `/platform-admin/moderations/{moderationId}/reject`  | Từ chối, body `reason` (1–500 ký tự); quiz về `PRIVATE`, chủ quiz thấy lý do                                                           | RB-98, RB-99 |
+| POST        | `/platform-admin/quizzes/{quizId}/hide`              | Ẩn, body `reason`: `public_hidden_at`, `PRIVATE`, đóng báo cáo và lần kiểm đang chờ                                                    | RB-68        |
+| POST        | `/platform-admin/quizzes/{quizId}/unhide`            | Bỏ ẩn; quiz vẫn riêng tư                                                                                                               | RB-68        |
+| POST        | `/platform-admin/quizzes/{quizId}/reports/dismiss`   | Bỏ qua báo cáo không vi phạm                                                                                                           | RB-98        |
+
+Lần kiểm đã quyết định hay đã rút trả `409 MODERATION_ALREADY_DECIDED`; không có thì `404 MODERATION_NOT_FOUND`.
+
 ### Quizzes (E3, SCRUM-91)
 
 | Phương thức | Đường dẫn                            | Quyền                     | Việc                                                               | Màn, quy tắc       |

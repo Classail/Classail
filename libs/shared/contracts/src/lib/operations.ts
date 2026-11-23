@@ -19,6 +19,9 @@ export const AUDIT_ACTIONS = [
   'quiz.delete',
   'quiz.public_hide',
   'quiz.public_unhide',
+  'quiz.moderation_approve',
+  'quiz.moderation_reject',
+  'quiz.reports_dismiss',
   // Lớp
   'class.create',
   'class.code_reset',

@@ -220,6 +220,7 @@ describe('OrganizationsService', () => {
     deletedAt: null,
     theme: 'SYSTEM' as const,
     locale: 'VI' as const,
+    isPlatformAdmin: false,
     createdAt: NOW,
     updatedAt: NOW,
     memberships: [],

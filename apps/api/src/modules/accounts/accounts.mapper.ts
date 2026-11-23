@@ -46,6 +46,7 @@ export function toMeResponse(
     mustAcceptTerms: profile.termsVersion !== LEGAL_TERMS_VERSION,
     theme: profile.theme,
     locale: profile.locale,
+    isPlatformAdmin: profile.isPlatformAdmin,
   };
 }
 

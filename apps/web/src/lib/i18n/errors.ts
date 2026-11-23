@@ -49,6 +49,11 @@ export const ERROR_MESSAGES_EN: Record<
   QUIZ_REPORT_OWN: "You can't report your own quiz.",
   QUIZ_ALREADY_REPORTED: "You've already reported this quiz.",
   QUIZ_PUBLIC_BLOCKED: "This quiz has been hidden and can't be made public.",
+  PLATFORM_ADMIN_ONLY: 'Only platform admins can do this.',
+  MODERATION_NOT_FOUND: "We couldn't find this review.",
+  MODERATION_ALREADY_DECIDED: 'This review has already been handled.',
+  MODERATION_OUTDATED:
+    'The quiz changed or is no longer pending, so this review no longer applies.',
   CLASS_NOT_FOUND: "We couldn't find this class.",
   CLASS_ARCHIVED: 'This class is archived.',
   CLASS_CODE_INVALID: 'This class code is invalid or no longer open.',
