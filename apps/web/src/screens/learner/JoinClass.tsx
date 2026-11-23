@@ -12,6 +12,8 @@ import { LearnerShell } from '../../shells';
 import { api, errorMessage, isApiError } from '../../lib/api';
 import { useMe, useSession } from '../../lib/session';
 import { P } from '../../routes';
+import { useT } from '../../lib/i18n';
+import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { fetchMyClasses } from './data';
 
 type Result =
@@ -43,6 +45,7 @@ export function JoinClass() {
   const me = useMe();
   const reloadMe = useSession((s) => s.load);
   const nav = useNavigate();
+  const t = useT(cLearner);
 
   // Mã từ QR: tra trước tên lớp (GET /class-enrollments/{code}) để báo sớm mã sai hay lớp đã lưu trữ.
   useEffect(() => {
@@ -86,28 +89,28 @@ export function JoinClass() {
       // Tài khoản không phải Người học trong tổ chức của lớp: trang Không có quyền (AC-11, RB-46).
       else if (isApiError(err, 'ORG_ROLE_REQUIRED'))
         nav(P.forbiddenOrg, { replace: true });
-      else toast(errorMessage(err, 'Chưa vào được lớp. Thử lại.'), 'danger');
+      else toast(errorMessage(err, t('join.notJoined')), 'danger');
     } finally {
       setBusy(false);
     }
   };
 
-  let hint = 'Giáo viên đưa mã này ở màn hình Chi tiết lớp.';
+  let hint = t('join.hint');
   if (preset && !res)
     hint =
       lookup && code === preset
-        ? `Mã được điền sẵn từ mã QR bạn vừa quét (lớp ${lookup.name}). Kiểm tra rồi bấm Vào lớp.`
-        : 'Mã được điền sẵn từ mã QR bạn vừa quét. Kiểm tra rồi bấm Vào lớp.';
+        ? t('join.presetNamed', { name: lookup.name })
+        : t('join.preset');
   const error =
     res?.kind === 'invalid'
-      ? 'Mã không hợp lệ hoặc lớp đã lưu trữ. Hỏi giáo viên mã mới.'
+      ? t('join.invalid')
       : res?.kind === 'archived'
-        ? 'Lớp này đã lưu trữ và không nhận thành viên mới. Hỏi giáo viên.'
+        ? t('join.archived')
         : undefined;
 
   return (
     <LearnerShell
-      title="Vào lớp"
+      title={t('join.title')}
       tabs={false}
       noBell
       footer={
@@ -116,7 +119,7 @@ export function JoinClass() {
           onClick={() => void submit()}
           disabled={busy || (!code.trim() && !res)}
         >
-          {res?.kind === 'joined' ? 'Về trang chính' : 'Vào lớp'}
+          {res?.kind === 'joined' ? t('common.backHome') : t('join.submit')}
         </Button>
       }
     >
@@ -124,15 +127,15 @@ export function JoinClass() {
         onSubmit={(e) => void submit(e)}
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
-        <h1 className="h3">Vào lớp bằng mã</h1>
+        <h1 className="h3">{t('join.heading')}</h1>
         <TextField
-          label="Mã lớp"
+          label={t('join.codeLabel')}
           value={code}
           onChange={(e) => {
             setCode(e.target.value.toUpperCase().slice(0, 6));
             if (res?.kind !== 'joined') setRes(null);
           }}
-          placeholder="6 ký tự, ví dụ K7P2QX"
+          placeholder={t('join.codePlaceholder')}
           hint={res?.kind === 'joined' ? undefined : hint}
           error={error}
           readOnly={res?.kind === 'joined'}
@@ -141,9 +144,8 @@ export function JoinClass() {
           maxLength={6}
         />
         {preset && !res && me && (
-          <Notice tone="info" title={`Bạn đã đăng nhập là ${me.name}`}>
-            Vào lớp bằng tài khoản này. Mỗi người chỉ có một lần tham gia mỗi
-            lớp.
+          <Notice tone="info" title={t('join.signedInAs', { name: me.name })}>
+            {t('join.signedInText')}
           </Notice>
         )}
         {res?.kind === 'joined' && (
@@ -151,14 +153,17 @@ export function JoinClass() {
             tone="success"
             title={
               res.joined.alreadyMember
-                ? `Bạn đã là thành viên lớp ${res.joined.className}`
-                : `Đã vào lớp ${res.joined.className}`
+                ? t('join.alreadyMember', { name: res.joined.className })
+                : t('join.joined', { name: res.joined.className })
             }
           >
             {res.info
-              ? `Giáo viên: ${res.info.teacherName} · ${res.info.memberCount} người học. `
+              ? t('join.joinedInfo', {
+                  teacher: res.info.teacherName,
+                  count: res.info.memberCount,
+                })
               : ''}
-            Bài giao mới sẽ hiện ở Trang chính.
+            {t('join.joinedNext')}
           </Notice>
         )}
       </form>

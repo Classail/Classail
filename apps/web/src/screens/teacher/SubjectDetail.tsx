@@ -36,6 +36,11 @@ import { Gate } from './Gate';
 import { quizApi } from './quizApi';
 import { subjectApi } from './subjectApi';
 import { liveApi } from '../live/api';
+import { common, useT } from '../../lib/i18n';
+import { eSubject } from '../../lib/i18n/messages/e-subject';
+
+/** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
+const NAV = 'subjects' as const;
 
 type DialogKind =
   'edit' | 'class' | 'class-existing' | 'quiz' | 'assign' | 'live' | null;
@@ -46,11 +51,8 @@ type Loaded = {
   unclassified: ClassSummary[];
 };
 
-const terms = [
-  { value: 'HK1', label: 'Học kỳ 1' },
-  { value: 'HK2', label: 'Học kỳ 2' },
-  { value: 'HK3', label: 'Học kỳ hè' },
-];
+/** Học kỳ; nhãn dịch lúc vẽ theo khoá `term.<giá trị>`. */
+const TERMS = ['HK1', 'HK2', 'HK3'] as const;
 
 /** F10 — kho quiz và các lớp theo học kỳ của một môn. */
 export default function SubjectDetail() {
@@ -68,6 +70,12 @@ export default function SubjectDetail() {
   const [existingClassId, setExistingClassId] = useState('');
   const [selectedQuiz, setSelectedQuiz] = useState('');
   const [selectedClass, setSelectedClass] = useState('');
+  const t = useT(eSubject);
+  const tc = useT(common);
+  const terms = TERMS.map((value) => ({
+    value,
+    label: t(`term.${value}`),
+  }));
 
   const q = useApiQuery<Loaded>(
     ['subject', subjectId],
@@ -127,7 +135,7 @@ export default function SubjectDetail() {
         code: code.trim().toUpperCase(),
         name: name.trim(),
       });
-      toast('Đã lưu môn học');
+      toast(t('detail.saved'));
       setDialog(null);
       await q.reload();
     } catch (cause) {
@@ -135,7 +143,7 @@ export default function SubjectDetail() {
       setError(
         errors.code ??
           errors.name ??
-          errorMessage(cause, 'Chưa lưu được môn học.'),
+          errorMessage(cause, t('detail.saveFailed')),
       );
     } finally {
       setBusy(false);
@@ -147,13 +155,10 @@ export default function SubjectDetail() {
     setBusy(true);
     try {
       await subjectApi.update(subject.id, { archived: !subject.archived });
-      toast(subject.archived ? 'Đã mở lưu trữ môn' : 'Đã lưu trữ môn');
+      toast(subject.archived ? t('detail.unarchived') : t('detail.archived'));
       await q.reload();
     } catch (cause) {
-      toast(
-        errorMessage(cause, 'Chưa cập nhật được trạng thái môn.'),
-        'danger',
-      );
+      toast(errorMessage(cause, t('detail.archiveFailed')), 'danger');
     } finally {
       setBusy(false);
     }
@@ -161,7 +166,7 @@ export default function SubjectDetail() {
 
   const createClass = async () => {
     if (!subject || busy || !className.trim()) {
-      setError('Nhập tên lớp.');
+      setError(t('detail.classNameRequired'));
       return;
     }
     setBusy(true);
@@ -172,11 +177,11 @@ export default function SubjectDetail() {
         academicYear: academicYear.trim(),
         ...(copyFrom ? { copyLiveFormFromClassId: copyFrom } : {}),
       });
-      toast('Đã tạo lớp mới');
+      toast(t('detail.classCreated'));
       setDialog(null);
       await q.reload();
     } catch (cause) {
-      setError(errorMessage(cause, 'Chưa tạo được lớp.'));
+      setError(errorMessage(cause, t('detail.classCreateFailed')));
     } finally {
       setBusy(false);
     }
@@ -184,17 +189,17 @@ export default function SubjectDetail() {
 
   const addQuiz = async () => {
     if (!subject || busy || !selectedQuiz) {
-      setError('Chọn một quiz.');
+      setError(t('detail.quizRequired'));
       return;
     }
     setBusy(true);
     try {
       await subjectApi.addQuizzes(subject.id, { quizIds: [selectedQuiz] });
-      toast('Đã thêm quiz vào kho môn');
+      toast(t('detail.quizAdded'));
       setDialog(null);
       await q.reload();
     } catch (cause) {
-      setError(errorMessage(cause, 'Chưa thêm được quiz.'));
+      setError(errorMessage(cause, t('detail.quizAddFailed')));
     } finally {
       setBusy(false);
     }
@@ -208,11 +213,11 @@ export default function SubjectDetail() {
         semester,
         academicYear: academicYear.trim(),
       });
-      toast('Đã xếp lớp vào môn');
+      toast(t('detail.classAssigned'));
       setDialog(null);
       await q.reload();
     } catch (cause) {
-      setError(errorMessage(cause, 'Chưa xếp được lớp vào môn.'));
+      setError(errorMessage(cause, t('detail.classAssignFailed')));
     } finally {
       setBusy(false);
     }
@@ -223,10 +228,10 @@ export default function SubjectDetail() {
     setBusy(true);
     try {
       await subjectApi.removeQuiz(subject.id, quizId);
-      toast('Đã bỏ quiz khỏi kho môn');
+      toast(t('detail.quizRemoved'));
       await q.reload();
     } catch (cause) {
-      toast(errorMessage(cause, 'Chưa bỏ được quiz.'), 'danger');
+      toast(errorMessage(cause, t('detail.quizRemoveFailed')), 'danger');
     } finally {
       setBusy(false);
     }
@@ -234,7 +239,7 @@ export default function SubjectDetail() {
 
   const createAssignment = async () => {
     if (!selectedQuiz || !selectedClass || busy) {
-      setError('Chọn quiz và lớp.');
+      setError(t('detail.pickBoth'));
       return;
     }
     setBusy(true);
@@ -243,10 +248,10 @@ export default function SubjectDetail() {
         method: 'POST',
         body: { quizId: selectedQuiz, classId: selectedClass },
       });
-      toast('Đã giao bài cho lớp');
+      toast(t('detail.assigned'));
       nav(P.assignment(assignment.id));
     } catch (cause) {
-      setError(errorMessage(cause, 'Chưa giao được bài.'));
+      setError(errorMessage(cause, t('detail.assignFailed')));
     } finally {
       setBusy(false);
     }
@@ -254,7 +259,7 @@ export default function SubjectDetail() {
 
   const createLive = async () => {
     if (!selectedQuiz || !selectedClass || busy) {
-      setError('Chọn quiz và lớp.');
+      setError(t('detail.pickBoth'));
       return;
     }
     setBusy(true);
@@ -268,7 +273,7 @@ export default function SubjectDetail() {
       });
       nav(P.host(session.id));
     } catch (cause) {
-      setError(errorMessage(cause, 'Chưa mở được live.'));
+      setError(errorMessage(cause, t('detail.liveFailed')));
     } finally {
       setBusy(false);
     }
@@ -278,18 +283,21 @@ export default function SubjectDetail() {
 
   return (
     <TeacherShell
-      active="Môn học"
-      title={subject ? `${subject.code} · ${subject.name}` : 'Môn học'}
+      active={NAV}
+      title={subject ? `${subject.code} · ${subject.name}` : t('detail.title')}
       sub={
         subject
-          ? `${subject.classCount} lớp · ${subject.quizCount} quiz trong kho`
+          ? t('detail.sub', {
+              classes: subject.classCount,
+              quizzes: subject.quizCount,
+            })
           : undefined
       }
       actions={
         subject && (
           <>
             <Button variant="ghost" icon={Pencil} onClick={() => open('edit')}>
-              Sửa
+              {tc('action.edit')}
             </Button>
             <Button
               variant="secondary"
@@ -297,7 +305,7 @@ export default function SubjectDetail() {
               onClick={() => void archiveSubject()}
               disabled={busy}
             >
-              {subject.archived ? 'Bỏ lưu trữ' : 'Lưu trữ'}
+              {subject.archived ? t('detail.unarchive') : t('detail.archive')}
             </Button>
           </>
         )
@@ -306,14 +314,14 @@ export default function SubjectDetail() {
       <Gate
         state={q.state}
         retry={q.retry}
-        error={{ title: 'Không tải được môn học' }}
+        error={{ title: t('detail.loadFailed') }}
         loading={<SkelCards n={3} />}
         empty={
           <Card>
             <EmptyState
               icon={BookOpen}
-              title="Không tìm thấy môn học"
-              text="Môn học có thể đã bị xoá hoặc bạn không có quyền xem."
+              title={t('detail.notFoundTitle')}
+              text={t('detail.notFoundText')}
             />
           </Card>
         }
@@ -339,10 +347,8 @@ export default function SubjectDetail() {
                   }}
                 >
                   <div>
-                    <h2 className="h2">Lớp theo học kỳ</h2>
-                    <p className="sm muted">
-                      Lớp cũ chưa chọn môn nằm ở “Chưa phân loại”.
-                    </p>
+                    <h2 className="h2">{t('detail.termsTitle')}</h2>
+                    <p className="sm muted">{t('detail.termsHint')}</p>
                   </div>
                   <Button
                     size="sm"
@@ -350,12 +356,12 @@ export default function SubjectDetail() {
                     onClick={() => open('class')}
                     disabled={subject.archived}
                   >
-                    Tạo lớp
+                    {t('detail.createClass')}
                   </Button>
                 </div>
                 {subject.terms.length === 0 &&
                 q.data?.unclassified.length === 0 ? (
-                  <p className="sm muted">Chưa có lớp nào trong môn.</p>
+                  <p className="sm muted">{t('detail.noClasses')}</p>
                 ) : (
                   <div
                     style={{
@@ -367,8 +373,8 @@ export default function SubjectDetail() {
                     {subject.terms.map((term) => (
                       <section key={`${term.academicYear}-${term.semester}`}>
                         <div className="label" style={{ marginBottom: 6 }}>
-                          {term.academicYear ?? 'Chưa có năm học'} ·{' '}
-                          {term.semester ?? 'Chưa có học kỳ'}
+                          {term.academicYear ?? t('detail.noYear')} ·{' '}
+                          {term.semester ?? t('detail.noSemester')}
                         </div>
                         <div
                           style={{
@@ -387,7 +393,7 @@ export default function SubjectDetail() {
                     {(q.data?.unclassified.length ?? 0) > 0 && (
                       <section>
                         <div className="label" style={{ marginBottom: 6 }}>
-                          Chưa phân loại
+                          {t('detail.unclassified')}
                         </div>
                         <div
                           style={{
@@ -407,7 +413,7 @@ export default function SubjectDetail() {
                                   disabled={subject.archived}
                                   onClick={() => openExistingClass(item.id)}
                                 >
-                                  Xếp vào môn
+                                  {t('detail.addToSubject')}
                                 </Button>
                               }
                             />
@@ -430,10 +436,8 @@ export default function SubjectDetail() {
                   }}
                 >
                   <div>
-                    <h2 className="h2">Kho quiz</h2>
-                    <p className="sm muted">
-                      Một quiz dùng lại cho nhiều lớp và nhiều môn.
-                    </p>
+                    <h2 className="h2">{t('detail.bankTitle')}</h2>
+                    <p className="sm muted">{t('detail.bankHint')}</p>
                   </div>
                   <Button
                     size="sm"
@@ -441,11 +445,11 @@ export default function SubjectDetail() {
                     onClick={() => open('quiz')}
                     disabled={subject.archived || availableQuizzes.length === 0}
                   >
-                    Thêm quiz
+                    {t('detail.addQuiz')}
                   </Button>
                 </div>
                 {subject.quizzes.length === 0 ? (
-                  <p className="sm muted">Chưa có quiz trong kho môn.</p>
+                  <p className="sm muted">{t('detail.bankEmpty')}</p>
                 ) : (
                   <div
                     style={{
@@ -478,10 +482,16 @@ export default function SubjectDetail() {
                             {quiz.title}
                           </div>
                           <div className="sm muted">
-                            {quiz.questionCount} câu ·{' '}
+                            {t(
+                              quiz.questionCount === 1
+                                ? 'detail.questionOne'
+                                : 'detail.questionMany',
+                              { count: quiz.questionCount },
+                            )}{' '}
+                            ·{' '}
                             {quiz.status === 'PUBLISHED'
-                              ? 'Đã xuất bản'
-                              : 'Bản nháp'}
+                              ? t('detail.published')
+                              : t('detail.draft')}
                           </div>
                         </div>
                         <Button
@@ -489,7 +499,9 @@ export default function SubjectDetail() {
                           variant="ghost"
                           iconOnly
                           icon={X}
-                          aria-label={`Bỏ quiz ${quiz.title}`}
+                          aria-label={t('detail.removeQuiz', {
+                            title: quiz.title,
+                          })}
                           disabled={subject.archived}
                           onClick={() => void removeQuiz(quiz.id)}
                         />
@@ -511,10 +523,8 @@ export default function SubjectDetail() {
                 }}
               >
                 <div>
-                  <h2 className="h2">Dùng quiz cho lớp</h2>
-                  <p className="sm muted">
-                    Chọn lớp và quiz trong kho để giao bài hoặc mở live.
-                  </p>
+                  <h2 className="h2">{t('detail.useTitle')}</h2>
+                  <p className="sm muted">{t('detail.useHint')}</p>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <Button
@@ -526,7 +536,7 @@ export default function SubjectDetail() {
                       subject.quizzes.length === 0
                     }
                   >
-                    Giao bài
+                    {t('detail.assign')}
                   </Button>
                   <Button
                     variant="secondary"
@@ -538,7 +548,7 @@ export default function SubjectDetail() {
                       subject.quizzes.length === 0
                     }
                   >
-                    Mở live
+                    {t('detail.live')}
                   </Button>
                 </div>
               </div>
@@ -549,21 +559,21 @@ export default function SubjectDetail() {
 
       {dialog === 'edit' && subject && (
         <Dialog
-          title="Sửa môn học"
+          title={t('detail.editTitle')}
           onClose={() => setDialog(null)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setDialog(null)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button onClick={() => void saveSubject()} disabled={busy}>
-                Lưu thay đổi
+                {tc('action.saveChanges')}
               </Button>
             </>
           }
         >
           <TextField
-            label="Mã môn"
+            label={t('list.codeLabel')}
             value={code}
             error={error}
             onChange={(event) => {
@@ -572,7 +582,7 @@ export default function SubjectDetail() {
             }}
           />
           <TextField
-            label="Tên môn"
+            label={t('list.nameLabel')}
             value={name}
             onChange={(event) => {
               setName(event.target.value);
@@ -583,23 +593,23 @@ export default function SubjectDetail() {
       )}
       {dialog === 'class' && subject && (
         <Dialog
-          title="Tạo lớp cho môn"
+          title={t('detail.createClassTitle')}
           onClose={() => setDialog(null)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setDialog(null)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button onClick={() => void createClass()} disabled={busy}>
-                Tạo lớp
+                {t('detail.createClass')}
               </Button>
             </>
           }
         >
           <TextField
-            label="Tên lớp"
+            label={t('detail.classNameLabel')}
             value={className}
-            placeholder="Ví dụ: 24CLC03"
+            placeholder={t('detail.classNamePlaceholder')}
             error={error}
             onChange={(event) => {
               setClassName(event.target.value);
@@ -610,7 +620,7 @@ export default function SubjectDetail() {
             style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
           >
             <SelectField
-              label="Học kỳ"
+              label={t('detail.semester')}
               value={semester}
               options={terms}
               onChange={(event) =>
@@ -618,17 +628,17 @@ export default function SubjectDetail() {
               }
             />
             <TextField
-              label="Năm học"
+              label={t('detail.academicYear')}
               value={academicYear}
               placeholder="2026-2027"
               onChange={(event) => setAcademicYear(event.target.value)}
             />
           </div>
           <SelectField
-            label="Chép form live từ lớp cũ"
+            label={t('detail.copyForm')}
             value={copyFrom}
             options={[
-              { value: '', label: 'Không chép' },
+              { value: '', label: t('detail.noCopy') },
               ...classes
                 .filter((item) => item.subjectId === subject.id)
                 .map((item) => ({ value: item.id, label: item.name })),
@@ -639,24 +649,24 @@ export default function SubjectDetail() {
       )}
       {dialog === 'class-existing' && subject && (
         <Dialog
-          title="Xếp lớp vào môn"
+          title={t('detail.assignClassTitle')}
           onClose={() => setDialog(null)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setDialog(null)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button
                 onClick={() => void assignExistingClass()}
                 disabled={busy}
               >
-                Xếp vào môn
+                {t('detail.addToSubject')}
               </Button>
             </>
           }
         >
           <SelectField
-            label="Học kỳ"
+            label={t('detail.semester')}
             value={semester}
             options={terms}
             error={error}
@@ -665,7 +675,7 @@ export default function SubjectDetail() {
             }
           />
           <TextField
-            label="Năm học"
+            label={t('detail.academicYear')}
             value={academicYear}
             placeholder="2026-2027"
             onChange={(event) => setAcademicYear(event.target.value)}
@@ -674,21 +684,21 @@ export default function SubjectDetail() {
       )}
       {dialog === 'quiz' && (
         <Dialog
-          title="Thêm quiz vào kho môn"
+          title={t('detail.addQuizTitle')}
           onClose={() => setDialog(null)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setDialog(null)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button onClick={() => void addQuiz()} disabled={busy}>
-                Thêm quiz
+                {t('detail.addQuiz')}
               </Button>
             </>
           }
         >
           <SelectField
-            label="Quiz"
+            label={t('detail.quiz')}
             value={selectedQuiz}
             options={availableQuizzes.map((quiz) => ({
               value: quiz.id,
@@ -701,12 +711,16 @@ export default function SubjectDetail() {
       )}
       {(dialog === 'assign' || dialog === 'live') && subject && (
         <Dialog
-          title={dialog === 'assign' ? 'Giao bài cho lớp' : 'Mở live cho lớp'}
+          title={
+            dialog === 'assign'
+              ? t('detail.assignTitle')
+              : t('detail.liveTitle')
+          }
           onClose={() => setDialog(null)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setDialog(null)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button
                 onClick={() =>
@@ -714,13 +728,13 @@ export default function SubjectDetail() {
                 }
                 disabled={busy}
               >
-                {dialog === 'assign' ? 'Giao bài' : 'Mở live'}
+                {dialog === 'assign' ? t('detail.assign') : t('detail.live')}
               </Button>
             </>
           }
         >
           <SelectField
-            label="Lớp"
+            label={t('detail.class')}
             value={selectedClass}
             options={classes
               .filter((item) => !item.archived)
@@ -732,7 +746,7 @@ export default function SubjectDetail() {
             onChange={(event) => setSelectedClass(event.target.value)}
           />
           <SelectField
-            label="Quiz trong kho môn"
+            label={t('detail.bankQuiz')}
             value={selectedQuiz}
             options={subject.quizzes.map((quiz) => ({
               value: quiz.id,
@@ -753,6 +767,7 @@ function ClassRow({
   item: ClassSummary;
   action?: React.ReactNode;
 }) {
+  const t = useT(eSubject);
   return (
     <div
       className="card"
@@ -765,7 +780,12 @@ function ClassRow({
       >
         <span className="md">{item.name}</span>
         <span className="sm muted" style={{ display: 'block' }}>
-          {item.memberCount} người học · {item.code}
+          {t(
+            item.memberCount === 1
+              ? 'detail.classRowOne'
+              : 'detail.classRowMany',
+            { count: item.memberCount, code: item.code },
+          )}
         </span>
       </a>
       {action}

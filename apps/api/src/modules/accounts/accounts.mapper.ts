@@ -45,6 +45,7 @@ export function toMeResponse(
     termsAcceptedVersion: profile.termsVersion,
     mustAcceptTerms: profile.termsVersion !== LEGAL_TERMS_VERSION,
     theme: profile.theme,
+    locale: profile.locale,
   };
 }
 

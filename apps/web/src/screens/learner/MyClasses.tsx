@@ -13,6 +13,8 @@ import { LearnerShell } from '../../shells';
 import { useApiQuery } from '../../lib/query';
 import { useMe } from '../../lib/session';
 import { P } from '../../routes';
+import { useT } from '../../lib/i18n';
+import { cLearner } from '../../lib/i18n/messages/c-learner';
 import {
   AssignmentCard,
   fetchMyAssignments,
@@ -23,6 +25,7 @@ import {
 /** S-11 Lớp của tôi: lớp đang học và đã lưu trữ; chỉ thấy bài của mình và số người học. */
 export function MyClasses() {
   const me = useMe();
+  const t = useT(cLearner);
   const q = useApiQuery(
     ['my-classes', me?.id],
     async () => {
@@ -36,11 +39,11 @@ export function MyClasses() {
   );
   const back = (
     <Button to={P.learnerHome} variant="secondary" full>
-      Về trang chính
+      {t('common.backHome')}
     </Button>
   );
   const shell = (children: React.ReactNode, footer?: React.ReactNode) => (
-    <LearnerShell title="Lớp của tôi" active="Trang chính" footer={footer}>
+    <LearnerShell title={t('classes.title')} active="home" footer={footer}>
       {children}
     </LearnerShell>
   );
@@ -49,8 +52,8 @@ export function MyClasses() {
   if (q.state === 'error')
     return shell(
       <ErrorState
-        title="Không tải được lớp"
-        text="Máy chủ không phản hồi. Bài của bạn vẫn được lưu; bấm Thử lại."
+        title={t('classes.errorTitle')}
+        text={t('classes.errorText')}
         onRetry={q.retry}
       />,
     );
@@ -58,11 +61,11 @@ export function MyClasses() {
     return shell(
       <EmptyState
         icon={School}
-        title="Bạn chưa vào lớp nào"
-        text="Nhập mã lớp hoặc quét mã QR của giáo viên để vào lớp."
+        title={t('classes.emptyTitle')}
+        text={t('classes.emptyText')}
         action={
           <Button to={P.joinClass()} icon={LogIn}>
-            Vào lớp bằng mã
+            {t('common.joinByCode')}
           </Button>
         }
       />,
@@ -101,18 +104,16 @@ export function MyClasses() {
             />
           </div>
           <p className="sm muted">
-            Giáo viên: {c.teacherName} · {c.memberCount} người học
+            {t('classes.teacherLine', {
+              teacher: c.teacherName,
+              count: c.memberCount,
+            })}
           </p>
-          {c.archived && (
-            <p className="sm">
-              Lớp đã lưu trữ: không nhận bài hay live mới, lịch sử của bạn vẫn
-              được giữ.
-            </p>
-          )}
+          {c.archived && <p className="sm">{t('classes.archivedNote')}</p>}
         </div>
-        <span className="label">Bài được giao của lớp</span>
+        <span className="label">{t('classes.classAssignments')}</span>
         {rows.length === 0 ? (
-          <p className="sm muted">Lớp chưa có bài được giao cho bạn.</p>
+          <p className="sm muted">{t('classes.noAssignments')}</p>
         ) : (
           rows.map((r) => <AssignmentCard key={r.id} r={r} showClass={false} />)
         )}
@@ -125,16 +126,13 @@ export function MyClasses() {
       {active.map(block)}
       {archived.length > 0 && (
         <>
-          <span className="label">Lớp đã lưu trữ</span>
+          <span className="label">{t('classes.archived')}</span>
           {archived.map(block)}
         </>
       )}
-      <p className="cap muted">
-        Bạn chỉ thấy bài của mình và số người học trong lớp, không thấy danh
-        sách người học khác.
-      </p>
+      <p className="cap muted">{t('classes.privacy')}</p>
       <Button to={P.joinClass()} variant="secondary" icon={LogIn}>
-        Vào lớp bằng mã
+        {t('common.joinByCode')}
       </Button>
     </>,
     back,

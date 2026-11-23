@@ -50,11 +50,16 @@ import {
   updatePaperAnswerKey,
   updatePaperExam,
 } from './paperApi';
-import { PAPER_EXAM_STATUS } from './PaperExams';
+import { PAPER_EXAM_STATUS, VERSION_OPTIONS } from './PaperExams';
+import { common, tr, useLocaleTag, useT } from '@/lib/i18n';
+import { fPaper } from '@/lib/i18n/messages/f-paper';
 
 export default function PaperExamEditor() {
   const { examId = '' } = useParams<{ examId: string }>();
   const navigate = useNavigate();
+  const t = useT(fPaper);
+  const tc = useT(common);
+  const localeTag = useLocaleTag();
 
   const [busy, setBusy] = useState(false);
   const [confirmLock, setConfirmLock] = useState(false);
@@ -116,9 +121,9 @@ export default function PaperExamEditor() {
         versionCount: curVersionCount,
       });
       q.setData(updated);
-      toast('Đã lưu thay đổi bài kiểm tra.', 'success');
+      toast(tr(fPaper, 'editor.saved'), 'success');
     } catch (e) {
-      toast(errorMessage(e, 'Không lưu được bài kiểm tra.'), 'danger');
+      toast(errorMessage(e, tr(fPaper, 'editor.saveFailed')), 'danger');
     } finally {
       setBusy(false);
     }
@@ -130,9 +135,9 @@ export default function PaperExamEditor() {
     try {
       const updated = await regeneratePaperVersions(exam.id);
       q.setData(updated);
-      toast('Đã trộn lại tất cả mã đề thành công.', 'success');
+      toast(tr(fPaper, 'editor.reshuffled'), 'success');
     } catch (e) {
-      toast(errorMessage(e, 'Không thể trộn lại mã đề.'), 'danger');
+      toast(errorMessage(e, tr(fPaper, 'editor.reshuffleFailed')), 'danger');
     } finally {
       setBusy(false);
     }
@@ -146,12 +151,9 @@ export default function PaperExamEditor() {
       q.setData(locked);
       setConfirmLock(false);
       setActiveSection('results');
-      toast(
-        'Đã chốt đề thành công. Bây giờ có thể in và quét phiếu.',
-        'success',
-      );
+      toast(tr(fPaper, 'editor.locked'), 'success');
     } catch (e) {
-      toast(errorMessage(e, 'Không thể chốt đề.'), 'danger');
+      toast(errorMessage(e, tr(fPaper, 'editor.lockFailed')), 'danger');
     } finally {
       setBusy(false);
     }
@@ -162,10 +164,10 @@ export default function PaperExamEditor() {
     setBusy(true);
     try {
       await deletePaperExam(exam.id);
-      toast('Đã xoá bài kiểm tra giấy.', 'success');
+      toast(tr(fPaper, 'editor.deleted'), 'success');
       navigate(P.paperExams(exam.classId));
     } catch (e) {
-      toast(errorMessage(e, 'Không thể xoá bài kiểm tra.'), 'danger');
+      toast(errorMessage(e, tr(fPaper, 'editor.deleteFailed')), 'danger');
     } finally {
       setBusy(false);
     }
@@ -180,11 +182,11 @@ export default function PaperExamEditor() {
       await qResults.reload();
       setConfirmPublish(false);
       toast(
-        `Đã công bố điểm thành công! ${res.gradedCount} sinh viên đã được đưa vào bảng điểm lớp.`,
+        tr(fPaper, 'editor.published', { count: res.gradedCount }),
         'success',
       );
     } catch (e) {
-      toast(errorMessage(e, 'Không thể công bố điểm.'), 'danger');
+      toast(errorMessage(e, tr(fPaper, 'editor.publishFailed')), 'danger');
     } finally {
       setBusy(false);
     }
@@ -195,7 +197,10 @@ export default function PaperExamEditor() {
     try {
       await downloadPaperExamPdf(exam.id, code);
     } catch (e) {
-      toast(errorMessage(e, `Không tải được đề thi mã ${code}.`), 'danger');
+      toast(
+        errorMessage(e, tr(fPaper, 'editor.examDownloadFailed', { code })),
+        'danger',
+      );
     }
   };
 
@@ -204,7 +209,10 @@ export default function PaperExamEditor() {
     try {
       await downloadPaperSheetsPdf(exam.id, kind);
     } catch (e) {
-      toast(errorMessage(e, 'Không tải được phiếu trả lời.'), 'danger');
+      toast(
+        errorMessage(e, tr(fPaper, 'editor.sheetsDownloadFailed')),
+        'danger',
+      );
     }
   };
 
@@ -213,7 +221,10 @@ export default function PaperExamEditor() {
     try {
       await downloadPaperExamResultsExcel(exam.id);
     } catch (e) {
-      toast(errorMessage(e, 'Không tải được file Excel kết quả.'), 'danger');
+      toast(
+        errorMessage(e, tr(fPaper, 'editor.excelDownloadFailed')),
+        'danger',
+      );
     }
   };
 
@@ -254,9 +265,9 @@ export default function PaperExamEditor() {
       q.setData(updated);
       await qResults.reload();
       setEditingQuestion(null);
-      toast('Đã sửa đáp án và tự động chấm lại toàn bộ bài làm.', 'success');
+      toast(tr(fPaper, 'editor.answerSaved'), 'success');
     } catch (e) {
-      toast(errorMessage(e, 'Không thể cập nhật đáp án.'), 'danger');
+      toast(errorMessage(e, tr(fPaper, 'editor.answerFailed')), 'danger');
     } finally {
       setBusy(false);
     }
@@ -267,11 +278,14 @@ export default function PaperExamEditor() {
 
   return (
     <TeacherShell
-      active="Lớp"
-      title={exam?.title ?? 'Chi tiết bài kiểm tra giấy'}
+      active="classes"
+      title={exam?.title ?? t('editor.titleFallback')}
       sub={
         exam
-          ? `Lớp: ${exam.className} · Tạo ngày ${new Date(exam.createdAt).toLocaleDateString('vi-VN')}`
+          ? t('editor.sub', {
+              className: exam.className,
+              date: new Date(exam.createdAt).toLocaleDateString(localeTag),
+            })
           : undefined
       }
       actions={
@@ -282,13 +296,13 @@ export default function PaperExamEditor() {
               icon={ArrowLeft}
               to={P.paperExams(exam.classId)}
             >
-              Về danh sách
+              {t('editor.backToList')}
             </Button>
             {isDraft && (
               <>
                 {isModified && (
                   <Button onClick={() => void handleSave()} disabled={busy}>
-                    Lưu thay đổi
+                    {tc('action.saveChanges')}
                   </Button>
                 )}
                 <Button
@@ -297,14 +311,14 @@ export default function PaperExamEditor() {
                   onClick={() => void handleRegenerateVersions()}
                   disabled={busy}
                 >
-                  Trộn lại mã đề
+                  {t('editor.reshuffle')}
                 </Button>
                 <Button
                   icon={Lock}
                   onClick={() => setConfirmLock(true)}
                   disabled={busy}
                 >
-                  Chốt đề
+                  {t('editor.lock')}
                 </Button>
                 <Button
                   variant="danger"
@@ -312,7 +326,7 @@ export default function PaperExamEditor() {
                   onClick={() => setConfirmDelete(true)}
                   disabled={busy}
                 >
-                  Xoá bài
+                  {t('editor.delete')}
                 </Button>
               </>
             )}
@@ -324,7 +338,7 @@ export default function PaperExamEditor() {
                   onClick={() => void handleDownloadResultsExcel()}
                   disabled={busy}
                 >
-                  Xuất Excel
+                  {t('editor.exportExcel')}
                 </Button>
                 {exam.status === 'SCANNING' && (
                   <Button
@@ -332,7 +346,7 @@ export default function PaperExamEditor() {
                     onClick={() => setConfirmPublish(true)}
                     disabled={busy}
                   >
-                    Công bố điểm
+                    {t('editor.publish')}
                   </Button>
                 )}
               </>
@@ -349,7 +363,7 @@ export default function PaperExamEditor() {
             <SkelCards n={2} />
           </div>
         }
-        error={{ title: 'Không tải được thông tin bài kiểm tra giấy' }}
+        error={{ title: t('editor.loadFailed') }}
       >
         {exam && (
           <div style={{ display: 'grid', gap: 24 }}>
@@ -375,14 +389,16 @@ export default function PaperExamEditor() {
                   >
                     <span className="h3">{exam.title}</span>
                     <Badge bg={PAPER_EXAM_STATUS[exam.status].bg}>
-                      {PAPER_EXAM_STATUS[exam.status].label}
+                      {t(`status.${exam.status}`)}
                     </Badge>
                   </div>
                   <p className="sm muted">
-                    Bố cục {exam.layout} (chứa tối đa{' '}
-                    {LAYOUT_CAPACITY[exam.layout]} câu) ·{' '}
-                    {exam.questions.length} câu hỏi hợp lệ ·{' '}
-                    {exam.versions.length} mã đề
+                    {t('editor.overview', {
+                      layout: exam.layout,
+                      capacity: LAYOUT_CAPACITY[exam.layout],
+                      questions: exam.questions.length,
+                      versions: exam.versions.length,
+                    })}
                   </p>
                 </div>
 
@@ -392,9 +408,7 @@ export default function PaperExamEditor() {
                     style={{ display: 'flex', alignItems: 'center', gap: 6 }}
                   >
                     <CheckCircle2 size={16} />
-                    <span>
-                      Đề đã chốt. Sẵn sàng quét phiếu bằng app giảng viên.
-                    </span>
+                    <span>{t('editor.scanningInfo')}</span>
                   </div>
                 )}
                 {exam.status === 'PUBLISHED' && (
@@ -409,11 +423,11 @@ export default function PaperExamEditor() {
                   >
                     <CheckCircle2 size={16} />
                     <span>
-                      Đã công bố điểm vào bảng điểm lớp lúc{' '}
-                      {exam.publishedAt
-                        ? new Date(exam.publishedAt).toLocaleString('vi-VN')
-                        : ''}
-                      .
+                      {t('editor.publishedAt', {
+                        time: exam.publishedAt
+                          ? new Date(exam.publishedAt).toLocaleString(localeTag)
+                          : '',
+                      })}
                     </span>
                   </div>
                 )}
@@ -431,32 +445,32 @@ export default function PaperExamEditor() {
                   }}
                 >
                   <TextField
-                    label="Tên bài kiểm tra"
+                    label={t('editor.name')}
                     value={curTitle}
                     onChange={(e) => setTitle(e.target.value)}
                   />
                   <SelectField
-                    label="Bố cục phiếu"
+                    label={t('editor.layout')}
                     value={curLayout}
                     onChange={(e) =>
                       setLayout(e.target.value as PaperSheetLayout)
                     }
-                    options={[
-                      { value: 'Q20', label: 'Q20 (20 câu)' },
-                      { value: 'Q40', label: 'Q40 (40 câu)' },
-                      { value: 'Q60', label: 'Q60 (60 câu)' },
-                    ]}
+                    options={(['Q20', 'Q40', 'Q60'] as const).map((v) => ({
+                      value: v,
+                      label: t('editor.layoutOption', {
+                        layout: v,
+                        count: LAYOUT_CAPACITY[v],
+                      }),
+                    }))}
                   />
                   <SelectField
-                    label="Số mã đề"
+                    label={t('editor.versions')}
                     value={String(curVersionCount)}
                     onChange={(e) => setVersionCount(Number(e.target.value))}
-                    options={[
-                      { value: '1', label: '1 mã đề (101)' },
-                      { value: '2', label: '2 mã đề (101, 102)' },
-                      { value: '3', label: '3 mã đề (101 - 103)' },
-                      { value: '4', label: '4 mã đề (101 - 104)' },
-                    ]}
+                    options={VERSION_OPTIONS.map((o) => ({
+                      value: o.value,
+                      label: t(o.label),
+                    }))}
                   />
                 </div>
               )}
@@ -477,14 +491,14 @@ export default function PaperExamEditor() {
                   icon={BarChart2}
                   onClick={() => setActiveSection('results')}
                 >
-                  Kết quả & Thống kê
+                  {t('editor.tabResults')}
                 </Button>
                 <Button
                   variant={activeSection === 'versions' ? 'primary' : 'ghost'}
                   icon={Shuffle}
                   onClick={() => setActiveSection('versions')}
                 >
-                  Mã đề & Đề thi
+                  {t('editor.tabVersions')}
                 </Button>
               </div>
             )}
@@ -502,26 +516,26 @@ export default function PaperExamEditor() {
                 >
                   <Card style={{ padding: 16 }}>
                     <Stat
-                      label="Tổng số phiếu quét"
+                      label={t('results.sheetCount')}
                       value={results?.sheetCount ?? 0}
                     />
                   </Card>
                   <Card style={{ padding: 16 }}>
                     <Stat
-                      label="Phiếu đã xác nhận"
+                      label={t('results.confirmedCount')}
                       value={results?.confirmedCount ?? 0}
                       color="var(--success, #10B981)"
                     />
                   </Card>
                   <Card style={{ padding: 16 }}>
                     <Stat
-                      label="Điểm trung bình (thang 10)"
+                      label={t('results.average')}
                       value={results?.averageGrade10 ?? 0}
                     />
                   </Card>
                   <Card style={{ padding: 16 }}>
                     <Stat
-                      label="Tỷ lệ đúng trung bình"
+                      label={t('results.accuracy')}
                       value={`${Math.round((results?.averageAccuracy ?? 0) * 100)}%`}
                     />
                   </Card>
@@ -529,13 +543,8 @@ export default function PaperExamEditor() {
 
                 {/* Duplicates warning */}
                 {hasDuplicates && (
-                  <Notice
-                    tone="danger"
-                    title="Phát hiện phiếu trùng MSSV / tài khoản sinh viên!"
-                  >
-                    Có phiếu trùng MSSV giữa các bài làm đã quét. Bạn cần kiểm
-                    tra và loại bỏ phiếu thừa trước khi công bố điểm vào bảng
-                    điểm lớp.
+                  <Notice tone="danger" title={t('results.duplicateTitle')}>
+                    {t('results.duplicateText')}
                   </Notice>
                 )}
 
@@ -544,7 +553,9 @@ export default function PaperExamEditor() {
                   results.missingStudents.length > 0 && (
                     <Notice
                       tone="warning"
-                      title={`Còn ${results.missingStudents.length} sinh viên trong danh sách lớp chưa có bài làm xác nhận:`}
+                      title={t('results.missingTitle', {
+                        count: results.missingStudents.length,
+                      })}
                     >
                       <div className="sm" style={{ marginTop: 4 }}>
                         {results.missingStudents
@@ -573,22 +584,22 @@ export default function PaperExamEditor() {
                       className="h4"
                       style={{ display: 'flex', alignItems: 'center', gap: 6 }}
                     >
-                      <Users size={18} /> Danh sách bài làm đã xác nhận (
-                      {results?.rows.length ?? 0} sinh viên)
+                      <Users size={18} />{' '}
+                      {t('results.rowsTitle', {
+                        count: results?.rows.length ?? 0,
+                      })}
                     </h3>
                     <Button
                       variant="secondary"
                       icon={Download}
                       onClick={() => void handleDownloadResultsExcel()}
                     >
-                      Tải Excel kết quả
+                      {t('results.downloadExcel')}
                     </Button>
                   </div>
 
                   {!results || results.rows.length === 0 ? (
-                    <p className="sm muted">
-                      Chưa có phiếu làm bài nào được xác nhận.
-                    </p>
+                    <p className="sm muted">{t('results.noRows')}</p>
                   ) : (
                     <div style={{ overflowX: 'auto' }}>
                       <table
@@ -605,13 +616,23 @@ export default function PaperExamEditor() {
                               textAlign: 'left',
                             }}
                           >
-                            <th style={{ padding: '8px 12px' }}>MSSV</th>
-                            <th style={{ padding: '8px 12px' }}>Họ tên</th>
-                            <th style={{ padding: '8px 12px' }}>Mã đề</th>
-                            <th style={{ padding: '8px 12px' }}>Trạng thái</th>
-                            <th style={{ padding: '8px 12px' }}>Số câu đúng</th>
                             <th style={{ padding: '8px 12px' }}>
-                              Điểm thang 10
+                              {t('results.headStudentId')}
+                            </th>
+                            <th style={{ padding: '8px 12px' }}>
+                              {t('results.headName')}
+                            </th>
+                            <th style={{ padding: '8px 12px' }}>
+                              {t('results.headVersion')}
+                            </th>
+                            <th style={{ padding: '8px 12px' }}>
+                              {t('results.headStatus')}
+                            </th>
+                            <th style={{ padding: '8px 12px' }}>
+                              {t('results.headCorrect')}
+                            </th>
+                            <th style={{ padding: '8px 12px' }}>
+                              {t('results.headGrade')}
                             </th>
                           </tr>
                         </thead>
@@ -645,7 +666,8 @@ export default function PaperExamEditor() {
                                           gap: 2,
                                         }}
                                       >
-                                        <AlertTriangle size={12} /> Trùng MSSV
+                                        <AlertTriangle size={12} />{' '}
+                                        {t('results.duplicate')}
                                       </span>
                                     </Badge>
                                   )}
@@ -657,14 +679,18 @@ export default function PaperExamEditor() {
                               <td style={{ padding: '10px 12px' }}>
                                 {row.versionCode ? (
                                   <Badge bg="#F1F5F9">
-                                    Mã {row.versionCode}
+                                    {t('results.versionBadge', {
+                                      code: row.versionCode,
+                                    })}
                                   </Badge>
                                 ) : (
                                   '—'
                                 )}
                               </td>
                               <td style={{ padding: '10px 12px' }}>
-                                <Badge bg="#EDFDF5">Đã xác nhận</Badge>
+                                <Badge bg="#EDFDF5">
+                                  {t('results.confirmed')}
+                                </Badge>
                               </td>
                               <td style={{ padding: '10px 12px' }}>
                                 <strong>{row.result?.correctCount ?? 0}</strong>{' '}
@@ -702,8 +728,10 @@ export default function PaperExamEditor() {
                       gap: 6,
                     }}
                   >
-                    <BarChart2 size={18} /> Thống kê từng câu hỏi (
-                    {results?.questions.length ?? 0} câu)
+                    <BarChart2 size={18} />{' '}
+                    {t('results.statsTitle', {
+                      count: results?.questions.length ?? 0,
+                    })}
                   </h3>
 
                   <div style={{ display: 'grid', gap: 16 }}>
@@ -729,11 +757,16 @@ export default function PaperExamEditor() {
                         >
                           <div>
                             <strong>
-                              Câu {qStat.index + 1}: {qStat.text}
+                              {t('results.questionLine', {
+                                n: qStat.index + 1,
+                                text: qStat.text,
+                              })}
                             </strong>
                             <div className="sm muted" style={{ marginTop: 2 }}>
-                              Đã trả lời: {qStat.answeredCount} phiếu · Đúng:{' '}
-                              {qStat.correctCount} phiếu
+                              {t('results.answered', {
+                                answered: qStat.answeredCount,
+                                correct: qStat.correctCount,
+                              })}
                             </div>
                           </div>
                           <div
@@ -752,7 +785,9 @@ export default function PaperExamEditor() {
                                     : 'var(--danger-bg)'
                               }
                             >
-                              Tỷ lệ đúng: {Math.round(qStat.accuracy * 100)}%
+                              {t('results.accuracyBadge', {
+                                percent: Math.round(qStat.accuracy * 100),
+                              })}
                             </Badge>
                           </div>
                         </div>
@@ -770,8 +805,8 @@ export default function PaperExamEditor() {
                             const label =
                               qStat.type === 'TRUE_FALSE'
                                 ? optIdx === 0
-                                  ? 'Đúng'
-                                  : 'Sai'
+                                  ? t('answer.true')
+                                  : t('answer.false')
                                 : String.fromCharCode(65 + optIdx);
                             const isWrongMost =
                               qStat.mostChosenWrong === optIdx;
@@ -790,7 +825,8 @@ export default function PaperExamEditor() {
                                   fontSize: 13,
                                 }}
                               >
-                                <strong>{label}:</strong> {cnt} lượt chọn
+                                <strong>{label}:</strong>{' '}
+                                {t('results.optionCount', { count: cnt })}
                                 {isWrongMost && (
                                   <span
                                     style={{
@@ -799,7 +835,7 @@ export default function PaperExamEditor() {
                                       fontWeight: 500,
                                     }}
                                   >
-                                    (Hay nhầm nhất)
+                                    {t('results.mostWrong')}
                                   </span>
                                 )}
                               </div>
@@ -835,11 +871,10 @@ export default function PaperExamEditor() {
                         gap: 6,
                       }}
                     >
-                      <Download size={18} /> Xuất PDF đề thi theo mã đề
+                      <Download size={18} /> {t('versions.examTitle')}
                     </h3>
                     <p className="sm muted" style={{ marginBottom: 16 }}>
-                      Mỗi mã đề có thứ tự câu và lựa chọn riêng (không in đáp
-                      án).
+                      {t('versions.examText')}
                     </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {exam.versions.map((v) => (
@@ -848,7 +883,7 @@ export default function PaperExamEditor() {
                           variant="secondary"
                           onClick={() => void handleDownloadExam(v.code)}
                         >
-                          Đề mã {v.code} (PDF)
+                          {t('versions.examButton', { code: v.code })}
                         </Button>
                       ))}
                     </div>
@@ -865,18 +900,17 @@ export default function PaperExamEditor() {
                         gap: 6,
                       }}
                     >
-                      <Download size={18} /> Xuất PDF phiếu trả lời Aquora
+                      <Download size={18} /> {t('versions.sheetTitle')}
                     </h3>
                     <p className="sm muted" style={{ marginBottom: 16 }}>
-                      Mẫu A4 chuẩn gồm 4 mốc góc nhận dạng, vùng QR và lưới tô
-                      MSSV, mã đề.
+                      {t('versions.sheetText')}
                     </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       <Button
                         variant="secondary"
                         onClick={() => void handleDownloadSheets('sheet')}
                       >
-                        Phiếu trống (1 trang)
+                        {t('versions.blankSheet')}
                       </Button>
                       <Button
                         variant="secondary"
@@ -884,7 +918,7 @@ export default function PaperExamEditor() {
                           void handleDownloadSheets('roster-sheets')
                         }
                       >
-                        Phiếu in sẵn cả lớp
+                        {t('versions.rosterSheet')}
                       </Button>
                     </div>
                   </Card>
@@ -895,12 +929,18 @@ export default function PaperExamEditor() {
                   exam.excludedQuestions.length > 0 && (
                     <Notice
                       tone="warning"
-                      title={`${exam.excludedQuestions.length} câu hỏi bị loại vì không phù hợp để chấm trên giấy:`}
+                      title={t('versions.excludedTitle', {
+                        count: exam.excludedQuestions.length,
+                      })}
                     >
                       <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
                         {exam.excludedQuestions.map((ex, i) => (
                           <li key={i} className="sm">
-                            Câu #{ex.quizIndex + 1} ({ex.type}): {ex.text}
+                            {t('versions.excludedItem', {
+                              n: ex.quizIndex + 1,
+                              type: ex.type,
+                              text: ex.text,
+                            })}
                           </li>
                         ))}
                       </ul>
@@ -921,8 +961,8 @@ export default function PaperExamEditor() {
                       className="h4"
                       style={{ display: 'flex', alignItems: 'center', gap: 6 }}
                     >
-                      <Shuffle size={18} /> Các mã đề thi (
-                      {exam.versions.length} mã đề)
+                      <Shuffle size={18} />{' '}
+                      {t('versions.listTitle', { count: exam.versions.length })}
                     </h3>
                   </div>
 
@@ -941,7 +981,7 @@ export default function PaperExamEditor() {
                         variant={activeVersionTab === idx ? 'primary' : 'ghost'}
                         onClick={() => setActiveVersionTab(idx)}
                       >
-                        Mã đề {v.code}
+                        {t('versions.tab', { code: v.code })}
                       </Button>
                     ))}
                   </div>
@@ -949,10 +989,12 @@ export default function PaperExamEditor() {
                   {exam.versions[activeVersionTab] && (
                     <div>
                       <p className="sm muted" style={{ marginBottom: 12 }}>
-                        Thứ tự in{' '}
-                        {exam.versions[activeVersionTab].questionOrder.length}{' '}
-                        câu và thứ tự lựa chọn của mã{' '}
-                        {exam.versions[activeVersionTab].code}:
+                        {t('versions.orderIntro', {
+                          count:
+                            exam.versions[activeVersionTab].questionOrder
+                              .length,
+                          code: exam.versions[activeVersionTab].code,
+                        })}
                       </p>
                       <div
                         style={{
@@ -978,11 +1020,20 @@ export default function PaperExamEditor() {
                                   fontSize: 13,
                                 }}
                               >
-                                <strong>Câu {printIdx + 1}</strong>: Câu gốc #
-                                {origQIdx + 1}
+                                <strong>
+                                  {t('versions.printedQuestion', {
+                                    n: printIdx + 1,
+                                  })}
+                                </strong>
+                                :{' '}
+                                {t('versions.originalQuestion', {
+                                  n: origQIdx + 1,
+                                })}
                                 {optOrder && (
                                   <div className="sm muted">
-                                    Thứ tự đáp án: [{optOrder.join(', ')}]
+                                    {t('versions.optionOrder', {
+                                      order: optOrder.join(', '),
+                                    })}
                                   </div>
                                 )}
                               </div>
@@ -997,7 +1048,9 @@ export default function PaperExamEditor() {
                 {/* Danh sách câu hỏi */}
                 <Card style={{ padding: 20 }}>
                   <h3 className="h4" style={{ marginBottom: 16 }}>
-                    Nội dung câu hỏi ({exam.questions.length} câu)
+                    {t('versions.contentTitle', {
+                      count: exam.questions.length,
+                    })}
                   </h3>
                   <div style={{ display: 'grid', gap: 16 }}>
                     {exam.questions.map((qItem, idx) => (
@@ -1018,7 +1071,10 @@ export default function PaperExamEditor() {
                           }}
                         >
                           <strong>
-                            Câu {idx + 1}: {qItem.text}
+                            {t('results.questionLine', {
+                              n: idx + 1,
+                              text: qItem.text,
+                            })}
                           </strong>
                           <div
                             style={{
@@ -1033,7 +1089,7 @@ export default function PaperExamEditor() {
                                 icon={Edit3}
                                 onClick={() => openEditAnswer(idx, qItem)}
                               >
-                                Sửa đáp án
+                                {t('versions.editAnswer')}
                               </Button>
                             )}
                             <Badge bg="#EEF2F6">
@@ -1089,11 +1145,11 @@ export default function PaperExamEditor() {
                             style={{ display: 'flex', gap: 12, marginTop: 8 }}
                           >
                             <span className="sm">
-                              Đáp án đúng:{' '}
+                              {t('versions.correctAnswer')}{' '}
                               <strong>
                                 {'correct' in qItem && qItem.correct
-                                  ? 'Đúng'
-                                  : 'Sai'}
+                                  ? t('answer.true')
+                                  : t('answer.false')}
                               </strong>
                             </span>
                           </div>
@@ -1111,7 +1167,7 @@ export default function PaperExamEditor() {
       {/* Dialog Sửa đáp án câu hỏi */}
       {editingQuestion && (
         <Dialog
-          title={`Sửa đáp án đúng câu ${editingQuestion.index + 1}`}
+          title={t('editAnswer.title', { n: editingQuestion.index + 1 })}
           onClose={() => setEditingQuestion(null)}
           actions={
             <>
@@ -1120,28 +1176,24 @@ export default function PaperExamEditor() {
                 onClick={() => setEditingQuestion(null)}
                 disabled={busy}
               >
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button
                 onClick={() => void handleSaveAnswerKey()}
                 disabled={busy}
               >
-                Lưu & Chấm lại
+                {t('editAnswer.submit')}
               </Button>
             </>
           }
         >
           <div style={{ display: 'grid', gap: 16 }}>
-            <Notice
-              tone="info"
-              title="Cập nhật đáp án sẽ tự động chấm lại toàn bộ bài làm:"
-            >
-              Hệ thống sẽ dùng đáp án mới để chấm lại mọi phiếu đã nhận dạng của
-              bài kiểm tra này.
+            <Notice tone="info" title={t('editAnswer.noticeTitle')}>
+              {t('editAnswer.noticeText')}
             </Notice>
 
             <div>
-              <strong>Nội dung câu hỏi:</strong>
+              <strong>{t('editAnswer.question')}</strong>
               <p style={{ marginTop: 4 }}>{editingQuestion.question.text}</p>
             </div>
 
@@ -1159,7 +1211,7 @@ export default function PaperExamEditor() {
                       marginBottom: 8,
                     }}
                   >
-                    Chọn đáp án đúng:
+                    {t('editAnswer.chooseOne')}
                   </label>
                   <div style={{ display: 'grid', gap: 8 }}>
                     {editingQuestion.question.options.map((opt, oIdx) => {
@@ -1210,7 +1262,7 @@ export default function PaperExamEditor() {
                       marginBottom: 8,
                     }}
                   >
-                    Chọn các đáp án đúng (ít nhất 1 đáp án):
+                    {t('editAnswer.chooseMany')}
                   </label>
                   <div style={{ display: 'grid', gap: 8 }}>
                     {editingQuestion.question.options.map((opt, oIdx) => {
@@ -1267,20 +1319,20 @@ export default function PaperExamEditor() {
                   className="sm"
                   style={{ fontWeight: 600, display: 'block', marginBottom: 8 }}
                 >
-                  Chọn đáp án đúng:
+                  {t('editAnswer.chooseOne')}
                 </label>
                 <div style={{ display: 'flex', gap: 12 }}>
                   <Button
                     variant={editTf ? 'primary' : 'secondary'}
                     onClick={() => setEditTf(true)}
                   >
-                    Đúng
+                    {t('answer.true')}
                   </Button>
                   <Button
                     variant={!editTf ? 'primary' : 'secondary'}
                     onClick={() => setEditTf(false)}
                   >
-                    Sai
+                    {t('answer.false')}
                   </Button>
                 </div>
               </div>
@@ -1292,7 +1344,7 @@ export default function PaperExamEditor() {
       {/* Confirmation publish dialog */}
       {confirmPublish && (
         <Dialog
-          title="Công bố điểm bài kiểm tra giấy?"
+          title={t('publish.title')}
           onClose={() => setConfirmPublish(false)}
           actions={
             <>
@@ -1301,31 +1353,33 @@ export default function PaperExamEditor() {
                 onClick={() => setConfirmPublish(false)}
                 disabled={busy}
               >
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button onClick={() => void handlePublish()} disabled={busy}>
-                Xác nhận công bố
+                {t('publish.confirm')}
               </Button>
             </>
           }
         >
           <div style={{ display: 'grid', gap: 12 }}>
             <p>
-              Điểm số của các phiếu đã xác nhận sẽ được đưa vào{' '}
-              <strong>bảng điểm lớp</strong> để giảng viên và sinh viên cùng
-              theo dõi.
+              {t('publish.gradebookBefore')}{' '}
+              <strong>{t('publish.gradebook')}</strong>{' '}
+              {t('publish.gradebookAfter')}
             </p>
             <p className="sm muted">
-              Sau khi công bố, bài kiểm tra sẽ chuyển sang trạng thái{' '}
-              <strong>Đã công bố</strong> và không thể tiếp tục sửa đáp án hoặc
-              quét thêm phiếu.
+              {t('publish.statusBefore')}{' '}
+              <strong>{t('status.PUBLISHED')}</strong>{' '}
+              {t('publish.statusAfter')}
             </p>
             {results && results.missingStudents.length > 0 && (
               <Notice
                 tone="warning"
-                title={`Còn ${results.missingStudents.length} sinh viên chưa có bài làm xác nhận.`}
+                title={t('publish.missingTitle', {
+                  count: results.missingStudents.length,
+                })}
               >
-                Điểm của những sinh viên này sẽ để trống trong bảng điểm.
+                {t('publish.missingText')}
               </Notice>
             )}
           </div>
@@ -1335,7 +1389,7 @@ export default function PaperExamEditor() {
       {/* Confirmation lock dialog */}
       {confirmLock && (
         <Dialog
-          title="Chốt đề kiểm tra giấy?"
+          title={t('lock.title')}
           onClose={() => setConfirmLock(false)}
           actions={
             <>
@@ -1344,19 +1398,17 @@ export default function PaperExamEditor() {
                 onClick={() => setConfirmLock(false)}
                 disabled={busy}
               >
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button onClick={() => void handleLock()} disabled={busy}>
-                Xác nhận chốt đề
+                {t('lock.confirm')}
               </Button>
             </>
           }
         >
           <p>
-            Sau khi chốt đề, trạng thái sẽ chuyển sang{' '}
-            <strong>Đang nhận phiếu</strong>. Bạn sẽ không thể thay đổi bố cục,
-            số mã đề hoặc trộn lại câu hỏi nữa, vì các đề thi và phiếu trả lời
-            đã được in ấn theo các mã đề này.
+            {t('lock.before')} <strong>{t('status.SCANNING')}</strong>
+            {t('lock.after')}
           </p>
         </Dialog>
       )}
@@ -1364,7 +1416,7 @@ export default function PaperExamEditor() {
       {/* Confirmation delete dialog */}
       {confirmDelete && (
         <Dialog
-          title="Xoá bài kiểm tra giấy?"
+          title={t('remove.title')}
           onClose={() => setConfirmDelete(false)}
           actions={
             <>
@@ -1373,22 +1425,19 @@ export default function PaperExamEditor() {
                 onClick={() => setConfirmDelete(false)}
                 disabled={busy}
               >
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button
                 variant="danger"
                 onClick={() => void handleDelete()}
                 disabled={busy}
               >
-                Xác nhận xoá
+                {t('remove.confirm')}
               </Button>
             </>
           }
         >
-          <p>
-            Bạn có chắc chắn muốn xoá bài kiểm tra này? Thao tác này không thể
-            hoàn tác.
-          </p>
+          <p>{t('remove.text')}</p>
         </Dialog>
       )}
     </TeacherShell>

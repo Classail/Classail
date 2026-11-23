@@ -134,6 +134,7 @@ describe('AccountsService', () => {
         termsAcceptedAt: null,
         deletedAt: null,
         theme: 'SYSTEM' as const,
+        locale: 'VI' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [
@@ -174,6 +175,7 @@ describe('AccountsService', () => {
         termsAcceptedAt: null,
         deletedAt: null,
         theme: 'SYSTEM' as const,
+        locale: 'VI' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -191,6 +193,7 @@ describe('AccountsService', () => {
         termsAcceptedAt: null,
         deletedAt: null,
         theme: 'SYSTEM' as const,
+        locale: 'VI' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -211,6 +214,7 @@ describe('AccountsService', () => {
         termsAcceptedAt: null,
         deletedAt: null,
         theme: 'SYSTEM' as const,
+        locale: 'VI' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -237,6 +241,7 @@ describe('AccountsService', () => {
         termsAcceptedAt: null,
         deletedAt: null,
         theme: 'SYSTEM' as const,
+        locale: 'VI' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -257,6 +262,7 @@ describe('AccountsService', () => {
         termsAcceptedAt: null,
         deletedAt: null,
         theme: 'SYSTEM' as const,
+        locale: 'VI' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -280,6 +286,7 @@ describe('AccountsService', () => {
       termsAcceptedAt: null,
       deletedAt: null,
       theme,
+      locale: 'VI' as const,
       createdAt: NOW,
       updatedAt: NOW,
       memberships: [],
@@ -292,8 +299,24 @@ describe('AccountsService', () => {
       const me = await service.updatePreferences(HA, { theme: 'DARK' });
       expect(repo.updatePreferences).toHaveBeenCalledWith(HA.id, {
         theme: 'DARK',
+        locale: undefined,
       });
       expect(me.theme).toBe('DARK');
+    });
+
+    it('ghi ngôn ngữ, giữ nguyên giao diện (RB-96)', async () => {
+      const { service, repo, supabase } = await setup();
+      supabase.isEmailConfirmed.mockResolvedValue(true);
+      repo.updatePreferences.mockResolvedValue({
+        ...profile('SYSTEM'),
+        locale: 'EN',
+      });
+      const me = await service.updatePreferences(HA, { locale: 'EN' });
+      expect(repo.updatePreferences).toHaveBeenCalledWith(HA.id, {
+        theme: undefined,
+        locale: 'EN',
+      });
+      expect(me.locale).toBe('EN');
     });
 
     it('body rỗng thì không ghi, trả hồ sơ hiện tại', async () => {
@@ -318,6 +341,7 @@ describe('AccountsService', () => {
         termsAcceptedAt: null,
         deletedAt: null,
         theme: 'SYSTEM' as const,
+        locale: 'VI' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -349,6 +373,7 @@ describe('AccountsService', () => {
         termsAcceptedAt: null,
         deletedAt: null,
         theme: 'SYSTEM' as const,
+        locale: 'VI' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -370,6 +395,7 @@ describe('AccountsService', () => {
         termsAcceptedAt: null,
         deletedAt: null,
         theme: 'SYSTEM' as const,
+        locale: 'VI' as const,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -495,6 +521,8 @@ describe('Thông báo kiểm tra dữ liệu tiếng Việt (SCRUM-188)', () => 
     expect(e2[0].message).toBe('Tên hiển thị tối đa 60 ký tự.');
     const e3 = await fieldErrorsOf(UpdatePreferencesDto, { theme: 'BLUE' });
     expect(e3[0].message).toBe('Giao diện phải là LIGHT, DARK hoặc SYSTEM.');
+    const e4 = await fieldErrorsOf(UpdatePreferencesDto, { locale: 'FR' });
+    expect(e4[0].message).toBe('Ngôn ngữ phải là VI hoặc EN.');
   });
 
   it('classes: dòng nhập danh sách lớp thiếu trường, trường lạ', async () => {

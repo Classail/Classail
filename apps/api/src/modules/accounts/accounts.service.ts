@@ -73,7 +73,7 @@ export class AccountsService {
   }
 
   /**
-   * PATCH /me/preferences — lựa chọn cá nhân của tài khoản (RB-97, DR-27).
+   * PATCH /me/preferences — lựa chọn cá nhân của tài khoản: giao diện (RB-97), ngôn ngữ (RB-96), DR-27.
    * Quy tắc:
    * - Chỉ đổi trường có gửi; body rỗng thì không ghi, trả MeResponse như getMe().
    * - Mọi loại tài khoản đổi được lựa chọn của mình; giá trị sai thì 400 VALIDATION_FAILED do DTO trả.
@@ -82,9 +82,12 @@ export class AccountsService {
     user: AuthUser,
     dto: UpdatePreferencesDto,
   ): Promise<MeResponse> {
-    if (dto.theme === undefined) return this.getMe(user);
+    if (dto.theme === undefined && dto.locale === undefined) {
+      return this.getMe(user);
+    }
     const profile = await this.repo.updatePreferences(user.id, {
       theme: dto.theme,
+      locale: dto.locale,
     });
     return this.buildMeResponse(profile, user);
   }

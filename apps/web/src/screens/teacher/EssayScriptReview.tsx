@@ -5,9 +5,9 @@ import { CheckCircle2, Save, TriangleAlert } from 'lucide-react';
 import {
   ESSAY_LIMITS,
   incompleteScoreRows,
-  manualLabel,
-  scoreEventSummary,
   type EssayExamDetail,
+  type EssayManualReason,
+  type EssayScoreEventView,
   type EssayScriptDetail,
 } from '@aquora/contracts';
 import { useNavigate, useParams } from '@/lib/router';
@@ -33,6 +33,8 @@ import {
   listEssayScripts,
   reviewEssayScript,
 } from './essayApi';
+import { common, tr, useLocaleTag, useT } from '@/lib/i18n';
+import { fEssay } from '@/lib/i18n/messages/f-essay';
 
 /** Điểm đang nhập của một câu: chuỗi để giữ ô trống khi chưa chấm. */
 interface Draft {
@@ -63,6 +65,9 @@ const draftsOf = (script: EssayScriptDetail, exam: EssayExamDetail): Draft[] =>
 export default function EssayScriptReview() {
   const { scriptId = '' } = useParams<{ scriptId: string }>();
   const navigate = useNavigate();
+  const t = useT(fEssay);
+  const tc = useT(common);
+  const localeTag = useLocaleTag();
   const script = useApiQuery(['essay-script', scriptId], () =>
     getEssayScript(scriptId),
   );
@@ -79,9 +84,9 @@ export default function EssayScriptReview() {
 
   if (script.state === 'error' || exam.state === 'error')
     return (
-      <TeacherShell active="Lớp" title="Bài làm">
+      <TeacherShell active="classes" title={t('review.shellTitle')}>
         <ErrorState
-          title="Không tải được bài làm"
+          title={t('scriptsLoadFailed')}
           onRetry={() => {
             script.retry();
             exam.retry();
@@ -91,7 +96,7 @@ export default function EssayScriptReview() {
     );
   if (!script.data || !exam.data || drafts.length === 0)
     return (
-      <TeacherShell active="Lớp" title="Bài làm">
+      <TeacherShell active="classes" title={t('review.shellTitle')}>
         <SkelCards n={2} />
       </TeacherShell>
     );
@@ -105,6 +110,30 @@ export default function EssayScriptReview() {
     0,
   );
 
+  /** Nhãn cờ chấm tay kèm lý do (như manualLabel ở @aquora/contracts, theo ngôn ngữ giao diện). */
+  const manualLabel = (reason: EssayManualReason | null) =>
+    reason
+      ? `${t('script.manual')} · ${t(`manualReason.${reason}`)}`
+      : t('script.manual');
+
+  /** Một dòng lịch sử điểm (như scoreEventSummary ở @aquora/contracts, theo ngôn ngữ giao diện). */
+  const eventSummary = (ev: EssayScoreEventView) => {
+    const parts = [t(`scoreEvent.${ev.kind}`)];
+    if (ev.actorName) parts.push(ev.actorName);
+    if (ev.scores) {
+      const sum = ev.scores.reduce((acc, c) => acc + c.points, 0);
+      parts.push(t('script.historyPoints', { points: formatPoints(sum) }));
+    }
+    if (ev.kind === 'AI_SUGGESTED' && ev.confidence !== null)
+      parts.push(
+        t('script.historyConfidence', {
+          percent: Math.round(ev.confidence * 100),
+        }),
+      );
+    if (ev.reason) parts.push(t(`manualReason.${ev.reason}`));
+    return parts.join(' · ');
+  };
+
   const change = (i: number, patch: Partial<Draft>) =>
     setDrafts((prev) =>
       prev.map((d, j) => (j === i ? { ...d, ...patch, dirty: true } : d)),
@@ -114,7 +143,9 @@ export default function EssayScriptReview() {
     const blank = incompleteScoreRows(drafts);
     if (blank.length) {
       toast(
-        `Nhập đủ điểm các tiêu chí của câu ${blank.map((i) => e.questions[i].index + 1).join(', ')}.`,
+        tr(fEssay, 'script.incomplete', {
+          list: blank.map((i) => e.questions[i].index + 1).join(', '),
+        }),
       );
       return;
     }
@@ -133,16 +164,16 @@ export default function EssayScriptReview() {
       const updated = await reviewEssayScript(s.id, { answers, approve });
       script.setData(updated);
       if (!approve) {
-        toast('Đã lưu điểm.');
+        toast(tr(fEssay, 'script.savedPoints'));
         return;
       }
-      toast('Đã duyệt bài làm.');
+      toast(tr(fEssay, 'script.approved'));
       const next = (await listEssayScripts(e.id)).find(
         (x) => x.status === 'NEEDS_REVIEW' && x.id !== s.id,
       );
       navigate(next ? P.essayScript(next.id) : P.essayReview(e.id));
     } catch (err) {
-      toast(errorMessage(err, 'Chưa lưu được điểm.'));
+      toast(errorMessage(err, tr(fEssay, 'script.saveFailed')));
     } finally {
       setBusy(false);
     }
@@ -150,13 +181,17 @@ export default function EssayScriptReview() {
 
   return (
     <TeacherShell
-      active="Lớp"
-      title={`${s.studentName ?? 'Ngoài danh sách lớp'} · ${s.studentId ?? 'chưa có MSSV'}`}
-      sub={`${e.title} · đang chấm ${formatPoints(points)}/${formatPoints(total)} điểm`}
+      active="classes"
+      title={`${s.studentName ?? t('outsideRoster')} · ${s.studentId ?? t('script.noStudentId')}`}
+      sub={t('script.sub', {
+        title: e.title,
+        points: formatPoints(points),
+        total: formatPoints(total),
+      })}
       actions={
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button variant="ghost" to={P.essayReview(e.id)}>
-            Danh sách bài làm
+            {t('script.backToList')}
           </Button>
           {!locked && (
             <>
@@ -166,14 +201,14 @@ export default function EssayScriptReview() {
                 onClick={() => void submit(false)}
                 disabled={busy || !drafts.some((d) => d.dirty)}
               >
-                Lưu
+                {tc('action.save')}
               </Button>
               <Button
                 icon={CheckCircle2}
                 onClick={() => void submit(true)}
                 disabled={busy}
               >
-                Duyệt
+                {t('script.approve')}
               </Button>
             </>
           )}
@@ -183,23 +218,25 @@ export default function EssayScriptReview() {
       <div style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <Badge bg={SCRIPT_STATUS[s.status].bg}>
-            {SCRIPT_STATUS[s.status].label}
+            {t(`scriptStatus.${s.status}`)}
           </Badge>
           <span className="sm muted">
-            {s.pagesReceived}/{e.pageCount} trang
+            {t('script.pages', {
+              received: s.pagesReceived,
+              total: e.pageCount,
+            })}
             {s.grade10 !== null &&
-              ` · đã duyệt ${formatPoints(s.grade10)} điểm thang 10`}
+              ` · ${t('script.approvedGrade', { grade: formatPoints(s.grade10) })}`}
           </span>
         </div>
         {s.status === 'AI_PENDING' && (
-          <Notice tone="info" title="AI đang gợi ý điểm">
-            Chờ gợi ý xong rồi duyệt; tải lại trang sau ít phút.
+          <Notice tone="info" title={t('script.aiPendingTitle')}>
+            {t('script.aiPendingText')}
           </Notice>
         )}
         {s.status === 'INCOMPLETE' && (
-          <Notice tone="warning" title="Thiếu trang">
-            Bài làm chưa đủ {e.pageCount} trang. Chụp trang còn thiếu bằng app,
-            hoặc chấm tay các câu không có ảnh.
+          <Notice tone="warning" title={t('script.incompleteTitle')}>
+            {t('script.incompleteText', { count: e.pageCount })}
           </Notice>
         )}
 
@@ -215,8 +252,11 @@ export default function EssayScriptReview() {
             >
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <h2 className="h3" style={{ flex: 1 }}>
-                  Câu {q.index + 1} · {formatPoints(qPoints)}/
-                  {formatPoints(q.maxPoints)} điểm
+                  {t('script.questionHeading', {
+                    n: q.index + 1,
+                    points: formatPoints(qPoints),
+                    max: formatPoints(q.maxPoints),
+                  })}
                 </h2>
                 {a?.needsManual !== false ? (
                   <Badge bg="var(--warning-bg)">
@@ -226,7 +266,9 @@ export default function EssayScriptReview() {
                 ) : (
                   a.aiConfidence !== null && (
                     <Badge bg="var(--info-bg)">
-                      AI tin cậy {Math.round(a.aiConfidence * 100)}%
+                      {t('script.aiConfidence', {
+                        percent: Math.round(a.aiConfidence * 100),
+                      })}
                     </Badge>
                   )
                 )}
@@ -243,7 +285,7 @@ export default function EssayScriptReview() {
                   {image ? (
                     <img
                       src={image}
-                      alt={`Ảnh câu trả lời câu ${q.index + 1}`}
+                      alt={t('script.answerImageAlt', { n: q.index + 1 })}
                       style={{
                         width: '100%',
                         borderRadius: 12,
@@ -251,14 +293,12 @@ export default function EssayScriptReview() {
                       }}
                     />
                   ) : (
-                    <span className="sm muted">
-                      Chưa có ảnh câu trả lời (thiếu trang hoặc ảnh đã xoá).
-                    </span>
+                    <span className="sm muted">{t('script.noImage')}</span>
                   )}
                   {a?.transcript && (
                     <div>
                       <span className="sm" style={{ fontWeight: 600 }}>
-                        AI chép lại
+                        {t('script.transcript')}
                       </span>
                       <p className="sm" style={{ whiteSpace: 'pre-wrap' }}>
                         {a.transcript}
@@ -282,8 +322,14 @@ export default function EssayScriptReview() {
                         <span className="sm">
                           {c.description}{' '}
                           <span className="muted">
-                            (tối đa {formatPoints(c.points)}
-                            {ai ? `, AI gợi ý ${formatPoints(ai.points)}` : ''})
+                            {ai
+                              ? t('script.criterionMaxAi', {
+                                  max: formatPoints(c.points),
+                                  ai: formatPoints(ai.points),
+                                })
+                              : t('script.criterionMax', {
+                                  max: formatPoints(c.points),
+                                })}
                           </span>
                         </span>
                         <input
@@ -295,7 +341,10 @@ export default function EssayScriptReview() {
                           step={ESSAY_LIMITS.pointsStep}
                           value={d.scores[ci]}
                           disabled={locked}
-                          aria-label={`Điểm tiêu chí ${ci + 1} câu ${q.index + 1}`}
+                          aria-label={t('script.criterionAria', {
+                            criterion: ci + 1,
+                            n: q.index + 1,
+                          })}
                           onChange={(ev) =>
                             change(i, {
                               scores: d.scores.map((v, k) =>
@@ -308,7 +357,7 @@ export default function EssayScriptReview() {
                     );
                   })}
                   <TextArea
-                    label="Nhận xét cho sinh viên"
+                    label={t('script.comment')}
                     value={d.comment}
                     maxLength={ESSAY_LIMITS.commentMaxLength}
                     disabled={locked}
@@ -320,7 +369,7 @@ export default function EssayScriptReview() {
               {a && a.history.length > 0 && (
                 <details>
                   <summary className="sm" style={{ cursor: 'pointer' }}>
-                    Lịch sử điểm ({a.history.length})
+                    {t('script.history', { count: a.history.length })}
                   </summary>
                   <ol
                     className="sm muted"
@@ -328,12 +377,12 @@ export default function EssayScriptReview() {
                   >
                     {a.history.map((e, k) => (
                       <li key={k}>
-                        {new Date(e.at).toLocaleString('vi-VN', {
+                        {new Date(e.at).toLocaleString(localeTag, {
                           timeZone: 'Asia/Ho_Chi_Minh',
                           dateStyle: 'short',
                           timeStyle: 'short',
                         })}{' '}
-                        · {scoreEventSummary(e)}
+                        · {eventSummary(e)}
                       </li>
                     ))}
                   </ol>

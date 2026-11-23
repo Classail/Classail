@@ -24,11 +24,14 @@ import { useApiQuery } from '@/lib/query';
 import { isSupabaseConfigured, signInWithPassword } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { P } from '../../routes';
+import { useT } from '@/lib/i18n';
+import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
 /** I-02 Kích hoạt tài khoản (TH2): email cố định, đặt tên hiển thị và mật khẩu, rồi sang I-01 hoặc vào lớp. Route mở. */
 export function ActivatePage() {
   const { token = '' } = useParams();
   const nav = useNavigate();
+  const t = useT(cAdmin);
   const load = useSession((s) => s.load);
   const q = useApiQuery(
     ['activation', token],
@@ -61,7 +64,7 @@ export function ActivatePage() {
   const handleResend = async () => {
     const targetEmail = (activation?.email ?? resendEmail).trim();
     if (!targetEmail) {
-      setResendError('Vui lòng nhập địa chỉ email của bạn.');
+      setResendError(t('activate.emailRequired'));
       return;
     }
     setResending(true);
@@ -81,26 +84,17 @@ export function ActivatePage() {
         });
       }
       setResendDone(true);
-      setResendSuccess(
-        'Đã gửi lại email kích hoạt mới. Vui lòng kiểm tra hộp thư của bạn.',
-      );
-      toast('Đã gửi lại email kích hoạt');
+      setResendSuccess(t('activate.resentText'));
+      toast(t('activate.resentToast'));
     } catch (err) {
       if (isApiError(err, 'RATE_LIMITED')) {
-        setResendError(
-          'Bạn đã yêu cầu gửi lại quá số lần cho phép trong một giờ (tối đa 3 lần). Vui lòng thử lại sau.',
-        );
+        setResendError(t('activate.rateLimited'));
       } else if (isApiError(err, 'INVITATION_ALREADY_ANSWERED')) {
-        setResendError('Tài khoản này đã được kích hoạt. Vui lòng đăng nhập.');
+        setResendError(t('activate.alreadyActive'));
       } else if (isApiError(err, 'INVITATION_NOT_FOUND')) {
-        setResendError('Không tìm thấy thông tin kích hoạt cho email này.');
+        setResendError(t('activate.notFound'));
       } else {
-        setResendError(
-          errorMessage(
-            err,
-            'Không thể gửi lại email kích hoạt. Vui lòng thử lại sau.',
-          ),
-        );
+        setResendError(errorMessage(err, t('activate.resendFailed')));
       }
     } finally {
       setResending(false);
@@ -111,8 +105,8 @@ export function ActivatePage() {
     e.preventDefault();
     if (!activation || saving) return;
     const next: typeof errors = {};
-    if (!name.trim()) next.name = 'Nhập tên hiển thị.';
-    if (password.length < 8) next.password = 'Mật khẩu cần ít nhất 8 ký tự.';
+    if (!name.trim()) next.name = t('activate.nameRequired');
+    if (password.length < 8) next.password = t('activate.passwordShort');
     setErrors(next);
     if (next.name || next.password) return;
     const body: ActivateRequest = { name: name.trim(), password };
@@ -122,7 +116,7 @@ export function ActivatePage() {
         `/activations/${encodeURIComponent(token)}`,
         { method: 'POST', body, auth: false },
       );
-      toast('Đã kích hoạt tài khoản');
+      toast(t('activate.activated'));
 
       // Tự động đăng nhập nếu có cấu hình Supabase
       if (isSupabaseConfigured()) {
@@ -155,10 +149,7 @@ export function ActivatePage() {
         });
       } else
         setErrors({
-          password: errorMessage(
-            err,
-            'Chưa kích hoạt được. Hỏi quản trị viên gửi lại lời mời.',
-          ),
+          password: errorMessage(err, t('activate.activateFailed')),
         });
     } finally {
       setSaving(false);
@@ -184,33 +175,33 @@ export function ActivatePage() {
         <EmptyState
           icon={TriangleAlert}
           title={
-            invalid
-              ? 'Liên kết kích hoạt không còn hiệu lực hoặc đã dùng'
-              : 'Liên kết kích hoạt đã hết hạn'
+            invalid ? t('activate.invalidTitle') : t('activate.expiredTitle')
           }
           text={
             invalid
-              ? 'Liên kết sai hoặc đã được sử dụng để kích hoạt tài khoản. Nếu đã kích hoạt, hãy đăng nhập; nếu chưa, bạn có thể gửi lại email kích hoạt bên dưới.'
-              : `Liên kết có hiệu lực 7 ngày. Bạn có thể yêu cầu gửi lại email kích hoạt mới${activation ? ` cho ${activation.email}` : ''}.`
+              ? t('activate.invalidText')
+              : activation
+                ? t('activate.expiredTextFor', { email: activation.email })
+                : t('activate.expiredText')
           }
         />
 
         {resendDone && (
-          <Notice tone="success" title="Đã gửi email kích hoạt">
+          <Notice tone="success" title={t('activate.sentTitle')}>
             {resendSuccess}
           </Notice>
         )}
 
         {resendError && (
-          <Notice tone="danger" title="Không thể gửi lại">
+          <Notice tone="danger" title={t('activate.resendErrorTitle')}>
             {resendError}
           </Notice>
         )}
 
         {invalid && !resendDone && (
           <TextField
-            label="Email của bạn"
-            placeholder="nhap.email@hcmus.edu.vn"
+            label={t('activate.yourEmail')}
+            placeholder={t('activate.emailPlaceholder')}
             type="email"
             value={resendEmail}
             onChange={(e) => setResendEmail(e.target.value)}
@@ -224,7 +215,7 @@ export function ActivatePage() {
             onClick={() => void handleResend()}
             disabled={resending}
           >
-            {resending ? 'Đang gửi...' : 'Gửi lại email kích hoạt'}
+            {resending ? t('activate.sending') : t('activate.resend')}
           </Button>
         )}
       </div>
@@ -239,15 +230,17 @@ export function ActivatePage() {
         }}
       >
         <Button full variant="secondary" to={P.login()}>
-          Đến trang đăng nhập
+          {t('activate.toLogin')}
         </Button>
         <Button full variant="ghost" to={P.enter}>
-          Về trang chủ
+          {t('activate.toHome')}
         </Button>
       </div>
     );
   } else if (q.state === 'error' || !activation) {
-    body = <ErrorState bare onRetry={q.retry} title="Chưa tải được lời mời" />;
+    body = (
+      <ErrorState bare onRetry={q.retry} title={t('activate.loadFailed')} />
+    );
   } else {
     body = (
       <form
@@ -258,31 +251,28 @@ export function ActivatePage() {
       >
         <TextField label="Email" readOnly value={activation.email} />
         <TextField
-          label="Tên hiển thị"
-          placeholder="Tên hiện với lớp và bảng xếp hạng"
+          label={t('activate.displayName')}
+          placeholder={t('activate.displayNamePlaceholder')}
           value={name}
           error={errors.name}
           autoComplete="name"
           onChange={(e) => setName(e.target.value)}
         />
         <TextField
-          label="Mật khẩu"
+          label={t('activate.password')}
           type="password"
           value={password}
           error={errors.password}
-          hint="Ít nhất 8 ký tự."
+          hint={t('activate.passwordHint')}
           autoComplete="new-password"
           onChange={(e) => setPassword(e.target.value)}
         />
-        <p className="cap muted">
-          Sau khi kích hoạt, bạn chọn chấp nhận hoặc từ chối lời mời vào tổ
-          chức.
-        </p>
+        <p className="cap muted">{t('activate.afterNote')}</p>
       </form>
     );
     footer = (
       <Button full type="submit" form="activate-form" disabled={saving}>
-        Kích hoạt và tiếp tục
+        {t('activate.submit')}
       </Button>
     );
   }
@@ -293,7 +283,7 @@ export function ActivatePage() {
       sidebar={false}
       tabs={false}
       noBell
-      title="Kích hoạt"
+      title={t('activate.title')}
       footer={footer}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -302,10 +292,11 @@ export function ActivatePage() {
       </div>
       {!expired && q.state === 'ready' && (
         <>
-          <h1 className="h3">Kích hoạt tài khoản</h1>
+          <h1 className="h3">{t('activate.heading')}</h1>
           <p className="sm muted">
-            {activation?.orgName ?? 'Tổ chức'} đã tạo tài khoản cho bạn. Đặt tên
-            và mật khẩu để bắt đầu.
+            {t('activate.intro', {
+              org: activation?.orgName ?? t('activate.orgFallback'),
+            })}
           </p>
         </>
       )}

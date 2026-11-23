@@ -3,7 +3,6 @@ import type {
   CreateEssayExamRequest,
   EssayExamDetail,
   EssayExamSummary,
-  EssayPageIssue,
   EssayPageStatus,
   EssayPageView,
   EssayPdfKind,
@@ -19,6 +18,7 @@ import type {
 } from '@aquora/contracts';
 import { ESSAY_LIMITS } from '@aquora/contracts';
 import { api, downloadFile } from '../../lib/api';
+import { localeTag } from '@/lib/i18n';
 
 // Gọi API bài tự luận (F28, F30; BRD v0.9 BR-TEA-15, RB-75 đến RB-82). Endpoint: docs/backend/rest-api.md mục Essay exams.
 
@@ -67,7 +67,7 @@ export const rubricTotal = (q: Pick<EssayQuestionInput, 'rubric'>) =>
   ) / 100;
 
 export const formatPoints = (p: number) =>
-  p.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+  p.toLocaleString(localeTag(), { maximumFractionDigits: 2 });
 
 // ---------- Duyệt và công bố (F30) ----------
 
@@ -107,21 +107,10 @@ export const resolveEssayPage = (
 export const getMyEssayResult = (examId: string) =>
   api<MyEssayResult>(`/essay-exams/${examId}/my-result`);
 
-export const SCRIPT_STATUS: Record<
-  EssayScriptStatus,
-  { label: string; bg: string }
-> = {
-  INCOMPLETE: { label: 'Thiếu trang', bg: 'var(--warning-bg)' },
-  AI_PENDING: { label: 'AI đang gợi ý', bg: 'var(--info-bg)' },
-  NEEDS_REVIEW: { label: 'Chờ duyệt', bg: '#F3EFFA' },
-  APPROVED: { label: 'Đã duyệt', bg: 'var(--success-bg)' },
-};
-
-export const PAGE_ISSUE: Record<EssayPageIssue, string> = {
-  QR_UNREADABLE: 'Không đọc được mã QR',
-  WRONG_EXAM: 'Trang của bài khác',
-  STUDENT_ID_UNREADABLE: 'Không đọc được MSSV',
-  LOW_CONFIDENCE: 'Ô MSSV tô mờ',
-  NOT_IN_ROSTER: 'MSSV không có trong danh sách lớp',
-  SCRIPT_APPROVED: 'Bài làm của MSSV này đã duyệt',
+/** Màu nhãn trạng thái bài làm; chữ lấy từ fEssay `scriptStatus.<trạng thái>`. Lý do trang chờ: fEssay `pageIssue.<mã>`. */
+export const SCRIPT_STATUS: Record<EssayScriptStatus, { bg: string }> = {
+  INCOMPLETE: { bg: 'var(--warning-bg)' },
+  AI_PENDING: { bg: 'var(--info-bg)' },
+  NEEDS_REVIEW: { bg: '#F3EFFA' },
+  APPROVED: { bg: 'var(--success-bg)' },
 };

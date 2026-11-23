@@ -3,7 +3,6 @@
 import { useMemo, useState } from 'react';
 import { Save, Trash2 } from 'lucide-react';
 import {
-  ROOM_CELL_LABELS,
   ROOM_CELL_TYPES,
   ROOM_LIMITS,
   resizeRoomLayout,
@@ -31,6 +30,9 @@ import { errorMessage } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { Gate } from './Gate';
 import { deleteExamRoom, getExamRoom, updateExamRoom } from './examRoomApi';
+import { common, tr, useT } from '@/lib/i18n';
+import { gExamRoom } from '@/lib/i18n/messages/g-exam-room';
+import { useContractMessage } from '@/lib/i18n/messages/g-contract';
 
 export const CELL_STYLE: Record<RoomCellType, React.CSSProperties> = {
   SEAT: { background: 'var(--surface)', border: '2px solid var(--text-muted)' },
@@ -56,16 +58,17 @@ const SIZE_OPTIONS = (max: number) =>
 export default function ExamRoomEditor() {
   const { roomId = '' } = useParams<{ roomId: string }>();
   const q = useApiQuery(['exam-room', roomId], () => getExamRoom(roomId));
+  const t = useT(gExamRoom);
   return (
     <Gate
       state={q.state}
       retry={q.retry}
       loading={
-        <TeacherShell active="Phòng thi" title="Sơ đồ phòng">
+        <TeacherShell active="examRooms" title={t('editor.loadingTitle')}>
           <SkelCards n={2} />
         </TeacherShell>
       }
-      error={{ title: 'Không tải được sơ đồ phòng' }}
+      error={{ title: t('editor.loadFailed') }}
     >
       {q.data && <Editor initial={q.data} />}
     </Gate>
@@ -74,6 +77,9 @@ export default function ExamRoomEditor() {
 
 function Editor({ initial }: { initial: ExamRoomView }) {
   const navigate = useNavigate();
+  const t = useT(gExamRoom);
+  const tc = useT(common);
+  const cm = useContractMessage();
   const [name, setName] = useState(initial.name);
   const [layout, setLayout] = useState<RoomLayout>(initial.layout);
   const [tool, setTool] = useState<RoomCellType | 'LABEL'>('AISLE');
@@ -92,7 +98,9 @@ function Editor({ initial }: { initial: ExamRoomView }) {
     if (tool === 'LABEL') {
       if (layout.cells[i] !== 'SEAT' && layout.cells[i] !== 'DISABLED') return;
       const value = window.prompt(
-        `Nhãn ghế (tối đa ${ROOM_LIMITS.labelMaxLength} ký tự, để trống để dùng nhãn tự động)`,
+        tr(gExamRoom, 'editor.labelPrompt', {
+          max: ROOM_LIMITS.labelMaxLength,
+        }),
         layout.labels[i] ?? labels[i] ?? '',
       );
       if (value === null) return;
@@ -119,9 +127,9 @@ function Editor({ initial }: { initial: ExamRoomView }) {
       const saved = await updateExamRoom(initial.id, { name, layout });
       setLayout(saved.layout);
       setDirty(false);
-      toast('Đã lưu sơ đồ phòng');
+      toast(tr(gExamRoom, 'editor.saved'));
     } catch (e) {
-      toast(errorMessage(e, 'Không lưu được sơ đồ phòng.'));
+      toast(errorMessage(e, tr(gExamRoom, 'editor.saveFailed')));
     } finally {
       setBusy(false);
     }
@@ -130,7 +138,7 @@ function Editor({ initial }: { initial: ExamRoomView }) {
   const remove = async () => {
     if (
       !window.confirm(
-        `Xoá sơ đồ phòng ${initial.name}? Buổi thi đã tạo không đổi.`,
+        tr(gExamRoom, 'editor.deleteConfirm', { name: initial.name }),
       )
     )
       return;
@@ -138,7 +146,7 @@ function Editor({ initial }: { initial: ExamRoomView }) {
       await deleteExamRoom(initial.id);
       navigate(P.examRooms);
     } catch (e) {
-      toast(errorMessage(e, 'Không xoá được sơ đồ phòng.'));
+      toast(errorMessage(e, tr(gExamRoom, 'editor.deleteFailed')));
     }
   };
 
@@ -155,22 +163,22 @@ function Editor({ initial }: { initial: ExamRoomView }) {
         fontSize: 13,
       }}
     >
-      Bảng
+      {t('board')}
     </div>
   );
 
   return (
     <TeacherShell
-      active="Phòng thi"
-      title={`Phòng ${name || '…'}`}
-      sub={`${layout.rows} hàng × ${layout.cols} cột · ${usableSeatCount(layout)} ghế dùng được${dirty ? ' · chưa lưu' : ''}`}
+      active="examRooms"
+      title={t('roomName', { name: name || '…' })}
+      sub={`${t('editor.sub', { rows: layout.rows, cols: layout.cols, seats: usableSeatCount(layout) })}${dirty ? ` · ${t('unsaved')}` : ''}`}
       actions={
         <div style={{ display: 'flex', gap: 8 }}>
           <Button
             variant="ghost"
             icon={Trash2}
             iconOnly
-            aria-label="Xoá sơ đồ phòng"
+            aria-label={t('editor.deleteLabel')}
             onClick={() => void remove()}
           />
           <Button
@@ -178,7 +186,7 @@ function Editor({ initial }: { initial: ExamRoomView }) {
             onClick={() => void save()}
             disabled={busy || !dirty || issues.length > 0}
           >
-            Lưu
+            {tc('action.save')}
           </Button>
         </div>
       }
@@ -195,18 +203,18 @@ function Editor({ initial }: { initial: ExamRoomView }) {
         >
           <div style={{ width: 180 }}>
             <TextField
-              label="Tên phòng"
+              label={t('editor.roomNameLabel')}
               value={name}
               maxLength={ROOM_LIMITS.nameMaxLength}
               onChange={(e) => {
                 setName(e.target.value);
                 setDirty(true);
               }}
-              error={issues.find((i) => i.path === 'name')?.message}
+              error={cm(issues.find((i) => i.path === 'name')?.message)}
             />
           </div>
           <SelectField
-            label="Số hàng"
+            label={t('editor.rows')}
             value={String(layout.rows)}
             options={SIZE_OPTIONS(ROOM_LIMITS.rows.max)}
             onChange={(e) =>
@@ -216,7 +224,7 @@ function Editor({ initial }: { initial: ExamRoomView }) {
             }
           />
           <SelectField
-            label="Số cột"
+            label={t('editor.cols')}
             value={String(layout.cols)}
             options={SIZE_OPTIONS(ROOM_LIMITS.cols.max)}
             onChange={(e) =>
@@ -226,11 +234,11 @@ function Editor({ initial }: { initial: ExamRoomView }) {
             }
           />
           <SelectField
-            label="Bảng ở"
+            label={t('editor.boardAt')}
             value={layout.board}
             options={[
-              { value: 'TOP', label: 'Phía trên' },
-              { value: 'BOTTOM', label: 'Phía dưới' },
+              { value: 'TOP', label: t('editor.top') },
+              { value: 'BOTTOM', label: t('editor.bottom') },
             ]}
             onChange={(e) =>
               change({
@@ -243,21 +251,21 @@ function Editor({ initial }: { initial: ExamRoomView }) {
 
         <Card style={{ padding: 16, display: 'grid', gap: 12 }}>
           <Tabs
-            label="Công cụ vẽ"
+            label={t('editor.tools')}
             value={tool}
             onChange={setTool}
             tabs={[
-              ...ROOM_CELL_TYPES.map((t) => ({
-                id: t,
-                label: ROOM_CELL_LABELS[t],
+              ...ROOM_CELL_TYPES.map((type) => ({
+                id: type,
+                label: t(`cell.${type}`),
               })),
-              { id: 'LABEL' as const, label: 'Đổi nhãn ghế' },
+              { id: 'LABEL' as const, label: t('editor.relabel') },
             ]}
           />
           <p className="sm muted">
             {tool === 'LABEL'
-              ? 'Bấm vào một ghế để đặt nhãn riêng.'
-              : `Bấm hoặc giữ chuột kéo trên lưới để vẽ "${ROOM_CELL_LABELS[tool]}". Ghế đánh số theo hàng từ phía bảng.`}
+              ? t('editor.relabelHelp')
+              : t('editor.paintHelp', { cell: t(`cell.${tool}`) })}
           </p>
           <div style={{ overflowX: 'auto' }}>
             <div
@@ -268,7 +276,7 @@ function Editor({ initial }: { initial: ExamRoomView }) {
               {layout.board === 'TOP' && boardBar}
               <div
                 role="grid"
-                aria-label="Sơ đồ phòng"
+                aria-label={t('editor.gridAria')}
                 style={{
                   display: 'grid',
                   gridTemplateColumns: `repeat(${layout.cols}, ${cellSize}px)`,
@@ -280,7 +288,7 @@ function Editor({ initial }: { initial: ExamRoomView }) {
                   <button
                     key={i}
                     type="button"
-                    aria-label={`${ROOM_CELL_LABELS[c]}${labels[i] ? ` ${labels[i]}` : ''}`}
+                    aria-label={`${t(`cell.${c}`)}${labels[i] ? ` ${labels[i]}` : ''}`}
                     onMouseDown={() => {
                       setPainting(true);
                       paint(i);
@@ -307,10 +315,10 @@ function Editor({ initial }: { initial: ExamRoomView }) {
             </div>
           </div>
           {issues.filter((i) => i.path !== 'name').length > 0 && (
-            <Notice tone="warning" title="Sơ đồ chưa hợp lệ">
+            <Notice tone="warning" title={t('editor.invalidTitle')}>
               {issues
                 .filter((i) => i.path !== 'name')
-                .map((i) => i.message)
+                .map((i) => cm(i.message))
                 .join(' ')}
             </Notice>
           )}

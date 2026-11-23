@@ -5,6 +5,8 @@ import { Link } from '@/lib/router';
 import { Ic } from '../ui/Ic';
 import { P } from '../routes';
 import { useSession } from '../lib/session';
+import { useT } from '../lib/i18n';
+import { aShell } from '../lib/i18n/messages/a-shell';
 
 /** Logo Aquora: khối tròn màu `c-primary` của vai trò với mũ tốt nghiệp. */
 export function LogoMark({ size = 36 }: { size?: number }) {
@@ -30,10 +32,11 @@ export function LogoMark({ size = 36 }: { size?: number }) {
 
 /** Logo ở đầu thanh bên: bấm để về trang vào (người chơi thường), rời giao diện vai trò. */
 export function Brand() {
+  const t = useT(aShell);
   return (
     <Link
       to={P.enter}
-      aria-label="Về trang vào Aquora"
+      aria-label={t('backToEnter')}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -50,7 +53,7 @@ export function Brand() {
         <span className="h3" style={{ fontSize: 20, lineHeight: '22px' }}>
           Aquora
         </span>
-        <span className="cap muted">Quiz cho lớp học</span>
+        <span className="cap muted">{t('tagline')}</span>
       </span>
     </Link>
   );
@@ -58,14 +61,15 @@ export function Brand() {
 
 /** Mục thanh bên về trang vào (C-01) để nhập mã PIN tham gia phòng như người chơi thường. */
 export function JoinPinNav() {
+  const t = useT(aShell);
   return (
     <>
       <span className="navlabel" style={{ marginTop: 8 }}>
-        Tham gia
+        {t('join.group')}
       </span>
       <Link to={P.enter} className="navitem">
         <Ic i={KeyRound} size={18} />
-        Nhập mã tham gia
+        {t('join.enterCode')}
       </Link>
     </>
   );
@@ -74,11 +78,14 @@ export function JoinPinNav() {
 /** Chuông thông báo (mở N-01), có số chưa đọc. */
 export function Bell_() {
   const unread = useSession((s) => s.unread);
+  const t = useT(aShell);
   return (
     <Link
       to={P.notifications}
       className="btn btn-ghost btn-icon btn-sm"
-      aria-label={unread ? `Thông báo, ${unread} mới` : 'Thông báo'}
+      aria-label={
+        unread ? t('bell.unread', { count: unread }) : t('bell.label')
+      }
       style={{ position: 'relative', overflow: 'visible' }}
     >
       <Ic i={Bell} size={18} />

@@ -23,6 +23,9 @@ import { useApiQuery } from '../../lib/query';
 import { api, isApiError } from '../../lib/api';
 import { useMe } from '../../lib/session';
 import { P } from '../../routes';
+import { useT } from '../../lib/i18n';
+import { cAttempt } from '../../lib/i18n/messages/c-attempt';
+import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { dmy, findMyAssignment, fmtPct, hm } from './data';
 
 const L = ['A', 'B', 'C', 'D'];
@@ -55,6 +58,8 @@ async function loadResult(aid: string): Promise<Loaded> {
 export function Result() {
   const { aid = '' } = useParams();
   const me = useMe();
+  const t = useT(cAttempt);
+  const tl = useT(cLearner);
   const q = useApiQuery(
     ['attempt-result', aid, me?.id],
     () => loadResult(aid),
@@ -67,7 +72,7 @@ export function Result() {
 
   const home = (
     <Button to={P.learnerHome} full>
-      Về trang chính
+      {tl('common.backHome')}
     </Button>
   );
   const shell = (
@@ -75,9 +80,9 @@ export function Result() {
     o: { footer?: React.ReactNode; tabs?: boolean; title?: string } = {},
   ) => (
     <LearnerShell
-      title={o.title ?? asg?.title ?? 'Kết quả'}
+      title={o.title ?? asg?.title ?? t('result.title')}
       tabs={o.tabs ?? true}
-      active="Trang chính"
+      active="home"
       footer={o.footer}
     >
       {children}
@@ -109,17 +114,16 @@ export function Result() {
   if (q.state === 'error')
     return shell(
       <ErrorState
-        title="Không tải được kết quả"
-        text="Kết quả của bạn vẫn an toàn. Kiểm tra mạng rồi bấm Thử lại."
+        title={t('result.errorTitle')}
+        text={t('result.errorText')}
         onRetry={q.retry}
       />,
     );
 
   if (!d || d.kind === 'none' || !asg)
     return shell(
-      <Notice tone="warning" title="Bạn không xem được kết quả này">
-        Kết quả chỉ hiện cho người đã làm bài này. Nếu bạn nghĩ đây là nhầm lẫn,
-        hỏi giáo viên của lớp.
+      <Notice tone="warning" title={t('result.forbiddenTitle')}>
+        {t('result.forbiddenText')}
       </Notice>,
       { footer: home },
     );
@@ -161,10 +165,9 @@ export function Result() {
           >
             <Ic i={CircleCheck} size={30} />
           </span>
-          <h1 className="h3">Đã nộp bài</h1>
+          <h1 className="h3">{t('result.submittedTitle')}</h1>
           <p className="muted" style={{ maxWidth: 360 }}>
-            Chờ giáo viên đóng bài để xem điểm và đáp án. Bạn sẽ thấy kết quả ở
-            Trang chính.
+            {t('result.submittedText')}
           </p>
         </div>
         <div
@@ -178,20 +181,23 @@ export function Result() {
         >
           {[
             [
-              'Bài',
+              t('result.rowAssignment'),
               <span key="a" className="md">
                 {asg.title}
               </span>,
             ],
             [
-              'Nộp lúc',
+              t('result.rowSubmittedAt'),
               <span key="b" className="md num">
                 {att?.submittedAt
                   ? `${hm(att.submittedAt)} · ${dmy(att.submittedAt)}`
                   : '—'}
               </span>,
             ],
-            ['Lượt làm', <StatusBadge key="c" kind="attempt-submitted" />],
+            [
+              t('result.rowAttempt'),
+              <StatusBadge key="c" kind="attempt-submitted" />,
+            ],
           ].map(([k, v], i) => (
             <div
               key={i}
@@ -217,8 +223,8 @@ export function Result() {
     return shell(
       <div className="card">
         <EmptyState
-          title="Bạn chưa làm bài này"
-          text="Bài đã đóng khi bạn chưa bắt đầu nên không có lượt làm hay điểm."
+          title={t('result.notTakenTitle')}
+          text={t('result.notTakenText')}
           action={home}
         />
       </div>,
@@ -260,7 +266,9 @@ export function Result() {
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <h1 className="h3">{res.title}</h1>
             <span className="sm muted">
-              {asg.className ?? 'Giao qua link'} · Đã đóng
+              {t('result.closedSuffix', {
+                where: asg.className ?? tl('card.viaLink'),
+              })}
             </span>
           </div>
           <StatusBadge
@@ -279,25 +287,28 @@ export function Result() {
                 /{gradedQuestionCount * POINTS_PER_CORRECT}
               </span>
             </span>
-            <span className="sm muted">điểm</span>
+            <span className="sm muted">{t('result.points')}</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span className="display num">{fmtPct(res.accuracy)}</span>
-            <span className="sm muted">độ chính xác</span>
+            <span className="sm muted">{t('result.accuracy')}</span>
           </div>
         </div>
         <div
           className="sm"
           style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}
         >
-          <span className="md">{res.correctCount} đúng</span>
-          <span className="md">{wrong} sai</span>
-          <span className="muted md">{blank} chưa trả lời</span>
+          <span className="md">
+            {t('result.correctCount', { count: res.correctCount })}
+          </span>
+          <span className="md">{t('result.wrongCount', { count: wrong })}</span>
+          <span className="muted md">
+            {t('result.blankCount', { count: blank })}
+          </span>
         </div>
         {res.status === 'AUTO_CLOSED' && (
-          <Notice tone="warning" title="Lượt của bạn bị chốt khi đóng bài">
-            Bài được đóng khi bạn chưa nộp; các câu đã chọn được tính, câu chưa
-            làm tính là chưa trả lời.
+          <Notice tone="warning" title={t('result.autoClosedTitle')}>
+            {t('result.autoClosedText')}
           </Notice>
         )}
       </div>
@@ -308,7 +319,7 @@ export function Result() {
             borderBottom: '1px solid var(--border)',
           }}
         >
-          <span className="label">Xem lại từng câu</span>
+          <span className="label">{t('result.review')}</span>
         </div>
         <ul>
           {res.items.map((qn, i) => {
@@ -320,12 +331,12 @@ export function Result() {
               (qn.grade === undefined && v !== null && v === qn.correctIndex);
             const ungraded = qn.grade === 'UNGRADED';
             const status = ungraded
-              ? 'Không chấm'
+              ? t('result.ungraded')
               : blank
-                ? 'Chưa trả lời'
+                ? t('result.blank')
                 : ok
-                  ? 'Đúng'
-                  : 'Sai';
+                  ? t('result.correct')
+                  : t('result.wrong');
             const answerText =
               qn.answer && 'text' in qn.answer
                 ? qn.answer.text
@@ -397,12 +408,17 @@ export function Result() {
                   }}
                 >
                   <span className="sm md">
-                    Câu {qn.index + 1} · {qn.text}
+                    {t('result.questionLine', {
+                      n: qn.index + 1,
+                      text: qn.text,
+                    })}
                   </span>
-                  <span className="cap muted">Bạn trả lời {answerText}</span>
+                  <span className="cap muted">
+                    {t('result.yourAnswer', { answer: answerText })}
+                  </span>
                   {!ok && !ungraded && qn.correctAnswer && (
                     <span className="cap" style={{ color: 'var(--success)' }}>
-                      Đáp án đúng được công bố trong dữ liệu chấm
+                      {t('result.correctPublished')}
                     </span>
                   )}
                 </span>

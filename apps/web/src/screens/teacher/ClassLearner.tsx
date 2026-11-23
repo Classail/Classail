@@ -31,6 +31,11 @@ import {
   memberNotFound,
   ts,
 } from './classApi';
+import { useT } from '../../lib/i18n';
+import { eClass } from '../../lib/i18n/messages/e-class';
+
+/** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
+const NAV = 'classes' as const;
 
 const ATTEMPT: Record<CompletionStatus, BadgeKind> = {
   NOT_STARTED: 'attempt-not-started',
@@ -100,6 +105,7 @@ async function loadLearner(classId: string, accountId: string) {
 /** T-13 Chi tiết người học trong lớp: bài được giao, lượt làm, kết quả đã công bố. */
 export default function ClassLearner() {
   const { classId = '', accountId = '' } = useParams();
+  const t = useT(eClass);
   const q = useApiQuery(
     ['class-learner', classId, accountId],
     () => loadLearner(classId, accountId),
@@ -114,29 +120,33 @@ export default function ClassLearner() {
 
   if (q.state === 'loading')
     return (
-      <TeacherShell active="Lớp" title="Người học">
-        <SkelTable heads={['Bài được giao', 'Lượt làm', 'Kết quả']} rows={4} />
+      <TeacherShell active={NAV} title={t('learner.title')}>
+        <SkelTable
+          heads={[
+            t('learner.assigned'),
+            t('learner.attempt'),
+            t('learner.result'),
+          ]}
+          rows={4}
+        />
       </TeacherShell>
     );
   if (q.state === 'error' || !q.data)
     return (
       <TeacherShell
-        active="Lớp"
-        title="Người học"
+        active={NAV}
+        title={t('learner.title')}
         actions={
           <Button
             variant="secondary"
             icon={ArrowLeft}
             to={P.classDetail(classId)}
           >
-            Về lớp
+            {t('learner.back')}
           </Button>
         }
       >
-        <ErrorState
-          title="Không tải được kết quả của người học"
-          onRetry={q.retry}
-        />
+        <ErrorState title={t('learner.loadFailed')} onRetry={q.retry} />
       </TeacherShell>
     );
 
@@ -144,24 +154,27 @@ export default function ClassLearner() {
 
   const head = {
     title: member.name,
-    sub: `${cls.name}, vào lớp ${dmy(ts(member.joinedAt))}`,
+    sub: t('learner.sub', {
+      className: cls.name,
+      date: dmy(ts(member.joinedAt)),
+    }),
     actions: (
       <Button variant="secondary" icon={ArrowLeft} to={P.classDetail(cls.id)}>
-        Về lớp
+        {t('learner.back')}
       </Button>
     ),
   };
 
   if (q.state === 'empty')
     return (
-      <TeacherShell active="Lớp" {...head}>
+      <TeacherShell active={NAV} {...head}>
         <Card>
           <EmptyState
             icon={ClipboardList}
-            title="Người học này chưa có hoạt động nào"
-            text="Bài giao cho lớp sẽ hiện ở đây khi có."
+            title={t('learner.emptyTitle')}
+            text={t('learner.emptyText')}
             action={
-              <Button to={P.classDetail(cls.id)}>Giao bài cho lớp</Button>
+              <Button to={P.classDetail(cls.id)}>{t('learner.assign')}</Button>
             }
           />
         </Card>
@@ -179,18 +192,22 @@ export default function ClassLearner() {
     : null;
 
   return (
-    <TeacherShell active="Lớp" {...head}>
+    <TeacherShell active={NAV} {...head}>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
         <Stat
-          label="Bài được giao"
+          label={t('learner.assigned')}
           value={asgRows.length}
-          sub="trong lớp này"
+          sub={t('learner.assignedSub')}
         />
-        <Stat label="Đã nộp hoặc bị chốt" value={done} sub="lượt đã chốt" />
         <Stat
-          label="Độ chính xác trung bình"
-          value={avg === null ? 'Chưa có' : `${avg}%`}
-          sub="các bài đã đóng"
+          label={t('learner.done')}
+          value={done}
+          sub={t('learner.doneSub')}
+        />
+        <Stat
+          label={t('learner.avg')}
+          value={avg === null ? t('learner.avgNone') : `${avg}%`}
+          sub={t('learner.avgSub')}
         />
       </div>
 
@@ -201,20 +218,22 @@ export default function ClassLearner() {
             borderBottom: '1px solid var(--border)',
           }}
         >
-          <span className="label">Bài được giao ({asgRows.length})</span>
+          <span className="label">
+            {t('learner.listTitle', { count: asgRows.length })}
+          </span>
         </div>
         {asgRows.length === 0 ? (
           <p className="sm muted" style={{ padding: '16px' }}>
-            Chưa có bài nào giao cho người học này.
+            {t('learner.listEmpty')}
           </p>
         ) : (
           <table className="table">
             <thead>
               <tr>
-                <th>Bài</th>
-                <th>Trạng thái bài</th>
-                <th>Lượt làm</th>
-                <th style={{ textAlign: 'right' }}>Kết quả</th>
+                <th>{t('learner.assignment')}</th>
+                <th>{t('learner.assignmentStatus')}</th>
+                <th>{t('learner.attempt')}</th>
+                <th style={{ textAlign: 'right' }}>{t('learner.result')}</th>
               </tr>
             </thead>
             <tbody>
@@ -224,7 +243,9 @@ export default function ClassLearner() {
                     <Link to={r.open ? P.assignment(r.id) : P.report(r.id)}>
                       {r.title}
                     </Link>
-                    <div className="cap muted">Giao {dmy(r.at)}</div>
+                    <div className="cap muted">
+                      {t('learner.assignedOn', { date: dmy(r.at) })}
+                    </div>
                   </td>
                   <td>
                     <StatusBadge
@@ -236,10 +257,13 @@ export default function ClassLearner() {
                   </td>
                   <td className="num" style={{ textAlign: 'right' }}>
                     {r.result ? (
-                      `${r.result.points} điểm, ${r.result.accuracy}%`
+                      t('learner.score', {
+                        points: r.result.points,
+                        accuracy: r.result.accuracy,
+                      })
                     ) : (
                       <span className="muted">
-                        {r.open ? 'Chờ đóng bài' : 'Không có điểm'}
+                        {r.open ? t('learner.waiting') : t('learner.noScore')}
                       </span>
                     )}
                   </td>

@@ -5,6 +5,8 @@ import { ErrorState } from '../../ui';
 import { P } from '../../routes';
 import { useMe } from '../../lib/session';
 import type { QueryState } from '../../lib/query';
+import { useT } from '../../lib/i18n';
+import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 
 /** Chọn thân trang theo trạng thái truy vấn: đang tải, lỗi, rỗng hoặc có dữ liệu. */
 export function Gate({
@@ -22,15 +24,13 @@ export function Gate({
   error?: { title: string; text?: string };
   children: React.ReactNode;
 }) {
+  const t = useT(dTeacherShared);
   if (state === 'loading') return <>{loading}</>;
   if (state === 'error')
     return (
       <ErrorState
         title={error?.title}
-        text={
-          error?.text ??
-          'Máy chủ không phản hồi. Dữ liệu của bạn không bị mất; kiểm tra mạng rồi bấm Thử lại.'
-        }
+        text={error?.text ?? t('gate.errorText')}
         onRetry={retry}
       />
     );

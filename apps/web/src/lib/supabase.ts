@@ -1,4 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { tr } from './i18n/core';
+import { aAuth } from './i18n/messages/a-auth';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -43,7 +45,7 @@ export async function signUpWithPassword(
 ) {
   const sb = getSupabase();
   if (!sb) {
-    throw new Error('Supabase chưa được cấu hình.');
+    throw new Error(tr(aAuth, 'error.supabaseNotConfigured'));
   }
 
   const { data, error } = await sb.auth.signUp({
@@ -75,7 +77,7 @@ export async function signInWithPassword(
 ) {
   const sb = getSupabase();
   if (!sb) {
-    throw new Error('Supabase chưa được cấu hình.');
+    throw new Error(tr(aAuth, 'error.supabaseNotConfigured'));
   }
 
   const { data, error } = await sb.auth.signInWithPassword({
@@ -107,7 +109,7 @@ export async function resetPasswordForEmail(
 ) {
   const sb = getSupabase();
   if (!sb) {
-    throw new Error('Supabase chưa được cấu hình.');
+    throw new Error(tr(aAuth, 'error.supabaseNotConfigured'));
   }
 
   const redirectTo =
@@ -133,7 +135,7 @@ export async function resetPasswordForEmail(
 export async function updatePassword(newPassword: string) {
   const sb = getSupabase();
   if (!sb) {
-    throw new Error('Supabase chưa được cấu hình.');
+    throw new Error(tr(aAuth, 'error.supabaseNotConfigured'));
   }
 
   const { data, error } = await sb.auth.updateUser({
@@ -153,7 +155,7 @@ export async function resendVerificationEmail(
 ) {
   const sb = getSupabase();
   if (!sb) {
-    throw new Error('Supabase chưa được cấu hình.');
+    throw new Error(tr(aAuth, 'error.supabaseNotConfigured'));
   }
 
   const { data, error } = await sb.auth.resend({

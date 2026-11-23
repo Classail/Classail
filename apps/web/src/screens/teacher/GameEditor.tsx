@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ImagePlus, Play, Save, Trash2 } from 'lucide-react';
 import {
-  GAME_KIND_LABELS,
   GAME_LIMITS,
   keywordLayout,
   letterPositions,
@@ -39,7 +38,11 @@ import {
   removeGameImage,
   updateGame,
 } from './gameApi';
+import { common, tr, useT } from '@/lib/i18n';
+import { gGames } from '@/lib/i18n/messages/g-games';
+import { useContractMessage } from '@/lib/i18n/messages/g-contract';
 
+// Câu lỗi lấy từ validateGame (tiếng Việt); nơi hiện dịch qua useContractMessage.
 const issueAt = (issues: GameIssue[], path: string) =>
   issues.find((i) => i.path === path)?.message;
 
@@ -50,16 +53,17 @@ const issueAt = (issues: GameIssue[], path: string) =>
 export default function GameEditor() {
   const { gameId = '' } = useParams<{ gameId: string }>();
   const q = useApiQuery(['game', gameId], () => getGame(gameId));
+  const t = useT(gGames);
   return (
     <Gate
       state={q.state}
       retry={q.retry}
       loading={
-        <TeacherShell active="Trò chơi" title="Trò chơi">
+        <TeacherShell active="games" title={t('editor.loadingTitle')}>
           <SkelCards n={3} />
         </TeacherShell>
       }
-      error={{ title: 'Không tải được trò chơi' }}
+      error={{ title: t('editor.loadFailed') }}
     >
       {q.data && <Editor initial={q.data} />}
     </Gate>
@@ -68,6 +72,9 @@ export default function GameEditor() {
 
 function Editor({ initial }: { initial: GameDetail }) {
   const navigate = useNavigate();
+  const t = useT(gGames);
+  const tc = useT(common);
+  const cm = useContractMessage();
   const [game, setGame] = useState(initial);
   const [title, setTitle] = useState(initial.title);
   const [content, setContent] = useState<GameContent>(initial.content);
@@ -94,10 +101,12 @@ function Editor({ initial }: { initial: GameDetail }) {
       const saved = await updateGame(game.id, { title, content });
       setGame(saved);
       setDirty(false);
-      toast(saved.valid ? 'Đã lưu, sẵn sàng trình chiếu' : 'Đã lưu bản nháp');
+      toast(
+        tr(gGames, saved.valid ? 'editor.savedReady' : 'editor.savedDraft'),
+      );
       return saved;
     } catch (e) {
-      toast(errorMessage(e, 'Không lưu được trò chơi.'));
+      toast(errorMessage(e, tr(gGames, 'editor.saveFailed')));
       return null;
     } finally {
       setBusy(false);
@@ -110,28 +119,30 @@ function Editor({ initial }: { initial: GameDetail }) {
   };
 
   const remove = async () => {
-    if (!window.confirm(`Xoá trò chơi "${game.title}"? Không khôi phục được.`))
+    if (
+      !window.confirm(tr(gGames, 'editor.deleteConfirm', { title: game.title }))
+    )
       return;
     try {
       await deleteGame(game.id);
       navigate(P.games);
     } catch (e) {
-      toast(errorMessage(e, 'Không xoá được trò chơi.'));
+      toast(errorMessage(e, tr(gGames, 'editor.deleteFailed')));
     }
   };
 
   return (
     <TeacherShell
-      active="Trò chơi"
-      title={title || GAME_KIND_LABELS[content.kind]}
-      sub={`${GAME_KIND_LABELS[content.kind]} · ${issues.length ? `còn ${issues.length} lỗi` : 'hợp lệ'}${dirty ? ' · chưa lưu' : ''}`}
+      active="games"
+      title={title || t(`kind.${content.kind}`)}
+      sub={`${t(`kind.${content.kind}`)} · ${issues.length ? t(issues.length === 1 ? 'editor.issuesLeftOne' : 'editor.issuesLeft', { count: issues.length }) : t('editor.valid')}${dirty ? ` · ${t('editor.unsaved')}` : ''}`}
       actions={
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button
             variant="ghost"
             icon={Trash2}
             iconOnly
-            aria-label="Xoá trò chơi"
+            aria-label={t('editor.deleteLabel')}
             onClick={() => void remove()}
           />
           <Button
@@ -140,14 +151,14 @@ function Editor({ initial }: { initial: GameDetail }) {
             onClick={() => void save()}
             disabled={busy || !dirty}
           >
-            Lưu
+            {tc('action.save')}
           </Button>
           <Button
             icon={Play}
             onClick={() => void play()}
             disabled={busy || issues.length > 0}
           >
-            Trình chiếu
+            {t('editor.present')}
           </Button>
         </div>
       }
@@ -155,14 +166,14 @@ function Editor({ initial }: { initial: GameDetail }) {
       <div style={{ display: 'grid', gap: 16 }}>
         <Card style={{ padding: 20 }}>
           <TextField
-            label="Tên trò chơi"
+            label={t('editor.titleLabel')}
             value={title}
             maxLength={GAME_LIMITS.titleMaxLength}
             onChange={(e) => {
               setTitle(e.target.value);
               setDirty(true);
             }}
-            error={issueAt(issues, 'title')}
+            error={cm(issueAt(issues, 'title'))}
           />
         </Card>
         {content.kind === 'KEYWORD' ? (
@@ -177,8 +188,13 @@ function Editor({ initial }: { initial: GameDetail }) {
           />
         )}
         {issues.length > 0 && (
-          <Notice tone="warning" title="Chưa trình chiếu được">
-            Sửa {issues.length} lỗi được đánh dấu. Bản nháp vẫn lưu được.
+          <Notice tone="warning" title={t('editor.notReadyTitle')}>
+            {t(
+              issues.length === 1
+                ? 'editor.notReadyTextOne'
+                : 'editor.notReadyText',
+              { count: issues.length },
+            )}
           </Notice>
         )}
       </div>
@@ -195,6 +211,8 @@ function KeywordEditor({
   issues: GameIssue[];
   onChange: (c: KeywordGameContent) => void;
 }) {
+  const t = useT(gGames);
+  const cm = useContractMessage();
   const key = normalizeAnswer(content.keyword);
 
   // Số hàng theo số chữ của từ khoá (RB-84): thêm hàng trống hoặc bỏ hàng cuối khi đổi từ khoá.
@@ -238,24 +256,27 @@ function KeywordEditor({
           }}
         >
           <TextField
-            label="Từ khoá chính"
-            placeholder="Ví dụ: Hash map"
+            label={t('editor.keywordLabel')}
+            placeholder={t('editor.keywordPlaceholder')}
             value={content.keyword}
             maxLength={GAME_LIMITS.answerRawMaxLength}
             onChange={(e) => setKeyword(e.target.value)}
             hint={
               key
-                ? `Dùng để chơi: ${key} (${key.length} chữ, ${key.length} hàng)`
-                : `Từ ${GAME_LIMITS.keyword.min} đến ${GAME_LIMITS.keyword.max} chữ; dấu và khoảng trắng được bỏ khi chơi.`
+                ? t('editor.keywordUsed', { key, count: key.length })
+                : t('editor.keywordRule', {
+                    min: GAME_LIMITS.keyword.min,
+                    max: GAME_LIMITS.keyword.max,
+                  })
             }
-            error={issueAt(issues, 'keyword') ?? issueAt(issues, 'rows')}
+            error={cm(issueAt(issues, 'keyword') ?? issueAt(issues, 'rows'))}
           />
           <TextField
-            label="Gợi ý từ khoá (tuỳ chọn)"
+            label={t('editor.hintLabel')}
             value={content.hint}
             maxLength={GAME_LIMITS.keyword.hintMaxLength}
             onChange={(e) => onChange({ ...content, hint: e.target.value })}
-            error={issueAt(issues, 'hint')}
+            error={cm(issueAt(issues, 'hint'))}
           />
         </div>
       </Card>
@@ -268,21 +289,21 @@ function KeywordEditor({
         return (
           <Card key={i} style={{ padding: 16, display: 'grid', gap: 12 }}>
             <h3 className="h3">
-              Hàng {i + 1}
+              {t('editor.row', { n: i + 1 })}
               {letter && (
                 <span className="muted" style={{ fontWeight: 500 }}>
                   {' '}
-                  · chứa chữ “{letter}”
+                  · {t('editor.rowContains', { letter })}
                 </span>
               )}
             </h3>
             <TextArea
-              label="Câu hỏi"
+              label={t('editor.question')}
               rows={2}
               value={row.question}
               maxLength={GAME_LIMITS.questionMaxLength}
               onChange={(e) => setRow(i, { question: e.target.value })}
-              error={issueAt(issues, `rows.${i}.question`)}
+              error={cm(issueAt(issues, `rows.${i}.question`))}
             />
             <div
               style={{
@@ -292,25 +313,35 @@ function KeywordEditor({
               }}
             >
               <TextField
-                label="Đáp án"
+                label={t('editor.answer')}
                 value={row.answer}
                 maxLength={GAME_LIMITS.answerRawMaxLength}
                 onChange={(e) =>
                   setRow(i, { answer: e.target.value, keyIndex: null })
                 }
-                hint={ans ? `${ans} · ${ans.length} ô` : undefined}
-                error={issueAt(issues, `rows.${i}.answer`)}
+                hint={
+                  ans
+                    ? t('editor.answerCells', {
+                        answer: ans,
+                        count: ans.length,
+                      })
+                    : undefined
+                }
+                error={cm(issueAt(issues, `rows.${i}.answer`))}
               />
               {positions.length > 1 && (
                 <SelectField
-                  label={`Chữ “${letter}” nằm ở`}
+                  label={t('editor.letterAt', { letter })}
                   value={String(chosen ?? positions[0])}
                   onChange={(e) =>
                     setRow(i, { keyIndex: Number(e.target.value) })
                   }
                   options={positions.map((p) => ({
                     value: String(p),
-                    label: `Ô thứ ${p + 1} (${ans.slice(0, p)}[${letter}]${ans.slice(p + 1)})`,
+                    label: t('editor.letterPosition', {
+                      n: p + 1,
+                      word: `${ans.slice(0, p)}[${letter}]${ans.slice(p + 1)}`,
+                    }),
                   }))}
                 />
               )}
@@ -321,7 +352,7 @@ function KeywordEditor({
 
       {preview && (
         <Card style={{ padding: 20, display: 'grid', gap: 12 }}>
-          <h3 className="h3">Xem trước bảng ô chữ</h3>
+          <h3 className="h3">{t('editor.preview')}</h3>
           <div style={{ overflowX: 'auto' }}>
             <div style={{ display: 'grid', gap: 4 }}>
               {preview.rows.map((r, i) => (
@@ -393,6 +424,8 @@ function PictureEditor({
   onChange: (c: PictureGameContent) => void;
   onImage: (g: GameDetail) => void;
 }) {
+  const t = useT(gGames);
+  const cm = useContractMessage();
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [alternatives, setAlternatives] = useState(
@@ -419,14 +452,14 @@ function PictureEditor({
     if (!file) return;
     const P = GAME_LIMITS.picture;
     if (!P.imageTypes.includes(file.type) || file.size > P.imageMaxBytes) {
-      toast('Ảnh phải là JPEG hoặc PNG, tối đa 5 MB.');
+      toast(tr(gGames, 'editor.imageInvalid'));
       return;
     }
     setUploading(true);
     try {
       onImage(await putGameImage(game.id, file));
     } catch (e) {
-      toast(errorMessage(e, 'Không tải được ảnh.'));
+      toast(errorMessage(e, tr(gGames, 'editor.uploadFailed')));
     } finally {
       setUploading(false);
       if (input.current) input.current.value = '';
@@ -444,7 +477,7 @@ function PictureEditor({
         }}
       >
         <div style={{ display: 'grid', gap: 8, alignContent: 'start' }}>
-          <span className="label">Ảnh bức tranh</span>
+          <span className="label">{t('editor.imageLabel')}</span>
           {game.imageUrl ? (
             <div
               style={{
@@ -455,7 +488,7 @@ function PictureEditor({
             >
               <img
                 src={game.imageUrl}
-                alt="Ảnh của bức tranh"
+                alt={t('editor.imageAlt')}
                 style={{ width: '100%', display: 'block' }}
               />
               <div
@@ -486,14 +519,11 @@ function PictureEditor({
               </div>
             </div>
           ) : (
-            <p className="sm muted">
-              Chưa có ảnh. JPEG hoặc PNG, tối đa 5 MB; ảnh lưu riêng tư, chỉ bạn
-              xem được.
-            </p>
+            <p className="sm muted">{t('editor.noImage')}</p>
           )}
           {issueAt(issues, 'image') && (
             <p className="sm" style={{ color: 'var(--destructive)' }}>
-              {issueAt(issues, 'image')}
+              {cm(issueAt(issues, 'image'))}
             </p>
           )}
           <input
@@ -510,7 +540,11 @@ function PictureEditor({
               onClick={() => input.current?.click()}
               disabled={uploading}
             >
-              {uploading ? 'Đang tải…' : game.imageUrl ? 'Đổi ảnh' : 'Tải ảnh'}
+              {uploading
+                ? t('editor.uploading')
+                : game.imageUrl
+                  ? t('editor.changeImage')
+                  : t('editor.uploadImage')}
             </Button>
             {game.imageUrl && (
               <Button
@@ -518,24 +552,28 @@ function PictureEditor({
                 onClick={() =>
                   void removeGameImage(game.id)
                     .then(onImage)
-                    .catch((e) => toast(errorMessage(e, 'Không bỏ được ảnh.')))
+                    .catch((e) =>
+                      toast(
+                        errorMessage(e, tr(gGames, 'editor.removeImageFailed')),
+                      ),
+                    )
                 }
               >
-                Bỏ ảnh
+                {t('editor.removeImage')}
               </Button>
             )}
           </div>
         </div>
         <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
           <TextField
-            label="Từ khoá của bức tranh"
+            label={t('editor.pictureKeyword')}
             value={content.keyword}
             maxLength={GAME_LIMITS.picture.keywordMaxLength}
             onChange={(e) => onChange({ ...content, keyword: e.target.value })}
-            error={issueAt(issues, 'keyword')}
+            error={cm(issueAt(issues, 'keyword'))}
           />
           <TextField
-            label="Cách viết khác được chấp nhận (cách nhau bằng dấu phẩy)"
+            label={t('editor.alternatives')}
             value={alternatives}
             onChange={(e) => setAlternatives(e.target.value)}
             onBlur={() =>
@@ -547,21 +585,23 @@ function PictureEditor({
                   .filter(Boolean),
               })
             }
-            hint={`Tối đa ${GAME_LIMITS.picture.alternatives}. Ví dụ: binary tree, cây NP`}
-            error={
+            hint={t('editor.alternativesHint', {
+              max: GAME_LIMITS.picture.alternatives,
+            })}
+            error={cm(
               issueAt(issues, 'alternatives') ??
-              issues.find((i) => i.path.startsWith('alternatives.'))?.message
-            }
+                issues.find((i) => i.path.startsWith('alternatives.'))?.message,
+            )}
           />
           <div style={{ display: 'flex', gap: 12 }}>
             <SelectField
-              label="Số hàng ô"
+              label={t('editor.gridRows')}
               value={String(content.rows)}
               options={GRID_OPTIONS}
               onChange={(e) => setGrid(Number(e.target.value), content.cols)}
             />
             <SelectField
-              label="Số cột ô"
+              label={t('editor.gridCols')}
               value={String(content.cols)}
               options={GRID_OPTIONS}
               onChange={(e) => setGrid(content.rows, Number(e.target.value))}
@@ -569,7 +609,7 @@ function PictureEditor({
           </div>
           {(issueAt(issues, 'grid') ?? issueAt(issues, 'tiles')) && (
             <p className="sm" style={{ color: 'var(--destructive)' }}>
-              {issueAt(issues, 'grid') ?? issueAt(issues, 'tiles')}
+              {cm(issueAt(issues, 'grid') ?? issueAt(issues, 'tiles'))}
             </p>
           )}
         </div>
@@ -577,7 +617,7 @@ function PictureEditor({
 
       {content.tiles.map((tile, i) => (
         <Card key={i} style={{ padding: 16, display: 'grid', gap: 12 }}>
-          <h3 className="h3">Ô {i + 1}</h3>
+          <h3 className="h3">{t('editor.tile', { n: i + 1 })}</h3>
           <div
             style={{
               display: 'grid',
@@ -586,33 +626,33 @@ function PictureEditor({
             }}
           >
             <TextArea
-              label="Câu hỏi"
+              label={t('editor.question')}
               rows={2}
               value={tile.question}
               maxLength={GAME_LIMITS.questionMaxLength}
               onChange={(e) =>
                 onChange({
                   ...content,
-                  tiles: content.tiles.map((t, k) =>
-                    k === i ? { ...t, question: e.target.value } : t,
+                  tiles: content.tiles.map((x, k) =>
+                    k === i ? { ...x, question: e.target.value } : x,
                   ),
                 })
               }
-              error={issueAt(issues, `tiles.${i}.question`)}
+              error={cm(issueAt(issues, `tiles.${i}.question`))}
             />
             <TextField
-              label="Đáp án"
+              label={t('editor.answer')}
               value={tile.answer}
               maxLength={GAME_LIMITS.answerRawMaxLength}
               onChange={(e) =>
                 onChange({
                   ...content,
-                  tiles: content.tiles.map((t, k) =>
-                    k === i ? { ...t, answer: e.target.value } : t,
+                  tiles: content.tiles.map((x, k) =>
+                    k === i ? { ...x, answer: e.target.value } : x,
                   ),
                 })
               }
-              error={issueAt(issues, `tiles.${i}.answer`)}
+              error={cm(issueAt(issues, `tiles.${i}.answer`))}
             />
           </div>
         </Card>

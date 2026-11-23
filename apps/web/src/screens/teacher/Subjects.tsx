@@ -18,6 +18,11 @@ import {
 } from '../../ui';
 import { Gate } from './Gate';
 import { subjectApi } from './subjectApi';
+import { common, useT } from '../../lib/i18n';
+import { eSubject } from '../../lib/i18n/messages/e-subject';
+
+/** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
+const NAV = 'subjects' as const;
 
 /** F10 — danh sách mã môn, lớp và số quiz trong kho. */
 export default function Subjects() {
@@ -28,6 +33,8 @@ export default function Subjects() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const t = useT(eSubject);
+  const tc = useT(common);
   const q = useApiQuery(
     ['subjects', showArchived],
     () => subjectApi.list({ archived: showArchived }),
@@ -39,7 +46,7 @@ export default function Subjects() {
   const submit = async () => {
     if (busy) return;
     if (!code.trim() || !name.trim()) {
-      setError('Nhập mã môn và tên môn.');
+      setError(t('list.required'));
       return;
     }
     setBusy(true);
@@ -52,14 +59,14 @@ export default function Subjects() {
       setOpen(false);
       setCode('');
       setName('');
-      toast('Đã tạo môn học');
+      toast(t('list.created'));
       nav(P.subjectDetail(created.id));
     } catch (cause) {
       const errors = fieldErrors(cause);
       setError(
         errors.code ??
           errors.name ??
-          errorMessage(cause, 'Chưa tạo được môn học.'),
+          errorMessage(cause, t('list.createFailed')),
       );
     } finally {
       setBusy(false);
@@ -68,9 +75,9 @@ export default function Subjects() {
 
   return (
     <TeacherShell
-      active="Môn học"
-      title="Môn học của tôi"
-      sub="Một kho quiz, nhiều lớp qua các năm học."
+      active={NAV}
+      title={t('list.title')}
+      sub={t('list.sub')}
       actions={
         <div style={{ display: 'flex', gap: 8 }}>
           <Button
@@ -78,7 +85,7 @@ export default function Subjects() {
             icon={Archive}
             onClick={() => setShowArchived((value) => !value)}
           >
-            {showArchived ? 'Môn đang dùng' : 'Đã lưu trữ'}
+            {showArchived ? t('list.showActive') : t('list.showArchived')}
           </Button>
           <Button
             icon={Plus}
@@ -87,7 +94,7 @@ export default function Subjects() {
               setOpen(true);
             }}
           >
-            Tạo môn
+            {t('list.create')}
           </Button>
         </div>
       }
@@ -95,17 +102,17 @@ export default function Subjects() {
       <Gate
         state={q.state}
         retry={q.retry}
-        error={{ title: 'Không tải được danh sách môn học' }}
+        error={{ title: t('list.loadFailed') }}
         loading={<SkelCards n={3} />}
         empty={
           <Card>
             <EmptyState
               icon={BookOpen}
-              title="Chưa có môn học nào"
-              text="Tạo môn để gom lớp theo từng năm học và dùng lại quiz đã soạn."
+              title={t('list.emptyTitle')}
+              text={t('list.emptyText')}
               action={
                 <Button icon={Plus} onClick={() => setOpen(true)}>
-                  Tạo môn đầu tiên
+                  {t('list.createFirst')}
                 </Button>
               }
             />
@@ -147,15 +154,19 @@ export default function Subjects() {
                 >
                   {subject.code}
                 </span>
-                {subject.archived && <span className="badge">Đã lưu trữ</span>}
+                {subject.archived && (
+                  <span className="badge">{t('list.archived')}</span>
+                )}
               </div>
               <span className="h3">{subject.name}</span>
               <div className="sm muted" style={{ display: 'flex', gap: 16 }}>
                 <span>
-                  <strong className="num">{subject.classCount}</strong> lớp
+                  <strong className="num">{subject.classCount}</strong>{' '}
+                  {t(subject.classCount === 1 ? 'classOne' : 'classMany')}
                 </span>
                 <span>
-                  <strong className="num">{subject.quizCount}</strong> quiz
+                  <strong className="num">{subject.quizCount}</strong>{' '}
+                  {t(subject.quizCount === 1 ? 'quizOne' : 'quizMany')}
                 </span>
               </div>
             </Link>
@@ -165,23 +176,23 @@ export default function Subjects() {
 
       {open && (
         <Dialog
-          title="Tạo môn học"
+          title={t('list.dialogTitle')}
           onClose={() => setOpen(false)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setOpen(false)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button onClick={() => void submit()} disabled={busy}>
-                Tạo môn
+                {t('list.create')}
               </Button>
             </>
           }
         >
           <TextField
-            label="Mã môn"
+            label={t('list.codeLabel')}
             value={code}
-            placeholder="Ví dụ: CSC10003"
+            placeholder={t('list.codePlaceholder')}
             error={error}
             onChange={(event) => {
               setCode(event.target.value);
@@ -189,9 +200,9 @@ export default function Subjects() {
             }}
           />
           <TextField
-            label="Tên môn"
+            label={t('list.nameLabel')}
             value={name}
-            placeholder="Ví dụ: Cơ sở dữ liệu"
+            placeholder={t('list.namePlaceholder')}
             onChange={(event) => {
               setName(event.target.value);
               setError('');

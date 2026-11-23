@@ -35,6 +35,8 @@ import {
   updateEssayExam,
 } from './essayApi';
 import { ESSAY_STATUS } from './EssayExams';
+import { common, tr, useT } from '@/lib/i18n';
+import { fEssay } from '@/lib/i18n/messages/f-essay';
 
 /**
  * Soạn bài tự luận và rubric (F28, BRD v0.9 BR-TEA-15, RB-75, RB-76). Điểm tối đa của câu là tổng điểm các tiêu chí.
@@ -42,6 +44,8 @@ import { ESSAY_STATUS } from './EssayExams';
  */
 export default function EssayExamEditor() {
   const { examId = '' } = useParams<{ examId: string }>();
+  const t = useT(fEssay);
+  const tc = useT(common);
   const q = useApiQuery(['essay-exam', examId], () => getEssayExam(examId));
   const [title, setTitle] = useState('');
   const [aiEnabled, setAiEnabled] = useState(true);
@@ -72,14 +76,14 @@ export default function EssayExamEditor() {
 
   if (q.state === 'loading')
     return (
-      <TeacherShell active="Lớp" title="Bài tự luận">
+      <TeacherShell active="classes" title={t('editor.shellTitle')}>
         <SkelCards n={3} />
       </TeacherShell>
     );
   if (q.state === 'error' || !q.data)
     return (
-      <TeacherShell active="Lớp" title="Bài tự luận">
-        <ErrorState title="Không tải được bài tự luận" onRetry={q.retry} />
+      <TeacherShell active="classes" title={t('editor.shellTitle')}>
+        <ErrorState title={t('loadFailed')} onRetry={q.retry} />
       </TeacherShell>
     );
 
@@ -109,10 +113,10 @@ export default function EssayExamEditor() {
         questions,
       });
       q.setData(updated);
-      toast('Đã lưu bài tự luận.');
+      toast(tr(fEssay, 'editor.saved'));
     } catch (e) {
       setErrors(fieldErrors(e));
-      toast(errorMessage(e, 'Không lưu được bài tự luận.'));
+      toast(errorMessage(e, tr(fEssay, 'editor.saveFailed')));
     } finally {
       setBusy(false);
     }
@@ -123,9 +127,9 @@ export default function EssayExamEditor() {
     try {
       q.setData(await lockEssayExam(exam.id));
       setConfirmLock(false);
-      toast('Đã chốt đề. In phiếu và cho sinh viên làm bài.');
+      toast(tr(fEssay, 'editor.locked'));
     } catch (e) {
-      toast(errorMessage(e, 'Không chốt được đề.'));
+      toast(errorMessage(e, tr(fEssay, 'editor.lockFailed')));
     } finally {
       setBusy(false);
     }
@@ -135,7 +139,7 @@ export default function EssayExamEditor() {
     try {
       await downloadEssaySheets(exam.id, kind);
     } catch (e) {
-      toast(errorMessage(e, 'Không tải được phiếu.'));
+      toast(errorMessage(e, tr(fEssay, 'editor.downloadFailed')));
     }
   };
 
@@ -143,27 +147,31 @@ export default function EssayExamEditor() {
 
   return (
     <TeacherShell
-      active="Lớp"
+      active="classes"
       title={exam.title}
-      sub={`${exam.className} · ${questions.length} câu · ${formatPoints(total)} điểm · ${exam.pageCount} trang mỗi bộ phiếu`}
+      sub={`${exam.className} · ${t('summary', {
+        questions: questions.length,
+        points: formatPoints(total),
+        pages: exam.pageCount,
+      })}`}
       actions={
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button variant="ghost" to={P.essayExams(exam.classId)}>
-            Danh sách bài
+            {t('editor.backToList')}
           </Button>
           <Button
             variant="secondary"
             icon={Download}
             onClick={() => void download('sheet')}
           >
-            Phiếu trống
+            {t('editor.blankSheet')}
           </Button>
           <Button
             variant="secondary"
             icon={Download}
             onClick={() => void download('roster-sheets')}
           >
-            Phiếu in sẵn tên
+            {t('editor.rosterSheet')}
           </Button>
           {!draft && (
             <Button
@@ -171,7 +179,7 @@ export default function EssayExamEditor() {
               icon={ClipboardCheck}
               to={P.essayReview(exam.id)}
             >
-              Bài làm và duyệt
+              {t('editor.scripts')}
             </Button>
           )}
           {draft && (
@@ -181,12 +189,12 @@ export default function EssayExamEditor() {
               onClick={() => setConfirmLock(true)}
               disabled={dirty || busy}
             >
-              Chốt đề
+              {t('editor.lock')}
             </Button>
           )}
           {!published && (
             <Button onClick={() => void save()} disabled={!dirty || busy}>
-              Lưu
+              {tc('action.save')}
             </Button>
           )}
         </div>
@@ -195,20 +203,18 @@ export default function EssayExamEditor() {
       <div style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <Badge bg={ESSAY_STATUS[exam.status].bg}>
-            {ESSAY_STATUS[exam.status].label}
+            {t(`status.${exam.status}`)}
           </Badge>
-          {dirty && <span className="sm muted">Có thay đổi chưa lưu</span>}
+          {dirty && <span className="sm muted">{t('editor.unsaved')}</span>}
         </div>
         {!draft && !published && (
-          <Notice tone="info" title="Đề đã chốt">
-            Phiếu đã in nên số câu, nội dung câu, điểm tối đa và số dòng không
-            đổi được. Bạn vẫn sửa được rubric (tổng điểm tiêu chí giữ bằng điểm
-            tối đa) và đáp án mẫu; AI sẽ gợi ý lại các câu đã chấm.
+          <Notice tone="info" title={t('editor.lockedTitle')}>
+            {t('editor.lockedText')}
           </Notice>
         )}
         <Card style={{ padding: 20, display: 'grid', gap: 12 }}>
           <TextField
-            label="Tên bài"
+            label={t('editor.name')}
             value={title}
             maxLength={ESSAY_LIMITS.titleMaxLength}
             disabled={published}
@@ -223,7 +229,7 @@ export default function EssayExamEditor() {
               setAiEnabled(v);
               setDirty(true);
             }}
-            label="Dùng AI gợi ý điểm (chỉ gửi ảnh vùng trả lời, không gửi họ tên hay MSSV)"
+            label={t('editor.aiEnabled')}
           />
         </Card>
 
@@ -234,7 +240,10 @@ export default function EssayExamEditor() {
             <Card key={i} style={{ padding: 20, display: 'grid', gap: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <h2 className="h3" style={{ flex: 1 }}>
-                  Câu {i + 1} · {formatPoints(x.maxPoints)} điểm
+                  {t('editor.questionHeading', {
+                    n: i + 1,
+                    points: formatPoints(x.maxPoints),
+                  })}
                 </h2>
                 {draft && questions.length > ESSAY_LIMITS.questions.min && (
                   <Button
@@ -246,12 +255,12 @@ export default function EssayExamEditor() {
                       setDirty(true);
                     }}
                   >
-                    Xoá câu
+                    {t('editor.removeQuestion')}
                   </Button>
                 )}
               </div>
               <TextArea
-                label="Nội dung câu"
+                label={t('editor.questionText')}
                 value={x.text}
                 rows={3}
                 disabled={!draft}
@@ -260,7 +269,7 @@ export default function EssayExamEditor() {
                 onChange={(e) => change(i, { text: e.target.value })}
               />
               <TextArea
-                label="Đáp án mẫu (dùng để chấm, không in lên phiếu)"
+                label={t('editor.sampleAnswer')}
                 value={x.sampleAnswer}
                 rows={3}
                 disabled={published}
@@ -268,26 +277,29 @@ export default function EssayExamEditor() {
                 onChange={(e) => change(i, { sampleAnswer: e.target.value })}
               />
               <TextField
-                label="Số dòng trên phiếu"
+                label={t('editor.answerLines')}
                 type="number"
                 min={ESSAY_LIMITS.answerLines.min}
                 max={ESSAY_LIMITS.answerLines.max}
                 value={x.answerLines}
                 disabled={!draft}
-                hint={`Từ ${ESSAY_LIMITS.answerLines.min} đến ${ESSAY_LIMITS.answerLines.max} dòng; khung không tách qua hai trang.`}
+                hint={t('editor.answerLinesHint', {
+                  min: ESSAY_LIMITS.answerLines.min,
+                  max: ESSAY_LIMITS.answerLines.max,
+                })}
                 onChange={(e) =>
                   change(i, { answerLines: Number(e.target.value) })
                 }
               />
               <div style={{ display: 'grid', gap: 8 }}>
-                <span className="label">Rubric</span>
+                <span className="label">{t('editor.rubric')}</span>
                 {x.rubric.map((c, k) => (
                   <div
                     key={k}
                     style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}
                   >
                     <TextField
-                      label={`Tiêu chí ${k + 1}`}
+                      label={t('editor.criterion', { n: k + 1 })}
                       value={c.description}
                       className="flex-1"
                       disabled={published}
@@ -302,7 +314,7 @@ export default function EssayExamEditor() {
                       }
                     />
                     <TextField
-                      label="Điểm"
+                      label={t('editor.points')}
                       type="number"
                       step={ESSAY_LIMITS.pointsStep}
                       min={0}
@@ -326,7 +338,7 @@ export default function EssayExamEditor() {
                           variant="ghost"
                           iconOnly
                           icon={Trash2}
-                          aria-label={`Xoá tiêu chí ${k + 1}`}
+                          aria-label={t('editor.removeCriterion', { n: k + 1 })}
                           onClick={() =>
                             change(i, {
                               rubric: x.rubric.filter((_, m) => m !== k),
@@ -350,13 +362,16 @@ export default function EssayExamEditor() {
                       })
                     }
                   >
-                    Thêm tiêu chí
+                    {t('editor.addCriterion')}
                   </Button>
                 )}
                 {(mismatch || errors[`questions[${i}].rubric`]) && (
-                  <Notice tone="warning" title="Tổng điểm tiêu chí chưa khớp">
+                  <Notice tone="warning" title={t('editor.mismatchTitle')}>
                     {errors[`questions[${i}].rubric`] ??
-                      `Tổng điểm tiêu chí là ${formatPoints(sum)}, điểm tối đa của câu là ${formatPoints(x.maxPoints)}.`}
+                      t('editor.mismatch', {
+                        sum: formatPoints(sum),
+                        max: formatPoints(x.maxPoints),
+                      })}
                   </Notice>
                 )}
               </div>
@@ -373,31 +388,27 @@ export default function EssayExamEditor() {
               setDirty(true);
             }}
           >
-            Thêm câu
+            {t('editor.addQuestion')}
           </Button>
         )}
       </div>
 
       {confirmLock && (
         <Dialog
-          title="Chốt đề?"
+          title={t('editor.lockTitle')}
           onClose={() => setConfirmLock(false)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setConfirmLock(false)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button onClick={() => void lock()} disabled={busy}>
-                Chốt đề
+                {t('editor.lock')}
               </Button>
             </>
           }
         >
-          <p>
-            Sau khi chốt, số câu, nội dung câu, điểm tối đa và số dòng không đổi
-            được nữa vì phiếu đã in. Rubric và đáp án mẫu vẫn sửa được tới khi
-            công bố.
-          </p>
+          <p>{t('editor.lockText')}</p>
         </Dialog>
       )}
     </TeacherShell>

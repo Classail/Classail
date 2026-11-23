@@ -33,6 +33,8 @@ import {
   listSeatings,
 } from './examRoomApi';
 import { dmy } from './format';
+import { common, tr, useT } from '@/lib/i18n';
+import { gExamRoom } from '@/lib/i18n/messages/g-exam-room';
 
 /**
  * Phòng thi (F45 đến F47; BRD v1.0 BR-19): sơ đồ phòng của tôi và các buổi thi. Tạo sơ đồ mới hay buổi thi mới cho
@@ -40,6 +42,8 @@ import { dmy } from './format';
  */
 export default function ExamRooms() {
   const navigate = useNavigate();
+  const t = useT(gExamRoom);
+  const tc = useT(common);
   const [creating, setCreating] = useState(false);
   const q = useApiQuery(['exam-rooms-home'], async () => {
     const [rooms, seatings] = await Promise.all([
@@ -52,38 +56,40 @@ export default function ExamRooms() {
   const newRoom = async () => {
     try {
       const room = await createExamRoom({
-        name: `Phòng mới ${(q.data?.rooms.length ?? 0) + 1}`,
+        name: tr(gExamRoom, 'rooms.newRoomName', {
+          n: (q.data?.rooms.length ?? 0) + 1,
+        }),
         layout: blankRoomLayout(),
       });
       navigate(P.examRoom(room.id));
     } catch (e) {
-      toast(errorMessage(e, 'Không tạo được sơ đồ phòng.'));
+      toast(errorMessage(e, tr(gExamRoom, 'rooms.createRoomFailed')));
     }
   };
 
   return (
     <TeacherShell
-      active="Phòng thi"
-      title="Phòng thi"
-      sub="Dựng sơ đồ phòng theo cấu trúc thật, xếp sinh viên vào chỗ, gán mã đề theo chỗ, điểm danh và lập biên bản."
+      active="examRooms"
+      title={t('rooms.title')}
+      sub={t('rooms.sub')}
       actions={
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button variant="secondary" icon={Timer} to={P.examClock}>
-            Đồng hồ phòng thi
+            {t('rooms.clock')}
           </Button>
           <Button
             variant="secondary"
             icon={DoorOpen}
             onClick={() => void newRoom()}
           >
-            Sơ đồ phòng mới
+            {t('rooms.newRoom')}
           </Button>
           <Button
             icon={Plus}
             onClick={() => setCreating(true)}
             disabled={!q.data?.rooms.length}
           >
-            Buổi thi mới
+            {t('rooms.newSession')}
           </Button>
         </div>
       }
@@ -92,19 +98,19 @@ export default function ExamRooms() {
         state={q.state}
         retry={q.retry}
         loading={<SkelCards n={3} />}
-        error={{ title: 'Không tải được phòng thi' }}
+        error={{ title: t('rooms.loadFailed') }}
       >
         {q.data && (
           <div style={{ display: 'grid', gap: 24 }}>
             <section style={{ display: 'grid', gap: 12 }}>
-              <h2 className="h3">Buổi thi</h2>
+              <h2 className="h3">{t('rooms.sessions')}</h2>
               {q.data.seatings.length === 0 ? (
                 <EmptyState
-                  title="Chưa có buổi thi"
+                  title={t('rooms.noSessionsTitle')}
                   text={
                     q.data.rooms.length
-                      ? 'Bấm "Buổi thi mới", chọn lớp và sơ đồ phòng để xếp chỗ.'
-                      : 'Dựng một sơ đồ phòng trước, rồi tạo buổi thi cho lớp.'
+                      ? t('rooms.noSessionsWithRooms')
+                      : t('rooms.noSessionsNoRooms')
                   }
                 />
               ) : (
@@ -121,8 +127,12 @@ export default function ExamRooms() {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <h3 className="h3">{s.title}</h3>
                         <p className="sm muted">
-                          {s.className} · phòng {s.roomName} · đã xếp{' '}
-                          {s.seatedCount}/{s.participantCount}
+                          {t('rooms.sessionMeta', {
+                            className: s.className,
+                            room: s.roomName,
+                            seated: s.seatedCount,
+                            total: s.participantCount,
+                          })}
                           {s.paperExamTitle ? ` · ${s.paperExamTitle}` : ''}
                           {s.startsAt
                             ? ` · ${dmy(Date.parse(s.startsAt))}`
@@ -136,10 +146,12 @@ export default function ExamRooms() {
                             : 'var(--success-bg)'
                         }
                       >
-                        {s.status === 'OPEN' ? 'Đang mở' : 'Đã kết thúc'}
+                        {s.status === 'OPEN'
+                          ? t('rooms.open')
+                          : t('rooms.finished')}
                       </Badge>
                       <Button variant="secondary" to={P.examSeating(s.id)}>
-                        Mở
+                        {tc('action.open')}
                       </Button>
                     </div>
                   </Card>
@@ -147,11 +159,11 @@ export default function ExamRooms() {
               )}
             </section>
             <section style={{ display: 'grid', gap: 12 }}>
-              <h2 className="h3">Sơ đồ phòng</h2>
+              <h2 className="h3">{t('rooms.plans')}</h2>
               {q.data.rooms.length === 0 ? (
                 <EmptyState
-                  title="Chưa có sơ đồ phòng"
-                  text="Mỗi phòng một sơ đồ dạng lưới: ghế, lối đi, ô trống, ghế không dùng. Dùng lại cho nhiều buổi thi."
+                  title={t('rooms.noPlansTitle')}
+                  text={t('rooms.noPlansText')}
                 />
               ) : (
                 <div
@@ -167,13 +179,16 @@ export default function ExamRooms() {
                       key={r.id}
                       style={{ padding: 16, display: 'grid', gap: 8 }}
                     >
-                      <h3 className="h3">Phòng {r.name}</h3>
+                      <h3 className="h3">{t('roomName', { name: r.name })}</h3>
                       <p className="sm muted">
-                        {r.layout.rows} hàng × {r.layout.cols} cột ·{' '}
-                        {r.seatCount} ghế
+                        {t('rooms.planMeta', {
+                          rows: r.layout.rows,
+                          cols: r.layout.cols,
+                          seats: r.seatCount,
+                        })}
                       </p>
                       <Button variant="secondary" to={P.examRoom(r.id)}>
-                        Sửa sơ đồ
+                        {t('rooms.editPlan')}
                       </Button>
                     </Card>
                   ))}
@@ -207,6 +222,8 @@ function CreateSeatingDialog({
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
+  const t = useT(gExamRoom);
+  const tc = useT(common);
   const classes = useApiQuery(['seating-classes'], () => listMyClasses());
   const [classId, setClassId] = useState('');
   const [roomId, setRoomId] = useState(rooms[0]?.id ?? '');
@@ -224,7 +241,7 @@ function CreateSeatingDialog({
 
   const submit = async () => {
     if (!classId || !roomId || !title.trim()) {
-      toast('Chọn lớp, sơ đồ phòng và nhập tên buổi thi.');
+      toast(tr(gExamRoom, 'rooms.createMissing'));
       return;
     }
     setBusy(true);
@@ -239,7 +256,7 @@ function CreateSeatingDialog({
       });
       onCreated(s.id);
     } catch (e) {
-      toast(errorMessage(e, 'Không tạo được buổi thi.'));
+      toast(errorMessage(e, tr(gExamRoom, 'rooms.createFailed')));
     } finally {
       setBusy(false);
     }
@@ -247,70 +264,78 @@ function CreateSeatingDialog({
 
   return (
     <Dialog
-      title="Buổi thi mới"
+      title={t('rooms.newSession')}
       onClose={onClose}
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Huỷ
+            {tc('action.cancel')}
           </Button>
           <Button onClick={() => void submit()} disabled={busy}>
-            Tạo buổi thi
+            {t('rooms.create')}
           </Button>
         </>
       }
     >
       <div style={{ display: 'grid', gap: 12 }}>
         <SelectField
-          label="Lớp"
+          label={t('rooms.class')}
           value={classId}
           onChange={(e) => {
             setClassId(e.target.value);
             setPaperExamId('');
           }}
           options={[
-            { value: '', label: classes.data ? 'Chọn lớp' : 'Đang tải…' },
+            {
+              value: '',
+              label: classes.data
+                ? t('rooms.chooseClass')
+                : tc('state.loading'),
+            },
             ...activeClasses.map((c) => ({ value: c.id, label: c.name })),
           ]}
         />
         <SelectField
-          label="Sơ đồ phòng"
+          label={t('rooms.roomPlan')}
           value={roomId}
           onChange={(e) => setRoomId(e.target.value)}
           options={rooms.map((r) => ({
             value: r.id,
-            label: `Phòng ${r.name} · ${r.seats} ghế`,
+            label: t('rooms.roomOption', { name: r.name, seats: r.seats }),
           }))}
         />
         <TextField
-          label="Tên buổi thi"
-          placeholder="Giữa kỳ CSC10004 · phòng I.42"
+          label={t('rooms.sessionName')}
+          placeholder={t('rooms.sessionPlaceholder')}
           value={title}
           maxLength={ROOM_LIMITS.titleMaxLength}
           onChange={(e) => setTitle(e.target.value)}
         />
         <SelectField
-          label="Bài kiểm tra giấy (để gán mã đề theo chỗ và đối chiếu phiếu)"
+          label={t('rooms.paperExam')}
           value={paperExamId}
           onChange={(e) => setPaperExamId(e.target.value)}
           disabled={!classId}
           options={[
-            { value: '', label: 'Không gắn' },
+            { value: '', label: t('rooms.noPaper') },
             ...(exams.data?.data ?? []).map((x: PaperExamSummary) => ({
               value: x.id,
-              label: `${x.title} · ${x.versionCount} mã đề`,
+              label: t('rooms.paperOption', {
+                title: x.title,
+                count: x.versionCount,
+              }),
             })),
           ]}
         />
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           <TextField
-            label="Giờ bắt đầu (tuỳ chọn)"
+            label={t('rooms.startsAt')}
             type="datetime-local"
             value={startsAt}
             onChange={(e) => setStartsAt(e.target.value)}
           />
           <TextField
-            label="Thời lượng (phút)"
+            label={t('rooms.duration')}
             type="number"
             min={ROOM_LIMITS.duration.min}
             max={ROOM_LIMITS.duration.max}
@@ -318,10 +343,7 @@ function CreateSeatingDialog({
             onChange={(e) => setDuration(e.target.value)}
           />
         </div>
-        <p className="sm muted">
-          Danh sách dự thi lấy từ danh sách lớp lúc tạo; sinh viên đã ở buổi
-          khác của cùng bài giấy được bỏ ra để chia nhiều phòng.
-        </p>
+        <p className="sm muted">{t('rooms.dialogNote')}</p>
       </div>
     </Dialog>
   );

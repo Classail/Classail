@@ -27,6 +27,8 @@ import {
 } from '../../ui';
 import { P } from '../../routes';
 import { LiveApiError, liveApi } from '../live/api';
+import { common, tr, useT } from '../../lib/i18n';
+import { dQuizHost } from '../../lib/i18n/messages/d-quiz-host';
 
 type HostMode = 'live' | 'assign';
 
@@ -57,6 +59,8 @@ export default function QuizHost() {
   const [classError, setClassError] = useState('');
   const creatingRef = useRef(false);
   const [needsLogin, setNeedsLogin] = useState(false);
+  const t = useT(dQuizHost);
+  const tc = useT(common);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,7 +70,9 @@ export default function QuizHost() {
       setNeedsLogin(false);
     } catch (cause) {
       setNeedsLogin(cause instanceof LiveApiError && cause.status === 401);
-      setError(cause instanceof Error ? cause.message : 'Không tải được quiz.');
+      setError(
+        cause instanceof Error ? cause.message : tr(dQuizHost, 'loadFailed'),
+      );
     } finally {
       setLoading(false);
     }
@@ -78,10 +84,7 @@ export default function QuizHost() {
         setClasses(page.data);
         setClassError('');
       },
-      () =>
-        setClassError(
-          'Chưa tải được danh sách lớp. Bạn vẫn có thể tạo phòng mở.',
-        ),
+      () => setClassError(tr(dQuizHost, 'classesFailed')),
     );
   }, [load]);
 
@@ -112,7 +115,7 @@ export default function QuizHost() {
     } catch (cause) {
       setNeedsLogin(cause instanceof LiveApiError && cause.status === 401);
       setError(
-        cause instanceof Error ? cause.message : 'Không tạo được phiên.',
+        cause instanceof Error ? cause.message : tr(dQuizHost, 'createFailed'),
       );
     } finally {
       creatingRef.current = false;
@@ -131,10 +134,10 @@ export default function QuizHost() {
           classId: assignTo === 'open' ? null : assignTo,
         },
       });
-      toast('Đã giao bài');
+      toast(tr(dQuizHost, 'assigned'));
       nav(P.assignment(created.id));
     } catch (cause) {
-      toast(errorMessage(cause, 'Chưa giao được bài. Thử lại.'), 'danger');
+      toast(errorMessage(cause, tr(dQuizHost, 'assignFailed')), 'danger');
     } finally {
       setAssigning(false);
     }
@@ -187,7 +190,7 @@ export default function QuizHost() {
   );
 
   return (
-    <TeacherShell active="Quiz" title="Tổ chức quiz" sub={quiz?.title}>
+    <TeacherShell active="quiz" title={t('title')} sub={quiz?.title}>
       <div
         style={{
           maxWidth: 820,
@@ -196,42 +199,37 @@ export default function QuizHost() {
           gap: 20,
         }}
       >
-        {loading && <p>Đang tải quiz…</p>}
+        {loading && <p>{t('loading')}</p>}
         {error && (
-          <Notice tone="warning" title="Chưa thực hiện được">
+          <Notice tone="warning" title={t('notDone')}>
             {error}{' '}
             {needsLogin ? (
               <Button size="sm" to={P.login(P.quizHost(quizId))}>
-                Đăng nhập
+                {t('signIn')}
               </Button>
             ) : (
               <Button size="sm" onClick={() => void load()}>
-                Thử lại
+                {tc('action.retry')}
               </Button>
             )}
           </Notice>
         )}
         {!loading && (!quiz || quiz.status !== 'PUBLISHED') && (
           <Button variant="ghost" to={P.quizzes}>
-            Về danh sách quiz
+            {t('backToQuizzes')}
           </Button>
         )}
         {!loading && quiz?.status === 'PUBLISHED' && orgTeacher && (
           <div
             style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}
             role="radiogroup"
-            aria-label="Chế độ tổ chức"
+            aria-label={t('modeGroup')}
           >
-            {modeCard(
-              'live',
-              'Quiz trực tiếp',
-              'Cả lớp trả lời cùng lúc theo PIN, có timer từng câu và bảng xếp hạng cuối phiên.',
-              Play,
-            )}
+            {modeCard('live', t('liveMode.title'), t('liveMode.text'), Play)}
             {modeCard(
               'assign',
-              'Giao bài',
-              'Người học tự làm trong thời gian mở bài; kết quả công bố khi bạn đóng bài.',
+              t('assignMode.title'),
+              t('assignMode.text'),
               ClipboardList,
             )}
           </div>
@@ -245,39 +243,39 @@ export default function QuizHost() {
               gap: 20,
             }}
           >
-            <h2 className="h3">Thiết lập bài giao</h2>
-            <div className="field" role="radiogroup" aria-label="Giao cho">
-              <span className="label">Giao cho</span>
+            <h2 className="h3">{t('assignSetup')}</h2>
+            <div className="field" role="radiogroup" aria-label={t('assignTo')}>
+              <span className="label">{t('assignTo')}</span>
               {classes.map((c) => (
                 <Radio
                   key={c.id}
                   name="to"
-                  label={`Lớp ${c.name}`}
-                  sub={`${c.memberCount} người học. Danh sách chốt khi giao; người vào lớp sau không nhận bài này.`}
+                  label={t('className', { name: c.name })}
+                  sub={t('classAssignSub', { count: c.memberCount })}
                   checked={assignTo === c.id}
                   onChange={() => setAssignTo(c.id)}
                 />
               ))}
               <Radio
                 name="to"
-                label="Link mở"
-                sub="Ai có link và tài khoản đều làm được."
+                label={t('openLink')}
+                sub={t('openLinkSub')}
                 checked={assignTo === 'open'}
                 onChange={() => setAssignTo('open')}
               />
               {classError && (
                 <p className="sm muted" role="status">
-                  Chưa tải được danh sách lớp. Bạn vẫn có thể giao bằng link.
+                  {t('classesFailedAssign')}
                 </p>
               )}
             </div>
             <div style={{ maxWidth: 320 }}>
               <SelectField
-                label="Hạn nộp"
-                options={[{ value: 'none', label: 'Không đặt hạn' }]}
+                label={t('dueDate')}
+                options={[{ value: 'none', label: t('noDueDate') }]}
                 value="none"
                 onChange={() => undefined}
-                hint="Bài mở đến khi bạn bấm Đóng bài."
+                hint={t('dueDateHint')}
               />
             </div>
             <div
@@ -289,10 +287,10 @@ export default function QuizHost() {
               }}
             >
               <Button variant="ghost" to={P.quizzes}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button disabled={assigning} onClick={() => void assign()}>
-                {assigning ? 'Đang giao bài…' : 'Giao bài'}
+                {assigning ? t('assigning') : t('assign')}
               </Button>
             </div>
           </Card>
@@ -311,22 +309,22 @@ export default function QuizHost() {
               <div>
                 <h2 className="h3">{quiz.title}</h2>
                 <p className="sm muted">
-                  {quiz.questions.length} câu ·{' '}
-                  {quiz.status === 'PUBLISHED' ? 'Đã xuất bản' : 'Bản nháp'}
+                  {t('questionCount', { n: quiz.questions.length })} ·{' '}
+                  {quiz.status === 'PUBLISHED' ? t('published') : t('draft')}
                 </p>
               </div>
               {quiz.status !== 'PUBLISHED' ? (
-                <Notice tone="warning" title="Quiz chưa xuất bản">
-                  Chỉ quiz đã xuất bản mới tạo được phiên live.
+                <Notice tone="warning" title={t('notPublished.title')}>
+                  {t('notPublished.text')}
                 </Notice>
               ) : (
                 <>
                   <fieldset className="field" style={{ border: 0, padding: 0 }}>
-                    <legend className="label">Đối tượng</legend>
+                    <legend className="label">{t('audience')}</legend>
                     <Radio
                       name="aud"
-                      label="Mở bằng mã PIN"
-                      sub="Ai có PIN cũng vào được, không cần tài khoản."
+                      label={t('openPin')}
+                      sub={t('openPinSub')}
                       checked={audience === 'open'}
                       onChange={() => {
                         setAudience('open');
@@ -337,8 +335,8 @@ export default function QuizHost() {
                       <Radio
                         key={item.id}
                         name="aud"
-                        label={`Lớp ${item.name}`}
-                        sub={`${item.memberCount} người học`}
+                        label={t('className', { name: item.name })}
+                        sub={t('learnerCount', { count: item.memberCount })}
                         checked={audience === item.id}
                         onChange={() => {
                           setAudience(item.id);
@@ -354,11 +352,8 @@ export default function QuizHost() {
                   </fieldset>
                   {audience !== 'open' && (
                     <div className="field">
-                      <strong>Biểu mẫu vào live</strong>
-                      <p className="sm muted">
-                        Mặc định dùng mẫu của lớp. Có thể chỉnh riêng cho phiên
-                        này.
-                      </p>
+                      <strong>{t('joinForm')}</strong>
+                      <p className="sm muted">{t('joinFormHint')}</p>
                       {formDraft ? (
                         <>
                           <FormEditor
@@ -369,7 +364,7 @@ export default function QuizHost() {
                             variant="ghost"
                             onClick={() => setFormDraft(null)}
                           >
-                            Dùng mẫu lớp
+                            {t('useClassForm')}
                           </Button>
                         </>
                       ) : (
@@ -387,30 +382,30 @@ export default function QuizHost() {
                                 setError(
                                   errorMessage(
                                     cause,
-                                    'Không tải được biểu mẫu lớp.',
+                                    tr(dQuizHost, 'classFormFailed'),
                                   ),
                                 ),
                             )
                           }
                         >
-                          Chỉnh riêng cho phiên này
+                          {t('customizeForm')}
                         </Button>
                       )}
                     </div>
                   )}
                   <fieldset className="field" style={{ border: 0, padding: 0 }}>
-                    <legend className="label">Cách chuyển câu</legend>
+                    <legend className="label">{t('advanceMode')}</legend>
                     <Radio
                       name="adv"
-                      label="Giáo viên chuyển câu"
-                      sub="Cả phòng cùng làm một câu; giáo viên bấm chuyển."
+                      label={t('teacherPaced')}
+                      sub={t('teacherPacedSub')}
                       checked={advance === 'TEACHER'}
                       onChange={() => setAdvance('TEACHER')}
                     />
                     <Radio
                       name="adv"
-                      label="Tự động theo người tham gia"
-                      sub="Mỗi người tự chuyển sau khi trả lời hoặc hết giờ."
+                      label={t('selfPaced')}
+                      sub={t('selfPacedSub')}
                       checked={advance === 'AUTO'}
                       onChange={() => setAdvance('AUTO')}
                     />
@@ -419,26 +414,22 @@ export default function QuizHost() {
                     tone="info"
                     title={
                       advance === 'AUTO'
-                        ? 'Mỗi người có tiến độ riêng'
-                        : 'Cả phòng cùng một câu'
+                        ? t('selfPacedTitle')
+                        : t('teacherPacedTitle')
                     }
                   >
                     {advance === 'AUTO'
-                      ? 'Mỗi câu có thời gian riêng. Trả lời hoặc hết giờ sẽ tự sang câu tiếp; người làm xong chờ cả phòng hoàn tất. Giáo viên vẫn có thể kết thúc sớm.'
-                      : 'Hết giờ chỉ khóa nhận đáp án. Giáo viên bấm Chuyển câu để cả phòng sang câu tiếp.'}{' '}
-                    Không đổi chế độ sau khi phiên bắt đầu.
+                      ? t('selfPacedText')
+                      : t('teacherPacedText')}{' '}
+                    {t('modeLocked')}
                   </Notice>
                   <div style={{ maxWidth: 320 }}>
                     <TextField
-                      label="Thời gian mỗi câu (giây)"
+                      label={t('duration')}
                       inputMode="numeric"
                       value={duration}
                       onChange={(event) => setDuration(event.target.value)}
-                      error={
-                        validDuration
-                          ? undefined
-                          : 'Nhập số từ 10 đến 300 giây.'
-                      }
+                      error={validDuration ? undefined : t('durationError')}
                     />
                   </div>
                   <div
@@ -449,13 +440,13 @@ export default function QuizHost() {
                     }}
                   >
                     <Button variant="ghost" to={P.quizzes}>
-                      Huỷ
+                      {tc('action.cancel')}
                     </Button>
                     <Button
                       disabled={!validDuration || creating}
                       onClick={() => void create()}
                     >
-                      {creating ? 'Đang tạo phiên…' : 'Tạo phiên'}
+                      {creating ? t('creating') : t('create')}
                     </Button>
                   </div>
                 </>

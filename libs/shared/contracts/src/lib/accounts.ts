@@ -34,7 +34,13 @@ export interface MeResponse {
   mustAcceptTerms: boolean;
   /** Giao diện đã chọn cho khu làm việc và trang công khai (RB-97); mặc định SYSTEM. */
   theme: ThemePreference;
+  /** Ngôn ngữ giao diện web (RB-96); mặc định VI. */
+  locale: Locale;
 }
+
+/** Ngôn ngữ giao diện web (RB-96, DR-27). Nội dung người dùng nhập và email của Supabase không dịch. */
+export const LOCALES = ['VI', 'EN'] as const;
+export type Locale = (typeof LOCALES)[number];
 
 /** Giao diện Sáng, Tối, Theo máy (RB-97, DR-27). Màn live và màn chiếu luôn là Sân khấu, không theo lựa chọn này. */
 export const THEME_PREFERENCES = ['LIGHT', 'DARK', 'SYSTEM'] as const;
@@ -43,6 +49,7 @@ export type ThemePreference = (typeof THEME_PREFERENCES)[number];
 /** PATCH /me/preferences — chỉ gửi trường cần đổi; trả MeResponse mới. */
 export interface UpdatePreferencesRequest {
   theme?: ThemePreference;
+  locale?: Locale;
 }
 
 /** Giới hạn của tài khoản; dùng chung cho đổi tên (C-07) và kích hoạt (I-02). */

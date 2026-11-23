@@ -10,6 +10,8 @@ import {
   WifiOff,
   type LucideIcon,
 } from 'lucide-react';
+import { common, useT } from '@/lib/i18n';
+import { aUi } from '@/lib/i18n/messages/a-ui';
 import { Button } from './Button';
 import { Ic } from './Ic';
 import { Card } from './Layout';
@@ -65,13 +67,8 @@ export function Notice({
   );
 }
 
-export function OfflineBanner({
-  text = 'Mất kết nối. Đang kết nối lại…',
-  sub,
-}: {
-  text?: string;
-  sub?: string;
-}) {
+export function OfflineBanner({ text, sub }: { text?: string; sub?: string }) {
+  const t = useT(aUi);
   return (
     <div
       role="status"
@@ -87,7 +84,7 @@ export function OfflineBanner({
     >
       <Ic i={WifiOff} size={18} style={{ marginTop: 2 }} />
       <span className="sm md">
-        {text}
+        {text ?? t('feedback.offline')}
         {sub && (
           <span
             className="sm"
@@ -115,6 +112,8 @@ export function SaveIndicator({
   time?: string;
   onRetry?: () => void;
 }) {
+  const t = useT(aUi);
+  const tc = useT(common);
   if (state === 'saved')
     return (
       <span
@@ -127,7 +126,7 @@ export function SaveIndicator({
         }}
       >
         <Ic i={CircleCheck} />
-        Đã lưu {time}
+        {t('feedback.savedAt', { time })}
       </span>
     );
   if (state === 'saving')
@@ -137,7 +136,7 @@ export function SaveIndicator({
         style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
       >
         <Ic i={Loader2} className="animate-spin" />
-        Đang lưu…
+        {t('feedback.saving')}
       </span>
     );
   return (
@@ -151,10 +150,10 @@ export function SaveIndicator({
       }}
     >
       <Ic i={TriangleAlert} />
-      Chưa lưu được
+      {t('feedback.saveFailed')}
       {onRetry && (
         <Button size="sm" variant="secondary" onClick={onRetry}>
-          Thử lại
+          {tc('action.retry')}
         </Button>
       )}
     </span>
@@ -213,8 +212,8 @@ export function EmptyState({
 
 /** Lỗi: chuyện gì + làm gì tiếp (DESIGN.md §8). */
 export function ErrorState({
-  title = 'Chưa tải được dữ liệu',
-  text = 'Kiểm tra kết nối mạng rồi bấm Thử lại.',
+  title,
+  text,
   onRetry,
   bare,
 }: {
@@ -223,15 +222,17 @@ export function ErrorState({
   onRetry?: () => void;
   bare?: boolean;
 }) {
+  const t = useT(aUi);
+  const tc = useT(common);
   const body = (
     <EmptyState
       icon={TriangleAlert}
-      title={title}
-      text={text}
+      title={title ?? t('feedback.errorTitle')}
+      text={text ?? t('feedback.errorText')}
       action={
         onRetry && (
           <Button variant="secondary" icon={RefreshCw} onClick={onRetry}>
-            Thử lại
+            {tc('action.retry')}
           </Button>
         )
       }
@@ -246,11 +247,12 @@ export function Skel({ w = '100%' }: { w?: number | string }) {
 }
 
 export function SkelCards({ n = 3 }: { n?: number }) {
+  const t = useT(aUi);
   const ws = [180, 150, 200, 170, 190, 160];
   return (
     <div
       aria-busy="true"
-      aria-label="Đang tải"
+      aria-label={t('feedback.loading')}
       style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
     >
       {ws.slice(0, n).map((w, i) => (

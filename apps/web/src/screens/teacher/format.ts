@@ -1,46 +1,69 @@
+import { localeTag, tr } from '../../lib/i18n';
+import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export const hhmm = (ts: number) => {
   const d = new Date(ts);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
+/** Tiếng Anh viết tháng trước ngày (10/28/2026); tiếng Việt ngày trước tháng (28/10/2026). */
+const monthFirst = () => localeTag() === 'en-US';
 export const dmy = (ts: number) => {
   const d = new Date(ts);
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  const day = pad(d.getDate());
+  const month = pad(d.getMonth() + 1);
+  return monthFirst()
+    ? `${month}/${day}/${d.getFullYear()}`
+    : `${day}/${month}/${d.getFullYear()}`;
 };
 const dm = (ts: number) => {
   const d = new Date(ts);
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  const day = pad(d.getDate());
+  const month = pad(d.getMonth() + 1);
+  return monthFirst() ? `${month}/${day}` : `${day}/${month}`;
 };
 const sameDay = (a: number, b: number) =>
   new Date(a).toDateString() === new Date(b).toDateString();
 
 /** "Hôm nay 10:12" hoặc "28/10/2026". */
 export function dayTime(ts: number, now = Date.now()) {
-  return sameDay(ts, now) ? `Hôm nay ${hhmm(ts)}` : dmy(ts);
+  return sameDay(ts, now)
+    ? tr(dTeacherShared, 'time.todayAt', { time: hhmm(ts) })
+    : dmy(ts);
 }
 
 /** "hôm nay" / "28/10" cho danh sách hoạt động của lớp. */
 export function dayShort(ts: number, now = Date.now()) {
-  return sameDay(ts, now) ? 'hôm nay' : dm(ts);
+  return sameDay(ts, now) ? tr(dTeacherShared, 'time.today') : dm(ts);
 }
 
 /** "2 giờ trước", "hôm qua", hoặc ngày đầy đủ. */
 export function ago(ts: number, now = Date.now()) {
   const diff = now - ts;
   const min = Math.floor(diff / 60_000);
-  if (min < 1) return 'vừa xong';
-  if (min < 60) return `${min} phút trước`;
+  if (min < 1) return tr(dTeacherShared, 'time.justNow');
+  if (min < 60)
+    return tr(
+      dTeacherShared,
+      min === 1 ? 'time.minuteAgo' : 'time.minutesAgo',
+      {
+        n: min,
+      },
+    );
   const h = Math.floor(min / 60);
-  if (h < 24) return `${h} giờ trước`;
+  if (h < 24)
+    return tr(dTeacherShared, h === 1 ? 'time.hourAgo' : 'time.hoursAgo', {
+      n: h,
+    });
   const d = Math.floor(h / 24);
-  if (d === 1) return 'hôm qua';
-  if (d < 7) return `${d} ngày trước`;
+  if (d === 1) return tr(dTeacherShared, 'time.yesterday');
+  if (d < 7) return tr(dTeacherShared, 'time.daysAgo', { n: d });
   return dmy(ts);
 }
 
 export const liveModeLabel = (mode: 'teacher' | 'auto') =>
-  mode === 'auto' ? 'tự động chuyển câu' : 'giáo viên chuyển câu';
+  tr(dTeacherShared, mode === 'auto' ? 'liveMode.auto' : 'liveMode.teacher');
 
 export function downloadCsv(name: string, rows: (string | number)[][]) {
   const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;

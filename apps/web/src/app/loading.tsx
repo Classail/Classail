@@ -1,5 +1,11 @@
+'use client';
+
+import { useT } from '@/lib/i18n';
+import { aUi } from '@/lib/i18n/messages/a-ui';
+
 /** Phản hồi ngay khi App Router đang tải màn hình kế tiếp. */
 export default function Loading() {
+  const t = useT(aUi);
   return (
     <div
       className="aq role-guest"
@@ -16,8 +22,8 @@ export default function Loading() {
       }}
     >
       <div style={{ textAlign: 'center' }}>
-        <p className="h3">Đang mở trang…</p>
-        <p>Vui lòng chờ một chút.</p>
+        <p className="h3">{t('pageLoading.title')}</p>
+        <p>{t('pageLoading.text')}</p>
       </div>
     </div>
   );

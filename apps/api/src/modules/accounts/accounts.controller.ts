@@ -58,7 +58,8 @@ export class AccountsController {
 
   @Patch('preferences')
   @ApiOperation({
-    summary: 'Lưu lựa chọn cá nhân: giao diện Sáng, Tối, Theo máy (RB-97)',
+    summary:
+      'Lưu lựa chọn cá nhân: giao diện Sáng, Tối, Theo máy (RB-97), ngôn ngữ Việt, Anh (RB-96)',
   })
   updatePreferences(
     @CurrentUser() user: AuthUser,

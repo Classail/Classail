@@ -19,6 +19,12 @@ datasource db {
 // ---------- Enum ----------
 
 /// Vai trò trong một tổ chức; không có vai trò toàn hệ thống (RB-31).
+/// Ngôn ngữ giao diện web người dùng chọn (RB-96, DR-27).
+enum Locale {
+  VI
+  EN
+}
+
 /// Giao diện người dùng chọn cho khu làm việc và trang công khai (RB-97, DR-27).
 enum ThemePreference {
   LIGHT
@@ -227,6 +233,8 @@ model Account {
   deletedAt       DateTime?       @map("deleted_at") @db.Timestamptz(3)
   /// Giao diện Sáng, Tối, Theo máy (RB-97); màn live luôn là Sân khấu.
   theme           ThemePreference @default(SYSTEM)
+  /// Ngôn ngữ giao diện web: VI (mặc định) hoặc EN (RB-96).
+  locale          Locale          @default(VI)
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 

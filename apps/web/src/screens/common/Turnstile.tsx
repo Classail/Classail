@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
+import { tr, useLocale, useT } from '../../lib/i18n';
+import { aAuth } from '../../lib/i18n/messages/a-auth';
 
 /**
  * CAPTCHA Cloudflare Turnstile cho Supabase Auth (F37, NFR-10). Bật khi có NEXT_PUBLIC_TURNSTILE_SITE_KEY; secret
@@ -11,8 +13,8 @@ const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '';
 const SCRIPT_SRC =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
-export const CAPTCHA_PENDING =
-  'Đang kiểm tra bạn không phải máy tự động. Đợi ô kiểm tra hiện dấu tích rồi bấm lại.';
+/** Câu báo đang chờ ô kiểm tra; dịch lúc gọi theo ngôn ngữ hiện tại. */
+export const captchaPending = () => tr(aAuth, 'captcha.pending');
 
 interface TurnstileApi {
   render(
@@ -67,6 +69,7 @@ export function useCaptcha() {
   const [token, setToken] = useState('');
   const [failed, setFailed] = useState(false);
   const widgetId = useRef<string | null>(null);
+  const t = useT(aAuth);
 
   const reset = useCallback(() => {
     setToken('');
@@ -89,11 +92,11 @@ export function useCaptcha() {
         if (!el.isConnected) return;
         widgetId.current = api.render(el, {
           sitekey: SITE_KEY,
-          language: 'vi',
+          language: useLocale.getState().locale,
           theme: 'light',
-          callback: (t) => {
+          callback: (value) => {
             setFailed(false);
-            setToken(t);
+            setToken(value);
           },
           'expired-callback': () => setToken(''),
           'error-callback': () => setFailed(true),
@@ -107,8 +110,7 @@ export function useCaptcha() {
       <div ref={ref} />
       {failed && (
         <p className="sm" role="alert" style={{ color: 'var(--danger)' }}>
-          Không tải được ô kiểm tra chống máy tự động. Tải lại trang hoặc kiểm
-          tra mạng.
+          {t('captcha.loadFailed')}
         </p>
       )}
     </div>

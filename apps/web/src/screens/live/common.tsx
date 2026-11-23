@@ -18,6 +18,8 @@ import {
 } from '../../ui';
 import { useStore } from '../../mock/store';
 import { fmtClock } from '../../mock/live';
+import { tr, useT } from '@/lib/i18n';
+import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 
 /** Phiên live theo id (cập nhật theo store, kể cả khi tab khác ghi). */
 export function useLiveSession(sid?: string) {
@@ -72,11 +74,12 @@ export function TimerLabel({
   active?: boolean;
   className?: string;
 }) {
+  const t = useT(bLivePlayer);
   const last = active && ms > 0 && ms <= 5000;
   return (
     <span
       className={`num md ${last ? 'timer-pulse' : ''} ${className}`}
-      aria-label={`Còn ${Math.ceil(ms / 1000)} giây`}
+      aria-label={t('answer.timeLeft', { seconds: Math.ceil(ms / 1000) })}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -207,7 +210,8 @@ function fetchAvatarCatalog(): Promise<LiveAvatarCatalog> {
     `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3333/api/v1'}/live-avatars`,
   )
     .then(async (response) => {
-      if (!response.ok) throw new Error('Không tải được danh mục nhân vật.');
+      if (!response.ok)
+        throw new Error(tr(bLivePlayer, 'avatar.catalogFailed'));
       return (await response.json()) as LiveAvatarCatalog;
     })
     .catch((error: unknown) => {
@@ -228,6 +232,7 @@ export function AvatarPicker({
   value: AvatarConfig;
   onChange: (v: AvatarConfig) => void;
 }) {
+  const t = useT(bLivePlayer);
   const [catalog, setCatalog] = useState<LiveAvatarCatalog | null>(null);
   const [loadError, setLoadError] = useState(false);
   useEffect(() => {
@@ -269,9 +274,7 @@ export function AvatarPicker({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {!catalog && (
         <p className="sm muted" role="status">
-          {loadError
-            ? 'Chưa tải được danh sách nhân vật. Hãy thử lại.'
-            : 'Đang tải danh mục nhân vật…'}
+          {loadError ? t('avatar.loadFailed') : t('avatar.loading')}
         </p>
       )}
       <div className="stage">
@@ -309,7 +312,7 @@ export function AvatarPicker({
             gap: 2,
           }}
         >
-          <span className="cap muted">Nhân vật của bạn</span>
+          <span className="cap muted">{t('avatar.yours')}</span>
           <span className="h3">
             {animals.find((a) => a.id === value.skin)?.label ??
               animalName(value.skin)}{' '}
@@ -330,13 +333,13 @@ export function AvatarPicker({
             disabled={!catalog}
           >
             <Ic i={Dices} size={16} stroke={2.75} />
-            Ngẫu nhiên
+            {t('avatar.random')}
           </button>
         </div>
       </div>
 
       <Group
-        label="Con vật"
+        label={t('avatar.animal')}
         value={
           animals.find((a) => a.id === value.skin)?.label ??
           animalName(value.skin)
@@ -344,7 +347,7 @@ export function AvatarPicker({
       >
         <div
           role="radiogroup"
-          aria-label="Con vật"
+          aria-label={t('avatar.animal')}
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(5,minmax(0,1fr))',
@@ -379,7 +382,7 @@ export function AvatarPicker({
       </Group>
 
       <Group
-        label="Màu lông"
+        label={t('avatar.color')}
         value={
           colors.find((c) => c.hex === value.color)?.label ??
           colorName(value.color)
@@ -387,7 +390,7 @@ export function AvatarPicker({
       >
         <div
           role="radiogroup"
-          aria-label="Màu lông"
+          aria-label={t('avatar.color')}
           style={{
             display: 'flex',
             justifyContent: 'space-between',
@@ -426,7 +429,7 @@ export function AvatarPicker({
       </Group>
 
       <Group
-        label="Phụ kiện"
+        label={t('avatar.accessory')}
         value={
           accessories.find((a) => a.id === value.accessory)?.label ??
           accessoryName(value.accessory)
@@ -434,7 +437,7 @@ export function AvatarPicker({
       >
         <div
           role="radiogroup"
-          aria-label="Phụ kiện"
+          aria-label={t('avatar.accessory')}
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(6,minmax(0,1fr))',
@@ -511,6 +514,7 @@ export function LiveAnswerEditor({
   busy: boolean;
   onSubmit: (value: AnswerValue) => void;
 }) {
+  const t = useT(bLivePlayer);
   const [text, setText] = useState('');
   const [choices, setChoices] = useState<number[]>([]);
   const [order, setOrder] = useState<number[]>(
@@ -524,7 +528,7 @@ export function LiveAnswerEditor({
     return (
       <div className="field" style={{ width: '100%' }}>
         <label className="label" htmlFor="live-text-answer">
-          Câu trả lời của bạn
+          {t('answer.yourAnswer')}
         </label>
         <textarea
           id="live-text-answer"
@@ -537,14 +541,14 @@ export function LiveAnswerEditor({
           disabled={disabled || !text.trim()}
           onClick={() => onSubmit({ text })}
         >
-          Gửi câu trả lời
+          {t('answer.submitAnswer')}
         </Button>
       </div>
     );
   if (question.type === 'ORDERING')
     return (
       <div style={{ width: '100%' }}>
-        <p>Chạm mũi tên để xếp thứ tự.</p>
+        <p>{t('answer.orderHint')}</p>
         <ol>
           {order.map((item, position) => (
             <li key={item} style={{ padding: 8 }}>
@@ -552,7 +556,7 @@ export function LiveAnswerEditor({
               <Button
                 size="sm"
                 disabled={disabled || position === 0}
-                aria-label={`Đưa ${question.items[item]} lên`}
+                aria-label={t('answer.moveUp', { item: question.items[item] })}
                 onClick={() =>
                   setOrder((previous) => {
                     const next = [...previous];
@@ -569,7 +573,9 @@ export function LiveAnswerEditor({
               <Button
                 size="sm"
                 disabled={disabled || position === order.length - 1}
-                aria-label={`Đưa ${question.items[item]} xuống`}
+                aria-label={t('answer.moveDown', {
+                  item: question.items[item],
+                })}
                 onClick={() =>
                   setOrder((previous) => {
                     const next = [...previous];
@@ -587,14 +593,14 @@ export function LiveAnswerEditor({
           ))}
         </ol>
         <Button disabled={disabled} onClick={() => onSubmit({ order })}>
-          Gửi thứ tự
+          {t('answer.submitOrder')}
         </Button>
       </div>
     );
   if (question.type === 'MATCHING')
     return (
       <div style={{ width: '100%' }}>
-        <p>Chọn vế phải tương ứng cho mỗi dòng.</p>
+        <p>{t('answer.matchHint')}</p>
         {question.left.map((left, index) => (
           <label className="field" key={index}>
             {left}
@@ -613,7 +619,7 @@ export function LiveAnswerEditor({
                 )
               }
             >
-              <option value="">Chọn cặp</option>
+              <option value="">{t('answer.choosePair')}</option>
               {question.right.map((right, option) => (
                 <option
                   key={option}
@@ -632,21 +638,19 @@ export function LiveAnswerEditor({
           disabled={disabled || matches.some((value) => value === null)}
           onClick={() => onSubmit({ matches })}
         >
-          Gửi các cặp
+          {t('answer.submitPairs')}
         </Button>
       </div>
     );
   const options =
     question.type === 'TRUE_FALSE'
-      ? ['Đúng', 'Sai']
+      ? [t('answer.true'), t('answer.false')]
       : 'options' in question
         ? question.options
         : [];
   return (
     <div style={{ display: 'grid', gap: 16, width: '100%' }}>
-      {question.type === 'MULTIPLE_CHOICE' && (
-        <p>Chọn tất cả đáp án đúng rồi gửi.</p>
-      )}
+      {question.type === 'MULTIPLE_CHOICE' && <p>{t('answer.multiHint')}</p>}
       {options.map((option, index) => {
         const picked = choices.includes(index);
         return (
@@ -682,7 +686,7 @@ export function LiveAnswerEditor({
           disabled={disabled || !choices.length}
           onClick={() => onSubmit({ choices })}
         >
-          Gửi đáp án
+          {t('answer.submitChoices')}
         </Button>
       )}
     </div>

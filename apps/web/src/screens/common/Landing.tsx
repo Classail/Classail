@@ -11,18 +11,19 @@ import { useMe } from '../../lib/session';
 import { P } from '../../routes';
 import { LogoMark, WorkspaceLinks } from '../../shells';
 import { ThemeSwitch } from '../../components/ThemeSwitch';
+import { LanguageSwitch } from '../../components/LanguageSwitch';
 import { PublicQuizSection } from './PublicQuizzes';
+import { tr, useT } from '@/lib/i18n';
+import { bPublic } from '@/lib/i18n/messages/b-public';
 
-const NOT_FOUND =
-  'Không tìm thấy phòng với mã này. Kiểm tra lại mã trên màn hình giáo viên.';
-const SHORT = 'Mã PIN gồm đúng 6 số. Nhập thêm cho đủ rồi bấm Vào phòng.';
+/** Tên chỉ dùng làm hạt giống sinh nhân vật trang trí (aria-hidden), không hiện ra: không dịch. */
 const FRIENDS = [
-  'Lê Thu Trang',
-  'Phạm Quang Huy',
-  'Vũ Mai Linh',
+  'Lê Thu Trang', // i18n-ignore
+  'Phạm Quang Huy', // i18n-ignore
+  'Vũ Mai Linh', // i18n-ignore
   'Minh Anh',
-  'Đỗ Đức Mạnh',
-  'Hoàng Lan Chi',
+  'Đỗ Đức Mạnh', // i18n-ignore
+  'Hoàng Lan Chi', // i18n-ignore
 ];
 
 /** C-01 Trang vào: ô PIN 6 số rất lớn; mobile 360 và web 1280 trong cùng một trang. */
@@ -30,6 +31,7 @@ export function Landing() {
   const mobile = useIsMobile();
   const nav = useNavigate();
   const me = useMe();
+  const t = useT(bPublic);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(false);
@@ -40,7 +42,7 @@ export function Landing() {
     e?.preventDefault();
     if (checking) return;
     if (pin.length !== 6) {
-      setError(SHORT);
+      setError(tr(bPublic, 'landing.short'));
       input.current?.focus();
       return;
     }
@@ -52,8 +54,8 @@ export function Landing() {
       setChecking(false);
       setError(
         isApiError(err, 'ROOM_NOT_FOUND')
-          ? NOT_FOUND
-          : errorMessage(err, 'Chưa kiểm tra được mã PIN. Thử lại.'),
+          ? tr(bPublic, 'landing.notFound')
+          : errorMessage(err, tr(bPublic, 'landing.checkFailed')),
       );
       input.current?.focus();
       return;
@@ -69,7 +71,7 @@ export function Landing() {
       <div
         style={{ display: 'flex', gap: mobile ? 8 : 10 }}
         role="group"
-        aria-label="Mã PIN 6 số"
+        aria-label={t('landing.pinGroup')}
       >
         {Array.from({ length: 6 }).map((_, i) => {
           const active = focused && i === Math.min(pin.length, 5);
@@ -103,7 +105,7 @@ export function Landing() {
       </div>
       <input
         ref={input}
-        aria-label="Mã PIN"
+        aria-label={t('landing.pin')}
         aria-invalid={error ? true : undefined}
         aria-describedby="pin-msg"
         inputMode="numeric"
@@ -137,10 +139,7 @@ export function Landing() {
     >
       {error && <Ic i={TriangleAlert} size={16} />}
       <span>
-        {error ||
-          (mobile
-            ? 'Mã 6 số trên màn hình của giáo viên.'
-            : 'Mã 6 số hiện trên màn chiếu của giáo viên.')}
+        {error || (mobile ? t('landing.hintMobile') : t('landing.hintDesktop'))}
       </span>
     </div>
   );
@@ -166,8 +165,9 @@ export function Landing() {
           }}
         >
           <span className="sm md" style={{ flex: 1 }}>
-            Vào phòng
+            {t('landing.join')}
           </span>
+          <LanguageSwitch compact />
           <ThemeSwitch compact />
         </header>
         <form
@@ -191,15 +191,15 @@ export function Landing() {
             <span className="h2" style={{ color: 'var(--primary)' }}>
               Aquora
             </span>
-            <span className="sm muted">Quiz cho lớp học</span>
+            <span className="sm muted">{t('landing.tagline')}</span>
           </div>
           <div className="field">
-            <span className="label">Mã PIN</span>
+            <span className="label">{t('landing.pin')}</span>
             {boxes}
             {hint}
           </div>
           <Button type="submit" full disabled={checking}>
-            Vào phòng
+            {t('landing.join')}
           </Button>
           <div
             style={{
@@ -211,7 +211,7 @@ export function Landing() {
           >
             <span style={{ flex: 1, height: 2, background: 'var(--border)' }} />
             <span className="sm muted">
-              {me ? 'Đã đăng nhập?' : 'Có tài khoản?'}
+              {me ? t('landing.signedIn') : t('landing.haveAccount')}
             </span>
             <span style={{ flex: 1, height: 2, background: 'var(--border)' }} />
           </div>
@@ -222,10 +222,10 @@ export function Landing() {
           ) : (
             <div style={{ display: 'flex', gap: 12 }}>
               <Button to={P.login()} variant="secondary" className="flex-1">
-                Đăng nhập
+                {t('landing.signIn')}
               </Button>
               <Button to={P.register} variant="secondary" className="flex-1">
-                Đăng ký
+                {t('landing.signUp')}
               </Button>
             </div>
           )}
@@ -233,7 +233,7 @@ export function Landing() {
             className="cap muted"
             style={{ marginTop: 'auto', textAlign: 'center' }}
           >
-            Khách vào phòng không cần tài khoản.
+            {t('landing.guestNoAccount')}
           </p>
         </form>
         <div style={{ padding: '8px 16px 32px' }}>
@@ -262,16 +262,17 @@ export function Landing() {
         <LogoMark />
         <span className="h2">Aquora</span>
         <span style={{ flex: 1 }} />
+        <LanguageSwitch compact />
         <ThemeSwitch compact />
         {me ? (
           <WorkspaceLinks />
         ) : (
           <>
             <Button to={P.login()} variant="ghost">
-              Đăng nhập
+              {t('landing.signIn')}
             </Button>
             <Button to={P.register} variant="secondary">
-              Đăng ký
+              {t('landing.signUp')}
             </Button>
           </>
         )}
@@ -296,12 +297,12 @@ export function Landing() {
             textAlign: 'center',
           }}
         >
-          <h1 className="display">Vào phòng</h1>
+          <h1 className="display">{t('landing.join')}</h1>
           <p
             className="muted"
             style={{ fontSize: 18, lineHeight: '28px', fontWeight: 600 }}
           >
-            Nhập mã PIN do giáo viên chia sẻ, hoặc quét mã QR trên màn chiếu.
+            {t('landing.intro')}
           </p>
         </div>
         <form
@@ -317,16 +318,15 @@ export function Landing() {
           }}
         >
           <div className="field" style={{ gap: 12 }}>
-            <span className="label">Mã PIN</span>
+            <span className="label">{t('landing.pin')}</span>
             {boxes}
             {hint}
           </div>
           <Button type="submit" full size="lg" disabled={checking}>
-            Vào phòng
+            {t('landing.join')}
           </Button>
           <p className="sm muted" style={{ textAlign: 'center' }}>
-            Khách vào phòng không cần tài khoản. Bước tiếp theo bạn đặt tên và
-            chọn nhân vật.
+            {t('landing.guestNext')}
           </p>
         </form>
         <div
@@ -349,8 +349,9 @@ export function Landing() {
       {!me && (
         <footer style={{ padding: '16px 48px 24px', textAlign: 'center' }}>
           <p className="sm muted">
-            Là giáo viên? <Link to={P.login()}>Đăng nhập</Link> để soạn quiz và
-            tổ chức phòng.
+            {t('landing.teacherBefore')}{' '}
+            <Link to={P.login()}>{t('landing.signIn')}</Link>{' '}
+            {t('landing.teacherAfter')}
           </p>
         </footer>
       )}

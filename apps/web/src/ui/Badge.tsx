@@ -9,30 +9,49 @@ import {
   User,
 } from 'lucide-react';
 import { Ic } from './Ic';
+import { tr, useT } from '@/lib/i18n';
+import { aUi } from '@/lib/i18n/messages/a-ui';
 
-/** Nhãn trạng thái đúng thuật ngữ BRD §2.3 (DESIGN.md §6): chữ, chấm tròn và màu theo trạng thái. */
-export const BADGES = {
-  'quiz-draft': ['Nháp', 'neutral'],
-  'quiz-published': ['Đã xuất bản', 'success'],
-  'live-waiting': ['Đang chờ', 'info'],
-  'live-running': ['Đang chạy', 'live'],
-  'live-ended': ['Đã kết thúc', 'neutral'],
-  'assign-open': ['Đang mở', 'info'],
-  'assign-closed': ['Đã đóng', 'neutral'],
-  'attempt-not-started': ['Chưa bắt đầu', 'neutral'],
-  'attempt-in-progress': ['Đang làm', 'info'],
-  'attempt-submitted': ['Đã nộp', 'success'],
-  'attempt-auto-closed': ['Bị chốt khi đóng', 'warning'],
-  'member-joined': ['Đã tham gia', 'success'],
-  'member-pending': ['Chờ chấp nhận', 'info'],
-  'member-inactive': ['Chưa kích hoạt', 'warning'],
-  'member-declined': ['Đã từ chối', 'neutral'],
-  'class-active': ['Đang hoạt động', 'success'],
-  'class-archived': ['Đã lưu trữ', 'neutral'],
+/** Tông màu của từng nhãn trạng thái; chữ lấy theo ngôn ngữ ở `aUi.status` (cùng khoá). */
+const BADGE_TONES = {
+  'quiz-draft': 'neutral',
+  'quiz-published': 'success',
+  'live-waiting': 'info',
+  'live-running': 'live',
+  'live-ended': 'neutral',
+  'assign-open': 'info',
+  'assign-closed': 'neutral',
+  'attempt-not-started': 'neutral',
+  'attempt-in-progress': 'info',
+  'attempt-submitted': 'success',
+  'attempt-auto-closed': 'warning',
+  'member-joined': 'success',
+  'member-pending': 'info',
+  'member-inactive': 'warning',
+  'member-declined': 'neutral',
+  'class-active': 'success',
+  'class-archived': 'neutral',
 } as const;
-export type BadgeKind = keyof typeof BADGES;
+export type BadgeKind = keyof typeof BADGE_TONES;
 export type Tone =
   'success' | 'warning' | 'danger' | 'info' | 'live' | 'neutral';
+
+/**
+ * Nhãn trạng thái đúng thuật ngữ BRD §2.3 (DESIGN.md §6): `[chữ, tông]`. Chữ dịch lúc đọc theo ngôn ngữ hiện tại
+ * (getter), nên đọc trong lúc vẽ; trong component nên dùng StatusBadge.
+ */
+export const BADGES = Object.defineProperties(
+  {},
+  Object.fromEntries(
+    (Object.keys(BADGE_TONES) as BadgeKind[]).map((kind) => [
+      kind,
+      {
+        enumerable: true,
+        get: () => [tr(aUi, `status.${kind}`), BADGE_TONES[kind]] as const,
+      },
+    ]),
+  ),
+) as { readonly [K in BadgeKind]: readonly [string, Tone] };
 
 export function StatusBadge({
   kind,
@@ -41,32 +60,46 @@ export function StatusBadge({
   /** Giữ cho tương thích: trên Sân khấu nhãn tự đổi màu theo `theme-stage`. */
   dark?: boolean;
 }) {
-  const [text, tone] = BADGES[kind];
-  return <span className={`badge badge-dot tone-${tone}`}>{text}</span>;
+  const t = useT(aUi);
+  return (
+    <span className={`badge badge-dot tone-${BADGE_TONES[kind]}`}>
+      {t(`status.${kind}`)}
+    </span>
+  );
 }
 
 export type Role =
   'teacher' | 'personal' | 'learner' | 'guest' | 'admin' | 'invite';
-export const ROLES: Record<
-  Role,
-  { label: string; icon: LucideIcon; cls: string }
-> = {
-  teacher: { label: 'Giáo viên', icon: GraduationCap, cls: 'role-teacher' },
+const ROLE_META: Record<Role, { icon: LucideIcon; cls: string }> = {
+  teacher: { icon: GraduationCap, cls: 'role-teacher' },
   // Tài khoản ngoài tổ chức: soạn quiz và mở live, không có lớp.
-  personal: { label: 'Cá nhân', icon: PenLine, cls: 'role-teacher' },
-  learner: { label: 'Người học', icon: BookOpen, cls: 'role-learner' },
-  guest: { label: 'Khách', icon: User, cls: 'role-guest' },
-  admin: { label: 'Quản trị tổ chức', icon: Building2, cls: 'role-admin' },
-  invite: { label: 'Tổ chức', icon: Building2, cls: 'role-admin' },
+  personal: { icon: PenLine, cls: 'role-teacher' },
+  learner: { icon: BookOpen, cls: 'role-learner' },
+  guest: { icon: User, cls: 'role-guest' },
+  admin: { icon: Building2, cls: 'role-admin' },
+  invite: { icon: Building2, cls: 'role-admin' },
 };
+/** Nhãn, icon, lớp màu của vai trò; `label` dịch lúc đọc theo ngôn ngữ hiện tại (getter). */
+export const ROLES = Object.fromEntries(
+  (Object.keys(ROLE_META) as Role[]).map((role) => [
+    role,
+    {
+      ...ROLE_META[role],
+      get label() {
+        return tr(aUi, `role.${role}`);
+      },
+    },
+  ]),
+) as Record<Role, { label: string; icon: LucideIcon; cls: string }>;
 
 /** Nhãn vai trò: nhìn màu là biết đang ở vai trò nào (DESIGN.md §2). */
 export function RoleBadge({ role }: { role: Role }) {
-  const r = ROLES[role];
+  const t = useT(aUi);
+  const r = ROLE_META[role];
   return (
     <span className="badge role-badge">
       <Ic i={r.icon} size={14} stroke={2} />
-      {r.label}
+      {t(`role.${role}`)}
     </span>
   );
 }

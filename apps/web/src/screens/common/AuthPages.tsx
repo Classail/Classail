@@ -18,34 +18,34 @@ import { useMe, useSession } from '@/lib/session';
 import { P } from '../../routes';
 import { Frame, StatusIcon, safeReturnTo } from './Frame';
 import { ACCOUNT_LIMITS } from '@aquora/contracts';
-import { CAPTCHA_PENDING, useCaptcha } from './Turnstile';
+import { captchaPending, useCaptcha } from './Turnstile';
+import { tr, useT } from '../../lib/i18n';
+import { aAuth } from '../../lib/i18n/messages/a-auth';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const EMAIL_FORMAT = 'Email chưa đúng định dạng, ví dụ ban@hcmus.edu.vn.';
+const emailFormat = () => tr(aAuth, 'error.emailFormat');
 
 /** Không có returnTo thì về trang vào; người dùng tự chọn giao diện vai trò từ đó. */
 const home = () => P.enter;
 
-const NOT_CONFIGURED =
-  'Đăng nhập chưa được cấu hình: thiếu NEXT_PUBLIC_SUPABASE_URL hoặc NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.';
+const notConfigured = () => tr(aAuth, 'error.notConfigured');
 
-/** Lỗi Supabase Auth (tiếng Anh) sang câu tiếng Việt cho người dùng. */
+/** Lỗi Supabase Auth (tiếng Anh) sang câu cho người dùng theo ngôn ngữ đang chọn. */
 function authError(err: unknown, fallback: string) {
   const msg = err instanceof Error ? err.message.toLowerCase() : '';
   if (msg.includes('email not confirmed'))
-    return 'Email chưa được xác minh. Mở liên kết trong email rồi đăng nhập lại.';
+    return tr(aAuth, 'error.emailNotConfirmed');
   if (
     msg.includes('invalid login credentials') ||
     msg.includes('invalid_grant')
   )
-    return 'Email hoặc mật khẩu không đúng. Thử lại hoặc đặt lại mật khẩu.';
+    return tr(aAuth, 'error.invalidCredentials');
   if (msg.includes('already registered') || msg.includes('user already exists'))
-    return 'Email này đã có tài khoản. Đăng nhập hoặc đặt lại mật khẩu.';
+    return tr(aAuth, 'error.alreadyRegistered');
   if (msg.includes('rate limit') || msg.includes('too many'))
-    return 'Bạn thao tác quá nhanh. Đợi một phút rồi thử lại.';
-  if (msg.includes('password'))
-    return 'Mật khẩu chưa hợp lệ: cần ít nhất 8 ký tự.';
-  if (msg.includes('fetch')) return 'Không kết nối được máy chủ đăng nhập.';
+    return tr(aAuth, 'error.rateLimited');
+  if (msg.includes('password')) return tr(aAuth, 'error.weakPassword');
+  if (msg.includes('fetch')) return tr(aAuth, 'error.network');
   return fallback;
 }
 
@@ -61,12 +61,13 @@ export function LoginPage() {
   const [emailError, setEmailError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const captcha = useCaptcha();
+  const t = useT(aAuth);
 
   /** Sau khi có phiên: tải hồ sơ từ /me rồi về trang đang mở dở. */
   const finish = async () => {
     const me = await load();
     if (!me) {
-      setError('Không tải được tài khoản. Kiểm tra máy chủ rồi thử lại.');
+      setError(tr(aAuth, 'login.loadFailed'));
       return false;
     }
     const defaultHome =
@@ -84,19 +85,17 @@ export function LoginPage() {
     setError('');
     const cleanEmail = email.trim().toLowerCase();
     if (!EMAIL_RE.test(cleanEmail)) {
-      setEmailError(EMAIL_FORMAT);
+      setEmailError(emailFormat());
       return;
     }
     if (!isSupabaseConfigured()) {
       setError(
-        devBypassEnabled()
-          ? 'Máy này chạy không có Supabase: chọn một tài khoản mẫu bên dưới.'
-          : NOT_CONFIGURED,
+        devBypassEnabled() ? tr(aAuth, 'login.noSupabaseDev') : notConfigured(),
       );
       return;
     }
     if (!captcha.ready) {
-      setError(CAPTCHA_PENDING);
+      setError(captchaPending());
       return;
     }
     setSubmitting(true);
@@ -105,12 +104,7 @@ export function LoginPage() {
       await finish();
     } catch (err) {
       captcha.reset();
-      setError(
-        authError(
-          err,
-          'Email hoặc mật khẩu không đúng. Thử lại hoặc đặt lại mật khẩu.',
-        ),
-      );
+      setError(authError(err, tr(aAuth, 'error.invalidCredentials')));
     } finally {
       setSubmitting(false);
     }
@@ -123,9 +117,7 @@ export function LoginPage() {
     try {
       if (!(await finish())) {
         setDevAccountId(null);
-        setError(
-          'Không tìm thấy tài khoản mẫu. Chạy pnpm nx run api:db-seed trên database của máy rồi thử lại.',
-        );
+        setError(tr(aAuth, 'login.devAccountMissing'));
       }
     } finally {
       setSubmitting(false);
@@ -134,11 +126,12 @@ export function LoginPage() {
 
   return (
     <Frame
-      title="Đăng nhập"
+      title={t('login.title')}
       brand
       footer={
         <p className="sm" style={{ textAlign: 'center' }}>
-          Chưa có tài khoản? <Link to={P.register}>Đăng ký</Link>
+          {t('login.noAccount')}{' '}
+          <Link to={P.register}>{t('login.signUp')}</Link>
         </p>
       }
     >
@@ -147,15 +140,10 @@ export function LoginPage() {
         noValidate
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
-        <h1 className="h3">Đăng nhập</h1>
-        {returnTo && (
-          <Notice
-            tone="info"
-            title="Sau khi đăng nhập bạn sẽ quay về trang bạn đang mở."
-          />
-        )}
+        <h1 className="h3">{t('login.title')}</h1>
+        {returnTo && <Notice tone="info" title={t('login.returnNotice')} />}
         <TextField
-          label="Email"
+          label={t('field.email')}
           type="email"
           autoComplete="username"
           value={email}
@@ -163,7 +151,7 @@ export function LoginPage() {
           onChange={(e) => setEmail(e.target.value)}
         />
         <TextField
-          label="Mật khẩu"
+          label={t('field.password')}
           type="password"
           autoComplete="current-password"
           value={password}
@@ -172,25 +160,21 @@ export function LoginPage() {
         />
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Link className="sm" to={P.forgot}>
-            Quên mật khẩu?
+            {t('login.forgot')}
           </Link>
         </div>
         {captcha.widget}
         <Button type="submit" full disabled={submitting}>
-          {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+          {submitting ? t('login.submitting') : t('login.submit')}
         </Button>
       </form>
       {devBypassEnabled() && (
         <section
-          aria-label="Tài khoản mẫu"
+          aria-label={t('login.devAccounts')}
           style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
         >
-          <Notice
-            tone="warning"
-            title="Chế độ phát triển: đăng nhập bằng tài khoản mẫu"
-          >
-            Chỉ có khi bật NEXT_PUBLIC_AUTH_DEV_BYPASS và API bật
-            AUTH_DEV_BYPASS.
+          <Notice tone="warning" title={t('login.devTitle')}>
+            {t('login.devText')}
           </Notice>
           {DEV_ACCOUNTS.map((a) => (
             <Button
@@ -216,24 +200,27 @@ export function RegisterPage() {
   const [err, setErr] = useState({ email: '', password: '', name: '' });
   const [submitting, setSubmitting] = useState(false);
   const captcha = useCaptcha();
+  const t = useT(aAuth);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const next = { email: '', password: '', name: '' };
     const email = f.email.trim().toLowerCase();
-    if (!EMAIL_RE.test(email)) next.email = EMAIL_FORMAT;
-    if (f.password.length < 8) next.password = 'Mật khẩu cần ít nhất 8 ký tự.';
+    if (!EMAIL_RE.test(email)) next.email = emailFormat();
+    if (f.password.length < 8) next.password = t('error.passwordShort');
     if (!f.name.trim() || f.name.trim().length > ACCOUNT_LIMITS.nameMaxLength)
-      next.name = `Nhập tên hiển thị, tối đa ${ACCOUNT_LIMITS.nameMaxLength} ký tự.`;
+      next.name = t('error.nameInvalid', {
+        max: ACCOUNT_LIMITS.nameMaxLength,
+      });
     setErr(next);
     if (next.email || next.password || next.name) return;
 
     if (!isSupabaseConfigured()) {
-      toast(NOT_CONFIGURED, 'danger');
+      toast(notConfigured(), 'danger');
       return;
     }
     if (!captcha.ready) {
-      toast(CAPTCHA_PENDING, 'danger');
+      toast(captchaPending(), 'danger');
       return;
     }
     setSubmitting(true);
@@ -242,8 +229,9 @@ export function RegisterPage() {
       nav(P.verifyEmail(email));
     } catch (e) {
       captcha.reset();
-      const msg = authError(e, 'Chưa tạo được tài khoản. Thử lại sau.');
-      if (msg.startsWith('Email này')) setErr({ ...next, email: msg });
+      const msg = authError(e, tr(aAuth, 'register.failed'));
+      if (msg === tr(aAuth, 'error.alreadyRegistered'))
+        setErr({ ...next, email: msg });
       else toast(msg, 'danger');
     } finally {
       setSubmitting(false);
@@ -252,11 +240,12 @@ export function RegisterPage() {
 
   return (
     <Frame
-      title="Đăng ký"
+      title={t('register.title')}
       brand
       footer={
         <p className="sm" style={{ textAlign: 'center' }}>
-          Đã có tài khoản? <Link to={P.login()}>Đăng nhập</Link>
+          {t('register.haveAccount')}{' '}
+          <Link to={P.login()}>{t('register.signIn')}</Link>
         </p>
       }
     >
@@ -265,43 +254,38 @@ export function RegisterPage() {
         noValidate
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
-        <h1 className="h3">Tạo tài khoản</h1>
+        <h1 className="h3">{t('register.heading')}</h1>
         <TextField
-          label="Email"
+          label={t('field.email')}
           type="email"
           autoComplete="email"
-          placeholder="ban@hcmus.edu.vn"
+          placeholder={t('emailPlaceholder')}
           value={f.email}
           error={err.email}
           onChange={(e) => setF({ ...f, email: e.target.value })}
         />
         <TextField
-          label="Mật khẩu"
+          label={t('field.password')}
           type="password"
           autoComplete="new-password"
-          hint="Ít nhất 8 ký tự."
+          hint={t('field.passwordHint')}
           value={f.password}
           error={err.password}
           onChange={(e) => setF({ ...f, password: e.target.value })}
         />
         <TextField
-          label="Tên hiển thị"
+          label={t('field.name')}
           autoComplete="name"
-          placeholder="Tên hiện với lớp và bảng xếp hạng"
+          placeholder={t('field.namePlaceholder')}
           value={f.name}
           error={err.name}
           onChange={(e) => setF({ ...f, name: e.target.value })}
         />
         {captcha.widget}
         <Button type="submit" full disabled={submitting}>
-          {submitting ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}
+          {submitting ? t('register.submitting') : t('register.submit')}
         </Button>
-        <p className="sm muted">
-          Một tài khoản dùng chung cho mọi lớp và tổ chức (BR-01, Q04). Không
-          cần chọn vai trò; bạn có thể tự do soạn quiz, tổ chức live và làm bài.
-          Vai trò (Quản trị, Giảng viên, Người học) chỉ do Quản trị viên chỉ
-          định khi tham gia Tổ chức (RB-31).
-        </p>
+        <p className="sm muted">{t('register.note')}</p>
       </form>
     </Frame>
   );
@@ -318,26 +302,27 @@ export function VerifyEmailPage() {
   const email = sp.get('email') ?? me?.email ?? 'ban@hcmus.edu.vn';
   const [left, setLeft] = useState(RESEND_SECONDS);
   const captcha = useCaptcha();
+  const t = useT(aAuth);
   useEffect(() => {
     if (left <= 0) return;
-    const t = setTimeout(() => setLeft((n) => n - 1), 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => clearTimeout(timer);
   }, [left]);
 
   const links = (
     <p className="sm" style={{ textAlign: 'center' }}>
-      <Link to={P.register}>Đổi email</Link> ·{' '}
-      <Link to={P.login()}>Đăng nhập</Link>
+      <Link to={P.register}>{t('verify.changeEmail')}</Link> ·{' '}
+      <Link to={P.login()}>{t('verify.signIn')}</Link>
     </p>
   );
 
   const resend = async () => {
     if (!isSupabaseConfigured()) {
-      toast(NOT_CONFIGURED, 'danger');
+      toast(notConfigured(), 'danger');
       return;
     }
     if (!captcha.ready) {
-      toast(CAPTCHA_PENDING, 'danger');
+      toast(captchaPending(), 'danger');
       return;
     }
     try {
@@ -345,12 +330,12 @@ export function VerifyEmailPage() {
     } catch (err: unknown) {
       captcha.reset();
       setFailed(true);
-      toast(authError(err, 'Chưa gửi được email xác minh.'), 'danger');
+      toast(authError(err, tr(aAuth, 'verify.sendFailed')), 'danger');
       return;
     }
     captcha.reset();
     setFailed(false);
-    toast('Đã gửi lại email xác minh');
+    toast(tr(aAuth, 'verify.resent'));
     setLeft(RESEND_SECONDS);
   };
   // Liên kết trong email xác minh xong thì mở trang đăng nhập; nút này cho người đã bấm liên kết ở máy khác.
@@ -359,7 +344,7 @@ export function VerifyEmailPage() {
 
   if (failed)
     return (
-      <Frame title="Xác minh email" center footer={links}>
+      <Frame title={t('verify.title')} center footer={links}>
         <div
           style={{
             display: 'flex',
@@ -372,21 +357,18 @@ export function VerifyEmailPage() {
           <StatusIcon tone="danger">
             <Ic i={MailX} size={28} />
           </StatusIcon>
-          <h1 className="h3">Chưa gửi được email</h1>
-          <p className="muted">
-            Không gửi được liên kết xác minh đến {email}. Kiểm tra địa chỉ rồi
-            thử lại.
-          </p>
+          <h1 className="h3">{t('verify.failedHeading')}</h1>
+          <p className="muted">{t('verify.failedText', { email })}</p>
         </div>
         {captcha.widget}
         <Button full icon={RefreshCw} onClick={resend}>
-          Gửi lại email
+          {t('verify.resend')}
         </Button>
       </Frame>
     );
 
   return (
-    <Frame title="Xác minh email" brand footer={links}>
+    <Frame title={t('verify.title')} brand footer={links}>
       <div
         style={{
           display: 'flex',
@@ -400,27 +382,27 @@ export function VerifyEmailPage() {
         <StatusIcon>
           <Ic i={Mail} size={28} />
         </StatusIcon>
-        <h1 className="h3">Kiểm tra hộp thư</h1>
+        <h1 className="h3">{t('verify.heading')}</h1>
         <p className="muted">
-          Đã gửi liên kết xác minh đến
+          {t('verify.sentBefore')}
           <br />
           <span className="md" style={{ color: 'var(--foreground)' }}>
             {email}
           </span>
-          . Bấm liên kết để bắt đầu dùng Aquora.
+          {t('verify.sentAfter')}
         </p>
       </div>
       {left <= 0 && captcha.widget}
       <Button variant="secondary" full disabled={left > 0} onClick={resend}>
-        Gửi lại email
+        {t('verify.resend')}
       </Button>
       {left > 0 && (
         <p className="cap muted num" style={{ textAlign: 'center' }}>
-          Gửi lại được sau {mm}
+          {t('verify.resendIn', { time: mm })}
         </p>
       )}
       <Button full onClick={confirm}>
-        Tôi đã xác minh
+        {t('verify.done')}
       </Button>
     </Frame>
   );
@@ -433,9 +415,10 @@ export function ForgotPage() {
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const captcha = useCaptcha();
+  const t = useT(aAuth);
   const back = (
     <p className="sm" style={{ textAlign: 'center' }}>
-      <Link to={P.login()}>Quay lại đăng nhập</Link>
+      <Link to={P.login()}>{t('forgot.back')}</Link>
     </p>
   );
 
@@ -443,19 +426,19 @@ export function ForgotPage() {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
     if (!EMAIL_RE.test(cleanEmail)) {
-      setError(EMAIL_FORMAT);
+      setError(emailFormat());
       return;
     }
     setError('');
     if (!captcha.ready) {
-      setError(CAPTCHA_PENDING);
+      setError(captchaPending());
       return;
     }
 
     setSubmitting(true);
     try {
       if (!isSupabaseConfigured()) {
-        toast(NOT_CONFIGURED, 'danger');
+        toast(notConfigured(), 'danger');
         return;
       }
       try {
@@ -463,10 +446,7 @@ export function ForgotPage() {
       } catch (err: unknown) {
         captcha.reset();
         // NFR-06: không ghi mật khẩu hay token ra console.
-        toast(
-          authError(err, 'Chưa gửi được liên kết đặt lại mật khẩu.'),
-          'danger',
-        );
+        toast(authError(err, tr(aAuth, 'forgot.sendFailed')), 'danger');
         return;
       }
       setSent(true);
@@ -477,7 +457,7 @@ export function ForgotPage() {
 
   if (sent)
     return (
-      <Frame title="Quên mật khẩu" brand footer={back}>
+      <Frame title={t('forgot.title')} brand footer={back}>
         <div
           style={{
             display: 'flex',
@@ -491,38 +471,34 @@ export function ForgotPage() {
           <StatusIcon>
             <Ic i={Mail} size={28} />
           </StatusIcon>
-          <h1 className="h3">Đã gửi liên kết</h1>
+          <h1 className="h3">{t('forgot.sentHeading')}</h1>
           <p className="muted">
-            Nếu {email.trim()} đã đăng ký, bạn sẽ nhận liên kết đặt lại mật khẩu
-            có hiệu lực 30 phút.
+            {t('forgot.sentText', { email: email.trim() })}
           </p>
         </div>
       </Frame>
     );
 
   return (
-    <Frame title="Quên mật khẩu" brand footer={back}>
+    <Frame title={t('forgot.title')} brand footer={back}>
       <form
         onSubmit={submit}
         noValidate
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
-        <h1 className="h3">Đặt lại mật khẩu</h1>
-        <p className="muted">
-          Nhập email đã đăng ký. Chúng tôi gửi liên kết đặt lại có hiệu lực 30
-          phút.
-        </p>
+        <h1 className="h3">{t('forgot.heading')}</h1>
+        <p className="muted">{t('forgot.intro')}</p>
         <TextField
-          label="Email"
+          label={t('field.email')}
           type="email"
-          placeholder="ban@hcmus.edu.vn"
+          placeholder={t('emailPlaceholder')}
           value={email}
           error={error}
           onChange={(e) => setEmail(e.target.value)}
         />
         {captcha.widget}
         <Button type="submit" full disabled={submitting}>
-          {submitting ? 'Đang gửi…' : 'Gửi liên kết đặt lại'}
+          {submitting ? t('forgot.submitting') : t('forgot.submit')}
         </Button>
       </form>
     </Frame>
@@ -535,35 +511,30 @@ export function ResetPasswordPage() {
   const [f, setF] = useState({ password: '', again: '' });
   const [err, setErr] = useState({ password: '', again: '' });
   const [submitting, setSubmitting] = useState(false);
+  const t = useT(aAuth);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const next = { password: '', again: '' };
-    if (f.password.length < 8) next.password = 'Mật khẩu cần ít nhất 8 ký tự.';
-    if (f.again !== f.password) next.again = 'Hai mật khẩu chưa giống nhau.';
+    if (f.password.length < 8) next.password = t('error.passwordShort');
+    if (f.again !== f.password) next.again = t('error.passwordMismatch');
     setErr(next);
     if (next.password || next.again) return;
 
     setSubmitting(true);
     try {
       if (!isSupabaseConfigured()) {
-        toast(NOT_CONFIGURED, 'danger');
+        toast(notConfigured(), 'danger');
         return;
       }
       try {
         await updatePassword(f.password);
       } catch (err: unknown) {
-        toast(
-          authError(
-            err,
-            'Liên kết đặt lại đã hết hạn hoặc không hợp lệ. Gửi lại liên kết mới.',
-          ),
-          'danger',
-        );
+        toast(authError(err, tr(aAuth, 'reset.expired')), 'danger');
         return;
       }
 
-      toast('Đã đổi mật khẩu. Đăng nhập bằng mật khẩu mới.');
+      toast(tr(aAuth, 'reset.done'));
       nav(P.login(), { replace: true });
     } finally {
       setSubmitting(false);
@@ -572,11 +543,11 @@ export function ResetPasswordPage() {
 
   return (
     <Frame
-      title="Đặt lại mật khẩu"
+      title={t('reset.title')}
       brand
       footer={
         <p className="sm" style={{ textAlign: 'center' }}>
-          <Link to={P.login()}>Quay lại đăng nhập</Link>
+          <Link to={P.login()}>{t('reset.back')}</Link>
         </p>
       }
     >
@@ -585,18 +556,18 @@ export function ResetPasswordPage() {
         noValidate
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
-        <h1 className="h3">Chọn mật khẩu mới</h1>
+        <h1 className="h3">{t('reset.heading')}</h1>
         <TextField
-          label="Mật khẩu mới"
+          label={t('field.newPassword')}
           type="password"
           autoComplete="new-password"
-          hint="Ít nhất 8 ký tự."
+          hint={t('field.passwordHint')}
           value={f.password}
           error={err.password}
           onChange={(e) => setF({ ...f, password: e.target.value })}
         />
         <TextField
-          label="Nhập lại mật khẩu"
+          label={t('field.passwordAgain')}
           type="password"
           autoComplete="new-password"
           value={f.again}
@@ -604,7 +575,7 @@ export function ResetPasswordPage() {
           onChange={(e) => setF({ ...f, again: e.target.value })}
         />
         <Button type="submit" full disabled={submitting}>
-          {submitting ? 'Đang đổi mật khẩu…' : 'Đổi mật khẩu'}
+          {submitting ? t('reset.submitting') : t('reset.submit')}
         </Button>
       </form>
     </Frame>

@@ -19,6 +19,17 @@
         "dependsOn": [
           "^typecheck"
         ]
+      },
+      "check-i18n": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "node apps/web/scripts/check-i18n.mjs"
+        },
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/src/**/*",
+          "{projectRoot}/scripts/check-i18n.mjs"
+        ]
       }
     }
   },

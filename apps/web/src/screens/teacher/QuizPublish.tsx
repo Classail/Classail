@@ -20,6 +20,8 @@ import { errorMessage, isApiError } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { QUIZ_FORBIDDEN, isQuizForbidden, quizApi } from './quizApi';
 import { questionTitle, QUESTION_LABELS, splitIssues } from './validate';
+import { common, tr, useT } from '../../lib/i18n';
+import { dQuizPublish } from '../../lib/i18n/messages/d-quiz-publish';
 
 type PublishData = {
   quiz: QuizDetail;
@@ -45,15 +47,19 @@ export default function QuizPublish() {
   const q = useApiQuery(['quiz-publish', quizId], () => loadPublish(quizId), {
     enabled: !!quizId,
   });
+  const t = useT(dQuizPublish);
 
   if (isQuizForbidden(q.error)) return <Navigate to={QUIZ_FORBIDDEN} replace />;
   const sub = q.data
-    ? `${q.data.quiz.title} · ${q.data.quiz.questions.length} câu`
+    ? t('sub', {
+        title: q.data.quiz.title,
+        count: q.data.quiz.questions.length,
+      })
     : undefined;
 
   if (q.state === 'loading' || !q.data)
     return (
-      <TeacherShell active="Quiz" title="Kiểm tra & xuất bản" sub={sub}>
+      <TeacherShell active="quiz" title={t('title')} sub={sub}>
         {q.state === 'error' ? (
           <ErrorState onRetry={q.retry} />
         ) : (
@@ -87,6 +93,8 @@ function PublishBody({
     (original ?? quiz).visibility === 'PUBLIC',
   );
   const [busy, setBusy] = useState(false);
+  const t = useT(dQuizPublish);
+  const tc = useT(common);
 
   const { global, perQuestion } = splitIssues(validation.issues);
   const total = validation.issues.length;
@@ -107,10 +115,10 @@ function PublishBody({
       } else {
         await quizApi.publish(quiz.id, visibility);
       }
-      toast(isPublic ? 'Đã xuất bản và công khai' : 'Đã xuất bản');
+      toast(tr(dQuizPublish, isPublic ? 'publishedPublic' : 'published'));
       nav(P.quizHost(target));
     } catch (e) {
-      toast(errorMessage(e, 'Chưa xuất bản được quiz. Hãy thử lại.'), 'danger');
+      toast(errorMessage(e, tr(dQuizPublish, 'publishFailed')), 'danger');
       // Quiz đổi ở nơi khác hoặc còn lỗi: tải lại kết quả kiểm tra để hiện đúng.
       if (
         isApiError(e, 'QUIZ_INVALID', 'VERSION_CONFLICT', 'QUIZ_NOT_PUBLISHED')
@@ -122,8 +130,8 @@ function PublishBody({
 
   return (
     <TeacherShell
-      active="Quiz"
-      title={isRevision ? 'Kiểm tra & xuất bản lại' : 'Kiểm tra & xuất bản'}
+      active="quiz"
+      title={isRevision ? t('titleRevision') : t('title')}
       sub={sub}
     >
       <Card
@@ -136,19 +144,15 @@ function PublishBody({
         }}
       >
         {valid ? (
-          <Notice tone="success" title="Quiz hợp lệ">
-            {quiz.questions.length} câu hợp lệ theo dạng đã chọn. Sau khi xuất
-            bản bạn tổ chức live hoặc giao bài được ngay.
+          <Notice tone="success" title={t('valid.title')}>
+            {t('valid.text', { count: quiz.questions.length })}
           </Notice>
         ) : (
-          <Notice
-            tone="danger"
-            title={`${total} lỗi cần sửa trước khi xuất bản`}
-          >
-            Quiz chỉ xuất bản được khi mọi câu hợp lệ theo dạng đã chọn.
+          <Notice tone="danger" title={t('invalid.title', { count: total })}>
+            {t('invalid.text')}
           </Notice>
         )}
-        <ul aria-label="Kết quả kiểm tra">
+        <ul aria-label={t('results')}>
           {global.map((it) => (
             <li key={`${it.field}-${it.message}`} style={rowStyle}>
               <span style={{ color: 'var(--danger)' }}>
@@ -156,7 +160,7 @@ function PublishBody({
               </span>
               <span style={{ flex: 1 }}>{it.message}</span>
               <Button size="sm" variant="ghost" to={P.quizEdit(quiz.id)}>
-                Sửa
+                {tc('action.edit')}
               </Button>
             </li>
           ))}
@@ -164,7 +168,7 @@ function PublishBody({
             ? quiz.questions.map((qn, i) => (
                 <li key={qn.id} style={rowStyle}>
                   <span className="num muted" style={{ width: 56 }}>
-                    Câu {i + 1}
+                    {t('question', { n: i + 1 })}
                   </span>
                   <span style={{ flex: 1 }}>
                     {questionTitle(qn, i).split(' · ').slice(1).join(' · ')}
@@ -182,7 +186,7 @@ function PublishBody({
                     }}
                   >
                     <Ic i={CircleCheck} size={16} />
-                    Hợp lệ
+                    {t('ok')}
                   </span>
                 </li>
               ))
@@ -192,7 +196,7 @@ function PublishBody({
                     <Ic i={CircleAlert} size={20} />
                   </span>
                   <span className="md" style={{ width: 72 }}>
-                    Câu {it.questionIndex + 1}
+                    {t('question', { n: it.questionIndex + 1 })}
                   </span>
                   <span style={{ flex: 1 }}>{it.message}</span>
                   <Button
@@ -200,7 +204,7 @@ function PublishBody({
                     variant="ghost"
                     to={`${P.quizEdit(quiz.id)}?q=${it.questionIndex + 1}`}
                   >
-                    Sửa
+                    {tc('action.edit')}
                   </Button>
                 </li>
               ))}
@@ -218,18 +222,13 @@ function PublishBody({
           <Switch
             checked={isPublic}
             onChange={setIsPublic}
-            label="Công khai trên trang chủ"
+            label={t('publicLabel')}
           />
           <span style={{ flex: 1 }}>
             <span className="md" style={{ display: 'block' }}>
-              Công khai trên trang chủ
+              {t('publicLabel')}
             </span>
-            <span className="sm muted">
-              Mọi người xem và tự chơi được, kể cả khách không có tài khoản;
-              người soạn quiz khác nhân bản được về thư viện của họ. Đáp án đúng
-              hiện sau mỗi câu khi tự chơi. Tắt bất cứ lúc nào bằng cách xuất
-              bản lại.
-            </span>
+            <span className="sm muted">{t('publicHint')}</span>
           </span>
         </div>
         <div
@@ -242,10 +241,10 @@ function PublishBody({
           }}
         >
           <Button variant="ghost" to={P.quizEdit(quiz.id)}>
-            Quay lại soạn
+            {t('backToEdit')}
           </Button>
           <Button disabled={!valid || busy} onClick={publish}>
-            {isRevision ? 'Xuất bản lại' : 'Xuất bản'}
+            {isRevision ? t('republish') : t('publish')}
           </Button>
         </div>
       </Card>

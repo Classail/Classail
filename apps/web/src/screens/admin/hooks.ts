@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { OrgRole } from '@aquora/contracts';
 import { useMe } from '@/lib/session';
+import { localeTag, tr } from '@/lib/i18n';
+import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
-/** Nhãn vai trò trong tổ chức (RB-31). */
-export const ORG_ROLE_LABEL: Record<OrgRole, string> = {
-  ADMIN: 'Quản trị',
-  TEACHER: 'Giảng viên',
-  LEARNER: 'Người học',
-};
+/** Nhãn vai trò trong tổ chức (RB-31), dịch lúc vẽ theo ngôn ngữ đang chọn. */
+export const orgRoleLabel = (role: OrgRole) => tr(cAdmin, `role.${role}`);
 
 /**
  * Tổ chức mà tài khoản đang quản trị (RB-31, RB-43). Ưu tiên tổ chức đang làm việc nếu tài khoản là Quản trị ở đó;
@@ -54,4 +52,4 @@ export function useDebounced<T>(value: T, ms = 300) {
 }
 
 export const fmtDate = (iso: string | number) =>
-  new Date(iso).toLocaleDateString('vi-VN');
+  new Date(iso).toLocaleDateString(localeTag());

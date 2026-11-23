@@ -8,14 +8,21 @@ import { P } from '../routes';
 import { useIsMobile } from '../mock/demo';
 import { AccountMenu } from './AccountMenu';
 import { Bell_, Brand, JoinPinNav, LogoMark } from './parts';
+import { useT } from '../lib/i18n';
+import { aShell } from '../lib/i18n/messages/a-shell';
 
-export type LearnerNav =
-  'Trang chính' | 'Điểm của tôi' | 'Lịch sử' | 'Tài khoản';
-const NAV: { label: LearnerNav; icon: typeof User; to: string }[] = [
-  { label: 'Trang chính', icon: House, to: P.learnerHome },
-  { label: 'Điểm của tôi', icon: GraduationCap, to: P.myGrades },
-  { label: 'Lịch sử', icon: History, to: P.history },
-  { label: 'Tài khoản', icon: User, to: P.account },
+/** Mục thanh bên Người học. */
+export type LearnerNavId = 'home' | 'grades' | 'history' | 'account';
+
+export type LearnerNav = LearnerNavId;
+
+const navId = (n: LearnerNav): LearnerNavId => n;
+
+const NAV: { id: LearnerNavId; icon: typeof User; to: string }[] = [
+  { id: 'home', icon: House, to: P.learnerHome },
+  { id: 'grades', icon: GraduationCap, to: P.myGrades },
+  { id: 'history', icon: History, to: P.history },
+  { id: 'account', icon: User, to: P.account },
 ];
 
 type Props = {
@@ -50,7 +57,7 @@ export function LearnerShell({
   children,
   footer,
   banner,
-  active = 'Trang chính',
+  active = 'home',
   role = 'learner',
   sidebar = true,
   tabs = true,
@@ -59,6 +66,8 @@ export function LearnerShell({
   stage,
 }: Props) {
   const mobile = useIsMobile();
+  const t = useT(aShell);
+  const activeId = navId(active);
   const themeCls = `role-${role === 'invite' ? 'admin' : role}${stage ? ' theme-stage' : ''}`;
   const bell = !noBell && role === 'learner' ? <Bell_ /> : null;
 
@@ -203,7 +212,7 @@ export function LearnerShell({
     >
       {sidebar && (
         <nav
-          aria-label="Điều hướng"
+          aria-label={t('navigation')}
           style={{
             flex: '0 0 256px',
             minWidth: 0,
@@ -223,16 +232,16 @@ export function LearnerShell({
           <div style={{ padding: '0 8px 6px' }}>
             <RoleBadge role={role} />
           </div>
-          <span className="navlabel">Học tập</span>
+          <span className="navlabel">{t('learnerNav.group')}</span>
           {NAV.map((n) => (
             <Link
-              key={n.label}
+              key={n.id}
               to={n.to}
-              className={`navitem ${n.label === active ? 'navitem-active' : ''}`}
-              aria-current={n.label === active ? 'page' : undefined}
+              className={`navitem ${n.id === activeId ? 'navitem-active' : ''}`}
+              aria-current={n.id === activeId ? 'page' : undefined}
             >
               <Ic i={n.icon} size={18} />
-              {n.label}
+              {t(`learnerNav.${n.id}`)}
             </Link>
           ))}
           <JoinPinNav />
@@ -308,26 +317,28 @@ export function LearnerShell({
 
 function MobileTabs({ active }: { active: LearnerNav }) {
   const loc = useLocation();
+  const t = useT(aShell);
+  const activeId = navId(active);
   return (
     <nav
       className="tabbar"
-      aria-label="Điều hướng"
+      aria-label={t('navigation')}
       style={{ position: 'sticky', bottom: 0, zIndex: 20 }}
     >
       {NAV.map((n) => (
         <Link
-          key={n.label}
+          key={n.id}
           to={n.to}
-          className={n.label === active || loc.pathname === n.to ? 'on' : ''}
-          aria-current={n.label === active ? 'page' : undefined}
+          className={n.id === activeId || loc.pathname === n.to ? 'on' : ''}
+          aria-current={n.id === activeId ? 'page' : undefined}
         >
           <Ic i={n.icon} size={20} />
-          {n.label}
+          {t(`learnerNav.${n.id}`)}
         </Link>
       ))}
       <Link to={P.enter}>
         <Ic i={KeyRound} size={20} />
-        Nhập mã
+        {t('learnerNav.enterCode')}
       </Link>
     </nav>
   );

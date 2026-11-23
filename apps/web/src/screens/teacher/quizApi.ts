@@ -12,6 +12,8 @@ import type {
 } from '@aquora/contracts';
 import { api, apiPath, authHeaders, ApiError, isApiError } from '../../lib/api';
 import { P } from '../../routes';
+import { tr } from '../../lib/i18n';
+import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 
 /**
  * Gọi API nhóm quiz cho T-01, T-02, T-03 (docs/backend/rest-api.md, mục Quizzes).
@@ -127,7 +129,7 @@ export async function importQuestions<T = QuestionImportPreview>(
     throw new ApiError(
       res.status,
       data.code ?? 'HTTP_ERROR',
-      data.detail ?? 'Không nhập được file.',
+      data.detail ?? tr(dTeacherShared, 'importFailed'),
       data.errors ?? [],
     );
   return data as T;

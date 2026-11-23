@@ -42,11 +42,17 @@ import {
 } from './classApi';
 import { ClassGradebook } from './ClassGradebook';
 import { ImportStudentsDialog } from './ImportStudentsDialog';
+import { common, useT } from '../../lib/i18n';
+import { eClass } from '../../lib/i18n/messages/e-class';
+
+/** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
+const NAV = 'classes' as const;
 
 type Act = {
   id: string;
   title: string;
-  kind: string;
+  /** Khoá chữ loại hoạt động, dịch lúc vẽ. */
+  kind: 'detail.kindAssignment';
   at: number;
   badge: BadgeKind;
   to: string;
@@ -88,6 +94,8 @@ export default function ClassDetail() {
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formDraft, setFormDraft] = useState<LiveForm | null>(null);
+  const t = useT(eClass);
+  const tc = useT(common);
 
   const assignments = q.data?.assignments;
   const acts = useMemo<Act[]>(
@@ -95,7 +103,7 @@ export default function ClassDetail() {
       (assignments ?? []).map((x) => ({
         id: x.id,
         title: x.title,
-        kind: 'Giao bài',
+        kind: 'detail.kindAssignment',
         at: ts(x.openedAt),
         badge: x.status === 'OPEN' ? 'assign-open' : 'assign-closed',
         to: x.status === 'OPEN' ? P.assignment(x.id) : P.report(x.id),
@@ -107,14 +115,22 @@ export default function ClassDetail() {
 
   if (q.state === 'loading')
     return (
-      <TeacherShell active="Lớp" title="Lớp">
-        <SkelTable heads={['Tên', 'Email', 'Tham gia', '']} rows={4} />
+      <TeacherShell active={NAV} title={t('detail.title')}>
+        <SkelTable
+          heads={[
+            t('detail.roster.name'),
+            t('detail.roster.email'),
+            t('detail.roster.joined'),
+            '',
+          ]}
+          rows={4}
+        />
       </TeacherShell>
     );
   if (q.state === 'error' || !q.data)
     return (
-      <TeacherShell active="Lớp" title="Lớp">
-        <ErrorState title="Không tải được chi tiết lớp" onRetry={q.retry} />
+      <TeacherShell active={NAV} title={t('detail.title')}>
+        <ErrorState title={t('detail.loadFailed')} onRetry={q.retry} />
       </TeacherShell>
     );
 
@@ -143,26 +159,31 @@ export default function ClassDetail() {
   const handleResendOne = (member: ClassMemberView) => {
     void run(async () => {
       await resendActivation(cls.id, member.accountId);
-      toast(`Đã gửi lại email kích hoạt cho ${member.name} (${member.email})`);
-    }, 'Không gửi lại được email kích hoạt.');
+      toast(
+        t('detail.resendOneDone', { name: member.name, email: member.email }),
+      );
+    }, t('detail.resendFailed'));
   };
 
   const handleResendAll = () => {
     void run(async () => {
       const res = await resendAllActivations(cls.id);
-      toast(`Đã gửi lại email kích hoạt cho ${res.resentCount} sinh viên`);
-    }, 'Không gửi lại được email kích hoạt.');
+      toast(t('detail.resendAllDone', { count: res.resentCount }));
+    }, t('detail.resendFailed'));
   };
 
   const link = `${BASE_URL}${P.joinClass(cls.code)}`;
   const shortLink = link.replace(/^https?:\/\//, '');
   const copy = () => {
     void navigator.clipboard?.writeText(link);
-    toast('Đã sao chép link');
+    toast(t('detail.linkCopied'));
   };
   const sub = cls.archived
-    ? `Đã lưu trữ · tạo ${dmy(ts(cls.createdAt))}`
-    : `Tạo ${dmy(ts(cls.createdAt))} · ${cls.memberCount} người học`;
+    ? t('detail.subArchived', { date: dmy(ts(cls.createdAt)) })
+    : t(
+        cls.memberCount === 1 ? 'detail.subActiveOne' : 'detail.subActiveMany',
+        { date: dmy(ts(cls.createdAt)), count: cls.memberCount },
+      );
 
   const head = (actions?: React.ReactNode) => ({
     title: cls.name,
@@ -172,31 +193,31 @@ export default function ClassDetail() {
 
   return (
     <TeacherShell
-      active="Lớp"
+      active={NAV}
       {...head(
         cls.archived ? undefined : (
           <div style={{ display: 'flex', gap: 8 }}>
             <Button variant="secondary" to={P.paperExams(cls.id)}>
-              Kiểm tra giấy
+              {t('detail.paperExams')}
             </Button>
             <Button variant="secondary" to={P.essayExams(cls.id)}>
-              Bài tự luận
+              {t('detail.essayExams')}
             </Button>
             <Button variant="secondary" to={P.classTools(cls.id)}>
-              Chọn người, chia nhóm
+              {t('detail.tools')}
             </Button>
             <Button
               variant="secondary"
               icon={Upload}
               onClick={() => setImporting(true)}
             >
-              Nhập sinh viên
+              {t('detail.importStudents')}
             </Button>
             <Button
               onClick={() => setPicker(true)}
               disabled={published.length === 0}
             >
-              Giao bài cho lớp
+              {t('detail.assign')}
             </Button>
           </div>
         ),
@@ -204,16 +225,19 @@ export default function ClassDetail() {
     >
       <ClassGradebook classId={classId} />
       <Card style={{ padding: 20, marginBottom: 20 }}>
-        <h2 className="h3">Biểu mẫu vào live của lớp</h2>
-        <p className="sm muted">
-          Mẫu này được chụp khi mở phiên; bạn có thể chỉnh riêng từng phiên.
-        </p>
+        <h2 className="h3">{t('detail.form.title')}</h2>
+        <p className="sm muted">{t('detail.form.hint')}</p>
         {formDraft === null ? (
           <>
             <p>
               {cls.liveForm
-                ? `${cls.liveForm.fields.length} trường đã lưu`
-                : 'Chưa đặt biểu mẫu mặc định.'}
+                ? t(
+                    cls.liveForm.fields.length === 1
+                      ? 'detail.form.fieldsSavedOne'
+                      : 'detail.form.fieldsSavedMany',
+                    { count: cls.liveForm.fields.length },
+                  )
+                : t('detail.form.none')}
             </p>
             {!cls.archived && (
               <Button
@@ -221,7 +245,7 @@ export default function ClassDetail() {
                   setFormDraft(structuredClone(cls.liveForm ?? { fields: [] }))
                 }
               >
-                Chỉnh biểu mẫu
+                {t('detail.form.edit')}
               </Button>
             )}
           </>
@@ -239,14 +263,14 @@ export default function ClassDetail() {
                     );
                     setCls(saved);
                     setFormDraft(null);
-                    toast('Đã lưu biểu mẫu live của lớp');
-                  }, 'Không lưu được biểu mẫu.')
+                    toast(t('detail.form.saved'));
+                  }, t('detail.form.saveFailed'))
                 }
               >
-                Lưu biểu mẫu
+                {t('detail.form.save')}
               </Button>
               <Button variant="secondary" onClick={() => setFormDraft(null)}>
-                Hủy
+                {t('detail.form.cancel')}
               </Button>
             </div>
           </>
@@ -254,10 +278,9 @@ export default function ClassDetail() {
       </Card>
       {cls.archived ? (
         <Card style={{ padding: '20px 24px' }}>
-          <span className="label muted">Mã tham gia</span>
+          <span className="label muted">{t('detail.code.label')}</span>
           <p className="sm muted" style={{ marginTop: 6 }}>
-            Lớp đã lưu trữ nên không còn mã tham gia và không nhận thành viên
-            hay hoạt động mới. Lịch sử và kết quả cũ được giữ nguyên.
+            {t('detail.code.archivedText')}
           </p>
         </Card>
       ) : (
@@ -279,7 +302,7 @@ export default function ClassDetail() {
               gap: 8,
             }}
           >
-            <span className="label muted">Mã tham gia</span>
+            <span className="label muted">{t('detail.code.label')}</span>
             <div
               className="num"
               style={{
@@ -291,11 +314,7 @@ export default function ClassDetail() {
             >
               {cls.code}
             </div>
-            <p className="sm muted">
-              Người học nhập mã ở Vào lớp bằng mã, hoặc bấm Chiếu mã QR để cả
-              lớp quét vào lớp ngay. Đổi mã khi mã bị lộ: mã QR đổi theo, mã cũ
-              không nhận người mới, thành viên hiện tại giữ nguyên.
-            </p>
+            <p className="sm muted">{t('detail.code.help')}</p>
             <span className="sm md num muted">{shortLink}</span>
           </div>
           <div
@@ -307,17 +326,17 @@ export default function ClassDetail() {
             }}
           >
             <Button icon={QrCode} onClick={() => setQr(true)}>
-              Chiếu mã QR
+              {t('detail.code.showQr')}
             </Button>
             <Button variant="secondary" icon={Link2} onClick={copy}>
-              Sao chép link
+              {t('detail.code.copyLink')}
             </Button>
             <Button
               variant="secondary"
               icon={RefreshCw}
               onClick={() => setRotate(true)}
             >
-              Đổi mã
+              {t('detail.code.rotate')}
             </Button>
           </div>
         </Card>
@@ -336,20 +355,20 @@ export default function ClassDetail() {
           {members.length === 0 ? (
             <EmptyState
               icon={Users}
-              title="Chưa có người học nào"
-              text="Chia sẻ mã tham gia, chiếu mã QR hoặc nhập danh sách sinh viên bằng file."
+              title={t('detail.roster.emptyTitle')}
+              text={t('detail.roster.emptyText')}
               action={
                 cls.archived ? undefined : (
                   <div style={{ display: 'flex', gap: 8 }}>
                     <Button icon={QrCode} onClick={() => setQr(true)}>
-                      Chiếu mã QR
+                      {t('detail.code.showQr')}
                     </Button>
                     <Button
                       variant="secondary"
                       icon={Upload}
                       onClick={() => setImporting(true)}
                     >
-                      Nhập sinh viên
+                      {t('detail.importStudents')}
                     </Button>
                   </div>
                 )
@@ -369,9 +388,11 @@ export default function ClassDetail() {
                 }}
               >
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <span className="label">Người học · {members.length}</span>
+                  <span className="label">
+                    {t('detail.roster.count', { count: members.length })}
+                  </span>
                   <span className="cap muted">
-                    Loại khỏi lớp không xoá kết quả cũ
+                    {t('detail.roster.removeNote')}
                   </span>
                 </div>
                 {!cls.archived && (
@@ -384,7 +405,7 @@ export default function ClassDetail() {
                         disabled={busy}
                         onClick={handleResendAll}
                       >
-                        Gửi lại tất cả chưa kích hoạt
+                        {t('detail.roster.resendAll')}
                       </Button>
                     )}
                     <Button
@@ -393,7 +414,7 @@ export default function ClassDetail() {
                       icon={Upload}
                       onClick={() => setImporting(true)}
                     >
-                      Nhập sinh viên
+                      {t('detail.importStudents')}
                     </Button>
                   </div>
                 )}
@@ -402,11 +423,11 @@ export default function ClassDetail() {
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>Tên</th>
-                      <th>MSSV</th>
-                      <th>Email</th>
-                      <th>Trạng thái</th>
-                      <th>Tham gia</th>
+                      <th>{t('detail.roster.name')}</th>
+                      <th>{t('detail.roster.studentId')}</th>
+                      <th>{t('detail.roster.email')}</th>
+                      <th>{t('detail.roster.status')}</th>
+                      <th>{t('detail.roster.joined')}</th>
                       <th />
                     </tr>
                   </thead>
@@ -435,7 +456,7 @@ export default function ClassDetail() {
                                 backgroundColor: 'var(--warning-bg)',
                               }}
                             >
-                              Chưa kích hoạt
+                              {t('detail.roster.inactive')}
                             </span>
                           ) : (
                             <span
@@ -451,11 +472,15 @@ export default function ClassDetail() {
                                 backgroundColor: 'var(--success-bg)',
                               }}
                             >
-                              Đã kích hoạt
+                              {t('detail.roster.active')}
                             </span>
                           )}
                         </td>
-                        <td className="muted">Vào {dmy(ts(m.joinedAt))}</td>
+                        <td className="muted">
+                          {t('detail.roster.joinedOn', {
+                            date: dmy(ts(m.joinedAt)),
+                          })}
+                        </td>
                         <td style={{ textAlign: 'right' }}>
                           {!cls.archived && (
                             <div
@@ -473,7 +498,7 @@ export default function ClassDetail() {
                                   disabled={busy}
                                   onClick={() => handleResendOne(m)}
                                 >
-                                  Gửi lại kích hoạt
+                                  {t('detail.roster.resendOne')}
                                 </Button>
                               )}
                               <Button
@@ -482,7 +507,7 @@ export default function ClassDetail() {
                                 style={{ color: 'var(--danger)' }}
                                 onClick={() => setRemoving(m)}
                               >
-                                Loại khỏi lớp
+                                {t('detail.roster.remove')}
                               </Button>
                             </div>
                           )}
@@ -498,10 +523,10 @@ export default function ClassDetail() {
         <Card
           style={{ flex: '0 1 360px', minWidth: 280, padding: '16px 20px' }}
         >
-          <span className="label">Hoạt động của lớp</span>
+          <span className="label">{t('detail.acts.title')}</span>
           {acts.length === 0 ? (
             <p className="sm muted" style={{ marginTop: 8 }}>
-              Lớp chưa có hoạt động nào.
+              {t('detail.acts.empty')}
             </p>
           ) : (
             <ul>
@@ -528,7 +553,7 @@ export default function ClassDetail() {
                     {a.title}
                   </Link>
                   <span className="sm muted">
-                    {a.kind} · {dayShort(a.at)}
+                    {t(a.kind)} · {dayShort(a.at)}
                   </span>
                   <StatusBadge kind={a.badge} />
                 </li>
@@ -545,23 +570,23 @@ export default function ClassDetail() {
             style={{ color: 'var(--danger)' }}
             onClick={() => setArchive(true)}
           >
-            Lưu trữ lớp
+            {t('detail.archive.button')}
           </Button>
         </div>
       )}
 
       {qr && (
         <Dialog
-          title="Quét để vào lớp"
+          title={t('detail.qr.title')}
           blur
           width={520}
           onClose={() => setQr(false)}
           actions={
             <>
               <Button variant="secondary" icon={Link2} onClick={copy}>
-                Sao chép link
+                {t('detail.code.copyLink')}
               </Button>
-              <Button onClick={() => setQr(false)}>Đóng</Button>
+              <Button onClick={() => setQr(false)}>{tc('action.close')}</Button>
             </>
           }
         >
@@ -580,10 +605,10 @@ export default function ClassDetail() {
             <QrCard
               value={link}
               size={220}
-              label={`Mã QR vào lớp ${cls.name}`}
+              label={t('detail.qr.label', { name: cls.name })}
             />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span className="label muted">Hoặc nhập mã</span>
+              <span className="label muted">{t('detail.qr.orEnter')}</span>
               <span
                 className="num"
                 style={{
@@ -597,20 +622,19 @@ export default function ClassDetail() {
               </span>
             </div>
             <p className="sm muted" style={{ maxWidth: 380 }}>
-              Mở camera điện thoại và quét mã. Người học đăng nhập rồi vào lớp.
-              Mã đổi thì mã QR trên màn hình này hết hiệu lực.
+              {t('detail.qr.help')}
             </p>
           </div>
         </Dialog>
       )}
       {rotate && (
         <Dialog
-          title="Đổi mã tham gia?"
+          title={t('detail.rotate.title')}
           onClose={() => setRotate(false)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setRotate(false)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button
                 disabled={busy}
@@ -622,27 +646,26 @@ export default function ClassDetail() {
                     );
                     setCls({ code });
                     setRotate(false);
-                    toast(`Đã đổi mã thành ${code}`);
-                  }, 'Không đổi được mã tham gia.')
+                    toast(t('detail.rotate.done', { code }));
+                  }, t('detail.rotate.failed'))
                 }
               >
-                Đổi mã
+                {t('detail.code.rotate')}
               </Button>
             </>
           }
         >
-          Mã mới có hiệu lực ngay và mã QR đổi theo. Mã cũ không nhận người mới;
-          thành viên hiện tại giữ nguyên.
+          {t('detail.rotate.text')}
         </Dialog>
       )}
       {removing && (
         <Dialog
-          title={`Loại ${removing.name} khỏi lớp?`}
+          title={t('detail.remove.title', { name: removing.name })}
           onClose={() => setRemoving(null)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setRemoving(null)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button
                 variant="danger"
@@ -662,27 +685,26 @@ export default function ClassDetail() {
                       members: d.members.filter((m) => m.accountId !== id),
                     }));
                     setRemoving(null);
-                    toast('Đã loại khỏi lớp');
-                  }, 'Không loại được người học khỏi lớp.')
+                    toast(t('detail.remove.done'));
+                  }, t('detail.remove.failed'))
                 }
               >
-                Loại khỏi lớp
+                {t('detail.roster.remove')}
               </Button>
             </>
           }
         >
-          Bài đã giao và kết quả cũ của họ giữ nguyên. Họ không nhận hoạt động
-          mới của lớp này.
+          {t('detail.remove.text')}
         </Dialog>
       )}
       {archive && (
         <Dialog
-          title="Lưu trữ lớp?"
+          title={t('detail.archive.title')}
           onClose={() => setArchive(false)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setArchive(false)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button
                 variant="danger"
@@ -695,26 +717,25 @@ export default function ClassDetail() {
                     );
                     setCls(next);
                     setArchive(false);
-                    toast('Đã lưu trữ lớp');
-                  }, 'Không lưu trữ được lớp.')
+                    toast(t('detail.archive.done'));
+                  }, t('detail.archive.failed'))
                 }
               >
-                Lưu trữ lớp
+                {t('detail.archive.button')}
               </Button>
             </>
           }
         >
-          Lớp sẽ không nhận thành viên hay hoạt động mới. Hoạt động đang mở vẫn
-          tiếp tục và lịch sử được giữ nguyên.
+          {t('detail.archive.text')}
         </Dialog>
       )}
       {picker && (
         <Dialog
-          title="Chọn quiz để giao cho lớp"
+          title={t('detail.picker.title')}
           onClose={() => setPicker(false)}
           actions={
             <Button variant="ghost" onClick={() => setPicker(false)}>
-              Huỷ
+              {tc('action.cancel')}
             </Button>
           }
         >
@@ -730,7 +751,14 @@ export default function ClassDetail() {
                   }
                 >
                   <span>{x.title}</span>
-                  <span className="muted num">{x.questionCount} câu</span>
+                  <span className="muted num">
+                    {t(
+                      x.questionCount === 1
+                        ? 'detail.picker.questionOne'
+                        : 'detail.picker.questionMany',
+                      { count: x.questionCount },
+                    )}
+                  </span>
                 </button>
               </li>
             ))}

@@ -16,6 +16,8 @@ import { PublicShell } from '../../shells';
 import { api } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { P } from '../../routes';
+import { localeTag, useT } from '@/lib/i18n';
+import { bPublic } from '@/lib/i18n/messages/b-public';
 
 /** Số quiz tối đa một trang của API (rest-api.md mục 1); trang Khám phá lọc tại chỗ trong số này. */
 const EXPLORE_PAGE_SIZE = 100;
@@ -33,9 +35,10 @@ export function usePublicQuizzes(pageSize: number) {
   );
 }
 
-const fmt = (n: number) => n.toLocaleString('vi-VN');
+const fmt = (n: number) => n.toLocaleString(localeTag());
 
 export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
+  const t = useT(bPublic);
   return (
     <Card
       style={{
@@ -50,7 +53,8 @@ export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
         {quiz.title}
       </h3>
       <p className="sm muted">
-        {quiz.authorName} · {quiz.questionCount} câu
+        {quiz.authorName} ·{' '}
+        {t('quizzes.questions', { count: quiz.questionCount })}
       </p>
       {quiz.description && <p className="sm">{quiz.description}</p>}
       <div
@@ -68,10 +72,10 @@ export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
           style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}
         >
           <Ic i={Users} size={16} />
-          {fmt(quiz.plays)} lượt chơi
+          {t('quizzes.plays', { count: fmt(quiz.plays) })}
         </span>
         <Button size="sm" icon={Play} to={P.practice(quiz.id)}>
-          Chơi thử
+          {t('quizzes.tryIt')}
         </Button>
       </div>
     </Card>
@@ -86,6 +90,7 @@ const grid: React.CSSProperties = {
 
 /** Khối "Quiz công khai" ở trang vào: vài quiz nhiều lượt chơi nhất và lối sang trang Khám phá. */
 export function PublicQuizSection({ limit = 6 }: { limit?: number }) {
+  const t = useT(bPublic);
   const q = usePublicQuizzes(limit);
   // Khối phụ ở trang vào: đang tải, lỗi hay chưa có quiz thì ẩn, không chắn ô PIN.
   if (q.state !== 'ready' || !q.data) return null;
@@ -107,15 +112,13 @@ export function PublicQuizSection({ limit = 6 }: { limit?: number }) {
       >
         <div>
           <h2 id="public-quizzes" className="h2">
-            Quiz công khai
+            {t('quizzes.title')}
           </h2>
-          <p className="sm muted">
-            Do giảng viên chia sẻ. Tự chơi một mình, không cần tài khoản.
-          </p>
+          <p className="sm muted">{t('quizzes.sectionHint')}</p>
         </div>
         {total > limit && (
           <Button variant="secondary" size="sm" to={P.explore}>
-            Xem tất cả ({total})
+            {t('quizzes.seeAll', { total })}
           </Button>
         )}
       </div>
@@ -130,6 +133,7 @@ export function PublicQuizSection({ limit = 6 }: { limit?: number }) {
 
 /** Khám phá: toàn bộ quiz công khai, tìm theo tên hoặc tác giả. */
 export function ExplorePage() {
+  const tl = useT(bPublic);
   const q = usePublicQuizzes(EXPLORE_PAGE_SIZE);
   const [term, setTerm] = useState('');
   const t = term.trim().toLowerCase();
@@ -144,24 +148,24 @@ export function ExplorePage() {
   return (
     <PublicShell width={1600}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <h1 className="h1">Quiz công khai</h1>
+        <h1 className="h1">{tl('quizzes.title')}</h1>
         <p className="muted" style={{ fontWeight: 600 }}>
           {q.state === 'loading' || q.state === 'error'
-            ? 'Quiz do giảng viên chia sẻ.'
-            : `${total} quiz do giảng viên chia sẻ.`}{' '}
-          Bấm Chơi thử để tự làm, đáp án hiện sau mỗi câu.
+            ? tl('quizzes.shared')
+            : tl('quizzes.sharedCount', { total })}{' '}
+          {tl('quizzes.howTo')}
         </p>
       </div>
       <div style={{ maxWidth: 480 }}>
         <TextField
-          label="Tìm quiz"
-          placeholder="Tên quiz hoặc tác giả"
+          label={tl('quizzes.search')}
+          placeholder={tl('quizzes.searchPlaceholder')}
           value={term}
           onChange={(e) => setTerm(e.target.value)}
         />
       </div>
       {q.state === 'loading' ? (
-        <div aria-busy="true" aria-label="Đang tải" style={grid}>
+        <div aria-busy="true" aria-label={tl('quizzes.loading')} style={grid}>
           {[180, 150, 200].map((w, i) => (
             <Card
               key={i}
@@ -180,22 +184,18 @@ export function ExplorePage() {
         </div>
       ) : q.state === 'error' ? (
         <ErrorState
-          title="Không tải được quiz công khai"
-          text="Máy chủ không phản hồi. Kiểm tra mạng rồi bấm Thử lại."
+          title={tl('quizzes.loadFailed')}
+          text={tl('quizzes.serverDown')}
           onRetry={q.retry}
         />
       ) : shown.length === 0 ? (
         <EmptyState
           icon={Search}
-          title={
-            all.length === 0
-              ? 'Chưa có quiz công khai'
-              : 'Không thấy quiz phù hợp'
-          }
+          title={all.length === 0 ? tl('quizzes.none') : tl('quizzes.noMatch')}
           text={
             all.length === 0
-              ? 'Khi giảng viên bật Công khai lúc xuất bản, quiz sẽ hiện ở đây.'
-              : 'Thử từ khoá khác, ví dụ tên môn học hoặc tên giảng viên.'
+              ? tl('quizzes.noneText')
+              : tl('quizzes.noMatchText')
           }
         />
       ) : (

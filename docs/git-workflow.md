@@ -88,6 +88,7 @@ docs: BRD v0.4 (mô hình tổ chức)
   - Mô tả PR và commit message không ghi key của task không có trong tiêu đề. Jira nối PR với mọi key nó thấy ở mô tả và commit, nên một câu "chưa làm phần của SCRUM-93" cũng làm PR hiện trên SCRUM-93. Cần nhắc task khác thì ghi tên mô-đun, tên task hoặc số PR.
   - PR không thuộc task nào (cấu hình, dependency) thì tiêu đề, tên nhánh, mô tả và commit đều không có key.
   - CI (bước "Key Jira chỉ theo tiêu đề PR" của job `main`) chặn PR vi phạm, kể cả khi sửa mô tả sau khi mở PR. Sửa xong tiêu đề hoặc mô tả thì CI tự chạy lại.
+  - PR xếp chồng (base là nhánh của PR khác chưa merge): CI chỉ xét commit từ nhánh base tới nhánh PR, nên commit của PR bên dưới không bị tính. Merge PR bên dưới xong thì rebase nhánh PR trên lên `main` (`git rebase --onto origin/main <nhánh-base-cũ>`), đổi base sang `main`, để squash không kéo theo commit có key của task khác.
 - Mô tả: làm gì, vì sao, cách test, ảnh chụp nếu có UI, link BRD/ADR liên quan.
 - Thay đổi DB/Supabase (migration, RLS) phải ghi rõ trong PR và có cách rollback.
 - Quyết định kỹ thuật có đánh đổi lớn → thêm ADR trong `docs/adr/`.

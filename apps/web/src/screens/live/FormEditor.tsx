@@ -8,13 +8,16 @@ import type {
 import { LIVE_FORM_PRESET, validateLiveForm } from '@aquora/contracts';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button, SelectField, TextArea, TextField } from '../../ui';
+import { tr, useT } from '@/lib/i18n';
+import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
 
-const kinds: { value: LiveFormFieldType; label: string }[] = [
-  { value: 'NUMBER', label: 'Số' },
-  { value: 'LETTERS', label: 'Chữ cái' },
-  { value: 'TEXT', label: 'Văn bản' },
-  { value: 'EMAIL', label: 'Email' },
-  { value: 'SELECT', label: 'Chọn một' },
+/** Thứ tự kiểu trường trong danh sách chọn; nhãn dịch lúc vẽ (form.kind.<kiểu>). */
+const kinds: LiveFormFieldType[] = [
+  'NUMBER',
+  'LETTERS',
+  'TEXT',
+  'EMAIL',
+  'SELECT',
 ];
 
 export default function FormEditor({
@@ -24,6 +27,7 @@ export default function FormEditor({
   value: LiveForm;
   onChange: (form: LiveForm) => void;
 }) {
+  const t = useT(bLiveHost);
   const fields = value.fields;
   const update = (index: number, patch: Partial<LiveFormField>) =>
     onChange({
@@ -44,9 +48,9 @@ export default function FormEditor({
         }}
       >
         <div>
-          <strong>1. Chọn thông tin người học cần nhập</strong>
+          <strong>{t('form.step1')}</strong>
           <p className="sm muted" style={{ marginTop: 4 }}>
-            Chọn mẫu có sẵn hoặc tự thêm tối đa 6 trường.
+            {t('form.step1Hint')}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
@@ -56,7 +60,7 @@ export default function FormEditor({
             size="sm"
             onClick={() => onChange(structuredClone(LIVE_FORM_PRESET))}
           >
-            Dùng mẫu MSSV + Họ tên
+            {t('form.usePreset')}
           </Button>
           <Button
             type="button"
@@ -78,11 +82,11 @@ export default function FormEditor({
               })
             }
           >
-            Thêm trường ({fields.length}/6)
+            {t('form.addField', { count: fields.length })}
           </Button>
         </div>
       </div>
-      {fields.length > 0 && <strong>2. Chỉnh từng trường trước khi lưu</strong>}
+      {fields.length > 0 && <strong>{t('form.step2')}</strong>}
       {fields.map((field, index) => (
         <div
           key={field.id}
@@ -98,7 +102,10 @@ export default function FormEditor({
             }}
           >
             <strong>
-              Trường {index + 1}: {field.label || 'Chưa đặt tên'}
+              {t('form.fieldTitle', {
+                n: index + 1,
+                label: field.label || t('form.untitled'),
+              })}
             </strong>
             <Button
               type="button"
@@ -109,7 +116,7 @@ export default function FormEditor({
                 onChange({ fields: fields.filter((_, i) => i !== index) })
               }
             >
-              Xóa
+              {t('form.delete')}
             </Button>
           </div>
           <div
@@ -120,30 +127,35 @@ export default function FormEditor({
             }}
           >
             <TextField
-              label="Tên trường"
-              hint="Tên hiển thị cho người học, ví dụ MSSV."
-              placeholder="Nhập tên trường"
+              label={t('form.label')}
+              hint={t('form.labelHint')}
+              placeholder={t('form.labelPlaceholder')}
               value={field.label}
               maxLength={80}
               onChange={(e) => update(index, { label: e.target.value })}
             />
             <SelectField
-              label="Kiểu thông tin"
-              options={kinds}
+              label={t('form.type')}
+              options={kinds.map((kind) => ({
+                value: kind,
+                label: t(`form.kind.${kind}`),
+              }))}
               value={field.type}
               onChange={(e) =>
                 update(index, {
                   type: e.target.value as LiveFormFieldType,
                   options:
-                    e.target.value === 'SELECT' ? ['Lựa chọn 1'] : undefined,
+                    e.target.value === 'SELECT'
+                      ? [tr(bLiveHost, 'form.defaultOption')]
+                      : undefined,
                   minValue: undefined,
                   maxValue: undefined,
                 })
               }
             />
             <TextField
-              label="Gợi ý trong ô nhập"
-              placeholder="Ví dụ: Nhập MSSV"
+              label={t('form.placeholder')}
+              placeholder={t('form.placeholderExample')}
               value={field.placeholder ?? ''}
               maxLength={120}
               onChange={(e) => update(index, { placeholder: e.target.value })}
@@ -163,7 +175,7 @@ export default function FormEditor({
               checked={field.required}
               onChange={(e) => update(index, { required: e.target.checked })}
             />{' '}
-            Bắt buộc
+            {t('form.required')}
           </label>
           <div
             style={{
@@ -173,9 +185,9 @@ export default function FormEditor({
             }}
           >
             <TextField
-              label="Độ dài tối thiểu"
+              label={t('form.minLength')}
               type="number"
-              placeholder="Không giới hạn"
+              placeholder={t('form.unlimited')}
               min="0"
               max="500"
               value={field.minLength ?? ''}
@@ -187,9 +199,9 @@ export default function FormEditor({
               }
             />
             <TextField
-              label="Độ dài tối đa"
+              label={t('form.maxLength')}
               type="number"
-              placeholder="Không giới hạn"
+              placeholder={t('form.unlimited')}
               min="0"
               max="500"
               value={field.maxLength ?? ''}
@@ -210,9 +222,9 @@ export default function FormEditor({
               }}
             >
               <TextField
-                label="Giá trị nhỏ nhất"
+                label={t('form.minValue')}
                 type="number"
-                placeholder="Không giới hạn"
+                placeholder={t('form.unlimited')}
                 min="0"
                 value={field.minValue ?? ''}
                 onChange={(e) =>
@@ -225,9 +237,9 @@ export default function FormEditor({
                 }
               />
               <TextField
-                label="Giá trị lớn nhất"
+                label={t('form.maxValue')}
                 type="number"
-                placeholder="Không giới hạn"
+                placeholder={t('form.unlimited')}
                 min="0"
                 value={field.maxValue ?? ''}
                 onChange={(e) =>
@@ -243,8 +255,8 @@ export default function FormEditor({
           )}
           {field.type === 'SELECT' && (
             <TextArea
-              label="Các lựa chọn"
-              hint="Mỗi dòng là một lựa chọn."
+              label={t('form.options')}
+              hint={t('form.optionsHint')}
               value={(field.options ?? []).join('\n')}
               onChange={(e) =>
                 update(index, {
@@ -282,7 +294,7 @@ export default function FormEditor({
                   })
                 }
               />{' '}
-              Mã định danh (ví dụ MSSV)
+              {t('form.identifier')}
             </label>
             <label
               style={{
@@ -309,7 +321,7 @@ export default function FormEditor({
                   })
                 }
               />{' '}
-              Hiện tên này trong phòng
+              {t('form.displayName')}
             </label>
           </div>
         </div>

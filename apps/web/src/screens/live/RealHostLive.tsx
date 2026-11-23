@@ -16,9 +16,13 @@ import { P } from '../../routes';
 import { LiveApiError, liveApi } from './api';
 import { HostChoice } from '../../ui';
 import styles from './live.module.css';
+import { common, tr, useT } from '@/lib/i18n';
+import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
 
 export default function RealHostLive() {
   const { sid = '' } = useParams();
+  const t = useT(bLiveHost);
+  const tc = useT(common);
   const [session, setSession] = useState<LiveHostView | null>(null);
   const [people, setPeople] = useState<ParticipantView[]>([]);
   const [results, setResults] = useState<LiveQuestionResults | null>(null);
@@ -59,7 +63,7 @@ export default function RealHostLive() {
     setError(
       failure instanceof Error
         ? failure.message
-        : 'Chưa kết nối được với phòng. Hãy thử lại.',
+        : tr(bLiveHost, 'error.connect'),
     );
   }, []);
   const busyRef = useRef(false);
@@ -114,7 +118,10 @@ export default function RealHostLive() {
       await refresh();
     } catch (e) {
       handleError(e);
-      toast(e instanceof Error ? e.message : 'Thao tác thất bại.', 'danger');
+      toast(
+        e instanceof Error ? e.message : tr(bLiveHost, 'error.actionFailed'),
+        'danger',
+      );
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -137,7 +144,7 @@ export default function RealHostLive() {
           setRosterError(
             failure instanceof Error
               ? failure.message
-              : 'Chưa tải được danh sách lớp.',
+              : tr(bLiveHost, 'error.roster'),
           );
       });
     return () => {
@@ -147,25 +154,23 @@ export default function RealHostLive() {
 
   if (accessError)
     return (
-      <HostShell title="Phiên live">
+      <HostShell title={t('title')}>
         <div className="card-host" style={{ padding: 24 }}>
           <h1 className="h2">
             {accessError === 401
-              ? 'Bạn cần đăng nhập'
+              ? t('access.signInTitle')
               : accessError === 403
-                ? 'Bạn không có quyền điều khiển phòng này'
-                : 'Không tìm thấy phòng'}
+                ? t('access.forbiddenTitle')
+                : t('access.notFoundTitle')}
           </h1>
           <p role="alert" style={{ margin: '16px 0' }}>
-            {accessError === 401
-              ? 'Phiên đăng nhập chưa có hoặc đã hết hạn. Đăng nhập tài khoản giáo viên để tiếp tục.'
-              : error}
+            {accessError === 401 ? t('access.signInText') : error}
           </p>
           {accessError === 401 && (
-            <Button to={P.login(P.host(sid))}>Đăng nhập</Button>
+            <Button to={P.login(P.host(sid))}>{t('access.signIn')}</Button>
           )}
           <Button variant="dark" to={P.enter}>
-            Về trang đầu
+            {t('home')}
           </Button>
         </div>
       </HostShell>
@@ -173,19 +178,22 @@ export default function RealHostLive() {
 
   if (error && !session)
     return (
-      <HostShell title="Phiên live">
+      <HostShell title={t('title')}>
         <p className="card-host" style={{ padding: 24 }}>
-          {error} <Button onClick={() => void act(refresh)}>Thử lại</Button>
+          {error}{' '}
+          <Button onClick={() => void act(refresh)}>
+            {tc('action.retry')}
+          </Button>
           <Button variant="dark" to={P.enter}>
-            Về trang đầu
+            {t('home')}
           </Button>
         </p>
       </HostShell>
     );
   if (!session)
     return (
-      <HostShell title="Phiên live">
-        <p style={{ padding: 24 }}>Đang tải phòng…</p>
+      <HostShell title={t('title')}>
+        <p style={{ padding: 24 }}>{t('loading')}</p>
       </HostShell>
     );
 
@@ -218,7 +226,7 @@ export default function RealHostLive() {
           dark
         />
       }
-      right={`${people.length} người`}
+      right={t('peopleCount', { count: people.length })}
       footer={
         <div
           style={{
@@ -234,7 +242,7 @@ export default function RealHostLive() {
               disabled={busy || !!error || people.length === 0}
               onClick={() => void act(() => liveApi.start(sid))}
             >
-              Bắt đầu phiên
+              {t('action.start')}
             </Button>
           )}
           {session.status === 'RUNNING' &&
@@ -249,7 +257,7 @@ export default function RealHostLive() {
                   else void act(() => liveApi.next(sid, index));
                 }}
               >
-                Chuyển câu
+                {t('action.next')}
               </Button>
             )}
           {session.status !== 'ENDED' && (
@@ -258,7 +266,7 @@ export default function RealHostLive() {
               disabled={busy || !!error}
               onClick={() => setConfirmation({ kind: 'end' })}
             >
-              Kết thúc phiên
+              {t('action.end')}
             </Button>
           )}
         </div>
@@ -278,20 +286,21 @@ export default function RealHostLive() {
         <section className="card-host" style={{ padding: 28 }}>
           <p className="sm" style={{ marginBottom: 16 }}>
             {session.kind === 'CLASS'
-              ? 'Live lớp · Cần tài khoản thuộc lớp'
-              : 'Live mở · Vào bằng PIN'}
+              ? t('info.classKind')
+              : t('info.openKind')}
             {' · '}
             {session.advanceMode === 'AUTO'
-              ? 'Tự động theo từng người'
-              : 'Giáo viên chuyển câu'}
+              ? t('info.autoMode')
+              : t('info.teacherMode')}
             {' · '}
-            {session.questionDuration} giây/câu
+            {t('info.perQuestion', { seconds: session.questionDuration })}
           </p>
           {session.status === 'WAITING' ? (
             <>
               <p>
-                Vào <b style={{ overflowWrap: 'anywhere' }}>{link}</b> hoặc nhập
-                PIN:
+                {t('lobby.goToBefore')}{' '}
+                <b style={{ overflowWrap: 'anywhere' }}>{link}</b>{' '}
+                {t('lobby.goToAfter')}
               </p>
               <p className="pin">
                 {session.pin.slice(0, 3)} {session.pin.slice(3)}
@@ -301,23 +310,19 @@ export default function RealHostLive() {
                 onClick={() =>
                   void navigator.clipboard
                     .writeText(link)
-                    .then(() => toast('Đã sao chép link'))
+                    .then(() => toast(tr(bLiveHost, 'lobby.copied')))
                     .catch(() =>
-                      toast(
-                        'Không sao chép được. Hãy chọn và sao chép đường dẫn phía trên.',
-                        'danger',
-                      ),
+                      toast(tr(bLiveHost, 'error.copyFailed'), 'danger'),
                     )
                 }
               >
-                Sao chép link
+                {t('lobby.copyLink')}
               </Button>
               <Button variant="dark" onClick={() => setShowQr(true)}>
-                Chiếu mã QR
+                {t('lobby.showQr')}
               </Button>
               <p style={{ marginTop: 20 }}>
-                Có {people.length} người đã vào. Cần ít nhất một người để bắt
-                đầu.
+                {t('lobby.joined', { count: people.length })}
               </p>
               <label style={{ display: 'flex', gap: 10, marginTop: 16 }}>
                 <input
@@ -328,39 +333,45 @@ export default function RealHostLive() {
                     void act(() => liveApi.updateHost(sid, !e.target.checked))
                   }
                 />{' '}
-                Hiện nhân vật trên màn chiếu
+                {t('lobby.showAvatars')}
               </label>
             </>
           ) : session.status === 'RUNNING' ? (
             <>
               <h2>
                 {session.advanceMode === 'AUTO'
-                  ? 'Tiến độ của phòng'
-                  : `Câu ${(session.currentIndex ?? 0) + 1} / ${session.questionCount}`}
+                  ? t('running.roomProgress')
+                  : t('running.questionOf', {
+                      n: (session.currentIndex ?? 0) + 1,
+                      total: session.questionCount,
+                    })}
               </h2>
               {session.advanceMode === 'TEACHER' && (
                 <p>
                   {seconds > 0
-                    ? `Còn ${seconds} giây`
-                    : 'Hết giờ, đã khóa nhận đáp án'}
+                    ? t('running.secondsLeft', { seconds })
+                    : t('running.timeUp')}
                   {' — '}
-                  {session.answeredCount}/{people.length} đã trả lời
+                  {t('running.answered', {
+                    answered: session.answeredCount,
+                    total: people.length,
+                  })}
                 </p>
               )}
               {session.advanceMode === 'AUTO' && (
                 <p>
-                  Người tham gia tự chuyển câu sau khi trả lời hoặc hết giờ.{' '}
-                  {people.filter((person) => person.finished).length}/
-                  {people.length} người đã hoàn tất. Phiên tự kết thúc khi tất
-                  cả hoàn tất.
+                  {t('running.autoInfo', {
+                    done: people.filter((person) => person.finished).length,
+                    total: people.length,
+                  })}
                 </p>
               )}
               {question && (
                 <>
                   <h3>{question.text}</h3>
                   {results && results.index === question.index && (
-                    <section aria-label="Thống kê câu hỏi">
-                      <p>{results.total} câu trả lời</p>
+                    <section aria-label={t('stats.label')}>
+                      <p>{t('stats.answers', { count: results.total })}</p>
                       {results.counts.map((count, index) => (
                         <div key={index} style={{ padding: 8 }}>
                           <span>
@@ -371,7 +382,7 @@ export default function RealHostLive() {
                             %)
                           </span>
                           <meter
-                            aria-label={`Tỷ lệ đáp án ${index + 1}`}
+                            aria-label={t('stats.share', { n: index + 1 })}
                             min={0}
                             max={Math.max(1, results.total)}
                             value={count}
@@ -396,7 +407,7 @@ export default function RealHostLive() {
                       {results.type === 'OPEN_ENDED' && (
                         <>
                           <Button onClick={() => setReviewingAnswers(true)}>
-                            Duyệt câu trả lời
+                            {t('stats.review')}
                           </Button>{' '}
                           <Button
                             onClick={() =>
@@ -404,8 +415,8 @@ export default function RealHostLive() {
                             }
                           >
                             {showResponses
-                              ? 'Ẩn câu trả lời trên màn chiếu'
-                              : 'Chiếu câu trả lời đã duyệt'}
+                              ? t('stats.hideOnScreen')
+                              : t('stats.showOnScreen')}
                           </Button>
                           {showResponses && (
                             <ul>
@@ -434,7 +445,7 @@ export default function RealHostLive() {
                     {('options' in question
                       ? question.options
                       : question.type === 'TRUE_FALSE'
-                        ? ['Đúng', 'Sai']
+                        ? [t('running.true'), t('running.false')]
                         : 'items' in question
                           ? question.items
                           : 'left' in question
@@ -455,11 +466,13 @@ export default function RealHostLive() {
             </>
           ) : (
             <>
-              <h2>Phiên đã kết thúc</h2>
-              <p>{people.length} người đã tham gia.</p>
+              <h2>{t('ended.title')}</h2>
+              <p>{t('ended.joined', { count: people.length })}</p>
               <div style={{ marginTop: 24 }}>
-                <Button to={P.report(`live_${sid}`)}>Xem báo cáo</Button>
-                <Button to={P.enter}>Về trang đầu</Button>
+                <Button to={P.report(`live_${sid}`)}>
+                  {t('action.viewReport')}
+                </Button>
+                <Button to={P.enter}>{t('home')}</Button>
               </div>
             </>
           )}
@@ -471,7 +484,7 @@ export default function RealHostLive() {
                 disabled={busy}
                 onClick={() => void act(refresh)}
               >
-                Thử kết nối lại
+                {t('action.reconnect')}
               </Button>
             </div>
           )}
@@ -479,7 +492,7 @@ export default function RealHostLive() {
         <section className="card-host" style={{ padding: 24 }}>
           {reviewingAnswers && results && (
             <Dialog
-              title="Duyệt trước khi trình chiếu"
+              title={t('moderate.title')}
               onClose={() => setReviewingAnswers(false)}
             >
               {results.responses.map((response) => (
@@ -501,7 +514,7 @@ export default function RealHostLive() {
                       })
                     }
                   >
-                    {response.hidden ? 'Cho hiện' : 'Ẩn'}
+                    {response.hidden ? t('moderate.show') : t('moderate.hide')}
                   </Button>
                 </div>
               ))}
@@ -509,11 +522,11 @@ export default function RealHostLive() {
           )}
           {session.advanceMode === 'AUTO' && (
             <section>
-              <h2>Thống kê theo câu</h2>
+              <h2>{t('stats.byQuestion')}</h2>
               <label>
-                Chọn câu đã khoá{' '}
+                {t('stats.pickLocked')}{' '}
                 <select
-                  aria-label="Câu xem thống kê"
+                  aria-label={t('stats.selectLabel')}
                   defaultValue=""
                   onChange={(event) => {
                     const index = Number(event.target.value);
@@ -524,11 +537,11 @@ export default function RealHostLive() {
                   }}
                 >
                   <option value="" disabled>
-                    Chọn câu
+                    {t('stats.pick')}
                   </option>
                   {Array.from({ length: session.questionCount }, (_, index) => (
                     <option key={index} value={index}>
-                      Câu {index + 1}
+                      {t('stats.questionN', { n: index + 1 })}
                     </option>
                   ))}
                 </select>
@@ -536,7 +549,10 @@ export default function RealHostLive() {
               {results && (
                 <>
                   <p>
-                    Câu {results.index + 1}: {results.total} câu trả lời
+                    {t('stats.questionAnswers', {
+                      n: results.index + 1,
+                      count: results.total,
+                    })}
                   </p>
                   {results.counts.map((count, index) => (
                     <p key={index}>
@@ -564,12 +580,12 @@ export default function RealHostLive() {
                   {results.type === 'OPEN_ENDED' && (
                     <>
                       <Button onClick={() => setReviewingAnswers(true)}>
-                        Duyệt câu trả lời
+                        {t('stats.review')}
                       </Button>
                       <Button
                         onClick={() => setShowResponses((value) => !value)}
                       >
-                        Ẩn / hiện câu trả lời đã duyệt
+                        {t('stats.toggleApproved')}
                       </Button>
                       {showResponses && (
                         <ul>
@@ -588,13 +604,13 @@ export default function RealHostLive() {
               )}
             </section>
           )}
-          <h2>Người tham gia</h2>
+          <h2>{t('people.title')}</h2>
           {rosterError && <p role="alert">{rosterError}</p>}
-          {people.length === 0 && <p>Chưa có ai vào phòng.</p>}
+          {people.length === 0 && <p>{t('people.empty')}</p>}
           {kickCandidate && session.status === 'WAITING' && (
             <div style={{ color: 'var(--ink)' }}>
               <Dialog
-                title="Loại người tham gia?"
+                title={t('kick.title')}
                 onClose={busy ? undefined : () => setKickCandidate(null)}
                 actions={
                   <>
@@ -603,7 +619,7 @@ export default function RealHostLive() {
                       disabled={busy}
                       onClick={() => setKickCandidate(null)}
                     >
-                      Hủy
+                      {t('cancel')}
                     </Button>
                     <Button
                       variant="danger"
@@ -614,13 +630,12 @@ export default function RealHostLive() {
                         void act(() => liveApi.kick(sid, person.id));
                       }}
                     >
-                      Loại khỏi phòng
+                      {t('kick.confirm')}
                     </Button>
                   </>
                 }
               >
-                {kickCandidate.name} sẽ bị loại khỏi sảnh chờ. Người này có thể
-                vào lại bằng tên khác.
+                {t('kick.body', { name: kickCandidate.name })}
               </Dialog>
             </div>
           )}
@@ -652,10 +667,12 @@ export default function RealHostLive() {
                   {person.studentLink && (
                     <span style={{ display: 'block' }}>
                       {person.studentLink.status === 'MATCHED'
-                        ? `Đã gắn MSSV ${person.studentLink.studentId}`
+                        ? t('people.matched', {
+                            id: person.studentLink.studentId ?? '',
+                          })
                         : person.studentLink.status === 'IGNORED'
-                          ? 'Đã bỏ qua'
-                          : 'Ngoài danh sách'}
+                          ? t('people.ignored')
+                          : t('people.outside')}
                     </span>
                   )}
                   {session.form?.fields.map((field) => (
@@ -678,14 +695,14 @@ export default function RealHostLive() {
                     }
                   >
                     {person.rejoinAllowed
-                      ? 'Đã cho phép vào lại'
-                      : 'Cho phép vào lại'}
+                      ? t('people.rejoinAllowed')
+                      : t('people.allowRejoin')}
                   </Button>
                 )}
                 {session.kind === 'CLASS' && session.status === 'ENDED' && (
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <select
-                      aria-label={`Ghép sinh viên cho ${person.name}`}
+                      aria-label={t('people.matchLabel', { name: person.name })}
                       value={selectedStudents[person.id] ?? ''}
                       disabled={busy}
                       onChange={(event) =>
@@ -695,7 +712,7 @@ export default function RealHostLive() {
                         }))
                       }
                     >
-                      <option value="">Chọn sinh viên</option>
+                      <option value="">{t('people.pickStudent')}</option>
                       {roster
                         .filter((student) => student.studentId)
                         .map((student) => (
@@ -726,7 +743,7 @@ export default function RealHostLive() {
                         )
                       }
                     >
-                      Ghép kết quả
+                      {t('people.match')}
                     </Button>
                     <Button
                       size="sm"
@@ -741,8 +758,8 @@ export default function RealHostLive() {
                       }
                     >
                       {person.studentLink?.status === 'MATCHED'
-                        ? 'Bỏ liên kết'
-                        : 'Bỏ qua'}
+                        ? t('people.unlink')
+                        : t('people.skip')}
                     </Button>
                   </div>
                 )}
@@ -750,11 +767,17 @@ export default function RealHostLive() {
                   <span className="sm">
                     {session.advanceMode === 'AUTO'
                       ? person.finished
-                        ? 'Đã hoàn tất'
-                        : `Câu ${Math.min(person.currentIndex + 1, session.questionCount)}/${session.questionCount}`
+                        ? t('people.finished')
+                        : t('people.progress', {
+                            n: Math.min(
+                              person.currentIndex + 1,
+                              session.questionCount,
+                            ),
+                            total: session.questionCount,
+                          })
                       : person.answeredCurrent
-                        ? 'Đã trả lời'
-                        : 'Chưa trả lời'}
+                        ? t('people.answered')
+                        : t('people.notAnswered')}
                   </span>
                 )}
                 {session.status === 'WAITING' && (
@@ -764,7 +787,7 @@ export default function RealHostLive() {
                     disabled={busy || !!error}
                     onClick={() => setKickCandidate(person)}
                   >
-                    Loại
+                    {t('people.kick')}
                   </Button>
                 )}
               </li>
@@ -775,10 +798,10 @@ export default function RealHostLive() {
       {showQr && session.status === 'WAITING' && (
         <div style={{ color: 'var(--ink)' }}>
           <Dialog
-            title="Quét mã để vào phòng"
+            title={t('qr.title')}
             onClose={() => setShowQr(false)}
             actions={
-              <Button onClick={() => setShowQr(false)}>Đóng mã QR</Button>
+              <Button onClick={() => setShowQr(false)}>{t('qr.close')}</Button>
             }
           >
             <div
@@ -804,8 +827,8 @@ export default function RealHostLive() {
               </strong>
               <p>
                 {session.kind === 'CLASS'
-                  ? 'Đăng nhập tài khoản thuộc lớp để tham gia.'
-                  : 'Không cần tài khoản. Nhập tên để tham gia.'}
+                  ? t('qr.classHint')
+                  : t('qr.openHint')}
               </p>
             </div>
           </Dialog>
@@ -816,8 +839,8 @@ export default function RealHostLive() {
           <Dialog
             title={
               confirmation.kind === 'next'
-                ? 'Chuyển câu sớm?'
-                : 'Kết thúc phiên?'
+                ? t('confirm.nextTitle')
+                : t('confirm.endTitle')
             }
             onClose={busy ? undefined : () => setConfirmation(null)}
             actions={
@@ -827,7 +850,7 @@ export default function RealHostLive() {
                   disabled={busy}
                   onClick={() => setConfirmation(null)}
                 >
-                  Hủy
+                  {t('cancel')}
                 </Button>
                 <Button
                   variant={confirmation.kind === 'next' ? 'primary' : 'danger'}
@@ -840,7 +863,7 @@ export default function RealHostLive() {
                         session.status !== 'RUNNING' ||
                         session.currentIndex !== pending.fromIndex
                       ) {
-                        toast('Câu hỏi đã thay đổi. Hãy kiểm tra lại.');
+                        toast(tr(bLiveHost, 'error.questionChanged'));
                         return;
                       }
                       void act(() => liveApi.next(sid, pending.fromIndex));
@@ -848,15 +871,17 @@ export default function RealHostLive() {
                   }}
                 >
                   {confirmation.kind === 'next'
-                    ? 'Chuyển câu'
-                    : 'Kết thúc phiên'}
+                    ? t('action.next')
+                    : t('action.end')}
                 </Button>
               </>
             }
           >
             {confirmation.kind === 'next'
-              ? `Còn ${Math.max(0, people.length - session.answeredCount)} người chưa trả lời. Chuyển câu sẽ khóa ngay câu hiện tại và không hoàn lại thời gian.`
-              : 'Phiên sẽ kết thúc và không thể mở lại. Câu chưa làm được tính là chưa trả lời.'}
+              ? t('confirm.nextBody', {
+                  count: Math.max(0, people.length - session.answeredCount),
+                })
+              : t('confirm.endBody')}
           </Dialog>
         </div>
       )}

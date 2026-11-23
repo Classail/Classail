@@ -4,8 +4,11 @@ import { Link } from '@/lib/router';
 import { LogoMark } from './parts';
 import { WorkspaceLinks } from './WorkspaceLinks';
 import { ThemeSwitch } from '../components/ThemeSwitch';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 import { P } from '../routes';
 import { useMe } from '../lib/session';
+import { useT } from '../lib/i18n';
+import { aShell } from '../lib/i18n/messages/a-shell';
 
 /** Trang chung (đăng nhập, lỗi, vào bằng PIN, email): nền kem chấm bi, một cột ở giữa, màu vàng. */
 export function PublicShell({
@@ -20,6 +23,7 @@ export function PublicShell({
   className?: string;
 }) {
   const me = useMe();
+  const t = useT(aShell);
   return (
     <div
       className={`aq page-bg ${className}`}
@@ -51,16 +55,17 @@ export function PublicShell({
         </Link>
         {nav && (
           <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <LanguageSwitch compact />
             <ThemeSwitch compact />
             {me ? (
               <WorkspaceLinks size="sm" />
             ) : (
               <>
                 <Link className="btn btn-ghost btn-sm" to={P.login()}>
-                  Đăng nhập
+                  {t('public.signIn')}
                 </Link>
                 <Link className="btn btn-secondary btn-sm" to={P.register}>
-                  Đăng ký
+                  {t('public.signUp')}
                 </Link>
               </>
             )}

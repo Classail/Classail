@@ -11,14 +11,10 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  ATTENDANCE_LABELS,
   INCIDENT_ACTIONS,
-  INCIDENT_ACTION_LABELS,
   ROOM_LIMITS,
   SEATING_ORDERS,
-  SEATING_ORDER_LABELS,
   SEATING_SPACINGS,
-  SEATING_SPACING_LABELS,
   seatFillOrder,
   seatLabels,
   type AttendanceStatus,
@@ -63,6 +59,8 @@ import {
   setAttendance,
   updateSeating,
 } from './examRoomApi';
+import { common, useLocaleTag, useT } from '@/lib/i18n';
+import { gExamRoom } from '@/lib/i18n/messages/g-exam-room';
 
 type Tab = 'seats' | 'proctor' | 'people' | 'reconcile';
 
@@ -72,8 +70,8 @@ const ATTENDANCE_COLOR: Record<AttendanceStatus, string> = {
   LATE: 'var(--warning-bg)',
 };
 
-const vnTime = (iso: string) =>
-  new Date(iso).toLocaleString('vi-VN', {
+const shortTime = (iso: string, tag: string) =>
+  new Date(iso).toLocaleString(tag, {
     hour: '2-digit',
     minute: '2-digit',
     day: '2-digit',
@@ -89,16 +87,17 @@ export default function ExamSeating() {
   const q = useApiQuery(['exam-seating', seatingId], () =>
     getSeating(seatingId),
   );
+  const t = useT(gExamRoom);
   return (
     <Gate
       state={q.state}
       retry={q.retry}
       loading={
-        <TeacherShell active="Phòng thi" title="Buổi thi">
+        <TeacherShell active="examRooms" title={t('seating.loadingTitle')}>
           <SkelCards n={3} />
         </TeacherShell>
       }
-      error={{ title: 'Không tải được buổi thi' }}
+      error={{ title: t('seating.loadFailed') }}
     >
       {q.data && <Seating initial={q.data} />}
     </Gate>
@@ -107,6 +106,8 @@ export default function ExamSeating() {
 
 function Seating({ initial }: { initial: ExamSeatingDetail }) {
   const navigate = useNavigate();
+  const t = useT(gExamRoom);
+  const tag = useLocaleTag();
   const [s, setS] = useState(initial);
   const [tab, setTab] = useState<Tab>('seats');
   const [busy, setBusy] = useState(false);
@@ -137,30 +138,28 @@ function Seating({ initial }: { initial: ExamSeatingDetail }) {
 
   return (
     <TeacherShell
-      active="Phòng thi"
+      active="examRooms"
       title={s.title}
-      sub={`${s.className} · phòng ${s.roomName} · ${s.participants.length} dự thi · đã xếp ${s.seatedCount}${s.paperExamTitle ? ` · ${s.paperExamTitle} (${s.versionCodes.length} mã đề)` : ''}`}
+      sub={`${t('seating.sub', { className: s.className, room: s.roomName, count: s.participants.length, seated: s.seatedCount })}${s.paperExamTitle ? ` · ${t('seating.paperSuffix', { title: s.paperExamTitle, count: s.versionCodes.length })}` : ''}`}
       actions={
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button variant="secondary" icon={Timer} to={clockUrl}>
-            Đồng hồ
+            {t('seating.clock')}
           </Button>
           {open ? (
             <Button
               icon={Lock}
               disabled={busy}
               onClick={() =>
-                window.confirm(
-                  'Kết thúc buổi thi? Điểm danh và vi phạm được chốt; mở lại được trong 24 giờ.',
-                ) &&
+                window.confirm(t('seating.finishConfirm')) &&
                 void run(
                   () => finishSeating(s.id),
-                  'Không kết thúc được buổi thi.',
-                  'Đã kết thúc buổi thi',
+                  t('seating.finishFailed'),
+                  t('seating.finishedToast'),
                 )
               }
             >
-              Kết thúc
+              {t('seating.finish')}
             </Button>
           ) : (
             <Button
@@ -170,27 +169,26 @@ function Seating({ initial }: { initial: ExamSeatingDetail }) {
               onClick={() =>
                 void run(
                   () => reopenSeating(s.id),
-                  'Không mở lại được buổi thi.',
-                  'Đã mở lại buổi thi',
+                  t('seating.reopenFailed'),
+                  t('seating.reopened'),
                 )
               }
             >
-              Mở lại
+              {t('seating.reopen')}
             </Button>
           )}
           <Button
             variant="ghost"
             icon={Trash2}
             iconOnly
-            aria-label="Xoá buổi thi"
+            aria-label={t('seating.deleteLabel')}
             onClick={async () => {
-              if (!window.confirm('Xoá buổi thi này? Không khôi phục được.'))
-                return;
+              if (!window.confirm(t('seating.deleteConfirm'))) return;
               try {
                 await deleteSeating(s.id);
                 navigate(P.examRooms);
               } catch (e) {
-                toast(errorMessage(e, 'Không xoá được buổi thi.'));
+                toast(errorMessage(e, t('seating.deleteFailed')));
               }
             }}
           />
@@ -205,9 +203,11 @@ function Seating({ initial }: { initial: ExamSeatingDetail }) {
         }}
       >
         {!open && (
-          <Notice tone="success" title="Buổi thi đã kết thúc">
-            Kết thúc lúc {s.finishedAt ? vnTime(s.finishedAt) : ''}; mở lại được
-            tới {s.reopenUntil ? vnTime(s.reopenUntil) : ''}.
+          <Notice tone="success" title={t('seating.finishedTitle')}>
+            {t('seating.finishedText', {
+              finished: s.finishedAt ? shortTime(s.finishedAt, tag) : '',
+              until: s.reopenUntil ? shortTime(s.reopenUntil, tag) : '',
+            })}
           </Notice>
         )}
         <div
@@ -219,24 +219,29 @@ function Seating({ initial }: { initial: ExamSeatingDetail }) {
           }}
         >
           <Tabs
-            label="Buổi thi"
+            label={t('seating.tabsLabel')}
             value={tab}
             onChange={setTab}
             tabs={[
-              { id: 'seats', label: 'Xếp chỗ' },
-              { id: 'proctor', label: 'Coi thi' },
-              { id: 'people', label: 'Danh sách dự thi' },
+              { id: 'seats', label: t('seating.tabSeats') },
+              { id: 'proctor', label: t('seating.tabProctor') },
+              { id: 'people', label: t('seating.tabPeople') },
               ...(s.paperExamId
-                ? [{ id: 'reconcile' as const, label: 'Đối chiếu phiếu' }]
+                ? [
+                    {
+                      id: 'reconcile' as const,
+                      label: t('seating.tabReconcile'),
+                    },
+                  ]
                 : []),
             ]}
           />
           <span style={{ flex: 1 }} />
           {(
             [
-              ['seat-list', 'Danh sách theo chỗ'],
-              ['sign-sheet', 'Danh sách ký tên'],
-              ['minutes', 'Biên bản'],
+              ['seat-list', 'seating.pdfSeatList'],
+              ['sign-sheet', 'seating.pdfSignSheet'],
+              ['minutes', 'seating.pdfMinutes'],
             ] as const
           ).map(([kind, label]) => (
             <Button
@@ -246,11 +251,11 @@ function Seating({ initial }: { initial: ExamSeatingDetail }) {
               icon={FileDown}
               onClick={() =>
                 void downloadSeatingPdf(s.id, kind, s.roomName).catch((e) =>
-                  toast(errorMessage(e, 'Không tải được PDF.')),
+                  toast(errorMessage(e, t('seating.pdfFailed'))),
                 )
               }
             >
-              {label}
+              {t(label)}
             </Button>
           ))}
         </div>
@@ -286,6 +291,7 @@ function SeatMap({
   highlight?: Set<number>;
   onSeat: (index: number, person: ExamParticipantView | undefined) => void;
 }) {
+  const t = useT(gExamRoom);
   const labels = useMemo(() => seatLabels(s.layout), [s.layout]);
   const bySeat = useMemo(
     () =>
@@ -310,7 +316,7 @@ function SeatMap({
         fontSize: 13,
       }}
     >
-      Bảng
+      {t('board')}
     </div>
   );
   return (
@@ -335,7 +341,12 @@ function SeatMap({
                 onClick={() => usable && onSeat(i, p)}
                 aria-label={
                   usable
-                    ? `Ghế ${labels[i]}${p ? `: ${p.name}` : ', trống'}`
+                    ? p
+                      ? t('seating.seatAria', {
+                          label: labels[i] ?? '',
+                          name: p.name,
+                        })
+                      : t('seating.seatAriaEmpty', { label: labels[i] ?? '' })
                     : undefined
                 }
                 style={{
@@ -399,6 +410,7 @@ function SeatsTab({
   busy: boolean;
   run: Run;
 }) {
+  const t = useT(gExamRoom);
   const [order, setOrder] = useState<SeatingOrder>(s.order ?? 'RANDOM');
   const [spacing, setSpacing] = useState<SeatingSpacing>(s.spacing ?? 'EVERY');
   const [selected, setSelected] = useState<string | null>(null);
@@ -414,7 +426,7 @@ function SeatsTab({
       }
       void run(
         () => moveSeat(s.id, { accountId: selected, seatIndex: index }),
-        'Không đổi được chỗ.',
+        t('seating.moveFailed'),
       );
       setSelected(null);
     } else if (person) setSelected(person.accountId);
@@ -438,21 +450,21 @@ function SeatsTab({
         }}
       >
         <SelectField
-          label="Cách xếp"
+          label={t('seating.orderLabel')}
           value={order}
           onChange={(e) => setOrder(e.target.value as SeatingOrder)}
           options={SEATING_ORDERS.map((o) => ({
             value: o,
-            label: SEATING_ORDER_LABELS[o],
+            label: t(`order.${o}`),
           }))}
         />
         <SelectField
-          label="Giãn cách"
+          label={t('seating.spacingLabel')}
           value={spacing}
           onChange={(e) => setSpacing(e.target.value as SeatingSpacing)}
           options={SEATING_SPACINGS.map((o) => ({
             value: o,
-            label: SEATING_SPACING_LABELS[o],
+            label: t(`spacing.${o}`),
           }))}
         />
         <Button
@@ -460,28 +472,31 @@ function SeatsTab({
           disabled={!open || busy}
           onClick={() =>
             (s.seatedCount === 0 ||
-              window.confirm(
-                'Xếp lại sẽ thay toàn bộ chỗ hiện tại. Tiếp tục?',
-              )) &&
+              window.confirm(t('seating.rearrangeConfirm'))) &&
             void run(
               () => arrangeSeating(s.id, { order, spacing }),
-              'Không xếp được chỗ.',
-              'Đã xếp chỗ',
+              t('seating.arrangeFailed'),
+              t('seating.arranged'),
             )
           }
         >
-          {s.seatedCount ? 'Xếp lại' : 'Xếp chỗ'}
+          {s.seatedCount ? t('seating.rearrange') : t('seating.arrange')}
         </Button>
         <p className="sm muted" style={{ flexBasis: '100%' }}>
-          {capacity} ghế dùng được với cách giãn cách này cho{' '}
-          {s.participants.length} người
+          {t('seating.capacity', {
+            capacity,
+            count: s.participants.length,
+          })}
           {capacity < s.participants.length
-            ? ` · thiếu ${s.participants.length - capacity} ghế`
+            ? ` · ${t('seating.shortBy', { n: s.participants.length - capacity })}`
             : ''}
-          . Bấm một người trên sơ đồ rồi bấm ghế khác để đổi chỗ hay chuyển sang
-          ghế trống.
+          . {t('seating.moveHelp')}
           {s.versionCodes.length >= 2 &&
-            ` Mã đề gán theo ghế; ${s.versionConflicts ? `còn ${s.versionConflicts} cặp ghế kề trùng mã` : 'không cặp ghế kề nào trùng mã'}.`}
+            ` ${
+              s.versionConflicts
+                ? t('seating.versionsConflict', { n: s.versionConflicts })
+                : t('seating.versionsOk')
+            }`}
         </p>
       </Card>
       <Card style={{ padding: 16 }}>
@@ -489,7 +504,9 @@ function SeatsTab({
       </Card>
       {unseated.length > 0 && (
         <Card style={{ padding: 16, display: 'grid', gap: 8 }}>
-          <h3 className="h3">Chưa có ghế ({unseated.length})</h3>
+          <h3 className="h3">
+            {t('seating.unseated', { count: unseated.length })}
+          </h3>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {unseated.map((p) => (
               <Button
@@ -505,9 +522,7 @@ function SeatsTab({
               </Button>
             ))}
           </div>
-          <p className="sm muted">
-            Chọn một người rồi bấm ghế trống trên sơ đồ.
-          </p>
+          <p className="sm muted">{t('seating.unseatedHelp')}</p>
         </Card>
       )}
     </div>
@@ -525,6 +540,9 @@ function ProctorTab({
   busy: boolean;
   run: Run;
 }) {
+  const t = useT(gExamRoom);
+  const tc = useT(common);
+  const tag = useLocaleTag();
   const [selected, setSelected] = useState<string | null>(null);
   const [behavior, setBehavior] = useState('');
   const [action, setAction] = useState<IncidentAction>('REMIND');
@@ -537,7 +555,7 @@ function ProctorTab({
     person &&
     void run(
       () => setAttendance(s.id, { accountId: person.accountId, status }),
-      'Không điểm danh được.',
+      t('seating.attendanceFailed'),
     );
 
   return (
@@ -549,11 +567,19 @@ function ProctorTab({
       }}
     >
       <Card style={{ padding: 16, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-        <Badge bg="var(--success-bg)">Có mặt {count('PRESENT')}</Badge>
-        <Badge bg="#FFF0D6">Đến muộn {count('LATE')}</Badge>
-        <Badge bg="var(--danger-bg)">Vắng {count('ABSENT')}</Badge>
+        <Badge bg="var(--success-bg)">
+          {t('seating.countPresent', { n: count('PRESENT') })}
+        </Badge>
+        <Badge bg="#FFF0D6">
+          {t('seating.countLate', { n: count('LATE') })}
+        </Badge>
+        <Badge bg="var(--danger-bg)">
+          {t('seating.countAbsent', { n: count('ABSENT') })}
+        </Badge>
         <Badge bg="#F3EFFA">
-          Chưa điểm danh {s.participants.filter((p) => !p.attendance).length}
+          {t('seating.countUnmarked', {
+            n: s.participants.filter((p) => !p.attendance).length,
+          })}
         </Badge>
         {open && (
           <Button
@@ -569,10 +595,10 @@ function ProctorTab({
                 })
                   .then(() => undefined)
                   .catch(() => undefined);
-              void run(() => getSeating(s.id), 'Không tải lại được.');
+              void run(() => getSeating(s.id), t('seating.reloadFailed'));
             }}
           >
-            Còn lại có mặt hết
+            {t('seating.markRestPresent')}
           </Button>
         )}
       </Card>
@@ -597,11 +623,20 @@ function ProctorTab({
               <>
                 <h3 className="h3">{person.name}</h3>
                 <p className="sm muted">
-                  {person.studentId ?? 'Chưa có MSSV'} · ghế{' '}
-                  {person.seatLabel ?? '—'}
-                  {person.versionCode ? ` · mã đề ${person.versionCode}` : ''}
+                  {person.studentId ?? t('seating.noStudentId')} ·{' '}
+                  {t('seating.seat', { label: person.seatLabel ?? '—' })}
+                  {person.versionCode
+                    ? ` · ${t('seating.version', { code: person.versionCode })}`
+                    : ''}
                   {person.attendance
-                    ? ` · ${ATTENDANCE_LABELS[person.attendance]}${person.arrivedAt ? ` lúc ${vnTime(person.arrivedAt)}` : ''}`
+                    ? ` · ${
+                        person.arrivedAt
+                          ? t('seating.arrivedAt', {
+                              status: t(`attendance.${person.attendance}`),
+                              time: shortTime(person.arrivedAt, tag),
+                            })
+                          : t(`attendance.${person.attendance}`)
+                      }`
                     : ''}
                 </p>
                 {open && (
@@ -611,61 +646,58 @@ function ProctorTab({
                       variant="success"
                       onClick={() => mark('PRESENT')}
                     >
-                      Có mặt
+                      {t('attendance.PRESENT')}
                     </Button>
                     <Button
                       size="sm"
                       variant="secondary"
                       onClick={() => mark('LATE')}
                     >
-                      Đến muộn
+                      {t('attendance.LATE')}
                     </Button>
                     <Button
                       size="sm"
                       variant="danger"
                       onClick={() => mark('ABSENT')}
                     >
-                      Vắng
+                      {t('attendance.ABSENT')}
                     </Button>
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => mark(null)}
                     >
-                      Bỏ
+                      {t('seating.clearMark')}
                     </Button>
                   </div>
                 )}
               </>
             ) : (
-              <p className="sm muted">
-                Bấm một ghế trên sơ đồ để điểm danh hay ghi vi phạm cho người
-                ngồi đó.
-              </p>
+              <p className="sm muted">{t('seating.pickSeatHelp')}</p>
             )}
           </Card>
           {open && (
             <Card style={{ padding: 16, display: 'grid', gap: 8 }}>
-              <h3 className="h3">Ghi vi phạm</h3>
+              <h3 className="h3">{t('seating.recordIncident')}</h3>
               <p className="sm muted">
                 {person
-                  ? `Cho ${person.name}`
-                  : 'Chung cho phòng (chưa chọn người)'}
+                  ? t('seating.forPerson', { name: person.name })
+                  : t('seating.forRoom')}
               </p>
               <TextField
-                label="Hành vi"
-                placeholder="Sử dụng tài liệu"
+                label={t('seating.behavior')}
+                placeholder={t('seating.behaviorPlaceholder')}
                 value={behavior}
                 maxLength={ROOM_LIMITS.incidentMaxLength}
                 onChange={(e) => setBehavior(e.target.value)}
               />
               <SelectField
-                label="Xử lý"
+                label={t('seating.handling')}
                 value={action}
                 onChange={(e) => setAction(e.target.value as IncidentAction)}
                 options={INCIDENT_ACTIONS.map((a) => ({
                   value: a,
-                  label: INCIDENT_ACTION_LABELS[a],
+                  label: t(`action.${a}`),
                 }))}
               />
               <Button
@@ -678,28 +710,31 @@ function ProctorTab({
                         behavior: behavior.trim(),
                         action,
                       }),
-                    'Không ghi được vi phạm.',
-                    'Đã ghi vi phạm',
+                    t('seating.incidentFailed'),
+                    t('seating.incidentRecorded'),
                   );
                   setBehavior('');
                 }}
               >
-                Ghi vi phạm
+                {t('seating.recordIncident')}
               </Button>
             </Card>
           )}
         </div>
       </div>
       <Card style={{ padding: 16, display: 'grid', gap: 8 }}>
-        <h3 className="h3">Vi phạm ({s.incidents.length})</h3>
+        <h3 className="h3">
+          {t('seating.incidents', { count: s.incidents.length })}
+        </h3>
         {s.incidents.length === 0 ? (
-          <p className="sm muted">Chưa có.</p>
+          <p className="sm muted">{t('seating.noneYet')}</p>
         ) : (
           <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4 }}>
             {s.incidents.map((i) => (
               <li key={i.id} className="sm">
-                {vnTime(i.at)} · {i.studentName ?? 'Chung'} · {i.behavior} ·{' '}
-                {INCIDENT_ACTION_LABELS[i.action]}
+                {shortTime(i.at, tag)} ·{' '}
+                {i.studentName ?? t('seating.wholeRoom')} · {i.behavior} ·{' '}
+                {t(`action.${i.action}`)}
                 {open && (
                   <Button
                     size="sm"
@@ -707,11 +742,11 @@ function ProctorTab({
                     onClick={() =>
                       void run(
                         () => deleteIncident(s.id, i.id),
-                        'Không xoá được vi phạm.',
+                        t('seating.deleteIncidentFailed'),
                       )
                     }
                   >
-                    Xoá
+                    {tc('action.delete')}
                   </Button>
                 )}
               </li>
@@ -719,7 +754,7 @@ function ProctorTab({
           </ul>
         )}
         <TextArea
-          label="Ghi chú chung của phòng thi (vào biên bản)"
+          label={t('seating.noteLabel')}
           rows={3}
           value={note}
           disabled={!open}
@@ -733,12 +768,12 @@ function ProctorTab({
               onClick={() =>
                 void run(
                   () => updateSeating(s.id, { note }),
-                  'Không lưu được ghi chú.',
-                  'Đã lưu ghi chú',
+                  t('seating.noteFailed'),
+                  t('seating.noteSaved'),
                 )
               }
             >
-              Lưu ghi chú
+              {t('seating.saveNote')}
             </Button>
           </div>
         )}
@@ -758,12 +793,13 @@ function PeopleTab({
   busy: boolean;
   run: Run;
 }) {
+  const t = useT(gExamRoom);
   const ids = s.participants.map((p) => p.accountId);
   const save = (next: string[]) =>
     void run(
       () => updateSeating(s.id, { participantIds: next }),
-      'Không đổi được danh sách dự thi.',
-      'Đã cập nhật danh sách dự thi',
+      t('seating.peopleFailed'),
+      t('seating.peopleSaved'),
     );
   return (
     <div
@@ -776,7 +812,9 @@ function PeopleTab({
       <Card
         style={{ padding: 16, display: 'grid', gap: 8, alignContent: 'start' }}
       >
-        <h3 className="h3">Dự thi ({s.participants.length})</h3>
+        <h3 className="h3">
+          {t('seating.participants', { count: s.participants.length })}
+        </h3>
         {s.participants.map((p) => (
           <div
             key={p.accountId}
@@ -784,8 +822,8 @@ function PeopleTab({
             style={{ display: 'flex', gap: 8, alignItems: 'center' }}
           >
             <span style={{ flex: 1 }}>
-              {p.name} · {p.studentId ?? 'chưa có MSSV'} · ghế{' '}
-              {p.seatLabel ?? '—'}
+              {p.name} · {p.studentId ?? t('seating.noStudentIdLower')} ·{' '}
+              {t('seating.seat', { label: p.seatLabel ?? '—' })}
               {p.versionCode ? ` · ${p.versionCode}` : ''}
             </span>
             {open && (
@@ -795,7 +833,7 @@ function PeopleTab({
                 disabled={busy}
                 onClick={() => save(ids.filter((x) => x !== p.accountId))}
               >
-                Bỏ
+                {t('seating.remove')}
               </Button>
             )}
           </div>
@@ -805,10 +843,12 @@ function PeopleTab({
         style={{ padding: 16, display: 'grid', gap: 8, alignContent: 'start' }}
       >
         <h3 className="h3">
-          Trong lớp, không dự thi ở buổi này ({s.notParticipating.length})
+          {t('seating.notParticipating', {
+            count: s.notParticipating.length,
+          })}
         </h3>
         {s.notParticipating.length === 0 ? (
-          <p className="sm muted">Cả lớp đều trong danh sách dự thi.</p>
+          <p className="sm muted">{t('seating.allIn')}</p>
         ) : (
           s.notParticipating.map((p) => (
             <div
@@ -817,7 +857,7 @@ function PeopleTab({
               style={{ display: 'flex', gap: 8, alignItems: 'center' }}
             >
               <span style={{ flex: 1 }}>
-                {p.name} · {p.studentId ?? 'chưa có MSSV'}
+                {p.name} · {p.studentId ?? t('seating.noStudentIdLower')}
               </span>
               {open && (
                 <Button
@@ -826,16 +866,13 @@ function PeopleTab({
                   disabled={busy}
                   onClick={() => save([...ids, p.accountId])}
                 >
-                  Thêm
+                  {t('seating.add')}
                 </Button>
               )}
             </div>
           ))
         )}
-        <p className="sm muted">
-          Thi nhiều phòng: tạo mỗi phòng một buổi cùng bài giấy; máy chủ chặn
-          xếp một sinh viên ở hai buổi.
-        </p>
+        <p className="sm muted">{t('seating.multiRoomNote')}</p>
       </Card>
     </div>
   );
@@ -845,13 +882,14 @@ function ReconcileTab({ seatingId }: { seatingId: string }) {
   const q = useApiQuery(['seating-reconcile', seatingId], () =>
     reconcileSeating(seatingId),
   );
+  const t = useT(gExamRoom);
   const section = (title: string, rows: string[]) => (
     <Card style={{ padding: 16, display: 'grid', gap: 6 }}>
       <h3 className="h3">
         {title} ({rows.length})
       </h3>
       {rows.length === 0 ? (
-        <p className="sm muted">Không có.</p>
+        <p className="sm muted">{t('seating.none')}</p>
       ) : (
         <ul className="sm" style={{ margin: 0, paddingLeft: 18 }}>
           {rows.map((r, i) => (
@@ -862,41 +900,50 @@ function ReconcileTab({ seatingId }: { seatingId: string }) {
     </Card>
   );
   const fmt = (p: { name: string; studentId: string | null }) =>
-    `${p.name} · ${p.studentId ?? 'chưa có MSSV'}`;
+    `${p.name} · ${p.studentId ?? t('seating.noStudentIdLower')}`;
   return (
     <Gate
       state={q.state}
       retry={q.retry}
       loading={<SkelCards n={2} />}
-      error={{ title: 'Không đối chiếu được' }}
+      error={{ title: t('seating.reconcileFailed') }}
     >
       {q.data ? (
         <div style={{ display: 'grid', gap: 12 }}>
-          <p className="sm muted">
-            So điểm danh với phiếu đã xác nhận của bài kiểm tra giấy (RB-92).
-            Chỉ báo để bạn xử lý, không tự sửa phiếu hay điểm.
-          </p>
+          <p className="sm muted">{t('seating.reconcileIntro')}</p>
           {section(
-            'Có mặt nhưng chưa có phiếu',
+            t('seating.presentNoSheet'),
             q.data.presentWithoutSheet.map(fmt),
           )}
-          {section('Vắng nhưng có phiếu', q.data.absentWithSheet.map(fmt))}
           {section(
-            'Sai mã đề so với ghế',
+            t('seating.absentWithSheet'),
+            q.data.absentWithSheet.map(fmt),
+          )}
+          {section(
+            t('seating.wrongVersion'),
             q.data.wrongVersion.map(
               (w: SeatingReconcileReport['wrongVersion'][number]) =>
-                `${w.name}: được gán ${w.expected}, phiếu ghi ${w.actual ?? 'không đọc được'}`,
+                t('seating.wrongVersionRow', {
+                  name: w.name,
+                  expected: w.expected,
+                  actual: w.actual ?? t('seating.unreadable'),
+                }),
             ),
           )}
           {section(
-            'Phiếu không thuộc buổi thi nào của bài',
-            q.data.sheetsOutsideSeatings.map(
-              (x) => `MSSV ${x.studentId ?? 'không đọc được'}`,
+            t('seating.outside'),
+            q.data.sheetsOutsideSeatings.map((x) =>
+              t('seating.studentIdRow', {
+                id: x.studentId ?? t('seating.unreadable'),
+              }),
             ),
           )}
         </div>
       ) : (
-        <EmptyState title="Không có dữ liệu" text="Thử tải lại trang." />
+        <EmptyState
+          title={t('seating.noData')}
+          text={t('seating.reloadPage')}
+        />
       )}
     </Gate>
   );

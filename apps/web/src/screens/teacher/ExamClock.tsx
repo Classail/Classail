@@ -13,6 +13,9 @@ import {
 import { useSearchParams } from '@/lib/router';
 import { TeacherShell } from '../../shells';
 import { Button, Card, Notice, TextField } from '../../ui';
+import { useLocaleTag, useT } from '@/lib/i18n';
+import { gExamClock } from '@/lib/i18n/messages/g-exam-clock';
+import { useContractMessage } from '@/lib/i18n/messages/g-contract';
 
 const STORE_KEY = 'aq-exam-clock';
 
@@ -22,13 +25,13 @@ const toLocalInput = (ms: number) => {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-const hhmm = (ms: number) =>
-  new Date(ms).toLocaleTimeString('vi-VN', {
+const hhmm = (ms: number, tag: string) =>
+  new Date(ms).toLocaleTimeString(tag, {
     hour: '2-digit',
     minute: '2-digit',
   });
-const hhmmss = (ms: number) =>
-  new Date(ms).toLocaleTimeString('vi-VN', {
+const hhmmss = (ms: number, tag: string) =>
+  new Date(ms).toLocaleTimeString(tag, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -131,6 +134,8 @@ function Setup({
   cfg: ExamClockConfig;
   onStart: (cfg: ExamClockConfig) => void;
 }) {
+  const t = useT(gExamClock);
+  const cm = useContractMessage();
   const [title, setTitle] = useState(cfg.title);
   const [room, setRoom] = useState(cfg.room);
   const [start, setStart] = useState(toLocalInput(cfg.startAt));
@@ -149,31 +154,27 @@ function Setup({
   };
   const errors = validateExamClock(draft);
   const startAt = Date.parse(start);
-  const startError = Number.isNaN(startAt) ? 'Chọn giờ bắt đầu.' : undefined;
+  const startError = Number.isNaN(startAt) ? t('startRequired') : undefined;
   const ok = !startError && Object.keys(errors).length === 0;
 
   return (
-    <TeacherShell
-      active="Phòng thi"
-      title="Đồng hồ phòng thi"
-      sub="Chiếu lên màn hình phòng thi. Chạy theo giờ máy này, không gọi máy chủ; ngắt mạng vẫn chạy."
-    >
+    <TeacherShell active="examRooms" title={t('title')} sub={t('sub')}>
       <Card style={{ padding: 20, display: 'grid', gap: 16, maxWidth: 640 }}>
         <TextField
-          label="Tên bài thi"
-          placeholder="Giữa kỳ CSC10004"
+          label={t('examName')}
+          placeholder={t('examNamePlaceholder')}
           value={title}
           maxLength={EXAM_CLOCK_LIMITS.titleMaxLength}
           onChange={(e) => setTitle(e.target.value)}
-          error={tried ? errors.title : undefined}
+          error={tried ? cm(errors.title) : undefined}
         />
         <TextField
-          label="Phòng"
+          label={t('room')}
           placeholder="I.42"
           value={room}
           maxLength={EXAM_CLOCK_LIMITS.roomMaxLength}
           onChange={(e) => setRoom(e.target.value)}
-          error={tried ? errors.room : undefined}
+          error={tried ? cm(errors.room) : undefined}
         />
         <div
           style={{
@@ -183,28 +184,28 @@ function Setup({
           }}
         >
           <TextField
-            label="Giờ bắt đầu"
+            label={t('startTime')}
             type="datetime-local"
             value={start}
             onChange={(e) => setStart(e.target.value)}
             error={tried ? startError : undefined}
           />
           <TextField
-            label="Thời lượng (phút)"
+            label={t('duration')}
             type="number"
             min={EXAM_CLOCK_LIMITS.duration.min}
             max={EXAM_CLOCK_LIMITS.duration.max}
             value={duration}
             onChange={(e) => setDuration(e.target.value)}
-            error={tried ? errors.durationMin : undefined}
+            error={tried ? cm(errors.durationMin) : undefined}
           />
         </div>
         <TextField
-          label="Nhắc khi còn (phút, cách nhau bằng dấu phẩy)"
+          label={t('alerts')}
           value={alerts}
           onChange={(e) => setAlerts(e.target.value)}
-          error={tried ? errors.alerts : undefined}
-          hint="Mặc định 15 và 5 phút. Khi chiếu: phím + cộng 5 phút, F toàn màn hình, Esc thoát."
+          error={tried ? cm(errors.alerts) : undefined}
+          hint={t('alertsHint')}
         />
         <div>
           <Button
@@ -222,11 +223,11 @@ function Setup({
               });
             }}
           >
-            Bắt đầu chiếu
+            {t('start')}
           </Button>
         </div>
-        <Notice tone="info" title="Chỉ để nhắc giờ trong phòng">
-          Đồng hồ không dùng làm căn cứ hạn nộp của bài nào.
+        <Notice tone="info" title={t('noticeTitle')}>
+          {t('noticeText')}
         </Notice>
       </Card>
     </TeacherShell>
@@ -242,10 +243,12 @@ function Projector({
   onExtra: (min: number) => void;
   onClose: () => void;
 }) {
+  const t = useT(gExamClock);
+  const tag = useLocaleTag();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
   }, []);
 
   const fullscreen = useCallback(() => {
@@ -265,13 +268,13 @@ function Projector({
 
   const s = examClock(now, cfg);
   const big =
-    s.phase === 'ENDED' ? 'Hết giờ' : formatClockDuration(s.remainingMs);
+    s.phase === 'ENDED' ? t('timeUp') : formatClockDuration(s.remainingMs);
   const caption =
     s.phase === 'BEFORE'
-      ? `Bắt đầu lúc ${hhmm(cfg.startAt)}`
+      ? t('startsAt', { time: hhmm(cfg.startAt, tag) })
       : s.phase === 'RUNNING'
-        ? 'Thời gian còn lại'
-        : 'Dừng bút, nộp bài';
+        ? t('remaining')
+        : t('penDown');
   const warn = s.phase === 'RUNNING' && s.remainingMs <= 5 * 60_000;
 
   return (
@@ -301,7 +304,7 @@ function Projector({
           <div
             style={{ fontSize: 'clamp(28px, 3.5vw, 56px)', fontWeight: 600 }}
           >
-            {cfg.title || 'Phòng thi'}
+            {cfg.title || t('examRoom')}
           </div>
           {cfg.room && (
             <div
@@ -310,7 +313,7 @@ function Projector({
                 color: '#B9B4D6',
               }}
             >
-              Phòng {cfg.room}
+              {t('roomName', { room: cfg.room })}
             </div>
           )}
         </div>
@@ -321,20 +324,20 @@ function Projector({
             onClick={() => onExtra(5)}
             disabled={s.phase === 'ENDED'}
           >
-            5 phút
+            {t('plusFive')}
           </Button>
           <Button
             variant="dark"
             icon={Maximize}
             iconOnly
-            aria-label="Toàn màn hình"
+            aria-label={t('fullscreen')}
             onClick={fullscreen}
           />
           <Button
             variant="dark"
             icon={X}
             iconOnly
-            aria-label="Thoát chế độ chiếu"
+            aria-label={t('exit')}
             onClick={onClose}
           />
         </div>
@@ -376,7 +379,7 @@ function Projector({
               fontWeight: 600,
             }}
           >
-            Còn {s.alert} phút
+            {t('minutesLeft', { n: s.alert })}
           </div>
         )}
       </main>
@@ -389,13 +392,17 @@ function Projector({
           fontSize: 'clamp(18px, 1.8vw, 30px)',
         }}
       >
-        <Info label="Giờ hiện tại" value={hhmmss(now)} />
-        <Info label="Bắt đầu" value={hhmm(cfg.startAt)} />
+        <Info label={t('now')} value={hhmmss(now, tag)} />
+        <Info label={t('started')} value={hhmm(cfg.startAt, tag)} />
         <Info
-          label="Thời lượng"
-          value={`${cfg.durationMin} phút${cfg.extraMin ? ` + ${cfg.extraMin}` : ''}`}
+          label={t('length')}
+          value={
+            cfg.extraMin
+              ? t('lengthExtra', { n: cfg.durationMin, extra: cfg.extraMin })
+              : t('lengthValue', { n: cfg.durationMin })
+          }
         />
-        <Info label="Thu bài lúc" value={hhmm(s.endAt)} />
+        <Info label={t('collectAt')} value={hhmm(s.endAt, tag)} />
       </footer>
       <div
         aria-hidden

@@ -11,6 +11,8 @@ import {
 } from '@/lib/session';
 import { P } from '@/routes';
 import { ErrorState, SkelCards } from '@/ui';
+import { useT } from '@/lib/i18n';
+import { aShell } from '@/lib/i18n/messages/a-shell';
 
 function SessionLoading() {
   return (
@@ -30,12 +32,13 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
   const error = useSession((s) => s.error);
   const load = useSession((s) => s.load);
   const loc = useLocation();
+  const t = useT(aShell);
   if (status === 'loading') return <SessionLoading />;
   if (status === 'error')
     return (
       <div className="aq page-bg" style={{ minHeight: '100vh', padding: 28 }}>
         <ErrorState
-          title="Không tải được tài khoản"
+          title={t('session.loadFailedTitle')}
           text={error}
           onRetry={() => void load()}
         />

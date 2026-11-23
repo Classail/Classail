@@ -6,6 +6,8 @@ import { Button, Ic } from '../../ui';
 import { useMe } from '../../lib/session';
 import { P } from '../../routes';
 import { Frame, StatusIcon } from './Frame';
+import { useT } from '../../lib/i18n';
+import { aShell } from '../../lib/i18n/messages/a-shell';
 
 /** "Về trang chính" luôn là trang vào (người chơi thường), không phải trang quản lý của vai trò. */
 function useHome() {
@@ -21,19 +23,20 @@ export function ForbiddenPage() {
   const role = type === 'role';
   const org = type === 'org';
   const generic = type === 'generic' || role || org;
+  const t = useT(aShell);
   return (
     <Frame
-      title="Không có quyền"
+      title={t('forbidden.title')}
       center
       footer={
         <>
           {me && !generic && (
             <Button to={P.joinClass()} full>
-              Vào lớp bằng mã
+              {t('forbidden.joinClass')}
             </Button>
           )}
           <Button to={home} variant={me && !generic ? 'ghost' : 'primary'} full>
-            Về trang chính
+            {t('forbidden.home')}
           </Button>
         </>
       }
@@ -52,21 +55,21 @@ export function ForbiddenPage() {
         </StatusIcon>
         <h1 className="h3">
           {org
-            ? 'Trang này chỉ có trong tổ chức'
+            ? t('forbidden.orgTitle')
             : role
-              ? 'Trang này thuộc giao diện khác'
+              ? t('forbidden.roleTitle')
               : generic
-                ? 'Bạn chưa có quyền xem trang này'
-                : 'Bài này được giao cho lớp khác'}
+                ? t('forbidden.genericTitle')
+                : t('forbidden.classTitle')}
         </h1>
         <p className="muted">
           {org
-            ? 'Lớp học, bài được giao và giao diện Người học chỉ dành cho thành viên của một tổ chức (trường). Nhờ quản trị viên của trường mời bạn vào tổ chức với vai trò Giảng viên hoặc Người học. Bạn vẫn soạn quiz và mở live bằng PIN được.'
+            ? t('forbidden.orgText')
             : role
-              ? 'Quản trị tổ chức dùng tài khoản riêng, tách khỏi Giáo viên và Người học. Đăng nhập bằng tài khoản có vai trò phù hợp để mở trang này.'
+              ? t('forbidden.roleText')
               : generic
-                ? 'Nội dung này thuộc về người khác. Về trang chính hoặc nhờ chủ sở hữu chia sẻ đúng cách.'
-                : 'Bạn chưa trong danh sách lớp CSC10004 · Nhóm 2. Hỏi giáo viên để được thêm vào lớp, hoặc vào lớp bằng mã.'}
+                ? t('forbidden.genericText')
+                : t('forbidden.classText')}
         </p>
       </div>
     </Frame>
@@ -76,6 +79,7 @@ export function ForbiddenPage() {
 /** C-06 404: liên kết sai hoặc nội dung đã bị xoá. */
 export function NotFoundPage() {
   const home = useHome();
+  const t = useT(aShell);
   return (
     <Frame
       title="Aquora"
@@ -83,10 +87,10 @@ export function NotFoundPage() {
       footer={
         <>
           <Button to={home} full>
-            Về trang chính
+            {t('notFound.home')}
           </Button>
           <Button to={P.enter} variant="ghost" full>
-            Nhập mã PIN khác
+            {t('notFound.otherPin')}
           </Button>
         </>
       }
@@ -101,11 +105,8 @@ export function NotFoundPage() {
         }}
       >
         <span className="display muted num">404</span>
-        <h1 className="h3">Không tìm thấy trang</h1>
-        <p className="muted">
-          Liên kết sai hoặc nội dung đã bị xoá. Về trang chính hoặc nhập mã PIN
-          khác.
-        </p>
+        <h1 className="h3">{t('notFound.title')}</h1>
+        <p className="muted">{t('notFound.text')}</p>
       </div>
     </Frame>
   );

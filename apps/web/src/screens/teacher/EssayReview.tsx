@@ -22,7 +22,6 @@ import { P } from '../../routes';
 import { errorMessage, fieldErrors } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import {
-  PAGE_ISSUE,
   SCRIPT_STATUS,
   approveConfidentScripts,
   formatPoints,
@@ -33,6 +32,8 @@ import {
   resolveEssayPage,
 } from './essayApi';
 import { ESSAY_STATUS } from './EssayExams';
+import { common, tr, useT } from '@/lib/i18n';
+import { fEssay } from '@/lib/i18n/messages/f-essay';
 
 type Tab = 'scripts' | 'pages';
 
@@ -42,6 +43,8 @@ type Tab = 'scripts' | 'pages';
  */
 export default function EssayReview() {
   const { examId = '' } = useParams<{ examId: string }>();
+  const t = useT(fEssay);
+  const tc = useT(common);
   const exam = useApiQuery(['essay-exam', examId], () => getEssayExam(examId));
   const scripts = useApiQuery(['essay-scripts', examId], () =>
     listEssayScripts(examId),
@@ -54,16 +57,24 @@ export default function EssayReview() {
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [resolving, setResolving] = useState<EssayPageView | null>(null);
 
+  const heads = [
+    t('review.headStudentId'),
+    t('review.headName'),
+    t('review.headPages'),
+    t('review.headStatus'),
+    t('review.headScore'),
+  ];
+
   if (exam.state === 'loading')
     return (
-      <TeacherShell active="Lớp" title="Bài làm">
-        <SkelTable heads={['MSSV', 'Họ tên', 'Trang', 'Trạng thái', 'Điểm']} />
+      <TeacherShell active="classes" title={t('review.shellTitle')}>
+        <SkelTable heads={heads} />
       </TeacherShell>
     );
   if (exam.state === 'error' || !exam.data)
     return (
-      <TeacherShell active="Lớp" title="Bài làm">
-        <ErrorState title="Không tải được bài tự luận" onRetry={exam.retry} />
+      <TeacherShell active="classes" title={t('review.shellTitle')}>
+        <ErrorState title={t('loadFailed')} onRetry={exam.retry} />
       </TeacherShell>
     );
 
@@ -85,12 +96,15 @@ export default function EssayReview() {
       const r = await approveConfidentScripts(e.id);
       toast(
         r.approvedCount
-          ? `Đã duyệt ${r.approvedCount} bài; ${r.skippedCount} bài cần duyệt từng bài.`
-          : 'Không có bài nào đủ chắc chắn để duyệt hàng loạt.',
+          ? tr(fEssay, 'review.approvedSome', {
+              approved: r.approvedCount,
+              skipped: r.skippedCount,
+            })
+          : tr(fEssay, 'review.approvedNone'),
       );
       refresh();
     } catch (err) {
-      toast(errorMessage(err, 'Không duyệt hàng loạt được.'));
+      toast(errorMessage(err, tr(fEssay, 'review.approveFailed')));
     } finally {
       setBusy(false);
     }
@@ -101,9 +115,9 @@ export default function EssayReview() {
     try {
       exam.setData(await publishEssayExam(e.id));
       setConfirmPublish(false);
-      toast('Đã công bố điểm. Sinh viên xem được điểm và nhận xét.');
+      toast(tr(fEssay, 'review.published'));
     } catch (err) {
-      toast(errorMessage(err, 'Chưa công bố được.'));
+      toast(errorMessage(err, tr(fEssay, 'review.publishFailed')));
     } finally {
       setBusy(false);
     }
@@ -111,13 +125,18 @@ export default function EssayReview() {
 
   return (
     <TeacherShell
-      active="Lớp"
+      active="classes"
       title={e.title}
-      sub={`${e.className} · ${list.length} bài làm · ${approved} đã duyệt · thang ${formatPoints(totalPoints)} điểm`}
+      sub={t('review.sub', {
+        className: e.className,
+        count: list.length,
+        approved,
+        points: formatPoints(totalPoints),
+      })}
       actions={
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button variant="ghost" to={P.essayExam(e.id)}>
-            Đề và rubric
+            {t('review.examAndRubric')}
           </Button>
           {!published && (
             <>
@@ -127,14 +146,14 @@ export default function EssayReview() {
                 onClick={() => void approveConfident()}
                 disabled={busy}
               >
-                Duyệt bài chắc chắn
+                {t('review.approveConfident')}
               </Button>
               <Button
                 icon={Megaphone}
                 onClick={() => setConfirmPublish(true)}
                 disabled={busy || list.length === 0}
               >
-                Công bố điểm
+                {t('review.publish')}
               </Button>
             </>
           )}
@@ -144,52 +163,52 @@ export default function EssayReview() {
       <div style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <Badge bg={ESSAY_STATUS[e.status].bg}>
-            {ESSAY_STATUS[e.status].label}
+            {t(`status.${e.status}`)}
           </Badge>
           {!e.aiEnabled && (
-            <span className="sm muted">AI đang tắt: chấm tay toàn bộ</span>
+            <span className="sm muted">{t('review.aiOff')}</span>
           )}
         </div>
         {published ? (
-          <Notice tone="success" title="Đã công bố">
-            Điểm đã vào bảng điểm lớp theo thang 10 và không sửa được nữa. Ảnh
-            bài làm tự xoá sau 30 ngày kể từ khi công bố; điểm và nhận xét giữ
-            nguyên.
+          <Notice tone="success" title={t('review.publishedTitle')}>
+            {t('review.publishedText')}
           </Notice>
         ) : (
-          <Notice tone="info" title="AI chỉ gợi ý">
-            Mở từng bài để xem chữ AI chép cạnh ảnh câu trả lời, sửa điểm rồi
-            duyệt. Duyệt hàng loạt chỉ áp dụng cho bài mà mọi câu đều trên
-            ngưỡng tin cậy; câu "Cần chấm tay" phải chấm trong từng bài.
+          <Notice tone="info" title={t('review.aiOnlyTitle')}>
+            {t('review.aiOnlyText')}
           </Notice>
         )}
 
         <Tabs<Tab>
-          label="Bài làm và trang chờ"
+          label={t('review.tabsLabel')}
           value={tab}
           onChange={setTab}
           tabs={[
-            { id: 'scripts', label: `Bài làm (${list.length})` },
-            { id: 'pages', label: `Trang chờ xử lý (${waiting.length})` },
+            {
+              id: 'scripts',
+              label: t('review.tabScripts', { count: list.length }),
+            },
+            {
+              id: 'pages',
+              label: t('review.tabPages', { count: waiting.length }),
+            },
           ]}
         />
 
         {tab === 'scripts' &&
           (scripts.state === 'loading' ? (
-            <SkelTable
-              heads={['MSSV', 'Họ tên', 'Trang', 'Trạng thái', 'Điểm']}
-            />
+            <SkelTable heads={heads} />
           ) : scripts.state === 'error' ? (
             <ErrorState
-              title="Không tải được bài làm"
+              title={t('scriptsLoadFailed')}
               onRetry={scripts.retry}
             />
           ) : list.length === 0 ? (
             <Card>
               <EmptyState
                 icon={ScanLine}
-                title="Chưa có bài làm"
-                text="Dùng app Aquora dành cho giảng viên để chụp từng trang phiếu tự luận; các trang được gom theo MSSV."
+                title={t('review.emptyTitle')}
+                text={t('review.emptyText')}
               />
             </Card>
           ) : (
@@ -197,11 +216,11 @@ export default function EssayReview() {
               <table className="table">
                 <thead>
                   <tr>
-                    <th>MSSV</th>
-                    <th>Họ tên</th>
-                    <th>Trang</th>
-                    <th>Trạng thái</th>
-                    <th>Điểm (thang 10)</th>
+                    <th>{t('review.headStudentId')}</th>
+                    <th>{t('review.headName')}</th>
+                    <th>{t('review.headPages')}</th>
+                    <th>{t('review.headStatus')}</th>
+                    <th>{t('review.headGrade10')}</th>
                     <th />
                   </tr>
                 </thead>
@@ -209,13 +228,13 @@ export default function EssayReview() {
                   {list.map((s) => (
                     <tr key={s.id}>
                       <td className="mono">{s.studentId ?? '—'}</td>
-                      <td>{s.studentName ?? 'Ngoài danh sách lớp'}</td>
+                      <td>{s.studentName ?? t('outsideRoster')}</td>
                       <td>
                         {s.pagesReceived}/{e.pageCount}
                       </td>
                       <td>
                         <Badge bg={SCRIPT_STATUS[s.status].bg}>
-                          {SCRIPT_STATUS[s.status].label}
+                          {t(`scriptStatus.${s.status}`)}
                         </Badge>
                       </td>
                       <td>
@@ -228,8 +247,8 @@ export default function EssayReview() {
                           to={P.essayScript(s.id)}
                         >
                           {s.status === 'APPROVED' || published
-                            ? 'Xem'
-                            : 'Chấm'}
+                            ? t('review.view')
+                            : t('review.grade')}
                         </Button>
                       </td>
                     </tr>
@@ -241,15 +260,13 @@ export default function EssayReview() {
 
         {tab === 'pages' &&
           (pages.state === 'loading' ? (
-            <SkelTable
-              heads={['MSSV', 'Họ tên', 'Trang', 'Trạng thái', 'Điểm']}
-            />
+            <SkelTable heads={heads} />
           ) : waiting.length === 0 ? (
             <Card>
               <EmptyState
                 icon={CheckCheck}
-                title="Không có trang chờ"
-                text="Mọi trang đã đọc được mã QR hoặc MSSV và đã gom vào bài làm."
+                title={t('review.noPagesTitle')}
+                text={t('review.noPagesText')}
               />
             </Card>
           ) : (
@@ -268,7 +285,7 @@ export default function EssayReview() {
                   {p.imageUrl ? (
                     <img
                       src={p.imageUrl}
-                      alt="Ảnh trang chờ xử lý"
+                      alt={t('review.pageImageAlt')}
                       style={{
                         width: '100%',
                         aspectRatio: '210 / 297',
@@ -278,15 +295,15 @@ export default function EssayReview() {
                       }}
                     />
                   ) : (
-                    <span className="sm muted">Ảnh đã xoá</span>
+                    <span className="sm muted">{t('review.imageDeleted')}</span>
                   )}
                   <span className="sm">
-                    {p.issues.map((i) => PAGE_ISSUE[i]).join(' · ') ||
-                      'Chưa gom được'}
+                    {p.issues.map((i) => t(`pageIssue.${i}`)).join(' · ') ||
+                      t('review.notGrouped')}
                   </span>
                   {!published && (
                     <Button size="sm" onClick={() => setResolving(p)}>
-                      Xử lý trang
+                      {t('review.resolve')}
                     </Button>
                   )}
                 </Card>
@@ -297,24 +314,20 @@ export default function EssayReview() {
 
       {confirmPublish && (
         <Dialog
-          title="Công bố điểm?"
+          title={t('review.publishTitle')}
           onClose={() => setConfirmPublish(false)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setConfirmPublish(false)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button onClick={() => void publish()} disabled={busy}>
-                Công bố
+                {t('review.publishConfirm')}
               </Button>
             </>
           }
         >
-          <p>
-            Điểm thang 10 của {approved} bài đã duyệt vào bảng điểm lớp, sinh
-            viên xem được điểm và nhận xét. Sau khi công bố không sửa điểm được
-            nữa. Phải duyệt hết bài làm và xử lý hết trang chờ trước.
-          </p>
+          <p>{t('review.publishText', { approved })}</p>
         </Dialog>
       )}
 
@@ -349,6 +362,7 @@ function ResolvePageDialog({
   const [pageNo, setPageNo] = useState(String(page.page ?? 1));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const t = useT(fEssay);
 
   const submit = async (reject: boolean) => {
     setBusy(true);
@@ -360,11 +374,13 @@ function ResolvePageDialog({
           ? { reject: true }
           : { studentId: studentId.trim(), page: Number(pageNo) },
       );
-      toast(reject ? 'Đã bỏ trang.' : 'Đã gom trang vào bài làm.');
+      toast(
+        reject ? tr(fEssay, 'resolve.rejected') : tr(fEssay, 'resolve.grouped'),
+      );
       onDone();
     } catch (err) {
       setErrors(fieldErrors(err));
-      toast(errorMessage(err, 'Chưa xử lý được trang.'));
+      toast(errorMessage(err, tr(fEssay, 'resolve.failed')));
     } finally {
       setBusy(false);
     }
@@ -372,7 +388,7 @@ function ResolvePageDialog({
 
   return (
     <Dialog
-      title="Xử lý trang chờ"
+      title={t('resolve.title')}
       onClose={onClose}
       width={640}
       actions={
@@ -382,10 +398,10 @@ function ResolvePageDialog({
             onClick={() => void submit(true)}
             disabled={busy}
           >
-            Bỏ trang
+            {t('resolve.reject')}
           </Button>
           <Button onClick={() => void submit(false)} disabled={busy}>
-            Gom vào bài làm
+            {t('resolve.group')}
           </Button>
         </>
       }
@@ -394,19 +410,19 @@ function ResolvePageDialog({
         {page.imageUrl && (
           <img
             src={page.imageUrl}
-            alt="Ảnh trang chờ xử lý"
+            alt={t('review.pageImageAlt')}
             style={{ width: '100%', borderRadius: 12 }}
           />
         )}
         <TextField
-          label="MSSV"
+          label={t('resolve.studentId')}
           inputMode="numeric"
           value={studentId}
           error={errors.studentId}
           onChange={(ev) => setStudentId(ev.target.value)}
         />
         <TextField
-          label={`Trang số (1 đến ${pageCount})`}
+          label={t('resolve.pageNo', { count: pageCount })}
           type="number"
           min={1}
           max={pageCount}

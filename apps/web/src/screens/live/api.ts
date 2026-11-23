@@ -1,4 +1,6 @@
 import { authHeaders } from '@/lib/api';
+import { ERROR_MESSAGES_EN, tr, useLocale } from '@/lib/i18n';
+import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import type {
   LiveQuestionResults,
   CreateLiveRequest,
@@ -48,7 +50,7 @@ async function request<T>(
       throw new LiveApiError(
         401,
         'UNAUTHENTICATED',
-        'Bạn cần đăng nhập để tiếp tục.',
+        tr(bLivePlayer, 'api.signInRequired'),
       );
     for (const [k, v] of Object.entries(auth)) headers.set(k, v);
   } else if (credentials) {
@@ -66,10 +68,16 @@ async function request<T>(
       title?: string;
       errors?: { field: string; message: string }[];
     } | null;
+    const code = body?.code ?? 'HTTP_ERROR';
+    // Tiếng Anh: câu theo mã lỗi (như errorMessage ở lib/api.ts); tiếng Việt giữ `detail` của máy chủ.
+    const english =
+      useLocale.getState().locale === 'en'
+        ? (ERROR_MESSAGES_EN as Record<string, string>)[code]
+        : undefined;
     throw new LiveApiError(
       response.status,
-      body?.code ?? 'HTTP_ERROR',
-      body?.detail ?? body?.title ?? 'Không kết nối được máy chủ.',
+      code,
+      english ?? body?.detail ?? body?.title ?? tr(bLivePlayer, 'api.network'),
       body?.errors ?? [],
     );
   }

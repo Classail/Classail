@@ -2,6 +2,7 @@ import type {
   AccountDeletionBlocker,
   OrgRole,
   QuizStatus,
+  Locale,
   QuizVisibility,
   ThemePreference,
 } from '@aquora/contracts';
@@ -79,10 +80,10 @@ export interface AccountsRepository {
   /** Ghi tên hiển thị (đã trim), trả hồ sơ mới như findProfile. */
   updateName(accountId: string, name: string): Promise<AccountProfile>;
 
-  /** Ghi lựa chọn cá nhân (giao diện, RB-97); trường undefined giữ nguyên. Trả hồ sơ mới như findProfile. */
+  /** Ghi lựa chọn cá nhân (giao diện RB-97, ngôn ngữ RB-96); trường undefined giữ nguyên. Trả hồ sơ mới như findProfile. */
   updatePreferences(
     accountId: string,
-    prefs: { theme?: ThemePreference },
+    prefs: { theme?: ThemePreference; locale?: Locale },
   ): Promise<AccountProfile>;
 
   /** Ghi tổ chức đang làm việc (accounts.active_org_id), trả hồ sơ mới như findProfile. */
