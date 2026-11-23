@@ -7,6 +7,8 @@ import { Ic } from '../ui/Ic';
 import { activeOrg, initials, useMe, useSession } from '../lib/session';
 import { P, homeFor } from '../routes';
 import { modeLabel } from './WorkspaceLinks';
+import { useT } from '../lib/i18n';
+import { aShell } from '../lib/i18n/messages/a-shell';
 
 /** Chân thanh bên: tên, tổ chức và menu tài khoản (chuyển giao diện tài khoản được dùng, đăng xuất). */
 export function AccountMenu() {
@@ -17,6 +19,7 @@ export function AccountMenu() {
   const signOut = useSession((s) => s.signOut);
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
+  const t = useT(aShell);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -61,12 +64,12 @@ export function AccountMenu() {
             gap: 2,
           }}
         >
-          {item('Tài khoản', User, () => nav(P.account))}
+          {item(t('menu.account'), User, () => nav(P.account))}
           {me.modes
             .filter((m) => m !== mode)
             .map((m) =>
               item(
-                `Sang ${modeLabel(m, me).label}`,
+                t('menu.switchTo', { mode: modeLabel(m, me).label }),
                 modeLabel(m, me).icon,
                 () => {
                   setMode(m);
@@ -74,7 +77,7 @@ export function AccountMenu() {
                 },
               ),
             )}
-          {item('Đăng xuất', LogOut, () => {
+          {item(t('menu.signOut'), LogOut, () => {
             void signOut().then(() => nav(P.login()));
           })}
         </div>

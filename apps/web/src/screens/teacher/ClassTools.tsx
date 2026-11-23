@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Dices, RotateCcw, Shuffle, UserCheck, UserX } from 'lucide-react';
 import {
   GROUP_LIMITS,
-  defaultGroupName,
   groupCount,
   pickNext,
   splitIntoGroups,
@@ -34,6 +33,9 @@ import {
 } from '../../lib/classGroups';
 import { Gate } from './Gate';
 import { getClass, getClassMembers } from './classApi';
+import { tr, useT } from '@/lib/i18n';
+import { gTools } from '@/lib/i18n/messages/g-tools';
+import { useContractMessage } from '@/lib/i18n/messages/g-contract';
 
 type Tab = 'pick' | 'groups';
 
@@ -43,6 +45,7 @@ type Tab = 'pick' | 'groups';
  */
 export default function ClassTools() {
   const { classId = '' } = useParams<{ classId: string }>();
+  const t = useT(gTools);
   const [tab, setTab] = useState<Tab>('pick');
   const q = useApiQuery(
     ['class-tools', classId],
@@ -58,16 +61,19 @@ export default function ClassTools() {
 
   return (
     <TeacherShell
-      active="Lớp"
-      title="Chọn người, chia nhóm"
+      active="classes"
+      title={t('title')}
       sub={
         q.data
-          ? `${q.data.cls.name} · ${q.data.members.length} sinh viên · chạy trên máy này, không lưu lên máy chủ`
-          : 'Chạy trên máy này, không lưu lên máy chủ'
+          ? t('subWithClass', {
+              name: q.data.cls.name,
+              count: q.data.members.length,
+            })
+          : t('sub')
       }
       actions={
         <Button variant="secondary" to={P.classDetail(classId)}>
-          Về lớp
+          {t('backToClass')}
         </Button>
       }
     >
@@ -75,22 +81,17 @@ export default function ClassTools() {
         state={q.state}
         retry={q.retry}
         loading={<SkelCards n={2} />}
-        error={{ title: 'Không tải được danh sách lớp' }}
-        empty={
-          <EmptyState
-            title="Lớp chưa có sinh viên"
-            text="Nhập danh sách sinh viên hoặc chia sẻ mã lớp trước khi chọn người hay chia nhóm."
-          />
-        }
+        error={{ title: t('loadFailed') }}
+        empty={<EmptyState title={t('emptyTitle')} text={t('emptyText')} />}
       >
         <div style={{ display: 'grid', gap: 16 }}>
           <Tabs
-            label="Công cụ trên lớp"
+            label={t('tabsLabel')}
             value={tab}
             onChange={setTab}
             tabs={[
-              { id: 'pick', label: 'Chọn người trả lời' },
-              { id: 'groups', label: 'Chia nhóm' },
+              { id: 'pick', label: t('tabPick') },
+              { id: 'groups', label: t('tabGroups') },
             ]}
           />
           {q.data &&
@@ -115,6 +116,7 @@ function Picker({
   classId: string;
   members: ClassMemberView[];
 }) {
+  const t = useT(gTools);
   const [state, setState] = useState<PickerState>(() => loadPicker(classId));
   const [current, setCurrent] = useState<string | null>(null);
   const byId = useMemo(
@@ -142,7 +144,7 @@ function Picker({
   const pick = useCallback(() => {
     const next = pickNext(eligible, picked);
     if (!next) {
-      toast('Đã chọn hết lượt. Bấm "Lượt mới" để chọn lại từ đầu.');
+      toast(tr(gTools, 'allPicked'));
       return;
     }
     setCurrent(next);
@@ -192,7 +194,7 @@ function Picker({
         }}
       >
         <p className="sm muted">
-          Còn {left}/{eligible.length} người chưa được gọi trong lượt này
+          {t('leftOfTotal', { left, total: eligible.length })}
         </p>
         <div
           aria-live="polite"
@@ -219,13 +221,13 @@ function Picker({
             </span>
           ) : (
             <span className="muted" style={{ fontSize: '0.5em' }}>
-              Bấm Chọn hoặc phím cách
+              {t('pickPrompt')}
             </span>
           )}
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button size="lg" icon={Dices} onClick={pick} disabled={left === 0}>
-            Chọn
+            {t('pick')}
           </Button>
           <Button
             size="lg"
@@ -237,17 +239,17 @@ function Picker({
             }}
             disabled={state.picked.length === 0}
           >
-            Lượt mới
+            {t('newRound')}
           </Button>
         </div>
         {picked.length > 0 && (
           <div style={{ width: '100%', textAlign: 'left' }}>
             <h3 className="sm" style={{ fontWeight: 600 }}>
-              Đã gọi ({picked.length})
+              {t('called', { count: picked.length })}
             </h3>
             <ol className="sm muted" style={{ paddingLeft: 20, margin: 0 }}>
               {picked.map((id) => (
-                <li key={id}>{byId.get(id)?.name ?? 'Không còn trong lớp'}</li>
+                <li key={id}>{byId.get(id)?.name ?? t('notInClass')}</li>
               ))}
             </ol>
           </div>
@@ -255,10 +257,11 @@ function Picker({
       </Card>
 
       <Card style={{ padding: 16, display: 'grid', gap: 8 }}>
-        <h2 className="h3">Có mặt hôm nay</h2>
+        <h2 className="h3">{t('presentToday')}</h2>
         <p className="sm muted">
-          Bỏ đánh dấu người vắng để không gọi tới họ.{' '}
-          {state.absent.length > 0 && `${state.absent.length} người vắng.`}
+          {t('absentHelp')}{' '}
+          {state.absent.length > 0 &&
+            t('absentCount', { count: state.absent.length })}
         </p>
         <ul
           style={{
@@ -313,6 +316,8 @@ function Groups({
   classId: string;
   members: ClassMemberView[];
 }) {
+  const t = useT(gTools);
+  const cm = useContractMessage();
   const [by, setBy] = useState<GroupSplit['by']>('count');
   const [value, setValue] = useState('4');
   const [groups, setGroups] = useState<SavedGroup[]>(() => loadGroups(classId));
@@ -343,7 +348,7 @@ function Groups({
     const parts = splitIntoGroups(pool, split);
     store(
       parts.map((members, i) => ({
-        name: groups[i]?.name ?? defaultGroupName(i),
+        name: groups[i]?.name ?? t('defaultGroupName', { n: i + 1 }),
         members,
       })),
     );
@@ -361,26 +366,26 @@ function Groups({
         }}
       >
         <Tabs
-          label="Cách chia"
+          label={t('splitLabel')}
           value={by}
           onChange={(v) => {
             setBy(v);
             setValue(v === 'count' ? '4' : '5');
           }}
           tabs={[
-            { id: 'count', label: 'Theo số nhóm' },
-            { id: 'size', label: 'Theo số người mỗi nhóm' },
+            { id: 'count', label: t('byCount') },
+            { id: 'size', label: t('bySize') },
           ]}
         />
         <div style={{ width: 160 }}>
           <TextField
-            label={by === 'count' ? 'Số nhóm' : 'Số người mỗi nhóm'}
+            label={by === 'count' ? t('groupCount') : t('groupSize')}
             type="number"
             min={GROUP_LIMITS.min}
             max={GROUP_LIMITS.max}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            error={error}
+            error={cm(error)}
           />
         </div>
         {absent.length > 0 && (
@@ -393,19 +398,16 @@ function Groups({
               checked={onlyPresent}
               onChange={(e) => setOnlyPresent(e.target.checked)}
             />
-            Chỉ người có mặt ({members.length - absent.length})
+            {t('onlyPresent', { count: members.length - absent.length })}
           </label>
         )}
         <Button icon={Shuffle} onClick={run} disabled={Boolean(error)}>
-          {groups.length ? 'Chia lại' : 'Chia nhóm'}
+          {groups.length ? t('resplit') : t('split')}
         </Button>
       </Card>
 
       {groups.length === 0 ? (
-        <EmptyState
-          title="Chưa chia nhóm"
-          text="Chọn cách chia rồi bấm Chia nhóm. Số người giữa các nhóm chênh nhau tối đa 1; các nhóm dùng làm đội trong trò chơi trình chiếu."
-        />
+        <EmptyState title={t('noGroupsTitle')} text={t('noGroupsText')} />
       ) : (
         <div
           style={{
@@ -417,7 +419,7 @@ function Groups({
           {groups.map((g, i) => (
             <Card key={i} style={{ padding: 16, display: 'grid', gap: 8 }}>
               <TextField
-                label={`Tên nhóm ${i + 1}`}
+                label={t('groupNameLabel', { n: i + 1 })}
                 value={g.name}
                 maxLength={40}
                 onChange={(e) =>
@@ -428,13 +430,17 @@ function Groups({
                   )
                 }
               />
-              <p className="sm muted">{g.members.length} người</p>
+              <p className="sm muted">
+                {t(g.members.length === 1 ? 'membersOne' : 'members', {
+                  count: g.members.length,
+                })}
+              </p>
               <ul className="sm" style={{ margin: 0, paddingLeft: 18 }}>
                 {g.members.map((id) => (
                   <li key={id}>
                     {byId.get(id)
                       ? label(byId.get(id) as ClassMemberView)
-                      : 'Không còn trong lớp'}
+                      : t('notInClass')}
                   </li>
                 ))}
               </ul>

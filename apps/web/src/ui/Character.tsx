@@ -5,6 +5,8 @@
  * Nguồn gốc: docs/design/prototypes/chibi-buttons/LobbyJoin.tsx. Ba thuộc tính chọn từ danh mục cố định.
  */
 import React from 'react';
+import { tr, useT } from '@/lib/i18n';
+import { aUi } from '@/lib/i18n/messages/a-ui';
 
 const CHIBI_INK = '#2B2340';
 
@@ -20,30 +22,39 @@ export interface AvatarConfig {
   accessory: Accessory;
 }
 
-export const ANIMALS: { id: Animal; label: string }[] = [
-  { id: 'cat', label: 'Mèo' },
-  { id: 'bear', label: 'Gấu' },
-  { id: 'fox', label: 'Cáo' },
-  { id: 'penguin', label: 'Cánh cụt' },
-  { id: 'slime', label: 'Slime' },
-];
+/* Nhãn dịch lúc đọc theo ngôn ngữ hiện tại (getter): đọc `label` trong lúc vẽ, không lưu lại ở cấp module. */
+export const ANIMALS: { id: Animal; label: string }[] = (
+  ['cat', 'bear', 'fox', 'penguin', 'slime'] as const
+).map((id) => ({
+  id,
+  get label() {
+    return tr(aUi, `character.animal.${id}`);
+  },
+}));
 /** Màu lông dạng viên kẹo (đủ sáng để viền ink 4px vẫn nổi) */
-export const COLORS: { hex: string; label: string }[] = [
-  { hex: '#FF9A3D', label: 'Cam' },
-  { hex: '#FF8FB1', label: 'Hồng' },
-  { hex: '#5EE6C0', label: 'Bạc hà' },
-  { hex: '#B58CFF', label: 'Tím' },
-  { hex: '#4DD0F5', label: 'Xanh trời' },
-  { hex: '#FFE14D', label: 'Chanh' },
-];
-export const ACCESSORIES: { id: Accessory; label: string }[] = [
-  { id: 'none', label: 'Không' },
-  { id: 'wizard', label: 'Nón phù thủy' },
-  { id: 'shades', label: 'Kính râm' },
-  { id: 'crown', label: 'Vương miện' },
-  { id: 'headset', label: 'Tai nghe' },
-  { id: 'bow', label: 'Nơ hồng' },
-];
+export const COLORS: { hex: string; label: string }[] = (
+  [
+    ['#FF9A3D', 'orange'],
+    ['#FF8FB1', 'pink'],
+    ['#5EE6C0', 'mint'],
+    ['#B58CFF', 'purple'],
+    ['#4DD0F5', 'sky'],
+    ['#FFE14D', 'lemon'],
+  ] as const
+).map(([hex, key]) => ({
+  hex,
+  get label() {
+    return tr(aUi, `character.color.${key}`);
+  },
+}));
+export const ACCESSORIES: { id: Accessory; label: string }[] = (
+  ['none', 'wizard', 'shades', 'crown', 'headset', 'bow'] as const
+).map((id) => ({
+  id,
+  get label() {
+    return tr(aUi, `character.accessory.${id}`);
+  },
+}));
 
 const pick = <T,>(xs: T[]): T => xs[Math.floor(Math.random() * xs.length)];
 export function randomAvatar(prev?: AvatarConfig): AvatarConfig {
@@ -453,10 +464,14 @@ export const Avatar: React.FC<AvatarProps> = ({
   className = '',
 }) => {
   const { top, eye } = HEAD[skin];
+  const t = useT(aUi);
   return (
     <svg
       role="img"
-      aria-label={`Nhân vật ${ANIMALS.find((a) => a.id === skin)?.label}, ${ACCESSORIES.find((a) => a.id === accessory)?.label.toLowerCase()}`}
+      aria-label={t('character.aria', {
+        animal: t(`character.animal.${skin}`),
+        accessory: t(`character.accessory.${accessory}`).toLowerCase(),
+      })}
       viewBox={crop === 'head' ? '26 -26 148 148' : '0 -26 200 226'}
       width={size}
       height={crop === 'head' ? size : (size * 226) / 200}

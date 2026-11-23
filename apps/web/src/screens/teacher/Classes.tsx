@@ -25,6 +25,11 @@ import { api, errorMessage, fieldErrors } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { Gate } from './Gate';
 import { ts } from './classApi';
+import { common, useT } from '../../lib/i18n';
+import { eClass } from '../../lib/i18n/messages/e-class';
+
+/** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
+const NAV = 'classes' as const;
 
 type ClassesData = {
   classes: ClassSummary[];
@@ -60,6 +65,8 @@ export default function Classes() {
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const t = useT(eClass);
+  const tc = useT(common);
 
   const q = useApiQuery('teacher-classes', loadClasses, {
     isEmpty: (d) => d.classes.length === 0,
@@ -69,7 +76,7 @@ export default function Classes() {
   const submit = async () => {
     if (busy) return;
     if (!name.trim()) {
-      setErr('Nhập tên lớp, ví dụ CSC10004 · Nhóm 2.');
+      setErr(t('list.nameRequired'));
       return;
     }
     setBusy(true);
@@ -80,12 +87,12 @@ export default function Classes() {
       });
       setOpen(false);
       setName('');
-      toast('Đã tạo lớp');
+      toast(t('list.created'));
       nav(P.classDetail(created.id));
     } catch (e) {
       const fe = fieldErrors(e);
       if (fe.name) setErr(fe.name);
-      else toast(errorMessage(e, 'Không tạo được lớp.'), 'danger');
+      else toast(errorMessage(e, t('list.createFailed')), 'danger');
     } finally {
       setBusy(false);
     }
@@ -98,28 +105,28 @@ export default function Classes() {
 
   return (
     <TeacherShell
-      active="Lớp"
-      title="Lớp"
+      active={NAV}
+      title={t('list.title')}
       actions={
         <Button icon={Plus} onClick={openDialog}>
-          Tạo lớp
+          {t('list.create')}
         </Button>
       }
     >
       <Gate
         state={q.state}
         retry={q.retry}
-        error={{ title: 'Không tải được danh sách lớp' }}
+        error={{ title: t('list.loadFailed') }}
         loading={<SkelCards n={3} />}
         empty={
           <Card>
             <EmptyState
               icon={Users}
-              title="Chưa có lớp nào"
-              text="Tạo lớp để có mã tham gia, giao bài cho đúng người học và xem báo cáo theo lớp."
+              title={t('list.emptyTitle')}
+              text={t('list.emptyText')}
               action={
                 <Button icon={Plus} onClick={openDialog}>
-                  Tạo lớp
+                  {t('list.create')}
                 </Button>
               }
             />
@@ -163,7 +170,7 @@ export default function Classes() {
                   />
                 </div>
                 <span className="sm muted">
-                  Mã tham gia{' '}
+                  {t('list.joinCode')}{' '}
                   <span className="num md" style={{ color: 'var(--text)' }}>
                     {c.archived ? '—' : c.code}
                   </span>
@@ -173,13 +180,13 @@ export default function Classes() {
                     <span className="md" style={{ color: 'var(--text)' }}>
                       {c.memberCount}
                     </span>{' '}
-                    người học
+                    {t(c.memberCount === 1 ? 'learnerOne' : 'learnerMany')}
                   </span>
                   <span>
                     <span className="md" style={{ color: 'var(--text)' }}>
                       {acts}
                     </span>{' '}
-                    hoạt động
+                    {t(acts === 1 ? 'list.activityOne' : 'list.activityMany')}
                   </span>
                 </div>
               </Link>
@@ -190,25 +197,25 @@ export default function Classes() {
 
       {open && (
         <Dialog
-          title="Tạo lớp"
+          title={t('list.create')}
           onClose={() => setOpen(false)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setOpen(false)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button onClick={() => void submit()} disabled={busy}>
-                Tạo lớp
+                {t('list.create')}
               </Button>
             </>
           }
         >
           <TextField
-            label="Tên lớp"
+            label={t('list.nameLabel')}
             value={name}
-            placeholder="Ví dụ: CSC10004 · Nhóm 2"
+            placeholder={t('list.namePlaceholder')}
             error={err || undefined}
-            hint="Lớp mới có mã tham gia riêng để người học vào lớp."
+            hint={t('list.nameHint')}
             onChange={(e) => {
               setName(e.target.value);
               setErr('');

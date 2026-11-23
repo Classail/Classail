@@ -2,6 +2,10 @@
 
 import type { AnyQuestionInput } from '@aquora/contracts';
 import { Button, TextField } from '../../ui';
+import { common, useT } from '../../lib/i18n';
+import { dQuestionEditor } from '../../lib/i18n/messages/d-question-editor';
+
+type ListKind = 'answer' | 'item' | 'option';
 
 /** Form riêng từng dạng. Cảnh báo xuất bản nằm ở validate.ts, quyết định chính thức thuộc API. */
 export function QuestionTypeEditor({
@@ -13,12 +17,14 @@ export function QuestionTypeEditor({
   onChange: (q: AnyQuestionInput) => void;
   readOnly: boolean;
 }) {
+  const t = useT(dQuestionEditor);
+  const tc = useT(common);
   const list = (
     values: string[],
     change: (v: string[]) => void,
     min: number,
     max: number,
-    label: string,
+    kind: ListKind,
     maxLength = 200,
     ordering = false,
   ) => (
@@ -27,7 +33,7 @@ export function QuestionTypeEditor({
         <div key={i} style={{ display: 'flex', alignItems: 'end', gap: 8 }}>
           <div style={{ flex: 1 }}>
             <TextField
-              label={`${label} ${i + 1}`}
+              label={t(`list.${kind}.label`, { n: i + 1 })}
               value={value}
               readOnly={readOnly}
               maxLength={maxLength}
@@ -44,27 +50,27 @@ export function QuestionTypeEditor({
                     size="sm"
                     variant="ghost"
                     disabled={i === 0}
-                    aria-label={`Chuyển mục ${i + 1} lên`}
+                    aria-label={t('moveItemUp', { n: i + 1 })}
                     onClick={() => {
                       const next = [...values];
                       [next[i - 1], next[i]] = [next[i], next[i - 1]];
                       change(next);
                     }}
                   >
-                    Lên
+                    {t('up')}
                   </Button>
                   <Button
                     size="sm"
                     variant="ghost"
                     disabled={i === values.length - 1}
-                    aria-label={`Chuyển mục ${i + 1} xuống`}
+                    aria-label={t('moveItemDown', { n: i + 1 })}
                     onClick={() => {
                       const next = [...values];
                       [next[i + 1], next[i]] = [next[i], next[i + 1]];
                       change(next);
                     }}
                   >
-                    Xuống
+                    {t('down')}
                   </Button>
                 </>
               )}
@@ -72,10 +78,10 @@ export function QuestionTypeEditor({
                 size="sm"
                 variant="ghost"
                 disabled={values.length <= min}
-                aria-label={`Xoá ${label.toLowerCase()} ${i + 1}`}
+                aria-label={t(`list.${kind}.remove`, { n: i + 1 })}
                 onClick={() => change(values.filter((_, k) => k !== i))}
               >
-                Xoá
+                {tc('action.delete')}
               </Button>
             </>
           )}
@@ -88,7 +94,7 @@ export function QuestionTypeEditor({
           disabled={values.length >= max}
           onClick={() => change([...values, ''])}
         >
-          Thêm {label.toLowerCase()}
+          {t(`list.${kind}.add`)}
         </Button>
       )}
     </div>
@@ -101,8 +107,8 @@ export function QuestionTypeEditor({
         <fieldset disabled={readOnly}>
           <legend className="label">
             {q.type === 'MULTIPLE_CHOICE'
-              ? 'Chọn các đáp án đúng'
-              : 'Chọn một đáp án đúng'}
+              ? t('pickCorrectMany')
+              : t('pickCorrectOne')}
           </legend>
           {q.options.map((value, i) => (
             <div
@@ -116,7 +122,7 @@ export function QuestionTypeEditor({
             >
               <div style={{ flex: 1 }}>
                 <TextField
-                  label={`Lựa chọn ${'ABCD'[i]}`}
+                  label={t('optionLetter', { letter: 'ABCD'[i] })}
                   value={value}
                   readOnly={readOnly}
                   maxLength={200}
@@ -155,7 +161,7 @@ export function QuestionTypeEditor({
                     )
                   }
                 />
-                Đáp án đúng
+                {t('correctAnswer')}
               </label>
             </div>
           ))}
@@ -164,7 +170,7 @@ export function QuestionTypeEditor({
     case 'TRUE_FALSE':
       return (
         <fieldset disabled={readOnly}>
-          <legend className="label">Đáp án đúng</legend>
+          <legend className="label">{t('correctAnswer')}</legend>
           <div style={{ display: 'flex', gap: 16 }}>
             {[true, false].map((value) => (
               <label
@@ -178,7 +184,7 @@ export function QuestionTypeEditor({
                   checked={q.correct === value}
                   onChange={() => onChange({ ...q, correct: value })}
                 />{' '}
-                {value ? 'Đúng' : 'Sai'}
+                {value ? t('true') : t('false')}
               </label>
             ))}
           </div>
@@ -192,29 +198,29 @@ export function QuestionTypeEditor({
             (acceptedAnswers) => onChange({ ...q, acceptedAnswers }),
             1,
             10,
-            'Đáp án',
+            'answer',
             100,
           )}
           <fieldset
             disabled={readOnly}
             style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
           >
-            <legend className="label">Cách so đáp án</legend>
+            <legend className="label">{t('matchMode')}</legend>
             {(
               [
-                ['caseSensitive', 'Phân biệt hoa/thường'],
-                ['ignoreDiacritics', 'Bỏ dấu tiếng Việt'],
-                ['ignoreWhitespace', 'Bỏ khoảng trắng'],
-                ['numeric', 'Đáp án số'],
+                'caseSensitive',
+                'ignoreDiacritics',
+                'ignoreWhitespace',
+                'numeric',
               ] as const
-            ).map(([key, label]) => (
+            ).map((key) => (
               <label key={key}>
                 <input
                   type="checkbox"
                   checked={q[key]}
                   onChange={(e) => onChange({ ...q, [key]: e.target.checked })}
                 />{' '}
-                {label}
+                {t(key)}
               </label>
             ))}
           </fieldset>
@@ -223,15 +229,13 @@ export function QuestionTypeEditor({
     case 'ORDERING':
       return (
         <>
-          <p className="sm muted">
-            Nhập theo thứ tự đúng. Người làm sẽ thấy các mục đã trộn.
-          </p>
+          <p className="sm muted">{t('orderingHint')}</p>
           {list(
             q.items,
             (items) => onChange({ ...q, items }),
             3,
             6,
-            'Mục',
+            'item',
             200,
             true,
           )}
@@ -240,9 +244,7 @@ export function QuestionTypeEditor({
     case 'MATCHING':
       return (
         <>
-          <p className="sm muted">
-            Mỗi dòng là một cặp đúng. Vế phải sẽ được trộn khi làm bài.
-          </p>
+          <p className="sm muted">{t('matchingHint')}</p>
           {q.pairs.map((pair, i) => (
             <div
               key={i}
@@ -256,7 +258,7 @@ export function QuestionTypeEditor({
               {(['left', 'right'] as const).map((side) => (
                 <div key={side} style={{ flex: '1 1 180px' }}>
                   <TextField
-                    label={`${side === 'left' ? 'Vế trái' : 'Vế phải'} ${i + 1}`}
+                    label={t(side, { n: i + 1 })}
                     value={pair[side]}
                     readOnly={readOnly}
                     maxLength={200}
@@ -276,12 +278,12 @@ export function QuestionTypeEditor({
                   variant="ghost"
                   size="sm"
                   disabled={q.pairs.length <= 3}
-                  aria-label={`Xoá cặp ${i + 1}`}
+                  aria-label={t('removePair', { n: i + 1 })}
                   onClick={() =>
                     onChange({ ...q, pairs: q.pairs.filter((_, k) => k !== i) })
                   }
                 >
-                  Xoá
+                  {tc('action.delete')}
                 </Button>
               )}
             </div>
@@ -294,7 +296,7 @@ export function QuestionTypeEditor({
                 onChange({ ...q, pairs: [...q.pairs, { left: '', right: '' }] })
               }
             >
-              Thêm cặp
+              {t('addPair')}
             </Button>
           )}
         </>
@@ -302,22 +304,22 @@ export function QuestionTypeEditor({
     case 'POLL':
       return (
         <>
-          <p className="sm muted">Khảo sát — Không chấm điểm</p>
+          <p className="sm muted">{t('pollHint')}</p>
           {list(
             q.options,
             (options) => onChange({ ...q, options }),
             2,
             6,
-            'Lựa chọn',
+            'option',
           )}
         </>
       );
     case 'OPEN_ENDED':
       return (
         <>
-          <p className="sm muted">Trả lời mở — Không chấm điểm</p>
+          <p className="sm muted">{t('openHint')}</p>
           <TextField
-            label="Giới hạn ký tự"
+            label={t('maxLength')}
             type="number"
             min={1}
             max={2000}

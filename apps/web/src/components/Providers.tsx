@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { startSession } from '@/lib/session';
 import { startTheme } from '@/lib/theme';
+import { startLocale } from '@/lib/i18n';
 import { Toaster } from '@/ui';
 
 /**
@@ -13,6 +14,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     startTheme();
+    startLocale();
     startSession();
     setMounted(true);
   }, []);

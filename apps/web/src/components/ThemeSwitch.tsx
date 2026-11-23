@@ -6,11 +6,17 @@ import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
 import { toast } from '@/ui';
+import { tr, useT } from '@/lib/i18n';
+import { preferences } from '@/lib/i18n/messages/preferences';
 
-const OPTIONS: { id: ThemePreference; label: string; icon: LucideIcon }[] = [
-  { id: 'LIGHT', label: 'Sáng', icon: Sun },
-  { id: 'DARK', label: 'Tối', icon: Moon },
-  { id: 'SYSTEM', label: 'Theo máy', icon: Monitor },
+const OPTIONS: {
+  id: ThemePreference;
+  label: 'theme.light' | 'theme.dark' | 'theme.system';
+  icon: LucideIcon;
+}[] = [
+  { id: 'LIGHT', label: 'theme.light', icon: Sun },
+  { id: 'DARK', label: 'theme.dark', icon: Moon },
+  { id: 'SYSTEM', label: 'theme.system', icon: Monitor },
 ];
 
 /**
@@ -21,6 +27,7 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
   const preference = useTheme((s) => s.preference);
   const setPreference = useTheme((s) => s.setPreference);
   const signedIn = useSession((s) => s.me !== null);
+  const t = useT(preferences);
 
   async function choose(next: ThemePreference) {
     if (next === preference) return;
@@ -33,17 +40,15 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
       });
       useSession.setState({ me });
     } catch {
-      toast(
-        'Đã đổi giao diện trên máy này nhưng chưa lưu được vào tài khoản.',
-        'warning',
-      );
+      toast(tr(preferences, 'theme.notSaved'), 'warning');
     }
   }
 
   return (
-    <div className="tabs" role="radiogroup" aria-label="Giao diện">
-      {OPTIONS.map(({ id, label, icon: Icon }) => {
+    <div className="tabs" role="radiogroup" aria-label={t('theme.label')}>
+      {OPTIONS.map(({ id, label: key, icon: Icon }) => {
         const active = preference === id;
+        const label = t(key);
         return (
           <button
             key={id}

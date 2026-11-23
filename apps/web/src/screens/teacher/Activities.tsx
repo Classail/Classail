@@ -19,6 +19,8 @@ import { api } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { Gate } from './Gate';
 import { dayTime, liveModeLabel } from './format';
+import { common, tr, useT } from '../../lib/i18n';
+import { dActivities } from '../../lib/i18n/messages/d-activities';
 
 type Item = {
   id: string;
@@ -33,11 +35,7 @@ type Item = {
 const PAGE_SIZE = 20;
 
 /** API chỉ lọc theo loại hoạt động (ActivityQuery.type), nên chip lọc theo loại thay cho trạng thái. */
-const FILTERS: { id: ActivityType | 'all'; label: string }[] = [
-  { id: 'all', label: 'Tất cả' },
-  { id: 'LIVE', label: 'Trực tiếp' },
-  { id: 'ASSIGNMENT', label: 'Giao bài' },
-];
+const FILTERS: (ActivityType | 'all')[] = ['all', 'LIVE', 'ASSIGNMENT'];
 
 const BADGE: Record<ActivityView['status'], BadgeKind> = {
   WAITING: 'live-waiting',
@@ -56,18 +54,23 @@ function toItem(a: ActivityView): Item {
     return {
       id: a.id,
       title: a.title,
-      mode: `Trực tiếp · ${liveModeLabel(a.advanceMode === 'AUTO' ? 'auto' : 'teacher')}`,
+      mode: tr(dActivities, 'liveMode', {
+        mode: liveModeLabel(a.advanceMode === 'AUTO' ? 'auto' : 'teacher'),
+      }),
       badge: BADGE[a.status],
-      people: `${a.participantCount} người`,
+      people: tr(dActivities, 'people', { count: a.participantCount }),
       at: Date.parse(a.createdAt),
       to: a.status === 'ENDED' ? P.report(a.id) : P.host(a.id),
     };
   return {
     id: a.id,
     title: a.title,
-    mode: 'Giao bài',
+    mode: tr(dActivities, 'assignment'),
     badge: BADGE[a.status],
-    people: `${a.participantCount}/${a.recipientCount ?? a.participantCount} đã nộp`,
+    people: tr(dActivities, 'submitted', {
+      done: a.participantCount,
+      total: a.recipientCount ?? a.participantCount,
+    }),
     at: Date.parse(a.createdAt),
     to: a.status === 'CLOSED' ? P.report(a.id) : P.assignment(a.id),
   };
@@ -78,6 +81,8 @@ export default function Activities() {
   const nav = useNavigate();
   const [filter, setFilter] = useState<ActivityType | 'all'>('all');
   const [page, setPage] = useState(1);
+  const t = useT(dActivities);
+  const tc = useT(common);
 
   const q = useApiQuery(
     ['activities', filter, page],
@@ -101,18 +106,18 @@ export default function Activities() {
     <div
       style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
       role="group"
-      aria-label="Lọc theo loại hoạt động"
+      aria-label={t('filterGroup')}
     >
       {FILTERS.map((f) => (
         <Chip
-          key={f.id}
-          active={filter === f.id}
+          key={f}
+          active={filter === f}
           onClick={() => {
-            setFilter(f.id);
+            setFilter(f);
             setPage(1);
           }}
         >
-          {f.label}
+          {t(`filter.${f}`)}
         </Chip>
       ))}
     </div>
@@ -120,11 +125,11 @@ export default function Activities() {
 
   return (
     <TeacherShell
-      active="Hoạt động"
-      title="Hoạt động"
+      active="activities"
+      title={t('title')}
       actions={
         <Button icon={Plus} to={P.quizzes}>
-          Tổ chức quiz
+          {t('hostQuiz')}
         </Button>
       }
     >
@@ -132,10 +137,17 @@ export default function Activities() {
       <Gate
         state={q.state}
         retry={q.retry}
-        error={{ title: 'Không tải được danh sách hoạt động' }}
+        error={{ title: t('loadFailed') }}
         loading={
           <SkelTable
-            heads={['Quiz', 'Chế độ', 'Trạng thái', 'Tham gia', 'Bắt đầu', '']}
+            heads={[
+              t('col.quiz'),
+              t('col.mode'),
+              t('col.status'),
+              t('col.joined'),
+              t('col.started'),
+              '',
+            ]}
             rows={4}
           />
         }
@@ -143,9 +155,9 @@ export default function Activities() {
           <Card>
             <EmptyState
               icon={Play}
-              title="Chưa có hoạt động nào"
-              text="Chọn một quiz đã xuất bản rồi bấm Tổ chức để mở phiên trực tiếp hoặc giao bài."
-              action={<Button to={P.quizzes}>Đến thư viện quiz</Button>}
+              title={t('empty.title')}
+              text={t('empty.text')}
+              action={<Button to={P.quizzes}>{t('empty.action')}</Button>}
             />
           </Card>
         }
@@ -154,11 +166,11 @@ export default function Activities() {
           <table className="table">
             <thead>
               <tr>
-                <th>Quiz</th>
-                <th>Chế độ</th>
-                <th>Trạng thái</th>
-                <th>Tham gia</th>
-                <th>Bắt đầu</th>
+                <th>{t('col.quiz')}</th>
+                <th>{t('col.mode')}</th>
+                <th>{t('col.status')}</th>
+                <th>{t('col.joined')}</th>
+                <th>{t('col.started')}</th>
                 <th />
               </tr>
             </thead>
@@ -186,7 +198,7 @@ export default function Activities() {
                   <td className="muted num">{dayTime(i.at)}</td>
                   <td style={{ textAlign: 'right' }}>
                     <Button size="sm" variant="secondary" to={i.to}>
-                      Mở
+                      {tc('action.open')}
                     </Button>
                   </td>
                 </tr>
@@ -198,7 +210,7 @@ export default function Activities() {
                     className="muted"
                     style={{ textAlign: 'center', height: 80 }}
                   >
-                    Không có hoạt động nào thuộc loại này.
+                    {t('noneOfType')}
                   </td>
                 </tr>
               )}
@@ -214,9 +226,7 @@ export default function Activities() {
                 borderTop: '1px solid var(--border)',
               }}
             >
-              <span className="cap muted">
-                Trang {page} / {pages}
-              </span>
+              <span className="cap muted">{t('page', { page, pages })}</span>
               <div style={{ display: 'flex', gap: 8 }}>
                 <Button
                   size="sm"
@@ -224,7 +234,7 @@ export default function Activities() {
                   disabled={page <= 1}
                   onClick={() => setPage((p) => p - 1)}
                 >
-                  Trang trước
+                  {t('prevPage')}
                 </Button>
                 <Button
                   size="sm"
@@ -232,7 +242,7 @@ export default function Activities() {
                   disabled={page >= pages}
                   onClick={() => setPage((p) => p + 1)}
                 >
-                  Trang sau
+                  {t('nextPage')}
                 </Button>
               </div>
             </div>

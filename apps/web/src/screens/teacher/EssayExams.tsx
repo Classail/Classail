@@ -16,20 +16,22 @@ import {
   formatPoints,
   listEssayExams,
 } from './essayApi';
+import { common, tr, useT } from '@/lib/i18n';
+import { fEssay } from '@/lib/i18n/messages/f-essay';
 
-export const ESSAY_STATUS: Record<
-  EssayExamStatus,
-  { label: string; bg: string }
-> = {
-  DRAFT: { label: 'Nháp', bg: '#F3EFFA' },
-  COLLECTING: { label: 'Đang nhận bài', bg: 'var(--info-bg)' },
-  PUBLISHED: { label: 'Đã công bố', bg: 'var(--success-bg)' },
+/** Màu nhãn trạng thái; chữ lấy từ fEssay `status.<trạng thái>`. */
+export const ESSAY_STATUS: Record<EssayExamStatus, { bg: string }> = {
+  DRAFT: { bg: '#F3EFFA' },
+  COLLECTING: { bg: 'var(--info-bg)' },
+  PUBLISHED: { bg: 'var(--success-bg)' },
 };
 
 /** Bài tự luận trên giấy của một lớp (F28, BR-TEA-15): danh sách và tạo bài mới. */
 export default function EssayExams() {
   const { classId = '' } = useParams<{ classId: string }>();
   const navigate = useNavigate();
+  const t = useT(fEssay);
+  const tc = useT(common);
   const [busy, setBusy] = useState(false);
   const q = useApiQuery(
     ['essay-exams', classId],
@@ -45,18 +47,20 @@ export default function EssayExams() {
     try {
       const exam = await createEssayExam({
         classId,
-        title: 'Bài tự luận mới',
+        title: tr(fEssay, 'list.newTitle'),
         questions: [
           {
             ...blankQuestion(),
-            text: 'Câu 1',
-            rubric: [{ description: 'Trả lời đúng ý chính', points: 1 }],
+            text: tr(fEssay, 'list.newQuestion'),
+            rubric: [
+              { description: tr(fEssay, 'list.newCriterion'), points: 1 },
+            ],
           },
         ],
       });
       navigate(P.essayExam(exam.id));
     } catch (e) {
-      toast(errorMessage(e, 'Không tạo được bài tự luận.'));
+      toast(errorMessage(e, tr(fEssay, 'list.createFailed')));
     } finally {
       setBusy(false);
     }
@@ -64,12 +68,12 @@ export default function EssayExams() {
 
   return (
     <TeacherShell
-      active="Lớp"
-      title="Bài tự luận trên giấy"
-      sub="Soạn câu và rubric, in phiếu, chụp bài làm bằng app giảng viên; AI chỉ gợi ý điểm, bạn duyệt rồi mới công bố."
+      active="classes"
+      title={t('list.title')}
+      sub={t('list.sub')}
       actions={
         <Button icon={Plus} onClick={() => void create()} disabled={busy}>
-          Tạo bài tự luận
+          {t('list.create')}
         </Button>
       }
     >
@@ -78,16 +82,18 @@ export default function EssayExams() {
         retry={q.retry}
         loading={
           <SkelTable
-            heads={['Tên bài', 'Trạng thái', 'Câu', 'Trang']}
+            heads={[
+              t('list.headName'),
+              t('list.headStatus'),
+              t('list.headQuestions'),
+              t('list.headPages'),
+            ]}
             rows={3}
           />
         }
-        error={{ title: 'Không tải được bài tự luận' }}
+        error={{ title: t('loadFailed') }}
         empty={
-          <EmptyState
-            title="Lớp chưa có bài tự luận"
-            text="Tạo bài, thêm câu và rubric chấm, rồi in phiếu cho sinh viên làm trên giấy."
-          />
+          <EmptyState title={t('list.emptyTitle')} text={t('list.emptyText')} />
         }
       >
         <div style={{ display: 'grid', gap: 12 }}>
@@ -104,16 +110,21 @@ export default function EssayExams() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <h2 className="h3">{e.title}</h2>
                   <p className="sm muted">
-                    {e.questionCount} câu · {formatPoints(e.totalPoints)} điểm ·{' '}
-                    {e.pageCount} trang mỗi bộ phiếu
-                    {e.scriptCount ? ` · ${e.scriptCount} bài làm` : ''}
+                    {t('summary', {
+                      questions: e.questionCount,
+                      points: formatPoints(e.totalPoints),
+                      pages: e.pageCount,
+                    })}
+                    {e.scriptCount
+                      ? ` · ${t('list.scriptCount', { count: e.scriptCount })}`
+                      : ''}
                   </p>
                 </div>
                 <Badge bg={ESSAY_STATUS[e.status].bg}>
-                  {ESSAY_STATUS[e.status].label}
+                  {t(`status.${e.status}`)}
                 </Badge>
                 <Button variant="secondary" to={P.essayExam(e.id)}>
-                  Mở
+                  {tc('action.open')}
                 </Button>
               </div>
             </Card>

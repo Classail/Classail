@@ -23,18 +23,17 @@ import {
 } from '@aquora/contracts';
 import { api, errorMessage, fieldErrors } from '../../lib/api';
 import { ThemeSwitch } from '../../components/ThemeSwitch';
+import { LanguageSwitch } from '../../components/LanguageSwitch';
+import { common, tr, useT } from '../../lib/i18n';
+import { aAccount } from '../../lib/i18n/messages/a-account';
+import { preferences } from '../../lib/i18n/messages/preferences';
 import { useApiQuery } from '../../lib/query';
 import { useMe, useSession } from '../../lib/session';
 import { P } from '../../routes';
 import { LearnerShell, TeacherShell } from '../../shells';
 
-const SUB = 'Hồ sơ, tổ chức và đăng nhập';
-
-const ORG_ROLE_LABEL: Record<OrgRole, string> = {
-  ADMIN: 'Quản trị',
-  TEACHER: 'Giảng viên',
-  LEARNER: 'Người học',
-};
+/** Nhãn vai trò trong tổ chức; dịch lúc gọi (trong lúc vẽ hay trong toast). */
+const orgRoleLabel = (role: OrgRole) => tr(aAccount, `account.orgRole.${role}`);
 
 /** C-07 Tài khoản: hồ sơ, tổ chức đang làm việc, đăng xuất. Khung theo giao diện đang dùng (Giáo viên / Người học). */
 export function AccountPage() {
@@ -42,14 +41,15 @@ export function AccountPage() {
   const status = useSession((s) => s.status);
   const load = useSession((s) => s.load);
   const me = useMe();
+  const t = useT(aAccount);
   const loading = !me && status !== 'error';
   const body = me ? (
     <AccountBody me={me} />
   ) : status === 'error' ? (
     <div style={{ maxWidth: 760 }}>
       <ErrorState
-        title="Không tải được tài khoản"
-        text="Máy chủ không phản hồi. Kiểm tra mạng rồi bấm Thử lại."
+        title={t('account.loadFailedTitle')}
+        text={t('account.loadFailedText')}
         onRetry={() => void load()}
       />
     </div>
@@ -58,15 +58,15 @@ export function AccountPage() {
   );
   if (mode === 'learner')
     return (
-      <LearnerShell title="Tài khoản" active="Tài khoản">
+      <LearnerShell title={t('account.title')} active="account">
         {body}
       </LearnerShell>
     );
   return (
     <TeacherShell
-      title="Tài khoản"
-      sub={loading ? 'Đang tải' : SUB}
-      active="Tài khoản"
+      title={t('account.title')}
+      sub={loading ? t('account.loading') : t('account.sub')}
+      active="account"
     >
       {body}
     </TeacherShell>
@@ -74,6 +74,7 @@ export function AccountPage() {
 }
 
 function LoadingCard() {
+  const t = useT(aAccount);
   return (
     <Card
       style={{
@@ -86,7 +87,7 @@ function LoadingCard() {
     >
       <div
         aria-busy="true"
-        aria-label="Đang tải"
+        aria-label={t('account.loading')}
         style={{ display: 'contents' }}
       >
         <Skel w={200} />
@@ -106,6 +107,9 @@ function AccountBody({ me }: { me: MeResponse }) {
   const nav = useNavigate();
   const setActiveOrg = useSession((s) => s.setActiveOrg);
   const signOut = useSession((s) => s.signOut);
+  const tp = useT(preferences);
+  const t = useT(aAccount);
+  const tc = useT(common);
   const [name, setName] = useState(me.name);
   const [nameError, setNameError] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
@@ -124,10 +128,10 @@ function AccountBody({ me }: { me: MeResponse }) {
   const myOrgs = me.memberships;
 
   const save = async () => {
-    const t = name.trim();
-    if (!t || t.length > ACCOUNT_LIMITS.nameMaxLength) {
+    const clean = name.trim();
+    if (!clean || clean.length > ACCOUNT_LIMITS.nameMaxLength) {
       setNameError(
-        `Nhập tên hiển thị, tối đa ${ACCOUNT_LIMITS.nameMaxLength} ký tự.`,
+        t('account.nameInvalid', { max: ACCOUNT_LIMITS.nameMaxLength }),
       );
       setSaveFailed(true);
       return;
@@ -137,16 +141,17 @@ function AccountBody({ me }: { me: MeResponse }) {
     try {
       const updated = await api<MeResponse>('/me', {
         method: 'PATCH',
-        body: { name: t },
+        body: { name: clean },
       });
       useSession.setState({ me: updated });
       setSaveFailed(false);
-      toast('Đã lưu thay đổi');
+      toast(tr(aAccount, 'account.saved'));
     } catch (e) {
       const fe = fieldErrors(e);
       setNameError(fe.name ?? '');
       setSaveFailed(true);
-      if (!fe.name) toast(errorMessage(e, 'Chưa lưu được hồ sơ.'), 'danger');
+      if (!fe.name)
+        toast(errorMessage(e, tr(aAccount, 'account.saveFailed')), 'danger');
     } finally {
       setSaving(false);
     }
@@ -160,11 +165,14 @@ function AccountBody({ me }: { me: MeResponse }) {
       const o = myOrgs.find((x) => x.orgId === orgId);
       toast(
         o
-          ? `Đã chuyển sang ${o.orgName} (${ORG_ROLE_LABEL[o.role]})`
-          : 'Đã chuyển sang tài khoản cá nhân',
+          ? tr(aAccount, 'account.switchedOrg', {
+              org: o.orgName,
+              role: orgRoleLabel(o.role),
+            })
+          : tr(aAccount, 'account.switchedPersonal'),
       );
     } catch (e) {
-      toast(errorMessage(e, 'Chưa chuyển được tổ chức.'), 'danger');
+      toast(errorMessage(e, tr(aAccount, 'account.switchFailed')), 'danger');
     } finally {
       setSwitching(false);
     }
@@ -180,9 +188,8 @@ function AccountBody({ me }: { me: MeResponse }) {
       }}
     >
       {saveFailed && (
-        <Notice tone="warning" title="Chưa lưu được hồ sơ">
-          Mất kết nối hoặc tên chưa hợp lệ. Sửa tên rồi bấm Lưu thay đổi; các
-          thay đổi khác không bị mất.
+        <Notice tone="warning" title={t('account.saveFailedTitle')}>
+          {t('account.saveFailedText')}
         </Notice>
       )}
       <Card
@@ -193,23 +200,23 @@ function AccountBody({ me }: { me: MeResponse }) {
           gap: 16,
         }}
       >
-        <h2 className="h3">Hồ sơ</h2>
+        <h2 className="h3">{t('account.profile')}</h2>
         <TextField
-          label="Tên hiển thị"
-          hint="Tên hiện với lớp, người học và bảng xếp hạng."
+          label={t('account.name')}
+          hint={t('account.nameHint')}
           value={name}
           error={nameError}
           onChange={(e) => setName(e.target.value)}
         />
         <TextField
-          label="Email"
-          hint="Email dùng để đăng nhập, không đổi ở đây."
+          label={t('account.email')}
+          hint={t('account.emailHint')}
           value={me.email}
           readOnly
         />
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Button disabled={saving} onClick={() => void save()}>
-            Lưu thay đổi
+            {tc('action.saveChanges')}
           </Button>
         </div>
       </Card>
@@ -230,7 +237,7 @@ function AccountBody({ me }: { me: MeResponse }) {
             gap: 8,
           }}
         >
-          <h2 className="h3">Tổ chức</h2>
+          <h2 className="h3">{t('account.orgs')}</h2>
           <Button
             variant="ghost"
             size="sm"
@@ -239,18 +246,13 @@ function AccountBody({ me }: { me: MeResponse }) {
               setDialog(true);
             }}
           >
-            Đổi
+            {t('account.change')}
           </Button>
         </div>
-        <p className="sm muted">
-          Một tài khoản có thể thuộc nhiều tổ chức, mỗi tổ chức một vai trò.
-          Chọn tổ chức đang làm việc để xem thành viên và lời mời của tổ chức
-          đó.
-        </p>
+        <p className="sm muted">{t('account.orgsIntro')}</p>
         {myOrgs.length === 0 ? (
           <p className="sm" style={{ padding: '12px 0' }}>
-            Bạn chưa thuộc tổ chức nào. Tài khoản cá nhân vẫn soạn quiz, tổ chức
-            live và giao bài.
+            {t('account.noOrgs')}
           </p>
         ) : (
           <ul>
@@ -270,11 +272,11 @@ function AccountBody({ me }: { me: MeResponse }) {
                     {orgName}
                   </span>
                   <span className="sm muted">
-                    Vai trò: {ORG_ROLE_LABEL[role]}
+                    {t('account.roleLine', { role: orgRoleLabel(role) })}
                   </span>
                 </span>
                 {me.activeOrgId === orgId ? (
-                  <Badge bg="var(--success-bg)">Đang làm việc</Badge>
+                  <Badge bg="var(--success-bg)">{t('account.activeOrg')}</Badge>
                 ) : (
                   <Button
                     variant="secondary"
@@ -282,7 +284,7 @@ function AccountBody({ me }: { me: MeResponse }) {
                     disabled={switching}
                     onClick={() => void switchTo(orgId)}
                   >
-                    Chuyển sang
+                    {t('account.switchTo')}
                   </Button>
                 )}
               </li>
@@ -292,7 +294,7 @@ function AccountBody({ me }: { me: MeResponse }) {
         {invitations.state === 'ready' && invitations.data && (
           <>
             <h3 className="md" style={{ marginTop: 8 }}>
-              Lời mời đang chờ
+              {t('account.pendingInvites')}
             </h3>
             <ul>
               {invitations.data.map((inv) => (
@@ -311,14 +313,17 @@ function AccountBody({ me }: { me: MeResponse }) {
                       {inv.orgName}
                     </span>
                     <span className="sm muted">
-                      Vai trò: {ORG_ROLE_LABEL[inv.role]} · {inv.invitedBy} mời
+                      {t('account.inviteLine', {
+                        role: orgRoleLabel(inv.role),
+                        name: inv.invitedBy,
+                      })}
                     </span>
                   </span>
                   {inv.expired ? (
-                    <Badge>Hết hạn</Badge>
+                    <Badge>{t('account.expired')}</Badge>
                   ) : (
                     <Button size="sm" to={P.invitation(inv.memberId)}>
-                      Xem lời mời
+                      {t('account.viewInvite')}
                     </Button>
                   )}
                 </li>
@@ -337,9 +342,9 @@ function AccountBody({ me }: { me: MeResponse }) {
               padding: '8px 0',
             }}
           >
-            Không tải được lời mời đang chờ.
+            {t('account.invitesFailed')}
             <Button variant="ghost" size="sm" onClick={invitations.retry}>
-              Thử lại
+              {tc('action.retry')}
             </Button>
           </p>
         )}
@@ -353,12 +358,12 @@ function AccountBody({ me }: { me: MeResponse }) {
           gap: 12,
         }}
       >
-        <h2 className="h3">Giao diện</h2>
+        <h2 className="h3">{tp('language.label')}</h2>
+        <LanguageSwitch />
+        <p className="cap muted">{tp('language.hint')}</p>
+        <h2 className="h3">{tp('theme.label')}</h2>
         <ThemeSwitch />
-        <p className="cap muted">
-          Theo máy đổi theo chế độ sáng, tối của thiết bị. Màn live và màn chiếu
-          luôn dùng nền tối Sân khấu.
-        </p>
+        <p className="cap muted">{tp('theme.hint')}</p>
       </Card>
 
       <Card
@@ -369,34 +374,31 @@ function AccountBody({ me }: { me: MeResponse }) {
           gap: 12,
         }}
       >
-        <h2 className="h3">Đăng nhập</h2>
+        <h2 className="h3">{t('account.signInSection')}</h2>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           <Button variant="secondary" icon={KeyRound} to={P.forgot}>
-            Đổi mật khẩu
+            {t('account.changePassword')}
           </Button>
           <Button
             variant="secondary"
             icon={LogOut}
             onClick={() => void signOut().then(() => nav(P.login()))}
           >
-            Đăng xuất
+            {t('account.signOut')}
           </Button>
         </div>
-        <p className="cap muted">
-          Đăng xuất khỏi thiết bị này. Bài đang làm dở vẫn được lưu và tiếp tục
-          được ở thiết bị khác.
-        </p>
+        <p className="cap muted">{t('account.signOutHint')}</p>
       </Card>
 
       {dialog && (
         <Dialog
-          title="Chuyển tổ chức đang làm việc"
+          title={t('account.switchDialog')}
           width={480}
           onClose={() => setDialog(false)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setDialog(false)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button
                 disabled={switching}
@@ -405,7 +407,7 @@ function AccountBody({ me }: { me: MeResponse }) {
                   void switchTo(pick);
                 }}
               >
-                Chuyển
+                {t('account.switch')}
               </Button>
             </>
           }
@@ -416,15 +418,15 @@ function AccountBody({ me }: { me: MeResponse }) {
                 key={orgId}
                 name="org"
                 label={orgName}
-                sub={ORG_ROLE_LABEL[role]}
+                sub={orgRoleLabel(role)}
                 checked={pick === orgId}
                 onChange={() => setPick(orgId)}
               />
             ))}
             <Radio
               name="org"
-              label="Tài khoản cá nhân"
-              sub="Không thuộc tổ chức nào; vẫn soạn quiz, tổ chức live và giao bài."
+              label={t('account.personal')}
+              sub={t('account.personalHint')}
               checked={pick === ''}
               onChange={() => setPick('')}
             />

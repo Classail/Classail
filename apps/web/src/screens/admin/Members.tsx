@@ -42,9 +42,11 @@ import {
 } from '../../ui';
 import { P } from '../../routes';
 import { InviteDialog } from './InviteDialog';
+import { common, useT } from '@/lib/i18n';
+import { cAdmin } from '@/lib/i18n/messages/c-admin';
 import {
   fmtDate,
-  ORG_ROLE_LABEL,
+  orgRoleLabel,
   useAdminOrg,
   useDebounced,
   useOnline,
@@ -59,13 +61,12 @@ const STATUS_BADGE: Record<MemberStatus, BadgeKind> = {
 /** RB-44: Quản trị là tài khoản riêng, không đổi qua lại với Giảng viên/Người học. */
 const roleChoices = (r: OrgRole): OrgRole[] =>
   r === 'ADMIN' ? ['ADMIN'] : ['TEACHER', 'LEARNER'];
-const ROLE_SUB: Record<OrgRole, string> = {
-  ADMIN: 'Tài khoản quản trị riêng: chỉ mời và quản lý thành viên.',
-  TEACHER:
-    'Phân nhóm trong tổ chức; vẫn soạn quiz và tổ chức live như mọi tài khoản thường.',
-  LEARNER: 'Phân nhóm trong tổ chức.',
-};
-const HEADS = ['Tên', 'Email', 'Vai trò', 'Trạng thái', ''];
+const HEAD_KEYS = [
+  'members.head.name',
+  'members.head.email',
+  'members.head.role',
+  'members.head.status',
+] as const;
 const PAGE_SIZE = 20;
 
 type Filter = 'all' | OrgRole;
@@ -81,6 +82,9 @@ type Summary = {
 export function MembersPage({ invite = false }: { invite?: boolean }) {
   const { org: membership, orgId, isAdmin, noOrg } = useAdminOrg();
   const offline = !useOnline();
+  const t = useT(cAdmin);
+  const tc = useT(common);
+  const HEADS = [...HEAD_KEYS.map((k) => t(k)), ''];
 
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim(), 300);
@@ -207,7 +211,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
 
   const inviteBtn = (
     <Button icon={Plus} to={P.orgInvite} disabled={offline}>
-      Mời thành viên
+      {t('members.invite')}
     </Button>
   );
 
@@ -223,10 +227,10 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
       });
       replaceRow(updated);
       if (filter !== 'all') void list.reload();
-      toast('Đã lưu vai trò');
+      toast(t('members.roleSaved'));
       return true;
     } catch (e) {
-      toast(errorMessage(e, 'Chưa lưu được vai trò.'), 'danger');
+      toast(errorMessage(e, t('members.roleSaveFailed')), 'danger');
       return false;
     } finally {
       setBusy(false);
@@ -236,7 +240,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
   const onRole = (m: MemberView, role: OrgRole) => {
     if (role === m.role) return;
     if (isLastAdmin(m)) {
-      toast('Tổ chức cần ít nhất một quản trị viên.', 'warning');
+      toast(t('members.needAdmin'), 'warning');
       return;
     }
     void saveRole(m, role);
@@ -253,9 +257,11 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
       );
       replaceRow(updated);
       void summary.reload();
-      toast(m.status === 'DECLINED' ? 'Đã mời lại' : 'Đã gửi lại lời mời');
+      toast(
+        m.status === 'DECLINED' ? t('members.reinvited') : t('members.resent'),
+      );
     } catch (e) {
-      toast(errorMessage(e, 'Chưa gửi lại được lời mời.'), 'danger');
+      toast(errorMessage(e, t('members.resendFailed')), 'danger');
     } finally {
       setBusy(false);
     }
@@ -267,11 +273,11 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
     setBusy(true);
     try {
       await api<void>(`${base}/members/${m.id}`, { method: 'DELETE' });
-      toast(`Đã loại ${m.name} khỏi tổ chức`);
+      toast(t('members.removed', { name: m.name }));
       setRemoveFor(null);
       refresh();
     } catch (e) {
-      toast(errorMessage(e, 'Chưa loại được thành viên.'), 'danger');
+      toast(errorMessage(e, t('members.removeFailed')), 'danger');
     } finally {
       setBusy(false);
     }
@@ -290,10 +296,9 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
   if (summary.state === 'error' || (list.state === 'error' && !pageData))
     body = (
       <ErrorState
-        title="Không tải được danh sách thành viên"
+        title={t('members.loadErrorTitle')}
         text={
-          (summary.error ?? list.error)?.message ??
-          'Máy chủ không phản hồi. Dữ liệu của bạn không bị mất; kiểm tra mạng rồi bấm Thử lại.'
+          (summary.error ?? list.error)?.message ?? t('members.loadErrorText')
         }
         onRetry={() => {
           summary.retry();
@@ -308,11 +313,11 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
       <Card>
         <EmptyState
           icon={Users}
-          title="Chưa có thành viên nào"
-          text="Mời đồng nghiệp và người học bằng email. Email đã có tài khoản nhận lời mời; email chưa có sẽ được tạo tài khoản và kích hoạt."
+          title={t('members.emptyTitle')}
+          text={t('members.emptyText')}
           action={
             <Button icon={Plus} to={P.orgInvite}>
-              Mời thành viên
+              {t('members.invite')}
             </Button>
           }
         />
@@ -322,20 +327,24 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
     body = (
       <>
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-          <Stat label="Thành viên" value={counts.JOINED} sub="đã tham gia" />
           <Stat
-            label="Chờ chấp nhận"
+            label={t('members.statMembers')}
+            value={counts.JOINED}
+            sub={t('members.statMembersSub')}
+          />
+          <Stat
+            label={t('members.statPending')}
             value={counts.PENDING}
-            sub="đã có tài khoản (TH1)"
+            sub={t('members.statPendingSub')}
             color="var(--info)"
           />
           <Stat
-            label="Chưa kích hoạt"
+            label={t('members.statInactive')}
             value={counts.INACTIVE}
-            sub="tài khoản do tổ chức tạo (TH2)"
+            sub={t('members.statInactiveSub')}
             color="var(--warning)"
           />
-          <Stat label="Đã từ chối" value={counts.DECLINED} />
+          <Stat label={t('members.statDeclined')} value={counts.DECLINED} />
         </div>
         <div
           style={{
@@ -364,7 +373,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
               id="member-search"
               className="input"
               type="text"
-              placeholder="Tìm theo tên hoặc email"
+              placeholder={t('members.searchPlaceholder')}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -376,7 +385,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
           <div
             style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
             role="group"
-            aria-label="Lọc theo vai trò"
+            aria-label={t('members.filterLabel')}
           >
             {(['all', 'TEACHER', 'LEARNER', 'ADMIN'] as Filter[]).map((f) => (
               <Chip
@@ -387,7 +396,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                   setPage(1);
                 }}
               >
-                {f === 'all' ? 'Tất cả' : ORG_ROLE_LABEL[f]}
+                {f === 'all' ? t('members.all') : orgRoleLabel(f)}
               </Chip>
             ))}
           </div>
@@ -409,13 +418,11 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                   <td>
                     <select
                       className="input"
-                      aria-label={`Vai trò của ${m.name}`}
+                      aria-label={t('members.roleOf', { name: m.name })}
                       value={m.role}
                       disabled={offline || busy || m.role === 'ADMIN'}
                       title={
-                        m.role === 'ADMIN'
-                          ? 'Quản trị là tài khoản riêng, không đổi vai trò.'
-                          : undefined
+                        m.role === 'ADMIN' ? t('members.adminFixed') : undefined
                       }
                       onChange={(e) => onRole(m, e.target.value as OrgRole)}
                       style={{
@@ -427,7 +434,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                     >
                       {roleChoices(m.role).map((r) => (
                         <option key={r} value={r}>
-                          {ORG_ROLE_LABEL[r]}
+                          {orgRoleLabel(r)}
                         </option>
                       ))}
                     </select>
@@ -443,7 +450,9 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                           marginTop: 2,
                         }}
                       >
-                        Hết hạn {fmtDate(m.expiresAt)}
+                        {t('members.expiredOn', {
+                          date: fmtDate(m.expiresAt),
+                        })}
                       </span>
                     )}
                   </td>
@@ -464,7 +473,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                           disabled={offline || busy}
                           onClick={() => void resend(m)}
                         >
-                          Gửi lại
+                          {t('members.resend')}
                         </Button>
                       )}
                       {m.status === 'DECLINED' && (
@@ -475,7 +484,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                           disabled={offline || busy}
                           onClick={() => void resend(m)}
                         >
-                          Mời lại
+                          {t('members.reinvite')}
                         </Button>
                       )}
                       <span data-menu>
@@ -484,7 +493,9 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                           variant="ghost"
                           iconOnly
                           icon={MoreHorizontal}
-                          aria-label={`Thêm hành động cho ${m.name}`}
+                          aria-label={t('members.moreActions', {
+                            name: m.name,
+                          })}
                           aria-haspopup="menu"
                           aria-expanded={menu?.id === m.id}
                           onClick={(e) => openMenu(e, m)}
@@ -501,7 +512,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                     className="muted"
                     style={{ textAlign: 'center', height: 80 }}
                   >
-                    Không có thành viên phù hợp. Thử đổi từ khoá hoặc bộ lọc.
+                    {t('members.noMatch')}
                   </td>
                 </tr>
               )}
@@ -519,7 +530,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
             }}
           >
             <span className="sm muted num">
-              Trang {page}/{pages} · {total} thành viên
+              {t('members.pageInfo', { page, pages, total })}
             </span>
             <div style={{ display: 'flex', gap: 8 }}>
               <Button
@@ -529,7 +540,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                Trang trước
+                {t('members.prevPage')}
               </Button>
               <Button
                 size="sm"
@@ -538,29 +549,24 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                 disabled={page >= pages}
                 onClick={() => setPage((p) => Math.min(pages, p + 1))}
               >
-                Trang sau
+                {t('members.nextPage')}
               </Button>
             </div>
           </div>
         )}
-        <p className="sm muted">
-          Vai trò chỉ dùng để phân nhóm trong tổ chức. Mọi tài khoản, trong hay
-          ngoài tổ chức, đều soạn quiz, tổ chức live, giao bài và làm bài.
-        </p>
+        <p className="sm muted">{t('members.roleNote')}</p>
       </>
     );
 
   return (
     <TeacherShell
       role="admin"
-      active="Thành viên"
-      title="Thành viên"
+      active="members"
+      title={t('members.title')}
       sub={`${org?.name ?? membership?.orgName ?? ''} · Enterprise${org?.domain ? ` · ${org.domain}` : ''}`}
       actions={inviteBtn}
       banner={
-        offline ? (
-          <OfflineBanner sub="Chưa thể mời hay đổi vai trò. Dữ liệu đang xem là bản đã tải." />
-        ) : undefined
+        offline ? <OfflineBanner sub={t('members.offlineSub')} /> : undefined
       }
     >
       {body}
@@ -568,7 +574,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
       {menu && menuMember && (
         <div
           role="menu"
-          aria-label="Hành động"
+          aria-label={t('members.actions')}
           data-menu
           style={{
             position: 'fixed',
@@ -595,9 +601,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
               cursor: 'pointer',
             }}
             title={
-              menuMember.role === 'ADMIN'
-                ? 'Quản trị là tài khoản riêng, không đổi vai trò.'
-                : undefined
+              menuMember.role === 'ADMIN' ? t('members.adminFixed') : undefined
             }
             onClick={() => {
               setRoleFor(menuMember);
@@ -605,18 +609,14 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
             }}
           >
             <Ic i={Pencil} size={18} />
-            Đổi vai trò
+            {t('members.changeRole')}
           </button>
           <button
             type="button"
             role="menuitem"
             className="navitem"
             disabled={offline || busy || isLastAdmin(menuMember)}
-            title={
-              isLastAdmin(menuMember)
-                ? 'Tổ chức cần ít nhất một quản trị viên.'
-                : undefined
-            }
+            title={isLastAdmin(menuMember) ? t('members.needAdmin') : undefined}
             style={{
               width: '100%',
               background: 'transparent',
@@ -631,11 +631,11 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
             }}
           >
             <Ic i={UserMinus} size={18} />
-            Loại khỏi tổ chức
+            {t('members.remove')}
           </button>
           {isLastAdmin(menuMember) && (
             <p className="cap muted" style={{ padding: '4px 14px 6px' }}>
-              Quản trị viên cuối cùng không thể bị loại.
+              {t('members.lastAdmin')}
             </p>
           )}
         </div>
@@ -654,25 +654,24 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
       )}
       {removeFor && (
         <Dialog
-          title={`Loại ${removeFor.name} khỏi tổ chức?`}
+          title={t('members.removeTitle', { name: removeFor.name })}
           onClose={() => setRemoveFor(null)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setRemoveFor(null)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button
                 variant="danger"
                 disabled={busy || offline}
                 onClick={() => void remove(removeFor)}
               >
-                Loại khỏi tổ chức
+                {t('members.remove')}
               </Button>
             </>
           }
         >
-          Quiz, lớp và kết quả do bạn ấy tạo vẫn được giữ; chỉ gỡ vai trò trong
-          tổ chức. Bạn ấy có thể được mời lại sau.
+          {t('members.removeText')}
         </Dialog>
       )}
       {invite && <InviteDialog orgId={orgId} onSent={refresh} />}
@@ -694,21 +693,23 @@ function RoleDialog({
   onSave: (r: OrgRole) => void;
 }) {
   const [role, setRole] = useState<OrgRole>(member.role);
+  const t = useT(cAdmin);
+  const tc = useT(common);
   const blocked = lastAdmin && role !== 'ADMIN';
   return (
     <Dialog
-      title={`Đổi vai trò của ${member.name}`}
+      title={t('members.roleTitle', { name: member.name })}
       onClose={onClose}
       actions={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Huỷ
+            {tc('action.cancel')}
           </Button>
           <Button
             disabled={blocked || saving || role === member.role}
             onClick={() => onSave(role)}
           >
-            Lưu vai trò
+            {t('members.saveRole')}
           </Button>
         </>
       }
@@ -720,8 +721,8 @@ function RoleDialog({
         <Radio
           key={r}
           name="role"
-          label={ORG_ROLE_LABEL[r]}
-          sub={ROLE_SUB[r]}
+          label={orgRoleLabel(r)}
+          sub={t(`members.roleSub.${r}`)}
           checked={role === r}
           onChange={() => setRole(r)}
         />
@@ -732,14 +733,11 @@ function RoleDialog({
           style={{ color: 'var(--warning)', marginTop: 8 }}
           role="alert"
         >
-          Tổ chức cần ít nhất một quản trị viên. Chọn người khác làm quản trị
-          trước khi đổi vai trò này.
+          {t('members.lastAdminBlocked')}
         </p>
       )}
       <p className="sm muted" style={{ marginTop: 8 }}>
-        Giảng viên và Người học chỉ dùng để phân nhóm; đổi qua lại không đổi
-        quyền với quiz, lớp hay kết quả của họ. Quản trị là tài khoản riêng:
-        muốn đổi thì loại khỏi tổ chức rồi mời tài khoản khác.
+        {t('members.roleDialogNote')}
       </p>
     </Dialog>
   );

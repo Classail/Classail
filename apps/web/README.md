@@ -58,12 +58,14 @@ Vai trò chỉ có nghĩa trong một tổ chức, nên sau khi đăng nhập (k
 
 ## Quy ước
 
-- URL viết tiếng Anh, chữ thường, nối bằng gạch ngang (`/learn/join-class`), kể cả tham số truy vấn (`?code=`, `?reason=`). Chữ hiển thị vẫn là tiếng Việt.
+- URL viết tiếng Anh, chữ thường, nối bằng gạch ngang (`/learn/join-class`), kể cả tham số truy vấn (`?code=`, `?reason=`). Chữ hiển thị qua i18n (tiếng Việt mặc định, tiếng Anh).
 - Màn hình nằm ở `src/screens/<nhóm>/`, dòng đầu `'use client'`. `page.tsx` trong `src/app` chỉ import màn hình và render, ví dụ `import Classes from '@/screens/teacher/Classes'; export default function Page() { return <Classes />; }`.
 - Điều hướng import từ `@/lib/router`, không import trực tiếp `next/navigation`; tham số động trong tên thư mục (`[classId]`) phải khớp tên màn hình đọc qua `useParams`.
 - Dùng token qua biến CSS (`var(--ink)`, `var(--c-primary)`, …) hoặc lớp Tailwind đã ánh xạ (`text-ink`, `bg-c-primary`). Không viết hex. Màu vai trò đổi bằng class `role-*` ở khung.
-- Mỗi màn có dữ liệu máy chủ phải có đủ rỗng, đang tải, lỗi (và mất kết nối, đã khoá, không có quyền nếu áp dụng). Tải dữ liệu bằng `useApiQuery` (`lib/query.ts`), gọi API bằng `api()` (`lib/api.ts`); hiện trạng thái bằng `Gate` hoặc `ErrorState`/`EmptyState`/`Skel*`. Lỗi từ API đã là tiếng Việt (`ApiError.message`), lỗi theo trường lấy bằng `fieldErrors()`.
+- Mỗi màn có dữ liệu máy chủ phải có đủ rỗng, đang tải, lỗi (và mất kết nối, đã khoá, không có quyền nếu áp dụng). Tải dữ liệu bằng `useApiQuery` (`lib/query.ts`), gọi API bằng `api()` (`lib/api.ts`); hiện trạng thái bằng `Gate` hoặc `ErrorState`/`EmptyState`/`Skel*`. Thông báo lỗi lấy bằng `errorMessage()` (tiếng Việt dùng câu máy chủ trả, tiếng Anh dùng câu theo mã lỗi), lỗi theo trường lấy bằng `fieldErrors()`.
 - Copy tiếng Việt theo `DESIGN.md` §8; mã BRD không hiện trong giao diện.
+- **Ngôn ngữ (F54, RB-96):** không viết chữ cứng trong màn hình. Chữ của mỗi nhóm màn nằm ở `src/lib/i18n/messages/*.ts` (`defineMessages(vi, en)`), lấy bằng `useT`/`tr`; ngày giờ dùng `localeTag()`/`useLocaleTag()`. Hướng dẫn và bảng thuật ngữ: `src/lib/i18n/GUIDE.md`. CI chạy `pnpm nx run @aquora/web:check-i18n` để chặn chuỗi tiếng Việt viết cứng.
+- **Giao diện Sáng, Tối (F55, RB-97):** `lib/theme.ts` đặt `data-theme` ở `<html>`; màn hình chỉ dùng token để tự đổi theo (`DESIGN.md` §2, Đất sét tối).
 - Kiểu request/response, mã lỗi và hằng số dùng chung với backend import từ `@aquora/contracts` (`libs/shared/contracts`), không định nghĩa lại. Điểm, hạng, tỷ lệ lấy từ API, web không tự tính lại.
 - Phiên đăng nhập nằm ở trình duyệt nên `components/Providers.tsx` chỉ dựng giao diện sau khi trình duyệt đã gắn (tránh lệch SSR), rồi tải `GET /me`.
 

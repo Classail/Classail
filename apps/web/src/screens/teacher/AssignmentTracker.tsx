@@ -23,6 +23,8 @@ import { useApiQuery } from '../../lib/query';
 import { Forbidden, Gate } from './Gate';
 import { dayTime, hhmm } from './format';
 import { resendActivation } from './classApi';
+import { common, tr, useT } from '../../lib/i18n';
+import { dAssignmentTracker } from '../../lib/i18n/messages/d-assignment-tracker';
 
 const KIND: Record<CompletionStatus, BadgeKind> = {
   NOT_STARTED: 'attempt-not-started',
@@ -37,6 +39,8 @@ export default function AssignmentTracker() {
   const [confirm, setConfirm] = useState(false);
   const [closing, setClosing] = useState(false);
   const [resending, setResending] = useState<string | null>(null);
+  const t = useT(dAssignmentTracker);
+  const tc = useT(common);
 
   const q = useApiQuery(
     ['assignment', id],
@@ -66,10 +70,14 @@ export default function AssignmentTracker() {
   const total = asg?.questionCount ?? 0;
   const closed = asg?.status === 'CLOSED';
   const sub = asg
-    ? `${asg.classId ? `Giao cho ${asg.className}` : 'Giao bài · Link mở'} · ${
+    ? `${asg.classId ? t('assignedTo', { name: asg.className ?? '' }) : t('openLink')} · ${
         closed
-          ? `Đã đóng lúc ${hhmm(Date.parse(asg.closedAt ?? asg.openedAt))}`
-          : `Đang mở từ ${dayTime(Date.parse(asg.openedAt)).toLowerCase()}`
+          ? t('closedAt', {
+              time: hhmm(Date.parse(asg.closedAt ?? asg.openedAt)),
+            })
+          : t('openSince', {
+              when: dayTime(Date.parse(asg.openedAt)).toLowerCase(),
+            })
       }`
     : undefined;
   const count = (st: CompletionStatus) =>
@@ -89,7 +97,7 @@ export default function AssignmentTracker() {
   const link = `${BASE_URL}${P.attempt(id)}`;
   const copy = () => {
     void navigator.clipboard?.writeText(link);
-    toast('Đã sao chép link');
+    toast(tr(dAssignmentTracker, 'linkCopied'));
   };
 
   const resend = async (accountId: string, name: string) => {
@@ -97,9 +105,9 @@ export default function AssignmentTracker() {
     setResending(accountId);
     try {
       await resendActivation(asg.classId, accountId);
-      toast(`Đã gửi lại email kích hoạt cho ${name}`);
+      toast(tr(dAssignmentTracker, 'resent', { name }));
     } catch (e) {
-      toast(errorMessage(e, 'Không gửi lại được email kích hoạt.'), 'danger');
+      toast(errorMessage(e, tr(dAssignmentTracker, 'resendFailed')), 'danger');
     } finally {
       setResending(null);
     }
@@ -113,9 +121,9 @@ export default function AssignmentTracker() {
       });
       q.setData(next);
       setConfirm(false);
-      toast('Đã đóng bài');
+      toast(tr(dAssignmentTracker, 'closed'));
     } catch (e) {
-      toast(errorMessage(e, 'Không đóng được bài. Thử lại sau.'), 'danger');
+      toast(errorMessage(e, tr(dAssignmentTracker, 'closeFailed')), 'danger');
       // Bài đã được đóng ở nơi khác: tải lại để hiện trạng thái mới.
       if (isApiError(e, 'ASSIGNMENT_CLOSED')) {
         setConfirm(false);
@@ -128,20 +136,20 @@ export default function AssignmentTracker() {
 
   return (
     <TeacherShell
-      active="Hoạt động"
-      title={asg?.title ?? 'Giao bài'}
+      active="activities"
+      title={asg?.title ?? t('fallbackTitle')}
       sub={sub}
       actions={
         q.state === 'ready' || q.state === 'empty' ? (
           <>
             <Button variant="secondary" icon={Link2} onClick={copy}>
-              Sao chép link
+              {t('copyLink')}
             </Button>
             {closed ? (
-              <Button to={P.report(id)}>Xem báo cáo</Button>
+              <Button to={P.report(id)}>{t('viewReport')}</Button>
             ) : (
               <Button variant="danger" onClick={() => setConfirm(true)}>
-                Đóng bài
+                {t('close')}
               </Button>
             )}
           </>
@@ -151,14 +159,14 @@ export default function AssignmentTracker() {
       <Gate
         state={q.state}
         retry={q.retry}
-        error={{ title: 'Không tải được danh sách hoàn thành' }}
+        error={{ title: t('loadFailed') }}
         loading={
           <SkelTable
             heads={[
-              'Người học',
-              'Trạng thái',
-              'Đã trả lời',
-              'Lưu lần cuối',
+              t('col.learner'),
+              t('col.status'),
+              t('col.answered'),
+              t('col.lastSaved'),
               '',
             ]}
             rows={4}
@@ -168,11 +176,11 @@ export default function AssignmentTracker() {
           <Card>
             <EmptyState
               icon={Users}
-              title="Chưa có ai bắt đầu làm bài"
-              text="Chia sẻ link mở hoặc chờ người học trong lớp vào bài. Danh sách hoàn thành hiện khi có ít nhất một lượt."
+              title={t('empty.title')}
+              text={t('empty.text')}
               action={
                 <Button variant="secondary" icon={Link2} onClick={copy}>
-                  Sao chép link
+                  {t('copyLink')}
                 </Button>
               }
             />
@@ -181,38 +189,42 @@ export default function AssignmentTracker() {
       >
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
           <Stat
-            label="Đã nộp"
+            label={t('stat.submitted')}
             value={submitted}
-            sub={`trên ${recipients} người học`}
+            sub={t('stat.ofLearners', { count: recipients })}
           />
           {closed ? (
             <Stat
-              label="Bị chốt khi đóng"
+              label={t('stat.autoClosed')}
               value={autoClosed}
-              sub="giữ câu đã trả lời"
+              sub={t('stat.autoClosedSub')}
             />
           ) : (
-            <Stat label="Đang làm" value={working} sub="lượt dở" />
+            <Stat
+              label={t('stat.working')}
+              value={working}
+              sub={t('stat.workingSub')}
+            />
           )}
           <Stat
-            label="Chưa bắt đầu"
+            label={t('stat.notStarted')}
             value={notStarted}
-            sub={closed ? 'không tạo lượt' : 'chưa mở bài'}
+            sub={closed ? t('stat.noAttempt') : t('stat.notOpened')}
           />
           <Stat
-            label="Chưa kích hoạt"
+            label={t('stat.inactive')}
             value={inactive}
-            sub="đã chốt danh sách"
+            sub={t('stat.inactiveSub')}
           />
           <Stat
-            label="Hoàn tất"
+            label={t('stat.complete')}
             value={`${pct}%`}
             sub={`${finalized} / ${recipients}`}
           />
         </div>
         <ProgressBar
           value={asg?.completionRate ?? 0}
-          label={`Tỷ lệ hoàn tất ${pct}%`}
+          label={t('completionRate', { pct })}
         />
         <Card style={{ overflow: 'hidden' }}>
           <div
@@ -224,17 +236,17 @@ export default function AssignmentTracker() {
               borderBottom: '1px solid var(--border)',
             }}
           >
-            <span className="label">Danh sách lớp đã chốt · {rows.length}</span>
-            <span className="cap muted">Lượt đang làm lưu ngay khi chạm</span>
+            <span className="label">{t('roster', { count: rows.length })}</span>
+            <span className="cap muted">{t('savesInstantly')}</span>
           </div>
           <table className="table">
             <thead>
               <tr>
-                <th>Người học</th>
-                <th>Lượt làm</th>
-                <th>Đã trả lời</th>
-                <th>Nộp lúc</th>
-                <th aria-label="Thao tác" />
+                <th>{t('col.learner')}</th>
+                <th>{t('col.attempt')}</th>
+                <th>{t('col.answered')}</th>
+                <th>{t('col.submittedAt')}</th>
+                <th aria-label={t('col.actions')} />
               </tr>
             </thead>
             <tbody>
@@ -252,7 +264,7 @@ export default function AssignmentTracker() {
                     <td className="num">
                       {none
                         ? closed
-                          ? 'Không có lượt'
+                          ? t('noAttempt')
                           : '—'
                         : `${r.answeredCount}/${total}`}
                     </td>
@@ -270,8 +282,8 @@ export default function AssignmentTracker() {
                           onClick={() => void resend(r.accountId, r.name)}
                         >
                           {resending === r.accountId
-                            ? 'Đang gửi…'
-                            : 'Gửi lại email'}
+                            ? t('sending')
+                            : t('resend')}
                         </Button>
                       ) : (
                         '—'
@@ -287,7 +299,7 @@ export default function AssignmentTracker() {
 
       {confirm && (
         <Dialog
-          title="Đóng bài?"
+          title={t('dialog.title')}
           onClose={() => setConfirm(false)}
           actions={
             <>
@@ -296,22 +308,20 @@ export default function AssignmentTracker() {
                 disabled={closing}
                 onClick={() => setConfirm(false)}
               >
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button
                 variant="danger"
                 disabled={closing}
                 onClick={() => void close()}
               >
-                Đóng bài
+                {t('close')}
               </Button>
             </>
           }
         >
-          {working} lượt đang làm sẽ bị chốt với các câu đã trả lời.{' '}
-          {notStarted} người chưa bắt đầu sẽ không có lượt. Sau khi đóng, người
-          học xem được điểm và đáp án; không mở lại được.
-          {!started && ' Chưa có ai bắt đầu làm bài.'}
+          {t('dialog.text', { working, notStarted })}
+          {!started && t('dialog.nobodyStarted')}
         </Dialog>
       )}
     </TeacherShell>

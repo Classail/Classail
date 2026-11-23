@@ -19,56 +19,46 @@ import type {
 import { api, errorMessage, isApiError } from '@/lib/api';
 import { Button, Dialog, Ic, SelectField, TextArea, toast } from '../../ui';
 import { P } from '../../routes';
-import { ORG_ROLE_LABEL, useDebounced, useOnline } from './hooks';
+import { orgRoleLabel, useDebounced, useOnline } from './hooks';
+import { common, useT } from '@/lib/i18n';
+import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
 /** Mỗi lần mời tối đa 50 email (InviteDto). */
 const MAX_EMAILS = 50;
 
 const KIND: Record<
   InviteOutcome,
-  { icon: LucideIcon; color: string; bg: string; note: string; tag: string }
+  { icon: LucideIcon; color: string; bg: string }
 > = {
   TH1: {
     icon: Mail,
     color: 'var(--info)',
     bg: 'var(--info-bg)',
-    note: 'Đã có tài khoản · nhận email và thông báo trong app',
-    tag: 'TH1 · Mời',
   },
   TH2: {
     icon: UserPlus,
     color: 'var(--warning)',
     bg: 'var(--warning-bg)',
-    note: 'Chưa có tài khoản · tạo tài khoản, gửi liên kết kích hoạt',
-    tag: 'TH2 · Tạo',
   },
   INVALID: {
     icon: TriangleAlert,
     color: 'var(--danger)',
     bg: 'var(--danger-bg)',
-    note: 'Chưa đúng định dạng email',
-    tag: 'Sai',
   },
   BUSY: {
     icon: TriangleAlert,
     color: 'var(--warning)',
     bg: 'var(--warning-bg)',
-    note: 'Tài khoản này đang dùng để dạy hoặc học. Quản trị cần email riêng',
-    tag: 'Không mời',
   },
   ADMIN: {
     icon: TriangleAlert,
     color: 'var(--warning)',
     bg: 'var(--warning-bg)',
-    note: 'Đây là tài khoản quản trị, không mời làm Giảng viên hay Người học',
-    tag: 'Không mời',
   },
   SKIP: {
     icon: Info,
     color: 'var(--muted-foreground)',
     bg: 'var(--neutral-bg)',
-    note: 'Đã là thành viên hoặc đang có lời mời, sẽ bỏ qua',
-    tag: 'Bỏ qua',
   },
 };
 
@@ -98,6 +88,8 @@ export function InviteDialog({
 }) {
   const nav = useNavigate();
   const online = useOnline();
+  const t = useT(cAdmin);
+  const tc = useT(common);
   const [text, setText] = useState('');
   const [role, setRole] = useState<OrgRole>('TEACHER');
   const [sending, setSending] = useState(false);
@@ -136,7 +128,7 @@ export function InviteDialog({
         if (!alive) return;
         setPreviewError({
           key: debouncedKey,
-          message: errorMessage(e, 'Chưa xem trước được danh sách email.'),
+          message: errorMessage(e, t('invite.previewFailed')),
         });
       });
     return () => {
@@ -160,9 +152,9 @@ export function InviteDialog({
       ? previewError.message
       : undefined;
   const inputError = tooMany
-    ? `Mỗi lần mời tối đa ${MAX_EMAILS} email. Bớt email rồi gửi lại.`
+    ? t('invite.tooMany', { max: MAX_EMAILS })
     : hasInvalid
-      ? `Email thứ ${firstInvalid} chưa đúng định dạng. Sửa rồi gửi lại.`
+      ? t('invite.invalidAt', { n: firstInvalid })
       : loadError;
 
   const send = async () => {
@@ -177,19 +169,19 @@ export function InviteDialog({
         `/organizations/${orgId}/invitations`,
         { method: 'POST', body },
       );
-      if (res.sent === 0)
-        toast('Không có email nào cần mời. Danh sách đã thay đổi.', 'warning');
+      if (res.sent === 0) toast(t('invite.nothingToSend'), 'warning');
       else
-        toast(res.sent === 1 ? 'Đã gửi lời mời' : `Đã gửi ${res.sent} lời mời`);
+        toast(
+          res.sent === 1
+            ? t('invite.sentOne')
+            : t('invite.sentMany', { count: res.sent }),
+        );
       onSent?.();
       nav(P.orgMembers);
     } catch (e) {
       if (isApiError(e, 'AUTH_NOT_CONFIGURED'))
-        toast(
-          'Máy chủ chưa cấu hình dịch vụ đăng nhập nên chưa tạo được tài khoản cho email mới (TH2). Chỉ mời được email đã có tài khoản.',
-          'danger',
-        );
-      else toast(errorMessage(e, 'Chưa gửi được lời mời.'), 'danger');
+        toast(t('invite.authNotConfigured'), 'danger');
+      else toast(errorMessage(e, t('invite.sendFailed')), 'danger');
       // Có thể một phần đã gửi: xem trước lại để hiện đúng trạng thái từng email.
       setTick((n) => n + 1);
       onSent?.();
@@ -200,25 +192,25 @@ export function InviteDialog({
 
   return (
     <Dialog
-      title="Mời thành viên"
+      title={t('invite.title')}
       width={560}
       onClose={close}
       actions={
         <>
           <Button variant="ghost" onClick={close}>
-            Huỷ
+            {tc('action.cancel')}
           </Button>
           <Button icon={Send} disabled={!canSend} onClick={() => void send()}>
             {sendable.length > 0 && !hasInvalid
-              ? `Gửi lời mời (${sendable.length})`
-              : 'Gửi lời mời'}
+              ? t('invite.sendCount', { count: sendable.length })
+              : t('invite.send')}
           </Button>
         </>
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <TextArea
-          label="Email (mỗi dòng một email)"
+          label={t('invite.emailsLabel')}
           value={text}
           rows={3}
           placeholder={'ten@hcmus.edu.vn\nten.khac@hcmus.edu.vn'}
@@ -226,23 +218,25 @@ export function InviteDialog({
           onChange={(e) => setText(e.target.value)}
         />
         <SelectField
-          label="Vai trò trong tổ chức"
+          label={t('invite.roleLabel')}
           value={role}
-          hint="Giảng viên và Người học đổi qua lại được. Quản trị là tài khoản riêng."
+          hint={t('invite.roleHint')}
           onChange={(e) => setRole(e.target.value as OrgRole)}
           options={(['TEACHER', 'LEARNER', 'ADMIN'] as OrgRole[]).map((r) => ({
             value: r,
-            label: ORG_ROLE_LABEL[r],
+            label: orgRoleLabel(r),
           }))}
         />
         {!online && (
           <p className="sm" style={{ color: 'var(--warning)' }} role="status">
-            Đang mất kết nối. Chờ kết nối lại rồi gửi lời mời.
+            {t('invite.offline')}
           </p>
         )}
         {rows.length > 0 && (
           <div>
-            <span className="label">Xem trước · {rows.length} email</span>
+            <span className="label">
+              {t('invite.preview', { count: rows.length })}
+            </span>
             <ul>
               {rows.map((r, i) => {
                 const k = KIND[r.outcome];
@@ -267,13 +261,15 @@ export function InviteDialog({
                       >
                         {r.email}
                       </span>
-                      <span className="muted">{k.note}</span>
+                      <span className="muted">
+                        {t(`invite.kind.${r.outcome}.note`)}
+                      </span>
                     </span>
                     <span
                       className="badge"
                       style={{ color: k.color, background: k.bg }}
                     >
-                      {k.tag}
+                      {t(`invite.kind.${r.outcome}.tag`)}
                     </span>
                   </li>
                 );

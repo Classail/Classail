@@ -1,5 +1,8 @@
 import type { FieldError, ProblemDetails } from '@aquora/contracts';
 import { getSupabase } from './supabase';
+import { tr, useLocale } from './i18n/core';
+import { ERROR_MESSAGES_EN } from './i18n/errors';
+import { common } from './i18n/messages/common';
 
 /**
  * Lớp gọi REST dùng chung cho mọi màn (ADR-0002): web chỉ hiển thị, mọi quy tắc và kiểm tra quyền ở NestJS.
@@ -19,14 +22,16 @@ export class ApiError extends Error {
     public code: string,
     message: string,
     public fieldErrors: FieldError[] = [],
+    /** Giây phải chờ theo Retry-After khi 429; null khi máy chủ không gửi. */
+    public retryAfter: number | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
   }
 }
 
-export const NETWORK_ERROR =
-  'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+/** Câu lỗi mất kết nối theo ngôn ngữ đang chọn. */
+export const networkErrorText = () => tr(common, 'error.network');
 
 /** Có đang dùng chế độ đăng nhập dev (tài khoản mẫu, không cần Supabase) không. */
 export const devBypassEnabled = () => DEV_BYPASS;
@@ -109,7 +114,7 @@ async function send(path: string, opts: ApiOptions): Promise<Response> {
     });
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;
-    throw new ApiError(0, 'NETWORK', NETWORK_ERROR);
+    throw new ApiError(0, 'NETWORK', networkErrorText());
   }
   if (!response.ok) {
     const problem = (await response
@@ -117,19 +122,22 @@ async function send(path: string, opts: ApiOptions): Promise<Response> {
       .catch(() => null)) as Partial<ProblemDetails> | null;
     if (response.status === 429) {
       // Giới hạn tần suất (F37, RB-70): nói rõ phải chờ bao lâu theo Retry-After.
-      const wait = Number(response.headers.get('Retry-After'));
+      const raw = Number(response.headers.get('Retry-After'));
+      const wait = Number.isFinite(raw) && raw > 0 ? raw : null;
       throw new ApiError(
         429,
         'RATE_LIMITED',
-        Number.isFinite(wait) && wait > 0
-          ? `Bạn thao tác quá nhanh, thử lại sau ${wait} giây.`
-          : 'Bạn thao tác quá nhanh, thử lại sau ít phút.',
+        wait
+          ? tr(common, 'error.rateLimitedWait', { seconds: wait })
+          : tr(common, 'error.rateLimited'),
+        [],
+        wait,
       );
     }
     throw new ApiError(
       response.status,
       problem?.code ?? 'HTTP_ERROR',
-      problem?.detail ?? problem?.title ?? 'Máy chủ không xử lý được yêu cầu.',
+      problem?.detail ?? problem?.title ?? tr(common, 'error.server'),
       problem?.errors ?? [],
     );
   }
@@ -158,10 +166,20 @@ export async function downloadFile(path: string, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Thông báo lỗi cho người dùng: lỗi API đã là tiếng Việt; lỗi khác dùng câu dự phòng. */
-export function errorMessage(e: unknown, fallback = 'Đã có lỗi xảy ra.') {
-  if (e instanceof ApiError) return e.message;
-  return fallback;
+/**
+ * Thông báo lỗi cho người dùng (RB-96). Tiếng Việt: câu máy chủ trả (cụ thể hơn). Tiếng Anh: câu theo mã lỗi ở
+ * lib/i18n/errors.ts; mã chưa có câu thì dùng câu máy chủ. Lỗi không phải ApiError dùng câu dự phòng.
+ */
+export function errorMessage(e: unknown, fallback?: string) {
+  if (e instanceof ApiError) {
+    if (useLocale.getState().locale === 'en') {
+      if (e.code === 'RATE_LIMITED' || e.code === 'NETWORK') return e.message;
+      const en = (ERROR_MESSAGES_EN as Record<string, string>)[e.code];
+      if (en) return en;
+    }
+    return e.message;
+  }
+  return fallback ?? tr(common, 'error.generic');
 }
 
 /** Lỗi theo trường (VALIDATION_FAILED) gom thành map `field → message` để hiện dưới ô nhập. */

@@ -8,6 +8,8 @@ import type {
   Paginated,
 } from '@aquora/contracts';
 import { api, ApiError, isApiError } from '../../lib/api';
+import { tr } from '../../lib/i18n';
+import { eClass } from '../../lib/i18n/messages/e-class';
 
 /** Mốc giờ ISO từ API đổi sang số mili giây cho các hàm trong ./format. */
 export const ts = (iso: string) => Date.parse(iso);
@@ -90,4 +92,4 @@ export async function getClassAssignments(classId: string) {
 
 /** Lỗi tự tạo khi người học trên URL không có trong danh sách lớp (đi theo nhánh Không có quyền). */
 export const memberNotFound = () =>
-  new ApiError(404, 'MEMBER_NOT_FOUND', 'Không tìm thấy người học trong lớp.');
+  new ApiError(404, 'MEMBER_NOT_FOUND', tr(eClass, 'learner.memberNotFound'));

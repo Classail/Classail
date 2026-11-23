@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Grid3x3, Plus, Rows3 } from 'lucide-react';
-import { GAME_KIND_LABELS, type GameKind } from '@aquora/contracts';
+import type { GameKind } from '@aquora/contracts';
 import { useNavigate } from '@/lib/router';
 import { TeacherShell } from '../../shells';
 import { Badge, Button, Card, EmptyState, SkelTable, toast } from '../../ui';
@@ -12,12 +12,15 @@ import { useApiQuery } from '../../lib/query';
 import { Gate } from './Gate';
 import { createGame, listGames } from './gameApi';
 import { dmy } from './format';
+import { tr, useT } from '@/lib/i18n';
+import { gGames } from '@/lib/i18n/messages/g-games';
 
 const KIND_ICON = { KEYWORD: Rows3, PICTURE: Grid3x3 } as const;
 
 /** Trò chơi lớp học của giảng viên (F42, F43; BRD v1.0 BR-18): danh sách, tạo mới, mở soạn hay trình chiếu. */
 export default function Games() {
   const navigate = useNavigate();
+  const t = useT(gGames);
   const [busy, setBusy] = useState(false);
   const q = useApiQuery(['games'], () => listGames(), {
     isEmpty: (d) => d.data.length === 0,
@@ -29,11 +32,14 @@ export default function Games() {
     try {
       const game = await createGame({
         kind,
-        title: kind === 'KEYWORD' ? 'Ô chữ mới' : 'Lật tranh mới',
+        title: tr(
+          gGames,
+          kind === 'KEYWORD' ? 'list.newKeyword' : 'list.newPicture',
+        ),
       });
       navigate(P.gameEdit(game.id));
     } catch (e) {
-      toast(errorMessage(e, 'Không tạo được trò chơi.'));
+      toast(errorMessage(e, tr(gGames, 'list.createFailed')));
     } finally {
       setBusy(false);
     }
@@ -41,9 +47,9 @@ export default function Games() {
 
   return (
     <TeacherShell
-      active="Trò chơi"
-      title="Trò chơi lớp học"
-      sub="Soạn câu hỏi, chiếu bảng trò chơi lên màn hình lớp và cho các đội trả lời. Kết quả không vào bảng điểm."
+      active="games"
+      title={t('list.title')}
+      sub={t('list.sub')}
       actions={
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button
@@ -51,7 +57,7 @@ export default function Games() {
             onClick={() => void create('KEYWORD')}
             disabled={busy}
           >
-            Ô chữ từ khoá
+            {t('kind.KEYWORD')}
           </Button>
           <Button
             variant="secondary"
@@ -59,7 +65,7 @@ export default function Games() {
             onClick={() => void create('PICTURE')}
             disabled={busy}
           >
-            Lật tranh
+            {t('kind.PICTURE')}
           </Button>
         </div>
       }
@@ -67,13 +73,20 @@ export default function Games() {
       <Gate
         state={q.state}
         retry={q.retry}
-        loading={<SkelTable heads={['Tên', 'Loại', 'Câu', '']} rows={3} />}
-        error={{ title: 'Không tải được trò chơi' }}
-        empty={
-          <EmptyState
-            title="Chưa có trò chơi"
-            text="Ô chữ từ khoá: mỗi chữ cái của từ khoá là một hàng câu hỏi. Lật tranh: mỗi ô che ảnh là một câu hỏi, trả lời đúng thì lật ô."
+        loading={
+          <SkelTable
+            heads={[
+              t('list.headName'),
+              t('list.headKind'),
+              t('list.headItems'),
+              '',
+            ]}
+            rows={3}
           />
+        }
+        error={{ title: t('list.loadFailed') }}
+        empty={
+          <EmptyState title={t('list.emptyTitle')} text={t('list.emptyText')} />
         }
       >
         <div style={{ display: 'grid', gap: 12 }}>
@@ -93,18 +106,24 @@ export default function Games() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <h2 className="h3">{g.title}</h2>
                     <p className="sm muted">
-                      {GAME_KIND_LABELS[g.kind]} · {g.itemCount} câu · sửa{' '}
-                      {dmy(Date.parse(g.updatedAt))}
+                      {t(`kind.${g.kind}`)} ·{' '}
+                      {t(g.itemCount === 1 ? 'itemsOne' : 'items', {
+                        count: g.itemCount,
+                      })}{' '}
+                      ·{' '}
+                      {t('list.edited', {
+                        date: dmy(Date.parse(g.updatedAt)),
+                      })}
                     </p>
                   </div>
                   <Badge bg={g.valid ? 'var(--success-bg)' : '#F3EFFA'}>
-                    {g.valid ? 'Sẵn sàng' : 'Nháp'}
+                    {g.valid ? t('list.ready') : t('list.draft')}
                   </Badge>
                   <Button variant="secondary" to={P.gameEdit(g.id)}>
-                    Soạn
+                    {t('list.edit')}
                   </Button>
                   <Button to={P.gamePlay(g.id)} disabled={!g.valid}>
-                    Trình chiếu
+                    {t('list.present')}
                   </Button>
                 </div>
               </Card>

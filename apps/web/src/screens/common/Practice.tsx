@@ -27,6 +27,8 @@ import { api, errorMessage, isApiError } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { useMe, useSession } from '../../lib/session';
 import { P } from '../../routes';
+import { tr, useLocaleTag, useT } from '@/lib/i18n';
+import { bPublic } from '@/lib/i18n/messages/b-public';
 
 type Step = 'intro' | number | 'done';
 /** Lựa chọn của người chơi và kết quả máy chủ chấm cho câu đó (đáp án chỉ có sau khi gửi, RB-45). */
@@ -40,6 +42,8 @@ export function PracticePage() {
   const { quizId = '' } = useParams();
   const nav = useNavigate();
   const me = useMe();
+  const t = useT(bPublic);
+  const localeTag = useLocaleTag();
   // Route mở; đã đăng nhập thì vẫn gửi header để máy chủ chặn tài khoản quản trị (REGULAR_ACCOUNT_ONLY, RB-43).
   const q = useApiQuery(
     ['public-quiz', quizId],
@@ -58,7 +62,7 @@ export function PracticePage() {
       <PublicShell width={640}>
         <Card
           aria-busy="true"
-          aria-label="Đang tải"
+          aria-label={t('practice.loading')}
           style={{
             padding: 28,
             display: 'flex',
@@ -82,11 +86,8 @@ export function PracticePage() {
     return (
       <PublicShell width={640}>
         <ErrorState
-          title="Không tải được quiz"
-          text={errorMessage(
-            q.error,
-            'Máy chủ không phản hồi. Kiểm tra mạng rồi bấm Thử lại.',
-          )}
+          title={t('practice.loadFailed')}
+          text={errorMessage(q.error, t('practice.serverDown'))}
           onRetry={q.retry}
         />
       </PublicShell>
@@ -96,9 +97,9 @@ export function PracticePage() {
     return (
       <PublicShell width={640}>
         <EmptyState
-          title="Quiz không còn công khai"
-          text="Tác giả đã tắt công khai hoặc quiz không tồn tại. Xem các quiz công khai khác."
-          action={<Button to={P.explore}>Xem quiz công khai</Button>}
+          title={t('practice.notPublicTitle')}
+          text={t('practice.notPublicText')}
+          action={<Button to={P.explore}>{t('practice.browse')}</Button>}
         />
       </PublicShell>
     );
@@ -121,10 +122,10 @@ export function PracticePage() {
         body: {},
       });
       setMode('teacher');
-      toast('Đã nhân bản về thư viện của bạn');
+      toast(tr(bPublic, 'practice.copied'));
       nav(P.quizEdit(copied.id));
     } catch (e) {
-      toast(errorMessage(e, 'Chưa nhân bản được quiz. Thử lại.'), 'danger');
+      toast(errorMessage(e, tr(bPublic, 'practice.copyFailed')), 'danger');
       setCopying(false);
     }
   };
@@ -140,23 +141,26 @@ export function PracticePage() {
             gap: 14,
           }}
         >
-          <span className="cap muted">Quiz công khai · tự chơi</span>
+          <span className="cap muted">{t('practice.kicker')}</span>
           <h1 className="h1">{quiz.title}</h1>
           <p className="muted" style={{ fontWeight: 600 }}>
-            {quiz.authorName} · {n} câu · {quiz.plays.toLocaleString('vi-VN')}{' '}
-            lượt chơi
+            {t('practice.meta', {
+              author: quiz.authorName,
+              count: n,
+              plays: quiz.plays.toLocaleString(localeTag),
+            })}
           </p>
           {quiz.description && <p>{quiz.description}</p>}
           <ul
             className="sm"
             style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
           >
-            <li>Chơi một mình, không giới hạn thời gian.</li>
-            <li>Đáp án đúng hiện ngay sau khi bạn chọn.</li>
-            <li>Kết quả không được lưu và không có bảng xếp hạng.</li>
+            <li>{t('practice.rule1')}</li>
+            <li>{t('practice.rule2')}</li>
+            <li>{t('practice.rule3')}</li>
           </ul>
           <Button icon={Play} size="lg" full onClick={start}>
-            Bắt đầu
+            {t('practice.start')}
           </Button>
           {canCopy && (
             <Button
@@ -166,7 +170,7 @@ export function PracticePage() {
               disabled={copying}
               onClick={() => void copy()}
             >
-              Nhân bản về thư viện
+              {t('practice.copy')}
             </Button>
           )}
         </Card>
@@ -191,20 +195,26 @@ export function PracticePage() {
           >
             <Ic i={Trophy} size={36} />
           </span>
-          <h1 className="h1">Xong rồi!</h1>
+          <h1 className="h1">{t('practice.done')}</h1>
           <p className="muted" style={{ fontWeight: 600 }}>
             {quiz.title}
           </p>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <Stat label="Đúng" value={`${correctCount}/${n}`} />
-            <Stat label="Điểm" value={String(correctCount * 100)} />
             <Stat
-              label="Tỷ lệ đúng"
+              label={t('practice.correct')}
+              value={`${correctCount}/${n}`}
+            />
+            <Stat
+              label={t('practice.score')}
+              value={String(correctCount * 100)}
+            />
+            <Stat
+              label={t('practice.accuracy')}
               value={`${Math.round((correctCount / n) * 10000) / 100}%`}
             />
           </div>
           <Button icon={RotateCcw} full onClick={start}>
-            Chơi lại
+            {t('practice.again')}
           </Button>
           {canCopy && (
             <Button
@@ -214,16 +224,16 @@ export function PracticePage() {
               disabled={copying}
               onClick={() => void copy()}
             >
-              Nhân bản về thư viện
+              {t('practice.copy')}
             </Button>
           )}
           {!me && (
             <Button variant="secondary" full to={P.login(P.practice(quiz.id))}>
-              Đăng nhập để nhân bản quiz này
+              {t('practice.signInToCopy')}
             </Button>
           )}
           <Button variant="ghost" full to={P.explore}>
-            Quiz công khai khác
+            {t('practice.otherQuizzes')}
           </Button>
         </Card>
       </PublicShell>
@@ -259,7 +269,7 @@ export function PracticePage() {
     } catch (e) {
       // Chưa chấm được thì bỏ lựa chọn để người chơi chọn lại.
       setAnswers((a) => a.map((x, j) => (j === i ? null : x)));
-      toast(errorMessage(e, 'Chưa gửi được câu trả lời. Thử lại.'), 'danger');
+      toast(errorMessage(e, tr(bPublic, 'practice.sendFailed')), 'danger');
     } finally {
       setSending(false);
     }
@@ -279,9 +289,12 @@ export function PracticePage() {
     <PublicShell width={640}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span className="sm md">
-          Câu {i + 1}/{n} · {quiz.title}
+          {t('practice.progressOf', { n: i + 1, total: n, title: quiz.title })}
         </span>
-        <ProgressBar value={((i + 1) / n) * 100} label="Tiến độ" />
+        <ProgressBar
+          value={((i + 1) / n) * 100}
+          label={t('practice.progress')}
+        />
       </div>
       <Card style={{ padding: 24 }}>
         <h1 className="h2">{qn.text}</h1>
@@ -307,12 +320,14 @@ export function PracticePage() {
           }}
         >
           {picked === correctIndex
-            ? 'Chính xác!'
-            : `Chưa đúng. Đáp án đúng là ${LETTERS[correctIndex].toUpperCase()}.`}
+            ? t('practice.right')
+            : t('practice.wrong', {
+                letter: LETTERS[correctIndex].toUpperCase(),
+              })}
         </p>
       )}
       <Button full size="lg" disabled={!revealed} onClick={next}>
-        {i + 1 < n ? 'Câu tiếp' : 'Xem kết quả'}
+        {i + 1 < n ? t('practice.next') : t('practice.results')}
       </Button>
     </PublicShell>
   );

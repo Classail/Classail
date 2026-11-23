@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react';
 import { Check, Lock, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Ic } from './Ic';
+import { useT } from '@/lib/i18n';
+import { aUi } from '@/lib/i18n/messages/a-ui';
 
 export function Card({
   children,
@@ -148,6 +150,7 @@ export function Dialog({
   blur?: boolean;
   width?: number;
 }) {
+  const t = useT(aUi);
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -196,7 +199,7 @@ export function Dialog({
           {onClose && (
             <button
               type="button"
-              aria-label="Đóng"
+              aria-label={t('layout.close')}
               onClick={onClose}
               className="btn btn-ghost btn-icon btn-sm"
             >
@@ -276,6 +279,7 @@ export function Choice({
   onClick?: () => void;
   disabled?: boolean;
 }) {
+  const t = useT(aUi);
   const selected = state === 'selected' || state === 'locked-selected';
   const dis =
     disabled ||
@@ -308,7 +312,7 @@ export function Choice({
     tail = (
       <span style={{ marginLeft: 'auto', display: 'inline-flex' }}>
         <Ic i={Lock} size={18} />
-        <span className="sr-only">Đã khoá</span>
+        <span className="sr-only">{t('layout.locked')}</span>
       </span>
     );
   if (state === 'correct')
@@ -324,7 +328,7 @@ export function Choice({
         }}
       >
         <Ic i={Check} size={20} />
-        Đúng
+        {t('layout.correct')}
       </span>
     );
   if (state === 'wrong')
@@ -340,7 +344,7 @@ export function Choice({
         }}
       >
         <Ic i={X} size={20} />
-        Sai
+        {t('layout.wrong')}
       </span>
     );
   return (
@@ -371,6 +375,7 @@ export function HostChoice({
   children: React.ReactNode;
   correct?: boolean;
 }) {
+  const t = useT(aUi);
   return (
     <div
       className={`choice-host ${correct ? 'choice-host-correct' : ''}`}
@@ -391,7 +396,7 @@ export function HostChoice({
           }}
         >
           <Ic i={Check} size={18} />
-          Đáp án đúng
+          {t('layout.correctAnswer')}
         </span>
       )}
     </div>
@@ -408,10 +413,11 @@ export function QrCard({
   size?: number;
   label?: string;
 }) {
+  const t = useT(aUi);
   return (
     <div
       role="img"
-      aria-label={label ?? 'Mã QR'}
+      aria-label={label ?? t('layout.qr')}
       style={{
         display: 'inline-flex',
         padding: 12,

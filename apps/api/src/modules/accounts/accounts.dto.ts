@@ -11,7 +11,9 @@ import {
 } from 'class-validator';
 import {
   ACCOUNT_LIMITS,
+  LOCALES,
   THEME_PREFERENCES,
+  type Locale,
   type ThemePreference,
   type UpdatePreferencesRequest,
   type AcceptTermsRequest,
@@ -51,6 +53,15 @@ export class UpdatePreferencesDto implements UpdatePreferencesRequest {
     message: 'Giao diện phải là LIGHT, DARK hoặc SYSTEM.',
   })
   theme?: ThemePreference;
+
+  @ApiProperty({
+    enum: LOCALES,
+    required: false,
+    description: 'Ngôn ngữ giao diện web (RB-96)',
+  })
+  @IsOptional()
+  @IsIn(LOCALES, { message: 'Ngôn ngữ phải là VI hoặc EN.' })
+  locale?: Locale;
 }
 
 export class SetActiveOrganizationDto implements SetActiveOrganizationRequest {

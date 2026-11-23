@@ -26,9 +26,14 @@ import { api, downloadFile, errorMessage, isApiError } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { Forbidden, Gate } from './Gate';
 import { downloadCsv, hhmm, liveModeLabel } from './format';
+import { localeTag, tr, useT } from '../../lib/i18n';
+import { eReport } from '../../lib/i18n/messages/e-report';
+
+/** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
+const NAV = 'activities' as const;
 
 const fmtPct = (v: number) =>
-  `${(Math.round(v * 100) / 100).toLocaleString('vi-VN')}%`;
+  `${(Math.round(v * 100) / 100).toLocaleString(localeTag())}%`;
 
 const ATTEMPT_BADGE: Partial<Record<CompletionStatus, BadgeKind>> = {
   SUBMITTED: 'attempt-submitted',
@@ -67,6 +72,7 @@ async function fetchReport(raw: string) {
 export default function ActivityReport() {
   const { id: rawId = '' } = useParams();
   const [tab, setTab] = useState<'people' | 'questions'>('people');
+  const t = useT(eReport);
 
   const q = useApiQuery(['activity-report', rawId], () => fetchReport(rawId), {
     // denominator = 0: chưa có lượt chốt, không diễn giải tỷ lệ 0 là tỷ lệ đúng.
@@ -108,12 +114,21 @@ export default function ActivityReport() {
   const sub = !report
     ? undefined
     : live
-      ? `Trực tiếp · ${report.className ?? 'Mở bằng PIN'} · Chế độ: ${liveModeLabel(
-          report.advanceMode === 'AUTO' ? 'auto' : 'teacher',
-        )}${endedAt ? ` · Kết thúc ${hhmm(endedAt)}` : ' · Chưa kết thúc'}`
-      : `Giao bài · ${report.className ?? 'Link mở'} · ${
-          endedAt ? `Đã đóng ${hhmm(endedAt)}` : 'Đang mở'
-        }`;
+      ? t('sub.live', {
+          className: report.className ?? t('sub.pinOpen'),
+          mode: liveModeLabel(
+            report.advanceMode === 'AUTO' ? 'auto' : 'teacher',
+          ),
+          end: endedAt
+            ? t('sub.ended', { time: hhmm(endedAt) })
+            : t('sub.notEnded'),
+        })
+      : t('sub.assignment', {
+          className: report.className ?? t('sub.openLink'),
+          state: endedAt
+            ? t('sub.closedAt', { time: hhmm(endedAt) })
+            : t('sub.open'),
+        });
 
   const sum = rows.reduce(
     (a, r) => ({
@@ -135,13 +150,19 @@ export default function ActivityReport() {
           `bao-cao-${id}.csv`,
         );
       } catch (e) {
-        toast(errorMessage(e, 'Không tải được tệp CSV.'), 'danger');
+        toast(errorMessage(e, tr(eReport, 'downloadFailed')), 'danger');
       }
       return;
     }
     // API chưa có CSV theo câu: ghép từ số liệu từng câu của báo cáo.
     downloadCsv(`bao-cao-theo-cau-${id}.csv`, [
-      ['Câu', 'Nội dung', 'Đúng', 'Tổng lượt', 'Tỷ lệ đúng (%)'],
+      [
+        tr(eReport, 'csv.question'),
+        tr(eReport, 'csv.text'),
+        tr(eReport, 'csv.correct'),
+        tr(eReport, 'csv.total'),
+        tr(eReport, 'csv.rate'),
+      ],
       ...stats.map((s) => [
         s.index + 1,
         s.text,
@@ -154,15 +175,15 @@ export default function ActivityReport() {
 
   return (
     <TeacherShell
-      active="Hoạt động"
-      title={report ? `Báo cáo · ${title}` : 'Báo cáo'}
+      active={NAV}
+      title={report ? t('titleWith', { title }) : t('title')}
       sub={sub}
       actions={
         q.state === 'ready' ? (
           <>
             {live && rows.some((row) => row.studentLink) && (
               <Button variant="secondary" to={P.host(id)}>
-                Ghép kết quả với danh sách lớp
+                {t('matchRoster')}
               </Button>
             )}
             <Button
@@ -170,7 +191,7 @@ export default function ActivityReport() {
               icon={FileText}
               onClick={() => void exportCsv()}
             >
-              Xuất CSV
+              {t('exportCsv')}
             </Button>
           </>
         ) : undefined
@@ -179,10 +200,15 @@ export default function ActivityReport() {
       <Gate
         state={gateState}
         retry={q.retry}
-        error={{ title: 'Không tải được báo cáo' }}
+        error={{ title: t('loadFailed') }}
         loading={
           <SkelTable
-            heads={['Người tham gia', 'Lượt làm', 'Điểm', 'Đúng · sai · trống']}
+            heads={[
+              t('col.participant'),
+              t('col.attempt'),
+              t('col.score'),
+              t('col.breakdown'),
+            ]}
             rows={4}
           />
         }
@@ -192,26 +218,26 @@ export default function ActivityReport() {
               icon={FileText}
               title={
                 liveNotEnded
-                  ? 'Phiên chưa kết thúc'
+                  ? t('empty.liveNotEndedTitle')
                   : assignmentOpen
-                    ? 'Bài giao chưa đóng'
-                    : 'Chưa có lượt nào được chốt'
+                    ? t('empty.assignmentOpenTitle')
+                    : t('empty.noneTitle')
               }
               text={
                 liveNotEnded
-                  ? 'Báo cáo xuất hiện khi phiên trực tiếp kết thúc.'
+                  ? t('empty.liveNotEndedText')
                   : assignmentOpen
-                    ? 'Báo cáo xuất hiện khi bài được đóng. Trong lúc bài mở, xem tiến độ ở trang theo dõi.'
-                    : 'Báo cáo xuất hiện khi có ít nhất một lượt đã nộp hoặc bài được đóng.'
+                    ? t('empty.assignmentOpenText')
+                    : t('empty.noneText')
               }
               action={
                 assignmentOpen ? (
                   <Button variant="secondary" to={P.assignment(id)}>
-                    Xem tiến độ
+                    {t('empty.viewProgress')}
                   </Button>
                 ) : (
                   <Button variant="secondary" to={P.activities}>
-                    Về Hoạt động
+                    {t('empty.backToActivities')}
                   </Button>
                 )
               }
@@ -221,41 +247,48 @@ export default function ActivityReport() {
       >
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
           <Stat
-            label="Điểm trung bình"
+            label={t('stat.avgScore')}
             value={Math.round(report?.averageScore ?? 0)}
-            sub={`trên thang ${gradedN * 100} điểm`}
+            sub={t('stat.avgScoreSub', { max: gradedN * 100 })}
           />
           <Stat
-            label="Độ chính xác"
+            label={t('stat.accuracy')}
             value={fmtPct(report?.averageAccuracy ?? 0)}
-            sub={`${sum.correct} / ${answerSlots} câu đúng`}
+            sub={t('stat.accuracySub', {
+              correct: sum.correct,
+              total: answerSlots,
+            })}
           />
           <Stat
-            label={live ? 'Người tham gia' : 'Lượt đã chốt'}
+            label={live ? t('stat.participants') : t('stat.finalized')}
             value={denominator}
-            sub={live ? 'có mặt khi kết thúc' : `trên ${expected} người học`}
+            sub={
+              live
+                ? t('stat.presentAtEnd')
+                : t('stat.ofLearners', { count: expected })
+            }
           />
           {live ? (
             <Stat
-              label="Câu chưa trả lời"
+              label={t('stat.unanswered')}
               value={sum.blank}
-              sub="tính là chưa trả lời"
+              sub={t('stat.unansweredSub')}
             />
           ) : (
             <Stat
-              label="Chưa có lượt"
+              label={t('stat.noAttempt')}
               value={Math.max(0, expected - denominator)}
-              sub="không tính vào mẫu số"
+              sub={t('stat.noAttemptSub')}
             />
           )}
         </div>
         <Tabs
-          label="Chế độ xem báo cáo"
+          label={t('tabs.label')}
           value={tab}
           onChange={setTab}
           tabs={[
-            { id: 'people', label: 'Theo người tham gia' },
-            { id: 'questions', label: 'Theo câu' },
+            { id: 'people', label: t('tabs.people') },
+            { id: 'questions', label: t('tabs.questions') },
           ]}
         />
         {tab === 'people' ? (
@@ -263,10 +296,10 @@ export default function ActivityReport() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Người tham gia</th>
-                  <th>{live ? 'Hạng' : 'Lượt làm'}</th>
-                  <th>Điểm</th>
-                  <th>Đúng · sai · trống</th>
+                  <th>{t('col.participant')}</th>
+                  <th>{live ? t('col.rank') : t('col.attempt')}</th>
+                  <th>{t('col.score')}</th>
+                  <th>{t('col.breakdown')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -279,10 +312,12 @@ export default function ActivityReport() {
                         {r.studentLink && (
                           <div className="sm muted">
                             {r.studentLink.status === 'MATCHED'
-                              ? `MSSV ${r.studentLink.studentId}`
+                              ? t('studentId', {
+                                  id: String(r.studentLink.studentId),
+                                })
                               : r.studentLink.status === 'IGNORED'
-                                ? 'Đã bỏ qua'
-                                : 'Ngoài danh sách'}
+                                ? t('ignored')
+                                : t('notInRoster')}
                           </div>
                         )}
                       </td>
@@ -308,8 +343,7 @@ export default function ActivityReport() {
                 borderBottom: '1px solid var(--border)',
               }}
             >
-              Mẫu số là lượt đã chốt ({denominator}). Câu dưới 60% đúng tô màu
-              cảnh báo kèm số.
+              {t('questionsNote', { count: denominator })}
             </div>
             <ul>
               {stats.map((s) => {
@@ -327,7 +361,9 @@ export default function ActivityReport() {
                       borderBottom: '1px solid var(--border)',
                     }}
                   >
-                    <span className="num muted">Câu {s.index + 1}</span>
+                    <span className="num muted">
+                      {t('questionN', { n: s.index + 1 })}
+                    </span>
                     <span className="sm md">{s.text}</span>
                     <span aria-hidden="true">
                       <ProgressBar value={s.accuracy} />
@@ -339,7 +375,10 @@ export default function ActivityReport() {
                       <span className="md">{fmtPct(s.accuracy)}</span>
                       <br />
                       <span className="muted">
-                        đúng · {s.correctCount}/{denominator}
+                        {t('correctOf', {
+                          correct: s.correctCount,
+                          total: denominator,
+                        })}
                       </span>
                     </span>
                     {((s.answerDistribution?.length ?? 0) > 0 ||
@@ -355,7 +394,9 @@ export default function ActivityReport() {
                                   `${choice.label}: ${choice.count} (${fmtPct(choice.percentage)})`,
                               )
                               .join(' · ')
-                          : `Câu trả lời mở: ${s.openEndedAnswers?.join(' · ')}`}
+                          : t('openAnswers', {
+                              answers: s.openEndedAnswers?.join(' · ') ?? '',
+                            })}
                       </span>
                     )}
                   </li>

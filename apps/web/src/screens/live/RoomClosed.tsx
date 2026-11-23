@@ -6,28 +6,31 @@ import { GuestShell } from '../../shells';
 import { Button } from '../../ui';
 import { P } from '../../routes';
 import { CenterMessage } from './common';
+import { useT } from '@/lib/i18n';
+import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 
 /** G-07 Phòng đã kết thúc / không nhận / không tồn tại. */
 export default function RoomClosed() {
   const [sp] = useSearchParams();
+  const t = useT(bLivePlayer);
   const reason = sp.get('reason');
   const v =
     reason === 'ended'
       ? {
           icon: DoorClosed,
-          title: 'Phòng đã kết thúc',
-          text: 'Phiên này đã kết thúc. Hỏi giáo viên nếu cần xem lại kết quả.',
+          title: t('closed.endedTitle'),
+          text: t('closed.endedText'),
         }
       : reason === 'started'
         ? {
             icon: Hourglass,
-            title: 'Phòng đang chạy',
-            text: 'Phòng không nhận thêm người sau khi bắt đầu. Hỏi giáo viên mở phiên mới hoặc chờ phiên tiếp theo.',
+            title: t('closed.startedTitle'),
+            text: t('closed.startedText'),
           }
         : {
             icon: SearchX,
-            title: 'Không tìm thấy phòng',
-            text: 'Mã PIN không đúng hoặc phòng đã đóng. Kiểm tra lại mã với giáo viên rồi nhập lại.',
+            title: t('closed.notFoundTitle'),
+            text: t('closed.notFoundText'),
           };
   return (
     <GuestShell
@@ -35,10 +38,10 @@ export default function RoomClosed() {
       footer={
         <>
           <Button full to={P.joinRoom()}>
-            Nhập mã PIN khác
+            {t('closed.otherPin')}
           </Button>
           <Button full variant="ghost" to={P.enter}>
-            Về trang đầu
+            {t('home')}
           </Button>
         </>
       }

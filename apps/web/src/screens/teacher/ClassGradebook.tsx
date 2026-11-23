@@ -1,6 +1,5 @@
 'use client';
 
-import { activityLabel } from '../../lib/gradebook';
 import { useState } from 'react';
 import type { ClassGradebook as Gradebook } from '@aquora/contracts';
 import { Download, GraduationCap } from 'lucide-react';
@@ -17,6 +16,8 @@ import {
 } from '../../ui';
 import { Forbidden } from './Gate';
 import { isClassForbidden } from './classApi';
+import { common, useLocaleTag, useT } from '../../lib/i18n';
+import { eClass } from '../../lib/i18n/messages/e-class';
 
 /** Bảng điểm lấy trực tiếp từ các hoạt động đã công bố (RB-60). */
 export function ClassGradebook({ classId }: { classId: string }) {
@@ -24,11 +25,23 @@ export function ClassGradebook({ classId }: { classId: string }) {
     api<Gradebook>(`/classes/${classId}/gradebook`),
   );
   const [busy, setBusy] = useState(false);
+  const t = useT(eClass);
+  const tc = useT(common);
+  const localeTag = useLocaleTag();
   if (q.error && isClassForbidden(q.error)) return <Forbidden />;
   if (q.state === 'loading')
-    return <SkelTable heads={['MSSV', 'Họ và tên', 'Trung bình']} rows={3} />;
+    return (
+      <SkelTable
+        heads={[
+          t('gradebook.studentId'),
+          t('gradebook.name'),
+          t('gradebook.average'),
+        ]}
+        rows={3}
+      />
+    );
   if (q.state === 'error' || !q.data)
-    return <ErrorState title="Không tải được bảng điểm" onRetry={q.retry} />;
+    return <ErrorState title={t('gradebook.loadFailed')} onRetry={q.retry} />;
   const gb = q.data;
   const download = async () => {
     setBusy(true);
@@ -38,7 +51,7 @@ export function ClassGradebook({ classId }: { classId: string }) {
         'bang-diem.xlsx',
       );
     } catch (e) {
-      toast(errorMessage(e, 'Không tải được bảng điểm. Thử lại.'), 'danger');
+      toast(errorMessage(e, t('gradebook.downloadFailed')), 'danger');
     } finally {
       setBusy(false);
     }
@@ -55,11 +68,8 @@ export function ClassGradebook({ classId }: { classId: string }) {
         }}
       >
         <div>
-          <h2 className="h3">Bảng điểm</h2>
-          <p className="sm muted">
-            Điểm thang 10. Ô chưa tham gia để trống và không tính vào trung
-            bình.
-          </p>
+          <h2 className="h3">{t('gradebook.title')}</h2>
+          <p className="sm muted">{t('gradebook.hint')}</p>
         </div>
         <Button
           icon={Download}
@@ -67,46 +77,48 @@ export function ClassGradebook({ classId }: { classId: string }) {
           disabled={busy}
           onClick={() => void download()}
         >
-          {busy ? 'Đang tải…' : 'Xuất Excel (.xlsx)'}
+          {busy ? tc('state.loading') : t('gradebook.export')}
         </Button>
       </div>
       {gb.rows.length === 0 ? (
         <EmptyState
           icon={GraduationCap}
-          title="Lớp chưa có sinh viên"
-          text="Thêm sinh viên vào lớp để theo dõi điểm."
+          title={t('gradebook.noStudentsTitle')}
+          text={t('gradebook.noStudentsText')}
         />
       ) : gb.columns.length === 0 ? (
         <EmptyState
           icon={GraduationCap}
-          title="Chưa có điểm đã công bố"
-          text="Bảng điểm sẽ hiện khi bài được đóng hoặc phiên trực tiếp kết thúc."
+          title={t('gradebook.noScoresTitle')}
+          text={t('gradebook.noScoresText')}
         />
       ) : (
         <div
           style={{ overflowX: 'auto' }}
           tabIndex={0}
           role="region"
-          aria-label="Bảng điểm lớp"
+          aria-label={t('gradebook.region')}
         >
           <table className="table">
-            <caption className="sr-only">Bảng điểm {gb.className}</caption>
+            <caption className="sr-only">
+              {t('gradebook.caption', { name: gb.className })}
+            </caption>
             <thead>
               <tr>
-                <th scope="col">MSSV</th>
-                <th scope="col">Họ và tên</th>
-                <th scope="col">Trạng thái</th>
+                <th scope="col">{t('gradebook.studentId')}</th>
+                <th scope="col">{t('gradebook.name')}</th>
+                <th scope="col">{t('gradebook.status')}</th>
                 {gb.columns.map((c) => (
                   <th scope="col" key={c.activityId}>
                     {c.title}
                     <div className="cap muted">
-                      {activityLabel[c.type]}
+                      {t(`gradebook.type.${c.type}`)}
                       <br />
-                      {new Date(c.publishedAt).toLocaleDateString('vi-VN')}
+                      {new Date(c.publishedAt).toLocaleDateString(localeTag)}
                     </div>
                   </th>
                 ))}
-                <th scope="col">Trung bình (thang 10)</th>
+                <th scope="col">{t('gradebook.average10')}</th>
               </tr>
             </thead>
             <tbody>
@@ -116,11 +128,11 @@ export function ClassGradebook({ classId }: { classId: string }) {
                   <th scope="row">{r.name}</th>
                   <td>
                     {r.left ? (
-                      <Badge tone="neutral">Đã rời lớp</Badge>
+                      <Badge tone="neutral">{t('gradebook.left')}</Badge>
                     ) : r.activated ? (
-                      'Đã kích hoạt'
+                      t('gradebook.activated')
                     ) : (
-                      'Chưa kích hoạt'
+                      t('gradebook.notActivated')
                     )}
                   </td>
                   {r.cells.map((c, i) => (
@@ -129,12 +141,14 @@ export function ClassGradebook({ classId }: { classId: string }) {
                         <>
                           {c.grade10}
                           <div className="cap muted">
-                            {c.correctCount}/{gb.columns[i].questionCount} câu
-                            đúng
+                            {t('gradebook.correct', {
+                              correct: c.correctCount,
+                              total: gb.columns[i].questionCount,
+                            })}
                           </div>
                         </>
                       ) : (
-                        <span aria-label="Chưa tham gia">—</span>
+                        <span aria-label={t('gradebook.notTaken')}>—</span>
                       )}
                     </td>
                   ))}

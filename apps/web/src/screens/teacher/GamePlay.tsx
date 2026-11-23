@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, KeyRound, Maximize, RotateCcw, X } from 'lucide-react';
 import {
-  GAME_KIND_LABELS,
   GAME_LIMITS,
   GAME_SCORING,
   answerMatches,
@@ -30,6 +29,8 @@ import { loadGroups } from '../../lib/classGroups';
 import { Gate } from './Gate';
 import { getGame } from './gameApi';
 import { listMyClasses } from './examRoomApi';
+import { common, useT } from '@/lib/i18n';
+import { gGames } from '@/lib/i18n/messages/g-games';
 
 const STAGE = '#0C0C14';
 const LIME = '#C6FF3D';
@@ -76,28 +77,34 @@ function saveState(g: GameDetail, s: PlayState | null) {
 export default function GamePlay() {
   const { gameId = '' } = useParams<{ gameId: string }>();
   const q = useApiQuery(['game-play', gameId], () => getGame(gameId));
+  const t = useT(gGames);
   return (
     <Gate
       state={q.state}
       retry={q.retry}
       loading={
-        <TeacherShell active="Trò chơi" title="Trình chiếu">
+        <TeacherShell active="games" title={t('play.loadingTitle')}>
           <SkelCards n={2} />
         </TeacherShell>
       }
-      error={{ title: 'Không tải được trò chơi' }}
+      error={{ title: t('play.loadFailed') }}
     >
       {q.data &&
         (q.data.valid ? (
           <Play game={q.data} />
         ) : (
-          <TeacherShell active="Trò chơi" title={q.data.title}>
+          <TeacherShell active="games" title={q.data.title}>
             <EmptyState
-              title="Trò chơi chưa hợp lệ"
-              text={`Còn ${q.data.issues.length} lỗi cần sửa trước khi trình chiếu.`}
+              title={t('play.invalidTitle')}
+              text={t(
+                q.data.issues.length === 1
+                  ? 'play.invalidTextOne'
+                  : 'play.invalidText',
+                { count: q.data.issues.length },
+              )}
             />
             <div style={{ marginTop: 12 }}>
-              <Button to={P.gameEdit(q.data.id)}>Mở để sửa</Button>
+              <Button to={P.gameEdit(q.data.id)}>{t('play.openToEdit')}</Button>
             </div>
           </TeacherShell>
         ))}
@@ -136,9 +143,13 @@ function Setup({
   game: GameDetail;
   onStart: (s: PlayState) => void;
 }) {
+  const t = useT(gGames);
+  const tc = useT(common);
   const [count, setCount] = useState('2');
   const [names, setNames] = useState<string[]>(
-    Array.from({ length: GAME_LIMITS.teams.max }, (_, i) => `Đội ${i + 1}`),
+    Array.from({ length: GAME_LIMITS.teams.max }, (_, i) =>
+      t('play.teamName', { n: i + 1 }),
+    ),
   );
   const [timer, setTimer] = useState('30');
   const [fromClass, setFromClass] = useState('');
@@ -156,73 +167,80 @@ function Setup({
     setNames(
       Array.from(
         { length: GAME_LIMITS.teams.max },
-        (_, i) => groups[i]?.name || `Đội ${i + 1}`,
+        (_, i) => groups[i]?.name || t('play.teamName', { n: i + 1 }),
       ),
     );
   };
   const picked = withGroups.find((c) => c.id === fromClass);
   return (
     <TeacherShell
-      active="Trò chơi"
+      active="games"
       title={game.title}
-      sub={`${GAME_KIND_LABELS[game.kind]} · ${game.itemCount} câu · chiếu lên màn hình lớp`}
+      sub={`${t(`kind.${game.kind}`)} · ${t(game.itemCount === 1 ? 'itemsOne' : 'items', { count: game.itemCount })} · ${t('play.onScreen')}`}
       actions={
         <Button variant="secondary" to={P.gameEdit(game.id)}>
-          Sửa
+          {tc('action.edit')}
         </Button>
       }
     >
       <Card style={{ padding: 20, display: 'grid', gap: 16, maxWidth: 640 }}>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           <SelectField
-            label="Chơi theo đội"
+            label={t('play.teamsLabel')}
             value={count}
             onChange={(e) => setCount(e.target.value)}
             options={[
-              { value: '0', label: 'Không chia đội' },
+              { value: '0', label: t('play.noTeams') },
               ...Array.from(
                 {
                   length: GAME_LIMITS.teams.max - GAME_LIMITS.teams.min + 1,
                 },
                 (_, i) => {
                   const v = GAME_LIMITS.teams.min + i;
-                  return { value: String(v), label: `${v} đội` };
+                  return {
+                    value: String(v),
+                    label: t('play.teamCount', { n: v }),
+                  };
                 },
               ),
             ]}
           />
           <SelectField
-            label="Đếm giờ mỗi câu"
+            label={t('play.timerLabel')}
             value={timer}
             onChange={(e) => setTimer(e.target.value)}
             options={[
-              { value: '0', label: 'Không đếm' },
+              { value: '0', label: t('play.noTimer') },
               ...[10, 15, 20, 30, 45, 60, 90, 120].map((s) => ({
                 value: String(s),
-                label: `${s} giây`,
+                label: t('play.seconds', { n: s }),
               })),
             ]}
           />
         </div>
         {withGroups.length > 0 && (
           <SelectField
-            label="Lấy đội từ nhóm đã chia của lớp"
+            label={t('play.fromClass')}
             value={fromClass}
             onChange={(e) => pickClassGroups(e.target.value)}
             options={[
-              { value: '', label: 'Không, tự đặt tên đội' },
+              { value: '', label: t('play.fromClassNone') },
               ...withGroups.map((c) => ({
                 value: c.id,
-                label: `${c.name} · ${c.groups.length} nhóm`,
+                label: t('play.classGroups', {
+                  name: c.name,
+                  count: c.groups.length,
+                }),
               })),
             ]}
           />
         )}
         {picked && picked.groups.length > GAME_LIMITS.teams.max && (
           <p className="sm" style={{ color: 'var(--destructive)' }}>
-            Lớp chia {picked.groups.length} nhóm, trò chơi tối đa{' '}
-            {GAME_LIMITS.teams.max} đội: chỉ lấy {GAME_LIMITS.teams.max} nhóm
-            đầu. Chia lại ít nhóm hơn ở trang lớp nếu cần.
+            {t('play.tooManyGroups', {
+              groups: picked.groups.length,
+              max: GAME_LIMITS.teams.max,
+            })}
           </p>
         )}
         {n > 0 && (
@@ -236,7 +254,7 @@ function Setup({
             {names.slice(0, n).map((name, i) => (
               <TextField
                 key={i}
-                label={`Tên đội ${i + 1}`}
+                label={t('play.teamNameLabel', { n: i + 1 })}
                 value={name}
                 maxLength={40}
                 onChange={(e) =>
@@ -247,17 +265,18 @@ function Setup({
           </div>
         )}
         <p className="sm muted">
-          Trả lời đúng một câu: +{GAME_SCORING.correct} điểm. Đoán đúng từ khoá:
-          +{GAME_SCORING.keywordBase} và thêm {GAME_SCORING.keywordPerHidden}{' '}
-          cho mỗi hàng hay ô chưa mở. Phím tắt khi chơi: số để chọn câu, K đoán
-          từ khoá, F toàn màn hình, Esc đóng.
+          {t('play.rules', {
+            correct: GAME_SCORING.correct,
+            base: GAME_SCORING.keywordBase,
+            perHidden: GAME_SCORING.keywordPerHidden,
+          })}
         </p>
         <div>
           <Button
             onClick={() =>
               onStart({
                 teams: names.slice(0, n).map((name, i) => ({
-                  name: name.trim() || `Đội ${i + 1}`,
+                  name: name.trim() || t('play.teamName', { n: i + 1 }),
                   score: 0,
                 })),
                 timerSeconds: Number(timer),
@@ -267,7 +286,7 @@ function Setup({
               })
             }
           >
-            Bắt đầu chơi
+            {t('play.start')}
           </Button>
         </div>
       </Card>
@@ -286,6 +305,7 @@ function Board({
   state: PlayState;
   onChange: (s: PlayState | null) => void;
 }) {
+  const t = useT(gGames);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const total = game.itemCount;
   const hidden = total - state.opened.length;
@@ -319,8 +339,8 @@ function Board({
   const award = (team: number | null, points: number) =>
     team === null
       ? state.teams
-      : state.teams.map((t, k) =>
-          k === team ? { ...t, score: t.score + points } : t,
+      : state.teams.map((x, k) =>
+          k === team ? { ...x, score: x.score + points } : x,
         );
 
   const answerCorrect = (index: number, team: number | null) => {
@@ -389,9 +409,13 @@ function Board({
             {game.title}
           </div>
           <div style={{ color: MUTED, fontSize: 'clamp(16px, 1.4vw, 24px)' }}>
-            {GAME_KIND_LABELS[game.kind]} · đã mở {state.opened.length}/{total}
+            {t('play.progress', {
+              kind: t(`kind.${game.kind}`),
+              opened: state.opened.length,
+              total,
+            })}
             {content.kind === 'KEYWORD' && content.hint
-              ? ` · Gợi ý: ${content.hint}`
+              ? ` · ${t('play.hint', { hint: content.hint })}`
               : ''}
           </div>
         </div>
@@ -401,31 +425,30 @@ function Board({
             icon={KeyRound}
             onClick={() => setOverlay({ type: 'keyword' })}
           >
-            Đoán từ khoá
+            {t('play.guessKeyword')}
           </Button>
         )}
         <Button
           variant="dark"
           icon={RotateCcw}
           onClick={() => {
-            if (window.confirm('Chơi lại từ đầu? Điểm các đội về 0.'))
-              onChange(null);
+            if (window.confirm(t('play.restartConfirm'))) onChange(null);
           }}
         >
-          Chơi lại
+          {t('play.restart')}
         </Button>
         <Button
           variant="dark"
           icon={Maximize}
           iconOnly
-          aria-label="Toàn màn hình"
+          aria-label={t('play.fullscreen')}
           onClick={fullscreen}
         />
         <Button
           variant="dark"
           icon={X}
           iconOnly
-          aria-label="Thoát trình chiếu"
+          aria-label={t('play.exit')}
           to={P.games}
         />
       </header>
@@ -469,18 +492,18 @@ function Board({
                 fontWeight: 600,
               }}
             >
-              Từ khoá: {content.keyword}
+              {t('play.solved', { keyword: content.keyword })}
             </div>
           )}
         </main>
         {state.teams.length > 0 && (
           <aside style={{ display: 'grid', gap: 8 }}>
             {[...state.teams]
-              .map((t, i) => ({ ...t, i }))
+              .map((x, i) => ({ ...x, i }))
               .sort((a, b) => b.score - a.score)
-              .map((t) => (
+              .map((x) => (
                 <div
-                  key={t.i}
+                  key={x.i}
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -492,8 +515,8 @@ function Board({
                     fontWeight: 600,
                   }}
                 >
-                  <span>{t.name}</span>
-                  <span style={{ color: LIME }}>{t.score}</span>
+                  <span>{x.name}</span>
+                  <span style={{ color: LIME }}>{x.score}</span>
                 </div>
               ))}
           </aside>
@@ -538,6 +561,7 @@ function KeywordBoard({
   state: PlayState;
   onPick: (i: number) => void;
 }) {
+  const t = useT(gGames);
   const layout = useMemo(() => keywordLayout(content), [content]);
   const size = `clamp(28px, ${Math.min(5, 70 / (layout.columns + 2))}vw, 64px)`;
   return (
@@ -559,7 +583,9 @@ function KeywordBoard({
               type="button"
               onClick={() => !open && !state.solved && onPick(i)}
               disabled={open || state.solved}
-              aria-label={`Hàng ${i + 1}${open ? ', đã mở' : ''}`}
+              aria-label={t(open ? 'play.rowAriaOpen' : 'play.rowAria', {
+                n: i + 1,
+              })}
               style={{
                 height: size,
                 borderRadius: 999,
@@ -621,6 +647,7 @@ function PictureBoard({
   state: PlayState;
   onPick: (i: number) => void;
 }) {
+  const t = useT(gGames);
   // Khung ôm sát ảnh (không co ảnh bằng object-fit) để lưới ô che trùng đúng ảnh, kể cả ảnh dọc (RB-85).
   return (
     <div
@@ -639,8 +666,8 @@ function PictureBoard({
           src={imageUrl}
           alt={
             state.solved
-              ? `Bức tranh: ${content.keyword}`
-              : 'Bức tranh đang bị che'
+              ? t('play.pictureSolvedAlt', { keyword: content.keyword })
+              : t('play.pictureHiddenAlt')
           }
           style={{
             display: 'block',
@@ -672,7 +699,7 @@ function PictureBoard({
               key={i}
               type="button"
               onClick={() => !state.solved && onPick(i)}
-              aria-label={`Ô ${i + 1}`}
+              aria-label={t('play.tileAria', { n: i + 1 })}
               style={{
                 border: `3px solid ${STAGE}`,
                 borderRadius: 0,
@@ -743,7 +770,7 @@ function TeamButtons({
     );
   return (
     <>
-      {teams.map((t, i) => (
+      {teams.map((team, i) => (
         <Button
           key={i}
           size="lg"
@@ -751,7 +778,7 @@ function TeamButtons({
           icon={Check}
           onClick={() => onPick(i)}
         >
-          {t.name}
+          {team.name}
         </Button>
       ))}
     </>
@@ -777,20 +804,21 @@ function QuestionPanel({
   onWrong: () => void;
   onClose: () => void;
 }) {
+  const t = useT(gGames);
   const [left, setLeft] = useState(timerSeconds);
   const [showAnswer, setShowAnswer] = useState(false);
   useEffect(() => {
     if (!timerSeconds) return;
     const started = Date.now();
-    const t = setInterval(() => {
+    const timer = setInterval(() => {
       const remain = Math.max(
         0,
         timerSeconds - Math.floor((Date.now() - started) / 1000),
       );
       setLeft(remain);
-      if (remain === 0) clearInterval(t);
+      if (remain === 0) clearInterval(timer);
     }, 200);
-    return () => clearInterval(t);
+    return () => clearInterval(timer);
   }, [timerSeconds]);
   return (
     <Overlay>
@@ -801,7 +829,10 @@ function QuestionPanel({
           fontWeight: 600,
         }}
       >
-        Câu {number} · {normalizeAnswer(answer).length} chữ
+        {t('play.questionHead', {
+          n: number,
+          count: normalizeAnswer(answer).length,
+        })}
         {timerSeconds > 0 && (
           <span style={{ color: left <= 5 ? '#FF6B5B' : LIME }}>
             {' '}
@@ -838,26 +869,26 @@ function QuestionPanel({
           flexWrap: 'wrap',
         }}
       >
-        <TeamButtons teams={teams} label="Đúng" onPick={onCorrect} />
+        <TeamButtons
+          teams={teams}
+          label={t('play.correct')}
+          onPick={onCorrect}
+        />
         <Button size="lg" variant="danger" icon={X} onClick={onWrong}>
-          Sai
+          {t('play.wrong')}
         </Button>
         <Button
           size="lg"
           variant="dark"
           onClick={() => setShowAnswer(!showAnswer)}
         >
-          {showAnswer ? 'Ẩn đáp án' : 'Xem đáp án'}
+          {showAnswer ? t('play.hideAnswer') : t('play.showAnswer')}
         </Button>
         <Button size="lg" variant="dark" onClick={onClose}>
-          Bỏ qua
+          {t('play.skip')}
         </Button>
       </div>
-      {teams.length > 0 && (
-        <p style={{ color: MUTED }}>
-          Bấm tên đội trả lời đúng để mở và cộng điểm.
-        </p>
-      )}
+      {teams.length > 0 && <p style={{ color: MUTED }}>{t('play.pickTeam')}</p>}
     </Overlay>
   );
 }
@@ -875,6 +906,8 @@ function KeywordPanel({
   onSolve: (team: number | null) => void;
   onClose: () => void;
 }) {
+  const t = useT(gGames);
+  const tc = useT(common);
   const [guess, setGuess] = useState('');
   const [result, setResult] = useState<'right' | 'wrong' | null>(null);
   return (
@@ -886,7 +919,7 @@ function KeywordPanel({
           fontWeight: 600,
         }}
       >
-        Đoán từ khoá · đúng được {points} điểm
+        {t('play.keywordHead', { points })}
       </div>
       <form
         onSubmit={(e) => {
@@ -903,8 +936,8 @@ function KeywordPanel({
         <input
           autoFocus
           className="input"
-          aria-label="Từ khoá đội đoán"
-          placeholder="Gõ từ khoá đội đoán"
+          aria-label={t('play.guessAria')}
+          placeholder={t('play.guessPlaceholder')}
           value={guess}
           onChange={(e) => {
             setGuess(e.target.value);
@@ -917,17 +950,17 @@ function KeywordPanel({
           }}
         />
         <Button size="lg" type="submit" disabled={!guess.trim()}>
-          Kiểm tra
+          {t('play.check')}
         </Button>
       </form>
       {result === 'wrong' && (
         <div style={{ color: '#FF6B5B', fontSize: 36, fontWeight: 600 }}>
-          Chưa đúng
+          {t('play.notRight')}
         </div>
       )}
       {result === 'right' && (
         <div style={{ color: LIME, fontSize: 36, fontWeight: 600 }}>
-          Chính xác!{teams.length > 0 ? ' Đội nào đoán?' : ''}
+          {teams.length > 0 ? t('play.rightWhichTeam') : t('play.right')}
         </div>
       )}
       <div
@@ -939,15 +972,17 @@ function KeywordPanel({
         }}
       >
         {result === 'right' && (
-          <TeamButtons teams={teams} label="Mở toàn bộ" onPick={onSolve} />
+          <TeamButtons
+            teams={teams}
+            label={t('play.revealAll')}
+            onPick={onSolve}
+          />
         )}
         <Button size="lg" variant="dark" onClick={onClose}>
-          Đóng
+          {tc('action.close')}
         </Button>
       </div>
-      <p style={{ color: MUTED }}>
-        Gõ từ khoá đội đọc to rồi bấm Kiểm tra; dấu và khoảng trắng không tính.
-      </p>
+      <p style={{ color: MUTED }}>{t('play.keywordHelp')}</p>
     </Overlay>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, NETWORK_ERROR } from './api';
+import { ApiError, networkErrorText } from './api';
 
 /** Trạng thái một truy vấn: đang tải, lỗi, rỗng hoặc có dữ liệu (khớp các artboard DESIGN.md §6). */
 export type QueryState = 'loading' | 'error' | 'empty' | 'ready';
@@ -49,7 +49,9 @@ export function useApiQuery<T>(
     } catch (e) {
       if (id !== seq.current) return;
       setError(
-        e instanceof ApiError ? e : new ApiError(0, 'NETWORK', NETWORK_ERROR),
+        e instanceof ApiError
+          ? e
+          : new ApiError(0, 'NETWORK', networkErrorText()),
       );
     } finally {
       if (id === seq.current) setLoading(false);

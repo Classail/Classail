@@ -8,16 +8,23 @@ import { P } from '../routes';
 import { canTeachClasses, useMe, useSession } from '../lib/session';
 import { AccountMenu } from './AccountMenu';
 import { Bell_, Brand, JoinPinNav } from './parts';
+import { useT } from '../lib/i18n';
+import { aShell } from '../lib/i18n/messages/a-shell';
 
-export type TeacherNav =
-  | 'Quiz'
-  | 'Hoạt động'
-  | 'Môn học'
-  | 'Lớp'
-  | 'Trò chơi'
-  | 'Phòng thi'
-  | 'Thành viên'
-  | 'Tài khoản';
+/** Mục thanh bên Giáo viên / Quản trị. */
+export type TeacherNavId =
+  | 'quiz'
+  | 'activities'
+  | 'subjects'
+  | 'classes'
+  | 'games'
+  | 'examRooms'
+  | 'members'
+  | 'account';
+
+export type TeacherNav = TeacherNavId;
+
+const navId = (n: TeacherNav): TeacherNavId => n;
 
 /**
  * Teacher workspace (≥1024): thanh bên 256px, nội dung một cột rộng tối đa 1120px.
@@ -45,38 +52,34 @@ export function TeacherShell({
   const me = useMe();
   const orgTeacher = canTeachClasses(me);
   const role = roleProp ?? (mode === 'admin' ? 'admin' : 'teacher');
-  const items: { label: TeacherNav; icon: typeof User; to: string }[] =
+  const t = useT(aShell);
+  const activeId = navId(active);
+  const items: { id: TeacherNavId; icon: typeof User; to: string }[] =
     role === 'admin'
-      ? [{ label: 'Thành viên', icon: Users, to: P.orgMembers }]
+      ? [{ id: 'members', icon: Users, to: P.orgMembers }]
       : [
-          { label: 'Quiz', icon: BookOpen, to: P.quizzes },
-          { label: 'Hoạt động', icon: Play, to: P.activities },
+          { id: 'quiz', icon: BookOpen, to: P.quizzes },
+          { id: 'activities', icon: Play, to: P.activities },
           // Lớp chỉ có trong tổ chức.
           ...(orgTeacher
             ? [
-                { label: 'Môn học' as const, icon: BookOpen, to: P.subjects },
-                { label: 'Lớp' as const, icon: Users, to: P.classes },
-                { label: 'Trò chơi' as const, icon: Gamepad2, to: P.games },
-                {
-                  label: 'Phòng thi' as const,
-                  icon: DoorOpen,
-                  to: P.examRooms,
-                },
+                { id: 'subjects' as const, icon: BookOpen, to: P.subjects },
+                { id: 'classes' as const, icon: Users, to: P.classes },
+                { id: 'games' as const, icon: Gamepad2, to: P.games },
+                { id: 'examRooms' as const, icon: DoorOpen, to: P.examRooms },
               ]
             : []),
         ];
-  const tail: typeof items = [
-    { label: 'Tài khoản', icon: User, to: P.account },
-  ];
+  const tail: typeof items = [{ id: 'account', icon: User, to: P.account }];
   const link = (it: (typeof items)[number]) => (
     <Link
-      key={it.label}
+      key={it.id}
       to={it.to}
-      className={`navitem ${it.label === active ? 'navitem-active' : ''}`}
-      aria-current={it.label === active ? 'page' : undefined}
+      className={`navitem ${it.id === activeId ? 'navitem-active' : ''}`}
+      aria-current={it.id === activeId ? 'page' : undefined}
     >
       <Ic i={it.icon} size={18} />
-      {it.label}
+      {t(`teacherNav.${it.id}`)}
     </Link>
   );
   return (
@@ -91,7 +94,7 @@ export function TeacherShell({
       }}
     >
       <nav
-        aria-label="Điều hướng"
+        aria-label={t('navigation')}
         style={{
           flex: '0 0 256px',
           // Không để tên tổ chức dài đẩy thanh bên rộng ra.
@@ -117,7 +120,9 @@ export function TeacherShell({
           />
         </div>
         <span className="navlabel">
-          {role === 'admin' ? 'Tổ chức' : 'Làm việc'}
+          {role === 'admin'
+            ? t('teacherNav.groupOrg')
+            : t('teacherNav.groupWork')}
         </span>
         {items.map(link)}
         {tail.map(link)}

@@ -1,6 +1,7 @@
 import { Injectable, NotImplementedException } from '@nestjs/common';
 import type {
   AccountDeletionBlocker,
+  Locale,
   ThemePreference,
 } from '@aquora/contracts';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
@@ -44,11 +45,11 @@ export class AccountsPrismaRepository implements AccountsRepository {
 
   updatePreferences(
     accountId: string,
-    prefs: { theme?: ThemePreference },
+    prefs: { theme?: ThemePreference; locale?: Locale },
   ): Promise<AccountProfile> {
     return this.prisma.db.account.update({
       where: { id: accountId },
-      data: { theme: prefs.theme },
+      data: { theme: prefs.theme, locale: prefs.locale },
       include: {
         memberships: {
           where: { status: 'JOINED' },

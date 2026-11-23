@@ -16,6 +16,8 @@ import { LearnerShell } from '../../shells';
 import { useApiQuery } from '../../lib/query';
 import { useMe, useSession } from '../../lib/session';
 import { P } from '../../routes';
+import { common, useT } from '../../lib/i18n';
+import { cLearner } from '../../lib/i18n/messages/c-learner';
 import {
   AssignmentCard,
   fetchMyAssignments,
@@ -31,6 +33,8 @@ export function Home() {
   const me = useMe();
   const setMode = useSession((s) => s.setMode);
   const nav = useNavigate();
+  const t = useT(cLearner);
+  const tc = useT(common);
   const q = useApiQuery(
     ['learner-home', me?.id],
     async () => {
@@ -47,13 +51,13 @@ export function Home() {
   );
 
   const shell = (children: React.ReactNode) => (
-    <LearnerShell title="Aquora" active="Trang chính">
+    <LearnerShell title="Aquora" active="home">
       {children}
     </LearnerShell>
   );
   const greeting = (
     <div>
-      <p className="sm muted">Xin chào</p>
+      <p className="sm muted">{t('home.hello')}</p>
       <h1 className="h3">{me?.name}</h1>
     </div>
   );
@@ -76,11 +80,9 @@ export function Home() {
       </span>
       <span style={{ flex: 1 }}>
         <span className="sm md" style={{ display: 'block' }}>
-          Bạn cũng soạn quiz được
+          {t('home.teachTitle')}
         </span>
-        <span className="cap muted">
-          Mọi tài khoản đều tạo quiz, tổ chức live và giao bài.
-        </span>
+        <span className="cap muted">{t('home.teachText')}</span>
       </span>
       <button
         type="button"
@@ -98,7 +100,7 @@ export function Home() {
           nav(P.quizzes);
         }}
       >
-        Mở
+        {tc('action.open')}
       </button>
     </section>
   );
@@ -113,8 +115,8 @@ export function Home() {
   if (q.state === 'error')
     return shell(
       <ErrorState
-        title="Không tải được trang chính"
-        text="Máy chủ không phản hồi. Bài đang làm của bạn vẫn được lưu; bấm Thử lại."
+        title={t('home.errorTitle')}
+        text={t('home.errorText')}
         onRetry={q.retry}
       />,
     );
@@ -123,9 +125,9 @@ export function Home() {
       <>
         {greeting}
         <EmptyState
-          title="Chưa có bài nào được giao"
-          text="Vào lớp bằng mã giáo viên đưa để nhận bài và tham gia live của lớp."
-          action={<Button to={P.joinClass()}>Vào lớp bằng mã</Button>}
+          title={t('home.emptyTitle')}
+          text={t('home.emptyText')}
+          action={<Button to={P.joinClass()}>{t('common.joinByCode')}</Button>}
         />
         {teach}
       </>,
@@ -142,7 +144,7 @@ export function Home() {
     <>
       {greeting}
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span className="label">Bài được giao</span>
+        <span className="label">{t('home.assigned')}</span>
         <div
           style={{
             display: 'grid',
@@ -151,39 +153,37 @@ export function Home() {
           }}
         >
           <SelectField
-            label="Lớp"
+            label={t('home.classLabel')}
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
             options={[
-              { value: 'all', label: 'Tất cả lớp' },
+              { value: 'all', label: t('home.allClasses') },
               ...d.myClasses.map((c) => ({ value: c.id, label: c.name })),
             ]}
           />
           <SelectField
-            label="Trạng thái"
+            label={t('home.statusLabel')}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             options={[
-              { value: 'all', label: 'Tất cả trạng thái' },
-              { value: 'todo', label: 'Chưa làm' },
-              { value: 'doing', label: 'Đang làm' },
-              { value: 'waiting', label: 'Đã nộp' },
-              { value: 'closed', label: 'Đã đóng' },
+              { value: 'all', label: t('home.allStatuses') },
+              { value: 'todo', label: t('home.statusTodo') },
+              { value: 'doing', label: t('home.statusDoing') },
+              { value: 'waiting', label: t('home.statusWaiting') },
+              { value: 'closed', label: t('home.statusClosed') },
             ]}
           />
         </div>
         {filteredRows.length === 0 ? (
           <p className="sm muted">
-            {d.rows.length === 0
-              ? 'Chưa có bài nào được giao cho bạn.'
-              : 'Không có bài phù hợp với bộ lọc.'}
+            {d.rows.length === 0 ? t('home.noneAssigned') : t('home.noMatch')}
           </p>
         ) : (
           filteredRows.map((r) => <AssignmentCard key={r.id} r={r} />)
         )}
       </section>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span className="label">Lớp của tôi</span>
+        <span className="label">{t('home.myClasses')}</span>
         {d.myClasses.length > 0 && (
           <div className="card" style={{ overflow: 'hidden' }}>
             {d.myClasses.map((c, i) => (
@@ -208,7 +208,9 @@ export function Home() {
                   {c.name}
                 </span>
                 <span className="sm muted">
-                  {d.rows.filter((r) => inClass(r, c)).length} bài
+                  {t('home.assignmentCount', {
+                    count: d.rows.filter((r) => inClass(r, c)).length,
+                  })}
                 </span>
                 <Ic i={ChevronRight} size={18} />
               </Link>
@@ -216,7 +218,7 @@ export function Home() {
           </div>
         )}
         <Button to={P.joinClass()} variant="secondary" full>
-          Vào lớp bằng mã
+          {t('common.joinByCode')}
         </Button>
       </section>
       {teach}

@@ -18,48 +18,43 @@ import type {
 import { Button, Dialog, toast } from '../../ui';
 import { errorMessage } from '../../lib/api';
 import { importStudents, previewImportStudents } from './classApi';
+import { common, tr, useT } from '../../lib/i18n';
+import { eClass } from '../../lib/i18n/messages/e-class';
 
-const OUTCOME_LABELS: Record<
+/** Màu theo kết quả kiểm tra từng dòng; nhãn lấy theo khoá `importStudents.outcome.<giá trị>`. */
+const OUTCOME_STYLES: Record<
   ImportStudentOutcome,
-  { label: string; color: string; bg: string }
+  { color: string; bg: string }
 > = {
   VALID: {
-    label: 'Hợp lệ (tài khoản mới)',
     color: 'var(--success, #059669)',
     bg: 'var(--success-bg)',
   },
   EXISTING_ACCOUNT: {
-    label: 'Đã có tài khoản',
     color: 'var(--info, #2563eb)',
     bg: 'var(--info-bg)',
   },
   ALREADY_IN_CLASS: {
-    label: 'Đã ở trong lớp',
     color: 'var(--muted-foreground, #6b7280)',
     bg: 'var(--neutral-bg)',
   },
   DUPLICATE_IN_FILE: {
-    label: 'MSSV trùng trong file',
     color: 'var(--danger, #dc2626)',
     bg: 'var(--danger-bg)',
   },
   DUPLICATE_STUDENT_ID_DIFF_EMAIL: {
-    label: 'MSSV trùng với email khác',
     color: 'var(--danger, #dc2626)',
     bg: 'var(--danger-bg)',
   },
   INVALID_EMAIL: {
-    label: 'Email không hợp lệ',
     color: 'var(--danger, #dc2626)',
     bg: 'var(--danger-bg)',
   },
   MISSING_STUDENT_ID: {
-    label: 'Thiếu MSSV',
     color: 'var(--danger, #dc2626)',
     bg: 'var(--danger-bg)',
   },
   MISSING_NAME: {
-    label: 'Thiếu họ tên',
     color: 'var(--danger, #dc2626)',
     bg: 'var(--danger-bg)',
   },
@@ -112,19 +107,20 @@ function parseCsvContent(content: string): ImportStudentRow[] {
   let idIdx = headers.findIndex(
     (h) =>
       h === 'mssv' ||
-      h.includes('mã') ||
+      h.includes('mã') || // i18n-ignore: tên cột trong file nhập
       h === 'student_id' ||
       h === 'studentid',
   );
   let nameIdx = headers.findIndex(
     (h) =>
-      h.includes('họ và tên') ||
-      h.includes('họ tên') ||
-      h === 'tên' ||
+      h.includes('họ và tên') || // i18n-ignore: tên cột trong file nhập
+      h.includes('họ tên') || // i18n-ignore
+      h === 'tên' || // i18n-ignore
       h === 'name' ||
       h.includes('fullname'),
   );
   let emailIdx = headers.findIndex(
+    // i18n-ignore: tên cột trong file nhập
     (h) => h.includes('email') || h.includes('thư'),
   );
 
@@ -171,7 +167,7 @@ async function parseXlsxContent(
     }
   }
   if (eocdOffset === -1) {
-    throw new Error('Định dạng file .xlsx không hợp lệ.');
+    throw new Error(tr(eClass, 'importStudents.xlsxInvalid'));
   }
 
   const totalEntries = view.getUint16(eocdOffset + 10, true);
@@ -247,7 +243,7 @@ async function parseXlsxContent(
     }
   }
   if (!sheetXml || typeof DOMParser === 'undefined') {
-    throw new Error('Không thể đọc bảng tính từ file .xlsx.');
+    throw new Error(tr(eClass, 'importStudents.xlsxUnreadable'));
   }
 
   const doc = new DOMParser().parseFromString(sheetXml, 'application/xml');
@@ -293,19 +289,20 @@ async function parseXlsxContent(
   let idIdx = headers.findIndex(
     (h) =>
       h === 'mssv' ||
-      h.includes('mã') ||
+      h.includes('mã') || // i18n-ignore: tên cột trong file nhập
       h === 'student_id' ||
       h === 'studentid',
   );
   let nameIdx = headers.findIndex(
     (h) =>
-      h.includes('họ và tên') ||
-      h.includes('họ tên') ||
-      h === 'tên' ||
+      h.includes('họ và tên') || // i18n-ignore: tên cột trong file nhập
+      h.includes('họ tên') || // i18n-ignore
+      h === 'tên' || // i18n-ignore
       h === 'name' ||
       h.includes('fullname'),
   );
   let emailIdx = headers.findIndex(
+    // i18n-ignore: tên cột trong file nhập
     (h) => h.includes('email') || h.includes('thư'),
   );
 
@@ -347,9 +344,13 @@ export function ImportStudentsDialog({
   );
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
+  const t = useT(eClass);
+  const tc = useT(common);
 
   const handleDownloadTemplate = () => {
+    // Tệp mẫu: tiêu đề cột giữ tiếng Việt để bộ đọc nhận ra cột; dữ liệu mẫu HCMUS.
     const csv =
+      // i18n-ignore
       'MSSV,Họ và tên,Email\n20120001,Nguyễn Văn A,a.nguyen@hcmus.edu.vn\n20120002,Trần Thị B,b.tran@hcmus.edu.vn\n20120003,Lê Văn C,c.le@hcmus.edu.vn\n';
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -368,7 +369,7 @@ export function ImportStudentsDialog({
     const isXlsx = file.name.endsWith('.xlsx');
 
     if (!isCsv && !isXlsx) {
-      toast('Vui lòng chọn file định dạng .csv hoặc .xlsx', 'danger');
+      toast(t('importStudents.wrongType'), 'danger');
       return;
     }
 
@@ -386,12 +387,12 @@ export function ImportStudentsDialog({
       }
 
       if (rows.length === 0) {
-        toast('File không có dữ liệu hoặc sai định dạng.', 'danger');
+        toast(t('importStudents.noData'), 'danger');
         setLoading(false);
         return;
       }
       if (rows.length > 500) {
-        toast('File vượt quá giới hạn tối đa 500 dòng.', 'danger');
+        toast(t('importStudents.tooMany'), 'danger');
         setLoading(false);
         return;
       }
@@ -400,7 +401,7 @@ export function ImportStudentsDialog({
       const res = await previewImportStudents(classId, rows);
       setPreview(res);
     } catch (err) {
-      toast(errorMessage(err, 'Lỗi khi đọc file hoặc xem trước.'), 'danger');
+      toast(errorMessage(err, t('importStudents.readFailed')), 'danger');
     } finally {
       setLoading(false);
     }
@@ -412,12 +413,15 @@ export function ImportStudentsDialog({
     try {
       const res = await importStudents(classId, parsedRows);
       toast(
-        `Đã nhập ${res.totalAdded} sinh viên vào lớp (${res.newAccountsCreated} tài khoản mới tạo và gửi liên kết kích hoạt).`,
+        t('importStudents.done', {
+          added: res.totalAdded,
+          created: res.newAccountsCreated,
+        }),
       );
       onSuccess();
       onClose();
     } catch (err) {
-      toast(errorMessage(err, 'Không thể nhập sinh viên vào lớp.'), 'danger');
+      toast(errorMessage(err, t('importStudents.failed')), 'danger');
     } finally {
       setImporting(false);
     }
@@ -425,13 +429,13 @@ export function ImportStudentsDialog({
 
   return (
     <Dialog
-      title="Nhập danh sách sinh viên vào lớp"
+      title={t('importStudents.title')}
       width={720}
       onClose={onClose}
       actions={
         <>
           <Button variant="ghost" onClick={onClose} disabled={importing}>
-            Huỷ
+            {tc('action.cancel')}
           </Button>
           {preview && (
             <Button
@@ -439,8 +443,13 @@ export function ImportStudentsDialog({
               onClick={() => void handleConfirmImport()}
             >
               {importing
-                ? 'Đang nhập...'
-                : `Nhập ${preview.validCount} sinh viên`}
+                ? t('importStudents.importing')
+                : t(
+                    preview.validCount === 1
+                      ? 'importStudents.confirmOne'
+                      : 'importStudents.confirmMany',
+                    { count: preview.validCount },
+                  )}
             </Button>
           )}
         </>
@@ -462,11 +471,9 @@ export function ImportStudentsDialog({
             <FileSpreadsheet size={24} style={{ color: 'var(--primary)' }} />
             <div>
               <div style={{ fontWeight: 600, fontSize: 14 }}>
-                File mẫu chuẩn HCMUS (.csv)
+                {t('importStudents.templateTitle')}
               </div>
-              <div className="sm muted">
-                Gồm 3 cột: MSSV, Họ và tên, Email (tối đa 500 sinh viên)
-              </div>
+              <div className="sm muted">{t('importStudents.templateHint')}</div>
             </div>
           </div>
           <Button
@@ -475,7 +482,7 @@ export function ImportStudentsDialog({
             icon={Download}
             onClick={handleDownloadTemplate}
           >
-            Tải file mẫu
+            {t('importStudents.downloadTemplate')}
           </Button>
         </div>
 
@@ -496,10 +503,10 @@ export function ImportStudentsDialog({
             <Upload size={36} className="muted" />
             <div>
               <p style={{ fontWeight: 600, margin: 0 }}>
-                {fileName ? fileName : 'Chọn file danh sách sinh viên'}
+                {fileName ? fileName : t('importStudents.choose')}
               </p>
               <p className="sm muted" style={{ marginTop: 4 }}>
-                Hỗ trợ định dạng .csv hoặc .xlsx (tối đa 500 dòng)
+                {t('importStudents.formats')}
               </p>
             </div>
             <input
@@ -511,7 +518,9 @@ export function ImportStudentsDialog({
             />
             <label htmlFor={fileInputId}>
               <span className="btn btn-secondary">
-                {loading ? 'Đang đọc file...' : 'Tải lên từ máy tính'}
+                {loading
+                  ? t('importStudents.reading')
+                  : t('importStudents.upload')}
               </span>
             </label>
           </div>
@@ -527,7 +536,9 @@ export function ImportStudentsDialog({
               }}
             >
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <span className="chip">Tổng cộng: {preview.total}</span>
+                <span className="chip">
+                  {t('importStudents.total', { count: preview.total })}
+                </span>
                 <span
                   className="chip"
                   style={{
@@ -539,7 +550,7 @@ export function ImportStudentsDialog({
                     size={14}
                     style={{ display: 'inline', marginRight: 4 }}
                   />
-                  Hợp lệ: {preview.validCount}
+                  {t('importStudents.valid', { count: preview.validCount })}
                 </span>
                 {preview.errorCount > 0 && (
                   <span
@@ -553,7 +564,7 @@ export function ImportStudentsDialog({
                       size={14}
                       style={{ display: 'inline', marginRight: 4 }}
                     />
-                    Lỗi: {preview.errorCount}
+                    {t('importStudents.errors', { count: preview.errorCount })}
                   </span>
                 )}
               </div>
@@ -565,7 +576,9 @@ export function ImportStudentsDialog({
                 onChange={(e) => void handleFileChange(e)}
               />
               <label htmlFor={fileInputId}>
-                <span className="btn btn-ghost btn-sm">Chọn file khác</span>
+                <span className="btn btn-ghost btn-sm">
+                  {t('importStudents.chooseAnother')}
+                </span>
               </label>
             </div>
 
@@ -580,20 +593,28 @@ export function ImportStudentsDialog({
               <table className="table" style={{ fontSize: 13 }}>
                 <thead>
                   <tr>
-                    <th style={{ width: 48 }}>Dòng</th>
-                    <th style={{ width: 100 }}>MSSV</th>
-                    <th>Họ và tên</th>
-                    <th>Email</th>
-                    <th>Trạng thái</th>
+                    <th style={{ width: 48 }}>{t('importStudents.row')}</th>
+                    <th style={{ width: 100 }}>
+                      {t('importStudents.studentId')}
+                    </th>
+                    <th>{t('importStudents.name')}</th>
+                    <th>{t('importStudents.email')}</th>
+                    <th>{t('importStudents.status')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {preview.items.map((item: ImportPreviewItem) => {
-                    const meta = OUTCOME_LABELS[item.outcome] ?? {
-                      label: item.outcome,
-                      color: 'var(--text)',
-                      bg: 'transparent',
-                    };
+                    const style = OUTCOME_STYLES[item.outcome];
+                    const meta = style
+                      ? {
+                          ...style,
+                          label: t(`importStudents.outcome.${item.outcome}`),
+                        }
+                      : {
+                          label: item.outcome,
+                          color: 'var(--text)',
+                          bg: 'transparent',
+                        };
                     return (
                       <tr key={item.row}>
                         <td className="muted">{item.row}</td>
@@ -624,11 +645,7 @@ export function ImportStudentsDialog({
 
             <div className="sm muted" style={{ display: 'flex', gap: 6 }}>
               <Info size={16} style={{ flexShrink: 0 }} />
-              <span>
-                Sinh viên chưa có tài khoản sẽ được tạo tài khoản chờ kích hoạt
-                và nhận email liên kết kích hoạt. Sinh viên đã có tài khoản sẽ
-                được thêm ngay vào lớp.
-              </span>
+              <span>{t('importStudents.note')}</span>
             </div>
           </div>
         )}

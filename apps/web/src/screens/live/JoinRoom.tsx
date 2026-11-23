@@ -25,6 +25,8 @@ import {
 import type { LiveRoomLookup, LiveFormAnswers } from '@aquora/contracts';
 import { validateLiveFormAnswers } from '@aquora/contracts';
 import { getSupabase } from '@/lib/supabase';
+import { tr, useT } from '@/lib/i18n';
+import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 
 const fmt = (digits: string) =>
   digits.length > 3 ? `${digits.slice(0, 3)} ${digits.slice(3)}` : digits;
@@ -33,6 +35,7 @@ const fmt = (digits: string) =>
 export default function JoinRoom() {
   const [sp] = useSearchParams();
   const nav = useNavigate();
+  const t = useT(bLivePlayer);
   const initial = (sp.get('pin') ?? '').replace(/\D/g, '').slice(0, 6);
   const prefilled = initial.length === 6;
   const [pin, setPin] = useState(initial);
@@ -90,7 +93,7 @@ export default function JoinRoom() {
   }, [initial]);
 
   useEffect(() => {
-    document.title = 'Vào phòng · Aquora';
+    document.title = tr(bLivePlayer, 'join.docTitle');
     const auth = getSupabase()?.auth;
     if (!auth) {
       setAuthReady(true);
@@ -145,7 +148,7 @@ export default function JoinRoom() {
         if (active) {
           setLive(null);
           setLookingUp(false);
-          setLookupError('Chưa tìm được phòng. Kiểm tra mã PIN và thử lại.');
+          setLookupError(tr(bLivePlayer, 'join.lookupFailed'));
         }
       },
     );
@@ -169,7 +172,7 @@ export default function JoinRoom() {
   const shell = (children: React.ReactNode, footer?: React.ReactNode) => (
     <GuestShell
       role={live?.kind === 'CLASS' ? 'learner' : 'guest'}
-      title={live ? live.title : 'Vào phòng'}
+      title={live ? live.title : t('join.title')}
       right={
         live?.status === 'WAITING' ? (
           <StatusBadge kind="live-waiting" />
@@ -242,7 +245,9 @@ export default function JoinRoom() {
         return;
       }
       setLookupError(
-        error instanceof Error ? error.message : 'Không vào được live của lớp.',
+        error instanceof Error
+          ? error.message
+          : tr(bLivePlayer, 'join.classJoinFailed'),
       );
     } finally {
       joiningRef.current = false;
@@ -253,19 +258,20 @@ export default function JoinRoom() {
   if (live?.kind === 'CLASS') {
     return shell(
       <>
-        <h1 className="h3">Phòng của lớp</h1>
-        <Notice tone="info" title="Đây là live của lớp">
-          Điền thông tin để tham gia, không cần tài khoản. MSSV dùng để gắn điểm
-          vào danh sách lớp.
-          {accountEmail && <p>Đang dùng: {accountEmail}</p>}
+        <h1 className="h3">{t('join.classTitle')}</h1>
+        <Notice tone="info" title={t('join.classNoticeTitle')}>
+          {t('join.classNotice')}
+          {accountEmail && (
+            <p>{t('join.usingAccount', { email: accountEmail })}</p>
+          )}
         </Notice>
         {!live.form?.fields.some((field) => field.displayName) && (
           <TextField
-            label="Tên hiển thị"
+            label={t('join.displayName')}
             value={name}
             maxLength={16}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Nhập họ tên"
+            placeholder={t('join.fullNamePlaceholder')}
           />
         )}
         {live.form?.fields.map((field) => (
@@ -286,7 +292,7 @@ export default function JoinRoom() {
                   setFormErrors((errors) => ({ ...errors, [field.id]: '' }));
                 }}
               >
-                <option value="">Chọn…</option>
+                <option value="">{t('join.choose')}</option>
                 {field.options?.map((option) => (
                   <option key={option} value={option}>
                     {option}
@@ -318,8 +324,8 @@ export default function JoinRoom() {
           </div>
         ))}
         {live.status === 'RUNNING' && (
-          <Notice tone="warning" title="Phiên đang chạy">
-            Chỉ người đã tham gia phiên này mới có thể kết nối lại.
+          <Notice tone="warning" title={t('join.runningTitle')}>
+            {t('join.runningText')}
           </Notice>
         )}
         <AvatarPicker value={avatar} onChange={setAvatar} />
@@ -334,10 +340,10 @@ export default function JoinRoom() {
               onClick={() => void joinClass()}
             >
               {joining
-                ? 'Đang vào phòng…'
+                ? t('join.joining')
                 : live.status === 'RUNNING'
-                  ? 'Kết nối lại phiên'
-                  : 'Vào live của lớp'}
+                  ? t('join.reconnectSession')
+                  : t('join.joinClass')}
             </Button>
             <Button
               full
@@ -346,18 +352,18 @@ export default function JoinRoom() {
               onClick={async () => {
                 const result = await getSupabase()?.auth.signOut();
                 if (result?.error) {
-                  setLookupError('Chưa đăng xuất được. Hãy thử lại.');
+                  setLookupError(tr(bLivePlayer, 'join.signOutFailed'));
                   return;
                 }
                 nav(P.login(P.joinRoom(pin)));
               }}
             >
-              Đổi tài khoản
+              {t('join.switchAccount')}
             </Button>
           </>
         ) : (
           <Button full disabled={!authReady} to={P.login(P.joinRoom(pin))}>
-            Đăng nhập để điền sẵn thông tin
+            {t('join.signInPrefill')}
           </Button>
         )}
         {!accountEmail && (
@@ -367,17 +373,17 @@ export default function JoinRoom() {
             onClick={() => void joinClass()}
           >
             {joining
-              ? 'Đang vào phòng…'
+              ? t('join.joining')
               : live.status === 'RUNNING'
-                ? 'Kết nối lại phiên'
-                : 'Vào live của lớp'}
+                ? t('join.reconnectSession')
+                : t('join.joinClass')}
           </Button>
         )}
         <Button full variant="ghost" to={P.joinRoom()}>
-          Nhập PIN khác
+          {t('otherPin')}
         </Button>
         <Button full variant="ghost" to={P.enter}>
-          Về trang đầu
+          {t('home')}
         </Button>
       </>,
     );
@@ -386,10 +392,10 @@ export default function JoinRoom() {
   const submit = async () => {
     if (joiningRef.current) return;
     const e: { pin?: string; name?: string } = {};
-    if (pin.length !== 6) e.pin = 'Nhập mã PIN gồm 6 số.';
-    const t = name.trim();
-    if (!t) e.name = 'Nhập tên hiển thị để vào phòng.';
-    else if (t.length > 16) e.name = 'Tên tối đa 16 ký tự.';
+    if (pin.length !== 6) e.pin = tr(bLivePlayer, 'join.pinRequired');
+    const trimmed = name.trim();
+    if (!trimmed) e.name = tr(bLivePlayer, 'join.nameRequired');
+    else if (trimmed.length > 16) e.name = tr(bLivePlayer, 'join.nameTooLong');
     setErrors(e);
     if (e.pin) return pinRef.current?.focus();
     if (e.name) return nameRef.current?.focus();
@@ -408,7 +414,10 @@ export default function JoinRoom() {
         nav(P.roomClosed(room.status === 'RUNNING' ? 'started' : 'ended'));
         return;
       }
-      const result = await liveApi.join(room.sessionId, { name: t, avatar });
+      const result = await liveApi.join(room.sessionId, {
+        name: trimmed,
+        avatar,
+      });
       saveParticipantToken(room.sessionId, result.participantToken);
       saveRoomInfo(room.sessionId, pin, room.title);
       setPid(room.sessionId, result.participant.id);
@@ -420,7 +429,9 @@ export default function JoinRoom() {
         return;
       }
       setLookupError(
-        error instanceof Error ? error.message : 'Không vào được phòng.',
+        error instanceof Error
+          ? error.message
+          : tr(bLivePlayer, 'join.joinFailed'),
       );
     } finally {
       joiningRef.current = false;
@@ -438,16 +449,14 @@ export default function JoinRoom() {
       style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
     >
       <div>
-        <h1 className="h3">Vào phòng</h1>
+        <h1 className="h3">{t('join.title')}</h1>
         <p className="sm muted">
-          {prefilled
-            ? 'Mã PIN đã điền sẵn từ link của giáo viên.'
-            : 'Nhập mã PIN giáo viên đưa cho bạn.'}
+          {prefilled ? t('join.prefilled') : t('join.enterPin')}
         </p>
       </div>
       <TextField
         ref={pinRef}
-        label="Mã PIN"
+        label={t('join.pin')}
         inputMode="numeric"
         autoComplete="off"
         value={fmt(pin)}
@@ -457,20 +466,21 @@ export default function JoinRoom() {
         onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
       />
       {lookupError && <Notice tone="warning" title={lookupError} />}
-      {lookingUp && <p role="status">Đang tìm phòng…</p>}
+      {lookingUp && <p role="status">{t('join.lookingUp')}</p>}
       <TextField
         ref={nameRef}
-        label="Tên hiển thị"
-        placeholder="Tên hiện trên bảng xếp hạng"
+        label={t('join.displayName')}
+        placeholder={t('join.namePlaceholder')}
         value={name}
         autoComplete="nickname"
-        hint="Bắt buộc, tối đa 16 ký tự. Tên trùng trong phòng sẽ được đánh số."
+        hint={t('join.nameHint')}
         error={errors.name}
         onChange={(e) => setName(e.target.value)}
       />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <span className="label">
-          Nhân vật <span className="cap muted">không bắt buộc</span>
+          {t('join.character')}{' '}
+          <span className="cap muted">{t('join.optional')}</span>
         </span>
         <AvatarPicker value={avatar} onChange={setAvatar} />
       </div>
@@ -483,13 +493,13 @@ export default function JoinRoom() {
         disabled={joining || lookingUp}
         onClick={submit}
       >
-        {joining ? 'Đang vào phòng…' : 'Vào phòng'}
+        {joining ? t('join.joining') : t('join.title')}
       </Button>
       <p className="cap muted" style={{ textAlign: 'center' }}>
-        Không cần tài khoản.
+        {t('join.noAccount')}
       </p>
       <Button full variant="ghost" to={prefilled ? P.joinRoom() : P.enter}>
-        {prefilled ? 'Nhập PIN khác' : 'Về trang đầu'}
+        {prefilled ? t('otherPin') : t('home')}
       </Button>
     </>,
   );

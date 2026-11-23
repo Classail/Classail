@@ -16,12 +16,15 @@ import { useApiQuery } from '@/lib/query';
 import { useSession } from '@/lib/session';
 import { Button, Card, ErrorState, Ic, Notice, Skel, toast } from '../../ui';
 import { P } from '../../routes';
-import { fmtDate, ORG_ROLE_LABEL } from './hooks';
+import { fmtDate, orgRoleLabel } from './hooks';
+import { useT } from '@/lib/i18n';
+import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
 /** I-01 Lời mời vào tổ chức (TH1): chờ, đã chấp nhận, hết hạn, đã từ chối. Chỉ người nhận xem được (API kiểm). */
 export function InvitationPage() {
   const { memberId = '' } = useParams();
   const nav = useNavigate();
+  const t = useT(cAdmin);
   const load = useSession((s) => s.load);
   const q = useApiQuery(['invitation', memberId], () =>
     api<InvitationView>(`/invitations/${encodeURIComponent(memberId)}`),
@@ -51,7 +54,7 @@ export function InvitationPage() {
         : inv.expired
           ? 'expired'
           : 'pending';
-  const roleLabel = inv ? ORG_ROLE_LABEL[inv.role] : '';
+  const roleLabel = inv ? orgRoleLabel(inv.role) : '';
 
   const answer = async (kind: 'accept' | 'decline') => {
     if (!inv || busy) return;
@@ -65,13 +68,13 @@ export function InvitationPage() {
         q.setData(next);
         // Có tổ chức mới: tải lại /me để cập nhật vai trò và giao diện được dùng.
         await load();
-        toast('Đã tham gia tổ chức');
+        toast(t('invitation.joined'));
       } else {
-        toast('Đã từ chối lời mời', 'info');
+        toast(t('invitation.declined'), 'info');
         nav(home);
       }
     } catch (err) {
-      toast(errorMessage(err, 'Chưa trả lời được lời mời.'), 'danger');
+      toast(errorMessage(err, t('invitation.answerFailed')), 'danger');
       // Lời mời có thể đã hết hạn hoặc đã được trả lời ở nơi khác: tải lại để hiện đúng trạng thái.
       if (isApiError(err, 'INVITATION_EXPIRED', 'INVITATION_ALREADY_ANSWERED'))
         void q.reload();
@@ -100,7 +103,7 @@ export function InvitationPage() {
       </Card>
     );
   } else if (q.state === 'error') {
-    body = <ErrorState onRetry={q.retry} title="Chưa tải được lời mời" />;
+    body = <ErrorState onRetry={q.retry} title={t('invitation.loadFailed')} />;
   } else if (inv) {
     body = (
       <>
@@ -132,47 +135,48 @@ export function InvitationPage() {
               <span className="h3" style={{ display: 'block' }}>
                 {inv.orgName}
               </span>
-              <span className="sm muted">Gói Enterprise</span>
+              <span className="sm muted">{t('enterprise')}</span>
             </span>
           </div>
           <div
             className="sm"
             style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
           >
-            <Row k="Người mời" v={inv.invitedBy} />
-            <Row k="Vai trò" v={roleLabel} />
-            <Row k="Hạn chấp nhận" v={fmtDate(inv.expiresAt)} num />
+            <Row k={t('invitation.invitedBy')} v={inv.invitedBy} />
+            <Row k={t('invitation.role')} v={roleLabel} />
+            <Row k={t('invitation.deadline')} v={fmtDate(inv.expiresAt)} num />
           </div>
         </Card>
         {state === 'pending' && (
-          <Notice tone="info" title="Không bắt buộc" icon={Info}>
-            Bạn vẫn soạn quiz, tổ chức live và làm bài như bình thường dù không
-            tham gia. Tham gia để được xếp vào nhóm của trường.
+          <Notice tone="info" title={t('invitation.optionalTitle')} icon={Info}>
+            {t('invitation.optionalText')}
           </Notice>
         )}
         {state === 'accepted' && (
           <Notice
             tone="success"
-            title={`Đã tham gia ${inv.orgName}`}
+            title={t('invitation.joinedTitle', { org: inv.orgName })}
             icon={CircleCheck}
           >
-            Vai trò: {roleLabel}. Quản trị viên có thể đổi vai trò của bạn sau.
+            {t('invitation.joinedText', { role: roleLabel })}
           </Notice>
         )}
         {state === 'expired' && (
           <Notice
             tone="warning"
-            title="Lời mời đã hết hạn"
+            title={t('invitation.expiredTitle')}
             icon={TriangleAlert}
           >
-            Hạn chấp nhận là {fmtDate(inv.expiresAt)}. Hỏi quản trị viên gửi lại
-            lời mời.
+            {t('invitation.expiredText', { date: fmtDate(inv.expiresAt) })}
           </Notice>
         )}
         {state === 'declined' && (
-          <Notice tone="danger" title="Bạn đã từ chối lời mời" icon={CircleX}>
-            Tài khoản của bạn không thay đổi. Nếu đổi ý, hỏi quản trị viên gửi
-            lại lời mời.
+          <Notice
+            tone="danger"
+            title={t('invitation.declinedTitle')}
+            icon={CircleX}
+          >
+            {t('invitation.declinedText')}
           </Notice>
         )}
       </>
@@ -183,7 +187,7 @@ export function InvitationPage() {
     footer = (
       <>
         <Button full disabled={busy} onClick={() => void answer('accept')}>
-          Chấp nhận
+          {t('invitation.accept')}
         </Button>
         <Button
           full
@@ -191,14 +195,14 @@ export function InvitationPage() {
           disabled={busy}
           onClick={() => void answer('decline')}
         >
-          Từ chối
+          {t('invitation.decline')}
         </Button>
       </>
     );
   } else if (q.state === 'ready') {
     footer = (
       <Button full to={home}>
-        Về trang chính
+        {t('invitation.backHome')}
       </Button>
     );
   }
@@ -209,10 +213,10 @@ export function InvitationPage() {
       sidebar={false}
       tabs={false}
       noBell
-      title="Lời mời"
+      title={t('invitation.title')}
       footer={footer}
     >
-      <h1 className="h3">Lời mời vào tổ chức</h1>
+      <h1 className="h3">{t('invitation.heading')}</h1>
       {body}
     </LearnerShell>
   );

@@ -23,6 +23,8 @@ import { Gate } from './Gate';
 import { ago } from './format';
 import { ImportQuestionsDialog } from './ImportQuestionsDialog';
 import { quizApi } from './quizApi';
+import { common, tr, useT } from '../../lib/i18n';
+import { dQuizLibrary } from '../../lib/i18n/messages/d-quiz-library';
 
 /** T-01 Thư viện quiz: GET /quizzes, tạo, nhân bản, xoá, mở. */
 export default function QuizLibrary() {
@@ -33,6 +35,8 @@ export default function QuizLibrary() {
   const [del, setDel] = useState<QuizSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const t = useT(dQuizLibrary);
+  const tc = useT(common);
 
   // API chỉ trả quiz của mình; bản sửa nằm trong quiz gốc (hasRevision), không hiện như một quiz riêng.
   const q = useApiQuery(['quizzes'], quizApi.list, {
@@ -53,13 +57,13 @@ export default function QuizLibrary() {
       const quiz = await quizApi.create();
       nav(P.quizEdit(quiz.id));
     } catch (e) {
-      toast(errorMessage(e, 'Chưa tạo được quiz. Hãy thử lại.'), 'danger');
+      toast(errorMessage(e, tr(dQuizLibrary, 'createFailed')), 'danger');
       setBusy(false);
     }
   };
   const openDup = (quiz: QuizSummary) => {
     setDup(quiz);
-    setDupName(`${quiz.title} (bản sao)`);
+    setDupName(t('copyName', { title: quiz.title }));
   };
   const confirmDup = async () => {
     if (!dup || busy) return;
@@ -69,10 +73,10 @@ export default function QuizLibrary() {
         title: dupName.trim() || undefined,
       });
       setDup(null);
-      toast('Đã nhân bản quiz');
+      toast(tr(dQuizLibrary, 'duplicated'));
       nav(P.quizEdit(copy.id));
     } catch (e) {
-      toast(errorMessage(e, 'Chưa nhân bản được quiz. Hãy thử lại.'), 'danger');
+      toast(errorMessage(e, tr(dQuizLibrary, 'duplicateFailed')), 'danger');
       setBusy(false);
     }
   };
@@ -83,9 +87,9 @@ export default function QuizLibrary() {
     try {
       await quizApi.remove(target.id);
       q.setData((cur) => (cur ?? []).filter((x) => x.id !== target.id));
-      toast('Đã xoá quiz');
+      toast(tr(dQuizLibrary, 'deleted'));
     } catch (e) {
-      toast(errorMessage(e, 'Chưa xoá được quiz. Hãy thử lại.'), 'danger');
+      toast(errorMessage(e, tr(dQuizLibrary, 'deleteFailed')), 'danger');
     } finally {
       setDel(null);
       setBusy(false);
@@ -94,15 +98,15 @@ export default function QuizLibrary() {
 
   return (
     <TeacherShell
-      active="Quiz"
-      title="Quiz của tôi"
+      active="quiz"
+      title={t('title')}
       actions={
         <>
           <Button variant="secondary" onClick={() => setShowImport(true)}>
-            Nhập từ file
+            {t('importFromFile')}
           </Button>
           <Button icon={Plus} onClick={create} disabled={busy}>
-            Tạo quiz
+            {t('createQuiz')}
           </Button>
         </>
       }
@@ -111,14 +115,20 @@ export default function QuizLibrary() {
         state={q.state}
         retry={q.retry}
         error={{
-          title: 'Không tải được danh sách quiz',
-          text: 'Máy chủ không phản hồi. Kiểm tra mạng rồi bấm Thử lại; quiz của bạn không bị mất.',
+          title: t('loadFailed.title'),
+          text: t('loadFailed.text'),
         }}
         loading={
           <>
             <SearchRow term={term} setTerm={setTerm} />
             <SkelTable
-              heads={['Tên quiz', 'Trạng thái', 'Số câu', 'Cập nhật', '']}
+              heads={[
+                t('col.name'),
+                t('col.status'),
+                t('col.questions'),
+                t('col.updated'),
+                '',
+              ]}
               rows={4}
             />
           </>
@@ -127,11 +137,11 @@ export default function QuizLibrary() {
           <Card>
             <EmptyState
               icon={BookOpen}
-              title="Chưa có quiz nào"
-              text="Tạo quiz đầu tiên: đặt tên, thêm câu hỏi 4 lựa chọn rồi xuất bản để tổ chức."
+              title={t('empty.title')}
+              text={t('empty.text')}
               action={
                 <Button icon={Plus} onClick={create} disabled={busy}>
-                  Tạo quiz
+                  {t('createQuiz')}
                 </Button>
               }
             />
@@ -143,10 +153,10 @@ export default function QuizLibrary() {
           <table className="table">
             <thead>
               <tr>
-                <th>Tên quiz</th>
-                <th>Trạng thái</th>
-                <th>Số câu</th>
-                <th>Cập nhật</th>
+                <th>{t('col.name')}</th>
+                <th>{t('col.status')}</th>
+                <th>{t('col.questions')}</th>
+                <th>{t('col.updated')}</th>
                 <th />
               </tr>
             </thead>
@@ -187,7 +197,7 @@ export default function QuizLibrary() {
                               color: 'var(--ink)',
                             }}
                           >
-                            Công khai
+                            {t('public')}
                           </span>
                         )}
                         {quiz.hasRevision && (
@@ -198,12 +208,16 @@ export default function QuizLibrary() {
                               color: 'var(--ink)',
                             }}
                           >
-                            Có bản sửa
+                            {t('hasRevision')}
                           </span>
                         )}
                       </span>
                     </td>
-                    <td className="num">{quiz.questionCount} câu</td>
+                    <td className="num">
+                      {quiz.questionCount === 1
+                        ? t('questionOne')
+                        : t('questionCount', { n: quiz.questionCount })}
+                    </td>
                     <td className="muted">{ago(Date.parse(quiz.updatedAt))}</td>
                     <td>
                       <div
@@ -218,21 +232,21 @@ export default function QuizLibrary() {
                           to={P.quizHost(quiz.id)}
                           disabled={!published}
                         >
-                          Tổ chức
+                          {t('host')}
                         </Button>
                         <Button
                           size="sm"
                           variant="secondary"
                           to={P.quizEdit(quiz.id)}
                         >
-                          Mở
+                          {tc('action.open')}
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
                           iconOnly
                           icon={Copy}
-                          aria-label={`Nhân bản quiz ${quiz.title}`}
+                          aria-label={t('duplicateAria', { title: quiz.title })}
                           onClick={() => openDup(quiz)}
                         />
                         <Button
@@ -240,7 +254,7 @@ export default function QuizLibrary() {
                           variant="ghost"
                           iconOnly
                           icon={Trash2}
-                          aria-label={`Xoá quiz ${quiz.title}`}
+                          aria-label={t('deleteAria', { title: quiz.title })}
                           style={{ color: 'var(--danger)' }}
                           onClick={() => setDel(quiz)}
                         />
@@ -256,7 +270,7 @@ export default function QuizLibrary() {
                     className="muted"
                     style={{ textAlign: 'center', height: 80 }}
                   >
-                    Không có quiz nào khớp “{term}”.
+                    {t('noMatch', { term })}
                   </td>
                 </tr>
               )}
@@ -267,25 +281,24 @@ export default function QuizLibrary() {
 
       {dup && (
         <Dialog
-          title={`Nhân bản quiz ${dup.title}`}
+          title={t('dupDialog.title', { title: dup.title })}
           onClose={() => setDup(null)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setDup(null)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button onClick={confirmDup} disabled={busy}>
-                Nhân bản
+                {t('dupDialog.confirm')}
               </Button>
             </>
           }
         >
           <p className="sm" style={{ marginBottom: 12 }}>
-            Tạo một bản nháp mới có đủ {dup.questionCount} câu để chỉnh sửa và
-            dùng lại. Quiz gốc và các hoạt động đã mở không đổi.
+            {t('dupDialog.text', { count: dup.questionCount })}
           </p>
           <TextField
-            label="Tên bản sao"
+            label={t('dupDialog.nameLabel')}
             value={dupName}
             maxLength={120}
             onChange={(e) => setDupName(e.target.value)}
@@ -294,22 +307,20 @@ export default function QuizLibrary() {
       )}
       {del && (
         <Dialog
-          title={`Xoá quiz ${del.title}?`}
+          title={t('delDialog.title', { title: del.title })}
           onClose={() => setDel(null)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setDel(null)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button variant="danger" onClick={confirmDel} disabled={busy}>
-                Xoá quiz
+                {t('delDialog.confirm')}
               </Button>
             </>
           }
         >
-          {del.runs > 0
-            ? 'Quiz này đã có hoạt động (live hoặc bài giao), máy chủ sẽ không cho xoá để giữ báo cáo. Bạn vẫn nhân bản hoặc tạo bản sửa được.'
-            : 'Quiz và mọi câu hỏi trong đó sẽ bị xoá, không khôi phục được.'}
+          {del.runs > 0 ? t('delDialog.hasRuns') : t('delDialog.noRuns')}
         </Dialog>
       )}
       {showImport && (
@@ -334,6 +345,7 @@ function SearchRow({
   setTerm: (v: string) => void;
   count?: number;
 }) {
+  const t = useT(dQuizLibrary);
   return (
     <div
       style={{
@@ -361,8 +373,8 @@ function SearchRow({
           id="q"
           className="input"
           type="text"
-          placeholder="Tìm quiz"
-          aria-label="Tìm quiz"
+          placeholder={t('search')}
+          aria-label={t('search')}
           style={{ paddingLeft: 36 }}
           value={term}
           onChange={(e) => setTerm(e.target.value)}
@@ -370,7 +382,7 @@ function SearchRow({
       </label>
       {count !== undefined && (
         <span className="sm muted" style={{ marginLeft: 'auto' }}>
-          {count} quiz
+          {t('quizCount', { count })}
         </span>
       )}
     </div>

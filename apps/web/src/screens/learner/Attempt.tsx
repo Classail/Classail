@@ -28,6 +28,9 @@ import { useApiQuery } from '../../lib/query';
 import { api, errorMessage, isApiError } from '../../lib/api';
 import { useMe } from '../../lib/session';
 import { P } from '../../routes';
+import { common, useT } from '../../lib/i18n';
+import { cAttempt } from '../../lib/i18n/messages/c-attempt';
+import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { findMyAssignment, hm } from './data';
 
 type Save = 'saved' | 'saving' | 'failed';
@@ -61,9 +64,10 @@ function QuestionNav({
   onGo: (i: number) => void;
   disabled?: boolean;
 }) {
+  const t = useT(cAttempt);
   return (
     <nav
-      aria-label="Điều hướng câu"
+      aria-label={t('nav.label')}
       style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
     >
       {Array.from({ length: n }).map((_, i) => {
@@ -76,7 +80,7 @@ function QuestionNav({
             className="num"
             disabled={disabled}
             aria-current={cur ? 'step' : undefined}
-            aria-label={`Câu ${i + 1}, ${done ? 'đã trả lời' : 'chưa trả lời'}${cur ? ' (đang xem)' : ''}`}
+            aria-label={`${t('nav.item', { n: i + 1, state: done ? t('nav.answered') : t('nav.unanswered') })}${cur ? t('nav.viewing') : ''}`}
             onClick={() => onGo(i)}
             style={{
               width: 32,
@@ -122,6 +126,7 @@ function AnswerEditor({
   onChange: (answer: StoredAnswer) => void;
   stateOf: (index: number) => ChoiceState;
 }) {
+  const t = useT(cAttempt);
   if ('options' in question) {
     const choices =
       answer && typeof answer === 'object' && 'choices' in answer
@@ -131,7 +136,7 @@ function AnswerEditor({
       <div
         style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
         role="group"
-        aria-label="Các lựa chọn"
+        aria-label={t('editor.choices')}
       >
         {question.options.map((option, index) => (
           <Choice
@@ -158,14 +163,14 @@ function AnswerEditor({
   if (question.type === 'TRUE_FALSE') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        {['Đúng', 'Sai'].map((label, index) => (
+        {(['editor.true', 'editor.false'] as const).map((label, index) => (
           <Choice
             key={label}
             letter={LETTERS[index]}
             state={stateOf(index)}
             onClick={() => !locked && onChange(index)}
           >
-            {label}
+            {t(label)}
           </Choice>
         ))}
       </div>
@@ -175,7 +180,7 @@ function AnswerEditor({
   if (question.type === 'FILL_IN') {
     return (
       <TextField
-        label="Câu trả lời"
+        label={t('editor.answer')}
         type={question.numeric ? 'number' : 'text'}
         value={
           answer && typeof answer === 'object' && 'text' in answer
@@ -191,7 +196,7 @@ function AnswerEditor({
   if (question.type === 'OPEN_ENDED') {
     return (
       <TextArea
-        label="Câu trả lời"
+        label={t('editor.answer')}
         maxLength={question.maxLength}
         rows={6}
         value={
@@ -226,7 +231,7 @@ function AnswerEditor({
                 onChange({ matches: next });
               }}
             >
-              <option value="">Chưa ghép</option>
+              <option value="">{t('editor.notMatched')}</option>
               {question.right.map((right, rightIndex) => (
                 <option key={rightIndex} value={rightIndex}>
                   {right}
@@ -261,7 +266,7 @@ function AnswerEditor({
               onChange({ order: next });
             }}
           >
-            Lên
+            {t('editor.up')}
           </Button>
           <Button
             variant="ghost"
@@ -272,7 +277,7 @@ function AnswerEditor({
               onChange({ order: next });
             }}
           >
-            Xuống
+            {t('editor.down')}
           </Button>
         </div>
       ))}
@@ -290,6 +295,9 @@ export function Attempt() {
   const { aid = '' } = useParams();
   const nav = useNavigate();
   const me = useMe();
+  const t = useT(cAttempt);
+  const tl = useT(cLearner);
+  const tc = useT(common);
   // Đường dẫn chỉ có id bài: lấy id lượt từ GET /me/assignments rồi đọc lượt (GET /attempts/{id}).
   const q = useApiQuery(
     ['attempt', aid, me?.id],
@@ -396,7 +404,7 @@ export function Attempt() {
       }
       return 'stopped';
     }
-    toast(errorMessage(e, 'Chưa lưu được câu trả lời.'), 'danger');
+    toast(errorMessage(e, t('attempt.saveFailed')), 'danger');
     return 'stopped';
   };
 
@@ -491,13 +499,13 @@ export function Attempt() {
 
   const back = (
     <Button to={P.learnerHome} variant="secondary" full>
-      Về trang chính
+      {tl('common.backHome')}
     </Button>
   );
 
   if (q.state === 'loading')
     return (
-      <LearnerShell title="Làm bài" tabs={false} noBell fixedHeight>
+      <LearnerShell title={t('attempt.title')} tabs={false} noBell fixedHeight>
         <div
           aria-busy="true"
           style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
@@ -523,15 +531,15 @@ export function Attempt() {
   if (q.state === 'error')
     return (
       <LearnerShell
-        title="Làm bài"
+        title={t('attempt.title')}
         tabs={false}
         noBell
         fixedHeight
         footer={back}
       >
         <ErrorState
-          title="Không tải được câu hỏi"
-          text="Đáp án đã chọn vẫn được giữ. Kiểm tra mạng rồi bấm Thử lại."
+          title={t('attempt.loadErrorTitle')}
+          text={t('attempt.loadErrorText')}
           onRetry={q.retry}
         />
       </LearnerShell>
@@ -589,7 +597,7 @@ export function Attempt() {
       if (saved === 'stopped') return;
       await api<AttemptView>(`/attempts/${att.id}/submit`, { method: 'POST' });
       setSubmitErr(false);
-      toast('Đã nộp bài');
+      toast(t('attempt.submitted'));
       nav(P.attemptResult(aid));
     } catch (e) {
       if (isApiError(e) && e.status === 0) setSubmitErr(true);
@@ -606,7 +614,7 @@ export function Attempt() {
         }
       } else {
         setSubmitErr(false);
-        toast(errorMessage(e, 'Chưa nộp được bài. Thử lại.'), 'danger');
+        toast(errorMessage(e, t('attempt.submitFailed')), 'danger');
       }
     } finally {
       setSubmitting(false);
@@ -629,15 +637,15 @@ export function Attempt() {
         style={{ flex: 1 }}
         onClick={() => void flush()}
       >
-        Thử lại
+        {tc('action.retry')}
       </Button>
       <Button disabled style={{ flex: 1 }}>
-        Nộp bài
+        {t('attempt.submit')}
       </Button>
     </div>
   ) : locked ? (
     <Button full to={P.attemptResult(aid)}>
-      Xem trạng thái
+      {t('attempt.viewStatus')}
     </Button>
   ) : (
     <>
@@ -649,7 +657,7 @@ export function Attempt() {
           style={{ flex: 1 }}
           onClick={() => go(cur - 1)}
         >
-          Câu trước
+          {t('attempt.prev')}
         </Button>
         <Button
           variant="secondary"
@@ -657,11 +665,11 @@ export function Attempt() {
           style={{ flex: 1 }}
           onClick={() => go(cur + 1)}
         >
-          Câu tiếp
+          {t('attempt.next')}
         </Button>
       </div>
       <Button full onClick={() => setConfirm(true)} disabled={submitting}>
-        Nộp bài
+        {t('attempt.submit')}
       </Button>
     </>
   );
@@ -680,7 +688,7 @@ export function Attempt() {
 
   return (
     <LearnerShell
-      title={`Câu ${cur + 1}/${n}`}
+      title={t('attempt.questionTitle', { n: cur + 1, total: n })}
       tabs={false}
       noBell
       fixedHeight
@@ -688,8 +696,10 @@ export function Attempt() {
       banner={
         failed && pendingQs.length > 0 ? (
           <OfflineBanner
-            text={`Chưa lưu được câu ${pendingQs.map((i) => i + 1).join(', ')}. Kiểm tra mạng rồi bấm Thử lại.`}
-            sub="Các câu đã lưu trước đó vẫn an toàn."
+            text={t('attempt.offline', {
+              list: pendingQs.map((i) => i + 1).join(', '),
+            })}
+            sub={t('attempt.offlineSub')}
           />
         ) : undefined
       }
@@ -712,7 +722,7 @@ export function Attempt() {
       />
       {confirm && (
         <Dialog
-          title="Nộp bài?"
+          title={t('confirm.title')}
           onClose={() => setConfirm(false)}
           actions={
             <>
@@ -723,65 +733,77 @@ export function Attempt() {
                   if (empties.length) go(empties[0] - 1);
                 }}
               >
-                Xem lại
+                {t('confirm.review')}
               </Button>
-              <Button onClick={() => void doSubmit()}>Nộp bài</Button>
+              <Button onClick={() => void doSubmit()}>
+                {t('attempt.submit')}
+              </Button>
             </>
           }
         >
           {empties.length > 0
-            ? `Còn ${empties.length} câu chưa trả lời: câu ${empties.join(', ')}. `
-            : `Bạn đã trả lời đủ ${n} câu. `}
-          Sau khi nộp không sửa được. Nộp lại sau đó chỉ trả về cùng trạng thái
-          đã nộp.
+            ? t('confirm.empties', {
+                count: empties.length,
+                list: empties.join(', '),
+              })
+            : t('confirm.complete', { total: n })}
+          {t('confirm.final')}
         </Dialog>
       )}
       {submitErr && (
         <Dialog
-          title="Chưa nộp được bài"
+          title={t('submitError.title')}
           onClose={() => setSubmitErr(false)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setSubmitErr(false)}>
-                Để sau
+                {t('submitError.later')}
               </Button>
               <Button icon={RefreshCw} onClick={() => void doSubmit()}>
-                Thử lại
+                {tc('action.retry')}
               </Button>
             </>
           }
         >
-          Mạng không ổn định. Bài của bạn vẫn được lưu, chưa bị tính là đã nộp.
-          Bấm Thử lại để nộp.
+          {t('submitError.text')}
         </Dialog>
       )}
       {conflict && !locked && (
         <Dialog
-          title="Bài đã được cập nhật ở thiết bị khác"
+          title={t('conflict.title')}
           actions={
             <Button full onClick={reload}>
-              Tải lại
+              {t('conflict.reload')}
             </Button>
           }
         >
           {conflict.qs.length > 0
-            ? `Câu ${conflict.qs.map((i) => i + 1).join(' và ')} vừa được trả lời trên thiết bị khác lúc ${hm(conflict.at)}. `
-            : `Bài vừa được cập nhật trên thiết bị khác lúc ${hm(conflict.at)}. `}
-          Tải lại để tiếp tục từ bản mới nhất; không có câu nào bị ghi đè.
+            ? t(
+                conflict.qs.length === 1
+                  ? 'conflict.questionsOne'
+                  : 'conflict.questionsMany',
+                {
+                  list: conflict.qs.map((i) => i + 1).join(t('conflict.and')),
+                  time: hm(conflict.at),
+                },
+              )
+            : t('conflict.updated', { time: hm(conflict.at) })}
+          {t('conflict.next')}
         </Dialog>
       )}
       {locked && (
         <Dialog
-          title="Bài đã đóng"
+          title={t('closed.title')}
           actions={
             <Button full to={P.attemptResult(aid)}>
-              Xem kết quả
+              {t('closed.viewResult')}
             </Button>
           }
         >
-          Giáo viên đã đóng bài. Lượt của bạn được chốt với{' '}
-          {countAnswered(att.answers)}/{n} câu đã trả lời. Kết quả hiện ở Trang
-          chính.
+          {t('closed.text', {
+            answered: countAnswered(att.answers),
+            total: n,
+          })}
         </Dialog>
       )}
     </LearnerShell>

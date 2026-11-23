@@ -12,6 +12,8 @@ import { Button, Dialog, Notice, TextField, toast } from '../../ui';
 import { downloadFile, errorMessage } from '../../lib/api';
 import { importPreview, importAsNewQuiz, importTemplatePath } from './quizApi';
 import { QUESTION_LABELS } from './validate';
+import { common, tr, useT } from '../../lib/i18n';
+import { dImportQuestions } from '../../lib/i18n/messages/d-import-questions';
 
 export function ImportQuestionsDialog({
   quizId,
@@ -30,13 +32,15 @@ export function ImportQuestionsDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [guide, setGuide] = useState(false);
+  const t = useT(dImportQuestions);
+  const tc = useT(common);
   const select = async (next?: File) => {
     if (!next) return;
     setFile(next);
     setPreview(null);
     setError('');
     if (!next.size || next.size > QUESTION_IMPORT_LIMITS.maxBytes) {
-      setError('Chọn file có dữ liệu, tối đa 2 MB.');
+      setError(tr(dImportQuestions, 'tooLarge'));
       return;
     }
     setBusy(true);
@@ -44,7 +48,7 @@ export function ImportQuestionsDialog({
       setPreview(await importPreview(next));
       setTitle(next.name.replace(/\.[^.]+$/, ''));
     } catch (e) {
-      setError(errorMessage(e, 'Không đọc được file. Thử lại.'));
+      setError(errorMessage(e, tr(dImportQuestions, 'readFailed')));
     } finally {
       setBusy(false);
     }
@@ -58,24 +62,26 @@ export function ImportQuestionsDialog({
         quizId && onImportInto
           ? await onImportInto(file)
           : await importAsNewQuiz(file, title);
-      toast(`Đã nhập ${preview.questions.length} câu hỏi`);
+      toast(
+        tr(dImportQuestions, 'imported', { count: preview.questions.length }),
+      );
       onImported(quiz);
     } catch (e) {
-      setError(errorMessage(e, 'Không nhập được file. Thử lại.'));
+      setError(errorMessage(e, tr(dImportQuestions, 'importFailed')));
     } finally {
       setBusy(false);
     }
   };
   return (
     <Dialog
-      title={quizId ? 'Nhập thêm câu hỏi từ file' : 'Tạo quiz từ file'}
+      title={quizId ? t('titleInto') : t('titleNew')}
       onClose={() => {
         if (!busy) onClose();
       }}
       actions={
         <>
           <Button variant="ghost" disabled={busy} onClick={onClose}>
-            Huỷ
+            {tc('action.cancel')}
           </Button>
           <Button
             disabled={
@@ -83,16 +89,13 @@ export function ImportQuestionsDialog({
             }
             onClick={() => void confirm()}
           >
-            {busy ? 'Đang xử lý…' : 'Nhập câu hỏi'}
+            {busy ? t('processing') : t('submit')}
           </Button>
         </>
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <p className="sm muted">
-          JSON, CSV UTF-8 hoặc Excel (.xlsx). Tối đa 2 MB, 200 câu mỗi file; một
-          quiz tối đa 100 câu. Có lỗi ở bất kỳ dòng nào sẽ không nhập câu nào.
-        </p>
+        <p className="sm muted">{t('intro')}</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {QUESTION_IMPORT_FORMATS.map((format) => (
             <Button
@@ -103,18 +106,20 @@ export function ImportQuestionsDialog({
               onClick={() => {
                 void downloadFile(
                   importTemplatePath(format),
-                  `mau-cau-hoi.${format}`,
+                  t('templateFile', { format }),
                 ).catch((e) =>
-                  setError(errorMessage(e, 'Không tải được mẫu.')),
+                  setError(
+                    errorMessage(e, tr(dImportQuestions, 'templateFailed')),
+                  ),
                 );
               }}
             >
-              Tải mẫu .{format}
+              {t('downloadTemplate', { format })}
             </Button>
           ))}
         </div>
         <Button variant="ghost" onClick={() => setGuide((v) => !v)}>
-          {guide ? 'Ẩn hướng dẫn' : 'Hướng dẫn định dạng'}
+          {guide ? t('hideGuide') : t('showGuide')}
         </Button>
         {guide && (
           <div
@@ -122,31 +127,21 @@ export function ImportQuestionsDialog({
             style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
           >
             <p>
-              CSV/Excel có dòng tiêu đề:{' '}
-              <code>{QUESTION_IMPORT_COLUMNS.join(', ')}</code>. JSON là mảng
-              câu hỏi.
+              {t('guide.headerBefore')}{' '}
+              <code>{QUESTION_IMPORT_COLUMNS.join(', ')}</code>
+              {t('guide.headerAfter')}
             </p>
             <ul>
-              <li>type: mã dạng câu; bỏ trống là SINGLE_CHOICE.</li>
-              <li>
-                option1..6: lựa chọn; ORDERING là thứ tự đúng, MATCHING là “vế
-                trái | vế phải” (3–6 cặp).
-              </li>
-              <li>
-                answer: A..D hoặc 1..4 cho một đáp án; A,C cho nhiều đáp án;
-                Đúng/Sai cho TRUE_FALSE; đáp án điền cách nhau bằng |.
-              </li>
-              <li>
-                ORDERING, MATCHING, POLL, OPEN_ENDED để trống answer. Các quy
-                tắc so đáp án điền và giới hạn ký tự nâng cao đặt trong JSON
-                hoặc sửa sau khi nhập.
-              </li>
+              <li>{t('guide.type')}</li>
+              <li>{t('guide.options')}</li>
+              <li>{t('guide.answer')}</li>
+              <li>{t('guide.blank')}</li>
             </ul>
             <p>{Object.values(QUESTION_LABELS).join(', ')}.</p>
           </div>
         )}
         <label className="label">
-          Chọn file
+          {t('chooseFile')}
           <input
             className="input"
             type="file"
@@ -156,22 +151,24 @@ export function ImportQuestionsDialog({
           />
         </label>
         {error && (
-          <Notice tone="danger" title="Chưa nhập được file">
+          <Notice tone="danger" title={t('errorTitle')}>
             {error}
           </Notice>
         )}
         {preview && (
           <>
             <p role="status">
-              {preview.questions.length} câu hợp lệ, {preview.issues.length}{' '}
-              lỗi.
+              {t('summary', {
+                valid: preview.questions.length,
+                issues: preview.issues.length,
+              })}
             </p>
             {!!preview.issues.length && (
-              <Notice tone="danger" title="Sửa hết lỗi trước khi nhập">
+              <Notice tone="danger" title={t('fixFirst')}>
                 <ul>
                   {preview.issues.map((issue, i) => (
                     <li key={i}>
-                      Dòng {issue.row}
+                      {t('row', { row: issue.row })}
                       {issue.field ? ` (${issue.field})` : ''}: {issue.message}
                     </li>
                   ))}
@@ -180,7 +177,7 @@ export function ImportQuestionsDialog({
             )}
             {!quizId && (
               <TextField
-                label="Tên quiz"
+                label={t('quizName')}
                 value={title}
                 maxLength={120}
                 onChange={(e) => setTitle(e.target.value)}

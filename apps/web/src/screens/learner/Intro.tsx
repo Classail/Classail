@@ -9,6 +9,8 @@ import { useApiQuery } from '../../lib/query';
 import { api, errorMessage, isApiError } from '../../lib/api';
 import { useMe } from '../../lib/session';
 import { P } from '../../routes';
+import { useT } from '../../lib/i18n';
+import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { findMyAssignment } from './data';
 
 /**
@@ -20,6 +22,7 @@ export function Intro() {
   const { aid = '' } = useParams();
   const me = useMe();
   const nav = useNavigate();
+  const t = useT(cLearner);
   const q = useApiQuery(
     ['my-assignment', aid, me?.id],
     () => findMyAssignment(aid),
@@ -34,12 +37,12 @@ export function Intro() {
 
   const home = (
     <Button to={P.learnerHome} variant="secondary" full>
-      Về trang chính
+      {t('common.backHome')}
     </Button>
   );
   const shell = (children: React.ReactNode, footer?: React.ReactNode) => (
     <LearnerShell
-      title={asg?.title ?? 'Bài được giao'}
+      title={asg?.title ?? t('intro.fallbackTitle')}
       tabs={false}
       noBell
       footer={footer}
@@ -75,8 +78,8 @@ export function Intro() {
   if (q.state === 'error')
     return shell(
       <ErrorState
-        title="Không mở được bài"
-        text="Chưa lấy được thông tin bài và lượt của bạn. Thử lại; tiến độ đã lưu không bị mất."
+        title={t('intro.errorTitle')}
+        text={t('intro.errorText')}
         onRetry={q.retry}
       />,
       home,
@@ -85,8 +88,8 @@ export function Intro() {
   if (blocked === 'not-found')
     return shell(
       <ErrorState
-        title="Không tìm thấy bài"
-        text="Bài này không còn hoặc đường dẫn chưa đúng. Về Trang chính để chọn bài khác."
+        title={t('intro.notFoundTitle')}
+        text={t('intro.notFoundText')}
       />,
       home,
     );
@@ -105,27 +108,27 @@ export function Intro() {
           alignItems: 'flex-start',
         }}
       >
-        <h1 className="h3">{asg?.title ?? 'Bài được giao'}</h1>
+        <h1 className="h3">{asg?.title ?? t('intro.fallbackTitle')}</h1>
         {asg && (
           <StatusBadge
             kind={asg.status === 'OPEN' ? 'assign-open' : 'assign-closed'}
           />
         )}
       </div>
-      <p className="sm muted">{asg?.className ?? 'Giao qua link'}</p>
+      <p className="sm muted">{asg?.className ?? t('card.viaLink')}</p>
       <div
         className="sm"
         style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}
       >
         {n !== undefined && (
           <span>
-            <span className="md num">{n}</span> câu
+            <span className="md num">{n}</span> {t('intro.questions')}
           </span>
         )}
         <span>
-          <span className="md">4</span> lựa chọn / câu
+          <span className="md">4</span> {t('intro.choicesPer')}
         </span>
-        <span>Không giới hạn giờ</span>
+        <span>{t('intro.noTimeLimit')}</span>
       </div>
     </div>
   );
@@ -134,13 +137,14 @@ export function Intro() {
     return shell(
       <>
         {head}
-        <Notice tone="warning" title="Bài này được giao cho lớp khác">
-          Bạn không trong danh sách {asg?.className ?? 'được giao'} lúc giao
-          bài. Hỏi giáo viên để được thêm vào lớp.
+        <Notice tone="warning" title={t('intro.otherClassTitle')}>
+          {t('intro.otherClassText', {
+            list: asg?.className ?? t('intro.assignedList'),
+          })}
         </Notice>
       </>,
       <Button to={P.learnerHome} full>
-        Về trang chính
+        {t('common.backHome')}
       </Button>,
     );
 
@@ -176,7 +180,7 @@ export function Intro() {
         setBlocked('not-found');
       else if (isApiError(e, 'ORG_ROLE_REQUIRED'))
         nav(P.forbiddenOrg, { replace: true });
-      else toast(errorMessage(e, 'Chưa bắt đầu được bài. Thử lại.'), 'danger');
+      else toast(errorMessage(e, t('intro.startFailed')), 'danger');
     } finally {
       setStarting(false);
     }
@@ -201,33 +205,29 @@ export function Intro() {
             alignItems: 'center',
           }}
         >
-          <span className="label">Lượt của bạn</span>
+          <span className="label">{t('intro.yourAttempt')}</span>
           <StatusBadge
             kind={doing ? 'attempt-in-progress' : 'attempt-not-started'}
           />
         </div>
         {doing ? (
           <span className="sm">
-            Đã trả lời{' '}
+            {t('intro.answeredBefore')}{' '}
             <span className="md num">
               {asg?.answeredCount ?? 0} / {n}
             </span>{' '}
-            câu.
+            {t('intro.answeredAfter')}
           </span>
         ) : (
-          <span className="sm muted">
-            Bấm Bắt đầu để tạo lượt. Có thể dừng và tiếp tục sau.
-          </span>
+          <span className="sm muted">{t('intro.startHint')}</span>
         )}
       </div>
-      <Notice tone="info" title="Mỗi tài khoản một lượt">
-        {doing
-          ? 'Bạn tiếp tục đúng chỗ đã dừng, trên bất kỳ thiết bị nào. Câu đã chọn được lưu ngay.'
-          : 'Nộp xong không sửa được. Chưa nộp thì bài vẫn mở đến khi giáo viên đóng.'}
+      <Notice tone="info" title={t('intro.oneAttemptTitle')}>
+        {doing ? t('intro.resumeText') : t('intro.startText')}
       </Notice>
     </>,
     <Button full onClick={() => void go()} disabled={starting}>
-      {doing ? 'Tiếp tục làm bài' : 'Bắt đầu làm bài'}
+      {doing ? t('card.continue') : t('card.start')}
     </Button>,
   );
 }

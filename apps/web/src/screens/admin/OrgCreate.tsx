@@ -12,19 +12,23 @@ import { api, errorMessage, fieldErrors, isApiError } from '@/lib/api';
 import { hasRole, useMe, useSession } from '@/lib/session';
 import { Badge, Button, Card, Ic, Notice, TextField, toast } from '../../ui';
 import { P } from '../../routes';
+import { common, useT } from '@/lib/i18n';
+import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
 const DOMAIN_RE = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i;
 
 const PERKS = [
-  'Mời hoặc tạo tài khoản cho giảng viên, người học và quản trị',
-  'Tài khoản này thành tài khoản quản trị riêng, chỉ quản lý thành viên',
-  'Giảng viên, người học vẫn dùng đủ tính năng như tài khoản thường',
-];
+  'orgCreate.perk1',
+  'orgCreate.perk2',
+  'orgCreate.perk3',
+] as const;
 
 /** A-01 Đăng ký tổ chức Enterprise: giá và số thành viên là dữ liệu mẫu, không có thanh toán. */
 export function OrgCreatePage() {
   const me = useMe();
   const nav = useNavigate();
+  const t = useT(cAdmin);
+  const tc = useT(common);
   const load = useSession((s) => s.load);
   const setMode = useSession((s) => s.setMode);
   // RB-44: tài khoản đã dạy hoặc học không thành tài khoản quản trị. /me chỉ cho biết vai trò Giảng viên, Người học;
@@ -40,9 +44,9 @@ export function OrgCreatePage() {
     e.preventDefault();
     if (saving || blocked) return;
     const next: typeof errors = {};
-    if (!name.trim()) next.name = 'Nhập tên trường hoặc tổ chức.';
+    if (!name.trim()) next.name = t('orgCreate.nameRequired');
     if (domain.trim() && !DOMAIN_RE.test(domain.trim()))
-      next.domain = 'Tên miền chưa đúng, ví dụ hcmus.edu.vn.';
+      next.domain = t('orgCreate.domainInvalid');
     setErrors(next);
     if (next.name || next.domain) return;
     const body: CreateOrganizationRequest = { name: name.trim() };
@@ -53,7 +57,7 @@ export function OrgCreatePage() {
       // API đặt tổ chức mới làm tổ chức đang làm việc; tải lại /me để có vai trò Quản trị.
       await load();
       setMode('admin');
-      toast('Đã tạo tổ chức');
+      toast(t('orgCreate.created'));
       nav(P.orgMembers);
     } catch (err) {
       if (isApiError(err, 'ACCOUNT_IN_USE')) setInUse(true);
@@ -61,7 +65,7 @@ export function OrgCreatePage() {
         const f = fieldErrors(err);
         setErrors({ name: f.name, domain: f.domain });
         if (!f.name && !f.domain) toast(errorMessage(err), 'danger');
-      } else toast(errorMessage(err, 'Chưa tạo được tổ chức.'), 'danger');
+      } else toast(errorMessage(err, t('orgCreate.createFailed')), 'danger');
     } finally {
       setSaving(false);
     }
@@ -70,9 +74,9 @@ export function OrgCreatePage() {
   return (
     <TeacherShell
       role="admin"
-      active="Thành viên"
-      title="Đăng ký tổ chức"
-      sub="Dành cho người đại diện trường hoặc tổ chức"
+      active="members"
+      title={t('orgCreate.title')}
+      sub={t('orgCreate.sub')}
     >
       <form
         onSubmit={(e) => void submit(e)}
@@ -96,31 +100,29 @@ export function OrgCreatePage() {
           }}
         >
           <TextField
-            label="Tên trường / tổ chức"
-            placeholder="Ví dụ: Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM"
+            label={t('orgCreate.nameLabel')}
+            placeholder={t('orgCreate.namePlaceholder')}
             value={name}
             error={errors.name}
             onChange={(e) => setName(e.target.value)}
           />
           <TextField
-            label="Tên miền email (tuỳ chọn)"
+            label={t('orgCreate.domainLabel')}
             placeholder="hcmus.edu.vn"
             value={domain}
             error={errors.domain}
-            hint="Thành viên có email thuộc tên miền này được gợi ý tự động khi mời."
+            hint={t('orgCreate.domainHint')}
             onChange={(e) => setDomain(e.target.value)}
           />
           <TextField
-            label="Người đại diện"
+            label={t('orgCreate.ownerLabel')}
             readOnly
             value={me ? `${me.name} · ${me.email}` : ''}
-            hint="Tài khoản đang đăng nhập thành tài khoản quản trị riêng: chỉ quản lý thành viên, không soạn quiz hay dạy nữa."
+            hint={t('orgCreate.ownerHint')}
           />
           {blocked && (
-            <Notice tone="warning" title="Cần một tài khoản quản trị riêng">
-              Tài khoản này đang dùng để dạy hoặc học nên không đăng ký tổ chức
-              được. Đăng xuất, đăng ký tài khoản mới bằng email khác rồi quay
-              lại trang này.
+            <Notice tone="warning" title={t('orgCreate.blockedTitle')}>
+              {t('orgCreate.blockedText')}
             </Notice>
           )}
           <div
@@ -132,10 +134,10 @@ export function OrgCreatePage() {
             }}
           >
             <Button variant="ghost" to={P.quizzes}>
-              Huỷ
+              {tc('action.cancel')}
             </Button>
             <Button type="submit" disabled={blocked || saving}>
-              Tạo tổ chức
+              {t('orgCreate.submit')}
             </Button>
           </div>
         </Card>
@@ -159,8 +161,8 @@ export function OrgCreatePage() {
                 alignItems: 'center',
               }}
             >
-              <span className="h3">Gói Enterprise</span>
-              <Badge bg="#FFFFFF">Đã chọn</Badge>
+              <span className="h3">{t('enterprise')}</span>
+              <Badge bg="#FFFFFF">{t('orgCreate.selected')}</Badge>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span
@@ -171,16 +173,16 @@ export function OrgCreatePage() {
                   whiteSpace: 'nowrap',
                 }}
               >
-                2.400.000 đ / năm
+                {t('orgCreate.price')}
               </span>
-              <span className="sm muted">Tối đa 200 thành viên</span>
+              <span className="sm muted">{t('orgCreate.maxMembers')}</span>
             </div>
             <ul
               className="sm"
               style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
             >
-              {PERKS.map((t) => (
-                <li key={t} style={{ display: 'flex', gap: 8 }}>
+              {PERKS.map((perk) => (
+                <li key={perk} style={{ display: 'flex', gap: 8 }}>
                   <span
                     style={{
                       color: 'var(--success)',
@@ -190,14 +192,11 @@ export function OrgCreatePage() {
                   >
                     <Ic i={CircleCheck} size={16} />
                   </span>
-                  {t}
+                  {t(perk)}
                 </li>
               ))}
             </ul>
-            <span className="cap muted">
-              Giá và số thành viên là dữ liệu mẫu. Chưa có bước thanh toán: tạo
-              tổ chức xong là dùng ngay, giai đoạn thử nghiệm chưa tính phí.
-            </span>
+            <span className="cap muted">{t('orgCreate.sampleNote')}</span>
           </div>
         </div>
       </form>

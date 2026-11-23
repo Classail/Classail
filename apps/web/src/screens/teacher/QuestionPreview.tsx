@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import type { AnyQuestionInput } from '@aquora/contracts';
 import { Button, TextArea, TextField } from '../../ui';
+import { useT } from '../../lib/i18n';
+import { dQuestionEditor } from '../../lib/i18n/messages/d-question-editor';
 
 /** Xem thử tương tác, không hiện đáp án hay tín hiệu đúng/sai. Key ở editor đặt lại trạng thái khi đổi câu. */
 export function QuestionPreview({
@@ -10,6 +12,7 @@ export function QuestionPreview({
 }: {
   question: AnyQuestionInput;
 }) {
+  const t = useT(dQuestionEditor);
   const [choices, setChoices] = useState<number[]>([]);
   const [answer, setAnswer] = useState('');
   const [order, setOrder] = useState<number[]>(() =>
@@ -38,20 +41,20 @@ export function QuestionPreview({
               )
             }
           />{' '}
-          {text || `Lựa chọn ${i + 1}`}
+          {text || t('list.option.label', { n: i + 1 })}
         </label>
       ))}
     </div>
   );
   return (
     <section
-      aria-label="Xem trước như người làm thấy"
+      aria-label={t('preview.label')}
       className="card"
       style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}
     >
-      <h3 className="h3">{q.text || 'Nội dung câu hỏi'}</h3>
+      <h3 className="h3">{q.text || t('preview.questionText')}</h3>
       {(q.type === 'POLL' || q.type === 'OPEN_ENDED') && (
-        <p className="sm">Không chấm điểm</p>
+        <p className="sm">{t('preview.notGraded')}</p>
       )}
       {(() => {
         switch (q.type) {
@@ -61,13 +64,13 @@ export function QuestionPreview({
           case 'MULTIPLE_CHOICE':
             return choose(q.options, true);
           case 'TRUE_FALSE':
-            return choose(['Đúng', 'Sai']);
+            return choose([t('true'), t('false')]);
           case 'POLL':
             return choose(q.options);
           case 'FILL_IN':
             return (
               <TextField
-                label="Câu trả lời"
+                label={t('preview.answer')}
                 value={answer}
                 inputMode={q.numeric ? 'decimal' : 'text'}
                 onChange={(e) => setAnswer(e.target.value)}
@@ -77,13 +80,16 @@ export function QuestionPreview({
             return (
               <>
                 <TextArea
-                  label="Câu trả lời"
+                  label={t('preview.answer')}
                   value={answer}
                   maxLength={q.maxLength}
                   onChange={(e) => setAnswer(e.target.value)}
                 />
                 <p className="cap muted">
-                  {answer.length}/{q.maxLength} ký tự
+                  {t('preview.chars', {
+                    count: answer.length,
+                    max: q.maxLength,
+                  })}
                 </p>
               </>
             );
@@ -96,20 +102,20 @@ export function QuestionPreview({
                     style={{ display: 'flex', gap: 12, alignItems: 'center' }}
                   >
                     <span style={{ flex: 1 }}>
-                      {q.items[item] || `Mục ${item + 1}`}
+                      {q.items[item] || t('list.item.label', { n: item + 1 })}
                     </span>
                     <Button
                       size="sm"
                       variant="secondary"
                       disabled={i === 0}
-                      aria-label={`Chuyển mục ${i + 1} lên`}
+                      aria-label={t('moveItemUp', { n: i + 1 })}
                       onClick={() => {
                         const next = [...order];
                         [next[i - 1], next[i]] = [next[i], next[i - 1]];
                         setOrder(next);
                       }}
                     >
-                      Lên
+                      {t('up')}
                     </Button>
                   </li>
                 ))}
@@ -126,21 +132,21 @@ export function QuestionPreview({
                     style={{ display: 'flex', gap: 12, alignItems: 'center' }}
                   >
                     <span style={{ flex: 1 }}>
-                      {pair.left || `Vế trái ${i + 1}`}
+                      {pair.left || t('left', { n: i + 1 })}
                     </span>
                     <select
                       className="input"
                       style={{ width: '55%' }}
-                      aria-label={`Ghép vế trái ${i + 1}`}
+                      aria-label={t('preview.matchLeft', { n: i + 1 })}
                       value={matches[i] ?? ''}
                       onChange={(e) =>
                         setMatches({ ...matches, [i]: e.target.value })
                       }
                     >
-                      <option value="">Chọn vế phải</option>
+                      <option value="">{t('preview.pickRight')}</option>
                       {[...q.pairs].reverse().map((p, k) => (
                         <option key={k} value={String(k)}>
-                          {p.right || `Vế phải ${k + 1}`}
+                          {p.right || t('right', { n: k + 1 })}
                         </option>
                       ))}
                     </select>
@@ -150,9 +156,7 @@ export function QuestionPreview({
             );
         }
       })()}
-      <p className="cap muted">
-        Bản xem trước. Câu trả lời thử không được lưu.
-      </p>
+      <p className="cap muted">{t('preview.footer')}</p>
     </section>
   );
 }

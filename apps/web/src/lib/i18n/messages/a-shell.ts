@@ -1,0 +1,155 @@
+import { defineMessages } from '../core';
+
+/** Khung trang (shells/), menu tài khoản, chặn quyền (Guards), trang Không có quyền và 404. */
+export const aShell = defineMessages(
+  {
+    tagline: 'Quiz cho lớp học',
+    navigation: 'Điều hướng',
+    backToEnter: 'Về trang vào Aquora',
+    teacherNav: {
+      quiz: 'Quiz',
+      activities: 'Hoạt động',
+      subjects: 'Môn học',
+      classes: 'Lớp',
+      games: 'Trò chơi',
+      examRooms: 'Phòng thi',
+      members: 'Thành viên',
+      account: 'Tài khoản',
+      groupOrg: 'Tổ chức',
+      groupWork: 'Làm việc',
+    },
+    learnerNav: {
+      home: 'Trang chính',
+      grades: 'Điểm của tôi',
+      history: 'Lịch sử',
+      account: 'Tài khoản',
+      group: 'Học tập',
+      enterCode: 'Nhập mã',
+    },
+    join: {
+      group: 'Tham gia',
+      enterCode: 'Nhập mã tham gia',
+    },
+    bell: {
+      label: 'Thông báo',
+      unread: 'Thông báo, {count} mới',
+    },
+    mode: {
+      admin: 'Quản trị tổ chức',
+      learner: 'Người học',
+      teacher: 'Giáo viên',
+      author: 'Soạn quiz',
+    },
+    menu: {
+      account: 'Tài khoản',
+      switchTo: 'Sang {mode}',
+      signOut: 'Đăng xuất',
+    },
+    public: {
+      signIn: 'Đăng nhập',
+      signUp: 'Đăng ký',
+    },
+    session: {
+      loadFailedTitle: 'Không tải được tài khoản',
+      loadFailed: 'Không tải được tài khoản.',
+    },
+    forbidden: {
+      title: 'Không có quyền',
+      joinClass: 'Vào lớp bằng mã',
+      home: 'Về trang chính',
+      orgTitle: 'Trang này chỉ có trong tổ chức',
+      roleTitle: 'Trang này thuộc giao diện khác',
+      genericTitle: 'Bạn chưa có quyền xem trang này',
+      classTitle: 'Bài này được giao cho lớp khác',
+      orgText:
+        'Lớp học, bài được giao và giao diện Người học chỉ dành cho thành viên của một tổ chức (trường). Nhờ quản trị viên của trường mời bạn vào tổ chức với vai trò Giảng viên hoặc Người học. Bạn vẫn soạn quiz và mở live bằng PIN được.',
+      roleText:
+        'Quản trị tổ chức dùng tài khoản riêng, tách khỏi Giáo viên và Người học. Đăng nhập bằng tài khoản có vai trò phù hợp để mở trang này.',
+      genericText:
+        'Nội dung này thuộc về người khác. Về trang chính hoặc nhờ chủ sở hữu chia sẻ đúng cách.',
+      classText:
+        'Bạn chưa trong danh sách lớp CSC10004 · Nhóm 2. Hỏi giáo viên để được thêm vào lớp, hoặc vào lớp bằng mã.',
+    },
+    notFound: {
+      home: 'Về trang chính',
+      otherPin: 'Nhập mã PIN khác',
+      title: 'Không tìm thấy trang',
+      text: 'Liên kết sai hoặc nội dung đã bị xoá. Về trang chính hoặc nhập mã PIN khác.',
+    },
+  },
+  {
+    tagline: 'Quizzes for the classroom',
+    navigation: 'Navigation',
+    backToEnter: 'Back to the Aquora start page',
+    teacherNav: {
+      quiz: 'Quizzes',
+      activities: 'Activities',
+      subjects: 'Courses',
+      classes: 'Classes',
+      games: 'Games',
+      examRooms: 'Exam rooms',
+      members: 'Members',
+      account: 'Account',
+      groupOrg: 'Organization',
+      groupWork: 'Workspace',
+    },
+    learnerNav: {
+      home: 'Home',
+      grades: 'My grades',
+      history: 'History',
+      account: 'Account',
+      group: 'Learning',
+      enterCode: 'Enter code',
+    },
+    join: {
+      group: 'Join',
+      enterCode: 'Enter join code',
+    },
+    bell: {
+      label: 'Notifications',
+      unread: 'Notifications, {count} new',
+    },
+    mode: {
+      admin: 'Organization admin',
+      learner: 'Learner',
+      teacher: 'Teacher',
+      author: 'Create quizzes',
+    },
+    menu: {
+      account: 'Account',
+      switchTo: 'Switch to {mode}',
+      signOut: 'Sign out',
+    },
+    public: {
+      signIn: 'Sign in',
+      signUp: 'Sign up',
+    },
+    session: {
+      loadFailedTitle: "Couldn't load your account",
+      loadFailed: "Couldn't load your account.",
+    },
+    forbidden: {
+      title: 'No access',
+      joinClass: 'Join a class with a code',
+      home: 'Go to home',
+      orgTitle: 'This page is only available in an organization',
+      roleTitle: 'This page belongs to a different workspace',
+      genericTitle: "You don't have access to this page",
+      classTitle: 'This assignment is for a different class',
+      orgText:
+        "Classes, assignments and the Learner workspace are only for members of an organization (school). Ask your school's admin to invite you to the organization as a Teacher or Learner. You can still create quizzes and run live sessions with a PIN.",
+      roleText:
+        'Organization admins use a separate account from Teachers and Learners. Sign in with an account that has the right role to open this page.',
+      genericText:
+        'This content belongs to someone else. Go to home or ask the owner to share it properly.',
+      classText:
+        "You're not on the class list for CSC10004 · Group 2. Ask your teacher to add you, or join the class with a code.",
+    },
+    notFound: {
+      home: 'Go to home',
+      otherPin: 'Enter a different PIN',
+      title: 'Page not found',
+      text: 'The link is wrong or the content was deleted. Go to home or enter a different PIN.',
+    },
+  },
+);

@@ -5,17 +5,22 @@ import { Button } from '../ui';
 import type { MeResponse, Mode } from '@aquora/contracts';
 import { canTeachClasses, useMe } from '../lib/session';
 import { homeFor } from '../routes';
+import { tr, useLocale } from '../lib/i18n';
+import { aShell } from '../lib/i18n/messages/a-shell';
 
 /**
  * Tên giao diện theo tài khoản. Giao diện Giáo viên của tài khoản ngoài tổ chức (không có lớp)
  * gọi là "Soạn quiz", vì vai trò Giảng viên chỉ có trong tổ chức.
  */
 export function modeLabel(mode: Mode, acc: MeResponse | null | undefined) {
-  if (mode === 'admin') return { label: 'Quản trị tổ chức', icon: ShieldCheck };
-  if (mode === 'learner') return { label: 'Người học', icon: BookOpen };
+  // Dịch lúc gọi (trong lúc vẽ) theo ngôn ngữ hiện tại.
+  if (mode === 'admin')
+    return { label: tr(aShell, 'mode.admin'), icon: ShieldCheck };
+  if (mode === 'learner')
+    return { label: tr(aShell, 'mode.learner'), icon: BookOpen };
   return canTeachClasses(acc)
-    ? { label: 'Giáo viên', icon: GraduationCap }
-    : { label: 'Soạn quiz', icon: PenLine };
+    ? { label: tr(aShell, 'mode.teacher'), icon: GraduationCap }
+    : { label: tr(aShell, 'mode.author'), icon: PenLine };
 }
 
 /**
@@ -30,6 +35,8 @@ export function WorkspaceLinks({
   full?: boolean;
 }) {
   const me = useMe();
+  // Đăng ký theo ngôn ngữ để vẽ lại nhãn khi đổi ngôn ngữ.
+  useLocale((s) => s.locale);
   if (!me) return null;
   return (
     <>

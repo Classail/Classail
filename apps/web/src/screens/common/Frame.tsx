@@ -4,6 +4,8 @@ import { Link } from '@/lib/router';
 import { useIsMobile } from '../../mock/demo';
 import { P } from '../../routes';
 import { PublicShell } from '../../shells';
+import { useT } from '../../lib/i18n';
+import { aShell } from '../../lib/i18n/messages/a-shell';
 
 /**
  * Khung cho trang chung một cột (đăng ký, đăng nhập, lỗi…): mobile theo artboard 360
@@ -105,6 +107,7 @@ export function Frame({
 }
 
 function BrandBlock() {
+  const t = useT(aShell);
   return (
     <Link
       to={P.enter}
@@ -119,7 +122,7 @@ function BrandBlock() {
       <span className="h2" style={{ color: 'var(--primary)' }}>
         Aquora
       </span>
-      <span className="sm muted">Quiz cho lớp học</span>
+      <span className="sm muted">{t('tagline')}</span>
     </Link>
   );
 }

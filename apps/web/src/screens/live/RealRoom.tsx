@@ -22,10 +22,14 @@ import {
 import { P } from '../../routes';
 import { AvatarPicker, LiveAnswerEditor } from './common';
 import { getParticipantToken, getRoomInfo, liveApi } from './api';
+import { common, tr, useT } from '@/lib/i18n';
+import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 
 export default function RealRoom() {
   const { sid = '' } = useParams();
   const nav = useNavigate();
+  const t = useT(bLivePlayer);
+  const tc = useT(common);
   const [state, setState] = useState<ParticipantStateView | null>(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
@@ -52,8 +56,7 @@ export default function RealRoom() {
   const refresh = useCallback(async () => {
     const version = mutationVersion.current;
     const current = getParticipantToken(sid);
-    if (!current)
-      throw new Error('Không tìm thấy vé vào phòng trên trình duyệt này.');
+    if (!current) throw new Error(tr(bLivePlayer, 'room.noTicketError'));
     const sentAt = performance.now();
     const next = await liveApi.me(sid, current);
     const receivedAt = performance.now();
@@ -72,12 +75,14 @@ export default function RealRoom() {
 
   useEffect(() => {
     void refresh().catch((e: unknown) =>
-      setError(e instanceof Error ? e.message : 'Không tải được phòng.'),
+      setError(
+        e instanceof Error ? e.message : tr(bLivePlayer, 'room.loadFailed'),
+      ),
     );
     const poll = setInterval(
       () =>
         void refresh().catch(() =>
-          setError('Mất kết nối với phòng. Đang thử lại…'),
+          setError(tr(bLivePlayer, 'room.lostConnection')),
         ),
       2000,
     );
@@ -102,7 +107,7 @@ export default function RealRoom() {
     const timer = setTimeout(() => {
       expiredDeadline.current = deadline;
       void refresh().catch(() =>
-        setError('Không tải được trạng thái sau khi hết giờ. Đang thử lại…'),
+        setError(tr(bLivePlayer, 'room.afterTimeFailed')),
       );
     }, delay);
     return () => clearTimeout(timer);
@@ -123,7 +128,7 @@ export default function RealRoom() {
       setBoardError('');
     } catch (e) {
       setBoardError(
-        e instanceof Error ? e.message : 'Không tải được kết quả cuối phiên.',
+        e instanceof Error ? e.message : tr(bLivePlayer, 'room.boardFailed'),
       );
     }
   }, [sid]);
@@ -148,10 +153,10 @@ export default function RealRoom() {
       const next = await liveApi.avatar(sid, token, { avatar: draft });
       setState(next);
       setEditing(false);
-      toast('Đã lưu nhân vật');
+      toast(tr(bLivePlayer, 'room.avatarSaved'));
     } catch (e) {
       toast(
-        e instanceof Error ? e.message : 'Không lưu được nhân vật.',
+        e instanceof Error ? e.message : tr(bLivePlayer, 'room.avatarFailed'),
         'danger',
       );
     } finally {
@@ -191,16 +196,14 @@ export default function RealRoom() {
           : current,
       );
       await refresh().catch(() =>
-        setError('Đáp án đã được nhận. Đang tải lại trạng thái…'),
+        setError(tr(bLivePlayer, 'room.answerReceived')),
       );
     } catch (e) {
       await refresh().catch(() =>
-        setError(
-          'Chưa xác nhận được đáp án. Hãy kết nối lại để kiểm tra trước khi gửi tiếp.',
-        ),
+        setError(tr(bLivePlayer, 'room.answerUnconfirmed')),
       );
       toast(
-        e instanceof Error ? e.message : 'Không gửi được câu trả lời.',
+        e instanceof Error ? e.message : tr(bLivePlayer, 'room.answerFailed'),
         'danger',
       );
     } finally {
@@ -211,47 +214,45 @@ export default function RealRoom() {
 
   if (!ready)
     return (
-      <GuestShell title="Phòng live">
-        <p>Đang kết nối với phòng…</p>
+      <GuestShell title={t('room.title')}>
+        <p>{t('room.connecting')}</p>
       </GuestShell>
     );
   if (!token)
     return (
-      <GuestShell title="Phòng live">
-        <p>
-          Không tìm thấy vé vào phòng. Hãy nhập lại PIN trên cùng trình duyệt.
-        </p>
-        <Button to={P.joinRoom(room?.pin)}>Nhập PIN</Button>
+      <GuestShell title={t('room.title')}>
+        <p>{t('room.noTicket')}</p>
+        <Button to={P.joinRoom(room?.pin)}>{t('room.enterPin')}</Button>
         <Button variant="ghost" to={P.enter}>
-          Về trang đầu
+          {t('home')}
         </Button>
       </GuestShell>
     );
   if (error && !state)
     return (
-      <GuestShell title={room?.title ?? 'Phòng live'}>
+      <GuestShell title={room?.title ?? t('room.title')}>
         <p role="alert">{error}</p>
         <Button
           onClick={() =>
             void refresh().catch(() =>
-              setError('Không tải được phòng. Hãy thử lại.'),
+              setError(tr(bLivePlayer, 'room.loadRetry')),
             )
           }
         >
-          Thử lại
+          {tc('action.retry')}
         </Button>
         <Button variant="ghost" to={P.joinRoom(room?.pin)}>
-          Vào lại bằng PIN
+          {t('room.rejoinPin')}
         </Button>
         <Button variant="ghost" to={P.enter}>
-          Về trang đầu
+          {t('home')}
         </Button>
       </GuestShell>
     );
   if (!state)
     return (
-      <GuestShell title={room?.title ?? 'Phòng live'}>
-        <p>Đang kết nối với phòng…</p>
+      <GuestShell title={room?.title ?? t('room.title')}>
+        <p>{t('room.connecting')}</p>
       </GuestShell>
     );
   const avatar = state.participant.avatar as AvatarConfig;
@@ -267,7 +268,7 @@ export default function RealRoom() {
 
   return (
     <GuestShell
-      title={room?.title ?? 'Phòng live'}
+      title={room?.title ?? t('room.title')}
       right={
         <StatusBadge
           kind={
@@ -291,7 +292,7 @@ export default function RealRoom() {
                 setEditing(true);
               }}
             >
-              Sửa nhân vật
+              {t('room.editAvatar')}
             </Button>
             <Button
               full
@@ -300,7 +301,7 @@ export default function RealRoom() {
                 nav(P.enter);
               }}
             >
-              Về trang đầu
+              {t('home')}
             </Button>
           </>
         ) : undefined
@@ -325,33 +326,30 @@ export default function RealRoom() {
               disabled={busy}
               onClick={() =>
                 void refresh().catch(() =>
-                  setError('Chưa kết nối được phòng. Hãy thử lại.'),
+                  setError(tr(bLivePlayer, 'room.connectRetry')),
                 )
               }
             >
-              Thử kết nối lại
+              {t('reconnect')}
             </Button>
           </div>
         )}
         {state.kicked ? (
           <>
-            <h1>Bạn đã được mời ra khỏi phòng</h1>
-            <p>
-              Bạn có thể thử vào lại khi phòng còn chờ. Với live mở, hãy dùng
-              tên hiển thị khác.
-            </p>
-            <Button to={P.joinRoom(room?.pin)}>Vào lại</Button>
+            <h1>{t('room.kickedTitle')}</h1>
+            <p>{t('room.kickedText')}</p>
+            <Button to={P.joinRoom(room?.pin)}>{t('room.rejoin')}</Button>
             <Button variant="ghost" to={P.enter}>
-              Về trang đầu
+              {t('home')}
             </Button>
           </>
         ) : state.status === 'WAITING' ? (
           <>
             <Avatar {...avatar} size={150} bounce />
-            <h1>Đã vào phòng</h1>
-            <p>Chờ giáo viên bắt đầu. Giữ màn hình này mở.</p>
+            <h1>{t('room.joinedTitle')}</h1>
+            <p>{t('room.waitText')}</p>
             <p>
-              Trong phòng: <AvatarFace avatar={avatar} size={28} />{' '}
+              {t('room.inRoom')} <AvatarFace avatar={avatar} size={28} />{' '}
               {state.participant.name}
             </p>
           </>
@@ -359,28 +357,28 @@ export default function RealRoom() {
           <>
             {state.participant.finished ? (
               <>
-                <h1>Đã hoàn thành {state.questionCount} câu</h1>
-                <p role="status">
-                  Đang chờ những người còn lại hoàn tất hoặc giáo viên kết thúc
-                  phiên. Giữ màn hình này mở.
-                </p>
-                <p>Kết quả chưa được công bố khi phiên còn chạy.</p>
+                <h1>
+                  {t('room.finishedTitle', { count: state.questionCount })}
+                </h1>
+                <p role="status">{t('room.finishedWait')}</p>
+                <p>{t('room.resultsHidden')}</p>
               </>
             ) : (
               <>
                 <h1>
-                  Câu{' '}
-                  {state.question
-                    ? state.question.index + 1
-                    : state.participant.currentIndex + 1}{' '}
-                  / {state.questionCount}
+                  {t('room.questionOf', {
+                    n: state.question
+                      ? state.question.index + 1
+                      : state.participant.currentIndex + 1,
+                    total: state.questionCount,
+                  })}
                 </h1>
                 {state.question ? (
                   <>
                     <p role="timer">
                       {seconds > 0
-                        ? `Còn ${seconds} giây`
-                        : 'Hết giờ, đã khóa nhận đáp án'}
+                        ? t('room.secondsLeft', { seconds })
+                        : t('room.timeUp')}
                     </p>
                     <h2>{state.question.text}</h2>
                     <LiveAnswerEditor
@@ -391,51 +389,49 @@ export default function RealRoom() {
                       onSubmit={(value) => void answer(value)}
                     />
                     {state.participant.answeredCurrent && (
-                      <p>Đã ghi nhận đáp án. Đang chờ câu tiếp theo…</p>
+                      <p>{t('room.answerRecorded')}</p>
                     )}
                     {!state.participant.answeredCurrent && seconds === 0 && (
-                      <p role="status">
-                        Câu này đã hết giờ. Đang cập nhật trạng thái phòng…
-                      </p>
+                      <p role="status">{t('room.questionExpired')}</p>
                     )}
                   </>
                 ) : (
-                  <p>Đang chờ câu hỏi tiếp theo…</p>
+                  <p>{t('room.waitingNext')}</p>
                 )}
               </>
             )}
           </>
         ) : (
           <>
-            <h1>Phiên đã kết thúc</h1>
-            <p>Cảm ơn {state.participant.name} đã tham gia.</p>
+            <h1>{t('room.endedTitle')}</h1>
+            <p>{t('room.thanks', { name: state.participant.name })}</p>
             {board ? (
               <FinalResult board={board} questionCount={state.questionCount} />
             ) : boardError ? (
               <div role="alert" style={{ width: '100%' }}>
                 <p>{boardError}</p>
                 <Button onClick={() => void loadBoard()}>
-                  Tải lại kết quả
+                  {t('room.reloadResults')}
                 </Button>
               </div>
             ) : (
-              <p role="status">Đang tải kết quả…</p>
+              <p role="status">{t('room.loadingResults')}</p>
             )}
-            <Button to={P.enter}>Về trang đầu</Button>
+            <Button to={P.enter}>{t('home')}</Button>
           </>
         )}
       </div>
       {editing && draft && state.status === 'WAITING' && !state.kicked && (
         <Dialog
-          title="Sửa nhân vật"
+          title={t('room.editAvatar')}
           onClose={() => setEditing(false)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setEditing(false)}>
-                Huỷ
+                {t('room.cancel')}
               </Button>
               <Button disabled={busy} onClick={() => void saveAvatar()}>
-                Lưu
+                {t('room.save')}
               </Button>
             </>
           }
@@ -455,6 +451,7 @@ function FinalResult({
   board: LeaderboardView;
   questionCount: number;
 }) {
+  const t = useT(bLivePlayer);
   const { me } = board;
   questionCount = board.gradedQuestionCount ?? questionCount;
   const accuracy =
@@ -468,25 +465,29 @@ function FinalResult({
           style={{ display: 'flex', flexWrap: 'wrap', gap: 12, width: '100%' }}
         >
           <Stat
-            label="Hạng của bạn"
+            label={t('result.yourRank')}
             value={`${me.rank} / ${board.total}`}
             color="var(--primary)"
           />
-          <Stat label="Điểm" value={me.score} />
+          <Stat label={t('result.score')} value={me.score} />
           <Stat
-            label="Câu đúng"
+            label={t('result.correct')}
             value={`${me.correctCount} / ${questionCount}`}
-            sub={accuracy === null ? undefined : `${accuracy}% chính xác`}
+            sub={
+              accuracy === null
+                ? undefined
+                : t('result.accuracy', { percent: accuracy })
+            }
           />
         </div>
       )}
       <Card style={{ overflow: 'hidden', width: '100%' }}>
-        <table className="table" aria-label="Bảng xếp hạng top 10">
+        <table className="table" aria-label={t('result.tableLabel')}>
           <thead>
             <tr>
-              <th>Hạng</th>
-              <th>Người tham gia</th>
-              <th>Điểm</th>
+              <th>{t('result.rank')}</th>
+              <th>{t('result.player')}</th>
+              <th>{t('result.score')}</th>
             </tr>
           </thead>
           <tbody>
@@ -514,7 +515,7 @@ function FinalResult({
                         />
                       )}
                       {row.name}
-                      {mine && ' (bạn)'}
+                      {mine && t('result.you')}
                     </span>
                   </td>
                   <td className="num md">{row.score}</td>
@@ -526,9 +527,7 @@ function FinalResult({
       </Card>
       {me &&
         !board.rows.some((row) => row.participantId === me.participantId) && (
-          <p>
-            Bạn xếp hạng {me.rank} với {me.score} điểm, ngoài top 10.
-          </p>
+          <p>{t('result.outsideTop', { rank: me.rank, score: me.score })}</p>
         )}
     </>
   );

@@ -15,6 +15,8 @@ import {
 } from './api';
 import { getSupabase, signOut as supabaseSignOut } from './supabase';
 import { applyAccountTheme } from './theme';
+import { applyAccountLocale, tr } from './i18n/core';
+import { aShell } from './i18n/messages/a-shell';
 
 /**
  * Phiên đăng nhập của web: hồ sơ người đang đăng nhập lấy từ GET /me (giao diện được dùng, tổ chức, vai trò
@@ -78,6 +80,7 @@ export const useSession = create<SessionState>()((set, get) => ({
       const saved = readMode();
       const mode = saved && me.modes.includes(saved) ? saved : defaultMode(me);
       applyAccountTheme(me.theme);
+      applyAccountLocale(me.locale);
       set({ me, status: 'ready', error: '', mode });
       void get().loadUnread();
       return me;
@@ -89,7 +92,8 @@ export const useSession = create<SessionState>()((set, get) => ({
       }
       set({
         status: get().me ? 'ready' : 'error',
-        error: e instanceof ApiError ? e.message : 'Không tải được tài khoản.',
+        error:
+          e instanceof ApiError ? e.message : tr(aShell, 'session.loadFailed'),
       });
       return get().me;
     }

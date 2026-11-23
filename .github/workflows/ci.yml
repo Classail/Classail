@@ -50,13 +50,15 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # PR xếp chồng (base là nhánh của PR khác): chỉ xét commit của chính PR, giống danh sách commit GitHub hiện.
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           keys() { grep -oE 'SCRUM-[0-9]+' | sort -u || true; }
           title=$(printf '%s' "$PR_TITLE" | keys)
           branch=$(printf '%s' "$HEAD_REF" | keys)
           body=$(printf '%s' "$PR_BODY" | keys)
-          git fetch --quiet origin main
-          commits=$(git log --no-merges --format=%B "origin/main..$HEAD_SHA" | keys)
+          git fetch --quiet origin "$BASE_REF"
+          commits=$(git log --no-merges --format=%B "origin/$BASE_REF..$HEAD_SHA" | keys)
           fail=0
           for k in $branch; do
             if ! printf '%s\n' $title | grep -qx "$k"; then
@@ -88,6 +90,8 @@ jobs:
       - run: pnpm nx format:check
       # Khoá cấu trúc apps/api/src (ADR-0002 mục 5): thêm hay xoá tệp mà không sửa structure.json thì lỗi.
       - run: pnpm nx run api:check-structure
+      # Chữ hiện cho người dùng ở web phải qua i18n (F54, RB-96): chuỗi tiếng Việt viết cứng thì lỗi.
+      - run: pnpm nx run @aquora/web:check-i18n
       - run: pnpm nx affected -t lint test build typecheck
 
       # e2e chỉ chạy khi api hoặc api-e2e bị ảnh hưởng. API đăng nhập bằng X-Dev-Account-Id trên database tạm.

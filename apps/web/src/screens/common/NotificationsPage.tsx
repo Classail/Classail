@@ -25,6 +25,8 @@ import { api, errorMessage } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { useMe, useSession } from '../../lib/session';
 import { P } from '../../routes';
+import { localeTag, tr, useT } from '../../lib/i18n';
+import { aAccount } from '../../lib/i18n/messages/a-account';
 import { LearnerShell, TeacherShell } from '../../shells';
 
 /** Số thông báo tải một lần (tối đa của API); thông báo cũ hơn không hiện ở N-01. */
@@ -35,12 +37,18 @@ function when(iso: string) {
   const d = new Date(iso);
   const now = new Date();
   const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  if (d.toDateString() === now.toDateString()) return `Hôm nay ${hm}`;
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  if (d.toDateString() === now.toDateString())
+    return tr(aAccount, 'notifications.today', { time: hm });
+  return d.toLocaleDateString(localeTag(), {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
 }
 
+// Tiêu đề thông báo do máy chủ tạo (tiếng Việt): so khớp đầu câu để chọn icon, nút; không phải chữ hiển thị.
 const isResult = (n: NotificationView) =>
-  n.title.startsWith('Bài đã đóng') || n.title.startsWith('Kết quả');
+  n.title.startsWith('Bài đã đóng') || n.title.startsWith('Kết quả'); // i18n-ignore
 
 type Action = {
   label: string;
@@ -51,18 +59,22 @@ type Action = {
 function actionFor(n: NotificationView): Action | null {
   if (n.kind === 'INVITE' && n.memberId)
     return {
-      label: 'Xem lời mời',
+      label: tr(aAccount, 'notifications.viewInvite'),
       to: P.invitation(n.memberId),
       variant: 'primary',
     };
   if (isResult(n))
-    return { label: 'Xem kết quả', to: P.history, variant: 'ghost' };
+    return {
+      label: tr(aAccount, 'notifications.viewResult'),
+      to: P.history,
+      variant: 'ghost',
+    };
   return null;
 }
 function iconFor(n: NotificationView): LucideIcon {
   if (n.kind === 'INVITE') return Building2;
   if (isResult(n)) return Trophy;
-  if (n.title.startsWith('Bài mới')) return FileText;
+  if (n.title.startsWith('Bài mới')) return FileText; // i18n-ignore
   return Bell;
 }
 
@@ -87,6 +99,7 @@ export function NotificationsPage() {
     { enabled: !!me, isEmpty: (d) => d.length === 0 },
   );
   const mobile = useIsMobile();
+  const t = useT(aAccount);
 
   const markRead = async (id: string) => {
     const wasUnread = q.data?.some((n) => n.id === id && !n.read);
@@ -98,7 +111,10 @@ export function NotificationsPage() {
       q.setData((list) => (list ?? []).map((n) => (n.id === id ? updated : n)));
       if (wasUnread) setUnread(Math.max(0, useSession.getState().unread - 1));
     } catch (e) {
-      toast(errorMessage(e, 'Chưa đánh dấu được thông báo.'), 'danger');
+      toast(
+        errorMessage(e, tr(aAccount, 'notifications.markFailed')),
+        'danger',
+      );
     }
   };
   const markAllRead = async () => {
@@ -107,7 +123,10 @@ export function NotificationsPage() {
       q.setData((list) => (list ?? []).map((n) => ({ ...n, read: true })));
       setUnread(0);
     } catch (e) {
-      toast(errorMessage(e, 'Chưa đánh dấu được thông báo.'), 'danger');
+      toast(
+        errorMessage(e, tr(aAccount, 'notifications.markFailed')),
+        'danger',
+      );
     }
   };
 
@@ -119,17 +138,19 @@ export function NotificationsPage() {
       disabled={unread === 0}
       onClick={() => void markAllRead()}
     >
-      Đánh dấu đã đọc
+      {t('notifications.markRead')}
     </Button>
   );
-  const sub = unread ? `${unread} thông báo mới` : 'Không có thông báo mới';
+  const sub = unread
+    ? t('notifications.unreadCount', { count: unread })
+    : t('notifications.noUnread');
 
   const content = (() => {
     if (q.state === 'loading')
       return (
         <ul
           aria-busy="true"
-          aria-label="Đang tải"
+          aria-label={t('notifications.loading')}
           style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
         >
           {[200, 160, 220].map((w, i) => (
@@ -166,8 +187,8 @@ export function NotificationsPage() {
     if (q.state === 'error')
       return (
         <ErrorState
-          title="Không tải được thông báo"
-          text="Máy chủ không phản hồi. Kiểm tra mạng rồi bấm Thử lại; lời mời và bài giao của bạn không bị mất."
+          title={t('notifications.loadFailedTitle')}
+          text={t('notifications.loadFailedText')}
           onRetry={q.retry}
         />
       );
@@ -176,8 +197,8 @@ export function NotificationsPage() {
         <Card>
           <EmptyState
             icon={Bell}
-            title="Chưa có thông báo"
-            text="Lời mời vào tổ chức, bài mới được giao và kết quả được công bố sẽ hiện ở đây."
+            title={t('notifications.emptyTitle')}
+            text={t('notifications.emptyText')}
           />
         </Card>
       );
@@ -229,7 +250,11 @@ export function NotificationsPage() {
                   }}
                 >
                   <span className="md">{n.title}</span>
-                  {!n.read && <Badge bg="var(--c-primary)">Mới</Badge>}
+                  {!n.read && (
+                    <Badge bg="var(--c-primary)">
+                      {t('notifications.new')}
+                    </Badge>
+                  )}
                 </span>
                 <span className="sm muted">{n.text}</span>
                 <span className="cap muted">{when(n.createdAt)}</span>
@@ -259,7 +284,7 @@ export function NotificationsPage() {
                       variant="ghost"
                       onClick={() => void markRead(n.id)}
                     >
-                      Đánh dấu đã đọc
+                      {t('notifications.markRead')}
                     </Button>
                   )}
                 </span>
@@ -274,12 +299,12 @@ export function NotificationsPage() {
   if (mode === 'learner')
     return (
       <LearnerShell
-        title="Thông báo"
+        title={t('notifications.title')}
         right={
           mobile
             ? unread > 0 && (
                 <span className="sm md" style={{ color: 'var(--primary)' }}>
-                  {unread} mới
+                  {t('notifications.newCount', { count: unread })}
                 </span>
               )
             : markAll
@@ -294,11 +319,11 @@ export function NotificationsPage() {
                   full
                   onClick={() => void markAllRead()}
                 >
-                  Đánh dấu đã đọc
+                  {t('notifications.markRead')}
                 </Button>
               )}
               <Button to={P.learnerHome} variant="secondary" full>
-                Về trang chính
+                {t('notifications.home')}
               </Button>
             </>
           )
@@ -311,9 +336,9 @@ export function NotificationsPage() {
     );
   return (
     <TeacherShell
-      title="Thông báo"
+      title={t('notifications.title')}
       sub={sub}
-      active="Tài khoản"
+      active="account"
       actions={markAll}
     >
       <div style={{ maxWidth: 760 }}>{content}</div>

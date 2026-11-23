@@ -7,10 +7,11 @@ import '@fontsource-variable/lexend';
 import '@fontsource-variable/unbounded';
 import '@/styles/globals.css';
 
+// Metadata tĩnh phía máy chủ, chưa biết ngôn ngữ người dùng: giữ tiếng Việt.
 export const metadata: Metadata = {
-  title: 'Aquora · Quiz cho lớp học',
+  title: 'Aquora · Quiz cho lớp học', // i18n-ignore
   description:
-    'Aquora: soạn quiz, tổ chức quiz trực tiếp có PIN và timer, hoặc giao bài cho lớp.',
+    'Aquora: soạn quiz, tổ chức quiz trực tiếp có PIN và timer, hoặc giao bài cho lớp.', // i18n-ignore
 };
 
 export const viewport: Viewport = {

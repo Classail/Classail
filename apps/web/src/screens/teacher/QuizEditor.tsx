@@ -44,7 +44,7 @@ import {
   type QuizDetail,
 } from '@aquora/contracts';
 import {
-  NETWORK_ERROR,
+  networkErrorText,
   errorMessage,
   fieldErrors,
   isApiError,
@@ -65,6 +65,9 @@ import {
   issuesByQuestion,
   questionIssues,
 } from './validate';
+import { common, tr, useLocale, useT } from '../../lib/i18n';
+import { dQuizEditor } from '../../lib/i18n/messages/d-quiz-editor';
+import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 
 /** Câu hỏi đang soạn: `key` chỉ dùng phía máy khách vì API tạo lại id câu sau mỗi lần lưu. */
 type DraftQuestion = AnyQuestionInput & { key: string };
@@ -99,12 +102,17 @@ export default function QuizEditorPage() {
     enabled: !!quizId,
   });
   const quiz = q.data;
+  const t = useT(dQuizEditor);
 
   if (isQuizForbidden(q.error)) return <Navigate to={QUIZ_FORBIDDEN} replace />;
 
   if (q.state === 'loading')
     return (
-      <TeacherShell active="Quiz" title="Đang mở quiz…" sub="Đang tải">
+      <TeacherShell
+        active="quiz"
+        title={t('loadingTitle')}
+        sub={t('loadingSub')}
+      >
         <div
           style={{
             display: 'flex',
@@ -165,20 +173,20 @@ export default function QuizEditorPage() {
   if (q.state === 'error' || !quiz)
     return (
       <TeacherShell
-        active="Quiz"
-        title="Soạn quiz"
+        active="quiz"
+        title={t('pageTitle')}
         actions={
           <Button variant="secondary" to={P.quizzes}>
-            Về thư viện quiz
+            {t('backToLibrary')}
           </Button>
         }
       >
         <ErrorState
-          title="Không mở được quiz"
+          title={t('openFailed')}
           text={
             q.error && q.error.status !== 0
-              ? `${q.error.message} Quiz của bạn không bị mất.`
-              : 'Máy chủ không phản hồi. Quiz của bạn không bị mất; kiểm tra mạng rồi bấm Thử lại.'
+              ? t('openFailedDetail', { message: q.error.message })
+              : t('openFailedNetwork')
           }
           onRetry={q.retry}
         />
@@ -197,6 +205,9 @@ function EditorBody({
 }) {
   const nav = useNavigate();
   const [sp] = useSearchParams();
+  const t = useT(dQuizEditor);
+  const tc = useT(common);
+  const locale = useLocale((s) => s.locale);
 
   const readOnly = quiz.status === 'PUBLISHED';
   const isRevision = !!quiz.revisionOfId;
@@ -283,7 +294,7 @@ function EditorBody({
   useEffect(() => {
     if (!dirty || readOnly || showImport || conflictRef.current) return;
     setSave('saving');
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       void enqueue(async () => {
         if (stopped.current) return;
         const gen = editGen.current;
@@ -305,14 +316,14 @@ function EditorBody({
           }
           const fields = fieldErrors(e);
           setServerErrors(fields);
-          setSaveError(errorMessage(e, 'Chưa lưu được bản nháp.'));
+          setSaveError(errorMessage(e, tr(dQuizEditor, 'saveFailed')));
           setSave('failed');
           if (isApiError(e) && e.status !== 0)
-            toast(errorMessage(e, 'Chưa lưu được bản nháp.'), 'danger');
+            toast(errorMessage(e, tr(dQuizEditor, 'saveFailed')), 'danger');
         }
       });
     }, 700);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [draft, dirty, tick, readOnly, showImport, enqueue, persist]);
 
   // Rời trang khi còn thay đổi chưa lưu: gửi lần lưu cuối (không chờ kết quả).
@@ -352,7 +363,7 @@ function EditorBody({
   };
   const add = () => {
     if (n >= MAX_QUESTIONS) {
-      toast(`Một quiz tối đa ${MAX_QUESTIONS} câu.`, 'danger');
+      toast(t('maxQuestions', { max: MAX_QUESTIONS }), 'danger');
       return;
     }
     update((d) => ({ ...d, questions: [...d.questions, blank(newType)] }));
@@ -368,7 +379,7 @@ function EditorBody({
   };
   const duplicate = () => {
     if (n >= MAX_QUESTIONS) {
-      toast(`Một quiz tối đa ${MAX_QUESTIONS} câu.`, 'danger');
+      toast(t('maxQuestions', { max: MAX_QUESTIONS }), 'danger');
       return;
     }
     update((d) => {
@@ -393,21 +404,25 @@ function EditorBody({
         ...(serverByQ[i] ?? []),
         ...(isBlankQuestion(x) ? [] : questionIssues(x)),
       ]),
-    [draft.questions, serverByQ],
+    // `locale`: questionIssues dịch lúc gọi, nên tính lại khi đổi ngôn ngữ.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [draft.questions, serverByQ, locale],
   );
   const qServerError = (field: string) =>
     serverErrors[`questions[${idx}].${field}`];
 
   const originalDate = original?.publishedAt ?? original?.updatedAt;
   const subText = readOnly
-    ? 'Đã xuất bản · chỉ xem'
+    ? t('sub.readOnly')
     : isRevision
-      ? `Bản sửa của bản đã xuất bản ${originalDate ? dmy(Date.parse(originalDate)) : ''} · lưu tự động`
+      ? t('sub.revision', {
+          date: originalDate ? dmy(Date.parse(originalDate)) : '',
+        })
       : save === 'failed' || save === 'conflict'
-        ? 'Nháp · chưa lưu được'
+        ? t('sub.notSaved')
         : quiz.questions.length === 0 && n === 0
-          ? 'Nháp'
-          : 'Nháp · lưu tự động';
+          ? t('sub.draft')
+          : t('sub.autosave');
 
   const canPublish = !readOnly && save === 'saved' && !dirty && n > 0;
 
@@ -416,10 +431,16 @@ function EditorBody({
     setBusy(true);
     try {
       const rev = await quizApi.createRevision(quiz.id);
-      toast(existingRevision ? 'Đã mở bản sửa' : 'Đã tạo bản sửa', 'info');
+      toast(
+        tr(
+          dQuizEditor,
+          existingRevision ? 'revisionOpened' : 'revisionCreated',
+        ),
+        'info',
+      );
       nav(P.quizEdit(rev.id));
     } catch (e) {
-      toast(errorMessage(e, 'Chưa tạo được bản sửa. Hãy thử lại.'), 'danger');
+      toast(errorMessage(e, tr(dQuizEditor, 'revisionCreateFailed')), 'danger');
       setBusy(false);
     }
   };
@@ -431,11 +452,11 @@ function EditorBody({
     try {
       // Chờ lần lưu đang chạy xong rồi mới xoá bản sửa (DELETE /quizzes/{id của bản sửa}).
       await enqueue(() => quizApi.remove(quiz.id));
-      toast('Đã huỷ bản sửa', 'info');
+      toast(tr(dQuizEditor, 'revisionCancelled'), 'info');
       nav(P.quizzes);
     } catch (e) {
       stopped.current = false;
-      toast(errorMessage(e, 'Chưa huỷ được bản sửa. Hãy thử lại.'), 'danger');
+      toast(errorMessage(e, tr(dQuizEditor, 'revisionCancelFailed')), 'danger');
       setConfirmCancel(false);
       setBusy(false);
     }
@@ -448,13 +469,13 @@ function EditorBody({
 
   return (
     <TeacherShell
-      active="Quiz"
-      title={draft.title.trim() || 'Quiz chưa đặt tên'}
+      active="quiz"
+      title={draft.title.trim() || t('untitled')}
       sub={subText}
       actions={
         readOnly ? (
           <Button onClick={createRev} disabled={busy}>
-            {existingRevision ? 'Mở bản sửa' : 'Tạo bản sửa'}
+            {existingRevision ? t('openRevision') : t('createRevision')}
           </Button>
         ) : (
           <>
@@ -462,9 +483,9 @@ function EditorBody({
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => setTick((t) => t + 1)}
+                onClick={() => setTick((k) => k + 1)}
               >
-                Thử lại
+                {tc('action.retry')}
               </Button>
             ) : (
               <SaveIndicator
@@ -477,56 +498,48 @@ function EditorBody({
               disabled={busy || save === 'conflict'}
               onClick={() => setShowImport(true)}
             >
-              Nhập từ file
+              {t('importFromFile')}
             </Button>
             {isRevision && (
               <Button variant="ghost" onClick={() => setConfirmCancel(true)}>
-                Huỷ bản sửa
+                {t('cancelRevision')}
               </Button>
             )}
             <Button to={P.quizPublish(quiz.id)} disabled={!canPublish}>
-              {isRevision ? 'Kiểm tra & xuất bản lại' : 'Kiểm tra & xuất bản'}
+              {isRevision ? t('checkRepublish') : t('checkPublish')}
             </Button>
           </>
         )
       }
     >
       {readOnly && (
-        <Notice tone="info" title="Quiz đã xuất bản, đang ở chế độ chỉ xem">
-          Muốn sửa, tạo bản sửa: hoạt động đang mở và báo cáo cũ giữ nguyên nội
-          dung hiện tại (snapshot).
+        <Notice tone="info" title={t('readOnlyNotice.title')}>
+          {t('readOnlyNotice.text')}
         </Notice>
       )}
       {isRevision && (
-        <Notice tone="info" title="Bạn đang sửa bản nháp của quiz đã xuất bản">
-          Hoạt động đang mở và báo cáo cũ giữ nguyên nội dung hiện tại. Xuất bản
-          lại để dùng bản sửa cho hoạt động mới.
+        <Notice tone="info" title={t('revisionNotice.title')}>
+          {t('revisionNotice.text')}
         </Notice>
       )}
       {save === 'failed' &&
-        (saveError === NETWORK_ERROR ? (
-          <Notice
-            tone="warning"
-            title={`Mất kết nối. Chưa lưu được câu ${idx + 1}.`}
-          >
-            Nội dung bạn gõ vẫn còn trên máy này. Kiểm tra mạng rồi bấm Thử lại;
-            không xuất bản được khi còn thay đổi chưa lưu.
+        (saveError === networkErrorText() ? (
+          <Notice tone="warning" title={t('offline.title', { n: idx + 1 })}>
+            {t('offline.text')}
           </Notice>
         ) : (
           <Notice tone="warning" title={saveError}>
             {Object.keys(serverErrors).length > 0
-              ? 'Sửa các ô được đánh dấu rồi lưu lại; '
-              : 'Bấm Thử lại sau ít phút; '}
-            nội dung bạn gõ vẫn còn trên máy này. Không xuất bản được khi còn
-            thay đổi chưa lưu.
+              ? t('failed.fixFields')
+              : t('failed.retryLater')}
+            {t('failed.rest')}
           </Notice>
         ))}
       {save === 'conflict' && (
         <Notice tone="warning" title={saveError}>
-          Quiz vừa được lưu hoặc xuất bản ở nơi khác (tab hay thiết bị khác).
-          Tải lại để xem bản mới nhất; thay đổi chưa lưu ở đây sẽ mất.{' '}
+          {t('conflict.text')}{' '}
           <Button size="sm" variant="secondary" onClick={reloadAfterConflict}>
-            Tải lại
+            {t('conflict.reload')}
           </Button>
         </Notice>
       )}
@@ -552,10 +565,8 @@ function EditorBody({
         >
           {n === 0 ? (
             <>
-              <span className="label">0 câu</span>
-              <p className="sm muted">
-                Chọn dạng và thêm câu đầu tiên để bắt đầu.
-              </p>
+              <span className="label">{t('zeroQuestions')}</span>
+              <p className="sm muted">{t('firstQuestionHint')}</p>
             </>
           ) : (
             <div
@@ -565,14 +576,18 @@ function EditorBody({
                 alignItems: 'center',
               }}
             >
-              <span className="label">{n} câu</span>
-              {!readOnly && <span className="cap muted">Kéo để sắp xếp</span>}
+              <span className="label">
+                {n === 1 ? t('questionOne') : t('questionCount', { n })}
+              </span>
+              {!readOnly && (
+                <span className="cap muted">{t('dragToSort')}</span>
+              )}
             </div>
           )}
           {n > 0 && (
             <ul
               style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
-              aria-label="Danh sách câu hỏi"
+              aria-label={t('questionList')}
             >
               {draft.questions.map((x, i) => (
                 <li
@@ -639,8 +654,11 @@ function EditorBody({
                         textOverflow: 'ellipsis',
                       }}
                     >
-                      Câu {i + 1} · {QUESTION_LABELS[x.type ?? 'SINGLE_CHOICE']}{' '}
-                      · {x.text.trim() || 'Chưa có nội dung'}
+                      {t('listItem', {
+                        n: i + 1,
+                        type: QUESTION_LABELS[x.type ?? 'SINGLE_CHOICE'],
+                        text: x.text.trim() || tr(dTeacherShared, 'noContent'),
+                      })}
                     </span>
                     {issuesByQ[i].length > 0 && (
                       <span
@@ -658,7 +676,7 @@ function EditorBody({
           )}
           {!readOnly && (
             <SelectField
-              label="Dạng câu mới"
+              label={t('newQuestionType')}
               value={newType}
               onChange={(e) => setNewType(e.target.value as QuestionType)}
               options={QUESTION_TYPES.map((type) => ({
@@ -675,7 +693,7 @@ function EditorBody({
               disabled={n >= MAX_QUESTIONS}
               onClick={add}
             >
-              Thêm câu
+              {t('addQuestion')}
             </Button>
           )}
         </Card>
@@ -699,21 +717,21 @@ function EditorBody({
             }}
           >
             <TextField
-              label="Tên quiz"
+              label={t('titleLabel')}
               value={draft.title}
               readOnly={readOnly}
               maxLength={120}
               error={serverErrors.title}
-              placeholder="Ví dụ: Cây AVL"
+              placeholder={t('titlePlaceholder')}
               onChange={(e) => update((d) => ({ ...d, title: e.target.value }))}
             />
             <TextField
-              label="Mô tả (tuỳ chọn)"
+              label={t('descriptionLabel')}
               value={draft.description}
               readOnly={readOnly}
               maxLength={500}
               error={serverErrors.description}
-              placeholder="Lớp, tuần, chủ đề"
+              placeholder={t('descriptionPlaceholder')}
               onChange={(e) =>
                 update((d) => ({ ...d, description: e.target.value }))
               }
@@ -721,10 +739,7 @@ function EditorBody({
           </div>
 
           {!qn ? (
-            <EmptyState
-              title="Chưa có câu hỏi nào"
-              text="Bấm Thêm câu để bắt đầu. Quiz lưu nháp tự động sau mỗi thay đổi."
-            />
+            <EmptyState title={t('empty.title')} text={t('empty.text')} />
           ) : (
             <>
               <hr className="sep" />
@@ -738,7 +753,7 @@ function EditorBody({
                 }}
               >
                 <h2 className="h3">
-                  Câu {idx + 1} / {n}
+                  {t('questionOf', { n: idx + 1, total: n })}
                 </h2>
                 {!readOnly && (
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -747,7 +762,7 @@ function EditorBody({
                       variant="ghost"
                       iconOnly
                       icon={ChevronUp}
-                      aria-label="Chuyển câu lên"
+                      aria-label={t('moveUp')}
                       disabled={idx === 0}
                       onClick={() => move(idx, idx - 1)}
                     />
@@ -756,7 +771,7 @@ function EditorBody({
                       variant="ghost"
                       iconOnly
                       icon={ChevronDown}
-                      aria-label="Chuyển câu xuống"
+                      aria-label={t('moveDown')}
                       disabled={idx === n - 1}
                       onClick={() => move(idx, idx + 1)}
                     />
@@ -766,7 +781,7 @@ function EditorBody({
                       icon={Copy}
                       onClick={duplicate}
                     >
-                      Nhân bản
+                      {t('duplicate')}
                     </Button>
                     <Button
                       size="sm"
@@ -774,13 +789,13 @@ function EditorBody({
                       style={{ color: 'var(--danger)' }}
                       onClick={() => setConfirmDelete(true)}
                     >
-                      Xoá câu
+                      {t('deleteQuestion')}
                     </Button>
                   </div>
                 )}
               </div>
               <TextArea
-                label="Nội dung câu hỏi"
+                label={t('questionText')}
                 value={qn.text}
                 readOnly={readOnly}
                 maxLength={500}
@@ -790,14 +805,10 @@ function EditorBody({
                 }
               />
               <SelectField
-                label="Dạng câu hỏi"
+                label={t('questionType')}
                 value={qn.type ?? 'SINGLE_CHOICE'}
                 disabled={readOnly || !isBlankQuestion(qn)}
-                hint={
-                  !isBlankQuestion(qn)
-                    ? 'Chỉ đổi dạng khi câu còn trống.'
-                    : undefined
-                }
+                hint={!isBlankQuestion(qn) ? t('typeLockedHint') : undefined}
                 options={QUESTION_TYPES.map((type) => ({
                   value: type,
                   label: QUESTION_LABELS[type],
@@ -817,12 +828,12 @@ function EditorBody({
                 }
               />
               {issuesByQ[idx]?.length > 0 && (
-                <Notice tone="warning" title="Câu hỏi cần bổ sung">
+                <Notice tone="warning" title={t('needsWork')}>
                   {issuesByQ[idx].join(' ')}
                 </Notice>
               )}
               <Button variant="secondary" onClick={() => setPreview((v) => !v)}>
-                {preview ? 'Đóng xem trước' : 'Xem trước như người làm thấy'}
+                {preview ? t('closePreview') : t('openPreview')}
               </Button>
               {preview && (
                 <QuestionPreview
@@ -843,14 +854,14 @@ function EditorBody({
                   disabled={idx === 0}
                   onClick={() => setCur(idx - 1)}
                 >
-                  Câu trước
+                  {t('prevQuestion')}
                 </Button>
                 <Button
                   variant="secondary"
                   disabled={idx >= n - 1}
                   onClick={() => setCur(idx + 1)}
                 >
-                  Câu tiếp
+                  {t('nextQuestion')}
                 </Button>
               </div>
             </>
@@ -860,40 +871,38 @@ function EditorBody({
 
       {confirmDelete && (
         <Dialog
-          title={`Xoá câu ${idx + 1}?`}
+          title={t('deleteDialog.title', { n: idx + 1 })}
           onClose={() => setConfirmDelete(false)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-                Huỷ
+                {tc('action.cancel')}
               </Button>
               <Button variant="danger" onClick={remove}>
-                Xoá câu
+                {t('deleteQuestion')}
               </Button>
             </>
           }
         >
-          Câu hỏi này sẽ bị gỡ khỏi bản nháp. Các hoạt động đã mở vẫn giữ nội
-          dung cũ.
+          {t('deleteDialog.text')}
         </Dialog>
       )}
       {confirmCancel && (
         <Dialog
-          title="Huỷ bản sửa?"
+          title={t('cancelDialog.title')}
           onClose={() => setConfirmCancel(false)}
           actions={
             <>
               <Button variant="ghost" onClick={() => setConfirmCancel(false)}>
-                Giữ bản sửa
+                {t('cancelDialog.keep')}
               </Button>
               <Button variant="danger" onClick={cancelRevision} disabled={busy}>
-                Huỷ bản sửa
+                {t('cancelRevision')}
               </Button>
             </>
           }
         >
-          Mọi thay đổi trong bản sửa sẽ mất. Quiz đã xuất bản và các hoạt động
-          đã mở không đổi.
+          {t('cancelDialog.text')}
         </Dialog>
       )}
       {showImport && (
@@ -918,7 +927,7 @@ function EditorBody({
               setDirty(false);
               setSave('saved');
             });
-            if (!imported) throw new Error('Không nhập được file.');
+            if (!imported) throw new Error(tr(dTeacherShared, 'importFailed'));
             return imported;
           }}
           onImported={() => {

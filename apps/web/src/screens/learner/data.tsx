@@ -11,11 +11,13 @@ import { Link } from '@/lib/router';
 import { api } from '../../lib/api';
 import { StatusBadge, type BadgeKind } from '../../ui';
 import { P } from '../../routes';
+import { localeTag, tr, useT } from '../../lib/i18n';
+import { cLearner } from '../../lib/i18n/messages/c-learner';
 
 type When = IsoDate | number;
 
 export const hm = (t: When) =>
-  new Date(t).toLocaleTimeString('vi-VN', {
+  new Date(t).toLocaleTimeString(localeTag(), {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -23,7 +25,8 @@ export const hm = (t: When) =>
 export const dm = (t: When) => {
   const d = new Date(t);
   const today = new Date();
-  if (d.toDateString() === today.toDateString()) return 'Hôm nay';
+  if (d.toDateString() === today.toDateString())
+    return tr(cLearner, 'date.today');
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
 export const dmy = (t: When) => {
@@ -33,7 +36,7 @@ export const dmy = (t: When) => {
 
 /** Tỷ lệ máy chủ đã làm tròn 2 chữ số (RB-18), hiện theo kiểu Việt Nam: 66,67%. */
 export const fmtPct = (v: number) =>
-  `${(Math.round(v * 100) / 100).toLocaleString('vi-VN')}%`;
+  `${(Math.round(v * 100) / 100).toLocaleString(localeTag())}%`;
 
 // ---- Gọi API của người học ----
 
@@ -101,27 +104,28 @@ export function AssignmentCard({
   r: Row;
   showClass?: boolean;
 }) {
+  const t = useT(cLearner);
   const n = r.questionCount;
   const phase = phaseOf(r);
-  const cls = showClass ? (r.className ?? 'Giao qua link') : null;
+  const cls = showClass ? (r.className ?? t('card.viaLink')) : null;
   let line = '';
   let cta = '';
   if (phase === 'doing') {
-    line = `Đang mở · ${r.answeredCount}/${n} câu`;
-    cta = 'Tiếp tục làm bài';
+    line = t('card.openProgress', { answered: r.answeredCount, total: n });
+    cta = t('card.continue');
   } else if (phase === 'todo') {
-    line = 'Đang mở';
-    cta = 'Bắt đầu làm bài';
+    line = t('card.open');
+    cta = t('card.start');
   } else if (phase === 'waiting') {
-    line = 'Chờ công bố';
-    cta = 'Đã nộp';
+    line = t('card.waiting');
+    cta = t('card.submitted');
   } else {
     const got =
       r.attemptId && r.correctCount !== null
-        ? `${r.correctCount}/${n} đúng`
-        : 'Không có lượt nộp';
-    line = `Đã chốt · ${got}`;
-    cta = r.attemptId ? 'Xem kết quả' : 'Xem chi tiết';
+        ? t('card.correctOf', { correct: r.correctCount, total: n })
+        : t('card.noSubmission');
+    line = t('card.closed', { got });
+    cta = r.attemptId ? t('card.viewResult') : t('card.viewDetails');
   }
   return (
     <Link

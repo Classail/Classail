@@ -8,6 +8,8 @@ import { LearnerShell } from '../../shells';
 import { useApiQuery } from '../../lib/query';
 import { useMe } from '../../lib/session';
 import { P } from '../../routes';
+import { tr, useT } from '../../lib/i18n';
+import { cLearner } from '../../lib/i18n/messages/c-learner';
 import {
   badgeOf,
   cardTarget,
@@ -34,12 +36,15 @@ function toItem(h: HistoryItem, mine: MyAssignmentView[]): Item {
   if (h.type === 'LIVE') {
     const rank =
       h.rank !== null && h.participantTotal !== null
-        ? ` · hạng ${h.rank}/${h.participantTotal}`
+        ? tr(cLearner, 'history.rank', {
+            rank: h.rank,
+            total: h.participantTotal,
+          })
         : '';
     return {
       id: `live-${h.activityId}`,
       title: h.title,
-      sub: `Live · ${h.className ?? 'Live mở'}${h.finishedAt ? ` · ${dm(h.finishedAt)}` : ''}${rank}`,
+      sub: `${tr(cLearner, 'history.liveSub', { where: h.className ?? tr(cLearner, 'history.openLive') })}${h.finishedAt ? ` · ${dm(h.finishedAt)}` : ''}${rank}`,
       badge: 'live-ended',
     };
   }
@@ -47,11 +52,13 @@ function toItem(h: HistoryItem, mine: MyAssignmentView[]): Item {
   const at = h.finishedAt ?? row?.openedAt;
   // Điểm chỉ có sau khi bài đóng (RB-16).
   const result =
-    h.correctCount !== null ? ` · ${h.correctCount}/${n} đúng` : '';
+    h.correctCount !== null
+      ? tr(cLearner, 'history.correct', { correct: h.correctCount, total: n })
+      : '';
   return {
     id: `asg-${h.activityId}`,
     title: h.title,
-    sub: `Giao bài · ${h.className ?? 'Giao qua link'}${at ? ` · ${dm(at)}` : ''}${result}`,
+    sub: `${tr(cLearner, 'history.assignSub', { where: h.className ?? tr(cLearner, 'card.viaLink') })}${at ? ` · ${dm(at)}` : ''}${result}`,
     badge: row
       ? badgeOf(row)
       : h.score !== null
@@ -64,6 +71,7 @@ function toItem(h: HistoryItem, mine: MyAssignmentView[]): Item {
 /** S-09 Lịch sử: bài đã làm và live đã tham gia (GET /me/history, mới nhất trước). */
 export function History() {
   const me = useMe();
+  const t = useT(cLearner);
   const q = useApiQuery(
     ['learner-history', me?.id],
     async () => {
@@ -72,14 +80,16 @@ export function History() {
         // Không phải Người học trong tổ chức nào thì không có bài giao, chỉ có lịch sử live.
         fetchMyAssignments().catch(() => [] as MyAssignmentView[]),
       ]);
-      return page.data.map((h) => toItem(h, mine));
+      return { list: page.data, mine };
     },
-    { enabled: !!me, isEmpty: (x) => x.length === 0 },
+    { enabled: !!me, isEmpty: (x) => x.list.length === 0 },
   );
-  const items = q.data ?? [];
+  // Dựng chữ lúc vẽ để đổi ngôn ngữ thì dòng lịch sử đổi theo.
+  const data = q.data;
+  const items = data ? data.list.map((h) => toItem(h, data.mine)) : [];
   const shell = (children: React.ReactNode) => (
-    <LearnerShell title="Lịch sử" active="Lịch sử">
-      <h1 className="h3">Lịch sử</h1>
+    <LearnerShell title={t('history.title')} active="history">
+      <h1 className="h3">{t('history.title')}</h1>
       {children}
     </LearnerShell>
   );
@@ -107,8 +117,8 @@ export function History() {
   if (q.state === 'error')
     return shell(
       <ErrorState
-        title="Không tải được lịch sử"
-        text="Kiểm tra kết nối mạng rồi bấm Thử lại."
+        title={t('history.errorTitle')}
+        text={t('history.errorText')}
         onRetry={q.retry}
       />,
     );
@@ -117,8 +127,8 @@ export function History() {
       <div className="card">
         <EmptyState
           icon={HistoryIcon}
-          title="Chưa có bài nào"
-          text="Bài đã nộp và live đã tham gia sẽ hiện ở đây."
+          title={t('history.emptyTitle')}
+          text={t('history.emptyText')}
         />
       </div>,
     );

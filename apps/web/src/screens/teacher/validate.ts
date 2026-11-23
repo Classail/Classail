@@ -1,26 +1,33 @@
-import { QUESTION_LIMITS, parseNumericAnswer } from '@aquora/contracts';
+import {
+  QUESTION_LIMITS,
+  QUESTION_TYPES,
+  parseNumericAnswer,
+} from '@aquora/contracts';
 import type {
   AnyQuestionInput,
   QuestionType,
   QuizIssue,
 } from '@aquora/contracts';
+import { tr } from '../../lib/i18n';
+import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 
 export const LETTERS = ['A', 'B', 'C', 'D'] as const;
 
-/**
- * Gợi ý tức thì trong T-02 khi đang gõ (RB-01, RB-02). Chỉ để hiện cảnh báo sớm: điều kiện xuất bản
- * chính thức do API kiểm tra (GET /quizzes/{id}/validation, POST .../publish trả QUIZ_INVALID).
- */
-export const QUESTION_LABELS: Record<QuestionType, string> = {
-  SINGLE_CHOICE: 'Một đáp án',
-  MULTIPLE_CHOICE: 'Nhiều đáp án',
-  TRUE_FALSE: 'Đúng / Sai',
-  FILL_IN: 'Điền đáp án',
-  ORDERING: 'Sắp xếp',
-  MATCHING: 'Ghép cặp',
-  POLL: 'Khảo sát',
-  OPEN_ENDED: 'Trả lời mở',
-};
+/** Tên dạng câu hỏi theo ngôn ngữ đang chọn (dịch lúc gọi). */
+export const questionLabel = (type: QuestionType): string =>
+  tr(dTeacherShared, `questionType.${type}`);
+
+/** Giữ dạng Record cũ cho nơi đang dùng; mỗi lần đọc khoá dịch theo ngôn ngữ hiện tại. */
+export const QUESTION_LABELS: Record<QuestionType, string> =
+  Object.defineProperties(
+    {} as Record<QuestionType, string>,
+    Object.fromEntries(
+      QUESTION_TYPES.map((type) => [
+        type,
+        { enumerable: true, get: () => questionLabel(type) },
+      ]),
+    ),
+  );
 
 export function createQuestion(type: QuestionType): AnyQuestionInput {
   const base = { text: '' };
@@ -60,29 +67,36 @@ export function createQuestion(type: QuestionType): AnyQuestionInput {
   }
 }
 
+const issue = (key: keyof (typeof dTeacherShared.vi)['issue']) =>
+  tr(dTeacherShared, `issue.${key}`);
+
+/**
+ * Gợi ý tức thì trong T-02 khi đang gõ (RB-01, RB-02). Chỉ để hiện cảnh báo sớm: điều kiện xuất bản
+ * chính thức do API kiểm tra (GET /quizzes/{id}/validation, POST .../publish trả QUIZ_INVALID).
+ */
 export function questionIssues(q: AnyQuestionInput): string[] {
   const out: string[] = [];
-  if (!q.text.trim()) out.push('Thiếu nội dung câu hỏi.');
+  if (!q.text.trim()) out.push(issue('missingText'));
   const nonempty = (values: string[]) =>
     values.every((v) => v.trim().length > 0);
   switch (q.type) {
     case undefined:
     case 'SINGLE_CHOICE':
       if (q.options.length !== 4 || !nonempty(q.options))
-        out.push('Nhập đủ 4 lựa chọn.');
-      if (q.correctIndex === null) out.push('Chưa chọn đáp án đúng.');
+        out.push(issue('fourOptions'));
+      if (q.correctIndex === null) out.push(issue('noCorrect'));
       break;
     case 'MULTIPLE_CHOICE':
       if (q.options.length !== 4 || !nonempty(q.options))
-        out.push('Nhập đủ 4 lựa chọn.');
+        out.push(issue('fourOptions'));
       if (
         !q.correctIndexes.length ||
         new Set(q.correctIndexes).size !== q.correctIndexes.length
       )
-        out.push('Chọn ít nhất một đáp án đúng, không trùng.');
+        out.push(issue('atLeastOneCorrect'));
       break;
     case 'TRUE_FALSE':
-      if (q.correct === null) out.push('Chọn đáp án Đúng hoặc Sai.');
+      if (q.correct === null) out.push(issue('trueFalse'));
       break;
     case 'FILL_IN':
       if (
@@ -90,16 +104,16 @@ export function questionIssues(q: AnyQuestionInput): string[] {
         q.acceptedAnswers.length > 10 ||
         !nonempty(q.acceptedAnswers)
       )
-        out.push('Nhập từ 1 đến 10 đáp án không trống.');
+        out.push(issue('fillInCount'));
       if (
         q.numeric &&
         q.acceptedAnswers.some((a) => parseNumericAnswer(a) === null)
       )
-        out.push('Đáp án số phải đọc được thành số.');
+        out.push(issue('numeric'));
       break;
     case 'ORDERING':
       if (q.items.length < 3 || q.items.length > 6 || !nonempty(q.items))
-        out.push('Nhập từ 3 đến 6 mục không trống.');
+        out.push(issue('orderingCount'));
       break;
     case 'MATCHING':
       if (
@@ -107,11 +121,11 @@ export function questionIssues(q: AnyQuestionInput): string[] {
         q.pairs.length > 6 ||
         !nonempty(q.pairs.flatMap((p) => [p.left, p.right]))
       )
-        out.push('Nhập từ 3 đến 6 cặp không trống.');
+        out.push(issue('matchingCount'));
       break;
     case 'POLL':
       if (q.options.length < 2 || q.options.length > 6 || !nonempty(q.options))
-        out.push('Nhập từ 2 đến 6 lựa chọn không trống.');
+        out.push(issue('pollCount'));
       break;
     case 'OPEN_ENDED':
       if (
@@ -119,7 +133,7 @@ export function questionIssues(q: AnyQuestionInput): string[] {
         q.maxLength < 1 ||
         q.maxLength > 2000
       )
-        out.push('Giới hạn ký tự từ 1 đến 2000.');
+        out.push(issue('maxLength'));
       break;
   }
   return out;
@@ -177,4 +191,7 @@ export function issuesByQuestion(
 }
 
 export const questionTitle = (qn: Pick<AnyQuestionInput, 'text'>, i: number) =>
-  `Câu ${i + 1} · ${qn.text.trim() || 'Chưa có nội dung'}`;
+  tr(dTeacherShared, 'questionTitle', {
+    n: i + 1,
+    text: qn.text.trim() || tr(dTeacherShared, 'noContent'),
+  });
