@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ACCOUNTS, CLASSES, QUIZZES } from '../support/data';
-import { hasDatabase, withDb } from '../support/db';
+import { hasDatabase, withDb, clearLiveSessionCache } from '../support/db';
 import { anon, as, expectStatus, participant } from '../support/http';
 
 const describeDb = hasDatabase() ? describe : describe.skip;
@@ -205,6 +205,7 @@ describeDb('Live lớp: PIN, quyền thành viên và kết nối lại', () => 
           [created.data.id],
         ),
       );
+      await clearLiveSessionCache();
       const stats = await as('ha').get(`${base}/questions/${index}/results`);
       expect(stats.status).toBe(200);
       expect(stats.data.total).toBe(1);

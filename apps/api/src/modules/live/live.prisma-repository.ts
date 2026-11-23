@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import type { AvatarInput } from '@aquora/contracts';
+import { Injectable, Optional } from '@nestjs/common';
+import { LIVE_LIMITS, type AvatarInput } from '@aquora/contracts';
 import { Prisma } from '../../generated/prisma/client';
 import type {
   LiveAdvanceMode,
@@ -7,6 +7,7 @@ import type {
   LiveParticipant,
 } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { RedisService } from '../../infrastructure/redis/redis.service';
 import { AppError } from '../../common/errors/app-error';
 import type {
   ClassForLive,
@@ -22,9 +23,24 @@ import type {
 
 const withQuizTitle = { quiz: { select: { title: true } } } as const;
 
+/**
+ * Khoá cache dòng phiên (kèm bản chụp quiz) ở Redis (F56, ADR-0008). Mọi máy trong phòng gọi lại REST sau mỗi tín
+ * hiệu và đều đọc dòng này, nên cache theo phiên; mọi hàm ghi live_sessions gọi bumpSession.
+ */
+const SESSION_CACHE = 'live:session';
+const SESSION_CACHE_TTL_SECONDS = 30;
+
 @Injectable()
 export class LivePrismaRepository implements LiveRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly redis?: RedisService,
+  ) {}
+
+  /** Báo cache phiên đã cũ sau khi ghi live_sessions (gọi sau khi giao dịch commit). */
+  private async bumpSession(id: string): Promise<void> {
+    await this.redis?.bump(SESSION_CACHE, id);
+  }
 
   async hideAnswer(
     sessionId: string,
@@ -231,12 +247,21 @@ export class LivePrismaRepository implements LiveRepository {
     });
   }
 
-  // Mẫu đã làm: một truy vấn, kèm tên quiz.
+  // Mẫu đã làm: một truy vấn, kèm tên quiz. Có Redis thì đọc qua cache theo phiên bản (F56).
   findSessionById(id: string): Promise<LiveSessionWithQuiz | null> {
-    return this.prisma.db.liveSession.findUnique({
-      where: { id },
-      include: withQuizTitle,
-    });
+    const load = () =>
+      this.prisma.db.liveSession.findUnique({
+        where: { id },
+        include: withQuizTitle,
+      });
+    return this.redis
+      ? this.redis.getVersioned(
+          SESSION_CACHE,
+          id,
+          SESSION_CACHE_TTL_SECONDS,
+          load,
+        )
+      : load();
   }
 
   findSessionByPin(pin: string): Promise<LiveSessionWithQuiz | null> {
@@ -257,14 +282,20 @@ export class LivePrismaRepository implements LiveRepository {
       );
   }
 
-  setHideAvatars(id: string, hideAvatars: boolean): Promise<void> {
-    return this.prisma.db.liveSession
-      .update({ where: { id }, data: { hideAvatars } })
-      .then(() => undefined);
+  async setHideAvatars(id: string, hideAvatars: boolean): Promise<void> {
+    await this.prisma.db.liveSession.update({
+      where: { id },
+      data: { hideAvatars },
+    });
+    await this.bumpSession(id);
   }
 
-  startSession(id: string, mode: LiveAdvanceMode, at: Date): Promise<boolean> {
-    return this.prisma.db.$transaction(async (tx) => {
+  async startSession(
+    id: string,
+    mode: LiveAdvanceMode,
+    at: Date,
+  ): Promise<boolean> {
+    const started = await this.prisma.db.$transaction(async (tx) => {
       // Dùng cùng khoá với vào/loại người để số người không đổi giữa kiểm tra và bắt đầu (RB-08).
       const rows = await tx.$queryRaw<Array<{ status: string }>>`
         SELECT status FROM live_sessions WHERE id = ${id}::uuid FOR UPDATE
@@ -297,24 +328,34 @@ export class LivePrismaRepository implements LiveRepository {
         });
       return true;
     });
+    if (started) await this.bumpSession(id);
+    return started;
   }
 
-  openNextQuestion(id: string, fromIndex: number, at: Date): Promise<boolean> {
-    return this.prisma.db.liveSession
-      .updateMany({
-        where: { id, status: 'RUNNING', currentIndex: fromIndex },
-        data: { currentIndex: fromIndex + 1, questionStartedAt: at },
-      })
-      .then((r) => r.count === 1);
+  async openNextQuestion(
+    id: string,
+    fromIndex: number,
+    at: Date,
+  ): Promise<boolean> {
+    const result = await this.prisma.db.liveSession.updateMany({
+      where: { id, status: 'RUNNING', currentIndex: fromIndex },
+      data: { currentIndex: fromIndex + 1, questionStartedAt: at },
+    });
+    if (result.count === 1) await this.bumpSession(id);
+    return result.count === 1;
   }
 
-  endSession(id: string, endedEarly: boolean, at: Date): Promise<boolean> {
-    return this.prisma.db.liveSession
-      .updateMany({
-        where: { id, status: { in: ['WAITING', 'RUNNING'] } },
-        data: { status: 'ENDED', endedAt: at, endedEarly },
-      })
-      .then((r) => r.count === 1);
+  async endSession(
+    id: string,
+    endedEarly: boolean,
+    at: Date,
+  ): Promise<boolean> {
+    const result = await this.prisma.db.liveSession.updateMany({
+      where: { id, status: { in: ['WAITING', 'RUNNING'] } },
+      data: { status: 'ENDED', endedAt: at, endedEarly },
+    });
+    if (result.count === 1) await this.bumpSession(id);
+    return result.count === 1;
   }
 
   listActiveParticipants(sessionId: string): Promise<ParticipantWithAnswers[]> {
@@ -388,6 +429,16 @@ export class LivePrismaRepository implements LiveRepository {
           });
         }
       }
+      // Tối đa 120 người chưa bị loại mỗi phòng (RB-100). Dòng phiên đang bị khoá nên đếm và thêm không bị
+      // vượt qua nhau khi nhiều người vào cùng lúc.
+      const joined = await tx.liveParticipant.count({
+        where: { sessionId: data.sessionId, kickedAt: null },
+      });
+      if (joined >= LIVE_LIMITS.maxParticipants)
+        throw new AppError(
+          'LIVE_ROOM_FULL',
+          `Phòng đã đủ ${LIVE_LIMITS.maxParticipants} người, không vào thêm được.`,
+        );
       return tx.liveParticipant.create({
         data: {
           sessionId: data.sessionId,

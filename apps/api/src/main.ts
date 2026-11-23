@@ -3,27 +3,38 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { IoAdapter } from '@nestjs/platform-socket.io';
+import { createAdapter } from '@socket.io/redis-adapter';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { ServerOptions } from 'socket.io';
 import { AppModule } from './app.module';
 import type { Env } from './config/env.validation';
 import { createValidationPipe } from './common/http/validation-pipe';
 import { initErrorTracking } from './common/errors/error-tracking';
+import { RedisService } from './infrastructure/redis/redis.service';
 
-/** Socket.IO (live.gateway.ts, ADR-0003) dùng cùng danh sách origin với REST. */
+/**
+ * Socket.IO (live.gateway.ts, ADR-0003) dùng cùng danh sách origin với REST. Có Redis thì dùng Redis adapter
+ * (ADR-0008): tín hiệu phát ở instance này tới được kết nối đang nằm ở instance khác.
+ */
 class CorsIoAdapter extends IoAdapter {
   constructor(
     app: INestApplication,
     private readonly origins: string[],
+    private readonly redis: RedisService,
   ) {
     super(app);
   }
 
   override createIOServer(port: number, options?: ServerOptions) {
-    return super.createIOServer(port, {
+    const server = super.createIOServer(port, {
       ...options,
       cors: { origin: this.origins },
     });
+    if (this.redis.isConfigured)
+      server.adapter(
+        createAdapter(this.redis.duplicate(), this.redis.duplicate()),
+      );
+    return server;
   }
 }
 
@@ -44,7 +55,9 @@ async function bootstrap() {
   if (trustProxy) app.set('trust proxy', trustProxy);
   // Retry-After của lỗi 429 phải đọc được từ web (khác origin).
   app.enableCors({ origin: origins, exposedHeaders: ['Retry-After'] });
-  app.useWebSocketAdapter(new CorsIoAdapter(app, origins));
+  app.useWebSocketAdapter(
+    new CorsIoAdapter(app, origins, app.get(RedisService)),
+  );
   app.useGlobalPipes(createValidationPipe());
 
   const swagger = new DocumentBuilder()

@@ -50,6 +50,7 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
    | `SUPABASE_URL`        | `https://<ref>.supabase.co` của staging                                 |
    | `SUPABASE_SECRET_KEY` | khoá `sb_secret_…` của staging                                          |
    | `SUPABASE_JWKS_URL`   | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`               |
+   | `REDIS_URL`           | Internal URL của Render Key Value (mục 1.3b)                            |
    | `TRUST_PROXY`         | `1` (lấy IP thật sau proxy của Render để giới hạn tần suất)             |
    | `SENTRY_DSN`          | DSN dự án `aquora-api` trên Sentry (bỏ trống thì tắt)                   |
    | `SENTRY_ENVIRONMENT`  | `staging`                                                               |
@@ -57,6 +58,13 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
    Không đặt `AUTH_DEV_BYPASS` (API từ chối khởi động nếu bật ở production). `PORT` do Render tự đặt.
 
 6. Chép **Deploy Hook** ở **Settings → Deploy Hook**.
+
+### 1.3b Render Key Value (Redis, ADR-0008)
+
+1. **New → Key Value**: tên `aquora-redis-staging`, vùng **Singapore** (cùng API), gói Free để thử, gói trả phí thấp nhất khi đo tải và dùng thật. **Maxmemory policy:** `allkeys-lru` (chỉ chứa cache và bộ đếm, mất cũng không sao).
+2. Chép **Internal Key Value URL** (`redis://red-…:6379`, chỉ dịch vụ trong cùng tài khoản Render nối được) vào biến `REDIS_URL` của dịch vụ API, deploy lại.
+3. Kiểm tra: log API không có dòng "Redis lỗi"; mở một phiên live thử, trong Key Value → **Shell** chạy `KEYS live:session:*` thấy khoá của phiên.
+4. Bỏ `REDIS_URL` là API quay về chạy không Redis (một instance), không cần đổi code.
 
 ### 1.4 Vercel
 

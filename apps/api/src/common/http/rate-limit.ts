@@ -3,6 +3,7 @@ import {
   type ExecutionContext,
   Injectable,
   type NestInterceptor,
+  Optional,
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -12,7 +13,8 @@ import {
   type RateLimitRule,
 } from '@aquora/contracts';
 import type { Request, Response } from 'express';
-import { type Observable, catchError, throwError } from 'rxjs';
+import { type Observable, catchError, from, mergeMap, throwError } from 'rxjs';
+import { RedisService } from '../../infrastructure/redis/redis.service';
 import type { AuthUser } from '../auth/auth-user';
 import { AppError } from '../errors/app-error';
 
@@ -30,16 +32,27 @@ interface Bucket {
   resetAt: number;
 }
 
+/** Bộ đếm cửa sổ cố định: số lần đã tính trong cửa sổ hiện tại và số giây tới cửa sổ mới. */
+export interface RateLimitStore {
+  peek(
+    key: string,
+    now: number,
+  ): Promise<{ count: number; retryAfter: number }>;
+  add(key: string, windowSeconds: number, now: number): Promise<void>;
+}
+
 /**
- * Bộ đếm cửa sổ cố định trong bộ nhớ của tiến trình. Đủ cho một máy chủ API (Render một instance); chạy nhiều
- * instance thì mỗi instance đếm riêng, cần chuyển sang kho dùng chung (docs/operations/runbook.md).
+ * Bộ đếm trong bộ nhớ của tiến trình: dùng khi không có Redis (máy dev, một instance). Chạy nhiều instance thì
+ * mỗi instance đếm riêng, nên môi trường dùng thật đặt REDIS_URL để dùng RedisRateLimitStore.
  */
-export class RateLimitStore {
+export class MemoryRateLimitStore implements RateLimitStore {
   private readonly buckets = new Map<string, Bucket>();
   private lastSweep = 0;
 
-  /** Số lần đã tính trong cửa sổ hiện tại và số giây đến khi cửa sổ mới bắt đầu. */
-  peek(key: string, now: number): { count: number; retryAfter: number } {
+  async peek(
+    key: string,
+    now: number,
+  ): Promise<{ count: number; retryAfter: number }> {
     const bucket = this.buckets.get(key);
     if (!bucket || bucket.resetAt <= now) return { count: 0, retryAfter: 0 };
     return {
@@ -48,7 +61,7 @@ export class RateLimitStore {
     };
   }
 
-  add(key: string, windowSeconds: number, now: number): void {
+  async add(key: string, windowSeconds: number, now: number): Promise<void> {
     this.sweep(now);
     const bucket = this.buckets.get(key);
     if (!bucket || bucket.resetAt <= now)
@@ -65,6 +78,48 @@ export class RateLimitStore {
   }
 }
 
+/**
+ * Bộ đếm ở Redis (F56, ADR-0008): dùng chung giữa các instance và không mất khi API khởi động lại. Khoá
+ * `rl:<quy tắc>:<đối tượng>` tự hết hạn theo cửa sổ. Redis lỗi thì cho qua (không chặn người dùng vì hạ tầng hỏng).
+ */
+export class RedisRateLimitStore implements RateLimitStore {
+  constructor(private readonly redis: RedisService) {}
+
+  async peek(key: string): Promise<{ count: number; retryAfter: number }> {
+    const client = this.redis.client;
+    if (!client) return { count: 0, retryAfter: 0 };
+    try {
+      const result = await client
+        .multi()
+        .get(`rl:${key}`)
+        .pttl(`rl:${key}`)
+        .exec();
+      const count = Number(result?.[0]?.[1] ?? 0);
+      const ttl = Number(result?.[1]?.[1] ?? -1);
+      if (!count || ttl <= 0) return { count: 0, retryAfter: 0 };
+      return { count, retryAfter: Math.max(1, Math.ceil(ttl / 1000)) };
+    } catch (e) {
+      this.redis.logError(e);
+      return { count: 0, retryAfter: 0 };
+    }
+  }
+
+  async add(key: string, windowSeconds: number): Promise<void> {
+    const client = this.redis.client;
+    if (!client) return;
+    try {
+      // NX: chỉ đặt hạn ở lần đầu của cửa sổ; các lần sau chỉ tăng.
+      await client
+        .multi()
+        .set(`rl:${key}`, '0', 'PX', windowSeconds * 1000, 'NX')
+        .incr(`rl:${key}`)
+        .exec();
+    } catch (e) {
+      this.redis.logError(e);
+    }
+  }
+}
+
 type RateLimitedRequest = Request & { user?: AuthUser };
 
 /**
@@ -74,11 +129,18 @@ type RateLimitedRequest = Request & { user?: AuthUser };
  */
 @Injectable()
 export class RateLimitInterceptor implements NestInterceptor {
-  private readonly store = new RateLimitStore();
+  readonly store: RateLimitStore;
   /** Đồng hồ của bộ đếm; test gán lại để không phải chờ hết cửa sổ. */
   now: () => number = Date.now;
 
-  constructor(private readonly reflector: Reflector) {}
+  constructor(
+    private readonly reflector: Reflector,
+    @Optional() redis?: RedisService,
+  ) {
+    this.store = redis?.isConfigured
+      ? new RedisRateLimitStore(redis)
+      : new MemoryRateLimitStore();
+  }
 
   intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
     if (ctx.getType() !== 'http') return next.handle();
@@ -94,24 +156,33 @@ export class RateLimitInterceptor implements NestInterceptor {
     const key = `${name}:${rateLimitSubject(rule, req)}`;
     const now = this.now();
 
-    const { count, retryAfter } = this.store.peek(key, now);
-    if (count >= rule.limit) {
-      res.setHeader('Retry-After', String(retryAfter));
-      throw new AppError(
-        'RATE_LIMITED',
-        `Bạn thao tác quá nhanh, thử lại sau ${retryAfter} giây.`,
-      );
-    }
-
-    if (rule.countOnly !== 'failures') {
-      this.store.add(key, rule.windowSeconds, now);
-      return next.handle();
-    }
-    return next.handle().pipe(
-      catchError((err: unknown) => {
-        if (err instanceof AppError && err.status >= 400 && err.status < 500)
-          this.store.add(key, rule.windowSeconds, this.now());
-        return throwError(() => err);
+    return from(this.store.peek(key, now)).pipe(
+      mergeMap(({ count, retryAfter }) => {
+        if (count >= rule.limit) {
+          res.setHeader('Retry-After', String(retryAfter));
+          return throwError(
+            () =>
+              new AppError(
+                'RATE_LIMITED',
+                `Bạn thao tác quá nhanh, thử lại sau ${retryAfter} giây.`,
+              ),
+          );
+        }
+        if (rule.countOnly !== 'failures')
+          return from(this.store.add(key, rule.windowSeconds, now)).pipe(
+            mergeMap(() => next.handle()),
+          );
+        return next.handle().pipe(
+          catchError((err: unknown) => {
+            const counted =
+              err instanceof AppError && err.status >= 400 && err.status < 500;
+            return from(
+              counted
+                ? this.store.add(key, rule.windowSeconds, this.now())
+                : Promise.resolve(),
+            ).pipe(mergeMap(() => throwError(() => err)));
+          }),
+        );
       }),
     );
   }

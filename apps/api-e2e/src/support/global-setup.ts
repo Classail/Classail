@@ -1,7 +1,12 @@
 import { waitForPortOpen } from '@nx/node/utils';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { assertSafeDatabase, e2eDatabaseUrl, withDb } from './db';
+import {
+  assertSafeDatabase,
+  clearLiveSessionCache,
+  e2eDatabaseUrl,
+  withDb,
+} from './db';
 import { loadFixtures } from './fixtures';
 import { CHECKS_FILE } from './http';
 
@@ -22,6 +27,7 @@ module.exports = async function () {
   if (url) {
     assertSafeDatabase(url);
     await withDb(loadFixtures);
+    await clearLiveSessionCache();
     console.log('\nĐã nạp fixtures e2e.\n');
   } else {
     console.log(
