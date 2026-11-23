@@ -96,31 +96,6 @@ export class Env {
   SENTRY_ENVIRONMENT?: string;
 
   /**
-   * SMTP gửi email của API (lời mời, kích hoạt, thông báo thêm vào lớp; docs/operations/email.md). Bỏ trống
-   * SMTP_HOST thì in email ra log (ConsoleMailService). Email đặt lại mật khẩu do Supabase Auth gửi bằng SMTP riêng.
-   */
-  @IsOptional()
-  @IsString()
-  SMTP_HOST?: string;
-
-  @IsOptional()
-  @IsInt()
-  SMTP_PORT?: number;
-
-  @IsOptional()
-  @IsString()
-  SMTP_USER?: string;
-
-  @IsOptional()
-  @IsString()
-  SMTP_PASSWORD?: string;
-
-  /** Địa chỉ người gửi, ví dụ "Aquora <no-reply@aquora.vn>". */
-  @IsOptional()
-  @IsString()
-  MAIL_FROM?: string;
-
-  /**
    * Khoá Gemini API cho gợi ý điểm tự luận (F29, RB-80). Chỉ ở máy chủ, không commit. Bỏ trống thì không gọi AI: mọi
    * câu chuyển "Cần chấm tay" (RB-79).
    */
@@ -146,11 +121,6 @@ export class Env {
   @IsOptional()
   @IsNumber()
   ESSAY_AI_BUDGET_MONTH_USD?: number;
-
-  /** Hộp thư hỗ trợ nhận báo cáo quiz vi phạm (RB-67, F38). Bỏ trống thì chỉ lưu báo cáo, không gửi email. */
-  @IsOptional()
-  @IsString()
-  SUPPORT_EMAIL?: string;
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -174,8 +144,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       );
     if (env.AUTH_DEV_BYPASS === 'true' || env.AUTH_DEV_BYPASS === '1')
       problems.push('AUTH_DEV_BYPASS: không được bật ở production');
-    if (env.SMTP_HOST && !env.MAIL_FROM)
-      problems.push('MAIL_FROM: bắt buộc khi có SMTP_HOST');
   }
 
   if (problems.length)

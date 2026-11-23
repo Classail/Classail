@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import type {
@@ -25,10 +25,6 @@ import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { assertTransition, type Transitions } from '../../common/state-machine';
 import type { Env } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';
-import {
-  MAIL_SERVICE,
-  type MailService,
-} from '../../infrastructure/mail/mail.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import type {
   ActivateDto,
@@ -42,7 +38,6 @@ import {
   isInvitationExpired,
   toActivationView,
   toInvitationCreatedEvent,
-  toInvitationMail,
   toInvitationView,
   toInviteResponse,
   toMemberView,
@@ -78,13 +73,14 @@ export const MEMBER_TRANSITIONS: Transitions<MemberStatus> = {
 
 @Injectable()
 export class OrganizationsService {
+  private readonly logger = new Logger(OrganizationsService.name);
+
   constructor(
     @Inject(ORGANIZATIONS_REPOSITORY)
     protected readonly repo: OrganizationsRepository,
     protected readonly policy: OrganizationsPolicy,
     private readonly clock: ClockService,
     private readonly config: ConfigService<Env, true>,
-    @Inject(MAIL_SERVICE) private readonly mail: MailService,
     protected readonly events: EventEmitter2,
     protected readonly supabase: SupabaseAdminService,
   ) {}
@@ -293,10 +289,11 @@ export class OrganizationsService {
         let accountId: string | undefined = item.account?.id;
         const name = item.normalizedEmail.split('@')[0];
         if (!accountId) {
+          // Chưa xác minh: Supabase chỉ mời (gửi email kích hoạt) được tài khoản chưa xác minh (RB-95).
           const res = (await this.supabase.createUser({
             email: item.normalizedEmail,
             name,
-            emailConfirmed: true,
+            emailConfirmed: false,
           })) as unknown;
           accountId =
             typeof res === 'string' ? res : (res as { id?: string })?.id;
@@ -759,12 +756,37 @@ export class OrganizationsService {
   }
 
   /**
-   * Nghe EVENTS.invitationCreated (invite, resendInvitation phát): gửi email mời (TH1, liên kết tới I-01) hoặc email
-   * kích hoạt (TH2, liên kết tới I-02) qua MAIL_SERVICE. Nội dung soạn ở toInvitationMail (mapper).
+   * Nghe EVENTS.invitationCreated (invite, resendInvitation, gửi lại kích hoạt, nhập danh sách lớp phát).
+   * Quy tắc (RB-95): API không tự gửi email.
+   * - TH1 (không có activationToken): không gửi gì ở đây; notifications tạo thông báo trong ứng dụng.
+   * - TH2: nhờ Supabase gửi email kích hoạt (mẫu "Invite user", tài khoản đã xác minh thì "Magic link") dẫn tới
+   *   `<web>/activate/<token>` (I-02).
+   * - Chưa cấu hình Supabase (máy dev): ghi liên kết vào log để thử, trừ production. Gửi lỗi thì ghi log không kèm
+   *   token, không ném lỗi (lời mời đã lưu, gửi lại được).
    */
   @OnEvent(EVENTS.invitationCreated)
   async onInvitationCreated(event: InvitationCreatedEvent): Promise<void> {
-    await this.mail.send(toInvitationMail(event, this.webOrigin()));
+    if (!event.activationToken) return;
+    const link = `${this.webOrigin().replace(/\/$/, '')}/activate/${event.activationToken}`;
+    if (!this.supabase.isConfigured) {
+      if (this.config.get('NODE_ENV', { infer: true }) !== 'production')
+        this.logger.log(
+          `Chưa nối Supabase, liên kết kích hoạt ${event.email}: ${link}`,
+        );
+      return;
+    }
+    try {
+      await this.supabase.sendActivationEmail({
+        email: event.email,
+        redirectTo: link,
+        orgName: event.orgName,
+        invitedByName: event.invitedByName,
+      });
+    } catch (e) {
+      this.logger.error(
+        `Không gửi được email kích hoạt tới ${event.email}: ${(e as Error).message}`,
+      );
+    }
   }
 
   /** Gốc liên kết trong email: giá trị đầu của WEB_ORIGIN (nhiều giá trị cách nhau bằng dấu phẩy). */

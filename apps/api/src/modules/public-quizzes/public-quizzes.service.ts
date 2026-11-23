@@ -13,10 +13,6 @@ import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import type { Env } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import {
-  MAIL_SERVICE,
-  type MailService,
-} from '../../infrastructure/mail/mail.service';
-import {
   toPublicQuizDetail,
   toPublicQuizSummary,
 } from './public-quizzes.mapper';
@@ -50,7 +46,6 @@ export class PublicQuizzesService {
     // tsc (noUnusedLocals) báo lỗi thuộc tính private chưa đọc.
     protected readonly clock: ClockService,
     protected readonly config: ConfigService<Env, true>,
-    @Inject(MAIL_SERVICE) protected readonly mail: MailService,
   ) {}
 
   /**
@@ -139,8 +134,7 @@ export class PublicQuizzesService {
    * - Chủ quiz báo cáo quiz của mình thì QUIZ_REPORT_OWN (403).
    * - repo.createReport({ quizId, reporterId: user.id, reason, note: dto.note ?? '', createdAt: clock.now() });
    *   trả null thì QUIZ_ALREADY_REPORTED (409).
-   * - SUPPORT_EMAIL có giá trị thì gửi email qua MAIL_SERVICE: tên quiz, id quiz, lý do (QUIZ_REPORT_REASON_LABELS),
-   *   ghi chú, thời điểm; không kèm email người báo cáo. Gửi lỗi thì log, vẫn trả 201 (báo cáo đã lưu).
+   * - Không gửi email (RB-95): báo cáo vào hàng chờ của quản trị nền tảng (RB-67, RB-98; màn và API ở F52).
    * - Trả { reportedAt }. Giới hạn tần suất RATE_LIMITS.reportQuiz (RB-70) do F37 gắn ở controller.
    */
   async report(

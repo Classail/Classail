@@ -7,7 +7,6 @@ import { EVENTS } from '../../common/events';
 import { assertTransition, canTransition } from '../../common/state-machine';
 import { NodeEnv, validateEnv } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';
-import { MAIL_SERVICE } from '../../infrastructure/mail/mail.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import { isInvitationExpired } from './organizations.mapper';
 import { OrganizationsPolicy } from './organizations.policy';
@@ -65,10 +64,11 @@ async function setup() {
     findMembersByEmailAcrossOrgs: jest.fn(),
     updateActivationToken: jest.fn(),
   };
-  const mail = { send: jest.fn() };
   const supabase = {
+    isConfigured: true,
     createUser: jest.fn().mockResolvedValue({ id: 'mock-auth-id' }),
     setPassword: jest.fn().mockResolvedValue(undefined),
+    sendActivationEmail: jest.fn().mockResolvedValue('invite'),
   };
   const events = { emit: jest.fn() };
   const clock = { now: jest.fn().mockReturnValue(NOW) };
@@ -82,7 +82,6 @@ async function setup() {
         provide: ConfigService,
         useValue: { get: () => 'http://localhost:3000' },
       },
-      { provide: MAIL_SERVICE, useValue: mail },
       { provide: SupabaseAdminService, useValue: supabase },
       { provide: EventEmitter2, useValue: events },
     ],
@@ -91,7 +90,6 @@ async function setup() {
     service: moduleRef.get(OrganizationsService),
     policy: moduleRef.get(OrganizationsPolicy),
     repo,
-    mail,
     supabase,
     events,
     clock,
@@ -757,7 +755,7 @@ describe('OrganizationsService', () => {
       expect(supabase.createUser).toHaveBeenCalledWith({
         email: 'new@hcmus.edu.vn',
         name: 'new',
-        emailConfirmed: true,
+        emailConfirmed: false,
       });
       expect(repo.upsertInvitation).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1197,89 +1195,69 @@ describe('OrganizationsService', () => {
     });
   });
 
-  describe('onInvitationCreated', () => {
-    it('gửi email mời (TH1) hoặc kích hoạt (TH2) với liên kết từ WEB_ORIGIN', async () => {
-      const { service, mail } = await setup();
+  describe('onInvitationCreated (RB-95)', () => {
+    const base = {
+      memberId: 'm1',
+      orgId: ORG_ID,
+      orgName: 'ĐH KHTN',
+      invitedByName: 'Lương Hải Yến',
+    };
+
+    it('TH1 (đã có tài khoản): không gửi email, thông báo trong ứng dụng do notifications tạo', async () => {
+      const { service, supabase } = await setup();
       await service.onInvitationCreated({
-        memberId: 'm1',
-        orgId: ORG_ID,
-        orgName: 'ĐH KHTN',
+        ...base,
         email: 'minh.tran@hcmus.edu.vn',
         role: 'TEACHER',
         accountId: MINH.id,
-        invitedByName: 'Lương Hải Yến',
         activationToken: null,
       });
-      expect(mail.send).toHaveBeenCalledWith(
-        expect.objectContaining({
-          to: 'minh.tran@hcmus.edu.vn',
-          subject: 'ĐH KHTN mời bạn vào Aquora',
-        }),
-      );
+      expect(supabase.sendActivationEmail).not.toHaveBeenCalled();
+    });
 
+    it('TH2: nhờ Supabase gửi email kích hoạt dẫn tới /activate/<token> của web', async () => {
+      const { service, supabase } = await setup();
       await service.onInvitationCreated({
+        ...base,
         memberId: 'm2',
-        orgId: ORG_ID,
-        orgName: 'ĐH KHTN',
         email: 'new@hcmus.edu.vn',
         role: 'LEARNER',
         accountId: null,
-        invitedByName: 'Lương Hải Yến',
         activationToken: 'token-123',
       });
-      expect(mail.send).toHaveBeenCalledWith(
-        expect.objectContaining({
-          to: 'new@hcmus.edu.vn',
-          subject: 'Kích hoạt tài khoản Aquora của bạn',
-        }),
-      );
+      expect(supabase.sendActivationEmail).toHaveBeenCalledWith({
+        email: 'new@hcmus.edu.vn',
+        redirectTo: 'http://localhost:3000/activate/token-123',
+        orgName: 'ĐH KHTN',
+        invitedByName: 'Lương Hải Yến',
+      });
     });
 
-    it('mẫu email E-01 và E-02 chứa đúng nội dung, hạn 7 ngày và vai trò người nhận (E-01, E-02)', async () => {
-      const { service, mail } = await setup();
-      await service.onInvitationCreated({
-        memberId: 'm1',
-        orgId: ORG_ID,
-        orgName: 'ĐH KHTN',
-        email: 'teacher@hcmus.edu.vn',
-        role: 'TEACHER',
-        accountId: MINH.id,
-        invitedByName: 'Lương Hải Yến',
-        activationToken: null,
-      });
+    it('Supabase lỗi thì chỉ ghi log, không ném lỗi', async () => {
+      const { service, supabase } = await setup();
+      supabase.sendActivationEmail.mockRejectedValue(new Error('rate limit'));
+      await expect(
+        service.onInvitationCreated({
+          ...base,
+          email: 'new@hcmus.edu.vn',
+          role: 'LEARNER',
+          accountId: null,
+          activationToken: 'token-123',
+        }),
+      ).resolves.toBeUndefined();
+    });
 
-      expect(mail.send).toHaveBeenCalledWith({
-        to: 'teacher@hcmus.edu.vn',
-        subject: 'ĐH KHTN mời bạn vào Aquora',
-        text: expect.stringContaining('vai trò Giảng viên'),
-      });
-      expect(mail.send).toHaveBeenCalledWith({
-        to: 'teacher@hcmus.edu.vn',
-        subject: 'ĐH KHTN mời bạn vào Aquora',
-        text: expect.stringContaining('Lời mời hết hạn sau 7 ngày.'),
-      });
-
+    it('chưa nối Supabase thì không gọi gửi email', async () => {
+      const { service, supabase } = await setup();
+      supabase.isConfigured = false;
       await service.onInvitationCreated({
-        memberId: 'm2',
-        orgId: ORG_ID,
-        orgName: 'ĐH KHTN',
-        email: 'learner@hcmus.edu.vn',
+        ...base,
+        email: 'new@hcmus.edu.vn',
         role: 'LEARNER',
         accountId: null,
-        invitedByName: 'Lương Hải Yến',
-        activationToken: 'token-abc',
+        activationToken: 'token-123',
       });
-
-      expect(mail.send).toHaveBeenCalledWith({
-        to: 'learner@hcmus.edu.vn',
-        subject: 'Kích hoạt tài khoản Aquora của bạn',
-        text: expect.stringContaining('Liên kết kích hoạt có hiệu lực 7 ngày.'),
-      });
-      expect(mail.send).toHaveBeenCalledWith({
-        to: 'learner@hcmus.edu.vn',
-        subject: 'Kích hoạt tài khoản Aquora của bạn',
-        text: expect.stringContaining('/activate/token-abc'),
-      });
+      expect(supabase.sendActivationEmail).not.toHaveBeenCalled();
     });
   });
 

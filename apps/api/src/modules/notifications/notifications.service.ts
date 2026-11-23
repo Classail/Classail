@@ -6,6 +6,7 @@ import { AppError } from '../../common/errors/app-error';
 import {
   EVENTS,
   type AssignmentClosedEvent,
+  type ClassMemberAddedEvent,
   type EssayAiBudgetReachedEvent,
   type InvitationCreatedEvent,
 } from '../../common/events';
@@ -151,6 +152,24 @@ export class NotificationsService {
       }),
     );
     await this.repo.createMany(notifications);
+  }
+
+  /**
+   * Nghe EVENTS.classMemberAdded (classes phát khi nhập danh sách lớp có sinh viên đã có tài khoản) — báo người đó
+   * được thêm vào lớp; không có email (RB-56, RB-95). Mỗi người một thông báo SYSTEM, memberId null.
+   */
+  @OnEvent(EVENTS.classMemberAdded)
+  async onClassMemberAdded(event: ClassMemberAddedEvent): Promise<void> {
+    if (event.recipientIds.length === 0) return;
+    await this.repo.createMany(
+      event.recipientIds.map((accountId) => ({
+        accountId,
+        kind: 'SYSTEM' as const,
+        title: `Bạn được thêm vào lớp ${event.className}`,
+        text: `Giảng viên ${event.teacherName} đã thêm bạn vào lớp ${event.className} thuộc ${event.orgName}.`,
+        memberId: null,
+      })),
+    );
   }
 
   /**

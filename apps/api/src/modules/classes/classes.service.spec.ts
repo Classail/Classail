@@ -6,7 +6,6 @@ import type { ClassCodeLookup } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { IS_PUBLIC } from '../../common/auth/public.decorator';
 import { ClockService } from '../../infrastructure/clock/clock.service';
-import { MAIL_SERVICE } from '../../infrastructure/mail/mail.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type { ClassMember } from '../../generated/prisma/client';
@@ -137,7 +136,6 @@ async function setup() {
   const clock = { now: jest.fn(() => NOW) };
   const events = { emit: jest.fn() };
   const supabase = { adminAuth: { generateLink: jest.fn() } };
-  const mail = { send: jest.fn().mockResolvedValue(undefined) };
   const moduleRef = await Test.createTestingModule({
     providers: [
       ClassesService,
@@ -146,7 +144,6 @@ async function setup() {
       { provide: ClockService, useValue: clock },
       { provide: EventEmitter2, useValue: events },
       { provide: SupabaseAdminService, useValue: supabase },
-      { provide: MAIL_SERVICE, useValue: mail },
     ],
   }).compile();
   return {
@@ -155,7 +152,6 @@ async function setup() {
     clock,
     events,
     supabase,
-    mail,
   };
 }
 
@@ -871,6 +867,13 @@ describe('ClassesService', () => {
 
       expect(res.totalAdded).toBe(1);
       expect(res.newAccountsCreated).toBe(1);
+      expect(
+        (supabase as unknown as { createUser: jest.Mock }).createUser,
+      ).toHaveBeenCalledWith({
+        email: 'newbie@hcmus.edu.vn',
+        name: 'Nguyễn Tân Binh',
+        emailConfirmed: false,
+      });
       expect(repo.importStudentsToClassBatch).toHaveBeenCalledWith([
         expect.objectContaining({
           classId: classroom().id,
@@ -942,12 +945,16 @@ describe('ClassesService', () => {
 
       expect(res.totalAdded).toBe(1);
       expect(res.newAccountsCreated).toBe(0);
-      expect(events.emit).toHaveBeenCalledWith(
-        'notification.created',
-        expect.objectContaining({
-          recipientId: 'existing-id',
-          type: 'SYSTEM',
-        }),
+      expect(events.emit).toHaveBeenCalledWith('class.member-added', {
+        recipientIds: ['existing-id'],
+        classId: classroom().id,
+        className: classroom().name,
+        orgName: expect.any(String),
+        teacherName: HA.name,
+      });
+      expect(events.emit).not.toHaveBeenCalledWith(
+        'invitation.created',
+        expect.anything(),
       );
     });
 

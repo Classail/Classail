@@ -22,14 +22,13 @@ import {
   newToken,
 } from '../../common/auth/participant-token.decorator';
 import { AppError } from '../../common/errors/app-error';
-import { EVENTS, type InvitationCreatedEvent } from '../../common/events';
+import {
+  EVENTS,
+  type ClassMemberAddedEvent,
+  type InvitationCreatedEvent,
+} from '../../common/events';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
-import {
-  MAIL_SERVICE,
-  type MailService,
-  type MailMessage,
-} from '../../infrastructure/mail/mail.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import { INVITATION_TTL_MS } from '../organizations/organizations.service';
 import type {
@@ -86,7 +85,6 @@ export class ClassesService {
     private readonly clock: ClockService,
     @Optional() private readonly events?: EventEmitter2,
     @Optional() private readonly supabase?: SupabaseAdminService,
-    @Optional() @Inject(MAIL_SERVICE) private readonly mail?: MailService,
   ) {}
 
   /**
@@ -601,10 +599,11 @@ export class ClassesService {
         // Sinh viên chưa có tài khoản: tạo qua Supabase (TH2)
         if (this.supabase?.isConfigured) {
           try {
+            // Chưa xác minh để Supabase gửi được email mời kích hoạt (RB-95).
             accountId = await this.supabase.createUser({
               email: item.email,
               name: item.name,
-              emailConfirmed: true,
+              emailConfirmed: false,
             });
           } catch {
             // Supabase fail: bỏ qua dòng này, không tạo orphan record
@@ -645,8 +644,9 @@ export class ClassesService {
 
     totalAdded = results.length;
 
-    // Phase 3: phát event và gửi email SAU KHI transaction thành công
-    const pendingEmails: MailMessage[] = [];
+    // Phase 3: phát event SAU KHI transaction thành công. Tài khoản mới: email kích hoạt qua Supabase
+    // (organizations nghe invitationCreated); tài khoản đã có: chỉ thông báo trong ứng dụng (RB-95).
+    const addedAccountIds: string[] = [];
 
     for (let i = 0; i < actions.length; i++) {
       const { item, accountId, token } = actions[i];
@@ -665,30 +665,19 @@ export class ClassesService {
         };
         this.events.emit(EVENTS.invitationCreated, event);
       } else {
-        if (this.events) {
-          this.events.emit('notification.created', {
-            recipientId: accountId,
-            type: 'SYSTEM',
-            title: `Bạn được thêm vào lớp ${classroom.name}`,
-            content: `Giảng viên ${user.name} đã thêm bạn vào lớp ${classroom.name} thuộc ${classroom.org.name}.`,
-          });
-        }
-        if (this.mail) {
-          pendingEmails.push({
-            to: item.email,
-            subject: `Bạn được thêm vào lớp ${classroom.name}`,
-            text: `Giảng viên ${user.name} đã thêm bạn vào lớp ${classroom.name} thuộc ${classroom.org.name}.\nHãy đăng nhập Aquora để vào lớp học.`,
-          });
-        }
+        addedAccountIds.push(accountId);
       }
     }
 
-    // Gửi email ngoài transaction, fire-and-forget để không block response
-    if (pendingEmails.length > 0 && this.mail) {
-      const mailService = this.mail;
-      Promise.all(pendingEmails.map((m) => mailService.send(m))).catch(
-        () => undefined,
-      );
+    if (addedAccountIds.length > 0 && this.events) {
+      const event: ClassMemberAddedEvent = {
+        recipientIds: addedAccountIds,
+        classId,
+        className: classroom.name,
+        orgName: classroom.org.name,
+        teacherName: user.name,
+      };
+      this.events.emit(EVENTS.classMemberAdded, event);
     }
 
     return {
