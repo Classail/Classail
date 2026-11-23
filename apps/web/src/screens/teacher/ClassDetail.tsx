@@ -432,7 +432,7 @@ export default function ClassDetail() {
                                 fontSize: 12,
                                 fontWeight: 500,
                                 color: 'var(--warning, #b45309)',
-                                backgroundColor: '#fef3c7',
+                                backgroundColor: 'var(--warning-bg)',
                               }}
                             >
                               Chưa kích hoạt
@@ -448,7 +448,7 @@ export default function ClassDetail() {
                                 fontSize: 12,
                                 fontWeight: 500,
                                 color: 'var(--success, #059669)',
-                                backgroundColor: '#ecfdf5',
+                                backgroundColor: 'var(--success-bg)',
                               }}
                             >
                               Đã kích hoạt

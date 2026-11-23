@@ -30,6 +30,15 @@ Content-Type: application/json
   "name": "Nguyễn Thu Hà"
 }
 
+### Lưu giao diện Sáng, Tối, Theo máy: LIGHT, DARK, SYSTEM (RB-97)
+PATCH {{baseUrl}}/me/preferences
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "theme": "DARK"
+}
+
 ### Chọn tổ chức đang làm việc; gửi null để bỏ chọn (RB-31)
 PUT {{baseUrl}}/me/active-organization
 Authorization: Bearer {{token}}

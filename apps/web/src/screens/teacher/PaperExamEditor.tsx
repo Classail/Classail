@@ -639,7 +639,7 @@ export default function PaperExamEditor() {
                                     <Badge bg="#FEE2E2">
                                       <span
                                         style={{
-                                          color: '#DC2626',
+                                          color: 'var(--danger)',
                                           display: 'flex',
                                           alignItems: 'center',
                                           gap: 2,
@@ -714,7 +714,7 @@ export default function PaperExamEditor() {
                           padding: 16,
                           borderRadius: 8,
                           border: '1px solid var(--border)',
-                          background: 'var(--surface-bg, #f9fafb)',
+                          background: 'var(--muted)',
                         }}
                       >
                         <div
@@ -746,10 +746,10 @@ export default function PaperExamEditor() {
                             <Badge
                               bg={
                                 qStat.accuracy >= 0.7
-                                  ? '#EDFDF5'
+                                  ? 'var(--success-bg)'
                                   : qStat.accuracy >= 0.4
-                                    ? '#FEF3C7'
-                                    : '#FEE2E2'
+                                    ? 'var(--warning-bg)'
+                                    : 'var(--danger-bg)'
                               }
                             >
                               Tỷ lệ đúng: {Math.round(qStat.accuracy * 100)}%
@@ -782,10 +782,10 @@ export default function PaperExamEditor() {
                                   padding: '4px 10px',
                                   borderRadius: 4,
                                   background: isWrongMost
-                                    ? '#FEE2E2'
-                                    : '#FFFFFF',
+                                    ? 'var(--danger-bg)'
+                                    : 'var(--surface)',
                                   border: isWrongMost
-                                    ? '1px solid #FCA5A5'
+                                    ? '1px solid var(--danger)'
                                     : '1px solid var(--border)',
                                   fontSize: 13,
                                 }}
@@ -794,7 +794,7 @@ export default function PaperExamEditor() {
                                 {isWrongMost && (
                                   <span
                                     style={{
-                                      color: '#DC2626',
+                                      color: 'var(--danger)',
                                       marginLeft: 4,
                                       fontWeight: 500,
                                     }}
@@ -973,7 +973,7 @@ export default function PaperExamEditor() {
                                 key={printIdx}
                                 style={{
                                   padding: '8px 12px',
-                                  background: 'var(--surface-bg, #f9fafb)',
+                                  background: 'var(--muted)',
                                   borderRadius: 6,
                                   fontSize: 13,
                                 }}
@@ -1069,9 +1069,9 @@ export default function PaperExamEditor() {
                                     borderRadius: 4,
                                     background: isCorrect
                                       ? 'var(--success-bg, #EDFDF5)'
-                                      : 'var(--surface-bg, #f9fafb)',
+                                      : 'var(--muted)',
                                     border: isCorrect
-                                      ? '1px solid var(--success-border, #A7F3D0)'
+                                      ? '1px solid var(--success)'
                                       : '1px solid transparent',
                                     fontSize: 13,
                                   }}
@@ -1176,10 +1176,10 @@ export default function PaperExamEditor() {
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             background: isSelected
-                              ? 'var(--primary-subtle, #EFF6FF)'
-                              : 'var(--surface-bg, #F9FAFB)',
+                              ? 'var(--info-bg)'
+                              : 'var(--muted)',
                             border: isSelected
-                              ? '2px solid var(--primary, #2563EB)'
+                              ? '2px solid var(--primary)'
                               : '1px solid var(--border)',
                           }}
                         >
@@ -1188,7 +1188,7 @@ export default function PaperExamEditor() {
                             {opt}
                           </span>
                           {isSelected && (
-                            <Check size={18} color="var(--primary, #2563EB)" />
+                            <Check size={18} color="var(--primary)" />
                           )}
                         </div>
                       );
@@ -1239,10 +1239,10 @@ export default function PaperExamEditor() {
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             background: isSelected
-                              ? 'var(--primary-subtle, #EFF6FF)'
-                              : 'var(--surface-bg, #F9FAFB)',
+                              ? 'var(--info-bg)'
+                              : 'var(--muted)',
                             border: isSelected
-                              ? '2px solid var(--primary, #2563EB)'
+                              ? '2px solid var(--primary)'
                               : '1px solid var(--border)',
                           }}
                         >
@@ -1251,7 +1251,7 @@ export default function PaperExamEditor() {
                             {opt}
                           </span>
                           {isSelected && (
-                            <Check size={18} color="var(--primary, #2563EB)" />
+                            <Check size={18} color="var(--primary)" />
                           )}
                         </div>
                       );

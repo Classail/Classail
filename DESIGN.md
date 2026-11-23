@@ -50,6 +50,22 @@ Quy tắc:
 - Lựa chọn A–D phân biệt được khi in đen trắng: chữ cái là bắt buộc, màu là phụ.
 - Mỗi màn hình chỉ có **một** vùng dùng `live`. Ở sảnh chờ đó là PIN; khi có câu hỏi đó là timer. Nhãn Đang chạy cạnh timer dùng `info` thay cho `live`.
 
+### Đất sét tối (F55, RB-97)
+
+Người dùng chọn Sáng, Tối hoặc Theo máy ở trang Tài khoản (khách chọn ở đầu trang công khai). Chế độ Tối đặt `data-theme="dark"` ở `<html>` và ghi đè cùng bộ token của Đất sét ở `tokens.css`; Sân khấu (`theme-stage`) khai báo sau nên màn live và màn chiếu không đổi theo lựa chọn này.
+
+| Token                              | Đất sét tối                       |
+| ---------------------------------- | --------------------------------- |
+| `bg` / `surface` / `muted`         | `#14131F` / `#1E1C2E` / `#262439` |
+| `border` / `ink` / `text-muted`    | `#34314C` / `#EDECF6` / `#B0ADC9` |
+| `primary` / `primary-face`         | `#AB9EFF` / `#8B7CFF`             |
+| `c-danger` / `on-danger`           | `#FF6B93` / `#2A0010`             |
+| `success`, `warning`, `danger`     | `#84E3A5`, `#FFC46B`, `#FF8FAB`   |
+| `info`, `neutral`, `live`          | `#80DAF2`, `#B6B3CF`, `#FF9466`   |
+| Nền trạng thái (`*-bg`), `role-bg` | màu chữ của chính nó ở 14–18%     |
+
+Quy tắc: mặt nút theo vai trò, ô A–D và nghĩa của nhãn trạng thái giữ nguyên ở cả hai chế độ; chữ trên `surface` đạt tương phản ≥ 4.5:1 (NFR-05); vẫn dùng bóng mềm (đậm hơn), không chuyển sang viền trong như Sân khấu. Màn hình dùng tên token, không viết hex cho nền hay chữ, để tự đổi theo chế độ.
+
 ### Màu theo vai trò (role theme)
 
 Mỗi vai trò có một nhãn và một màu chủ đạo. Màu đó là mặt nút chính, nhãn vai trò, icon mục đang chọn và nền nhấn trong giao diện của vai trò, nên nhìn màu là biết đang ở vai trò nào. Cài bằng class `role-teacher | role-learner | role-guest | role-admin` ở phần tử gốc, ghi đè `--c-primary`, `--on-primary`, `--role-bg`, `--role-ink`.
@@ -206,11 +222,11 @@ Thuật ngữ cố định: Quiz · Phiên trực tiếp (một lần tổ chứ
 
 Nên: khi chiếu mã QR hay mã PIN cho cả phòng xem, làm mờ (blur) mọi dữ liệu cá nhân phía sau như tên và email người học; màn chiếu có công tắc ẩn nhân vật (RB-42); một điểm nhấn mỗi màn (nút chính theo màu vai trò, hoặc vùng `live` trên Sân khấu); số lớn có nhãn nhỏ bên dưới; bảng có header dính; mọi thứ bấm được cùng một công thức bóng; focus ring 4px thấy rõ trên cả nền sáng và nền tối; dòng phụ dưới tên quiz ghi mã môn (CSC…).
 
-Không nên: gradient ở bất kỳ đâu (nền, nút, chữ, thanh tiến độ, logo); viền mực dày, bóng cứng, nền chấm bi của v1.0; eyebrow viết hoa tracked-out; icon emoji; Unbounded cho đoạn văn; nhân vật ở màn đang trả lời câu hỏi; meme, confetti; "→" sau chữ nút; dấu "·" nối chuỗi meta trong nội dung người dùng đọc; màu làm cách duy nhất phân biệt A–D hay đúng/sai; chữ trắng trên mặt nút vàng, xanh lá, xanh ngọc; nền tối cho khu làm việc hằng ngày của giáo viên.
+Không nên: gradient ở bất kỳ đâu (nền, nút, chữ, thanh tiến độ, logo); viền mực dày, bóng cứng, nền chấm bi của v1.0; eyebrow viết hoa tracked-out; icon emoji; Unbounded cho đoạn văn; nhân vật ở màn đang trả lời câu hỏi; meme, confetti; "→" sau chữ nút; dấu "·" nối chuỗi meta trong nội dung người dùng đọc; màu làm cách duy nhất phân biệt A–D hay đúng/sai; chữ trắng trên mặt nút vàng, xanh lá, xanh ngọc; hex cho nền hay chữ trong màn hình (chế độ Tối không đổi theo được).
 
 ## 10. Hướng dẫn cho agent
 
-`apps/web` chạy v2.0 từ F35 (SCRUM-173): token ở `apps/web/src/styles/tokens.css` (Đất sét ở `:root`, Sân khấu ở `theme-stage`, vai trò ở `role-*`), thành phần ở `clay.css`, font Lexend và Unbounded. Cuối `tokens.css` còn bí danh cho tên biến v1.0 (`--foreground`, `--muted-foreground`, `--accent`, `--host-*`…) để màn cũ nhận màu mới; màn mới dùng tên token ở §2. `HostShell` và `GuestShell` (khách, người học khi chơi live) đặt `theme-stage`; màn khác không tự đổi nền.
+`apps/web` chạy v2.0 từ F35 (SCRUM-173): token ở `apps/web/src/styles/tokens.css` (Đất sét ở `:root`, Sân khấu ở `theme-stage`, vai trò ở `role-*`), thành phần ở `clay.css`, font Lexend và Unbounded. Cuối `tokens.css` còn bí danh cho tên biến v1.0 (`--foreground`, `--muted-foreground`, `--accent`, `--host-*`…) để màn cũ nhận màu mới; màn mới dùng tên token ở §2. `HostShell` và `GuestShell` (khách, người học khi chơi live) đặt `theme-stage`; màn khác không tự đổi nền. Chế độ Tối của khu làm việc do `lib/theme.ts` đặt `data-theme` ở `<html>` (§2, Đất sét tối).
 
 Khi sinh UI cho Aquora (màn hình phát sinh, sửa màn hình có sẵn):
 

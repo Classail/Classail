@@ -66,7 +66,7 @@ const KIND: Record<
   SKIP: {
     icon: Info,
     color: 'var(--muted-foreground)',
-    bg: '#F3EFFA',
+    bg: 'var(--neutral-bg)',
     note: 'Đã là thành viên hoặc đang có lời mời, sẽ bỏ qua',
     tag: 'Bỏ qua',
   },

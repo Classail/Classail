@@ -26,42 +26,42 @@ const OUTCOME_LABELS: Record<
   VALID: {
     label: 'Hợp lệ (tài khoản mới)',
     color: 'var(--success, #059669)',
-    bg: '#ecfdf5',
+    bg: 'var(--success-bg)',
   },
   EXISTING_ACCOUNT: {
     label: 'Đã có tài khoản',
     color: 'var(--info, #2563eb)',
-    bg: '#eff6ff',
+    bg: 'var(--info-bg)',
   },
   ALREADY_IN_CLASS: {
     label: 'Đã ở trong lớp',
     color: 'var(--muted-foreground, #6b7280)',
-    bg: '#f3f4f6',
+    bg: 'var(--neutral-bg)',
   },
   DUPLICATE_IN_FILE: {
     label: 'MSSV trùng trong file',
     color: 'var(--danger, #dc2626)',
-    bg: '#fef2f2',
+    bg: 'var(--danger-bg)',
   },
   DUPLICATE_STUDENT_ID_DIFF_EMAIL: {
     label: 'MSSV trùng với email khác',
     color: 'var(--danger, #dc2626)',
-    bg: '#fef2f2',
+    bg: 'var(--danger-bg)',
   },
   INVALID_EMAIL: {
     label: 'Email không hợp lệ',
     color: 'var(--danger, #dc2626)',
-    bg: '#fef2f2',
+    bg: 'var(--danger-bg)',
   },
   MISSING_STUDENT_ID: {
     label: 'Thiếu MSSV',
     color: 'var(--danger, #dc2626)',
-    bg: '#fef2f2',
+    bg: 'var(--danger-bg)',
   },
   MISSING_NAME: {
     label: 'Thiếu họ tên',
     color: 'var(--danger, #dc2626)',
-    bg: '#fef2f2',
+    bg: 'var(--danger-bg)',
   },
 };
 

@@ -91,6 +91,71 @@
   --role-ink: #5a2eab;
 }
 
+/*
+ * Đất sét tối (RB-97, DESIGN.md §2): người dùng chọn Tối, hoặc Theo máy khi hệ điều hành đang tối. `data-theme`
+ * đặt ở <html> bởi script đầu trang (app/layout.tsx) và lib/theme.ts. Khác Sân khấu: nền tím than dịu, vẫn có bóng
+ * mềm; màu vai trò, A–D và nghĩa của trạng thái giữ nguyên. Chữ trên `surface` đạt tương phản ≥ 4.5:1.
+ * Khai báo trước `.theme-stage` để màn live luôn là Sân khấu dù khu làm việc đang tối.
+ */
+:root[data-theme='dark'] {
+  --bg: #14131f;
+  --surface: #1e1c2e;
+  --muted: #262439;
+  --border: #34314c;
+  --ink: #edecf6;
+  --text-muted: #b0adc9;
+  --primary: #ab9eff;
+  --primary-face: #8b7cff;
+  --ring: rgba(139, 124, 255, 0.45);
+  --input-bg: #18172a;
+  --scrim: rgba(0, 0, 0, 0.6);
+
+  --role-bg: rgba(255, 184, 46, 0.16);
+  --role-ink: #ffc85c;
+
+  --c-danger: #ff6b93;
+  --on-danger: #2a0010;
+  --c-disabled: #2b293f;
+  --on-disabled: #9a97b5;
+
+  --success: #84e3a5;
+  --success-bg: rgba(132, 227, 165, 0.14);
+  --warning: #ffc46b;
+  --warning-bg: rgba(255, 196, 107, 0.14);
+  --danger: #ff8fab;
+  --danger-bg: rgba(255, 92, 138, 0.16);
+  --info: #80daf2;
+  --info-bg: rgba(60, 203, 239, 0.14);
+  --neutral: #b6b3cf;
+  --neutral-bg: rgba(255, 255, 255, 0.08);
+  --live: #ff9466;
+  --live-bg: rgba(255, 148, 102, 0.16);
+
+  --shadow-sm:
+    0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 18px -10px rgba(0, 0, 0, 0.7);
+  --shadow-card:
+    0 1px 2px rgba(0, 0, 0, 0.4), 0 22px 40px -22px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-inset-input:
+    inset 0 2px 4px rgba(0, 0, 0, 0.25), inset 0 0 0 1px var(--border);
+  --face-light: inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  --face-dark: inset 0 -4px 0 rgba(0, 0, 0, 0.2);
+
+  color-scheme: dark;
+}
+[data-theme='dark'] .role-learner {
+  --role-bg: rgba(108, 203, 69, 0.16);
+  --role-ink: #92dd70;
+}
+[data-theme='dark'] .role-guest {
+  --role-bg: rgba(60, 203, 239, 0.16);
+  --role-ink: #80daf2;
+}
+[data-theme='dark'] .role-admin {
+  --role-bg: rgba(170, 128, 250, 0.18);
+  --role-ink: #c6a9ff;
+}
+
 /* Sân khấu: nền tối, tương phản cao. Cùng tên token nên component không cần biến thể riêng. */
 .theme-stage {
   --bg: #0c0c14;

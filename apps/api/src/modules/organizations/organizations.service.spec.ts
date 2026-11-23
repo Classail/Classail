@@ -218,6 +218,7 @@ describe('OrganizationsService', () => {
     termsVersion: null,
     termsAcceptedAt: null,
     deletedAt: null,
+    theme: 'SYSTEM' as const,
     createdAt: NOW,
     updatedAt: NOW,
     memberships: [],

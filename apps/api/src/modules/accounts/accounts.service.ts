@@ -15,6 +15,7 @@ import type {
   DeleteAccountDto,
   SetActiveOrganizationDto,
   UpdateMeDto,
+  UpdatePreferencesDto,
 } from './accounts.dto';
 import { toInvitationView, toMeResponse } from './accounts.mapper';
 import { AccountsPolicy } from './accounts.policy';
@@ -68,6 +69,23 @@ export class AccountsService {
    */
   async updateMe(user: AuthUser, dto: UpdateMeDto): Promise<MeResponse> {
     const profile = await this.repo.updateName(user.id, dto.name);
+    return this.buildMeResponse(profile, user);
+  }
+
+  /**
+   * PATCH /me/preferences — lựa chọn cá nhân của tài khoản (RB-97, DR-27).
+   * Quy tắc:
+   * - Chỉ đổi trường có gửi; body rỗng thì không ghi, trả MeResponse như getMe().
+   * - Mọi loại tài khoản đổi được lựa chọn của mình; giá trị sai thì 400 VALIDATION_FAILED do DTO trả.
+   */
+  async updatePreferences(
+    user: AuthUser,
+    dto: UpdatePreferencesDto,
+  ): Promise<MeResponse> {
+    if (dto.theme === undefined) return this.getMe(user);
+    const profile = await this.repo.updatePreferences(user.id, {
+      theme: dto.theme,
+    });
     return this.buildMeResponse(profile, user);
   }
 

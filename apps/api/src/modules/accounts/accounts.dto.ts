@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, type TransformFnParams } from 'class-transformer';
 import {
+  IsIn,
+  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
@@ -9,6 +11,9 @@ import {
 } from 'class-validator';
 import {
   ACCOUNT_LIMITS,
+  THEME_PREFERENCES,
+  type ThemePreference,
+  type UpdatePreferencesRequest,
   type AcceptTermsRequest,
   type DeleteAccountRequest,
   type SetActiveOrganizationRequest,
@@ -33,6 +38,19 @@ export class UpdateMeDto implements UpdateMeRequest {
     message: `Tên hiển thị tối đa ${ACCOUNT_LIMITS.nameMaxLength} ký tự.`,
   })
   name!: string;
+}
+
+export class UpdatePreferencesDto implements UpdatePreferencesRequest {
+  @ApiProperty({
+    enum: THEME_PREFERENCES,
+    required: false,
+    description: 'Giao diện Sáng, Tối, Theo máy (RB-97)',
+  })
+  @IsOptional()
+  @IsIn(THEME_PREFERENCES, {
+    message: 'Giao diện phải là LIGHT, DARK hoặc SYSTEM.',
+  })
+  theme?: ThemePreference;
 }
 
 export class SetActiveOrganizationDto implements SetActiveOrganizationRequest {

@@ -497,7 +497,7 @@
       var(--face-light),
       var(--face-dark),
       0 0 0 3px var(--bg),
-      0 0 0 6px #ffffff;
+      0 0 0 6px var(--ink);
   }
   .theme-stage .choice[disabled]:not(.choice-selected, .choice-correct) {
     opacity: 0.4;
@@ -784,7 +784,7 @@
   }
   .sw-on {
     box-shadow:
-      0 0 0 3px #ffffff,
+      0 0 0 3px var(--surface),
       0 0 0 5px var(--ink);
   }
 
