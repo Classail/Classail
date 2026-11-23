@@ -28,8 +28,20 @@ const CLASS = {
   ownerId: HA.id,
 };
 const students = [
-  { accountId: 'a', name: 'Trần Minh', studentId: '20120001', activated: true },
-  { accountId: 'b', name: 'Lê Hoa', studentId: '20120002', activated: false },
+  {
+    accountId: 'a',
+    name: 'Trần Minh',
+    studentId: '20120001',
+    activated: true,
+    left: false,
+  },
+  {
+    accountId: 'b',
+    name: 'Lê Hoa',
+    studentId: '20120002',
+    activated: false,
+    left: false,
+  },
 ];
 const activities = [
   {
@@ -52,6 +64,8 @@ const activities = [
     ],
   },
 ];
+
+const HA_AS_A = { ...HA, id: 'a' };
 
 async function setup() {
   const repo = {
@@ -153,6 +167,90 @@ describe('GradebookService', () => {
     expect(await service.getMyGrades(HA)).toEqual({ classes: [] });
   });
 
+  it('giữ dòng sinh viên đã rời lớp có điểm, nhãn left, xếp cuối; bỏ người rời lớp không có điểm (RB-60, G9)', () => {
+    const roster = [
+      {
+        accountId: 'c',
+        name: 'Phạm An',
+        studentId: '20120000',
+        activated: true,
+        left: true,
+      },
+      ...students,
+      {
+        accountId: 'd',
+        name: 'Võ Bình',
+        studentId: '20120009',
+        activated: true,
+        left: true,
+      },
+    ];
+    const gb = toClassGradebook(CLASS, roster, [
+      {
+        ...activities[1],
+        results: [
+          ...activities[1].results,
+          { accountId: 'c', correctCount: 1 },
+        ],
+      },
+    ]);
+    expect(gb.rows.map((r) => [r.accountId, r.left])).toEqual([
+      ['a', false],
+      ['b', false],
+      ['c', true],
+    ]);
+    expect(gb.rows[2]).toMatchObject({ average10: 2, cells: [{ grade10: 2 }] });
+  });
+
+  it('xuất Excel ghi "Đã rời lớp" ở cột trạng thái', async () => {
+    const { service, repo } = await setup();
+    repo.findClass.mockResolvedValue(CLASS);
+    repo.listStudents.mockResolvedValue([{ ...students[0], left: true }]);
+    repo.listPublishedActivities.mockResolvedValue(activities);
+    const workbook = new Workbook();
+    await workbook.xlsx.load(
+      (await service.exportClassGradebook(
+        HA,
+        CLASS.id,
+      )) as unknown as Parameters<typeof workbook.xlsx.load>[0],
+    );
+    expect(workbook.worksheets[0].getCell('D2').value).toBe('Đã rời lớp');
+  });
+
+  it('getMyGrades tính ô như bảng điểm lớp: theo số câu có chấm và điểm tự luận đã duyệt', async () => {
+    const { service, repo } = await setup();
+    repo.listMyClasses.mockResolvedValue([
+      { classId: CLASS.id, className: CLASS.name, subjectCode: 'CSC10004' },
+    ]);
+    repo.listPublishedActivities.mockResolvedValue([
+      {
+        activityId: 'live-poll',
+        type: 'LIVE' as const,
+        title: 'Live có câu khảo sát',
+        publishedAt: new Date('2026-11-12T08:00:00.000Z'),
+        questionCount: 5,
+        gradedQuestionCount: 4,
+        results: [{ accountId: 'a', correctCount: 2 }],
+      },
+      {
+        activityId: 'essay',
+        type: 'ESSAY_EXAM' as const,
+        title: 'Tự luận giữa kỳ',
+        publishedAt: new Date('2026-11-15T08:00:00.000Z'),
+        questionCount: 2,
+        results: [
+          { accountId: 'a', correctCount: 0, points: 7.5, grade10: 7.5 },
+        ],
+      },
+    ]);
+    const result = await service.getMyGrades(HA_AS_A);
+    expect(result.classes[0].cells).toEqual([
+      { correctCount: 2, score: 200, grade10: 5 },
+      { correctCount: 0, score: 7.5, grade10: 7.5 },
+    ]);
+    expect(result.classes[0].average10).toBe(6.25);
+  });
+
   it('xuất Excel kiểm tra quyền trước khi đọc kết quả', async () => {
     const { service, repo } = await setup();
     repo.findClass.mockResolvedValue({ ...CLASS, ownerId: 'khac' });
@@ -178,12 +276,17 @@ describe('GradebookPrismaRepository', () => {
     };
   }
 
-  it('roster chỉ có thành viên chưa bị loại, lấy MSSV đúng tổ chức và sắp ổn định', async () => {
+  it('roster gồm cả người đã rời lớp (left), lấy MSSV đúng tổ chức và sắp ổn định', async () => {
     const { db, repo } = setupRepo();
     db.classMember.findMany.mockResolvedValue([
-      { accountId: 'b', account: { name: 'Lê Hoa', memberships: [] } },
+      {
+        accountId: 'b',
+        removedAt: new Date('2026-11-20T00:00:00.000Z'),
+        account: { name: 'Lê Hoa', memberships: [] },
+      },
       {
         accountId: 'a',
+        removedAt: null,
         account: {
           name: 'Trần Minh',
           memberships: [{ studentId: '02120001', status: 'JOINED' }],
@@ -192,10 +295,12 @@ describe('GradebookPrismaRepository', () => {
     ]);
     expect(await repo.listStudents(CLASS.id)).toEqual([
       { ...students[0], studentId: '02120001' },
-      { ...students[1], studentId: null },
+      { ...students[1], studentId: null, left: true },
     ]);
+    expect(db.classMember.findMany.mock.calls[0][0].where).toEqual({
+      classId: CLASS.id,
+    });
     expect(db.classMember.findMany.mock.calls[0][0]).toMatchObject({
-      where: { classId: CLASS.id, removedAt: null },
       include: {
         account: { select: { memberships: { where: { orgId: ORG_ID } } } },
       },

@@ -3,12 +3,14 @@ import type { Classroom } from '../../generated/prisma/client';
 
 export const GRADEBOOK_REPOSITORY = Symbol('GRADEBOOK_REPOSITORY');
 
-/** Sinh viên đang trong lớp, kèm MSSV và trạng thái kích hoạt từ thành viên tổ chức. */
+/** Sinh viên của lớp (cả người đã rời lớp), kèm MSSV và trạng thái kích hoạt từ thành viên tổ chức. */
 export interface GradebookStudent {
   accountId: string;
   name: string;
   studentId: string | null;
   activated: boolean;
+  /** Đã bị loại khỏi lớp (`class_members.removed_at` khác null, RB-60). */
+  left: boolean;
 }
 
 /**
@@ -37,6 +39,7 @@ export interface GradebookActivity {
 /** Truy cập dữ liệu bảng điểm. Service chỉ biết interface này (ADR-0002 mục 4). */
 export interface GradebookRepository {
   findClass(classId: string): Promise<Classroom | null>;
+  /** Mọi thành viên của lớp kể cả đã rời (left = true); service bỏ người rời lớp không có điểm. */
   listStudents(classId: string): Promise<GradebookStudent[]>;
   /**
    * Hoạt động đã công bố của lớp:
