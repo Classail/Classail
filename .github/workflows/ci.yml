@@ -108,8 +108,8 @@ jobs:
             echo "Không có dự án e2e bị ảnh hưởng."
           fi
 
-  # main đỏ: gọi rule "CI main đỏ → tạo Bug" của Jira Automation (docs/bug-workflow.md mục 7.3, 7.4).
-  # Chưa có secret thì bỏ qua, không làm CI đỏ thêm.
+  # main đỏ: tạo Bug trên Jira (hoặc bình luận vào Bug ci-main đang mở) qua REST API (docs/bug-workflow.md mục 7.3,
+  # 7.4). Không qua Jira Automation nên không tốn lượt chạy rule. Chưa có secret thì bỏ qua, không làm CI đỏ thêm.
   notify-jira:
     needs: main
     if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -117,23 +117,50 @@ jobs:
     steps:
       - name: Báo Jira tạo Bug
         env:
-          WEBHOOK_URL: ${{ secrets.JIRA_AUTOMATION_WEBHOOK_URL }}
-          WEBHOOK_TOKEN: ${{ secrets.JIRA_AUTOMATION_WEBHOOK_TOKEN }}
+          JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL || 'https://project-datn.atlassian.net' }}
+          JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          # Người nhận Bug ci-main: NamDinh (chủ repo).
+          JIRA_ASSIGNEE: '712020:3fd6db75-a8db-4a80-a931-1d75ca38f26a'
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_TOKEN" ]; then
-            echo "::notice::Chưa cấu hình JIRA_AUTOMATION_WEBHOOK_URL và JIRA_AUTOMATION_WEBHOOK_TOKEN, bỏ qua."
+          if [ -z "$JIRA_USER_EMAIL" ] || [ -z "$JIRA_API_TOKEN" ]; then
+            echo "::notice::Chưa cấu hình JIRA_USER_EMAIL và JIRA_API_TOKEN, bỏ qua."
+            exit 0
+          fi
+          api() {
+            curl --silent --show-error --fail -u "$JIRA_USER_EMAIL:$JIRA_API_TOKEN" \
+              -H 'Accept: application/json' -H 'Content-Type: application/json' "$@"
+          }
+          short_sha="${GITHUB_SHA:0:7}"
+          message=$(printf '%s' "$COMMIT_MESSAGE" | head -n1)
+          open=$(jq -n '{jql: "project = SCRUM AND labels = ci-main AND statusCategory != Done", maxResults: 1, fields: ["key"]}' \
+            | api -X POST "$JIRA_BASE_URL/rest/api/3/search/jql" --data-binary @- | jq -r '.issues[0].key // empty')
+          if [ -n "$open" ]; then
+            jq -n --arg text "Lại đỏ ở $short_sha: $RUN_URL" \
+              '{body: {type: "doc", version: 1, content: [{type: "paragraph", content: [{type: "text", text: $text}]}]}}' \
+              | api -X POST "$JIRA_BASE_URL/rest/api/3/issue/$open/comment" --data-binary @- > /dev/null
+            echo "Đã bình luận vào $open."
             exit 0
           fi
           jq -n \
-            --arg workflow "$GITHUB_WORKFLOW" \
-            --arg run_url "$RUN_URL" \
-            --arg sha "$GITHUB_SHA" \
-            --arg actor "$GITHUB_ACTOR" \
-            --arg message "$COMMIT_MESSAGE" \
-            '{workflow: $workflow, run_url: $run_url, sha: $sha, short_sha: $sha[0:7], actor: $actor, message: ($message | split("\n")[0])}' \
-          | curl --fail --silent --show-error -X POST "$WEBHOOK_URL" \
-              -H 'Content-Type: application/json' \
-              -H "X-Automation-Webhook-Token: $WEBHOOK_TOKEN" \
-              --data-binary @-
+            --arg summary "[CI] main đỏ ở commit $short_sha" \
+            --arg workflow "Workflow: $GITHUB_WORKFLOW" \
+            --arg run "Lần chạy: $RUN_URL" \
+            --arg commit "Commit: $GITHUB_SHA của $GITHUB_ACTOR: $message" \
+            --arg assignee "$JIRA_ASSIGNEE" \
+            '{fields: {
+                project: {key: "SCRUM"},
+                issuetype: {name: "Bug"},
+                priority: {name: "Highest"},
+                labels: ["bug", "ci-main"],
+                assignee: {id: $assignee},
+                summary: $summary,
+                description: {type: "doc", version: 1, content: [
+                  {type: "paragraph", content: [{type: "text", text: $workflow}]},
+                  {type: "paragraph", content: [{type: "text", text: $run}]},
+                  {type: "paragraph", content: [{type: "text", text: $commit}]}
+                ]}
+              }}' \
+            | api -X POST "$JIRA_BASE_URL/rest/api/3/issue" --data-binary @- | jq -r '"Đã tạo " + .key'

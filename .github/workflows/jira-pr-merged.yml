@@ -3,45 +3,93 @@ name: Jira
 # PR merge vào main: chuyển task có key trong TIÊU ĐỀ PR sang Testing (docs/git-workflow.md mục 5,
 # docs/bug-workflow.md mục 7.3). Chỉ đọc tiêu đề, không đọc tên nhánh, mô tả hay commit, nên nhắc
 # task khác trong mô tả không làm task đó đổi trạng thái.
+#
+# Gọi thẳng REST API của Jira bằng API token (không qua Jira Automation, không tốn lượt chạy rule của gói Free).
+# Cấu hình (Settings → Secrets and variables → Actions):
+#   secrets.JIRA_USER_EMAIL   email tài khoản Atlassian sở hữu token
+#   secrets.JIRA_API_TOKEN    API token (id.atlassian.com → Security → API tokens)
+#   vars.JIRA_BASE_URL        tuỳ chọn, mặc định https://project-datn.atlassian.net
+# Thiếu secret thì bỏ qua kèm thông báo, không làm đỏ.
+#
+# Chạy tay (Actions → Jira → Run workflow) để chuyển bù các task của PR đã merge lúc workflow chưa chạy được:
+# nhập danh sách key và (tuỳ chọn) link PR.
 on:
   pull_request:
     types: [closed]
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      keys:
+        description: 'Các key cần chuyển sang Testing, cách nhau bằng dấu cách (ví dụ: SCRUM-203 SCRUM-204)'
+        required: true
+      pr_url:
+        description: 'Link PR đã merge (ghi vào bình luận, tuỳ chọn)'
+        required: false
 
 permissions:
   contents: read
 
 jobs:
   pr-merged:
-    if: github.event.pull_request.merged == true
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
-      - name: Báo Jira chuyển task sang Testing
+      - name: Chuyển task sang Testing
         env:
-          WEBHOOK_URL: ${{ secrets.JIRA_PR_MERGED_WEBHOOK_URL }}
-          WEBHOOK_TOKEN: ${{ secrets.JIRA_PR_MERGED_WEBHOOK_TOKEN }}
-          # Tiêu đề do người mở PR nhập: chỉ đọc qua biến môi trường, không chèn thẳng vào lệnh.
+          JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL || 'https://project-datn.atlassian.net' }}
+          JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          # Tiêu đề và input do người dùng nhập: chỉ đọc qua biến môi trường, không chèn thẳng vào lệnh.
           PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url || inputs.pr_url }}
+          INPUT_KEYS: ${{ inputs.keys }}
         run: |
-          keys=$(printf '%s' "$PR_TITLE" | grep -oE 'SCRUM-[0-9]+' | sort -u || true)
+          source_text="${PR_TITLE:-$INPUT_KEYS}"
+          keys=$(printf '%s' "$source_text" | grep -oE 'SCRUM-[0-9]+' | sort -u || true)
           if [ -z "$keys" ]; then
-            echo "Tiêu đề PR không có key Jira, không chuyển task nào."
+            echo "Không có key Jira (tiêu đề PR hoặc input), không chuyển task nào."
             exit 0
           fi
-          echo "Task theo tiêu đề PR: $(echo $keys)"
-          if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_TOKEN" ]; then
-            echo "::notice::Chưa cấu hình JIRA_PR_MERGED_WEBHOOK_URL và JIRA_PR_MERGED_WEBHOOK_TOKEN, bỏ qua."
+          echo "Task cần chuyển: $(echo $keys)"
+          if [ -z "$JIRA_USER_EMAIL" ] || [ -z "$JIRA_API_TOKEN" ]; then
+            echo "::notice::Chưa cấu hình JIRA_USER_EMAIL và JIRA_API_TOKEN, bỏ qua. Xem docs/bug-workflow.md mục 7.4."
             exit 0
           fi
-          printf '%s\n' $keys | jq -R . | jq -s \
-            --arg pr_url "$PR_URL" \
-            --arg pr_number "$PR_NUMBER" \
-            --arg pr_title "$PR_TITLE" \
-            '{issues: ., pr_url: $pr_url, pr_number: $pr_number, pr_title: $pr_title}' \
-          | curl --fail --silent --show-error -X POST "$WEBHOOK_URL" \
-              -H 'Content-Type: application/json' \
-              -H "X-Automation-Webhook-Token: $WEBHOOK_TOKEN" \
-              --data-binary @-
+          api() {
+            curl --silent --show-error -u "$JIRA_USER_EMAIL:$JIRA_API_TOKEN" \
+              -H 'Accept: application/json' -H 'Content-Type: application/json' "$@"
+          }
+          failed=0
+          for key in $keys; do
+            issue=$(api "$JIRA_BASE_URL/rest/api/3/issue/$key?fields=status") || { echo "::warning::$key: không đọc được issue"; failed=1; continue; }
+            status=$(printf '%s' "$issue" | jq -r '.fields.status.name // empty')
+            category=$(printf '%s' "$issue" | jq -r '.fields.status.statusCategory.key // empty')
+            if [ -z "$status" ]; then
+              echo "::warning::$key: không tìm thấy issue hoặc token không có quyền"
+              failed=1
+              continue
+            fi
+            # Giống điều kiện của rule cũ: không kéo task đã Testing hoặc Done lùi lại.
+            if [ "$status" = "Testing" ] || [ "$category" = "done" ]; then
+              echo "$key đang ở $status, giữ nguyên."
+              continue
+            fi
+            transition=$(api "$JIRA_BASE_URL/rest/api/3/issue/$key/transitions" \
+              | jq -r '.transitions[] | select(.to.name == "Testing" or .name == "Testing") | .id' | head -n1)
+            if [ -z "$transition" ]; then
+              echo "::warning::$key ($status): workflow không có bước sang Testing"
+              failed=1
+              continue
+            fi
+            jq -n --arg id "$transition" '{transition: {id: $id}}' \
+              | api -X POST --fail "$JIRA_BASE_URL/rest/api/3/issue/$key/transitions" --data-binary @- > /dev/null \
+              || { echo "::warning::$key: chuyển trạng thái thất bại"; failed=1; continue; }
+            note="PR đã merge${PR_URL:+: $PR_URL}. Người báo lỗi hoặc QA kiểm lại rồi chuyển Done (docs/bug-workflow.md mục 6)."
+            jq -n --arg text "$note" \
+              '{body: {type: "doc", version: 1, content: [{type: "paragraph", content: [{type: "text", text: $text}]}]}}' \
+              | api -X POST --fail "$JIRA_BASE_URL/rest/api/3/issue/$key/comment" --data-binary @- > /dev/null \
+              || echo "::warning::$key: đã chuyển nhưng không thêm được bình luận"
+            echo "$key: $status → Testing"
+          done
+          exit "$failed"
