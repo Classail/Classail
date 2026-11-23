@@ -1,6 +1,7 @@
 // Kết nối Postgres cho e2e: nạp fixtures (global-setup) và kiểm tra trạng thái database sau một thao tác.
 // Chỉ chạy trên database tạm (Postgres của job CI hoặc container trên máy). Không chạy lên Supabase dùng chung.
 import { createHash } from 'node:crypto';
+import Redis from 'ioredis';
 import { Client } from 'pg';
 
 /** Chuỗi kết nối database e2e: E2E_DATABASE_URL, không có thì DATABASE_URL (cùng database API đang dùng). */
@@ -23,6 +24,25 @@ export function assertSafeDatabase(url: string): void {
 }
 
 export const hasDatabase = (): boolean => e2eDatabaseUrl() !== null;
+
+/**
+ * API chạy có REDIS_URL thì cache dòng phiên live (F56, ADR-0008). Test sửa thẳng database (giả lập hết giờ, nạp
+ * fixtures) phải xoá cache phiên để API đọc lại; không có REDIS_URL thì không làm gì. Chỉ cho Redis trên máy.
+ */
+export async function clearLiveSessionCache(): Promise<void> {
+  const url = process.env['REDIS_URL'];
+  if (!url) return;
+  const host = new URL(url).hostname;
+  if (!['localhost', '127.0.0.1', '::1', 'redis'].includes(host))
+    throw new Error(`e2e không xoá cache trên Redis ${host}.`);
+  const redis = new Redis(url);
+  try {
+    const keys = await redis.keys('live:session:*');
+    if (keys.length) await redis.del(...keys);
+  } finally {
+    redis.disconnect();
+  }
+}
 
 export async function withDb<T>(fn: (db: Client) => Promise<T>): Promise<T> {
   const url = e2eDatabaseUrl();

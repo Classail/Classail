@@ -112,6 +112,7 @@ Mã BR chỉ yêu cầu nghiệp vụ; RB chỉ quy tắc; DR chỉ dữ liệu;
 | Công cụ trên lớp | Đồng hồ phòng thi trình chiếu; chọn ngẫu nhiên sinh viên trả lời và chia nhóm ngẫu nhiên (BR-TEA-22, BR-TEA-23, RB-93, RB-94). |
 | Cần chốt | Điểm mặc định của trò chơi theo đội (RB-86); số đội tối đa; mẫu biên bản phòng thi theo quy chế của trường (RB-91). |
 | Mã mới | BR-18, BR-19, BR-TEA-16 đến BR-TEA-23, RB-83 đến RB-94, DR-23 đến DR-26, NFR-16, AC-29 đến AC-34, RISK-13. Mọi mã khác giữ nguyên nghĩa. |
+| Tải (bổ sung 23/11) | Hệ thống phục vụ 1000 người cùng lúc; mỗi phòng live tối đa 120 người (NFR-17, RB-100, AC-39). Kiến trúc: Redis (Render Key Value) cho Socket.IO adapter, cache phiên live và bộ đếm giới hạn tần suất (ADR-0008). |
 
 ## **2.5 Thay đổi ở phiên bản 0.9 (so với 0.8)**
 
@@ -557,6 +558,7 @@ Ví dụ: quiz 5 câu, đúng 3, sai 1 và chưa trả lời 1 cho kết quả 3
 | **RB-92** | Đối chiếu bài nộp: buổi thi gắn bài kiểm tra giấy thì so điểm danh với phiếu đã xác nhận của bài theo MSSV: có mặt mà chưa có phiếu, vắng mà có phiếu, phiếu có MSSV không thuộc buổi thi nào của bài, phiếu có mã đề khác mã đề được gán theo ghế. Chỉ báo để giảng viên xử lý, không tự sửa phiếu hay điểm. |
 | **RB-93** | Đồng hồ phòng thi: màn hình chiếu tên bài, phòng, giờ bắt đầu, thời lượng, giờ hiện tại, thời gian còn lại và giờ thu bài; nhắc bằng chữ lớn ở các mốc (mặc định còn 15 và 5 phút, giảng viên đổi được); cộng thêm giờ; tạm dừng không có. Chạy theo đồng hồ máy trình chiếu, không ghi lên máy chủ, không dùng làm căn cứ hạn nộp của hoạt động nào. Mở từ buổi thi thì lấy sẵn tên, phòng, giờ bắt đầu và thời lượng. |
 | **RB-94** | Chọn người và chia nhóm: dùng danh sách lớp (sinh viên chưa bị loại) của lớp giảng viên sở hữu. Chọn người: mỗi lần chọn ngẫu nhiên một người chưa được chọn trong lượt; hết người thì báo và bắt đầu lượt mới; giảng viên bỏ được người vắng khỏi lượt. Chia nhóm: theo số nhóm (2 đến 20) hoặc số người mỗi nhóm (2 đến 20), số người giữa các nhóm chênh nhau tối đa 1; đặt tên nhóm và dùng các nhóm làm đội cho trò chơi trình chiếu (RB-86). Không lưu lên máy chủ, không ảnh hưởng điểm hay danh sách lớp. |
+| **RB-100** | Một phòng live có tối đa 120 người tham gia chưa bị loại (khách và sinh viên). Người thứ 121 không vào được và được báo "Phòng đã đủ 120 người"; người bị loại nhường chỗ. Người đã vào mà vào lại (cùng tài khoản hoặc được giảng viên cho vào lại) không tính thêm. |
 
 Ví dụ: giao 30 người, 20 lượt đã chốt cho tỷ lệ hoàn tất 66,67%. Hai người 500 điểm cùng hạng 1, người 400 điểm tiếp theo hạng 3\. Live mở không có roster nên không suy ra người vắng.
 
@@ -617,6 +619,7 @@ Các ngưỡng là mục tiêu nghiệm thu đề xuất trong môi trường pi
 | **NFR-14** | Dữ liệu gửi AI | Tuân thủ RB-80, RB-81; có thể chứng minh bằng nhật ký rằng không có họ tên, MSSV hay ảnh cả trang được gửi đi; tắt được AI cho từng bài, khi đó giảng viên chấm tay toàn bộ. | Cao |
 | **NFR-15** | Chất lượng gợi ý AI | [Cần chốt ngưỡng] Trên bộ ảnh thử (F31), điểm AI gợi ý lệch chấm tay không quá 1 điểm (thang 10) ở ít nhất 80% bài, và mọi bài lệch nhiều hơn đều có câu bị đánh dấu "Cần chấm tay"; gợi ý cho bài 20 phiếu xong trong 10 phút. | Cao |
 | **NFR-16** | Trình chiếu trong lớp | Màn trò chơi và đồng hồ phòng thi đọc được từ cuối phòng học 60 chỗ trên máy chiếu 1280×720 (chữ câu hỏi tối thiểu 32 px, số đồng hồ tối thiểu 120 px); điều khiển được hoàn toàn bằng bàn phím; không gọi máy chủ trong lúc chơi hay đếm giờ, mất mạng giữa chừng vẫn chạy tiếp. |
+| **NFR-17** | Tải đồng thời | Hệ thống phục vụ 1000 người dùng cùng lúc (nhiều phòng live, mỗi phòng tối đa 120 người theo RB-100, và người làm bài về nhà) mà vẫn giữ NFR-01; đo trên môi trường release trước khi phát hành (F7). | Cao |
 
 p95 nghĩa là ít nhất 95% mẫu quan sát đáp ứng ngưỡng. Biên bản đo phải nêu số mẫu, cấu hình triển khai, số người đồng thời và điều kiện mạng; không dùng một lần bấm thành công để kết luận đạt.
 
@@ -744,6 +747,7 @@ Dữ liệu nghiệm thu tối thiểu: 2 giáo viên để thử truy cập ch�
 | **AC-32** | Buổi thi gắn bài kiểm tra giấy 2 mã đề: hai ghế kề nhau không cùng mã; phiếu in sẵn tên có ghế và mã đề; chia lớp hai phòng, xếp một sinh viên vào cả hai buổi bị chặn. | BR-TEA-20; RB-88, RB-90 |
 | **AC-33** | Trong buổi thi: đánh dấu 2 vắng, 1 đến muộn, ghi 1 vi phạm, chuyển 1 người sang ghế trống; kết thúc buổi thì không sửa được, mở lại trong 24 giờ được; xuất danh sách ký tên và biên bản đúng số liệu. Sau khi quét phiếu: báo người có mặt chưa có phiếu và phiếu sai mã đề so với ghế. | BR-TEA-21; RB-91, RB-92 |
 | **AC-34** | Đồng hồ phòng thi chạy đúng từ giờ bắt đầu, nhắc ở mốc 15 và 5 phút, cộng thêm 10 phút; ngắt mạng vẫn chạy. Chọn người 30 lần trong lớp 30 sinh viên không lặp ai; chia 30 người thành 4 nhóm có 8, 8, 7, 7 người. | BR-TEA-22, BR-TEA-23; RB-93, RB-94; NFR-16 |
+| **AC-39** | Đo tải 9 phòng live chạy cùng lúc, mỗi phòng 112 người (1008 người): không lỗi, p95 thấy câu mới không quá 3 giây và p95 gửi đáp án không quá 2 giây; người thứ 121 vào một phòng nhận "Phòng đã đủ 120 người" (NFR-17, RB-100). | NFR-01; NFR-17; RB-100 |
 
 ## **Dữ liệu và kịch bản bổ sung**
 

@@ -1,5 +1,6 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
+  LIVE_LIMITS,
   validateLiveForm,
   validateLiveFormAnswers,
   type LiveForm,
@@ -148,6 +149,84 @@ const OTHER: AuthUser = {
 };
 const NOW = new Date('2026-11-07T08:00:00.000Z');
 const CAT = { skin: 'cat', color: '#FF9A3D', accessory: 'none' };
+
+describe('LivePrismaRepository: giới hạn phòng và cache phiên (F56)', () => {
+  const participant = {
+    sessionId: 'session',
+    accountId: null,
+    name: 'An',
+    avatar: { animal: 'cat', color: 'orange', accessory: 'none' },
+    tokenHash: 'hash',
+  };
+
+  function txFor(joined: number) {
+    return {
+      $queryRaw: jest.fn().mockResolvedValue([{ status: 'WAITING' }]),
+      liveParticipant: {
+        count: jest.fn().mockResolvedValue(joined),
+        create: jest.fn().mockResolvedValue({ id: 'p-new', answers: [] }),
+        findFirst: jest.fn(),
+      },
+    };
+  }
+
+  it('người thứ 121 bị chặn LIVE_ROOM_FULL, đếm trong giao dịch đang khoá phiên (RB-100)', async () => {
+    const full = txFor(LIVE_LIMITS.maxParticipants);
+    const repository = new LivePrismaRepository({
+      db: { $transaction: (run: (value: typeof full) => unknown) => run(full) },
+    } as unknown as PrismaService);
+    await expect(
+      repository.addParticipant(participant as never),
+    ).rejects.toMatchObject({ code: 'LIVE_ROOM_FULL' });
+    expect(full.liveParticipant.count).toHaveBeenCalledWith({
+      where: { sessionId: 'session', kickedAt: null },
+    });
+    expect(full.liveParticipant.create).not.toHaveBeenCalled();
+
+    const room = txFor(LIVE_LIMITS.maxParticipants - 1);
+    const open = new LivePrismaRepository({
+      db: { $transaction: (run: (value: typeof room) => unknown) => run(room) },
+    } as unknown as PrismaService);
+    await expect(open.addParticipant(participant as never)).resolves.toEqual({
+      id: 'p-new',
+      answers: [],
+    });
+  });
+
+  it('đọc phiên qua cache Redis, ghi phiên (chuyển câu, kết thúc) thì báo cache cũ', async () => {
+    const redis = {
+      getVersioned: jest.fn(
+        (_p: string, _id: string, _t: number, load: () => unknown) => load(),
+      ),
+      bump: jest.fn().mockResolvedValue(undefined),
+    };
+    const db = {
+      liveSession: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'session' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    const repository = new LivePrismaRepository(
+      { db } as unknown as PrismaService,
+      redis as never,
+    );
+    await repository.findSessionById('session');
+    expect(redis.getVersioned).toHaveBeenCalledWith(
+      'live:session',
+      'session',
+      30,
+      expect.any(Function),
+    );
+    await repository.openNextQuestion('session', 0, NOW);
+    await repository.endSession('session', false, NOW);
+    expect(redis.bump).toHaveBeenCalledTimes(2);
+    expect(redis.bump).toHaveBeenCalledWith('live:session', 'session');
+
+    db.liveSession.updateMany.mockResolvedValue({ count: 0 });
+    await repository.openNextQuestion('session', 5, NOW);
+    expect(redis.bump).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('LivePrismaRepository: bắt đầu phiên', () => {
   it.each(['TEACHER', 'AUTO'] as const)(

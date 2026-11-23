@@ -125,7 +125,7 @@ API đếm theo `RATE_LIMITS` ở `libs/shared/contracts/src/lib/operations.ts` 
 - `joinRoom` chỉ tính lần gọi bị lỗi 4xx (PIN sai, phòng đã đóng) để chặn dò PIN mà cả lớp dùng chung một Wi-Fi (một IP) vẫn vào phòng được.
 - Route theo tài khoản mà người gọi chưa đăng nhập (trang kích hoạt) thì đếm theo IP.
 - Render đặt `TRUST_PROXY=1` để API lấy IP thật từ `X-Forwarded-For`; không đặt thì mọi người gọi bị coi là một IP (IP của proxy).
-- Bộ đếm nằm trong bộ nhớ của tiến trình API: khởi động lại thì đếm lại, chạy nhiều instance thì mỗi instance đếm riêng. Đủ cho một instance trên Render; khi tăng số instance cần chuyển bộ đếm sang kho dùng chung (Postgres hoặc Redis).
+- Có `REDIS_URL` (Render Key Value, ADR-0008) thì bộ đếm ở Redis: dùng chung giữa các instance, không mất khi khởi động lại; Redis lỗi thì tạm cho qua. Không có `REDIS_URL` thì bộ đếm nằm trong bộ nhớ của tiến trình (máy dev).
 - Đổi ngưỡng: sửa `RATE_LIMITS` (cần chủ dự án duyệt, contracts), cập nhật bảng này.
 
 ### 8.2 CAPTCHA (Cloudflare Turnstile)

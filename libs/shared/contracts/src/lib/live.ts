@@ -239,6 +239,14 @@ export interface LiveAnswerResponse {
   answeredAt: IsoDate;
 }
 
+/**
+ * Giới hạn phòng live (RB-100, chủ sản phẩm chốt 23/11/2026): tối đa 120 người tham gia chưa bị loại mỗi phòng; người
+ * thứ 121 nhận 409 LIVE_ROOM_FULL. Toàn hệ thống phục vụ 1000 người cùng lúc (NFR-17).
+ */
+export const LIVE_LIMITS = {
+  maxParticipants: 120,
+} as const;
+
 // ---------- Realtime (ADR-0003) ----------
 
 /**

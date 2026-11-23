@@ -85,6 +85,14 @@ export class Env {
   @Max(5)
   TRUST_PROXY?: number;
 
+  /**
+   * Redis (Render Key Value, ADR-0008): Socket.IO adapter cho nhiều instance, bộ đếm giới hạn tần suất dùng chung,
+   * cache phiên live (F56). Dạng redis://… hoặc rediss://…; bỏ trống thì chạy bằng bộ nhớ trong như một instance.
+   */
+  @IsOptional()
+  @IsString()
+  REDIS_URL?: string;
+
   /** DSN của Sentry (F37, NFR-11). Bỏ trống thì không gửi lỗi đi đâu. */
   @IsOptional()
   @IsString()

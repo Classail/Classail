@@ -106,6 +106,7 @@ Gateway nghe `EVENTS.liveChanged` (`@OnEvent`) và phát theo bảng:
 - API chạy ở nơi giữ được kết nối lâu (container hoặc VPS), không chạy trên serverless function. Proxy phía trước (nếu có) phải chuyển tiếp header `Upgrade` và `Connection`.
 - MVP một instance, adapter trong bộ nhớ; tải pilot rất nhỏ so với sức của một process Node.
 - Khi cần nhiều instance: thêm `@socket.io/redis-adapter` và sticky session (bắt buộc khi có long-polling). Service không đổi vì chỉ phát domain event.
+- Cập nhật 23/11/2026: Redis adapter, cache dòng phiên và bộ đếm dùng chung đã làm theo ADR-0008 (Render Key Value, `REDIS_URL`); vẫn một instance vì Render không có sticky session.
 
 ### 7. Bảo mật và kiểm thử
 

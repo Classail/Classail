@@ -13,6 +13,7 @@ Mỗi quyết định kỹ thuật có đánh đổi quan trọng được ghi m
 | [0005](0005-nhan-dang-phieu-o-api.md)   | Nhận dạng phiếu tô ở API bằng sharp và thuật toán TypeScript       | Đề xuất    |
 | [0006](0006-app-giang-vien-expo.md)     | App giảng viên bằng Expo (React Native) trong monorepo Nx          | Đề xuất    |
 | [0007](0007-mo-hinh-ai-cham-tu-luan.md) | Gợi ý điểm tự luận viết tay bằng Gemini                            | Đề xuất    |
+| [0008](0008-redis-realtime.md)          | Redis cho realtime, 1000 người cùng lúc, 120 người mỗi phòng       | Đã chốt    |
 
 ## Mẫu
 

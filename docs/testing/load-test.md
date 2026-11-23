@@ -82,6 +82,26 @@ Sửa tạm bản build (`PrismaPg({ connectionString, max: 40 })`), 4000 khách
 - Đặt API cùng vùng với Supabase; cấu hình pool theo giới hạn kết nối của gói Supabase.
 - Đo lại trên staging với 30, 100, 300 khách (mức pilot) trên mạng thật và ghi vào mục 5.
 
+## 4b. Nhiều phòng, 1000 người (F56, 23/11/2026)
+
+Mục tiêu từ 23/11/2026: 1000 người cùng lúc toàn hệ thống (NFR-17), mỗi phòng tối đa 120 người (RB-100). Kịch bản `apps/api-e2e/load/live-load-rooms.mjs` chạy song song nhiều tiến trình `live-load.mjs`, mỗi tiến trình một phòng, rồi gom kết quả (p95 lớn nhất giữa các phòng, tổng lỗi theo mã):
+
+```bash
+docker run -d --name aquora-redis -p 56379:6379 redis:7.4-alpine
+# API: REDIS_URL=redis://localhost:56379 (bỏ biến này để đo không Redis)
+MODE=socket node apps/api-e2e/load/live-load-rooms.mjs 9 112 http://localhost:3333
+```
+
+Kết quả trên MacBook M4 10 nhân, API `node dist/main.js` một instance, Postgres 17 và Redis 7.4 trong Docker, máy tạo tải cùng máy (p95 lớn nhất giữa 9 phòng, ms):
+
+| Cách chạy                                     | Vào phòng (1008 cùng lúc) | Tín hiệu socket | Thấy câu mới qua REST | Gửi đáp án | Lỗi |
+| --------------------------------------------- | ------------------------- | --------------- | --------------------- | ---------- | --- |
+| Socket rồi gọi lại REST (ADR-0003), có Redis  | 983                       | 82              | 705                   | 96         | 0   |
+| Socket rồi gọi lại REST, không Redis          | 990                       | 200             | 1033                  | 128        | 0   |
+| Web hiện tại: hỏi lại mỗi 2 giây, không Redis | 809                       | 27              | 1957                  | 7          | 0   |
+
+Phân tích ở ADR-0008. Lần đo nghiệm thu (F7) chạy lại kịch bản này trên staging có Render Key Value, sau khi web dùng Socket.IO (F34).
+
 ## 5. Lần đo tiếp theo
 
 | Ngày | Môi trường | Mã commit | Kết quả | Người chạy |
