@@ -26,6 +26,7 @@ const CLASS = {
   id: '44444444-4444-4444-8444-444444444444',
   name: 'CSC10004 · Nhóm 2',
   ownerId: HA.id,
+  orgId: ORG_ID,
 };
 const students = [
   {
@@ -112,8 +113,16 @@ describe('GradebookService', () => {
     expect(average10([null, null])).toBeNull();
   });
 
-  it('chỉ chủ lớp xem bảng điểm (NOT_OWNER, RB-19, mẫu đã làm)', async () => {
+  it('chủ lớp phải còn vai trò Giảng viên; sau đó chỉ chủ lớp xem bảng điểm (RB-19, RB-46)', async () => {
     const { service, repo } = await setup();
+    repo.findClass.mockResolvedValue(CLASS);
+    const learner = {
+      ...HA,
+      memberships: [{ orgId: ORG_ID, role: 'LEARNER' as const }],
+    };
+    await expect(
+      service.getClassGradebook(learner, CLASS.id),
+    ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
     repo.findClass.mockResolvedValue({ ...CLASS, ownerId: 'nguoi-khac' });
     await expect(service.getClassGradebook(HA, CLASS.id)).rejects.toMatchObject(
       { code: 'NOT_OWNER' },

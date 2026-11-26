@@ -54,7 +54,7 @@ const exam = (
   lockedAt: null,
   publishedAt: null,
   imagesPurgedAt: null,
-  classroom: { name: 'CSC10004 · Nhóm 2' },
+  classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG_ID },
   _count: { versions: 1, sheets: 0 },
   needsReviewCount: 0,
   versions: [
@@ -247,6 +247,18 @@ describe('PaperExamsService', () => {
       repo.findExamById.mockResolvedValue(null);
       await expect(exams.get(HA, exam().id)).rejects.toMatchObject({
         code: 'PAPER_EXAM_NOT_FOUND',
+      });
+    });
+
+    it('chặn chủ bài đã mất vai trò Giảng viên trong tổ chức (ORG_ROLE_REQUIRED)', async () => {
+      const { exams, repo } = await setup();
+      repo.findExamById.mockResolvedValue(exam());
+      const learner = {
+        ...HA,
+        memberships: [{ orgId: ORG_ID, role: 'LEARNER' as const }],
+      };
+      await expect(exams.get(learner, exam().id)).rejects.toMatchObject({
+        code: 'ORG_ROLE_REQUIRED',
       });
     });
 
@@ -1066,6 +1078,13 @@ describe('PaperSheetsService', () => {
     });
     await expect(sheets.list(OTHER, exam().id, {})).rejects.toMatchObject({
       code: 'NOT_OWNER',
+    });
+    const learner = {
+      ...HA,
+      memberships: [{ orgId: ORG_ID, role: 'LEARNER' as const }],
+    };
+    await expect(sheets.list(learner, exam().id, {})).rejects.toMatchObject({
+      code: 'ORG_ROLE_REQUIRED',
     });
   });
 

@@ -72,12 +72,13 @@ export class PaperExamsService {
 
   /**
    * GET /paper-exams — bài kiểm tra giấy tôi tạo (mẫu đã làm).
-   * Quy tắc: chỉ bài của user.id; lọc classId, status; `q` tìm theo tên; sort createdAt, title (mặc định "-createdAt").
+   * Quy tắc: cần vai trò Giảng viên ở một tổ chức (ORG_ROLE_REQUIRED); chỉ bài của user.id; lọc classId, status; `q` tìm theo tên; sort createdAt, title (mặc định "-createdAt").
    */
   async list(
     user: AuthUser,
     query: PaperExamQueryDto,
   ): Promise<Paginated<PaperExamSummary>> {
+    this.policy.assertTeacherRole(user);
     const { items, total } = await this.repo.listExams({
       ownerId: user.id,
       classId: query.classId,
@@ -847,6 +848,7 @@ export class PaperExamsService {
         'PAPER_EXAM_NOT_FOUND',
         'Không tìm thấy bài kiểm tra giấy.',
       );
+    this.policy.assertTeacherIn(user, exam.classroom.orgId);
     this.policy.assertOwner(user, exam);
     return exam;
   }

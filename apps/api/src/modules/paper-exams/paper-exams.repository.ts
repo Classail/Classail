@@ -19,7 +19,7 @@ export const PAPER_EXAMS_REPOSITORY = Symbol('PAPER_EXAMS_REPOSITORY');
 
 /** Một dòng ở danh sách bài kiểm tra giấy: kèm tên lớp và số phiếu theo trạng thái. */
 export type PaperExamListItem = PaperExam & {
-  classroom: Pick<Classroom, 'name'>;
+  classroom: Pick<Classroom, 'name' | 'orgId'>;
   _count: { versions: number; sheets: number };
   needsReviewCount: number;
 };
@@ -36,7 +36,10 @@ export type QuizForPaper = Pick<Quiz, 'id' | 'ownerId' | 'title' | 'status'> & {
 
 /** Phiếu kèm bài và mã đề để chấm (F22, F23). */
 export type PaperSheetWithExam = PaperSheet & {
-  exam: PaperExam & { versions: PaperExamVersion[] };
+  exam: PaperExam & {
+    classroom: Pick<Classroom, 'orgId'>;
+    versions: PaperExamVersion[];
+  };
   account: { name: string } | null;
 };
 

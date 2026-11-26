@@ -19,7 +19,7 @@ import type {
 
 /** Bài kèm tên lớp, câu theo thứ tự và số bài làm. */
 export type EssayExamWithQuestions = EssayExam & {
-  classroom: Pick<Classroom, 'name'>;
+  classroom: Pick<Classroom, 'name' | 'orgId'>;
   questions: EssayQuestion[];
   _count: { scripts: number; pages: number };
 };

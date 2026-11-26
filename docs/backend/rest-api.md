@@ -259,19 +259,19 @@ Nhập sinh viên vào lớp (F11, SCRUM-146):
 
 ### Assignments (E5, SCRUM-93)
 
-| Phương thức | Đường dẫn                                       | Quyền      | Việc                                                     | Màn, quy tắc             |
-| ----------- | ----------------------------------------------- | ---------- | -------------------------------------------------------- | ------------------------ |
-| POST        | `/assignments`                                  | GV-TC      | Giao bài cho một lớp hoặc mở link; chụp nội dung quiz    | T-04; RB-04, RB-22       |
-| GET         | `/assignments`                                  | GV-TC      | Bài tôi đã giao (lọc `classId`, `status`)                | T-10                     |
-| GET         | `/assignments/{assignmentId}`                   | Chủ sở hữu | Theo dõi: chưa làm, đang làm, đã nộp, chưa kích hoạt     | T-08; RB-30, RB-59       |
-| POST        | `/assignments/{assignmentId}/close`             | Chủ sở hữu | Đóng bài, chốt mọi lượt đang làm, công bố                | T-08; RB-15, RB-20       |
-| GET         | `/me/assignments`                               | NH-TC      | Bài được giao từ mọi lớp và giảng viên                   | S-01; RB-11, RB-59       |
-| POST        | `/assignments/{assignmentId}/attempts`          | NH-TC      | Bắt đầu lượt làm (đã có thì trả lượt cũ)                 | S-03; RB-11              |
-| GET         | `/attempts/{attemptId}`                         | Người làm  | Câu hỏi (không có đáp án), câu trả lời đã lưu, `version` | S-04; RB-16              |
-| PUT         | `/attempts/{attemptId}/answers/{questionIndex}` | Người làm  | Lưu một câu trả lời kèm `version`                        | S-04, S-08; RB-13, RB-20 |
-| PATCH       | `/attempts/{attemptId}`                         | Người làm  | Nhớ câu đang xem                                         | S-04                     |
-| POST        | `/attempts/{attemptId}/submit`                  | Người làm  | Nộp bài                                                  | S-05; RB-14              |
-| GET         | `/attempts/{attemptId}/result`                  | Người làm  | Kết quả sau khi công bố                                  | S-06, S-07; RB-16        |
+| Phương thức | Đường dẫn                                       | Quyền             | Việc                                                                                       | Màn, quy tắc                     |
+| ----------- | ----------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------ | -------------------------------- |
+| POST        | `/assignments`                                  | GV-TC             | Giao bài cho một lớp hoặc mở link; chụp nội dung quiz                                      | T-04; RB-04, RB-22               |
+| GET         | `/assignments`                                  | GV-TC             | Bài tôi đã giao (lọc `classId`, `status`)                                                  | T-10                             |
+| GET         | `/assignments/{assignmentId}`                   | GV-TC, chủ sở hữu | Theo dõi: chưa làm, đang làm, đã nộp, chưa kích hoạt (`ORG_ROLE_REQUIRED` nếu mất vai trò) | T-08; RB-19, RB-30, RB-46, RB-59 |
+| POST        | `/assignments/{assignmentId}/close`             | GV-TC, chủ sở hữu | Đóng bài, chốt mọi lượt đang làm, công bố (`ORG_ROLE_REQUIRED` nếu mất vai trò)            | T-08; RB-15, RB-19, RB-20, RB-46 |
+| GET         | `/me/assignments`                               | NH-TC             | Bài được giao từ mọi lớp và giảng viên                                                     | S-01; RB-11, RB-59               |
+| POST        | `/assignments/{assignmentId}/attempts`          | NH-TC             | Bắt đầu lượt làm (đã có thì trả lượt cũ)                                                   | S-03; RB-11                      |
+| GET         | `/attempts/{attemptId}`                         | Người làm         | Câu hỏi (không có đáp án), câu trả lời đã lưu, `version`                                   | S-04; RB-16                      |
+| PUT         | `/attempts/{attemptId}/answers/{questionIndex}` | Người làm         | Lưu một câu trả lời kèm `version`                                                          | S-04, S-08; RB-13, RB-20         |
+| PATCH       | `/attempts/{attemptId}`                         | Người làm         | Nhớ câu đang xem                                                                           | S-04                             |
+| POST        | `/attempts/{attemptId}/submit`                  | Người làm         | Nộp bài                                                                                    | S-05; RB-14                      |
+| GET         | `/attempts/{attemptId}/result`                  | Người làm         | Kết quả sau khi công bố                                                                    | S-06, S-07; RB-16                |
 
 Danh sách được giao gồm cả sinh viên chưa kích hoạt (RB-59). `GET /assignments/{assignmentId}` trả `RecipientProgress.activated = false` cho sinh viên đã được chốt vào lớp nhưng chưa kích hoạt; dòng này hiển thị là **Chưa kích hoạt** và không có lượt/điểm 0. Khi tài khoản được kích hoạt, sinh viên có thể xem và bắt đầu bài nếu bài còn `OPEN`. `GET /me/assignments` trả thêm `classId` để giao diện người học lọc bài theo lớp; danh sách được tổng hợp từ mọi lớp và giảng viên.
 
@@ -360,17 +360,17 @@ Mỗi `questions[]` có `type`; câu khảo sát có `answerDistribution`, còn 
 
 ### Gradebook (F16)
 
-Bảng điểm lớp tính từ hoạt động đã công bố, không lưu riêng (BRD v0.7 BR-TEA-13, BR-LRN-09, RB-60): bài về nhà đã đóng, live lớp đã kết thúc (chỉ người đã gắn sinh viên), kiểm tra giấy đã công bố, bài tự luận đã công bố (`ESSAY_EXAM`: bài làm đã duyệt, `score` là tổng điểm đã duyệt, `grade10` của bài làm; RB-82). Ô sinh viên không tham gia là `null`, không tính 0; `average10` là trung bình thang 10 của các ô có điểm. Chủ lớp phải còn vai trò Giảng viên trong tổ chức của lớp (chưa kiểm, SCRUM-185).
+Bảng điểm lớp tính từ hoạt động đã công bố, không lưu riêng (BRD v0.7 BR-TEA-13, BR-LRN-09, RB-60): bài về nhà đã đóng, live lớp đã kết thúc (chỉ người đã gắn sinh viên), kiểm tra giấy đã công bố, bài tự luận đã công bố (`ESSAY_EXAM`: bài làm đã duyệt, `score` là tổng điểm đã duyệt, `grade10` của bài làm; RB-82). Ô sinh viên không tham gia là `null`, không tính 0; `average10` là trung bình thang 10 của các ô có điểm. Người gọi cần còn vai trò Giảng viên trong tổ chức của lớp (`ORG_ROLE_REQUIRED`, RB-46) và là chủ lớp (`NOT_OWNER`, RB-19).
 
-| Phương thức | Đường dẫn                           | Quyền   | Việc                                                                                                         | Quy tắc          |
-| ----------- | ----------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------ | ---------------- |
-| GET         | `/classes/{classId}/gradebook`      | Chủ lớp | Bảng điểm: cột là hoạt động, dòng là sinh viên; người đã rời lớp có điểm giữ dòng với `left: true`, xếp cuối | BR-TEA-13; RB-60 |
-| GET         | `/classes/{classId}/gradebook.xlsx` | Chủ lớp | Xuất Excel, MSSV dạng chữ                                                                                    | BR-TEA-13        |
-| GET         | `/me/grades`                        | NH-TC   | Điểm đã công bố của tôi ở mọi lớp                                                                            | BR-LRN-09; RB-60 |
+| Phương thức | Đường dẫn                           | Quyền          | Việc                                            | Quy tắc                        |
+| ----------- | ----------------------------------- | -------------- | ----------------------------------------------- | ------------------------------ |
+| GET         | `/classes/{classId}/gradebook`      | GV-TC, chủ lớp | Bảng điểm; mất vai trò nhận `ORG_ROLE_REQUIRED` | BR-TEA-13; RB-19, RB-46, RB-60 |
+| GET         | `/classes/{classId}/gradebook.xlsx` | GV-TC, chủ lớp | Xuất Excel, MSSV dạng chữ; cùng quyền bảng điểm | BR-TEA-13; RB-19, RB-46        |
+| GET         | `/me/grades`                        | NH-TC          | Điểm đã công bố của tôi ở mọi lớp               | BR-LRN-09; RB-60               |
 
 ### Paper exams (E12, F21 đến F23)
 
-Kiểm tra giấy và chấm bằng ảnh phiếu (BRD v0.7 BR-13, BR-TEA-10, RB-47 đến RB-53). Luồng, bố cục phiếu, nhận dạng, ảnh: [paper-exams.md](paper-exams.md). Mọi endpoint cần vai trò Giảng viên trong tổ chức của lớp; sau khi tạo chỉ chủ bài thao tác (RB-19, RB-46). Hiện sau khi tạo code chỉ kiểm chủ bài, chưa kiểm lại vai trò (sửa trong SCRUM-185). Trạng thái bài `DRAFT` → `SCANNING` → `PUBLISHED`.
+Kiểm tra giấy và chấm bằng ảnh phiếu (BRD v0.7 BR-13, BR-TEA-10, RB-47 đến RB-53). Luồng, bố cục phiếu, nhận dạng, ảnh: [paper-exams.md](paper-exams.md). Danh sách cần vai trò Giảng viên ở một tổ chức (`ORG_ROLE_REQUIRED`, RB-46); mọi endpoint theo bài cần vai trò Giảng viên trong tổ chức của lớp và là chủ bài (`ORG_ROLE_REQUIRED`, `NOT_OWNER`, RB-19, RB-46). Trạng thái bài `DRAFT` → `SCANNING` → `PUBLISHED`.
 
 | Phương thức | Đường dẫn                                 | Quyền   | Việc                                                                                                                                                                                  | Feature, quy tắc              |
 | ----------- | ----------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
@@ -397,7 +397,7 @@ Phiếu `NEEDS_REVIEW` có `issues`: `STUDENT_ID_UNREADABLE`, `VERSION_UNREADABL
 
 ### Essay exams (E13, F28 đến F30)
 
-Bài kiểm tra tự luận trên giấy (BRD v0.9 BR-17, BR-TEA-15, RB-75 đến RB-82). Luồng, phiếu, đọc trang: [essay-exams.md](essay-exams.md). Mọi endpoint cần vai trò Giảng viên trong tổ chức của lớp; sau khi tạo chỉ chủ bài thao tác (hiện code chỉ kiểm chủ bài, sửa trong SCRUM-185). Riêng `my-result` cho sinh viên có bài làm đã duyệt trong bài đã công bố. Trạng thái `DRAFT` → `COLLECTING` → `PUBLISHED`.
+Bài kiểm tra tự luận trên giấy (BRD v0.9 BR-17, BR-TEA-15, RB-75 đến RB-82). Luồng, phiếu, đọc trang: [essay-exams.md](essay-exams.md). Danh sách cần vai trò Giảng viên ở một tổ chức (`ORG_ROLE_REQUIRED`, RB-46); mọi endpoint theo bài cần vai trò Giảng viên trong tổ chức của lớp và là chủ bài (`ORG_ROLE_REQUIRED`, `NOT_OWNER`, RB-19, RB-46). Riêng `my-result` cho sinh viên có bài làm đã duyệt trong bài đã công bố. Trạng thái `DRAFT` → `COLLECTING` → `PUBLISHED`.
 
 | Phương thức | Đường dẫn                                 | Quyền     | Việc                                                                                                      | Feature, quy tắc         |
 | ----------- | ----------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------- | ------------------------ |
