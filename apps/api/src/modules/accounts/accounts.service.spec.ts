@@ -2,6 +2,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { EVENTS } from '../../common/events';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import { AccountsPolicy } from './accounts.policy';
 import {
@@ -68,6 +69,7 @@ const invitation = (
 });
 
 async function setup() {
+  const events = { emit: jest.fn() };
   const repo: jest.Mocked<AccountsRepository> = {
     findProfile: jest.fn(),
     updateName: jest.fn(),
@@ -79,7 +81,11 @@ async function setup() {
     anonymize: jest.fn(),
     findExportData: jest.fn(),
   };
-  const supabase = { isConfigured: true, isEmailConfirmed: jest.fn() };
+  const supabase = {
+    isConfigured: true,
+    isEmailConfirmed: jest.fn(),
+    deleteUser: jest.fn(),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       AccountsService,
@@ -87,7 +93,7 @@ async function setup() {
       { provide: ACCOUNTS_REPOSITORY, useValue: repo },
       { provide: ClockService, useValue: { now: () => NOW } },
       { provide: SupabaseAdminService, useValue: supabase },
-      { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+      { provide: EventEmitter2, useValue: events },
     ],
   }).compile();
   return {
@@ -95,6 +101,7 @@ async function setup() {
     policy: moduleRef.get(AccountsPolicy),
     repo,
     supabase,
+    events,
   };
 }
 
@@ -454,36 +461,161 @@ describe('AccountsService', () => {
   });
 
   describe('acceptTerms (F36, SCRUM-174)', () => {
-    it.todo(
-      'phiên bản khác LEGAL_TERMS_VERSION trả TERMS_VERSION_OUTDATED (RB-62)',
-    );
-    it.todo(
-      'ghi phiên bản và thời điểm theo clock.now(), trả mustAcceptTerms = false',
-    );
-    it.todo('đồng ý lại cùng phiên bản vẫn thành công');
+    it('phiên bản khác LEGAL_TERMS_VERSION trả TERMS_VERSION_OUTDATED (RB-62)', async () => {
+      const { service, repo } = await setup();
+      await expect(
+        service.acceptTerms(HA, { termsVersion: 'old' }),
+      ).rejects.toMatchObject({ code: 'TERMS_VERSION_OUTDATED' });
+      expect(repo.acceptTerms).not.toHaveBeenCalled();
+    });
+    it('ghi phiên bản và thời điểm theo clock.now()', async () => {
+      const { service, repo } = await setup();
+      repo.acceptTerms.mockResolvedValue({
+        id: HA.id,
+        email: HA.email,
+        name: HA.name,
+        activeOrgId: null,
+        termsVersion: '1.0',
+        termsAcceptedAt: NOW,
+        deletedAt: null,
+        theme: 'SYSTEM',
+        locale: 'VI',
+        isPlatformAdmin: false,
+        createdAt: NOW,
+        updatedAt: NOW,
+        memberships: [],
+      });
+      const me = await service.acceptTerms(HA, { termsVersion: '1.0' });
+      expect(repo.acceptTerms).toHaveBeenCalledWith(HA.id, '1.0', NOW);
+      expect(me.mustAcceptTerms).toBe(false);
+    });
+    it('đồng ý lại cùng phiên bản vẫn thành công', async () => {
+      const { service, repo } = await setup();
+      repo.acceptTerms.mockResolvedValue({
+        id: HA.id,
+        email: HA.email,
+        name: HA.name,
+        activeOrgId: null,
+        termsVersion: '1.0',
+        termsAcceptedAt: NOW,
+        deletedAt: null,
+        theme: 'SYSTEM',
+        locale: 'VI',
+        isPlatformAdmin: false,
+        createdAt: NOW,
+        updatedAt: NOW,
+        memberships: [],
+      });
+      await expect(
+        service.acceptTerms(HA, { termsVersion: '1.0' }),
+      ).resolves.toMatchObject({ mustAcceptTerms: false });
+    });
   });
 
   describe('checkDeletion (F36, SCRUM-174)', () => {
-    it.todo('canDelete = true khi không có lý do chặn');
-    it.todo('trả đủ lý do chặn từ repository (RB-65)');
+    it('canDelete true khi không có lý do chặn', async () => {
+      const { service, repo } = await setup();
+      repo.findDeletionBlockers.mockResolvedValue([]);
+      await expect(service.checkDeletion(HA)).resolves.toEqual({
+        canDelete: true,
+        blockers: [],
+      });
+    });
+    it('trả lý do chặn từ repository', async () => {
+      const { service, repo } = await setup();
+      repo.findDeletionBlockers.mockResolvedValue(['LIVE_RUNNING']);
+      await expect(service.checkDeletion(HA)).resolves.toEqual({
+        canDelete: false,
+        blockers: ['LIVE_RUNNING'],
+      });
+    });
   });
 
   describe('deleteMe (F36, SCRUM-174)', () => {
-    it.todo(
-      'email xác nhận sai trả ACCOUNT_DELETE_CONFIRM_MISMATCH, không gọi anonymize (RB-63)',
-    );
-    it.todo('email xác nhận khác chữ hoa vẫn hợp lệ');
-    it.todo(
-      'còn lý do chặn trả ACCOUNT_DELETE_BLOCKED, không gọi anonymize (RB-65)',
-    );
-    it.todo('ẩn danh trước rồi xoá người dùng Supabase (RB-64)');
-    it.todo('Supabase lỗi sau khi đã ẩn danh vẫn coi là xoá xong');
-    it.todo('phát sự kiện nhật ký account.delete (RB-69)');
+    it('email sai từ chối và không ẩn danh', async () => {
+      const { service, repo } = await setup();
+      await expect(
+        service.deleteMe(HA, { confirmEmail: 'other@hcmus.edu.vn' }),
+      ).rejects.toMatchObject({ code: 'ACCOUNT_DELETE_CONFIRM_MISMATCH' });
+      expect(repo.anonymize).not.toHaveBeenCalled();
+    });
+    it('chặn xoá khi còn tài nguyên mở', async () => {
+      const { service, repo } = await setup();
+      repo.findDeletionBlockers.mockResolvedValue(['ASSIGNMENT_OPEN']);
+      await expect(
+        service.deleteMe(HA, { confirmEmail: HA.email }),
+      ).rejects.toMatchObject({ code: 'ACCOUNT_DELETE_BLOCKED' });
+    });
+    it('ẩn danh và xử lý email không phân biệt hoa thường', async () => {
+      const { service, repo, supabase } = await setup();
+      repo.findDeletionBlockers.mockResolvedValue([]);
+      await service.deleteMe(HA, { confirmEmail: HA.email.toUpperCase() });
+      expect(repo.anonymize).toHaveBeenCalledWith(HA.id, NOW);
+      expect(supabase.deleteUser).toHaveBeenCalledWith(HA.id);
+    });
+    it('Supabase lỗi vẫn phát audit sau khi ẩn danh', async () => {
+      const { service, repo, supabase, events } = await setup();
+      repo.findDeletionBlockers.mockResolvedValue([]);
+      supabase.deleteUser.mockRejectedValue(new Error('provider unavailable'));
+      await expect(
+        service.deleteMe(HA, { confirmEmail: HA.email }),
+      ).resolves.toBeUndefined();
+      expect(repo.anonymize).toHaveBeenCalled();
+      expect(events.emit).toHaveBeenCalledWith(EVENTS.auditAction, {
+        action: 'account.delete',
+        actorId: HA.id,
+        targetId: HA.id,
+        orgId: null,
+      });
+    });
   });
 
   describe('exportMyData (F36, SCRUM-174)', () => {
-    it.todo('chỉ đọc dữ liệu của chính người gọi (RB-66)');
-    it.todo('ngày giờ trả dạng ISO, exportedAt theo clock.now()');
+    it('đọc export theo id của người gọi', async () => {
+      const { service, repo } = await setup();
+      const account = {
+        id: HA.id,
+        email: HA.email,
+        name: HA.name,
+        termsVersion: null,
+        termsAcceptedAt: null,
+        createdAt: NOW,
+      } as never;
+      repo.findExportData.mockResolvedValue({
+        account,
+        memberships: [],
+        classes: [],
+        attempts: [],
+        liveParticipations: [],
+        paperExams: [],
+        quizzes: [],
+      });
+      const out = await service.exportMyData(HA);
+      expect(repo.findExportData).toHaveBeenCalledWith(HA.id);
+      expect(out.exportedAt).toBe(NOW.toISOString());
+    });
+    it('định dạng exportedAt ISO theo clock.now()', async () => {
+      const { service, repo } = await setup();
+      repo.findExportData.mockResolvedValue({
+        account: {
+          id: HA.id,
+          email: HA.email,
+          name: HA.name,
+          termsVersion: null,
+          termsAcceptedAt: null,
+          createdAt: NOW,
+        } as never,
+        memberships: [],
+        classes: [],
+        attempts: [],
+        liveParticipations: [],
+        paperExams: [],
+        quizzes: [],
+      });
+      await expect(service.exportMyData(HA)).resolves.toMatchObject({
+        exportedAt: NOW.toISOString(),
+      });
+    });
   });
 });
 

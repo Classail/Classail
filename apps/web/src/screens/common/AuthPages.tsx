@@ -21,6 +21,7 @@ import { ACCOUNT_LIMITS } from '@aquora/contracts';
 import { captchaPending, useCaptcha } from './Turnstile';
 import { tr, useT } from '../../lib/i18n';
 import { aAuth } from '../../lib/i18n/messages/a-auth';
+import { gPrivacy } from '../../lib/i18n/messages/g-privacy';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const emailFormat = () => tr(aAuth, 'error.emailFormat');
@@ -201,6 +202,7 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const captcha = useCaptcha();
   const t = useT(aAuth);
+  const tp = useT(gPrivacy);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -286,6 +288,11 @@ export function RegisterPage() {
           {submitting ? t('register.submitting') : t('register.submit')}
         </Button>
         <p className="sm muted">{t('register.note')}</p>
+        <p className="sm muted">
+          {tp('register.before')}{' '}
+          <Link to="/terms">{tp('register.terms')}</Link> {tp('register.and')}{' '}
+          <Link to="/privacy">{tp('register.privacy')}</Link>.
+        </p>
       </form>
     </Frame>
   );

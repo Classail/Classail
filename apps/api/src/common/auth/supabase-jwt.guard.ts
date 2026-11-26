@@ -147,6 +147,7 @@ export class SupabaseJwtGuard implements CanActivate {
         id: true,
         email: true,
         name: true,
+        deletedAt: true,
         activeOrgId: true,
         isPlatformAdmin: true,
         memberships: {
@@ -159,6 +160,11 @@ export class SupabaseJwtGuard implements CanActivate {
       throw new AppError(
         'UNAUTHENTICATED',
         'Không tìm thấy tài khoản tương ứng với phiên đăng nhập. Kiểm tra trigger tạo accounts (docs/backend/supabase.md mục 5).',
+      );
+    if (account.deletedAt)
+      throw new AppError(
+        'UNAUTHENTICATED',
+        'Phiên đăng nhập không hợp lệ hoặc tài khoản không còn hoạt động.',
       );
     return account;
   }

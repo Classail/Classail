@@ -13,6 +13,11 @@ import { P } from '@/routes';
 import { ErrorState, SkelCards } from '@/ui';
 import { useT } from '@/lib/i18n';
 import { aShell } from '@/lib/i18n/messages/a-shell';
+import { api, errorMessage } from '@/lib/api';
+import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
+import { useState } from 'react';
+import { Button, Card } from '@/ui';
+import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
 
 function SessionLoading() {
   return (
@@ -31,6 +36,7 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
   const status = useSession((s) => s.status);
   const error = useSession((s) => s.error);
   const load = useSession((s) => s.load);
+  const me = useMe();
   const loc = useLocation();
   const t = useT(aShell);
   if (status === 'loading') return <SessionLoading />;
@@ -46,7 +52,56 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
     );
   if (status === 'anonymous')
     return <Navigate to={P.login(loc.pathname + loc.search)} replace />;
+  if (me?.mustAcceptTerms) return <TermsAcceptance />;
   return <>{children}</>;
+}
+
+function TermsAcceptance() {
+  const load = useSession((s) => s.load);
+  const t = useT(gPrivacy);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <main
+      className="aq page-bg"
+      style={{
+        minHeight: '100vh',
+        padding: 28,
+        display: 'grid',
+        placeItems: 'center',
+      }}
+    >
+      <Card style={{ maxWidth: 720, padding: 28 }}>
+        <h1 className="h2">{t('consent.title')}</h1>
+        <p>{t('consent.body', { version: LEGAL_TERMS_VERSION })}</p>
+        <p style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+          <a href="/terms">{t('consent.terms')}</a>
+          <a href="/privacy">{t('consent.privacy')}</a>
+        </p>
+        {error && <p role="alert">{error}</p>}
+        <Button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError('');
+            try {
+              await api('/me/terms-acceptance', {
+                method: 'POST',
+                body: { termsVersion: LEGAL_TERMS_VERSION },
+              });
+              await load();
+            } catch (e) {
+              setError(errorMessage(e, t('consent.failed')));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {t('consent.accept')}
+        </Button>
+      </Card>
+    </main>
+  );
 }
 
 /**
