@@ -454,6 +454,55 @@ describe('AssignmentsService', () => {
     );
   });
 
+  it('theo dõi bài lớp chặn chủ bài đã mất vai trò Giảng viên (ORG_ROLE_REQUIRED)', async () => {
+    const { service, repo } = await setup();
+    repo.findWithProgress.mockResolvedValue({
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: 'class',
+      title: 'Bài CSC',
+      questions: SNAPSHOT as unknown as Prisma.JsonValue,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+      recipients: [],
+      attempts: [],
+    } as never);
+    const learner = {
+      ...HA,
+      memberships: [{ orgId: ORG, role: 'LEARNER' as const }],
+    };
+    await expect(service.get(learner, 'assignment')).rejects.toMatchObject({
+      code: 'ORG_ROLE_REQUIRED',
+    });
+  });
+
+  it('đóng bài lớp chặn chủ bài đã mất vai trò Giảng viên (ORG_ROLE_REQUIRED)', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue({
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: 'class',
+      title: 'Bài CSC',
+      questions: SNAPSHOT as unknown as Prisma.JsonValue,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+    } as AssignmentRecord);
+    const learner = {
+      ...HA,
+      memberships: [{ orgId: ORG, role: 'LEARNER' as const }],
+    };
+    await expect(service.close(learner, 'assignment')).rejects.toMatchObject({
+      code: 'ORG_ROLE_REQUIRED',
+    });
+    expect(repo.closeWithAttempts).not.toHaveBeenCalled();
+  });
+
   it('close emit sau khi repository đóng thành công', async () => {
     const { service, repo, events } = await setup();
     repo.findById.mockResolvedValue({
@@ -1431,13 +1480,16 @@ describe('SCRUM-50: tiến độ lớp theo danh sách đã giao', () => {
     },
   );
 
-  it.each([MINH, { ...HA, id: 'other-teacher' }])(
-    'khác chủ bài không đọc được tiến độ ($id)',
-    async (user) => {
+  it.each([
+    [MINH, 'ORG_ROLE_REQUIRED'],
+    [{ ...HA, id: 'other-teacher' }, 'NOT_OWNER'],
+  ] as const)(
+    'người không có vai trò hoặc không phải chủ bài bị chặn ($id)',
+    async (user, code) => {
       const { service, repo } = await setup();
       repo.findWithProgress.mockResolvedValue(fixture());
       await expect(service.get(user, assignmentId)).rejects.toMatchObject({
-        code: 'NOT_OWNER',
+        code,
       });
     },
   );

@@ -58,7 +58,7 @@ const examRow = (
   publishedAt: null,
   imagesPurgedAt: null,
   aiBudgetNotifiedAt: null,
-  classroom: { name: 'CSC10004 · Nhóm 2' },
+  classroom: { name: 'CSC10004 · Nhóm 2', orgId: HCMUS },
   questions: [
     {
       id: 'q0',
@@ -157,6 +157,17 @@ const classroom = (patch = {}) =>
   }) as never;
 
 describe('EssayExamsService', () => {
+  it('chặn chủ bài đã mất vai trò Giảng viên trong tổ chức (ORG_ROLE_REQUIRED)', async () => {
+    const { service, repo } = await setup();
+    repo.findExamById.mockResolvedValue(examRow());
+    const learner = {
+      ...HA,
+      memberships: [{ orgId: HCMUS, role: 'LEARNER' as const }],
+    };
+    await expect(service.get(learner, EXAM_ID)).rejects.toMatchObject({
+      code: 'ORG_ROLE_REQUIRED',
+    });
+  });
   describe('create', () => {
     it('tạo bài cho lớp của mình, tính số trang theo bố cục phiếu (RB-75, RB-76)', async () => {
       const { service, repo } = await setup();

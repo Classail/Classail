@@ -15,6 +15,10 @@ export class EssayExamsPolicy {
     requireTeacherRole(user, orgId);
   }
 
+  assertTeacherRole(user: AuthUser): void {
+    requireTeacherRole(user);
+  }
+
   assertOwner(user: AuthUser, exam: Pick<EssayExam, 'ownerId'>): void {
     requireOwner(user, exam.ownerId);
   }

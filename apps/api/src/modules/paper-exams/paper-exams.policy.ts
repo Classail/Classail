@@ -19,6 +19,10 @@ export class PaperExamsPolicy {
     requireTeacherRole(user, orgId);
   }
 
+  assertTeacherRole(user: AuthUser): void {
+    requireTeacherRole(user);
+  }
+
   /** Chỉ chủ bài xem, sửa, quét phiếu, xem kết quả (RB-19). Giảng viên khác nhận NOT_OWNER. */
   assertOwner(user: AuthUser, exam: Pick<PaperExam, 'ownerId'>): void {
     requireOwner(user, exam.ownerId);

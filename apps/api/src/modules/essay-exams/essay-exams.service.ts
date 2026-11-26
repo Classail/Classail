@@ -119,11 +119,12 @@ export class EssayExamsService {
     private readonly clock: ClockService,
   ) {}
 
-  /** GET /essay-exams — bài tôi tạo; lọc classId, status, q; mới tạo trước. */
+  /** GET /essay-exams — cần vai trò Giảng viên ở một tổ chức (ORG_ROLE_REQUIRED); bài tôi tạo; lọc classId, status, q; mới tạo trước. */
   async list(
     user: AuthUser,
     query: EssayExamQueryDto,
   ): Promise<Paginated<EssayExamSummary>> {
+    this.policy.assertTeacherRole(user);
     const { items, total } = await this.repo.listExams({
       ownerId: user.id,
       classId: query.classId,
@@ -635,6 +636,7 @@ export class EssayExamsService {
     if (!page)
       throw new AppError('ESSAY_PAGE_NOT_FOUND', 'Không tìm thấy trang ảnh.');
     const exam = page.exam;
+    this.policy.assertTeacherIn(user, exam.classroom.orgId);
     this.policy.assertOwner(user, exam);
     this.policy.assertCollecting(exam);
     // Trang đã khớp (có thể gom nhầm sinh viên) chuyển hay bỏ được, trừ khi bài làm đang giữ nó đã duyệt.
@@ -877,6 +879,7 @@ export class EssayExamsService {
     const script = await this.repo.findScriptById(scriptId);
     if (!script)
       throw new AppError('ESSAY_SCRIPT_NOT_FOUND', 'Không tìm thấy bài làm.');
+    this.policy.assertTeacherIn(user, script.exam.classroom.orgId);
     this.policy.assertOwner(user, script.exam);
     return script;
   }
@@ -946,6 +949,7 @@ export class EssayExamsService {
     const exam = await this.repo.findExamById(examId);
     if (!exam)
       throw new AppError('ESSAY_EXAM_NOT_FOUND', 'Không tìm thấy bài tự luận.');
+    this.policy.assertTeacherIn(user, exam.classroom.orgId);
     this.policy.assertOwner(user, exam);
     return exam;
   }

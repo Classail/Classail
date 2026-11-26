@@ -19,13 +19,18 @@ import type {
 } from './paper-exams.repository';
 
 const examInclude = {
-  classroom: { select: { name: true } },
+  classroom: { select: { name: true, orgId: true } },
   _count: { select: { versions: true, sheets: true } },
   versions: { orderBy: { code: 'asc' } },
 } satisfies Prisma.PaperExamInclude;
 
 const sheetInclude = {
-  exam: { include: { versions: { orderBy: { code: 'asc' } } } },
+  exam: {
+    include: {
+      classroom: { select: { orgId: true } },
+      versions: { orderBy: { code: 'asc' } },
+    },
+  },
   account: { select: { name: true } },
 } satisfies Prisma.PaperSheetInclude;
 
@@ -62,7 +67,7 @@ export class PaperExamsPrismaRepository implements PaperExamsRepository {
         skip: filter.skip,
         take: filter.take,
         include: {
-          classroom: { select: { name: true } },
+          classroom: { select: { name: true, orgId: true } },
           _count: { select: { versions: true, sheets: true } },
         },
       }),

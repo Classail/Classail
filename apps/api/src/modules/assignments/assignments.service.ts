@@ -158,7 +158,7 @@ export class AssignmentsService {
   /**
    * GET /assignments/{id} — theo dõi bài giao (T-08, RB-30).
    * Quy tắc:
-   * - Không có bài thì ASSIGNMENT_NOT_FOUND; chỉ chủ sở hữu (NOT_OWNER, RB-19).
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND; cần vai trò Giảng viên trong tổ chức của lớp (ORG_ROLE_REQUIRED, RB-46), sau đó chỉ chủ sở hữu (NOT_OWNER, RB-19).
    * - Mỗi người trong danh sách được giao có trạng thái NOT_STARTED, IN_PROGRESS, SUBMITTED hoặc AUTO_CLOSED;
    *   người chưa bắt đầu không có lượt, không có điểm 0 (RB-15, RB-30).
    * - completionRate = lượt chốt / số người được giao x 100, làm tròn 2 chữ số (RB-30, AC-12: 20/30 → 66,67).
@@ -167,6 +167,7 @@ export class AssignmentsService {
     const assignment = await this.repo.findWithProgress(assignmentId);
     if (!assignment)
       throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
+    this.policy.assertCanAssign(user, assignment.classroom?.orgId);
     this.policy.assertOwner(user, assignment);
     return toAssignmentDetail(assignment);
   }
@@ -174,7 +175,7 @@ export class AssignmentsService {
   /**
    * POST /assignments/{id}/close — đóng bài và công bố kết quả (T-08, BR-TEA-07).
    * Quy tắc:
-   * - Không có bài thì ASSIGNMENT_NOT_FOUND; chỉ chủ sở hữu (NOT_OWNER, RB-19).
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND; cần vai trò Giảng viên trong tổ chức của lớp (ORG_ROLE_REQUIRED, RB-46), sau đó chỉ chủ sở hữu (NOT_OWNER, RB-19).
    * - Chỉ OPEN → CLOSED (assertTransition với ASSIGNMENT_TRANSITIONS); đã đóng thì ASSIGNMENT_CLOSED (RB-12).
    * - Một giao dịch (repo.closeWithAttempts): đặt CLOSED, closedAt = clock.now() và chốt mọi lượt IN_PROGRESS thành
    *   AUTO_CLOSED theo đáp án đã lưu (RB-15). Repo trả null nghĩa là yêu cầu đóng khác vừa thắng → ASSIGNMENT_CLOSED (RB-20).
@@ -186,6 +187,7 @@ export class AssignmentsService {
     const assignment = await this.repo.findById(assignmentId);
     if (!assignment)
       throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
+    this.policy.assertCanAssign(user, assignment.classroom?.orgId);
     this.policy.assertOwner(user, assignment);
     assertTransition(
       ASSIGNMENT_TRANSITIONS,

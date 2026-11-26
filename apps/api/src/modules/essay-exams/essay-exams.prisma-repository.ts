@@ -24,7 +24,7 @@ import type {
 } from './essay-exams.repository';
 
 const examInclude = {
-  classroom: { select: { name: true } },
+  classroom: { select: { name: true, orgId: true } },
   questions: { orderBy: { position: 'asc' } },
   _count: { select: { scripts: true, pages: true } },
 } satisfies Prisma.EssayExamInclude;
