@@ -1,11 +1,13 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EVENTS } from '../../common/events';
 import type {
   AccountDeletionCheck,
   AccountExport,
   InvitationView,
   MeResponse,
 } from '@aquora/contracts';
+import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { ClockService } from '../../infrastructure/clock/clock.service';
@@ -17,7 +19,11 @@ import type {
   UpdateMeDto,
   UpdatePreferencesDto,
 } from './accounts.dto';
-import { toInvitationView, toMeResponse } from './accounts.mapper';
+import {
+  toAccountExport,
+  toInvitationView,
+  toMeResponse,
+} from './accounts.mapper';
 import { AccountsPolicy } from './accounts.policy';
 import {
   ACCOUNTS_REPOSITORY,
@@ -33,6 +39,7 @@ import {
  */
 @Injectable()
 export class AccountsService {
+  private readonly logger = new Logger(AccountsService.name);
   constructor(
     @Inject(ACCOUNTS_REPOSITORY) private readonly repo: AccountsRepository,
     private readonly policy: AccountsPolicy,
@@ -154,9 +161,18 @@ export class AccountsService {
    * - Mọi loại tài khoản, kể cả tài khoản quản trị tổ chức, đều phải đồng ý.
    */
   async acceptTerms(user: AuthUser, dto: AcceptTermsDto): Promise<MeResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-174): đồng ý điều khoản ${dto.termsVersion} cho ${user.id}`,
+    if (dto.termsVersion !== LEGAL_TERMS_VERSION) {
+      throw new AppError(
+        'TERMS_VERSION_OUTDATED',
+        'Điều khoản đã được cập nhật. Hãy tải lại trang và xem phiên bản mới.',
+      );
+    }
+    const profile = await this.repo.acceptTerms(
+      user.id,
+      dto.termsVersion,
+      this.clock.now(),
     );
+    return this.buildMeResponse(profile, user);
   }
 
   /**
@@ -165,9 +181,8 @@ export class AccountsService {
    * - blockers = repo.findDeletionBlockers(user.id); canDelete = blockers rỗng.
    */
   async checkDeletion(user: AuthUser): Promise<AccountDeletionCheck> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-174): kiểm tra chặn xoá tài khoản ${user.id}`,
-    );
+    const blockers = await this.repo.findDeletionBlockers(user.id);
+    return { canDelete: blockers.length === 0, blockers };
   }
 
   /**
@@ -182,9 +197,43 @@ export class AccountsService {
    *   còn hạn tới 1 giờ sau khi xoá.
    */
   async deleteMe(user: AuthUser, dto: DeleteAccountDto): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-174): xoá tài khoản ${user.id} sau khi xác nhận ${dto.confirmEmail.length} ký tự`,
-    );
+    if (
+      dto.confirmEmail.toLocaleLowerCase() !== user.email.toLocaleLowerCase()
+    ) {
+      throw new AppError(
+        'ACCOUNT_DELETE_CONFIRM_MISMATCH',
+        'Email xác nhận không khớp với tài khoản.',
+      );
+    }
+    const blockers = await this.repo.findDeletionBlockers(user.id);
+    if (blockers.length) {
+      const labels: Record<string, string> = {
+        ORG_ADMIN_WITH_MEMBERS:
+          'bạn đang là quản trị viên tổ chức còn thành viên',
+        LIVE_RUNNING: 'bạn đang có phiên live chưa kết thúc',
+        ASSIGNMENT_OPEN: 'bạn đang có bài giao còn mở',
+        PAPER_EXAM_OPEN:
+          'bạn đang có bài kiểm tra giấy chưa công bố đã có phiếu',
+      };
+      throw new AppError(
+        'ACCOUNT_DELETE_BLOCKED',
+        `Chưa thể xoá tài khoản vì ${blockers.map((b) => labels[b] ?? b).join('; ')}.`,
+      );
+    }
+    await this.repo.anonymize(user.id, this.clock.now());
+    try {
+      if (this.supabase.isConfigured) await this.supabase.deleteUser(user.id);
+    } catch (error) {
+      this.logger.error(
+        `Không xoá được thông tin xác thực Supabase của tài khoản ${user.id}: ${(error as Error).message}`,
+      );
+    }
+    this.events?.emit(EVENTS.auditAction, {
+      action: 'account.delete',
+      actorId: user.id,
+      targetId: user.id,
+      orgId: null,
+    });
   }
 
   /**
@@ -195,8 +244,7 @@ export class AccountsService {
    * - Giới hạn tần suất RATE_LIMITS.exportData (RB-70) do F37 gắn ở controller.
    */
   async exportMyData(user: AuthUser): Promise<AccountExport> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-174): tải dữ liệu của tài khoản ${user.id}`,
-    );
+    const record = await this.repo.findExportData(user.id);
+    return toAccountExport(record, this.clock.now());
   }
 }

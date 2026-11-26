@@ -1,9 +1,10 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type {
   AccountDeletionBlocker,
   Locale,
   ThemePreference,
 } from '@aquora/contracts';
+import { DELETED_ACCOUNT_NAME } from '@aquora/contracts';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   AccountExportRecord,
@@ -11,6 +12,7 @@ import type {
   AccountsRepository,
   InvitationRecord,
 } from './accounts.repository';
+import { scoreAnswers, toAnswerArray } from '../assignments/assignments.mapper';
 
 @Injectable()
 export class AccountsPrismaRepository implements AccountsRepository {
@@ -99,26 +101,201 @@ export class AccountsPrismaRepository implements AccountsRepository {
     termsVersion: string,
     at: Date,
   ): Promise<AccountProfile> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-174): account.update ${accountId} data termsVersion ${termsVersion}, termsAcceptedAt ${at.toISOString()}; include memberships như findProfile`,
-    );
+    return this.prisma.db.account.update({
+      where: { id: accountId },
+      data: { termsVersion, termsAcceptedAt: at },
+      include: {
+        memberships: {
+          where: { status: 'JOINED' },
+          include: { org: { select: { name: true } } },
+          orderBy: { invitedAt: 'asc' },
+        },
+      },
+    });
   }
 
-  findDeletionBlockers(accountId: string): Promise<AccountDeletionBlocker[]> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-174): đếm song song (Promise.all) tổ chức ${accountId} là ADMIN còn thành viên khác, liveSession LOBBY/RUNNING, assignment OPEN, paperExam chưa PUBLISHED có phiếu`,
-    );
+  async findDeletionBlockers(
+    accountId: string,
+  ): Promise<AccountDeletionBlocker[]> {
+    const [admins, live, assignments, exams] = await Promise.all([
+      this.prisma.db.orgMember.findMany({
+        where: {
+          accountId,
+          role: 'ADMIN',
+          status: 'JOINED',
+          org: {
+            members: {
+              some: { status: 'JOINED', accountId: { not: accountId } },
+            },
+          },
+        },
+        select: { id: true },
+      }),
+      this.prisma.db.liveSession.count({
+        where: { ownerId: accountId, status: { in: ['WAITING', 'RUNNING'] } },
+      }),
+      this.prisma.db.assignment.count({
+        where: { ownerId: accountId, status: 'OPEN' },
+      }),
+      this.prisma.db.paperExam.count({
+        where: {
+          ownerId: accountId,
+          status: { not: 'PUBLISHED' },
+          sheets: { some: {} },
+        },
+      }),
+    ]);
+    return [
+      ...(admins.length ? ['ORG_ADMIN_WITH_MEMBERS' as const] : []),
+      ...(live ? ['LIVE_RUNNING' as const] : []),
+      ...(assignments ? ['ASSIGNMENT_OPEN' as const] : []),
+      ...(exams ? ['PAPER_EXAM_OPEN' as const] : []),
+    ];
   }
 
-  anonymize(accountId: string, at: Date): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-174): $transaction: account.update ${accountId} (tên, email ẩn danh, activeOrgId null, deletedAt ${at.toISOString()}), quiz.updateMany visibility PRIVATE, notification.deleteMany (database ${this.prisma.isConfigured ? 'đã nối' : 'chưa nối'})`,
-    );
+  async anonymize(accountId: string, at: Date): Promise<void> {
+    await this.prisma.db.$transaction(async (tx) => {
+      await tx.account.update({
+        where: { id: accountId },
+        data: {
+          name: DELETED_ACCOUNT_NAME,
+          email: `deleted-${accountId}@deleted.invalid`,
+          activeOrgId: null,
+          deletedAt: at,
+        },
+      });
+      await tx.orgMember.updateMany({
+        where: { accountId },
+        data: {
+          name: DELETED_ACCOUNT_NAME,
+          email: `deleted-${accountId}@deleted.invalid`,
+        },
+      });
+      await tx.assignmentRecipient.updateMany({
+        where: { accountId },
+        data: { name: DELETED_ACCOUNT_NAME },
+      });
+      await tx.liveParticipant.updateMany({
+        where: { OR: [{ accountId }, { linkedAccountId: accountId }] },
+        data: { name: DELETED_ACCOUNT_NAME },
+      });
+      await tx.quiz.updateMany({
+        where: { ownerId: accountId },
+        data: { visibility: 'PRIVATE' },
+      });
+      await tx.notification.deleteMany({ where: { accountId } });
+    });
   }
 
-  findExportData(accountId: string): Promise<AccountExportRecord> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-174): đọc song song account, org_members JOINED, class_members, attempts (điểm chỉ khi đã công bố), live_participants theo accountId hoặc linkedAccountId, paper_sheets đã công bố, quizzes của ${accountId}`,
-    );
+  async findExportData(accountId: string): Promise<AccountExportRecord> {
+    const [account, memberships, classes, attempts, live, sheets, quizzes] =
+      await Promise.all([
+        this.prisma.db.account.findUniqueOrThrow({ where: { id: accountId } }),
+        this.prisma.db.orgMember.findMany({
+          where: { accountId, status: 'JOINED' },
+          include: { org: { select: { name: true } } },
+          orderBy: { respondedAt: 'asc' },
+        }),
+        this.prisma.db.classMember.findMany({
+          where: { accountId },
+          include: {
+            classroom: { include: { subject: { select: { code: true } } } },
+          },
+          orderBy: { joinedAt: 'asc' },
+        }),
+        this.prisma.db.attempt.findMany({
+          where: { accountId },
+          include: {
+            answers: true,
+            assignment: {
+              select: {
+                title: true,
+                status: true,
+                questions: true,
+                classroom: { select: { name: true } },
+              },
+            },
+          },
+          orderBy: { startedAt: 'desc' },
+        }),
+        this.prisma.db.liveParticipant.findMany({
+          where: { OR: [{ accountId }, { linkedAccountId: accountId }] },
+          include: {
+            session: { select: { title: true, endedAt: true } },
+            answers: { select: { points: true } },
+          },
+          orderBy: { joinedAt: 'desc' },
+        }),
+        this.prisma.db.paperSheet.findMany({
+          where: {
+            accountId,
+            exam: { status: 'PUBLISHED', publishedAt: { not: null } },
+          },
+          include: {
+            exam: { include: { classroom: { select: { name: true } } } },
+          },
+          orderBy: { scannedAt: 'desc' },
+        }),
+        this.prisma.db.quiz.findMany({
+          where: { ownerId: accountId },
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            visibility: true,
+            updatedAt: true,
+          },
+          orderBy: { updatedAt: 'desc' },
+        }),
+      ]);
+    return {
+      account,
+      memberships: memberships.map((m) => ({
+        orgName: m.org.name,
+        role: m.role,
+        studentId: m.studentId,
+        respondedAt: m.respondedAt,
+      })),
+      classes: classes.map((m) => ({
+        className: m.classroom.name,
+        subjectCode: m.classroom.subject?.code ?? null,
+        joinedAt: m.joinedAt,
+      })),
+      attempts: attempts.map((a) => {
+        const published = a.assignment.status === 'CLOSED';
+        const snapshot = a.assignment.questions as never[];
+        const result = published
+          ? scoreAnswers(snapshot, toAnswerArray(snapshot.length, a.answers))
+          : null;
+        return {
+          assignmentTitle: a.assignment.title,
+          className: a.assignment.classroom?.name ?? null,
+          submittedAt: a.submittedAt,
+          score: result?.score ?? null,
+          correct: result?.correctCount ?? null,
+          total: (a.assignment.questions as unknown[]).length,
+        };
+      }),
+      liveParticipations: live.map((p) => ({
+        quizTitle: p.session.title,
+        displayName: p.name,
+        endedAt: p.session.endedAt,
+        score: p.answers.reduce((n, a) => n + a.points, 0),
+      })),
+      paperExams: sheets.flatMap((s) =>
+        s.exam.publishedAt
+          ? [
+              {
+                title: s.exam.title,
+                className: s.exam.classroom.name,
+                score10:
+                  (s.result as { grade10?: number } | null)?.grade10 ?? null,
+                publishedAt: s.exam.publishedAt,
+              },
+            ]
+          : [],
+      ),
+      quizzes,
+    };
   }
 }

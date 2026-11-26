@@ -31,6 +31,7 @@ import { useApiQuery } from '../../lib/query';
 import { useMe, useSession } from '../../lib/session';
 import { P } from '../../routes';
 import { LearnerShell, TeacherShell } from '../../shells';
+import { AccountPrivacyControls } from './AccountPrivacyControls';
 
 /** Nhãn vai trò trong tổ chức; dịch lúc gọi (trong lúc vẽ hay trong toast). */
 const orgRoleLabel = (role: OrgRole) => tr(aAccount, `account.orgRole.${role}`);
@@ -389,6 +390,8 @@ function AccountBody({ me }: { me: MeResponse }) {
         </div>
         <p className="cap muted">{t('account.signOutHint')}</p>
       </Card>
+
+      <AccountPrivacyControls email={me.email} />
 
       {dialog && (
         <Dialog
