@@ -29,6 +29,7 @@ import { useMe, useSession } from '../../lib/session';
 import { P } from '../../routes';
 import { tr, useLocaleTag, useT } from '@/lib/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
+import { ReportQuizButton } from './ReportQuiz';
 
 type Step = 'intro' | number | 'done';
 /** Lựa chọn của người chơi và kết quả máy chủ chấm cho câu đó (đáp án chỉ có sau khi gửi, RB-45). */
@@ -173,6 +174,7 @@ export function PracticePage() {
               {t('practice.copy')}
             </Button>
           )}
+          <ReportQuizButton quizId={quiz.id} />
         </Card>
       </PublicShell>
     );
@@ -235,6 +237,7 @@ export function PracticePage() {
           <Button variant="ghost" full to={P.explore}>
             {t('practice.otherQuizzes')}
           </Button>
+          <ReportQuizButton quizId={quiz.id} />
         </Card>
       </PublicShell>
     );
