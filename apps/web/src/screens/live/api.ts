@@ -56,11 +56,16 @@ async function request<T>(
   } else if (credentials) {
     headers.set('X-Participant-Token', credentials);
   }
-  const response = await fetch(`${apiUrl}${path}`, {
-    ...init,
-    headers,
-    cache: 'no-store',
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl}${path}`, {
+      ...init,
+      headers,
+      cache: 'no-store',
+    });
+  } catch {
+    throw new LiveApiError(0, 'NETWORK', tr(bLivePlayer, 'api.network'));
+  }
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as {
       code?: string;

@@ -8,7 +8,7 @@ Mỗi lần chạy, kịch bản:
 
 1. Tạo một phiên live mở bằng PIN (chủ phiên Hà, quiz "Ôn tập C++ cơ bản", giáo viên chuyển câu, 60 giây mỗi câu).
 2. Cho N khách vào phòng (`POST /live-sessions/{id}/participants`), mặc định cả N gửi cùng lúc.
-3. Mỗi khách mở một kết nối Socket.IO (namespace `/live`) và hỏi lại `GET /live-sessions/{id}/participants/me` mỗi 2 giây, lệch pha ngẫu nhiên, giống web hiện tại. Màn host hỏi lại `GET /live-sessions/{id}` mỗi 2 giây.
+3. Mỗi khách mở một kết nối Socket.IO (namespace `/live`). Với `MODE=socket`, nhận tín hiệu thì gộp trong cửa sổ 200 ms rồi lấy REST, giống web; các request của từng khách và host được chạy lần lượt. Chế độ mặc định giữ polling 2 giây để so sánh với phiên bản cũ.
 4. Chủ phiên bắt đầu (câu 1), rồi chuyển sang câu 2. Mỗi câu, mỗi khách trả lời sau 0 đến 3 giây kể từ khi nhận tín hiệu.
 5. Kết thúc phiên, đọc bảng xếp hạng.
 
@@ -113,3 +113,17 @@ Phân tích ở ADR-0008. Lần đo nghiệm thu (F7) chạy lại kịch bản 
 Script `live-load.mjs` hỗ trợ `ROUNDS=7` và `QUIZ_ID` của quiz đủ bảy dạng mới. Phản hồi được tạo theo payload REST; không đọc đáp án đúng.
 
 Lần đo local ngày 21/11/2026 với bản tích hợp live (có đồng bộ socket): 300/300 người, mỗi câu nhận đủ 300 đáp án, không lỗi API. p95 gửi đáp án lần lượt 402; 371; 748; 1011; 426; 236; 159 ms cho nhiều đáp án, Đúng/Sai, điền, sắp xếp, ghép cặp, khảo sát và mở. API và Postgres 17 chạy cùng máy Windows với bộ tạo tải. Đây là số liệu của bản tích hợp; cần đo lại staging và kiểm tra điện thoại thật trước nghiệm thu.
+
+## F34 — đo lại local ngày 25/11/2026
+
+Windows, Node 24.16.0, API cổng 3357; Postgres 17 Alpine trong container riêng `aquora-scrum172-pg`, DB `aquora_scrum172_isolated`, cổng 55437. API, DB và máy tạo tải cùng máy; xác thực dev, dữ liệu seed HCMUS. Không dùng DB Supabase chung để tạo phiên hoặc người chơi.
+
+Chạy lần lượt `MODE=socket node apps/api-e2e/load/live-load.mjs N http://localhost:3357` với N = 30, 100, 300, quiz chọn một của seed, 2 câu mỗi phiên. Script gộp tín hiệu trong 200 ms rồi gọi REST, tuần tự hoá request theo từng người và host. Không chạy build/lint đồng thời khi đo.
+
+| Người vào / yêu cầu | Socket lỗi | Thấy câu mới p95 câu 1 / 2 (ms) | Gửi đáp án p95 câu 1 / 2 (ms) | Lỗi API |
+| ------------------- | ---------- | ------------------------------- | ----------------------------- | ------- |
+| 30/30               | 0          | 270 / 262                       | 50 / 18                       | 0       |
+| 100/100             | 0          | 381 / 313                       | 150 / 34                      | 0       |
+| 300/300             | 0          | 491 / 506                       | 247 / 255                     | 0       |
+
+Mỗi câu nhận đủ đáp án của cả phòng. Độ trễ thấy câu tính tới lúc REST trả câu mới, gồm 200 ms gộp tín hiệu; không chỉ đo gói socket. Đạt ngưỡng p95 dưới 1 giây ở 300 người trong lần chạy local này; chưa thay thế số đo staging hoặc kiểm thử giao diện trên điện thoại thật.

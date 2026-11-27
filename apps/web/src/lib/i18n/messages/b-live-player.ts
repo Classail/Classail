@@ -63,6 +63,8 @@ export const bLivePlayer = defineMessages(
       noTicketError: 'Không tìm thấy vé vào phòng trên trình duyệt này.',
       loadFailed: 'Không tải được phòng.',
       lostConnection: 'Mất kết nối với phòng. Đang thử lại…',
+      fallbackSync:
+        'Mất kết nối trực tiếp. Đang kết nối lại; cập nhật dự phòng mỗi 10 giây.',
       afterTimeFailed:
         'Không tải được trạng thái sau khi hết giờ. Đang thử lại…',
       boardFailed: 'Không tải được kết quả cuối phiên.',
@@ -203,6 +205,8 @@ export const bLivePlayer = defineMessages(
       noTicketError: 'No room ticket found in this browser.',
       loadFailed: "Couldn't load the room.",
       lostConnection: 'Lost connection to the room. Retrying…',
+      fallbackSync:
+        'Live connection lost. Reconnecting; checking every 10 seconds.',
       afterTimeFailed: "Couldn't load the status after time ran out. Retrying…",
       boardFailed: "Couldn't load the final results.",
       avatarSaved: 'Character saved',

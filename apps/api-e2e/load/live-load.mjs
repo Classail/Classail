@@ -1,4 +1,4 @@
-// Đo tải một phiên live (docs/testing/load-test.md): N khách vào bằng PIN, hỏi lại REST mỗi 2 giây như web,
+// Đo tải một phiên live (docs/testing/load-test.md): N khách vào bằng PIN; MODE=socket dùng tín hiệu như web,
 // đồng thời nghe Socket.IO; đo độ trễ vào phòng, thấy câu mới, gửi đáp án, màn host thấy đủ đáp án.
 //
 // Chỉ chạy với API trên máy hoặc staging riêng, bật AUTH_DEV_BYPASS (host gửi X-Dev-Account-Id), database đã seed.
@@ -142,7 +142,11 @@ await pool(
       p.signals = [];
       s.on('live.changed', (sig) => {
         p.signals.push({ reason: sig.reason, t: now() });
-        if (SOCKET_MODE) void refetch(p);
+        if (SOCKET_MODE && !p.syncTimer)
+          p.syncTimer = setTimeout(() => {
+            p.syncTimer = null;
+            void refetch(p);
+          }, 200);
       });
       s.on('connect', resolve);
       s.on('connect_error', (e) => {
@@ -171,17 +175,30 @@ await new Promise((r) => {
 const pollMs = [];
 let polling = true;
 async function refetch(p) {
-  const r = await call('GET', `/live-sessions/${sid}/participants/me`, {
-    headers: { 'X-Participant-Token': p.token },
-  });
-  pollMs.push(r.ms);
-  if (r.ok) {
-    const st = r.json;
-    p.question = st.question;
-    const key = `${st.status}:${st.question?.index ?? -1}`;
-    p.seen ??= {};
-    if (!p.seen[key]) p.seen[key] = now();
-  } else err('poll', r.json?.code ?? r.status);
+  if (p.fetching) {
+    p.pending = true;
+    return;
+  }
+  p.fetching = true;
+  try {
+    const r = await call('GET', `/live-sessions/${sid}/participants/me`, {
+      headers: { 'X-Participant-Token': p.token },
+    });
+    pollMs.push(r.ms);
+    if (r.ok) {
+      const st = r.json;
+      p.question = st.question;
+      const key = `${st.status}:${st.question?.index ?? -1}`;
+      p.seen ??= {};
+      if (!p.seen[key]) p.seen[key] = now();
+    } else err('poll', r.json?.code ?? r.status);
+  } finally {
+    p.fetching = false;
+    if (p.pending && polling) {
+      p.pending = false;
+      void refetch(p);
+    }
+  }
 }
 const pollers = SOCKET_MODE
   ? []
@@ -196,19 +213,52 @@ const pollers = SOCKET_MODE
     );
 const hostPollMs = [];
 let hostView = null;
-const hostPoller = (async () => {
-  while (polling) {
+let hostFetching = false;
+let hostPending = false;
+async function refreshHost() {
+  if (hostFetching) {
+    hostPending = true;
+    return;
+  }
+  hostFetching = true;
+  try {
     const r = await call('GET', `/live-sessions/${sid}`, { headers: HOST });
     hostPollMs.push(r.ms);
     if (r.ok) hostView = { ...r.json, t: now() };
-    await sleep(POLL_MS);
+  } finally {
+    hostFetching = false;
+    if (hostPending && polling) {
+      hostPending = false;
+      void refreshHost();
+    }
   }
-})();
+}
+let hostSyncTimer;
+if (SOCKET_MODE)
+  host.on('live.changed', () => {
+    if (hostSyncTimer) return;
+    hostSyncTimer = setTimeout(() => {
+      hostSyncTimer = null;
+      void refreshHost();
+    }, 200);
+  });
+const hostPoller = SOCKET_MODE
+  ? Promise.resolve()
+  : (async () => {
+      while (polling) {
+        await refreshHost();
+        await sleep(POLL_MS);
+      }
+    })();
+await refreshHost();
 await sleep(POLL_MS + 500); // cho vòng hỏi lại chạy ổn định
 
 // Đo thời gian khách thấy câu `index` (qua socket và qua hỏi lại), rồi gửi đáp án trong 0–3 giây
 async function questionRound(label, action, reason, index) {
-  for (const p of joined) p.mark = p.signals.length;
+  for (const p of joined) {
+    p.mark = p.signals.length;
+    p.sigAt = null;
+  }
   const t0 = now();
   const r = await action();
   const actionMs = now() - t0;
@@ -340,7 +390,11 @@ const lb = await call('GET', `/live-sessions/${sid}/leaderboard`, {
 });
 result.leaderboard = { ms: Math.round(lb.ms), total: lb.json?.total };
 result.errors = errors;
-for (const p of joined) p.sock?.close();
+for (const p of joined) {
+  clearTimeout(p.syncTimer);
+  p.sock?.close();
+}
+clearTimeout(hostSyncTimer);
 host.close();
 console.log(JSON.stringify(result));
 process.exit(0);
