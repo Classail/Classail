@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { io } from 'socket.io-client';
 import { ACCOUNTS, CLASSES, QUIZZES } from '../support/data';
 import { hasDatabase, withDb, clearLiveSessionCache } from '../support/db';
 import { anon, as, expectStatus, participant } from '../support/http';
@@ -460,4 +461,88 @@ describeDb('Live lớp: PIN, quyền thành viên và kết nối lại', () => 
     ).toBe('IGNORED');
     expect(people.data).toHaveLength(30);
   });
+
+  it('F34: socket nối lại sau mất mạng 30 giây đồng bộ bằng REST và không tạo người mới', async () => {
+    const created = await as('ha').post('/live-sessions', {
+      quizId: QUIZZES.cppPrivate,
+      kind: 'OPEN',
+      questionDuration: 120,
+    });
+    expect(created.status).toBe(201);
+    const base = `/live-sessions/${created.data.id}`;
+    const joined = await anon().post(`${base}/participants`, {
+      name: 'Trần Minh',
+    });
+    expect(joined.status).toBe(201);
+    const socket = io(
+      `http://localhost:${process.env['PORT'] ?? '3333'}/live`,
+      {
+        path: '/api/socket.io',
+        auth: {
+          sessionId: created.data.id,
+          participantToken: joined.data.participantToken,
+        },
+        autoConnect: false,
+      },
+    );
+    const connected = () =>
+      new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(
+          () => reject(new Error('Socket không kết nối trong 10 giây')),
+          10000,
+        );
+        socket.once('connect', () => {
+          clearTimeout(timeout);
+          resolve();
+        });
+        socket.connect();
+      });
+    try {
+      await connected();
+      socket.disconnect();
+      expect((await as('ha').post(`${base}/start`)).status).toBe(200);
+      await new Promise((resolve) => setTimeout(resolve, 30000));
+      const start = performance.now();
+      await connected();
+      const restored = await participant(joined.data.participantToken).get(
+        `${base}/participants/me`,
+      );
+      expect(restored.status).toBe(200);
+      expect(restored.data.question.index).toBe(0);
+      expect(restored.data.participant.id).toBe(joined.data.participant.id);
+      expect(performance.now() - start).toBeLessThan(15000);
+      const seen = new Promise<number>((resolve, reject) => {
+        const timeout = setTimeout(
+          () => reject(new Error('Không nhận câu tiếp theo')),
+          5000,
+        );
+        socket.on('live.changed', (signal) => {
+          if (signal.reason === 'question.opened') {
+            // Đo tới lúc REST có câu mới, gồm cửa sổ gộp tín hiệu của web.
+            setTimeout(() => {
+              void participant(joined.data.participantToken)
+                .get(`${base}/participants/me`)
+                .then((state) => {
+                  expect(state.status).toBe(200);
+                  expect(state.data.question.index).toBe(1);
+                  clearTimeout(timeout);
+                  resolve(performance.now());
+                })
+                .catch(reject);
+            }, 200);
+          }
+        });
+      });
+      const nextAt = performance.now();
+      expect(
+        (await as('ha').post(`${base}/next-question`, { fromIndex: 0 })).status,
+      ).toBe(200);
+      expect((await seen) - nextAt).toBeLessThan(1000);
+      const people = await as('ha').get(`${base}/participants`);
+      expect(people.data).toHaveLength(1);
+      await as('ha').post(`${base}/end`);
+    } finally {
+      socket.disconnect();
+    }
+  }, 60000);
 });

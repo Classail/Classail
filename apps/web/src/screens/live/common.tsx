@@ -1,11 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   LiveAvatarCatalog,
   AnyQuestionForPlayer,
   AnswerValue,
 } from '@aquora/contracts';
+import { LIVE_SOCKET } from '@aquora/contracts';
+import { io, type Socket } from 'socket.io-client';
+import { authHeaders } from '@/lib/api';
 import { Button, Choice, LETTERS } from '../../ui';
 import { Clock, Dices } from 'lucide-react';
 import {
@@ -500,6 +503,132 @@ function Group({
       {children}
     </div>
   );
+}
+
+/** Socket chỉ báo thay đổi; dữ liệu và thời gian vẫn lấy từ REST (ADR-0003). */
+export function useLiveSync(
+  sessionId: string,
+  participantToken: string | null | undefined,
+  refresh: () => Promise<void>,
+  onError: (error: unknown) => void,
+  enabled = true,
+) {
+  const [connected, setConnected] = useState(false);
+  const latest = useRef({ refresh, onError });
+  useEffect(() => {
+    latest.current = { refresh, onError };
+  }, [refresh, onError]);
+  useEffect(() => {
+    setConnected(false);
+    if (!enabled || !sessionId) return;
+    let disposed = false;
+    let socket: Socket | undefined;
+    let fetching = false;
+    let pending = false;
+    let signalTimer: ReturnType<typeof setTimeout> | undefined;
+    const sync = async () => {
+      if (disposed) return;
+      if (fetching) {
+        pending = true;
+        return;
+      }
+      fetching = true;
+      try {
+        await latest.current.refresh();
+      } catch (error) {
+        if (!disposed) latest.current.onError(error);
+      } finally {
+        fetching = false;
+        if (pending && !disposed) {
+          pending = false;
+          void sync();
+        }
+      }
+    };
+    const connect = async () => {
+      const initialHeaders = participantToken ? {} : await authHeaders();
+      if (disposed) return;
+      // Chỉ đưa header dev bypass vào extraHeaders; JWT Supabase luôn lấy mới qua callback auth.
+      const extraHeaders = initialHeaders['X-Dev-Account-Id']
+        ? { 'X-Dev-Account-Id': initialHeaders['X-Dev-Account-Id'] }
+        : undefined;
+      const api = new URL(
+        process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3333/api/v1',
+        window.location.origin,
+      );
+      socket = io(api.origin + LIVE_SOCKET.namespace, {
+        path: LIVE_SOCKET.path,
+        auth: async (done) => {
+          if (participantToken) done({ sessionId, participantToken });
+          else {
+            try {
+              const credentials = await authHeaders();
+              if (!disposed)
+                done({
+                  sessionId,
+                  token: credentials.Authorization?.replace(/^Bearer /, ''),
+                });
+            } catch {
+              if (!disposed) done({ sessionId });
+            }
+          }
+        },
+        ...(extraHeaders ? { extraHeaders } : {}),
+        reconnection: true,
+        reconnectionDelay: 500,
+        reconnectionDelayMax: 5000,
+      });
+      socket.on('connect', () => {
+        setConnected(true);
+        void sync();
+      });
+      socket.on(LIVE_SOCKET.event, (signal: { sessionId: string }) => {
+        if (signal.sessionId !== sessionId || signalTimer) return;
+        // Gộp tín hiệu và rải nhẹ 100–300 ms để tránh dồn request khi phòng đông.
+        const delay = 100 + Math.floor(Math.random() * 200);
+        signalTimer = setTimeout(() => {
+          signalTimer = undefined;
+          void sync();
+        }, delay);
+      });
+      socket.on('disconnect', () => {
+        setConnected(false);
+        void sync();
+      });
+      socket.on('connect_error', () => {
+        setConnected(false);
+      });
+    };
+    void sync();
+    void connect().catch((error) => latest.current.onError(error));
+    const fallback = setInterval(() => {
+      if (!socket?.connected) void sync();
+    }, 10000);
+    const online = () => {
+      socket?.connect();
+      void sync();
+    };
+    const offline = () => {
+      setConnected(false);
+    };
+    const visible = () => {
+      if (document.visibilityState === 'visible') online();
+    };
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      disposed = true;
+      clearInterval(fallback);
+      clearTimeout(signalTimer);
+      socket?.removeAllListeners();
+      socket?.disconnect();
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [sessionId, participantToken, enabled]);
+  return connected;
 }
 
 /** Các thao tác dùng được bằng bàn phím và chạm trên điện thoại. */

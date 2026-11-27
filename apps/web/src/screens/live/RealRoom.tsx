@@ -20,7 +20,7 @@ import {
   type AvatarConfig,
 } from '../../ui';
 import { P } from '../../routes';
-import { AvatarPicker, LiveAnswerEditor } from './common';
+import { AvatarPicker, LiveAnswerEditor, useLiveSync } from './common';
 import { getParticipantToken, getRoomInfo, liveApi } from './api';
 import { common, tr, useT } from '@/lib/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
@@ -35,7 +35,9 @@ export default function RealRoom() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<AvatarConfig | null>(null);
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() =>
+    typeof performance === 'undefined' ? 0 : performance.now(),
+  );
   const [clockOffset, setClockOffset] = useState(0);
   const [token, setToken] = useState<string | null>(null);
   const [room, setRoom] = useState<{ pin: string; title: string } | null>(null);
@@ -73,25 +75,27 @@ export default function RealRoom() {
     setError('');
   }, [sid]);
 
+  const handleSyncError = useCallback((failure: unknown) => {
+    setError(
+      failure instanceof Error
+        ? failure.message
+        : tr(bLivePlayer, 'room.lostConnection'),
+    );
+  }, []);
+
+  const connected = useLiveSync(
+    sid,
+    token,
+    refresh,
+    handleSyncError,
+    ready && !!token && !state?.kicked && state?.status !== 'ENDED',
+  );
   useEffect(() => {
-    void refresh().catch((e: unknown) =>
-      setError(
-        e instanceof Error ? e.message : tr(bLivePlayer, 'room.loadFailed'),
-      ),
-    );
-    const poll = setInterval(
-      () =>
-        void refresh().catch(() =>
-          setError(tr(bLivePlayer, 'room.lostConnection')),
-        ),
-      2000,
-    );
     const clock = setInterval(() => setNow(performance.now()), 250);
     return () => {
-      clearInterval(poll);
       clearInterval(clock);
     };
-  }, [refresh]);
+  }, []);
 
   useEffect(() => {
     const deadline = state?.questionEndsAt;
@@ -319,6 +323,9 @@ export default function RealRoom() {
           padding: 24,
         }}
       >
+        {!connected && !state.kicked && state.status !== 'ENDED' && (
+          <p role="status">{t('room.fallbackSync')}</p>
+        )}
         {error && (
           <div role="alert" style={{ width: '100%' }}>
             <p>{error}</p>

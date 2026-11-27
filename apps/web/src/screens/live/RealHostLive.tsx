@@ -13,6 +13,7 @@ import { AvatarFace, Button, StatusBadge, toast } from '../../ui';
 import { Dialog } from '../../ui';
 import { QRCodeSVG } from 'qrcode.react';
 import { P } from '../../routes';
+import { useLiveSync } from './common';
 import { LiveApiError, liveApi } from './api';
 import { HostChoice } from '../../ui';
 import styles from './live.module.css';
@@ -43,9 +44,12 @@ export default function RealHostLive() {
   );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() =>
+    typeof performance === 'undefined' ? 0 : performance.now(),
+  );
   const [clockOffset, setClockOffset] = useState(0);
   const latestServerTime = useRef(0);
+  const expiredDeadline = useRef('');
   const [accessError, setAccessError] = useState<number | null>(null);
   const stopPolling = useRef(false);
 
@@ -100,14 +104,48 @@ export default function RealHostLive() {
   useEffect(() => {
     stopPolling.current = false;
     setAccessError(null);
-    void refresh().catch(handleError);
-    const timer = setInterval(() => void refresh().catch(handleError), 2000);
     const clock = setInterval(() => setNow(performance.now()), 250);
     return () => {
-      clearInterval(timer);
       clearInterval(clock);
     };
-  }, [refresh, handleError]);
+  }, [sid]);
+
+  const connected = useLiveSync(
+    sid,
+    undefined,
+    refresh,
+    handleError,
+    !accessError && session?.status !== 'ENDED',
+  );
+  useEffect(() => {
+    // Tiến độ AUTO được máy chủ tính khi đọc, kể cả lúc không có tín hiệu (ADR-0003).
+    if (
+      !connected ||
+      session?.status !== 'RUNNING' ||
+      session.advanceMode !== 'AUTO'
+    )
+      return;
+    const timer = setInterval(() => void refresh().catch(handleError), 5000);
+    return () => clearInterval(timer);
+  }, [connected, session?.status, session?.advanceMode, refresh, handleError]);
+  useEffect(() => {
+    if (
+      !session?.questionEndsAt ||
+      expiredDeadline.current === session.questionEndsAt
+    )
+      return;
+    const delay =
+      Math.max(
+        0,
+        Date.parse(session.questionEndsAt) - performance.now() - clockOffset,
+      ) + 100;
+    const deadline = session.questionEndsAt;
+    const timeout = setTimeout(() => {
+      expiredDeadline.current = deadline;
+      void refresh().catch(handleError);
+    }, delay);
+    return () => clearTimeout(timeout);
+  }, [session?.questionEndsAt, clockOffset, refresh, handleError]);
 
   const act = async (operation: () => Promise<unknown>) => {
     if (busyRef.current) return;
@@ -475,6 +513,9 @@ export default function RealHostLive() {
                 <Button to={P.enter}>{t('home')}</Button>
               </div>
             </>
+          )}
+          {!connected && session.status !== 'ENDED' && (
+            <p role="status">{t('error.fallbackSync')}</p>
           )}
           {error && (
             <div role="alert">

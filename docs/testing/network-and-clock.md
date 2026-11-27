@@ -57,7 +57,7 @@ Dùng khi chưa có staging hay thiết bị thật. Cách này kiểm được 
 4. **Giáo viên:** gọi API bằng header `X-Dev-Account-Id` của tài khoản seed Hà (`apps/api/http/live.http`): tạo phiên `OPEN` với quiz "Ôn tập C++ cơ bản", bắt đầu, chuyển câu, kết thúc.
 5. **Hai người tham gia:** một tab mở `http://localhost:3000/join?pin=…`, một tab mở `http://127.0.0.1:3000/join?pin=…`. Hai origin khác nhau nên token người tham gia (lưu trong `localStorage`) không dùng chung.
 6. **Mô phỏng trong console của tab:**
-   - **Mất mạng:** bọc `window.fetch` để ném lỗi khi bật cờ, ví dụ `window.fetch = (...a) => window.__offline ? Promise.reject(new TypeError('offline')) : origFetch(...a)`, rồi đặt `window.__offline = true` hoặc `false`. Màn live lấy dữ liệu qua REST (Socket.IO chỉ báo hiệu, ADR-0003), nên chặn `fetch` tương đương mất mạng với màn hình.
+   - **Mất mạng:** dùng chế độ Offline của trình duyệt hoặc tắt mạng thiết bị để chặn cả REST và Socket.IO. Chỉ bọc `window.fetch` để ném lỗi thì mới mô phỏng lỗi REST, socket đang mở vẫn có thể nhận tín hiệu; không dùng cách đó làm bằng chứng mất mạng đầy đủ cho F34.
    - **Mạng chậm:** chèn `await new Promise(r => setTimeout(r, 2500))` trước các request tới `/answers/`.
    - **Lệch giờ:** thay `window.Date` bằng lớp con có `now()` cộng hoặc trừ 5 phút. Cách này đổi giờ mà trang nhìn thấy, không đổi giờ hệ điều hành.
 
@@ -91,3 +91,9 @@ Dùng khi chưa có staging hay thiết bị thật. Cách này kiểm được 
 **Đánh giá:** đồng bộ lại chậm nhất 1,8 giây (NFR-04 yêu cầu ≤ 15 giây); không tạo người hay lượt trùng, không đặt lại đồng hồ; máy chủ chặn đúng hạn bất kể giờ máy khách (NFR-09). Còn NC-11: màn kết thúc của người tham gia chưa hiện kết quả.
 
 **Giới hạn của lần này:** mất mạng và lệch giờ là mô phỏng trong trang, không tắt mạng thật hay đổi giờ hệ điều hành; chưa chạy trên điện thoại; màn giáo viên không được mở (giáo viên thao tác qua API). Cần chạy lại trên staging với một máy tính và một điện thoại thật trước pilot (runbook mục 6).
+
+## Kiểm tra tự động F34 (25/11/2026)
+
+Test `apps/api-e2e/src/live/class-join.spec.ts` chạy `pnpm nx run api-e2e:e2e --testNamePattern=F34` với API cổng 3357 và Postgres Docker riêng (`aquora_scrum172_isolated`), `E2E_STRICT=true`: ngắt socket 30 giây trong lúc host bắt đầu phiên, nối lại bằng token cũ, kiểm tra đúng `participantId`, chỉ có một người chơi và đồng bộ trong ngưỡng 15 giây; phần đo chuyển câu (gồm cửa sổ gộp 200 ms và lần GET REST) đạt dưới 1 giây.
+
+Web dùng `useLiveSync` trong `apps/web/src/screens/live/common.tsx`: socket ổn thì chỉ lấy REST theo sự kiện (gộp tín hiệu và rải nhẹ 100–300 ms), socket lỗi thì dự phòng 10 giây, khi nối lại lấy ngay, và đóng kết nối khi phiên `ENDED`. Đồng hồ dùng mốc máy chủ cộng thời gian đơn điệu `performance.now()`. Host chế độ `AUTO` vẫn đọc tiến độ mỗi 5 giây khi socket nối để máy chủ xử lý người hết giờ dù không có tín hiệu. Còn cần chạy lại các kịch bản NC trên staging và điện thoại thật.
