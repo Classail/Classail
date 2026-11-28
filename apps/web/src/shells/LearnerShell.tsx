@@ -233,7 +233,8 @@ export function LearnerShell({
             <RoleBadge role={role} />
           </div>
           <span className="navlabel">{t('learnerNav.group')}</span>
-          {NAV.map((n) => (
+          {/* Tài khoản đã có trong menu người dùng ở chân thanh bên; tab Tài khoản chỉ giữ ở thanh dưới (mobile). */}
+          {NAV.filter((n) => n.id !== 'account').map((n) => (
             <Link
               key={n.id}
               to={n.to}

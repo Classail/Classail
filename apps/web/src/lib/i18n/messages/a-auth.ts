@@ -65,6 +65,9 @@ export const aAuth = defineMessages(
       failed: 'Chưa tạo được tài khoản. Thử lại sau.',
       submitting: 'Đang tạo tài khoản…',
       submit: 'Tạo tài khoản',
+      orgBefore:
+        'Đăng ký cho trường, đơn vị? Tạo tài khoản bằng một email riêng cho việc quản trị, rồi',
+      orgLink: 'đăng ký tổ chức',
       note: 'Một tài khoản dùng chung cho mọi lớp và tổ chức (BR-01, Q04). Không cần chọn vai trò; bạn có thể tự do soạn quiz, tổ chức live và làm bài. Vai trò (Quản trị, Giảng viên, Người học) chỉ do Quản trị viên chỉ định khi tham gia Tổ chức (RB-31).',
     },
     verify: {
@@ -170,6 +173,9 @@ export const aAuth = defineMessages(
       failed: "Couldn't create the account. Try again later.",
       submitting: 'Creating account…',
       submit: 'Create account',
+      orgBefore:
+        'Signing up for a school or unit? Create an account with a separate admin email, then',
+      orgLink: 'register the organization',
       note: "One account works across all classes and organizations (BR-01, Q04). You don't pick a role; you can create quizzes, run live sessions and take quizzes freely. Roles (Admin, Teacher, Learner) are assigned only by an admin when you join an organization (RB-31).",
     },
     verify: {

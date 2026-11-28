@@ -12,33 +12,38 @@ import {
   useSearchParams,
 } from '@/lib/router';
 import {
-  ChevronDown,
+  Check,
   ChevronLeft,
-  ChevronUp,
+  ChevronRight,
   Copy,
-  GripVertical,
+  Eye,
+  EyeOff,
   Plus,
-  TriangleAlert,
+  Trash2,
 } from 'lucide-react';
-import { TeacherShell } from '../../shells';
+import { Link } from '@/lib/router';
+import { LogoMark, TeacherShell } from '../../shells';
+import {
+  AddSlidePicker,
+  QuestionTypeIcon,
+  SlideStrip,
+  type StripSlide,
+} from './QuizSlides';
 import {
   Button,
   Card,
   Dialog,
   EmptyState,
   ErrorState,
-  Ic,
   Notice,
   SaveIndicator,
   Skel,
   TextArea,
   TextField,
-  SelectField,
   toast,
 } from '../../ui';
 import { P } from '../../routes';
 import {
-  QUESTION_TYPES,
   type AnyQuestionInput,
   type QuestionType,
   type QuizDetail,
@@ -223,12 +228,16 @@ function EditorBody({
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [savedAt, setSavedAt] = useState(() => Date.parse(quiz.updatedAt));
   const [tick, setTick] = useState(0);
-  const [dragFrom, setDragFrom] = useState<number | null>(null);
-  const [dragOver, setDragOver] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [newType, setNewType] = useState<QuestionType>('SINGLE_CHOICE');
+  /** Đang xem: một slide, Cài đặt (tên, mô tả), màn thêm slide, hoặc màn đổi dạng của câu đang trống. */
+  const [view, setView] = useState<'slide' | 'settings' | 'add' | 'change'>(
+    () =>
+      quiz.questions.length === 0 && quiz.status !== 'PUBLISHED'
+        ? 'add'
+        : 'slide',
+  );
   const [preview, setPreview] = useState(false);
   const [showImport, setShowImport] = useState(false);
   /** Quiz gốc (khi đang sửa bản sửa) để ghi ngày xuất bản. */
@@ -361,13 +370,20 @@ function EditorBody({
     });
     setCur(to);
   };
-  const add = () => {
+  const add = (type: QuestionType) => {
     if (n >= MAX_QUESTIONS) {
       toast(t('maxQuestions', { max: MAX_QUESTIONS }), 'danger');
       return;
     }
-    update((d) => ({ ...d, questions: [...d.questions, blank(newType)] }));
+    update((d) => ({ ...d, questions: [...d.questions, blank(type)] }));
     setCur(n);
+    setPreview(false);
+    setView('slide');
+  };
+  /** Đổi dạng chỉ khi câu còn trống (nội dung câu theo dạng khác nhau). */
+  const changeType = (type: QuestionType) => {
+    setQ(idx, (x) => ({ ...createQuestion(type), key: x.key }));
+    setView('slide');
   };
   const remove = () => {
     update((d) => ({
@@ -376,6 +392,7 @@ function EditorBody({
     }));
     setCur(Math.max(0, idx - 1));
     setConfirmDelete(false);
+    if (n === 1) setView('add');
   };
   const duplicate = () => {
     if (n >= MAX_QUESTIONS) {
@@ -467,13 +484,82 @@ function EditorBody({
     onReload();
   };
 
+  const showPicker = view === 'add' || view === 'change' || (!qn && !readOnly);
+  const slides: StripSlide[] = draft.questions.map((x, i) => ({
+    key: x.key,
+    type: x.type ?? 'SINGLE_CHOICE',
+    text: x.text,
+    hasIssue: issuesByQ[i].length > 0,
+  }));
+
   return (
-    <TeacherShell
-      active="quiz"
-      title={draft.title.trim() || t('untitled')}
-      sub={subText}
-      actions={
-        readOnly ? (
+    <div
+      className="aq page-bg role-teacher"
+      style={{ height: '100dvh', display: 'flex', flexDirection: 'column' }}
+    >
+      <header
+        style={{
+          flex: 'none',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          flexWrap: 'wrap',
+          padding: '10px 20px',
+          background: 'var(--surface)',
+          boxShadow: '0 1px 0 var(--border)',
+          zIndex: 5,
+        }}
+      >
+        <Link
+          to={P.enter}
+          aria-label={t('slides.home')}
+          style={{ display: 'flex' }}
+        >
+          <LogoMark size={34} />
+        </Link>
+        <Button icon={Check} to={P.quizzes}>
+          {t('slides.done')}
+        </Button>
+        <Button
+          variant={preview ? 'primary' : 'secondary'}
+          icon={preview ? EyeOff : Eye}
+          aria-pressed={preview}
+          disabled={!qn || showPicker || view === 'settings'}
+          onClick={() => setPreview((v) => !v)}
+        >
+          {preview ? t('slides.edit') : t('slides.preview')}
+        </Button>
+        <button
+          type="button"
+          onClick={() => setView('settings')}
+          style={{
+            minWidth: 0,
+            flex: '1 1 160px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            background: 'transparent',
+            border: 0,
+            padding: '0 6px',
+            cursor: 'pointer',
+            color: 'var(--ink)',
+            textAlign: 'left',
+          }}
+        >
+          <span
+            className="md"
+            style={{
+              maxWidth: '100%',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {draft.title.trim() || t('untitled')}
+          </span>
+          <span className="cap muted">{subText}</span>
+        </button>
+        {readOnly ? (
           <Button onClick={createRev} disabled={busy}>
             {existingRevision ? t('openRevision') : t('createRevision')}
           </Button>
@@ -493,13 +579,6 @@ function EditorBody({
                 time={hhmm(savedAt)}
               />
             )}
-            <Button
-              variant="secondary"
-              disabled={busy || save === 'conflict'}
-              onClick={() => setShowImport(true)}
-            >
-              {t('importFromFile')}
-            </Button>
             {isRevision && (
               <Button variant="ghost" onClick={() => setConfirmCancel(true)}>
                 {t('cancelRevision')}
@@ -509,259 +588,169 @@ function EditorBody({
               {isRevision ? t('checkRepublish') : t('checkPublish')}
             </Button>
           </>
-        )
-      }
-    >
-      {readOnly && (
-        <Notice tone="info" title={t('readOnlyNotice.title')}>
-          {t('readOnlyNotice.text')}
-        </Notice>
-      )}
-      {isRevision && (
-        <Notice tone="info" title={t('revisionNotice.title')}>
-          {t('revisionNotice.text')}
-        </Notice>
-      )}
-      {save === 'failed' &&
-        (saveError === networkErrorText() ? (
-          <Notice tone="warning" title={t('offline.title', { n: idx + 1 })}>
-            {t('offline.text')}
-          </Notice>
-        ) : (
-          <Notice tone="warning" title={saveError}>
-            {Object.keys(serverErrors).length > 0
-              ? t('failed.fixFields')
-              : t('failed.retryLater')}
-            {t('failed.rest')}
-          </Notice>
-        ))}
-      {save === 'conflict' && (
-        <Notice tone="warning" title={saveError}>
-          {t('conflict.text')}{' '}
-          <Button size="sm" variant="secondary" onClick={reloadAfterConflict}>
-            {t('conflict.reload')}
-          </Button>
-        </Notice>
-      )}
+        )}
+      </header>
 
-      <div
-        style={{
-          display: 'flex',
-          gap: 24,
-          alignItems: 'stretch',
-          flexWrap: 'wrap',
-        }}
-      >
-        <Card
-          as="section"
+      <main style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <div
           style={{
-            flex: '0 0 300px',
-            padding: 16,
+            maxWidth: 940,
+            margin: '0 auto',
+            padding: '28px 20px 40px',
             display: 'flex',
             flexDirection: 'column',
-            gap: 12,
-            alignSelf: 'flex-start',
+            gap: 16,
           }}
         >
-          {n === 0 ? (
-            <>
-              <span className="label">{t('zeroQuestions')}</span>
-              <p className="sm muted">{t('firstQuestionHint')}</p>
-            </>
-          ) : (
-            <div
+          {readOnly && (
+            <Notice tone="info" title={t('readOnlyNotice.title')}>
+              {t('readOnlyNotice.text')}
+            </Notice>
+          )}
+          {isRevision && (
+            <Notice tone="info" title={t('revisionNotice.title')}>
+              {t('revisionNotice.text')}
+            </Notice>
+          )}
+          {save === 'failed' &&
+            (saveError === networkErrorText() ? (
+              <Notice tone="warning" title={t('offline.title', { n: idx + 1 })}>
+                {t('offline.text')}
+              </Notice>
+            ) : (
+              <Notice tone="warning" title={saveError}>
+                {Object.keys(serverErrors).length > 0
+                  ? t('failed.fixFields')
+                  : t('failed.retryLater')}
+                {t('failed.rest')}
+              </Notice>
+            ))}
+          {save === 'conflict' && (
+            <Notice tone="warning" title={saveError}>
+              {t('conflict.text')}{' '}
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={reloadAfterConflict}
+              >
+                {t('conflict.reload')}
+              </Button>
+            </Notice>
+          )}
+
+          {view === 'settings' ? (
+            <Card
+              as="section"
+              aria-labelledby="quiz-settings"
               style={{
+                padding: 28,
                 display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
+                flexDirection: 'column',
+                gap: 20,
+                maxWidth: 680,
+                width: '100%',
+                margin: '0 auto',
               }}
             >
-              <span className="label">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <h2 id="quiz-settings" className="h2">
+                  {t('slides.settingsTitle')}
+                </h2>
+                <p className="sm muted">{t('slides.settingsHint')}</p>
+              </div>
+              <TextField
+                label={t('titleLabel')}
+                value={draft.title}
+                readOnly={readOnly}
+                maxLength={120}
+                error={serverErrors.title}
+                placeholder={t('titlePlaceholder')}
+                onChange={(e) =>
+                  update((d) => ({ ...d, title: e.target.value }))
+                }
+              />
+              <TextArea
+                label={t('descriptionLabel')}
+                value={draft.description}
+                readOnly={readOnly}
+                maxLength={500}
+                error={serverErrors.description}
+                placeholder={t('descriptionPlaceholder')}
+                onChange={(e) =>
+                  update((d) => ({ ...d, description: e.target.value }))
+                }
+              />
+              <span className="sm muted">
                 {n === 1 ? t('questionOne') : t('questionCount', { n })}
               </span>
-              {!readOnly && (
-                <span className="cap muted">{t('dragToSort')}</span>
-              )}
-            </div>
-          )}
-          {n > 0 && (
-            <ul
-              style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
-              aria-label={t('questionList')}
-            >
-              {draft.questions.map((x, i) => (
-                <li
-                  key={x.key}
-                  draggable={!readOnly}
-                  onDragStart={() => setDragFrom(i)}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragOver(i);
-                  }}
-                  onDragEnd={() => {
-                    setDragFrom(null);
-                    setDragOver(null);
-                  }}
-                  onDrop={() => {
-                    if (dragFrom !== null) move(dragFrom, i);
-                    setDragFrom(null);
-                    setDragOver(null);
-                  }}
-                  style={{
-                    display: 'flex',
-                    gap: 8,
-                    alignItems: 'flex-start',
-                    padding: '8px 10px',
-                    borderRadius: 14,
-                    border: `2.5px solid ${dragOver === i && dragFrom !== null ? 'var(--primary)' : i === idx ? 'var(--c-primary)' : 'transparent'}`,
-                    background: i === idx ? 'var(--accent)' : 'transparent',
-                    opacity: dragFrom === i ? 0.5 : 1,
-                  }}
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button
+                  variant="secondary"
+                  onClick={() => setView(n === 0 ? 'add' : 'slide')}
                 >
-                  {!readOnly && (
-                    <span
-                      style={{
-                        color: 'var(--text-muted)',
-                        marginTop: 2,
-                        cursor: 'grab',
-                      }}
-                      aria-hidden="true"
-                    >
-                      <Ic i={GripVertical} size={16} />
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setCur(i)}
-                    aria-current={i === idx ? 'true' : undefined}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      textAlign: 'left',
-                      background: 'transparent',
-                      border: 0,
-                      padding: 0,
-                      cursor: 'pointer',
-                      color: 'inherit',
-                    }}
-                  >
-                    <span
-                      className="sm md"
-                      style={{
-                        display: 'block',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {t('listItem', {
-                        n: i + 1,
-                        type: QUESTION_LABELS[x.type ?? 'SINGLE_CHOICE'],
-                        text: x.text.trim() || tr(dTeacherShared, 'noContent'),
-                      })}
-                    </span>
-                    {issuesByQ[i].length > 0 && (
-                      <span
-                        className="hint hint-error"
-                        style={{ marginTop: 2 }}
-                      >
-                        <Ic i={TriangleAlert} size={14} />
-                        <span>{issuesByQ[i][0]}</span>
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {!readOnly && (
-            <SelectField
-              label={t('newQuestionType')}
-              value={newType}
-              onChange={(e) => setNewType(e.target.value as QuestionType)}
-              options={QUESTION_TYPES.map((type) => ({
-                value: type,
-                label: QUESTION_LABELS[type],
-              }))}
-            />
-          )}
-          {!readOnly && (
-            <Button
-              variant={n === 0 ? 'primary' : 'secondary'}
-              full
-              icon={Plus}
-              disabled={n >= MAX_QUESTIONS}
-              onClick={add}
-            >
-              {t('addQuestion')}
-            </Button>
-          )}
-        </Card>
-
-        <Card
-          as="section"
-          style={{
-            flex: '1 1 420px',
-            minWidth: 0,
-            padding: 24,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 20,
-          }}
-        >
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-              gap: 16,
-            }}
-          >
-            <TextField
-              label={t('titleLabel')}
-              value={draft.title}
-              readOnly={readOnly}
-              maxLength={120}
-              error={serverErrors.title}
-              placeholder={t('titlePlaceholder')}
-              onChange={(e) => update((d) => ({ ...d, title: e.target.value }))}
-            />
-            <TextField
-              label={t('descriptionLabel')}
-              value={draft.description}
-              readOnly={readOnly}
-              maxLength={500}
-              error={serverErrors.description}
-              placeholder={t('descriptionPlaceholder')}
-              onChange={(e) =>
-                update((d) => ({ ...d, description: e.target.value }))
+                  {n === 0 ? t('slides.addSlide') : t('slides.backToSlides')}
+                </Button>
+              </div>
+            </Card>
+          ) : showPicker ? (
+            <AddSlidePicker
+              mode={view === 'change' ? 'change' : 'add'}
+              disabled={view !== 'change' && n >= MAX_QUESTIONS}
+              onPick={(type) =>
+                view === 'change' ? changeType(type) : add(type)
               }
+              onImport={() => setShowImport(true)}
+              onCancel={qn ? () => setView('slide') : undefined}
             />
-          </div>
-
-          {!qn ? (
+          ) : !qn ? (
             <EmptyState title={t('empty.title')} text={t('empty.text')} />
           ) : (
-            <>
-              <hr className="sep" />
+            <Card
+              as="section"
+              aria-labelledby="slide-title"
+              style={{
+                padding: 28,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 20,
+              }}
+            >
               <div
                 style={{
                   display: 'flex',
-                  justifyContent: 'space-between',
                   alignItems: 'center',
+                  gap: 12,
                   flexWrap: 'wrap',
-                  gap: 8,
                 }}
               >
-                <h2 className="h3">
-                  {t('questionOf', { n: idx + 1, total: n })}
-                </h2>
-                {!readOnly && (
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <QuestionTypeIcon type={qn.type ?? 'SINGLE_CHOICE'} size={40} />
+                <div
+                  style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
+                >
+                  <h2 id="slide-title" className="h3">
+                    {t('questionOf', { n: idx + 1, total: n })}
+                  </h2>
+                  <span className="sm muted">
+                    {QUESTION_LABELS[qn.type ?? 'SINGLE_CHOICE']}
+                  </span>
+                </div>
+                {!readOnly && !preview && isBlankQuestion(qn) && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setView('change')}
+                  >
+                    {t('slides.changeType')}
+                  </Button>
+                )}
+                <span style={{ flex: 1 }} />
+                {!readOnly && !preview && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <Button
                       size="sm"
                       variant="ghost"
                       iconOnly
-                      icon={ChevronUp}
+                      icon={ChevronLeft}
                       aria-label={t('moveUp')}
                       disabled={idx === 0}
                       onClick={() => move(idx, idx - 1)}
@@ -770,7 +759,7 @@ function EditorBody({
                       size="sm"
                       variant="ghost"
                       iconOnly
-                      icon={ChevronDown}
+                      icon={ChevronRight}
                       aria-label={t('moveDown')}
                       disabled={idx === n - 1}
                       onClick={() => move(idx, idx + 1)}
@@ -786,6 +775,7 @@ function EditorBody({
                     <Button
                       size="sm"
                       variant="ghost"
+                      icon={Trash2}
                       style={{ color: 'var(--danger)' }}
                       onClick={() => setConfirmDelete(true)}
                     >
@@ -794,58 +784,43 @@ function EditorBody({
                   </div>
                 )}
               </div>
-              <TextArea
-                label={t('questionText')}
-                value={qn.text}
-                readOnly={readOnly}
-                maxLength={500}
-                error={qServerError('text')}
-                onChange={(e) =>
-                  setQ(idx, (x) => ({ ...x, text: e.target.value }))
-                }
-              />
-              <SelectField
-                label={t('questionType')}
-                value={qn.type ?? 'SINGLE_CHOICE'}
-                disabled={readOnly || !isBlankQuestion(qn)}
-                hint={!isBlankQuestion(qn) ? t('typeLockedHint') : undefined}
-                options={QUESTION_TYPES.map((type) => ({
-                  value: type,
-                  label: QUESTION_LABELS[type],
-                }))}
-                onChange={(e) =>
-                  setQ(idx, (x) => ({
-                    ...createQuestion(e.target.value as QuestionType),
-                    key: x.key,
-                  }))
-                }
-              />
-              <QuestionTypeEditor
-                value={qn}
-                readOnly={readOnly}
-                onChange={(value) =>
-                  setQ(idx, (x) => ({ ...value, key: x.key }))
-                }
-              />
-              {issuesByQ[idx]?.length > 0 && (
-                <Notice tone="warning" title={t('needsWork')}>
-                  {issuesByQ[idx].join(' ')}
-                </Notice>
-              )}
-              <Button variant="secondary" onClick={() => setPreview((v) => !v)}>
-                {preview ? t('closePreview') : t('openPreview')}
-              </Button>
-              {preview && (
+              {preview ? (
                 <QuestionPreview
                   key={`${qn.key}-${JSON.stringify(toQuestionInput(qn))}`}
                   question={qn}
                 />
+              ) : (
+                <>
+                  <TextArea
+                    label={t('questionText')}
+                    value={qn.text}
+                    readOnly={readOnly}
+                    maxLength={500}
+                    placeholder={t('slides.questionPlaceholder')}
+                    error={qServerError('text')}
+                    onChange={(e) =>
+                      setQ(idx, (x) => ({ ...x, text: e.target.value }))
+                    }
+                  />
+                  <QuestionTypeEditor
+                    value={qn}
+                    readOnly={readOnly}
+                    onChange={(value) =>
+                      setQ(idx, (x) => ({ ...value, key: x.key }))
+                    }
+                  />
+                  {issuesByQ[idx]?.length > 0 && (
+                    <Notice tone="warning" title={t('needsWork')}>
+                      {issuesByQ[idx].join(' ')}
+                    </Notice>
+                  )}
+                </>
               )}
               <div
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  marginTop: 'auto',
+                  gap: 8,
                 }}
               >
                 <Button
@@ -856,18 +831,44 @@ function EditorBody({
                 >
                   {t('prevQuestion')}
                 </Button>
-                <Button
-                  variant="secondary"
-                  disabled={idx >= n - 1}
-                  onClick={() => setCur(idx + 1)}
-                >
-                  {t('nextQuestion')}
-                </Button>
+                {idx < n - 1 || readOnly ? (
+                  <Button
+                    variant="secondary"
+                    disabled={idx >= n - 1}
+                    onClick={() => setCur(idx + 1)}
+                  >
+                    {t('nextQuestion')}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    icon={Plus}
+                    disabled={n >= MAX_QUESTIONS}
+                    onClick={() => setView('add')}
+                  >
+                    {t('slides.addSlide')}
+                  </Button>
+                )}
               </div>
-            </>
+            </Card>
           )}
-        </Card>
-      </div>
+        </div>
+      </main>
+
+      <SlideStrip
+        slides={slides}
+        current={view === 'slide' && qn ? idx : null}
+        settingsActive={view === 'settings'}
+        readOnly={readOnly}
+        canAdd={n < MAX_QUESTIONS && save !== 'conflict'}
+        onSettings={() => setView('settings')}
+        onSelect={(i) => {
+          setCur(i);
+          setView('slide');
+        }}
+        onMove={move}
+        onAdd={() => setView('add')}
+      />
 
       {confirmDelete && (
         <Dialog
@@ -936,6 +937,6 @@ function EditorBody({
           }}
         />
       )}
-    </TeacherShell>
+    </div>
   );
 }

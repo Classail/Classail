@@ -2,16 +2,33 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@/lib/router';
-import { ChevronDown, LogOut, ShieldCheck, User } from 'lucide-react';
+import {
+  Building2,
+  ChevronDown,
+  LogOut,
+  Play,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
 import { Ic } from '../ui/Ic';
-import { activeOrg, initials, useMe, useSession } from '../lib/session';
+import {
+  activeOrg,
+  canRegisterOrg,
+  initials,
+  isPersonalAuthor,
+  useMe,
+  useSession,
+} from '../lib/session';
 import { P, homeFor } from '../routes';
 import { modeLabel } from './WorkspaceLinks';
 import { useT } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
 
-/** Chân thanh bên: tên, tổ chức và menu tài khoản (chuyển giao diện tài khoản được dùng, đăng xuất). */
-export function AccountMenu() {
+/**
+ * Menu tài khoản (chuyển giao diện tài khoản được dùng, đăng xuất). Mặc định ở chân thanh bên, mở lên trên;
+ * `compact` dùng ở thanh trên: chỉ ảnh đại diện, mở xuống dưới, canh phải.
+ */
+export function AccountMenu({ compact = false }: { compact?: boolean }) {
   const me = useMe();
   const mode = useSession((s) => s.mode);
   const org = activeOrg(me);
@@ -54,9 +71,9 @@ export function AccountMenu() {
           className="card"
           style={{
             position: 'absolute',
-            bottom: 60,
-            left: 0,
-            right: 0,
+            ...(compact
+              ? { top: 52, right: 0, width: 260 }
+              : { bottom: 60, left: 0, right: 0 }),
             padding: 8,
             zIndex: 30,
             display: 'flex',
@@ -64,6 +81,8 @@ export function AccountMenu() {
             gap: 2,
           }}
         >
+          {isPersonalAuthor(me) &&
+            item(t('menu.activities'), Play, () => nav(P.activities))}
           {item(t('menu.account'), User, () => nav(P.account))}
           {me.isPlatformAdmin &&
             item(t('menu.platform'), ShieldCheck, () => nav(P.platform))}
@@ -75,69 +94,99 @@ export function AccountMenu() {
                 modeLabel(m, me).icon,
                 () => {
                   setMode(m);
-                  nav(homeFor(m));
+                  nav(homeFor(m, isPersonalAuthor(me)));
                 },
               ),
             )}
+          {canRegisterOrg(me) &&
+            item(t('menu.registerOrg'), Building2, () => nav(P.orgCreate))}
           {item(t('menu.signOut'), LogOut, () => {
             void signOut().then(() => nav(P.login()));
           })}
         </div>
       )}
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        style={{
-          display: 'flex',
-          gap: 10,
-          alignItems: 'center',
-          height: 52,
-          padding: '0 8px',
-          width: '100%',
-          background: 'transparent',
-          border: 0,
-          cursor: 'pointer',
-          textAlign: 'left',
-          color: 'inherit',
-        }}
-      >
-        <span className="avatar">{initials(me.name)}</span>
-        <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <span
-            className="sm md"
-            style={{
-              lineHeight: '16px',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {me.name}
-          </span>
-          <span
-            className="cap muted"
-            style={{
-              display: 'block',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {org ? org.orgName : me.email}
-          </span>
-        </span>
-        <span
+      {compact ? (
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={t('menu.open', { name: me.name })}
+          onClick={() => setOpen((v) => !v)}
           style={{
-            marginLeft: 'auto',
-            color: 'var(--muted-foreground)',
-            display: 'inline-flex',
+            display: 'flex',
+            gap: 4,
+            alignItems: 'center',
+            height: 44,
+            padding: '0 4px',
+            background: 'transparent',
+            border: 0,
+            cursor: 'pointer',
+            color: 'inherit',
           }}
         >
-          <Ic i={ChevronDown} size={18} />
-        </span>
-      </button>
+          <span className="avatar">{initials(me.name)}</span>
+          <span style={{ color: 'var(--muted-foreground)', display: 'flex' }}>
+            <Ic i={ChevronDown} size={16} />
+          </span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          style={{
+            display: 'flex',
+            gap: 10,
+            alignItems: 'center',
+            height: 52,
+            padding: '0 8px',
+            width: '100%',
+            background: 'transparent',
+            border: 0,
+            cursor: 'pointer',
+            textAlign: 'left',
+            color: 'inherit',
+          }}
+        >
+          <span className="avatar">{initials(me.name)}</span>
+          <span
+            style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}
+          >
+            <span
+              className="sm md"
+              style={{
+                lineHeight: '16px',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {me.name}
+            </span>
+            <span
+              className="cap muted"
+              style={{
+                display: 'block',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {org ? org.orgName : me.email}
+            </span>
+          </span>
+          <span
+            style={{
+              marginLeft: 'auto',
+              color: 'var(--muted-foreground)',
+              display: 'inline-flex',
+            }}
+          >
+            <Ic i={ChevronDown} size={18} />
+          </span>
+        </button>
+      )}
     </div>
   );
 }

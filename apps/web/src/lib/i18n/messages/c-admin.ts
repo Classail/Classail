@@ -10,16 +10,14 @@ export const cAdmin = defineMessages(
     },
     enterprise: 'Gói Enterprise',
     orgCreate: {
-      perk1: 'Mời hoặc tạo tài khoản cho giảng viên, người học và quản trị',
-      perk2:
-        'Tài khoản này thành tài khoản quản trị riêng, chỉ quản lý thành viên',
-      perk3: 'Giảng viên, người học vẫn dùng đủ tính năng như tài khoản thường',
       nameRequired: 'Nhập tên trường hoặc tổ chức.',
       domainInvalid: 'Tên miền chưa đúng, ví dụ hcmus.edu.vn.',
       created: 'Đã tạo tổ chức',
       createFailed: 'Chưa tạo được tổ chức.',
       title: 'Đăng ký tổ chức',
-      sub: 'Dành cho người đại diện trường hoặc tổ chức',
+      sub: 'Chọn gói phù hợp với trường hoặc đơn vị của bạn. Đổi gói được sau.',
+      formSub:
+        'Điền thông tin tổ chức. Tài khoản đang đăng nhập thành quản trị viên đầu tiên.',
       nameLabel: 'Tên trường / tổ chức',
       namePlaceholder: 'Ví dụ: Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM',
       domainLabel: 'Tên miền email (tuỳ chọn)',
@@ -32,11 +30,48 @@ export const cAdmin = defineMessages(
       blockedText:
         'Tài khoản này đang dùng để dạy hoặc học nên không đăng ký tổ chức được. Đăng xuất, đăng ký tài khoản mới bằng email khác rồi quay lại trang này.',
       submit: 'Tạo tổ chức',
-      selected: 'Đã chọn',
-      price: '2.400.000 đ / năm',
-      maxMembers: 'Tối đa 200 thành viên',
-      sampleNote:
-        'Giá và số thành viên là dữ liệu mẫu. Chưa có bước thanh toán: tạo tổ chức xong là dùng ngay, giai đoạn thử nghiệm chưa tính phí.',
+      recommended: 'Đề xuất',
+      notIncluded: 'Không gồm:',
+      chosenPlan: 'Gói đã chọn',
+      changePlan: 'Đổi gói',
+      demoNote:
+        'Bản demo: giá và giới hạn là dữ liệu mẫu, chưa áp dụng và chưa có bước thanh toán. Gói nào cũng tạo tổ chức dùng được ngay, giai đoạn thử nghiệm chưa tính phí.',
+      signInNote: 'Bấm chọn gói, đăng nhập rồi điền thông tin tổ chức.',
+      plan: {
+        free: {
+          name: 'Miễn phí',
+          price: '0 đ',
+          period: 'mãi mãi',
+          tagline: 'Cho nhóm nhỏ dùng thử',
+          choose: 'Dùng miễn phí',
+        },
+        standard: {
+          name: 'Tiêu chuẩn',
+          price: '990.000 đ',
+          period: '/ năm',
+          tagline: 'Cho khoa, bộ môn',
+          choose: 'Chọn Tiêu chuẩn',
+        },
+        enterprise: {
+          name: 'Enterprise',
+          price: '2.400.000 đ',
+          period: '/ năm',
+          tagline: 'Cho cả trường, đủ tính năng',
+          choose: 'Chọn Enterprise',
+        },
+      },
+      feature: {
+        members30: 'Tối đa 30 thành viên',
+        members100: 'Tối đa 100 thành viên',
+        members200: 'Tối đa 200 thành viên',
+        teachers3: 'Tối đa 3 giảng viên',
+        teachersUnlimited: 'Không giới hạn giảng viên',
+        classes: 'Lớp học, giao bài, live lớp và bảng điểm',
+        paper: 'Kiểm tra giấy chấm bằng ảnh phiếu tô',
+        mobileApp: 'App giảng viên quét phiếu trên điện thoại',
+        essayAi: 'Chấm tự luận có AI gợi ý điểm',
+        support: 'Hỗ trợ ưu tiên khi triển khai',
+      },
     },
     invitation: {
       joined: 'Đã tham gia tổ chức',
@@ -229,16 +264,14 @@ export const cAdmin = defineMessages(
     },
     enterprise: 'Enterprise plan',
     orgCreate: {
-      perk1: 'Invite or create accounts for teachers, learners and admins',
-      perk2:
-        'This account becomes a dedicated admin account that only manages members',
-      perk3: 'Teachers and learners keep every feature of a regular account',
       nameRequired: 'Enter the name of your school or organization.',
       domainInvalid: "The domain isn't valid, e.g. hcmus.edu.vn.",
       created: 'Organization created',
       createFailed: "Couldn't create the organization.",
       title: 'Register organization',
-      sub: 'For representatives of a school or organization',
+      sub: 'Pick the plan that fits your school or unit. You can change it later.',
+      formSub:
+        'Fill in your organization details. The signed-in account becomes the first admin.',
       nameLabel: 'School / organization name',
       namePlaceholder: 'e.g. University of Science, VNU-HCM',
       domainLabel: 'Email domain (optional)',
@@ -251,11 +284,49 @@ export const cAdmin = defineMessages(
       blockedText:
         "This account is used for teaching or learning, so it can't register an organization. Sign out, sign up for a new account with a different email, then come back to this page.",
       submit: 'Create organization',
-      selected: 'Selected',
-      price: '2,400,000 VND / year',
-      maxMembers: 'Up to 200 members',
-      sampleNote:
-        "Price and member count are sample data. There's no payment step yet: the organization is ready as soon as it's created, and it's free during the trial period.",
+      recommended: 'Recommended',
+      notIncluded: 'Not included:',
+      chosenPlan: 'Selected plan',
+      changePlan: 'Change plan',
+      demoNote:
+        "Demo: prices and limits are sample data, not enforced, and there's no payment step yet. Every plan creates an organization you can use right away, free during the trial period.",
+      signInNote:
+        'Pick a plan, sign in, then fill in your organization details.',
+      plan: {
+        free: {
+          name: 'Free',
+          price: '0 VND',
+          period: 'forever',
+          tagline: 'For small teams trying it out',
+          choose: 'Start for free',
+        },
+        standard: {
+          name: 'Standard',
+          price: '990,000 VND',
+          period: '/ year',
+          tagline: 'For faculties and departments',
+          choose: 'Choose Standard',
+        },
+        enterprise: {
+          name: 'Enterprise',
+          price: '2,400,000 VND',
+          period: '/ year',
+          tagline: 'For a whole school, every feature',
+          choose: 'Choose Enterprise',
+        },
+      },
+      feature: {
+        members30: 'Up to 30 members',
+        members100: 'Up to 100 members',
+        members200: 'Up to 200 members',
+        teachers3: 'Up to 3 teachers',
+        teachersUnlimited: 'Unlimited teachers',
+        classes: 'Classes, assignments, class live sessions and gradebook',
+        paper: 'Paper tests graded from photos of bubble sheets',
+        mobileApp: 'Teacher app for scanning sheets on a phone',
+        essayAi: 'Essay grading with AI score suggestions',
+        support: 'Priority support during rollout',
+      },
     },
     invitation: {
       joined: 'Joined the organization',

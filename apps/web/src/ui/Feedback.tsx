@@ -160,14 +160,19 @@ export function SaveIndicator({
   );
 }
 
-/** Màn hình rỗng là lời mời: icon 24 trong ô bo 16 nền `role-bg` của vai trò (DESIGN.md §3b). */
+/**
+ * Màn hình rỗng là lời mời: icon 24 trong ô bo 16 nền `role-bg` của vai trò (DESIGN.md §3b).
+ * `illustration` (ui/Illustrations.tsx) thay ô icon khi vùng trống chiếm cả trang.
+ */
 export function EmptyState({
   icon = Info,
+  illustration,
   title,
   text,
   action,
 }: {
   icon?: LucideIcon;
+  illustration?: React.ReactNode;
   title: string;
   text: string;
   action?: React.ReactNode;
@@ -183,21 +188,25 @@ export function EmptyState({
         textAlign: 'center',
       }}
     >
-      <span
-        style={{
-          width: 52,
-          height: 52,
-          borderRadius: 16,
-          background: 'var(--role-bg)',
-          color: 'var(--role-ink)',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: 12,
-        }}
-      >
-        <Ic i={icon} size={24} />
-      </span>
+      {illustration ? (
+        <div style={{ marginBottom: 8 }}>{illustration}</div>
+      ) : (
+        <span
+          style={{
+            width: 52,
+            height: 52,
+            borderRadius: 16,
+            background: 'var(--role-bg)',
+            color: 'var(--role-ink)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 12,
+          }}
+        >
+          <Ic i={icon} size={24} />
+        </span>
+      )}
       <h2 className="h2">{title}</h2>
       <p
         className="sm"

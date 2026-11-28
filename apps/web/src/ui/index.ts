@@ -46,3 +46,13 @@ export {
   type AvatarConfig,
 } from './Character';
 export { toast, Toaster } from './Toast';
+export {
+  IllNoQuizzes,
+  IllNoClasses,
+  IllNoAssignments,
+  IllNoHistory,
+  IllNotFound,
+  IllForbidden,
+  IllOffline,
+  IllClosed,
+} from './Illustrations';

@@ -162,7 +162,7 @@ export default function Activities() {
           </Card>
         }
       >
-        <Card style={{ overflow: 'hidden' }}>
+        <Card style={{ overflowX: 'auto' }}>
           <table className="table">
             <thead>
               <tr>

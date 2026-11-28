@@ -25,6 +25,9 @@ export const bPublic = defineMessages(
         'Khách vào phòng không cần tài khoản. Bước tiếp theo bạn đặt tên và chọn nhân vật.',
       teacherBefore: 'Là giáo viên?',
       teacherAfter: 'để soạn quiz và tổ chức phòng.',
+      orgBefore: 'Đại diện trường, đơn vị?',
+      orgLink: 'Đăng ký tổ chức Enterprise',
+      orgAfter: 'bằng một tài khoản quản trị riêng.',
     },
     quizzes: {
       title: 'Quiz công khai',
@@ -105,6 +108,9 @@ export const bPublic = defineMessages(
         "Guests can join without an account. Next, you'll pick a name and a character.",
       teacherBefore: 'Teacher?',
       teacherAfter: 'to create quizzes and host rooms.',
+      orgBefore: 'Representing a school or unit?',
+      orgLink: 'Register an Enterprise organization',
+      orgAfter: 'with a separate admin account.',
     },
     quizzes: {
       title: 'Public quizzes',

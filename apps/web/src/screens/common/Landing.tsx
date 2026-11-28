@@ -7,9 +7,10 @@ import { Avatar, Button, Ic, avatarFor } from '../../ui';
 import { useIsMobile } from '../../mock/demo';
 import type { LiveRoomLookup } from '@aquora/contracts';
 import { api, errorMessage, isApiError } from '../../lib/api';
-import { useMe } from '../../lib/session';
+import { canRegisterOrg, isPersonalAuthor, useMe } from '../../lib/session';
 import { P } from '../../routes';
-import { LogoMark, WorkspaceLinks } from '../../shells';
+import { AccountMenu, LogoMark, WorkspaceLinks } from '../../shells';
+import { MyQuizzes } from '../teacher/MyQuizzes';
 import { ThemeSwitch } from '../../components/ThemeSwitch';
 import { LanguageSwitch } from '../../components/LanguageSwitch';
 import { PublicQuizSection } from './PublicQuizzes';
@@ -32,6 +33,11 @@ export function Landing() {
   const nav = useNavigate();
   const me = useMe();
   const t = useT(bPublic);
+  // Tài khoản soạn quiz ngoài tổ chức: trang này là trang chính, quiz của họ hiện ngay dưới ô PIN.
+  const personal = isPersonalAuthor(me);
+  // Nút giao diện khác còn hiện được (tài khoản soạn quiz cá nhân không có nút Soạn quiz riêng).
+  const hasWorkspaceLinks =
+    !!me && me.modes.some((m) => !(personal && m === 'teacher'));
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(false);
@@ -64,6 +70,15 @@ export function Landing() {
     setError('');
     nav(P.joinRoom(pin));
   };
+
+  // Lối vào đăng ký tổ chức (BR-ORG-01): trang chọn gói công khai, chọn gói mới cần đăng nhập.
+  const orgLine = (!me || canRegisterOrg(me)) && (
+    <p className="sm muted" style={{ textAlign: 'center' }}>
+      {t('landing.orgBefore')}{' '}
+      <Link to={P.orgCreate}>{t('landing.orgLink')}</Link>{' '}
+      {t('landing.orgAfter')}
+    </p>
+  );
 
   const h = mobile ? 56 : 76;
   const boxes = (
@@ -169,6 +184,7 @@ export function Landing() {
           </span>
           <LanguageSwitch compact />
           <ThemeSwitch compact />
+          {me && <AccountMenu compact />}
         </header>
         <form
           onSubmit={(e) => void submit(e)}
@@ -201,24 +217,32 @@ export function Landing() {
           <Button type="submit" full disabled={checking}>
             {t('landing.join')}
           </Button>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '8px 0',
-            }}
-          >
-            <span style={{ flex: 1, height: 2, background: 'var(--border)' }} />
-            <span className="sm muted">
-              {me ? t('landing.signedIn') : t('landing.haveAccount')}
-            </span>
-            <span style={{ flex: 1, height: 2, background: 'var(--border)' }} />
-          </div>
-          {me ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <WorkspaceLinks full />
+          {(!me || hasWorkspaceLinks) && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                padding: '8px 0',
+              }}
+            >
+              <span
+                style={{ flex: 1, height: 2, background: 'var(--border)' }}
+              />
+              <span className="sm muted">
+                {me ? t('landing.signedIn') : t('landing.haveAccount')}
+              </span>
+              <span
+                style={{ flex: 1, height: 2, background: 'var(--border)' }}
+              />
             </div>
+          )}
+          {me ? (
+            hasWorkspaceLinks && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <WorkspaceLinks full />
+              </div>
+            )
           ) : (
             <div style={{ display: 'flex', gap: 12 }}>
               <Button to={P.login()} variant="secondary" className="flex-1">
@@ -229,16 +253,24 @@ export function Landing() {
               </Button>
             </div>
           )}
-          <p
-            className="cap muted"
-            style={{ marginTop: 'auto', textAlign: 'center' }}
-          >
-            {t('landing.guestNoAccount')}
-          </p>
+          {!me && (
+            <p
+              className="cap muted"
+              style={{ marginTop: 'auto', textAlign: 'center' }}
+            >
+              {t('landing.guestNoAccount')}
+            </p>
+          )}
         </form>
+        {personal && (
+          <div style={{ padding: '8px 16px 24px' }}>
+            <MyQuizzes layout="cards" />
+          </div>
+        )}
         <div style={{ padding: '8px 16px 32px' }}>
           <PublicQuizSection limit={4} />
         </div>
+        {orgLine && <div style={{ padding: '0 16px 32px' }}>{orgLine}</div>}
       </div>
     );
   }
@@ -265,7 +297,10 @@ export function Landing() {
         <LanguageSwitch compact />
         <ThemeSwitch compact />
         {me ? (
-          <WorkspaceLinks />
+          <>
+            <WorkspaceLinks />
+            <AccountMenu compact />
+          </>
         ) : (
           <>
             <Button to={P.login()} variant="ghost">
@@ -343,16 +378,32 @@ export function Landing() {
           ))}
         </div>
       </main>
+      {personal && (
+        <div style={{ padding: '0 48px 40px' }}>
+          <MyQuizzes layout="cards" />
+        </div>
+      )}
       <div style={{ padding: '0 48px 48px' }}>
         <PublicQuizSection />
       </div>
-      {!me && (
-        <footer style={{ padding: '16px 48px 24px', textAlign: 'center' }}>
-          <p className="sm muted">
-            {t('landing.teacherBefore')}{' '}
-            <Link to={P.login()}>{t('landing.signIn')}</Link>{' '}
-            {t('landing.teacherAfter')}
-          </p>
+      {(!me || orgLine) && (
+        <footer
+          style={{
+            padding: '16px 48px 24px',
+            textAlign: 'center',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          {!me && (
+            <p className="sm muted">
+              {t('landing.teacherBefore')}{' '}
+              <Link to={P.login()}>{t('landing.signIn')}</Link>{' '}
+              {t('landing.teacherAfter')}
+            </p>
+          )}
+          {orgLine}
         </footer>
       )}
     </div>

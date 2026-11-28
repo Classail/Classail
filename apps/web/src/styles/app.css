@@ -172,10 +172,29 @@
   }
 }
 
-/* Teacher: từ 1100px trở xuống thanh bên còn 208px, bảng thu lề ô và cuộn ngang trong thẻ. */
+/* Thanh điều hướng cuộn ngang (khung Giảng viên dưới 1024px): thanh cuộn mảnh, không chiếm chỗ. */
+.scroll-x-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.scroll-x-thin::-webkit-scrollbar {
+  height: 4px;
+}
+.scroll-x-thin::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+/* Nút ở đầu trang (prop actions của khung): màn nào bọc nút trong một hàng flex thì hàng đó cũng được xuống dòng. */
+.shell-actions > div {
+  flex-wrap: wrap;
+}
+
+/* Teacher: 1024–1100px thanh bên còn 208px, bảng thu lề ô và cuộn ngang trong thẻ (dưới 1024px là thanh trên). */
 @media (min-width: 900px) and (max-width: 1100px) {
-  nav[aria-label='Điều hướng'] {
+  .teacher-side {
     flex-basis: 208px !important;
+    max-width: 208px !important;
   }
   .table th,
   .table td {

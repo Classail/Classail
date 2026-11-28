@@ -90,6 +90,8 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
   const q = useDebounced(search.trim(), 300);
   const [filter, setFilter] = useState<Filter>('all');
   const [page, setPage] = useState(1);
+  // Mở hộp thoại Mời ngay trên trang, không đổi route, để danh sách và bộ lọc không tải lại (A-03).
+  const [inviteOpen, setInviteOpen] = useState(invite);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [roleFor, setRoleFor] = useState<MemberView | null>(null);
   const [removeFor, setRemoveFor] = useState<MemberView | null>(null);
@@ -210,7 +212,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
     (summary.data?.joinedAdmins ?? 1) <= 1;
 
   const inviteBtn = (
-    <Button icon={Plus} to={P.orgInvite} disabled={offline}>
+    <Button icon={Plus} onClick={() => setInviteOpen(true)} disabled={offline}>
       {t('members.invite')}
     </Button>
   );
@@ -316,7 +318,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
           title={t('members.emptyTitle')}
           text={t('members.emptyText')}
           action={
-            <Button icon={Plus} to={P.orgInvite}>
+            <Button icon={Plus} onClick={() => setInviteOpen(true)}>
               {t('members.invite')}
             </Button>
           }
@@ -401,7 +403,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
             ))}
           </div>
         </div>
-        <Card style={{ overflow: 'hidden' }}>
+        <Card style={{ overflowX: 'auto' }}>
           <table className="table">
             <thead>
               <tr>
@@ -674,7 +676,13 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
           {t('members.removeText')}
         </Dialog>
       )}
-      {invite && <InviteDialog orgId={orgId} onSent={refresh} />}
+      {inviteOpen && (
+        <InviteDialog
+          orgId={orgId}
+          onSent={refresh}
+          onClose={invite ? undefined : () => setInviteOpen(false)}
+        />
+      )}
     </TeacherShell>
   );
 }

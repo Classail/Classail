@@ -2,8 +2,13 @@
 
 import type { HistoryItem, MyAssignmentView } from '@aquora/contracts';
 import { Link } from '@/lib/router';
-import { History as HistoryIcon } from 'lucide-react';
-import { EmptyState, ErrorState, Skel, StatusBadge } from '../../ui';
+import {
+  EmptyState,
+  ErrorState,
+  Skel,
+  StatusBadge,
+  IllNoHistory,
+} from '../../ui';
 import { LearnerShell } from '../../shells';
 import { useApiQuery } from '../../lib/query';
 import { useMe } from '../../lib/session';
@@ -126,7 +131,7 @@ export function History() {
     return shell(
       <div className="card">
         <EmptyState
-          icon={HistoryIcon}
+          illustration={<IllNoHistory />}
           title={t('history.emptyTitle')}
           text={t('history.emptyText')}
         />

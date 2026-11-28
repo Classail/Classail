@@ -1,11 +1,10 @@
 'use client';
 
 import { useSearchParams } from '@/lib/router';
-import { Lock } from 'lucide-react';
-import { Button, Ic } from '../../ui';
+import { Button, IllForbidden, IllNotFound } from '../../ui';
 import { useMe } from '../../lib/session';
 import { P } from '../../routes';
-import { Frame, StatusIcon } from './Frame';
+import { Frame } from './Frame';
 import { useT } from '../../lib/i18n';
 import { aShell } from '../../lib/i18n/messages/a-shell';
 
@@ -50,9 +49,7 @@ export function ForbiddenPage() {
           textAlign: 'center',
         }}
       >
-        <StatusIcon tone="muted">
-          <Ic i={Lock} size={28} />
-        </StatusIcon>
+        <IllForbidden size={160} />
         <h1 className="h3">
           {org
             ? t('forbidden.orgTitle')
@@ -104,7 +101,8 @@ export function NotFoundPage() {
           textAlign: 'center',
         }}
       >
-        <span className="display muted num">404</span>
+        <IllNotFound size={160} />
+        <span className="cap muted num">404</span>
         <h1 className="h3">{t('notFound.title')}</h1>
         <p className="muted">{t('notFound.text')}</p>
       </div>

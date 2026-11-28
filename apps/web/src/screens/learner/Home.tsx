@@ -11,6 +11,7 @@ import {
   Ic,
   SelectField,
   SkelCards,
+  IllNoAssignments,
 } from '../../ui';
 import { LearnerShell } from '../../shells';
 import { useApiQuery } from '../../lib/query';
@@ -125,6 +126,7 @@ export function Home() {
       <>
         {greeting}
         <EmptyState
+          illustration={<IllNoAssignments />}
           title={t('home.emptyTitle')}
           text={t('home.emptyText')}
           action={<Button to={P.joinClass()}>{t('common.joinByCode')}</Button>}
