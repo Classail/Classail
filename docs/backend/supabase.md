@@ -87,9 +87,9 @@ SUPABASE_JWKS_URL=https://{project-ref}.supabase.co/auth/v1/.well-known/jwks.jso
 NEXT_PUBLIC_API_URL=http://localhost:3333/api/v1
 NEXT_PUBLIC_SUPABASE_URL=https://{project-ref}.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_…
-# true: chạy bằng dữ liệu mẫu, không gọi API (mặc định khi chưa có backend)
-NEXT_PUBLIC_USE_MOCK=true
 ```
+
+Web luôn gọi API thật (không còn chế độ dữ liệu mẫu). Các biến tuỳ chọn khác (`NEXT_PUBLIC_DEV_LOGIN_PASSWORD`, `NEXT_PUBLIC_AUTH_DEV_BYPASS`, Turnstile, Sentry) xem `apps/web/.env.example`.
 
 API kiểm tra biến môi trường khi khởi động (`src/config/env.validation.ts`): thiếu hoặc sai định dạng thì dừng ngay và in tên biến, không chạy nửa vời.
 

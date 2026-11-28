@@ -30,7 +30,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 
 - `docs/onboarding.md`: hiện trạng dự án (cái gì xong, cái gì còn TODO theo task Jira), cài đặt, quy trình làm một task, và bảng "cần gì thì đọc gì". Đọc tệp này khi bắt đầu phiên làm việc mới.
 - Task backend: `apps/api/README.md` (mục "Làm một task" và "Quy tắc khi viết code"), JSDoc "Quy tắc" trong service, mục tương ứng ở `docs/backend/rest-api.md`.
-- Hành vi mong đợi của một thao tác: hàm cùng tên trong `apps/web/src/mock/store.ts` (đặc tả sống của frontend).
+- Hành vi mong đợi của một thao tác: JSDoc "Quy tắc" ở service và mục tương ứng ở `docs/backend/rest-api.md`. `apps/web/src/mock/store.ts` chỉ còn là bản đặc tả cũ, web không dùng dữ liệu mẫu nữa.
 
 ## Dự án
 
