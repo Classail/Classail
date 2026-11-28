@@ -109,6 +109,21 @@ pnpm nx run api:db-seed
 
 - `db-migrate` áp dụng mọi migration lên database của `DIRECT_URL`. Migration đầu tiên tạo bảng nghiệp vụ, bật RLS cho mọi bảng, và tạo trigger: khi Supabase Auth có người dùng mới (`auth.users`), tự thêm một dòng `public.accounts` cùng `id`.
 - `db-seed` thêm dữ liệu mẫu HCMUS giống bản demo (tổ chức, tài khoản Nguyễn Thu Hà, Lê Quang Vinh, Trần Minh, quiz công khai). Tài khoản mẫu được tạo qua Supabase Admin API nên đăng nhập được bằng mật khẩu đặt trong `apps/api/prisma/seed.ts` (chỉ dùng cho database dev; tài liệu này đăng công khai nên không ghi lại mật khẩu). Chưa điền `SUPABASE_URL` và `SUPABASE_SECRET_KEY` thì seed chỉ chèn bảng `accounts`, không đăng nhập được.
+- Tài khoản test theo vai trò trong seed:
+
+  | Email                                               | Vai trò                                                                                    |
+  | --------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+  | `canhan@hcmus.edu.vn`                               | Soạn quiz ngoài tổ chức, có quiz công khai, riêng tư, nháp và một quiz chờ duyệt           |
+  | `vanhanh@hcmus.edu.vn`                              | Quản trị nền tảng (`is_platform_admin`), hàng chờ có 1 quiz chờ duyệt và 3 báo cáo vi phạm |
+  | `vinh.lq@hcmus.edu.vn`                              | Quản trị tổ chức HCMUS                                                                     |
+  | `ha.nt@hcmus.edu.vn`, `huy.pq@hcmus.edu.vn`         | Giảng viên HCMUS, có lớp và bài giao                                                       |
+  | `yen.lh@csc.hcmus.edu.vn`                           | Giảng viên Trung tâm Tin học                                                               |
+  | `phong.nt@hcmus.edu.vn`                             | Nhiều vai trò: Giảng viên Trung tâm Tin học và Người học HCMUS                             |
+  | `minh.tran@hcmus.edu.vn`                            | Người học HCMUS, có lời mời đang chờ từ Trung tâm Tin học                                  |
+  | `learner01@hcmus.edu.vn` … `learner25@hcmus.edu.vn` | Người học HCMUS trong lớp                                                                  |
+
+- Seed cho mọi tài khoản mẫu đồng ý sẵn điều khoản bản hiện hành (`LEGAL_TERMS_VERSION`), nên đăng nhập xong vào thẳng trang làm việc.
+- Đăng nhập nhanh: đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` trong `apps/web/.env.local` bằng mật khẩu seed thì trang đăng nhập hiện các tài khoản trên, bấm một lần là vào. Không đặt biến này ở staging hay production: khung tự ẩn và mật khẩu không nằm trong bundle. Database production cũng không chạy seed nên không có các tài khoản này.
 - Chạy trong Docker thì thêm tiền tố `docker compose run --rm workspace`, ví dụ `docker compose run --rm workspace pnpm nx run api:db-migrate`.
 
 Trigger trong migration đầu tiên (để hiểu, không cần chạy tay):

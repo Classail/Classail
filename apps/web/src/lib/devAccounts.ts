@@ -1,12 +1,36 @@
 /**
- * Tài khoản mẫu của seed (apps/api/prisma/seed.ts) khi chạy không có Supabase: id cố định theo thứ tự trong seed.
- * Chỉ hiện ở trang đăng nhập khi bật NEXT_PUBLIC_AUTH_DEV_BYPASS=true (xem lib/api.ts). Chỉ dùng khi phát triển nên tên
+ * Tài khoản mẫu của seed (apps/api/prisma/seed.ts) cho khung "Đăng nhập nhanh" ở trang đăng nhập. Hai chế độ:
+ * - NEXT_PUBLIC_DEV_LOGIN_PASSWORD đặt bằng mật khẩu seed: đăng nhập thật qua Supabase Auth bằng email bên dưới.
+ * - NEXT_PUBLIC_AUTH_DEV_BYPASS=true (máy không có Supabase, xem lib/api.ts): dùng id cố định theo thứ tự trong seed.
+ * Không đặt hai biến này ở bản Live: khung tự ẩn và mật khẩu không nằm trong bundle. Chỉ dùng khi phát triển nên tên
  * và ghi chú giữ tiếng Việt (i18n-ignore).
  */
 const fixedId = (i: number) =>
   `0b000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
 
+/** Mật khẩu seed cho đăng nhập nhanh; rỗng thì tắt. */
+export const DEV_LOGIN_PASSWORD =
+  process.env.NEXT_PUBLIC_DEV_LOGIN_PASSWORD ?? '';
+
 export const DEV_ACCOUNTS = [
+  {
+    id: fixedId(36),
+    name: 'Trịnh Bảo Châu', // i18n-ignore
+    email: 'canhan@hcmus.edu.vn',
+    note: 'Soạn quiz ngoài tổ chức, có sẵn 4 quiz', // i18n-ignore
+  },
+  {
+    id: fixedId(37),
+    name: 'Đội vận hành Aquora', // i18n-ignore
+    email: 'vanhanh@hcmus.edu.vn',
+    note: 'Quản trị nền tảng, có quiz chờ duyệt và báo cáo', // i18n-ignore
+  },
+  {
+    id: fixedId(2),
+    name: 'Lê Quang Vinh', // i18n-ignore
+    email: 'vinh.lq@hcmus.edu.vn',
+    note: 'Quản trị tổ chức HCMUS', // i18n-ignore
+  },
   {
     id: fixedId(1),
     name: 'Nguyễn Thu Hà', // i18n-ignore
@@ -20,10 +44,16 @@ export const DEV_ACCOUNTS = [
     note: 'Giảng viên HCMUS', // i18n-ignore
   },
   {
-    id: fixedId(2),
-    name: 'Lê Quang Vinh', // i18n-ignore
-    email: 'vinh.lq@hcmus.edu.vn',
-    note: 'Quản trị tổ chức HCMUS', // i18n-ignore
+    id: fixedId(5),
+    name: 'Lương Hải Yến', // i18n-ignore
+    email: 'yen.lh@csc.hcmus.edu.vn',
+    note: 'Giảng viên Trung tâm Tin học', // i18n-ignore
+  },
+  {
+    id: fixedId(38),
+    name: 'Ngô Thanh Phong', // i18n-ignore
+    email: 'phong.nt@hcmus.edu.vn',
+    note: 'Giảng viên Trung tâm Tin học, Người học HCMUS', // i18n-ignore
   },
   {
     id: fixedId(3),
@@ -36,12 +66,6 @@ export const DEV_ACCOUNTS = [
     name: 'Lê Thu Trang', // i18n-ignore
     email: 'trang.lt@hcmus.edu.vn',
     note: 'Người học HCMUS', // i18n-ignore
-  },
-  {
-    id: fixedId(5),
-    name: 'Lương Hải Yến', // i18n-ignore
-    email: 'yen.lh@csc.hcmus.edu.vn',
-    note: 'Giảng viên tổ chức Khoa CNTT', // i18n-ignore
   },
   {
     id: fixedId(35),
