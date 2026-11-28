@@ -35,7 +35,7 @@ MODE=socket JOIN_CONCURRENCY=500 node apps/api-e2e/load/live-load.mjs 4000
 
 Môi trường: MacBook 10 nhân. API (bản build từ `main`, `node dist/main.js`), Postgres 17 trong Docker và máy tạo tải chạy cùng một máy. Pool kết nối Prisma mặc định (10). Không có độ trễ mạng.
 
-### Cách web đang chạy: hỏi lại mỗi 2 giây
+### Cách web chạy trước F34: hỏi lại mỗi 2 giây
 
 | Khách | Vào phòng p95 (cả N cùng lúc) | Tín hiệu Socket p95 | Thấy câu mới p50 / p95 | Gửi đáp án p95 | Host thấy đủ | Lỗi               | CPU API | CPU Postgres |
 | ----: | ----------------------------: | ------------------: | ---------------------: | -------------: | -----------: | ----------------- | ------: | -----------: |
@@ -94,11 +94,11 @@ MODE=socket node apps/api-e2e/load/live-load-rooms.mjs 9 112 http://localhost:33
 
 Kết quả trên MacBook M4 10 nhân, API `node dist/main.js` một instance, Postgres 17 và Redis 7.4 trong Docker, máy tạo tải cùng máy (p95 lớn nhất giữa 9 phòng, ms):
 
-| Cách chạy                                     | Vào phòng (1008 cùng lúc) | Tín hiệu socket | Thấy câu mới qua REST | Gửi đáp án | Lỗi |
-| --------------------------------------------- | ------------------------- | --------------- | --------------------- | ---------- | --- |
-| Socket rồi gọi lại REST (ADR-0003), có Redis  | 983                       | 82              | 705                   | 96         | 0   |
-| Socket rồi gọi lại REST, không Redis          | 990                       | 200             | 1033                  | 128        | 0   |
-| Web hiện tại: hỏi lại mỗi 2 giây, không Redis | 809                       | 27              | 1957                  | 7          | 0   |
+| Cách chạy                                      | Vào phòng (1008 cùng lúc) | Tín hiệu socket | Thấy câu mới qua REST | Gửi đáp án | Lỗi |
+| ---------------------------------------------- | ------------------------- | --------------- | --------------------- | ---------- | --- |
+| Socket rồi gọi lại REST (ADR-0003), có Redis   | 983                       | 82              | 705                   | 96         | 0   |
+| Socket rồi gọi lại REST, không Redis           | 990                       | 200             | 1033                  | 128        | 0   |
+| Web trước F34: hỏi lại mỗi 2 giây, không Redis | 809                       | 27              | 1957                  | 7          | 0   |
 
 Phân tích ở ADR-0008. Lần đo nghiệm thu (F7) chạy lại kịch bản này trên staging có Render Key Value, sau khi web dùng Socket.IO (F34).
 

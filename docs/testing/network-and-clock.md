@@ -53,7 +53,7 @@ Dùng khi chưa có staging hay thiết bị thật. Cách này kiểm được 
 
 1. **Database tạm:** Postgres Docker như [e2e.md](e2e.md) mục 2, một database riêng (ví dụ `aquora_nc`), chạy `api:db-migrate` và `api:db-seed`. Không dùng Supabase dev dùng chung.
 2. **API:** `pnpm nx build api`, rồi chạy `apps/api/dist/main.js` với `DATABASE_URL`, `DIRECT_URL` trỏ vào database tạm, `AUTH_DEV_BYPASS=true`, `WEB_ORIGIN=http://localhost:3000,http://127.0.0.1:3000`.
-3. **Web:** `NEXT_PUBLIC_API_URL=http://localhost:3333/api/v1 NEXT_PUBLIC_USE_MOCK=false pnpm nx dev @aquora/web`.
+3. **Web:** `NEXT_PUBLIC_API_URL=http://localhost:3333/api/v1 NEXT_PUBLIC_AUTH_DEV_BYPASS=true pnpm nx dev @aquora/web`.
 4. **Giáo viên:** gọi API bằng header `X-Dev-Account-Id` của tài khoản seed Hà (`apps/api/http/live.http`): tạo phiên `OPEN` với quiz "Ôn tập C++ cơ bản", bắt đầu, chuyển câu, kết thúc.
 5. **Hai người tham gia:** một tab mở `http://localhost:3000/join?pin=…`, một tab mở `http://127.0.0.1:3000/join?pin=…`. Hai origin khác nhau nên token người tham gia (lưu trong `localStorage`) không dùng chung.
 6. **Mô phỏng trong console của tab:**

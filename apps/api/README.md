@@ -2,9 +2,9 @@
 
 Backend NestJS của Aquora. Kiến trúc và design pattern: [ADR-0002](../../docs/adr/0002-kien-truc-backend.md). Danh sách endpoint: [docs/backend/rest-api.md](../../docs/backend/rest-api.md). Kết nối database: [docs/backend/supabase.md](../../docs/backend/supabase.md).
 
-**Khung đã dựng sẵn đủ tệp.** Thành viên chỉ điền thân các hàm đánh dấu `TODO(SCRUM-xx)`, **không tạo, xoá hay đổi tên tệp** trong `src/`. CI chặn bằng `pnpm nx run api:check-structure`.
+**Khung đã dựng sẵn đủ tệp, mọi hàm `TODO(SCRUM-xx)` đã làm xong (28/11/2026).** Task mới sửa thân hàm có sẵn, **không tạo, xoá hay đổi tên tệp** trong `src/`. CI chặn bằng `pnpm nx run api:check-structure`.
 
-Ngoại lệ: một số task phải sửa hàm đã làm xong (không có TODO), ví dụ live lớp sửa `LiveService.join`, dạng câu hỏi mới sửa `QuizzesService` và `common/scoring.ts`, nhật ký thao tác thêm điểm phát sự kiện ở nhiều service, quyền dữ liệu cá nhân sửa guard. Hàm nào được sửa thì ghi rõ trong mô tả hoặc bình luận của task trên Jira (danh sách theo lượt soát ở `docs/testing/soat-nghiep-vu-2026-11-21.md`); sửa luôn JSDoc "Quy tắc" và test của hàm đó. Vẫn không tạo, xoá hay đổi tên tệp.
+Ví dụ task sửa hàm đã làm xong: live lớp sửa `LiveService.join`, dạng câu hỏi mới sửa `QuizzesService` và `common/scoring.ts`, nhật ký thao tác thêm điểm phát sự kiện ở nhiều service, quyền dữ liệu cá nhân sửa guard. Hàm nào được sửa thì ghi rõ trong mô tả hoặc bình luận của task trên Jira (danh sách theo lượt soát ở `docs/testing/soat-nghiep-vu-2026-11-21.md`); sửa luôn JSDoc "Quy tắc" và test của hàm đó. Vẫn không tạo, xoá hay đổi tên tệp.
 
 ## Chạy
 
@@ -12,7 +12,7 @@ Ngoại lệ: một số task phải sửa hàm đã làm xong (không có TODO)
 pnpm nx serve api                 # http://localhost:3333/api/v1
 ```
 
-Hoặc `docker compose up` (`docs/docker.md`). Swagger ở http://localhost:3333/api/docs: mọi route đã khai báo, route chưa làm trả `501 NOT_IMPLEMENTED` kèm mã task.
+Hoặc `docker compose up` (`docs/docker.md`). Swagger ở http://localhost:3333/api/docs: mọi route đã khai báo và đã làm.
 
 Chưa có `apps/api/.env` thì API vẫn chạy: `/api/v1/health` báo `database: not_configured`, route cần database trả `503`. Điền `.env` theo `docs/backend/supabase.md`.
 
@@ -38,10 +38,11 @@ Tài khoản mẫu do `db-seed` tạo, mật khẩu `Aquora@2026`:
 | `minh.tran@hcmus.edu.vn`                                                                       | Người học HCMUS, trong lớp mẫu, có lời mời chờ từ Trung tâm Tin học   |
 | `trang.lt@hcmus.edu.vn`, `linh.vm@hcmus.edu.vn`, `manh.dd@hcmus.edu.vn`, `chi.hl@hcmus.edu.vn` | Người học HCMUS, trong lớp mẫu                                        |
 
+Tài khoản theo vai trò khác (ngoài tổ chức, quản trị nền tảng, nhiều vai trò): bảng ở `docs/backend/supabase.md` mục 5.
+
 Lưu ý:
 
 - **Database dùng chung cả nhóm.** Request ghi dữ liệu (tạo, sửa, xoá, loại thành viên) thay đổi dữ liệu thật của mọi người. Đặt tên dữ liệu thử dễ nhận ra; `pnpm nx run api:db-seed` khôi phục dữ liệu mẫu nhưng không xoá dữ liệu thử đã tạo thêm.
-- Route còn TODO trả `501 NOT_IMPLEMENTED` kèm mã task.
 - Thêm hay đổi endpoint thì sửa request trong tệp `.http` của mô-đun trong cùng PR (thư mục `http/` không bị khoá cấu trúc).
 - `publishableKey` là khoá công khai, vốn nhúng trong frontend. Không đưa khoá `sb_secret_` hay mật khẩu database vào tệp `.http` hay `settings.json`.
 
@@ -58,7 +59,7 @@ apps/api/
     common/                                    auth (guard JWT Supabase, @CurrentUser, @Public, @ParticipantToken),
                                                access (quy tắc vai trò RB-43, RB-46), errors (AppError, định dạng lỗi),
                                                http (phân trang, ValidationPipe), state-machine.ts, events.ts
-    infrastructure/                            prisma, supabase (Admin API), mail, clock, audit (ghi audit_logs từ EVENTS.auditAction)
+    infrastructure/                            prisma, supabase (Admin API, gửi email kích hoạt), redis (ADR-0008), clock, audit (ghi audit_logs từ EVENTS.auditAction)
     generated/prisma/                          Prisma Client sinh tự động (không commit, không sửa)
     modules/<mô-đun>/                          mỗi mô-đun đúng 9 tệp:
       <m>.controller.ts    route; gọi một hàm service; không nghiệp vụ
@@ -72,25 +73,15 @@ apps/api/
       <m>.module.ts        nối các phần trên
 ```
 
-| Mô-đun                      | Task     | Mô-đun        | Task        |
-| --------------------------- | -------- | ------------- | ----------- |
-| `accounts`, `notifications` | SCRUM-90 | `classes`     | SCRUM-92    |
-| `organizations`             | SCRUM-96 | `assignments` | SCRUM-93    |
-| `quizzes`, `public-quizzes` | SCRUM-91 | `live`        | SCRUM-94    |
-| `reports`                   | SCRUM-95 | `health`      | đã làm xong |
+17 mô-đun: `accounts`, `notifications`, `organizations`, `classes`, `subjects`, `quizzes`, `public-quizzes`, `assignments`, `gradebook`, `live`, `reports`, `paper-exams`, `essay-exams`, `exam-rooms`, `games`, `platform-admin`, `health`. Endpoint của từng mô-đun và task tương ứng: `docs/backend/rest-api.md`.
 
 ## Làm một task
 
-1. Tìm phần việc của mình:
-
-   ```bash
-   grep -rn "TODO(SCRUM-91)" apps/api/src
-   ```
-
-2. Đọc mẫu đã làm trước: `modules/quizzes` có `list()` và `get()` làm trọn từ controller tới repository, kèm test; `modules/health` là mô-đun nhỏ nhất.
-3. Với mỗi hàm TODO: đọc JSDoc "Quy tắc" ở service, mục tương ứng trong `docs/backend/rest-api.md`, hành động cùng tên trong `apps/web/src/mock/store.ts` (đặc tả sống của frontend) và mã BR/RB trong BRD.
-4. Viết test trước: đổi `it.todo(...)` trong `<m>.service.spec.ts` thành test thật, repository là `jest.fn()`.
-5. Viết thân hàm theo thứ tự: service (gọi policy, kiểm tra trạng thái, gọi repository) → policy → repository Prisma → mapper. Xoá dòng `throw new NotImplementedException(...)` khi xong.
+1. Tìm hàm cần sửa theo mô tả task trên Jira (task thường ghi tên hàm, endpoint hoặc mục trong `docs/testing/soat-nghiep-vu-2026-11-21.md`).
+2. Đọc mẫu: `modules/quizzes` có `list()` và `get()` làm trọn từ controller tới repository, kèm test; `modules/health` là mô-đun nhỏ nhất.
+3. Đọc JSDoc "Quy tắc" ở service, mục tương ứng trong `docs/backend/rest-api.md` và mã BR/RB trong BRD; xem màn web gọi endpoint đó để biết giao diện dùng kết quả thế nào.
+4. Viết test trước trong `<m>.service.spec.ts` (sửa lỗi thì test tái hiện lỗi đỏ trước khi sửa), repository là `jest.fn()`.
+5. Sửa theo thứ tự: service (gọi policy, kiểm tra trạng thái, gọi repository) → policy → repository Prisma → mapper. Đổi quy tắc thì sửa JSDoc "Quy tắc" cùng lúc.
 6. Kiểm tra trước khi mở PR:
 
    ```bash
@@ -112,7 +103,7 @@ apps/api/
 - **Service không import Prisma.** Truy vấn và giao dịch (`this.prisma.db.$transaction`) nằm trong `<m>.prisma-repository.ts`.
 - **Không gửi đáp án đúng** cho người làm bài, người chơi trước khi công bố (RB-16): mapper chịu trách nhiệm.
 - **Gọi chéo mô-đun** bằng sự kiện ở `common/events.ts` (`EventEmitter2.emit` và `@OnEvent`), không import service của mô-đun khác.
-- **Phụ thuộc khai báo `protected readonly`** ở một số service, repository: TypeScript của repo báo lỗi khi biến `private` chưa được đọc, mà thân hàm còn TODO. Viết xong hàm dùng tới thì đổi lại `private`.
+- **Phụ thuộc khai báo `protected readonly`** ở một số service, repository là phần còn lại từ khung: TypeScript của repo báo lỗi khi biến `private` chưa được đọc. Khi thân hàm dùng tới thì đổi lại `private`.
 - **Tham số boolean trên query** (`?archived=false`) phải đọc giá trị gốc bằng `@Transform(({ obj, key }) => …)` như `classes.dto.ts`, `notifications.dto.ts`; đổi kiểu tự động biến chuỗi `"false"` thành `true`.
 - Chú thích và thông báo lỗi viết tiếng Việt, ngắn.
 

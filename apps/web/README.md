@@ -28,7 +28,7 @@ src/
   components/     Providers (gắn trình duyệt, tải phiên, Toaster), Guards (RequireAuth, RequireMode, RequireOrgTeacher)
   lib/            api.ts (gọi REST, lỗi ApiError), query.ts (useApiQuery), session.ts (GET /me, giao diện đang dùng),
                   supabase.ts (Supabase Auth), devAccounts.ts (tài khoản mẫu cho chế độ dev), router.tsx (điều hướng)
-  mock/           bản đặc tả hành vi cũ (store, scoring) để đối chiếu; màn hình không đọc dữ liệu từ đây nữa
+  mock/           bản đặc tả hành vi cũ (store, scoring) để đối chiếu và vài hàm tiện ích (useIsMobile, fmtClock); màn hình không đọc dữ liệu từ đây nữa
   routes.ts       mọi đường dẫn (P.xxx), dùng thay cho chuỗi cứng
   styles/         tokens.css (token v2.0 DESIGN.md §2: Đất sét, `theme-stage`, `role-*`), clay.css (nút, thẻ, ô nhập, lựa chọn A–D…), app.css, globals.css
 ```
@@ -37,7 +37,7 @@ src/
 
 Chép `.env.example` thành `.env.local`. Có hai cách đăng nhập:
 
-- **Supabase thật**: điền `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; API dùng cùng dự án Supabase (`docs/backend/supabase.md`). Tài khoản seed có mật khẩu chung ghi trong `apps/api/prisma/seed.ts`.
+- **Supabase thật**: điền `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; API dùng cùng dự án Supabase (`docs/backend/supabase.md`). Tài khoản seed có mật khẩu chung ghi trong `apps/api/prisma/seed.ts`. Đặt thêm `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` bằng mật khẩu đó thì trang đăng nhập có khung "Đăng nhập nhanh" theo vai trò (`lib/devAccounts.ts`); không đặt ở production vì mật khẩu nằm trong bundle.
 - **Chế độ dev, không cần Supabase**: API chạy với `AUTH_DEV_BYPASS=true` trên Postgres của máy đã seed (không có Supabase thì seed dùng id cố định), web đặt `NEXT_PUBLIC_AUTH_DEV_BYPASS=true`. Trang đăng nhập hiện danh sách tài khoản mẫu (`lib/devAccounts.ts`); chọn một tài khoản thì mọi yêu cầu gửi `X-Dev-Account-Id`. Không bật hai cờ này ở staging hay production.
 
 Dữ liệu mẫu dùng HCMUS (Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM, tên miền `hcmus.edu.vn`) và Trung tâm Tin học của trường (`csc.hcmus.edu.vn`, cho luồng lời mời từ tổ chức khác). Môn học mẫu: CSC10004, CSC10002. Không dùng dữ liệu của trường khác.
