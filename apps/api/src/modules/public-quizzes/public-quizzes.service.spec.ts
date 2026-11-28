@@ -6,7 +6,10 @@ import { Prisma, type Question } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { PublicQuizzesPolicy } from './public-quizzes.policy';
-import { PublicQuizzesPrismaRepository } from './public-quizzes.prisma-repository';
+import {
+  foldVietnamese,
+  PublicQuizzesPrismaRepository,
+} from './public-quizzes.prisma-repository';
 import {
   PUBLIC_QUIZZES_REPOSITORY,
   type PublicQuizListItem,
@@ -36,6 +39,7 @@ const REGULAR_USER: AuthUser = {
 };
 const NOW = new Date('2026-11-07T08:00:00.000Z');
 const QUIZ_ID = '33333333-3333-4333-8333-333333333333';
+const OTHER_QUIZ_ID = '44444444-4444-4444-8444-444444444444';
 
 const question = (patch: Partial<Question> = {}): Question => ({
   id: '22222222-2222-4222-8222-222222222222',
@@ -117,15 +121,25 @@ function setupRepo() {
   const findUnique = jest.fn();
   const executeRaw = jest.fn();
   const createReport = jest.fn();
+  const queryRaw = jest.fn();
   const db = {
     quiz: { findMany, count, findUnique },
     $executeRaw: executeRaw,
+    $queryRaw: queryRaw,
     quizReport: { create: createReport },
   };
   const repo = new PublicQuizzesPrismaRepository({
     db,
   } as unknown as PrismaService);
-  return { repo, findMany, count, findUnique, executeRaw, createReport };
+  return {
+    repo,
+    findMany,
+    count,
+    findUnique,
+    executeRaw,
+    queryRaw,
+    createReport,
+  };
 }
 
 describe('PublicQuizzesService', () => {
@@ -168,6 +182,24 @@ describe('PublicQuizzesService', () => {
       repo.listPublic.mockResolvedValue({ items: [], total: 0 });
       await service.list({ q: 'Nguyễn Thu Hà' });
       expect(repo.listPublic.mock.calls[0][0].q).toBe('Nguyễn Thu Hà');
+    });
+
+    it('bỏ khoảng trắng hai đầu của q; chỉ có khoảng trắng thì như không tìm', async () => {
+      const { service, repo } = await setup();
+      repo.listPublic.mockResolvedValue({ items: [], total: 0 });
+      await service.list({ q: '  cây AVL  ' });
+      await service.list({ q: '   ' });
+      expect(repo.listPublic.mock.calls[0][0].q).toBe('cây AVL');
+      expect(repo.listPublic.mock.calls[1][0].q).toBeUndefined();
+    });
+
+    it('foldVietnamese bỏ dấu và hạ chữ thường để tìm không phân biệt dấu', () => {
+      expect(foldVietnamese('Cây AVL và cây ĐỎ-đen')).toBe(
+        'cay avl va cay do-den',
+      );
+      expect(foldVietnamese('Lương Hải Yến')).toBe('luong hai yen');
+      // Chữ tổ hợp (NFD, gõ trên macOS) cho cùng kết quả với chữ dựng sẵn.
+      expect(foldVietnamese('Ữ'.normalize('NFD'))).toBe('u');
     });
 
     it('phân trang bằng page và pageSize', async () => {
@@ -440,12 +472,55 @@ describe('PublicQuizzesService', () => {
   // PRISMA GIẢ: kiểm tra repository dựng đúng truy vấn. Không chứng minh Postgres thật lọc/sắp xếp
   // hay chống mất lượt đồng thời; phần đó cần xác minh trên database dev (chưa chạy ở lượt này).
   describe('PublicQuizzesPrismaRepository: truy vấn', () => {
-    it('listPublic chỉ truy vấn quiz PUBLISHED/PUBLIC, tìm q ở title hoặc owner.name (RB-45, BR-GST-06)', async () => {
-      const { repo, findMany, count } = setupRepo();
-      findMany.mockResolvedValue([publicQuizListItem()]);
-      count.mockResolvedValue(1);
+    it('listPublic có q: lọc bằng SQL không phân biệt dấu ở tên, mô tả, tác giả, giữ thứ tự id (BR-GST-06)', async () => {
+      const { repo, findMany, count, queryRaw } = setupRepo();
+      const first = publicQuizListItem({ id: QUIZ_ID });
+      const second = publicQuizListItem({ id: OTHER_QUIZ_ID });
+      queryRaw
+        .mockResolvedValueOnce([{ id: OTHER_QUIZ_ID }, { id: QUIZ_ID }])
+        .mockResolvedValueOnce([{ total: 7 }]);
+      findMany.mockResolvedValue([first, second]);
+      const result = await repo.listPublic({
+        q: 'Cây ĐỎ_đen%',
+        skip: 20,
+        take: 10,
+        orderBy: { plays: 'desc' },
+      });
+      // Thứ tự theo SQL (OTHER trước), không theo thứ tự findMany trả về.
+      expect(result.items.map((x) => x.id)).toEqual([OTHER_QUIZ_ID, QUIZ_ID]);
+      expect(result.total).toBe(7);
+      expect(count).not.toHaveBeenCalled();
+      expect(findMany).toHaveBeenCalledWith({
+        where: { id: { in: [OTHER_QUIZ_ID, QUIZ_ID] } },
+        include: {
+          owner: { select: { name: true } },
+          _count: { select: { questions: true } },
+        },
+      });
+      const sql = JSON.stringify(queryRaw.mock.calls[0]);
+      // Từ khoá đã bỏ dấu, hạ chữ thường; "_" và "%" được thoát để không thành ký tự đại diện của LIKE.
+      expect(sql).toContain('%cay do\\\\_den\\\\%%');
+      expect(sql).toContain('q.description');
+      expect(sql).toContain('a.name');
+      expect(sql).toContain('q.plays DESC, q.id ASC');
+      expect(sql).toContain('PUBLISHED');
+      expect(sql).toContain('public_hidden_at IS NULL');
+    });
+
+    it('listPublic có q mà không quiz nào khớp thì không nạp thêm', async () => {
+      const { repo, findMany, queryRaw } = setupRepo();
+      queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ total: 0 }]);
+      await expect(
+        repo.listPublic({ q: 'xyz', skip: 0, take: 20, orderBy: {} }),
+      ).resolves.toEqual({ items: [], total: 0 });
+      expect(findMany).not.toHaveBeenCalled();
+    });
+
+    it('listPublic không có q: chỉ quiz PUBLISHED/PUBLIC chưa ẩn, thêm id vào thứ tự để phân trang ổn định', async () => {
+      const { repo, findMany, count, queryRaw } = setupRepo();
+      findMany.mockResolvedValue([]);
+      count.mockResolvedValue(0);
       await repo.listPublic({
-        q: 'AVL',
         skip: 20,
         take: 10,
         orderBy: { plays: 'desc' },
@@ -454,14 +529,10 @@ describe('PublicQuizzesService', () => {
         status: 'PUBLISHED',
         visibility: 'PUBLIC',
         publicHiddenAt: null,
-        OR: [
-          { title: { contains: 'AVL', mode: 'insensitive' } },
-          { owner: { name: { contains: 'AVL', mode: 'insensitive' } } },
-        ],
       };
       expect(findMany).toHaveBeenCalledWith({
         where,
-        orderBy: { plays: 'desc' },
+        orderBy: [{ plays: 'desc' }, { id: 'asc' }],
         skip: 20,
         take: 10,
         include: {
@@ -470,24 +541,7 @@ describe('PublicQuizzesService', () => {
         },
       });
       expect(count).toHaveBeenCalledWith({ where });
-    });
-
-    it('listPublic không có q thì không lọc OR', async () => {
-      const { repo, findMany, count } = setupRepo();
-      findMany.mockResolvedValue([]);
-      count.mockResolvedValue(0);
-      await repo.listPublic({
-        skip: 0,
-        take: 20,
-        orderBy: { plays: 'desc' },
-      });
-      const where = {
-        status: 'PUBLISHED',
-        visibility: 'PUBLIC',
-        publicHiddenAt: null,
-      };
-      expect(findMany.mock.calls[0][0].where).toEqual(where);
-      expect(count).toHaveBeenCalledWith({ where });
+      expect(queryRaw).not.toHaveBeenCalled();
     });
 
     it('findById lấy tên tác giả và câu hỏi đã sắp theo position', async () => {

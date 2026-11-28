@@ -10,6 +10,42 @@ import type {
   PublicQuizzesRepository,
 } from './public-quizzes.repository';
 
+/**
+ * Bỏ dấu tiếng Việt và hạ chữ thường để tìm không phân biệt dấu ("cay avl va cay do" khớp "Cây AVL và cây đỏ-đen").
+ * Database làm cùng việc bằng translate() với bảng VI_LETTERS (không cần extension unaccent), rồi lower()
+ * trên chữ ASCII nên kết quả không phụ thuộc locale của database.
+ */
+export function foldVietnamese(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
+/** Mọi chữ có dấu tiếng Việt (dạng dựng sẵn NFC, cả hoa và thường) và chữ không dấu tương ứng. */
+const VI_LETTERS = (() => {
+  const bases = ['a', 'ă', 'â', 'e', 'ê', 'i', 'o', 'ô', 'ơ', 'u', 'ư', 'y'];
+  const tones = ['', '\u0300', '\u0301', '\u0303', '\u0309', '\u0323'];
+  const lower = bases.flatMap((b) =>
+    tones.map((t) => (b + t).normalize('NFC')),
+  );
+  const chars = [...lower, 'đ'].flatMap((c) => [c, c.toUpperCase()]);
+  // Bỏ chữ không dấu (a, e…): translate giữ nguyên chúng. Hai chuỗi cùng độ dài, mỗi chữ một ký tự.
+  const accented = chars.filter((c) => foldVietnamese(c) !== c.toLowerCase());
+  return { from: accented.join(''), to: accented.map(foldVietnamese).join('') };
+})();
+
+const ORDER_COLUMNS = {
+  plays: 'q.plays',
+  updatedAt: 'q.updated_at',
+  title: 'q.title',
+} as const;
+
+/** Thoát ký tự đặc biệt của LIKE để người dùng gõ "%" hay "_" không thành ký tự đại diện. */
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
+
 @Injectable()
 export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -17,34 +53,78 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
   async listPublic(
     filter: PublicQuizListFilter,
   ): Promise<{ items: PublicQuizListItem[]; total: number }> {
-    const where: Prisma.QuizWhereInput = {
-      status: 'PUBLISHED',
-      visibility: 'PUBLIC',
-      publicHiddenAt: null,
-      ...(filter.q
-        ? {
-            OR: [
-              { title: { contains: filter.q, mode: 'insensitive' } },
-              { owner: { name: { contains: filter.q, mode: 'insensitive' } } },
-            ],
-          }
-        : {}),
-    };
-    // Chạy song song, không bọc giao dịch: BEGIN và COMMIT tốn thêm hai lượt đi về database.
-    const [items, total] = await Promise.all([
-      this.prisma.db.quiz.findMany({
-        where,
-        orderBy: filter.orderBy,
-        skip: filter.skip,
-        take: filter.take,
-        include: {
-          owner: { select: { name: true } },
-          _count: { select: { questions: true } },
-        },
-      }),
-      this.prisma.db.quiz.count({ where }),
+    const include = {
+      owner: { select: { name: true } },
+      _count: { select: { questions: true } },
+    } as const;
+    // Thêm id vào cuối thứ tự để phân trang ổn định khi nhiều quiz cùng số lượt chơi (Tải thêm không trùng, không sót).
+    const orderBy: Prisma.QuizOrderByWithRelationInput[] = [
+      ...Object.entries(filter.orderBy).map(([field, dir]) => ({
+        [field]: dir,
+      })),
+      { id: 'asc' },
+    ];
+    const q = filter.q ? foldVietnamese(filter.q) : '';
+    if (!q) {
+      const where: Prisma.QuizWhereInput = {
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+        publicHiddenAt: null,
+      };
+      // Chạy song song, không bọc giao dịch: BEGIN và COMMIT tốn thêm hai lượt đi về database.
+      const [items, total] = await Promise.all([
+        this.prisma.db.quiz.findMany({
+          where,
+          orderBy,
+          skip: filter.skip,
+          take: filter.take,
+          include,
+        }),
+        this.prisma.db.quiz.count({ where }),
+      ]);
+      return { items, total };
+    }
+
+    // Có từ khoá: lọc và sắp bằng SQL (Prisma không gọi được translate trong where), rồi nạp đủ quan hệ theo id.
+    const term = `%${escapeLike(q)}%`;
+    const folded = (column: string) =>
+      Prisma.sql`lower(translate(${Prisma.raw(column)}, ${VI_LETTERS.from}, ${VI_LETTERS.to})) LIKE ${term} ESCAPE '\\'`;
+    const where = Prisma.sql`
+      q.status = 'PUBLISHED'::"QuizStatus"
+      AND q.visibility = 'PUBLIC'::"QuizVisibility"
+      AND q.public_hidden_at IS NULL
+      AND (${folded('q.title')} OR ${folded('q.description')} OR ${folded('a.name')})`;
+    const order = Prisma.raw(
+      [
+        ...Object.entries(filter.orderBy).map(
+          ([field, dir]) =>
+            `${ORDER_COLUMNS[field as keyof typeof ORDER_COLUMNS]} ${dir === 'asc' ? 'ASC' : 'DESC'}`,
+        ),
+        'q.id ASC',
+      ].join(', '),
+    );
+    const [rows, counted] = await Promise.all([
+      this.prisma.db.$queryRaw<Array<{ id: string }>>`
+        SELECT q.id FROM quizzes AS q INNER JOIN accounts AS a ON a.id = q.owner_id
+        WHERE ${where}
+        ORDER BY ${order}
+        OFFSET ${filter.skip} LIMIT ${filter.take}`,
+      this.prisma.db.$queryRaw<Array<{ total: number }>>`
+        SELECT count(*)::int AS total FROM quizzes AS q INNER JOIN accounts AS a ON a.id = q.owner_id
+        WHERE ${where}`,
     ]);
-    return { items, total };
+    const ids = rows.map((r) => r.id);
+    const found = ids.length
+      ? await this.prisma.db.quiz.findMany({
+          where: { id: { in: ids } },
+          include,
+        })
+      : [];
+    const byId = new Map(found.map((quiz) => [quiz.id, quiz]));
+    return {
+      items: ids.flatMap((id) => byId.get(id) ?? []),
+      total: counted[0]?.total ?? 0,
+    };
   }
 
   findById(id: string): Promise<PublicQuizWithQuestions | null> {

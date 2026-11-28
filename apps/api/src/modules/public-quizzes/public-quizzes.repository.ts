@@ -33,7 +33,10 @@ export const PUBLIC_QUIZZES_REPOSITORY = Symbol('PUBLIC_QUIZZES_REPOSITORY');
  * Repository không quyết định nghiệp vụ (quiz có chơi được không) — việc đó ở service và policy.
  */
 export interface PublicQuizzesRepository {
-  /** Quiz PUBLISHED và PUBLIC; `q` tìm theo tên quiz hoặc tên tác giả, không phân biệt hoa thường (BR-GST-06). */
+  /**
+   * Quiz PUBLISHED, PUBLIC và không bị ẩn. `q` tìm trong tên quiz, mô tả, tên tác giả, không phân biệt hoa thường
+   * và dấu tiếng Việt (BR-GST-06). Thứ tự theo `orderBy` rồi theo id để phân trang không trùng, không sót.
+   */
   listPublic(
     filter: PublicQuizListFilter,
   ): Promise<{ items: PublicQuizListItem[]; total: number }>;
