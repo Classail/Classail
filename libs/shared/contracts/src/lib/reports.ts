@@ -42,6 +42,7 @@ export interface LeaderboardRow {
   participantId: Id;
   /** Tên trùng đã có hậu tố (2), (3) (RB-29). */
   name: string;
+  /** Chỉ ẩn trên màn chủ phiên khi bật hideAvatars (RB-42); người chơi giữ nhân vật. Thiếu dữ liệu thì null. */
   avatar: AvatarInput | null;
   score: number;
   correctCount: number;

@@ -193,7 +193,8 @@ export class ReportsService {
    * - Hạng: rankRows, điểm giảm dần, đồng điểm đồng hạng 1, 1, 3, không dùng thời gian phá hoà (RB-28, AC-14).
    * - Phần được thấy: policy.visibleLeaderboard — chủ phiên toàn bộ, `me` null; người chơi top 10 và `me` là dòng của
    *   mình dù ngoài top 10 (RB-29). `total` = số người được xếp hạng.
-   * - Không có email; tên trùng đã có hậu tố (2), (3); avatar null khi phiên bật hideAvatars (RB-29, RB-35).
+   * - Không có email; tên trùng đã có hậu tố (2), (3). Chỉ ẩn avatar ở response chủ phiên khi bật hideAvatars;
+   *   người chơi luôn giữ nhân vật đã chọn (RB-29, RB-35, RB-42).
    */
   async getLeaderboard(
     user: AuthUser | undefined,
@@ -235,15 +236,11 @@ export class ReportsService {
       });
     const ranked = rankRows(candidates);
     const visible = this.policy.visibleLeaderboard(viewer, ranked);
+    const hideAvatars = viewer.role === 'HOST' && session.hideAvatars;
     const toRow = (
       row: (typeof ranked)[number],
     ): ReturnType<typeof toLeaderboardRow> =>
-      toLeaderboardRow(
-        row.participant,
-        row.result,
-        row.rank,
-        session.hideAvatars,
-      );
+      toLeaderboardRow(row.participant, row.result, row.rank, hideAvatars);
 
     const gradedQuestionCount = questions.filter((q) =>
       isGradedType(questionTypeOf(q)),
