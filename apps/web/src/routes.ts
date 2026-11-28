@@ -92,13 +92,16 @@ export const P = {
 /**
  * Trang đầu của từng giao diện (Giáo viên, Người học, Quản trị). Chỉ dùng khi người dùng chủ động chọn
  * giao diện; trang mặc định sau đăng nhập và các nút "Về trang chính" là trang vào P.enter (người chơi thường).
+ * Tài khoản soạn quiz ngoài tổ chức (`personal`) không có thư viện riêng: quiz của họ nằm ở trang vào.
  */
-export const homeFor = (mode: Mode) =>
+export const homeFor = (mode: Mode, personal = false) =>
   mode === 'admin'
     ? P.orgMembers
     : mode === 'learner'
       ? P.learnerHome
-      : P.quizzes;
+      : personal
+        ? P.enter
+        : P.quizzes;
 
 export const BASE_URL =
   typeof window !== 'undefined' ? window.location.origin : 'https://aquora.vn';

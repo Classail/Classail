@@ -19,6 +19,7 @@ export const aShell = defineMessages(
       groupOrg: 'Tổ chức',
       groupWork: 'Làm việc',
     },
+    personalNav: { myQuizzes: 'Quiz của tôi' },
     learnerNav: {
       home: 'Trang chính',
       grades: 'Điểm của tôi',
@@ -45,6 +46,9 @@ export const aShell = defineMessages(
       account: 'Tài khoản',
       platform: 'Quản trị nền tảng',
       switchTo: 'Sang {mode}',
+      registerOrg: 'Đăng ký tổ chức',
+      activities: 'Hoạt động',
+      open: 'Tài khoản {name}',
       signOut: 'Đăng xuất',
     },
     public: {
@@ -96,6 +100,7 @@ export const aShell = defineMessages(
       groupOrg: 'Organization',
       groupWork: 'Workspace',
     },
+    personalNav: { myQuizzes: 'My quizzes' },
     learnerNav: {
       home: 'Home',
       grades: 'My grades',
@@ -122,6 +127,9 @@ export const aShell = defineMessages(
       account: 'Account',
       platform: 'Platform admin',
       switchTo: 'Switch to {mode}',
+      registerOrg: 'Register an organization',
+      activities: 'Activities',
+      open: 'Account: {name}',
       signOut: 'Sign out',
     },
     public: {

@@ -156,6 +156,23 @@ export const isAdminAccount = (me: MeResponse | null | undefined) =>
 export const canTeachClasses = (me: MeResponse | null | undefined) =>
   !!me && me.canTeachClasses;
 
+/**
+ * Tài khoản soạn quiz ngoài tổ chức (không có vai trò Giảng viên, không phải quản trị): không có thanh bên quản lý,
+ * quiz của mình nằm ngay ở trang chính (P.enter); các màn soạn, mở live, báo cáo dùng thanh trên gọn.
+ */
+export const isPersonalAuthor = (me: MeResponse | null | undefined) =>
+  !!me &&
+  !me.canTeachClasses &&
+  !isAdminAccount(me) &&
+  me.modes.includes('teacher');
+
+/**
+ * Hiện lối vào đăng ký tổ chức (BR-ORG-01): tài khoản chưa thuộc tổ chức nào. Tài khoản đã soạn quiz hay làm bài
+ * vẫn thấy lối vào nhưng máy chủ chặn khi tạo (ACCOUNT_IN_USE, RB-44), màn A-01 giải thích lý do.
+ */
+export const canRegisterOrg = (me: MeResponse | null | undefined) =>
+  !!me && me.memberships.length === 0;
+
 /** Giao diện mở ra sau khi đăng nhập. */
 export function defaultMode(me: MeResponse): Mode {
   if (me.canTeachClasses && me.modes.includes('teacher')) return 'teacher';

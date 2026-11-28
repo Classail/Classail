@@ -22,6 +22,7 @@ import {
   type ChoiceState,
   TextArea,
   TextField,
+  IllClosed,
 } from '../../ui';
 import { LearnerShell } from '../../shells';
 import { useApiQuery } from '../../lib/query';
@@ -800,6 +801,9 @@ export function Attempt() {
             </Button>
           }
         >
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <IllClosed size={120} />
+          </div>
           {t('closed.text', {
             answered: countAnswered(att.answers),
             total: n,

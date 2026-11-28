@@ -3,7 +3,7 @@
 import { BookOpen, GraduationCap, PenLine, ShieldCheck } from 'lucide-react';
 import { Button } from '../ui';
 import type { MeResponse, Mode } from '@aquora/contracts';
-import { canTeachClasses, useMe } from '../lib/session';
+import { canTeachClasses, isPersonalAuthor, useMe } from '../lib/session';
 import { homeFor } from '../routes';
 import { tr, useLocale } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
@@ -38,23 +38,27 @@ export function WorkspaceLinks({
   // Đăng ký theo ngôn ngữ để vẽ lại nhãn khi đổi ngôn ngữ.
   useLocale((s) => s.locale);
   if (!me) return null;
+  // Tài khoản soạn quiz ngoài tổ chức có trang chính là trang vào (quiz của tôi ở đó), không cần nút riêng.
+  const personal = isPersonalAuthor(me);
   return (
     <>
-      {me.modes.map((m) => {
-        const l = modeLabel(m, me);
-        return (
-          <Button
-            key={m}
-            to={homeFor(m)}
-            variant="secondary"
-            size={size}
-            full={full}
-            icon={l.icon}
-          >
-            {l.label}
-          </Button>
-        );
-      })}
+      {me.modes
+        .filter((m) => !(personal && m === 'teacher'))
+        .map((m) => {
+          const l = modeLabel(m, me);
+          return (
+            <Button
+              key={m}
+              to={homeFor(m, personal)}
+              variant="secondary"
+              size={size}
+              full={full}
+              icon={l.icon}
+            >
+              {l.label}
+            </Button>
+          );
+        })}
     </>
   );
 }

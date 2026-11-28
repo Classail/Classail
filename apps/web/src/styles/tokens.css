@@ -18,6 +18,9 @@
   --primary-face: #6c5cff;
   --ring: rgba(108, 92, 255, 0.32);
   --input-bg: #ffffff;
+  /* Minh hoạ (ui/Illustrations.tsx): màu vật liệu, giữ nguyên ở mọi theme */
+  --ill-board: #2e5b4b;
+  --ill-chalk: #edebe0;
   --scrim: rgba(31, 27, 58, 0.5);
 
   /* Vai trò (mặc định Giáo viên, vàng; trang chung cũng dùng vàng) */

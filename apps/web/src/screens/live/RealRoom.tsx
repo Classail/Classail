@@ -488,7 +488,7 @@ function FinalResult({
           />
         </div>
       )}
-      <Card style={{ overflow: 'hidden', width: '100%' }}>
+      <Card style={{ overflowX: 'auto', width: '100%' }}>
         <table className="table" aria-label={t('result.tableLabel')}>
           <thead>
             <tr>

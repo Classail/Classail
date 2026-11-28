@@ -402,6 +402,30 @@
     box-shadow: var(--shadow-sm);
     border-radius: var(--radius-xl);
   }
+  /* Thẻ chọn dạng câu ở màn Thêm slide (QuizSlides.tsx) */
+  .slide-type {
+    transition:
+      transform 120ms ease,
+      box-shadow 120ms ease;
+  }
+  .slide-type:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 0 0 2px var(--c-primary),
+      var(--shadow-card);
+  }
+  .slide-type:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .slide-type {
+      transition: none;
+    }
+    .slide-type:hover:not(:disabled) {
+      transform: none;
+    }
+  }
 
   /* Lựa chọn A–D (QuizOptionButton) */
   .key {
@@ -510,6 +534,57 @@
   }
   .theme-stage .choice-wrong {
     opacity: 0.4;
+  }
+
+  /* Minh hoạ nét vẽ tay (ui/Illustrations.tsx): nét theo --ink, nền giấy theo --surface, khối màu theo choice */
+  .ill {
+    flex: none;
+    max-width: 100%;
+    height: auto;
+  }
+  .ill .ill-ln,
+  .ill .ill-lt {
+    fill: none;
+    stroke: var(--ink);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ill .ill-ln {
+    stroke-width: 4.5;
+  }
+  .ill .ill-lt {
+    stroke-width: 3;
+  }
+  .ill .ill-ds {
+    stroke-dasharray: 7 8;
+  }
+  .ill .ill-paper {
+    fill: var(--surface);
+  }
+  .ill .ill-ink {
+    fill: var(--ink);
+  }
+  .ill .ill-board {
+    fill: var(--ill-board);
+  }
+  .ill .ill-chalk {
+    fill: none;
+    stroke: var(--ill-chalk);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ill .ill-y {
+    fill: var(--choice-c);
+  }
+  .ill .ill-g {
+    fill: var(--choice-d);
+  }
+  .ill .ill-c {
+    fill: var(--choice-a);
+  }
+  .ill .ill-p {
+    fill: var(--choice-b);
   }
 
   /* Bảng */

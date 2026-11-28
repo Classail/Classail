@@ -292,7 +292,7 @@ export default function ActivityReport() {
           ]}
         />
         {tab === 'people' ? (
-          <Card style={{ overflow: 'hidden' }}>
+          <Card style={{ overflowX: 'auto' }}>
             <table className="table">
               <thead>
                 <tr>

@@ -1,0 +1,553 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Link, useNavigate } from '@/lib/router';
+import { Copy, Pencil, Play, Plus, Search, Trash2 } from 'lucide-react';
+import type { QuizSummary } from '@aquora/contracts';
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Ic,
+  SkelTable,
+  StatusBadge,
+  TextField,
+  toast,
+  IllNoQuizzes,
+} from '../../ui';
+import { P } from '../../routes';
+import { errorMessage } from '../../lib/api';
+import { useApiQuery } from '../../lib/query';
+import { Gate } from './Gate';
+import { ago } from './format';
+import { ImportQuestionsDialog } from './ImportQuestionsDialog';
+import { quizApi } from './quizApi';
+import { common, tr, useT } from '../../lib/i18n';
+import { dQuizLibrary } from '../../lib/i18n/messages/d-quiz-library';
+import { moderation } from '../../lib/i18n/messages/moderation';
+
+/**
+ * Danh sách quiz của tôi: GET /quizzes, tạo, nhập từ file, nhân bản, xoá, mở, mở live. Dùng ở hai nơi:
+ * thư viện quiz của giảng viên trong tổ chức (`table`) và trang chính của tài khoản soạn quiz ngoài tổ chức
+ * (`cards`, có tiêu đề mục riêng).
+ */
+export function MyQuizzes({ layout }: { layout: 'table' | 'cards' }) {
+  const nav = useNavigate();
+  const [term, setTerm] = useState('');
+  const [dup, setDup] = useState<QuizSummary | null>(null);
+  const [dupName, setDupName] = useState('');
+  const [del, setDel] = useState<QuizSummary | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const t = useT(dQuizLibrary);
+  const tc = useT(common);
+
+  // API chỉ trả quiz của mình; bản sửa nằm trong quiz gốc (hasRevision), không hiện như một quiz riêng.
+  const q = useApiQuery(['quizzes'], quizApi.list, {
+    isEmpty: (d) => d.length === 0,
+  });
+  const shown = useMemo(
+    () =>
+      (q.data ?? []).filter((x) =>
+        x.title.toLowerCase().includes(term.trim().toLowerCase()),
+      ),
+    [q.data, term],
+  );
+
+  const create = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const quiz = await quizApi.create();
+      nav(P.quizEdit(quiz.id));
+    } catch (e) {
+      toast(errorMessage(e, tr(dQuizLibrary, 'createFailed')), 'danger');
+      setBusy(false);
+    }
+  };
+  const openDup = (quiz: QuizSummary) => {
+    setDup(quiz);
+    setDupName(t('copyName', { title: quiz.title }));
+  };
+  const confirmDup = async () => {
+    if (!dup || busy) return;
+    setBusy(true);
+    try {
+      const copy = await quizApi.duplicate(dup.id, {
+        title: dupName.trim() || undefined,
+      });
+      setDup(null);
+      toast(tr(dQuizLibrary, 'duplicated'));
+      nav(P.quizEdit(copy.id));
+    } catch (e) {
+      toast(errorMessage(e, tr(dQuizLibrary, 'duplicateFailed')), 'danger');
+      setBusy(false);
+    }
+  };
+  const confirmDel = async () => {
+    if (!del || busy) return;
+    const target = del;
+    setBusy(true);
+    try {
+      await quizApi.remove(target.id);
+      q.setData((cur) => (cur ?? []).filter((x) => x.id !== target.id));
+      toast(tr(dQuizLibrary, 'deleted'));
+    } catch (e) {
+      toast(errorMessage(e, tr(dQuizLibrary, 'deleteFailed')), 'danger');
+    } finally {
+      setDel(null);
+      setBusy(false);
+    }
+  };
+
+  const toolbar = (count?: number) => (
+    <div
+      style={{
+        display: 'flex',
+        gap: 12,
+        alignItems: 'center',
+        flexWrap: 'wrap',
+      }}
+    >
+      {layout === 'cards' && (
+        <h2 className="h2" style={{ marginRight: 8 }}>
+          {t('title')}
+        </h2>
+      )}
+      <SearchBox term={term} setTerm={setTerm} />
+      {count !== undefined && (
+        <span className="sm muted">{t('quizCount', { count })}</span>
+      )}
+      <span style={{ flex: 1 }} />
+      <Button variant="secondary" onClick={() => setShowImport(true)}>
+        {t('importFromFile')}
+      </Button>
+      <Button icon={Plus} onClick={create} disabled={busy}>
+        {t('createQuiz')}
+      </Button>
+    </div>
+  );
+
+  /** Nút chính: Mở live, Mở. */
+  const mainActions = (quiz: QuizSummary) => {
+    const published = quiz.status === 'PUBLISHED';
+    return (
+      <>
+        <Button
+          size="sm"
+          icon={layout === 'cards' ? Play : undefined}
+          to={P.quizHost(quiz.id)}
+          disabled={!published}
+        >
+          {t('host')}
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={layout === 'cards' ? Pencil : undefined}
+          to={P.quizEdit(quiz.id)}
+        >
+          {tc('action.open')}
+        </Button>
+      </>
+    );
+  };
+
+  /** Nút phụ chỉ có biểu tượng: Sao chép, Xoá. */
+  const extraActions = (quiz: QuizSummary) => (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        iconOnly
+        icon={Copy}
+        aria-label={t('duplicateAria', { title: quiz.title })}
+        onClick={() => openDup(quiz)}
+      />
+      <Button
+        size="sm"
+        variant="ghost"
+        iconOnly
+        icon={Trash2}
+        aria-label={t('deleteAria', { title: quiz.title })}
+        style={{ color: 'var(--danger)' }}
+        onClick={() => setDel(quiz)}
+      />
+    </>
+  );
+
+  const actions = (quiz: QuizSummary) => (
+    <>
+      {mainActions(quiz)}
+      {extraActions(quiz)}
+    </>
+  );
+
+  return (
+    <section
+      id="my-quizzes"
+      style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+      aria-label={t('title')}
+    >
+      <Gate
+        state={q.state}
+        retry={q.retry}
+        error={{
+          title: t('loadFailed.title'),
+          text: t('loadFailed.text'),
+        }}
+        loading={
+          <>
+            {toolbar()}
+            {layout === 'table' ? (
+              <SkelTable
+                heads={[
+                  t('col.name'),
+                  t('col.status'),
+                  t('col.questions'),
+                  t('col.updated'),
+                  '',
+                ]}
+                rows={4}
+              />
+            ) : (
+              <div style={GRID} aria-busy="true">
+                {[0, 1, 2].map((i) => (
+                  <span
+                    key={i}
+                    className="skel skel-pulse"
+                    style={{ height: 168, borderRadius: 'var(--radius-xl)' }}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        }
+        empty={
+          <>
+            {layout === 'cards' && <h2 className="h2">{t('title')}</h2>}
+            <Card>
+              <EmptyState
+                illustration={<IllNoQuizzes />}
+                title={t('empty.title')}
+                text={t('empty.text')}
+                action={
+                  <span style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                    <Button icon={Plus} onClick={create} disabled={busy}>
+                      {t('createQuiz')}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setShowImport(true)}
+                    >
+                      {t('importFromFile')}
+                    </Button>
+                  </span>
+                }
+              />
+            </Card>
+          </>
+        }
+      >
+        {toolbar(shown.length)}
+        {layout === 'table' ? (
+          <Card style={{ overflowX: 'auto' }}>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t('col.name')}</th>
+                  <th>{t('col.status')}</th>
+                  <th>{t('col.questions')}</th>
+                  <th>{t('col.updated')}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((quiz) => (
+                  <tr key={quiz.id}>
+                    <td style={{ minWidth: 200 }}>
+                      <Link
+                        className="md"
+                        to={P.quizEdit(quiz.id)}
+                        style={{ color: 'var(--text)', textDecoration: 'none' }}
+                      >
+                        {quiz.title}
+                      </Link>
+                    </td>
+                    <td>
+                      <QuizBadges quiz={quiz} />
+                    </td>
+                    <td className="num" style={{ whiteSpace: 'nowrap' }}>
+                      {quiz.questionCount === 1
+                        ? t('questionOne')
+                        : t('questionCount', { n: quiz.questionCount })}
+                    </td>
+                    <td className="muted" style={{ whiteSpace: 'nowrap' }}>
+                      {ago(Date.parse(quiz.updatedAt))}
+                    </td>
+                    <td>
+                      <div
+                        style={{
+                          display: 'flex',
+                          gap: 8,
+                          justifyContent: 'flex-end',
+                        }}
+                      >
+                        {actions(quiz)}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {shown.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="muted"
+                      style={{ textAlign: 'center', height: 80 }}
+                    >
+                      {t('noMatch', { term })}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </Card>
+        ) : (
+          <ul style={GRID}>
+            <li style={{ display: 'flex' }}>
+              <button
+                type="button"
+                onClick={create}
+                disabled={busy}
+                className="card"
+                style={{
+                  flex: 1,
+                  minHeight: 168,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 10,
+                  cursor: 'pointer',
+                  border: '2px dashed var(--border)',
+                  background: 'transparent',
+                  boxShadow: 'none',
+                  color: 'var(--ink)',
+                }}
+              >
+                <span
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 999,
+                    background: 'var(--c-primary)',
+                    color: 'var(--on-primary)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: 'var(--face-light), var(--face-dark)',
+                  }}
+                >
+                  <Ic i={Plus} size={24} />
+                </span>
+                <span className="md">{t('createQuiz')}</span>
+              </button>
+            </li>
+            {shown.map((quiz) => (
+              <li key={quiz.id} style={{ display: 'flex' }}>
+                <Card
+                  style={{
+                    flex: 1,
+                    padding: 18,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                    minWidth: 0,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 4,
+                    }}
+                  >
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <QuizBadges quiz={quiz} />
+                    </span>
+                    {extraActions(quiz)}
+                  </div>
+                  <Link
+                    to={P.quizEdit(quiz.id)}
+                    className="h3"
+                    style={{
+                      color: 'var(--ink)',
+                      textDecoration: 'none',
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {quiz.title}
+                  </Link>
+                  <span className="sm muted">
+                    {quiz.questionCount === 1
+                      ? t('questionOne')
+                      : t('questionCount', { n: quiz.questionCount })}{' '}
+                    · {ago(Date.parse(quiz.updatedAt))}
+                  </span>
+                  <span style={{ flex: 1 }} />
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: 6,
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                    }}
+                  >
+                    {mainActions(quiz)}
+                  </div>
+                </Card>
+              </li>
+            ))}
+            {shown.length === 0 && (
+              <li className="muted" style={{ alignSelf: 'center' }}>
+                {t('noMatch', { term })}
+              </li>
+            )}
+          </ul>
+        )}
+      </Gate>
+
+      {dup && (
+        <Dialog
+          title={t('dupDialog.title', { title: dup.title })}
+          onClose={() => setDup(null)}
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => setDup(null)}>
+                {tc('action.cancel')}
+              </Button>
+              <Button onClick={confirmDup} disabled={busy}>
+                {t('dupDialog.confirm')}
+              </Button>
+            </>
+          }
+        >
+          <p className="sm" style={{ marginBottom: 12 }}>
+            {t('dupDialog.text', { count: dup.questionCount })}
+          </p>
+          <TextField
+            label={t('dupDialog.nameLabel')}
+            value={dupName}
+            maxLength={120}
+            onChange={(e) => setDupName(e.target.value)}
+          />
+        </Dialog>
+      )}
+      {del && (
+        <Dialog
+          title={t('delDialog.title', { title: del.title })}
+          onClose={() => setDel(null)}
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => setDel(null)}>
+                {tc('action.cancel')}
+              </Button>
+              <Button variant="danger" onClick={confirmDel} disabled={busy}>
+                {t('delDialog.confirm')}
+              </Button>
+            </>
+          }
+        >
+          {del.runs > 0 ? t('delDialog.hasRuns') : t('delDialog.noRuns')}
+        </Dialog>
+      )}
+      {showImport && (
+        <ImportQuestionsDialog
+          onClose={() => setShowImport(false)}
+          onImported={(quiz) => {
+            setShowImport(false);
+            nav(P.quizEdit(quiz.id));
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+const GRID: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
+  gap: 16,
+};
+
+function QuizBadges({ quiz }: { quiz: QuizSummary }) {
+  const t = useT(dQuizLibrary);
+  const tm = useT(moderation);
+  return (
+    <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+      <StatusBadge
+        kind={quiz.status === 'PUBLISHED' ? 'quiz-published' : 'quiz-draft'}
+      />
+      {quiz.visibility === 'PENDING_REVIEW' && (
+        <span className="badge tone-warning">{tm('pendingBadge')}</span>
+      )}
+      {quiz.visibility === 'PUBLIC' && (
+        <span
+          className="badge"
+          style={{ background: 'var(--info-bg)', color: 'var(--ink)' }}
+        >
+          {t('public')}
+        </span>
+      )}
+      {quiz.hasRevision && (
+        <span
+          className="badge"
+          style={{ background: 'var(--warning-bg)', color: 'var(--ink)' }}
+        >
+          {t('hasRevision')}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function SearchBox({
+  term,
+  setTerm,
+}: {
+  term: string;
+  setTerm: (v: string) => void;
+}) {
+  const t = useT(dQuizLibrary);
+  return (
+    <label
+      htmlFor="q"
+      style={{ position: 'relative', flex: '1 1 220px', maxWidth: 360 }}
+    >
+      <span
+        style={{
+          position: 'absolute',
+          left: 12,
+          top: 10,
+          color: 'var(--muted-foreground)',
+        }}
+      >
+        <Ic i={Search} size={18} />
+      </span>
+      <input
+        id="q"
+        className="input"
+        type="text"
+        placeholder={t('search')}
+        aria-label={t('search')}
+        style={{ paddingLeft: 36 }}
+        value={term}
+        onChange={(e) => setTerm(e.target.value)}
+      />
+    </label>
+  );
+}

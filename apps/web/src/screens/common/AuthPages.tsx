@@ -274,10 +274,16 @@ export function RegisterPage() {
       title={t('register.title')}
       brand
       footer={
-        <p className="sm" style={{ textAlign: 'center' }}>
-          {t('register.haveAccount')}{' '}
-          <Link to={P.login()}>{t('register.signIn')}</Link>
-        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <p className="sm" style={{ textAlign: 'center' }}>
+            {t('register.haveAccount')}{' '}
+            <Link to={P.login()}>{t('register.signIn')}</Link>
+          </p>
+          <p className="sm muted" style={{ textAlign: 'center' }}>
+            {t('register.orgBefore')}{' '}
+            <Link to={P.orgCreate}>{t('register.orgLink')}</Link>.
+          </p>
+        </div>
       }
     >
       <form

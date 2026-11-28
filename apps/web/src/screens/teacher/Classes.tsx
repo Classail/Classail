@@ -8,7 +8,7 @@ import type {
   Paginated,
 } from '@aquora/contracts';
 import { Link, useNavigate } from '@/lib/router';
-import { Plus, Users } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -19,6 +19,7 @@ import {
   StatusBadge,
   TextField,
   toast,
+  IllNoClasses,
 } from '../../ui';
 import { P } from '../../routes';
 import { api, errorMessage, fieldErrors } from '../../lib/api';
@@ -121,7 +122,7 @@ export default function Classes() {
         empty={
           <Card>
             <EmptyState
-              icon={Users}
+              illustration={<IllNoClasses />}
               title={t('list.emptyTitle')}
               text={t('list.emptyText')}
               action={

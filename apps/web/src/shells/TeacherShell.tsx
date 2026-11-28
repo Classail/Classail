@@ -5,6 +5,7 @@ import {
   BookOpen,
   DoorOpen,
   Gamepad2,
+  KeyRound,
   Play,
   ShieldCheck,
   User,
@@ -13,9 +14,15 @@ import {
 import { Ic } from '../ui/Ic';
 import { RoleBadge, type Role } from '../ui/Badge';
 import { P } from '../routes';
-import { canTeachClasses, useMe, useSession } from '../lib/session';
+import {
+  canTeachClasses,
+  isPersonalAuthor,
+  useMe,
+  useSession,
+} from '../lib/session';
 import { AccountMenu } from './AccountMenu';
-import { Bell_, Brand, JoinPinNav } from './parts';
+import { useIsMobile } from '../mock/demo';
+import { Bell_, Brand, JoinPinNav, LogoMark } from './parts';
 import { useT } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
 
@@ -62,6 +69,8 @@ export function TeacherShell({
   const orgTeacher = canTeachClasses(me);
   const role = roleProp ?? (mode === 'admin' ? 'admin' : 'teacher');
   const t = useT(aShell);
+  // Dưới 1024px thanh bên 256px chiếm chỗ và đè lên nội dung khi xuống dòng: đổi sang thanh trên gọn.
+  const narrow = useIsMobile();
   const activeId = navId(active);
   const items: { id: TeacherNavId; icon: typeof User; to: string }[] =
     role === 'admin'
@@ -80,12 +89,10 @@ export function TeacherShell({
             : []),
         ];
   // Quản trị nền tảng (RB-98): chỉ hiện với tài khoản có cờ, ở mọi giao diện.
-  const tail: typeof items = [
-    ...(me?.isPlatformAdmin
-      ? [{ id: 'platform' as const, icon: ShieldCheck, to: P.platform }]
-      : []),
-    { id: 'account', icon: User, to: P.account },
-  ];
+  // Tài khoản không có mục riêng: đã có trong menu người dùng (AccountMenu).
+  const tail: typeof items = me?.isPlatformAdmin
+    ? [{ id: 'platform' as const, icon: ShieldCheck, to: P.platform }]
+    : [];
   const link = (it: (typeof items)[number]) => (
     <Link
       key={it.id}
@@ -97,6 +104,240 @@ export function TeacherShell({
       {t(`teacherNav.${it.id}`)}
     </Link>
   );
+  const content = (
+    <div
+      style={{
+        padding: narrow ? '20px 16px 28px' : 28,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 22,
+        width: '100%',
+        minWidth: 0,
+      }}
+    >
+      <header
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 16,
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <h1 className="h1">{title}</h1>
+          {sub && <p className="sm muted">{sub}</p>}
+        </div>
+        <div
+          className="shell-actions"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 10,
+            alignItems: 'center',
+          }}
+        >
+          <Bell_ />
+          {actions}
+        </div>
+      </header>
+      {children}
+    </div>
+  );
+  // Tài khoản soạn quiz ngoài tổ chức: không có thanh bên quản lý, chỉ thanh trên gọn (quiz của tôi ở trang vào).
+  if (role !== 'admin' && isPersonalAuthor(me)) {
+    const top = [
+      {
+        id: 'quiz' as const,
+        icon: BookOpen,
+        to: P.enter,
+        label: t('personalNav.myQuizzes'),
+      },
+      {
+        id: 'activities' as const,
+        icon: Play,
+        to: P.activities,
+        label: t('teacherNav.activities'),
+      },
+    ];
+    return (
+      <div
+        className="aq page-bg role-teacher"
+        style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
+      >
+        <header
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 12,
+            padding: '10px 28px',
+            background: 'var(--bg)',
+            position: 'sticky',
+            top: 0,
+            zIndex: 20,
+          }}
+        >
+          <Link
+            to={P.enter}
+            aria-label={t('backToEnter')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              color: 'var(--ink)',
+              textDecoration: 'none',
+            }}
+          >
+            <LogoMark />
+            <span className="h3" style={{ fontSize: 20 }}>
+              Aquora
+            </span>
+          </Link>
+          <nav
+            aria-label={t('navigation')}
+            style={{ display: 'flex', gap: 4, marginLeft: 12 }}
+          >
+            {top.map((it) => (
+              <Link
+                key={it.id}
+                to={it.to}
+                className={`btn btn-sm ${it.id === activeId ? 'btn-secondary' : 'btn-ghost'}`}
+                aria-current={it.id === activeId ? 'page' : undefined}
+              >
+                <Ic i={it.icon} size={16} />
+                {it.label}
+              </Link>
+            ))}
+          </nav>
+          <span style={{ flex: 1 }} />
+          {me?.isPlatformAdmin && (
+            <Link to={P.platform} className="btn btn-ghost btn-sm">
+              <Ic i={ShieldCheck} size={16} />
+              {t('teacherNav.platform')}
+            </Link>
+          )}
+          <AccountMenu compact />
+        </header>
+        <main
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+          }}
+        >
+          {banner}
+          <div
+            style={{
+              width: '100%',
+              maxWidth: 1180,
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            {content}
+          </div>
+        </main>
+      </div>
+    );
+  }
+  const roleBadge = (
+    <RoleBadge
+      role={role === 'admin' ? 'admin' : orgTeacher ? 'teacher' : 'personal'}
+    />
+  );
+  if (narrow) {
+    const compactItem: React.CSSProperties = {
+      flex: 'none',
+      height: 38,
+      padding: '0 12px',
+      whiteSpace: 'nowrap',
+    };
+    return (
+      <div
+        className={`aq page-bg role-${role === 'admin' ? 'admin' : 'teacher'}`}
+        style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
+      >
+        <header
+          style={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 20,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            padding: '8px 16px 6px',
+            background: 'var(--sidebar)',
+            boxShadow: '0 1px 0 var(--border)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Link
+              to={P.enter}
+              aria-label={t('backToEnter')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                color: 'var(--ink)',
+                textDecoration: 'none',
+              }}
+            >
+              <LogoMark size={32} />
+              <span className="h3" style={{ fontSize: 19 }}>
+                Aquora
+              </span>
+            </Link>
+            {roleBadge}
+            <span style={{ flex: 1 }} />
+            <AccountMenu compact />
+          </div>
+          <nav
+            aria-label={t('navigation')}
+            className="scroll-x-thin"
+            style={{
+              display: 'flex',
+              gap: 4,
+              overflowX: 'auto',
+              paddingBottom: 4,
+            }}
+          >
+            {[...items, ...tail].map((it) => (
+              <Link
+                key={it.id}
+                to={it.to}
+                className={`navitem ${it.id === activeId ? 'navitem-active' : ''}`}
+                aria-current={it.id === activeId ? 'page' : undefined}
+                style={compactItem}
+              >
+                <Ic i={it.icon} size={18} />
+                {t(`teacherNav.${it.id}`)}
+              </Link>
+            ))}
+            {role !== 'admin' && (
+              <Link to={P.enter} className="navitem" style={compactItem}>
+                <Ic i={KeyRound} size={18} />
+                {t('join.enterCode')}
+              </Link>
+            )}
+          </nav>
+        </header>
+        <main
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          {banner}
+          {content}
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`aq page-bg role-${role === 'admin' ? 'admin' : 'teacher'}`}
@@ -110,6 +351,7 @@ export function TeacherShell({
     >
       <nav
         aria-label={t('navigation')}
+        className="teacher-side"
         style={{
           flex: '0 0 256px',
           // Không để tên tổ chức dài đẩy thanh bên rộng ra.
@@ -127,13 +369,7 @@ export function TeacherShell({
         }}
       >
         <Brand />
-        <div style={{ padding: '0 8px 6px' }}>
-          <RoleBadge
-            role={
-              role === 'admin' ? 'admin' : orgTeacher ? 'teacher' : 'personal'
-            }
-          />
-        </div>
+        <div style={{ padding: '0 8px 6px' }}>{roleBadge}</div>
         <span className="navlabel">
           {role === 'admin'
             ? t('teacherNav.groupOrg')
@@ -154,35 +390,7 @@ export function TeacherShell({
         }}
       >
         {banner}
-        <div
-          style={{
-            padding: 28,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 22,
-            width: '100%',
-          }}
-        >
-          <header
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 16,
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-            }}
-          >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <h1 className="h1">{title}</h1>
-              {sub && <p className="sm muted">{sub}</p>}
-            </div>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <Bell_ />
-              {actions}
-            </div>
-          </header>
-          {children}
-        </div>
+        {content}
       </main>
     </div>
   );

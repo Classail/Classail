@@ -82,9 +82,12 @@ function parseEmails(text: string) {
 export function InviteDialog({
   orgId,
   onSent,
+  onClose,
 }: {
   orgId: string;
   onSent?: () => void;
+  /** Đóng tại chỗ (mở từ trang Thành viên); bỏ trống thì về trang Thành viên (mở thẳng /org/invite). */
+  onClose?: () => void;
 }) {
   const nav = useNavigate();
   const online = useOnline();
@@ -103,7 +106,10 @@ export function InviteDialog({
     key: string;
     message: string;
   } | null>(null);
-  const close = useCallback(() => nav(P.orgMembers), [nav]);
+  const close = useCallback(
+    () => (onClose ? onClose() : nav(P.orgMembers)),
+    [nav, onClose],
+  );
 
   const emails = useMemo(() => parseEmails(text), [text]);
   const tooMany = emails.length > MAX_EMAILS;
@@ -177,7 +183,7 @@ export function InviteDialog({
             : t('invite.sentMany', { count: res.sent }),
         );
       onSent?.();
-      nav(P.orgMembers);
+      close();
     } catch (e) {
       if (isApiError(e, 'AUTH_NOT_CONFIGURED'))
         toast(t('invite.authNotConfigured'), 'danger');
