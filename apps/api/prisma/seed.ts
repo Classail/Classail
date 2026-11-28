@@ -9,6 +9,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { createClient } from '@supabase/supabase-js';
 import { PrismaClient } from '../src/generated/prisma/client';
 import type { OrgRole } from '../src/generated/prisma/client';
+import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
 
 const SEED_PASSWORD = 'Aquora@2026';
 const DAY = 24 * 60 * 60 * 1000;
@@ -89,7 +90,18 @@ const PEOPLE: Person[] = [
   { key: 'learner24', name: 'Vũ Quang Huy', email: 'learner24@hcmus.edu.vn' },
   { key: 'learner25', name: 'Trần Gia Bảo', email: 'learner25@hcmus.edu.vn' },
   { key: 'outside', name: 'Nguyễn Minh Anh', email: 'outside@hcmus.edu.vn' },
+  // Tài khoản test theo vai trò (thêm cuối danh sách để id cố định của người trước không đổi).
+  { key: 'canhan', name: 'Trịnh Bảo Châu', email: 'canhan@hcmus.edu.vn' },
+  {
+    key: 'vanhanh',
+    name: 'Đội vận hành Aquora',
+    email: 'vanhanh@hcmus.edu.vn',
+  },
+  { key: 'phong', name: 'Ngô Thanh Phong', email: 'phong.nt@hcmus.edu.vn' },
 ];
+
+/** Quản trị nền tảng (RB-98): ngoài tổ chức, is_platform_admin = true. */
+const PLATFORM_ADMIN_KEYS = ['vanhanh'] as const;
 
 const HCMUS_LEARNER_KEYS = [
   'minh',
@@ -156,7 +168,7 @@ const QUIZZES: {
   title: string;
   description: string;
   status: 'DRAFT' | 'PUBLISHED';
-  visibility: 'PRIVATE' | 'PUBLIC';
+  visibility: 'PRIVATE' | 'PUBLIC' | 'PENDING_REVIEW';
   plays: number;
   questions: Q[];
 }[] = [
@@ -452,6 +464,130 @@ const QUIZZES: {
       ['Toán tử so sánh bằng trong C++ là…', ['=', '==', '!=', '=>'], 1],
     ],
   },
+  // Quiz của tài khoản soạn quiz ngoài tổ chức: công khai, riêng tư, nháp và một quiz chờ duyệt.
+  {
+    id: '0c000000-0000-4000-8000-000000000009',
+    owner: 'canhan',
+    title: 'Mạng máy tính: mô hình OSI',
+    description: 'Ôn bảy tầng OSI cho CSC10008.',
+    status: 'PUBLISHED',
+    visibility: 'PUBLIC',
+    plays: 27,
+    questions: [
+      [
+        'Tầng nào của mô hình OSI định tuyến gói tin?',
+        ['Tầng mạng', 'Tầng liên kết dữ liệu', 'Tầng phiên', 'Tầng vật lý'],
+        0,
+      ],
+      [
+        'Giao thức TCP thuộc tầng nào?',
+        ['Tầng ứng dụng', 'Tầng giao vận', 'Tầng mạng', 'Tầng trình diễn'],
+        1,
+      ],
+      [
+        'Địa chỉ MAC được dùng ở tầng nào?',
+        ['Tầng mạng', 'Tầng phiên', 'Tầng liên kết dữ liệu', 'Tầng ứng dụng'],
+        2,
+      ],
+    ],
+  },
+  {
+    id: '0c000000-0000-4000-8000-00000000000a',
+    owner: 'canhan',
+    title: 'Cơ sở dữ liệu: SQL cơ bản',
+    description: 'Câu lệnh SELECT, JOIN, GROUP BY cho CSC10006.',
+    status: 'PUBLISHED',
+    visibility: 'PRIVATE',
+    plays: 0,
+    questions: [
+      [
+        'Mệnh đề nào lọc nhóm sau GROUP BY?',
+        ['WHERE', 'HAVING', 'ORDER BY', 'LIMIT'],
+        1,
+      ],
+      [
+        'INNER JOIN trả về những dòng nào?',
+        [
+          'Dòng khớp ở cả hai bảng',
+          'Mọi dòng của bảng trái',
+          'Mọi dòng của bảng phải',
+          'Tích Descartes của hai bảng',
+        ],
+        0,
+      ],
+    ],
+  },
+  {
+    id: '0c000000-0000-4000-8000-00000000000b',
+    owner: 'canhan',
+    title: 'Hệ điều hành: tiến trình và luồng',
+    description: 'Đang soạn dở.',
+    status: 'DRAFT',
+    visibility: 'PRIVATE',
+    plays: 0,
+    questions: [
+      [
+        'Trạng thái nào không phải trạng thái của tiến trình?',
+        ['Sẵn sàng', 'Đang chạy', 'Chờ', ''],
+        0,
+      ],
+    ],
+  },
+  {
+    id: '0c000000-0000-4000-8000-00000000000c',
+    owner: 'canhan',
+    title: 'Kỹ năng bảo mật tài khoản sinh viên',
+    description: 'Mẹo đặt mật khẩu và nhận diện email lừa đảo.',
+    status: 'PUBLISHED',
+    visibility: 'PENDING_REVIEW',
+    plays: 0,
+    questions: [
+      [
+        'Dấu hiệu nào cho thấy email có thể là lừa đảo?',
+        [
+          'Yêu cầu nhập mật khẩu qua đường dẫn lạ',
+          'Gửi từ địa chỉ @hcmus.edu.vn quen thuộc',
+          'Không có tệp đính kèm',
+          'Có chữ ký của khoa',
+        ],
+        0,
+      ],
+      [
+        'Mật khẩu nào an toàn nhất?',
+        ['123456', 'hcmus2026', 'Tên và ngày sinh', 'Cụm từ dài, ngẫu nhiên'],
+        3,
+      ],
+    ],
+  },
+];
+
+/** Quiz chờ quản trị nền tảng duyệt (RB-99) và báo cáo vi phạm chưa xử lý (RB-68), để hàng chờ có việc. */
+const PENDING_MODERATION_ID = '0e000000-0000-4000-8000-000000000001';
+const PENDING_MODERATION_QUIZ = '0c000000-0000-4000-8000-00000000000c';
+const OPEN_REPORTS: {
+  quizId: string;
+  reporterKey: string;
+  reason: 'SPAM' | 'INAPPROPRIATE' | 'COPYRIGHT' | 'INCORRECT' | 'OTHER';
+  note: string;
+}[] = [
+  {
+    quizId: '0c000000-0000-4000-8000-000000000005',
+    reporterKey: 'learner01',
+    reason: 'INCORRECT',
+    note: 'Câu 1 có đáp án chưa đúng.',
+  },
+  {
+    quizId: '0c000000-0000-4000-8000-000000000005',
+    reporterKey: 'learner02',
+    reason: 'SPAM',
+    note: '',
+  },
+  {
+    quizId: '0c000000-0000-4000-8000-000000000009',
+    reporterKey: 'learner03',
+    reason: 'COPYRIGHT',
+    note: 'Nội dung giống giáo trình của khoa.',
+  },
 ];
 
 type QuizFixture = (typeof QUIZZES)[number];
@@ -603,6 +739,18 @@ async function main() {
   const now = Date.now();
   const ids: Record<string, string> = {};
   for (const [i, p] of PEOPLE.entries()) ids[p.key] = await ensureAccount(p, i);
+  // Tài khoản mẫu đồng ý sẵn điều khoản bản hiện hành (RB-62) để đăng nhập nhanh vào thẳng trang làm việc.
+  // Chỉ cập nhật tài khoản chưa đồng ý bản này, giữ nguyên thời điểm của tài khoản đã đồng ý.
+  await prisma.account.updateMany({
+    where: {
+      id: { in: Object.values(ids) },
+      OR: [
+        { termsVersion: null },
+        { termsVersion: { not: LEGAL_TERMS_VERSION } },
+      ],
+    },
+    data: { termsVersion: LEGAL_TERMS_VERSION, termsAcceptedAt: new Date(now) },
+  });
 
   await prisma.organization.upsert({
     where: { id: ORG_HCMUS },
@@ -640,6 +788,9 @@ async function main() {
     ]),
     [OUTSIDE_CLASS_KEY, ORG_HCMUS, 'LEARNER'],
     ['yen', ORG_CSC, 'TEACHER'],
+    // Nhiều vai trò: Người học ở HCMUS và Giảng viên ở Trung tâm Tin học (tổ chức đang dùng là dòng sau cùng).
+    ['phong', ORG_HCMUS, 'LEARNER'],
+    ['phong', ORG_CSC, 'TEACHER'],
   ];
   for (const [key, orgId, role] of members) {
     const person = PEOPLE.find((p) => p.key === key);
@@ -654,7 +805,12 @@ async function main() {
         role,
         status: 'JOINED',
         accountId: ids[key],
-        invitedById: key === 'vinh' || key === 'yen' ? null : ids['vinh'],
+        invitedById:
+          key === 'vinh' || key === 'yen'
+            ? null
+            : orgId === ORG_CSC
+              ? ids['yen']
+              : ids['vinh'],
         invitedAt: new Date(now - 40 * DAY),
         expiresAt: new Date(now - 33 * DAY),
         respondedAt: new Date(now - 39 * DAY),
@@ -665,6 +821,12 @@ async function main() {
       data: { activeOrgId: orgId },
     });
   }
+
+  for (const key of PLATFORM_ADMIN_KEYS)
+    await prisma.account.update({
+      where: { id: ids[key] },
+      data: { isPlatformAdmin: true },
+    });
 
   // Lời mời đang chờ: Trung tâm Tin học mời Trần Minh làm Giảng viên (TH1, I-01).
   const invite = await prisma.orgMember.upsert({
@@ -717,6 +879,44 @@ async function main() {
         correctIndex:
           q.status === 'DRAFT' && options.includes('') ? null : correct,
       })),
+    });
+  }
+
+  const pendingQuiz = await prisma.quiz.findUniqueOrThrow({
+    where: { id: PENDING_MODERATION_QUIZ },
+    select: { version: true },
+  });
+  const moderation = {
+    quizId: PENDING_MODERATION_QUIZ,
+    quizVersion: pendingQuiz.version,
+    trigger: 'MAKE_PUBLIC' as const,
+    verdict: 'SUSPICIOUS' as const,
+    categories: ['SCAM_SPAM'],
+    aiReason: 'Quiz nói về email lừa đảo, cần người xem lại ngữ cảnh.',
+    aiModel: 'seed',
+    checkedAt: new Date(now - DAY),
+    status: 'PENDING' as const,
+    decidedById: null,
+    decidedAt: null,
+    decisionReason: null,
+  };
+  await prisma.quizModeration.upsert({
+    where: { id: PENDING_MODERATION_ID },
+    update: moderation,
+    create: { id: PENDING_MODERATION_ID, ...moderation },
+  });
+  for (const r of OPEN_REPORTS) {
+    const reporterId = ids[r.reporterKey];
+    await prisma.quizReport.upsert({
+      where: { quizId_reporterId: { quizId: r.quizId, reporterId } },
+      update: { reason: r.reason, note: r.note, resolvedAt: null },
+      create: {
+        quizId: r.quizId,
+        reporterId,
+        reason: r.reason,
+        note: r.note,
+        createdAt: new Date(now - 2 * DAY),
+      },
     });
   }
 
@@ -820,8 +1020,9 @@ async function main() {
   });
 
   console.log(
-    `Đã seed ${PEOPLE.length} tài khoản (30 người học trong lớp và 1 ngoài lớp), 2 tổ chức, ` +
-      `${QUIZZES.length} quiz, 2 lớp, 2 bài giao.` +
+    `Đã seed ${PEOPLE.length} tài khoản (30 người học trong lớp, 1 ngoài lớp, 1 soạn quiz ngoài tổ chức, ` +
+      `1 quản trị nền tảng, 1 nhiều vai trò), 2 tổ chức, ${QUIZZES.length} quiz, 2 lớp, 2 bài giao, ` +
+      `1 quiz chờ duyệt, ${OPEN_REPORTS.length} báo cáo vi phạm.` +
       (admin
         ? ` Đăng nhập bằng email ở trên, mật khẩu ${SEED_PASSWORD}.`
         : ' Không có Supabase Auth: tài khoản chỉ có trong bảng accounts, chưa đăng nhập được.'),

@@ -54,6 +54,8 @@ export const aAuth = defineMessages(
       devTitle: 'Chế độ phát triển: đăng nhập bằng tài khoản mẫu',
       devText:
         'Chỉ có khi bật NEXT_PUBLIC_AUTH_DEV_BYPASS và API bật AUTH_DEV_BYPASS.',
+      devTextPassword:
+        'Chỉ hiện khi đặt NEXT_PUBLIC_DEV_LOGIN_PASSWORD. Tài khoản từ pnpm nx run api:db-seed; bản Live không đặt biến này.',
     },
     register: {
       title: 'Đăng ký',
@@ -157,6 +159,8 @@ export const aAuth = defineMessages(
       devTitle: 'Development mode: sign in with a sample account',
       devText:
         'Only available when NEXT_PUBLIC_AUTH_DEV_BYPASS is on and the API has AUTH_DEV_BYPASS on.',
+      devTextPassword:
+        'Only shown when NEXT_PUBLIC_DEV_LOGIN_PASSWORD is set. Accounts come from pnpm nx run api:db-seed; Live does not set this variable.',
     },
     register: {
       title: 'Sign up',

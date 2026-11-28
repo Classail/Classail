@@ -13,7 +13,7 @@ import {
 import { Mail, MailX, RefreshCw } from 'lucide-react';
 import { Button, Ic, Notice, TextField, toast } from '../../ui';
 import { devBypassEnabled, setDevAccountId } from '@/lib/api';
-import { DEV_ACCOUNTS } from '@/lib/devAccounts';
+import { DEV_ACCOUNTS, DEV_LOGIN_PASSWORD } from '@/lib/devAccounts';
 import { useMe, useSession } from '@/lib/session';
 import { P } from '../../routes';
 import { Frame, StatusIcon, safeReturnTo } from './Frame';
@@ -111,6 +111,31 @@ export function LoginPage() {
     }
   };
 
+  /** Đăng nhập nhanh bằng tài khoản seed qua Supabase (chỉ khi đặt NEXT_PUBLIC_DEV_LOGIN_PASSWORD). */
+  const quickLogin = async (devEmail: string) => {
+    setError('');
+    setEmailError('');
+    if (!isSupabaseConfigured()) {
+      setError(notConfigured());
+      return;
+    }
+    if (!captcha.ready) {
+      setError(captchaPending());
+      return;
+    }
+    setEmail(devEmail);
+    setSubmitting(true);
+    try {
+      await signInWithPassword(devEmail, DEV_LOGIN_PASSWORD, captcha.token);
+      await finish();
+    } catch (err) {
+      captcha.reset();
+      setError(authError(err, tr(aAuth, 'login.devAccountMissing')));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const devLogin = async (id: string) => {
     setError('');
     setSubmitting(true);
@@ -169,13 +194,15 @@ export function LoginPage() {
           {submitting ? t('login.submitting') : t('login.submit')}
         </Button>
       </form>
-      {devBypassEnabled() && (
+      {(devBypassEnabled() || DEV_LOGIN_PASSWORD) && (
         <section
           aria-label={t('login.devAccounts')}
           style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
         >
           <Notice tone="warning" title={t('login.devTitle')}>
-            {t('login.devText')}
+            {devBypassEnabled()
+              ? t('login.devText')
+              : t('login.devTextPassword')}
           </Notice>
           {DEV_ACCOUNTS.map((a) => (
             <Button
@@ -183,7 +210,9 @@ export function LoginPage() {
               variant="secondary"
               full
               disabled={submitting}
-              onClick={() => void devLogin(a.id)}
+              onClick={() =>
+                void (devBypassEnabled() ? devLogin(a.id) : quickLogin(a.email))
+              }
             >
               {a.name} · {a.note}
             </Button>
