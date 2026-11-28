@@ -11,6 +11,19 @@ Staging chạy bản mới nhất của `main` trên hạ tầng thật để ki
 
 API phải chạy ở nơi giữ được kết nối lâu (ADR-0003 mục 6), nên không dùng serverless. Image build từ [`docker/api.Dockerfile`](../docker/api.Dockerfile): target `api:prune` của Nx đóng gói `dist` cùng đúng các gói production khai báo trong `apps/api/package.json`.
 
+## Địa chỉ hiện tại
+
+Dựng xong ngày 28/11/2026. Không ghi khoá, mật khẩu hay chuỗi kết nối ở đây; cần thì xin chủ dự án.
+
+| Phần             | Địa chỉ                                                                                                                          | Quản lý                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Web              | https://aquora-inky.vercel.app                                                                                                   | Vercel, tài khoản của chủ dự án                                             |
+| API              | https://aquora-api-staging.onrender.com (health: `/api/v1/health`, Swagger: `/api/docs`)                                         | Render, tài khoản của chủ dự án; Key Value `aquora-redis-staging` cùng vùng |
+| Database và Auth | Supabase `aquora-staging`, ref `bdbgjmdfrtvtasyfiueu` ([dashboard](https://supabase.com/dashboard/project/bdbgjmdfrtvtasyfiueu)) | Tổ chức Supabase của chủ dự án                                              |
+| Deploy, giám sát | GitHub environment `staging`, workflow `deploy-staging` và `health-check` (mỗi 5 phút)                                           | `namdin05`                                                                  |
+
+Người có quyền: chủ dự án (`namdin05`) quản lý cả bốn phần. Thành viên khác chỉ cần web và tài khoản mẫu: mật khẩu chung của seed là `SEED_PASSWORD` trong `apps/api/prisma/seed.ts`, danh sách tài khoản theo vai trò ở `docs/backend/supabase.md`. Mật khẩu này công khai trong repo nên staging không được chứa dữ liệu thật; buổi thử với người dùng tạo tài khoản riêng.
+
 ## 1. Dựng lần đầu (chủ dự án, làm một lần)
 
 Thứ tự quan trọng vì mỗi bước cần địa chỉ của bước trước.
@@ -19,13 +32,14 @@ Thứ tự quan trọng vì mỗi bước cần địa chỉ của bước trư�
 
 1. Tạo dự án `aquora-staging`, vùng **Southeast Asia (Singapore)**, gói free.
 2. Làm các bước cấu hình như dự án dev ở `docs/backend/supabase.md` (tắt Data API cho schema `public`, lấy chuỗi kết nối, khoá, JWKS URL).
-3. Áp migration và seed từ máy, trỏ thẳng vào staging bằng biến môi trường (không sửa `apps/api/.env` của dev):
+3. Migration do workflow `deploy-staging` áp khi đã có secret `STAGING_DIRECT_URL` (mục 1.5). Seed chạy tay từ máy, trỏ thẳng vào staging bằng biến môi trường (không sửa `apps/api/.env` của dev). Seed cần cả khoá `sb_secret_…` để tạo người dùng trong Supabase Auth; thiếu khoá thì chỉ có dữ liệu trong bảng, không ai đăng nhập được:
 
    ```bash
    cd apps/api
-   DIRECT_URL='<chuỗi Session pooler 5432 của staging>' pnpm exec prisma migrate deploy
-   DIRECT_URL='<chuỗi Session pooler 5432 của staging>' pnpm exec prisma db seed
+   DIRECT_URL='<chuỗi Session pooler 5432 của staging>' SUPABASE_URL='https://<ref>.supabase.co' SUPABASE_SECRET_KEY='<sb_secret_… của staging>' pnpm exec prisma db seed
    ```
+
+   Chạy trong terminal của mình, không dán chuỗi và khoá vào chat với agent. Dùng chuỗi **Session pooler** (host `…pooler.supabase.com`, user `postgres.<ref>`), không dùng **Direct connection** (`db.<ref>.supabase.co`): gói free chỉ có IPv6 cho Direct connection, máy GitHub Actions và Render không nối được (lỗi `P1001: Can't reach database server`).
 
 4. **Authentication → URL Configuration** (sau khi có địa chỉ Vercel ở 1.4): Site URL là địa chỉ web staging, thêm `https://<địa chỉ web staging>/**` vào Redirect URLs.
 5. Email của Supabase Auth gói free chỉ gửi được vài email mỗi giờ. Buổi thử dùng tài khoản tạo sẵn bằng seed; cần gửi nhiều thì cấu hình SMTP riêng ở **Authentication → Emails → SMTP Settings**.
@@ -38,7 +52,7 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
 
 1. Tạo **Personal access token (classic)** trên GitHub, chỉ quyền `read:packages`. Trên Render: **Settings → Registry Credentials → Add**, registry GitHub, username GitHub, dán token.
 2. **New → Web Service → Existing Image**: `ghcr.io/namdin05/aquora-api:<commit ở 1.2>`, chọn credential vừa tạo.
-3. Vùng **Singapore**; gói Free (tự ngủ sau 15 phút, lần gọi đầu chờ khoảng một phút). Ngày load test và buổi thử nâng lên gói trả phí thấp nhất để không ngủ.
+3. Vùng **Singapore**; **Instance Type: Free** (Render hay chọn sẵn Starter, kiểm tra lại). Gói Free tự ngủ sau 15 phút, lần gọi đầu chờ khoảng một phút; workflow `health-check` gọi API mỗi 5 phút (mục 1.5) nên gần như không ngủ. Ngày load test và buổi thử nâng lên gói trả phí thấp nhất để chắc chắn không ngủ.
 4. **Health Check Path:** `/api/v1/health`. **Auto-Deploy:** tắt (workflow gọi Deploy Hook).
 5. **Environment:**
 
@@ -61,7 +75,7 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
 
 ### 1.3b Render Key Value (Redis, ADR-0008)
 
-1. **New → Key Value**: tên `aquora-redis-staging`, vùng **Singapore** (cùng API), gói Free để thử, gói trả phí thấp nhất khi đo tải và dùng thật. **Maxmemory policy:** `allkeys-lru` (chỉ chứa cache và bộ đếm, mất cũng không sao).
+1. **New → Key Value**: tên `aquora-redis-staging`, vùng **Singapore** (cùng API), gói Free để thử (Render đòi gắn thẻ thanh toán trước khi tạo Key Value, kể cả gói Free; chưa gắn thẻ thì bỏ qua mục này, API chạy không Redis), gói trả phí thấp nhất khi đo tải và dùng thật. **Maxmemory policy:** `allkeys-lru` (chỉ chứa cache và bộ đếm, mất cũng không sao).
 2. Chép **Internal Key Value URL** (`redis://red-…:6379`, chỉ dịch vụ trong cùng tài khoản Render nối được) vào biến `REDIS_URL` của dịch vụ API, deploy lại.
 3. Kiểm tra: log API không có dòng "Redis lỗi"; mở một phiên live thử, trong Key Value → **Shell** chạy `KEYS live:session:*` thấy khoá của phiên.
 4. Bỏ `REDIS_URL` là API quay về chạy không Redis (một instance), không cần đổi code.
@@ -95,6 +109,10 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
 | Variable | `STAGING_API_URL`        | địa chỉ API trên Render, không có `/` ở cuối |
 
 Chạy lại **Actions → deploy-staging → Run workflow**: lần này workflow migrate, deploy và chờ `/api/v1/health` báo `"database":"up"`.
+
+`STAGING_API_URL` phải là **Variable**, không phải Secret: workflow đọc `vars.STAGING_API_URL`, đặt nhầm thành Secret thì bước deploy bị bỏ qua mà không báo đỏ.
+
+**Settings → Secrets and variables → Actions → Variables** (cấp repo): `HEALTH_CHECK_URLS` = địa chỉ API staging. Workflow `health-check` gọi `/api/v1/health` mỗi 5 phút, báo đỏ khi API không lên, đồng thời giữ dịch vụ Render gói Free không ngủ (750 giờ miễn phí mỗi tháng đủ cho một dịch vụ chạy liên tục). Nhiều địa chỉ cách nhau bằng dấu cách.
 
 ## 2. Hằng ngày
 
