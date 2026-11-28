@@ -732,7 +732,7 @@ describe('ReportsService', () => {
       expect(result.rows.map((row) => row.rank)).toEqual([1, 1, 3]);
     });
 
-    it('không có email; tên trùng giữ hậu tố (2), (3); avatar null khi hideAvatars (RB-29)', async () => {
+    it('chủ phiên không thấy email; giữ tên trùng và ẩn avatar khi bật cờ (RB-29, RB-42)', async () => {
       const { service, repo } = await setup();
       repo.findLiveWithResults.mockResolvedValue(
         session({
@@ -758,6 +758,194 @@ describe('ReportsService', () => {
         expect(row).not.toHaveProperty('email');
         expect(row.avatar).toBeNull();
       }
+    });
+  });
+
+  describe('SCRUM-187: avatar theo người xem', () => {
+    it('người chơi dùng token vẫn thấy nhân vật khi host bật ẩn (RB-42)', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          hideAvatars: true,
+          participants: [
+            participant({
+              id: 'minh',
+              tokenHash: hashToken('token-minh'),
+              choices: ALL_CORRECT,
+            }),
+            participant({ id: 'trang', choices: ALL_WRONG }),
+          ],
+        }),
+      );
+
+      const result = await service.getLeaderboard(
+        undefined,
+        SESSION_ID,
+        'token-minh',
+      );
+
+      expect(result.rows.map((row) => row.avatar)).toEqual([
+        DEFAULT_AVATAR,
+        DEFAULT_AVATAR,
+      ]);
+      expect(result.me?.avatar).toEqual(DEFAULT_AVATAR);
+    });
+
+    it('người chơi dùng tài khoản vẫn thấy nhân vật khi host bật ẩn', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          hideAvatars: true,
+          participants: [participant({ accountId: OTHER.id })],
+        }),
+      );
+
+      const result = await service.getLeaderboard(OTHER, SESSION_ID);
+
+      expect(result.rows[0].avatar).toEqual(DEFAULT_AVATAR);
+      expect(result.me?.avatar).toEqual(DEFAULT_AVATAR);
+    });
+
+    it.each([true, false])(
+      'chủ phiên xem đủ bảng, ẩn nhân vật theo cờ %s',
+      async (hideAvatars) => {
+        const { service, repo } = await setup();
+        repo.findLiveWithResults.mockResolvedValue(
+          session({
+            hideAvatars,
+            participants: Array.from({ length: 13 }, () => participant()),
+          }),
+        );
+
+        const result = await service.getLeaderboard(HA, SESSION_ID);
+
+        expect(result.rows).toHaveLength(13);
+        expect(result.me).toBeNull();
+        expect(result.rows.map((row) => row.avatar)).toEqual(
+          Array(13).fill(hideAvatars ? null : DEFAULT_AVATAR),
+        );
+      },
+    );
+
+    it.each(['token', 'account'] as const)(
+      'người chơi dùng %s giữ nhân vật khi không bật ẩn',
+      async (auth) => {
+        const { service, repo } = await setup();
+        repo.findLiveWithResults.mockResolvedValue(
+          session({
+            hideAvatars: false,
+            participants: [
+              participant({
+                accountId: OTHER.id,
+                tokenHash: hashToken('token-minh'),
+              }),
+            ],
+          }),
+        );
+
+        const result = await service.getLeaderboard(
+          auth === 'account' ? OTHER : undefined,
+          SESSION_ID,
+          auth === 'token' ? 'token-minh' : undefined,
+        );
+
+        expect(result.rows[0].avatar).toEqual(DEFAULT_AVATAR);
+        expect(result.me?.avatar).toEqual(DEFAULT_AVATAR);
+      },
+    );
+
+    it('giữ nhân vật của người hạng 13 ngoài top 10 khi host bật ẩn', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          hideAvatars: true,
+          participants: [
+            ...Array.from({ length: 12 }, () =>
+              participant({ choices: ALL_CORRECT }),
+            ),
+            participant({
+              id: 'minh',
+              choices: ALL_WRONG,
+              tokenHash: hashToken('token-minh'),
+            }),
+          ],
+        }),
+      );
+
+      const result = await service.getLeaderboard(
+        undefined,
+        SESSION_ID,
+        'token-minh',
+      );
+
+      expect(result.rows).toHaveLength(10);
+      expect(result.total).toBe(13);
+      expect(result.rows.some((row) => row.participantId === 'minh')).toBe(
+        false,
+      );
+      expect(result.me).toMatchObject({
+        participantId: 'minh',
+        rank: 13,
+        score: 0,
+        avatar: DEFAULT_AVATAR,
+      });
+    });
+
+    it.each([true, false])(
+      'người chơi có avatar null không được tự gán nhân vật khi cờ là %s',
+      async (hideAvatars) => {
+        const { service, repo } = await setup();
+        const minh = participant({ tokenHash: hashToken('token-minh') });
+        minh.avatar = null;
+        repo.findLiveWithResults.mockResolvedValue(
+          session({ hideAvatars, participants: [minh] }),
+        );
+
+        const result = await service.getLeaderboard(
+          undefined,
+          SESSION_ID,
+          'token-minh',
+        );
+
+        expect(result.rows[0].avatar).toBeNull();
+        expect(result.me?.avatar).toBeNull();
+      },
+    );
+
+    it('host đọc trước không làm mất nhân vật hoặc đổi điểm, hạng của người chơi', async () => {
+      const { service, repo } = await setup();
+      const live = session({
+        hideAvatars: true,
+        participants: [
+          participant({
+            id: 'minh',
+            name: 'Trần Minh',
+            tokenHash: hashToken('token-minh'),
+            choices: ALL_CORRECT,
+          }),
+        ],
+      });
+      const before = structuredClone(live);
+      repo.findLiveWithResults.mockResolvedValue(live);
+
+      const host = await service.getLeaderboard(HA, SESSION_ID);
+      const player = await service.getLeaderboard(
+        undefined,
+        SESSION_ID,
+        'token-minh',
+      );
+
+      expect(host.rows[0]).toEqual({
+        participantId: 'minh',
+        name: 'Trần Minh',
+        rank: 1,
+        score: 500,
+        correctCount: 5,
+        avatar: null,
+      });
+      expect(player.me).toEqual({ ...host.rows[0], avatar: DEFAULT_AVATAR });
+      expect(player.rows[0]).toEqual(player.me);
+      expect(live).toEqual(before);
     });
   });
 

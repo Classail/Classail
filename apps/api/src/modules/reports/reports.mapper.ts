@@ -60,7 +60,8 @@ export function toAssignmentActivityView(
 
 /**
  * Một dòng bảng xếp hạng (RB-28, RB-29): tên đã có hậu tố (2), (3) lưu sẵn; avatar ép từ Json sang AvatarInput,
- * trả null khi phiên bật hideAvatars; score = points, correctCount = correct. Không có email.
+ * hideAvatars là quyết định ẩn cho người xem hiện tại do service truyền vào (RB-42).
+ * Trả null khi cần ẩn hoặc thiếu avatar; score = points, correctCount = correct. Không có email.
  */
 export function toLeaderboardRow(
   participant: Pick<LiveParticipant, 'id' | 'name' | 'avatar'>,

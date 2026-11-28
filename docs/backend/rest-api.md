@@ -360,6 +360,11 @@ Mỗi `questions[]` có `type`; câu khảo sát có `answerDistribution`, còn 
 | GET         | `/assignments/{assignmentId}/report.csv` | Chủ sở hữu                                     | Xuất CSV                                                   | T-09                     |
 | GET         | `/me/history`                            | Đăng nhập                                      | Lịch sử làm bài và live của tôi                            | S-09                     |
 
+Leaderboard chỉ ẩn `rows[].avatar` ở response của chủ phiên khi bật `hideAvatars` (RB-42).
+Người chơi hợp lệ dùng `X-Participant-Token` hoặc Bearer vẫn nhận nhân vật đã chọn trong `rows` và `me`,
+kể cả khi hạng bản thân nằm ngoài top 10; dữ liệu không có nhân vật vẫn trả `null`.
+Công tắc không sửa dữ liệu nhân vật, điểm, thứ hạng hay quyền xem leaderboard (RB-29, BR-LIV-02).
+
 ### Gradebook (F16)
 
 Bảng điểm lớp tính từ hoạt động đã công bố, không lưu riêng (BRD v0.7 BR-TEA-13, BR-LRN-09, RB-60): bài về nhà đã đóng, live lớp đã kết thúc (chỉ người đã gắn sinh viên), kiểm tra giấy đã công bố, bài tự luận đã công bố (`ESSAY_EXAM`: bài làm đã duyệt, `score` là tổng điểm đã duyệt, `grade10` của bài làm; RB-82). Ô sinh viên không tham gia là `null`, không tính 0; `average10` là trung bình thang 10 của các ô có điểm. Người gọi cần còn vai trò Giảng viên trong tổ chức của lớp (`ORG_ROLE_REQUIRED`, RB-46) và là chủ lớp (`NOT_OWNER`, RB-19).
