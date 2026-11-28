@@ -27,7 +27,7 @@ Dự án dev hiện tại do chủ dự án tạo ở vùng Singapore như bư�
    - Redirect URLs: thêm `http://localhost:3000/**`. Khi có môi trường staging, thêm địa chỉ của staging.
 4. **Authentication → Sign In / Providers → Email:** bật Email và **Confirm email** (BRD BR-TEA-01: xác minh email). Không bật đăng nhập bằng mạng xã hội (BRD Q04: chưa có SSO).
 5. **Authentication → Emails:** sửa mẫu email xác minh và đặt lại mật khẩu sang tiếng Việt theo nội dung ở `apps/web/src/screens/common/EmailPreview.tsx`. Liên kết xác minh trỏ về `/verify-email`, liên kết đặt lại mật khẩu trỏ về `/reset-password`.
-6. **Settings → Data API:** bỏ schema `public` khỏi danh sách schema được mở, vì frontend không đọc bảng qua Data API. Migration của khung còn bật RLS cho mọi bảng và không tạo policy nào, nên lỡ mở lại cũng không đọc được bảng bằng khoá công khai.
+6. **Settings → Data API** (bản mới: **Integrations → Data API → Settings**): bỏ schema `public` khỏi **Exposed schemas**, vì frontend không đọc bảng qua Data API. Dashboard có thể không cho tắt hẳn Data API; khi đó vẫn an toàn nhờ RLS: migration bật RLS cho mọi bảng trong `public` (kể cả `_prisma_migrations` do Prisma tự tạo, migration `20261128100000_rls_prisma_migrations`) và không tạo policy nào, nên khoá công khai không đọc ghi được bảng nào. Bảng mới phải bật RLS ngay trong migration tạo bảng; e2e `access/row-level-security.spec.ts` báo lỗi nếu còn bảng tắt RLS. Kiểm tra nhanh: `curl -s "https://<ref>.supabase.co/rest/v1/_prisma_migrations?select=id&limit=1" -H "apikey: <khoá publishable>"` phải trả `[]` hoặc lỗi, không trả dòng nào.
 
 Muốn tách hẳn dữ liệu thử của từng người: tạo thêm dự án riêng, hoặc chạy Supabase trên máy (mục 7).
 
