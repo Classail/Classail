@@ -64,7 +64,7 @@ Bộ e2e trong CI không dùng database nào ở trên: mỗi lần chạy có m
 
 **Quy tắc**
 
-- Không seed. Migration chỉ chạy qua quy trình deploy, sau khi bản đó đã chạy trên staging.
+- Không seed. Migration chỉ chạy qua workflow `deploy-production` (có bước duyệt), sau khi bản đó đã chạy trên staging ([production.md](../production.md)).
 - Mọi lần mở dữ liệu người dùng ghi vào bảng truy cập của chính sách dữ liệu.
 - Không thử nghiệm, không tạo dữ liệu giả trên production.
 

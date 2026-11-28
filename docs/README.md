@@ -18,6 +18,7 @@ Toàn bộ tài liệu được build thành site tại **https://namdin05.githu
 - `docker.md` — Chạy dự án bằng Docker Compose (môi trường chung cho cả nhóm), Dev Container cho VS Code, cách dọn và xử lý lỗi.
 - `confluence.md` — Bản đọc trên Confluence: workflow chép tài liệu và mô hình dữ liệu sang Confluence sau mỗi lần merge; sửa ở repo, không sửa trên Confluence.
 - `staging.md` — Môi trường staging (API trên Render, web trên Vercel, Supabase riêng): dựng lần đầu, deploy tự động, quay lại bản ổn định.
+- `production.md` — Môi trường production cho dữ liệu thật: dựng lần đầu, phát hành bằng tag có bước duyệt, quay lại bản ổn định.
 - `backend/` — Quy ước REST và danh sách endpoint (`rest-api.md`), hướng dẫn kết nối Supabase (`supabase.md`), ba database dev, staging, production (`databases.md`). Cách viết code backend: `apps/api/README.md`.
 
 Thêm trang mới: tạo file `.md` trong thư mục tương ứng (dòng `# Tiêu đề` đầu tiên thành tiêu đề trang; `README.md` thành trang mở đầu của mục). File lẻ ở gốc `docs/` phải khai báo trong `ROUTES` của `apps/docs/scripts/sync-docs.mjs`. Xem trước: `pnpm nx dev @aquora/docs`.

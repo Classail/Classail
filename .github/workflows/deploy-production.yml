@@ -1,0 +1,201 @@
+# Phát hành lên production (docs/production.md). Chỉ chạy khi chủ dự án gắn tag release hoặc bấm Run workflow,
+# không tự chạy sau mỗi lần merge như staging.
+#
+# Hai job:
+#   check   không cần khoá: commit nằm trên main, đã deploy staging thành công, image đã có trên GHCR; ghi tóm tắt
+#           (commit, migration mới so với bản phát hành trước) để người duyệt đọc trước khi bấm Approve.
+#   deploy  environment `production` có Required reviewers nên dừng chờ duyệt; sau đó migrate database production,
+#           deploy API (Render) bằng đúng image đã chạy trên staging, chờ /health, rồi đẩy nhánh `release` để
+#           project Vercel production build web từ cùng commit.
+#
+# Quay lại bản ổn định: Actions → deploy-production → Run workflow, nhập mã commit (hoặc tag) cũ.
+# Migration chỉ đi tiến: commit cũ không có migration mới hơn nên bước migrate không đổi gì database.
+#
+# Cấu hình (Settings → Environments → production). Production thiếu cấu hình thì job đỏ, không bỏ qua như staging:
+#   secrets.PRODUCTION_DIRECT_URL             chuỗi Session pooler (cổng 5432) của dự án Supabase production
+#   secrets.RENDER_PRODUCTION_DEPLOY_HOOK_URL Deploy Hook của dịch vụ API production trên Render
+#   vars.PRODUCTION_API_URL                   địa chỉ API production, không có `/` ở cuối
+#   vars.PRODUCTION_WEB_URL                   địa chỉ web production (chỉ để ghi vào tóm tắt), không bắt buộc
+name: deploy-production
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Mã commit hoặc tag trên main cần phát hành (bản đã chạy ổn trên staging). Nhập bản cũ để quay lại.'
+        required: true
+
+# Không chạy chồng hai lần phát hành; lần sau chờ lần trước xong.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    env:
+      REF: ${{ inputs.ref || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Xác định commit
+        id: sha
+        run: |
+          SHA=$(git rev-parse --verify "${REF}^{commit}" 2>/dev/null) || {
+            echo "::error::Không tìm thấy commit hoặc tag '${REF}'."; exit 1; }
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "SHA=$SHA" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/aquora-api" >> "$GITHUB_ENV"
+
+      - name: Commit phải nằm trên main
+        run: |
+          git fetch origin main --quiet
+          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "::error::Commit $SHA không nằm trên main. Production chỉ nhận code đã merge vào main."
+            exit 1
+          fi
+
+      - name: Commit phải đã deploy staging thành công
+        run: |
+          n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy-staging.yml --commit "$SHA" \
+            --status success --limit 1 --json databaseId --jq length)
+          if [ "$n" = "0" ]; then
+            echo "::error::Chưa có lần deploy-staging thành công cho $SHA. Chờ staging deploy xong và thử trên staging trước (docs/production.md mục 2)."
+            exit 1
+          fi
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image của commit này phải có trên GHCR (không build lại cho production)
+        run: |
+          if ! docker manifest inspect "$IMAGE:$SHA" > /dev/null 2>&1; then
+            echo "::error::Không có image $IMAGE:$SHA. Image do deploy-staging build; production chỉ dùng lại image đó."
+            exit 1
+          fi
+
+      - name: Tóm tắt cho người duyệt
+        run: |
+          PREV=$(git describe --tags --abbrev=0 --match 'v*.*.*' "${SHA}^" 2>/dev/null || true)
+          {
+            echo "## Phát hành lên production"
+            echo
+            echo "- Commit: \`$SHA\` ($(git log -1 --format='%s' "$SHA"))"
+            echo "- Image: \`$IMAGE:$SHA\` (đã chạy trên staging)"
+            if [ -n "$PREV" ]; then
+              echo "- So với bản phát hành trước: \`$PREV\`"
+              MIGS=$(git diff --name-only --diff-filter=A "$PREV" "$SHA" -- apps/api/prisma/migrations \
+                | sed -n 's#^apps/api/prisma/migrations/\([^/]*\)/migration.sql$#\1#p')
+            else
+              echo "- Chưa có tag phát hành nào trước commit này: lần phát hành đầu, áp mọi migration."
+              MIGS=""
+            fi
+            echo
+            if [ -n "$MIGS" ]; then
+              echo "### Migration mới sẽ chạy trên database production"
+              echo "$MIGS" | sed 's/^/- /'
+              echo
+              echo "Kiểm tra bản sao lưu gần nhất trên Supabase trước khi duyệt (docs/production.md mục 2)."
+            elif [ -n "$PREV" ]; then
+              echo "Không có migration mới."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: read
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_WEB_URL || vars.PRODUCTION_API_URL }}
+    env:
+      SHA: ${{ needs.check.outputs.sha }}
+      DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
+      DEPLOY_HOOK: ${{ secrets.RENDER_PRODUCTION_DEPLOY_HOOK_URL }}
+      API_URL: ${{ vars.PRODUCTION_API_URL }}
+    steps:
+      - name: Kiểm tra cấu hình
+        run: |
+          missing=""
+          [ -n "$DIRECT_URL" ] || missing="$missing PRODUCTION_DIRECT_URL"
+          [ -n "$DEPLOY_HOOK" ] || missing="$missing RENDER_PRODUCTION_DEPLOY_HOOK_URL"
+          [ -n "$API_URL" ] || missing="$missing PRODUCTION_API_URL"
+          if [ -n "$missing" ]; then
+            echo "::error::Environment production còn thiếu:$missing. Xem docs/production.md mục 1.5."
+            exit 1
+          fi
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/aquora-api" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Áp migration lên database production
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir apps/api exec prisma migrate deploy
+
+      - name: Deploy API lên Render
+        run: |
+          IMG=$(printf '%s' "$IMAGE:$SHA" | jq -sRr @uri)
+          curl -fsS -X POST "${DEPLOY_HOOK}&imgURL=${IMG}" > /dev/null
+          echo "Đã yêu cầu Render deploy $IMAGE:$SHA"
+
+      - name: Chờ API production sẵn sàng
+        run: |
+          # Render cần vài phút để kéo image và chuyển lưu lượng sang bản mới.
+          sleep 60
+          for i in $(seq 1 30); do
+            body=$(curl -fsS -m 20 "$API_URL/api/v1/health" || true)
+            if echo "$body" | grep -q '"database":"up"'; then
+              echo "API production sẵn sàng: $body"
+              exit 0
+            fi
+            echo "Lần $i: chưa sẵn sàng (${body:-không phản hồi}), chờ 20 giây"
+            sleep 20
+          done
+          echo "::error::API production không sẵn sàng sau khoảng 11 phút. Web chưa được cập nhật. Xem log trên Render; quay lại bằng nút Rollback trên Render nếu cần."
+          exit 1
+
+      - name: Đẩy nhánh release để Vercel build web production
+        run: |
+          # Nhánh `release` chỉ workflow này ghi (không ai push tay): luôn trỏ vào commit đang chạy trên production.
+          # Quay lại bản cũ thì nhánh lùi về commit cũ, nên cần --force.
+          git push --force origin "$SHA:refs/heads/release"
+          {
+            echo "## Đã phát hành \`$SHA\`"
+            echo
+            echo "- API: $API_URL (đã báo \"database\":\"up\")"
+            echo "- Web: Vercel đang build nhánh \`release\`${PRODUCTION_WEB_URL:+, kiểm tra ${PRODUCTION_WEB_URL} sau vài phút}."
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
