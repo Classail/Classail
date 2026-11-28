@@ -52,13 +52,14 @@ export class PublicQuizzesService {
    * GET /public-quizzes — danh sách quiz công khai (C-01, P-01, BR-GST-06).
    * Quy tắc:
    * - chỉ quiz PUBLISHED và PUBLIC (RB-45); tắt công khai thì biến khỏi danh sách ngay;
-   * - `q` tìm theo tên quiz hoặc tên tác giả; sort mặc định "-plays", cho phép plays, updatedAt, title
-   *   (toOrderBy ở common/http/paginated.ts), phân trang bằng toSkipTake và paginate;
+   * - `q` (bỏ khoảng trắng hai đầu, rỗng thì như không tìm) tìm trong tên quiz, mô tả và tên tác giả, không phân
+   *   biệt hoa thường và dấu tiếng Việt (repository); sort mặc định "-plays", cho phép plays, updatedAt, title
+   *   (toOrderBy ở common/http/paginated.ts), phân trang bằng toSkipTake và paginate, thứ tự ổn định giữa các trang;
    * - chỉ tên hiển thị của tác giả, không email (RB-45) — toPublicQuizSummary.
    */
   async list(query: PublicQuizQueryDto): Promise<Paginated<PublicQuizSummary>> {
     const { items, total } = await this.repo.listPublic({
-      q: query.q,
+      q: query.q?.trim() || undefined,
       ...toSkipTake(query),
       orderBy: toOrderBy(query.sort, ['plays', 'updatedAt', 'title'], {
         plays: 'desc',

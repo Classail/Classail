@@ -139,6 +139,7 @@ export interface QuizValidation {
 // ---------- Quiz công khai ----------
 
 export interface PublicQuizQuery {
+  /** Tìm trong tên quiz, mô tả và tên tác giả; không phân biệt hoa thường và dấu tiếng Việt. */
   q?: string;
   /** Mặc định "-plays". */
   sort?: string;

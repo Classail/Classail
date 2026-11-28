@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Play, Search, Users } from 'lucide-react';
 import type { Paginated, PublicQuizSummary } from '@aquora/contracts';
 import {
@@ -19,18 +19,26 @@ import { P } from '../../routes';
 import { localeTag, useT } from '@/lib/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 
-/** Số quiz tối đa một trang của API (rest-api.md mục 1); trang Khám phá lọc tại chỗ trong số này. */
-const EXPLORE_PAGE_SIZE = 100;
+/** Số quiz mỗi lần tải ở trang Khám phá; nút Tải thêm lấy trang tiếp theo. */
+const EXPLORE_PAGE_SIZE = 24;
+/** Chờ người dùng ngừng gõ rồi mới gửi `q` lên API. */
+const SEARCH_DEBOUNCE_MS = 350;
+
+const fetchPublicQuizzes = (query: {
+  q?: string;
+  page?: number;
+  pageSize: number;
+}) =>
+  api<Paginated<PublicQuizSummary>>('/public-quizzes', {
+    auth: false,
+    query: { ...query, sort: '-plays' },
+  });
 
 /** Quiz đã xuất bản và công khai, nhiều lượt chơi trước (GET /public-quizzes, route mở). */
 export function usePublicQuizzes(pageSize: number) {
   return useApiQuery(
     ['public-quizzes', pageSize],
-    () =>
-      api<Paginated<PublicQuizSummary>>('/public-quizzes', {
-        auth: false,
-        query: { pageSize, sort: '-plays' },
-      }),
+    () => fetchPublicQuizzes({ pageSize }),
     { isEmpty: (d) => d.data.length === 0 },
   );
 }
@@ -131,26 +139,70 @@ export function PublicQuizSection({ limit = 6 }: { limit?: number }) {
   );
 }
 
-/** Khám phá: toàn bộ quiz công khai, tìm theo tên hoặc tác giả. */
+/** Giá trị trễ `ms` sau lần đổi cuối (ô tìm kiếm gửi API khi người dùng ngừng gõ). */
+function useDebounced<T>(value: T, ms: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return debounced;
+}
+
+/**
+ * Khám phá: quiz công khai, tìm trên máy chủ theo tên quiz, mô tả, tác giả (không phân biệt dấu,
+ * GET /public-quizzes?q=), Tải thêm theo trang. Đổi từ khoá thì tải lại từ trang 1.
+ */
 export function ExplorePage() {
   const tl = useT(bPublic);
-  const q = usePublicQuizzes(EXPLORE_PAGE_SIZE);
   const [term, setTerm] = useState('');
-  const t = term.trim().toLowerCase();
-  const all = q.data?.data ?? [];
-  const total = q.data?.meta.total ?? 0;
-  const shown = all.filter(
-    (quiz) =>
-      !t ||
-      quiz.title.toLowerCase().includes(t) ||
-      quiz.authorName.toLowerCase().includes(t),
+  const search = useDebounced(term.trim(), SEARCH_DEBOUNCE_MS);
+  const q = useApiQuery(['public-quizzes', 'explore', search], () =>
+    fetchPublicQuizzes({
+      q: search || undefined,
+      page: 1,
+      pageSize: EXPLORE_PAGE_SIZE,
+    }),
   );
+  // Các trang sau trang 1 của đúng từ khoá đang hiện; đổi từ khoá thì bỏ.
+  const [more, setMore] = useState<{
+    search: string;
+    items: PublicQuizSummary[];
+    page: number;
+  }>({ search: '', items: [], page: 1 });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  const extra = more.search === search ? more : { items: [], page: 1 };
+  const shown = [...(q.data?.data ?? []), ...extra.items];
+  const total = q.data?.meta.total ?? 0;
+
+  async function loadMore() {
+    setLoadingMore(true);
+    setMoreFailed(false);
+    try {
+      const next = await fetchPublicQuizzes({
+        q: search || undefined,
+        page: extra.page + 1,
+        pageSize: EXPLORE_PAGE_SIZE,
+      });
+      setMore({
+        search,
+        items: [...extra.items, ...next.data],
+        page: extra.page + 1,
+      });
+    } catch {
+      setMoreFailed(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   return (
     <PublicShell width={1600}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <h1 className="h1">{tl('quizzes.title')}</h1>
         <p className="muted" style={{ fontWeight: 600 }}>
-          {q.state === 'loading' || q.state === 'error'
+          {q.state === 'loading' || q.state === 'error' || search
             ? tl('quizzes.shared')
             : tl('quizzes.sharedCount', { total })}{' '}
           {tl('quizzes.howTo')}
@@ -191,19 +243,51 @@ export function ExplorePage() {
       ) : shown.length === 0 ? (
         <EmptyState
           icon={Search}
-          title={all.length === 0 ? tl('quizzes.none') : tl('quizzes.noMatch')}
-          text={
-            all.length === 0
-              ? tl('quizzes.noneText')
-              : tl('quizzes.noMatchText')
-          }
+          title={search ? tl('quizzes.noMatch') : tl('quizzes.none')}
+          text={search ? tl('quizzes.noMatchText') : tl('quizzes.noneText')}
         />
       ) : (
-        <div style={grid}>
-          {shown.map((quiz) => (
-            <PublicQuizCard key={quiz.id} quiz={quiz} />
-          ))}
-        </div>
+        <>
+          {search && (
+            <p className="sm muted" aria-live="polite">
+              {tl('quizzes.found', { total })}
+            </p>
+          )}
+          <div style={grid}>
+            {shown.map((quiz) => (
+              <PublicQuizCard key={quiz.id} quiz={quiz} />
+            ))}
+          </div>
+          {shown.length < total && (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              {moreFailed && (
+                <p className="sm" role="alert">
+                  {tl('quizzes.loadMoreFailed')}
+                </p>
+              )}
+              <Button
+                variant="secondary"
+                onClick={loadMore}
+                disabled={loadingMore}
+                aria-busy={loadingMore}
+              >
+                {loadingMore
+                  ? tl('quizzes.loadingMore')
+                  : tl('quizzes.loadMore', {
+                      shown: shown.length,
+                      total,
+                    })}
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </PublicShell>
   );

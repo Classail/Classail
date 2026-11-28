@@ -41,7 +41,7 @@ export class PublicQuizzesController {
   @Get()
   @ApiOperation({
     summary:
-      'Danh sách quiz công khai, mặc định nhiều lượt chơi trước (C-01, P-01, BR-GST-06)',
+      'Danh sách quiz công khai; q tìm trong tên, mô tả, tác giả, không phân biệt dấu; mặc định nhiều lượt chơi trước (C-01, P-01, BR-GST-06)',
   })
   list(
     @Query() query: PublicQuizQueryDto,

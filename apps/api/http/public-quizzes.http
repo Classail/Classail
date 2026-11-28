@@ -3,8 +3,14 @@
 # Quiz mẫu công khai: Toán rời rạc (Lương Hải Yến)
 @quizId = 0c000000-0000-4000-8000-000000000006
 
-### Danh sách quiz công khai: q tìm theo tên quiz hoặc tác giả; sort (plays, updatedAt, title), mặc định -plays
+### Danh sách quiz công khai: sort (plays, updatedAt, title), mặc định -plays
 GET {{baseUrl}}/public-quizzes?sort=-plays&page=1&pageSize=12
+
+### Tìm quiz công khai: q khớp tên quiz, mô tả, tên tác giả; không phân biệt hoa thường và dấu
+GET {{baseUrl}}/public-quizzes?q=cay avl va cay do&page=1&pageSize=12
+
+### Trang tiếp của kết quả tìm (Tải thêm trên trang Khám phá)
+GET {{baseUrl}}/public-quizzes?q=csc&page=2&pageSize=1
 
 ### Chi tiết để tự chơi
 GET {{baseUrl}}/public-quizzes/{{quizId}}
