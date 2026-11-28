@@ -1,0 +1,158 @@
+# Môi trường production
+
+Production là nơi giảng viên và sinh viên HCMUS dùng thật (pilot, bản phát hành v1.0 ngày 25/12/2026). Chạy **cùng code** với staging nhưng hạ tầng, database và khoá tách riêng, và chỉ nhận bản đã chạy ổn trên staging. Ba database và quy tắc của từng database: [backend/databases.md](backend/databases.md).
+
+| Phần                     | Chạy ở                                                                   | Deploy                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| API (NestJS + Socket.IO) | Render, Web Service riêng từ image Docker, vùng Singapore, gói không ngủ | Workflow `deploy-production` khi gắn tag `v*.*.*` hoặc bấm tay, có bước duyệt           |
+| Redis                    | Render Key Value riêng, cùng vùng                                        | Không cần deploy                                                                        |
+| Web (Next.js)            | Vercel, project riêng `aquora-web-prod`, thư mục gốc `apps/web`          | Vercel build nhánh `release`; nhánh này chỉ workflow ghi, luôn là commit đang chạy      |
+| Database và Auth         | Dự án Supabase riêng `aquora-prod`, vùng ap-southeast-1, gói Pro         | Migration do workflow chạy sau khi được duyệt (`prisma migrate deploy`); **không seed** |
+| Image API                | Dùng lại image của staging, `ghcr.io/namdin05/aquora-api:<commit>`       | Không build lại: thứ người dùng nhận là đúng thứ đã thử trên staging                    |
+
+## Khác staging ở đâu
+
+|                         | Staging                                     | Production                                                            |
+| ----------------------- | ------------------------------------------- | --------------------------------------------------------------------- |
+| Khi nào cập nhật        | Tự động sau mỗi lần merge vào `main`        | Khi chủ dự án gắn tag hoặc bấm Run workflow, rồi bấm Approve          |
+| Dữ liệu                 | Seed HCMUS và dữ liệu thử                   | Chỉ dữ liệu thật, không seed, không tạo dữ liệu giả                   |
+| Đăng nhập nhanh, bypass | Có thể bật `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` | Không bao giờ đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`, `AUTH_DEV_BYPASS` |
+| Gói dịch vụ             | Free được (Render ngủ sau 15 phút)          | Không ngủ; Supabase Pro có sao lưu hằng ngày                          |
+| Thiếu cấu hình          | Workflow bỏ qua bước đó                     | Workflow đỏ                                                           |
+| Ai có khoá              | Nhóm dự án                                  | Chỉ người trực và người dự phòng (data-policy.md mục 5)               |
+
+## 1. Dựng lần đầu (chủ dự án, làm một lần)
+
+Làm sau khi staging đã chạy ([staging.md](staging.md) mục 1), vì production dùng lại image do `deploy-staging` build. Thứ tự giống staging: Supabase, Render, Vercel, GitHub. Không gửi khoá hay chuỗi kết nối qua chat; dán thẳng vào dashboard của từng dịch vụ.
+
+### 1.1 Supabase
+
+1. Gói free cho tối đa hai dự án đang chạy (dev và staging đã dùng hết). Nâng tổ chức Supabase lên **Pro**, hoặc tạo tổ chức riêng có gói Pro cho production. Gói Pro không tự tạm dừng dự án và có sao lưu hằng ngày (NFR-06).
+2. Tạo dự án `aquora-prod`, vùng **Southeast Asia (Singapore)**, mật khẩu database mạnh và chỉ người trực giữ.
+3. Cấu hình như dự án dev ở [backend/supabase.md](backend/supabase.md): tắt Data API cho schema `public`, lấy chuỗi kết nối, khoá, JWKS URL. **Không chạy seed**; migration do workflow chạy lần phát hành đầu (mục 1.6).
+
+   Chuỗi kết nối cho GitHub Actions và Render lấy ở **Connect → Session pooler** (cổng 5432, host `…pooler.supabase.com`, user `postgres.<ref>`) và **Transaction pooler** (cổng 6543), không dùng **Direct connection** (`db.<ref>.supabase.co`). Direct connection chỉ có địa chỉ IPv6, kể cả ở gói Pro khi chưa mua add-on IPv4; máy GitHub Actions và Render chỉ có IPv4 nên báo `P1001: Can't reach database server` (đã gặp khi dựng staging, [staging.md](staging.md) mục 1.1).
+
+4. **Authentication → URL Configuration** (sau khi có địa chỉ web ở 1.4): Site URL là địa chỉ web production, thêm `https://<địa chỉ web production>/**` vào Redirect URLs. Không thêm địa chỉ của staging hay localhost.
+5. **Authentication → Emails → SMTP Settings**: bắt buộc dùng SMTP riêng (gói mặc định chỉ gửi vài email mỗi giờ), mẫu email tiếng Việt theo [operations/email.md](operations/email.md).
+6. **Authentication → Attack Protection**: bật CAPTCHA Turnstile theo [runbook mục 8.2](operations/runbook.md), dùng widget riêng có hostname của production.
+7. **Database → Backups**: xem bản sao lưu hằng ngày đã chạy; thử khôi phục một lần theo SCRUM-217 trước khi có dữ liệu thật.
+
+### 1.2 Render: API
+
+1. Dùng lại Registry Credential đọc GHCR đã tạo cho staging.
+2. **New → Web Service → Existing Image**: `ghcr.io/namdin05/aquora-api:<commit đang chạy ổn trên staging>`, tên `aquora-api-prod`.
+3. Vùng **Singapore**; gói trả phí thấp nhất không ngủ. **Health Check Path:** `/api/v1/health`. **Auto-Deploy:** tắt (workflow gọi Deploy Hook).
+4. **Environment:**
+
+   | Biến                                                    | Giá trị                                                                                          |
+   | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+   | `NODE_ENV`                                              | `production`                                                                                     |
+   | `WEB_ORIGIN`                                            | địa chỉ web production (thêm tên miền riêng nếu có, cách nhau bằng dấu phẩy)                     |
+   | `DATABASE_URL`                                          | Transaction pooler (cổng 6543) của `aquora-prod`                                                 |
+   | `SUPABASE_URL`                                          | `https://<ref>.supabase.co` của `aquora-prod`                                                    |
+   | `SUPABASE_SECRET_KEY`                                   | khoá `sb_secret_…` của `aquora-prod`                                                             |
+   | `SUPABASE_JWKS_URL`                                     | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`                                        |
+   | `REDIS_URL`                                             | Internal URL của Key Value production (mục 1.3)                                                  |
+   | `TRUST_PROXY`                                           | `1`                                                                                              |
+   | `SENTRY_DSN`                                            | DSN dự án `aquora-api` (cùng dự án Sentry với staging, khác environment)                         |
+   | `SENTRY_ENVIRONMENT`                                    | `production`                                                                                     |
+   | `GEMINI_API_KEY`                                        | chỉ đặt khi dự án Google Cloud đã bật Cloud Billing (ADR-0007, SCRUM-212); chưa bật thì để trống |
+   | `ESSAY_AI_BUDGET_EXAM_USD`, `ESSAY_AI_BUDGET_MONTH_USD` | hạn mức chi cho chấm tự luận bằng AI, xem `apps/api/.env.example`                                |
+
+   Không đặt `AUTH_DEV_BYPASS` (API từ chối khởi động nếu bật ở production). `PORT` do Render tự đặt. Thiếu biến bắt buộc thì API không khởi động và ghi rõ biến nào trong log.
+
+5. Chép **Deploy Hook** ở **Settings → Deploy Hook**.
+
+### 1.3 Render: Key Value (Redis, ADR-0008)
+
+**New → Key Value**: tên `aquora-redis-prod`, vùng **Singapore**, gói trả phí thấp nhất, **Maxmemory policy** `allkeys-lru`. Chép **Internal Key Value URL** vào `REDIS_URL` của `aquora-api-prod`. Kiểm tra như staging ([staging.md](staging.md) mục 1.3b).
+
+### 1.4 Vercel: web
+
+Production dùng **project Vercel thứ hai**, không dùng chung project với staging, để biến môi trường của production không bao giờ lọt vào bản xem trước của PR.
+
+1. **Add New → Project**, import lại repo `namdin05/Aquora`, tên `aquora-web-prod`.
+2. **Root Directory:** `apps/web`; Framework: Next.js; Node 24.
+3. **Settings → Git → Production Branch:** `release`.
+4. **Settings → Git → Ignored Build Step**, chọn **Custom**, lệnh dưới để project này chỉ build nhánh `release` (PR và `main` đã có project staging lo):
+
+   ```bash
+   if [ "$VERCEL_GIT_COMMIT_REF" = "release" ]; then exit 1; else exit 0; fi
+   ```
+
+5. **Environment Variables** (chỉ môi trường Production):
+
+   | Biến                                   | Giá trị                                       |
+   | -------------------------------------- | --------------------------------------------- |
+   | `NEXT_PUBLIC_API_URL`                  | địa chỉ API production, thêm `/api/v1`        |
+   | `NEXT_PUBLIC_SUPABASE_URL`             | `https://<ref>.supabase.co` của `aquora-prod` |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | khoá `sb_publishable_…` của `aquora-prod`     |
+   | `NEXT_PUBLIC_AUTH_DEV_BYPASS`          | `false`                                       |
+   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`       | Site Key của widget Turnstile production      |
+   | `NEXT_PUBLIC_SENTRY_DSN`               | DSN dự án `aquora-web`                        |
+   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`       | `production`                                  |
+
+   Không đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`: khung đăng nhập nhanh tự ẩn.
+
+6. Tên miền riêng (nếu có): **Settings → Domains**. Có tên miền thì cập nhật `WEB_ORIGIN` trên Render, Redirect URLs trên Supabase và hostname của widget Turnstile.
+7. Gói Hobby của Vercel chỉ dành cho mục đích phi thương mại; đồ án dùng được, đem đi kinh doanh thì nâng gói.
+
+### 1.5 GitHub
+
+1. **Settings → Environments → New environment `production`:**
+   - **Required reviewers:** `namdin05` (người trực dự phòng thêm vào nếu cần). Đây là bước duyệt trước khi động tới database production.
+   - **Deployment branches and tags:** chọn **Selected branches and tags**, thêm nhánh `main` và tag `v*.*.*`.
+   - Secret `PRODUCTION_DIRECT_URL`: Session pooler (cổng 5432) của `aquora-prod`.
+   - Secret `RENDER_PRODUCTION_DEPLOY_HOOK_URL`: Deploy Hook ở 1.2.
+   - Variable `PRODUCTION_API_URL`: địa chỉ API production, không có `/` ở cuối. Phải tạo ở mục **Variables**, không phải Secrets: workflow đọc `vars.PRODUCTION_API_URL`, đặt nhầm thành Secret thì job `deploy` dừng ngay vì báo thiếu `PRODUCTION_API_URL`.
+   - Variable `PRODUCTION_WEB_URL`: địa chỉ web production (không bắt buộc, hiện trong tóm tắt và trang Environments).
+2. Nhánh `release`: không ai push tay, không mở PR vào. Ruleset `main-owner-merge` và `main-quality` chỉ áp cho `main` nên workflow ghi được; không thêm ruleset chặn nhánh này.
+3. **Settings → Secrets and variables → Actions → Variables:** thêm địa chỉ API production vào `HEALTH_CHECK_URLS` (cách địa chỉ staging bằng dấu cách) để `health-check` theo dõi cả hai ([runbook mục 8.4](operations/runbook.md)).
+
+### 1.6 Lần phát hành đầu
+
+Làm như mục 2. Lần đầu workflow áp toàn bộ migration lên database trống, deploy API, rồi tạo nhánh `release` để Vercel build web lần đầu. Sau đó cập nhật `WEB_ORIGIN`, Redirect URLs nếu địa chỉ web khác dự kiến, và đánh dấu xong các mục ở [runbook mục 6](operations/runbook.md).
+
+## 2. Phát hành một bản
+
+1. **Chọn commit:** một commit trên `main` đã chạy trên staging và qua kiểm tra nhanh ([runbook mục 3](operations/runbook.md)). Workflow từ chối commit chưa deploy staging thành công.
+2. **Gắn tag** (chủ dự án, theo [SemVer](https://semver.org/lang/vi/): `v1.0.0`, sửa lỗi nhỏ `v1.0.1`):
+
+   ```bash
+   git fetch origin
+   ```
+
+   ```bash
+   git tag -a v1.0.0 <mã commit> -m "Aquora v1.0.0"
+   ```
+
+   ```bash
+   git push origin v1.0.0
+   ```
+
+   Hoặc **Actions → deploy-production → Run workflow**, nhập mã commit hay tag.
+
+3. **Đọc tóm tắt của job `check`** trên trang lần chạy: commit, image, migration mới so với bản phát hành trước. Có migration mới thì mở Supabase → **Database → Backups** xem bản sao lưu gần nhất còn trong ngày.
+4. **Approve:** trang lần chạy hiện **Review deployments**, chọn `production`, **Approve and deploy**. Workflow migrate, deploy API, chờ `/api/v1/health` báo `"database":"up"`, rồi đẩy nhánh `release` để Vercel build web.
+5. **Kiểm tra sau khi phát hành** (khoảng 5 phút sau khi workflow xanh): web mở được và đăng nhập được bằng tài khoản người trực, mở một phiên live thử với hai thiết bị, Sentry không có issue mới.
+6. Không phát hành trong giờ học đang có phiên live: deploy lại API làm rớt kết nối Socket.IO đang mở (thiết bị tự nối lại, nhưng mất vài giây).
+
+Workflow chỉ dừng chờ duyệt ở job `deploy`; từ chối (**Reject**) thì không có gì thay đổi.
+
+## 3. Quay lại bản ổn định
+
+| Phần     | Cách làm                                                                                                                                                                                                        |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cả hai   | **Actions → deploy-production → Run workflow**, nhập tag hoặc commit ổn định trước đó, Approve. Workflow deploy lại image cũ và đưa nhánh `release` lùi về commit đó (web build lại).                           |
+| API gấp  | Render → `aquora-api-prod` → **Events** → deploy trước → **Rollback** (vài chục giây, không chờ duyệt). Sau đó chạy workflow như dòng trên để web và nhánh `release` khớp lại.                                  |
+| Web gấp  | Vercel → `aquora-web-prod` → **Deployments** → bản ổn định → **Instant Rollback**.                                                                                                                              |
+| Database | Migration chỉ đi tiến: hoàn tác bằng một migration mới, đi qua staging rồi phát hành như thường. Mất hay hỏng dữ liệu thì khôi phục bản sao lưu (SCRUM-217), báo theo [runbook mục 5.1](operations/runbook.md). |
+
+Quay API về bản cũ không đụng database. Bản cũ cần schema cũ thì phải viết migration hoàn tác trước, vì bản mới có thể đã ghi dữ liệu theo schema mới.
+
+## 4. Giới hạn hiện tại
+
+- `/api/v1/health` không trả mã commit, nên workflow chỉ biết API "sống", không biết đúng bản; xem bản đang chạy ở trang dịch vụ trên Render (tên image).
+- Workflow chưa đợi Vercel build xong; xem trạng thái ở trang Deployments của `aquora-web-prod`.
+- App giảng viên (Expo) thuộc v1.1, chưa có cấu hình production; bật CAPTCHA trên `aquora-prod` thì app chưa đăng nhập được ([runbook mục 8.2](operations/runbook.md)).

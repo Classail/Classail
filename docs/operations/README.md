@@ -12,7 +12,7 @@ Tài liệu dựng, triển khai và vận hành Aquora cho staging và pilot (S
 Tài liệu liên quan:
 
 - Dựng môi trường phát triển: [docs/onboarding.md](../onboarding.md) mục 3, [docs/docker.md](../docker.md), [docs/backend/supabase.md](../backend/supabase.md).
-- Staging và deploy tự động: `docs/staging.md`, viết cùng lúc dựng staging (SCRUM-17, Sprint 1); tới lúc đó tệp này chưa có trên `main`.
+- Staging và deploy tự động: [docs/staging.md](../staging.md). Production và phát hành: [docs/production.md](../production.md).
 - Kiểm thử e2e và biên bản thủ công: [docs/testing/e2e.md](../testing/e2e.md), [docs/testing/network-and-clock.md](../testing/network-and-clock.md).
 - Ghi và sửa lỗi: [docs/bug-workflow.md](../bug-workflow.md).
 - Build, phát hành thử, cập nhật OTA và theo dõi crash của app giảng viên: [docs/mobile.md](../mobile.md) mục 3.

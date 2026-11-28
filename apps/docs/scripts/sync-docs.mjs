@@ -79,6 +79,12 @@ const ROUTES = [
     title: 'Môi trường staging',
     order: 6,
   },
+  {
+    src: 'docs/production.md',
+    dest: 'process/production.md',
+    title: 'Môi trường production',
+    order: 7,
+  },
 ];
 
 // Thư mục con của docs/ được chép nguyên cấu trúc. README.md → trang index của mục.

@@ -1,6 +1,6 @@
 # Môi trường staging
 
-Staging chạy bản mới nhất của `main` trên hạ tầng thật để kiểm thử e2e, đo tải, thử mất mạng và cho buổi thử với người dùng (BRD: ASM-05, RISK-07, NFR-08). Không dùng database dev dùng chung và không chứa dữ liệu thật.
+Staging chạy bản mới nhất của `main` trên hạ tầng thật để kiểm thử e2e, đo tải, thử mất mạng và cho buổi thử với người dùng (BRD: ASM-05, RISK-07, NFR-08). Không dùng database dev dùng chung và không chứa dữ liệu thật. Bản đã chạy ổn ở đây mới được phát hành lên production ([production.md](production.md)).
 
 | Phần                     | Chạy ở                                                            | Deploy                                                                                      |
 | ------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
