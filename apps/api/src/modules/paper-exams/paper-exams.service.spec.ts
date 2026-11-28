@@ -1,3 +1,4 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import * as ExcelJS from 'exceljs';
 import { paperSheetQrPayload, type PaperRecognition } from '@aquora/contracts';
@@ -200,8 +201,10 @@ async function setup() {
     renderExam: jest.fn().mockResolvedValue(Buffer.from('%PDF-exam')),
     renderSheets: jest.fn().mockResolvedValue(Buffer.from('%PDF-sheet')),
   };
+  const events = { emit: jest.fn() };
   const moduleRef = await Test.createTestingModule({
     providers: [
+      { provide: EventEmitter2, useValue: events },
       PaperExamsService,
       PaperSheetsService,
       PaperExamsPolicy,
@@ -219,6 +222,7 @@ async function setup() {
     recognizer,
     images,
     pdf,
+    events,
   };
 }
 
@@ -1029,7 +1033,7 @@ describe('PaperExamsService', () => {
     });
 
     it('công bố chuyển sang PUBLISHED, gọi lặp cùng kết quả', async () => {
-      const { exams, repo } = await scanning();
+      const { exams, repo, events } = await scanning();
       const s1 = sheetRow({
         id: 's1',
         status: 'CONFIRMED',
@@ -1057,6 +1061,15 @@ describe('PaperExamsService', () => {
         publishedAt: NOW.toISOString(),
         gradedCount: 1,
       });
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'paper_exam.publish',
+        targetId: exam().id,
+        orgId: ORG_ID,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
   });
 });

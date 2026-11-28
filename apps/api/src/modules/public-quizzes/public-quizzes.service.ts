@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
   Paginated,
@@ -142,9 +142,22 @@ export class PublicQuizzesService {
     quizId: string,
     dto: ReportQuizDto,
   ): Promise<QuizReportReceipt> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-176): ${user.id} báo cáo quiz ${quizId} lý do ${dto.reason}`,
-    );
+    const quiz = await this.findPlayable(quizId);
+    if (quiz.ownerId === user.id)
+      throw new AppError(
+        'QUIZ_REPORT_OWN',
+        'Không thể báo cáo quiz của chính bạn.',
+      );
+    const report = await this.repo.createReport({
+      quizId,
+      reporterId: user.id,
+      reason: dto.reason,
+      note: dto.note?.trim() ?? '',
+      createdAt: this.clock.now(),
+    });
+    if (!report)
+      throw new AppError('QUIZ_ALREADY_REPORTED', 'Bạn đã báo cáo quiz này.');
+    return { reportedAt: report.createdAt.toISOString() };
   }
 
   /** Khung dựng sẵn: tìm quiz, không có thì QUIZ_NOT_PUBLIC, không công khai thì policy ném QUIZ_NOT_PUBLIC. */

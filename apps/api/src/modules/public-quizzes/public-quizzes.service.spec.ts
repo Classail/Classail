@@ -2,7 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
-import type { Question } from '../../generated/prisma/client';
+import { Prisma, type Question } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { PublicQuizzesPolicy } from './public-quizzes.policy';
@@ -16,7 +16,7 @@ import {
 import { PublicQuizzesService } from './public-quizzes.service';
 
 // Mẫu unit test cho service: repository là đối tượng giả (jest.fn), không cần database.
-// Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong.
+// Kiểm tra quyền, điều kiện quiz và dữ liệu truyền xuống repository.
 
 const QUAN_TRI: AuthUser = {
   id: '44444444-4444-4444-8444-444444444444',
@@ -116,14 +116,16 @@ function setupRepo() {
   const count = jest.fn();
   const findUnique = jest.fn();
   const executeRaw = jest.fn();
+  const createReport = jest.fn();
   const db = {
     quiz: { findMany, count, findUnique },
     $executeRaw: executeRaw,
+    quizReport: { create: createReport },
   };
   const repo = new PublicQuizzesPrismaRepository({
     db,
   } as unknown as PrismaService);
-  return { repo, findMany, count, findUnique, executeRaw };
+  return { repo, findMany, count, findUnique, executeRaw, createReport };
 }
 
 describe('PublicQuizzesService', () => {
@@ -451,6 +453,7 @@ describe('PublicQuizzesService', () => {
       const where = {
         status: 'PUBLISHED',
         visibility: 'PUBLIC',
+        publicHiddenAt: null,
         OR: [
           { title: { contains: 'AVL', mode: 'insensitive' } },
           { owner: { name: { contains: 'AVL', mode: 'insensitive' } } },
@@ -478,7 +481,11 @@ describe('PublicQuizzesService', () => {
         take: 20,
         orderBy: { plays: 'desc' },
       });
-      const where = { status: 'PUBLISHED', visibility: 'PUBLIC' };
+      const where = {
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+        publicHiddenAt: null,
+      };
       expect(findMany.mock.calls[0][0].where).toEqual(where);
       expect(count).toHaveBeenCalledWith({ where });
     });
@@ -511,6 +518,7 @@ describe('PublicQuizzesService', () => {
       expect(sql).toContain('WHERE id = ?::uuid');
       expect(sql).toContain("status = 'PUBLISHED'");
       expect(sql).toContain("visibility = 'PUBLIC'");
+      expect(sql).toContain('public_hidden_at IS NULL');
       expect(sql).not.toContain(QUIZ_ID);
       expect(sql.toLowerCase()).not.toContain('updated_at');
       expect(values).toEqual([QUIZ_ID]);
@@ -527,9 +535,95 @@ describe('PublicQuizzesService', () => {
   });
 });
 
-describe('PublicQuizzesService.report (F38, SCRUM-176)', () => {
-  it.todo('quiz không còn công khai hoặc đã bị ẩn trả QUIZ_NOT_PUBLIC (RB-68)');
-  it.todo('chủ quiz tự báo cáo trả QUIZ_REPORT_OWN (RB-67)');
-  it.todo('báo cáo lặp trả QUIZ_ALREADY_REPORTED');
-  it.todo('lưu lý do, ghi chú đã trim, thời điểm theo clock.now()');
+describe('PublicQuizzesService.report', () => {
+  it.each([
+    null,
+    publicQuiz({ status: 'DRAFT' }),
+    publicQuiz({ visibility: 'PRIVATE' }),
+    publicQuiz({ visibility: 'PENDING_REVIEW' }),
+    publicQuiz({ publicHiddenAt: NOW }),
+  ])('quiz không công khai hoặc bị ẩn trả QUIZ_NOT_PUBLIC', async (quiz) => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(quiz);
+    await expect(
+      service.report(QUAN_TRI, QUIZ_ID, { reason: 'SPAM' }),
+    ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLIC' });
+    expect(repo.createReport).not.toHaveBeenCalled();
+  });
+
+  it('chủ quiz tự báo cáo bị chặn trước khi ghi', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(publicQuiz());
+    await expect(
+      service.report(REGULAR_USER, QUIZ_ID, { reason: 'SPAM' }),
+    ).rejects.toMatchObject({ code: 'QUIZ_REPORT_OWN' });
+    expect(repo.createReport).not.toHaveBeenCalled();
+  });
+
+  it('báo cáo lặp trả QUIZ_ALREADY_REPORTED', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(publicQuiz());
+    repo.createReport.mockResolvedValue(null);
+    await expect(
+      service.report(QUAN_TRI, QUIZ_ID, { reason: 'SPAM' }),
+    ).rejects.toMatchObject({ code: 'QUIZ_ALREADY_REPORTED' });
+  });
+
+  it.each([undefined, '  Nội dung sai  '])(
+    'ADMIN tổ chức báo cáo được, chuẩn hoá note và dùng clock',
+    async (note) => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(publicQuiz());
+      repo.createReport.mockResolvedValue({
+        id: 'report',
+        quizId: QUIZ_ID,
+        reporterId: QUAN_TRI.id,
+        reason: 'INCORRECT',
+        note: note?.trim() ?? '',
+        createdAt: NOW,
+        resolvedAt: null,
+      });
+      await expect(
+        service.report(QUAN_TRI, QUIZ_ID, { reason: 'INCORRECT', note }),
+      ).resolves.toEqual({ reportedAt: NOW.toISOString() });
+      expect(repo.createReport).toHaveBeenCalledWith({
+        quizId: QUIZ_ID,
+        reporterId: QUAN_TRI.id,
+        reason: 'INCORRECT',
+        note: note?.trim() ?? '',
+        createdAt: NOW,
+      });
+    },
+  );
+});
+
+describe('PublicQuizzesPrismaRepository.createReport', () => {
+  const data = {
+    quizId: QUIZ_ID,
+    reporterId: QUAN_TRI.id,
+    reason: 'SPAM' as const,
+    note: '',
+    createdAt: NOW,
+  };
+  it('lưu trực tiếp, để unique constraint xử lý cạnh tranh', async () => {
+    const { repo, createReport, findUnique } = setupRepo();
+    const saved = { ...data, id: 'report', resolvedAt: null };
+    createReport.mockResolvedValue(saved);
+    await expect(repo.createReport(data)).resolves.toEqual(saved);
+    expect(createReport).toHaveBeenCalledWith({ data });
+    expect(findUnique).not.toHaveBeenCalled();
+  });
+  it('chỉ P2002 trở thành null', async () => {
+    const { repo, createReport } = setupRepo();
+    createReport.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('duplicate', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    await expect(repo.createReport(data)).resolves.toBeNull();
+    const failure = new Error('DB unavailable');
+    createReport.mockRejectedValue(failure);
+    await expect(repo.createReport(data)).rejects.toBe(failure);
+  });
 });

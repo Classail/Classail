@@ -39,6 +39,7 @@ export const AUDIT_ACTIONS = [
   'live.create',
   'live.start',
   'live.end',
+  'live.next_question',
   'live.participant_kick',
   // Tài khoản
   'account.delete',

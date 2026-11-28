@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type {
+  AuditAction,
   AssignmentDetail,
   AssignmentStatus,
   AssignmentSummary,
@@ -13,7 +14,7 @@ import type {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
-import { EVENTS } from '../../common/events';
+import { EVENTS, type AuditActionEvent } from '../../common/events';
 import { assertTransition, type Transitions } from '../../common/state-machine';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
@@ -127,6 +128,12 @@ export class AssignmentsService {
       recipients,
       openedAt: this.clock.now(),
     });
+    this.audit(
+      user.id,
+      'assignment.create',
+      assignment.id,
+      classroom?.orgId ?? null,
+    );
     return toAssignmentDetail(assignment);
   }
 
@@ -204,6 +211,12 @@ export class AssignmentsService {
         'ASSIGNMENT_CLOSED',
         'Bài giao đã được đóng bởi yêu cầu khác.',
       );
+    this.audit(
+      user.id,
+      'assignment.close',
+      closed.id,
+      assignment.classroom?.orgId ?? null,
+    );
     this.events.emit(EVENTS.assignmentClosed, {
       assignmentId: closed.id,
       title: closed.title,
@@ -481,5 +494,16 @@ export class AssignmentsService {
       throw new AppError('ASSIGNMENT_CLOSED', 'Bài giao đã đóng.');
     if (attempt.status === 'SUBMITTED')
       throw new AppError('ATTEMPT_SUBMITTED', 'Lượt làm bài đã được nộp.');
+  }
+
+  /** Phát sau khi ghi thành công; không đưa thông tin cá nhân hoặc nội dung bài vào audit. */
+  private audit(
+    actorId: string | null,
+    action: AuditAction,
+    targetId: string,
+    orgId: string | null,
+  ): void {
+    const event: AuditActionEvent = { actorId, action, targetId, orgId };
+    this.events.emit(EVENTS.auditAction, event);
   }
 }

@@ -415,7 +415,7 @@ describe('OrganizationsService', () => {
     });
 
     it('đổi giữa Giảng viên và Người học, kể cả lời mời chưa trả lời (RB-44)', async () => {
-      const { service, repo } = await setup();
+      const { service, repo, events } = await setup();
       repo.findMember.mockResolvedValue(
         mockMember({ role: 'TEACHER', status: 'PENDING' }),
       );
@@ -427,6 +427,15 @@ describe('OrganizationsService', () => {
       });
       expect(repo.updateRole).toHaveBeenCalledWith('m1', 'LEARNER');
       expect(res.role).toBe('LEARNER');
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: YEN.id,
+        action: 'org.member_role_change',
+        targetId: 'm1',
+        orgId: ORG_ID,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
 
     it('không đổi vai trò của dòng ADMIN (ROLE_CHANGE_NOT_ALLOWED)', async () => {
@@ -490,13 +499,22 @@ describe('OrganizationsService', () => {
     });
 
     it('xoá dòng, bỏ activeOrgId, giữ quiz, lớp, kết quả (RB-34)', async () => {
-      const { service, repo } = await setup();
+      const { service, repo, events } = await setup();
       repo.findMember.mockResolvedValue(mockMember());
       repo.countJoinedAdmins.mockResolvedValue(1);
       await service.removeMember(YEN, ORG_ID, 'm1');
       expect(repo.removeMember).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'm1' }),
       );
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: YEN.id,
+        action: 'org.member_remove',
+        targetId: 'm1',
+        orgId: ORG_ID,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
 
     it('trả MEMBER_NOT_FOUND khi dòng thuộc tổ chức khác', async () => {
@@ -734,6 +752,15 @@ describe('OrganizationsService', () => {
           activationToken: null,
         }),
       );
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: YEN.id,
+        action: 'org.invite',
+        targetId: 'm1',
+        orgId: ORG_ID,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
 
     it('TH2: tạo người dùng Auth không mật khẩu, dòng INACTIVE, chỉ lưu hashToken, sự kiện có token gốc', async () => {
@@ -774,6 +801,15 @@ describe('OrganizationsService', () => {
           activationToken: expect.any(String),
         }),
       );
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: YEN.id,
+        action: 'org.invite',
+        targetId: 'm1',
+        orgId: ORG_ID,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
 
     it('TH2: dùng lại tài khoản chưa kích hoạt, không gọi createUser lần nữa', async () => {
@@ -915,6 +951,15 @@ describe('OrganizationsService', () => {
         'invitation.created',
         expect.any(Object),
       );
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: YEN.id,
+        action: 'org.invite_resend',
+        targetId: 'm1',
+        orgId: ORG_ID,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
   });
 
@@ -954,7 +999,7 @@ describe('OrganizationsService', () => {
     });
 
     it('chấp nhận: JOINED, respondedAt, đặt activeOrgId nếu còn trống', async () => {
-      const { service, repo } = await setup();
+      const { service, repo, events } = await setup();
       repo.findMember.mockResolvedValue(mockMember({ status: 'PENDING' }));
       repo.findAccountWithUsage.mockResolvedValue(mockAccountUsage());
       repo.accept.mockResolvedValue(mockMember({ status: 'JOINED' }));
@@ -966,6 +1011,15 @@ describe('OrganizationsService', () => {
         expect.any(Date),
       );
       expect(res.status).toBe('JOINED');
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: MINH.id,
+        action: 'org.invite_accept',
+        targetId: 'm1',
+        orgId: ORG_ID,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
 
     it('chấp nhận lặp khi đã JOINED trả lại lời mời, không lỗi', async () => {
@@ -1011,13 +1065,22 @@ describe('OrganizationsService', () => {
     });
 
     it('từ chối: DECLINED, không đổi gì ở tài khoản (RB-33)', async () => {
-      const { service, repo } = await setup();
+      const { service, repo, events } = await setup();
       repo.findMember.mockResolvedValue(mockMember({ status: 'PENDING' }));
       repo.decline.mockResolvedValue(mockMember({ status: 'DECLINED' }));
 
       const res = await service.declineInvitation(MINH, 'm1');
       expect(repo.decline).toHaveBeenCalledWith('m1', expect.any(Date));
       expect(res.status).toBe('DECLINED');
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: MINH.id,
+        action: 'org.invite_decline',
+        targetId: 'm1',
+        orgId: ORG_ID,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
 
     it('từ chối khi đã JOINED trả INVITATION_ALREADY_ANSWERED', async () => {
@@ -1105,7 +1168,7 @@ describe('OrganizationsService', () => {
     });
 
     it('POST đặt mật khẩu qua Supabase, đổi tên, INACTIVE → PENDING, xoá token (BR-ORG-04)', async () => {
-      const { service, repo, supabase } = await setup();
+      const { service, repo, supabase, events } = await setup();
       repo.findMemberByActivationTokenHash.mockResolvedValue(
         mockMember({ status: 'INACTIVE', accountId: 'act-acc-id' }),
       );
@@ -1129,6 +1192,15 @@ describe('OrganizationsService', () => {
         'PENDING',
       );
       expect(res.status).toBe('PENDING');
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: 'act-acc-id',
+        action: 'account.activate',
+        targetId: 'act-acc-id',
+        orgId: ORG_ID,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
 
     it('kích hoạt tài khoản sinh viên (LEARNER) chuyển thẳng thành JOINED (F12)', async () => {
@@ -1286,10 +1358,19 @@ describe('OrganizationsService', () => {
         EVENTS.invitationCreated,
         expect.objectContaining({ email: 'student@hcmus.edu.vn' }),
       );
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: null,
+        action: 'org.invite_resend',
+        targetId: 'm1',
+        orgId: ORG_ID,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
 
     it('gửi lại qua token đã hết hạn thành công (resendActivationByToken)', async () => {
-      const { service, repo } = await setup();
+      const { service, repo, events } = await setup();
       const member = mockMember({
         email: 'student@hcmus.edu.vn',
         status: 'INACTIVE',
@@ -1300,6 +1381,15 @@ describe('OrganizationsService', () => {
 
       const res = await service.resendActivationByToken('some-token');
       expect(res).toEqual({ resent: true });
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: null,
+        action: 'org.invite_resend',
+        targetId: 'm1',
+        orgId: ORG_ID,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
 
     it('token không tồn tại hoặc đã dùng khi gửi lại thì ném INVITATION_NOT_FOUND', async () => {

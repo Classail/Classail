@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type {
+  AuditAction,
   ClassCodeLookup,
   ClassDetail,
   ClassMemberView,
@@ -24,6 +25,7 @@ import {
 import { AppError } from '../../common/errors/app-error';
 import {
   EVENTS,
+  type AuditActionEvent,
   type ClassMemberAddedEvent,
   type InvitationCreatedEvent,
 } from '../../common/events';
@@ -148,6 +150,7 @@ export class ClassesService {
         code,
       }),
     );
+    this.audit(user.id, 'class.create', result.id, orgId);
     return toClassDetail(result);
   }
 
@@ -198,7 +201,9 @@ export class ClassesService {
   async archive(user: AuthUser, classId: string): Promise<ClassDetail> {
     const classroom = await this.findOwned(user, classId);
     this.assertNotArchived(classroom.archivedAt !== null);
-    return toClassDetail(await this.repo.archive(classId, this.clock.now()));
+    const archived = await this.repo.archive(classId, this.clock.now());
+    this.audit(user.id, 'class.archive', classId, classroom.orgId);
+    return toClassDetail(archived);
   }
 
   /**
@@ -217,6 +222,7 @@ export class ClassesService {
     const { code } = await this.withAvailableCode(async (candidate) => {
       await this.repo.setCode(classroom.id, candidate);
     });
+    this.audit(user.id, 'class.code_reset', classId, classroom.orgId);
     return { code };
   }
 
@@ -256,6 +262,7 @@ export class ClassesService {
       );
     if (member.removedAt !== null) return;
     await this.repo.markMemberRemoved(classId, accountId, this.clock.now());
+    this.audit(user.id, 'class.learner_remove', classId, classroom.orgId);
   }
 
   /**
@@ -643,6 +650,8 @@ export class ClassesService {
         : [];
 
     totalAdded = results.length;
+    if (results.length > 0)
+      this.audit(user.id, 'class.roster_import', classId, orgId);
 
     // Phase 3: phát event SAU KHI transaction thành công. Tài khoản mới: email kích hoạt qua Supabase
     // (organizations nghe invitationCreated); tài khoản đã có: chỉ thông báo trong ứng dụng (RB-95).
@@ -652,6 +661,7 @@ export class ClassesService {
       const { item, accountId, token } = actions[i];
       const { orgMemberId } = results[i];
 
+      if (token) this.audit(user.id, 'org.invite', orgMemberId, orgId);
       if (token && this.events) {
         const event: InvitationCreatedEvent = {
           memberId: orgMemberId,
@@ -722,6 +732,7 @@ export class ClassesService {
       expiresAt,
     );
 
+    this.audit(user.id, 'org.invite_resend', target.orgMemberId, orgId);
     if (this.events) {
       const event: InvitationCreatedEvent = {
         memberId: target.orgMemberId,
@@ -761,6 +772,7 @@ export class ClassesService {
         expiresAt,
       );
 
+      this.audit(user.id, 'org.invite_resend', m.orgMemberId, orgId);
       if (this.events) {
         const event: InvitationCreatedEvent = {
           memberId: m.orgMemberId,
@@ -817,5 +829,16 @@ export class ClassesService {
       'code' in error &&
       error.code === 'P2002'
     );
+  }
+
+  /** Phát sau khi ghi thành công; không đưa thông tin cá nhân hoặc nội dung bài vào audit. */
+  private audit(
+    actorId: string | null,
+    action: AuditAction,
+    targetId: string,
+    orgId: string | null,
+  ): void {
+    const event: AuditActionEvent = { actorId, action, targetId, orgId };
+    this.events?.emit(EVENTS.auditAction, event);
   }
 }

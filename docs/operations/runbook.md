@@ -91,11 +91,33 @@ Quy tắc (NFR-06, NFR-07):
 
 NFR-07 yêu cầu ghi được chủ thể, hoạt động và thời điểm của thao tác quan trọng để điều tra sai lệch, và giới hạn người xem log.
 
-**Hiện có:** database giữ dấu vết của phần lớn thao tác qua các cột thời gian và người thực hiện: `quizzes.published_at`, `assignments.opened_at`, `closed_at`, `attempts.submitted_at`, `closed_at`, `live_sessions.started_at`, `ended_at`, `live_answers.answered_at`, `org_members.invited_by_id`, `invited_at`, `responded_at`. Truy vấn các cột này đủ để trả lời "ai nộp lúc nào", "bài đóng lúc nào", "ai mời ai".
+Mỗi thao tác trong bảng dưới phát `EVENTS.auditAction` sau khi ghi thành công. `infrastructure/audit/audit.listener.ts` chạy bất đồng bộ và ghi một dòng `audit_logs` gồm `actor_id`, `action` (danh sách `AUDIT_ACTIONS` ở `@aquora/contracts`), `target_id`, `org_id`, `at` từ đồng hồ máy chủ. Không ghi email, tên, đáp án, ghi chú báo cáo hoặc token; lỗi ghi chỉ log action, không log payload hay lỗi Prisma thô. Chưa cấu hình database thì bỏ qua; lỗi audit không làm thất bại thao tác chính. Đây là ghi best effort: tiến trình dừng hoặc DB lỗi có thể mất sự kiện, không có cơ chế phát lại.
 
-**Còn thiếu:** không ghi được ai đổi vai trò hay loại thành viên, ai đổi mã lớp, ai loại người tham gia live, và lịch sử thay đổi (database chỉ giữ trạng thái cuối).
+`target_id` là tài nguyên bị thay đổi: thành viên tổ chức cho lời mời/đổi vai trò/loại thành viên, tài khoản cho kích hoạt/xoá tài khoản, lớp cho thao tác roster, participant cho loại người chơi; các thao tác còn lại dùng ID quiz/bài giao/bài giấy/buổi thi/phiên live. `org_id` lấy từ tài nguyên hoặc lớp liên quan; quiz cá nhân, live mở và bài giao link dùng null. Live tự kết thúc (hết giờ hoặc người cuối trả lời xong) và gửi lại kích hoạt qua route công khai dùng `actor_id = null`. Thao tác lặp không thay đổi trạng thái và cập nhật đồng thời không thắng không phát thêm sự kiện.
 
-**Đã chốt (BRD v0.8 RB-69, SCRUM-171):** mỗi thao tác trong bảng dưới phát `EVENTS.auditAction` (`apps/api/src/common/events.ts`) sau khi ghi thành công; `infrastructure/audit/audit.listener.ts` ghi một dòng vào bảng `audit_logs` gồm `actor_id`, `action` (danh sách `AUDIT_ACTIONS` ở `@aquora/contracts`), `target_id`, `org_id`, `at`. Không ghi email, tên, đáp án hay token. Bảng bật RLS, không có endpoint: chỉ người trực đọc trên Supabase (SQL Editor). Giữ 12 tháng ([Cần chốt]). Phần ghi do F38 (SCRUM-176) làm.
+Bảng bật RLS và không có endpoint đọc; người trực đọc trên Supabase SQL Editor bằng quyền vận hành. Ví dụ tra cứu có tham số tài nguyên và khoảng thời gian rõ ràng:
+
+```sql
+SELECT actor_id, action, target_id, org_id, at
+FROM audit_logs
+WHERE target_id = '00000000-0000-4000-8000-000000000001'::uuid
+  AND at >= now() - interval '7 days'
+ORDER BY at DESC;
+```
+
+Chính sách giữ 12 tháng và tác vụ xoá log định kỳ còn cần chốt. Các cột nghiệp vụ (`published_at`, `opened_at`, `closed_at`, `started_at`, `ended_at`, `responded_at`) vẫn là nguồn trạng thái hiện hành; số lượt bị chốt đọc từ bài giao/lượt làm, không ghi thêm vào payload audit.
+
+| Nhóm                | Action                                                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tổ chức / tài khoản | `org.invite`, `org.invite_resend`, `org.invite_accept`, `org.invite_decline`, `org.member_role_change`, `org.member_remove`, `account.activate`, `account.delete` |
+| Quiz                | `quiz.publish` (gồm bản sửa), `quiz.visibility_change`, `quiz.delete`                                                                                             |
+| Kiểm duyệt          | `quiz.public_hide`, `quiz.public_unhide`, `quiz.moderation_approve`, `quiz.moderation_reject`, `quiz.reports_dismiss`                                             |
+| Lớp                 | `class.create`, `class.code_reset`, `class.archive`, `class.learner_remove`, `class.roster_import`                                                                |
+| Bài giao / bài giấy | `assignment.create`, `assignment.close`, `paper_exam.publish`                                                                                                     |
+| Buổi thi            | `exam_seating.finish`, `exam_seating.reopen`                                                                                                                      |
+| Live                | `live.create`, `live.start`, `live.next_question`, `live.end`, `live.participant_kick`                                                                            |
+
+Nhập roster ghi một `class.roster_import` sau transaction và `org.invite` cho từng tài khoản mới chờ kích hoạt. Gửi lại kích hoạt từ lớp cũng ghi `org.invite_resend`. Chuyển khỏi câu cuối chỉ ghi `live.end`; tự chuyển câu theo từng người ở chế độ AUTO không ghi `live.next_question`.
 
 Ẩn quiz công khai vi phạm (RB-68): quản trị nền tảng làm ở mục Quản trị nền tảng trên web (F52), API ghi `quiz.public_hide` và `quiz.public_unhide`.
 
@@ -110,14 +132,6 @@ UPDATE accounts SET is_platform_admin = false WHERE email = 'ops@hcmus.edu.vn';
 ```
 
 Người đó đăng nhập lại (hoặc tải lại trang) để thấy mục Quản trị nền tảng ở thanh bên và menu tài khoản. Nên có ít nhất hai người để hàng chờ không bị dồn; quiz chờ duyệt lâu không tự công khai.
-
-| Nhóm     | Thao tác cần ghi                                                                            |
-| -------- | ------------------------------------------------------------------------------------------- |
-| Tổ chức  | Mời, gửi lại lời mời, chấp nhận, từ chối, đổi vai trò, loại thành viên, kích hoạt tài khoản |
-| Quiz     | Xuất bản, xuất bản bản sửa, bật hoặc tắt công khai, xoá                                     |
-| Lớp      | Tạo, đổi mã, lưu trữ, loại người học                                                        |
-| Bài giao | Giao bài, đóng bài (kèm số lượt bị chốt)                                                    |
-| Live     | Tạo phiên, bắt đầu, chuyển câu, kết thúc, loại người tham gia                               |
 
 ## 8. Bảo vệ và giám sát (F37, NFR-10, NFR-11, RB-70)
 

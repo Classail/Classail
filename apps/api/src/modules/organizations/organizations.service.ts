@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import type {
+  AuditAction,
   ActivationView,
   InvitationView,
   InviteOutcome,
@@ -20,7 +21,11 @@ import {
   newToken,
 } from '../../common/auth/participant-token.decorator';
 import { AppError } from '../../common/errors/app-error';
-import { EVENTS, type InvitationCreatedEvent } from '../../common/events';
+import {
+  EVENTS,
+  type AuditActionEvent,
+  type InvitationCreatedEvent,
+} from '../../common/events';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { assertTransition, type Transitions } from '../../common/state-machine';
 import type { Env } from '../../config/env.validation';
@@ -199,6 +204,7 @@ export class OrganizationsService {
       return toMemberView(member, this.clock.now());
     }
     const updated = await this.repo.updateRole(memberId, dto.role);
+    this.audit(user.id, 'org.member_role_change', memberId, orgId);
     return toMemberView(updated, this.clock.now());
   }
 
@@ -221,6 +227,7 @@ export class OrganizationsService {
     const adminCount = await this.repo.countJoinedAdmins(orgId);
     this.policy.assertCanRemove(member, adminCount);
     await this.repo.removeMember(member);
+    this.audit(user.id, 'org.member_remove', member.id, orgId);
   }
 
   /**
@@ -281,6 +288,7 @@ export class OrganizationsService {
           expiresAt,
           activationTokenHash: null,
         });
+        this.audit(user.id, 'org.invite', member.id, orgId);
         this.events.emit(
           EVENTS.invitationCreated,
           toInvitationCreatedEvent(member, user.name, null),
@@ -315,6 +323,7 @@ export class OrganizationsService {
           expiresAt,
           activationTokenHash: tokenHash,
         });
+        this.audit(user.id, 'org.invite', member.id, orgId);
         this.events.emit(
           EVENTS.invitationCreated,
           toInvitationCreatedEvent(member, user.name, token),
@@ -396,6 +405,7 @@ export class OrganizationsService {
       activationTokenHash,
     });
 
+    this.audit(user.id, 'org.invite_resend', memberId, orgId);
     this.events.emit(
       EVENTS.invitationCreated,
       toInvitationCreatedEvent(renewed, user.name, token),
@@ -456,6 +466,7 @@ export class OrganizationsService {
     }
 
     const accepted = await this.repo.accept(member, user.id, now);
+    this.audit(user.id, 'org.invite_accept', member.id, member.orgId);
     return toInvitationView(accepted, now);
   }
 
@@ -486,6 +497,7 @@ export class OrganizationsService {
     }
 
     const declined = await this.repo.decline(memberId, now);
+    this.audit(user.id, 'org.invite_decline', memberId, member.orgId);
     return toInvitationView(declined, now);
   }
 
@@ -539,6 +551,12 @@ export class OrganizationsService {
       member.accountId!,
       dto.name,
       targetStatus,
+    );
+    this.audit(
+      member.accountId!,
+      'account.activate',
+      member.accountId!,
+      member.orgId,
     );
     return toInvitationView(activated, now);
   }
@@ -608,6 +626,7 @@ export class OrganizationsService {
       expiresAt,
     );
 
+    this.audit(null, 'org.invite_resend', target.id, target.orgId);
     this.events.emit(
       EVENTS.invitationCreated,
       toInvitationCreatedEvent(
@@ -792,5 +811,16 @@ export class OrganizationsService {
   /** Gốc liên kết trong email: giá trị đầu của WEB_ORIGIN (nhiều giá trị cách nhau bằng dấu phẩy). */
   private webOrigin(): string {
     return this.config.get('WEB_ORIGIN', { infer: true }).split(',')[0].trim();
+  }
+
+  /** Phát sau khi ghi thành công; không đưa thông tin cá nhân hoặc nội dung bài vào audit. */
+  private audit(
+    actorId: string | null,
+    action: AuditAction,
+    targetId: string,
+    orgId: string | null,
+  ): void {
+    const event: AuditActionEvent = { actorId, action, targetId, orgId };
+    this.events.emit(EVENTS.auditAction, event);
   }
 }

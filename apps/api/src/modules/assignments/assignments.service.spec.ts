@@ -368,7 +368,7 @@ describe('AssignmentsService', () => {
   });
 
   it('create chụp quiz, roster và thời điểm theo clock', async () => {
-    const { service, repo } = await setup();
+    const { service, repo, events } = await setup();
     repo.findQuizForSnapshot.mockResolvedValue({
       id: 'quiz',
       ownerId: HA.id,
@@ -418,6 +418,15 @@ describe('AssignmentsService', () => {
         recipients: [{ accountId: MINH.id, name: MINH.name }],
       }),
     );
+    expect(events.emit).toHaveBeenCalledWith('audit.action', {
+      actorId: HA.id,
+      action: 'assignment.create',
+      targetId: 'assignment',
+      orgId: ORG,
+    });
+    expect(
+      events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+    ).toHaveLength(1);
   });
 
   it('create và get trả đúng lỗi tài nguyên, quyền và trạng thái', async () => {
@@ -541,6 +550,15 @@ describe('AssignmentsService', () => {
     await expect(service.close(HA, 'assignment')).rejects.toMatchObject({
       code: 'ASSIGNMENT_CLOSED',
     });
+    expect(events.emit).toHaveBeenCalledWith('audit.action', {
+      actorId: HA.id,
+      action: 'assignment.close',
+      targetId: 'assignment',
+      orgId: null,
+    });
+    expect(
+      events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+    ).toHaveLength(1);
   });
 
   it('listMine sắp lượt đang làm trước lượt chờ và bài đã đóng', async () => {

@@ -17,7 +17,10 @@ import type {
 } from '../../generated/prisma/client';
 
 /** Phiên live kèm tên quiz (LiveHostView.title, LiveRoomLookup.title). */
-export type LiveSessionWithQuiz = LiveSession & { quiz: Pick<Quiz, 'title'> };
+export type LiveSessionWithQuiz = LiveSession & {
+  quiz: Pick<Quiz, 'title'>;
+  classroom?: { orgId: string } | null;
+};
 
 /** Người tham gia kèm các đáp án đã ghi nhận (answeredCurrent, myChoice, kiểm tra gửi lặp). */
 export type ParticipantWithAnswers = LiveParticipant & {

@@ -8,6 +8,7 @@ import {
   toQuestionForPlayer as questionForPlayer,
 } from '../../common/questions';
 import type {
+  AuditAction,
   CreateLiveResponse,
   JoinLiveResponse,
   LiveAnswerResponse,
@@ -33,7 +34,11 @@ import {
   newToken,
 } from '../../common/auth/participant-token.decorator';
 import { AppError } from '../../common/errors/app-error';
-import { EVENTS, type LiveChangedEvent } from '../../common/events';
+import {
+  EVENTS,
+  type AuditActionEvent,
+  type LiveChangedEvent,
+} from '../../common/events';
 import type { Transitions } from '../../common/state-machine';
 import { assertTransition } from '../../common/state-machine';
 import type {
@@ -413,6 +418,12 @@ export class LiveService {
           pin,
           questions: snapshot,
         });
+        this.audit(
+          user.id,
+          'live.create',
+          session.id,
+          session.classroom?.orgId ?? null,
+        );
         return { id: session.id, pin };
       } catch (error) {
         if (!(error instanceof Error) || error.message !== 'PIN_IN_USE')
@@ -516,6 +527,12 @@ export class LiveService {
       ))
     )
       throw new AppError('LIVE_ALREADY_STARTED', 'Phiên đã bắt đầu.');
+    this.audit(
+      user.id,
+      'live.start',
+      sessionId,
+      session.classroom?.orgId ?? null,
+    );
     this.emitChanged(sessionId, 'session.started');
     if (session.advanceMode === 'TEACHER')
       this.emitChanged(sessionId, 'question.opened');
@@ -561,8 +578,15 @@ export class LiveService {
         dto.fromIndex,
         this.clock.now(),
       )
-    )
+    ) {
+      this.audit(
+        user.id,
+        'live.next_question',
+        sessionId,
+        session.classroom?.orgId ?? null,
+      );
       this.emitChanged(sessionId, 'question.opened');
+    }
     return this.getHostView(user, sessionId);
   }
 
@@ -585,8 +609,15 @@ export class LiveService {
         ? (await this.repo.countUnfinished(sessionId)) > 0
         : session.currentIndex === null ||
           session.currentIndex + 1 < readSnapshot(session).length;
-    if (await this.repo.endSession(sessionId, early, this.clock.now()))
+    if (await this.repo.endSession(sessionId, early, this.clock.now())) {
+      this.audit(
+        user.id,
+        'live.end',
+        sessionId,
+        session.classroom?.orgId ?? null,
+      );
       this.emitChanged(sessionId, 'session.ended');
+    }
     return this.getHostView(user, sessionId);
   }
 
@@ -688,6 +719,12 @@ export class LiveService {
       this.assertWaiting(current?.status ?? 'ENDED');
       return;
     }
+    this.audit(
+      user.id,
+      'live.participant_kick',
+      participantId,
+      session.classroom?.orgId ?? null,
+    );
     this.emitChanged(sessionId, 'participant.left', participantId);
   }
 
@@ -1299,8 +1336,15 @@ export class LiveService {
       session.advanceMode === 'AUTO' &&
       (await this.repo.countUnfinished(sessionId)) === 0
     ) {
-      if (await this.repo.endSession(sessionId, false, now))
+      if (await this.repo.endSession(sessionId, false, now)) {
+        this.audit(
+          null,
+          'live.end',
+          sessionId,
+          session.classroom?.orgId ?? null,
+        );
         this.emitChanged(sessionId, 'session.ended');
+      }
     } else this.emitChanged(sessionId, 'answer.received');
     return response;
   }
@@ -1349,8 +1393,15 @@ export class LiveService {
       }
     }
     if ((await this.repo.countUnfinished(session.id)) === 0) {
-      if (await this.repo.endSession(session.id, false, now))
+      if (await this.repo.endSession(session.id, false, now)) {
+        this.audit(
+          null,
+          'live.end',
+          session.id,
+          session.classroom?.orgId ?? null,
+        );
         this.emitChanged(session.id, 'session.ended');
+      }
       return (await this.repo.findSessionById(session.id)) ?? session;
     }
     return session;
@@ -1395,5 +1446,16 @@ export class LiveService {
       ? { sessionId, reason, participantId }
       : { sessionId, reason };
     this.events.emit(EVENTS.liveChanged, event);
+  }
+
+  /** Phát sau khi ghi thành công; không đưa thông tin cá nhân hoặc nội dung bài vào audit. */
+  private audit(
+    actorId: string | null,
+    action: AuditAction,
+    targetId: string,
+    orgId: string | null,
+  ): void {
+    const event: AuditActionEvent = { actorId, action, targetId, orgId };
+    this.events.emit(EVENTS.auditAction, event);
   }
 }
