@@ -5,7 +5,7 @@ import { AppError } from '../../common/errors/app-error';
 import type { Quiz } from '../../generated/prisma/client';
 
 /**
- * Quyền với quiz công khai. Route đều mở (@Public), nên người gọi có thể là khách (user undefined).
+ * Quyền với quiz công khai. Route đọc/chơi mở (@Public); báo cáo cần đăng nhập.
  * Service gọi policy trước khi đọc hay ghi; policy ném AppError khi không được phép.
  */
 @Injectable()
@@ -15,8 +15,15 @@ export class PublicQuizzesPolicy {
    * (luôn là nháp) và quiz riêng tư đều không. Sai thì QUIZ_NOT_PUBLIC (404, cùng mã với quiz không tồn tại
    * để không lộ quiz riêng tư có hay không; P-02 hiện "Quiz không còn công khai").
    */
-  assertPlayable(quiz: Pick<Quiz, 'status' | 'visibility'>): void {
-    if (quiz.status !== 'PUBLISHED' || quiz.visibility !== 'PUBLIC')
+  assertPlayable(
+    quiz: Pick<Quiz, 'status' | 'visibility'> &
+      Partial<Pick<Quiz, 'publicHiddenAt'>>,
+  ): void {
+    if (
+      quiz.status !== 'PUBLISHED' ||
+      quiz.visibility !== 'PUBLIC' ||
+      quiz.publicHiddenAt != null
+    )
       throw new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.');
   }
 

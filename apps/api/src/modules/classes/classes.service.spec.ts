@@ -361,7 +361,7 @@ describe('ClassesService', () => {
 
   describe('create', () => {
     it('tạo lớp trong activeOrgId, chủ lớp là người gọi (BR-09)', async () => {
-      const { service, repo } = await setup();
+      const { service, repo, events } = await setup();
       repo.codeExists.mockResolvedValue(false);
       repo.create.mockResolvedValue(classroom());
       await service.create(HA, { name: 'CSC10004 · Nhóm 2' });
@@ -371,6 +371,15 @@ describe('ClassesService', () => {
         name: 'CSC10004 · Nhóm 2',
         code: expect.stringMatching(/^[A-Z2-9]{6}$/),
       });
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'class.create',
+        targetId: classroom().id,
+        orgId: HCMUS,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
     it('chặn tài khoản ngoài tổ chức và tài khoản quản trị (RB-43, RB-46)', async () => {
       const { service, repo } = await setup();
@@ -407,12 +416,21 @@ describe('ClassesService', () => {
       expect(repo.rename).not.toHaveBeenCalled();
     });
     it('lưu trữ ghi archivedAt theo giờ máy chủ', async () => {
-      const { service, repo, clock } = await setup();
+      const { service, repo, clock, events } = await setup();
       repo.findById.mockResolvedValue(classroom());
       repo.archive.mockResolvedValue(classroom({ archivedAt: NOW }));
       await service.archive(HA, classroom().id);
       expect(clock.now).toHaveBeenCalled();
       expect(repo.archive).toHaveBeenCalledWith(classroom().id, NOW);
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'class.archive',
+        targetId: classroom().id,
+        orgId: HCMUS,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
     it('lưu trữ lớp đã lưu trữ thì CLASS_ARCHIVED', async () => {
       const { service, repo } = await setup();
@@ -426,12 +444,21 @@ describe('ClassesService', () => {
 
   describe('rotateCode', () => {
     it('đổi mã, mã cũ hết hiệu lực (RB-21)', async () => {
-      const { service, repo } = await setup();
+      const { service, repo, events } = await setup();
       repo.findById.mockResolvedValue(classroom());
       repo.codeExists.mockResolvedValue(false);
       const result = await service.rotateCode(HA, classroom().id);
       expect(result.code).toMatch(/^[A-Z2-9]{6}$/);
       expect(repo.setCode).toHaveBeenCalledWith(classroom().id, result.code);
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'class.code_reset',
+        targetId: classroom().id,
+        orgId: HCMUS,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
     it('lớp lưu trữ thì CLASS_ARCHIVED', async () => {
       const { service, repo } = await setup();
@@ -476,7 +503,7 @@ describe('ClassesService', () => {
       ]);
     });
     it('loại người học ghi removedAt, không xoá dòng (RB-23)', async () => {
-      const { service, repo, clock } = await setup();
+      const { service, repo, clock, events } = await setup();
       repo.findById.mockResolvedValue(classroom());
       repo.findMember.mockResolvedValue(classMember());
       await service.removeMember(HA, classroom().id, NH.id);
@@ -486,6 +513,15 @@ describe('ClassesService', () => {
         NOW,
       );
       expect(clock.now).toHaveBeenCalled();
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'class.learner_remove',
+        targetId: classroom().id,
+        orgId: HCMUS,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
     it('tài khoản chưa từng ở lớp thì MEMBER_NOT_FOUND', async () => {
       const { service, repo } = await setup();
@@ -892,6 +928,15 @@ describe('ClassesService', () => {
           role: 'LEARNER',
         }),
       );
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'class.roster_import',
+        targetId: classroom().id,
+        orgId: HCMUS,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(2);
     });
 
     it('nhập sinh viên đã có tài khoản: thêm vào lớp, gửi thông báo đã thêm', async () => {
@@ -956,6 +1001,15 @@ describe('ClassesService', () => {
         'invitation.created',
         expect.anything(),
       );
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'class.roster_import',
+        targetId: classroom().id,
+        orgId: HCMUS,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
 
     it('nhập lại cùng file không tạo trùng (idempotent)', async () => {
@@ -1059,6 +1113,15 @@ describe('ClassesService', () => {
           role: 'LEARNER',
         }),
       );
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'org.invite_resend',
+        targetId: 'org-member-1',
+        orgId: HCMUS,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
 
     it('resendAllActivations gửi lại cho toàn bộ người chưa kích hoạt trong lớp', async () => {
@@ -1082,7 +1145,20 @@ describe('ClassesService', () => {
       const res = await service.resendAllActivations(HA, classroom().id);
       expect(res.resentCount).toBe(2);
       expect(repo.updateActivationToken).toHaveBeenCalledTimes(2);
-      expect(events.emit).toHaveBeenCalledTimes(2);
+      expect(
+        events.emit.mock.calls.filter(
+          ([name]) => name === 'invitation.created',
+        ),
+      ).toHaveLength(2);
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'org.invite_resend',
+        targetId: 'org-member-2',
+        orgId: HCMUS,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(2);
     });
   });
 });
@@ -1100,5 +1176,46 @@ describe('ClassesPrismaRepository.findByCode', () => {
     expect(findUnique).toHaveBeenCalledWith({
       where: { code: classroom().code },
     });
+  });
+});
+
+describe('ClassesService audit và transaction', () => {
+  it('chỉ phát class.create sau khi repository hoàn tất', async () => {
+    const { service, repo, events } = await setup();
+    let resolve!: (value: ReturnType<typeof classroom>) => void;
+    const pending = new Promise<ReturnType<typeof classroom>>((done) => {
+      resolve = done;
+    });
+    repo.create.mockReturnValue(pending);
+    const result = service.create(HA, { name: 'Lớp mới' });
+    // Chờ service đi tới repository, chưa cho phép commit trả về.
+    await new Promise<void>((done) => setImmediate(done));
+    expect(repo.create).toHaveBeenCalled();
+    expect(events.emit).not.toHaveBeenCalled();
+    resolve(classroom());
+    await result;
+    expect(events.emit).toHaveBeenCalledWith('audit.action', {
+      actorId: HA.id,
+      action: 'class.create',
+      targetId: classroom().id,
+      orgId: HCMUS,
+    });
+  });
+  it('import rollback không phát audit hoặc notification', async () => {
+    const { service, repo, events } = await setup();
+    repo.findById.mockResolvedValue(classroom());
+    repo.listMembers.mockResolvedValue([]);
+    repo.findAccountsByEmails.mockResolvedValue([
+      { id: GV_KHAC.id, email: GV_KHAC.email, name: GV_KHAC.name },
+    ]);
+    repo.importStudentsToClassBatch.mockRejectedValue(new Error('rollback'));
+    await expect(
+      service.importStudents(HA, classroom().id, {
+        students: [
+          { studentId: '20120099', name: GV_KHAC.name, email: GV_KHAC.email },
+        ],
+      }),
+    ).rejects.toThrow('rollback');
+    expect(events.emit).not.toHaveBeenCalled();
   });
 });

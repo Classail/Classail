@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotImplementedException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { EVENTS, type AuditActionEvent } from '../../common/events';
 import { ClockService } from '../clock/clock.service';
@@ -22,14 +22,25 @@ export class AuditListener {
    * - Ghi một dòng audit_logs { actorId, action, targetId, orgId, at: clock.now() }; không ghi gì khác (không email,
    *   tên, đáp án, token).
    * - Database chưa nối (prisma.isConfigured false) thì bỏ qua, không ném lỗi.
-   * - Ghi lỗi thì logger.error kèm action và lỗi, không ném: nhật ký hỏng không được làm hỏng thao tác của người dùng.
+   * - Ghi lỗi thì logger.error chỉ kèm action, không log lỗi Prisma thô, không ném: nhật ký hỏng không được làm hỏng thao tác của người dùng.
    * - Chạy bất đồng bộ (@OnEvent async: true) để không làm chậm request.
    */
   @OnEvent(EVENTS.auditAction, { async: true })
   async record(event: AuditActionEvent): Promise<void> {
-    this.logger.debug(`audit ${event.action}`);
-    throw new NotImplementedException(
-      `TODO(SCRUM-176): auditLog.create action ${event.action}, target ${event.targetId ?? '-'}`,
-    );
+    if (!this.prisma.isConfigured) return;
+    try {
+      await this.prisma.db.auditLog.create({
+        data: {
+          actorId: event.actorId,
+          action: event.action,
+          targetId: event.targetId,
+          orgId: event.orgId,
+          at: this.clock.now(),
+        },
+      });
+    } catch {
+      // Không log lỗi Prisma thô: query/payload trong lỗi có thể chứa dữ liệu nhạy cảm.
+      this.logger.error(`Không ghi được audit action=${event.action}`);
+    }
   }
 }

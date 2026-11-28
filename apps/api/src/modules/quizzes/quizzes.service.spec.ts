@@ -1,3 +1,4 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { AnyQuestionInput, QuizIssue } from '@aquora/contracts';
 import { QUESTION_TYPES, QUESTION_IMPORT_COLUMNS } from '@aquora/contracts';
 import { QuestionImportParser } from './quiz-import.parser';
@@ -104,8 +105,10 @@ async function setup() {
       costUsd: 0.0001,
     }),
   };
+  const events = { emit: jest.fn() };
   const moduleRef = await Test.createTestingModule({
     providers: [
+      { provide: EventEmitter2, useValue: events },
       QuizzesService,
       QuizzesPolicy,
       { provide: QUIZZES_REPOSITORY, useValue: repo },
@@ -113,7 +116,7 @@ async function setup() {
       { provide: QUIZ_MODERATOR, useValue: moderator },
     ],
   }).compile();
-  return { service: moduleRef.get(QuizzesService), repo, moderator };
+  return { service: moduleRef.get(QuizzesService), repo, moderator, events };
 }
 
 describe('QuizzesService', () => {
@@ -1364,7 +1367,7 @@ describe('QuizzesService', () => {
       expect(repo.createDraft).not.toHaveBeenCalled();
     });
     it('xuất bản bản sửa trả quiz gốc, nội dung mới và giữ visibility/plays (RB-04)', async () => {
-      const { service, repo } = await setup();
+      const { service, repo, events } = await setup();
       const revisionId = '66666666-6666-4666-8666-666666666666';
       repo.findById
         .mockResolvedValueOnce(
@@ -1409,6 +1412,15 @@ describe('QuizzesService', () => {
       expect(repo.findRevisionOf).toHaveBeenCalledWith(quiz().id);
       expect(repo.publish).not.toHaveBeenCalled();
       expect(repo.setVisibility).not.toHaveBeenCalled();
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'quiz.publish',
+        targetId: quiz().id,
+        orgId: null,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
     it('không xuất bản bản sửa còn lỗi và chỉ đúng câu thứ hai', async () => {
       const { service, repo } = await setup();
@@ -1720,11 +1732,20 @@ describe('QuizzesService', () => {
       },
     );
     it('xoá quiz chưa có hoạt động', async () => {
-      const { service, repo } = await setup();
+      const { service, repo, events } = await setup();
       repo.findById.mockResolvedValue(quiz());
       repo.countActivities.mockResolvedValue(0);
       await expect(service.remove(HA, quiz().id)).resolves.toBeUndefined();
       expect(repo.delete).toHaveBeenCalledWith(quiz().id);
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'quiz.delete',
+        targetId: quiz().id,
+        orgId: null,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
     it('giữ lỗi khi hoạt động được tạo đồng thời lúc xoá', async () => {
       const { service, repo } = await setup();
@@ -2488,5 +2509,44 @@ describe('Biên RB-02a..h và nhập file nguyên vẹn', () => {
       ),
     ).rejects.toBe(failure);
     expect(quizzes.remove).toHaveBeenCalledWith(HA, quiz().id);
+  });
+});
+
+describe('QuizzesService audit sau ghi thành công', () => {
+  it('publish dùng quiz gốc làm target; lỗi repository không phát audit', async () => {
+    const { service, repo, events } = await setup();
+    repo.findById.mockResolvedValue(quiz({ questions: [question()] }));
+    await service.publish(HA, quiz().id, { visibility: 'PRIVATE' });
+    expect(events.emit).toHaveBeenCalledWith('audit.action', {
+      actorId: HA.id,
+      action: 'quiz.publish',
+      targetId: quiz().id,
+      orgId: null,
+    });
+    events.emit.mockClear();
+    repo.publish.mockRejectedValue(new Error('rollback'));
+    await expect(
+      service.publish(HA, quiz().id, { visibility: 'PRIVATE' }),
+    ).rejects.toThrow('rollback');
+    expect(events.emit).not.toHaveBeenCalled();
+  });
+  it('visibility thay đổi mới phát audit, bật lại PUBLIC không tạo thêm', async () => {
+    const { service, repo, events } = await setup();
+    repo.findById.mockResolvedValue(
+      quiz({ status: 'PUBLISHED', visibility: 'PRIVATE' }),
+    );
+    await service.updateVisibility(HA, quiz().id, { visibility: 'PUBLIC' });
+    expect(events.emit).toHaveBeenCalledWith('audit.action', {
+      actorId: HA.id,
+      action: 'quiz.visibility_change',
+      targetId: quiz().id,
+      orgId: null,
+    });
+    events.emit.mockClear();
+    repo.findById.mockResolvedValue(
+      quiz({ status: 'PUBLISHED', visibility: 'PUBLIC' }),
+    );
+    await service.updateVisibility(HA, quiz().id, { visibility: 'PUBLIC' });
+    expect(events.emit).not.toHaveBeenCalled();
   });
 });

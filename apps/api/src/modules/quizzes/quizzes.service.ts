@@ -1,6 +1,9 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EVENTS, type AuditActionEvent } from '../../common/events';
 import { toQuestionData, toQuestionInput } from '../../common/questions';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type {
+  AuditAction,
   Paginated,
   QuizDetail,
   QuizSummary,
@@ -49,6 +52,7 @@ export class QuizzesService {
     private readonly policy: QuizzesPolicy,
     private readonly clock: ClockService,
     @Inject(QUIZ_MODERATOR) private readonly moderator: QuizModerator,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   /** GET /quizzes — thư viện của tôi (T-01, BR-TEA-02). Mẫu đã làm. */
@@ -150,11 +154,13 @@ export class QuizzesService {
         );
       this.assertNotHidden(quiz);
       if (quiz.visibility === 'PRIVATE')
-        await this.moderateAndShow(quiz, 'MAKE_PUBLIC');
+        await this.moderateAndShow(quiz, 'MAKE_PUBLIC', user.id);
     } else {
       if (quiz.visibility === 'PENDING_REVIEW')
         await this.repo.withdrawPendingModerations(quizId);
       await this.repo.setVisibility(quizId, 'PRIVATE');
+      if (quiz.visibility !== 'PRIVATE')
+        this.audit(user.id, 'quiz.visibility_change', quizId, null);
     }
     return this.get(user, quizId);
   }
@@ -172,6 +178,7 @@ export class QuizzesService {
         'Không thể xoá quiz đã có hoạt động.',
       );
     await this.repo.delete(quizId);
+    this.audit(user.id, 'quiz.delete', quizId, null);
   }
 
   /**
@@ -206,9 +213,10 @@ export class QuizzesService {
     if (dto.visibility === 'PUBLIC') this.assertNotHidden(quiz);
     // Xuất bản ở chế độ riêng tư trước; muốn công khai thì qua kiểm duyệt như bật Công khai (RB-99).
     await this.repo.publish(quizId, 'PRIVATE', this.clock.now());
+    this.audit(user.id, 'quiz.publish', quizId, null);
     if (dto.visibility === 'PUBLIC') {
       const published = await this.findOwned(user, quizId);
-      await this.moderateAndShow(published, 'MAKE_PUBLIC');
+      await this.moderateAndShow(published, 'MAKE_PUBLIC', user.id);
     }
     return this.get(user, quizId);
   }
@@ -303,6 +311,7 @@ export class QuizzesService {
       );
     this.assertValidContent(revision);
     await this.repo.applyRevision(revision.id, quizId, this.clock.now());
+    this.audit(user.id, 'quiz.publish', quizId, null);
     const updated = await this.findOwned(user, quizId);
     if (updated.visibility === 'PUBLIC') {
       // Quiz đang công khai: kiểm nội dung mới nhưng AI không tự ẩn (RB-99); nghi ngờ thì vào hàng chờ của quản
@@ -313,7 +322,7 @@ export class QuizzesService {
       );
     } else if (updated.visibility === 'PENDING_REVIEW') {
       // Đang chờ duyệt mà nội dung đổi: kiểm lại nội dung mới, lần chờ cũ chuyển WITHDRAWN.
-      await this.moderateAndShow(updated, 'MAKE_PUBLIC');
+      await this.moderateAndShow(updated, 'MAKE_PUBLIC', user.id);
       return this.get(user, quizId);
     }
     return toQuizDetail(updated, await this.repo.latestModeration(quizId));
@@ -399,12 +408,13 @@ export class QuizzesService {
   private async moderateAndShow(
     quiz: QuizWithQuestions,
     trigger: NewQuizModeration['trigger'],
+    actorId: string,
   ): Promise<void> {
     const result = await this.runModeration(quiz);
-    await this.repo.setVisibility(
-      quiz.id,
-      result.verdict === 'SAFE' ? 'PUBLIC' : 'PENDING_REVIEW',
-    );
+    const visibility = result.verdict === 'SAFE' ? 'PUBLIC' : 'PENDING_REVIEW';
+    await this.repo.setVisibility(quiz.id, visibility);
+    if (quiz.visibility !== visibility)
+      this.audit(actorId, 'quiz.visibility_change', quiz.id, null);
     await this.repo.recordModeration(
       this.moderationRecord(quiz, trigger, result),
     );
@@ -465,5 +475,16 @@ export class QuizzesService {
     if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
     this.policy.assertOwner(user, quiz);
     return quiz;
+  }
+
+  /** Phát sau khi ghi thành công; không đưa thông tin cá nhân hoặc nội dung bài vào audit. */
+  private audit(
+    actorId: string | null,
+    action: AuditAction,
+    targetId: string,
+    orgId: string | null,
+  ): void {
+    const event: AuditActionEvent = { actorId, action, targetId, orgId };
+    this.events?.emit(EVENTS.auditAction, event);
   }
 }

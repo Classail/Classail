@@ -32,7 +32,11 @@ Content-Type: application/json
   "password": "{{seedPassword}}"
 }
 
-### Báo cáo quiz công khai vi phạm; báo cáo lặp trả 409 QUIZ_ALREADY_REPORTED
+### Báo cáo quiz công khai vi phạm: 201 { reportedAt }; ADMIN tổ chức cũng dùng được
+# Chủ quiz: 403 QUIZ_REPORT_OWN. Gửi lại (kể cả đã xử lý): 409 QUIZ_ALREADY_REPORTED.
+# Quiz PRIVATE/PENDING_REVIEW/DRAFT hoặc bị ẩn: 404 QUIZ_NOT_PUBLIC. Khách: 401.
+# reason: SPAM | INAPPROPRIATE | COPYRIGHT | INCORRECT | OTHER; note tùy chọn, trim, tối đa 500 ký tự.
+# Giới hạn 10 yêu cầu/giờ/tài khoản. Báo cáo vào hàng chờ, không tự ẩn quiz hoặc gửi email.
 POST {{baseUrl}}/public-quizzes/{{quizId}}/reports
 Authorization: Bearer {{login.response.body.$.access_token}}
 Content-Type: application/json

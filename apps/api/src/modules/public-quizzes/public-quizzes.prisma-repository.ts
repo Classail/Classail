@@ -1,7 +1,7 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { QuizReportReason } from '@aquora/contracts';
 import { AppError } from '../../common/errors/app-error';
-import type { Prisma, QuizReport } from '../../generated/prisma/client';
+import { Prisma, type QuizReport } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   PublicQuizListFilter,
@@ -20,6 +20,7 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
     const where: Prisma.QuizWhereInput = {
       status: 'PUBLISHED',
       visibility: 'PUBLIC',
+      publicHiddenAt: null,
       ...(filter.q
         ? {
             OR: [
@@ -63,20 +64,28 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
       WHERE id = ${id}::uuid
         AND status = 'PUBLISHED'::"QuizStatus"
         AND visibility = 'PUBLIC'::"QuizVisibility"
+        AND public_hidden_at IS NULL
     `;
     if (updatedRows === 0)
       throw new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.');
   }
 
-  createReport(data: {
+  async createReport(data: {
     quizId: string;
     reporterId: string;
     reason: QuizReportReason;
     note: string;
     createdAt: Date;
   }): Promise<QuizReport | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-176): quizReport.create quiz ${data.quizId} lý do ${data.reason}; bắt P2002 trả null`,
-    );
+    try {
+      return await this.prisma.db.quizReport.create({ data });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      )
+        return null;
+      throw error;
+    }
   }
 }

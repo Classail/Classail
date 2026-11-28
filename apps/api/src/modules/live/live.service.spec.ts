@@ -893,7 +893,7 @@ describe('LiveService', () => {
       );
     });
     it('dùng chế độ giáo viên và 30 giây khi không gửi cấu hình (RB-25)', async () => {
-      const { service, repo } = await setup();
+      const { service, repo, events } = await setup();
       const createSession = jest.fn().mockResolvedValue(session());
       Object.assign(repo, {
         findQuizForSnapshot: jest.fn().mockResolvedValue(quiz()),
@@ -907,6 +907,15 @@ describe('LiveService', () => {
           questionDuration: 30,
         }),
       );
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'live.create',
+        targetId: session().id,
+        orgId: null,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
     it('chụp câu hỏi tại lúc tạo; thay đổi quiz sau đó không đổi dữ liệu đã gửi (RB-04)', async () => {
       const { service, repo } = await setup();
@@ -1152,6 +1161,15 @@ describe('LiveService', () => {
         sessionId: running.id,
         reason: 'session.ended',
       });
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: null,
+        action: 'live.end',
+        targetId: session().id,
+        orgId: null,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
   });
 
@@ -1264,6 +1282,15 @@ describe('LiveService', () => {
         sessionId: waiting.id,
         reason: 'session.started',
       });
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'live.start',
+        targetId: session().id,
+        orgId: null,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
   });
 
@@ -1342,6 +1369,15 @@ describe('LiveService', () => {
         sessionId: first.id,
         reason: 'question.opened',
       });
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'live.next_question',
+        targetId: session().id,
+        orgId: null,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
     it('câu cuối kết thúc phiên, không tính kết thúc sớm', async () => {
       const { service, repo, events } = await setup();
@@ -1373,6 +1409,15 @@ describe('LiveService', () => {
         sessionId: running.id,
         reason: 'session.ended',
       });
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'live.end',
+        targetId: session().id,
+        orgId: null,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
     it('fromIndex cũ không chuyển thêm câu (AC-03)', async () => {
       const { service, repo } = await setup();
@@ -1582,7 +1627,19 @@ describe('LiveService', () => {
       await service.kick(HA, session().id, participantRow().id);
       expect(kickParticipant).toHaveBeenCalledTimes(1);
       expect(kickParticipant).toHaveBeenCalledWith(participantRow().id, NOW);
-      expect(events.emit).toHaveBeenCalledTimes(1);
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toEqual([
+        [
+          'audit.action',
+          {
+            actorId: HA.id,
+            action: 'live.participant_kick',
+            targetId: participantRow().id,
+            orgId: null,
+          },
+        ],
+      ]);
       expect(events.emit).toHaveBeenCalledWith('live.changed', {
         sessionId: session().id,
         reason: 'participant.left',
@@ -2505,6 +2562,15 @@ describe('LiveService', () => {
         sessionId: session().id,
         reason: 'session.ended',
       });
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: null,
+        action: 'live.end',
+        targetId: session().id,
+        orgId: null,
+      });
+      expect(
+        events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
+      ).toHaveLength(1);
     });
   });
 
@@ -2708,6 +2774,26 @@ describe('LivePrismaRepository.findQuizForSnapshot (SCRUM-104)', () => {
       relationLoadStrategy: 'join',
       where: { id: 'quiz-1' },
       include: { questions: { orderBy: { position: 'asc' } } },
+    });
+  });
+});
+
+describe('LiveService audit context tổ chức', () => {
+  it('lấy org của lớp trong session, độc lập tổ chức đang chọn của host', async () => {
+    const { service, repo, events } = await setup();
+    const orgId = '99999999-9999-4999-8999-999999999999';
+    const live = session({ classroom: { orgId } });
+    Object.assign(repo, {
+      findSessionById: jest.fn().mockResolvedValue(live),
+      endSession: jest.fn().mockResolvedValue(true),
+      countActiveParticipants: jest.fn().mockResolvedValue(0),
+    });
+    await service.end({ ...HA, activeOrgId: 'different-org' }, live.id);
+    expect(events.emit).toHaveBeenCalledWith('audit.action', {
+      actorId: HA.id,
+      action: 'live.end',
+      targetId: live.id,
+      orgId,
     });
   });
 });

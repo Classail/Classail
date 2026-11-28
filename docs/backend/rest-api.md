@@ -209,6 +209,8 @@ Dạng câu hỏi (BRD v0.7 RB-02a đến RB-02h): mỗi câu có `type` (`SINGL
 | POST        | `/public-quizzes/{quizId}/plays`            | Mở        | Ghi một lượt chơi xong (tăng `plays`)                                                                                              | P-02; RB-45  |
 | POST        | `/public-quizzes/{quizId}/reports`          | Đăng nhập | Báo cáo vi phạm (`ReportQuizRequest`), trả `QuizReportReceipt`; vào hàng chờ của quản trị nền tảng, không gửi email (RB-95, RB-98) | P-02; RB-67  |
 
+Báo cáo trả `201 { reportedAt }`, nhận `reason` thuộc `SPAM`, `INAPPROPRIATE`, `COPYRIGHT`, `INCORRECT`, `OTHER`; `note` tuỳ chọn, trim và tối đa 500 ký tự. Tài khoản quản trị tổ chức cũng được báo cáo. Chủ quiz nhận `403 QUIZ_REPORT_OWN`; mỗi tài khoản chỉ báo cáo một lần cho mỗi quiz (kể cả báo cáo đã xử lý), gửi trùng hoặc đồng thời nhận `409 QUIZ_ALREADY_REPORTED`. Giới hạn 10 yêu cầu/giờ/tài khoản; khách chưa đăng nhập nhận 401. Báo cáo lưu vào `quiz_reports`, không tự ẩn quiz và không gửi email. Hàng chờ, ẩn và bỏ ẩn do quản trị nền tảng xử lý.
+
 Quiz bị ẩn (`quizzes.public_hidden_at` khác null, RB-68) không có ở `GET /public-quizzes`, mọi route `/public-quizzes/{quizId}` trả `404 QUIZ_NOT_PUBLIC`; chủ quiz bật công khai (`PATCH /quizzes/{quizId}`, `POST .../publish` với `PUBLIC`) nhận `409 QUIZ_PUBLIC_BLOCKED`. Đội vận hành ẩn và bỏ ẩn theo `docs/operations/runbook.md` mục 7 (F38).
 
 ### Subjects (F10)

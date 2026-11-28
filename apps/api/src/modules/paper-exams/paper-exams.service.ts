@@ -1,4 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EVENTS, type AuditActionEvent } from '../../common/events';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
 import {
   gradeAnswer,
@@ -9,6 +11,7 @@ import {
   questionTypeOf,
   seatLabels,
   toOriginalAnswers,
+  type AuditAction,
   type AnyQuestionSnapshot,
   type Paginated,
   type PaperExamDetail,
@@ -68,6 +71,7 @@ export class PaperExamsService {
     @Inject(PAPER_EXAM_PDF)
     private readonly renderer: PaperExamPdfRenderer,
     private readonly clock: ClockService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   /**
@@ -830,6 +834,7 @@ export class PaperExamsService {
       publishedAt: now,
     });
 
+    this.audit(user.id, 'paper_exam.publish', exam.id, exam.classroom.orgId);
     const gradedCount = confirmed.filter((s) => s.accountId !== null).length;
     return {
       publishedAt: now.toISOString(),
@@ -851,6 +856,17 @@ export class PaperExamsService {
     this.policy.assertTeacherIn(user, exam.classroom.orgId);
     this.policy.assertOwner(user, exam);
     return exam;
+  }
+
+  /** Phát sau khi ghi thành công; không đưa thông tin cá nhân hoặc nội dung bài vào audit. */
+  private audit(
+    actorId: string | null,
+    action: AuditAction,
+    targetId: string,
+    orgId: string | null,
+  ): void {
+    const event: AuditActionEvent = { actorId, action, targetId, orgId };
+    this.events?.emit(EVENTS.auditAction, event);
   }
 }
 

@@ -21,7 +21,10 @@ import type {
   QuizForSnapshot,
 } from './live.repository';
 
-const withQuizTitle = { quiz: { select: { title: true } } } as const;
+const withQuizTitle = {
+  quiz: { select: { title: true } },
+  classroom: { select: { orgId: true } },
+} as const;
 
 /**
  * Khoá cache dòng phiên (kèm bản chụp quiz) ở Redis (F56, ADR-0008). Mọi máy trong phòng gọi lại REST sau mỗi tín
