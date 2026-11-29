@@ -23,6 +23,8 @@ export const P = {
   platform: '/platform', // Quản trị nền tảng: hàng chờ duyệt, báo cáo (F52)
   platformQuiz: (id: string) => `/platform/quizzes/${id}`, // Quản trị nền tảng: xem, quyết định một quiz
   notifications: '/notifications', // N-01
+  help: (group?: 'teacher' | 'learner' | 'account') =>
+    group ? `/help?for=${group}` : '/help', // Trợ giúp (F24)
   email: (id: 'invitation' | 'activation' | 'verify' | 'reset') =>
     `/emails/${id}`, // E-01..E-04
 

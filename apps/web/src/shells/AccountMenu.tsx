@@ -5,6 +5,7 @@ import { useNavigate } from '@/lib/router';
 import {
   Building2,
   ChevronDown,
+  LifeBuoy,
   LogOut,
   Play,
   ShieldCheck,
@@ -23,6 +24,7 @@ import { P, homeFor } from '../routes';
 import { modeLabel } from './WorkspaceLinks';
 import { useT } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
+import { gHelp } from '../lib/i18n/messages/g-help';
 
 /**
  * Menu tài khoản (chuyển giao diện tài khoản được dùng, đăng xuất). Mặc định ở chân thanh bên, mở lên trên;
@@ -37,6 +39,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const t = useT(aShell);
+  const th = useT(gHelp);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -84,6 +87,9 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
           {isPersonalAuthor(me) &&
             item(t('menu.activities'), Play, () => nav(P.activities))}
           {item(t('menu.account'), User, () => nav(P.account))}
+          {item(th('menu'), LifeBuoy, () =>
+            nav(P.help(mode === 'learner' ? 'learner' : 'teacher')),
+          )}
           {me.isPlatformAdmin &&
             item(t('menu.platform'), ShieldCheck, () => nav(P.platform))}
           {me.modes

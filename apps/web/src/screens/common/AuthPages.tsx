@@ -214,7 +214,19 @@ export function LoginPage() {
                 void (devBypassEnabled() ? devLogin(a.id) : quickLogin(a.email))
               }
             >
-              {a.name} · {a.note}
+              {/* Màn hẹp: cắt bớt ghi chú thay vì đẩy trang tràn ngang; rê chuột xem đủ. */}
+              <span
+                title={`${a.name} · ${a.note}`}
+                style={{
+                  minWidth: 0,
+                  maxWidth: '100%',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {a.name} · {a.note}
+              </span>
             </Button>
           ))}
         </section>

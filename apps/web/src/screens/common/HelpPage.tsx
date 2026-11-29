@@ -1,0 +1,263 @@
+'use client';
+
+import { useState } from 'react';
+import { Mail } from 'lucide-react';
+import { PublicShell } from '@/shells/PublicShell';
+import { Card, Notice, Tabs } from '@/ui';
+import { Ic } from '@/ui/Ic';
+import { useSearchParams } from '@/lib/router';
+import { useSession } from '@/lib/session';
+import { useT, type MessageKey } from '@/lib/i18n';
+import { gHelp } from '@/lib/i18n/messages/g-help';
+
+type HelpKey = MessageKey<typeof gHelp.vi>;
+type Group = 'teacher' | 'learner' | 'account';
+
+/** Một mục hướng dẫn: tiêu đề, các bước đánh số và ghi chú (nếu có), tất cả là khoá trong gHelp. */
+interface Section {
+  id: string;
+  title: HelpKey;
+  steps: HelpKey[];
+  tip?: HelpKey;
+}
+
+const TEACHER: Section[] = [
+  {
+    id: 'quiz',
+    title: 'teacher.quiz.title',
+    steps: [
+      'teacher.quiz.s1',
+      'teacher.quiz.s2',
+      'teacher.quiz.s3',
+      'teacher.quiz.s4',
+    ],
+    tip: 'teacher.quiz.tip',
+  },
+  {
+    id: 'subject',
+    title: 'teacher.subject.title',
+    steps: [
+      'teacher.subject.s1',
+      'teacher.subject.s2',
+      'teacher.subject.s3',
+      'teacher.subject.s4',
+    ],
+    tip: 'teacher.subject.tip',
+  },
+  {
+    id: 'students',
+    title: 'teacher.students.title',
+    steps: [
+      'teacher.students.s1',
+      'teacher.students.s2',
+      'teacher.students.s3',
+      'teacher.students.s4',
+      'teacher.students.s5',
+    ],
+  },
+  {
+    id: 'live',
+    title: 'teacher.live.title',
+    steps: [
+      'teacher.live.s1',
+      'teacher.live.s2',
+      'teacher.live.s3',
+      'teacher.live.s4',
+      'teacher.live.s5',
+    ],
+    tip: 'teacher.live.tip',
+  },
+  {
+    id: 'homework',
+    title: 'teacher.homework.title',
+    steps: [
+      'teacher.homework.s1',
+      'teacher.homework.s2',
+      'teacher.homework.s3',
+      'teacher.homework.s4',
+      'teacher.homework.s5',
+    ],
+    tip: 'teacher.homework.tip',
+  },
+];
+
+const LEARNER: Section[] = [
+  {
+    id: 'activate',
+    title: 'learner.activate.title',
+    steps: [
+      'learner.activate.s1',
+      'learner.activate.s2',
+      'learner.activate.s3',
+    ],
+    tip: 'learner.activate.tip',
+  },
+  {
+    id: 'join-class',
+    title: 'learner.joinClass.title',
+    steps: [
+      'learner.joinClass.s1',
+      'learner.joinClass.s2',
+      'learner.joinClass.s3',
+    ],
+  },
+  {
+    id: 'homework',
+    title: 'learner.homework.title',
+    steps: [
+      'learner.homework.s1',
+      'learner.homework.s2',
+      'learner.homework.s3',
+    ],
+    tip: 'learner.homework.tip',
+  },
+  {
+    id: 'live',
+    title: 'learner.live.title',
+    steps: ['learner.live.s1', 'learner.live.s2', 'learner.live.s3'],
+  },
+  {
+    id: 'grades',
+    title: 'learner.grades.title',
+    steps: ['learner.grades.s1', 'learner.grades.s2', 'learner.grades.s3'],
+  },
+];
+
+const ACCOUNT: Section[] = [
+  {
+    id: 'settings',
+    title: 'account.settings.title',
+    steps: [
+      'account.settings.s1',
+      'account.settings.s2',
+      'account.settings.s3',
+      'account.settings.s4',
+    ],
+  },
+  {
+    id: 'report',
+    title: 'account.report.title',
+    steps: ['account.report.s1', 'account.report.s2'],
+  },
+];
+
+/** Email hỗ trợ (F24): đặt NEXT_PUBLIC_SUPPORT_EMAIL ở môi trường release; để trống thì hướng về quản trị tổ chức. */
+const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() ?? '';
+
+function isGroup(v: string | null): v is Group {
+  return v === 'teacher' || v === 'learner' || v === 'account';
+}
+
+function SectionCard({
+  section,
+  t,
+}: {
+  section: Section;
+  t: (key: HelpKey) => string;
+}) {
+  const headingId = `help-${section.id}`;
+  return (
+    <Card
+      as="section"
+      aria-labelledby={headingId}
+      style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}
+    >
+      <h2 id={headingId} className="h3">
+        {t(section.title)}
+      </h2>
+      <ol
+        style={{
+          margin: 0,
+          paddingLeft: 22,
+          listStyle: 'decimal',
+          display: 'grid',
+          gap: 8,
+        }}
+      >
+        {section.steps.map((step) => (
+          <li key={step}>{t(step)}</li>
+        ))}
+      </ol>
+      {section.tip && <p className="sm muted">{t(section.tip)}</p>}
+    </Card>
+  );
+}
+
+/** Trang Trợ giúp (F24): hướng dẫn ngắn cho giảng viên, sinh viên và cách liên hệ hỗ trợ. Ai cũng xem được. */
+export default function HelpPage() {
+  const t = useT(gHelp);
+  const mode = useSession((s) => s.mode);
+  const [params] = useSearchParams();
+  const asked = params.get('for');
+  const [group, setGroup] = useState<Group>(
+    isGroup(asked) ? asked : mode === 'learner' ? 'learner' : 'teacher',
+  );
+  const sections =
+    group === 'teacher' ? TEACHER : group === 'learner' ? LEARNER : ACCOUNT;
+
+  return (
+    <PublicShell width={900} top>
+      <header style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <h1 className="h1">{t('title')}</h1>
+        <p className="muted">{t('intro')}</p>
+      </header>
+      {/* Màn hẹp: hàng tab cuộn ngang thay vì tràn khỏi trang. */}
+      <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
+        <Tabs<Group>
+          label={t('tabsLabel')}
+          value={group}
+          onChange={setGroup}
+          tabs={[
+            { id: 'teacher', label: t('tab.teacher') },
+            { id: 'learner', label: t('tab.learner') },
+            { id: 'account', label: t('tab.account') },
+          ]}
+        />
+      </div>
+      <div role="tabpanel" style={{ display: 'grid', gap: 16 }}>
+        {group === 'teacher' && (
+          <Notice tone="info" title={t('teacher.noteTitle')}>
+            {t('teacher.note')}
+          </Notice>
+        )}
+        {group === 'learner' && (
+          <Notice tone="info" title={t('learner.noteTitle')}>
+            {t('learner.note')}
+          </Notice>
+        )}
+        {sections.map((section) => (
+          <SectionCard key={section.id} section={section} t={t} />
+        ))}
+        {group === 'account' && (
+          <Card
+            as="section"
+            aria-labelledby="help-contact"
+            style={{
+              padding: 24,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+            }}
+          >
+            <h2 id="help-contact" className="h3">
+              {t('account.contact.title')}
+            </h2>
+            {SUPPORT_EMAIL ? (
+              <p style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                <Ic i={Mail} size={20} />
+                <span>
+                  {t('account.contact.emailBefore')}{' '}
+                  <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+                  {t('account.contact.emailAfter')}
+                </span>
+              </p>
+            ) : (
+              <p>{t('account.contact.noEmail')}</p>
+            )}
+            <p className="sm muted">{t('account.contact.learner')}</p>
+          </Card>
+        )}
+      </div>
+    </PublicShell>
+  );
+}
