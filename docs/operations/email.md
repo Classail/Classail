@@ -17,7 +17,7 @@ Máy dev chưa nối Supabase (`SUPABASE_URL`, `SUPABASE_SECRET_KEY` trống): A
 
 ## 1. SMTP riêng cho Supabase
 
-SMTP mặc định của Supabase chỉ gửi vài email mỗi giờ, không đủ kích hoạt cả lớp. Mỗi dự án Supabase dùng thật (staging, release) cấu hình SMTP của một nhà cung cấp email giao dịch (ví dụ Resend, Brevo, Amazon SES) **trên trang Supabase**, không đặt trong repo:
+SMTP mặc định của Supabase chỉ gửi vài email mỗi giờ, chỉ tới email của thành viên tổ chức Supabase, và không cho sửa mẫu email (trang **Emails → Templates** khoá cho tới khi bật SMTP riêng), nên không đủ kích hoạt cả lớp. Mỗi dự án Supabase dùng thật (staging, release) cấu hình SMTP của một nhà cung cấp email giao dịch (ví dụ Resend, Brevo, Amazon SES) **trên trang Supabase**, không đặt trong repo:
 
 - Gửi được ít nhất 300 email mỗi ngày (một lớp 100 sinh viên, gửi lại vài lần).
 - Xác minh tên miền gửi (SPF, DKIM) để email không vào thư rác. Chưa có tên miền thì dùng địa chỉ gửi thử của nhà cung cấp, chỉ gửi được tới email đã đăng ký trước.
@@ -29,8 +29,11 @@ Làm cho từng dự án (dev, staging, release):
 
 1. **Authentication → Emails → SMTP Settings:** bật Custom SMTP, điền host, cổng, tài khoản, mật khẩu, tên người gửi "Aquora", địa chỉ gửi (ví dụ `no-reply@<tên miền>`).
 2. **Authentication → Rate Limits:** tăng giới hạn email mỗi giờ (ví dụ 100) sau khi bật SMTP riêng.
-3. **Authentication → URL Configuration → Redirect URLs:** thêm `<địa chỉ web>/activate/**` (Supabase chỉ nhận `redirectTo` có trong danh sách này).
-4. **Authentication → Emails → Templates:** dán bốn mẫu tiếng Việt dưới đây.
+3. **Authentication → URL Configuration:** Site URL là địa chỉ web; Redirect URLs thêm `<địa chỉ web>/**`. Supabase chỉ nhận `redirectTo` có trong danh sách này, so khớp cả đường dẫn, nên chỉ có `<địa chỉ web>/` là chưa đủ. Các đường dẫn đang dùng:
+   - `/activate/{token}`: email kích hoạt (API, mẫu Invite user và Magic link);
+   - `/login`: xác minh email khi tự đăng ký và gửi lại (web, mẫu Confirm signup);
+   - `/reset-password`: đặt lại mật khẩu (web, mẫu Reset password).
+4. **Authentication → Emails → Templates** (mở được sau bước 1): dán bốn mẫu tiếng Việt dưới đây. Chưa dán thì Supabase dùng mẫu tiếng Anh mặc định; mẫu Invite user mặc định dẫn qua `{{ .ConfirmationURL }}` nên liên kết kích hoạt hết hạn theo OTP của Supabase (mặc định 24 giờ) thay vì 7 ngày.
 
 **Confirm signup**, tiêu đề `Xác minh email Aquora`:
 

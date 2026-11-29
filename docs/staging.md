@@ -24,6 +24,35 @@ Dựng xong ngày 28/11/2026. Không ghi khoá, mật khẩu hay chuỗi kết n
 
 Người có quyền: chủ dự án (`namdin05`) quản lý cả bốn phần. Thành viên khác chỉ cần web và tài khoản mẫu: mật khẩu chung của seed là `SEED_PASSWORD` trong `apps/api/prisma/seed.ts`, danh sách tài khoản theo vai trò ở `docs/backend/supabase.md`. Mật khẩu này công khai trong repo nên staging không được chứa dữ liệu thật; buổi thử với người dùng tạo tài khoản riêng.
 
+## Hiện trạng (29/11/2026)
+
+Staging tự deploy từ `main`: merge vào `main`, CI xanh thì `deploy-staging` deploy API, Vercel deploy web (mục 2).
+
+**Đã làm**
+
+| Việc                                                                                                                                                                          | Mục             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Dự án Supabase `aquora-staging`; migration do workflow áp, RLS bật cho mọi bảng kể cả `_prisma_migrations`                                                                    | 1.1             |
+| Seed dữ liệu mẫu HCMUS (tài khoản theo vai trò, quiz, tổ chức, lớp); tài khoản `vanhanh` là quản trị nền tảng                                                                 | 1.1 bước 3      |
+| Site URL và Redirect URL `https://aquora-inky.vercel.app/**`                                                                                                                  | 1.1 bước 4      |
+| API trên Render gói Free, vùng Singapore; Key Value `aquora-redis-staging` qua `REDIS_URL`                                                                                    | 1.3, 1.3b       |
+| Web trên Vercel, `NEXT_PUBLIC_API_URL` có `/api/v1`                                                                                                                           | 1.4             |
+| Environment `staging` trên GitHub, deploy tự động sau CI; `HEALTH_CHECK_URLS` cho `health-check`                                                                              | 1.5             |
+| `GEMINI_API_KEY` gói miễn phí và `ESSAY_AI_MODEL=gemini-3.5-flash-lite` trên Render (`gemini-4-hydrogen` gặp HTTP 503 quá tải ở gói miễn phí); bucket `paper-sheets` riêng tư | 1.1 bước 6, 1.3 |
+| Đã thử: đăng nhập bằng tài khoản seed, mở trang quiz, lớp, hoạt động; tạo phiên live, khách vào qua WebSocket, trả lời, kết thúc                                              |                 |
+| Đã thử AI (29/11): bật Công khai một quiz được duyệt tự động; ảnh trang phiếu tự luận mẫu gửi qua Swagger, AI chép đúng chữ và gợi ý điểm hợp lý, khoảng 0,001 USD mỗi câu    |                 |
+
+**Chưa làm** (chủ dự án, cần tài khoản, khoá hoặc thanh toán)
+
+| Việc                                            | Khi chưa có thì                                                                                                                                                  | Hướng dẫn                        |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| SMTP riêng, Rate Limits và mẫu email tiếng Việt | Supabase gửi bằng SMTP mặc định: vài email mỗi giờ, chỉ tới email thành viên tổ chức Supabase, mẫu tiếng Anh. Kích hoạt hay mời sinh viên thật không tới hộp thư | `docs/operations/email.md`       |
+| Cloudflare Turnstile (Vercel và Supabase)       | Đăng nhập, đăng ký, quên mật khẩu không có CAPTCHA                                                                                                               | `docs/operations/runbook.md` 8.2 |
+| Sentry DSN (Render và Vercel)                   | Không theo dõi lỗi; chỉ có log Render và log Supabase                                                                                                            | Mục 1.3, 1.4                     |
+| Render gói không ngủ (API và Key Value)         | `health-check` giữ API thức nhưng không bảo đảm; không đủ cho đo tải và buổi thử                                                                                 | Mục 1.3 bước 3                   |
+
+**Không làm ở staging:** không chứa dữ liệu thật (mật khẩu seed công khai trong repo), không dùng database dev dùng chung, không có tên miền riêng, sao lưu tự động hay SMTP của bản phát hành; các phần đó thuộc production ([production.md](production.md)).
+
 ## 1. Dựng lần đầu (chủ dự án, làm một lần)
 
 Thứ tự quan trọng vì mỗi bước cần địa chỉ của bước trước.
@@ -31,7 +60,7 @@ Thứ tự quan trọng vì mỗi bước cần địa chỉ của bước trư�
 ### 1.1 Supabase
 
 1. Tạo dự án `aquora-staging`, vùng **Southeast Asia (Singapore)**, gói free.
-2. Làm các bước cấu hình như dự án dev ở `docs/backend/supabase.md` (tắt Data API cho schema `public`, lấy chuỗi kết nối, khoá, JWKS URL).
+2. Làm các bước cấu hình như dự án dev ở `docs/backend/supabase.md` (bỏ schema `public` khỏi Data API nếu dashboard cho phép, lấy chuỗi kết nối, khoá, JWKS URL). Dashboard không cho tắt Data API cũng không sao: migration bật RLS cho mọi bảng nên khoá công khai không đọc được bảng nào.
 3. Migration do workflow `deploy-staging` áp khi đã có secret `STAGING_DIRECT_URL` (mục 1.5). Seed chạy tay từ máy, trỏ thẳng vào staging bằng biến môi trường (không sửa `apps/api/.env` của dev). Seed cần cả khoá `sb_secret_…` để tạo người dùng trong Supabase Auth; thiếu khoá thì chỉ có dữ liệu trong bảng, không ai đăng nhập được:
 
    ```bash
@@ -42,7 +71,8 @@ Thứ tự quan trọng vì mỗi bước cần địa chỉ của bước trư�
    Chạy trong terminal của mình, không dán chuỗi và khoá vào chat với agent. Dùng chuỗi **Session pooler** (host `…pooler.supabase.com`, user `postgres.<ref>`), không dùng **Direct connection** (`db.<ref>.supabase.co`): gói free chỉ có IPv6 cho Direct connection, máy GitHub Actions và Render không nối được (lỗi `P1001: Can't reach database server`).
 
 4. **Authentication → URL Configuration** (sau khi có địa chỉ Vercel ở 1.4): Site URL là địa chỉ web staging, thêm `https://<địa chỉ web staging>/**` vào Redirect URLs.
-5. Email của Supabase Auth gói free chỉ gửi được vài email mỗi giờ. Buổi thử dùng tài khoản tạo sẵn bằng seed; cần gửi nhiều thì cấu hình SMTP riêng ở **Authentication → Emails → SMTP Settings**.
+5. SMTP mặc định của Supabase chỉ gửi vài email mỗi giờ và chỉ tới email của thành viên tổ chức Supabase; mẫu email chỉ sửa được sau khi bật SMTP riêng. Buổi thử dùng tài khoản tạo sẵn bằng seed; cần gửi tới người khác thì cấu hình SMTP riêng ở **Authentication → Emails → SMTP Settings** theo `docs/operations/email.md`.
+6. **Storage → New bucket**: tên `paper-sheets`, **tắt Public bucket**, giới hạn kích thước tệp 5 MB, MIME `image/jpeg`. Ảnh phiếu trắc nghiệm và tự luận lưu ở đây ([backend/paper-exams.md](backend/paper-exams.md) mục 5); chưa có bucket thì gửi ảnh trang phiếu trả `503 FILE_STORAGE_UNAVAILABLE`.
 
 ### 1.2 Image đầu tiên
 
@@ -56,18 +86,20 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
 4. **Health Check Path:** `/api/v1/health`. **Auto-Deploy:** tắt (workflow gọi Deploy Hook).
 5. **Environment:**
 
-   | Biến                  | Giá trị                                                                 |
-   | --------------------- | ----------------------------------------------------------------------- |
-   | `NODE_ENV`            | `production`                                                            |
-   | `WEB_ORIGIN`          | địa chỉ web staging trên Vercel (nhiều địa chỉ cách nhau bằng dấu phẩy) |
-   | `DATABASE_URL`        | Transaction pooler (cổng 6543) của staging                              |
-   | `SUPABASE_URL`        | `https://<ref>.supabase.co` của staging                                 |
-   | `SUPABASE_SECRET_KEY` | khoá `sb_secret_…` của staging                                          |
-   | `SUPABASE_JWKS_URL`   | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`               |
-   | `REDIS_URL`           | Internal URL của Render Key Value (mục 1.3b)                            |
-   | `TRUST_PROXY`         | `1` (lấy IP thật sau proxy của Render để giới hạn tần suất)             |
-   | `SENTRY_DSN`          | DSN dự án `aquora-api` trên Sentry (bỏ trống thì tắt)                   |
-   | `SENTRY_ENVIRONMENT`  | `staging`                                                               |
+   | Biến                  | Giá trị                                                                                               |
+   | --------------------- | ----------------------------------------------------------------------------------------------------- |
+   | `NODE_ENV`            | `production`                                                                                          |
+   | `WEB_ORIGIN`          | địa chỉ web staging trên Vercel (nhiều địa chỉ cách nhau bằng dấu phẩy)                               |
+   | `DATABASE_URL`        | Transaction pooler (cổng 6543) của staging                                                            |
+   | `SUPABASE_URL`        | `https://<ref>.supabase.co` của staging                                                               |
+   | `SUPABASE_SECRET_KEY` | khoá `sb_secret_…` của staging                                                                        |
+   | `SUPABASE_JWKS_URL`   | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`                                             |
+   | `REDIS_URL`           | Internal URL của Render Key Value (mục 1.3b)                                                          |
+   | `TRUST_PROXY`         | `1` (lấy IP thật sau proxy của Render để giới hạn tần suất)                                           |
+   | `SENTRY_DSN`          | DSN dự án `aquora-api` trên Sentry (bỏ trống thì tắt)                                                 |
+   | `SENTRY_ENVIRONMENT`  | `staging`                                                                                             |
+   | `GEMINI_API_KEY`      | khoá Gemini API, dùng gói miễn phí được vì staging chỉ có dữ liệu mẫu (ADR-0007); bỏ trống thì tắt AI |
+   | `ESSAY_AI_MODEL`      | `gemini-3.5-flash-lite` (bỏ trống thì dùng `gemini-4-hydrogen`, hay báo 503 ở gói miễn phí)           |
 
    Không đặt `AUTH_DEV_BYPASS` (API từ chối khởi động nếu bật ở production). `PORT` do Render tự đặt.
 
@@ -133,5 +165,6 @@ Quay API về commit cũ không đụng database: commit cũ không có migratio
 ## 4. Giới hạn hiện tại
 
 - `NEXT_PUBLIC_API_URL` trên Vercel phải có tiền tố `/api/v1` (ví dụ `https://aquora-api-staging.onrender.com/api/v1`), giống `apps/web/.env.example`.
-- Email kích hoạt do Supabase Auth gửi (mẫu "Invite user"); cấu hình SMTP riêng, mẫu tiếng Việt và Redirect URLs trên trang Supabase theo `docs/operations/email.md`.
+- Email kích hoạt do Supabase Auth gửi (mẫu "Invite user"); chưa có SMTP riêng thì email không tới người ngoài tổ chức Supabase (xem "Hiện trạng").
 - Render gói free tự ngủ; đo tải và buổi thử phải dùng gói không ngủ.
+- Gemini gói miễn phí (Unpaid Services): Google được dùng nội dung gửi đi để cải thiện sản phẩm, nên chỉ thử bằng quiz và ảnh bài mẫu, không đưa bài làm thật lên staging. Hạn mức lượt gọi mỗi phút thấp: chấm nhiều câu cùng lúc có thể gặp lỗi 429, API thử lại 2 lần rồi chuyển câu sang "Cần chấm tay".

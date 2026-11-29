@@ -37,6 +37,7 @@ Làm sau khi staging đã chạy ([staging.md](staging.md) mục 1), vì product
 5. **Authentication → Emails → SMTP Settings**: bắt buộc dùng SMTP riêng (gói mặc định chỉ gửi vài email mỗi giờ), mẫu email tiếng Việt theo [operations/email.md](operations/email.md).
 6. **Authentication → Attack Protection**: bật CAPTCHA Turnstile theo [runbook mục 8.2](operations/runbook.md), dùng widget riêng có hostname của production.
 7. **Database → Backups**: xem bản sao lưu hằng ngày đã chạy; thử khôi phục một lần theo SCRUM-217 trước khi có dữ liệu thật.
+8. **Storage → New bucket**: tên `paper-sheets`, **tắt Public bucket**, giới hạn kích thước tệp 5 MB, MIME `image/jpeg`. Ảnh phiếu trắc nghiệm và tự luận lưu ở đây ([backend/paper-exams.md](backend/paper-exams.md) mục 5); chưa có bucket thì gửi ảnh trang phiếu trả `503 FILE_STORAGE_UNAVAILABLE`.
 
 ### 1.2 Render: API
 
