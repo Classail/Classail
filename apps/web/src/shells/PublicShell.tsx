@@ -10,28 +10,34 @@ import { useMe } from '../lib/session';
 import { useT } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
 import { gPrivacy } from '../lib/i18n/messages/g-privacy';
+import { gHelp } from '../lib/i18n/messages/g-help';
 
 /** Trang chung (đăng nhập, lỗi, vào bằng PIN, email): nền kem chấm bi, một cột ở giữa, màu vàng. */
 export function PublicShell({
   children,
   width = 440,
   nav = true,
+  top = false,
   className = '',
 }: {
   children: React.ReactNode;
   width?: number;
   nav?: boolean;
+  /** Canh nội dung lên trên thay vì giữa trang (trang dài hoặc đổi tab làm chiều cao thay đổi). */
+  top?: boolean;
   className?: string;
 }) {
   const me = useMe();
   const t = useT(aShell);
   const tp = useT(gPrivacy);
+  const th = useT(gHelp);
   return (
     <div
       className={`aq page-bg ${className}`}
       style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}
     >
       <header
+        className="public-header"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -56,7 +62,10 @@ export function PublicShell({
           </span>
         </Link>
         {nav && (
-          <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <span
+            className="public-header-nav"
+            style={{ display: 'flex', gap: 8, alignItems: 'center' }}
+          >
             <LanguageSwitch compact />
             <ThemeSwitch compact />
             {me ? (
@@ -78,7 +87,7 @@ export function PublicShell({
         style={{
           flex: 1,
           display: 'flex',
-          alignItems: 'center',
+          alignItems: top ? 'flex-start' : 'center',
           justifyContent: 'center',
           padding: '16px 16px 48px',
         }}
@@ -99,13 +108,15 @@ export function PublicShell({
         style={{
           padding: '16px 20px',
           display: 'flex',
+          flexWrap: 'wrap',
           justifyContent: 'center',
-          gap: 20,
+          gap: '8px 20px',
           borderTop: '1px solid var(--border)',
         }}
       >
         <Link to="/terms">{tp('footer.terms')}</Link>
         <Link to="/privacy">{tp('footer.privacy')}</Link>
+        <Link to={P.help()}>{th('footer')}</Link>
       </footer>
     </div>
   );

@@ -93,6 +93,7 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`       | Site Key của widget Turnstile production      |
    | `NEXT_PUBLIC_SENTRY_DSN`               | DSN dự án `aquora-web`                        |
    | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`       | `production`                                  |
+   | `NEXT_PUBLIC_SUPPORT_EMAIL`            | email hỗ trợ hiện ở trang Trợ giúp `/help`    |
 
    Không đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`: khung đăng nhập nhanh tự ẩn.
 
