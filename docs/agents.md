@@ -33,6 +33,8 @@ Antigravity còn đọc `.agents/rules/` và bản cũ `.agent/` (không có "s"
 | MCP cá nhân (Jira, Supabase…)          | Cấu hình trên máy mình, không commit                                                                                                             |
 | Cài đặt riêng của mình cho Claude Code | `.claude/settings.local.json` (đã gitignore)                                                                                                     |
 
+Skill tự viết của nhóm: `frontend-design` (thiết kế giao diện), `bug-report` (ghi Bug lên Jira theo `docs/bug-workflow.md`, cần MCP Atlassian cá nhân).
+
 Skill viết theo chuẩn Agent Skills: thư mục mang tên skill, trong có `SKILL.md` với frontmatter `name` và `description`. Viết bằng tiếng Việt như các tài liệu khác.
 
 ## 3. Claude Code dùng chung skill thế nào

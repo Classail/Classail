@@ -29,10 +29,11 @@ Bug mới tạo nằm ở **Idea**. Chủ dự án phân loại xong (mục 4) t
 
 ## 3. Ghi Bug trên Jira
 
-Hai cách tạo, cách nào cũng phải điền đủ mẫu mô tả bên dưới:
+Ba cách tạo, cách nào cũng phải điền đủ mẫu mô tả bên dưới. Không mở issue trên GitHub (repo đã tắt issue trống và dẫn sang Jira).
 
 - **Create** ở thanh trên cùng, chọn loại **Bug**: có đủ ô (mô tả, priority, labels…).
 - **+ Create** ngay trong một cột của [board SCRUM](https://project-datn.atlassian.net/jira/software/projects/SCRUM/boards/1): chọn loại Bug, gõ tiêu đề, Enter. Cách này chỉ lưu tiêu đề và Bug nằm ở cột đó. Tạo ở cột **Idea** để chủ dự án phân loại, rồi mở Bug vừa tạo để điền các trường và mẫu mô tả.
+- **Nhờ agent** (Claude Code, Codex, Cursor, Gemini CLI, Antigravity) bằng skill [`bug-report`](../.agents/skills/bug-report/SKILL.md): kể lỗi bằng lời, gửi kèm ảnh nếu có. Agent hỏi phần còn thiếu, tìm Bug trùng, chọn mức độ, nhãn, epic, người nhận theo mục 4, đưa bản nháp để bạn duyệt rồi mới tạo. Chuyển một issue GitHub sẵn có sang Jira cũng dùng skill này. Cần thêm connector (MCP) Atlassian trong công cụ của mình, đăng nhập bằng tài khoản Jira của chính mình để người báo là bạn (`docs/agents.md` mục 2). Ảnh, video thì kéo vào Bug trên Jira sau khi tạo nếu agent không tải lên được.
 
 | Trường   | Cách điền                                                                                                 |
 | -------- | --------------------------------------------------------------------------------------------------------- |
