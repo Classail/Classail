@@ -1,0 +1,134 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import type { ClassSummary, Paginated } from '@aquora/contracts';
+import { Link, useLocation } from '@/lib/router';
+import { Plus, Users } from 'lucide-react';
+import { Ic } from '../ui/Ic';
+import { P } from '../routes';
+import { api } from '../lib/api';
+import { useT } from '../lib/i18n';
+import { aShell } from '../lib/i18n/messages/a-shell';
+
+/**
+ * Danh sách lớp đang dùng cho thanh bên Giáo viên. Mỗi trang dựng lại TeacherShell nên giữ bản đã tải ở mức mô-đun:
+ * hiện ngay bản cũ rồi tải lại ngầm, tránh nhấp nháy khi chuyển trang.
+ */
+let cached: ClassSummary[] | null = null;
+
+function useTeacherClasses(enabled: boolean): ClassSummary[] | null {
+  const [classes, setClasses] = useState<ClassSummary[] | null>(cached);
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    api<Paginated<ClassSummary>>('/classes', { query: { pageSize: 100 } })
+      .then((res) => {
+        const active = res.data
+          .filter((c) => !c.archived)
+          .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+        cached = active;
+        if (alive) setClasses(active);
+      })
+      .catch(() => {
+        // Thanh bên không chặn trang khi lỗi mạng: giữ bản cũ, trang Lớp vẫn có danh sách đầy đủ.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [enabled]);
+  return classes;
+}
+
+const COLLAPSE_KEY = 'aq.teacherSide.collapsed';
+
+/** Trạng thái thu gọn thanh bên, nhớ trên máy. Đọc sau khi gắn để HTML máy chủ và máy khách khớp nhau. */
+export function useSideCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(COLLAPSE_KEY) === '1');
+    } catch {
+      /* chế độ riêng tư chặn localStorage: mặc định mở */
+    }
+  }, []);
+  const toggle = useCallback(() => {
+    setCollapsed((v) => {
+      try {
+        localStorage.setItem(COLLAPSE_KEY, v ? '0' : '1');
+      } catch {
+        /* bỏ qua */
+      }
+      return !v;
+    });
+  }, []);
+  return [collapsed, toggle];
+}
+
+/** Hai chữ đầu của tên lớp cho dải icon khi thanh bên thu gọn, ví dụ "CSC10004 · Nhóm 2" → "CS". */
+function classMark(name: string): string {
+  return (
+    name
+      .replace(/[^\p{L}\p{N}]/gu, '')
+      .slice(0, 2)
+      .toUpperCase() || '?'
+  );
+}
+
+/**
+ * Nhóm "Lớp của tôi": từng lớp đang dùng (lớp đang mở được tô), "Tất cả lớp" (kể cả lớp lưu trữ) và "Tạo lớp".
+ * `allActive` tô mục Tất cả lớp khi đang ở trang danh sách lớp.
+ */
+export function ClassNavGroup({
+  collapsed,
+  allActive,
+}: {
+  collapsed: boolean;
+  allActive: boolean;
+}) {
+  const t = useT(aShell);
+  const { pathname } = useLocation();
+  const classes = useTeacherClasses(true);
+  const current = /^\/teacher\/classes\/([^/]+)/.exec(pathname ?? '')?.[1];
+
+  return (
+    <>
+      <span className="navlabel" style={{ marginTop: 8 }}>
+        <span className="navtext">{t('teacherNav.groupClasses')}</span>
+      </span>
+      {classes?.map((c) => {
+        const on = c.id === current;
+        return (
+          <Link
+            key={c.id}
+            to={P.classDetail(c.id)}
+            className={`navitem navitem-class ${on ? 'navitem-active' : ''}`}
+            aria-current={on ? 'page' : undefined}
+            title={collapsed ? c.name : undefined}
+          >
+            <span className="classmark" aria-hidden>
+              {classMark(c.name)}
+            </span>
+            <span className="navtext">{c.name}</span>
+          </Link>
+        );
+      })}
+      <Link
+        to={P.classes}
+        className={`navitem ${allActive ? 'navitem-active' : ''}`}
+        aria-current={allActive ? 'page' : undefined}
+        title={collapsed ? t('teacherNav.allClasses') : undefined}
+      >
+        <Ic i={Users} size={18} />
+        <span className="navtext">{t('teacherNav.allClasses')}</span>
+      </Link>
+      <Link
+        to={`${P.classes}?new=1`}
+        className="navitem"
+        title={collapsed ? t('teacherNav.newClass') : undefined}
+      >
+        <Ic i={Plus} size={18} />
+        <span className="navtext">{t('teacherNav.newClass')}</span>
+      </Link>
+    </>
+  );
+}

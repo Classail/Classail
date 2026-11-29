@@ -60,16 +60,20 @@ export function Brand() {
 }
 
 /** Mục thanh bên về trang vào (C-01) để nhập mã PIN tham gia phòng như người chơi thường. */
-export function JoinPinNav() {
+export function JoinPinNav({ collapsed = false }: { collapsed?: boolean }) {
   const t = useT(aShell);
   return (
     <>
       <span className="navlabel" style={{ marginTop: 8 }}>
-        {t('join.group')}
+        <span className="navtext">{t('join.group')}</span>
       </span>
-      <Link to={P.enter} className="navitem">
+      <Link
+        to={P.enter}
+        className="navitem"
+        title={collapsed ? t('join.enterCode') : undefined}
+      >
         <Ic i={KeyRound} size={18} />
-        {t('join.enterCode')}
+        <span className="navtext">{t('join.enterCode')}</span>
       </Link>
     </>
   );

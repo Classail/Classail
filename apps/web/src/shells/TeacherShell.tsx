@@ -1,8 +1,10 @@
 'use client';
 
-import { Link } from '@/lib/router';
+import { Link, useLocation } from '@/lib/router';
 import {
   BookOpen,
+  ChevronsLeft,
+  ChevronsRight,
   DoorOpen,
   Gamepad2,
   KeyRound,
@@ -14,6 +16,7 @@ import {
 import { Ic } from '../ui/Ic';
 import { RoleBadge, type Role } from '../ui/Badge';
 import { P } from '../routes';
+import { FEATURES } from '../lib/features';
 import {
   canTeachClasses,
   isPersonalAuthor,
@@ -23,6 +26,7 @@ import {
 import { AccountMenu } from './AccountMenu';
 import { useIsMobile } from '../mock/demo';
 import { Bell_, Brand, JoinPinNav, LogoMark } from './parts';
+import { ClassNavGroup, useSideCollapsed } from './TeacherClassNav';
 import { useT } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
 
@@ -43,7 +47,8 @@ export type TeacherNav = TeacherNavId;
 const navId = (n: TeacherNav): TeacherNavId => n;
 
 /**
- * Teacher workspace (≥1024): thanh bên 256px, nội dung một cột rộng tối đa 1120px.
+ * Teacher workspace (≥1024): thanh bên 256px, nội dung một cột rộng tối đa 1120px. Thanh bên có nhóm "Lớp của tôi"
+ * (từng lớp đang dùng) và thu gọn được thành dải icon 76px, nhớ lựa chọn trên máy.
  * `role="admin"` là khung Quản trị tổ chức: màu tím, menu chỉ có quản lý thành viên.
  * Bỏ trống `role` thì theo giao diện đang dùng (màn chung như Tài khoản, Thông báo).
  */
@@ -71,6 +76,8 @@ export function TeacherShell({
   const t = useT(aShell);
   // Dưới 1024px thanh bên 256px chiếm chỗ và đè lên nội dung khi xuống dòng: đổi sang thanh trên gọn.
   const narrow = useIsMobile();
+  const [collapsed, toggleCollapsed] = useSideCollapsed();
+  const { pathname } = useLocation();
   const activeId = navId(active);
   const items: { id: TeacherNavId; icon: typeof User; to: string }[] =
     role === 'admin'
@@ -83,8 +90,19 @@ export function TeacherShell({
             ? [
                 { id: 'subjects' as const, icon: BookOpen, to: P.subjects },
                 { id: 'classes' as const, icon: Users, to: P.classes },
-                { id: 'games' as const, icon: Gamepad2, to: P.games },
-                { id: 'examRooms' as const, icon: DoorOpen, to: P.examRooms },
+                // Trò chơi, Phòng thi ẩn ở v1.0 (lib/features.ts).
+                ...(FEATURES.games
+                  ? [{ id: 'games' as const, icon: Gamepad2, to: P.games }]
+                  : []),
+                ...(FEATURES.examRooms
+                  ? [
+                      {
+                        id: 'examRooms' as const,
+                        icon: DoorOpen,
+                        to: P.examRooms,
+                      },
+                    ]
+                  : []),
               ]
             : []),
         ];
@@ -99,11 +117,18 @@ export function TeacherShell({
       to={it.to}
       className={`navitem ${it.id === activeId ? 'navitem-active' : ''}`}
       aria-current={it.id === activeId ? 'page' : undefined}
+      title={collapsed ? t(`teacherNav.${it.id}`) : undefined}
     >
       <Ic i={it.icon} size={18} />
-      {t(`teacherNav.${it.id}`)}
+      <span className="navtext">{t(`teacherNav.${it.id}`)}</span>
     </Link>
   );
+  // Thanh bên rộng: lớp nằm trong nhóm "Lớp của tôi" nên bỏ mục Lớp ở nhóm Làm việc. Mục đang chọn của trang lớp
+  // (`classes`) được tô ở nhóm đó: trang danh sách tô "Tất cả lớp", trang một lớp tô đúng lớp.
+  const sideItems = items.filter((it) => it.id !== 'classes');
+  const classGroup = role !== 'admin' && orgTeacher;
+  const onClassList =
+    activeId === 'classes' && /^\/teacher\/classes\/?$/.test(pathname ?? '');
   const content = (
     <div
       style={{
@@ -351,12 +376,12 @@ export function TeacherShell({
     >
       <nav
         aria-label={t('navigation')}
-        className="teacher-side"
+        className={`teacher-side ${collapsed ? 'is-collapsed' : ''}`}
         style={{
-          flex: '0 0 256px',
+          flex: collapsed ? '0 0 76px' : '0 0 256px',
           // Không để tên tổ chức dài đẩy thanh bên rộng ra.
           minWidth: 0,
-          maxWidth: 256,
+          maxWidth: collapsed ? 76 : 256,
           display: 'flex',
           flexDirection: 'column',
           gap: 6,
@@ -368,18 +393,45 @@ export function TeacherShell({
           minHeight: '100vh',
         }}
       >
-        <Brand />
-        <div style={{ padding: '0 8px 6px' }}>{roleBadge}</div>
+        <div className="side-head">
+          {collapsed ? (
+            <Link
+              to={P.enter}
+              aria-label={t('backToEnter')}
+              className="side-logo"
+            >
+              <LogoMark />
+            </Link>
+          ) : (
+            <Brand />
+          )}
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon btn-sm side-toggle"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? t('expandSide') : t('collapseSide')}
+            aria-expanded={!collapsed}
+            title={collapsed ? t('expandSide') : t('collapseSide')}
+          >
+            <Ic i={collapsed ? ChevronsRight : ChevronsLeft} size={18} />
+          </button>
+        </div>
+        {!collapsed && <div style={{ padding: '0 8px 6px' }}>{roleBadge}</div>}
         <span className="navlabel">
-          {role === 'admin'
-            ? t('teacherNav.groupOrg')
-            : t('teacherNav.groupWork')}
+          <span className="navtext">
+            {role === 'admin'
+              ? t('teacherNav.groupOrg')
+              : t('teacherNav.groupWork')}
+          </span>
         </span>
-        {items.map(link)}
+        {(classGroup ? sideItems : items).map(link)}
+        {classGroup && (
+          <ClassNavGroup collapsed={collapsed} allActive={onClassList} />
+        )}
         {tail.map(link)}
-        {role !== 'admin' && <JoinPinNav />}
+        {role !== 'admin' && <JoinPinNav collapsed={collapsed} />}
         <div style={{ flex: 1 }} />
-        <AccountMenu />
+        <AccountMenu rail={collapsed} />
       </nav>
       <main
         style={{

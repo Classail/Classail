@@ -46,20 +46,20 @@ Làm sau khi staging đã chạy ([staging.md](staging.md) mục 1), vì product
 3. Vùng **Singapore**; gói trả phí thấp nhất không ngủ. **Health Check Path:** `/api/v1/health`. **Auto-Deploy:** tắt (workflow gọi Deploy Hook).
 4. **Environment:**
 
-   | Biến                                                    | Giá trị                                                                                          |
-   | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-   | `NODE_ENV`                                              | `production`                                                                                     |
-   | `WEB_ORIGIN`                                            | địa chỉ web production (thêm tên miền riêng nếu có, cách nhau bằng dấu phẩy)                     |
-   | `DATABASE_URL`                                          | Transaction pooler (cổng 6543) của `aquora-prod`                                                 |
-   | `SUPABASE_URL`                                          | `https://<ref>.supabase.co` của `aquora-prod`                                                    |
-   | `SUPABASE_SECRET_KEY`                                   | khoá `sb_secret_…` của `aquora-prod`                                                             |
-   | `SUPABASE_JWKS_URL`                                     | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`                                        |
-   | `REDIS_URL`                                             | Internal URL của Key Value production (mục 1.3)                                                  |
-   | `TRUST_PROXY`                                           | `1`                                                                                              |
-   | `SENTRY_DSN`                                            | DSN dự án `aquora-api` (cùng dự án Sentry với staging, khác environment)                         |
-   | `SENTRY_ENVIRONMENT`                                    | `production`                                                                                     |
-   | `GEMINI_API_KEY`                                        | chỉ đặt khi dự án Google Cloud đã bật Cloud Billing (ADR-0007, SCRUM-212); chưa bật thì để trống |
-   | `ESSAY_AI_BUDGET_EXAM_USD`, `ESSAY_AI_BUDGET_MONTH_USD` | hạn mức chi cho chấm tự luận bằng AI, xem `apps/api/.env.example`                                |
+   | Biến                                                    | Giá trị                                                                                                            |
+   | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+   | `NODE_ENV`                                              | `production`                                                                                                       |
+   | `WEB_ORIGIN`                                            | địa chỉ web production (thêm tên miền riêng nếu có, cách nhau bằng dấu phẩy)                                       |
+   | `DATABASE_URL`                                          | Transaction pooler (cổng 6543) của `aquora-prod`                                                                   |
+   | `SUPABASE_URL`                                          | `https://<ref>.supabase.co` của `aquora-prod`                                                                      |
+   | `SUPABASE_SECRET_KEY`                                   | khoá `sb_secret_…` của `aquora-prod`                                                                               |
+   | `SUPABASE_JWKS_URL`                                     | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`                                                          |
+   | `REDIS_URL`                                             | Internal URL của Key Value production (mục 1.3)                                                                    |
+   | `TRUST_PROXY`                                           | `1`                                                                                                                |
+   | `SENTRY_DSN`                                            | DSN dự án `aquora-api` (cùng dự án Sentry với staging, khác environment)                                           |
+   | `SENTRY_ENVIRONMENT`                                    | `production`                                                                                                       |
+   | `GEMINI_API_KEY`                                        | để trống ở v1.0: AI tạm dừng (chốt 29/11/2026, ADR-0007); v1.1 chỉ đặt khi dự án Google Cloud đã bật Cloud Billing |
+   | `ESSAY_AI_BUDGET_EXAM_USD`, `ESSAY_AI_BUDGET_MONTH_USD` | hạn mức chi cho chấm tự luận bằng AI, xem `apps/api/.env.example`                                                  |
 
    Không đặt `AUTH_DEV_BYPASS` (API từ chối khởi động nếu bật ở production). `PORT` do Render tự đặt. Thiếu biến bắt buộc thì API không khởi động và ghi rõ biến nào trong log.
 
@@ -84,16 +84,18 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
 
 5. **Environment Variables** (chỉ môi trường Production):
 
-   | Biến                                   | Giá trị                                       |
-   | -------------------------------------- | --------------------------------------------- |
-   | `NEXT_PUBLIC_API_URL`                  | địa chỉ API production, thêm `/api/v1`        |
-   | `NEXT_PUBLIC_SUPABASE_URL`             | `https://<ref>.supabase.co` của `aquora-prod` |
-   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | khoá `sb_publishable_…` của `aquora-prod`     |
-   | `NEXT_PUBLIC_AUTH_DEV_BYPASS`          | `false`                                       |
-   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`       | Site Key của widget Turnstile production      |
-   | `NEXT_PUBLIC_SENTRY_DSN`               | DSN dự án `aquora-web`                        |
-   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`       | `production`                                  |
-   | `NEXT_PUBLIC_SUPPORT_EMAIL`            | email hỗ trợ hiện ở trang Trợ giúp `/help`    |
+   | Biến                                          | Giá trị                                                                          |
+   | --------------------------------------------- | -------------------------------------------------------------------------------- |
+   | `NEXT_PUBLIC_API_URL`                         | địa chỉ API production, thêm `/api/v1`                                           |
+   | `NEXT_PUBLIC_SUPABASE_URL`                    | `https://<ref>.supabase.co` của `aquora-prod`                                    |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`        | khoá `sb_publishable_…` của `aquora-prod`                                        |
+   | `NEXT_PUBLIC_AUTH_DEV_BYPASS`                 | `false`                                                                          |
+   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`              | Site Key của widget Turnstile production                                         |
+   | `NEXT_PUBLIC_SENTRY_DSN`                      | DSN dự án `aquora-web`                                                           |
+   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `production`                                                                     |
+   | `NEXT_PUBLIC_SUPPORT_EMAIL`                   | email hỗ trợ hiện ở trang Trợ giúp `/help`                                       |
+   | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống ở v1.0 (ẩn bài kiểm tra giấy); `on` ở v1.1 khi phát hành app giảng viên |
+   | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống ở v1.0 (ẩn Trò chơi, Phòng thi); `on` ở v1.1                            |
 
    Không đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`: khung đăng nhập nhanh tự ẩn.
 

@@ -27,6 +27,7 @@ import {
   type BadgeKind,
 } from '../../ui';
 import { P, BASE_URL } from '../../routes';
+import { FEATURES } from '../../lib/features';
 import { api, errorMessage } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { Forbidden } from './Gate';
@@ -197,12 +198,16 @@ export default function ClassDetail() {
       {...head(
         cls.archived ? undefined : (
           <div style={{ display: 'flex', gap: 8 }}>
-            <Button variant="secondary" to={P.paperExams(cls.id)}>
-              {t('detail.paperExams')}
-            </Button>
-            <Button variant="secondary" to={P.essayExams(cls.id)}>
-              {t('detail.essayExams')}
-            </Button>
+            {FEATURES.paperExams && (
+              <>
+                <Button variant="secondary" to={P.paperExams(cls.id)}>
+                  {t('detail.paperExams')}
+                </Button>
+                <Button variant="secondary" to={P.essayExams(cls.id)}>
+                  {t('detail.essayExams')}
+                </Button>
+              </>
+            )}
             <Button variant="secondary" to={P.classTools(cls.id)}>
               {t('detail.tools')}
             </Button>
