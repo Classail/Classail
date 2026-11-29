@@ -55,6 +55,7 @@ Kiểm ngày 22/11/2026 trên "Gemini API Additional Terms of Service" (`ai.goog
 - Gói được tính theo dự án của khoá: bật Cloud Billing là Paid Services kể cả khi lượng dùng vẫn trong hạn mức miễn phí.
 - Điều khoản yêu cầu người dùng từ 18 tuổi và dùng cho mục đích công việc. Người gọi AI là giảng viên; bài làm là của sinh viên đại học (thường từ 18 tuổi), đã bỏ họ tên và MSSV trước khi gửi (RB-80).
 - **Hiện trạng 22/11/2026:** dự án của `GEMINI_API_KEY` **chưa bật thanh toán**, tức đang ở Unpaid Services. Chỉ được thử bằng ảnh mẫu không phải bài thật. Trước buổi chấm tự luận thật đầu tiên: bật Cloud Billing cho dự án đó, ghi ngày bật vào bảng dưới; chưa bật thì để trống `GEMINI_API_KEY` ở môi trường dùng thật (mọi câu thành "Cần chấm tay").
+- **29/11/2026:** chủ dự án chốt staging dùng khoá gói Unpaid Services vì staging chỉ chứa dữ liệu mẫu (`docs/staging.md` mục 4); production vẫn để trống `GEMINI_API_KEY` đến khi bật Cloud Billing.
 
 | Ngày       | Gói             | Người kiểm     | Ghi chú                                         |
 | ---------- | --------------- | -------------- | ----------------------------------------------- |
