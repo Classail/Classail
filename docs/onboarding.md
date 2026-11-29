@@ -8,6 +8,7 @@ Tệp này đăng công khai trên site tài liệu: không ghi secret, mật kh
 
 - **Aquora (Intelligent Assessment Platform)**: nền tảng quiz cho lớp học. Hai chế độ chính: **quiz trực tiếp** (giáo viên mở phòng, người chơi vào bằng PIN, timer từng câu, leaderboard) và **bài tự làm** giao theo lớp (lưu tiến độ, nộp một lần, giáo viên đóng bài và công bố). Thêm: tổ chức (trường đăng ký gói Enterprise, mời thành viên, gán vai trò), quiz công khai (ai cũng tự chơi, người soạn quiz nhân bản được).
 - Đồ án capstone. MVP hoàn thiện trong 09/11 đến 13/11/2026 (Sprint 0 trên Jira, dự án `SCRUM`); **bản phát hành v1.0 ngày 25/12/2026** cho giảng viên và sinh viên thật.
+- **Phạm vi v1.0 (chủ dự án chốt 29/11/2026):** không có AI. Không đặt `GEMINI_API_KEY`: quiz bật Công khai vào hàng chờ cho quản trị nền tảng duyệt tay, bài tự luận không có gợi ý điểm. Bài kiểm tra giấy (trắc nghiệm, tự luận) cần app giảng viên để quét nên ẩn trên web sau cờ `NEXT_PUBLIC_PAPER_EXAMS`, bật lại ở v1.1 cùng app và AI. Trò chơi lớp học và Phòng thi (sơ đồ phòng, buổi thi, đồng hồ) cũng sang v1.1, ẩn sau cờ `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS`.
 - Nguồn sự thật, theo thứ tự ưu tiên khi mâu thuẫn: BRD v1.0 (`docs/brd/IAP_BRD_MVP_v1.0.md`, mã BR, RB, AC, NFR) → các ADR trong `docs/adr` → `DESIGN.md` → code.
 
 ## 2. Hiện trạng (cập nhật 28/11/2026, Sprint 1)
@@ -30,7 +31,7 @@ Cập nhật bảng này khi xong một mốc.
 
 Việc còn lại tới bản phát hành v1.0 (25/12/2026; xem Jira để biết người nhận và sprint):
 
-- Staging: thêm khoá Sentry, Turnstile, `GEMINI_API_KEY` gói trả phí; thử nhanh toàn bộ luồng; bật billing Gemini và thử thật AI kiểm duyệt, chấm tự luận; sao lưu và thử khôi phục; đo tải 1000 người.
+- Staging: thêm khoá Sentry, Turnstile; thử nhanh toàn bộ luồng và kiểm thử theo khu vực (mỗi thành viên một task, lỗi ghi Bug nhãn `staging`); sao lưu và thử khôi phục; đo tải 1000 người. AI (kiểm duyệt, gợi ý điểm) đã thử trên staging ngày 29/11 nhưng tạm dừng, làm tiếp ở v1.1.
 - Các lỗi còn mở từ lượt soát nghiệp vụ 21/11 (`docs/testing/soat-nghiep-vu-2026-11-21.md`) và các task đang Testing chờ thử lại trên staging.
 - Buổi thử với giảng viên và sinh viên HCMUS trên staging (F39, `docs/testing/user-trial.md`), 14–16/12.
 - Đóng băng tính năng từ 20/12, nghiệm thu (F7: đo tải, mất mạng trên thiết bị thật, runbook mục 6), dựng production và phát hành v1.0 (F24, `docs/production.md`).

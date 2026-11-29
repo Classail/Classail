@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   AssignmentSummary,
   ClassDetail,
   ClassSummary,
   Paginated,
 } from '@aquora/contracts';
-import { Link, useNavigate } from '@/lib/router';
+import { Link, useNavigate, useSearchParams } from '@/lib/router';
 import { Plus } from 'lucide-react';
 import { TeacherShell } from '../../shells';
 import {
@@ -103,6 +103,15 @@ export default function Classes() {
     setName('');
     setOpen(true);
   };
+  // Mục "Tạo lớp" ở thanh bên dẫn tới `?new=1`: mở hộp tạo lớp rồi bỏ tham số để tải lại trang không mở lần nữa.
+  const [params, setParams] = useSearchParams();
+  const wantsNew = params.get('new') === '1';
+  useEffect(() => {
+    if (!wantsNew) return;
+    openDialog();
+    setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsNew]);
 
   return (
     <TeacherShell

@@ -196,6 +196,10 @@
     flex-basis: 208px !important;
     max-width: 208px !important;
   }
+  .teacher-side.is-collapsed {
+    flex-basis: 76px !important;
+    max-width: 76px !important;
+  }
   .table th,
   .table td {
     padding-left: 10px;
@@ -234,6 +238,71 @@
     top: 58px;
     flex-direction: column-reverse;
   }
+}
+
+/* Thanh bên Giáo viên: đầu thanh có nút thu gọn; nhóm "Lớp của tôi"; khi thu gọn còn dải icon 76px, chữ hiện ở title. */
+.side-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.side-head > a:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.side-head .side-toggle {
+  flex: none;
+  margin-top: 10px;
+  color: var(--text-muted);
+}
+.side-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+}
+.teacher-side .navtext {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.classmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--role-bg);
+  color: var(--role-ink);
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.teacher-side.is-collapsed .side-head {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+.teacher-side.is-collapsed .side-head .side-toggle {
+  margin-top: 0;
+}
+.teacher-side.is-collapsed .navtext {
+  display: none;
+}
+.teacher-side.is-collapsed .navitem {
+  justify-content: center;
+  padding: 0;
+}
+.teacher-side.is-collapsed .navlabel {
+  justify-content: center;
+  height: 1px;
+  margin: 8px 10px;
+  padding: 0;
+  background: var(--border);
 }
 
 /* Trang chung trên điện thoại (PublicShell): logo một hàng, chọn ngôn ngữ, giao diện và nút đăng nhập xuống hàng dưới

@@ -1,7 +1,7 @@
 # ADR-0007: Gợi ý điểm tự luận viết tay bằng Gemini
 
 - Ngày: 21/11/2026
-- Trạng thái: **đề xuất** (chờ số đo trên bộ ảnh thật của F31 để chốt mô hình mặc định)
+- Trạng thái: **đề xuất, tạm dừng** (29/11/2026 chủ dự án chốt AI không thuộc v1.0, làm tiếp ở v1.1; vẫn chờ số đo trên bộ ảnh thật của F31 để chốt mô hình mặc định)
 - Căn cứ: BRD v0.9 BR-17, RB-78 đến RB-81, NFR-14, NFR-15, RISK-10 đến RISK-12; ADR-0005 (đọc phiếu ở API), ADR-0006 (app giảng viên)
 - Mã nguồn: `apps/api/src/modules/essay-exams/essay-exams.grader.ts`, `essay-exams.grading.ts`; đặc tả `docs/backend/essay-exams.md`
 - Task Jira: SCRUM-165
