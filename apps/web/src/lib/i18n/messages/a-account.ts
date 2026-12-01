@@ -1,11 +1,24 @@
 import { defineMessages } from '../core';
 
-/** Trang Tài khoản (C-07), Thông báo (N-01) và xem trước email hệ thống (E-01..E-04). */
+/** Trang Cài đặt (C-07, gồm mục Tài khoản), Thông báo (N-01) và xem trước email hệ thống (E-01..E-04). */
 export const aAccount = defineMessages(
   {
+    settings: {
+      title: 'Cài đặt',
+      sub: 'Tài khoản, giao diện, ngôn ngữ và quyền riêng tư',
+      navLabel: 'Các mục cài đặt',
+      section: {
+        account: 'Tài khoản',
+        appearance: 'Giao diện',
+        language: 'Ngôn ngữ',
+        privacy: 'Quyền riêng tư',
+      },
+      appearanceIntro:
+        'Chọn giao diện sáng, tối hoặc theo thiết bị. Lựa chọn lưu theo tài khoản nên máy khác cũng giữ.',
+      languageIntro:
+        'Chọn ngôn ngữ của giao diện. Lựa chọn lưu theo tài khoản nên máy khác cũng giữ.',
+    },
     account: {
-      title: 'Tài khoản',
-      sub: 'Hồ sơ, tổ chức và đăng nhập',
       loading: 'Đang tải',
       loadFailedTitle: 'Không tải được tài khoản',
       loadFailedText: 'Máy chủ không phản hồi. Kiểm tra mạng rồi bấm Thử lại.',
@@ -126,9 +139,22 @@ export const aAccount = defineMessages(
     },
   },
   {
+    settings: {
+      title: 'Settings',
+      sub: 'Account, appearance, language and privacy',
+      navLabel: 'Settings sections',
+      section: {
+        account: 'Account',
+        appearance: 'Appearance',
+        language: 'Language',
+        privacy: 'Privacy',
+      },
+      appearanceIntro:
+        'Choose light, dark or match your device. Saved to your account, so your other devices keep it too.',
+      languageIntro:
+        'Choose the interface language. Saved to your account, so your other devices keep it too.',
+    },
     account: {
-      title: 'Account',
-      sub: 'Profile, organizations and sign-in',
       loading: 'Loading',
       loadFailedTitle: "Couldn't load your account",
       loadFailedText:

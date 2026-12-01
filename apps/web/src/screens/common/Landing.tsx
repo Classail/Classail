@@ -182,9 +182,15 @@ export function Landing() {
           <span className="sm md" style={{ flex: 1 }}>
             {t('landing.join')}
           </span>
-          <LanguageSwitch compact />
-          <ThemeSwitch compact />
-          {me && <AccountMenu compact />}
+          {/* Đã đăng nhập: ngôn ngữ, giao diện đổi trong Cài đặt (menu tài khoản); khách đổi ở đây. */}
+          {me ? (
+            <AccountMenu compact />
+          ) : (
+            <>
+              <LanguageSwitch compact />
+              <ThemeSwitch compact />
+            </>
+          )}
         </header>
         <form
           onSubmit={(e) => void submit(e)}
@@ -294,8 +300,7 @@ export function Landing() {
         <LogoMark />
         <span className="h2">Aquora</span>
         <span style={{ flex: 1 }} />
-        <LanguageSwitch compact />
-        <ThemeSwitch compact />
+        {/* Đã đăng nhập: ngôn ngữ, giao diện đổi trong Cài đặt (menu tài khoản); khách đổi ở đây. */}
         {me ? (
           <>
             <WorkspaceLinks />
@@ -303,6 +308,8 @@ export function Landing() {
           </>
         ) : (
           <>
+            <LanguageSwitch compact />
+            <ThemeSwitch compact />
             <Button to={P.login()} variant="ghost">
               {t('landing.signIn')}
             </Button>

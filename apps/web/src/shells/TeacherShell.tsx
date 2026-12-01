@@ -39,8 +39,7 @@ export type TeacherNavId =
   | 'games'
   | 'examRooms'
   | 'members'
-  | 'platform'
-  | 'account';
+  | 'platform';
 
 export type TeacherNav = TeacherNavId;
 
@@ -50,7 +49,8 @@ const navId = (n: TeacherNav): TeacherNavId => n;
  * Teacher workspace (≥1024): thanh bên 256px, nội dung một cột rộng tối đa 1120px. Thanh bên có nhóm "Lớp của tôi"
  * (từng lớp đang dùng) và thu gọn được thành dải icon 76px, nhớ lựa chọn trên máy.
  * `role="admin"` là khung Quản trị tổ chức: màu tím, menu chỉ có quản lý thành viên.
- * Bỏ trống `role` thì theo giao diện đang dùng (màn chung như Tài khoản, Thông báo).
+ * Bỏ trống `role` thì theo giao diện đang dùng (màn chung như Thông báo). Bỏ trống `active` khi trang
+ * không ứng với mục nào của thanh bên (Thông báo).
  */
 export function TeacherShell({
   title,
@@ -64,7 +64,7 @@ export function TeacherShell({
   title: React.ReactNode;
   sub?: React.ReactNode;
   actions?: React.ReactNode;
-  active: TeacherNav;
+  active?: TeacherNav;
   role?: Extract<Role, 'teacher' | 'admin'>;
   children: React.ReactNode;
   banner?: React.ReactNode;
@@ -78,7 +78,7 @@ export function TeacherShell({
   const narrow = useIsMobile();
   const [collapsed, toggleCollapsed] = useSideCollapsed();
   const { pathname } = useLocation();
-  const activeId = navId(active);
+  const activeId = active && navId(active);
   const items: { id: TeacherNavId; icon: typeof User; to: string }[] =
     role === 'admin'
       ? [{ id: 'members', icon: Users, to: P.orgMembers }]
@@ -107,7 +107,7 @@ export function TeacherShell({
             : []),
         ];
   // Quản trị nền tảng (RB-98): chỉ hiện với tài khoản có cờ, ở mọi giao diện.
-  // Tài khoản không có mục riêng: đã có trong menu người dùng (AccountMenu).
+  // Cài đặt không có mục riêng: đã có trong menu người dùng (AccountMenu).
   const tail: typeof items = me?.isPlatformAdmin
     ? [{ id: 'platform' as const, icon: ShieldCheck, to: P.platform }]
     : [];

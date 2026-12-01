@@ -54,7 +54,7 @@ Quy tắc:
 - Chữ trên mặt nút sáng (Sóng, Trời, San hô) là `sea-ink`; chỉ nút Khơi (`sea-deep`) dùng chữ trắng.
 - Trạng thái và lỗi không bao giờ chỉ thể hiện bằng màu: luôn có chữ, nhãn có chấm tròn hoặc icon (NFR-05).
 - Mỗi màn chỉ có **một** vùng dùng `live`. Ở sảnh chờ đó là PIN; khi có câu hỏi đó là timer.
-- Người dùng chọn Sáng, Tối hoặc Theo máy ở trang Tài khoản (F55, RB-97); Sân khấu khai báo sau nên màn live không đổi theo lựa chọn này.
+- Người dùng chọn Sáng, Tối hoặc Theo máy ở hộp Cài đặt, mục Giao diện (mở từ menu tài khoản; F55, RB-97); Sân khấu khai báo sau nên màn live không đổi theo lựa chọn này.
 
 ## 3. Chữ
 

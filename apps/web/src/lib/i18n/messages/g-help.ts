@@ -101,11 +101,11 @@ export const gHelp = defineMessages(
     },
     account: {
       settings: {
-        title: 'Cài đặt tài khoản',
-        s1: 'Mở menu tài khoản (tên của bạn ở góc màn hình) và chọn Tài khoản.',
-        s2: 'Đổi Tên hiển thị ở Hồ sơ. Chọn Ngôn ngữ (Tiếng Việt hoặc English) và Giao diện Sáng, Tối hoặc Theo máy.',
+        title: 'Cài đặt',
+        s1: 'Mở menu tài khoản (tên của bạn ở góc màn hình) và chọn Cài đặt. Trên điện thoại, Người học bấm Cài đặt ở thanh dưới.',
+        s2: 'Ở mục Tài khoản, đổi Tên hiển thị trong Hồ sơ. Mục Giao diện chọn Sáng, Tối hoặc Theo máy; mục Ngôn ngữ chọn Tiếng Việt hoặc English.',
         s3: 'Bấm Đổi mật khẩu để nhận mã và liên kết đặt lại qua email (hiệu lực 1 giờ). Quên mật khẩu thì bấm Quên mật khẩu? ở trang đăng nhập.',
-        s4: 'Ở Dữ liệu cá nhân, bấm Tải dữ liệu của tôi để tải bản JSON, hoặc Xoá tài khoản của tôi. Xoá tài khoản không hoàn tác được; tên và email được ẩn danh, kết quả học tập vẫn giữ cho lớp.',
+        s4: 'Ở mục Quyền riêng tư, bấm Tải dữ liệu của tôi để tải bản JSON, hoặc Xoá tài khoản của tôi. Xoá tài khoản không hoàn tác được; tên và email được ẩn danh, kết quả học tập vẫn giữ cho lớp.',
       },
       report: {
         title: 'Báo cáo quiz vi phạm',
@@ -220,11 +220,11 @@ export const gHelp = defineMessages(
     },
     account: {
       settings: {
-        title: 'Account settings',
-        s1: 'Open the account menu (your name in the corner of the screen) and choose Account.',
-        s2: 'Change your display name under Profile. Choose the language (Tiếng Việt or English) and the appearance: Light, Dark or System.',
+        title: 'Settings',
+        s1: 'Open the account menu (your name in the corner of the screen) and choose Settings. On a phone, learners tap Settings in the bottom bar.',
+        s2: 'Under Account, change your display name in Profile. Under Appearance, choose Light, Dark or System; under Language, choose Tiếng Việt or English.',
         s3: 'Select Change password to get a reset code and link by email (valid for 1 hour). If you forgot your password, select Forgot password? on the sign-in page.',
-        s4: 'Under Personal data, select Download my data to get a JSON copy, or Delete my account. Deleting cannot be undone; your name and email are anonymized and your results stay with the class.',
+        s4: 'Under Privacy, select Download my data to get a JSON copy, or Delete my account. Deleting cannot be undone; your name and email are anonymized and your results stay with the class.',
       },
       report: {
         title: 'Report a quiz',
