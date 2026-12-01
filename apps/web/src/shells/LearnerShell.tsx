@@ -192,10 +192,7 @@ export function LearnerShell({
     <span
       style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}
     >
-      <LogoMark />
-      <span className="h3" style={{ fontSize: 20 }}>
-        Aquora
-      </span>
+      <LogoMark wordmark={20} />
       <RoleBadge role={role} />
       <span
         className="md"

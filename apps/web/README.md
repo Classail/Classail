@@ -23,7 +23,7 @@ src/
     layout.tsx    font Be Vietnam Pro và Bricolage Grotesque (Fontsource, đóng gói cục bộ), metadata, Providers; icon.svg, apple-icon.png, opengraph-image.png
     not-found.tsx 404 (C-06)
   screens/        màn hình theo nhóm: common · teacher · live (host + khách + live lớp) · learner · admin
-  ui/             thành phần dùng chung (giao diện v3.0): Button (nút nổi), Form, Badge, Feedback, Layout (Card, Dialog, Choice…), Character (nhân vật SVG), Toast, Brand (logo Giọt hỏi), Illustrations (31 hình vẽ tay, sinh từ canvas)
+  ui/             thành phần dùng chung (giao diện v3.0): Button (nút nổi), Form, Badge, Feedback, Layout (Card, Dialog, Choice…), Character (nhân vật SVG), Toast, Brand (logo Thuyền giấy, chữ Aquora vẽ tay), Illustrations (31 hình vẽ tay, sinh từ canvas)
   shells/         khung theo vai trò: TeacherShell, LearnerShell, GuestShell, HostShell, PublicShell
   components/     Providers (gắn trình duyệt, tải phiên, Toaster), Guards (RequireAuth, RequireMode, RequireOrgTeacher)
   lib/            api.ts (gọi REST, lỗi ApiError), query.ts (useApiQuery), session.ts (GET /me, giao diện đang dùng),

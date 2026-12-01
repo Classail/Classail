@@ -214,10 +214,7 @@ export function TeacherShell({
               textDecoration: 'none',
             }}
           >
-            <LogoMark />
-            <span className="h3" style={{ fontSize: 20 }}>
-              Aquora
-            </span>
+            <LogoMark wordmark={20} />
           </Link>
           <nav
             aria-label={t('navigation')}
@@ -309,10 +306,7 @@ export function TeacherShell({
                 textDecoration: 'none',
               }}
             >
-              <LogoMark size={32} />
-              <span className="h3" style={{ fontSize: 19 }}>
-                Aquora
-              </span>
+              <LogoMark size={32} wordmark={19} />
             </Link>
             {roleBadge}
             <span style={{ flex: 1 }} />

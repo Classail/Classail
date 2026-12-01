@@ -33,7 +33,7 @@ export default function RoomClosed() {
           };
   return (
     <GuestShell
-      title="Aquora"
+      title={t('room.title')}
       footer={
         <>
           <Button full to={P.joinRoom()}>
