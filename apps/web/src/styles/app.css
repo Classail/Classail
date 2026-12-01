@@ -60,7 +60,7 @@
     width: 56px;
     height: 56px;
     font-size: 24px;
-    background: rgba(12, 12, 20, 0.14);
+    background: rgba(1, 15, 24, 0.14);
     color: var(--on-choice);
     font-family: var(--font-display);
     font-weight: 800;
@@ -318,5 +318,51 @@
     justify-content: flex-end;
     gap: 6px !important;
     margin-left: auto;
+  }
+}
+
+/* Trang đăng nhập, đăng ký trên desktop: tấm minh hoạ lớp học (khối xanh biển) bên trái thẻ. */
+@layer components {
+  .auth-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+    gap: 24px;
+    align-items: start;
+  }
+  .auth-art {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 36px 32px 28px;
+    border-radius: var(--radius-2xl);
+    background: var(--sea-deep);
+    color: #ffffff;
+    overflow: hidden;
+    position: sticky;
+    top: 88px;
+  }
+  .auth-art .ill {
+    margin-top: 20px;
+    align-self: center;
+  }
+  .auth-art-title {
+    font-family: var(--font-display);
+    font-size: 30px;
+    line-height: 36px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    max-width: 22ch;
+  }
+  .auth-art-text {
+    color: var(--sea-foam);
+    max-width: 40ch;
+  }
+  @media (max-width: 1023px) {
+    .auth-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .auth-art {
+      display: none;
+    }
   }
 }

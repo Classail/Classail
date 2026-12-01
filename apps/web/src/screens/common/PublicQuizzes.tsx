@@ -9,6 +9,7 @@ import {
   EmptyState,
   ErrorState,
   Ic,
+  IllNoResults,
   Skel,
   TextField,
 } from '../../ui';
@@ -242,6 +243,7 @@ export function ExplorePage() {
         />
       ) : shown.length === 0 ? (
         <EmptyState
+          illustration={<IllNoResults size={120} />}
           icon={Search}
           title={search ? tl('quizzes.noMatch') : tl('quizzes.none')}
           text={search ? tl('quizzes.noMatchText') : tl('quizzes.noneText')}

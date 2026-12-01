@@ -7,6 +7,8 @@ import { Ic } from './Ic';
 export type ButtonVariant =
   | 'primary'
   | 'secondary'
+  | 'soft'
+  | 'deep'
   | 'ghost'
   | 'danger'
   | 'dark'
@@ -58,7 +60,11 @@ export function btnClass({
     .join(' ');
 }
 
-/** Nút v2.0 (DESIGN.md §3b): pill, mặt màu đặc theo vai trò, chữ `on-primary`, nhấc khi hover, lún khi bấm. */
+/**
+ * Nút nổi v3.0 (DESIGN.md §3b): viền mực, bóng đặc, nhấc khi hover, lún khi bấm. `primary` Sóng (nút chính),
+ * `secondary` Bọt, `soft` Trời (lựa chọn đang bật, hành động nhẹ), `deep` Khơi (hành động chốt), `danger` San hô.
+ * `dark`, `info`, `purple`, `success` là tên cũ, giữ để màn hình cũ không vỡ.
+ */
 export function Button(props: ButtonProps | LinkProps) {
   const { variant, size, icon, full, iconOnly, className, children } = props;
   const cls = btnClass({ variant, size, full, iconOnly, className });

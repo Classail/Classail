@@ -27,8 +27,8 @@ export default function GlobalError({
           minHeight: '100vh',
           margin: 0,
           padding: 16,
-          background: '#FFF8E7',
-          color: '#1F1A14',
+          background: '#F6F0E7',
+          color: '#043042',
         }}
       >
         <main style={{ maxWidth: 420, textAlign: 'center' }}>
@@ -45,8 +45,8 @@ export default function GlobalError({
               padding: '10px 20px',
               borderRadius: 12,
               border: 'none',
-              background: '#1F1A14',
-              color: '#FFF8E7',
+              background: '#043042',
+              color: '#F6F0E7',
               fontSize: 16,
               cursor: 'pointer',
             }}

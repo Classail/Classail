@@ -27,6 +27,7 @@ import {
   Card,
   Dialog,
   EmptyState,
+  IllNotFound,
   SelectField,
   SkelCards,
   TextField,
@@ -320,6 +321,7 @@ export default function SubjectDetail() {
           <Card>
             <EmptyState
               icon={BookOpen}
+              illustration={<IllNotFound size={140} />}
               title={t('detail.notFoundTitle')}
               text={t('detail.notFoundText')}
             />

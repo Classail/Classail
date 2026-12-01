@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from '@/lib/router';
 import { TriangleAlert } from 'lucide-react';
-import { Avatar, Button, Ic, avatarFor } from '../../ui';
+import { Avatar, avatarFor, Button, Ic, IllPaperBoat } from '../../ui';
 import { useIsMobile } from '../../mock/demo';
 import type { LiveRoomLookup } from '@aquora/contracts';
 import { api, errorMessage, isApiError } from '../../lib/api';
@@ -332,6 +332,7 @@ export function Landing() {
             textAlign: 'center',
           }}
         >
+          <IllPaperBoat size={112} />
           <h1 className="display">{t('landing.join')}</h1>
           <p
             className="muted"

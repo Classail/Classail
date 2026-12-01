@@ -426,7 +426,7 @@ export function QrCard({
         boxShadow: 'var(--shadow-card)',
       }}
     >
-      <QRCodeSVG value={value} size={size} fgColor="#1F1B3A" level="M" />
+      <QRCodeSVG value={value} size={size} fgColor="#043042" level="M" />
     </div>
   );
 }

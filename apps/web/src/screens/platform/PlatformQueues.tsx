@@ -3,7 +3,15 @@
 import { useState } from 'react';
 import { Link } from '@/lib/router';
 import type { ModerationQueueItem, ReportQueueItem } from '@aquora/contracts';
-import { Card, EmptyState, ErrorState, SkelTable, Tabs } from '../../ui';
+import {
+  Card,
+  EmptyState,
+  ErrorState,
+  IllEmptyTray,
+  IllIcedTea,
+  SkelTable,
+  Tabs,
+} from '../../ui';
 import { isApiError } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { useLocaleTag, useT } from '../../lib/i18n';
@@ -80,7 +88,11 @@ function ModerationTable({ items }: { items: ModerationQueueItem[] }) {
   if (items.length === 0)
     return (
       <Card>
-        <EmptyState title={t('queue.moderationEmpty')} text="" />
+        <EmptyState
+          illustration={<IllEmptyTray size={120} />}
+          title={t('queue.moderationEmpty')}
+          text=""
+        />
       </Card>
     );
   return (
@@ -147,7 +159,11 @@ function ReportTable({ items }: { items: ReportQueueItem[] }) {
   if (items.length === 0)
     return (
       <Card>
-        <EmptyState title={t('queue.reportsEmpty')} text="" />
+        <EmptyState
+          illustration={<IllIcedTea size={120} />}
+          title={t('queue.reportsEmpty')}
+          text=""
+        />
       </Card>
     );
   return (

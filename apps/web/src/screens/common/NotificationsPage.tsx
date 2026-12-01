@@ -16,6 +16,7 @@ import {
   EmptyState,
   ErrorState,
   Ic,
+  IllNoNotifications,
   Skel,
   toast,
 } from '../../ui';
@@ -196,6 +197,7 @@ export function NotificationsPage() {
       return (
         <Card>
           <EmptyState
+            illustration={<IllNoNotifications size={104} />}
             icon={Bell}
             title={t('notifications.emptyTitle')}
             text={t('notifications.emptyText')}

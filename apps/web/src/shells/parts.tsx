@@ -1,33 +1,17 @@
 'use client';
 
-import { Bell, GraduationCap, KeyRound } from 'lucide-react';
+import { Bell, KeyRound } from 'lucide-react';
 import { Link } from '@/lib/router';
+import { DropMark } from '../ui/Brand';
 import { Ic } from '../ui/Ic';
 import { P } from '../routes';
 import { useSession } from '../lib/session';
 import { useT } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
 
-/** Logo Aquora: khối tròn màu `c-primary` của vai trò với mũ tốt nghiệp. */
+/** Logo Aquora (Giọt hỏi) ở thanh bên và đầu trang. */
 export function LogoMark({ size = 36 }: { size?: number }) {
-  return (
-    <span
-      style={{
-        width: size,
-        height: size,
-        borderRadius: 999,
-        background: 'var(--c-primary)',
-        color: 'var(--on-primary)',
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        boxShadow: 'var(--face-light), var(--face-dark)',
-        flex: 'none',
-      }}
-    >
-      <Ic i={GraduationCap} size={Math.round(size / 2)} />
-    </span>
-  );
+  return <DropMark size={size} />;
 }
 
 /** Logo ở đầu thanh bên: bấm để về trang vào (người chơi thường), rời giao diện vai trò. */

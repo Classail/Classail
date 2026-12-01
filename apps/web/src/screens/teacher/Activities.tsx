@@ -10,6 +10,7 @@ import {
   Card,
   Chip,
   EmptyState,
+  IllPaperBoat,
   SkelTable,
   StatusBadge,
   type BadgeKind,
@@ -154,6 +155,7 @@ export default function Activities() {
         empty={
           <Card>
             <EmptyState
+              illustration={<IllPaperBoat size={120} />}
               icon={Play}
               title={t('empty.title')}
               text={t('empty.text')}

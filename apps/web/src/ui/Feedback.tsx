@@ -14,6 +14,7 @@ import { common, useT } from '@/lib/i18n';
 import { aUi } from '@/lib/i18n/messages/a-ui';
 import { Button } from './Button';
 import { Ic } from './Ic';
+import { IllServerError } from './Illustrations';
 import { Card } from './Layout';
 
 const TONES = {
@@ -225,17 +226,21 @@ export function ErrorState({
   text,
   onRetry,
   bare,
+  illustration,
 }: {
   title?: string;
   text?: string;
   onRetry?: () => void;
   bare?: boolean;
+  /** Mặc định là đèn huỳnh quang chập chờn (máy chủ lỗi); không tìm thấy thì truyền IllNotFound. */
+  illustration?: React.ReactNode;
 }) {
   const t = useT(aUi);
   const tc = useT(common);
   const body = (
     <EmptyState
       icon={TriangleAlert}
+      illustration={illustration ?? <IllServerError size={120} />}
       title={title ?? t('feedback.errorTitle')}
       text={text ?? t('feedback.errorText')}
       action={

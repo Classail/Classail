@@ -20,6 +20,7 @@ import {
   Dialog,
   EmptyState,
   ErrorState,
+  IllNoMembers,
   QrCard,
   SkelTable,
   StatusBadge,
@@ -359,6 +360,7 @@ export default function ClassDetail() {
         <Card style={{ flex: '1 1 420px', minWidth: 0, overflow: 'hidden' }}>
           {members.length === 0 ? (
             <EmptyState
+              illustration={<IllNoMembers size={120} />}
               icon={Users}
               title={t('detail.roster.emptyTitle')}
               text={t('detail.roster.emptyText')}

@@ -14,6 +14,10 @@ import {
   Button,
   Card,
   Dialog,
+  IllCeilingFan,
+  IllCertificate,
+  IllOffline,
+  IllRaiseHand,
   Stat,
   StatusBadge,
   toast,
@@ -327,7 +331,8 @@ export default function RealRoom() {
           <p role="status">{t('room.fallbackSync')}</p>
         )}
         {error && (
-          <div role="alert" style={{ width: '100%' }}>
+          <div role="alert" style={{ width: '100%', textAlign: 'center' }}>
+            <IllOffline size={120} />
             <p>{error}</p>
             <Button
               disabled={busy}
@@ -364,6 +369,7 @@ export default function RealRoom() {
           <>
             {state.participant.finished ? (
               <>
+                <IllCeilingFan size={104} />
                 <h1>
                   {t('room.finishedTitle', { count: state.questionCount })}
                 </h1>
@@ -396,20 +402,27 @@ export default function RealRoom() {
                       onSubmit={(value) => void answer(value)}
                     />
                     {state.participant.answeredCurrent && (
-                      <p>{t('room.answerRecorded')}</p>
+                      <>
+                        <IllRaiseHand size={104} />
+                        <p>{t('room.answerRecorded')}</p>
+                      </>
                     )}
                     {!state.participant.answeredCurrent && seconds === 0 && (
                       <p role="status">{t('room.questionExpired')}</p>
                     )}
                   </>
                 ) : (
-                  <p>{t('room.waitingNext')}</p>
+                  <>
+                    <IllCeilingFan size={88} />
+                    <p>{t('room.waitingNext')}</p>
+                  </>
                 )}
               </>
             )}
           </>
         ) : (
           <>
+            <IllCertificate size={120} />
             <h1>{t('room.endedTitle')}</h1>
             <p>{t('room.thanks', { name: state.participant.name })}</p>
             {board ? (

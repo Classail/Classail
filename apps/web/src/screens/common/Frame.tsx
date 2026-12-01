@@ -4,6 +4,7 @@ import { Link } from '@/lib/router';
 import { useIsMobile } from '../../mock/demo';
 import { P } from '../../routes';
 import { PublicShell } from '../../shells';
+import { DropMark, IllClassroom } from '../../ui';
 import { useT } from '../../lib/i18n';
 import { aShell } from '../../lib/i18n/messages/a-shell';
 
@@ -18,6 +19,7 @@ export function Frame({
   footer,
   center,
   width = 440,
+  art,
 }: {
   /** Tên trang trên thanh tiêu đề mobile. */
   title: string;
@@ -29,6 +31,8 @@ export function Frame({
   /** Căn giữa nội dung theo chiều dọc (trang trạng thái). */
   center?: boolean;
   width?: number;
+  /** Desktop: hiện tấm minh hoạ lớp học bên trái thẻ (đăng nhập, đăng ký). Mobile bỏ qua. */
+  art?: boolean;
 }) {
   const mobile = useIsMobile();
   if (mobile) {
@@ -83,26 +87,45 @@ export function Frame({
       </div>
     );
   }
+  const card = (
+    <div
+      className="card"
+      style={{
+        padding: 32,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 18,
+      }}
+    >
+      {brand && <BrandBlock />}
+      {children}
+      {footer && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {footer}
+        </div>
+      )}
+    </div>
+  );
+  if (!art) return <PublicShell width={width}>{card}</PublicShell>;
   return (
-    <PublicShell width={width}>
-      <div
-        className="card"
-        style={{
-          padding: 32,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 18,
-        }}
-      >
-        {brand && <BrandBlock />}
-        {children}
-        {footer && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {footer}
-          </div>
-        )}
+    <PublicShell width={width + 560}>
+      <div className="auth-split">
+        <AuthArt />
+        {card}
       </div>
     </PublicShell>
+  );
+}
+
+/** Tấm minh hoạ bên trái trang đăng nhập, đăng ký: lớp học có máy chiếu trên khối xanh biển. */
+function AuthArt() {
+  const t = useT(aShell);
+  return (
+    <div className="auth-art ill-on-deep" aria-hidden="true">
+      <p className="auth-art-title">{t('authArtTitle')}</p>
+      <p className="auth-art-text">{t('authArtText')}</p>
+      <IllClassroom size={460} />
+    </div>
   );
 }
 
@@ -119,8 +142,11 @@ function BrandBlock() {
         textDecoration: 'none',
       }}
     >
-      <span className="h2" style={{ color: 'var(--primary)' }}>
-        Aquora
+      <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <DropMark size={36} />
+        <span className="h2" style={{ color: 'var(--primary)' }}>
+          Aquora
+        </span>
       </span>
       <span className="sm muted">{t('tagline')}</span>
     </Link>

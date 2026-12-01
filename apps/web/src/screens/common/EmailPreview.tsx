@@ -2,7 +2,6 @@
 
 import { useParams } from '@/lib/router';
 import { Button } from '../../ui';
-import { LogoMark } from '../../shells';
 import { P } from '../../routes';
 import { NotFoundPage } from './StatusPages';
 import { useT } from '../../lib/i18n';
@@ -45,8 +44,8 @@ export function EmailPreviewPage() {
       className="aq"
       style={{
         minHeight: '100vh',
-        background: '#F3EFFA',
-        backgroundImage: 'radial-gradient(#E6E3F0 2px, transparent 2px)',
+        background: '#F6F0E7',
+        backgroundImage: 'radial-gradient(#E2DACB 2px, transparent 2px)',
         backgroundSize: '26px 26px',
         padding: '32px 16px',
         display: 'flex',
@@ -83,26 +82,38 @@ export function EmailPreviewPage() {
         <div
           className="card"
           style={{
-            padding: 32,
+            padding: '0 0 32px',
             display: 'flex',
             flexDirection: 'column',
             gap: 16,
+            overflow: 'hidden',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <LogoMark />
-            <span className="h3" style={{ fontSize: 22 }}>
-              Aquora
-            </span>
+          {/* Đầu email 600 × 120 (public/email/header.png), giống mẫu email Supabase Auth. */}
+          <img
+            src="/email/header.png"
+            alt="Aquora"
+            width={640}
+            height={128}
+            style={{ display: 'block', width: '100%', height: 'auto' }}
+          />
+          <div
+            style={{
+              padding: '0 32px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+            }}
+          >
+            <h1 className="h2">{t(`email.${id}.title`)}</h1>
+            {body.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
+            <div style={{ padding: '4px 0' }}>
+              <Button to={m.href}>{t(`email.${id}.cta`)}</Button>
+            </div>
+            <p className="sm muted">{t(`email.${id}.note`)}</p>
           </div>
-          <h1 className="h2">{t(`email.${id}.title`)}</h1>
-          {body.map((text) => (
-            <p key={text}>{text}</p>
-          ))}
-          <div style={{ padding: '4px 0' }}>
-            <Button to={m.href}>{t(`email.${id}.cta`)}</Button>
-          </div>
-          <p className="sm muted">{t(`email.${id}.note`)}</p>
         </div>
         <p
           className="cap muted"

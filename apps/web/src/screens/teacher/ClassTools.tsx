@@ -16,6 +16,8 @@ import {
   Button,
   Card,
   EmptyState,
+  IllDrawSticks,
+  IllGroupDesks,
   SkelCards,
   Tabs,
   TextField,
@@ -220,7 +222,16 @@ function Picker({
               )}
             </span>
           ) : (
-            <span className="muted" style={{ fontSize: '0.5em' }}>
+            <span
+              className="muted"
+              style={{
+                fontSize: '0.5em',
+                display: 'grid',
+                justifyItems: 'center',
+                gap: 8,
+              }}
+            >
+              <IllDrawSticks size={104} />
               {t('pickPrompt')}
             </span>
           )}
@@ -407,7 +418,11 @@ function Groups({
       </Card>
 
       {groups.length === 0 ? (
-        <EmptyState title={t('noGroupsTitle')} text={t('noGroupsText')} />
+        <EmptyState
+          illustration={<IllGroupDesks size={104} />}
+          title={t('noGroupsTitle')}
+          text={t('noGroupsText')}
+        />
       ) : (
         <div
           style={{

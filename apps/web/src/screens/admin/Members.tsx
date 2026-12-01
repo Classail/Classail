@@ -32,6 +32,7 @@ import {
   EmptyState,
   ErrorState,
   Ic,
+  IllNoMembers,
   OfflineBanner,
   Radio,
   SkelTable,
@@ -314,6 +315,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
     body = (
       <Card>
         <EmptyState
+          illustration={<IllNoMembers size={120} />}
           icon={Users}
           title={t('members.emptyTitle')}
           text={t('members.emptyText')}

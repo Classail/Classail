@@ -3,7 +3,15 @@
 import { useState } from 'react';
 import type { AttemptView } from '@aquora/contracts';
 import { Navigate, useNavigate, useParams } from '@/lib/router';
-import { Button, ErrorState, Notice, Skel, StatusBadge, toast } from '../../ui';
+import {
+  Button,
+  ErrorState,
+  IllNotFound,
+  Notice,
+  Skel,
+  StatusBadge,
+  toast,
+} from '../../ui';
 import { LearnerShell } from '../../shells';
 import { useApiQuery } from '../../lib/query';
 import { api, errorMessage, isApiError } from '../../lib/api';
@@ -88,6 +96,7 @@ export function Intro() {
   if (blocked === 'not-found')
     return shell(
       <ErrorState
+        illustration={<IllNotFound size={140} />}
         title={t('intro.notFoundTitle')}
         text={t('intro.notFoundText')}
       />,

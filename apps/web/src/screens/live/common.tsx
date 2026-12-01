@@ -418,7 +418,7 @@ export function AvatarPicker({
                   height="18"
                   viewBox="0 0 24 24"
                   fill="none"
-                  stroke="#2B2340"
+                  stroke="#043042"
                   strokeWidth="3.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
