@@ -1,4 +1,8 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  createClient,
+  type EmailOtpType,
+  type SupabaseClient,
+} from '@supabase/supabase-js';
 import { tr } from './i18n/core';
 import { aAuth } from './i18n/messages/a-auth';
 
@@ -168,6 +172,45 @@ export async function resendVerificationEmail(
           ? `${window.location.origin}/login`
           : undefined,
     },
+  });
+
+  if (error) throw error;
+  return data;
+}
+
+/** Số chữ số của mã trong email; phải khớp "Email OTP Length" trên Supabase (Authentication → Providers → Email). */
+export const EMAIL_OTP_LENGTH = 6;
+
+/**
+ * Loại mã email web nhận (`EmailOtpType` của auth-js):
+ * `email` cho mã xác minh đăng ký (thay cho `signup` đã cũ), `recovery` cho mã đặt lại mật khẩu.
+ */
+export type EmailCodeType = Extract<EmailOtpType, 'email' | 'recovery'>;
+
+/** Giữ lại các chữ số người dùng gõ hoặc dán (bỏ khoảng trắng, gạch nối), cắt theo độ dài mã. */
+export function cleanEmailCode(input: string): string {
+  return input.replace(/\D/g, '').slice(0, EMAIL_OTP_LENGTH);
+}
+
+/**
+ * Xác nhận mã gửi qua email (C-03, C-05). Đúng mã thì Supabase tạo phiên đăng nhập ngay trên trình duyệt:
+ * `email` thì tài khoản đã xác minh và đăng nhập; `recovery` thì có phiên để đặt mật khẩu mới.
+ * NFR-06: không ghi mã ra console.
+ */
+export async function verifyEmailCode(
+  email: string,
+  code: string,
+  type: EmailCodeType,
+) {
+  const sb = getSupabase();
+  if (!sb) {
+    throw new Error(tr(aAuth, 'error.supabaseNotConfigured'));
+  }
+
+  const { data, error } = await sb.auth.verifyOtp({
+    email: email.trim().toLowerCase(),
+    token: cleanEmailCode(code),
+    type,
   });
 
   if (error) throw error;

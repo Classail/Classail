@@ -10,7 +10,7 @@ import { aAccount } from '../../lib/i18n/messages/a-account';
 type MailId = 'invitation' | 'activation' | 'verify' | 'reset';
 type Mail = { to: string; href: string };
 
-/** Hạn liên kết (chủ dự án chốt 04/11/2026): mời 7 ngày, kích hoạt 7 ngày, xác minh 24 giờ, đặt lại 30 phút. Chữ ở `aAccount.email`. */
+/** Hạn liên kết: mời 7 ngày, kích hoạt 7 ngày (04/11/2026); mã và liên kết xác minh, đặt lại 1 giờ (Email OTP Expiration của Supabase, 01/12/2026). Chữ ở `aAccount.email`. */
 const MAILS: Record<MailId, Mail> = {
   invitation: {
     to: 'minh.tran@hcmus.edu.vn',

@@ -3,13 +3,17 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from '@/lib/router';
 import {
+  EMAIL_OTP_LENGTH,
+  cleanEmailCode,
   isSupabaseConfigured,
   resendVerificationEmail,
   resetPasswordForEmail,
   signInWithPassword,
   signUpWithPassword,
   updatePassword,
+  verifyEmailCode,
 } from '@/lib/supabase';
+import type { MeResponse } from '@aquora/contracts';
 import { MailX, RefreshCw } from 'lucide-react';
 import {
   Button,
@@ -58,6 +62,76 @@ function authError(err: unknown, fallback: string) {
   return fallback;
 }
 
+/**
+ * Lỗi khi nhập mã email. Supabase trả cùng một lỗi `otp_expired` ("Token has expired or is invalid")
+ * cho mã sai và mã hết hạn, nên một câu nói cả hai và gợi ý gửi lại mã.
+ */
+function codeError(err: unknown) {
+  const code =
+    err && typeof err === 'object' && 'code' in err
+      ? String((err as { code?: unknown }).code)
+      : '';
+  const msg = err instanceof Error ? err.message.toLowerCase() : '';
+  if (
+    code === 'otp_expired' ||
+    msg.includes('expired') ||
+    msg.includes('invalid')
+  )
+    return tr(aAuth, 'code.invalid');
+  return authError(err, tr(aAuth, 'code.failed'));
+}
+
+/** Trang sau đăng nhập khi không có returnTo: người chỉ là Người học thì về trang học, còn lại về trang vào. */
+function landingFor(me: MeResponse) {
+  return me.memberships.length > 0 &&
+    me.memberships.every((m) => m.role === 'LEARNER')
+    ? P.learnerHome
+    : home();
+}
+
+/** Đếm ngược tới lúc được gửi lại email; `restart` đặt lại từ đầu. */
+function useCountdown(seconds: number) {
+  const [left, setLeft] = useState(seconds);
+  useEffect(() => {
+    if (left <= 0) return;
+    const timer = setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [left]);
+  return [left, () => setLeft(seconds)] as const;
+}
+
+/** Ô nhập mã trong email: bàn phím số trên điện thoại, trình duyệt gợi ý mã từ hộp thư, dán "123 456" vẫn nhận. */
+function CodeField({
+  value,
+  error,
+  onChange,
+}: {
+  value: string;
+  error?: string;
+  onChange: (code: string) => void;
+}) {
+  const t = useT(aAuth);
+  return (
+    <TextField
+      label={t('code.label')}
+      hint={t('code.hint', { n: EMAIL_OTP_LENGTH })}
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      pattern="[0-9]*"
+      placeholder={'0'.repeat(EMAIL_OTP_LENGTH)}
+      value={value}
+      error={error}
+      onChange={(e) => onChange(cleanEmailCode(e.target.value))}
+      style={{
+        fontSize: 24,
+        letterSpacing: '0.4em',
+        textAlign: 'center',
+        fontVariantNumeric: 'tabular-nums',
+      }}
+    />
+  );
+}
+
 /** C-04 Đăng nhập: quay về đúng đường dẫn sau đăng nhập (returnTo). */
 export function LoginPage() {
   const nav = useNavigate();
@@ -79,12 +153,7 @@ export function LoginPage() {
       setError(tr(aAuth, 'login.loadFailed'));
       return false;
     }
-    const defaultHome =
-      me.memberships.length > 0 &&
-      me.memberships.every((m) => m.role === 'LEARNER')
-        ? P.learnerHome
-        : home();
-    nav(returnTo ?? defaultHome, { replace: true });
+    nav(returnTo ?? landingFor(me), { replace: true });
     return true;
   };
 
@@ -357,21 +426,23 @@ export function RegisterPage() {
 
 const RESEND_SECONDS = 45;
 
-/** C-03 Xác minh email: chờ xác minh, gửi lại sau đếm ngược; nút mô phỏng việc bấm liên kết trong email. */
+/**
+ * C-03 Xác minh email [SCRUM-230]: nhập mã trong email là cách chính (đúng mã thì đăng nhập luôn);
+ * liên kết trong email vẫn dùng được, kể cả mở ở máy khác. Gửi lại sau đếm ngược.
+ */
 export function VerifyEmailPage() {
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const me = useMe();
+  const load = useSession((s) => s.load);
   const [failed, setFailed] = useState(false);
   const email = sp.get('email') ?? me?.email ?? 'ban@hcmus.edu.vn';
-  const [left, setLeft] = useState(RESEND_SECONDS);
+  const [left, restartCountdown] = useCountdown(RESEND_SECONDS);
+  const [code, setCode] = useState('');
+  const [codeErr, setCodeErr] = useState('');
+  const [verifying, setVerifying] = useState(false);
   const captcha = useCaptcha();
   const t = useT(aAuth);
-  useEffect(() => {
-    if (left <= 0) return;
-    const timer = setTimeout(() => setLeft((n) => n - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [left]);
 
   const links = (
     <p className="sm" style={{ textAlign: 'center' }}>
@@ -399,10 +470,42 @@ export function VerifyEmailPage() {
     }
     captcha.reset();
     setFailed(false);
+    setCode('');
+    setCodeErr('');
     toast(tr(aAuth, 'verify.resent'));
-    setLeft(RESEND_SECONDS);
+    restartCountdown();
   };
-  // Liên kết trong email xác minh xong thì mở trang đăng nhập; nút này cho người đã bấm liên kết ở máy khác.
+
+  /** Đúng mã: Supabase đánh dấu email đã xác minh và tạo phiên; tải hồ sơ rồi vào app như khi đăng nhập. */
+  const verify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCodeErr('');
+    if (code.length !== EMAIL_OTP_LENGTH) {
+      setCodeErr(t('code.incomplete', { n: EMAIL_OTP_LENGTH }));
+      return;
+    }
+    if (!isSupabaseConfigured()) {
+      toast(notConfigured(), 'danger');
+      return;
+    }
+    setVerifying(true);
+    try {
+      await verifyEmailCode(email, code, 'email');
+    } catch (err: unknown) {
+      setCodeErr(codeError(err));
+      setVerifying(false);
+      return;
+    }
+    try {
+      const profile = await load();
+      toast(tr(aAuth, 'verify.verified'));
+      nav(profile ? landingFor(profile) : P.login(), { replace: true });
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  // Đã bấm liên kết trong email (có thể ở máy khác): liên kết xác minh xong thì mở trang đăng nhập.
   const confirm = () => nav(me ? home() : P.login(), { replace: true });
   const mm = `00:${String(left).padStart(2, '0')}`;
 
@@ -439,14 +542,14 @@ export function VerifyEmailPage() {
           flexDirection: 'column',
           alignItems: 'center',
           gap: 12,
-          padding: '16px 0',
+          padding: '16px 0 0',
           textAlign: 'center',
         }}
       >
         <IllMailBoat size={120} />
         <h1 className="h3">{t('verify.heading')}</h1>
         <p className="muted">
-          {t('verify.sentBefore')}
+          {t('verify.sentBefore', { n: EMAIL_OTP_LENGTH })}
           <br />
           <span className="md" style={{ color: 'var(--foreground)' }}>
             {email}
@@ -454,6 +557,23 @@ export function VerifyEmailPage() {
           {t('verify.sentAfter')}
         </p>
       </div>
+      <form
+        onSubmit={verify}
+        noValidate
+        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+      >
+        <CodeField
+          value={code}
+          error={codeErr}
+          onChange={(v) => {
+            setCode(v);
+            if (codeErr) setCodeErr('');
+          }}
+        />
+        <Button type="submit" full disabled={verifying}>
+          {verifying ? t('verify.verifying') : t('verify.verify')}
+        </Button>
+      </form>
       {left <= 0 && captcha.widget}
       <Button variant="secondary" full disabled={left > 0} onClick={resend}>
         {t('verify.resend')}
@@ -463,30 +583,56 @@ export function VerifyEmailPage() {
           {t('verify.resendIn', { time: mm })}
         </p>
       )}
-      <Button full onClick={confirm}>
+      <Button variant="ghost" full onClick={confirm}>
         {t('verify.done')}
       </Button>
     </Frame>
   );
 }
 
-/** C-05 Quên mật khẩu: nhập email, nhận liên kết đặt lại có hiệu lực 30 phút. */
+/**
+ * C-05 Quên mật khẩu [SCRUM-230]: nhập email, nhận email có mã và liên kết đặt lại; bước sau nhập mã,
+ * đúng mã thì có phiên khôi phục và sang trang đặt mật khẩu mới. Liên kết trong email vẫn dùng được.
+ */
 export function ForgotPage() {
+  const nav = useNavigate();
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [code, setCode] = useState('');
+  const [codeErr, setCodeErr] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [left, restartCountdown] = useCountdown(RESEND_SECONDS);
   const captcha = useCaptcha();
   const t = useT(aAuth);
+  const cleanEmail = email.trim().toLowerCase();
   const back = (
     <p className="sm" style={{ textAlign: 'center' }}>
       <Link to={P.login()}>{t('forgot.back')}</Link>
     </p>
   );
 
+  /** Gửi (hoặc gửi lại) email đặt lại; trả về true khi đã gửi. */
+  const send = async () => {
+    if (!isSupabaseConfigured()) {
+      toast(notConfigured(), 'danger');
+      return false;
+    }
+    try {
+      await resetPasswordForEmail(cleanEmail, captcha.token);
+    } catch (err: unknown) {
+      // NFR-06: không ghi mật khẩu hay token ra console.
+      toast(authError(err, tr(aAuth, 'forgot.sendFailed')), 'danger');
+      return false;
+    } finally {
+      captcha.reset();
+    }
+    return true;
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
     if (!EMAIL_RE.test(cleanEmail)) {
       setError(emailFormat());
       return;
@@ -499,25 +645,60 @@ export function ForgotPage() {
 
     setSubmitting(true);
     try {
-      if (!isSupabaseConfigured()) {
-        toast(notConfigured(), 'danger');
-        return;
+      if (await send()) {
+        setSent(true);
+        restartCountdown();
       }
-      try {
-        await resetPasswordForEmail(cleanEmail, captcha.token);
-      } catch (err: unknown) {
-        captcha.reset();
-        // NFR-06: không ghi mật khẩu hay token ra console.
-        toast(authError(err, tr(aAuth, 'forgot.sendFailed')), 'danger');
-        return;
-      }
-      setSent(true);
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (sent)
+  const resend = async () => {
+    if (!captcha.ready) {
+      toast(captchaPending(), 'danger');
+      return;
+    }
+    if (await send()) {
+      setCode('');
+      setCodeErr('');
+      toast(tr(aAuth, 'forgot.resent'));
+      restartCountdown();
+    }
+  };
+
+  /** Đúng mã: Supabase tạo phiên khôi phục (như khi bấm liên kết), trang đặt mật khẩu mới dùng phiên này. */
+  const verify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCodeErr('');
+    if (code.length !== EMAIL_OTP_LENGTH) {
+      setCodeErr(t('code.incomplete', { n: EMAIL_OTP_LENGTH }));
+      return;
+    }
+    if (!isSupabaseConfigured()) {
+      toast(notConfigured(), 'danger');
+      return;
+    }
+    setVerifying(true);
+    try {
+      await verifyEmailCode(cleanEmail, code, 'recovery');
+    } catch (err: unknown) {
+      setCodeErr(codeError(err));
+      setVerifying(false);
+      return;
+    }
+    setVerifying(false);
+    nav(P.reset, { replace: true });
+  };
+
+  const changeEmail = () => {
+    setSent(false);
+    setCode('');
+    setCodeErr('');
+  };
+
+  if (sent) {
+    const mm = `00:${String(left).padStart(2, '0')}`;
     return (
       <Frame title={t('forgot.title')} brand footer={back}>
         <div
@@ -526,18 +707,48 @@ export function ForgotPage() {
             flexDirection: 'column',
             alignItems: 'center',
             gap: 12,
-            padding: '16px 0',
+            padding: '16px 0 0',
             textAlign: 'center',
           }}
         >
           <IllMailBoat size={120} />
           <h1 className="h3">{t('forgot.sentHeading')}</h1>
           <p className="muted">
-            {t('forgot.sentText', { email: email.trim() })}
+            {t('forgot.sentText', { email: cleanEmail, n: EMAIL_OTP_LENGTH })}
           </p>
         </div>
+        <form
+          onSubmit={verify}
+          noValidate
+          style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+        >
+          <CodeField
+            value={code}
+            error={codeErr}
+            onChange={(v) => {
+              setCode(v);
+              if (codeErr) setCodeErr('');
+            }}
+          />
+          <Button type="submit" full disabled={verifying}>
+            {verifying ? t('forgot.verifying') : t('forgot.verify')}
+          </Button>
+        </form>
+        {left <= 0 && captcha.widget}
+        <Button variant="secondary" full disabled={left > 0} onClick={resend}>
+          {t('forgot.resend')}
+        </Button>
+        {left > 0 && (
+          <p className="cap muted num" style={{ textAlign: 'center' }}>
+            {t('verify.resendIn', { time: mm })}
+          </p>
+        )}
+        <Button variant="ghost" full onClick={changeEmail}>
+          {t('forgot.changeEmail')}
+        </Button>
       </Frame>
     );
+  }
 
   return (
     <Frame title={t('forgot.title')} brand footer={back}>
@@ -566,7 +777,7 @@ export function ForgotPage() {
   );
 }
 
-/** C-05 (bước 2) Đặt mật khẩu mới sau khi bấm liên kết trong email. */
+/** C-05 (bước 2) Đặt mật khẩu mới sau khi bấm liên kết hoặc nhập đúng mã trong email (đã có phiên khôi phục). */
 export function ResetPasswordPage() {
   const nav = useNavigate();
   const [f, setF] = useState({ password: '', again: '' });

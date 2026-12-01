@@ -25,7 +25,7 @@ Dự án dev hiện tại do chủ dự án tạo ở vùng Singapore như bư�
 3. **Authentication → URL Configuration:**
    - Site URL: `http://localhost:3000`
    - Redirect URLs: thêm `http://localhost:3000/**`. Khi có môi trường staging, thêm địa chỉ của staging.
-4. **Authentication → Sign In / Providers → Email:** bật Email và **Confirm email** (BRD BR-TEA-01: xác minh email). Không bật đăng nhập bằng mạng xã hội (BRD Q04: chưa có SSO).
+4. **Authentication → Sign In / Providers → Email:** bật Email và **Confirm email** (BRD BR-TEA-01: xác minh email). Không bật đăng nhập bằng mạng xã hội (BRD Q04: chưa có SSO). Cùng trang: **Email OTP Length** `6`, **Email OTP Expiration** theo mục 10.
 5. **Authentication → Emails:** sửa mẫu email xác minh và đặt lại mật khẩu sang tiếng Việt theo nội dung ở `apps/web/src/screens/common/EmailPreview.tsx`. Liên kết xác minh trỏ về `/verify-email`, liên kết đặt lại mật khẩu trỏ về `/reset-password`. Mẫu có đầu email (logo Giọt hỏi) ở `docs/operations/email.md` mục 2; ảnh lấy theo `{{ .SiteURL }}/email/header.png`. Supabase chỉ cho sửa mẫu sau khi bật SMTP riêng.
 6. **Settings → Data API** (bản mới: **Integrations → Data API → Settings**): bỏ schema `public` khỏi **Exposed schemas**, vì frontend không đọc bảng qua Data API. Dashboard có thể không cho tắt hẳn Data API; khi đó vẫn an toàn nhờ RLS: migration bật RLS cho mọi bảng trong `public` (kể cả `_prisma_migrations` do Prisma tự tạo, migration `20261128100000_rls_prisma_migrations`) và không tạo policy nào, nên khoá công khai không đọc ghi được bảng nào. Bảng mới phải bật RLS ngay trong migration tạo bảng; e2e `access/row-level-security.spec.ts` báo lỗi nếu còn bảng tắt RLS. Kiểm tra nhanh: `curl -s "https://<ref>.supabase.co/rest/v1/_prisma_migrations?select=id&limit=1" -H "apikey: <khoá publishable>"` phải trả `[]` hoặc lỗi, không trả dòng nào.
 
@@ -182,3 +182,18 @@ npx supabase@latest start
 - Secret key và mật khẩu database chỉ nằm trong `apps/api/.env` trên máy mình và trình quản lý mật khẩu của nhóm. Lỡ đưa lên Git hay chat thì báo chủ dự án để tạo khoá mới ngay (**Project Settings → API Keys**, **Database → Reset password**).
 - Không dán chuỗi kết nối hay khoá vào issue Jira, PR hay ảnh chụp màn hình.
 - Mỗi môi trường (dev, staging, production) một dự án Supabase riêng; không thử nghiệm trên database của pilot ([databases.md](databases.md)).
+
+## 10. Xác minh email và đặt lại mật khẩu bằng mã
+
+Email xác minh đăng ký và email đặt lại mật khẩu có cả mã 6 số lẫn nút liên kết; mã là cách chính (SCRUM-230). Hộp thư trường (Microsoft 365) có thể mở trước liên kết dùng một lần để quét nên liên kết hết hiệu lực trước khi người dùng bấm; mã thì không bị như vậy, và người đọc email trên điện thoại vẫn gõ mã vào máy tính được. Web chỉ gọi Supabase Auth trên trình duyệt, không có Route Handler hay Server Action.
+
+| Luồng                      | Trang                                   | Web gọi                                             | Nhập đúng mã                                                                                                   |
+| -------------------------- | --------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Xác minh email khi đăng ký | `/verify-email?email=…` (C-03)          | `signUp`, gửi lại bằng `resend({ type: 'signup' })` | `verifyOtp({ email, token, type: 'email' })`: email đã xác minh, có phiên; tải `/me` rồi vào app như đăng nhập |
+| Quên mật khẩu              | `/forgot-password` (C-05), bước nhập mã | `resetPasswordForEmail`, gửi lại bằng chính hàm này | `verifyOtp({ email, token, type: 'recovery' })`: có phiên khôi phục, sang `/reset-password` đặt mật khẩu mới   |
+
+- Hàm dùng chung: `verifyEmailCode(email, code, type)` trong `apps/web/src/lib/supabase.ts`. `type` là `'email'` (thay cho `'signup'` đã cũ trong kiểu `EmailOtpType` của `@supabase/auth-js`) hoặc `'recovery'`. Hàm bỏ khoảng trắng, gạch nối khi người dùng dán mã.
+- Mã sai và mã hết hạn Supabase trả cùng một lỗi (`otp_expired`, "Token has expired or is invalid"), nên trang báo chung "Mã không đúng hoặc đã hết hạn" và gợi ý gửi lại. Supabase giới hạn số lần thử mã theo IP; vượt ngưỡng thì trang báo thao tác quá nhanh.
+- Liên kết cũ vẫn chạy: nút trong email xác minh mở `/login`, nút trong email đặt lại mở `/reset-password` (Supabase đọc phiên từ URL, `detectSessionInUrl`). Mã và liên kết trong một email dùng chung một lần; gửi lại thì mã và liên kết cũ hết hiệu lực.
+- Cấu hình ở **Authentication → Sign In / Providers → Email**: **Email OTP Length** `6` (đổi thì đổi cả `EMAIL_OTP_LENGTH`), **Email OTP Expiration** `3600` (1 giờ, chủ dự án chốt 01/12/2026) là một hạn chung cho mã và liên kết của mọi email dùng OTP, tối đa 86400 giây (24 giờ). Không đặt được hạn riêng cho xác minh và đặt lại; giá trị phải khớp câu "có hiệu lực …" trong mẫu email ([email.md](../operations/email.md) mục 2).
+- Mẫu email có `{{ .Token }}` ở [email.md](../operations/email.md) mục 2 bước 4; dán lên từng dự án Supabase (dev, staging, release). Mẫu chưa có `{{ .Token }}` thì người dùng chỉ có liên kết, ô nhập mã không dùng được.

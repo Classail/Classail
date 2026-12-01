@@ -37,6 +37,13 @@ Làm cho từng dự án (dev, staging, release):
 
 Bốn mẫu theo giao diện biển (DESIGN.md v3.0): nền kem, thẻ trắng, đầu email `{{ .SiteURL }}/email/header.png` (logo Giọt hỏi và thuyền giấy, tệp `apps/web/public/email/header.png`), nút xanh sóng viền mực. Ảnh lấy theo Site URL của từng dự án nên cùng một mẫu dùng được cho dev, staging, release; Site URL phải là địa chỉ web đã deploy bản có tệp này. Email dựng bằng bảng và style viết thẳng trong thẻ để Gmail, Outlook hiển thị đúng; ảnh bị chặn thì vẫn đọc được chữ và nút.
 
+Mẫu Confirm signup và Reset password có cả mã `{{ .Token }}` (chữ to, ở trên) lẫn nút liên kết (bên dưới); mã là cách chính (SCRUM-230). Người dùng nhập mã ở trang Xác minh email hoặc bước hai của trang Quên mật khẩu; web gọi `verifyOtp` của Supabase Auth, luồng chi tiết ở [supabase.md](../backend/supabase.md) mục 10. Lý do: hộp thư trường (Microsoft 365) có thể mở trước liên kết dùng một lần để quét, làm liên kết hết hiệu lực trước khi người dùng bấm; người dùng hay đọc email trên điện thoại nhưng dùng Aquora trên máy tính, liên kết đặt lại mật khẩu chỉ tạo phiên ở máy mở liên kết. Mã và liên kết trong cùng một email dùng chung một lần: dùng cái này thì cái kia hết hiệu lực.
+
+Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
+
+- **Email OTP Length:** `6`. Đổi số này thì đổi cả `EMAIL_OTP_LENGTH` trong `apps/web/src/lib/supabase.ts`.
+- **Email OTP Expiration:** `3600` (1 giờ). Đây là một hạn chung cho mã và liên kết của mọi mẫu dùng OTP (Confirm signup, Reset password, Magic link), tối đa 86400 giây (24 giờ); Supabase không cho đặt hạn riêng từng loại. Chủ dự án chốt 01/12/2026 dùng 1 giờ cho cả xác minh và đặt lại, thay cho "xác minh 24 giờ, đặt lại 30 phút" (04/11/2026). Đổi hạn thì sửa câu "có hiệu lực …" trong hai mẫu cho khớp. Mẫu Invite user không bị ảnh hưởng vì dẫn tới `{{ .RedirectTo }}` có hạn 7 ngày của Aquora.
+
 **Confirm signup**, tiêu đề `Xác minh email Aquora`:
 
 ```html
@@ -78,8 +85,22 @@ Bốn mẫu theo giao diện biển (DESIGN.md v3.0): nền kem, thẻ trắng, 
             </h1>
             <p style="margin: 0 0 14px">Chào bạn,</p>
             <p style="margin: 0 0 14px">
-              Bạn vừa đăng ký tài khoản Aquora bằng email này. Bấm nút dưới đây
-              để xác minh email và bắt đầu dùng Aquora. Liên kết có hiệu lực 24
+              Bạn vừa đăng ký tài khoản Aquora bằng email này. Nhập mã dưới đây
+              ở trang Xác minh email của Aquora để bắt đầu dùng Aquora.
+            </p>
+            <p
+              style="margin: 0 0 8px; font-size: 13px; line-height: 20px; color: #565a61"
+            >
+              Mã xác minh
+            </p>
+            <p style="margin: 0 0 22px">
+              <span
+                style="display: inline-block; padding: 12px 20px; background: #c2daea; color: #043042; border: 2px solid #043042; border-radius: 12px; font-family: 'Courier New', Courier, monospace; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: 8px"
+                >{{ .Token }}</span
+              >
+            </p>
+            <p style="margin: 0 0 14px">
+              Hoặc bấm nút dưới đây. Mã và nút dùng được một lần, có hiệu lực 1
               giờ.
             </p>
             <p style="margin: 22px 0">
@@ -156,9 +177,23 @@ Bốn mẫu theo giao diện biển (DESIGN.md v3.0): nền kem, thẻ trắng, 
             </h1>
             <p style="margin: 0 0 14px">Chào bạn,</p>
             <p style="margin: 0 0 14px">
-              Có yêu cầu đặt lại mật khẩu cho tài khoản Aquora của bạn. Bấm nút
-              dưới đây để đặt mật khẩu mới. Liên kết dùng được một lần, có hiệu
-              lực 30 phút.
+              Có yêu cầu đặt lại mật khẩu cho tài khoản Aquora của bạn. Nhập mã
+              dưới đây ở trang Quên mật khẩu của Aquora để đặt mật khẩu mới.
+            </p>
+            <p
+              style="margin: 0 0 8px; font-size: 13px; line-height: 20px; color: #565a61"
+            >
+              Mã đặt lại mật khẩu
+            </p>
+            <p style="margin: 0 0 22px">
+              <span
+                style="display: inline-block; padding: 12px 20px; background: #c2daea; color: #043042; border: 2px solid #043042; border-radius: 12px; font-family: 'Courier New', Courier, monospace; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: 8px"
+                >{{ .Token }}</span
+              >
+            </p>
+            <p style="margin: 0 0 14px">
+              Hoặc bấm nút dưới đây trên máy bạn đang dùng Aquora. Mã và nút
+              dùng được một lần, có hiệu lực 1 giờ.
             </p>
             <p style="margin: 22px 0">
               <a
@@ -354,4 +389,6 @@ Bốn mẫu theo giao diện biển (DESIGN.md v3.0): nền kem, thẻ trắng, 
 - Nhập một file vài sinh viên dùng hộp thư của nhóm có alias `+` (ví dụ `nhom+sv01@…`), không gửi thử tới email sinh viên thật. Mỗi địa chỉ nhận email "Kích hoạt tài khoản Aquora", mở liên kết vào được `/activate/…`, đặt mật khẩu rồi vào lớp (AC-35).
 - Thêm vào lớp một tài khoản đã có: không có email, người đó thấy thông báo "Bạn được thêm vào lớp" trong ứng dụng.
 - Gửi lại kích hoạt: nhận email mới, liên kết cũ hết dùng được.
+- Đăng ký bằng hộp thư của nhóm: email "Xác minh email Aquora" có mã 6 số và nút. Nhập mã ở trang Xác minh email thì vào thẳng app; với một tài khoản khác, bấm nút thì mở trang đăng nhập và đăng nhập được.
+- Quên mật khẩu: email "Đặt lại mật khẩu Aquora" có mã và nút. Nhập mã thì sang trang đặt mật khẩu mới, đổi xong đăng nhập bằng mật khẩu mới được; nhập mã sai hoặc đã dùng thì trang báo mã không đúng hoặc đã hết hạn.
 - Không thấy email: xem **Authentication → Logs** trên Supabase và bảng gửi của nhà cung cấp SMTP; log Render ghi "Không gửi được email kích hoạt tới …" kèm lý do (không kèm token).

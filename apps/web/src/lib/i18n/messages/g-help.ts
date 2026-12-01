@@ -104,7 +104,7 @@ export const gHelp = defineMessages(
         title: 'Cài đặt tài khoản',
         s1: 'Mở menu tài khoản (tên của bạn ở góc màn hình) và chọn Tài khoản.',
         s2: 'Đổi Tên hiển thị ở Hồ sơ. Chọn Ngôn ngữ (Tiếng Việt hoặc English) và Giao diện Sáng, Tối hoặc Theo máy.',
-        s3: 'Bấm Đổi mật khẩu để nhận liên kết đặt lại qua email (hiệu lực 30 phút). Quên mật khẩu thì bấm Quên mật khẩu? ở trang đăng nhập.',
+        s3: 'Bấm Đổi mật khẩu để nhận mã và liên kết đặt lại qua email (hiệu lực 1 giờ). Quên mật khẩu thì bấm Quên mật khẩu? ở trang đăng nhập.',
         s4: 'Ở Dữ liệu cá nhân, bấm Tải dữ liệu của tôi để tải bản JSON, hoặc Xoá tài khoản của tôi. Xoá tài khoản không hoàn tác được; tên và email được ẩn danh, kết quả học tập vẫn giữ cho lớp.',
       },
       report: {
@@ -223,7 +223,7 @@ export const gHelp = defineMessages(
         title: 'Account settings',
         s1: 'Open the account menu (your name in the corner of the screen) and choose Account.',
         s2: 'Change your display name under Profile. Choose the language (Tiếng Việt or English) and the appearance: Light, Dark or System.',
-        s3: 'Select Change password to get a reset link by email (valid for 30 minutes). If you forgot your password, select Forgot password? on the sign-in page.',
+        s3: 'Select Change password to get a reset code and link by email (valid for 1 hour). If you forgot your password, select Forgot password? on the sign-in page.',
         s4: 'Under Personal data, select Download my data to get a JSON copy, or Delete my account. Deleting cannot be undone; your name and email are anonymized and your results stay with the class.',
       },
       report: {
