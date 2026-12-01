@@ -2,6 +2,7 @@
 
 import { useT } from '@/lib/i18n';
 import { aUi } from '@/lib/i18n/messages/a-ui';
+import { IllLoadingDrop } from '@/ui';
 
 /** Phản hồi ngay khi App Router đang tải màn hình kế tiếp. */
 export default function Loading() {
@@ -21,7 +22,16 @@ export default function Loading() {
         color: 'var(--ink)',
       }}
     >
-      <div style={{ textAlign: 'center' }}>
+      <div
+        style={{
+          textAlign: 'center',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        <IllLoadingDrop size={64} />
         <p className="h3">{t('pageLoading.title')}</p>
         <p>{t('pageLoading.text')}</p>
       </div>

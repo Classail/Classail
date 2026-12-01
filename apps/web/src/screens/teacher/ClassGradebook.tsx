@@ -11,6 +11,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  IllCalculator,
   SkelTable,
   toast,
 } from '../../ui';
@@ -88,6 +89,7 @@ export function ClassGradebook({ classId }: { classId: string }) {
         />
       ) : gb.columns.length === 0 ? (
         <EmptyState
+          illustration={<IllCalculator size={104} />}
           icon={GraduationCap}
           title={t('gradebook.noScoresTitle')}
           text={t('gradebook.noScoresText')}

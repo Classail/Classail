@@ -13,6 +13,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  IllNoAssignments,
   SkelTable,
   Stat,
   StatusBadge,
@@ -170,6 +171,7 @@ export default function ClassLearner() {
       <TeacherShell active={NAV} {...head}>
         <Card>
           <EmptyState
+            illustration={<IllNoAssignments size={140} />}
             icon={ClipboardList}
             title={t('learner.emptyTitle')}
             text={t('learner.emptyText')}

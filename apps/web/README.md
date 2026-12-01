@@ -20,17 +20,17 @@ src/
       teacher/    giao diện Giáo viên (/teacher/quizzes, /teacher/classes…), layout.tsx bọc RequireMode teacher; host/ cũng vậy
       learn/      giao diện Người học (/learn, /learn/assignments/[aid]…), RequireMode learner
       org/        Quản trị tổ chức (/org/members, /org/invite: RequireMode admin; /org/new: đăng ký tổ chức)
-    layout.tsx    font Lexend và Unbounded (Fontsource, đóng gói cục bộ), metadata, Providers
+    layout.tsx    font Be Vietnam Pro và Bricolage Grotesque (Fontsource, đóng gói cục bộ), metadata, Providers; icon.svg, apple-icon.png, opengraph-image.png
     not-found.tsx 404 (C-06)
   screens/        màn hình theo nhóm: common · teacher · live (host + khách + live lớp) · learner · admin
-  ui/             thành phần dùng chung (giao diện v2.0): Button, Form, Badge, Feedback, Layout (Card, Dialog, Choice…), Character (nhân vật SVG), Toast
+  ui/             thành phần dùng chung (giao diện v3.0): Button (nút nổi), Form, Badge, Feedback, Layout (Card, Dialog, Choice…), Character (nhân vật SVG), Toast, Brand (logo Giọt hỏi), Illustrations (31 hình vẽ tay, sinh từ canvas)
   shells/         khung theo vai trò: TeacherShell, LearnerShell, GuestShell, HostShell, PublicShell
   components/     Providers (gắn trình duyệt, tải phiên, Toaster), Guards (RequireAuth, RequireMode, RequireOrgTeacher)
   lib/            api.ts (gọi REST, lỗi ApiError), query.ts (useApiQuery), session.ts (GET /me, giao diện đang dùng),
                   supabase.ts (Supabase Auth), devAccounts.ts (tài khoản mẫu cho chế độ dev), router.tsx (điều hướng)
   mock/           bản đặc tả hành vi cũ (store, scoring) để đối chiếu và vài hàm tiện ích (useIsMobile, fmtClock); màn hình không đọc dữ liệu từ đây nữa
   routes.ts       mọi đường dẫn (P.xxx), dùng thay cho chuỗi cứng
-  styles/         tokens.css (token v2.0 DESIGN.md §2: Đất sét, `theme-stage`, `role-*`), clay.css (nút, thẻ, ô nhập, lựa chọn A–D…), app.css, globals.css
+  styles/         tokens.css (token v3.0 DESIGN.md §2: Biển, Biển tối, `theme-stage`), clay.css (nút nổi, thẻ, ô nhập, lựa chọn A–D, lớp màu hình vẽ tay…), app.css, globals.css
 ```
 
 ## Chạy trên máy
@@ -65,7 +65,7 @@ Vai trò chỉ có nghĩa trong một tổ chức, nên sau khi đăng nhập (k
 - Mỗi màn có dữ liệu máy chủ phải có đủ rỗng, đang tải, lỗi (và mất kết nối, đã khoá, không có quyền nếu áp dụng). Tải dữ liệu bằng `useApiQuery` (`lib/query.ts`), gọi API bằng `api()` (`lib/api.ts`); hiện trạng thái bằng `Gate` hoặc `ErrorState`/`EmptyState`/`Skel*`. Thông báo lỗi lấy bằng `errorMessage()` (tiếng Việt dùng câu máy chủ trả, tiếng Anh dùng câu theo mã lỗi), lỗi theo trường lấy bằng `fieldErrors()`.
 - Copy tiếng Việt theo `DESIGN.md` §8; mã BRD không hiện trong giao diện.
 - **Ngôn ngữ (F54, RB-96):** không viết chữ cứng trong màn hình. Chữ của mỗi nhóm màn nằm ở `src/lib/i18n/messages/*.ts` (`defineMessages(vi, en)`), lấy bằng `useT`/`tr`; ngày giờ dùng `localeTag()`/`useLocaleTag()`. Hướng dẫn và bảng thuật ngữ: `src/lib/i18n/GUIDE.md`. CI chạy `pnpm nx run @aquora/web:check-i18n` để chặn chuỗi tiếng Việt viết cứng.
-- **Giao diện Sáng, Tối (F55, RB-97):** `lib/theme.ts` đặt `data-theme` ở `<html>`; màn hình chỉ dùng token để tự đổi theo (`DESIGN.md` §2, Đất sét tối).
+- **Giao diện Sáng, Tối (F55, RB-97):** `lib/theme.ts` đặt `data-theme` ở `<html>`; màn hình chỉ dùng token để tự đổi theo (`DESIGN.md` §2, Biển tối).
 - Kiểu request/response, mã lỗi và hằng số dùng chung với backend import từ `@aquora/contracts` (`libs/shared/contracts`), không định nghĩa lại. Điểm, hạng, tỷ lệ lấy từ API, web không tự tính lại.
 - Phiên đăng nhập nằm ở trình duyệt nên `components/Providers.tsx` chỉ dựng giao diện sau khi trình duyệt đã gắn (tránh lệch SSR), rồi tải `GET /me`.
 

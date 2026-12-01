@@ -1,6 +1,6 @@
 /*
- * Thành phần dùng chung v2.0 (DESIGN.md §3b): Đất sét mặc định, tự đổi theo `theme-stage` nhờ dùng chung token.
- * Không viền mực, không bóng cứng, không gradient: độ nổi chỉ đến từ bóng mềm và lớp sáng, tối trong mặt nút.
+ * Thành phần dùng chung v3.0 "Biển" (DESIGN.md §3b): tự đổi theo Tối và `theme-stage` nhờ dùng chung token.
+ * Nút là nút nổi: viền mực 2px, bóng đặc 4px phía dưới, bấm thì lún. Thẻ phẳng, viền cát mảnh. Không gradient.
  */
 @layer components {
   .aq {
@@ -40,19 +40,22 @@
     color: var(--ink);
   }
   .h1 {
-    font-size: 28px;
-    line-height: 36px;
+    font-family: var(--font-display);
+    font-size: 32px;
+    line-height: 38px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  .h2 {
+    font-family: var(--font-display);
+    font-size: 22px;
+    line-height: 28px;
     font-weight: 600;
     letter-spacing: -0.01em;
   }
-  .h2 {
-    font-size: 22px;
-    line-height: 30px;
-    font-weight: 600;
-  }
   .h3 {
-    font-size: 18px;
-    line-height: 26px;
+    font-size: 17px;
+    line-height: 24px;
     font-weight: 600;
   }
   .m .h3 {
@@ -103,18 +106,20 @@
     font-family: var(--font-display);
   }
 
-  /* Nút (§3b): pill, mặt màu đặc, lớp sáng trên và tối dưới trong mặt nút */
+  /* Nút nổi (§3b): viền mực 2px, mặt màu, bóng đặc 4px màu tối hơn phía dưới, nhấc khi hover, lún khi bấm */
   .btn {
     --face: var(--surface);
+    --shade: var(--sea-mist);
     --on-face: var(--ink);
+    --edge: var(--btn-edge);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     height: 44px;
-    padding: 0 22px;
-    border: 0;
-    border-radius: 999px;
+    padding: 0 20px;
+    border: 2px solid var(--edge);
+    border-radius: 12px;
     font-family: inherit;
     font-size: 15px;
     line-height: 20px;
@@ -125,32 +130,27 @@
     text-decoration: none;
     white-space: nowrap;
     box-shadow:
-      var(--face-light),
-      var(--face-dark),
-      0 12px 22px -12px color-mix(in srgb, var(--face) 55%, transparent);
+      0 4px 0 0 var(--shade),
+      0 4px 0 2px var(--edge);
     transition:
-      transform 0.12s,
+      transform 0.1s,
       box-shadow 0.1s,
       filter 0.12s;
     user-select: none;
   }
   .btn:hover {
     transform: translateY(-1px);
-    filter: brightness(1.03);
+    filter: brightness(1.04);
   }
   .btn:active {
-    transform: translateY(1px);
+    transform: translateY(4px);
     box-shadow:
-      var(--face-light),
-      var(--face-dark),
-      0 6px 12px -10px color-mix(in srgb, var(--face) 55%, transparent);
+      0 0 0 0 var(--shade),
+      0 0 0 2px var(--edge);
   }
   .btn:focus-visible {
-    outline: none;
-    box-shadow:
-      var(--face-light),
-      var(--face-dark),
-      0 0 0 4px var(--ring);
+    outline: 3px solid var(--ring);
+    outline-offset: 4px;
   }
   .m .btn {
     height: 52px;
@@ -161,31 +161,48 @@
     width: 18px;
     height: 18px;
   }
+  /* Sóng: nút chính */
   .btn-primary {
     --face: var(--c-primary);
+    --shade: var(--c-primary-shade);
     --on-face: var(--on-primary);
   }
-  .btn-secondary,
-  .btn-dark {
+  /* Bọt: nút phụ */
+  .btn-secondary {
     --face: var(--surface);
+    --shade: var(--sea-mist);
     --on-face: var(--ink);
-    box-shadow:
-      inset 0 0 0 1px var(--border),
-      var(--shadow-sm);
   }
-  .btn-secondary:active,
-  .btn-dark:active {
-    box-shadow: inset 0 0 0 1px var(--border);
+  /* Trời: lựa chọn đang bật, hành động nhẹ */
+  .btn-soft,
+  .btn-info {
+    --face: var(--sea-foam);
+    --shade: var(--sea-steel);
+    --on-face: var(--sea-ink);
   }
-  .btn-secondary:focus-visible,
-  .btn-dark:focus-visible {
-    box-shadow:
-      inset 0 0 0 1px var(--border),
-      0 0 0 4px var(--ring);
+  /* Khơi: hành động chốt trên nền sáng */
+  .btn-deep,
+  .btn-dark,
+  .btn-purple {
+    --face: var(--sea-deep);
+    --shade: var(--sea-ink);
+    --on-face: #ffffff;
+  }
+  .btn-success {
+    --face: #a8e87a;
+    --shade: #4f9a2e;
+    --on-face: var(--sea-ink);
+  }
+  /* San hô: xoá, mời ra */
+  .btn-danger {
+    --face: var(--c-danger);
+    --shade: var(--c-danger-shade);
+    --on-face: var(--on-danger);
   }
   .btn-ghost {
     background: transparent;
     color: var(--primary);
+    border-color: transparent;
     box-shadow: none;
   }
   .btn-ghost:hover {
@@ -197,31 +214,27 @@
     transform: translateY(1px);
     box-shadow: none;
   }
-  .btn-danger {
-    --face: var(--c-danger);
-    --on-face: var(--on-danger);
-  }
-  .btn-success {
-    --face: var(--success);
-    --on-face: var(--surface);
-  }
-  .btn-info {
-    --face: var(--info);
-    --on-face: var(--surface);
-  }
-  .btn-purple {
-    --face: #aa80fa;
-    --on-face: #1e0b45;
+  [data-theme='dark'] .btn-secondary,
+  .theme-stage .btn-secondary {
+    --face: var(--muted);
+    --shade: #000000;
+    --on-face: var(--ink);
   }
   .btn[disabled],
   .btn-disabled {
     --face: var(--c-disabled);
     --on-face: var(--on-disabled);
-    box-shadow: none;
+    --edge: var(--disabled-edge);
+    --shade: color-mix(in srgb, var(--disabled-edge) 50%, var(--c-disabled));
     cursor: not-allowed;
     transform: none;
     filter: none;
     pointer-events: none;
+  }
+  .btn-ghost[disabled] {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
   }
   .btn-full,
   .btn.btn-full {
@@ -229,17 +242,19 @@
   }
   .btn-sm {
     height: 36px;
-    padding: 0 16px;
+    padding: 0 14px;
     font-size: 14px;
     gap: 6px;
+    border-radius: 10px;
   }
   .m .btn-sm {
     height: 44px;
   }
   .btn-lg {
-    height: 56px;
-    padding: 0 30px;
+    height: 54px;
+    padding: 0 28px;
     font-size: 17px;
+    border-radius: 14px;
   }
   .btn-icon,
   .aq .btn-sm.btn-icon {
@@ -251,6 +266,14 @@
   }
   .m .btn-sm.btn-icon {
     width: 44px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn {
+      transition: none;
+    }
+    .btn:hover {
+      transform: none;
+    }
   }
 
   /* Ô nhập */
@@ -274,9 +297,7 @@
     color: var(--ink);
     width: 100%;
     outline: none;
-    box-shadow:
-      inset 0 0 0 1px var(--border),
-      var(--shadow-inset-input);
+    box-shadow: var(--shadow-inset-input);
   }
   .m .input {
     height: 52px;
@@ -442,9 +463,7 @@
     font-size: 16px;
     line-height: 16px;
     flex: none;
-    box-shadow:
-      inset 0 2px 0 rgba(255, 255, 255, 0.5),
-      inset 0 -3px 0 rgba(0, 0, 0, 0.1);
+    box-shadow: inset 0 0 0 2px var(--btn-edge);
   }
   .choice {
     display: flex;
@@ -510,7 +529,7 @@
     box-shadow: var(--face-light), var(--face-dark);
   }
   .theme-stage .choice .key {
-    background: rgba(12, 12, 20, 0.14);
+    background: rgba(1, 15, 24, 0.14);
     color: var(--on-choice);
     font-family: var(--font-display);
     font-weight: 800;
@@ -536,55 +555,118 @@
     opacity: 0.4;
   }
 
-  /* Minh hoạ nét vẽ tay (ui/Illustrations.tsx): nét theo --ink, nền giấy theo --surface, khối màu theo choice */
+  /* Minh hoạ nét vẽ tay (ui/Illustrations.tsx): nét theo --ink, giấy theo --surface, khối màu là màu vật liệu */
   .ill {
     flex: none;
     max-width: 100%;
     height: auto;
   }
-  .ill .ill-ln,
-  .ill .ill-lt {
-    fill: none;
-    stroke: var(--ink);
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .ill .ill-ln {
-    stroke-width: 4.5;
-  }
-  .ill .ill-lt {
-    stroke-width: 3;
-  }
-  .ill .ill-ds {
-    stroke-dasharray: 7 8;
-  }
-  .ill .ill-paper {
-    fill: var(--surface);
-  }
-  .ill .ill-ink {
-    fill: var(--ink);
-  }
-  .ill .ill-board {
+  .ill .il-f-board {
     fill: var(--ill-board);
   }
-  .ill .ill-chalk {
-    fill: none;
+  .ill .il-f-c {
+    fill: var(--ill-c);
+  }
+  .ill .il-f-cream {
+    fill: var(--ill-cream);
+  }
+  .ill .il-f-deep {
+    fill: var(--sea-deep);
+  }
+  .ill .il-f-g {
+    fill: var(--ill-g);
+  }
+  .ill .il-f-ink {
+    fill: var(--ink);
+  }
+  .ill .il-f-p {
+    fill: var(--ill-p);
+  }
+  .ill .il-f-paper {
+    fill: var(--surface);
+  }
+  .ill .il-f-proj {
+    fill: rgba(255, 255, 255, 0.16);
+  }
+  .ill .il-f-y {
+    fill: var(--ill-y);
+  }
+  .ill .il-s-chalk {
     stroke: var(--ill-chalk);
-    stroke-width: 2.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
-  .ill .ill-y {
-    fill: var(--choice-c);
+  .ill .il-s-coral {
+    stroke: var(--coral);
   }
-  .ill .ill-g {
-    fill: var(--choice-d);
+  .ill .il-s-cream {
+    stroke: var(--ill-cream);
   }
-  .ill .ill-c {
-    fill: var(--choice-a);
+  .ill .il-s-ink {
+    stroke: var(--ink);
   }
-  .ill .ill-p {
-    fill: var(--choice-b);
+  .ill .il-s-steel {
+    stroke: var(--ill-sea);
+  }
+  .ill .il-s-wave {
+    stroke: var(--ill-wave);
+  }
+  /* Đặt hình trên khối xanh biển (khối Mở phòng live): nét sóng đổi sang xanh thép */
+  .ill-on-deep {
+    --ill-wave: var(--sea-steel);
+  }
+  /* Màn chờ tải: giọt rơi, sóng lan */
+  .ill .aq-drop {
+    animation: aqDrop 1.6s ease-in infinite;
+  }
+  .ill .aq-rip {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: aqRip 1.6s ease-out infinite;
+  }
+  .ill .aq-rip2 {
+    animation-delay: 0.12s;
+  }
+  @keyframes aqDrop {
+    0% {
+      transform: translateY(-10px);
+      opacity: 0;
+    }
+    15% {
+      opacity: 1;
+    }
+    58% {
+      transform: translateY(18px);
+      opacity: 1;
+    }
+    68%,
+    100% {
+      transform: translateY(22px);
+      opacity: 0;
+    }
+  }
+  @keyframes aqRip {
+    0%,
+    55% {
+      transform: scale(0.35);
+      opacity: 0;
+    }
+    66% {
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1.15);
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ill .aq-drop {
+      animation: none;
+      transform: translateY(14px);
+    }
+    .ill .aq-rip {
+      animation: none;
+      opacity: 1;
+    }
   }
 
   /* Bảng */
@@ -632,8 +714,8 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    height: 44px;
-    padding: 0 14px;
+    height: 40px;
+    padding: 0 12px;
     border-radius: var(--radius-sm);
     color: var(--text-muted);
     text-decoration: none;
@@ -649,15 +731,14 @@
     flex: none;
   }
   .navitem:hover {
-    background: color-mix(in srgb, var(--surface) 60%, transparent);
+    background: var(--muted);
     color: var(--ink);
   }
   .navitem-active,
   .navitem-active:hover {
-    background: var(--surface);
+    background: var(--role-bg);
     color: var(--ink);
     font-weight: 600;
-    box-shadow: var(--shadow-sm);
   }
   .navitem-active svg {
     color: var(--role-ink);
@@ -681,9 +762,8 @@
     padding: 4px;
     border-radius: 999px;
     background: var(--muted);
-    box-shadow: inset 0 0 0 1px var(--border);
     width: fit-content;
-    gap: 4px;
+    gap: 2px;
   }
   .tab {
     display: inline-flex;
@@ -707,7 +787,7 @@
     background: var(--surface);
     color: var(--ink);
     font-weight: 600;
-    box-shadow: var(--shadow-sm);
+    box-shadow: 0 1px 2px rgba(4, 48, 66, 0.12);
   }
 
   /* Chip */
@@ -743,14 +823,14 @@
   .bar {
     height: 8px;
     border-radius: 999px;
-    background: var(--c-disabled);
+    background: var(--muted);
     overflow: hidden;
   }
   .bar > span {
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: var(--c-primary);
+    background: var(--sea-sky);
   }
 
   /* Tab bar mobile: viên nổi cách mép 12px */
@@ -759,8 +839,10 @@
     margin: 0 8px 8px;
     padding: 4px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--surface) 90%, transparent);
-    box-shadow: var(--shadow-card);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    box-shadow:
+      0 0 0 1px var(--border-strong),
+      0 8px 20px -12px rgba(4, 48, 66, 0.3);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
   }
@@ -809,8 +891,8 @@
     width: 36px;
     height: 36px;
     border-radius: 999px;
-    background: var(--role-bg);
-    color: var(--role-ink);
+    background: var(--sand);
+    color: var(--on-sand);
     font-size: 12px;
     font-weight: 600;
     flex: none;

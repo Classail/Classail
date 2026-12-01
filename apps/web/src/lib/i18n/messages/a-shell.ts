@@ -4,6 +4,8 @@ import { defineMessages } from '../core';
 export const aShell = defineMessages(
   {
     tagline: 'Quiz cho lớp học',
+    authArtTitle: 'Hỏi cả lớp trong một phút, biết ngay ai đã hiểu.',
+    authArtText: 'Chiếu câu hỏi lên bảng, cả lớp trả lời ngay trên điện thoại.',
     navigation: 'Điều hướng',
     backToEnter: 'Về trang vào Aquora',
     teacherNav: {
@@ -90,6 +92,9 @@ export const aShell = defineMessages(
   },
   {
     tagline: 'Quizzes for the classroom',
+    authArtTitle: 'Ask the whole class in a minute and see who got it.',
+    authArtText:
+      'Put the question on the screen; everyone answers on their phone.',
     navigation: 'Navigation',
     backToEnter: 'Back to the Aquora start page',
     teacherNav: {

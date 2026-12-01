@@ -1,9 +1,8 @@
 'use client';
 
 import { useSearchParams } from '@/lib/router';
-import { DoorClosed, Hourglass, SearchX } from 'lucide-react';
 import { GuestShell } from '../../shells';
-import { Button } from '../../ui';
+import { Button, IllBoatAshore, IllClosed, IllEmptyRoomPlate } from '../../ui';
 import { P } from '../../routes';
 import { CenterMessage } from './common';
 import { useT } from '@/lib/i18n';
@@ -17,18 +16,18 @@ export default function RoomClosed() {
   const v =
     reason === 'ended'
       ? {
-          icon: DoorClosed,
+          visual: <IllBoatAshore size={150} />,
           title: t('closed.endedTitle'),
           text: t('closed.endedText'),
         }
       : reason === 'started'
         ? {
-            icon: Hourglass,
+            visual: <IllClosed size={140} />,
             title: t('closed.startedTitle'),
             text: t('closed.startedText'),
           }
         : {
-            icon: SearchX,
+            visual: <IllEmptyRoomPlate size={160} />,
             title: t('closed.notFoundTitle'),
             text: t('closed.notFoundText'),
           };
@@ -46,7 +45,7 @@ export default function RoomClosed() {
         </>
       }
     >
-      <CenterMessage icon={v.icon} title={v.title}>
+      <CenterMessage visual={v.visual} title={v.title}>
         {v.text}
       </CenterMessage>
     </GuestShell>

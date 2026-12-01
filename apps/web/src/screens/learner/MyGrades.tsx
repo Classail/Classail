@@ -6,7 +6,13 @@ import { LearnerShell } from '../../shells';
 import { api } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { useMe } from '../../lib/session';
-import { Card, EmptyState, ErrorState, SkelCards } from '../../ui';
+import {
+  Card,
+  EmptyState,
+  ErrorState,
+  IllCalculator,
+  SkelCards,
+} from '../../ui';
 import { activityLabel } from '../../lib/gradebook';
 import { useLocaleTag, useT } from '../../lib/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
@@ -29,6 +35,7 @@ export default function MyGrades() {
         <ErrorState title={t('grades.errorTitle')} onRetry={q.retry} />
       ) : q.state === 'empty' ? (
         <EmptyState
+          illustration={<IllCalculator size={104} />}
           icon={GraduationCap}
           title={t('grades.emptyTitle')}
           text={t('grades.emptyText')}

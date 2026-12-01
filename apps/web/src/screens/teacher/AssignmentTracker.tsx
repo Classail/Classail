@@ -10,6 +10,7 @@ import {
   Card,
   Dialog,
   EmptyState,
+  IllBoardEraser,
   ProgressBar,
   SkelTable,
   Stat,
@@ -175,6 +176,7 @@ export default function AssignmentTracker() {
         empty={
           <Card>
             <EmptyState
+              illustration={<IllBoardEraser size={104} />}
               icon={Users}
               title={t('empty.title')}
               text={t('empty.text')}

@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from 'next';
 import { Providers } from '@/components/Providers';
 import { THEME_BOOT_SCRIPT } from '@/lib/theme';
-// Lexend cho mọi chữ, Unbounded cho số lớn trên Sân khấu (DESIGN.md §3). Font đóng gói qua Fontsource (có bộ chữ
-// tiếng Việt) để build không cần tải Google Fonts.
-import '@fontsource-variable/lexend';
-import '@fontsource-variable/unbounded';
+// Be Vietnam Pro cho nội dung, Bricolage Grotesque cho tiêu đề, số lớn, PIN (DESIGN.md §3). Font đóng gói qua
+// Fontsource (có bộ chữ tiếng Việt) để build không cần tải Google Fonts.
+import '@fontsource/be-vietnam-pro/400.css';
+import '@fontsource/be-vietnam-pro/500.css';
+import '@fontsource/be-vietnam-pro/600.css';
+import '@fontsource/be-vietnam-pro/700.css';
+import '@fontsource-variable/bricolage-grotesque';
 import '@/styles/globals.css';
 
 // Metadata tĩnh phía máy chủ, chưa biết ngôn ngữ người dùng: giữ tiếng Việt.
@@ -18,7 +21,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#F3F2F8',
+  themeColor: '#F6F0E7',
 };
 
 export default function RootLayout({

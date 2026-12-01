@@ -6,6 +6,7 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  IllNoClasses,
   SkelCards,
   StatusBadge,
 } from '../../ui';
@@ -60,6 +61,7 @@ export function MyClasses() {
   if (q.state === 'empty')
     return shell(
       <EmptyState
+        illustration={<IllNoClasses size={160} />}
         icon={School}
         title={t('classes.emptyTitle')}
         text={t('classes.emptyText')}

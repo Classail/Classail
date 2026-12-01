@@ -10,8 +10,16 @@ import {
   signUpWithPassword,
   updatePassword,
 } from '@/lib/supabase';
-import { Mail, MailX, RefreshCw } from 'lucide-react';
-import { Button, Ic, Notice, TextField, toast } from '../../ui';
+import { MailX, RefreshCw } from 'lucide-react';
+import {
+  Button,
+  Ic,
+  IllKeyRing,
+  IllMailBoat,
+  Notice,
+  TextField,
+  toast,
+} from '../../ui';
 import { devBypassEnabled, setDevAccountId } from '@/lib/api';
 import { DEV_ACCOUNTS, DEV_LOGIN_PASSWORD } from '@/lib/devAccounts';
 import { useMe, useSession } from '@/lib/session';
@@ -152,6 +160,7 @@ export function LoginPage() {
 
   return (
     <Frame
+      art
       title={t('login.title')}
       brand
       footer={
@@ -283,6 +292,7 @@ export function RegisterPage() {
 
   return (
     <Frame
+      art
       title={t('register.title')}
       brand
       footer={
@@ -433,9 +443,7 @@ export function VerifyEmailPage() {
           textAlign: 'center',
         }}
       >
-        <StatusIcon>
-          <Ic i={Mail} size={28} />
-        </StatusIcon>
+        <IllMailBoat size={120} />
         <h1 className="h3">{t('verify.heading')}</h1>
         <p className="muted">
           {t('verify.sentBefore')}
@@ -522,9 +530,7 @@ export function ForgotPage() {
             textAlign: 'center',
           }}
         >
-          <StatusIcon>
-            <Ic i={Mail} size={28} />
-          </StatusIcon>
+          <IllMailBoat size={120} />
           <h1 className="h3">{t('forgot.sentHeading')}</h1>
           <p className="muted">
             {t('forgot.sentText', { email: email.trim() })}
@@ -540,6 +546,7 @@ export function ForgotPage() {
         noValidate
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
+        <IllKeyRing size={104} />
         <h1 className="h3">{t('forgot.heading')}</h1>
         <p className="muted">{t('forgot.intro')}</p>
         <TextField

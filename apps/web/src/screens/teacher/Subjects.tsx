@@ -12,6 +12,7 @@ import {
   Card,
   Dialog,
   EmptyState,
+  IllModeAuthor,
   SkelCards,
   TextField,
   toast,
@@ -107,6 +108,7 @@ export default function Subjects() {
         empty={
           <Card>
             <EmptyState
+              illustration={<IllModeAuthor size={120} />}
               icon={BookOpen}
               title={t('list.emptyTitle')}
               text={t('list.emptyText')}

@@ -3,7 +3,14 @@
 import { useState } from 'react';
 import { Mail } from 'lucide-react';
 import { PublicShell } from '@/shells/PublicShell';
-import { Card, Notice, Tabs } from '@/ui';
+import {
+  Card,
+  IllModeAssign,
+  IllModeAuthor,
+  IllModeLive,
+  Notice,
+  Tabs,
+} from '@/ui';
 import { Ic } from '@/ui/Ic';
 import { useSearchParams } from '@/lib/router';
 import { useSession } from '@/lib/session';
@@ -148,6 +155,13 @@ function isGroup(v: string | null): v is Group {
   return v === 'teacher' || v === 'learner' || v === 'account';
 }
 
+/** Minh hoạ ba chế độ chính (soạn quiz, live, giao bài) cạnh tiêu đề hướng dẫn. */
+const SECTION_ART: Record<string, React.ReactNode> = {
+  quiz: <IllModeAuthor size={64} />,
+  live: <IllModeLive size={64} />,
+  homework: <IllModeAssign size={64} />,
+};
+
 function SectionCard({
   section,
   t,
@@ -162,9 +176,12 @@ function SectionCard({
       aria-labelledby={headingId}
       style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}
     >
-      <h2 id={headingId} className="h3">
-        {t(section.title)}
-      </h2>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        {SECTION_ART[section.id]}
+        <h2 id={headingId} className="h3">
+          {t(section.title)}
+        </h2>
+      </div>
       <ol
         style={{
           margin: 0,
