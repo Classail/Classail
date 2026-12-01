@@ -19,6 +19,7 @@
   --sea-foam: #b1e3fd;
   --sea-steel: #85b7d6;
   --sea-mist: #c2daea;
+  /* Cát: chỉ dùng cho ảnh đại diện (.avatar), không dùng cho nhãn hay trạng thái */
   --sand: #dec6a2;
   --on-sand: #443b2c;
   --coral: #e4572e;
@@ -36,6 +37,8 @@
   --border-strong: #d9cdb8;
   --ink: #043042;
   --text-muted: #565a61;
+  /* Placeholder và chữ xám nhạt: màu đặc, không dùng opacity (≥ 4,5:1 trên kem và trắng) */
+  --text-subtle: #6b6e74;
   --primary: #0b5471;
   --primary-face: #1d9bcd;
   --ring: rgba(29, 155, 205, 0.35);
@@ -70,19 +73,25 @@
   --on-disabled: #6b7275;
   --disabled-edge: #9ba3a8;
 
-  /* Trạng thái: chữ / nền */
-  --success: #1e7a45;
-  --success-bg: #e3f5ea;
-  --warning: #7a4f00;
-  --warning-bg: #f8ead2;
+  /* Trạng thái "Biển + nhấn" (chốt 01/12/2026): chữ / nền, mọi cặp ≥ 4,5:1 */
+  --success: #166534;
+  --success-bg: #dcfce7;
+  --warning: #92400e;
+  --warning-bg: #fef3c7;
   --danger: #b3261e;
-  --danger-bg: #fde4dd;
-  --info: #0b5471;
-  --info-bg: #e3eff7;
+  --danger-bg: #fde3e0;
+  --info: #043042;
+  --info-bg: #eaf3f9;
   --neutral: #565a61;
   --neutral-bg: #efe8dc;
-  --live: #c2401c;
-  --live-bg: #fde4dd;
+  --live: #a8320f;
+  --live-bg: #fde3e0;
+
+  /* Nhấn: số trên chuông thông báo (chữ trắng 5,2:1), vòng hạng 1–3 bảng xếp hạng. Giữ nguyên ở mọi theme. */
+  --notify: #c2410c;
+  --on-notify: #ffffff;
+  --rank-top: #fbbf24;
+  --on-rank-top: #043042;
 
   /* Lựa chọn A–D */
   --choice-a: #40c2fb;
@@ -121,6 +130,7 @@
   --border-strong: #2f5970;
   --ink: #f6f0e7;
   --text-muted: #a9c6d8;
+  --text-subtle: #8ca3b2;
   --primary: #7fd3fb;
   --primary-face: #40c2fb;
   --ring: rgba(64, 194, 251, 0.45);
@@ -136,10 +146,10 @@
   --on-disabled: #8aa6b6;
   --disabled-edge: #2f5970;
 
-  --success: #84e3a5;
-  --success-bg: rgba(132, 227, 165, 0.14);
-  --warning: #f2c879;
-  --warning-bg: rgba(242, 200, 121, 0.14);
+  --success: #86efac;
+  --success-bg: rgba(134, 239, 172, 0.14);
+  --warning: #fcd34d;
+  --warning-bg: rgba(252, 211, 77, 0.14);
   --danger: #ff9f8a;
   --danger-bg: rgba(255, 159, 138, 0.15);
   --info: #8fd8fb;
@@ -170,6 +180,7 @@
   --border-strong: #3f5f72;
   --ink: #f6f0e7;
   --text-muted: #a9c6d8;
+  --text-subtle: #86a0b0;
   --primary: #40c2fb;
   --primary-face: #40c2fb;
   --ring: rgba(64, 194, 251, 0.45);
@@ -195,10 +206,10 @@
   --on-disabled: #7f9aab;
   --disabled-edge: #334d5d;
 
-  --success: #8cf5a8;
-  --success-bg: rgba(140, 245, 168, 0.12);
-  --warning: #ffd27a;
-  --warning-bg: rgba(255, 210, 122, 0.14);
+  --success: #86efac;
+  --success-bg: rgba(134, 239, 172, 0.12);
+  --warning: #fcd34d;
+  --warning-bg: rgba(252, 211, 77, 0.14);
   --danger: #ffb8a6;
   --danger-bg: rgba(255, 184, 166, 0.14);
   --info: #40c2fb;

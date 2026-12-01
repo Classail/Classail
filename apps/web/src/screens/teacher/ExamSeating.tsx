@@ -357,7 +357,7 @@ function SeatMap({
                   display: 'grid',
                   alignContent: 'center',
                   gap: 1,
-                  fontSize: 10,
+                  fontSize: 12,
                   lineHeight: 1.15,
                   cursor: usable ? 'pointer' : 'default',
                   color: 'var(--ink)',
@@ -570,13 +570,13 @@ function ProctorTab({
         <Badge bg="var(--success-bg)">
           {t('seating.countPresent', { n: count('PRESENT') })}
         </Badge>
-        <Badge bg="#FFF0D6">
+        <Badge tone="warning">
           {t('seating.countLate', { n: count('LATE') })}
         </Badge>
         <Badge bg="var(--danger-bg)">
           {t('seating.countAbsent', { n: count('ABSENT') })}
         </Badge>
-        <Badge bg="#F3EFFA">
+        <Badge tone="neutral">
           {t('seating.countUnmarked', {
             n: s.participants.filter((p) => !p.attendance).length,
           })}

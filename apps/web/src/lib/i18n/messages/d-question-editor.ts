@@ -5,9 +5,9 @@ export const dQuestionEditor = defineMessages(
   {
     list: {
       answer: {
-        label: 'Đáp án {n}',
-        remove: 'Xoá đáp án {n}',
-        add: 'Thêm đáp án',
+        label: 'Đáp án chấp nhận {n}',
+        remove: 'Xoá đáp án chấp nhận {n}',
+        add: 'Thêm đáp án chấp nhận',
       },
       item: {
         label: 'Mục {n}',
@@ -28,6 +28,7 @@ export const dQuestionEditor = defineMessages(
     pickCorrectOne: 'Chọn một đáp án đúng',
     optionLetter: 'Lựa chọn {letter}',
     correctAnswer: 'Đáp án đúng',
+    correctFor: 'Lựa chọn {letter} là đáp án đúng',
     true: 'Đúng',
     false: 'Sai',
     matchMode: 'Cách so đáp án',
@@ -58,9 +59,9 @@ export const dQuestionEditor = defineMessages(
   {
     list: {
       answer: {
-        label: 'Answer {n}',
-        remove: 'Remove answer {n}',
-        add: 'Add answer',
+        label: 'Accepted answer {n}',
+        remove: 'Remove accepted answer {n}',
+        add: 'Add accepted answer',
       },
       item: {
         label: 'Item {n}',
@@ -81,6 +82,7 @@ export const dQuestionEditor = defineMessages(
     pickCorrectOne: 'Select one correct answer',
     optionLetter: 'Option {letter}',
     correctAnswer: 'Correct answer',
+    correctFor: 'Option {letter} is correct',
     true: 'True',
     false: 'False',
     matchMode: 'Answer matching',
@@ -92,8 +94,8 @@ export const dQuestionEditor = defineMessages(
       'Enter items in the correct order. Participants see them shuffled.',
     matchingHint:
       'Each row is a correct pair. The right side is shuffled during the quiz.',
-    left: 'Left {n}',
-    right: 'Right {n}',
+    left: 'Left item {n}',
+    right: 'Right item {n}',
     removePair: 'Remove pair {n}',
     addPair: 'Add pair',
     pollHint: 'Poll — Not graded',

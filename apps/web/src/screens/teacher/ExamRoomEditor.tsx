@@ -300,7 +300,7 @@ function Editor({ initial }: { initial: ExamRoomView }) {
                       ...CELL_STYLE[c],
                       height: cellSize,
                       borderRadius: 6,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: 600,
                       cursor: 'pointer',
                       color: 'var(--ink)',

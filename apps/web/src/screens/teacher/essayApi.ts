@@ -111,6 +111,6 @@ export const getMyEssayResult = (examId: string) =>
 export const SCRIPT_STATUS: Record<EssayScriptStatus, { bg: string }> = {
   INCOMPLETE: { bg: 'var(--warning-bg)' },
   AI_PENDING: { bg: 'var(--info-bg)' },
-  NEEDS_REVIEW: { bg: '#F3EFFA' },
+  NEEDS_REVIEW: { bg: 'var(--neutral-bg)' },
   APPROVED: { bg: 'var(--success-bg)' },
 };

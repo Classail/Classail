@@ -116,7 +116,9 @@ export default function Games() {
                       })}
                     </p>
                   </div>
-                  <Badge bg={g.valid ? 'var(--success-bg)' : '#F3EFFA'}>
+                  <Badge
+                    bg={g.valid ? 'var(--success-bg)' : 'var(--neutral-bg)'}
+                  >
                     {g.valid ? t('list.ready') : t('list.draft')}
                   </Badge>
                   <Button variant="secondary" to={P.gameEdit(g.id)}>

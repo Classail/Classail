@@ -459,7 +459,7 @@ export default function ClassDetail() {
                                 borderRadius: 4,
                                 fontSize: 12,
                                 fontWeight: 500,
-                                color: 'var(--warning, #b45309)',
+                                color: 'var(--warning)',
                                 backgroundColor: 'var(--warning-bg)',
                               }}
                             >
@@ -475,7 +475,7 @@ export default function ClassDetail() {
                                 borderRadius: 4,
                                 fontSize: 12,
                                 fontWeight: 500,
-                                color: 'var(--success, #059669)',
+                                color: 'var(--success)',
                                 backgroundColor: 'var(--success-bg)',
                               }}
                             >

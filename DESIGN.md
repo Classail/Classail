@@ -21,7 +21,7 @@ Không sao chép Wayground / Quiz.com / Kahoot: không dùng lại nhân vật, 
 
 Biển là giá trị mặc định ở `:root`; chế độ Tối là `data-theme="dark"` ở `<html>`; Sân khấu là class `theme-stage` ở phần tử gốc của màn live. Cả ba ghi đè cùng bộ token nên component không cần biến thể riêng. Chỉ dùng tên token trong code, không viết hex cho nền hay chữ.
 
-Bảng xanh (dùng trực tiếp khi cần đúng một tầng): `sea-ink #043042`, `sea-deep #0B5471`, `sea-mid #1478A0`, `sea-sky #1D9BCD`, `sea-wave #40C2FB`, `sea-foam #B1E3FD`, `sea-steel #85B7D6`, `sea-mist #C2DAEA`; cát `sand #DEC6A2` / `on-sand #443B2C`; san hô `coral #E4572E`.
+Bảng xanh (dùng trực tiếp khi cần đúng một tầng): `sea-ink #043042`, `sea-deep #0B5471`, `sea-mid #1478A0`, `sea-sky #1D9BCD`, `sea-wave #40C2FB`, `sea-foam #B1E3FD`, `sea-steel #85B7D6`, `sea-mist #C2DAEA`; cát `sand #DEC6A2` / `on-sand #443B2C` (chỉ cho ảnh đại diện chữ cái, không dùng cho nhãn hạn hay trạng thái); san hô `coral #E4572E`.
 
 | Token                         | Biển (Sáng)                             | Biển tối (`data-theme=dark`) | Sân khấu (`theme-stage`)          | Dùng cho                                                            |
 | ----------------------------- | --------------------------------------- | ---------------------------- | --------------------------------- | ------------------------------------------------------------------- |
@@ -30,7 +30,8 @@ Bảng xanh (dùng trực tiếp khi cần đúng một tầng): `sea-ink #04304
 | `muted`                       | `#EFE8DC`                               | `#12303F`                    | `#10283A`                         | Ray tab, hàng bảng khi hover, skeleton, nền phụ.                    |
 | `border` / `border-strong`    | `#E2DACB` / `#D9CDB8`                   | `#23465A` / `#2F5970`        | `#334D5D` / `#3F5F72`             | Viền thẻ, đường kẻ bảng / viền ô nhập, lằn ranh thanh bên.          |
 | `ink`                         | `#043042`                               | `#F6F0E7`                    | `#F6F0E7`                         | Chữ chính, nét vẽ tay.                                              |
-| `text-muted`                  | `#565A61`                               | `#A9C6D8`                    | `#A9C6D8`                         | Chữ phụ, nhãn (≥ 4.5:1 trên `surface`).                             |
+| `text-muted`                  | `#565A61`                               | `#A9C6D8`                    | `#A9C6D8`                         | Chữ phụ, nhãn (6,1:1 trên kem; ≥ 4.5:1 trên `surface`).             |
+| `text-subtle`                 | `#6B6E74`                               | `#8CA3B2`                    | `#86A0B0`                         | Placeholder, chữ xám nhạt. Màu đặc, không dùng `opacity`.           |
 | `primary`                     | `#0B5471`                               | `#7FD3FB`                    | `#40C2FB`                         | Liên kết, nút ghost, tiêu đề thương hiệu.                           |
 | `ring`                        | `#1D9BCD` ở 35%                         | `#40C2FB` ở 45%              | `#40C2FB` ở 45%                   | Vòng focus.                                                         |
 | `c-primary` / `on-primary`    | `#40C2FB` / `#043042`                   | như Sáng                     | `#40C2FB` / `#010F18`             | Mặt nút chính Sóng.                                                 |
@@ -39,12 +40,14 @@ Bảng xanh (dùng trực tiếp khi cần đúng một tầng): `sea-ink #04304
 | `btn-edge`                    | `#043042`                               | `#010F18`                    | `#010F18`                         | Viền và vành bóng của nút nổi.                                      |
 | `c-danger` / `c-danger-shade` | `#FFB8A6` / `#E4572E`, chữ `#043042`    | như Sáng                     | như Sáng, chữ `#010F18`           | Nút San hô: Xoá, Loại khỏi phòng, Đóng bài.                         |
 | `c-disabled` / `on-disabled`  | `#EDEFF0` / `#6B7275`, viền `#9BA3A8`   | `#1A3442` / `#8AA6B6`        | `#10283A` / `#7F9AAB`             | Nút vô hiệu.                                                        |
-| `success` / `-bg`             | `#1E7A45` / `#E3F5EA`                   | `#84E3A5` / 14%              | `#8CF5A8` / 12%                   | Đã lưu, Đã nộp, Đã xuất bản.                                        |
-| `warning` / `-bg`             | `#7A4F00` / `#F8EAD2`                   | `#F2C879` / 14%              | `#FFD27A` / 14%                   | Chưa lưu được, bị chốt khi đóng, mất kết nối.                       |
-| `danger` / `-bg`              | `#B3261E` / `#FDE4DD`                   | `#FF9F8A` / 15%              | `#FFB8A6` / 14%                   | Lỗi, ô nhập sai.                                                    |
-| `info` / `-bg`                | `#0B5471` / `#E3EFF7`                   | `#8FD8FB` / 14%              | `#40C2FB` / 12%                   | Thông báo trung tính, Đang chờ, Đang mở.                            |
+| `success` / `-bg`             | `#166534` / `#DCFCE7`                   | `#86EFAC` / 14%              | `#86EFAC` / 12%                   | Đã lưu, Đã nộp, Đã chấm, Đã xuất bản, ô Đúng.                       |
+| `warning` / `-bg`             | `#92400E` / `#FEF3C7`                   | `#FCD34D` / 14%              | `#FCD34D` / 14%                   | Chờ duyệt, chưa lưu được, bị chốt khi đóng, mất kết nối.            |
+| `danger` / `-bg`              | `#B3261E` / `#FDE3E0`                   | `#FF9F8A` / 15%              | `#FFB8A6` / 14%                   | Lỗi, ô nhập sai.                                                    |
+| `info` / `-bg`                | `#043042` / `#EAF3F9`                   | `#8FD8FB` / 14%              | `#40C2FB` / 12%                   | Thông báo trung tính, Đang chờ, Đang mở.                            |
 | `neutral` / `-bg`             | `#565A61` / `#EFE8DC`                   | `#A9C6D8` / 7%               | `#A9C6D8` / 8%                    | Nháp, Đã đóng, Đã kết thúc.                                         |
-| `live` / `-bg`                | `#C2401C` / `#FDE4DD`                   | `#FF9F8A` / 15%              | `#FFB8A6` / 14%                   | Vùng đang chạy duy nhất của màn: PIN ở sảnh, timer, nhãn Đang chạy. |
+| `live` / `-bg`                | `#A8320F` / `#FDE3E0`                   | `#FF9F8A` / 15%              | `#FFB8A6` / 14%                   | Vùng đang chạy duy nhất của màn: PIN ở sảnh, timer, nhãn Đang chạy. |
+| `notify` / `on-notify`        | `#C2410C` / `#FFFFFF`                   | như Sáng                     | như Sáng                          | Số chưa đọc trên chuông thông báo, chữ 12px (5,2:1).                |
+| `rank-top` / `on-rank-top`    | `#FBBF24` / `#043042`                   | như Sáng                     | như Sáng                          | Vòng tròn 28px của hạng 1–3 bảng xếp hạng (`RankMark`).             |
 | `choice-a..d`                 | `#40C2FB` `#FFB8A6` `#FFD27A` `#A8E87A` | như Sáng                     | như Sáng, chữ `on-choice #010F18` | Biển: nền ô chữ cái A–D. Sân khấu: mặt cả khối đáp án.              |
 
 Quy tắc:
@@ -52,6 +55,7 @@ Quy tắc:
 - Không gradient ở bất kỳ đâu: nền, mặt nút, thanh tiến độ, chữ, logo.
 - **Vai trò không đổi màu.** Giảng viên, người học, khách, quản trị dùng chung bảng xanh; vai trò được nói bằng nhãn vai trò (chữ và icon) dưới logo. Các class `role-*` vẫn đặt ở gốc màn nhưng không ghi đè màu.
 - Chữ trên mặt nút sáng (Sóng, Trời, San hô) là `sea-ink`; chỉ nút Khơi (`sea-deep`) dùng chữ trắng.
+- Bảng màu "Biển + nhấn" (chốt 01/12/2026): mọi cặp chữ / nền ở bảng trên đạt ≥ 4,5:1 ở cả Sáng, Tối và Sân khấu. Màn hình không viết lại mã màu ngữ nghĩa (kể cả làm giá trị dự phòng trong `var()`); dùng token hoặc `Badge tone`.
 - Trạng thái và lỗi không bao giờ chỉ thể hiện bằng màu: luôn có chữ, nhãn có chấm tròn hoặc icon (NFR-05).
 - Mỗi màn chỉ có **một** vùng dùng `live`. Ở sảnh chờ đó là PIN; khi có câu hỏi đó là timer.
 - Người dùng chọn Sáng, Tối hoặc Theo máy ở hộp Cài đặt, mục Giao diện (mở từ menu tài khoản; F55, RB-97); Sân khấu khai báo sau nên màn live không đổi theo lựa chọn này.
@@ -75,7 +79,7 @@ Hai họ chữ, cả hai có bộ chữ tiếng Việt, đóng gói bằng Fonts
 | `label`   | Be Vietnam Pro 14 / 20                             | 600    | Nhãn ô nhập, tiêu đề nhóm. **Không viết hoa toàn bộ.**    |
 | `caption` | Be Vietnam Pro 12 / 16                             | 500    | Thời gian, mã môn, nhãn trạng thái.                       |
 
-Dòng chữ ≤ 72 ký tự. Số lớn bật `tabular-nums`. Khi thử font mới, kiểm tra "Ướ, ỡ, ặ, ề, ỵ" ở cỡ nhỏ nhất và đậm nhất.
+Không có chữ nào dưới 12px (kể cả chữ trong ô sơ đồ phòng thi, số trên chuông, chữ viết tắt lớp). Dòng chữ ≤ 72 ký tự. Số lớn bật `tabular-nums`. Khi thử font mới, kiểm tra "Ướ, ỡ, ặ, ề, ỵ" ở cỡ nhỏ nhất và đậm nhất.
 
 ## 3b. Component
 
@@ -148,7 +152,8 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 
 - Thang 4px: `4 8 12 16 24 32 48 64`. Lề trang mobile 16px; khu làm việc 28–32px; host 36px.
 - Bán kính: 8 (ô chữ cái), 10 (ô nhập, mục nav, nút nhỏ), 12 (nút), 14 (băng thông báo, nút lớn), 16–18 (thẻ, dialog), 999 (nhãn, chip, tab, tab bar).
-- Vùng chạm ≥ 44×44 (desktop nút cao 44, mobile 52). Bốn lựa chọn xếp dọc cách nhau 14–16px; trên 360px mỗi ô cao ≥ 64px.
+- Vùng chạm ≥ 44×44 (desktop nút cao 44, mobile 52). Dưới 768px, `clay.css` nâng nút nhỏ, nút icon, tab, chip, mục menu lên tối thiểu 44px; ô nhập đã cao 46px. Link trong dòng không bắt buộc.
+- Ô nhập luôn có nhãn: `TextField`, `TextArea`, `SelectField` tự nối `<label for>` với `id` và nối gợi ý, lỗi qua `aria-describedby`. Ô không có nhãn hiện thì có `aria-label` qua i18n (ví dụ "Lựa chọn A", "Vế trái 1", "Đáp án chấp nhận 1"). Bốn lựa chọn xếp dọc cách nhau 14–16px; trên 360px mỗi ô cao ≥ 64px.
 - Nút chính luôn ở **góc dưới phải** (desktop) hoặc **đáy màn hình, trải rộng** (mobile). Nút huỷ/phụ ở bên trái nút chính.
 
 ## 5. Bố cục theo bề mặt

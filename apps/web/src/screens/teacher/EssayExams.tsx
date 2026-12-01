@@ -21,7 +21,7 @@ import { fEssay } from '@/lib/i18n/messages/f-essay';
 
 /** Màu nhãn trạng thái; chữ lấy từ fEssay `status.<trạng thái>`. */
 export const ESSAY_STATUS: Record<EssayExamStatus, { bg: string }> = {
-  DRAFT: { bg: '#F3EFFA' },
+  DRAFT: { bg: 'var(--neutral-bg)' },
   COLLECTING: { bg: 'var(--info-bg)' },
   PUBLISHED: { bg: 'var(--success-bg)' },
 };

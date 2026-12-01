@@ -14,6 +14,7 @@ import {
   Card,
   EmptyState,
   ProgressBar,
+  RankMark,
   SkelTable,
   Stat,
   StatusBadge,
@@ -322,7 +323,13 @@ export default function ActivityReport() {
                         )}
                       </td>
                       <td className={live ? 'num' : undefined}>
-                        {badge ? <StatusBadge kind={badge} /> : r.rank}
+                        {badge ? (
+                          <StatusBadge kind={badge} />
+                        ) : live && typeof r.rank === 'number' ? (
+                          <RankMark rank={r.rank} />
+                        ) : (
+                          r.rank
+                        )}
                       </td>
                       <td className="num md">{r.score}</td>
                       <td className="num muted">

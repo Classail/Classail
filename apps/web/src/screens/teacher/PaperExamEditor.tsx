@@ -54,6 +54,14 @@ import { PAPER_EXAM_STATUS, VERSION_OPTIONS } from './PaperExams';
 import { common, tr, useLocaleTag, useT } from '@/lib/i18n';
 import { fPaper } from '@/lib/i18n/messages/f-paper';
 
+/** Bỏ kiểu mặc định của <button> để ô đáp án trông như thẻ chọn mà vẫn bấm được bằng bàn phím. */
+const OPTION_BUTTON_RESET: React.CSSProperties = {
+  width: '100%',
+  font: 'inherit',
+  color: 'inherit',
+  textAlign: 'left',
+};
+
 export default function PaperExamEditor() {
   const { examId = '' } = useParams<{ examId: string }>();
   const navigate = useNavigate();
@@ -418,7 +426,7 @@ export default function PaperExamEditor() {
                       display: 'flex',
                       alignItems: 'center',
                       gap: 6,
-                      color: 'var(--success, #10B981)',
+                      color: 'var(--success)',
                     }}
                   >
                     <CheckCircle2 size={16} />
@@ -524,7 +532,7 @@ export default function PaperExamEditor() {
                     <Stat
                       label={t('results.confirmedCount')}
                       value={results?.confirmedCount ?? 0}
-                      color="var(--success, #10B981)"
+                      color="var(--success)"
                     />
                   </Card>
                   <Card style={{ padding: 16 }}>
@@ -643,7 +651,7 @@ export default function PaperExamEditor() {
                               style={{
                                 borderBottom: '1px solid var(--border)',
                                 background: row.duplicate
-                                  ? 'var(--danger-bg, #FEF2F2)'
+                                  ? 'var(--danger-bg)'
                                   : undefined,
                               }}
                             >
@@ -657,7 +665,7 @@ export default function PaperExamEditor() {
                                 >
                                   <strong>{row.studentId || '—'}</strong>
                                   {row.duplicate && (
-                                    <Badge bg="#FEE2E2">
+                                    <Badge tone="danger">
                                       <span
                                         style={{
                                           color: 'var(--danger)',
@@ -678,7 +686,7 @@ export default function PaperExamEditor() {
                               </td>
                               <td style={{ padding: '10px 12px' }}>
                                 {row.versionCode ? (
-                                  <Badge bg="#F1F5F9">
+                                  <Badge tone="neutral">
                                     {t('results.versionBadge', {
                                       code: row.versionCode,
                                     })}
@@ -688,7 +696,7 @@ export default function PaperExamEditor() {
                                 )}
                               </td>
                               <td style={{ padding: '10px 12px' }}>
-                                <Badge bg="#EDFDF5">
+                                <Badge tone="success">
                                   {t('results.confirmed')}
                                 </Badge>
                               </td>
@@ -702,8 +710,8 @@ export default function PaperExamEditor() {
                                     fontSize: 16,
                                     color:
                                       (row.result?.grade10 ?? 0) >= 5
-                                        ? 'var(--success, #10B981)'
-                                        : 'var(--danger, #EF4444)',
+                                        ? 'var(--success)'
+                                        : 'var(--danger)',
                                   }}
                                 >
                                   {row.result?.grade10?.toFixed(2) ?? '0.00'}
@@ -1092,7 +1100,7 @@ export default function PaperExamEditor() {
                                 {t('versions.editAnswer')}
                               </Button>
                             )}
-                            <Badge bg="#EEF2F6">
+                            <Badge tone="neutral">
                               {qItem.type ?? 'SINGLE_CHOICE'}
                             </Badge>
                           </div>
@@ -1124,7 +1132,7 @@ export default function PaperExamEditor() {
                                     padding: '6px 10px',
                                     borderRadius: 4,
                                     background: isCorrect
-                                      ? 'var(--success-bg, #EDFDF5)'
+                                      ? 'var(--success-bg)'
                                       : 'var(--muted)',
                                     border: isCorrect
                                       ? '1px solid var(--success)'
@@ -1203,7 +1211,8 @@ export default function PaperExamEditor() {
               'options' in editingQuestion.question &&
               Array.isArray(editingQuestion.question.options) && (
                 <div>
-                  <label
+                  <p
+                    id="paper-edit-one"
                     className="sm"
                     style={{
                       fontWeight: 600,
@@ -1212,15 +1221,22 @@ export default function PaperExamEditor() {
                     }}
                   >
                     {t('editAnswer.chooseOne')}
-                  </label>
-                  <div style={{ display: 'grid', gap: 8 }}>
+                  </p>
+                  <div
+                    role="group"
+                    aria-labelledby="paper-edit-one"
+                    style={{ display: 'grid', gap: 8 }}
+                  >
                     {editingQuestion.question.options.map((opt, oIdx) => {
                       const isSelected = editSingle === oIdx;
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={oIdx}
+                          aria-pressed={isSelected}
                           onClick={() => setEditSingle(oIdx)}
                           style={{
+                            ...OPTION_BUTTON_RESET,
                             padding: '10px 14px',
                             borderRadius: 6,
                             cursor: 'pointer',
@@ -1242,7 +1258,7 @@ export default function PaperExamEditor() {
                           {isSelected && (
                             <Check size={18} color="var(--primary)" />
                           )}
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -1254,7 +1270,8 @@ export default function PaperExamEditor() {
               'options' in editingQuestion.question &&
               Array.isArray(editingQuestion.question.options) && (
                 <div>
-                  <label
+                  <p
+                    id="paper-edit-many"
                     className="sm"
                     style={{
                       fontWeight: 600,
@@ -1263,13 +1280,19 @@ export default function PaperExamEditor() {
                     }}
                   >
                     {t('editAnswer.chooseMany')}
-                  </label>
-                  <div style={{ display: 'grid', gap: 8 }}>
+                  </p>
+                  <div
+                    role="group"
+                    aria-labelledby="paper-edit-many"
+                    style={{ display: 'grid', gap: 8 }}
+                  >
                     {editingQuestion.question.options.map((opt, oIdx) => {
                       const isSelected = editMulti.includes(oIdx);
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={oIdx}
+                          aria-pressed={isSelected}
                           onClick={() => {
                             if (isSelected) {
                               if (editMulti.length > 1) {
@@ -1284,6 +1307,7 @@ export default function PaperExamEditor() {
                             }
                           }}
                           style={{
+                            ...OPTION_BUTTON_RESET,
                             padding: '10px 14px',
                             borderRadius: 6,
                             cursor: 'pointer',
@@ -1305,7 +1329,7 @@ export default function PaperExamEditor() {
                           {isSelected && (
                             <Check size={18} color="var(--primary)" />
                           )}
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -1315,21 +1339,28 @@ export default function PaperExamEditor() {
             {/* TRUE_FALSE */}
             {editingQuestion.question.type === 'TRUE_FALSE' && (
               <div>
-                <label
+                <p
+                  id="paper-edit-tf"
                   className="sm"
                   style={{ fontWeight: 600, display: 'block', marginBottom: 8 }}
                 >
                   {t('editAnswer.chooseOne')}
-                </label>
-                <div style={{ display: 'flex', gap: 12 }}>
+                </p>
+                <div
+                  role="group"
+                  aria-labelledby="paper-edit-tf"
+                  style={{ display: 'flex', gap: 12 }}
+                >
                   <Button
                     variant={editTf ? 'primary' : 'secondary'}
+                    aria-pressed={editTf}
                     onClick={() => setEditTf(true)}
                   >
                     {t('answer.true')}
                   </Button>
                   <Button
                     variant={!editTf ? 'primary' : 'secondary'}
+                    aria-pressed={!editTf}
                     onClick={() => setEditTf(false)}
                   >
                     {t('answer.false')}

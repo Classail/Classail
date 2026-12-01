@@ -32,7 +32,7 @@ import { fPaper } from '@/lib/i18n/messages/f-paper';
 
 /** Màu nhãn trạng thái; chữ lấy từ fPaper `status.<trạng thái>`. */
 export const PAPER_EXAM_STATUS: Record<PaperExamStatus, { bg: string }> = {
-  DRAFT: { bg: '#F3EFFA' },
+  DRAFT: { bg: 'var(--neutral-bg)' },
   SCANNING: { bg: 'var(--info-bg)' },
   PUBLISHED: { bg: 'var(--success-bg)' },
 };

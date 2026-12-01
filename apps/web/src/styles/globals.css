@@ -11,6 +11,7 @@
   --color-muted: var(--muted);
   --color-muted-fg: var(--text-muted);
   --color-text-muted: var(--text-muted);
+  --color-text-subtle: var(--text-subtle);
   --color-accent: var(--role-bg);
   --color-role-bg: var(--role-bg);
   --color-role-ink: var(--role-ink);
@@ -32,4 +33,6 @@
   --color-live-bg: var(--live-bg);
   --color-neutral: var(--neutral);
   --color-neutral-bg: var(--neutral-bg);
+  --color-notify: var(--notify);
+  --color-rank-top: var(--rank-top);
 }
