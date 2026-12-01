@@ -1,0 +1,95 @@
+const verifyOtp = jest.fn();
+
+jest.mock('@supabase/supabase-js', () => ({
+  createClient: () => ({ auth: { verifyOtp } }),
+}));
+
+type SupabaseModule = typeof import('./supabase');
+
+/** `supabase.ts` đọc biến môi trường lúc nạp: đặt biến trước rồi mới nạp module. */
+function loadModule(configured = true): SupabaseModule {
+  if (configured) {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+  } else {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  }
+  let mod: SupabaseModule | undefined;
+  jest.isolateModules(() => {
+    mod = require('./supabase');
+  });
+  return mod as SupabaseModule;
+}
+
+describe('cleanEmailCode', () => {
+  const { cleanEmailCode } = loadModule();
+
+  it('giữ chữ số, bỏ khoảng trắng và gạch nối khi dán', () => {
+    expect(cleanEmailCode(' 123 456 ')).toBe('123456');
+    expect(cleanEmailCode('123-456')).toBe('123456');
+  });
+
+  it('cắt theo độ dài mã', () => {
+    expect(cleanEmailCode('12345678')).toBe('123456');
+  });
+});
+
+describe('verifyEmailCode', () => {
+  beforeEach(() => verifyOtp.mockReset());
+
+  it('gửi email chuẩn hoá, mã chỉ có số và đúng loại xác minh đăng ký', async () => {
+    const { verifyEmailCode } = loadModule();
+    verifyOtp.mockResolvedValue({
+      data: { session: { access_token: 'x' } },
+      error: null,
+    });
+
+    const data = await verifyEmailCode(
+      '  Minh.Tran@HCMUS.edu.vn ',
+      '123 456',
+      'email',
+    );
+
+    expect(verifyOtp).toHaveBeenCalledWith({
+      email: 'minh.tran@hcmus.edu.vn',
+      token: '123456',
+      type: 'email',
+    });
+    expect(data.session).toEqual({ access_token: 'x' });
+  });
+
+  it('dùng loại recovery cho mã đặt lại mật khẩu', async () => {
+    const { verifyEmailCode } = loadModule();
+    verifyOtp.mockResolvedValue({ data: { session: null }, error: null });
+
+    await verifyEmailCode('ha.nt@hcmus.edu.vn', '654321', 'recovery');
+
+    expect(verifyOtp).toHaveBeenCalledWith({
+      email: 'ha.nt@hcmus.edu.vn',
+      token: '654321',
+      type: 'recovery',
+    });
+  });
+
+  it('ném lỗi của Supabase khi mã sai hoặc hết hạn', async () => {
+    const { verifyEmailCode } = loadModule();
+    const err = Object.assign(new Error('Token has expired or is invalid'), {
+      code: 'otp_expired',
+    });
+    verifyOtp.mockResolvedValue({ data: {}, error: err });
+
+    await expect(
+      verifyEmailCode('ha.nt@hcmus.edu.vn', '000000', 'recovery'),
+    ).rejects.toBe(err);
+  });
+
+  it('báo lỗi khi chưa cấu hình Supabase', async () => {
+    const { verifyEmailCode } = loadModule(false);
+
+    await expect(
+      verifyEmailCode('ha.nt@hcmus.edu.vn', '123456', 'email'),
+    ).rejects.toThrow();
+    expect(verifyOtp).not.toHaveBeenCalled();
+  });
+});

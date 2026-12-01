@@ -31,7 +31,13 @@ function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (/\.(ts|tsx)$/.test(name) && !name.endsWith('.d.ts')) out.push(p);
+    else if (
+      /\.(ts|tsx)$/.test(name) &&
+      !name.endsWith('.d.ts') &&
+      // Test không hiện cho người dùng; tên test viết tiếng Việt như bên api.
+      !/\.test\.tsx?$/.test(name)
+    )
+      out.push(p);
   }
   return out;
 }
