@@ -15,12 +15,12 @@ API phải chạy ở nơi giữ được kết nối lâu (ADR-0003 mục 6), n
 
 Dựng xong ngày 28/11/2026. Không ghi khoá, mật khẩu hay chuỗi kết nối ở đây; cần thì xin chủ dự án.
 
-| Phần             | Địa chỉ                                                                                                                          | Quản lý                                                                     |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Web              | https://aquora-inky.vercel.app                                                                                                   | Vercel, tài khoản của chủ dự án                                             |
-| API              | https://aquora-api-staging.onrender.com (health: `/api/v1/health`, Swagger: `/api/docs`)                                         | Render, tài khoản của chủ dự án; Key Value `aquora-redis-staging` cùng vùng |
-| Database và Auth | Supabase `aquora-staging`, ref `bdbgjmdfrtvtasyfiueu` ([dashboard](https://supabase.com/dashboard/project/bdbgjmdfrtvtasyfiueu)) | Tổ chức Supabase của chủ dự án                                              |
-| Deploy, giám sát | GitHub environment `staging`, workflow `deploy-staging` và `health-check` (mỗi 5 phút)                                           | `namdin05`                                                                  |
+| Phần             | Địa chỉ                                                                                                                          | Quản lý                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Web              | https://aquora-dev.vercel.app                                                                                                    | Vercel, tài khoản của chủ dự án; đổi từ `aquora-inky.vercel.app` ngày 29/11/2026 (tên cũ đã gỡ) |
+| API              | https://aquora-api-staging.onrender.com (health: `/api/v1/health`, Swagger: `/api/docs`)                                         | Render, tài khoản của chủ dự án; Key Value `aquora-redis-staging` cùng vùng                     |
+| Database và Auth | Supabase `aquora-staging`, ref `bdbgjmdfrtvtasyfiueu` ([dashboard](https://supabase.com/dashboard/project/bdbgjmdfrtvtasyfiueu)) | Tổ chức Supabase của chủ dự án                                                                  |
+| Deploy, giám sát | GitHub environment `staging`, workflow `deploy-staging` và `health-check` (mỗi 5 phút)                                           | `namdin05`                                                                                      |
 
 Người có quyền: chủ dự án (`namdin05`) quản lý cả bốn phần. Thành viên khác chỉ cần web và tài khoản mẫu: mật khẩu chung của seed là `SEED_PASSWORD` trong `apps/api/prisma/seed.ts`, danh sách tài khoản theo vai trò ở `docs/backend/supabase.md`. Mật khẩu này công khai trong repo nên staging không được chứa dữ liệu thật; buổi thử với người dùng tạo tài khoản riêng.
 
@@ -34,7 +34,7 @@ Staging tự deploy từ `main`: merge vào `main`, CI xanh thì `deploy-staging
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | Dự án Supabase `aquora-staging`; migration do workflow áp, RLS bật cho mọi bảng kể cả `_prisma_migrations`                                                                                                             | 1.1        |
 | Seed dữ liệu mẫu HCMUS (tài khoản theo vai trò, quiz, tổ chức, lớp); tài khoản `vanhanh` là quản trị nền tảng                                                                                                          | 1.1 bước 3 |
-| Site URL và Redirect URL `https://aquora-inky.vercel.app/**`                                                                                                                                                           | 1.1 bước 4 |
+| Site URL và Redirect URL `https://aquora-dev.vercel.app/**`                                                                                                                                                            | 1.1 bước 4 |
 | API trên Render gói Free, vùng Singapore; Key Value `aquora-redis-staging` qua `REDIS_URL`                                                                                                                             | 1.3, 1.3b  |
 | Web trên Vercel, `NEXT_PUBLIC_API_URL` có `/api/v1`                                                                                                                                                                    | 1.4        |
 | Environment `staging` trên GitHub, deploy tự động sau CI; `HEALTH_CHECK_URLS` cho `health-check`                                                                                                                       | 1.5        |
