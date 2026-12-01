@@ -94,6 +94,7 @@ export function TextArea({
       <textarea
         id={id}
         aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? `${id}-msg` : undefined}
         className={`input textarea ${error ? 'input-error' : ''}`}
         {...rest}
       />
@@ -125,6 +126,8 @@ export function SelectField({
       <div style={{ position: 'relative' }}>
         <select
           id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error || hint ? `${id}-msg` : undefined}
           className="input"
           style={{ appearance: 'none', paddingRight: 36 }}
           {...rest}

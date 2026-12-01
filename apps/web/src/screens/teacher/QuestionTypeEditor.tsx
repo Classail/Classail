@@ -143,6 +143,7 @@ export function QuestionTypeEditor({
                 <input
                   type={q.type === 'MULTIPLE_CHOICE' ? 'checkbox' : 'radio'}
                   name="correct-answer"
+                  aria-label={t('correctFor', { letter: 'ABCD'[i] })}
                   checked={
                     q.type === 'MULTIPLE_CHOICE'
                       ? q.correctIndexes.includes(i)

@@ -104,6 +104,18 @@ export function RoleBadge({ role }: { role: Role }) {
   );
 }
 
+/**
+ * Số hạng trong bảng xếp hạng: hạng 1–3 nằm trong vòng tròn vàng 28px chữ mực (DESIGN.md §2, nhấn), hạng khác là số
+ * thường. Màu giữ nguyên ở Sáng, Tối và sân khấu.
+ */
+export function RankMark({ rank }: { rank: number }) {
+  return (
+    <span className={rank >= 1 && rank <= 3 ? 'rank rank-top' : 'rank'}>
+      {rank}
+    </span>
+  );
+}
+
 /** Màu nền cũ (v1.0) sang tông trạng thái v2.0, để các chỗ còn truyền `bg` vẫn theo bảng màu mới. */
 function toneFromBg(bg: string): Tone | 'role' {
   const v = bg.toLowerCase();

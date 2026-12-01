@@ -27,35 +27,35 @@ const OUTCOME_STYLES: Record<
   { color: string; bg: string }
 > = {
   VALID: {
-    color: 'var(--success, #059669)',
+    color: 'var(--success)',
     bg: 'var(--success-bg)',
   },
   EXISTING_ACCOUNT: {
-    color: 'var(--info, #2563eb)',
+    color: 'var(--info)',
     bg: 'var(--info-bg)',
   },
   ALREADY_IN_CLASS: {
-    color: 'var(--muted-foreground, #6b7280)',
+    color: 'var(--muted-foreground)',
     bg: 'var(--neutral-bg)',
   },
   DUPLICATE_IN_FILE: {
-    color: 'var(--danger, #dc2626)',
+    color: 'var(--danger)',
     bg: 'var(--danger-bg)',
   },
   DUPLICATE_STUDENT_ID_DIFF_EMAIL: {
-    color: 'var(--danger, #dc2626)',
+    color: 'var(--danger)',
     bg: 'var(--danger-bg)',
   },
   INVALID_EMAIL: {
-    color: 'var(--danger, #dc2626)',
+    color: 'var(--danger)',
     bg: 'var(--danger-bg)',
   },
   MISSING_STUDENT_ID: {
-    color: 'var(--danger, #dc2626)',
+    color: 'var(--danger)',
     bg: 'var(--danger-bg)',
   },
   MISSING_NAME: {
-    color: 'var(--danger, #dc2626)',
+    color: 'var(--danger)',
     bg: 'var(--danger-bg)',
   },
 };
@@ -462,7 +462,7 @@ export function ImportStudentsDialog({
             justifyContent: 'space-between',
             alignItems: 'center',
             padding: '12px 16px',
-            background: 'var(--surface, #f9fafb)',
+            background: 'var(--surface)',
             borderRadius: 8,
             border: '1px solid var(--border)',
           }}
@@ -542,7 +542,7 @@ export function ImportStudentsDialog({
                 <span
                   className="chip"
                   style={{
-                    color: 'var(--success, #059669)',
+                    color: 'var(--success)',
                     fontWeight: 600,
                   }}
                 >
@@ -556,7 +556,7 @@ export function ImportStudentsDialog({
                   <span
                     className="chip"
                     style={{
-                      color: 'var(--danger, #dc2626)',
+                      color: 'var(--danger)',
                       fontWeight: 600,
                     }}
                   >

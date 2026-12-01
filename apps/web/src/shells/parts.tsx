@@ -91,27 +91,8 @@ export function Bell_() {
     >
       <Ic i={Bell} size={18} />
       {unread > 0 && (
-        <span
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            top: -4,
-            right: -4,
-            minWidth: 18,
-            height: 18,
-            padding: '0 4px',
-            borderRadius: 999,
-            background: 'var(--c-danger)',
-            color: 'var(--on-danger)',
-            fontSize: 11,
-            lineHeight: '14px',
-            fontWeight: 600,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {unread}
+        <span aria-hidden="true" className="notify-count">
+          {unread > 99 ? '99+' : unread}
         </span>
       )}
     </Link>
