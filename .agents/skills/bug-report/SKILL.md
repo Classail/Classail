@@ -24,7 +24,7 @@ Lấy từ lời người dùng, ảnh họ gửi hoặc issue gốc. Thiếu m�
 
 | Mục                   | Cần có                                                                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Nơi chạy              | local, Docker, staging (`https://aquora-inky.vercel.app`) hay pilot                                                                  |
+| Nơi chạy              | local, Docker, staging (`https://aquora-dev.vercel.app`) hay pilot                                                                   |
 | Thiết bị, trình duyệt | ví dụ MacBook Chrome 142, iPhone Safari 26; màn hẹp hay rộng                                                                         |
 | Tài khoản, vai trò    | email mẫu `@hcmus.edu.vn` (`docs/backend/supabase.md`) và vai trò: Giảng viên, Người học, Quản trị tổ chức, Quản trị nền tảng, Khách |
 | Bước tái hiện         | các bước đánh số, đủ để người khác làm lại; tần suất (luôn luôn, thỉnh thoảng x/10, một lần)                                         |
