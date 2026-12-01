@@ -10,6 +10,7 @@ import {
   Card,
   Dialog,
   ErrorState,
+  IllForbidden,
   Notice,
   Skel,
   TextArea,
@@ -60,7 +61,11 @@ export default function PlatformQuiz() {
     );
   else if (q.state === 'error')
     body = isApiError(q.error, 'PLATFORM_ADMIN_ONLY') ? (
-      <ErrorState title={t('forbidden.title')} text={t('forbidden.text')} />
+      <ErrorState
+        illustration={<IllForbidden size={120} />}
+        title={t('forbidden.title')}
+        text={t('forbidden.text')}
+      />
     ) : (
       <ErrorState title={t('quiz.loadFailed')} onRetry={q.retry} />
     );

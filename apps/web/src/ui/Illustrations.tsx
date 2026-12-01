@@ -1756,6 +1756,147 @@ export function IllEmptyRoomPlate({ size = 176, label }: IllProps) {
   );
 }
 
+/** Biển số phòng treo cửa lớp: phòng đang chạy, không nhận thêm người. */
+export function IllRoomPlate({ size = 120, label }: IllProps) {
+  return (
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-c" x="20" y="36" width="72" height="36" rx="6" />
+      <rect
+        className="il-f-paper il-s-ink"
+        x="14"
+        y="30"
+        width="72"
+        height="36"
+        rx="6"
+        strokeWidth={3.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle className="il-f-ink" cx="22" cy="38" r="2" />
+      <circle className="il-f-ink" cx="78" cy="38" r="2" />
+      <circle className="il-f-ink" cx="22" cy="58" r="2" />
+      <circle className="il-f-ink" cx="78" cy="58" r="2" />
+      <path
+        className="il-s-ink"
+        d="M32 44 H68"
+        fill="none"
+        strokeWidth={3.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        className="il-s-ink"
+        d="M38 54 H62"
+        fill="none"
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** Trống trường vừa đánh: hết giờ, hoặc cả phòng đã làm xong. */
+export function IllSchoolDrum({ size = 120, label }: IllProps) {
+  return (
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <path
+        className="il-f-y"
+        d="M24 40 V70 C24 76 38 80 54 80 C70 80 84 76 84 70 V40 Z"
+      />
+      <path
+        className="il-s-ink"
+        d="M20 34 V64 C20 70 34 74 50 74 C66 74 80 70 80 64 V34"
+        fill="none"
+        strokeWidth={3.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <ellipse
+        className="il-f-paper il-s-ink"
+        cx="50"
+        cy="34"
+        rx="30"
+        ry="9"
+        strokeWidth={3.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        className="il-s-ink"
+        d="M20 46 C20 52 34 56 50 56 C66 56 80 52 80 46"
+        fill="none"
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        className="il-s-ink"
+        d="M28 72 L20 94 M72 72 L80 94 M66 6 L86 22"
+        fill="none"
+        strokeWidth={3.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle className="il-f-ink" cx="64" cy="5" r="3.5" />
+      <path
+        className="il-s-ink"
+        d="M38 14 C34 10 34 4 36 2 M48 12 C46 8 48 2 50 0"
+        fill="none"
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** Cặp sách đã đóng: bị mời ra khỏi phòng. */
+export function IllSchoolBag({ size = 120, label }: IllProps) {
+  return (
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-g" x="26" y="40" width="60" height="54" rx="10" />
+      <rect
+        className="il-f-paper il-s-ink"
+        x="20"
+        y="34"
+        width="60"
+        height="54"
+        rx="10"
+        strokeWidth={3.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        className="il-f-paper il-s-ink"
+        d="M20 52 V44 C20 38 26 34 32 34 H68 C74 34 80 38 80 44 V52 C80 58 74 62 68 62 H32 C26 62 20 58 20 52 Z"
+        strokeWidth={3.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect
+        className="il-f-paper il-s-ink"
+        x="44"
+        y="56"
+        width="12"
+        height="10"
+        rx="2"
+        strokeWidth={3.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        className="il-s-ink"
+        d="M38 34 C38 22 62 22 62 34"
+        fill="none"
+        strokeWidth={3.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 /** Lớp học có máy chiếu, bốn ô đáp án trên bảng: đăng nhập, đăng ký. */
 export function IllClassroom({ size = 600, label }: IllProps) {
   return (

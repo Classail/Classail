@@ -75,9 +75,6 @@ jest.mock('./Frame', () => ({
       {footer}
     </main>
   ),
-  StatusIcon: ({ children }: { children: ReactNode }) => (
-    <span>{children}</span>
-  ),
   safeReturnTo: () => null,
 }));
 

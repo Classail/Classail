@@ -613,6 +613,10 @@
   .ill-on-deep {
     --ill-wave: var(--sea-steel);
   }
+  /* Sân khấu tối: giấy của hình vẽ tay là xanh biển (--ill-paper-stage), nét kem theo --ink */
+  .theme-stage .ill .il-f-paper {
+    fill: var(--ill-paper-stage);
+  }
   /* Màn chờ tải: giọt rơi, sóng lan */
   .ill .aq-drop {
     animation: aqDrop 1.6s ease-in infinite;

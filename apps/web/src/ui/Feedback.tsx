@@ -163,7 +163,9 @@ export function SaveIndicator({
 
 /**
  * Màn hình rỗng là lời mời: icon 24 trong ô bo 16 nền `role-bg` của vai trò (DESIGN.md §3b).
- * `illustration` (ui/Illustrations.tsx) thay ô icon khi vùng trống chiếm cả trang.
+ * Màn trạng thái (lỗi tải, rỗng, đã gửi, hết giờ, kết thúc) truyền `illustration`: một hình vẽ tay
+ * (ui/Illustrations.tsx) đứng thay ô icon, không ô nền, căn giữa trên tiêu đề, aria-hidden vì tiêu đề
+ * và lời dẫn đã nói đủ. Cỡ hình đổi từ ô cũ: 56/60 → 120, 64 → 128, 72 → 136, 80 → 150.
  */
 export function EmptyState({
   icon = Info,

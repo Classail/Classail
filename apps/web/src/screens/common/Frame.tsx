@@ -151,42 +151,6 @@ function BrandBlock() {
   );
 }
 
-/** Vòng tròn icon lớn cho trang trạng thái (kiểm tra hộp thư, lỗi, không có quyền). */
-export function StatusIcon({
-  children,
-  tone = 'primary',
-}: {
-  children: React.ReactNode;
-  tone?: 'primary' | 'danger' | 'muted';
-}) {
-  const bg = {
-    primary: 'var(--primary-bg)',
-    danger: 'var(--danger-bg)',
-    muted: 'var(--surface-raised)',
-  }[tone];
-  const fg = {
-    primary: 'var(--primary)',
-    danger: 'var(--danger)',
-    muted: 'var(--muted-foreground)',
-  }[tone];
-  return (
-    <span
-      style={{
-        width: 64,
-        height: 64,
-        borderRadius: 999,
-        background: bg,
-        color: fg,
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      {children}
-    </span>
-  );
-}
-
 export function safeReturnTo(raw: string | null) {
   if (raw && raw.startsWith('/') && !raw.startsWith('//')) return raw;
   return null;
