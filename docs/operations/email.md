@@ -35,60 +35,318 @@ Làm cho từng dự án (dev, staging, release):
    - `/reset-password`: đặt lại mật khẩu (web, mẫu Reset password).
 4. **Authentication → Emails → Templates** (mở được sau bước 1): dán bốn mẫu tiếng Việt dưới đây. Chưa dán thì Supabase dùng mẫu tiếng Anh mặc định; mẫu Invite user mặc định dẫn qua `{{ .ConfirmationURL }}` nên liên kết kích hoạt hết hạn theo OTP của Supabase (mặc định 24 giờ) thay vì 7 ngày.
 
+Bốn mẫu theo giao diện biển (DESIGN.md v3.0): nền kem, thẻ trắng, đầu email `{{ .SiteURL }}/email/header.png` (logo Giọt hỏi và thuyền giấy, tệp `apps/web/public/email/header.png`), nút xanh sóng viền mực. Ảnh lấy theo Site URL của từng dự án nên cùng một mẫu dùng được cho dev, staging, release; Site URL phải là địa chỉ web đã deploy bản có tệp này. Email dựng bằng bảng và style viết thẳng trong thẻ để Gmail, Outlook hiển thị đúng; ảnh bị chặn thì vẫn đọc được chữ và nút.
+
 **Confirm signup**, tiêu đề `Xác minh email Aquora`:
 
 ```html
-<h2>Xác minh email của bạn</h2>
-<p>Chào bạn,</p>
-<p>
-  Bạn vừa đăng ký tài khoản Aquora bằng email này. Bấm nút dưới đây để xác minh
-  email và bắt đầu dùng Aquora.
-</p>
-<p><a href="{{ .ConfirmationURL }}">Xác minh email</a></p>
-<p>Nếu bạn không đăng ký, hãy bỏ qua email này.</p>
-<p>Aquora</p>
+<table
+  role="presentation"
+  width="100%"
+  cellpadding="0"
+  cellspacing="0"
+  style="background: #f6f0e7; padding: 24px 0"
+>
+  <tr>
+    <td align="center">
+      <table
+        role="presentation"
+        width="600"
+        cellpadding="0"
+        cellspacing="0"
+        style="max-width: 600px; width: 100%; background: #ffffff; border: 1px solid #e2dacb; border-radius: 16px; overflow: hidden; font-family: 'Be Vietnam Pro', Arial, sans-serif; color: #043042"
+      >
+        <tr>
+          <td>
+            <img
+              src="{{ .SiteURL }}/email/header.png"
+              width="600"
+              height="120"
+              alt="Aquora"
+              style="display: block; width: 100%; height: auto; border: 0"
+            />
+          </td>
+        </tr>
+        <tr>
+          <td
+            style="padding: 8px 32px 32px; font-size: 15px; line-height: 22px"
+          >
+            <h1
+              style="margin: 0 0 16px; font-size: 22px; line-height: 28px; font-weight: 700"
+            >
+              Xác minh email của bạn
+            </h1>
+            <p style="margin: 0 0 14px">Chào bạn,</p>
+            <p style="margin: 0 0 14px">
+              Bạn vừa đăng ký tài khoản Aquora bằng email này. Bấm nút dưới đây
+              để xác minh email và bắt đầu dùng Aquora. Liên kết có hiệu lực 24
+              giờ.
+            </p>
+            <p style="margin: 22px 0">
+              <a
+                href="{{ .ConfirmationURL }}"
+                style="display: inline-block; padding: 12px 22px; background: #40c2fb; color: #043042; font-weight: 700; text-decoration: none; border: 2px solid #043042; border-bottom-width: 5px; border-radius: 12px"
+                >Xác minh email</a
+              >
+            </p>
+            <p
+              style="margin: 0 0 6px; font-size: 13px; line-height: 20px; color: #565a61"
+            >
+              Nếu bạn không đăng ký, hãy bỏ qua email này.
+            </p>
+            <p
+              style="margin: 0; font-size: 13px; line-height: 20px; color: #565a61"
+            >
+              Nút không bấm được thì mở liên kết:
+              <a href="{{ .ConfirmationURL }}" style="color: #0b5471"
+                >{{ .ConfirmationURL }}</a
+              >
+            </p>
+          </td>
+        </tr>
+      </table>
+      <p
+        style="margin: 16px 0 0; font-family: Arial, sans-serif; font-size: 12px; color: #565a61"
+      >
+        Aquora · Quiz cho lớp học
+      </p>
+    </td>
+  </tr>
+</table>
 ```
 
 **Reset password**, tiêu đề `Đặt lại mật khẩu Aquora`:
 
 ```html
-<h2>Đặt lại mật khẩu</h2>
-<p>Chào bạn,</p>
-<p>
-  Có yêu cầu đặt lại mật khẩu cho tài khoản Aquora của bạn. Bấm nút dưới đây để
-  đặt mật khẩu mới. Liên kết chỉ dùng được một lần.
-</p>
-<p><a href="{{ .ConfirmationURL }}">Đặt mật khẩu mới</a></p>
-<p>Nếu bạn không yêu cầu, hãy bỏ qua email này; mật khẩu hiện tại không đổi.</p>
-<p>Aquora</p>
+<table
+  role="presentation"
+  width="100%"
+  cellpadding="0"
+  cellspacing="0"
+  style="background: #f6f0e7; padding: 24px 0"
+>
+  <tr>
+    <td align="center">
+      <table
+        role="presentation"
+        width="600"
+        cellpadding="0"
+        cellspacing="0"
+        style="max-width: 600px; width: 100%; background: #ffffff; border: 1px solid #e2dacb; border-radius: 16px; overflow: hidden; font-family: 'Be Vietnam Pro', Arial, sans-serif; color: #043042"
+      >
+        <tr>
+          <td>
+            <img
+              src="{{ .SiteURL }}/email/header.png"
+              width="600"
+              height="120"
+              alt="Aquora"
+              style="display: block; width: 100%; height: auto; border: 0"
+            />
+          </td>
+        </tr>
+        <tr>
+          <td
+            style="padding: 8px 32px 32px; font-size: 15px; line-height: 22px"
+          >
+            <h1
+              style="margin: 0 0 16px; font-size: 22px; line-height: 28px; font-weight: 700"
+            >
+              Đặt lại mật khẩu
+            </h1>
+            <p style="margin: 0 0 14px">Chào bạn,</p>
+            <p style="margin: 0 0 14px">
+              Có yêu cầu đặt lại mật khẩu cho tài khoản Aquora của bạn. Bấm nút
+              dưới đây để đặt mật khẩu mới. Liên kết dùng được một lần, có hiệu
+              lực 30 phút.
+            </p>
+            <p style="margin: 22px 0">
+              <a
+                href="{{ .ConfirmationURL }}"
+                style="display: inline-block; padding: 12px 22px; background: #40c2fb; color: #043042; font-weight: 700; text-decoration: none; border: 2px solid #043042; border-bottom-width: 5px; border-radius: 12px"
+                >Đặt mật khẩu mới</a
+              >
+            </p>
+            <p
+              style="margin: 0 0 6px; font-size: 13px; line-height: 20px; color: #565a61"
+            >
+              Nếu bạn không yêu cầu, hãy bỏ qua email này; mật khẩu hiện tại
+              không đổi.
+            </p>
+            <p
+              style="margin: 0; font-size: 13px; line-height: 20px; color: #565a61"
+            >
+              Nút không bấm được thì mở liên kết:
+              <a href="{{ .ConfirmationURL }}" style="color: #0b5471"
+                >{{ .ConfirmationURL }}</a
+              >
+            </p>
+          </td>
+        </tr>
+      </table>
+      <p
+        style="margin: 16px 0 0; font-family: Arial, sans-serif; font-size: 12px; color: #565a61"
+      >
+        Aquora · Quiz cho lớp học
+      </p>
+    </td>
+  </tr>
+</table>
 ```
 
 **Invite user**, tiêu đề `Kích hoạt tài khoản Aquora của bạn`. Dùng `{{ .RedirectTo }}`, không dùng `{{ .ConfirmationURL }}`:
 
 ```html
-<h2>Kích hoạt tài khoản Aquora</h2>
-<p>Chào bạn,</p>
-<p>
-  Giảng viên hoặc tổ chức của bạn đã tạo tài khoản Aquora cho email này. Bấm nút
-  dưới đây để đặt mật khẩu và vào lớp. Liên kết có hiệu lực 7 ngày.
-</p>
-<p><a href="{{ .RedirectTo }}">Kích hoạt tài khoản</a></p>
-<p>Nếu bạn không biết lời mời này, hãy bỏ qua email.</p>
-<p>Aquora</p>
+<table
+  role="presentation"
+  width="100%"
+  cellpadding="0"
+  cellspacing="0"
+  style="background: #f6f0e7; padding: 24px 0"
+>
+  <tr>
+    <td align="center">
+      <table
+        role="presentation"
+        width="600"
+        cellpadding="0"
+        cellspacing="0"
+        style="max-width: 600px; width: 100%; background: #ffffff; border: 1px solid #e2dacb; border-radius: 16px; overflow: hidden; font-family: 'Be Vietnam Pro', Arial, sans-serif; color: #043042"
+      >
+        <tr>
+          <td>
+            <img
+              src="{{ .SiteURL }}/email/header.png"
+              width="600"
+              height="120"
+              alt="Aquora"
+              style="display: block; width: 100%; height: auto; border: 0"
+            />
+          </td>
+        </tr>
+        <tr>
+          <td
+            style="padding: 8px 32px 32px; font-size: 15px; line-height: 22px"
+          >
+            <h1
+              style="margin: 0 0 16px; font-size: 22px; line-height: 28px; font-weight: 700"
+            >
+              Kích hoạt tài khoản Aquora
+            </h1>
+            <p style="margin: 0 0 14px">Chào bạn,</p>
+            <p style="margin: 0 0 14px">
+              Giảng viên hoặc tổ chức của bạn đã tạo tài khoản Aquora cho email
+              này. Bấm nút dưới đây để đặt mật khẩu và vào lớp. Liên kết có hiệu
+              lực 7 ngày.
+            </p>
+            <p style="margin: 22px 0">
+              <a
+                href="{{ .RedirectTo }}"
+                style="display: inline-block; padding: 12px 22px; background: #40c2fb; color: #043042; font-weight: 700; text-decoration: none; border: 2px solid #043042; border-bottom-width: 5px; border-radius: 12px"
+                >Kích hoạt tài khoản</a
+              >
+            </p>
+            <p
+              style="margin: 0 0 6px; font-size: 13px; line-height: 20px; color: #565a61"
+            >
+              Nếu bạn không biết lời mời này, hãy bỏ qua email.
+            </p>
+            <p
+              style="margin: 0; font-size: 13px; line-height: 20px; color: #565a61"
+            >
+              Nút không bấm được thì mở liên kết:
+              <a href="{{ .RedirectTo }}" style="color: #0b5471"
+                >{{ .RedirectTo }}</a
+              >
+            </p>
+          </td>
+        </tr>
+      </table>
+      <p
+        style="margin: 16px 0 0; font-family: Arial, sans-serif; font-size: 12px; color: #565a61"
+      >
+        Aquora · Quiz cho lớp học
+      </p>
+    </td>
+  </tr>
+</table>
 ```
 
 **Magic link**, tiêu đề `Kích hoạt tài khoản Aquora của bạn` (Aquora không dùng magic link để đăng nhập; mẫu này chỉ gửi lại kích hoạt cho tài khoản cũ):
 
 ```html
-<h2>Kích hoạt tài khoản Aquora</h2>
-<p>Chào bạn,</p>
-<p>
-  Bấm nút dưới đây để đặt mật khẩu và vào lớp trên Aquora. Liên kết có hiệu lực
-  7 ngày.
-</p>
-<p><a href="{{ .RedirectTo }}">Kích hoạt tài khoản</a></p>
-<p>Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>
-<p>Aquora</p>
+<table
+  role="presentation"
+  width="100%"
+  cellpadding="0"
+  cellspacing="0"
+  style="background: #f6f0e7; padding: 24px 0"
+>
+  <tr>
+    <td align="center">
+      <table
+        role="presentation"
+        width="600"
+        cellpadding="0"
+        cellspacing="0"
+        style="max-width: 600px; width: 100%; background: #ffffff; border: 1px solid #e2dacb; border-radius: 16px; overflow: hidden; font-family: 'Be Vietnam Pro', Arial, sans-serif; color: #043042"
+      >
+        <tr>
+          <td>
+            <img
+              src="{{ .SiteURL }}/email/header.png"
+              width="600"
+              height="120"
+              alt="Aquora"
+              style="display: block; width: 100%; height: auto; border: 0"
+            />
+          </td>
+        </tr>
+        <tr>
+          <td
+            style="padding: 8px 32px 32px; font-size: 15px; line-height: 22px"
+          >
+            <h1
+              style="margin: 0 0 16px; font-size: 22px; line-height: 28px; font-weight: 700"
+            >
+              Kích hoạt tài khoản Aquora
+            </h1>
+            <p style="margin: 0 0 14px">Chào bạn,</p>
+            <p style="margin: 0 0 14px">
+              Bấm nút dưới đây để đặt mật khẩu và vào lớp trên Aquora. Liên kết
+              có hiệu lực 7 ngày.
+            </p>
+            <p style="margin: 22px 0">
+              <a
+                href="{{ .RedirectTo }}"
+                style="display: inline-block; padding: 12px 22px; background: #40c2fb; color: #043042; font-weight: 700; text-decoration: none; border: 2px solid #043042; border-bottom-width: 5px; border-radius: 12px"
+                >Kích hoạt tài khoản</a
+              >
+            </p>
+            <p
+              style="margin: 0 0 6px; font-size: 13px; line-height: 20px; color: #565a61"
+            >
+              Nếu bạn không yêu cầu, hãy bỏ qua email này.
+            </p>
+            <p
+              style="margin: 0; font-size: 13px; line-height: 20px; color: #565a61"
+            >
+              Nút không bấm được thì mở liên kết:
+              <a href="{{ .RedirectTo }}" style="color: #0b5471"
+                >{{ .RedirectTo }}</a
+              >
+            </p>
+          </td>
+        </tr>
+      </table>
+      <p
+        style="margin: 16px 0 0; font-family: Arial, sans-serif; font-size: 12px; color: #565a61"
+      >
+        Aquora · Quiz cho lớp học
+      </p>
+    </td>
+  </tr>
+</table>
 ```
 
 ## 3. Kiểm tra
