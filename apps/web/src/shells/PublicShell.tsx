@@ -3,6 +3,7 @@
 import { Link } from '@/lib/router';
 import { LogoMark } from './parts';
 import { WorkspaceLinks } from './WorkspaceLinks';
+import { AccountMenu } from './AccountMenu';
 import { ThemeSwitch } from '../components/ThemeSwitch';
 import { LanguageSwitch } from '../components/LanguageSwitch';
 import { P } from '../routes';
@@ -66,12 +67,16 @@ export function PublicShell({
             className="public-header-nav"
             style={{ display: 'flex', gap: 8, alignItems: 'center' }}
           >
-            <LanguageSwitch compact />
-            <ThemeSwitch compact />
+            {/* Đã đăng nhập: ngôn ngữ, giao diện đổi trong Cài đặt (menu tài khoản); khách chưa đăng nhập đổi ở đây. */}
             {me ? (
-              <WorkspaceLinks size="sm" />
+              <>
+                <WorkspaceLinks size="sm" />
+                <AccountMenu compact />
+              </>
             ) : (
               <>
+                <LanguageSwitch compact />
+                <ThemeSwitch compact />
                 <Link className="btn btn-ghost btn-sm" to={P.login()}>
                   {t('public.signIn')}
                 </Link>

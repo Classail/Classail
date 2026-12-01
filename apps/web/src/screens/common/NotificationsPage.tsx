@@ -337,12 +337,7 @@ export function NotificationsPage() {
       </LearnerShell>
     );
   return (
-    <TeacherShell
-      title={t('notifications.title')}
-      sub={sub}
-      active="account"
-      actions={markAll}
-    >
+    <TeacherShell title={t('notifications.title')} sub={sub} actions={markAll}>
       <div style={{ maxWidth: 760 }}>{content}</div>
     </TeacherShell>
   );

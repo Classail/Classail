@@ -31,7 +31,7 @@ export const gPrivacy = defineMessages(
         'Bạn chịu trách nhiệm với hoạt động trên tài khoản và nội dung mình tạo. Không đăng tải nội dung vi phạm pháp luật, quyền của người khác hoặc gây mất an toàn cho người dùng.',
       dataTitle: 'Dữ liệu và quyền của bạn',
       dataBody:
-        'Aquora xử lý dữ liệu để xác thực, vận hành lớp học, tổ chức quiz, chấm điểm và cung cấp báo cáo. Bạn có thể xem Chính sách quyền riêng tư, tải bản sao dữ liệu và yêu cầu xoá tài khoản trong mục Tài khoản.',
+        'Aquora xử lý dữ liệu để xác thực, vận hành lớp học, tổ chức quiz, chấm điểm và cung cấp báo cáo. Bạn có thể xem Chính sách quyền riêng tư, tải bản sao dữ liệu và yêu cầu xoá tài khoản ở Cài đặt, mục Quyền riêng tư.',
       changesTitle: 'Thay đổi và liên hệ',
       changesBody:
         'Khi điều khoản thay đổi, Aquora sẽ yêu cầu bạn xem và đồng ý phiên bản mới trước khi tiếp tục vào khu vực làm việc. Liên hệ nhóm quản lý Aquora/HCMUS để gửi yêu cầu hỗ trợ.',
@@ -52,7 +52,7 @@ export const gPrivacy = defineMessages(
         'Dữ liệu ứng dụng lưu ở Supabase tại Singapore; API và giao diện được vận hành qua các nhà cung cấp nêu trong chính sách dữ liệu của dự án. Kết nối dùng HTTPS và quyền truy cập được giới hạn theo vai trò.',
       retentionTitle: 'Lưu giữ và quyền kiểm soát',
       retentionBody:
-        'Thời hạn lưu giữ cụ thể đang chờ chủ sản phẩm chốt trong chính sách dữ liệu. Bạn có thể tải dữ liệu JSON hoặc tự yêu cầu xoá tài khoản trong mục Tài khoản. Khi xoá, tên và email được ẩn danh; bản ghi kết quả được giữ để bảo toàn báo cáo của lớp. Một số trường hợp đang quản trị tổ chức, mở live, bài giao hoặc bài kiểm tra sẽ tạm thời không thể xoá.',
+        'Thời hạn lưu giữ cụ thể đang chờ chủ sản phẩm chốt trong chính sách dữ liệu. Bạn có thể tải dữ liệu JSON hoặc tự yêu cầu xoá tài khoản ở Cài đặt, mục Quyền riêng tư. Khi xoá, tên và email được ẩn danh; bản ghi kết quả được giữ để bảo toàn báo cáo của lớp. Một số trường hợp đang quản trị tổ chức, mở live, bài giao hoặc bài kiểm tra sẽ tạm thời không thể xoá.',
       contactTitle: 'Liên hệ và cập nhật',
       contactBody:
         'Liên hệ nhóm quản lý Aquora/HCMUS để hỏi về dữ liệu cá nhân hoặc gửi yêu cầu. Phiên bản mới sẽ được thông báo và cần bạn đồng ý trước khi tiếp tục sử dụng khu vực làm việc.',
@@ -115,7 +115,7 @@ export const gPrivacy = defineMessages(
         'You are responsible for activity on your account and the content you create. Do not post content that violates the law, others’ rights, or user safety.',
       dataTitle: 'Your data and rights',
       dataBody:
-        'Aquora processes data to authenticate users, run classes and quizzes, grade work, and provide reports. You can review the Privacy policy, download a copy of your data, and request account deletion from Account settings.',
+        'Aquora processes data to authenticate users, run classes and quizzes, grade work, and provide reports. You can review the Privacy policy, download a copy of your data, and request account deletion in Settings, under Privacy.',
       changesTitle: 'Updates and contact',
       changesBody:
         'When these terms change, Aquora will ask you to review and accept the new version before you return to the workspace. Contact the Aquora/HCMUS team for support.',
@@ -136,7 +136,7 @@ export const gPrivacy = defineMessages(
         'Application data is stored in Supabase in Singapore. The API and web interface use the providers listed in the project data policy. Connections use HTTPS and access is limited by role.',
       retentionTitle: 'Retention and your choices',
       retentionBody:
-        'Specific retention periods are pending approval in the project data policy. You can download your data as JSON or request account deletion from Account settings. On deletion, your name and email are anonymized while result records are retained to preserve class reports. Deletion is temporarily unavailable in certain cases, including an active organization admin role, live session, open assignment, or paper test with submitted sheets.',
+        'Specific retention periods are pending approval in the project data policy. You can download your data as JSON or request account deletion in Settings, under Privacy. On deletion, your name and email are anonymized while result records are retained to preserve class reports. Deletion is temporarily unavailable in certain cases, including an active organization admin role, live session, open assignment, or paper test with submitted sheets.',
       contactTitle: 'Contact and updates',
       contactBody:
         'Contact the Aquora/HCMUS team with privacy questions or requests. We will notify you of a new version and ask you to accept it before you continue using the workspace.',

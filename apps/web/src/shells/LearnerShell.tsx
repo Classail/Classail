@@ -1,28 +1,40 @@
 'use client';
 
 import { Link, useLocation } from '@/lib/router';
-import { GraduationCap, History, House, KeyRound, User } from 'lucide-react';
+import {
+  GraduationCap,
+  History,
+  House,
+  KeyRound,
+  Settings,
+  type LucideIcon,
+} from 'lucide-react';
 import { Ic } from '../ui/Ic';
 import { RoleBadge, type Role } from '../ui/Badge';
 import { P } from '../routes';
 import { useIsMobile } from '../mock/demo';
 import { AccountMenu } from './AccountMenu';
+import { useSettingsDialog } from '../lib/settingsDialog';
 import { Bell_, Brand, JoinPinNav, LogoMark } from './parts';
 import { useT } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
 
 /** Mục thanh bên Người học. */
-export type LearnerNavId = 'home' | 'grades' | 'history' | 'account';
+export type LearnerNavId = 'home' | 'grades' | 'history' | 'settings';
 
 export type LearnerNav = LearnerNavId;
 
 const navId = (n: LearnerNav): LearnerNavId => n;
 
-const NAV: { id: LearnerNavId; icon: typeof User; to: string }[] = [
+/** Mục dẫn sang trang. Cài đặt là hộp thoại: ở menu tài khoản (desktop) và nút cuối thanh dưới (mobile). */
+const NAV: {
+  id: Exclude<LearnerNavId, 'settings'>;
+  icon: LucideIcon;
+  to: string;
+}[] = [
   { id: 'home', icon: House, to: P.learnerHome },
   { id: 'grades', icon: GraduationCap, to: P.myGrades },
   { id: 'history', icon: History, to: P.history },
-  { id: 'account', icon: User, to: P.account },
 ];
 
 type Props = {
@@ -234,8 +246,7 @@ export function LearnerShell({
             <RoleBadge role={role} />
           </div>
           <span className="navlabel">{t('learnerNav.group')}</span>
-          {/* Tài khoản đã có trong menu người dùng ở chân thanh bên; tab Tài khoản chỉ giữ ở thanh dưới (mobile). */}
-          {NAV.filter((n) => n.id !== 'account').map((n) => (
+          {NAV.map((n) => (
             <Link
               key={n.id}
               to={n.to}
@@ -321,6 +332,8 @@ function MobileTabs({ active }: { active: LearnerNav }) {
   const loc = useLocation();
   const t = useT(aShell);
   const activeId = navId(active);
+  const settingsOpen = useSettingsDialog((s) => s.section !== null);
+  const openSettings = useSettingsDialog((s) => s.open);
   return (
     <nav
       className="tabbar"
@@ -338,6 +351,15 @@ function MobileTabs({ active }: { active: LearnerNav }) {
           {t(`learnerNav.${n.id}`)}
         </Link>
       ))}
+      <button
+        type="button"
+        className={settingsOpen ? 'on' : ''}
+        aria-haspopup="dialog"
+        onClick={() => openSettings()}
+      >
+        <Ic i={Settings} size={20} />
+        {t('learnerNav.settings')}
+      </button>
       <Link to={P.enter}>
         <Ic i={KeyRound} size={20} />
         {t('learnerNav.enterCode')}

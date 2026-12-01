@@ -8,6 +8,7 @@ import {
   LifeBuoy,
   LogOut,
   Play,
+  Settings,
   ShieldCheck,
   User,
 } from 'lucide-react';
@@ -21,13 +22,14 @@ import {
   useSession,
 } from '../lib/session';
 import { P, homeFor } from '../routes';
+import { useSettingsDialog } from '../lib/settingsDialog';
 import { modeLabel } from './WorkspaceLinks';
 import { useT } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
 import { gHelp } from '../lib/i18n/messages/g-help';
 
 /**
- * Menu tài khoản (chuyển giao diện tài khoản được dùng, đăng xuất). Mặc định ở chân thanh bên, mở lên trên;
+ * Menu tài khoản (Cài đặt, chuyển giao diện tài khoản được dùng, đăng xuất). Mặc định ở chân thanh bên, mở lên trên;
  * `compact` dùng ở thanh trên: chỉ ảnh đại diện, mở xuống dưới, canh phải. `rail` dùng khi thanh bên thu gọn: chỉ ảnh
  * đại diện, mở lên trên, canh trái.
  */
@@ -44,6 +46,7 @@ export function AccountMenu({
   const setMode = useSession((s) => s.setMode);
   const signOut = useSession((s) => s.signOut);
   const nav = useNavigate();
+  const openSettings = useSettingsDialog((s) => s.open);
   const [open, setOpen] = useState(false);
   const t = useT(aShell);
   const th = useT(gHelp);
@@ -95,7 +98,7 @@ export function AccountMenu({
         >
           {isPersonalAuthor(me) &&
             item(t('menu.activities'), Play, () => nav(P.activities))}
-          {item(t('menu.account'), User, () => nav(P.account))}
+          {item(t('menu.settings'), Settings, () => openSettings())}
           {item(th('menu'), LifeBuoy, () =>
             nav(P.help(mode === 'learner' ? 'learner' : 'teacher')),
           )}
