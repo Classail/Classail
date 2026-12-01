@@ -7,6 +7,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  IllForbidden,
   IllEmptyTray,
   IllIcedTea,
   SkelTable,
@@ -43,7 +44,11 @@ export default function PlatformQueues() {
     );
   else if (q.state === 'error')
     body = isApiError(q.error, 'PLATFORM_ADMIN_ONLY') ? (
-      <ErrorState title={t('forbidden.title')} text={t('forbidden.text')} />
+      <ErrorState
+        illustration={<IllForbidden size={120} />}
+        title={t('forbidden.title')}
+        text={t('forbidden.text')}
+      />
     ) : (
       <ErrorState title={t('queue.loadFailed')} onRetry={q.retry} />
     );

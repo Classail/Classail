@@ -97,50 +97,18 @@ export function TimerLabel({
   );
 }
 
-/** Huy hiệu tròn lớn cho màn thông báo giữa trang (G-04, G-06, G-07, S-10). */
-export function BigIcon({
-  icon,
-  tone = 'muted',
-}: {
-  icon: React.ComponentProps<typeof Ic>['i'];
-  tone?: 'muted' | 'primary' | 'success' | 'warning';
-}) {
-  const [bg, color] = {
-    muted: ['var(--muted)', 'var(--text-muted)'],
-    primary: ['var(--role-bg)', 'var(--role-ink)'],
-    success: ['var(--success-bg)', 'var(--success)'],
-    warning: ['var(--warning-bg)', 'var(--warning)'],
-  }[tone];
-  return (
-    <span
-      style={{
-        width: 64,
-        height: 64,
-        borderRadius: 20,
-        background: bg,
-        color,
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Ic i={icon} size={30} />
-    </span>
-  );
-}
-
+/**
+ * Màn thông báo giữa trang của Live (G-06, G-07, S-10): hình vẽ tay (ui/Illustrations.tsx) căn giữa trên tiêu đề,
+ * không ô nền. Hình là trang trí (aria-hidden), tiêu đề và lời dẫn nói đủ.
+ */
 export function CenterMessage({
-  icon,
-  tone,
   title,
   children,
   visual,
 }: {
-  icon?: React.ComponentProps<typeof Ic>['i'];
-  tone?: 'muted' | 'primary' | 'success' | 'warning';
   title: string;
   children?: React.ReactNode;
-  visual?: React.ReactNode;
+  visual: React.ReactNode;
 }) {
   return (
     <div
@@ -155,7 +123,7 @@ export function CenterMessage({
         padding: '24px 0',
       }}
     >
-      {visual ?? (icon && <BigIcon icon={icon} tone={tone} />)}
+      {visual}
       <h1 className="h3">{title}</h1>
       {children && (
         <p className="muted" style={{ maxWidth: 420 }}>

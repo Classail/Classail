@@ -2,7 +2,12 @@
 
 import { useSearchParams } from '@/lib/router';
 import { GuestShell } from '../../shells';
-import { Button, IllBoatAshore, IllClosed, IllEmptyRoomPlate } from '../../ui';
+import {
+  Button,
+  IllBoatAshore,
+  IllEmptyRoomPlate,
+  IllRoomPlate,
+} from '../../ui';
 import { P } from '../../routes';
 import { CenterMessage } from './common';
 import { useT } from '@/lib/i18n';
@@ -22,7 +27,7 @@ export default function RoomClosed() {
         }
       : reason === 'started'
         ? {
-            visual: <IllClosed size={140} />,
+            visual: <IllRoomPlate size={128} />,
             title: t('closed.startedTitle'),
             text: t('closed.startedText'),
           }

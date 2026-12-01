@@ -9,7 +9,13 @@ import type {
 } from '@aquora/contracts';
 import { useParams } from '@/lib/router';
 import { HostShell } from '../../shells';
-import { AvatarFace, Button, StatusBadge, toast } from '../../ui';
+import {
+  AvatarFace,
+  Button,
+  IllBoatAshore,
+  StatusBadge,
+  toast,
+} from '../../ui';
 import { Dialog } from '../../ui';
 import { QRCodeSVG } from 'qrcode.react';
 import { P } from '../../routes';
@@ -504,6 +510,7 @@ export default function RealHostLive() {
             </>
           ) : (
             <>
+              <IllBoatAshore size={150} />
               <h2>{t('ended.title')}</h2>
               <p>{t('ended.joined', { count: people.length })}</p>
               <div style={{ marginTop: 24 }}>

@@ -197,7 +197,7 @@ export function NotificationsPage() {
       return (
         <Card>
           <EmptyState
-            illustration={<IllNoNotifications size={104} />}
+            illustration={<IllNoNotifications size={120} />}
             icon={Bell}
             title={t('notifications.emptyTitle')}
             text={t('notifications.emptyText')}

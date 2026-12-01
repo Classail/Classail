@@ -14,12 +14,12 @@ import {
   verifyEmailCode,
 } from '@/lib/supabase';
 import type { MeResponse } from '@aquora/contracts';
-import { MailX, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import {
   Button,
-  Ic,
   IllKeyRing,
   IllMailBoat,
+  IllServerError,
   Notice,
   TextField,
   toast,
@@ -28,7 +28,7 @@ import { devBypassEnabled, setDevAccountId } from '@/lib/api';
 import { DEV_ACCOUNTS, DEV_LOGIN_PASSWORD } from '@/lib/devAccounts';
 import { useMe, useSession } from '@/lib/session';
 import { P } from '../../routes';
-import { Frame, StatusIcon, safeReturnTo } from './Frame';
+import { Frame, safeReturnTo } from './Frame';
 import { ACCOUNT_LIMITS } from '@aquora/contracts';
 import { captchaPending, useCaptcha } from './Turnstile';
 import { tr, useT } from '../../lib/i18n';
@@ -521,9 +521,7 @@ export function VerifyEmailPage() {
             textAlign: 'center',
           }}
         >
-          <StatusIcon tone="danger">
-            <Ic i={MailX} size={28} />
-          </StatusIcon>
+          <IllServerError size={128} />
           <h1 className="h3">{t('verify.failedHeading')}</h1>
           <p className="muted">{t('verify.failedText', { email })}</p>
         </div>

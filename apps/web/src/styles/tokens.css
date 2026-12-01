@@ -253,3 +253,8 @@
   --sidebar-border: var(--border-strong);
   --line: var(--border);
 }
+
+/* Hình vẽ tay trên sân khấu tối (ui/Illustrations.tsx): nét theo --ink kem, giấy xanh biển để tách khỏi nền gần đen. */
+.theme-stage {
+  --ill-paper-stage: #0b5471;
+}

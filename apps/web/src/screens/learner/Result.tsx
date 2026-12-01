@@ -7,12 +7,13 @@ import {
   type MyAssignmentView,
 } from '@aquora/contracts';
 import { Navigate, useParams } from '@/lib/router';
-import { Check, CircleCheck, Minus, X } from 'lucide-react';
+import { Check, Minus, X } from 'lucide-react';
 import {
   Button,
   EmptyState,
   ErrorState,
   Ic,
+  IllPaperBoat,
   Notice,
   Skel,
   SkelCards,
@@ -150,21 +151,9 @@ export function Result() {
             padding: '24px 0 8px',
           }}
         >
-          <span
-            style={{
-              width: 64,
-              height: 64,
-              borderRadius: 999,
-              background: 'var(--c-primary)',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 8,
-            }}
-          >
-            <Ic i={CircleCheck} size={30} />
-          </span>
+          <div style={{ marginBottom: 8 }}>
+            <IllPaperBoat size={128} />
+          </div>
           <h1 className="h3">{t('result.submittedTitle')}</h1>
           <p className="muted" style={{ maxWidth: 360 }}>
             {t('result.submittedText')}
