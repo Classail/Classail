@@ -12,7 +12,9 @@ import {
   SelectField,
   SkelCards,
   IllNoAssignments,
+  Wordmark,
 } from '../../ui';
+import { useIsMobile } from '../../mock/demo';
 import { LearnerShell } from '../../shells';
 import { useApiQuery } from '../../lib/query';
 import { useMe, useSession } from '../../lib/session';
@@ -35,6 +37,7 @@ export function Home() {
   const setMode = useSession((s) => s.setMode);
   const nav = useNavigate();
   const t = useT(cLearner);
+  const mobile = useIsMobile();
   const tc = useT(common);
   const q = useApiQuery(
     ['learner-home', me?.id],
@@ -52,7 +55,7 @@ export function Home() {
   );
 
   const shell = (children: React.ReactNode) => (
-    <LearnerShell title="Aquora" active="home">
+    <LearnerShell title={<Wordmark size={mobile ? 15 : 17} />} active="home">
       {children}
     </LearnerShell>
   );

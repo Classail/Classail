@@ -79,4 +79,4 @@ export {
   IllDrawSticks,
   IllGroupDesks,
 } from './Illustrations';
-export { DropMark } from './Brand';
+export { BoatMark, Wordmark } from './Brand';

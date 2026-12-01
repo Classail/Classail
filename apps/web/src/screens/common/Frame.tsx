@@ -4,7 +4,7 @@ import { Link } from '@/lib/router';
 import { useIsMobile } from '../../mock/demo';
 import { P } from '../../routes';
 import { PublicShell } from '../../shells';
-import { DropMark, IllClassroom } from '../../ui';
+import { BoatMark, IllClassroom, Wordmark } from '../../ui';
 import { useT } from '../../lib/i18n';
 import { aShell } from '../../lib/i18n/messages/a-shell';
 
@@ -21,8 +21,8 @@ export function Frame({
   width = 440,
   art,
 }: {
-  /** Tên trang trên thanh tiêu đề mobile. */
-  title: string;
+  /** Tên trang trên thanh tiêu đề mobile (chuỗi, hoặc `Wordmark` ở trang chỉ mang tên Aquora). */
+  title: React.ReactNode;
   /** Hiện khối "Aquora · Quiz cho lớp học" (trang vào tài khoản). */
   brand?: boolean;
   children: React.ReactNode;
@@ -143,10 +143,8 @@ function BrandBlock() {
       }}
     >
       <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <DropMark size={36} />
-        <span className="h2" style={{ color: 'var(--primary)' }}>
-          Aquora
-        </span>
+        <BoatMark size={36} />
+        <Wordmark size={22} />
       </span>
       <span className="sm muted">{t('tagline')}</span>
     </Link>

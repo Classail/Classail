@@ -1,7 +1,7 @@
 'use client';
 
 import { useSearchParams } from '@/lib/router';
-import { Button, IllForbidden, IllNotFound } from '../../ui';
+import { Button, IllForbidden, IllNotFound, Wordmark } from '../../ui';
 import { useMe } from '../../lib/session';
 import { P } from '../../routes';
 import { Frame } from './Frame';
@@ -79,7 +79,7 @@ export function NotFoundPage() {
   const t = useT(aShell);
   return (
     <Frame
-      title="Aquora"
+      title={<Wordmark size={14} />}
       center
       footer={
         <>

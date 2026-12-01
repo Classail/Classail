@@ -96,7 +96,7 @@ Web dùng bộ component của Aquora (React, ở `apps/web/src/ui`, class dùng
 
 - **Thẻ (Card)**: `surface`, bo 18 (thẻ lớn, dialog) hoặc 16, viền 1px `border` (vẽ bằng `shadow-card`), bóng rất nhẹ. Thẻ con dùng `shadow-sm` (chỉ viền).
 - **Ô nhập**: cao 46 / 52 (mobile), bo 10, nền `surface`, viền trong 1px `border-strong`. Focus: viền trong 2px `primary-face` cộng vòng `ring`. Lỗi: viền 2px `danger`.
-- **Thanh bên** (giảng viên, quản trị, người học desktop): 256px (thu gọn 76px), nền `surface`, **lằn ranh phải 1px `border-strong`**. Đầu thanh: logo Giọt hỏi, chữ "Aquora", nhãn vai trò. Mục cao 40, bo 10, chữ `text-muted` 500; mục đang chọn nền `role-bg` (`#C2DAEA`), chữ `ink` 600. Vùng nội dung bên phải nền `bg` kem.
+- **Thanh bên** (giảng viên, quản trị, người học desktop): 256px (thu gọn 76px), nền `surface`, **lằn ranh phải 1px `border-strong`**. Đầu thanh: logo Thuyền giấy, chữ "Aquora" vẽ tay, nhãn vai trò. Mục cao 40, bo 10, chữ `text-muted` 500; mục đang chọn nền `role-bg` (`#C2DAEA`), chữ `ink` 600. Vùng nội dung bên phải nền `bg` kem.
 - **Tab bar mobile**: viên nổi cách mép 8px, bo 999, nền `surface`, viền `border-strong`; mục đang chọn nền `role-bg`, chữ `role-ink`.
 - **Tabs**: ray pill nền `muted`; tab đang chọn là viên `surface`.
 - **Nhãn trạng thái**: pill cao 26, chữ 12/16 weight 500, nền `-bg`, chấm 6px. **Nhãn vai trò**: cùng khung, có icon, nền `role-bg`, chữ `role-ink`. **Avatar chữ viết tắt**: nền `sand`, chữ `on-sand`.
@@ -111,7 +111,9 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 
 ## 3d. Logo và bộ vẽ tay
 
-- **Logo Giọt hỏi** (`ui/Brand.tsx`, `DropMark`): giọt nước trắng chứa dấu hỏi trên ô `sea-deep` bo 16/64. "Mỗi câu hỏi là một giọt, góp lại thành biển." Dưới 24px nét dấu hỏi dày hơn. Màu cố định ở mọi theme. Tệp đi kèm: `app/icon.svg`, `app/apple-icon.png` (180), `public/favicon.ico` (16, 32, 48), ảnh chia sẻ link `app/opengraph-image.png` (1200 × 630), đầu email `public/email/header.png` (600 × 120, bản 2x).
+- **Logo Thuyền giấy** (`ui/Brand.tsx`, `BoatMark`; chốt 01/12/2026, canvas bản 92, board Thương hiệu): thuyền gấp từ trang vở ô ly lề đỏ ra khơi trên sóng phấn, "học là chuyến đi từ trang vở ra biển". Khung 64: ô `sea-deep` `#0B5471` bo lệch tay, viền mực 2, bóng cứng `#043042` lệch 2,6 xuống phải; thuyền trắng nét mực 2,2, thân có hai dòng kẻ vở `#7CB8E8` và vạch lề đỏ `#FFB8A6`, khối `#7FE0F5` lệch dưới thân; sóng phấn `#7FE0F5` nét 3,2. Dưới 32px bỏ kẻ vở và lề đỏ, nét 2,8, sóng 4. Ô và thuyền giữ màu ở mọi theme; trên Tối và Sân khấu viền ô và bóng đổi sang `#334D5D` (token `--brand-logo-edge`). Logo đi trong `LogoMark` (`shells/parts.tsx`).
+- **Chữ "Aquora" vẽ tay** (`ui/Brand.tsx`, `Wordmark`; chốt 01/12/2026, canvas bản 93): SVG nét đơn 6 đầu tròn, q và a cùng dáng một tầng, đuôi q cuộn thành sóng phấn `#7FE0F5` dưới chữ u, khối `#7FE0F5` lệch 2,4 sau chữ. Chữ mực `#043042` trên nền sáng; trên Tối và Sân khấu chữ kem `#F6F0E7`, khối `#1D9BCD` (token `--brand-word-ink`, `--brand-word-block`). Cao bằng 1,15 × cỡ chữ "Aquora" gõ phông trước đây ở từng chỗ (`LogoMark wordmark={20}` ở đầu trang, `Wordmark size={20}` ở thanh bên). Khung ngoài có `role="img"` và `aria-label="Aquora"`, phần vẽ `aria-hidden`. Không gõ "Aquora" bằng phông cạnh logo; tên app dưới biểu tượng màn hình chính và tiêu đề tab ("Tổng quan · Aquora") vẫn là chữ thường.
+- **Tệp gốc** (`public/brand/`, chép nguyên từ canvas, sửa trên canvas trước rồi chép lại): `logo-boat.svg`, `logo-boat-small.svg` (dưới 32px), `logo-boat-dark.svg`, `logo-boat-mono.svg` (một màu), `logo-boat-round.svg` (biểu tượng tròn Android), `wordmark.svg`, `wordmark-dark.svg`, `wordmark-mono.svg`. Tệp dựng từ đó: `app/icon.svg` (bản small), `app/apple-icon.png` (180), `public/favicon.ico` (16, 32 bản small; 48 bản thường), ảnh chia sẻ link `app/opengraph-image.png` (1200 × 630), đầu email `public/email/header.png` (600 × 120, bản 2x, PNG vì nhiều trình email không hiện SVG). Logo dự phòng: Phao bốn đáp án (chưa dùng).
 - **Bộ vẽ tay** (`ui/Illustrations.tsx`, 31 component `Ill*`): đồ vật lớp học Việt Nam và vài hình biển làm từ đồ dùng lớp học (thuyền gấp từ trang vở, sóng phấn). Nét mực đầu tròn theo `ink`, giấy theo `surface`, khối màu đặc đặt lệch xuống dưới phải là màu vật liệu (`--ill-y`, `--ill-c`, `--ill-g`, `--ill-p`, bảng xanh `--ill-board`, phấn `--ill-chalk`), nét sóng `--ill-wave`. Tự đổi theo Sáng, Tối, Sân khấu; đặt trên khối `sea-deep` thì thêm class `ill-on-deep`.
 - Ba cỡ: nhỏ 48–88px (cạnh tiêu đề, góc khối), vừa 104–150px (live, công cụ lớp, trạng thái rỗng trong một vùng), lớn 160–200px (trạng thái rỗng và lỗi cả trang). Tấm lớp học ở trang đăng nhập 460px.
 - Hình trang trí để `aria-hidden` (mặc định); hình mang nghĩa riêng thì truyền `label`. **Không đặt hình ở màn đang trả lời câu hỏi.**
@@ -223,7 +225,7 @@ Chủ sản phẩm xác nhận ngày 30/11/2026 khi chốt v3.0:
 - **Vai trò không còn màu riêng:** cả web dùng một bảng xanh; nhãn vai trò bằng chữ và icon.
 - **Phòng Live dùng Sân khấu biển đêm** cho cả màn host lẫn màn khách và người học khi chơi live.
 - **Chữ:** Be Vietnam Pro thay Lexend; Bricolage Grotesque thay Unbounded cho tiêu đề và số lớn.
-- **Logo Giọt hỏi** và bộ vẽ tay 33 chỗ dùng theo kế hoạch asset duyệt 30/11 (19 hình đổi màu, 12 hình vẽ mới, 2 hình dùng lại).
+- **Logo Giọt hỏi** và bộ vẽ tay 33 chỗ dùng theo kế hoạch asset duyệt 30/11 (19 hình đổi màu, 12 hình vẽ mới, 2 hình dùng lại). Ngày 01/12 logo đổi sang Thuyền giấy và chữ "Aquora" vẽ tay (§3d).
 - **Không dùng shadcn/ui làm lớp hình ảnh:** hướng shadcn thử sáng 30/11 bị thay bằng bảng màu biển và nút nổi; component vẫn là bộ của Aquora.
 
 Vẫn giữ từ các bản trước:
