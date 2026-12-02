@@ -59,6 +59,21 @@ export const dQuizEditor = defineMessages(
     titlePlaceholder: 'Ví dụ: Cây AVL',
     descriptionLabel: 'Mô tả (tuỳ chọn)',
     descriptionPlaceholder: 'Lớp, tuần, chủ đề',
+    cover: {
+      label: 'Ảnh bìa',
+      hint: 'JPEG, PNG hoặc WebP, tối đa 2 MB. Ảnh hiện trên thẻ quiz theo tỉ lệ 16:9; chưa có ảnh thì dùng ảnh mặc định.',
+      upload: 'Tải ảnh bìa',
+      change: 'Đổi ảnh',
+      remove: 'Gỡ ảnh',
+      uploading: 'Đang tải ảnh…',
+      invalid: 'Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB.',
+      uploadFailed: 'Không tải được ảnh bìa.',
+      removeFailed: 'Không gỡ được ảnh bìa.',
+      uploaded: 'Đã cập nhật ảnh bìa.',
+      removed: 'Đã gỡ ảnh bìa.',
+      revisionNote:
+        'Bản sửa dùng ảnh bìa của quiz gốc. Mở quiz gốc để đổi ảnh; đổi ảnh không cần xuất bản lại.',
+    },
     empty: {
       title: 'Chưa có câu hỏi nào',
       text: 'Bấm Thêm câu để bắt đầu. Quiz lưu nháp tự động sau mỗi thay đổi.',
@@ -169,6 +184,21 @@ export const dQuizEditor = defineMessages(
     titlePlaceholder: 'E.g. AVL trees',
     descriptionLabel: 'Description (optional)',
     descriptionPlaceholder: 'Class, week, topic',
+    cover: {
+      label: 'Cover image',
+      hint: 'JPEG, PNG or WebP, up to 2 MB. Shown on the quiz card at 16:9; without one, a default cover is used.',
+      upload: 'Upload cover',
+      change: 'Change image',
+      remove: 'Remove image',
+      uploading: 'Uploading…',
+      invalid: 'The cover must be a JPEG, PNG or WebP image, up to 2 MB.',
+      uploadFailed: 'Could not upload the cover.',
+      removeFailed: 'Could not remove the cover.',
+      uploaded: 'Cover updated.',
+      removed: 'Cover removed.',
+      revisionNote:
+        'A revision uses the original quiz cover. Open the original quiz to change it; no republish needed.',
+    },
     empty: {
       title: 'No questions yet',
       text: 'Press Add question to start. The quiz saves a draft automatically after every change.',

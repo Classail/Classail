@@ -17,6 +17,7 @@ import {
   type PublicQuizzesRepository,
 } from './public-quizzes.repository';
 import { PublicQuizzesService } from './public-quizzes.service';
+import { QUIZ_COVER_IMAGE_STORE } from '../quizzes/quiz-cover.image-store';
 
 // Mẫu unit test cho service: repository là đối tượng giả (jest.fn), không cần database.
 // Kiểm tra quyền, điều kiện quiz và dữ liệu truyền xuống repository.
@@ -110,6 +111,14 @@ async function setup() {
     deleteRating: jest.fn(),
     hasCompletedPlay: jest.fn(),
   };
+  // Kho ảnh bìa giả (RB-101).
+  const covers = {
+    put: jest.fn(),
+    signedUrl: jest.fn(),
+    signedUrls: jest.fn().mockResolvedValue(new Map()),
+    copy: jest.fn(),
+    remove: jest.fn(),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       PublicQuizzesService,
@@ -117,9 +126,10 @@ async function setup() {
       { provide: PUBLIC_QUIZZES_REPOSITORY, useValue: repo },
       { provide: ClockService, useValue: { now: () => NOW } },
       { provide: ConfigService, useValue: { get: jest.fn() } },
+      { provide: QUIZ_COVER_IMAGE_STORE, useValue: covers },
     ],
   }).compile();
-  return { service: moduleRef.get(PublicQuizzesService), repo };
+  return { service: moduleRef.get(PublicQuizzesService), repo, covers };
 }
 
 /** Prisma giả để kiểm tra truy vấn repository dựng ra; không chứng minh Postgres thật lọc đúng. */
@@ -717,7 +727,61 @@ describe('PublicQuizzesService đánh giá sao (RB-102)', () => {
 });
 
 describe('PublicQuizzesService ảnh bìa (RB-101)', () => {
-  it.todo(
-    'list, get: quiz có ảnh bìa thì trả URL ký và giờ hết hạn; kho ảnh lỗi ở list thì thẻ không có ảnh',
-  );
+  const PATH = `${QUIZ_ID}/bia.webp`;
+  const EXPIRES = new Date('2026-11-07T09:00:00.000Z');
+  const signed = {
+    url: `https://storage.test/${PATH}?token=t`,
+    expiresAt: EXPIRES,
+  };
+
+  it('list, get: quiz có ảnh bìa thì trả URL ký và giờ hết hạn; kho ảnh lỗi ở list thì thẻ không có ảnh', async () => {
+    const { service, repo, covers } = await setup();
+    repo.listPublic.mockResolvedValue({
+      items: [
+        publicQuizListItem({ coverImagePath: PATH }),
+        publicQuizListItem({ id: OTHER_QUIZ_ID }),
+      ],
+      total: 2,
+    });
+    covers.signedUrls.mockResolvedValueOnce(new Map([[PATH, signed]]));
+    const page = await service.list({});
+    expect(covers.signedUrls).toHaveBeenCalledWith([PATH]);
+    expect(page.data[0]).toMatchObject({
+      coverImageUrl: signed.url,
+      coverImageUrlExpiresAt: EXPIRES.toISOString(),
+    });
+    expect(page.data[1]).toMatchObject({
+      coverImageUrl: null,
+      coverImageUrlExpiresAt: null,
+    });
+    // Không lộ đường dẫn trong bucket.
+    expect(page.data[0]).not.toHaveProperty('coverImagePath');
+
+    covers.signedUrls.mockResolvedValueOnce(new Map());
+    const degraded = await service.list({});
+    expect(degraded.data.map((d) => d.coverImageUrl)).toEqual([null, null]);
+
+    repo.findById.mockResolvedValue(publicQuiz({ coverImagePath: PATH }));
+    covers.signedUrls.mockResolvedValueOnce(new Map([[PATH, signed]]));
+    await expect(service.get(QUIZ_ID)).resolves.toMatchObject({
+      coverImageUrl: signed.url,
+      coverImageUrlExpiresAt: EXPIRES.toISOString(),
+    });
+    repo.findById.mockResolvedValue(publicQuiz());
+    await expect(service.get(QUIZ_ID)).resolves.toMatchObject({
+      coverImageUrl: null,
+    });
+  });
+
+  it('get: quiz riêng tư có ảnh bìa thì QUIZ_NOT_PUBLIC, không ký ảnh', async () => {
+    const { service, repo, covers } = await setup();
+    repo.findById.mockResolvedValue(
+      publicQuiz({ visibility: 'PRIVATE', coverImagePath: PATH }),
+    );
+    await expect(service.get(QUIZ_ID)).rejects.toMatchObject({
+      code: 'QUIZ_NOT_PUBLIC',
+    });
+    expect(covers.signedUrls).not.toHaveBeenCalled();
+    expect(covers.signedUrl).not.toHaveBeenCalled();
+  });
 });

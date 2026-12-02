@@ -3,6 +3,7 @@
 import { QuestionTypeEditor } from './QuestionTypeEditor';
 import { ImportQuestionsDialog } from './ImportQuestionsDialog';
 import { QuestionPreview } from './QuestionPreview';
+import { QuizCoverField } from './QuizCoverField';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -244,6 +245,8 @@ function EditorBody({
   const [original, setOriginal] = useState<QuizDetail | null>(null);
   /** Bản sửa đang có (khi xem quiz đã xuất bản) để đổi nút Tạo / Mở bản sửa. */
   const [existingRevision, setExistingRevision] = useState(false);
+  /** URL ký của ảnh bìa (RB-101); đổi ảnh không tăng version nên tách khỏi bản nháp. */
+  const [coverUrl, setCoverUrl] = useState(quiz.coverImageUrl);
 
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -679,6 +682,14 @@ function EditorBody({
                 onChange={(e) =>
                   update((d) => ({ ...d, description: e.target.value }))
                 }
+              />
+              <QuizCoverField
+                quiz={{
+                  ...quiz,
+                  title: draft.title,
+                  coverImageUrl: coverUrl,
+                }}
+                onChange={(detail) => setCoverUrl(detail.coverImageUrl)}
               />
               <span className="sm muted">
                 {n === 1 ? t('questionOne') : t('questionCount', { n })}
