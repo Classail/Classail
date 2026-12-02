@@ -16,7 +16,7 @@ import { P } from '../routes';
 import { useIsMobile } from '../mock/demo';
 import { AccountMenu } from './AccountMenu';
 import { useSettingsDialog } from '../lib/settingsDialog';
-import { Bell_, Brand, JoinPinNav, LogoMark } from './parts';
+import { Bell_, Brand, JoinPinButton, LogoMark } from './parts';
 import { useT } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
 
@@ -250,7 +250,10 @@ export function LearnerShell({
             minHeight: '100vh',
           }}
         >
-          <Brand />
+          <div className="side-head">
+            <Brand />
+            <JoinPinButton />
+          </div>
           <div style={{ padding: '0 8px 6px' }}>
             <RoleBadge role={role} />
           </div>
@@ -266,7 +269,6 @@ export function LearnerShell({
               {t(`learnerNav.${n.id}`)}
             </Link>
           ))}
-          <JoinPinNav />
           <div style={{ flex: 1 }} />
           <AccountMenu />
         </nav>

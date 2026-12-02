@@ -240,11 +240,11 @@
   }
 }
 
-/* Thanh bên Giáo viên: đầu thanh có nút thu gọn; nhóm "Lớp của tôi"; khi thu gọn còn dải icon 76px, chữ hiện ở title. */
+/* Thanh bên: đầu thanh có logo, nút nhập mã PIN (mọi vai trò) và nút thu gọn (Giáo viên, Quản trị); nhóm "Lớp của tôi"; khi thu gọn còn dải icon 76px, chữ hiện ở title. */
 .side-head {
   display: flex;
   align-items: flex-start;
-  gap: 4px;
+  gap: 2px;
 }
 .side-head > a:first-child {
   flex: 1;
@@ -254,6 +254,30 @@
   flex: none;
   margin-top: 10px;
   color: var(--text-muted);
+}
+/* Nút nhập mã PIN ở đầu thanh bên: hình vuông 32px bo 10, vùng bấm 44×44 nhờ `::after` (DESIGN.md, vùng chạm ≥ 44×44).
+   Vùng bấm lấn 4px sang logo (cùng dẫn về Trang chủ) và nút thu gọn (nút này rộng 44, phần lấn nằm ngoài icon). */
+.side-pin {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-top: 12px;
+  border-radius: 10px;
+  background: var(--info-bg);
+  color: var(--primary);
+  text-decoration: none;
+}
+.side-pin::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.side-pin:hover {
+  box-shadow: inset 0 0 0 1.5px var(--primary);
 }
 .side-logo {
   display: flex;
@@ -289,6 +313,9 @@
 }
 .teacher-side.is-collapsed .side-head .side-toggle {
   margin-top: 0;
+}
+.teacher-side.is-collapsed .side-head .side-pin {
+  margin: 6px 0;
 }
 .teacher-side.is-collapsed .navtext {
   display: none;

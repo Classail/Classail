@@ -35,8 +35,9 @@ export const aShell = defineMessages(
       enterCode: 'Nhập mã',
     },
     join: {
-      group: 'Tham gia',
       enterCode: 'Nhập mã tham gia',
+      pinLabel: 'Nhập mã PIN tham gia, về Trang chủ',
+      pinTitle: 'Nhập mã PIN tham gia',
     },
     bell: {
       label: 'Thông báo',
@@ -123,8 +124,9 @@ export const aShell = defineMessages(
       enterCode: 'Enter code',
     },
     join: {
-      group: 'Join',
       enterCode: 'Enter join code',
+      pinLabel: 'Enter a join PIN, go to Home',
+      pinTitle: 'Enter a join PIN',
     },
     bell: {
       label: 'Notifications',
