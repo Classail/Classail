@@ -516,3 +516,76 @@
     box-shadow: var(--shadow-card);
   }
 }
+
+/*
+ * Thẻ quiz công khai (PublicQuizCard): nút Chơi thử ẩn tới khi rê chuột hoặc Tab vào thẻ. Lúc đó nội dung thẻ mờ
+ * (blur), lớp phủ tối nhẹ theo --scrim và nút hiện ở giữa. Nút dùng opacity (không visibility) nên vẫn nằm trong thứ
+ * tự Tab; Tab tới nút thì :focus-within hiện lớp phủ. Màn cảm ứng (hover: none): không mờ, nút trong suốt giãn phủ cả
+ * thẻ, chạm vào thẻ là mở trang tự chơi.
+ */
+@layer components {
+  .quiz-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .quiz-card-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 20px;
+    transition: filter 0.18s ease;
+  }
+  .quiz-card-play {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: color-mix(in srgb, var(--scrim) 55%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+  }
+  .quiz-card:hover .quiz-card-play,
+  .quiz-card:focus-within .quiz-card-play {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .quiz-card:hover .quiz-card-body,
+  .quiz-card:focus-within .quiz-card-body {
+    filter: blur(3px);
+  }
+  @media (hover: none) {
+    .quiz-card-play,
+    .quiz-card:hover .quiz-card-play,
+    .quiz-card:focus-within .quiz-card-play {
+      padding: 0;
+      background: none;
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .quiz-card:hover .quiz-card-body,
+    .quiz-card:focus-within .quiz-card-body {
+      filter: none;
+    }
+    .quiz-card-play .btn {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      border-radius: inherit;
+      transform: none;
+    }
+    .quiz-card:has(.quiz-card-play .btn:focus-visible) {
+      outline: 4px solid var(--ring);
+      outline-offset: 2px;
+    }
+  }
+}

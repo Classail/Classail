@@ -46,44 +46,44 @@ export function usePublicQuizzes(pageSize: number) {
 
 const fmt = (n: number) => n.toLocaleString(localeTag());
 
+/**
+ * Thẻ quiz công khai (Quiz công khai, Trang chủ người học, Landing). Nút Chơi thử không hiện thường trực: rê chuột
+ * hoặc Tab vào thẻ thì nội dung mờ đi, lớp phủ tối nhẹ và nút hiện ở giữa. Màn cảm ứng chạm vào thẻ là mở trang tự
+ * chơi (nút giãn phủ cả thẻ). Kiểu ở `.quiz-card` trong `styles/app.css`.
+ */
 export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
   const t = useT(bPublic);
   return (
-    <Card
-      style={{
-        padding: 20,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-        minWidth: 0,
-      }}
-    >
-      <h3 className="h3" style={{ overflowWrap: 'anywhere' }}>
-        {quiz.title}
-      </h3>
-      <p className="sm muted">
-        {quiz.authorName} ·{' '}
-        {t('quizzes.questions', { count: quiz.questionCount })}
-      </p>
-      {quiz.description && <p className="sm">{quiz.description}</p>}
-      <div
-        style={{
-          marginTop: 'auto',
-          paddingTop: 6,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-        }}
-      >
+    <Card className="quiz-card" style={{ minWidth: 0 }}>
+      <div className="quiz-card-body">
+        <h3 className="h3" style={{ overflowWrap: 'anywhere' }}>
+          {quiz.title}
+        </h3>
+        <p className="sm muted">
+          {quiz.authorName} ·{' '}
+          {t('quizzes.questions', { count: quiz.questionCount })}
+        </p>
+        {quiz.description && <p className="sm">{quiz.description}</p>}
         <span
           className="sm muted"
-          style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}
+          style={{
+            marginTop: 'auto',
+            paddingTop: 6,
+            display: 'inline-flex',
+            gap: 6,
+            alignItems: 'center',
+          }}
         >
           <Ic i={Users} size={16} />
           {t('quizzes.plays', { count: fmt(quiz.plays) })}
         </span>
-        <Button size="sm" icon={Play} to={P.practice(quiz.id)}>
+      </div>
+      <div className="quiz-card-play">
+        <Button
+          icon={Play}
+          to={P.practice(quiz.id)}
+          aria-label={t('quizzes.tryItLabel', { title: quiz.title })}
+        >
           {t('quizzes.tryIt')}
         </Button>
       </div>
