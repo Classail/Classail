@@ -997,7 +997,8 @@ export class LiveService {
    * - Người mới chỉ vào khi WAITING; RUNNING thì LIVE_ALREADY_STARTED (RB-07, Q12).
    * - Tên: trim, bắt buộc 1 đến 16 ký tự cho cả live mở và live lớp (NAME_INVALID, RB-40).
    *   Live lớp lấy tên từ trường hiển thị của biểu mẫu; nếu không có thì dùng tên tài khoản hoặc tên đã nhập.
-   * - uniqueName với repo.listNames (RB-29, RB-40); addParticipant lỗi trùng tên do ghi đồng thời thì sinh tên lại.
+   * - uniqueName với repo.listNames (RB-29, RB-40): chỉ đếm người còn trong phòng, người đã rời hay bị loại không
+   *   giữ tên. addParticipant lỗi trùng tên do ghi đồng thời thì sinh tên lại.
    * - Nhân vật từ danh mục cố định (RB-35); chỉ thuộc phiên này, không lưu vào hồ sơ tài khoản (RB-36).
    * - Token: newToken(), chỉ lưu hashToken(token), trả token gốc một lần (DR-04). accountId = user?.id ?? null.
    * - emitChanged 'participant.joined'.

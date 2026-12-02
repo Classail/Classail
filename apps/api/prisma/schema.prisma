@@ -658,7 +658,8 @@ model LiveParticipant {
   linkedAccount Account?     @relation("LiveParticipantLinked", fields: [linkedAccountId], references: [id], onDelete: SetNull)
   answers       LiveAnswer[]
 
-  @@unique([sessionId, name])
+  /// Tên trùng chỉ tính người còn trong phòng: người bị loại giữ tên trong lịch sử nhưng không giữ chỗ tên (RB-40, RB-41).
+  @@unique([sessionId, name], map: "live_participants_active_name_key", where: raw("kicked_at IS NULL"))
   @@unique([sessionId, identifierValue])
   /// RB-58: một sinh viên chỉ được gắn với một người tham gia trong mỗi phiên.
   @@unique([sessionId, linkedAccountId])

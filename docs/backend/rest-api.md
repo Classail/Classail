@@ -317,6 +317,8 @@ Tạo phiên: nếu không gửi `advanceMode` thì dùng `TEACHER`; nếu khôn
 
 Rời phòng (`DELETE …/participants/me`): khách bấm "Về trang đầu" ở sảnh thì web gọi endpoint này; API xoá người đó khỏi phiên, phát `participant.left` để chủ phiên tải lại danh sách, và tên được trả lại cho người vào sau (RB-40). Chỉ nhận khi phòng còn CHỜ: đã bắt đầu thì `409 LIVE_ALREADY_STARTED`, đã kết thúc thì `LIVE_ENDED`. Token cũ hết hiệu lực; muốn vào lại thì nhập PIN như người mới. Đóng tab hay mất mạng không gọi endpoint này nên vẫn giữ chỗ (NFR-04).
 
+Tên trùng (RB-40): API đánh số `"test"`, `"test (2)"`, `"test (3)"` theo người **còn trong phòng**. Người đã rời (dòng bị xoá) hay bị loại (`kickedAt` khác null) không giữ tên, nên người vào sau đặt cùng tên trong phòng không còn ai tên đó thì nhận đúng `"test"`. Ràng buộc database: unique `(session_id, name)` chỉ áp cho người chưa bị loại (`live_participants_active_name_key`).
+
 Live lớp không cần đăng nhập (F14, RB-22, RB-24, RB-58): người vào bằng PIN hoặc QR và form; mã định danh khớp MSSV của sinh viên trong lớp thì kết quả gắn vào sinh viên đó (`ParticipantView.linkedStudent`, chỉ host thấy), không khớp là "Ngoài danh sách". Cùng MSSV vào lần hai từ thiết bị khác trả `409 STUDENT_ALREADY_JOINED` cho tới khi host cho vào lại.
 
 | Phương thức | Đường dẫn                                                              | Quyền     | Việc                                                           | Quy tắc |

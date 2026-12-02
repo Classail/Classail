@@ -265,6 +265,21 @@ describe('LivePrismaRepository: người tham gia tự rời phòng', () => {
   );
 });
 
+describe('LivePrismaRepository: tên dùng để đánh số tên trùng (RB-40)', () => {
+  // Lỗi tái hiện: người đã bị loại không còn trong phòng nhưng tên vẫn được đếm, người sau bị đánh "(2)".
+  it('chỉ lấy tên của người còn trong phòng, bỏ người đã bị loại', async () => {
+    const findMany = jest.fn().mockResolvedValue([{ name: 'test' }]);
+    const repository = new LivePrismaRepository({
+      db: { liveParticipant: { findMany } },
+    } as unknown as PrismaService);
+    await expect(repository.listNames('session')).resolves.toEqual(['test']);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { sessionId: 'session', kickedAt: null },
+      select: { name: true },
+    });
+  });
+});
+
 describe('LivePrismaRepository: bắt đầu phiên', () => {
   it.each(['TEACHER', 'AUTO'] as const)(
     'bắt đầu %s khi còn người và khởi tạo đúng mốc thời gian (RB-08)',
@@ -1710,6 +1725,62 @@ describe('LiveService', () => {
   });
 
   describe('join', () => {
+    // Lỗi tái hiện: khách 1 và khách 2 cùng tên "test" vào rồi rời, khách 3 vào phòng trống lại thành "test (3)".
+    // Repository giả giữ các dòng như database: rời thì xoá dòng, bị loại thì ghi kickedAt; listNames theo hợp đồng
+    // chỉ trả tên người còn trong phòng.
+    it('tên trùng chỉ đánh số theo người đang ở trong phòng, không đếm người đã rời hay bị loại (RB-40)', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      let rows: ParticipantWithAnswers[] = [];
+      let seq = 0;
+      Object.assign(repo, {
+        listNames: jest.fn(async () =>
+          rows.filter((row) => !row.kickedAt).map((row) => row.name),
+        ),
+        addParticipant: jest.fn(async (data) => {
+          const row = participantRow({
+            ...data,
+            id: `00000000-0000-4000-8000-00000000000${++seq}`,
+          });
+          rows.push(row);
+          return row;
+        }),
+        findParticipantByTokenHash: jest.fn(
+          async (tokenHash: string) =>
+            rows.find((row) => row.tokenHash === tokenHash) ?? null,
+        ),
+        removeParticipant: jest.fn(async (id: string) => {
+          rows = rows.filter((row) => row.id !== id);
+        }),
+        findParticipant: jest.fn(
+          async (_sessionId: string, id: string) =>
+            rows.find((row) => row.id === id) ?? null,
+        ),
+        kickParticipant: jest.fn(async (id: string, at: Date) => {
+          rows = rows.map((row) =>
+            row.id === id ? { ...row, kickedAt: at } : row,
+          );
+        }),
+      });
+      const join = () =>
+        service.join(undefined, session().id, { name: 'test' });
+
+      const first = await join();
+      await service.leave(session().id, first.participantToken);
+      const second = await join();
+      expect(second.participant.name).toBe('test');
+      await service.leave(session().id, second.participantToken);
+      const third = await join();
+      expect(third.participant.name).toBe('test');
+
+      // Người bị loại cũng không còn trong phòng: tên được dùng lại, không thành "test (2)".
+      await service.kick(HA, session().id, third.participant.id);
+      const fourth = await join();
+      expect(fourth.participant.name).toBe('test');
+      const fifth = await join();
+      expect(fifth.participant.name).toBe('test (2)');
+    });
+
     it('kiểm tra biểu mẫu ở API, lưu câu trả lời, dùng tên hiển thị và mã định danh', async () => {
       const { service, repo } = await setup();
       const form: LiveForm = {
