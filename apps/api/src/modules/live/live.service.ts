@@ -730,6 +730,36 @@ export class LiveService {
 
   // ---------- Người chơi (khách hoặc tài khoản) ----------
 
+  /**
+   * DELETE /live-sessions/{id}/participants/me — người tham gia tự rời phòng CHỜ (bấm "Về trang đầu" ở sảnh).
+   * Quy tắc:
+   * - findMe (PARTICIPANT_NOT_FOUND). Người đã bị loại thì thôi (idempotent): họ đã ra khỏi danh sách (RB-41).
+   * - Chỉ khi WAITING: RUNNING thì LIVE_ALREADY_STARTED, ENDED thì LIVE_ENDED; kết quả đã có giữ nguyên (RB-41).
+   * - repo.removeParticipant xoá dòng: số người và danh sách của chủ phiên giảm, tên được trả lại cho người sau
+   *   (RB-40). Token cũ hết hiệu lực; muốn vào lại thì nhập PIN như người mới.
+   * - Đóng tab hay mất mạng không gọi hàm này nên vẫn giữ chỗ và vào lại được (NFR-04).
+   * - emitChanged 'participant.left' kèm participantId: chủ phiên tải lại danh sách, các tab khác của người này
+   *   bị ngắt kết nối.
+   */
+  async leave(sessionId: string, token: string): Promise<void> {
+    const me = await this.findMe(sessionId, token);
+    if (me.kickedAt) return;
+    const session = await this.repo.findSessionById(sessionId);
+    if (!session)
+      throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
+    this.assertWaiting(session.status);
+    try {
+      await this.repo.removeParticipant(me.id);
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'LIVE_LEAVE_CLOSED')
+        throw error;
+      const current = await this.repo.findSessionById(sessionId);
+      this.assertWaiting(current?.status ?? 'ENDED');
+      return;
+    }
+    this.emitChanged(sessionId, 'participant.left', me.id);
+  }
+
   async questionResults(
     user: AuthUser,
     sessionId: string,
@@ -1434,7 +1464,7 @@ export class LiveService {
 
   /**
    * Mẫu đã làm: báo có thay đổi để Gateway (SCRUM-94, ADR-0003) đẩy tín hiệu cho trình duyệt. Gọi sau khi ghi xong.
-   * participantId chỉ truyền khi loại người tham gia (participant.left).
+   * participantId chỉ truyền với participant.left (chủ phiên loại người hoặc người tham gia tự rời).
    * Để protected (không private) vì khi các hàm gọi nó còn TODO, noUnusedLocals sẽ báo lỗi; đổi lại private khi đã dùng.
    */
   protected emitChanged(

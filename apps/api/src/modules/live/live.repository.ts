@@ -221,6 +221,12 @@ export interface LiveRepository {
   /** Ghi kickedAt; không xoá dòng để giữ tên và lịch sử (RB-41). */
   kickParticipant(participantId: string, at: Date): Promise<void>;
 
+  /**
+   * Người tham gia tự rời phòng CHỜ: xoá dòng (chưa có đáp án nào), số người và danh sách của chủ phiên giảm theo.
+   * Khoá phiên như kickParticipant; phiên không còn WAITING thì ném Error('LIVE_LEAVE_CLOSED'), không xoá.
+   */
+  removeParticipant(participantId: string): Promise<void>;
+
   /** Chế độ tự động: ghi tiến độ mới nếu currentIndex vẫn là fromIndex (RB-38). */
   moveParticipant(
     participantId: string,

@@ -507,6 +507,20 @@ export class LivePrismaRepository implements LiveRepository {
     });
   }
 
+  removeParticipant(participantId: string): Promise<void> {
+    return this.prisma.db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ status: string }>>`
+        SELECT status FROM live_sessions
+        WHERE id = (SELECT session_id FROM live_participants WHERE id = ${participantId}::uuid)
+        FOR UPDATE
+      `;
+      if (rows[0]?.status !== 'WAITING') throw new Error('LIVE_LEAVE_CLOSED');
+      await tx.liveParticipant.deleteMany({
+        where: { id: participantId, kickedAt: null },
+      });
+    });
+  }
+
   moveParticipant(
     participantId: string,
     fromIndex: number,

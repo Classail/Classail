@@ -111,7 +111,7 @@ export function signalRooms(event: LiveChangedEvent): string[] {
  *   - Lỗi thì từ chối kết nối: máy khách nhận `connect_error` có `message` tiếng Việt và `data.code`
  *     theo ERROR_CODES.
  * - Gateway nghe EVENTS.liveChanged do LiveService phát (emitChanged) và gửi đúng phòng theo signalRooms.
- *   Người bị loại (participant.left kèm participantId) nhận tín hiệu rồi bị ngắt kết nối.
+ *   Người bị loại hoặc tự rời (participant.left kèm participantId) nhận tín hiệu rồi bị ngắt kết nối.
  * - Không phát tín hiệu theo connect hoặc disconnect: đóng tab hay mất mạng không phải rời phòng (NFR-04).
  * - Không log token (NFR-06). Tín hiệu không chứa tên, email, đáp án hay điểm (RISK-04).
  */

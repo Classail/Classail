@@ -200,6 +200,13 @@ export const liveApi = {
       { method: 'PATCH', body: JSON.stringify(data) },
       token,
     ),
+  /** Tự rời phòng khi còn CHỜ: máy chủ gỡ người này khỏi danh sách của chủ phiên (RB-41). */
+  leave: (id: string, token: string) =>
+    request<void>(
+      `/live-sessions/${id}/participants/me`,
+      { method: 'DELETE' },
+      token,
+    ),
   answer: (
     id: string,
     token: string,

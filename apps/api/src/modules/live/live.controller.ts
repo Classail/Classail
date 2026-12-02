@@ -251,6 +251,21 @@ export class LiveController {
     return this.live.answer(sessionId, token, questionIndex, dto);
   }
 
+  @Public()
+  @ApiSecurity('participant')
+  @Delete('live-sessions/:sessionId/participants/me')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary:
+      'Tự rời phòng khi còn CHỜ: gỡ khỏi danh sách của chủ phiên (RB-41, NFR-04)',
+  })
+  leave(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @ParticipantToken() token: string,
+  ): Promise<void> {
+    return this.live.leave(sessionId, token);
+  }
+
   // ---------- Chủ phiên: đặt sau các route participants/me để route tĩnh khớp trước ----------
 
   @Delete('live-sessions/:sessionId/participants/:participantId')

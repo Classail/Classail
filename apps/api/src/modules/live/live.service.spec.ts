@@ -228,6 +228,43 @@ describe('LivePrismaRepository: giới hạn phòng và cache phiên (F56)', () 
   });
 });
 
+describe('LivePrismaRepository: người tham gia tự rời phòng', () => {
+  function txWith(status: string) {
+    return {
+      $queryRaw: jest.fn().mockResolvedValue([{ status }]),
+      liveParticipant: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+  }
+
+  it('phòng CHỜ: xoá dòng người tham gia trong giao dịch đang khoá phiên', async () => {
+    const tx = txWith('WAITING');
+    const repository = new LivePrismaRepository({
+      db: { $transaction: (run: (value: typeof tx) => unknown) => run(tx) },
+    } as unknown as PrismaService);
+    await repository.removeParticipant('p-1');
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.liveParticipant.deleteMany).toHaveBeenCalledWith({
+      where: { id: 'p-1', kickedAt: null },
+    });
+  });
+
+  it.each(['RUNNING', 'ENDED'])(
+    'phiên %s: không xoá, báo LIVE_LEAVE_CLOSED',
+    async (status) => {
+      const tx = txWith(status);
+      const repository = new LivePrismaRepository({
+        db: { $transaction: (run: (value: typeof tx) => unknown) => run(tx) },
+      } as unknown as PrismaService);
+      await expect(repository.removeParticipant('p-1')).rejects.toThrow(
+        'LIVE_LEAVE_CLOSED',
+      );
+      expect(tx.liveParticipant.deleteMany).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe('LivePrismaRepository: bắt đầu phiên', () => {
   it.each(['TEACHER', 'AUTO'] as const)(
     'bắt đầu %s khi còn người và khởi tạo đúng mốc thời gian (RB-08)',
@@ -2084,6 +2121,104 @@ describe('LiveService', () => {
         0,
         expect.objectContaining({ currentIndex: 1 }),
       );
+    });
+  });
+
+  describe('leave', () => {
+    // Lỗi tái hiện: khách bấm "Về trang đầu" ở sảnh nhưng vẫn nằm trong danh sách và số người của giảng viên.
+    it('người tự rời phòng CHỜ bị gỡ khỏi phiên và chủ phiên nhận participant.left', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      const removeParticipant = jest.fn().mockResolvedValue(undefined);
+      const findParticipantByTokenHash = jest
+        .fn()
+        .mockResolvedValue(participantRow());
+      Object.assign(repo, { findParticipantByTokenHash, removeParticipant });
+
+      await service.leave(session().id, 'token');
+
+      expect(findParticipantByTokenHash).toHaveBeenCalledWith(
+        hashToken('token'),
+      );
+      expect(removeParticipant).toHaveBeenCalledWith(participantRow().id);
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: session().id,
+        reason: 'participant.left',
+        participantId: participantRow().id,
+      });
+    });
+
+    it('token không thuộc phiên thì PARTICIPANT_NOT_FOUND, không gỡ ai', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      const removeParticipant = jest.fn();
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValue(participantRow({ sessionId: 'phien-khac' })),
+        removeParticipant,
+      });
+      await expect(service.leave(session().id, 'token')).rejects.toMatchObject({
+        code: 'PARTICIPANT_NOT_FOUND',
+      });
+      expect(removeParticipant).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+
+    it('người đã bị loại rời phòng thì thôi, không phát tín hiệu lần nữa (RB-41)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      const removeParticipant = jest.fn();
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValue(participantRow({ kickedAt: NOW })),
+        removeParticipant,
+      });
+      await service.leave(session().id, 'token');
+      expect(removeParticipant).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+
+    it.each(['RUNNING', 'ENDED'] as const)(
+      'phiên %s thì không gỡ người, giữ kết quả đã có (RB-41)',
+      async (status) => {
+        const { service, repo, events } = await setup();
+        repo.findSessionById.mockResolvedValue(session({ status }));
+        const removeParticipant = jest.fn();
+        Object.assign(repo, {
+          findParticipantByTokenHash: jest
+            .fn()
+            .mockResolvedValue(participantRow()),
+          removeParticipant,
+        });
+        await expect(
+          service.leave(session().id, 'token'),
+        ).rejects.toMatchObject({
+          code: status === 'RUNNING' ? 'LIVE_ALREADY_STARTED' : 'LIVE_ENDED',
+        });
+        expect(removeParticipant).not.toHaveBeenCalled();
+        expect(events.emit).not.toHaveBeenCalled();
+      },
+    );
+
+    it('giảng viên bắt đầu xen vào lúc rời thì báo LIVE_ALREADY_STARTED', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById
+        .mockResolvedValueOnce(session())
+        .mockResolvedValue(session({ status: 'RUNNING' }));
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValue(participantRow()),
+        removeParticipant: jest
+          .fn()
+          .mockRejectedValue(new Error('LIVE_LEAVE_CLOSED')),
+      });
+      await expect(service.leave(session().id, 'token')).rejects.toMatchObject({
+        code: 'LIVE_ALREADY_STARTED',
+      });
+      expect(events.emit).not.toHaveBeenCalled();
     });
   });
 
