@@ -9,6 +9,9 @@ export const common = defineMessages(
       server: 'Máy chủ không xử lý được yêu cầu.',
       rateLimited: 'Bạn thao tác quá nhanh, thử lại sau ít phút.',
       rateLimitedWait: 'Bạn thao tác quá nhanh, thử lại sau {seconds} giây.',
+      serverWaking: 'Máy chủ đang khởi động, đang thử lại…',
+      serverUnavailable:
+        'Máy chủ chưa phản hồi. Máy chủ có thể đang khởi động, đợi khoảng một phút rồi thử lại.',
     },
     action: {
       save: 'Lưu',
@@ -43,6 +46,9 @@ export const common = defineMessages(
       server: "The server couldn't process the request.",
       rateLimited: "You're going too fast. Try again in a few minutes.",
       rateLimitedWait: "You're going too fast. Try again in {seconds} seconds.",
+      serverWaking: 'The server is starting up, retrying…',
+      serverUnavailable:
+        "The server isn't responding. It may be starting up; wait about a minute and try again.",
     },
     action: {
       save: 'Save',

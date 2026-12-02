@@ -33,6 +33,7 @@ import { ACCOUNT_LIMITS } from '@aquora/contracts';
 import { captchaPending, useCaptcha } from './Turnstile';
 import { tr, useT } from '../../lib/i18n';
 import { aAuth } from '../../lib/i18n/messages/a-auth';
+import { common } from '../../lib/i18n/messages/common';
 import { gPrivacy } from '../../lib/i18n/messages/g-privacy';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -138,6 +139,7 @@ export function LoginPage() {
   const [sp] = useSearchParams();
   const returnTo = safeReturnTo(sp.get('returnTo'));
   const load = useSession((s) => s.load);
+  const waking = useSession((s) => s.waking);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -150,7 +152,8 @@ export function LoginPage() {
   const finish = async () => {
     const me = await load();
     if (!me) {
-      setError(tr(aAuth, 'login.loadFailed'));
+      // Lỗi cụ thể từ phiên (ví dụ máy chủ chưa phản hồi sau khi đã thử lại), không có thì câu chung.
+      setError(useSession.getState().error || tr(aAuth, 'login.loadFailed'));
       return false;
     }
     nav(returnTo ?? landingFor(me), { replace: true });
@@ -246,6 +249,9 @@ export function LoginPage() {
       >
         <h1 className="h3">{t('login.title')}</h1>
         {returnTo && <Notice tone="info" title={t('login.returnNotice')} />}
+        {waking && (
+          <Notice tone="info" title={tr(common, 'error.serverWaking')} />
+        )}
         <TextField
           label={t('field.email')}
           type="email"

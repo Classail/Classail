@@ -167,6 +167,50 @@ export async function downloadFile(path: string, filename: string) {
 }
 
 /**
+ * Lỗi tạm thời khi máy chủ đang ngủ hay đang khởi động lại (Render gói Free, docs/staging.md mục 4): không tới được
+ * máy chủ (status 0) hoặc proxy trả 502, 503, 504. Trang lỗi của proxy không có header CORS nên trình duyệt thường
+ * báo thành lỗi CORS, fetch ném lỗi mạng (status 0). Gọi lại sau ít giây thường được.
+ */
+export const isTransientError = (e: unknown): e is ApiError =>
+  e instanceof ApiError &&
+  (e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504);
+
+/** Thời gian chờ giữa các lần thử lại (ms), giãn dần, tổng khoảng 75 giây: đủ cho Render khởi động từ lúc ngủ. */
+export const WAKE_RETRY_DELAYS_MS: readonly number[] = [
+  2_000, 4_000, 8_000, 15_000, 15_000, 15_000, 15_000,
+];
+
+export interface RetryOptions {
+  delays?: readonly number[];
+  /** Gọi trước mỗi lần chờ để thử lại; `attempt` tính từ 1. */
+  onRetry?: (attempt: number, error: ApiError) => void;
+  /** Thay cách chờ (test). */
+  wait?: (ms: number) => Promise<void>;
+}
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Chạy `fn`, gặp lỗi tạm thời (isTransientError) thì chờ rồi gọi lại theo `delays`; lỗi khác (401, 403, 4xx…)
+ * ném ngay. Hết lượt thử thì ném lỗi của lần cuối. Chỉ dùng cho yêu cầu đọc (GET) để gọi lại không sinh dữ liệu trùng.
+ */
+export async function retryTransient<T>(
+  fn: () => Promise<T>,
+  { delays = WAKE_RETRY_DELAYS_MS, onRetry, wait = sleep }: RetryOptions = {},
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (!isTransientError(e) || attempt >= delays.length) throw e;
+      onRetry?.(attempt + 1, e);
+      await wait(delays[attempt]);
+    }
+  }
+}
+
+/**
  * Thông báo lỗi cho người dùng (RB-96). Tiếng Việt: câu máy chủ trả (cụ thể hơn). Tiếng Anh: câu theo mã lỗi ở
  * lib/i18n/errors.ts; mã chưa có câu thì dùng câu máy chủ. Lỗi không phải ApiError dùng câu dự phòng.
  */

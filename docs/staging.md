@@ -50,7 +50,7 @@ Staging tự deploy từ `main`: merge vào `main`, CI xanh thì `deploy-staging
 | Cloudflare Turnstile (Vercel và Supabase)       | Đăng nhập, đăng ký, quên mật khẩu không có CAPTCHA                                                                                                               | `docs/operations/runbook.md` 8.2 |
 | Sentry DSN (Render và Vercel)                   | Không theo dõi lỗi; chỉ có log Render và log Supabase                                                                                                            | Mục 1.3, 1.4                     |
 | Bucket `quiz-covers` riêng tư                   | Tải ảnh bìa quiz trả `503 FILE_STORAGE_UNAVAILABLE`; thẻ quiz không có ảnh bìa                                                                                   | Mục 1.1 bước 7                   |
-| Render gói không ngủ (API và Key Value)         | `health-check` giữ API thức nhưng không bảo đảm; không đủ cho đo tải và buổi thử                                                                                 | Mục 1.3 bước 3                   |
+| Render gói không ngủ (API và Key Value)         | API ngủ giữa các lượt `health-check` (GitHub chỉ chạy vài lần mỗi ngày); lần mở đầu chờ khoảng một phút; không đủ cho đo tải và buổi thử                         | Mục 1.3 bước 3, mục 5            |
 
 **Không làm ở staging:** không chứa dữ liệu thật (mật khẩu seed công khai trong repo), không dùng database dev dùng chung, không có tên miền riêng, sao lưu tự động hay SMTP của bản phát hành; các phần đó thuộc production ([production.md](production.md)).
 
@@ -84,7 +84,7 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
 
 1. Tạo **Personal access token (classic)** trên GitHub, chỉ quyền `read:packages`. Trên Render: **Settings → Registry Credentials → Add**, registry GitHub, username GitHub, dán token.
 2. **New → Web Service → Existing Image**: `ghcr.io/namdin05/aquora-api:<commit ở 1.2>`, chọn credential vừa tạo.
-3. Vùng **Singapore**; **Instance Type: Free** (Render hay chọn sẵn Starter, kiểm tra lại). Gói Free tự ngủ sau 15 phút, lần gọi đầu chờ khoảng một phút; workflow `health-check` gọi API mỗi 5 phút (mục 1.5) nên gần như không ngủ. Ngày load test và buổi thử nâng lên gói trả phí thấp nhất để chắc chắn không ngủ.
+3. Vùng **Singapore**; **Instance Type: Free** (Render hay chọn sẵn Starter, kiểm tra lại). Gói Free tự ngủ sau 15 phút, lần gọi đầu chờ khoảng một phút. Workflow `health-check` đặt lịch 5 phút (mục 1.5) nhưng GitHub thực tế chỉ chạy vài lần mỗi ngày nên API vẫn ngủ (mục 5); web tự thử lại khi tải tài khoản. Ngày load test và buổi thử nâng lên gói trả phí thấp nhất để chắc chắn không ngủ.
 4. **Health Check Path:** `/api/v1/health`. **Auto-Deploy:** tắt (workflow gọi Deploy Hook).
 5. **Environment:**
 
@@ -172,3 +172,28 @@ Quay API về commit cũ không đụng database: commit cũ không có migratio
 - Email kích hoạt do Supabase Auth gửi (mẫu "Invite user"); chưa có SMTP riêng thì email không tới người ngoài tổ chức Supabase (xem "Hiện trạng").
 - Render gói free tự ngủ; đo tải và buổi thử phải dùng gói không ngủ.
 - Gemini gói miễn phí (Unpaid Services): Google được dùng nội dung gửi đi để cải thiện sản phẩm, nên chỉ thử bằng quiz và ảnh bài mẫu, không đưa bài làm thật lên staging. Hạn mức lượt gọi mỗi phút thấp: chấm nhiều câu cùng lúc có thể gặp lỗi 429, API thử lại 2 lần rồi chuyển câu sang "Cần chấm tay".
+
+## 5. Xử lý sự cố
+
+### Đăng nhập xong báo "Không tải được tài khoản", Console ghi lỗi CORS ở `/me`
+
+Trình duyệt báo `GET …/api/v1/me` bị chặn CORS, preflight không có `Access-Control-Allow-Origin`, không thấy mã HTTP (`net::ERR_FAILED`). Có hai nguyên nhân cho cùng dấu hiệu này:
+
+1. **API đang ngủ, đang khởi động lại hoặc không chạy.** Proxy của Render trả trang lỗi hay để yêu cầu treo; trang đó không có header CORS nên trình duyệt báo thành lỗi CORS. Đây là nguyên nhân của lỗi ngày 30/11/2026: lượt `health-check` lúc 18:58–19:04 (giờ Việt Nam) gọi `/api/v1/health` 5 lần đều không phản hồi, hôm đó không có lần deploy nào; lượt kế tiếp (07:56 ngày 01/12) báo ổn. Ngày 02/12 lần gọi preflight đầu treo hơn 60 giây, lần sau trả `204` đúng origin.
+2. **Địa chỉ web không có trong `WEB_ORIGIN`** (ví dụ sau khi đổi tên miền Vercel). API vẫn trả `204` cho preflight nhưng không có `Access-Control-Allow-Origin`.
+
+Phân biệt: gọi `GET <API>/api/v1/health`. Treo hay lỗi 5xx là trường hợp 1; trả `"status":"ok"` ngay thì thử preflight:
+
+```bash
+curl -si -X OPTIONS <API>/api/v1/me -H 'Origin: https://aquora-dev.vercel.app' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization'
+```
+
+Có `access-control-allow-origin` đúng địa chỉ web là cấu hình đúng; thiếu là trường hợp 2.
+
+Web đã tự xử lý trường hợp 1: lỗi mạng hay 502, 503, 504 khi tải `/me` thì thử lại tới khoảng 75 giây, giãn dần, và báo "Máy chủ đang khởi động, đang thử lại…" (`apps/web/src/lib/session.ts`). Quá thời gian đó thì báo máy chủ chưa phản hồi.
+
+Việc của chủ dự án (agent không tự đổi cấu hình Render, Vercel):
+
+- Đổi hay thêm tên miền web trên Vercel thì cập nhật `WEB_ORIGIN` trên Render cùng lúc (mục 1.3, 1.4 bước 4), rồi thử lệnh `curl` ở trên.
+- Lịch cron của GitHub không giữ được API thức: từ 22/11 đến 02/12 workflow `health-check` chỉ chạy 27 lần (vài lần mỗi ngày, có khi cách nhau hơn 10 giờ) dù đặt 5 phút. Muốn API không ngủ thì nâng Render lên gói trả phí thấp nhất, ít nhất trong ngày kiểm thử, đo tải và buổi thử; hoặc dùng dịch vụ gọi định kỳ bên ngoài GitHub.
+- API không phản hồi nhiều phút liền (lâu hơn một lần khởi động): xem **Events** và **Logs** của dịch vụ trên Render quanh thời điểm đó, và mục dùng giờ miễn phí của workspace (gói Free có hạn giờ chạy mỗi tháng, hết thì Render dừng dịch vụ tới đầu tháng sau).
