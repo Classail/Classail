@@ -270,7 +270,7 @@ export type LiveSocketAuth =
 /**
  * Lý do của tín hiệu. Người nhận và endpoint cần gọi lại xem bảng ở ADR-0003.
  * - participant.joined, participant.updated, answer.received, session.updated: chỉ chủ phiên.
- * - participant.left: chủ phiên, và riêng người bị loại (RB-41).
+ * - participant.left: chủ phiên, và riêng người bị loại hoặc tự rời phòng CHỜ (RB-41).
  * - session.started, question.opened, session.ended: cả phòng.
  * Hết giờ không có tín hiệu: máy khách đã có questionEndsAt nên tự khoá và gọi lại REST đúng mốc đó.
  */

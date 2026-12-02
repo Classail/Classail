@@ -28,7 +28,13 @@ import {
 } from '../../ui';
 import { P } from '../../routes';
 import { AvatarPicker, LiveAnswerEditor, useLiveSync } from './common';
-import { getParticipantToken, getRoomInfo, liveApi } from './api';
+import {
+  LiveApiError,
+  clearParticipantToken,
+  getParticipantToken,
+  getRoomInfo,
+  liveApi,
+} from './api';
 import { common, tr, useT } from '@/lib/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 
@@ -176,6 +182,32 @@ export default function RealRoom() {
       setBusy(false);
     }
   };
+  // Về trang đầu từ sảnh là rời phòng: báo máy chủ để giảng viên thấy số người giảm. Đóng tab hay mất mạng
+  // không đi qua đây nên vẫn giữ chỗ (NFR-04).
+  const leave = async () => {
+    if (!token || busyRef.current) return;
+    busyRef.current = true;
+    mutationVersion.current++;
+    setBusy(true);
+    try {
+      await liveApi.leave(sid, token);
+    } catch (e) {
+      // Token đã hết hiệu lực thì coi như đã rời. Lỗi khác (mất mạng, phòng vừa bắt đầu) thì ở lại để không mất chỗ.
+      if (!(e instanceof LiveApiError && e.code === 'PARTICIPANT_NOT_FOUND')) {
+        toast(
+          e instanceof Error ? e.message : tr(bLivePlayer, 'api.network'),
+          'danger',
+        );
+        await refresh().catch(() => undefined);
+        mutationVersion.current++;
+        busyRef.current = false;
+        setBusy(false);
+        return;
+      }
+    }
+    clearParticipantToken(sid);
+    nav(P.enter);
+  };
   const answer = async (value: number | AnswerValue) => {
     if (
       !token ||
@@ -308,9 +340,8 @@ export default function RealRoom() {
             <Button
               full
               variant="ghost"
-              onClick={() => {
-                nav(P.enter);
-              }}
+              disabled={busy}
+              onClick={() => void leave()}
             >
               {t('home')}
             </Button>
