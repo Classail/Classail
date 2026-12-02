@@ -691,18 +691,19 @@
     background: transparent;
     height: 44px;
     padding: 0 16px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px dashed var(--border);
     white-space: nowrap;
     vertical-align: middle;
   }
+  /* Dòng bảng kẻ nét đứt màu cát, rê chuột nền cát nhạt */
   .table td {
     height: 52px;
     padding: 8px 16px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px dashed var(--border);
     vertical-align: middle;
   }
   .table tbody tr:hover {
-    background: var(--muted);
+    background: var(--row-hover);
   }
   .table tr:last-child td {
     border-bottom: 0;
@@ -736,14 +737,16 @@
     flex: none;
   }
   .navitem:hover {
-    background: var(--muted);
+    background: var(--side-hover);
     color: var(--ink);
   }
+  /* Mục đang chọn: nền nước nông, chữ mực, vạch trái 3px xanh trời (không chỉ dựa vào màu nền) */
   .navitem-active,
   .navitem-active:hover {
-    background: var(--role-bg);
-    color: var(--ink);
+    background: var(--side-active-bg);
+    color: var(--side-active-ink);
     font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--side-active-bar);
   }
   .navitem-active svg {
     color: var(--role-ink);

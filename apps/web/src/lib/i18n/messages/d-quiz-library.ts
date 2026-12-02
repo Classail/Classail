@@ -10,6 +10,9 @@ export const dQuizLibrary = defineMessages(
     deleted: 'Đã xoá quiz',
     deleteFailed: 'Chưa xoá được quiz. Hãy thử lại.',
     title: 'Quiz của tôi',
+    /** Dải sóng đầu trang T-01: dòng chào và lời dẫn (không đoán xưng hô cô/thầy). */
+    greeting: 'Chào {name}, chúc một ngày dạy nhẹ nhàng',
+    lead: 'Soạn quiz, xuất bản rồi tổ chức live hoặc giao bài.',
     importFromFile: 'Nhập từ file',
     createQuiz: 'Tạo quiz',
     loadFailed: {
@@ -58,6 +61,8 @@ export const dQuizLibrary = defineMessages(
     deleted: 'Quiz deleted',
     deleteFailed: "Couldn't delete the quiz. Try again.",
     title: 'My quizzes',
+    greeting: 'Hi {name}, have a calm day of teaching',
+    lead: 'Create quizzes, publish them, then host live or assign them.',
     importFromFile: 'Import from file',
     createQuiz: 'Create quiz',
     loadFailed: {

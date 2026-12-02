@@ -3,14 +3,7 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from '@/lib/router';
 import { TriangleAlert } from 'lucide-react';
-import {
-  Avatar,
-  avatarFor,
-  Button,
-  Ic,
-  IllPaperBoat,
-  Wordmark,
-} from '../../ui';
+import { Avatar, avatarFor, Button, Ic, WaveBand, Wordmark } from '../../ui';
 import { useIsMobile } from '../../mock/demo';
 import type { LiveRoomLookup } from '@aquora/contracts';
 import { api, errorMessage, isApiError } from '../../lib/api';
@@ -34,7 +27,11 @@ const FRIENDS = [
   'Hoàng Lan Chi', // i18n-ignore
 ];
 
-/** C-01 Trang vào: ô PIN 6 số rất lớn; mobile 360 và web 1280 trong cùng một trang. */
+/**
+ * C-01 Trang vào: ô PIN 6 số rất lớn; mobile 360 và web 1280 trong cùng một trang. Máy tính: dải sóng ngay dưới
+ * header (DESIGN.md §2b), thẻ nhập mã viền mực bóng cứng đè mép bờ, lấn xuống phần cát 112px; điện thoại chưa có dải
+ * sóng.
+ */
 export function Landing() {
   const mobile = useIsMobile();
   const nav = useNavigate();
@@ -300,6 +297,7 @@ export function Landing() {
           minHeight: 72,
           padding: '12px 48px',
           background: 'var(--bg)',
+          borderBottom: '1.5px solid var(--border)',
         }}
       >
         <LogoMark wordmark={22} />
@@ -323,71 +321,107 @@ export function Landing() {
           </>
         )}
       </header>
-      <main
-        style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 28,
-          padding: '48px 24px',
-        }}
-      >
+      <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <WaveBand
+          aria-labelledby="landing-title"
+          waveHeight={150}
+          boats={[
+            { size: 92, left: 120, bottom: 92, rotate: -8 },
+            { size: 56, right: 150, bottom: 104, rotate: 6, flip: true },
+          ]}
+          // Thẻ nhập mã lấn ra ngoài dải nên không cắt tràn.
+          style={{ overflow: 'visible', padding: '52px 24px 0' }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 28,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 8,
+                textAlign: 'center',
+              }}
+            >
+              <h1
+                id="landing-title"
+                className="wave-title"
+                style={{
+                  fontSize: 56,
+                  lineHeight: '60px',
+                  fontWeight: 700,
+                  letterSpacing: '-0.03em',
+                }}
+              >
+                {t('landing.join')}
+              </h1>
+              <p
+                className="wave-lead"
+                style={{ fontSize: 17, lineHeight: '26px' }}
+              >
+                {t('landing.intro')}
+              </p>
+            </div>
+            <form
+              onSubmit={(e) => void submit(e)}
+              className="card pin-card"
+              style={{
+                position: 'relative',
+                zIndex: 2,
+                marginBottom: -112,
+                width: '100%',
+                maxWidth: 560,
+                padding: 32,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 20,
+              }}
+            >
+              <div className="field" style={{ gap: 12 }}>
+                <span className="label">{t('landing.pin')}</span>
+                {boxes}
+                {hint}
+              </div>
+              <Button type="submit" full size="lg" disabled={checking}>
+                {t('landing.join')}
+              </Button>
+              <p className="sm muted" style={{ textAlign: 'center' }}>
+                {t('landing.guestNext')}
+              </p>
+            </form>
+          </div>
+        </WaveBand>
         <div
           style={{
+            flex: 1,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: 8,
-            textAlign: 'center',
-          }}
-        >
-          <IllPaperBoat size={112} />
-          <h1 className="display">{t('landing.join')}</h1>
-          <p
-            className="muted"
-            style={{ fontSize: 18, lineHeight: '28px', fontWeight: 600 }}
-          >
-            {t('landing.intro')}
-          </p>
-        </div>
-        <form
-          onSubmit={(e) => void submit(e)}
-          className="card"
-          style={{
-            width: '100%',
-            maxWidth: 560,
-            padding: 32,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 20,
-          }}
-        >
-          <div className="field" style={{ gap: 12 }}>
-            <span className="label">{t('landing.pin')}</span>
-            {boxes}
-            {hint}
-          </div>
-          <Button type="submit" full size="lg" disabled={checking}>
-            {t('landing.join')}
-          </Button>
-          <p className="sm muted" style={{ textAlign: 'center' }}>
-            {t('landing.guestNext')}
-          </p>
-        </form>
-        <div
-          aria-hidden="true"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
             justifyContent: 'center',
-            gap: 4,
+            gap: 28,
+            // Chừa chỗ cho phần thẻ nhập mã lấn xuống (112px) cộng khoảng thở.
+            padding: '140px 24px 48px',
           }}
         >
-          {FRIENDS.map((n) => (
-            <Avatar key={n} {...avatarFor(n)} size={56} crop="head" />
-          ))}
+          <div
+            aria-hidden="true"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              gap: 4,
+            }}
+          >
+            {FRIENDS.map((n) => (
+              <Avatar key={n} {...avatarFor(n)} size={56} crop="head" />
+            ))}
+          </div>
         </div>
       </main>
       {personal && (
@@ -401,6 +435,7 @@ export function Landing() {
       {(!me || orgLine) && (
         <footer
           style={{
+            borderTop: '1.5px dashed var(--border)',
             padding: '16px 48px 24px',
             textAlign: 'center',
             display: 'flex',

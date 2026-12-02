@@ -26,6 +26,11 @@ export const cLearner = defineMessages(
     },
     home: {
       hello: 'Xin chào',
+      /** Dòng phụ trên dải sóng S-01 (máy tính). */
+      openOne: 'Hôm nay có 1 bài đang mở chờ bạn.',
+      openMany: 'Hôm nay có {count} bài đang mở chờ bạn.',
+      openNone: 'Hiện chưa có bài nào đang mở.',
+      noneAssignedYet: 'Chưa có bài nào được giao cho bạn.',
       teachTitle: 'Bạn cũng soạn quiz được',
       teachText: 'Mọi tài khoản đều tạo quiz, tổ chức live và giao bài.',
       errorTitle: 'Không tải được trang chính',
@@ -171,6 +176,10 @@ export const cLearner = defineMessages(
     },
     home: {
       hello: 'Hello',
+      openOne: '1 open assignment is waiting for you today.',
+      openMany: '{count} open assignments are waiting for you today.',
+      openNone: 'No assignments are open right now.',
+      noneAssignedYet: 'No assignments have been given to you yet.',
       teachTitle: 'You can create quizzes too',
       teachText:
         'Every account can create quizzes, host live sessions and assign work.',

@@ -9,7 +9,7 @@ import { THEME_PREFERENCES, type ThemePreference } from '@aquora/contracts';
  */
 export const THEME_STORAGE_KEY = 'aq-theme';
 
-const META_COLOR = { light: '#F6F0E7', dark: '#061822' } as const;
+const META_COLOR = { light: '#FFFCF5', dark: '#061822' } as const;
 
 function isPreference(v: unknown): v is ThemePreference {
   return (

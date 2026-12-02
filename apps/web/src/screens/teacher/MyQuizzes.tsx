@@ -27,21 +27,78 @@ import { common, tr, useT } from '../../lib/i18n';
 import { dQuizLibrary } from '../../lib/i18n/messages/d-quiz-library';
 import { moderation } from '../../lib/i18n/messages/moderation';
 
+/** Tạo quiz trống (POST /quizzes rồi mở trình soạn) và hộp nhập quiz từ file. */
+function useQuizCreate() {
+  const nav = useNavigate();
+  const [creating, setCreating] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const create = async () => {
+    if (creating) return;
+    setCreating(true);
+    try {
+      const quiz = await quizApi.create();
+      nav(P.quizEdit(quiz.id));
+    } catch (e) {
+      toast(errorMessage(e, tr(dQuizLibrary, 'createFailed')), 'danger');
+      setCreating(false);
+    }
+  };
+  const importDialog = showImport && (
+    <ImportQuestionsDialog
+      onClose={() => setShowImport(false)}
+      onImported={(quiz) => {
+        setShowImport(false);
+        nav(P.quizEdit(quiz.id));
+      }}
+    />
+  );
+  return {
+    create,
+    creating,
+    openImport: () => setShowImport(true),
+    importDialog,
+  };
+}
+
+/** Nút Nhập từ file và Tạo quiz, đặt ở đầu trang T-01 (dải sóng) thay vì trên thanh tìm kiếm. */
+export function QuizCreateActions() {
+  const t = useT(dQuizLibrary);
+  const c = useQuizCreate();
+  return (
+    <>
+      <Button variant="secondary" onClick={c.openImport}>
+        {t('importFromFile')}
+      </Button>
+      <Button icon={Plus} onClick={() => void c.create()} disabled={c.creating}>
+        {t('createQuiz')}
+      </Button>
+      {c.importDialog}
+    </>
+  );
+}
+
 /**
  * Danh sách quiz của tôi: GET /quizzes, tạo, nhập từ file, nhân bản, xoá, mở, mở live. Dùng ở hai nơi:
  * thư viện quiz của giảng viên trong tổ chức (`table`) và trang chính của tài khoản soạn quiz ngoài tổ chức
- * (`cards`, có tiêu đề mục riêng).
+ * (`cards`, có tiêu đề mục riêng). `createInHeader`: nút Nhập từ file, Tạo quiz đã nằm ở đầu trang
+ * (`QuizCreateActions`) nên thanh tìm kiếm không vẽ lại.
  */
-export function MyQuizzes({ layout }: { layout: 'table' | 'cards' }) {
+export function MyQuizzes({
+  layout,
+  createInHeader = false,
+}: {
+  layout: 'table' | 'cards';
+  createInHeader?: boolean;
+}) {
   const nav = useNavigate();
   const [term, setTerm] = useState('');
   const [dup, setDup] = useState<QuizSummary | null>(null);
   const [dupName, setDupName] = useState('');
   const [del, setDel] = useState<QuizSummary | null>(null);
   const [busy, setBusy] = useState(false);
-  const [showImport, setShowImport] = useState(false);
   const t = useT(dQuizLibrary);
   const tc = useT(common);
+  const { create, creating, openImport, importDialog } = useQuizCreate();
 
   // API chỉ trả quiz của mình; bản sửa nằm trong quiz gốc (hasRevision), không hiện như một quiz riêng.
   const q = useApiQuery(['quizzes'], quizApi.list, {
@@ -55,17 +112,6 @@ export function MyQuizzes({ layout }: { layout: 'table' | 'cards' }) {
     [q.data, term],
   );
 
-  const create = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const quiz = await quizApi.create();
-      nav(P.quizEdit(quiz.id));
-    } catch (e) {
-      toast(errorMessage(e, tr(dQuizLibrary, 'createFailed')), 'danger');
-      setBusy(false);
-    }
-  };
   const openDup = (quiz: QuizSummary) => {
     setDup(quiz);
     setDupName(t('copyName', { title: quiz.title }));
@@ -119,13 +165,17 @@ export function MyQuizzes({ layout }: { layout: 'table' | 'cards' }) {
       {count !== undefined && (
         <span className="sm muted">{t('quizCount', { count })}</span>
       )}
-      <span style={{ flex: 1 }} />
-      <Button variant="secondary" onClick={() => setShowImport(true)}>
-        {t('importFromFile')}
-      </Button>
-      <Button icon={Plus} onClick={create} disabled={busy}>
-        {t('createQuiz')}
-      </Button>
+      {!createInHeader && (
+        <>
+          <span style={{ flex: 1 }} />
+          <Button variant="secondary" onClick={openImport}>
+            {t('importFromFile')}
+          </Button>
+          <Button icon={Plus} onClick={() => void create()} disabled={creating}>
+            {t('createQuiz')}
+          </Button>
+        </>
+      )}
     </div>
   );
 
@@ -234,13 +284,14 @@ export function MyQuizzes({ layout }: { layout: 'table' | 'cards' }) {
                 text={t('empty.text')}
                 action={
                   <span style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                    <Button icon={Plus} onClick={create} disabled={busy}>
+                    <Button
+                      icon={Plus}
+                      onClick={() => void create()}
+                      disabled={creating}
+                    >
                       {t('createQuiz')}
                     </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => setShowImport(true)}
-                    >
+                    <Button variant="secondary" onClick={openImport}>
                       {t('importFromFile')}
                     </Button>
                   </span>
@@ -318,8 +369,8 @@ export function MyQuizzes({ layout }: { layout: 'table' | 'cards' }) {
             <li style={{ display: 'flex' }}>
               <button
                 type="button"
-                onClick={create}
-                disabled={busy}
+                onClick={() => void create()}
+                disabled={creating}
                 className="card"
                 style={{
                   flex: 1,
@@ -465,15 +516,7 @@ export function MyQuizzes({ layout }: { layout: 'table' | 'cards' }) {
           {del.runs > 0 ? t('delDialog.hasRuns') : t('delDialog.noRuns')}
         </Dialog>
       )}
-      {showImport && (
-        <ImportQuestionsDialog
-          onClose={() => setShowImport(false)}
-          onImported={(quiz) => {
-            setShowImport(false);
-            nav(P.quizEdit(quiz.id));
-          }}
-        />
-      )}
+      {importDialog}
     </section>
   );
 }

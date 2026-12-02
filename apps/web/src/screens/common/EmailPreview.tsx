@@ -44,9 +44,8 @@ export function EmailPreviewPage() {
       className="aq"
       style={{
         minHeight: '100vh',
-        background: '#F6F0E7',
-        backgroundImage: 'radial-gradient(#E2DACB 2px, transparent 2px)',
-        backgroundSize: '26px 26px',
+        // Nền cát trơn của khung email (theme cát trắng, DESIGN.md §2b; không còn họa tiết chấm).
+        background: 'var(--side-bg)',
         padding: '32px 16px',
         display: 'flex',
         justifyContent: 'center',
@@ -82,19 +81,19 @@ export function EmailPreviewPage() {
         <div
           className="card"
           style={{
-            padding: '0 0 32px',
             display: 'flex',
             flexDirection: 'column',
             gap: 16,
             overflow: 'hidden',
+            borderRadius: 14,
           }}
         >
-          {/* Đầu email 600 × 120 (public/email/header.png), giống mẫu email Supabase Auth. */}
+          {/* Đầu email 600 × 140 có dải sóng (public/email/header.png), giống mẫu email Supabase Auth. */}
           <img
             src="/email/header.png"
             alt="Aquora"
-            width={640}
-            height={128}
+            width={600}
+            height={140}
             style={{ display: 'block', width: '100%', height: 'auto' }}
           />
           <div
@@ -114,13 +113,18 @@ export function EmailPreviewPage() {
             </div>
             <p className="sm muted">{t(`email.${id}.note`)}</p>
           </div>
+          {/* Chân email trong thẻ, ngăn bằng nét đứt màu cát */}
+          <p
+            className="cap muted"
+            style={{
+              marginTop: 16,
+              padding: '14px 32px',
+              borderTop: '1px dashed var(--border)',
+            }}
+          >
+            {t('email.footer')}
+          </p>
         </div>
-        <p
-          className="cap muted"
-          style={{ padding: '16px 4px 0', textAlign: 'center' }}
-        >
-          {t('email.footer')}
-        </p>
         <p
           className="cap muted"
           style={{ padding: '8px 4px 0', textAlign: 'center' }}

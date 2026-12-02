@@ -27,7 +27,7 @@ export default function GlobalError({
           minHeight: '100vh',
           margin: 0,
           padding: 16,
-          background: '#F6F0E7',
+          background: '#FFFCF5',
           color: '#043042',
         }}
       >

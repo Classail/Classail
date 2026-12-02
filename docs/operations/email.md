@@ -35,7 +35,9 @@ Làm cho từng dự án (dev, staging, release):
    - `/reset-password`: đặt lại mật khẩu (web, mẫu Reset password).
 4. **Authentication → Emails → Templates** (mở được sau bước 1): dán bốn mẫu tiếng Việt dưới đây. Chưa dán thì Supabase dùng mẫu tiếng Anh mặc định; mẫu Invite user mặc định dẫn qua `{{ .ConfirmationURL }}` nên liên kết kích hoạt hết hạn theo OTP của Supabase (mặc định 24 giờ) thay vì 7 ngày.
 
-Bốn mẫu theo giao diện biển (DESIGN.md v3.0): nền kem, thẻ trắng, đầu email `{{ .SiteURL }}/email/header.png` (logo Thuyền giấy và chữ Aquora vẽ tay, tệp `apps/web/public/email/header.png`), nút xanh sóng viền mực. Ảnh lấy theo Site URL của từng dự án nên cùng một mẫu dùng được cho dev, staging, release; Site URL phải là địa chỉ web đã deploy bản có tệp này. Email dựng bằng bảng và style viết thẳng trong thẻ để Gmail, Outlook hiển thị đúng; ảnh bị chặn thì vẫn đọc được chữ và nút.
+Bốn mẫu theo giao diện biển (DESIGN.md v3.0) và theme "Sóng biển & cát trắng" (DESIGN.md §2b, chốt 01/12/2026): nền cát #F7EFDF, thẻ trắng viền cát 1,5px #E8D9BC và bóng cứng #EFE3CB (Outlook bỏ qua bóng, vẫn còn viền), đầu email 600 × 140 `{{ .SiteURL }}/email/header.png` (dải sóng có logo Thuyền giấy, chữ Aquora vẽ tay bản nền tối và thuyền giấy trôi, sóng ở đáy chuyển sang thân email trắng; tệp `apps/web/public/email/header.png`, ảnh 2x 1200 × 280), nút xanh sóng viền mực, chân email trong thẻ ngăn bằng nét đứt #E8D9BC. Ảnh lấy theo Site URL của từng dự án nên cùng một mẫu dùng được cho dev, staging, release; Site URL phải là địa chỉ web đã deploy bản có tệp này. Email dựng bằng bảng và style viết thẳng trong thẻ để Gmail, Outlook hiển thị đúng; ảnh bị chặn thì vẫn đọc được chữ và nút.
+
+Mẫu đổi sang theme cát trắng ngày 01/12/2026 (ảnh đầu 600 × 140). Staging (`aquora-staging`) đã dán đủ bốn mẫu này ngày 01/12/2026; dev và release chưa dán, vẫn dùng mẫu cũ (ảnh `height="120"`). Ảnh đầu lấy theo Site URL nên chỉ đổi sang bản 600 × 140 sau khi web bản có ảnh mới được deploy; trong lúc đó trình email đọc CSS (`height: auto`) vẫn hiện đúng tỉ lệ ảnh cũ, Outlook bản máy tính kéo ảnh cũ cao thêm 20px.
 
 Mẫu Confirm signup và Reset password có cả mã `{{ .Token }}` (chữ to, ở trên) lẫn nút liên kết (bên dưới); mã là cách chính (SCRUM-230). Người dùng nhập mã ở trang Xác minh email hoặc bước hai của trang Quên mật khẩu; web gọi `verifyOtp` của Supabase Auth, luồng chi tiết ở [supabase.md](../backend/supabase.md) mục 10. Lý do: hộp thư trường (Microsoft 365) có thể mở trước liên kết dùng một lần để quét, làm liên kết hết hiệu lực trước khi người dùng bấm; người dùng hay đọc email trên điện thoại nhưng dùng Aquora trên máy tính, liên kết đặt lại mật khẩu chỉ tạo phiên ở máy mở liên kết. Mã và liên kết trong cùng một email dùng chung một lần: dùng cái này thì cái kia hết hiệu lực.
 
@@ -52,7 +54,7 @@ Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
   width="100%"
   cellpadding="0"
   cellspacing="0"
-  style="background: #f6f0e7; padding: 24px 0"
+  style="background: #f7efdf; padding: 24px 0"
 >
   <tr>
     <td align="center">
@@ -61,14 +63,14 @@ Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
         width="600"
         cellpadding="0"
         cellspacing="0"
-        style="max-width: 600px; width: 100%; background: #ffffff; border: 1px solid #e2dacb; border-radius: 16px; overflow: hidden; font-family: 'Be Vietnam Pro', Arial, sans-serif; color: #043042"
+        style="max-width: 600px; width: 100%; background: #ffffff; border: 1.5px solid #e8d9bc; border-radius: 14px; box-shadow: 5px 5px 0 0 #efe3cb; overflow: hidden; font-family: 'Be Vietnam Pro', Arial, sans-serif; color: #043042"
       >
         <tr>
           <td>
             <img
               src="{{ .SiteURL }}/email/header.png"
               width="600"
-              height="120"
+              height="140"
               alt="Aquora"
               style="display: block; width: 100%; height: auto; border: 0"
             />
@@ -125,12 +127,14 @@ Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
             </p>
           </td>
         </tr>
+        <tr>
+          <td
+            style="padding: 14px 32px; border-top: 1px dashed #e8d9bc; font-size: 12px; line-height: 18px; color: #565a61"
+          >
+            Aquora · Quiz cho lớp học
+          </td>
+        </tr>
       </table>
-      <p
-        style="margin: 16px 0 0; font-family: Arial, sans-serif; font-size: 12px; color: #565a61"
-      >
-        Aquora · Quiz cho lớp học
-      </p>
     </td>
   </tr>
 </table>
@@ -144,7 +148,7 @@ Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
   width="100%"
   cellpadding="0"
   cellspacing="0"
-  style="background: #f6f0e7; padding: 24px 0"
+  style="background: #f7efdf; padding: 24px 0"
 >
   <tr>
     <td align="center">
@@ -153,14 +157,14 @@ Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
         width="600"
         cellpadding="0"
         cellspacing="0"
-        style="max-width: 600px; width: 100%; background: #ffffff; border: 1px solid #e2dacb; border-radius: 16px; overflow: hidden; font-family: 'Be Vietnam Pro', Arial, sans-serif; color: #043042"
+        style="max-width: 600px; width: 100%; background: #ffffff; border: 1.5px solid #e8d9bc; border-radius: 14px; box-shadow: 5px 5px 0 0 #efe3cb; overflow: hidden; font-family: 'Be Vietnam Pro', Arial, sans-serif; color: #043042"
       >
         <tr>
           <td>
             <img
               src="{{ .SiteURL }}/email/header.png"
               width="600"
-              height="120"
+              height="140"
               alt="Aquora"
               style="display: block; width: 100%; height: auto; border: 0"
             />
@@ -218,12 +222,14 @@ Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
             </p>
           </td>
         </tr>
+        <tr>
+          <td
+            style="padding: 14px 32px; border-top: 1px dashed #e8d9bc; font-size: 12px; line-height: 18px; color: #565a61"
+          >
+            Aquora · Quiz cho lớp học
+          </td>
+        </tr>
       </table>
-      <p
-        style="margin: 16px 0 0; font-family: Arial, sans-serif; font-size: 12px; color: #565a61"
-      >
-        Aquora · Quiz cho lớp học
-      </p>
     </td>
   </tr>
 </table>
@@ -237,7 +243,7 @@ Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
   width="100%"
   cellpadding="0"
   cellspacing="0"
-  style="background: #f6f0e7; padding: 24px 0"
+  style="background: #f7efdf; padding: 24px 0"
 >
   <tr>
     <td align="center">
@@ -246,14 +252,14 @@ Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
         width="600"
         cellpadding="0"
         cellspacing="0"
-        style="max-width: 600px; width: 100%; background: #ffffff; border: 1px solid #e2dacb; border-radius: 16px; overflow: hidden; font-family: 'Be Vietnam Pro', Arial, sans-serif; color: #043042"
+        style="max-width: 600px; width: 100%; background: #ffffff; border: 1.5px solid #e8d9bc; border-radius: 14px; box-shadow: 5px 5px 0 0 #efe3cb; overflow: hidden; font-family: 'Be Vietnam Pro', Arial, sans-serif; color: #043042"
       >
         <tr>
           <td>
             <img
               src="{{ .SiteURL }}/email/header.png"
               width="600"
-              height="120"
+              height="140"
               alt="Aquora"
               style="display: block; width: 100%; height: auto; border: 0"
             />
@@ -296,12 +302,14 @@ Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
             </p>
           </td>
         </tr>
+        <tr>
+          <td
+            style="padding: 14px 32px; border-top: 1px dashed #e8d9bc; font-size: 12px; line-height: 18px; color: #565a61"
+          >
+            Aquora · Quiz cho lớp học
+          </td>
+        </tr>
       </table>
-      <p
-        style="margin: 16px 0 0; font-family: Arial, sans-serif; font-size: 12px; color: #565a61"
-      >
-        Aquora · Quiz cho lớp học
-      </p>
     </td>
   </tr>
 </table>
@@ -315,7 +323,7 @@ Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
   width="100%"
   cellpadding="0"
   cellspacing="0"
-  style="background: #f6f0e7; padding: 24px 0"
+  style="background: #f7efdf; padding: 24px 0"
 >
   <tr>
     <td align="center">
@@ -324,14 +332,14 @@ Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
         width="600"
         cellpadding="0"
         cellspacing="0"
-        style="max-width: 600px; width: 100%; background: #ffffff; border: 1px solid #e2dacb; border-radius: 16px; overflow: hidden; font-family: 'Be Vietnam Pro', Arial, sans-serif; color: #043042"
+        style="max-width: 600px; width: 100%; background: #ffffff; border: 1.5px solid #e8d9bc; border-radius: 14px; box-shadow: 5px 5px 0 0 #efe3cb; overflow: hidden; font-family: 'Be Vietnam Pro', Arial, sans-serif; color: #043042"
       >
         <tr>
           <td>
             <img
               src="{{ .SiteURL }}/email/header.png"
               width="600"
-              height="120"
+              height="140"
               alt="Aquora"
               style="display: block; width: 100%; height: auto; border: 0"
             />
@@ -373,12 +381,14 @@ Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
             </p>
           </td>
         </tr>
+        <tr>
+          <td
+            style="padding: 14px 32px; border-top: 1px dashed #e8d9bc; font-size: 12px; line-height: 18px; color: #565a61"
+          >
+            Aquora · Quiz cho lớp học
+          </td>
+        </tr>
       </table>
-      <p
-        style="margin: 16px 0 0; font-family: Arial, sans-serif; font-size: 12px; color: #565a61"
-      >
-        Aquora · Quiz cho lớp học
-      </p>
     </td>
   </tr>
 </table>
