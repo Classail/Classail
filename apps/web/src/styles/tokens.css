@@ -1,7 +1,9 @@
 /*
- * Token Aquora v3.0 "Biển" (DESIGN.md §2, §3, §3b, §4; chốt 30/11/2026 trên canvas Aquora Design).
- * Nền kem, chữ mực biển, nhiều tầng xanh; nút nổi viền mực. Khu làm việc là :root (Sáng) và data-theme='dark'
- * (Tối), màn live dùng `theme-stage` (sân khấu biển đêm) đặt ở gốc màn host, khách, live lớp. Không gradient.
+ * Token Aquora v3.0 "Biển" (DESIGN.md §2, §3, §3b, §4; chốt 30/11/2026 trên canvas Aquora Design), theme "Sóng biển &
+ * cát trắng" chốt 01/12/2026 (DESIGN.md §2b): nền cát trắng, thanh bên cát, thẻ viền cát bóng cứng; chữ mực biển,
+ * nhiều tầng xanh; nút nổi viền mực. Khu làm việc là :root (Sáng) và data-theme='dark'
+ * (Tối), màn live dùng `theme-stage` (sân khấu biển đêm) đặt ở gốc màn host, khách, live lớp. Không gradient; dải sóng
+ * (ui/WaveBand.tsx) là hình vẽ đã chốt, chỉ ở T-01, S-01, C-01 và đầu email.
  * Vai trò dùng chung một bảng xanh; huy hiệu vai trò phân biệt bằng chữ và icon, không bằng màu.
  * Cuối tệp là bí danh cho tên biến cũ để màn hình chưa đổi tên vẫn nhận màu mới.
  */
@@ -19,6 +21,8 @@
   --sea-foam: #b1e3fd;
   --sea-steel: #85b7d6;
   --sea-mist: #c2daea;
+  /* Nước nông: lớp sóng trên cùng của dải sóng, nền mục thanh bên đang chọn */
+  --sea-shallow: #cdeff8;
   /* Cát: chỉ dùng cho ảnh đại diện (.avatar), không dùng cho nhãn hay trạng thái */
   --sand: #dec6a2;
   --on-sand: #443b2c;
@@ -29,12 +33,22 @@
   --brand-word-ink: #043042;
   --brand-word-block: #7fe0f5;
 
-  /* Nền và chữ */
-  --bg: #f6f0e7;
+  /* Nền và chữ. Nền trang cát trắng; viền thẻ, ô nhập, bảng, header, footer màu cát (--border). */
+  --bg: #fffcf5;
   --surface: #ffffff;
   --muted: #efe8dc;
-  --border: #e2dacb;
+  --border: #e8d9bc;
   --border-strong: #d9cdb8;
+  /* Bóng cứng lệch của thẻ (5px 5px, không mờ) và nền dòng bảng khi rê chuột */
+  --card-drop: #efe3cb;
+  --row-hover: #fbf6ea;
+  /* Thanh bên: nền cát trơn (không họa tiết), viền phải, rê chuột, mục đang chọn có vạch trái */
+  --side-bg: #f7efdf;
+  --side-border: #e8d9bc;
+  --side-hover: #efe3cb;
+  --side-active-bg: #cdeff8;
+  --side-active-ink: #043042;
+  --side-active-bar: #1d9bcd;
   --ink: #043042;
   --text-muted: #565a61;
   /* Placeholder và chữ xám nhạt: màu đặc, không dùng opacity (≥ 4,5:1 trên kem và trắng) */
@@ -108,10 +122,10 @@
   --radius-xl: 16px;
   --radius-2xl: 18px;
 
-  /* Thẻ: viền mảnh màu cát, bóng rất nhẹ */
+  /* Thẻ: viền cát 1,5px và bóng cứng 5px 5px màu cát đậm; thẻ lồng trong thẻ chỉ có viền mảnh. Ô nhập viền cát. */
   --shadow-sm: 0 0 0 1px var(--border);
-  --shadow-card: 0 0 0 1px var(--border), 0 1px 2px rgba(4, 48, 66, 0.05);
-  --shadow-inset-input: inset 0 0 0 1px var(--border-strong);
+  --shadow-card: 0 0 0 1.5px var(--border), 5px 5px 0 0 var(--card-drop);
+  --shadow-inset-input: inset 0 0 0 1px var(--border);
   --face-light: inset 0 0 0 0 transparent;
   --face-dark: inset 0 0 0 0 transparent;
 }
@@ -137,6 +151,15 @@
   --input-bg: #081f2b;
   --scrim: rgba(0, 0, 0, 0.6);
   --ill-wave: #85b7d6;
+
+  /* Theme cát trắng chưa vẽ bản Tối: thanh bên, bảng giữ như trước (nền surface, viền border-strong) */
+  --row-hover: var(--muted);
+  --side-bg: var(--surface);
+  --side-border: var(--border-strong);
+  --side-hover: var(--muted);
+  --side-active-bg: var(--role-bg);
+  --side-active-ink: var(--ink);
+  --side-active-bar: #40c2fb;
 
   --role-bg: rgba(64, 194, 251, 0.16);
   --role-ink: #8fd8fb;
@@ -187,6 +210,7 @@
   --input-bg: #06161f;
   --scrim: rgba(0, 0, 0, 0.65);
   --ill-wave: #85b7d6;
+  --row-hover: var(--muted);
 
   --brand-logo-edge: #334d5d;
   --brand-word-ink: #f6f0e7;
@@ -260,8 +284,8 @@
   --host-border: var(--border);
   --text-on-dark: var(--ink);
   --text-muted-on-dark: var(--text-muted);
-  --sidebar: var(--surface);
-  --sidebar-border: var(--border-strong);
+  --sidebar: var(--side-bg);
+  --sidebar-border: var(--side-border);
   --line: var(--border);
 }
 

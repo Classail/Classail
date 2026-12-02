@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Ic } from '../ui/Ic';
 import { RoleBadge, type Role } from '../ui/Badge';
+import { WaveBand } from '../ui/WaveBand';
 import { P } from '../routes';
 import { FEATURES } from '../lib/features';
 import {
@@ -51,6 +52,8 @@ const navId = (n: TeacherNav): TeacherNavId => n;
  * `role="admin"` là khung Quản trị tổ chức: màu tím, menu chỉ có quản lý thành viên.
  * Bỏ trống `role` thì theo giao diện đang dùng (màn chung như Thông báo). Bỏ trống `active` khi trang
  * không ứng với mục nào của thanh bên (Thông báo).
+ * `wave` (chỉ T-01): đầu trang thành dải sóng tràn sát mép vùng nội dung, có dòng chào; dưới 1024px giữ đầu trang
+ * thường vì dải sóng trên điện thoại chưa có thiết kế.
  */
 export function TeacherShell({
   title,
@@ -60,9 +63,12 @@ export function TeacherShell({
   role: roleProp,
   children,
   banner,
+  wave,
 }: {
   title: React.ReactNode;
   sub?: React.ReactNode;
+  /** Đầu trang dạng dải sóng (DESIGN.md §2b); `greeting` là dòng chào nhỏ trên tiêu đề. */
+  wave?: { greeting?: React.ReactNode };
   actions?: React.ReactNode;
   active?: TeacherNav;
   role?: Extract<Role, 'teacher' | 'admin'>;
@@ -129,17 +135,67 @@ export function TeacherShell({
   const classGroup = role !== 'admin' && orgTeacher;
   const onClassList =
     activeId === 'classes' && /^\/teacher\/classes\/?$/.test(pathname ?? '');
-  const content = (
-    <div
-      style={{
-        padding: narrow ? '20px 16px 28px' : 28,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 22,
-        width: '100%',
-        minWidth: 0,
-      }}
-    >
+  const headerActions = (
+    <>
+      <Bell_ />
+      {actions}
+    </>
+  );
+  const header =
+    wave && !narrow ? (
+      // Lề âm bằng đệm của khối nội dung (28) để dải tràn sát mép; đệm đáy 118 chừa chỗ cho sóng.
+      <WaveBand
+        aria-labelledby="shell-title"
+        boats={[{ size: 84, right: 84, bottom: 30, rotate: -7 }]}
+        style={{ margin: '-28px -28px 0', padding: '30px 28px 118px' }}
+      >
+        <header
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 16,
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              flex: '1 1 300px',
+              minWidth: 0,
+            }}
+          >
+            {wave.greeting && <p className="wave-hello">{wave.greeting}</p>}
+            <h1
+              id="shell-title"
+              className="wave-title"
+              style={{
+                fontSize: 34,
+                lineHeight: '40px',
+                letterSpacing: '-0.03em',
+              }}
+            >
+              {title}
+            </h1>
+            {sub && <p className="wave-lead">{sub}</p>}
+          </div>
+          <div
+            className="shell-actions wave-on-sea"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 12,
+              alignItems: 'center',
+              paddingTop: 2,
+            }}
+          >
+            {headerActions}
+          </div>
+        </header>
+      </WaveBand>
+    ) : (
       <header
         style={{
           display: 'flex',
@@ -162,10 +218,22 @@ export function TeacherShell({
             alignItems: 'center',
           }}
         >
-          <Bell_ />
-          {actions}
+          {headerActions}
         </div>
       </header>
+    );
+  const content = (
+    <div
+      style={{
+        padding: narrow ? '20px 16px 28px' : 28,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 22,
+        width: '100%',
+        minWidth: 0,
+      }}
+    >
+      {header}
       {children}
     </div>
   );
@@ -381,7 +449,7 @@ export function TeacherShell({
           gap: 6,
           padding: 12,
           background: 'var(--sidebar)',
-          borderRight: '1px solid var(--sidebar-border)',
+          borderRight: '1.5px solid var(--sidebar-border)',
           position: 'sticky',
           top: 0,
           alignSelf: 'flex-start',

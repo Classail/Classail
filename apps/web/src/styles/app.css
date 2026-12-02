@@ -366,3 +366,68 @@
     }
   }
 }
+
+/*
+ * Dải sóng (ui/WaveBand.tsx, DESIGN.md §2b): nền xanh biển cố định ở mọi theme, chữ trắng và xanh bọt. Chỉ ở T-01,
+ * S-01, C-01 trên máy tính. Tương phản: trắng 8,3:1; --sea-shallow 6,9:1; --sea-foam 6,1:1 trên #0B5471.
+ */
+@layer components {
+  .wave-band {
+    position: relative;
+    background: var(--sea-deep);
+    color: #ffffff;
+    overflow: hidden;
+  }
+  .wave-band-sea {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    display: block;
+  }
+  .wave-band-body {
+    position: relative;
+  }
+  .wave-hello {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--sea-foam);
+  }
+  .wave-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 600;
+    color: #ffffff;
+  }
+  .wave-lead {
+    font-size: 15px;
+    line-height: 23px;
+    color: var(--sea-shallow);
+    max-width: 68ch;
+  }
+  /* Nút đặt thẳng trên nền biển: vòng focus trắng; chuông là nút tròn trắng chữ mực */
+  .wave-on-sea {
+    --ring: rgba(255, 255, 255, 0.75);
+  }
+  .wave-on-sea .btn-ghost.btn-icon {
+    background: #ffffff;
+    color: var(--sea-ink);
+    border-radius: 999px;
+  }
+  .wave-on-sea .btn-ghost.btn-icon:hover {
+    background: var(--sea-shallow);
+  }
+}
+
+/* Thẻ nhập mã PIN ở C-01 (máy tính): viền mực 2px, bóng cứng 6px 6px màu mực, nằm đè mép bờ của dải sóng. Chế độ Tối
+   chưa vẽ: giữ bóng thẻ thường. */
+@layer components {
+  .card.pin-card {
+    box-shadow:
+      0 0 0 2px var(--sea-ink),
+      6px 6px 0 0 var(--sea-ink);
+  }
+  [data-theme='dark'] .card.pin-card {
+    box-shadow: var(--shadow-card);
+  }
+}

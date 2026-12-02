@@ -13,7 +13,7 @@ import { aShell } from '../lib/i18n/messages/a-shell';
 import { gPrivacy } from '../lib/i18n/messages/g-privacy';
 import { gHelp } from '../lib/i18n/messages/g-help';
 
-/** Trang chung (đăng nhập, lỗi, vào bằng PIN, email): nền kem chấm bi, một cột ở giữa, màu vàng. */
+/** Trang chung (đăng nhập, lỗi, email): nền cát trắng, header viền cát, footer kẻ nét đứt, một cột ở giữa. */
 export function PublicShell({
   children,
   width = 440,
@@ -45,6 +45,8 @@ export function PublicShell({
           justifyContent: 'space-between',
           gap: 12,
           padding: '12px 20px',
+          background: 'var(--bg)',
+          borderBottom: '1.5px solid var(--border)',
         }}
       >
         <Link
@@ -113,7 +115,7 @@ export function PublicShell({
           flexWrap: 'wrap',
           justifyContent: 'center',
           gap: '8px 20px',
-          borderTop: '1px solid var(--border)',
+          borderTop: '1.5px dashed var(--border)',
         }}
       >
         <Link to="/terms">{tp('footer.terms')}</Link>

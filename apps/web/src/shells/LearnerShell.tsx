@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Ic } from '../ui/Ic';
 import { RoleBadge, type Role } from '../ui/Badge';
+import { WaveBand } from '../ui/WaveBand';
 import { P } from '../routes';
 import { useIsMobile } from '../mock/demo';
 import { AccountMenu } from './AccountMenu';
@@ -57,6 +58,15 @@ type Props = {
   fixedHeight?: boolean;
   /** Sân khấu (`theme-stage`, nền tối): màn live của khách và người học (DESIGN.md §1, §5). */
   stage?: boolean;
+  /**
+   * Chỉ S-01 trên máy tính (có thanh bên): thanh tiêu đề thành dải sóng rộng hết vùng nội dung (DESIGN.md §2b), chữ
+   * căn theo cột 760px như nội dung bên dưới. Điện thoại giữ thanh tiêu đề thường (dải sóng chưa có thiết kế).
+   */
+  wave?: {
+    hello: React.ReactNode;
+    name: React.ReactNode;
+    sub?: React.ReactNode;
+  };
 };
 
 /**
@@ -76,6 +86,7 @@ export function LearnerShell({
   noBell,
   fixedHeight,
   stage,
+  wave,
 }: Props) {
   const mobile = useIsMobile();
   const t = useT(aShell);
@@ -175,7 +186,8 @@ export function LearnerShell({
     );
   }
 
-  const width = sidebar ? undefined : 640;
+  const waveBand = sidebar && wave;
+  const width = waveBand ? 760 : sidebar ? undefined : 640;
   const lead = sidebar ? (
     <span
       className="h3"
@@ -231,7 +243,7 @@ export function LearnerShell({
             gap: 6,
             padding: 12,
             background: 'var(--sidebar)',
-            borderRight: '1px solid var(--sidebar-border)',
+            borderRight: '1.5px solid var(--sidebar-border)',
             position: 'sticky',
             top: 0,
             alignSelf: 'flex-start',
@@ -267,23 +279,73 @@ export function LearnerShell({
           flexDirection: 'column',
         }}
       >
-        <header
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            minHeight: 64,
-            padding: '0 28px',
-            background: 'var(--bg)',
-          }}
-        >
-          {lead}
-          <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {right}
-            {bell}
-          </span>
-        </header>
+        {waveBand ? (
+          <WaveBand
+            aria-labelledby="shell-title"
+            boats={[{ size: 80, right: 72, bottom: 30, rotate: -7 }]}
+            style={{ padding: '30px 40px 118px' }}
+          >
+            <div
+              style={{
+                width: 760,
+                maxWidth: '100%',
+                margin: '0 auto',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 16,
+              }}
+            >
+              <div
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                }}
+              >
+                <span className="wave-hello">{wave.hello}</span>
+                <h1
+                  id="shell-title"
+                  className="wave-title"
+                  style={{
+                    fontSize: 32,
+                    lineHeight: '38px',
+                    letterSpacing: '-0.02em',
+                  }}
+                >
+                  {wave.name}
+                </h1>
+                {wave.sub && <span className="wave-lead">{wave.sub}</span>}
+              </div>
+              <span
+                className="wave-on-sea"
+                style={{ display: 'flex', alignItems: 'center', gap: 10 }}
+              >
+                {right}
+                {bell}
+              </span>
+            </div>
+          </WaveBand>
+        ) : (
+          <header
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              minHeight: 64,
+              padding: '0 28px',
+              background: 'var(--bg)',
+            }}
+          >
+            {lead}
+            <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {right}
+              {bell}
+            </span>
+          </header>
+        )}
         {banner}
         <div
           style={{

@@ -1,6 +1,6 @@
 # DESIGN.md — Aquora (IAP)
 
-Trạng thái: **v3.0 "Biển", đã chốt** ngày 30/11/2026, chủ sản phẩm Đinh Hoàng Nam duyệt (SCRUM-228). Hướng hình ảnh: **Biển** cho khu làm việc (nền kem, chữ mực biển, nhiều tầng xanh, nút nổi) và **Sân khấu biển đêm** cho màn chiếu và lúc chơi live. Không gradient. Lịch sử: v0.1 kiểu shadcn/ui trung tính; v1.0 Chibi / Playful 3D-Tactile chốt 10/11/2026; v2.0 Đất sét + Sân khấu chốt 17/11/2026; v3.0 thay v2.0 ngày 30/11/2026 vì tên Aquora gắn với biển (aqua, biển kiến thức) và chủ dự án muốn màu chính là xanh dương (quyết định ở §11).
+Trạng thái: **v3.0 "Biển", đã chốt** ngày 30/11/2026, chủ sản phẩm Đinh Hoàng Nam duyệt (SCRUM-228). Hướng hình ảnh: **Biển** cho khu làm việc (nền cát trắng, chữ mực biển, nhiều tầng xanh, nút nổi; theme "Sóng biển & cát trắng" chốt 01/12/2026, §2b) và **Sân khấu biển đêm** cho màn chiếu và lúc chơi live. Không gradient. Lịch sử: v0.1 kiểu shadcn/ui trung tính; v1.0 Chibi / Playful 3D-Tactile chốt 10/11/2026; v2.0 Đất sét + Sân khấu chốt 17/11/2026; v3.0 thay v2.0 ngày 30/11/2026 vì tên Aquora gắn với biển (aqua, biển kiến thức) và chủ dự án muốn màu chính là xanh dương (quyết định ở §11).
 
 Nguồn thiết kế là canvas Claude Design "Aquora Design" (https://claude.ai/artifact/4K2dvcH2knZaUCUCm4wo1J, bản 77): 275 artboard ở 8 page (Chung, Giáo viên, Phòng Live, Người học, Quản trị tổ chức, Quản trị nền tảng, Dạng câu hỏi, Thương hiệu), đã vẽ khớp code ngày 30/11/2026. Page Thương hiệu có logo, bảng màu, mẫu nút (`Buttons`) và bộ vẽ tay. Đây là nguồn sự thật dùng chung cho canvas, code và mọi agent AI sinh UI trong repo. Mọi thay đổi design đi theo thứ tự: sửa trên canvas → cập nhật file này → sửa code. CON-04 (BRD Q10): không sao chép tài sản nhận diện của sản phẩm khác, nhân vật và hình vẽ tự vẽ được phép.
 
@@ -10,7 +10,7 @@ Aquora là nền tảng quiz cho lớp học Việt Nam: giảng viên soạn qu
 
 Hai không khí, một hệ token:
 
-- **Biển** cho chỗ làm việc hằng ngày (soạn quiz, theo dõi bài, làm bài tự do, trang chung, quản trị). Nền kem như giấy, chữ mực xanh biển rất đậm, nhiều tầng xanh cho từng việc: xanh sóng cho nút chính, xanh trời cho tiến độ, xanh sương cho mục đang chọn. Thẻ phẳng viền cát mảnh. Nút là **nút nổi**: viền mực, bóng đặc phía dưới, bấm thì lún.
+- **Biển** cho chỗ làm việc hằng ngày (soạn quiz, theo dõi bài, làm bài tự do, trang chung, quản trị). Nền cát trắng, chữ mực xanh biển rất đậm, nhiều tầng xanh cho từng việc: xanh sóng cho nút chính, xanh trời cho tiến độ, nước nông cho mục đang chọn. Thẻ trắng viền cát, bóng cứng lệch màu cát; ba màn chính có dải sóng ở đầu trang (§2b). Nút là **nút nổi**: viền mực, bóng đặc phía dưới, bấm thì lún.
 - **Sân khấu biển đêm** cho lúc chơi live và màn chiếu (host T-05 đến T-07; khách G-01 đến G-07; người học khi vào live lớp). Nền gần đen, thẻ xanh đậm, chữ kem, số rất to. Bốn đáp án là bốn khối màu đặc.
 
 Giữ kỷ luật của lớp học: một điểm nhấn mỗi màn, con số đang chạy (PIN, timer, số người) là thứ lớn nhất, nội dung câu hỏi luôn rõ hơn trang trí.
@@ -25,12 +25,12 @@ Bảng xanh (dùng trực tiếp khi cần đúng một tầng): `sea-ink #04304
 
 | Token                         | Biển (Sáng)                             | Biển tối (`data-theme=dark`) | Sân khấu (`theme-stage`)          | Dùng cho                                                            |
 | ----------------------------- | --------------------------------------- | ---------------------------- | --------------------------------- | ------------------------------------------------------------------- |
-| `bg`                          | `#F6F0E7` kem                           | `#061822`                    | `#010F18`                         | Nền trang, màu phẳng.                                               |
-| `surface`                     | `#FFFFFF`                               | `#0C2533`                    | `#0B1F2B`                         | Thẻ, bảng, ô nhập, thanh bên, nút Bọt.                              |
+| `bg`                          | `#FFFCF5` cát trắng                     | `#061822`                    | `#010F18`                         | Nền trang, màu phẳng.                                               |
+| `surface`                     | `#FFFFFF`                               | `#0C2533`                    | `#0B1F2B`                         | Thẻ, bảng, ô nhập, nút Bọt.                                         |
 | `muted`                       | `#EFE8DC`                               | `#12303F`                    | `#10283A`                         | Ray tab, hàng bảng khi hover, skeleton, nền phụ.                    |
-| `border` / `border-strong`    | `#E2DACB` / `#D9CDB8`                   | `#23465A` / `#2F5970`        | `#334D5D` / `#3F5F72`             | Viền thẻ, đường kẻ bảng / viền ô nhập, lằn ranh thanh bên.          |
+| `border` / `border-strong`    | `#E8D9BC` / `#D9CDB8`                   | `#23465A` / `#2F5970`        | `#334D5D` / `#3F5F72`             | Viền cát: thẻ, ô nhập, kẻ bảng, header, footer / viền thanh tab.    |
 | `ink`                         | `#043042`                               | `#F6F0E7`                    | `#F6F0E7`                         | Chữ chính, nét vẽ tay.                                              |
-| `text-muted`                  | `#565A61`                               | `#A9C6D8`                    | `#A9C6D8`                         | Chữ phụ, nhãn (6,1:1 trên kem; ≥ 4.5:1 trên `surface`).             |
+| `text-muted`                  | `#565A61`                               | `#A9C6D8`                    | `#A9C6D8`                         | Chữ phụ, nhãn (6,8:1 trên cát trắng, 6,1:1 trên thanh bên cát).     |
 | `text-subtle`                 | `#6B6E74`                               | `#8CA3B2`                    | `#86A0B0`                         | Placeholder, chữ xám nhạt. Màu đặc, không dùng `opacity`.           |
 | `primary`                     | `#0B5471`                               | `#7FD3FB`                    | `#40C2FB`                         | Liên kết, nút ghost, tiêu đề thương hiệu.                           |
 | `ring`                        | `#1D9BCD` ở 35%                         | `#40C2FB` ở 45%              | `#40C2FB` ở 45%                   | Vòng focus.                                                         |
@@ -59,6 +59,36 @@ Quy tắc:
 - Trạng thái và lỗi không bao giờ chỉ thể hiện bằng màu: luôn có chữ, nhãn có chấm tròn hoặc icon (NFR-05).
 - Mỗi màn chỉ có **một** vùng dùng `live`. Ở sảnh chờ đó là PIN; khi có câu hỏi đó là timer.
 - Người dùng chọn Sáng, Tối hoặc Theo máy ở hộp Cài đặt, mục Giao diện (mở từ menu tài khoản; F55, RB-97); Sân khấu khai báo sau nên màn live không đổi theo lựa chọn này.
+
+## 2b. Theme "Sóng biển & cát trắng"
+
+Chủ dự án chốt ngày 01/12/2026 ("Chốt theme này, áp cho toàn web"; canvas bản 97, bỏ hạt chấm ở bản 100). Áp cho mọi màn web nền sáng (trừ sân khấu Live), cả màn điện thoại vì token dùng chung. Màu thương hiệu, nút nổi, màu ngữ nghĩa (§2) và chữ phụ `#565A61` giữ nguyên.
+
+| Chỗ dùng                   | Token (Sáng)                                           | Giá trị                                                    |
+| -------------------------- | ------------------------------------------------------ | ---------------------------------------------------------- |
+| Nền trang                  | `bg`                                                   | `#FFFCF5` cát trắng                                        |
+| Thanh bên                  | `side-bg`, `side-border`                               | `#F7EFDF` trơn (không họa tiết), viền phải 1,5px `#E8D9BC` |
+| Mục thanh bên khi rê chuột | `side-hover`                                           | `#EFE3CB`                                                  |
+| Mục thanh bên đang chọn    | `side-active-bg`, `side-active-ink`, `side-active-bar` | nền `#CDEFF8`, chữ `#043042`, vạch trái 3px `#1D9BCD`      |
+| Thẻ, thẻ bài được giao     | `shadow-card` (`border`, `card-drop`)                  | bo 18, viền 1,5px `#E8D9BC`, bóng cứng `5px 5px 0 #EFE3CB` |
+| Ô nhập                     | `shadow-inset-input`                                   | viền `#E8D9BC`, nền trắng                                  |
+| Dòng bảng                  | `border`, `row-hover`                                  | kẻ nét đứt `#E8D9BC`; rê chuột `#FBF6EA`                   |
+| Header trang công khai     | `bg`, `border`                                         | nền `#FFFCF5`, viền dưới 1,5px `#E8D9BC`                   |
+| Footer                     | `border`                                               | viền trên 1,5px nét đứt `#E8D9BC`                          |
+
+**Dải sóng** (`ui/WaveBand.tsx`), chỉ 4 chỗ: T-01 Quiz của tôi, S-01 trang chính người học (máy tính), C-01 trang vào (máy tính), đầu email E-01…E-04. Đây là hình vẽ đã chốt, không phải gradient trang trí; không thêm ở màn khác.
+
+- Dựng chung: nền `sea-deep` `#0B5471`; đáy là 3 lớp sóng (khung 1200 × 110, kéo giãn ngang) `#1478A0`, `#40C2FB`, `#CDEFF8`; lớp cát màu `bg` có viền trên trắng nét 3 và đường bọt trắng chấm đứt "2 7"; thuyền giấy (hình thuyền của logo, không có ô, `PaperBoat`) trôi trên sóng, nghiêng 6–8°. Chữ: dòng chào `sea-foam` `#B1E3FD` 14px (6,1:1), tiêu đề trắng (8,3:1), lời dẫn `sea-shallow` `#CDEFF8` (6,9:1). Nút đặt trên nền biển có vòng focus trắng; chuông là nút tròn trắng.
+- T-01: dải tràn sát mép vùng nội dung (lề âm bằng đệm 28 của khối nội dung), đệm 30 28 118; dòng chào "Chào <tên>, chúc một ngày dạy nhẹ nhàng" (không đoán xưng hô cô/thầy), tiêu đề 34px, lời dẫn, chuông, Nhập từ file, Tạo quiz bên phải. Giữ ở mọi trạng thái của danh sách.
+- S-01: dải rộng hết vùng nội dung, chữ căn cột 760px (nội dung bên dưới cũng 760px): "Xin chào", tên 32px, dòng phụ số bài đang mở (hoặc "Chưa có bài nào được giao cho bạn."; không có khi đang tải hay lỗi), chuông bên phải. Bỏ chữ "Aquora" và khối chào cũ ở đầu cột.
+- C-01: dải ngay dưới header, "Vào phòng" 56px và lời dẫn; hai thuyền (92px trái, 56px phải lật ngang); sóng cao 150; thẻ nhập mã viền mực 2px, bóng cứng `6px 6px 0 #043042`, lấn xuống phần cát 112px. Phần dưới là nền cát trơn.
+- Đầu email: ảnh 600 × 140 (`public/email/header.png`, bản 2x) nền `#0B5471`, logo Thuyền giấy 46px ở (32, 20), chữ Aquora vẽ tay bản nền tối cao 34px, thuyền giấy 64px bên phải, sóng ở đáy chuyển sang thân email trắng. Khung email viền 1,5px `#E8D9BC`, bóng cứng `#EFE3CB`, chân email ngăn bằng nét đứt (`docs/operations/email.md`).
+
+Chưa áp:
+
+- Chế độ Tối chưa vẽ: giữ token tối (thanh bên `surface`, viền `border-strong`, thẻ viền mảnh); dải sóng giữ màu nước, lớp cát lấy `bg` tối.
+- Điện thoại chưa có thiết kế dải sóng: T-01, S-01, C-01 dưới 1024px giữ đầu trang thường.
+- Quản trị tổ chức (A-02) và Quản trị nền tảng (X-01) chỉ đổi nền và bề mặt, không có dải sóng.
 
 ## 3. Chữ
 
@@ -98,9 +128,9 @@ Web dùng bộ component của Aquora (React, ở `apps/web/src/ui`, class dùng
 
   Tên cũ `dark`, `purple` hiện như Khơi; `info` như Trời; `success` mặt xanh lá. Vô hiệu: mặt `c-disabled`, viền `#9BA3A8`, không nhấc.
 
-- **Thẻ (Card)**: `surface`, bo 18 (thẻ lớn, dialog) hoặc 16, viền 1px `border` (vẽ bằng `shadow-card`), bóng rất nhẹ. Thẻ con dùng `shadow-sm` (chỉ viền).
-- **Ô nhập**: cao 46 / 52 (mobile), bo 10, nền `surface`, viền trong 1px `border-strong`. Focus: viền trong 2px `primary-face` cộng vòng `ring`. Lỗi: viền 2px `danger`.
-- **Thanh bên** (giảng viên, quản trị, người học desktop): 256px (thu gọn 76px), nền `surface`, **lằn ranh phải 1px `border-strong`**. Đầu thanh: logo Thuyền giấy, chữ "Aquora" vẽ tay, nhãn vai trò. Mục cao 40, bo 10, chữ `text-muted` 500; mục đang chọn nền `role-bg` (`#C2DAEA`), chữ `ink` 600. Vùng nội dung bên phải nền `bg` kem.
+- **Thẻ (Card)**: `surface`, bo 18, viền 1,5px `border` và bóng cứng `5px 5px 0 card-drop` (vẽ bằng `shadow-card`, §2b). Thẻ con dùng `shadow-sm` (chỉ viền mảnh).
+- **Ô nhập**: cao 46 / 52 (mobile), bo 10, nền `input-bg` trắng, viền trong 1px `border` cát. Focus: viền trong 2px `primary-face` cộng vòng `ring`. Lỗi: viền 2px `danger`.
+- **Thanh bên** (giảng viên, quản trị, người học desktop): 256px (thu gọn 76px), nền cát trơn `side-bg`, **lằn ranh phải 1,5px `side-border`**. Đầu thanh: logo Thuyền giấy, chữ "Aquora" vẽ tay, nhãn vai trò. Mục cao 40, bo 10, chữ `text-muted` 500, rê chuột nền `side-hover`; mục đang chọn nền `side-active-bg` (`#CDEFF8`), chữ `side-active-ink` 600, vạch trái 3px `side-active-bar`. Vùng nội dung bên phải nền `bg` cát trắng.
 - **Tab bar mobile**: viên nổi cách mép 8px, bo 999, nền `surface`, viền `border-strong`; mục đang chọn nền `role-bg`, chữ `role-ink`.
 - **Tabs**: ray pill nền `muted`; tab đang chọn là viên `surface`.
 - **Nhãn trạng thái**: pill cao 26, chữ 12/16 weight 500, nền `-bg`, chấm 6px. **Nhãn vai trò**: cùng khung, có icon, nền `role-bg`, chữ `role-ink`. **Avatar chữ viết tắt**: nền `sand`, chữ `on-sand`.
@@ -117,7 +147,7 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 
 - **Logo Thuyền giấy** (`ui/Brand.tsx`, `BoatMark`; chốt 01/12/2026, canvas bản 92, board Thương hiệu): thuyền gấp từ trang vở ô ly lề đỏ ra khơi trên sóng phấn, "học là chuyến đi từ trang vở ra biển". Khung 64: ô `sea-deep` `#0B5471` bo lệch tay, viền mực 2, bóng cứng `#043042` lệch 2,6 xuống phải; thuyền trắng nét mực 2,2, thân có hai dòng kẻ vở `#7CB8E8` và vạch lề đỏ `#FFB8A6`, khối `#7FE0F5` lệch dưới thân; sóng phấn `#7FE0F5` nét 3,2. Dưới 32px bỏ kẻ vở và lề đỏ, nét 2,8, sóng 4. Ô và thuyền giữ màu ở mọi theme; trên Tối và Sân khấu viền ô và bóng đổi sang `#334D5D` (token `--brand-logo-edge`). Logo đi trong `LogoMark` (`shells/parts.tsx`).
 - **Chữ "Aquora" vẽ tay** (`ui/Brand.tsx`, `Wordmark`; chốt 01/12/2026, canvas bản 93): SVG nét đơn 6 đầu tròn, q và a cùng dáng một tầng, đuôi q cuộn thành sóng phấn `#7FE0F5` dưới chữ u, khối `#7FE0F5` lệch 2,4 sau chữ. Chữ mực `#043042` trên nền sáng; trên Tối và Sân khấu chữ kem `#F6F0E7`, khối `#1D9BCD` (token `--brand-word-ink`, `--brand-word-block`). Cao bằng 1,15 × cỡ chữ "Aquora" gõ phông trước đây ở từng chỗ (`LogoMark wordmark={20}` ở đầu trang, `Wordmark size={20}` ở thanh bên). Khung ngoài có `role="img"` và `aria-label="Aquora"`, phần vẽ `aria-hidden`. Không gõ "Aquora" bằng phông cạnh logo; tên app dưới biểu tượng màn hình chính và tiêu đề tab ("Tổng quan · Aquora") vẫn là chữ thường.
-- **Tệp gốc** (`public/brand/`, chép nguyên từ canvas, sửa trên canvas trước rồi chép lại): `logo-boat.svg`, `logo-boat-small.svg` (dưới 32px), `logo-boat-dark.svg`, `logo-boat-mono.svg` (một màu), `logo-boat-round.svg` (biểu tượng tròn Android), `wordmark.svg`, `wordmark-dark.svg`, `wordmark-mono.svg`. Tệp dựng từ đó: `app/icon.svg` (bản small), `app/apple-icon.png` (180), `public/favicon.ico` (16, 32 bản small; 48 bản thường), ảnh chia sẻ link `app/opengraph-image.png` (1200 × 630), đầu email `public/email/header.png` (600 × 120, bản 2x, PNG vì nhiều trình email không hiện SVG). Logo dự phòng: Phao bốn đáp án (chưa dùng).
+- **Tệp gốc** (`public/brand/`, chép nguyên từ canvas, sửa trên canvas trước rồi chép lại): `logo-boat.svg`, `logo-boat-small.svg` (dưới 32px), `logo-boat-dark.svg`, `logo-boat-mono.svg` (một màu), `logo-boat-round.svg` (biểu tượng tròn Android), `wordmark.svg`, `wordmark-dark.svg`, `wordmark-mono.svg`. Tệp dựng từ đó: `app/icon.svg` (bản small), `app/apple-icon.png` (180), `public/favicon.ico` (16, 32 bản small; 48 bản thường), ảnh chia sẻ link `app/opengraph-image.png` (1200 × 630), đầu email `public/email/header.png` (600 × 140 có dải sóng, §2b; bản 2x, PNG vì nhiều trình email không hiện SVG). Logo dự phòng: Phao bốn đáp án (chưa dùng).
 - **Bộ vẽ tay** (`ui/Illustrations.tsx`, 31 component `Ill*`): đồ vật lớp học Việt Nam và vài hình biển làm từ đồ dùng lớp học (thuyền gấp từ trang vở, sóng phấn). Nét mực đầu tròn theo `ink`, giấy theo `surface`, khối màu đặc đặt lệch xuống dưới phải là màu vật liệu (`--ill-y`, `--ill-c`, `--ill-g`, `--ill-p`, bảng xanh `--ill-board`, phấn `--ill-chalk`), nét sóng `--ill-wave`. Tự đổi theo Sáng, Tối, Sân khấu; đặt trên khối `sea-deep` thì thêm class `ill-on-deep`.
 - Ba cỡ: nhỏ 48–88px (cạnh tiêu đề, góc khối), vừa 104–150px (live, công cụ lớp, trạng thái rỗng trong một vùng), lớn 160–200px (trạng thái rỗng và lỗi cả trang). Tấm lớp học ở trang đăng nhập 460px.
 - Hình trang trí để `aria-hidden` (mặc định); hình mang nghĩa riêng thì truyền `label`. **Không đặt hình ở màn đang trả lời câu hỏi.**
@@ -158,11 +188,11 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 
 ## 5. Bố cục theo bề mặt
 
-- **Khu làm việc (≥1024, Biển)**: thanh bên trắng 256px có lằn ranh, nội dung trên nền kem rộng tối đa 1120px, căn trái. Đầu trang: tiêu đề `h1`, một dòng mô tả, chuông thông báo và nút chính bên phải.
+- **Khu làm việc (≥1024, Biển)**: thanh bên cát 256px có lằn ranh, nội dung trên nền cát trắng rộng tối đa 1120px, căn trái. Đầu trang: tiêu đề `h1`, một dòng mô tả, chuông thông báo và nút chính bên phải; riêng T-01 đầu trang là dải sóng (§2b).
 - **Host khi chiếu (T-05 → T-07, Sân khấu)**: 1280 × 720, nền `bg` phẳng, không thanh bên. Header 76px; giữa là PIN và mã QR (sảnh), câu hỏi và 4 khối đáp án (đang chạy), bục ba hạng đầu (kết thúc); footer 92px hàng điều khiển ở góc phải. Chữ không dưới 20px.
 - **Khách và live lớp (360 và desktop, Sân khấu)**: một cột, header 60px, nội dung, khối trạng thái hoặc nút ở đáy. Bản desktop rộng tối đa 640px.
 - **Người học làm bài tự do (360, Biển)**: một cột, header 60px, khối hành động nổi ở đáy chứa Câu trước, Câu tiếp và Nộp bài. Trang chính có tab bar nổi.
-- **Người học desktop (từ 1024px)**: thanh bên 256px + thanh tiêu đề 64px + cột nội dung tối đa 760px căn giữa.
+- **Người học desktop (từ 1024px)**: thanh bên 256px + thanh tiêu đề 64px + cột nội dung; S-01 thay thanh tiêu đề bằng dải sóng và cột nội dung 760px căn giữa (§2b).
 - **Trang chung**: đăng nhập và đăng ký trên desktop có tấm minh hoạ lớp học (khối `sea-deep`) bên trái thẻ; các trang khác là một thẻ giữa trang.
 
 ## 6. Trạng thái là nội dung
@@ -226,7 +256,7 @@ Chủ sản phẩm xác nhận ngày 30/11/2026 khi chốt v3.0:
 
 - **Màu chính xanh dương, chủ đề biển:** tên Aquora (aqua) gợi đại dương và biển kiến thức. Bảng màu theo bảng tham khảo của chủ dự án: xám `#797C82`, kem `#F6F0E7`, xanh thép `#85B7D6`, xanh biển `#0B5471` và các dải của chúng.
 - **Giữ kiểu nút nổi** (viền mực, bóng đặc, bấm lún) của các bản trước nhưng dùng nhiều tầng xanh: năm nút Sóng, Bọt, Trời, Khơi, San hô (mẫu ở artboard `Buttons`, page Thương hiệu).
-- **Thanh bên trắng có lằn ranh** phân biệt với vùng nội dung kem (chủ dự án thấy thanh bên cùng nền, không lằn ranh thì khó quan sát).
+- **Thanh bên có lằn ranh** phân biệt với vùng nội dung (chủ dự án thấy thanh bên cùng nền, không lằn ranh thì khó quan sát). Từ 01/12/2026 thanh bên nền cát `#F7EFDF` trơn trên nền trang cát trắng (§2b); bản thử có hạt chấm cát bị bỏ.
 - **Vai trò không còn màu riêng:** cả web dùng một bảng xanh; nhãn vai trò bằng chữ và icon.
 - **Phòng Live dùng Sân khấu biển đêm** cho cả màn host lẫn màn khách và người học khi chơi live.
 - **Chữ:** Be Vietnam Pro thay Lexend; Bricolage Grotesque thay Unbounded cho tiêu đề và số lớn.

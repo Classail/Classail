@@ -29,7 +29,11 @@ import {
   phaseOf,
 } from './data';
 
-/** S-01 Trang chính người học: bài được giao (GET /me/assignments) và lớp của tôi (GET /me/classes). */
+/**
+ * S-01 Trang chính người học: bài được giao (GET /me/assignments) và lớp của tôi (GET /me/classes). Máy tính: đầu
+ * trang là dải sóng có lời chào, tên và số bài đang mở (không có dòng phụ khi đang tải hay lỗi); điện thoại giữ khối
+ * chào ở đầu cột.
+ */
 export function Home() {
   const [classFilter, setClassFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -54,12 +58,18 @@ export function Home() {
     },
   );
 
-  const shell = (children: React.ReactNode) => (
-    <LearnerShell title={<Wordmark size={mobile ? 15 : 17} />} active="home">
+  const shell = (children: React.ReactNode, sub?: React.ReactNode) => (
+    <LearnerShell
+      title={<Wordmark size={mobile ? 15 : 17} />}
+      active="home"
+      wave={
+        mobile ? undefined : { hello: t('home.hello'), name: me?.name, sub }
+      }
+    >
       {children}
     </LearnerShell>
   );
-  const greeting = (
+  const greeting = mobile && (
     <div>
       <p className="sm muted">{t('home.hello')}</p>
       <h1 className="h3">{me?.name}</h1>
@@ -136,9 +146,22 @@ export function Home() {
         />
         {teach}
       </>,
+      t('home.noneAssignedYet'),
     );
 
   const d = q.data ?? { rows: [], myClasses: [] };
+  const openCount = d.rows.filter((row) => {
+    const phase = phaseOf(row);
+    return phase === 'todo' || phase === 'doing';
+  }).length;
+  const waveSub =
+    d.rows.length === 0
+      ? t('home.noneAssignedYet')
+      : openCount === 0
+        ? t('home.openNone')
+        : openCount === 1
+          ? t('home.openOne')
+          : t('home.openMany', { count: openCount });
   const filteredRows = d.rows.filter((row) => {
     const matchesClass = classFilter === 'all' || row.classId === classFilter;
     const matchesStatus =
@@ -228,5 +251,6 @@ export function Home() {
       </section>
       {teach}
     </>,
+    waveSub,
   );
 }

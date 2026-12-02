@@ -80,6 +80,45 @@ export function BoatMark({
   );
 }
 
+/**
+ * Thuyền giấy trôi trên dải sóng (ui/WaveBand.tsx): hình thuyền của logo, không có ô nền và nét sóng phấn. Luôn là
+ * trang trí (aria-hidden); màu cố định ở mọi theme.
+ */
+export function PaperBoat({
+  size = 84,
+  style,
+}: {
+  size?: number;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      width={size}
+      height={size}
+      aria-hidden
+      focusable="false"
+      style={{ flex: 'none', display: 'block', ...style }}
+    >
+      <path d={HULL} transform="translate(2.2 2.2)" fill={CHALK} />
+      <g
+        fill="#FFFFFF"
+        stroke={BOAT_INK}
+        strokeWidth={2.2}
+        strokeLinejoin="round"
+      >
+        <path d={SAIL} />
+        <path d={HULL} />
+      </g>
+      <g fill="none" strokeLinecap="round">
+        <path d="M19.5 35.6 L44.6 35.6" stroke="#7CB8E8" strokeWidth={1.3} />
+        <path d="M22 39.6 L42 39.6" stroke="#7CB8E8" strokeWidth={1.3} />
+        <path d="M27.6 22.5 L27.4 31" stroke="#FFB8A6" strokeWidth={1.4} />
+      </g>
+    </svg>
+  );
+}
+
 /** Các nét chữ "Aquora" (khung 168 × 62), cùng thứ tự như tệp gốc. */
 const LETTERS = [
   'M4.2 44 L16.4 6.8 L28.8 43.6',
