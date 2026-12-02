@@ -186,7 +186,10 @@ export interface LiveRepository {
   /** Số người chưa bị loại (RB-08). */
   countActiveParticipants(sessionId: string): Promise<number>;
 
-  /** Tên mọi người trong phiên, kể cả người đã bị loại (ràng buộc unique sessionId + name). */
+  /**
+   * Tên người còn trong phòng (chưa bị loại; người tự rời đã bị xoá dòng), để đánh số tên trùng (RB-40).
+   * Khớp ràng buộc unique sessionId + name chỉ áp cho người chưa bị loại (live_participants_active_name_key).
+   */
   listNames(sessionId: string): Promise<string[]>;
 
   /** Một người của phiên theo id (kể cả đã bị loại); null nếu không có. */

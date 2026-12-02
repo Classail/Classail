@@ -377,7 +377,10 @@ export class LivePrismaRepository implements LiveRepository {
 
   listNames(sessionId: string): Promise<string[]> {
     return this.prisma.db.liveParticipant
-      .findMany({ where: { sessionId }, select: { name: true } })
+      .findMany({
+        where: { sessionId, kickedAt: null },
+        select: { name: true },
+      })
       .then((rows) => rows.map((row) => row.name));
   }
 

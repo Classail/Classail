@@ -84,3 +84,64 @@ describeDb('Live: khách tự rời sảnh chờ', () => {
     await as('ha').post(`/live-sessions/${session()}/end`);
   });
 });
+
+describeDb(
+  'Live: tên trùng chỉ đánh số theo người còn trong phòng (RB-40)',
+  () => {
+    let sessionId: string | null = null;
+    const session = () => need(sessionId, 'phiên live');
+    const join = async () => {
+      const res = await anon().post(
+        `/live-sessions/${session()}/participants`,
+        {
+          name: 'test',
+        },
+      );
+      if (!expectStatus(res, [201], 'khách "test" vào phòng')) return null;
+      return res.data as {
+        participant: { id: string; name: string };
+        participantToken: string;
+      };
+    };
+
+    it('khách 1, 2 tên "test" vào rồi rời; khách 3 vào phòng trống vẫn là "test"', async () => {
+      const res = await as('ha').post('/live-sessions', {
+        quizId: QUIZZES.cppPrivate,
+        kind: 'OPEN',
+        advanceMode: 'TEACHER',
+        questionDuration: 120,
+      });
+      if (!expectStatus(res, [201], 'Hà tạo phòng live')) return;
+      sessionId = res.data.id;
+
+      for (const guest of ['khách 1', 'khách 2']) {
+        const joined = need(await join(), guest);
+        expect(joined.participant.name).toBe('test');
+        const left = await participant(joined.participantToken).delete(
+          `/live-sessions/${session()}/participants/me`,
+        );
+        expectStatus(left, [204], `${guest} rời sảnh`);
+      }
+      const third = need(await join(), 'khách 3');
+      expect(third.participant.name).toBe('test');
+    });
+
+    it('người bị loại không giữ tên: người sau đặt cùng tên không bị đánh số (RB-41)', async () => {
+      const lobby = await as('ha').get(
+        `/live-sessions/${session()}/participants`,
+      );
+      if (!expectStatus(lobby, [200], 'Hà xem sảnh chờ')) return;
+      const current = (lobby.data as { id: string; name: string }[])[0];
+      const kick = await as('ha').delete(
+        `/live-sessions/${session()}/participants/${current.id}`,
+      );
+      if (!expectStatus(kick, [204], 'Hà loại "test"')) return;
+
+      const next = need(await join(), 'người vào sau');
+      expect(next.participant.name).toBe('test');
+      const another = need(await join(), 'người cùng tên đang có người');
+      expect(another.participant.name).toBe('test (2)');
+      await as('ha').post(`/live-sessions/${session()}/end`);
+    });
+  },
+);
