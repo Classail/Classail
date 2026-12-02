@@ -1,18 +1,15 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { EVENTS, type AuditActionEvent } from '../../common/events';
 import { toQuestionData, toQuestionInput } from '../../common/questions';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
-  Inject,
-  Injectable,
-  NotImplementedException,
-  Optional,
-} from '@nestjs/common';
-import type {
-  AuditAction,
-  Paginated,
-  QuizDetail,
-  QuizSummary,
-  QuizValidation,
+  QUIZ_COVER_MAX_BYTES,
+  QUIZ_COVER_MIME_TYPES,
+  type AuditAction,
+  type Paginated,
+  type QuizDetail,
+  type QuizSummary,
+  type QuizValidation,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
@@ -40,6 +37,7 @@ import {
 import {
   QUIZ_COVER_IMAGE_STORE,
   type QuizCoverImageStore,
+  type SignedCoverUrl,
 } from './quiz-cover.image-store';
 import { QuizzesPolicy } from './quizzes.policy';
 import {
@@ -57,20 +55,22 @@ import {
  */
 @Injectable()
 export class QuizzesService {
+  private readonly logger = new Logger('QuizzesService');
+
   constructor(
     @Inject(QUIZZES_REPOSITORY) private readonly repo: QuizzesRepository,
     private readonly policy: QuizzesPolicy,
     private readonly clock: ClockService,
     @Inject(QUIZ_MODERATOR) private readonly moderator: QuizModerator,
-    // `protected`: thân hàm ảnh bìa còn TODO nên chưa đọc tới (noUnusedLocals); đổi lại `private` khi dùng.
     @Inject(QUIZ_COVER_IMAGE_STORE)
-    protected readonly covers: QuizCoverImageStore,
+    private readonly covers: QuizCoverImageStore,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   /**
    * GET /quizzes — thư viện của tôi (T-01, BR-TEA-02). Mẫu đã làm.
-   * Ảnh bìa và đánh giá (RB-101, RB-102) còn TODO, hiện trả coverImageUrl null, ratingAverage null, ratingCount 0.
+   * Ảnh bìa (RB-101): ký một lượt cho cả trang; kho ảnh lỗi thì thẻ không có ảnh, danh sách vẫn trả.
+   * Đánh giá (RB-102) còn TODO, hiện trả ratingAverage null, ratingCount 0.
    */
   async list(
     user: AuthUser,
@@ -85,12 +85,22 @@ export class QuizzesService {
         updatedAt: 'desc',
       }),
     });
-    // TODO(SCRUM-238): ký ảnh bìa một lượt: covers.signedUrls(items có coverImagePath), truyền URL vào toQuizSummary;
-    //   kho ảnh lỗi thì thẻ không có ảnh, danh sách vẫn trả.
+    const covers = await this.covers.signedUrls(
+      items.flatMap((item) =>
+        item.coverImagePath ? [item.coverImagePath] : [],
+      ),
+    );
     // TODO(SCRUM-239): repo.ratingStats(items.map(id)) rồi truyền { average, count } vào toQuizSummary (chủ quiz thấy
     //   số liệu đánh giá quiz của mình; làm tròn và ngưỡng 3 lượt ở displayRatingAverage).
     return paginate(
-      items.map((item) => toQuizSummary(item)),
+      items.map((item) =>
+        toQuizSummary(
+          item,
+          item.coverImagePath
+            ? (covers.get(item.coverImagePath) ?? null)
+            : null,
+        ),
+      ),
       total,
       query,
     );
@@ -98,14 +108,12 @@ export class QuizzesService {
 
   /**
    * GET /quizzes/{id} — nội dung đầy đủ cho chủ sở hữu (T-02). Mẫu đã làm.
-   * Ảnh bìa (RB-101) còn TODO: hiện coverImageUrl null.
+   * Ảnh bìa (RB-101): URL ký có hạn; bản sửa dùng ảnh bìa của quiz gốc.
    */
   async get(user: AuthUser, quizId: string): Promise<QuizDetail> {
     const quiz = await this.findOwned(user, quizId);
     const moderation = await this.repo.latestModeration(quizId);
-    // TODO(SCRUM-238): quiz.coverImagePath khác null thì covers.signedUrl(path) và truyền vào toQuizDetail (tham số
-    //   thứ ba). Bản sửa (revisionOfId khác null) dùng ảnh bìa của quiz gốc: đọc coverImagePath của quiz gốc.
-    return toQuizDetail(quiz, moderation);
+    return toQuizDetail(quiz, moderation, await this.coverOf(quiz));
   }
 
   /**
@@ -200,14 +208,14 @@ export class QuizzesService {
    */
   async remove(user: AuthUser, quizId: string): Promise<void> {
     this.policy.assertCanAuthor(user);
-    // TODO(SCRUM-238): giữ quiz trả về để sau repo.delete gọi covers.remove([quiz.coverImagePath]) khi có ảnh bìa (RB-101).
-    await this.findOwned(user, quizId);
+    const quiz = await this.findOwned(user, quizId);
     if ((await this.repo.countActivities(quizId)) > 0)
       throw new AppError(
         'QUIZ_HAS_ACTIVITIES',
         'Không thể xoá quiz đã có hoạt động.',
       );
     await this.repo.delete(quizId);
+    if (quiz.coverImagePath) await this.covers.remove([quiz.coverImagePath]);
     this.audit(user.id, 'quiz.delete', quizId, null);
   }
 
@@ -275,9 +283,16 @@ export class QuizzesService {
         toQuestionData(toQuestionInput(question)),
       ),
     });
-    // TODO(SCRUM-238): quiz.coverImagePath khác null thì covers.copy(path, copy.id) rồi repo.setCoverImagePath(copy.id,
-    //   đường dẫn mới) và trả chi tiết kèm URL ký; covers.copy ném lỗi thì bỏ qua (bản sao không có ảnh bìa).
-    return toQuizDetail(copy);
+    if (!quiz.coverImagePath) return toQuizDetail(copy);
+    let copyPath: string;
+    try {
+      copyPath = await this.covers.copy(quiz.coverImagePath, copy.id);
+    } catch {
+      // Chép ảnh lỗi: bản sao không có ảnh bìa, nhân bản vẫn thành công (RB-101).
+      return toQuizDetail(copy);
+    }
+    const withCover = await this.repo.setCoverImagePath(copy.id, copyPath);
+    return toQuizDetail(withCover, null, await this.coverOf(withCover));
   }
 
   /**
@@ -302,9 +317,31 @@ export class QuizzesService {
     quizId: string,
     file: UploadedCoverFile | undefined,
   ): Promise<QuizDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-238): ${user.id} tải ảnh bìa cho quiz ${quizId} (${file?.mimetype ?? 'không có tệp'})`,
-    );
+    const quiz = await this.findCoverOwner(user, quizId);
+    if (
+      !file ||
+      !(QUIZ_COVER_MIME_TYPES as readonly string[]).includes(file.mimetype) ||
+      file.size > QUIZ_COVER_MAX_BYTES
+    )
+      throw new AppError(
+        'QUIZ_COVER_INVALID',
+        'Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB.',
+      );
+    let path: string;
+    try {
+      path = await this.covers.put(quiz.id, file.buffer);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw new AppError('QUIZ_COVER_INVALID', 'Không đọc được ảnh này.');
+    }
+    try {
+      await this.repo.setCoverImagePath(quiz.id, path);
+    } catch (error) {
+      await this.covers.remove([path]);
+      throw error;
+    }
+    if (quiz.coverImagePath) await this.covers.remove([quiz.coverImagePath]);
+    return this.get(user, quizId);
   }
 
   /**
@@ -315,22 +352,25 @@ export class QuizzesService {
    * - repo.setCoverImagePath(quiz.id, null) rồi covers.remove([đường dẫn cũ]); xoá trong bucket lỗi chỉ ghi log.
    */
   async removeCover(user: AuthUser, quizId: string): Promise<QuizDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-238): ${user.id} gỡ ảnh bìa của quiz ${quizId}`,
-    );
+    const quiz = await this.findCoverOwner(user, quizId);
+    if (quiz.coverImagePath) {
+      await this.repo.setCoverImagePath(quiz.id, null);
+      await this.covers.remove([quiz.coverImagePath]);
+    }
+    return this.get(user, quizId);
   }
 
   /**
    * GET /quizzes/{id}/revision — bản sửa đang có; không có thì REVISION_NOT_FOUND. Chủ sở hữu.
-   * TODO(SCRUM-238): trả kèm URL ảnh bìa của quiz gốc (bản sửa không có ảnh bìa riêng, RB-101).
+   * Trả kèm URL ảnh bìa của quiz gốc (bản sửa không có ảnh bìa riêng, RB-101).
    */
   async getRevision(user: AuthUser, quizId: string): Promise<QuizDetail> {
     this.policy.assertCanAuthor(user);
-    await this.findOwned(user, quizId);
+    const quiz = await this.findOwned(user, quizId);
     const revision = await this.repo.findRevisionOf(quizId);
     if (!revision)
       throw new AppError('REVISION_NOT_FOUND', 'Chưa có bản sửa của quiz.');
-    return toQuizDetail(revision);
+    return toQuizDetail(revision, null, await this.coverOf(quiz));
   }
 
   /**
@@ -542,6 +582,43 @@ export class QuizzesService {
       ),
     );
     return { valid: issues.length === 0, issues };
+  }
+
+  /** Chủ quiz đổi ảnh bìa: tài khoản thường, chủ sở hữu, không phải bản sửa (RB-101). */
+  private async findCoverOwner(
+    user: AuthUser,
+    quizId: string,
+  ): Promise<QuizWithQuestions> {
+    this.policy.assertCanAuthor(user);
+    const quiz = await this.findOwned(user, quizId);
+    if (quiz.revisionOfId !== null)
+      throw new AppError(
+        'VERSION_CONFLICT',
+        'Bản sửa dùng ảnh bìa của quiz gốc.',
+      );
+    return quiz;
+  }
+
+  /**
+   * URL ký của ảnh bìa (RB-101); bản sửa lấy ảnh của quiz gốc. Kho ảnh lỗi thì ghi log và trả null để chi tiết quiz
+   * vẫn mở được (editor không hỏng vì kho ảnh).
+   */
+  private async coverOf(
+    quiz: QuizWithQuestions,
+  ): Promise<SignedCoverUrl | null> {
+    let path = quiz.coverImagePath;
+    if (quiz.revisionOfId !== null)
+      path =
+        (await this.repo.findById(quiz.revisionOfId))?.coverImagePath ?? null;
+    if (!path) return null;
+    try {
+      return await this.covers.signedUrl(path);
+    } catch (error) {
+      this.logger.warn(
+        `Không ký được ảnh bìa quiz ${quiz.id}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
   }
 
   /** Mẫu đã làm: tìm quiz, không có thì 404, không phải chủ sở hữu thì 403. */

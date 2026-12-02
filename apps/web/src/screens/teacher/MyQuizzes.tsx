@@ -23,6 +23,7 @@ import { Gate } from './Gate';
 import { ago } from './format';
 import { ImportQuestionsDialog } from './ImportQuestionsDialog';
 import { quizApi } from './quizApi';
+import { QuizCover } from '../common/QuizCover';
 import { common, tr, useT } from '../../lib/i18n';
 import { dQuizLibrary } from '../../lib/i18n/messages/d-quiz-library';
 import { moderation } from '../../lib/i18n/messages/moderation';
@@ -318,13 +319,31 @@ export function MyQuizzes({
                 {shown.map((quiz) => (
                   <tr key={quiz.id}>
                     <td style={{ minWidth: 200 }}>
-                      <Link
-                        className="md"
-                        to={P.quizEdit(quiz.id)}
-                        style={{ color: 'var(--text)', textDecoration: 'none' }}
+                      <span
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 12,
+                        }}
                       >
-                        {quiz.title}
-                      </Link>
+                        <QuizCover
+                          id={quiz.id}
+                          title={quiz.title}
+                          url={quiz.coverImageUrl}
+                          className="quiz-cover-thumb"
+                          decorative
+                        />
+                        <Link
+                          className="md"
+                          to={P.quizEdit(quiz.id)}
+                          style={{
+                            color: 'var(--text)',
+                            textDecoration: 'none',
+                          }}
+                        >
+                          {quiz.title}
+                        </Link>
+                      </span>
                     </td>
                     <td>
                       <QuizBadges quiz={quiz} />
@@ -410,55 +429,69 @@ export function MyQuizzes({
                 <Card
                   style={{
                     flex: 1,
-                    padding: 18,
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 10,
                     minWidth: 0,
+                    overflow: 'hidden',
                   }}
                 >
+                  <QuizCover
+                    id={quiz.id}
+                    title={quiz.title}
+                    url={quiz.coverImageUrl}
+                  />
                   <div
                     style={{
+                      flex: 1,
+                      padding: 18,
                       display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: 4,
+                      flexDirection: 'column',
+                      gap: 10,
                     }}
                   >
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <QuizBadges quiz={quiz} />
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 4,
+                      }}
+                    >
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <QuizBadges quiz={quiz} />
+                      </span>
+                      {extraActions(quiz)}
+                    </div>
+                    <Link
+                      to={P.quizEdit(quiz.id)}
+                      className="h3"
+                      style={{
+                        color: 'var(--ink)',
+                        textDecoration: 'none',
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {quiz.title}
+                    </Link>
+                    <span className="sm muted">
+                      {quiz.questionCount === 1
+                        ? t('questionOne')
+                        : t('questionCount', { n: quiz.questionCount })}{' '}
+                      · {ago(Date.parse(quiz.updatedAt))}
                     </span>
-                    {extraActions(quiz)}
-                  </div>
-                  <Link
-                    to={P.quizEdit(quiz.id)}
-                    className="h3"
-                    style={{
-                      color: 'var(--ink)',
-                      textDecoration: 'none',
-                      display: '-webkit-box',
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    {quiz.title}
-                  </Link>
-                  <span className="sm muted">
-                    {quiz.questionCount === 1
-                      ? t('questionOne')
-                      : t('questionCount', { n: quiz.questionCount })}{' '}
-                    · {ago(Date.parse(quiz.updatedAt))}
-                  </span>
-                  <span style={{ flex: 1 }} />
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: 6,
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                    }}
-                  >
-                    {mainActions(quiz)}
+                    <span style={{ flex: 1 }} />
+                    <div
+                      style={{
+                        display: 'flex',
+                        gap: 6,
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                      }}
+                    >
+                      {mainActions(quiz)}
+                    </div>
                   </div>
                 </Card>
               </li>

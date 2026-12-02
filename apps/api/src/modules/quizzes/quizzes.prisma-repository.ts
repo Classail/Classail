@@ -357,9 +357,11 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     id: string,
     path: string | null,
   ): Promise<QuizWithQuestions> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-238): quiz.update cover_image_path của quiz ${id} thành ${path ?? 'null'}, include câu hỏi`,
-    );
+    return this.prisma.db.quiz.update({
+      where: { id },
+      data: { coverImagePath: path },
+      include: withQuestions,
+    });
   }
 
   ratingStats(

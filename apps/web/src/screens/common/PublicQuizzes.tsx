@@ -18,6 +18,7 @@ import { api } from '../../lib/api';
 import { useApiQuery } from '../../lib/query';
 import { P } from '../../routes';
 import { localeTag, useT } from '@/lib/i18n';
+import { QuizCover } from './QuizCover';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 
 /** Số quiz mỗi lần tải ở trang Khám phá; nút Tải thêm lấy trang tiếp theo. */
@@ -49,35 +50,42 @@ const fmt = (n: number) => n.toLocaleString(localeTag());
 /**
  * Thẻ quiz công khai (Quiz công khai, Trang chủ người học, Landing). Nút Chơi thử không hiện thường trực: rê chuột
  * hoặc Tab vào thẻ thì nội dung mờ đi, lớp phủ tối nhẹ và nút hiện ở giữa. Màn cảm ứng chạm vào thẻ là mở trang tự
- * chơi (nút giãn phủ cả thẻ). Kiểu ở `.quiz-card` trong `styles/app.css`.
+ * chơi (nút giãn phủ cả thẻ, nút Play nhỏ ở góc ảnh bìa báo hiệu chạm được). Ảnh bìa (RB-101) nằm dưới lớp phủ, cũng
+ * mờ khi rê chuột. Kiểu ở `.quiz-card` trong `styles/app.css`.
  */
 export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
   const t = useT(bPublic);
   return (
     <Card className="quiz-card" style={{ minWidth: 0 }}>
       <div className="quiz-card-body">
-        <h3 className="h3" style={{ overflowWrap: 'anywhere' }}>
-          {quiz.title}
-        </h3>
-        <p className="sm muted">
-          {quiz.authorName} ·{' '}
-          {t('quizzes.questions', { count: quiz.questionCount })}
-        </p>
-        {quiz.description && <p className="sm">{quiz.description}</p>}
-        <span
-          className="sm muted"
-          style={{
-            marginTop: 'auto',
-            paddingTop: 6,
-            display: 'inline-flex',
-            gap: 6,
-            alignItems: 'center',
-          }}
-        >
-          <Ic i={Users} size={16} />
-          {t('quizzes.plays', { count: fmt(quiz.plays) })}
-        </span>
+        <QuizCover id={quiz.id} title={quiz.title} url={quiz.coverImageUrl} />
+        <div className="quiz-card-text">
+          <h3 className="h3" style={{ overflowWrap: 'anywhere' }}>
+            {quiz.title}
+          </h3>
+          <p className="sm muted">
+            {quiz.authorName} ·{' '}
+            {t('quizzes.questions', { count: quiz.questionCount })}
+          </p>
+          {quiz.description && <p className="sm">{quiz.description}</p>}
+          <span
+            className="sm muted"
+            style={{
+              marginTop: 'auto',
+              paddingTop: 6,
+              display: 'inline-flex',
+              gap: 6,
+              alignItems: 'center',
+            }}
+          >
+            <Ic i={Users} size={16} />
+            {t('quizzes.plays', { count: fmt(quiz.plays) })}
+          </span>
+        </div>
       </div>
+      <span className="quiz-card-badge" aria-hidden="true">
+        <Ic i={Play} size={18} />
+      </span>
       <div className="quiz-card-play">
         <Button
           icon={Play}

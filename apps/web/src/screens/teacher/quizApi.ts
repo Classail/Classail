@@ -55,6 +55,14 @@ export const quizApi = {
   /** `id` là quiz gốc đã xuất bản, không phải id của bản sửa. */
   publishRevision: (id: string) =>
     api<QuizDetail>(`/quizzes/${id}/revision/publish`, { method: 'POST' }),
+  /** Tải hoặc thay ảnh bìa (trường `file`, RB-101); trả chi tiết kèm URL ký mới. */
+  putCover: (id: string, file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return api<QuizDetail>(`/quizzes/${id}/cover`, { method: 'PUT', body });
+  },
+  removeCover: (id: string) =>
+    api<QuizDetail>(`/quizzes/${id}/cover`, { method: 'DELETE' }),
 };
 
 /** Trang Không có quyền dạng chung (C-06), dùng khi quiz không có hoặc thuộc người khác. */

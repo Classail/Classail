@@ -25,6 +25,11 @@ import type {
 } from './public-quizzes.dto';
 import { PublicQuizzesPolicy } from './public-quizzes.policy';
 import {
+  QUIZ_COVER_IMAGE_STORE,
+  type QuizCoverImageStore,
+  type SignedCoverUrl,
+} from '../quizzes/quiz-cover.image-store';
+import {
   PUBLIC_QUIZZES_REPOSITORY,
   type PublicQuizWithQuestions,
   type PublicQuizzesRepository,
@@ -48,6 +53,9 @@ export class PublicQuizzesService {
     // tsc (noUnusedLocals) báo lỗi thuộc tính private chưa đọc.
     protected readonly clock: ClockService,
     protected readonly config: ConfigService<Env, true>,
+    // Ảnh bìa quiz (RB-101), cùng bucket `quiz-covers` với mô-đun quizzes.
+    @Inject(QUIZ_COVER_IMAGE_STORE)
+    private readonly covers: QuizCoverImageStore,
   ) {}
 
   /**
@@ -59,7 +67,8 @@ export class PublicQuizzesService {
    *   (toOrderBy ở common/http/paginated.ts), phân trang bằng toSkipTake và paginate, thứ tự ổn định giữa các trang;
    * - chỉ tên hiển thị của tác giả, không email (RB-45) — toPublicQuizSummary;
    * - mỗi thẻ có URL ảnh bìa có hạn (RB-101) và ratingAverage, ratingCount (RB-102; dưới 3 lượt thì ratingAverage
-   *   null). Còn TODO: hiện trả ảnh null, ratingAverage null, ratingCount 0.
+   *   null). Kho ảnh lỗi thì thẻ không có ảnh, danh sách vẫn trả. Đánh giá còn TODO: hiện trả ratingAverage null,
+   *   ratingCount 0.
    */
   async list(query: PublicQuizQueryDto): Promise<Paginated<PublicQuizSummary>> {
     const { items, total } = await this.repo.listPublic({
@@ -69,11 +78,20 @@ export class PublicQuizzesService {
         plays: 'desc',
       }),
     });
-    // TODO(SCRUM-238): ký ảnh bìa một lượt bằng QuizCoverImageStore.signedUrls (cùng bucket `quiz-covers` với mô-đun
-    //   quizzes; đăng ký provider trong PublicQuizzesModule), truyền extras.cover; kho ảnh lỗi thì thẻ không có ảnh.
+    const covers = await this.covers.signedUrls(
+      items.flatMap((item) =>
+        item.coverImagePath ? [item.coverImagePath] : [],
+      ),
+    );
     // TODO(SCRUM-239): repo.ratingStats(items.map(id)) rồi truyền extras.rating vào toPublicQuizSummary.
     return paginate(
-      items.map((item) => toPublicQuizSummary(item)),
+      items.map((item) =>
+        toPublicQuizSummary(item, {
+          cover: item.coverImagePath
+            ? (covers.get(item.coverImagePath) ?? null)
+            : null,
+        }),
+      ),
       total,
       query,
     );
@@ -85,15 +103,15 @@ export class PublicQuizzesService {
    * - không có quiz, hoặc quiz không PUBLISHED và PUBLIC thì QUIZ_NOT_PUBLIC (findPlayable, RB-45);
    * - câu hỏi không có correctIndex (RB-16) — toPublicQuizDetail;
    * - URL ảnh bìa có hạn (RB-101), ratingAverage, ratingCount và `myRating` của tài khoản đang xem (RB-102; khách
-   *   thì null). Route mở: `user` chỉ có khi request kèm token hợp lệ. Còn TODO: hiện trả null, 0.
+   *   thì null). Route mở: `user` chỉ có khi request kèm token hợp lệ. Đánh giá còn TODO: hiện trả null, 0.
    */
   async get(quizId: string, user?: AuthUser): Promise<PublicQuizDetail> {
     const quiz = await this.findPlayable(quizId);
-    // TODO(SCRUM-238): quiz.coverImagePath khác null thì ký URL (QuizCoverImageStore.signedUrl), truyền extras.cover.
+    const cover = await this.coverOf(quiz.coverImagePath);
     // TODO(SCRUM-239): repo.ratingStats([quiz.id]) cho extras.rating; có user thì repo.findRating(quiz.id, user.id)
     //   cho extras.myRating.
     void user; // Đọc khi làm TODO(SCRUM-239) ở trên; tới lúc đó bỏ dòng này.
-    return toPublicQuizDetail(quiz);
+    return toPublicQuizDetail(quiz, { cover });
   }
 
   /**
@@ -229,6 +247,12 @@ export class PublicQuizzesService {
     throw new NotImplementedException(
       `TODO(SCRUM-239): ${user.id} gỡ đánh giá quiz ${quizId}`,
     );
+  }
+
+  /** URL ký ảnh bìa (RB-101); kho ảnh lỗi thì null để trang tự chơi vẫn mở được. */
+  private async coverOf(path: string | null): Promise<SignedCoverUrl | null> {
+    if (!path) return null;
+    return (await this.covers.signedUrls([path])).get(path) ?? null;
   }
 
   /** Khung dựng sẵn: tìm quiz, không có thì QUIZ_NOT_PUBLIC, không công khai thì policy ném QUIZ_NOT_PUBLIC. */

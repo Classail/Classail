@@ -10,7 +10,7 @@ import { AppError } from '../../common/errors/app-error';
 import { Prisma } from '../../generated/prisma/client';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { ClockService } from '../../infrastructure/clock/clock.service';
-import { SaveQuizDto } from './quizzes.dto';
+import { SaveQuizDto, type UploadedCoverFile } from './quizzes.dto';
 import { QuizzesPolicy } from './quizzes.policy';
 import { QuizzesPrismaRepository } from './quizzes.prisma-repository';
 import {
@@ -2575,31 +2575,317 @@ describe('QuizzesService audit sau ghi thành công', () => {
 });
 
 describe('QuizzesService ảnh bìa (RB-101)', () => {
-  it.todo(
-    'putCover: không phải chủ quiz thì NOT_OWNER; tài khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY',
-  );
-  it.todo('putCover: bản sửa thì VERSION_CONFLICT, không gọi covers.put');
-  it.todo('putCover: thiếu tệp, sai MIME hoặc quá 2 MB thì QUIZ_COVER_INVALID');
-  it.todo(
-    'putCover: sharp không đọc được ảnh thì QUIZ_COVER_INVALID; FILE_STORAGE_UNAVAILABLE ném lại nguyên',
-  );
-  it.todo(
-    'putCover: lưu đường dẫn mới, xoá ảnh cũ sau khi ghi; không tăng version',
-  );
-  it.todo('putCover: ghi database lỗi thì xoá ảnh vừa tải lên');
-  it.todo(
-    'putCover: quiz đang công khai hay bị ẩn vẫn đổi được, không gọi AI kiểm duyệt',
-  );
-  it.todo(
-    'removeCover: gỡ ảnh, trả coverImageUrl null; chưa có ảnh thì trả chi tiết không lỗi',
-  );
-  it.todo(
-    'get, list: có ảnh bìa thì trả URL ký và giờ hết hạn; kho ảnh lỗi ở list thì thẻ không có ảnh',
-  );
-  it.todo(
-    'duplicate: chép ảnh bìa sang bản sao; chép lỗi thì bản sao không có ảnh, nhân bản vẫn thành công',
-  );
-  it.todo('remove: xoá quiz thì xoá ảnh bìa trong bucket');
+  const OLD_PATH = `${quiz().id}/cu.webp`;
+  const NEW_PATH = `${quiz().id}/moi.webp`;
+  const EXPIRES = new Date('2026-11-07T09:00:00.000Z');
+  const signed = (path: string) => ({
+    url: `https://storage.test/${path}?token=t`,
+    expiresAt: EXPIRES,
+  });
+  const file = (patch: Partial<UploadedCoverFile> = {}): UploadedCoverFile => ({
+    buffer: Buffer.from('anh'),
+    mimetype: 'image/png',
+    size: 1024,
+    ...patch,
+  });
+
+  it('putCover: không phải chủ quiz thì NOT_OWNER; tài khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY', async () => {
+    const { service, repo, covers } = await setup();
+    repo.findById.mockResolvedValue(quiz());
+    await expect(
+      service.putCover(OTHER, quiz().id, file()),
+    ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    await expect(
+      service.putCover(ADMIN, quiz().id, file()),
+    ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
+    await expect(service.removeCover(OTHER, quiz().id)).rejects.toMatchObject({
+      code: 'NOT_OWNER',
+    });
+    expect(covers.put).not.toHaveBeenCalled();
+    expect(repo.setCoverImagePath).not.toHaveBeenCalled();
+  });
+
+  it('putCover: bản sửa thì VERSION_CONFLICT, không gọi covers.put', async () => {
+    const { service, repo, covers } = await setup();
+    repo.findById.mockResolvedValue(
+      quiz({
+        status: 'DRAFT',
+        revisionOfId: '99999999-9999-4999-8999-999999999999',
+      }),
+    );
+    await expect(service.putCover(HA, quiz().id, file())).rejects.toMatchObject(
+      { code: 'VERSION_CONFLICT' },
+    );
+    await expect(service.removeCover(HA, quiz().id)).rejects.toMatchObject({
+      code: 'VERSION_CONFLICT',
+    });
+    expect(covers.put).not.toHaveBeenCalled();
+  });
+
+  it('putCover: thiếu tệp, sai MIME hoặc quá 2 MB thì QUIZ_COVER_INVALID', async () => {
+    const { service, repo, covers } = await setup();
+    repo.findById.mockResolvedValue(quiz());
+    for (const bad of [
+      undefined,
+      file({ mimetype: 'image/gif' }),
+      file({ size: 2 * 1024 * 1024 + 1 }),
+    ])
+      await expect(service.putCover(HA, quiz().id, bad)).rejects.toMatchObject({
+        code: 'QUIZ_COVER_INVALID',
+        message: 'Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB.',
+      });
+    expect(covers.put).not.toHaveBeenCalled();
+  });
+
+  it('putCover: sharp không đọc được ảnh thì QUIZ_COVER_INVALID; FILE_STORAGE_UNAVAILABLE ném lại nguyên', async () => {
+    const { service, repo, covers } = await setup();
+    repo.findById.mockResolvedValue(quiz());
+    covers.put.mockRejectedValueOnce(
+      new Error('Input buffer contains unsupported image format'),
+    );
+    await expect(service.putCover(HA, quiz().id, file())).rejects.toMatchObject(
+      {
+        code: 'QUIZ_COVER_INVALID',
+        message: 'Không đọc được ảnh này.',
+      },
+    );
+    const unavailable = new AppError(
+      'FILE_STORAGE_UNAVAILABLE',
+      'Kho ảnh lỗi.',
+    );
+    covers.put.mockRejectedValueOnce(unavailable);
+    await expect(service.putCover(HA, quiz().id, file())).rejects.toBe(
+      unavailable,
+    );
+    expect(repo.setCoverImagePath).not.toHaveBeenCalled();
+  });
+
+  it('putCover: lưu đường dẫn mới, xoá ảnh cũ sau khi ghi; không tăng version', async () => {
+    const { service, repo, covers } = await setup();
+    repo.findById
+      .mockResolvedValueOnce(quiz({ coverImagePath: OLD_PATH }))
+      .mockResolvedValue(quiz({ coverImagePath: NEW_PATH }));
+    covers.put.mockResolvedValue(NEW_PATH);
+    covers.signedUrl.mockResolvedValue(signed(NEW_PATH));
+    repo.setCoverImagePath.mockImplementation(async () => {
+      expect(covers.remove).not.toHaveBeenCalled();
+      return quiz({ coverImagePath: NEW_PATH });
+    });
+    const image = file({ mimetype: 'image/jpeg' });
+
+    const detail = await service.putCover(HA, quiz().id, image);
+
+    expect(covers.put).toHaveBeenCalledWith(quiz().id, image.buffer);
+    expect(repo.setCoverImagePath).toHaveBeenCalledWith(quiz().id, NEW_PATH);
+    expect(covers.remove).toHaveBeenCalledWith([OLD_PATH]);
+    expect(repo.saveDraft).not.toHaveBeenCalled();
+    expect(detail).toMatchObject({
+      version: 1,
+      coverImageUrl: signed(NEW_PATH).url,
+      coverImageUrlExpiresAt: EXPIRES.toISOString(),
+    });
+  });
+
+  it('putCover: ghi database lỗi thì xoá ảnh vừa tải lên', async () => {
+    const { service, repo, covers } = await setup();
+    repo.findById.mockResolvedValue(quiz({ coverImagePath: OLD_PATH }));
+    covers.put.mockResolvedValue(NEW_PATH);
+    const failure = new Error('DB unavailable');
+    repo.setCoverImagePath.mockRejectedValue(failure);
+    await expect(service.putCover(HA, quiz().id, file())).rejects.toBe(failure);
+    expect(covers.remove).toHaveBeenCalledTimes(1);
+    expect(covers.remove).toHaveBeenCalledWith([NEW_PATH]);
+  });
+
+  it('putCover: quiz đang công khai hay bị ẩn vẫn đổi được, không gọi AI kiểm duyệt', async () => {
+    const { service, repo, covers, moderator } = await setup();
+    covers.put.mockResolvedValue(NEW_PATH);
+    covers.signedUrl.mockResolvedValue(signed(NEW_PATH));
+    for (const patch of [
+      { visibility: 'PUBLIC' as const },
+      { visibility: 'PRIVATE' as const, publicHiddenAt: NOW },
+      { visibility: 'PENDING_REVIEW' as const },
+      { status: 'DRAFT' as const, publishedAt: null },
+    ]) {
+      const updated = quiz({ ...patch, coverImagePath: NEW_PATH });
+      repo.findById
+        .mockResolvedValueOnce(quiz(patch))
+        .mockResolvedValue(updated);
+      repo.setCoverImagePath.mockResolvedValue(updated);
+      await expect(
+        service.putCover(HA, quiz().id, file()),
+      ).resolves.toMatchObject({ coverImageUrl: signed(NEW_PATH).url });
+    }
+    expect(moderator.check).not.toHaveBeenCalled();
+    expect(repo.setVisibility).not.toHaveBeenCalled();
+  });
+
+  it('removeCover: gỡ ảnh, trả coverImageUrl null; chưa có ảnh thì trả chi tiết không lỗi', async () => {
+    const { service, repo, covers } = await setup();
+    repo.findById
+      .mockResolvedValueOnce(quiz({ coverImagePath: OLD_PATH }))
+      .mockResolvedValue(quiz());
+    repo.setCoverImagePath.mockResolvedValue(quiz());
+
+    const detail = await service.removeCover(HA, quiz().id);
+
+    expect(repo.setCoverImagePath).toHaveBeenCalledWith(quiz().id, null);
+    expect(covers.remove).toHaveBeenCalledWith([OLD_PATH]);
+    expect(detail).toMatchObject({
+      coverImageUrl: null,
+      coverImageUrlExpiresAt: null,
+    });
+
+    repo.setCoverImagePath.mockClear();
+    covers.remove.mockClear();
+    await expect(service.removeCover(HA, quiz().id)).resolves.toMatchObject({
+      coverImageUrl: null,
+    });
+    expect(repo.setCoverImagePath).not.toHaveBeenCalled();
+    expect(covers.remove).not.toHaveBeenCalled();
+  });
+
+  it('get, list: có ảnh bìa thì trả URL ký và giờ hết hạn; kho ảnh lỗi ở list thì thẻ không có ảnh', async () => {
+    const { service, repo, covers } = await setup();
+    repo.findById.mockResolvedValue(quiz({ coverImagePath: OLD_PATH }));
+    covers.signedUrl.mockResolvedValue(signed(OLD_PATH));
+    await expect(service.get(HA, quiz().id)).resolves.toMatchObject({
+      coverImageUrl: signed(OLD_PATH).url,
+      coverImageUrlExpiresAt: EXPIRES.toISOString(),
+    });
+    expect(covers.signedUrl).toHaveBeenCalledWith(OLD_PATH);
+
+    const item = (id: string, coverImagePath: string | null) => ({
+      ...quiz({ id, coverImagePath }),
+      _count: { questions: 1, assignments: 0, liveSessions: 0 },
+      revision: null,
+    });
+    repo.listByOwner.mockResolvedValue({
+      items: [
+        item('11111111-2222-4333-8444-555555555555', OLD_PATH),
+        item('22222222-3333-4444-8555-666666666666', null),
+      ],
+      total: 2,
+    });
+    covers.signedUrls.mockResolvedValueOnce(
+      new Map([[OLD_PATH, signed(OLD_PATH)]]),
+    );
+    const page = await service.list(HA, {});
+    expect(covers.signedUrls).toHaveBeenCalledWith([OLD_PATH]);
+    expect(page.data[0]).toMatchObject({
+      coverImageUrl: signed(OLD_PATH).url,
+      coverImageUrlExpiresAt: EXPIRES.toISOString(),
+    });
+    expect(page.data[1]).toMatchObject({ coverImageUrl: null });
+
+    // Kho ảnh lỗi: signedUrls trả Map rỗng, thẻ không có ảnh, danh sách vẫn trả.
+    covers.signedUrls.mockResolvedValueOnce(new Map());
+    const degraded = await service.list(HA, {});
+    expect(degraded.data.map((d) => d.coverImageUrl)).toEqual([null, null]);
+  });
+
+  it('get, getRevision: bản sửa dùng ảnh bìa của quiz gốc; ký lỗi ở chi tiết thì URL null', async () => {
+    const { service, repo, covers } = await setup();
+    const original = quiz({ coverImagePath: OLD_PATH });
+    const revision = quiz({
+      id: '77777777-7777-4777-8777-777777777777',
+      status: 'DRAFT',
+      revisionOfId: original.id,
+    });
+    repo.findById.mockImplementation(async (id) =>
+      id === original.id ? original : revision,
+    );
+    repo.findRevisionOf.mockResolvedValue(revision);
+    covers.signedUrl.mockResolvedValue(signed(OLD_PATH));
+    await expect(service.get(HA, revision.id)).resolves.toMatchObject({
+      coverImageUrl: signed(OLD_PATH).url,
+    });
+    await expect(service.getRevision(HA, original.id)).resolves.toMatchObject({
+      id: revision.id,
+      coverImageUrl: signed(OLD_PATH).url,
+    });
+    covers.signedUrl.mockRejectedValue(
+      new AppError('FILE_STORAGE_UNAVAILABLE', 'Kho ảnh lỗi.'),
+    );
+    await expect(service.get(HA, original.id)).resolves.toMatchObject({
+      coverImageUrl: null,
+    });
+  });
+
+  it('duplicate: chép ảnh bìa sang bản sao; chép lỗi thì bản sao không có ảnh, nhân bản vẫn thành công', async () => {
+    const { service, repo, covers } = await setup();
+    const COPY_ID = '88888888-8888-4888-8888-888888888888';
+    const COPY_PATH = `${COPY_ID}/sao.webp`;
+    repo.findById.mockResolvedValue(
+      quiz({ visibility: 'PUBLIC', coverImagePath: OLD_PATH }),
+    );
+    repo.createDraft.mockResolvedValue(
+      quiz({ id: COPY_ID, ownerId: OTHER.id, status: 'DRAFT' }),
+    );
+    covers.copy.mockResolvedValue(COPY_PATH);
+    repo.setCoverImagePath.mockResolvedValue(
+      quiz({
+        id: COPY_ID,
+        ownerId: OTHER.id,
+        status: 'DRAFT',
+        coverImagePath: COPY_PATH,
+      }),
+    );
+    covers.signedUrl.mockResolvedValue(signed(COPY_PATH));
+
+    await expect(
+      service.duplicate(OTHER, quiz().id, {}),
+    ).resolves.toMatchObject({
+      id: COPY_ID,
+      coverImageUrl: signed(COPY_PATH).url,
+    });
+    expect(covers.copy).toHaveBeenCalledWith(OLD_PATH, COPY_ID);
+    expect(repo.setCoverImagePath).toHaveBeenCalledWith(COPY_ID, COPY_PATH);
+
+    repo.setCoverImagePath.mockClear();
+    covers.copy.mockRejectedValue(
+      new AppError('FILE_STORAGE_UNAVAILABLE', 'Kho ảnh lỗi.'),
+    );
+    await expect(
+      service.duplicate(OTHER, quiz().id, {}),
+    ).resolves.toMatchObject({ id: COPY_ID, coverImageUrl: null });
+    expect(repo.setCoverImagePath).not.toHaveBeenCalled();
+  });
+
+  it('remove: xoá quiz thì xoá ảnh bìa trong bucket', async () => {
+    const { service, repo, covers } = await setup();
+    repo.findById.mockResolvedValue(quiz({ coverImagePath: OLD_PATH }));
+    repo.countActivities.mockResolvedValue(0);
+    repo.delete.mockImplementation(async () => {
+      expect(covers.remove).not.toHaveBeenCalled();
+    });
+    await service.remove(HA, quiz().id);
+    expect(covers.remove).toHaveBeenCalledWith([OLD_PATH]);
+
+    // Quiz có hoạt động không xoá được thì giữ ảnh.
+    covers.remove.mockClear();
+    repo.countActivities.mockResolvedValue(1);
+    await expect(service.remove(HA, quiz().id)).rejects.toMatchObject({
+      code: 'QUIZ_HAS_ACTIVITIES',
+    });
+    expect(covers.remove).not.toHaveBeenCalled();
+  });
+
+  it('setCoverImagePath (repository): đổi cột cover_image_path, không tăng version', async () => {
+    const update = jest
+      .fn()
+      .mockResolvedValue(quiz({ coverImagePath: NEW_PATH }));
+    const repo = new QuizzesPrismaRepository({
+      db: { quiz: { update } },
+    } as unknown as PrismaService);
+    await repo.setCoverImagePath(quiz().id, NEW_PATH);
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: quiz().id },
+        data: { coverImagePath: NEW_PATH },
+      }),
+    );
+  });
 });
 
 describe('QuizzesService.list đánh giá sao (RB-102)', () => {
