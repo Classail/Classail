@@ -30,6 +30,7 @@ import { P } from '../../routes';
 import { tr, useLocaleTag, useT } from '@/lib/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 import { ReportQuizButton } from './ReportQuiz';
+import { RateQuiz } from './QuizRating';
 
 type Step = 'intro' | number | 'done';
 /** Lựa chọn của người chơi và kết quả máy chủ chấm cho câu đó (đáp án chỉ có sau khi gửi, RB-45). */
@@ -56,6 +57,10 @@ export function PracticePage() {
   const [answers, setAnswers] = useState<(Answer | null)[]>([]);
   const [sending, setSending] = useState(false);
   const [copying, setCopying] = useState(false);
+  /** Lượt chơi xong vừa gửi (POST /plays): chấm sao phải chờ máy chủ ghi lượt chơi của tài khoản (RB-102). */
+  const [played, setPlayed] = useState<Promise<unknown>>(() =>
+    Promise.resolve(),
+  );
   const quiz = q.data;
 
   if (q.state === 'loading')
@@ -215,6 +220,19 @@ export function PracticePage() {
               value={`${Math.round((correctCount / n) * 10000) / 100}%`}
             />
           </div>
+          {me ? (
+            <RateQuiz
+              quizId={quiz.id}
+              initial={{
+                myRating: quiz.myRating,
+                ratingAverage: quiz.ratingAverage,
+                ratingCount: quiz.ratingCount,
+              }}
+              played={played}
+            />
+          ) : (
+            <p className="sm muted">{t('rating.signIn')}</p>
+          )}
           <Button icon={RotateCcw} full onClick={start}>
             {t('practice.again')}
           </Button>
@@ -281,9 +299,10 @@ export function PracticePage() {
     if (i + 1 < n) setStep(i + 1);
     else {
       // Chỉ tăng lượt chơi; lỗi không chặn màn kết quả (kết quả không lưu, RB-45).
-      void api(`/public-quizzes/${quiz.id}/plays`, {
+      const play = api(`/public-quizzes/${quiz.id}/plays`, {
         method: 'POST',
       }).catch(() => undefined);
+      setPlayed(play);
       setStep('done');
     }
   };

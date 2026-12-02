@@ -70,7 +70,7 @@ export class QuizzesService {
   /**
    * GET /quizzes — thư viện của tôi (T-01, BR-TEA-02). Mẫu đã làm.
    * Ảnh bìa (RB-101): ký một lượt cho cả trang; kho ảnh lỗi thì thẻ không có ảnh, danh sách vẫn trả.
-   * Đánh giá (RB-102) còn TODO, hiện trả ratingAverage null, ratingCount 0.
+   * Đánh giá (RB-102): chủ quiz thấy số liệu đánh giá quiz của mình (làm tròn, ngưỡng 3 lượt ở displayRatingAverage).
    */
   async list(
     user: AuthUser,
@@ -90,8 +90,7 @@ export class QuizzesService {
         item.coverImagePath ? [item.coverImagePath] : [],
       ),
     );
-    // TODO(SCRUM-239): repo.ratingStats(items.map(id)) rồi truyền { average, count } vào toQuizSummary (chủ quiz thấy
-    //   số liệu đánh giá quiz của mình; làm tròn và ngưỡng 3 lượt ở displayRatingAverage).
+    const ratings = await this.repo.ratingStats(items.map((item) => item.id));
     return paginate(
       items.map((item) =>
         toQuizSummary(
@@ -99,6 +98,7 @@ export class QuizzesService {
           item.coverImagePath
             ? (covers.get(item.coverImagePath) ?? null)
             : null,
+          ratings.get(item.id),
         ),
       ),
       total,

@@ -640,3 +640,48 @@
     border-radius: 8px;
   }
 }
+
+/*
+ * Đánh giá sao (QuizRating.tsx, RB-102): sao tô vàng minh hoạ, viền màu chữ để đủ tương phản ở Sáng và Tối; số và
+ * aria-label mang thông tin, màu chỉ là phụ.
+ */
+@layer components {
+  .quiz-rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .quiz-rating-star {
+    display: inline-flex;
+    color: var(--ink);
+  }
+  .quiz-rating-star svg {
+    fill: var(--ill-y);
+  }
+  .rate-stars {
+    display: flex;
+    gap: 4px;
+  }
+  .rate-star {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .rate-star:hover {
+    background: var(--surface);
+  }
+  [aria-busy='true'] > .rate-star {
+    cursor: progress;
+  }
+  .rate-star.is-on svg {
+    fill: var(--ill-y);
+  }
+}

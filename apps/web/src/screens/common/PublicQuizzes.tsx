@@ -19,6 +19,7 @@ import { useApiQuery } from '../../lib/query';
 import { P } from '../../routes';
 import { localeTag, useT } from '@/lib/i18n';
 import { QuizCover } from './QuizCover';
+import { QuizRatingBadge } from './QuizRating';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 
 /** Số quiz mỗi lần tải ở trang Khám phá; nút Tải thêm lấy trang tiếp theo. */
@@ -68,19 +69,29 @@ export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
             {t('quizzes.questions', { count: quiz.questionCount })}
           </p>
           {quiz.description && <p className="sm">{quiz.description}</p>}
-          <span
-            className="sm muted"
+          <div
             style={{
               marginTop: 'auto',
               paddingTop: 6,
-              display: 'inline-flex',
-              gap: 6,
+              display: 'flex',
+              flexWrap: 'wrap',
               alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '4px 12px',
             }}
           >
-            <Ic i={Users} size={16} />
-            {t('quizzes.plays', { count: fmt(quiz.plays) })}
-          </span>
+            <span
+              className="sm muted"
+              style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}
+            >
+              <Ic i={Users} size={16} />
+              {t('quizzes.plays', { count: fmt(quiz.plays) })}
+            </span>
+            <QuizRatingBadge
+              average={quiz.ratingAverage}
+              count={quiz.ratingCount}
+            />
+          </div>
         </div>
       </div>
       <span className="quiz-card-badge" aria-hidden="true">

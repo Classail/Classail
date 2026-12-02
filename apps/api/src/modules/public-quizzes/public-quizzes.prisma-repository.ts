@@ -1,4 +1,4 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { QuizReportReason } from '@aquora/contracts';
 import { AppError } from '../../common/errors/app-error';
 import {
@@ -155,14 +155,17 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
       throw new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.');
   }
 
-  recordAccountPlay(data: {
+  async recordAccountPlay(data: {
     quizId: string;
     accountId: string;
     at: Date;
   }): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-239): quizPlay.upsert quiz ${data.quizId} tài khoản ${data.accountId} (create completedAt, update completedAt)`,
-    );
+    const { quizId, accountId, at } = data;
+    await this.prisma.db.quizPlay.upsert({
+      where: { quizId_accountId: { quizId, accountId } },
+      create: { quizId, accountId, completedAt: at },
+      update: { completedAt: at },
+    });
   }
 
   async createReport(data: {
@@ -184,16 +187,26 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
     }
   }
 
-  ratingStats(quizIds: string[]): Promise<Map<string, QuizRatingStats>> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-239): quizRating.groupBy theo quiz_id (_avg stars, _count) cho ${quizIds.length} quiz`,
+  async ratingStats(quizIds: string[]): Promise<Map<string, QuizRatingStats>> {
+    if (quizIds.length === 0) return new Map();
+    const rows = await this.prisma.db.quizRating.groupBy({
+      by: ['quizId'],
+      where: { quizId: { in: [...new Set(quizIds)] } },
+      _avg: { stars: true },
+      _count: { _all: true },
+    });
+    return new Map(
+      rows.map((row) => [
+        row.quizId,
+        { average: row._avg.stars ?? 0, count: row._count._all },
+      ]),
     );
   }
 
   findRating(quizId: string, accountId: string): Promise<QuizRating | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-239): quizRating.findUnique quiz ${quizId} tài khoản ${accountId}`,
-    );
+    return this.prisma.db.quizRating.findUnique({
+      where: { quizId_accountId: { quizId, accountId } },
+    });
   }
 
   upsertRating(data: {
@@ -202,20 +215,26 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
     stars: number;
     at: Date;
   }): Promise<QuizRating> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-239): quizRating.upsert quiz ${data.quizId} ${data.stars} sao`,
-    );
+    const { quizId, accountId, stars, at } = data;
+    return this.prisma.db.quizRating.upsert({
+      where: { quizId_accountId: { quizId, accountId } },
+      create: { quizId, accountId, stars, createdAt: at, updatedAt: at },
+      update: { stars, updatedAt: at },
+    });
   }
 
-  deleteRating(quizId: string, accountId: string): Promise<boolean> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-239): quizRating.deleteMany quiz ${quizId} tài khoản ${accountId}`,
-    );
+  async deleteRating(quizId: string, accountId: string): Promise<boolean> {
+    const { count } = await this.prisma.db.quizRating.deleteMany({
+      where: { quizId, accountId },
+    });
+    return count > 0;
   }
 
-  hasCompletedPlay(quizId: string, accountId: string): Promise<boolean> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-239): quizPlay.count (hoặc findUnique) quiz ${quizId} tài khoản ${accountId} > 0`,
-    );
+  async hasCompletedPlay(quizId: string, accountId: string): Promise<boolean> {
+    const play = await this.prisma.db.quizPlay.findUnique({
+      where: { quizId_accountId: { quizId, accountId } },
+      select: { id: true },
+    });
+    return play !== null;
   }
 }

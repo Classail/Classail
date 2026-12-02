@@ -184,8 +184,9 @@ export class AccountsPrismaRepository implements AccountsRepository {
         data: { visibility: 'PRIVATE' },
       });
       await tx.notification.deleteMany({ where: { accountId } });
-      // TODO(SCRUM-239): xoá lượt tự chơi và đánh giá sao của tài khoản (tx.quizPlay.deleteMany,
-      //   tx.quizRating.deleteMany theo accountId; RB-102, docs/operations/data-policy.md mục 6).
+      // Lượt tự chơi và đánh giá sao gắn với tài khoản (RB-102, docs/operations/data-policy.md mục 6).
+      await tx.quizPlay.deleteMany({ where: { accountId } });
+      await tx.quizRating.deleteMany({ where: { accountId } });
     });
   }
 

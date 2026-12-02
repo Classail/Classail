@@ -1,12 +1,13 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type {
-  Paginated,
-  PracticeAnswerResponse,
-  PublicQuizDetail,
-  PublicQuizSummary,
-  QuizRatingState,
-  QuizReportReceipt,
+import {
+  displayRatingAverage,
+  type Paginated,
+  type PracticeAnswerResponse,
+  type PublicQuizDetail,
+  type PublicQuizSummary,
+  type QuizRatingState,
+  type QuizReportReceipt,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
@@ -67,8 +68,7 @@ export class PublicQuizzesService {
    *   (toOrderBy ở common/http/paginated.ts), phân trang bằng toSkipTake và paginate, thứ tự ổn định giữa các trang;
    * - chỉ tên hiển thị của tác giả, không email (RB-45) — toPublicQuizSummary;
    * - mỗi thẻ có URL ảnh bìa có hạn (RB-101) và ratingAverage, ratingCount (RB-102; dưới 3 lượt thì ratingAverage
-   *   null). Kho ảnh lỗi thì thẻ không có ảnh, danh sách vẫn trả. Đánh giá còn TODO: hiện trả ratingAverage null,
-   *   ratingCount 0.
+   *   null). Kho ảnh lỗi thì thẻ không có ảnh, danh sách vẫn trả.
    */
   async list(query: PublicQuizQueryDto): Promise<Paginated<PublicQuizSummary>> {
     const { items, total } = await this.repo.listPublic({
@@ -83,13 +83,14 @@ export class PublicQuizzesService {
         item.coverImagePath ? [item.coverImagePath] : [],
       ),
     );
-    // TODO(SCRUM-239): repo.ratingStats(items.map(id)) rồi truyền extras.rating vào toPublicQuizSummary.
+    const ratings = await this.repo.ratingStats(items.map((item) => item.id));
     return paginate(
       items.map((item) =>
         toPublicQuizSummary(item, {
           cover: item.coverImagePath
             ? (covers.get(item.coverImagePath) ?? null)
             : null,
+          rating: ratings.get(item.id),
         }),
       ),
       total,
@@ -103,15 +104,20 @@ export class PublicQuizzesService {
    * - không có quiz, hoặc quiz không PUBLISHED và PUBLIC thì QUIZ_NOT_PUBLIC (findPlayable, RB-45);
    * - câu hỏi không có correctIndex (RB-16) — toPublicQuizDetail;
    * - URL ảnh bìa có hạn (RB-101), ratingAverage, ratingCount và `myRating` của tài khoản đang xem (RB-102; khách
-   *   thì null). Route mở: `user` chỉ có khi request kèm token hợp lệ. Đánh giá còn TODO: hiện trả null, 0.
+   *   thì null). Route mở: `user` chỉ có khi request kèm token hợp lệ.
    */
   async get(quizId: string, user?: AuthUser): Promise<PublicQuizDetail> {
     const quiz = await this.findPlayable(quizId);
     const cover = await this.coverOf(quiz.coverImagePath);
-    // TODO(SCRUM-239): repo.ratingStats([quiz.id]) cho extras.rating; có user thì repo.findRating(quiz.id, user.id)
-    //   cho extras.myRating.
-    void user; // Đọc khi làm TODO(SCRUM-239) ở trên; tới lúc đó bỏ dòng này.
-    return toPublicQuizDetail(quiz, { cover });
+    const [stats, mine] = await Promise.all([
+      this.repo.ratingStats([quiz.id]),
+      user ? this.repo.findRating(quiz.id, user.id) : Promise.resolve(null),
+    ]);
+    return toPublicQuizDetail(quiz, {
+      cover,
+      rating: stats.get(quiz.id),
+      myRating: mine?.stars ?? null,
+    });
   }
 
   /**
@@ -164,8 +170,12 @@ export class PublicQuizzesService {
     this.policy.assertCanPractice(user);
     const quiz = await this.findPlayable(quizId);
     await this.repo.incrementPlays(quiz.id);
-    // TODO(SCRUM-239): if (user) await this.repo.recordAccountPlay({ quizId: quiz.id, accountId: user.id,
-    //   at: this.clock.now() }). Chưa gọi vì repository còn TODO: gọi bây giờ làm route trả 501 cho người đã đăng nhập.
+    if (user)
+      await this.repo.recordAccountPlay({
+        quizId: quiz.id,
+        accountId: user.id,
+        at: this.clock.now(),
+      });
   }
 
   /**
@@ -227,9 +237,25 @@ export class PublicQuizzesService {
     quizId: string,
     dto: RateQuizDto,
   ): Promise<QuizRatingState> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-239): ${user.id} chấm ${dto.stars} sao cho quiz ${quizId}`,
-    );
+    this.policy.assertCanPractice(user);
+    const quiz = await this.findPlayable(quizId);
+    if (quiz.ownerId === user.id)
+      throw new AppError(
+        'QUIZ_RATING_NOT_ALLOWED',
+        'Không thể đánh giá quiz của chính bạn.',
+      );
+    if (!(await this.repo.hasCompletedPlay(quiz.id, user.id)))
+      throw new AppError(
+        'QUIZ_RATING_NOT_ALLOWED',
+        'Hãy chơi hết quiz trước khi đánh giá.',
+      );
+    const rating = await this.repo.upsertRating({
+      quizId: quiz.id,
+      accountId: user.id,
+      stars: dto.stars,
+      at: this.clock.now(),
+    });
+    return this.ratingState(quiz.id, rating.stars);
   }
 
   /**
@@ -244,9 +270,28 @@ export class PublicQuizzesService {
    * - Trả myRating null cùng ratingAverage, ratingCount mới (repo.ratingStats, displayRatingAverage).
    */
   async removeRating(user: AuthUser, quizId: string): Promise<QuizRatingState> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-239): ${user.id} gỡ đánh giá quiz ${quizId}`,
-    );
+    this.policy.assertCanPractice(user);
+    const quiz = await this.repo.findById(quizId);
+    if (!quiz)
+      throw new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.');
+    await this.repo.deleteRating(quiz.id, user.id);
+    return this.ratingState(quiz.id, null);
+  }
+
+  /** Đánh giá của mình và số liệu mới của quiz sau khi ghi (RB-102). */
+  private async ratingState(
+    quizId: string,
+    myRating: number | null,
+  ): Promise<QuizRatingState> {
+    const stats = (await this.repo.ratingStats([quizId])).get(quizId);
+    return {
+      myRating,
+      ratingAverage: displayRatingAverage(
+        stats?.average ?? null,
+        stats?.count ?? 0,
+      ),
+      ratingCount: stats?.count ?? 0,
+    };
   }
 
   /** URL ký ảnh bìa (RB-101); kho ảnh lỗi thì null để trang tự chơi vẫn mở được. */

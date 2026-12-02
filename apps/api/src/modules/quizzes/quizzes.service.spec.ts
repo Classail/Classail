@@ -2889,7 +2889,49 @@ describe('QuizzesService ảnh bìa (RB-101)', () => {
 });
 
 describe('QuizzesService.list đánh giá sao (RB-102)', () => {
-  it.todo(
-    'trả ratingCount và ratingAverage làm tròn 1 chữ số; dưới 3 lượt thì ratingAverage null',
-  );
+  it('trả ratingCount và ratingAverage làm tròn 1 chữ số; dưới 3 lượt thì ratingAverage null', async () => {
+    const { service, repo } = await setup();
+    const ids = [
+      '11111111-2222-4333-8444-555555555555',
+      '22222222-3333-4444-8555-666666666666',
+      '33333333-4444-4555-8666-777777777777',
+    ];
+    repo.listByOwner.mockResolvedValue({
+      items: ids.map((id) => ({
+        ...quiz({ id }),
+        _count: { questions: 1, assignments: 0, liveSessions: 0 },
+        revision: null,
+      })),
+      total: 3,
+    });
+    repo.ratingStats.mockResolvedValue(
+      new Map([
+        [ids[0], { average: 4.25, count: 8 }],
+        [ids[1], { average: 5, count: 2 }],
+      ]),
+    );
+    const page = await service.list(HA, {});
+    expect(repo.ratingStats).toHaveBeenCalledWith(ids);
+    expect(page.data.map((d) => [d.ratingAverage, d.ratingCount])).toEqual([
+      [4.3, 8],
+      [null, 2],
+      [null, 0],
+    ]);
+  });
+
+  it('ratingStats (repository): một câu GROUP BY theo quiz_id', async () => {
+    const groupBy = jest
+      .fn()
+      .mockResolvedValue([
+        { quizId: quiz().id, _avg: { stars: 3 }, _count: { _all: 4 } },
+      ]);
+    const repo = new QuizzesPrismaRepository({
+      db: { quizRating: { groupBy } },
+    } as unknown as PrismaService);
+    await expect(repo.ratingStats([])).resolves.toEqual(new Map());
+    await expect(repo.ratingStats([quiz().id])).resolves.toEqual(
+      new Map([[quiz().id, { average: 3, count: 4 }]]),
+    );
+    expect(groupBy).toHaveBeenCalledTimes(1);
+  });
 });
