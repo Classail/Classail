@@ -2,10 +2,11 @@
 
 import {
   type LucideIcon,
-  BookOpen,
   Building2,
+  Crown,
   GraduationCap,
-  PenLine,
+  Presentation,
+  ShieldCheck,
   User,
 } from 'lucide-react';
 import { Ic } from './Ic';
@@ -69,15 +70,29 @@ export function StatusBadge({
 }
 
 export type Role =
-  'teacher' | 'personal' | 'learner' | 'guest' | 'admin' | 'invite';
-const ROLE_META: Record<Role, { icon: LucideIcon; cls: string }> = {
-  teacher: { icon: GraduationCap, cls: 'role-teacher' },
-  // Tài khoản ngoài tổ chức: soạn quiz và mở live, không có lớp.
-  personal: { icon: PenLine, cls: 'role-teacher' },
-  learner: { icon: BookOpen, cls: 'role-learner' },
-  guest: { icon: User, cls: 'role-guest' },
-  admin: { icon: Building2, cls: 'role-admin' },
-  invite: { icon: Building2, cls: 'role-admin' },
+  | 'teacher'
+  | 'personal'
+  | 'learner'
+  | 'guest'
+  | 'admin'
+  | 'invite'
+  | 'platform';
+/** Bộ màu vai trò (`.rk-<tông>` ở app.css, token `--role-<tông>-*` ở tokens.css). */
+type RoleTone = 'learner' | 'teacher' | 'admin' | 'guest' | 'platform';
+const ROLE_META: Record<
+  Role,
+  { icon: LucideIcon; cls: string; tone: RoleTone }
+> = {
+  teacher: { icon: Presentation, cls: 'role-teacher', tone: 'teacher' },
+  // Tài khoản ngoài tổ chức: soạn quiz và mở live, không có lớp. Cùng màu, biểu tượng với Giảng viên.
+  personal: { icon: Presentation, cls: 'role-teacher', tone: 'teacher' },
+  learner: { icon: GraduationCap, cls: 'role-learner', tone: 'learner' },
+  guest: { icon: User, cls: 'role-guest', tone: 'guest' },
+  admin: { icon: ShieldCheck, cls: 'role-admin', tone: 'admin' },
+  // Trang lời mời (I01, I02): ngữ cảnh tổ chức, không phải vai trò; giữ nhãn chữ "Tổ chức" (RoleBadge).
+  invite: { icon: Building2, cls: 'role-admin', tone: 'admin' },
+  // Quản trị nền tảng (RB-98), chỉ ở các trang /platform.
+  platform: { icon: Crown, cls: 'role-teacher', tone: 'platform' },
 };
 /** Nhãn, icon, lớp màu của vai trò; `label` dịch lúc đọc theo ngôn ngữ hiện tại (getter). */
 export const ROLES = Object.fromEntries(
@@ -90,9 +105,15 @@ export const ROLES = Object.fromEntries(
       },
     },
   ]),
-) as Record<Role, { label: string; icon: LucideIcon; cls: string }>;
+) as Record<
+  Role,
+  { label: string; icon: LucideIcon; cls: string; tone: RoleTone }
+>;
 
-/** Nhãn vai trò: nhìn màu là biết đang ở vai trò nào (DESIGN.md §2). */
+/**
+ * Nhãn chữ dạng viên thuốc. Vai trò người dùng không dùng nhãn này nữa (RoleDot, RoleAvatar); chỉ còn cho ngữ cảnh
+ * "Tổ chức" ở trang lời mời.
+ */
 export function RoleBadge({ role }: { role: Role }) {
   const t = useT(aUi);
   const r = ROLE_META[role];
@@ -100,6 +121,48 @@ export function RoleBadge({ role }: { role: Role }) {
     <span className="badge role-badge">
       <Ic i={r.icon} size={14} stroke={2} />
       {t(`role.${role}`)}
+    </span>
+  );
+}
+
+/**
+ * Vai trò bằng ô tròn 28px màu vai trò chứa biểu tượng (đầu trang điện thoại, phòng Live). Màu không đứng một mình:
+ * luôn có biểu tượng, và trình đọc màn hình đọc "Vai trò: …" (WCAG 1.4.1).
+ */
+export function RoleDot({ role }: { role: Role }) {
+  const t = useT(aUi);
+  const r = ROLE_META[role];
+  const label = t('roleMark', { role: t(`role.${role}`) });
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className={`role-dot rk-${r.tone}`}
+    >
+      <Ic i={r.icon} size={15} />
+    </span>
+  );
+}
+
+/**
+ * Ảnh đại diện chữ cái mang màu vai trò, chữ trắng, huy hiệu 18px chứa biểu tượng vai trò ở góc dưới phải (chân
+ * thanh bên). Phần tử chứa (nút tài khoản) đọc tên vai trò; ảnh chỉ để nhìn.
+ */
+export function RoleAvatar({
+  role,
+  initials,
+}: {
+  role: Role;
+  initials: string;
+}) {
+  const r = ROLE_META[role];
+  return (
+    <span aria-hidden="true" className={`avatar role-avatar rk-${r.tone}`}>
+      {initials}
+      <span className="role-avatar-badge">
+        <Ic i={r.icon} size={11} />
+      </span>
     </span>
   );
 }

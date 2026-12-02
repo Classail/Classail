@@ -279,6 +279,64 @@
 .side-pin:hover {
   box-shadow: inset 0 0 0 1.5px var(--primary);
 }
+/* Vai trò bằng màu + biểu tượng (ui/Badge.tsx). `.rk-<vai trò>` chọn bộ màu trong tokens.css. */
+.rk-learner {
+  --rk-bg: var(--role-learner-bg);
+  --rk-fg: var(--role-learner-fg);
+  --rk-ink: var(--role-learner-ink);
+}
+.rk-teacher {
+  --rk-bg: var(--role-teacher-bg);
+  --rk-fg: var(--role-teacher-fg);
+  --rk-ink: var(--role-teacher-ink);
+}
+.rk-admin {
+  --rk-bg: var(--role-admin-bg);
+  --rk-fg: var(--role-admin-fg);
+  --rk-ink: var(--role-admin-ink);
+}
+.rk-guest {
+  --rk-bg: var(--role-guest-bg);
+  --rk-fg: var(--role-guest-fg);
+  --rk-ink: var(--role-guest-ink);
+}
+.rk-platform {
+  --rk-bg: var(--role-platform-bg);
+  --rk-fg: var(--role-platform-fg);
+  --rk-ink: var(--role-platform-ink);
+}
+/* Ô tròn 28px ở đầu trang điện thoại và phòng Live */
+.role-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--rk-bg);
+  color: var(--rk-fg);
+}
+/* Ảnh đại diện ở chân thanh bên: nền màu vai trò, chữ trắng, huy hiệu 18px chứa biểu tượng ở góc dưới phải */
+.avatar.role-avatar {
+  position: relative;
+  background: var(--rk-bg);
+  color: var(--rk-fg);
+}
+.role-avatar-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--role-badge-bg);
+  color: var(--rk-ink);
+  box-shadow: 0 0 0 1px var(--role-badge-edge);
+}
 .side-logo {
   display: flex;
   align-items: center;

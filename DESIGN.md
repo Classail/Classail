@@ -36,7 +36,7 @@ Bảng xanh (dùng trực tiếp khi cần đúng một tầng): `sea-ink #04304
 | `ring`                        | `#1D9BCD` ở 35%                         | `#40C2FB` ở 45%              | `#40C2FB` ở 45%                   | Vòng focus.                                                         |
 | `c-primary` / `on-primary`    | `#40C2FB` / `#043042`                   | như Sáng                     | `#40C2FB` / `#010F18`             | Mặt nút chính Sóng.                                                 |
 | `c-primary-shade`             | `#1478A0`                               | như Sáng                     | `#1478A0`                         | Bóng đặc của nút Sóng.                                              |
-| `role-bg` / `role-ink`        | `#C2DAEA` / `#0B5471`                   | `#40C2FB` 16% / `#8FD8FB`    | `#40C2FB` 14% / `#40C2FB`         | Mục đang chọn ở thanh bên, tab bar, chip đang bật, nhãn vai trò.    |
+| `role-bg` / `role-ink`        | `#C2DAEA` / `#0B5471`                   | `#40C2FB` 16% / `#8FD8FB`    | `#40C2FB` 14% / `#40C2FB`         | Mục đang chọn ở thanh bên, tab bar, chip đang bật, nhãn "Tổ chức".  |
 | `btn-edge`                    | `#043042`                               | `#010F18`                    | `#010F18`                         | Viền và vành bóng của nút nổi.                                      |
 | `c-danger` / `c-danger-shade` | `#FFB8A6` / `#E4572E`, chữ `#043042`    | như Sáng                     | như Sáng, chữ `#010F18`           | Nút San hô: Xoá, Loại khỏi phòng, Đóng bài.                         |
 | `c-disabled` / `on-disabled`  | `#EDEFF0` / `#6B7275`, viền `#9BA3A8`   | `#1A3442` / `#8AA6B6`        | `#10283A` / `#7F9AAB`             | Nút vô hiệu.                                                        |
@@ -53,7 +53,18 @@ Bảng xanh (dùng trực tiếp khi cần đúng một tầng): `sea-ink #04304
 Quy tắc:
 
 - Không gradient ở bất kỳ đâu: nền, mặt nút, thanh tiến độ, chữ, logo.
-- **Vai trò không đổi màu.** Giảng viên, người học, khách, quản trị dùng chung bảng xanh; vai trò được nói bằng nhãn vai trò (chữ và icon) dưới logo. Các class `role-*` vẫn đặt ở gốc màn nhưng không ghi đè màu.
+- **Vai trò bằng màu + biểu tượng, không nhãn chữ** (chốt 01/12/2026). Khung làm việc vẫn dùng chung bảng xanh (`role-bg`, `role-ink`; các class `role-*` ở gốc màn không ghi đè màu). Riêng dấu hiệu vai trò có màu và biểu tượng lucide riêng (token `--role-<vai trò>-bg/-fg/-ink`, `ui/Badge.tsx`):
+
+  | Vai trò           | Sáng (nền, chữ trắng) | Tối và Sân khấu (nền / biểu tượng) | Biểu tượng       |
+  | ----------------- | --------------------- | ---------------------------------- | ---------------- |
+  | Người học         | `#0B5471`             | `#40C2FB` 18% / `#B1E3FD`          | `graduation-cap` |
+  | Giảng viên        | `#4338CA`             | `#818CF8` 22% / `#C7D2FE`          | `presentation`   |
+  | Quản trị tổ chức  | `#7E22CE`             | `#C084FC` 22% / `#E9D5FF`          | `shield-check`   |
+  | Khách             | `#52525B`             | `#D4D4D8` 16% / `#E4E4E7`          | `user`           |
+  | Quản trị nền tảng | `#B45309`             | `#FBBF24` 20% / `#FDE68A`          | `crown`          |
+
+  Máy tính: ảnh đại diện ở chân thanh bên (và ở menu tài khoản đầu trang) nền màu vai trò, chữ trắng, huy hiệu 18px nền trắng chứa biểu tượng ở góc dưới phải (`RoleAvatar`); nút tài khoản có `aria-label` "Tài khoản: <tên>, <vai trò>", `title` "Vai trò: <vai trò>". Điện thoại và phòng Live: ô tròn 28px màu vai trò chứa biểu tượng, `role="img"`, `aria-label` "Vai trò: …" (`RoleDot`). Tên vai trò bằng chữ chỉ còn ở Cài đặt → Tài khoản. Trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò). Màu vai trò không dùng một mình (WCAG 1.4.1) và tránh xanh lá, cam đỏ của trạng thái; hổ phách của Quản trị nền tảng do chủ dự án chọn. Tài khoản soạn quiz ngoài tổ chức ("Cá nhân") dùng màu, biểu tượng của Giảng viên; trang `/platform` hiện vai trò Quản trị nền tảng.
+
 - Chữ trên mặt nút sáng (Sóng, Trời, San hô) là `sea-ink`; chỉ nút Khơi (`sea-deep`) dùng chữ trắng.
 - Bảng màu "Biển + nhấn" (chốt 01/12/2026): mọi cặp chữ / nền ở bảng trên đạt ≥ 4,5:1 ở cả Sáng, Tối và Sân khấu. Màn hình không viết lại mã màu ngữ nghĩa (kể cả làm giá trị dự phòng trong `var()`); dùng token hoặc `Badge tone`.
 - Trạng thái và lỗi không bao giờ chỉ thể hiện bằng màu: luôn có chữ, nhãn có chấm tròn hoặc icon (NFR-05).
@@ -130,10 +141,10 @@ Web dùng bộ component của Aquora (React, ở `apps/web/src/ui`, class dùng
 
 - **Thẻ (Card)**: `surface`, bo 18, viền 1,5px `border` và bóng cứng `5px 5px 0 card-drop` (vẽ bằng `shadow-card`, §2b). Thẻ con dùng `shadow-sm` (chỉ viền mảnh).
 - **Ô nhập**: cao 46 / 52 (mobile), bo 10, nền `input-bg` trắng, viền trong 1px `border` cát. Focus: viền trong 2px `primary-face` cộng vòng `ring`. Lỗi: viền 2px `danger`.
-- **Thanh bên** (giảng viên, quản trị, người học desktop): 256px (thu gọn 76px), nền cát trơn `side-bg`, **lằn ranh phải 1,5px `side-border`**. Đầu thanh: logo Thuyền giấy, chữ "Aquora" vẽ tay, nhãn vai trò. Mục cao 40, bo 10, chữ `text-muted` 500, rê chuột nền `side-hover`; mục đang chọn nền `side-active-bg` (`#CDEFF8`), chữ `side-active-ink` 600, vạch trái 3px `side-active-bar`. Vùng nội dung bên phải nền `bg` cát trắng.
+- **Thanh bên** (giảng viên, quản trị, người học desktop): 256px (thu gọn 76px), nền cát trơn `side-bg`, **lằn ranh phải 1,5px `side-border`**. Đầu thanh: logo Thuyền giấy, chữ "Aquora" vẽ tay, nút nhập mã PIN; vai trò ở ảnh đại diện chân thanh. Mục cao 40, bo 10, chữ `text-muted` 500, rê chuột nền `side-hover`; mục đang chọn nền `side-active-bg` (`#CDEFF8`), chữ `side-active-ink` 600, vạch trái 3px `side-active-bar`. Vùng nội dung bên phải nền `bg` cát trắng.
 - **Tab bar mobile**: viên nổi cách mép 8px, bo 999, nền `surface`, viền `border-strong`; mục đang chọn nền `role-bg`, chữ `role-ink`.
 - **Tabs**: ray pill nền `muted`; tab đang chọn là viên `surface`.
-- **Nhãn trạng thái**: pill cao 26, chữ 12/16 weight 500, nền `-bg`, chấm 6px. **Nhãn vai trò**: cùng khung, có icon, nền `role-bg`, chữ `role-ink`. **Avatar chữ viết tắt**: nền `sand`, chữ `on-sand`.
+- **Nhãn trạng thái**: pill cao 26, chữ 12/16 weight 500, nền `-bg`, chấm 6px. **Nhãn "Tổ chức"** (trang lời mời): cùng khung, có icon, nền `role-bg`, chữ `role-ink`. **Avatar chữ viết tắt**: nền `sand`, chữ `on-sand`; avatar của tài khoản đang đăng nhập lấy màu vai trò (§2).
 - **Thanh tiến độ**: cao 8, bo 999, nền `muted`, phần đầy `sea-sky`.
 - **Lựa chọn A–D**: Biển: thẻ `surface` viền `border`, ô chữ cái 40 bo 8 nền `choice-x` viền 2px `btn-edge`; đã chọn nền `role-bg` viền 2px `c-primary`. Sân khấu: cả khối là mặt `choice-x`, chữ `on-choice`, ô chữ cái Bricolage 800; đã chọn có vòng `ink` 3px cách khối 3px, các ô khác mờ 40%. Host: khối cao 112, chữ 26/34, ô chữ cái 56.
 - **Dialog**: thẻ bo 18 trên lớp phủ `scrim`; khi chiếu mã QR cho cả phòng, nền phía sau làm mờ `blur(14px)`.
@@ -257,7 +268,7 @@ Chủ sản phẩm xác nhận ngày 30/11/2026 khi chốt v3.0:
 - **Màu chính xanh dương, chủ đề biển:** tên Aquora (aqua) gợi đại dương và biển kiến thức. Bảng màu theo bảng tham khảo của chủ dự án: xám `#797C82`, kem `#F6F0E7`, xanh thép `#85B7D6`, xanh biển `#0B5471` và các dải của chúng.
 - **Giữ kiểu nút nổi** (viền mực, bóng đặc, bấm lún) của các bản trước nhưng dùng nhiều tầng xanh: năm nút Sóng, Bọt, Trời, Khơi, San hô (mẫu ở artboard `Buttons`, page Thương hiệu).
 - **Thanh bên có lằn ranh** phân biệt với vùng nội dung (chủ dự án thấy thanh bên cùng nền, không lằn ranh thì khó quan sát). Từ 01/12/2026 thanh bên nền cát `#F7EFDF` trơn trên nền trang cát trắng (§2b); bản thử có hạt chấm cát bị bỏ.
-- **Vai trò không còn màu riêng:** cả web dùng một bảng xanh; nhãn vai trò bằng chữ và icon.
+- **Vai trò không còn màu riêng:** cả web dùng một bảng xanh; nhãn vai trò bằng chữ và icon. (Thay ngày 01/12/2026: vai trò bằng màu + biểu tượng ở ảnh đại diện và ô tròn, xem §2.)
 - **Phòng Live dùng Sân khấu biển đêm** cho cả màn host lẫn màn khách và người học khi chơi live.
 - **Chữ:** Be Vietnam Pro thay Lexend; Bricolage Grotesque thay Unbounded cho tiêu đề và số lớn.
 - **Logo Giọt hỏi** và bộ vẽ tay 33 chỗ dùng theo kế hoạch asset duyệt 30/11 (19 hình đổi màu, 12 hình vẽ mới, 2 hình dùng lại). Ngày 01/12 logo đổi sang Thuyền giấy và chữ "Aquora" vẽ tay (§3d).

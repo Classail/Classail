@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Ic } from '../ui/Ic';
-import { RoleBadge, type Role } from '../ui/Badge';
+import { RoleBadge, RoleDot, type Role } from '../ui/Badge';
 import { WaveBand } from '../ui/WaveBand';
 import { P } from '../routes';
 import { useIsMobile } from '../mock/demo';
@@ -93,6 +93,9 @@ export function LearnerShell({
   const activeId = navId(active);
   const themeCls = `role-${role === 'invite' ? 'admin' : role}${stage ? ' theme-stage' : ''}`;
   const bell = !noBell && role === 'learner' ? <Bell_ /> : null;
+  // Vai trò bằng ô tròn màu + biểu tượng; trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò).
+  const roleMark =
+    role === 'invite' ? <RoleBadge role="invite" /> : <RoleDot role={role} />;
 
   if (mobile) {
     return (
@@ -131,7 +134,7 @@ export function LearnerShell({
               minWidth: 0,
             }}
           >
-            <RoleBadge role={role} />
+            {roleMark}
             <span
               className="sm md"
               style={{
@@ -205,7 +208,7 @@ export function LearnerShell({
       style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}
     >
       <LogoMark wordmark={20} />
-      <RoleBadge role={role} />
+      {roleMark}
       <span
         className="md"
         style={{
@@ -254,9 +257,6 @@ export function LearnerShell({
             <Brand />
             <JoinPinButton />
           </div>
-          <div style={{ padding: '0 8px 6px' }}>
-            <RoleBadge role={role} />
-          </div>
           <span className="navlabel">{t('learnerNav.group')}</span>
           {NAV.map((n) => (
             <Link
@@ -270,7 +270,7 @@ export function LearnerShell({
             </Link>
           ))}
           <div style={{ flex: 1 }} />
-          <AccountMenu />
+          <AccountMenu role={role === 'invite' ? 'admin' : role} />
         </nav>
       )}
       <div
