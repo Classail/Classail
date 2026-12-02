@@ -25,10 +25,17 @@ export function QuestionPreview({
         <label
           key={i}
           className="input"
-          style={{ height: 'auto', padding: 16 }}
+          style={{ height: 'auto', padding: 16, gap: 12, cursor: 'pointer' }}
         >
           <input
             type={multiple ? 'checkbox' : 'radio'}
+            style={{
+              width: 18,
+              height: 18,
+              margin: 0,
+              flexShrink: 0,
+              accentColor: 'var(--primary)',
+            }}
             name="preview-choice"
             checked={choices.includes(i)}
             onChange={() =>
@@ -40,8 +47,10 @@ export function QuestionPreview({
                   : [i],
               )
             }
-          />{' '}
-          {text || t('list.option.label', { n: i + 1 })}
+          />
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            {text || t('list.option.label', { n: i + 1 })}
+          </span>
         </label>
       ))}
     </div>

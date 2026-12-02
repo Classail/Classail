@@ -333,18 +333,21 @@ export default function SubjectDetail() {
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'minmax(0, 1.35fr) minmax(300px, .9fr)',
+                // Hai cột khi đủ rộng, một cột trên điện thoại (cột 300px cố định làm tràn ở 375px).
+                gridTemplateColumns:
+                  'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
                 gap: 18,
                 alignItems: 'start',
               }}
             >
-              <Card>
+              <Card style={{ padding: 20 }}>
                 <div
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
                     gap: 12,
                     alignItems: 'center',
+                    flexWrap: 'wrap',
                     marginBottom: 16,
                   }}
                 >
@@ -427,13 +430,14 @@ export default function SubjectDetail() {
                 )}
               </Card>
 
-              <Card>
+              <Card style={{ padding: 20 }}>
                 <div
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
                     gap: 12,
                     alignItems: 'center',
+                    flexWrap: 'wrap',
                     marginBottom: 16,
                   }}
                 >
@@ -514,7 +518,7 @@ export default function SubjectDetail() {
               </Card>
             </div>
 
-            <Card>
+            <Card style={{ padding: 20 }}>
               <div
                 style={{
                   display: 'flex',
@@ -773,12 +777,23 @@ function ClassRow({
   return (
     <div
       className="card"
-      style={{ padding: 12, display: 'flex', alignItems: 'center', gap: 10 }}
+      style={{
+        padding: 12,
+        display: 'flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 10,
+      }}
     >
       <Users size={18} color="var(--primary)" />
       <a
         href={P.classDetail(item.id)}
-        style={{ flex: 1, textDecoration: 'none', color: 'var(--ink)' }}
+        style={{
+          flex: '1 1 140px',
+          minWidth: 0,
+          textDecoration: 'none',
+          color: 'var(--ink)',
+        }}
       >
         <span className="md">{item.name}</span>
         <span className="sm muted" style={{ display: 'block' }}>

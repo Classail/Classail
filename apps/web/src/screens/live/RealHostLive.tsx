@@ -351,22 +351,24 @@ export default function RealHostLive() {
                   {session.pin.slice(0, 3)} {session.pin.slice(3)}
                 </p>
               </div>
-              <Button
-                variant="dark"
-                onClick={() =>
-                  void navigator.clipboard
-                    .writeText(link)
-                    .then(() => toast(tr(bLiveHost, 'lobby.copied')))
-                    .catch(() =>
-                      toast(tr(bLiveHost, 'error.copyFailed'), 'danger'),
-                    )
-                }
-              >
-                {t('lobby.copyLink')}
-              </Button>
-              <Button variant="dark" onClick={() => setShowQr(true)}>
-                {t('lobby.showQr')}
-              </Button>
+              <div className={styles.actions}>
+                <Button
+                  variant="dark"
+                  onClick={() =>
+                    void navigator.clipboard
+                      .writeText(link)
+                      .then(() => toast(tr(bLiveHost, 'lobby.copied')))
+                      .catch(() =>
+                        toast(tr(bLiveHost, 'error.copyFailed'), 'danger'),
+                      )
+                  }
+                >
+                  {t('lobby.copyLink')}
+                </Button>
+                <Button variant="dark" onClick={() => setShowQr(true)}>
+                  {t('lobby.showQr')}
+                </Button>
+              </div>
               <p style={{ marginTop: 20 }}>
                 {t('lobby.joined', { count: people.length })}
               </p>
@@ -515,7 +517,7 @@ export default function RealHostLive() {
               <IllBoatAshore size={150} />
               <h2>{t('ended.title')}</h2>
               <p>{t('ended.joined', { count: people.length })}</p>
-              <div style={{ marginTop: 24 }}>
+              <div className={styles.actions} style={{ marginTop: 24 }}>
                 <Button to={P.report(`live_${sid}`)}>
                   {t('action.viewReport')}
                 </Button>
@@ -695,6 +697,7 @@ export default function RealHostLive() {
                 key={person.id}
                 style={{
                   display: 'flex',
+                  flexWrap: 'wrap',
                   alignItems: 'center',
                   gap: 8,
                   padding: 8,
@@ -710,10 +713,25 @@ export default function RealHostLive() {
                     size={30}
                   />
                 )}
+                {/* Cột tên rộng ít nhất 120px: thiếu chỗ thì các nút xuống dòng, tên dài cắt bằng "…" và hiện đủ khi rê chuột. */}
                 <span
-                  style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
+                  style={{
+                    flex: '1 1 120px',
+                    minWidth: 0,
+                    overflowWrap: 'anywhere',
+                  }}
                 >
-                  {person.name}
+                  <span
+                    title={person.name}
+                    style={{
+                      display: 'block',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {person.name}
+                  </span>
                   {person.studentLink && (
                     <span style={{ display: 'block' }}>
                       {person.studentLink.status === 'MATCHED'
