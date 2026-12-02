@@ -120,6 +120,9 @@ Mã BR chỉ yêu cầu nghiệp vụ; RB chỉ quy tắc; DR chỉ dữ liệu;
 | Hoãn (bổ sung 22/11) | RB-72 (app tự chụp khi thấy đủ bốn mốc góc) chưa làm ở v1.0; app thuộc v1.1. |
 | Mã mới (bổ sung 22/11) | BR-20, BR-21, RB-95 đến RB-99, DR-27, DR-28, AC-35 đến AC-38, RISK-14. RB-56, RB-57, RB-60, RB-67, RB-68, RB-80 sửa nội dung như trên. |
 | Tải (bổ sung 23/11) | Hệ thống phục vụ 1000 người cùng lúc; mỗi phòng live tối đa 120 người (NFR-17, RB-100, AC-39). Kiến trúc: Redis (Render Key Value) cho Socket.IO adapter, cache phiên live và bộ đếm giới hạn tần suất (ADR-0008). |
+| Quiz công khai (bổ sung 02/12) | Thêm vào phạm vi v1.0: **ảnh bìa quiz** do chủ quiz tải lên, hiện ở thư viện, trang chủ, trang Khám phá và trang tự chơi (BR-22, RB-101); **đánh giá sao quiz công khai** từ 1 đến 5 sao của tài khoản đã tự chơi hết quiz, thẻ quiz hiện trung bình và số lượt (BR-23, RB-102). Bình luận, gắn thẻ, theo dõi tác giả vẫn ngoài phạm vi (mục 5.2). Sửa BR-GST-06, DR-02. |
+| Lượt chơi theo tài khoản (bổ sung 02/12, chủ dự án chốt) | Tài khoản đang đăng nhập khi chơi hết một quiz công khai được ghi nhận "đã chơi xong" (mỗi tài khoản một bản ghi cho mỗi quiz, giữ lần chơi xong gần nhất); đây là điều kiện đánh giá sao (RB-102, DR-30). Khách vẫn chỉ tăng số lượt chơi (RB-45). |
+| Mã mới (bổ sung 02/12) | BR-22, BR-23, RB-101, RB-102, DR-29, DR-30, AC-40, AC-41. |
 
 ## **2.5 Thay đổi ở phiên bản 0.9 (so với 0.8)**
 
@@ -239,13 +242,13 @@ Mục tiêu học tập được đánh giá bằng chất lượng lập luận
 
 ## **5.1 Phạm vi trong dự án**
 
-Bản phát hành v1.0 (25/12/2026) bao gồm tài khoản; tổ chức gói Enterprise với tài khoản quản trị riêng mời thành viên; môn học, lớp theo học kỳ và danh sách lớp nhập từ file; thư viện/editor quiz với tám dạng câu (RB-02a đến RB-02h) và nhập câu hỏi từ file; xuất bản và dùng lại nội dung; quiz công khai ở trang chủ để tự chơi và nhân bản; live bằng PIN có timer và nhân vật người tham gia, live lớp không cần đăng nhập; bài tự làm qua link hoặc giao lớp; lưu tiến độ; chấm điểm; leaderboard cuối live, báo cáo và bảng điểm lớp; kiểm tra giấy chấm bằng ảnh phiếu tô và phiếu tự luận chấm có AI gợi ý (BR-13, BR-17); app giảng viên trên điện thoại để quét phiếu và duyệt điểm (BR-16). Từ v0.8 thêm các yêu cầu để người dùng thật sử dụng: quyền dữ liệu cá nhân (BR-14), báo cáo nội dung công khai (BR-15), nhật ký thao tác (NFR-07), chống lạm dụng và giám sát (NFR-10, NFR-11).
+Bản phát hành v1.0 (25/12/2026) bao gồm tài khoản; tổ chức gói Enterprise với tài khoản quản trị riêng mời thành viên; môn học, lớp theo học kỳ và danh sách lớp nhập từ file; thư viện/editor quiz với tám dạng câu (RB-02a đến RB-02h) và nhập câu hỏi từ file; xuất bản và dùng lại nội dung; quiz công khai ở trang chủ để tự chơi, nhân bản và đánh giá sao, mỗi quiz có ảnh bìa (BR-22, BR-23); live bằng PIN có timer và nhân vật người tham gia, live lớp không cần đăng nhập; bài tự làm qua link hoặc giao lớp; lưu tiến độ; chấm điểm; leaderboard cuối live, báo cáo và bảng điểm lớp; kiểm tra giấy chấm bằng ảnh phiếu tô và phiếu tự luận chấm có AI gợi ý (BR-13, BR-17); app giảng viên trên điện thoại để quét phiếu và duyệt điểm (BR-16). Từ v0.8 thêm các yêu cầu để người dùng thật sử dụng: quyền dữ liệu cá nhân (BR-14), báo cáo nội dung công khai (BR-15), nhật ký thao tác (NFR-07), chống lạm dụng và giám sát (NFR-10, NFR-11).
 
 Chi tiết đề xuất: live mở cho khách hoặc live lớp nhận diện bằng tài khoản; timer theo câu, giáo viên chuyển câu hoặc tự động chuyển theo người tham gia; leaderboard cuối live. Bài tự làm một lượt/tài khoản, mở/đóng thủ công. Các mặc định này đã chốt ở mục 11.2.
 
 ## **5.2 Ngoài phạm vi**
 
-Ngoài phạm vi v1.0: AI sinh câu hỏi hay chấm điểm không qua giảng viên duyệt, nhập PDF/DOCX; điền đáp án viết tay trên phiếu trắc nghiệm, đọc tên viết tay; media trong câu hỏi; app cho người học; thư viện cộng đồng đầy đủ (đánh giá, bình luận, gắn thẻ, theo dõi tác giả; v1.0 chỉ có danh sách quiz công khai, tự chơi, nhân bản và báo cáo vi phạm); LMS/SIS, đồng giảng viên; thi lại, lịch mở/hạn nộp tự động, timer bài tự làm, điểm tốc độ; leaderboard giữa câu/dài hạn; thanh toán và chống gian lận thi chính thức. Các mục đã lên kế hoạch cho bản sau ghi ở mục 5.4; công cụ lớp học và phòng thi (mục 7.7) thuộc bản v1.1.
+Ngoài phạm vi v1.0: AI sinh câu hỏi hay chấm điểm không qua giảng viên duyệt, nhập PDF/DOCX; điền đáp án viết tay trên phiếu trắc nghiệm, đọc tên viết tay; media trong câu hỏi; app cho người học; thư viện cộng đồng đầy đủ (bình luận, gắn thẻ, theo dõi tác giả; v1.0 có danh sách quiz công khai kèm ảnh bìa, tự chơi, nhân bản, đánh giá sao (BR-23) và báo cáo vi phạm); LMS/SIS, đồng giảng viên; thi lại, lịch mở/hạn nộp tự động, timer bài tự làm, điểm tốc độ; leaderboard giữa câu/dài hạn; thanh toán và chống gian lận thi chính thức. Các mục đã lên kế hoạch cho bản sau ghi ở mục 5.4; công cụ lớp học và phòng thi (mục 7.7) thuộc bản v1.1.
 
 ## **5.3 Bên liên quan**
 
@@ -336,6 +339,8 @@ Cao là yêu cầu cần có để hoàn thành MVP hai chế độ. Trung bình
 | **BR-20** | Ngôn ngữ và giao diện | Người dùng chọn tiếng Việt hoặc tiếng Anh và chế độ Sáng, Tối hoặc Theo máy; lựa chọn giữ theo tài khoản, trang công khai nhớ trên trình duyệt (RB-96, RB-97). | Trung bình |
 | **BR-21** | Kiểm duyệt quiz công khai | AI kiểm tra nội dung quiz trước khi công khai; quiz bị nghi ngờ chờ quản trị nền tảng duyệt; quản trị nền tảng xử lý báo cáo vi phạm và ẩn quiz (RB-67, RB-68, RB-98, RB-99). | Cao |
 | **BR-19** | Hỗ trợ phòng thi (v1.1) | Giảng viên dựng sơ đồ phòng theo cấu trúc thật, xếp sinh viên của lớp vào chỗ, gán mã đề theo chỗ ngồi, điểm danh và ghi vi phạm trong buổi thi, xuất danh sách ký tên và biên bản, đối chiếu người có mặt với phiếu đã quét (RB-87 đến RB-92). | Trung bình |
+| **BR-22** | Ảnh bìa quiz | Chủ quiz tải lên một ảnh bìa cho mỗi quiz, thay hoặc gỡ được; ảnh hiện ở thư viện, trang chủ, trang Khám phá và trang tự chơi; nhân bản giữ ảnh bìa (RB-101). | Trung bình |
+| **BR-23** | Đánh giá sao quiz công khai | Tài khoản đã tự chơi hết một quiz công khai chấm từ 1 đến 5 sao, đổi hoặc gỡ được; thẻ quiz hiện trung bình và số lượt đánh giá để người khác chọn quiz (RB-102). | Trung bình |
 
 Yêu cầu chi tiết ở 7.2-7.5 phân bổ trách nhiệm theo người dùng. Không coi một màn hình xuất hiện là đủ nghiệm thu; cần chứng minh quy trình và các tình huống lỗi liên quan.
 
@@ -396,7 +401,7 @@ Một tài khoản mở cùng bài trên nhiều tab hoặc thiết bị vẫn c
 | **BR-GST-03** | Kết nối trở lại | Refresh hoặc nối lại trong cùng phiên trình duyệt khôi phục đúng danh tính khi thông tin truy cập còn hợp lệ. | Cao |
 | **BR-GST-04** | Xem kết quả cá nhân | Sau live, xem leaderboard, hạng mình và kết quả cá nhân; không có điểm/thứ hạng khi phiên còn chạy. | Cao |
 | **BR-GST-05** | Chọn nhân vật | Khi vào sảnh, người tham gia chọn con vật, màu và phụ kiện hoặc bấm ngẫu nhiên; xem trước ngay; không chọn thì hệ thống gán một nhân vật ngẫu nhiên. Sửa được trong lúc phòng còn ở trạng thái CHỜ. | Trung bình |
-| **BR-GST-06** | Tự chơi quiz công khai | Trang chủ và trang Khám phá liệt kê quiz công khai (tên, tác giả, số câu, lượt chơi), tìm theo tên hoặc tác giả; ai cũng tự chơi được, kể cả khách; đáp án đúng hiện sau mỗi câu, cuối bài có số câu đúng, điểm và tỷ lệ đúng; kết quả không lưu (RB-45). | Trung bình |
+| **BR-GST-06** | Tự chơi quiz công khai | Trang chủ và trang Khám phá liệt kê quiz công khai (ảnh bìa, tên, tác giả, số câu, lượt chơi, đánh giá sao theo RB-101, RB-102), tìm theo tên hoặc tác giả; ai cũng tự chơi được, kể cả khách; đáp án đúng hiện sau mỗi câu, cuối bài có số câu đúng, điểm và tỷ lệ đúng; kết quả không lưu (RB-45). | Trung bình |
 
 ## **Phạm vi truy cập tối thiểu**
 
@@ -573,6 +578,8 @@ Ví dụ: quiz 5 câu, đúng 3, sai 1 và chưa trả lời 1 cho kết quả 3
 | **RB-98** | Quản trị nền tảng là cờ trên tài khoản do đội vận hành đặt trực tiếp trong database (không có màn tự đăng ký hay cấp quyền); tài khoản này vẫn dùng được như tài khoản thường. Quản trị nền tảng xem hàng chờ duyệt (RB-99) và hàng báo cáo vi phạm (RB-67): xem nội dung quiz, lý do AI hoặc lý do báo cáo; duyệt cho công khai, từ chối kèm lý do gửi chủ quiz, ẩn hoặc bỏ ẩn quiz (RB-68). Mọi quyết định ghi nhật ký (RB-69). Quản trị tổ chức không thấy hai hàng chờ này. |
 | **RB-99** | Kiểm duyệt bằng AI: khi chủ quiz bật Công khai, hoặc xuất bản bản sửa của quiz đang công khai, máy chủ gửi tên, mô tả, câu hỏi và lựa chọn tới AI để phân loại (an toàn; nghi ngờ kèm nhóm: bạo lực, thù ghét, tình dục, tự hại, chất cấm, lừa đảo hay spam, thông tin cá nhân, khác). An toàn: công khai ngay. Nghi ngờ hoặc AI lỗi, hết hạn mức: quiz ở trạng thái "Chờ duyệt", chưa hiện ở trang chủ; chủ quiz thấy trạng thái này, tắt Công khai được. Quản trị nền tảng duyệt thì công khai; từ chối thì quiz về không công khai kèm lý do, chủ quiz sửa rồi bật lại để kiểm lần nữa. AI không tự ẩn quiz đang công khai. |
 | **RB-100** | Một phòng live có tối đa 120 người tham gia chưa bị loại (khách và sinh viên). Người thứ 121 không vào được và được báo "Phòng đã đủ 120 người"; người bị loại nhường chỗ. Người đã vào mà vào lại (cùng tài khoản hoặc được giảng viên cho vào lại) không tính thêm. |
+| **RB-101** | Ảnh bìa quiz: mỗi quiz có tối đa một ảnh bìa do chủ quiz tải lên (JPEG, PNG hoặc WebP, tối đa 2 MB); tải ảnh mới thay và xoá ảnh cũ, chủ quiz gỡ được ảnh. Máy chủ xoay ảnh theo hướng chụp, thu nhỏ, bỏ thông tin kèm ảnh (vị trí, thiết bị) rồi lưu ở kho riêng tư; người xem nhận đường dẫn có hạn. Đổi ảnh bìa không cần bản sửa (RB-04), không ảnh hưởng hoạt động đã mở và không qua AI kiểm duyệt (RB-99 chỉ xét chữ); ảnh vi phạm xử lý qua báo cáo và ẩn quiz (RB-67, RB-68). Bản sửa dùng ảnh bìa của quiz gốc. Nhân bản (RB-45) chép ảnh bìa sang bản sao; xoá quiz thì xoá ảnh bìa. Quiz bị ẩn hay không còn công khai thì ảnh bìa không hiện ở trang công khai. |
+| **RB-102** | Đánh giá sao quiz công khai: chỉ tài khoản đã đăng nhập và đã tự chơi hết quiz đó mới chấm, từ 1 đến 5 sao; khách, chủ quiz và tài khoản quản trị tổ chức (RB-43) không chấm. Mỗi tài khoản một đánh giá cho mỗi quiz, đổi số sao hoặc gỡ được. Quiz không còn công khai, đang chờ duyệt hay bị ẩn (RB-68) không nhận đánh giá mới; đánh giá cũ giữ nguyên và người chấm vẫn gỡ được. Thẻ quiz hiện trung bình làm tròn 1 chữ số thập phân và số lượt; dưới 3 lượt thì hiện "Chưa đủ đánh giá". Không ai thấy tài khoản nào chấm bao nhiêu sao, kể cả chủ quiz; nhân bản không chép đánh giá; v1.0 chưa sắp danh sách theo đánh giá. "Đã tự chơi hết" nghĩa là tài khoản đang đăng nhập khi chơi tới câu cuối: hệ thống ghi một bản ghi cho mỗi tài khoản và quiz, cập nhật thời điểm ở các lần sau (DR-30); lượt chơi lúc còn là khách không tính. Tự chơi vẫn không tạo lượt làm, không lưu điểm (RB-45). Xoá tài khoản thì xoá lượt chơi và đánh giá của tài khoản đó. |
 
 Ví dụ: giao 30 người, 20 lượt đã chốt cho tỷ lệ hoàn tất 66,67%. Hai người 500 điểm cùng hạng 1, người 400 điểm tiếp theo hạng 3\. Live mở không có roster nên không suy ra người vắng.
 
@@ -583,7 +590,7 @@ Những nhóm dưới đây mô tả thông tin nghiệp vụ cần giữ, khôn
 | Mã | Nhóm dữ liệu | Thông tin cần quản lý |
 | :---: | :---- | :---- |
 | **DR-01** | Tài khoản | Danh tính đăng nhập, email, tên hiển thị, trạng thái xác minh/kích hoạt và thông tin kiểm soát phiên đăng nhập. Loại tài khoản: thường hoặc quản trị tổ chức (RB-43). Không có trường vai trò toàn hệ thống; vai trò trong tổ chức nằm ở DR-11. |
-| **DR-02** | Quiz và nội dung | Chủ sở hữu, tên, mô tả, bản nháp, bản xuất bản; thứ tự câu, dạng câu, lựa chọn hoặc mục và đáp án theo dạng (RB-02a đến RB-02h); trạng thái công khai và số lượt tự chơi (RB-45). |
+| **DR-02** | Quiz và nội dung | Chủ sở hữu, tên, mô tả, bản nháp, bản xuất bản; thứ tự câu, dạng câu, lựa chọn hoặc mục và đáp án theo dạng (RB-02a đến RB-02h); trạng thái công khai và số lượt tự chơi (RB-45); ảnh bìa (RB-101). |
 | **DR-03** | Hoạt động học tập | Loại live/tự làm, đối tượng mở/lớp, chế độ chuyển câu (giáo viên hoặc tự động), nội dung ổn định, trạng thái, thời lượng và mốc đóng câu để đồng bộ timer. |
 | **DR-04** | Tham gia live | Phiên, tài khoản hoặc danh tính khách, giá trị form thông tin và mã định danh, sinh viên được gắn (tự động hoặc ghép tay, RB-58), tên hiển thị, nhân vật (con vật, màu, phụ kiện), trạng thái, quyền khôi phục và, ở chế độ tự động, câu hiện tại cùng mốc hết giờ của từng người. |
 | **DR-05** | Lượt làm tự làm | Bài được giao, tài khoản, thời điểm bắt đầu/nộp/chốt, tiến độ và lý do kết thúc lượt. |
@@ -610,6 +617,8 @@ Những nhóm dưới đây mô tả thông tin nghiệp vụ cần giữ, khôn
 | **DR-26** | Biên bản phòng thi | Buổi thi, các vi phạm (sinh viên, giờ, hành vi, cách xử lý, người ghi) và ghi chú chung. |
 | **DR-27** | Quản trị nền tảng và lựa chọn cá nhân | Cờ quản trị nền tảng trên tài khoản; ngôn ngữ và giao diện người dùng chọn (RB-96 đến RB-98). |
 | **DR-28** | Kiểm duyệt quiz công khai | Quiz, phiên bản nội dung được kiểm, kết quả AI (an toàn hay nghi ngờ, nhóm, lý do ngắn), mô hình, thời điểm; quyết định của quản trị nền tảng (duyệt, từ chối, lý do, người quyết, thời điểm). Giữ cùng vòng đời quiz (RB-99). |
+| **DR-29** | Đánh giá quiz công khai | Quiz, tài khoản, số sao (1 đến 5), thời điểm chấm và sửa; một đánh giá cho mỗi tài khoản và quiz (RB-102). Xoá quiz thì xoá đánh giá. |
+| **DR-30** | Lượt tự chơi theo tài khoản | Quiz, tài khoản, thời điểm chơi xong lần đầu và gần nhất; một bản ghi cho mỗi tài khoản và quiz, không có điểm hay câu trả lời (RB-45, RB-102). Xoá quiz thì xoá theo. |
 
 Không coi tên hiển thị là định danh duy nhất. Không lưu mật khẩu dưới dạng đọc được; không ghi token truy cập vào log. Chính sách lưu giữ, xóa và truy cập hỗ trợ phải được thống nhất trước pilot với dữ liệu thật.
 
@@ -771,6 +780,8 @@ Dữ liệu nghiệm thu tối thiểu: 2 giáo viên để thử truy cập ch�
 | **AC-37** | Đổi sang tiếng Anh ở trang Tài khoản: khung, đăng nhập, live, làm bài và thông báo lỗi hiện tiếng Anh, đăng nhập máy khác vẫn giữ; chọn Tối thì khu làm việc chuyển nền tối, màn live không đổi; Theo máy đổi theo hệ điều hành. | RB-96, RB-97 |
 | **AC-38** | Bật Công khai một quiz có câu chứa nội dung thù ghét: quiz ở "Chờ duyệt", không hiện ở trang chủ; quản trị nền tảng từ chối kèm lý do thì chủ quiz thấy lý do và quiz không công khai; quiz bình thường công khai ngay. Quản trị tổ chức không thấy hàng chờ. | RB-98, RB-99 |
 | **AC-39** | Đo tải 9 phòng live chạy cùng lúc, mỗi phòng 112 người (1008 người): không lỗi, p95 thấy câu mới không quá 3 giây và p95 gửi đáp án không quá 2 giây; người thứ 121 vào một phòng nhận "Phòng đã đủ 120 người" (NFR-17, RB-100). | NFR-01; NFR-17; RB-100 |
+| **AC-40** | Chủ quiz tải ảnh PNG 1,5 MB làm ảnh bìa: thư viện, trang chủ và trang tự chơi hiện ảnh; ảnh 3 MB hay tệp PDF đổi đuôi thành .jpg bị từ chối kèm thông báo rõ; tải ảnh khác thì ảnh cũ bị xoá khỏi kho; gỡ ảnh thì thẻ về mặc định; nhân bản quiz giữ ảnh bìa; tài khoản khác không đổi được ảnh bìa. | BR-22; RB-101 |
+| **AC-41** | Ba tài khoản đã chơi hết một quiz công khai chấm 5, 4, 4 sao: thẻ hiện 4,3 và 3 lượt; khi mới có hai lượt thì hiện "Chưa đủ đánh giá". Một tài khoản chấm lại 3 sao thì trung bình đổi, số lượt giữ nguyên; gỡ đánh giá thì số lượt giảm. Khách, chủ quiz và tài khoản chưa chơi hết không chấm được; quiz bị ẩn không nhận đánh giá mới. | BR-23; RB-102 |
 
 ## **Dữ liệu và kịch bản bổ sung**
 

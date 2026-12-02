@@ -1,4 +1,4 @@
-// Nhóm quiz (SCRUM-91) và quiz công khai (BR-GST-06, RB-45).
+// Nhóm quiz (SCRUM-91), quiz công khai (BR-GST-06, RB-45), ảnh bìa (BR-22, RB-101) và đánh giá sao (BR-23, RB-102).
 import type { Id, IsoDate, QuestionForPlayer } from './http';
 import type { AnyQuestionInput } from './question-types';
 import type {
@@ -34,6 +34,13 @@ export interface QuizSummary {
   runs: number;
   hasRevision: boolean;
   updatedAt: IsoDate;
+  /** URL ký có hạn của ảnh bìa (RB-101); null khi chưa có ảnh. Hết hạn thì tải lại danh sách. */
+  coverImageUrl: string | null;
+  coverImageUrlExpiresAt: IsoDate | null;
+  /** Trung bình sao làm tròn 1 chữ số (RB-102); null khi ít hơn QUIZ_RATING_MIN_COUNT_TO_SHOW lượt. */
+  ratingAverage: number | null;
+  /** Số lượt đánh giá hiện có, kể cả khi chưa đủ để hiện trung bình. */
+  ratingCount: number;
 }
 
 /** Nội dung đầy đủ cho chủ sở hữu, có đáp án (T-02). */
@@ -52,7 +59,23 @@ export interface QuizDetail {
   updatedAt: IsoDate;
   /** Lần kiểm duyệt gần nhất (RB-99); null khi quiz chưa bật Công khai lần nào. */
   moderation: QuizModerationOwnerView | null;
+  /** URL ký có hạn của ảnh bìa (RB-101); null khi chưa có ảnh. Bản sửa dùng ảnh bìa của quiz gốc. */
+  coverImageUrl: string | null;
+  coverImageUrlExpiresAt: IsoDate | null;
 }
+
+// ---------- Ảnh bìa quiz (BR-22, RB-101) ----------
+
+/** Dung lượng tối đa của tệp gửi lên `PUT /quizzes/{id}/cover`. */
+export const QUIZ_COVER_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Loại tệp nhận cho ảnh bìa; máy chủ đọc lại bằng thư viện ảnh nên đổi đuôi tệp không qua được. */
+export const QUIZ_COVER_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+export type QuizCoverMimeType = (typeof QUIZ_COVER_MIME_TYPES)[number];
 
 // ---------- Kiểm duyệt quiz công khai (BR-21, RB-98, RB-99, DR-28) ----------
 
@@ -156,11 +179,19 @@ export interface PublicQuizSummary {
   questionCount: number;
   plays: number;
   updatedAt: IsoDate;
+  /** URL ký có hạn của ảnh bìa (RB-101); null khi chưa có ảnh. */
+  coverImageUrl: string | null;
+  coverImageUrlExpiresAt: IsoDate | null;
+  /** Trung bình sao làm tròn 1 chữ số; null khi ít hơn QUIZ_RATING_MIN_COUNT_TO_SHOW lượt (web hiện "Chưa đủ đánh giá"). */
+  ratingAverage: number | null;
+  ratingCount: number;
 }
 
 /** GET /public-quizzes/{id}: câu hỏi không có đáp án. */
 export interface PublicQuizDetail extends PublicQuizSummary {
   questions: QuestionForPlayer[];
+  /** Số sao tài khoản đang đăng nhập đã chấm (RB-102); null với khách hoặc khi chưa chấm. */
+  myRating: number | null;
 }
 
 /** POST /public-quizzes/{id}/practice-answers */
@@ -205,6 +236,40 @@ export interface ReportQuizRequest {
 
 export interface QuizReportReceipt {
   reportedAt: IsoDate;
+}
+
+// ---------- Đánh giá sao quiz công khai (BR-23, RB-102) ----------
+
+/** Thang sao: số nguyên từ min đến max. */
+export const QUIZ_RATING_STARS = { min: 1, max: 5 } as const;
+
+/** Dưới ngưỡng này API trả ratingAverage null, web hiện "Chưa đủ đánh giá" (RB-102). */
+export const QUIZ_RATING_MIN_COUNT_TO_SHOW = 3;
+
+/** PUT /public-quizzes/{quizId}/rating — cần đăng nhập. Gửi lại thì thay số sao cũ. */
+export interface RateQuizRequest {
+  /** Số nguyên QUIZ_RATING_STARS.min..max. */
+  stars: number;
+}
+
+/** Response của PUT và DELETE /public-quizzes/{quizId}/rating: đánh giá của mình và số liệu mới của quiz. */
+export interface QuizRatingState {
+  /** null sau khi gỡ đánh giá. */
+  myRating: number | null;
+  ratingAverage: number | null;
+  ratingCount: number;
+}
+
+/**
+ * Trung bình hiển thị theo RB-102: làm tròn 1 chữ số thập phân; null khi `count` dưới QUIZ_RATING_MIN_COUNT_TO_SHOW
+ * hoặc chưa có trung bình. Dùng chung API và web để hai bên không làm tròn khác nhau.
+ */
+export function displayRatingAverage(
+  average: number | null,
+  count: number,
+): number | null {
+  if (average === null || count < QUIZ_RATING_MIN_COUNT_TO_SHOW) return null;
+  return Math.round(average * 10) / 10;
 }
 
 // ---------- Nhập câu hỏi từ file (F9, BRD v0.7 BR-TEA-14, RB-61) ----------

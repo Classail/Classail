@@ -44,6 +44,9 @@ export const ERROR_CODES = [
   'QUIZ_REPORT_OWN',
   'QUIZ_ALREADY_REPORTED',
   'QUIZ_PUBLIC_BLOCKED',
+  // Ảnh bìa và đánh giá sao quiz (RB-101, RB-102)
+  'QUIZ_COVER_INVALID',
+  'QUIZ_RATING_NOT_ALLOWED',
   // Quản trị nền tảng, kiểm duyệt (RB-98, RB-99)
   'PLATFORM_ADMIN_ONLY',
   'MODERATION_NOT_FOUND',

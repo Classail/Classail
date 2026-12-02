@@ -11,13 +11,17 @@ import {
   Post,
   Put,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type {
-  Paginated,
-  QuizDetail,
-  QuizSummary,
-  QuizValidation,
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  QUIZ_COVER_MAX_BYTES,
+  type Paginated,
+  type QuizDetail,
+  type QuizSummary,
+  type QuizValidation,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
@@ -27,8 +31,15 @@ import {
   QuizQueryDto,
   SaveQuizDto,
   UpdateQuizVisibilityDto,
+  type UploadedCoverFile,
 } from './quizzes.dto';
 import { QuizzesService } from './quizzes.service';
+
+// Cho multer nhận tới QUIZ_COVER_MAX_BYTES + 1 byte để service tự báo QUIZ_COVER_INVALID (thông báo tiếng Việt rõ hơn
+// 413 mặc định); tệp lớn hơn nữa multer chặn sớm.
+const coverUpload = FileInterceptor('file', {
+  limits: { fileSize: QUIZ_COVER_MAX_BYTES + 1, files: 1 },
+});
 
 /**
  * Controller chỉ khai báo route, nhận DTO đã kiểm tra, lấy người dùng và gọi đúng một hàm service.
@@ -155,5 +166,41 @@ export class QuizzesController {
     @Param('quizId', ParseUUIDPipe) quizId: string,
   ): Promise<QuizDetail> {
     return this.quizzes.publishRevision(user, quizId);
+  }
+
+  @Put(':quizId/cover')
+  @UseInterceptors(coverUpload)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'JPEG, PNG hoặc WebP, tối đa 2 MB',
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'Tải ảnh bìa, thay ảnh cũ; trả quiz kèm URL ảnh có hạn (RB-101)',
+  })
+  putCover(
+    @CurrentUser() user: AuthUser,
+    @Param('quizId', ParseUUIDPipe) quizId: string,
+    @UploadedFile() file: UploadedCoverFile | undefined,
+  ): Promise<QuizDetail> {
+    return this.quizzes.putCover(user, quizId, file);
+  }
+
+  @Delete(':quizId/cover')
+  @ApiOperation({ summary: 'Gỡ ảnh bìa (RB-101)' })
+  removeCover(
+    @CurrentUser() user: AuthUser,
+    @Param('quizId', ParseUUIDPipe) quizId: string,
+  ): Promise<QuizDetail> {
+    return this.quizzes.removeCover(user, quizId);
   }
 }

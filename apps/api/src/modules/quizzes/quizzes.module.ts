@@ -1,4 +1,8 @@
 import { Module } from '@nestjs/common';
+import {
+  QUIZ_COVER_IMAGE_STORE,
+  SupabaseQuizCoverImageStore,
+} from './quiz-cover.image-store';
 import { QuizImportController } from './quiz-import.controller';
 import { QuestionImportParser } from './quiz-import.parser';
 import { QuizImportService } from './quiz-import.service';
@@ -21,6 +25,11 @@ import { GeminiQuizModerator, QUIZ_MODERATOR } from './quiz-moderator';
     { provide: QUIZZES_REPOSITORY, useClass: QuizzesPrismaRepository },
     // AI kiểm duyệt quiz trước khi công khai (RB-99); thiếu GEMINI_API_KEY thì quiz chờ người duyệt.
     { provide: QUIZ_MODERATOR, useClass: GeminiQuizModerator },
+    // Ảnh bìa quiz ở bucket riêng tư `quiz-covers` (RB-101); đổi nơi lưu chỉ sửa dòng này.
+    {
+      provide: QUIZ_COVER_IMAGE_STORE,
+      useClass: SupabaseQuizCoverImageStore,
+    },
   ],
   exports: [QuizzesService],
 })

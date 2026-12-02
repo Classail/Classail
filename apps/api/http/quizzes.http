@@ -172,3 +172,21 @@ Content-Type: application/json
 
 < ./mau-cau-hoi.json
 --QuestionImport--
+
+### Tải ảnh bìa (RB-101): JPEG, PNG hoặc WebP tối đa 2 MB, thay ảnh cũ; trả QuizDetail kèm coverImageUrl có hạn 1 giờ
+# Đổi đường dẫn tới ảnh trên máy. Sai loại, quá cỡ, tệp hỏng: 422 QUIZ_COVER_INVALID. Bản sửa: 409 VERSION_CONFLICT.
+# Chưa tạo bucket `quiz-covers`: 503 FILE_STORAGE_UNAVAILABLE.
+PUT {{baseUrl}}/quizzes/{{newQuizId}}/cover
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=AquoraBoundary
+
+--AquoraBoundary
+Content-Disposition: form-data; name="file"; filename="anh-bia-csc10004.jpg"
+Content-Type: image/jpeg
+
+< ./samples/anh-bia-csc10004.jpg
+--AquoraBoundary--
+
+### Gỡ ảnh bìa (RB-101): trả QuizDetail với coverImageUrl null; chưa có ảnh vẫn 200
+DELETE {{baseUrl}}/quizzes/{{newQuizId}}/cover
+Authorization: Bearer {{token}}

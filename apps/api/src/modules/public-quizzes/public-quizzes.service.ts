@@ -1,10 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
   Paginated,
   PracticeAnswerResponse,
   PublicQuizDetail,
   PublicQuizSummary,
+  QuizRatingState,
   QuizReportReceipt,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -19,6 +20,7 @@ import {
 import type {
   PracticeAnswerDto,
   PublicQuizQueryDto,
+  RateQuizDto,
   ReportQuizDto,
 } from './public-quizzes.dto';
 import { PublicQuizzesPolicy } from './public-quizzes.policy';
@@ -55,7 +57,9 @@ export class PublicQuizzesService {
    * - `q` (bỏ khoảng trắng hai đầu, rỗng thì như không tìm) tìm trong tên quiz, mô tả và tên tác giả, không phân
    *   biệt hoa thường và dấu tiếng Việt (repository); sort mặc định "-plays", cho phép plays, updatedAt, title
    *   (toOrderBy ở common/http/paginated.ts), phân trang bằng toSkipTake và paginate, thứ tự ổn định giữa các trang;
-   * - chỉ tên hiển thị của tác giả, không email (RB-45) — toPublicQuizSummary.
+   * - chỉ tên hiển thị của tác giả, không email (RB-45) — toPublicQuizSummary;
+   * - mỗi thẻ có URL ảnh bìa có hạn (RB-101) và ratingAverage, ratingCount (RB-102; dưới 3 lượt thì ratingAverage
+   *   null). Còn TODO: hiện trả ảnh null, ratingAverage null, ratingCount 0.
    */
   async list(query: PublicQuizQueryDto): Promise<Paginated<PublicQuizSummary>> {
     const { items, total } = await this.repo.listPublic({
@@ -65,17 +69,30 @@ export class PublicQuizzesService {
         plays: 'desc',
       }),
     });
-    return paginate(items.map(toPublicQuizSummary), total, query);
+    // TODO(SCRUM-238): ký ảnh bìa một lượt bằng QuizCoverImageStore.signedUrls (cùng bucket `quiz-covers` với mô-đun
+    //   quizzes; đăng ký provider trong PublicQuizzesModule), truyền extras.cover; kho ảnh lỗi thì thẻ không có ảnh.
+    // TODO(SCRUM-239): repo.ratingStats(items.map(id)) rồi truyền extras.rating vào toPublicQuizSummary.
+    return paginate(
+      items.map((item) => toPublicQuizSummary(item)),
+      total,
+      query,
+    );
   }
 
   /**
    * GET /public-quizzes/{id} — thông tin và câu hỏi để tự chơi (P-02).
    * Quy tắc:
    * - không có quiz, hoặc quiz không PUBLISHED và PUBLIC thì QUIZ_NOT_PUBLIC (findPlayable, RB-45);
-   * - câu hỏi không có correctIndex (RB-16) — toPublicQuizDetail.
+   * - câu hỏi không có correctIndex (RB-16) — toPublicQuizDetail;
+   * - URL ảnh bìa có hạn (RB-101), ratingAverage, ratingCount và `myRating` của tài khoản đang xem (RB-102; khách
+   *   thì null). Route mở: `user` chỉ có khi request kèm token hợp lệ. Còn TODO: hiện trả null, 0.
    */
-  async get(quizId: string): Promise<PublicQuizDetail> {
+  async get(quizId: string, user?: AuthUser): Promise<PublicQuizDetail> {
     const quiz = await this.findPlayable(quizId);
+    // TODO(SCRUM-238): quiz.coverImagePath khác null thì ký URL (QuizCoverImageStore.signedUrl), truyền extras.cover.
+    // TODO(SCRUM-239): repo.ratingStats([quiz.id]) cho extras.rating; có user thì repo.findRating(quiz.id, user.id)
+    //   cho extras.myRating.
+    void user; // Đọc khi làm TODO(SCRUM-239) ở trên; tới lúc đó bỏ dòng này.
     return toPublicQuizDetail(quiz);
   }
 
@@ -114,16 +131,23 @@ export class PublicQuizzesService {
   }
 
   /**
-   * POST /public-quizzes/{id}/plays — ghi một lượt chơi xong (P-02, RB-45). Trả 204.
+   * POST /public-quizzes/{id}/plays — ghi một lượt chơi xong (P-02, RB-45, RB-102). Trả 204.
+   * Web (Practice.tsx) gọi khi người chơi bấm qua câu cuối, tức lúc chơi xong, không phải lúc bắt đầu.
    * Quy tắc:
    * - khách và tài khoản thường; tài khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY (policy.assertCanPractice, RB-43);
    * - quiz phải chơi được, sai thì QUIZ_NOT_PUBLIC (findPlayable);
-   * - chỉ tăng plays thêm 1 (repo.incrementPlays); không tạo lượt làm, không lưu điểm (RB-45).
+   * - tăng plays thêm 1 (repo.incrementPlays) cho mọi người chơi, kể cả khách; không tạo lượt làm, không lưu điểm
+   *   (RB-45);
+   * - có tài khoản đăng nhập (route mở, `user` có khi request kèm token) thì thêm repo.recordAccountPlay({ quizId,
+   *   accountId: user.id, at: clock.now() }) để tài khoản đó được đánh giá sao (RB-102); chủ quiz cũng được ghi (không
+   *   ảnh hưởng gì vì chủ quiz không đánh giá). Khách không ghi gì thêm.
    */
   async recordPlay(user: AuthUser | undefined, quizId: string): Promise<void> {
     this.policy.assertCanPractice(user);
     const quiz = await this.findPlayable(quizId);
     await this.repo.incrementPlays(quiz.id);
+    // TODO(SCRUM-239): if (user) await this.repo.recordAccountPlay({ quizId: quiz.id, accountId: user.id,
+    //   at: this.clock.now() }). Chưa gọi vì repository còn TODO: gọi bây giờ làm route trả 501 cho người đã đăng nhập.
   }
 
   /**
@@ -159,6 +183,52 @@ export class PublicQuizzesService {
     if (!report)
       throw new AppError('QUIZ_ALREADY_REPORTED', 'Bạn đã báo cáo quiz này.');
     return { reportedAt: report.createdAt.toISOString() };
+  }
+
+  /**
+   * PUT /public-quizzes/{quizId}/rating — chấm hoặc đổi số sao quiz công khai (P-02, BR-23, RB-102). Trả 200
+   * QuizRatingState (myRating, ratingAverage, ratingCount sau khi ghi).
+   * Quy tắc:
+   * - Cần đăng nhập (controller không có @Public): khách nhận 401 UNAUTHENTICATED.
+   * - Tài khoản quản trị tổ chức không tự chơi nên không đánh giá: policy.assertCanPractice(user) (REGULAR_ACCOUNT_ONLY,
+   *   RB-43).
+   * - Quiz phải đang chơi được: findPlayable(quizId) (PUBLISHED, PUBLIC, chưa bị ẩn); không thì QUIZ_NOT_PUBLIC. Quiz
+   *   riêng tư, chờ duyệt, nháp hay bị ẩn (RB-68) không nhận đánh giá mới; đánh giá cũ giữ nguyên trong database.
+   * - Chủ quiz đánh giá quiz của mình: QUIZ_RATING_NOT_ALLOWED "Không thể đánh giá quiz của chính bạn.".
+   * - Chỉ tài khoản đã tự chơi xong quiz khi đang đăng nhập (repo.hasCompletedPlay, bảng quiz_plays do recordPlay
+   *   ghi): chưa có thì QUIZ_RATING_NOT_ALLOWED "Hãy chơi hết quiz trước khi đánh giá.". Lượt chơi khi còn là khách
+   *   không tính (không biết là ai).
+   * - `stars` là số nguyên 1..5 (RateQuizDto; sai thì 400 VALIDATION_FAILED).
+   * - repo.upsertRating({ quizId, accountId: user.id, stars, at: clock.now() }): mỗi tài khoản một đánh giá cho mỗi
+   *   quiz, gửi lại thì thay số sao (gửi đồng thời không tạo hai dòng).
+   * - Trả myRating = stars, ratingAverage = displayRatingAverage(trung bình, số lượt) (làm tròn 1 chữ số; dưới
+   *   QUIZ_RATING_MIN_COUNT_TO_SHOW lượt thì null), ratingCount từ repo.ratingStats([quizId]).
+   */
+  async rate(
+    user: AuthUser,
+    quizId: string,
+    dto: RateQuizDto,
+  ): Promise<QuizRatingState> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-239): ${user.id} chấm ${dto.stars} sao cho quiz ${quizId}`,
+    );
+  }
+
+  /**
+   * DELETE /public-quizzes/{quizId}/rating — gỡ đánh giá của mình (P-02, RB-102). Trả 200 QuizRatingState với
+   * myRating null.
+   * Quy tắc:
+   * - Cần đăng nhập; tài khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY như rate().
+   * - Quiz không còn công khai hay bị ẩn: vẫn gỡ được đánh giá của chính mình (chỉ chặn đánh giá mới), nên không gọi
+   *   findPlayable; quiz không tồn tại thì QUIZ_NOT_PUBLIC (repo.findById null), cùng mã như các route khác để không
+   *   lộ quiz riêng tư.
+   * - repo.deleteRating(quizId, user.id); chưa có đánh giá thì vẫn trả 200 (gọi lặp an toàn).
+   * - Trả myRating null cùng ratingAverage, ratingCount mới (repo.ratingStats, displayRatingAverage).
+   */
+  async removeRating(user: AuthUser, quizId: string): Promise<QuizRatingState> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-239): ${user.id} gỡ đánh giá quiz ${quizId}`,
+    );
   }
 
   /** Khung dựng sẵn: tìm quiz, không có thì QUIZ_NOT_PUBLIC, không công khai thì policy ném QUIZ_NOT_PUBLIC. */

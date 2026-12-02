@@ -2,6 +2,7 @@ import type { QuizIssue } from '@aquora/contracts';
 import {
   QUESTION_TYPES,
   QUESTION_LIMITS,
+  displayRatingAverage,
   parseNumericAnswer,
   type QuestionType,
 } from '@aquora/contracts';
@@ -17,8 +18,27 @@ import type { QuizListItem, QuizWithQuestions } from './quizzes.repository';
 
 // Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 
-/** Mẫu đã làm. */
-export function toQuizSummary(item: QuizListItem): QuizSummary {
+/** URL ký có hạn của ảnh bìa (QuizCoverImageStore.signedUrl, RB-101). */
+export interface CoverUrl {
+  url: string;
+  expiresAt: Date;
+}
+
+/** Số liệu đánh giá chưa làm tròn (repo.ratingStats); null khi chưa có đánh giá nào. */
+export interface RatingStats {
+  average: number | null;
+  count: number;
+}
+
+/**
+ * Mẫu đã làm. `cover`, `rating` do service truyền sau khi ký URL và đếm đánh giá; bỏ trống thì trả null và 0
+ * (service chưa ký, chưa đếm: TODO ở QuizzesService.list).
+ */
+export function toQuizSummary(
+  item: QuizListItem,
+  cover: CoverUrl | null = null,
+  rating: RatingStats = { average: null, count: 0 },
+): QuizSummary {
   return {
     id: item.id,
     title: item.title,
@@ -28,13 +48,18 @@ export function toQuizSummary(item: QuizListItem): QuizSummary {
     runs: item._count.assignments + item._count.liveSessions,
     hasRevision: item.revision !== null,
     updatedAt: item.updatedAt.toISOString(),
+    coverImageUrl: cover?.url ?? null,
+    coverImageUrlExpiresAt: cover?.expiresAt.toISOString() ?? null,
+    ratingAverage: displayRatingAverage(rating.average, rating.count),
+    ratingCount: rating.count,
   };
 }
 
-/** Mẫu đã làm. Chỉ dùng cho chủ sở hữu vì có đáp án đúng (RB-16). */
+/** Mẫu đã làm. Chỉ dùng cho chủ sở hữu vì có đáp án đúng (RB-16). `cover` bỏ trống thì URL ảnh bìa null. */
 export function toQuizDetail(
   quiz: QuizWithQuestions,
   moderation: QuizModeration | null = null,
+  cover: CoverUrl | null = null,
 ): QuizDetail {
   return {
     id: quiz.id,
@@ -52,6 +77,8 @@ export function toQuizDetail(
     publishedAt: quiz.publishedAt?.toISOString() ?? null,
     updatedAt: quiz.updatedAt.toISOString(),
     moderation: moderation ? toModerationOwnerView(moderation) : null,
+    coverImageUrl: cover?.url ?? null,
+    coverImageUrlExpiresAt: cover?.expiresAt.toISOString() ?? null,
   };
 }
 

@@ -1,7 +1,12 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { EVENTS, type AuditActionEvent } from '../../common/events';
 import { toQuestionData, toQuestionInput } from '../../common/questions';
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  NotImplementedException,
+  Optional,
+} from '@nestjs/common';
 import type {
   AuditAction,
   Paginated,
@@ -19,6 +24,7 @@ import type {
   QuizQueryDto,
   SaveQuizDto,
   UpdateQuizVisibilityDto,
+  UploadedCoverFile,
 } from './quizzes.dto';
 import {
   toModerationInput,
@@ -31,6 +37,10 @@ import {
   QuizModeratorError,
   type QuizModerator,
 } from './quiz-moderator';
+import {
+  QUIZ_COVER_IMAGE_STORE,
+  type QuizCoverImageStore,
+} from './quiz-cover.image-store';
 import { QuizzesPolicy } from './quizzes.policy';
 import {
   QUIZZES_REPOSITORY,
@@ -52,10 +62,16 @@ export class QuizzesService {
     private readonly policy: QuizzesPolicy,
     private readonly clock: ClockService,
     @Inject(QUIZ_MODERATOR) private readonly moderator: QuizModerator,
+    // `protected`: thân hàm ảnh bìa còn TODO nên chưa đọc tới (noUnusedLocals); đổi lại `private` khi dùng.
+    @Inject(QUIZ_COVER_IMAGE_STORE)
+    protected readonly covers: QuizCoverImageStore,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
-  /** GET /quizzes — thư viện của tôi (T-01, BR-TEA-02). Mẫu đã làm. */
+  /**
+   * GET /quizzes — thư viện của tôi (T-01, BR-TEA-02). Mẫu đã làm.
+   * Ảnh bìa và đánh giá (RB-101, RB-102) còn TODO, hiện trả coverImageUrl null, ratingAverage null, ratingCount 0.
+   */
   async list(
     user: AuthUser,
     query: QuizQueryDto,
@@ -69,13 +85,26 @@ export class QuizzesService {
         updatedAt: 'desc',
       }),
     });
-    return paginate(items.map(toQuizSummary), total, query);
+    // TODO(SCRUM-238): ký ảnh bìa một lượt: covers.signedUrls(items có coverImagePath), truyền URL vào toQuizSummary;
+    //   kho ảnh lỗi thì thẻ không có ảnh, danh sách vẫn trả.
+    // TODO(SCRUM-239): repo.ratingStats(items.map(id)) rồi truyền { average, count } vào toQuizSummary (chủ quiz thấy
+    //   số liệu đánh giá quiz của mình; làm tròn và ngưỡng 3 lượt ở displayRatingAverage).
+    return paginate(
+      items.map((item) => toQuizSummary(item)),
+      total,
+      query,
+    );
   }
 
-  /** GET /quizzes/{id} — nội dung đầy đủ cho chủ sở hữu (T-02). Mẫu đã làm. */
+  /**
+   * GET /quizzes/{id} — nội dung đầy đủ cho chủ sở hữu (T-02). Mẫu đã làm.
+   * Ảnh bìa (RB-101) còn TODO: hiện coverImageUrl null.
+   */
   async get(user: AuthUser, quizId: string): Promise<QuizDetail> {
     const quiz = await this.findOwned(user, quizId);
     const moderation = await this.repo.latestModeration(quizId);
+    // TODO(SCRUM-238): quiz.coverImagePath khác null thì covers.signedUrl(path) và truyền vào toQuizDetail (tham số
+    //   thứ ba). Bản sửa (revisionOfId khác null) dùng ảnh bìa của quiz gốc: đọc coverImagePath của quiz gốc.
     return toQuizDetail(quiz, moderation);
   }
 
@@ -171,6 +200,7 @@ export class QuizzesService {
    */
   async remove(user: AuthUser, quizId: string): Promise<void> {
     this.policy.assertCanAuthor(user);
+    // TODO(SCRUM-238): giữ quiz trả về để sau repo.delete gọi covers.remove([quiz.coverImagePath]) khi có ảnh bìa (RB-101).
     await this.findOwned(user, quizId);
     if ((await this.repo.countActivities(quizId)) > 0)
       throw new AppError(
@@ -225,6 +255,9 @@ export class QuizzesService {
    * POST /quizzes/{id}/duplicate — nhân bản (T-01, P-02, RB-45).
    * Quy tắc: policy.assertCanDuplicate; bản sao là nháp riêng tư của người gọi, plays 0, không liên kết
    * bản gốc; tên mặc định "<tên gốc> (bản sao)".
+   * Ảnh bìa (RB-101): bản sao dùng lại ảnh bìa của bản gốc bằng một bản chép riêng trong bucket (xoá hay đổi ảnh ở
+   * quiz này không ảnh hưởng quiz kia); chép lỗi thì bản sao không có ảnh bìa, nhân bản vẫn thành công. Không chép
+   * đánh giá sao (RB-102).
    */
   async duplicate(
     user: AuthUser,
@@ -242,10 +275,55 @@ export class QuizzesService {
         toQuestionData(toQuestionInput(question)),
       ),
     });
+    // TODO(SCRUM-238): quiz.coverImagePath khác null thì covers.copy(path, copy.id) rồi repo.setCoverImagePath(copy.id,
+    //   đường dẫn mới) và trả chi tiết kèm URL ký; covers.copy ném lỗi thì bỏ qua (bản sao không có ảnh bìa).
     return toQuizDetail(copy);
   }
 
-  /** GET /quizzes/{id}/revision — bản sửa đang có; không có thì REVISION_NOT_FOUND. Chủ sở hữu. */
+  /**
+   * PUT /quizzes/{id}/cover — tải ảnh bìa, thay ảnh cũ (BR-22, RB-101). Trả QuizDetail kèm URL ảnh có hạn.
+   * Quy tắc:
+   * - Tài khoản thường (policy.assertCanAuthor, RB-43); chủ quiz (findOwned: QUIZ_NOT_FOUND, NOT_OWNER).
+   * - Bản sửa (revisionOfId khác null) không có ảnh bìa riêng: VERSION_CONFLICT "Bản sửa dùng ảnh bìa của quiz gốc.".
+   * - Mọi trạng thái khác đều đổi được: nháp, đã xuất bản, đang công khai, chờ duyệt, bị ẩn (RB-68). Ảnh bìa không
+   *   phải nội dung câu hỏi: không cần bản sửa (RB-04), không tăng version, không gọi AI kiểm duyệt (RB-99 chỉ xét
+   *   chữ); quiz đang công khai hiện ảnh mới ngay, ảnh vi phạm xử lý qua báo cáo (RB-67, RB-68).
+   * - Thiếu `file`, `mimetype` ngoài QUIZ_COVER_MIME_TYPES hay `size` lớn hơn QUIZ_COVER_MAX_BYTES:
+   *   QUIZ_COVER_INVALID "Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB.".
+   * - covers.put(quiz.id, file.buffer) (xoay EXIF, thu về 1600 px, WebP, bỏ metadata). Lỗi không phải AppError
+   *   (sharp không đọc được, tệp hỏng dù đúng đuôi): QUIZ_COVER_INVALID "Không đọc được ảnh này."; AppError
+   *   (FILE_STORAGE_UNAVAILABLE) ném lại nguyên.
+   * - repo.setCoverImagePath(quiz.id, path); ghi database lỗi thì covers.remove([path]) rồi ném lại (không để ảnh
+   *   mồ côi). Ghi xong mới covers.remove([đường dẫn cũ]) nếu có.
+   * - Trả this.get(user, quizId) (kèm moderation và URL ký mới).
+   */
+  async putCover(
+    user: AuthUser,
+    quizId: string,
+    file: UploadedCoverFile | undefined,
+  ): Promise<QuizDetail> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-238): ${user.id} tải ảnh bìa cho quiz ${quizId} (${file?.mimetype ?? 'không có tệp'})`,
+    );
+  }
+
+  /**
+   * DELETE /quizzes/{id}/cover — gỡ ảnh bìa (RB-101). Trả QuizDetail (coverImageUrl null).
+   * Quy tắc:
+   * - Quyền và bản sửa như putCover.
+   * - Chưa có ảnh bìa thì trả chi tiết luôn, không lỗi (gọi lặp an toàn).
+   * - repo.setCoverImagePath(quiz.id, null) rồi covers.remove([đường dẫn cũ]); xoá trong bucket lỗi chỉ ghi log.
+   */
+  async removeCover(user: AuthUser, quizId: string): Promise<QuizDetail> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-238): ${user.id} gỡ ảnh bìa của quiz ${quizId}`,
+    );
+  }
+
+  /**
+   * GET /quizzes/{id}/revision — bản sửa đang có; không có thì REVISION_NOT_FOUND. Chủ sở hữu.
+   * TODO(SCRUM-238): trả kèm URL ảnh bìa của quiz gốc (bản sửa không có ảnh bìa riêng, RB-101).
+   */
   async getRevision(user: AuthUser, quizId: string): Promise<QuizDetail> {
     this.policy.assertCanAuthor(user);
     await this.findOwned(user, quizId);

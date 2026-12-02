@@ -181,6 +181,7 @@
     "modules/public-quizzes/public-quizzes.repository.ts",
     "modules/public-quizzes/public-quizzes.service.spec.ts",
     "modules/public-quizzes/public-quizzes.service.ts",
+    "modules/quizzes/quiz-cover.image-store.ts",
     "modules/quizzes/quiz-import.controller.ts",
     "modules/quizzes/quiz-import.parser.ts",
     "modules/quizzes/quiz-import.service.ts",

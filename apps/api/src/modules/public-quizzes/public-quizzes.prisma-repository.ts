@@ -1,13 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotImplementedException } from '@nestjs/common';
 import type { QuizReportReason } from '@aquora/contracts';
 import { AppError } from '../../common/errors/app-error';
-import { Prisma, type QuizReport } from '../../generated/prisma/client';
+import {
+  Prisma,
+  type QuizRating,
+  type QuizReport,
+} from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   PublicQuizListFilter,
   PublicQuizListItem,
   PublicQuizWithQuestions,
   PublicQuizzesRepository,
+  QuizRatingStats,
 } from './public-quizzes.repository';
 
 /**
@@ -150,6 +155,16 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
       throw new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.');
   }
 
+  recordAccountPlay(data: {
+    quizId: string;
+    accountId: string;
+    at: Date;
+  }): Promise<void> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-239): quizPlay.upsert quiz ${data.quizId} tài khoản ${data.accountId} (create completedAt, update completedAt)`,
+    );
+  }
+
   async createReport(data: {
     quizId: string;
     reporterId: string;
@@ -167,5 +182,40 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
         return null;
       throw error;
     }
+  }
+
+  ratingStats(quizIds: string[]): Promise<Map<string, QuizRatingStats>> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-239): quizRating.groupBy theo quiz_id (_avg stars, _count) cho ${quizIds.length} quiz`,
+    );
+  }
+
+  findRating(quizId: string, accountId: string): Promise<QuizRating | null> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-239): quizRating.findUnique quiz ${quizId} tài khoản ${accountId}`,
+    );
+  }
+
+  upsertRating(data: {
+    quizId: string;
+    accountId: string;
+    stars: number;
+    at: Date;
+  }): Promise<QuizRating> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-239): quizRating.upsert quiz ${data.quizId} ${data.stars} sao`,
+    );
+  }
+
+  deleteRating(quizId: string, accountId: string): Promise<boolean> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-239): quizRating.deleteMany quiz ${quizId} tài khoản ${accountId}`,
+    );
+  }
+
+  hasCompletedPlay(quizId: string, accountId: string): Promise<boolean> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-239): quizPlay.count (hoặc findUnique) quiz ${quizId} tài khoản ${accountId} > 0`,
+    );
   }
 }

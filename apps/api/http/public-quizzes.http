@@ -51,3 +51,23 @@ Content-Type: application/json
   "reason": "INCORRECT",
   "note": "Câu 2 có đáp án đúng chưa chính xác."
 }
+
+### Chấm sao quiz công khai (RB-102): cần đăng nhập và đã tự chơi xong; gửi lại thì đổi số sao
+# Trả 200 { myRating, ratingAverage, ratingCount }; ratingAverage null khi dưới 3 lượt.
+# Chủ quiz hoặc chưa chơi xong: 403 QUIZ_RATING_NOT_ALLOWED. ADMIN tổ chức: 403 REGULAR_ACCOUNT_ONLY.
+# Quiz không còn công khai hoặc bị ẩn: 404 QUIZ_NOT_PUBLIC. stars ngoài 1..5: 400 VALIDATION_FAILED. Khách: 401.
+PUT {{baseUrl}}/public-quizzes/{{quizId}}/rating
+Authorization: Bearer {{login.response.body.$.access_token}}
+Content-Type: application/json
+
+{
+  "stars": 4
+}
+
+### Chi tiết kèm myRating của tài khoản đang đăng nhập (khách thì myRating null)
+GET {{baseUrl}}/public-quizzes/{{quizId}}
+Authorization: Bearer {{login.response.body.$.access_token}}
+
+### Gỡ đánh giá của mình: 200 với myRating null; chưa chấm vẫn 200
+DELETE {{baseUrl}}/public-quizzes/{{quizId}}/rating
+Authorization: Bearer {{login.response.body.$.access_token}}

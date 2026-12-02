@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotImplementedException } from '@nestjs/common';
 import {
   Prisma,
   type QuizModeration,
@@ -351,5 +351,22 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
         );
       throw error;
     }
+  }
+
+  setCoverImagePath(
+    id: string,
+    path: string | null,
+  ): Promise<QuizWithQuestions> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-238): quiz.update cover_image_path của quiz ${id} thành ${path ?? 'null'}, include câu hỏi`,
+    );
+  }
+
+  ratingStats(
+    quizIds: string[],
+  ): Promise<Map<string, { average: number; count: number }>> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-239): quizRating.groupBy theo quiz_id (_avg stars, _count) cho ${quizIds.length} quiz`,
+    );
   }
 }
