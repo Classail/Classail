@@ -1,4 +1,4 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   Prisma,
   type QuizModeration,
@@ -364,11 +364,21 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     });
   }
 
-  ratingStats(
+  async ratingStats(
     quizIds: string[],
   ): Promise<Map<string, { average: number; count: number }>> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-239): quizRating.groupBy theo quiz_id (_avg stars, _count) cho ${quizIds.length} quiz`,
+    if (quizIds.length === 0) return new Map();
+    const rows = await this.prisma.db.quizRating.groupBy({
+      by: ['quizId'],
+      where: { quizId: { in: [...new Set(quizIds)] } },
+      _avg: { stars: true },
+      _count: { _all: true },
+    });
+    return new Map(
+      rows.map((row) => [
+        row.quizId,
+        { average: row._avg.stars ?? 0, count: row._count._all },
+      ]),
     );
   }
 }

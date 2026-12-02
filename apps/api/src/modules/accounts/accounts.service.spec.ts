@@ -11,6 +11,8 @@ import {
   type InvitationRecord,
 } from './accounts.repository';
 import { AccountsService } from './accounts.service';
+import { AccountsPrismaRepository } from './accounts.prisma-repository';
+import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import {
   createValidationPipe,
   vietnameseMessage,
@@ -698,5 +700,34 @@ describe('Thông báo kiểm tra dữ liệu tiếng Việt (SCRUM-188)', () => 
     );
     const e = await fieldErrorsOf(AddSubjectQuizzesDto, { quizIds: ids });
     expect(e[0].message).toBe('Mỗi lần thêm tối đa 100 quiz.');
+  });
+});
+
+describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
+  it('xoá lượt tự chơi và đánh giá sao của tài khoản trong cùng giao dịch', async () => {
+    const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
+    const many = () => ({ updateMany: jest.fn(), deleteMany: jest.fn() });
+    const tx = {
+      account: { update: jest.fn() },
+      orgMember: many(),
+      assignmentRecipient: many(),
+      liveParticipant: many(),
+      quiz: many(),
+      notification: many(),
+      quizPlay: many(),
+      quizRating: many(),
+    };
+    const repo = new AccountsPrismaRepository({
+      db: {
+        $transaction: (fn: (t: typeof tx) => Promise<void>) => fn(tx),
+      },
+    } as unknown as PrismaService);
+    await repo.anonymize(ACCOUNT_ID, new Date('2026-12-02T08:00:00.000Z'));
+    expect(tx.quizPlay.deleteMany).toHaveBeenCalledWith({
+      where: { accountId: ACCOUNT_ID },
+    });
+    expect(tx.quizRating.deleteMany).toHaveBeenCalledWith({
+      where: { accountId: ACCOUNT_ID },
+    });
   });
 });

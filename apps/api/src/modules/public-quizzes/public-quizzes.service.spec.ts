@@ -705,25 +705,252 @@ describe('PublicQuizzesPrismaRepository.createReport', () => {
 });
 
 describe('PublicQuizzesService đánh giá sao (RB-102)', () => {
-  it.todo(
-    'recordPlay: có tài khoản đăng nhập thì ghi quiz_plays (recordAccountPlay) với clock.now(); khách chỉ tăng plays',
-  );
-  it.todo('rate: chủ quiz thì QUIZ_RATING_NOT_ALLOWED, không ghi');
-  it.todo('rate: chưa tự chơi xong quiz thì QUIZ_RATING_NOT_ALLOWED');
-  it.todo('rate: tài khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY');
-  it.todo(
-    'rate: quiz riêng tư, chờ duyệt, nháp hoặc bị ẩn thì QUIZ_NOT_PUBLIC',
-  );
-  it.todo('rate: gửi lại thì thay số sao, thời điểm theo clock.now()');
-  it.todo(
-    'rate: trả myRating và ratingAverage làm tròn 1 chữ số; dưới 3 lượt thì ratingAverage null',
-  );
-  it.todo(
-    'removeRating: gỡ được cả khi quiz đã bị ẩn; chưa có đánh giá vẫn trả myRating null',
-  );
-  it.todo(
-    'list, get: trả ratingAverage, ratingCount; get có token thì kèm myRating, khách thì null',
-  );
+  const OWNER_ID = '11111111-1111-4111-8111-111111111111';
+  const PLAYER: AuthUser = {
+    ...REGULAR_USER,
+    id: '66666666-6666-4666-8666-666666666666',
+    email: 'lan.pham@hcmus.edu.vn',
+    name: 'Phạm Ngọc Lan',
+  };
+  const OWNER: AuthUser = { ...REGULAR_USER, id: OWNER_ID };
+  const rating = (stars: number) => ({
+    id: '77777777-7777-4777-8777-777777777777',
+    quizId: QUIZ_ID,
+    accountId: PLAYER.id,
+    stars,
+    createdAt: NOW,
+    updatedAt: NOW,
+  });
+
+  it('recordPlay: có tài khoản đăng nhập thì ghi quiz_plays (recordAccountPlay) với clock.now(); khách chỉ tăng plays', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(publicQuiz());
+    await service.recordPlay(PLAYER, QUIZ_ID);
+    expect(repo.incrementPlays).toHaveBeenCalledWith(QUIZ_ID);
+    expect(repo.recordAccountPlay).toHaveBeenCalledWith({
+      quizId: QUIZ_ID,
+      accountId: PLAYER.id,
+      at: NOW,
+    });
+    repo.recordAccountPlay.mockClear();
+    await service.recordPlay(undefined, QUIZ_ID);
+    expect(repo.recordAccountPlay).not.toHaveBeenCalled();
+  });
+
+  it('rate: chủ quiz thì QUIZ_RATING_NOT_ALLOWED, không ghi', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(publicQuiz({ ownerId: OWNER_ID }));
+    repo.hasCompletedPlay.mockResolvedValue(true);
+    await expect(
+      service.rate(OWNER, QUIZ_ID, { stars: 5 }),
+    ).rejects.toMatchObject({
+      code: 'QUIZ_RATING_NOT_ALLOWED',
+      message: 'Không thể đánh giá quiz của chính bạn.',
+    });
+    expect(repo.upsertRating).not.toHaveBeenCalled();
+  });
+
+  it('rate: chưa tự chơi xong quiz thì QUIZ_RATING_NOT_ALLOWED', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(publicQuiz());
+    repo.hasCompletedPlay.mockResolvedValue(false);
+    await expect(
+      service.rate(PLAYER, QUIZ_ID, { stars: 4 }),
+    ).rejects.toMatchObject({
+      code: 'QUIZ_RATING_NOT_ALLOWED',
+      message: 'Hãy chơi hết quiz trước khi đánh giá.',
+    });
+    expect(repo.hasCompletedPlay).toHaveBeenCalledWith(QUIZ_ID, PLAYER.id);
+    expect(repo.upsertRating).not.toHaveBeenCalled();
+  });
+
+  it('rate: tài khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(publicQuiz());
+    await expect(
+      service.rate(QUAN_TRI, QUIZ_ID, { stars: 4 }),
+    ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
+    await expect(service.removeRating(QUAN_TRI, QUIZ_ID)).rejects.toMatchObject(
+      { code: 'REGULAR_ACCOUNT_ONLY' },
+    );
+    expect(repo.upsertRating).not.toHaveBeenCalled();
+    expect(repo.deleteRating).not.toHaveBeenCalled();
+  });
+
+  it('rate: quiz riêng tư, chờ duyệt, nháp hoặc bị ẩn thì QUIZ_NOT_PUBLIC', async () => {
+    const { service, repo } = await setup();
+    repo.hasCompletedPlay.mockResolvedValue(true);
+    for (const patch of [
+      { visibility: 'PRIVATE' as const },
+      { visibility: 'PENDING_REVIEW' as const },
+      { status: 'DRAFT' as const },
+      { publicHiddenAt: NOW },
+    ]) {
+      repo.findById.mockResolvedValue(publicQuiz(patch));
+      await expect(
+        service.rate(PLAYER, QUIZ_ID, { stars: 3 }),
+      ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLIC' });
+    }
+    repo.findById.mockResolvedValue(null);
+    await expect(
+      service.rate(PLAYER, QUIZ_ID, { stars: 3 }),
+    ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLIC' });
+    expect(repo.upsertRating).not.toHaveBeenCalled();
+  });
+
+  it('rate: gửi lại thì thay số sao, thời điểm theo clock.now()', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(publicQuiz());
+    repo.hasCompletedPlay.mockResolvedValue(true);
+    repo.upsertRating
+      .mockResolvedValueOnce(rating(4))
+      .mockResolvedValueOnce(rating(2));
+    await service.rate(PLAYER, QUIZ_ID, { stars: 4 });
+    const second = await service.rate(PLAYER, QUIZ_ID, { stars: 2 });
+    expect(repo.upsertRating).toHaveBeenNthCalledWith(2, {
+      quizId: QUIZ_ID,
+      accountId: PLAYER.id,
+      stars: 2,
+      at: NOW,
+    });
+    expect(second.myRating).toBe(2);
+  });
+
+  it('rate: trả myRating và ratingAverage làm tròn 1 chữ số; dưới 3 lượt thì ratingAverage null', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(publicQuiz());
+    repo.hasCompletedPlay.mockResolvedValue(true);
+    repo.upsertRating.mockResolvedValue(rating(5));
+    repo.ratingStats.mockResolvedValueOnce(
+      new Map([[QUIZ_ID, { average: 4.5652, count: 23 }]]),
+    );
+    await expect(service.rate(PLAYER, QUIZ_ID, { stars: 5 })).resolves.toEqual({
+      myRating: 5,
+      ratingAverage: 4.6,
+      ratingCount: 23,
+    });
+    expect(repo.ratingStats).toHaveBeenCalledWith([QUIZ_ID]);
+
+    repo.ratingStats.mockResolvedValueOnce(
+      new Map([[QUIZ_ID, { average: 5, count: 2 }]]),
+    );
+    await expect(service.rate(PLAYER, QUIZ_ID, { stars: 5 })).resolves.toEqual({
+      myRating: 5,
+      ratingAverage: null,
+      ratingCount: 2,
+    });
+  });
+
+  it('removeRating: gỡ được cả khi quiz đã bị ẩn; chưa có đánh giá vẫn trả myRating null', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(
+      publicQuiz({ visibility: 'PRIVATE', publicHiddenAt: NOW }),
+    );
+    repo.deleteRating.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    repo.ratingStats.mockResolvedValue(
+      new Map([[QUIZ_ID, { average: 3.25, count: 4 }]]),
+    );
+    await expect(service.removeRating(PLAYER, QUIZ_ID)).resolves.toEqual({
+      myRating: null,
+      ratingAverage: 3.3,
+      ratingCount: 4,
+    });
+    expect(repo.deleteRating).toHaveBeenCalledWith(QUIZ_ID, PLAYER.id);
+    await expect(service.removeRating(PLAYER, QUIZ_ID)).resolves.toMatchObject({
+      myRating: null,
+    });
+
+    repo.findById.mockResolvedValue(null);
+    await expect(service.removeRating(PLAYER, QUIZ_ID)).rejects.toMatchObject({
+      code: 'QUIZ_NOT_PUBLIC',
+    });
+  });
+
+  it('list, get: trả ratingAverage, ratingCount; get có token thì kèm myRating, khách thì null', async () => {
+    const { service, repo } = await setup();
+    repo.listPublic.mockResolvedValue({
+      items: [publicQuizListItem(), publicQuizListItem({ id: OTHER_QUIZ_ID })],
+      total: 2,
+    });
+    repo.ratingStats.mockResolvedValueOnce(
+      new Map([[QUIZ_ID, { average: 4.04, count: 5 }]]),
+    );
+    const page = await service.list({});
+    expect(repo.ratingStats).toHaveBeenCalledWith([QUIZ_ID, OTHER_QUIZ_ID]);
+    expect(page.data[0]).toMatchObject({ ratingAverage: 4, ratingCount: 5 });
+    expect(page.data[1]).toMatchObject({ ratingAverage: null, ratingCount: 0 });
+
+    repo.findById.mockResolvedValue(publicQuiz());
+    repo.ratingStats.mockResolvedValue(
+      new Map([[QUIZ_ID, { average: 4.04, count: 5 }]]),
+    );
+    repo.findRating.mockResolvedValue(rating(3));
+    await expect(service.get(QUIZ_ID, PLAYER)).resolves.toMatchObject({
+      ratingAverage: 4,
+      ratingCount: 5,
+      myRating: 3,
+    });
+    expect(repo.findRating).toHaveBeenCalledWith(QUIZ_ID, PLAYER.id);
+    repo.findRating.mockClear();
+    await expect(service.get(QUIZ_ID)).resolves.toMatchObject({
+      myRating: null,
+    });
+    expect(repo.findRating).not.toHaveBeenCalled();
+  });
+
+  it('repository: ratingStats gom một câu GROUP BY; danh sách rỗng thì không truy vấn', async () => {
+    const groupBy = jest
+      .fn()
+      .mockResolvedValue([
+        { quizId: QUIZ_ID, _avg: { stars: 4.5 }, _count: { _all: 2 } },
+      ]);
+    const repo = new PublicQuizzesPrismaRepository({
+      db: { quizRating: { groupBy } },
+    } as unknown as PrismaService);
+    await expect(repo.ratingStats([])).resolves.toEqual(new Map());
+    expect(groupBy).not.toHaveBeenCalled();
+    await expect(repo.ratingStats([QUIZ_ID, QUIZ_ID])).resolves.toEqual(
+      new Map([[QUIZ_ID, { average: 4.5, count: 2 }]]),
+    );
+    expect(groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { quizId: { in: [QUIZ_ID] } } }),
+    );
+  });
+
+  it('repository: upsert theo unique quiz_id + account_id cho lượt chơi và đánh giá', async () => {
+    const playUpsert = jest.fn().mockResolvedValue({});
+    const ratingUpsert = jest.fn().mockResolvedValue(rating(4));
+    const deleteMany = jest.fn().mockResolvedValue({ count: 0 });
+    const repo = new PublicQuizzesPrismaRepository({
+      db: {
+        quizPlay: { upsert: playUpsert },
+        quizRating: { upsert: ratingUpsert, deleteMany },
+      },
+    } as unknown as PrismaService);
+    await repo.recordAccountPlay({
+      quizId: QUIZ_ID,
+      accountId: PLAYER.id,
+      at: NOW,
+    });
+    expect(playUpsert).toHaveBeenCalledWith({
+      where: { quizId_accountId: { quizId: QUIZ_ID, accountId: PLAYER.id } },
+      create: { quizId: QUIZ_ID, accountId: PLAYER.id, completedAt: NOW },
+      update: { completedAt: NOW },
+    });
+    await repo.upsertRating({
+      quizId: QUIZ_ID,
+      accountId: PLAYER.id,
+      stars: 4,
+      at: NOW,
+    });
+    expect(ratingUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { quizId_accountId: { quizId: QUIZ_ID, accountId: PLAYER.id } },
+        update: { stars: 4, updatedAt: NOW },
+      }),
+    );
+    await expect(repo.deleteRating(QUIZ_ID, PLAYER.id)).resolves.toBe(false);
+  });
 });
 
 describe('PublicQuizzesService ảnh bìa (RB-101)', () => {
