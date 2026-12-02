@@ -92,9 +92,12 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
+  /* Cỡ chữ theo bề rộng khung chứa (cqi), không theo màn hình (vw): cột lobby bị giới hạn 980px nên vw làm PIN tràn
+     ở màn rộng và điện thoại hẹp. Khung cha đặt container-type: inline-size (live.module.css .pinBox). 7 ký tự
+     "123 456" rộng khoảng 4,3em, 20cqi giữ PIN chiếm tối đa ~86% khung. */
   .pin {
     font-family: var(--font-display);
-    font-size: clamp(48px, 7.5vw, 112px);
+    font-size: clamp(28px, 20cqi, 112px);
     line-height: 1;
     white-space: nowrap;
     font-weight: 800;
