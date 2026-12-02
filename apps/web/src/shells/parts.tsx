@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, KeyRound } from 'lucide-react';
+import { Bell, Key } from 'lucide-react';
 import { Link } from '@/lib/router';
 import { BoatMark, Wordmark } from '../ui/Brand';
 import { Ic } from '../ui/Ic';
@@ -29,7 +29,10 @@ export function LogoMark({
   );
 }
 
-/** Logo ở đầu thanh bên: bấm để về trang vào (người chơi thường), rời giao diện vai trò. */
+/**
+ * Logo ở đầu thanh bên: bấm để về trang vào (người chơi thường), rời giao diện vai trò. Logo 32px, lề trái 6px như canvas (không lề phải)
+ * để hàng đầu còn chỗ cho nút nhập mã PIN và nút thu gọn mà dòng phụ không xuống dòng.
+ */
 export function Brand() {
   const t = useT(aShell);
   return (
@@ -41,13 +44,13 @@ export function Brand() {
         alignItems: 'center',
         gap: 10,
         height: 52,
-        padding: '0 8px',
+        padding: '0 0 0 6px',
         marginBottom: 8,
         color: 'var(--ink)',
         textDecoration: 'none',
       }}
     >
-      <LogoMark />
+      <LogoMark size={32} />
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Wordmark size={20} />
         <span className="cap muted">{t('tagline')}</span>
@@ -56,23 +59,22 @@ export function Brand() {
   );
 }
 
-/** Mục thanh bên về trang vào (C-01) để nhập mã PIN tham gia phòng như người chơi thường. */
-export function JoinPinNav({ collapsed = false }: { collapsed?: boolean }) {
+/**
+ * Nút nhập mã PIN ở hàng đầu thanh bên, cạnh logo và nút thu gọn: về Trang chủ (C-01), nơi có ô nhập PIN tham gia
+ * phòng như người chơi thường. Hình vuông 32px, vùng bấm mở rộng lên 44px bằng `::after` (`.side-pin`, app.css).
+ * Thanh bên thu gọn vẫn hiện nút.
+ */
+export function JoinPinButton() {
   const t = useT(aShell);
   return (
-    <>
-      <span className="navlabel" style={{ marginTop: 8 }}>
-        <span className="navtext">{t('join.group')}</span>
-      </span>
-      <Link
-        to={P.enter}
-        className="navitem"
-        title={collapsed ? t('join.enterCode') : undefined}
-      >
-        <Ic i={KeyRound} size={18} />
-        <span className="navtext">{t('join.enterCode')}</span>
-      </Link>
-    </>
+    <Link
+      to={P.enter}
+      className="side-pin"
+      aria-label={t('join.pinLabel')}
+      title={t('join.pinTitle')}
+    >
+      <Ic i={Key} size={18} />
+    </Link>
   );
 }
 

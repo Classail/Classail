@@ -26,7 +26,7 @@ import {
 } from '../lib/session';
 import { AccountMenu } from './AccountMenu';
 import { useIsMobile } from '../mock/demo';
-import { Bell_, Brand, JoinPinNav, LogoMark } from './parts';
+import { Bell_, Brand, JoinPinButton, LogoMark } from './parts';
 import { ClassNavGroup, useSideCollapsed } from './TeacherClassNav';
 import { useT } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
@@ -468,6 +468,7 @@ export function TeacherShell({
           ) : (
             <Brand />
           )}
+          <JoinPinButton />
           <button
             type="button"
             className="btn btn-ghost btn-icon btn-sm side-toggle"
@@ -492,7 +493,6 @@ export function TeacherShell({
           <ClassNavGroup collapsed={collapsed} allActive={onClassList} />
         )}
         {tail.map(link)}
-        {role !== 'admin' && <JoinPinNav collapsed={collapsed} />}
         <div style={{ flex: 1 }} />
         <AccountMenu rail={collapsed} />
       </nav>
