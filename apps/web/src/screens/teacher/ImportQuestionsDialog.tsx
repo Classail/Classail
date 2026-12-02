@@ -1,14 +1,23 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { BookOpen, Download, ExternalLink } from 'lucide-react';
 import {
-  QUESTION_IMPORT_COLUMNS,
   QUESTION_IMPORT_FORMATS,
   QUESTION_IMPORT_LIMITS,
   type QuestionImportPreview,
   type QuizDetail,
 } from '@aquora/contracts';
-import { Button, btnClass, Dialog, Notice, TextField, toast } from '../../ui';
+import {
+  Button,
+  btnClass,
+  Dialog,
+  Ic,
+  Notice,
+  TextField,
+  toast,
+} from '../../ui';
+import { P } from '../../routes';
 import { downloadFile, errorMessage } from '../../lib/api';
 import { importPreview, importAsNewQuiz, importTemplatePath } from './quizApi';
 import { QUESTION_LABELS } from './validate';
@@ -31,7 +40,6 @@ export function ImportQuestionsDialog({
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [guide, setGuide] = useState(false);
   const t = useT(dImportQuestions);
   const tc = useT(common);
   const fileNameId = useId();
@@ -41,7 +49,11 @@ export function ImportQuestionsDialog({
     setPreview(null);
     setError('');
     if (!next.size || next.size > QUESTION_IMPORT_LIMITS.maxBytes) {
-      setError(tr(dImportQuestions, 'tooLarge'));
+      setError(
+        tr(dImportQuestions, 'tooLarge', {
+          mb: QUESTION_IMPORT_LIMITS.maxBytes / (1024 * 1024),
+        }),
+      );
       return;
     }
     setBusy(true);
@@ -96,13 +108,38 @@ export function ImportQuestionsDialog({
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <p className="sm muted">{t('intro')}</p>
+        <div
+          className="sm"
+          style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+        >
+          <p>
+            {t('intro', {
+              mb: QUESTION_IMPORT_LIMITS.maxBytes / (1024 * 1024),
+              count: QUESTION_IMPORT_LIMITS.maxQuestions,
+            })}
+          </p>
+          <p className="muted">{t('reject')}</p>
+        </div>
+        {/* Mở ở thẻ mới để hộp nhập và tệp đang chọn vẫn giữ nguyên. */}
+        <a
+          href={P.quizImportFormat}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={btnClass({ variant: 'soft' })}
+          style={{ alignSelf: 'flex-start' }}
+        >
+          <Ic i={BookOpen} size={18} />
+          {t('formatGuide')}
+          <Ic i={ExternalLink} size={16} />
+          <span className="sr-only">{t('newTab')}</span>
+        </a>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {QUESTION_IMPORT_FORMATS.map((format) => (
             <Button
               key={format}
               size="sm"
               variant="secondary"
+              icon={Download}
               disabled={busy}
               onClick={() => {
                 void downloadFile(
@@ -119,28 +156,6 @@ export function ImportQuestionsDialog({
             </Button>
           ))}
         </div>
-        <Button variant="ghost" onClick={() => setGuide((v) => !v)}>
-          {guide ? t('hideGuide') : t('showGuide')}
-        </Button>
-        {guide && (
-          <div
-            className="sm"
-            style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-          >
-            <p>
-              {t('guide.headerBefore')}{' '}
-              <code>{QUESTION_IMPORT_COLUMNS.join(', ')}</code>
-              {t('guide.headerAfter')}
-            </p>
-            <ul>
-              <li>{t('guide.type')}</li>
-              <li>{t('guide.options')}</li>
-              <li>{t('guide.answer')}</li>
-              <li>{t('guide.blank')}</li>
-            </ul>
-            <p>{Object.values(QUESTION_LABELS).join(', ')}.</p>
-          </div>
-        )}
         {/* Ô tệp gốc ẩn trong nhãn dạng nút (vẫn nhận Tab và Enter/Space); chữ gốc "Choose File / No file chosen"
             của trình duyệt không dịch được và lệch khi đặt trong khung .input. */}
         <div className="field">

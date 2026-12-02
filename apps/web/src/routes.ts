@@ -54,6 +54,7 @@ export const P = {
   quizEdit: (id: string) => `/teacher/quizzes/${id}`, // T-02
   quizPublish: (id: string) => `/teacher/quizzes/${id}/publish`, // T-03
   quizHost: (id: string) => `/teacher/quizzes/${id}/host`, // T-04
+  quizImportFormat: '/teacher/quizzes/import-format', // Mẫu định dạng tệp nhập câu hỏi (F9), mở từ hộp nhập
   activities: '/teacher/activities', // T-10
   assignment: (id: string) => `/teacher/assignments/${id}`, // T-08
   report: (id: string) => `/teacher/activities/${id}/report`, // T-09 (live_* hoặc asg_*)
