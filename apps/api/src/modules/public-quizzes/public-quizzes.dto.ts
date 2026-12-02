@@ -10,11 +10,13 @@ import {
   Min,
 } from 'class-validator';
 import {
+  QUIZ_RATING_STARS,
   QUIZ_REPORT_NOTE_MAX_LENGTH,
   QUIZ_REPORT_REASONS,
   type PracticeAnswerRequest,
   type PublicQuizQuery,
   type QuizReportReason,
+  type RateQuizRequest,
   type ReportQuizRequest,
 } from '@aquora/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
@@ -64,4 +66,17 @@ export class ReportQuizDto implements ReportQuizRequest {
     message: `Ghi chú tối đa ${QUIZ_REPORT_NOTE_MAX_LENGTH} ký tự.`,
   })
   note?: string;
+}
+
+/** PUT /public-quizzes/{quizId}/rating (RB-102). */
+export class RateQuizDto implements RateQuizRequest {
+  @ApiProperty({
+    minimum: QUIZ_RATING_STARS.min,
+    maximum: QUIZ_RATING_STARS.max,
+    example: 4,
+  })
+  @IsInt({ message: 'Số sao phải là số nguyên.' })
+  @Min(QUIZ_RATING_STARS.min, { message: 'Chọn từ 1 đến 5 sao.' })
+  @Max(QUIZ_RATING_STARS.max, { message: 'Chọn từ 1 đến 5 sao.' })
+  stars!: number;
 }

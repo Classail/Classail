@@ -282,6 +282,8 @@ model Account {
   paperExams         PaperExam[]
   paperSheets        PaperSheet[]          @relation("PaperSheetStudent")
   quizReports        QuizReport[]
+  quizRatings        QuizRating[]
+  quizPlays          QuizPlay[]
   essayExams         EssayExam[]
   essayScripts       EssayScript[]         @relation("EssayScriptStudent")
   essayScoreEvents   EssayScoreEvent[]     @relation("EssayScoreEventActor")
@@ -375,6 +377,9 @@ model Quiz {
   publishedAt    DateTime?      @map("published_at") @db.Timestamptz(3)
   /// Đội vận hành ẩn khỏi danh sách công khai sau báo cáo vi phạm (RB-68); khác null thì không bật Công khai lại được.
   publicHiddenAt DateTime?      @map("public_hidden_at") @db.Timestamptz(3)
+  /// Ảnh bìa (BR-22, RB-101): đường dẫn trong bucket riêng tư `quiz-covers` dạng `<quizId>/<uuid>.webp`; null khi chưa có.
+  /// Web nhận URL ký có hạn, không nhận đường dẫn này.
+  coverImagePath String?        @map("cover_image_path")
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -388,6 +393,8 @@ model Quiz {
   subjects     SubjectQuiz[]
   reports      QuizReport[]
   moderations  QuizModeration[]
+  ratings      QuizRating[]
+  accountPlays QuizPlay[]
 
   @@index([ownerId])
   @@index([visibility, status])
@@ -790,6 +797,43 @@ model QuizReport {
   @@index([createdAt])
   @@index([resolvedAt, quizId])
   @@map("quiz_reports")
+}
+
+/// Lượt tự chơi xong quiz công khai theo tài khoản (RB-102, DR-30): điều kiện để đánh giá sao. Mỗi tài khoản một dòng
+/// cho mỗi quiz, chơi xong lần nữa thì cập nhật completedAt. Khách không có dòng; quizzes.plays vẫn đếm mọi lượt (RB-45).
+model QuizPlay {
+  id          String   @id @default(uuid()) @db.Uuid
+  quizId      String   @map("quiz_id") @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  /// Lần chơi xong gần nhất.
+  completedAt DateTime @map("completed_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  quiz    Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, accountId])
+  @@index([quizId])
+  @@map("quiz_plays")
+}
+
+/// Đánh giá sao quiz công khai (BR-23, RB-102, DR-29): mỗi tài khoản một đánh giá cho một quiz, đổi hoặc gỡ được.
+/// Trung bình và số lượt tính lúc đọc (không lưu sẵn trên quizzes); xoá quiz hay tài khoản thì xoá theo.
+model QuizRating {
+  id        String   @id @default(uuid()) @db.Uuid
+  quizId    String   @map("quiz_id") @db.Uuid
+  accountId String   @map("account_id") @db.Uuid
+  /// Từ 1 đến 5 (QUIZ_RATING_STARS ở @aquora/contracts); API kiểm tra, database thêm CHECK.
+  stars     Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  quiz    Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, accountId])
+  @@index([quizId])
+  @@map("quiz_ratings")
 }
 
 /// Nhật ký thao tác quan trọng (NFR-07, RB-69, DR-19). Không khoá ngoại để dòng còn lại khi tài khoản, lớp hay quiz bị

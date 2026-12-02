@@ -49,6 +49,7 @@ Staging tự deploy từ `main`: merge vào `main`, CI xanh thì `deploy-staging
 | SMTP riêng, Rate Limits và mẫu email tiếng Việt | Supabase gửi bằng SMTP mặc định: vài email mỗi giờ, chỉ tới email thành viên tổ chức Supabase, mẫu tiếng Anh. Kích hoạt hay mời sinh viên thật không tới hộp thư | `docs/operations/email.md`       |
 | Cloudflare Turnstile (Vercel và Supabase)       | Đăng nhập, đăng ký, quên mật khẩu không có CAPTCHA                                                                                                               | `docs/operations/runbook.md` 8.2 |
 | Sentry DSN (Render và Vercel)                   | Không theo dõi lỗi; chỉ có log Render và log Supabase                                                                                                            | Mục 1.3, 1.4                     |
+| Bucket `quiz-covers` riêng tư                   | Tải ảnh bìa quiz trả `503 FILE_STORAGE_UNAVAILABLE`; thẻ quiz không có ảnh bìa                                                                                   | Mục 1.1 bước 7                   |
 | Render gói không ngủ (API và Key Value)         | `health-check` giữ API thức nhưng không bảo đảm; không đủ cho đo tải và buổi thử                                                                                 | Mục 1.3 bước 3                   |
 
 **Không làm ở staging:** không chứa dữ liệu thật (mật khẩu seed công khai trong repo), không dùng database dev dùng chung, không có tên miền riêng, sao lưu tự động hay SMTP của bản phát hành; các phần đó thuộc production ([production.md](production.md)).
@@ -73,6 +74,7 @@ Thứ tự quan trọng vì mỗi bước cần địa chỉ của bước trư�
 4. **Authentication → URL Configuration** (sau khi có địa chỉ Vercel ở 1.4): Site URL là địa chỉ web staging, thêm `https://<địa chỉ web staging>/**` vào Redirect URLs.
 5. SMTP mặc định của Supabase chỉ gửi vài email mỗi giờ và chỉ tới email của thành viên tổ chức Supabase; mẫu email chỉ sửa được sau khi bật SMTP riêng. Buổi thử dùng tài khoản tạo sẵn bằng seed; cần gửi tới người khác thì cấu hình SMTP riêng ở **Authentication → Emails → SMTP Settings** theo `docs/operations/email.md`.
 6. **Storage → New bucket**: tên `paper-sheets`, **tắt Public bucket**, giới hạn kích thước tệp 5 MB, MIME `image/jpeg`. Ảnh phiếu trắc nghiệm và tự luận lưu ở đây ([backend/paper-exams.md](backend/paper-exams.md) mục 5); chưa có bucket thì gửi ảnh trang phiếu trả `503 FILE_STORAGE_UNAVAILABLE`.
+7. **Storage → New bucket**: tên `quiz-covers`, **tắt Public bucket**, giới hạn kích thước tệp 2 MB, MIME `image/webp` (API đã đổi mọi ảnh sang WebP trước khi lưu). Ảnh bìa quiz lưu ở đây, web nhận URL ký có hạn 1 giờ (BRD v1.0 RB-101, [backend/rest-api.md](backend/rest-api.md) mục Quizzes); chưa có bucket thì `PUT /quizzes/{id}/cover` trả `503 FILE_STORAGE_UNAVAILABLE`, danh sách quiz vẫn hiện nhưng không có ảnh bìa.
 
 ### 1.2 Image đầu tiên
 

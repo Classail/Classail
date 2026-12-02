@@ -115,4 +115,21 @@ export interface QuizzesRepository {
   applyRevision(revisionId: string, targetId: string, at: Date): Promise<void>;
 
   delete(id: string): Promise<void>;
+
+  /**
+   * Đặt hoặc xoá (null) đường dẫn ảnh bìa trong bucket `quiz-covers` (RB-101); trả quiz sau khi đổi. Không tăng
+   * version: ảnh bìa không phải nội dung soạn, không làm hỏng bản nháp đang mở ở tab khác.
+   */
+  setCoverImagePath(
+    id: string,
+    path: string | null,
+  ): Promise<QuizWithQuestions>;
+
+  /**
+   * Trung bình sao (chưa làm tròn) và số lượt đánh giá của từng quiz trong `quizIds` (RB-102), một câu GROUP BY.
+   * Quiz chưa có đánh giá thì không có trong Map (coi như { average: null, count: 0 }).
+   */
+  ratingStats(
+    quizIds: string[],
+  ): Promise<Map<string, { average: number; count: number }>>;
 }

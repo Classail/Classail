@@ -233,3 +233,10 @@ export class DuplicateQuizDto implements DuplicateQuizRequest {
   @MaxLength(120)
   title?: string;
 }
+
+/** Ảnh bìa nhận từ multipart, trường `file` (FileInterceptor của @nestjs/platform-express; RB-101). */
+export interface UploadedCoverFile {
+  buffer: Buffer;
+  mimetype: string;
+  size: number;
+}

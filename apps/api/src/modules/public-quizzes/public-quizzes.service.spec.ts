@@ -68,6 +68,7 @@ const publicQuizListItem = (
   revisionOfId: null,
   publishedAt: NOW,
   publicHiddenAt: null,
+  coverImagePath: null,
   createdAt: NOW,
   updatedAt: NOW,
   _count: { questions: 2 },
@@ -89,6 +90,7 @@ const publicQuiz = (
   revisionOfId: null,
   publishedAt: NOW,
   publicHiddenAt: null,
+  coverImagePath: null,
   createdAt: NOW,
   updatedAt: NOW,
   questions: [],
@@ -100,7 +102,13 @@ async function setup() {
     listPublic: jest.fn(),
     findById: jest.fn(),
     incrementPlays: jest.fn(),
+    recordAccountPlay: jest.fn(),
     createReport: jest.fn(),
+    ratingStats: jest.fn().mockResolvedValue(new Map()),
+    findRating: jest.fn().mockResolvedValue(null),
+    upsertRating: jest.fn(),
+    deleteRating: jest.fn(),
+    hasCompletedPlay: jest.fn(),
   };
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -243,6 +251,10 @@ describe('PublicQuizzesService', () => {
         questionCount: 2,
         plays: 128,
         updatedAt: NOW.toISOString(),
+        coverImageUrl: null,
+        coverImageUrlExpiresAt: null,
+        ratingAverage: null,
+        ratingCount: 0,
       });
       expect(result.data[0]).not.toHaveProperty('email');
       expect(result.data[0]).not.toHaveProperty('owner');
@@ -680,4 +692,32 @@ describe('PublicQuizzesPrismaRepository.createReport', () => {
     createReport.mockRejectedValue(failure);
     await expect(repo.createReport(data)).rejects.toBe(failure);
   });
+});
+
+describe('PublicQuizzesService đánh giá sao (RB-102)', () => {
+  it.todo(
+    'recordPlay: có tài khoản đăng nhập thì ghi quiz_plays (recordAccountPlay) với clock.now(); khách chỉ tăng plays',
+  );
+  it.todo('rate: chủ quiz thì QUIZ_RATING_NOT_ALLOWED, không ghi');
+  it.todo('rate: chưa tự chơi xong quiz thì QUIZ_RATING_NOT_ALLOWED');
+  it.todo('rate: tài khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY');
+  it.todo(
+    'rate: quiz riêng tư, chờ duyệt, nháp hoặc bị ẩn thì QUIZ_NOT_PUBLIC',
+  );
+  it.todo('rate: gửi lại thì thay số sao, thời điểm theo clock.now()');
+  it.todo(
+    'rate: trả myRating và ratingAverage làm tròn 1 chữ số; dưới 3 lượt thì ratingAverage null',
+  );
+  it.todo(
+    'removeRating: gỡ được cả khi quiz đã bị ẩn; chưa có đánh giá vẫn trả myRating null',
+  );
+  it.todo(
+    'list, get: trả ratingAverage, ratingCount; get có token thì kèm myRating, khách thì null',
+  );
+});
+
+describe('PublicQuizzesService ảnh bìa (RB-101)', () => {
+  it.todo(
+    'list, get: quiz có ảnh bìa thì trả URL ký và giờ hết hạn; kho ảnh lỗi ở list thì thẻ không có ảnh',
+  );
 });

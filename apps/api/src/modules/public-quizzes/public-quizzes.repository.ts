@@ -3,6 +3,7 @@ import type {
   Account,
   Question,
   Quiz,
+  QuizRating,
   QuizReport,
 } from '../../generated/prisma/client';
 
@@ -17,6 +18,12 @@ export type PublicQuizWithQuestions = Quiz & {
   owner: Pick<Account, 'name'>;
   questions: Question[];
 };
+
+/** Trung bình sao chưa làm tròn và số lượt đánh giá của một quiz (RB-102). */
+export interface QuizRatingStats {
+  average: number;
+  count: number;
+}
 
 export interface PublicQuizListFilter {
   q?: string;
@@ -48,6 +55,16 @@ export interface PublicQuizzesRepository {
   incrementPlays(id: string): Promise<void>;
 
   /**
+   * Ghi tài khoản đã tự chơi xong quiz (bảng quiz_plays, RB-102, DR-30): upsert theo unique quiz_id + account_id, lần
+   * đầu tạo dòng với completedAt = `at`, các lần sau chỉ cập nhật completedAt. Gửi đồng thời không tạo hai dòng.
+   */
+  recordAccountPlay(data: {
+    quizId: string;
+    accountId: string;
+    at: Date;
+  }): Promise<void>;
+
+  /**
    * Ghi một báo cáo vi phạm (RB-67, DR-18). Trả null khi tài khoản đã báo cáo quiz này (vi phạm unique
    * quiz_id + reporter_id, mã Prisma P2002), để service trả QUIZ_ALREADY_REPORTED.
    */
@@ -58,4 +75,33 @@ export interface PublicQuizzesRepository {
     note: string;
     createdAt: Date;
   }): Promise<QuizReport | null>;
+
+  /**
+   * Trung bình sao (chưa làm tròn) và số lượt đánh giá của từng quiz trong `quizIds`, một câu GROUP BY (RB-102).
+   * Quiz chưa có đánh giá thì không có trong Map.
+   */
+  ratingStats(quizIds: string[]): Promise<Map<string, QuizRatingStats>>;
+
+  /** Đánh giá của một tài khoản cho một quiz, null khi chưa chấm. */
+  findRating(quizId: string, accountId: string): Promise<QuizRating | null>;
+
+  /**
+   * Tạo hoặc thay số sao (upsert theo unique quiz_id + account_id, nên gửi đồng thời không tạo hai dòng); `at` là
+   * createdAt khi tạo, updatedAt khi thay.
+   */
+  upsertRating(data: {
+    quizId: string;
+    accountId: string;
+    stars: number;
+    at: Date;
+  }): Promise<QuizRating>;
+
+  /** Xoá đánh giá của tài khoản cho quiz; trả false khi không có dòng nào để xoá. */
+  deleteRating(quizId: string, accountId: string): Promise<boolean>;
+
+  /**
+   * Tài khoản đã tự chơi xong quiz này chưa (điều kiện đánh giá, RB-102): có dòng quiz_plays của quiz và tài khoản
+   * (ghi bởi recordAccountPlay khi POST /public-quizzes/{id}/plays có đăng nhập).
+   */
+  hasCompletedPlay(quizId: string, accountId: string): Promise<boolean>;
 }

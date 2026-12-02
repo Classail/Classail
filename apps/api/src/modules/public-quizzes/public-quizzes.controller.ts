@@ -1,12 +1,14 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -15,6 +17,7 @@ import type {
   PracticeAnswerResponse,
   PublicQuizDetail,
   PublicQuizSummary,
+  QuizRatingState,
   QuizReportReceipt,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -24,6 +27,7 @@ import { RateLimit } from '../../common/http/rate-limit';
 import {
   PracticeAnswerDto,
   PublicQuizQueryDto,
+  RateQuizDto,
   ReportQuizDto,
 } from './public-quizzes.dto';
 import { PublicQuizzesService } from './public-quizzes.service';
@@ -52,12 +56,14 @@ export class PublicQuizzesController {
   @Public()
   @Get(':quizId')
   @ApiOperation({
-    summary: 'Thông tin và câu hỏi để tự chơi, không có đáp án (P-02, RB-45)',
+    summary:
+      'Thông tin và câu hỏi để tự chơi, không có đáp án; có token thì kèm myRating (P-02, RB-45, RB-102)',
   })
   get(
+    @CurrentUser() user: AuthUser | undefined,
     @Param('quizId', ParseUUIDPipe) quizId: string,
   ): Promise<PublicQuizDetail> {
-    return this.publicQuizzes.get(quizId);
+    return this.publicQuizzes.get(quizId, user);
   }
 
   @Public()
@@ -99,5 +105,27 @@ export class PublicQuizzesController {
     @Body() dto: ReportQuizDto,
   ): Promise<QuizReportReceipt> {
     return this.publicQuizzes.report(user, quizId, dto);
+  }
+
+  @Put(':quizId/rating')
+  @ApiOperation({
+    summary:
+      'Chấm hoặc đổi số sao, cần đăng nhập và đã tự chơi xong quiz (P-02, RB-102)',
+  })
+  rate(
+    @CurrentUser() user: AuthUser,
+    @Param('quizId', ParseUUIDPipe) quizId: string,
+    @Body() dto: RateQuizDto,
+  ): Promise<QuizRatingState> {
+    return this.publicQuizzes.rate(user, quizId, dto);
+  }
+
+  @Delete(':quizId/rating')
+  @ApiOperation({ summary: 'Gỡ đánh giá của mình (P-02, RB-102)' })
+  removeRating(
+    @CurrentUser() user: AuthUser,
+    @Param('quizId', ParseUUIDPipe) quizId: string,
+  ): Promise<QuizRatingState> {
+    return this.publicQuizzes.removeRating(user, quizId);
   }
 }

@@ -37,6 +37,23 @@ export interface StorageBucket {
     path: string,
     expiresIn: number,
   ): Promise<{ data: { signedUrl: string } | null; error: StorageError }>;
+  /** Ký nhiều đường dẫn trong một lượt gọi (danh sách quiz có ảnh bìa). */
+  createSignedUrls(
+    paths: string[],
+    expiresIn: number,
+  ): Promise<{
+    data: Array<{
+      path: string | null;
+      signedUrl: string;
+      error: string | null;
+    }> | null;
+    error: StorageError;
+  }>;
+  /** Chép một tệp trong cùng bucket (nhân bản quiz dùng lại ảnh bìa). */
+  copy(
+    fromPath: string,
+    toPath: string,
+  ): Promise<{ data: { path: string } | null; error: StorageError }>;
   remove(paths: string[]): Promise<{ error: StorageError }>;
   download(path: string): Promise<{ data: Blob | null; error: StorageError }>;
 }

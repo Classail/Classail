@@ -48,6 +48,7 @@ const baseQuiz = {
   revisionOfId: null,
   publishedAt: NOW,
   publicHiddenAt: null,
+  coverImagePath: null,
   createdAt: NOW,
   updatedAt: NOW,
 };

@@ -21,6 +21,7 @@ import {
 import { toQuizSummary, validateQuestionInput } from './quizzes.mapper';
 import { QuizzesService } from './quizzes.service';
 import { QUIZ_MODERATOR, QuizModeratorError } from './quiz-moderator';
+import { QUIZ_COVER_IMAGE_STORE } from './quiz-cover.image-store';
 
 // Mẫu unit test cho service: repository là đối tượng giả (jest.fn), không cần database.
 // Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong.
@@ -50,6 +51,7 @@ const quiz = (patch: Partial<QuizWithQuestions> = {}): QuizWithQuestions => ({
   revisionOfId: null,
   publishedAt: NOW,
   publicHiddenAt: null,
+  coverImagePath: null,
   createdAt: NOW,
   updatedAt: NOW,
   questions: [],
@@ -92,6 +94,16 @@ async function setup() {
     recordModeration: jest.fn(),
     withdrawPendingModerations: jest.fn(),
     logModerationCall: jest.fn().mockResolvedValue(undefined),
+    setCoverImagePath: jest.fn(),
+    ratingStats: jest.fn().mockResolvedValue(new Map()),
+  };
+  // Kho ảnh bìa giả (RB-101).
+  const covers = {
+    put: jest.fn(),
+    signedUrl: jest.fn(),
+    signedUrls: jest.fn().mockResolvedValue(new Map()),
+    copy: jest.fn(),
+    remove: jest.fn().mockResolvedValue(undefined),
   };
   // AI kiểm duyệt giả: mặc định an toàn; từng test đổi kết quả (RB-99).
   const moderator: { configured: boolean; check: jest.Mock } = {
@@ -114,9 +126,16 @@ async function setup() {
       { provide: QUIZZES_REPOSITORY, useValue: repo },
       { provide: ClockService, useValue: { now: () => NOW } },
       { provide: QUIZ_MODERATOR, useValue: moderator },
+      { provide: QUIZ_COVER_IMAGE_STORE, useValue: covers },
     ],
   }).compile();
-  return { service: moduleRef.get(QuizzesService), repo, moderator, events };
+  return {
+    service: moduleRef.get(QuizzesService),
+    repo,
+    moderator,
+    events,
+    covers,
+  };
 }
 
 describe('QuizzesService', () => {
@@ -279,6 +298,8 @@ describe('QuizzesService', () => {
         publishedAt: null,
         updatedAt: NOW.toISOString(),
         moderation: null,
+        coverImageUrl: null,
+        coverImageUrlExpiresAt: null,
       });
     });
     it('chặn tài khoản quản trị tổ chức trước khi ghi dữ liệu (RB-43)', async () => {
@@ -1140,6 +1161,8 @@ describe('QuizzesService', () => {
         revisionOfId: null,
         publishedAt: null,
         updatedAt: NOW.toISOString(),
+        coverImageUrl: null,
+        coverImageUrlExpiresAt: null,
         questions: [
           {
             id: '77777777-7777-4777-8777-777777777771',
@@ -2549,4 +2572,38 @@ describe('QuizzesService audit sau ghi thành công', () => {
     await service.updateVisibility(HA, quiz().id, { visibility: 'PUBLIC' });
     expect(events.emit).not.toHaveBeenCalled();
   });
+});
+
+describe('QuizzesService ảnh bìa (RB-101)', () => {
+  it.todo(
+    'putCover: không phải chủ quiz thì NOT_OWNER; tài khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY',
+  );
+  it.todo('putCover: bản sửa thì VERSION_CONFLICT, không gọi covers.put');
+  it.todo('putCover: thiếu tệp, sai MIME hoặc quá 2 MB thì QUIZ_COVER_INVALID');
+  it.todo(
+    'putCover: sharp không đọc được ảnh thì QUIZ_COVER_INVALID; FILE_STORAGE_UNAVAILABLE ném lại nguyên',
+  );
+  it.todo(
+    'putCover: lưu đường dẫn mới, xoá ảnh cũ sau khi ghi; không tăng version',
+  );
+  it.todo('putCover: ghi database lỗi thì xoá ảnh vừa tải lên');
+  it.todo(
+    'putCover: quiz đang công khai hay bị ẩn vẫn đổi được, không gọi AI kiểm duyệt',
+  );
+  it.todo(
+    'removeCover: gỡ ảnh, trả coverImageUrl null; chưa có ảnh thì trả chi tiết không lỗi',
+  );
+  it.todo(
+    'get, list: có ảnh bìa thì trả URL ký và giờ hết hạn; kho ảnh lỗi ở list thì thẻ không có ảnh',
+  );
+  it.todo(
+    'duplicate: chép ảnh bìa sang bản sao; chép lỗi thì bản sao không có ảnh, nhân bản vẫn thành công',
+  );
+  it.todo('remove: xoá quiz thì xoá ảnh bìa trong bucket');
+});
+
+describe('QuizzesService.list đánh giá sao (RB-102)', () => {
+  it.todo(
+    'trả ratingCount và ratingAverage làm tròn 1 chữ số; dưới 3 lượt thì ratingAverage null',
+  );
 });
