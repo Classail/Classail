@@ -45,7 +45,7 @@ export const aAuth = defineMessages(
       forgot: 'Quên mật khẩu?',
       submitting: 'Đang đăng nhập…',
       submit: 'Đăng nhập',
-      loadFailed: 'Không tải được tài khoản. Kiểm tra máy chủ rồi thử lại.',
+      loadFailed: 'Không tải được tài khoản. Đợi một lát rồi đăng nhập lại.',
       noSupabaseDev:
         'Máy này chạy không có Supabase: chọn một tài khoản mẫu bên dưới.',
       devAccountMissing:
@@ -170,7 +170,8 @@ export const aAuth = defineMessages(
       forgot: 'Forgot password?',
       submitting: 'Signing in…',
       submit: 'Sign in',
-      loadFailed: "Couldn't load your account. Check the server and try again.",
+      loadFailed:
+        "Couldn't load your account. Wait a moment and sign in again.",
       noSupabaseDev:
         'This machine runs without Supabase: pick a sample account below.',
       devAccountMissing:

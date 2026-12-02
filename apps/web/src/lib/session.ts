@@ -11,12 +11,15 @@ import {
   ApiError,
   authHeaders,
   getDevAccountId,
+  isTransientError,
+  retryTransient,
   setDevAccountId,
 } from './api';
 import { getSupabase, signOut as supabaseSignOut } from './supabase';
 import { applyAccountTheme } from './theme';
 import { applyAccountLocale, tr } from './i18n/core';
 import { aShell } from './i18n/messages/a-shell';
+import { common } from './i18n/messages/common';
 
 /**
  * Phiên đăng nhập của web: hồ sơ người đang đăng nhập lấy từ GET /me (giao diện được dùng, tổ chức, vai trò
@@ -43,6 +46,8 @@ type SessionState = {
   setUnread: (n: number) => void;
   status: SessionStatus;
   error: string;
+  /** Đang thử lại /me vì máy chủ chưa phản hồi (đang ngủ hay khởi động lại); màn chờ báo cho người dùng. */
+  waking: boolean;
   mode: Mode;
   /** Tải lại hồ sơ từ /me (sau đăng nhập, đổi tên, đổi tổ chức, chấp nhận lời mời…). */
   load: () => Promise<MeResponse | null>;
@@ -68,6 +73,7 @@ export const useSession = create<SessionState>()((set, get) => ({
   setUnread: (unread) => set({ unread }),
   status: 'loading',
   error: '',
+  waking: false,
   mode: 'teacher',
   load: async () => {
     const headers = await authHeaders();
@@ -76,24 +82,32 @@ export const useSession = create<SessionState>()((set, get) => ({
       return null;
     }
     try {
-      const me = await api<MeResponse>('/me');
+      // Render gói Free ngủ khi không ai gọi: lần gọi đầu có thể lỗi mạng (trình duyệt báo CORS) hay 502, 503
+      // trong lúc máy chủ khởi động. Thử lại có giãn cách thay vì báo lỗi ngay (docs/staging.md mục 5).
+      const me = await retryTransient(() => api<MeResponse>('/me'), {
+        onRetry: () => set({ waking: true }),
+      });
       const saved = readMode();
       const mode = saved && me.modes.includes(saved) ? saved : defaultMode(me);
       applyAccountTheme(me.theme);
       applyAccountLocale(me.locale);
-      set({ me, status: 'ready', error: '', mode });
+      set({ me, status: 'ready', error: '', waking: false, mode });
       void get().loadUnread();
       return me;
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         if (getDevAccountId()) setDevAccountId(null);
-        set({ me: null, status: 'anonymous', error: '' });
+        set({ me: null, status: 'anonymous', error: '', waking: false });
         return null;
       }
       set({
         status: get().me ? 'ready' : 'error',
-        error:
-          e instanceof ApiError ? e.message : tr(aShell, 'session.loadFailed'),
+        waking: false,
+        error: isTransientError(e)
+          ? tr(common, 'error.serverUnavailable')
+          : e instanceof ApiError
+            ? e.message
+            : tr(aShell, 'session.loadFailed'),
       });
       return get().me;
     }

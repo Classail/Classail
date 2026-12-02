@@ -13,6 +13,7 @@ import { P } from '@/routes';
 import { ErrorState, SkelCards } from '@/ui';
 import { useT } from '@/lib/i18n';
 import { aShell } from '@/lib/i18n/messages/a-shell';
+import { common } from '@/lib/i18n/messages/common';
 import { api, errorMessage } from '@/lib/api';
 import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
 import { useState } from 'react';
@@ -20,12 +21,20 @@ import { Button, Card } from '@/ui';
 import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
 
 function SessionLoading() {
+  const waking = useSession((s) => s.waking);
+  const t = useT(common);
   return (
     <div
       className="aq page-bg"
       style={{ minHeight: '100vh', padding: 28 }}
       aria-busy="true"
     >
+      {/* Máy chủ đang khởi động (session.ts thử lại /me): nói rõ để người dùng chờ thay vì tải lại trang. */}
+      {waking && (
+        <p role="status" className="sm" style={{ marginBottom: 16 }}>
+          {t('error.serverWaking')}
+        </p>
+      )}
       <SkelCards n={3} />
     </div>
   );
