@@ -46,7 +46,7 @@ export const aShell = defineMessages(
     mode: {
       admin: 'Quản trị tổ chức',
       learner: 'Người học',
-      teacher: 'Giáo viên',
+      teacher: 'Giảng viên',
       author: 'Soạn quiz',
     },
     menu: {
@@ -55,7 +55,7 @@ export const aShell = defineMessages(
       switchTo: 'Sang {mode}',
       registerOrg: 'Đăng ký tổ chức',
       activities: 'Hoạt động',
-      open: 'Tài khoản {name}',
+      open: 'Tài khoản: {name}, {role}',
       signOut: 'Đăng xuất',
     },
     public: {
@@ -77,7 +77,7 @@ export const aShell = defineMessages(
       orgText:
         'Lớp học, bài được giao và giao diện Người học chỉ dành cho thành viên của một tổ chức (trường). Nhờ quản trị viên của trường mời bạn vào tổ chức với vai trò Giảng viên hoặc Người học. Bạn vẫn soạn quiz và mở live bằng PIN được.',
       roleText:
-        'Quản trị tổ chức dùng tài khoản riêng, tách khỏi Giáo viên và Người học. Đăng nhập bằng tài khoản có vai trò phù hợp để mở trang này.',
+        'Quản trị tổ chức dùng tài khoản riêng, tách khỏi Giảng viên và Người học. Đăng nhập bằng tài khoản có vai trò phù hợp để mở trang này.',
       genericText:
         'Nội dung này thuộc về người khác. Về trang chính hoặc nhờ chủ sở hữu chia sẻ đúng cách.',
       classText:
@@ -144,7 +144,7 @@ export const aShell = defineMessages(
       switchTo: 'Switch to {mode}',
       registerOrg: 'Register an organization',
       activities: 'Activities',
-      open: 'Account: {name}',
+      open: 'Account: {name}, {role}',
       signOut: 'Sign out',
     },
     public: {

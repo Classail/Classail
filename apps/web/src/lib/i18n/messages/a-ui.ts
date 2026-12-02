@@ -23,13 +23,15 @@ export const aUi = defineMessages(
       'class-archived': 'Đã lưu trữ',
     },
     role: {
-      teacher: 'Giáo viên',
+      teacher: 'Giảng viên',
       personal: 'Cá nhân',
       learner: 'Người học',
       guest: 'Khách',
       admin: 'Quản trị tổ chức',
       invite: 'Tổ chức',
+      platform: 'Quản trị nền tảng',
     },
+    roleMark: 'Vai trò: {role}',
     character: {
       aria: 'Nhân vật {animal}, {accessory}',
       animal: {
@@ -111,7 +113,9 @@ export const aUi = defineMessages(
       guest: 'Guest',
       admin: 'Organization admin',
       invite: 'Organization',
+      platform: 'Platform admin',
     },
+    roleMark: 'Role: {role}',
     character: {
       aria: 'Character: {animal}, {accessory}',
       animal: {

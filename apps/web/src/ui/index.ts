@@ -4,6 +4,8 @@ export { TextField, TextArea, SelectField, Radio, Switch } from './Form';
 export {
   StatusBadge,
   RoleBadge,
+  RoleDot,
+  RoleAvatar,
   RankMark,
   Badge,
   BADGES,

@@ -1,6 +1,11 @@
 'use client';
 
-import { BookOpen, GraduationCap, PenLine, ShieldCheck } from 'lucide-react';
+import {
+  GraduationCap,
+  PenLine,
+  Presentation,
+  ShieldCheck,
+} from 'lucide-react';
 import { Button } from '../ui';
 import type { MeResponse, Mode } from '@aquora/contracts';
 import { canTeachClasses, isPersonalAuthor, useMe } from '../lib/session';
@@ -9,17 +14,17 @@ import { tr, useLocale } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
 
 /**
- * Tên giao diện theo tài khoản. Giao diện Giáo viên của tài khoản ngoài tổ chức (không có lớp)
- * gọi là "Soạn quiz", vì vai trò Giảng viên chỉ có trong tổ chức.
+ * Tên và biểu tượng giao diện theo tài khoản (biểu tượng trùng biểu tượng vai trò ở ui/Badge.tsx). Giao diện
+ * Giảng viên của tài khoản ngoài tổ chức (không có lớp) gọi là "Soạn quiz", vì vai trò Giảng viên chỉ có trong tổ chức.
  */
 export function modeLabel(mode: Mode, acc: MeResponse | null | undefined) {
   // Dịch lúc gọi (trong lúc vẽ) theo ngôn ngữ hiện tại.
   if (mode === 'admin')
     return { label: tr(aShell, 'mode.admin'), icon: ShieldCheck };
   if (mode === 'learner')
-    return { label: tr(aShell, 'mode.learner'), icon: BookOpen };
+    return { label: tr(aShell, 'mode.learner'), icon: GraduationCap };
   return canTeachClasses(acc)
-    ? { label: tr(aShell, 'mode.teacher'), icon: GraduationCap }
+    ? { label: tr(aShell, 'mode.teacher'), icon: Presentation }
     : { label: tr(aShell, 'mode.author'), icon: PenLine };
 }
 

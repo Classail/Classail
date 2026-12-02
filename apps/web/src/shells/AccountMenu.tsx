@@ -9,13 +9,15 @@ import {
   LogOut,
   Play,
   Settings,
-  ShieldCheck,
+  Crown,
   User,
 } from 'lucide-react';
 import { Ic } from '../ui/Ic';
+import { RoleAvatar, type Role } from '../ui/Badge';
 import {
   activeOrg,
   canRegisterOrg,
+  canTeachClasses,
   initials,
   isPersonalAuthor,
   useMe,
@@ -26,22 +28,31 @@ import { useSettingsDialog } from '../lib/settingsDialog';
 import { modeLabel } from './WorkspaceLinks';
 import { useT } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
+import { aUi } from '../lib/i18n/messages/a-ui';
 import { gHelp } from '../lib/i18n/messages/g-help';
 
 /**
  * Menu tài khoản (Cài đặt, chuyển giao diện tài khoản được dùng, đăng xuất). Mặc định ở chân thanh bên, mở lên trên;
  * `compact` dùng ở thanh trên: chỉ ảnh đại diện, mở xuống dưới, canh phải. `rail` dùng khi thanh bên thu gọn: chỉ ảnh
  * đại diện, mở lên trên, canh trái.
+ *
+ * Ảnh đại diện mang màu và biểu tượng của vai trò đang dùng (`role`, mặc định theo giao diện đang dùng); nút đọc
+ * "Tài khoản: <tên>, <vai trò>". `roleAvatar={false}` giữ ảnh đại diện màu cát khi đầu trang đã có ô vai trò (RoleDot).
  */
 export function AccountMenu({
   compact = false,
   rail = false,
+  role: roleProp,
+  roleAvatar = true,
 }: {
   compact?: boolean;
   rail?: boolean;
+  role?: Role;
+  roleAvatar?: boolean;
 }) {
   const me = useMe();
   const mode = useSession((s) => s.mode);
+  const tu = useT(aUi);
   const org = activeOrg(me);
   const setMode = useSession((s) => s.setMode);
   const signOut = useSession((s) => s.signOut);
@@ -60,6 +71,25 @@ export function AccountMenu({
     return () => document.removeEventListener('mousedown', on);
   }, [open]);
   if (!me) return null;
+  const role: Role =
+    roleProp ??
+    (mode === 'admin'
+      ? 'admin'
+      : mode === 'learner'
+        ? 'learner'
+        : canTeachClasses(me)
+          ? 'teacher'
+          : 'personal');
+  const roleName = tu(`role.${role}`);
+  const accountLabel = t('menu.open', { name: me.name, role: roleName });
+  const roleTitle = tu('roleMark', { role: roleName });
+  const avatar = roleAvatar ? (
+    <RoleAvatar role={role} initials={initials(me.name)} />
+  ) : (
+    <span className="avatar" aria-hidden="true">
+      {initials(me.name)}
+    </span>
+  );
   const item = (label: string, ic: typeof User, onClick: () => void) => (
     <button
       key={label}
@@ -103,7 +133,7 @@ export function AccountMenu({
             nav(P.help(mode === 'learner' ? 'learner' : 'teacher')),
           )}
           {me.isPlatformAdmin &&
-            item(t('menu.platform'), ShieldCheck, () => nav(P.platform))}
+            item(t('menu.platform'), Crown, () => nav(P.platform))}
           {me.modes
             .filter((m) => m !== mode)
             .map((m) =>
@@ -128,7 +158,8 @@ export function AccountMenu({
           type="button"
           aria-haspopup="menu"
           aria-expanded={open}
-          aria-label={t('menu.open', { name: me.name })}
+          aria-label={accountLabel}
+          title={roleTitle}
           onClick={() => setOpen((v) => !v)}
           style={{
             display: 'flex',
@@ -142,7 +173,7 @@ export function AccountMenu({
             color: 'inherit',
           }}
         >
-          <span className="avatar">{initials(me.name)}</span>
+          {avatar}
           {!rail && (
             <span style={{ color: 'var(--muted-foreground)', display: 'flex' }}>
               <Ic i={ChevronDown} size={16} />
@@ -154,6 +185,8 @@ export function AccountMenu({
           type="button"
           aria-haspopup="menu"
           aria-expanded={open}
+          aria-label={accountLabel}
+          title={roleTitle}
           onClick={() => setOpen((v) => !v)}
           style={{
             display: 'flex',
@@ -169,7 +202,7 @@ export function AccountMenu({
             color: 'inherit',
           }}
         >
-          <span className="avatar">{initials(me.name)}</span>
+          {avatar}
           <span
             style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}
           >

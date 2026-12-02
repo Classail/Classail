@@ -9,12 +9,12 @@ import {
   Gamepad2,
   KeyRound,
   Play,
-  ShieldCheck,
+  Crown,
   User,
   Users,
 } from 'lucide-react';
 import { Ic } from '../ui/Ic';
-import { RoleBadge, type Role } from '../ui/Badge';
+import { RoleDot, type Role } from '../ui/Badge';
 import { WaveBand } from '../ui/WaveBand';
 import { P } from '../routes';
 import { FEATURES } from '../lib/features';
@@ -79,6 +79,15 @@ export function TeacherShell({
   const me = useMe();
   const orgTeacher = canTeachClasses(me);
   const role = roleProp ?? (mode === 'admin' ? 'admin' : 'teacher');
+  // Vai trò hiện ở ảnh đại diện và ô tròn: trang quản trị nền tảng mang vương miện, còn lại theo khung.
+  const userRole: Role =
+    active === 'platform' && me?.isPlatformAdmin
+      ? 'platform'
+      : role === 'admin'
+        ? 'admin'
+        : orgTeacher
+          ? 'teacher'
+          : 'personal';
   const t = useT(aShell);
   // Dưới 1024px thanh bên 256px chiếm chỗ và đè lên nội dung khi xuống dòng: đổi sang thanh trên gọn.
   const narrow = useIsMobile();
@@ -115,7 +124,7 @@ export function TeacherShell({
   // Quản trị nền tảng (RB-98): chỉ hiện với tài khoản có cờ, ở mọi giao diện.
   // Cài đặt không có mục riêng: đã có trong menu người dùng (AccountMenu).
   const tail: typeof items = me?.isPlatformAdmin
-    ? [{ id: 'platform' as const, icon: ShieldCheck, to: P.platform }]
+    ? [{ id: 'platform' as const, icon: Crown, to: P.platform }]
     : [];
   const link = (it: (typeof items)[number]) => (
     <Link
@@ -303,11 +312,11 @@ export function TeacherShell({
           <span style={{ flex: 1 }} />
           {me?.isPlatformAdmin && (
             <Link to={P.platform} className="btn btn-ghost btn-sm">
-              <Ic i={ShieldCheck} size={16} />
+              <Ic i={Crown} size={16} />
               {t('teacherNav.platform')}
             </Link>
           )}
-          <AccountMenu compact />
+          <AccountMenu compact role={userRole} />
         </header>
         <main
           style={{
@@ -332,11 +341,7 @@ export function TeacherShell({
       </div>
     );
   }
-  const roleBadge = (
-    <RoleBadge
-      role={role === 'admin' ? 'admin' : orgTeacher ? 'teacher' : 'personal'}
-    />
-  );
+  const roleMark = <RoleDot role={userRole} />;
   if (narrow) {
     const compactItem: React.CSSProperties = {
       flex: 'none',
@@ -376,9 +381,9 @@ export function TeacherShell({
             >
               <LogoMark size={32} wordmark={19} />
             </Link>
-            {roleBadge}
+            {roleMark}
             <span style={{ flex: 1 }} />
-            <AccountMenu compact />
+            <AccountMenu compact role={userRole} roleAvatar={false} />
           </div>
           <nav
             aria-label={t('navigation')}
@@ -480,7 +485,6 @@ export function TeacherShell({
             <Ic i={collapsed ? ChevronsRight : ChevronsLeft} size={18} />
           </button>
         </div>
-        {!collapsed && <div style={{ padding: '0 8px 6px' }}>{roleBadge}</div>}
         <span className="navlabel">
           <span className="navtext">
             {role === 'admin'
@@ -494,7 +498,7 @@ export function TeacherShell({
         )}
         {tail.map(link)}
         <div style={{ flex: 1 }} />
-        <AccountMenu rail={collapsed} />
+        <AccountMenu rail={collapsed} role={userRole} />
       </nav>
       <main
         style={{

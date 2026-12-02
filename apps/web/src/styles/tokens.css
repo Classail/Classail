@@ -4,7 +4,8 @@
  * nhiều tầng xanh; nút nổi viền mực. Khu làm việc là :root (Sáng) và data-theme='dark'
  * (Tối), màn live dùng `theme-stage` (sân khấu biển đêm) đặt ở gốc màn host, khách, live lớp. Không gradient; dải sóng
  * (ui/WaveBand.tsx) là hình vẽ đã chốt, chỉ ở T-01, S-01, C-01 và đầu email.
- * Vai trò dùng chung một bảng xanh; huy hiệu vai trò phân biệt bằng chữ và icon, không bằng màu.
+ * Khung làm việc dùng chung một bảng xanh (--role-bg, --role-ink). Vai trò người dùng (chốt 01/12/2026) phân biệt
+ * bằng màu kèm biểu tượng ở ảnh đại diện và ô tròn (ui/Badge.tsx: RoleAvatar, RoleDot), không bằng nhãn chữ.
  * Cuối tệp là bí danh cho tên biến cũ để màn hình chưa đổi tên vẫn nhận màu mới.
  */
 :root {
@@ -76,6 +77,28 @@
   --on-primary: #043042;
   --role-bg: #c2daea;
   --role-ink: #0b5471;
+  /*
+   * Màu vai trò người dùng: `-bg` nền ô tròn 28px và ảnh đại diện, `-fg` biểu tượng và chữ trên nền đó (chữ trắng
+   * ≥ 4,5:1), `-ink` biểu tượng trong huy hiệu nền trắng ở góc ảnh đại diện. Luôn đi kèm biểu tượng (WCAG 1.4.1);
+   * không dùng xanh lá, cam đỏ của trạng thái. Quản trị nền tảng hổ phách #B45309 do chủ dự án chọn.
+   */
+  --role-learner-bg: #0b5471;
+  --role-learner-fg: #ffffff;
+  --role-learner-ink: #0b5471;
+  --role-teacher-bg: #4338ca;
+  --role-teacher-fg: #ffffff;
+  --role-teacher-ink: #4338ca;
+  --role-admin-bg: #7e22ce;
+  --role-admin-fg: #ffffff;
+  --role-admin-ink: #7e22ce;
+  --role-guest-bg: #52525b;
+  --role-guest-fg: #ffffff;
+  --role-guest-ink: #52525b;
+  --role-platform-bg: #b45309;
+  --role-platform-fg: #ffffff;
+  --role-platform-ink: #b45309;
+  --role-badge-bg: #ffffff;
+  --role-badge-edge: #d9cdb8;
   /* Viền và bóng đặc của nút nổi */
   --btn-edge: #043042;
 
@@ -255,6 +278,31 @@
   --shadow-inset-input: inset 0 0 0 1px var(--border);
 
   color-scheme: dark;
+}
+
+/*
+ * Màu vai trò trên nền tối (Tối và sân khấu live): nền là màu cùng tông sáng hơn, độ mờ ~.2; biểu tượng và chữ tông
+ * rất nhạt (≥ 3:1 với nền, chữ ≥ 4,5:1). Huy hiệu ở góc ảnh đại diện lấy nền thẻ thay cho nền trắng.
+ */
+:root[data-theme='dark'],
+.theme-stage {
+  --role-learner-bg: rgba(64, 194, 251, 0.18);
+  --role-learner-fg: #b1e3fd;
+  --role-learner-ink: #b1e3fd;
+  --role-teacher-bg: rgba(129, 140, 248, 0.22);
+  --role-teacher-fg: #c7d2fe;
+  --role-teacher-ink: #c7d2fe;
+  --role-admin-bg: rgba(192, 132, 252, 0.22);
+  --role-admin-fg: #e9d5ff;
+  --role-admin-ink: #e9d5ff;
+  --role-guest-bg: rgba(212, 212, 216, 0.16);
+  --role-guest-fg: #e4e4e7;
+  --role-guest-ink: #e4e4e7;
+  --role-platform-bg: rgba(251, 191, 36, 0.2);
+  --role-platform-fg: #fde68a;
+  --role-platform-ink: #fde68a;
+  --role-badge-bg: var(--surface);
+  --role-badge-edge: var(--border-strong);
 }
 
 /*

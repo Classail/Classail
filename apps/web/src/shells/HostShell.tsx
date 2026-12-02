@@ -1,10 +1,10 @@
 'use client';
 
-import { RoleBadge } from '../ui/Badge';
+import { RoleDot } from '../ui/Badge';
 
 /**
  * Host khi chiếu (T-05 → T-07): Sân khấu (`theme-stage`, nền tối phẳng), không thanh bên, chữ từ 20px trở lên.
- * Trên cùng: tên quiz + nhãn trạng thái + nhãn vai trò + số người. Dưới: hàng điều khiển ở góc phải.
+ * Trên cùng: tên quiz + nhãn trạng thái + ô vai trò (màu + biểu tượng) + số người. Dưới: hàng điều khiển ở góc phải.
  */
 export function HostShell({
   title,
@@ -44,7 +44,7 @@ export function HostShell({
       >
         <span className="h3">{title}</span>
         {badge}
-        <RoleBadge role="teacher" />
+        <RoleDot role="teacher" />
         <span style={{ flex: 1 }} />
         <span className="md" style={{ color: 'var(--text-muted)' }}>
           {right}
