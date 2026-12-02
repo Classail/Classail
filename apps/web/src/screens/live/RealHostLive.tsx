@@ -346,9 +346,11 @@ export default function RealHostLive() {
                 <b style={{ overflowWrap: 'anywhere' }}>{link}</b>{' '}
                 {t('lobby.goToAfter')}
               </p>
-              <p className="pin">
-                {session.pin.slice(0, 3)} {session.pin.slice(3)}
-              </p>
+              <div className={styles.pinBox}>
+                <p className="pin">
+                  {session.pin.slice(0, 3)} {session.pin.slice(3)}
+                </p>
+              </div>
               <Button
                 variant="dark"
                 onClick={() =>

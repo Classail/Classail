@@ -11,3 +11,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Khung đo cho PIN lobby: .pin trong clay.css co giãn theo bề rộng khung này (đơn vị cqi). */
+.pinBox {
+  container-type: inline-size;
+}
