@@ -311,6 +311,25 @@
     color: var(--text-subtle);
     opacity: 1;
   }
+  /* Nút chọn tệp (label.btn chứa input type=file): input ẩn kiểu sr-only nhưng vẫn nhận focus, vòng focus vẽ trên nút. */
+  .file-pick {
+    position: relative;
+  }
+  .file-pick input[type='file'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .file-pick:has(input:focus-visible) {
+    outline: 3px solid var(--ring);
+    outline-offset: 4px;
+  }
   .input:focus-visible,
   .input:focus-within {
     box-shadow:

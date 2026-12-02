@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   QUESTION_IMPORT_COLUMNS,
   QUESTION_IMPORT_FORMATS,
@@ -8,7 +8,7 @@ import {
   type QuestionImportPreview,
   type QuizDetail,
 } from '@aquora/contracts';
-import { Button, Dialog, Notice, TextField, toast } from '../../ui';
+import { Button, btnClass, Dialog, Notice, TextField, toast } from '../../ui';
 import { downloadFile, errorMessage } from '../../lib/api';
 import { importPreview, importAsNewQuiz, importTemplatePath } from './quizApi';
 import { QUESTION_LABELS } from './validate';
@@ -34,6 +34,7 @@ export function ImportQuestionsDialog({
   const [guide, setGuide] = useState(false);
   const t = useT(dImportQuestions);
   const tc = useT(common);
+  const fileNameId = useId();
   const select = async (next?: File) => {
     if (!next) return;
     setFile(next);
@@ -140,16 +141,42 @@ export function ImportQuestionsDialog({
             <p>{Object.values(QUESTION_LABELS).join(', ')}.</p>
           </div>
         )}
-        <label className="label">
-          {t('chooseFile')}
-          <input
-            className="input"
-            type="file"
-            accept=".json,.csv,.xlsx"
-            disabled={busy}
-            onChange={(e) => void select(e.target.files?.[0])}
-          />
-        </label>
+        {/* Ô tệp gốc ẩn trong nhãn dạng nút (vẫn nhận Tab và Enter/Space); chữ gốc "Choose File / No file chosen"
+            của trình duyệt không dịch được và lệch khi đặt trong khung .input. */}
+        <div className="field">
+          <span className="label">{t('chooseFile')}</span>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <label
+              className={btnClass({
+                variant: 'secondary',
+                className: busy ? 'file-pick btn-disabled' : 'file-pick',
+              })}
+            >
+              <input
+                type="file"
+                accept=".json,.csv,.xlsx"
+                disabled={busy}
+                aria-describedby={fileNameId}
+                onChange={(e) => void select(e.target.files?.[0])}
+              />
+              {t('browse')}
+            </label>
+            <span
+              id={fileNameId}
+              className="sm muted"
+              style={{ minWidth: 0, overflowWrap: 'anywhere' }}
+            >
+              {file?.name ?? t('noFile')}
+            </span>
+          </div>
+        </div>
         {error && (
           <Notice tone="danger" title={t('errorTitle')}>
             {error}

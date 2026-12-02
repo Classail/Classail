@@ -16,3 +16,10 @@
 .pinBox {
   container-type: inline-size;
 }
+
+/* Hàng nút: cách nhau 12px, thiếu chỗ thì xuống dòng (lobby: Sao chép link, Chiếu mã QR; kết thúc: Xem báo cáo, Về trang đầu). */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
