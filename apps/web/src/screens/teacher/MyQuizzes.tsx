@@ -2,7 +2,15 @@
 
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from '@/lib/router';
-import { Copy, Pencil, Play, Plus, Search, Trash2 } from 'lucide-react';
+import {
+  Copy,
+  FileDown,
+  Pencil,
+  Play,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import type { QuizSummary } from '@aquora/contracts';
 import {
   Button,
@@ -22,6 +30,7 @@ import { useApiQuery } from '../../lib/query';
 import { Gate } from './Gate';
 import { ago } from './format';
 import { ImportQuestionsDialog } from './ImportQuestionsDialog';
+import { ExportQuestionsDialog } from './ExportQuestionsDialog';
 import { quizApi } from './quizApi';
 import { QuizCover } from '../common/QuizCover';
 import { QuizRatingBadge } from '../common/QuizRating';
@@ -97,6 +106,8 @@ export function MyQuizzes({
   const [dup, setDup] = useState<QuizSummary | null>(null);
   const [dupName, setDupName] = useState('');
   const [del, setDel] = useState<QuizSummary | null>(null);
+  /** Quiz đang mở hộp xuất tệp; hộp tự đọc câu hỏi qua GET /quizzes/{id}. */
+  const [exporting, setExporting] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const t = useT(dQuizLibrary);
   const tc = useT(common);
@@ -216,6 +227,15 @@ export function MyQuizzes({
         icon={Copy}
         aria-label={t('duplicateAria', { title: quiz.title })}
         onClick={() => openDup(quiz)}
+      />
+      <Button
+        size="sm"
+        variant="ghost"
+        iconOnly
+        icon={FileDown}
+        aria-label={t('exportAria', { title: quiz.title })}
+        disabled={!quiz.questionCount}
+        onClick={() => setExporting(quiz.id)}
       />
       <Button
         size="sm"
@@ -558,6 +578,12 @@ export function MyQuizzes({
         </Dialog>
       )}
       {importDialog}
+      {exporting && (
+        <ExportQuestionsDialog
+          quizId={exporting}
+          onClose={() => setExporting(null)}
+        />
+      )}
     </section>
   );
 }
