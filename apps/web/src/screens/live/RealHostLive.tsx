@@ -6,6 +6,7 @@ import type {
   ParticipantView,
   LiveQuestionResults,
   ClassMemberView,
+  LeaderboardView,
 } from '@aquora/contracts';
 import { useParams } from '@/lib/router';
 import { HostShell } from '../../shells';
@@ -13,6 +14,7 @@ import {
   AvatarFace,
   Button,
   IllBoatAshore,
+  RankMark,
   StatusBadge,
   toast,
 } from '../../ui';
@@ -20,7 +22,7 @@ import { Dialog } from '../../ui';
 import { QRCodeSVG } from 'qrcode.react';
 import { P } from '../../routes';
 import { useLiveSync } from './common';
-import { LiveApiError, liveApi } from './api';
+import { LiveApiError, isBoardHidden, liveApi, saveBoardHidden } from './api';
 import { HostChoice } from '../../ui';
 import styles from './live.module.css';
 import { common, tr, useT } from '@/lib/i18n';
@@ -57,6 +59,12 @@ export default function RealHostLive() {
   const latestServerTime = useRef(0);
   const expiredDeadline = useRef('');
   const [accessError, setAccessError] = useState<number | null>(null);
+  /** Công tắc bảng xếp hạng trên màn chiếu: chỉ ở trình duyệt này, mặc định hiện (xem saveBoardHidden). */
+  const [boardHidden, setBoardHidden] = useState(false);
+  const [board, setBoard] = useState<LeaderboardView | null>(null);
+  const [boardError, setBoardError] = useState('');
+  const [boardAttempt, setBoardAttempt] = useState(0);
+  useEffect(() => setBoardHidden(isBoardHidden(sid)), [sid]);
   const stopPolling = useRef(false);
 
   const handleError = useCallback((failure: unknown) => {
@@ -196,6 +204,29 @@ export default function RealHostLive() {
     };
   }, [session?.classId, session?.status]);
 
+  useEffect(() => {
+    // T-07: bảng xếp hạng chỉ có sau khi phiên kết thúc (RB-28).
+    if (session?.status !== 'ENDED') return;
+    let active = true;
+    setBoardError('');
+    liveApi.hostLeaderboard(sid).then(
+      (next) => {
+        if (active) setBoard(next);
+      },
+      (failure) => {
+        if (active)
+          setBoardError(
+            failure instanceof Error
+              ? failure.message
+              : tr(bLiveHost, 'board.failed'),
+          );
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [sid, session?.status, boardAttempt]);
+
   if (accessError)
     return (
       <HostShell title={t('title')}>
@@ -254,6 +285,20 @@ export default function RealHostLive() {
       )
     : 0;
   const question = session.currentQuestion;
+  const boardToggle = (
+    <label style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+      <input
+        type="checkbox"
+        checked={!boardHidden}
+        onChange={(e) => {
+          const hidden = !e.target.checked;
+          setBoardHidden(hidden);
+          saveBoardHidden(sid, hidden);
+        }}
+      />{' '}
+      {t('lobby.showBoard')}
+    </label>
+  );
 
   return (
     <HostShell
@@ -383,6 +428,7 @@ export default function RealHostLive() {
                 />{' '}
                 {t('lobby.showAvatars')}
               </label>
+              {boardToggle}
             </>
           ) : session.status === 'RUNNING' ? (
             <>
@@ -511,12 +557,33 @@ export default function RealHostLive() {
                   </div>
                 </>
               )}
+              {boardToggle}
             </>
           ) : (
             <>
               <IllBoatAshore size={150} />
               <h2>{t('ended.title')}</h2>
               <p>{t('ended.joined', { count: people.length })}</p>
+              {boardToggle}
+              {boardHidden ? (
+                <p style={{ marginTop: 16 }}>{t('board.hidden')}</p>
+              ) : board ? (
+                <HostLeaderboard board={board} />
+              ) : boardError ? (
+                <div role="alert" style={{ marginTop: 16 }}>
+                  <p>{boardError}</p>
+                  <Button
+                    variant="dark"
+                    onClick={() => setBoardAttempt((n) => n + 1)}
+                  >
+                    {tc('action.retry')}
+                  </Button>
+                </div>
+              ) : (
+                <p role="status" style={{ marginTop: 16 }}>
+                  {t('board.loading')}
+                </p>
+              )}
               <div className={styles.actions} style={{ marginTop: 24 }}>
                 <Button to={P.report(`live_${sid}`)}>
                   {t('action.viewReport')}
@@ -954,5 +1021,64 @@ export default function RealHostLive() {
         </div>
       )}
     </HostShell>
+  );
+}
+
+/** T-07: bảng xếp hạng toàn bộ người tham gia trên màn chiếu; đồng điểm đồng hạng, không có email (RB-28, RB-29). */
+function HostLeaderboard({ board }: { board: LeaderboardView }) {
+  const t = useT(bLiveHost);
+  return (
+    <section aria-labelledby="host-board-title" style={{ marginTop: 16 }}>
+      <h3 id="host-board-title">{t('board.title')}</h3>
+      {/* Màn hẹp thì bảng cuộn ngang trong khung này; tabIndex để cuộn được bằng bàn phím. */}
+      <div
+        style={{ overflowX: 'auto' }}
+        tabIndex={0}
+        role="region"
+        aria-labelledby="host-board-title"
+      >
+        <table className="table" aria-label={t('board.tableLabel')}>
+          <thead>
+            <tr>
+              <th>{t('board.rank')}</th>
+              <th>{t('board.player')}</th>
+              <th>{t('board.score')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {board.rows.map((row) => (
+              <tr key={row.participantId}>
+                <td className="num">
+                  <RankMark rank={row.rank} />
+                </td>
+                <td className="md">
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    {/* Máy chủ trả avatar null khi giảng viên ẩn nhân vật (RB-42). */}
+                    {row.avatar && (
+                      <AvatarFace
+                        avatar={
+                          row.avatar as Parameters<
+                            typeof AvatarFace
+                          >[0]['avatar']
+                        }
+                        size={28}
+                      />
+                    )}
+                    {row.name}
+                  </span>
+                </td>
+                <td className="num md">{row.score}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
