@@ -115,7 +115,8 @@ export default function ClassDetail() {
     [assignments],
   );
 
-  if (q.error && isClassForbidden(q.error)) return <Forbidden />;
+  if (q.error && isClassForbidden(q.error))
+    return <Forbidden error={q.error} kind="class" />;
 
   if (q.state === 'loading')
     return (

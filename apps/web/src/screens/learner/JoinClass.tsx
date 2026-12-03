@@ -88,7 +88,7 @@ export function JoinClass() {
       if (r) setRes(r);
       // Tài khoản không phải Người học trong tổ chức của lớp: trang Không có quyền (AC-11, RB-46).
       else if (isApiError(err, 'ORG_ROLE_REQUIRED'))
-        nav(P.forbiddenOrg, { replace: true });
+        nav(P.forbiddenNeed('learner'), { replace: true });
       else toast(errorMessage(err, t('join.notJoined')), 'danger');
     } finally {
       setBusy(false);

@@ -13,15 +13,50 @@ function useHome() {
   return P.enter;
 }
 
+type ForbiddenKind =
+  | 'org'
+  | 'role'
+  | 'generic'
+  | 'ownClass'
+  | 'needTeacher'
+  | 'needAdmin'
+  | 'needLearner'
+  | 'assignment';
+
+const NEED_KIND: Record<string, ForbiddenKind> = {
+  teacher: 'needTeacher',
+  admin: 'needAdmin',
+  learner: 'needLearner',
+};
+
+/**
+ * Chọn thông báo theo `type` (và `need`) trên URL. `type=org&need=<giao diện>`: người đã ở trong tổ chức thì báo
+ * thiếu vai trò (RB-46, RB-43), người chưa thuộc tổ chức nào thì báo trang chỉ có trong tổ chức.
+ */
+function forbiddenKind(
+  type: string | null,
+  need: string | null,
+  inOrg: boolean,
+): ForbiddenKind {
+  if (type === 'org') return (inOrg && need && NEED_KIND[need]) || 'org';
+  if (type === 'role') return 'role';
+  if (type === 'class') return 'ownClass';
+  if (type === 'generic') return 'generic';
+  return 'assignment';
+}
+
 /** C-06 Không có quyền: giải thích và lối ra, không redirect im lặng (RB-19). */
 export function ForbiddenPage() {
   const [sp] = useSearchParams();
   const me = useMe();
   const home = useHome();
-  const type = sp.get('type');
-  const role = type === 'role';
-  const org = type === 'org';
-  const generic = type === 'generic' || role || org;
+  const kind = forbiddenKind(
+    sp.get('type'),
+    sp.get('need'),
+    !!me && me.memberships.length > 0,
+  );
+  // Vào lớp bằng mã chỉ giúp được học sinh mở bài của lớp mình chưa vào.
+  const joinClass = !!me && kind === 'assignment';
   const t = useT(aShell);
   return (
     <Frame
@@ -29,12 +64,12 @@ export function ForbiddenPage() {
       center
       footer={
         <>
-          {me && !generic && (
+          {joinClass && (
             <Button to={P.joinClass()} full>
               {t('forbidden.joinClass')}
             </Button>
           )}
-          <Button to={home} variant={me && !generic ? 'ghost' : 'primary'} full>
+          <Button to={home} variant={joinClass ? 'ghost' : 'primary'} full>
             {t('forbidden.home')}
           </Button>
         </>
@@ -50,24 +85,8 @@ export function ForbiddenPage() {
         }}
       >
         <IllForbidden size={160} />
-        <h1 className="h3">
-          {org
-            ? t('forbidden.orgTitle')
-            : role
-              ? t('forbidden.roleTitle')
-              : generic
-                ? t('forbidden.genericTitle')
-                : t('forbidden.classTitle')}
-        </h1>
-        <p className="muted">
-          {org
-            ? t('forbidden.orgText')
-            : role
-              ? t('forbidden.roleText')
-              : generic
-                ? t('forbidden.genericText')
-                : t('forbidden.classText')}
-        </p>
+        <h1 className="h3">{t(`forbidden.${kind}Title`)}</h1>
+        <p className="muted">{t(`forbidden.${kind}Text`)}</p>
       </div>
     </Frame>
   );

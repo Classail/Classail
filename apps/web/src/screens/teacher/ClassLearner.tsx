@@ -117,7 +117,8 @@ export default function ClassLearner() {
   );
 
   // Không phải chủ lớp, hoặc người này không thuộc lớp: không lộ việc lớp hay người học có tồn tại (RB-19).
-  if (q.error && isClassForbidden(q.error)) return <Forbidden />;
+  if (q.error && isClassForbidden(q.error))
+    return <Forbidden error={q.error} kind="class" />;
 
   if (q.state === 'loading')
     return (

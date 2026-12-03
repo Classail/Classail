@@ -45,13 +45,13 @@ describe('Gate: lỗi tải dữ liệu', () => {
         'Cần vai trò Giảng viên trong tổ chức để dùng lớp và giao bài.',
       ),
     );
-    expect(redirects).toEqual([P.forbiddenOrg]);
+    expect(redirects).toEqual([P.forbiddenNeed('teacher')]);
     expect(screen.queryByText(networkText())).not.toBeInTheDocument();
   });
 
   it('403 khác (không phải chủ sở hữu) cũng sang trang Không có quyền', () => {
     renderGate(new ApiError(403, 'NOT_OWNER', 'Không phải của bạn.'));
-    expect(redirects).toEqual([P.forbidden]);
+    expect(redirects).toEqual([P.forbiddenGeneric]);
   });
 
   it('lỗi nghiệp vụ khác hiện thông báo của máy chủ, không gọi là lỗi mạng', () => {
