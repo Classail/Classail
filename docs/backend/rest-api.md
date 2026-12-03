@@ -385,6 +385,7 @@ Leaderboard chỉ ẩn `rows[].avatar` ở response của chủ phiên khi bật
 Người chơi hợp lệ dùng `X-Participant-Token` hoặc Bearer vẫn nhận nhân vật đã chọn trong `rows` và `me`,
 kể cả khi hạng bản thân nằm ngoài top 10; dữ liệu không có nhân vật vẫn trả `null`.
 Công tắc không sửa dữ liệu nhân vật, điểm, thứ hạng hay quyền xem leaderboard (RB-29, BR-LIV-02).
+Công tắc ẩn bảng xếp hạng trên màn chiếu (RB-42) chỉ lưu ở trình duyệt của chủ phiên, không có endpoint; màn chiếu của chủ phiên (T-07) đọc endpoint này sau khi phiên kết thúc.
 
 ### Gradebook (F16)
 

@@ -228,7 +228,31 @@ export const liveApi = {
   /** Bảng xếp hạng cuối phiên của người chơi: top 10 và dòng của mình (G-05, RB-28, RB-29). */
   leaderboard: (id: string, token: string) =>
     request<LeaderboardView>(`/live-sessions/${id}/leaderboard`, {}, token),
+  /** Bảng xếp hạng cuối phiên cho màn chiếu của chủ phiên: toàn bộ người tham gia (T-07, RB-28, RB-29). */
+  hostLeaderboard: (id: string) =>
+    request<LeaderboardView>(`/live-sessions/${id}/leaderboard`, {}, 'host'),
 };
+
+const boardHiddenKey = (id: string) => `aq-live-board-hidden-${id}`;
+/**
+ * Công tắc "Hiện bảng xếp hạng trên màn chiếu" chỉ đổi hiển thị ở trình duyệt của giảng viên (RB-42), nhớ theo phiên
+ * trên máy này; mặc định hiện. Không gửi lên máy chủ nên báo cáo và màn người chơi không đổi (RB-29).
+ */
+export function isBoardHidden(id: string) {
+  try {
+    return localStorage.getItem(boardHiddenKey(id)) === '1';
+  } catch {
+    return false;
+  }
+}
+export function saveBoardHidden(id: string, hidden: boolean) {
+  try {
+    if (hidden) localStorage.setItem(boardHiddenKey(id), '1');
+    else localStorage.removeItem(boardHiddenKey(id));
+  } catch {
+    // Trình duyệt chặn lưu: công tắc chỉ giữ đến khi tải lại trang.
+  }
+}
 
 const tokenKey = (id: string) => `aq-live-token-${id}`;
 export function saveParticipantToken(id: string, token: string) {

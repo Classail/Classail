@@ -48,6 +48,18 @@ export const bLiveHost = defineMessages(
       showQr: 'Chiếu mã QR',
       joined: 'Có {count} người đã vào. Cần ít nhất một người để bắt đầu.',
       showAvatars: 'Hiện nhân vật trên màn chiếu',
+      showBoard: 'Hiện bảng xếp hạng trên màn chiếu',
+    },
+    board: {
+      title: 'Bảng xếp hạng',
+      tableLabel: 'Bảng xếp hạng cuối phiên',
+      rank: 'Hạng',
+      player: 'Người chơi',
+      score: 'Điểm',
+      loading: 'Đang tải bảng xếp hạng…',
+      failed: 'Chưa tải được bảng xếp hạng.',
+      hidden:
+        'Bảng xếp hạng đang ẩn trên màn chiếu. Bạn vẫn xem đầy đủ trong báo cáo.',
     },
     running: {
       roomProgress: 'Tiến độ của phòng',
@@ -202,6 +214,18 @@ export const bLiveHost = defineMessages(
       showQr: 'Show QR code',
       joined: 'Joined: {count}. At least one player is needed to start.',
       showAvatars: 'Show characters on the projector',
+      showBoard: 'Show the leaderboard on the projector',
+    },
+    board: {
+      title: 'Leaderboard',
+      tableLabel: 'Final leaderboard',
+      rank: 'Rank',
+      player: 'Player',
+      score: 'Score',
+      loading: 'Loading leaderboard…',
+      failed: "Couldn't load the leaderboard.",
+      hidden:
+        'The leaderboard is hidden on the projector. You can still see it in full in the report.',
     },
     running: {
       roomProgress: 'Room progress',
