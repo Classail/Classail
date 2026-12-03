@@ -366,6 +366,7 @@ export default function PaperExamEditor() {
       <Gate
         state={q.state}
         retry={q.retry}
+        apiError={q.error}
         loading={
           <div style={{ display: 'grid', gap: 16 }}>
             <SkelCards n={2} />

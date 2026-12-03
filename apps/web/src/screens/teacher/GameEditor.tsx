@@ -58,6 +58,7 @@ export default function GameEditor() {
     <Gate
       state={q.state}
       retry={q.retry}
+      apiError={q.error}
       loading={
         <TeacherShell active="games" title={t('editor.loadingTitle')}>
           <SkelCards n={3} />

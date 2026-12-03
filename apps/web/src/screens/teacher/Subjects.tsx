@@ -103,6 +103,7 @@ export default function Subjects() {
       <Gate
         state={q.state}
         retry={q.retry}
+        apiError={q.error}
         error={{ title: t('list.loadFailed') }}
         loading={<SkelCards n={3} />}
         empty={

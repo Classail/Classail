@@ -97,6 +97,7 @@ export default function ExamRooms() {
       <Gate
         state={q.state}
         retry={q.retry}
+        apiError={q.error}
         loading={<SkelCards n={3} />}
         error={{ title: t('rooms.loadFailed') }}
       >

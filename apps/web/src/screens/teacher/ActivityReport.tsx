@@ -201,6 +201,7 @@ export default function ActivityReport() {
       <Gate
         state={gateState}
         retry={q.retry}
+        apiError={q.error}
         error={{ title: t('loadFailed') }}
         loading={
           <SkelTable

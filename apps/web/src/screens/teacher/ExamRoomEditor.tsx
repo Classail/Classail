@@ -63,6 +63,7 @@ export default function ExamRoomEditor() {
     <Gate
       state={q.state}
       retry={q.retry}
+      apiError={q.error}
       loading={
         <TeacherShell active="examRooms" title={t('editor.loadingTitle')}>
           <SkelCards n={2} />

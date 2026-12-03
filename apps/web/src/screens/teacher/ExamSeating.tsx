@@ -92,6 +92,7 @@ export default function ExamSeating() {
     <Gate
       state={q.state}
       retry={q.retry}
+      apiError={q.error}
       loading={
         <TeacherShell active="examRooms" title={t('seating.loadingTitle')}>
           <SkelCards n={3} />
@@ -905,6 +906,7 @@ function ReconcileTab({ seatingId }: { seatingId: string }) {
     <Gate
       state={q.state}
       retry={q.retry}
+      apiError={q.error}
       loading={<SkelCards n={2} />}
       error={{ title: t('seating.reconcileFailed') }}
     >

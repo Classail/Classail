@@ -160,6 +160,7 @@ export default function AssignmentTracker() {
       <Gate
         state={q.state}
         retry={q.retry}
+        apiError={q.error}
         error={{ title: t('loadFailed') }}
         loading={
           <SkelTable
