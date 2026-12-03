@@ -6,7 +6,8 @@ import { PrismaService } from '../prisma/prisma.service';
 
 /**
  * Ghi nhật ký thao tác quan trọng (BRD v0.8 NFR-07, RB-69, DR-19; F38, SCRUM-176). Danh sách thao tác:
- * AUDIT_ACTIONS ở @aquora/contracts và docs/operations/runbook.md mục 7. Người trực đọc bảng audit_logs trên Supabase.
+ * AUDIT_ACTIONS ở @aquora/contracts và docs/operations/runbook.md mục 7. Quản trị nền tảng đọc qua GET /platform-admin/audit-logs
+ * (trang /platform/audit); người trực đọc thêm bảng audit_logs trên Supabase.
  */
 @Injectable()
 export class AuditListener {

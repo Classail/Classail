@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import type { AuditLog } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
+  AuditLogFilter,
   ModerationWithQuiz,
   OwnerNotice,
   PendingModerationRow,
@@ -268,5 +270,32 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
       data: { resolvedAt: at },
     });
     return count;
+  }
+
+  async listAuditLogs(
+    filter: AuditLogFilter,
+  ): Promise<{ items: AuditLog[]; total: number }> {
+    const where = {
+      ...(filter.action ? { action: filter.action } : {}),
+      ...(filter.orgId ? { orgId: filter.orgId } : {}),
+      ...(filter.from || filter.to
+        ? {
+            at: {
+              ...(filter.from ? { gte: filter.from } : {}),
+              ...(filter.to ? { lt: filter.to } : {}),
+            },
+          }
+        : {}),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.db.auditLog.findMany({
+        where,
+        orderBy: [{ at: 'desc' }, { id: 'desc' }],
+        skip: filter.skip,
+        take: filter.take,
+      }),
+      this.prisma.db.auditLog.count({ where }),
+    ]);
+    return { items, total };
   }
 }

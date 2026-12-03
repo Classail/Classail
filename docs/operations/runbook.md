@@ -95,7 +95,7 @@ Mỗi thao tác trong bảng dưới phát `EVENTS.auditAction` sau khi ghi thà
 
 `target_id` là tài nguyên bị thay đổi: thành viên tổ chức cho lời mời/đổi vai trò/loại thành viên, tài khoản cho kích hoạt/xoá tài khoản, lớp cho thao tác roster, participant cho loại người chơi; các thao tác còn lại dùng ID quiz/bài giao/bài giấy/buổi thi/phiên live. `org_id` lấy từ tài nguyên hoặc lớp liên quan; quiz cá nhân, live mở và bài giao link dùng null. Live tự kết thúc (hết giờ hoặc người cuối trả lời xong) và gửi lại kích hoạt qua route công khai dùng `actor_id = null`. Thao tác lặp không thay đổi trạng thái và cập nhật đồng thời không thắng không phát thêm sự kiện.
 
-Bảng bật RLS và không có endpoint đọc; người trực đọc trên Supabase SQL Editor bằng quyền vận hành. Ví dụ tra cứu có tham số tài nguyên và khoảng thời gian rõ ràng:
+Bảng bật RLS. Quản trị nền tảng (mục 7.1) xem và lọc nhật ký ở trang `/platform/audit` (API `GET /platform-admin/audit-logs`, lọc hành động, tổ chức, khoảng thời gian; chỉ trả id, không trả email hay tên). Tra cứu sâu hơn thì người trực đọc trên Supabase SQL Editor bằng quyền vận hành. Ví dụ tra cứu có tham số tài nguyên và khoảng thời gian rõ ràng:
 
 ```sql
 SELECT actor_id, action, target_id, org_id, at

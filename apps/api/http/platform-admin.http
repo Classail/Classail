@@ -1,4 +1,4 @@
-# Quản trị nền tảng (F52, RB-98): hàng chờ duyệt, báo cáo vi phạm, duyệt, từ chối, ẩn, bỏ ẩn.
+# Quản trị nền tảng (F52, RB-98): hàng chờ duyệt, báo cáo vi phạm, duyệt, từ chối, ẩn, bỏ ẩn, nhật ký thao tác (RB-69).
 # Tài khoản cần cờ accounts.is_platform_admin = true (đặt bằng SQL, docs/operations/runbook.md mục 7.1).
 # Dán id lần kiểm (moderationId) và id quiz từ hàng chờ vào hai biến dưới.
 
@@ -58,4 +58,12 @@ Authorization: Bearer {{adminToken}}
 
 ### Bỏ qua báo cáo không vi phạm
 POST {{baseUrl}}/platform-admin/quizzes/{{quizId}}/reports/dismiss
+Authorization: Bearer {{adminToken}}
+
+### Nhật ký thao tác, mới nhất trước (RB-69)
+GET {{baseUrl}}/platform-admin/audit-logs?page=1&pageSize=20
+Authorization: Bearer {{adminToken}}
+
+### Nhật ký lọc theo hành động và khoảng thời gian (from tính cả mốc, to không tính)
+GET {{baseUrl}}/platform-admin/audit-logs?action=org.member_remove&from=2026-12-01T00:00:00.000Z&to=2026-12-04T00:00:00.000Z
 Authorization: Bearer {{adminToken}}

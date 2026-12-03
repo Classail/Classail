@@ -1,4 +1,5 @@
 import type {
+  AuditLog,
   Locale,
   Question,
   Quiz,
@@ -35,6 +36,18 @@ export interface OwnerNotice {
   accountId: string;
   title: string;
   text: string;
+}
+
+/** Bộ lọc nhật ký thao tác đã đổi kiểu; trường bỏ trống thì không lọc. */
+export interface AuditLogFilter {
+  action?: string;
+  orgId?: string;
+  /** Tính cả mốc. */
+  from?: Date;
+  /** Không tính mốc. */
+  to?: Date;
+  skip: number;
+  take: number;
 }
 
 export const PLATFORM_ADMIN_REPOSITORY = Symbol('PLATFORM_ADMIN_REPOSITORY');
@@ -107,4 +120,9 @@ export interface PlatformAdminRepository {
 
   /** Bỏ qua báo cáo: báo cáo chưa xử lý thành đã xử lý; trả số báo cáo đã xử lý. */
   dismissReports(quizId: string, at: Date): Promise<number>;
+
+  /** Nhật ký thao tác theo bộ lọc, mới nhất trước (RB-69). */
+  listAuditLogs(
+    filter: AuditLogFilter,
+  ): Promise<{ items: AuditLog[]; total: number }>;
 }

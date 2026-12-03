@@ -1,5 +1,5 @@
 // Vận hành bản phát hành (BRD v0.8 NFR-07, NFR-10, RB-69, RB-70; F37, F38).
-import type { Id, IsoDate } from './http';
+import type { Id, IsoDate, PageQuery } from './http';
 
 // ---------- Nhật ký thao tác quan trọng (RB-69, DR-19) ----------
 
@@ -52,13 +52,26 @@ export const AUDIT_ACTIONS = [
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-/** Một dòng nhật ký. Không có email, tên, đáp án hay token. Chỉ người trực đọc trên database, không có endpoint. */
+/**
+ * GET /platform-admin/audit-logs — một dòng nhật ký, mới nhất trước (RB-69). Chỉ id chủ thể, hành động, id đối tượng,
+ * id tổ chức, thời điểm; không có email, tên, đáp án hay token. Chỉ quản trị nền tảng đọc được.
+ */
 export interface AuditLogEntry {
+  id: Id;
+  /** null khi thao tác do hệ thống hoặc đội vận hành chạy script. */
   actorId: Id | null;
   action: AuditAction;
   targetId: Id | null;
   orgId: Id | null;
   at: IsoDate;
+}
+
+/** Bộ lọc GET /platform-admin/audit-logs. `from` tính cả mốc đó, `to` không tính (from <= at < to). */
+export interface AuditLogQuery extends PageQuery {
+  action?: AuditAction;
+  orgId?: Id;
+  from?: IsoDate;
+  to?: IsoDate;
 }
 
 // ---------- Giới hạn tần suất (RB-70, NFR-10) ----------

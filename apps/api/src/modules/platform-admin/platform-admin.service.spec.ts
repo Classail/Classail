@@ -4,7 +4,7 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import { EVENTS } from '../../common/events';
 import { createValidationPipe } from '../../common/http/validation-pipe';
 import { ClockService } from '../../infrastructure/clock/clock.service';
-import { PlatformDecisionDto } from './platform-admin.dto';
+import { AuditLogQueryDto, PlatformDecisionDto } from './platform-admin.dto';
 import {
   PLATFORM_ADMIN_REPOSITORY,
   type ModerationWithQuiz,
@@ -101,6 +101,7 @@ async function setup() {
     hide: jest.fn(),
     unhide: jest.fn(),
     dismissReports: jest.fn().mockResolvedValue(2),
+    listAuditLogs: jest.fn().mockResolvedValue({ items: [], total: 0 }),
   };
   const events = { emit: jest.fn() };
   const moduleRef = await Test.createTestingModule({
@@ -397,5 +398,105 @@ describe('PlatformAdminService (F52, RB-98)', () => {
     await expect(run('   ')).rejects.toBeDefined();
     await expect(run('a'.repeat(501))).rejects.toBeDefined();
     await expect(run('  Spam  ')).resolves.toMatchObject({ reason: 'Spam' });
+  });
+
+  describe('auditLogs (RB-69)', () => {
+    const ORG_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const row = {
+      id: '99999999-9999-4999-8999-999999999999',
+      actorId: OPS.id,
+      action: 'org.member_remove',
+      targetId: OWNER_ID,
+      orgId: ORG_ID,
+      at: NOW,
+    };
+
+    it('quản trị tổ chức và tài khoản thường nhận PLATFORM_ADMIN_ONLY', async () => {
+      const { service, repo } = await setup();
+      for (const user of [ORG_ADMIN, { ...ORG_ADMIN, memberships: [] }])
+        await expect(service.auditLogs(user, {})).rejects.toMatchObject({
+          code: 'PLATFORM_ADMIN_ONLY',
+        });
+      expect(repo.listAuditLogs).not.toHaveBeenCalled();
+    });
+
+    it('chuyển bộ lọc hành động, tổ chức, khoảng thời gian và phân trang xuống repository', async () => {
+      const { service, repo } = await setup();
+      await service.auditLogs(OPS, {
+        action: 'org.member_remove',
+        orgId: ORG_ID,
+        from: '2026-12-01T00:00:00.000Z',
+        to: '2026-12-04T00:00:00.000Z',
+        page: 3,
+        pageSize: 10,
+      });
+      expect(repo.listAuditLogs).toHaveBeenCalledWith({
+        action: 'org.member_remove',
+        orgId: ORG_ID,
+        from: new Date('2026-12-01T00:00:00.000Z'),
+        to: new Date('2026-12-04T00:00:00.000Z'),
+        skip: 20,
+        take: 10,
+      });
+    });
+
+    it('không lọc gì thì chỉ phân trang mặc định', async () => {
+      const { service, repo } = await setup();
+      await service.auditLogs(OPS, {});
+      expect(repo.listAuditLogs).toHaveBeenCalledWith({
+        action: undefined,
+        orgId: undefined,
+        from: undefined,
+        to: undefined,
+        skip: 0,
+        take: 20,
+      });
+    });
+
+    it('from không trước to thì VALIDATION_FAILED, không đọc database', async () => {
+      const { service, repo } = await setup();
+      await expect(
+        service.auditLogs(OPS, {
+          from: '2026-12-04T00:00:00.000Z',
+          to: '2026-12-01T00:00:00.000Z',
+        }),
+      ).rejects.toMatchObject({
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [expect.objectContaining({ field: 'to' })],
+      });
+      expect(repo.listAuditLogs).not.toHaveBeenCalled();
+    });
+
+    it('mỗi dòng chỉ có id, hành động, thời điểm; không có email, tên (RB-69)', async () => {
+      const { service, repo } = await setup();
+      repo.listAuditLogs.mockResolvedValue({ items: [row], total: 41 });
+      const res = await service.auditLogs(OPS, { page: 2 });
+      expect(res.meta).toEqual({ page: 2, pageSize: 20, total: 41 });
+      expect(res.data).toEqual([
+        {
+          id: row.id,
+          actorId: OPS.id,
+          action: 'org.member_remove',
+          targetId: OWNER_ID,
+          orgId: ORG_ID,
+          at: NOW.toISOString(),
+        },
+      ]);
+      expect(Object.keys(res.data[0]).sort()).toEqual(
+        ['action', 'actorId', 'at', 'id', 'orgId', 'targetId'].sort(),
+      );
+    });
+
+    it('DTO chặn hành động lạ, id tổ chức sai và thời điểm sai định dạng', async () => {
+      const pipe = createValidationPipe();
+      const run = (query: Record<string, unknown>) =>
+        pipe.transform(query, { type: 'query', metatype: AuditLogQueryDto });
+      await expect(run({ action: 'drop.table' })).rejects.toBeDefined();
+      await expect(run({ orgId: 'khong-phai-uuid' })).rejects.toBeDefined();
+      await expect(run({ from: 'hôm qua' })).rejects.toBeDefined();
+      await expect(
+        run({ action: 'quiz.public_hide', orgId: ORG_ID, page: '2' }),
+      ).resolves.toMatchObject({ action: 'quiz.public_hide', page: 2 });
+    });
   });
 });
