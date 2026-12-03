@@ -26,7 +26,7 @@ export const gHelp = defineMessages(
         s2: 'Đặt tên quiz, bấm Thêm slide rồi chọn dạng câu: Một đáp án, Nhiều đáp án, Đúng / Sai, Điền đáp án, Sắp xếp, Ghép cặp, Khảo sát, Trả lời mở. Bản nháp tự lưu.',
         s3: 'Bấm Kiểm tra & xuất bản, sửa các mục còn thiếu rồi bấm Xuất bản. Bật Công khai nếu muốn mọi người tìm thấy quiz; quiz hiện ở Quiz công khai sau khi quản trị nền tảng duyệt.',
         s4: 'Quiz đã xuất bản chỉ đọc. Muốn sửa thì bấm Tạo bản sửa rồi xuất bản lại; hoạt động đang mở vẫn dùng bản cũ.',
-        tip: 'File nhập tối đa 2 MB và 200 câu, mỗi quiz tối đa 100 câu; file có dòng lỗi thì không câu nào được nhập. Câu Khảo sát và Trả lời mở không tính điểm.',
+        tip: 'File nhập tối đa 2 MB; mỗi quiz tối đa 100 câu nên mỗi file cũng tối đa 100 câu; file có dòng lỗi thì không câu nào được nhập. Câu Khảo sát và Trả lời mở không tính điểm.',
       },
       subject: {
         title: 'Môn học và lớp',
@@ -145,7 +145,7 @@ export const gHelp = defineMessages(
         s2: 'Name the quiz, select Add slide and pick a question type: Single choice, Multiple choice, True / False, Fill in the blank, Ordering, Matching, Poll, Open-ended. The draft saves automatically.',
         s3: 'Select Check & publish, fix anything missing, then select Publish. Turn on Public if you want everyone to find the quiz; it appears in Public quizzes once a platform admin approves it.',
         s4: 'A published quiz is read-only. To change it, select Create revision and publish again; open activities keep using the old version.',
-        tip: 'An import file can be up to 2 MB and 200 questions, and a quiz holds up to 100 questions; if any row has an error, nothing is imported. Poll and Open-ended questions are not scored.',
+        tip: 'An import file can be up to 2 MB; a quiz holds up to 100 questions, so a file can too; if any row has an error, nothing is imported. Poll and Open-ended questions are not scored.',
       },
       subject: {
         title: 'Courses and classes',

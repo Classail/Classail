@@ -65,7 +65,7 @@ Thứ tự gợi ý: F18 trước (có câu dạng mới trong database), F19 v�
 
 ## 6. Nhập câu hỏi từ file
 
-F9 (BR-TEA-14, RB-61) đọc file ở API (`QuestionImportParser`, `apps/api/src/modules/quizzes/quiz-import.parser.ts`). Tối đa 2 MB, 200 câu mỗi lần; có dòng lỗi thì không nhập câu nào, kể cả không để lại quiz rỗng khi nhập thành quiz mới. Tổng số câu sau khi nhập vẫn không vượt 100 câu của một quiz (RB-01): file nhiều hơn 100 câu báo lỗi ở bước xem trước.
+F9 (BR-TEA-14, RB-61) đọc file ở API (`QuestionImportParser`, `apps/api/src/modules/quizzes/quiz-import.parser.ts`). Tối đa 2 MB và 100 câu mỗi lần (`QUESTION_IMPORT_LIMITS.maxQuestions` bằng `QUIZ_MAX_QUESTIONS`, vì mỗi lần nhập chỉ ghi vào một quiz); có dòng lỗi thì không nhập câu nào, kể cả không để lại quiz rỗng khi nhập thành quiz mới. Tổng số câu sau khi nhập vẫn không vượt 100 câu của một quiz (RB-01): file nhiều hơn 100 câu báo lỗi ở bước xem trước.
 
 - **JSON:** mảng `AnyQuestionInput`, giống body của `PUT /quizzes/{id}`.
 - **CSV (UTF-8) và Excel (trang tính đầu):** dòng đầu là tiêu đề, đúng tên cột ở `QUESTION_IMPORT_COLUMNS`.
