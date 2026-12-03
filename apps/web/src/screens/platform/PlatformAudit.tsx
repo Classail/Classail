@@ -89,7 +89,7 @@ export default function PlatformAudit() {
   };
 
   const filters = (
-    <Card as="section">
+    <Card as="section" style={{ padding: 16 }}>
       <form
         aria-label={t('audit.filters')}
         onSubmit={(e) => {
