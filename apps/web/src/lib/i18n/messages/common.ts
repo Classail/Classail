@@ -45,7 +45,8 @@ export const common = defineMessages(
       network: "Can't reach the server. Check your connection and try again.",
       server: "The server couldn't process the request.",
       rateLimited: "You're going too fast. Try again in a few minutes.",
-      rateLimitedWait: "You're going too fast. Try again in {seconds} seconds.",
+      rateLimitedWait:
+        "You're going too fast. Try again in {seconds, plural, one {# second} other {# seconds}}.",
       serverWaking: 'The server is starting up, retrying…',
       serverUnavailable:
         "The server isn't responding. It may be starting up; wait about a minute and try again.",

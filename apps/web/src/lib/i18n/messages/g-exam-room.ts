@@ -254,7 +254,8 @@ export const gExamRoom = defineMessages(
       noPlansTitle: 'No room plans yet',
       noPlansText:
         'One grid plan per room: seats, aisles, empty cells and unusable seats. Reuse it for many exam sessions.',
-      planMeta: '{rows} rows × {cols} columns · {seats} seats',
+      planMeta:
+        '{rows, plural, one {# row} other {# rows}} × {cols, plural, one {# column} other {# columns}} · {seats, plural, one {# seat} other {# seats}}',
       editPlan: 'Edit plan',
       createMissing:
         'Choose a class and a room plan, and enter a session name.',
@@ -263,13 +264,14 @@ export const gExamRoom = defineMessages(
       class: 'Class',
       chooseClass: 'Choose a class',
       roomPlan: 'Room plan',
-      roomOption: 'Room {name} · {seats} seats',
+      roomOption: 'Room {name} · {seats, plural, one {# seat} other {# seats}}',
       sessionName: 'Session name',
       sessionPlaceholder: 'Midterm CSC10004 · room I.42',
       paperExam:
         'Paper test (to assign test versions by seat and check answer sheets)',
       noPaper: 'None',
-      paperOption: '{title} · {count} versions',
+      paperOption:
+        '{title} · {count, plural, one {# version} other {# versions}}',
       startsAt: 'Start time (optional)',
       duration: 'Duration (minutes)',
       dialogNote:
@@ -285,7 +287,7 @@ export const gExamRoom = defineMessages(
       deleteConfirm:
         'Delete room plan {name}? Existing exam sessions stay the same.',
       deleteFailed: "Couldn't delete the room plan.",
-      sub: '{rows} rows × {cols} columns · {seats} usable seats',
+      sub: '{rows, plural, one {# row} other {# rows}} × {cols, plural, one {# column} other {# columns}} · {seats, plural, one {# usable seat} other {# usable seats}}',
       deleteLabel: 'Delete room plan',
       roomNameLabel: 'Room name',
       rows: 'Rows',
@@ -305,7 +307,8 @@ export const gExamRoom = defineMessages(
       loadingTitle: 'Exam session',
       loadFailed: "Couldn't load the exam session",
       sub: '{className} · room {room} · {count} taking the exam · {seated} seated',
-      paperSuffix: '{title} ({count} versions)',
+      paperSuffix:
+        '{title} ({count, plural, one {# version} other {# versions}})',
       clock: 'Clock',
       finishConfirm:
         'Finish the exam session? Attendance and incidents are locked; you can reopen it within 24 hours.',
@@ -339,12 +342,13 @@ export const gExamRoom = defineMessages(
       arranged: 'Students seated',
       rearrange: 'Reseat',
       arrange: 'Seat students',
-      capacity: '{capacity} usable seats with this spacing for {count} people',
-      shortBy: '{n} seats short',
+      capacity:
+        '{capacity, plural, one {# usable seat} other {# usable seats}} with this spacing for {count, plural, one {# person} other {# people}}',
+      shortBy: '{n, plural, one {# seat short} other {# seats short}}',
       moveHelp:
         'Click a person on the plan, then another seat to swap or move them to an empty seat.',
       versionsConflict:
-        'Test versions are assigned by seat; {n} adjacent pairs still share a version.',
+        'Test versions are assigned by seat; {n, plural, one {# adjacent pair still shares} other {# adjacent pairs still share}} a version.',
       versionsOk:
         'Test versions are assigned by seat; no adjacent seats share a version.',
       unseated: 'No seat yet ({count})',

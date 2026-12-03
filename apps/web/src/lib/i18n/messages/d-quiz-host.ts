@@ -95,7 +95,7 @@ export const dQuizHost = defineMessages(
     assignTo: 'Assign to',
     className: 'Class {name}',
     classAssignSub:
-      "{count} learners. The roster is fixed when you assign; people who join the class later won't get this assignment.",
+      "{count, plural, one {# learner} other {# learners}}. The roster is fixed when you assign; people who join the class later won't get this assignment.",
     openLink: 'Open link',
     openLinkSub: 'Anyone with the link and an account can take it.',
     classesFailedAssign:
@@ -105,7 +105,7 @@ export const dQuizHost = defineMessages(
     dueDateHint: 'The assignment stays open until you press Close assignment.',
     assigning: 'Assigning…',
     assign: 'Assign',
-    questionCount: '{n} questions',
+    questionCount: '{n, plural, one {# question} other {# questions}}',
     published: 'Published',
     draft: 'Draft',
     notPublished: {
@@ -115,7 +115,7 @@ export const dQuizHost = defineMessages(
     audience: 'Audience',
     openPin: 'Open with PIN',
     openPinSub: 'Anyone with the PIN can join, no account needed.',
-    learnerCount: '{count} learners',
+    learnerCount: '{count, plural, one {# learner} other {# learners}}',
     joinForm: 'Live join form',
     joinFormHint:
       "Uses the class's form by default. You can customize it for this session.",

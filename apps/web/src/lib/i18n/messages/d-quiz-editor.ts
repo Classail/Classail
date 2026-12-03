@@ -180,7 +180,7 @@ export const dQuizEditor = defineMessages(
       reload: 'Reload',
     },
     questionOne: '1 question',
-    questionCount: '{n} questions',
+    questionCount: '{n, plural, one {# question} other {# questions}}',
     titleLabel: 'Quiz name',
     titlePlaceholder: 'E.g. AVL trees',
     descriptionLabel: 'Description (optional)',

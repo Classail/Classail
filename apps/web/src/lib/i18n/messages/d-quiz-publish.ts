@@ -28,7 +28,7 @@ export const dQuizPublish = defineMessages(
     republish: 'Xuất bản lại',
   },
   {
-    sub: '{title} · {count} questions',
+    sub: '{title} · {count, plural, one {# question} other {# questions}}',
     title: 'Check & publish',
     titleRevision: 'Check & republish',
     publishedPublic: 'Published and public',
@@ -36,10 +36,11 @@ export const dQuizPublish = defineMessages(
     publishFailed: "Couldn't publish the quiz. Try again.",
     valid: {
       title: 'Quiz is valid',
-      text: 'All {count} questions are valid for their types. Once published, you can host it live or assign it right away.',
+      text: '{count, plural, one {The question is valid for its type.} other {All # questions are valid for their types.}} Once published, you can host it live or assign it right away.',
     },
     invalid: {
-      title: '{count} issues to fix before publishing',
+      title:
+        '{count, plural, one {# issue} other {# issues}} to fix before publishing',
       text: 'A quiz can only be published when every question is valid for its type.',
     },
     results: 'Check results',

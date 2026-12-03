@@ -50,10 +50,89 @@ function lookup(tree: Tree, key: string): string | undefined {
   return typeof node === 'string' ? node : undefined;
 }
 
-function format(text: string, vars?: Vars): string {
+const pluralRules = new Map<Locale, Intl.PluralRules>();
+
+/**
+ * Dạng số của `n` theo quy tắc ngôn ngữ (Intl.PluralRules): tiếng Anh 'one' khi n = 1, còn lại 'other';
+ * tiếng Việt luôn 'other'.
+ */
+export function pluralCategory(locale: Locale, n: number): Intl.LDMLPluralRule {
+  let rules = pluralRules.get(locale);
+  if (!rules) {
+    rules = new Intl.PluralRules(localeTag(locale));
+    pluralRules.set(locale, rules);
+  }
+  return rules.select(n);
+}
+
+const PLURAL_HEAD = /\{(\w+),\s*plural,/g;
+
+/**
+ * Đọc các nhánh `one {…} other {…}` bắt đầu từ `from` (ngay sau `{tên, plural,`), tới dấu `}` đóng.
+ * Trả null nếu câu viết sai cú pháp (khi đó giữ nguyên câu).
+ */
+function readBranches(
+  text: string,
+  from: number,
+): { branches: Record<string, string>; end: number } | null {
+  const branches: Record<string, string> = {};
+  let i = from;
+  for (;;) {
+    while (/\s/.test(text[i] ?? '')) i++;
+    if (text[i] === '}') return { branches, end: i + 1 };
+    const selector = /^(=\d+|\w+)\s*\{/.exec(text.slice(i));
+    if (!selector) return null;
+    i += selector[0].length;
+    const start = i;
+    let depth = 1;
+    while (i < text.length && depth > 0) {
+      if (text[i] === '{') depth++;
+      else if (text[i] === '}') depth--;
+      i++;
+    }
+    if (depth > 0) return null;
+    branches[selector[1]] = text.slice(start, i - 1);
+  }
+}
+
+/**
+ * Chọn dạng số ít/số nhiều theo cú pháp ICU rút gọn: `{count, plural, one {# learner} other {# learners}}`.
+ * `=0`, `=1`… khớp đúng số và thắng dạng theo quy tắc ngôn ngữ; thiếu nhánh thì dùng `other`; `#` là giá trị.
+ */
+function applyPlurals(text: string, vars: Vars, locale: Locale): string {
+  let out = '';
+  let last = 0;
+  PLURAL_HEAD.lastIndex = 0;
+  for (let m = PLURAL_HEAD.exec(text); m; m = PLURAL_HEAD.exec(text)) {
+    const name = m[1];
+    const parsed = readBranches(text, m.index + m[0].length);
+    if (!parsed || !(name in vars)) continue;
+    const raw = vars[name];
+    const n = typeof raw === 'number' ? raw : Number(raw);
+    const branch =
+      parsed.branches[`=${n}`] ??
+      (Number.isFinite(n)
+        ? parsed.branches[pluralCategory(locale, n)]
+        : undefined) ??
+      parsed.branches.other ??
+      '';
+    out += text.slice(last, m.index) + branch.replace(/#/g, String(raw));
+    last = parsed.end;
+    PLURAL_HEAD.lastIndex = parsed.end;
+  }
+  return out + text.slice(last);
+}
+
+/** Điền giá trị vào câu: dạng số nhiều trước, rồi các chỗ `{tên}` (kể cả chỗ nằm trong nhánh vừa chọn). */
+export function formatMessage(
+  text: string,
+  vars: Vars | undefined,
+  locale: Locale,
+): string {
   if (!vars) return text;
-  return text.replace(/\{(\w+)\}/g, (whole, name: string) =>
-    name in vars ? String(vars[name]) : whole,
+  return applyPlurals(text, vars, locale).replace(
+    /\{(\w+)\}/g,
+    (whole, name: string) => (name in vars ? String(vars[name]) : whole),
   );
 }
 
@@ -130,7 +209,7 @@ export function tr<T extends Tree>(
   const locale = useLocale.getState().locale;
   const text =
     lookup(messages[locale] as Tree, key) ?? lookup(messages.vi, key) ?? key;
-  return format(text, vars);
+  return formatMessage(text, vars, locale);
 }
 
 /** Hàm dịch cho một nhóm chữ; component vẽ lại khi đổi ngôn ngữ. */
@@ -139,7 +218,7 @@ export function useT<T extends Tree>(messages: Messages<T>) {
   return (key: MessageKey<T>, vars?: Vars): string => {
     const text =
       lookup(messages[locale] as Tree, key) ?? lookup(messages.vi, key) ?? key;
-    return format(text, vars);
+    return formatMessage(text, vars, locale);
   };
 }
 
