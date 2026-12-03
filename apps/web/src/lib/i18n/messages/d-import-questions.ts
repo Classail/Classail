@@ -32,7 +32,7 @@ export const dImportQuestions = defineMessages(
   {
     tooLarge: 'Choose a file with data, up to {mb} MB.',
     readFailed: "Couldn't read the file. Try again.",
-    imported: 'Imported {count} questions',
+    imported: 'Imported {count, plural, one {# question} other {# questions}}',
     importFailed: "Couldn't import the file. Try again.",
     titleInto: 'Import more questions from file',
     titleNew: 'Create quiz from file',
@@ -51,7 +51,8 @@ export const dImportQuestions = defineMessages(
     browse: 'Browse files',
     noFile: 'No file chosen',
     errorTitle: "Couldn't import the file",
-    summary: '{valid} valid questions, {issues} errors.',
+    summary:
+      '{valid, plural, one {# valid question} other {# valid questions}}, {issues, plural, one {# error} other {# errors}}.',
     fixFirst: 'Fix all errors before importing',
     row: 'Row {row}',
     quizName: 'Quiz name',

@@ -41,7 +41,7 @@ export const dActivities = defineMessages(
     },
     liveMode: 'Live · {mode}',
     assignment: 'Assignment',
-    people: '{count} people',
+    people: '{count, plural, one {# person} other {# people}}',
     submitted: '{done}/{total} submitted',
     filterGroup: 'Filter by activity type',
     title: 'Activities',

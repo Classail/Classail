@@ -210,7 +210,8 @@ export const aAccount = defineMessages(
       viewResult: 'View results',
       markFailed: "Couldn't mark the notification as read.",
       markRead: 'Mark as read',
-      unreadCount: '{count} new notifications',
+      unreadCount:
+        '{count, plural, one {# new notification} other {# new notifications}}',
       noUnread: 'No new notifications',
       loading: 'Loading',
       loadFailedTitle: "Couldn't load notifications",

@@ -44,7 +44,7 @@ export const gTools = defineMessages(
   {
     title: 'Pick students, make groups',
     subWithClass:
-      "{name} · {count} students · runs on this device, isn't saved to the server",
+      "{name} · {count, plural, one {# student} other {# students}} · runs on this device, isn't saved to the server",
     sub: "Runs on this device, isn't saved to the server",
     backToClass: 'Back to class',
     loadFailed: "Couldn't load the class list",

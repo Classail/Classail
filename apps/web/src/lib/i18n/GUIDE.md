@@ -14,7 +14,7 @@ Hướng dẫn cho người và agent khi đưa chữ của một màn hình và
 - Không dịch nội dung do người dùng hay máy chủ cung cấp: tên quiz, câu hỏi, tên người, câu trả lời, `detail` lỗi máy chủ.
 - Dịch cả `aria-label`, `title`, `placeholder`, `alt`, tiêu đề hộp thoại, chữ trong toast.
 - Câu có link hay chữ đậm ở giữa: tách thành nhiều khoá (`before`, `link`, `after`), giữ cấu trúc JSX; không ghép mảnh câu đã dịch theo trật tự tiếng Việt.
-- Số nhiều tiếng Anh: dùng khoá riêng khi cần (`questionOne`, `questionMany`) hoặc cách viết không phụ thuộc số (`Questions: {count}`).
+- Số nhiều tiếng Anh: câu có số đứng trước danh từ đếm được viết theo cú pháp ICU rút gọn, ví dụ `'{count, plural, one {# learner} other {# learners}}'` (`#` là giá trị; `=0 {…}` khớp đúng số; dạng chọn theo `Intl.PluralRules`). Biến truyền vào là số. Bản tiếng Việt viết thường (`'{count} người học'`). Cặp khoá cũ (`questionOne`, `questionMany`) vẫn chạy, không cần thêm cặp mới; cách viết không phụ thuộc số (`Questions: {count}`) cũng được.
 - Chuỗi cố ý giữ tiếng Việt (tên ngôn ngữ "Tiếng Việt", dữ liệu mẫu gửi lên máy chủ): ghi chú thích `i18n-ignore` trên cùng dòng hoặc dòng ngay trên.
 - Chú thích code giữ tiếng Việt; tên biến, khoá viết tiếng Anh (camelCase).
 

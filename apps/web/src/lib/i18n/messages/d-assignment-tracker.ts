@@ -86,7 +86,7 @@ export const dAssignmentTracker = defineMessages(
     },
     stat: {
       submitted: 'Submitted',
-      ofLearners: 'of {count} learners',
+      ofLearners: 'of {count, plural, one {# learner} other {# learners}}',
       autoClosed: 'Locked on close',
       autoClosedSub: 'answers kept',
       working: 'In progress',
@@ -106,7 +106,7 @@ export const dAssignmentTracker = defineMessages(
     resend: 'Resend email',
     dialog: {
       title: 'Close assignment?',
-      text: "{working} attempts in progress will be locked with the answers given so far. {notStarted} people who haven't started won't get an attempt. After closing, learners can see their scores and answers; it can't be reopened.",
+      text: "{working, plural, one {# attempt in progress} other {# attempts in progress}} will be locked with the answers given so far. {notStarted, plural, one {# person who hasn't started} other {# people who haven't started}} won't get an attempt. After closing, learners can see their scores and answers; it can't be reopened.",
       nobodyStarted: ' Nobody has started yet.',
     },
   },

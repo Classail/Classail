@@ -133,15 +133,17 @@ export const bPublic = defineMessages(
       orgAfter: 'with a separate admin account.',
     },
     rating: {
-      label: 'Rated {avg} out of 5, {count} ratings',
+      label:
+        'Rated {avg} out of 5, {count, plural, one {# rating} other {# ratings}}',
       notEnough: 'Not enough ratings',
       ask: 'How was this quiz?',
       askHint:
         'Rate 1 to 5 stars, optional. You can change or remove it later.',
       group: 'Rate this quiz',
-      star: '{n} stars',
-      yours: 'You rated it {n} stars.',
-      summary: 'Average {avg} out of 5 · {count} ratings',
+      star: '{n, plural, one {# star} other {# stars}}',
+      yours: 'You rated it {n, plural, one {# star} other {# stars}}.',
+      summary:
+        'Average {avg} out of 5 · {count, plural, one {# rating} other {# ratings}}',
       remove: 'Remove rating',
       saved: 'Rating saved.',
       removed: 'Rating removed.',

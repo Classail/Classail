@@ -131,12 +131,10 @@ export function Intro() {
       >
         {n !== undefined && (
           <span>
-            <span className="md num">{n}</span> {t('intro.questions')}
+            <span className="md num">{n}</span>{' '}
+            {t('intro.questions', { count: n })}
           </span>
         )}
-        <span>
-          <span className="md">4</span> {t('intro.choicesPer')}
-        </span>
         <span>{t('intro.noTimeLimit')}</span>
       </div>
     </div>
@@ -225,7 +223,7 @@ export function Intro() {
             <span className="md num">
               {asg?.answeredCount ?? 0} / {n}
             </span>{' '}
-            {t('intro.answeredAfter')}
+            {t('intro.answeredAfter', { count: n ?? 0 })}
           </span>
         ) : (
           <span className="sm muted">{t('intro.startHint')}</span>

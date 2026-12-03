@@ -445,7 +445,7 @@ export const cAdmin = defineMessages(
         'Teacher and Learner can be switched. Admin is a separate account.',
       offline:
         "You're offline. Wait for the connection to return, then send the invitations.",
-      preview: 'Preview · {count} emails',
+      preview: 'Preview · {count, plural, one {# email} other {# emails}}',
     },
     members: {
       roleSub: {

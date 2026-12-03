@@ -134,7 +134,6 @@ export const cLearner = defineMessages(
       notFoundText:
         'Bài này không còn hoặc đường dẫn chưa đúng. Về Trang chính để chọn bài khác.',
       questions: 'câu',
-      choicesPer: 'lựa chọn / câu',
       noTimeLimit: 'Không giới hạn giờ',
       otherClassTitle: 'Bài này được giao cho lớp khác',
       otherClassText:
@@ -274,8 +273,10 @@ export const cLearner = defineMessages(
     essay: {
       title: 'Essay',
       errorTitle: "Couldn't view the grade for this essay",
-      total: 'out of 10 · {points}/{max} points',
-      question: 'Question {n} · {points}/{max} points',
+      total:
+        'out of 10 · {points}/{max, plural, one {# point} other {# points}}',
+      question:
+        'Question {n} · {points}/{max, plural, one {# point} other {# points}}',
       comment: 'Feedback:',
     },
     intro: {
@@ -286,8 +287,7 @@ export const cLearner = defineMessages(
       notFoundTitle: 'Assignment not found',
       notFoundText:
         'This assignment no longer exists or the link is wrong. Go back to Home to choose another one.',
-      questions: 'questions',
-      choicesPer: 'choices per question',
+      questions: '{count, plural, one {question} other {questions}}',
       noTimeLimit: 'No time limit',
       otherClassTitle: 'This assignment was given to another class',
       otherClassText:
@@ -296,7 +296,7 @@ export const cLearner = defineMessages(
       startFailed: "Couldn't start the assignment. Try again.",
       yourAttempt: 'Your attempt',
       answeredBefore: 'Answered',
-      answeredAfter: 'questions.',
+      answeredAfter: '{count, plural, one {question.} other {questions.}}',
       startHint:
         'Select Start to create your attempt. You can stop and continue later.',
       oneAttemptTitle: 'One attempt per account',

@@ -70,7 +70,7 @@ export const dQuizExport = defineMessages(
     exportFailed: "Couldn't create the file. Try again.",
     download: 'Download file',
     preparing: 'Creating file…',
-    exported: 'Exported {count} questions',
+    exported: 'Exported {count, plural, one {# question} other {# questions}}',
     sheetName: 'Questions',
     fileFallback: 'questions',
   },

@@ -83,7 +83,7 @@ export const dQuizLibrary = defineMessages(
     public: 'Public',
     hasRevision: 'Has revision',
     questionOne: '1 question',
-    questionCount: '{n} questions',
+    questionCount: '{n, plural, one {# question} other {# questions}}',
     host: 'Host',
     duplicateAria: 'Duplicate quiz {title}',
     deleteAria: 'Delete quiz {title}',
@@ -92,7 +92,7 @@ export const dQuizLibrary = defineMessages(
     dupDialog: {
       title: 'Duplicate quiz {title}',
       confirm: 'Duplicate',
-      text: 'Creates a new draft with all {count} questions to edit and reuse. The original quiz and open activities stay the same.',
+      text: 'Creates a new draft with {count, plural, one {its # question} other {all # questions}} to edit and reuse. The original quiz and open activities stay the same.',
       nameLabel: 'Copy name',
     },
     delDialog: {
@@ -104,6 +104,6 @@ export const dQuizLibrary = defineMessages(
         "The quiz and all its questions will be deleted. This can't be undone.",
     },
     search: 'Search quizzes',
-    quizCount: '{count} quizzes',
+    quizCount: '{count, plural, one {# quiz} other {# quizzes}}',
   },
 );

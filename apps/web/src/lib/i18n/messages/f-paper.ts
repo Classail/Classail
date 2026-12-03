@@ -205,7 +205,7 @@ export const fPaper = defineMessages(
       emptyText:
         'Create a test from an existing quiz, choose the number of test versions and print A4 answer sheets.',
       summary:
-        'Layout {layout} ({capacity} questions) · Questions: {questions} · Versions: {versions}',
+        'Layout {layout} ({capacity, plural, one {# question} other {# questions}}) · Questions: {questions} · Versions: {versions}',
       submitted: 'Sheets submitted: {count}',
       needsReview: 'Sheets to review: {count}',
     },
@@ -220,11 +220,13 @@ export const fPaper = defineMessages(
         "You don't have any published quizzes. Paper tests can only be created from published quizzes.",
       toLibrary: 'Go to the quiz library to publish',
       quiz: 'Quiz',
-      quizOption: '{title} ({count} questions)',
+      quizOption:
+        '{title} ({count, plural, one {# question} other {# questions}})',
       name: 'Test name (leave blank to use the quiz name)',
       namePlaceholder: 'E.g. Computer Networks midterm',
       layout: 'Answer sheet layout',
-      layoutOption: '{layout} — Up to {count} questions',
+      layoutOption:
+        '{layout} — Up to {count, plural, one {# question} other {# questions}}',
       versions: 'Test versions (1 to 4)',
       shuffleQuestions: 'Shuffle question order across versions',
       shuffleOptions: 'Shuffle options A, B, C, D (True/False stays in order)',
@@ -257,12 +259,13 @@ export const fPaper = defineMessages(
       publish: 'Publish scores',
       loadFailed: "Couldn't load the paper test",
       overview:
-        'Layout {layout} (up to {capacity} questions) · Valid questions: {questions} · Versions: {versions}',
+        'Layout {layout} (up to {capacity, plural, one {# question} other {# questions}}) · Valid questions: {questions} · Versions: {versions}',
       scanningInfo: 'Test locked. Ready to scan sheets with the teacher app.',
       publishedAt: 'Scores published to the class gradebook at {time}.',
       name: 'Test name',
       layout: 'Sheet layout',
-      layoutOption: '{layout} ({count} questions)',
+      layoutOption:
+        '{layout} ({count, plural, one {# question} other {# questions}})',
       versions: 'Test versions',
       tabResults: 'Results & statistics',
       tabVersions: 'Versions & tests',
@@ -277,7 +280,8 @@ export const fPaper = defineMessages(
         'Some scanned sheets share a student ID. Check and remove the extra sheets before publishing scores to the class gradebook.',
       missingTitle:
         'Students on the class roster without a confirmed sheet: {count}',
-      rowsTitle: 'Confirmed sheets ({count} students)',
+      rowsTitle:
+        'Confirmed sheets ({count, plural, one {# student} other {# students}})',
       downloadExcel: 'Download results (Excel)',
       noRows: 'No sheets have been confirmed yet.',
       headStudentId: 'Student ID',
@@ -289,9 +293,11 @@ export const fPaper = defineMessages(
       duplicate: 'Duplicate ID',
       versionBadge: 'Version {code}',
       confirmed: 'Confirmed',
-      statsTitle: 'Per-question statistics ({count} questions)',
+      statsTitle:
+        'Per-question statistics ({count, plural, one {# question} other {# questions}})',
       questionLine: 'Question {n}: {text}',
-      answered: 'Answered: {answered} sheets · Correct: {correct} sheets',
+      answered:
+        'Answered: {answered, plural, one {# sheet} other {# sheets}} · Correct: {correct, plural, one {# sheet} other {# sheets}}',
       accuracyBadge: 'Accuracy: {percent}%',
       optionCount: 'Chosen: {count}',
       mostWrong: '(Most common wrong answer)',
@@ -316,7 +322,7 @@ export const fPaper = defineMessages(
       listTitle: 'Test versions ({count})',
       tab: 'Version {code}',
       orderIntro:
-        'Print order of {count} questions and option order for version {code}:',
+        'Print order of {count, plural, one {# question} other {# questions}} and option order for version {code}:',
       printedQuestion: 'Question {n}',
       originalQuestion: 'Original question #{n}',
       optionOrder: 'Option order: [{order}]',

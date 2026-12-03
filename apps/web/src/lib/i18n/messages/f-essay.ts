@@ -258,7 +258,8 @@ export const fEssay = defineMessages(
       name: 'Essay name',
       aiEnabled:
         'Use AI to suggest scores (only answer-area images are sent, never names or student IDs)',
-      questionHeading: 'Question {n} · {points} points',
+      questionHeading:
+        'Question {n} · {points, plural, one {# point} other {# points}}',
       removeQuestion: 'Remove question',
       questionText: 'Question text',
       sampleAnswer:
@@ -293,7 +294,7 @@ export const fEssay = defineMessages(
       published:
         'Scores published. Students can now see their scores and feedback.',
       publishFailed: "Couldn't publish yet.",
-      sub: '{className} · Scripts: {count} · Approved: {approved} · Out of {points} points',
+      sub: '{className} · Scripts: {count} · Approved: {approved} · Out of {points, plural, one {# point} other {# points}}',
       examAndRubric: 'Questions and rubric',
       approveConfident: 'Approve confident scripts',
       publish: 'Publish scores',
@@ -322,7 +323,7 @@ export const fEssay = defineMessages(
       publishTitle: 'Publish scores?',
       publishConfirm: 'Publish',
       publishText:
-        "Scores out of 10 for {approved} approved scripts go into the class gradebook, and students can see their scores and feedback. Scores can't be changed after publishing. All scripts must be approved and all pending pages resolved first.",
+        "Scores out of 10 for {approved, plural, one {# approved script} other {# approved scripts}} go into the class gradebook, and students can see their scores and feedback. Scores can't be changed after publishing. All scripts must be approved and all pending pages resolved first.",
     },
     resolve: {
       title: 'Resolve pending page',
@@ -340,18 +341,19 @@ export const fEssay = defineMessages(
       approved: 'Script approved.',
       saveFailed: "Couldn't save scores yet.",
       noStudentId: 'no student ID',
-      sub: '{title} · grading {points}/{total} points',
+      sub: '{title} · grading {points}/{total, plural, one {# point} other {# points}}',
       backToList: 'All scripts',
       approve: 'Approve',
-      pages: '{received}/{total} pages',
+      pages: '{received}/{total, plural, one {# page} other {# pages}}',
       approvedGrade: 'approved {grade} out of 10',
       aiPendingTitle: 'AI is suggesting scores',
       aiPendingText:
         'Wait for the suggestions, then review; reload the page in a few minutes.',
       incompleteTitle: 'Missing pages',
       incompleteText:
-        "This script doesn't have all {count} pages yet. Capture the missing pages with the app, or grade questions without images manually.",
-      questionHeading: 'Question {n} · {points}/{max} points',
+        "This script doesn't have {count, plural, one {its # page} other {all # pages}} yet. Capture the missing pages with the app, or grade questions without images manually.",
+      questionHeading:
+        'Question {n} · {points}/{max, plural, one {# point} other {# points}}',
       manual: 'Needs manual grading',
       aiConfidence: 'AI confidence {percent}%',
       answerImageAlt: 'Answer image for question {n}',
@@ -362,7 +364,7 @@ export const fEssay = defineMessages(
       criterionAria: 'Score for criterion {criterion}, question {n}',
       comment: 'Feedback for the student',
       history: 'Score history ({count})',
-      historyPoints: '{points} points',
+      historyPoints: '{points, plural, one {# point} other {# points}}',
       historyConfidence: 'confidence {percent}%',
     },
   },
