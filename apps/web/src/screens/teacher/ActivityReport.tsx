@@ -362,18 +362,7 @@ export default function ActivityReport() {
                 const graded = isGradedStat(s);
                 const low = graded && s.accuracy < 60;
                 return (
-                  <li
-                    key={s.index}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns:
-                        '56px minmax(120px,1fr) minmax(120px,220px) 130px',
-                      gap: 16,
-                      alignItems: 'center',
-                      padding: '12px 16px',
-                      borderBottom: '1px solid var(--border)',
-                    }}
-                  >
+                  <li key={s.index} className="report-qrow">
                     <span className="num muted">
                       {t('questionN', { n: s.index + 1 })}
                     </span>
