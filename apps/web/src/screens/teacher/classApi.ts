@@ -82,6 +82,12 @@ export const removeMember = (classId: string, accountId: string) =>
     method: 'DELETE',
   });
 
+/**
+ * Khoá truy vấn chung của các khung dựa trên một lớp (chi tiết lớp, Bảng điểm…). Thao tác làm đổi danh sách lớp
+ * gọi `invalidateApiQueries(classQueryKey(id))` để mọi khung cùng làm mới, không vá riêng từng nút.
+ */
+export const classQueryKey = (classId: string) => ['class', classId] as const;
+
 /** Bài tôi đã giao cho một lớp (GET /assignments lọc classId), mới giao trước. */
 export async function getClassAssignments(classId: string) {
   const page = await api<Paginated<AssignmentSummary>>('/assignments', {

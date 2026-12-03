@@ -16,13 +16,13 @@ import {
   toast,
 } from '../../ui';
 import { Forbidden } from './Gate';
-import { isClassForbidden } from './classApi';
+import { classQueryKey, isClassForbidden } from './classApi';
 import { common, useLocaleTag, useT } from '../../lib/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
 
 /** Bảng điểm lấy trực tiếp từ các hoạt động đã công bố (RB-60). */
 export function ClassGradebook({ classId }: { classId: string }) {
-  const q = useApiQuery(['gradebook', classId], () =>
+  const q = useApiQuery([...classQueryKey(classId), 'gradebook'], () =>
     api<Gradebook>(`/classes/${classId}/gradebook`),
   );
   const [busy, setBusy] = useState(false);

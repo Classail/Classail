@@ -17,6 +17,32 @@ export interface ApiQuery<T> {
   setData: (update: T | ((current: T | undefined) => T)) => void;
 }
 
+/** Các truy vấn đang hiện trên màn, để invalidateApiQueries tìm theo khoá. */
+const mounted = new Set<{
+  key: () => unknown;
+  reload: () => Promise<void>;
+}>();
+
+/**
+ * Tải lại ngầm mọi truy vấn đang hiện có khoá bắt đầu bằng `prefix` (so từng phần tử).
+ * Dùng sau một thao tác ghi làm đổi dữ liệu của nhiều khung trên màn, ví dụ khoá `['class', id]`
+ * làm mới cả chi tiết lớp lẫn Bảng điểm (`['class', id, 'gradebook']`).
+ */
+export function invalidateApiQueries(
+  prefix: readonly unknown[],
+): Promise<void> {
+  const want = prefix.map((p) => JSON.stringify(p));
+  const hits = [...mounted].filter(({ key }) => {
+    const k = key();
+    return (
+      Array.isArray(k) &&
+      k.length >= want.length &&
+      want.every((w, i) => JSON.stringify(k[i]) === w)
+    );
+  });
+  return Promise.all(hits.map((h) => h.reload())).then(() => undefined);
+}
+
 /**
  * Tải dữ liệu từ API cho một màn. `key` đổi thì tải lại (ví dụ id trên URL, bộ lọc).
  * `enabled: false` thì chưa gọi (chờ tham số).
@@ -33,8 +59,10 @@ export function useApiQuery<T>(
   const [loading, setLoading] = useState(enabled);
   const [tries, setTries] = useState(0);
   const fetcherRef = useRef(fetcher);
+  const keyRef = useRef(key);
   useEffect(() => {
     fetcherRef.current = fetcher;
+    keyRef.current = key;
   });
   const seq = useRef(0);
 
@@ -69,6 +97,15 @@ export function useApiQuery<T>(
     void run(true);
     return cancel;
   }, [keyStr, enabled, tries, run, cancel]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const entry = { key: () => keyRef.current, reload: () => run(false) };
+    mounted.add(entry);
+    return () => {
+      mounted.delete(entry);
+    };
+  }, [enabled, run]);
 
   const setData = useCallback(
     (update: T | ((current: T | undefined) => T)) =>
