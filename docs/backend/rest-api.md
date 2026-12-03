@@ -163,11 +163,13 @@ Chỉ tài khoản có `accounts.is_platform_admin = true` (đội vận hành �
 | GET         | `/platform-admin/quizzes/{quizId}`                   | Nội dung, lịch sử kiểm duyệt, báo cáo (không có người báo cáo)                                                                         | RB-67        |
 | POST        | `/platform-admin/moderations/{moderationId}/approve` | Duyệt: `MAKE_PUBLIC` thì quiz sang `PUBLIC` (409 `MODERATION_OUTDATED` khi nội dung đổi hay chủ quiz đã tắt); `REVISION` chỉ ghi duyệt | RB-98, RB-99 |
 | POST        | `/platform-admin/moderations/{moderationId}/reject`  | Từ chối, body `reason` (1–500 ký tự); quiz về `PRIVATE`, chủ quiz thấy lý do                                                           | RB-98, RB-99 |
-| POST        | `/platform-admin/quizzes/{quizId}/hide`              | Ẩn, body `reason`: `public_hidden_at`, `PRIVATE`, đóng báo cáo và lần kiểm đang chờ                                                    | RB-68        |
-| POST        | `/platform-admin/quizzes/{quizId}/unhide`            | Bỏ ẩn; quiz vẫn riêng tư                                                                                                               | RB-68        |
+| POST        | `/platform-admin/quizzes/{quizId}/hide`              | Ẩn, body `reason`: `public_hidden_at`, `PRIVATE`, đóng báo cáo và lần kiểm đang chờ, ghi lịch sử `ADMIN_HIDE`                          | RB-68        |
+| POST        | `/platform-admin/quizzes/{quizId}/unhide`            | Bỏ ẩn; quiz vẫn riêng tư, ghi lịch sử `ADMIN_UNHIDE`                                                                                   | RB-68        |
 | POST        | `/platform-admin/quizzes/{quizId}/reports/dismiss`   | Bỏ qua báo cáo không vi phạm                                                                                                           | RB-98        |
 
 Lần kiểm đã quyết định hay đã rút trả `409 MODERATION_ALREADY_DECIDED`; không có thì `404 MODERATION_NOT_FOUND`.
+
+Lịch sử kiểm duyệt (`PlatformQuizView.moderations`, mới nhất trước, DR-28) gồm các lần AI kiểm (`MAKE_PUBLIC`, `REVISION`) và các thao tác ẩn, bỏ ẩn của quản trị nền tảng: mỗi lần ẩn thêm một dòng `trigger = ADMIN_HIDE`, `status = HIDDEN` có `decidedByName`, `decidedAt` và `decisionReason` là lý do ẩn; mỗi lần bỏ ẩn thêm `ADMIN_UNHIDE`, `UNHIDDEN` (không có lý do). Hai loại dòng này không gọi AI nên `verdict` là `null`. `QuizDetail.moderation` của chủ quiz là dòng mới nhất nên sau khi ẩn có `status = HIDDEN` (không kèm lý do; chủ quiz nhận lý do trong thông báo).
 
 ### Quizzes (E3, SCRUM-91)
 

@@ -100,10 +100,19 @@ export const QUIZ_MODERATION_CATEGORIES = [
 export type QuizModerationCategory =
   (typeof QUIZ_MODERATION_CATEGORIES)[number];
 
-export type QuizModerationTrigger = 'MAKE_PUBLIC' | 'REVISION';
+/** ADMIN_HIDE, ADMIN_UNHIDE: dòng lịch sử ghi thao tác ẩn, bỏ ẩn của quản trị nền tảng (RB-68), không gọi AI. */
+export type QuizModerationTrigger =
+  'MAKE_PUBLIC' | 'REVISION' | 'ADMIN_HIDE' | 'ADMIN_UNHIDE';
 export type QuizModerationVerdict = 'SAFE' | 'SUSPICIOUS' | 'ERROR';
+/** HIDDEN, UNHIDDEN đi cùng trigger ADMIN_HIDE, ADMIN_UNHIDE. */
 export type QuizModerationStatus =
-  'AUTO_APPROVED' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  | 'AUTO_APPROVED'
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'WITHDRAWN'
+  | 'HIDDEN'
+  | 'UNHIDDEN';
 
 /** Phần chủ quiz thấy: trạng thái và lý do từ chối; không có lý do của AI. */
 export interface QuizModerationOwnerView {

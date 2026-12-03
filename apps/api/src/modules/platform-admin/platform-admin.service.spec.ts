@@ -278,6 +278,30 @@ describe('PlatformAdminService (F52, RB-98)', () => {
     expect(repo.hide).not.toHaveBeenCalled();
   });
 
+  it('ẩn, bỏ ẩn ghi một dòng lịch sử kiểm duyệt: người làm, giờ, lý do, phiên bản quiz (RB-68)', async () => {
+    const { service, repo } = await setup();
+    await service.hide(OPS, QUIZ_ID, { reason: 'Spam quảng cáo' });
+    expect(repo.hide).toHaveBeenCalledWith(
+      expect.objectContaining({
+        quizId: QUIZ_ID,
+        quizVersion: 4,
+        adminId: OPS.id,
+        reason: 'Spam quảng cáo',
+        at: NOW,
+      }),
+    );
+    repo.findQuiz.mockResolvedValue(record({ publicHiddenAt: NOW }));
+    await service.unhide(OPS, QUIZ_ID);
+    expect(repo.unhide).toHaveBeenCalledWith(
+      expect.objectContaining({
+        quizId: QUIZ_ID,
+        quizVersion: 4,
+        adminId: OPS.id,
+        at: NOW,
+      }),
+    );
+  });
+
   it('bỏ ẩn chỉ khi đang ẩn; bỏ qua báo cáo ghi nhật ký khi có báo cáo', async () => {
     const { service, repo, events } = await setup();
     await service.unhide(OPS, QUIZ_ID);

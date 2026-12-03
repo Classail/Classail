@@ -26,7 +26,8 @@ export function toModerationQueueItem(
     ownerName: row.quiz.owner.name,
     visibility: row.quiz.visibility,
     trigger: row.trigger,
-    verdict: row.verdict,
+    // Hàng chờ chỉ có lần kiểm PENDING do AI tạo nên luôn có verdict; null chỉ ở dòng ẩn, bỏ ẩn.
+    verdict: row.verdict ?? 'ERROR',
     categories: categories(row.categories),
     aiReason: row.aiReason,
     checkedAt: row.checkedAt.toISOString(),
