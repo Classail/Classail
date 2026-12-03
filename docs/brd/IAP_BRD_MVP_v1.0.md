@@ -127,6 +127,7 @@ Mã BR chỉ yêu cầu nghiệp vụ; RB chỉ quy tắc; DR chỉ dữ liệu;
 | Góp ý người dùng (bổ sung 02/12, chủ dự án chốt) | Thêm vào phạm vi v1.0: **giải thích đáp án** cho từng câu, người học thấy sau khi công bố kết quả (BR-24, RB-103); **thêm đáp án chấp nhận cho câu điền** của một hoạt động đã giao rồi chấm lại, chỉ thêm nên điểm chỉ tăng, người có điểm tăng được báo (BR-25, RB-104); **sửa bài đã giao**: đổi tên, mở lại bài đã đóng (BR-26, RB-105); **cảnh báo khi bật Công khai** quiz đang dùng cho hoạt động đang mở, chỉ cảnh báo, không ẩn đáp án ở trang tự chơi (RB-45); **thêm một sinh viên vào lớp** không cần tệp (BR-27, RB-106). Nhập, xuất giải thích qua tệp câu hỏi: làm sau (cột tệp mẫu giữ nguyên, RB-61). |
 | Chờ chốt (bổ sung 02/12) | Sửa **số lượt làm tối đa** của bài đã giao chưa đưa vào v1.0: bài tự làm vẫn một lượt mỗi tài khoản (RB-11, Q02) và thi lại ngoài phạm vi (mục 5.2). Muốn cho nhiều lượt cần chốt thêm lượt nào tính điểm, báo cáo và bảng điểm hiển thị thế nào. |
 | Mã mới (bổ sung 02/12, góp ý người dùng) | BR-24 đến BR-27, RB-103 đến RB-106, AC-42 đến AC-46. Sửa nội dung: BR-TEA-03, BR-TEA-07, BR-TEA-12, RB-04, RB-12, RB-16, RB-45, RB-69, DR-02, DR-03. |
+| Tổ chức (bổ sung 03/12, chủ dự án chốt) | Tên tổ chức không trùng tên tổ chức đã có, so không phân biệt hoa thường và khoảng trắng thừa; áp dụng khi đăng ký và khi đổi tên (sửa BR-ORG-01). Tổ chức trùng tên đã tạo trước đó giữ nguyên. |
 
 ## **2.5 Thay đổi ở phiên bản 0.9 (so với 0.8)**
 
@@ -442,7 +443,7 @@ Danh sách được giao chốt tại lúc mở hoạt động. Đổi thành vi
 
 | Mã | Tên yêu cầu | Mô tả nghiệp vụ | Ưu tiên |
 | :---: | :---- | :---- | :---: |
-| **BR-ORG-01** | Đăng ký tổ chức | Người đại diện đăng ký tổ chức gói Enterprise (tên tổ chức, tên miền email tuỳ chọn) bằng một tài khoản chưa dùng để soạn quiz, dạy hay học; tài khoản đó thành tài khoản quản trị tổ chức và là quản trị viên đầu tiên (RB-44). | Cao |
+| **BR-ORG-01** | Đăng ký tổ chức | Người đại diện đăng ký tổ chức gói Enterprise (tên tổ chức, tên miền email tuỳ chọn) bằng một tài khoản chưa dùng để soạn quiz, dạy hay học; tài khoản đó thành tài khoản quản trị tổ chức và là quản trị viên đầu tiên (RB-44). Tên tổ chức không trùng tên tổ chức đã có, so không phân biệt hoa thường và khoảng trắng thừa; đổi tên tổ chức cũng theo quy tắc này. | Cao |
 | **BR-ORG-02** | Mời thành viên | Nhập một hoặc nhiều email, chọn vai trò trong tổ chức (Quản trị, Giảng viên, Người học); hệ thống cho biết email nào đã có tài khoản trước khi gửi, và chặn email không hợp vai trò theo RB-44. | Cao |
 | **BR-ORG-03** | Theo dõi lời mời | Xem trạng thái từng thành viên: đã tham gia, chờ chấp nhận, chưa kích hoạt, đã từ chối; gửi lại hoặc mời lại; đổi vai trò giữa Giảng viên và Người học; loại khỏi tổ chức. | Cao |
 | **BR-ORG-04** | Phía người được mời | Email đã có tài khoản: nhận email mời và thông báo trong ứng dụng, chấp nhận hoặc từ chối. Email chưa có tài khoản: tài khoản được tạo, người nhận kích hoạt bằng liên kết rồi chấp nhận hoặc từ chối. | Cao |

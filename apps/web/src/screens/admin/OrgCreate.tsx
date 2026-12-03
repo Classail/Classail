@@ -333,6 +333,8 @@ function OrgForm({
       nav(P.orgMembers);
     } catch (err) {
       if (isApiError(err, 'ACCOUNT_IN_USE')) onInUse();
+      else if (isApiError(err, 'ORG_NAME_EXISTS'))
+        setErrors({ name: errorMessage(err) });
       else if (isApiError(err, 'VALIDATION_FAILED')) {
         const f = fieldErrors(err);
         setErrors({ name: f.name, domain: f.domain });

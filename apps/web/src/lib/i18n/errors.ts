@@ -26,6 +26,8 @@ export const ERROR_MESSAGES_EN: Record<
   ACCOUNT_NOT_FOUND: "We couldn't find this account.",
   ACCOUNT_IN_USE: 'This account is already in use.',
   ORGANIZATION_NOT_FOUND: "We couldn't find this organization.",
+  ORG_NAME_EXISTS:
+    'An organization with this name already exists. Choose another name.',
   MEMBER_NOT_FOUND: "We couldn't find this member.",
   ROLE_CHANGE_NOT_ALLOWED: "This member's role can't be changed.",
   LAST_ADMIN: 'An organization needs at least one admin.',

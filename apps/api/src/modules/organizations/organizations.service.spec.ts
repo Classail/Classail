@@ -8,7 +8,7 @@ import { assertTransition, canTransition } from '../../common/state-machine';
 import { NodeEnv, validateEnv } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
-import { isInvitationExpired } from './organizations.mapper';
+import { isInvitationExpired, normalizeOrgName } from './organizations.mapper';
 import { OrganizationsPolicy } from './organizations.policy';
 import {
   ORGANIZATIONS_REPOSITORY,
@@ -45,6 +45,7 @@ const MINH: AuthUser = {
 async function setup() {
   const repo: jest.Mocked<OrganizationsRepository> = {
     createWithAdmin: jest.fn(),
+    listOrganizationNames: jest.fn().mockResolvedValue([]),
     findById: jest.fn(),
     update: jest.fn(),
     listMembers: jest.fn(),
@@ -147,6 +148,15 @@ describe('OrganizationsService', () => {
         ),
       ).toThrow(
         expect.objectContaining({ code: 'INVITATION_ALREADY_ANSWERED' }),
+      );
+    });
+  });
+
+  describe('normalizeOrgName', () => {
+    it('NFC, bỏ khoảng trắng đầu cuối, gộp khoảng trắng, chữ thường', () => {
+      expect(normalizeOrgName('  Trường  ĐH\tKHTN ')).toBe('trường đh khtn');
+      expect(normalizeOrgName('Trường'.normalize('NFD'))).toBe(
+        normalizeOrgName('trường'),
       );
     });
   });
@@ -307,6 +317,47 @@ describe('OrganizationsService', () => {
       );
     });
 
+    it('chặn tên trùng tổ chức đã có sau khi chuẩn hoá (ORG_NAME_EXISTS 409, BR-ORG-01)', async () => {
+      const { service, repo } = await setup();
+      repo.findAccountWithUsage.mockResolvedValue(
+        mockAccountUsage({ id: YEN.id, memberships: [] }),
+      );
+      repo.listOrganizationNames.mockResolvedValue([
+        {
+          id: OTHER_ORG_ID,
+          name: 'Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM',
+        },
+      ]);
+      for (const name of [
+        'Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM',
+        '  trường đại học   khoa học tự nhiên, đhqg tp.hcm ',
+        // Chữ tổ hợp (NFD) của cùng tên: gõ bằng bộ gõ khác vẫn bị chặn.
+        'Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM'.normalize('NFD'),
+      ]) {
+        await expect(service.create(YEN, { name })).rejects.toMatchObject({
+          code: 'ORG_NAME_EXISTS',
+          status: 409,
+          fieldErrors: [expect.objectContaining({ field: 'name' })],
+        });
+      }
+      expect(repo.createWithAdmin).not.toHaveBeenCalled();
+    });
+
+    it('cho tên khác tên đã có', async () => {
+      const { service, repo } = await setup();
+      repo.findAccountWithUsage.mockResolvedValue(
+        mockAccountUsage({ id: YEN.id, memberships: [] }),
+      );
+      repo.listOrganizationNames.mockResolvedValue([
+        { id: OTHER_ORG_ID, name: 'Trường Đại học Khoa học Tự nhiên' },
+      ]);
+      repo.createWithAdmin.mockResolvedValue(mockOrg());
+      await service.create(YEN, {
+        name: 'Khoa Công nghệ Thông tin, Trường Đại học Khoa học Tự nhiên',
+      });
+      expect(repo.createWithAdmin).toHaveBeenCalledTimes(1);
+    });
+
     it('trả ACCOUNT_NOT_FOUND khi không có dòng accounts', async () => {
       const { service, repo } = await setup();
       repo.findAccountWithUsage.mockResolvedValue(null);
@@ -344,6 +395,34 @@ describe('OrganizationsService', () => {
       repo.findById.mockResolvedValue(mockOrg({ _count: { members: 5 } }));
       const res = await service.get(YEN, ORG_ID);
       expect(res.memberCount).toBe(5);
+    });
+
+    it('đổi tên trùng tổ chức khác thì ORG_NAME_EXISTS, giữ tên của chính mình thì được (BR-ORG-01)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.listOrganizationNames.mockResolvedValue([
+        { id: ORG_ID, name: 'ĐH KHTN' },
+        { id: OTHER_ORG_ID, name: 'Khoa CNTT, ĐH KHTN' },
+      ]);
+      await expect(
+        service.update(YEN, ORG_ID, { name: 'khoa cntt,  đh khtn' }),
+      ).rejects.toMatchObject({ code: 'ORG_NAME_EXISTS' });
+      expect(repo.update).not.toHaveBeenCalled();
+
+      repo.update.mockResolvedValue(mockOrg({ name: 'Đh Khtn' }));
+      await service.update(YEN, ORG_ID, { name: 'Đh Khtn' });
+      expect(repo.update).toHaveBeenCalledWith(
+        ORG_ID,
+        expect.objectContaining({ name: 'Đh Khtn' }),
+      );
+    });
+
+    it('chỉ sửa tên miền thì không kiểm tra tên', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.update.mockResolvedValue(mockOrg());
+      await service.update(YEN, ORG_ID, { domain: 'hcmus.edu.vn' });
+      expect(repo.listOrganizationNames).not.toHaveBeenCalled();
     });
 
     it('chỉ ghi trường có trong dto; domain null hoặc rỗng thì xoá tên miền', async () => {

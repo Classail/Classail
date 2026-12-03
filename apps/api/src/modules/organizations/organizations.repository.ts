@@ -100,6 +100,12 @@ export interface OrganizationsRepository {
   /** Trong một giao dịch: tạo tổ chức, dòng ADMIN JOINED cho người đăng ký, đặt activeOrgId của họ. */
   createWithAdmin(data: CreateOrganizationData): Promise<OrganizationWithCount>;
 
+  /**
+   * Id và tên mọi tổ chức, để service so tên đã chuẩn hoá khi tạo hay đổi tên (chặn trùng tên). So trong service
+   * thay vì SQL để cách chuẩn hoá (NFC, gộp khoảng trắng, chữ thường) không phụ thuộc collation của database.
+   */
+  listOrganizationNames(): Promise<Array<{ id: string; name: string }>>;
+
   /** Tổ chức kèm số thành viên JOINED. */
   findById(orgId: string): Promise<OrganizationWithCount | null>;
 
