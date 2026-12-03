@@ -171,6 +171,7 @@ describe('QuizzesService', () => {
             }),
             _count: { questions: 5, assignments: 2, liveSessions: 1 },
             revision: { id: '66666666-6666-4666-8666-666666666666' },
+            moderations: [],
           },
           {
             ...quiz({
@@ -179,6 +180,7 @@ describe('QuizzesService', () => {
             }),
             _count: { questions: 10, assignments: 0, liveSessions: 0 },
             revision: null,
+            moderations: [],
           },
         ],
         total: 2,
@@ -209,6 +211,7 @@ describe('QuizzesService', () => {
         ...quiz(),
         _count: { questions: 3, assignments: 1, liveSessions: 2 },
         revision: { id: '66666666-6666-4666-8666-666666666666' },
+        moderations: [],
       });
       expect(summary.hasRevision).toBe(true);
       expect(summary.runs).toBe(3);
@@ -220,10 +223,52 @@ describe('QuizzesService', () => {
         ...quiz(),
         _count: { questions: 4, assignments: 0, liveSessions: 0 },
         revision: null,
+        moderations: [],
       });
       expect(summary.hasRevision).toBe(false);
       expect(summary.runs).toBe(0);
       expect(summary.questionCount).toBe(4);
+    });
+  });
+
+  describe('toQuizSummary: lý do bị từ chối công khai (RB-99)', () => {
+    const item = (
+      visibility: 'PRIVATE' | 'PUBLIC' | 'PENDING_REVIEW',
+      moderations: {
+        status: 'REJECTED' | 'APPROVED';
+        decisionReason: string | null;
+      }[],
+    ) => ({
+      ...quiz({ visibility }),
+      _count: { questions: 3, assignments: 0, liveSessions: 0 },
+      revision: null,
+      moderations,
+    });
+
+    it('quiz Riêng tư mà lần kiểm gần nhất bị từ chối thì có lý do', () => {
+      expect(
+        toQuizSummary(
+          item('PRIVATE', [
+            { status: 'REJECTED', decisionReason: 'Câu 2 sai kiến thức.' },
+          ]),
+        ).rejectedReason,
+      ).toBe('Câu 2 sai kiến thức.');
+    });
+
+    it('chưa kiểm, đã duyệt, hay đã bật Công khai lại thì null', () => {
+      expect(toQuizSummary(item('PRIVATE', [])).rejectedReason).toBeNull();
+      expect(
+        toQuizSummary(
+          item('PUBLIC', [{ status: 'APPROVED', decisionReason: null }]),
+        ).rejectedReason,
+      ).toBeNull();
+      expect(
+        toQuizSummary(
+          item('PENDING_REVIEW', [
+            { status: 'REJECTED', decisionReason: 'Cũ' },
+          ]),
+        ).rejectedReason,
+      ).toBeNull();
     });
   });
 
@@ -2817,6 +2862,7 @@ describe('QuizzesService ảnh bìa (RB-101)', () => {
       ...quiz({ id, coverImagePath }),
       _count: { questions: 1, assignments: 0, liveSessions: 0 },
       revision: null,
+      moderations: [],
     });
     repo.listByOwner.mockResolvedValue({
       items: [
@@ -2959,6 +3005,7 @@ describe('QuizzesService.list đánh giá sao (RB-102)', () => {
         ...quiz({ id }),
         _count: { questions: 1, assignments: 0, liveSessions: 0 },
         revision: null,
+        moderations: [],
       })),
       total: 3,
     });
