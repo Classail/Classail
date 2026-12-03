@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from '@/lib/router';
 import { TriangleAlert } from 'lucide-react';
-import { Avatar, avatarFor, Button, Ic, WaveBand, Wordmark } from '../../ui';
+import { Button, Ic, WaveBand, Wordmark } from '../../ui';
 import { useIsMobile } from '../../mock/demo';
 import type { LiveRoomLookup } from '@aquora/contracts';
 import { api, errorMessage, isApiError } from '../../lib/api';
@@ -16,16 +16,6 @@ import { LanguageSwitch } from '../../components/LanguageSwitch';
 import { PublicQuizSection } from './PublicQuizzes';
 import { tr, useT } from '@/lib/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
-
-/** Tên chỉ dùng làm hạt giống sinh nhân vật trang trí (aria-hidden), không hiện ra: không dịch. */
-const FRIENDS = [
-  'Lê Thu Trang', // i18n-ignore
-  'Phạm Quang Huy', // i18n-ignore
-  'Vũ Mai Linh', // i18n-ignore
-  'Minh Anh',
-  'Đỗ Đức Mạnh', // i18n-ignore
-  'Hoàng Lan Chi', // i18n-ignore
-];
 
 /**
  * C-01 Trang vào: ô PIN 6 số rất lớn; mobile 360 và web 1280 trong cùng một trang. Máy tính: dải sóng ngay dưới
@@ -397,32 +387,8 @@ export function Landing() {
             </form>
           </div>
         </WaveBand>
-        <div
-          style={{
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 28,
-            // Chừa chỗ cho phần thẻ nhập mã lấn xuống (112px) cộng khoảng thở.
-            padding: '140px 24px 48px',
-          }}
-        >
-          <div
-            aria-hidden="true"
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'center',
-              gap: 4,
-            }}
-          >
-            {FRIENDS.map((n) => (
-              <Avatar key={n} {...avatarFor(n)} size={56} crop="head" />
-            ))}
-          </div>
-        </div>
+        {/* Chừa chỗ cho phần thẻ nhập mã lấn xuống (112px) cộng khoảng thở. */}
+        <div aria-hidden="true" style={{ flex: 1, minHeight: 188 }} />
       </main>
       {personal && (
         <div style={{ padding: '0 48px 40px' }}>

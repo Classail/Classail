@@ -1,6 +1,6 @@
-/** Chỉ giao diện Giáo viên: host điều khiển phiên live (xem RequireMode). */
-import { RequireMode } from '@/components/Guards';
+/** Host điều khiển phiên live: mọi tài khoản thường mở live được, không đổi giao diện đang dùng (xem RequireAuthor). */
+import { RequireAuthor } from '@/components/Guards';
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <RequireMode mode="teacher">{children}</RequireMode>;
+  return <RequireAuthor>{children}</RequireAuthor>;
 }

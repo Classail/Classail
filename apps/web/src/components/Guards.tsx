@@ -144,6 +144,24 @@ export function RequireMode({
   return <>{children}</>;
 }
 
+/**
+ * Soạn quiz, Hoạt động, báo cáo và host live: mọi tài khoản thường đều có (chế độ soạn quiz, `modesFor` ở API),
+ * kể cả Người học trong tổ chức và tài khoản cá nhân. Khác RequireMode, không đổi giao diện đang dùng: người học mở
+ * Hoạt động của quiz cá nhân vẫn ở giao diện Người học, lần đăng nhập sau không bị mở sang giao diện khác.
+ * Tài khoản quản trị tổ chức (RB-43) sang C-06. Dùng bên trong RequireAuth.
+ */
+export function RequireAuthor({ children }: { children: React.ReactNode }) {
+  const me = useMe();
+  if (!me || !me.modes.includes('teacher'))
+    return (
+      <Navigate
+        to={isAdminAccount(me) ? P.forbiddenRole : P.forbiddenNeed('teacher')}
+        replace
+      />
+    );
+  return <>{children}</>;
+}
+
 /** Lớp và giao bài chỉ có trong tổ chức: cần vai trò Giảng viên ở một tổ chức. Dùng trong RequireMode teacher. */
 export function RequireOrgTeacher({ children }: { children: React.ReactNode }) {
   const me = useMe();
