@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from '@/lib/router';
-import { Rocket } from 'lucide-react';
+import { Dices, Rocket } from 'lucide-react';
 import { GuestShell } from '../../shells';
 import {
   Button,
@@ -25,9 +25,10 @@ import {
 import type { LiveRoomLookup, LiveFormAnswers } from '@aquora/contracts';
 import { validateLiveFormAnswers } from '@aquora/contracts';
 import { getSupabase } from '@/lib/supabase';
-import { tr, useT } from '@/lib/i18n';
+import { tr, useLocale, useT } from '@/lib/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
+import { LIVE_NAME_MAX_LENGTH, randomLiveName } from './randomName';
 
 const fmt = (digits: string) =>
   digits.length > 3 ? `${digits.slice(0, 3)} ${digits.slice(3)}` : digits;
@@ -38,10 +39,13 @@ export default function JoinRoom() {
   const nav = useNavigate();
   const t = useT(bLivePlayer);
   const tp = useT(gPrivacy);
+  const locale = useLocale((s) => s.locale);
   const initial = (sp.get('pin') ?? '').replace(/\D/g, '').slice(0, 6);
   const prefilled = initial.length === 6;
   const [pin, setPin] = useState(initial);
   const [name, setName] = useState('');
+  /** Câu báo cho trình đọc màn hình sau khi bấm "Tên ngẫu nhiên" (ô tên không nhận focus nên cần báo). */
+  const [randomNameNote, setRandomNameNote] = useState('');
   const [formAnswers, setFormAnswers] = useState<LiveFormAnswers>({});
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [avatar, setAvatar] = useState<AvatarConfig>(() => randomAvatar());
@@ -397,7 +401,8 @@ export default function JoinRoom() {
     if (pin.length !== 6) e.pin = tr(bLivePlayer, 'join.pinRequired');
     const trimmed = name.trim();
     if (!trimmed) e.name = tr(bLivePlayer, 'join.nameRequired');
-    else if (trimmed.length > 16) e.name = tr(bLivePlayer, 'join.nameTooLong');
+    else if (trimmed.length > LIVE_NAME_MAX_LENGTH)
+      e.name = tr(bLivePlayer, 'join.nameTooLong');
     setErrors(e);
     if (e.pin) return pinRef.current?.focus();
     if (e.name) return nameRef.current?.focus();
@@ -469,16 +474,40 @@ export default function JoinRoom() {
       />
       {lookupError && <Notice tone="warning" title={lookupError} />}
       {lookingUp && <p role="status">{t('join.lookingUp')}</p>}
-      <TextField
-        ref={nameRef}
-        label={t('join.displayName')}
-        placeholder={t('join.namePlaceholder')}
-        value={name}
-        autoComplete="nickname"
-        hint={t('join.nameHint')}
-        error={errors.name}
-        onChange={(e) => setName(e.target.value)}
-      />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <TextField
+          ref={nameRef}
+          label={t('join.displayName')}
+          placeholder={t('join.namePlaceholder')}
+          value={name}
+          autoComplete="nickname"
+          hint={t('join.nameHint')}
+          error={errors.name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setRandomNameNote('');
+          }}
+        />
+        <div>
+          <Button
+            type="button"
+            variant="soft"
+            icon={Dices}
+            aria-label={t('join.randomNameLabel')}
+            onClick={() => {
+              const next = randomLiveName(locale, name);
+              setName(next);
+              setErrors((current) => ({ ...current, name: undefined }));
+              setRandomNameNote(t('join.randomNameFilled', { name: next }));
+            }}
+          >
+            {t('join.randomName')}
+          </Button>
+        </div>
+        <p role="status" className="sr-only">
+          {randomNameNote}
+        </p>
+      </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <span className="label">
           {t('join.character')}{' '}

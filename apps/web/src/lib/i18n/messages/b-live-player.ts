@@ -57,6 +57,9 @@ export const bLivePlayer = defineMessages(
       character: 'Nhân vật',
       optional: 'không bắt buộc',
       noAccount: 'Không cần tài khoản.',
+      randomName: 'Tên ngẫu nhiên',
+      randomNameLabel: 'Tên ngẫu nhiên: điền một tên an toàn vào ô tên',
+      randomNameFilled: 'Đã điền tên {name}. Bạn vẫn sửa được.',
     },
     room: {
       title: 'Phòng live',
@@ -199,6 +202,9 @@ export const bLivePlayer = defineMessages(
       character: 'Character',
       optional: 'optional',
       noAccount: 'No account needed.',
+      randomName: 'Random name',
+      randomNameLabel: 'Random name: fill the name box with a safe name',
+      randomNameFilled: 'Name set to {name}. You can still edit it.',
     },
     room: {
       title: 'Live room',
