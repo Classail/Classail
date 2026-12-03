@@ -1,4 +1,5 @@
 import type {
+  Locale,
   Question,
   Quiz,
   QuizModeration,
@@ -18,13 +19,16 @@ export interface ReportQueueRow {
 
 /** Quiz đầy đủ cho quản trị nền tảng xem: câu hỏi, lịch sử kiểm duyệt (kèm tên người quyết), báo cáo. */
 export type PlatformQuizRecord = Quiz & {
-  owner: { id: string; name: string };
+  owner: { id: string; name: string; locale: Locale };
   questions: Question[];
   moderations: (QuizModeration & { decidedByName: string | null })[];
   reports: Pick<QuizReport, 'reason' | 'note' | 'createdAt' | 'resolvedAt'>[];
 };
 
-export type ModerationWithQuiz = QuizModeration & { quiz: Quiz };
+/** Lần kiểm kèm quiz và ngôn ngữ của chủ quiz (để viết thông báo theo ngôn ngữ người nhận). */
+export type ModerationWithQuiz = QuizModeration & {
+  quiz: Quiz & { owner: { locale: Locale } };
+};
 
 /** Thông báo trong ứng dụng gửi chủ quiz khi quản trị nền tảng quyết định (RB-98). */
 export interface OwnerNotice {

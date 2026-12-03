@@ -53,6 +53,9 @@ const baseQuiz = {
   updatedAt: NOW,
 };
 
+/** Quiz kèm ngôn ngữ của chủ quiz, như findModeration trả về. */
+const modQuiz = { ...baseQuiz, owner: { locale: 'VI' as const } };
+
 const moderation = (
   patch: Partial<ModerationWithQuiz> = {},
 ): ModerationWithQuiz => ({
@@ -70,7 +73,7 @@ const moderation = (
   decidedAt: null,
   decisionReason: null,
   createdAt: NOW,
-  quiz: baseQuiz,
+  quiz: modQuiz,
   ...patch,
 });
 
@@ -78,7 +81,7 @@ const record = (
   patch: Partial<PlatformQuizRecord> = {},
 ): PlatformQuizRecord => ({
   ...baseQuiz,
-  owner: { id: OWNER_ID, name: 'Nguyễn Thu Hà' },
+  owner: { id: OWNER_ID, name: 'Nguyễn Thu Hà', locale: 'VI' },
   questions: [],
   moderations: [],
   reports: [],
@@ -206,7 +209,7 @@ describe('PlatformAdminService (F52, RB-98)', () => {
     repo.findModeration.mockResolvedValue(
       moderation({
         trigger: 'REVISION',
-        quiz: { ...baseQuiz, visibility: 'PUBLIC' },
+        quiz: { ...modQuiz, visibility: 'PUBLIC' },
       }),
     );
     await service.approve(OPS, MOD_ID);
@@ -218,13 +221,13 @@ describe('PlatformAdminService (F52, RB-98)', () => {
   it('nội dung đã đổi hay chủ quiz đã tắt Công khai thì MODERATION_OUTDATED', async () => {
     const { service, repo } = await setup();
     repo.findModeration.mockResolvedValueOnce(
-      moderation({ quiz: { ...baseQuiz, version: 5 } }),
+      moderation({ quiz: { ...modQuiz, version: 5 } }),
     );
     await expect(service.approve(OPS, MOD_ID)).rejects.toMatchObject({
       code: 'MODERATION_OUTDATED',
     });
     repo.findModeration.mockResolvedValueOnce(
-      moderation({ quiz: { ...baseQuiz, visibility: 'PRIVATE' } }),
+      moderation({ quiz: { ...modQuiz, visibility: 'PRIVATE' } }),
     );
     await expect(service.approve(OPS, MOD_ID)).rejects.toMatchObject({
       code: 'MODERATION_OUTDATED',
@@ -258,6 +261,65 @@ describe('PlatformAdminService (F52, RB-98)', () => {
           accountId: OWNER_ID,
           text: expect.stringContaining('Câu 2 có nội dung thù ghét.'),
         }),
+      }),
+    );
+  });
+
+  it('thông báo gửi chủ quiz theo ngôn ngữ của chủ quiz; lý do giữ nguyên văn', async () => {
+    const { service, repo } = await setup();
+    const reason = 'Câu 2 có nội dung thù ghét.';
+    await service.reject(OPS, MOD_ID, { reason });
+    expect(repo.reject).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        notice: {
+          accountId: OWNER_ID,
+          title: 'Quiz chưa được công khai',
+          text: `Quiz "Ôn tập CSC10004" chưa được công khai. Lý do: ${reason}`,
+        },
+      }),
+    );
+
+    const en = { ...modQuiz, owner: { locale: 'EN' as const } };
+    repo.findModeration.mockResolvedValue(moderation({ quiz: en }));
+    await service.reject(OPS, MOD_ID, { reason });
+    expect(repo.reject).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        notice: {
+          accountId: OWNER_ID,
+          title: 'Quiz not made public',
+          text: `Quiz "Ôn tập CSC10004" was not made public. Reason: ${reason}`,
+        },
+      }),
+    );
+    await service.approve(OPS, MOD_ID);
+    expect(repo.approve).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        notice: expect.objectContaining({ title: 'Quiz approved' }),
+      }),
+    );
+
+    repo.findQuiz.mockResolvedValue(
+      record({ owner: { id: OWNER_ID, name: 'Nguyễn Thu Hà', locale: 'EN' } }),
+    );
+    await service.hide(OPS, QUIZ_ID, { reason: 'Spam quảng cáo' });
+    expect(repo.hide).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        notice: expect.objectContaining({
+          title: 'Quiz hidden from public pages',
+          text: expect.stringMatching(/Reason: Spam quảng cáo$/),
+        }),
+      }),
+    );
+    repo.findQuiz.mockResolvedValue(
+      record({
+        publicHiddenAt: NOW,
+        owner: { id: OWNER_ID, name: 'Nguyễn Thu Hà', locale: 'EN' },
+      }),
+    );
+    await service.unhide(OPS, QUIZ_ID);
+    expect(repo.unhide).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        notice: expect.objectContaining({ title: 'Quiz unhidden' }),
       }),
     );
   });

@@ -47,9 +47,13 @@ function when(iso: string) {
   });
 }
 
-// Tiêu đề thông báo do máy chủ tạo (tiếng Việt): so khớp đầu câu để chọn icon, nút; không phải chữ hiển thị.
-const isResult = (n: NotificationView) =>
-  n.title.startsWith('Bài đã đóng') || n.title.startsWith('Kết quả'); // i18n-ignore
+// Tiêu đề thông báo do máy chủ tạo theo ngôn ngữ người nhận (tiếng Việt hoặc tiếng Anh): so khớp đầu câu để chọn
+// icon, nút; không phải chữ hiển thị.
+const RESULT_PREFIXES = ['Bài đã đóng', 'Kết quả', 'Assignment closed']; // i18n-ignore
+
+/** Thông báo bài đã đóng, kết quả được công bố: có nút "Xem kết quả". */
+export const isResultNotice = (n: Pick<NotificationView, 'title'>) =>
+  RESULT_PREFIXES.some((p) => n.title.startsWith(p));
 
 type Action = {
   label: string;
@@ -64,7 +68,7 @@ function actionFor(n: NotificationView): Action | null {
       to: P.invitation(n.memberId),
       variant: 'primary',
     };
-  if (isResult(n))
+  if (isResultNotice(n))
     return {
       label: tr(aAccount, 'notifications.viewResult'),
       to: P.history,
@@ -74,7 +78,7 @@ function actionFor(n: NotificationView): Action | null {
 }
 function iconFor(n: NotificationView): LucideIcon {
   if (n.kind === 'INVITE') return Building2;
-  if (isResult(n)) return Trophy;
+  if (isResultNotice(n)) return Trophy;
   if (n.title.startsWith('Bài mới')) return FileText; // i18n-ignore
   return Bell;
 }

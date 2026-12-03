@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Notification } from '../../generated/prisma/client';
+import type { Locale, Notification } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   NotificationData,
@@ -53,6 +53,15 @@ export class NotificationsPrismaRepository implements NotificationsRepository {
       data: { readAt: at },
     });
     return result.count;
+  }
+
+  async localesOf(accountIds: string[]): Promise<Map<string, Locale>> {
+    if (accountIds.length === 0) return new Map();
+    const rows = await this.prisma.db.account.findMany({
+      where: { id: { in: accountIds } },
+      select: { id: true, locale: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.locale]));
   }
 
   async createMany(data: NotificationData[]): Promise<number> {
