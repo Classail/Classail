@@ -19,8 +19,12 @@ module.exports = {
         swcrc: false,
         jsc: {
           target: 'es2022',
-          parser: { syntax: 'typescript', tsx: true },
-          transform: { react: { runtime: 'automatic' } },
+          // decorators: quizExport.test.ts nạp bộ đọc tệp nhập của API (lớp NestJS) để test vòng tròn.
+          parser: { syntax: 'typescript', tsx: true, decorators: true },
+          transform: {
+            react: { runtime: 'automatic' },
+            legacyDecorator: true,
+          },
         },
         module: { type: 'commonjs' },
       },

@@ -2,6 +2,7 @@
 
 import { QuestionTypeEditor } from './QuestionTypeEditor';
 import { ImportQuestionsDialog } from './ImportQuestionsDialog';
+import { ExportQuestionsDialog } from './ExportQuestionsDialog';
 import { QuestionPreview } from './QuestionPreview';
 import { QuizCoverField } from './QuizCoverField';
 
@@ -19,6 +20,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  FileDown,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -241,6 +243,7 @@ function EditorBody({
   );
   const [preview, setPreview] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showExport, setShowExport] = useState(false);
   /** Quiz gốc (khi đang sửa bản sửa) để ghi ngày xuất bản. */
   const [original, setOriginal] = useState<QuizDetail | null>(null);
   /** Bản sửa đang có (khi xem quiz đã xuất bản) để đổi nút Tạo / Mở bản sửa. */
@@ -531,6 +534,14 @@ function EditorBody({
           onClick={() => setPreview((v) => !v)}
         >
           {preview ? t('slides.edit') : t('slides.preview')}
+        </Button>
+        <Button
+          variant="secondary"
+          icon={FileDown}
+          disabled={!draft.questions.length}
+          onClick={() => setShowExport(true)}
+        >
+          {t('slides.exportFile')}
         </Button>
         <button
           type="button"
@@ -916,6 +927,12 @@ function EditorBody({
         >
           {t('cancelDialog.text')}
         </Dialog>
+      )}
+      {showExport && (
+        <ExportQuestionsDialog
+          quiz={draft}
+          onClose={() => setShowExport(false)}
+        />
       )}
       {showImport && (
         <ImportQuestionsDialog

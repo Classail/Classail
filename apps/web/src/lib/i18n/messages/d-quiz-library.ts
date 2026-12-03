@@ -36,6 +36,7 @@ export const dQuizLibrary = defineMessages(
     host: 'Tổ chức',
     duplicateAria: 'Nhân bản quiz {title}',
     deleteAria: 'Xoá quiz {title}',
+    exportAria: 'Xuất câu hỏi của quiz {title} ra tệp',
     noMatch: 'Không có quiz nào khớp “{term}”.',
     dupDialog: {
       title: 'Nhân bản quiz {title}',
@@ -86,6 +87,7 @@ export const dQuizLibrary = defineMessages(
     host: 'Host',
     duplicateAria: 'Duplicate quiz {title}',
     deleteAria: 'Delete quiz {title}',
+    exportAria: 'Export questions of quiz {title} to a file',
     noMatch: 'No quizzes match “{term}”.',
     dupDialog: {
       title: 'Duplicate quiz {title}',

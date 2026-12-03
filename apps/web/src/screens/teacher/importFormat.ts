@@ -74,7 +74,9 @@ const letter = (index: number | null) =>
 export function answerCell(q: AnyQuestionInput): string {
   if ('correctIndex' in q) return letter(q.correctIndex);
   if ('correctIndexes' in q) return q.correctIndexes.map(letter).join(',');
-  if ('correct' in q) return q.correct === false ? 'Sai' : 'Đúng'; // i18n-ignore
+  // Câu nháp chưa chọn Đúng/Sai để trống, không tự ghi thành "Đúng".
+  if ('correct' in q)
+    return q.correct === null ? '' : q.correct ? 'Đúng' : 'Sai'; // i18n-ignore
   if ('acceptedAnswers' in q) return q.acceptedAnswers.join('|');
   return '';
 }
@@ -108,11 +110,12 @@ export const importRows = (): string[][] => [
 const csvCell = (value: string) =>
   /[",\r\n]|^\s|\s$/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 
+/** Ghép các dòng thành nội dung CSV (UTF-8, mỗi dòng kết thúc bằng xuống dòng). */
+export const toCsv = (rows: string[][]): string =>
+  rows.map((row) => row.map(csvCell).join(',')).join('\n') + '\n';
+
 /** Nội dung tệp CSV ví dụ (UTF-8, dòng đầu là tiêu đề). */
-export const importCsv = (): string =>
-  importRows()
-    .map((row) => row.map(csvCell).join(','))
-    .join('\n') + '\n';
+export const importCsv = (): string => toCsv(importRows());
 
 /** Bảng ví dụ cách nhau bằng tab, dán thẳng vào Excel thành từng ô. */
 export const importTsv = (): string =>
