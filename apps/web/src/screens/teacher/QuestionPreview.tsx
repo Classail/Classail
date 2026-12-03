@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import type { AnyQuestionInput } from '@aquora/contracts';
-import { Button, TextArea, TextField } from '../../ui';
+import { TextArea, TextField } from '../../ui';
+import { OrderingList } from '../live/OrderingList';
 import { useT } from '../../lib/i18n';
 import { dQuestionEditor } from '../../lib/i18n/messages/d-question-editor';
 
@@ -103,32 +104,15 @@ export function QuestionPreview({
               </>
             );
           case 'ORDERING':
+            // Cùng danh sách Lên/Xuống với màn chơi live; mục chưa nhập nội dung hiện nhãn "Mục n".
             return (
-              <ol style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {order.map((item, i) => (
-                  <li
-                    key={item}
-                    style={{ display: 'flex', gap: 12, alignItems: 'center' }}
-                  >
-                    <span style={{ flex: 1 }}>
-                      {q.items[item] || t('list.item.label', { n: item + 1 })}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={i === 0}
-                      aria-label={t('moveItemUp', { n: i + 1 })}
-                      onClick={() => {
-                        const next = [...order];
-                        [next[i - 1], next[i]] = [next[i], next[i - 1]];
-                        setOrder(next);
-                      }}
-                    >
-                      {t('up')}
-                    </Button>
-                  </li>
-                ))}
-              </ol>
+              <OrderingList
+                items={q.items.map(
+                  (text, i) => text || t('list.item.label', { n: i + 1 }),
+                )}
+                order={order}
+                onChange={setOrder}
+              />
             );
           case 'MATCHING':
             return (
