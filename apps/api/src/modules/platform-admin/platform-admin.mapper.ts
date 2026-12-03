@@ -1,4 +1,6 @@
 import type {
+  AuditAction,
+  AuditLogEntry,
   ModerationQueueItem,
   PlatformQuizView,
   QuizModerationCategory,
@@ -6,6 +8,7 @@ import type {
   ReportQueueItem,
 } from '@aquora/contracts';
 import { toQuestionInput } from '../../common/questions';
+import type { AuditLog } from '../../generated/prisma/client';
 import type {
   PendingModerationRow,
   PlatformQuizRecord,
@@ -88,5 +91,17 @@ export function toPlatformQuizView(q: PlatformQuizRecord): PlatformQuizView {
       createdAt: r.createdAt.toISOString(),
       resolved: r.resolvedAt !== null,
     })),
+  };
+}
+
+/** Một dòng nhật ký (RB-69): chỉ id và hành động, không có email, tên, đáp án hay token. */
+export function toAuditLogEntry(row: AuditLog): AuditLogEntry {
+  return {
+    id: row.id,
+    actorId: row.actorId,
+    action: row.action as AuditAction,
+    targetId: row.targetId,
+    orgId: row.orgId,
+    at: row.at.toISOString(),
   };
 }

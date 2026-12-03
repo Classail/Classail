@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { ScrollText } from 'lucide-react';
 import { Link } from '@/lib/router';
 import type { ModerationQueueItem, ReportQueueItem } from '@aquora/contracts';
 import {
+  Button,
   Card,
   EmptyState,
   ErrorState,
@@ -81,7 +83,21 @@ export default function PlatformQueues() {
   }
 
   return (
-    <TeacherShell active="platform" title={t('title')} sub={t('sub')}>
+    <TeacherShell
+      active="platform"
+      title={t('title')}
+      sub={t('sub')}
+      actions={
+        <Button
+          to={P.platformAudit}
+          variant="secondary"
+          size="sm"
+          icon={ScrollText}
+        >
+          {t('audit.openAudit')}
+        </Button>
+      }
+    >
       <div style={{ maxWidth: 1000 }}>{body}</div>
     </TeacherShell>
   );

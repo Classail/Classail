@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type {
+  AuditLogEntry,
   ModerationQueueItem,
   Paginated,
   PlatformQuizView,
@@ -13,8 +14,12 @@ import { EVENTS, type AuditActionEvent } from '../../common/events';
 import { paginate, toSkipTake } from '../../common/http/paginated';
 import type { PageQueryDto } from '../../common/http/pagination.dto';
 import { ClockService } from '../../infrastructure/clock/clock.service';
-import type { PlatformDecisionDto } from './platform-admin.dto';
+import type {
+  AuditLogQueryDto,
+  PlatformDecisionDto,
+} from './platform-admin.dto';
 import {
+  toAuditLogEntry,
   toModerationQueueItem,
   toPlatformQuizView,
   toReportQueueItem,
@@ -255,6 +260,38 @@ export class PlatformAdminService {
     const count = await this.repo.dismissReports(quizId, this.clock.now());
     if (count > 0) this.audit(user, 'quiz.reports_dismiss', quizId);
     return this.getQuiz(user, quizId);
+  }
+
+  /**
+   * GET /platform-admin/audit-logs — nhật ký thao tác, mới nhất trước (RB-69, NFR-07).
+   * Quy tắc:
+   * - Chỉ quản trị nền tảng (PLATFORM_ADMIN_ONLY); quản trị tổ chức cũng không xem được, kể cả nhật ký tổ chức mình.
+   * - Lọc theo hành động, tổ chức, khoảng from <= at < to; from sau hoặc bằng to thì VALIDATION_FAILED.
+   * - Mỗi dòng chỉ có id chủ thể, hành động, id đối tượng, id tổ chức, thời điểm (toAuditLogEntry).
+   */
+  async auditLogs(
+    user: AuthUser,
+    query: AuditLogQueryDto,
+  ): Promise<Paginated<AuditLogEntry>> {
+    this.assertPlatformAdmin(user);
+    const from = query.from ? new Date(query.from) : undefined;
+    const to = query.to ? new Date(query.to) : undefined;
+    if (from && to && from.getTime() >= to.getTime()) {
+      const detail = 'Thời điểm bắt đầu phải trước thời điểm kết thúc.';
+      throw new AppError('VALIDATION_FAILED', detail, [
+        { field: 'to', message: detail },
+      ]);
+    }
+    const { skip, take } = toSkipTake(query);
+    const { items, total } = await this.repo.listAuditLogs({
+      action: query.action,
+      orgId: query.orgId,
+      from,
+      to,
+      skip,
+      take,
+    });
+    return paginate(items.map(toAuditLogEntry), total, query);
   }
 
   private assertPlatformAdmin(user: AuthUser): void {

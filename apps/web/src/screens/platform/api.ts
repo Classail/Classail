@@ -1,4 +1,6 @@
 import type {
+  AuditLogEntry,
+  AuditLogQuery,
   ModerationQueueItem,
   Paginated,
   PlatformQuizView,
@@ -17,6 +19,10 @@ export const platformApi = {
       query: { pageSize: 100 },
     }),
   quiz: (id: string) => api<PlatformQuizView>(`/platform-admin/quizzes/${id}`),
+  auditLogs: (query: AuditLogQuery) =>
+    api<Paginated<AuditLogEntry>>('/platform-admin/audit-logs', {
+      query: { ...query },
+    }),
   approve: (moderationId: string) =>
     api<PlatformQuizView>(
       `/platform-admin/moderations/${moderationId}/approve`,

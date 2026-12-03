@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
+  AuditLogEntry,
   ModerationQueueItem,
   Paginated,
   PlatformQuizView,
@@ -19,7 +20,7 @@ import type {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { PageQueryDto } from '../../common/http/pagination.dto';
-import { PlatformDecisionDto } from './platform-admin.dto';
+import { AuditLogQueryDto, PlatformDecisionDto } from './platform-admin.dto';
 import { PlatformAdminService } from './platform-admin.service';
 
 /**
@@ -118,5 +119,17 @@ export class PlatformAdminController {
     @Param('quizId', ParseUUIDPipe) quizId: string,
   ): Promise<PlatformQuizView> {
     return this.admin.dismissReports(user, quizId);
+  }
+
+  @Get('audit-logs')
+  @ApiOperation({
+    summary:
+      'Nhật ký thao tác: lọc hành động, tổ chức, khoảng thời gian (RB-69)',
+  })
+  auditLogs(
+    @CurrentUser() user: AuthUser,
+    @Query() query: AuditLogQueryDto,
+  ): Promise<Paginated<AuditLogEntry>> {
+    return this.admin.auditLogs(user, query);
   }
 }

@@ -10,6 +10,7 @@ import {
   KeyRound,
   Play,
   Crown,
+  ScrollText,
   User,
   Users,
 } from 'lucide-react';
@@ -40,7 +41,8 @@ export type TeacherNavId =
   | 'games'
   | 'examRooms'
   | 'members'
-  | 'platform';
+  | 'platform'
+  | 'platformAudit';
 
 export type TeacherNav = TeacherNavId;
 
@@ -81,7 +83,7 @@ export function TeacherShell({
   const role = roleProp ?? (mode === 'admin' ? 'admin' : 'teacher');
   // Vai trò hiện ở ảnh đại diện và ô tròn: trang quản trị nền tảng mang vương miện, còn lại theo khung.
   const userRole: Role =
-    active === 'platform' && me?.isPlatformAdmin
+    (active === 'platform' || active === 'platformAudit') && me?.isPlatformAdmin
       ? 'platform'
       : role === 'admin'
         ? 'admin'
@@ -124,7 +126,10 @@ export function TeacherShell({
   // Quản trị nền tảng (RB-98): chỉ hiện với tài khoản có cờ, ở mọi giao diện.
   // Cài đặt không có mục riêng: đã có trong menu người dùng (AccountMenu).
   const tail: typeof items = me?.isPlatformAdmin
-    ? [{ id: 'platform' as const, icon: Crown, to: P.platform }]
+    ? [
+        { id: 'platform' as const, icon: Crown, to: P.platform },
+        { id: 'platformAudit' as const, icon: ScrollText, to: P.platformAudit },
+      ]
     : [];
   const link = (it: (typeof items)[number]) => (
     <Link

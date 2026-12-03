@@ -44,6 +44,7 @@ export const P = {
     `/?${SETTINGS_PARAM}=${section}`,
   platform: '/platform', // Quản trị nền tảng: hàng chờ duyệt, báo cáo (F52)
   platformQuiz: (id: string) => `/platform/quizzes/${id}`, // Quản trị nền tảng: xem, quyết định một quiz
+  platformAudit: '/platform/audit', // Quản trị nền tảng: nhật ký thao tác (RB-69)
   notifications: '/notifications', // N-01
   help: (group?: 'teacher' | 'learner' | 'account') =>
     group ? `/help?for=${group}` : '/help', // Trợ giúp (F24)
