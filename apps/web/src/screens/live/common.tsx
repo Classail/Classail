@@ -23,6 +23,7 @@ import { useStore } from '../../mock/store';
 import { fmtClock } from '../../mock/live';
 import { tr, useT } from '@/lib/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
+import { OrderingList } from './OrderingList';
 
 /** Phiên live theo id (cập nhật theo store, kể cả khi tab khác ghi). */
 export function useLiveSession(sid?: string) {
@@ -677,40 +678,6 @@ export function LiveAnswerEditor({
   );
   const disabled = locked || busy;
   const hintId = useId();
-  /** Câu báo vị trí mới sau khi đổi chỗ, cho trình đọc màn hình (focus vẫn ở nút vừa bấm). */
-  const [orderNote, setOrderNote] = useState('');
-  // Sau khi đổi chỗ, giữ focus trên mục vừa di chuyển; tới đầu hoặc cuối danh sách (nút cùng chiều bị khoá) thì
-  // chuyển sang nút ngược chiều để người dùng bàn phím không mất focus.
-  const orderList = useRef<HTMLOListElement>(null);
-  const [moved, setMoved] = useState<{ item: number; dir: 'up' | 'down' }>();
-  useEffect(() => {
-    if (!moved) return;
-    const find = (dir: 'up' | 'down') =>
-      orderList.current?.querySelector<HTMLButtonElement>(
-        `[data-move="${moved.item}-${dir}"]`,
-      );
-    const same = find(moved.dir);
-    (same && !same.disabled
-      ? same
-      : find(moved.dir === 'up' ? 'down' : 'up')
-    )?.focus();
-  }, [order, moved]);
-  const move = (position: number, dir: 'up' | 'down') => {
-    const target = dir === 'up' ? position - 1 : position + 1;
-    setOrder((previous) => {
-      const next = [...previous];
-      [next[target], next[position]] = [next[position], next[target]];
-      return next;
-    });
-    setMoved({ item: order[position], dir });
-    setOrderNote(
-      t('answer.movedTo', {
-        item: 'items' in question ? question.items[order[position]] : '',
-        position: target + 1,
-        total: order.length,
-      }),
-    );
-  };
   if (question.type === 'FILL_IN' || question.type === 'OPEN_ENDED')
     return (
       <div className="field" style={{ width: '100%' }}>
@@ -736,66 +703,13 @@ export function LiveAnswerEditor({
     return (
       <div style={{ display: 'grid', gap: 16, width: '100%' }}>
         <p id={hintId}>{t('answer.orderHint')}</p>
-        <p role="status" className="sr-only">
-          {orderNote}
-        </p>
-        <ol
-          ref={orderList}
-          aria-describedby={hintId}
-          style={{
-            listStyle: 'none',
-            margin: 0,
-            padding: 0,
-            display: 'grid',
-            gap: 12,
-          }}
-        >
-          {order.map((item, position) => (
-            <li
-              key={item}
-              className="card"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                padding: '8px 8px 8px 16px',
-              }}
-            >
-              <span className="num" style={{ fontWeight: 700, minWidth: 24 }}>
-                {position + 1}.
-              </span>
-              <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-                {question.items[item]}
-              </span>
-              <span style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                <Button
-                  iconOnly
-                  variant="secondary"
-                  data-move={`${item}-up`}
-                  disabled={disabled || position === 0}
-                  aria-label={t('answer.moveUp', {
-                    item: question.items[item],
-                  })}
-                  onClick={() => move(position, 'up')}
-                >
-                  ↑
-                </Button>
-                <Button
-                  iconOnly
-                  variant="secondary"
-                  data-move={`${item}-down`}
-                  disabled={disabled || position === order.length - 1}
-                  aria-label={t('answer.moveDown', {
-                    item: question.items[item],
-                  })}
-                  onClick={() => move(position, 'down')}
-                >
-                  ↓
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ol>
+        <OrderingList
+          items={question.items}
+          order={order}
+          onChange={setOrder}
+          disabled={disabled}
+          describedBy={hintId}
+        />
         <Button disabled={disabled} onClick={() => onSubmit({ order })}>
           {t('answer.submitOrder')}
         </Button>
