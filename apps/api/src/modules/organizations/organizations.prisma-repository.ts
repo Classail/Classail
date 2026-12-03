@@ -91,6 +91,12 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
     });
   }
 
+  listOrganizationNames(): Promise<Array<{ id: string; name: string }>> {
+    return this.prisma.db.organization.findMany({
+      select: { id: true, name: true },
+    });
+  }
+
   update(
     orgId: string,
     data: UpdateOrganizationData,

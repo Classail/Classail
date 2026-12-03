@@ -27,6 +27,14 @@ export function isInvitationExpired(
   );
 }
 
+/**
+ * Khoá so trùng tên tổ chức (BR-ORG-01): Unicode NFC, bỏ khoảng trắng đầu cuối, gộp khoảng trắng liền nhau,
+ * chữ thường. "Trường ĐH  KHTN" và "trường đh khtn" cùng một khoá; chữ dựng sẵn và chữ tổ hợp cũng vậy.
+ */
+export function normalizeOrgName(name: string): string {
+  return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 export function toOrganizationView(
   org: OrganizationWithCount,
 ): OrganizationView {

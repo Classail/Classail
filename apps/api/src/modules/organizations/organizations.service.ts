@@ -41,6 +41,7 @@ import type {
 } from './organizations.dto';
 import {
   isInvitationExpired,
+  normalizeOrgName,
   toActivationView,
   toInvitationCreatedEvent,
   toInvitationView,
@@ -92,6 +93,7 @@ export class OrganizationsService {
 
   /**
    * POST /organizations — đăng ký tổ chức (A-01).
+   * Quy tắc: tên tổ chức không trùng tên đã có sau khi chuẩn hoá (normalizeOrgName, BR-ORG-01) → ORG_NAME_EXISTS 409.
    */
   async create(
     user: AuthUser,
@@ -103,9 +105,11 @@ export class OrganizationsService {
     }
     this.policy.assertCanCreateOrganization(account);
 
+    const name = dto.name.trim();
+    await this.assertNameAvailable(name);
     const domain = dto.domain?.trim().toLowerCase() || null;
     const org = await this.repo.createWithAdmin({
-      name: dto.name.trim(),
+      name,
       domain,
       admin: { id: user.id, email: user.email, name: user.name },
       at: this.clock.now(),
@@ -127,6 +131,8 @@ export class OrganizationsService {
 
   /**
    * PATCH /organizations/{orgId} — sửa tên, tên miền (A-02).
+   * Quy tắc: tên mới không trùng tên tổ chức khác (BR-ORG-01) → ORG_NAME_EXISTS 409; giữ tên của chính mình
+   * (kể cả chỉ đổi hoa thường, khoảng trắng) thì được.
    */
   async update(
     user: AuthUser,
@@ -144,9 +150,31 @@ export class OrganizationsService {
         ? dto.domain?.trim().toLowerCase() || null
         : undefined;
     const name = dto.name !== undefined ? dto.name.trim() : undefined;
+    if (name !== undefined) await this.assertNameAvailable(name, orgId);
 
     const org = await this.repo.update(orgId, { name, domain });
     return toOrganizationView(org);
+  }
+
+  /**
+   * Chặn tên trùng tổ chức đã có (BR-ORG-01). Không có ràng buộc unique ở database vì dữ liệu cũ đã có bản trùng,
+   * nên hai yêu cầu đồng thời cùng tên vẫn có thể lọt; chấp nhận được với tần suất tạo tổ chức rất thấp.
+   */
+  private async assertNameAvailable(
+    name: string,
+    exceptOrgId?: string,
+  ): Promise<void> {
+    const key = normalizeOrgName(name);
+    const orgs = await this.repo.listOrganizationNames();
+    const taken = orgs.some(
+      (o) => o.id !== exceptOrgId && normalizeOrgName(o.name) === key,
+    );
+    if (taken) {
+      const detail = 'Tên tổ chức đã được dùng. Hãy chọn tên khác.';
+      throw new AppError('ORG_NAME_EXISTS', detail, [
+        { field: 'name', message: detail },
+      ]);
+    }
   }
 
   /**
