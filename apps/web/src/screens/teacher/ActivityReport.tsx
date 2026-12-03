@@ -3,10 +3,12 @@
 import { useState } from 'react';
 import { useParams } from '@/lib/router';
 import { FileText } from 'lucide-react';
-import type {
-  ActivityReport as ActivityReportView,
-  ActivityType,
-  CompletionStatus,
+import {
+  isGradedType,
+  type ActivityReport as ActivityReportView,
+  type ActivityType,
+  type CompletionStatus,
+  type QuestionStat,
 } from '@aquora/contracts';
 import { TeacherShell } from '../../shells';
 import {
@@ -40,6 +42,9 @@ const ATTEMPT_BADGE: Partial<Record<CompletionStatus, BadgeKind>> = {
   SUBMITTED: 'attempt-submitted',
   AUTO_CLOSED: 'attempt-auto-closed',
 };
+
+/** Câu POLL, OPEN_ENDED không chấm: không có tỷ lệ đúng, không tô cảnh báo (RB-17a). Thiếu `type` là SINGLE_CHOICE. */
+const isGradedStat = (s: QuestionStat) => !s.type || isGradedType(s.type);
 
 const BASE: Record<ActivityType, string> = {
   LIVE: '/live-sessions',
@@ -138,7 +143,8 @@ export default function ActivityReport() {
     }),
     { correct: 0, blank: 0 },
   );
-  const answerSlots = denominator * n;
+  // Mẫu số độ chính xác chỉ gồm câu chấm điểm (RB-17a), khớp averageAccuracy của API.
+  const answerSlots = denominator * gradedN;
   const stats = report?.questions ?? [];
 
   const exportCsv = async () => {
@@ -164,13 +170,11 @@ export default function ActivityReport() {
         tr(eReport, 'csv.total'),
         tr(eReport, 'csv.rate'),
       ],
-      ...stats.map((s) => [
-        s.index + 1,
-        s.text,
-        s.correctCount,
-        denominator,
-        s.accuracy,
-      ]),
+      ...stats.map((s) =>
+        isGradedStat(s)
+          ? [s.index + 1, s.text, s.correctCount, denominator, s.accuracy]
+          : [s.index + 1, s.text, '', '', tr(eReport, 'notGraded')],
+      ),
     ]);
   };
 
@@ -355,7 +359,8 @@ export default function ActivityReport() {
             </div>
             <ul>
               {stats.map((s) => {
-                const low = s.accuracy < 60;
+                const graded = isGradedStat(s);
+                const low = graded && s.accuracy < 60;
                 return (
                   <li
                     key={s.index}
@@ -374,21 +379,25 @@ export default function ActivityReport() {
                     </span>
                     <span className="sm md">{s.text}</span>
                     <span aria-hidden="true">
-                      <ProgressBar value={s.accuracy} />
+                      {graded && <ProgressBar value={s.accuracy} />}
                     </span>
-                    <span
-                      className="sm num"
-                      style={{ color: low ? 'var(--warning)' : undefined }}
-                    >
-                      <span className="md">{fmtPct(s.accuracy)}</span>
-                      <br />
-                      <span className="muted">
-                        {t('correctOf', {
-                          correct: s.correctCount,
-                          total: denominator,
-                        })}
+                    {graded ? (
+                      <span
+                        className="sm num"
+                        style={{ color: low ? 'var(--warning)' : undefined }}
+                      >
+                        <span className="md">{fmtPct(s.accuracy)}</span>
+                        <br />
+                        <span className="muted">
+                          {t('correctOf', {
+                            correct: s.correctCount,
+                            total: denominator,
+                          })}
+                        </span>
                       </span>
-                    </span>
+                    ) : (
+                      <span className="sm muted">{t('notGraded')}</span>
+                    )}
                     {((s.answerDistribution?.length ?? 0) > 0 ||
                       (s.openEndedAnswers?.length ?? 0) > 0) && (
                       <span
