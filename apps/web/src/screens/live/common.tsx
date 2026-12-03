@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type {
   LiveAvatarCatalog,
   AnyQuestionForPlayer,
@@ -196,6 +196,43 @@ function fetchAvatarCatalog(): Promise<LiveAvatarCatalog> {
  * Chọn nhân vật (BR-GST-05, RB-35): con vật, màu lông, phụ kiện hoặc ngẫu nhiên, xem trước ngay.
  * Mỗi lựa chọn có tên chữ và aria; hoạt ảnh nhún tắt khi `prefers-reduced-motion` (CSS toàn cục).
  */
+/**
+ * Nhóm `role="radio"` theo mẫu ARIA: cả nhóm là một điểm dừng Tab (lựa chọn đang bật), mũi tên, Home, End đổi lựa
+ * chọn và chuyển focus theo (WCAG 2.1.1). Các nút radio phải là con trực tiếp của phần tử `radiogroup`.
+ */
+function radioKeys<T>(
+  items: readonly T[],
+  checked: number,
+  select: (item: T) => void,
+) {
+  const current = checked < 0 ? 0 : checked;
+  return (index: number) => ({
+    tabIndex: index === current ? 0 : -1,
+    onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => {
+      const step =
+        event.key === 'ArrowRight' || event.key === 'ArrowDown'
+          ? 1
+          : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+            ? -1
+            : 0;
+      const next = step
+        ? (index + step + items.length) % items.length
+        : event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? items.length - 1
+            : -1;
+      if (next < 0) return;
+      event.preventDefault();
+      select(items[next]);
+      (
+        event.currentTarget.parentElement?.children[next] as
+          HTMLElement | undefined
+      )?.focus();
+    },
+  });
+}
+
 export function AvatarPicker({
   value,
   onChange,
@@ -241,6 +278,21 @@ export function AvatarPicker({
     };
     onChange(next);
   };
+  const animalKeys = radioKeys(
+    animals,
+    animals.findIndex((a) => a.id === value.skin),
+    (a) => onChange({ ...value, skin: a.id as AvatarConfig['skin'] }),
+  );
+  const colorKeys = radioKeys(
+    colors,
+    colors.findIndex((c) => c.hex === value.color),
+    (c) => onChange({ ...value, color: c.hex }),
+  );
+  const accessoryKeys = radioKeys(
+    accessories,
+    accessories.findIndex((a) => a.id === value.accessory),
+    (a) => onChange({ ...value, accessory: a.id as AvatarConfig['accessory'] }),
+  );
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {!catalog && (
@@ -326,10 +378,11 @@ export function AvatarPicker({
             paddingBottom: 4,
           }}
         >
-          {animals.map((a) => (
+          {animals.map((a, index) => (
             <button
               key={a.id}
               type="button"
+              {...animalKeys(index)}
               role="radio"
               aria-checked={value.skin === a.id}
               aria-label={a.label}
@@ -368,10 +421,11 @@ export function AvatarPicker({
             padding: '2px 6px 6px',
           }}
         >
-          {colors.map((c) => (
+          {colors.map((c, index) => (
             <button
               key={c.hex}
               type="button"
+              {...colorKeys(index)}
               role="radio"
               aria-checked={value.color === c.hex}
               aria-label={c.label}
@@ -416,10 +470,11 @@ export function AvatarPicker({
             paddingBottom: 4,
           }}
         >
-          {accessories.map((a) => (
+          {accessories.map((a, index) => (
             <button
               key={a.id}
               type="button"
+              {...accessoryKeys(index)}
               role="radio"
               aria-checked={value.accessory === a.id}
               aria-label={a.label}
@@ -621,6 +676,9 @@ export function LiveAnswerEditor({
     'left' in question ? question.left.map(() => null) : [],
   );
   const disabled = locked || busy;
+  const hintId = useId();
+  /** Câu báo vị trí mới sau khi đổi chỗ, cho trình đọc màn hình (focus vẫn ở nút vừa bấm). */
+  const [orderNote, setOrderNote] = useState('');
   // Sau khi đổi chỗ, giữ focus trên mục vừa di chuyển; tới đầu hoặc cuối danh sách (nút cùng chiều bị khoá) thì
   // chuyển sang nút ngược chiều để người dùng bàn phím không mất focus.
   const orderList = useRef<HTMLOListElement>(null);
@@ -645,6 +703,13 @@ export function LiveAnswerEditor({
       return next;
     });
     setMoved({ item: order[position], dir });
+    setOrderNote(
+      t('answer.movedTo', {
+        item: 'items' in question ? question.items[order[position]] : '',
+        position: target + 1,
+        total: order.length,
+      }),
+    );
   };
   if (question.type === 'FILL_IN' || question.type === 'OPEN_ENDED')
     return (
@@ -670,9 +735,13 @@ export function LiveAnswerEditor({
   if (question.type === 'ORDERING')
     return (
       <div style={{ display: 'grid', gap: 16, width: '100%' }}>
-        <p>{t('answer.orderHint')}</p>
+        <p id={hintId}>{t('answer.orderHint')}</p>
+        <p role="status" className="sr-only">
+          {orderNote}
+        </p>
         <ol
           ref={orderList}
+          aria-describedby={hintId}
           style={{
             listStyle: 'none',
             margin: 0,
@@ -735,14 +804,21 @@ export function LiveAnswerEditor({
   if (question.type === 'MATCHING')
     return (
       <div style={{ display: 'grid', gap: 16, width: '100%' }}>
-        <p>{t('answer.matchHint')}</p>
+        <p id={hintId}>{t('answer.matchHint')}</p>
         {question.left.map((left, index) => (
           <label className="field" key={index}>
-            <span className="label" style={{ overflowWrap: 'anywhere' }}>
+            <span
+              id={`${hintId}-left-${index}`}
+              className="label"
+              style={{ overflowWrap: 'anywhere' }}
+            >
               {left}
             </span>
+            {/* Tên của ô chọn chỉ là vế trái, không lẫn chữ của lựa chọn đang chọn. */}
             <select
               className="input"
+              aria-labelledby={`${hintId}-left-${index}`}
+              aria-describedby={hintId}
               disabled={disabled}
               value={matches[index] ?? ''}
               onChange={(event) =>
@@ -787,8 +863,17 @@ export function LiveAnswerEditor({
         ? question.options
         : [];
   return (
-    <div style={{ display: 'grid', gap: 16, width: '100%' }}>
-      {question.type === 'MULTIPLE_CHOICE' && <p>{t('answer.multiHint')}</p>}
+    <div
+      role="group"
+      aria-label={t('answer.choicesLabel')}
+      aria-describedby={
+        question.type === 'MULTIPLE_CHOICE' ? hintId : undefined
+      }
+      style={{ display: 'grid', gap: 16, width: '100%' }}
+    >
+      {question.type === 'MULTIPLE_CHOICE' && (
+        <p id={hintId}>{t('answer.multiHint')}</p>
+      )}
       {options.map((option, index) => {
         const picked = choices.includes(index);
         return (

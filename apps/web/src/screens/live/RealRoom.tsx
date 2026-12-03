@@ -61,6 +61,30 @@ export default function RealRoom() {
   const mutationVersion = useRef(0);
   const latestServerTime = useRef(0);
   const expiredDeadline = useRef('');
+  /** Đích focus khi đổi câu (chữ câu hỏi), sau khi đã ghi nhận đáp án và khi phiên kết thúc, để người dùng bàn phím
+   *  không rơi về đầu trang. */
+  const questionRef = useRef<HTMLHeadingElement>(null);
+  const recordedRef = useRef<HTMLParagraphElement>(null);
+  const endedRef = useRef<HTMLHeadingElement>(null);
+  const roomStatus = state?.status;
+  const questionIndex = state?.question?.index;
+  const answeredCurrent = !!state?.participant.answeredCurrent;
+  useEffect(() => {
+    // Nút của câu cũ đã gỡ nên focus đang ở body; chỉ dời focus khi đó để không giành focus người dùng đang đặt.
+    const target =
+      roomStatus === 'ENDED'
+        ? endedRef.current
+        : questionIndex === undefined
+          ? null
+          : answeredCurrent
+            ? recordedRef.current
+            : questionRef.current;
+    if (
+      target &&
+      (!document.activeElement || document.activeElement === document.body)
+    )
+      target.focus();
+  }, [roomStatus, questionIndex, answeredCurrent]);
 
   useEffect(() => {
     setToken(getParticipantToken(sid));
@@ -308,6 +332,22 @@ export default function RealRoom() {
       )
     : 0;
   const locked = state.participant.answeredCurrent || seconds === 0 || !!error;
+  // Một vùng aria-live cho cả phòng, chỉ đổi chữ khi sang câu, còn 10 giây và hết giờ (không đọc từng giây).
+  // Đã ghi nhận đáp án thì focus chuyển tới câu báo trên màn nên vùng này để trống.
+  const announcement =
+    state.status !== 'RUNNING' ||
+    !state.question ||
+    state.participant.finished ||
+    state.participant.answeredCurrent
+      ? ''
+      : seconds === 0
+        ? t('room.questionExpired')
+        : seconds <= 10
+          ? t('room.tenSecondsLeft')
+          : t('room.questionOf', {
+              n: state.question.index + 1,
+              total: state.questionCount,
+            });
 
   return (
     <GuestShell
@@ -361,6 +401,9 @@ export default function RealRoom() {
           padding: 24,
         }}
       >
+        <p role="status" className="sr-only">
+          {announcement}
+        </p>
         {!connected && !state.kicked && state.status !== 'ENDED' && (
           <p role="status">{t('room.fallbackSync')}</p>
         )}
@@ -428,7 +471,9 @@ export default function RealRoom() {
                         ? t('room.secondsLeft', { seconds })
                         : t('room.timeUp')}
                     </p>
-                    <h2>{state.question.text}</h2>
+                    <h2 ref={questionRef} tabIndex={-1}>
+                      {state.question.text}
+                    </h2>
                     <LiveAnswerEditor
                       key={`${sid}-${state.question.index}`}
                       question={state.question}
@@ -439,13 +484,15 @@ export default function RealRoom() {
                     {state.participant.answeredCurrent && (
                       <>
                         <IllIcedTea size={120} />
-                        <p>{t('room.answerRecorded')}</p>
+                        <p ref={recordedRef} tabIndex={-1}>
+                          {t('room.answerRecorded')}
+                        </p>
                       </>
                     )}
                     {!state.participant.answeredCurrent && seconds === 0 && (
                       <>
                         <IllSchoolDrum size={120} />
-                        <p role="status">{t('room.questionExpired')}</p>
+                        <p>{t('room.questionExpired')}</p>
                       </>
                     )}
                   </>
@@ -461,7 +508,9 @@ export default function RealRoom() {
         ) : (
           <>
             <IllCertificate size={120} />
-            <h1>{t('room.endedTitle')}</h1>
+            <h1 ref={endedRef} tabIndex={-1}>
+              {t('room.endedTitle')}
+            </h1>
             <p>{t('room.thanks', { name: state.participant.name })}</p>
             {board ? (
               <FinalResult board={board} questionCount={state.questionCount} />

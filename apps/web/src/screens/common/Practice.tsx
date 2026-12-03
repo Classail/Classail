@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate, useParams } from '@/lib/router';
 import { Copy, Play, RotateCcw, Trophy } from 'lucide-react';
 import {
@@ -62,6 +62,20 @@ export function PracticePage() {
     Promise.resolve(),
   );
   const quiz = q.data;
+  /** Đích focus khi sang câu mới, màn kết quả (tiêu đề) và sau khi chấm (nút Câu tiếp): nút cũ đã gỡ hoặc bị khoá nên
+   *  focus rơi về body, người dùng bàn phím phải Tab lại từ đầu trang. */
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const nextRef = useRef<HTMLDivElement>(null);
+  const headingId = useId();
+  useEffect(() => {
+    if (step !== 'intro') headingRef.current?.focus();
+  }, [step]);
+  const revealedNow =
+    typeof step === 'number' && answers[step]?.result ? step : null;
+  useEffect(() => {
+    if (revealedNow !== null)
+      nextRef.current?.querySelector<HTMLElement>('button')?.focus();
+  }, [revealedNow]);
 
   if (q.state === 'loading')
     return (
@@ -202,7 +216,9 @@ export function PracticePage() {
           >
             <Ic i={Trophy} size={36} />
           </span>
-          <h1 className="h1">{t('practice.done')}</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="h1">
+            {t('practice.done')}
+          </h1>
           <p className="muted" style={{ fontWeight: 600 }}>
             {quiz.title}
           </p>
@@ -319,9 +335,15 @@ export function PracticePage() {
         />
       </div>
       <Card style={{ padding: 24 }}>
-        <h1 className="h2">{qn.text}</h1>
+        <h1 ref={headingRef} id={headingId} tabIndex={-1} className="h2">
+          {qn.text}
+        </h1>
       </Card>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div
+        role="group"
+        aria-labelledby={headingId}
+        style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
+      >
         {qn.options.map((opt, k) => (
           <Choice
             key={k}
@@ -348,9 +370,11 @@ export function PracticePage() {
               })}
         </p>
       )}
-      <Button full size="lg" disabled={!revealed} onClick={next}>
-        {i + 1 < n ? t('practice.next') : t('practice.results')}
-      </Button>
+      <div ref={nextRef}>
+        <Button full size="lg" disabled={!revealed} onClick={next}>
+          {i + 1 < n ? t('practice.next') : t('practice.results')}
+        </Button>
+      </div>
     </PublicShell>
   );
 }

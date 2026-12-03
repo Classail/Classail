@@ -152,7 +152,7 @@
       0 0 0 2px var(--edge);
   }
   .btn:focus-visible {
-    outline: 3px solid var(--ring);
+    outline: 3px solid var(--focus, var(--primary));
     outline-offset: 4px;
   }
   .m .btn {
@@ -327,7 +327,7 @@
     border: 0;
   }
   .file-pick:has(input:focus-visible) {
-    outline: 3px solid var(--ring);
+    outline: 3px solid var(--focus, var(--primary));
     outline-offset: 4px;
   }
   .input:focus-visible,
@@ -459,7 +459,7 @@
       var(--shadow-card);
   }
   .slide-type:focus-visible {
-    outline: 3px solid var(--ring);
+    outline: 3px solid var(--focus, var(--primary));
     outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -517,11 +517,10 @@
   .choice:active {
     transform: translateY(1px);
   }
+  /* Viền ngoài (không dùng box-shadow) để các biến thể Sân khấu, đã chọn, đúng/sai không đè mất vòng focus. */
   .choice:focus-visible {
-    outline: none;
-    box-shadow:
-      var(--shadow-sm),
-      0 0 0 4px var(--ring);
+    outline: 3px solid var(--focus, var(--primary));
+    outline-offset: 3px;
   }
   .choice-selected {
     background: var(--role-bg);
