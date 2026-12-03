@@ -3003,3 +3003,37 @@ describe('LiveService audit context tổ chức', () => {
     });
   });
 });
+
+describe('LiveService.addAcceptedAnswer thêm đáp án rồi chấm lại (RB-104)', () => {
+  it.todo(
+    'không có phiên thì LIVE_NOT_FOUND; không phải chủ phiên thì NOT_OWNER; phiên chưa ENDED thì LIVE_NOT_ENDED',
+  );
+  it.todo(
+    'index ngoài bản chụp thì VALIDATION_FAILED; câu không phải FILL_IN thì QUESTION_NOT_FILL_IN',
+  );
+  it.todo(
+    'đáp án trùng sau khi chuẩn hoá theo cách so của câu thì ACCEPTED_ANSWER_EXISTS; đủ 10 đáp án thì VALIDATION_FAILED',
+  );
+  it.todo(
+    'ghi lại correct, points của live_answers câu đó; người sai thành đúng được 100 điểm, người đã đúng giữ nguyên',
+  );
+  it.todo(
+    'phát activityRegraded với tài khoản đã gắn hoặc đăng nhập của người vừa tăng điểm (bỏ khách), emitChanged session.updated',
+  );
+  it.todo('ghi nhật ký live.regrade, không kèm đáp án');
+});
+
+describe('LiveService.getMyResult kết quả từng câu sau khi kết thúc (RB-16, RB-103)', () => {
+  it.todo(
+    'token sai phiên thì PARTICIPANT_NOT_FOUND; người bị loại thì PARTICIPANT_KICKED',
+  );
+  it.todo(
+    'phiên WAITING hoặc RUNNING thì LIVE_NOT_ENDED, không trả đáp án hay giải thích',
+  );
+  it.todo(
+    'sau ENDED: mỗi câu có câu trả lời của tôi, grade, correctAnswer và explanation; câu chưa trả lời là BLANK',
+  );
+  it.todo(
+    'score và correctCount khớp hàng của tôi ở bảng xếp hạng, kể cả sau khi chấm lại (RB-104)',
+  );
+});

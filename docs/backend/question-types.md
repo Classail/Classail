@@ -30,6 +30,8 @@ Migration `20261121120000_question_types_and_paper_exams` thêm hai cột, khôn
 | `correct_index` | Chỉ `SINGLE_CHOICE`; null khi còn nháp                                                                                                                                                                                                                               |
 | `details`       | Phần còn lại của dạng, **có đáp án**: `{ correctIndexes }`, `{ correct }`, `{ acceptedAnswers, caseSensitive, ignoreDiacritics, ignoreWhitespace, numeric }`, `{}` (sắp xếp), `{ rights }` (ghép cặp), `{ maxLength }` (trả lời mở); null với một đáp án và khảo sát |
 
+Cột `explanation` (migration `20261202170000_question_explanation`, BRD v1.0 RB-103): giải thích đáp án tuỳ chọn cho mọi dạng, tối đa 1000 ký tự (`QUESTION_EXPLANATION_MAX_LENGTH`), null khi không có. Hợp đồng: `explanation?: string | null` trên `AnyQuestionInput` và `AnyQuestionSnapshot` (kiểu `QuestionExplanation`); `AnyQuestionForPlayer` không bao giờ có trường này. Chụp vào bản chụp khi mở hoạt động; người học chỉ nhận sau khi công bố (RB-16).
+
 Không đọc ghi `details` trực tiếp: dùng `toQuestionData` (nội dung soạn → hàng), `toQuestionInput` (hàng → nội dung soạn), `toQuestionSnapshot` (hàng → bản chụp), `toQuestionForPlayer` (bản chụp → câu gửi người làm) ở `apps/api/src/common/questions.ts`.
 
 Câu trả lời: `attempt_answers` và `live_answers` thêm cột `response` (`AnswerValue`). Dạng chọn một (`SINGLE_CHOICE`, `TRUE_FALSE`, `POLL`) vẫn ghi `choice` như cũ, `response` null; dạng khác ghi `response`, `choice` null. `live_answers.correct` null với dạng không chấm.
@@ -67,6 +69,7 @@ F9 (BR-TEA-14, RB-61) đọc file ở API (`QuestionImportParser`, `apps/api/src
 
 - **JSON:** mảng `AnyQuestionInput`, giống body của `PUT /quizzes/{id}`.
 - **CSV (UTF-8) và Excel (trang tính đầu):** dòng đầu là tiêu đề, đúng tên cột ở `QUESTION_IMPORT_COLUMNS`.
+- **Giải thích đáp án (RB-103):** nhập, xuất giải thích qua tệp làm sau; tệp mẫu và `QUESTION_IMPORT_COLUMNS` chưa có cột giải thích.
 
 | Cột                     | Nội dung                                                                                                                                                          |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

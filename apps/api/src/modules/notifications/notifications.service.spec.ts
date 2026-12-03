@@ -321,3 +321,10 @@ describe('NotificationsService', () => {
     });
   });
 });
+
+describe('NotificationsService.onActivityRegraded (RB-104)', () => {
+  it.todo(
+    'tạo một thông báo SYSTEM "Điểm đã được cập nhật" cho mỗi người trong recipientIds, không ghi đáp án hay điểm',
+  );
+  it.todo('recipientIds rỗng thì không gọi repo.createMany');
+});

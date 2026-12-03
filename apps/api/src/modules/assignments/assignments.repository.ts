@@ -196,4 +196,24 @@ export interface AssignmentsRepository {
     attemptId: string,
     at: Date,
   ): Promise<AttemptWithAssignment | null>;
+
+  /**
+   * Sửa cài đặt bài đã giao (RB-105): đổi `title` nếu có; `reopen` thì CLOSED → OPEN có điều kiện và đặt closedAt null.
+   * Lượt đã chốt giữ nguyên. Trả bài kèm tiến độ sau khi ghi; null khi `reopen` mà bài không còn CLOSED (RB-20).
+   */
+  updateSettings(
+    assignmentId: string,
+    data: { title?: string; reopen: boolean },
+  ): Promise<AssignmentWithProgress | null>;
+
+  /**
+   * Sửa bản chụp câu hỏi của bài (thêm đáp án chấp nhận cho một câu FILL_IN, RB-104). Trong một giao dịch: khoá dòng
+   * bài giao (SELECT … FOR UPDATE), đọc bản chụp, gọi `mutate` (service kiểm tra và thêm đáp án; ném AppError thì huỷ
+   * giao dịch), ghi kết quả; trả bản chụp mới. Khoá để hai lần thêm đồng thời không mất đáp án của nhau. Không đụng
+   * quiz gốc hay câu trả lời: điểm bài giao tính lúc đọc từ bản chụp (scoreAnswers) nên đọc lại là đã chấm lại.
+   */
+  updateSnapshot(
+    assignmentId: string,
+    mutate: (questions: AnyQuestionSnapshot[]) => AnyQuestionSnapshot[],
+  ): Promise<AnyQuestionSnapshot[]>;
 }

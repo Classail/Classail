@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   Allow,
   IsBoolean,
@@ -15,12 +15,15 @@ import {
   Max,
   MaxLength,
   Min,
+  MinLength,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import {
   LIVE_ADVANCE_MODES,
   LIVE_KINDS,
+  QUESTION_LIMITS,
+  type AddAcceptedAnswerRequest,
   type AvatarInput,
   type NextQuestionRequest,
   type CreateLiveRequest,
@@ -201,4 +204,18 @@ export class NextQuestionDto implements NextQuestionRequest {
   @IsInt()
   @Min(0)
   fromIndex!: number;
+}
+
+/** POST /live-sessions/{id}/questions/{questionIndex}/accepted-answers (RB-104); cùng dạng với bài giao. */
+export class AddLiveAcceptedAnswerDto implements AddAcceptedAnswerRequest {
+  @ApiProperty({ maxLength: QUESTION_LIMITS.fillInAnswers.maxLength })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString({ message: 'Đáp án phải là chữ.' })
+  @MinLength(1, { message: 'Đáp án không được để trống.' })
+  @MaxLength(QUESTION_LIMITS.fillInAnswers.maxLength, {
+    message: `Đáp án tối đa ${QUESTION_LIMITS.fillInAnswers.maxLength} ký tự.`,
+  })
+  answer!: string;
 }

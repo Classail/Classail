@@ -55,11 +55,15 @@ export function toQuizSummary(
   };
 }
 
-/** Mẫu đã làm. Chỉ dùng cho chủ sở hữu vì có đáp án đúng (RB-16). `cover` bỏ trống thì URL ảnh bìa null. */
+/**
+ * Mẫu đã làm. Chỉ dùng cho chủ sở hữu vì có đáp án đúng và giải thích (RB-16, RB-103). `cover` bỏ trống thì URL ảnh
+ * bìa null; `openActivityCount` bỏ trống thì 0 (service chưa đếm: TODO ở QuizzesService.get, RB-45).
+ */
 export function toQuizDetail(
   quiz: QuizWithQuestions,
   moderation: QuizModeration | null = null,
   cover: CoverUrl | null = null,
+  openActivityCount = 0,
 ): QuizDetail {
   return {
     id: quiz.id,
@@ -79,6 +83,7 @@ export function toQuizDetail(
     moderation: moderation ? toModerationOwnerView(moderation) : null,
     coverImageUrl: cover?.url ?? null,
     coverImageUrlExpiresAt: cover?.expiresAt.toISOString() ?? null,
+    openActivityCount,
   };
 }
 

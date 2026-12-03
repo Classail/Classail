@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsEmail,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -14,7 +15,9 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { STUDENT_ID_PATTERN } from '@aquora/contracts';
 import type {
+  AddClassMemberRequest,
   ClassQuery,
   CreateClassRequest,
   EnrollRequest,
@@ -46,6 +49,33 @@ export class ImportStudentRowDto implements ImportStudentRow {
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   @IsString({ message: 'Email phải là chữ.' })
+  email!: string;
+}
+
+/**
+ * POST /classes/{id}/members — thêm một sinh viên (RB-106). Kiểm tra định dạng như một dòng nhập danh sách (RB-56):
+ * MSSV đúng 8 chữ số, họ tên không rỗng, email hợp lệ. MSSV trùng trong tổ chức, đã có trong lớp kiểm tra ở service.
+ */
+export class AddClassMemberDto implements AddClassMemberRequest {
+  @ApiProperty({ example: '22120001', pattern: '^\\d{8}$' })
+  @Transform(trim)
+  @IsString({ message: 'MSSV phải là chữ số dạng chuỗi.' })
+  @Matches(STUDENT_ID_PATTERN, { message: 'MSSV gồm đúng 8 chữ số.' })
+  studentId!: string;
+
+  @ApiProperty({ example: 'Trần Minh Khoa', maxLength: 120 })
+  @Transform(trim)
+  @IsString({ message: 'Họ tên phải là chữ.' })
+  @IsNotEmpty({ message: 'Thiếu họ tên.' })
+  @MaxLength(120, { message: 'Họ tên tối đa 120 ký tự.' })
+  name!: string;
+
+  @ApiProperty({ example: 'khoa.tm@hcmus.edu.vn' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsString({ message: 'Email phải là chữ.' })
+  @IsEmail({}, { message: 'Email không đúng định dạng.' })
   email!: string;
 }
 

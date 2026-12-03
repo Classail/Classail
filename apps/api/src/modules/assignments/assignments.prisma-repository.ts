@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotImplementedException } from '@nestjs/common';
+import type { AnyQuestionSnapshot } from '@aquora/contracts';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
@@ -389,6 +390,24 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         },
       });
     });
+  }
+
+  updateSettings(
+    assignmentId: string,
+    data: { title?: string; reopen: boolean },
+  ): Promise<AssignmentWithProgress | null> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-250): assignment.updateMany bài ${assignmentId} (title${data.reopen ? ', CLOSED → OPEN, closedAt null' : ''}) rồi đọc lại kèm tiến độ`,
+    );
+  }
+
+  updateSnapshot(
+    assignmentId: string,
+    mutate: (questions: AnyQuestionSnapshot[]) => AnyQuestionSnapshot[],
+  ): Promise<AnyQuestionSnapshot[]> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-249): $transaction: SELECT … FOR UPDATE bài ${assignmentId}, ${mutate.name || 'mutate'}(questions), assignment.update questions`,
+    );
   }
 
   private async lockAssignmentForAttempt(

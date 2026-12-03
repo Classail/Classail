@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
+  AddClassMemberResponse,
   ClassDetail,
   ClassCodeLookup,
   ClassMemberView,
@@ -31,6 +32,7 @@ import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { Public } from '../../common/auth/public.decorator';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
+  AddClassMemberDto,
   ClassCodeParamsDto,
   ClassQueryDto,
   CreateClassDto,
@@ -145,6 +147,19 @@ export class ClassesController {
   @ApiOperation({ summary: 'Tải file mẫu nhập sinh viên vào lớp (F11)' })
   getImportTemplate(): string {
     return this.classes.getImportTemplate();
+  }
+
+  @Post('classes/:classId/members')
+  @ApiOperation({
+    summary:
+      'Thêm một sinh viên vào lớp (MSSV, họ tên, email) không cần tệp (RB-56, RB-106)',
+  })
+  addMember(
+    @CurrentUser() user: AuthUser,
+    @Param('classId', ParseUUIDPipe) classId: string,
+    @Body() dto: AddClassMemberDto,
+  ): Promise<AddClassMemberResponse> {
+    return this.classes.addMember(user, classId, dto);
   }
 
   @RateLimit('importFile')

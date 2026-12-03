@@ -14,11 +14,13 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import type {
+  AcceptedAnswerRegradeResult,
   CreateLiveResponse,
   JoinLiveResponse,
   LiveAnswerResponse,
   LiveAvatarCatalog,
   LiveHostView,
+  LiveParticipantResult,
   LiveRoomLookup,
   ParticipantStateView,
   ParticipantView,
@@ -29,6 +31,7 @@ import { ParticipantToken } from '../../common/auth/participant-token.decorator'
 import { Public } from '../../common/auth/public.decorator';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
+  AddLiveAcceptedAnswerDto,
   CreateLiveDto,
   JoinLiveDto,
   ModerateLiveAnswerDto,
@@ -69,6 +72,21 @@ export class LiveController {
     @Param('index', ParseIntPipe) index: number,
   ) {
     return this.live.questionResults(user, sessionId, index);
+  }
+
+  @Post('live-sessions/:sessionId/questions/:index/accepted-answers')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Thêm đáp án chấp nhận cho câu điền của phiên đã kết thúc rồi chấm lại (RB-104)',
+  })
+  addAcceptedAnswer(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Param('index', ParseIntPipe) index: number,
+    @Body() dto: AddLiveAcceptedAnswerDto,
+  ): Promise<AcceptedAnswerRegradeResult> {
+    return this.live.addAcceptedAnswer(user, sessionId, index, dto);
   }
 
   @Patch('live-sessions/:sessionId/questions/:index/answers/:participantId')
@@ -219,6 +237,20 @@ export class LiveController {
     @ParticipantToken() token: string,
   ): Promise<ParticipantStateView> {
     return this.live.getMyState(sessionId, token);
+  }
+
+  @Public()
+  @ApiSecurity('participant')
+  @Get('live-sessions/:sessionId/participants/me/result')
+  @ApiOperation({
+    summary:
+      'Kết quả từng câu của tôi sau khi phiên kết thúc, kèm đáp án đúng và giải thích (RB-16, RB-103)',
+  })
+  getMyResult(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @ParticipantToken() token: string,
+  ): Promise<LiveParticipantResult> {
+    return this.live.getMyResult(sessionId, token);
   }
 
   @Public()

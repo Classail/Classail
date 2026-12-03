@@ -16,6 +16,7 @@ GET {{baseUrl}}/public-quizzes?q=csc&page=2&pageSize=1
 GET {{baseUrl}}/public-quizzes/{{quizId}}
 
 ### Chấm một câu khi tự chơi: trả đúng sai và đáp án đúng (chỉ ở tự chơi)
+# Trả { correct, correctIndex, explanation }; explanation là giải thích của câu (RB-103), hiện là null cho tới khi làm xong.
 POST {{baseUrl}}/public-quizzes/{{quizId}}/practice-answers
 Content-Type: application/json
 

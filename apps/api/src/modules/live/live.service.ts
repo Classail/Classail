@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { validateAnswerValue } from '@aquora/contracts';
@@ -8,12 +8,14 @@ import {
   toQuestionForPlayer as questionForPlayer,
 } from '../../common/questions';
 import type {
+  AcceptedAnswerRegradeResult,
   AuditAction,
   CreateLiveResponse,
   JoinLiveResponse,
   LiveAnswerResponse,
   LiveAvatarCatalog,
   LiveHostView,
+  LiveParticipantResult,
   LiveRoomLookup,
   LiveJoinProfile,
   LiveSessionStatus,
@@ -48,6 +50,7 @@ import type {
 } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import type {
+  AddLiveAcceptedAnswerDto,
   CreateLiveDto,
   JoinLiveDto,
   LiveAnswerDto,
@@ -622,6 +625,35 @@ export class LiveService {
   }
 
   /**
+   * POST /live-sessions/{id}/questions/{index}/accepted-answers — thêm đáp án chấp nhận cho một câu điền của phiên đã
+   * kết thúc rồi chấm lại (BR-25, RB-104). Trả AcceptedAnswerRegradeResult.
+   * Quy tắc:
+   * - Chủ phiên (findHostedSession: LIVE_NOT_FOUND, NOT_OWNER). Phiên chưa ENDED thì LIVE_NOT_ENDED "Chỉ chấm lại
+   *   được sau khi phiên kết thúc.".
+   * - index ngoài bản chụp thì VALIDATION_FAILED; câu không phải FILL_IN thì QUESTION_NOT_FILL_IN.
+   * - repo.applyAcceptedAnswer: trong `mutate`, đáp án trùng theo cách so của câu (normalizeFillIn, parseNumericAnswer
+   *   khi numeric) thì ACCEPTED_ANSWER_EXISTS; câu numeric mà đáp án không phải số hoặc đã đủ
+   *   QUESTION_LIMITS.fillInAnswers.max đáp án thì VALIDATION_FAILED. Chỉ nối vào acceptedAnswers, không xoá (điểm chỉ
+   *   tăng); quiz gốc không đổi (RB-04).
+   * - `regrade`: chấm lại câu trả lời của câu đó bằng defaultScorer/gradeAnswer với bản chụp mới (correct, points
+   *   POINTS_PER_CORRECT, RB-17); live_answers lưu sẵn điểm nên phải ghi lại để bảng xếp hạng, báo cáo, bảng điểm lớp
+   *   (gradebook đọc live_answers.correct) và lịch sử đổi theo.
+   * - changedCount = số người tham gia vừa đổi từ sai sang đúng. Phát EVENTS.activityRegraded (type 'LIVE',
+   *   recipientIds là linkedAccountId hoặc accountId của họ, bỏ khách không có tài khoản) và emitChanged
+   *   'session.updated' để màn chủ phiên tải lại. Ghi nhật ký 'live.regrade' (RB-69), không ghi đáp án.
+   */
+  async addAcceptedAnswer(
+    user: AuthUser,
+    sessionId: string,
+    index: number,
+    dto: AddLiveAcceptedAnswerDto,
+  ): Promise<AcceptedAnswerRegradeResult> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-249): ${user.id} thêm đáp án (${dto.answer.length} ký tự) cho câu ${index} của phiên ${sessionId}`,
+    );
+  }
+
+  /**
    * GET /live-sessions/{id}/participants — người trong sảnh và tiến độ (T-05, T-06).
    * Quy tắc: chủ phiên; chỉ người chưa bị loại, theo thứ tự vào phòng (repo.listActiveParticipants); chế độ tự
    * động bù tiến độ trước rồi lấy câu đang làm của từng người từ strategy (RB-38); không có đúng sai hay điểm
@@ -1166,6 +1198,26 @@ export class LiveService {
     throw new AppError(
       'NAME_INVALID',
       'Không thể tạo tên riêng cho người tham gia.',
+    );
+  }
+
+  /**
+   * GET /live-sessions/{id}/participants/me/result — kết quả từng câu của tôi sau khi phiên kết thúc (BR-GST-04,
+   * BR-24, RB-16, RB-103). Trả LiveParticipantResult.
+   * Quy tắc:
+   * - findMe (PARTICIPANT_NOT_FOUND); người đã bị loại thì PARTICIPANT_KICKED (policy.assertNotKicked).
+   * - Phiên chưa ENDED thì LIVE_NOT_ENDED "Kết quả chỉ có sau khi phiên kết thúc." (không lộ đáp án, giải thích, đúng
+   *   sai trước công bố, RB-16).
+   * - Mỗi câu của bản chụp một item như AttemptResult.items: câu trả lời đã gửi (null nếu chưa trả lời), grade theo
+   *   live_answers.correct (đã chấm lại nếu có, RB-104), correctAnswer (correctAnswerOf), explanation của bản chụp
+   *   (null nếu không có). score, correctCount theo live_answers (RB-17), khớp hàng của tôi ở bảng xếp hạng.
+   */
+  async getMyResult(
+    sessionId: string,
+    token: string,
+  ): Promise<LiveParticipantResult> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-248): kết quả từng câu của người chơi (token ${token.length} ký tự) trong phiên ${sessionId}`,
     );
   }
 

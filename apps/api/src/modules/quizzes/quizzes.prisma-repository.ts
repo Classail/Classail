@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotImplementedException } from '@nestjs/common';
 import {
   Prisma,
   type QuizModeration,
@@ -77,6 +77,12 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     });
     if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
     return quiz._count.assignments + quiz._count.liveSessions;
+  }
+
+  countOpenActivities(quizId: string): Promise<number> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-251): assignment.count status OPEN + liveSession.count status khác ENDED của quiz ${quizId}`,
+    );
   }
 
   async createDraft(

@@ -1,6 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type {
+  AcceptedAnswerRegradeResult,
   AuditAction,
   AssignmentDetail,
   AssignmentStatus,
@@ -20,9 +21,11 @@ import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { toQuestionSnapshot } from '../../common/questions';
 import type {
+  AddAcceptedAnswerDto,
   AssignmentQueryDto,
   CreateAssignmentDto,
   SaveAnswerDto,
+  UpdateAssignmentDto,
   UpdateAttemptDto,
 } from './assignments.dto';
 import { AssignmentsPolicy } from './assignments.policy';
@@ -40,7 +43,10 @@ import {
   type AssignmentsRepository,
 } from './assignments.repository';
 
-/** Bài giao: MỞ → ĐÓNG, giáo viên đóng thủ công, không mở lại (RB-12). Chuyển sai: ASSIGNMENT_CLOSED. */
+/**
+ * Bài giao: MỞ → ĐÓNG, giáo viên đóng thủ công (RB-12). Chuyển sai: ASSIGNMENT_CLOSED.
+ * TODO(SCRUM-250): mở lại bài đã đóng (RB-105): đổi CLOSED thành ['OPEN'] khi làm update(); close() vẫn chỉ OPEN → CLOSED.
+ */
 export const ASSIGNMENT_TRANSITIONS: Transitions<AssignmentStatus> = {
   OPEN: ['CLOSED'],
   CLOSED: [],
@@ -228,6 +234,65 @@ export class AssignmentsService {
         .map((attempt) => attempt.accountId),
     });
     return toAssignmentDetail(closed);
+  }
+
+  /**
+   * PATCH /assignments/{id} — sửa cài đặt bài đã giao (BR-26, RB-105). Trả AssignmentDetail sau khi ghi.
+   * Quy tắc:
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND; cần vai trò Giảng viên trong tổ chức của lớp (ORG_ROLE_REQUIRED, RB-46),
+   *   sau đó chỉ chủ sở hữu (NOT_OWNER, RB-19) — như get(), close().
+   * - Body không có `title` lẫn `status` thì VALIDATION_FAILED "Cần gửi ít nhất một thay đổi.".
+   * - `title` (DTO đã trim, 1..ASSIGNMENT_TITLE_MAX_LENGTH): đổi tên hoạt động ở mọi trạng thái; quiz gốc và bản chụp
+   *   câu hỏi không đổi (RB-04). Ghi nhật ký 'assignment.update' (RB-69).
+   * - `status: 'OPEN'` (mở lại, RB-12, RB-105): chỉ CLOSED → OPEN (assertTransition với ASSIGNMENT_TRANSITIONS sau khi
+   *   thêm CLOSED: ['OPEN']); bài đang OPEN thì bỏ qua, không lỗi (gọi lặp an toàn). Bài giao cho lớp đã lưu trữ thì
+   *   CLASS_ARCHIVED. repo.updateSettings đặt OPEN, closedAt null; trả null (yêu cầu mở lại khác vừa thắng) thì đọc
+   *   lại và trả trạng thái hiện tại.
+   * - Mở lại: lượt đã chốt (SUBMITTED, AUTO_CLOSED) giữ nguyên, không tạo lại, không mở cho làm tiếp; người chưa bắt
+   *   đầu được bắt đầu (startAttempt). Kết quả đã công bố ẩn lại cho tới khi đóng lần nữa (RB-16): getResult trả
+   *   RESULT_NOT_PUBLISHED, listMine trả correctCount null, báo cáo và bảng điểm lớp bỏ cột này (đã theo status
+   *   CLOSED nên không cần sửa thêm). Ghi nhật ký 'assignment.reopen'. Đóng lần sau phát lại EVENTS.assignmentClosed.
+   * - Không đổi được câu hỏi (RB-04), lớp hay danh sách được giao (RB-22, RB-23). Số lượt làm tối đa không sửa được:
+   *   mỗi tài khoản một lượt (RB-11, Q02).
+   */
+  async update(
+    user: AuthUser,
+    assignmentId: string,
+    dto: UpdateAssignmentDto,
+  ): Promise<AssignmentDetail> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-250): ${user.id} sửa bài ${assignmentId} (${Object.keys(dto).join(', ') || 'không có trường'})`,
+    );
+  }
+
+  /**
+   * POST /assignments/{id}/questions/{questionIndex}/accepted-answers — thêm đáp án chấp nhận cho một câu điền rồi
+   * chấm lại mọi lượt (BR-25, RB-104). Trả AcceptedAnswerRegradeResult.
+   * Quy tắc:
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND; ORG_ROLE_REQUIRED (RB-46), NOT_OWNER (RB-19) như close().
+   * - Bài OPEN hay CLOSED đều được (kể cả đã công bố). questionIndex ngoài bản chụp thì VALIDATION_FAILED
+   *   (assertQuestionIndex).
+   * - Câu không phải FILL_IN thì QUESTION_NOT_FILL_IN "Chỉ thêm được đáp án cho câu điền.".
+   * - repo.updateSnapshot(assignmentId, mutate): trong mutate, đáp án mới (DTO đã trim) trùng một đáp án đang có theo
+   *   cách so của câu (normalizeFillIn, hoặc parseNumericAnswer khi numeric) thì ACCEPTED_ANSWER_EXISTS "Đáp án này đã
+   *   được chấp nhận."; câu numeric mà đáp án không phải số thì VALIDATION_FAILED; đã đủ
+   *   QUESTION_LIMITS.fillInAnswers.max đáp án thì VALIDATION_FAILED. Chỉ nối vào acceptedAnswers, không xoá, không
+   *   sửa phần khác của bản chụp; quiz gốc không đổi (RB-04).
+   * - Chấm lại: điểm bài giao tính lúc đọc từ bản chụp (scoreAnswers, gradebook) nên không ghi điểm. changedCount =
+   *   số lượt có câu này đổi từ WRONG sang CORRECT (gradeAnswer với bản chụp cũ và mới); điểm chỉ tăng.
+   * - Bài đã CLOSED: phát EVENTS.activityRegraded (type 'ASSIGNMENT', recipientIds là tài khoản của các lượt đã chốt
+   *   vừa tăng điểm) để notifications báo "Điểm đã được cập nhật". Bài còn OPEN thì không báo (chưa công bố, RB-16).
+   * - Ghi nhật ký 'assignment.regrade' (RB-69), không ghi đáp án.
+   */
+  async addAcceptedAnswer(
+    user: AuthUser,
+    assignmentId: string,
+    questionIndex: number,
+    dto: AddAcceptedAnswerDto,
+  ): Promise<AcceptedAnswerRegradeResult> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-249): ${user.id} thêm đáp án (${dto.answer.length} ký tự) cho câu ${questionIndex} của bài ${assignmentId}`,
+    );
   }
 
   /**

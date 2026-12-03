@@ -72,6 +72,8 @@ export interface QuestionStat {
   answerDistribution?: { label: string; count: number; percentage: number }[];
   openEndedAnswers?: string[];
   grade?: AnswerGrade;
+  /** Giải thích của câu trong bản chụp (RB-103), báo cáo chỉ dành cho chủ hoạt động; thiếu hoặc null khi không có. */
+  explanation?: string | null;
 }
 
 export interface ParticipantResultRow {
@@ -136,4 +138,26 @@ export interface HistoryItem {
   finishedAt: IsoDate | null;
   /** Bài giao: mở được trang kết quả. */
   attemptId: Id | null;
+}
+
+// ---------- Thêm đáp án chấp nhận cho câu điền rồi chấm lại (BRD v1.0 BR-25, RB-104) ----------
+
+/**
+ * POST /assignments/{id}/questions/{questionIndex}/accepted-answers,
+ * POST /live-sessions/{id}/questions/{questionIndex}/accepted-answers.
+ * Chỉ câu FILL_IN; chỉ thêm, không xoá đáp án (điểm chỉ tăng). Sửa bản chụp của hoạt động, không sửa quiz gốc.
+ */
+export interface AddAcceptedAnswerRequest {
+  /** 1 đến QUESTION_LIMITS.fillInAnswers.maxLength ký tự sau khi trim. */
+  answer: string;
+}
+
+export interface AcceptedAnswerRegradeResult {
+  activityId: Id;
+  type: ActivityType;
+  questionIndex: number;
+  /** Đáp án chấp nhận của câu sau khi thêm. */
+  acceptedAnswers: string[];
+  /** Số bài làm (lượt đã chốt của bài giao, người tham gia live) vừa được tăng điểm. */
+  changedCount: number;
 }

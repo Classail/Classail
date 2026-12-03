@@ -20,6 +20,8 @@ export const EVENTS = {
   essayAiBudgetReached: 'essay.ai-budget-reached',
   /** classes phát khi thêm sinh viên đã có tài khoản vào lớp (nhập danh sách); notifications báo người đó (RB-56, RB-95). */
   classMemberAdded: 'class.member-added',
+  /** assignments, live phát sau khi thêm đáp án chấp nhận và chấm lại; notifications báo người có điểm tăng (RB-104). */
+  activityRegraded: 'activity.regraded',
 } as const;
 
 export interface InvitationCreatedEvent {
@@ -47,6 +49,15 @@ export interface ClassMemberAddedEvent {
 export interface AssignmentClosedEvent {
   assignmentId: Id;
   title: string;
+  recipientIds: Id[];
+}
+
+/** Chấm lại sau khi thêm đáp án chấp nhận cho câu điền (RB-104). Không kèm đáp án hay điểm. */
+export interface ActivityRegradedEvent {
+  type: 'LIVE' | 'ASSIGNMENT';
+  activityId: Id;
+  title: string;
+  /** Tài khoản có điểm vừa tăng và đã được công bố kết quả; khách live không có tài khoản thì không có ở đây. */
   recipientIds: Id[];
 }
 

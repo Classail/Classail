@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
+  AcceptedAnswerRegradeResult,
   AssignmentDetail,
   AssignmentSummary,
   AttemptResult,
@@ -25,9 +26,11 @@ import type {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import {
+  AddAcceptedAnswerDto,
   AssignmentQueryDto,
   CreateAssignmentDto,
   SaveAnswerDto,
+  UpdateAssignmentDto,
   UpdateAttemptDto,
 } from './assignments.dto';
 import { AssignmentsService } from './assignments.service';
@@ -72,6 +75,39 @@ export class AssignmentsController {
     @Param('assignmentId', ParseUUIDPipe) assignmentId: string,
   ): Promise<AssignmentDetail> {
     return this.assignments.get(user, assignmentId);
+  }
+
+  @Patch('assignments/:assignmentId')
+  @ApiOperation({
+    summary:
+      'Sửa tên bài hoặc mở lại bài đã đóng; không đổi câu hỏi hay lớp (RB-04, RB-12, RB-105)',
+  })
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('assignmentId', ParseUUIDPipe) assignmentId: string,
+    @Body() dto: UpdateAssignmentDto,
+  ): Promise<AssignmentDetail> {
+    return this.assignments.update(user, assignmentId, dto);
+  }
+
+  @Post('assignments/:assignmentId/questions/:questionIndex/accepted-answers')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Thêm đáp án chấp nhận cho câu điền trong bản chụp rồi chấm lại mọi lượt (RB-104)',
+  })
+  addAcceptedAnswer(
+    @CurrentUser() user: AuthUser,
+    @Param('assignmentId', ParseUUIDPipe) assignmentId: string,
+    @Param('questionIndex', ParseIntPipe) questionIndex: number,
+    @Body() dto: AddAcceptedAnswerDto,
+  ): Promise<AcceptedAnswerRegradeResult> {
+    return this.assignments.addAcceptedAnswer(
+      user,
+      assignmentId,
+      questionIndex,
+      dto,
+    );
   }
 
   @Post('assignments/:assignmentId/close')

@@ -1219,3 +1219,23 @@ describe('ClassesService audit và transaction', () => {
     expect(events.emit).not.toHaveBeenCalled();
   });
 });
+
+describe('ClassesService.addMember thêm một sinh viên (RB-56, RB-106)', () => {
+  it.todo(
+    'không phải chủ lớp thì NOT_OWNER; lớp đã lưu trữ thì CLASS_ARCHIVED',
+  );
+  it.todo(
+    'MSSV đã thuộc email khác trong tổ chức, hoặc email đã gắn MSSV khác, thì STUDENT_ID_CONFLICT',
+  );
+  it.todo('sinh viên đang trong lớp thì CLASS_MEMBER_EXISTS');
+  it.todo(
+    'email chưa có tài khoản: tạo tài khoản chờ kích hoạt, OrgMember INACTIVE LEARNER, thêm vào lớp, phát invitationCreated; accountCreated true',
+  );
+  it.todo(
+    'email đã có tài khoản: thêm vào lớp, phát classMemberAdded; accountCreated false',
+  );
+  it.todo('Supabase chưa cấu hình thì AUTH_NOT_CONFIGURED, không ghi gì');
+  it.todo(
+    'người đã bị loại khỏi lớp thêm lại được; ghi nhật ký class.learner_add',
+  );
+});

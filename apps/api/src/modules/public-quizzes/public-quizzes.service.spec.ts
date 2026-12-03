@@ -51,6 +51,7 @@ const question = (patch: Partial<Question> = {}): Question => ({
   text: 'Chiều cao của cây AVL có n nút là?',
   options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
   correctIndex: 1,
+  explanation: null,
   ...patch,
 });
 
@@ -344,7 +345,7 @@ describe('PublicQuizzesService', () => {
           questionIndex: 0,
           choice: 1,
         }),
-      ).resolves.toEqual({ correct: true, correctIndex: 1 });
+      ).resolves.toEqual({ correct: true, correctIndex: 1, explanation: null });
     });
 
     it('tài khoản thường tự chơi được, chọn sai vẫn trả correctIndex của câu hỏi', async () => {
@@ -355,7 +356,11 @@ describe('PublicQuizzesService', () => {
           questionIndex: 1,
           choice: 0,
         }),
-      ).resolves.toEqual({ correct: false, correctIndex: 3 });
+      ).resolves.toEqual({
+        correct: false,
+        correctIndex: 3,
+        explanation: null,
+      });
     });
 
     it('chỉ trả correctIndex của đúng câu được hỏi', async () => {
@@ -366,7 +371,7 @@ describe('PublicQuizzesService', () => {
           questionIndex: 1,
           choice: 3,
         }),
-      ).resolves.toEqual({ correct: true, correctIndex: 3 });
+      ).resolves.toEqual({ correct: true, correctIndex: 3, explanation: null });
     });
 
     it('questionIndex vượt số câu thì VALIDATION_FAILED kèm field questionIndex', async () => {
@@ -1011,4 +1016,11 @@ describe('PublicQuizzesService ảnh bìa (RB-101)', () => {
     expect(covers.signedUrls).not.toHaveBeenCalled();
     expect(covers.signedUrl).not.toHaveBeenCalled();
   });
+});
+
+describe('PublicQuizzesService giải thích đáp án (RB-103)', () => {
+  it.todo(
+    'answerPractice: trả explanation của đúng câu vừa chấm; câu không có giải thích thì null',
+  );
+  it.todo('get: câu hỏi gửi cho người chơi không có explanation (RB-16)');
 });

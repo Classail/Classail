@@ -108,3 +108,31 @@ Authorization: Bearer {{teacherToken}}
 ### Người học xem kết quả sau khi bài đóng (RB-16)
 GET {{baseUrl}}/attempts/{{attemptId}}/result
 Authorization: Bearer {{learnerToken}}
+
+### Đổi tên bài đã giao (RB-105): trả AssignmentDetail; quiz gốc và câu hỏi không đổi. Đang làm: 501
+PATCH {{baseUrl}}/assignments/{{assignmentId}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "title": "CSC10004 · Ôn tập cây AVL (lần 2)"
+}
+
+### Mở lại bài đã đóng (RB-12, RB-105): lượt đã nộp giữ nguyên, kết quả ẩn lại tới khi đóng lần nữa. Đang làm: 501
+PATCH {{baseUrl}}/assignments/{{assignmentId}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "status": "OPEN"
+}
+
+### Thêm đáp án chấp nhận cho câu điền số 2 rồi chấm lại (RB-104). Đang làm: 501
+# Câu không phải FILL_IN: 422 QUESTION_NOT_FILL_IN. Đáp án đã có (theo cách so của câu): 409 ACCEPTED_ANSWER_EXISTS.
+POST {{baseUrl}}/assignments/{{assignmentId}}/questions/2/accepted-answers
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "answer": "cây cân bằng"
+}
