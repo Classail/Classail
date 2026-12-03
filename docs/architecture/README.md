@@ -6,13 +6,16 @@ Tóm tắt kiến trúc đã chốt. Chi tiết và lý do nằm ở các ADR: [
 
 Toàn bộ code nằm trong một monorepo **Nx** quản lý bằng **pnpm workspaces** (Node 24). Mọi tác vụ chạy qua Nx (`pnpm nx <target> <project>`); CI dùng `nx affected` để chỉ kiểm tra project bị ảnh hưởng.
 
-| Project                 | Loại            | Vai trò                                                                                        |
-| ----------------------- | --------------- | ---------------------------------------------------------------------------------------------- |
-| `apps/web`              | Next.js         | Lớp giao diện (App Router). Hiện chạy bằng dữ liệu mẫu, chưa gọi API.                          |
-| `apps/api`              | NestJS          | Backend REST tiền tố `/api/v1`, cổng `3333`, Swagger ở `/api/docs`. Nơi duy nhất có nghiệp vụ. |
-| `apps/api-e2e`          | Jest            | Test e2e gọi vào API đang chạy.                                                                |
-| `libs/shared/contracts` | Thư viện TS     | `@aquora/contracts`: trạng thái, kiểu request/response, mã lỗi dùng chung giữa web và api.     |
-| `apps/docs`             | Astro Starlight | Site tài liệu này, build từ `docs/` và `DESIGN.md`, deploy lên GitHub Pages (ADR-0004).        |
+| Project                 | Loại                | Vai trò                                                                                                         |
+| ----------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `apps/web`              | Next.js             | Lớp giao diện (App Router). Gọi API NestJS qua `src/lib/api.ts`, đăng nhập Supabase Auth.                       |
+| `apps/api`              | NestJS              | Backend REST tiền tố `/api/v1`, cổng `3333`, Swagger ở `/api/docs`. Nơi duy nhất có nghiệp vụ.                  |
+| `apps/api-e2e`          | Jest                | Test e2e gọi vào API đang chạy.                                                                                 |
+| `apps/mobile`           | Expo (React Native) | App giảng viên quét phiếu kiểm tra giấy, gọi API như web, đăng nhập Supabase Auth (ADR-0006). Phát hành ở v1.1. |
+| `libs/shared/contracts` | Thư viện TS         | `@aquora/contracts`: trạng thái, kiểu request/response, mã lỗi dùng chung giữa web và api.                      |
+| `apps/docs`             | Astro Starlight     | Site tài liệu này, build từ `docs/` và `DESIGN.md`, deploy lên GitHub Pages (ADR-0004).                         |
+
+Ngoài các project: **Redis** (Render Key Value) làm Socket.IO adapter, cache phiên live và bộ đếm giới hạn tần suất dùng chung giữa các instance API; không đặt `REDIS_URL` thì API chạy bằng bộ nhớ trong ([ADR-0008](../adr/0008-redis-realtime.md)).
 
 ## Sơ đồ
 

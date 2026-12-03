@@ -1,5 +1,7 @@
 # Soát nghiệp vụ toàn bộ mã nguồn (21/11/2026)
 
+**Cập nhật 03/12/2026:** trong Sprint 1 đã merge các task theo dõi SCRUM-147, SCRUM-149, SCRUM-153, SCRUM-154, SCRUM-155, SCRUM-181, SCRUM-182, SCRUM-184, SCRUM-188, SCRUM-189 (22/11), SCRUM-185 (26/11), SCRUM-176, SCRUM-187 (28/11). SCRUM-186 chưa merge, còn mở. Phần dưới giữ nguyên như lúc soát.
+
 Lượt soát sau khi app giảng viên và chấm tự luận (E13) merge, trên `main` tại `884524d`. Đối chiếu BRD v0.9 (`docs/brd/IAP_BRD_MVP_v0.9.md`) với API (`apps/api`), web (`apps/web`), app (`apps/mobile`), hợp đồng (`libs/shared/contracts`) và docs. Bốn mảng soát song song, chỉ đọc code; mỗi phát hiện đã kiểm lại trong code, các lỗi Nghiêm trọng và Cao được kiểm lần hai. Task tổng: SCRUM-180.
 
 Mã phát hiện: **A** tài khoản và tổ chức, **Q** quiz và live, **G** bài về nhà, bảng điểm, kiểm tra giấy, **T** tự luận và app. Hàm còn `TODO(SCRUM-xx)` không tính là lỗi; chỉ ghi khi JSDoc "Quy tắc" sai hoặc thiếu so với BRD, hoặc khi việc của task phải sửa cả hàm đã làm.

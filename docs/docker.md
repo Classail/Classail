@@ -86,4 +86,7 @@ Cài extension **Dev Containers**, mở repo rồi chọn **Reopen in Container*
 ## Chưa có
 
 - **Cơ sở dữ liệu trong compose:** không có, vì database là Supabase trên mạng (ADR-0002). Service `api` tự đọc `apps/api/.env` trong repo đã gắn vào container; điền theo `docs/backend/supabase.md` rồi `docker compose restart api`. Lệnh database chạy qua container `workspace`, ví dụ `docker compose run --rm workspace pnpm nx run api:db-migrate`. Muốn database riêng trên máy thì dùng Supabase CLI (mục 7 của `docs/backend/supabase.md`).
-- **Image chạy production:** `docker/dev.Dockerfile` chỉ dùng để phát triển. Dockerfile build bản production cho `web` (Next.js standalone) và `api` làm khi chọn nơi deploy.
+
+## Image chạy thật
+
+`docker/dev.Dockerfile` chỉ dùng để phát triển. Image chạy thật của API là `docker/api.Dockerfile` (có từ 17/11/2026): workflow `deploy-staging` build image này cho staging, production dùng lại đúng image đó (`docs/staging.md`, `docs/production.md`). Web không có image: Vercel build và deploy thẳng từ `apps/web`.

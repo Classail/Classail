@@ -1,6 +1,6 @@
 # Kết nối Supabase
 
-- Trạng thái (08/11/2026): **dự án Supabase dev dùng chung đã tạo và nối**; đã áp mọi migration trong `apps/api/prisma/migrations` và đã seed dữ liệu mẫu HCMUS. `apps/web` vẫn chạy bằng dữ liệu mẫu, chưa nối Supabase Auth.
+- Trạng thái (03/12/2026): **dự án Supabase dev dùng chung đã nối** (vùng Singapore, dùng từ 21/11/2026); đã áp mọi migration trong `apps/api/prisma/migrations` (mới nhất `20261203120000_quiz_moderation_admin_hide`) và đã seed dữ liệu mẫu HCMUS. `apps/web` đăng nhập bằng Supabase Auth và gọi API thật từ 15/11/2026.
 - Thành viên **không làm mục 2 và không cần chạy mục 5** lần đầu: chỉ làm mục 3–4. Project URL và publishable key có sẵn trong `.vscode/settings.json` (biến `supabaseUrl`, `publishableKey`); `DATABASE_URL`, `DIRECT_URL` và `SUPABASE_SECRET_KEY` xin chủ dự án qua trình quản lý mật khẩu của nhóm.
 - Database dùng chung cả nhóm: lệnh ghi dữ liệu, `db-seed` hay migration mới ảnh hưởng mọi người.
 - Cách viết code backend sau khi nối: `apps/api/README.md`.

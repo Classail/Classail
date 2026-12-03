@@ -13,7 +13,7 @@ Dành cho người trực staging và pilot. Người trực mặc định là c
 
 Production tách khỏi staging: cùng code, khác hạ tầng, database và khoá; chỉ nhận bản đã chạy trên staging qua workflow `deploy-production` có bước duyệt ([production.md](../production.md)). Trước khi đưa dữ liệu thật vào phải làm đủ danh sách ở mục 6.
 
-Staging chưa dựng: SCRUM-17 dời sang Sprint 1 (16/11–29/11/2026). Các mục nói tới Render, Vercel, `deploy-staging` và `docs/staging.md` áp dụng từ lúc đó; trước đó mọi buổi thử chạy trên máy (mục 2 bước 1–2).
+Staging chạy từ 28/11/2026 (Sprint 1): web https://aquora-dev.vercel.app, API trên Render; merge vào `main` thì tự deploy (`docs/staging.md`). Production chưa dựng hạ tầng, làm theo [production.md](../production.md) trước bản phát hành v1.0.
 
 ## 2. Dựng một môi trường mới
 
