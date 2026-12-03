@@ -78,7 +78,7 @@ Mọi ô mờ cố ý đều bị đánh dấu xem lại; không có ô đọc s
 
 ## 5. Kết quả trên bộ ảnh chụp thật
 
-Chưa đo: cần thu bộ ảnh theo mục 2 (dự kiến tuần 24 đến 28/11/2026, trước buổi thử người dùng 14 đến 16/12). Khi đo xong, dán bảng script in ra vào đây kèm ngày, commit, mô hình AI.
+Chưa đo. Bài kiểm tra giấy và AI sang v1.1 (chủ dự án chốt 29/11/2026), nên bộ ảnh theo mục 2 sẽ thu và đo khi bật lại hai phần này ở v1.1. Khi đo xong, dán bảng script in ra vào đây kèm ngày, commit, mô hình AI.
 
 | Lần đo | Ngày | Commit | Bộ ảnh | Ô đúng | Lỗi im lặng | MSSV đúng | Trang tự luận đọc được | Mô hình | Bài lệch ≤ 1 điểm | CER | Cần chấm tay | NFR-15 |
 | ------ | ---- | ------ | ------ | ------ | ----------- | --------- | ---------------------- | ------- | ----------------- | --- | ------------ | ------ |

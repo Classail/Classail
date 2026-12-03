@@ -60,6 +60,8 @@ Một kiểm tra đỏ sau khi endpoint được cài: đọc thông báo (mã m
 
 Trạng thái ngày 11/11/2026. "Tự động" nghĩa là có kiểm tra trong bộ e2e (có thể đang chờ endpoint); phần còn lại cần thêm test hoặc biên bản thủ công.
 
+Bảng chỉ đối chiếu AC-01 đến AC-18 (Sprint 0). AC-19 trở đi (cập nhật 03/12/2026) chưa có dòng trong bảng và chưa có e2e riêng; trong Sprint 1 bộ e2e thêm vài kiểm tra chạm tới một phần AC-19 và AC-22 nhưng chưa đối chiếu đủ: `live/class-join.spec.ts` (live lớp ghép MSSV, đủ dạng câu trong live, nối lại socket), `live/leave-lobby.spec.ts`, `access/row-level-security.spec.ts`, `public-quizzes/public-quiz-search.spec.ts`.
+
 | AC    | Đã có                                                                                                                                                                                                  | Còn thiếu                                                                                |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | AC-01 |                                                                                                                                                                                                        | Chặn xuất bản quiz thiếu nội dung, chỉ rõ lỗi                                            |

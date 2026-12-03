@@ -1,6 +1,6 @@
 # Danh mục tính năng
 
-Tính năng của MVP nhóm theo người dùng, truy ngược về mã yêu cầu trong [BRD v1.0](../brd/IAP_BRD_MVP_v1.0.md) mục 7. Cột trạng thái cập nhật khi tính năng được merge vào `main`; tiến độ chi tiết theo dõi trên Jira (dự án SCRUM).
+Tính năng của MVP nhóm theo người dùng, truy ngược về mã yêu cầu trong [BRD v1.0](../brd/IAP_BRD_MVP_v1.0.md) mục 7. Cột trạng thái cập nhật khi tính năng được merge vào `main`; tiến độ chi tiết theo dõi trên Jira (dự án SCRUM). Trạng thái cập nhật tới 03/12/2026 (cuối Sprint 1).
 
 Trạng thái: ⬜ chưa bắt đầu · 🟨 đang làm · ✅ đã xong
 
@@ -8,76 +8,88 @@ Trạng thái: ⬜ chưa bắt đầu · 🟨 đang làm · ✅ đã xong
 
 | Tính năng                                                                   | Mã BRD                      | Trạng thái |
 | --------------------------------------------------------------------------- | --------------------------- | ---------- |
-| Đăng ký, xác minh, đăng nhập, khôi phục mật khẩu (một loại tài khoản chung) | BR-01, BR-TEA-01, BR-LRN-01 | ⬜         |
-| Đăng ký tổ chức gói Enterprise                                              | BR-ORG-01                   | ⬜         |
-| Mời thành viên qua email, gán vai trò                                       | BR-ORG-02, BR-ORG-04        | ⬜         |
-| Theo dõi lời mời, đổi vai trò, loại thành viên                              | BR-ORG-03                   | ⬜         |
+| Đăng ký, xác minh, đăng nhập, khôi phục mật khẩu (một loại tài khoản chung) | BR-01, BR-TEA-01, BR-LRN-01 | ✅         |
+| Đăng ký tổ chức gói Enterprise                                              | BR-ORG-01                   | ✅         |
+| Mời thành viên qua email, gán vai trò                                       | BR-ORG-02, BR-ORG-04        | ✅         |
+| Theo dõi lời mời, đổi vai trò, loại thành viên                              | BR-ORG-03                   | ✅         |
 
 ## Soạn quiz (giáo viên)
 
 | Tính năng                                            | Mã BRD           | Trạng thái |
 | ---------------------------------------------------- | ---------------- | ---------- |
-| Thư viện quiz cá nhân (nháp / đã xuất bản)           | BR-TEA-02        | ⬜         |
-| Soạn quiz: câu hỏi, lựa chọn, đổi thứ tự, lưu nháp   | BR-02, BR-TEA-03 | ⬜         |
-| Xuất bản và cập nhật không ảnh hưởng hoạt động đã mở | BR-TEA-04, BR-07 | ⬜         |
+| Thư viện quiz cá nhân (nháp / đã xuất bản)           | BR-TEA-02        | ✅         |
+| Soạn quiz: câu hỏi, lựa chọn, đổi thứ tự, lưu nháp   | BR-02, BR-TEA-03 | ✅         |
+| Xuất bản và cập nhật không ảnh hưởng hoạt động đã mở | BR-TEA-04, BR-07 | ✅         |
 
 ## Lớp học
 
 | Tính năng                                        | Mã BRD               | Trạng thái |
 | ------------------------------------------------ | -------------------- | ---------- |
-| Tạo, sửa, lưu trữ lớp                            | BR-09, BR-CLS-01     | ⬜         |
-| Vào lớp bằng mã, quản lý roster                  | BR-CLS-02            | ⬜         |
-| Giao hoạt động cho lớp, chốt danh sách được giao | BR-10, BR-CLS-03     | ⬜         |
-| Theo dõi hoàn thành theo danh sách               | BR-CLS-04, BR-TEA-07 | ⬜         |
+| Tạo, sửa, lưu trữ lớp                            | BR-09, BR-CLS-01     | ✅         |
+| Vào lớp bằng mã, quản lý roster                  | BR-CLS-02            | ✅         |
+| Giao hoạt động cho lớp, chốt danh sách được giao | BR-10, BR-CLS-03     | ✅         |
+| Theo dõi hoàn thành theo danh sách               | BR-CLS-04, BR-TEA-07 | ✅         |
 
 ## Quiz trực tiếp
 
 | Tính năng                                              | Mã BRD                      | Trạng thái |
 | ------------------------------------------------------ | --------------------------- | ---------- |
-| Mở phòng chờ, chia sẻ PIN, live mở hoặc live lớp       | BR-03, BR-TEA-05            | ⬜         |
-| Khách vào bằng PIN và tên hiển thị                     | BR-GST-01                   | ⬜         |
-| Timer từng câu, khoá khi hết giờ, giáo viên chuyển câu | BR-LIV-01                   | ⬜         |
-| Theo dõi số người đã trả lời                           | BR-TEA-06                   | ⬜         |
-| Kết nối lại không mất danh tính                        | BR-08, BR-GST-03            | ⬜         |
-| Leaderboard cuối phiên (đồng hạng, top 10)             | BR-11, BR-LIV-02, BR-GST-04 | ⬜         |
+| Mở phòng chờ, chia sẻ PIN, live mở hoặc live lớp       | BR-03, BR-TEA-05            | ✅         |
+| Khách vào bằng PIN và tên hiển thị                     | BR-GST-01                   | ✅         |
+| Timer từng câu, khoá khi hết giờ, giáo viên chuyển câu | BR-LIV-01                   | ✅         |
+| Theo dõi số người đã trả lời                           | BR-TEA-06                   | ✅         |
+| Kết nối lại không mất danh tính                        | BR-08, BR-GST-03            | ✅         |
+| Leaderboard cuối phiên (đồng hạng, top 10)             | BR-11, BR-LIV-02, BR-GST-04 | ✅         |
 
 ## Bài tự làm
 
 | Tính năng                                        | Mã BRD                      | Trạng thái |
 | ------------------------------------------------ | --------------------------- | ---------- |
-| Vào bài qua link hoặc lớp, kiểm tra quyền        | BR-04, BR-LRN-02            | ⬜         |
-| Bắt đầu / tiếp tục đúng lượt trên nhiều thiết bị | BR-LRN-03, BR-08            | ⬜         |
-| Lưu tiến độ, sửa trước khi nộp                   | BR-LRN-04                   | ⬜         |
-| Nộp bài một lần, chống gửi lặp                   | BR-LRN-05, BR-07            | ⬜         |
-| Đóng bài và công bố kết quả                      | BR-05, BR-TEA-07, BR-LRN-06 | ⬜         |
+| Vào bài qua link hoặc lớp, kiểm tra quyền        | BR-04, BR-LRN-02            | ✅         |
+| Bắt đầu / tiếp tục đúng lượt trên nhiều thiết bị | BR-LRN-03, BR-08            | ✅         |
+| Lưu tiến độ, sửa trước khi nộp                   | BR-LRN-04                   | ✅         |
+| Nộp bài một lần, chống gửi lặp                   | BR-LRN-05, BR-07            | ✅         |
+| Đóng bài và công bố kết quả                      | BR-05, BR-TEA-07, BR-LRN-06 | ✅         |
 
 ## Kết quả và báo cáo
 
 | Tính năng                                             | Mã BRD           | Trạng thái |
 | ----------------------------------------------------- | ---------------- | ---------- |
-| Kết quả cá nhân và lịch sử của người học              | BR-LRN-07        | ⬜         |
-| Báo cáo hoạt động: từng lượt làm, tỷ lệ đúng từng câu | BR-06, BR-TEA-08 | ⬜         |
+| Kết quả cá nhân và lịch sử của người học              | BR-LRN-07        | ✅         |
+| Báo cáo hoạt động: từng lượt làm, tỷ lệ đúng từng câu | BR-06, BR-TEA-08 | ✅         |
 
 ## Công cụ lớp học và phòng thi (v1.1)
 
-| Tính năng                                                  | Mã BRD                                       | Trạng thái |
-| ---------------------------------------------------------- | -------------------------------------------- | ---------- |
-| F42 Trò chơi Ô chữ từ khoá trình chiếu                     | BR-18, BR-TEA-16; RB-83, 84, 86              | ⬜         |
-| F43 Trò chơi Lật tranh trình chiếu                         | BR-18, BR-TEA-17; RB-83, 85, 86              | ⬜         |
-| F44 Trò chơi qua PIN (v1.2)                                | BR-TEA-18                                    | ⬜         |
-| F45 Sơ đồ phòng thi và xếp chỗ                             | BR-19, BR-TEA-19, BR-TEA-20; RB-87 đến RB-89 | ⬜         |
-| F46 Mã đề theo chỗ ngồi, in phiếu có ghế                   | BR-TEA-20; RB-90                             | ⬜         |
-| F47 Coi thi: điểm danh, vi phạm, biên bản, đối chiếu phiếu | BR-TEA-21; RB-91, RB-92                      | ⬜         |
-| F48 Đồng hồ phòng thi                                      | BR-TEA-22; RB-93                             | ⬜         |
-| F49 Chọn người trả lời, chia nhóm                          | BR-TEA-23; RB-94                             | ⬜         |
+| Tính năng                                                  | Mã BRD                                       | Trạng thái                                             |
+| ---------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------ |
+| F42 Trò chơi Ô chữ từ khoá trình chiếu                     | BR-18, BR-TEA-16; RB-83, 84, 86              | ✅ code xong, ẩn ở v1.0, bật ở v1.1                    |
+| F43 Trò chơi Lật tranh trình chiếu                         | BR-18, BR-TEA-17; RB-83, 85, 86              | ✅ code xong, ẩn ở v1.0, bật ở v1.1                    |
+| F44 Trò chơi qua PIN (v1.2)                                | BR-TEA-18                                    | ⬜                                                     |
+| F45 Sơ đồ phòng thi và xếp chỗ                             | BR-19, BR-TEA-19, BR-TEA-20; RB-87 đến RB-89 | ✅ code xong, ẩn ở v1.0, bật ở v1.1                    |
+| F46 Mã đề theo chỗ ngồi, in phiếu có ghế                   | BR-TEA-20; RB-90                             | ✅ code xong, ẩn ở v1.0, bật ở v1.1                    |
+| F47 Coi thi: điểm danh, vi phạm, biên bản, đối chiếu phiếu | BR-TEA-21; RB-91, RB-92                      | ✅ code xong, ẩn ở v1.0, bật ở v1.1                    |
+| F48 Đồng hồ phòng thi                                      | BR-TEA-22; RB-93                             | ✅ code xong, ẩn ở v1.0, bật ở v1.1                    |
+| F49 Chọn người trả lời, chia nhóm                          | BR-TEA-23; RB-94                             | ✅ code xong, đang hiện ở v1.0 (trang Công cụ của lớp) |
 
 ## Bổ sung cho v1.0 (chốt 22/11/2026)
 
-| Tính năng                                                                 | Mã BRD                            | Trạng thái |
-| ------------------------------------------------------------------------- | --------------------------------- | ---------- |
-| F50 Email qua Supabase Auth, thông báo trong ứng dụng thay email của API  | RB-56, RB-57, RB-95               | ⬜         |
-| F51 Bảng điểm giữ sinh viên đã rời lớp                                    | RB-60 (G9)                        | ⬜         |
-| F52 Quản trị nền tảng: hàng chờ duyệt, báo cáo vi phạm, ẩn quiz công khai | BR-15, BR-21; RB-67, RB-68, RB-98 | ⬜         |
-| F53 AI kiểm duyệt quiz trước khi công khai                                | BR-21; RB-80, RB-99               | ⬜         |
-| F54 Chuyển ngôn ngữ Việt, Anh trên web                                    | BR-20; RB-96                      | ⬜         |
-| F55 Giao diện Sáng, Tối, Theo máy                                         | BR-20; RB-97                      | ⬜         |
+| Tính năng                                                                 | Mã BRD                            | Trạng thái               |
+| ------------------------------------------------------------------------- | --------------------------------- | ------------------------ |
+| F50 Email qua Supabase Auth, thông báo trong ứng dụng thay email của API  | RB-56, RB-57, RB-95               | ✅                       |
+| F51 Bảng điểm giữ sinh viên đã rời lớp                                    | RB-60 (G9)                        | ✅                       |
+| F52 Quản trị nền tảng: hàng chờ duyệt, báo cáo vi phạm, ẩn quiz công khai | BR-15, BR-21; RB-67, RB-68, RB-98 | ✅                       |
+| F53 AI kiểm duyệt quiz trước khi công khai                                | BR-21; RB-80, RB-99               | ✅ code xong, tắt ở v1.0 |
+| F54 Chuyển ngôn ngữ Việt, Anh trên web                                    | BR-20; RB-96                      | ✅                       |
+| F55 Giao diện Sáng, Tối, Theo máy                                         | BR-20; RB-97                      | ✅                       |
+
+## Bổ sung cho v1.0 (chốt 02/12/2026)
+
+| Tính năng                                                       | Mã BRD        | Trạng thái                 |
+| --------------------------------------------------------------- | ------------- | -------------------------- |
+| Ảnh bìa quiz                                                    | BR-22; RB-101 | ✅ (02/12)                 |
+| Đánh giá sao quiz công khai                                     | BR-23; RB-102 | ✅ (02/12)                 |
+| Giải thích đáp án                                               | BR-24; RB-103 | ⬜ khung `TODO(SCRUM-248)` |
+| Thêm đáp án chấp nhận cho câu điền rồi chấm lại                 | BR-25; RB-104 | ⬜ khung `TODO(SCRUM-249)` |
+| Sửa bài đã giao: đổi tên, mở lại                                | BR-26; RB-105 | ⬜ khung `TODO(SCRUM-250)` |
+| Cảnh báo khi bật Công khai quiz đang dùng cho hoạt động đang mở | RB-45         | ⬜ khung `TODO(SCRUM-251)` |
+| Thêm một sinh viên vào lớp không cần tệp                        | BR-27; RB-106 | ⬜ khung `TODO(SCRUM-252)` |
