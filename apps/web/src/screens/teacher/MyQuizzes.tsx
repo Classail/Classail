@@ -265,6 +265,7 @@ export function MyQuizzes({
       <Gate
         state={q.state}
         retry={q.retry}
+        apiError={q.error}
         error={{
           title: t('loadFailed.title'),
           text: t('loadFailed.text'),

@@ -82,6 +82,7 @@ export default function ClassTools() {
       <Gate
         state={q.state}
         retry={q.retry}
+        apiError={q.error}
         loading={<SkelCards n={2} />}
         error={{ title: t('loadFailed') }}
         empty={<EmptyState title={t('emptyTitle')} text={t('emptyText')} />}

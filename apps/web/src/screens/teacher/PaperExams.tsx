@@ -142,6 +142,7 @@ export default function PaperExams() {
       <Gate
         state={q.state}
         retry={q.retry}
+        apiError={q.error}
         loading={
           <SkelTable
             heads={[

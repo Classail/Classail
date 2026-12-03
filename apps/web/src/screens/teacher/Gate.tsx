@@ -5,12 +5,26 @@ import { ErrorState } from '../../ui';
 import { P } from '../../routes';
 import { useMe } from '../../lib/session';
 import type { QueryState } from '../../lib/query';
+import { ApiError, errorMessage } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 
-/** Chọn thân trang theo trạng thái truy vấn: đang tải, lỗi, rỗng hoặc có dữ liệu. */
+/**
+ * Trang Không có quyền ứng với lỗi 403 của API: thiếu vai trò Giảng viên trong tổ chức (ORG_ROLE_REQUIRED, RB-46)
+ * thì cùng trang với lối vào lớp (RequireOrgTeacher); lỗi 403 khác (NOT_OWNER, RB-19) sang trang chung.
+ */
+export function forbiddenPath(e: ApiError) {
+  return e.code === 'ORG_ROLE_REQUIRED' ? P.forbiddenOrg : P.forbidden;
+}
+
+/**
+ * Chọn thân trang theo trạng thái truy vấn: đang tải, lỗi, rỗng hoặc có dữ liệu.
+ * Truyền `apiError` (q.error) để lỗi 403 sang trang Không có quyền và lỗi nghiệp vụ hiện câu của máy chủ;
+ * chỉ lỗi mạng hay máy chủ không phản hồi mới báo "kiểm tra mạng rồi Thử lại".
+ */
 export function Gate({
   state,
+  apiError,
   retry,
   loading,
   empty,
@@ -18,6 +32,7 @@ export function Gate({
   children,
 }: {
   state: QueryState;
+  apiError?: ApiError | null;
   retry: () => void;
   loading: React.ReactNode;
   empty?: React.ReactNode;
@@ -26,14 +41,22 @@ export function Gate({
 }) {
   const t = useT(dTeacherShared);
   if (state === 'loading') return <>{loading}</>;
-  if (state === 'error')
+  if (state === 'error') {
+    if (apiError?.status === 403)
+      return <Navigate to={forbiddenPath(apiError)} replace />;
+    // Lỗi mạng (status 0), 5xx: máy chủ không phản hồi. Lỗi 4xx: máy chủ đã trả lời, hiện câu của máy chủ.
+    const serverText =
+      apiError && apiError.status > 0 && apiError.status < 500
+        ? errorMessage(apiError)
+        : undefined;
     return (
       <ErrorState
         title={error?.title}
-        text={error?.text ?? t('gate.errorText')}
+        text={error?.text ?? serverText ?? t('gate.errorText')}
         onRetry={retry}
       />
     );
+  }
   if (state === 'empty' && empty) return <>{empty}</>;
   return <>{children}</>;
 }

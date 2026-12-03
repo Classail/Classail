@@ -82,6 +82,7 @@ export default function GamePlay() {
     <Gate
       state={q.state}
       retry={q.retry}
+      apiError={q.error}
       loading={
         <TeacherShell active="games" title={t('play.loadingTitle')}>
           <SkelCards n={2} />
