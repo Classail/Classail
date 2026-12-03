@@ -88,6 +88,20 @@ export const eClass = defineMessages(
         done: 'Đã lưu trữ lớp',
         failed: 'Không lưu trữ được lớp.',
       },
+      rename: {
+        button: 'Đổi tên lớp',
+        title: 'Đổi tên lớp',
+        hint: 'Mã tham gia, danh sách lớp và hoạt động giữ nguyên.',
+        save: 'Lưu tên',
+        done: 'Đã đổi tên lớp',
+        failed: 'Không đổi được tên lớp.',
+      },
+      unarchive: {
+        note: 'Lớp đã lưu trữ: không nhận thành viên hay hoạt động mới.',
+        button: 'Mở lại lớp',
+        done: 'Đã mở lại lớp. Lớp nhận thành viên và hoạt động mới như trước.',
+        failed: 'Không mở lại được lớp.',
+      },
       qr: {
         title: 'Quét để vào lớp',
         label: 'Mã QR vào lớp {name}',
@@ -296,6 +310,20 @@ export const eClass = defineMessages(
         text: 'The class will take no new members or activities. Open activities continue and history is kept.',
         done: 'Class archived',
         failed: "Couldn't archive the class.",
+      },
+      rename: {
+        button: 'Rename class',
+        title: 'Rename class',
+        hint: 'The join code, roster and activities stay the same.',
+        save: 'Save name',
+        done: 'Class renamed',
+        failed: "Couldn't rename the class.",
+      },
+      unarchive: {
+        note: 'This class is archived: it takes no new members or activities.',
+        button: 'Reopen class',
+        done: 'Class reopened. It takes new members and activities again.',
+        failed: "Couldn't reopen the class.",
       },
       qr: {
         title: 'Scan to join the class',

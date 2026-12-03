@@ -12,8 +12,17 @@ import type {
 import { validateLiveForm } from '@aquora/contracts';
 import FormEditor from '../live/FormEditor';
 import { Link, useNavigate, useParams } from '@/lib/router';
-import { Link2, Mail, QrCode, RefreshCw, Upload, Users } from 'lucide-react';
-import { TeacherShell } from '../../shells';
+import {
+  ArchiveRestore,
+  Link2,
+  Mail,
+  Pencil,
+  QrCode,
+  RefreshCw,
+  Upload,
+  Users,
+} from 'lucide-react';
+import { refreshTeacherClasses, TeacherShell } from '../../shells';
 import {
   Button,
   Card,
@@ -24,12 +33,13 @@ import {
   QrCard,
   SkelTable,
   StatusBadge,
+  TextField,
   toast,
   type BadgeKind,
 } from '../../ui';
 import { P, BASE_URL } from '../../routes';
 import { FEATURES } from '../../lib/features';
-import { api, errorMessage } from '../../lib/api';
+import { api, errorMessage, fieldErrors } from '../../lib/api';
 import { invalidateApiQueries, useApiQuery } from '../../lib/query';
 import { Forbidden } from './Gate';
 import { dayShort, dmy } from './format';
@@ -94,6 +104,9 @@ export default function ClassDetail() {
   const [rotate, setRotate] = useState(false);
   const [removing, setRemoving] = useState<ClassMemberView | null>(null);
   const [archive, setArchive] = useState(false);
+  /** Tên đang sửa trong hộp Đổi tên lớp; null là hộp đóng. */
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameErr, setRenameErr] = useState('');
   const [picker, setPicker] = useState(false);
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -177,6 +190,57 @@ export default function ClassDetail() {
       const res = await resendAllActivations(cls.id);
       toast(t('detail.resendAllDone', { count: res.resentCount }));
     }, t('detail.resendFailed'));
+  };
+
+  const openRename = () => {
+    setRenameErr('');
+    setRenaming(cls.name);
+  };
+
+  /** Đổi tên lớp (PATCH /classes/{id}); lỗi của ô tên hiện ngay dưới ô, lỗi khác hiện toast. */
+  const submitRename = async () => {
+    if (busy || renaming === null) return;
+    const name = renaming.trim();
+    if (!name) {
+      setRenameErr(t('list.nameRequired'));
+      return;
+    }
+    if (name === cls.name) {
+      setRenaming(null);
+      return;
+    }
+    setBusy(true);
+    try {
+      const next = await api<ClassDetailView>(`/classes/${cls.id}`, {
+        method: 'PATCH',
+        body: { name },
+      });
+      setCls(next);
+      setRenaming(null);
+      refreshTeacherClasses();
+      toast(t('detail.rename.done'));
+    } catch (e) {
+      const fe = fieldErrors(e);
+      if (fe.name) setRenameErr(fe.name);
+      else {
+        toast(errorMessage(e, t('detail.rename.failed')), 'danger');
+        void q.reload();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Mở lại lớp đã lưu trữ (POST /classes/{id}/unarchive): lớp nhận thành viên và hoạt động mới như trước (RB-24). */
+  const handleUnarchive = () => {
+    void run(async () => {
+      const next = await api<ClassDetailView>(`/classes/${cls.id}/unarchive`, {
+        method: 'POST',
+      });
+      setCls(next);
+      refreshTeacherClasses();
+      toast(t('detail.unarchive.done'));
+    }, t('detail.unarchive.failed'));
   };
 
   const link = `${BASE_URL}${P.joinClass(cls.code)}`;
@@ -575,8 +639,38 @@ export default function ClassDetail() {
         </Card>
       </div>
 
-      {!cls.archived && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+      {cls.archived ? (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span className="sm muted">{t('detail.unarchive.note')}</span>
+          <Button
+            variant="secondary"
+            icon={ArchiveRestore}
+            disabled={busy}
+            onClick={handleUnarchive}
+          >
+            {t('detail.unarchive.button')}
+          </Button>
+        </div>
+      ) : (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            gap: 8,
+            flexWrap: 'wrap',
+          }}
+        >
+          <Button variant="ghost" icon={Pencil} onClick={openRename}>
+            {t('detail.rename.button')}
+          </Button>
           <Button
             variant="ghost"
             style={{ color: 'var(--danger)' }}
@@ -708,6 +802,37 @@ export default function ClassDetail() {
           {t('detail.remove.text')}
         </Dialog>
       )}
+      {renaming !== null && (
+        <Dialog
+          title={t('detail.rename.title')}
+          onClose={() => setRenaming(null)}
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => setRenaming(null)}>
+                {tc('action.cancel')}
+              </Button>
+              <Button onClick={() => void submitRename()} disabled={busy}>
+                {t('detail.rename.save')}
+              </Button>
+            </>
+          }
+        >
+          <TextField
+            label={t('list.nameLabel')}
+            value={renaming}
+            placeholder={t('list.namePlaceholder')}
+            error={renameErr || undefined}
+            hint={t('detail.rename.hint')}
+            maxLength={80}
+            autoFocus
+            onChange={(e) => {
+              setRenaming(e.target.value);
+              setRenameErr('');
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && void submitRename()}
+          />
+        </Dialog>
+      )}
       {archive && (
         <Dialog
           title={t('detail.archive.title')}
@@ -728,6 +853,7 @@ export default function ClassDetail() {
                     );
                     setCls(next);
                     setArchive(false);
+                    refreshTeacherClasses();
                     toast(t('detail.archive.done'));
                   }, t('detail.archive.failed'))
                 }

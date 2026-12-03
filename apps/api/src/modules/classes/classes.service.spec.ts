@@ -116,6 +116,7 @@ async function setup() {
     rename: jest.fn(),
     setLiveForm: jest.fn(),
     archive: jest.fn(),
+    unarchive: jest.fn(),
     setCode: jest.fn(),
     listMembers: jest.fn(),
     findMember: jest.fn(),
@@ -439,6 +440,52 @@ describe('ClassesService', () => {
         code: 'CLASS_ARCHIVED',
       });
       expect(repo.archive).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('unarchive', () => {
+    it('mở lại lớp đã lưu trữ: xoá archivedAt, ghi nhật ký class.unarchive', async () => {
+      const { service, repo, events } = await setup();
+      repo.findById.mockResolvedValue(classroom({ archivedAt: NOW }));
+      repo.unarchive.mockResolvedValue(classroom());
+      const result = await service.unarchive(HA, classroom().id);
+      expect(repo.unarchive).toHaveBeenCalledWith(classroom().id);
+      expect(result.archived).toBe(false);
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'class.unarchive',
+        targetId: classroom().id,
+        orgId: HCMUS,
+      });
+    });
+    it('lớp chưa lưu trữ thì CLASS_NOT_ARCHIVED, không ghi gì', async () => {
+      const { service, repo, events } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      await expect(service.unarchive(HA, classroom().id)).rejects.toMatchObject(
+        { code: 'CLASS_NOT_ARCHIVED' },
+      );
+      expect(repo.unarchive).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+    it('giáo viên khác mở lại thì NOT_OWNER (RB-19)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom({ archivedAt: NOW }));
+      await expect(
+        service.unarchive(GV_KHAC, classroom().id),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(repo.unarchive).not.toHaveBeenCalled();
+    });
+    it('chủ lớp không còn vai trò Giảng viên thì ORG_ROLE_REQUIRED (RB-46)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom({ archivedAt: NOW }));
+      const daDoiVaiTro: AuthUser = {
+        ...HA,
+        memberships: [{ orgId: HCMUS, role: 'LEARNER' }],
+      };
+      await expect(
+        service.unarchive(daDoiVaiTro, classroom().id),
+      ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
+      expect(repo.unarchive).not.toHaveBeenCalled();
     });
   });
 

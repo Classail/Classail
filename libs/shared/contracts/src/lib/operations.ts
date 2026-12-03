@@ -26,6 +26,7 @@ export const AUDIT_ACTIONS = [
   'class.create',
   'class.code_reset',
   'class.archive',
+  'class.unarchive',
   'class.learner_remove',
   'class.roster_import',
   'class.learner_add',

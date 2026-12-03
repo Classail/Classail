@@ -202,7 +202,7 @@ export class ClassesService {
    * POST /classes/{id}/archive — lưu trữ lớp (T-12, RB-21).
    * Quy tắc:
    * - chủ lớp (findOwned); đã lưu trữ thì CLASS_ARCHIVED (chuyển sai trạng thái trả 409);
-   * - ghi archivedAt = clock.now(); MVP không có bỏ lưu trữ;
+   * - ghi archivedAt = clock.now(); mở lại bằng unarchive();
    * - lớp lưu trữ không nhận người mới, không giao bài mới; roster, lịch sử và bài đang mở giữ nguyên (AC-11, RB-21).
    */
   async archive(user: AuthUser, classId: string): Promise<ClassDetail> {
@@ -211,6 +211,23 @@ export class ClassesService {
     const archived = await this.repo.archive(classId, this.clock.now());
     this.audit(user.id, 'class.archive', classId, classroom.orgId);
     return toClassDetail(archived);
+  }
+
+  /**
+   * POST /classes/{id}/unarchive — mở lại lớp đã lưu trữ (T-12, BR-CLS-01, RB-24).
+   * Quy tắc:
+   * - chủ lớp (findOwned: NOT_OWNER, ORG_ROLE_REQUIRED như các thao tác khác);
+   * - lớp chưa lưu trữ thì CLASS_NOT_ARCHIVED (409), không ghi gì;
+   * - xoá archivedAt: lớp nhận thành viên bằng mã hiện tại và hoạt động mới như trước; roster, lịch sử giữ nguyên;
+   * - ghi nhật ký class.unarchive (RB-69).
+   */
+  async unarchive(user: AuthUser, classId: string): Promise<ClassDetail> {
+    const classroom = await this.findOwned(user, classId);
+    if (classroom.archivedAt === null)
+      throw new AppError('CLASS_NOT_ARCHIVED', 'Lớp chưa được lưu trữ.');
+    const reopened = await this.repo.unarchive(classId);
+    this.audit(user.id, 'class.unarchive', classId, classroom.orgId);
+    return toClassDetail(reopened);
   }
 
   /**

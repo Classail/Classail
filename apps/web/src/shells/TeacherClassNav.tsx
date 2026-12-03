@@ -15,9 +15,23 @@ import { aShell } from '../lib/i18n/messages/a-shell';
  * hiện ngay bản cũ rồi tải lại ngầm, tránh nhấp nháy khi chuyển trang.
  */
 let cached: ClassSummary[] | null = null;
+const listeners = new Set<() => void>();
+
+/** Tải lại danh sách lớp ở thanh bên sau khi đổi tên, lưu trữ hay mở lại một lớp mà không rời trang. */
+export function refreshTeacherClasses(): void {
+  listeners.forEach((reload) => reload());
+}
 
 function useTeacherClasses(enabled: boolean): ClassSummary[] | null {
   const [classes, setClasses] = useState<ClassSummary[] | null>(cached);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const reload = () => setVersion((v) => v + 1);
+    listeners.add(reload);
+    return () => {
+      listeners.delete(reload);
+    };
+  }, []);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
@@ -35,7 +49,7 @@ function useTeacherClasses(enabled: boolean): ClassSummary[] | null {
     return () => {
       alive = false;
     };
-  }, [enabled]);
+  }, [enabled, version]);
   return classes;
 }
 

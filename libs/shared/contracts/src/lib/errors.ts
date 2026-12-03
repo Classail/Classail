@@ -56,6 +56,7 @@ export const ERROR_CODES = [
   // Lớp
   'CLASS_NOT_FOUND',
   'CLASS_ARCHIVED',
+  'CLASS_NOT_ARCHIVED',
   'CLASS_CODE_INVALID',
   // Thêm một sinh viên vào lớp (RB-56, RB-106)
   'STUDENT_ID_CONFLICT',

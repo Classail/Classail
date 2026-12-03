@@ -124,6 +124,18 @@ export class ClassesPrismaRepository implements ClassesRepository {
     });
   }
 
+  unarchive(id: string): Promise<ClassroomWithStats> {
+    return this.prisma.db.classroom.update({
+      where: { id },
+      data: { archivedAt: null },
+      include: {
+        org: { select: { name: true } },
+        subject: { select: { id: true, code: true } },
+        _count: { select: { members: { where: { removedAt: null } } } },
+      },
+    });
+  }
+
   async setCode(id: string, code: string): Promise<void> {
     await this.prisma.db.classroom.update({ where: { id }, data: { code } });
   }
