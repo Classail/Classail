@@ -14,13 +14,20 @@ import type { Prisma, Question } from '../generated/prisma/client';
 // cho người làm (AnyQuestionForPlayer). Một chỗ duy nhất biết cột details chứa gì cho từng dạng
 // (docs/backend/question-types.md mục 2). quizzes, live, assignments, paper-exams đều gọi các hàm ở đây.
 
-/** Hàng của bảng questions mà các hàm dưới cần. */
+/**
+ * Hàng của bảng questions mà các hàm dưới cần.
+ * TODO(SCRUM-248): thêm 'explanation' (cột questions.explanation, RB-103) vào Pick; sửa các fixture test dựng QuestionRow.
+ */
 export type QuestionRow = Pick<
   Question,
   'type' | 'text' | 'options' | 'correctIndex' | 'details'
 >;
 
-/** Dữ liệu ghi xuống bảng questions (thiếu quizId, position: repository tự thêm). */
+/**
+ * Dữ liệu ghi xuống bảng questions (thiếu quizId, position: repository tự thêm).
+ * TODO(SCRUM-248): thêm `explanation: string | null` (RB-103) và để createDraft, saveDraft, applyRevision ở
+ *   quizzes.prisma-repository ghi cột này (nhân bản, bản sửa, xuất bản bản sửa giữ giải thích).
+ */
 export interface QuestionData {
   type: QuestionType;
   text: string;
@@ -62,7 +69,11 @@ const detailsOf = <T>(row: QuestionRow) => (row.details ?? {}) as T;
 const four = (options: string[]) =>
   [0, 1, 2, 3].map((i) => options[i] ?? '') as [string, string, string, string];
 
-/** Nội dung soạn → dữ liệu ghi bảng questions. Không kiểm tra hợp lệ: việc của validateQuestion (F18). */
+/**
+ * Nội dung soạn → dữ liệu ghi bảng questions. Không kiểm tra hợp lệ: việc của validateQuestion (F18).
+ * TODO(SCRUM-248): ghi `explanation` (RB-103): trim, chuỗi rỗng hoặc thiếu thành null. DTO đã chặn quá
+ *   QUESTION_EXPLANATION_MAX_LENGTH ký tự; hiện giải thích gửi lên bị bỏ qua, không lưu.
+ */
 export function toQuestionData(input: AnyQuestionInput): QuestionData {
   const base = { text: input.text, correctIndex: null, details: null };
   switch (input.type) {
@@ -129,7 +140,10 @@ export function toQuestionData(input: AnyQuestionInput): QuestionData {
   }
 }
 
-/** Hàng bảng questions → nội dung soạn cho chủ sở hữu (có đáp án). Câu cũ không có type trả SINGLE_CHOICE. */
+/**
+ * Hàng bảng questions → nội dung soạn cho chủ sở hữu (có đáp án). Câu cũ không có type trả SINGLE_CHOICE.
+ * TODO(SCRUM-248): trả `explanation: row.explanation` (chủ quiz luôn thấy giải thích khi soạn, RB-103).
+ */
 export function toQuestionInput(row: QuestionRow): AnyQuestionInput {
   switch (row.type) {
     case undefined:
@@ -192,6 +206,8 @@ export function toQuestionInput(row: QuestionRow): AnyQuestionInput {
  * Hàng bảng questions (đã hợp lệ, quiz đã xuất bản) → bản chụp lưu vào hoạt động (RB-04). ORDERING và MATCHING
  * trộn thứ tự hiện một lần ở đây; mọi người làm cùng hoạt động thấy cùng thứ tự. SINGLE_CHOICE giữ đúng dạng
  * QuestionSnapshot cũ (không thêm type) để code đang đọc bản chụp không đổi.
+ * TODO(SCRUM-248): chép `explanation` vào bản chụp cho mọi dạng khi khác null (RB-04, RB-103); null thì bỏ trường để
+ *   bản chụp câu không có giải thích giống hệt hiện nay. toQuestionForPlayer không bao giờ chép trường này (RB-16).
  */
 export function toQuestionSnapshot(
   row: QuestionRow,

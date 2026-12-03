@@ -1,4 +1,5 @@
-// Nhóm quiz (SCRUM-91), quiz công khai (BR-GST-06, RB-45), ảnh bìa (BR-22, RB-101) và đánh giá sao (BR-23, RB-102).
+// Nhóm quiz (SCRUM-91), quiz công khai (BR-GST-06, RB-45), ảnh bìa (BR-22, RB-101), đánh giá sao (BR-23, RB-102) và
+// giải thích đáp án (BR-24, RB-103: trường `explanation` ở question-types.ts).
 import type { Id, IsoDate, QuestionForPlayer } from './http';
 import type { AnyQuestionInput } from './question-types';
 import type {
@@ -62,6 +63,12 @@ export interface QuizDetail {
   /** URL ký có hạn của ảnh bìa (RB-101); null khi chưa có ảnh. Bản sửa dùng ảnh bìa của quiz gốc. */
   coverImageUrl: string | null;
   coverImageUrlExpiresAt: IsoDate | null;
+  /**
+   * Số bài tự làm đang MỞ cộng số phiên live chưa KẾT THÚC dùng quiz này (bản sửa tính theo quiz gốc). Chỉ chủ quiz
+   * thấy (QuizDetail chỉ trả cho chủ quiz). Lớn hơn 0 thì web cảnh báo khi bật Công khai vì trang tự chơi hiện đáp
+   * án; không chặn (RB-45).
+   */
+  openActivityCount: number;
 }
 
 // ---------- Ảnh bìa quiz (BR-22, RB-101) ----------
@@ -203,6 +210,8 @@ export interface PracticeAnswerRequest {
 export interface PracticeAnswerResponse {
   correct: boolean;
   correctIndex: number;
+  /** Giải thích của câu, hiện cùng đáp án đúng (RB-103); null khi câu không có giải thích. */
+  explanation: string | null;
 }
 
 // ---------- Báo cáo quiz công khai vi phạm (BR-15, RB-67, RB-68, F38) ----------

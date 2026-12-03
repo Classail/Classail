@@ -252,4 +252,25 @@ export interface LiveRepository {
   insertAnswerIfAbsent(
     data: LiveAnswerData,
   ): Promise<{ answer: LiveAnswer; created: boolean }>;
+
+  // ---------- Chấm lại sau khi thêm đáp án chấp nhận (RB-104) ----------
+
+  /**
+   * Trong một giao dịch: khoá dòng phiên (SELECT … FOR UPDATE), đọc bản chụp, gọi `mutate` (service thêm đáp án; ném
+   * AppError thì huỷ giao dịch), ghi bản chụp mới, rồi đặt lại correct và points của mọi live_answers câu
+   * `questionIndex` theo `regrade` (đáp án của câu đó và bản chụp mới). Trả bản chụp mới và người tham gia vừa đổi từ
+   * sai sang đúng (kèm tài khoản để báo). Quiz gốc không đổi (RB-04).
+   */
+  applyAcceptedAnswer(
+    sessionId: string,
+    questionIndex: number,
+    mutate: (questions: AnyQuestionSnapshot[]) => AnyQuestionSnapshot[],
+    regrade: (
+      question: AnyQuestionSnapshot,
+      answer: LiveAnswer,
+    ) => { correct: boolean | null; points: number },
+  ): Promise<{
+    questions: AnyQuestionSnapshot[];
+    improved: { participantId: string; accountId: string | null }[];
+  }>;
 }

@@ -66,6 +66,9 @@ export interface ClassMemberView {
   joinedAt: IsoDate;
 }
 
+/** MSSV: đúng 8 chữ số, giữ dạng chuỗi (RB-56). */
+export const STUDENT_ID_PATTERN = /^\d{8}$/;
+
 /** Một dòng sinh viên trong file import (F11, SCRUM-146). */
 export interface ImportStudentRow {
   studentId: string;
@@ -114,6 +117,18 @@ export interface ImportStudentsResponse {
   newAccountsCreated: number;
   alreadyInClass: number;
   items: ImportPreviewItem[];
+}
+
+/**
+ * POST /classes/{id}/members — thêm một sinh viên không cần tệp (BRD v1.0 BR-27, RB-106). Kiểm tra như một dòng của
+ * nhập danh sách lớp (RB-56): MSSV theo STUDENT_ID_PATTERN, họ tên, email.
+ */
+export type AddClassMemberRequest = ImportStudentRow;
+
+export interface AddClassMemberResponse {
+  member: ClassMemberView;
+  /** true: email chưa có tài khoản, đã tạo tài khoản chờ kích hoạt và gửi email kích hoạt qua Supabase (RB-56, RB-95). */
+  accountCreated: boolean;
 }
 
 /** POST /class-enrollments (S-02) */

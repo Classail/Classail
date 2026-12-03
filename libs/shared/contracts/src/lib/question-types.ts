@@ -44,6 +44,21 @@ export const QUESTION_LIMITS = {
   openEndedMaxLength: { default: 500, max: 2000 },
 } as const;
 
+/**
+ * Giải thích đáp án (BRD v1.0 BR-24, RB-103): chuỗi tuỳ chọn, tối đa bấy nhiêu ký tự sau khi trim; rỗng lưu là null.
+ * Nhập, xuất giải thích qua tệp chưa có (QUESTION_IMPORT_COLUMNS không có cột này): làm sau.
+ */
+export const QUESTION_EXPLANATION_MAX_LENGTH = 1000;
+
+/**
+ * Trường giải thích dùng chung cho mọi dạng câu khi soạn và trong bản chụp (RB-103). Chủ quiz luôn thấy; người học
+ * chỉ thấy sau khi công bố (RB-16) ở kết quả bài tự làm, kết quả live đã kết thúc và lúc trang tự chơi hiện đáp án.
+ * Câu gửi cho người làm (AnyQuestionForPlayer) không bao giờ có trường này. Thiếu hoặc null là không có giải thích.
+ */
+export interface QuestionExplanation {
+  explanation?: string | null;
+}
+
 /** Nhãn hai lựa chọn của TRUE_FALSE; lựa chọn 0 là Đúng, 1 là Sai. */
 export const TRUE_FALSE_OPTIONS = ['Đúng', 'Sai'] as const;
 
@@ -128,7 +143,8 @@ export interface OpenEndedInput {
   maxLength: number;
 }
 
-export type AnyQuestionInput =
+/** Câu khi soạn, mọi dạng; `explanation` tuỳ chọn (RB-103). */
+export type AnyQuestionInput = (
   | SingleChoiceInput
   | MultipleChoiceInput
   | TrueFalseInput
@@ -136,7 +152,9 @@ export type AnyQuestionInput =
   | OrderingInput
   | MatchingInput
   | PollInput
-  | OpenEndedInput;
+  | OpenEndedInput
+) &
+  QuestionExplanation;
 
 // ---------- Bản chụp khi mở hoạt động (có đáp án, chỉ ở máy chủ, RB-04) ----------
 
@@ -192,7 +210,11 @@ export interface OpenEndedSnapshot {
   maxLength: number;
 }
 
-export type AnyQuestionSnapshot =
+/**
+ * Bản chụp mọi dạng; `explanation` chụp cùng câu khi mở hoạt động (RB-04, RB-103), bản chụp cũ không có trường này.
+ * FILL_IN: chủ hoạt động thêm được đáp án chấp nhận vào bản chụp sau khi giao (RB-104), quiz gốc không đổi.
+ */
+export type AnyQuestionSnapshot = (
   | SingleChoiceSnapshot
   | MultipleChoiceSnapshot
   | TrueFalseSnapshot
@@ -200,7 +222,9 @@ export type AnyQuestionSnapshot =
   | OrderingSnapshot
   | MatchingSnapshot
   | PollSnapshot
-  | OpenEndedSnapshot;
+  | OpenEndedSnapshot
+) &
+  QuestionExplanation;
 
 // ---------- Câu gửi cho người làm: không có đáp án, không có tín hiệu suy ra đáp án (RB-16) ----------
 

@@ -126,7 +126,8 @@ export class PublicQuizzesService {
    * - khách và tài khoản thường; tài khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY (policy.assertCanPractice, RB-43);
    * - quiz phải chơi được, sai thì QUIZ_NOT_PUBLIC (findPlayable);
    * - questionIndex ngoài số câu thì VALIDATION_FAILED kèm fieldErrors [{ field: 'questionIndex' }];
-   * - trả { correct: choice === correctIndex, correctIndex } của đúng câu đó, không gửi đáp án câu khác;
+   * - trả { correct: choice === correctIndex, correctIndex, explanation } của đúng câu đó, không gửi đáp án hay giải
+   *   thích câu khác; giải thích hiện cùng lúc với đáp án đúng (RB-45, RB-103);
    * - không ghi gì vào database: không lượt làm, không báo cáo, không ảnh hưởng hoạt động đang mở (RB-45).
    */
   async answerPractice(
@@ -151,6 +152,9 @@ export class PublicQuizzesService {
     return {
       correct: dto.choice === question.correctIndex,
       correctIndex: question.correctIndex,
+      // TODO(SCRUM-248): trả question.explanation (null khi câu không có giải thích, RB-103). Chỉ câu vừa chấm, không
+      //   trả ở GET /public-quizzes/{id} (toPublicQuizDetail) vì lúc đó người chơi chưa trả lời.
+      explanation: null,
     };
   }
 

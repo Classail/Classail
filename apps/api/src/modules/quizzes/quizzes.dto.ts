@@ -24,6 +24,7 @@ import {
   type QuestionType,
   QUESTION_TYPES,
   QUESTION_LIMITS,
+  QUESTION_EXPLANATION_MAX_LENGTH,
   type QuizQuery,
   type QuizStatus,
   type QuizVisibilityChoice,
@@ -181,6 +182,22 @@ export class QuestionInputDto {
     message: 'Giá trị vượt giới hạn cho phép.',
   })
   maxLength: number = QUESTION_LIMITS.openEndedMaxLength.default;
+
+  /**
+   * Giải thích đáp án, mọi dạng câu (BR-24, RB-103). DTO chỉ kiểm tra kiểu và độ dài; lưu xuống bảng questions còn
+   * TODO(SCRUM-248) ở toQuestionData.
+   */
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: QUESTION_EXPLANATION_MAX_LENGTH,
+  })
+  @IsOptional()
+  @IsString({ message: 'Phải là chuỗi ký tự.' })
+  @MaxLength(QUESTION_EXPLANATION_MAX_LENGTH, {
+    message: `Giải thích tối đa ${QUESTION_EXPLANATION_MAX_LENGTH} ký tự.`,
+  })
+  explanation?: string | null;
 }
 
 export class SaveQuizDto implements SaveQuizRequest {

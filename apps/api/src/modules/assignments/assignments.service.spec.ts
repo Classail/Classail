@@ -87,6 +87,8 @@ async function setup() {
     saveAnswerIfVersion: jest.fn(),
     setCurrentIndex: jest.fn(),
     submitIfInProgress: jest.fn(),
+    updateSettings: jest.fn(),
+    updateSnapshot: jest.fn(),
   };
   const events = { emit: jest.fn() };
   const moduleRef = await Test.createTestingModule({
@@ -384,6 +386,7 @@ describe('AssignmentsService', () => {
           text: SNAPSHOT[0].text,
           options: SNAPSHOT[0].options,
           correctIndex: 0,
+          explanation: null,
         },
       ],
     });
@@ -1605,4 +1608,56 @@ describe('AssignmentsPrismaRepository.findQuizForSnapshot (SCRUM-104)', () => {
       },
     });
   });
+});
+
+describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', () => {
+  it.todo(
+    'không có bài thì ASSIGNMENT_NOT_FOUND; mất vai trò Giảng viên thì ORG_ROLE_REQUIRED; không phải chủ bài thì NOT_OWNER',
+  );
+  it.todo('body không có title lẫn status thì VALIDATION_FAILED');
+  it.todo(
+    'đổi title ở bài OPEN và CLOSED; bản chụp câu hỏi, lớp, danh sách được giao không đổi; ghi nhật ký assignment.update',
+  );
+  it.todo(
+    'mở lại bài CLOSED: status OPEN, closedAt null, lượt SUBMITTED và AUTO_CLOSED giữ nguyên; ghi nhật ký assignment.reopen',
+  );
+  it.todo('status OPEN với bài đang OPEN thì trả chi tiết, không ghi gì');
+  it.todo('mở lại bài giao cho lớp đã lưu trữ thì CLASS_ARCHIVED');
+  it.todo(
+    'sau khi mở lại: getResult trả RESULT_NOT_PUBLISHED, listMine trả correctCount null; người chưa bắt đầu bắt đầu được',
+  );
+  it.todo(
+    'repo.updateSettings trả null (yêu cầu mở lại khác vừa thắng) thì trả trạng thái hiện tại, không lỗi',
+  );
+});
+
+describe('AssignmentsService.addAcceptedAnswer thêm đáp án rồi chấm lại (RB-104)', () => {
+  it.todo(
+    'không có bài thì ASSIGNMENT_NOT_FOUND; ORG_ROLE_REQUIRED; không phải chủ bài thì NOT_OWNER',
+  );
+  it.todo('questionIndex ngoài bản chụp thì VALIDATION_FAILED');
+  it.todo('câu không phải FILL_IN thì QUESTION_NOT_FILL_IN');
+  it.todo(
+    'đáp án trùng sau khi chuẩn hoá theo cách so của câu (hoa thường, dấu, khoảng trắng, số) thì ACCEPTED_ANSWER_EXISTS',
+  );
+  it.todo(
+    'đã đủ 10 đáp án hoặc câu numeric mà đáp án không phải số thì VALIDATION_FAILED',
+  );
+  it.todo(
+    'nối đáp án vào bản chụp qua repo.updateSnapshot, không xoá đáp án cũ, không đổi quiz gốc',
+  );
+  it.todo(
+    'changedCount đếm lượt có câu này đổi từ WRONG sang CORRECT; getResult sau đó trả điểm mới',
+  );
+  it.todo(
+    'bài CLOSED: phát activityRegraded với tài khoản có điểm tăng; bài OPEN thì không phát',
+  );
+  it.todo('ghi nhật ký assignment.regrade, không kèm đáp án');
+});
+
+describe('toAttemptResult giải thích đáp án (RB-103)', () => {
+  it.todo(
+    'mỗi item có explanation từ bản chụp; bản chụp cũ không có giải thích thì null',
+  );
+  it.todo('toAttemptView không có explanation (chưa công bố, RB-16)');
 });

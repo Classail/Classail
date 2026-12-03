@@ -27,6 +27,23 @@ export interface AssignmentQuery {
   pageSize?: number;
 }
 
+/**
+ * PATCH /assignments/{id} — sửa cài đặt bài đã giao (BRD v1.0 BR-26, RB-105). Gửi ít nhất một trường.
+ * Không đổi được câu hỏi (RB-04) hay lớp được giao (RB-22).
+ */
+export interface UpdateAssignmentRequest {
+  /** Tên hoạt động, 1 đến ASSIGNMENT_TITLE_MAX_LENGTH ký tự sau khi trim. */
+  title?: string;
+  /**
+   * Chỉ nhận 'OPEN': mở lại bài đã đóng (ĐÓNG → MỞ). Lượt đã chốt giữ nguyên; kết quả đã công bố ẩn lại cho tới khi
+   * đóng lần nữa (RB-16). Đóng bài vẫn dùng POST /assignments/{id}/close.
+   */
+  status?: 'OPEN';
+}
+
+/** Độ dài tối đa của tên bài giao (bằng tên quiz). */
+export const ASSIGNMENT_TITLE_MAX_LENGTH = 120;
+
 /** GET /assignments (T-10) */
 export interface AssignmentSummary {
   id: Id;
@@ -133,5 +150,7 @@ export interface AttemptResult {
     grade?: AnswerGrade;
     correctAnswer?: CorrectAnswer | null;
     correctIndex?: number;
+    /** Giải thích của câu trong bản chụp (RB-103); thiếu hoặc null khi không có. */
+    explanation?: string | null;
   }[];
 }

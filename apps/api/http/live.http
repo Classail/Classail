@@ -496,3 +496,18 @@ Content-Type: application/json
 ### Đối chiếu danh sách lớp: đã gắn, Ngoài danh sách, vắng
 GET {{baseUrl}}/live-sessions/{{sessionId}}/roster
 Authorization: Bearer {{hostToken}}
+
+### Người chơi: kết quả từng câu sau khi phiên kết thúc, kèm đáp án đúng và giải thích (RB-16, RB-103). Đang làm: 501
+# Phiên chưa kết thúc: 409 LIVE_NOT_ENDED.
+GET {{baseUrl}}/live-sessions/{{sessionId}}/participants/me/result
+X-Participant-Token: {{participantToken}}
+
+### Host thêm đáp án chấp nhận cho câu điền số 2 của phiên đã kết thúc rồi chấm lại (RB-104). Đang làm: 501
+# Phiên chưa kết thúc: 409 LIVE_NOT_ENDED. Câu không phải FILL_IN: 422 QUESTION_NOT_FILL_IN.
+POST {{baseUrl}}/live-sessions/{{sessionId}}/questions/2/accepted-answers
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{
+  "answer": "cây cân bằng"
+}

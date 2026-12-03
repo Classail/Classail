@@ -1,4 +1,5 @@
 // Nhóm live (SCRUM-94). REST là nguồn sự thật; Socket.IO chỉ báo có thay đổi (docs/adr/0003-realtime-live.md).
+import type { AttemptResult } from './assignments';
 import type { Id, IsoDate, WithServerTime } from './http';
 import type { AnswerValue, AnyQuestionForPlayer } from './question-types';
 import type { LiveAdvanceMode, LiveKind, LiveSessionStatus } from './statuses';
@@ -237,6 +238,23 @@ export interface LiveAnswerResponse {
   /** Dạng khác SINGLE_CHOICE, TRUE_FALSE, POLL (F19); null với câu chọn một. */
   response?: AnswerValue | null;
   answeredAt: IsoDate;
+}
+
+/**
+ * GET /live-sessions/{id}/participants/me/result — kết quả từng câu của chính người chơi sau khi phiên kết thúc (RB-16):
+ * câu trả lời, chấm, đáp án đúng và giải thích (RB-103). Phiên chưa ENDED thì 409 LIVE_NOT_ENDED.
+ */
+export interface LiveParticipantResult {
+  sessionId: Id;
+  title: string;
+  /** POINTS_PER_CORRECT x số câu đúng (RB-17), như hàng của tôi ở bảng xếp hạng. */
+  score: number;
+  correctCount: number;
+  questionCount: number;
+  /** Số câu có chấm; POLL và OPEN_ENDED không tính (RB-17a). */
+  gradedQuestionCount: number;
+  /** Cùng dạng AttemptResult.items: index, text, type, answer, grade, correctAnswer, explanation. */
+  items: AttemptResult['items'];
 }
 
 /**

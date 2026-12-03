@@ -56,6 +56,9 @@ export const ERROR_CODES = [
   'CLASS_NOT_FOUND',
   'CLASS_ARCHIVED',
   'CLASS_CODE_INVALID',
+  // Thêm một sinh viên vào lớp (RB-56, RB-106)
+  'STUDENT_ID_CONFLICT',
+  'CLASS_MEMBER_EXISTS',
   // Bài tự làm
   'ASSIGNMENT_NOT_FOUND',
   'ASSIGNMENT_CLOSED',
@@ -63,6 +66,9 @@ export const ERROR_CODES = [
   'ATTEMPT_NOT_FOUND',
   'ATTEMPT_SUBMITTED',
   'RESULT_NOT_PUBLISHED',
+  // Thêm đáp án chấp nhận rồi chấm lại (RB-104)
+  'QUESTION_NOT_FILL_IN',
+  'ACCEPTED_ANSWER_EXISTS',
   // Live
   'ROOM_NOT_FOUND',
   'LIVE_NOT_FOUND',

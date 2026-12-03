@@ -159,3 +159,16 @@ Content-Type: application/json
 ### Lớp của tôi (người học)
 GET {{baseUrl}}/me/classes
 Authorization: Bearer {{learnerToken}}
+
+### Thêm một sinh viên vào lớp không cần tệp (RB-56, RB-106): 201 { member, accountCreated }. Đang làm: 501
+# MSSV không đủ 8 chữ số: 400 VALIDATION_FAILED. MSSV đã thuộc email khác: 409 STUDENT_ID_CONFLICT.
+# Đã ở trong lớp: 409 CLASS_MEMBER_EXISTS. Ghi dữ liệu thật: chạy trên lớp thử vừa tạo, trước request lưu trữ lớp.
+POST {{baseUrl}}/classes/{{newClassId}}/members
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "studentId": "22120001",
+  "name": "Trần Minh Khoa",
+  "email": "khoa.tm@hcmus.edu.vn"
+}

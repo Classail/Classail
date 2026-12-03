@@ -28,9 +28,13 @@ export const AUDIT_ACTIONS = [
   'class.archive',
   'class.learner_remove',
   'class.roster_import',
+  'class.learner_add',
   // Bài giao, kiểm tra giấy
   'assignment.create',
   'assignment.close',
+  'assignment.update',
+  'assignment.reopen',
+  'assignment.regrade',
   'paper_exam.publish',
   // Phòng thi (BRD v1.0 RB-91)
   'exam_seating.finish',
@@ -41,6 +45,7 @@ export const AUDIT_ACTIONS = [
   'live.end',
   'live.next_question',
   'live.participant_kick',
+  'live.regrade',
   // Tài khoản
   'account.delete',
 ] as const;

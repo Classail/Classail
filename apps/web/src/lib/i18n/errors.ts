@@ -118,6 +118,12 @@ export const ERROR_MESSAGES_EN: Record<
   IMPORT_FILE_TOO_LARGE: 'The file is too large.',
   STUDENT_ALREADY_LINKED: 'This student is already linked to an account.',
   STUDENT_ALREADY_JOINED: 'This student has already joined.',
+  STUDENT_ID_CONFLICT:
+    'This student ID or email is already used by another student in the organization.',
+  CLASS_MEMBER_EXISTS: 'This student is already in the class.',
+  QUESTION_NOT_FILL_IN:
+    'Accepted answers can only be added to fill-in questions.',
+  ACCEPTED_ANSWER_EXISTS: 'This answer is already accepted.',
 };
 
 export function rateLimitedEn(waitSeconds: number | null): string {

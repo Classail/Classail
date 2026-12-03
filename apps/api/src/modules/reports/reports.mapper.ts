@@ -103,6 +103,8 @@ export function toParticipantResultRow(
  * Thống kê một câu ở T-09. `choices` là lựa chọn của từng người được tính ở câu này (null/undefined là trống).
  * choiceCounts đếm A..D; answeredCount = số lựa chọn khác trống; accuracy = correctCount / denominator × 100,
  * làm tròn 2 chữ số, denominator 0 thì 0 (RB-17, RB-30).
+ * TODO(SCRUM-248): thêm `explanation: question.explanation ?? null` từ bản chụp (RB-103). Báo cáo chỉ dành cho chủ
+ *   hoạt động sau khi công bố nên được trả giải thích; CSV báo cáo không cần cột giải thích.
  */
 export function toQuestionStat(
   index: number,

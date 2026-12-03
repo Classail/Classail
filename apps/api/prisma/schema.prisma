@@ -414,6 +414,9 @@ model Question {
   options      String[]
   correctIndex Int?         @map("correct_index")
   details      Json?
+  /// Giải thích đáp án (BR-24, RB-103), tối đa 1000 ký tự (QUESTION_EXPLANATION_MAX_LENGTH, database thêm CHECK);
+  /// null khi không có. Chụp cùng câu khi mở hoạt động; người học chỉ thấy sau khi công bố (RB-16).
+  explanation  String?
 
   quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
 

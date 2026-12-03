@@ -1,7 +1,13 @@
 import { randomInt } from 'node:crypto';
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  NotImplementedException,
+  Optional,
+} from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type {
+  AddClassMemberResponse,
   AuditAction,
   ClassCodeLookup,
   ClassDetail,
@@ -34,6 +40,7 @@ import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import { INVITATION_TTL_MS } from '../organizations/organizations.service';
 import type {
+  AddClassMemberDto,
   ClassQueryDto,
   CreateClassDto,
   EnrollDto,
@@ -696,6 +703,35 @@ export class ClassesService {
       alreadyInClass,
       items: preview.items,
     };
+  }
+
+  /**
+   * POST /classes/{id}/members — thêm một sinh viên không cần tệp (BR-27, RB-106). Trả AddClassMemberResponse (201).
+   * Quy tắc (giống một dòng của importStudents, RB-56; nên dùng lại loadImportContext, validateStudents và phần ghi của
+   * importStudents thay vì viết lại):
+   * - findOwned (CLASS_NOT_FOUND, ORG_ROLE_REQUIRED, NOT_OWNER như importStudents); lớp lưu trữ thì CLASS_ARCHIVED.
+   * - DTO đã kiểm tra MSSV 8 chữ số (STUDENT_ID_PATTERN), họ tên, email; email so không phân biệt hoa thường.
+   * - outcome DUPLICATE_STUDENT_ID_DIFF_EMAIL (MSSV đã thuộc email khác trong tổ chức, hoặc email đã gắn MSSV khác):
+   *   STUDENT_ID_CONFLICT với message của validateStudents.
+   * - outcome ALREADY_IN_CLASS (đang trong lớp, removedAt null): CLASS_MEMBER_EXISTS "Sinh viên đã ở trong lớp này.".
+   *   Người đã bị loại khỏi lớp (removedAt khác null) thì thêm lại được như importStudentsToClassBatch đang làm.
+   * - VALID (email chưa có tài khoản): tạo tài khoản Supabase chưa xác minh, OrgMember INACTIVE vai trò LEARNER, thêm
+   *   vào lớp, phát EVENTS.invitationCreated kèm token kích hoạt (email kích hoạt qua Supabase, RB-95); accountCreated
+   *   true. Supabase chưa cấu hình hoặc lỗi thì AUTH_NOT_CONFIGURED (importStudents bỏ qua dòng, ở đây phải báo lỗi).
+   * - EXISTING_ACCOUNT: thêm vào tổ chức (nếu chưa) và lớp, phát EVENTS.classMemberAdded (thông báo trong ứng dụng,
+   *   RB-56); accountCreated false.
+   * - Ghi nhật ký 'class.learner_add' (và 'org.invite' khi tạo tài khoản mới như importStudents), không ghi email, tên.
+   * - member: dòng ClassMemberView của sinh viên vừa thêm (toClassMemberView), status INACTIVE hoặc JOINED.
+   * - Chỉ thêm vào lớp này; hoạt động đã giao trước đó không đổi danh sách được giao (RB-23).
+   */
+  async addMember(
+    user: AuthUser,
+    classId: string,
+    dto: AddClassMemberDto,
+  ): Promise<AddClassMemberResponse> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-252): ${user.id} thêm MSSV ${dto.studentId} vào lớp ${classId}`,
+    );
   }
 
   /** Gửi lại email kích hoạt cho 1 sinh viên (SCRUM-146). */

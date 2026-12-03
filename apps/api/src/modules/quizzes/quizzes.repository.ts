@@ -77,6 +77,12 @@ export interface QuizzesRepository {
   /** Số live và bài giao đã mở từ quiz. */
   countActivities(quizId: string): Promise<number>;
 
+  /**
+   * Số bài giao đang OPEN cộng số phiên live chưa ENDED (WAITING, RUNNING) của quiz `quizId` (RB-45): dùng để cảnh báo
+   * khi bật Công khai. Truyền id quiz gốc (hoạt động không gắn với bản sửa).
+   */
+  countOpenActivities(quizId: string): Promise<number>;
+
   /** Tạo quiz nháp riêng tư; truyền revisionOfId khi tạo bản sửa. */
   createDraft(
     ownerId: string,

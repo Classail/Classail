@@ -1,10 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import type { NotificationView, Paginated } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import {
   EVENTS,
+  type ActivityRegradedEvent,
   type AssignmentClosedEvent,
   type ClassMemberAddedEvent,
   type EssayAiBudgetReachedEvent,
@@ -193,6 +194,21 @@ export class NotificationsService {
         memberId: null,
       },
     ]);
+  }
+
+  /**
+   * Nghe EVENTS.activityRegraded (assignments, live phát sau khi thêm đáp án chấp nhận cho câu điền, RB-104) — báo
+   * người có điểm vừa tăng. Chỉ phát sau khi chấm lại xong; trước khi điền TODO ở hai service đó sự kiện không phát.
+   * Quy tắc:
+   * - Mỗi tài khoản trong recipientIds một thông báo SYSTEM, memberId null; recipientIds rỗng thì không gọi repository.
+   * - title "Điểm đã được cập nhật: <title>"; text "Giảng viên đã chấm lại bài, điểm của bạn đã tăng." Không ghi đáp án
+   *   hay số điểm.
+   */
+  @OnEvent(EVENTS.activityRegraded)
+  async onActivityRegraded(event: ActivityRegradedEvent): Promise<void> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-249): tạo thông báo "Điểm đã được cập nhật" cho ${event.recipientIds.length} người của ${event.type} ${event.activityId}`,
+    );
   }
 
   /** Mẫu đã làm (giống QuizzesService.findOwned): tìm thông báo, không có thì 404, không phải của mình thì 403. */

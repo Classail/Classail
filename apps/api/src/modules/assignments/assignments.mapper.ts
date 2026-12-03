@@ -251,6 +251,8 @@ export function toSaveAnswerResponse(saved: SavedAnswer): SaveAnswerResponse {
 /**
  * Kết quả S-06, S-07, chỉ gọi sau công bố (bài CLOSED, RB-16). Có đáp án đúng từng câu;
  * score, accuracy theo scoreAnswers (RB-17, RB-18); status phân biệt SUBMITTED với AUTO_CLOSED (RB-15).
+ * TODO(SCRUM-248): mỗi item thêm `explanation: question.explanation ?? null` từ bản chụp (RB-103), cả nhánh câu chọn
+ *   một cũ. Chỉ hàm này (sau công bố) được trả giải thích; toAttemptView, toQuestionsForPlayer không bao giờ trả.
  */
 export function toAttemptResult(attempt: AttemptWithAssignment): AttemptResult {
   const snapshot = readSnapshot(attempt.assignment.questions);

@@ -1,5 +1,9 @@
-import { Injectable, Optional } from '@nestjs/common';
-import { LIVE_LIMITS, type AvatarInput } from '@aquora/contracts';
+import { Injectable, NotImplementedException, Optional } from '@nestjs/common';
+import {
+  LIVE_LIMITS,
+  type AnyQuestionSnapshot,
+  type AvatarInput,
+} from '@aquora/contracts';
 import { Prisma } from '../../generated/prisma/client';
 import type {
   LiveAdvanceMode,
@@ -624,5 +628,22 @@ export class LivePrismaRepository implements LiveRepository {
       });
       return { answer, created: true };
     });
+  }
+
+  applyAcceptedAnswer(
+    sessionId: string,
+    questionIndex: number,
+    mutate: (questions: AnyQuestionSnapshot[]) => AnyQuestionSnapshot[],
+    regrade: (
+      question: AnyQuestionSnapshot,
+      answer: LiveAnswer,
+    ) => { correct: boolean | null; points: number },
+  ): Promise<{
+    questions: AnyQuestionSnapshot[];
+    improved: { participantId: string; accountId: string | null }[];
+  }> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-249): $transaction: khoá phiên ${sessionId}, ${mutate.name || 'mutate'} bản chụp, ghi questions, ${regrade.name || 'regrade'} live_answers câu ${questionIndex}; sau commit gọi bumpSession`,
+    );
   }
 }

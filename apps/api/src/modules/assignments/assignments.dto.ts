@@ -1,20 +1,28 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsIn,
   IsInt,
   IsOptional,
+  IsString,
   IsUUID,
   IsObject,
   Max,
+  MaxLength,
   Min,
+  MinLength,
   ValidateIf,
 } from 'class-validator';
 import {
   ASSIGNMENT_STATUSES,
+  ASSIGNMENT_TITLE_MAX_LENGTH,
+  QUESTION_LIMITS,
+  type AddAcceptedAnswerRequest,
   type AssignmentQuery,
   type AssignmentStatus,
   type CreateAssignmentRequest,
   type SaveAnswerRequest,
+  type UpdateAssignmentRequest,
   type UpdateAttemptRequest,
 } from '@aquora/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
@@ -94,4 +102,41 @@ export class UpdateAttemptDto implements UpdateAttemptRequest {
   @IsInt()
   @Min(0)
   currentIndex!: number;
+}
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+/** PATCH /assignments/{id} (RB-105). Thiếu cả hai trường thì service trả VALIDATION_FAILED. */
+export class UpdateAssignmentDto implements UpdateAssignmentRequest {
+  @ApiPropertyOptional({ maxLength: ASSIGNMENT_TITLE_MAX_LENGTH })
+  @IsOptional()
+  @Transform(trim)
+  @IsString({ message: 'Tên bài phải là chữ.' })
+  @MinLength(1, { message: 'Tên bài không được để trống.' })
+  @MaxLength(ASSIGNMENT_TITLE_MAX_LENGTH, {
+    message: `Tên bài tối đa ${ASSIGNMENT_TITLE_MAX_LENGTH} ký tự.`,
+  })
+  title?: string;
+
+  @ApiPropertyOptional({
+    enum: ['OPEN'],
+    description:
+      'Mở lại bài đã đóng; đóng bài dùng POST /assignments/{id}/close',
+  })
+  @IsOptional()
+  @IsIn(['OPEN'], { message: 'Chỉ mở lại được bài (status OPEN).' })
+  status?: 'OPEN';
+}
+
+/** Thêm đáp án chấp nhận cho câu điền rồi chấm lại (RB-104); live.dto.ts có lớp cùng dạng cho phiên live. */
+export class AddAcceptedAnswerDto implements AddAcceptedAnswerRequest {
+  @ApiProperty({ maxLength: QUESTION_LIMITS.fillInAnswers.maxLength })
+  @Transform(trim)
+  @IsString({ message: 'Đáp án phải là chữ.' })
+  @MinLength(1, { message: 'Đáp án không được để trống.' })
+  @MaxLength(QUESTION_LIMITS.fillInAnswers.maxLength, {
+    message: `Đáp án tối đa ${QUESTION_LIMITS.fillInAnswers.maxLength} ký tự.`,
+  })
+  answer!: string;
 }
