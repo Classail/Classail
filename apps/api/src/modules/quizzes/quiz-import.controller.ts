@@ -76,7 +76,8 @@ const fileBody = (extra: Record<string, object> = {}) => ({
       file: {
         type: 'string',
         format: 'binary',
-        description: '.json, .csv (UTF-8) hoặc .xlsx, tối đa 2 MB, 200 câu',
+        description:
+          '.json, .csv (UTF-8) hoặc .xlsx, tối đa 2 MB và 100 câu (một quiz)',
       },
       ...extra,
     },

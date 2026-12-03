@@ -1,6 +1,10 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { AnyQuestionInput, QuizIssue } from '@aquora/contracts';
-import { QUESTION_TYPES, QUESTION_IMPORT_COLUMNS } from '@aquora/contracts';
+import {
+  QUESTION_TYPES,
+  QUESTION_IMPORT_COLUMNS,
+  QUIZ_MAX_QUESTIONS,
+} from '@aquora/contracts';
 import { QuestionImportParser } from './quiz-import.parser';
 import { QuizImportService } from './quiz-import.service';
 import { createValidationPipe } from '../../common/http/validation-pipe';
@@ -2290,11 +2294,11 @@ describe('Nhập file tám dạng và DTO đa hình', () => {
     );
     expect(result.issues.length).toBeGreaterThan(0);
   });
-  it('quá 200 câu không trả câu nào và file lạ bị từ chối', async () => {
+  it('quá giới hạn một quiz không trả câu nào và file lạ bị từ chối', async () => {
     const result = await parser.parse(
       Buffer.from(
         JSON.stringify(
-          Array.from({ length: 201 }, () => ({
+          Array.from({ length: QUIZ_MAX_QUESTIONS + 1 }, () => ({
             type: 'POLL',
             text: 'CSC10004',
             options: ['A', 'B'],
@@ -2306,6 +2310,37 @@ describe('Nhập file tám dạng và DTO đa hình', () => {
     expect(result.questions).toEqual([]);
     expect(result.issues).toHaveLength(1);
     expect(parser.detectFormat('malware.exe', 'application/json')).toBeNull();
+  });
+  it('xem trước file 101 câu báo lỗi ngay vì một quiz tối đa 100 câu; 100 câu vẫn hợp lệ', async () => {
+    const imports = new QuizImportService(parser, {} as QuizzesService);
+    const header = QUESTION_IMPORT_COLUMNS.join(',');
+    const csv = (count: number) => {
+      const buffer = Buffer.from(
+        [
+          header,
+          ...Array.from(
+            { length: count },
+            (_, i) => `SINGLE_CHOICE,CSC10004 câu ${i + 1},A,B,C,D,,,A`,
+          ),
+        ].join('\n'),
+      );
+      return {
+        buffer,
+        size: buffer.length,
+        mimetype: 'text/csv',
+        originalname: 'CSC10004.csv',
+      };
+    };
+    const over = await imports.preview(HA, csv(QUIZ_MAX_QUESTIONS + 1));
+    expect(over.issues).toEqual([
+      expect.objectContaining({
+        row: 1,
+        message: expect.stringContaining(`tối đa ${QUIZ_MAX_QUESTIONS} câu`),
+      }),
+    ]);
+    const full = await imports.preview(HA, csv(QUIZ_MAX_QUESTIONS));
+    expect(full.issues).toEqual([]);
+    expect(full.questions).toHaveLength(QUIZ_MAX_QUESTIONS);
   });
   it('ValidationPipe giữ đủ trường của tám dạng và chặn sai kiểu', async () => {
     const samples = (await parser.parse(await parser.template('json'), 'json'))
@@ -2403,6 +2438,24 @@ describe('Nhập file tám dạng và DTO đa hình', () => {
         questions: expect.arrayContaining([question]),
       }),
     );
+    // Nhập nối: quiz đã có 95 câu, file 8 câu hợp lệ thì tổng 103 bị chặn, không lưu gì.
+    quizzes.save.mockClear();
+    quizzes.get.mockResolvedValue({
+      ...current,
+      questions: Array(QUIZ_MAX_QUESTIONS - 5).fill(question),
+    });
+    await expect(
+      imports.importIntoQuiz(
+        HA,
+        current.id,
+        4,
+        upload(await parser.template('json')),
+      ),
+    ).rejects.toMatchObject({
+      code: 'QUIZ_INVALID',
+      message: `Một quiz tối đa ${QUIZ_MAX_QUESTIONS} câu.`,
+    });
+    expect(quizzes.save).not.toHaveBeenCalled();
   });
   it('nhập nối vào quiz mới tạo thay câu trống mặc định, không giữ câu trống', async () => {
     const quizzes = { save: jest.fn(), get: jest.fn() };

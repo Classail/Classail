@@ -12,7 +12,11 @@ export const dImportQuestions = defineMessages(
     processing: 'Đang xử lý…',
     submit: 'Nhập câu hỏi',
     intro:
-      'Nhận file JSON, CSV (UTF-8) hoặc Excel (.xlsx), tối đa {mb} MB và {count} câu mỗi file; một quiz tối đa 100 câu.',
+      'Nhận file JSON, CSV (UTF-8) hoặc Excel (.xlsx), tối đa {mb} MB. Mỗi lần nhập ghi vào một quiz, mà một quiz tối đa {count} câu, nên mỗi file cũng tối đa {count} câu.',
+    introInto:
+      'Quiz đang có {current} câu; sau khi nhập, tổng số câu tối đa {count}.',
+    overTotal:
+      'Quiz đang có {current} câu, file có {incoming} câu: vượt giới hạn {max} câu của một quiz. Bỏ bớt câu trong file hoặc trong quiz rồi chọn lại file.',
     reject:
       'Có lỗi ở bất kỳ dòng nào thì cả file bị từ chối. Xem trước sẽ liệt kê từng dòng lỗi để bạn sửa.',
     formatGuide: 'Xem mẫu định dạng',
@@ -39,7 +43,11 @@ export const dImportQuestions = defineMessages(
     processing: 'Processing…',
     submit: 'Import questions',
     intro:
-      'Accepts JSON, CSV (UTF-8) or Excel (.xlsx) files, up to {mb} MB and {count} questions each; a quiz can have at most 100 questions.',
+      'Accepts JSON, CSV (UTF-8) or Excel (.xlsx) files, up to {mb} MB. Each import goes into one quiz, and a quiz can have at most {count} questions, so a file can have at most {count} questions too.',
+    introInto:
+      'This quiz has {current} questions; after importing, it can have at most {count} in total.',
+    overTotal:
+      'This quiz has {current} questions and the file has {incoming}: that exceeds the {max}-question limit for a quiz. Remove some questions from the file or the quiz, then choose the file again.',
     reject:
       'If any row has an error, the whole file is rejected. The preview lists each row with an error so you can fix it.',
     formatGuide: 'View format guide',

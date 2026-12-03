@@ -109,7 +109,13 @@ export class QuestionImportParser {
         return {
           format,
           questions: [],
-          issues: [{ row: 1, message: 'Mỗi lần nhập tối đa 200 câu.' }],
+          // Mỗi lần nhập chỉ ghi vào một quiz: báo ngay ở bước xem trước thay vì để lúc nhập mới bị chặn.
+          issues: [
+            {
+              row: 1,
+              message: `File có ${records.length} câu; một quiz tối đa ${QUESTION_IMPORT_LIMITS.maxQuestions} câu. Bỏ bớt câu hoặc tách thành nhiều file.`,
+            },
+          ],
         };
       if (!records.length)
         issues.push({ row: 1, message: 'File chưa có câu hỏi.' });

@@ -9,7 +9,7 @@ export const dImportFormat = defineMessages(
       title: 'Quy tắc chung',
       formats: 'Nhận file JSON, CSV (UTF-8) hoặc Excel (.xlsx).',
       limits:
-        'Mỗi file tối đa {mb} MB và {count} câu; một quiz tối đa 100 câu.',
+        'Mỗi file tối đa {mb} MB và {count} câu, bằng giới hạn của một quiz vì mỗi lần nhập ghi vào một quiz. Nhập thêm vào quiz đang có thì tổng số câu cũng tối đa {count}.',
       reject:
         'Có lỗi ở bất kỳ dòng nào thì cả file bị từ chối, không câu nào được nhập. Hộp nhập liệt kê từng dòng lỗi để bạn sửa.',
       after:
@@ -101,7 +101,7 @@ export const dImportFormat = defineMessages(
       title: 'General rules',
       formats: 'Accepts JSON, CSV (UTF-8) or Excel (.xlsx) files.',
       limits:
-        'Up to {mb} MB and {count} questions per file; a quiz can have at most 100 questions.',
+        'Up to {mb} MB and {count} questions per file, the same limit as one quiz because each import goes into one quiz. When importing into an existing quiz, the total is also at most {count}.',
       reject:
         'If any row has an error, the whole file is rejected and no questions are imported. The import dialog lists each row with an error so you can fix it.',
       after:

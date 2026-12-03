@@ -295,10 +295,16 @@ export function displayRatingAverage(
 export const QUESTION_IMPORT_FORMATS = ['json', 'csv', 'xlsx'] as const;
 export type QuestionImportFormat = (typeof QUESTION_IMPORT_FORMATS)[number];
 
-/** Giới hạn mỗi lần nhập (RB-61). */
+/** Số câu tối đa của một quiz (RB-01). */
+export const QUIZ_MAX_QUESTIONS = 100;
+
+/**
+ * Giới hạn mỗi lần nhập (RB-61). Mỗi lần nhập chỉ ghi vào một quiz nên số câu mỗi file bằng giới hạn một quiz:
+ * file nhiều câu hơn bị báo lỗi ngay ở bước xem trước, không đợi tới lúc nhập.
+ */
 export const QUESTION_IMPORT_LIMITS = {
   maxBytes: 2 * 1024 * 1024,
-  maxQuestions: 200,
+  maxQuestions: QUIZ_MAX_QUESTIONS,
 } as const;
 
 /**

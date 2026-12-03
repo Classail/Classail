@@ -5,6 +5,7 @@ import { BookOpen, Download, ExternalLink } from 'lucide-react';
 import {
   QUESTION_IMPORT_FORMATS,
   QUESTION_IMPORT_LIMITS,
+  QUIZ_MAX_QUESTIONS,
   type QuestionImportPreview,
   type QuizDetail,
 } from '@aquora/contracts';
@@ -26,11 +27,14 @@ import { dImportQuestions } from '../../lib/i18n/messages/d-import-questions';
 
 export function ImportQuestionsDialog({
   quizId,
+  currentCount = 0,
   onImportInto,
   onImported,
   onClose,
 }: {
   quizId?: string;
+  /** Số câu quiz đang có khi nhập nối (không tính câu trống mặc định sẽ bị thay). */
+  currentCount?: number;
   onImportInto?: (file: File) => Promise<QuizDetail>;
   onImported: (quiz: QuizDetail) => void;
   onClose: () => void;
@@ -43,6 +47,11 @@ export function ImportQuestionsDialog({
   const t = useT(dImportQuestions);
   const tc = useT(common);
   const fileNameId = useId();
+  // File đã qua xem trước (tối đa QUIZ_MAX_QUESTIONS câu) nhưng cộng với câu đang có thì vượt; API cũng chặn lúc nhập.
+  const overTotal =
+    !!quizId &&
+    !!preview &&
+    currentCount + preview.questions.length > QUIZ_MAX_QUESTIONS;
   const select = async (next?: File) => {
     if (!next) return;
     setFile(next);
@@ -67,7 +76,7 @@ export function ImportQuestionsDialog({
     }
   };
   const confirm = async () => {
-    if (!file || !preview || preview.issues.length || busy) return;
+    if (!file || !preview || preview.issues.length || overTotal || busy) return;
     setBusy(true);
     setError('');
     try {
@@ -98,7 +107,10 @@ export function ImportQuestionsDialog({
           </Button>
           <Button
             disabled={
-              busy || !preview?.questions.length || !!preview.issues.length
+              busy ||
+              !preview?.questions.length ||
+              !!preview.issues.length ||
+              overTotal
             }
             onClick={() => void confirm()}
           >
@@ -118,6 +130,14 @@ export function ImportQuestionsDialog({
               count: QUESTION_IMPORT_LIMITS.maxQuestions,
             })}
           </p>
+          {quizId && (
+            <p>
+              {t('introInto', {
+                current: currentCount,
+                count: QUIZ_MAX_QUESTIONS,
+              })}
+            </p>
+          )}
           <p className="muted">{t('reject')}</p>
         </div>
         {/* Mở ở thẻ mới để hộp nhập và tệp đang chọn vẫn giữ nguyên. */}
@@ -215,6 +235,15 @@ export function ImportQuestionsDialog({
                     </li>
                   ))}
                 </ul>
+              </Notice>
+            )}
+            {overTotal && (
+              <Notice tone="danger" title={t('fixFirst')}>
+                {t('overTotal', {
+                  current: currentCount,
+                  incoming: preview.questions.length,
+                  max: QUIZ_MAX_QUESTIONS,
+                })}
               </Notice>
             )}
             {!quizId && (

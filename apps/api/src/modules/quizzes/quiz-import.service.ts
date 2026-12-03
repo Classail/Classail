@@ -2,6 +2,7 @@ import { requireRegularAccount } from '../../common/access/org-access';
 import { Injectable } from '@nestjs/common';
 import {
   QUESTION_IMPORT_LIMITS,
+  QUIZ_MAX_QUESTIONS,
   type AnyQuestionInput,
   type QuestionImportFormat,
   type QuestionImportPreview,
@@ -31,7 +32,11 @@ export class QuizImportService {
     private readonly quizzes: QuizzesService,
   ) {}
 
-  /** POST /quizzes/import/preview — đọc và kiểm tra, chưa ghi gì. */
+  /**
+   * POST /quizzes/import/preview — đọc và kiểm tra, chưa ghi gì.
+   * Quy tắc: file nhiều hơn QUIZ_MAX_QUESTIONS câu trả issue ngay (parser), vì mỗi lần nhập chỉ ghi vào một quiz;
+   * tổng số câu khi nhập nối vào quiz đang có được kiểm ở importIntoQuiz.
+   */
   async preview(
     user: AuthUser,
     file: UploadedImportFile | undefined,
@@ -115,8 +120,11 @@ export class QuizImportService {
           message: i.message,
         })),
       );
-    if (count > 100)
-      throw new AppError('QUIZ_INVALID', 'Một quiz tối đa 100 câu.');
+    if (count > QUIZ_MAX_QUESTIONS)
+      throw new AppError(
+        'QUIZ_INVALID',
+        `Một quiz tối đa ${QUIZ_MAX_QUESTIONS} câu.`,
+      );
   }
 
   /** Khung dựng sẵn: thiếu file hoặc sai định dạng thì IMPORT_FILE_INVALID; quá 2 MB thì IMPORT_FILE_TOO_LARGE. */

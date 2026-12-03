@@ -47,6 +47,7 @@ import {
 } from '../../ui';
 import { P } from '../../routes';
 import {
+  QUIZ_MAX_QUESTIONS,
   type AnyQuestionInput,
   type QuestionType,
   type QuizDetail,
@@ -86,8 +87,8 @@ type Draft = {
 };
 type SaveState = 'saved' | 'saving' | 'failed' | 'conflict';
 
-/** Giới hạn của API (SaveQuizDto). */
-const MAX_QUESTIONS = 100;
+/** Giới hạn của API (SaveQuizDto, RB-01). */
+const MAX_QUESTIONS = QUIZ_MAX_QUESTIONS;
 
 const newKey = () => `k_${Math.random().toString(36).slice(2, 10)}`;
 const blank = (type: QuestionType = 'SINGLE_CHOICE'): DraftQuestion => ({
@@ -937,6 +938,14 @@ function EditorBody({
       {showImport && (
         <ImportQuestionsDialog
           quizId={quiz.id}
+          currentCount={
+            // Như API (importIntoQuiz): quiz chỉ có một câu trống mặc định thì câu đó bị thay, không tính.
+            n === 1 &&
+            (draft.questions[0].type ?? 'SINGLE_CHOICE') === 'SINGLE_CHOICE' &&
+            isBlankQuestion(draft.questions[0])
+              ? 0
+              : n
+          }
           onClose={() => setShowImport(false)}
           onImportInto={async (file) => {
             let imported: QuizDetail | undefined;
