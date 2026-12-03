@@ -17,7 +17,9 @@ src/
   app/            Next.js App Router: chỉ chứa layout và page.tsx (mỗi page.tsx import một màn hình)
     (public)/     trang công khai: / · /join · /room/[sid] · /login · /register · /emails/[id] · /activate/[token] …
     (app)/        trang cần đăng nhập (layout.tsx bọc RequireAuth): /account · /notifications · /invitations/[memberId]
-      teacher/    giao diện Giáo viên (/teacher/quizzes, /teacher/classes…), layout.tsx bọc RequireMode teacher; host/ cũng vậy
+      quizzes/    quiz của tôi, soạn, xuất bản, mở live (/quizzes/[quizId]…), RequireAuthor: mọi tài khoản thường, không đổi giao diện
+      activities/ Hoạt động và báo cáo (/activities, /activities/[id]/report), RequireAuthor; host/ cũng vậy
+      teacher/    giao diện Giảng viên trong tổ chức (/teacher/classes, /teacher/subjects…), layout.tsx bọc RequireMode teacher
       learn/      giao diện Người học (/learn, /learn/assignments/[aid]…), RequireMode learner
       org/        Quản trị tổ chức (/org/members, /org/invite: RequireMode admin; /org/new: đăng ký tổ chức)
     layout.tsx    font Be Vietnam Pro và Bricolage Grotesque (Fontsource, đóng gói cục bộ), metadata, Providers; icon.svg, apple-icon.png, opengraph-image.png

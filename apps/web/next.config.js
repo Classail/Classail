@@ -23,6 +23,18 @@ const nextConfig = {
         destination: '/?settings=:section',
         permanent: false,
       },
+      // Quiz và Hoạt động dùng chung cho mọi tài khoản thường nên đã ra khỏi /teacher (routes.ts). Giữ liên kết cũ
+      // đã lưu hay đã gửi, kể cả đường dẫn báo cáo và trang soạn của một quiz.
+      {
+        source: '/teacher/quizzes/:path*',
+        destination: '/quizzes/:path*',
+        permanent: false,
+      },
+      {
+        source: '/teacher/activities/:path*',
+        destination: '/activities/:path*',
+        permanent: false,
+      },
     ];
   },
 };

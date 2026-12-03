@@ -55,15 +55,18 @@ export const P = {
   explore: '/explore',
   practice: (quizId: string) => `/practice/${quizId}`,
 
-  // Giáo viên
-  quizzes: '/teacher/quizzes', // T-01
-  quizEdit: (id: string) => `/teacher/quizzes/${id}`, // T-02
-  quizPublish: (id: string) => `/teacher/quizzes/${id}/publish`, // T-03
-  quizHost: (id: string) => `/teacher/quizzes/${id}/host`, // T-04
-  quizImportFormat: '/teacher/quizzes/import-format', // Mẫu định dạng tệp nhập câu hỏi (F9), mở từ hộp nhập
-  activities: '/teacher/activities', // T-10
+  // Quiz và Hoạt động: mọi tài khoản thường (Giảng viên, Người học, tài khoản cá nhân) đều soạn quiz và mở live,
+  // nên không nằm dưới /teacher. Đường dẫn /teacher/quizzes, /teacher/activities cũ chuyển hướng ở next.config.js.
+  quizzes: '/quizzes', // T-01
+  quizEdit: (id: string) => `/quizzes/${id}`, // T-02
+  quizPublish: (id: string) => `/quizzes/${id}/publish`, // T-03
+  quizHost: (id: string) => `/quizzes/${id}/host`, // T-04
+  quizImportFormat: '/quizzes/import-format', // Mẫu định dạng tệp nhập câu hỏi (F9), mở từ hộp nhập
+  activities: '/activities', // T-10
+  report: (id: string) => `/activities/${id}/report`, // T-09 (live_* hoặc asg_*)
+
+  // Giáo viên trong tổ chức
   assignment: (id: string) => `/teacher/assignments/${id}`, // T-08
-  report: (id: string) => `/teacher/activities/${id}/report`, // T-09 (live_* hoặc asg_*)
   classes: '/teacher/classes', // T-11
   classDetail: (id: string) => `/teacher/classes/${id}`, // T-12
   subjects: '/teacher/subjects', // F10
