@@ -37,6 +37,7 @@ import { QuizRatingBadge } from '../common/QuizRating';
 import { common, tr, useT } from '../../lib/i18n';
 import { dQuizLibrary } from '../../lib/i18n/messages/d-quiz-library';
 import { moderation } from '../../lib/i18n/messages/moderation';
+import { RejectedBadge, RejectedReason } from './ModerationNotice';
 
 /** Tạo quiz trống (POST /quizzes rồi mở trình soạn) và hộp nhập quiz từ file. */
 function useQuizCreate() {
@@ -367,8 +368,17 @@ export function MyQuizzes({
                         </Link>
                       </span>
                     </td>
-                    <td>
-                      <QuizBadges quiz={quiz} />
+                    <td style={{ maxWidth: 280 }}>
+                      <span
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                        }}
+                      >
+                        <QuizBadges quiz={quiz} />
+                        <RejectedReason quiz={quiz} />
+                      </span>
                     </td>
                     <td className="num" style={{ whiteSpace: 'nowrap' }}>
                       {quiz.questionCount === 1
@@ -503,6 +513,7 @@ export function MyQuizzes({
                         : t('questionCount', { n: quiz.questionCount })}{' '}
                       · {ago(Date.parse(quiz.updatedAt))}
                     </span>
+                    <RejectedReason quiz={quiz} />
                     {/* Đánh giá chỉ có ở quiz từng công khai (RB-102); quiz riêng tư chưa có lượt nào thì không hiện. */}
                     {(quiz.visibility === 'PUBLIC' || quiz.ratingCount > 0) && (
                       <QuizRatingBadge
@@ -606,6 +617,7 @@ function QuizBadges({ quiz }: { quiz: QuizSummary }) {
       {quiz.visibility === 'PENDING_REVIEW' && (
         <span className="badge tone-warning">{tm('pendingBadge')}</span>
       )}
+      <RejectedBadge quiz={quiz} />
       {quiz.visibility === 'PUBLIC' && (
         <span
           className="badge"

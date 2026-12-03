@@ -17,6 +17,8 @@ export type QuizWithQuestions = Quiz & { questions: Question[] };
 export type QuizListItem = Quiz & {
   _count: { questions: number; assignments: number; liveSessions: number };
   revision: { id: string } | null;
+  /** Lần kiểm duyệt gần nhất (tối đa một phần tử), để danh sách báo quiz bị từ chối công khai kèm lý do. */
+  moderations: Pick<QuizModeration, 'status' | 'decisionReason'>[];
 };
 
 /** Một lần kiểm duyệt mới (DR-28). */

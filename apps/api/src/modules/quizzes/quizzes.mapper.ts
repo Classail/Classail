@@ -52,7 +52,16 @@ export function toQuizSummary(
     coverImageUrlExpiresAt: cover?.expiresAt.toISOString() ?? null,
     ratingAverage: displayRatingAverage(rating.average, rating.count),
     ratingCount: rating.count,
+    rejectedReason: rejectedReason(item),
   };
+}
+
+/** Lý do bị từ chối công khai: chỉ khi quiz đang Riêng tư và lần kiểm gần nhất là REJECTED (giống QuizDetail). */
+function rejectedReason(item: QuizListItem): string | null {
+  const latest = item.moderations[0];
+  return item.visibility === 'PRIVATE' && latest?.status === 'REJECTED'
+    ? latest.decisionReason
+    : null;
 }
 
 /**

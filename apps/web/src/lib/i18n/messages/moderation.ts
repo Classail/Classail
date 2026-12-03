@@ -4,6 +4,8 @@ import { defineMessages } from '../core';
 export const moderation = defineMessages(
   {
     pendingBadge: 'Chờ duyệt',
+    rejectedBadge: 'Bị từ chối công khai',
+    rejectedReason: 'Lý do: {reason}',
     pending: {
       title: 'Quiz đang chờ duyệt trước khi công khai',
       text: 'Hệ thống chưa chắc nội dung phù hợp để công khai nên chuyển quản trị nền tảng xem lại. Quiz chưa hiện ở trang chủ; bạn vẫn dùng quiz cho lớp và live như bình thường, hoặc tắt Công khai bất cứ lúc nào.',
@@ -21,6 +23,8 @@ export const moderation = defineMessages(
   },
   {
     pendingBadge: 'Pending review',
+    rejectedBadge: 'Not approved for public',
+    rejectedReason: 'Reason: {reason}',
     pending: {
       title: 'Quiz is waiting for review before going public',
       text: "We couldn't confirm the content is suitable to be public, so a platform admin will review it. It isn't on the home page yet; you can still use it for classes and live sessions, or turn Public off at any time.",

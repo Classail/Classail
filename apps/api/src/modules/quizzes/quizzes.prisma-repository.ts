@@ -48,6 +48,11 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
             select: { questions: true, assignments: true, liveSessions: true },
           },
           revision: { select: { id: true } },
+          moderations: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: { status: true, decisionReason: true },
+          },
         },
       }),
       this.prisma.db.quiz.count({ where }),

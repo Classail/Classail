@@ -76,6 +76,7 @@ import {
 } from './validate';
 import { common, tr, useLocale, useT } from '../../lib/i18n';
 import { dQuizEditor } from '../../lib/i18n/messages/d-quiz-editor';
+import { ModerationNotice } from './ModerationNotice';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 
 /** Câu hỏi đang soạn: `key` chỉ dùng phía máy khách vì API tạo lại id câu sau mỗi lần lưu. */
@@ -622,6 +623,7 @@ function EditorBody({
               {t('readOnlyNotice.text')}
             </Notice>
           )}
+          {!isRevision && <ModerationNotice quiz={quiz} />}
           {isRevision && (
             <Notice tone="info" title={t('revisionNotice.title')}>
               {t('revisionNotice.text')}

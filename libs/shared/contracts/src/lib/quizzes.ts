@@ -42,6 +42,11 @@ export interface QuizSummary {
   ratingAverage: number | null;
   /** Số lượt đánh giá hiện có, kể cả khi chưa đủ để hiện trung bình. */
   ratingCount: number;
+  /**
+   * Lý do quản trị nền tảng ghi khi từ chối công khai (RB-98, RB-99): có khi quiz đang Riêng tư và lần kiểm duyệt
+   * gần nhất bị từ chối; null ở mọi trường hợp khác. Chi tiết quiz có đủ trạng thái ở QuizDetail.moderation.
+   */
+  rejectedReason: string | null;
 }
 
 /** Nội dung đầy đủ cho chủ sở hữu, có đáp án (T-02). */

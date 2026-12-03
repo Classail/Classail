@@ -102,6 +102,14 @@ export function Home() {
         type="button"
         className="sm md"
         style={{
+          // Vùng chạm tối thiểu 44×44px theo quy tắc a11y của DESIGN.md; chữ vẫn là liên kết gạch chân.
+          minWidth: 44,
+          minHeight: 44,
+          padding: '0 8px',
+          margin: '-8px -8px -8px 0',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           whiteSpace: 'nowrap',
           color: 'var(--primary)',
           background: 'none',

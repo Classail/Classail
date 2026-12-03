@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useParams } from '@/lib/router';
 import { ArrowLeft } from 'lucide-react';
-import type { AnyQuestionInput, PlatformQuizView } from '@aquora/contracts';
+import type { PlatformQuizView } from '@aquora/contracts';
 import { PLATFORM_DECISION_REASON_MAX_LENGTH } from '@aquora/contracts';
 import {
   Button,
@@ -23,22 +23,7 @@ import { platform } from '../../lib/i18n/messages/platform';
 import { P } from '../../routes';
 import { TeacherShell } from '../../shells';
 import { platformApi } from './api';
-
-/** Chữ của câu hỏi ngoài nội dung chính: lựa chọn, cặp ghép, mục sắp xếp, đáp án mẫu… (không phân biệt dạng). */
-function extraTexts(q: AnyQuestionInput): string[] {
-  const out: string[] = [];
-  const walk = (v: unknown) => {
-    if (typeof v === 'string') {
-      if (v.trim()) out.push(v);
-    } else if (Array.isArray(v)) v.forEach(walk);
-    else if (v && typeof v === 'object')
-      for (const [k, x] of Object.entries(v))
-        if (k !== 'type' && k !== 'id') walk(x);
-  };
-  const { text: _text, ...rest } = q as AnyQuestionInput & { text?: string };
-  walk(rest);
-  return out;
-}
+import { QuestionReview } from './QuestionAnswers';
 
 type DialogKind = 'reject' | 'hide' | null;
 
@@ -277,17 +262,7 @@ function QuizReview({
                 paddingBottom: 12,
               }}
             >
-              <span className="cap muted">
-                {t('quiz.question', { n: i + 1 })}
-              </span>
-              <p className="md">{(qn as { text?: string }).text}</p>
-              <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
-                {extraTexts(qn).map((x, k) => (
-                  <li key={k} className="sm">
-                    {x}
-                  </li>
-                ))}
-              </ul>
+              <QuestionReview question={qn} n={i + 1} />
             </li>
           ))}
         </ol>
