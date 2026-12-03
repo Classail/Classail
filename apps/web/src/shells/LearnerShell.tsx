@@ -349,7 +349,8 @@ export function LearnerShell({
           </header>
         )}
         {banner}
-        <div
+        {/* Vùng nội dung chính (landmark main) để trình đọc màn hình nhảy tới. */}
+        <main
           style={{
             flex: 1,
             padding: '28px 24px',
@@ -383,7 +384,7 @@ export function LearnerShell({
               </div>
             )}
           </div>
-        </div>
+        </main>
       </div>
     </div>
   );

@@ -161,8 +161,11 @@ export default function RealHostLive() {
     return () => clearTimeout(timeout);
   }, [session?.questionEndsAt, clockOffset, refresh, handleError]);
 
+  /** Hàng nút điều khiển: đích trả focus khi nút vừa bấm bị khoá hoặc hộp thoại xác nhận đã đóng. */
+  const controlsRef = useRef<HTMLDivElement>(null);
   const act = async (operation: () => Promise<unknown>) => {
     if (busyRef.current) return;
+    const origin = document.activeElement as HTMLElement | null;
     busyRef.current = true;
     setBusy(true);
     try {
@@ -177,6 +180,19 @@ export default function RealHostLive() {
     } finally {
       busyRef.current = false;
       setBusy(false);
+      // Nút bị khoá trong lúc chờ nên focus rơi về body: trả về nút cũ, hoặc nút điều khiển đầu tiên còn bật.
+      requestAnimationFrame(() => {
+        if (document.activeElement && document.activeElement !== document.body)
+          return;
+        const selector = 'button:not([disabled]), a[href]';
+        const fallback =
+          controlsRef.current?.querySelector<HTMLElement>(selector) ??
+          document.querySelector('main')?.querySelector<HTMLElement>(selector);
+        (origin?.isConnected && !(origin as HTMLButtonElement).disabled
+          ? origin
+          : fallback
+        )?.focus();
+      });
     }
   };
 
@@ -318,6 +334,7 @@ export default function RealHostLive() {
       right={t('peopleCount', { count: people.length })}
       footer={
         <div
+          ref={controlsRef}
           style={{
             display: 'flex',
             gap: 12,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type {
   AnswerValue,
   AnyQuestionForPlayer,
@@ -84,8 +84,9 @@ function QuestionNav({
             aria-label={`${t('nav.item', { n: i + 1, state: done ? t('nav.answered') : t('nav.unanswered') })}${cur ? t('nav.viewing') : ''}`}
             onClick={() => onGo(i)}
             style={{
-              width: 32,
-              height: 32,
+              // Vùng chạm 44px theo quy tắc a11y của DESIGN.md.
+              width: 44,
+              height: 44,
               border: 0,
               borderRadius: 999,
               fontFamily: 'inherit',
@@ -128,17 +129,42 @@ function AnswerEditor({
   stateOf: (index: number) => ChoiceState;
 }) {
   const t = useT(cAttempt);
+  const hintId = useId();
+  /** Câu báo vị trí mới sau khi đổi chỗ (câu sắp xếp), cho trình đọc màn hình. */
+  const [orderNote, setOrderNote] = useState('');
+  const orderList = useRef<HTMLOListElement>(null);
+  const [moved, setMoved] = useState<{ item: number; dir: 'up' | 'down' }>();
+  useEffect(() => {
+    // Sau khi đổi chỗ, giữ focus trên mục vừa di chuyển; tới đầu hoặc cuối thì sang nút ngược chiều.
+    if (!moved) return;
+    const find = (dir: 'up' | 'down') =>
+      orderList.current?.querySelector<HTMLButtonElement>(
+        `[data-move="${moved.item}-${dir}"]`,
+      );
+    const same = find(moved.dir);
+    (same && !same.disabled
+      ? same
+      : find(moved.dir === 'up' ? 'down' : 'up')
+    )?.focus();
+  }, [answer, moved]);
   if ('options' in question) {
     const choices =
       answer && typeof answer === 'object' && 'choices' in answer
         ? answer.choices
         : [];
+    const multi = question.type === 'MULTIPLE_CHOICE';
     return (
       <div
         style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
         role="group"
         aria-label={t('editor.choices')}
+        aria-describedby={multi ? hintId : undefined}
       >
+        {multi && (
+          <p id={hintId} className="sm muted">
+            {t('editor.multiHint')}
+          </p>
+        )}
         {question.options.map((option, index) => (
           <Choice
             key={index}
@@ -163,7 +189,11 @@ function AnswerEditor({
 
   if (question.type === 'TRUE_FALSE') {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div
+        style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
+        role="group"
+        aria-label={t('editor.choices')}
+      >
         {(['editor.true', 'editor.false'] as const).map((label, index) => (
           <Choice
             key={label}
@@ -220,9 +250,13 @@ function AnswerEditor({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {question.left.map((left, index) => (
           <label key={left} className="field">
-            <span className="label">{left}</span>
+            <span id={`${hintId}-left-${index}`} className="label">
+              {left}
+            </span>
+            {/* Tên của ô chọn chỉ là vế trái, không lẫn chữ của lựa chọn đang chọn. */}
             <select
               className="input"
+              aria-labelledby={`${hintId}-left-${index}`}
               disabled={locked}
               value={matches[index] ?? ''}
               onChange={(event) => {
@@ -249,39 +283,74 @@ function AnswerEditor({
     answer && typeof answer === 'object' && 'order' in answer
       ? answer.order
       : question.items.map((_, index) => index);
+  const move = (slot: number, dir: 'up' | 'down') => {
+    const target = dir === 'up' ? slot - 1 : slot + 1;
+    const next = [...order];
+    [next[target], next[slot]] = [next[slot], next[target]];
+    onChange({ order: next });
+    setMoved({ item: order[slot], dir });
+    setOrderNote(
+      t('editor.movedTo', {
+        item: question.items[order[slot]],
+        position: target + 1,
+        total: order.length,
+      }),
+    );
+  };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {order.map((itemIndex, slot) => (
-        <div
-          key={`${itemIndex}-${slot}`}
-          style={{ display: 'flex', gap: 8, alignItems: 'center' }}
-        >
-          <span className="num muted">{slot + 1}</span>
-          <span style={{ flex: 1 }}>{question.items[itemIndex]}</span>
-          <Button
-            variant="ghost"
-            disabled={locked || slot === 0}
-            onClick={() => {
-              const next = [...order];
-              [next[slot - 1], next[slot]] = [next[slot], next[slot - 1]];
-              onChange({ order: next });
-            }}
+      <p id={hintId} className="sm muted">
+        {t('editor.orderHint')}
+      </p>
+      <p role="status" className="sr-only">
+        {orderNote}
+      </p>
+      <ol
+        ref={orderList}
+        aria-describedby={hintId}
+        style={{
+          listStyle: 'none',
+          margin: 0,
+          padding: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+        }}
+      >
+        {order.map((itemIndex, slot) => (
+          <li
+            key={itemIndex}
+            style={{ display: 'flex', gap: 8, alignItems: 'center' }}
           >
-            {t('editor.up')}
-          </Button>
-          <Button
-            variant="ghost"
-            disabled={locked || slot === order.length - 1}
-            onClick={() => {
-              const next = [...order];
-              [next[slot], next[slot + 1]] = [next[slot + 1], next[slot]];
-              onChange({ order: next });
-            }}
-          >
-            {t('editor.down')}
-          </Button>
-        </div>
-      ))}
+            <span className="num muted">{slot + 1}</span>
+            <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+              {question.items[itemIndex]}
+            </span>
+            <Button
+              variant="ghost"
+              data-move={`${itemIndex}-up`}
+              aria-label={t('editor.moveUp', {
+                item: question.items[itemIndex],
+              })}
+              disabled={locked || slot === 0}
+              onClick={() => move(slot, 'up')}
+            >
+              {t('editor.up')}
+            </Button>
+            <Button
+              variant="ghost"
+              data-move={`${itemIndex}-down`}
+              aria-label={t('editor.moveDown', {
+                item: question.items[itemIndex],
+              })}
+              disabled={locked || slot === order.length - 1}
+              onClick={() => move(slot, 'down')}
+            >
+              {t('editor.down')}
+            </Button>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
@@ -321,6 +390,7 @@ export function Attempt() {
   const [confirm, setConfirm] = useState(false);
   const [submitErr, setSubmitErr] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [announce, setAnnounce] = useState('');
   const [conflict, setConflict] = useState<{
     qs: number[];
     at: number;
@@ -570,6 +640,14 @@ export function Attempt() {
   const go = (i: number) => {
     const next = Math.max(0, Math.min(n - 1, i));
     setIndex(next);
+    // Focus vẫn ở nút vừa bấm (Câu tiếp, ô số câu): báo câu mới cho trình đọc màn hình.
+    setAnnounce(
+      t('editor.questionAnnounce', {
+        n: next + 1,
+        total: n,
+        text: att.questions[next]?.text ?? '',
+      }),
+    );
     if (locked) return;
     // Nhớ câu đang xem để thiết bị khác mở đúng chỗ (RB-13); lỗi thì bỏ qua, không chặn làm bài.
     void api(`/attempts/${att.id}`, {
@@ -713,8 +791,12 @@ export function Attempt() {
         onGo={go}
         disabled={!!conflict}
       />
+      <p role="status" className="sr-only">
+        {announce}
+      </p>
       <h1 className="h3">{qn.text}</h1>
       <AnswerEditor
+        key={cur}
         question={qn}
         answer={selected}
         locked={locked || !!conflict}

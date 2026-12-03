@@ -28,8 +28,7 @@ import { useT } from '../../lib/i18n';
 import { cAttempt } from '../../lib/i18n/messages/c-attempt';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { dmy, findMyAssignment, fmtPct, hm } from './data';
-
-const L = ['A', 'B', 'C', 'D'];
+import { resultAnswerText } from './resultAnswer';
 
 type Loaded =
   /** Bài không có trong danh sách của tôi (RB-19). */
@@ -326,24 +325,10 @@ export function Result() {
                 : ok
                   ? t('result.correct')
                   : t('result.wrong');
-            const answerText =
-              qn.answer && 'text' in qn.answer
-                ? qn.answer.text
-                : qn.answer && 'choices' in qn.answer
-                  ? qn.answer.choices
-                      .map((choice) => String.fromCharCode(65 + choice))
-                      .join(', ')
-                  : qn.answer && 'choice' in qn.answer
-                    ? String.fromCharCode(65 + qn.answer.choice)
-                    : qn.answer && 'order' in qn.answer
-                      ? qn.answer.order.map((item) => item + 1).join(' → ')
-                      : qn.answer && 'matches' in qn.answer
-                        ? qn.answer.matches
-                            .map((match) => (match === null ? '—' : match + 1))
-                            .join(', ')
-                        : v === null || v === undefined
-                          ? '—'
-                          : `${L[v]}`;
+            const answerText = resultAnswerText(qn, {
+              true: t('editor.true'),
+              false: t('editor.false'),
+            });
             return (
               <li
                 key={qn.index}

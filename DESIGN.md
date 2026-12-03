@@ -33,7 +33,7 @@ Bảng xanh (dùng trực tiếp khi cần đúng một tầng): `sea-ink #04304
 | `text-muted`                  | `#565A61`                               | `#A9C6D8`                    | `#A9C6D8`                         | Chữ phụ, nhãn (6,8:1 trên cát trắng, 6,1:1 trên thanh bên cát).     |
 | `text-subtle`                 | `#6B6E74`                               | `#8CA3B2`                    | `#86A0B0`                         | Placeholder, chữ xám nhạt. Màu đặc, không dùng `opacity`.           |
 | `primary`                     | `#0B5471`                               | `#7FD3FB`                    | `#40C2FB`                         | Liên kết, nút ghost, tiêu đề thương hiệu.                           |
-| `ring`                        | `#1D9BCD` ở 35%                         | `#40C2FB` ở 45%              | `#40C2FB` ở 45%                   | Vòng focus.                                                         |
+| `ring`                        | `#1D9BCD` ở 35%                         | `#40C2FB` ở 45%              | `#40C2FB` ở 45%                   | Quầng focus ô nhập; viền focus nút, lựa chọn dùng `primary`.        |
 | `c-primary` / `on-primary`    | `#40C2FB` / `#043042`                   | như Sáng                     | `#40C2FB` / `#010F18`             | Mặt nút chính Sóng.                                                 |
 | `c-primary-shade`             | `#1478A0`                               | như Sáng                     | `#1478A0`                         | Bóng đặc của nút Sóng.                                              |
 | `role-bg` / `role-ink`        | `#C2DAEA` / `#0B5471`                   | `#40C2FB` 16% / `#8FD8FB`    | `#40C2FB` 14% / `#40C2FB`         | Mục đang chọn ở thanh bên, tab bar, chip đang bật, nhãn "Tổ chức".  |
@@ -126,7 +126,7 @@ Không có chữ nào dưới 12px (kể cả chữ trong ô sơ đồ phòng th
 
 Web dùng bộ component của Aquora (React, ở `apps/web/src/ui`, class dùng chung ở `apps/web/src/styles/clay.css`, token ở `tokens.css`) và icon **Lucide** (`lucide-react`, 16–20px). Tailwind có sẵn cho tiện ích bố cục; không dùng shadcn/ui làm lớp hình ảnh.
 
-- **Nút nổi** (`Button`, class `.btn`): cao 44 (desktop) / 52 (mobile), nhỏ `sm` 36, lớn `lg` 54; bo 12 (sm 10, lg 14); viền 2px `btn-edge`; bóng `0 4px 0 0 <bóng>, 0 4px 0 2px <viền>`; hover nhấc 1px; nhấn lún 4px và bóng thu về 0; focus là vòng `ring` 3px cách nút 4px.
+- **Nút nổi** (`Button`, class `.btn`): cao 44 (desktop) / 52 (mobile), nhỏ `sm` 36, lớn `lg` 54; bo 12 (sm 10, lg 14); viền 2px `btn-edge`; bóng `0 4px 0 0 <bóng>, 0 4px 0 2px <viền>`; hover nhấc 1px; nhấn lún 4px và bóng thu về 0; focus là viền đặc `primary` 3px cách nút 4px (đạt 3:1 trên cả ba nền; `ring` trong suốt không đủ tương phản). Lựa chọn A–D cũng dùng viền này, cách 3px, nên không bị màu khối Sân khấu che.
 
   | Variant     | Tên    | Mặt / bóng / chữ                     | Dùng cho                                                        |
   | ----------- | ------ | ------------------------------------ | --------------------------------------------------------------- |

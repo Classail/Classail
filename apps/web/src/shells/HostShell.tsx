@@ -42,7 +42,7 @@ export function HostShell({
           flexWrap: 'wrap',
         }}
       >
-        <span className="h3">{title}</span>
+        <h1 className="h3">{title}</h1>
         {badge}
         <RoleDot role="teacher" />
         <span style={{ flex: 1 }} />
@@ -51,7 +51,7 @@ export function HostShell({
         </span>
       </header>
       {banner}
-      <section
+      <main
         style={{
           flex: 1,
           minHeight: 0,
@@ -62,7 +62,7 @@ export function HostShell({
         }}
       >
         {children}
-      </section>
+      </main>
       {footer && (
         <footer
           style={{

@@ -14,8 +14,10 @@
   button {
     font-family: inherit;
   }
+  /* Viền focus đặc (--primary theo theme) để đạt tương phản 3:1 trên nền sáng, tối và Sân khấu (WCAG 1.4.11, 2.4.7);
+     --ring trong suốt chỉ còn dùng làm quầng của ô nhập. Nền biển đặt --focus trắng. */
   :focus-visible {
-    outline: 4px solid var(--ring);
+    outline: 3px solid var(--focus, var(--primary));
     outline-offset: 2px;
   }
 }
@@ -493,6 +495,7 @@
   /* Nút đặt thẳng trên nền biển: vòng focus trắng; chuông là nút tròn trắng chữ mực */
   .wave-on-sea {
     --ring: rgba(255, 255, 255, 0.75);
+    --focus: #ffffff;
   }
   .wave-on-sea .btn-ghost.btn-icon {
     background: #ffffff;
@@ -589,7 +592,7 @@
       transform: none;
     }
     .quiz-card:has(.quiz-card-play .btn:focus-visible) {
-      outline: 4px solid var(--ring);
+      outline: 3px solid var(--focus, var(--primary));
       outline-offset: 2px;
     }
     /* Dấu hiệu chạm được: nút Play tròn nhỏ ở góc ảnh bìa (trang trí, nút thật là cả thẻ). */
