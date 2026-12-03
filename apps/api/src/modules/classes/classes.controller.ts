@@ -119,6 +119,18 @@ export class ClassesController {
     return this.classes.archive(user, classId);
   }
 
+  @Post('classes/:classId/unarchive')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Mở lại lớp đã lưu trữ, nhận người và hoạt động mới (T-12, RB-24)',
+  })
+  unarchive(
+    @CurrentUser() user: AuthUser,
+    @Param('classId', ParseUUIDPipe) classId: string,
+  ): Promise<ClassDetail> {
+    return this.classes.unarchive(user, classId);
+  }
+
   @Post('classes/:classId/rotate-code')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Đổi mã lớp, mã cũ hết hiệu lực (T-12, RB-21)' })

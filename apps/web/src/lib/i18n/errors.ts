@@ -60,6 +60,7 @@ export const ERROR_MESSAGES_EN: Record<
     'The quiz changed or is no longer pending, so this review no longer applies.',
   CLASS_NOT_FOUND: "We couldn't find this class.",
   CLASS_ARCHIVED: 'This class is archived.',
+  CLASS_NOT_ARCHIVED: "This class isn't archived.",
   CLASS_CODE_INVALID: 'This class code is invalid or no longer open.',
   ASSIGNMENT_NOT_FOUND: "We couldn't find this assignment.",
   ASSIGNMENT_CLOSED: 'This assignment is closed.',

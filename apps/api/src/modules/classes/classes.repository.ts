@@ -98,6 +98,9 @@ export interface ClassesRepository {
   /** Ghi archivedAt; lớp và lịch sử hoạt động giữ nguyên. */
   archive(id: string, at: Date): Promise<ClassroomWithStats>;
 
+  /** Xoá archivedAt; lớp nhận thành viên và hoạt động mới như trước khi lưu trữ (RB-24). */
+  unarchive(id: string): Promise<ClassroomWithStats>;
+
   /** Ghi đè mã; mã cũ hết hiệu lực ngay (RB-21). */
   setCode(id: string, code: string): Promise<void>;
 

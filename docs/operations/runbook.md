@@ -112,7 +112,7 @@ Chính sách giữ 12 tháng và tác vụ xoá log định kỳ còn cần ch�
 | Tổ chức / tài khoản | `org.invite`, `org.invite_resend`, `org.invite_accept`, `org.invite_decline`, `org.member_role_change`, `org.member_remove`, `account.activate`, `account.delete` |
 | Quiz                | `quiz.publish` (gồm bản sửa), `quiz.visibility_change`, `quiz.delete`                                                                                             |
 | Kiểm duyệt          | `quiz.public_hide`, `quiz.public_unhide`, `quiz.moderation_approve`, `quiz.moderation_reject`, `quiz.reports_dismiss`                                             |
-| Lớp                 | `class.create`, `class.code_reset`, `class.archive`, `class.learner_remove`, `class.roster_import`, `class.learner_add`                                           |
+| Lớp                 | `class.create`, `class.code_reset`, `class.archive`, `class.unarchive`, `class.learner_remove`, `class.roster_import`, `class.learner_add`                        |
 | Bài giao / bài giấy | `assignment.create`, `assignment.update`, `assignment.reopen`, `assignment.close`, `assignment.regrade`, `paper_exam.publish`                                     |
 | Buổi thi            | `exam_seating.finish`, `exam_seating.reopen`                                                                                                                      |
 | Live                | `live.create`, `live.start`, `live.next_question`, `live.end`, `live.participant_kick`, `live.regrade`                                                            |

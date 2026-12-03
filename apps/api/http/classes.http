@@ -86,6 +86,10 @@ Authorization: Bearer {{teacherToken}}
 POST {{baseUrl}}/classes/{{newClassId}}/archive
 Authorization: Bearer {{teacherToken}}
 
+### Mở lại lớp đã lưu trữ: nhận người và hoạt động mới như trước; lớp chưa lưu trữ trả 409 CLASS_NOT_ARCHIVED (RB-24)
+POST {{baseUrl}}/classes/{{newClassId}}/unarchive
+Authorization: Bearer {{teacherToken}}
+
 ### Thành viên lớp mẫu (mảng, không phân trang)
 # @name members
 GET {{baseUrl}}/classes/{{classId}}/members

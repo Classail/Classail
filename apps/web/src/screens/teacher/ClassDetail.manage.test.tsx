@@ -1,0 +1,190 @@
+import type { ReactNode } from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ClassDetail as ClassDetailView } from '@aquora/contracts';
+import { tr } from '../../lib/i18n';
+import { eClass } from '../../lib/i18n/messages/e-class';
+import ClassDetail from './ClassDetail';
+
+const CLASS_ID = 'class-1';
+
+/** Lớp phía "máy chủ": PATCH và unarchive trong test sửa biến này rồi trả bản mới. */
+let server: ClassDetailView;
+const apiMock = jest.fn();
+const refreshTeacherClasses = jest.fn();
+
+jest.mock('@/lib/router', () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
+  useNavigate: () => jest.fn(),
+  useParams: () => ({ classId: 'class-1' }),
+}));
+
+jest.mock('../../shells', () => ({
+  refreshTeacherClasses: () => refreshTeacherClasses(),
+  TeacherShell: ({
+    title,
+    actions,
+    children,
+  }: {
+    title: ReactNode;
+    actions?: ReactNode;
+    children: ReactNode;
+  }) => (
+    <div>
+      <h1>{title}</h1>
+      {actions}
+      {children}
+    </div>
+  ),
+}));
+
+jest.mock('../../lib/api', () => ({
+  ...jest.requireActual('../../lib/api'),
+  api: (...a: unknown[]) => apiMock(...a),
+}));
+
+jest.mock('./ClassGradebook', () => ({ ClassGradebook: () => null }));
+
+function classView(patch: Partial<ClassDetailView> = {}): ClassDetailView {
+  return {
+    id: CLASS_ID,
+    orgId: 'org-1',
+    orgName: 'Trường Đại học Khoa học Tự nhiên',
+    name: 'CSC22101 · Nhóm 1',
+    code: 'ABC123',
+    archived: false,
+    memberCount: 0,
+    createdAt: '2026-11-20T10:00:00.000Z',
+    liveForm: null,
+    ...patch,
+  };
+}
+
+beforeEach(() => {
+  server = classView();
+  apiMock.mockReset();
+  refreshTeacherClasses.mockReset();
+  apiMock.mockImplementation(
+    async (
+      path: string,
+      opts?: { method?: string; body?: { name: string } },
+    ) => {
+      if (path === `/classes/${CLASS_ID}` && opts?.method === 'PATCH') {
+        server = { ...server, name: opts.body?.name ?? server.name };
+        return server;
+      }
+      if (path === `/classes/${CLASS_ID}/unarchive`) {
+        server = { ...server, archived: false };
+        return server;
+      }
+      if (path === `/classes/${CLASS_ID}`) return server;
+      if (path === `/classes/${CLASS_ID}/members`) return [];
+      if (path === '/assignments' || path === '/quizzes')
+        return { data: [], page: 1, pageSize: 100, total: 0 };
+      throw new Error(`Không có dữ liệu mẫu cho ${path}`);
+    },
+  );
+});
+
+describe('ClassDetail: đổi tên và mở lại lớp', () => {
+  it('đổi tên lớp qua hộp thoại, tiêu đề và thanh bên cập nhật', async () => {
+    const user = userEvent.setup();
+    render(<ClassDetail />);
+    expect(
+      await screen.findByRole('heading', { name: 'CSC22101 · Nhóm 1' }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: tr(eClass, 'detail.rename.button') }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByLabelText(tr(eClass, 'list.nameLabel'));
+    await user.clear(input);
+    await user.type(input, 'CSC22101 · Nhóm 2');
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: tr(eClass, 'detail.rename.save'),
+      }),
+    );
+
+    expect(apiMock).toHaveBeenCalledWith(`/classes/${CLASS_ID}`, {
+      method: 'PATCH',
+      body: { name: 'CSC22101 · Nhóm 2' },
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'CSC22101 · Nhóm 2' }),
+    ).toBeInTheDocument();
+    expect(refreshTeacherClasses).toHaveBeenCalled();
+  });
+
+  it('tên trống thì báo ngay dưới ô, không gọi máy chủ', async () => {
+    const user = userEvent.setup();
+    render(<ClassDetail />);
+    await user.click(
+      await screen.findByRole('button', {
+        name: tr(eClass, 'detail.rename.button'),
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.clear(
+      within(dialog).getByLabelText(tr(eClass, 'list.nameLabel')),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: tr(eClass, 'detail.rename.save'),
+      }),
+    );
+    expect(
+      within(dialog).getByText(tr(eClass, 'list.nameRequired')),
+    ).toBeInTheDocument();
+    expect(apiMock).not.toHaveBeenCalledWith(
+      `/classes/${CLASS_ID}`,
+      expect.objectContaining({ method: 'PATCH' }),
+    );
+  });
+
+  it('lớp đã lưu trữ có nút Mở lại lớp; bấm thì lớp hoạt động lại và có lại nút Lưu trữ', async () => {
+    server = classView({ archived: true });
+    const user = userEvent.setup();
+    render(<ClassDetail />);
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: tr(eClass, 'detail.unarchive.button'),
+      }),
+    );
+
+    expect(apiMock).toHaveBeenCalledWith(`/classes/${CLASS_ID}/unarchive`, {
+      method: 'POST',
+    });
+    expect(
+      await screen.findByRole('button', {
+        name: tr(eClass, 'detail.archive.button'),
+      }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', {
+          name: tr(eClass, 'detail.unarchive.button'),
+        }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(refreshTeacherClasses).toHaveBeenCalled();
+  });
+
+  it('lớp đang hoạt động không có nút Mở lại lớp', async () => {
+    render(<ClassDetail />);
+    expect(
+      await screen.findByRole('button', {
+        name: tr(eClass, 'detail.archive.button'),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {
+        name: tr(eClass, 'detail.unarchive.button'),
+      }),
+    ).not.toBeInTheDocument();
+  });
+});

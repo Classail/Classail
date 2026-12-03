@@ -261,6 +261,7 @@ Môn học và kho quiz theo môn (BRD v0.7 BR-TEA-11, RB-54, RB-55). Môn thu�
 | PATCH       | `/classes/{classId}`                                       | Chủ sở hữu | Đổi tên                                                             | T-12                   |
 | PATCH       | `/classes/{classId}/live-form`                             | Chủ sở hữu | Lưu biểu mẫu mặc định của lớp (`{ "form": { "fields": [...] } }`)   | F13                    |
 | POST        | `/classes/{classId}/archive`                               | Chủ sở hữu | Lưu trữ lớp                                                         | T-12; RB-21            |
+| POST        | `/classes/{classId}/unarchive`                             | Chủ sở hữu | Mở lại lớp đã lưu trữ                                               | T-12; BR-CLS-01, RB-24 |
 | POST        | `/classes/{classId}/rotate-code`                           | Chủ sở hữu | Đổi mã, mã cũ hết hiệu lực                                          | T-12; RB-21            |
 | GET         | `/classes/{classId}/members`                               | Chủ sở hữu | Danh sách lớp                                                       | T-12                   |
 | POST        | `/classes/{classId}/members`                               | Chủ sở hữu | Thêm một sinh viên (MSSV, họ tên, email) không cần tệp              | RB-56, RB-106          |
@@ -274,6 +275,8 @@ Môn học và kho quiz theo môn (BRD v0.7 BR-TEA-11, RB-54, RB-55). Môn thu�
 | GET         | `/me/classes`                                              | NH-TC      | Lớp của tôi                                                         | S-11                   |
 
 `GET /class-enrollments/{code}` chuẩn hóa mã không phân biệt hoa thường và trả `200` với `{ "id": "…", "name": "CSC10004 · Nhóm 2" }` khi mã hợp lệ. Mã không tồn tại hoặc đã bị đổi trả `404 CLASS_CODE_INVALID`; lớp đã lưu trữ trả `409 CLASS_ARCHIVED`. Endpoint không trả roster, email, tên giáo viên hay thông tin tổ chức. Endpoint này chưa gắn giới hạn tần suất; các route có giới hạn liệt kê ở `docs/operations/runbook.md` mục 8.1. Gửi lại email kích hoạt tối đa 5 lần mỗi giờ mỗi người (RB-57) chưa được kiểm (SCRUM-146).
+
+`POST /classes/{classId}/archive` và `POST /classes/{classId}/unarchive` trả `200` với chi tiết lớp (như `GET /classes/{classId}`). Lưu trữ lớp đã lưu trữ trả `409 CLASS_ARCHIVED`; mở lại lớp chưa lưu trữ trả `409 CLASS_NOT_ARCHIVED`. Mở lại xoá mốc lưu trữ: mã lớp hiện tại nhận người mới, giảng viên đổi tên, giao bài và nhập danh sách như trước; roster và lịch sử giữ nguyên (RB-24). Cả hai ghi nhật ký (`class.archive`, `class.unarchive`, RB-69).
 
 Nhập sinh viên vào lớp (F11, SCRUM-146):
 
