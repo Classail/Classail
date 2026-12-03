@@ -64,10 +64,13 @@ enum QuizVisibility {
   PENDING_REVIEW
 }
 
-/// Lần kiểm duyệt được gọi khi nào (RB-99).
+/// Lần kiểm duyệt được gọi khi nào (RB-99). ADMIN_HIDE, ADMIN_UNHIDE: quản trị nền tảng ẩn, bỏ ẩn quiz (RB-68); không
+/// gọi AI, chỉ ghi vào lịch sử kiểm duyệt.
 enum QuizModerationTrigger {
   MAKE_PUBLIC
   REVISION
+  ADMIN_HIDE
+  ADMIN_UNHIDE
 }
 
 /// Kết luận của AI; ERROR khi AI lỗi, hết hạn mức hay chưa cấu hình (quiz chờ người duyệt).
@@ -78,13 +81,15 @@ enum QuizModerationVerdict {
 }
 
 /// AUTO_APPROVED: AI kết luận an toàn. PENDING: chờ quản trị nền tảng. WITHDRAWN: chủ quiz tắt Công khai hoặc
-/// nội dung đã đổi trước khi được duyệt.
+/// nội dung đã đổi trước khi được duyệt. HIDDEN, UNHIDDEN: dòng ghi thao tác ẩn, bỏ ẩn của quản trị nền tảng (RB-68).
 enum QuizModerationStatus {
   AUTO_APPROVED
   PENDING
   APPROVED
   REJECTED
   WITHDRAWN
+  HIDDEN
+  UNHIDDEN
 }
 
 /// MỞ → ĐÓNG, giáo viên đóng thủ công (RB-12).
@@ -849,7 +854,8 @@ model QuizModeration {
   /// quizzes.version lúc kiểm: nội dung đổi sau đó thì lần kiểm này không còn áp dụng.
   quizVersion    Int                   @map("quiz_version")
   trigger        QuizModerationTrigger
-  verdict        QuizModerationVerdict
+  /// null ở dòng ẩn, bỏ ẩn của quản trị nền tảng (không gọi AI).
+  verdict        QuizModerationVerdict?
   /// Nhóm nội dung AI nghi ngờ (QUIZ_MODERATION_CATEGORIES ở contracts); rỗng khi an toàn hay lỗi.
   categories     String[]
   /// Lý do ngắn của AI, hoặc mô tả lỗi khi verdict = ERROR.
@@ -859,7 +865,7 @@ model QuizModeration {
   status         QuizModerationStatus
   decidedById    String?               @map("decided_by_id") @db.Uuid
   decidedAt      DateTime?             @map("decided_at") @db.Timestamptz(3)
-  /// Lý do từ chối gửi chủ quiz (RB-98).
+  /// Lý do quản trị nền tảng ghi khi từ chối, ẩn hay bỏ ẩn; lý do từ chối, ẩn được gửi chủ quiz (RB-98, RB-68).
   decisionReason String?               @map("decision_reason")
   createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
 

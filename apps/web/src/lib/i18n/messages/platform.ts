@@ -56,10 +56,14 @@ export const platform = defineMessages(
       APPROVED: 'Đã duyệt',
       REJECTED: 'Đã từ chối',
       WITHDRAWN: 'Đã rút',
+      HIDDEN: 'Đã ẩn',
+      UNHIDDEN: 'Đã bỏ ẩn',
     },
     trigger: {
       MAKE_PUBLIC: 'Bật Công khai',
       REVISION: 'Xuất bản bản sửa',
+      ADMIN_HIDE: 'Ẩn khỏi trang công khai',
+      ADMIN_UNHIDE: 'Bỏ ẩn',
     },
     quiz: {
       back: 'Về hàng chờ',
@@ -97,7 +101,10 @@ export const platform = defineMessages(
       hideText:
         'Quiz về riêng tư và không bật Công khai lại được cho tới khi bỏ ẩn. Chủ quiz vẫn dùng quiz cho lớp và live của mình.',
       reasonLabel: 'Lý do gửi chủ quiz',
-      reasonHint: 'Tối đa 500 ký tự. Chủ quiz không biết ai báo cáo.',
+      rejectHint:
+        'Tối đa 500 ký tự. Lý do được gửi kèm thông báo từ chối cho chủ quiz.',
+      hideHint:
+        'Tối đa 500 ký tự. Lý do được gửi kèm thông báo ẩn quiz cho chủ quiz.',
       reasonRequired: 'Ghi lý do để chủ quiz biết cần sửa gì.',
     },
     toast: {
@@ -163,10 +170,14 @@ export const platform = defineMessages(
       APPROVED: 'Approved',
       REJECTED: 'Rejected',
       WITHDRAWN: 'Withdrawn',
+      HIDDEN: 'Hidden',
+      UNHIDDEN: 'Unhidden',
     },
     trigger: {
       MAKE_PUBLIC: 'Made public',
       REVISION: 'Revision published',
+      ADMIN_HIDE: 'Hidden from public pages',
+      ADMIN_UNHIDE: 'Unhidden',
     },
     quiz: {
       back: 'Back to queues',
@@ -204,7 +215,10 @@ export const platform = defineMessages(
       hideText:
         "The quiz goes back to private and can't be made public again until it's unhidden. The owner can still use it for their classes and live sessions.",
       reasonLabel: 'Reason for the owner',
-      reasonHint: "Up to 500 characters. The owner won't know who reported it.",
+      rejectHint:
+        'Up to 500 characters. The reason is sent to the owner with the rejection notification.',
+      hideHint:
+        'Up to 500 characters. The reason is sent to the owner with the notification that the quiz was hidden.',
       reasonRequired: 'Give a reason so the owner knows what to fix.',
     },
     toast: {

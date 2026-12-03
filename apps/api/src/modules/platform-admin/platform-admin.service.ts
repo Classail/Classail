@@ -139,7 +139,8 @@ export class PlatformAdminService {
   /**
    * POST /platform-admin/quizzes/{quizId}/hide — ẩn khỏi trang công khai (RB-68).
    * Quy tắc: quiz bị ẩn về PRIVATE, không bật Công khai lại được (QUIZ_PUBLIC_BLOCKED ở quizzes); báo cáo chưa xử lý
-   * và lần kiểm đang chờ được đóng; chủ quiz vẫn dùng quiz cho lớp, live của mình. Đã ẩn thì giữ nguyên (idempotent).
+   * và lần kiểm đang chờ được đóng; chủ quiz vẫn dùng quiz cho lớp, live của mình. Lịch sử kiểm duyệt thêm một dòng
+   * ADMIN_HIDE/HIDDEN có người ẩn, giờ, lý do (DR-28). Đã ẩn thì giữ nguyên (idempotent).
    */
   async hide(
     user: AuthUser,
@@ -151,6 +152,9 @@ export class PlatformAdminService {
     if (quiz.publicHiddenAt === null) {
       await this.repo.hide({
         quizId,
+        quizVersion: quiz.version,
+        adminId: user.id,
+        reason: dto.reason,
         at: this.clock.now(),
         notice: {
           accountId: quiz.owner.id,
@@ -163,13 +167,19 @@ export class PlatformAdminService {
     return this.getQuiz(user, quizId);
   }
 
-  /** POST /platform-admin/quizzes/{quizId}/unhide — bỏ ẩn; quiz vẫn riêng tư, chủ quiz bật lại thì kiểm duyệt lại. */
+  /**
+   * POST /platform-admin/quizzes/{quizId}/unhide — bỏ ẩn; quiz vẫn riêng tư, chủ quiz bật lại thì kiểm duyệt lại.
+   * Lịch sử kiểm duyệt thêm một dòng ADMIN_UNHIDE/UNHIDDEN có người bỏ ẩn, giờ. Chưa ẩn thì giữ nguyên.
+   */
   async unhide(user: AuthUser, quizId: string): Promise<PlatformQuizView> {
     this.assertPlatformAdmin(user);
     const quiz = await this.findQuiz(quizId);
     if (quiz.publicHiddenAt !== null) {
       await this.repo.unhide({
         quizId,
+        quizVersion: quiz.version,
+        adminId: user.id,
+        at: this.clock.now(),
         notice: {
           accountId: quiz.owner.id,
           title: 'Quiz được bỏ ẩn',

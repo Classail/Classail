@@ -220,13 +220,15 @@ function QuizReview({
             {t('action.unhide')}
           </Button>
         ) : (
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => setDialog('hide')}
-          >
-            {t('action.hide')}
-          </Button>
+          quiz.visibility === 'PUBLIC' && (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setDialog('hide')}
+            >
+              {t('action.hide')}
+            </Button>
+          )
         )}
         {openReports > 0 && !quiz.hiddenAt && (
           <Button
@@ -341,6 +343,7 @@ function QuizReview({
           quiz.moderations.map((m) => (
             <div
               key={m.id}
+              data-testid="history-row"
               style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
             >
               <span
@@ -351,7 +354,9 @@ function QuizReview({
                   alignItems: 'center',
                 }}
               >
-                <span className="badge tone-neutral">
+                <span
+                  className={`badge ${m.status === 'HIDDEN' ? 'tone-warning' : 'tone-neutral'}`}
+                >
                   {t(`status.${m.status}`)}
                 </span>
                 <span className="sm">{t(`trigger.${m.trigger}`)}</span>
@@ -401,7 +406,11 @@ function QuizReview({
           </p>
           <TextArea
             label={t('dialog.reasonLabel')}
-            hint={t('dialog.reasonHint')}
+            hint={
+              dialog === 'reject'
+                ? t('dialog.rejectHint')
+                : t('dialog.hideHint')
+            }
             value={reason}
             maxLength={PLATFORM_DECISION_REASON_MAX_LENGTH}
             error={reasonError}

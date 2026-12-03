@@ -76,11 +76,30 @@ export interface PlatformAdminRepository {
     notice: OwnerNotice;
   }): Promise<void>;
 
-  /** Ẩn: publicHiddenAt, PRIVATE, báo cáo chưa xử lý thành đã xử lý, lần kiểm PENDING thành WITHDRAWN. */
-  hide(input: { quizId: string; at: Date; notice: OwnerNotice }): Promise<void>;
+  /**
+   * Ẩn: publicHiddenAt, PRIVATE, báo cáo chưa xử lý thành đã xử lý, lần kiểm PENDING thành WITHDRAWN; thêm một dòng
+   * lịch sử kiểm duyệt ADMIN_HIDE/HIDDEN kèm người ẩn, giờ, lý do.
+   */
+  hide(input: {
+    quizId: string;
+    quizVersion: number;
+    adminId: string;
+    reason: string;
+    at: Date;
+    notice: OwnerNotice;
+  }): Promise<void>;
 
-  /** Bỏ ẩn: publicHiddenAt null; quiz vẫn PRIVATE, chủ quiz bật lại thì kiểm duyệt lại. */
-  unhide(input: { quizId: string; notice: OwnerNotice }): Promise<void>;
+  /**
+   * Bỏ ẩn: publicHiddenAt null; quiz vẫn PRIVATE, chủ quiz bật lại thì kiểm duyệt lại. Thêm một dòng lịch sử kiểm duyệt
+   * ADMIN_UNHIDE/UNHIDDEN kèm người bỏ ẩn, giờ.
+   */
+  unhide(input: {
+    quizId: string;
+    quizVersion: number;
+    adminId: string;
+    at: Date;
+    notice: OwnerNotice;
+  }): Promise<void>;
 
   /** Bỏ qua báo cáo: báo cáo chưa xử lý thành đã xử lý; trả số báo cáo đã xử lý. */
   dismissReports(quizId: string, at: Date): Promise<number>;

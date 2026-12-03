@@ -42,10 +42,14 @@ export interface ReportQueueItem {
   lastReportedAt: IsoDate;
 }
 
+/**
+ * Một dòng lịch sử kiểm duyệt: lần AI kiểm (MAKE_PUBLIC, REVISION) hoặc thao tác ẩn, bỏ ẩn của quản trị nền tảng
+ * (ADMIN_HIDE, ADMIN_UNHIDE; verdict null, decisionReason là lý do ẩn).
+ */
 export interface PlatformModerationView {
   id: Id;
   trigger: QuizModerationTrigger;
-  verdict: QuizModerationVerdict;
+  verdict: QuizModerationVerdict | null;
   categories: QuizModerationCategory[];
   aiReason: string;
   aiModel: string | null;
