@@ -1,4 +1,5 @@
 import type {
+  Locale,
   Notification,
   NotificationKind,
 } from '../../generated/prisma/client';
@@ -43,6 +44,9 @@ export interface NotificationsRepository {
 
   /** Đặt readAt = `at` cho mọi thông báo chưa đọc của tài khoản; trả số dòng đã đổi. */
   markAllRead(accountId: string, at: Date): Promise<number>;
+
+  /** Ngôn ngữ giao diện của các tài khoản (để viết thông báo theo ngôn ngữ người nhận); id không có thì bỏ qua. */
+  localesOf(accountIds: string[]): Promise<Map<string, Locale>>;
 
   /** Tạo nhiều thông báo trong một lệnh; trả số dòng đã tạo. */
   createMany(data: NotificationData[]): Promise<number>;

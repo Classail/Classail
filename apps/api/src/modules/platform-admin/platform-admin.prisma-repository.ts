@@ -79,7 +79,7 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
     const quiz = await this.prisma.db.quiz.findUnique({
       where: { id: quizId },
       include: {
-        owner: { select: { id: true, name: true } },
+        owner: { select: { id: true, name: true, locale: true } },
         questions: { orderBy: { position: 'asc' } },
         moderations: { orderBy: { createdAt: 'desc' } },
         reports: {
@@ -122,7 +122,9 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
   findModeration(id: string): Promise<ModerationWithQuiz | null> {
     return this.prisma.db.quizModeration.findUnique({
       where: { id },
-      include: { quiz: true },
+      include: {
+        quiz: { include: { owner: { select: { locale: true } } } },
+      },
     });
   }
 

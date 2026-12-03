@@ -11,7 +11,7 @@ import {
   type EssayAiBudgetReachedEvent,
   type InvitationCreatedEvent,
 } from '../../common/events';
-import type { Notification } from '../../generated/prisma/client';
+import type { Locale, Notification } from '../../generated/prisma/client';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import type {
@@ -26,6 +26,74 @@ import {
   type NotificationsRepository,
 } from './notifications.repository';
 
+/** Tiêu đề và nội dung một thông báo. */
+interface NoticeText {
+  title: string;
+  text: string;
+}
+
+/**
+ * Chữ của thông báo theo ngôn ngữ giao diện người nhận (Account.locale). Thông báo lưu sẵn title, text nên phải viết
+ * đúng ngôn ngữ lúc tạo; tên lớp, tổ chức, bài do người dùng đặt giữ nguyên.
+ */
+const NOTICE: Record<
+  Locale,
+  {
+    roles: Record<InvitationCreatedEvent['role'], string>;
+    invitation: (e: InvitationCreatedEvent, role: string) => NoticeText;
+    assignmentClosed: (title: string) => NoticeText;
+    classMemberAdded: (e: ClassMemberAddedEvent) => NoticeText;
+    essayAiBudgetReached: (e: EssayAiBudgetReachedEvent) => NoticeText;
+  }
+> = {
+  VI: {
+    roles: { ADMIN: 'Quản trị', TEACHER: 'Giảng viên', LEARNER: 'Người học' },
+    invitation: (e, role) => ({
+      title: `Lời mời vào ${e.orgName}`,
+      text: `${e.invitedByName} mời bạn tham gia với vai trò ${role}. Lời mời hết hạn sau 7 ngày.`,
+    }),
+    assignmentClosed: (title) => ({
+      title: `Bài đã đóng: ${title}`,
+      text: 'Kết quả của bạn đã được công bố.',
+    }),
+    classMemberAdded: (e) => ({
+      title: `Bạn được thêm vào lớp ${e.className}`,
+      text: `Giảng viên ${e.teacherName} đã thêm bạn vào lớp ${e.className} thuộc ${e.orgName}.`,
+    }),
+    essayAiBudgetReached: (e) => ({
+      title: `AI dừng gợi ý: ${e.examTitle}`,
+      text: `Đã chạm ${
+        e.scope === 'EXAM'
+          ? 'hạn mức chi phí của bài'
+          : 'hạn mức chi phí AI của tháng'
+      }. Các câu chưa có gợi ý chuyển "Cần chấm tay"; bạn vẫn chấm và duyệt bình thường.`,
+    }),
+  },
+  EN: {
+    roles: { ADMIN: 'Admin', TEACHER: 'Teacher', LEARNER: 'Learner' },
+    invitation: (e, role) => ({
+      title: `Invitation to ${e.orgName}`,
+      text: `${e.invitedByName} invited you to join as ${role}. The invitation expires in 7 days.`,
+    }),
+    assignmentClosed: (title) => ({
+      title: `Assignment closed: ${title}`,
+      text: 'Your results have been released.',
+    }),
+    classMemberAdded: (e) => ({
+      title: `You were added to class ${e.className}`,
+      text: `Teacher ${e.teacherName} added you to class ${e.className} at ${e.orgName}.`,
+    }),
+    essayAiBudgetReached: (e) => ({
+      title: `AI suggestions stopped: ${e.examTitle}`,
+      text: `${
+        e.scope === 'EXAM'
+          ? "The exam's cost limit"
+          : 'The monthly AI cost limit'
+      } was reached. Answers without a suggestion are now "Needs manual grading"; you can still grade and review as usual.`,
+    }),
+  },
+};
+
 /**
  * Use case của thông báo trong ứng dụng (E2, SCRUM-90). Đặc tả sống: hành động markRead, markAllRead và phần tạo
  * thông báo trong invite ở apps/web/src/mock/store.ts; màn N-01 (NotificationsPage.tsx); mẫu nội dung ở mock/seed.ts.
@@ -33,6 +101,9 @@ import {
  * Mô-đun không được gọi trực tiếp: organizations và assignments phát sự kiện (common/events.ts), service này nghe
  * bằng @OnEvent. Listener lỗi chỉ ghi log (suppressErrors mặc định của @nestjs/event-emitter), không làm hỏng
  * thao tác phát sự kiện. Mẫu cách viết: QuizzesService.list() và get() ở modules/quizzes.
+ *
+ * Chữ của thông báo viết theo ngôn ngữ của từng người nhận (NOTICE, Account.locale); các câu tiếng Việt ghi trong
+ * JSDoc từng listener là bản VI.
  */
 @Injectable()
 export class NotificationsService {
@@ -114,19 +185,13 @@ export class NotificationsService {
   async onInvitationCreated(event: InvitationCreatedEvent): Promise<void> {
     if (!event.accountId) return;
 
-    const roleLabel =
-      event.role === 'ADMIN'
-        ? 'Quản trị'
-        : event.role === 'TEACHER'
-          ? 'Giảng viên'
-          : 'Người học';
-
+    const locale = await this.localeOf(event.accountId);
+    const notice = NOTICE[locale];
     await this.repo.createMany([
       {
         accountId: event.accountId,
         kind: 'INVITE',
-        title: `Lời mời vào ${event.orgName}`,
-        text: `${event.invitedByName} mời bạn tham gia với vai trò ${roleLabel}. Lời mời hết hạn sau 7 ngày.`,
+        ...notice.invitation(event, notice.roles[event.role]),
         memberId: event.memberId,
       },
     ]);
@@ -143,16 +208,9 @@ export class NotificationsService {
   async onAssignmentClosed(event: AssignmentClosedEvent): Promise<void> {
     if (!event.recipientIds || event.recipientIds.length === 0) return;
 
-    const notifications: NotificationData[] = event.recipientIds.map(
-      (recipientId) => ({
-        accountId: recipientId,
-        kind: 'SYSTEM',
-        title: `Bài đã đóng: ${event.title}`,
-        text: 'Kết quả của bạn đã được công bố.',
-        memberId: null,
-      }),
+    await this.createForEach(event.recipientIds, (locale) =>
+      NOTICE[locale].assignmentClosed(event.title),
     );
-    await this.repo.createMany(notifications);
   }
 
   /**
@@ -162,14 +220,8 @@ export class NotificationsService {
   @OnEvent(EVENTS.classMemberAdded)
   async onClassMemberAdded(event: ClassMemberAddedEvent): Promise<void> {
     if (event.recipientIds.length === 0) return;
-    await this.repo.createMany(
-      event.recipientIds.map((accountId) => ({
-        accountId,
-        kind: 'SYSTEM' as const,
-        title: `Bạn được thêm vào lớp ${event.className}`,
-        text: `Giảng viên ${event.teacherName} đã thêm bạn vào lớp ${event.className} thuộc ${event.orgName}.`,
-        memberId: null,
-      })),
+    await this.createForEach(event.recipientIds, (locale) =>
+      NOTICE[locale].classMemberAdded(event),
     );
   }
 
@@ -181,19 +233,29 @@ export class NotificationsService {
   async onEssayAiBudgetReached(
     event: EssayAiBudgetReachedEvent,
   ): Promise<void> {
-    const limit =
-      event.scope === 'EXAM'
-        ? 'hạn mức chi phí của bài'
-        : 'hạn mức chi phí AI của tháng';
-    await this.repo.createMany([
-      {
-        accountId: event.accountId,
-        kind: 'SYSTEM',
-        title: `AI dừng gợi ý: ${event.examTitle}`,
-        text: `Đã chạm ${limit}. Các câu chưa có gợi ý chuyển "Cần chấm tay"; bạn vẫn chấm và duyệt bình thường.`,
-        memberId: null,
-      },
-    ]);
+    await this.createForEach([event.accountId], (locale) =>
+      NOTICE[locale].essayAiBudgetReached(event),
+    );
+  }
+
+  /** Ngôn ngữ giao diện của một tài khoản; không tìm thấy thì tiếng Việt (mặc định của Account.locale). */
+  private async localeOf(accountId: string): Promise<Locale> {
+    return (await this.repo.localesOf([accountId])).get(accountId) ?? 'VI';
+  }
+
+  /** Mỗi người nhận một thông báo SYSTEM (memberId null), chữ theo ngôn ngữ của người đó; tạo một lần bằng createMany. */
+  private async createForEach(
+    accountIds: string[],
+    build: (locale: Locale) => NoticeText,
+  ): Promise<void> {
+    const locales = await this.repo.localesOf(accountIds);
+    const notifications: NotificationData[] = accountIds.map((accountId) => ({
+      accountId,
+      kind: 'SYSTEM',
+      ...build(locales.get(accountId) ?? 'VI'),
+      memberId: null,
+    }));
+    await this.repo.createMany(notifications);
   }
 
   /**

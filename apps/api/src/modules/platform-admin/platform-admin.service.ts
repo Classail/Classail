@@ -7,6 +7,7 @@ import type {
   ReportQueueItem,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import type { Locale } from '../../generated/prisma/client';
 import { AppError } from '../../common/errors/app-error';
 import { EVENTS, type AuditActionEvent } from '../../common/events';
 import { paginate, toSkipTake } from '../../common/http/paginated';
@@ -20,15 +21,74 @@ import {
 } from './platform-admin.mapper';
 import {
   PLATFORM_ADMIN_REPOSITORY,
+  type OwnerNotice,
   type PlatformAdminRepository,
 } from './platform-admin.repository';
+
+/**
+ * Chữ thông báo gửi chủ quiz theo ngôn ngữ giao diện của chủ quiz (Account.locale). Tên quiz và lý do quản trị nhập
+ * giữ nguyên văn.
+ */
+const NOTICE: Record<
+  Locale,
+  {
+    approved: (title: string, publish: boolean) => OwnerNoticeText;
+    rejected: (title: string, reason: string) => OwnerNoticeText;
+    hidden: (title: string, reason: string) => OwnerNoticeText;
+    unhidden: (title: string) => OwnerNoticeText;
+  }
+> = {
+  VI: {
+    approved: (title, publish) => ({
+      title: 'Quiz đã được duyệt',
+      text: publish
+        ? `Quiz "${title}" đã được duyệt và hiện ở trang chủ.`
+        : `Bản sửa của quiz "${title}" đã được duyệt.`,
+    }),
+    rejected: (title, reason) => ({
+      title: 'Quiz chưa được công khai',
+      text: `Quiz "${title}" chưa được công khai. Lý do: ${reason}`,
+    }),
+    hidden: (title, reason) => ({
+      title: 'Quiz bị ẩn khỏi trang công khai',
+      text: `Quiz "${title}" bị ẩn khỏi trang công khai và không bật Công khai lại được. Bạn vẫn dùng quiz cho lớp và live của mình. Lý do: ${reason}`,
+    }),
+    unhidden: (title) => ({
+      title: 'Quiz được bỏ ẩn',
+      text: `Quiz "${title}" đã được bỏ ẩn. Bạn có thể bật Công khai lại; quiz sẽ được kiểm duyệt trước khi hiện ở trang chủ.`,
+    }),
+  },
+  EN: {
+    approved: (title, publish) => ({
+      title: 'Quiz approved',
+      text: publish
+        ? `Quiz "${title}" was approved and now appears on the home page.`
+        : `The revision of quiz "${title}" was approved.`,
+    }),
+    rejected: (title, reason) => ({
+      title: 'Quiz not made public',
+      text: `Quiz "${title}" was not made public. Reason: ${reason}`,
+    }),
+    hidden: (title, reason) => ({
+      title: 'Quiz hidden from public pages',
+      text: `Quiz "${title}" was hidden from public pages and can't be made public again. You can still use it for your classes and live sessions. Reason: ${reason}`,
+    }),
+    unhidden: (title) => ({
+      title: 'Quiz unhidden',
+      text: `Quiz "${title}" was unhidden. You can turn Public on again; the quiz will be reviewed before it appears on the home page.`,
+    }),
+  },
+};
+
+type OwnerNoticeText = Omit<OwnerNotice, 'accountId'>;
 
 /**
  * Use case của quản trị nền tảng (F52, BRD v1.0 BR-15, BR-21, RB-67, RB-68, RB-98, Q15).
  * Quy tắc chung:
  * - Chỉ tài khoản có cờ isPlatformAdmin (đội vận hành đặt bằng SQL); người khác, kể cả quản trị tổ chức, nhận
  *   403 PLATFORM_ADMIN_ONLY. Quản trị nền tảng vẫn là tài khoản thường ở các màn khác.
- * - Mỗi quyết định gửi thông báo trong ứng dụng cho chủ quiz và phát EVENTS.auditAction (RB-69).
+ * - Mỗi quyết định gửi thông báo trong ứng dụng cho chủ quiz (chữ theo ngôn ngữ của chủ quiz, NOTICE) và phát
+ *   EVENTS.auditAction (RB-69).
  */
 @Injectable()
 export class PlatformAdminService {
@@ -98,10 +158,7 @@ export class PlatformAdminService {
       at: this.clock.now(),
       notice: {
         accountId: m.quiz.ownerId,
-        title: 'Quiz đã được duyệt',
-        text: publish
-          ? `Quiz "${m.quiz.title}" đã được duyệt và hiện ở trang chủ.`
-          : `Bản sửa của quiz "${m.quiz.title}" đã được duyệt.`,
+        ...NOTICE[m.quiz.owner.locale].approved(m.quiz.title, publish),
       },
     });
     this.audit(user, 'quiz.moderation_approve', m.quizId);
@@ -128,8 +185,7 @@ export class PlatformAdminService {
       at: this.clock.now(),
       notice: {
         accountId: m.quiz.ownerId,
-        title: 'Quiz chưa được công khai',
-        text: `Quiz "${m.quiz.title}" chưa được công khai. Lý do: ${dto.reason}`,
+        ...NOTICE[m.quiz.owner.locale].rejected(m.quiz.title, dto.reason),
       },
     });
     this.audit(user, 'quiz.moderation_reject', m.quizId);
@@ -158,8 +214,7 @@ export class PlatformAdminService {
         at: this.clock.now(),
         notice: {
           accountId: quiz.owner.id,
-          title: 'Quiz bị ẩn khỏi trang công khai',
-          text: `Quiz "${quiz.title}" bị ẩn khỏi trang công khai và không bật Công khai lại được. Bạn vẫn dùng quiz cho lớp và live của mình. Lý do: ${dto.reason}`,
+          ...NOTICE[quiz.owner.locale].hidden(quiz.title, dto.reason),
         },
       });
       this.audit(user, 'quiz.public_hide', quizId);
@@ -182,8 +237,7 @@ export class PlatformAdminService {
         at: this.clock.now(),
         notice: {
           accountId: quiz.owner.id,
-          title: 'Quiz được bỏ ẩn',
-          text: `Quiz "${quiz.title}" đã được bỏ ẩn. Bạn có thể bật Công khai lại; quiz sẽ được kiểm duyệt trước khi hiện ở trang chủ.`,
+          ...NOTICE[quiz.owner.locale].unhidden(quiz.title),
         },
       });
       this.audit(user, 'quiz.public_unhide', quizId);

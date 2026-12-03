@@ -44,6 +44,7 @@ async function setup() {
     findById: jest.fn(),
     setReadAt: jest.fn(),
     markAllRead: jest.fn(),
+    localesOf: jest.fn().mockResolvedValue(new Map()),
     createMany: jest.fn(),
   };
   const moduleRef = await Test.createTestingModule({
@@ -316,6 +317,90 @@ describe('NotificationsService', () => {
       expect(repo.createMany).toHaveBeenLastCalledWith([
         expect.objectContaining({
           text: expect.stringContaining('hạn mức chi phí AI của tháng'),
+        }),
+      ]);
+    });
+  });
+
+  describe('theo ngôn ngữ người nhận (Account.locale)', () => {
+    it('mỗi người nhận một thông báo đúng ngôn ngữ của mình; không rõ thì tiếng Việt', async () => {
+      const { service, repo } = await setup();
+      repo.localesOf.mockResolvedValue(
+        new Map([
+          ['sv-en', 'EN'],
+          ['sv-vi', 'VI'],
+        ]),
+      );
+      await service.onAssignmentClosed({
+        assignmentId: 'a-1',
+        title: 'Bài kiểm tra số 1',
+        recipientIds: ['sv-en', 'sv-vi', 'sv-khong-ro'],
+      });
+      expect(repo.localesOf).toHaveBeenCalledWith([
+        'sv-en',
+        'sv-vi',
+        'sv-khong-ro',
+      ]);
+      expect(repo.createMany).toHaveBeenCalledWith([
+        expect.objectContaining({
+          accountId: 'sv-en',
+          title: 'Assignment closed: Bài kiểm tra số 1',
+          text: 'Your results have been released.',
+        }),
+        expect.objectContaining({
+          accountId: 'sv-vi',
+          title: 'Bài đã đóng: Bài kiểm tra số 1',
+        }),
+        expect.objectContaining({
+          accountId: 'sv-khong-ro',
+          title: 'Bài đã đóng: Bài kiểm tra số 1',
+        }),
+      ]);
+    });
+
+    it('lời mời, thêm vào lớp, AI dừng gợi ý viết tiếng Anh cho người chọn English', async () => {
+      const { service, repo } = await setup();
+      repo.localesOf.mockResolvedValue(new Map([['gv-en', 'EN']]));
+      await service.onInvitationCreated({
+        memberId: 'm-1',
+        orgId: 'o-1',
+        orgName: 'HCMUS',
+        email: 'ha.nt@hcmus.edu.vn',
+        role: 'TEACHER',
+        accountId: 'gv-en',
+        invitedByName: 'Lê Quang Vinh',
+        activationToken: null,
+      });
+      await service.onClassMemberAdded({
+        recipientIds: ['gv-en'],
+        classId: 'c-1',
+        className: 'CSC10004 · Nhóm 2',
+        orgName: 'HCMUS',
+        teacherName: 'Nguyễn Thu Hà',
+      });
+      await service.onEssayAiBudgetReached({
+        accountId: 'gv-en',
+        examId: 'e-1',
+        examTitle: 'Giữa kỳ CSC10004',
+        scope: 'MONTH',
+      });
+      const created = repo.createMany.mock.calls.map(([rows]) => rows[0]);
+      expect(created).toEqual([
+        expect.objectContaining({
+          kind: 'INVITE',
+          title: 'Invitation to HCMUS',
+          text: 'Lê Quang Vinh invited you to join as Teacher. The invitation expires in 7 days.',
+          memberId: 'm-1',
+        }),
+        expect.objectContaining({
+          title: 'You were added to class CSC10004 · Nhóm 2',
+          text: 'Teacher Nguyễn Thu Hà added you to class CSC10004 · Nhóm 2 at HCMUS.',
+        }),
+        expect.objectContaining({
+          title: 'AI suggestions stopped: Giữa kỳ CSC10004',
+          text: expect.stringContaining(
+            'The monthly AI cost limit was reached.',
+          ),
         }),
       ]);
     });
