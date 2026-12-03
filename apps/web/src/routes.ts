@@ -34,6 +34,11 @@ export const P = {
   forbidden: '/forbidden', // C-06
   forbiddenRole: '/forbidden?type=role', // C-06: trang thuộc giao diện khác
   forbiddenOrg: '/forbidden?type=org', // C-06: lớp, giao bài, Người học chỉ có trong tổ chức
+  // C-06: trang cần vai trò `need` trong tổ chức. Người đã ở trong tổ chức thấy "cần vai trò …";
+  // người chưa thuộc tổ chức nào thấy như forbiddenOrg.
+  forbiddenNeed: (need: Mode) => `/forbidden?type=org&need=${need}`,
+  forbiddenClass: '/forbidden?type=class', // C-06: Giảng viên mở lớp của giảng viên khác
+  forbiddenGeneric: '/forbidden?type=generic', // C-06: nội dung thuộc người khác
   // C-07 Cài đặt là hộp thoại, không phải trang: liên kết này mở trang vào kèm hộp Cài đặt ở mục cho trước.
   settings: (section: SettingsSection = 'account') =>
     `/?${SETTINGS_PARAM}=${section}`,

@@ -29,7 +29,8 @@ export function ClassGradebook({ classId }: { classId: string }) {
   const t = useT(eClass);
   const tc = useT(common);
   const localeTag = useLocaleTag();
-  if (q.error && isClassForbidden(q.error)) return <Forbidden />;
+  if (q.error && isClassForbidden(q.error))
+    return <Forbidden error={q.error} kind="class" />;
   if (q.state === 'loading')
     return (
       <SkelTable

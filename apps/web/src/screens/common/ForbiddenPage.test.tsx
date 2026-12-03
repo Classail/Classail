@@ -1,0 +1,154 @@
+import type { ReactNode } from 'react';
+import { render, screen } from '@testing-library/react';
+import type { MeResponse, Mode } from '@aquora/contracts';
+import { ApiError } from '../../lib/api';
+import { RequireMode, RequireOrgTeacher } from '../../components/Guards';
+import { Forbidden } from '../teacher/Gate';
+import { ForbiddenPage } from './StatusPages';
+
+let redirects: string[] = [];
+let search = new URLSearchParams();
+let me: MeResponse | null = null;
+
+jest.mock('@/lib/router', () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
+  Navigate: ({ to }: { to: string }) => {
+    redirects.push(to);
+    return null;
+  },
+  useLocation: () => ({ pathname: '/', search: '' }),
+  useSearchParams: () => [search],
+}));
+
+jest.mock('@/lib/session', () => {
+  const actual = jest.requireActual('@/lib/session');
+  return {
+    ...actual,
+    useMe: () => me,
+    useSession: (pick: (s: unknown) => unknown) =>
+      pick({ mode: 'teacher', setMode: jest.fn() }),
+  };
+});
+
+jest.mock('../../mock/demo', () => ({ useIsMobile: () => false }));
+jest.mock('../../shells', () => ({
+  PublicShell: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
+const account = (
+  role: 'TEACHER' | 'LEARNER' | null,
+  modes: Mode[],
+): MeResponse =>
+  ({
+    id: 'me',
+    email: 'nguoidung@hcmus.edu.vn',
+    name: 'Người dùng',
+    memberships: role
+      ? [{ orgId: 'hcmus', orgName: 'Trường ĐH Khoa học Tự nhiên', role }]
+      : [],
+    modes,
+    canTeachClasses: role === 'TEACHER',
+  }) as unknown as MeResponse;
+
+const teacher = () => account('TEACHER', ['teacher']);
+const learner = () => account('LEARNER', ['teacher', 'learner']);
+const outsider = () => account(null, ['teacher']);
+
+/** Lấy đường dẫn trang Không có quyền mà `ui` chuyển tới rồi hiện trang đó. */
+function followRedirect(ui: ReactNode) {
+  redirects = [];
+  render(<>{ui}</>);
+  expect(redirects).toHaveLength(1);
+  const [, query = ''] = redirects[0].split('?');
+  search = new URLSearchParams(query);
+  document.body.innerHTML = '';
+  render(<ForbiddenPage />);
+  return document.body.textContent ?? '';
+}
+
+beforeEach(() => {
+  redirects = [];
+  search = new URLSearchParams();
+});
+
+describe('Trang Không có quyền chọn thông báo theo ngữ cảnh', () => {
+  it('Giảng viên mở lớp của giảng viên khác (NOT_OWNER): thông báo không phải lớp của bạn, không nói chuyện làm bài', () => {
+    me = teacher();
+    const text = followRedirect(
+      <Forbidden
+        error={new ApiError(403, 'NOT_OWNER', 'Không phải lớp của bạn.')}
+        kind="class"
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Đây không phải lớp của bạn' }),
+    ).toBeInTheDocument();
+    expect(text).not.toContain('Bài này được giao cho lớp khác');
+    expect(text).not.toContain('CSC10004');
+    expect(screen.queryByText('Vào lớp bằng mã')).not.toBeInTheDocument();
+  });
+
+  it('Người học trong tổ chức mở /teacher/classes: báo cần vai trò Giảng viên, không báo "chỉ có trong tổ chức"', () => {
+    me = learner();
+    const text = followRedirect(
+      <RequireOrgTeacher>
+        <p>Lớp của tôi</p>
+      </RequireOrgTeacher>,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Trang này dành cho Giảng viên' }),
+    ).toBeInTheDocument();
+    expect(text).not.toContain('Trang này chỉ có trong tổ chức');
+  });
+
+  it('Người học trong tổ chức mở /org/members: báo cần vai trò Quản trị tổ chức', () => {
+    me = learner();
+    const text = followRedirect(
+      <RequireMode mode="admin">
+        <p>Thành viên</p>
+      </RequireMode>,
+    );
+    expect(
+      screen.getByRole('heading', {
+        name: 'Trang này dành cho Quản trị tổ chức',
+      }),
+    ).toBeInTheDocument();
+    expect(text).not.toContain('Trang này chỉ có trong tổ chức');
+  });
+
+  it('API trả ORG_ROLE_REQUIRED ở màn lớp: báo cần vai trò Giảng viên', () => {
+    me = learner();
+    followRedirect(
+      <Forbidden
+        error={new ApiError(403, 'ORG_ROLE_REQUIRED', 'Cần vai trò.')}
+        kind="class"
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Trang này dành cho Giảng viên' }),
+    ).toBeInTheDocument();
+  });
+
+  it('Tài khoản chưa thuộc tổ chức nào mở /teacher/classes: vẫn báo trang chỉ có trong tổ chức', () => {
+    me = outsider();
+    followRedirect(
+      <RequireOrgTeacher>
+        <p>Lớp của tôi</p>
+      </RequireOrgTeacher>,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Trang này chỉ có trong tổ chức' }),
+    ).toBeInTheDocument();
+  });
+
+  it('Học sinh mở bài của lớp khác: không ghi cứng tên lớp', () => {
+    me = learner();
+    render(<ForbiddenPage />);
+    expect(
+      screen.getByRole('heading', { name: 'Bài này được giao cho lớp khác' }),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('CSC10004');
+  });
+});

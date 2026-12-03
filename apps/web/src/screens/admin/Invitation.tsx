@@ -41,7 +41,7 @@ export function InvitationPage() {
       'VALIDATION_FAILED',
     )
   )
-    return <Navigate to={P.forbidden} replace />;
+    return <Navigate to={P.forbiddenGeneric} replace />;
 
   const inv = q.data;
   const home = P.enter;

@@ -176,12 +176,13 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
   }, [menu]);
 
   if (noOrg) return <Navigate to={P.orgCreate} replace />;
+  // Thành viên tổ chức không phải Quản trị: báo cần vai trò Quản trị tổ chức (RB-43).
+  if (!isAdmin) return <Navigate to={P.forbiddenNeed('admin')} replace />;
   if (
-    !isAdmin ||
     !orgId ||
     isApiError(summary.error, 'ADMIN_ACCOUNT_ONLY', 'ORGANIZATION_NOT_FOUND')
   )
-    return <Navigate to={P.forbidden} replace />;
+    return <Navigate to={P.forbiddenGeneric} replace />;
 
   const org = summary.data?.org;
   const counts = summary.data?.counts ?? {

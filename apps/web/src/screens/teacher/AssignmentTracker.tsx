@@ -65,7 +65,7 @@ export default function AssignmentTracker() {
       'VALIDATION_FAILED',
     )
   )
-    return <Forbidden />;
+    return <Forbidden error={q.error} />;
 
   const rows = asg?.recipients ?? [];
   const total = asg?.questionCount ?? 0;

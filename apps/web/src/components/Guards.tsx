@@ -137,7 +137,7 @@ export function RequireMode({
   if (!allowed)
     return (
       <Navigate
-        to={isAdminAccount(me) ? P.forbiddenRole : P.forbiddenOrg}
+        to={isAdminAccount(me) ? P.forbiddenRole : P.forbiddenNeed(mode)}
         replace
       />
     );
@@ -147,7 +147,8 @@ export function RequireMode({
 /** Lớp và giao bài chỉ có trong tổ chức: cần vai trò Giảng viên ở một tổ chức. Dùng trong RequireMode teacher. */
 export function RequireOrgTeacher({ children }: { children: React.ReactNode }) {
   const me = useMe();
-  if (!canTeachClasses(me)) return <Navigate to={P.forbiddenOrg} replace />;
+  if (!canTeachClasses(me))
+    return <Navigate to={P.forbiddenNeed('teacher')} replace />;
   return <>{children}</>;
 }
 

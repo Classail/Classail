@@ -96,7 +96,7 @@ export default function ActivityReport() {
       'VALIDATION_FAILED',
     )
   )
-    return <Forbidden />;
+    return <Forbidden error={q.error} />;
 
   // Báo cáo chỉ có sau khi phiên kết thúc hoặc bài đóng (BR-TEA-08): hiện như trạng thái rỗng.
   const liveNotEnded =

@@ -35,7 +35,7 @@ describe.each([
         <button>+ Tạo môn</button>
       </Layout>,
     );
-    expect(redirects).toEqual([P.forbiddenOrg]);
+    expect(redirects).toEqual([P.forbiddenNeed('teacher')]);
     expect(screen.queryByText('+ Tạo môn')).not.toBeInTheDocument();
   });
 
