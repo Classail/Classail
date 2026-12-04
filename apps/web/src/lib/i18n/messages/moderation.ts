@@ -8,7 +8,7 @@ export const moderation = defineMessages(
     rejectedReason: 'Lý do: {reason}',
     pending: {
       title: 'Quiz đang chờ duyệt trước khi công khai',
-      text: 'Hệ thống chưa chắc nội dung phù hợp để công khai nên chuyển quản trị nền tảng xem lại. Quiz chưa hiện ở trang chủ; bạn vẫn dùng quiz cho lớp và live như bình thường, hoặc tắt Công khai bất cứ lúc nào.',
+      text: 'Quản trị nền tảng duyệt nội dung trước khi quiz hiện ở trang chủ. Trong lúc chờ, bạn vẫn dùng quiz cho lớp và live như bình thường, hoặc tắt Công khai bất cứ lúc nào.',
     },
     revisionPending: {
       title: 'Bản sửa đang chờ duyệt',
@@ -27,7 +27,7 @@ export const moderation = defineMessages(
     rejectedReason: 'Reason: {reason}',
     pending: {
       title: 'Quiz is waiting for review before going public',
-      text: "We couldn't confirm the content is suitable to be public, so a platform admin will review it. It isn't on the home page yet; you can still use it for classes and live sessions, or turn Public off at any time.",
+      text: 'A platform admin reviews the content before the quiz appears on the home page. Meanwhile, you can still use it for classes and live sessions, or turn Public off at any time.',
     },
     revisionPending: {
       title: 'Revision is waiting for review',
