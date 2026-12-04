@@ -80,6 +80,15 @@ export default function QuizHost() {
   }, [quizId]);
   useEffect(() => {
     void load();
+  }, [load]);
+  // Lớp chỉ có trong tổ chức (RB-46): tài khoản không dạy lớp không gọi GET /classes (máy chủ trả ORG_ROLE_REQUIRED),
+  // nếu gọi thì lỗi đó hiện thành "chưa tải được danh sách lớp" dù không có gì để tải.
+  useEffect(() => {
+    if (!orgTeacher) {
+      setClasses([]);
+      setClassError('');
+      return;
+    }
     liveApi.classes().then(
       (page) => {
         setClasses(page.data);
@@ -87,7 +96,7 @@ export default function QuizHost() {
       },
       () => setClassError(tr(dQuizHost, 'classesFailed')),
     );
-  }, [load]);
+  }, [orgTeacher]);
 
   const seconds = Number(duration);
   const validDuration =
@@ -350,6 +359,9 @@ export default function QuizHost() {
                       <p className="sm muted" role="status">
                         {classError}
                       </p>
+                    )}
+                    {me && !orgTeacher && (
+                      <p className="sm muted">{t('noClassesPersonal')}</p>
                     )}
                   </fieldset>
                   {audience !== 'open' && (

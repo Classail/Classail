@@ -5,6 +5,8 @@ export const dQuizHost = defineMessages(
   {
     loadFailed: 'Không tải được quiz.',
     classesFailed: 'Chưa tải được danh sách lớp. Bạn vẫn có thể tạo phòng mở.',
+    noClassesPersonal:
+      'Lớp học chỉ có trong tổ chức. Tài khoản của bạn tổ chức live bằng mã PIN.',
     createFailed: 'Không tạo được phiên.',
     assigned: 'Đã giao bài',
     assignFailed: 'Chưa giao được bài. Thử lại.',
@@ -74,6 +76,8 @@ export const dQuizHost = defineMessages(
     loadFailed: "Couldn't load the quiz.",
     classesFailed:
       "Couldn't load your classes. You can still create an open room.",
+    noClassesPersonal:
+      'Classes exist only inside an organization. Your account runs live sessions with a PIN.',
     createFailed: "Couldn't create the session.",
     assigned: 'Assignment created',
     assignFailed: "Couldn't create the assignment. Try again.",
