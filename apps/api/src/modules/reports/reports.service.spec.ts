@@ -1259,6 +1259,47 @@ describe('ReportsService', () => {
   });
 
   describe('getAssignmentReport (T-09)', () => {
+    it('SCRUM-282: response sai hình đã lưu từ trước không làm báo cáo lỗi, câu đó tính là chưa trả lời', async () => {
+      const { service, repo } = await setup();
+      const multi = [
+        {
+          type: 'MULTIPLE_CHOICE',
+          text: 'CSC10004: cấu trúc nào là tuyến tính?',
+          options: OPTIONS,
+          correctIndexes: [0, 1],
+        },
+      ];
+      const broken = attempt({ id: 'broken', accountId: 'acc-1' });
+      repo.findAssignmentWithResults.mockResolvedValue(
+        assignment({
+          status: 'CLOSED',
+          closedAt: ENDED,
+          questions: multi as unknown as AssignmentWithResults['questions'],
+          attempts: [
+            {
+              ...broken,
+              answers: [
+                {
+                  attemptId: 'broken',
+                  questionIndex: 0,
+                  choice: null,
+                  response: { choices: null },
+                  updatedAt: NOW,
+                },
+              ],
+            },
+          ],
+        }),
+      );
+
+      const report = await service.getAssignmentReport(HA, ASSIGNMENT_ID);
+      expect(report.participants.map((row) => row.score)).toEqual([0]);
+      expect(report.questions[0]).toMatchObject({
+        correctCount: 0,
+        answeredCount: 0,
+      });
+    });
+
     it('trả ASSIGNMENT_NOT_FOUND khi không có bài', async () => {
       const { service, repo } = await setup();
       repo.findAssignmentWithResults.mockResolvedValue(null);

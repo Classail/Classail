@@ -177,6 +177,7 @@ export interface AssignmentsRepository {
 
   /**
    * Ghi một câu trả lời nếu lượt còn IN_PROGRESS và version trên database bằng `expectedVersion`, rồi tăng version.
+   * `response` thiếu (undefined) thì giữ nguyên cột; null thì xoá (SQL NULL).
    * Trả null khi không khớp (thiết bị khác vừa lưu, vừa nộp hoặc bài vừa đóng; RB-13, RB-20).
    */
   saveAnswerIfVersion(

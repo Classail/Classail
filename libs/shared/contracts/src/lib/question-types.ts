@@ -351,17 +351,53 @@ const isIndex = (value: unknown, length: number): value is number =>
   (value as number) >= 0 &&
   (value as number) < length;
 
+const isIndexList = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.every((item) => Number.isInteger(item));
+
 /**
- * Chấm một câu (RB-17, RB-17a, RB-02b đến RB-02f). Câu trả lời sai định dạng (sai dạng, chỉ số ngoài khoảng)
- * tính là WRONG, không ném lỗi: kiểm tra định dạng là việc của DTO trước khi lưu.
+ * Đọc một giá trị bất kỳ (body request, cột Json đã lưu) thành AnswerValue. Chỉ nhận đối tượng có đúng một khoá
+ * với kiểu cơ bản đúng (choice số nguyên, choices và order mảng số nguyên, text chuỗi, matches mảng số nguyên hoặc
+ * null); còn lại trả null. Không kiểm chỉ số theo câu hỏi: việc đó của validateAnswerValue.
+ */
+export function readAnswerValue(value: unknown): AnswerValue | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const keys = Object.keys(value);
+  if (keys.length !== 1) return null;
+  const answer = value as Record<string, unknown>;
+  switch (keys[0]) {
+    case 'choice':
+      return Number.isInteger(answer.choice)
+        ? { choice: answer.choice as number }
+        : null;
+    case 'choices':
+      return isIndexList(answer.choices) ? { choices: answer.choices } : null;
+    case 'text':
+      return typeof answer.text === 'string' ? { text: answer.text } : null;
+    case 'order':
+      return isIndexList(answer.order) ? { order: answer.order } : null;
+    case 'matches':
+      return Array.isArray(answer.matches) &&
+        answer.matches.every((m) => m === null || Number.isInteger(m))
+        ? { matches: answer.matches as (number | null)[] }
+        : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Chấm một câu (RB-17, RB-17a, RB-02b đến RB-02f). Câu trả lời sai định dạng (sai dạng, sai kiểu, chỉ số ngoài
+ * khoảng, kể cả dữ liệu cũ lưu hỏng) tính là WRONG, không ném lỗi: kiểm tra định dạng là việc của API trước khi lưu.
  */
 export function gradeAnswer(
   question: AnyQuestionSnapshot,
-  answer: AnswerValue | null | undefined,
+  stored: AnswerValue | null | undefined,
 ): AnswerGrade {
   const type = questionTypeOf(question);
   if (!isGradedType(type)) return 'UNGRADED';
-  if (answer === null || answer === undefined) return 'BLANK';
+  if (stored === null || stored === undefined) return 'BLANK';
+  const answer = readAnswerValue(stored);
+  if (answer === null) return 'WRONG';
 
   switch (question.type) {
     case undefined:
@@ -472,15 +508,22 @@ export function correctAnswerOf(
   }
 }
 
-/** Kiểm tra cấu trúc câu trả lời trước khi ghi; không tiết lộ đáp án đúng. */
+/**
+ * Kiểm tra cấu trúc câu trả lời trước khi ghi; không tiết lộ đáp án đúng.
+ * `partial`: câu trả lời đang làm dở của bài tự làm (lưu từng thay đổi, RB-13), nhận choices rỗng, text rỗng,
+ * matches còn null hoặc ghép trùng, order rỗng; vẫn chặn sai dạng, sai kiểu, chỉ số ngoài khoảng, sai độ dài.
+ * Không partial (live): câu trả lời phải đầy đủ.
+ */
 export function validateAnswerValue(
   question: AnyQuestionSnapshot,
   value: unknown,
+  options: { partial?: boolean } = {},
 ): string[] {
   const invalid = ['Câu trả lời không đúng định dạng của câu hỏi.'];
   if (!value || typeof value !== 'object' || Array.isArray(value))
     return invalid;
   const answer = value as Record<string, unknown>;
+  const partial = options.partial === true;
   const indexes = (input: unknown, length: number, complete = false) =>
     Array.isArray(input) &&
     input.every((item) => isIndex(item, length)) &&
@@ -501,27 +544,36 @@ export function validateAnswerValue(
     case 'MULTIPLE_CHOICE':
       return Object.keys(answer).length === 1 &&
         indexes(answer.choices, question.options.length) &&
-        (answer.choices as unknown[]).length > 0
+        (partial || (answer.choices as unknown[]).length > 0)
         ? []
         : invalid;
     case 'FILL_IN':
     case 'OPEN_ENDED':
       return Object.keys(answer).length === 1 &&
         typeof answer.text === 'string' &&
-        answer.text.trim().length > 0 &&
+        (partial || answer.text.trim().length > 0) &&
         answer.text.length <=
           (question.type === 'OPEN_ENDED' ? question.maxLength : 1000)
         ? []
         : invalid;
     case 'ORDERING':
       return Object.keys(answer).length === 1 &&
-        indexes(answer.order, question.items.length, true)
+        (indexes(answer.order, question.items.length, true) ||
+          (partial && Array.isArray(answer.order) && answer.order.length === 0))
         ? []
         : invalid;
-    case 'MATCHING':
-      return Object.keys(answer).length === 1 &&
-        indexes(answer.matches, question.pairs.length, true)
+    case 'MATCHING': {
+      if (Object.keys(answer).length !== 1) return invalid;
+      if (!partial)
+        return indexes(answer.matches, question.pairs.length, true)
+          ? []
+          : invalid;
+      const n = question.pairs.length;
+      return Array.isArray(answer.matches) &&
+        answer.matches.length === n &&
+        answer.matches.every((m) => m === null || isIndex(m, n))
         ? []
         : invalid;
+    }
   }
 }

@@ -9,6 +9,7 @@ import {
   correctAnswerOf,
   gradeAnswer,
   questionTypeOf,
+  readAnswerValue,
   type AnswerValue,
   type RecipientProgress,
   type SaveAnswerResponse,
@@ -57,7 +58,10 @@ export function toQuestionsForPlayer(
   return snapshot.map((q, index) => toQuestionForPlayer(q, index));
 }
 
-/** answers[i] là lựa chọn của câu i; câu chưa có dòng AttemptAnswer hoặc đã bỏ chọn là null. Độ dài = số câu. */
+/**
+ * answers[i] là lựa chọn của câu i; câu chưa có dòng AttemptAnswer hoặc đã bỏ chọn là null. Độ dài = số câu.
+ * response sai hình (dữ liệu cũ lưu trước khi API kiểm hình) coi như không có, dùng choice (SCRUM-282).
+ */
 export function toAnswerArray(
   questionCount: number,
   answers: AttemptAnswer[],
@@ -66,9 +70,7 @@ export function toAnswerArray(
   for (const answer of answers) {
     if (answer.questionIndex >= 0 && answer.questionIndex < questionCount)
       result[answer.questionIndex] =
-        answer.response === null || answer.response === undefined
-          ? answer.choice
-          : (answer.response as unknown as AnswerValue);
+        readAnswerValue(answer.response) ?? answer.choice;
   }
   return result;
 }
@@ -216,8 +218,7 @@ export function toMyAssignmentView(item: MyAssignmentItem): MyAssignmentView {
     answeredCount: attempt
       ? attempt.answers.filter(
           (answer) =>
-            answer.choice !== null ||
-            (answer.response !== null && answer.response !== undefined),
+            answer.choice !== null || readAnswerValue(answer.response) !== null,
         ).length
       : 0,
     correctCount: score?.correctCount ?? null,

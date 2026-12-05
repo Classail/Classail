@@ -1,5 +1,11 @@
 import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  TRUE_FALSE_OPTIONS,
+  questionTypeOf,
+  validateAnswerValue,
+  type AnyQuestionSnapshot,
+} from '@aquora/contracts';
 import type {
   AcceptedAnswerRegradeResult,
   AuditAction,
@@ -386,8 +392,13 @@ export class AssignmentsService {
    * - Không có lượt thì ATTEMPT_NOT_FOUND; chỉ người làm (NOT_OWNER, RB-19).
    * - questionIndex trong [0, số câu của bản chụp), sai thì VALIDATION_FAILED.
    * - Lượt đã SUBMITTED thì ATTEMPT_SUBMITTED (RB-14); lượt AUTO_CLOSED hoặc bài CLOSED thì ASSIGNMENT_CLOSED (RB-15).
-   * - Ghi có điều kiện version (repo.saveAnswerIfVersion, savedAt = clock.now()): choice null là bỏ chọn; khớp thì
-   *   version + 1. Không ghi đè im lặng (RB-13).
+   * - choice khác null phải nằm trong [0, số lựa chọn của câu): khảo sát, một đáp án theo options, Đúng/Sai là 2, dạng
+   *   khác không nhận choice; sai thì VALIDATION_FAILED (SCRUM-282).
+   * - response khác null phải đúng hình theo dạng câu (validateAnswerValue partial: nhận câu đang làm dở như choices
+   *   rỗng, matches còn null), sai thì VALIDATION_FAILED, không ghi (SCRUM-282).
+   * - Ghi có điều kiện version (repo.saveAnswerIfVersion, savedAt = clock.now()): choice null là bỏ chọn; response null
+   *   tường minh là xoá câu trả lời đã lưu, thiếu response là giữ nguyên; khớp thì version + 1. Không ghi đè im lặng
+   *   (RB-13).
    * - Repo trả null: đọc lại lượt; đã nộp, bị chốt hay bài vừa đóng thì ATTEMPT_SUBMITTED / ASSIGNMENT_CLOSED (đóng thắng,
    *   không nhận đáp án sau khi đóng, RB-20); còn lại VERSION_CONFLICT để giao diện tải lại bản mới nhất (S-08).
    */
@@ -401,14 +412,17 @@ export class AssignmentsService {
     if (!attempt)
       throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
     this.policy.assertAttemptOwner(user, attempt);
-    this.assertQuestionIndex(
-      questionIndex,
-      readSnapshot(attempt.assignment.questions).length,
-    );
+    const snapshot = readSnapshot(attempt.assignment.questions);
+    this.assertQuestionIndex(questionIndex, snapshot.length);
     this.assertCanChangeAttempt(attempt);
+    if (dto.choice !== undefined && dto.choice !== null)
+      this.assertChoiceInRange(snapshot[questionIndex], dto.choice);
+    if (dto.response !== undefined && dto.response !== null)
+      this.assertResponseShape(snapshot[questionIndex], dto.response);
 
+    // undefined: không đổi response; null: xoá response đã lưu (bỏ chọn).
     const saved =
-      dto.response === undefined || dto.response === null
+      dto.response === undefined
         ? await this.repo.saveAnswerIfVersion(
             attemptId,
             questionIndex,
@@ -519,6 +533,37 @@ export class AssignmentsService {
         'Kết quả chỉ được công bố sau khi bài giao đóng.',
       );
     return toAttemptResult(attempt);
+  }
+
+  /** choice chỉ dành cho câu chọn một; chỉ số phải nằm trong số lựa chọn của câu trong bản chụp. */
+  private assertChoiceInRange(
+    question: AnyQuestionSnapshot,
+    choice: number,
+  ): void {
+    const type = questionTypeOf(question);
+    const optionCount =
+      type === 'TRUE_FALSE'
+        ? TRUE_FALSE_OPTIONS.length
+        : (type === 'SINGLE_CHOICE' || type === 'POLL') && 'options' in question
+          ? question.options.length
+          : 0;
+    if (!Number.isInteger(choice) || choice < 0 || choice >= optionCount)
+      throw new AppError(
+        'VALIDATION_FAILED',
+        'Lựa chọn không nằm trong các lựa chọn của câu hỏi.',
+      );
+  }
+
+  /** Câu trả lời đang làm dở phải đúng hình theo dạng câu; không kiểm thì dữ liệu hỏng làm chấm điểm lỗi. */
+  private assertResponseShape(
+    question: AnyQuestionSnapshot,
+    response: unknown,
+  ): void {
+    if (validateAnswerValue(question, response, { partial: true }).length > 0)
+      throw new AppError(
+        'VALIDATION_FAILED',
+        'Câu trả lời không đúng định dạng của câu hỏi.',
+      );
   }
 
   private assertQuestionIndex(index: number, questionCount: number): void {

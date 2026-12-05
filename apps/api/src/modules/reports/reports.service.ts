@@ -8,7 +8,7 @@ import {
   type Paginated,
   isGradedType,
   questionTypeOf,
-  type AnswerValue,
+  readAnswerValue,
 } from '@aquora/contracts';
 import {
   defaultScorer,
@@ -45,7 +45,10 @@ function toQuestionSnapshots(value: unknown): AnyQuestionSnapshot[] {
   return Array.isArray(value) ? (value as AnyQuestionSnapshot[]) : [];
 }
 
-/** Đáp án lưu trong DB chỉ có dòng cho câu đã tương tác; dựng lại mảng theo questionIndex. */
+/**
+ * Đáp án lưu trong DB chỉ có dòng cho câu đã tương tác; dựng lại mảng theo questionIndex. response sai hình (dữ liệu
+ * cũ) coi như không có, dùng choice (SCRUM-282).
+ */
 function choicesByQuestionIndex(
   questions: readonly AnyQuestionSnapshot[],
   answers: readonly {
@@ -58,9 +61,7 @@ function choicesByQuestionIndex(
     (() => {
       const answer = answers.find((a) => a.questionIndex === index);
       if (!answer) return null;
-      return answer.response === null || answer.response === undefined
-        ? answer.choice
-        : (answer.response as AnswerValue);
+      return readAnswerValue(answer.response) ?? answer.choice;
     })(),
   );
 }

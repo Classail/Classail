@@ -65,24 +65,34 @@ export class CreateAssignmentDto implements CreateAssignmentRequest {
   classId!: string | null;
 }
 
+/** Số lựa chọn nhiều nhất của một câu chọn một (khảo sát tới 6); service kiểm theo đúng câu trong bản chụp. */
+const MAX_CHOICE_OPTIONS = Math.max(
+  QUESTION_LIMITS.choiceOptionCount,
+  QUESTION_LIMITS.pollOptions.max,
+);
+
 export class SaveAnswerDto implements SaveAnswerRequest {
   @ApiProperty({
     type: Number,
     nullable: true,
     minimum: 0,
-    maximum: 3,
-    description: 'Lựa chọn 0 đến 3; null: bỏ chọn',
+    maximum: MAX_CHOICE_OPTIONS - 1,
+    description:
+      'Chỉ số lựa chọn, từ 0 tới số lựa chọn của câu trừ 1 (Đúng/Sai: 0 Đúng, 1 Sai); null: bỏ chọn',
   })
   @ValidateIf((_, value) => value !== null)
-  @IsInt()
-  @Min(0, { message: 'Lựa chọn từ 0 đến 3.' })
-  @Max(3, { message: 'Lựa chọn từ 0 đến 3.' })
+  @IsInt({ message: 'Lựa chọn phải là số nguyên.' })
+  @Min(0, { message: 'Lựa chọn không được âm.' })
+  @Max(MAX_CHOICE_OPTIONS - 1, {
+    message: 'Lựa chọn vượt số lựa chọn của câu.',
+  })
   choice?: number | null;
 
   @ApiPropertyOptional({
     type: Object,
     nullable: true,
-    description: 'Câu trả lời theo dạng của câu hỏi.',
+    description:
+      'Câu trả lời theo dạng của câu hỏi; null: xoá câu trả lời đã lưu; không gửi: giữ nguyên.',
   })
   @IsOptional()
   @IsObject()

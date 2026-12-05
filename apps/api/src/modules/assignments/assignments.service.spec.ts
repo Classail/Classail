@@ -1,8 +1,10 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import type { QuestionSnapshot } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
-import type { Prisma } from '../../generated/prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { EVENTS } from '../../common/events';
 import { assertTransition, canTransition } from '../../common/state-machine';
 import { ClockService } from '../../infrastructure/clock/clock.service';
@@ -12,6 +14,7 @@ import {
   toQuestionsForPlayer,
   toRecipientProgress,
 } from './assignments.mapper';
+import { SaveAnswerDto } from './assignments.dto';
 import { AssignmentsPolicy } from './assignments.policy';
 import { AssignmentsPrismaRepository } from './assignments.prisma-repository';
 import {
@@ -1660,4 +1663,348 @@ describe('toAttemptResult giải thích đáp án (RB-103)', () => {
     'mỗi item có explanation từ bản chụp; bản chụp cũ không có giải thích thì null',
   );
   it.todo('toAttemptView không có explanation (chưa công bố, RB-16)');
+});
+
+describe('SCRUM-282: bỏ chọn xoá câu trả lời, response sai hình không gây 500', () => {
+  const MULTI_SNAPSHOT = [
+    {
+      type: 'MULTIPLE_CHOICE',
+      text: 'CSC10004: cấu trúc nào là tuyến tính?',
+      options: ['Mảng', 'Danh sách liên kết', 'Cây', 'Đồ thị'],
+      correctIndexes: [0, 1],
+    },
+    {
+      type: 'FILL_IN',
+      text: 'CSC10004: độ phức tạp tìm kiếm nhị phân?',
+      acceptedAnswers: ['O(log n)'],
+      caseSensitive: false,
+      ignoreDiacritics: false,
+      ignoreWhitespace: true,
+      numeric: false,
+    },
+    {
+      type: 'MATCHING',
+      text: 'CSC10004: ghép cấu trúc với thao tác',
+      pairs: [
+        { left: 'Ngăn xếp', right: 'LIFO' },
+        { left: 'Hàng đợi', right: 'FIFO' },
+        { left: 'Heap', right: 'Lấy nhỏ nhất' },
+      ],
+      rightOrder: [2, 0, 1],
+    },
+  ];
+
+  function attemptWith(
+    answers: {
+      questionIndex: number;
+      choice: number | null;
+      response: unknown;
+    }[],
+    assignmentStatus: 'OPEN' | 'CLOSED' = 'OPEN',
+    status: 'IN_PROGRESS' | 'SUBMITTED' = 'IN_PROGRESS',
+  ) {
+    return {
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status,
+      currentIndex: 0,
+      version: 3,
+      startedAt: NOW,
+      submittedAt: status === 'SUBMITTED' ? NOW : null,
+      closedAt: null,
+      answers: answers.map((a) => ({
+        attemptId: 'attempt',
+        updatedAt: NOW,
+        ...a,
+      })),
+      assignment: {
+        id: 'assignment',
+        ownerId: HA.id,
+        quizId: 'quiz',
+        classId: null,
+        title: 'CSC10004 — bài nhiều dạng',
+        questions: MULTI_SNAPSHOT,
+        status: assignmentStatus,
+        openedAt: NOW,
+        closedAt: assignmentStatus === 'CLOSED' ? NOW : null,
+        classroom: null,
+      },
+    };
+  }
+
+  it('bỏ chọn gửi response null tường minh thì repository nhận null để xoá đáp án cũ (RB-13)', async () => {
+    const { service, repo } = await setup();
+    repo.findAttemptById.mockResolvedValue(
+      attemptWith([
+        { questionIndex: 0, choice: null, response: { choices: [0, 1] } },
+      ]) as never,
+    );
+    repo.saveAnswerIfVersion.mockResolvedValue({ version: 4, savedAt: NOW });
+
+    await service.saveAnswer(MINH, 'attempt', 0, {
+      choice: null,
+      response: null,
+      version: 3,
+    });
+    expect(repo.saveAnswerIfVersion).toHaveBeenCalledWith(
+      'attempt',
+      0,
+      null,
+      3,
+      NOW,
+      null,
+    );
+  });
+
+  it('không gửi response thì repository không đổi response', async () => {
+    const { service, repo } = await setup();
+    repo.findAttemptById.mockResolvedValue(attemptWith([]) as never);
+    repo.saveAnswerIfVersion.mockResolvedValue({ version: 4, savedAt: NOW });
+
+    await service.saveAnswer(MINH, 'attempt', 0, { choice: null, version: 3 });
+    expect(repo.saveAnswerIfVersion).toHaveBeenCalledWith(
+      'attempt',
+      0,
+      null,
+      3,
+      NOW,
+    );
+  });
+
+  it.each([
+    ['choices là số', 0, { choices: 5 }],
+    ['choices ngoài khoảng', 0, { choices: [4] }],
+    ['sai dạng câu', 0, { text: 'Mảng' }],
+    ['text là số', 1, { text: 5 }],
+    ['matches thiếu vế', 2, { matches: [1] }],
+    ['thừa khoá', 1, { text: 'O(n)', choice: 1 }],
+  ])(
+    'response sai hình (%s) bị từ chối VALIDATION_FAILED, không ghi',
+    async (_, questionIndex, response) => {
+      const { service, repo } = await setup();
+      repo.findAttemptById.mockResolvedValue(attemptWith([]) as never);
+      await expect(
+        service.saveAnswer(MINH, 'attempt', questionIndex, {
+          choice: null,
+          response: response as never,
+          version: 3,
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+      expect(repo.saveAnswerIfVersion).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [0, { choices: [] }],
+    [1, { text: '' }],
+    [2, { matches: [1, null, null] }],
+  ])(
+    'câu %i nhận câu trả lời đang làm dở %j',
+    async (questionIndex, response) => {
+      const { service, repo } = await setup();
+      repo.findAttemptById.mockResolvedValue(attemptWith([]) as never);
+      repo.saveAnswerIfVersion.mockResolvedValue({ version: 4, savedAt: NOW });
+      await service.saveAnswer(MINH, 'attempt', questionIndex, {
+        choice: null,
+        response: response as never,
+        version: 3,
+      });
+      expect(repo.saveAnswerIfVersion).toHaveBeenCalledWith(
+        'attempt',
+        questionIndex,
+        null,
+        3,
+        NOW,
+        response,
+      );
+    },
+  );
+
+  it('response sai hình đã lưu từ trước không làm hỏng màn làm bài, kết quả và danh sách bài của tôi', async () => {
+    const { service, repo } = await setup();
+    const answers = [
+      { questionIndex: 0, choice: null, response: { choices: 5 } },
+      { questionIndex: 1, choice: null, response: { text: null } },
+      { questionIndex: 2, choice: null, response: 'hỏng' },
+    ];
+    repo.findAttemptById.mockResolvedValue(
+      attemptWith(answers, 'CLOSED', 'SUBMITTED') as never,
+    );
+
+    const view = await service.getAttempt(MINH, 'attempt');
+    expect(view.answers).toEqual([null, null, null]);
+
+    const result = await service.getResult(MINH, 'attempt');
+    expect(result).toMatchObject({ correctCount: 0, score: 0 });
+    expect(
+      result.items.map((item) => ('grade' in item ? item.grade : null)),
+    ).toEqual(['BLANK', 'BLANK', 'BLANK']);
+
+    repo.listForRecipient.mockResolvedValue([
+      {
+        id: 'assignment',
+        title: 'CSC10004 — bài nhiều dạng',
+        classId: null,
+        classroom: null,
+        status: 'CLOSED',
+        questions: MULTI_SNAPSHOT,
+        openedAt: NOW,
+        attempts: [{ id: 'attempt', status: 'SUBMITTED', answers }],
+      },
+    ] as never);
+    await expect(service.listMine(MINH)).resolves.toMatchObject([
+      { correctCount: 0 },
+    ]);
+  });
+});
+
+describe('SCRUM-282: AssignmentsPrismaRepository ghi response', () => {
+  function setupAdapter() {
+    const upsert = jest.fn().mockResolvedValue(undefined);
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'assignment' }]),
+      attempt: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      attemptAnswer: { upsert },
+    };
+    const repo = new AssignmentsPrismaRepository({
+      db: {
+        $transaction: (operation: (client: typeof tx) => Promise<unknown>) =>
+          operation(tx),
+      },
+    } as unknown as PrismaService);
+    return { repo, upsert };
+  }
+
+  it('response null ghi SQL NULL (Prisma.DbNull) để xoá đáp án cũ', async () => {
+    const { repo, upsert } = setupAdapter();
+    await repo.saveAnswerIfVersion('attempt', 0, null, 7, NOW, null);
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: { choice: null, updatedAt: NOW, response: Prisma.DbNull },
+        create: expect.objectContaining({ response: Prisma.DbNull }),
+      }),
+    );
+  });
+
+  it('response có giá trị thì ghi đè; không truyền response thì giữ nguyên cột', async () => {
+    const { repo, upsert } = setupAdapter();
+    await repo.saveAnswerIfVersion('attempt', 0, null, 7, NOW, {
+      choices: [1],
+    });
+    expect(upsert.mock.calls[0][0].update).toEqual({
+      choice: null,
+      updatedAt: NOW,
+      response: { choices: [1] },
+    });
+
+    await repo.saveAnswerIfVersion('attempt', 0, 2, 8, NOW);
+    expect(upsert.mock.calls[1][0].update).toEqual({
+      choice: 2,
+      updatedAt: NOW,
+    });
+  });
+});
+
+describe('SCRUM-282: choice theo số lựa chọn của câu, không cố định 0..3', () => {
+  const CHOICE_SNAPSHOT = [
+    {
+      type: 'POLL',
+      text: 'CSC10004: bạn muốn ôn chủ đề nào?',
+      options: ['Mảng', 'Danh sách', 'Ngăn xếp', 'Hàng đợi', 'Cây', 'Đồ thị'],
+    },
+    {
+      type: 'TRUE_FALSE',
+      text: 'CSC10004: cây AVL luôn cân bằng',
+      correct: true,
+    },
+    SNAPSHOT[0],
+    {
+      type: 'FILL_IN',
+      text: 'CSC10004: độ phức tạp tìm kiếm nhị phân?',
+      acceptedAnswers: ['O(log n)'],
+      caseSensitive: false,
+      ignoreDiacritics: false,
+      ignoreWhitespace: true,
+      numeric: false,
+    },
+  ];
+
+  function choiceAttempt() {
+    return {
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'IN_PROGRESS',
+      currentIndex: 0,
+      version: 1,
+      startedAt: NOW,
+      submittedAt: null,
+      closedAt: null,
+      answers: [],
+      assignment: {
+        id: 'assignment',
+        ownerId: HA.id,
+        quizId: 'quiz',
+        classId: null,
+        title: 'CSC10004 — khảo sát',
+        questions: CHOICE_SNAPSHOT,
+        status: 'OPEN',
+        openedAt: NOW,
+        closedAt: null,
+        classroom: null,
+      },
+    };
+  }
+
+  it('DTO nhận choice 5 (lựa chọn F của câu khảo sát), chặn số âm và số lẻ', async () => {
+    const errors = (body: object) =>
+      validate(plainToInstance(SaveAnswerDto, body));
+    await expect(errors({ choice: 5, version: 1 })).resolves.toHaveLength(0);
+    await expect(errors({ choice: null, version: 1 })).resolves.toHaveLength(0);
+    await expect(errors({ choice: -1, version: 1 })).resolves.not.toHaveLength(
+      0,
+    );
+    await expect(errors({ choice: 1.5, version: 1 })).resolves.not.toHaveLength(
+      0,
+    );
+  });
+
+  it.each([
+    [0, 5],
+    [1, 1],
+    [2, 3],
+  ])(
+    'câu %i nhận choice %i trong số lựa chọn của câu',
+    async (index, choice) => {
+      const { service, repo } = await setup();
+      repo.findAttemptById.mockResolvedValue(choiceAttempt() as never);
+      repo.saveAnswerIfVersion.mockResolvedValue({ version: 2, savedAt: NOW });
+      await service.saveAnswer(MINH, 'attempt', index, { choice, version: 1 });
+      expect(repo.saveAnswerIfVersion).toHaveBeenCalledWith(
+        'attempt',
+        index,
+        choice,
+        1,
+        NOW,
+      );
+    },
+  );
+
+  it.each([
+    ['khảo sát 6 lựa chọn', 0, 6],
+    ['Đúng/Sai', 1, 2],
+    ['một đáp án 4 lựa chọn', 2, 4],
+    ['câu điền không có lựa chọn', 3, 0],
+  ])(
+    '%s: choice vượt số lựa chọn bị VALIDATION_FAILED, không ghi',
+    async (_, index, choice) => {
+      const { service, repo } = await setup();
+      repo.findAttemptById.mockResolvedValue(choiceAttempt() as never);
+      await expect(
+        service.saveAnswer(MINH, 'attempt', index, { choice, version: 1 }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+      expect(repo.saveAnswerIfVersion).not.toHaveBeenCalled();
+    },
+  );
 });
