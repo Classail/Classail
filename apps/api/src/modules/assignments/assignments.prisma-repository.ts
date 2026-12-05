@@ -308,7 +308,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     choice: number | null,
     expectedVersion: number,
     at: Date,
-    response: import('@aquora/contracts').AnswerValue | null = null,
+    response?: import('@aquora/contracts').AnswerValue | null,
   ): Promise<SavedAnswer | null> {
     return this.prisma.db.$transaction(async (tx) => {
       // Cùng khóa dòng bài giao với closeWithAttempts để save có thứ tự hiệu lực rõ ràng.
@@ -325,14 +325,18 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         data: { version: { increment: 1 } },
       });
       if (updated.count === 0) return null;
+      // undefined: giữ nguyên cột response; null: ghi SQL NULL (Prisma.DbNull) để xoá câu trả lời cũ.
       const answerData = {
         choice,
         updatedAt: at,
-        ...(response !== null
-          ? {
-              response: response as unknown as Prisma.InputJsonValue,
-            }
-          : {}),
+        ...(response === undefined
+          ? {}
+          : {
+              response:
+                response === null
+                  ? Prisma.DbNull
+                  : (response as unknown as Prisma.InputJsonValue),
+            }),
       };
       await tx.attemptAnswer.upsert({
         where: {

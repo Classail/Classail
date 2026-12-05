@@ -110,9 +110,12 @@ export interface AttemptView {
 
 /** PUT /attempts/{id}/answers/{questionIndex} */
 export interface SaveAnswerRequest {
-  /** SINGLE_CHOICE, TRUE_FALSE, POLL; null: bỏ chọn. Dùng khi là câu dữ liệu cũ. */
+  /** SINGLE_CHOICE, TRUE_FALSE, POLL: chỉ số trong [0, số lựa chọn của câu); null: bỏ chọn. */
   choice?: number | null;
-  /** Câu trả lời của các dạng MULTIPLE, FILL_IN, ORDERING, MATCHING, OPEN_ENDED. */
+  /**
+   * Câu trả lời của các dạng MULTIPLE, FILL_IN, ORDERING, MATCHING, OPEN_ENDED. null: xoá câu trả lời đã lưu (bỏ
+   * chọn); không gửi: giữ nguyên. Sai cấu trúc theo dạng câu thì 400 VALIDATION_FAILED.
+   */
   response?: AnswerValue | null;
   version: number;
 }

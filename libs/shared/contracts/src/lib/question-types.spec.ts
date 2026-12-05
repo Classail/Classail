@@ -4,6 +4,9 @@ import {
   normalizeFillIn,
   parseNumericAnswer,
   questionTypeOf,
+  readAnswerValue,
+  validateAnswerValue,
+  type AnswerValue,
   type AnyQuestionSnapshot,
   type FillInSnapshot,
 } from './question-types';
@@ -152,5 +155,107 @@ describe('question types', () => {
     expect(
       correctAnswerOf({ type: 'POLL', text: 'x', options: ['A', 'B'] }),
     ).toBeNull();
+  });
+  describe('câu trả lời sai hình (SCRUM-282)', () => {
+    const multi: AnyQuestionSnapshot = {
+      type: 'MULTIPLE_CHOICE',
+      text: 'Cấu trúc nào là tuyến tính?',
+      options: ['Mảng', 'Danh sách liên kết', 'Cây', 'Đồ thị'],
+      correctIndexes: [0, 1],
+    };
+    const ordering: AnyQuestionSnapshot = {
+      type: 'ORDERING',
+      text: 'Xếp độ phức tạp tăng dần',
+      items: ['O(1)', 'O(log n)', 'O(n)'],
+      displayOrder: [2, 0, 1],
+    };
+    const matching: AnyQuestionSnapshot = {
+      type: 'MATCHING',
+      text: 'Ghép cấu trúc với thao tác',
+      pairs: [
+        { left: 'Ngăn xếp', right: 'LIFO' },
+        { left: 'Hàng đợi', right: 'FIFO' },
+        { left: 'Heap', right: 'Lấy nhỏ nhất' },
+      ],
+      rightOrder: [2, 0, 1],
+    };
+    // Dữ liệu cũ đã lưu trước khi API kiểm hình: ép kiểu để giả lập bản ghi hỏng.
+    const bad = (value: unknown) => value as AnswerValue;
+
+    it.each([
+      ['MULTIPLE_CHOICE choices là số', multi, { choices: 5 }],
+      ['MULTIPLE_CHOICE choices null', multi, { choices: null }],
+      ['MULTIPLE_CHOICE choices là chuỗi', multi, { choices: '01' }],
+      ['FILL_IN text là số', fillIn(), { text: 5 }],
+      ['FILL_IN text null', fillIn(), { text: null }],
+      ['ORDERING order null', ordering, { order: null }],
+      ['MATCHING matches là chuỗi', matching, { matches: 'abc' }],
+      ['đối tượng rỗng', multi, {}],
+      ['giá trị nguyên thuỷ', fillIn(), 'Hà Nội'],
+      ['mảng', multi, [0, 1]],
+    ])('gradeAnswer không ném lỗi với %s, tính là sai', (_, q, answer) => {
+      expect(() => gradeAnswer(q, bad(answer))).not.toThrow();
+      expect(gradeAnswer(q, bad(answer))).toBe('WRONG');
+    });
+
+    it('readAnswerValue chỉ nhận đúng một khoá với kiểu cơ bản đúng', () => {
+      expect(readAnswerValue({ choice: 1 })).toEqual({ choice: 1 });
+      expect(readAnswerValue({ choices: [] })).toEqual({ choices: [] });
+      expect(readAnswerValue({ text: '' })).toEqual({ text: '' });
+      expect(readAnswerValue({ order: [2, 0, 1] })).toEqual({
+        order: [2, 0, 1],
+      });
+      expect(readAnswerValue({ matches: [1, null, 0] })).toEqual({
+        matches: [1, null, 0],
+      });
+      for (const value of [
+        null,
+        undefined,
+        3,
+        'x',
+        [],
+        {},
+        { choice: '1' },
+        { choice: 1.5 },
+        { choices: 5 },
+        { choices: ['0'] },
+        { text: 5 },
+        { order: [null] },
+        { matches: 'abc' },
+        { choice: 1, text: 'thừa khoá' },
+      ])
+        expect(readAnswerValue(value)).toBeNull();
+    });
+
+    it('validateAnswerValue partial: nhận câu trả lời đang làm dở, chặn sai hình và chỉ số ngoài khoảng', () => {
+      const ok = (q: AnyQuestionSnapshot, value: unknown) =>
+        validateAnswerValue(q, value, { partial: true });
+      expect(ok(multi, { choices: [] })).toEqual([]);
+      expect(ok(multi, { choices: [0, 2] })).toEqual([]);
+      expect(ok(fillIn(), { text: '' })).toEqual([]);
+      expect(ok(matching, { matches: [1, null, null] })).toEqual([]);
+      expect(ok(matching, { matches: [null, null, null] })).toEqual([]);
+      // Màn làm bài cho chọn trùng vế phải lúc đang làm; chấm là sai, không chặn lưu.
+      expect(ok(matching, { matches: [1, 1, null] })).toEqual([]);
+      expect(ok(ordering, { order: [] })).toEqual([]);
+      expect(ok(ordering, { order: [1, 2, 0] })).toEqual([]);
+
+      expect(ok(multi, { choices: 5 })).not.toEqual([]);
+      expect(ok(multi, { choices: [4] })).not.toEqual([]);
+      expect(ok(multi, { choices: [1, 1] })).not.toEqual([]);
+      expect(ok(multi, { text: 'Mảng' })).not.toEqual([]);
+      expect(ok(fillIn(), { text: 5 })).not.toEqual([]);
+      expect(ok(fillIn(), { text: 'x'.repeat(1001) })).not.toEqual([]);
+      expect(ok(matching, { matches: [1, null] })).not.toEqual([]);
+      expect(ok(matching, { matches: [3, null, null] })).not.toEqual([]);
+      expect(ok(ordering, { order: [1, 2] })).not.toEqual([]);
+      expect(ok(ordering, { order: [1, 1, 0] })).not.toEqual([]);
+
+      // Không partial: giữ nguyên cách kiểm cũ của live (câu trả lời phải đầy đủ).
+      expect(validateAnswerValue(multi, { choices: [] })).not.toEqual([]);
+      expect(
+        validateAnswerValue(matching, { matches: [1, null, null] }),
+      ).not.toEqual([]);
+    });
   });
 });
