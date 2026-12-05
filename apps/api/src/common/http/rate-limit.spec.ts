@@ -4,6 +4,9 @@ import { RATE_LIMITS } from '@aquora/contracts';
 import RedisMock from 'ioredis-mock';
 import { lastValueFrom, of, throwError } from 'rxjs';
 import type { RedisService } from '../../infrastructure/redis/redis.service';
+import { ClassesController } from '../../modules/classes/classes.controller';
+import { PublicQuizzesController } from '../../modules/public-quizzes/public-quizzes.controller';
+import { QuizzesController } from '../../modules/quizzes/quizzes.controller';
 import { AppError } from '../errors/app-error';
 import {
   MemoryRateLimitStore,
@@ -57,8 +60,14 @@ function setup(start = 1_000_000) {
 describe('MemoryRateLimitStore', () => {
   it('đếm trong cửa sổ, hết cửa sổ thì về 0 và báo số giây còn lại', async () => {
     const store = new MemoryRateLimitStore();
-    await store.add('k', 60, 0);
-    await store.add('k', 60, 1000);
+    await expect(store.add('k', 60, 0)).resolves.toEqual({
+      count: 1,
+      retryAfter: 60,
+    });
+    await expect(store.add('k', 60, 1000)).resolves.toEqual({
+      count: 2,
+      retryAfter: 59,
+    });
     await expect(store.peek('k', 1500)).resolves.toEqual({
       count: 2,
       retryAfter: 59,
@@ -83,8 +92,12 @@ describe('RedisRateLimitStore (F56)', () => {
     const client = new RedisMock();
     const one = new RedisRateLimitStore(redisService(client));
     const two = new RedisRateLimitStore(redisService(client));
-    await one.add('exportData:account:a', 3600);
-    await two.add('exportData:account:a', 3600);
+    await expect(one.add('exportData:account:a', 3600)).resolves.toMatchObject({
+      count: 1,
+    });
+    const added = await two.add('exportData:account:a', 3600);
+    expect(added.count).toBe(2);
+    expect(added.retryAfter).toBeGreaterThan(3590);
     const seen = await one.peek('exportData:account:a');
     expect(seen.count).toBe(2);
     expect(seen.retryAfter).toBeGreaterThan(3590);
@@ -104,8 +117,21 @@ describe('RedisRateLimitStore (F56)', () => {
     const service = redisService(broken);
     const store = new RedisRateLimitStore(service);
     await expect(store.peek('k')).resolves.toEqual({ count: 0, retryAfter: 0 });
-    await expect(store.add('k', 60)).resolves.toBeUndefined();
+    await expect(store.add('k', 60)).resolves.toEqual({
+      count: 0,
+      retryAfter: 0,
+    });
     expect(service.logError).toHaveBeenCalledTimes(2);
+  });
+
+  it('nhiều lần tăng song song nhận số đếm khác nhau, không lần nào đọc trùng (SCRUM-286)', async () => {
+    const store = new RedisRateLimitStore(redisService(new RedisMock()));
+    const counts = await Promise.all(
+      Array.from({ length: 10 }, () => store.add('exportData:account:p', 60)),
+    );
+    expect(counts.map((c) => c.count).sort((a, b) => a - b)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ]);
   });
 
   it('interceptor dùng Redis khi có REDIS_URL', () => {
@@ -154,6 +180,47 @@ describe('RateLimitInterceptor (F37, NFR-10, RB-70)', () => {
     );
   });
 
+  it('nhiều request song song chỉ cho đúng limit lần qua, bộ đếm trong bộ nhớ (SCRUM-286)', async () => {
+    const { interceptor } = setup();
+    const rule = RATE_LIMITS.exportData;
+    const { ctx } = context('exportData', { ip: '1.1.1.1', user: { id: 'p' } });
+    const results = await Promise.allSettled(
+      Array.from({ length: rule.limit * 4 }, () =>
+        lastValueFrom(interceptor.intercept(ctx, ok)),
+      ),
+    );
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(
+      rule.limit,
+    );
+    for (const r of results.filter((r) => r.status === 'rejected'))
+      expect((r as PromiseRejectedResult).reason).toMatchObject({
+        code: 'RATE_LIMITED',
+      });
+  });
+
+  it('nhiều request song song chỉ cho đúng limit lần qua, bộ đếm ở Redis (SCRUM-286)', async () => {
+    const interceptor = new RateLimitInterceptor(new Reflector(), {
+      client: new RedisMock(),
+      isConfigured: true,
+      logError: jest.fn(),
+    } as unknown as RedisService);
+    const rule = RATE_LIMITS.exportData;
+    // ioredis-mock dùng chung dữ liệu giữa các client: tài khoản riêng để không trùng khoá của test khác.
+    const { ctx, headers } = context('exportData', {
+      ip: '1.1.1.1',
+      user: { id: 'parallel-redis' },
+    });
+    const results = await Promise.allSettled(
+      Array.from({ length: rule.limit * 4 }, () =>
+        lastValueFrom(interceptor.intercept(ctx, ok)),
+      ),
+    );
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(
+      rule.limit,
+    );
+    expect(Number(headers['Retry-After'])).toBeGreaterThan(0);
+  });
+
   it('joinRoom chỉ đếm lần gọi lỗi 4xx: cả lớp chung IP vào phòng thành công không bị chặn', async () => {
     const { interceptor } = setup();
     const rule = RATE_LIMITS.joinRoom;
@@ -186,5 +253,34 @@ describe('RateLimitInterceptor (F37, NFR-10, RB-70)', () => {
         user: { id: 'acc' },
       } as never),
     ).toBe('account:acc');
+  });
+});
+
+describe('Route có giới hạn tần suất (SCRUM-286)', () => {
+  const limitOf = (handler: unknown) =>
+    Reflect.getMetadata(RATE_LIMIT_METADATA, handler as object);
+
+  it('tra mã lớp và vào lớp bằng mã đếm lần sai theo IP như dò PIN', () => {
+    expect(RATE_LIMITS.joinClass).toEqual(RATE_LIMITS.joinRoom);
+    expect(limitOf(ClassesController.prototype.lookupByCode)).toBe('joinClass');
+    expect(limitOf(ClassesController.prototype.enroll)).toBe('joinClass');
+  });
+
+  it('xuất bản, xuất bản bản sửa và bật công khai (gọi AI kiểm duyệt) đếm theo tài khoản', () => {
+    expect(RATE_LIMITS.publishQuiz.by).toBe('account');
+    expect(limitOf(QuizzesController.prototype.publish)).toBe('publishQuiz');
+    expect(limitOf(QuizzesController.prototype.publishRevision)).toBe(
+      'publishQuiz',
+    );
+    expect(limitOf(QuizzesController.prototype.updateVisibility)).toBe(
+      'publishQuiz',
+    );
+  });
+
+  it('ghi lượt chơi quiz công khai (route mở) đếm theo IP', () => {
+    expect(RATE_LIMITS.recordPlay.by).toBe('account');
+    expect(limitOf(PublicQuizzesController.prototype.recordPlay)).toBe(
+      'recordPlay',
+    );
   });
 });

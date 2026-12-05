@@ -53,6 +53,7 @@ export class ClassesController {
   constructor(private readonly classes: ClassesService) {}
 
   @Public()
+  @RateLimit('joinClass')
   @Get('class-enrollments/:code')
   @ApiOperation({
     summary:
@@ -243,6 +244,7 @@ export class ClassesController {
     return this.classes.removeMember(user, classId, accountId);
   }
 
+  @RateLimit('joinClass')
   @Post('class-enrollments')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

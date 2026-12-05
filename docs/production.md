@@ -56,7 +56,7 @@ Làm sau khi staging đã chạy ([staging.md](staging.md) mục 1), vì product
    | `SUPABASE_SECRET_KEY`                                   | khoá `sb_secret_…` của `aquora-prod`                                                                               |
    | `SUPABASE_JWKS_URL`                                     | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`                                                          |
    | `REDIS_URL`                                             | Internal URL của Key Value production (mục 1.3)                                                                    |
-   | `TRUST_PROXY`                                           | `1`                                                                                                                |
+   | `TRUST_PROXY`                                           | `1` (bắt buộc, thiếu thì API không khởi động)                                                                      |
    | `SENTRY_DSN`                                            | DSN dự án `aquora-api` (cùng dự án Sentry với staging, khác environment)                                           |
    | `SENTRY_ENVIRONMENT`                                    | `production`                                                                                                       |
    | `GEMINI_API_KEY`                                        | để trống ở v1.0: AI tạm dừng (chốt 29/11/2026, ADR-0007); v1.1 chỉ đặt khi dự án Google Cloud đã bật Cloud Billing |

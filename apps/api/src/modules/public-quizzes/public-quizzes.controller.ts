@@ -82,6 +82,7 @@ export class PublicQuizzesController {
   }
 
   @Public()
+  @RateLimit('recordPlay')
   @Post(':quizId/plays')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
