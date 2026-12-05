@@ -102,6 +102,11 @@ export const bPublic = defineMessages(
       wrong: 'Chưa đúng. Đáp án đúng là {letter}.',
       next: 'Câu tiếp',
       results: 'Xem kết quả',
+      true: 'Đúng',
+      false: 'Sai',
+      pollNoted: 'Đã ghi nhận. Câu thăm dò không có đáp án đúng.',
+      unsupported:
+        'Dạng câu này chưa chơi được ở trang tự chơi. Bấm Câu tiếp để bỏ qua; câu không tính điểm.',
     },
   },
   {
@@ -210,6 +215,11 @@ export const bPublic = defineMessages(
       wrong: 'Not quite. The correct answer is {letter}.',
       next: 'Next question',
       results: 'See results',
+      true: 'True',
+      false: 'False',
+      pollNoted: "Answer recorded. Polls don't have a correct answer.",
+      unsupported:
+        "This question type isn't available in solo play yet. Select Next question to skip it; it isn't scored.",
     },
   },
 );

@@ -17,10 +17,13 @@ import {
   toast,
   type ChoiceState,
 } from '../../ui';
-import type {
-  PracticeAnswerResponse,
-  PublicQuizDetail,
-  QuizDetail,
+import {
+  isGradedType,
+  questionTypeOf,
+  type AnyQuestionForPlayer,
+  type PracticeAnswerResponse,
+  type PublicQuizDetail,
+  type QuizDetail,
 } from '@aquora/contracts';
 import { PublicShell } from '../../shells';
 import { api, errorMessage, isApiError } from '../../lib/api';
@@ -35,6 +38,21 @@ import { RateQuiz } from './QuizRating';
 type Step = 'intro' | number | 'done';
 /** Lựa chọn của người chơi và kết quả máy chủ chấm cho câu đó (đáp án chỉ có sau khi gửi, RB-45). */
 type Answer = { choice: number; result: PracticeAnswerResponse | null };
+
+/**
+ * Nhãn các lựa chọn của câu chơi được bằng một lần chọn: câu chọn một, thăm dò (options) và Đúng/Sai (0 Đúng,
+ * 1 Sai). Dạng khác (nhiều đáp án, điền, sắp xếp, ghép cặp, trả lời mở) màn này chưa có ô trả lời: trả null.
+ */
+function choiceLabels(
+  question: AnyQuestionForPlayer,
+  trueFalse: [string, string],
+): string[] | null {
+  const type = questionTypeOf(question);
+  if (type === 'TRUE_FALSE') return trueFalse;
+  if ((type === 'SINGLE_CHOICE' || type === 'POLL') && 'options' in question)
+    return question.options;
+  return null;
+}
 
 /**
  * Tự chơi quiz công khai: một mình, không giới hạn thời gian, đáp án đúng hiện ngay sau mỗi câu.
@@ -126,6 +144,10 @@ export function PracticePage() {
 
   const n = quiz.questions.length;
   const correctCount = answers.filter((a) => a?.result?.correct).length;
+  // Câu thăm dò, trả lời mở không chấm (RB-17a) và câu chưa có ô trả lời (bỏ qua) không tính vào tỷ lệ đúng.
+  const gradedCount = quiz.questions.filter(
+    (x) => isGradedType(questionTypeOf(x)) && choiceLabels(x, ['', '']),
+  ).length;
   // Hợp đồng không trả chủ quiz; máy chủ cho nhân bản cả quiz của mình lẫn quiz công khai (RB-45).
   const canCopy = !!me && me.modes.includes('teacher');
 
@@ -225,7 +247,7 @@ export function PracticePage() {
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <Stat
               label={t('practice.correct')}
-              value={`${correctCount}/${n}`}
+              value={`${correctCount}/${gradedCount}`}
             />
             <Stat
               label={t('practice.score')}
@@ -233,7 +255,7 @@ export function PracticePage() {
             />
             <Stat
               label={t('practice.accuracy')}
-              value={`${Math.round((correctCount / n) * 10000) / 100}%`}
+              value={`${gradedCount ? Math.round((correctCount / gradedCount) * 10000) / 100 : 0}%`}
             />
           </div>
           {me ? (
@@ -280,10 +302,16 @@ export function PracticePage() {
   const qn = quiz.questions[i];
   const answer = answers[i];
   const picked = answer?.choice ?? null;
-  const correctIndex = answer?.result?.correctIndex ?? null;
-  const revealed = correctIndex !== null;
+  const result = answer?.result ?? null;
+  const correctIndex = result?.correctIndex ?? null;
+  const revealed = result !== null;
+  const ungraded = result?.grade === 'UNGRADED';
+  const labels = choiceLabels(qn, [t('practice.true'), t('practice.false')]);
+  // Chưa có ô trả lời cho dạng này: cho qua câu, không chấm.
+  const unsupported = labels === null;
   const stateOf = (k: number): ChoiceState => {
     if (!revealed) return k === picked ? 'selected' : 'default';
+    if (ungraded) return k === picked ? 'locked-selected' : 'locked';
     if (k === correctIndex) return 'correct';
     if (k === picked) return 'wrong';
     return 'locked';
@@ -344,10 +372,11 @@ export function PracticePage() {
         aria-labelledby={headingId}
         style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
       >
-        {qn.options.map((opt, k) => (
+        {labels?.map((opt, k) => (
           <Choice
             key={k}
-            letter={LETTERS[k]}
+            letter={LETTERS[k % LETTERS.length]}
+            label={String.fromCharCode(65 + k)}
             state={stateOf(k)}
             onClick={() => void choose(k)}
           >
@@ -355,7 +384,13 @@ export function PracticePage() {
           </Choice>
         ))}
       </div>
-      {revealed && (
+      {unsupported && <p className="sm muted">{t('practice.unsupported')}</p>}
+      {revealed && ungraded && (
+        <p className="md" role="status">
+          {t('practice.pollNoted')}
+        </p>
+      )}
+      {revealed && !ungraded && correctIndex !== null && (
         <p
           className="md"
           role="status"
@@ -366,12 +401,17 @@ export function PracticePage() {
           {picked === correctIndex
             ? t('practice.right')
             : t('practice.wrong', {
-                letter: LETTERS[correctIndex].toUpperCase(),
+                letter: String.fromCharCode(65 + correctIndex),
               })}
         </p>
       )}
       <div ref={nextRef}>
-        <Button full size="lg" disabled={!revealed} onClick={next}>
+        <Button
+          full
+          size="lg"
+          disabled={!revealed && !unsupported}
+          onClick={next}
+        >
           {i + 1 < n ? t('practice.next') : t('practice.results')}
         </Button>
       </div>

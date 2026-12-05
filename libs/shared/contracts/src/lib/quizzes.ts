@@ -1,7 +1,13 @@
 // Nhóm quiz (SCRUM-91), quiz công khai (BR-GST-06, RB-45), ảnh bìa (BR-22, RB-101), đánh giá sao (BR-23, RB-102) và
 // giải thích đáp án (BR-24, RB-103: trường `explanation` ở question-types.ts).
-import type { Id, IsoDate, QuestionForPlayer } from './http';
-import type { AnyQuestionInput } from './question-types';
+import type { Id, IsoDate } from './http';
+import type {
+  AnswerGrade,
+  AnswerValue,
+  AnyQuestionForPlayer,
+  AnyQuestionInput,
+  CorrectAnswer,
+} from './question-types';
 import type {
   QuizStatus,
   QuizVisibility,
@@ -208,22 +214,34 @@ export interface PublicQuizSummary {
   ratingCount: number;
 }
 
-/** GET /public-quizzes/{id}: câu hỏi không có đáp án. */
+/**
+ * GET /public-quizzes/{id}: câu hỏi không có đáp án (RB-16), mọi dạng câu. Câu Sắp xếp, Ghép cặp đã trộn; thứ tự trộn
+ * cố định cho mỗi câu nên practice-answers chấm theo đúng thứ tự trên màn hình. Câu Một đáp án giữ dạng cũ (không có
+ * `type`).
+ */
 export interface PublicQuizDetail extends PublicQuizSummary {
-  questions: QuestionForPlayer[];
+  questions: AnyQuestionForPlayer[];
   /** Số sao tài khoản đang đăng nhập đã chấm (RB-102); null với khách hoặc khi chưa chấm. */
   myRating: number | null;
 }
 
-/** POST /public-quizzes/{id}/practice-answers */
+/** POST /public-quizzes/{id}/practice-answers. Gửi `choice` hoặc `response`; có `response` thì bỏ qua `choice`. */
 export interface PracticeAnswerRequest {
   questionIndex: number;
-  choice: number;
+  /** SINGLE_CHOICE, TRUE_FALSE (0 Đúng, 1 Sai), POLL. */
+  choice?: number;
+  /** Mọi dạng, theo AnswerValue (vị trí trên màn hình như GET /public-quizzes/{id} trả). */
+  response?: AnswerValue;
 }
 
 export interface PracticeAnswerResponse {
+  /** grade === 'CORRECT'. Dạng không chấm (POLL, OPEN_ENDED) luôn false. */
   correct: boolean;
-  correctIndex: number;
+  grade: AnswerGrade;
+  /** Đáp án đúng của câu chọn một và Đúng/Sai (0 Đúng, 1 Sai); dạng khác null, đọc correctAnswer. */
+  correctIndex: number | null;
+  /** Đáp án đúng theo vị trí trên màn hình (correctAnswerOf); null với dạng không chấm. */
+  correctAnswer: CorrectAnswer | null;
   /** Giải thích của câu, hiện cùng đáp án đúng (RB-103); null khi câu không có giải thích. */
   explanation: string | null;
 }
