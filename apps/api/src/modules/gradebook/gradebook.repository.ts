@@ -44,12 +44,21 @@ export interface GradebookRepository {
   /**
    * Hoạt động đã công bố của lớp:
    * - ASSIGNMENT: bài giao cho lớp đã CLOSED; kết quả là lượt SUBMITTED, AUTO_CLOSED.
-   * - LIVE: phiên CLASS của lớp đã ENDED; kết quả theo linkedAccountId (RB-58), người "Ngoài danh sách" không vào.
+   * - LIVE: phiên CLASS của lớp đã ENDED; kết quả theo linkedAccountId (RB-58), người "Ngoài danh sách" và người bị
+   *   mời ra khỏi phòng (kickedAt khác null, RB-41) không vào.
    * - PAPER_EXAM: bài kiểm tra giấy của lớp đã PUBLISHED; kết quả là phiếu CONFIRMED có accountId.
    * - ESSAY_EXAM: bài tự luận của lớp đã PUBLISHED (publishedAt); kết quả là bài làm APPROVED có accountId, kèm
    *   points (tổng finalScores) và grade10 của bài làm; questionCount là số câu (F30, RB-82).
    */
   listPublishedActivities(classId: string): Promise<GradebookActivity[]>;
+  /**
+   * Như listPublishedActivities cho nhiều lớp trong một lượt truy vấn mỗi nguồn, nhưng chỉ tải bài làm, lượt chơi,
+   * phiếu của `accountId` (GET /me/grades, RB-60). Mỗi hoạt động kèm classId; danh sách lớp rỗng thì trả [].
+   */
+  listMyPublishedActivities(
+    accountId: string,
+    classIds: readonly string[],
+  ): Promise<(GradebookActivity & { classId: string })[]>;
   /** Lớp tôi đang học (chưa bị loại), kèm mã môn. */
   listMyClasses(
     accountId: string,

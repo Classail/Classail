@@ -45,6 +45,26 @@ export function average10(
   return round2(graded.reduce((sum, c) => sum + c.grade10, 0) / graded.length);
 }
 
+/**
+ * Hoạt động có câu chấm điểm mới vào bảng điểm. Hoạt động chỉ có câu khảo sát, trả lời mở không có điểm thang 10
+ * nên không thành cột, không kéo trung bình (RB-17a, RB-60). Bài tự luận chấm theo rubric luôn tính.
+ */
+export function isGradedActivity(activity: GradebookActivity): boolean {
+  return (
+    activity.type === 'ESSAY_EXAM' ||
+    (activity.gradedQuestionCount ?? activity.questionCount) > 0
+  );
+}
+
+/** Hoạt động có chấm điểm, xếp theo mốc công bố (thứ tự cột của bảng điểm). */
+export function toGradebookActivities(
+  activities: readonly GradebookActivity[],
+): GradebookActivity[] {
+  return activities
+    .filter(isGradedActivity)
+    .sort((a, b) => a.publishedAt.getTime() - b.publishedAt.getTime());
+}
+
 export function toGradebookColumn(
   activity: GradebookActivity,
 ): GradebookColumn {
@@ -59,7 +79,7 @@ export function toGradebookColumn(
 }
 
 /**
- * Cột xếp theo mốc công bố; dòng theo thứ tự danh sách lớp. Người đã rời lớp chỉ có dòng khi có ít nhất một điểm,
+ * Cột xếp theo mốc công bố, bỏ hoạt động không có câu chấm điểm; dòng theo thứ tự danh sách lớp. Người đã rời lớp chỉ có dòng khi có ít nhất một điểm,
  * gắn `left` và xếp sau người đang học (RB-60, G9).
  */
 export function toClassGradebook(
@@ -67,9 +87,7 @@ export function toClassGradebook(
   students: readonly GradebookStudent[],
   activities: readonly GradebookActivity[],
 ): ClassGradebook {
-  const sorted = [...activities].sort(
-    (a, b) => a.publishedAt.getTime() - b.publishedAt.getTime(),
-  );
+  const sorted = toGradebookActivities(activities);
   const lookup = sorted.map(
     (a) => new Map(a.results.map((r) => [r.accountId, r])),
   );

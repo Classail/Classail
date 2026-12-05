@@ -417,7 +417,7 @@ Công tắc ẩn bảng xếp hạng trên màn chiếu (RB-42) chỉ lưu ở t
 
 ### Gradebook (F16)
 
-Bảng điểm lớp tính từ hoạt động đã công bố, không lưu riêng (BRD v0.7 BR-TEA-13, BR-LRN-09, RB-60): bài về nhà đã đóng, live lớp đã kết thúc (chỉ người đã gắn sinh viên), kiểm tra giấy đã công bố, bài tự luận đã công bố (`ESSAY_EXAM`: bài làm đã duyệt, `score` là tổng điểm đã duyệt, `grade10` của bài làm; RB-82). Ô sinh viên không tham gia là `null`, không tính 0; `average10` là trung bình thang 10 của các ô có điểm. Người gọi cần còn vai trò Giảng viên trong tổ chức của lớp (`ORG_ROLE_REQUIRED`, RB-46) và là chủ lớp (`NOT_OWNER`, RB-19).
+Bảng điểm lớp tính từ hoạt động đã công bố, không lưu riêng (BRD v0.7 BR-TEA-13, BR-LRN-09, RB-60): bài về nhà đã đóng, live lớp đã kết thúc (chỉ người đã gắn sinh viên, người bị mời ra khỏi phòng không tính; RB-41), kiểm tra giấy đã công bố, bài tự luận đã công bố (`ESSAY_EXAM`: bài làm đã duyệt, `score` là tổng điểm đã duyệt, `grade10` của bài làm; RB-82). Hoạt động không có câu chấm điểm (chỉ khảo sát, trả lời mở) không thành cột, không tính vào trung bình. Ô sinh viên không tham gia là `null`, không tính 0; `average10` là trung bình thang 10 của các ô có điểm. Người gọi cần còn vai trò Giảng viên trong tổ chức của lớp (`ORG_ROLE_REQUIRED`, RB-46) và là chủ lớp (`NOT_OWNER`, RB-19).
 
 | Phương thức | Đường dẫn                           | Quyền          | Việc                                            | Quy tắc                        |
 | ----------- | ----------------------------------- | -------------- | ----------------------------------------------- | ------------------------------ |

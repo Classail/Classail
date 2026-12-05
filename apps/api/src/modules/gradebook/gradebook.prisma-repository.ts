@@ -61,13 +61,35 @@ export class GradebookPrismaRepository implements GradebookRepository {
       });
   }
 
-  async listPublishedActivities(classId: string): Promise<GradebookActivity[]> {
+  listPublishedActivities(classId: string): Promise<GradebookActivity[]> {
+    return this.queryPublishedActivities(classId);
+  }
+
+  async listMyPublishedActivities(
+    accountId: string,
+    classIds: readonly string[],
+  ): Promise<(GradebookActivity & { classId: string })[]> {
+    if (classIds.length === 0) return [];
+    return this.queryPublishedActivities({ in: [...classIds] }, accountId);
+  }
+
+  /**
+   * Hoạt động đã công bố của một hay nhiều lớp. Có accountId thì chỉ tải kết quả của người đó (điểm của tôi), không
+   * kéo bài làm, đáp án của cả lớp; hoạt động người đó không tham gia vẫn có, với results rỗng.
+   */
+  private async queryPublishedActivities(
+    classId: string | { in: string[] },
+    accountId?: string,
+  ): Promise<(GradebookActivity & { classId: string })[]> {
     const [assignments, lives, exams] = await Promise.all([
       this.prisma.db.assignment.findMany({
         where: { classId, status: 'CLOSED' },
         include: {
           attempts: {
-            where: { status: { in: ['SUBMITTED', 'AUTO_CLOSED'] } },
+            where: {
+              status: { in: ['SUBMITTED', 'AUTO_CLOSED'] },
+              ...(accountId === undefined ? {} : { accountId }),
+            },
             include: { answers: true },
           },
         },
@@ -76,7 +98,11 @@ export class GradebookPrismaRepository implements GradebookRepository {
         where: { classId, kind: 'CLASS', status: 'ENDED' },
         include: {
           participants: {
-            where: { linkedAccountId: { not: null } },
+            // Người bị mời ra khỏi phòng không có ô trong bảng điểm (RB-41), như báo cáo phiên.
+            where: {
+              linkedAccountId: accountId ?? { not: null },
+              kickedAt: null,
+            },
             include: { answers: true },
           },
         },
@@ -85,7 +111,10 @@ export class GradebookPrismaRepository implements GradebookRepository {
         where: { classId, status: 'PUBLISHED' },
         include: {
           sheets: {
-            where: { status: 'CONFIRMED', accountId: { not: null } },
+            where: {
+              status: 'CONFIRMED',
+              accountId: accountId ?? { not: null },
+            },
             orderBy: [
               { reviewedAt: 'asc' },
               { scannedAt: 'asc' },
@@ -96,11 +125,13 @@ export class GradebookPrismaRepository implements GradebookRepository {
       }),
     ]);
     return [
-      ...assignments.map((a): GradebookActivity => {
+      ...assignments.map((a) => {
         const questions = a.questions as unknown as AnyQuestionSnapshot[];
         return {
+          // Luôn có: truy vấn đã lọc theo classId.
+          classId: a.classId ?? '',
           activityId: a.id,
-          type: 'ASSIGNMENT',
+          type: 'ASSIGNMENT' as const,
           title: a.title,
           publishedAt: a.closedAt ?? a.openedAt,
           questionCount: questions.filter((q) =>
@@ -123,11 +154,12 @@ export class GradebookPrismaRepository implements GradebookRepository {
           }),
         };
       }),
-      ...lives.map((s): GradebookActivity => {
+      ...lives.map((s) => {
         const questions = s.questions as unknown as AnyQuestionSnapshot[];
         return {
+          classId: s.classId ?? '',
           activityId: s.id,
-          type: 'LIVE',
+          type: 'LIVE' as const,
           title: s.title,
           publishedAt: s.endedAt ?? s.createdAt,
           questionCount: questions.filter((q) =>
@@ -144,9 +176,10 @@ export class GradebookPrismaRepository implements GradebookRepository {
           })),
         };
       }),
-      ...exams.map((e): GradebookActivity => ({
+      ...exams.map((e) => ({
+        classId: e.classId,
         activityId: e.id,
-        type: 'PAPER_EXAM',
+        type: 'PAPER_EXAM' as const,
         title: e.title,
         publishedAt: e.publishedAt ?? e.createdAt,
         questionCount: (e.questions as unknown as AnyQuestionSnapshot[]).filter(
