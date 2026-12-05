@@ -76,7 +76,8 @@ export class Env {
 
   /**
    * Số proxy đứng trước API (Render: 1) để lấy IP thật từ X-Forwarded-For khi giới hạn tần suất theo IP (F37).
-   * Bỏ trống hay 0 khi chạy trên máy: không tin header này.
+   * Bỏ trống hay 0 khi chạy trên máy: không tin header này. Bắt buộc từ 1 trở lên ở production: thiếu thì mọi người
+   * gọi bị coi là một IP (IP của proxy) và dùng chung một bộ đếm giới hạn tần suất (SCRUM-286).
    */
   @IsOptional()
   @Type(() => Number)
@@ -136,8 +137,24 @@ export class Env {
   ESSAY_AI_BUDGET_MONTH_USD?: number;
 }
 
+/**
+ * Biến đặt mà để rỗng (`SUPABASE_URL=` trong .env, ô trống trên Render) coi như không đặt: bỏ đi trước khi chuyển
+ * kiểu và kiểm tra. Không bỏ thì `@IsUrl` báo sai định dạng và `Number('')` thành 0 (PORT 0, hạn mức AI 0 USD).
+ */
+function dropBlankValues(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(raw).filter(
+      ([, value]) => !(typeof value === 'string' && value.trim() === ''),
+    ),
+  );
+}
+
 export function validateEnv(raw: Record<string, unknown>): Env {
-  const env = plainToInstance(Env, raw, { enableImplicitConversion: true });
+  const env = plainToInstance(Env, dropBlankValues(raw), {
+    enableImplicitConversion: true,
+  });
   const errors = validateSync(env, { skipMissingProperties: false });
   const problems = errors.map(
     (e) => `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`,
@@ -157,6 +174,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       );
     if (env.AUTH_DEV_BYPASS === 'true' || env.AUTH_DEV_BYPASS === '1')
       problems.push('AUTH_DEV_BYPASS: không được bật ở production');
+    if (!env.TRUST_PROXY)
+      problems.push(
+        'TRUST_PROXY: bắt buộc ở production (Render: 1) để giới hạn tần suất theo IP thật của người gọi; thiếu thì mọi người dùng chung một bộ đếm',
+      );
   }
 
   if (problems.length)

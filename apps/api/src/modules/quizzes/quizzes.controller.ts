@@ -25,6 +25,7 @@ import {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { RateLimit } from '../../common/http/rate-limit';
 import {
   DuplicateQuizDto,
   PublishQuizDto,
@@ -84,6 +85,7 @@ export class QuizzesController {
     return this.quizzes.save(user, quizId, dto);
   }
 
+  @RateLimit('publishQuiz')
   @Patch(':quizId')
   @ApiOperation({ summary: 'Bật hoặc tắt công khai (T-03, RB-45)' })
   updateVisibility(
@@ -115,6 +117,7 @@ export class QuizzesController {
     return this.quizzes.validate(user, quizId);
   }
 
+  @RateLimit('publishQuiz')
   @Post(':quizId/publish')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Xuất bản, chọn công khai (T-03, RB-03, RB-45)' })
@@ -156,6 +159,7 @@ export class QuizzesController {
     return this.quizzes.createRevision(user, quizId);
   }
 
+  @RateLimit('publishQuiz')
   @Post(':quizId/revision/publish')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

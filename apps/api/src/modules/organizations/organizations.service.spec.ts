@@ -1567,7 +1567,64 @@ describe('OrganizationsService', () => {
           SUPABASE_URL: 'https://test.supabase.co',
           SUPABASE_SECRET_KEY: 'sb_secret_test',
           SUPABASE_JWKS_URL: 'https://test.supabase.co/.well-known/jwks.json',
+          TRUST_PROXY: '1',
         }),
+      ).not.toThrow();
+    });
+
+    it('biến môi trường rỗng coi như không đặt: không làm hỏng kiểm tra URL, không thành số 0 (SCRUM-286)', () => {
+      const env = validateEnv({
+        NODE_ENV: NodeEnv.Development,
+        PORT: '',
+        SUPABASE_URL: '',
+        SUPABASE_JWKS_URL: '  ',
+        TRUST_PROXY: '',
+        ESSAY_AI_BUDGET_EXAM_USD: '',
+        ESSAY_AI_BUDGET_MONTH_USD: '',
+        REDIS_URL: '',
+      });
+      expect(env.PORT).toBe(3333);
+      expect(env.SUPABASE_URL).toBeUndefined();
+      expect(env.SUPABASE_JWKS_URL).toBeUndefined();
+      expect(env.TRUST_PROXY).toBeUndefined();
+      expect(env.ESSAY_AI_BUDGET_EXAM_USD).toBeUndefined();
+      expect(env.ESSAY_AI_BUDGET_MONTH_USD).toBeUndefined();
+      expect('REDIS_URL' in env).toBe(false);
+    });
+
+    it('biến bắt buộc ở production mà để rỗng thì báo thiếu, không báo sai định dạng URL (SCRUM-286)', () => {
+      let message = '';
+      try {
+        validateEnv({
+          NODE_ENV: NodeEnv.Production,
+          DATABASE_URL: 'postgresql://test',
+          SUPABASE_URL: '',
+          SUPABASE_SECRET_KEY: 'sb_secret_test',
+          SUPABASE_JWKS_URL: 'https://test.supabase.co/.well-known/jwks.json',
+          TRUST_PROXY: '1',
+        });
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message).toContain('SUPABASE_URL: bắt buộc ở production');
+      expect(message).not.toContain('must be a URL');
+    });
+
+    it('production thiếu TRUST_PROXY thì từ chối khởi động: sau proxy mọi người chung một IP trong giới hạn tần suất (SCRUM-286)', () => {
+      const base = {
+        NODE_ENV: NodeEnv.Production,
+        DATABASE_URL: 'postgresql://test',
+        SUPABASE_URL: 'https://test.supabase.co',
+        SUPABASE_SECRET_KEY: 'sb_secret_test',
+        SUPABASE_JWKS_URL: 'https://test.supabase.co/.well-known/jwks.json',
+      };
+      for (const TRUST_PROXY of [undefined, '', '0'])
+        expect(() => validateEnv({ ...base, TRUST_PROXY })).toThrow(
+          'TRUST_PROXY: bắt buộc ở production',
+        );
+      expect(validateEnv({ ...base, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+      expect(() =>
+        validateEnv({ NODE_ENV: NodeEnv.Development, TRUST_PROXY: '' }),
       ).not.toThrow();
     });
 
