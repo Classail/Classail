@@ -857,6 +857,8 @@ describe('ClassesService', () => {
         {
           id: 'acc-existing',
           email: 'daco@hcmus.edu.vn',
+          termsAcceptedAt: null,
+          memberships: [{ status: 'JOINED' as const }],
           name: 'Đã Có',
         },
       ]);
@@ -890,6 +892,8 @@ describe('ClassesService', () => {
         {
           id: 'acc-2',
           email: 'existing@hcmus.edu.vn',
+          termsAcceptedAt: null,
+          memberships: [{ status: 'JOINED' as const }],
           name: 'Đã Có Tài Khoản',
         },
       ]);
@@ -1018,6 +1022,8 @@ describe('ClassesService', () => {
         {
           id: 'existing-id',
           email: 'exist@hcmus.edu.vn',
+          termsAcceptedAt: null,
+          memberships: [{ status: 'JOINED' as const }],
           name: 'Đã Có Sẵn',
         },
       ]);
@@ -1103,6 +1109,8 @@ describe('ClassesService', () => {
         {
           id: 'existing-id',
           email: 'exist@hcmus.edu.vn',
+          termsAcceptedAt: null,
+          memberships: [{ status: 'JOINED' as const }],
           name: 'Đã Có',
         },
       ]);
@@ -1253,7 +1261,13 @@ describe('ClassesService audit và transaction', () => {
     repo.findById.mockResolvedValue(classroom());
     repo.listMembers.mockResolvedValue([]);
     repo.findAccountsByEmails.mockResolvedValue([
-      { id: GV_KHAC.id, email: GV_KHAC.email, name: GV_KHAC.name },
+      {
+        id: GV_KHAC.id,
+        email: GV_KHAC.email,
+        name: GV_KHAC.name,
+        termsAcceptedAt: NOW,
+        memberships: [],
+      },
     ]);
     repo.importStudentsToClassBatch.mockRejectedValue(new Error('rollback'));
     await expect(
@@ -1285,4 +1299,170 @@ describe('ClassesService.addMember thêm một sinh viên (RB-56, RB-106)', () =
   it.todo(
     'người đã bị loại khỏi lớp thêm lại được; ghi nhật ký class.learner_add',
   );
+});
+
+describe('ClassesService nhập danh sách: tài khoản mồ côi chưa kích hoạt (SCRUM-288)', () => {
+  const ORPHAN = {
+    id: '99999999-9999-4999-8999-999999999999',
+    email: 'mocoi@hcmus.edu.vn',
+    name: 'mocoi',
+    termsAcceptedAt: null,
+    memberships: [],
+  };
+  const row = {
+    studentId: '20120077',
+    name: 'Phạm Mồ Côi',
+    email: 'mocoi@hcmus.edu.vn',
+  };
+
+  async function setupWithSupabase(emailConfirmed: boolean) {
+    const ctx = await setup();
+    const supabase = ctx.supabase as unknown as {
+      isConfigured: boolean;
+      isEmailConfirmed: jest.Mock;
+      createUser: jest.Mock;
+    };
+    supabase.isConfigured = true;
+    supabase.isEmailConfirmed = jest.fn().mockResolvedValue(emailConfirmed);
+    supabase.createUser = jest.fn();
+    ctx.repo.findById.mockResolvedValue(classroom());
+    ctx.repo.listMembers.mockResolvedValue([]);
+    return { ...ctx, supabaseMock: supabase };
+  }
+
+  it('xem trước: tài khoản Supabase tạo dở (chưa xác minh, chưa có dòng tổ chức) là VALID, không phải EXISTING_ACCOUNT', async () => {
+    const { service, repo, supabaseMock } = await setupWithSupabase(false);
+    repo.findAccountsByEmails.mockResolvedValue([ORPHAN]);
+    const res = await service.previewImportStudents(HA, classroom().id, {
+      students: [row],
+    });
+    expect(res.items[0].outcome).toBe('VALID');
+    expect(supabaseMock.isEmailConfirmed).toHaveBeenCalledWith(ORPHAN.id);
+  });
+
+  it('tài khoản chỉ có dòng INACTIVE là chưa kích hoạt, không cần hỏi Supabase', async () => {
+    const { service, repo, supabaseMock } = await setupWithSupabase(true);
+    repo.findAccountsByEmails.mockResolvedValue([
+      { ...ORPHAN, memberships: [{ status: 'INACTIVE' as const }] },
+    ]);
+    const res = await service.previewImportStudents(HA, classroom().id, {
+      students: [row],
+    });
+    expect(res.items[0].outcome).toBe('VALID');
+    expect(supabaseMock.isEmailConfirmed).not.toHaveBeenCalled();
+  });
+
+  it('tài khoản đã xác minh email hoặc đã đồng ý điều khoản vẫn là EXISTING_ACCOUNT', async () => {
+    const { service, repo } = await setupWithSupabase(true);
+    repo.findAccountsByEmails.mockResolvedValue([ORPHAN]);
+    let res = await service.previewImportStudents(HA, classroom().id, {
+      students: [row],
+    });
+    expect(res.items[0].outcome).toBe('EXISTING_ACCOUNT');
+
+    const other = await setupWithSupabase(false);
+    other.repo.findAccountsByEmails.mockResolvedValue([
+      { ...ORPHAN, termsAcceptedAt: NOW },
+    ]);
+    res = await other.service.previewImportStudents(HA, classroom().id, {
+      students: [row],
+    });
+    expect(res.items[0].outcome).toBe('EXISTING_ACCOUNT');
+    expect(other.supabaseMock.isEmailConfirmed).not.toHaveBeenCalled();
+  });
+
+  it('nhập: dùng lại tài khoản mồ côi, ghi INACTIVE kèm token và gửi email kích hoạt, không ghi JOINED', async () => {
+    const { service, repo, events, supabaseMock } =
+      await setupWithSupabase(false);
+    repo.findAccountsByEmails.mockResolvedValue([ORPHAN]);
+    repo.importStudentsToClassBatch.mockResolvedValue([
+      { isNewMember: true, orgMemberId: 'org-m-orphan' },
+    ]);
+
+    const res = await service.importStudents(HA, classroom().id, {
+      students: [row],
+    });
+
+    expect(supabaseMock.createUser).not.toHaveBeenCalled();
+    expect(repo.importStudentsToClassBatch).toHaveBeenCalledWith([
+      expect.objectContaining({
+        accountId: ORPHAN.id,
+        status: 'INACTIVE',
+        activationTokenHash: expect.any(String),
+      }),
+    ]);
+    expect(res.totalAdded).toBe(1);
+    expect(events.emit).toHaveBeenCalledWith(
+      'invitation.created',
+      expect.objectContaining({
+        memberId: 'org-m-orphan',
+        email: 'mocoi@hcmus.edu.vn',
+        accountId: null,
+        activationToken: expect.any(String),
+      }),
+    );
+    expect(events.emit).not.toHaveBeenCalledWith(
+      'class.member-added',
+      expect.anything(),
+    );
+  });
+});
+
+describe('ClassesPrismaRepository nhập danh sách (SCRUM-288)', () => {
+  it('findAccountsByEmails lấy dấu hiệu đã kích hoạt: điều khoản và trạng thái các dòng tổ chức', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const repo = new ClassesPrismaRepository({
+      db: { account: { findMany } },
+    } as unknown as PrismaService);
+    await repo.findAccountsByEmails(['mocoi@hcmus.edu.vn']);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { email: { in: ['mocoi@hcmus.edu.vn'], mode: 'insensitive' } },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        termsAcceptedAt: true,
+        memberships: { select: { status: true } },
+      },
+    });
+  });
+
+  it('dòng tổ chức INACTIVE sẵn có nhận token kích hoạt mới thay vì giữ token cũ', async () => {
+    const at = new Date('2026-12-05T08:00:00.000Z');
+    const expiresAt = new Date('2026-12-12T08:00:00.000Z');
+    const tx = {
+      orgMember: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'org-m-old',
+          studentId: '20120077',
+          status: 'INACTIVE',
+        }),
+        create: jest.fn(),
+        update: jest.fn(),
+      },
+      classMember: { upsert: jest.fn() },
+    };
+    const repo = new ClassesPrismaRepository({
+      db: { $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) },
+    } as unknown as PrismaService);
+    await repo.importStudentsToClassBatch([
+      {
+        orgId: HCMUS,
+        classId: classroom().id,
+        accountId: '99999999-9999-4999-8999-999999999999',
+        studentId: '20120077',
+        name: 'Phạm Mồ Côi',
+        email: 'mocoi@hcmus.edu.vn',
+        status: 'INACTIVE',
+        invitedById: HA.id,
+        at,
+        expiresAt,
+        activationTokenHash: 'hash-moi',
+      },
+    ]);
+    expect(tx.orgMember.update).toHaveBeenCalledWith({
+      where: { id: 'org-m-old' },
+      data: { activationTokenHash: 'hash-moi', expiresAt },
+    });
+  });
 });

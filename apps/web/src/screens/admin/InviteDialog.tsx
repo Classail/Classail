@@ -60,6 +60,11 @@ const KIND: Record<
     color: 'var(--muted-foreground)',
     bg: 'var(--neutral-bg)',
   },
+  FAILED: {
+    icon: TriangleAlert,
+    color: 'var(--danger)',
+    bg: 'var(--danger-bg)',
+  },
 };
 
 /** Tách ô nhập thành danh sách email (chữ thường, bỏ trùng), giữ thứ tự để báo "email thứ N". */
@@ -175,8 +180,13 @@ export function InviteDialog({
         `/organizations/${orgId}/invitations`,
         { method: 'POST', body },
       );
-      if (res.sent === 0) toast(t('invite.nothingToSend'), 'warning');
-      else
+      // Email lỗi riêng lẻ (FAILED) chưa được gửi: báo số lượng để quản trị viên gửi lại.
+      const failed = res.items.filter((i) => i.outcome === 'FAILED').length;
+      if (failed > 0)
+        toast(t('invite.failedSome', { count: failed }), 'warning');
+      if (res.sent === 0) {
+        if (failed === 0) toast(t('invite.nothingToSend'), 'warning');
+      } else
         toast(
           res.sent === 1
             ? t('invite.sentOne')

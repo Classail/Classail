@@ -63,9 +63,11 @@ export interface InviteRequest {
  * TH1: đã có tài khoản, gửi lời mời. TH2: chưa có tài khoản, tạo tài khoản chờ kích hoạt.
  * SKIP: đã là thành viên hoặc đang có lời mời. BUSY: tài khoản đang dạy hoặc học, không mời làm Quản trị.
  * ADMIN: tài khoản quản trị, không mời làm Giảng viên hay Người học (RB-44). INVALID: sai định dạng email.
+ * FAILED: chỉ ở POST /invitations, lỗi khi tạo tài khoản hay ghi lời mời của email này (chưa gửi, gửi lại được);
+ * các email khác vẫn gửi bình thường.
  */
 export type InviteOutcome =
-  'TH1' | 'TH2' | 'SKIP' | 'BUSY' | 'ADMIN' | 'INVALID';
+  'TH1' | 'TH2' | 'SKIP' | 'BUSY' | 'ADMIN' | 'INVALID' | 'FAILED';
 
 export interface InviteResultItem {
   email: string;
@@ -99,6 +101,10 @@ export interface ResendActivationRequest {
   email: string;
 }
 
+/**
+ * Luôn `{ resent: true }`, kể cả khi email không có, đã kích hoạt hay đã gửi đủ 5 lần trong giờ (RB-57): không cho
+ * biết email nào có trong hệ thống.
+ */
 export interface ResendActivationResponse {
   resent: true;
 }

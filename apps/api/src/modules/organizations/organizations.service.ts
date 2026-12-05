@@ -61,6 +61,18 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Hạn lời mời và liên kết kích hoạt: 7 ngày tính từ invitedAt (RB-32, chủ dự án chốt 04/11/2026). */
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** Gửi lại email kích hoạt tối đa 5 lần mỗi giờ cho một người (RB-57). */
+const ACTIVATION_RESEND_LIMIT = 5;
+const ACTIVATION_RESEND_WINDOW_MS = 60 * 60 * 1000;
+
+/** Một email sau khi phân loại; `item` là dòng trả về, invite() đổi outcome thành FAILED khi ghi lỗi. */
+interface ClassifiedInvitation {
+  item: InviteResultItem;
+  normalizedEmail: string;
+  outcome: InviteOutcome;
+  account?: AccountWithUsage;
+}
+
 /**
  * Chuyển trạng thái của một dòng org_members (DR-12). Kiểm tra bằng
  * assertTransition(MEMBER_TRANSITIONS, from, to, code) ở common/state-machine.ts.
@@ -238,6 +250,9 @@ export class OrganizationsService {
 
   /**
    * DELETE /organizations/{orgId}/members/{memberId} — loại khỏi tổ chức (A-02, RB-34, RB-44).
+   * Quy tắc: không loại quản trị viên JOINED cuối cùng (LAST_ADMIN). Đếm quản trị viên và xoá nằm trong cùng một giao
+   * dịch có khoá ở repository (repo.removeMember nhận policy.assertCanRemove), để hai quản trị viên loại nhau cùng lúc
+   * không làm tổ chức mất quản trị viên.
    */
   async removeMember(
     user: AuthUser,
@@ -252,9 +267,9 @@ export class OrganizationsService {
         'Không tìm thấy thành viên trong tổ chức này.',
       );
     }
-    const adminCount = await this.repo.countJoinedAdmins(orgId);
-    this.policy.assertCanRemove(member, adminCount);
-    await this.repo.removeMember(member);
+    await this.repo.removeMember(member, (current, joinedAdminCount) =>
+      this.policy.assertCanRemove(current, joinedAdminCount),
+    );
     this.audit(user.id, 'org.member_remove', member.id, orgId);
   }
 
@@ -281,6 +296,10 @@ export class OrganizationsService {
 
   /**
    * POST /organizations/{orgId}/invitations — gửi lời mời (A-03, RB-32, RB-44).
+   * Quy tắc:
+   * - Email được trim, chữ thường trước khi so và ghi; dòng, tài khoản sẵn có so không phân biệt hoa thường.
+   * - Mỗi email xử lý riêng: tạo tài khoản Supabase hay ghi lời mời của một email lỗi thì email đó trả outcome FAILED
+   *   (không ghi, không phát sự kiện), các email khác vẫn gửi; không trả 500 cho cả yêu cầu.
    */
   async invite(
     user: AuthUser,
@@ -302,64 +321,84 @@ export class OrganizationsService {
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
 
     for (const item of classified) {
-      if (item.outcome === 'TH1') {
-        const account = item.account!;
-        const member = await this.repo.upsertInvitation({
-          orgId,
-          email: item.normalizedEmail,
-          name: account.name,
-          role: dto.role,
-          status: 'PENDING',
-          accountId: account.id,
-          invitedById: user.id,
-          invitedAt: now,
-          expiresAt,
-          activationTokenHash: null,
-        });
-        this.audit(user.id, 'org.invite', member.id, orgId);
-        this.events.emit(
-          EVENTS.invitationCreated,
-          toInvitationCreatedEvent(member, user.name, null),
+      try {
+        await this.sendInvitation(user, orgId, dto.role, item, now, expiresAt);
+      } catch (e) {
+        // Không ghi email vào log (RB-69); lời mời của email này chưa được ghi, quản trị viên gửi lại được.
+        this.logger.error(
+          `Không gửi được một lời mời của tổ chức ${orgId}: ${(e as Error).message}`,
         );
-      } else if (item.outcome === 'TH2') {
-        let accountId: string | undefined = item.account?.id;
-        const name = item.normalizedEmail.split('@')[0];
-        if (!accountId) {
-          // Chưa xác minh: Supabase chỉ mời (gửi email kích hoạt) được tài khoản chưa xác minh (RB-95).
-          const res = (await this.supabase.createUser({
-            email: item.normalizedEmail,
-            name,
-            emailConfirmed: false,
-          })) as unknown;
-          accountId =
-            typeof res === 'string' ? res : (res as { id?: string })?.id;
-        }
-        if (!accountId) {
-          throw new AppError('INTERNAL_ERROR', 'Không thể tạo tài khoản.');
-        }
-        const token = newToken();
-        const tokenHash = hashToken(token);
-        const member = await this.repo.upsertInvitation({
-          orgId,
-          email: item.normalizedEmail,
-          name,
-          role: dto.role,
-          status: 'INACTIVE',
-          accountId,
-          invitedById: user.id,
-          invitedAt: now,
-          expiresAt,
-          activationTokenHash: tokenHash,
-        });
-        this.audit(user.id, 'org.invite', member.id, orgId);
-        this.events.emit(
-          EVENTS.invitationCreated,
-          toInvitationCreatedEvent(member, user.name, token),
-        );
+        item.item.outcome = 'FAILED';
       }
     }
 
     return toInviteResponse(items);
+  }
+
+  /** Ghi lời mời của một email đã phân loại (TH1 hoặc TH2) rồi phát nhật ký và sự kiện. */
+  private async sendInvitation(
+    user: AuthUser,
+    orgId: string,
+    role: OrgRole,
+    item: ClassifiedInvitation,
+    now: Date,
+    expiresAt: Date,
+  ): Promise<void> {
+    if (item.outcome === 'TH1') {
+      const account = item.account!;
+      const member = await this.repo.upsertInvitation({
+        orgId,
+        email: item.normalizedEmail,
+        name: account.name,
+        role,
+        status: 'PENDING',
+        accountId: account.id,
+        invitedById: user.id,
+        invitedAt: now,
+        expiresAt,
+        activationTokenHash: null,
+      });
+      this.audit(user.id, 'org.invite', member.id, orgId);
+      this.events.emit(
+        EVENTS.invitationCreated,
+        toInvitationCreatedEvent(member, user.name, null),
+      );
+    } else if (item.outcome === 'TH2') {
+      let accountId: string | undefined = item.account?.id;
+      const name = item.normalizedEmail.split('@')[0];
+      if (!accountId) {
+        // Chưa xác minh: Supabase chỉ mời (gửi email kích hoạt) được tài khoản chưa xác minh (RB-95).
+        const res = (await this.supabase.createUser({
+          email: item.normalizedEmail,
+          name,
+          emailConfirmed: false,
+        })) as unknown;
+        accountId =
+          typeof res === 'string' ? res : (res as { id?: string })?.id;
+      }
+      if (!accountId) {
+        throw new AppError('INTERNAL_ERROR', 'Không thể tạo tài khoản.');
+      }
+      const token = newToken();
+      const tokenHash = hashToken(token);
+      const member = await this.repo.upsertInvitation({
+        orgId,
+        email: item.normalizedEmail,
+        name,
+        role,
+        status: 'INACTIVE',
+        accountId,
+        invitedById: user.id,
+        invitedAt: now,
+        expiresAt,
+        activationTokenHash: tokenHash,
+      });
+      this.audit(user.id, 'org.invite', member.id, orgId);
+      this.events.emit(
+        EVENTS.invitationCreated,
+        toInvitationCreatedEvent(member, user.name, token),
+      );
+    }
   }
 
   /**
@@ -589,69 +628,45 @@ export class OrganizationsService {
     return toInvitationView(activated, now);
   }
 
-  private readonly resendHistory = new Map<string, number[]>();
-
-  private checkResendRateLimit(email: string): void {
-    const key = email.toLowerCase().trim();
-    const now = this.clock.now().getTime();
-    const oneHourAgo = now - 60 * 60 * 1000;
-    const timestamps = (this.resendHistory.get(key) ?? []).filter(
-      (t) => t > oneHourAgo,
-    );
-    if (timestamps.length >= 3) {
-      throw new AppError(
-        'RATE_LIMITED',
-        'Bạn đã yêu cầu gửi lại quá số lần cho phép trong một giờ. Vui lòng thử lại sau.',
-      );
-    }
-    timestamps.push(now);
-    this.resendHistory.set(key, timestamps);
-  }
-
   /**
-   * POST /activations/resend — gửi lại email kích hoạt cho sinh viên/người dùng TH2 (I-02, F12).
-   * Giới hạn tối đa 3 lần/giờ mỗi email (RATE_LIMITED).
+   * POST /activations/resend — gửi lại email kích hoạt cho tài khoản TH2 (I-02, F12, RB-57). Route mở.
+   * Quy tắc:
+   * - Luôn trả { resent: true } dù email không có, đã kích hoạt (có dòng JOINED), không có lời mời INACTIVE hay đã
+   *   gửi đủ lượt: không cho người ngoài dò email nào có trong hệ thống.
+   * - Gửi tối đa 5 lần mỗi giờ cho một người (RB-57): đếm bằng activation_sent_at, activation_send_count của dòng
+   *   org_members (dùng chung giữa các instance, không mất khi khởi động lại); lần gửi gần nhất quá 1 giờ thì đếm lại.
+   *   Quá lượt thì không gửi, vẫn trả như trên. Controller còn giới hạn theo IP (@RateLimit('resendEmail'), 429).
    */
   async resendActivationByEmail(
     email: string,
   ): Promise<ResendActivationResponse> {
     const normalizedEmail = email.toLowerCase().trim();
-    this.checkResendRateLimit(normalizedEmail);
+    const accepted: ResendActivationResponse = { resent: true };
 
     const members =
       await this.repo.findMembersByEmailAcrossOrgs(normalizedEmail);
-    if (!members.length) {
-      throw new AppError(
-        'INVITATION_NOT_FOUND',
-        'Không tìm thấy thông tin kích hoạt cho email này.',
-      );
-    }
+    // Đã kích hoạt (có dòng JOINED) thì đăng nhập, không gửi liên kết đặt mật khẩu nữa.
+    if (members.some((m) => m.status === 'JOINED')) return accepted;
+    const target = members.find((m) => m.status === 'INACTIVE');
+    if (!target) return accepted;
 
-    if (members.some((m) => m.status === 'JOINED')) {
-      throw new AppError(
-        'INVITATION_ALREADY_ANSWERED',
-        'Tài khoản này đã được kích hoạt. Vui lòng đăng nhập.',
-      );
-    }
+    const now = this.clock.now();
+    const inWindow =
+      target.activationSentAt !== null &&
+      now.getTime() - target.activationSentAt.getTime() <
+        ACTIVATION_RESEND_WINDOW_MS;
+    const sentInWindow = inWindow ? target.activationSendCount : 0;
+    if (sentInWindow >= ACTIVATION_RESEND_LIMIT) return accepted;
 
-    const inactiveMembers = members.filter((m) => m.status === 'INACTIVE');
-    if (!inactiveMembers.length) {
-      throw new AppError(
-        'INVITATION_NOT_FOUND',
-        'Không tìm thấy lời mời chờ kích hoạt cho email này.',
-      );
-    }
-
-    const target = inactiveMembers[0];
     const token = newToken();
     const tokenHash = hashToken(token);
-    const now = this.clock.now();
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
 
     const renewed = await this.repo.updateActivationToken(
       target.id,
       tokenHash,
       expiresAt,
+      { at: now, count: sentInWindow + 1 },
     );
 
     this.audit(null, 'org.invite_resend', target.id, target.orgId);
@@ -664,7 +679,7 @@ export class OrganizationsService {
       ),
     );
 
-    return { resent: true };
+    return accepted;
   }
 
   /**
@@ -690,12 +705,7 @@ export class OrganizationsService {
     role: OrgRole,
   ): Promise<{
     items: InviteResultItem[];
-    classified: {
-      rawEmail: string;
-      normalizedEmail: string;
-      outcome: InviteOutcome;
-      account?: AccountWithUsage;
-    }[];
+    classified: ClassifiedInvitation[];
   }> {
     const seen = new Set<string>();
     const validEmails: string[] = [];
@@ -724,12 +734,7 @@ export class OrganizationsService {
     const now = this.clock.now();
 
     const items: InviteResultItem[] = [];
-    const classified: {
-      rawEmail: string;
-      normalizedEmail: string;
-      outcome: InviteOutcome;
-      account?: AccountWithUsage;
-    }[] = [];
+    const classified: ClassifiedInvitation[] = [];
 
     const evaluatedInOrder = new Set<string>();
 
@@ -765,9 +770,10 @@ export class OrganizationsService {
           account.memberships.length > 0 &&
           account.memberships.every((m) => m.status === 'INACTIVE');
         if (isUnactivatedTh2) {
-          items.push({ email, outcome: 'TH2' });
+          const item: InviteResultItem = { email, outcome: 'TH2' };
+          items.push(item);
           classified.push({
-            rawEmail: email,
+            item,
             normalizedEmail: norm,
             outcome: 'TH2',
             account,
@@ -781,9 +787,10 @@ export class OrganizationsService {
           continue;
         }
 
-        items.push({ email, outcome: 'TH1' });
+        const item: InviteResultItem = { email, outcome: 'TH1' };
+        items.push(item);
         classified.push({
-          rawEmail: email,
+          item,
           normalizedEmail: norm,
           outcome: 'TH1',
           account,
@@ -791,12 +798,9 @@ export class OrganizationsService {
         continue;
       }
 
-      items.push({ email, outcome: 'TH2' });
-      classified.push({
-        rawEmail: email,
-        normalizedEmail: norm,
-        outcome: 'TH2',
-      });
+      const item: InviteResultItem = { email, outcome: 'TH2' };
+      items.push(item);
+      classified.push({ item, normalizedEmail: norm, outcome: 'TH2' });
     }
 
     return { items, classified };

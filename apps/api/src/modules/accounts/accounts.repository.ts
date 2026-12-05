@@ -107,7 +107,7 @@ export interface AccountsRepository {
 
   /**
    * Lý do chặn xoá (RB-65), rỗng khi xoá được: ORG_ADMIN_WITH_MEMBERS (là ADMIN JOINED của tổ chức còn dòng
-   * org_members khác chưa bị loại), LIVE_RUNNING (chủ phiên LOBBY hoặc RUNNING), ASSIGNMENT_OPEN (chủ bài giao OPEN),
+   * org_members khác ở JOINED, INACTIVE hay PENDING; không tính lời mời DECLINED và dòng của tài khoản đã xoá), LIVE_RUNNING (chủ phiên LOBBY hoặc RUNNING), ASSIGNMENT_OPEN (chủ bài giao OPEN),
    * PAPER_EXAM_OPEN (chủ bài kiểm tra giấy chưa PUBLISHED mà đã có phiếu).
    */
   findDeletionBlockers(accountId: string): Promise<AccountDeletionBlocker[]>;
@@ -115,7 +115,8 @@ export interface AccountsRepository {
   /**
    * Ẩn danh tài khoản trong một giao dịch (RB-64): name = DELETED_ACCOUNT_NAME, email = `deleted-<id>@deleted.invalid`
    * (giải phóng email để đăng ký lại), active_org_id = null, deleted_at = at; quiz của tài khoản chuyển PRIVATE;
-   * xoá thông báo của tài khoản. Không xoá lượt làm, điểm, phiếu, câu trả lời live hay dòng org_members (giữ MSSV).
+   * xoá thông báo của tài khoản. Không xoá lượt làm, điểm, phiếu, câu trả lời live hay dòng org_members (giữ MSSV);
+   * dòng ADMIN JOINED chuyển DECLINED để tổ chức không còn đếm tài khoản đã xoá là quản trị viên.
    */
   anonymize(accountId: string, at: Date): Promise<void>;
 

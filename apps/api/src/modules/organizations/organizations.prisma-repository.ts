@@ -17,6 +17,14 @@ import type {
   UpdateOrganizationData,
 } from './organizations.repository';
 
+/** Quản trị viên còn hiệu lực: ADMIN, JOINED, tài khoản chưa xoá (RB-44, RB-65). */
+const joinedAdminWhere = (orgId: string) => ({
+  orgId,
+  role: 'ADMIN' as const,
+  status: 'JOINED' as const,
+  account: { is: { deletedAt: null } },
+});
+
 // Include dùng chung:
 const withCount = {
   _count: { select: { members: { where: { status: 'JOINED' as const } } } },
@@ -161,24 +169,19 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
     return this.prisma.db.orgMember.findMany({
       where: {
         orgId,
-        email: { in: emails },
+        // Dòng cũ có thể lưu email có chữ hoa: so không phân biệt hoa thường.
+        email: { in: emails, mode: 'insensitive' },
       },
     });
   }
 
   countJoinedAdmins(orgId: string): Promise<number> {
-    return this.prisma.db.orgMember.count({
-      where: {
-        orgId,
-        role: 'ADMIN',
-        status: 'JOINED',
-      },
-    });
+    return this.prisma.db.orgMember.count({ where: joinedAdminWhere(orgId) });
   }
 
   findAccountsByEmails(emails: string[]): Promise<AccountWithUsage[]> {
     return this.prisma.db.account.findMany({
-      where: { email: { in: emails } },
+      where: { email: { in: emails, mode: 'insensitive' } },
       include: accountUsageInclude,
     });
   }
@@ -191,38 +194,39 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
   }
 
   upsertInvitation(data: InvitationData): Promise<MemberRecord> {
-    return this.prisma.db.orgMember.upsert({
-      where: {
-        orgId_email: {
+    const fields = {
+      email: data.email,
+      name: data.name,
+      role: data.role,
+      status: data.status,
+      accountId: data.accountId,
+      invitedById: data.invitedById,
+      invitedAt: data.invitedAt,
+      expiresAt: data.expiresAt,
+      respondedAt: null,
+      activationTokenHash: data.activationTokenHash,
+    };
+    // Unique (org_id, email) phân biệt hoa thường: tìm dòng cũ không phân biệt hoa thường rồi ghi đè (và chuẩn hoá
+    // email của nó) thay vì upsert theo khoá, để dòng cũ lưu chữ hoa không sinh dòng trùng.
+    return this.prisma.db.$transaction(async (tx) => {
+      const existing = await tx.orgMember.findFirst({
+        where: {
           orgId: data.orgId,
-          email: data.email,
+          email: { equals: data.email, mode: 'insensitive' },
         },
-      },
-      create: {
-        orgId: data.orgId,
-        email: data.email,
-        name: data.name,
-        role: data.role,
-        status: data.status,
-        accountId: data.accountId,
-        invitedById: data.invitedById,
-        invitedAt: data.invitedAt,
-        expiresAt: data.expiresAt,
-        respondedAt: null,
-        activationTokenHash: data.activationTokenHash,
-      },
-      update: {
-        name: data.name,
-        role: data.role,
-        status: data.status,
-        accountId: data.accountId,
-        invitedById: data.invitedById,
-        invitedAt: data.invitedAt,
-        expiresAt: data.expiresAt,
-        respondedAt: null,
-        activationTokenHash: data.activationTokenHash,
-      },
-      include: withOrgAndInviter,
+        select: { id: true },
+      });
+      if (existing) {
+        return tx.orgMember.update({
+          where: { id: existing.id },
+          data: fields,
+          include: withOrgAndInviter,
+        });
+      }
+      return tx.orgMember.create({
+        data: { orgId: data.orgId, ...fields },
+        include: withOrgAndInviter,
+      });
     });
   }
 
@@ -254,8 +258,25 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
 
   async removeMember(
     member: Pick<OrgMember, 'id' | 'orgId' | 'accountId'>,
+    assertCanRemove?: (
+      current: Pick<OrgMember, 'role' | 'status'>,
+      joinedAdminCount: number,
+    ) => void,
   ): Promise<void> {
     await this.prisma.db.$transaction(async (tx) => {
+      if (assertCanRemove) {
+        // Khoá dòng tổ chức để hai lần loại quản trị viên đồng thời chạy lần lượt: lần sau đếm thấy số đã giảm.
+        await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${member.orgId} FOR UPDATE`;
+        const current = await tx.orgMember.findUnique({
+          where: { id: member.id },
+          select: { role: true, status: true },
+        });
+        if (!current) return;
+        const joinedAdminCount = await tx.orgMember.count({
+          where: joinedAdminWhere(member.orgId),
+        });
+        assertCanRemove(current, joinedAdminCount);
+      }
       await tx.orgMember.delete({
         where: { id: member.id },
       });
@@ -369,7 +390,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
 
   findMembersByEmailAcrossOrgs(email: string): Promise<MemberRecord[]> {
     return this.prisma.db.orgMember.findMany({
-      where: { email },
+      where: { email: { equals: email, mode: 'insensitive' } },
       include: withOrgAndInviter,
       orderBy: { invitedAt: 'desc' },
     });
@@ -379,6 +400,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
     memberId: string,
     tokenHash: string,
     expiresAt: Date,
+    sent?: { at: Date; count: number },
   ): Promise<MemberRecord> {
     return this.prisma.db.orgMember.update({
       where: { id: memberId },
@@ -386,6 +408,9 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
         activationTokenHash: tokenHash,
         expiresAt,
         status: 'INACTIVE',
+        ...(sent
+          ? { activationSentAt: sent.at, activationSendCount: sent.count }
+          : {}),
       },
       include: withOrgAndInviter,
     });

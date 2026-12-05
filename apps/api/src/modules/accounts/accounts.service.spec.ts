@@ -731,3 +731,60 @@ describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
     });
   });
 });
+
+describe('AccountsPrismaRepository chặn xoá quản trị viên (SCRUM-288)', () => {
+  const ACCOUNT_ID = '22222222-2222-4222-8222-222222222222';
+  const fakeDb = () => ({
+    orgMember: { findMany: jest.fn().mockResolvedValue([]) },
+    liveSession: { count: jest.fn().mockResolvedValue(0) },
+    assignment: { count: jest.fn().mockResolvedValue(0) },
+    paperExam: { count: jest.fn().mockResolvedValue(0) },
+  });
+
+  it('đếm thành viên khác JOINED, INACTIVE, PENDING; bỏ lời mời đã từ chối và tài khoản đã xoá', async () => {
+    const db = fakeDb();
+    db.orgMember.findMany.mockResolvedValue([{ id: 'm-admin' }]);
+    const repo = new AccountsPrismaRepository({
+      db,
+    } as unknown as PrismaService);
+    await expect(repo.findDeletionBlockers(ACCOUNT_ID)).resolves.toEqual([
+      'ORG_ADMIN_WITH_MEMBERS',
+    ]);
+    const where = db.orgMember.findMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({
+      accountId: ACCOUNT_ID,
+      role: 'ADMIN',
+      status: 'JOINED',
+    });
+    const others = where.org.members.some;
+    // Lời mời PENDING hay người chờ kích hoạt INACTIVE vẫn là thành viên còn lại; lời mời DECLINED thì không.
+    expect(others).toMatchObject({
+      accountId: { not: ACCOUNT_ID },
+      status: { not: 'DECLINED' },
+      account: { is: { deletedAt: null } },
+    });
+  });
+
+  it('khi xoá, dòng ADMIN JOINED của tài khoản chuyển DECLINED trong cùng giao dịch', async () => {
+    const at = new Date('2026-12-05T08:00:00.000Z');
+    const many = () => ({ updateMany: jest.fn(), deleteMany: jest.fn() });
+    const tx = {
+      account: { update: jest.fn() },
+      orgMember: many(),
+      assignmentRecipient: many(),
+      liveParticipant: many(),
+      quiz: many(),
+      notification: many(),
+      quizPlay: many(),
+      quizRating: many(),
+    };
+    const repo = new AccountsPrismaRepository({
+      db: { $transaction: (fn: (t: typeof tx) => Promise<void>) => fn(tx) },
+    } as unknown as PrismaService);
+    await repo.anonymize(ACCOUNT_ID, at);
+    expect(tx.orgMember.updateMany).toHaveBeenCalledWith({
+      where: { accountId: ACCOUNT_ID, role: 'ADMIN', status: 'JOINED' },
+      data: { status: 'DECLINED', respondedAt: at },
+    });
+  });
+});

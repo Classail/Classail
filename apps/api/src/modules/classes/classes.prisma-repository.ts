@@ -14,6 +14,7 @@ import type {
   ClassListItem,
   ClassMemberWithAccount,
   ClassroomWithStats,
+  ImportAccountInfo,
   MyClassItem,
   NewClassroom,
   OrgMemberStudentInfo,
@@ -291,13 +292,17 @@ export class ClassesPrismaRepository implements ClassesRepository {
     });
   }
 
-  findAccountsByEmails(
-    emails: string[],
-  ): Promise<Pick<Account, 'id' | 'name' | 'email'>[]> {
+  findAccountsByEmails(emails: string[]): Promise<ImportAccountInfo[]> {
     if (emails.length === 0) return Promise.resolve([]);
     return this.prisma.db.account.findMany({
       where: { email: { in: emails, mode: 'insensitive' } },
-      select: { id: true, name: true, email: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        termsAcceptedAt: true,
+        memberships: { select: { status: true } },
+      },
     });
   }
 
@@ -346,10 +351,26 @@ export class ClassesPrismaRepository implements ClassesRepository {
       orgMemberId = created.id;
     } else {
       orgMemberId = existingOrgMember.id;
+      const data: {
+        studentId?: string;
+        activationTokenHash?: string;
+        expiresAt?: Date;
+      } = {};
       if (!existingOrgMember.studentId && params.studentId) {
+        data.studentId = params.studentId;
+      }
+      // Tài khoản chưa kích hoạt được gửi lại email: lưu token mới để liên kết trong email dùng được.
+      if (
+        existingOrgMember.status === 'INACTIVE' &&
+        params.activationTokenHash
+      ) {
+        data.activationTokenHash = params.activationTokenHash;
+        data.expiresAt = params.expiresAt;
+      }
+      if (Object.keys(data).length > 0) {
         await tx.orgMember.update({
           where: { id: existingOrgMember.id },
-          data: { studentId: params.studentId },
+          data,
         });
       }
     }

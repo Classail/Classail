@@ -128,19 +128,22 @@ export interface OrganizationsRepository {
     tokenHash: string,
   ): Promise<MemberRecord | null>;
 
-  /** Các dòng sẵn có trong tổ chức của những email này (đã chữ thường), để phân loại SKIP hay mời lại. */
+  /** Các dòng sẵn có trong tổ chức của những email này (so không phân biệt hoa thường), để phân loại SKIP hay mời lại. */
   findMembersByEmails(orgId: string, emails: string[]): Promise<OrgMember[]>;
 
-  /** Số quản trị viên đã tham gia (ADMIN, JOINED) của tổ chức (RB-44). */
+  /** Số quản trị viên đã tham gia (ADMIN, JOINED, tài khoản chưa xoá) của tổ chức (RB-44). */
   countJoinedAdmins(orgId: string): Promise<number>;
 
-  /** Tài khoản có email nằm trong danh sách (đã chữ thường), kèm dòng org_members và số hoạt động. */
+  /** Tài khoản có email nằm trong danh sách (so không phân biệt hoa thường), kèm dòng org_members và số hoạt động. */
   findAccountsByEmails(emails: string[]): Promise<AccountWithUsage[]>;
 
   /** Một tài khoản kèm dòng org_members và số hoạt động (đăng ký tổ chức, chấp nhận lời mời). */
   findAccountWithUsage(accountId: string): Promise<AccountWithUsage | null>;
 
-  /** Tạo hoặc ghi đè dòng (orgId, email) thành lời mời mới, respondedAt về null. */
+  /**
+   * Tạo hoặc ghi đè dòng (orgId, email) thành lời mời mới, respondedAt về null. Dòng cũ tìm theo email không phân
+   * biệt hoa thường và được ghi lại email đã chuẩn hoá.
+   */
   upsertInvitation(data: InvitationData): Promise<MemberRecord>;
 
   /** Gia hạn một lời mời có sẵn: trạng thái, người mời, mốc mời, hạn, token; respondedAt về null. */
@@ -152,9 +155,18 @@ export interface OrganizationsRepository {
   /** Đổi vai trò của một dòng. */
   updateRole(memberId: string, role: OrgRole): Promise<MemberRecord>;
 
-  /** Trong một giao dịch: xoá dòng, bỏ activeOrgId của tài khoản nếu đang trỏ tới tổ chức này (RB-34). */
+  /**
+   * Trong một giao dịch: xoá dòng, bỏ activeOrgId của tài khoản nếu đang trỏ tới tổ chức này (RB-34). Có
+   * `assertCanRemove` thì trước khi xoá khoá dòng tổ chức (SELECT … FOR UPDATE), đọc lại dòng và đếm quản trị viên
+   * như countJoinedAdmins rồi gọi hàm này (service ném LAST_ADMIN thì huỷ giao dịch), để hai quản trị viên loại nhau
+   * cùng lúc không làm tổ chức mất quản trị viên (RB-44). Dòng đã bị xoá trước đó thì không làm gì.
+   */
   removeMember(
     member: Pick<OrgMember, 'id' | 'orgId' | 'accountId'>,
+    assertCanRemove?: (
+      current: Pick<OrgMember, 'role' | 'status'>,
+      joinedAdminCount: number,
+    ) => void,
   ): Promise<void>;
 
   /** Trong một giao dịch: JOINED, respondedAt, activeOrgId nếu còn trống, đánh dấu đã đọc thông báo lời mời. */
@@ -175,13 +187,17 @@ export interface OrganizationsRepository {
     targetStatus?: MemberStatus,
   ): Promise<MemberRecord>;
 
-  /** Tìm các dòng org_members theo email (không phân biệt org). */
+  /** Tìm các dòng org_members theo email (mọi tổ chức, không phân biệt hoa thường). */
   findMembersByEmailAcrossOrgs(email: string): Promise<MemberRecord[]>;
 
-  /** Cập nhật token kích hoạt cho dòng org_members. */
+  /**
+   * Cập nhật token kích hoạt cho dòng org_members. `sent`: ghi activation_sent_at, activation_send_count (đếm lần gửi
+   * lại trong giờ, RB-57).
+   */
   updateActivationToken(
     memberId: string,
     tokenHash: string,
     expiresAt: Date,
+    sent?: { at: Date; count: number },
   ): Promise<MemberRecord>;
 }
