@@ -11,6 +11,7 @@ import {
   average10,
   toActivityCell,
   toClassGradebook,
+  toGradebookActivities,
   toGradebookColumn,
 } from './gradebook.mapper';
 import {
@@ -99,28 +100,32 @@ export class GradebookService {
   /**
    * GET /me/grades — điểm đã công bố của tôi ở mọi lớp (BR-LRN-09).
    * Quy tắc: chỉ dòng của user.id ở từng lớp (repo.listMyClasses rồi dựng như getClassGradebook nhưng lọc một sinh
-   * viên); không bao giờ trả dòng của người khác (RB-19, RB-60).
+   * viên); không bao giờ trả dòng của người khác (RB-19, RB-60). Kết quả lấy bằng repo.listMyPublishedActivities: một
+   * lượt cho mọi lớp, chỉ bài làm của người gọi. Hoạt động không có câu chấm điểm không thành cột.
    */
   async getMyGrades(user: AuthUser): Promise<MyGradesView> {
     const classes = await this.repo.listMyClasses(user.id);
+    // Một lượt cho mọi lớp, chỉ kết quả của người gọi; không tải bài làm của cả lớp rồi lọc ở đây.
+    const all = await this.repo.listMyPublishedActivities(
+      user.id,
+      classes.map((c) => c.classId),
+    );
     return {
-      classes: await Promise.all(
-        classes.map(async (classroom) => {
-          const activities = [
-            ...(await this.repo.listPublishedActivities(classroom.classId)),
-          ].sort((a, b) => a.publishedAt.getTime() - b.publishedAt.getTime());
-          const cells = activities.map((a) => {
-            const own = a.results.find((r) => r.accountId === user.id);
-            return own ? toActivityCell(a, own) : null;
-          });
-          return {
-            ...classroom,
-            columns: activities.map(toGradebookColumn),
-            cells,
-            average10: average10(cells),
-          };
-        }),
-      ),
+      classes: classes.map((classroom) => {
+        const activities = toGradebookActivities(
+          all.filter((a) => a.classId === classroom.classId),
+        );
+        const cells = activities.map((a) => {
+          const own = a.results.find((r) => r.accountId === user.id);
+          return own ? toActivityCell(a, own) : null;
+        });
+        return {
+          ...classroom,
+          columns: activities.map(toGradebookColumn),
+          cells,
+          average10: average10(cells),
+        };
+      }),
     };
   }
 }

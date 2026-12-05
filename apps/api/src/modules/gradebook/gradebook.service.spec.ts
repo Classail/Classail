@@ -73,6 +73,7 @@ async function setup() {
     findClass: jest.fn(),
     listStudents: jest.fn(),
     listPublishedActivities: jest.fn(),
+    listMyPublishedActivities: jest.fn(),
     listMyClasses: jest.fn(),
   } satisfies Record<keyof GradebookRepository, jest.Mock>;
   const moduleRef = await Test.createTestingModule({
@@ -160,7 +161,9 @@ describe('GradebookService', () => {
     repo.listMyClasses.mockResolvedValue([
       { classId: CLASS.id, className: CLASS.name, subjectCode: 'CSC10004' },
     ]);
-    repo.listPublishedActivities.mockResolvedValue(activities);
+    repo.listMyPublishedActivities.mockResolvedValue(
+      activities.map((a) => ({ ...a, classId: CLASS.id })),
+    );
     const result = await service.getMyGrades({ ...HA, id: 'b' });
     expect(repo.listMyClasses).toHaveBeenCalledWith('b');
     expect(result.classes[0]).toMatchObject({
@@ -231,8 +234,9 @@ describe('GradebookService', () => {
     repo.listMyClasses.mockResolvedValue([
       { classId: CLASS.id, className: CLASS.name, subjectCode: 'CSC10004' },
     ]);
-    repo.listPublishedActivities.mockResolvedValue([
+    repo.listMyPublishedActivities.mockResolvedValue([
       {
+        classId: CLASS.id,
         activityId: 'live-poll',
         type: 'LIVE' as const,
         title: 'Live có câu khảo sát',
@@ -242,6 +246,7 @@ describe('GradebookService', () => {
         results: [{ accountId: 'a', correctCount: 2 }],
       },
       {
+        classId: CLASS.id,
         activityId: 'essay',
         type: 'ESSAY_EXAM' as const,
         title: 'Tự luận giữa kỳ',
@@ -258,6 +263,72 @@ describe('GradebookService', () => {
       { correctCount: 0, score: 7.5, grade10: 7.5 },
     ]);
     expect(result.classes[0].average10).toBe(6.25);
+  });
+
+  it('hoạt động không có câu chấm điểm (chỉ khảo sát) không thành cột, không kéo trung bình (RB-60, SCRUM-285)', async () => {
+    const pollOnly = {
+      activityId: 'poll',
+      type: 'LIVE' as const,
+      title: 'Live khảo sát CSC10004',
+      publishedAt: new Date('2026-11-25T08:00:00.000Z'),
+      questionCount: 0,
+      results: [{ accountId: 'a', correctCount: 0 }],
+    };
+    const gb = toClassGradebook(CLASS, students, [...activities, pollOnly]);
+    expect(gb.columns.map((c) => c.activityId)).toEqual(['hw', 'live']);
+    expect(gb.rows[0]).toMatchObject({ average10: 8.75 });
+    expect(gb.rows[0].cells).toHaveLength(2);
+
+    const { service, repo } = await setup();
+    repo.listMyClasses.mockResolvedValue([
+      { classId: CLASS.id, className: CLASS.name, subjectCode: 'CSC10004' },
+    ]);
+    repo.listMyPublishedActivities.mockResolvedValue(
+      [...activities, pollOnly].map((a) => ({ ...a, classId: CLASS.id })),
+    );
+    const mine = await service.getMyGrades(HA_AS_A);
+    expect(mine.classes[0].columns.map((c) => c.activityId)).toEqual([
+      'hw',
+      'live',
+    ]);
+    expect(mine.classes[0].average10).toBe(8.75);
+  });
+
+  it('getMyGrades tải một lần cho mọi lớp, chỉ bài làm của người gọi, chia cột đúng lớp (SCRUM-285)', async () => {
+    const { service, repo } = await setup();
+    const OTHER = '55555555-5555-4555-8555-555555555555';
+    repo.listMyClasses.mockResolvedValue([
+      { classId: CLASS.id, className: CLASS.name, subjectCode: 'CSC10004' },
+      {
+        classId: OTHER,
+        className: 'CSC10006 · Nhóm 1',
+        subjectCode: 'CSC10006',
+      },
+    ]);
+    repo.listMyPublishedActivities.mockResolvedValue([
+      { ...activities[0], classId: CLASS.id },
+      {
+        ...activities[1],
+        activityId: 'hw-other',
+        classId: OTHER,
+        results: [{ accountId: 'b', correctCount: 5 }],
+      },
+    ]);
+    const result = await service.getMyGrades({ ...HA, id: 'b' });
+    expect(repo.listMyPublishedActivities).toHaveBeenCalledTimes(1);
+    expect(repo.listMyPublishedActivities).toHaveBeenCalledWith('b', [
+      CLASS.id,
+      OTHER,
+    ]);
+    expect(repo.listPublishedActivities).not.toHaveBeenCalled();
+    expect(
+      result.classes.map((c) => c.columns.map((x) => x.activityId)),
+    ).toEqual([['live'], ['hw-other']]);
+    expect(result.classes.map((c) => c.cells)).toEqual([
+      [null],
+      [{ correctCount: 5, score: 500, grade10: 10 }],
+    ]);
+    expect(result.classes[1].average10).toBe(10);
   });
 
   it('xuất Excel kiểm tra quyền trước khi đọc kết quả', async () => {
@@ -412,5 +483,84 @@ describe('GradebookPrismaRepository', () => {
         sheets: { where: { status: 'CONFIRMED', accountId: { not: null } } },
       },
     });
+  });
+
+  it('live chỉ tính người chơi chưa bị mời ra khỏi phòng (RB-41, SCRUM-285)', async () => {
+    const { db, repo } = setupRepo();
+    await repo.listPublishedActivities(CLASS.id);
+    expect(db.liveSession.findMany.mock.calls[0][0]).toMatchObject({
+      include: {
+        participants: {
+          where: { linkedAccountId: { not: null }, kickedAt: null },
+        },
+      },
+    });
+  });
+
+  it('listMyPublishedActivities gộp mọi lớp vào một truy vấn mỗi nguồn, chỉ tải bài làm của người học (SCRUM-285)', async () => {
+    const { db, repo } = setupRepo();
+    const OTHER = '55555555-5555-4555-8555-555555555555';
+    const at = new Date('2026-11-20T00:00:00Z');
+    const questions = [
+      { text: 'CSC10004', options: ['A', 'B'], correctIndex: 0 },
+    ];
+    db.assignment.findMany.mockResolvedValue([
+      {
+        id: 'hw',
+        classId: OTHER,
+        title: 'Bài CSC10006',
+        questions,
+        closedAt: at,
+        openedAt: at,
+        attempts: [
+          {
+            accountId: 'a',
+            answers: [{ questionIndex: 0, choice: 0, response: null }],
+          },
+        ],
+      },
+    ]);
+    db.liveSession.findMany.mockResolvedValue([
+      {
+        id: 'live',
+        classId: CLASS.id,
+        title: 'Live CSC10004',
+        questions,
+        endedAt: at,
+        createdAt: at,
+        participants: [],
+      },
+    ]);
+    const result = await repo.listMyPublishedActivities('a', [CLASS.id, OTHER]);
+    expect(result.map((x) => [x.classId, x.activityId, x.results])).toEqual([
+      [OTHER, 'hw', [{ accountId: 'a', correctCount: 1 }]],
+      [CLASS.id, 'live', []],
+    ]);
+    const classIds = { in: [CLASS.id, OTHER] };
+    expect(db.assignment.findMany).toHaveBeenCalledTimes(1);
+    expect(db.assignment.findMany.mock.calls[0][0]).toMatchObject({
+      where: { classId: classIds, status: 'CLOSED' },
+      include: {
+        attempts: {
+          where: {
+            status: { in: ['SUBMITTED', 'AUTO_CLOSED'] },
+            accountId: 'a',
+          },
+        },
+      },
+    });
+    expect(db.liveSession.findMany.mock.calls[0][0]).toMatchObject({
+      where: { classId: classIds, kind: 'CLASS', status: 'ENDED' },
+      include: {
+        participants: { where: { linkedAccountId: 'a', kickedAt: null } },
+      },
+    });
+    expect(db.paperExam.findMany.mock.calls[0][0]).toMatchObject({
+      where: { classId: classIds, status: 'PUBLISHED' },
+      include: { sheets: { where: { status: 'CONFIRMED', accountId: 'a' } } },
+    });
+    db.assignment.findMany.mockClear();
+    expect(await repo.listMyPublishedActivities('a', [])).toEqual([]);
+    expect(db.assignment.findMany).not.toHaveBeenCalled();
   });
 });
