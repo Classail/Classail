@@ -132,7 +132,7 @@ Content-Type: application/json
   "password": "matkhau-thu-123"
 }
 
-### Gửi lại email kích hoạt theo email (F12, tối đa 3 lần/giờ)
+### Gửi lại email kích hoạt theo email (F12, RB-57: tối đa 5 lần/giờ mỗi người; luôn trả { "resent": true })
 POST {{baseUrl}}/activations/resend
 Content-Type: application/json
 

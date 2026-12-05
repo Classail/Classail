@@ -168,6 +168,10 @@ export const cAdmin = defineMessages(
           note: 'Đã là thành viên hoặc đang có lời mời, sẽ bỏ qua',
           tag: 'Bỏ qua',
         },
+        FAILED: {
+          note: 'Chưa gửi được lời mời cho email này, thử gửi lại sau',
+          tag: 'Lỗi',
+        },
       },
       previewFailed: 'Chưa xem trước được danh sách email.',
       tooMany: 'Mỗi lần mời tối đa {max} email. Bớt email rồi gửi lại.',
@@ -175,6 +179,7 @@ export const cAdmin = defineMessages(
       nothingToSend: 'Không có email nào cần mời. Danh sách đã thay đổi.',
       sentOne: 'Đã gửi lời mời',
       sentMany: 'Đã gửi {count} lời mời',
+      failedSome: 'Chưa gửi được lời mời cho {count} email. Thử gửi lại sau.',
       authNotConfigured:
         'Máy chủ chưa cấu hình dịch vụ đăng nhập nên chưa tạo được tài khoản cho email mới (TH2). Chỉ mời được email đã có tài khoản.',
       sendFailed: 'Chưa gửi được lời mời.',
@@ -425,6 +430,10 @@ export const cAdmin = defineMessages(
           note: 'Already a member or has a pending invitation; will be skipped',
           tag: 'Skipped',
         },
+        FAILED: {
+          note: "Couldn't send the invitation to this email. Try again later",
+          tag: 'Failed',
+        },
       },
       previewFailed: "Couldn't preview the email list.",
       tooMany:
@@ -433,6 +442,8 @@ export const cAdmin = defineMessages(
       nothingToSend: 'No emails need an invitation. The list has changed.',
       sentOne: 'Invitation sent',
       sentMany: '{count} invitations sent',
+      failedSome:
+        "Couldn't send invitations to {count} emails. Try again later.",
       authNotConfigured:
         "The server hasn't set up the sign-in service, so accounts can't be created for new emails (TH2). Only emails with an existing account can be invited.",
       sendFailed: "Couldn't send the invitations.",

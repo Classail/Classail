@@ -70,7 +70,7 @@ export const gHelp = defineMessages(
         title: 'Kích hoạt tài khoản',
         s1: 'Mở email "Kích hoạt tài khoản Aquora của bạn" và bấm Kích hoạt tài khoản. Liên kết dùng được trong 7 ngày.',
         s2: 'Nhập Tên hiển thị và Mật khẩu (ít nhất 8 ký tự), bấm Kích hoạt và tiếp tục. Bạn được đăng nhập ngay.',
-        s3: 'Liên kết đã hết hạn hoặc đã dùng: nhập email ở trang đó và bấm Gửi lại email kích hoạt (tối đa 3 lần mỗi giờ), hoặc nhờ giảng viên gửi lại.',
+        s3: 'Liên kết đã hết hạn hoặc đã dùng: nhập email ở trang đó và bấm Gửi lại email kích hoạt (tối đa 5 lần mỗi giờ), hoặc nhờ giảng viên gửi lại.',
         tip: 'Không thấy email thì xem thư mục Spam hoặc Quảng cáo.',
       },
       joinClass: {
@@ -189,7 +189,7 @@ export const gHelp = defineMessages(
         title: 'Activate your account',
         s1: 'Open the email "Kích hoạt tài khoản Aquora của bạn" and select the activation button. The link works for 7 days.',
         s2: 'Enter a display name and a password (at least 8 characters), then select Activate and continue. You are signed in right away.',
-        s3: 'If the link has expired or was already used, enter your email on that page and select Resend activation email (up to 3 times an hour), or ask your teacher to resend it.',
+        s3: 'If the link has expired or was already used, enter your email on that page and select Resend activation email (up to 5 times an hour), or ask your teacher to resend it.',
         tip: "If you can't find the email, check your Spam or Promotions folder.",
       },
       joinClass: {

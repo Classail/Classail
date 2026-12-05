@@ -123,9 +123,15 @@ export class AccountsPrismaRepository implements AccountsRepository {
           accountId,
           role: 'ADMIN',
           status: 'JOINED',
+          // Tổ chức còn thành viên khác: đã vào (JOINED), chờ kích hoạt (INACTIVE) hay lời mời chưa trả lời (PENDING).
+          // Lời mời đã từ chối (DECLINED) và dòng của tài khoản đã xoá không còn là thành viên nên bỏ qua (RB-65).
           org: {
             members: {
-              some: { status: 'JOINED', accountId: { not: accountId } },
+              some: {
+                accountId: { not: accountId },
+                status: { not: 'DECLINED' },
+                account: { is: { deletedAt: null } },
+              },
             },
           },
         },
@@ -170,6 +176,12 @@ export class AccountsPrismaRepository implements AccountsRepository {
           name: DELETED_ACCOUNT_NAME,
           email: `deleted-${accountId}@deleted.invalid`,
         },
+      });
+      // Tài khoản đã xoá không còn quản trị tổ chức: dòng ADMIN JOINED chuyển DECLINED để không được đếm là quản trị
+      // viên (RB-44, RB-65). Thao tác của hệ thống nên không đi qua MEMBER_TRANSITIONS.
+      await tx.orgMember.updateMany({
+        where: { accountId, role: 'ADMIN', status: 'JOINED' },
+        data: { status: 'DECLINED', respondedAt: at },
       });
       await tx.assignmentRecipient.updateMany({
         where: { accountId },

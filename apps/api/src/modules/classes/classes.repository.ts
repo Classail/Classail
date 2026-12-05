@@ -26,6 +26,15 @@ export type ClassMemberWithAccount = ClassMember & {
   };
 };
 
+/**
+ * Tài khoản tìm theo email khi nhập danh sách lớp, kèm dấu hiệu đã kích hoạt: thời điểm đồng ý điều khoản và trạng
+ * thái mọi dòng org_members của nó (service quyết định đã kích hoạt hay chưa).
+ */
+export type ImportAccountInfo = Pick<
+  Account,
+  'id' | 'name' | 'email' | 'termsAcceptedAt'
+> & { memberships: { status: MemberStatus }[] };
+
 export interface OrgMemberStudentInfo {
   id: string;
   orgId: string;
@@ -152,12 +161,13 @@ export interface ClassesRepository {
     emails: string[],
   ): Promise<OrgMemberStudentInfo[]>;
 
-  /** Batch: tìm tất cả tài khoản theo danh sách email. */
-  findAccountsByEmails(
-    emails: string[],
-  ): Promise<Pick<Account, 'id' | 'name' | 'email'>[]>;
+  /** Batch: tìm tất cả tài khoản theo danh sách email (không phân biệt hoa thường), kèm dấu hiệu đã kích hoạt. */
+  findAccountsByEmails(emails: string[]): Promise<ImportAccountInfo[]>;
 
-  /** Thêm hoặc cập nhật sinh viên vào tổ chức và đưa vào lớp. Trả orgMemberId để phát event đúng. */
+  /**
+   * Thêm hoặc cập nhật sinh viên vào tổ chức và đưa vào lớp. Trả orgMemberId để phát event đúng. Dòng tổ chức đã có
+   * mà còn INACTIVE và params có activationTokenHash thì ghi token, hạn mới (liên kết cũ hết hiệu lực).
+   */
   importStudentToClass(params: {
     orgId: string;
     classId: string;

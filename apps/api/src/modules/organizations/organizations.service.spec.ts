@@ -19,6 +19,8 @@ import {
   MEMBER_TRANSITIONS,
   OrganizationsService,
 } from './organizations.service';
+import { OrganizationsPrismaRepository } from './organizations.prisma-repository';
+import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 
 // Mẫu unit test cho service: repository, email, Supabase, sự kiện là đối tượng giả (jest.fn), không cần database.
 // Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong. Dữ liệu mẫu: HCMUS.
@@ -552,17 +554,44 @@ describe('OrganizationsService', () => {
       ).rejects.toMatchObject({ code: 'ADMIN_ACCOUNT_ONLY' });
     });
 
+    type RemoveCheck = NonNullable<
+      Parameters<OrganizationsRepository['removeMember']>[1]
+    >;
+    /** Giả lập repository: chạy hàm kiểm tra với dòng hiện tại và số quản trị viên đọc trong giao dịch. */
+    const removeWithAdmins =
+      (adminCount: number): OrganizationsRepository['removeMember'] =>
+      async (member, assertCanRemove) => {
+        assertCanRemove?.(
+          member as unknown as Parameters<RemoveCheck>[0],
+          adminCount,
+        );
+      };
+
     it('không loại quản trị viên đã tham gia cuối cùng (LAST_ADMIN, RB-44)', async () => {
-      const { service, repo } = await setup();
+      const { service, repo, events } = await setup();
       repo.findMember.mockResolvedValue(
         mockMember({ role: 'ADMIN', status: 'JOINED' }),
       );
-      repo.countJoinedAdmins.mockResolvedValue(1);
+      repo.removeMember.mockImplementation(removeWithAdmins(1));
       await expect(
         service.removeMember(YEN, ORG_ID, 'm1'),
       ).rejects.toMatchObject({
         code: 'LAST_ADMIN',
       });
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+
+    it('đếm quản trị viên trong giao dịch của repository, không đếm trước ở ngoài (SCRUM-288)', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({ role: 'ADMIN', status: 'JOINED' }),
+      );
+      await service.removeMember(YEN, ORG_ID, 'm1');
+      expect(repo.countJoinedAdmins).not.toHaveBeenCalled();
+      expect(repo.removeMember).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'm1' }),
+        expect.any(Function),
+      );
     });
 
     it('quản trị viên tự loại mình được khi còn quản trị viên khác', async () => {
@@ -570,7 +599,7 @@ describe('OrganizationsService', () => {
       repo.findMember.mockResolvedValue(
         mockMember({ role: 'ADMIN', status: 'JOINED' }),
       );
-      repo.countJoinedAdmins.mockResolvedValue(2);
+      repo.removeMember.mockImplementation(removeWithAdmins(2));
       await expect(
         service.removeMember(YEN, ORG_ID, 'm1'),
       ).resolves.not.toThrow();
@@ -580,10 +609,11 @@ describe('OrganizationsService', () => {
     it('xoá dòng, bỏ activeOrgId, giữ quiz, lớp, kết quả (RB-34)', async () => {
       const { service, repo, events } = await setup();
       repo.findMember.mockResolvedValue(mockMember());
-      repo.countJoinedAdmins.mockResolvedValue(1);
+      repo.removeMember.mockImplementation(removeWithAdmins(1));
       await service.removeMember(YEN, ORG_ID, 'm1');
       expect(repo.removeMember).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'm1' }),
+        expect.any(Function),
       );
       expect(events.emit).toHaveBeenCalledWith('audit.action', {
         actorId: YEN.id,
@@ -913,6 +943,67 @@ describe('OrganizationsService', () => {
       expect(supabase.createUser).not.toHaveBeenCalled();
       expect(repo.upsertInvitation).toHaveBeenCalledWith(
         expect.objectContaining({ accountId: 'existing-inactive-id' }),
+      );
+    });
+
+    it('một email lỗi khi tạo tài khoản không làm hỏng cả yêu cầu: email đó FAILED, email khác vẫn gửi (SCRUM-288)', async () => {
+      const { service, repo, supabase, events } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([]);
+      supabase.createUser
+        .mockRejectedValueOnce(new Error('Supabase lỗi'))
+        .mockResolvedValueOnce({ id: 'ok-auth-id' });
+      repo.upsertInvitation.mockImplementation(async (data) =>
+        mockMember({
+          id: 'm-ok',
+          email: data.email,
+          status: data.status,
+          accountId: data.accountId,
+        }),
+      );
+
+      const res = await service.invite(YEN, ORG_ID, {
+        emails: ['loi@hcmus.edu.vn', 'ok@hcmus.edu.vn'],
+        role: 'LEARNER',
+      });
+
+      expect(res.items).toEqual([
+        { email: 'loi@hcmus.edu.vn', outcome: 'FAILED' },
+        { email: 'ok@hcmus.edu.vn', outcome: 'TH2' },
+      ]);
+      expect(res.sent).toBe(1);
+      expect(res.skipped).toBe(1);
+      expect(repo.upsertInvitation).toHaveBeenCalledTimes(1);
+      expect(repo.upsertInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'ok@hcmus.edu.vn' }),
+      );
+      expect(
+        events.emit.mock.calls.filter(
+          ([name]) => name === EVENTS.invitationCreated,
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('email nhập có chữ hoa và khoảng trắng được chuẩn hoá trước khi ghi (SCRUM-288)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([
+        mockAccountUsage({ email: MINH.email }),
+      ]);
+      repo.upsertInvitation.mockResolvedValue(mockMember());
+
+      await service.invite(YEN, ORG_ID, {
+        emails: ['  Minh.Tran@HCMUS.edu.vn '],
+        role: 'TEACHER',
+      });
+      expect(repo.findMembersByEmails).toHaveBeenCalledWith(ORG_ID, [
+        MINH.email,
+      ]);
+      expect(repo.findAccountsByEmails).toHaveBeenCalledWith([MINH.email]);
+      expect(repo.upsertInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({ email: MINH.email, status: 'PENDING' }),
       );
     });
 
@@ -1432,6 +1523,7 @@ describe('OrganizationsService', () => {
         member.id,
         expect.any(String),
         expect.any(Date),
+        { at: NOW, count: 1 },
       );
       expect(events.emit).toHaveBeenCalledWith(
         EVENTS.invitationCreated,
@@ -1479,68 +1571,114 @@ describe('OrganizationsService', () => {
       ).rejects.toMatchObject({ code: 'INVITATION_NOT_FOUND' });
     });
 
-    it('chặn gửi lại quá 3 lần mỗi giờ với mã RATE_LIMITED (DoD F12)', async () => {
-      const { service, repo } = await setup();
-      const member = mockMember({
-        email: 'ratelimit@hcmus.edu.vn',
-        status: 'INACTIVE',
-      });
-      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([member]);
-      repo.updateActivationToken.mockResolvedValue(member);
+    const expectNothingSent = (
+      repo: jest.Mocked<OrganizationsRepository>,
+      events: { emit: jest.Mock },
+    ) => {
+      expect(repo.updateActivationToken).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    };
 
-      await service.resendActivationByEmail('ratelimit@hcmus.edu.vn');
-      await service.resendActivationByEmail('ratelimit@hcmus.edu.vn');
-      await service.resendActivationByEmail('ratelimit@hcmus.edu.vn');
-
-      await expect(
-        service.resendActivationByEmail('ratelimit@hcmus.edu.vn'),
-      ).rejects.toMatchObject({
-        code: 'RATE_LIMITED',
-      });
-    });
-
-    it('cho phép gửi lại sau 1 giờ', async () => {
-      const { service, repo, clock } = await setup();
-      const member = mockMember({
-        email: 'ratelimit2@hcmus.edu.vn',
-        status: 'INACTIVE',
-      });
-      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([member]);
-      repo.updateActivationToken.mockResolvedValue(member);
-
-      await service.resendActivationByEmail('ratelimit2@hcmus.edu.vn');
-      await service.resendActivationByEmail('ratelimit2@hcmus.edu.vn');
-      await service.resendActivationByEmail('ratelimit2@hcmus.edu.vn');
-
-      // Chuyển clock sang 1 giờ 1 giây sau
-      clock.now.mockReturnValue(new Date(NOW.getTime() + 3601 * 1000));
-
-      const res = await service.resendActivationByEmail(
-        'ratelimit2@hcmus.edu.vn',
-      );
-      expect(res).toEqual({ resent: true });
-    });
-
-    it('tài khoản đã JOINED thì từ chối gửi lại với INVITATION_ALREADY_ANSWERED', async () => {
-      const { service, repo } = await setup();
-      const member = mockMember({
-        email: 'joined@hcmus.edu.vn',
-        status: 'JOINED',
-      });
-      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([member]);
-
-      await expect(
-        service.resendActivationByEmail('joined@hcmus.edu.vn'),
-      ).rejects.toMatchObject({ code: 'INVITATION_ALREADY_ANSWERED' });
-    });
-
-    it('email không tồn tại thì ném INVITATION_NOT_FOUND', async () => {
-      const { service, repo } = await setup();
+    it('email không tồn tại vẫn trả cùng phản hồi thành công, không gửi gì (không lộ email, SCRUM-288)', async () => {
+      const { service, repo, events } = await setup();
       repo.findMembersByEmailAcrossOrgs.mockResolvedValue([]);
 
       await expect(
         service.resendActivationByEmail('notfound@hcmus.edu.vn'),
-      ).rejects.toMatchObject({ code: 'INVITATION_NOT_FOUND' });
+      ).resolves.toEqual({ resent: true });
+      expectNothingSent(repo, events);
+    });
+
+    it('tài khoản đã kích hoạt (có dòng JOINED) vẫn trả cùng phản hồi, không gửi (SCRUM-288)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([
+        mockMember({ email: 'joined@hcmus.edu.vn', status: 'JOINED' }),
+        mockMember({
+          id: 'm2',
+          orgId: OTHER_ORG_ID,
+          email: 'joined@hcmus.edu.vn',
+          status: 'INACTIVE',
+        }),
+      ]);
+
+      await expect(
+        service.resendActivationByEmail('joined@hcmus.edu.vn'),
+      ).resolves.toEqual({ resent: true });
+      expectNothingSent(repo, events);
+    });
+
+    it('không có lời mời chờ kích hoạt vẫn trả cùng phản hồi, không gửi (SCRUM-288)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([
+        mockMember({ email: 'pending@hcmus.edu.vn', status: 'PENDING' }),
+      ]);
+
+      await expect(
+        service.resendActivationByEmail('pending@hcmus.edu.vn'),
+      ).resolves.toEqual({ resent: true });
+      expectNothingSent(repo, events);
+    });
+
+    it('đã gửi 5 lần trong giờ thì không gửi nữa nhưng vẫn trả cùng phản hồi (RB-57, SCRUM-288)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([
+        mockMember({
+          email: 'ratelimit@hcmus.edu.vn',
+          status: 'INACTIVE',
+          activationSentAt: new Date(NOW.getTime() - 10 * 60 * 1000),
+          activationSendCount: 5,
+        }),
+      ]);
+
+      await expect(
+        service.resendActivationByEmail('ratelimit@hcmus.edu.vn'),
+      ).resolves.toEqual({ resent: true });
+      expectNothingSent(repo, events);
+    });
+
+    it('đếm số lần gửi trong giờ bằng cột của org_members, không giữ trong bộ nhớ (SCRUM-288)', async () => {
+      const { service, repo } = await setup();
+      const member = mockMember({
+        email: 'student@hcmus.edu.vn',
+        status: 'INACTIVE',
+        activationSentAt: new Date(NOW.getTime() - 10 * 60 * 1000),
+        activationSendCount: 2,
+      });
+      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([member]);
+      repo.updateActivationToken.mockResolvedValue(member);
+
+      await service.resendActivationByEmail('Student@HCMUS.edu.vn ');
+      expect(repo.findMembersByEmailAcrossOrgs).toHaveBeenCalledWith(
+        'student@hcmus.edu.vn',
+      );
+      expect(repo.updateActivationToken).toHaveBeenCalledWith(
+        member.id,
+        expect.any(String),
+        expect.any(Date),
+        { at: NOW, count: 3 },
+      );
+    });
+
+    it('lần gửi gần nhất đã quá 1 giờ thì đếm lại từ 1', async () => {
+      const { service, repo } = await setup();
+      const member = mockMember({
+        email: 'student@hcmus.edu.vn',
+        status: 'INACTIVE',
+        activationSentAt: new Date(NOW.getTime() - 3601 * 1000),
+        activationSendCount: 5,
+      });
+      repo.findMembersByEmailAcrossOrgs.mockResolvedValue([member]);
+      repo.updateActivationToken.mockResolvedValue(member);
+
+      await expect(
+        service.resendActivationByEmail('student@hcmus.edu.vn'),
+      ).resolves.toEqual({ resent: true });
+      expect(repo.updateActivationToken).toHaveBeenCalledWith(
+        member.id,
+        expect.any(String),
+        expect.any(Date),
+        { at: NOW, count: 1 },
+      );
     });
   });
 
@@ -1635,6 +1773,139 @@ describe('OrganizationsService', () => {
           AUTH_DEV_BYPASS: 'true',
         }),
       ).not.toThrow();
+    });
+  });
+});
+
+describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
+  const ORG = '44444444-4444-4444-8444-444444444444';
+  const repoWith = (db: object) =>
+    new OrganizationsPrismaRepository({ db } as unknown as PrismaService);
+
+  it('countJoinedAdmins không đếm tài khoản đã xoá', async () => {
+    const count = jest.fn().mockResolvedValue(1);
+    await repoWith({ orgMember: { count } }).countJoinedAdmins(ORG);
+    expect(count).toHaveBeenCalledWith({
+      where: {
+        orgId: ORG,
+        role: 'ADMIN',
+        status: 'JOINED',
+        account: { is: { deletedAt: null } },
+      },
+    });
+  });
+
+  it('so email không phân biệt hoa thường khi tìm dòng, tài khoản', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const accountFindMany = jest.fn().mockResolvedValue([]);
+    const repo = repoWith({
+      orgMember: { findMany },
+      account: { findMany: accountFindMany },
+    });
+    await repo.findMembersByEmails(ORG, ['a@hcmus.edu.vn']);
+    await repo.findMembersByEmailAcrossOrgs('a@hcmus.edu.vn');
+    await repo.findAccountsByEmails(['a@hcmus.edu.vn']);
+    expect(findMany.mock.calls[0][0].where.email).toEqual({
+      in: ['a@hcmus.edu.vn'],
+      mode: 'insensitive',
+    });
+    expect(findMany.mock.calls[1][0].where.email).toEqual({
+      equals: 'a@hcmus.edu.vn',
+      mode: 'insensitive',
+    });
+    expect(accountFindMany.mock.calls[0][0].where.email).toEqual({
+      in: ['a@hcmus.edu.vn'],
+      mode: 'insensitive',
+    });
+  });
+
+  it('upsertInvitation ghi đè dòng cũ có email khác hoa thường thay vì tạo dòng trùng', async () => {
+    const tx = {
+      orgMember: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'm-old' }),
+        update: jest.fn().mockResolvedValue({ id: 'm-old' }),
+        create: jest.fn(),
+      },
+    };
+    const repo = repoWith({
+      $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
+    });
+    const at = new Date('2026-12-05T08:00:00.000Z');
+    await repo.upsertInvitation({
+      orgId: ORG,
+      email: 'a@hcmus.edu.vn',
+      name: 'a',
+      role: 'TEACHER',
+      status: 'PENDING',
+      accountId: 'acc',
+      invitedById: 'admin',
+      invitedAt: at,
+      expiresAt: at,
+      activationTokenHash: null,
+    });
+    expect(tx.orgMember.findFirst).toHaveBeenCalledWith({
+      where: {
+        orgId: ORG,
+        email: { equals: 'a@hcmus.edu.vn', mode: 'insensitive' },
+      },
+      select: { id: true },
+    });
+    expect(tx.orgMember.create).not.toHaveBeenCalled();
+    expect(tx.orgMember.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'm-old' },
+        data: expect.objectContaining({ email: 'a@hcmus.edu.vn' }),
+      }),
+    );
+  });
+
+  describe('removeMember đếm và xoá trong một giao dịch', () => {
+    const member = { id: 'm-admin', orgId: ORG, accountId: 'acc-admin' };
+    const fakeTx = (adminCount: number) => ({
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      orgMember: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ role: 'ADMIN', status: 'JOINED' }),
+        count: jest.fn().mockResolvedValue(adminCount),
+        delete: jest.fn(),
+      },
+      account: { updateMany: jest.fn() },
+    });
+
+    it('khoá tổ chức, đếm quản trị viên rồi mới xoá', async () => {
+      const tx = fakeTx(2);
+      const check = jest.fn();
+      await repoWith({
+        $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
+      }).removeMember(member, check);
+      expect(check).toHaveBeenCalledWith(
+        { role: 'ADMIN', status: 'JOINED' },
+        2,
+      );
+      expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        tx.orgMember.count.mock.invocationCallOrder[0],
+      );
+      expect(tx.orgMember.count.mock.invocationCallOrder[0]).toBeLessThan(
+        tx.orgMember.delete.mock.invocationCallOrder[0],
+      );
+      expect(tx.orgMember.delete).toHaveBeenCalledWith({
+        where: { id: 'm-admin' },
+      });
+    });
+
+    it('hàm kiểm tra ném lỗi thì không xoá (huỷ giao dịch)', async () => {
+      const tx = fakeTx(1);
+      const check = jest.fn(() => {
+        throw new AppError('LAST_ADMIN', 'x');
+      });
+      await expect(
+        repoWith({
+          $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
+        }).removeMember(member, check),
+      ).rejects.toMatchObject({ code: 'LAST_ADMIN' });
+      expect(tx.orgMember.delete).not.toHaveBeenCalled();
+      expect(tx.account.updateMany).not.toHaveBeenCalled();
     });
   });
 });

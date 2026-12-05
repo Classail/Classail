@@ -60,6 +60,7 @@ import {
   CLASSES_REPOSITORY,
   type ClassesRepository,
   type ClassroomWithStats,
+  type ImportAccountInfo,
   type OrgMemberStudentInfo,
 } from './classes.repository';
 
@@ -385,10 +386,19 @@ export class ClassesService {
       byEmail.set(m.email.toLowerCase(), m);
     }
 
-    const accountByEmail = new Map<string, { id: string }>();
-    for (const a of accounts) {
-      accountByEmail.set(a.email.toLowerCase(), a);
-    }
+    const activated = await Promise.all(
+      accounts.map((a) => this.isActivatedAccount(a)),
+    );
+    const accountByEmail = new Map<
+      string,
+      { id: string; activated: boolean }
+    >();
+    accounts.forEach((a, i) => {
+      accountByEmail.set(a.email.toLowerCase(), {
+        id: a.id,
+        activated: activated[i],
+      });
+    });
 
     const activeMemberAccountIds = new Set<string>();
     for (const cm of classMembers) {
@@ -396,6 +406,30 @@ export class ClassesService {
     }
 
     return { byStudentId, byEmail, accountByEmail, activeMemberAccountIds };
+  }
+
+  /**
+   * Tài khoản đã kích hoạt thật chưa (RB-56, RB-57). Dòng accounts có ngay khi tạo người dùng Supabase (trigger), nên
+   * tài khoản tạo ở lần nhập trước mà giao dịch DB lỗi vẫn có dòng accounts dù chưa đặt mật khẩu; coi như đã kích hoạt
+   * thì sinh viên bị ghi JOINED không có liên kết kích hoạt và không đăng nhập được.
+   * - Đã đồng ý điều khoản: đã đăng nhập, là đã kích hoạt.
+   * - Có dòng org_members: đã kích hoạt khi có dòng khác INACTIVE (kích hoạt chuyển dòng sang PENDING hoặc JOINED).
+   * - Chưa có dòng nào: hỏi Supabase email đã xác minh chưa (kích hoạt đặt mật khẩu kèm xác minh email). Chưa cấu
+   *   hình Supabase (máy dev) hay Supabase lỗi thì coi là đã kích hoạt như trước, để không gửi liên kết đặt lại mật
+   *   khẩu cho người đang dùng tài khoản.
+   */
+  private async isActivatedAccount(
+    account: ImportAccountInfo,
+  ): Promise<boolean> {
+    if (account.termsAcceptedAt) return true;
+    if (account.memberships.length > 0)
+      return account.memberships.some((m) => m.status !== 'INACTIVE');
+    if (!this.supabase?.isConfigured) return true;
+    try {
+      return await this.supabase.isEmailConfirmed(account.id);
+    } catch {
+      return true;
+    }
   }
 
   /**
@@ -540,7 +574,18 @@ export class ClassesService {
       }
 
       const account = ctx.accountByEmail.get(email);
-      if (account) {
+      if (account && !account.activated) {
+        // Tài khoản có sẵn nhưng chưa kích hoạt (kể cả tài khoản tạo dở ở lần nhập trước): gửi lại liên kết kích hoạt.
+        items.push({
+          row,
+          studentId,
+          name,
+          email,
+          outcome: 'VALID',
+          message: 'Hợp lệ (tài khoản chưa kích hoạt, sẽ gửi email kích hoạt)',
+        });
+        validCount++;
+      } else if (account) {
         items.push({
           row,
           studentId,
@@ -583,7 +628,13 @@ export class ClassesService {
     return this.validateStudents(dto.students, ctx);
   }
 
-  /** Nhập danh sách sinh viên vào lớp (F11, SCRUM-146). */
+  /**
+   * Nhập danh sách sinh viên vào lớp (F11, SCRUM-146).
+   * Quy tắc: chỉ tài khoản đã kích hoạt thật (isActivatedAccount) mới là EXISTING_ACCOUNT, ghi JOINED và nhận thông
+   * báo trong ứng dụng. Tài khoản có sẵn mà chưa kích hoạt (kể cả tài khoản Supabase tạo ở lần nhập trước mà giao dịch
+   * DB lỗi) xử lý như tài khoản mới: không tạo người dùng Supabase lần nữa, ghi INACTIVE kèm token mới và phát
+   * invitationCreated để gửi email kích hoạt; không tính vào newAccountsCreated.
+   */
   async importStudents(
     user: AuthUser,
     classId: string,
@@ -626,7 +677,12 @@ export class ClassesService {
       let token: string | null = null;
       let tokenHash: string | null = null;
 
-      if (!accountId) {
+      if (account && !account.activated) {
+        // Dùng lại tài khoản chưa kích hoạt, không tạo người dùng Supabase lần nữa: dòng INACTIVE kèm token mới.
+        accountId = account.id;
+        token = newToken();
+        tokenHash = hashToken(token);
+      } else if (!accountId) {
         // Sinh viên chưa có tài khoản: tạo qua Supabase (TH2)
         if (this.supabase?.isConfigured) {
           try {
