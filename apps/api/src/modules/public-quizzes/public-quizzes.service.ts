@@ -1,7 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  correctAnswerOf,
   displayRatingAverage,
+  gradeAnswer,
+  validateAnswerValue,
+  type AnswerValue,
+  type AnyQuestionSnapshot,
   type Paginated,
   type PracticeAnswerResponse,
   type PublicQuizDetail,
@@ -14,7 +19,9 @@ import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import type { Env } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { toQuestionInput } from '../../common/questions';
 import {
+  toPracticeSnapshot,
   toPublicQuizDetail,
   toPublicQuizSummary,
 } from './public-quizzes.mapper';
@@ -126,8 +133,13 @@ export class PublicQuizzesService {
    * - khách và tài khoản thường; tài khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY (policy.assertCanPractice, RB-43);
    * - quiz phải chơi được, sai thì QUIZ_NOT_PUBLIC (findPlayable);
    * - questionIndex ngoài số câu thì VALIDATION_FAILED kèm fieldErrors [{ field: 'questionIndex' }];
-   * - trả { correct: choice === correctIndex, correctIndex, explanation } của đúng câu đó, không gửi đáp án hay giải
-   *   thích câu khác; giải thích hiện cùng lúc với đáp án đúng (RB-45, RB-103);
+   * - mọi dạng câu (SCRUM-283): câu trả lời là `response`, không có thì `{ choice }`; thiếu hoặc sai cấu trúc so với
+   *   dạng câu (validateAnswerValue) thì VALIDATION_FAILED kèm fieldErrors [{ field: 'response' }];
+   * - chấm bằng gradeAnswer trên toPracticeSnapshot (cùng thứ tự trộn với GET /public-quizzes/{id}), giống bài giao
+   *   và live; câu đã xuất bản mà thiếu đáp án thì QUIZ_INVALID, không chấm bừa;
+   * - trả { correct, grade, correctIndex, correctAnswer, explanation } của đúng câu đó, không gửi đáp án hay giải
+   *   thích câu khác; correctIndex chỉ có với câu chọn một và Đúng/Sai; giải thích hiện cùng lúc với đáp án đúng
+   *   (RB-45, RB-103);
    * - không ghi gì vào database: không lượt làm, không báo cáo, không ảnh hưởng hoạt động đang mở (RB-45).
    */
   async answerPractice(
@@ -146,12 +158,21 @@ export class PublicQuizzesService {
         },
       ]);
     }
-    if (question.correctIndex === null) {
+    if (!hasAnswerKey(question)) {
       throw new AppError('QUIZ_INVALID', 'Quiz chưa có đáp án cho câu này.');
     }
+    const snapshot = toPracticeSnapshot(question);
+    const answer = this.practiceAnswerOf(snapshot, dto);
+    const grade = gradeAnswer(snapshot, answer);
+    const correctAnswer = correctAnswerOf(snapshot);
     return {
-      correct: dto.choice === question.correctIndex,
-      correctIndex: question.correctIndex,
+      correct: grade === 'CORRECT',
+      grade,
+      correctIndex:
+        correctAnswer && 'choice' in correctAnswer
+          ? correctAnswer.choice
+          : null,
+      correctAnswer,
       // TODO(SCRUM-248): trả question.explanation (null khi câu không có giải thích, RB-103). Chỉ câu vừa chấm, không
       //   trả ở GET /public-quizzes/{id} (toPublicQuizDetail) vì lúc đó người chơi chưa trả lời.
       explanation: null,
@@ -282,6 +303,24 @@ export class PublicQuizzesService {
     return this.ratingState(quiz.id, null);
   }
 
+  /** Câu trả lời tự chơi: `response` hoặc `{ choice }`, kiểm tra cấu trúc theo dạng câu như live (không lộ đáp án). */
+  private practiceAnswerOf(
+    snapshot: AnyQuestionSnapshot,
+    dto: PracticeAnswerDto,
+  ): AnswerValue {
+    const answer =
+      dto.response ??
+      (dto.choice === undefined ? null : { choice: dto.choice });
+    const issues = validateAnswerValue(snapshot, answer);
+    if (!answer || issues.length)
+      throw new AppError(
+        'VALIDATION_FAILED',
+        'Câu trả lời chưa hợp lệ.',
+        issues.map((message) => ({ field: 'response', message })),
+      );
+    return answer;
+  }
+
   /** Đánh giá của mình và số liệu mới của quiz sau khi ghi (RB-102). */
   private async ratingState(
     quizId: string,
@@ -311,5 +350,26 @@ export class PublicQuizzesService {
       throw new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.');
     this.policy.assertPlayable(quiz);
     return quiz;
+  }
+}
+
+/**
+ * Câu có đủ đáp án để chấm. toQuestionSnapshot điền mặc định cho câu chọn một, Đúng/Sai thiếu đáp án nên phải kiểm
+ * tra trên hàng gốc; quiz đã xuất bản luôn đủ (validateQuestion), đây chỉ là chốt chặn dữ liệu hỏng.
+ */
+function hasAnswerKey(question: PublicQuizWithQuestions['questions'][number]) {
+  const input = toQuestionInput(question);
+  switch (input.type) {
+    case undefined:
+    case 'SINGLE_CHOICE':
+      return input.correctIndex !== null;
+    case 'TRUE_FALSE':
+      return input.correct !== null;
+    case 'MULTIPLE_CHOICE':
+      return input.correctIndexes.length > 0;
+    case 'FILL_IN':
+      return input.acceptedAnswers.length > 0;
+    default:
+      return true;
   }
 }

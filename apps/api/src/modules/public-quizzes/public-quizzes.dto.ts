@@ -1,8 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, type TransformFnParams } from 'class-transformer';
 import {
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -10,6 +11,7 @@ import {
   Min,
 } from 'class-validator';
 import {
+  QUESTION_LIMITS,
   QUIZ_RATING_STARS,
   QUIZ_REPORT_NOTE_MAX_LENGTH,
   QUIZ_REPORT_REASONS,
@@ -39,11 +41,29 @@ export class PracticeAnswerDto implements PracticeAnswerRequest {
   @Max(99, { message: 'Một quiz tối đa 100 câu.' })
   questionIndex!: number;
 
-  @ApiProperty({ minimum: 0, maximum: 3, description: 'Lựa chọn, từ 0 đến 3' })
+  // Câu thăm dò có tới 6 lựa chọn; số lựa chọn thật của câu do service kiểm tra (validateAnswerValue).
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: QUESTION_LIMITS.pollOptions.max - 1,
+    description:
+      'Lựa chọn, từ 0: câu chọn một, Đúng/Sai (0 Đúng, 1 Sai), thăm dò',
+  })
+  @IsOptional()
   @IsInt()
   @Min(0)
-  @Max(3, { message: 'Mỗi câu có đúng 4 lựa chọn.' })
-  choice!: number;
+  @Max(QUESTION_LIMITS.pollOptions.max - 1, {
+    message: 'Lựa chọn nằm ngoài số lựa chọn của câu.',
+  })
+  choice?: number;
+
+  @ApiPropertyOptional({
+    type: Object,
+    description:
+      'Câu trả lời theo dạng câu hỏi (AnswerValue); có thì bỏ qua choice.',
+  })
+  @IsOptional()
+  @IsObject()
+  response?: PracticeAnswerRequest['response'];
 }
 
 const trim = ({ value }: TransformFnParams): unknown =>

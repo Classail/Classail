@@ -345,7 +345,13 @@ describe('PublicQuizzesService', () => {
           questionIndex: 0,
           choice: 1,
         }),
-      ).resolves.toEqual({ correct: true, correctIndex: 1, explanation: null });
+      ).resolves.toEqual({
+        correct: true,
+        grade: 'CORRECT',
+        correctIndex: 1,
+        correctAnswer: { choice: 1 },
+        explanation: null,
+      });
     });
 
     it('tài khoản thường tự chơi được, chọn sai vẫn trả correctIndex của câu hỏi', async () => {
@@ -358,7 +364,9 @@ describe('PublicQuizzesService', () => {
         }),
       ).resolves.toEqual({
         correct: false,
+        grade: 'WRONG',
         correctIndex: 3,
+        correctAnswer: { choice: 3 },
         explanation: null,
       });
     });
@@ -371,7 +379,13 @@ describe('PublicQuizzesService', () => {
           questionIndex: 1,
           choice: 3,
         }),
-      ).resolves.toEqual({ correct: true, correctIndex: 3, explanation: null });
+      ).resolves.toEqual({
+        correct: true,
+        grade: 'CORRECT',
+        correctIndex: 3,
+        correctAnswer: { choice: 3 },
+        explanation: null,
+      });
     });
 
     it('questionIndex vượt số câu thì VALIDATION_FAILED kèm field questionIndex', async () => {
@@ -613,6 +627,246 @@ describe('PublicQuizzesService', () => {
       });
       expect(executeRaw).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+// SCRUM-283: tự chơi không lộ thứ tự đúng của câu Sắp xếp và chấm được mọi dạng câu (RB-16, RB-45).
+describe('PublicQuizzesService dạng câu khác Một đáp án (SCRUM-283)', () => {
+  const ORDERING_ITEMS = ['Tiền xử lý', 'Biên dịch', 'Hợp dịch', 'Liên kết'];
+  const MATCHING_LEFT = ['Ngăn xếp', 'Hàng đợi', 'Hàng đợi ưu tiên'];
+  const MATCHING_RIGHT = ['LIFO', 'FIFO', 'Heap'];
+  const mixedQuiz = () =>
+    publicQuiz({
+      questions: [
+        question({
+          id: '22222222-2222-4222-8222-2222222222a0',
+          position: 0,
+          type: 'ORDERING',
+          text: 'Sắp xếp các bước dịch chương trình C (CSC10002).',
+          options: ORDERING_ITEMS,
+          correctIndex: null,
+          details: {},
+        }),
+        question({
+          id: '22222222-2222-4222-8222-2222222222a1',
+          position: 1,
+          type: 'MATCHING',
+          text: 'Ghép cấu trúc dữ liệu với đặc điểm.',
+          options: MATCHING_LEFT,
+          correctIndex: null,
+          details: { rights: MATCHING_RIGHT },
+        }),
+        question({
+          id: '22222222-2222-4222-8222-2222222222a2',
+          position: 2,
+          type: 'TRUE_FALSE',
+          text: 'Cây AVL luôn cân bằng hoàn hảo.',
+          options: [],
+          correctIndex: null,
+          details: { correct: false },
+        }),
+        question({
+          id: '22222222-2222-4222-8222-2222222222a3',
+          position: 3,
+          type: 'MULTIPLE_CHOICE',
+          text: 'Cấu trúc nào là cây tìm kiếm cân bằng?',
+          options: ['AVL', 'Danh sách liên kết', 'Đỏ-đen', 'Mảng'],
+          correctIndex: null,
+          details: { correctIndexes: [0, 2] },
+        }),
+        question({
+          id: '22222222-2222-4222-8222-2222222222a4',
+          position: 4,
+          type: 'FILL_IN',
+          text: 'Độ phức tạp tìm kiếm trên cây AVL?',
+          options: [],
+          correctIndex: null,
+          details: {
+            acceptedAnswers: ['O(log n)'],
+            caseSensitive: false,
+            ignoreDiacritics: false,
+            ignoreWhitespace: true,
+            numeric: false,
+          },
+        }),
+        question({
+          id: '22222222-2222-4222-8222-2222222222a5',
+          position: 5,
+          type: 'POLL',
+          text: 'Bạn thấy chương này thế nào?',
+          options: ['Dễ', 'Vừa', 'Khó'],
+          correctIndex: null,
+          details: null,
+        }),
+      ],
+    });
+
+  it('get: câu Sắp xếp gửi các mục đã trộn, không gửi options theo thứ tự đúng (RB-16)', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(mixedQuiz());
+    const detail = await service.get(QUIZ_ID);
+    const ordering = detail.questions[0] as unknown as Record<string, unknown>;
+    expect(ordering).toMatchObject({ index: 0, type: 'ORDERING' });
+    expect(ordering).not.toHaveProperty('options');
+    expect([...(ordering.items as string[])].sort()).toEqual(
+      [...ORDERING_ITEMS].sort(),
+    );
+    expect(ordering.items).not.toEqual(ORDERING_ITEMS);
+  });
+
+  it('get: không câu nào mang đáp án; Ghép cặp trộn vế phải', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(mixedQuiz());
+    const detail = await service.get(QUIZ_ID);
+    const [, matching, trueFalse, multiple, fillIn, poll] =
+      detail.questions as unknown as Record<string, unknown>[];
+    expect(matching).toMatchObject({ type: 'MATCHING', left: MATCHING_LEFT });
+    expect(matching).not.toHaveProperty('pairs');
+    expect(matching.right).not.toEqual(MATCHING_RIGHT);
+    expect(trueFalse).toEqual({
+      index: 2,
+      type: 'TRUE_FALSE',
+      text: 'Cây AVL luôn cân bằng hoàn hảo.',
+    });
+    expect(multiple).not.toHaveProperty('correctIndexes');
+    expect(fillIn).toEqual({
+      index: 4,
+      type: 'FILL_IN',
+      text: 'Độ phức tạp tìm kiếm trên cây AVL?',
+      numeric: false,
+    });
+    expect(poll).toMatchObject({ type: 'POLL', options: ['Dễ', 'Vừa', 'Khó'] });
+    for (const item of detail.questions) {
+      expect(JSON.stringify(item)).not.toMatch(
+        /correct|acceptedAnswers|displayOrder|rightOrder|rights/,
+      );
+    }
+  });
+
+  it('get: thứ tự trộn giữ nguyên giữa các lần tải để chấm khớp màn hình', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(mixedQuiz());
+    const first = await service.get(QUIZ_ID);
+    const second = await service.get(QUIZ_ID);
+    expect(second.questions).toEqual(first.questions);
+  });
+
+  it('answerPractice: chấm câu Sắp xếp theo vị trí trên màn hình, trả đáp án đúng cùng hệ vị trí', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(mixedQuiz());
+    const shown = (await service.get(QUIZ_ID)).questions[0] as unknown as {
+      items: string[];
+    };
+    const order = ORDERING_ITEMS.map((item) => shown.items.indexOf(item));
+    await expect(
+      service.answerPractice(undefined, QUIZ_ID, {
+        questionIndex: 0,
+        response: { order },
+      }),
+    ).resolves.toEqual({
+      correct: true,
+      grade: 'CORRECT',
+      correctIndex: null,
+      correctAnswer: { order },
+      explanation: null,
+    });
+    await expect(
+      service.answerPractice(undefined, QUIZ_ID, {
+        questionIndex: 0,
+        response: { order: [...order].reverse() },
+      }),
+    ).resolves.toMatchObject({
+      correct: false,
+      grade: 'WRONG',
+      correctAnswer: { order },
+    });
+  });
+
+  it('answerPractice: chấm Ghép cặp, Đúng/Sai, Nhiều đáp án, Điền, không báo QUIZ_INVALID', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(mixedQuiz());
+    const shown = (await service.get(QUIZ_ID)).questions[1] as unknown as {
+      right: string[];
+    };
+    const matches = MATCHING_RIGHT.map((right) => shown.right.indexOf(right));
+    await expect(
+      service.answerPractice(undefined, QUIZ_ID, {
+        questionIndex: 1,
+        response: { matches },
+      }),
+    ).resolves.toMatchObject({ correct: true, correctAnswer: { matches } });
+    await expect(
+      service.answerPractice(undefined, QUIZ_ID, {
+        questionIndex: 2,
+        choice: 1,
+      }),
+    ).resolves.toMatchObject({
+      correct: true,
+      grade: 'CORRECT',
+      correctIndex: 1,
+      correctAnswer: { choice: 1 },
+    });
+    await expect(
+      service.answerPractice(undefined, QUIZ_ID, {
+        questionIndex: 3,
+        response: { choices: [0] },
+      }),
+    ).resolves.toMatchObject({
+      correct: false,
+      grade: 'WRONG',
+      correctIndex: null,
+      correctAnswer: { choices: [0, 2] },
+    });
+    await expect(
+      service.answerPractice(undefined, QUIZ_ID, {
+        questionIndex: 4,
+        response: { text: 'o(log  n)' },
+      }),
+    ).resolves.toMatchObject({
+      correct: true,
+      correctAnswer: { acceptedAnswers: ['O(log n)'] },
+    });
+  });
+
+  it('answerPractice: câu thăm dò không chấm, không có đáp án đúng', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(mixedQuiz());
+    await expect(
+      service.answerPractice(undefined, QUIZ_ID, {
+        questionIndex: 5,
+        choice: 2,
+      }),
+    ).resolves.toEqual({
+      correct: false,
+      grade: 'UNGRADED',
+      correctIndex: null,
+      correctAnswer: null,
+      explanation: null,
+    });
+  });
+
+  it('answerPractice: câu trả lời sai cấu trúc hoặc thiếu thì VALIDATION_FAILED, không lộ đáp án', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(mixedQuiz());
+    const wrongShape = await service
+      .answerPractice(undefined, QUIZ_ID, {
+        questionIndex: 0,
+        response: { order: [0, 0, 1, 2] },
+      })
+      .catch((e: unknown) => e);
+    expect(wrongShape).toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect((wrongShape as { fieldErrors: unknown }).fieldErrors).toEqual([
+      { field: 'response', message: expect.any(String) },
+    ]);
+    await expect(
+      service.answerPractice(undefined, QUIZ_ID, { questionIndex: 0 }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(
+      service.answerPractice(undefined, QUIZ_ID, {
+        questionIndex: 3,
+        choice: 0,
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 });
 

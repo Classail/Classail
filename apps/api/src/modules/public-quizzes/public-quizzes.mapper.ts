@@ -1,9 +1,15 @@
+import { createHash } from 'node:crypto';
 import {
   displayRatingAverage,
+  type AnyQuestionForPlayer,
+  type AnyQuestionSnapshot,
   type PublicQuizDetail,
   type PublicQuizSummary,
-  type QuestionForPlayer,
 } from '@aquora/contracts';
+import {
+  toQuestionForPlayer as toPlayerQuestion,
+  toQuestionSnapshot,
+} from '../../common/questions';
 import type { Question } from '../../generated/prisma/client';
 import type {
   PublicQuizListItem,
@@ -11,18 +17,39 @@ import type {
 } from './public-quizzes.repository';
 
 // Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
-// Làm sẵn vì chỉ chép trường. Không bao giờ thêm correctIndex hay email tác giả vào đây (RB-16, RB-45).
+// Không bao giờ thêm đáp án đúng hay email tác giả vào đây (RB-16, RB-45).
 
-/** `index` là vị trí trong mảng câu đã sắp theo position, khớp PracticeAnswerRequest.questionIndex. */
+/**
+ * Dãy số giả ngẫu nhiên cố định theo `seed`, cùng chữ ký randomInt(max) để truyền cho toQuestionSnapshot.
+ * Lấy từ SHA-256 của seed và bộ đếm; lệch phân bố do phép chia dư không đáng kể với n ≤ 6.
+ */
+function seededRandom(seed: string): (max: number) => number {
+  let counter = 0;
+  return (max) =>
+    createHash('sha256')
+      .update(`${seed}:${counter++}`)
+      .digest()
+      .readUInt32BE(0) % max;
+}
+
+/**
+ * Bản chụp của một câu quiz công khai (có đáp án, chỉ dùng ở máy chủ). Tự chơi không lưu bản chụp nên thứ tự trộn
+ * của Sắp xếp, Ghép cặp phải dựng lại giống hệt ở GET /public-quizzes/{id} và lúc chấm: trộn theo id câu (người chơi
+ * không nhận id câu). Sửa quiz tạo câu mới thì thứ tự trộn đổi theo.
+ */
+export function toPracticeSnapshot(question: Question): AnyQuestionSnapshot {
+  return toQuestionSnapshot(question, seededRandom(question.id));
+}
+
+/**
+ * Câu gửi cho người chơi: dùng chung toQuestionForPlayer của bài giao, live (bỏ đáp án, Sắp xếp và Ghép cặp đã
+ * trộn, RB-16). `index` là vị trí trong mảng câu đã sắp theo position, khớp PracticeAnswerRequest.questionIndex.
+ */
 export function toQuestionForPlayer(
   question: Question,
   index: number,
-): QuestionForPlayer {
-  return {
-    index,
-    text: question.text,
-    options: question.options as QuestionForPlayer['options'],
-  };
+): AnyQuestionForPlayer {
+  return toPlayerQuestion(toPracticeSnapshot(question), index);
 }
 
 /** URL ký có hạn của ảnh bìa và số liệu đánh giá, service truyền vào sau khi ký và đếm (RB-101, RB-102). */
@@ -76,7 +103,7 @@ export function toPublicQuizDetail(
     plays: quiz.plays,
     updatedAt: quiz.updatedAt.toISOString(),
     ...extrasOf(extras),
-    questions: quiz.questions.map(toQuestionForPlayer),
+    questions: quiz.questions.map((q, i) => toQuestionForPlayer(q, i)),
     myRating: extras.myRating ?? null,
   };
 }
