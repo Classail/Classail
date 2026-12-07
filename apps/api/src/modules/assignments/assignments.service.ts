@@ -49,15 +49,16 @@ import {
 import {
   ASSIGNMENTS_REPOSITORY,
   type AssignmentsRepository,
+  type AssignmentWithProgress,
 } from './assignments.repository';
 
 /**
- * Bài giao: MỞ → ĐÓNG, giáo viên đóng thủ công (RB-12). Chuyển sai: ASSIGNMENT_CLOSED.
- * TODO(SCRUM-250): mở lại bài đã đóng (RB-105): đổi CLOSED thành ['OPEN'] khi làm update(); close() vẫn chỉ OPEN → CLOSED.
+ * Bài giao: MỞ → ĐÓNG, giáo viên đóng thủ công (RB-12); mở lại bài đã đóng ĐÓNG → MỞ qua update() (RB-105).
+ * close() chỉ OPEN → CLOSED. Chuyển sai: ASSIGNMENT_CLOSED.
  */
 export const ASSIGNMENT_TRANSITIONS: Transitions<AssignmentStatus> = {
   OPEN: ['CLOSED'],
-  CLOSED: [],
+  CLOSED: ['OPEN'],
 };
 
 /** Lượt làm: tự nộp (RB-14) hoặc bị chốt khi đóng bài (RB-15); đã chốt thì không đổi nữa. */
@@ -260,10 +261,11 @@ export class AssignmentsService {
    * - Body không có `title` lẫn `status` thì VALIDATION_FAILED "Cần gửi ít nhất một thay đổi.".
    * - `title` (DTO đã trim, 1..ASSIGNMENT_TITLE_MAX_LENGTH): đổi tên hoạt động ở mọi trạng thái; quiz gốc và bản chụp
    *   câu hỏi không đổi (RB-04). Ghi nhật ký 'assignment.update' (RB-69).
-   * - `status: 'OPEN'` (mở lại, RB-12, RB-105): chỉ CLOSED → OPEN (assertTransition với ASSIGNMENT_TRANSITIONS sau khi
-   *   thêm CLOSED: ['OPEN']); bài đang OPEN thì bỏ qua, không lỗi (gọi lặp an toàn). Bài giao cho lớp đã lưu trữ thì
-   *   CLASS_ARCHIVED. repo.updateSettings đặt OPEN, closedAt null; trả null (yêu cầu mở lại khác vừa thắng) thì đọc
-   *   lại và trả trạng thái hiện tại.
+   *   `title` trùng tên hiện tại thì không ghi, không ghi nhật ký.
+   * - `status: 'OPEN'` (mở lại, RB-12, RB-105): chỉ CLOSED → OPEN (assertTransition với ASSIGNMENT_TRANSITIONS);
+   *   bài đang OPEN thì bỏ qua, không lỗi (gọi lặp an toàn). Bài giao cho lớp đã lưu trữ thì CLASS_ARCHIVED (kiểm
+   *   trước khi ghi, kể cả khi body có `title`: không ghi phần nào). repo.updateSettings đặt OPEN, closedAt null; trả
+   *   null (yêu cầu mở lại khác vừa thắng) thì vẫn đổi tên nếu có, rồi trả trạng thái hiện tại, không ghi nhật ký mở lại.
    * - Mở lại: lượt đã chốt (SUBMITTED, AUTO_CLOSED) giữ nguyên, không tạo lại, không mở cho làm tiếp; người chưa bắt
    *   đầu được bắt đầu (startAttempt). Kết quả đã công bố ẩn lại cho tới khi đóng lần nữa (RB-16): getResult trả
    *   RESULT_NOT_PUBLISHED, listMine trả correctCount null, báo cáo và bảng điểm lớp bỏ cột này (đã theo status
@@ -276,9 +278,54 @@ export class AssignmentsService {
     assignmentId: string,
     dto: UpdateAssignmentDto,
   ): Promise<AssignmentDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-250): ${user.id} sửa bài ${assignmentId} (${Object.keys(dto).join(', ') || 'không có trường'})`,
-    );
+    const assignment = await this.repo.findById(assignmentId);
+    if (!assignment)
+      throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
+    const orgId = assignment.classroom?.orgId ?? null;
+    this.policy.assertCanAssign(user, assignment.classroom?.orgId);
+    this.policy.assertOwner(user, assignment);
+    if (dto.title === undefined && dto.status === undefined)
+      throw new AppError('VALIDATION_FAILED', 'Cần gửi ít nhất một thay đổi.');
+
+    const title =
+      dto.title !== undefined && dto.title !== assignment.title
+        ? dto.title
+        : undefined;
+    // Bài đang OPEN mà gửi status OPEN thì bỏ qua (gọi lặp an toàn).
+    const reopen = dto.status === 'OPEN' && assignment.status !== 'OPEN';
+    if (reopen) {
+      assertTransition(
+        ASSIGNMENT_TRANSITIONS,
+        assignment.status,
+        'OPEN',
+        'ASSIGNMENT_CLOSED',
+      );
+      await this.assertClassNotArchived(assignment.classId);
+    }
+
+    // Không có gì đổi (tên trùng, bài đã OPEN): trả chi tiết hiện tại, không ghi.
+    let updated: AssignmentWithProgress | null =
+      title === undefined && !reopen
+        ? await this.repo.findWithProgress(assignmentId)
+        : await this.repo.updateSettings(assignmentId, { title, reopen });
+    const reopened = reopen && updated !== null;
+    // null khi mở lại: yêu cầu mở lại khác vừa thắng, giao dịch không ghi gì; vẫn đổi tên nếu có rồi trả trạng thái
+    // hiện tại.
+    if (!updated && reopen)
+      updated =
+        title !== undefined
+          ? await this.repo.updateSettings(assignmentId, {
+              title,
+              reopen: false,
+            })
+          : await this.repo.findWithProgress(assignmentId);
+    if (!updated)
+      throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
+
+    if (title !== undefined)
+      this.audit(user.id, 'assignment.update', assignmentId, orgId);
+    if (reopened) this.audit(user.id, 'assignment.reopen', assignmentId, orgId);
+    return toAssignmentDetail(updated);
   }
 
   /**
@@ -580,6 +627,17 @@ export class AssignmentsService {
       throw new AppError(
         'VALIDATION_FAILED',
         'Câu trả lời không đúng định dạng của câu hỏi.',
+      );
+  }
+
+  /** Bài giao cho lớp đã lưu trữ (hay lớp không còn) thì không mở lại được (RB-105). Bài giao bằng link bỏ qua. */
+  private async assertClassNotArchived(classId: string | null): Promise<void> {
+    if (!classId) return;
+    const classroom = await this.repo.findClassWithRoster(classId);
+    if (!classroom || classroom.archivedAt)
+      throw new AppError(
+        'CLASS_ARCHIVED',
+        'Lớp của bài giao đã được lưu trữ nên không mở lại được bài.',
       );
   }
 

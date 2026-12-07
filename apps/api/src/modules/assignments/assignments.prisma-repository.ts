@@ -397,13 +397,38 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     });
   }
 
+  /**
+   * Ghi có điều kiện bằng updateMany: mở lại chỉ khớp bài còn CLOSED (khoá dòng như closeWithAttempts, startAttempt nên
+   * không chen giữa đóng và bắt đầu lượt, RB-20). Không đụng lượt làm: lượt đã chốt giữ nguyên (RB-105).
+   */
   updateSettings(
     assignmentId: string,
     data: { title?: string; reopen: boolean },
   ): Promise<AssignmentWithProgress | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-250): assignment.updateMany bài ${assignmentId} (title${data.reopen ? ', CLOSED → OPEN, closedAt null' : ''}) rồi đọc lại kèm tiến độ`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      const updated = await tx.assignment.updateMany({
+        where: {
+          id: assignmentId,
+          ...(data.reopen ? { status: 'CLOSED' as const } : {}),
+        },
+        data: {
+          ...(data.title !== undefined ? { title: data.title } : {}),
+          ...(data.reopen ? { status: 'OPEN' as const, closedAt: null } : {}),
+        },
+      });
+      if (updated.count === 0) return null;
+      return tx.assignment.findUnique({
+        where: { id: assignmentId },
+        include: {
+          classroom: { select: { name: true, orgId: true } },
+          recipients: {
+            orderBy: { name: 'asc' },
+            include: this.recipientInclude,
+          },
+          attempts: { include: { answers: true } },
+        },
+      });
+    });
   }
 
   updateSnapshot(

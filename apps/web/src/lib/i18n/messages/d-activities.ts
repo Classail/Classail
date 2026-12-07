@@ -32,6 +32,7 @@ export const dActivities = defineMessages(
     page: 'Trang {page} / {pages}',
     prevPage: 'Trang trước',
     nextPage: 'Trang sau',
+    editAssignment: 'Sửa bài',
   },
   {
     filter: {
@@ -63,5 +64,6 @@ export const dActivities = defineMessages(
     page: 'Page {page} / {pages}',
     prevPage: 'Previous page',
     nextPage: 'Next page',
+    editAssignment: 'Edit',
   },
 );

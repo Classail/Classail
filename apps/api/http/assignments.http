@@ -109,7 +109,8 @@ Authorization: Bearer {{teacherToken}}
 GET {{baseUrl}}/attempts/{{attemptId}}/result
 Authorization: Bearer {{learnerToken}}
 
-### Đổi tên bài đã giao (RB-105): trả AssignmentDetail; quiz gốc và câu hỏi không đổi. Đang làm: 501
+### Đổi tên bài đã giao ở mọi trạng thái (RB-105): trả AssignmentDetail; quiz gốc và câu hỏi không đổi
+# Body rỗng: 400 VALIDATION_FAILED. Không phải người giao: 403 NOT_OWNER.
 PATCH {{baseUrl}}/assignments/{{assignmentId}}
 Authorization: Bearer {{teacherToken}}
 Content-Type: application/json
@@ -118,7 +119,8 @@ Content-Type: application/json
   "title": "CSC10004 · Ôn tập cây AVL (lần 2)"
 }
 
-### Mở lại bài đã đóng (RB-12, RB-105): lượt đã nộp giữ nguyên, kết quả ẩn lại tới khi đóng lần nữa. Đang làm: 501
+### Mở lại bài đã đóng (RB-12, RB-105): lượt đã nộp giữ nguyên, kết quả ẩn lại tới khi đóng lần nữa
+# Bài đang OPEN: trả chi tiết, không đổi gì. Lớp đã lưu trữ: 409 CLASS_ARCHIVED. Đóng lại bằng POST …/close.
 PATCH {{baseUrl}}/assignments/{{assignmentId}}
 Authorization: Bearer {{teacherToken}}
 Content-Type: application/json
