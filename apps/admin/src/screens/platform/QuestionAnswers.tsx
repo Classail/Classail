@@ -4,9 +4,8 @@ import { Check } from 'lucide-react';
 import type { AnyQuestionInput } from '@aquora/contracts';
 import { Ic } from '@aquora/ui';
 import { useT } from '@aquora/web-core/i18n';
-import { platform } from '../../lib/i18n/messages/platform';
-import { dQuestionEditor } from '../../lib/i18n/messages/d-question-editor';
-import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
+import { platform } from '../../messages/platform';
+import { questionReview } from '../../messages/question-review';
 
 /**
  * Một câu ở màn duyệt quiz của quản trị nền tảng (F52, RB-98): nhãn dạng câu, nội dung và đáp án đúng của mọi dạng
@@ -20,8 +19,7 @@ export function QuestionReview({
   n: number;
 }) {
   const t = useT(platform);
-  const te = useT(dQuestionEditor);
-  const ts = useT(dTeacherShared);
+  const tq = useT(questionReview);
   const type = q.type ?? 'SINGLE_CHOICE';
 
   return (
@@ -35,7 +33,7 @@ export function QuestionReview({
         }}
       >
         <span className="cap muted">{t('quiz.question', { n })}</span>
-        <span className="badge tone-neutral">{ts(`questionType.${type}`)}</span>
+        <span className="badge tone-neutral">{tq(`questionType.${type}`)}</span>
       </span>
       <p className="md" style={{ overflowWrap: 'anywhere' }}>
         {q.text}
@@ -59,7 +57,7 @@ export function QuestionReview({
             {question.correct === null
               ? t('answer.none')
               : t('answer.trueFalse', {
-                  value: question.correct ? te('true') : te('false'),
+                  value: question.correct ? tq('true') : tq('false'),
                 })}
           </p>
         );

@@ -95,12 +95,13 @@ export async function signInWithPassword(
 }
 
 /**
- * Đăng xuất: xóa phiên làm việc trên trình duyệt (BR-TEA-01).
+ * Đăng xuất: xóa phiên làm việc trên trình duyệt (BR-TEA-01). Mặc định `global` (thu hồi mọi phiên của tài khoản,
+ * như web vẫn làm); trang quản trị dùng `local` để chỉ đăng xuất ở địa chỉ của nó (ADR-0009 mục 3).
  */
-export async function signOut() {
+export async function signOut(scope: 'global' | 'local' = 'global') {
   const sb = getSupabase();
   if (!sb) return;
-  await sb.auth.signOut();
+  await sb.auth.signOut({ scope });
 }
 
 /**

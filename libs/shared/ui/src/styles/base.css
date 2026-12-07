@@ -1,5 +1,5 @@
 /*
- * Kiểu dùng chung cho mọi frontend (hiện là apps/web): token màu, chữ (tokens.css), thành phần (clay.css), lớp bổ
+ * Kiểu dùng chung cho mọi frontend (apps/web, apps/admin): token màu, chữ (tokens.css), thành phần (clay.css), lớp bổ
  * sung (app.css) và tên màu cho Tailwind. App nạp sau `@import 'tailwindcss';` trong globals.css của mình.
  */
 @import './tokens.css';

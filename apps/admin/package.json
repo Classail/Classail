@@ -1,0 +1,60 @@
+{
+  "name": "@aquora/admin",
+  "version": "0.0.1",
+  "private": true,
+  "nx": {
+    "sourceRoot": "apps/admin/src",
+    "tags": [
+      "scope:admin"
+    ],
+    "targets": {
+      "dev": {
+        "options": {
+          "command": "next dev --port 3001"
+        }
+      },
+      "typecheck": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "tsc --noEmit -p tsconfig.json",
+          "cwd": "apps/admin"
+        },
+        "cache": true,
+        "inputs": [
+          "default",
+          "^default"
+        ],
+        "dependsOn": [
+          "^typecheck"
+        ]
+      },
+      "check-i18n": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "node apps/web/scripts/check-i18n.mjs apps/admin/src"
+        },
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/src/**/*",
+          "{workspaceRoot}/apps/web/scripts/check-i18n.mjs"
+        ]
+      },
+      "start": {
+        "options": {
+          "command": "next start --port 3001"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@aquora/contracts": "workspace:*",
+    "@aquora/ui": "workspace:*",
+    "@aquora/web-core": "workspace:*",
+    "@fontsource-variable/bricolage-grotesque": "5.3.0",
+    "@fontsource/be-vietnam-pro": "5.3.0",
+    "@sentry/nextjs": "11.11.0",
+    "next": "~16.1.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

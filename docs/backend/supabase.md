@@ -71,7 +71,7 @@ cp apps/web/.env.example apps/web/.env.local
 
 ```
 PORT=3333
-WEB_ORIGIN=http://localhost:3000
+WEB_ORIGIN=http://localhost:3000,http://localhost:3001   # web, rồi trang quản trị; địa chỉ đầu dùng cho liên kết trong email
 DATABASE_URL=…            # Transaction pooler, cổng 6543
 DIRECT_URL=…              # Session pooler, cổng 5432
 SUPABASE_URL=https://{project-ref}.supabase.co

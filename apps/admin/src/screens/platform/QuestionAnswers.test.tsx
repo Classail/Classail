@@ -1,16 +1,15 @@
 import { render, screen, within } from '@testing-library/react';
 import type { AnyQuestionInput } from '@aquora/contracts';
 import { tr } from '@aquora/web-core/i18n';
-import { platform } from '../../lib/i18n/messages/platform';
-import { dQuestionEditor } from '../../lib/i18n/messages/d-question-editor';
-import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
+import { platform } from '../../messages/platform';
+import { questionReview } from '../../messages/question-review';
 import { QuestionReview } from './QuestionAnswers';
 
 const show = (q: AnyQuestionInput) =>
   render(<QuestionReview question={q} n={1} />);
 
 const typeLabel = (type: AnyQuestionInput['type'] & string) =>
-  tr(dTeacherShared, `questionType.${type}`);
+  tr(questionReview, `questionType.${type}`);
 
 describe('QuestionReview: màn duyệt quiz hiện dạng câu và đáp án đúng', () => {
   it('Đúng/Sai: có nhãn dạng câu và đáp án đúng', () => {
@@ -19,7 +18,7 @@ describe('QuestionReview: màn duyệt quiz hiện dạng câu và đáp án đ�
     expect(
       screen.getByText(
         tr(platform, 'answer.trueFalse', {
-          value: tr(dQuestionEditor, 'false'),
+          value: tr(questionReview, 'false'),
         }),
       ),
     ).toBeInTheDocument();

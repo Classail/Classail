@@ -1,4 +1,4 @@
-// Kiểm returnTo sau đăng nhập (SCRUM-284), dùng chung cho mọi frontend.
+// Kiểm returnTo sau đăng nhập (SCRUM-284), dùng chung cho apps/web và apps/admin.
 
 /** Origin giả định khi chạy trên máy chủ (không có `window`); chỉ dùng để so khớp, không đi ra ngoài. */
 const SERVER_ORIGIN = 'http://localhost';

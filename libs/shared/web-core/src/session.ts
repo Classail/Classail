@@ -53,7 +53,8 @@ type SessionState = {
   load: () => Promise<MeResponse | null>;
   setMode: (mode: Mode) => void;
   setActiveOrg: (orgId: string | null) => Promise<void>;
-  signOut: () => Promise<void>;
+  /** `scope` như signOut của supabase.ts: mặc định `global`, trang quản trị truyền `local`. */
+  signOut: (scope?: 'global' | 'local') => Promise<void>;
 };
 
 export const useSession = create<SessionState>()((set, get) => ({
@@ -127,9 +128,9 @@ export const useSession = create<SessionState>()((set, get) => ({
     });
     await get().load();
   },
-  signOut: async () => {
+  signOut: async (scope) => {
     setDevAccountId(null);
-    await supabaseSignOut();
+    await supabaseSignOut(scope);
     set({ me: null, status: 'anonymous', error: '', unread: 0 });
   },
 }));

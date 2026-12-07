@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "composite": false,
+    "incremental": false,
+    "declarationMap": false,
+    "types": ["jest", "node", "@testing-library/jest-dom"]
+  },
+  "include": [
+    "index.d.ts",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/test-setup.ts",
+    "src/test-style-mock.ts",
+    "src/**/*.d.ts"
+  ],
+  "exclude": ["node_modules", ".next", "dist"]
+}

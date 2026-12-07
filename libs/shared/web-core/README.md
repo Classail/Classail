@@ -1,6 +1,6 @@
 # @aquora/web-core
 
-Phần không phải giao diện dùng chung cho các frontend Next.js (hiện là `apps/web`; trang quản trị tách riêng sẽ dùng lại): API client có kiểu, client Supabase Auth,
+Phần không phải giao diện dùng chung cho `apps/web` và `apps/admin` (ADR-0009): API client có kiểu, client Supabase Auth,
 phiên đăng nhập (`GET /me`), chủ đề Sáng/Tối, khung i18n và các nhóm chữ dùng chung, bộ chuyển điều hướng của Next.js.
 
 | Import                                 | Nội dung                                                                  |
@@ -15,7 +15,7 @@ phiên đăng nhập (`GET /me`), chủ đề Sáng/Tối, khung i18n và các n
 | `@aquora/web-core/i18n`                | `useT`, `tr`, `defineMessages`, ngôn ngữ (`GUIDE.md`)                     |
 | `@aquora/web-core/i18n/messages/<tên>` | nhóm chữ dùng chung: `common`, `a-ui`, `a-auth`, `a-shell`, `preferences` |
 
-Chữ của một màn nằm ở app chứa màn đó (`apps/web/src/lib/i18n/messages`). Chỉ đưa vào đây
+Chữ của một màn nằm ở app chứa màn đó (`apps/web/src/lib/i18n/messages`, `apps/admin/src/messages`). Chỉ đưa vào đây
 nhóm chữ mà cả hai app hoặc thành phần ở `@aquora/ui` cùng dùng.
 
 Test: `pnpm nx test web-core`.
