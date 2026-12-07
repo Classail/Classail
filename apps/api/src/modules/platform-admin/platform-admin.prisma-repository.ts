@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AuditLog } from '../../generated/prisma/client';
+import { AppError } from '../../common/errors/app-error';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   AuditLogFilter,
@@ -144,28 +145,63 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
     });
   }
 
+  /**
+   * Chốt lần kiểm còn PENDING sang quyết định của quản trị. Lần kiểm đã được quyết định hay đã rút (quản trị khác vừa
+   * xử lý, chủ quiz vừa tắt Công khai) thì ném MODERATION_ALREADY_DECIDED để giao dịch hoàn tác.
+   */
+  private async claimPending(
+    tx: Parameters<Parameters<PrismaService['db']['$transaction']>[0]>[0],
+    moderationId: string,
+    data: {
+      status: 'APPROVED' | 'REJECTED';
+      decidedById: string;
+      decidedAt: Date;
+      decisionReason?: string;
+    },
+  ): Promise<void> {
+    const claimed = await tx.quizModeration.updateMany({
+      where: { id: moderationId, status: 'PENDING' },
+      data,
+    });
+    if (claimed.count === 0)
+      throw new AppError(
+        'MODERATION_ALREADY_DECIDED',
+        'Lần kiểm duyệt này đã được xử lý hoặc đã rút.',
+      );
+  }
+
   async approve(input: {
     moderationId: string;
     quizId: string;
+    quizVersion: number;
     publish: boolean;
     adminId: string;
     at: Date;
     notice: OwnerNotice;
   }): Promise<void> {
     await this.prisma.db.$transaction(async (tx) => {
-      await tx.quizModeration.update({
-        where: { id: input.moderationId },
-        data: {
-          status: 'APPROVED',
-          decidedById: input.adminId,
-          decidedAt: input.at,
-        },
+      await this.claimPending(tx, input.moderationId, {
+        status: 'APPROVED',
+        decidedById: input.adminId,
+        decidedAt: input.at,
       });
-      if (input.publish)
-        await tx.quiz.update({
-          where: { id: input.quizId },
+      if (input.publish) {
+        // Quiz phải còn chờ duyệt, đúng phiên bản đã kiểm và chưa bị ẩn; lỗi thì cả giao dịch hoàn tác.
+        const shown = await tx.quiz.updateMany({
+          where: {
+            id: input.quizId,
+            visibility: 'PENDING_REVIEW',
+            version: input.quizVersion,
+            publicHiddenAt: null,
+          },
           data: { visibility: 'PUBLIC' },
         });
+        if (shown.count === 0)
+          throw new AppError(
+            'MODERATION_OUTDATED',
+            'Quiz đã đổi nội dung hoặc chủ quiz đã tắt Công khai; lần kiểm này không còn áp dụng.',
+          );
+      }
       await this.notify(tx, input.notice);
     });
   }
@@ -179,14 +215,11 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
     notice: OwnerNotice;
   }): Promise<void> {
     await this.prisma.db.$transaction(async (tx) => {
-      await tx.quizModeration.update({
-        where: { id: input.moderationId },
-        data: {
-          status: 'REJECTED',
-          decidedById: input.adminId,
-          decidedAt: input.at,
-          decisionReason: input.reason,
-        },
+      await this.claimPending(tx, input.moderationId, {
+        status: 'REJECTED',
+        decidedById: input.adminId,
+        decidedAt: input.at,
+        decisionReason: input.reason,
       });
       await tx.quiz.update({
         where: { id: input.quizId },
@@ -203,12 +236,14 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
     reason: string;
     at: Date;
     notice: OwnerNotice;
-  }): Promise<void> {
-    await this.prisma.db.$transaction(async (tx) => {
-      await tx.quiz.update({
-        where: { id: input.quizId },
+  }): Promise<boolean> {
+    return this.prisma.db.$transaction(async (tx) => {
+      // Chỉ ẩn quiz chưa bị ẩn: hai quản trị cùng ẩn thì người sau không ghi thêm lịch sử, thông báo.
+      const hidden = await tx.quiz.updateMany({
+        where: { id: input.quizId, publicHiddenAt: null },
         data: { publicHiddenAt: input.at, visibility: 'PRIVATE' },
       });
+      if (hidden.count === 0) return false;
       await tx.quizReport.updateMany({
         where: { quizId: input.quizId, resolvedAt: null },
         data: { resolvedAt: input.at },
@@ -232,6 +267,7 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
         },
       });
       await this.notify(tx, input.notice);
+      return true;
     });
   }
 
@@ -241,12 +277,13 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
     adminId: string;
     at: Date;
     notice: OwnerNotice;
-  }): Promise<void> {
-    await this.prisma.db.$transaction(async (tx) => {
-      await tx.quiz.update({
-        where: { id: input.quizId },
+  }): Promise<boolean> {
+    return this.prisma.db.$transaction(async (tx) => {
+      const shown = await tx.quiz.updateMany({
+        where: { id: input.quizId, publicHiddenAt: { not: null } },
         data: { publicHiddenAt: null },
       });
+      if (shown.count === 0) return false;
       await tx.quizModeration.create({
         data: {
           quizId: input.quizId,
@@ -261,6 +298,7 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
         },
       });
       await this.notify(tx, input.notice);
+      return true;
     });
   }
 

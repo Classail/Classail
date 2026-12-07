@@ -1,6 +1,7 @@
 import { Injectable, NotImplementedException } from '@nestjs/common';
 import {
   Prisma,
+  type Quiz,
   type QuizModeration,
   type QuizVisibility,
 } from '../../generated/prisma/client';
@@ -219,6 +220,36 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     });
   }
 
+  applyModerationResult(input: {
+    quizId: string;
+    expected: Pick<Quiz, 'version' | 'visibility' | 'updatedAt'>;
+    visibility: QuizVisibility;
+    moderation: NewQuizModeration;
+  }): Promise<boolean> {
+    return this.prisma.db.$transaction(async (tx) => {
+      // updatedAt bắt cả lần tắt Công khai khi quiz vẫn PRIVATE (version, visibility không đổi nhưng dòng được ghi).
+      const shown = await tx.quiz.updateMany({
+        where: {
+          id: input.quizId,
+          version: input.expected.version,
+          visibility: input.expected.visibility,
+          updatedAt: input.expected.updatedAt,
+          status: 'PUBLISHED',
+          revisionOfId: null,
+          publicHiddenAt: null,
+        },
+        data: { visibility: input.visibility },
+      });
+      if (shown.count === 0) return false;
+      await tx.quizModeration.updateMany({
+        where: { quizId: input.quizId, status: 'PENDING' },
+        data: { status: 'WITHDRAWN' },
+      });
+      await tx.quizModeration.create({ data: input.moderation });
+      return true;
+    });
+  }
+
   async withdrawPendingModerations(quizId: string): Promise<void> {
     await this.prisma.db.quizModeration.updateMany({
       where: { quizId, status: 'PENDING' },
@@ -238,7 +269,7 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     at: Date,
   ): Promise<void> {
     const published = await this.prisma.db.quiz.updateMany({
-      where: { id, status: { in: ['DRAFT', 'PUBLISHED'] }, revisionOfId: null },
+      where: { id, status: 'DRAFT', revisionOfId: null },
       data: {
         status: 'PUBLISHED',
         visibility,
@@ -255,7 +286,7 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
       if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
       throw new AppError(
         'VERSION_CONFLICT',
-        'Quiz đã thay đổi trạng thái hoặc là bản sửa.',
+        'Quiz đã xuất bản, vừa thay đổi trạng thái hoặc là bản sửa.',
       );
     }
   }

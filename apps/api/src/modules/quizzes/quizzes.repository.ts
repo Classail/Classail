@@ -111,12 +111,29 @@ export interface QuizzesRepository {
   /** Ghi một lần kiểm duyệt; trước đó chuyển các lần PENDING cũ của quiz sang WITHDRAWN. */
   recordModeration(data: NewQuizModeration): Promise<QuizModeration>;
 
+  /**
+   * Ghi kết quả AI kiểm duyệt (RB-99) trong một giao dịch: đặt `visibility` rồi ghi lần kiểm như recordModeration,
+   * chỉ khi quiz còn đúng trạng thái `expected` đã đọc trước khi gọi AI (cùng version, visibility, updatedAt), vẫn là
+   * quiz gốc đã xuất bản và chưa bị quản trị nền tảng ẩn. Quiz đổi trong lúc AI chạy (chủ quiz sửa nội dung, tắt Công
+   * khai, quản trị ẩn) thì không ghi gì và trả false.
+   */
+  applyModerationResult(input: {
+    quizId: string;
+    expected: Pick<Quiz, 'version' | 'visibility' | 'updatedAt'>;
+    visibility: QuizVisibility;
+    moderation: NewQuizModeration;
+  }): Promise<boolean>;
+
   /** Chủ quiz tắt Công khai khi đang chờ duyệt: các lần PENDING chuyển WITHDRAWN. */
   withdrawPendingModerations(quizId: string): Promise<void>;
 
   /** Ghi nhật ký chi phí AI (ai_calls, exam_id null, question_index -1). */
   logModerationCall(call: ModerationAiCall): Promise<void>;
 
+  /**
+   * Chuyển quiz gốc DRAFT sang PUBLISHED, tăng version. Quiz đã xuất bản, là bản sửa hay vừa đổi trạng thái thì
+   * VERSION_CONFLICT, không có thì QUIZ_NOT_FOUND.
+   */
   publish(id: string, visibility: QuizVisibility, at: Date): Promise<void>;
 
   /** Trong một giao dịch: chép nội dung bản sửa vào quiz gốc rồi xoá bản sửa (RB-04). */
