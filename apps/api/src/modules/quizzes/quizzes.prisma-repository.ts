@@ -1,4 +1,4 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   Prisma,
   type Quiz,
@@ -85,10 +85,15 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     return quiz._count.assignments + quiz._count.liveSessions;
   }
 
-  countOpenActivities(quizId: string): Promise<number> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-251): assignment.count status OPEN + liveSession.count status khác ENDED của quiz ${quizId}`,
-    );
+  async countOpenActivities(quizId: string): Promise<number> {
+    // Bài giao còn OPEN và phiên live chưa ENDED (WAITING, RUNNING), RB-45.
+    const [assignments, liveSessions] = await Promise.all([
+      this.prisma.db.assignment.count({ where: { quizId, status: 'OPEN' } }),
+      this.prisma.db.liveSession.count({
+        where: { quizId, status: { not: 'ENDED' } },
+      }),
+    ]);
+    return assignments + liveSessions;
   }
 
   async createDraft(

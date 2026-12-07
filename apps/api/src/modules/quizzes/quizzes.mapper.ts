@@ -66,7 +66,7 @@ function rejectedReason(item: QuizListItem): string | null {
 
 /**
  * Mẫu đã làm. Chỉ dùng cho chủ sở hữu vì có đáp án đúng và giải thích (RB-16, RB-103). `cover` bỏ trống thì URL ảnh
- * bìa null; `openActivityCount` bỏ trống thì 0 (service chưa đếm: TODO ở QuizzesService.get, RB-45).
+ * bìa null; `openActivityCount` bỏ trống thì 0 (QuizzesService.get đếm hoạt động đang mở, RB-45).
  */
 export function toQuizDetail(
   quiz: QuizWithQuestions,

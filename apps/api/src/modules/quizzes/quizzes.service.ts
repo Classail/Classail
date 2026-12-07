@@ -110,15 +110,18 @@ export class QuizzesService {
    * GET /quizzes/{id} — nội dung đầy đủ cho chủ sở hữu (T-02). Mẫu đã làm.
    * Ảnh bìa (RB-101): URL ký có hạn; bản sửa dùng ảnh bìa của quiz gốc.
    * Giải thích đáp án (RB-103): chủ quiz luôn thấy `explanation` của từng câu (toQuestionInput, TODO(SCRUM-248)).
-   * openActivityCount (RB-45): hiện trả 0, xem TODO dưới.
+   * openActivityCount (RB-45): số bài giao OPEN cộng số phiên live chưa ENDED dùng quiz; bản sửa đếm theo quiz gốc vì
+   * hoạt động gắn với quiz gốc. Web cảnh báo khi bật Công khai mà số này lớn hơn 0, không chặn; updateVisibility không
+   * đổi hành vi.
    */
   async get(user: AuthUser, quizId: string): Promise<QuizDetail> {
     const quiz = await this.findOwned(user, quizId);
-    const moderation = await this.repo.latestModeration(quizId);
-    // TODO(SCRUM-251): repo.countOpenActivities(quiz.revisionOfId ?? quiz.id) (bài giao OPEN + live chưa ENDED; bản sửa
-    //   tính theo quiz gốc vì hoạt động gắn với quiz gốc) rồi truyền vào toQuizDetail (tham số thứ tư). Web cảnh báo khi
-    //   bật Công khai mà số này lớn hơn 0, không chặn (RB-45); updateVisibility không đổi hành vi.
-    return toQuizDetail(quiz, moderation, await this.coverOf(quiz));
+    const [moderation, cover, openActivityCount] = await Promise.all([
+      this.repo.latestModeration(quizId),
+      this.coverOf(quiz),
+      this.repo.countOpenActivities(quiz.revisionOfId ?? quiz.id),
+    ]);
+    return toQuizDetail(quiz, moderation, cover, openActivityCount);
   }
 
   /**
