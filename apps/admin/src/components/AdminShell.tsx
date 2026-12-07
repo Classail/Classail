@@ -2,34 +2,43 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Bot,
+  Building2,
   ChevronsLeft,
   ChevronsRight,
   Crown,
-  ExternalLink,
-  LogOut,
+  Gauge,
+  Megaphone,
+  Package,
   ScrollText,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react';
-import {
-  BoatMark,
-  Ic,
-  LanguageSwitch,
-  RoleAvatar,
-  RoleDot,
-  ThemeSwitch,
-  Wordmark,
-  type Role,
-} from '@aquora/ui';
+import { BoatMark, Ic, RoleDot, Wordmark, type Role } from '@aquora/ui';
 import { useT } from '@aquora/web-core/i18n';
 import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 import { Link, useNavigate } from '@aquora/web-core/router';
-import { initials, useMe, useSession } from '@aquora/web-core/session';
+import { useMe, useSession } from '@aquora/web-core/session';
 import { isPlatformAdmin } from '../lib/access';
 import { admin } from '../messages/admin';
-import { P, WEB } from '../routes';
+import { system } from '../messages/system';
+import { P } from '../routes';
+import { AccountMenu } from './AccountMenu';
 
 /** Mục thanh bên của trang quản trị. */
-export type AdminNav = 'platform' | 'platformAudit';
+export type AdminNav =
+  | 'platform'
+  | 'platformAudit'
+  | 'systemOverview'
+  | 'systemOrgs'
+  | 'systemPlans'
+  | 'systemAccounts'
+  | 'systemAi'
+  | 'systemNotices';
+
+type SystemNav = Extract<AdminNav, `system${string}`>;
+
+const isSystemNav = (id: AdminNav): id is SystemNav => id.startsWith('system');
 
 const COLLAPSE_KEY = 'aq-admin-side-collapsed';
 
@@ -73,9 +82,9 @@ function useNarrow(breakpoint = 1024) {
 }
 
 /**
- * Khung trang quản trị (ADR-0009): thanh bên 256px với nhóm Tổ chức (Quản trị tổ chức) và nhóm Nền tảng (quản trị
- * nền tảng), thu gọn được; dưới 1024px thành thanh trên. Chân thanh bên có tài khoản, ngôn ngữ, chủ đề, lối sang
- * web và đăng xuất. Màu theo vai trò: tím cho tổ chức, vương miện cho trang nền tảng.
+ * Khung trang quản trị (ADR-0009): thanh bên 256px với nhóm Nền tảng, thu gọn được; dưới 1024px thành thanh trên.
+ * Chân thanh bên chỉ có một hàng tài khoản; ngôn ngữ, giao diện, lối sang web và đăng xuất nằm trong menu tài khoản
+ * (AccountMenu), như ứng dụng Claude. Màu theo vai trò: vương miện cho quản trị nền tảng.
  */
 export function AdminShell({
   title,
@@ -97,6 +106,7 @@ export function AdminShell({
   const nav = useNavigate();
   const t = useT(aShell);
   const ta = useT(admin);
+  const ts = useT(system);
   const narrow = useNarrow();
   const [collapsed, toggleCollapsed] = useSideCollapsed();
   // Trang chỉ có quản trị nền tảng: ảnh đại diện, ô tròn mang vương miện.
@@ -107,6 +117,29 @@ export function AdminShell({
   }[] = [
     ...(isPlatformAdmin(me)
       ? [
+          {
+            label: ts('group'),
+            items: [
+              {
+                id: 'systemOverview' as const,
+                icon: Gauge,
+                to: P.system,
+              },
+              { id: 'systemOrgs' as const, icon: Building2, to: P.systemOrgs },
+              { id: 'systemPlans' as const, icon: Package, to: P.systemPlans },
+              {
+                id: 'systemAccounts' as const,
+                icon: UserRound,
+                to: P.systemAccounts,
+              },
+              { id: 'systemAi' as const, icon: Bot, to: P.systemAi },
+              {
+                id: 'systemNotices' as const,
+                icon: Megaphone,
+                to: P.systemNotices,
+              },
+            ],
+          },
           {
             label: ta('groupPlatform'),
             items: [
@@ -195,42 +228,24 @@ export function AdminShell({
   const itemLink = (
     it: { id: AdminNav; icon: LucideIcon; to: string },
     style?: React.CSSProperties,
-  ) => (
-    <Link
-      key={it.id}
-      to={it.to}
-      className={`navitem ${it.id === active ? 'navitem-active' : ''}`}
-      aria-current={it.id === active ? 'page' : undefined}
-      title={collapsed && !narrow ? t(`teacherNav.${it.id}`) : undefined}
-      style={style}
-    >
-      <Ic i={it.icon} size={18} />
-      <span className="navtext">{t(`teacherNav.${it.id}`)}</span>
-    </Link>
-  );
-  const toWeb = (
-    <a
-      href={WEB.home}
-      className="navitem"
-      title={ta('openWebHint')}
-      style={{ textDecoration: 'none' }}
-    >
-      <Ic i={ExternalLink} size={18} />
-      <span className="navtext">{ta('openWeb')}</span>
-    </a>
-  );
-  const signOutButton = (
-    <button
-      type="button"
-      className="navitem"
-      onClick={() => void doSignOut()}
-      style={{ width: '100%', background: 'transparent', cursor: 'pointer' }}
-    >
-      <Ic i={LogOut} size={18} />
-      <span className="navtext">{t('menu.signOut')}</span>
-    </button>
-  );
-
+  ) => {
+    const label = isSystemNav(it.id)
+      ? ts(`nav.${it.id}`)
+      : t(`teacherNav.${it.id}`);
+    return (
+      <Link
+        key={it.id}
+        to={it.to}
+        className={`navitem ${it.id === active ? 'navitem-active' : ''}`}
+        aria-current={it.id === active ? 'page' : undefined}
+        title={collapsed && !narrow ? label : undefined}
+        style={style}
+      >
+        <Ic i={it.icon} size={18} />
+        <span className="navtext">{label}</span>
+      </Link>
+    );
+  };
   if (narrow) {
     const compactItem: React.CSSProperties = {
       flex: 'none',
@@ -260,17 +275,7 @@ export function AdminShell({
             {logo}
             <RoleDot role={userRole} />
             <span style={{ flex: 1 }} />
-            <LanguageSwitch compact />
-            <ThemeSwitch compact />
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon btn-sm"
-              onClick={() => void doSignOut()}
-              aria-label={t('menu.signOut')}
-              title={t('menu.signOut')}
-            >
-              <Ic i={LogOut} size={18} />
-            </button>
+            <AccountMenu variant="top" onSignOut={() => void doSignOut()} />
           </div>
           <nav
             aria-label={t('navigation')}
@@ -285,14 +290,6 @@ export function AdminShell({
             {groups
               .flatMap((g) => g.items)
               .map((it) => itemLink(it, compactItem))}
-            <a
-              href={WEB.home}
-              className="navitem"
-              style={{ ...compactItem, textDecoration: 'none' }}
-            >
-              <Ic i={ExternalLink} size={18} />
-              {ta('openWeb')}
-            </a>
           </nav>
         </header>
         <main
@@ -364,59 +361,7 @@ export function AdminShell({
           </div>
         ))}
         <div style={{ flex: 1 }} />
-        {toWeb}
-        {me && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              padding: '8px 6px',
-              minWidth: 0,
-            }}
-            title={collapsed ? `${me.name} · ${me.email}` : undefined}
-          >
-            <RoleAvatar role={userRole} initials={initials(me.name)} />
-            {!collapsed && (
-              <span
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  minWidth: 0,
-                }}
-              >
-                <span
-                  className="sm"
-                  style={{
-                    fontWeight: 600,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {me.name}
-                </span>
-                <span
-                  className="cap muted"
-                  style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {me.email}
-                </span>
-              </span>
-            )}
-          </div>
-        )}
-        {!collapsed && (
-          <div style={{ display: 'flex', gap: 6, padding: '0 2px' }}>
-            <LanguageSwitch compact />
-            <ThemeSwitch compact />
-          </div>
-        )}
-        {signOutButton}
+        <AccountMenu collapsed={collapsed} onSignOut={() => void doSignOut()} />
       </nav>
       <main
         style={{

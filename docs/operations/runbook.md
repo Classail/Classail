@@ -107,16 +107,17 @@ ORDER BY at DESC;
 
 Chính sách giữ 12 tháng và tác vụ xoá log định kỳ còn cần chốt. Các cột nghiệp vụ (`published_at`, `opened_at`, `closed_at`, `started_at`, `ended_at`, `responded_at`) vẫn là nguồn trạng thái hiện hành; số lượt bị chốt đọc từ bài giao/lượt làm, không ghi thêm vào payload audit.
 
-| Nhóm                | Action                                                                                                                                                            |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tổ chức / tài khoản | `org.invite`, `org.invite_resend`, `org.invite_accept`, `org.invite_decline`, `org.member_role_change`, `org.member_remove`, `account.activate`, `account.delete` |
-| Quiz                | `quiz.publish` (gồm bản sửa), `quiz.visibility_change`, `quiz.delete`                                                                                             |
-| Kiểm duyệt          | `quiz.public_hide`, `quiz.public_unhide`, `quiz.moderation_approve`, `quiz.moderation_reject`, `quiz.reports_dismiss`                                             |
-| Lớp                 | `class.create`, `class.code_reset`, `class.archive`, `class.unarchive`, `class.learner_remove`, `class.roster_import`, `class.learner_add`                        |
-| Bài giao / bài giấy | `assignment.create`, `assignment.update`, `assignment.reopen`, `assignment.close`, `assignment.regrade`, `attempt.violation_lock`, `paper_exam.publish`           |
-| Buổi thi            | `exam_seating.finish`, `exam_seating.reopen`                                                                                                                      |
-| Live                | `live.create`, `live.start`, `live.next_question`, `live.end`, `live.participant_kick`, `live.regrade`                                                            |
-| Giải đấu            | `tournament.create`, `tournament.round_add`, `tournament.round_start`, `tournament.eliminate`, `tournament.end`                                                   |
+| Nhóm                | Action                                                                                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tổ chức / tài khoản | `org.invite`, `org.invite_resend`, `org.invite_accept`, `org.invite_decline`, `org.member_role_change`, `org.member_remove`, `account.activate`, `account.delete`          |
+| Quiz                | `quiz.publish` (gồm bản sửa), `quiz.visibility_change`, `quiz.delete`                                                                                                      |
+| Kiểm duyệt          | `quiz.public_hide`, `quiz.public_unhide`, `quiz.moderation_approve`, `quiz.moderation_reject`, `quiz.reports_dismiss`                                                      |
+| Lớp                 | `class.create`, `class.code_reset`, `class.archive`, `class.unarchive`, `class.learner_remove`, `class.roster_import`, `class.learner_add`                                 |
+| Bài giao / bài giấy | `assignment.create`, `assignment.update`, `assignment.reopen`, `assignment.close`, `assignment.regrade`, `attempt.violation_lock`, `paper_exam.publish`                    |
+| Buổi thi            | `exam_seating.finish`, `exam_seating.reopen`                                                                                                                               |
+| Live                | `live.create`, `live.start`, `live.next_question`, `live.end`, `live.participant_kick`, `live.regrade`                                                                     |
+| Giải đấu            | `tournament.create`, `tournament.round_add`, `tournament.round_start`, `tournament.eliminate`, `tournament.end`                                                            |
+| Quản trị hệ thống   | `org.suspend`, `org.unsuspend`, `org.plan_assign`, `plan.create`, `plan.update`, `account.suspend`, `account.unsuspend`, `notice.create`, `notice.update`, `notice.remove` |
 
 Nhập roster ghi một `class.roster_import` sau transaction và `org.invite` cho từng tài khoản mới chờ kích hoạt. Gửi lại kích hoạt từ lớp cũng ghi `org.invite_resend`. Chuyển khỏi câu cuối chỉ ghi `live.end`; tự chuyển câu theo từng người ở chế độ AUTO không ghi `live.next_question`.
 

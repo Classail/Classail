@@ -101,6 +101,7 @@ export class AssignmentsService {
    * - Giao lại cùng quiz tạo hoạt động độc lập (RB-11). Tạo bài và danh sách trong một giao dịch (repo.create).
    * - timeLimitMinutes (RB-109) và antiCheat (RB-107) chụp vào bài lúc giao, không sửa sau; thiếu là null.
    */
+  // TODO(SCRUM-316): gọi PlansService.assertCanCreate(orgId, 'class', 0) để chặn giao bài khi gói READ_ONLY (RB-117).
   async create(
     user: AuthUser,
     dto: CreateAssignmentDto,

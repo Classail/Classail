@@ -200,6 +200,12 @@ enum PaperSheetSource {
 }
 
 /// Lý do báo cáo quiz công khai (RB-67).
+/// Mức của thông báo hệ thống (RB-120): INFO người dùng ẩn được, WARNING luôn hiện tới khi hết giờ.
+enum SystemNoticeLevel {
+  INFO
+  WARNING
+}
+
 enum QuizReportReason {
   SPAM
   INAPPROPRIATE
@@ -305,6 +311,10 @@ model Account {
   isPlatformAdmin Boolean         @default(false) @map("is_platform_admin")
   /// Ngôn ngữ giao diện web: VI (mặc định) hoặc EN (RB-96).
   locale          Locale          @default(VI)
+  /// Quản trị nền tảng khoá tài khoản vi phạm (RB-118, DR-34): khác null thì không đăng nhập, API từ chối mọi request.
+  suspendedAt     DateTime?       @map("suspended_at") @db.Timestamptz(3)
+  /// Lý do khoá (1 đến 500 ký tự), chỉ quản trị nền tảng xem.
+  suspendReason   String?         @map("suspend_reason")
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -342,19 +352,101 @@ model Account {
 
 /// DR-11.
 model Organization {
-  id         String   @id @default(uuid()) @db.Uuid
-  name       String
-  domain     String?
-  plan       String   @default("enterprise")
-  maxMembers Int      @default(200) @map("max_members")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id            String    @id @default(uuid()) @db.Uuid
+  name          String
+  domain        String?
+  /// Cột cũ (trước E16), giữ để không vỡ dữ liệu; gói thật nằm ở plan_id (RB-117).
+  plan          String    @default("enterprise")
+  /// Cột cũ (trước E16): hạn mức thành viên lấy từ gói (plans.max_members) kể từ F69.
+  maxMembers    Int       @default(200) @map("max_members")
+  /// Gói hiện tại và ngày hết hạn, chép từ dòng org_subscriptions mới nhất đang hiệu lực (RB-117, DR-33). null: chưa gán gói.
+  planId        String?   @map("plan_id") @db.Uuid
+  /// null: không hết hạn.
+  planExpiresAt DateTime? @map("plan_expires_at") @db.Timestamptz(3)
+  /// Quản trị nền tảng tạm khoá tổ chức (RB-116): thành viên không dùng được tính năng của tổ chức.
+  suspendedAt   DateTime? @map("suspended_at") @db.Timestamptz(3)
+  suspendReason String?   @map("suspend_reason")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  currentPlan    Plan?             @relation(fields: [planId], references: [id], onDelete: SetNull)
   members        OrgMember[]
   subjects       Subject[]
   classes        Classroom[]
-  activeAccounts Account[]   @relation("ActiveOrganization")
+  activeAccounts Account[]         @relation("ActiveOrganization")
+  subscriptions  OrgSubscription[]
+  systemNotices  SystemNotice[]
 
+  @@index([planId])
   @@map("organizations")
+}
+
+/// DR-33. Gói dịch vụ do quản trị nền tảng tạo trong trang quản trị (RB-117); giá chỉ là ghi chú, chưa thu tiền qua hệ thống.
+model Plan {
+  id                String   @id @default(uuid()) @db.Uuid
+  /// Mã ngắn duy nhất, chữ thường, số, gạch ngang (ví dụ standard).
+  code              String   @unique
+  name              String
+  description       String?
+  maxMembers        Int      @map("max_members")
+  maxClasses        Int      @map("max_classes")
+  /// Số phiên live lớp đang chạy cùng lúc của tổ chức.
+  maxConcurrentLive Int      @map("max_concurrent_live")
+  /// Lượt gọi AI mỗi tháng (giờ Việt Nam) của tổ chức.
+  aiCallsPerMonth   Int      @map("ai_calls_per_month")
+  /// Giá, điều khoản ghi tay (ví dụ "2.000.000 đ/năm"); không dùng để tính tiền.
+  priceNote         String?  @map("price_note")
+  /// false: ngừng bán, không gán cho tổ chức mới; tổ chức đang dùng giữ nguyên.
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organizations Organization[]
+  subscriptions OrgSubscription[]
+
+  @@map("plans")
+}
+
+/// DR-33. Lịch sử gán, gia hạn, đổi gói của tổ chức (RB-117); thanh toán ghi nhận tay qua `note`.
+model OrgSubscription {
+  id          String    @id @default(uuid()) @db.Uuid
+  orgId       String    @map("org_id") @db.Uuid
+  planId      String    @map("plan_id") @db.Uuid
+  startsAt    DateTime  @map("starts_at") @db.Timestamptz(3)
+  /// null: không hết hạn.
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(3)
+  /// Số hợp đồng, hoá đơn, ghi chú (tối đa 500 ký tự).
+  note        String?
+  /// Quản trị nền tảng gán; null khi do migration hay script.
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  plan Plan         @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([orgId, startsAt])
+  @@map("org_subscriptions")
+}
+
+/// DR-35. Thông báo hệ thống hiện thành dải trên web (RB-120): bảo trì, sự cố.
+model SystemNotice {
+  id          String            @id @default(uuid()) @db.Uuid
+  level       SystemNoticeLevel
+  textVi      String            @map("text_vi")
+  textEn      String            @map("text_en")
+  startsAt    DateTime          @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime          @map("ends_at") @db.Timestamptz(3)
+  /// null: mọi người dùng; khác null: chỉ thành viên tổ chức này.
+  orgId       String?           @map("org_id") @db.Uuid
+  createdById String?           @map("created_by_id") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Quản trị gỡ thông báo trước giờ kết thúc; dòng giữ lại để xem lịch sử.
+  removedAt   DateTime?         @map("removed_at") @db.Timestamptz(3)
+
+  org Organization? @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([startsAt, endsAt])
+  @@map("system_notices")
 }
 
 /// DR-11 và DR-12: một dòng cho mỗi email trong một tổ chức, gồm cả lời mời. Mời lại thì cập nhật dòng cũ.
@@ -1137,12 +1229,23 @@ model AiCall {
   errorCode     String?  @map("error_code")
   /// Số lần gửi yêu cầu, kể cả các lần thử lại khi lỗi 429, 5xx, mạng.
   attempts      Int      @default(1)
+  /// Tính năng gọi AI (RB-119): ESSAY_GRADING, QUIZ_MODERATION; dòng cũ là ESSAY_GRADING.
+  feature       String   @default("ESSAY_GRADING")
+  /// Tổ chức, tài khoản phát sinh lượt gọi (chủ bài, chủ quiz); null khi không xác định.
+  orgId         String?  @map("org_id") @db.Uuid
+  accountId     String?  @map("account_id") @db.Uuid
+  inputTokens   Int?     @map("input_tokens")
+  outputTokens  Int?     @map("output_tokens")
+  /// Thời gian từ lúc gửi tới lúc có kết quả cuối (kể cả thử lại), mili giây.
+  latencyMs     Int?     @map("latency_ms")
   at            DateTime @default(now()) @db.Timestamptz(3)
 
   exam EssayExam? @relation(fields: [examId], references: [id], onDelete: SetNull)
 
   @@index([examId, at])
   @@index([at])
+  @@index([feature, at])
+  @@index([orgId, at])
   @@map("ai_calls")
 }
 

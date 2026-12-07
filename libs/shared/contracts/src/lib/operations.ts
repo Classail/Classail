@@ -56,6 +56,17 @@ export const AUDIT_ACTIONS = [
   'tournament.end',
   // Tài khoản
   'account.delete',
+  // Quản trị hệ thống (E16, RB-116 đến RB-120)
+  'org.suspend',
+  'org.unsuspend',
+  'org.plan_assign',
+  'plan.create',
+  'plan.update',
+  'account.suspend',
+  'account.unsuspend',
+  'notice.create',
+  'notice.update',
+  'notice.remove',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

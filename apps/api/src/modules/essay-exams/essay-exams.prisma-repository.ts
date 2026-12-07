@@ -303,6 +303,7 @@ export class EssayExamsPrismaRepository implements EssayExamsRepository {
     });
   }
 
+  // TODO(SCRUM-318): ghi thêm feature 'ESSAY_GRADING', orgId, accountId, inputTokens, outputTokens, latencyMs (RB-119).
   async recordAiCall(data: NewAiCall): Promise<void> {
     await this.prisma.db.aiCall.create({ data });
   }

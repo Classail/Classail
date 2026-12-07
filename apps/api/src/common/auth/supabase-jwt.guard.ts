@@ -166,6 +166,10 @@ export class SupabaseJwtGuard implements CanActivate {
         'UNAUTHENTICATED',
         'Phiên đăng nhập không hợp lệ hoặc tài khoản không còn hoạt động.',
       );
+    // TODO(SCRUM-315): memberships kèm organization.suspendedAt; tổ chức bị khoá thì bỏ khỏi memberships và ghi id vào
+    // AuthUser.suspendedOrgIds để requireAdminOf, requireTeacherRole, requireLearnerRole ném 403 ORG_SUSPENDED (RB-116).
+    // TODO(SCRUM-317): select thêm suspendedAt; tài khoản bị quản trị nền tảng khoá thì ném 403 ACCOUNT_SUSPENDED
+    // "Tài khoản đã bị khoá. Liên hệ đội vận hành Aquora." (RB-118), kể cả route @Public có token.
     return account;
   }
 }

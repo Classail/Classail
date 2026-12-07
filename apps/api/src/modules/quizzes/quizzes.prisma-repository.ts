@@ -262,6 +262,7 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     });
   }
 
+  // TODO(SCRUM-318): ghi feature 'QUIZ_MODERATION', accountId (chủ quiz), inputTokens, outputTokens, latencyMs (RB-119).
   async logModerationCall(call: ModerationAiCall): Promise<void> {
     await this.prisma.db.aiCall.create({
       data: { ...call, examId: null, questionIndex: -1 },

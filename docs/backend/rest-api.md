@@ -180,6 +180,37 @@ Lịch sử kiểm duyệt (`PlatformQuizView.moderations`, mới nhất trướ
 
 Nhật ký thao tác (`AuditLogEntry`, `AuditLogQuery` ở `@aquora/contracts`): `action` ngoài `AUDIT_ACTIONS`, `orgId` không phải UUID hay thời điểm sai ISO 8601 trả `400 VALIDATION_FAILED`; `from` không trước `to` cũng `400`, lỗi ở trường `to`. Không trả email, tên, đáp án hay token (RB-69); web hiện ở trang `/platform/audit`.
 
+### Quản trị hệ thống (E16, F66–F72, BRD v1.0 BR-33..BR-38)
+
+Dành cho đội vận hành Aquora ở app `apps/admin`, cùng quyền với mục trên: chỉ quản trị nền tảng, người khác nhận `403 PLATFORM_ADMIN_ONLY`. Kiểu request, response, hằng số ở `libs/shared/contracts/src/lib/platform-system.ts`. Chỉ trả số đếm tổng hợp, không trả bài làm, điểm hay đáp án của người học (RB-115). Mỗi thao tác ghi phát `EVENTS.auditAction` với các `action` `org.suspend`, `org.unsuspend`, `org.plan_assign`, `plan.create`, `plan.update`, `account.suspend`, `account.unsuspend`, `notice.create`, `notice.update`, `notice.remove`. Request mẫu: `apps/api/http/platform-system.http`.
+
+| Phương thức | Đường dẫn                                             | Quyền             | Việc                                                                                                                                      | Quy tắc |
+| ----------- | ----------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| GET         | `/platform-admin/overview`                            | Quản trị nền tảng | Số tài khoản, tổ chức, quiz, lượt live, lượt làm bài, người hoạt động 7 và 30 ngày, hàng chờ, trạng thái gói, ngân sách AI, dịch vụ       | RB-115  |
+| GET         | `/platform-admin/overview/trends`                     | Quản trị nền tảng | Xu hướng theo ngày giờ Việt Nam, `days` 1–90 (mặc định 30), đủ mọi ngày                                                                   | RB-115  |
+| GET         | `/platform-admin/organizations`                       | Quản trị nền tảng | Danh sách tổ chức; `q` (tên, tên miền), `planId`, `status` (`ACTIVE`, `SUSPENDED`), `planState`, phân trang                               | RB-116  |
+| GET         | `/platform-admin/organizations/{orgId}`               | Quản trị nền tảng | Chi tiết: số thành viên theo vai trò, lớp, môn, hoạt động 30 ngày, gói và mức đã dùng, lịch sử gói, 20 thao tác gần nhất                  | RB-116  |
+| POST        | `/platform-admin/organizations/{orgId}/suspend`       | Quản trị nền tảng | Tạm khoá, body `reason` (1–500 ký tự); thành viên nhận `403 ORG_SUSPENDED` ở tính năng của tổ chức                                        | RB-116  |
+| POST        | `/platform-admin/organizations/{orgId}/unsuspend`     | Quản trị nền tảng | Mở khoá                                                                                                                                   | RB-116  |
+| GET         | `/platform-admin/plans`                               | Quản trị nền tảng | Danh mục gói, kèm số tổ chức đang dùng                                                                                                    | RB-117  |
+| POST        | `/platform-admin/plans`                               | Quản trị nền tảng | Tạo gói: `code` (duy nhất, 409 `PLAN_CODE_EXISTS`), `name`, `limits`, `priceNote`                                                         | RB-117  |
+| PATCH       | `/platform-admin/plans/{planId}`                      | Quản trị nền tảng | Sửa tên, mô tả, hạn mức, ghi chú giá, `active` (ngừng bán); không đổi `code`                                                              | RB-117  |
+| POST        | `/platform-admin/organizations/{orgId}/subscriptions` | Quản trị nền tảng | Gán, gia hạn, đổi gói: `planId`, `startsAt`, `expiresAt` (null là không hết hạn), `note`; gói ngừng bán trả `422 PLAN_INACTIVE`           | RB-117  |
+| GET         | `/platform-admin/accounts`                            | Quản trị nền tảng | Tra cứu theo email, tên (`q` ít nhất 2 ký tự); `status` `ACTIVE`, `SUSPENDED`, `DELETED`; phân trang                                      | RB-118  |
+| GET         | `/platform-admin/accounts/{accountId}`                | Quản trị nền tảng | Chi tiết: tổ chức và vai trò, số quiz công khai, số báo cáo, lần đăng nhập gần nhất, 20 thao tác gần nhất                                 | RB-118  |
+| POST        | `/platform-admin/accounts/{accountId}/suspend`        | Quản trị nền tảng | Khoá, body `reason`; cấm đăng nhập ở Supabase Auth, API trả `403 ACCOUNT_SUSPENDED`; không khoá được quản trị nền tảng (422)              | RB-118  |
+| POST        | `/platform-admin/accounts/{accountId}/unsuspend`      | Quản trị nền tảng | Mở khoá                                                                                                                                   | RB-118  |
+| GET         | `/platform-admin/ai-usage`                            | Quản trị nền tảng | Lượt gọi AI, token, chi phí, tỉ lệ lỗi trong `[from, to)` (tối đa 92 ngày): theo ngày, mô hình, tính năng; 10 tổ chức, tài khoản tốn nhất | RB-119  |
+| GET         | `/platform-admin/notices`                             | Quản trị nền tảng | Danh sách thông báo hệ thống, mới tạo trước, kèm trạng thái `SCHEDULED`, `ACTIVE`, `ENDED`, `REMOVED`                                     | RB-120  |
+| POST        | `/platform-admin/notices`                             | Quản trị nền tảng | Tạo: `level` (`INFO`, `WARNING`), `textVi`, `textEn` (1–300 ký tự), `startsAt`, `endsAt`, `orgId` (null là mọi người)                     | RB-120  |
+| PATCH       | `/platform-admin/notices/{noticeId}`                  | Quản trị nền tảng | Sửa thông báo chưa gỡ, chưa kết thúc                                                                                                      | RB-120  |
+| DELETE      | `/platform-admin/notices/{noticeId}`                  | Quản trị nền tảng | Gỡ (ghi `removedAt`, giữ lịch sử); trả thông báo sau khi gỡ                                                                               | RB-120  |
+| GET         | `/system-notices/active`                              | Mở                | Thông báo đang hiện cho mọi người, cộng thông báo của tổ chức người gọi khi có token                                                      | RB-120  |
+
+Trạng thái gói (`PlanState`, RB-117): `NONE` chưa gán gói (dùng hạn mức gói `standard`); `ACTIVE`; `EXPIRING` còn từ 7 ngày trở xuống; `GRACE` đã hết hạn chưa quá 7 ngày, vẫn dùng bình thường; `READ_ONLY` quá 7 ngày ân hạn: tạo lớp, giao bài, mở live lớp, mời thành viên trả `403 PLAN_READ_ONLY`, xem dữ liệu vẫn được. Vượt hạn mức lớp, live lớp đồng thời trả `422 PLAN_LIMIT_REACHED`; vượt số thành viên vẫn trả `422 ORG_MEMBER_LIMIT`. Thanh toán ghi tay ở `note`, hệ thống không thu tiền.
+
+Tạm khoá tổ chức hay tài khoản đã khoá, mở khoá cái không khoá (kể cả do quản trị khác vừa làm) trả `200` với trạng thái hiện tại, không ghi nhật ký lần hai. Tổ chức không tồn tại: `404 ORGANIZATION_NOT_FOUND`; tài khoản không tồn tại hay đã xoá: `404 ACCOUNT_NOT_FOUND`; gói: `404 PLAN_NOT_FOUND`; thông báo: `404 NOTICE_NOT_FOUND`.
+
 ### Quizzes (E3, SCRUM-91)
 
 | Phương thức | Đường dẫn                            | Quyền                     | Việc                                                               | Màn, quy tắc       |

@@ -9,6 +9,15 @@ export const P = {
   platform: '/platform', // hàng chờ duyệt, báo cáo (F52)
   platformQuiz: (id: string) => `/platform/quizzes/${id}`, // xem, quyết định một quiz
   platformAudit: '/platform/audit', // nhật ký thao tác (RB-69)
+  // Quản trị hệ thống (E16, F67–F72)
+  system: '/system', // tổng quan (F67)
+  systemOrgs: '/system/organizations', // danh sách tổ chức (F68)
+  systemOrg: (id: string) => `/system/organizations/${id}`, // chi tiết tổ chức (F68)
+  systemPlans: '/system/plans', // gói dịch vụ (F69)
+  systemAccounts: '/system/accounts', // tra cứu tài khoản (F70)
+  systemAccount: (id: string) => `/system/accounts/${id}`, // chi tiết tài khoản (F70)
+  systemAi: '/system/ai', // chi phí AI (F71)
+  systemNotices: '/system/notices', // thông báo hệ thống (F72)
 } as const;
 
 /** Địa chỉ web người học, giảng viên (apps/web). Máy dev chạy web ở cổng 3000. */

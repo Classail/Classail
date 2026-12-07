@@ -28,6 +28,7 @@ import { EssayExamsModule } from './modules/essay-exams/essay-exams.module';
 import { GamesModule } from './modules/games/games.module';
 import { ExamRoomsModule } from './modules/exam-rooms/exam-rooms.module';
 import { PlatformAdminModule } from './modules/platform-admin/platform-admin.module';
+import { PlatformSystemModule } from './modules/platform-system/platform-system.module';
 import { TournamentsModule } from './modules/tournaments/tournaments.module';
 
 @Module({
@@ -63,6 +64,7 @@ import { TournamentsModule } from './modules/tournaments/tournaments.module';
     GamesModule,
     ExamRoomsModule,
     PlatformAdminModule,
+    PlatformSystemModule,
     TournamentsModule,
   ],
   providers: [

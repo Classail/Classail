@@ -14,21 +14,23 @@ import { preferences } from '@aquora/web-core/i18n/messages/preferences';
 import { useSession } from '@aquora/web-core/session';
 import { toast } from './Toast';
 
-const OPTIONS: { id: Locale; short: string }[] = [
-  { id: 'vi', short: 'VI' },
-  { id: 'en', short: 'EN' },
+export const LANGUAGE_OPTIONS: {
+  id: Locale;
+  short: string;
+  label: 'language.vi' | 'language.en';
+}[] = [
+  { id: 'vi', short: 'VI', label: 'language.vi' },
+  { id: 'en', short: 'EN', label: 'language.en' },
 ];
 
 /**
- * Chọn tiếng Việt hoặc tiếng Anh (RB-96). Đổi ngay trên máy này; đã đăng nhập thì lưu lên tài khoản
- * (PATCH /me/preferences). `compact`: chỉ hiện VI, EN, dùng ở đầu trang công khai.
+ * Ngôn ngữ đang dùng và hàm đổi (RB-96): đổi ngay trên máy này; đã đăng nhập thì lưu lên tài khoản
+ * (PATCH /me/preferences). Dùng chung cho LanguageSwitch và menu tài khoản.
  */
-export function LanguageSwitch({ compact = false }: { compact?: boolean }) {
+export function useLanguageChoice() {
   const locale = useLocale((s) => s.locale);
   const setLocale = useLocale((s) => s.setLocale);
   const signedIn = useSession((s) => s.me !== null);
-  const t = useT(common);
-  const tp = useT(preferences);
 
   async function choose(next: Locale) {
     if (next === locale) return;
@@ -45,11 +47,22 @@ export function LanguageSwitch({ compact = false }: { compact?: boolean }) {
     }
   }
 
+  return { locale, choose };
+}
+
+/**
+ * Chọn tiếng Việt hoặc tiếng Anh (RB-96). `compact`: chỉ hiện VI, EN, dùng ở đầu trang công khai.
+ */
+export function LanguageSwitch({ compact = false }: { compact?: boolean }) {
+  const { locale, choose } = useLanguageChoice();
+  const t = useT(common);
+  const tp = useT(preferences);
+
   return (
     <div className="tabs" role="radiogroup" aria-label={tp('language.label')}>
-      {OPTIONS.map(({ id, short }) => {
+      {LANGUAGE_OPTIONS.map(({ id, short, label }) => {
         const active = locale === id;
-        const name = t(id === 'vi' ? 'language.vi' : 'language.en');
+        const name = t(label);
         return (
           <button
             key={id}

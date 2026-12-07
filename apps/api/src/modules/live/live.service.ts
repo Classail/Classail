@@ -375,6 +375,7 @@ export class LiveService {
    * - PIN: newPin() lặp tới khi repo.isPinInUse trả false (RB-06). Phiên mới ở WAITING.
    * - speedScoring mặc định false, lưu vào phiên và không đổi sau khi bắt đầu (RB-110).
    */
+  // TODO(SCRUM-316): live lớp (kind CLASS) gọi PlansService.assertCanCreate(orgId, 'live') trước khi tạo (RB-117).
   async create(
     user: AuthUser,
     dto: CreateLiveDto,

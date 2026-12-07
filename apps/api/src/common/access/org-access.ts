@@ -5,6 +5,8 @@ import { AppError } from '../errors/app-error';
 // Quy tắc vai trò theo tổ chức (BRD RB-43, RB-44, RB-46). Giống apps/web/src/mock/store.ts (modesFor,
 // canTeachClasses, isAdminAccount) để frontend và backend hiểu quyền như nhau. Policy của mô-đun gọi các hàm này.
 
+// TODO(SCRUM-315): các hàm require* dưới đây ném 403 ORG_SUSPENDED "Tổ chức đang bị tạm khoá. Liên hệ đội vận hành
+// Aquora." khi orgId nằm trong user.suspendedOrgIds (guard điền), trước khi kiểm vai trò (RB-116).
 export function hasRole(user: AuthUser, role: OrgRole, orgId?: Id): boolean {
   return user.memberships.some(
     (m) => m.role === role && (orgId === undefined || m.orgId === orgId),
