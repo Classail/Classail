@@ -82,3 +82,24 @@ Bảng chỉ đối chiếu AC-01 đến AC-18 (Sprint 0). AC-19 trở đi (cậ
 | AC-16 |                                                                                                                                                                                                        | Nhân vật (hỗ trợ, không chặn Core)                                                       |
 | AC-17 | Chỉ Quản trị quản lý thành viên, tách Quản trị và Giảng viên, không loại quản trị cuối, lời mời hết hạn, từ chối, loại thành viên giữ dữ liệu, mời không trùng (`organizations/organizations.spec.ts`) | Đăng ký tổ chức, mời email mới (TH2) và kích hoạt                                        |
 | AC-18 | Quiz riêng tư không mở qua đường dẫn công khai, không lộ đáp án khi tự chơi                                                                                                                            | Bật, tắt công khai, nhân bản                                                             |
+
+## 5. Kiểm tra hợp đồng, database, bảo mật và realtime
+
+Ngoài các luồng nghiệp vụ, bộ e2e có các nhóm kiểm tra chung dưới đây. Chúng không cần sửa khi thêm endpoint: nhóm hợp đồng và bảo mật lấy danh sách route từ Swagger (`/api/docs-json`) của API đang chạy.
+
+| Nhóm     | Tệp                                | Kiểm tra gì                                                                                                                                                                                                                                              |
+| -------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hợp đồng | `contract/openapi-vs-docs.spec.ts` | Mọi route trong Swagger có dòng ở `docs/backend/rest-api.md` và ngược lại, không ghi trùng; lỗi 400, 401, 404 đúng dạng `ProblemDetails`, `code` thuộc `ERROR_CODES`                                                                                     |
+| Database | `database/constraints.spec.ts`     | Database tự chặn dữ liệu sai: email, mã lớp, MSSV trong tổ chức, PIN phiên chưa kết thúc không trùng; một lượt làm mỗi bài giao; khoá ngoại; số sao 1–5                                                                                                  |
+| Bảo mật  | `security/unauthenticated.spec.ts` | Gọi mọi route khi chưa đăng nhập: route không ghi "Mở" ở cột Quyền trả `401`, không route nào trả `5xx`; token người tham gia sai không đọc được phiên                                                                                                   |
+| Bảo mật  | `security/rate-limit.spec.ts`      | Vượt giới hạn tần suất trả `429 RATE_LIMITED` kèm `Retry-After`, web khác origin đọc được header này                                                                                                                                                     |
+| Realtime | `realtime/live-socket.spec.ts`     | Bắt tay Socket.IO từ chối người không có quyền (không token, token sai, token phiên khác, giảng viên khác); tín hiệu tới đúng phòng theo ADR-0003 mục 4 và chỉ có `sessionId`, `reason`, `serverTime`; người bị loại nhận `participant.left` rồi bị ngắt |
+
+Thêm endpoint thì thêm dòng vào bảng của mô-đun ở `rest-api.md`, mỗi dòng một phương thức và một đường dẫn (không gộp `GET, POST` vào một dòng), nếu không bộ hợp đồng đỏ. Route cố ý trả mã khác `401`khi chưa đăng nhập thì ghi vào`KNOWN`trong`unauthenticated.spec.ts` kèm lý do.
+
+Kiểm tra database ngoài Jest: `pnpm nx run api-e2e:db-check` (CI chạy sau `db-migrate` và `db-seed`, trước e2e):
+
+- Áp hết migration rồi so database với `schema.prisma` (`prisma migrate diff --exit-code`). Khác nhau nghĩa là sửa schema mà thiếu migration, hoặc migration viết tay tạo thứ schema không khai báo (lần `migrate dev` sau sẽ sinh migration xoá nó). Index có điều kiện khai báo bằng `where: raw(...)`.
+- Chạy seed lần nữa: số dòng mọi bảng phải giữ nguyên.
+
+Lệnh này chạy lại seed nên chỉ nhận database trên máy hoặc service `postgres` của CI. Database Docker dùng chung giữa nhiều worktree có thể đã áp migration của nhánh khác; khi đó tạo database riêng trong cùng container (`docker exec aquora-e2e-pg createdb -U postgres aquora_e2e_<tên>`) rồi trỏ `DATABASE_URL`, `DIRECT_URL` vào đó.

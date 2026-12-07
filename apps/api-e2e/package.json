@@ -2,6 +2,9 @@
   "name": "@aquora/api-e2e",
   "version": "0.0.1",
   "private": true,
+  "dependencies": {
+    "@aquora/contracts": "workspace:*"
+  },
   "nx": {
     "name": "api-e2e",
     "implicitDependencies": [
@@ -20,6 +23,16 @@
         "options": {
           "cwd": "apps/api-e2e"
         }
+      },
+      "db-check": {
+        "command": "node scripts/db-check.mjs",
+        "dependsOn": [
+          "api:db-generate"
+        ],
+        "options": {
+          "cwd": "apps/api-e2e"
+        },
+        "cache": false
       }
     }
   }
