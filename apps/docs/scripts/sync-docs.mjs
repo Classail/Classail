@@ -96,6 +96,7 @@ const DOC_DIRS = [
   'patterns',
   'backend',
   'adr',
+  'research',
   'design',
   'testing',
   'operations',
