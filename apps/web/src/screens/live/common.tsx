@@ -19,29 +19,16 @@ import {
   Ic,
   type AvatarConfig,
 } from '../../ui';
-import { useStore } from '../../mock/store';
-import { fmtClock } from '../../mock/live';
 import { tr, useT } from '@/lib/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { OrderingList } from './OrderingList';
 
-/** Phiên live theo id (cập nhật theo store, kể cả khi tab khác ghi). */
-export function useLiveSession(sid?: string) {
-  return useStore((s) => s.lives.find((l) => l.id === sid));
-}
-
-/**
- * Nhịp mô phỏng: chạy ở mọi trang live (host hoặc người tham gia), mỗi 500ms. `tickLive` idempotent
- * nên nhiều tab cùng chạy không sao. Timer luôn tính từ mốc thời gian nên refresh không đặt lại (RB-26).
- */
-export function useLiveTicker(sid?: string) {
-  const tick = useStore((s) => s.tickLive);
-  useEffect(() => {
-    if (!sid) return;
-    tick(sid);
-    const t = setInterval(() => tick(sid), 500);
-    return () => clearInterval(t);
-  }, [sid, tick]);
+/** Thời gian còn lại dạng mm:ss, làm tròn lên theo giây. Màn live không dùng dữ liệu mẫu (mock/store) nữa. */
+function fmtClock(ms: number) {
+  const t = Math.ceil(ms / 1000);
+  const m = Math.floor(t / 60);
+  const s = t % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 const pidKey = (sid: string) => `aq-pid-${sid}`;

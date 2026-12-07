@@ -1,4 +1,4 @@
-import { authHeaders } from '@/lib/api';
+import { ApiError, api, authHeaders, type ApiOptions } from '@/lib/api';
 import { ERROR_MESSAGES_EN, tr, useLocale } from '@/lib/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import type {
@@ -23,8 +23,6 @@ import type {
   AnswerValue,
 } from '@aquora/contracts';
 
-const apiUrl =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3333/api/v1';
 export class LiveApiError extends Error {
   constructor(
     public status: number,
@@ -36,59 +34,49 @@ export class LiveApiError extends Error {
   }
 }
 
+type LiveRequest = Pick<ApiOptions, 'method' | 'body'>;
+
+/**
+ * Gọi REST qua api() chung của lib/api.ts (cùng API_URL, cache, xử lý 204, 429 và lỗi mạng). Xác thực theo
+ * `credentials`: 'host' gửi header của tài khoản đang đăng nhập (Bearer Supabase hoặc X-Dev-Account-Id ở chế độ dev);
+ * chuỗi khác là token người chơi, chỉ gửi X-Participant-Token, không kèm Bearer; bỏ trống là route công khai.
+ * Lỗi đổi thành LiveApiError để các màn live giữ cách bắt lỗi cũ.
+ */
 async function request<T>(
   path: string,
-  init: RequestInit = {},
+  init: LiveRequest = {},
   credentials?: 'host' | string,
 ): Promise<T> {
-  const headers = new Headers(init.headers);
-  if (init.body) headers.set('Content-Type', 'application/json');
+  let headers: Record<string, string> = {};
   if (credentials === 'host') {
-    // Cùng cách xác thực với lib/api.ts: Bearer Supabase, hoặc X-Dev-Account-Id ở chế độ dev.
-    const auth = await authHeaders();
-    if (Object.keys(auth).length === 0)
+    headers = await authHeaders();
+    if (Object.keys(headers).length === 0)
       throw new LiveApiError(
         401,
         'UNAUTHENTICATED',
         tr(bLivePlayer, 'api.signInRequired'),
       );
-    for (const [k, v] of Object.entries(auth)) headers.set(k, v);
   } else if (credentials) {
-    headers.set('X-Participant-Token', credentials);
+    headers = { 'X-Participant-Token': credentials };
   }
-  let response: Response;
   try {
-    response = await fetch(`${apiUrl}${path}`, {
-      ...init,
-      headers,
-      cache: 'no-store',
-    });
-  } catch {
-    throw new LiveApiError(0, 'NETWORK', tr(bLivePlayer, 'api.network'));
-  }
-  if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as {
-      code?: string;
-      detail?: string;
-      title?: string;
-      errors?: { field: string; message: string }[];
-    } | null;
-    const code = body?.code ?? 'HTTP_ERROR';
+    return await api<T>(path, { ...init, headers, auth: false });
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    if (e.status === 0)
+      throw new LiveApiError(0, 'NETWORK', tr(bLivePlayer, 'api.network'));
     // Tiếng Anh: câu theo mã lỗi (như errorMessage ở lib/api.ts); tiếng Việt giữ `detail` của máy chủ.
     const english =
-      useLocale.getState().locale === 'en'
-        ? (ERROR_MESSAGES_EN as Record<string, string>)[code]
+      e.status !== 429 && useLocale.getState().locale === 'en'
+        ? (ERROR_MESSAGES_EN as Record<string, string>)[e.code]
         : undefined;
     throw new LiveApiError(
-      response.status,
-      code,
-      english ?? body?.detail ?? body?.title ?? tr(bLivePlayer, 'api.network'),
-      body?.errors ?? [],
+      e.status,
+      e.code,
+      english ?? e.message,
+      e.fieldErrors,
     );
   }
-  return response.status === 204
-    ? (undefined as T)
-    : (response.json() as Promise<T>);
 }
 
 export const liveApi = {
@@ -106,7 +94,7 @@ export const liveApi = {
   ) =>
     request<void>(
       `/live-sessions/${id}/questions/${index}/answers/${participantId}`,
-      { method: 'PATCH', body: JSON.stringify({ hidden }) },
+      { method: 'PATCH', body: { hidden } },
       'host',
     ),
   joinProfile: (id: string) =>
@@ -122,7 +110,7 @@ export const liveApi = {
   matchStudent: (id: string, participantId: string, accountId: string | null) =>
     request<ParticipantView>(
       `/live-sessions/${id}/participants/${participantId}/link`,
-      { method: 'PATCH', body: JSON.stringify({ accountId }) },
+      { method: 'PATCH', body: { accountId } },
       'host',
     ),
   classes: () =>
@@ -141,7 +129,7 @@ export const liveApi = {
   create: (data: CreateLiveRequest) =>
     request<CreateLiveResponse>(
       '/live-sessions',
-      { method: 'POST', body: JSON.stringify(data) },
+      { method: 'POST', body: data },
       'host',
     ),
   host: (id: string) =>
@@ -151,7 +139,7 @@ export const liveApi = {
   updateHost: (id: string, hideAvatars: boolean) =>
     request<LiveHostView>(
       `/live-sessions/${id}`,
-      { method: 'PATCH', body: JSON.stringify({ hideAvatars }) },
+      { method: 'PATCH', body: { hideAvatars } },
       'host',
     ),
   start: (id: string) =>
@@ -163,7 +151,7 @@ export const liveApi = {
   next: (id: string, fromIndex: number) =>
     request<LiveHostView>(
       `/live-sessions/${id}/next-question`,
-      { method: 'POST', body: JSON.stringify({ fromIndex }) },
+      { method: 'POST', body: { fromIndex } },
       'host',
     ),
   end: (id: string) =>
@@ -184,7 +172,7 @@ export const liveApi = {
       `/live-sessions/${id}/participants`,
       {
         method: 'POST',
-        body: JSON.stringify(data),
+        body: data,
       },
       authenticated ? 'host' : undefined,
     ),
@@ -197,7 +185,7 @@ export const liveApi = {
   avatar: (id: string, token: string, data: UpdateParticipantRequest) =>
     request<ParticipantStateView>(
       `/live-sessions/${id}/participants/me`,
-      { method: 'PATCH', body: JSON.stringify(data) },
+      { method: 'PATCH', body: data },
       token,
     ),
   /** Tự rời phòng khi còn CHỜ: máy chủ gỡ người này khỏi danh sách của chủ phiên (RB-41). */
@@ -217,11 +205,10 @@ export const liveApi = {
       `/live-sessions/${id}/participants/me/answers/${index}`,
       {
         method: 'PUT',
-        body: JSON.stringify(
+        body:
           typeof answer === 'number'
             ? { choice: answer }
             : { response: answer },
-        ),
       },
       token,
     ),
@@ -255,17 +242,35 @@ export function saveBoardHidden(id: string, hidden: boolean) {
 }
 
 const tokenKey = (id: string) => `aq-live-token-${id}`;
+// Trình duyệt chặn lưu trữ (chế độ riêng tư, chính sách trường): không làm hỏng luồng vào phòng, chỉ mất khả năng
+// vào lại sau khi tải lại trang.
 export function saveParticipantToken(id: string, token: string) {
-  localStorage.setItem(tokenKey(id), token);
+  try {
+    localStorage.setItem(tokenKey(id), token);
+  } catch {
+    /* bỏ qua */
+  }
 }
 export function getParticipantToken(id: string) {
-  return localStorage.getItem(tokenKey(id));
+  try {
+    return localStorage.getItem(tokenKey(id));
+  } catch {
+    return null;
+  }
 }
 export function clearParticipantToken(id: string) {
-  localStorage.removeItem(tokenKey(id));
+  try {
+    localStorage.removeItem(tokenKey(id));
+  } catch {
+    /* bỏ qua */
+  }
 }
 export function saveRoomInfo(id: string, pin: string, title: string) {
-  localStorage.setItem(`aq-live-room-${id}`, JSON.stringify({ pin, title }));
+  try {
+    localStorage.setItem(`aq-live-room-${id}`, JSON.stringify({ pin, title }));
+  } catch {
+    /* bỏ qua */
+  }
 }
 export function getRoomInfo(id: string): { pin: string; title: string } | null {
   try {

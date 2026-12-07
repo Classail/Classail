@@ -77,6 +77,9 @@ describe('Biểu mẫu live lớp (F13)', () => {
   });
 });
 import { Test } from '@nestjs/testing';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { LiveAnswerDto } from './live.dto';
 import type { LiveParticipant } from '../../generated/prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { hashToken } from '../../common/auth/participant-token.decorator';
@@ -2742,11 +2745,7 @@ describe('LiveService', () => {
       const endSession = jest.fn().mockResolvedValue(true);
       Object.assign(repo, {
         findParticipantByTokenHash: jest.fn().mockResolvedValue(me),
-        listActiveParticipants: jest.fn().mockResolvedValue([me]),
-        countUnfinished: jest
-          .fn()
-          .mockResolvedValueOnce(1)
-          .mockResolvedValue(0),
+        countUnfinished: jest.fn().mockResolvedValue(0),
         insertAnswerIfAbsent: jest.fn().mockResolvedValue({
           created: true,
           answer: { choice: 1, answeredAt: NOW },
@@ -2778,11 +2777,144 @@ describe('LiveService', () => {
         events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
       ).toHaveLength(1);
     });
+    // SCRUM-289: chấm theo response nhưng lưu choice theo dto.choice làm thống kê theo choice lệch điểm.
+    const answerSetup = async (
+      question?: AnyQuestionSnapshot,
+    ): Promise<{
+      service: LiveService;
+      insertAnswerIfAbsent: jest.Mock;
+    }> => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: NOW,
+          ...(question
+            ? {
+                questions: [
+                  question,
+                ] as unknown as LiveSessionWithQuiz['questions'],
+              }
+            : {}),
+        }),
+      );
+      const insertAnswerIfAbsent = jest
+        .fn()
+        .mockImplementation(async (data) => ({ answer: data, created: true }));
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValue(participantRow()),
+        insertAnswerIfAbsent,
+      });
+      return { service, insertAnswerIfAbsent };
+    };
+    it.each([
+      ['choice khác response.choice', undefined, { choice: 1 }, 2],
+      [
+        'choice kèm câu nhiều đáp án',
+        {
+          type: 'MULTIPLE_CHOICE',
+          text: 'Chọn cấu trúc tuyến tính',
+          options: ['Mảng', 'Cây', 'Danh sách', 'Đồ thị'],
+          correctIndexes: [0, 2],
+        } as AnyQuestionSnapshot,
+        { choices: [0, 2] },
+        3,
+      ],
+    ])(
+      'gửi cả choice và response mâu thuẫn (%s) thì VALIDATION_FAILED, không ghi',
+      async (_, question, response, choice) => {
+        const { service, insertAnswerIfAbsent } = await answerSetup(question);
+        await expect(
+          service.answer(session().id, 'token', 0, {
+            choice,
+            response: response as import('@aquora/contracts').AnswerValue,
+          }),
+        ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+        expect(insertAnswerIfAbsent).not.toHaveBeenCalled();
+      },
+    );
+    it('choice lưu lấy từ câu trả lời được chấm: chỉ gửi response thì choice theo response', async () => {
+      const { service, insertAnswerIfAbsent } = await answerSetup();
+      const result = await service.answer(session().id, 'token', 0, {
+        response: { choice: 2 },
+      });
+      expect(insertAnswerIfAbsent).toHaveBeenCalledWith(
+        expect.objectContaining({ choice: 2, response: { choice: 2 } }),
+      );
+      expect(result.choice).toBe(2);
+    });
+    // SCRUM-289: DTO từng chặn choice > 3 nên khảo sát 6 lựa chọn không chọn được lựa chọn 5, 6.
+    const poll6 = {
+      type: 'POLL',
+      text: 'Bạn muốn ôn chương nào của CSC10004?',
+      options: ['Mảng', 'Danh sách', 'Ngăn xếp', 'Hàng đợi', 'Cây', 'Đồ thị'],
+    } as AnyQuestionSnapshot;
+    it('DTO nhận choice tới giới hạn lựa chọn lớn nhất của contracts (khảo sát 6 lựa chọn)', () => {
+      const errorsOf = (choice: unknown) =>
+        validateSync(plainToInstance(LiveAnswerDto, { choice }));
+      expect(errorsOf(5)).toEqual([]);
+      expect(errorsOf(6)).not.toEqual([]);
+      expect(errorsOf(-1)).not.toEqual([]);
+      expect(errorsOf(1.5)).not.toEqual([]);
+    });
+    it('khảo sát 6 lựa chọn nhận choice 5 và ghi đúng lựa chọn', async () => {
+      const { service, insertAnswerIfAbsent } = await answerSetup(poll6);
+      const result = await service.answer(session().id, 'token', 0, {
+        choice: 5,
+      });
+      expect(result.outcome).toBe('ACCEPTED');
+      expect(insertAnswerIfAbsent).toHaveBeenCalledWith(
+        expect.objectContaining({ choice: 5 }),
+      );
+    });
+    it.each([
+      ['câu một đáp án 4 lựa chọn', undefined, 4],
+      ['khảo sát 6 lựa chọn', poll6, 6],
+      [
+        'câu Đúng/Sai',
+        { type: 'TRUE_FALSE', text: 'Ngăn xếp là LIFO', correct: true },
+        2,
+      ],
+      [
+        'câu điền (không nhận choice số)',
+        {
+          type: 'FILL_IN',
+          text: 'Mã môn Cấu trúc dữ liệu',
+          acceptedAnswers: ['CSC10004'],
+          caseSensitive: false,
+        },
+        0,
+      ],
+    ])(
+      'choice vượt số lựa chọn của %s thì VALIDATION_FAILED, không ghi',
+      async (_, question, choice) => {
+        const { service, insertAnswerIfAbsent } = await answerSetup(
+          question as AnyQuestionSnapshot | undefined,
+        );
+        await expect(
+          service.answer(session().id, 'token', 0, { choice }),
+        ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+        expect(insertAnswerIfAbsent).not.toHaveBeenCalled();
+      },
+    );
+    it('gửi choice và response khớp nhau thì nhận, choice lưu đúng giá trị được chấm', async () => {
+      const { service, insertAnswerIfAbsent } = await answerSetup();
+      await service.answer(session().id, 'token', 0, {
+        choice: 1,
+        response: { choice: 1 },
+      });
+      expect(insertAnswerIfAbsent).toHaveBeenCalledWith(
+        expect.objectContaining({ choice: 1, correct: true, points: 100 }),
+      );
+    });
   });
 
   describe('tiến độ tự động của từng người', () => {
-    it('hết giờ chỉ bù người chậm, giữ timer người vừa nhận câu mới và chưa kết thúc phòng', async () => {
-      const { service, repo } = await setup();
+    // SCRUM-289: mỗi request của người chơi từng tải và cập nhật cả phòng (O(N²) khi N người cùng gọi).
+    const autoRoom = () => {
       const live = session({
         status: 'RUNNING',
         advanceMode: 'AUTO',
@@ -2796,11 +2928,18 @@ describe('LiveService', () => {
       const slow = participantRow({
         questionStartedAt: new Date(NOW.getTime() - 31000),
       });
+      return { live, fast, slow };
+    };
+
+    it('getMyState chỉ bù tiến độ của chính người gọi, không tải hay cập nhật người khác', async () => {
+      const { service, repo } = await setup();
+      const { live, fast, slow } = autoRoom();
+      const listActiveParticipants = jest.fn().mockResolvedValue([fast, slow]);
       const moveParticipant = jest.fn().mockResolvedValue(true),
         endSession = jest.fn();
       repo.findSessionById.mockResolvedValue(live);
       Object.assign(repo, {
-        listActiveParticipants: jest.fn().mockResolvedValue([fast, slow]),
+        listActiveParticipants,
         moveParticipant,
         countUnfinished: jest.fn().mockResolvedValue(2),
         endSession,
@@ -2811,6 +2950,128 @@ describe('LiveService', () => {
       expect(state.questionEndsAt).toBe(
         new Date(NOW.getTime() + 25000).toISOString(),
       );
+      expect(listActiveParticipants).not.toHaveBeenCalled();
+      expect(moveParticipant).not.toHaveBeenCalled();
+      expect(endSession).not.toHaveBeenCalled();
+      expect(state.participant.finished).toBe(false);
+    });
+
+    it('answer chỉ ghi tiến độ của người trả lời, không bù người chậm khác', async () => {
+      const { service, repo } = await setup();
+      const { live, fast, slow } = autoRoom();
+      const listActiveParticipants = jest.fn().mockResolvedValue([fast, slow]);
+      const moveParticipant = jest.fn().mockResolvedValue(true);
+      repo.findSessionById.mockResolvedValue(live);
+      Object.assign(repo, {
+        listActiveParticipants,
+        moveParticipant,
+        countUnfinished: jest.fn().mockResolvedValue(1),
+        countTimedOut: jest.fn().mockResolvedValue(1),
+        finishTimedOut: jest.fn().mockResolvedValue(0),
+        endSession: jest.fn().mockResolvedValue(false),
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(fast),
+        insertAnswerIfAbsent: jest.fn().mockResolvedValue({
+          created: true,
+          answer: { choice: 1, response: null, answeredAt: NOW },
+        }),
+      });
+      const response = await service.answer(live.id, 'token', 1, {
+        choice: 1,
+      });
+      expect(response.outcome).toBe('ACCEPTED');
+      expect(listActiveParticipants).not.toHaveBeenCalled();
+      expect(moveParticipant).toHaveBeenCalledTimes(1);
+      expect(moveParticipant).toHaveBeenCalledWith(
+        fast.id,
+        1,
+        expect.objectContaining({ currentIndex: 2, finishedAt: NOW }),
+      );
+    });
+
+    it('người đã xong gọi getMyState: mọi người còn lại đã hết giờ thì ghi xong hàng loạt rồi kết thúc phòng bằng truy vấn đếm (RB-39)', async () => {
+      const { service, repo, events } = await setup();
+      const { live } = autoRoom();
+      const done = participantRow({
+        currentIndex: 2,
+        questionStartedAt: null,
+        finishedAt: new Date(NOW.getTime() - 20000),
+      });
+      const listActiveParticipants = jest.fn().mockResolvedValue([]);
+      const countUnfinished = jest
+        .fn()
+        .mockResolvedValueOnce(1)
+        .mockResolvedValue(0);
+      const countTimedOut = jest.fn().mockResolvedValue(1);
+      const finishTimedOut = jest.fn().mockResolvedValue(1);
+      const endSession = jest.fn().mockResolvedValue(true);
+      repo.findSessionById
+        .mockResolvedValueOnce(live)
+        .mockResolvedValue({ ...live, status: 'ENDED', endedAt: NOW });
+      Object.assign(repo, {
+        listActiveParticipants,
+        countUnfinished,
+        countTimedOut,
+        finishTimedOut,
+        endSession,
+        moveParticipant: jest.fn(),
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(done),
+      });
+      const state = await service.getMyState(live.id, 'token');
+      // Người ở câu i đã hết giờ mọi câu còn lại khi bắt đầu câu i từ (số câu - i) × 30 giây trước trở về trước.
+      const cutoffs = [
+        new Date(NOW.getTime() - 60000),
+        new Date(NOW.getTime() - 30000),
+      ];
+      expect(listActiveParticipants).not.toHaveBeenCalled();
+      expect(countTimedOut).toHaveBeenCalledWith(live.id, cutoffs);
+      expect(finishTimedOut).toHaveBeenCalledWith(live.id, cutoffs, NOW);
+      expect(endSession).toHaveBeenCalledWith(live.id, false, NOW);
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: live.id,
+        reason: 'session.ended',
+      });
+      expect(state.status).toBe('ENDED');
+    });
+
+    it('người đã xong gọi getMyState: còn người đang làm trong giờ thì không ghi gì, không kết thúc', async () => {
+      const { service, repo } = await setup();
+      const { live } = autoRoom();
+      const done = participantRow({
+        currentIndex: 2,
+        questionStartedAt: null,
+        finishedAt: NOW,
+      });
+      const finishTimedOut = jest.fn(),
+        endSession = jest.fn();
+      repo.findSessionById.mockResolvedValue(live);
+      Object.assign(repo, {
+        listActiveParticipants: jest.fn(),
+        countUnfinished: jest.fn().mockResolvedValue(2),
+        countTimedOut: jest.fn().mockResolvedValue(1),
+        finishTimedOut,
+        endSession,
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(done),
+      });
+      const state = await service.getMyState(live.id, 'token');
+      expect(finishTimedOut).not.toHaveBeenCalled();
+      expect(endSession).not.toHaveBeenCalled();
+      expect(state.participant.finished).toBe(true);
+    });
+
+    it('màn chủ phiên vẫn bù người chậm, giữ timer người vừa nhận câu mới và chưa kết thúc phòng', async () => {
+      const { service, repo } = await setup();
+      const { live, fast, slow } = autoRoom();
+      const moveParticipant = jest.fn().mockResolvedValue(true),
+        endSession = jest.fn();
+      repo.findSessionById.mockResolvedValue(live);
+      Object.assign(repo, {
+        listActiveParticipants: jest.fn().mockResolvedValue([fast, slow]),
+        moveParticipant,
+        countUnfinished: jest.fn().mockResolvedValue(2),
+        countActiveParticipants: jest.fn().mockResolvedValue(2),
+        endSession,
+      });
+      await service.getHostView(HA, live.id);
       expect(moveParticipant).toHaveBeenCalledTimes(1);
       expect(moveParticipant).toHaveBeenCalledWith(
         slow.id,
@@ -2821,7 +3082,6 @@ describe('LiveService', () => {
         }),
       );
       expect(endSession).not.toHaveBeenCalled();
-      expect(state.participant.finished).toBe(false);
     });
   });
   describe('hàm phụ và strategy', () => {

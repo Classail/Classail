@@ -170,16 +170,23 @@ export class UpdateParticipantDto implements UpdateParticipantRequest {
   avatar?: AvatarInputDto;
 }
 
+/** Chỉ số lựa chọn lớn nhất mà một câu có thể có (một đáp án 4 lựa chọn, khảo sát tối đa 6). */
+const MAX_CHOICE_INDEX =
+  Math.max(QUESTION_LIMITS.choiceOptionCount, QUESTION_LIMITS.pollOptions.max) -
+  1;
+
 export class LiveAnswerDto implements LiveAnswerRequest {
   @ApiPropertyOptional({
     minimum: 0,
-    maximum: 3,
-    description: 'Lựa chọn 0 đến 3',
+    maximum: MAX_CHOICE_INDEX,
+    description: `Chỉ số lựa chọn, 0 đến ${MAX_CHOICE_INDEX}; máy chủ còn kiểm theo số lựa chọn của câu`,
   })
   @IsOptional()
-  @IsInt()
-  @Min(0, { message: 'Lựa chọn từ 0 đến 3.' })
-  @Max(3, { message: 'Lựa chọn từ 0 đến 3.' })
+  @IsInt({ message: 'Lựa chọn phải là số nguyên.' })
+  @Min(0, { message: `Lựa chọn từ 0 đến ${MAX_CHOICE_INDEX}.` })
+  @Max(MAX_CHOICE_INDEX, {
+    message: `Lựa chọn từ 0 đến ${MAX_CHOICE_INDEX}.`,
+  })
   choice?: number;
 
   @ApiPropertyOptional({
