@@ -155,6 +155,24 @@ export class SupabaseAdminService {
     if (error) throw new Error(`Supabase deleteUser: ${error.message}`);
   }
 
+  /**
+   * Cấm hoặc bỏ cấm đăng nhập ở Supabase Auth khi quản trị nền tảng khoá, mở khoá tài khoản (RB-118).
+   * TODO(SCRUM-317): admin.updateUserById(userId, { ban_duration: banned ? '876000h' : 'none' }); lỗi thì ném Error.
+   */
+  async setBanned(userId: string, banned: boolean): Promise<void> {
+    throw new Error(
+      `TODO(SCRUM-317): ${banned ? 'cấm' : 'bỏ cấm'} đăng nhập ${userId}`,
+    );
+  }
+
+  /**
+   * Lần đăng nhập gần nhất (last_sign_in_at) để tra cứu tài khoản (RB-118); null khi chưa đăng nhập.
+   * TODO(SCRUM-317): admin.getUserById(userId); lỗi thì ném Error để nơi gọi đổi thành null.
+   */
+  async lastSignInAt(userId: string): Promise<Date | null> {
+    throw new Error(`TODO(SCRUM-317): lần đăng nhập gần nhất của ${userId}`);
+  }
+
   async isEmailConfirmed(userId: string): Promise<boolean> {
     const { data, error } = await this.admin.getUserById(userId);
     if (error) throw new Error(`Supabase getUserById: ${error.message}`);

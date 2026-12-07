@@ -56,6 +56,21 @@ export const ERROR_MESSAGES_EN: Record<
   PLATFORM_ADMIN_ONLY: 'Only platform admins can do this.',
   MODERATION_NOT_FOUND: "We couldn't find this review.",
   MODERATION_ALREADY_DECIDED: 'This review has already been handled.',
+  ORG_SUSPENDED:
+    'This organization is suspended. Contact the Aquora team for details.',
+  ACCOUNT_SUSPENDED:
+    'This account is suspended. Contact the Aquora team for details.',
+  CANNOT_SUSPEND_PLATFORM_ADMIN:
+    "Platform admin accounts can't be suspended here.",
+  PLAN_NOT_FOUND: "We couldn't find this plan.",
+  PLAN_CODE_EXISTS:
+    'A plan with this code already exists. Choose another code.',
+  PLAN_INACTIVE: "This plan is no longer offered and can't be assigned.",
+  PLAN_LIMIT_REACHED:
+    "The organization's plan limit has been reached. Ask the organization admin to upgrade.",
+  PLAN_READ_ONLY:
+    "The organization's plan has expired. You can view data but can't create anything new.",
+  NOTICE_NOT_FOUND: "We couldn't find this notice.",
   MODERATION_OUTDATED:
     'The quiz changed or is no longer pending, so this review no longer applies.',
   CLASS_NOT_FOUND: "We couldn't find this class.",

@@ -301,6 +301,7 @@ export class OrganizationsService {
    * - Mỗi email xử lý riêng: tạo tài khoản Supabase hay ghi lời mời của một email lỗi thì email đó trả outcome FAILED
    *   (không ghi, không phát sự kiện), các email khác vẫn gửi; không trả 500 cho cả yêu cầu.
    */
+  // TODO(SCRUM-316): gọi PlansService.assertCanCreate(orgId, 'member', số lời mời) thay cho đếm Organization.maxMembers (RB-117).
   async invite(
     user: AuthUser,
     orgId: string,

@@ -147,6 +147,7 @@ export class ClassesService {
    * - chủ lớp là người gọi (RB-21); tên đã trim ở DTO;
    * - mã sinh bằng newClassCode(), trùng (repo.codeExists) thì sinh lại, tối đa 5 lần (RB-21).
    */
+  // TODO(SCRUM-316): gọi PlansService.assertCanCreate(orgId, 'class') trước khi tạo (RB-117).
   async create(user: AuthUser, dto: CreateClassDto): Promise<ClassDetail> {
     const orgId = this.requireActiveOrganization(user);
     this.policy.assertTeacherIn(user, orgId);
@@ -635,6 +636,7 @@ export class ClassesService {
    * DB lỗi) xử lý như tài khoản mới: không tạo người dùng Supabase lần nữa, ghi INACTIVE kèm token mới và phát
    * invitationCreated để gửi email kích hoạt; không tính vào newAccountsCreated.
    */
+  // TODO(SCRUM-316): gọi PlansService.assertCanCreate(orgId, 'member', số người mới) trước khi nhập (RB-117).
   async importStudents(
     user: AuthUser,
     classId: string,

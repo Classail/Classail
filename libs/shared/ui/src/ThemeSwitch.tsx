@@ -9,7 +9,7 @@ import { toast } from './Toast';
 import { tr, useT } from '@aquora/web-core/i18n';
 import { preferences } from '@aquora/web-core/i18n/messages/preferences';
 
-const OPTIONS: {
+export const THEME_OPTIONS: {
   id: ThemePreference;
   label: 'theme.light' | 'theme.dark' | 'theme.system';
   icon: LucideIcon;
@@ -20,14 +20,13 @@ const OPTIONS: {
 ];
 
 /**
- * Chọn giao diện Sáng, Tối, Theo máy (RB-97). Đổi ngay trên máy này; đã đăng nhập thì lưu lên tài khoản
- * (PATCH /me/preferences) để máy khác cũng giữ. `compact`: chỉ icon, dùng ở đầu trang công khai.
+ * Giao diện đang chọn và hàm đổi (RB-97): đổi ngay trên máy này; đã đăng nhập thì lưu lên tài khoản
+ * (PATCH /me/preferences) để máy khác cũng giữ. Dùng chung cho ThemeSwitch và menu tài khoản.
  */
-export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
+export function useThemeChoice() {
   const preference = useTheme((s) => s.preference);
   const setPreference = useTheme((s) => s.setPreference);
   const signedIn = useSession((s) => s.me !== null);
-  const t = useT(preferences);
 
   async function choose(next: ThemePreference) {
     if (next === preference) return;
@@ -44,9 +43,19 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
     }
   }
 
+  return { preference, choose };
+}
+
+/**
+ * Chọn giao diện Sáng, Tối, Theo máy (RB-97). `compact`: chỉ icon, dùng ở đầu trang công khai.
+ */
+export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
+  const { preference, choose } = useThemeChoice();
+  const t = useT(preferences);
+
   return (
     <div className="tabs" role="radiogroup" aria-label={t('theme.label')}>
-      {OPTIONS.map(({ id, label: key, icon: Icon }) => {
+      {THEME_OPTIONS.map(({ id, label: key, icon: Icon }) => {
         const active = preference === id;
         const label = t(key);
         return (

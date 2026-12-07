@@ -1,0 +1,158 @@
+# Quản trị hệ thống (E16, F67–F72): tổng quan, tổ chức, gói dịch vụ, tài khoản, chi phí AI, thông báo hệ thống.
+# Tài khoản cần cờ accounts.is_platform_admin = true (đặt bằng SQL, docs/operations/runbook.md mục 7.1).
+# Các request POST, PATCH, DELETE ghi vào database: chạy trên database cục bộ, hỏi nhóm trước khi chạy trên Supabase dev.
+
+@adminEmail = huy.pq@hcmus.edu.vn
+@adminToken = {{loginAdmin.response.body.$.access_token}}
+@orgId = dan-id-to-chuc
+@accountId = dan-id-tai-khoan
+@planId = a0000000-0000-4000-8000-000000000002
+@noticeId = dan-id-thong-bao
+
+### Đăng nhập quản trị nền tảng
+# @name loginAdmin
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Tổng quan hệ thống (RB-115)
+GET {{baseUrl}}/platform-admin/overview
+Authorization: Bearer {{adminToken}}
+
+### Xu hướng 30 ngày (RB-115)
+GET {{baseUrl}}/platform-admin/overview/trends?days=30
+Authorization: Bearer {{adminToken}}
+
+### Danh sách tổ chức (RB-116)
+GET {{baseUrl}}/platform-admin/organizations?q=hcmus&page=1&pageSize=20
+Authorization: Bearer {{adminToken}}
+
+### Chi tiết tổ chức (RB-116)
+GET {{baseUrl}}/platform-admin/organizations/{{orgId}}
+Authorization: Bearer {{adminToken}}
+
+### Tạm khoá tổ chức (RB-116)
+POST {{baseUrl}}/platform-admin/organizations/{{orgId}}/suspend
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "reason": "Chưa gia hạn hợp đồng năm học 2026–2027."
+}
+
+### Mở khoá tổ chức (RB-116)
+POST {{baseUrl}}/platform-admin/organizations/{{orgId}}/unsuspend
+Authorization: Bearer {{adminToken}}
+
+### Danh mục gói (RB-117)
+GET {{baseUrl}}/platform-admin/plans
+Authorization: Bearer {{adminToken}}
+
+### Tạo gói (RB-117)
+POST {{baseUrl}}/platform-admin/plans
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "khoa-cntt",
+  "name": "Khoa CNTT",
+  "description": "Gói cho một khoa, dùng thử học kỳ 2.",
+  "limits": {
+    "maxMembers": 500,
+    "maxClasses": 120,
+    "maxConcurrentLive": 10,
+    "aiCallsPerMonth": 5000
+  },
+  "priceNote": "Thoả thuận theo hợp đồng"
+}
+
+### Sửa gói, ngừng bán (RB-117)
+PATCH {{baseUrl}}/platform-admin/plans/{{planId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "limits": { "maxClasses": 60 },
+  "active": true
+}
+
+### Gán, gia hạn gói cho tổ chức (RB-117)
+POST {{baseUrl}}/platform-admin/organizations/{{orgId}}/subscriptions
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "planId": "{{planId}}",
+  "startsAt": "2026-12-08T00:00:00+07:00",
+  "expiresAt": "2027-06-30T23:59:59+07:00",
+  "note": "Đã nhận chuyển khoản HĐ CSC-2026-01."
+}
+
+### Tra cứu tài khoản (RB-118)
+GET {{baseUrl}}/platform-admin/accounts?q=hcmus.edu.vn&status=ACTIVE
+Authorization: Bearer {{adminToken}}
+
+### Chi tiết tài khoản (RB-118)
+GET {{baseUrl}}/platform-admin/accounts/{{accountId}}
+Authorization: Bearer {{adminToken}}
+
+### Khoá tài khoản (RB-118)
+POST {{baseUrl}}/platform-admin/accounts/{{accountId}}/suspend
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "reason": "Đăng nhiều quiz công khai vi phạm sau khi đã bị nhắc."
+}
+
+### Mở khoá tài khoản (RB-118)
+POST {{baseUrl}}/platform-admin/accounts/{{accountId}}/unsuspend
+Authorization: Bearer {{adminToken}}
+
+### Lượt gọi AI và chi phí tháng 12 (RB-119)
+GET {{baseUrl}}/platform-admin/ai-usage?from=2026-12-01T00:00:00%2B07:00&to=2027-01-01T00:00:00%2B07:00
+Authorization: Bearer {{adminToken}}
+
+### Danh sách thông báo hệ thống (RB-120)
+GET {{baseUrl}}/platform-admin/notices
+Authorization: Bearer {{adminToken}}
+
+### Tạo thông báo bảo trì (RB-120)
+POST {{baseUrl}}/platform-admin/notices
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "level": "WARNING",
+  "textVi": "Aquora bảo trì từ 22:00 đến 23:00 ngày 20/12. Live đang chạy có thể bị ngắt.",
+  "textEn": "Aquora maintenance from 22:00 to 23:00 on Dec 20. Running live sessions may be interrupted.",
+  "startsAt": "2026-12-19T08:00:00+07:00",
+  "endsAt": "2026-12-20T23:00:00+07:00",
+  "orgId": null
+}
+
+### Sửa thông báo (RB-120)
+PATCH {{baseUrl}}/platform-admin/notices/{{noticeId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "level": "INFO",
+  "textVi": "Bảo trì đã dời sang 22:00 ngày 21/12.",
+  "textEn": "Maintenance moved to 22:00 on Dec 21.",
+  "startsAt": "2026-12-19T08:00:00+07:00",
+  "endsAt": "2026-12-21T23:00:00+07:00",
+  "orgId": null
+}
+
+### Gỡ thông báo (RB-120)
+DELETE {{baseUrl}}/platform-admin/notices/{{noticeId}}
+Authorization: Bearer {{adminToken}}
+
+### Thông báo đang hiện (công khai, có token thì thêm của tổ chức)
+GET {{baseUrl}}/system-notices/active
