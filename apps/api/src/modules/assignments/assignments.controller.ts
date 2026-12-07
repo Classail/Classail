@@ -21,6 +21,7 @@ import type {
   AttemptView,
   MyAssignmentView,
   Paginated,
+  RecordViolationResponse,
   SaveAnswerResponse,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -29,10 +30,12 @@ import {
   AddAcceptedAnswerDto,
   AssignmentQueryDto,
   CreateAssignmentDto,
+  RecordViolationDto,
   SaveAnswerDto,
   UpdateAssignmentDto,
   UpdateAttemptDto,
 } from './assignments.dto';
+import { RateLimit } from '../../common/http/rate-limit';
 import { AssignmentsService } from './assignments.service';
 
 /**
@@ -200,5 +203,20 @@ export class AssignmentsController {
     @Param('attemptId', ParseUUIDPipe) attemptId: string,
   ): Promise<AttemptResult> {
     return this.assignments.getResult(user, attemptId);
+  }
+
+  @Post('attempts/:attemptId/violations')
+  @HttpCode(HttpStatus.OK)
+  @RateLimit('recordViolation')
+  @ApiOperation({
+    summary:
+      'Ghi một vi phạm khi làm bài; máy chủ đếm và tự chốt khi vượt giới hạn (RB-107, RB-108)',
+  })
+  recordViolation(
+    @CurrentUser() user: AuthUser,
+    @Param('attemptId', ParseUUIDPipe) attemptId: string,
+    @Body() dto: RecordViolationDto,
+  ): Promise<RecordViolationResponse> {
+    return this.assignments.recordViolation(user, attemptId, dto);
   }
 }

@@ -361,6 +361,7 @@ describe('LivePrismaRepository: bắt đầu phiên', () => {
 const session = (
   patch: Partial<LiveSessionWithQuiz> = {},
 ): LiveSessionWithQuiz => ({
+  speedScoring: false,
   id: '44444444-4444-4444-8444-444444444444',
   ownerId: HA.id,
   title: 'Cây AVL và cây đỏ-đen',
@@ -3295,5 +3296,23 @@ describe('LiveService.getMyResult kết quả từng câu sau khi kết thúc (R
   );
   it.todo(
     'score và correctCount khớp hàng của tôi ở bảng xếp hạng, kể cả sau khi chấm lại (RB-104)',
+  );
+});
+
+describe('Điểm theo tốc độ trong live (RB-110)', () => {
+  it.todo('tạo phiên không gửi speedScoring thì phiên tắt điểm tốc độ');
+  it.todo('tạo phiên speedScoring true thì LiveHostView trả speedScoring true');
+  it.todo(
+    'phiên 30 giây bật điểm tốc độ: đúng ở giây 6 được 90, ở giây 30 được 50, sai được 0',
+  );
+  it.todo(
+    'chế độ tự động tính t từ mốc mở câu của riêng người tham gia (RB-38)',
+  );
+  it.todo('gửi lặp hay chuyển câu sớm không đổi điểm đã nhận (RB-27)');
+  it.todo(
+    'bảng xếp hạng cộng điểm tốc độ; độ chính xác và bảng điểm lớp theo số câu đúng (RB-17, RB-28)',
+  );
+  it.todo(
+    'thêm đáp án chấp nhận sau khi kết thúc: câu được tính đúng nhận điểm theo t đã lưu (RB-104)',
   );
 });

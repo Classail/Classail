@@ -213,6 +213,15 @@
     "modules/subjects/subjects.prisma-repository.ts",
     "modules/subjects/subjects.repository.ts",
     "modules/subjects/subjects.service.spec.ts",
-    "modules/subjects/subjects.service.ts"
+    "modules/subjects/subjects.service.ts",
+    "modules/tournaments/tournaments.controller.ts",
+    "modules/tournaments/tournaments.dto.ts",
+    "modules/tournaments/tournaments.mapper.ts",
+    "modules/tournaments/tournaments.module.ts",
+    "modules/tournaments/tournaments.policy.ts",
+    "modules/tournaments/tournaments.prisma-repository.ts",
+    "modules/tournaments/tournaments.repository.ts",
+    "modules/tournaments/tournaments.service.spec.ts",
+    "modules/tournaments/tournaments.service.ts"
   ]
 }

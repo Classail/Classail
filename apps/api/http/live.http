@@ -511,3 +511,16 @@ Content-Type: application/json
 {
   "answer": "cây cân bằng"
 }
+
+### Tạo phiên bật điểm theo tốc độ (RB-110): câu đúng 50 đến 100 điểm theo thời gian trả lời. Đang làm: 501
+POST {{baseUrl}}/live-sessions
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{
+  "quizId": "{{quizId}}",
+  "kind": "OPEN",
+  "advanceMode": "TEACHER",
+  "questionDuration": 30,
+  "speedScoring": true
+}

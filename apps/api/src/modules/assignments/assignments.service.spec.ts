@@ -92,6 +92,8 @@ async function setup() {
     submitIfInProgress: jest.fn(),
     updateSettings: jest.fn(),
     updateSnapshot: jest.fn(),
+    closeAttemptIfExpired: jest.fn(),
+    recordViolation: jest.fn(),
   };
   const events = { emit: jest.fn() };
   const moduleRef = await Test.createTestingModule({
@@ -208,6 +210,9 @@ describe('AssignmentsService', () => {
       Awaited<ReturnType<AssignmentsRepository['findAttemptById']>>
     > {
       return {
+        deadlineAt: null,
+        closeReason: null,
+        violationCount: 0,
         id: 'personal-attempt',
         assignmentId: 'personal-assignment',
         accountId: MINH.id,
@@ -225,6 +230,8 @@ describe('AssignmentsService', () => {
           updatedAt: NOW,
         })),
         assignment: {
+          timeLimitMinutes: null,
+          antiCheat: null,
           id: 'personal-assignment',
           ownerId: HA.id,
           quizId: 'quiz',
@@ -521,6 +528,8 @@ describe('AssignmentsService', () => {
   it('close emit sau khi repository đóng thành công', async () => {
     const { service, repo, events } = await setup();
     repo.findById.mockResolvedValue({
+      timeLimitMinutes: null,
+      antiCheat: null,
       id: 'assignment',
       ownerId: HA.id,
       quizId: 'quiz',
@@ -1382,6 +1391,9 @@ describe('SCRUM-50: tiến độ lớp theo danh sách đã giao', () => {
     status: AttemptWithAnswers['status'],
   ): AttemptWithAnswers {
     return {
+      deadlineAt: null,
+      closeReason: null,
+      violationCount: 0,
       id: `attempt-${index}`,
       assignmentId,
       accountId: recipients[index].accountId,
@@ -1404,6 +1416,8 @@ describe('SCRUM-50: tiến độ lớp theo danh sách đã giao', () => {
     overrides: Partial<AssignmentWithProgress> = {},
   ): AssignmentWithProgress {
     return {
+      timeLimitMinutes: null,
+      antiCheat: null,
       id: assignmentId,
       ownerId: HA.id,
       quizId: 'quiz-csc10004',
@@ -2006,5 +2020,57 @@ describe('SCRUM-282: choice theo số lựa chọn của câu, không cố đị
       ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
       expect(repo.saveAnswerIfVersion).not.toHaveBeenCalled();
     },
+  );
+});
+
+describe('Giới hạn thời gian bài tự làm (RB-109)', () => {
+  it.todo('giao bài với timeLimitMinutes 10 thì bài lưu 10; bỏ trống thì null');
+  it.todo(
+    'timeLimitMinutes ngoài 1 đến 300 hay không nguyên thì VALIDATION_FAILED',
+  );
+  it.todo('bắt đầu lượt của bài 10 phút thì deadlineAt = startedAt + 10 phút');
+  it.todo(
+    'bài không giới hạn thì deadlineAt null, AttemptView không có đếm ngược',
+  );
+  it.todo('AttemptView trả deadlineAt và serverTime theo giờ máy chủ');
+  it.todo(
+    'lưu đáp án sau deadlineAt thì chốt AUTO_CLOSED, closeReason TIME_UP và trả ATTEMPT_TIME_UP',
+  );
+  it.todo(
+    'lượt hết giờ được chốt khi người học mở lại lượt, giữ các câu đã lưu',
+  );
+  it.todo(
+    'lượt hết giờ được chốt khi giảng viên xem trang theo dõi; closedAt bằng deadlineAt',
+  );
+  it.todo(
+    'đóng bài trước hạn thì lượt bị chốt với closeReason ASSIGNMENT_CLOSED',
+  );
+  it.todo(
+    'mở lại bài không gia hạn lượt đã hết giờ; người chưa bắt đầu được đủ thời gian',
+  );
+});
+
+describe('Chống gian lận khi làm bài (RB-107, RB-108)', () => {
+  it.todo(
+    'giao bài với antiCheat lưu đúng cài đặt; maxViolations ngoài 1 đến 20 thì VALIDATION_FAILED',
+  );
+  it.todo(
+    'bài không bật chống gian lận: ghi vi phạm trả counted false và không ghi gì',
+  );
+  it.todo(
+    'LEAVE_PAGE, FULLSCREEN_EXIT, SCREENSHOT_KEY tăng violationCount; COPY, PASTE, CONTEXT_MENU chỉ ghi nhận',
+  );
+  it.todo(
+    'hai LEAVE_PAGE cách nhau dưới 2 giây theo giờ máy chủ chỉ tính một lần',
+  );
+  it.todo('gửi lặp cùng eventId không tăng violationCount');
+  it.todo(
+    'vượt maxViolations thì chốt AUTO_CLOSED, closeReason VIOLATIONS, ghi nhật ký attempt.violation_lock',
+  );
+  it.todo('remaining = maxViolations − violationCount, null khi chỉ ghi nhận');
+  it.todo('sự kiện của lượt đã nộp, đã chốt hay bài đã đóng không được ghi');
+  it.todo('người khác gọi với lượt không phải của mình thì NOT_OWNER');
+  it.todo(
+    'trang theo dõi trả violationCount và số vi phạm theo loại cho từng người',
   );
 });

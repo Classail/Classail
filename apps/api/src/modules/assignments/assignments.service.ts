@@ -17,6 +17,7 @@ import type {
   AttemptView,
   MyAssignmentView,
   Paginated,
+  RecordViolationResponse,
   SaveAnswerResponse,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -30,6 +31,7 @@ import type {
   AddAcceptedAnswerDto,
   AssignmentQueryDto,
   CreateAssignmentDto,
+  RecordViolationDto,
   SaveAnswerDto,
   UpdateAssignmentDto,
   UpdateAttemptDto,
@@ -96,11 +98,19 @@ export class AssignmentsService {
    * - Giao bằng link (classId null): danh sách được giao rỗng lúc giao; ai có link bắt đầu làm thì được thêm vào (startAttempt).
    * - Chụp câu hỏi của quiz thành QuestionSnapshot[] theo position (RB-04); title lấy tên quiz; openedAt = clock.now().
    * - Giao lại cùng quiz tạo hoạt động độc lập (RB-11). Tạo bài và danh sách trong một giao dịch (repo.create).
+   * - timeLimitMinutes (RB-109) và antiCheat (RB-107) chụp vào bài lúc giao, không sửa sau; thiếu là null.
    */
   async create(
     user: AuthUser,
     dto: CreateAssignmentDto,
   ): Promise<AssignmentDetail> {
+    // TODO(SCRUM-280): ghi timeLimitMinutes vào repo.create (RB-109) rồi bỏ nhánh từ chối này.
+    // TODO(SCRUM-275): ghi antiCheat vào repo.create (RB-107) rồi bỏ nhánh từ chối này.
+    // Tới lúc đó từ chối để giao diện không tưởng cài đặt đã được lưu.
+    if (dto.timeLimitMinutes != null || dto.antiCheat != null)
+      throw new NotImplementedException(
+        'Giới hạn thời gian và chống gian lận khi giao bài chưa làm.',
+      );
     const classroom = dto.classId
       ? await this.repo.findClassWithRoster(dto.classId)
       : null;
@@ -358,7 +368,9 @@ export class AssignmentsService {
     this.policy.assertCanStart(user, assignment, recipient);
 
     const existing = await this.repo.findAttemptOf(assignmentId, user.id);
+    // TODO(SCRUM-280): lượt cũ quá deadlineAt mà còn IN_PROGRESS thì chốt TIME_UP trước khi trả (RB-109).
     if (existing) return toAttemptView({ ...existing, assignment });
+    // TODO(SCRUM-280): bài có timeLimitMinutes thì deadlineAt = startedAt + timeLimitMinutes (NewAttempt, RB-109).
 
     const attempt = await this.repo.startAttempt({
       assignmentId,
@@ -383,6 +395,9 @@ export class AssignmentsService {
     if (!attempt)
       throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
     this.policy.assertAttemptOwner(user, attempt);
+    // TODO(SCRUM-280): quá deadlineAt mà còn IN_PROGRESS thì repo.closeAttemptIfExpired rồi trả bản đã chốt; thêm
+    // deadlineAt, serverTime, closeReason vào AttemptView (RB-109, NFR-09).
+    // TODO(SCRUM-275): thêm antiCheat của bài và violationCount vào AttemptView (RB-107, RB-108).
     return toAttemptView(attempt);
   }
 
@@ -414,6 +429,8 @@ export class AssignmentsService {
     this.policy.assertAttemptOwner(user, attempt);
     const snapshot = readSnapshot(attempt.assignment.questions);
     this.assertQuestionIndex(questionIndex, snapshot.length);
+    // TODO(SCRUM-280): clock.now() ≥ deadlineAt thì repo.closeAttemptIfExpired và ATTEMPT_TIME_UP; lượt đã chốt
+    // TIME_UP hay VIOLATIONS thì ATTEMPT_TIME_UP / ATTEMPT_LOCKED_VIOLATIONS thay cho ASSIGNMENT_CLOSED (RB-108, RB-109).
     this.assertCanChangeAttempt(attempt);
     if (dto.choice !== undefined && dto.choice !== null)
       this.assertChoiceInRange(snapshot[questionIndex], dto.choice);
@@ -604,6 +621,30 @@ export class AssignmentsService {
       throw new AppError('ASSIGNMENT_CLOSED', 'Bài giao đã đóng.');
     if (attempt.status === 'SUBMITTED')
       throw new AppError('ATTEMPT_SUBMITTED', 'Lượt làm bài đã được nộp.');
+  }
+
+  /**
+   * POST /attempts/{id}/violations — ghi một vi phạm khi làm bài (RB-107, RB-108).
+   * Quy tắc:
+   * - Không có lượt thì ATTEMPT_NOT_FOUND; chỉ người làm (NOT_OWNER, RB-19).
+   * - Bài không bật chống gian lận (antiCheat null) thì không ghi, trả counted false, violationCount 0.
+   * - Lượt đã SUBMITTED hay AUTO_CLOSED, hoặc bài CLOSED: không ghi, trả trạng thái hiện tại (sự kiện đến muộn khi mất
+   *   mạng không phải lỗi của người học).
+   * - Ghi bằng repo.recordViolation trong giao dịch có khoá lượt: cùng eventId đã có thì không ghi thêm (gửi lặp).
+   *   counted = loại thuộc COUNTED_VIOLATION_TYPES và không có vi phạm counted cùng loại trong
+   *   VIOLATION_DEDUP_WINDOW_MS trước đó (theo giờ máy chủ, clock.now()). counted thì violationCount + 1.
+   * - maxViolations khác null và violationCount > maxViolations: chốt lượt AUTO_CLOSED, closeReason VIOLATIONS với các câu
+   *   đã lưu (RB-15), ghi nhật ký attempt.violation_lock. Không bao giờ nhận số đếm từ trình duyệt.
+   * - remaining = max(0, maxViolations − violationCount), null khi maxViolations null.
+   */
+  async recordViolation(
+    user: AuthUser,
+    attemptId: string,
+    dto: RecordViolationDto,
+  ): Promise<RecordViolationResponse> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-275): ghi vi phạm ${dto.type} (${dto.eventId}) của lượt ${attemptId} cho ${user.id}`,
+    );
   }
 
   /** Phát sau khi ghi thành công; không đưa thông tin cá nhân hoặc nội dung bài vào audit. */

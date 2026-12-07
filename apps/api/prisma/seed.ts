@@ -696,6 +696,8 @@ async function seedAssignment(
         ? new Date(startedAt.getTime() + 20 * 60 * 1000)
         : null;
     const attemptClosedAt = fixture.status === 'AUTO_CLOSED' ? closedAt : null;
+    const closeReason =
+      fixture.status === 'AUTO_CLOSED' ? ('ASSIGNMENT_CLOSED' as const) : null;
     const attempt = await prisma.attempt.upsert({
       where: {
         assignmentId_accountId: {
@@ -710,6 +712,7 @@ async function seedAssignment(
         startedAt,
         submittedAt,
         closedAt: attemptClosedAt,
+        closeReason,
       },
       create: {
         id: fixture.id,
@@ -721,6 +724,7 @@ async function seedAssignment(
         startedAt,
         submittedAt,
         closedAt: attemptClosedAt,
+        closeReason,
       },
     });
     await prisma.attemptAnswer.deleteMany({ where: { attemptId: attempt.id } });

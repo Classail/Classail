@@ -1,4 +1,10 @@
-import type { AnswerValue, AnyQuestionSnapshot } from '@aquora/contracts';
+import type {
+  AnswerValue,
+  AnyQuestionSnapshot,
+  AttemptCloseReason,
+  AttemptStatus,
+  AttemptViolationType,
+} from '@aquora/contracts';
 import type {
   Account,
   Assignment,
@@ -217,4 +223,35 @@ export interface AssignmentsRepository {
     assignmentId: string,
     mutate: (questions: AnyQuestionSnapshot[]) => AnyQuestionSnapshot[],
   ): Promise<AnyQuestionSnapshot[]>;
+
+  /**
+   * Chốt lượt hết giờ (RB-109): IN_PROGRESS → AUTO_CLOSED, closeReason TIME_UP, closedAt = deadlineAt (không phải `at`,
+   * để giờ chốt đúng hạn dù chốt muộn), version + 1, có điều kiện deadlineAt ≤ at. Trả lượt sau khi ghi; null khi lượt
+   * không còn IN_PROGRESS hay chưa tới hạn.
+   */
+  closeAttemptIfExpired(
+    attemptId: string,
+    at: Date,
+  ): Promise<AttemptWithAssignment | null>;
+
+  /**
+   * Ghi một vi phạm (RB-108) trong giao dịch có khoá dòng lượt (SELECT … FOR UPDATE): bỏ qua khi eventId đã có; tính
+   * counted theo `isCounted(lastCountedSameTypeAt)` do service truyền; counted thì tăng violation_count; vượt
+   * `maxViolations` thì chốt lượt AUTO_CLOSED, closeReason VIOLATIONS. Trả trạng thái lượt sau khi ghi.
+   */
+  recordViolation(data: {
+    attemptId: string;
+    eventId: string;
+    type: AttemptViolationType;
+    occurredAt: Date;
+    clientAt: Date | null;
+    maxViolations: number | null;
+    isCounted: (lastCountedSameTypeAt: Date | null) => boolean;
+  }): Promise<{
+    duplicate: boolean;
+    counted: boolean;
+    violationCount: number;
+    status: AttemptStatus;
+    closeReason: AttemptCloseReason | null;
+  }>;
 }

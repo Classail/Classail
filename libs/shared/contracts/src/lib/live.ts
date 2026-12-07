@@ -55,6 +55,8 @@ export interface CreateLiveRequest {
   questionDuration?: number;
   /** Bỏ trống để chụp mẫu mặc định của lớp. */
   form?: LiveForm;
+  /** Điểm theo tốc độ (RB-110), mặc định false; không đổi sau khi bắt đầu. TODO(SCRUM-281) */
+  speedScoring?: boolean;
 }
 
 export interface CreateLiveResponse {
@@ -138,6 +140,8 @@ export interface LiveHostView extends WithServerTime {
   questionDuration: number;
   status: LiveSessionStatus;
   hideAvatars: boolean;
+  /** RB-110. TODO(SCRUM-281): luôn trả. */
+  speedScoring?: boolean;
   questionCount: number;
   /** Chế độ giáo viên chuyển câu: câu đang mở. */
   currentIndex: number | null;
@@ -309,4 +313,26 @@ export interface LiveSignal {
   sessionId: Id;
   reason: LiveSignalReason;
   serverTime: IsoDate;
+}
+
+// ---------- Điểm theo tốc độ (BRD v1.0 RB-110, Q16) ----------
+
+/** Câu đúng trả lời ở giây cuối vẫn được tỷ lệ này của POINTS_PER_CORRECT (RB-110). */
+export const SPEED_SCORING_MIN_RATIO = 0.5;
+
+/**
+ * Điểm của một câu đúng khi phiên bật điểm tốc độ: round(basePoints × (1 − 0,5 × t / T)), t kẹp trong [0, T].
+ * t tính từ lúc máy chủ mở câu cho người đó tới lúc máy chủ nhận đáp án đầu tiên (RB-110). Câu sai, trống hay không
+ * chấm vẫn 0 điểm, hàm này không áp dụng.
+ * @example speedPoints(6000, 30) → 90; speedPoints(30000, 30) → 50; speedPoints(0, 30) → 100
+ */
+export function speedPoints(
+  elapsedMs: number,
+  questionDurationSeconds: number,
+  basePoints = 100,
+): number {
+  const total = questionDurationSeconds * 1000;
+  if (!(total > 0)) return basePoints;
+  const t = Math.min(Math.max(elapsedMs, 0), total);
+  return Math.round(basePoints * (1 - SPEED_SCORING_MIN_RATIO * (t / total)));
 }

@@ -127,6 +127,20 @@ export const ERROR_MESSAGES_EN: Record<
   QUESTION_NOT_FILL_IN:
     'Accepted answers can only be added to fill-in questions.',
   ACCEPTED_ANSWER_EXISTS: 'This answer is already accepted.',
+  ATTEMPT_TIME_UP: "Time's up. Your saved answers have been submitted.",
+  ATTEMPT_LOCKED_VIOLATIONS:
+    'This attempt was locked after too many violations. Your saved answers have been submitted.',
+  TOURNAMENT_NOT_FOUND: "We couldn't find this tournament.",
+  TOURNAMENT_CODE_INVALID:
+    'This tournament code is wrong or the tournament has ended.',
+  TOURNAMENT_REGISTRATION_CLOSED:
+    'This tournament has already started. You can no longer join.',
+  TOURNAMENT_FULL: 'This tournament is full.',
+  TOURNAMENT_ENDED: 'This tournament has ended.',
+  TOURNAMENT_ROUND_RUNNING: 'Another round is still running.',
+  TOURNAMENT_ROUND_NOT_ENDED: "This round's activity hasn't ended yet.",
+  TOURNAMENT_ELIMINATED: "You've been eliminated from this tournament.",
+  NOT_A_TOURNAMENT_PLAYER: "You're not a player in this tournament.",
 };
 
 export function rateLimitedEn(waitSeconds: number | null): string {
