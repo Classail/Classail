@@ -9,7 +9,6 @@ import {
   LogOut,
   Play,
   Settings,
-  Crown,
   User,
 } from 'lucide-react';
 import { Ic } from '@aquora/ui';
@@ -132,8 +131,6 @@ export function AccountMenu({
           {item(th('menu'), LifeBuoy, () =>
             nav(P.help(mode === 'learner' ? 'learner' : 'teacher')),
           )}
-          {me.isPlatformAdmin &&
-            item(t('menu.platform'), Crown, () => nav(P.platform))}
           {me.modes
             .filter((m) => m !== mode)
             .map((m) =>

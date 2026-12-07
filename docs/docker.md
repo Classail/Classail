@@ -19,18 +19,20 @@ docker compose up
 Lần đầu mất vài phút để build image và cài gói. Khi log báo sẵn sàng:
 
 - Frontend: http://localhost:3000
+- Trang quản trị: http://localhost:3001 (đăng nhập riêng, `apps/admin/README.md`)
 - API: http://localhost:3333/api
 
-Sửa code trên máy thì web tự cập nhật (vài giây), API tự build lại và khởi động lại (khoảng 10 giây). Dừng bằng `Ctrl+C`. Muốn chạy nền thì thêm `-d` và xem log bằng `docker compose logs -f web api`.
+Sửa code trên máy thì web tự cập nhật (vài giây), API tự build lại và khởi động lại (khoảng 10 giây). Dừng bằng `Ctrl+C`. Muốn chạy nền thì thêm `-d` và xem log bằng `docker compose logs -f web admin api`.
 
-Mỗi lần `up`, service `install` chạy `pnpm install --frozen-lockfile` trước rồi mới mở web và api. Lockfile không đổi thì bước này chỉ mất vài giây, nên pull code mới về chỉ cần `docker compose up` lại.
+Mỗi lần `up`, service `install` chạy `pnpm install --frozen-lockfile` trước rồi mới mở web, trang quản trị và api. Lockfile không đổi thì bước này chỉ mất vài giây, nên pull code mới về chỉ cần `docker compose up` lại.
 
-| Service     | Việc                                                     | Cổng trên máy           |
-| ----------- | -------------------------------------------------------- | ----------------------- |
-| `install`   | Cài gói theo `pnpm-lock.yaml` rồi thoát                  |                         |
-| `web`       | `pnpm nx dev @aquora/web` (Next.js)                      | `3000` (đổi `WEB_PORT`) |
-| `api`       | `pnpm nx serve api` (NestJS, có Nx daemon để tự reload)  | `3333` (đổi `API_PORT`) |
-| `workspace` | Container rảnh để chạy lệnh và cho VS Code Dev Container | (profile `tools`)       |
+| Service     | Việc                                                     | Cổng trên máy             |
+| ----------- | -------------------------------------------------------- | ------------------------- |
+| `install`   | Cài gói theo `pnpm-lock.yaml` rồi thoát                  |                           |
+| `web`       | `pnpm nx dev @aquora/web` (Next.js)                      | `3000` (đổi `WEB_PORT`)   |
+| `admin`     | `pnpm nx dev @aquora/admin` (Next.js, trang quản trị)    | `3001` (đổi `ADMIN_PORT`) |
+| `api`       | `pnpm nx serve api` (NestJS, có Nx daemon để tự reload)  | `3333` (đổi `API_PORT`)   |
+| `workspace` | Container rảnh để chạy lệnh và cho VS Code Dev Container | (profile `tools`)         |
 
 Cổng đã bị chiếm thì đổi khi chạy, ví dụ `WEB_PORT=3100 docker compose up`, hoặc ghi vào tệp `.env` ở gốc repo (`WEB_PORT=3100`).
 
@@ -53,7 +55,7 @@ docker compose run --rm workspace pnpm add dayjs --filter @aquora/web
 ```
 
 ```bash
-docker compose restart web api
+docker compose restart web admin api
 ```
 
 Muốn mở shell trong container để gõ nhiều lệnh:

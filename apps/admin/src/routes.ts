@@ -1,0 +1,26 @@
+/**
+ * Đường dẫn của trang quản trị Aquora (quản trị nền tảng, ADR-0009). Mọi liên kết trong app đi qua đây; mã màn hình theo docs/design/02 §4.
+ */
+export const P = {
+  home: '/', // Sang hàng chờ duyệt
+  login: (returnTo?: string) =>
+    returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : '/login',
+  // Quản trị nền tảng (RB-98)
+  platform: '/platform', // hàng chờ duyệt, báo cáo (F52)
+  platformQuiz: (id: string) => `/platform/quizzes/${id}`, // xem, quyết định một quiz
+  platformAudit: '/platform/audit', // nhật ký thao tác (RB-69)
+} as const;
+
+/** Địa chỉ web người học, giảng viên (apps/web). Máy dev chạy web ở cổng 3000. */
+export const WEB_URL = (
+  process.env.NEXT_PUBLIC_WEB_URL || 'http://localhost:3000'
+).replace(/\/+$/, '');
+
+/** Trang của apps/web mà trang quản trị dẫn sang (quên mật khẩu, điều khoản…). */
+export const WEB = {
+  home: `${WEB_URL}/`,
+  forgot: `${WEB_URL}/forgot-password`,
+  terms: `${WEB_URL}/terms`,
+  privacy: `${WEB_URL}/privacy`,
+  help: `${WEB_URL}/help`,
+} as const;

@@ -11,8 +11,8 @@ jest.mock('./api', () => ({
 }));
 
 // Khung trang cần phiên đăng nhập và thanh bên; test chỉ cần nội dung bên trong.
-jest.mock('../../shells', () => ({
-  TeacherShell: ({
+jest.mock('../../components/AdminShell', () => ({
+  AdminShell: ({
     children,
     actions,
   }: {

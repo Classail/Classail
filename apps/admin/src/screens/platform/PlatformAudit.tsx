@@ -24,9 +24,9 @@ import {
 import { isApiError } from '@aquora/web-core/api';
 import { useApiQuery } from '@aquora/web-core/query';
 import { useLocaleTag, useT } from '@aquora/web-core/i18n';
-import { platform } from '../../lib/i18n/messages/platform';
+import { platform } from '../../messages/platform';
 import { P } from '../../routes';
-import { TeacherShell } from '../../shells';
+import { AdminShell } from '../../components/AdminShell';
 import { platformApi } from './api';
 
 const PAGE_SIZE = 50;
@@ -234,7 +234,7 @@ export default function PlatformAudit() {
     q.state === 'error' && isApiError(q.error, 'PLATFORM_ADMIN_ONLY');
 
   return (
-    <TeacherShell
+    <AdminShell
       active="platformAudit"
       title={t('audit.title')}
       sub={t('audit.sub')}
@@ -265,7 +265,7 @@ export default function PlatformAudit() {
           </>
         )}
       </div>
-    </TeacherShell>
+    </AdminShell>
   );
 }
 

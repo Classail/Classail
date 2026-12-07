@@ -1,5 +1,5 @@
 # Môi trường phát triển bằng Docker. Hướng dẫn: docs/docker.md
-#   docker compose up            # cài gói, chạy web (3000) và api (3333)
+#   docker compose up            # cài gói, chạy web (3000), trang quản trị (3001) và api (3333)
 #   docker compose run --rm workspace pnpm nx lint @aquora/web
 name: aquora
 
@@ -15,7 +15,9 @@ x-dev: &dev
     - node_modules:/workspace/node_modules
     - web_node_modules:/workspace/apps/web/node_modules
     - api_node_modules:/workspace/apps/api/node_modules
+    - admin_node_modules:/workspace/apps/admin/node_modules
     - web_next:/workspace/apps/web/.next
+    - admin_next:/workspace/apps/admin/.next
     - nx_cache:/workspace/.nx
     - pnpm_store:/home/node/.local/share/pnpm
   environment:
@@ -40,6 +42,15 @@ services:
       install:
         condition: service_completed_successfully
 
+  admin:
+    <<: *dev
+    command: pnpm nx dev @aquora/admin --hostname=0.0.0.0 --port=3001
+    ports:
+      - '${ADMIN_PORT:-3001}:3001'
+    depends_on:
+      install:
+        condition: service_completed_successfully
+
   api:
     <<: *dev
     command: pnpm nx serve api
@@ -50,6 +61,7 @@ services:
       - node_modules:/workspace/node_modules
       - web_node_modules:/workspace/apps/web/node_modules
       - api_node_modules:/workspace/apps/api/node_modules
+      - admin_node_modules:/workspace/apps/admin/node_modules
       # .nx riêng: daemon của container này không dùng chung socket với container khác.
       - nx_cache_api:/workspace/.nx
       - pnpm_store:/home/node/.local/share/pnpm
@@ -74,7 +86,9 @@ volumes:
   node_modules:
   web_node_modules:
   api_node_modules:
+  admin_node_modules:
   web_next:
+  admin_next:
   nx_cache:
   nx_cache_api:
   pnpm_store:

@@ -9,8 +9,6 @@ import {
   Gamepad2,
   KeyRound,
   Play,
-  Crown,
-  ScrollText,
   User,
   Users,
 } from 'lucide-react';
@@ -40,9 +38,7 @@ export type TeacherNavId =
   | 'classes'
   | 'games'
   | 'examRooms'
-  | 'members'
-  | 'platform'
-  | 'platformAudit';
+  | 'members';
 
 export type TeacherNav = TeacherNavId;
 
@@ -81,15 +77,9 @@ export function TeacherShell({
   const me = useMe();
   const orgTeacher = canTeachClasses(me);
   const role = roleProp ?? (mode === 'admin' ? 'admin' : 'teacher');
-  // Vai trò hiện ở ảnh đại diện và ô tròn: trang quản trị nền tảng mang vương miện, còn lại theo khung.
+  // Vai trò hiện ở ảnh đại diện và ô tròn, theo khung. Quản trị nền tảng ở trang quản trị Aquora riêng (apps/admin).
   const userRole: Role =
-    (active === 'platform' || active === 'platformAudit') && me?.isPlatformAdmin
-      ? 'platform'
-      : role === 'admin'
-        ? 'admin'
-        : orgTeacher
-          ? 'teacher'
-          : 'personal';
+    role === 'admin' ? 'admin' : orgTeacher ? 'teacher' : 'personal';
   const t = useT(aShell);
   // Dưới 1024px thanh bên 256px chiếm chỗ và đè lên nội dung khi xuống dòng: đổi sang thanh trên gọn.
   const narrow = useIsMobile();
@@ -123,14 +113,8 @@ export function TeacherShell({
               ]
             : []),
         ];
-  // Quản trị nền tảng (RB-98): chỉ hiện với tài khoản có cờ, ở mọi giao diện.
-  // Cài đặt không có mục riêng: đã có trong menu người dùng (AccountMenu).
-  const tail: typeof items = me?.isPlatformAdmin
-    ? [
-        { id: 'platform' as const, icon: Crown, to: P.platform },
-        { id: 'platformAudit' as const, icon: ScrollText, to: P.platformAudit },
-      ]
-    : [];
+  // Cài đặt không có mục riêng: đã có trong menu người dùng (AccountMenu). Quản trị nền tảng (RB-98) không có lối vào
+  // ở đây: dùng trang quản trị Aquora riêng, đăng nhập riêng (ADR-0009).
   const link = (it: (typeof items)[number]) => (
     <Link
       key={it.id}
@@ -315,12 +299,6 @@ export function TeacherShell({
             ))}
           </nav>
           <span style={{ flex: 1 }} />
-          {me?.isPlatformAdmin && (
-            <Link to={P.platform} className="btn btn-ghost btn-sm">
-              <Ic i={Crown} size={16} />
-              {t('teacherNav.platform')}
-            </Link>
-          )}
           <AccountMenu compact role={userRole} />
         </header>
         <main
@@ -400,7 +378,7 @@ export function TeacherShell({
               paddingBottom: 4,
             }}
           >
-            {[...items, ...tail].map((it) => (
+            {items.map((it) => (
               <Link
                 key={it.id}
                 to={it.to}
@@ -501,7 +479,6 @@ export function TeacherShell({
         {classGroup && (
           <ClassNavGroup collapsed={collapsed} allActive={onClassList} />
         )}
-        {tail.map(link)}
         <div style={{ flex: 1 }} />
         <AccountMenu rail={collapsed} role={userRole} />
       </nav>

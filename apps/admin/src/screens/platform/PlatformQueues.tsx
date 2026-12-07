@@ -18,9 +18,9 @@ import {
 import { isApiError } from '@aquora/web-core/api';
 import { useApiQuery } from '@aquora/web-core/query';
 import { useLocaleTag, useT } from '@aquora/web-core/i18n';
-import { platform } from '../../lib/i18n/messages/platform';
+import { platform } from '../../messages/platform';
 import { P } from '../../routes';
-import { TeacherShell } from '../../shells';
+import { AdminShell } from '../../components/AdminShell';
 import { platformApi } from './api';
 
 type Tab = 'moderation' | 'reports';
@@ -83,7 +83,7 @@ export default function PlatformQueues() {
   }
 
   return (
-    <TeacherShell
+    <AdminShell
       active="platform"
       title={t('title')}
       sub={t('sub')}
@@ -99,7 +99,7 @@ export default function PlatformQueues() {
       }
     >
       <div style={{ maxWidth: 1000 }}>{body}</div>
-    </TeacherShell>
+    </AdminShell>
   );
 }
 

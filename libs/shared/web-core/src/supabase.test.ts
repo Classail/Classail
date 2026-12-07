@@ -1,7 +1,8 @@
 const verifyOtp = jest.fn();
+const authSignOut = jest.fn();
 
 jest.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({ auth: { verifyOtp } }),
+  createClient: () => ({ auth: { verifyOtp, signOut: authSignOut } }),
 }));
 
 type SupabaseModule = typeof import('./supabase');
@@ -91,5 +92,21 @@ describe('verifyEmailCode', () => {
       verifyEmailCode('ha.nt@hcmus.edu.vn', '123456', 'email'),
     ).rejects.toThrow();
     expect(verifyOtp).not.toHaveBeenCalled();
+  });
+});
+
+describe('signOut', () => {
+  beforeEach(() => authSignOut.mockReset());
+
+  it('mặc định thu hồi mọi phiên như web vẫn làm', async () => {
+    const { signOut } = loadModule();
+    await signOut();
+    expect(authSignOut).toHaveBeenCalledWith({ scope: 'global' });
+  });
+
+  it('trang quản trị chỉ đăng xuất ở địa chỉ của nó (ADR-0009 mục 3)', async () => {
+    const { signOut } = loadModule();
+    await signOut('local');
+    expect(authSignOut).toHaveBeenCalledWith({ scope: 'local' });
   });
 });

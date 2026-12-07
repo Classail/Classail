@@ -3,8 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PlatformQuizView } from '@aquora/contracts';
 import { tr } from '@aquora/web-core/i18n';
-import { platform } from '../../lib/i18n/messages/platform';
-import { report } from '../../lib/i18n/messages/report';
+import { platform } from '../../messages/platform';
 import PlatformQuiz from './PlatformQuiz';
 
 const quizFn = jest.fn();
@@ -29,8 +28,8 @@ jest.mock('./api', () => ({
 }));
 
 // Khung trang cần phiên đăng nhập và thanh bên; test chỉ cần nội dung bên trong.
-jest.mock('../../shells', () => ({
-  TeacherShell: ({
+jest.mock('../../components/AdminShell', () => ({
+  AdminShell: ({
     children,
     actions,
   }: {
@@ -83,7 +82,9 @@ const btn = (key: Parameters<typeof tr<typeof platform.vi>>[1]) =>
 beforeEach(() => jest.clearAllMocks());
 
 describe('PlatformQuiz: hộp lý do', () => {
-  const reportedHint = tr(report, 'intro');
+  // Câu giới thiệu ở hộp báo cáo quiz của web (report.intro): không được lẫn vào hộp lý do của quản trị nền tảng.
+  const reportedHint =
+    'Báo cáo gửi tới quản trị nền tảng để xem xét. Chủ quiz không biết ai báo cáo. Mỗi tài khoản báo cáo một quiz một lần.';
 
   it('hộp Từ chối không ghi câu "Chủ quiz không biết ai báo cáo"', async () => {
     const user = userEvent.setup();

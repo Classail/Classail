@@ -19,9 +19,9 @@ import {
 import { errorMessage, isApiError } from '@aquora/web-core/api';
 import { useApiQuery } from '@aquora/web-core/query';
 import { tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
-import { platform } from '../../lib/i18n/messages/platform';
+import { platform } from '../../messages/platform';
 import { P } from '../../routes';
-import { TeacherShell } from '../../shells';
+import { AdminShell } from '../../components/AdminShell';
 import { platformApi } from './api';
 import { QuestionReview } from './QuestionAnswers';
 
@@ -58,7 +58,7 @@ export default function PlatformQuiz() {
     body = <QuizReview quiz={q.data} onChange={(next) => q.setData(next)} />;
 
   return (
-    <TeacherShell
+    <AdminShell
       active="platform"
       title={q.data?.title ?? t('title')}
       sub={q.data ? t('quiz.owner', { name: q.data.ownerName }) : undefined}
@@ -69,7 +69,7 @@ export default function PlatformQuiz() {
       }
     >
       <div style={{ maxWidth: 900 }}>{body}</div>
-    </TeacherShell>
+    </AdminShell>
   );
 }
 
