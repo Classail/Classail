@@ -56,6 +56,7 @@ export default defineConfig({
           dir('Design pattern', 'patterns'),
           dir('Backend', 'backend'),
           dir('ADR', 'adr', true),
+          dir('Nghiên cứu', 'research'),
         ]),
         ...group('Thiết kế', [dir('Design', 'design')]),
         ...group('Kiểm thử', [dir('Kiểm thử', 'testing')]),
