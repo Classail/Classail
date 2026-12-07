@@ -54,7 +54,8 @@ export const PLATFORM_ADMIN_REPOSITORY = Symbol('PLATFORM_ADMIN_REPOSITORY');
 
 /**
  * Truy cập dữ liệu cho quản trị nền tảng. Mỗi hàm ghi chạy trong một giao dịch và kèm thông báo cho chủ quiz;
- * service quyết định quy tắc (trạng thái hợp lệ), repository chỉ ghi.
+ * service quyết định quy tắc (trạng thái hợp lệ). Repository ghi có điều kiện theo trạng thái service đã đọc để hai
+ * quản trị cùng thao tác thì người sau không ghi đè (thao tác sau thấy trạng thái đã đổi).
  */
 export interface PlatformAdminRepository {
   /** Lần kiểm PENDING, cũ nhất trước. */
@@ -73,17 +74,23 @@ export interface PlatformAdminRepository {
 
   findModeration(id: string): Promise<ModerationWithQuiz | null>;
 
-  /** Duyệt: lần kiểm APPROVED; `publish` thì quiz sang PUBLIC. */
+  /**
+   * Duyệt: lần kiểm APPROVED; `publish` thì quiz sang PUBLIC. Lần kiểm không còn PENDING thì
+   * MODERATION_ALREADY_DECIDED; `publish` mà quiz không còn PENDING_REVIEW, khác `quizVersion` hay đã bị ẩn thì
+   * MODERATION_OUTDATED. Lỗi thì không ghi gì.
+   */
   approve(input: {
     moderationId: string;
     quizId: string;
+    /** Phiên bản nội dung đã kiểm; chỉ dùng khi `publish`. */
+    quizVersion: number;
     publish: boolean;
     adminId: string;
     at: Date;
     notice: OwnerNotice;
   }): Promise<void>;
 
-  /** Từ chối: lần kiểm REJECTED kèm lý do, quiz về PRIVATE. */
+  /** Từ chối: lần kiểm REJECTED kèm lý do, quiz về PRIVATE. Lần kiểm không còn PENDING thì MODERATION_ALREADY_DECIDED, không ghi gì. */
   reject(input: {
     moderationId: string;
     quizId: string;
@@ -95,7 +102,8 @@ export interface PlatformAdminRepository {
 
   /**
    * Ẩn: publicHiddenAt, PRIVATE, báo cáo chưa xử lý thành đã xử lý, lần kiểm PENDING thành WITHDRAWN; thêm một dòng
-   * lịch sử kiểm duyệt ADMIN_HIDE/HIDDEN kèm người ẩn, giờ, lý do.
+   * lịch sử kiểm duyệt ADMIN_HIDE/HIDDEN kèm người ẩn, giờ, lý do. Quiz đã bị ẩn (quản trị khác vừa ẩn) thì không ghi gì
+   * và trả false.
    */
   hide(input: {
     quizId: string;
@@ -104,11 +112,11 @@ export interface PlatformAdminRepository {
     reason: string;
     at: Date;
     notice: OwnerNotice;
-  }): Promise<void>;
+  }): Promise<boolean>;
 
   /**
    * Bỏ ẩn: publicHiddenAt null; quiz vẫn PRIVATE, chủ quiz bật lại thì kiểm duyệt lại. Thêm một dòng lịch sử kiểm duyệt
-   * ADMIN_UNHIDE/UNHIDDEN kèm người bỏ ẩn, giờ.
+   * ADMIN_UNHIDE/UNHIDDEN kèm người bỏ ẩn, giờ. Quiz không còn bị ẩn thì không ghi gì và trả false.
    */
   unhide(input: {
     quizId: string;
@@ -116,7 +124,7 @@ export interface PlatformAdminRepository {
     adminId: string;
     at: Date;
     notice: OwnerNotice;
-  }): Promise<void>;
+  }): Promise<boolean>;
 
   /** Bỏ qua báo cáo: báo cáo chưa xử lý thành đã xử lý; trả số báo cáo đã xử lý. */
   dismissReports(quizId: string, at: Date): Promise<number>;

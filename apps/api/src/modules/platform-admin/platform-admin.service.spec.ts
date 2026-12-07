@@ -1,10 +1,13 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { AppError } from '../../common/errors/app-error';
 import { EVENTS } from '../../common/events';
 import { createValidationPipe } from '../../common/http/validation-pipe';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogQueryDto, PlatformDecisionDto } from './platform-admin.dto';
+import { PlatformAdminPrismaRepository } from './platform-admin.prisma-repository';
 import {
   PLATFORM_ADMIN_REPOSITORY,
   type ModerationWithQuiz,
@@ -98,8 +101,8 @@ async function setup() {
     findModeration: jest.fn().mockResolvedValue(moderation()),
     approve: jest.fn(),
     reject: jest.fn(),
-    hide: jest.fn(),
-    unhide: jest.fn(),
+    hide: jest.fn().mockResolvedValue(true),
+    unhide: jest.fn().mockResolvedValue(true),
     dismissReports: jest.fn().mockResolvedValue(2),
     listAuditLogs: jest.fn().mockResolvedValue({ items: [], total: 0 }),
   };
@@ -380,6 +383,52 @@ describe('PlatformAdminService (F52, RB-98)', () => {
     );
   });
 
+  describe('hai quản trị cùng thao tác (SCRUM-287)', () => {
+    it('duyệt gửi kèm phiên bản nội dung đã kiểm để repository ghi có điều kiện', async () => {
+      const { service, repo } = await setup();
+      await service.approve(OPS, MOD_ID);
+      expect(repo.approve).toHaveBeenCalledWith(
+        expect.objectContaining({ quizVersion: 4, publish: true }),
+      );
+    });
+
+    it.each(['MODERATION_ALREADY_DECIDED', 'MODERATION_OUTDATED'] as const)(
+      'repository báo %s lúc ghi thì trả 409, không ghi nhật ký thao tác',
+      async (code) => {
+        const { service, repo, events } = await setup();
+        repo.approve.mockRejectedValue(new AppError(code, 'x'));
+        await expect(service.approve(OPS, MOD_ID)).rejects.toMatchObject({
+          code,
+          status: 409,
+        });
+        repo.reject.mockRejectedValue(
+          new AppError('MODERATION_ALREADY_DECIDED', 'x'),
+        );
+        await expect(
+          service.reject(OPS, MOD_ID, { reason: 'Thù ghét' }),
+        ).rejects.toMatchObject({ code: 'MODERATION_ALREADY_DECIDED' });
+        expect(events.emit).not.toHaveBeenCalled();
+      },
+    );
+
+    it('quản trị khác vừa ẩn trong lúc xử lý: không ghi nhật ký lần hai', async () => {
+      const { service, repo, events } = await setup();
+      repo.hide.mockResolvedValue(false);
+      await service.hide(OPS, QUIZ_ID, { reason: 'Spam quảng cáo' });
+      expect(repo.hide).toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+
+    it('quản trị khác vừa bỏ ẩn trong lúc xử lý: không ghi nhật ký lần hai', async () => {
+      const { service, repo, events } = await setup();
+      repo.findQuiz.mockResolvedValue(record({ publicHiddenAt: NOW }));
+      repo.unhide.mockResolvedValue(false);
+      await service.unhide(OPS, QUIZ_ID);
+      expect(repo.unhide).toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+  });
+
   it('quiz không tồn tại thì QUIZ_NOT_FOUND', async () => {
     const { service, repo } = await setup();
     repo.findQuiz.mockResolvedValue(null);
@@ -498,5 +547,153 @@ describe('PlatformAdminService (F52, RB-98)', () => {
         run({ action: 'quiz.public_hide', orgId: ORG_ID, page: '2' }),
       ).resolves.toMatchObject({ action: 'quiz.public_hide', page: 2 });
     });
+  });
+});
+
+// Lệnh ghi có điều kiện qua giao dịch giả (SCRUM-287); mock không chứng minh hoàn tác trên Postgres thật.
+describe('PlatformAdminPrismaRepository: ghi có điều kiện', () => {
+  function setupTx() {
+    const tx = {
+      quizModeration: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        create: jest.fn(),
+      },
+      quiz: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        update: jest.fn(),
+      },
+      quizReport: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      notification: { create: jest.fn() },
+    };
+    const prisma = {
+      db: {
+        $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+      },
+    };
+    return {
+      repo: new PlatformAdminPrismaRepository(
+        prisma as unknown as PrismaService,
+      ),
+      tx,
+    };
+  }
+  const notice = { accountId: OWNER_ID, title: 't', text: 'x' };
+  const approveInput = {
+    moderationId: MOD_ID,
+    quizId: QUIZ_ID,
+    quizVersion: 4,
+    publish: true,
+    adminId: OPS.id,
+    at: NOW,
+    notice,
+  };
+
+  it('duyệt chỉ chốt lần kiểm còn PENDING và quiz còn chờ duyệt, đúng phiên bản, chưa bị ẩn', async () => {
+    const { repo, tx } = setupTx();
+    await repo.approve(approveInput);
+    expect(tx.quizModeration.updateMany).toHaveBeenCalledWith({
+      where: { id: MOD_ID, status: 'PENDING' },
+      data: { status: 'APPROVED', decidedById: OPS.id, decidedAt: NOW },
+    });
+    expect(tx.quiz.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: QUIZ_ID,
+        visibility: 'PENDING_REVIEW',
+        version: 4,
+        publicHiddenAt: null,
+      },
+      data: { visibility: 'PUBLIC' },
+    });
+    expect(tx.notification.create).toHaveBeenCalled();
+  });
+
+  it('quản trị khác vừa quyết định: duyệt ném MODERATION_ALREADY_DECIDED, không đổi quiz, không báo chủ quiz', async () => {
+    const { repo, tx } = setupTx();
+    tx.quizModeration.updateMany.mockResolvedValue({ count: 0 });
+    await expect(repo.approve(approveInput)).rejects.toMatchObject({
+      code: 'MODERATION_ALREADY_DECIDED',
+    });
+    expect(tx.quiz.updateMany).not.toHaveBeenCalled();
+    expect(tx.notification.create).not.toHaveBeenCalled();
+  });
+
+  it('quiz vừa đổi trước khi ghi: duyệt ném MODERATION_OUTDATED, không báo chủ quiz', async () => {
+    const { repo, tx } = setupTx();
+    tx.quiz.updateMany.mockResolvedValue({ count: 0 });
+    await expect(repo.approve(approveInput)).rejects.toMatchObject({
+      code: 'MODERATION_OUTDATED',
+    });
+    expect(tx.notification.create).not.toHaveBeenCalled();
+  });
+
+  it('duyệt REVISION không đổi quiz', async () => {
+    const { repo, tx } = setupTx();
+    await repo.approve({ ...approveInput, publish: false });
+    expect(tx.quiz.updateMany).not.toHaveBeenCalled();
+    expect(tx.notification.create).toHaveBeenCalled();
+  });
+
+  it('quản trị khác vừa quyết định: từ chối ném MODERATION_ALREADY_DECIDED, quiz giữ nguyên', async () => {
+    const { repo, tx } = setupTx();
+    tx.quizModeration.updateMany.mockResolvedValue({ count: 0 });
+    await expect(
+      repo.reject({
+        moderationId: MOD_ID,
+        quizId: QUIZ_ID,
+        reason: 'Thù ghét',
+        adminId: OPS.id,
+        at: NOW,
+        notice,
+      }),
+    ).rejects.toMatchObject({ code: 'MODERATION_ALREADY_DECIDED' });
+    expect(tx.quizModeration.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: MOD_ID, status: 'PENDING' } }),
+    );
+    expect(tx.quiz.update).not.toHaveBeenCalled();
+    expect(tx.notification.create).not.toHaveBeenCalled();
+  });
+
+  it('ẩn chỉ ghi khi quiz chưa bị ẩn; đã bị ẩn thì trả false, không thêm lịch sử, không báo chủ quiz', async () => {
+    const { repo, tx } = setupTx();
+    const input = {
+      quizId: QUIZ_ID,
+      quizVersion: 4,
+      adminId: OPS.id,
+      reason: 'Spam quảng cáo',
+      at: NOW,
+      notice,
+    };
+    await expect(repo.hide(input)).resolves.toBe(true);
+    expect(tx.quiz.updateMany).toHaveBeenCalledWith({
+      where: { id: QUIZ_ID, publicHiddenAt: null },
+      data: { publicHiddenAt: NOW, visibility: 'PRIVATE' },
+    });
+    tx.quizModeration.create.mockClear();
+    tx.notification.create.mockClear();
+    tx.quiz.updateMany.mockResolvedValue({ count: 0 });
+    await expect(repo.hide(input)).resolves.toBe(false);
+    expect(tx.quizModeration.create).not.toHaveBeenCalled();
+    expect(tx.notification.create).not.toHaveBeenCalled();
+  });
+
+  it('bỏ ẩn chỉ ghi khi quiz còn bị ẩn; không còn thì trả false, không thêm lịch sử', async () => {
+    const { repo, tx } = setupTx();
+    const input = {
+      quizId: QUIZ_ID,
+      quizVersion: 4,
+      adminId: OPS.id,
+      at: NOW,
+      notice,
+    };
+    await expect(repo.unhide(input)).resolves.toBe(true);
+    expect(tx.quiz.updateMany).toHaveBeenCalledWith({
+      where: { id: QUIZ_ID, publicHiddenAt: { not: null } },
+      data: { publicHiddenAt: null },
+    });
+    tx.quizModeration.create.mockClear();
+    tx.quiz.updateMany.mockResolvedValue({ count: 0 });
+    await expect(repo.unhide(input)).resolves.toBe(false);
+    expect(tx.quizModeration.create).not.toHaveBeenCalled();
+    expect(tx.notification.create).toHaveBeenCalledTimes(1);
   });
 });
