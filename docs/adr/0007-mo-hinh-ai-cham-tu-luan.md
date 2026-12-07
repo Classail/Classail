@@ -66,3 +66,4 @@ Kiểm ngày 22/11/2026 trên "Gemini API Additional Terms of Service" (`ai.goog
 - Thêm phụ thuộc `@google/genai`; khoá `GEMINI_API_KEY` chỉ ở máy chủ (Render), không commit, không đưa vào app hay web.
 - Dữ liệu gửi đi là ảnh vùng trả lời không danh tính. Chỉ dùng với sinh viên thật khi khoá ở gói Paid Services (mục "Điều khoản dữ liệu của Gemini API"); `docs/operations/data-policy.md` mục 4 ghi cùng hiện trạng.
 - Đổi nhà cung cấp chỉ cần cài đặt khác của cổng `EssayGrader` và đổi provider ở `essay-exams.module.ts`.
+- Kiểm duyệt quiz công khai (RB-99) chuyển sang ADR-0010 (05/12/2026): chọn nhà cung cấp và mô hình bằng `QUIZ_MODERATION_PROVIDER`, `QUIZ_MODERATION_MODEL`, không bắt buộc Gemini; mục "Quyết định" ở trên chỉ còn đúng cho chấm tự luận.

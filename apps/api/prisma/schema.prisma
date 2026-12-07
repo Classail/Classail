@@ -105,6 +105,44 @@ enum AttemptStatus {
   AUTO_CLOSED
 }
 
+/// Lý do lượt bị chốt (AUTO_CLOSED, RB-15): giáo viên đóng bài, hết giờ (RB-109), vượt số lần vi phạm (RB-108).
+enum AttemptCloseReason {
+  ASSIGNMENT_CLOSED
+  TIME_UP
+  VIOLATIONS
+}
+
+/// Loại vi phạm khi làm bài (RB-108). LEAVE_PAGE, FULLSCREEN_EXIT, SCREENSHOT_KEY tính vào giới hạn; COPY, PASTE,
+/// CONTEXT_MENU chỉ ghi nhận.
+enum AttemptViolationType {
+  LEAVE_PAGE
+  FULLSCREEN_EXIT
+  SCREENSHOT_KEY
+  COPY
+  PASTE
+  CONTEXT_MENU
+}
+
+/// Giải đấu: ĐĂNG KÝ → ĐANG DIỄN RA → KẾT THÚC (RB-111).
+enum TournamentStatus {
+  REGISTRATION
+  RUNNING
+  ENDED
+}
+
+/// Hình thức một vòng giải đấu (RB-112).
+enum TournamentRoundKind {
+  LIVE
+  ASSIGNMENT
+}
+
+/// PENDING: đã thêm, chưa mở hoạt động. RUNNING: phiên live hoặc bài giao đang chạy. ENDED: điểm vòng đã chốt.
+enum TournamentRoundStatus {
+  PENDING
+  RUNNING
+  ENDED
+}
+
 /// OPEN: ai có PIN cũng vào. CLASS: chỉ người trong danh sách lớp (RB-22).
 enum LiveKind {
   OPEN
@@ -270,9 +308,9 @@ model Account {
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  activeOrg          Organization?         @relation("ActiveOrganization", fields: [activeOrgId], references: [id], onDelete: SetNull)
-  memberships        OrgMember[]           @relation("MemberAccount")
-  invitationsSent    OrgMember[]           @relation("MemberInviter")
+  activeOrg          Organization?           @relation("ActiveOrganization", fields: [activeOrgId], references: [id], onDelete: SetNull)
+  memberships        OrgMember[]             @relation("MemberAccount")
+  invitationsSent    OrgMember[]             @relation("MemberInviter")
   notifications      Notification[]
   quizzes            Quiz[]
   classesOwned       Classroom[]
@@ -281,21 +319,23 @@ model Account {
   assignmentsGiven   AssignmentRecipient[]
   attempts           Attempt[]
   liveSessions       LiveSession[]
-  liveParticipations LiveParticipant[]     @relation("LiveParticipantAccount")
-  linkedLiveEntries  LiveParticipant[]     @relation("LiveParticipantLinked")
+  liveParticipations LiveParticipant[]       @relation("LiveParticipantAccount")
+  linkedLiveEntries  LiveParticipant[]       @relation("LiveParticipantLinked")
   subjects           Subject[]
   paperExams         PaperExam[]
-  paperSheets        PaperSheet[]          @relation("PaperSheetStudent")
+  paperSheets        PaperSheet[]            @relation("PaperSheetStudent")
   quizReports        QuizReport[]
   quizRatings        QuizRating[]
   quizPlays          QuizPlay[]
   essayExams         EssayExam[]
-  essayScripts       EssayScript[]         @relation("EssayScriptStudent")
-  essayScoreEvents   EssayScoreEvent[]     @relation("EssayScoreEventActor")
+  essayScripts       EssayScript[]           @relation("EssayScriptStudent")
+  essayScoreEvents   EssayScoreEvent[]       @relation("EssayScoreEventActor")
   games              Game[]
   examRooms          ExamRoom[]
   examSeatings       ExamSeating[]
   examParticipations ExamParticipant[]
+  tournamentsOwned   Tournament[]
+  tournamentEntries  TournamentParticipant[]
 
   @@map("accounts")
 }
@@ -402,6 +442,8 @@ model Quiz {
   moderations  QuizModeration[]
   ratings      QuizRating[]
   accountPlays QuizPlay[]
+
+  tournamentRounds TournamentRound[]
 
   @@index([ownerId])
   @@index([visibility, status])
@@ -521,22 +563,27 @@ model ClassMember {
 
 /// DR-05. questions là bản chụp nội dung quiz lúc giao (RB-04), kiểu QuestionSnapshot[] ở @aquora/contracts.
 model Assignment {
-  id        String           @id @default(uuid()) @db.Uuid
-  ownerId   String           @map("owner_id") @db.Uuid
-  quizId    String           @map("quiz_id") @db.Uuid
+  id               String           @id @default(uuid()) @db.Uuid
+  ownerId          String           @map("owner_id") @db.Uuid
+  quizId           String           @map("quiz_id") @db.Uuid
   /// null: giao bằng link, ai có tài khoản và link đều làm được.
-  classId   String?          @map("class_id") @db.Uuid
-  title     String
-  questions Json
-  status    AssignmentStatus @default(OPEN)
-  openedAt  DateTime         @default(now()) @map("opened_at") @db.Timestamptz(3)
-  closedAt  DateTime?        @map("closed_at") @db.Timestamptz(3)
+  classId          String?          @map("class_id") @db.Uuid
+  title            String
+  questions        Json
+  status           AssignmentStatus @default(OPEN)
+  openedAt         DateTime         @default(now()) @map("opened_at") @db.Timestamptz(3)
+  closedAt         DateTime?        @map("closed_at") @db.Timestamptz(3)
+  /// Giới hạn thời gian mỗi lượt, 1 đến 300 phút (CHECK trong migration); null: không giới hạn. Chốt lúc giao (RB-109).
+  timeLimitMinutes Int?             @map("time_limit_minutes")
+  /// AntiCheatSettings ở @aquora/contracts, chốt lúc giao (RB-107); null: không bật biện pháp nào.
+  antiCheat        Json?            @map("anti_cheat")
 
-  owner      Account               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  quiz       Quiz                  @relation(fields: [quizId], references: [id], onDelete: Restrict)
-  classroom  Classroom?            @relation(fields: [classId], references: [id], onDelete: SetNull)
-  recipients AssignmentRecipient[]
-  attempts   Attempt[]
+  owner           Account               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  quiz            Quiz                  @relation(fields: [quizId], references: [id], onDelete: Restrict)
+  classroom       Classroom?            @relation(fields: [classId], references: [id], onDelete: SetNull)
+  recipients      AssignmentRecipient[]
+  attempts        Attempt[]
+  tournamentRound TournamentRound?
 
   @@index([ownerId])
   @@index([classId])
@@ -558,20 +605,27 @@ model AssignmentRecipient {
 
 /// DR-06. Một lượt mỗi tài khoản mỗi bài (RB-11).
 model Attempt {
-  id           String        @id @default(uuid()) @db.Uuid
-  assignmentId String        @map("assignment_id") @db.Uuid
-  accountId    String        @map("account_id") @db.Uuid
-  status       AttemptStatus @default(IN_PROGRESS)
-  currentIndex Int           @default(0) @map("current_index")
+  id             String              @id @default(uuid()) @db.Uuid
+  assignmentId   String              @map("assignment_id") @db.Uuid
+  accountId      String              @map("account_id") @db.Uuid
+  status         AttemptStatus       @default(IN_PROGRESS)
+  currentIndex   Int                 @default(0) @map("current_index")
   /// Tăng mỗi lần lưu đáp án; phát hiện ghi từ thiết bị khác (RB-13, S-08).
-  version      Int           @default(1)
-  startedAt    DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
-  submittedAt  DateTime?     @map("submitted_at") @db.Timestamptz(3)
-  closedAt     DateTime?     @map("closed_at") @db.Timestamptz(3)
+  version        Int                 @default(1)
+  startedAt      DateTime            @default(now()) @map("started_at") @db.Timestamptz(3)
+  submittedAt    DateTime?           @map("submitted_at") @db.Timestamptz(3)
+  closedAt       DateTime?           @map("closed_at") @db.Timestamptz(3)
+  /// startedAt + timeLimitMinutes của bài, đặt khi tạo lượt; null khi bài không giới hạn (RB-109).
+  deadlineAt     DateTime?           @map("deadline_at") @db.Timestamptz(3)
+  /// Chỉ có khi status = AUTO_CLOSED (RB-15).
+  closeReason    AttemptCloseReason? @map("close_reason")
+  /// Số vi phạm tính giới hạn (RB-108), máy chủ tự đếm; bằng số dòng counted = true trong attempt_violations.
+  violationCount Int                 @default(0) @map("violation_count")
 
-  assignment Assignment      @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  account    Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  assignment Assignment         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  account    Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
   answers    AttemptAnswer[]
+  violations AttemptViolation[]
 
   @@unique([assignmentId, accountId])
   @@map("attempts")
@@ -590,6 +644,27 @@ model AttemptAnswer {
 
   @@id([attemptId, questionIndex])
   @@map("attempt_answers")
+}
+
+/// Một vi phạm khi làm bài (RB-108, DR-31). Không lưu ảnh màn hình hay nội dung đã sao chép.
+model AttemptViolation {
+  id         String               @id @default(uuid()) @db.Uuid
+  attemptId  String               @map("attempt_id") @db.Uuid
+  type       AttemptViolationType
+  /// Mã do trình duyệt sinh cho mỗi sự kiện; gửi lặp cùng mã không ghi thêm.
+  eventId    String               @map("event_id")
+  /// false: chỉ ghi nhận (COPY, PASTE, CONTEXT_MENU) hoặc trùng loại trong 2 giây.
+  counted    Boolean
+  /// Giờ máy chủ nhận sự kiện; dùng để đếm và hiển thị.
+  occurredAt DateTime             @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  /// Giờ thiết bị báo, chỉ để tham khảo (sự kiện gửi lại sau khi mất mạng).
+  clientAt   DateTime?            @map("client_at") @db.Timestamptz(3)
+
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, eventId])
+  @@index([attemptId, occurredAt])
+  @@map("attempt_violations")
 }
 
 // ---------- Live ----------
@@ -612,6 +687,8 @@ model LiveSession {
   pin               String
   status            LiveStatus      @default(WAITING)
   hideAvatars       Boolean         @default(false) @map("hide_avatars")
+  /// Điểm theo tốc độ (RB-110): chọn khi tạo phiên, mặc định tắt, không đổi sau khi bắt đầu.
+  speedScoring      Boolean         @default(false) @map("speed_scoring")
   questions         Json
   /// Câu đang mở ở chế độ giáo viên chuyển; null khi chưa bắt đầu.
   currentIndex      Int?            @map("current_index")
@@ -622,10 +699,12 @@ model LiveSession {
   endedAt           DateTime?       @map("ended_at") @db.Timestamptz(3)
   endedEarly        Boolean         @default(false) @map("ended_early")
 
-  owner        Account           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  quiz         Quiz              @relation(fields: [quizId], references: [id], onDelete: Restrict)
-  classroom    Classroom?        @relation(fields: [classId], references: [id], onDelete: SetNull)
-  participants LiveParticipant[]
+  owner           Account           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  quiz            Quiz              @relation(fields: [quizId], references: [id], onDelete: Restrict)
+  classroom       Classroom?        @relation(fields: [classId], references: [id], onDelete: SetNull)
+  participants    LiveParticipant[]
+  /// Phiên là một vòng giải đấu thì chỉ nhận người chơi còn trong giải, bằng tài khoản (RB-112).
+  tournamentRound TournamentRound?
 
   // RB-06: hai phiên chưa ENDED không trùng PIN; phiên đã kết thúc được dùng lại PIN.
   @@unique([pin], map: "live_sessions_active_pin_key", where: raw("status <> 'ENDED'"))
@@ -688,7 +767,7 @@ model LiveAnswer {
   response      Json?
   /// null với dạng không chấm (POLL, OPEN_ENDED, RB-17a).
   correct       Boolean?
-  /// 100 nếu đúng, 0 nếu sai hoặc không chấm; không có điểm tốc độ (RB-17).
+  /// 100 nếu đúng, 0 nếu sai hoặc không chấm (RB-17); phiên bật điểm tốc độ thì câu đúng 50 đến 100 (RB-110).
   points        Int
   answeredAt    DateTime  @default(now()) @map("answered_at") @db.Timestamptz(3)
 
@@ -851,25 +930,25 @@ model QuizRating {
 /// xoá. Không ghi email, tên, đáp án hay token. action lấy từ AUDIT_ACTIONS ở @aquora/contracts.
 /// Kiểm duyệt quiz công khai (DR-28, RB-99): kết quả AI và quyết định của quản trị nền tảng, cùng vòng đời quiz.
 model QuizModeration {
-  id             String                @id @default(uuid()) @db.Uuid
-  quizId         String                @map("quiz_id") @db.Uuid
+  id             String                 @id @default(uuid()) @db.Uuid
+  quizId         String                 @map("quiz_id") @db.Uuid
   /// quizzes.version lúc kiểm: nội dung đổi sau đó thì lần kiểm này không còn áp dụng.
-  quizVersion    Int                   @map("quiz_version")
+  quizVersion    Int                    @map("quiz_version")
   trigger        QuizModerationTrigger
   /// null ở dòng ẩn, bỏ ẩn của quản trị nền tảng (không gọi AI).
   verdict        QuizModerationVerdict?
   /// Nhóm nội dung AI nghi ngờ (QUIZ_MODERATION_CATEGORIES ở contracts); rỗng khi an toàn hay lỗi.
   categories     String[]
   /// Lý do ngắn của AI, hoặc mô tả lỗi khi verdict = ERROR.
-  aiReason       String                @default("") @map("ai_reason")
-  aiModel        String?               @map("ai_model")
-  checkedAt      DateTime              @map("checked_at") @db.Timestamptz(3)
+  aiReason       String                 @default("") @map("ai_reason")
+  aiModel        String?                @map("ai_model")
+  checkedAt      DateTime               @map("checked_at") @db.Timestamptz(3)
   status         QuizModerationStatus
-  decidedById    String?               @map("decided_by_id") @db.Uuid
-  decidedAt      DateTime?             @map("decided_at") @db.Timestamptz(3)
+  decidedById    String?                @map("decided_by_id") @db.Uuid
+  decidedAt      DateTime?              @map("decided_at") @db.Timestamptz(3)
   /// Lý do quản trị nền tảng ghi khi từ chối, ẩn hay bỏ ẩn; lý do từ chối, ẩn được gửi chủ quiz (RB-98, RB-68).
-  decisionReason String?               @map("decision_reason")
-  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  decisionReason String?                @map("decision_reason")
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
 
   quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
 
@@ -1175,4 +1254,75 @@ model ExamIncident {
 
   @@index([seatingId, at])
   @@map("exam_incidents")
+}
+
+/// Giải đấu nhiều vòng (BR-31, RB-111 đến RB-113, DR-32). Làm trên nhánh riêng, không chặn v1.0.
+model Tournament {
+  id          String           @id @default(uuid()) @db.Uuid
+  ownerId     String           @map("owner_id") @db.Uuid
+  /// 1 đến 120 ký tự sau khi trim.
+  name        String
+  description String?
+  /// 6 ký tự chữ in hoa và số, không trùng giữa các giải chưa kết thúc (RB-111).
+  code        String
+  status      TournamentStatus @default(REGISTRATION)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt   DateTime?        @map("started_at") @db.Timestamptz(3)
+  endedAt     DateTime?        @map("ended_at") @db.Timestamptz(3)
+
+  owner        Account                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  participants TournamentParticipant[]
+  rounds       TournamentRound[]
+
+  @@unique([code], map: "tournaments_active_code_key", where: raw("status <> 'ENDED'"))
+  @@index([ownerId])
+  @@map("tournaments")
+}
+
+/// Người chơi của giải: chỉ tài khoản (RB-111). Điểm lấy từ phiên live và bài giao của từng vòng, không lưu ở đây.
+model TournamentParticipant {
+  id                   String   @id @default(uuid()) @db.Uuid
+  tournamentId         String   @map("tournament_id") @db.Uuid
+  accountId            String   @map("account_id") @db.Uuid
+  /// Tên hiển thị trong giải, 1 đến 16 ký tự (RB-40).
+  name                 String
+  joinedAt             DateTime @default(now()) @map("joined_at") @db.Timestamptz(3)
+  /// Thứ tự vòng mà sau đó người này bị loại vì ngoài top N (RB-113); null: còn trong giải.
+  eliminatedAfterRound Int?     @map("eliminated_after_round")
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  account    Account    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, accountId])
+  @@index([accountId])
+  @@map("tournament_participants")
+}
+
+/// Một vòng giải đấu: một phiên live hoặc một bài giao mở từ quiz của chủ giải (RB-112).
+model TournamentRound {
+  id            String                @id @default(uuid()) @db.Uuid
+  tournamentId  String                @map("tournament_id") @db.Uuid
+  /// Thứ tự vòng, bắt đầu từ 1.
+  roundIndex    Int                   @map("round_index")
+  kind          TournamentRoundKind
+  quizId        String                @map("quiz_id") @db.Uuid
+  /// Có khi vòng đã mở; đúng một trong hai theo kind.
+  liveSessionId String?               @unique @map("live_session_id") @db.Uuid
+  assignmentId  String?               @unique @map("assignment_id") @db.Uuid
+  status        TournamentRoundStatus @default(PENDING)
+  /// Số người giữ lại sau vòng (RB-113); null: không loại.
+  keepTopN      Int?                  @map("keep_top_n")
+  /// Tuỳ chọn vòng chụp lúc thêm vòng, dùng khi mở vòng (RB-112): { live?: {...} } hoặc { assignment?: {...} }.
+  settings      Json                  @default("{}")
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt     DateTime?             @map("started_at") @db.Timestamptz(3)
+  endedAt       DateTime?             @map("ended_at") @db.Timestamptz(3)
+
+  tournament  Tournament   @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  quiz        Quiz         @relation(fields: [quizId], references: [id], onDelete: Restrict)
+  liveSession LiveSession? @relation(fields: [liveSessionId], references: [id], onDelete: SetNull)
+  assignment  Assignment?  @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+
+  @@unique([tournamentId, roundIndex])
+  @@map("tournament_rounds")
 }

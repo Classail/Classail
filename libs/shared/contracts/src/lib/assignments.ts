@@ -13,11 +13,93 @@ import type {
   CompletionStatus,
 } from './statuses';
 
+// ---------- Giới hạn thời gian và chống gian lận (BRD v1.0 RB-107 đến RB-109, khung SCRUM-273) ----------
+
+/** Giới hạn thời gian mỗi lượt, phút (RB-109). */
+export const ASSIGNMENT_TIME_LIMIT_MIN_MINUTES = 1;
+export const ASSIGNMENT_TIME_LIMIT_MAX_MINUTES = 300;
+/** Nhắc người học khi còn các mốc này (giây) trước hạn (RB-109). */
+export const ATTEMPT_DEADLINE_REMINDERS_SECONDS = [300, 60] as const;
+
+/** Số lần vi phạm tối đa giảng viên đặt được (RB-107 mục f). */
+export const ANTI_CHEAT_MAX_VIOLATIONS_MIN = 1;
+export const ANTI_CHEAT_MAX_VIOLATIONS_MAX = 20;
+/** Sự kiện cùng loại cách nhau dưới khoảng này (ms) tính một lần (RB-108). */
+export const VIOLATION_DEDUP_WINDOW_MS = 2000;
+
+/**
+ * Cài đặt chống gian lận của một bài giao (RB-107), chốt lúc giao. null ở bài giao: không bật biện pháp nào.
+ * Mọi cờ mặc định false.
+ */
+export interface AntiCheatSettings {
+  /** (a) Ghi nhận rời trang: chuyển tab, thu nhỏ, cửa sổ mất focus. */
+  detectLeavePage: boolean;
+  /** (b) Yêu cầu toàn màn hình trên máy tính; trình duyệt không hỗ trợ thì chỉ áp dụng (a). */
+  requireFullscreen: boolean;
+  /** (c) Chặn sao chép, cắt, dán và chuột phải trong đề. */
+  blockCopy: boolean;
+  /** (d) Làm mờ đề khi rời trang hoặc mất focus. */
+  blurOnLeave: boolean;
+  /** (e) Hình mờ họ tên và MSSV của người làm trên đề. */
+  watermark: boolean;
+  /** (f) ANTI_CHEAT_MAX_VIOLATIONS_MIN đến _MAX; vượt thì máy chủ chốt lượt. null: chỉ ghi nhận. */
+  maxViolations: number | null;
+}
+
+/** Loại vi phạm (RB-108); khớp enum AttemptViolationType ở schema. */
+export const ATTEMPT_VIOLATION_TYPES = [
+  'LEAVE_PAGE',
+  'FULLSCREEN_EXIT',
+  'SCREENSHOT_KEY',
+  'COPY',
+  'PASTE',
+  'CONTEXT_MENU',
+] as const;
+export type AttemptViolationType = (typeof ATTEMPT_VIOLATION_TYPES)[number];
+/** Loại tính vào giới hạn maxViolations; các loại còn lại chỉ ghi nhận (RB-108). */
+export const COUNTED_VIOLATION_TYPES: readonly AttemptViolationType[] = [
+  'LEAVE_PAGE',
+  'FULLSCREEN_EXIT',
+  'SCREENSHOT_KEY',
+];
+
+/** Lý do lượt bị chốt (AUTO_CLOSED, RB-15); khớp enum AttemptCloseReason ở schema. */
+export type AttemptCloseReason = 'ASSIGNMENT_CLOSED' | 'TIME_UP' | 'VIOLATIONS';
+
+/** POST /attempts/{attemptId}/violations (RB-108) */
+export interface RecordViolationRequest {
+  /** Mã do trình duyệt sinh (UUID) cho mỗi sự kiện; gửi lặp cùng mã không đếm thêm. */
+  eventId: string;
+  type: AttemptViolationType;
+  /** Giờ thiết bị lúc xảy ra, chỉ để tham khảo khi gửi lại sau mất mạng. */
+  clientAt?: IsoDate;
+}
+
+export interface RecordViolationResponse {
+  /** false: loại chỉ ghi nhận, trùng loại trong VIOLATION_DEDUP_WINDOW_MS hoặc gửi lặp. */
+  counted: boolean;
+  /** Số vi phạm tính giới hạn sau sự kiện này, do máy chủ đếm. */
+  violationCount: number;
+  maxViolations: number | null;
+  /** maxViolations − violationCount (không âm); null khi chỉ ghi nhận. */
+  remaining: number | null;
+  /** AUTO_CLOSED khi vừa vượt giới hạn. */
+  status: AttemptStatus;
+  closeReason: AttemptCloseReason | null;
+}
+
+/** Số vi phạm theo loại của một người (trang theo dõi, báo cáo, tệp Excel; RB-108). */
+export type ViolationCounts = Partial<Record<AttemptViolationType, number>>;
+
 /** POST /assignments */
 export interface CreateAssignmentRequest {
   quizId: Id;
   /** null: giao bằng link (ai có tài khoản và link đều làm được). */
   classId: Id | null;
+  /** ASSIGNMENT_TIME_LIMIT_MIN_MINUTES đến _MAX; null hoặc bỏ trống: không giới hạn (RB-109). */
+  timeLimitMinutes?: number | null;
+  /** null hoặc bỏ trống: không bật biện pháp nào (RB-107). */
+  antiCheat?: AntiCheatSettings | null;
 }
 
 export interface AssignmentQuery {
@@ -55,6 +137,10 @@ export interface AssignmentSummary {
   submittedCount: number;
   openedAt: IsoDate;
   closedAt: IsoDate | null;
+  /** TODO(SCRUM-280): luôn trả; null là không giới hạn (RB-109). */
+  timeLimitMinutes?: number | null;
+  /** TODO(SCRUM-275): luôn trả; null là không bật (RB-107). */
+  antiCheat?: AntiCheatSettings | null;
 }
 
 export interface RecipientProgress {
@@ -65,6 +151,11 @@ export interface RecipientProgress {
   activated?: boolean;
   answeredCount: number;
   submittedAt: IsoDate | null;
+  /** Có khi status = AUTO_CLOSED (RB-15). TODO(SCRUM-280) */
+  closeReason?: AttemptCloseReason | null;
+  /** Số vi phạm tính giới hạn và số theo từng loại (RB-108). TODO(SCRUM-276) */
+  violationCount?: number;
+  violations?: ViolationCounts;
 }
 
 /** GET /assignments/{id} (T-08) */
@@ -90,6 +181,9 @@ export interface MyAssignmentView {
   /** Có sau khi đóng bài (RB-16). */
   correctCount: number | null;
   openedAt: IsoDate;
+  /** Hiện trước khi bắt đầu lượt (RB-107, RB-109). TODO(SCRUM-280, SCRUM-275): luôn trả. */
+  timeLimitMinutes?: number | null;
+  antiCheat?: AntiCheatSettings | null;
 }
 
 /** GET /attempts/{id} (S-04) */
@@ -106,6 +200,15 @@ export interface AttemptView {
   version: number;
   startedAt: IsoDate;
   submittedAt: IsoDate | null;
+  /** Hạn của lượt theo giờ máy chủ; null: không giới hạn (RB-109). TODO(SCRUM-280) */
+  deadlineAt?: IsoDate | null;
+  /** Giờ máy chủ lúc trả để web đếm ngược không phụ thuộc đồng hồ máy (NFR-09). TODO(SCRUM-280) */
+  serverTime?: IsoDate;
+  /** Có khi status = AUTO_CLOSED (RB-15). */
+  closeReason?: AttemptCloseReason | null;
+  /** Cài đặt chống gian lận của bài và số vi phạm đã tính (RB-107, RB-108). TODO(SCRUM-275) */
+  antiCheat?: AntiCheatSettings | null;
+  violationCount?: number;
 }
 
 /** PUT /attempts/{id}/answers/{questionIndex} */
@@ -135,6 +238,8 @@ export interface AttemptResult {
   attemptId: Id;
   title: string;
   status: AttemptStatus;
+  /** Có khi status = AUTO_CLOSED (RB-15). TODO(SCRUM-280) */
+  closeReason?: AttemptCloseReason | null;
   correctCount: number;
   questionCount: number;
   /** POINTS_PER_CORRECT x số câu đúng (RB-17). */

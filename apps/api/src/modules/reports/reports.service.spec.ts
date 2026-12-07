@@ -135,6 +135,7 @@ function session(
   overrides: Partial<LiveSessionWithResults> = {},
 ): LiveSessionWithResults {
   return {
+    speedScoring: false,
     id: SESSION_ID,
     ownerId: HA.id,
     quizId: 'quiz-1',
@@ -196,6 +197,9 @@ function attempt(overrides: {
     startedAt: overrides.startedAt ?? NOW,
     submittedAt: overrides.submittedAt ?? (status === 'SUBMITTED' ? NOW : null),
     closedAt: overrides.closedAt ?? (status === 'AUTO_CLOSED' ? NOW : null),
+    deadlineAt: null,
+    closeReason: null,
+    violationCount: 0,
     answers: liveAnswers(
       id,
       overrides.choices ?? [],
@@ -215,6 +219,8 @@ function assignment(
   overrides: Partial<AssignmentWithResults> = {},
 ): AssignmentWithResults {
   return {
+    timeLimitMinutes: null,
+    antiCheat: null,
     id: ASSIGNMENT_ID,
     ownerId: HA.id,
     quizId: 'quiz-1',

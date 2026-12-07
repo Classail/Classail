@@ -118,6 +118,15 @@ export class CreateLiveDto implements CreateLiveRequest {
   @Min(10, { message: 'Thời lượng mỗi câu từ 10 đến 300 giây.' })
   @Max(300, { message: 'Thời lượng mỗi câu từ 10 đến 300 giây.' })
   questionDuration?: number;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'Điểm theo tốc độ: câu đúng 50 đến 100 điểm theo thời gian trả lời; không đổi sau khi bắt đầu (RB-110).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  speedScoring?: boolean;
 }
 
 export class UpdateLiveDto implements UpdateLiveRequest {

@@ -36,6 +36,7 @@ export const AUDIT_ACTIONS = [
   'assignment.update',
   'assignment.reopen',
   'assignment.regrade',
+  'attempt.violation_lock',
   'paper_exam.publish',
   // Phòng thi (BRD v1.0 RB-91)
   'exam_seating.finish',
@@ -47,6 +48,12 @@ export const AUDIT_ACTIONS = [
   'live.next_question',
   'live.participant_kick',
   'live.regrade',
+  // Giải đấu (RB-111 đến RB-113)
+  'tournament.create',
+  'tournament.round_add',
+  'tournament.round_start',
+  'tournament.eliminate',
+  'tournament.end',
   // Tài khoản
   'account.delete',
 ] as const;
@@ -106,5 +113,14 @@ export const RATE_LIMITS = {
    * một IP vẫn ghi được lượt chơi (điều kiện chấm sao, RB-102); khách đếm theo IP.
    */
   recordPlay: { limit: 60, windowSeconds: 600, by: 'account' },
+  /** Sự kiện vi phạm của một tài khoản (RB-108); đủ cho 2 sự kiện mỗi 10 giây trong 10 phút. */
+  recordViolation: { limit: 120, windowSeconds: 600, by: 'account' },
+  /** Mã giải sai (RB-111), như joinRoom. */
+  joinTournament: {
+    limit: 20,
+    windowSeconds: 60,
+    by: 'ip',
+    countOnly: 'failures',
+  },
 } as const satisfies Record<string, RateLimitRule>;
 export type RateLimitKey = keyof typeof RATE_LIMITS;

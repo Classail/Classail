@@ -165,6 +165,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         where: { assignmentId, status: 'IN_PROGRESS' },
         data: {
           status: 'AUTO_CLOSED',
+          closeReason: 'ASSIGNMENT_CLOSED',
           closedAt: at,
           version: { increment: 1 },
         },
@@ -411,6 +412,23 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
   ): Promise<AnyQuestionSnapshot[]> {
     throw new NotImplementedException(
       `TODO(SCRUM-249): $transaction: SELECT … FOR UPDATE bài ${assignmentId}, ${mutate.name || 'mutate'}(questions), assignment.update questions`,
+    );
+  }
+
+  closeAttemptIfExpired(
+    attemptId: string,
+    at: Date,
+  ): Promise<AttemptWithAssignment | null> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-280): attempt.updateMany lượt ${attemptId} IN_PROGRESS, deadlineAt ≤ ${at.toISOString()} → AUTO_CLOSED, TIME_UP, rồi đọc lại`,
+    );
+  }
+
+  recordViolation(
+    data: Parameters<AssignmentsRepository['recordViolation']>[0],
+  ): ReturnType<AssignmentsRepository['recordViolation']> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-275): $transaction khoá lượt ${data.attemptId}, ghi attempt_violations ${data.type}, tăng violation_count, chốt VIOLATIONS khi vượt`,
     );
   }
 

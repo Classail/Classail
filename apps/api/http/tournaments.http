@@ -1,0 +1,144 @@
+# Giải đấu nhiều vòng (BRD v1.0 BR-31, RB-111 đến RB-113). Đặc tả: docs/backend/rest-api.md mục Tournaments.
+# Khung SCRUM-273: mọi request trả 501 NOT_IMPLEMENTED tới khi SCRUM-278 xong.
+# Thứ tự: "loginTeacher", "loginLearner", "createTournament", phía người chơi "joinTournament",
+# rồi "addLiveRound", "startRound", chơi phiên live như live.http, "finishRound", "standings".
+# Chủ giải: Nguyễn Thu Hà. Người chơi: Trần Minh.
+# Cẩn thận: database dùng chung cả nhóm. Các request sửa dùng giải mới tạo ở "createTournament".
+
+@teacherEmail = ha.nt@hcmus.edu.vn
+@learnerEmail = minh.tran@hcmus.edu.vn
+@teacherToken = {{loginTeacher.response.body.$.access_token}}
+@learnerToken = {{loginLearner.response.body.$.access_token}}
+# Quiz "Ôn tập C++ cơ bản" (đã xuất bản, riêng tư) của giảng viên
+@quizId = 0c000000-0000-4000-8000-000000000003
+@tournamentId = {{createTournament.response.body.$.id}}
+@tournamentCode = {{createTournament.response.body.$.code}}
+@participantId = 00000000-0000-4000-8000-000000000000
+
+### Đăng nhập giảng viên (chủ giải)
+# @name loginTeacher
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{teacherEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Đăng nhập người học (người chơi)
+# @name loginLearner
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{learnerEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Tạo giải; hệ thống cấp mã 6 ký tự (RB-111)
+# @name createTournament
+POST {{baseUrl}}/tournaments
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "name": "Đấu trường CSC10004 HK1 2026-2027",
+  "description": "Ba vòng ôn tập C++ cho lớp CSC10004."
+}
+
+### Giải của tôi (chủ giải)
+GET {{baseUrl}}/tournaments
+Authorization: Bearer {{teacherToken}}
+
+### Chi tiết giải (chủ giải thấy mã)
+GET {{baseUrl}}/tournaments/{{tournamentId}}
+Authorization: Bearer {{teacherToken}}
+
+### Đổi tên, mô tả
+PATCH {{baseUrl}}/tournaments/{{tournamentId}}
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "name": "Đấu trường CSC10004 (CLC)",
+  "description": null
+}
+
+### Người chơi vào giải bằng mã (giới hạn joinTournament; RB-111, RB-40)
+# @name joinTournament
+POST {{baseUrl}}/tournaments/join
+Authorization: Bearer {{learnerToken}}
+Content-Type: application/json
+
+{
+  "code": "{{tournamentCode}}",
+  "name": "Minh"
+}
+
+### Giải của tôi (người chơi)
+GET {{baseUrl}}/tournaments
+Authorization: Bearer {{learnerToken}}
+
+### Chủ giải loại người chơi khi giải còn đăng ký (lấy participantId từ dữ liệu, RB-111)
+DELETE {{baseUrl}}/tournaments/{{tournamentId}}/participants/{{participantId}}
+Authorization: Bearer {{teacherToken}}
+
+### Thêm vòng live (RB-112)
+# @name addLiveRound
+POST {{baseUrl}}/tournaments/{{tournamentId}}/rounds
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "quizId": "{{quizId}}",
+  "kind": "LIVE",
+  "live": {
+    "advanceMode": "TEACHER",
+    "questionDuration": 30,
+    "speedScoring": true
+  }
+}
+
+### Thêm vòng bài tự làm (RB-112, RB-107, RB-109)
+POST {{baseUrl}}/tournaments/{{tournamentId}}/rounds
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "quizId": "{{quizId}}",
+  "kind": "ASSIGNMENT",
+  "assignment": {
+    "timeLimitMinutes": 15,
+    "antiCheat": null
+  }
+}
+
+### Mở vòng 1: tạo phiên live cho người chơi còn trong giải; giải chuyển sang đang diễn ra
+# @name startRound
+POST {{baseUrl}}/tournaments/{{tournamentId}}/rounds/1/start
+Authorization: Bearer {{teacherToken}}
+
+### Chốt vòng 1 sau khi phiên live kết thúc, giữ top 2 (RB-113)
+# @name finishRound
+POST {{baseUrl}}/tournaments/{{tournamentId}}/rounds/1/finish
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "keepTopN": 2
+}
+
+### Bảng điểm giải (chủ giải: toàn bộ)
+# @name standings
+GET {{baseUrl}}/tournaments/{{tournamentId}}/standings
+Authorization: Bearer {{teacherToken}}
+
+### Bảng điểm giải (người chơi: 10 dòng đầu và dòng của mình)
+GET {{baseUrl}}/tournaments/{{tournamentId}}/standings
+Authorization: Bearer {{learnerToken}}
+
+### Kết thúc giải khi không có vòng đang chạy (RB-113)
+POST {{baseUrl}}/tournaments/{{tournamentId}}/end
+Authorization: Bearer {{teacherToken}}

@@ -113,9 +113,10 @@ Chính sách giữ 12 tháng và tác vụ xoá log định kỳ còn cần ch�
 | Quiz                | `quiz.publish` (gồm bản sửa), `quiz.visibility_change`, `quiz.delete`                                                                                             |
 | Kiểm duyệt          | `quiz.public_hide`, `quiz.public_unhide`, `quiz.moderation_approve`, `quiz.moderation_reject`, `quiz.reports_dismiss`                                             |
 | Lớp                 | `class.create`, `class.code_reset`, `class.archive`, `class.unarchive`, `class.learner_remove`, `class.roster_import`, `class.learner_add`                        |
-| Bài giao / bài giấy | `assignment.create`, `assignment.update`, `assignment.reopen`, `assignment.close`, `assignment.regrade`, `paper_exam.publish`                                     |
+| Bài giao / bài giấy | `assignment.create`, `assignment.update`, `assignment.reopen`, `assignment.close`, `assignment.regrade`, `attempt.violation_lock`, `paper_exam.publish`           |
 | Buổi thi            | `exam_seating.finish`, `exam_seating.reopen`                                                                                                                      |
 | Live                | `live.create`, `live.start`, `live.next_question`, `live.end`, `live.participant_kick`, `live.regrade`                                                            |
+| Giải đấu            | `tournament.create`, `tournament.round_add`, `tournament.round_start`, `tournament.eliminate`, `tournament.end`                                                   |
 
 Nhập roster ghi một `class.roster_import` sau transaction và `org.invite` cho từng tài khoản mới chờ kích hoạt. Gửi lại kích hoạt từ lớp cũng ghi `org.invite_resend`. Chuyển khỏi câu cuối chỉ ghi `live.end`; tự chuyển câu theo từng người ở chế độ AUTO không ghi `live.next_question`.
 
