@@ -15,7 +15,7 @@
 #   secrets.PRODUCTION_DIRECT_URL             chuỗi Session pooler (cổng 5432) của dự án Supabase production
 #   secrets.RENDER_PRODUCTION_DEPLOY_HOOK_URL Deploy Hook của dịch vụ API production trên Render
 #   vars.PRODUCTION_API_URL                   địa chỉ API production, không có `/` ở cuối
-#   vars.PRODUCTION_WEB_URL                   địa chỉ web production (chỉ để ghi vào tóm tắt), không bắt buộc
+#   vars.PRODUCTION_WEB_URL                   địa chỉ web production (tóm tắt, smoke kiểm CORS), không bắt buộc
 name: deploy-production
 
 on:
@@ -185,6 +185,13 @@ jobs:
           done
           echo "::error::API production không sẵn sàng sau khoảng 11 phút. Web chưa được cập nhật. Xem log trên Render; quay lại bằng nút Rollback trên Render nếu cần."
           exit 1
+
+      # Chỉ GET và OPTIONS, không ghi database (docs/testing/ci-cd.md mục 3). Lỗi thì dừng trước khi đẩy web.
+      # Web lúc này vẫn là bản cũ: bước này kiểm API mới nhận origin của web production.
+      - name: Smoke sau deploy
+        env:
+          WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+        run: node tools/scripts/smoke-after-deploy.mjs
 
       - name: Đẩy nhánh release để Vercel build web production
         run: |

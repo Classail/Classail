@@ -90,6 +90,21 @@ jobs:
       - run: pnpm nx format:check
       # Khoá cấu trúc apps/api/src (ADR-0002 mục 5): thêm hay xoá tệp mà không sửa structure.json thì lỗi.
       - run: pnpm nx run api:check-structure
+      # Migration đã áp lên staging, production thì không sửa, xoá hay đổi tên; đổi schema bằng migration mới
+      # (AGENTS.md, docs/testing/ci-cd.md mục 2).
+      - name: Không sửa migration đã có
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          git fetch --quiet origin "$BASE_REF"
+          changed=$(git diff --name-status --diff-filter=MDR "origin/$BASE_REF...HEAD" -- apps/api/prisma/migrations || true)
+          if [ -n "$changed" ]; then
+            echo "::error::PR sửa, xoá hoặc đổi tên migration đã có. Thêm migration mới thay vì sửa:"
+            echo "$changed"
+            exit 1
+          fi
+          echo "Không có migration cũ bị sửa."
       # Chữ hiện cho người dùng ở web phải qua i18n (F54, RB-96): chuỗi tiếng Việt viết cứng thì lỗi.
       - run: pnpm nx run-many -t check-i18n
       - run: pnpm nx affected -t lint test build typecheck

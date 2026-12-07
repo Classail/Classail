@@ -138,13 +138,14 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
 
 **Settings → Environments → New environment `staging`:**
 
-| Loại     | Tên                      | Giá trị                                      |
-| -------- | ------------------------ | -------------------------------------------- |
-| Secret   | `STAGING_DIRECT_URL`     | Session pooler (cổng 5432) của staging       |
-| Secret   | `RENDER_DEPLOY_HOOK_URL` | Deploy Hook ở 1.3                            |
-| Variable | `STAGING_API_URL`        | địa chỉ API trên Render, không có `/` ở cuối |
+| Loại     | Tên                      | Giá trị                                                                                                                |
+| -------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Secret   | `STAGING_DIRECT_URL`     | Session pooler (cổng 5432) của staging                                                                                 |
+| Secret   | `RENDER_DEPLOY_HOOK_URL` | Deploy Hook ở 1.3                                                                                                      |
+| Variable | `STAGING_API_URL`        | địa chỉ API trên Render, không có `/` ở cuối                                                                           |
+| Variable | `STAGING_WEB_URL`        | địa chỉ web staging (`https://aquora-dev.vercel.app`), không bắt buộc: smoke sau deploy dùng để kiểm CORS và trang web |
 
-Chạy lại **Actions → deploy-staging → Run workflow**: lần này workflow migrate, deploy và chờ `/api/v1/health` báo `"database":"up"`.
+Chạy lại **Actions → deploy-staging → Run workflow**: lần này workflow migrate, deploy, chờ `/api/v1/health` báo `"database":"up"` rồi chạy smoke chỉ đọc (`tools/scripts/smoke-after-deploy.mjs`, `docs/testing/ci-cd.md` mục 3). Smoke lỗi thì job đỏ, kết quả từng kiểm tra ở tóm tắt của lần chạy.
 
 `STAGING_API_URL` phải là **Variable**, không phải Secret: workflow đọc `vars.STAGING_API_URL`, đặt nhầm thành Secret thì bước deploy bị bỏ qua mà không báo đỏ.
 
@@ -153,7 +154,7 @@ Chạy lại **Actions → deploy-staging → Run workflow**: lần này workflo
 ## 2. Hằng ngày
 
 - Merge vào `main` → CI xanh → `deploy-staging` deploy API; Vercel deploy web. Theo dõi ở tab **Actions** và trang Vercel.
-- Sau deploy, kiểm tra nhanh: `GET <API>/api/v1/health`, Swagger ở `<API>/api/docs`, web mở được.
+- Sau deploy, `deploy-staging` tự chạy smoke chỉ đọc (health, route mở, 401 khi chưa đăng nhập, CORS, trang web). Chạy tay: `API_URL=<API> WEB_URL=<web> node tools/scripts/smoke-after-deploy.mjs`.
 - Lỗi thấy trên staging (log Render, log Supabase): tạo Bug nhãn `staging` theo `docs/bug-workflow.md`.
 
 ## 3. Quay lại bản ổn định

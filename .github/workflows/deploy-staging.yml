@@ -9,6 +9,8 @@
 #   secrets.STAGING_DIRECT_URL      chuỗi Session pooler (cổng 5432) của dự án Supabase staging
 #   secrets.RENDER_DEPLOY_HOOK_URL  Deploy Hook của dịch vụ API trên Render
 #   vars.STAGING_API_URL            địa chỉ API staging, ví dụ https://aquora-api-staging.onrender.com
+#   vars.STAGING_WEB_URL            địa chỉ web staging, ví dụ https://aquora-dev.vercel.app (không bắt buộc: thiếu thì
+#                                   smoke sau deploy bỏ qua kiểm tra CORS và trang web)
 name: deploy-staging
 
 on:
@@ -129,3 +131,10 @@ jobs:
           done
           echo "::error::API staging không sẵn sàng sau khoảng 11 phút. Xem log trên Render."
           exit 1
+
+      # Chỉ GET và OPTIONS, không ghi database (docs/testing/ci-cd.md mục 3).
+      - name: Smoke sau deploy
+        if: steps.config.outputs.deploy == 'true'
+        env:
+          WEB_URL: ${{ vars.STAGING_WEB_URL }}
+        run: node tools/scripts/smoke-after-deploy.mjs
