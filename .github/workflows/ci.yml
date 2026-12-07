@@ -122,6 +122,8 @@ jobs:
             pnpm nx run api:db-generate
             pnpm nx run api:db-migrate
             pnpm nx run api:db-seed
+            # Migration khớp schema.prisma, seed chạy lại không đổi dữ liệu (docs/testing/e2e.md mục 5).
+            pnpm nx run api-e2e:db-check
             pnpm nx affected -t e2e
           else
             echo "Không có dự án e2e bị ảnh hưởng."

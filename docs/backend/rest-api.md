@@ -353,11 +353,11 @@ Tên trùng (RB-40): API đánh số `"test"`, `"test (2)"`, `"test (3)"` theo n
 
 Live lớp không cần đăng nhập (F14, RB-22, RB-24, RB-58): người vào bằng PIN hoặc QR và form; mã định danh khớp MSSV của sinh viên trong lớp thì kết quả gắn vào sinh viên đó (`ParticipantView.linkedStudent`, chỉ host thấy), không khớp là "Ngoài danh sách". Cùng MSSV vào lần hai từ thiết bị khác trả `409 STUDENT_ALREADY_JOINED` cho tới khi host cho vào lại.
 
-| Phương thức | Đường dẫn                                                              | Quyền     | Việc                                                           | Quy tắc |
-| ----------- | ---------------------------------------------------------------------- | --------- | -------------------------------------------------------------- | ------- |
-| GET         | `/live-sessions/{sessionId}/roster`                                    | Chủ phiên | Đã gắn, "Ngoài danh sách", sinh viên vắng (chỉ phiên `CLASS`)  | RB-58   |
-| PATCH       | `/live-sessions/{sessionId}/participants/{participantId}/link`         | Chủ phiên | Ghép tay với sinh viên trong lớp (`accountId`), null là bỏ gắn | RB-58   |
-| POST        | `/live-sessions/{sessionId}/participants/{participantId}/allow-rejoin` | Chủ phiên | Cho MSSV này vào lại từ thiết bị khác                          | RB-58   |
+| Phương thức | Đường dẫn                           | Quyền     | Việc                                                          | Quy tắc |
+| ----------- | ----------------------------------- | --------- | ------------------------------------------------------------- | ------- |
+| GET         | `/live-sessions/{sessionId}/roster` | Chủ phiên | Đã gắn, "Ngoài danh sách", sinh viên vắng (chỉ phiên `CLASS`) | RB-58   |
+
+Ghép tay với sinh viên trong lớp và cho vào lại từ thiết bị khác: bảng ở mục "Live lớp không cần đăng nhập (F14)" bên dưới.
 
 Biểu mẫu live lớp (F13): `PATCH /classes/{classId}/live-form` nhận `{ "form": { "fields": [...] } }` và trả `ClassDetail.liveForm`. Mỗi trường có `id` ổn định, `type` (`NUMBER`, `LETTERS`, `TEXT`, `EMAIL`, `SELECT`), `label`, `required`; có thể thêm `placeholder`, `minLength`, `maxLength`, `minValue`, `maxValue`, `options`, `identifier`, `displayName`. Tối đa 6 trường; chỉ một trường được đánh dấu mã định danh và một trường tên hiển thị. `NUMBER` là **chuỗi chữ số** để giữ số 0 đầu MSSV. `SELECT` cần danh sách lựa chọn. Lưu mẫu của lớp chỉ dành cho chủ lớp đang hoạt động.
 
@@ -497,20 +497,27 @@ Trò chơi lớp học trình chiếu (BRD v1.0 BR-18, BR-TEA-16, BR-TEA-17, RB-
 
 Sơ đồ phòng thi, buổi thi, xếp chỗ, mã đề theo chỗ, coi thi (BRD v1.0 BR-19, BR-TEA-19 đến BR-TEA-21, RB-87 đến RB-92). Quy tắc, màn hình: [exam-rooms.md](exam-rooms.md). Mọi endpoint cần vai trò Giảng viên trong tổ chức (GV-TC); sau khi tạo chỉ chủ thao tác. Buổi đã kết thúc thì các thao tác sửa trả `409 SEATING_FINISHED`.
 
-| Phương thức        | Đường dẫn                                             | Quyền | Việc                                                                                                    | Feature, quy tắc       |
-| ------------------ | ----------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------- | ---------------------- |
-| GET, POST          | `/exam-rooms`                                         | GV-TC | Sơ đồ phòng của tôi; tạo sơ đồ (`name`, `layout`)                                                       | F45; RB-87             |
-| GET, PATCH, DELETE | `/exam-rooms/{roomId}`                                | Chủ   | Xem, sửa, xoá sơ đồ; buổi thi đã tạo giữ bản sao                                                        | F45; RB-87             |
-| GET                | `/exam-seatings`                                      | GV-TC | Buổi thi của tôi (lọc `classId`)                                                                        | F45                    |
-| POST               | `/exam-seatings`                                      | GV-TC | Tạo buổi cho lớp của mình trên sơ đồ của mình, gắn bài giấy tuỳ chọn                                    | F45; RB-88             |
-| GET, PATCH, DELETE | `/exam-seatings/{seatingId}`                          | Chủ   | Chi tiết (sơ đồ, người dự thi, ghế, mã đề, điểm danh, vi phạm); sửa tên, giờ, ghi chú, `participantIds` | F45; RB-88             |
-| POST               | `/exam-seatings/{seatingId}/arrange`                  | Chủ   | Xếp chỗ (`order`, `spacing`) và gán mã đề; thiếu ghế thì `409 SEATING_NOT_ENOUGH_SEATS`                 | F45, F46; RB-89, RB-90 |
-| POST               | `/exam-seatings/{seatingId}/move`                     | Chủ   | Chuyển một người sang ghế; ghế có người thì đổi chỗ                                                     | F45; RB-89             |
-| PUT                | `/exam-seatings/{seatingId}/attendance`               | Chủ   | Điểm danh một người: `PRESENT`, `ABSENT`, `LATE` hay `null`                                             | F47; RB-91             |
-| POST, DELETE       | `/exam-seatings/{seatingId}/incidents[/{incidentId}]` | Chủ   | Ghi, xoá vi phạm                                                                                        | F47; RB-91             |
-| POST               | `/exam-seatings/{seatingId}/finish`, `/reopen`        | Chủ   | Kết thúc; mở lại trong 24 giờ (`409 SEATING_REOPEN_EXPIRED`)                                            | F47; RB-91             |
-| GET                | `/exam-seatings/{seatingId}/pdf?kind=`                | Chủ   | `seat-list`, `sign-sheet`, `minutes`                                                                    | F46, F47; RB-90, RB-91 |
-| GET                | `/exam-seatings/{seatingId}/reconcile`                | Chủ   | Đối chiếu điểm danh với phiếu đã xác nhận của bài giấy                                                  | F47; RB-92             |
+| Phương thức | Đường dẫn                                           | Quyền | Việc                                                                                    | Feature, quy tắc       |
+| ----------- | --------------------------------------------------- | ----- | --------------------------------------------------------------------------------------- | ---------------------- |
+| GET         | `/exam-rooms`                                       | GV-TC | Sơ đồ phòng của tôi                                                                     | F45; RB-87             |
+| POST        | `/exam-rooms`                                       | GV-TC | Tạo sơ đồ (`name`, `layout`)                                                            | F45; RB-87             |
+| GET         | `/exam-rooms/{roomId}`                              | Chủ   | Xem sơ đồ                                                                               | F45; RB-87             |
+| PATCH       | `/exam-rooms/{roomId}`                              | Chủ   | Sửa sơ đồ; buổi thi đã tạo giữ bản sao                                                  | F45; RB-87             |
+| DELETE      | `/exam-rooms/{roomId}`                              | Chủ   | Xoá sơ đồ; buổi thi đã tạo không đổi                                                    | F45; RB-87             |
+| GET         | `/exam-seatings`                                    | GV-TC | Buổi thi của tôi (lọc `classId`)                                                        | F45                    |
+| POST        | `/exam-seatings`                                    | GV-TC | Tạo buổi cho lớp của mình trên sơ đồ của mình, gắn bài giấy tuỳ chọn                    | F45; RB-88             |
+| GET         | `/exam-seatings/{seatingId}`                        | Chủ   | Chi tiết: sơ đồ, người dự thi, ghế, mã đề, điểm danh, vi phạm                           | F45; RB-88             |
+| PATCH       | `/exam-seatings/{seatingId}`                        | Chủ   | Sửa tên, giờ, ghi chú, `participantIds`                                                 | F45; RB-88             |
+| DELETE      | `/exam-seatings/{seatingId}`                        | Chủ   | Xoá buổi thi                                                                            | F45; RB-88             |
+| POST        | `/exam-seatings/{seatingId}/arrange`                | Chủ   | Xếp chỗ (`order`, `spacing`) và gán mã đề; thiếu ghế thì `409 SEATING_NOT_ENOUGH_SEATS` | F45, F46; RB-89, RB-90 |
+| POST        | `/exam-seatings/{seatingId}/move`                   | Chủ   | Chuyển một người sang ghế; ghế có người thì đổi chỗ                                     | F45; RB-89             |
+| PUT         | `/exam-seatings/{seatingId}/attendance`             | Chủ   | Điểm danh một người: `PRESENT`, `ABSENT`, `LATE` hay `null`                             | F47; RB-91             |
+| POST        | `/exam-seatings/{seatingId}/incidents`              | Chủ   | Ghi vi phạm                                                                             | F47; RB-91             |
+| DELETE      | `/exam-seatings/{seatingId}/incidents/{incidentId}` | Chủ   | Xoá một vi phạm ghi nhầm                                                                | F47; RB-91             |
+| POST        | `/exam-seatings/{seatingId}/finish`                 | Chủ   | Kết thúc buổi thi, chốt điểm danh và vi phạm                                            | F47; RB-91             |
+| POST        | `/exam-seatings/{seatingId}/reopen`                 | Chủ   | Mở lại trong 24 giờ sau khi kết thúc (`409 SEATING_REOPEN_EXPIRED`)                     | F47; RB-91             |
+| GET         | `/exam-seatings/{seatingId}/pdf?kind=`              | Chủ   | `seat-list`, `sign-sheet`, `minutes`                                                    | F46, F47; RB-90, RB-91 |
+| GET         | `/exam-seatings/{seatingId}/reconcile`              | Chủ   | Đối chiếu điểm danh với phiếu đã xác nhận của bài giấy                                  | F47; RB-92             |
 
 Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/practice/[quizId]`) là mã mới cho hai màn thêm ngày 06/11/2026; cần bổ sung vào bản đồ màn hình ở `docs/design/02`.
 

@@ -343,6 +343,8 @@ model OrgMember {
   invitedBy Account?     @relation("MemberInviter", fields: [invitedById], references: [id], onDelete: SetNull)
 
   @@unique([orgId, email])
+  /// MSSV duy nhất trong tổ chức khi được nhập (F11); index có điều kiện tạo ở migration 20261117180000.
+  @@unique([orgId, studentId], map: "org_members_org_id_student_id_key", where: raw("student_id IS NOT NULL"))
   @@index([accountId])
   @@map("org_members")
 }
