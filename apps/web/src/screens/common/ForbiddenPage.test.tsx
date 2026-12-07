@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import type { MeResponse, Mode } from '@aquora/contracts';
-import { ApiError } from '../../lib/api';
+import { ApiError } from '@aquora/web-core/api';
 import { RequireMode, RequireOrgTeacher } from '../../components/Guards';
 import { Forbidden } from '../teacher/Gate';
 import { ForbiddenPage } from './StatusPages';
@@ -10,7 +10,7 @@ let redirects: string[] = [];
 let search = new URLSearchParams();
 let me: MeResponse | null = null;
 
-jest.mock('@/lib/router', () => ({
+jest.mock('@aquora/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
@@ -22,8 +22,8 @@ jest.mock('@/lib/router', () => ({
   useSearchParams: () => [search],
 }));
 
-jest.mock('@/lib/session', () => {
-  const actual = jest.requireActual('@/lib/session');
+jest.mock('@aquora/web-core/session', () => {
+  const actual = jest.requireActual('@aquora/web-core/session');
   return {
     ...actual,
     useMe: () => me,

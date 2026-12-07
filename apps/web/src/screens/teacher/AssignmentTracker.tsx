@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useParams } from '@/lib/router';
+import { useParams } from '@aquora/web-core/router';
 import { Link2, Users } from 'lucide-react';
 import type { AssignmentDetail, CompletionStatus } from '@aquora/contracts';
 import { TeacherShell } from '../../shells';
@@ -17,14 +17,14 @@ import {
   StatusBadge,
   toast,
   type BadgeKind,
-} from '../../ui';
+} from '@aquora/ui';
 import { P, BASE_URL } from '../../routes';
-import { api, errorMessage, isApiError } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+import { api, errorMessage, isApiError } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import { Forbidden, Gate } from './Gate';
 import { dayTime, hhmm } from './format';
 import { resendActivation } from './classApi';
-import { common, tr, useT } from '../../lib/i18n';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { dAssignmentTracker } from '../../lib/i18n/messages/d-assignment-tracker';
 
 const KIND: Record<CompletionStatus, BadgeKind> = {

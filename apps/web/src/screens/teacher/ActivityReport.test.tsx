@@ -5,13 +5,13 @@ import type {
   ActivityReport as ActivityReportView,
   QuestionStat,
 } from '@aquora/contracts';
-import { tr } from '../../lib/i18n';
+import { tr } from '@aquora/web-core/i18n';
 import { eReport } from '../../lib/i18n/messages/e-report';
 import ActivityReport from './ActivityReport';
 
 const apiMock = jest.fn();
 
-jest.mock('@/lib/router', () => ({
+jest.mock('@aquora/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
@@ -27,8 +27,8 @@ jest.mock('../../shells', () => ({
   ),
 }));
 
-jest.mock('../../lib/api', () => {
-  const actual = jest.requireActual('../../lib/api');
+jest.mock('@aquora/web-core/api', () => {
+  const actual = jest.requireActual('@aquora/web-core/api');
   return { ...actual, api: (...a: unknown[]) => apiMock(...a) };
 });
 

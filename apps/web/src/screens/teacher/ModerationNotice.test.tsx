@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { tr } from '../../lib/i18n';
+import { tr } from '@aquora/web-core/i18n';
 import { moderation } from '../../lib/i18n/messages/moderation';
 import type { QuizDetail } from '@aquora/contracts';
 import {

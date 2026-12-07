@@ -10,10 +10,10 @@ import {
   validateExamClock,
   type ExamClockConfig,
 } from '@aquora/contracts';
-import { useSearchParams } from '@/lib/router';
+import { useSearchParams } from '@aquora/web-core/router';
 import { TeacherShell } from '../../shells';
-import { Button, Card, Notice, TextField } from '../../ui';
-import { useLocaleTag, useT } from '@/lib/i18n';
+import { Button, Card, Notice, TextField } from '@aquora/ui';
+import { useLocaleTag, useT } from '@aquora/web-core/i18n';
 import { gExamClock } from '@/lib/i18n/messages/g-exam-clock';
 import { useContractMessage } from '@/lib/i18n/messages/g-contract';
 

@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import type { EssayExamStatus } from '@aquora/contracts';
-import { useNavigate, useParams } from '@/lib/router';
+import { useNavigate, useParams } from '@aquora/web-core/router';
 import { TeacherShell } from '../../shells';
-import { Badge, Button, Card, EmptyState, SkelTable, toast } from '../../ui';
+import { Badge, Button, Card, EmptyState, SkelTable, toast } from '@aquora/ui';
 import { P } from '../../routes';
-import { errorMessage } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+import { errorMessage } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import { Gate } from './Gate';
 import {
   blankQuestion,
@@ -16,7 +16,7 @@ import {
   formatPoints,
   listEssayExams,
 } from './essayApi';
-import { common, tr, useT } from '@/lib/i18n';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { fEssay } from '@/lib/i18n/messages/f-essay';
 
 /** Màu nhãn trạng thái; chữ lấy từ fEssay `status.<trạng thái>`. */

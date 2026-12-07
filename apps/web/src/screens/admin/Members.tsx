@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Navigate } from '@/lib/router';
+import { Navigate } from '@aquora/web-core/router';
 import {
   ChevronLeft,
   ChevronRight,
@@ -21,8 +21,13 @@ import type {
   Paginated,
   UpdateMemberRequest,
 } from '@aquora/contracts';
-import { api, errorMessage, isApiError, type QueryParams } from '@/lib/api';
-import { useApiQuery } from '@/lib/query';
+import {
+  api,
+  errorMessage,
+  isApiError,
+  type QueryParams,
+} from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -40,10 +45,10 @@ import {
   StatusBadge,
   toast,
   type BadgeKind,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
 import { InviteDialog } from './InviteDialog';
-import { common, useT } from '@/lib/i18n';
+import { common, useT } from '@aquora/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 import {
   fmtDate,

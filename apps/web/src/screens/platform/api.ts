@@ -6,7 +6,7 @@ import type {
   PlatformQuizView,
   ReportQueueItem,
 } from '@aquora/contracts';
-import { api } from '../../lib/api';
+import { api } from '@aquora/web-core/api';
 
 /** REST của quản trị nền tảng (F52, docs/backend/rest-api.md mục Quản trị nền tảng). */
 export const platformApi = {

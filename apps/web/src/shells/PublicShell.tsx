@@ -1,15 +1,15 @@
 'use client';
 
-import { Link } from '@/lib/router';
+import { Link } from '@aquora/web-core/router';
 import { LogoMark } from './parts';
 import { WorkspaceLinks } from './WorkspaceLinks';
 import { AccountMenu } from './AccountMenu';
-import { ThemeSwitch } from '../components/ThemeSwitch';
-import { LanguageSwitch } from '../components/LanguageSwitch';
+import { ThemeSwitch } from '@aquora/ui';
+import { LanguageSwitch } from '@aquora/ui';
 import { P } from '../routes';
-import { useMe } from '../lib/session';
-import { useT } from '../lib/i18n';
-import { aShell } from '../lib/i18n/messages/a-shell';
+import { useMe } from '@aquora/web-core/session';
+import { useT } from '@aquora/web-core/i18n';
+import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 import { gPrivacy } from '../lib/i18n/messages/g-privacy';
 import { gHelp } from '../lib/i18n/messages/g-help';
 

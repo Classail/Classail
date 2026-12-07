@@ -1,12 +1,12 @@
 'use client';
 
-import { useSearchParams } from '@/lib/router';
-import { Button, IllForbidden, IllNotFound, Wordmark } from '../../ui';
-import { useMe } from '../../lib/session';
+import { useSearchParams } from '@aquora/web-core/router';
+import { Button, IllForbidden, IllNotFound, Wordmark } from '@aquora/ui';
+import { useMe } from '@aquora/web-core/session';
 import { P } from '../../routes';
 import { Frame } from './Frame';
-import { useT } from '../../lib/i18n';
-import { aShell } from '../../lib/i18n/messages/a-shell';
+import { useT } from '@aquora/web-core/i18n';
+import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 
 /** "Về trang chính" luôn là trang vào (người chơi thường), không phải trang quản lý của vai trò. */
 function useHome() {

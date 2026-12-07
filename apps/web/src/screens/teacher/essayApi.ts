@@ -17,8 +17,8 @@ import type {
   UpdateEssayExamRequest,
 } from '@aquora/contracts';
 import { ESSAY_LIMITS } from '@aquora/contracts';
-import { api, downloadFile } from '../../lib/api';
-import { localeTag } from '@/lib/i18n';
+import { api, downloadFile } from '@aquora/web-core/api';
+import { localeTag } from '@aquora/web-core/i18n';
 
 // Gọi API bài tự luận (F28, F30; BRD v0.9 BR-TEA-15, RB-75 đến RB-82). Endpoint: docs/backend/rest-api.md mục Essay exams.
 

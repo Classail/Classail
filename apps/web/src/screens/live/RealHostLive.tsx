@@ -9,7 +9,7 @@ import type {
   ClassMemberView,
   LeaderboardView,
 } from '@aquora/contracts';
-import { useParams } from '@/lib/router';
+import { useParams } from '@aquora/web-core/router';
 import { HostShell } from '../../shells';
 import {
   AvatarFace,
@@ -18,15 +18,15 @@ import {
   RankMark,
   StatusBadge,
   toast,
-} from '../../ui';
-import { Dialog } from '../../ui';
+} from '@aquora/ui';
+import { Dialog } from '@aquora/ui';
 import { QRCodeSVG } from 'qrcode.react';
 import { P } from '../../routes';
 import { useLiveSync } from './common';
 import { LiveApiError, isBoardHidden, liveApi, saveBoardHidden } from './api';
-import { HostChoice } from '../../ui';
+import { HostChoice } from '@aquora/ui';
 import styles from './live.module.css';
-import { common, tr, useT } from '@/lib/i18n';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
 
 export default function RealHostLive() {

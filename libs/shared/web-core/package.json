@@ -1,0 +1,75 @@
+{
+  "name": "@aquora/web-core",
+  "version": "0.0.1",
+  "private": true,
+  "exports": {
+    "./api": {
+      "types": "./src/api.ts",
+      "default": "./src/api.ts"
+    },
+    "./dev-accounts": {
+      "types": "./src/dev-accounts.ts",
+      "default": "./src/dev-accounts.ts"
+    },
+    "./i18n": {
+      "types": "./src/i18n/index.ts",
+      "default": "./src/i18n/index.ts"
+    },
+    "./i18n/errors": {
+      "types": "./src/i18n/errors.ts",
+      "default": "./src/i18n/errors.ts"
+    },
+    "./i18n/messages/*": {
+      "types": "./src/i18n/messages/*.ts",
+      "default": "./src/i18n/messages/*.ts"
+    },
+    "./query": {
+      "types": "./src/query.ts",
+      "default": "./src/query.ts"
+    },
+    "./router": {
+      "types": "./src/router.tsx",
+      "default": "./src/router.tsx"
+    },
+    "./return-to": {
+      "types": "./src/return-to.ts",
+      "default": "./src/return-to.ts"
+    },
+    "./session": {
+      "types": "./src/session.ts",
+      "default": "./src/session.ts"
+    },
+    "./supabase": {
+      "types": "./src/supabase.ts",
+      "default": "./src/supabase.ts"
+    },
+    "./theme": {
+      "types": "./src/theme.ts",
+      "default": "./src/theme.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "nx": {
+    "name": "web-core",
+    "tags": [
+      "scope:shared",
+      "type:web"
+    ],
+    "targets": {
+      "check-i18n": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "node apps/web/scripts/check-i18n.mjs libs/shared/web-core/src"
+        },
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/src/**/*",
+          "{workspaceRoot}/apps/web/scripts/check-i18n.mjs"
+        ]
+      }
+    }
+  },
+  "dependencies": {
+    "@aquora/contracts": "workspace:*"
+  }
+}

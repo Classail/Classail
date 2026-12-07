@@ -1,8 +1,8 @@
 'use client';
 
 import type { QuizDetail, QuizSummary } from '@aquora/contracts';
-import { Notice } from '../../ui';
-import { useT } from '../../lib/i18n';
+import { Notice } from '@aquora/ui';
+import { useT } from '@aquora/web-core/i18n';
 import { moderation } from '../../lib/i18n/messages/moderation';
 
 /**

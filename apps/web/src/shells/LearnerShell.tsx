@@ -1,6 +1,6 @@
 'use client';
 
-import { Link, useLocation } from '@/lib/router';
+import { Link, useLocation } from '@aquora/web-core/router';
 import {
   GraduationCap,
   History,
@@ -9,16 +9,16 @@ import {
   Settings,
   type LucideIcon,
 } from 'lucide-react';
-import { Ic } from '../ui/Ic';
-import { RoleBadge, RoleDot, type Role } from '../ui/Badge';
-import { WaveBand } from '../ui/WaveBand';
+import { Ic } from '@aquora/ui';
+import { RoleBadge, RoleDot, type Role } from '@aquora/ui';
+import { WaveBand } from '@aquora/ui';
 import { P } from '../routes';
 import { useIsMobile } from '../mock/demo';
 import { AccountMenu } from './AccountMenu';
 import { useSettingsDialog } from '../lib/settingsDialog';
 import { Bell_, Brand, JoinPinButton, LogoMark } from './parts';
-import { useT } from '../lib/i18n';
-import { aShell } from '../lib/i18n/messages/a-shell';
+import { useT } from '@aquora/web-core/i18n';
+import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 
 /** Mục thanh bên Người học. */
 export type LearnerNavId = 'home' | 'grades' | 'history' | 'settings';

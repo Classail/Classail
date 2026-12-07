@@ -11,7 +11,7 @@ import type {
 } from '@aquora/contracts';
 import { validateLiveForm } from '@aquora/contracts';
 import FormEditor from '../live/FormEditor';
-import { Link, useNavigate, useParams } from '@/lib/router';
+import { Link, useNavigate, useParams } from '@aquora/web-core/router';
 import {
   ArchiveRestore,
   Link2,
@@ -36,11 +36,11 @@ import {
   TextField,
   toast,
   type BadgeKind,
-} from '../../ui';
+} from '@aquora/ui';
 import { P, BASE_URL } from '../../routes';
 import { FEATURES } from '../../lib/features';
-import { api, errorMessage, fieldErrors } from '../../lib/api';
-import { invalidateApiQueries, useApiQuery } from '../../lib/query';
+import { api, errorMessage, fieldErrors } from '@aquora/web-core/api';
+import { invalidateApiQueries, useApiQuery } from '@aquora/web-core/query';
 import { Forbidden } from './Gate';
 import { dayShort, dmy } from './format';
 import {
@@ -56,7 +56,7 @@ import {
 } from './classApi';
 import { ClassGradebook } from './ClassGradebook';
 import { ImportStudentsDialog } from './ImportStudentsDialog';
-import { common, useT } from '../../lib/i18n';
+import { common, useT } from '@aquora/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
 
 /** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */

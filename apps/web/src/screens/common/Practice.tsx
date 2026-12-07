@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { useNavigate, useParams } from '@/lib/router';
+import { useNavigate, useParams } from '@aquora/web-core/router';
 import { Copy, Play, RotateCcw, Trophy } from 'lucide-react';
 import {
   Button,
@@ -16,7 +16,7 @@ import {
   Stat,
   toast,
   type ChoiceState,
-} from '../../ui';
+} from '@aquora/ui';
 import {
   isGradedType,
   questionTypeOf,
@@ -26,11 +26,11 @@ import {
   type QuizDetail,
 } from '@aquora/contracts';
 import { PublicShell } from '../../shells';
-import { api, errorMessage, isApiError } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
-import { useMe, useSession } from '../../lib/session';
+import { api, errorMessage, isApiError } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
+import { useMe, useSession } from '@aquora/web-core/session';
 import { P } from '../../routes';
-import { tr, useLocaleTag, useT } from '@/lib/i18n';
+import { tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 import { ReportQuizButton } from './ReportQuiz';
 import { RateQuiz } from './QuizRating';

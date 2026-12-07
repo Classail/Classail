@@ -7,7 +7,7 @@ import {
   blankRoomLayout,
   type PaperExamSummary,
 } from '@aquora/contracts';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@aquora/web-core/router';
 import { TeacherShell } from '../../shells';
 import {
   Badge,
@@ -19,10 +19,10 @@ import {
   SkelCards,
   TextField,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
-import { errorMessage } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+import { errorMessage } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import { Gate } from './Gate';
 import {
   createExamRoom,
@@ -33,7 +33,7 @@ import {
   listSeatings,
 } from './examRoomApi';
 import { dmy } from './format';
-import { common, tr, useT } from '@/lib/i18n';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { gExamRoom } from '@/lib/i18n/messages/g-exam-room';
 
 /**

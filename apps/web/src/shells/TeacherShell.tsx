@@ -1,6 +1,6 @@
 'use client';
 
-import { Link, useLocation } from '@/lib/router';
+import { Link, useLocation } from '@aquora/web-core/router';
 import {
   BookOpen,
   ChevronsLeft,
@@ -14,9 +14,9 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import { Ic } from '../ui/Ic';
-import { RoleDot, type Role } from '../ui/Badge';
-import { WaveBand } from '../ui/WaveBand';
+import { Ic } from '@aquora/ui';
+import { RoleDot, type Role } from '@aquora/ui';
+import { WaveBand } from '@aquora/ui';
 import { P } from '../routes';
 import { FEATURES } from '../lib/features';
 import {
@@ -24,13 +24,13 @@ import {
   isPersonalAuthor,
   useMe,
   useSession,
-} from '../lib/session';
+} from '@aquora/web-core/session';
 import { AccountMenu } from './AccountMenu';
 import { useIsMobile } from '../mock/demo';
 import { Bell_, Brand, JoinPinButton, LogoMark } from './parts';
 import { ClassNavGroup, useSideCollapsed } from './TeacherClassNav';
-import { useT } from '../lib/i18n';
-import { aShell } from '../lib/i18n/messages/a-shell';
+import { useT } from '@aquora/web-core/i18n';
+import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 
 /** Mục thanh bên Giáo viên / Quản trị. */
 export type TeacherNavId =

@@ -12,6 +12,8 @@ pnpm nx lint @aquora/web
 
 ## Cấu trúc
 
+Thành phần giao diện (Button, Form, Card, Dialog, Toast, logo, hình vẽ tay, chuyển ngôn ngữ và chủ đề) ở `@aquora/ui` (`libs/shared/ui`); gọi API, phiên, Supabase Auth, i18n và điều hướng ở `@aquora/web-core` (`libs/shared/web-core`). Trang quản trị tách riêng sẽ dùng lại hai thư viện này.
+
 ```
 src/
   app/            Next.js App Router: chỉ chứa layout và page.tsx (mỗi page.tsx import một màn hình)
@@ -25,22 +27,20 @@ src/
     layout.tsx    font Be Vietnam Pro và Bricolage Grotesque (Fontsource, đóng gói cục bộ), metadata, Providers; icon.svg, apple-icon.png, opengraph-image.png
     not-found.tsx 404 (C-06)
   screens/        màn hình theo nhóm: common · teacher · live (host + khách + live lớp) · learner · admin
-  ui/             thành phần dùng chung (giao diện v3.0): Button (nút nổi), Form, Badge, Feedback, Layout (Card, Dialog, Choice…), Character (nhân vật SVG), Toast, Brand (logo Thuyền giấy, chữ Aquora vẽ tay), Illustrations (31 hình vẽ tay, sinh từ canvas)
   shells/         khung theo vai trò: TeacherShell, LearnerShell, GuestShell, HostShell, PublicShell
   components/     Providers (gắn trình duyệt, tải phiên, Toaster), Guards (RequireAuth, RequireMode, RequireOrgTeacher)
-  lib/            api.ts (gọi REST, lỗi ApiError), query.ts (useApiQuery), session.ts (GET /me, giao diện đang dùng),
-                  supabase.ts (Supabase Auth), devAccounts.ts (tài khoản mẫu cho chế độ dev), router.tsx (điều hướng)
+  lib/            gradebook, features (cờ tính năng), i18n/messages của riêng web; gọi API, phiên, Supabase, i18n, điều hướng nằm ở @aquora/web-core
   mock/           bản đặc tả hành vi cũ (store, scoring) để đối chiếu và vài hàm tiện ích (useIsMobile, fmtClock); màn hình không đọc dữ liệu từ đây nữa
   routes.ts       mọi đường dẫn (P.xxx), dùng thay cho chuỗi cứng
-  styles/         tokens.css (token v3.0 DESIGN.md §2: Biển, Biển tối, `theme-stage`), clay.css (nút nổi, thẻ, ô nhập, lựa chọn A–D, lớp màu hình vẽ tay…), app.css, globals.css
+  styles/         globals.css: chỉ import Tailwind và @aquora/ui/styles/base.css (token, clay, app.css nằm ở libs/shared/ui)
 ```
 
 ## Chạy trên máy
 
 Chép `.env.example` thành `.env.local`. Có hai cách đăng nhập:
 
-- **Supabase thật**: điền `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; API dùng cùng dự án Supabase (`docs/backend/supabase.md`). Tài khoản seed có mật khẩu chung ghi trong `apps/api/prisma/seed.ts`. Đặt thêm `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` bằng mật khẩu đó thì trang đăng nhập có khung "Đăng nhập nhanh" theo vai trò (`lib/devAccounts.ts`); không đặt ở production vì mật khẩu nằm trong bundle.
-- **Chế độ dev, không cần Supabase**: API chạy với `AUTH_DEV_BYPASS=true` trên Postgres của máy đã seed (không có Supabase thì seed dùng id cố định), web đặt `NEXT_PUBLIC_AUTH_DEV_BYPASS=true`. Trang đăng nhập hiện danh sách tài khoản mẫu (`lib/devAccounts.ts`); chọn một tài khoản thì mọi yêu cầu gửi `X-Dev-Account-Id`. Không bật hai cờ này ở staging hay production.
+- **Supabase thật**: điền `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; API dùng cùng dự án Supabase (`docs/backend/supabase.md`). Tài khoản seed có mật khẩu chung ghi trong `apps/api/prisma/seed.ts`. Đặt thêm `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` bằng mật khẩu đó thì trang đăng nhập có khung "Đăng nhập nhanh" theo vai trò (`@aquora/web-core/dev-accounts`); không đặt ở production vì mật khẩu nằm trong bundle.
+- **Chế độ dev, không cần Supabase**: API chạy với `AUTH_DEV_BYPASS=true` trên Postgres của máy đã seed (không có Supabase thì seed dùng id cố định), web đặt `NEXT_PUBLIC_AUTH_DEV_BYPASS=true`. Trang đăng nhập hiện danh sách tài khoản mẫu (`@aquora/web-core/dev-accounts`); chọn một tài khoản thì mọi yêu cầu gửi `X-Dev-Account-Id`. Không bật hai cờ này ở staging hay production.
 
 Dữ liệu mẫu dùng HCMUS (Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM, tên miền `hcmus.edu.vn`) và Trung tâm Tin học của trường (`csc.hcmus.edu.vn`, cho luồng lời mời từ tổ chức khác). Môn học mẫu: CSC10004, CSC10002. Không dùng dữ liệu của trường khác.
 
@@ -62,12 +62,12 @@ Vai trò chỉ có nghĩa trong một tổ chức, nên sau khi đăng nhập (k
 
 - URL viết tiếng Anh, chữ thường, nối bằng gạch ngang (`/learn/join-class`), kể cả tham số truy vấn (`?code=`, `?reason=`). Chữ hiển thị qua i18n (tiếng Việt mặc định, tiếng Anh).
 - Màn hình nằm ở `src/screens/<nhóm>/`, dòng đầu `'use client'`. `page.tsx` trong `src/app` chỉ import màn hình và render, ví dụ `import Classes from '@/screens/teacher/Classes'; export default function Page() { return <Classes />; }`.
-- Điều hướng import từ `@/lib/router`, không import trực tiếp `next/navigation`; tham số động trong tên thư mục (`[classId]`) phải khớp tên màn hình đọc qua `useParams`.
+- Điều hướng import từ `@aquora/web-core/router`, không import trực tiếp `next/navigation`; tham số động trong tên thư mục (`[classId]`) phải khớp tên màn hình đọc qua `useParams`.
 - Dùng token qua biến CSS (`var(--ink)`, `var(--c-primary)`, …) hoặc lớp Tailwind đã ánh xạ (`text-ink`, `bg-c-primary`). Không viết hex. Màu vai trò đổi bằng class `role-*` ở khung.
-- Mỗi màn có dữ liệu máy chủ phải có đủ rỗng, đang tải, lỗi (và mất kết nối, đã khoá, không có quyền nếu áp dụng). Tải dữ liệu bằng `useApiQuery` (`lib/query.ts`), gọi API bằng `api()` (`lib/api.ts`); hiện trạng thái bằng `Gate` hoặc `ErrorState`/`EmptyState`/`Skel*`. Thông báo lỗi lấy bằng `errorMessage()` (tiếng Việt dùng câu máy chủ trả, tiếng Anh dùng câu theo mã lỗi), lỗi theo trường lấy bằng `fieldErrors()`.
+- Mỗi màn có dữ liệu máy chủ phải có đủ rỗng, đang tải, lỗi (và mất kết nối, đã khoá, không có quyền nếu áp dụng). Tải dữ liệu bằng `useApiQuery` (`@aquora/web-core/query`), gọi API bằng `api()` (`@aquora/web-core/api`); hiện trạng thái bằng `Gate` hoặc `ErrorState`/`EmptyState`/`Skel*`. Thông báo lỗi lấy bằng `errorMessage()` (tiếng Việt dùng câu máy chủ trả, tiếng Anh dùng câu theo mã lỗi), lỗi theo trường lấy bằng `fieldErrors()`.
 - Copy tiếng Việt theo `DESIGN.md` §8; mã BRD không hiện trong giao diện.
-- **Ngôn ngữ (F54, RB-96):** không viết chữ cứng trong màn hình. Chữ của mỗi nhóm màn nằm ở `src/lib/i18n/messages/*.ts` (`defineMessages(vi, en)`), lấy bằng `useT`/`tr`; ngày giờ dùng `localeTag()`/`useLocaleTag()`. Hướng dẫn và bảng thuật ngữ: `src/lib/i18n/GUIDE.md`. CI chạy `pnpm nx run @aquora/web:check-i18n` để chặn chuỗi tiếng Việt viết cứng.
-- **Giao diện Sáng, Tối (F55, RB-97):** `lib/theme.ts` đặt `data-theme` ở `<html>`; màn hình chỉ dùng token để tự đổi theo (`DESIGN.md` §2, Biển tối).
+- **Ngôn ngữ (F54, RB-96):** không viết chữ cứng trong màn hình. Chữ của mỗi nhóm màn nằm ở `src/lib/i18n/messages/*.ts` (`defineMessages(vi, en)`), lấy bằng `useT`/`tr`; ngày giờ dùng `localeTag()`/`useLocaleTag()`. `useT`, `tr`, `defineMessages` import từ `@aquora/web-core/i18n`; chữ dùng chung giữa các frontend ở `@aquora/web-core/i18n/messages/*`. Hướng dẫn và bảng thuật ngữ: `libs/shared/web-core/src/i18n/GUIDE.md`. CI chạy `pnpm nx run @aquora/web:check-i18n` để chặn chuỗi tiếng Việt viết cứng.
+- **Giao diện Sáng, Tối (F55, RB-97):** `@aquora/web-core/theme` đặt `data-theme` ở `<html>`; màn hình chỉ dùng token để tự đổi theo (`DESIGN.md` §2, Biển tối).
 - Kiểu request/response, mã lỗi và hằng số dùng chung với backend import từ `@aquora/contracts` (`libs/shared/contracts`), không định nghĩa lại. Điểm, hạng, tỷ lệ lấy từ API, web không tự tính lại.
 - Phiên đăng nhập nằm ở trình duyệt nên `components/Providers.tsx` chỉ dựng giao diện sau khi trình duyệt đã gắn (tránh lệch SSR), rồi tải `GET /me`.
 

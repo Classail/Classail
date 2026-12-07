@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { startSession } from '@/lib/session';
-import { startTheme } from '@/lib/theme';
-import { startLocale } from '@/lib/i18n';
-import { Toaster } from '@/ui';
+import { startSession } from '@aquora/web-core/session';
+import { startTheme } from '@aquora/web-core/theme';
+import { startLocale } from '@aquora/web-core/i18n';
+import { Toaster } from '@aquora/ui';
 import { SettingsDialog } from '@/screens/common/SettingsDialog';
 
 /**

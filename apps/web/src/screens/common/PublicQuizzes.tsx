@@ -12,12 +12,12 @@ import {
   IllNoResults,
   Skel,
   TextField,
-} from '../../ui';
+} from '@aquora/ui';
 import { PublicShell } from '../../shells';
-import { api } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+import { api } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import { P } from '../../routes';
-import { localeTag, useT } from '@/lib/i18n';
+import { localeTag, useT } from '@aquora/web-core/i18n';
 import { QuizCover } from './QuizCover';
 import { QuizRatingBadge } from './QuizRating';
 import { bPublic } from '@/lib/i18n/messages/b-public';

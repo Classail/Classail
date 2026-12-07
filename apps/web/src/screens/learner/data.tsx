@@ -7,11 +7,11 @@ import type {
   MyClassView,
   Paginated,
 } from '@aquora/contracts';
-import { Link } from '@/lib/router';
-import { api } from '../../lib/api';
-import { StatusBadge, type BadgeKind } from '../../ui';
+import { Link } from '@aquora/web-core/router';
+import { api } from '@aquora/web-core/api';
+import { StatusBadge, type BadgeKind } from '@aquora/ui';
 import { P } from '../../routes';
-import { localeTag, tr, useT } from '../../lib/i18n';
+import { localeTag, tr, useT } from '@aquora/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 
 type When = IsoDate | number;

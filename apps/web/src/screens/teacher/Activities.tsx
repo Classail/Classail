@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@aquora/web-core/router';
 import { Plus, Play } from 'lucide-react';
 import type { ActivityType, ActivityView, Paginated } from '@aquora/contracts';
 import { TeacherShell } from '../../shells';
@@ -14,13 +14,13 @@ import {
   SkelTable,
   StatusBadge,
   type BadgeKind,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
-import { api } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+import { api } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import { Gate } from './Gate';
 import { dayTime, liveModeLabel } from './format';
-import { common, tr, useT } from '../../lib/i18n';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { dActivities } from '../../lib/i18n/messages/d-activities';
 
 type Item = {

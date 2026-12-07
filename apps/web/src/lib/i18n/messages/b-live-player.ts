@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Màn người tham gia live: vào phòng (JoinRoom), trong phòng (RealRoom), phòng đóng, chọn nhân vật, trả lời. */
 export const bLivePlayer = defineMessages(

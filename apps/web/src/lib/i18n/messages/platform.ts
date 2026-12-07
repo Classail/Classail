@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Quản trị nền tảng: hàng chờ duyệt, báo cáo vi phạm, xem và quyết định quiz (F52, RB-98). */
 export const platform = defineMessages(

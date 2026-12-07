@@ -10,9 +10,15 @@ import type {
   QuizVisibility,
   SaveQuizRequest,
 } from '@aquora/contracts';
-import { api, apiPath, authHeaders, ApiError, isApiError } from '../../lib/api';
+import {
+  api,
+  apiPath,
+  authHeaders,
+  ApiError,
+  isApiError,
+} from '@aquora/web-core/api';
 import { P } from '../../routes';
-import { tr } from '../../lib/i18n';
+import { tr } from '@aquora/web-core/i18n';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 
 /**

@@ -9,11 +9,16 @@ import {
   type QuizReportReceipt,
   type ReportQuizRequest,
 } from '@aquora/contracts';
-import { Button, Dialog, Radio, TextArea, toast } from '../../ui';
-import { api, errorMessage, fieldErrors, isApiError } from '../../lib/api';
-import { tr, useT } from '../../lib/i18n';
+import { Button, Dialog, Radio, TextArea, toast } from '@aquora/ui';
+import {
+  api,
+  errorMessage,
+  fieldErrors,
+  isApiError,
+} from '@aquora/web-core/api';
+import { tr, useT } from '@aquora/web-core/i18n';
 import { report } from '../../lib/i18n/messages/report';
-import { useMe } from '../../lib/session';
+import { useMe } from '@aquora/web-core/session';
 import { P } from '../../routes';
 
 /**

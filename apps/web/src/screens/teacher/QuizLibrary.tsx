@@ -1,10 +1,10 @@
 'use client';
 
-import { Navigate } from '@/lib/router';
+import { Navigate } from '@aquora/web-core/router';
 import { TeacherShell } from '../../shells';
 import { P } from '../../routes';
-import { isPersonalAuthor, useMe } from '../../lib/session';
-import { useT } from '../../lib/i18n';
+import { isPersonalAuthor, useMe } from '@aquora/web-core/session';
+import { useT } from '@aquora/web-core/i18n';
 import { dQuizLibrary } from '../../lib/i18n/messages/d-quiz-library';
 import { MyQuizzes, QuizCreateActions } from './MyQuizzes';
 

@@ -2,8 +2,8 @@
 
 import { Check } from 'lucide-react';
 import type { AnyQuestionInput } from '@aquora/contracts';
-import { Ic } from '../../ui';
-import { useT } from '../../lib/i18n';
+import { Ic } from '@aquora/ui';
+import { useT } from '@aquora/web-core/i18n';
 import { platform } from '../../lib/i18n/messages/platform';
 import { dQuestionEditor } from '../../lib/i18n/messages/d-question-editor';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';

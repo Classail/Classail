@@ -6,13 +6,13 @@ import type {
   EnrollResponse,
   MyClassView,
 } from '@aquora/contracts';
-import { useNavigate, useSearchParams } from '@/lib/router';
-import { Button, Notice, TextField, toast } from '../../ui';
+import { useNavigate, useSearchParams } from '@aquora/web-core/router';
+import { Button, Notice, TextField, toast } from '@aquora/ui';
 import { LearnerShell } from '../../shells';
-import { api, errorMessage, isApiError } from '../../lib/api';
-import { useMe, useSession } from '../../lib/session';
+import { api, errorMessage, isApiError } from '@aquora/web-core/api';
+import { useMe, useSession } from '@aquora/web-core/session';
 import { P } from '../../routes';
-import { useT } from '../../lib/i18n';
+import { useT } from '@aquora/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { fetchMyClasses } from './data';
 

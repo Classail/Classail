@@ -13,9 +13,9 @@ import {
   type QuestionType,
 } from '@aquora/contracts';
 import { TeacherShell } from '../../shells';
-import { Button, Card, Tabs, toast } from '../../ui';
-import { downloadFile, errorMessage } from '../../lib/api';
-import { tr, useT } from '../../lib/i18n';
+import { Button, Card, Tabs, toast } from '@aquora/ui';
+import { downloadFile, errorMessage } from '@aquora/web-core/api';
+import { tr, useT } from '@aquora/web-core/i18n';
 import { dImportFormat } from '../../lib/i18n/messages/d-import-format';
 import { importTemplatePath } from './quizApi';
 import { questionLabel } from './validate';

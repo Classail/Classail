@@ -1,11 +1,11 @@
 'use client';
 
-import { useParams } from '@/lib/router';
-import { Card, ErrorState, SkelCards } from '../../ui';
+import { useParams } from '@aquora/web-core/router';
+import { Card, ErrorState, SkelCards } from '@aquora/ui';
 import { LearnerShell } from '../../shells';
-import { useApiQuery } from '../../lib/query';
+import { useApiQuery } from '@aquora/web-core/query';
 import { formatPoints, getMyEssayResult } from '../teacher/essayApi';
-import { useT } from '../../lib/i18n';
+import { useT } from '@aquora/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 
 /**

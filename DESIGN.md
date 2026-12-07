@@ -124,7 +124,7 @@ Không có chữ nào dưới 12px (kể cả chữ trong ô sơ đồ phòng th
 
 ## 3b. Component
 
-Web dùng bộ component của Aquora (React, ở `apps/web/src/ui`, class dùng chung ở `apps/web/src/styles/clay.css`, token ở `tokens.css`) và icon **Lucide** (`lucide-react`, 16–20px). Tailwind có sẵn cho tiện ích bố cục; không dùng shadcn/ui làm lớp hình ảnh.
+Web dùng bộ component của Aquora (React, ở `libs/shared/ui` (`@aquora/ui`, dùng chung cho web và trang quản trị), class dùng chung ở `libs/shared/ui/src/styles/clay.css`, token ở `tokens.css`) và icon **Lucide** (`lucide-react`, 16–20px). Tailwind có sẵn cho tiện ích bố cục; không dùng shadcn/ui làm lớp hình ảnh.
 
 - **Nút nổi** (`Button`, class `.btn`): cao 44 (desktop) / 52 (mobile), nhỏ `sm` 36, lớn `lg` 54; bo 12 (sm 10, lg 14); viền 2px `btn-edge`; bóng `0 4px 0 0 <bóng>, 0 4px 0 2px <viền>`; hover nhấc 1px; nhấn lún 4px và bóng thu về 0; focus là viền đặc `primary` 3px cách nút 4px (đạt 3:1 trên cả ba nền; `ring` trong suốt không đủ tương phản). Lựa chọn A–D cũng dùng viền này, cách 3px, nên không bị màu khối Sân khấu che.
 
@@ -152,7 +152,7 @@ Web dùng bộ component của Aquora (React, ở `apps/web/src/ui`, class dùng
 
 ## 3c. Nhân vật của người tham gia (BR-GST-05)
 
-Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B2340` (nét thuộc hình vẽ nhân vật), ba thuộc tính chọn từ danh mục cố định (RB-35): **con vật** (Mèo, Gấu, Cáo, Cánh cụt, Slime), **màu lông** (Cam, Hồng, Bạc hà, Tím, Xanh trời, Chanh) và **phụ kiện** (Không, Nón phù thủy, Kính râm, Vương miện, Tai nghe, Nơ). Mã nguồn `apps/web/src/ui/Character.tsx`. Chỉ hiện ở lúc vào sảnh, sảnh chờ và bảng xếp hạng; mỗi lựa chọn có tên chữ; hoạt ảnh nhún và chớp mắt tắt khi `prefers-reduced-motion`.
+Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B2340` (nét thuộc hình vẽ nhân vật), ba thuộc tính chọn từ danh mục cố định (RB-35): **con vật** (Mèo, Gấu, Cáo, Cánh cụt, Slime), **màu lông** (Cam, Hồng, Bạc hà, Tím, Xanh trời, Chanh) và **phụ kiện** (Không, Nón phù thủy, Kính râm, Vương miện, Tai nghe, Nơ). Mã nguồn `libs/shared/ui/src/Character.tsx`. Chỉ hiện ở lúc vào sảnh, sảnh chờ và bảng xếp hạng; mỗi lựa chọn có tên chữ; hoạt ảnh nhún và chớp mắt tắt khi `prefers-reduced-motion`.
 
 ## 3d. Logo và bộ vẽ tay
 
@@ -250,12 +250,12 @@ Không nên: gradient; bóng mềm mờ kiểu bộ thẻ SaaS; eyebrow viết h
 
 ## 10. Hướng dẫn cho agent
 
-`apps/web` chạy v3.0 từ SCRUM-228: token ở `apps/web/src/styles/tokens.css` (Biển ở `:root`, Biển tối ở `data-theme='dark'`, Sân khấu ở `theme-stage`), thành phần ở `clay.css`, bố cục bổ sung ở `app.css`, font Be Vietnam Pro và Bricolage Grotesque. Cuối `tokens.css` còn bí danh cho tên biến cũ (`--foreground`, `--muted-foreground`, `--accent`, `--host-*`, `--sidebar`…) để màn cũ nhận màu mới; màn mới dùng tên token ở §2. `HostShell` và `GuestShell` đặt `theme-stage`; màn khác không tự đổi nền.
+`apps/web` chạy v3.0 từ SCRUM-228: token ở `libs/shared/ui/src/styles/tokens.css` (Biển ở `:root`, Biển tối ở `data-theme='dark'`, Sân khấu ở `theme-stage`), thành phần ở `clay.css`, bố cục bổ sung ở `app.css`, font Be Vietnam Pro và Bricolage Grotesque. Cuối `tokens.css` còn bí danh cho tên biến cũ (`--foreground`, `--muted-foreground`, `--accent`, `--host-*`, `--sidebar`…) để màn cũ nhận màu mới; màn mới dùng tên token ở §2. `HostShell` và `GuestShell` đặt `theme-stage`; màn khác không tự đổi nền.
 
 Khi sinh UI cho Aquora (màn hình mới, sửa màn hình có sẵn):
 
 1. Đọc file này, `apps/web/README.md` và `docs/design/06-ai-screen-guide.md`. Tìm màn tương tự trong `apps/web/src/screens/**` và artboard cùng nhóm trên canvas làm mẫu.
-2. Dùng tên token (không hex), thành phần ở `apps/web/src/ui` (Button, Form, Badge, Feedback, Layout, Character, Toast, Brand, Illustrations) và khung ở `apps/web/src/shells`. Không vẽ lại nút, thẻ, ô nhập; không dùng shadcn/ui làm lớp hình ảnh.
+2. Dùng tên token (không hex), thành phần ở `libs/shared/ui` (`@aquora/ui`: Button, Form, Badge, Feedback, Layout, Character, Toast, Brand, Illustrations) và khung ở `apps/web/src/shells`. Không vẽ lại nút, thẻ, ô nhập; không dùng shadcn/ui làm lớp hình ảnh.
 3. Đường dẫn khai báo ở `apps/web/src/routes.ts`; màn hình ở `apps/web/src/screens/<nhóm>/`, gắn route bằng `page.tsx` trong `apps/web/src/app/`. URL viết tiếng Anh, chữ hiển thị qua i18n.
 4. Mỗi màn có dữ liệu máy chủ kèm trạng thái rỗng (`EmptyState` + hình `Ill*` theo bảng §3d), đang tải (`Skel*`), lỗi (`ErrorState`).
 5. Kiểm tra ở 360px và 1280px, ở Sáng và Tối; thuật ngữ và giọng văn theo §8; không thêm tính năng ngoài BRD.

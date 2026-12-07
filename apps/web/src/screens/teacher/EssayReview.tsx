@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { CheckCheck, Megaphone, ScanLine } from 'lucide-react';
 import type { EssayPageView } from '@aquora/contracts';
-import { useParams } from '@/lib/router';
+import { useParams } from '@aquora/web-core/router';
 import { TeacherShell } from '../../shells';
 import {
   Badge,
@@ -17,10 +17,10 @@ import {
   Tabs,
   TextField,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
-import { errorMessage, fieldErrors } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+import { errorMessage, fieldErrors } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import {
   SCRIPT_STATUS,
   approveConfidentScripts,
@@ -32,7 +32,7 @@ import {
   resolveEssayPage,
 } from './essayApi';
 import { ESSAY_STATUS } from './EssayExams';
-import { common, tr, useT } from '@/lib/i18n';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { fEssay } from '@/lib/i18n/messages/f-essay';
 
 type Tab = 'scripts' | 'pages';

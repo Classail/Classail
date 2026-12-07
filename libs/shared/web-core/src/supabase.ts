@@ -226,3 +226,22 @@ export async function getSession() {
   const { data } = await sb.auth.getSession();
   return data.session;
 }
+
+/** Lỗi Supabase Auth (tiếng Anh) sang câu cho người dùng theo ngôn ngữ đang chọn. */
+export function authErrorMessage(err: unknown, fallback: string) {
+  const msg = err instanceof Error ? err.message.toLowerCase() : '';
+  if (msg.includes('email not confirmed'))
+    return tr(aAuth, 'error.emailNotConfirmed');
+  if (
+    msg.includes('invalid login credentials') ||
+    msg.includes('invalid_grant')
+  )
+    return tr(aAuth, 'error.invalidCredentials');
+  if (msg.includes('already registered') || msg.includes('user already exists'))
+    return tr(aAuth, 'error.alreadyRegistered');
+  if (msg.includes('rate limit') || msg.includes('too many'))
+    return tr(aAuth, 'error.rateLimited');
+  if (msg.includes('password')) return tr(aAuth, 'error.weakPassword');
+  if (msg.includes('fetch')) return tr(aAuth, 'error.network');
+  return fallback;
+}

@@ -1,4 +1,4 @@
-import { localeTag, tr } from '../../lib/i18n';
+import { localeTag, tr } from '@aquora/web-core/i18n';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 
 const pad = (n: number) => String(n).padStart(2, '0');

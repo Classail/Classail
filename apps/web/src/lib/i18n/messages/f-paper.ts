@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Bài kiểm tra giấy (phiếu tô): danh sách, tạo bài, soạn đề, kết quả quét (F21, F23). */
 export const fPaper = defineMessages(

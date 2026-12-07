@@ -5,8 +5,8 @@
  * Nguồn gốc: docs/design/prototypes/chibi-buttons/LobbyJoin.tsx. Ba thuộc tính chọn từ danh mục cố định.
  */
 import React from 'react';
-import { tr, useT } from '@/lib/i18n';
-import { aUi } from '@/lib/i18n/messages/a-ui';
+import { tr, useT } from '@aquora/web-core/i18n';
+import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
 
 const CHIBI_INK = '#2B2340';
 

@@ -7,9 +7,9 @@ import {
   QUIZ_COVER_MIME_TYPES,
   type QuizDetail,
 } from '@aquora/contracts';
-import { Button, toast } from '../../ui';
-import { errorMessage } from '../../lib/api';
-import { tr, useT } from '../../lib/i18n';
+import { Button, toast } from '@aquora/ui';
+import { errorMessage } from '@aquora/web-core/api';
+import { tr, useT } from '@aquora/web-core/i18n';
 import { dQuizEditor } from '../../lib/i18n/messages/d-quiz-editor';
 import { QuizCover } from '../common/QuizCover';
 import { quizApi } from './quizApi';

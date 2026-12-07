@@ -6,7 +6,7 @@ import {
   type AttemptView,
   type MyAssignmentView,
 } from '@aquora/contracts';
-import { Navigate, useParams } from '@/lib/router';
+import { Navigate, useParams } from '@aquora/web-core/router';
 import { Check, Minus, X } from 'lucide-react';
 import {
   Button,
@@ -18,13 +18,13 @@ import {
   Skel,
   SkelCards,
   StatusBadge,
-} from '../../ui';
+} from '@aquora/ui';
 import { LearnerShell } from '../../shells';
-import { useApiQuery } from '../../lib/query';
-import { api, isApiError } from '../../lib/api';
-import { useMe } from '../../lib/session';
+import { useApiQuery } from '@aquora/web-core/query';
+import { api, isApiError } from '@aquora/web-core/api';
+import { useMe } from '@aquora/web-core/session';
 import { P } from '../../routes';
-import { useT } from '../../lib/i18n';
+import { useT } from '@aquora/web-core/i18n';
 import { cAttempt } from '../../lib/i18n/messages/c-attempt';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { dmy, findMyAssignment, fmtPct, hm } from './data';

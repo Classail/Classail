@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Navigate, useNavigate, useParams } from '@/lib/router';
+import { Navigate, useNavigate, useParams } from '@aquora/web-core/router';
 import {
   Building2,
   CircleCheck,
@@ -11,13 +11,13 @@ import {
 } from 'lucide-react';
 import { LearnerShell } from '../../shells';
 import type { InvitationView } from '@aquora/contracts';
-import { api, errorMessage, isApiError } from '@/lib/api';
-import { useApiQuery } from '@/lib/query';
-import { useSession } from '@/lib/session';
-import { Button, Card, ErrorState, Ic, Notice, Skel, toast } from '../../ui';
+import { api, errorMessage, isApiError } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
+import { useSession } from '@aquora/web-core/session';
+import { Button, Card, ErrorState, Ic, Notice, Skel, toast } from '@aquora/ui';
 import { P } from '../../routes';
 import { fmtDate, orgRoleLabel } from './hooks';
-import { useT } from '@/lib/i18n';
+import { useT } from '@aquora/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
 /** I-01 Lời mời vào tổ chức (TH1): chờ, đã chấp nhận, hết hạn, đã từ chối. Chỉ người nhận xem được (API kiểm). */

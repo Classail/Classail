@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Màn quản trị tổ chức: đăng ký tổ chức, thành viên, mời thành viên, lời mời, kích hoạt tài khoản. */
 export const cAdmin = defineMessages(

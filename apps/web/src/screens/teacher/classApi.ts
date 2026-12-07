@@ -7,8 +7,8 @@ import type {
   ImportStudentsResponse,
   Paginated,
 } from '@aquora/contracts';
-import { api, ApiError, isApiError } from '../../lib/api';
-import { tr } from '../../lib/i18n';
+import { api, ApiError, isApiError } from '@aquora/web-core/api';
+import { tr } from '@aquora/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
 
 /** Mốc giờ ISO từ API đổi sang số mili giây cho các hàm trong ./format. */

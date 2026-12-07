@@ -1,4 +1,4 @@
-import type { Locale } from '@/lib/i18n';
+import type { Locale } from '@aquora/web-core/i18n';
 import {
   LIVE_NAME_WORDS,
   type LiveNameWords,

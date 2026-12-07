@@ -1,7 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from '@/lib/router';
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useSearchParams,
+} from '@aquora/web-core/router';
 import { Dices, Rocket } from 'lucide-react';
 import { GuestShell } from '../../shells';
 import {
@@ -11,7 +16,7 @@ import {
   TextField,
   randomAvatar,
   type AvatarConfig,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
 import { AvatarPicker, setPid } from './common';
 import {
@@ -24,8 +29,8 @@ import {
 } from './api';
 import type { LiveRoomLookup, LiveFormAnswers } from '@aquora/contracts';
 import { validateLiveFormAnswers } from '@aquora/contracts';
-import { getSupabase } from '@/lib/supabase';
-import { tr, useLocale, useT } from '@/lib/i18n';
+import { getSupabase } from '@aquora/web-core/supabase';
+import { tr, useLocale, useT } from '@aquora/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
 import { LIVE_NAME_MAX_LENGTH, randomLiveName } from './randomName';

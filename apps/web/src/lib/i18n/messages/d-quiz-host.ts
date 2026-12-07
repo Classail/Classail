@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** T-04 Tổ chức quiz: phiên live hoặc giao bài (QuizHost.tsx). */
 export const dQuizHost = defineMessages(

@@ -1,4 +1,4 @@
-import { useLocale, type Locale } from '../core';
+import { useLocale, type Locale } from '@aquora/web-core/i18n';
 
 /**
  * Lỗi kiểm tra từ `@aquora/contracts` (validateGame, validateRoom, validateExamClock, groupCount) viết sẵn tiếng

@@ -6,7 +6,7 @@ import type {
   LeaderboardView,
   ParticipantStateView,
 } from '@aquora/contracts';
-import { useNavigate, useParams } from '@/lib/router';
+import { useNavigate, useParams } from '@aquora/web-core/router';
 import { GuestShell } from '../../shells';
 import {
   Avatar,
@@ -25,7 +25,7 @@ import {
   StatusBadge,
   toast,
   type AvatarConfig,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
 import { AvatarPicker, LiveAnswerEditor, useLiveSync } from './common';
 import {
@@ -35,7 +35,7 @@ import {
   getRoomInfo,
   liveApi,
 } from './api';
-import { common, tr, useT } from '@/lib/i18n';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 
 export default function RealRoom() {

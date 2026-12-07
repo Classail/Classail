@@ -3,9 +3,9 @@
 import { useRef, useState } from 'react';
 import { Star } from 'lucide-react';
 import { QUIZ_RATING_STARS, type QuizRatingState } from '@aquora/contracts';
-import { Button, Ic, toast } from '../../ui';
-import { api, errorMessage } from '../../lib/api';
-import { tr, useLocaleTag, useT } from '@/lib/i18n';
+import { Button, Ic, toast } from '@aquora/ui';
+import { api, errorMessage } from '@aquora/web-core/api';
+import { tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 
 /** 4.6 → "4,6" (vi) hoặc "4.6" (en): luôn một chữ số thập phân như API làm tròn (RB-102). */

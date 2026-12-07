@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ClassDetail as ClassDetailView } from '@aquora/contracts';
-import { tr } from '../../lib/i18n';
+import { tr } from '@aquora/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
 import ClassDetail from './ClassDetail';
 
@@ -13,7 +13,7 @@ let server: ClassDetailView;
 const apiMock = jest.fn();
 const refreshTeacherClasses = jest.fn();
 
-jest.mock('@/lib/router', () => ({
+jest.mock('@aquora/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
@@ -40,8 +40,8 @@ jest.mock('../../shells', () => ({
   ),
 }));
 
-jest.mock('../../lib/api', () => ({
-  ...jest.requireActual('../../lib/api'),
+jest.mock('@aquora/web-core/api', () => ({
+  ...jest.requireActual('@aquora/web-core/api'),
   api: (...a: unknown[]) => apiMock(...a),
 }));
 

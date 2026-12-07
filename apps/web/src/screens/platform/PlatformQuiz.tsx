@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useParams } from '@/lib/router';
+import { useParams } from '@aquora/web-core/router';
 import { ArrowLeft } from 'lucide-react';
 import type { PlatformQuizView } from '@aquora/contracts';
 import { PLATFORM_DECISION_REASON_MAX_LENGTH } from '@aquora/contracts';
@@ -15,10 +15,10 @@ import {
   Skel,
   TextArea,
   toast,
-} from '../../ui';
-import { errorMessage, isApiError } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
-import { tr, useLocaleTag, useT } from '../../lib/i18n';
+} from '@aquora/ui';
+import { errorMessage, isApiError } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
+import { tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
 import { platform } from '../../lib/i18n/messages/platform';
 import { P } from '../../routes';
 import { TeacherShell } from '../../shells';

@@ -1,6 +1,6 @@
 'use client';
 
-import { RoleDot } from '../ui/Badge';
+import { RoleDot } from '@aquora/ui';
 
 /**
  * Host khi chiếu (T-05 → T-07): Sân khấu (`theme-stage`, nền tối phẳng), không thanh bên, chữ từ 20px trở lên.

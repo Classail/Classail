@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import type { AccountDeletionCheck, AccountExport } from '@aquora/contracts';
-import { api, errorMessage } from '@/lib/api';
-import { useSession } from '@/lib/session';
-import { Button, Card, TextField } from '@/ui';
-import { useT } from '@/lib/i18n';
+import { api, errorMessage } from '@aquora/web-core/api';
+import { useSession } from '@aquora/web-core/session';
+import { Button, Card, TextField } from '@aquora/ui';
+import { useT } from '@aquora/web-core/i18n';
 import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
 
 export function AccountPrivacyControls({ email }: { email: string }) {

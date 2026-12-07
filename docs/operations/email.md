@@ -43,7 +43,7 @@ Mẫu Confirm signup và Reset password có cả mã `{{ .Token }}` (chữ to, �
 
 Cấu hình đi kèm ở **Authentication → Sign In / Providers → Email**:
 
-- **Email OTP Length:** `6`. Đổi số này thì đổi cả `EMAIL_OTP_LENGTH` trong `apps/web/src/lib/supabase.ts`.
+- **Email OTP Length:** `6`. Đổi số này thì đổi cả `EMAIL_OTP_LENGTH` trong `libs/shared/web-core/src/supabase.ts`.
 - **Email OTP Expiration:** `3600` (1 giờ). Đây là một hạn chung cho mã và liên kết của mọi mẫu dùng OTP (Confirm signup, Reset password, Magic link), tối đa 86400 giây (24 giờ); Supabase không cho đặt hạn riêng từng loại. Chủ dự án chốt 01/12/2026 dùng 1 giờ cho cả xác minh và đặt lại, thay cho "xác minh 24 giờ, đặt lại 30 phút" (04/11/2026). Đổi hạn thì sửa câu "có hiệu lực …" trong hai mẫu cho khớp. Mẫu Invite user không bị ảnh hưởng vì dẫn tới `{{ .RedirectTo }}` có hạn 7 ngày của Aquora.
 
 **Confirm signup**, tiêu đề `Xác minh email Aquora`:

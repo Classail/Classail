@@ -571,6 +571,12 @@ importers:
       '@aquora/contracts':
         specifier: workspace:*
         version: link:../../libs/shared/contracts
+      '@aquora/ui':
+        specifier: workspace:*
+        version: link:../../libs/shared/ui
+      '@aquora/web-core':
+        specifier: workspace:*
+        version: link:../../libs/shared/web-core
       '@fontsource-variable/bricolage-grotesque':
         specifier: 5.3.0
         version: 5.3.0
@@ -600,6 +606,21 @@ importers:
         version: 4.8.4
 
   libs/shared/contracts: {}
+
+  libs/shared/ui:
+    dependencies:
+      '@aquora/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@aquora/web-core':
+        specifier: workspace:*
+        version: link:../web-core
+
+  libs/shared/web-core:
+    dependencies:
+      '@aquora/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
 packages:
 

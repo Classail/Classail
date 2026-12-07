@@ -6,12 +6,16 @@ import {
   Presentation,
   ShieldCheck,
 } from 'lucide-react';
-import { Button } from '../ui';
+import { Button } from '@aquora/ui';
 import type { MeResponse, Mode } from '@aquora/contracts';
-import { canTeachClasses, isPersonalAuthor, useMe } from '../lib/session';
+import {
+  canTeachClasses,
+  isPersonalAuthor,
+  useMe,
+} from '@aquora/web-core/session';
 import { homeFor } from '../routes';
-import { tr, useLocale } from '../lib/i18n';
-import { aShell } from '../lib/i18n/messages/a-shell';
+import { tr, useLocale } from '@aquora/web-core/i18n';
+import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 
 /**
  * Tên và biểu tượng giao diện theo tài khoản (biểu tượng trùng biểu tượng vai trò ở ui/Badge.tsx). Giao diện

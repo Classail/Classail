@@ -1,0 +1,44 @@
+/*
+ * Kiểu dùng chung cho mọi frontend (hiện là apps/web): token màu, chữ (tokens.css), thành phần (clay.css), lớp bổ
+ * sung (app.css) và tên màu cho Tailwind. App nạp sau `@import 'tailwindcss';` trong globals.css của mình.
+ */
+@import './tokens.css';
+@import './clay.css';
+@import './app.css';
+
+/* Thành phần ở lib này dùng lớp Tailwind: báo Tailwind quét cả mã của lib (nằm ngoài thư mục app). */
+@source '..';
+
+@theme inline {
+  --font-sans: var(--font);
+  --color-ink: var(--ink);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-muted-fg: var(--text-muted);
+  --color-text-muted: var(--text-muted);
+  --color-text-subtle: var(--text-subtle);
+  --color-accent: var(--role-bg);
+  --color-role-bg: var(--role-bg);
+  --color-role-ink: var(--role-ink);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-bg: var(--primary-bg);
+  --color-c-primary: var(--c-primary);
+  --color-on-primary: var(--on-primary);
+  --color-c-danger: var(--c-danger);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-live: var(--live);
+  --color-live-bg: var(--live-bg);
+  --color-neutral: var(--neutral);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-notify: var(--notify);
+  --color-rank-top: var(--rank-top);
+}

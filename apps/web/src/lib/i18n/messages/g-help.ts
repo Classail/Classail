@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /**
  * Trang Trợ giúp (/help): hướng dẫn ngắn cho giảng viên, sinh viên và liên hệ hỗ trợ. Tên nút, tab trong các bước

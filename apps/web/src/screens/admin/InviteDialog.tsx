@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@aquora/web-core/router';
 import {
   Info,
   Mail,
@@ -16,11 +16,11 @@ import type {
   InviteResponse,
   OrgRole,
 } from '@aquora/contracts';
-import { api, errorMessage, isApiError } from '@/lib/api';
-import { Button, Dialog, Ic, SelectField, TextArea, toast } from '../../ui';
+import { api, errorMessage, isApiError } from '@aquora/web-core/api';
+import { Button, Dialog, Ic, SelectField, TextArea, toast } from '@aquora/ui';
 import { P } from '../../routes';
 import { orgRoleLabel, useDebounced, useOnline } from './hooks';
-import { common, useT } from '@/lib/i18n';
+import { common, useT } from '@aquora/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
 /** Mỗi lần mời tối đa 50 email (InviteDto). */

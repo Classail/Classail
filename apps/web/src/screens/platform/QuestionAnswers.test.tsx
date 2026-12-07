@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import type { AnyQuestionInput } from '@aquora/contracts';
-import { tr } from '../../lib/i18n';
+import { tr } from '@aquora/web-core/i18n';
 import { platform } from '../../lib/i18n/messages/platform';
 import { dQuestionEditor } from '../../lib/i18n/messages/d-question-editor';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';

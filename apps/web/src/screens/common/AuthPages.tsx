@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from '@/lib/router';
+import { Link, useNavigate, useSearchParams } from '@aquora/web-core/router';
 import {
   EMAIL_OTP_LENGTH,
+  authErrorMessage as authError,
   cleanEmailCode,
   isSupabaseConfigured,
   resendVerificationEmail,
@@ -12,7 +13,7 @@ import {
   signUpWithPassword,
   updatePassword,
   verifyEmailCode,
-} from '@/lib/supabase';
+} from '@aquora/web-core/supabase';
 import type { MeResponse } from '@aquora/contracts';
 import { RefreshCw } from 'lucide-react';
 import {
@@ -23,17 +24,21 @@ import {
   Notice,
   TextField,
   toast,
-} from '../../ui';
-import { devBypassEnabled, setDevAccountId } from '@/lib/api';
-import { DEV_ACCOUNTS, DEV_LOGIN_PASSWORD } from '@/lib/devAccounts';
-import { useMe, useSession } from '@/lib/session';
+} from '@aquora/ui';
+import { devBypassEnabled, setDevAccountId } from '@aquora/web-core/api';
+import {
+  DEV_ACCOUNTS,
+  DEV_LOGIN_PASSWORD,
+} from '@aquora/web-core/dev-accounts';
+import { useMe, useSession } from '@aquora/web-core/session';
 import { P } from '../../routes';
-import { Frame, safeReturnTo } from './Frame';
+import { Frame } from './Frame';
+import { safeReturnTo } from '@aquora/web-core/return-to';
 import { ACCOUNT_LIMITS } from '@aquora/contracts';
-import { captchaPending, useCaptcha } from './Turnstile';
-import { tr, useT } from '../../lib/i18n';
-import { aAuth } from '../../lib/i18n/messages/a-auth';
-import { common } from '../../lib/i18n/messages/common';
+import { captchaPending, useCaptcha } from '@aquora/ui/turnstile';
+import { tr, useT } from '@aquora/web-core/i18n';
+import { aAuth } from '@aquora/web-core/i18n/messages/a-auth';
+import { common } from '@aquora/web-core/i18n/messages/common';
 import { gPrivacy } from '../../lib/i18n/messages/g-privacy';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -43,25 +48,6 @@ const emailFormat = () => tr(aAuth, 'error.emailFormat');
 const home = () => P.enter;
 
 const notConfigured = () => tr(aAuth, 'error.notConfigured');
-
-/** Lỗi Supabase Auth (tiếng Anh) sang câu cho người dùng theo ngôn ngữ đang chọn. */
-function authError(err: unknown, fallback: string) {
-  const msg = err instanceof Error ? err.message.toLowerCase() : '';
-  if (msg.includes('email not confirmed'))
-    return tr(aAuth, 'error.emailNotConfirmed');
-  if (
-    msg.includes('invalid login credentials') ||
-    msg.includes('invalid_grant')
-  )
-    return tr(aAuth, 'error.invalidCredentials');
-  if (msg.includes('already registered') || msg.includes('user already exists'))
-    return tr(aAuth, 'error.alreadyRegistered');
-  if (msg.includes('rate limit') || msg.includes('too many'))
-    return tr(aAuth, 'error.rateLimited');
-  if (msg.includes('password')) return tr(aAuth, 'error.weakPassword');
-  if (msg.includes('fetch')) return tr(aAuth, 'error.network');
-  return fallback;
-}
 
 /**
  * Lỗi khi nhập mã email. Supabase trả cùng một lỗi `otp_expired` ("Token has expired or is invalid")

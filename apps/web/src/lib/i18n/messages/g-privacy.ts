@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Điều khoản, quyền riêng tư và quyền quản lý dữ liệu cá nhân (F36). */
 export const gPrivacy = defineMessages(
