@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Chữ dùng chung của nhóm soạn quiz: dạng câu hỏi, gợi ý kiểm tra (validate.ts), ngày giờ (format.ts), Gate. */
 export const dTeacherShared = defineMessages(

@@ -16,9 +16,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { QUESTION_TYPES, type QuestionType } from '@aquora/contracts';
-import { Button, Ic } from '../../ui';
+import { Button, Ic } from '@aquora/ui';
 import { QUESTION_LABELS } from './validate';
-import { tr, useLocale, useT } from '../../lib/i18n';
+import { tr, useLocale, useT } from '@aquora/web-core/i18n';
 import { dQuizEditor } from '../../lib/i18n/messages/d-quiz-editor';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 

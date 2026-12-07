@@ -4,8 +4,8 @@ import { useEffect, useRef } from 'react';
 import { Check, Lock, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Ic } from './Ic';
-import { useT } from '@/lib/i18n';
-import { aUi } from '@/lib/i18n/messages/a-ui';
+import { useT } from '@aquora/web-core/i18n';
+import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
 
 export function Card({
   children,

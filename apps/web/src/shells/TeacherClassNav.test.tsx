@@ -6,18 +6,18 @@ import { ClassNavGroup } from './TeacherClassNav';
 const apiFn = jest.fn();
 let me: { id: string } | null = null;
 
-jest.mock('@/lib/router', () => ({
+jest.mock('@aquora/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
   useLocation: () => ({ pathname: '/teacher' }),
 }));
 
-jest.mock('../lib/session', () => ({
+jest.mock('@aquora/web-core/session', () => ({
   useMe: () => me,
 }));
 
-jest.mock('../lib/api', () => ({
+jest.mock('@aquora/web-core/api', () => ({
   api: (...args: unknown[]) => apiFn(...args),
 }));
 

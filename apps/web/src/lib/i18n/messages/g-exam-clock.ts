@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Đồng hồ phòng thi trình chiếu (F48). Màn chiếu lên màn hình phòng thi nên bản tiếng Anh giữ ngắn. */
 export const gExamClock = defineMessages(

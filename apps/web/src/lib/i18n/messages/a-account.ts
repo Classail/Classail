@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Trang Cài đặt (C-07, gồm mục Tài khoản), Thông báo (N-01) và xem trước email hệ thống (E-01..E-04). */
 export const aAccount = defineMessages(

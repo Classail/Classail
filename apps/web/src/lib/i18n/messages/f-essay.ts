@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Bài tự luận trên giấy: danh sách, soạn đề và rubric, duyệt bài làm, công bố (F28, F30). */
 export const fEssay = defineMessages(

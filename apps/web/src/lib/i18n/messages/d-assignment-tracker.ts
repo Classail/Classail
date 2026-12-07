@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** T-08 Theo dõi bài giao (AssignmentTracker.tsx). */
 export const dAssignmentTracker = defineMessages(

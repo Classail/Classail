@@ -12,7 +12,7 @@ import {
   useNavigate,
   useParams,
   useSearchParams,
-} from '@/lib/router';
+} from '@aquora/web-core/router';
 import {
   Check,
   ChevronLeft,
@@ -24,7 +24,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { Link } from '@/lib/router';
+import { Link } from '@aquora/web-core/router';
 import { LogoMark, TeacherShell } from '../../shells';
 import {
   AddSlidePicker,
@@ -44,7 +44,7 @@ import {
   TextArea,
   TextField,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
 import {
   QUIZ_MAX_QUESTIONS,
@@ -57,8 +57,8 @@ import {
   errorMessage,
   fieldErrors,
   isApiError,
-} from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+} from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import { dmy, hhmm } from './format';
 import {
   QUIZ_FORBIDDEN,
@@ -74,7 +74,7 @@ import {
   issuesByQuestion,
   questionIssues,
 } from './validate';
-import { common, tr, useLocale, useT } from '../../lib/i18n';
+import { common, tr, useLocale, useT } from '@aquora/web-core/i18n';
 import { dQuizEditor } from '../../lib/i18n/messages/d-quiz-editor';
 import { ModerationNotice } from './ModerationNotice';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';

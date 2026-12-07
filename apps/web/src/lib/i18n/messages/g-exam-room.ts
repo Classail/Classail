@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Phòng thi (F45 đến F47): sơ đồ phòng, buổi thi, xếp chỗ, coi thi, đối chiếu phiếu. */
 export const gExamRoom = defineMessages(

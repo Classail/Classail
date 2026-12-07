@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '../../ui';
-import { useT } from '../../lib/i18n';
+import { Button } from '@aquora/ui';
+import { useT } from '@aquora/web-core/i18n';
 import { bLivePlayer } from '../../lib/i18n/messages/b-live-player';
 
 /**

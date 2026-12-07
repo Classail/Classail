@@ -11,9 +11,13 @@ import type {
 import { validateLiveForm } from '@aquora/contracts';
 import FormEditor from '../live/FormEditor';
 import { ClipboardList, Play } from 'lucide-react';
-import { api, errorMessage } from '@/lib/api';
-import { useNavigate, useParams, useSearchParams } from '@/lib/router';
-import { canTeachClasses, useMe } from '@/lib/session';
+import { api, errorMessage } from '@aquora/web-core/api';
+import {
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from '@aquora/web-core/router';
+import { canTeachClasses, useMe } from '@aquora/web-core/session';
 import { TeacherShell } from '../../shells';
 import { ModerationNotice } from './ModerationNotice';
 import {
@@ -25,10 +29,10 @@ import {
   SelectField,
   TextField,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
 import { LiveApiError, liveApi } from '../live/api';
-import { common, tr, useT } from '../../lib/i18n';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { dQuizHost } from '../../lib/i18n/messages/d-quiz-host';
 
 type HostMode = 'live' | 'assign';

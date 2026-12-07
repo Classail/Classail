@@ -23,18 +23,20 @@
       "check-i18n": {
         "executor": "nx:run-commands",
         "options": {
-          "command": "node apps/web/scripts/check-i18n.mjs"
+          "command": "node apps/web/scripts/check-i18n.mjs apps/web/src"
         },
         "cache": true,
         "inputs": [
           "{projectRoot}/src/**/*",
-          "{projectRoot}/scripts/check-i18n.mjs"
+          "{workspaceRoot}/apps/web/scripts/check-i18n.mjs"
         ]
       }
     }
   },
   "dependencies": {
     "@aquora/contracts": "workspace:*",
+    "@aquora/ui": "workspace:*",
+    "@aquora/web-core": "workspace:*",
     "@fontsource-variable/bricolage-grotesque": "5.3.0",
     "@fontsource/be-vietnam-pro": "5.3.0",
     "@sentry/nextjs": "11.11.0",

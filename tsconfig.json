@@ -17,6 +17,12 @@
     },
     {
       "path": "./apps/mobile"
+    },
+    {
+      "path": "./libs/shared/web-core"
+    },
+    {
+      "path": "./libs/shared/ui"
     }
   ],
   "compilerOptions": {}

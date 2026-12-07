@@ -1,13 +1,13 @@
 'use client';
 
 import { Bell, Key } from 'lucide-react';
-import { Link } from '@/lib/router';
-import { BoatMark, Wordmark } from '../ui/Brand';
-import { Ic } from '../ui/Ic';
+import { Link } from '@aquora/web-core/router';
+import { BoatMark, Wordmark } from '@aquora/ui';
+import { Ic } from '@aquora/ui';
 import { P } from '../routes';
-import { useSession } from '../lib/session';
-import { useT } from '../lib/i18n';
-import { aShell } from '../lib/i18n/messages/a-shell';
+import { useSession } from '@aquora/web-core/session';
+import { useT } from '@aquora/web-core/i18n';
+import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 
 /**
  * Logo Aquora (Thuyền giấy) ở thanh bên và đầu trang. Có `wordmark` thì vẽ thêm chữ "Aquora" vẽ tay ngay sau logo;

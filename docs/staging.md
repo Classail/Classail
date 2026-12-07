@@ -190,7 +190,7 @@ curl -si -X OPTIONS <API>/api/v1/me -H 'Origin: https://aquora-dev.vercel.app' -
 
 Có `access-control-allow-origin` đúng địa chỉ web là cấu hình đúng; thiếu là trường hợp 2.
 
-Web đã tự xử lý trường hợp 1: lỗi mạng hay 502, 503, 504 khi tải `/me` thì thử lại tới khoảng 75 giây, giãn dần, và báo "Máy chủ đang khởi động, đang thử lại…" (`apps/web/src/lib/session.ts`). Quá thời gian đó thì báo máy chủ chưa phản hồi.
+Web đã tự xử lý trường hợp 1: lỗi mạng hay 502, 503, 504 khi tải `/me` thì thử lại tới khoảng 75 giây, giãn dần, và báo "Máy chủ đang khởi động, đang thử lại…" (`libs/shared/web-core/src/session.ts`). Quá thời gian đó thì báo máy chủ chưa phản hồi.
 
 Việc của chủ dự án (agent không tự đổi cấu hình Render, Vercel):
 

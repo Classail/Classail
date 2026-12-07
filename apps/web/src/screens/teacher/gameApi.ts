@@ -6,7 +6,7 @@ import type {
   Paginated,
   UpdateGameRequest,
 } from '@aquora/contracts';
-import { api } from '../../lib/api';
+import { api } from '@aquora/web-core/api';
 
 // Gọi API trò chơi lớp học (F42, F43; docs/backend/rest-api.md mục Games).
 

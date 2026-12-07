@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@aquora/web-core/router';
 import {
   KeyRound,
   Languages,
@@ -25,23 +25,23 @@ import {
   Skel,
   TextField,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import {
   ACCOUNT_LIMITS,
   type InvitationView,
   type MeResponse,
   type OrgRole,
 } from '@aquora/contracts';
-import { api, errorMessage, fieldErrors } from '../../lib/api';
-import { ThemeSwitch } from '../../components/ThemeSwitch';
-import { LanguageSwitch } from '../../components/LanguageSwitch';
-import { common, tr, useT } from '../../lib/i18n';
+import { api, errorMessage, fieldErrors } from '@aquora/web-core/api';
+import { ThemeSwitch } from '@aquora/ui';
+import { LanguageSwitch } from '@aquora/ui';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { aAccount } from '../../lib/i18n/messages/a-account';
-import { preferences } from '../../lib/i18n/messages/preferences';
-import { useApiQuery } from '../../lib/query';
-import { useMe, useSession } from '../../lib/session';
+import { preferences } from '@aquora/web-core/i18n/messages/preferences';
+import { useApiQuery } from '@aquora/web-core/query';
+import { useMe, useSession } from '@aquora/web-core/session';
 import { useIsMobile } from '../../mock/demo';
-import { aUi } from '../../lib/i18n/messages/a-ui';
+import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
 import { useSettingsDialog } from '../../lib/settingsDialog';
 import {
   P,

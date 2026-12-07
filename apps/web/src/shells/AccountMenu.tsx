@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@aquora/web-core/router';
 import {
   Building2,
   ChevronDown,
@@ -12,8 +12,8 @@ import {
   Crown,
   User,
 } from 'lucide-react';
-import { Ic } from '../ui/Ic';
-import { RoleAvatar, type Role } from '../ui/Badge';
+import { Ic } from '@aquora/ui';
+import { RoleAvatar, type Role } from '@aquora/ui';
 import {
   activeOrg,
   canRegisterOrg,
@@ -22,13 +22,13 @@ import {
   isPersonalAuthor,
   useMe,
   useSession,
-} from '../lib/session';
+} from '@aquora/web-core/session';
 import { P, homeFor } from '../routes';
 import { useSettingsDialog } from '../lib/settingsDialog';
 import { modeLabel } from './WorkspaceLinks';
-import { useT } from '../lib/i18n';
-import { aShell } from '../lib/i18n/messages/a-shell';
-import { aUi } from '../lib/i18n/messages/a-ui';
+import { useT } from '@aquora/web-core/i18n';
+import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
+import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
 import { gHelp } from '../lib/i18n/messages/g-help';
 
 /**

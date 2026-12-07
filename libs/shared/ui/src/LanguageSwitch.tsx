@@ -1,7 +1,7 @@
 'use client';
 
 import type { MeResponse } from '@aquora/contracts';
-import { api } from '@/lib/api';
+import { api } from '@aquora/web-core/api';
 import {
   common,
   toAccountLocale,
@@ -9,10 +9,10 @@ import {
   useLocale,
   useT,
   type Locale,
-} from '@/lib/i18n';
-import { preferences } from '@/lib/i18n/messages/preferences';
-import { useSession } from '@/lib/session';
-import { toast } from '@/ui';
+} from '@aquora/web-core/i18n';
+import { preferences } from '@aquora/web-core/i18n/messages/preferences';
+import { useSession } from '@aquora/web-core/session';
+import { toast } from './Toast';
 
 const OPTIONS: { id: Locale; short: string }[] = [
   { id: 'vi', short: 'VI' },

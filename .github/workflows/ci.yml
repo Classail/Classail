@@ -91,7 +91,7 @@ jobs:
       # Khoá cấu trúc apps/api/src (ADR-0002 mục 5): thêm hay xoá tệp mà không sửa structure.json thì lỗi.
       - run: pnpm nx run api:check-structure
       # Chữ hiện cho người dùng ở web phải qua i18n (F54, RB-96): chuỗi tiếng Việt viết cứng thì lỗi.
-      - run: pnpm nx run @aquora/web:check-i18n
+      - run: pnpm nx run-many -t check-i18n
       - run: pnpm nx affected -t lint test build typecheck
 
       # e2e chỉ chạy khi api hoặc api-e2e bị ảnh hưởng. API đăng nhập bằng X-Dev-Account-Id trên database tạm.

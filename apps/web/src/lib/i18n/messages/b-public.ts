@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Trang công khai: trang vào (Landing), quiz công khai và Khám phá (PublicQuizzes), tự chơi (Practice). */
 export const bPublic = defineMessages(

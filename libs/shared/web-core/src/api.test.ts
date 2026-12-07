@@ -1,7 +1,7 @@
 import { ApiError, isTransientError, retryTransient } from './api';
 
 const network = () => new ApiError(0, 'NETWORK', 'mất kết nối');
-const noWait = () => Promise.resolve();
+const noWait = (_ms: number) => Promise.resolve();
 
 describe('isTransientError', () => {
   it('lỗi mạng (CORS khi máy chủ ngủ) và 502, 503, 504 là tạm thời', () => {

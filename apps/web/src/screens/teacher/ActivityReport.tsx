@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useParams } from '@/lib/router';
+import { useParams } from '@aquora/web-core/router';
 import { FileText } from 'lucide-react';
 import {
   isGradedType,
@@ -23,13 +23,18 @@ import {
   Tabs,
   toast,
   type BadgeKind,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
-import { api, downloadFile, errorMessage, isApiError } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+import {
+  api,
+  downloadFile,
+  errorMessage,
+  isApiError,
+} from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import { Forbidden, Gate } from './Gate';
 import { downloadCsv, hhmm, liveModeLabel } from './format';
-import { localeTag, tr, useT } from '../../lib/i18n';
+import { localeTag, tr, useT } from '@aquora/web-core/i18n';
 import { eReport } from '../../lib/i18n/messages/e-report';
 
 /** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */

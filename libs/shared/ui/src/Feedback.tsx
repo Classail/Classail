@@ -10,8 +10,8 @@ import {
   WifiOff,
   type LucideIcon,
 } from 'lucide-react';
-import { common, useT } from '@/lib/i18n';
-import { aUi } from '@/lib/i18n/messages/a-ui';
+import { common, useT } from '@aquora/web-core/i18n';
+import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
 import { Button } from './Button';
 import { Ic } from './Ic';
 import { IllServerError } from './Illustrations';

@@ -1,4 +1,4 @@
-import type { AvatarConfig } from '../ui/Character';
+import type { AvatarConfig } from '@aquora/ui';
 
 export type Id = string;
 

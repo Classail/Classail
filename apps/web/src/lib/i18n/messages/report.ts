@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Báo cáo quiz công khai vi phạm (BR-15, RB-67): nút ở màn tự chơi và hộp thoại chọn lý do. */
 export const report = defineMessages(

@@ -9,7 +9,7 @@ import type {
   UpdatePaperAnswerKeyRequest,
   UpdatePaperExamRequest,
 } from '@aquora/contracts';
-import { api, downloadFile } from '../../lib/api';
+import { api, downloadFile } from '@aquora/web-core/api';
 
 // Gọi API bài kiểm tra giấy (F21, F23; BRD v0.7 BR-TEA-10, RB-47 đến RB-53). Endpoint: docs/backend/rest-api.md mục Paper exams.
 

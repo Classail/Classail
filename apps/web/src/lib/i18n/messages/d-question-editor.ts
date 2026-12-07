@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Form soạn từng dạng câu hỏi (QuestionTypeEditor.tsx) và xem trước (QuestionPreview.tsx). */
 export const dQuestionEditor = defineMessages(

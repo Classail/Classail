@@ -10,14 +10,14 @@ const setMode = jest.fn();
 let modes: Mode[] = ['teacher', 'learner'];
 let currentMode: Mode = 'learner';
 
-jest.mock('@/lib/router', () => ({
+jest.mock('@aquora/web-core/router', () => ({
   Navigate: ({ to }: { to: string }) => {
     redirects.push(to);
     return null;
   },
 }));
 
-jest.mock('@/lib/session', () => ({
+jest.mock('@aquora/web-core/session', () => ({
   useMe: () => ({ id: 'learner01', modes, memberships: [] }),
   useSession: (
     pick: (s: { mode: Mode; setMode: (m: Mode) => void }) => unknown,

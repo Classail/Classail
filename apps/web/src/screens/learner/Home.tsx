@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@aquora/web-core/router';
 import { ChevronRight, PenLine } from 'lucide-react';
-import { Link } from '@/lib/router';
+import { Link } from '@aquora/web-core/router';
 import {
   Button,
   EmptyState,
@@ -13,13 +13,13 @@ import {
   SkelCards,
   IllNoAssignments,
   Wordmark,
-} from '../../ui';
+} from '@aquora/ui';
 import { useIsMobile } from '../../mock/demo';
 import { LearnerShell } from '../../shells';
-import { useApiQuery } from '../../lib/query';
-import { useMe, useSession } from '../../lib/session';
+import { useApiQuery } from '@aquora/web-core/query';
+import { useMe, useSession } from '@aquora/web-core/session';
 import { P } from '../../routes';
-import { common, useT } from '../../lib/i18n';
+import { common, useT } from '@aquora/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import {
   AssignmentCard,

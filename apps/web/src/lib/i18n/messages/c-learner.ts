@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Màn người học: trang chính, lớp của tôi, vào lớp, lịch sử, điểm của tôi, bài tự luận, trước khi làm bài. */
 export const cLearner = defineMessages(

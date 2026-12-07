@@ -2,14 +2,14 @@ import type { ReactNode } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PlatformQuizView } from '@aquora/contracts';
-import { tr } from '../../lib/i18n';
+import { tr } from '@aquora/web-core/i18n';
 import { platform } from '../../lib/i18n/messages/platform';
 import { report } from '../../lib/i18n/messages/report';
 import PlatformQuiz from './PlatformQuiz';
 
 const quizFn = jest.fn();
 
-jest.mock('@/lib/router', () => ({
+jest.mock('@aquora/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),

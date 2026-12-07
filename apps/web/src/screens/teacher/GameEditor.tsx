@@ -15,7 +15,7 @@ import {
   type KeywordGameContent,
   type PictureGameContent,
 } from '@aquora/contracts';
-import { useNavigate, useParams } from '@/lib/router';
+import { useNavigate, useParams } from '@aquora/web-core/router';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -26,10 +26,10 @@ import {
   TextArea,
   TextField,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
-import { errorMessage } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+import { errorMessage } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import { Gate } from './Gate';
 import {
   deleteGame,
@@ -38,7 +38,7 @@ import {
   removeGameImage,
   updateGame,
 } from './gameApi';
-import { common, tr, useT } from '@/lib/i18n';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { gGames } from '@/lib/i18n/messages/g-games';
 import { useContractMessage } from '@/lib/i18n/messages/g-contract';
 

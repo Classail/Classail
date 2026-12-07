@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ScrollText } from 'lucide-react';
-import { Link } from '@/lib/router';
+import { Link } from '@aquora/web-core/router';
 import type { ModerationQueueItem, ReportQueueItem } from '@aquora/contracts';
 import {
   Button,
@@ -14,10 +14,10 @@ import {
   IllIcedTea,
   SkelTable,
   Tabs,
-} from '../../ui';
-import { isApiError } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
-import { useLocaleTag, useT } from '../../lib/i18n';
+} from '@aquora/ui';
+import { isApiError } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
+import { useLocaleTag, useT } from '@aquora/web-core/i18n';
 import { platform } from '../../lib/i18n/messages/platform';
 import { P } from '../../routes';
 import { TeacherShell } from '../../shells';

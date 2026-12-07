@@ -7,8 +7,8 @@ import type {
 } from '@aquora/contracts';
 import { LIVE_FORM_PRESET, validateLiveForm } from '@aquora/contracts';
 import { Plus, Trash2 } from 'lucide-react';
-import { Button, SelectField, TextArea, TextField } from '../../ui';
-import { tr, useT } from '@/lib/i18n';
+import { Button, SelectField, TextArea, TextField } from '@aquora/ui';
+import { tr, useT } from '@aquora/web-core/i18n';
 import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
 
 /** Thứ tự kiểu trường trong danh sách chọn; nhãn dịch lúc vẽ (form.kind.<kiểu>). */

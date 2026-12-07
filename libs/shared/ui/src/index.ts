@@ -87,3 +87,5 @@ export {
 } from './Illustrations';
 export { BoatMark, PaperBoat, Wordmark } from './Brand';
 export { WaveBand, type WaveBoat } from './WaveBand';
+export { LanguageSwitch } from './LanguageSwitch';
+export { ThemeSwitch } from './ThemeSwitch';

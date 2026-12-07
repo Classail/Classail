@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Trạng thái kiểm duyệt quiz công khai chủ quiz thấy (F53, RB-99). */
 export const moderation = defineMessages(

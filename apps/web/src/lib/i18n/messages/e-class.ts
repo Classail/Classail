@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Lớp của giáo viên: danh sách lớp, chi tiết lớp, người học trong lớp, nhập sinh viên, bảng điểm. */
 export const eClass = defineMessages(

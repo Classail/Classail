@@ -13,7 +13,7 @@ import {
   type KeywordGameContent,
   type PictureGameContent,
 } from '@aquora/contracts';
-import { useParams } from '@/lib/router';
+import { useParams } from '@aquora/web-core/router';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -22,14 +22,14 @@ import {
   SelectField,
   SkelCards,
   TextField,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
-import { useApiQuery } from '../../lib/query';
+import { useApiQuery } from '@aquora/web-core/query';
 import { loadGroups } from '../../lib/classGroups';
 import { Gate } from './Gate';
 import { getGame } from './gameApi';
 import { listMyClasses } from './examRoomApi';
-import { common, useT } from '@/lib/i18n';
+import { common, useT } from '@aquora/web-core/i18n';
 import { gGames } from '@/lib/i18n/messages/g-games';
 
 const STAGE = '#0C0C14';

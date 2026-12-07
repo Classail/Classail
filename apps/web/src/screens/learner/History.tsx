@@ -1,19 +1,19 @@
 'use client';
 
 import type { HistoryItem, MyAssignmentView } from '@aquora/contracts';
-import { Link } from '@/lib/router';
+import { Link } from '@aquora/web-core/router';
 import {
   EmptyState,
   ErrorState,
   Skel,
   StatusBadge,
   IllNoHistory,
-} from '../../ui';
+} from '@aquora/ui';
 import { LearnerShell } from '../../shells';
-import { useApiQuery } from '../../lib/query';
-import { useMe } from '../../lib/session';
+import { useApiQuery } from '@aquora/web-core/query';
+import { useMe } from '@aquora/web-core/session';
 import { P } from '../../routes';
-import { tr, useT } from '../../lib/i18n';
+import { tr, useT } from '@aquora/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import {
   badgeOf,
@@ -22,7 +22,7 @@ import {
   fetchMyAssignments,
   fetchMyHistory,
 } from './data';
-import type { BadgeKind } from '../../ui';
+import type { BadgeKind } from '@aquora/ui';
 
 type Item = {
   id: string;

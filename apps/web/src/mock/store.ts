@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { AvatarConfig } from '../ui/Character';
-import { avatarFor } from '../ui/Character';
+import type { AvatarConfig } from '@aquora/ui';
+import { avatarFor } from '@aquora/ui';
 import { createSeed, rng, type Db } from './seed';
 import { autoState, uniqueName, validName } from './live';
-import { getSupabase } from '@/lib/supabase';
+import { getSupabase } from '@aquora/web-core/supabase';
 import type {
   Account,
   Assignment,

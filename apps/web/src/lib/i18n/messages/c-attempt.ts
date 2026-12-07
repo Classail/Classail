@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Màn làm bài (S-04, S-05, S-08) và kết quả bài tự làm (S-06, S-07). */
 export const cAttempt = defineMessages(

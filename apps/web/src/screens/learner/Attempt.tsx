@@ -7,7 +7,7 @@ import type {
   AttemptView,
   SaveAnswerResponse,
 } from '@aquora/contracts';
-import { Navigate, useNavigate, useParams } from '@/lib/router';
+import { Navigate, useNavigate, useParams } from '@aquora/web-core/router';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 import {
   Button,
@@ -23,13 +23,18 @@ import {
   TextArea,
   TextField,
   IllClosed,
-} from '../../ui';
+} from '@aquora/ui';
 import { LearnerShell } from '../../shells';
-import { useApiQuery } from '../../lib/query';
-import { api, errorMessage, isApiError, isTransientError } from '../../lib/api';
-import { useMe } from '../../lib/session';
+import { useApiQuery } from '@aquora/web-core/query';
+import {
+  api,
+  errorMessage,
+  isApiError,
+  isTransientError,
+} from '@aquora/web-core/api';
+import { useMe } from '@aquora/web-core/session';
 import { P } from '../../routes';
-import { common, useT } from '../../lib/i18n';
+import { common, useT } from '@aquora/web-core/i18n';
 import { cAttempt } from '../../lib/i18n/messages/c-attempt';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { findMyAssignment, hm } from './data';

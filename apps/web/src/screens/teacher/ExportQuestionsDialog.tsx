@@ -3,9 +3,9 @@
 import { useMemo, useState } from 'react';
 import { BookOpen, Download, ExternalLink } from 'lucide-react';
 import { QUESTION_LIMITS, type AnyQuestionInput } from '@aquora/contracts';
-import { Button, btnClass, Dialog, Ic, Notice, Radio, toast } from '../../ui';
+import { Button, btnClass, Dialog, Ic, Notice, Radio, toast } from '@aquora/ui';
 import { P } from '../../routes';
-import { useApiQuery } from '../../lib/query';
+import { useApiQuery } from '@aquora/web-core/query';
 import { quizApi } from './quizApi';
 import {
   EXPORT_MIME,
@@ -17,7 +17,7 @@ import {
   saveFile,
   type QuestionExportFormat,
 } from './quizExport';
-import { common, tr, useT } from '../../lib/i18n';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { dQuizExport } from '../../lib/i18n/messages/d-quiz-export';
 import { dImportQuestions } from '../../lib/i18n/messages/d-import-questions';
 

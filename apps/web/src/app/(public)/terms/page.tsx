@@ -1,7 +1,7 @@
 'use client';
 
 import { PublicShell } from '@/shells/PublicShell';
-import { useT } from '@/lib/i18n';
+import { useT } from '@aquora/web-core/i18n';
 import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
 import {
   LEGAL_TERMS_EFFECTIVE_DATE,

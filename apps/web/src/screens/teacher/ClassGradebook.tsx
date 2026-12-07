@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import type { ClassGradebook as Gradebook } from '@aquora/contracts';
 import { Download, GraduationCap } from 'lucide-react';
-import { api, downloadFile, errorMessage } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+import { api, downloadFile, errorMessage } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import {
   Badge,
   Button,
@@ -14,10 +14,10 @@ import {
   IllCalculator,
   SkelTable,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import { Forbidden } from './Gate';
 import { classQueryKey, isClassForbidden } from './classApi';
-import { common, useLocaleTag, useT } from '../../lib/i18n';
+import { common, useLocaleTag, useT } from '@aquora/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
 
 /** Bảng điểm lấy trực tiếp từ các hoạt động đã công bố (RB-60). */

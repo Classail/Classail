@@ -2,12 +2,12 @@
 
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 import type { MeResponse, ThemePreference } from '@aquora/contracts';
-import { api } from '@/lib/api';
-import { useSession } from '@/lib/session';
-import { useTheme } from '@/lib/theme';
-import { toast } from '@/ui';
-import { tr, useT } from '@/lib/i18n';
-import { preferences } from '@/lib/i18n/messages/preferences';
+import { api } from '@aquora/web-core/api';
+import { useSession } from '@aquora/web-core/session';
+import { useTheme } from '@aquora/web-core/theme';
+import { toast } from './Toast';
+import { tr, useT } from '@aquora/web-core/i18n';
+import { preferences } from '@aquora/web-core/i18n/messages/preferences';
 
 const OPTIONS: {
   id: ThemePreference;

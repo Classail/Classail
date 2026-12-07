@@ -10,11 +10,11 @@ import {
   IllModeLive,
   Notice,
   Tabs,
-} from '@/ui';
-import { Ic } from '@/ui/Ic';
-import { useSearchParams } from '@/lib/router';
-import { useSession } from '@/lib/session';
-import { useT, type MessageKey } from '@/lib/i18n';
+} from '@aquora/ui';
+import { Ic } from '@aquora/ui';
+import { useSearchParams } from '@aquora/web-core/router';
+import { useSession } from '@aquora/web-core/session';
+import { useT, type MessageKey } from '@aquora/web-core/i18n';
 import { gHelp } from '@/lib/i18n/messages/g-help';
 
 type HelpKey = MessageKey<typeof gHelp.vi>;

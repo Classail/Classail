@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { tr } from '../../lib/i18n';
-import { aAuth } from '../../lib/i18n/messages/a-auth';
+import { tr } from '@aquora/web-core/i18n';
+import { aAuth } from '@aquora/web-core/i18n/messages/a-auth';
 import { P } from '../../routes';
 import { ForgotPage, VerifyEmailPage } from './AuthPages';
 
@@ -13,7 +13,7 @@ const verifyEmailCode = jest.fn();
 const resetPasswordForEmail = jest.fn();
 const resendVerificationEmail = jest.fn();
 
-jest.mock('@/lib/router', () => ({
+jest.mock('@aquora/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
@@ -21,10 +21,11 @@ jest.mock('@/lib/router', () => ({
   useSearchParams: () => [search],
 }));
 
-jest.mock('@/lib/supabase', () => {
-  const actual = jest.requireActual('@/lib/supabase');
+jest.mock('@aquora/web-core/supabase', () => {
+  const actual = jest.requireActual('@aquora/web-core/supabase');
   return {
     EMAIL_OTP_LENGTH: actual.EMAIL_OTP_LENGTH,
+    authErrorMessage: actual.authErrorMessage,
     cleanEmailCode: actual.cleanEmailCode,
     isSupabaseConfigured: () => true,
     verifyEmailCode: (...a: unknown[]) => verifyEmailCode(...a),
@@ -36,22 +37,22 @@ jest.mock('@/lib/supabase', () => {
   };
 });
 
-jest.mock('@/lib/session', () => ({
+jest.mock('@aquora/web-core/session', () => ({
   useMe: () => null,
   useSession: (pick: (s: { load: typeof load }) => unknown) => pick({ load }),
 }));
 
-jest.mock('@/lib/api', () => ({
+jest.mock('@aquora/web-core/api', () => ({
   devBypassEnabled: () => false,
   setDevAccountId: jest.fn(),
 }));
 
-jest.mock('@/lib/devAccounts', () => ({
+jest.mock('@aquora/web-core/dev-accounts', () => ({
   DEV_ACCOUNTS: [],
   DEV_LOGIN_PASSWORD: '',
 }));
 
-jest.mock('./Turnstile', () => ({
+jest.mock('@aquora/ui/turnstile', () => ({
   useCaptcha: () => ({
     ready: true,
     token: '',
@@ -75,7 +76,6 @@ jest.mock('./Frame', () => ({
       {footer}
     </main>
   ),
-  safeReturnTo: () => null,
 }));
 
 /** Lỗi Supabase trả về khi mã sai hoặc hết hạn (cùng một mã lỗi cho cả hai). */

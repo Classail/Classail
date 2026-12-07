@@ -4,17 +4,17 @@ import type {
   PracticeAnswerResponse,
   PublicQuizDetail,
 } from '@aquora/contracts';
-import { api } from '../../lib/api';
+import { api } from '@aquora/web-core/api';
 import { PracticePage } from './Practice';
 
 // SCRUM-283: trang tự chơi với câu khác Một đáp án (Đúng/Sai, thăm dò, sắp xếp).
 
-jest.mock('@/lib/router', () => ({
+jest.mock('@aquora/web-core/router', () => ({
   useParams: () => ({ quizId: 'quiz-1' }),
   useNavigate: () => jest.fn(),
 }));
-jest.mock('@/lib/session', () => {
-  const actual = jest.requireActual('@/lib/session');
+jest.mock('@aquora/web-core/session', () => {
+  const actual = jest.requireActual('@aquora/web-core/session');
   return {
     ...actual,
     useMe: () => null,
@@ -27,7 +27,7 @@ jest.mock('../../shells', () => ({
 }));
 jest.mock('./ReportQuiz', () => ({ ReportQuizButton: () => null }));
 jest.mock('./QuizRating', () => ({ RateQuiz: () => null }));
-jest.mock('../../lib/api', () => ({
+jest.mock('@aquora/web-core/api', () => ({
   api: jest.fn(),
   errorMessage: (_e: unknown, fallback: string) => fallback,
   isApiError: () => false,

@@ -1,4 +1,4 @@
-import type { Locale } from '../core';
+import type { Locale } from '@aquora/web-core/i18n';
 
 /**
  * Từ ghép tên ngẫu nhiên ở màn vào phòng live mở (JoinRoom, nút "Tên ngẫu nhiên"): sinh vật biển + tính từ tích cực,

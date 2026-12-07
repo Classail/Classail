@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useNavigate, useParams } from '@/lib/router';
+import { useNavigate, useParams } from '@aquora/web-core/router';
 import { TriangleAlert } from 'lucide-react';
 import { LearnerShell, LogoMark } from '../../shells';
 import {
@@ -12,19 +12,27 @@ import {
   Skel,
   TextField,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import type {
   ActivateRequest,
   ActivationView,
   InvitationView,
   ResendActivationResponse,
 } from '@aquora/contracts';
-import { api, errorMessage, fieldErrors, isApiError } from '@/lib/api';
-import { useApiQuery } from '@/lib/query';
-import { isSupabaseConfigured, signInWithPassword } from '@/lib/supabase';
-import { useSession } from '@/lib/session';
+import {
+  api,
+  errorMessage,
+  fieldErrors,
+  isApiError,
+} from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
+import {
+  isSupabaseConfigured,
+  signInWithPassword,
+} from '@aquora/web-core/supabase';
+import { useSession } from '@aquora/web-core/session';
 import { P } from '../../routes';
-import { useT } from '@/lib/i18n';
+import { useT } from '@aquora/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
 /** I-02 Kích hoạt tài khoản (TH2): email cố định, đặt tên hiển thị và mật khẩu, rồi sang I-01 hoặc vào lớp. Route mở. */

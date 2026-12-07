@@ -10,7 +10,7 @@ import {
   type EssayScoreEventView,
   type EssayScriptDetail,
 } from '@aquora/contracts';
-import { useNavigate, useParams } from '@/lib/router';
+import { useNavigate, useParams } from '@aquora/web-core/router';
 import { TeacherShell } from '../../shells';
 import {
   Badge,
@@ -21,10 +21,10 @@ import {
   SkelCards,
   TextArea,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
-import { errorMessage } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+import { errorMessage } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import {
   SCRIPT_STATUS,
   formatPoints,
@@ -33,7 +33,7 @@ import {
   listEssayScripts,
   reviewEssayScript,
 } from './essayApi';
-import { common, tr, useLocaleTag, useT } from '@/lib/i18n';
+import { common, tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
 import { fEssay } from '@/lib/i18n/messages/f-essay';
 
 /** Điểm đang nhập của một câu: chuỗi để giữ ô trống khi chưa chấm. */

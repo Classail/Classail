@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Công cụ trên lớp (F49): chọn người trả lời, chia nhóm. */
 export const gTools = defineMessages(

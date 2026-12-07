@@ -17,12 +17,12 @@ import {
   Notice,
   TextField,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
-import { downloadFile, errorMessage } from '../../lib/api';
+import { downloadFile, errorMessage } from '@aquora/web-core/api';
 import { importPreview, importAsNewQuiz, importTemplatePath } from './quizApi';
 import { QUESTION_LABELS } from './validate';
-import { common, tr, useT } from '../../lib/i18n';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { dImportQuestions } from '../../lib/i18n/messages/d-import-questions';
 
 export function ImportQuestionsDialog({

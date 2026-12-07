@@ -8,7 +8,7 @@ import type {
   QuestionType,
   QuizIssue,
 } from '@aquora/contracts';
-import { tr } from '../../lib/i18n';
+import { tr } from '@aquora/web-core/i18n';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 
 export const LETTERS = ['A', 'B', 'C', 'D'] as const;

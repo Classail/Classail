@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** T-01 Thư viện quiz (QuizLibrary.tsx). */
 export const dQuizLibrary = defineMessages(

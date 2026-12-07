@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { tr, useLocale, useT } from '../../lib/i18n';
-import { aAuth } from '../../lib/i18n/messages/a-auth';
+import { tr, useLocale, useT } from '@aquora/web-core/i18n';
+import { aAuth } from '@aquora/web-core/i18n/messages/a-auth';
 
 /**
  * CAPTCHA Cloudflare Turnstile cho Supabase Auth (F37, NFR-10). Bật khi có NEXT_PUBLIC_TURNSTILE_SITE_KEY; secret

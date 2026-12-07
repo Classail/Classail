@@ -1,4 +1,4 @@
-import { safeReturnTo } from './Frame';
+import { safeReturnTo } from './return-to';
 
 /** SCRUM-284: returnTo sau đăng nhập chỉ được là đường dẫn tương đối cùng origin. */
 describe('safeReturnTo', () => {

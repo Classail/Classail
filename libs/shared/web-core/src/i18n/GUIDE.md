@@ -1,6 +1,6 @@
 # Dịch giao diện web (F54, RB-96)
 
-Hướng dẫn cho người và agent khi đưa chữ của một màn hình vào i18n. Khung ở `apps/web/src/lib/i18n/`.
+Hướng dẫn cho người và agent khi đưa chữ của một màn hình vào i18n. Khung ở `libs/shared/web-core/src/i18n/` (import từ `@aquora/web-core/i18n`); chữ của màn web ở `apps/web/src/lib/i18n/messages/`.
 
 ## Cách dùng
 

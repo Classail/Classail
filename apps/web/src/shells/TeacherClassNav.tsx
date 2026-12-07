@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { ClassSummary, Paginated } from '@aquora/contracts';
-import { Link, useLocation } from '@/lib/router';
+import { Link, useLocation } from '@aquora/web-core/router';
 import { Plus, Users } from 'lucide-react';
-import { Ic } from '../ui/Ic';
+import { Ic } from '@aquora/ui';
 import { P } from '../routes';
-import { api } from '../lib/api';
-import { useMe } from '../lib/session';
-import { useT } from '../lib/i18n';
-import { aShell } from '../lib/i18n/messages/a-shell';
+import { api } from '@aquora/web-core/api';
+import { useMe } from '@aquora/web-core/session';
+import { useT } from '@aquora/web-core/i18n';
+import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 
 /**
  * Danh sách lớp đang dùng cho thanh bên Giáo viên. Mỗi trang dựng lại TeacherShell nên giữ bản đã tải ở mức mô-đun:

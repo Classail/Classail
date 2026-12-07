@@ -1,8 +1,8 @@
 'use client';
 
-import { useT } from '@/lib/i18n';
-import { aUi } from '@/lib/i18n/messages/a-ui';
-import { IllLoadingDrop } from '@/ui';
+import { useT } from '@aquora/web-core/i18n';
+import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
+import { IllLoadingDrop } from '@aquora/ui';
 
 /** Phản hồi ngay khi App Router đang tải màn hình kế tiếp. */
 export default function Loading() {

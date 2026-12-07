@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { AttemptView } from '@aquora/contracts';
-import { Navigate, useNavigate, useParams } from '@/lib/router';
+import { Navigate, useNavigate, useParams } from '@aquora/web-core/router';
 import {
   Button,
   ErrorState,
@@ -11,13 +11,13 @@ import {
   Skel,
   StatusBadge,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import { LearnerShell } from '../../shells';
-import { useApiQuery } from '../../lib/query';
-import { api, errorMessage, isApiError } from '../../lib/api';
-import { useMe } from '../../lib/session';
+import { useApiQuery } from '@aquora/web-core/query';
+import { api, errorMessage, isApiError } from '@aquora/web-core/api';
+import { useMe } from '@aquora/web-core/session';
 import { P } from '../../routes';
-import { useT } from '../../lib/i18n';
+import { useT } from '@aquora/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { findMyAssignment } from './data';
 

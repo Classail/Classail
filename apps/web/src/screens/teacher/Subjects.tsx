@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import { Archive, BookOpen, Plus } from 'lucide-react';
-import { Link, useNavigate } from '@/lib/router';
+import { Link, useNavigate } from '@aquora/web-core/router';
 import { P } from '../../routes';
-import { errorMessage, fieldErrors } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+import { errorMessage, fieldErrors } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -16,10 +16,10 @@ import {
   SkelCards,
   TextField,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import { Gate } from './Gate';
 import { subjectApi } from './subjectApi';
-import { common, useT } from '../../lib/i18n';
+import { common, useT } from '@aquora/web-core/i18n';
 import { eSubject } from '../../lib/i18n/messages/e-subject';
 
 /** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */

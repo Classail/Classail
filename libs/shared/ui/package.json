@@ -1,0 +1,41 @@
+{
+  "name": "@aquora/ui",
+  "version": "0.0.1",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./turnstile": {
+      "types": "./src/Turnstile.tsx",
+      "default": "./src/Turnstile.tsx"
+    },
+    "./styles/*": "./src/styles/*",
+    "./package.json": "./package.json"
+  },
+  "nx": {
+    "name": "ui",
+    "tags": [
+      "scope:shared",
+      "type:ui"
+    ],
+    "targets": {
+      "check-i18n": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "node apps/web/scripts/check-i18n.mjs libs/shared/ui/src"
+        },
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/src/**/*",
+          "{workspaceRoot}/apps/web/scripts/check-i18n.mjs"
+        ]
+      }
+    }
+  },
+  "dependencies": {
+    "@aquora/contracts": "workspace:*",
+    "@aquora/web-core": "workspace:*"
+  }
+}

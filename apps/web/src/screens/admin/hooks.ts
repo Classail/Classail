@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { OrgRole } from '@aquora/contracts';
-import { useMe } from '@/lib/session';
-import { localeTag, tr } from '@/lib/i18n';
+import { useMe } from '@aquora/web-core/session';
+import { localeTag, tr } from '@aquora/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
 /** Nhãn vai trò trong tổ chức (RB-31), dịch lúc vẽ theo ngôn ngữ đang chọn. */

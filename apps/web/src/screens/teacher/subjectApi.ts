@@ -10,7 +10,7 @@ import type {
   SubjectSummary,
   UpdateSubjectRequest,
 } from '@aquora/contracts';
-import { api } from '../../lib/api';
+import { api } from '@aquora/web-core/api';
 
 const pageSize = 100;
 

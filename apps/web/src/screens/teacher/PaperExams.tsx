@@ -7,7 +7,7 @@ import type {
   PaperSheetLayout,
   QuizSummary,
 } from '@aquora/contracts';
-import { useNavigate, useParams } from '@/lib/router';
+import { useNavigate, useParams } from '@aquora/web-core/router';
 import { TeacherShell } from '../../shells';
 import {
   Badge,
@@ -20,14 +20,14 @@ import {
   Switch,
   TextField,
   toast,
-} from '../../ui';
+} from '@aquora/ui';
 import { P } from '../../routes';
-import { errorMessage } from '../../lib/api';
-import { useApiQuery } from '../../lib/query';
+import { errorMessage } from '@aquora/web-core/api';
+import { useApiQuery } from '@aquora/web-core/query';
 import { Gate } from './Gate';
 import { quizApi } from './quizApi';
 import { createPaperExam, LAYOUT_CAPACITY, listPaperExams } from './paperApi';
-import { common, tr, useT } from '@/lib/i18n';
+import { common, tr, useT } from '@aquora/web-core/i18n';
 import { fPaper } from '@/lib/i18n/messages/f-paper';
 
 /** Màu nhãn trạng thái; chữ lấy từ fPaper `status.<trạng thái>`. */

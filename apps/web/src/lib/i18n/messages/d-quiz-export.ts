@@ -1,4 +1,4 @@
-import { defineMessages } from '../core';
+import { defineMessages } from '@aquora/web-core/i18n';
 
 /** Hộp thoại xuất câu hỏi ra tệp CSV, Excel (ExportQuestionsDialog.tsx). */
 export const dQuizExport = defineMessages(
