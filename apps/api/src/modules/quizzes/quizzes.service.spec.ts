@@ -3173,8 +3173,134 @@ describe('QuizzesService giải thích đáp án (RB-103)', () => {
 });
 
 describe('QuizzesService.get số hoạt động đang mở (RB-45)', () => {
-  it.todo(
-    'trả openActivityCount = bài giao OPEN + live chưa ENDED của quiz; bản sửa đếm theo quiz gốc',
-  );
-  it.todo('quiz chưa có hoạt động nào thì openActivityCount 0');
+  const ORIGINAL_ID = '66666666-6666-4666-8666-666666666666';
+
+  it('trả openActivityCount = bài giao OPEN + live chưa ENDED của quiz', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(quiz());
+    repo.countOpenActivities.mockResolvedValue(2);
+
+    const result = await service.get(HA, quiz().id);
+
+    expect(repo.countOpenActivities).toHaveBeenCalledWith(quiz().id);
+    expect(result.openActivityCount).toBe(2);
+  });
+
+  it('bản sửa đếm theo quiz gốc vì hoạt động gắn với quiz gốc', async () => {
+    const { service, repo } = await setup();
+    const revision = quiz({
+      id: '77777777-7777-4777-8777-777777777777',
+      status: 'DRAFT',
+      revisionOfId: ORIGINAL_ID,
+    });
+    repo.findById.mockResolvedValue(revision);
+    repo.countOpenActivities.mockResolvedValue(1);
+
+    const result = await service.get(HA, revision.id);
+
+    expect(repo.countOpenActivities).toHaveBeenCalledTimes(1);
+    expect(repo.countOpenActivities).toHaveBeenCalledWith(ORIGINAL_ID);
+    expect(result.openActivityCount).toBe(1);
+  });
+
+  it('quiz chưa có hoạt động nào thì openActivityCount 0', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(quiz());
+    repo.countOpenActivities.mockResolvedValue(0);
+
+    await expect(service.get(HA, quiz().id)).resolves.toMatchObject({
+      openActivityCount: 0,
+    });
+  });
+
+  it('không phải chủ quiz thì không đếm hoạt động (RB-19)', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(quiz());
+
+    await expect(service.get(OTHER, quiz().id)).rejects.toBeInstanceOf(
+      AppError,
+    );
+    expect(repo.countOpenActivities).not.toHaveBeenCalled();
+  });
+});
+
+// Adapter giả lọc dữ liệu trong bộ nhớ theo đúng điều kiện where mà repository gửi; không chạy trên Postgres thật.
+describe('QuizzesPrismaRepository.countOpenActivities (RB-45)', () => {
+  const QUIZ_ID = quiz().id;
+  const OTHER_QUIZ_ID = '88888888-8888-4888-8888-888888888888';
+  type Row = { quizId: string; status: string };
+  type StatusFilter = string | { not: string };
+  type Where = { quizId: string; status: StatusFilter };
+
+  const matches = (row: Row, where: Where) =>
+    row.quizId === where.quizId &&
+    (typeof where.status === 'string'
+      ? row.status === where.status
+      : row.status !== where.status.not);
+
+  function setupAdapter(assignments: Row[], liveSessions: Row[]) {
+    const assignmentCount = jest.fn(
+      async ({ where }: { where: Where }) =>
+        assignments.filter((row) => matches(row, where)).length,
+    );
+    const liveSessionCount = jest.fn(
+      async ({ where }: { where: Where }) =>
+        liveSessions.filter((row) => matches(row, where)).length,
+    );
+    const repo = new QuizzesPrismaRepository({
+      db: {
+        assignment: { count: assignmentCount },
+        liveSession: { count: liveSessionCount },
+      },
+    } as unknown as PrismaService);
+    return { repo, assignmentCount, liveSessionCount };
+  }
+
+  it('đếm bài giao OPEN và phiên live đang chờ (WAITING) hoặc đang chạy (RUNNING)', async () => {
+    const { repo, assignmentCount, liveSessionCount } = setupAdapter(
+      [
+        { quizId: QUIZ_ID, status: 'OPEN' },
+        { quizId: QUIZ_ID, status: 'CLOSED' },
+        { quizId: OTHER_QUIZ_ID, status: 'OPEN' },
+      ],
+      [
+        { quizId: QUIZ_ID, status: 'WAITING' },
+        { quizId: QUIZ_ID, status: 'RUNNING' },
+        { quizId: QUIZ_ID, status: 'ENDED' },
+        { quizId: OTHER_QUIZ_ID, status: 'RUNNING' },
+      ],
+    );
+
+    await expect(repo.countOpenActivities(QUIZ_ID)).resolves.toBe(3);
+    expect(assignmentCount).toHaveBeenCalledWith({
+      where: { quizId: QUIZ_ID, status: 'OPEN' },
+    });
+    expect(liveSessionCount).toHaveBeenCalledWith({
+      where: { quizId: QUIZ_ID, status: { not: 'ENDED' } },
+    });
+  });
+
+  it('chỉ có bài giao OPEN thì đếm bài giao', async () => {
+    const { repo } = setupAdapter([{ quizId: QUIZ_ID, status: 'OPEN' }], []);
+    await expect(repo.countOpenActivities(QUIZ_ID)).resolves.toBe(1);
+  });
+
+  it('mọi bài giao đã đóng và mọi phiên live đã kết thúc thì 0', async () => {
+    const { repo } = setupAdapter(
+      [
+        { quizId: QUIZ_ID, status: 'CLOSED' },
+        { quizId: QUIZ_ID, status: 'CLOSED' },
+      ],
+      [{ quizId: QUIZ_ID, status: 'ENDED' }],
+    );
+    await expect(repo.countOpenActivities(QUIZ_ID)).resolves.toBe(0);
+  });
+
+  it('quiz chưa có hoạt động nào thì 0', async () => {
+    const { repo } = setupAdapter(
+      [{ quizId: OTHER_QUIZ_ID, status: 'OPEN' }],
+      [{ quizId: OTHER_QUIZ_ID, status: 'WAITING' }],
+    );
+    await expect(repo.countOpenActivities(QUIZ_ID)).resolves.toBe(0);
+  });
 });
