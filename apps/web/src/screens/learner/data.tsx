@@ -72,15 +72,14 @@ export function phaseOf(r: Row): Phase {
   if (r.status === 'CLOSED') return 'closed';
   if (!r.attemptStatus) return 'todo';
   if (r.attemptStatus === 'IN_PROGRESS') return 'doing';
-  if (r.attemptStatus === 'SUBMITTED') return 'waiting';
-  return 'closed';
+  // Bài mở lại (RB-105): lượt đã nộp hay bị chốt ở lần đóng trước chờ công bố lại.
+  return 'waiting';
 }
 
 export function badgeOf(r: Row): BadgeKind {
-  if (r.status === 'CLOSED') {
-    if (r.attemptStatus === 'AUTO_CLOSED') return 'attempt-auto-closed';
-    return 'assign-closed';
-  }
+  // Lượt bị chốt giữ nhãn của nó cả khi bài được mở lại (RB-105).
+  if (r.attemptStatus === 'AUTO_CLOSED') return 'attempt-auto-closed';
+  if (r.status === 'CLOSED') return 'assign-closed';
   if (!r.attemptStatus) return 'attempt-not-started';
   if (r.attemptStatus === 'IN_PROGRESS') return 'attempt-in-progress';
   return 'attempt-submitted';

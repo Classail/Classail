@@ -14,7 +14,7 @@ import {
   toQuestionsForPlayer,
   toRecipientProgress,
 } from './assignments.mapper';
-import { SaveAnswerDto } from './assignments.dto';
+import { SaveAnswerDto, UpdateAssignmentDto } from './assignments.dto';
 import { AssignmentsPolicy } from './assignments.policy';
 import { AssignmentsPrismaRepository } from './assignments.prisma-repository';
 import {
@@ -120,8 +120,11 @@ describe('AssignmentsService', () => {
   });
 
   describe('bảng trạng thái (mẫu đã làm)', () => {
-    it('bài đã đóng không mở lại (RB-12)', () => {
+    it('bài đã đóng không đóng lần nữa, chỉ mở lại (RB-12, RB-105)', () => {
       expect(canTransition(ASSIGNMENT_TRANSITIONS, 'OPEN', 'CLOSED')).toBe(
+        true,
+      );
+      expect(canTransition(ASSIGNMENT_TRANSITIONS, 'CLOSED', 'OPEN')).toBe(
         true,
       );
       expect(
@@ -1628,24 +1631,518 @@ describe('AssignmentsPrismaRepository.findQuizForSnapshot (SCRUM-104)', () => {
 });
 
 describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', () => {
-  it.todo(
-    'không có bài thì ASSIGNMENT_NOT_FOUND; mất vai trò Giảng viên thì ORG_ROLE_REQUIRED; không phải chủ bài thì NOT_OWNER',
+  const assignmentId = 'assignment-csc10003';
+  const CLASS_ID = 'class-csc10003';
+  const HUY = 'hcmus-huy';
+  const LAN = 'hcmus-lan';
+  const NGOC = 'hcmus-ngoc';
+  const KHOA: AuthUser = {
+    id: '33333333-3333-4333-8333-333333333333',
+    email: 'khoa.le@hcmus.edu.vn',
+    name: 'Lê Minh Khoa',
+    activeOrgId: ORG,
+    memberships: [{ orgId: ORG, role: 'TEACHER' }],
+  };
+  const questions = [0, 1].map((correctIndex, index) => ({
+    ...SNAPSHOT[0],
+    text: `CSC10003 câu ${index + 1}`,
+    correctIndex,
+  }));
+
+  function makeAttempt(
+    accountId: string,
+    status: AttemptWithAnswers['status'],
+  ): AttemptWithAnswers {
+    return {
+      id: `attempt-${accountId}`,
+      assignmentId,
+      accountId,
+      status,
+      currentIndex: 1,
+      version: 3,
+      startedAt: NOW,
+      submittedAt: status === 'SUBMITTED' ? NOW : null,
+      closedAt: status === 'AUTO_CLOSED' ? NOW : null,
+      answers: [0, 0].map((choice, questionIndex) => ({
+        attemptId: `attempt-${accountId}`,
+        questionIndex,
+        choice,
+        response: null,
+        updatedAt: NOW,
+      })),
+    };
+  }
+
+  /** Bài lớp CSC10003: Huy đã nộp, Lan bị chốt khi đóng, Ngọc chưa bắt đầu. */
+  function progress(
+    overrides: Partial<AssignmentWithProgress> = {},
+  ): AssignmentWithProgress {
+    return {
+      id: assignmentId,
+      ownerId: HA.id,
+      quizId: 'quiz-csc10003',
+      classId: CLASS_ID,
+      title: 'CSC10003 · Ôn tập con trỏ',
+      questions,
+      status: 'CLOSED',
+      openedAt: NOW,
+      closedAt: NOW,
+      classroom: { name: 'CSC10003 · Nhóm 1', orgId: ORG },
+      recipients: [HUY, LAN, NGOC].map((accountId) => ({
+        assignmentId,
+        accountId,
+        name: `Sinh viên ${accountId}`,
+      })),
+      attempts: [
+        makeAttempt(HUY, 'SUBMITTED'),
+        makeAttempt(LAN, 'AUTO_CLOSED'),
+      ],
+      ...overrides,
+    };
+  }
+
+  function record(full: AssignmentWithProgress): AssignmentRecord {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { recipients, attempts, ...rest } = full;
+    return rest;
+  }
+
+  function classroom(archivedAt: Date | null) {
+    return {
+      id: CLASS_ID,
+      orgId: ORG,
+      ownerId: HA.id,
+      name: 'CSC10003 · Nhóm 1',
+      archivedAt,
+      members: [],
+    };
+  }
+
+  function auditActions(events: { emit: jest.Mock }): string[] {
+    return events.emit.mock.calls
+      .filter(([name]) => name === EVENTS.auditAction)
+      .map(([, event]) => event.action);
+  }
+
+  it('không có bài thì ASSIGNMENT_NOT_FOUND; mất vai trò Giảng viên thì ORG_ROLE_REQUIRED; không phải chủ bài thì NOT_OWNER (403)', async () => {
+    const { service, repo, events } = await setup();
+    repo.findById.mockResolvedValue(null);
+    await expect(
+      service.update(HA, assignmentId, { title: 'CSC10003 · Tên mới' }),
+    ).rejects.toMatchObject({ status: 404, code: 'ASSIGNMENT_NOT_FOUND' });
+
+    repo.findById.mockResolvedValue(record(progress()));
+    await expect(
+      service.update(MINH, assignmentId, { status: 'OPEN' }),
+    ).rejects.toMatchObject({ status: 403, code: 'ORG_ROLE_REQUIRED' });
+    for (const dto of [
+      { title: 'CSC10003 · Tên mới' },
+      { status: 'OPEN' as const },
+    ])
+      await expect(
+        service.update(KHOA, assignmentId, dto),
+      ).rejects.toMatchObject({
+        status: 403,
+        code: 'NOT_OWNER',
+      });
+
+    expect(repo.updateSettings).not.toHaveBeenCalled();
+    expect(events.emit).not.toHaveBeenCalled();
+  });
+
+  it('body không có title lẫn status thì VALIDATION_FAILED', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(record(progress()));
+    await expect(service.update(HA, assignmentId, {})).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+      message: 'Cần gửi ít nhất một thay đổi.',
+    });
+    expect(repo.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it('DTO: title trim, 1 đến 120 ký tự; status chỉ nhận OPEN', async () => {
+    const check = async (body: object) =>
+      validate(plainToInstance(UpdateAssignmentDto, body));
+    const trimmed = plainToInstance(UpdateAssignmentDto, {
+      title: '  CSC10003 · Ôn tập  ',
+    });
+    expect(trimmed.title).toBe('CSC10003 · Ôn tập');
+    expect(await check({ title: 'a'.repeat(120) })).toHaveLength(0);
+    expect(await check({ title: 'a'.repeat(121) })).not.toHaveLength(0);
+    expect(await check({ title: '   ' })).not.toHaveLength(0);
+    expect(await check({ status: 'OPEN' })).toHaveLength(0);
+    expect(await check({ status: 'CLOSED' })).not.toHaveLength(0);
+  });
+
+  it.each(['OPEN', 'CLOSED'] as const)(
+    'đổi title ở bài %s; bản chụp câu hỏi, lớp, danh sách được giao và quiz gốc không đổi; ghi nhật ký assignment.update',
+    async (status) => {
+      const { service, repo, events } = await setup();
+      const before = progress({
+        status,
+        closedAt: status === 'CLOSED' ? NOW : null,
+      });
+      repo.findById.mockResolvedValue(record(before));
+      repo.updateSettings.mockResolvedValue({
+        ...before,
+        title: 'CSC10003 · Ôn tập con trỏ (lần 2)',
+      });
+
+      const detail = await service.update(HA, assignmentId, {
+        title: 'CSC10003 · Ôn tập con trỏ (lần 2)',
+      });
+
+      expect(repo.updateSettings).toHaveBeenCalledWith(assignmentId, {
+        title: 'CSC10003 · Ôn tập con trỏ (lần 2)',
+        reopen: false,
+      });
+      expect(detail).toMatchObject({
+        title: 'CSC10003 · Ôn tập con trỏ (lần 2)',
+        status,
+        classId: CLASS_ID,
+        quizId: 'quiz-csc10003',
+        questionCount: 2,
+        recipientCount: 3,
+      });
+      // Không đọc hay sửa quiz gốc, không đổi lớp: chỉ ghi tên hoạt động.
+      expect(repo.findQuizForSnapshot).not.toHaveBeenCalled();
+      expect(repo.findClassWithRoster).not.toHaveBeenCalled();
+      expect(repo.updateSnapshot).not.toHaveBeenCalled();
+      expect(auditActions(events)).toEqual(['assignment.update']);
+      expect(events.emit).toHaveBeenCalledWith(EVENTS.auditAction, {
+        actorId: HA.id,
+        action: 'assignment.update',
+        targetId: assignmentId,
+        orgId: ORG,
+      });
+    },
   );
-  it.todo('body không có title lẫn status thì VALIDATION_FAILED');
-  it.todo(
-    'đổi title ở bài OPEN và CLOSED; bản chụp câu hỏi, lớp, danh sách được giao không đổi; ghi nhật ký assignment.update',
-  );
-  it.todo(
-    'mở lại bài CLOSED: status OPEN, closedAt null, lượt SUBMITTED và AUTO_CLOSED giữ nguyên; ghi nhật ký assignment.reopen',
-  );
-  it.todo('status OPEN với bài đang OPEN thì trả chi tiết, không ghi gì');
-  it.todo('mở lại bài giao cho lớp đã lưu trữ thì CLASS_ARCHIVED');
-  it.todo(
-    'sau khi mở lại: getResult trả RESULT_NOT_PUBLISHED, listMine trả correctCount null; người chưa bắt đầu bắt đầu được',
-  );
-  it.todo(
-    'repo.updateSettings trả null (yêu cầu mở lại khác vừa thắng) thì trả trạng thái hiện tại, không lỗi',
-  );
+
+  it('title trùng tên hiện tại thì không ghi, không ghi nhật ký', async () => {
+    const { service, repo, events } = await setup();
+    const current = progress();
+    repo.findById.mockResolvedValue(record(current));
+    repo.findWithProgress.mockResolvedValue(current);
+    await expect(
+      service.update(HA, assignmentId, { title: current.title }),
+    ).resolves.toMatchObject({ title: current.title });
+    expect(repo.updateSettings).not.toHaveBeenCalled();
+    expect(events.emit).not.toHaveBeenCalled();
+  });
+
+  it('mở lại bài CLOSED: status OPEN, closedAt null, lượt SUBMITTED và AUTO_CLOSED giữ nguyên; ghi nhật ký assignment.reopen', async () => {
+    const { service, repo, events } = await setup();
+    const closed = progress();
+    repo.findById.mockResolvedValue(record(closed));
+    repo.findClassWithRoster.mockResolvedValue(classroom(null));
+    repo.updateSettings.mockResolvedValue({
+      ...closed,
+      status: 'OPEN',
+      closedAt: null,
+    });
+
+    const detail = await service.update(HA, assignmentId, { status: 'OPEN' });
+
+    expect(repo.findClassWithRoster).toHaveBeenCalledWith(CLASS_ID);
+    expect(repo.updateSettings).toHaveBeenCalledWith(assignmentId, {
+      title: undefined,
+      reopen: true,
+    });
+    expect(detail).toMatchObject({
+      status: 'OPEN',
+      closedAt: null,
+      submittedCount: 2,
+      recipientCount: 3,
+    });
+    expect(
+      Object.fromEntries(detail.recipients.map((r) => [r.accountId, r.status])),
+    ).toEqual({
+      [HUY]: 'SUBMITTED',
+      [LAN]: 'AUTO_CLOSED',
+      [NGOC]: 'NOT_STARTED',
+    });
+    expect(auditActions(events)).toEqual(['assignment.reopen']);
+    // Mở lại không công bố gì: không phát assignmentClosed.
+    expect(events.emit).not.toHaveBeenCalledWith(
+      EVENTS.assignmentClosed,
+      expect.anything(),
+    );
+  });
+
+  it('đổi tên và mở lại trong một yêu cầu ghi hai dòng nhật ký', async () => {
+    const { service, repo, events } = await setup();
+    const closed = progress();
+    repo.findById.mockResolvedValue(record(closed));
+    repo.findClassWithRoster.mockResolvedValue(classroom(null));
+    repo.updateSettings.mockResolvedValue({
+      ...closed,
+      title: 'CSC10003 · Làm bù',
+      status: 'OPEN',
+      closedAt: null,
+    });
+
+    await service.update(HA, assignmentId, {
+      title: 'CSC10003 · Làm bù',
+      status: 'OPEN',
+    });
+
+    expect(repo.updateSettings).toHaveBeenCalledWith(assignmentId, {
+      title: 'CSC10003 · Làm bù',
+      reopen: true,
+    });
+    expect(auditActions(events)).toEqual([
+      'assignment.update',
+      'assignment.reopen',
+    ]);
+  });
+
+  it('status OPEN với bài đang OPEN thì trả chi tiết, không ghi gì', async () => {
+    const { service, repo, events } = await setup();
+    const open = progress({ status: 'OPEN', closedAt: null });
+    repo.findById.mockResolvedValue(record(open));
+    repo.findWithProgress.mockResolvedValue(open);
+
+    await expect(
+      service.update(HA, assignmentId, { status: 'OPEN' }),
+    ).resolves.toMatchObject({ id: assignmentId, status: 'OPEN' });
+    expect(repo.updateSettings).not.toHaveBeenCalled();
+    expect(repo.findClassWithRoster).not.toHaveBeenCalled();
+    expect(events.emit).not.toHaveBeenCalled();
+  });
+
+  it('mở lại bài giao cho lớp đã lưu trữ thì CLASS_ARCHIVED, không ghi cả tên đi kèm', async () => {
+    const { service, repo, events } = await setup();
+    repo.findById.mockResolvedValue(record(progress()));
+    repo.findClassWithRoster.mockResolvedValue(classroom(NOW));
+
+    for (const dto of [
+      { status: 'OPEN' as const },
+      { status: 'OPEN' as const, title: 'CSC10003 · Làm bù' },
+    ])
+      await expect(service.update(HA, assignmentId, dto)).rejects.toMatchObject(
+        { status: 409, code: 'CLASS_ARCHIVED' },
+      );
+    expect(repo.updateSettings).not.toHaveBeenCalled();
+    expect(events.emit).not.toHaveBeenCalled();
+  });
+
+  it('lớp đã lưu trữ vẫn đổi tên được (chỉ chặn mở lại)', async () => {
+    const { service, repo } = await setup();
+    const closed = progress();
+    repo.findById.mockResolvedValue(record(closed));
+    repo.findClassWithRoster.mockResolvedValue(classroom(NOW));
+    repo.updateSettings.mockResolvedValue({
+      ...closed,
+      title: 'CSC10003 · Lưu',
+    });
+
+    await expect(
+      service.update(HA, assignmentId, { title: 'CSC10003 · Lưu' }),
+    ).resolves.toMatchObject({ title: 'CSC10003 · Lưu', status: 'CLOSED' });
+  });
+
+  it('bài giao bằng link mở lại được, không cần kiểm tra lớp', async () => {
+    const { service, repo } = await setup();
+    const linked = progress({ classId: null, classroom: null });
+    repo.findById.mockResolvedValue(record(linked));
+    repo.updateSettings.mockResolvedValue({
+      ...linked,
+      status: 'OPEN',
+      closedAt: null,
+    });
+
+    await expect(
+      service.update(HA, assignmentId, { status: 'OPEN' }),
+    ).resolves.toMatchObject({ status: 'OPEN' });
+    expect(repo.findClassWithRoster).not.toHaveBeenCalled();
+  });
+
+  it('sau khi mở lại: getResult trả RESULT_NOT_PUBLISHED, listMine trả correctCount null; người chưa bắt đầu bắt đầu được; lượt đã chốt không làm tiếp', async () => {
+    const { service, repo } = await setup();
+    const reopened = progress({ status: 'OPEN', closedAt: null });
+    const reopenedRecord = record(reopened);
+    const learner = (id: string): AuthUser => ({ ...MINH, id });
+    const attemptOf = (accountId: string) => {
+      const attempt = reopened.attempts.find((a) => a.accountId === accountId);
+      return attempt ? { ...attempt, assignment: reopenedRecord } : null;
+    };
+    repo.findById.mockResolvedValue(reopenedRecord);
+    repo.findAttemptById.mockImplementation(
+      async (attemptId) =>
+        attemptOf(attemptId.replace('attempt-', '')) as never,
+    );
+
+    // Huy đã nộp: kết quả ẩn lại, không sửa được nữa.
+    await expect(
+      service.getResult(learner(HUY), `attempt-${HUY}`),
+    ).rejects.toMatchObject({ status: 409, code: 'RESULT_NOT_PUBLISHED' });
+    await expect(
+      service.saveAnswer(learner(HUY), `attempt-${HUY}`, 0, {
+        choice: 1,
+        version: 3,
+      }),
+    ).rejects.toMatchObject({ code: 'ATTEMPT_SUBMITTED' });
+
+    // Lan bị chốt khi đóng: bắt đầu lại chỉ trả lượt cũ (RB-11), không mở cho làm tiếp.
+    repo.findRecipient.mockResolvedValue(reopened.recipients[1]);
+    repo.findAttemptOf.mockResolvedValue(reopened.attempts[1]);
+    await expect(
+      service.startAttempt(learner(LAN), assignmentId),
+    ).resolves.toMatchObject({ id: `attempt-${LAN}`, status: 'AUTO_CLOSED' });
+    expect(repo.startAttempt).not.toHaveBeenCalled();
+    await expect(
+      service.submit(learner(LAN), `attempt-${LAN}`),
+    ).rejects.toMatchObject({ code: 'ASSIGNMENT_CLOSED' });
+
+    // Ngọc chưa bắt đầu: bắt đầu được một lượt mới.
+    repo.findRecipient.mockResolvedValue(reopened.recipients[2]);
+    repo.findAttemptOf.mockResolvedValue(null);
+    repo.startAttempt.mockResolvedValue(makeAttempt(NGOC, 'IN_PROGRESS'));
+    await expect(
+      service.startAttempt(learner(NGOC), assignmentId),
+    ).resolves.toMatchObject({
+      id: `attempt-${NGOC}`,
+      status: 'IN_PROGRESS',
+      assignmentStatus: 'OPEN',
+    });
+    expect(repo.startAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ assignmentId, accountId: NGOC }),
+    );
+
+    // Thẻ bài S-01: chưa công bố nên không có số câu đúng.
+    repo.listForRecipient.mockResolvedValue([
+      { ...reopenedRecord, attempts: [reopened.attempts[0]] },
+    ]);
+    const [card] = await service.listMine(learner(HUY));
+    expect(card).toMatchObject({
+      status: 'OPEN',
+      attemptStatus: 'SUBMITTED',
+      correctCount: null,
+    });
+  });
+
+  it('đóng lại sau khi mở lại thì công bố lại và báo người học như lần đóng đầu', async () => {
+    const { service, repo, events } = await setup();
+    const reopened = progress({ status: 'OPEN', closedAt: null });
+    repo.findById.mockResolvedValue(record(reopened));
+    repo.closeWithAttempts.mockResolvedValue(progress());
+
+    await expect(service.close(HA, assignmentId)).resolves.toMatchObject({
+      status: 'CLOSED',
+    });
+    expect(events.emit).toHaveBeenCalledWith(EVENTS.assignmentClosed, {
+      assignmentId,
+      title: reopened.title,
+      recipientIds: [HUY, LAN],
+    });
+
+    const closedRecord = record(progress());
+    repo.findAttemptById.mockResolvedValue({
+      ...progress().attempts[0],
+      assignment: closedRecord,
+    });
+    await expect(
+      service.getResult({ ...MINH, id: HUY }, `attempt-${HUY}`),
+    ).resolves.toMatchObject({ status: 'SUBMITTED', correctCount: 1 });
+  });
+
+  it('repo.updateSettings trả null (yêu cầu mở lại khác vừa thắng) thì trả trạng thái hiện tại, không lỗi', async () => {
+    const { service, repo, events } = await setup();
+    const closed = progress();
+    const reopenedByOther = progress({ status: 'OPEN', closedAt: null });
+    repo.findById.mockResolvedValue(record(closed));
+    repo.findClassWithRoster.mockResolvedValue(classroom(null));
+    repo.updateSettings.mockResolvedValue(null);
+    repo.findWithProgress.mockResolvedValue(reopenedByOther);
+
+    await expect(
+      service.update(HA, assignmentId, { status: 'OPEN' }),
+    ).resolves.toMatchObject({ status: 'OPEN', closedAt: null });
+    expect(repo.updateSettings).toHaveBeenCalledTimes(1);
+    expect(auditActions(events)).toEqual([]);
+  });
+
+  it('thua cạnh tranh mở lại nhưng có title thì vẫn đổi tên, chỉ ghi nhật ký assignment.update', async () => {
+    const { service, repo, events } = await setup();
+    const closed = progress();
+    repo.findById.mockResolvedValue(record(closed));
+    repo.findClassWithRoster.mockResolvedValue(classroom(null));
+    repo.updateSettings
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(
+        progress({ status: 'OPEN', closedAt: null, title: 'CSC10003 · Bù' }),
+      );
+
+    await expect(
+      service.update(HA, assignmentId, {
+        status: 'OPEN',
+        title: 'CSC10003 · Bù',
+      }),
+    ).resolves.toMatchObject({ status: 'OPEN', title: 'CSC10003 · Bù' });
+    expect(repo.updateSettings).toHaveBeenNthCalledWith(2, assignmentId, {
+      title: 'CSC10003 · Bù',
+      reopen: false,
+    });
+    expect(auditActions(events)).toEqual(['assignment.update']);
+  });
+});
+
+describe('AssignmentsPrismaRepository.updateSettings (RB-105)', () => {
+  function setupAdapter(count = 1) {
+    const updateMany = jest.fn().mockResolvedValue({ count });
+    const findUnique = jest.fn().mockResolvedValue({ id: 'assignment' });
+    const tx = { assignment: { updateMany, findUnique } };
+    const transaction = jest.fn(
+      async (operation: (client: typeof tx) => Promise<unknown>) =>
+        operation(tx),
+    );
+    const repo = new AssignmentsPrismaRepository({
+      db: { $transaction: transaction },
+    } as unknown as PrismaService);
+    return { repo, updateMany, findUnique };
+  }
+
+  it('mở lại chỉ khớp bài còn CLOSED: đặt OPEN, closedAt null, không đụng lượt làm, rồi đọc lại kèm tiến độ', async () => {
+    const { repo, updateMany, findUnique } = setupAdapter();
+    await expect(
+      repo.updateSettings('assignment', { reopen: true }),
+    ).resolves.toEqual({ id: 'assignment' });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'assignment', status: 'CLOSED' },
+      data: { status: 'OPEN', closedAt: null },
+    });
+    expect(findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'assignment' },
+        include: expect.objectContaining({
+          attempts: { include: { answers: true } },
+        }),
+      }),
+    );
+  });
+
+  it('đổi tên không có điều kiện trạng thái', async () => {
+    const { repo, updateMany } = setupAdapter();
+    await repo.updateSettings('assignment', {
+      title: 'CSC10003 · Tên mới',
+      reopen: false,
+    });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'assignment' },
+      data: { title: 'CSC10003 · Tên mới' },
+    });
+  });
+
+  it('bài không còn CLOSED (mở lại khác vừa thắng) thì trả null, không đọc lại', async () => {
+    const { repo, findUnique } = setupAdapter(0);
+    await expect(
+      repo.updateSettings('assignment', {
+        title: 'CSC10003 · Tên mới',
+        reopen: true,
+      }),
+    ).resolves.toBeNull();
+    expect(findUnique).not.toHaveBeenCalled();
+  });
 });
 
 describe('AssignmentsService.addAcceptedAnswer thêm đáp án rồi chấm lại (RB-104)', () => {

@@ -31,6 +31,8 @@ type Item = {
   people: string;
   at: number;
   to: string;
+  /** Bài giao: mở T-08 kèm hộp đổi tên; bài đã đóng mở lại ở đó (RB-105). */
+  edit?: string;
 };
 
 const PAGE_SIZE = 20;
@@ -74,6 +76,7 @@ function toItem(a: ActivityView): Item {
     }),
     at: Date.parse(a.createdAt),
     to: a.status === 'CLOSED' ? P.report(a.id) : P.assignment(a.id),
+    edit: `${P.assignment(a.id)}?edit=1`,
   };
 }
 
@@ -199,10 +202,23 @@ export default function Activities() {
                   </td>
                   <td className="num">{i.people}</td>
                   <td className="muted num">{dayTime(i.at)}</td>
-                  <td style={{ textAlign: 'right' }}>
-                    <Button size="sm" variant="secondary" to={i.to}>
-                      {tc('action.open')}
-                    </Button>
+                  <td>
+                    <div
+                      style={{
+                        display: 'flex',
+                        gap: 8,
+                        justifyContent: 'flex-end',
+                      }}
+                    >
+                      {i.edit && (
+                        <Button size="sm" variant="ghost" to={i.edit}>
+                          {t('editAssignment')}
+                        </Button>
+                      )}
+                      <Button size="sm" variant="secondary" to={i.to}>
+                        {tc('action.open')}
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}

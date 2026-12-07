@@ -52,8 +52,29 @@ export const dAssignmentTracker = defineMessages(
     resend: 'Gửi lại email',
     dialog: {
       title: 'Đóng bài?',
-      text: '{working} lượt đang làm sẽ bị chốt với các câu đã trả lời. {notStarted} người chưa bắt đầu sẽ không có lượt. Sau khi đóng, người học xem được điểm và đáp án; không mở lại được.',
+      text: '{working} lượt đang làm sẽ bị chốt với các câu đã trả lời. {notStarted} người chưa bắt đầu sẽ không có lượt. Sau khi đóng, người học xem được điểm và đáp án; muốn cho người chưa làm làm tiếp thì mở lại bài.',
       nobodyStarted: ' Chưa có ai bắt đầu làm bài.',
+    },
+    edit: 'Sửa bài',
+    rename: {
+      title: 'Sửa bài đã giao',
+      label: 'Tên bài',
+      hint: 'Tên mới hiện ở danh sách hoạt động và trang của người học. Quiz gốc giữ tên.',
+      empty: 'Tên bài không được để trống.',
+      tooLong: 'Tên bài tối đa {max} ký tự.',
+      locked:
+        'Không đổi được câu hỏi hay lớp được giao: bài giữ nguyên nội dung và danh sách lúc giao để điểm của người đã làm không bị đổi. Muốn đổi, hãy giao quiz thành một hoạt động mới.',
+      saved: 'Đã đổi tên bài',
+      failed: 'Không đổi được tên bài. Thử lại sau.',
+    },
+    reopen: {
+      action: 'Mở lại',
+      title: 'Mở lại bài?',
+      text: 'Người chưa bắt đầu sẽ làm được bài. Lượt đã nộp hoặc bị chốt giữ nguyên, không làm tiếp được.',
+      hidden:
+        'Kết quả đã công bố sẽ tạm ẩn với người học và bảng điểm lớp tạm bỏ cột của bài cho tới khi bạn đóng bài lần nữa.',
+      done: 'Đã mở lại bài',
+      failed: 'Không mở lại được bài. Thử lại sau.',
     },
   },
   {
@@ -106,8 +127,29 @@ export const dAssignmentTracker = defineMessages(
     resend: 'Resend email',
     dialog: {
       title: 'Close assignment?',
-      text: "{working, plural, one {# attempt in progress} other {# attempts in progress}} will be locked with the answers given so far. {notStarted, plural, one {# person who hasn't started} other {# people who haven't started}} won't get an attempt. After closing, learners can see their scores and answers; it can't be reopened.",
+      text: "{working, plural, one {# attempt in progress} other {# attempts in progress}} will be locked with the answers given so far. {notStarted, plural, one {# person who hasn't started} other {# people who haven't started}} won't get an attempt. After closing, learners can see their scores and answers; reopen the assignment if you want to let others finish.",
       nobodyStarted: ' Nobody has started yet.',
+    },
+    edit: 'Edit assignment',
+    rename: {
+      title: 'Edit assignment',
+      label: 'Assignment name',
+      hint: 'The new name appears in the activity list and on the learner page. The source quiz keeps its name.',
+      empty: "The assignment name can't be empty.",
+      tooLong: 'The assignment name can be at most {max} characters.',
+      locked:
+        "Questions and the assigned class can't be changed: the assignment keeps the content and roster from when it was assigned so scores of people who already took it stay the same. To change them, assign the quiz as a new activity.",
+      saved: 'Assignment renamed',
+      failed: "Couldn't rename the assignment. Try again later.",
+    },
+    reopen: {
+      action: 'Reopen',
+      title: 'Reopen assignment?',
+      text: "People who haven't started will be able to take it. Submitted or locked attempts stay as they are and can't be continued.",
+      hidden:
+        'Published results will be hidden from learners and the class gradebook will drop this column until you close the assignment again.',
+      done: 'Assignment reopened',
+      failed: "Couldn't reopen the assignment. Try again later.",
     },
   },
 );

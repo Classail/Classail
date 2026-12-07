@@ -1,9 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { useParams } from '@aquora/web-core/router';
-import { Link2, Users } from 'lucide-react';
-import type { AssignmentDetail, CompletionStatus } from '@aquora/contracts';
+import { useParams, useSearchParams } from '@aquora/web-core/router';
+import { Link2, Pencil, RotateCcw, Users } from 'lucide-react';
+import {
+  ASSIGNMENT_TITLE_MAX_LENGTH,
+  type AssignmentDetail,
+  type CompletionStatus,
+  type UpdateAssignmentRequest,
+} from '@aquora/contracts';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -15,6 +20,7 @@ import {
   SkelTable,
   Stat,
   StatusBadge,
+  TextField,
   toast,
   type BadgeKind,
 } from '@aquora/ui';
@@ -34,11 +40,23 @@ const KIND: Record<CompletionStatus, BadgeKind> = {
   AUTO_CLOSED: 'attempt-auto-closed',
 };
 
-/** T-08 Giao bài: theo dõi hoàn thành. Số liệu và quyền chủ sở hữu do API quyết định (RB-19, RB-30). */
+/**
+ * T-08 Giao bài: theo dõi hoàn thành. Số liệu và quyền chủ sở hữu do API quyết định (RB-19, RB-30).
+ * Sửa bài (BR-26, RB-105): đổi tên ở mọi trạng thái, mở lại bài đã đóng; câu hỏi và lớp không đổi được.
+ * `?edit=1` (từ danh sách hoạt động) mở sẵn hộp đổi tên.
+ */
 export default function AssignmentTracker() {
   const { id = '' } = useParams();
+  const [params, setParams] = useSearchParams();
   const [confirm, setConfirm] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [editing, setEditing] = useState(() => params.get('edit') === '1');
+  // null: chưa gõ gì, ô nhập lấy tên hiện tại của bài.
+  const [draft, setDraft] = useState<string | null>(null);
+  const [draftErr, setDraftErr] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [reopenConfirm, setReopenConfirm] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [resending, setResending] = useState<string | null>(null);
   const t = useT(dAssignmentTracker);
   const tc = useT(common);
@@ -135,6 +153,55 @@ export default function AssignmentTracker() {
     }
   };
 
+  const patch = (body: UpdateAssignmentRequest) =>
+    api<AssignmentDetail>(`/assignments/${id}`, { method: 'PATCH', body });
+
+  const closeEdit = () => {
+    setEditing(false);
+    setDraft(null);
+    setDraftErr('');
+    if (params.get('edit')) {
+      params.delete('edit');
+      setParams(params, { replace: true });
+    }
+  };
+
+  const rename = async () => {
+    if (!asg || saving) return;
+    const title = (draft ?? asg.title).trim();
+    if (!title) return setDraftErr(t('rename.empty'));
+    if (title.length > ASSIGNMENT_TITLE_MAX_LENGTH)
+      return setDraftErr(
+        t('rename.tooLong', { max: ASSIGNMENT_TITLE_MAX_LENGTH }),
+      );
+    if (title === asg.title) return closeEdit();
+    setSaving(true);
+    try {
+      q.setData(await patch({ title }));
+      closeEdit();
+      toast(tr(dAssignmentTracker, 'rename.saved'));
+    } catch (e) {
+      toast(errorMessage(e, tr(dAssignmentTracker, 'rename.failed')), 'danger');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const reopen = async () => {
+    setReopening(true);
+    try {
+      q.setData(await patch({ status: 'OPEN' }));
+      setReopenConfirm(false);
+      toast(tr(dAssignmentTracker, 'reopen.done'));
+    } catch (e) {
+      toast(errorMessage(e, tr(dAssignmentTracker, 'reopen.failed')), 'danger');
+      // Lớp đã lưu trữ: mở lại không được, đóng hộp xác nhận.
+      if (isApiError(e, 'CLASS_ARCHIVED')) setReopenConfirm(false);
+    } finally {
+      setReopening(false);
+    }
+  };
+
   return (
     <TeacherShell
       active="activities"
@@ -146,8 +213,24 @@ export default function AssignmentTracker() {
             <Button variant="secondary" icon={Link2} onClick={copy}>
               {t('copyLink')}
             </Button>
+            <Button
+              variant="secondary"
+              icon={Pencil}
+              onClick={() => setEditing(true)}
+            >
+              {t('edit')}
+            </Button>
             {closed ? (
-              <Button to={P.report(id)}>{t('viewReport')}</Button>
+              <>
+                <Button
+                  variant="secondary"
+                  icon={RotateCcw}
+                  onClick={() => setReopenConfirm(true)}
+                >
+                  {t('reopen.action')}
+                </Button>
+                <Button to={P.report(id)}>{t('viewReport')}</Button>
+              </>
             ) : (
               <Button variant="danger" onClick={() => setConfirm(true)}>
                 {t('close')}
@@ -190,19 +273,31 @@ export default function AssignmentTracker() {
           </Card>
         }
       >
-        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+        <div
+          style={{
+            display: 'grid',
+            gap: 16,
+            // Bài mở lại có thêm ô "Bị chốt khi đóng" (6 ô): chia 3 + 3 thay vì để ô cuối một mình một hàng.
+            gridTemplateColumns:
+              !closed && autoClosed > 0
+                ? 'repeat(auto-fit, minmax(max(160px, calc((100% - 32px) / 3)), 1fr))'
+                : 'repeat(auto-fit, minmax(160px, 1fr))',
+          }}
+        >
           <Stat
             label={t('stat.submitted')}
             value={submitted}
             sub={t('stat.ofLearners', { count: recipients })}
           />
-          {closed ? (
+          {/* Bài mở lại vẫn giữ lượt bị chốt ở lần đóng trước (RB-105). */}
+          {(closed || autoClosed > 0) && (
             <Stat
               label={t('stat.autoClosed')}
               value={autoClosed}
               sub={t('stat.autoClosedSub')}
             />
-          ) : (
+          )}
+          {!closed && (
             <Stat
               label={t('stat.working')}
               value={working}
@@ -325,6 +420,69 @@ export default function AssignmentTracker() {
         >
           {t('dialog.text', { working, notStarted })}
           {!started && t('dialog.nobodyStarted')}
+        </Dialog>
+      )}
+
+      {editing && asg && (
+        <Dialog
+          title={t('rename.title')}
+          onClose={closeEdit}
+          actions={
+            <>
+              <Button variant="ghost" disabled={saving} onClick={closeEdit}>
+                {tc('action.cancel')}
+              </Button>
+              <Button disabled={saving} onClick={() => void rename()}>
+                {saving ? tc('state.saving') : tc('action.saveChanges')}
+              </Button>
+            </>
+          }
+        >
+          <TextField
+            label={t('rename.label')}
+            value={draft ?? asg.title}
+            maxLength={ASSIGNMENT_TITLE_MAX_LENGTH}
+            hint={t('rename.hint')}
+            error={draftErr || undefined}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setDraftErr('');
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && void rename()}
+          />
+          <p className="cap muted" style={{ marginTop: 12 }}>
+            {t('rename.locked')}
+          </p>
+        </Dialog>
+      )}
+
+      {reopenConfirm && (
+        <Dialog
+          title={t('reopen.title')}
+          onClose={() => setReopenConfirm(false)}
+          actions={
+            <>
+              <Button
+                variant="ghost"
+                disabled={reopening}
+                onClick={() => setReopenConfirm(false)}
+              >
+                {tc('action.cancel')}
+              </Button>
+              <Button
+                icon={RotateCcw}
+                disabled={reopening}
+                onClick={() => void reopen()}
+              >
+                {t('reopen.action')}
+              </Button>
+            </>
+          }
+        >
+          <p>{t('reopen.text')}</p>
+          <p style={{ marginTop: 8 }}>
+            <strong>{t('reopen.hidden')}</strong>
+          </p>
         </Dialog>
       )}
     </TeacherShell>
