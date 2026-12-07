@@ -9,6 +9,7 @@ import {
 } from '../../common/questions';
 import type {
   AcceptedAnswerRegradeResult,
+  AnyQuestionSnapshot,
   AuditAction,
   CreateLiveResponse,
   JoinLiveResponse,
@@ -222,6 +223,20 @@ export const ADVANCE_STRATEGIES: Readonly<
 
 // ---------- Hàm phụ ----------
 
+/** Số lựa chọn mà `choice` được chọn trong câu: một đáp án, khảo sát theo options; Đúng/Sai 2; dạng khác 0. */
+function choiceCount(question: AnyQuestionSnapshot): number {
+  switch (question.type) {
+    case undefined:
+    case 'SINGLE_CHOICE':
+    case 'POLL':
+      return question.options.length;
+    case 'TRUE_FALSE':
+      return 2;
+    default:
+      return 0;
+  }
+}
+
 /** PIN 6 chữ số ngẫu nhiên, 100000 đến 999999 (RB-06). Service gọi lặp tới khi repo.isPinInUse trả false. */
 export function newPin(): string {
   return String(randomInt(100000, 1000000));
@@ -300,9 +315,10 @@ export function resolveAvatar(avatar?: AvatarInput): AvatarInput {
  *   có questionEndsAt nên tự khoá giao diện và gọi lại REST đúng mốc; đúng sai vẫn do máy chủ quyết định.
  * - Không có tiến trình nền thay cho tickLive của mock: hết giờ và tiến độ chế độ tự động tính lười theo
  *   clock.now() mỗi lần đọc hoặc ghi. Không bao giờ dùng giờ máy khách (NFR-09).
- * - Chế độ tự động: trước khi đọc hay ghi, bù tiến độ từng người (repo.moveParticipant theo
- *   autoAdvance.currentQuestion) và kết thúc phiên khi mọi người đã xong (repo.countUnfinished = 0, RB-39).
- *   Viết phần này thành một hàm private dùng chung cho getHostView, listParticipants, getMyState, answer.
+ * - Chế độ tự động: trước khi đọc hay ghi, bù tiến độ (repo.moveParticipant theo autoAdvance.currentQuestion) và
+ *   kết thúc phiên khi mọi người đã xong (RB-39). Màn chủ phiên (getHostView, listParticipants, end) bù cả phòng
+ *   bằng syncAuto. Đường của người chơi (getMyState, answer) chỉ bù chính người gọi bằng syncAutoFor; việc cần cả
+ *   phòng (mọi người đã xong chưa) dùng truy vấn đếm trong endIfAllDone, không tải danh sách (SCRUM-289).
  * - Chuyển trạng thái phiên đi qua LIVE_TRANSITIONS (RB-05); khác biệt hai chế độ nằm trong ADVANCE_STRATEGIES.
  *
  * Mẫu đã làm: findHostedSession, findMe, emitChanged (dòng đầu các hàm TODO đã gọi sẵn).
@@ -1238,10 +1254,7 @@ export class LiveService {
     let session = await this.repo.findSessionById(sessionId);
     if (!session)
       throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
-    if (session.advanceMode === 'AUTO') {
-      session = await this.syncAuto(session);
-      me = await this.findMe(sessionId, token);
-    }
+    ({ session, me } = await this.syncAutoFor(session, me, token));
     const now = this.clock.now();
     const current = ADVANCE_STRATEGIES[session.advanceMode].currentQuestion(
       session,
@@ -1310,13 +1323,16 @@ export class LiveService {
    * - Đã có đáp án cho câu này (me.answers) thì trả DUPLICATE với lựa chọn cũ, kể cả khi phiên vừa chuyển câu
    *   hoặc đã kết thúc; không ghi đè, không cộng điểm (RB-09, RB-10, RB-27).
    * - Phiên WAITING thì LIVE_NOT_RUNNING, ENDED thì LIVE_ENDED.
-   * - Chế độ tự động bù tiến độ trước (hết giờ tự sang câu, RB-38).
+   * - Chế độ tự động bù tiến độ của riêng người gọi trước (hết giờ tự sang câu, RB-38; không đụng người khác).
    * - strategy.isLocked(session, me, questionIndex, clock.now()) thì ANSWER_LOCKED: câu khác câu đang mở (đã qua,
    *   chưa tới, ngoài khoảng) hoặc tại hay sau mốc hết giờ theo giờ máy chủ (RB-26, NFR-09).
    * - Chấm: correct = choice === snapshot.correctIndex; points = POINTS_PER_CORRECT hoặc 0, không điểm tốc độ (RB-17).
+   * - Gửi cả choice và response mà choice khác response.choice (kể cả response không phải dạng chọn một) thì
+   *   VALIDATION_FAILED; choice lưu luôn lấy từ câu trả lời được chấm (SCRUM-289).
    * - repo.insertAnswerIfAbsent; created = false (gửi đồng thời) thì trả DUPLICATE với bản đã lưu.
-   * - Ghi lần đầu: strategy.afterAnswer. ADVANCE thì repo.moveParticipant; chế độ tự động mà mọi người đã xong
-   *   (repo.countUnfinished = 0) thì repo.endSession(endedEarly false) và emitChanged 'session.ended' (RB-39).
+   * - Ghi lần đầu: strategy.afterAnswer. ADVANCE thì repo.moveParticipant; chế độ tự động mà người này vừa xong và
+   *   mọi người đã xong (endIfAllDone, chỉ truy vấn đếm) thì repo.endSession(endedEarly false) và emitChanged
+   *   'session.ended' (RB-39).
    *   Không thì emitChanged 'answer.received' (chỉ chủ phiên nhận: số người đã trả lời, tiến độ). DUPLICATE không phát.
    * - Không trả đúng sai (RB-16). answeredAt là ISO của bản đã lưu.
    */
@@ -1348,12 +1364,9 @@ export class LiveService {
       throw new AppError('LIVE_NOT_RUNNING', 'Phiên chưa bắt đầu.');
     if (session.status === 'ENDED')
       throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
-    if (session.advanceMode === 'AUTO') {
-      session = await this.syncAuto(session);
-      if (session.status === 'ENDED')
-        throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
-      me = await this.findMe(sessionId, token);
-    }
+    ({ session, me } = await this.syncAutoFor(session, me, token));
+    if (session.status === 'ENDED')
+      throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
     const now = this.clock.now();
     if (
       ADVANCE_STRATEGIES[session.advanceMode].isLocked(
@@ -1368,14 +1381,24 @@ export class LiveService {
     const answer =
       dto.response ??
       (dto.choice === undefined ? null : { choice: dto.choice });
-    if (!snapshot)
-      throw new AppError('ANSWER_LOCKED', 'Lựa chọn không hợp lệ.');
+    // choice lưu lấy từ chính câu trả lời được chấm để thống kê theo choice khớp điểm (SCRUM-289).
+    const choice = answer && 'choice' in answer ? answer.choice : null;
     if (
       dto.choice !== undefined &&
-      'options' in snapshot &&
-      (dto.choice < 0 || dto.choice >= snapshot.options.length)
+      dto.response !== undefined &&
+      dto.response !== null &&
+      dto.choice !== choice
     )
+      throw new AppError('VALIDATION_FAILED', 'Câu trả lời chưa hợp lệ.', [
+        { field: 'choice', message: 'Lựa chọn không khớp với câu trả lời.' },
+      ]);
+    if (!snapshot)
       throw new AppError('ANSWER_LOCKED', 'Lựa chọn không hợp lệ.');
+    // Lựa chọn phải thuộc câu: một đáp án và khảo sát theo số lựa chọn, Đúng/Sai 2, dạng khác không nhận choice số.
+    if (choice !== null && (choice < 0 || choice >= choiceCount(snapshot)))
+      throw new AppError('VALIDATION_FAILED', 'Câu trả lời chưa hợp lệ.', [
+        { field: 'choice', message: 'Lựa chọn không thuộc câu hỏi này.' },
+      ]);
     // Thiếu câu trả lời hoặc sai cấu trúc so với dạng câu hỏi thì từ chối, không ghi (không lộ đáp án đúng).
     const issues = validateAnswerValue(snapshot, answer);
     if (!answer || issues.length)
@@ -1388,7 +1411,7 @@ export class LiveService {
     const result = await this.repo.insertAnswerIfAbsent({
       participantId: me.id,
       questionIndex,
-      choice: dto.choice ?? ('choice' in answer ? answer.choice : null),
+      choice,
       response: dto.response ?? null,
       correct: score.total === 0 ? null : score.correct === 1,
       points: score.points,
@@ -1415,20 +1438,13 @@ export class LiveService {
     );
     if (action.kind === 'ADVANCE')
       await this.repo.moveParticipant(me.id, me.currentIndex, action.progress);
-    if (
-      session.advanceMode === 'AUTO' &&
-      (await this.repo.countUnfinished(sessionId)) === 0
-    ) {
-      if (await this.repo.endSession(sessionId, false, now)) {
-        this.audit(
-          null,
-          'live.end',
-          sessionId,
-          session.classroom?.orgId ?? null,
-        );
-        this.emitChanged(sessionId, 'session.ended');
-      }
-    } else this.emitChanged(sessionId, 'answer.received');
+    // Chỉ người vừa làm xong câu cuối mới có thể là người cuối cùng xong; kiểm cả phòng bằng truy vấn đếm (RB-39).
+    if (!(
+      action.kind === 'ADVANCE' &&
+      action.progress.finishedAt &&
+      (await this.endIfAllDone(session, now))
+    ))
+      this.emitChanged(sessionId, 'answer.received');
     return response;
   }
 
@@ -1441,7 +1457,10 @@ export class LiveService {
       throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
   }
 
-  /** Bù các câu hết hạn theo đồng hồ máy chủ, không tạo timer nền. */
+  /**
+   * Màn chủ phiên: bù các câu hết hạn của cả phòng theo đồng hồ máy chủ, không tạo timer nền. Một request của chủ
+   * phiên mỗi lần làm mới nên tải cả phòng ở đây không nhân theo số người chơi.
+   */
   private async syncAuto(
     session: LiveSessionWithQuiz,
   ): Promise<LiveSessionWithQuiz> {
@@ -1451,43 +1470,111 @@ export class LiveService {
     for (const participant of await this.repo.listActiveParticipants(
       session.id,
     )) {
-      if (participant.finishedAt || !participant.questionStartedAt) continue;
-      const current = autoAdvance.currentQuestion(session, participant, now);
-      if (!current) {
+      const next = this.overdueProgress(session, participant, now);
+      if (next)
         await this.repo.moveParticipant(
           participant.id,
           participant.currentIndex,
-          {
-            currentIndex: readSnapshot(session).length,
-            questionStartedAt: null,
-            finishedAt: now,
-          },
+          next,
         );
-      } else if (current.index > participant.currentIndex) {
-        await this.repo.moveParticipant(
-          participant.id,
-          participant.currentIndex,
-          {
-            currentIndex: current.index,
-            questionStartedAt: current.startedAt,
-            finishedAt: null,
-          },
-        );
-      }
     }
     if ((await this.repo.countUnfinished(session.id)) === 0) {
-      if (await this.repo.endSession(session.id, false, now)) {
-        this.audit(
-          null,
-          'live.end',
-          session.id,
-          session.classroom?.orgId ?? null,
-        );
-        this.emitChanged(session.id, 'session.ended');
-      }
+      await this.endAuto(session, now);
       return (await this.repo.findSessionById(session.id)) ?? session;
     }
     return session;
+  }
+
+  /**
+   * Đường của một người chơi (getMyState, answer) ở chế độ tự động: chỉ bù tiến độ của chính người gọi, một lệnh ghi
+   * theo participant, không tải hay cập nhật người khác (SCRUM-289). Người gọi đã xong (hoặc bị loại) thì mới có thể
+   * là lúc cả phòng xong: kiểm bằng endIfAllDone. Trả phiên (có thể vừa ENDED) và người gọi sau khi bù.
+   */
+  private async syncAutoFor(
+    session: LiveSessionWithQuiz,
+    me: ParticipantWithAnswers,
+    token: string,
+  ): Promise<{ session: LiveSessionWithQuiz; me: ParticipantWithAnswers }> {
+    if (session.advanceMode !== 'AUTO' || session.status !== 'RUNNING')
+      return { session, me };
+    const now = this.clock.now();
+    const next = me.kickedAt ? null : this.overdueProgress(session, me, now);
+    if (next) {
+      await this.repo.moveParticipant(me.id, me.currentIndex, next);
+      me = await this.findMe(session.id, token);
+    }
+    if (!me.finishedAt && !me.kickedAt) return { session, me };
+    if (await this.endIfAllDone(session, now))
+      session = (await this.repo.findSessionById(session.id)) ?? session;
+    return { session, me };
+  }
+
+  /** Tiến độ cần ghi khi người này đã qua mốc hết giờ của câu đang ghi trong database; null nếu không đổi. */
+  private overdueProgress(
+    session: LiveSessionWithQuiz,
+    participant: LiveParticipant,
+    now: Date,
+  ): ParticipantProgress | null {
+    if (participant.finishedAt || !participant.questionStartedAt) return null;
+    const current = autoAdvance.currentQuestion(session, participant, now);
+    if (!current)
+      return {
+        currentIndex: readSnapshot(session).length,
+        questionStartedAt: null,
+        finishedAt: now,
+      };
+    if (current.index > participant.currentIndex)
+      return {
+        currentIndex: current.index,
+        questionStartedAt: current.startedAt,
+        finishedAt: null,
+      };
+    return null;
+  }
+
+  /**
+   * Chế độ tự động: mọi người chưa bị loại đã xong thì kết thúc phiên (RB-39). Chỉ dùng truy vấn đếm: người chưa ghi
+   * xong mà đã hết giờ mọi câu còn lại (repo.countTimedOut) được ghi xong hàng loạt (repo.finishTimedOut) rồi mới kết
+   * thúc, để số người đã xong và cờ finished ở màn chủ phiên đúng như khi bù từng người. Trả true khi cả phòng đã xong.
+   */
+  private async endIfAllDone(
+    session: LiveSessionWithQuiz,
+    now: Date,
+  ): Promise<boolean> {
+    const unfinished = await this.repo.countUnfinished(session.id);
+    if (unfinished > 0) {
+      const duration = session.questionDuration * 1000;
+      const total = readSnapshot(session).length;
+      // Người ở câu i hết giờ mọi câu còn lại khi bắt đầu câu i từ (total - i) × questionDuration trước trở về trước.
+      const startedBefore = Array.from(
+        { length: total },
+        (_, index) => new Date(now.getTime() - (total - index) * duration),
+      );
+      if (
+        (await this.repo.countTimedOut(session.id, startedBefore)) < unfinished
+      )
+        return false;
+      await this.repo.finishTimedOut(session.id, startedBefore, now);
+      if ((await this.repo.countUnfinished(session.id)) > 0) return false;
+    }
+    await this.endAuto(session, now);
+    return true;
+  }
+
+  /** Kết thúc phiên tự động khi mọi người đã xong; chỉ lần ghi thành công mới ghi nhật ký và phát tín hiệu. */
+  private async endAuto(
+    session: LiveSessionWithQuiz,
+    now: Date,
+  ): Promise<void> {
+    if (await this.repo.endSession(session.id, false, now)) {
+      this.audit(
+        null,
+        'live.end',
+        session.id,
+        session.classroom?.orgId ?? null,
+      );
+      this.emitChanged(session.id, 'session.ended');
+    }
   }
 
   /** Mẫu đã làm: tìm phiên, không có thì 404 LIVE_NOT_FOUND, không phải chủ phiên thì 403 NOT_OWNER. */

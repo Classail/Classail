@@ -37,6 +37,29 @@ const withQuizTitle = {
 const SESSION_CACHE = 'live:session';
 const SESSION_CACHE_TTL_SECONDS = 30;
 
+/**
+ * Người chưa bị loại, chưa ghi xong nhưng đã hết giờ mọi câu còn lại (chế độ tự động). Mỗi câu một điều kiện
+ * currentIndex = i và questionStartedAt <= startedBefore[i]; số điều kiện theo số câu, không theo số người.
+ */
+function timedOutWhere(
+  sessionId: string,
+  startedBefore: readonly Date[],
+): Prisma.LiveParticipantWhereInput {
+  return {
+    sessionId,
+    kickedAt: null,
+    finishedAt: null,
+    questionStartedAt: { not: null },
+    OR: [
+      { currentIndex: { gte: startedBefore.length } },
+      ...startedBefore.map((cutoff, index) => ({
+        currentIndex: index,
+        questionStartedAt: { lte: cutoff },
+      })),
+    ],
+  };
+}
+
 @Injectable()
 export class LivePrismaRepository implements LiveRepository {
   constructor(
@@ -549,6 +572,32 @@ export class LivePrismaRepository implements LiveRepository {
     return this.prisma.db.liveParticipant.count({
       where: { sessionId, kickedAt: null, finishedAt: null },
     });
+  }
+
+  countTimedOut(
+    sessionId: string,
+    startedBefore: readonly Date[],
+  ): Promise<number> {
+    return this.prisma.db.liveParticipant.count({
+      where: timedOutWhere(sessionId, startedBefore),
+    });
+  }
+
+  finishTimedOut(
+    sessionId: string,
+    startedBefore: readonly Date[],
+    at: Date,
+  ): Promise<number> {
+    return this.prisma.db.liveParticipant
+      .updateMany({
+        where: timedOutWhere(sessionId, startedBefore),
+        data: {
+          currentIndex: startedBefore.length,
+          questionStartedAt: null,
+          finishedAt: at,
+        },
+      })
+      .then((r) => r.count);
   }
 
   countAnswers(sessionId: string, questionIndex: number): Promise<number> {

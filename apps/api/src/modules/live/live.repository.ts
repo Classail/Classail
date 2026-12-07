@@ -240,6 +240,26 @@ export interface LiveRepository {
   /** Chế độ tự động: số người chưa bị loại mà chưa làm xong (finishedAt null) (RB-39). */
   countUnfinished(sessionId: string): Promise<number>;
 
+  /**
+   * Chế độ tự động: số người chưa bị loại, chưa ghi xong (finishedAt null) nhưng đã hết giờ mọi câu còn lại. Người ở
+   * câu i (currentIndex = i) hết giờ khi questionStartedAt <= startedBefore[i]; currentIndex từ startedBefore.length
+   * trở đi (đã qua câu cuối) cũng tính là hết giờ. Một truy vấn đếm, không tải danh sách (RB-39, SCRUM-289).
+   */
+  countTimedOut(
+    sessionId: string,
+    startedBefore: readonly Date[],
+  ): Promise<number>;
+
+  /**
+   * Chế độ tự động: ghi xong cho những người countTimedOut đếm được (currentIndex = startedBefore.length,
+   * questionStartedAt null, finishedAt = at) bằng một lệnh cập nhật hàng loạt. Trả số dòng đã ghi.
+   */
+  finishTimedOut(
+    sessionId: string,
+    startedBefore: readonly Date[],
+    at: Date,
+  ): Promise<number>;
+
   // ---------- Đáp án ----------
 
   /** Số người chưa bị loại đã trả lời câu questionIndex (T-06). */

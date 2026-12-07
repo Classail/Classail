@@ -7,14 +7,19 @@ import { Plus, Users } from 'lucide-react';
 import { Ic } from '../ui/Ic';
 import { P } from '../routes';
 import { api } from '../lib/api';
+import { useMe } from '../lib/session';
 import { useT } from '../lib/i18n';
 import { aShell } from '../lib/i18n/messages/a-shell';
 
 /**
  * Danh sách lớp đang dùng cho thanh bên Giáo viên. Mỗi trang dựng lại TeacherShell nên giữ bản đã tải ở mức mô-đun:
- * hiện ngay bản cũ rồi tải lại ngầm, tránh nhấp nháy khi chuyển trang.
+ * hiện ngay bản cũ rồi tải lại ngầm, tránh nhấp nháy khi chuyển trang. Bản giữ gắn với id tài khoản đã tải nó:
+ * đăng xuất hay đổi tài khoản thì bỏ, không hiện lớp của người trước (SCRUM-289).
  */
-let cached: ClassSummary[] | null = null;
+type CachedClasses = { accountId: string; classes: ClassSummary[] };
+let cached: CachedClasses | null = null;
+/** Tài khoản đang đăng nhập theo lần dựng gần nhất; phản hồi của tài khoản khác về muộn thì không ghi vào cache. */
+let currentAccount: string | null = null;
 const listeners = new Set<() => void>();
 
 /** Tải lại danh sách lớp ở thanh bên sau khi đổi tên, lưu trữ hay mở lại một lớp mà không rời trang. */
@@ -23,7 +28,8 @@ export function refreshTeacherClasses(): void {
 }
 
 function useTeacherClasses(enabled: boolean): ClassSummary[] | null {
-  const [classes, setClasses] = useState<ClassSummary[] | null>(cached);
+  const accountId = useMe()?.id ?? null;
+  const [loaded, setLoaded] = useState<CachedClasses | null>(cached);
   const [version, setVersion] = useState(0);
   useEffect(() => {
     const reload = () => setVersion((v) => v + 1);
@@ -33,15 +39,19 @@ function useTeacherClasses(enabled: boolean): ClassSummary[] | null {
     };
   }, []);
   useEffect(() => {
-    if (!enabled) return;
+    // Đăng xuất hoặc đổi tài khoản: xoá bản của tài khoản trước.
+    currentAccount = accountId;
+    if (cached && cached.accountId !== accountId) cached = null;
+    if (!enabled || !accountId) return;
     let alive = true;
     api<Paginated<ClassSummary>>('/classes', { query: { pageSize: 100 } })
       .then((res) => {
         const active = res.data
           .filter((c) => !c.archived)
           .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-        cached = active;
-        if (alive) setClasses(active);
+        const next = { accountId, classes: active };
+        if (currentAccount === accountId) cached = next;
+        if (alive) setLoaded(next);
       })
       .catch(() => {
         // Thanh bên không chặn trang khi lỗi mạng: giữ bản cũ, trang Lớp vẫn có danh sách đầy đủ.
@@ -49,8 +59,8 @@ function useTeacherClasses(enabled: boolean): ClassSummary[] | null {
     return () => {
       alive = false;
     };
-  }, [enabled, version]);
-  return classes;
+  }, [enabled, version, accountId]);
+  return loaded && loaded.accountId === accountId ? loaded.classes : null;
 }
 
 const COLLAPSE_KEY = 'aq.teacherSide.collapsed';

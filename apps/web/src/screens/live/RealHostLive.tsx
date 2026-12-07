@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  LiveForm,
   LiveHostView,
   ParticipantView,
   LiveQuestionResults,
@@ -52,9 +53,6 @@ export default function RealHostLive() {
   );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(() =>
-    typeof performance === 'undefined' ? 0 : performance.now(),
-  );
   const [clockOffset, setClockOffset] = useState(0);
   const latestServerTime = useRef(0);
   const expiredDeadline = useRef('');
@@ -101,7 +99,6 @@ export default function RealHostLive() {
     if (serverTime < latestServerTime.current) return;
     latestServerTime.current = serverTime;
     setSession(nextSession);
-    setNow(receivedAt);
     setClockOffset(serverTime - (sentAt + receivedAt) / 2);
     setPeople(nextPeople);
     if (
@@ -118,10 +115,6 @@ export default function RealHostLive() {
   useEffect(() => {
     stopPolling.current = false;
     setAccessError(null);
-    const clock = setInterval(() => setNow(performance.now()), 250);
-    return () => {
-      clearInterval(clock);
-    };
   }, [sid]);
 
   const connected = useLiveSync(
@@ -195,6 +188,32 @@ export default function RealHostLive() {
       });
     }
   };
+
+  // Hàm ổn định cho từng dòng người tham gia (memo): luôn gọi act của lần dựng mới nhất.
+  const actRef = useRef(act);
+  useEffect(() => {
+    actRef.current = act;
+  });
+  const onRowAct = useCallback(
+    (operation: () => Promise<unknown>) => void actRef.current(operation),
+    [],
+  );
+  const onRowSelect = useCallback(
+    (personId: string, accountId: string) =>
+      setSelectedStudents((previous) => ({
+        ...previous,
+        [personId]: accountId,
+      })),
+    [],
+  );
+  /** Tài khoản sinh viên đã gắn với người tham gia nào, để khoá lựa chọn đã dùng ở dòng khác. */
+  const linkedAccounts = useMemo(() => {
+    const linked = new Map<string, string>();
+    for (const person of people)
+      if (person.studentLink?.accountId)
+        linked.set(person.studentLink.accountId, person.id);
+    return linked;
+  }, [people]);
 
   useEffect(() => {
     if (!session?.classId || session.status !== 'ENDED') return;
@@ -292,14 +311,6 @@ export default function RealHostLive() {
     typeof window === 'undefined'
       ? ''
       : `${window.location.origin}${P.joinRoom(session.pin)}`;
-  const seconds = session.questionEndsAt
-    ? Math.max(
-        0,
-        Math.ceil(
-          (Date.parse(session.questionEndsAt) - now - clockOffset) / 1000,
-        ),
-      )
-    : 0;
   const question = session.currentQuestion;
   const boardToggle = (
     <label style={{ display: 'flex', gap: 10, marginTop: 16 }}>
@@ -358,7 +369,7 @@ export default function RealHostLive() {
                 onClick={() => {
                   const index = session.currentIndex;
                   if (index === null) return;
-                  if (seconds > 0)
+                  if (secondsLeft(session.questionEndsAt, clockOffset) > 0)
                     setConfirmation({ kind: 'next', fromIndex: index });
                   else void act(() => liveApi.next(sid, index));
                 }}
@@ -459,9 +470,10 @@ export default function RealHostLive() {
               </h2>
               {session.advanceMode === 'TEACHER' && (
                 <p>
-                  {seconds > 0
-                    ? t('running.secondsLeft', { seconds })
-                    : t('running.timeUp')}
+                  <SecondsLeft
+                    endsAt={session.questionEndsAt}
+                    clockOffset={clockOffset}
+                  />
                   {' — '}
                   {t('running.answered', {
                     answered: session.answeredCount,
@@ -777,172 +789,25 @@ export default function RealHostLive() {
           )}
           <ul style={{ listStyle: 'none', padding: 0 }}>
             {people.map((person) => (
-              <li
+              <PersonRow
                 key={person.id}
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: 8,
-                }}
-              >
-                {!session.hideAvatars && session.status !== 'RUNNING' && (
-                  <AvatarFace
-                    avatar={
-                      person.avatar as Parameters<
-                        typeof AvatarFace
-                      >[0]['avatar']
-                    }
-                    size={30}
-                  />
-                )}
-                {/* Cột tên rộng ít nhất 120px: thiếu chỗ thì các nút xuống dòng, tên dài cắt bằng "…" và hiện đủ khi rê chuột. */}
-                <span
-                  style={{
-                    flex: '1 1 120px',
-                    minWidth: 0,
-                    overflowWrap: 'anywhere',
-                  }}
-                >
-                  <span
-                    title={person.name}
-                    style={{
-                      display: 'block',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {person.name}
-                  </span>
-                  {person.studentLink && (
-                    <span style={{ display: 'block' }}>
-                      {person.studentLink.status === 'MATCHED'
-                        ? t('people.matched', {
-                            id: person.studentLink.studentId ?? '',
-                          })
-                        : person.studentLink.status === 'IGNORED'
-                          ? t('people.ignored')
-                          : t('people.outside')}
-                    </span>
-                  )}
-                  {session.form?.fields.map((field) => (
-                    <span
-                      key={field.id}
-                      className="sm muted"
-                      style={{ display: 'block' }}
-                    >
-                      {field.label}: {person.formAnswers?.[field.id] || '—'}
-                    </span>
-                  ))}
-                </span>
-                {session.kind === 'CLASS' && session.status !== 'ENDED' && (
-                  <Button
-                    size="sm"
-                    variant="dark"
-                    disabled={busy || person.rejoinAllowed}
-                    onClick={() =>
-                      void act(() => liveApi.allowRejoin(sid, person.id))
-                    }
-                  >
-                    {person.rejoinAllowed
-                      ? t('people.rejoinAllowed')
-                      : t('people.allowRejoin')}
-                  </Button>
-                )}
-                {session.kind === 'CLASS' && session.status === 'ENDED' && (
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <select
-                      aria-label={t('people.matchLabel', { name: person.name })}
-                      value={selectedStudents[person.id] ?? ''}
-                      disabled={busy}
-                      onChange={(event) =>
-                        setSelectedStudents((previous) => ({
-                          ...previous,
-                          [person.id]: event.target.value,
-                        }))
-                      }
-                    >
-                      <option value="">{t('people.pickStudent')}</option>
-                      {roster
-                        .filter((student) => student.studentId)
-                        .map((student) => (
-                          <option
-                            key={student.accountId}
-                            value={student.accountId}
-                            disabled={people.some(
-                              (other) =>
-                                other.id !== person.id &&
-                                other.studentLink?.accountId ===
-                                  student.accountId,
-                            )}
-                          >
-                            {student.studentId} · {student.name}
-                          </option>
-                        ))}
-                    </select>
-                    <Button
-                      size="sm"
-                      disabled={busy || !selectedStudents[person.id]}
-                      onClick={() =>
-                        void act(() =>
-                          liveApi.matchStudent(
-                            sid,
-                            person.id,
-                            selectedStudents[person.id],
-                          ),
-                        )
-                      }
-                    >
-                      {t('people.match')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="dark"
-                      disabled={
-                        busy || person.studentLink?.status === 'IGNORED'
-                      }
-                      onClick={() =>
-                        void act(() =>
-                          liveApi.matchStudent(sid, person.id, null),
-                        )
-                      }
-                    >
-                      {person.studentLink?.status === 'MATCHED'
-                        ? t('people.unlink')
-                        : t('people.skip')}
-                    </Button>
-                  </div>
-                )}
-                {session.status === 'RUNNING' && (
-                  <span className="sm">
-                    {session.advanceMode === 'AUTO'
-                      ? person.finished
-                        ? t('people.finished')
-                        : t('people.progress', {
-                            n: Math.min(
-                              person.currentIndex + 1,
-                              session.questionCount,
-                            ),
-                            total: session.questionCount,
-                          })
-                      : person.answeredCurrent
-                        ? t('people.answered')
-                        : t('people.notAnswered')}
-                  </span>
-                )}
-                {session.status === 'WAITING' && (
-                  <Button
-                    variant="dark"
-                    size="sm"
-                    disabled={busy || !!error}
-                    onClick={() => setKickCandidate(person)}
-                  >
-                    {t('people.kick')}
-                  </Button>
-                )}
-              </li>
+                sid={sid}
+                person={person}
+                hideAvatars={session.hideAvatars}
+                status={session.status}
+                kind={session.kind}
+                advanceMode={session.advanceMode}
+                questionCount={session.questionCount}
+                form={session.form}
+                busy={busy}
+                blocked={!!error}
+                roster={roster}
+                selected={selectedStudents[person.id] ?? ''}
+                linkedAccounts={linkedAccounts}
+                onAct={onRowAct}
+                onSelect={onRowSelect}
+                onKick={setKickCandidate}
+              />
             ))}
           </ul>
         </section>
@@ -1099,3 +964,224 @@ function HostLeaderboard({ board }: { board: LeaderboardView }) {
     </section>
   );
 }
+
+/** Số giây còn lại tới `endsAt` theo giờ máy chủ (đã trừ độ lệch đồng hồ); 0 khi không có hạn hoặc đã hết. */
+function secondsLeft(endsAt: string | null, clockOffset: number): number {
+  if (!endsAt) return 0;
+  return Math.max(
+    0,
+    Math.ceil((Date.parse(endsAt) - performance.now() - clockOffset) / 1000),
+  );
+}
+
+/**
+ * Đồng hồ đếm ngược của câu đang mở. Tự đếm mỗi 250 ms trong component riêng để chỉ dòng chữ này vẽ lại, không
+ * kéo cả màn chủ phiên và danh sách người tham gia vẽ lại 4 lần mỗi giây (SCRUM-289).
+ */
+function SecondsLeft({
+  endsAt,
+  clockOffset,
+}: {
+  endsAt: string | null;
+  clockOffset: number;
+}) {
+  const t = useT(bLiveHost);
+  const [seconds, setSeconds] = useState(() =>
+    typeof performance === 'undefined' ? 0 : secondsLeft(endsAt, clockOffset),
+  );
+  useEffect(() => {
+    const tick = () => setSeconds(secondsLeft(endsAt, clockOffset));
+    tick();
+    const clock = setInterval(tick, 250);
+    return () => clearInterval(clock);
+  }, [endsAt, clockOffset]);
+  return seconds > 0
+    ? t('running.secondsLeft', { seconds })
+    : t('running.timeUp');
+}
+
+/**
+ * Một dòng người tham gia. memo: chỉ vẽ lại khi dữ liệu của dòng đổi, không theo hộp thoại hay thống kê của màn
+ * chủ phiên. Các hàm gọi lại phải ổn định (useCallback) để memo có tác dụng.
+ */
+const PersonRow = memo(function PersonRow({
+  sid,
+  person,
+  hideAvatars,
+  status,
+  kind,
+  advanceMode,
+  questionCount,
+  form,
+  busy,
+  blocked,
+  roster,
+  selected,
+  linkedAccounts,
+  onAct,
+  onSelect,
+  onKick,
+}: {
+  sid: string;
+  person: ParticipantView;
+  hideAvatars: boolean;
+  status: LiveHostView['status'];
+  kind: LiveHostView['kind'];
+  advanceMode: LiveHostView['advanceMode'];
+  questionCount: number;
+  form: LiveForm | null;
+  busy: boolean;
+  /** Đang có lỗi kết nối: khoá nút loại người. */
+  blocked: boolean;
+  roster: ClassMemberView[];
+  /** Tài khoản sinh viên đang chọn để gắn với người này; rỗng khi chưa chọn. */
+  selected: string;
+  /** accountId → id người tham gia đã gắn tài khoản đó. */
+  linkedAccounts: ReadonlyMap<string, string>;
+  onAct: (operation: () => Promise<unknown>) => void;
+  onSelect: (personId: string, accountId: string) => void;
+  onKick: (person: ParticipantView) => void;
+}) {
+  const t = useT(bLiveHost);
+  return (
+    <li
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 8,
+        padding: 8,
+      }}
+    >
+      {!hideAvatars && status !== 'RUNNING' && (
+        <AvatarFace
+          avatar={person.avatar as Parameters<typeof AvatarFace>[0]['avatar']}
+          size={30}
+        />
+      )}
+      {/* Cột tên rộng ít nhất 120px: thiếu chỗ thì các nút xuống dòng, tên dài cắt bằng "…" và hiện đủ khi rê chuột. */}
+      <span
+        style={{
+          flex: '1 1 120px',
+          minWidth: 0,
+          overflowWrap: 'anywhere',
+        }}
+      >
+        <span
+          title={person.name}
+          style={{
+            display: 'block',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {person.name}
+        </span>
+        {person.studentLink && (
+          <span style={{ display: 'block' }}>
+            {person.studentLink.status === 'MATCHED'
+              ? t('people.matched', {
+                  id: person.studentLink.studentId ?? '',
+                })
+              : person.studentLink.status === 'IGNORED'
+                ? t('people.ignored')
+                : t('people.outside')}
+          </span>
+        )}
+        {form?.fields.map((field) => (
+          <span
+            key={field.id}
+            className="sm muted"
+            style={{ display: 'block' }}
+          >
+            {field.label}: {person.formAnswers?.[field.id] || '—'}
+          </span>
+        ))}
+      </span>
+      {kind === 'CLASS' && status !== 'ENDED' && (
+        <Button
+          size="sm"
+          variant="dark"
+          disabled={busy || person.rejoinAllowed}
+          onClick={() => onAct(() => liveApi.allowRejoin(sid, person.id))}
+        >
+          {person.rejoinAllowed
+            ? t('people.rejoinAllowed')
+            : t('people.allowRejoin')}
+        </Button>
+      )}
+      {kind === 'CLASS' && status === 'ENDED' && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <select
+            aria-label={t('people.matchLabel', { name: person.name })}
+            value={selected}
+            disabled={busy}
+            onChange={(event) => onSelect(person.id, event.target.value)}
+          >
+            <option value="">{t('people.pickStudent')}</option>
+            {roster
+              .filter((student) => student.studentId)
+              .map((student) => {
+                const owner = linkedAccounts.get(student.accountId);
+                return (
+                  <option
+                    key={student.accountId}
+                    value={student.accountId}
+                    disabled={owner !== undefined && owner !== person.id}
+                  >
+                    {student.studentId} · {student.name}
+                  </option>
+                );
+              })}
+          </select>
+          <Button
+            size="sm"
+            disabled={busy || !selected}
+            onClick={() =>
+              onAct(() => liveApi.matchStudent(sid, person.id, selected))
+            }
+          >
+            {t('people.match')}
+          </Button>
+          <Button
+            size="sm"
+            variant="dark"
+            disabled={busy || person.studentLink?.status === 'IGNORED'}
+            onClick={() =>
+              onAct(() => liveApi.matchStudent(sid, person.id, null))
+            }
+          >
+            {person.studentLink?.status === 'MATCHED'
+              ? t('people.unlink')
+              : t('people.skip')}
+          </Button>
+        </div>
+      )}
+      {status === 'RUNNING' && (
+        <span className="sm">
+          {advanceMode === 'AUTO'
+            ? person.finished
+              ? t('people.finished')
+              : t('people.progress', {
+                  n: Math.min(person.currentIndex + 1, questionCount),
+                  total: questionCount,
+                })
+            : person.answeredCurrent
+              ? t('people.answered')
+              : t('people.notAnswered')}
+        </span>
+      )}
+      {status === 'WAITING' && (
+        <Button
+          variant="dark"
+          size="sm"
+          disabled={busy || blocked}
+          onClick={() => onKick(person)}
+        >
+          {t('people.kick')}
+        </Button>
+      )}
+    </li>
+  );
+});

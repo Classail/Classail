@@ -26,7 +26,7 @@ import {
 } from '../../ui';
 import { LearnerShell } from '../../shells';
 import { useApiQuery } from '../../lib/query';
-import { api, errorMessage, isApiError } from '../../lib/api';
+import { api, errorMessage, isApiError, isTransientError } from '../../lib/api';
 import { useMe } from '../../lib/session';
 import { P } from '../../routes';
 import { common, useT } from '../../lib/i18n';
@@ -35,7 +35,7 @@ import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { findMyAssignment, hm } from './data';
 
 type Save = 'saved' | 'saving' | 'failed';
-/** Kết quả đẩy hàng đợi lưu: xong, lỗi mạng (giữ hàng đợi để Thử lại), hoặc dừng (xung đột, bài đóng…). */
+/** Kết quả đẩy hàng đợi lưu: xong, lỗi tạm thời (giữ hàng đợi để Thử lại), hoặc dừng (xung đột, bài đóng…). */
 type Drain = 'ok' | 'failed' | 'stopped';
 
 /** Chu kỳ kiểm tra bản mới trên máy chủ khi tab đang mở (S-08: tab hay thiết bị khác vừa ghi). */
@@ -443,8 +443,8 @@ export function Attempt() {
   };
 
   const onSaveError = async (e: unknown): Promise<Drain> => {
-    if (isApiError(e) && e.status === 0) {
-      // Mất mạng: giữ hàng đợi, hiện băng cảnh báo và nút Thử lại.
+    if (isTransientError(e)) {
+      // Mất mạng hoặc máy chủ tạm lỗi (502, 503, 504): giữ hàng đợi, hiện băng cảnh báo và nút Thử lại (SCRUM-289).
       setSave('failed');
       return 'failed';
     }
@@ -679,7 +679,7 @@ export function Attempt() {
       toast(t('attempt.submitted'));
       nav(P.attemptResult(aid));
     } catch (e) {
-      if (isApiError(e) && e.status === 0) setSubmitErr(true);
+      if (isTransientError(e)) setSubmitErr(true);
       else if (isApiError(e, 'ASSIGNMENT_CLOSED')) {
         setSubmitErr(false);
         try {
