@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PlatformSystemModule } from '../platform-system/platform-system.module';
 import { ClassesController } from './classes.controller';
 import { ClassesPolicy } from './classes.policy';
 import { ClassesPrismaRepository } from './classes.prisma-repository';
@@ -6,6 +7,8 @@ import { CLASSES_REPOSITORY } from './classes.repository';
 import { ClassesService } from './classes.service';
 
 @Module({
+  // PlansService: áp hạn mức gói của tổ chức (F69, RB-117).
+  imports: [PlatformSystemModule],
   controllers: [ClassesController],
   providers: [
     ClassesService,

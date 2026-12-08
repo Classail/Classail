@@ -49,8 +49,9 @@ export interface PlansRepository {
   /** Lịch sử gói, mới nhất trước. */
   listSubscriptions(orgId: string): Promise<SubscriptionRow[]>;
   /**
-   * Thêm một dòng lịch sử và chép planId, planExpiresAt sang organizations trong cùng giao dịch khi dòng mới đang
-   * hiệu lực (startsAt <= at); dòng bắt đầu trong tương lai chỉ ghi lịch sử, việc chuyển gói khi tới ngày do F69 quyết.
+   * Thêm một dòng lịch sử. Dòng mới đã bắt đầu (startsAt <= at) thì trong cùng giao dịch chép gói hiện tại sang
+   * organizations (planId, planExpiresAt). Gói hiện tại là dòng đã bắt đầu có startsAt muộn nhất; dòng bắt đầu trong
+   * tương lai chỉ ghi lịch sử, tới ngày thì applyDueSubscription chuyển gói.
    */
   addSubscription(input: {
     orgId: string;
@@ -61,6 +62,11 @@ export interface PlansRepository {
     createdById: string;
     at: Date;
   }): Promise<SubscriptionRow>;
+  /**
+   * Chuyển gói khi dòng lịch sử đặt trước đã tới ngày bắt đầu: chép dòng đã bắt đầu có startsAt muộn nhất sang
+   * organizations nếu khác gói đang ghi. Không có dòng nào đã bắt đầu thì giữ nguyên.
+   */
+  applyDueSubscription(orgId: string, at: Date): Promise<void>;
   /** `monthStart`: 00:00 ngày 1 tháng này giờ Việt Nam. */
   usageCounts(
     orgId: string,

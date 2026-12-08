@@ -26,6 +26,7 @@ import { EVENTS, type AuditActionEvent } from '../../common/events';
 import { assertTransition, type Transitions } from '../../common/state-machine';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { PlansService } from '../platform-system/plans.service';
 import { toQuestionSnapshot } from '../../common/questions';
 import type {
   AddAcceptedAnswerDto,
@@ -86,6 +87,7 @@ export class AssignmentsService {
     protected readonly policy: AssignmentsPolicy,
     protected readonly clock: ClockService,
     protected readonly events: EventEmitter2,
+    private readonly plans: PlansService,
   ) {}
 
   /**
@@ -99,9 +101,9 @@ export class AssignmentsService {
    * - Giao bằng link (classId null): danh sách được giao rỗng lúc giao; ai có link bắt đầu làm thì được thêm vào (startAttempt).
    * - Chụp câu hỏi của quiz thành QuestionSnapshot[] theo position (RB-04); title lấy tên quiz; openedAt = clock.now().
    * - Giao lại cùng quiz tạo hoạt động độc lập (RB-11). Tạo bài và danh sách trong một giao dịch (repo.create).
+   * - Giao lớp khi gói của tổ chức READ_ONLY thì PLAN_READ_ONLY (RB-117); giao bằng link không thuộc tổ chức nên không kiểm.
    * - timeLimitMinutes (RB-109) và antiCheat (RB-107) chụp vào bài lúc giao, không sửa sau; thiếu là null.
    */
-  // TODO(SCRUM-316): gọi PlansService.assertCanCreate(orgId, 'class', 0) để chặn giao bài khi gói READ_ONLY (RB-117).
   async create(
     user: AuthUser,
     dto: CreateAssignmentDto,
@@ -123,6 +125,7 @@ export class AssignmentsService {
       this.policy.assertClassOwner(user, classroom);
       if (classroom.archivedAt)
         throw new AppError('CLASS_ARCHIVED', 'Lớp đã được lưu trữ.');
+      await this.plans.assertCanCreate(classroom.orgId, 'class', 0);
     } else {
       this.policy.assertCanAssign(user);
     }

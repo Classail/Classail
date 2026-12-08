@@ -7,6 +7,7 @@ import { EVENTS } from '../../common/events';
 import { assertTransition, canTransition } from '../../common/state-machine';
 import { NodeEnv, validateEnv } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { PlansService } from '../platform-system/plans.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import { isInvitationExpired, normalizeOrgName } from './organizations.mapper';
 import { OrganizationsPolicy } from './organizations.policy';
@@ -73,6 +74,11 @@ async function setup() {
     setPassword: jest.fn().mockResolvedValue(undefined),
     sendActivationEmail: jest.fn().mockResolvedValue('invite'),
   };
+  // Gói của tổ chức (F69): mặc định cho tạo; test hạn mức đặt mockRejectedValue.
+  const plans = {
+    assertCanCreate: jest.fn().mockResolvedValue(undefined),
+    usageOf: jest.fn(),
+  };
   const events = { emit: jest.fn() };
   const clock = { now: jest.fn().mockReturnValue(NOW) };
   const moduleRef = await Test.createTestingModule({
@@ -87,10 +93,12 @@ async function setup() {
       },
       { provide: SupabaseAdminService, useValue: supabase },
       { provide: EventEmitter2, useValue: events },
+      { provide: PlansService, useValue: plans },
     ],
   }).compile();
   return {
     service: moduleRef.get(OrganizationsService),
+    plans,
     policy: moduleRef.get(OrganizationsPolicy),
     repo,
     supabase,
@@ -398,6 +406,38 @@ describe('OrganizationsService', () => {
       });
     });
 
+    it('gói và mức đã dùng: chỉ quản trị tổ chức, lấy từ PlansService.usageOf (RB-117)', async () => {
+      const { service, plans } = await setup();
+      const usage = {
+        planId: 'a0000000-0000-4000-8000-000000000002',
+        planName: 'Tiêu chuẩn',
+        state: 'GRACE' as const,
+        expiresAt: '2026-12-05T00:00:00.000Z',
+        graceEndsAt: '2026-12-12T00:00:00.000Z',
+        limits: {
+          maxMembers: 200,
+          maxClasses: 50,
+          maxConcurrentLive: 5,
+          aiCallsPerMonth: 2000,
+        },
+        used: {
+          members: 12,
+          classes: 3,
+          concurrentLive: 0,
+          aiCallsThisMonth: 0,
+        },
+      };
+      plans.usageOf.mockResolvedValue(usage);
+      await expect(service.plan(YEN, ORG_ID)).resolves.toEqual(usage);
+      expect(plans.usageOf).toHaveBeenCalledWith(ORG_ID);
+
+      plans.usageOf.mockClear();
+      await expect(service.plan(MINH, ORG_ID)).rejects.toMatchObject({
+        code: 'ADMIN_ACCOUNT_ONLY',
+      });
+      expect(plans.usageOf).not.toHaveBeenCalled();
+    });
+
     it('memberCount chỉ đếm thành viên JOINED', async () => {
       const { service, repo } = await setup();
       repo.findById.mockResolvedValue(mockOrg({ _count: { members: 5 } }));
@@ -689,6 +729,39 @@ describe('OrganizationsService', () => {
       expect(supabase.createUser).toHaveBeenCalledWith(
         expect.objectContaining({ email: 'new@hcmus.edu.vn' }),
       );
+    });
+
+    it('kiểm hạn mức gói với số lời mời sẽ gửi; vượt thì ORG_MEMBER_LIMIT, không gửi email nào (RB-117)', async () => {
+      const { service, repo, supabase, plans } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([
+        mockAccountUsage({
+          id: 'existing-id',
+          email: 'existing@hcmus.edu.vn',
+          memberships: [],
+        }),
+      ]);
+      plans.assertCanCreate.mockRejectedValueOnce(
+        new AppError(
+          'ORG_MEMBER_LIMIT',
+          'Gói Tiêu chuẩn cho tối đa 200 thành viên.',
+        ),
+      );
+      await expect(
+        service.invite(YEN, ORG_ID, {
+          emails: [
+            'invalid-format',
+            'existing@hcmus.edu.vn',
+            'new@hcmus.edu.vn',
+          ],
+          role: 'TEACHER',
+        }),
+      ).rejects.toMatchObject({ code: 'ORG_MEMBER_LIMIT' });
+      // Email sai định dạng không tính; TH1 và TH2 tính.
+      expect(plans.assertCanCreate).toHaveBeenCalledWith(ORG_ID, 'member', 2);
+      expect(repo.upsertInvitation).not.toHaveBeenCalled();
+      expect(supabase.createUser).not.toHaveBeenCalled();
     });
 
     it('phân loại INVALID, SKIP, BUSY, ADMIN, TH1, TH2 theo thứ tự nhập (BR-ORG-02)', async () => {
@@ -1087,6 +1160,30 @@ describe('OrganizationsService', () => {
         'm1',
         expect.objectContaining({ status: 'PENDING' }),
       );
+    });
+
+    it('mời lại người đã từ chối kiểm hạn mức gói; gửi lại lời mời còn hạn thì không (RB-117)', async () => {
+      const { service, repo, plans } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({ status: 'DECLINED', accountId: MINH.id }),
+      );
+      repo.findAccountWithUsage.mockResolvedValue(mockAccountUsage());
+      plans.assertCanCreate.mockRejectedValueOnce(
+        new AppError('PLAN_READ_ONLY', 'Gói dịch vụ của tổ chức đã hết hạn.'),
+      );
+      await expect(
+        service.resendInvitation(YEN, ORG_ID, 'm1'),
+      ).rejects.toMatchObject({ code: 'PLAN_READ_ONLY' });
+      expect(plans.assertCanCreate).toHaveBeenCalledWith(ORG_ID, 'member', 1);
+      expect(repo.renewInvitation).not.toHaveBeenCalled();
+
+      plans.assertCanCreate.mockClear();
+      repo.findMember.mockResolvedValue(
+        mockMember({ status: 'PENDING', accountId: MINH.id }),
+      );
+      repo.renewInvitation.mockResolvedValue(mockMember({ status: 'PENDING' }));
+      await service.resendInvitation(YEN, ORG_ID, 'm1');
+      expect(plans.assertCanCreate).not.toHaveBeenCalled();
     });
 
     it('không gửi lại cho thành viên đã JOINED (INVITATION_ALREADY_ANSWERED)', async () => {

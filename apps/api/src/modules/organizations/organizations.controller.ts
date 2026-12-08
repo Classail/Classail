@@ -18,6 +18,7 @@ import type {
   InviteResponse,
   MemberView,
   OrganizationView,
+  OrgPlanUsage,
   Paginated,
   ResendActivationResponse,
 } from '@aquora/contracts';
@@ -65,6 +66,18 @@ export class OrganizationsController {
     @Param('orgId', ParseUUIDPipe) orgId: string,
   ): Promise<OrganizationView> {
     return this.organizations.get(user, orgId);
+  }
+
+  @Get('organizations/:orgId/plan')
+  @ApiOperation({
+    summary:
+      'Gói dịch vụ, trạng thái gói và mức đã dùng của tổ chức (A-02, RB-117)',
+  })
+  plan(
+    @CurrentUser() user: AuthUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+  ): Promise<OrgPlanUsage> {
+    return this.organizations.plan(user, orgId);
   }
 
   @Patch('organizations/:orgId')

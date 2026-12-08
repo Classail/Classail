@@ -4,10 +4,12 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import type { QuestionSnapshot } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { AppError } from '../../common/errors/app-error';
 import { Prisma } from '../../generated/prisma/client';
 import { EVENTS } from '../../common/events';
 import { assertTransition, canTransition } from '../../common/state-machine';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { PlansService } from '../platform-system/plans.service';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import {
   scoreAnswers,
@@ -95,6 +97,11 @@ async function setup() {
     closeAttemptIfExpired: jest.fn(),
     recordViolation: jest.fn(),
   };
+  // Gói của tổ chức (F69): mặc định cho tạo; test hạn mức đặt mockRejectedValue.
+  const plans = {
+    assertCanCreate: jest.fn().mockResolvedValue(undefined),
+    usageOf: jest.fn(),
+  };
   const events = { emit: jest.fn() };
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -103,10 +110,12 @@ async function setup() {
       { provide: ASSIGNMENTS_REPOSITORY, useValue: repo },
       { provide: ClockService, useValue: { now: () => NOW } },
       { provide: EventEmitter2, useValue: events },
+      { provide: PlansService, useValue: plans },
     ],
   }).compile();
   return {
     service: moduleRef.get(AssignmentsService),
+    plans,
     policy: moduleRef.get(AssignmentsPolicy),
     repo,
     events,
@@ -443,6 +452,33 @@ describe('AssignmentsService', () => {
     expect(
       events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
     ).toHaveLength(1);
+  });
+
+  it('giao lớp khi gói của tổ chức chỉ đọc thì PLAN_READ_ONLY; giao bằng link không kiểm gói (RB-117)', async () => {
+    const { service, repo, plans } = await setup();
+    repo.findClassWithRoster.mockResolvedValue({
+      id: 'class',
+      orgId: ORG,
+      ownerId: HA.id,
+      name: 'CSC10004 · Nhóm 2',
+      archivedAt: null,
+      members: [],
+    });
+    plans.assertCanCreate.mockRejectedValueOnce(
+      new AppError('PLAN_READ_ONLY', 'Gói dịch vụ của tổ chức đã hết hạn.'),
+    );
+    await expect(
+      service.create(HA, { quizId: 'quiz', classId: 'class' }),
+    ).rejects.toMatchObject({ code: 'PLAN_READ_ONLY' });
+    expect(plans.assertCanCreate).toHaveBeenCalledWith(ORG, 'class', 0);
+    expect(repo.create).not.toHaveBeenCalled();
+
+    plans.assertCanCreate.mockClear();
+    repo.findQuizForSnapshot.mockResolvedValue(null);
+    await expect(
+      service.create(HA, { quizId: 'quiz', classId: null }),
+    ).rejects.toMatchObject({ code: 'QUIZ_NOT_FOUND' });
+    expect(plans.assertCanCreate).not.toHaveBeenCalled();
   });
 
   it('create và get trả đúng lỗi tài nguyên, quyền và trạng thái', async () => {
@@ -1663,6 +1699,9 @@ describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', 
       startedAt: NOW,
       submittedAt: status === 'SUBMITTED' ? NOW : null,
       closedAt: status === 'AUTO_CLOSED' ? NOW : null,
+      deadlineAt: null,
+      closeReason: null,
+      violationCount: 0,
       answers: [0, 0].map((choice, questionIndex) => ({
         attemptId: `attempt-${accountId}`,
         questionIndex,
@@ -1687,6 +1726,8 @@ describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', 
       status: 'CLOSED',
       openedAt: NOW,
       closedAt: NOW,
+      timeLimitMinutes: null,
+      antiCheat: null,
       classroom: { name: 'CSC10003 · Nhóm 1', orgId: ORG },
       recipients: [HUY, LAN, NGOC].map((accountId) => ({
         assignmentId,

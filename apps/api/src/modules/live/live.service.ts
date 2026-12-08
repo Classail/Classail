@@ -50,6 +50,7 @@ import type {
   LiveSession,
 } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { PlansService } from '../platform-system/plans.service';
 import type {
   AddLiveAcceptedAnswerDto,
   CreateLiveDto,
@@ -358,6 +359,7 @@ export class LiveService {
     private readonly policy: LivePolicy,
     private readonly clock: ClockService,
     private readonly events: EventEmitter2,
+    private readonly plans: PlansService,
   ) {}
 
   // ---------- Chủ phiên ----------
@@ -369,13 +371,13 @@ export class LiveService {
    *   phải bản sửa (QUIZ_NOT_PUBLISHED, RB-03).
    * - OPEN: policy.assertCanCreateOpen (tài khoản quản trị tổ chức không mở live, RB-43); bỏ qua dto.classId.
    * - CLASS: lớp phải có (CLASS_NOT_FOUND), chưa lưu trữ (CLASS_ARCHIVED); policy.assertCanCreateForClass
-   *   (Giảng viên trong tổ chức của lớp, chủ lớp; RB-21, RB-46).
+   *   (Giảng viên trong tổ chức của lớp, chủ lớp; RB-21, RB-46). Gói của tổ chức: READ_ONLY thì PLAN_READ_ONLY, đủ
+   *   số phiên live lớp đang mở (WAITING, RUNNING) thì PLAN_LIMIT_REACHED (RB-117).
    * - Chụp câu hỏi theo position thành QuestionSnapshot[] (RB-04); sửa quiz sau đó không đổi phiên.
    * - questionDuration 10 đến 300 giây đã kiểm ở DTO (RB-25); advanceMode cố định từ đây (RB-37, RB-38).
    * - PIN: newPin() lặp tới khi repo.isPinInUse trả false (RB-06). Phiên mới ở WAITING.
    * - speedScoring mặc định false, lưu vào phiên và không đổi sau khi bắt đầu (RB-110).
    */
-  // TODO(SCRUM-316): live lớp (kind CLASS) gọi PlansService.assertCanCreate(orgId, 'live') trước khi tạo (RB-117).
   async create(
     user: AuthUser,
     dto: CreateLiveDto,
@@ -401,6 +403,7 @@ export class LiveService {
       if (classroom.archivedAt)
         throw new AppError('CLASS_ARCHIVED', 'Lớp đã được lưu trữ.');
       this.policy.assertCanCreateForClass(user, classroom);
+      await this.plans.assertCanCreate(classroom.orgId, 'live');
       classId = classroom.id;
       joinForm =
         dto.form ?? (classroom.liveForm as LiveForm | null) ?? LIVE_FORM_PRESET;

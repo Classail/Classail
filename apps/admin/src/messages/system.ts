@@ -34,6 +34,70 @@ export const system = defineMessages(
     plans: {
       title: 'Gói dịch vụ',
       sub: 'Danh mục gói và hạn mức áp cho tổ chức',
+      create: 'Tạo gói',
+      loadFailed: 'Chưa tải được danh mục gói.',
+      empty: 'Chưa có gói nào',
+      emptyText: 'Tạo gói đầu tiên để gán cho tổ chức ở màn chi tiết tổ chức.',
+      assignNote:
+        'Gán, gia hạn hay đổi gói cho một tổ chức ở màn chi tiết tổ chức. Thanh toán ghi tay ở ghi chú khi gán.',
+      head: {
+        plan: 'Gói',
+        limits: 'Hạn mức',
+        price: 'Ghi chú giá',
+        orgs: 'Tổ chức đang dùng',
+        status: 'Trạng thái',
+      },
+      limit: {
+        members: '{n} thành viên',
+        classes: '{n} lớp',
+        live: '{n} live lớp cùng lúc',
+        ai: '{n} lượt AI mỗi tháng',
+      },
+      noPrice: 'Chưa ghi',
+      active: 'Đang bán',
+      inactive: 'Ngừng bán',
+      edit: 'Sửa',
+      editOf: 'Sửa gói {name}',
+      dialog: {
+        createTitle: 'Tạo gói dịch vụ',
+        editTitle: 'Sửa gói {name}',
+        code: 'Mã gói',
+        codeHint:
+          '2 đến 32 ký tự chữ thường, số, gạch ngang; bắt đầu bằng chữ. Không đổi được sau khi tạo.',
+        codeFixed: 'Mã gói không đổi sau khi tạo.',
+        codeInvalid:
+          'Mã gói 2 đến 32 ký tự chữ thường, số, gạch ngang và bắt đầu bằng chữ.',
+        codeExists: 'Mã gói này đã có. Chọn mã khác.',
+        name: 'Tên gói',
+        nameRequired: 'Nhập tên gói.',
+        description: 'Mô tả (tuỳ chọn)',
+        limits: 'Hạn mức',
+        limitsHint:
+          'Hạ hạn mức không xoá dữ liệu đã có; tổ chức đã vượt chỉ bị chặn tạo thêm.',
+        maxMembers: 'Thành viên tối đa',
+        maxClasses: 'Lớp tối đa',
+        maxConcurrentLive: 'Live lớp cùng lúc tối đa',
+        aiCallsPerMonth: 'Lượt AI mỗi tháng',
+        limitInvalid: 'Nhập số nguyên từ 0 đến {max}.',
+        priceNote: 'Ghi chú giá (tuỳ chọn)',
+        priceHint:
+          'Ví dụ 2.000.000 đ/năm. Chỉ để ghi nhận, hệ thống không thu tiền.',
+        active: 'Đang bán',
+        activeHint:
+          'Tắt để ngừng bán: không gán được cho tổ chức nữa, tổ chức đang dùng giữ nguyên gói.',
+        cancel: 'Huỷ',
+        save: 'Lưu',
+        createSubmit: 'Tạo gói',
+      },
+      toast: {
+        created: 'Đã tạo gói {name}',
+        saved: 'Đã lưu gói {name}',
+        failed: 'Chưa lưu được gói.',
+      },
+      forbidden: {
+        title: 'Chỉ quản trị nền tảng xem được',
+        text: 'Tài khoản này không có quyền quản trị nền tảng Aquora.',
+      },
     },
     accounts: {
       title: 'Tài khoản',
@@ -81,6 +145,71 @@ export const system = defineMessages(
     plans: {
       title: 'Plans',
       sub: 'Plan catalog and the limits applied to organizations',
+      create: 'New plan',
+      loadFailed: "Couldn't load the plan catalog.",
+      empty: 'No plans yet',
+      emptyText:
+        'Create the first plan, then assign it on an organization’s detail screen.',
+      assignNote:
+        'Assign, renew or change an organization’s plan on its detail screen. Record payments in the note when assigning.',
+      head: {
+        plan: 'Plan',
+        limits: 'Limits',
+        price: 'Price note',
+        orgs: 'Organizations',
+        status: 'Status',
+      },
+      limit: {
+        members: '{n, plural, one {# member} other {# members}}',
+        classes: '{n, plural, one {# class} other {# classes}}',
+        live: '{n, plural, one {# concurrent class live} other {# concurrent class lives}}',
+        ai: '{n, plural, one {# AI call a month} other {# AI calls a month}}',
+      },
+      noPrice: 'Not set',
+      active: 'On sale',
+      inactive: 'Retired',
+      edit: 'Edit',
+      editOf: 'Edit plan {name}',
+      dialog: {
+        createTitle: 'New plan',
+        editTitle: 'Edit plan {name}',
+        code: 'Plan code',
+        codeHint:
+          '2 to 32 lowercase letters, digits or hyphens, starting with a letter. It can’t be changed later.',
+        codeFixed: 'The plan code can’t be changed after creation.',
+        codeInvalid:
+          'Use 2 to 32 lowercase letters, digits or hyphens, starting with a letter.',
+        codeExists: 'This plan code is taken. Choose another.',
+        name: 'Plan name',
+        nameRequired: 'Enter a plan name.',
+        description: 'Description (optional)',
+        limits: 'Limits',
+        limitsHint:
+          'Lowering a limit never deletes data; organizations over the limit just can’t create more.',
+        maxMembers: 'Max members',
+        maxClasses: 'Max classes',
+        maxConcurrentLive: 'Max concurrent class lives',
+        aiCallsPerMonth: 'AI calls a month',
+        limitInvalid: 'Enter a whole number from 0 to {max}.',
+        priceNote: 'Price note (optional)',
+        priceHint:
+          'For example 2,000,000 VND a year. For records only; nothing is charged.',
+        active: 'On sale',
+        activeHint:
+          'Turn off to retire the plan: it can’t be assigned any more, organizations using it keep it.',
+        cancel: 'Cancel',
+        save: 'Save',
+        createSubmit: 'Create plan',
+      },
+      toast: {
+        created: 'Plan {name} created',
+        saved: 'Plan {name} saved',
+        failed: "Couldn't save the plan.",
+      },
+      forbidden: {
+        title: 'Platform admins only',
+        text: 'This account isn’t an Aquora platform admin.',
+      },
     },
     accounts: {
       title: 'Accounts',

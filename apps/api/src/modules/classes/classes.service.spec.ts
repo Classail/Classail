@@ -5,7 +5,9 @@ import { validate } from 'class-validator';
 import type { ClassCodeLookup } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { IS_PUBLIC } from '../../common/auth/public.decorator';
+import { AppError } from '../../common/errors/app-error';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { PlansService } from '../platform-system/plans.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type { ClassMember } from '../../generated/prisma/client';
@@ -134,6 +136,11 @@ async function setup() {
     findUnactivatedMembers: jest.fn(),
     updateActivationToken: jest.fn(),
   };
+  // Gói của tổ chức (F69): mặc định cho tạo; test hạn mức đặt mockRejectedValue.
+  const plans = {
+    assertCanCreate: jest.fn().mockResolvedValue(undefined),
+    usageOf: jest.fn(),
+  };
   const clock = { now: jest.fn(() => NOW) };
   const events = { emit: jest.fn() };
   const supabase = { adminAuth: { generateLink: jest.fn() } };
@@ -145,10 +152,12 @@ async function setup() {
       { provide: ClockService, useValue: clock },
       { provide: EventEmitter2, useValue: events },
       { provide: SupabaseAdminService, useValue: supabase },
+      { provide: PlansService, useValue: plans },
     ],
   }).compile();
   return {
     service: moduleRef.get(ClassesService),
+    plans,
     repo,
     clock,
     events,
@@ -381,6 +390,22 @@ describe('ClassesService', () => {
       expect(
         events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
       ).toHaveLength(1);
+    });
+    it('kiểm gói của tổ chức trước khi tạo; chạm hạn mức thì không tạo (RB-117)', async () => {
+      const { service, repo, plans } = await setup();
+      repo.codeExists.mockResolvedValue(false);
+      repo.create.mockResolvedValue(classroom());
+      await service.create(HA, { name: 'CSC10004 · Nhóm 3' });
+      expect(plans.assertCanCreate).toHaveBeenCalledWith(HCMUS, 'class');
+
+      plans.assertCanCreate.mockRejectedValueOnce(
+        new AppError('PLAN_LIMIT_REACHED', 'Gói Dùng thử cho tối đa 10 lớp.'),
+      );
+      repo.create.mockClear();
+      await expect(
+        service.create(HA, { name: 'CSC10004 · Nhóm 4' }),
+      ).rejects.toMatchObject({ code: 'PLAN_LIMIT_REACHED' });
+      expect(repo.create).not.toHaveBeenCalled();
     });
     it('chặn tài khoản ngoài tổ chức và tài khoản quản trị (RB-43, RB-46)', async () => {
       const { service, repo } = await setup();
@@ -1063,6 +1088,62 @@ describe('ClassesService', () => {
       expect(
         events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
       ).toHaveLength(1);
+    });
+
+    it('kiểm hạn mức thành viên theo số người mới của tổ chức; vượt thì không nhập dòng nào (RB-117)', async () => {
+      const { service, repo, supabase, plans } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.listMembers.mockResolvedValue([]);
+      const joined = {
+        id: 'org-m-exist',
+        orgId: HCMUS,
+        accountId: 'existing-id',
+        name: 'Đã Có Sẵn',
+        email: 'exist@hcmus.edu.vn',
+        studentId: '20120088',
+        status: 'JOINED' as const,
+        activationTokenHash: null,
+      };
+      repo.findOrgMembersByStudentIds.mockResolvedValue([joined]);
+      repo.findOrgMembersByEmails.mockResolvedValue([joined]);
+      repo.findAccountsByEmails.mockResolvedValue([
+        {
+          id: 'existing-id',
+          email: 'exist@hcmus.edu.vn',
+          termsAcceptedAt: null,
+          memberships: [{ status: 'JOINED' as const }],
+          name: 'Đã Có Sẵn',
+        },
+      ]);
+      const createUser = jest.fn().mockResolvedValue('new-supabase-id');
+      Object.assign(supabase, { isConfigured: true, createUser });
+      plans.assertCanCreate.mockRejectedValueOnce(
+        new AppError(
+          'ORG_MEMBER_LIMIT',
+          'Gói Dùng thử cho tối đa 50 thành viên.',
+        ),
+      );
+
+      await expect(
+        service.importStudents(HA, classroom().id, {
+          students: [
+            {
+              studentId: '20120088',
+              name: 'Đã Có Sẵn',
+              email: 'exist@hcmus.edu.vn',
+            },
+            {
+              studentId: '20120099',
+              name: 'Nguyễn Tân Binh',
+              email: 'newbie@hcmus.edu.vn',
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({ code: 'ORG_MEMBER_LIMIT' });
+      // Người đã là thành viên không tính thêm; chỉ một người mới.
+      expect(plans.assertCanCreate).toHaveBeenCalledWith(HCMUS, 'member', 1);
+      expect(createUser).not.toHaveBeenCalled();
+      expect(repo.importStudentsToClassBatch).not.toHaveBeenCalled();
     });
 
     it('nhập lại cùng file không tạo trùng (idempotent)', async () => {
