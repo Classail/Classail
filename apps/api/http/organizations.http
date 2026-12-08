@@ -48,6 +48,10 @@ Content-Type: application/json
 GET {{baseUrl}}/organizations/{{orgId}}
 Authorization: Bearer {{adminToken}}
 
+### Gói dịch vụ, trạng thái gói và mức đã dùng (RB-117): state NONE, ACTIVE, EXPIRING, GRACE, READ_ONLY
+GET {{baseUrl}}/organizations/{{orgId}}/plan
+Authorization: Bearer {{adminToken}}
+
 ### Sửa tên, tên miền; gửi "domain": null để bỏ tên miền
 PATCH {{baseUrl}}/organizations/{{orgId}}
 Authorization: Bearer {{adminToken}}

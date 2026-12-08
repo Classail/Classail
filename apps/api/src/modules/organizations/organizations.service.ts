@@ -4,6 +4,7 @@ import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import type {
   AuditAction,
   ActivationView,
+  OrgPlanUsage,
   InvitationView,
   InviteOutcome,
   InviteResponse,
@@ -31,6 +32,7 @@ import { assertTransition, type Transitions } from '../../common/state-machine';
 import type { Env } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
+import { PlansService } from '../platform-system/plans.service';
 import type {
   ActivateDto,
   CreateOrganizationDto,
@@ -101,6 +103,7 @@ export class OrganizationsService {
     private readonly config: ConfigService<Env, true>,
     protected readonly events: EventEmitter2,
     protected readonly supabase: SupabaseAdminService,
+    private readonly plans: PlansService,
   ) {}
 
   /**
@@ -139,6 +142,16 @@ export class OrganizationsService {
       throw new AppError('ORGANIZATION_NOT_FOUND', 'Không tìm thấy tổ chức.');
     }
     return toOrganizationView(org);
+  }
+
+  /**
+   * GET /organizations/{orgId}/plan — gói và mức đã dùng của tổ chức cho quản trị tổ chức (RB-117): web cảnh báo khi
+   * gói sắp hết hạn, đang ân hạn hay chỉ đọc. Chỉ quản trị tổ chức (assertAdminOf); tổ chức không có thì
+   * ORGANIZATION_NOT_FOUND.
+   */
+  async plan(user: AuthUser, orgId: string): Promise<OrgPlanUsage> {
+    this.policy.assertAdminOf(user, orgId);
+    return this.plans.usageOf(orgId);
   }
 
   /**
@@ -300,8 +313,9 @@ export class OrganizationsService {
    * - Email được trim, chữ thường trước khi so và ghi; dòng, tài khoản sẵn có so không phân biệt hoa thường.
    * - Mỗi email xử lý riêng: tạo tài khoản Supabase hay ghi lời mời của một email lỗi thì email đó trả outcome FAILED
    *   (không ghi, không phát sự kiện), các email khác vẫn gửi; không trả 500 cho cả yêu cầu.
+   * - Gói của tổ chức (RB-117): READ_ONLY thì PLAN_READ_ONLY; số lời mời sẽ gửi (TH1, TH2) cộng thành viên và lời mời
+   *   còn hạn vượt hạn mức của gói thì ORG_MEMBER_LIMIT, không gửi email nào.
    */
-  // TODO(SCRUM-316): gọi PlansService.assertCanCreate(orgId, 'member', số lời mời) thay cho đếm Organization.maxMembers (RB-117).
   async invite(
     user: AuthUser,
     orgId: string,
@@ -318,6 +332,7 @@ export class OrganizationsService {
       dto.emails,
       dto.role,
     );
+    await this.plans.assertCanCreate(orgId, 'member', classified.length);
     const now = this.clock.now();
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
 
@@ -404,6 +419,8 @@ export class OrganizationsService {
 
   /**
    * POST /organizations/{orgId}/members/{memberId}/resend-invitation — gửi lại hoặc mời lại (A-02, RB-32).
+   * Mời lại người đã từ chối hay lời mời đã hết hạn là thêm một chỗ: kiểm gói như mời mới (PLAN_READ_ONLY,
+   * ORG_MEMBER_LIMIT, RB-117).
    */
   async resendInvitation(
     user: AuthUser,
@@ -455,6 +472,12 @@ export class OrganizationsService {
         }
       }
     }
+
+    if (
+      member.status === 'DECLINED' ||
+      isInvitationExpired(member, this.clock.now())
+    )
+      await this.plans.assertCanCreate(orgId, 'member', 1);
 
     let token: string | null = null;
     let activationTokenHash: string | null = null;

@@ -168,7 +168,11 @@ export interface OrgSubscriptionView {
   createdAt: IsoDate;
 }
 
-/** Gói và mức đã dùng của một tổ chức; quản trị tổ chức và quản trị nền tảng cùng thấy (RB-117). */
+/**
+ * Gói và mức đã dùng của một tổ chức; quản trị tổ chức và quản trị nền tảng cùng thấy (RB-117). Quản trị tổ chức đọc
+ * qua GET /organizations/{orgId}/plan (web cảnh báo khi EXPIRING, GRACE, READ_ONLY); quản trị nền tảng thấy trong
+ * PlatformOrgDetail.usage.
+ */
 export interface OrgPlanUsage {
   planId: Id | null;
   planName: string | null;

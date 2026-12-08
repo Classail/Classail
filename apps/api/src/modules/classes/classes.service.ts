@@ -39,6 +39,7 @@ import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import { INVITATION_TTL_MS } from '../organizations/organizations.service';
+import { PlansService } from '../platform-system/plans.service';
 import type {
   AddClassMemberDto,
   ClassQueryDto,
@@ -93,6 +94,7 @@ export class ClassesService {
     @Inject(CLASSES_REPOSITORY) private readonly repo: ClassesRepository,
     private readonly policy: ClassesPolicy,
     private readonly clock: ClockService,
+    private readonly plans: PlansService,
     @Optional() private readonly events?: EventEmitter2,
     @Optional() private readonly supabase?: SupabaseAdminService,
   ) {}
@@ -146,11 +148,12 @@ export class ClassesService {
    *   policy.assertTeacherIn(user, orgId) (RB-46; tài khoản quản trị không tạo lớp, RB-43);
    * - chủ lớp là người gọi (RB-21); tên đã trim ở DTO;
    * - mã sinh bằng newClassCode(), trùng (repo.codeExists) thì sinh lại, tối đa 5 lần (RB-21).
+   * - gói của tổ chức: READ_ONLY thì PLAN_READ_ONLY, đủ số lớp chưa lưu trữ thì PLAN_LIMIT_REACHED (RB-117).
    */
-  // TODO(SCRUM-316): gọi PlansService.assertCanCreate(orgId, 'class') trước khi tạo (RB-117).
   async create(user: AuthUser, dto: CreateClassDto): Promise<ClassDetail> {
     const orgId = this.requireActiveOrganization(user);
     this.policy.assertTeacherIn(user, orgId);
+    await this.plans.assertCanCreate(orgId, 'class');
     const { result } = await this.withAvailableCode((code) =>
       this.repo.create({
         orgId,
@@ -635,8 +638,9 @@ export class ClassesService {
    * báo trong ứng dụng. Tài khoản có sẵn mà chưa kích hoạt (kể cả tài khoản Supabase tạo ở lần nhập trước mà giao dịch
    * DB lỗi) xử lý như tài khoản mới: không tạo người dùng Supabase lần nữa, ghi INACTIVE kèm token mới và phát
    * invitationCreated để gửi email kích hoạt; không tính vào newAccountsCreated.
+   * Gói của tổ chức (RB-117): READ_ONLY thì PLAN_READ_ONLY; số người sẽ thành thành viên mới của tổ chức (chưa có dòng
+   * org_members hoặc dòng đã từ chối) vượt hạn mức thì ORG_MEMBER_LIMIT, không nhập dòng nào.
    */
-  // TODO(SCRUM-316): gọi PlansService.assertCanCreate(orgId, 'member', số người mới) trước khi nhập (RB-117).
   async importStudents(
     user: AuthUser,
     classId: string,
@@ -648,6 +652,13 @@ export class ClassesService {
 
     const ctx = await this.loadImportContext(orgId, classId, dto.students);
     const preview = this.validateStudents(dto.students, ctx);
+    const newMembers = preview.items.filter((item) => {
+      if (item.outcome !== 'VALID' && item.outcome !== 'EXISTING_ACCOUNT')
+        return false;
+      const member = ctx.byEmail.get(item.email.toLowerCase());
+      return !member || member.status === 'DECLINED';
+    }).length;
+    await this.plans.assertCanCreate(orgId, 'member', newMembers);
 
     const now = this.clock.now();
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);

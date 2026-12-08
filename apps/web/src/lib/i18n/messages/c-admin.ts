@@ -9,6 +9,20 @@ export const cAdmin = defineMessages(
       LEARNER: 'Người học',
     },
     enterprise: 'Gói Enterprise',
+    plan: {
+      EXPIRING: {
+        title: 'Gói {plan} sắp hết hạn',
+        text: 'Gói hết hạn ngày {expires}. Liên hệ Aquora để gia hạn. Sau ngày hết hạn, tổ chức vẫn dùng bình thường thêm 7 ngày.',
+      },
+      GRACE: {
+        title: 'Gói {plan} đã hết hạn',
+        text: 'Tổ chức đang trong 7 ngày ân hạn, tới ngày {graceEnds}. Sau đó tổ chức chỉ xem được dữ liệu: không tạo lớp, giao bài, mở live lớp hay mời thành viên. Liên hệ Aquora để gia hạn.',
+      },
+      READ_ONLY: {
+        title: 'Tổ chức đang ở chế độ chỉ đọc',
+        text: 'Gói {plan} hết hạn ngày {expires} và đã qua 7 ngày ân hạn. Thành viên vẫn xem được dữ liệu nhưng không tạo lớp, giao bài, mở live lớp hay mời thành viên được. Liên hệ Aquora để gia hạn.',
+      },
+    },
     orgCreate: {
       nameRequired: 'Nhập tên trường hoặc tổ chức.',
       domainInvalid: 'Tên miền chưa đúng, ví dụ hcmus.edu.vn.',
@@ -268,6 +282,20 @@ export const cAdmin = defineMessages(
       LEARNER: 'Learner',
     },
     enterprise: 'Enterprise plan',
+    plan: {
+      EXPIRING: {
+        title: 'Your {plan} plan expires soon',
+        text: 'The plan expires on {expires}. Contact Aquora to renew. After it expires, your organization keeps working normally for 7 more days.',
+      },
+      GRACE: {
+        title: 'Your {plan} plan has expired',
+        text: 'Your organization is in a 7-day grace period until {graceEnds}. After that it becomes read-only: no new classes, assignments, class live sessions or invitations. Contact Aquora to renew.',
+      },
+      READ_ONLY: {
+        title: 'Your organization is read-only',
+        text: 'The {plan} plan expired on {expires} and the 7-day grace period is over. Members can still view data but can’t create classes, assign quizzes, start class live sessions or invite members. Contact Aquora to renew.',
+      },
+    },
     orgCreate: {
       nameRequired: 'Enter the name of your school or organization.',
       domainInvalid: "The domain isn't valid, e.g. hcmus.edu.vn.",

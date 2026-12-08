@@ -82,9 +82,11 @@ import { validateSync } from 'class-validator';
 import { LiveAnswerDto } from './live.dto';
 import type { LiveParticipant } from '../../generated/prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { AppError } from '../../common/errors/app-error';
 import { hashToken } from '../../common/auth/participant-token.decorator';
 import { canTransition } from '../../common/state-machine';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { PlansService } from '../platform-system/plans.service';
 import { readSnapshot, toQuestionForPlayer } from './live.mapper';
 import { LivePolicy } from './live.policy';
 import { LivePrismaRepository } from './live.prisma-repository';
@@ -434,6 +436,11 @@ async function setup() {
     findSessionById: jest.fn(),
     ...{ listStudents: jest.fn().mockResolvedValue([]) },
   };
+  // Gói của tổ chức (F69): mặc định cho tạo; test hạn mức đặt mockRejectedValue.
+  const plans = {
+    assertCanCreate: jest.fn().mockResolvedValue(undefined),
+    usageOf: jest.fn(),
+  };
   const events = { emit: jest.fn() };
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -442,9 +449,10 @@ async function setup() {
       { provide: LIVE_REPOSITORY, useValue: repo },
       { provide: ClockService, useValue: { now: () => NOW } },
       { provide: EventEmitter2, useValue: events },
+      { provide: PlansService, useValue: plans },
     ],
   }).compile();
-  return { service: moduleRef.get(LiveService), repo, events };
+  return { service: moduleRef.get(LiveService), repo, events, plans };
 }
 
 describe('LiveService', () => {
@@ -1105,6 +1113,58 @@ describe('LiveService', () => {
           dto,
         ),
       ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    });
+    it('live lớp kiểm gói của tổ chức; đủ phiên đồng thời thì không tạo (RB-117)', async () => {
+      const { service, repo, plans } = await setup();
+      const classroom = {
+        id: '66666666-6666-4666-8666-666666666666',
+        orgId: HA.id,
+        ownerId: HA.id,
+        archivedAt: null,
+        liveForm: null,
+      };
+      const createSession = jest.fn().mockResolvedValue(session());
+      Object.assign(repo, {
+        findQuizForSnapshot: jest.fn().mockResolvedValue(quiz()),
+        findClass: jest.fn().mockResolvedValue(classroom),
+        isPinInUse: jest.fn().mockResolvedValue(false),
+        createSession,
+      });
+      plans.assertCanCreate.mockRejectedValueOnce(
+        new AppError(
+          'PLAN_LIMIT_REACHED',
+          'Gói Tiêu chuẩn cho tối đa 5 phiên live lớp chạy cùng lúc.',
+        ),
+      );
+      await expect(
+        service.create(
+          { ...HA, memberships: [{ orgId: HA.id, role: 'TEACHER' }] },
+          {
+            quizId: session().quizId,
+            kind: 'CLASS',
+            classId: classroom.id,
+            advanceMode: 'TEACHER',
+            questionDuration: 30,
+          },
+        ),
+      ).rejects.toMatchObject({ code: 'PLAN_LIMIT_REACHED' });
+      expect(plans.assertCanCreate).toHaveBeenCalledWith(HA.id, 'live');
+      expect(createSession).not.toHaveBeenCalled();
+    });
+    it('live mở tự do không kiểm gói của tổ chức', async () => {
+      const { service, repo, plans } = await setup();
+      Object.assign(repo, {
+        findQuizForSnapshot: jest.fn().mockResolvedValue(quiz()),
+        isPinInUse: jest.fn().mockResolvedValue(false),
+        createSession: jest.fn().mockResolvedValue(session()),
+      });
+      await service.create(HA, {
+        quizId: session().quizId,
+        kind: 'OPEN',
+        advanceMode: 'TEACHER',
+        questionDuration: 30,
+      });
+      expect(plans.assertCanCreate).not.toHaveBeenCalled();
     });
     it.each(['missing', 'archived'] as const)(
       'live lớp báo lỗi khi lớp %s',

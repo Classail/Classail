@@ -48,6 +48,7 @@ import {
 } from '@aquora/ui';
 import { P } from '../../routes';
 import { InviteDialog } from './InviteDialog';
+import { PlanBanner } from './PlanBanner';
 import { common, useT } from '@aquora/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 import {
@@ -579,6 +580,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
         offline ? <OfflineBanner sub={t('members.offlineSub')} /> : undefined
       }
     >
+      <PlanBanner orgId={orgId} />
       {body}
 
       {menu && menuMember && (

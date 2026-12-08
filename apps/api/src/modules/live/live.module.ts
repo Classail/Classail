@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PlatformSystemModule } from '../platform-system/platform-system.module';
 import { SupabaseJwtGuard } from '../../common/auth/supabase-jwt.guard';
 import { LiveRosterController } from './live-roster.controller';
 import { LiveRosterService } from './live-roster.service';
@@ -11,6 +12,8 @@ import { LiveService } from './live.service';
 
 // EventEmitter2 (EventEmitterModule.forRoot), ClockService và PrismaService đến từ module toàn cục ở app.module.ts.
 @Module({
+  // PlansService: áp hạn mức gói của tổ chức (F69, RB-117).
+  imports: [PlatformSystemModule],
   controllers: [LiveController, LiveRosterController],
   providers: [
     LiveService,
