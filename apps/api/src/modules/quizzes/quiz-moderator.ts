@@ -6,7 +6,10 @@ import {
   type QuizModerationCategory,
 } from '@aquora/contracts';
 import type { Env } from '../../config/env.validation';
-import { estimateCostUsd } from '../essay-exams/essay-exams.grader';
+import {
+  estimateCostUsd,
+  tokenCounts,
+} from '../essay-exams/essay-exams.grader';
 
 /**
  * Nội dung gửi AI kiểm duyệt (RB-99): chỉ tên, mô tả, câu hỏi và lựa chọn của quiz; không gửi tên, email chủ quiz
@@ -27,7 +30,18 @@ export interface QuizModerationResult {
   model: string;
   units: number;
   costUsd: number;
+  /** Token vào, token ra (kể cả token suy nghĩ), RB-119. */
+  inputTokens: number;
+  outputTokens: number;
+  /** Từ lúc gửi tới lúc có trả lời (mili giây), RB-119. */
+  latencyMs: number;
 }
+
+/** Chi phí đã tốn của một lần gọi lỗi (để ghi ai_calls, RB-119). */
+export type QuizModerationUsage = Pick<
+  QuizModerationResult,
+  'units' | 'costUsd' | 'inputTokens' | 'outputTokens' | 'latencyMs'
+>;
 
 /** AI lỗi, hết hạn mức, bị chặn hay chưa cấu hình: quiz chuyển chờ người duyệt (RB-99). */
 export class QuizModeratorError extends Error {
@@ -35,6 +49,8 @@ export class QuizModeratorError extends Error {
     readonly code: 'NOT_CONFIGURED' | 'API_ERROR' | 'INVALID_OUTPUT',
     message: string,
     readonly model: string | null = null,
+    /** Có khi đã gửi yêu cầu: lỗi mạng hay HTTP chỉ có thời gian, đầu ra sai định dạng có cả token và chi phí. */
+    readonly usage: QuizModerationUsage | null = null,
   ) {
     super(message);
     this.name = 'QuizModeratorError';
@@ -168,6 +184,7 @@ export class GeminiQuizModerator implements QuizModerator {
         'Chưa cấu hình GEMINI_API_KEY.',
       );
     let response: Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>;
+    const startedAt = Date.now();
     try {
       response = await this.client.models.generateContent({
         model: this.model,
@@ -186,22 +203,31 @@ export class GeminiQuizModerator implements QuizModerator {
           ? `${error.status} ${error.message}`
           : String(error),
         this.model,
+        {
+          units: 0,
+          costUsd: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          latencyMs: Date.now() - startedAt,
+        },
       );
     }
-    const usage = response.usageMetadata ?? {};
-    const units =
-      (usage.promptTokenCount ?? 0) +
-      (usage.candidatesTokenCount ?? 0) +
-      (usage.thoughtsTokenCount ?? 0);
-    const costUsd = estimateCostUsd(this.model, usage);
+    const latencyMs = Date.now() - startedAt;
+    const meta = response.usageMetadata ?? {};
+    const tokens = tokenCounts(meta);
+    const usage: QuizModerationUsage = {
+      units: tokens.inputTokens + tokens.outputTokens,
+      costUsd: estimateCostUsd(this.model, meta),
+      ...tokens,
+      latencyMs,
+    };
     if (response.promptFeedback?.blockReason)
       return {
         verdict: 'SUSPICIOUS',
         categories: ['OTHER'],
         reason: `Gemini chặn nội dung (${response.promptFeedback.blockReason}).`,
         model: this.model,
-        units,
-        costUsd,
+        ...usage,
       };
     let parsed: unknown;
     try {
@@ -211,13 +237,22 @@ export class GeminiQuizModerator implements QuizModerator {
         'INVALID_OUTPUT',
         'Đầu ra của mô hình không phải JSON.',
         this.model,
+        usage,
       );
     }
-    return {
-      ...normalizeModeration(parsed),
-      model: this.model,
-      units,
-      costUsd,
-    };
+    let normalized: ReturnType<typeof normalizeModeration>;
+    try {
+      normalized = normalizeModeration(parsed);
+    } catch (error) {
+      if (error instanceof QuizModeratorError)
+        throw new QuizModeratorError(
+          error.code,
+          error.message,
+          this.model,
+          usage,
+        );
+      throw error;
+    }
+    return { ...normalized, model: this.model, ...usage };
   }
 }

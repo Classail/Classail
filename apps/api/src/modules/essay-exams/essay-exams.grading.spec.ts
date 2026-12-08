@@ -13,6 +13,7 @@ import type { ScriptForGrading } from './essay-exams.repository';
 
 const NOW = new Date('2026-11-21T08:00:00.000Z');
 const EXAM_ID = '0f000000-0000-4000-8000-000000000001';
+const OWNER_ID = 'gv-1';
 
 const script = (
   patch: Partial<ScriptForGrading> = {},
@@ -30,7 +31,7 @@ const script = (
     createdAt: NOW,
     exam: {
       id: EXAM_ID,
-      ownerId: 'gv-1',
+      ownerId: OWNER_ID,
       title: 'Giữa kỳ CSC10004',
       aiEnabled,
       aiBudgetNotifiedAt: null,
@@ -89,6 +90,9 @@ const suggestion = (
     units: 1200,
     costUsd: 0.02,
     attempts: 1,
+    inputTokens: 900,
+    outputTokens: 300,
+    latencyMs: 900,
   },
   ...patch,
 });
@@ -150,15 +154,22 @@ describe('EssayGradingQueue.gradeScript', () => {
         aiConfidence: 0.9,
       }),
     );
-    expect(repo.recordAiCall).toHaveBeenCalledWith(
-      expect.objectContaining({
-        examId: EXAM_ID,
-        questionIndex: 0,
-        ok: true,
-        costUsd: 0.02,
-        at: NOW,
-      }),
-    );
+    // Ghi chủ bài, token vào, token ra, thời gian phản hồi (RB-119); tổ chức do repository lấy theo lớp.
+    expect(repo.recordAiCall).toHaveBeenCalledWith({
+      examId: EXAM_ID,
+      questionIndex: 0,
+      model: 'gemini-4-hydrogen',
+      units: 1200,
+      costUsd: 0.02,
+      ok: true,
+      errorCode: null,
+      attempts: 1,
+      accountId: OWNER_ID,
+      inputTokens: 900,
+      outputTokens: 300,
+      latencyMs: 900,
+      at: NOW,
+    });
     expect(repo.setScriptStatus).toHaveBeenCalledWith('s1', 'NEEDS_REVIEW');
   });
 
@@ -209,6 +220,9 @@ describe('EssayGradingQueue.gradeScript', () => {
           units: 300,
           costUsd: 0.004,
           attempts: 1,
+          inputTokens: 225,
+          outputTokens: 75,
+          latencyMs: 900,
         }),
       )
       .mockResolvedValueOnce(suggestion());
@@ -219,6 +233,10 @@ describe('EssayGradingQueue.gradeScript', () => {
         ok: false,
         errorCode: 'REFUSAL',
         costUsd: 0.004,
+        accountId: OWNER_ID,
+        inputTokens: 225,
+        outputTokens: 75,
+        latencyMs: 900,
       }),
     );
     expect(repo.markManual).toHaveBeenCalledWith(['a0'], 'AI_ERROR');
@@ -420,6 +438,9 @@ describe('EssayGradingQueue, SCRUM-182', () => {
             units: 1200,
             costUsd: 0.02,
             attempts: 2,
+            inputTokens: 900,
+            outputTokens: 300,
+            latencyMs: 900,
           },
         }),
       )
@@ -429,6 +450,9 @@ describe('EssayGradingQueue, SCRUM-182', () => {
           units: 0,
           costUsd: 0,
           attempts: 3,
+          inputTokens: 0,
+          outputTokens: 0,
+          latencyMs: 900,
         }),
       );
     await queue.gradeScript('s1');
@@ -454,6 +478,9 @@ describe('describeError: log khi gọi AI lỗi', () => {
       units: 0,
       costUsd: 0,
       attempts: 3,
+      inputTokens: 0,
+      outputTokens: 0,
+      latencyMs: 900,
     };
     expect(
       describeError(

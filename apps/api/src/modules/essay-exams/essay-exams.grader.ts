@@ -25,6 +25,12 @@ export interface EssayGradeUsage {
   costUsd: number;
   /** Số lần gửi yêu cầu, kể cả thử lại khi lỗi 429, 5xx, mạng (RB-81). */
   attempts: number;
+  /** Token vào (promptTokenCount của Gemini), RB-119. */
+  inputTokens: number;
+  /** Token ra, kể cả token suy nghĩ (candidatesTokenCount + thoughtsTokenCount), RB-119. */
+  outputTokens: number;
+  /** Từ lúc gửi lần đầu tới lúc có kết quả cuối, kể cả các lần thử lại (mili giây), RB-119. */
+  latencyMs: number;
 }
 
 export interface EssayGradeSuggestion {
@@ -121,6 +127,22 @@ export function estimateCostUsd(
     ((usage.promptTokenCount ?? 0) * price.input + output * price.output) /
     1_000_000
   );
+}
+
+/**
+ * Token vào, token ra từ usageMetadata của Gemini (RB-119). Token ra gồm cả token suy nghĩ vì Gemini tính phí như đầu
+ * ra (cùng cách với estimateCostUsd).
+ */
+export function tokenCounts(usage: {
+  promptTokenCount?: number;
+  candidatesTokenCount?: number;
+  thoughtsTokenCount?: number;
+}): { inputTokens: number; outputTokens: number } {
+  return {
+    inputTokens: usage.promptTokenCount ?? 0,
+    outputTokens:
+      (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0),
+  };
 }
 
 /** JSON schema của câu trả lời mô hình (structured outputs: mọi object có additionalProperties false). */
@@ -314,6 +336,7 @@ export class GeminiEssayGrader implements EssayGrader {
     let response:
       Awaited<ReturnType<GoogleGenAI['models']['generateContent']>> | undefined;
     let attempts = 0;
+    const startedAt = Date.now();
     for (let attempt = 0; ; attempt++) {
       try {
         attempts = attempt + 1;
@@ -334,6 +357,9 @@ export class GeminiEssayGrader implements EssayGrader {
               units: 0,
               costUsd: 0,
               attempts: attempt + 1,
+              inputTokens: 0,
+              outputTokens: 0,
+              latencyMs: Date.now() - startedAt,
             },
             error instanceof ApiError ? error.status : null,
           );
@@ -342,15 +368,16 @@ export class GeminiEssayGrader implements EssayGrader {
       }
     }
 
+    const latencyMs = Date.now() - startedAt;
     const meta = response.usageMetadata ?? {};
+    const tokens = tokenCounts(meta);
     const usage: EssayGradeUsage = {
       model: response.modelVersion || this.model,
-      units:
-        (meta.promptTokenCount ?? 0) +
-        (meta.candidatesTokenCount ?? 0) +
-        (meta.thoughtsTokenCount ?? 0),
+      units: tokens.inputTokens + tokens.outputTokens,
       costUsd: estimateCostUsd(this.model, meta),
       attempts,
+      ...tokens,
+      latencyMs,
     };
     const finish = response.candidates?.[0]?.finishReason;
     if (response.promptFeedback?.blockReason || finish === FinishReason.SAFETY)

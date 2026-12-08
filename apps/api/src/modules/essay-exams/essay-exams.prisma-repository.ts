@@ -303,9 +303,19 @@ export class EssayExamsPrismaRepository implements EssayExamsRepository {
     });
   }
 
-  // TODO(SCRUM-318): ghi thêm feature 'ESSAY_GRADING', orgId, accountId, inputTokens, outputTokens, latencyMs (RB-119).
+  /** Ghi một lượt gọi AI chấm tự luận (RB-81, RB-119): tính năng ESSAY_GRADING, tổ chức là tổ chức của lớp. */
   async recordAiCall(data: NewAiCall): Promise<void> {
-    await this.prisma.db.aiCall.create({ data });
+    const exam = await this.prisma.db.essayExam.findUnique({
+      where: { id: data.examId },
+      select: { classroom: { select: { orgId: true } } },
+    });
+    await this.prisma.db.aiCall.create({
+      data: {
+        ...data,
+        feature: 'ESSAY_GRADING',
+        orgId: exam?.classroom.orgId ?? null,
+      },
+    });
   }
 
   async markBudgetNotified(examId: string, at: Date): Promise<void> {

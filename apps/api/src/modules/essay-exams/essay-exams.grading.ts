@@ -171,7 +171,7 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
    *   còn lại chấm tay lý do BUDGET, báo chủ bài một thông báo (mỗi bài tối đa một lần mỗi tháng) (RB-81). Hai bài làm
    *   chạy song song có thể vượt hạn mức tối đa CONCURRENCY lần gọi.
    * - Gửi chỉ ảnh vùng trả lời, nội dung câu, đáp án mẫu, rubric (RB-80); ghi ai_calls mỗi lần gọi, kể cả khi lỗi, kèm
-   *   số lần gửi (thử lại khi 429, 5xx).
+   *   số lần gửi (thử lại khi 429, 5xx), chủ bài, token vào, token ra, thời gian phản hồi (RB-119).
    * - Độ tin cậy dưới ESSAY_LIMITS.confidenceThreshold (LOW_CONFIDENCE), chữ không đọc được (ILLEGIBLE), bị từ chối hay
    *   lỗi (AI_ERROR): câu chấm tay (RB-79). Mọi gợi ý và cờ chấm tay vào lịch sử điểm của câu (RB-82).
    * - Đọc lại bài trước mỗi lần gọi: AI vừa bị tắt thì câu còn lại chấm tay; rubric, đáp án mẫu hay ảnh đổi trong lúc
@@ -252,6 +252,10 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
           ok: true,
           errorCode: null,
           attempts: s.usage.attempts,
+          accountId: script.exam.ownerId,
+          inputTokens: s.usage.inputTokens,
+          outputTokens: s.usage.outputTokens,
+          latencyMs: s.usage.latencyMs,
           at: this.clock.now(),
         });
         // Rubric, đáp án mẫu hay ảnh vùng đổi trong lúc chờ AI: gợi ý này theo dữ liệu cũ, bỏ đi (lượt sau chấm lại).
@@ -292,6 +296,10 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
           errorCode:
             error instanceof EssayGraderError ? error.code : 'INTERNAL',
           attempts: usage?.attempts ?? 1,
+          accountId: script.exam.ownerId,
+          inputTokens: usage?.inputTokens ?? null,
+          outputTokens: usage?.outputTokens ?? null,
+          latencyMs: usage?.latencyMs ?? null,
           at: this.clock.now(),
         });
         await this.repo.markManual([answer.id], 'AI_ERROR');

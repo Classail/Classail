@@ -122,6 +122,9 @@ async function setup() {
       model: 'gemini-test',
       units: 120,
       costUsd: 0.0001,
+      inputTokens: 100,
+      outputTokens: 20,
+      latencyMs: 640,
     }),
   };
   const events = { emit: jest.fn() };
@@ -825,6 +828,9 @@ describe('QuizzesService', () => {
       model: 'gemini-test',
       units: 150,
       costUsd: 0.0002,
+      inputTokens: 120,
+      outputTokens: 30,
+      latencyMs: 700,
     };
 
     it('AI kết luận an toàn: công khai ngay, ghi AUTO_APPROVED và nhật ký chi phí', async () => {
@@ -858,9 +864,18 @@ describe('QuizzesService', () => {
       });
       expect(repo.setVisibility).not.toHaveBeenCalled();
       expect(repo.recordModeration).not.toHaveBeenCalled();
-      expect(repo.logModerationCall).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'gemini-test', ok: true }),
-      );
+      // Lượt gọi ghi chủ quiz, token và thời gian phản hồi (RB-119).
+      expect(repo.logModerationCall).toHaveBeenCalledWith({
+        model: 'gemini-test',
+        units: 120,
+        costUsd: 0.0001,
+        ok: true,
+        errorCode: null,
+        accountId: HA.id,
+        inputTokens: 100,
+        outputTokens: 20,
+        latencyMs: 640,
+      });
     });
 
     it('AI nghi ngờ: quiz ở PENDING_REVIEW, lần kiểm PENDING kèm nhóm và lý do', async () => {
@@ -930,6 +945,44 @@ describe('QuizzesService', () => {
           }),
         }),
       );
+    });
+
+    it('AI lỗi: nhật ký chi phí ghi lượt lỗi kèm chủ quiz và chi phí đã tốn; chưa cấu hình thì không ghi (RB-119)', async () => {
+      const { service, repo, moderator } = await setup();
+      moderator.check.mockRejectedValueOnce(
+        new QuizModeratorError('INVALID_OUTPUT', 'x', 'gemini-test', {
+          units: 90,
+          costUsd: 0.00005,
+          inputTokens: 80,
+          outputTokens: 10,
+          latencyMs: 512,
+        }),
+      );
+      repo.findById
+        .mockResolvedValueOnce(quiz())
+        .mockResolvedValueOnce(quiz({ visibility: 'PENDING_REVIEW' }));
+      await service.updateVisibility(HA, quiz().id, { visibility: 'PUBLIC' });
+      expect(repo.logModerationCall).toHaveBeenCalledWith({
+        model: 'gemini-test',
+        units: 90,
+        costUsd: 0.00005,
+        ok: false,
+        errorCode: 'INVALID_OUTPUT',
+        accountId: HA.id,
+        inputTokens: 80,
+        outputTokens: 10,
+        latencyMs: 512,
+      });
+
+      repo.logModerationCall.mockClear();
+      moderator.check.mockRejectedValueOnce(
+        new QuizModeratorError('NOT_CONFIGURED', 'x'),
+      );
+      repo.findById
+        .mockResolvedValueOnce(quiz())
+        .mockResolvedValueOnce(quiz({ visibility: 'PENDING_REVIEW' }));
+      await service.updateVisibility(HA, quiz().id, { visibility: 'PUBLIC' });
+      expect(repo.logModerationCall).not.toHaveBeenCalled();
     });
 
     it('đang PUBLIC hay PENDING_REVIEW mà bật lại thì không gọi AI', async () => {
