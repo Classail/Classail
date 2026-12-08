@@ -99,6 +99,11 @@ export class Env {
   @IsString()
   SENTRY_DSN?: string;
 
+  /** Commit đang chạy, Render tự đặt; trang tổng quan hệ thống hiện 7 ký tự đầu làm phiên bản API (F67). */
+  @IsOptional()
+  @IsString()
+  RENDER_GIT_COMMIT?: string;
+
   /** Tên môi trường trên Sentry (staging, release); mặc định theo NODE_ENV. */
   @IsOptional()
   @IsString()
