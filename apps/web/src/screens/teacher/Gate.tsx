@@ -44,7 +44,9 @@ export function Gate({
   const t = useT(dTeacherShared);
   if (state === 'loading') return <>{loading}</>;
   if (state === 'error') {
-    if (apiError?.status === 403)
+    // Tổ chức bị tạm khoá (RB-116): hiện câu của máy chủ tại chỗ, không sang trang Không có quyền chung.
+    const suspended = isApiError(apiError, 'ORG_SUSPENDED');
+    if (apiError?.status === 403 && !suspended)
       return <Navigate to={forbiddenPath(apiError)} replace />;
     // Lỗi mạng (status 0), 5xx: máy chủ không phản hồi. Lỗi 4xx: máy chủ đã trả lời, hiện câu của máy chủ.
     const serverText =
@@ -54,7 +56,11 @@ export function Gate({
     return (
       <ErrorState
         title={error?.title}
-        text={error?.text ?? serverText ?? t('gate.errorText')}
+        text={
+          (suspended ? serverText : error?.text) ??
+          serverText ??
+          t('gate.errorText')
+        }
         onRetry={retry}
       />
     );

@@ -32,6 +32,10 @@ Authorization: Bearer {{adminToken}}
 GET {{baseUrl}}/platform-admin/organizations?q=hcmus&page=1&pageSize=20
 Authorization: Bearer {{adminToken}}
 
+### Tổ chức đang khoá, gói đang ân hạn (RB-116, RB-117)
+GET {{baseUrl}}/platform-admin/organizations?status=SUSPENDED&planState=GRACE
+Authorization: Bearer {{adminToken}}
+
 ### Chi tiết tổ chức (RB-116)
 GET {{baseUrl}}/platform-admin/organizations/{{orgId}}
 Authorization: Bearer {{adminToken}}

@@ -4,9 +4,11 @@ import {
   canTeachClasses,
   hasRole,
   isAdminAccount,
+  isOrgSuspended,
   modesFor,
   requireAdminOf,
   requireLearnerRole,
+  requireOrgNotSuspended,
   requireOwner,
   requireRegularAccount,
   requireTeacherRole,
@@ -236,6 +238,100 @@ describe('org-access (RB-31, RB-43, RB-44, RB-46) [SCRUM-61]', () => {
       const activeB = u.activeOrgId ?? undefined;
       expect(hasRole(u, 'TEACHER', activeB)).toBe(false);
       expect(hasRole(u, 'LEARNER', activeB)).toBe(true);
+    });
+  });
+  describe('Tổ chức bị tạm khoá (RB-116, F68)', () => {
+    const SUSPENDED_DETAIL =
+      'Tổ chức đang bị tạm khoá. Liên hệ đội vận hành Aquora.';
+    /** Như guard điền: tổ chức bị khoá không nằm trong memberships. */
+    const suspendedUser = (
+      active: AuthUser['memberships'],
+      suspended: AuthUser['memberships'],
+    ): AuthUser => ({
+      ...user(active, 'user-suspended', suspended[0]?.orgId ?? null),
+      suspendedOrgIds: suspended.map((m) => m.orgId),
+      suspendedMemberships: suspended,
+    });
+    const expectSuspended = (fn: () => void) => {
+      let err: unknown;
+      try {
+        fn();
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(AppError);
+      expect(err).toMatchObject({
+        code: 'ORG_SUSPENDED',
+        message: SUSPENDED_DETAIL,
+      });
+    };
+
+    it('require* theo tổ chức bị khoá ném ORG_SUSPENDED trước khi kiểm vai trò', () => {
+      const u = suspendedUser([], [{ orgId: ORG_A, role: 'TEACHER' }]);
+      expectSuspended(() => requireTeacherRole(u, ORG_A));
+      // Kể cả vai trò khác ở tổ chức bị khoá: báo khoá, không báo thiếu vai trò.
+      expectSuspended(() => requireLearnerRole(u, ORG_A));
+      expectSuspended(() => requireAdminOf(u, ORG_A));
+      expectSuspended(() => requireOrgNotSuspended(u, ORG_A));
+      expect(isOrgSuspended(u, ORG_A)).toBe(true);
+    });
+
+    it('tổ chức khác không bị khoá vẫn dùng bình thường', () => {
+      const u = suspendedUser(
+        [{ orgId: ORG_B, role: 'TEACHER' }],
+        [{ orgId: ORG_A, role: 'TEACHER' }],
+      );
+      expect(() => requireTeacherRole(u, ORG_B)).not.toThrow();
+      expect(() => requireTeacherRole(u)).not.toThrow();
+      expect(isOrgSuspended(u, ORG_B)).toBe(false);
+      expect(() => requireOrgNotSuspended(u, ORG_B)).not.toThrow();
+    });
+
+    it('không chỉ định tổ chức: chỉ có vai trò ở tổ chức bị khoá thì ORG_SUSPENDED', () => {
+      const learner = suspendedUser([], [{ orgId: ORG_A, role: 'LEARNER' }]);
+      expectSuspended(() => requireLearnerRole(learner));
+      // Không có vai trò Giảng viên ở đâu cả: lỗi thiếu vai trò như cũ.
+      expect(() => requireTeacherRole(learner)).toThrow(
+        expect.objectContaining({ code: 'ORG_ROLE_REQUIRED' }),
+      );
+    });
+
+    it('người ngoài tổ chức bị khoá vẫn nhận lỗi vai trò, không biết tổ chức bị khoá', () => {
+      const outsider = user([{ orgId: ORG_B, role: 'TEACHER' }]);
+      expect(() => requireTeacherRole(outsider, ORG_A)).toThrow(
+        expect.objectContaining({ code: 'ORG_ROLE_REQUIRED' }),
+      );
+      expect(() => requireAdminOf(outsider, ORG_A)).toThrow(
+        expect.objectContaining({ code: 'ADMIN_ACCOUNT_ONLY' }),
+      );
+    });
+
+    it('tài khoản cá nhân, quiz riêng, live PIN tự do vẫn dùng được', () => {
+      const teacher = suspendedUser([], [{ orgId: ORG_A, role: 'TEACHER' }]);
+      expect(() => requireRegularAccount(teacher)).not.toThrow();
+      expect(() => requireOwner(teacher, teacher.id)).not.toThrow();
+    });
+
+    it('giao diện được dùng giữ nguyên để màn của tổ chức hiện câu báo khoá', () => {
+      const admin = suspendedUser([], [{ orgId: ORG_A, role: 'ADMIN' }]);
+      // Tài khoản quản trị vẫn là tài khoản quản trị: không thành tài khoản thường khi tổ chức bị khoá (RB-43).
+      expect(isAdminAccount(admin)).toBe(true);
+      expect(modesFor(admin)).toEqual(['admin']);
+      expect(() => requireRegularAccount(admin)).toThrow(
+        expect.objectContaining({ code: 'REGULAR_ACCOUNT_ONLY' }),
+      );
+
+      const both = suspendedUser(
+        [],
+        [
+          { orgId: ORG_A, role: 'TEACHER' },
+          { orgId: ORG_A, role: 'LEARNER' },
+        ],
+      );
+      expect(modesFor(both)).toEqual(['teacher', 'learner']);
+      expect(canTeachClasses(both)).toBe(true);
+      // Nhưng không có quyền: hasRole chỉ xét tổ chức hoạt động.
+      expect(hasRole(both, 'TEACHER')).toBe(false);
     });
   });
 });

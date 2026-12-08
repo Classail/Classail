@@ -395,6 +395,20 @@ describe('AccountsService', () => {
       expect(repo.setActiveOrg).not.toHaveBeenCalled();
     });
 
+    it('tổ chức đã tham gia nhưng đang bị tạm khoá trả ORG_SUSPENDED (RB-116)', async () => {
+      const { service, repo } = await setup();
+      const suspended: AuthUser = {
+        ...HA,
+        memberships: [],
+        suspendedOrgIds: [HCMUS],
+        suspendedMemberships: [{ orgId: HCMUS, role: 'TEACHER' }],
+      };
+      await expect(
+        service.setActiveOrganization(suspended, { organizationId: HCMUS }),
+      ).rejects.toMatchObject({ code: 'ORG_SUSPENDED' });
+      expect(repo.setActiveOrg).not.toHaveBeenCalled();
+    });
+
     it('chọn lại tổ chức đang chọn vẫn thành công (idempotent)', async () => {
       const { service, repo } = await setup();
       repo.setActiveOrg.mockResolvedValue({

@@ -81,13 +81,15 @@ export function Intro() {
       </>,
     );
   // GET /me/assignments trả 403 khi tài khoản không phải Người học trong tổ chức nào (RB-46).
-  if (q.state === 'error' && q.error?.status === 403)
+  // Tổ chức bị tạm khoá (RB-116): hiện câu của máy chủ, không sang trang Không có quyền.
+  const suspended = isApiError(q.error, 'ORG_SUSPENDED');
+  if (q.state === 'error' && q.error?.status === 403 && !suspended)
     return <Navigate to={P.forbiddenNeed('learner')} replace />;
   if (q.state === 'error')
     return shell(
       <ErrorState
         title={t('intro.errorTitle')}
-        text={t('intro.errorText')}
+        text={suspended ? errorMessage(q.error) : t('intro.errorText')}
         onRetry={q.retry}
       />,
       home,

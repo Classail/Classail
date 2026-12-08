@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { Id, Mode } from '@aquora/contracts';
-import { canTeachClasses, modesFor } from '../../common/access/org-access';
+import {
+  canTeachClasses,
+  modesFor,
+  requireOrgNotSuspended,
+} from '../../common/access/org-access';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 
@@ -23,9 +27,11 @@ export class AccountsPolicy {
   /**
    * Chỉ chọn làm tổ chức đang làm việc một tổ chức mình đã tham gia (RB-31).
    * user.memberships do guard nạp, đã lọc trạng thái JOINED; lời mời PENDING, INACTIVE, DECLINED không tính.
-   * Sai thì ORGANIZATION_NOT_FOUND (404, không lộ tổ chức mình không thuộc về).
+   * Sai thì ORGANIZATION_NOT_FOUND (404, không lộ tổ chức mình không thuộc về). Tổ chức mình đã tham gia nhưng đang
+   * bị quản trị nền tảng tạm khoá thì 403 ORG_SUSPENDED (RB-116).
    */
   assertJoined(user: AuthUser, orgId: Id): void {
+    requireOrgNotSuspended(user, orgId);
     const joined = user.memberships.some((m) => m.orgId === orgId);
     if (!joined) {
       throw new AppError(
