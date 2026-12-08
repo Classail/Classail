@@ -34,13 +34,19 @@ export interface NewQuizModeration {
   status: QuizModerationStatus;
 }
 
-/** Chi phí một lần gọi AI kiểm duyệt, ghi vào ai_calls như chấm tự luận (RB-81). */
+/** Chi phí một lần gọi AI kiểm duyệt, ghi vào ai_calls như chấm tự luận (RB-81, RB-119). */
 export interface ModerationAiCall {
   model: string;
   units: number;
   costUsd: number;
   ok: boolean;
   errorCode: string | null;
+  /** Chủ quiz: tài khoản phát sinh lượt gọi. Quiz không thuộc tổ chức nên orgId để null. */
+  accountId: string;
+  /** Token vào, token ra, thời gian phản hồi; null khi lỗi trước khi biết. */
+  inputTokens: number | null;
+  outputTokens: number | null;
+  latencyMs: number | null;
 }
 
 export interface QuizContent {
@@ -127,7 +133,7 @@ export interface QuizzesRepository {
   /** Chủ quiz tắt Công khai khi đang chờ duyệt: các lần PENDING chuyển WITHDRAWN. */
   withdrawPendingModerations(quizId: string): Promise<void>;
 
-  /** Ghi nhật ký chi phí AI (ai_calls, exam_id null, question_index -1). */
+  /** Ghi nhật ký chi phí AI (ai_calls, feature QUIZ_MODERATION, exam_id null, question_index -1). */
   logModerationCall(call: ModerationAiCall): Promise<void>;
 
   /**

@@ -107,6 +107,12 @@ export interface NewAiCall {
   errorCode: string | null;
   /** Số lần gửi yêu cầu, kể cả thử lại (RB-81). */
   attempts: number;
+  /** Chủ bài thi: tài khoản phát sinh lượt gọi (RB-119). Tổ chức lấy theo lớp của bài thi khi ghi. */
+  accountId: string;
+  /** Token vào, token ra, thời gian phản hồi (RB-119); null khi lỗi trước khi biết. */
+  inputTokens: number | null;
+  outputTokens: number | null;
+  latencyMs: number | null;
   at: Date;
 }
 

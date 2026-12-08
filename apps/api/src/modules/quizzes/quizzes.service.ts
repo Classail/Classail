@@ -488,6 +488,10 @@ export class QuizzesService {
           costUsd: result.costUsd,
           ok: true,
           errorCode: null,
+          accountId: quiz.ownerId,
+          inputTokens: result.inputTokens,
+          outputTokens: result.outputTokens,
+          latencyMs: result.latencyMs,
         })
         .catch(() => undefined);
       return {
@@ -500,14 +504,19 @@ export class QuizzesService {
       const code =
         error instanceof QuizModeratorError ? error.code : 'API_ERROR';
       const model = error instanceof QuizModeratorError ? error.model : null;
+      const usage = error instanceof QuizModeratorError ? error.usage : null;
       if (model)
         await this.repo
           .logModerationCall({
             model,
-            units: 0,
-            costUsd: 0,
+            units: usage?.units ?? 0,
+            costUsd: usage?.costUsd ?? 0,
             ok: false,
             errorCode: code,
+            accountId: quiz.ownerId,
+            inputTokens: usage?.inputTokens ?? null,
+            outputTokens: usage?.outputTokens ?? null,
+            latencyMs: usage?.latencyMs ?? null,
           })
           .catch(() => undefined);
       return {

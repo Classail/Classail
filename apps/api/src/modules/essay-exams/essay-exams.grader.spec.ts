@@ -179,12 +179,17 @@ describe('GeminiEssayGrader', () => {
       confidence: 0.88,
       legible: true,
     });
+    // Token vào là promptTokenCount; token ra gồm cả token suy nghĩ (RB-119).
     expect(s.usage).toEqual({
       model: 'gemini-4-hydrogen',
       units: 3000,
       costUsd: estimateCostUsd('gemini-4-hydrogen', META),
       attempts: 1,
+      inputTokens: 2000,
+      outputTokens: 1000,
+      latencyMs: expect.any(Number),
     });
+    expect(s.usage.latencyMs).toBeGreaterThanOrEqual(0);
   });
 
   it('đọc mô hình và mức suy nghĩ từ cấu hình', async () => {
@@ -228,7 +233,13 @@ describe('GeminiEssayGrader', () => {
     generateContent.mockRejectedValue(new ApiError(400));
     await expect(g.suggest(input)).rejects.toMatchObject({
       code: 'API_ERROR',
-      usage: { attempts: 1, units: 0, costUsd: 0 },
+      usage: {
+        attempts: 1,
+        units: 0,
+        costUsd: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+      },
     });
     expect(generateContent).toHaveBeenCalledTimes(1);
   });
