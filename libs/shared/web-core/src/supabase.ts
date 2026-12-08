@@ -3,7 +3,7 @@ import {
   type EmailOtpType,
   type SupabaseClient,
 } from '@supabase/supabase-js';
-import { tr } from './i18n/core';
+import { toAccountLocale, tr, useLocale } from './i18n/core';
 import { aAuth } from './i18n/messages/a-auth';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -58,6 +58,8 @@ export async function signUpWithPassword(
     options: {
       data: {
         name: name.trim(),
+        // Ngôn ngữ đang hiển thị (theo trình duyệt nếu chưa chọn): trigger tạo accounts ghi vào accounts.locale (RB-96).
+        locale: toAccountLocale(useLocale.getState().locale),
       },
       captchaToken,
       emailRedirectTo:

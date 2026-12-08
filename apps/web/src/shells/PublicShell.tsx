@@ -4,8 +4,6 @@ import { Link } from '@aquora/web-core/router';
 import { LogoMark } from './parts';
 import { WorkspaceLinks } from './WorkspaceLinks';
 import { AccountMenu } from './AccountMenu';
-import { ThemeSwitch } from '@aquora/ui';
-import { LanguageSwitch } from '@aquora/ui';
 import { P } from '../routes';
 import { useMe } from '@aquora/web-core/session';
 import { useT } from '@aquora/web-core/i18n';
@@ -66,7 +64,7 @@ export function PublicShell({
             className="public-header-nav"
             style={{ display: 'flex', gap: 8, alignItems: 'center' }}
           >
-            {/* Đã đăng nhập: ngôn ngữ, giao diện đổi trong Cài đặt (menu tài khoản); khách chưa đăng nhập đổi ở đây. */}
+            {/* Ngôn ngữ, giao diện: khách theo trình duyệt; người đã đăng nhập đổi trong Cài đặt (RB-96, RB-97). */}
             {me ? (
               <>
                 <WorkspaceLinks size="sm" />
@@ -74,8 +72,6 @@ export function PublicShell({
               </>
             ) : (
               <>
-                <LanguageSwitch compact />
-                <ThemeSwitch compact />
                 <Link className="btn btn-ghost btn-sm" to={P.login()}>
                   {t('public.signIn')}
                 </Link>

@@ -126,14 +126,19 @@ pnpm nx run api:db-seed
 - Đăng nhập nhanh: đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` trong `apps/web/.env.local` bằng mật khẩu seed thì trang đăng nhập hiện các tài khoản trên, bấm một lần là vào. Không đặt biến này ở staging hay production: khung tự ẩn và mật khẩu không nằm trong bundle. Database production cũng không chạy seed nên không có các tài khoản này.
 - Chạy trong Docker thì thêm tiền tố `docker compose run --rm workspace`, ví dụ `docker compose run --rm workspace pnpm nx run api:db-migrate`.
 
-Trigger trong migration đầu tiên (để hiểu, không cần chạy tay):
+Trigger tạo trong migration đầu tiên, bản hiện tại ở `20261208090000_account_locale_from_signup` (để hiểu, không cần chạy tay):
 
 ```sql
 create function public.handle_new_auth_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.accounts (id, email, name)
-  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)));
+  insert into public.accounts (id, email, name, locale)
+  values (
+    new.id,
+    new.email,
+    coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
+    case when new.raw_user_meta_data->>'locale' = 'EN' then 'EN'::"Locale" else 'VI'::"Locale" end
+  );
   return new;
 end;
 $$;
@@ -143,7 +148,7 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_auth_user();
 ```
 
-Frontend gửi tên hiển thị khi đăng ký qua `options.data.name` của `supabase.auth.signUp`, trigger đọc lại từ `raw_user_meta_data`.
+Frontend gửi tên hiển thị và ngôn ngữ đang hiển thị khi đăng ký qua `options.data.name`, `options.data.locale` của `supabase.auth.signUp`, trigger đọc lại từ `raw_user_meta_data`.
 
 ## 6. Kiểm tra đã nối được
 

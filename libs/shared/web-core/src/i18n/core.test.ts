@@ -1,4 +1,4 @@
-import { formatMessage, pluralCategory } from './core';
+import { browserLocale, formatMessage, pluralCategory } from './core';
 
 describe('pluralCategory', () => {
   it('tiếng Anh: 1 là số ít, còn lại số nhiều', () => {
@@ -64,5 +64,29 @@ describe('formatMessage: chọn dạng số ít/số nhiều', () => {
     expect(formatMessage('{count} người học.', { count: 1 }, 'vi')).toBe(
       '1 người học.',
     );
+  });
+});
+
+describe('browserLocale (RB-96)', () => {
+  it('lấy ngôn ngữ đầu tiên là tiếng Việt hay tiếng Anh', () => {
+    expect(browserLocale(['vi-VN', 'en-US'])).toBe('vi');
+    expect(browserLocale(['en-GB', 'vi'])).toBe('en');
+    expect(browserLocale(['VI'])).toBe('vi');
+    expect(browserLocale(['en_US'])).toBe('en');
+  });
+
+  it('bỏ qua ngôn ngữ khác để tìm tiếng Việt, tiếng Anh phía sau', () => {
+    expect(browserLocale(['ja-JP', 'vi-VN'])).toBe('vi');
+    expect(browserLocale(['fr-FR', 'en'])).toBe('en');
+  });
+
+  it('chỉ có ngôn ngữ khác thì tiếng Anh', () => {
+    expect(browserLocale(['ja-JP'])).toBe('en');
+    expect(browserLocale(['zh-CN', 'ko'])).toBe('en');
+  });
+
+  it('không đọc được trình duyệt thì tiếng Việt', () => {
+    expect(browserLocale([])).toBe('vi');
+    expect(browserLocale([''])).toBe('vi');
   });
 });

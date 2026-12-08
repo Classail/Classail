@@ -224,7 +224,7 @@ Phạm vi: mở phiên live mở và live lớp, PIN, link và mã QR, khách v�
 - Bước:
   1. Bấm "Tên ngẫu nhiên".
   2. Bấm lại lần nữa.
-  3. Đổi ngôn ngữ sang tiếng Anh ở đầu trang, bấm lại.
+  3. Mở lại trang bằng trình duyệt đặt tiếng Anh (hoặc đăng nhập tài khoản chọn tiếng Anh), bấm lại.
   4. Sửa tên vừa điền rồi vào phòng.
 - Kết quả mong đợi:
   1. Ô tên có tên từ 1 đến 16 ký tự; vùng thông báo đọc "Đã điền tên {tên}. Bạn vẫn sửa được.".

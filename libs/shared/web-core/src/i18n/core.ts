@@ -2,8 +2,9 @@ import { create } from 'zustand';
 import type { Locale as AccountLocale } from '@aquora/contracts';
 
 /**
- * Ngôn ngữ giao diện web: tiếng Việt (mặc định) và tiếng Anh (RB-96). Người đã đăng nhập lưu theo tài khoản
- * (PATCH /me/preferences, lib/session.ts gọi applyAccountLocale khi tải /me); khách nhớ ở trình duyệt.
+ * Ngôn ngữ giao diện web: tiếng Việt và tiếng Anh (RB-96). Chưa chọn thì theo trình duyệt (browserLocale). Người đã
+ * đăng nhập lưu theo tài khoản (PATCH /me/preferences, lib/session.ts gọi applyAccountLocale khi tải /me; tự đăng ký
+ * thì tài khoản nhận ngôn ngữ đang hiển thị); khách nhớ lựa chọn của tài khoản lần trước ở trình duyệt.
  * Nội dung người dùng nhập (quiz, tên, câu trả lời) và email của Supabase không dịch.
  *
  * Mỗi nhóm màn hình có một tệp chữ ở `lib/i18n/messages/<nhóm>.ts` khai báo bằng defineMessages(vi, en):
@@ -140,13 +141,37 @@ function isLocale(v: unknown): v is Locale {
   return v === 'vi' || v === 'en';
 }
 
+/**
+ * Ngôn ngữ theo trình duyệt (RB-96): xét lần lượt `navigator.languages`, gặp `vi…` thì tiếng Việt, `en…` thì tiếng
+ * Anh; không có cả hai thì tiếng Anh (người không đọc tiếng Việt dễ hiểu tiếng Anh hơn). Không đọc được trình duyệt
+ * (chạy trên máy chủ, test) thì tiếng Việt.
+ */
+export function browserLocale(
+  languages: readonly string[] | undefined = typeof navigator === 'undefined'
+    ? undefined
+    : navigator.languages?.length
+      ? navigator.languages
+      : [navigator.language],
+): Locale {
+  const tags = (languages ?? []).filter(Boolean);
+  if (tags.length === 0) return 'vi';
+  for (const tag of tags) {
+    const primary = tag.toLowerCase().split(/[-_]/)[0];
+    if (primary === 'vi') return 'vi';
+    if (primary === 'en') return 'en';
+  }
+  return 'en';
+}
+
+/** Lựa chọn đã nhớ trên máy (của khách hay của tài khoản lần trước); chưa có thì theo trình duyệt. */
 function readStored(): Locale {
   try {
     const v = localStorage.getItem(LOCALE_STORAGE_KEY);
-    return isLocale(v) ? v : 'vi';
+    if (isLocale(v)) return v;
   } catch {
-    return 'vi';
+    // Trình duyệt chặn đọc: theo trình duyệt.
   }
+  return browserLocale();
 }
 
 function store(locale: Locale) {
