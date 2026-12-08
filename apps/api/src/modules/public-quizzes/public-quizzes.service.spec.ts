@@ -82,7 +82,7 @@ const publicQuiz = (
 ): PublicQuizWithQuestions => ({
   id: '33333333-3333-4333-8333-333333333333',
   ownerId: '11111111-1111-4111-8111-111111111111',
-  owner: { name: 'Nguyễn Thu Hà' },
+  owner: { name: 'Nguyễn Thu Hà', suspendedAt: null },
   title: 'Cây AVL và cây đỏ-đen',
   description: 'Ôn tập CSC10004',
   status: 'PUBLISHED',
@@ -279,6 +279,10 @@ describe('PublicQuizzesService', () => {
       [
         'nháp nhưng bật công khai',
         { status: 'DRAFT' as const, visibility: 'PUBLIC' as const },
+      ],
+      [
+        'của tác giả bị quản trị nền tảng khoá (RB-118)',
+        { owner: { name: 'Nguyễn Thu Hà', suspendedAt: NOW } },
       ],
     ])('trả QUIZ_NOT_PUBLIC với quiz %s (RB-45)', async (_label, patch) => {
       const { service, repo } = await setup();
@@ -479,6 +483,17 @@ describe('PublicQuizzesService', () => {
       expect(repo.incrementPlays).not.toHaveBeenCalled();
     });
 
+    it('tác giả bị khoá (RB-118) thì không tự chơi, không ghi lượt', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(
+        publicQuiz({ owner: { name: 'Nguyễn Thu Hà', suspendedAt: NOW } }),
+      );
+      await expect(
+        service.recordPlay(undefined, QUIZ_ID),
+      ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLIC' });
+      expect(repo.incrementPlays).not.toHaveBeenCalled();
+    });
+
     it('quiz còn nháp cũng không ghi lượt', async () => {
       const { service, repo } = await setup();
       repo.findById.mockResolvedValue(publicQuiz({ status: 'DRAFT' }));
@@ -546,6 +561,8 @@ describe('PublicQuizzesService', () => {
       expect(sql).toContain('q.plays DESC, q.id ASC');
       expect(sql).toContain('PUBLISHED');
       expect(sql).toContain('public_hidden_at IS NULL');
+      // Tác giả bị khoá thì quiz thôi hiện (RB-118).
+      expect(sql).toContain('a.suspended_at IS NULL');
     });
 
     it('listPublic có q mà không quiz nào khớp thì không nạp thêm', async () => {
@@ -557,7 +574,7 @@ describe('PublicQuizzesService', () => {
       expect(findMany).not.toHaveBeenCalled();
     });
 
-    it('listPublic không có q: chỉ quiz PUBLISHED/PUBLIC chưa ẩn, thêm id vào thứ tự để phân trang ổn định', async () => {
+    it('listPublic không có q: chỉ quiz PUBLISHED/PUBLIC chưa ẩn, tác giả không bị khoá, thêm id vào thứ tự để phân trang ổn định', async () => {
       const { repo, findMany, count, queryRaw } = setupRepo();
       findMany.mockResolvedValue([]);
       count.mockResolvedValue(0);
@@ -570,6 +587,7 @@ describe('PublicQuizzesService', () => {
         status: 'PUBLISHED',
         visibility: 'PUBLIC',
         publicHiddenAt: null,
+        owner: { suspendedAt: null },
       };
       expect(findMany).toHaveBeenCalledWith({
         where,
@@ -585,14 +603,14 @@ describe('PublicQuizzesService', () => {
       expect(queryRaw).not.toHaveBeenCalled();
     });
 
-    it('findById lấy tên tác giả và câu hỏi đã sắp theo position', async () => {
+    it('findById lấy tên tác giả, thời điểm tác giả bị khoá và câu hỏi đã sắp theo position', async () => {
       const { repo, findUnique } = setupRepo();
       findUnique.mockResolvedValue(null);
       await expect(repo.findById(QUIZ_ID)).resolves.toBeNull();
       expect(findUnique).toHaveBeenCalledWith({
         where: { id: QUIZ_ID },
         include: {
-          owner: { select: { name: true } },
+          owner: { select: { name: true, suspendedAt: true } },
           questions: { orderBy: { position: 'asc' } },
         },
       });
@@ -614,6 +632,7 @@ describe('PublicQuizzesService', () => {
       expect(sql).toContain("status = 'PUBLISHED'");
       expect(sql).toContain("visibility = 'PUBLIC'");
       expect(sql).toContain('public_hidden_at IS NULL');
+      expect(sql).toContain('a.suspended_at IS NULL');
       expect(sql).not.toContain(QUIZ_ID);
       expect(sql.toLowerCase()).not.toContain('updated_at');
       expect(values).toEqual([QUIZ_ID]);

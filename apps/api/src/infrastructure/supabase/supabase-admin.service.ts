@@ -15,6 +15,9 @@ export interface CreateAuthUserInput {
 
 type StorageError = { message: string } | null;
 
+/** Thời gian cấm đăng nhập khi khoá tài khoản: 876000 giờ (khoảng 100 năm), gỡ bằng `none` khi mở khoá. */
+const BAN_FOREVER = '876000h';
+
 export interface ActivationEmailInput {
   email: string;
   /** Trang kích hoạt của web kèm token (hạn 7 ngày, RB-57); mẫu email trên Supabase dẫn thẳng tới `{{ .RedirectTo }}`. */
@@ -156,21 +159,26 @@ export class SupabaseAdminService {
   }
 
   /**
-   * Cấm hoặc bỏ cấm đăng nhập ở Supabase Auth khi quản trị nền tảng khoá, mở khoá tài khoản (RB-118).
-   * TODO(SCRUM-317): admin.updateUserById(userId, { ban_duration: banned ? '876000h' : 'none' }); lỗi thì ném Error.
+   * Cấm hoặc bỏ cấm đăng nhập ở Supabase Auth khi quản trị nền tảng khoá, mở khoá tài khoản (RB-118). Cấm bằng
+   * `ban_duration` 876000 giờ (khoảng 100 năm, coi như vĩnh viễn tới khi mở khoá); bỏ cấm bằng `none`. Lỗi thì ném Error
+   * để nơi gọi ghi log.
    */
   async setBanned(userId: string, banned: boolean): Promise<void> {
-    throw new Error(
-      `TODO(SCRUM-317): ${banned ? 'cấm' : 'bỏ cấm'} đăng nhập ${userId}`,
-    );
+    const { error } = await this.admin.updateUserById(userId, {
+      ban_duration: banned ? BAN_FOREVER : 'none',
+    });
+    if (error) throw new Error(`Supabase updateUserById: ${error.message}`);
   }
 
   /**
-   * Lần đăng nhập gần nhất (last_sign_in_at) để tra cứu tài khoản (RB-118); null khi chưa đăng nhập.
-   * TODO(SCRUM-317): admin.getUserById(userId); lỗi thì ném Error để nơi gọi đổi thành null.
+   * Lần đăng nhập gần nhất (auth.users.last_sign_in_at) để tra cứu tài khoản (RB-118); null khi chưa đăng nhập.
+   * Lỗi thì ném Error để nơi gọi đổi thành null.
    */
   async lastSignInAt(userId: string): Promise<Date | null> {
-    throw new Error(`TODO(SCRUM-317): lần đăng nhập gần nhất của ${userId}`);
+    const { data, error } = await this.admin.getUserById(userId);
+    if (error) throw new Error(`Supabase getUserById: ${error.message}`);
+    const at = data.user?.last_sign_in_at;
+    return at ? new Date(at) : null;
   }
 
   async isEmailConfirmed(userId: string): Promise<boolean> {

@@ -30,6 +30,18 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Gọi khi API trả 403 ACCOUNT_SUSPENDED (tài khoản bị quản trị nền tảng khoá, RB-118) ở bất kỳ request nào. Phiên
+ * đăng nhập (session.ts) đăng ký để đăng xuất và báo lý do ở trang đăng nhập; lỗi vẫn được ném cho nơi gọi.
+ */
+let accountSuspendedHandler: ((error: ApiError) => void) | null = null;
+
+export function setAccountSuspendedHandler(
+  handler: ((error: ApiError) => void) | null,
+) {
+  accountSuspendedHandler = handler;
+}
+
 /** Câu lỗi mất kết nối theo ngôn ngữ đang chọn. */
 export const networkErrorText = () => tr(common, 'error.network');
 
@@ -134,12 +146,14 @@ async function send(path: string, opts: ApiOptions): Promise<Response> {
         wait,
       );
     }
-    throw new ApiError(
+    const error = new ApiError(
       response.status,
       problem?.code ?? 'HTTP_ERROR',
       problem?.detail ?? problem?.title ?? tr(common, 'error.server'),
       problem?.errors ?? [],
     );
+    if (error.code === 'ACCOUNT_SUSPENDED') accountSuspendedHandler?.(error);
+    throw error;
   }
   return response;
 }

@@ -60,3 +60,62 @@ describe('SupabaseAdminService.sendActivationEmail', () => {
     expect(signInWithOtp).not.toHaveBeenCalled();
   });
 });
+
+/** Khoá, mở khoá tài khoản và lần đăng nhập gần nhất (F70, RB-118). */
+describe('SupabaseAdminService cấm đăng nhập, lần đăng nhập gần nhất', () => {
+  const userId = '0a000000-0000-4000-8000-000000000001';
+
+  function setup(admin: Record<string, jest.Mock>) {
+    const service = new SupabaseAdminService({
+      get: () => 'x',
+    } as unknown as ConfigService<Env, true>);
+    (service as unknown as { client: unknown }).client = {
+      auth: { admin },
+    };
+    return service;
+  }
+
+  it('khoá thì đặt ban_duration rất dài, mở khoá thì none', async () => {
+    const updateUserById = jest
+      .fn()
+      .mockResolvedValue({ data: { user: {} }, error: null });
+    const service = setup({ updateUserById });
+    await service.setBanned(userId, true);
+    await service.setBanned(userId, false);
+    expect(updateUserById).toHaveBeenNthCalledWith(1, userId, {
+      ban_duration: '876000h',
+    });
+    expect(updateUserById).toHaveBeenNthCalledWith(2, userId, {
+      ban_duration: 'none',
+    });
+  });
+
+  it('Supabase lỗi khi cấm thì ném lỗi để nơi gọi ghi log', async () => {
+    const updateUserById = jest
+      .fn()
+      .mockResolvedValue({ data: { user: null }, error: { message: 'down' } });
+    await expect(
+      setup({ updateUserById }).setBanned(userId, true),
+    ).rejects.toThrow(/down/);
+  });
+
+  it('đọc last_sign_in_at; chưa đăng nhập thì null; lỗi thì ném', async () => {
+    const getUserById = jest
+      .fn()
+      .mockResolvedValueOnce({
+        data: { user: { last_sign_in_at: '2026-12-01T02:00:00.000Z' } },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: { user: {} }, error: null })
+      .mockResolvedValueOnce({
+        data: { user: null },
+        error: { message: 'User not found' },
+      });
+    const service = setup({ getUserById });
+    await expect(service.lastSignInAt(userId)).resolves.toEqual(
+      new Date('2026-12-01T02:00:00.000Z'),
+    );
+    await expect(service.lastSignInAt(userId)).resolves.toBeNull();
+    await expect(service.lastSignInAt(userId)).rejects.toThrow(/not found/);
+  });
+});

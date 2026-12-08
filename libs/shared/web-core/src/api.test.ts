@@ -1,4 +1,10 @@
-import { ApiError, isTransientError, retryTransient } from './api';
+import {
+  api,
+  ApiError,
+  isTransientError,
+  retryTransient,
+  setAccountSuspendedHandler,
+} from './api';
 
 const network = () => new ApiError(0, 'NETWORK', 'mất kết nối');
 const noWait = (_ms: number) => Promise.resolve();
@@ -59,5 +65,43 @@ describe('retryTransient', () => {
     await expect(retryTransient(fn, { wait })).rejects.toBe(unauthorized);
     expect(fn).toHaveBeenCalledTimes(1);
     expect(wait).not.toHaveBeenCalled();
+  });
+});
+
+describe('ACCOUNT_SUSPENDED (RB-118)', () => {
+  afterEach(() => setAccountSuspendedHandler(null));
+
+  it('báo cho phiên đăng nhập rồi vẫn ném lỗi cho nơi gọi', async () => {
+    const detail = 'Tài khoản đã bị khoá. Liên hệ đội vận hành Aquora.';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ code: 'ACCOUNT_SUSPENDED', detail }),
+      headers: new Headers(),
+    } as Response) as typeof fetch;
+    const handler = jest.fn();
+    setAccountSuspendedHandler(handler);
+
+    await expect(api('/classes')).rejects.toMatchObject({
+      status: 403,
+      code: 'ACCOUNT_SUSPENDED',
+      message: detail,
+    });
+    expect(handler).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'ACCOUNT_SUSPENDED' }),
+    );
+  });
+
+  it('lỗi khác không gọi', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ code: 'NOT_OWNER', detail: 'Không có quyền.' }),
+      headers: new Headers(),
+    } as Response) as typeof fetch;
+    const handler = jest.fn();
+    setAccountSuspendedHandler(handler);
+    await expect(api('/classes')).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    expect(handler).not.toHaveBeenCalled();
   });
 });

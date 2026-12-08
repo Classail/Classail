@@ -126,6 +126,8 @@ export function LoginPage() {
   const returnTo = safeReturnTo(sp.get('returnTo'));
   const load = useSession((s) => s.load);
   const waking = useSession((s) => s.waking);
+  // Phiên vừa bị kết thúc vì tài khoản bị khoá (RB-118): hiện câu máy chủ trả thay vì màn lỗi.
+  const notice = useSession((s) => s.notice);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -139,7 +141,8 @@ export function LoginPage() {
     const me = await load();
     if (!me) {
       // Lỗi cụ thể từ phiên (ví dụ máy chủ chưa phản hồi sau khi đã thử lại), không có thì câu chung.
-      setError(useSession.getState().error || tr(aAuth, 'login.loadFailed'));
+      const { notice: ended, error: failed } = useSession.getState();
+      setError(ended || failed || tr(aAuth, 'login.loadFailed'));
       return false;
     }
     nav(returnTo ?? landingFor(me), { replace: true });
@@ -234,7 +237,11 @@ export function LoginPage() {
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
         <h1 className="h3">{t('login.title')}</h1>
-        {returnTo && <Notice tone="info" title={t('login.returnNotice')} />}
+        {notice && !error ? (
+          <Notice tone="danger" title={notice} />
+        ) : (
+          returnTo && <Notice tone="info" title={t('login.returnNotice')} />
+        )}
         {waking && (
           <Notice tone="info" title={tr(common, 'error.serverWaking')} />
         )}

@@ -27,6 +27,7 @@ export const aAuth = defineMessages(
       rateLimited: 'Bạn thao tác quá nhanh. Đợi một phút rồi thử lại.',
       weakPassword: 'Mật khẩu chưa hợp lệ: cần ít nhất 8 ký tự.',
       network: 'Không kết nối được máy chủ đăng nhập.',
+      accountSuspended: 'Tài khoản đã bị khoá. Liên hệ đội vận hành Aquora.',
       passwordShort: 'Mật khẩu cần ít nhất 8 ký tự.',
       passwordMismatch: 'Hai mật khẩu chưa giống nhau.',
       nameInvalid: 'Nhập tên hiển thị, tối đa {max} ký tự.',
@@ -152,6 +153,8 @@ export const aAuth = defineMessages(
       rateLimited: "You're going too fast. Wait a minute and try again.",
       weakPassword: 'Invalid password: use at least 8 characters.',
       network: "Can't reach the sign-in server.",
+      accountSuspended:
+        'This account is suspended. Contact the Aquora team for details.',
       passwordShort: 'Password must be at least 8 characters.',
       passwordMismatch: "The passwords don't match.",
       nameInvalid: 'Enter a display name of up to {max} characters.',

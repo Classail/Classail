@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type {
   Paginated,
@@ -6,16 +6,63 @@ import type {
   PlatformAccountListItem,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { AppError } from '../../common/errors/app-error';
+import { EVENTS, type AuditActionEvent } from '../../common/events';
+import { paginate, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import type {
   PlatformAccountQueryDto,
   SuspendDto,
 } from './platform-system.dto';
+import { toAuditLogEntry } from '../platform-admin/platform-admin.mapper';
 import {
   ACCOUNT_ADMIN_REPOSITORY,
   type AccountAdminRepository,
+  type AccountDetailRow,
+  type AccountListRow,
 } from './account-admin.repository';
+import { assertPlatformAdmin } from './plan-state';
+
+/** Số lượt đọc lastSignInAt từ Supabase Auth chạy cùng lúc (trang tối đa 100 dòng). */
+const SIGN_IN_CONCURRENCY = 10;
+
+function statusOf(
+  row: Pick<AccountListRow, 'deletedAt' | 'suspendedAt'>,
+): PlatformAccountListItem['status'] {
+  if (row.deletedAt) return 'DELETED';
+  return row.suspendedAt ? 'SUSPENDED' : 'ACTIVE';
+}
+
+function toListItem(
+  row: AccountListRow,
+  lastSignInAt: Date | null,
+): PlatformAccountListItem {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    status: statusOf(row),
+    isPlatformAdmin: row.isPlatformAdmin,
+    createdAt: row.createdAt.toISOString(),
+    lastSignInAt: lastSignInAt?.toISOString() ?? null,
+    memberships: row.memberships,
+  };
+}
+
+function toDetail(
+  row: AccountDetailRow,
+  lastSignInAt: Date | null,
+): PlatformAccountDetail {
+  return {
+    ...toListItem(row, lastSignInAt),
+    suspendedAt: row.suspendedAt?.toISOString() ?? null,
+    suspendReason: row.suspendReason,
+    publicQuizCount: row.publicQuizCount,
+    reportCount: row.reportCount,
+    auditLogs: row.auditLogs.map(toAuditLogEntry),
+  };
+}
 
 /**
  * Quản lý tài khoản ở mức hệ thống (F70, BR-36, RB-118).
@@ -37,12 +84,14 @@ import {
  */
 @Injectable()
 export class AccountAdminService {
+  private readonly logger = new Logger(AccountAdminService.name);
+
   constructor(
     @Inject(ACCOUNT_ADMIN_REPOSITORY)
-    protected readonly repo: AccountAdminRepository,
-    protected readonly supabase: SupabaseAdminService,
-    protected readonly clock: ClockService,
-    protected readonly events: EventEmitter2,
+    private readonly repo: AccountAdminRepository,
+    private readonly supabase: SupabaseAdminService,
+    private readonly clock: ClockService,
+    private readonly events: EventEmitter2,
   ) {}
 
   /** GET /platform-admin/accounts. */
@@ -50,16 +99,26 @@ export class AccountAdminService {
     user: AuthUser,
     query: PlatformAccountQueryDto,
   ): Promise<Paginated<PlatformAccountListItem>> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-317): tra cứu tài khoản cho ${user.id} (${query.q ?? ''})`,
+    assertPlatformAdmin(user);
+    const { skip, take } = toSkipTake(query);
+    const { items, total } = await this.repo.list({
+      q: query.q,
+      status: query.status,
+      skip,
+      take,
+    });
+    const signIns = await this.lastSignIns(items.map((a) => a.id));
+    return paginate(
+      items.map((a, i) => toListItem(a, signIns[i] ?? null)),
+      total,
+      query,
     );
   }
 
-  /** GET /platform-admin/accounts/{accountId}. */
+  /** GET /platform-admin/accounts/{accountId}. Tài khoản đã xoá vẫn xem được (trạng thái DELETED), không khoá được. */
   async get(user: AuthUser, accountId: string): Promise<PlatformAccountDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-317): chi tiết tài khoản ${accountId} cho ${user.id}`,
-    );
+    assertPlatformAdmin(user);
+    return this.detail(accountId);
   }
 
   /** POST /platform-admin/accounts/{accountId}/suspend. */
@@ -68,9 +127,22 @@ export class AccountAdminService {
     accountId: string,
     dto: SuspendDto,
   ): Promise<PlatformAccountDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-317): ${user.id} khoá tài khoản ${accountId}: ${dto.reason}`,
+    assertPlatformAdmin(user);
+    const target = await this.findLive(accountId);
+    if (target.isPlatformAdmin || target.id === user.id)
+      throw new AppError(
+        'CANNOT_SUSPEND_PLATFORM_ADMIN',
+        'Không khoá được tài khoản quản trị nền tảng hay chính mình.',
+      );
+    const changed = await this.repo.setSuspended(
+      accountId,
+      this.clock.now(),
+      dto.reason,
     );
+    // Gọi Supabase cả khi tài khoản đã khoá từ trước: lần trước Supabase lỗi thì lần bấm lại sẽ cấm được.
+    await this.ban(accountId, true);
+    if (changed) this.audit(user, 'account.suspend', accountId);
+    return this.detail(accountId);
   }
 
   /** POST /platform-admin/accounts/{accountId}/unsuspend. */
@@ -78,8 +150,74 @@ export class AccountAdminService {
     user: AuthUser,
     accountId: string,
   ): Promise<PlatformAccountDetail> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-317): ${user.id} mở khoá tài khoản ${accountId}`,
-    );
+    assertPlatformAdmin(user);
+    await this.findLive(accountId);
+    const changed = await this.repo.setSuspended(accountId, null, null);
+    await this.ban(accountId, false);
+    if (changed) this.audit(user, 'account.unsuspend', accountId);
+    return this.detail(accountId);
+  }
+
+  private async detail(accountId: string): Promise<PlatformAccountDetail> {
+    const row = await this.repo.findDetail(accountId);
+    if (!row) throw this.notFound();
+    const [lastSignInAt] = await this.lastSignIns([row.id]);
+    return toDetail(row, lastSignInAt ?? null);
+  }
+
+  /** Tài khoản còn tồn tại và chưa xoá; không thì 404 ACCOUNT_NOT_FOUND. */
+  private async findLive(accountId: string): Promise<AccountDetailRow> {
+    const row = await this.repo.findDetail(accountId);
+    if (!row || row.deletedAt) throw this.notFound();
+    return row;
+  }
+
+  private notFound() {
+    return new AppError('ACCOUNT_NOT_FOUND', 'Không tìm thấy tài khoản.');
+  }
+
+  /**
+   * Lần đăng nhập gần nhất từ Supabase Auth, cùng thứ tự với `ids`; chạy song song từng nhóm SIGN_IN_CONCURRENCY
+   * lượt. Lỗi (Supabase chưa cấu hình, không tìm thấy người dùng Auth…) thì null, không làm hỏng danh sách.
+   */
+  private async lastSignIns(ids: string[]): Promise<(Date | null)[]> {
+    const result: (Date | null)[] = [];
+    for (let i = 0; i < ids.length; i += SIGN_IN_CONCURRENCY) {
+      const chunk = ids.slice(i, i + SIGN_IN_CONCURRENCY);
+      result.push(
+        ...(await Promise.all(
+          chunk.map((id) => this.supabase.lastSignInAt(id).catch(() => null)),
+        )),
+      );
+    }
+    return result;
+  }
+
+  /**
+   * Cấm, bỏ cấm ở Supabase Auth sau khi đã ghi database. Lỗi thì chỉ ghi log: guard đã chặn API theo suspendedAt, lần
+   * bấm lại sẽ gọi lại Supabase.
+   */
+  private async ban(accountId: string, banned: boolean): Promise<void> {
+    try {
+      await this.supabase.setBanned(accountId, banned);
+    } catch (e) {
+      this.logger.error(
+        `Không ${banned ? 'cấm' : 'bỏ cấm'} được đăng nhập ở Supabase Auth cho tài khoản ${accountId}: ${(e as Error).message}`,
+      );
+    }
+  }
+
+  private audit(
+    user: AuthUser,
+    action: AuditActionEvent['action'],
+    targetId: string,
+  ) {
+    const event: AuditActionEvent = {
+      actorId: user.id,
+      action,
+      targetId,
+      orgId: null,
+    };
+    this.events.emit(EVENTS.auditAction, event);
   }
 }
