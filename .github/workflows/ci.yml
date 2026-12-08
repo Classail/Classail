@@ -109,7 +109,8 @@ jobs:
       - run: pnpm nx run-many -t check-i18n
       - run: pnpm nx affected -t lint test build typecheck
 
-      # e2e chỉ chạy khi api hoặc api-e2e bị ảnh hưởng. API đăng nhập bằng X-Dev-Account-Id trên database tạm.
+      # e2e API chỉ chạy khi api hoặc api-e2e bị ảnh hưởng. API đăng nhập bằng X-Dev-Account-Id trên database tạm.
+      # e2e giao diện (web-e2e) chạy ở job riêng bên dưới.
       - name: e2e
         env:
           DATABASE_URL: postgresql://postgres@localhost:5432/aquora_e2e
@@ -124,15 +125,95 @@ jobs:
             pnpm nx run api:db-seed
             # Migration khớp schema.prisma, seed chạy lại không đổi dữ liệu (docs/testing/e2e.md mục 5).
             pnpm nx run api-e2e:db-check
-            pnpm nx affected -t e2e
+            pnpm nx run api-e2e:e2e
           else
             echo "Không có dự án e2e bị ảnh hưởng."
           fi
 
+  # Kiểm thử giao diện bằng Playwright (docs/testing/web-e2e.md): web và API thật trên Postgres tạm, chỉ Chromium.
+  # Chỉ chạy khi web, api hay web-e2e bị ảnh hưởng.
+  web-e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: aquora_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres@localhost:5432/aquora_e2e
+      DIRECT_URL: postgresql://postgres@localhost:5432/aquora_e2e
+      AUTH_DEV_BYPASS: 'true'
+      NEXT_PUBLIC_AUTH_DEV_BYPASS: 'true'
+      NEXT_PUBLIC_API_URL: http://localhost:3333/api/v1
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          filter: tree:0
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - uses: nrwl/nx-set-shas@v4
+
+      - name: Có cần chạy không
+        id: affected
+        run: |
+          if pnpm nx show projects --affected -t e2e | grep -qx web-e2e; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Không có thay đổi ảnh hưởng tới web-e2e."
+          fi
+
+      - name: Phiên bản Playwright
+        if: steps.affected.outputs.run == 'true'
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: steps.affected.outputs.run == 'true'
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Cài Chromium
+        if: steps.affected.outputs.run == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Chuẩn bị database, build API và web
+        if: steps.affected.outputs.run == 'true'
+        run: |
+          pnpm nx run api:db-generate
+          pnpm nx run api:db-migrate
+          pnpm nx run api:db-seed
+          pnpm nx run api:build
+          # Build thẳng bằng next, không qua cache Nx: bản build này nhúng NEXT_PUBLIC_AUTH_DEV_BYPASS, không dùng ở đâu khác.
+          pnpm --dir apps/web exec next build
+
+      - name: e2e giao diện
+        if: steps.affected.outputs.run == 'true'
+        run: pnpm nx run web-e2e:e2e
+
+      - name: Lưu báo cáo và trace khi lỗi
+        if: failure() && steps.affected.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web-e2e/test-output/playwright
+          retention-days: 7
+
   # main đỏ: tạo Bug trên Jira (hoặc bình luận vào Bug ci-main đang mở) qua REST API (docs/bug-workflow.md mục 7.3,
   # 7.4). Không qua Jira Automation nên không tốn lượt chạy rule. Chưa có secret thì bỏ qua, không làm CI đỏ thêm.
   notify-jira:
-    needs: main
+    needs: [main, web-e2e]
     if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:

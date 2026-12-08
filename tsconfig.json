@@ -19,6 +19,9 @@
       "path": "./apps/mobile"
     },
     {
+      "path": "./apps/web-e2e"
+    },
+    {
       "path": "./libs/shared/web-core"
     },
     {
