@@ -216,6 +216,8 @@ Tạm khoá tổ chức hay tài khoản đã khoá, mở khoá cái không kho�
 
 Khi tổ chức bị tạm khoá (RB-116), thành viên gọi tính năng của tổ chức đó (lớp, môn, bài giao, live lớp, cổng quản trị tổ chức, chọn làm tổ chức đang làm việc qua `PUT /me/active-organization`) nhận `403 ORG_SUSPENDED` "Tổ chức đang bị tạm khoá. Liên hệ đội vận hành Aquora." thay cho lỗi thiếu vai trò. Endpoint cần vai trò ở một tổ chức bất kỳ (ví dụ `GET /me/assignments`) chỉ trả `ORG_SUSPENDED` khi người gọi không còn tổ chức hoạt động nào có vai trò đó. Quiz riêng, live PIN tự do, tài khoản cá nhân vẫn dùng được; `GET /me` vẫn trả tổ chức bị khoá trong `memberships` và `modes` không đổi, để màn của tổ chức hiện câu báo khoá. Người ngoài tổ chức vẫn nhận lỗi vai trò như cũ, không biết tổ chức bị khoá.
 
+Thông báo hệ thống (RB-120): `endsAt` không sau `startsAt` trả `400 VALIDATION_FAILED` (lỗi ở trường `endsAt`); sửa thông báo đã gỡ hay đã kết thúc trả `400 VALIDATION_FAILED`; gỡ thông báo đã gỡ trả `200` với thông báo hiện tại, không ghi nhật ký lần hai. `GET /system-notices/active` xếp `WARNING` trước `INFO`; web cache 30 giây, tải lại khi quay lại tab.
+
 ### Quizzes (E3, SCRUM-91)
 
 | Phương thức | Đường dẫn                            | Quyền                     | Việc                                                               | Màn, quy tắc       |
