@@ -69,6 +69,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 - Trước khi đẩy code: `pnpm nx affected -t lint test typecheck build`, `pnpm nx format:check`, `pnpm nx run api:check-structure`.
 - Database: `pnpm nx run api:db-migrate`, `api:db-seed`, `api:db-studio`; cấu hình `apps/api/.env` theo `docs/backend/supabase.md`.
 - Gọi thử API: REST Client với các tệp trong `apps/api/http/` (`apps/api/README.md`).
+- Kiểm thử: e2e API `pnpm nx run api-e2e:e2e` (`docs/testing/e2e.md`), giao diện web `pnpm nx e2e web-e2e` (Playwright, `docs/testing/web-e2e.md`); cả hai chạy trên Postgres tạm, không chạy lên Supabase dev.
 
 ## Cấu hình agent
 

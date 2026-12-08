@@ -1,0 +1,61 @@
+# Kiểm thử giao diện web (Playwright)
+
+Bộ `apps/web-e2e` mở web thật trên Chromium, gọi API thật trên Postgres tạm, kiểm các luồng người dùng chính và khả năng truy cập. Bổ sung cho bộ e2e của API ([e2e.md](e2e.md)): bộ API kiểm quy tắc nghiệp vụ và phân quyền, bộ này kiểm màn hình nối đúng với API, realtime cập nhật giao diện, trang không vỡ.
+
+## 1. Cách hoạt động
+
+- Web chạy với `NEXT_PUBLIC_AUTH_DEV_BYPASS=true`, API với `AUTH_DEV_BYPASS=true`. Test đăng nhập bằng cách đặt id tài khoản seed vào `localStorage` (`aq-dev-account`) trước khi trang tải, như khung "Đăng nhập nhanh". Không cần Supabase.
+- Dữ liệu là seed HCMUS (`apps/api/prisma/seed.ts`): tài khoản Hà (Giảng viên), một Người học, quiz C++ của Hà. Test tự tạo dữ liệu mình cần qua API (phiên live, bài giao qua link, quiz nháp) rồi kết thúc hay xoá ở cuối, nên chạy lại bao nhiêu lần cũng được.
+- Chỉ Chromium, chạy lần lượt (`workers: 1`). Trên CI thử lại một lần; lỗi thì lưu ảnh chụp, trace và báo cáo HTML vào artifact `playwright-report` của job `web-e2e`.
+- Không chạy lên Supabase dev dùng chung hay staging: test tạo phiên live, bài giao, quiz.
+
+| Tệp                   | Kiểm tra gì                                                                                                                                                        | Đối chiếu               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| `smoke.spec.ts`       | Trang công khai mở được, không lỗi JavaScript; chưa đăng nhập vào trang làm việc thì về trang đăng nhập; chủ đề Tối lưu vào tài khoản, giữ khi tải lại             | RB-97                   |
+| `live.spec.ts`        | Khách vào bằng PIN, giáo viên thấy người vào không cần tải lại (Socket.IO), bắt đầu phiên, khách thấy câu và đồng hồ, trả lời, giáo viên thấy 1/1; PIN sai báo lỗi | BR-GST-01, AC-02, AC-13 |
+| `assignment.spec.ts`  | Người học mở bài giao qua link, bắt đầu, chọn đáp án, tải lại vẫn còn, nộp bài                                                                                     | AC-04, AC-05, RB-13     |
+| `quiz-editor.spec.ts` | Giảng viên tạo quiz, soạn một câu, lưu tự động, tải lại vẫn còn nội dung                                                                                           | BR-TEA-02               |
+| `a11y.spec.ts`        | Quét axe-core theo WCAG 2.1 A, AA trên trang chủ, đăng nhập, vào phòng, khám phá, Quiz của tôi, Bài được giao; đỏ khi có vi phạm serious hoặc critical mới         | NFR, `DESIGN.md`        |
+
+Vi phạm a11y đã biết, chờ sửa ở web, ghi trong `KNOWN` của `a11y.spec.ts` kèm lý do. Hiện có `label-content-name-mismatch` (WCAG 2.5.3) ở logo, nút nhập PIN và nút tài khoản của thanh bên: `aria-label` không chứa chữ hiện trên màn. Sửa xong thì xoá dòng tương ứng. Báo cáo đầy đủ mỗi trang (cả vi phạm nhẹ) đính kèm vào kết quả test (`axe.json`).
+
+## 2. Chạy trên máy
+
+Cần database tạm đã migrate và seed như [e2e.md](e2e.md) mục 2. Lần đầu cài trình duyệt:
+
+```bash
+pnpm exec playwright install chromium
+```
+
+Mỗi terminal đặt biến môi trường trỏ vào database tạm, rồi chạy:
+
+```bash
+export DATABASE_URL=postgresql://postgres@localhost:55432/aquora_e2e DIRECT_URL=postgresql://postgres@localhost:55432/aquora_e2e AUTH_DEV_BYPASS=true
+```
+
+```bash
+pnpm nx e2e web-e2e
+```
+
+Playwright tự bật `nx serve api` (cổng 3333) và `next dev` (cổng 3000) với các biến dev bypass, hoặc dùng lại server đang chạy ở hai cổng đó. Server web đang chạy thì phải được bật với `NEXT_PUBLIC_AUTH_DEV_BYPASS=true`, nếu không test đăng nhập sẽ không qua. Lần đầu `next dev` biên dịch từng trang nên chậm hơn lần sau.
+
+Chạy một tệp, xem trình duyệt, mở báo cáo:
+
+```bash
+pnpm --dir apps/web-e2e exec playwright test src/live.spec.ts --headed
+```
+
+```bash
+pnpm --dir apps/web-e2e exec playwright show-report test-output/playwright/report
+```
+
+Giống CI (bản build, `next start`): build web với hai biến `NEXT_PUBLIC_AUTH_DEV_BYPASS=true`, `NEXT_PUBLIC_API_URL=http://localhost:3333/api/v1` bằng `pnpm --dir apps/web exec next build`, build API (`pnpm nx run api:build`), tắt server đang chạy ở cổng 3000, 3333, rồi chạy `CI=true pnpm nx e2e web-e2e`.
+
+## 3. Viết thêm test
+
+- Mỗi luồng một tệp trong `apps/web-e2e/src`. Đăng nhập bằng `loginAs(context, 'ha')` hay `pageAs(browser, 'ha')` (trang riêng cho người thứ hai, ví dụ giáo viên và khách cùng lúc); chuẩn bị dữ liệu bằng `apiAs('ha')` trong `src/support/fixtures.ts`.
+- Tìm phần tử theo vai trò và tên đọc được (`getByRole`, `getByLabel`), không theo class hay cấu trúc DOM. Không tìm được bằng vai trò thường là dấu hiệu màn hình thiếu nhãn cho trình đọc màn hình: sửa web.
+- Không chờ cố định (`waitForTimeout`) hay `networkidle`: dùng `expect(...).toBeVisible()`, tự chờ tới 15 giây.
+- Test tạo dữ liệu thì dọn ở `finally` (kết thúc phiên, đóng bài, xoá quiz). Tài khoản seed đổi cài đặt (giao diện, ngôn ngữ) thì trả lại giá trị cũ.
+- Chữ trên màn lấy từ bản tiếng Việt (`locale: 'vi-VN'`). Đổi chữ ở `apps/web/src/lib/i18n` thì sửa test theo.
+- Chỉ dùng dữ liệu HCMUS (`@hcmus.edu.vn`, mã môn `CSC…`).

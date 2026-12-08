@@ -133,6 +133,7 @@ Những điều dễ sai:
 | Kế hoạch kiểm thử, test case theo mô-đun             | `docs/testing/test-plan.md`, `docs/testing/test-cases/`                               |
 | Chạy bằng Docker, Dev Container                      | `docs/docker.md`                                                                      |
 | Kiểm thử e2e, bảng đối chiếu AC                      | `docs/testing/e2e.md`, `apps/api-e2e`                                                 |
+| Kiểm thử giao diện web (Playwright, a11y)            | `docs/testing/web-e2e.md`, `apps/web-e2e`                                             |
 | Vận hành, xem log, sự cố, chính sách dữ liệu pilot   | `docs/operations/runbook.md`, `docs/operations/data-policy.md`                        |
 | Môi trường staging, deploy, quay lại bản cũ          | `docs/staging.md`                                                                     |
 | Production, phát hành một bản, quay lại bản cũ       | `docs/production.md`                                                                  |
