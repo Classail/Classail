@@ -10,9 +10,12 @@ import {
   api,
   ApiError,
   authHeaders,
+  errorMessage,
   getDevAccountId,
+  isApiError,
   isTransientError,
   retryTransient,
+  setAccountSuspendedHandler,
   setDevAccountId,
 } from './api';
 import { getSupabase, signOut as supabaseSignOut } from './supabase';
@@ -46,6 +49,11 @@ type SessionState = {
   setUnread: (n: number) => void;
   status: SessionStatus;
   error: string;
+  /**
+   * Lý do phiên vừa bị kết thúc mà người dùng cần biết (tài khoản bị khoá, RB-118): trang đăng nhập hiện câu này. Xoá
+   * khi tải được hồ sơ (đăng nhập lại thành công).
+   */
+  notice: string;
   /** Đang thử lại /me vì máy chủ chưa phản hồi (đang ngủ hay khởi động lại); màn chờ báo cho người dùng. */
   waking: boolean;
   mode: Mode;
@@ -54,7 +62,11 @@ type SessionState = {
   setMode: (mode: Mode) => void;
   setActiveOrg: (orgId: string | null) => Promise<void>;
   /** `scope` như signOut của supabase.ts: mặc định `global`, trang quản trị truyền `local`. */
-  signOut: (scope?: 'global' | 'local') => Promise<void>;
+  signOut: (scope?: 'global' | 'local') => Promise<void>; /**
+   * API trả 403 ACCOUNT_SUSPENDED (RB-118): bỏ phiên trên trình duyệt (scope `local`, không gọi máy chủ Auth vì tài
+   * khoản đã bị cấm) và giữ `message` (câu máy chủ trả) để trang đăng nhập hiện.
+   */
+  endSuspended: (message: string) => Promise<void>;
 };
 
 export const useSession = create<SessionState>()((set, get) => ({
@@ -74,6 +86,7 @@ export const useSession = create<SessionState>()((set, get) => ({
   setUnread: (unread) => set({ unread }),
   status: 'loading',
   error: '',
+  notice: '',
   waking: false,
   mode: 'teacher',
   load: async () => {
@@ -92,10 +105,14 @@ export const useSession = create<SessionState>()((set, get) => ({
       const mode = saved && me.modes.includes(saved) ? saved : defaultMode(me);
       applyAccountTheme(me.theme);
       applyAccountLocale(me.locale);
-      set({ me, status: 'ready', error: '', waking: false, mode });
+      set({ me, status: 'ready', error: '', notice: '', waking: false, mode });
       void get().loadUnread();
       return me;
     } catch (e) {
+      if (isApiError(e, 'ACCOUNT_SUSPENDED')) {
+        await get().endSuspended(errorMessage(e));
+        return null;
+      }
       if (e instanceof ApiError && e.status === 401) {
         if (getDevAccountId()) setDevAccountId(null);
         set({ me: null, status: 'anonymous', error: '', waking: false });
@@ -133,6 +150,23 @@ export const useSession = create<SessionState>()((set, get) => ({
     await supabaseSignOut(scope);
     set({ me: null, status: 'anonymous', error: '', unread: 0 });
   },
+  endSuspended: async (message) => {
+    setDevAccountId(null);
+    // Đặt trạng thái trước: màn đang mở chuyển ngay sang đăng nhập; load() do SIGNED_OUT gọi lại không xoá notice.
+    set({
+      me: null,
+      status: 'anonymous',
+      error: '',
+      unread: 0,
+      waking: false,
+      notice: message,
+    });
+    try {
+      await supabaseSignOut('local');
+    } catch {
+      // Không xoá được phiên lưu trên trình duyệt: lần gọi API sau vẫn bị từ chối và quay lại đây.
+    }
+  },
 }));
 
 let started = false;
@@ -140,6 +174,9 @@ let started = false;
 export function startSession() {
   if (started) return;
   started = true;
+  setAccountSuspendedHandler(
+    (e) => void useSession.getState().endSuspended(errorMessage(e)),
+  );
   void useSession.getState().load();
   getSupabase()?.auth.onAuthStateChange((event) => {
     if (

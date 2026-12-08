@@ -231,6 +231,8 @@ export async function getSession() {
 /** Lỗi Supabase Auth (tiếng Anh) sang câu cho người dùng theo ngôn ngữ đang chọn. */
 export function authErrorMessage(err: unknown, fallback: string) {
   const msg = err instanceof Error ? err.message.toLowerCase() : '';
+  // Tài khoản bị quản trị nền tảng khoá (RB-118): Supabase Auth trả "User is banned".
+  if (msg.includes('banned')) return tr(aAuth, 'error.accountSuspended');
   if (msg.includes('email not confirmed'))
     return tr(aAuth, 'error.emailNotConfirmed');
   if (

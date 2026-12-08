@@ -13,9 +13,12 @@ export type PublicQuizListItem = Quiz & {
   _count: { questions: number };
 };
 
-/** Quiz kèm tên tác giả và câu hỏi đã sắp theo position. Có correctIndex: chỉ dùng trong service, không trả thẳng ra ngoài. */
+/**
+ * Quiz kèm tên tác giả, thời điểm tác giả bị khoá (RB-118, chỉ để policy chặn, không trả ra ngoài) và câu hỏi đã sắp
+ * theo position. Có correctIndex: chỉ dùng trong service, không trả thẳng ra ngoài.
+ */
 export type PublicQuizWithQuestions = Quiz & {
-  owner: Pick<Account, 'name'>;
+  owner: Pick<Account, 'name' | 'suspendedAt'>;
   questions: Question[];
 };
 
@@ -41,7 +44,7 @@ export const PUBLIC_QUIZZES_REPOSITORY = Symbol('PUBLIC_QUIZZES_REPOSITORY');
  */
 export interface PublicQuizzesRepository {
   /**
-   * Quiz PUBLISHED, PUBLIC và không bị ẩn. `q` tìm trong tên quiz, mô tả, tên tác giả, không phân biệt hoa thường
+   * Quiz PUBLISHED, PUBLIC, không bị ẩn và tác giả không bị khoá (RB-118). `q` tìm trong tên quiz, mô tả, tên tác giả, không phân biệt hoa thường
    * và dấu tiếng Việt (BR-GST-06). Thứ tự theo `orderBy` rồi theo id để phân trang không trùng, không sót.
    */
   listPublic(
@@ -51,7 +54,10 @@ export interface PublicQuizzesRepository {
   /** Quiz theo id kèm tên tác giả và câu hỏi, chưa lọc trạng thái (service kiểm tra qua policy). */
   findById(id: string): Promise<PublicQuizWithQuestions | null>;
 
-  /** Tăng plays thêm 1 bằng một câu lệnh nguyên tử (nhiều người chơi xong cùng lúc không mất lượt). */
+  /**
+   * Tăng plays thêm 1 bằng một câu lệnh nguyên tử (nhiều người chơi xong cùng lúc không mất lượt); quiz không còn
+   * công khai, bị ẩn hay tác giả bị khoá thì QUIZ_NOT_PUBLIC.
+   */
   incrementPlays(id: string): Promise<void>;
 
   /**

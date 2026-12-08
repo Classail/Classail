@@ -75,6 +75,8 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
         status: 'PUBLISHED',
         visibility: 'PUBLIC',
         publicHiddenAt: null,
+        // Chủ quiz bị quản trị nền tảng khoá thì quiz thôi hiện tới khi mở khoá (RB-118).
+        owner: { suspendedAt: null },
       };
       // Chạy song song, không bọc giao dịch: BEGIN và COMMIT tốn thêm hai lượt đi về database.
       const [items, total] = await Promise.all([
@@ -98,6 +100,7 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
       q.status = 'PUBLISHED'::"QuizStatus"
       AND q.visibility = 'PUBLIC'::"QuizVisibility"
       AND q.public_hidden_at IS NULL
+      AND a.suspended_at IS NULL
       AND (${folded('q.title')} OR ${folded('q.description')} OR ${folded('a.name')})`;
     const order = Prisma.raw(
       [
@@ -136,7 +139,7 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
     return this.prisma.db.quiz.findUnique({
       where: { id },
       include: {
-        owner: { select: { name: true } },
+        owner: { select: { name: true, suspendedAt: true } },
         questions: { orderBy: { position: 'asc' } },
       },
     });
@@ -150,6 +153,9 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
         AND status = 'PUBLISHED'::"QuizStatus"
         AND visibility = 'PUBLIC'::"QuizVisibility"
         AND public_hidden_at IS NULL
+        AND EXISTS (
+          SELECT 1 FROM accounts AS a WHERE a.id = quizzes.owner_id AND a.suspended_at IS NULL
+        )
     `;
     if (updatedRows === 0)
       throw new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.');

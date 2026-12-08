@@ -1,5 +1,6 @@
 import { tr } from './i18n/core';
 import { common } from './i18n/messages/common';
+import { signOut } from './supabase';
 import { useSession } from './session';
 
 jest.mock('./supabase', () => ({
@@ -109,5 +110,25 @@ describe('useSession.load khi API staging đang ngủ', () => {
     expect(await loadWithTimers()).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(useSession.getState().status).toBe('anonymous');
+  });
+
+  it('403 ACCOUNT_SUSPENDED (RB-118): đăng xuất trên trình duyệt, giữ câu máy chủ trả để trang đăng nhập hiện', async () => {
+    const detail = 'Tài khoản đã bị khoá. Liên hệ đội vận hành Aquora.';
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ code: 'ACCOUNT_SUSPENDED', detail }),
+      headers: new Headers(),
+    } as Response);
+
+    expect(await loadWithTimers()).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(signOut).toHaveBeenCalledWith('local');
+    expect(useSession.getState()).toMatchObject({
+      me: null,
+      status: 'anonymous',
+      error: '',
+      notice: detail,
+    });
   });
 });

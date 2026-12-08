@@ -4,11 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { tr } from '@aquora/web-core/i18n';
 import { aAuth } from '@aquora/web-core/i18n/messages/a-auth';
 import { P } from '../../routes';
-import { ForgotPage, VerifyEmailPage } from './AuthPages';
+import { ForgotPage, LoginPage, VerifyEmailPage } from './AuthPages';
 
 const nav = jest.fn();
 let search = new URLSearchParams();
 const load = jest.fn();
+/** Câu phiên giữ lại khi tài khoản bị khoá (RB-118); rỗng là không có. */
+let sessionNotice = '';
 const verifyEmailCode = jest.fn();
 const resetPasswordForEmail = jest.fn();
 const resendVerificationEmail = jest.fn();
@@ -37,10 +39,21 @@ jest.mock('@aquora/web-core/supabase', () => {
   };
 });
 
-jest.mock('@aquora/web-core/session', () => ({
-  useMe: () => null,
-  useSession: (pick: (s: { load: typeof load }) => unknown) => pick({ load }),
-}));
+jest.mock('@aquora/web-core/session', () => {
+  const state = () => ({
+    load,
+    waking: false,
+    notice: sessionNotice,
+    error: '',
+  });
+  return {
+    useMe: () => null,
+    useSession: Object.assign(
+      (pick: (s: ReturnType<typeof state>) => unknown) => pick(state()),
+      { getState: state },
+    ),
+  };
+});
 
 jest.mock('@aquora/web-core/api', () => ({
   devBypassEnabled: () => false,
@@ -89,6 +102,24 @@ const codeInput = () => screen.getByLabelText(tr(aAuth, 'code.label'));
 beforeEach(() => {
   jest.clearAllMocks();
   search = new URLSearchParams();
+  sessionNotice = '';
+});
+
+describe('LoginPage: tài khoản bị khoá (RB-118)', () => {
+  it('phiên vừa bị kết thúc vì khoá thì hiện câu máy chủ trả', () => {
+    sessionNotice = 'Tài khoản đã bị khoá. Liên hệ đội vận hành Aquora.';
+    render(<LoginPage />);
+    expect(screen.getByText(sessionNotice)).toBeInTheDocument();
+  });
+
+  it('Supabase báo tài khoản bị cấm thì đổi thành câu tài khoản bị khoá', () => {
+    const { authErrorMessage } = jest.requireActual(
+      '@aquora/web-core/supabase',
+    );
+    expect(authErrorMessage(new Error('User is banned'), 'x')).toBe(
+      tr(aAuth, 'error.accountSuspended'),
+    );
+  });
 });
 
 describe('VerifyEmailPage: nhập mã xác minh đăng ký', () => {
