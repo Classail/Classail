@@ -67,6 +67,11 @@ export const aUi = defineMessages(
       errorText: 'Kiểm tra kết nối mạng rồi bấm Thử lại.',
       loading: 'Đang tải',
     },
+    systemNotice: {
+      info: 'Thông báo',
+      warning: 'Cảnh báo',
+      dismiss: 'Ẩn thông báo',
+    },
     layout: {
       close: 'Đóng',
       locked: 'Đã khoá',
@@ -150,6 +155,11 @@ export const aUi = defineMessages(
       errorTitle: "Couldn't load data",
       errorText: 'Check your connection, then select Try again.',
       loading: 'Loading',
+    },
+    systemNotice: {
+      info: 'Notice',
+      warning: 'Warning',
+      dismiss: 'Dismiss notice',
     },
     layout: {
       close: 'Close',

@@ -49,6 +49,7 @@ export {
   type AvatarConfig,
 } from './Character';
 export { toast, Toaster } from './Toast';
+export { SystemNoticeBar } from './SystemNoticeBar';
 export {
   IllLoadingDrop,
   IllPaperBoat,
