@@ -15,8 +15,6 @@ import {
 import { P } from '../../routes';
 import { AccountMenu, LogoMark, WorkspaceLinks } from '../../shells';
 import { MyQuizzes } from '../teacher/MyQuizzes';
-import { ThemeSwitch } from '@aquora/ui';
-import { LanguageSwitch } from '@aquora/ui';
 import { PublicQuizSection } from './PublicQuizzes';
 import { tr, useT } from '@aquora/web-core/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
@@ -180,15 +178,8 @@ export function Landing() {
           <span className="sm md" style={{ flex: 1 }}>
             {t('landing.join')}
           </span>
-          {/* Đã đăng nhập: ngôn ngữ, giao diện đổi trong Cài đặt (menu tài khoản); khách đổi ở đây. */}
-          {me ? (
-            <AccountMenu compact />
-          ) : (
-            <>
-              <LanguageSwitch compact />
-              <ThemeSwitch compact />
-            </>
-          )}
+          {/* Ngôn ngữ, giao diện: khách theo trình duyệt; người đã đăng nhập đổi trong Cài đặt (RB-96, RB-97). */}
+          {me && <AccountMenu compact />}
         </header>
         <form
           onSubmit={(e) => void submit(e)}
@@ -296,7 +287,7 @@ export function Landing() {
       >
         <LogoMark wordmark={22} />
         <span style={{ flex: 1 }} />
-        {/* Đã đăng nhập: ngôn ngữ, giao diện đổi trong Cài đặt (menu tài khoản); khách đổi ở đây. */}
+        {/* Ngôn ngữ, giao diện: khách theo trình duyệt; người đã đăng nhập đổi trong Cài đặt (RB-96, RB-97). */}
         {me ? (
           <>
             <WorkspaceLinks />
@@ -304,8 +295,6 @@ export function Landing() {
           </>
         ) : (
           <>
-            <LanguageSwitch compact />
-            <ThemeSwitch compact />
             <Button to={P.login()} variant="ghost">
               {t('landing.signIn')}
             </Button>

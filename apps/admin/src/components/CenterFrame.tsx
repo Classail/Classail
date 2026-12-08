@@ -1,13 +1,12 @@
 'use client';
 
 import { BoatMark, Card, Wordmark } from '@aquora/ui';
-import { LanguageSwitch, ThemeSwitch } from '@aquora/ui';
 import { useT } from '@aquora/web-core/i18n';
 import { admin } from '../messages/admin';
 
 /**
  * Khung giữa trang cho đăng nhập, không có quyền, 404: logo kèm nhãn "Quản trị" để người dùng biết đang ở trang
- * quản trị chứ không phải trang học, chọn ngôn ngữ và chủ đề ở góc (chưa đăng nhập vẫn đổi được).
+ * quản trị chứ không phải trang học. Ngôn ngữ, giao diện theo trình duyệt; đăng nhập rồi đổi ở menu tài khoản (RB-96).
  */
 export function CenterFrame({
   children,
@@ -36,9 +35,6 @@ export function CenterFrame({
           <Wordmark size={20} />
           <span className="badge tone-neutral">{t('product')}</span>
         </span>
-        <span style={{ flex: 1 }} />
-        <LanguageSwitch compact />
-        <ThemeSwitch compact />
       </header>
       <main
         style={{

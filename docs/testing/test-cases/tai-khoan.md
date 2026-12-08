@@ -43,7 +43,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 | TC-ACC-035 | Chỉ chọn được tổ chức đã tham gia làm tổ chức đang làm việc        | RB-31, BR-TEA-01             | P2      | Unit     | Đã có    |
 | TC-ACC-036 | Đổi sang tiếng Anh, lựa chọn giữ theo tài khoản                    | AC-37, RB-96, BR-20, DR-27   | P2      | Web e2e  | Ứng viên |
 | TC-ACC-037 | Lỗi của máy chủ hiện tiếng Anh theo mã lỗi                         | AC-37, RB-96                 | P3      | Web e2e  | Ứng viên |
-| TC-ACC-038 | Khách chọn ngôn ngữ ở trang công khai, nhớ trên trình duyệt        | RB-96, BR-20                 | P3      | Web e2e  | Ứng viên |
+| TC-ACC-038 | Khách thấy ngôn ngữ theo trình duyệt, tự đăng ký nhận ngôn ngữ đó  | RB-96, BR-20                 | P3      | Web e2e  | Ứng viên |
 | TC-ACC-039 | Sáng, Tối, Theo máy; màn live giữ Sân khấu                         | AC-37, RB-97, BR-20, DR-27   | P2      | Web e2e  | Một phần |
 | TC-ACC-040 | API lựa chọn cá nhân: giá trị sai, body rỗng                       | RB-96, RB-97, DR-27          | P3      | Unit     | Đã có    |
 | TC-ACC-041 | Chế độ Tối giữ tương phản và nghĩa màu                             | RB-97, NFR-05                | P3      | Kiểm tay | Kiểm tay |
@@ -711,22 +711,24 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
   - Bước 1: hiện "The email doesn't match your account.", không hiện câu tiếng Việt của máy chủ.
   - Bước 2: thông báo giới hạn tần suất tiếng Anh, có số giây chờ.
 
-## TC-ACC-038: Khách chọn ngôn ngữ ở trang công khai, nhớ trên trình duyệt
+## TC-ACC-038: Khách thấy ngôn ngữ theo trình duyệt, tự đăng ký nhận ngôn ngữ đó
 
 - Đối chiếu: RB-96, BR-20
 - Ưu tiên: P3
 - Loại: Ngôn ngữ
 - Mức: Web e2e
-- Tự động: Ứng viên: Web e2e
-- Tiền điều kiện: Trình duyệt mới, chưa đăng nhập. Tài khoản `ha.nt@hcmus.edu.vn` đang lưu `locale: VI`.
+- Tự động: Một phần: `libs/shared/web-core/src/i18n/core.test.ts` (chọn ngôn ngữ theo danh sách ngôn ngữ của trình duyệt). Luồng trên trình duyệt: Ứng viên: Web e2e
+- Tiền điều kiện: Trình duyệt mới (chưa có `localStorage['aq-locale']`), chưa đăng nhập. Tài khoản `ha.nt@hcmus.edu.vn` đang lưu `locale: VI`.
 - Bước:
-  1. Mở `/`, bấm "EN" ở đầu trang.
-  2. Tải lại trang, mở `/explore`.
-  3. Đăng nhập bằng Hà.
+  1. Đặt ngôn ngữ trình duyệt `en-US`, mở `/`.
+  2. Đặt ngôn ngữ trình duyệt `ja-JP` (trình duyệt mới), mở `/`; rồi `vi-VN`, mở `/`.
+  3. Với trình duyệt `en-US`, đăng ký tài khoản mới `sv.moi@hcmus.edu.vn`.
+  4. Với trình duyệt `en-US`, đăng nhập bằng Hà.
 - Kết quả mong đợi:
-  - Bước 1: giao diện đổi tiếng Anh, không gọi `PATCH /me/preferences`; `localStorage['aq-locale']` lưu lựa chọn.
-  - Bước 2: vẫn tiếng Anh.
-  - Bước 3: sau khi tải `/me`, giao diện về tiếng Việt theo lựa chọn của tài khoản.
+  - Bước 1: giao diện tiếng Anh; đầu trang và chân trang không có nút đổi ngôn ngữ, giao diện.
+  - Bước 2: `ja-JP` hiện tiếng Anh; `vi-VN` hiện tiếng Việt.
+  - Bước 3: `GET /me` của tài khoản mới trả `locale: EN`.
+  - Bước 4: sau khi tải `/me`, giao diện về tiếng Việt theo lựa chọn của tài khoản.
 
 ## TC-ACC-039: Sáng, Tối, Theo máy; màn live giữ Sân khấu
 
