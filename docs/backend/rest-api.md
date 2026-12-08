@@ -214,6 +214,8 @@ Trạng thái gói (`PlanState`, RB-117): `NONE` chưa gán gói (dùng hạn m�
 
 Tạm khoá tổ chức hay tài khoản đã khoá, mở khoá cái không khoá (kể cả do quản trị khác vừa làm) trả `200` với trạng thái hiện tại, không ghi nhật ký lần hai. Tổ chức không tồn tại: `404 ORGANIZATION_NOT_FOUND`; tài khoản không tồn tại hay đã xoá: `404 ACCOUNT_NOT_FOUND`; gói: `404 PLAN_NOT_FOUND`; thông báo: `404 NOTICE_NOT_FOUND`.
 
+Khi tổ chức bị tạm khoá (RB-116), thành viên gọi tính năng của tổ chức đó (lớp, môn, bài giao, live lớp, cổng quản trị tổ chức, chọn làm tổ chức đang làm việc qua `PUT /me/active-organization`) nhận `403 ORG_SUSPENDED` "Tổ chức đang bị tạm khoá. Liên hệ đội vận hành Aquora." thay cho lỗi thiếu vai trò. Endpoint cần vai trò ở một tổ chức bất kỳ (ví dụ `GET /me/assignments`) chỉ trả `ORG_SUSPENDED` khi người gọi không còn tổ chức hoạt động nào có vai trò đó. Quiz riêng, live PIN tự do, tài khoản cá nhân vẫn dùng được; `GET /me` vẫn trả tổ chức bị khoá trong `memberships` và `modes` không đổi, để màn của tổ chức hiện câu báo khoá. Người ngoài tổ chức vẫn nhận lỗi vai trò như cũ, không biết tổ chức bị khoá.
+
 ### Quizzes (E3, SCRUM-91)
 
 | Phương thức | Đường dẫn                            | Quyền                     | Việc                                                               | Màn, quy tắc       |

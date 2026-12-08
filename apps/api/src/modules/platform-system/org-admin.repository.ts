@@ -1,3 +1,4 @@
+import type { PlanState } from '@aquora/contracts';
 import type { AuditLog, OrgRole, Plan } from '../../generated/prisma/client';
 
 /** Bộ lọc đã đổi kiểu cho danh sách tổ chức; trường trống thì không lọc. */
@@ -5,6 +6,10 @@ export interface OrgListFilter {
   q?: string;
   planId?: string;
   suspended?: boolean;
+  /** Dịch ra điều kiện ngày trên planExpiresAt theo `now`, khớp planStateOf (RB-117). */
+  planState?: PlanState;
+  /** Mốc tính trạng thái gói và lời mời còn hạn. */
+  now: Date;
   skip: number;
   take: number;
 }
@@ -37,9 +42,16 @@ export interface OrgDetailRow extends OrgListRow {
 export const ORG_ADMIN_REPOSITORY = Symbol('ORG_ADMIN_REPOSITORY');
 
 export interface OrgAdminRepository {
-  /** Mới tạo trước. Lọc planState làm ở service sau khi tính planStateOf (hoặc dịch ra điều kiện ngày). */
+  /** Mới tạo trước. planState dịch ra điều kiện ngày để phân trang đúng ở database. */
   list(filter: OrgListFilter): Promise<{ items: OrgListRow[]; total: number }>;
-  findDetail(orgId: string, since30d: Date): Promise<OrgDetailRow | null>;
+  /** Hạn mức thành viên của gói mã "standard" (tổ chức chưa gán gói dùng hạn mức này); null khi chưa có gói đó. */
+  standardMaxMembers(): Promise<number | null>;
+  /** `now`: mốc đếm lời mời còn hạn; `since30d`: mốc đầu của hoạt động 30 ngày. */
+  findDetail(
+    orgId: string,
+    now: Date,
+    since30d: Date,
+  ): Promise<OrgDetailRow | null>;
   /**
    * Khoá (at, reason) hoặc mở khoá (null, null). Ghi có điều kiện theo trạng thái hiện tại: khoá khi đang mở, mở khi
    * đang khoá; trả false khi trạng thái đã đổi (quản trị khác vừa làm) để service không ghi nhật ký hai lần.

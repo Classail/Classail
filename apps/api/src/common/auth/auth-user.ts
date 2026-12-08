@@ -18,4 +18,15 @@ export interface AuthUser {
   memberships: AuthMembership[];
   /** Quản trị nền tảng (RB-98); guard đọc từ accounts.is_platform_admin. Không có nghĩa là false. */
   isPlatformAdmin?: boolean;
+  /**
+   * Tổ chức đã tham gia (JOINED) nhưng đang bị quản trị nền tảng tạm khoá (RB-116). Guard bỏ các tổ chức này khỏi
+   * `memberships` và ghi id vào đây để requireAdminOf, requireTeacherRole, requireLearnerRole ném 403 ORG_SUSPENDED
+   * thay vì lỗi thiếu vai trò. Không có nghĩa là không tổ chức nào bị khoá.
+   */
+  suspendedOrgIds?: Id[];
+  /**
+   * Vai trò ở các tổ chức trong `suspendedOrgIds` (guard điền cùng lúc). Dùng để giao diện được dùng (modesFor) không
+   * đổi khi tổ chức bị khoá, và để require* không chỉ định tổ chức vẫn báo ORG_SUSPENDED đúng chỗ.
+   */
+  suspendedMemberships?: AuthMembership[];
 }

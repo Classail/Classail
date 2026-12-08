@@ -54,6 +54,13 @@ describe('Gate: lỗi tải dữ liệu', () => {
     expect(redirects).toEqual([P.forbiddenGeneric]);
   });
 
+  it('403 ORG_SUSPENDED hiện câu báo khoá của máy chủ tại chỗ, không sang trang Không có quyền (RB-116)', () => {
+    const detail = 'Tổ chức đang bị tạm khoá. Liên hệ đội vận hành Aquora.';
+    renderGate(new ApiError(403, 'ORG_SUSPENDED', detail));
+    expect(redirects).toEqual([]);
+    expect(screen.getByText(detail)).toBeInTheDocument();
+  });
+
   it('lỗi nghiệp vụ khác hiện thông báo của máy chủ, không gọi là lỗi mạng', () => {
     renderGate(new ApiError(404, 'SUBJECT_NOT_FOUND', 'Không có môn này.'));
     expect(redirects).toEqual([]);
