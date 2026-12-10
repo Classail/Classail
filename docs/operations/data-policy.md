@@ -78,6 +78,8 @@ Kết nối dùng HTTPS. Khoá secret của Supabase chỉ nằm ở API trên R
 | Lượt tự chơi theo tài khoản, đánh giá sao                | Theo quiz (xoá khi xoá quiz); xoá khi tài khoản bị xoá (RB-102). Không ai xem được ai đã chơi hay chấm bao nhiêu sao        |
 | Lịch sử điểm tự luận                                     | Theo bài làm; xoá khi xoá bài (RB-82)                                                                                       |
 
+Supabase Pro giữ các backup database hằng ngày trong 7 ngày; thời hạn này khớp với đề xuất ở bảng trên. Chính sách vẫn là bản nháp và thời hạn lưu giữ cần được chủ sản phẩm duyệt. Backup database không bao gồm object trong Supabase Storage.
+
 **Xoá tài khoản (RB-63 đến RB-65):** chính người dùng tự xoá trong trang tài khoản, xác nhận bằng email; không ai xoá hộ. Hệ thống ẩn danh: xoá họ tên, email và thông tin đăng nhập, kết quả và điểm giữ dưới tên "Tài khoản đã xoá" (`DELETED_ACCOUNT_NAME`) để báo cáo của giảng viên không đổi; MSSV trong danh sách lớp là dữ liệu của tổ chức, **[Cần chốt]** mặc định giữ. Bị chặn khi đang chủ trì live, có bài giao hay bài kiểm tra giấy đang mở, hoặc là quản trị tổ chức còn thành viên. Đang làm (SCRUM-174).
 
 **Tải dữ liệu của tôi (RB-66):** một tệp JSON gồm hồ sơ, tổ chức và vai trò, lớp, lượt làm và điểm đã công bố, live gắn với tài khoản, điểm kiểm tra giấy và tự luận đã công bố, quiz mình sở hữu; không có dữ liệu người khác, độ tin cậy hay chữ AI chép.

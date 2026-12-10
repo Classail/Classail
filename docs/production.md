@@ -13,14 +13,14 @@ Production là nơi giảng viên và sinh viên HCMUS dùng thật (pilot, bả
 
 ## Khác staging ở đâu
 
-|                         | Staging                                     | Production                                                            |
-| ----------------------- | ------------------------------------------- | --------------------------------------------------------------------- |
-| Khi nào cập nhật        | Tự động sau mỗi lần merge vào `main`        | Khi chủ dự án gắn tag hoặc bấm Run workflow, rồi bấm Approve          |
-| Dữ liệu                 | Seed HCMUS và dữ liệu thử                   | Chỉ dữ liệu thật, không seed, không tạo dữ liệu giả                   |
-| Đăng nhập nhanh, bypass | Có thể bật `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` | Không bao giờ đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`, `AUTH_DEV_BYPASS` |
-| Gói dịch vụ             | Free được (Render ngủ sau 15 phút)          | Không ngủ; Supabase Pro có sao lưu hằng ngày                          |
-| Thiếu cấu hình          | Workflow bỏ qua bước đó                     | Workflow đỏ                                                           |
-| Ai có khoá              | Nhóm dự án                                  | Chỉ người trực và người dự phòng (data-policy.md mục 5)               |
+|                         | Staging                                                                                                       | Production                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Khi nào cập nhật        | Tự động sau mỗi lần merge vào `main`                                                                          | Khi chủ dự án gắn tag hoặc bấm Run workflow, rồi bấm Approve          |
+| Dữ liệu                 | Seed HCMUS và dữ liệu thử                                                                                     | Chỉ dữ liệu thật, không seed, không tạo dữ liệu giả                   |
+| Đăng nhập nhanh, bypass | Có thể bật `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`                                                                   | Không bao giờ đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`, `AUTH_DEV_BYPASS` |
+| Gói dịch vụ             | Render Free (ngủ sau 15 phút); Supabase hiện Free, dự kiến nâng tổ chức lên Pro để có backup hằng ngày 7 ngày | Không ngủ; Supabase Pro có sao lưu hằng ngày                          |
+| Thiếu cấu hình          | Workflow bỏ qua bước đó                                                                                       | Workflow đỏ                                                           |
+| Ai có khoá              | Nhóm dự án                                                                                                    | Chỉ người trực và người dự phòng (data-policy.md mục 5)               |
 
 ## 1. Dựng lần đầu (chủ dự án, làm một lần)
 
