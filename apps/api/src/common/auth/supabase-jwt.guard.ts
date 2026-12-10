@@ -13,10 +13,11 @@ import {
   type JWTVerifyGetKey,
 } from 'jose';
 import type { Env } from '../../config/env.validation';
+import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AppError } from '../errors/app-error';
 import type { AuthUser } from './auth-user';
-import { IS_PUBLIC } from './public.decorator';
+import { ALLOW_WITHOUT_TERMS, IS_PUBLIC } from './public.decorator';
 
 const DEV_HEADER = 'x-dev-account-id';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,11 +28,11 @@ type Req = {
 };
 
 /**
- * Guard toàn cục (SCRUM-21): xác thực access token của Supabase Auth rồi gắn AuthUser vào request.
+ * Guard toàn cục (SCRUM-21): xác thực access token Supabase, gắn AuthUser và chặn tài khoản chưa đồng ý điều khoản.
  * - Token ký bằng khoá mới: kiểm tra qua JWKS (SUPABASE_JWKS_URL). Dự án cũ: SUPABASE_JWT_SECRET (HS256).
  * - Route có @Public(): không bắt buộc token.
  * - Phát triển: AUTH_DEV_BYPASS=true cho phép header X-Dev-Account-Id (id trong bảng accounts) thay token.
- * Guard chỉ trả lời "bạn là ai"; "bạn được làm gì" nằm ở policy của từng mô-đun.
+ * Quyền nghiệp vụ vẫn nằm ở policy từng mô-đun; ngoại lệ điều khoản dùng @AllowWithoutTerms (RB-62).
  */
 @Injectable()
 export class SupabaseJwtGuard implements CanActivate {
@@ -49,8 +50,13 @@ export class SupabaseJwtGuard implements CanActivate {
       ctx.getHandler(),
       ctx.getClass(),
     ]);
+    const allowWithoutTerms = this.reflector.getAllAndOverride<boolean>(
+      ALLOW_WITHOUT_TERMS,
+      [ctx.getHandler(), ctx.getClass()],
+    );
     const req = ctx.switchToHttp().getRequest<Req>();
-    const user = await this.authenticate(req.headers);
+    // HTTP áp dụng ngoại lệ theo route bên dưới; authenticate() của Socket.IO luôn chặn tài khoản chưa đồng ý.
+    const user = await this.authenticateWithoutTerms(req.headers);
 
     if (!user) {
       if (isPublic) return true;
@@ -59,18 +65,36 @@ export class SupabaseJwtGuard implements CanActivate {
         'Cần đăng nhập để dùng chức năng này.',
       );
     }
+    if (user.mustAcceptTerms && !allowWithoutTerms)
+      throw new AppError(
+        'TERMS_NOT_ACCEPTED',
+        'Bạn cần đồng ý Điều khoản sử dụng và Chính sách quyền riêng tư trước khi tiếp tục.',
+      );
     req.user = user;
     return true;
   }
 
   /**
    * Xác thực từ header Authorization (hoặc X-Dev-Account-Id khi bật AUTH_DEV_BYPASS).
-   * Không có thông tin đăng nhập thì null; token sai thì ném UNAUTHENTICATED.
-   * Gateway Socket.IO (live.gateway.ts) gọi lại hàm này lúc bắt tay để hai nơi xác thực giống nhau.
+   * Không có thông tin đăng nhập thì null; token sai hoặc chưa đồng ý điều khoản thì ném lỗi tương ứng.
+   * Gateway Socket.IO gọi hàm này khi bắt tay nên chủ phiên chưa đồng ý bị chặn.
    */
   async authenticate(headers: Req['headers']): Promise<AuthUser | null> {
+    const user = await this.authenticateWithoutTerms(headers);
+    if (user?.mustAcceptTerms)
+      throw new AppError(
+        'TERMS_NOT_ACCEPTED',
+        'Bạn cần đồng ý Điều khoản sử dụng và Chính sách quyền riêng tư trước khi tiếp tục.',
+      );
+    return user;
+  }
+
+  private async authenticateWithoutTerms(
+    headers: Req['headers'],
+  ): Promise<AuthUser | null> {
     const accountId = await this.resolveAccountId(headers);
-    return accountId ? this.loadUser(accountId) : null;
+    if (!accountId) return null;
+    return this.loadUser(accountId);
   }
 
   /** Trả id tài khoản từ token (hoặc header dev); không có thông tin đăng nhập thì null. */
@@ -148,6 +172,7 @@ export class SupabaseJwtGuard implements CanActivate {
         kind: true,
         email: true,
         name: true,
+        termsVersion: true,
         deletedAt: true,
         activeOrgId: true,
         isPlatformAdmin: true,
@@ -178,7 +203,12 @@ export class SupabaseJwtGuard implements CanActivate {
       );
     // Tài khoản bị quản trị nền tảng khoá (RB-118): từ chối mọi request có token, kể cả route @Public, để phiên đang
     // mở nhận lỗi ngay thay vì chờ token hết hạn. Khách không gửi token thì route @Public vẫn dùng được.
-    const { memberships: activeMemberships, suspendedAt, ...profile } = account;
+    const {
+      memberships: activeMemberships,
+      suspendedAt,
+      termsVersion,
+      ...profile
+    } = account;
     if (suspendedAt)
       throw new AppError(
         'ACCOUNT_SUSPENDED',
@@ -205,6 +235,7 @@ export class SupabaseJwtGuard implements CanActivate {
       .map(({ orgId, role }) => ({ orgId, role }));
     const user: AuthUser = {
       ...profile,
+      mustAcceptTerms: termsVersion !== LEGAL_TERMS_VERSION,
       memberships,
       ...(suspendedMemberships.length
         ? {

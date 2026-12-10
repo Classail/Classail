@@ -2,6 +2,7 @@
 // bài giao, lượt làm, phiên live ở đúng trạng thái cần thử mà không phụ thuộc endpoint tạo (có thể còn TODO).
 // Chạy lại nhiều lần được: mỗi lần đặt lại đúng trạng thái ban đầu và xoá dữ liệu test tạo ra lần trước.
 import type { Client } from 'pg';
+import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
 import {
   ACCOUNTS,
   ASSIGNMENTS,
@@ -99,9 +100,12 @@ async function upsertAccount(
   activeOrgId: string | null,
 ) {
   await db.query(
-    `insert into accounts (id, email, name, active_org_id) values ($1, $2, $3, $4)
-     on conflict (id) do update set email = excluded.email, name = excluded.name, active_org_id = excluded.active_org_id`,
-    [id, email, name, activeOrgId],
+    `insert into accounts (id, email, name, active_org_id, terms_version, terms_accepted_at)
+     values ($1, $2, $3, $4, $5, now())
+     on conflict (id) do update set email = excluded.email, name = excluded.name,
+       active_org_id = excluded.active_org_id, terms_version = excluded.terms_version,
+       terms_accepted_at = coalesce(accounts.terms_accepted_at, excluded.terms_accepted_at)`,
+    [id, email, name, activeOrgId, LEGAL_TERMS_VERSION],
   );
 }
 
@@ -164,6 +168,13 @@ async function accountsAndMembers(db: Client) {
     ORGS.hcmus,
   );
   await upsertAccount(db, ACCOUNTS.khoa, EMAILS.khoa, 'Nguyễn Đăng Khoa', null);
+  await upsertAccount(
+    db,
+    ACCOUNTS.terms,
+    EMAILS.terms,
+    'Tài khoản kiểm thử điều khoản',
+    null,
+  );
   // Seed đặt tổ chức đang làm việc; test PUT /me/active-organization có thể đổi.
   await db.query(
     `update accounts set active_org_id = $2 where id = any($1::uuid[])`,

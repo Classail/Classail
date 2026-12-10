@@ -18,6 +18,8 @@ export interface AuthUser {
   name: string;
   activeOrgId: Id | null;
   memberships: AuthMembership[];
+  /** Chưa đồng ý phiên bản điều khoản hiện hành (RB-62). Chỉ guard sử dụng để giới hạn request. */
+  mustAcceptTerms?: boolean;
   /** Quản trị nền tảng (RB-98); guard đọc từ accounts.is_platform_admin. Không có nghĩa là false. */
   isPlatformAdmin?: boolean;
   /**

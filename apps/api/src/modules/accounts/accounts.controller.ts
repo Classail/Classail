@@ -17,6 +17,7 @@ import type {
   MeResponse,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { AllowWithoutTerms } from '../../common/auth/public.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
@@ -39,6 +40,7 @@ export class AccountsController {
   constructor(private readonly accounts: AccountsService) {}
 
   @Get()
+  @AllowWithoutTerms()
   @ApiOperation({
     summary:
       'Hồ sơ, tổ chức, vai trò và giao diện được dùng (C-07, RB-43, RB-46)',
@@ -90,6 +92,7 @@ export class AccountsController {
   }
 
   @Post('terms-acceptance')
+  @AllowWithoutTerms()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Đồng ý điều khoản phiên bản hiện hành (RB-62, F36)',
@@ -102,6 +105,7 @@ export class AccountsController {
   }
 
   @Get('deletion-check')
+  @AllowWithoutTerms()
   @ApiOperation({
     summary: 'Có xoá được tài khoản không và lý do chặn (C-07, RB-65, F36)',
   })
@@ -110,6 +114,7 @@ export class AccountsController {
   }
 
   @Delete()
+  @AllowWithoutTerms()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary:
@@ -124,6 +129,7 @@ export class AccountsController {
 
   @RateLimit('exportData')
   @Get('export')
+  @AllowWithoutTerms()
   @ApiOperation({ summary: 'Tải dữ liệu của tôi (C-07, RB-66, F36)' })
   exportMyData(@CurrentUser() user: AuthUser): Promise<AccountExport> {
     return this.accounts.exportMyData(user);
