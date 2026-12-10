@@ -30,6 +30,8 @@ export const ACCOUNTS = {
   tuan: e2e(2),
   /** Tài khoản chưa thuộc tổ chức nào (fixtures). */
   khoa: e2e(3),
+  /** Tài khoản riêng cho kiểm tra đồng ý điều khoản (RB-62). */
+  terms: e2e(4),
 } as const;
 
 export type Who = keyof typeof ACCOUNTS;
@@ -47,6 +49,7 @@ export const EMAILS: Record<Who, string> = {
   dat: 'dat.kt@hcmus.edu.vn',
   tuan: 'tuan.ph@hcmus.edu.vn',
   khoa: 'khoa.nd@hcmus.edu.vn',
+  terms: 'terms.e2e@hcmus.edu.vn',
 };
 
 export const ORGS = {

@@ -38,6 +38,8 @@ export const ERROR_MESSAGES_EN: Record<
   ACTIVATION_EXPIRED: 'This activation link has expired. Ask for a new one.',
   TERMS_VERSION_OUTDATED:
     'The terms have changed. Reload the page to read them.',
+  TERMS_NOT_ACCEPTED:
+    'Accept the Terms of Use and Privacy Policy before continuing.',
   ACCOUNT_DELETE_CONFIRM_MISMATCH: "The email doesn't match your account.",
   ACCOUNT_DELETE_BLOCKED: "Your account can't be deleted yet.",
   QUIZ_NOT_FOUND: "We couldn't find this quiz.",

@@ -1,10 +1,17 @@
-import { type INestApplication, NotImplementedException } from '@nestjs/common';
+import {
+  type ExecutionContext,
+  type INestApplication,
+  NotImplementedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
 import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import { Test } from '@nestjs/testing';
 import {
   LIVE_SIGNAL_REASONS,
   LIVE_SOCKET,
+  LEGAL_TERMS_VERSION,
   type LiveSignal,
   type LiveSignalReason,
 } from '@aquora/contracts';
@@ -12,6 +19,10 @@ import type { AddressInfo } from 'node:net';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { hashToken } from '../../common/auth/participant-token.decorator';
+import {
+  ALLOW_WITHOUT_TERMS,
+  IS_PUBLIC,
+} from '../../common/auth/public.decorator';
 import { SupabaseJwtGuard } from '../../common/auth/supabase-jwt.guard';
 import { AppError } from '../../common/errors/app-error';
 import { EVENTS, type LiveChangedEvent } from '../../common/events';
@@ -29,6 +40,103 @@ jest.mock('jose', () => ({}));
 const NOW = new Date('2026-11-07T08:00:00.000Z');
 const SESSION = '44444444-4444-4444-8444-444444444444';
 const OTHER_SESSION = '55555555-5555-4555-8555-555555555555';
+
+describe('SupabaseJwtGuard: chặn API khi chưa đồng ý điều khoản (RB-62)', () => {
+  function setupGuard(
+    termsVersion: string | null,
+    options: { public?: boolean; allowWithoutTerms?: boolean } = {},
+  ) {
+    const request = {
+      headers: { 'x-dev-account-id': HA.id },
+    };
+    const reflector = {
+      getAllAndOverride: jest.fn((key: string) =>
+        key === IS_PUBLIC
+          ? (options.public ?? false)
+          : key === ALLOW_WITHOUT_TERMS
+            ? (options.allowWithoutTerms ?? false)
+            : undefined,
+      ),
+    };
+    const prisma = {
+      db: {
+        account: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: HA.id,
+            email: HA.email,
+            name: HA.name,
+            termsVersion,
+            deletedAt: null,
+            activeOrgId: null,
+            isPlatformAdmin: false,
+            suspendedAt: null,
+            memberships: [],
+          }),
+        },
+      },
+    };
+    const config = {
+      get: jest.fn((key: string) =>
+        key === 'AUTH_DEV_BYPASS' ? 'true' : undefined,
+      ),
+    };
+    const guard = new SupabaseJwtGuard(
+      reflector as unknown as Reflector,
+      config as unknown as ConfigService<never, true>,
+      prisma as never,
+    );
+    const context = {
+      getHandler: () => ({}),
+      getClass: () => ({}),
+      switchToHttp: () => ({ getRequest: () => request }),
+    } as unknown as ExecutionContext;
+    return { guard, context, request, prisma };
+  }
+
+  it('từ chối request đã đăng nhập khi termsVersion chưa đồng ý', async () => {
+    const { guard, context } = setupGuard(null);
+    await expect(guard.canActivate(context)).rejects.toMatchObject({
+      status: 403,
+      code: 'TERMS_NOT_ACCEPTED',
+    });
+  });
+
+  it.each([
+    ['GET /me', 'GET /me'],
+    ['POST /me/terms-acceptance', 'POST /me/terms-acceptance'],
+    ['GET /me/deletion-check', 'GET /me/deletion-check'],
+    ['DELETE /me', 'DELETE /me'],
+    ['GET /me/export', 'GET /me/export'],
+  ])('cho phép %s khi tài khoản chưa đồng ý', async () => {
+    const { guard, context, request } = setupGuard(null, {
+      allowWithoutTerms: true,
+    });
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(request).toHaveProperty('user.mustAcceptTerms', true);
+  });
+
+  it('tài khoản đã đồng ý vẫn gọi được API bình thường', async () => {
+    const { guard, context } = setupGuard(LEGAL_TERMS_VERSION);
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+  });
+
+  it('route @Public vẫn mở cho khách live không gửi token', async () => {
+    const { guard, context, prisma } = setupGuard(null, { public: true });
+    const request = context.switchToHttp().getRequest<{
+      headers: Record<string, string | undefined>;
+    }>();
+    request.headers = {};
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(prisma.db.account.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('chặn bắt tay Socket.IO của tài khoản chưa đồng ý', async () => {
+    const { guard } = setupGuard(null);
+    await expect(
+      guard.authenticate({ 'x-dev-account-id': HA.id }),
+    ).rejects.toMatchObject({ code: 'TERMS_NOT_ACCEPTED' });
+  });
+});
 
 const HA: AuthUser = {
   kind: 'REGULAR',

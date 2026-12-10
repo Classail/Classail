@@ -1,5 +1,6 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
+import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { EVENTS } from '../../common/events';
@@ -683,6 +684,7 @@ describe('SupabaseJwtGuard: chưa kích hoạt (SCRUM-186)', () => {
         activeOrgId: null,
         isPlatformAdmin: false,
         suspendedAt: null,
+        termsVersion: LEGAL_TERMS_VERSION,
         memberships: [
           {
             orgId: HCMUS,
@@ -701,6 +703,7 @@ describe('SupabaseJwtGuard: chưa kích hoạt (SCRUM-186)', () => {
         activeOrgId: HCMUS,
         isPlatformAdmin: false,
         suspendedAt: null,
+        termsVersion: LEGAL_TERMS_VERSION,
         memberships: [
           {
             orgId: HCMUS,
