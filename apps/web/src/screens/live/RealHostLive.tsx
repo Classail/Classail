@@ -29,6 +29,9 @@ import { HostChoice } from '@aquora/ui';
 import styles from './live.module.css';
 import { common, tr, useT } from '@aquora/web-core/i18n';
 import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
+import { useSoundPlayer } from '@/lib/sound/useSound';
+import { HOST_SOUNDS, secondsUntil, useHostLiveSounds } from './liveSounds';
+import { SoundControl } from './SoundControl';
 
 export default function RealHostLive() {
   const { sid = '' } = useParams();
@@ -263,6 +266,20 @@ export default function RealHostLive() {
     };
   }, [sid, session?.status, boardAttempt]);
 
+  // Âm thanh màn chiếu (SCRUM-344): nhạc và tiếng báo theo trạng thái phiên; nút bật tắt ở đầu trang.
+  const sound = useSoundPlayer('host', HOST_SOUNDS);
+  useHostLiveSounds(sound.player, {
+    status: session?.status,
+    advanceMode: session?.advanceMode,
+    currentIndex: session?.currentIndex,
+    questionEndsAt: session?.questionEndsAt,
+    clockOffset,
+    peopleCount: people.length,
+    resultsIndex:
+      results && results.index === session?.currentIndex ? results.index : null,
+    boardShown: session?.status === 'ENDED' && !boardHidden && !!board,
+  });
+
   if (accessError)
     return (
       <HostShell title={t('title')}>
@@ -347,6 +364,7 @@ export default function RealHostLive() {
         />
       }
       right={t('peopleCount', { count: people.length })}
+      tools={<SoundControl player={sound.player} state={sound.state} volume />}
       footer={
         <div
           ref={controlsRef}
@@ -373,7 +391,7 @@ export default function RealHostLive() {
                 onClick={() => {
                   const index = session.currentIndex;
                   if (index === null) return;
-                  if (secondsLeft(session.questionEndsAt, clockOffset) > 0)
+                  if (secondsUntil(session.questionEndsAt, clockOffset) > 0)
                     setConfirmation({ kind: 'next', fromIndex: index });
                   else void act(() => liveApi.next(sid, index));
                 }}
@@ -980,15 +998,6 @@ function HostLeaderboard({ board }: { board: LeaderboardView }) {
   );
 }
 
-/** Số giây còn lại tới `endsAt` theo giờ máy chủ (đã trừ độ lệch đồng hồ); 0 khi không có hạn hoặc đã hết. */
-function secondsLeft(endsAt: string | null, clockOffset: number): number {
-  if (!endsAt) return 0;
-  return Math.max(
-    0,
-    Math.ceil((Date.parse(endsAt) - performance.now() - clockOffset) / 1000),
-  );
-}
-
 /**
  * Đồng hồ đếm ngược của câu đang mở. Tự đếm mỗi 250 ms trong component riêng để chỉ dòng chữ này vẽ lại, không
  * kéo cả màn chủ phiên và danh sách người tham gia vẽ lại 4 lần mỗi giây (SCRUM-289).
@@ -1002,10 +1011,10 @@ function SecondsLeft({
 }) {
   const t = useT(bLiveHost);
   const [seconds, setSeconds] = useState(() =>
-    typeof performance === 'undefined' ? 0 : secondsLeft(endsAt, clockOffset),
+    typeof performance === 'undefined' ? 0 : secondsUntil(endsAt, clockOffset),
   );
   useEffect(() => {
-    const tick = () => setSeconds(secondsLeft(endsAt, clockOffset));
+    const tick = () => setSeconds(secondsUntil(endsAt, clockOffset));
     tick();
     const clock = setInterval(tick, 250);
     return () => clearInterval(clock);

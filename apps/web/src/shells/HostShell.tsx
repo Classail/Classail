@@ -4,12 +4,14 @@ import { RoleDot } from '@aquora/ui';
 
 /**
  * Host khi chiếu (T-05 → T-07): Sân khấu (`theme-stage`, nền tối phẳng), không thanh bên, chữ từ 20px trở lên.
- * Trên cùng: tên quiz + nhãn trạng thái + ô vai trò (màu + biểu tượng) + số người. Dưới: hàng điều khiển ở góc phải.
+ * Trên cùng: tên quiz + nhãn trạng thái + ô vai trò (màu + biểu tượng) + số người + công cụ (âm thanh). Dưới: hàng
+ * điều khiển ở góc phải.
  */
 export function HostShell({
   title,
   badge,
   right,
+  tools,
   children,
   footer,
   banner,
@@ -17,6 +19,8 @@ export function HostShell({
   title: React.ReactNode;
   badge?: React.ReactNode;
   right?: React.ReactNode;
+  /** Nút luôn thấy ở góc phải đầu trang, ví dụ bật tắt âm thanh (SCRUM-344). */
+  tools?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
   banner?: React.ReactNode;
@@ -49,6 +53,7 @@ export function HostShell({
         <span className="md" style={{ color: 'var(--text-muted)' }}>
           {right}
         </span>
+        {tools}
       </header>
       {banner}
       <main

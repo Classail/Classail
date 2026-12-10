@@ -33,6 +33,8 @@ import { getSupabase } from '@aquora/web-core/supabase';
 import { tr, useLocale, useT } from '@aquora/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
+import { useSoundPlayer } from '@/lib/sound/useSound';
+import { SoundControl } from './SoundControl';
 import { LIVE_NAME_MAX_LENGTH, randomLiveName } from './randomName';
 
 const fmt = (digits: string) =>
@@ -65,6 +67,8 @@ export default function JoinRoom() {
   const [authReady, setAuthReady] = useState(false);
   const pinRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  // Bật âm thanh trước khi vào phòng; mặc định tắt (SCRUM-344). Màn này không phát tiếng nào.
+  const sound = useSoundPlayer('player');
 
   useEffect(() => {
     if (!live || live.kind !== 'CLASS' || !accountEmail) return;
@@ -185,9 +189,10 @@ export default function JoinRoom() {
       role={live?.kind === 'CLASS' ? 'learner' : 'guest'}
       title={live ? live.title : t('join.title')}
       right={
-        live?.status === 'WAITING' ? (
-          <StatusBadge kind="live-waiting" />
-        ) : undefined
+        <>
+          {live?.status === 'WAITING' && <StatusBadge kind="live-waiting" />}
+          <SoundControl player={sound.player} state={sound.state} compact />
+        </>
       }
       footer={footer}
     >
