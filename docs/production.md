@@ -41,6 +41,23 @@ Làm sau khi staging đã chạy ([staging.md](staging.md) mục 1), vì product
 8. **Storage → New bucket**: tên `paper-sheets`, **tắt Public bucket**, giới hạn kích thước tệp 5 MB, MIME `image/jpeg`. Ảnh phiếu trắc nghiệm và tự luận lưu ở đây ([backend/paper-exams.md](backend/paper-exams.md) mục 5); chưa có bucket thì gửi ảnh trang phiếu trả `503 FILE_STORAGE_UNAVAILABLE`.
 9. **Storage → New bucket**: tên `quiz-covers`, **tắt Public bucket**, giới hạn kích thước tệp 2 MB, MIME `image/webp` (API đã đổi mọi ảnh sang WebP trước khi lưu). Ảnh bìa quiz lưu ở đây, web nhận URL ký có hạn 1 giờ (BRD v1.0 RB-101, [backend/rest-api.md](backend/rest-api.md) mục Quizzes); chưa có bucket thì `PUT /quizzes/{id}/cover` trả `503 FILE_STORAGE_UNAVAILABLE`, danh sách quiz vẫn hiện nhưng không có ảnh bìa.
 
+### 1.1b Cloudflare R2: ảnh bìa quiz
+
+Aquora dùng song song hai kho tệp ([ADR-0012](adr/0012-luu-tru-tep-r2-va-supabase.md), F88, SCRUM-343): **R2** cho tệp được tải nhiều lần, hiện là ảnh bìa quiz (R2 không tính phí băng thông tải xuống); **Supabase Storage** cho tệp nhỏ, ít khi tải, và ảnh phiếu `paper-sheets` (có MSSV, giữ ở Supabase theo [data-policy.md](operations/data-policy.md)).
+
+1. Cloudflare → **R2 Object Storage**: bật R2 (Cloudflare yêu cầu thêm phương thức thanh toán, gói miễn phí vẫn áp dụng). Kiểm hạn mức miễn phí trên trang giá chính thức của R2.
+2. **Create bucket** `aquora-prod`, **Location: Automatic** với gợi ý **Asia-Pacific (APAC)**. Không bật Public access, không gắn tên miền công khai: web chỉ nhận URL ký có hạn (RB-101).
+3. **Manage API tokens → Create API token**: quyền **Object Read & Write**, chỉ áp cho bucket `aquora-prod`, không đặt hạn. Chép **Access Key ID** và **Secret Access Key** (chỉ hiện một lần) vào Render (mục 1.2); **Account ID** ở trang tổng quan R2.
+4. Dựng mới từ đầu thì không cần bucket `quiz-covers` trên Supabase khi đã đặt biến R2 (bước 9 mục 1.1 bỏ qua được).
+5. **Đang có ảnh bìa trong bucket `quiz-covers` của Supabase thì chuyển kho đúng thứ tự sau**, vì API chỉ đọc, thay và xoá ảnh ở kho đang chọn (`R2_*` có thì R2, không thì Supabase), không tự chép giữa hai kho:
+   1. Chép toàn bộ tệp sang R2 trước: `rclone copy` từ S3 của Supabase Storage (bucket `quiz-covers`) sang bucket R2, khoá đích `quiz-covers/<đường dẫn cũ>`; chạy lại `rclone copy` lần nữa ngay trước khi đổi biến để lấy ảnh vừa tải lên trong lúc chép.
+   2. Chỉ khi đã chép xong mới đặt bốn biến `R2_*` trên Render (mục 1.2) và khởi động lại API. Từ lúc này mọi ảnh mới, thay ảnh và xoá ảnh đều ở R2.
+   3. Sau khi kiểm tra ảnh bìa hiện đúng, mới xoá bucket `quiz-covers` trên Supabase. Tệp còn lại ở Supabase sau khi đã đổi sang R2 là **tệp mồ côi**: thay ảnh hay xoá quiz chỉ xoá bản ở R2, bản ở Supabase không ai xoá và vẫn tính dung lượng.
+
+   Làm ngược thứ tự (đặt biến trước, chép sau) thì ảnh cũ không hiện cho tới khi chép xong, và ảnh bị thay hay xoá trong khoảng đó vẫn còn bản ở Supabase, thành tệp mồ côi.
+
+6. Bản sao lưu hằng ngày của Supabase chỉ chứa database, không có tệp ở R2; R2 cũng không tự sao lưu: ảnh bìa xoá nhầm không khôi phục được nếu không sao lưu riêng bucket R2 (ví dụ `rclone sync` theo lịch về nơi khác). Ghi giới hạn này và cách sao lưu R2 trong biên bản sao lưu, khôi phục ([runbook.md](operations/runbook.md) mục 6, ADR-0012).
+
 ### 1.2 Render: API
 
 1. Dùng lại Registry Credential đọc GHCR đã tạo cho staging.
@@ -48,20 +65,21 @@ Làm sau khi staging đã chạy ([staging.md](staging.md) mục 1), vì product
 3. Vùng **Singapore**; gói trả phí thấp nhất không ngủ. **Health Check Path:** `/api/v1/health`. **Auto-Deploy:** tắt (workflow gọi Deploy Hook).
 4. **Environment:**
 
-   | Biến                                                    | Giá trị                                                                                                             |
-   | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-   | `NODE_ENV`                                              | `production`                                                                                                        |
-   | `WEB_ORIGIN`                                            | địa chỉ web production, rồi trang quản trị production (cách nhau bằng dấu phẩy; địa chỉ đầu là web, dùng cho email) |
-   | `DATABASE_URL`                                          | Transaction pooler (cổng 6543) của `aquora-prod`                                                                    |
-   | `SUPABASE_URL`                                          | `https://<ref>.supabase.co` của `aquora-prod`                                                                       |
-   | `SUPABASE_SECRET_KEY`                                   | khoá `sb_secret_…` của `aquora-prod`                                                                                |
-   | `SUPABASE_JWKS_URL`                                     | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`                                                           |
-   | `REDIS_URL`                                             | Internal URL của Key Value production (mục 1.3)                                                                     |
-   | `TRUST_PROXY`                                           | `1` (bắt buộc, thiếu thì API không khởi động)                                                                       |
-   | `SENTRY_DSN`                                            | DSN dự án `aquora-api` (cùng dự án Sentry với staging, khác environment)                                            |
-   | `SENTRY_ENVIRONMENT`                                    | `production`                                                                                                        |
-   | `GEMINI_API_KEY`                                        | để trống ở v1.0: AI tạm dừng (chốt 29/11/2026, ADR-0007); v1.1 chỉ đặt khi dự án Google Cloud đã bật Cloud Billing  |
-   | `ESSAY_AI_BUDGET_EXAM_USD`, `ESSAY_AI_BUDGET_MONTH_USD` | hạn mức chi cho chấm tự luận bằng AI, xem `apps/api/.env.example`                                                   |
+   | Biến                                                                     | Giá trị                                                                                                             |
+   | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+   | `NODE_ENV`                                                               | `production`                                                                                                        |
+   | `WEB_ORIGIN`                                                             | địa chỉ web production, rồi trang quản trị production (cách nhau bằng dấu phẩy; địa chỉ đầu là web, dùng cho email) |
+   | `DATABASE_URL`                                                           | Transaction pooler (cổng 6543) của `aquora-prod`                                                                    |
+   | `SUPABASE_URL`                                                           | `https://<ref>.supabase.co` của `aquora-prod`                                                                       |
+   | `SUPABASE_SECRET_KEY`                                                    | khoá `sb_secret_…` của `aquora-prod`                                                                                |
+   | `SUPABASE_JWKS_URL`                                                      | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`                                                           |
+   | `REDIS_URL`                                                              | Internal URL của Key Value production (mục 1.3)                                                                     |
+   | `TRUST_PROXY`                                                            | `1` (bắt buộc, thiếu thì API không khởi động)                                                                       |
+   | `SENTRY_DSN`                                                             | DSN dự án `aquora-api` (cùng dự án Sentry với staging, khác environment)                                            |
+   | `SENTRY_ENVIRONMENT`                                                     | `production`                                                                                                        |
+   | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | khoá R2 của bucket `aquora-prod` (mục 1.1b); đặt đủ cả bốn hoặc bỏ trống cả bốn                                     |
+   | `GEMINI_API_KEY`                                                         | để trống ở v1.0: AI tạm dừng (chốt 29/11/2026, ADR-0007); v1.1 chỉ đặt khi dự án Google Cloud đã bật Cloud Billing  |
+   | `ESSAY_AI_BUDGET_EXAM_USD`, `ESSAY_AI_BUDGET_MONTH_USD`                  | hạn mức chi cho chấm tự luận bằng AI, xem `apps/api/.env.example`                                                   |
 
    Không đặt `AUTH_DEV_BYPASS` (API từ chối khởi động nếu bật ở production). `PORT` do Render tự đặt. Thiếu biến bắt buộc thì API không khởi động và ghi rõ biến nào trong log.
 

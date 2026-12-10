@@ -170,6 +170,8 @@
   },
   "dependencies": {
     "@aquora/contracts": "workspace:*",
+    "@aws-sdk/client-s3": "^3.1187.0",
+    "@aws-sdk/s3-request-presigner": "^3.1187.0",
     "@google/genai": "3.6.1",
     "@nestjs/common": "^11.2.8",
     "@nestjs/config": "^4.0.4",

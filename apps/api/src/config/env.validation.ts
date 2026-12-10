@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  Matches,
   Max,
   Min,
   validateSync,
@@ -99,6 +100,31 @@ export class Env {
   @IsString()
   SENTRY_DSN?: string;
 
+  /**
+   * Cloudflare R2 cho ảnh bìa quiz (F88): mã tài khoản Cloudflare, khoá API của R2 (quyền Object Read & Write trên
+   * đúng bucket của môi trường) và tên bucket. Đặt đủ cả bốn thì ảnh bìa lưu ở R2; bỏ trống cả bốn thì dùng bucket
+   * `quiz-covers` của Supabase Storage. Chỉ ở máy chủ, không commit.
+   */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9a-f]{32}$/, {
+    message:
+      'mã tài khoản Cloudflare gồm 32 ký tự hex thường (trang tổng quan R2 → Account ID)',
+  })
+  R2_ACCOUNT_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  R2_ACCESS_KEY_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  R2_SECRET_ACCESS_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  R2_BUCKET?: string;
+
   /** Commit đang chạy, Render tự đặt; trang tổng quan hệ thống hiện 7 ký tự đầu làm phiên bản API (F67). */
   @IsOptional()
   @IsString()
@@ -184,6 +210,18 @@ export function validateEnv(raw: Record<string, unknown>): Env {
         'TRUST_PROXY: bắt buộc ở production (Render: 1) để giới hạn tần suất theo IP thật của người gọi; thiếu thì mọi người dùng chung một bộ đếm',
       );
   }
+
+  const r2Keys = [
+    'R2_ACCOUNT_ID',
+    'R2_ACCESS_KEY_ID',
+    'R2_SECRET_ACCESS_KEY',
+    'R2_BUCKET',
+  ] as const;
+  const r2Set = r2Keys.filter((key) => env[key]);
+  if (r2Set.length > 0 && r2Set.length < r2Keys.length)
+    problems.push(
+      `${r2Keys.filter((key) => !env[key]).join(', ')}: thiếu, phải đặt đủ cả bốn biến R2 hoặc bỏ trống cả bốn`,
+    );
 
   if (problems.length)
     throw new Error(
