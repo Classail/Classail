@@ -2,7 +2,7 @@
 
 import { Bell, Key } from 'lucide-react';
 import { Link } from '@aquora/web-core/router';
-import { BoatMark, Wordmark } from '@aquora/ui';
+import { BoatMark, BrandLockup, Wordmark } from '@aquora/ui';
 import { Ic } from '@aquora/ui';
 import { P } from '../routes';
 import { useSession } from '@aquora/web-core/session';
@@ -10,23 +10,19 @@ import { useT } from '@aquora/web-core/i18n';
 import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 
 /**
- * Logo Aquora (Thuyền giấy) ở thanh bên và đầu trang. Có `wordmark` thì vẽ thêm chữ "Aquora" vẽ tay ngay sau logo;
- * trả về fragment để khoảng cách giữa logo và chữ theo `gap` của khung cha như trước.
+ * Logo Aquora (thuyền gấp phẳng) ở thanh bên và đầu trang. Có `wordmark` thì vẽ ô + chữ "Aquora" (`BrandLockup`: chữ
+ * bằng ô / 1,5, ô cách chữ 0,42em).
  */
 export function LogoMark({
   size = 36,
   wordmark,
 }: {
+  /** Cỡ ô logo (px). */
   size?: number;
-  /** Cỡ chữ "Aquora" gõ phông cũ ở chỗ đặt; chữ vẽ tay cao 1,15 × cỡ này. */
-  wordmark?: number;
+  /** Vẽ thêm chữ "Aquora" sau ô. */
+  wordmark?: boolean;
 }) {
-  return (
-    <>
-      <BoatMark size={size} />
-      {wordmark !== undefined && <Wordmark size={wordmark} />}
-    </>
-  );
+  return wordmark ? <BrandLockup size={size} /> : <BoatMark size={size} />;
 }
 
 /**
@@ -52,7 +48,8 @@ export function Brand() {
     >
       <LogoMark size={32} />
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <Wordmark size={20} />
+        {/* Chữ bằng ô / 1,5 như lockup (ô 32, chữ 21); dòng phụ nằm dưới chữ. */}
+        <Wordmark size={21} />
         <span className="cap muted">{t('tagline')}</span>
       </span>
     </Link>

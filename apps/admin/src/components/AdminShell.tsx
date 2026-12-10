@@ -219,7 +219,8 @@ export function AdminShell({
       <BoatMark size={32} />
       {!collapsed && (
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <Wordmark size={20} />
+          {/* Chữ bằng ô / 1,5 như lockup (ô 32, chữ 21); dòng phụ nằm dưới chữ. */}
+          <Wordmark size={21} />
           <span className="cap muted">{ta('product')}</span>
         </span>
       )}

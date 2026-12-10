@@ -661,6 +661,19 @@
   .ill .il-f-board {
     fill: var(--ill-board);
   }
+  /* Thuyền gấp phẳng (buồm, thân; nửa trái sáng, nửa phải đậm hơn), màu theo token --ill-boat-* */
+  .ill .il-f-boat-sail {
+    fill: var(--ill-boat-sail);
+  }
+  .ill .il-f-boat-sail-shade {
+    fill: var(--ill-boat-sail-shade);
+  }
+  .ill .il-f-boat-hull {
+    fill: var(--ill-boat-hull);
+  }
+  .ill .il-f-boat-hull-shade {
+    fill: var(--ill-boat-hull-shade);
+  }
   .ill .il-f-c {
     fill: var(--ill-c);
   }
@@ -706,9 +719,13 @@
   .ill .il-s-wave {
     stroke: var(--ill-wave);
   }
-  /* Đặt hình trên khối xanh biển (khối Mở phòng live): nét sóng đổi sang xanh thép */
+  /* Đặt hình trên khối xanh biển (khối Mở phòng live): nét sóng đổi sang xanh thép, thuyền dùng màu logo */
   .ill-on-deep {
     --ill-wave: var(--sea-steel);
+    --ill-boat-sail: #ffffff;
+    --ill-boat-sail-shade: #7fe0f5;
+    --ill-boat-hull: #ffffff;
+    --ill-boat-hull-shade: #cdeff8;
   }
   /* Sân khấu tối: giấy của hình vẽ tay là xanh biển (--ill-paper-stage), nét kem theo --ink */
   .theme-stage .ill .il-f-paper {

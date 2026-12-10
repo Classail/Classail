@@ -57,7 +57,7 @@ export function PublicShell({
             color: 'var(--ink)',
           }}
         >
-          <LogoMark wordmark={20} />
+          <LogoMark wordmark />
         </Link>
         {nav && (
           <span

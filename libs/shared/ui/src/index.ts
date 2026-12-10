@@ -86,7 +86,7 @@ export {
   IllDrawSticks,
   IllGroupDesks,
 } from './Illustrations';
-export { BoatMark, PaperBoat, Wordmark } from './Brand';
+export { BoatMark, BrandLockup, PaperBoat, Wordmark } from './Brand';
 export { WaveBand, type WaveBoat } from './WaveBand';
 export {
   LANGUAGE_OPTIONS,

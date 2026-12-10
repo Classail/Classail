@@ -207,7 +207,7 @@ export function LearnerShell({
     <span
       style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}
     >
-      <LogoMark wordmark={20} />
+      <LogoMark wordmark />
       {roleMark}
       <span
         className="md"
@@ -284,7 +284,7 @@ export function LearnerShell({
         {waveBand ? (
           <WaveBand
             aria-labelledby="shell-title"
-            boats={[{ size: 80, right: 72, bottom: 30, rotate: -7 }]}
+            boats={[{ size: 80, right: 72, bottom: 30, rotate: -6 }]}
             style={{ padding: '30px 40px 118px' }}
           >
             <div
