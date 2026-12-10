@@ -13,7 +13,7 @@ export interface CreateAuthUserInput {
   emailConfirmed: boolean;
 }
 
-type StorageError = { message: string } | null;
+export type StorageError = { message: string } | null;
 
 /** Thời gian cấm đăng nhập khi khoá tài khoản: 876000 giờ (khoảng 100 năm), gỡ bằng `none` khi mở khoá. */
 const BAN_FOREVER = '876000h';
@@ -29,7 +29,10 @@ export interface ActivationEmailInput {
 /** Kênh Supabase đã dùng để gửi email kích hoạt. */
 export type ActivationChannel = 'invite' | 'magiclink';
 
-/** Phần của Supabase Storage mà API dùng (đặt kiểu riêng để không lộ kiểu nội bộ của thư viện). */
+/**
+ * Phần của kho tệp mà API dùng (đặt kiểu riêng để không lộ kiểu nội bộ của thư viện). Supabase Storage và
+ * R2StorageService (Cloudflare R2) cùng trả kiểu này.
+ */
 export interface StorageBucket {
   upload(
     path: string,

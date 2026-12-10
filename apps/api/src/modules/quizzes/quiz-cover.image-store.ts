@@ -2,11 +2,19 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import sharp from 'sharp';
 import { AppError } from '../../common/errors/app-error';
-import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
+import { ClockService } from '../../infrastructure/clock/clock.service';
+import { R2StorageService } from '../../infrastructure/r2/r2-storage.service';
+import {
+  SupabaseAdminService,
+  type StorageBucket,
+} from '../../infrastructure/supabase/supabase-admin.service';
 
 export const QUIZ_COVER_IMAGE_STORE = Symbol('QUIZ_COVER_IMAGE_STORE');
 
-/** Bucket riêng tư trên Supabase Storage, chỉ API đọc ghi bằng secret key (RB-101). */
+/**
+ * Tên bucket riêng tư trên Supabase Storage, đồng thời là tiền tố khoá trong bucket R2 (`quiz-covers/<quizId>/...`).
+ * Chỉ API đọc ghi, bằng secret key của Supabase hoặc khoá API của R2 (RB-101).
+ */
 export const QUIZ_COVER_BUCKET = 'quiz-covers';
 
 /**
@@ -45,14 +53,27 @@ export interface QuizCoverImageStore {
 }
 
 /**
- * Cài đặt Supabase Storage, theo mẫu SupabasePaperSheetImageStore. Tạo bucket riêng tư `quiz-covers` trên từng dự án
- * Supabase trước (docs/production.md, docs/staging.md); chưa có bucket thì FILE_STORAGE_UNAVAILABLE.
+ * Cài đặt trên kho tệp, theo mẫu SupabasePaperSheetImageStore (F88). Ảnh bìa được tải nhiều lần nên lưu ở Cloudflare R2
+ * khi API có đủ biến R2 (không tính phí băng thông tải xuống); thiếu biến R2 thì dùng bucket riêng tư `quiz-covers`
+ * của Supabase Storage như trước (máy dev, e2e). Chưa có bucket thì FILE_STORAGE_UNAVAILABLE
+ * (docs/production.md, docs/staging.md).
  */
 @Injectable()
-export class SupabaseQuizCoverImageStore implements QuizCoverImageStore {
+export class BucketQuizCoverImageStore implements QuizCoverImageStore {
   private readonly logger = new Logger('QuizCoverImages');
 
-  constructor(private readonly supabase: SupabaseAdminService) {}
+  constructor(
+    private readonly supabase: SupabaseAdminService,
+    private readonly r2: R2StorageService,
+    private readonly clock: ClockService,
+  ) {}
+
+  /** Đổi biến R2 cần khởi động lại API; ảnh đã lưu ở kho cũ không tự chuyển sang (docs/production.md). */
+  private bucket(): StorageBucket {
+    return this.r2.isConfigured
+      ? this.r2.bucket(QUIZ_COVER_BUCKET)
+      : this.supabase.bucket(QUIZ_COVER_BUCKET);
+  }
 
   async put(quizId: string, image: Buffer): Promise<string> {
     const webp = await sharp(image)
@@ -66,17 +87,19 @@ export class SupabaseQuizCoverImageStore implements QuizCoverImageStore {
       .webp({ quality: 80 })
       .toBuffer();
     const path = `${quizId}/${randomUUID()}.webp`;
-    const { error } = await this.supabase
-      .bucket(QUIZ_COVER_BUCKET)
-      .upload(path, webp, { contentType: 'image/webp', upsert: false });
+    const { error } = await this.bucket().upload(path, webp, {
+      contentType: 'image/webp',
+      upsert: false,
+    });
     if (error) throw this.unavailable('lưu', error.message);
     return path;
   }
 
   async signedUrl(path: string): Promise<SignedCoverUrl> {
-    const { data, error } = await this.supabase
-      .bucket(QUIZ_COVER_BUCKET)
-      .createSignedUrl(path, QUIZ_COVER_URL_TTL_SECONDS);
+    const { data, error } = await this.bucket().createSignedUrl(
+      path,
+      QUIZ_COVER_URL_TTL_SECONDS,
+    );
     if (error || !data)
       throw this.unavailable('đọc', error?.message ?? 'không có URL');
     return { url: data.signedUrl, expiresAt: this.expiresAt() };
@@ -86,9 +109,10 @@ export class SupabaseQuizCoverImageStore implements QuizCoverImageStore {
     const result = new Map<string, SignedCoverUrl>();
     const unique = [...new Set(paths)];
     if (unique.length === 0) return result;
-    const { data, error } = await this.supabase
-      .bucket(QUIZ_COVER_BUCKET)
-      .createSignedUrls(unique, QUIZ_COVER_URL_TTL_SECONDS);
+    const { data, error } = await this.bucket().createSignedUrls(
+      unique,
+      QUIZ_COVER_URL_TTL_SECONDS,
+    );
     if (error || !data) {
       // Danh sách vẫn hiện được khi kho ảnh lỗi: thẻ quiz không có ảnh bìa thay vì cả trang lỗi.
       this.logger.warn(
@@ -105,32 +129,30 @@ export class SupabaseQuizCoverImageStore implements QuizCoverImageStore {
 
   async copy(fromPath: string, toQuizId: string): Promise<string> {
     const path = `${toQuizId}/${randomUUID()}.webp`;
-    const { error } = await this.supabase
-      .bucket(QUIZ_COVER_BUCKET)
-      .copy(fromPath, path);
+    const { error } = await this.bucket().copy(fromPath, path);
     if (error) throw this.unavailable('chép', error.message);
     return path;
   }
 
   async remove(paths: string[]): Promise<void> {
     if (paths.length === 0) return;
-    const { error } = await this.supabase
-      .bucket(QUIZ_COVER_BUCKET)
-      .remove(paths);
+    const { error } = await this.bucket().remove(paths);
     if (error)
       this.logger.warn(
         `Không xoá được ${paths.length} ảnh bìa: ${error.message}`,
       );
   }
 
-  // Giờ hết hạn chỉ để web biết khi nào cần tải lại; Supabase tự tính hạn thật của chữ ký.
+  // Giờ hết hạn chỉ để web biết khi nào cần tải lại; hạn thật của chữ ký do kho tệp tính và không sớm hơn mốc này.
   private expiresAt(): Date {
-    return new Date(Date.now() + QUIZ_COVER_URL_TTL_SECONDS * 1000);
+    return new Date(
+      this.clock.now().getTime() + QUIZ_COVER_URL_TTL_SECONDS * 1000,
+    );
   }
 
   private unavailable(action: string, detail: string): AppError {
     this.logger.error(
-      `Không ${action} được ảnh bìa trên bucket ${QUIZ_COVER_BUCKET}: ${detail}`,
+      `Không ${action} được ảnh bìa trong kho ${this.r2.isConfigured ? 'R2' : 'Supabase'} ${QUIZ_COVER_BUCKET}: ${detail}`,
     );
     return new AppError(
       'FILE_STORAGE_UNAVAILABLE',

@@ -6,7 +6,7 @@ import { PUBLIC_QUIZZES_REPOSITORY } from './public-quizzes.repository';
 import { PublicQuizzesService } from './public-quizzes.service';
 import {
   QUIZ_COVER_IMAGE_STORE,
-  SupabaseQuizCoverImageStore,
+  BucketQuizCoverImageStore,
 } from '../quizzes/quiz-cover.image-store';
 
 @Module({
@@ -22,7 +22,7 @@ import {
     // Ảnh bìa quiz (RB-101): đọc cùng bucket `quiz-covers` với mô-đun quizzes.
     {
       provide: QUIZ_COVER_IMAGE_STORE,
-      useClass: SupabaseQuizCoverImageStore,
+      useClass: BucketQuizCoverImageStore,
     },
   ],
   exports: [PublicQuizzesService],

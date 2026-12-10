@@ -78,6 +78,7 @@ Quy tắc (NFR-06, NFR-07):
 
 - [ ] Chính sách dữ liệu được chủ sản phẩm duyệt ([data-policy.md](data-policy.md), bảng duyệt cuối tệp).
 - [ ] Sao lưu và thử khôi phục thành công một lần, có biên bản (SCRUM-217, NFR-06).
+- [ ] Ảnh bìa quiz ở Cloudflare R2 **không nằm trong bản sao lưu của Supabase** (ADR-0012): biên bản sao lưu, khôi phục ghi riêng cách sao lưu bucket R2 (ví dụ `rclone sync` theo lịch) và cách khôi phục, hoặc ghi rõ chấp nhận mất ảnh bìa xoá nhầm.
 - [x] Bộ e2e chạy với `E2E_STRICT=true` không còn kiểm tra nào chờ endpoint ([testing/e2e.md](../testing/e2e.md)); CI bật từ 11/11/2026.
 - [ ] Kịch bản mất mạng, lệch đồng hồ đạt ([testing/network-and-clock.md](../testing/network-and-clock.md)); đo tải đạt NFR-01 (SCRUM-54).
 - [ ] Render production ở gói không ngủ; SMTP riêng cho Supabase Auth và email mời trên `aquora-prod`.
