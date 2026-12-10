@@ -161,6 +161,7 @@ export class PlansPrismaRepository implements PlansRepository {
         db.orgMember.count({
           where: {
             orgId,
+            removedAt: null,
             OR: [
               { status: 'JOINED' },
               {

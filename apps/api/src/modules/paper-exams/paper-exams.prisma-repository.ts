@@ -148,14 +148,20 @@ export class PaperExamsPrismaRepository implements PaperExamsRepository {
     });
     if (!classroom) return [];
     const members = await this.prisma.db.classMember.findMany({
-      where: { classId, removedAt: null },
+      where: {
+        classId,
+        removedAt: null,
+        account: {
+          memberships: { some: { orgId: classroom.orgId, removedAt: null } },
+        },
+      },
       select: {
         accountId: true,
         account: {
           select: {
             name: true,
             memberships: {
-              where: { orgId: classroom.orgId },
+              where: { orgId: classroom.orgId, removedAt: null },
               select: { studentId: true },
             },
           },

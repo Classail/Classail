@@ -19,6 +19,7 @@ const CLASS_ID = '0d000000-0000-4000-8000-000000000001';
 const EXAM_ID = '0f000000-0000-4000-8000-000000000001';
 const NOW = new Date('2026-11-21T08:00:00.000Z');
 const HA: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ha.nt@hcmus.edu.vn',
   name: 'Nguyễn Thu Hà',
@@ -27,6 +28,7 @@ const HA: AuthUser = {
 };
 const HUY: AuthUser = {
   ...HA,
+  kind: 'REGULAR',
   id: '33333333-3333-4333-8333-333333333333',
   email: 'huy.pq@hcmus.edu.vn',
 };
@@ -912,6 +914,7 @@ describe('EssayExamsService', () => {
       const { service, repo } = await setup();
       const student: AuthUser = {
         ...HA,
+        kind: 'REGULAR',
         id: 'acc-1',
         email: 'khoa.tm@hcmus.edu.vn',
         memberships: [{ orgId: HCMUS, role: 'LEARNER' }],

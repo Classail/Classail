@@ -81,7 +81,7 @@ interface ClassifiedInvitation {
  * - INACTIVE → PENDING: kích hoạt tài khoản TH2 (POST /activations/{token}). INACTIVE → INACTIVE: gửi lại liên kết kích hoạt.
  * - PENDING → JOINED | DECLINED: người nhận chấp nhận hoặc từ chối (RB-33). PENDING → PENDING: gửi lại, gia hạn.
  * - DECLINED → PENDING: mời lại (RB-32). Tài khoản đã từ chối thì đã kích hoạt, nên không quay về INACTIVE.
- * - JOINED: không chuyển tiếp; rời tổ chức là xoá dòng (removeMember, RB-34).
+ * - JOINED: không chuyển tiếp; khi rời tổ chức giữ dòng và ghi removedAt (removeMember, RB-34, DR-11).
  * "Hết hạn" không phải trạng thái: lời mời PENDING/INACTIVE có expiresAt đã qua (isInvitationExpired ở mapper).
  */
 export const MEMBER_TRANSITIONS: Transitions<MemberStatus> = {
@@ -280,8 +280,11 @@ export class OrganizationsService {
         'Không tìm thấy thành viên trong tổ chức này.',
       );
     }
-    await this.repo.removeMember(member, (current, joinedAdminCount) =>
-      this.policy.assertCanRemove(current, joinedAdminCount),
+    await this.repo.removeMember(
+      member,
+      this.clock.now(),
+      (current, joinedAdminCount) =>
+        this.policy.assertCanRemove(current, joinedAdminCount),
     );
     this.audit(user.id, 'org.member_remove', member.id, orgId);
   }

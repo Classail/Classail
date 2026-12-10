@@ -54,10 +54,9 @@ function assertRoleOrgNotSuspended(
     throw new AppError('ORG_SUSPENDED', ORG_SUSPENDED_DETAIL);
 }
 
-/** Tài khoản quản trị tổ chức: chỉ có vai trò Quản trị, chỉ dùng cổng quản trị (RB-43). */
+/** Tài khoản quản trị tổ chức: kind ORG_ADMIN, chỉ dùng cổng quản trị (RB-43, DR-01). */
 export function isAdminAccount(user: AuthUser): boolean {
-  const all = allMemberships(user);
-  return all.length > 0 && all.every((m) => m.role === 'ADMIN');
+  return user.kind === 'ORG_ADMIN';
 }
 
 /** Lớp và giao bài cần vai trò Giảng viên ở một tổ chức (RB-46). */

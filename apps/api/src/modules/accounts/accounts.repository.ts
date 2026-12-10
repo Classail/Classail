@@ -18,7 +18,9 @@ export type MembershipWithOrg = OrgMember & {
 };
 
 /** Tài khoản kèm các dòng org_members trạng thái JOINED (RB-31). */
-export type AccountProfile = Account & { memberships: MembershipWithOrg[] };
+export type AccountProfile = Omit<Account, 'kind'> & {
+  memberships: MembershipWithOrg[];
+};
 
 /** Một lời mời gửi tới tôi: kèm tên tổ chức và tên người mời (null khi người mời đã bị xoá). */
 export type InvitationRecord = OrgMember & {

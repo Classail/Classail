@@ -14,6 +14,7 @@ import { NotificationsService } from './notifications.service';
 // Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong.
 
 const MINH: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'minh.tran@hcmus.edu.vn',
   name: 'Trần Minh',
@@ -22,6 +23,7 @@ const MINH: AuthUser = {
 };
 const OTHER: AuthUser = {
   ...MINH,
+  kind: 'REGULAR',
   id: '22222222-2222-4222-8222-222222222222',
 };
 const NOW = new Date('2026-11-07T08:00:00.000Z');

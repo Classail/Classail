@@ -24,13 +24,10 @@ export class OrganizationsPolicy {
   }
 
   /**
-   * Tài khoản quản trị tổ chức (RB-43): có ít nhất một dòng JOINED và mọi dòng JOINED đều là ADMIN.
-   * Giống isAdminAccount ở common/access/org-access.ts nhưng xét trên bản ghi database (bỏ qua dòng PENDING,
-   * INACTIVE, DECLINED).
+   * Loại tài khoản quản trị tổ chức được lưu tại accounts.kind (RB-43, DR-01), độc lập với membership còn hoạt động.
    */
   isAdminAccount(account: AccountWithUsage): boolean {
-    const joined = account.memberships.filter((m) => m.status === 'JOINED');
-    return joined.length > 0 && joined.every((m) => m.role === 'ADMIN');
+    return account.kind === 'ORG_ADMIN';
   }
 
   /**

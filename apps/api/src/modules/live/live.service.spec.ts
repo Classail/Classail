@@ -142,6 +142,7 @@ describe('Danh mục nhân vật live', () => {
 // Các quy tắc live được kiểm tra bằng repository và đồng hồ giả, không ghi database.
 
 const HA: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ha.nt@hcmus.edu.vn',
   name: 'Nguyễn Thu Hà',
@@ -150,6 +151,7 @@ const HA: AuthUser = {
 };
 const OTHER: AuthUser = {
   ...HA,
+  kind: 'REGULAR',
   id: '22222222-2222-4222-8222-222222222222',
 };
 const NOW = new Date('2026-11-07T08:00:00.000Z');
@@ -1068,7 +1070,11 @@ describe('LiveService', () => {
       });
       await expect(
         service.create(
-          { ...HA, memberships: [{ orgId: HA.id, role: 'ADMIN' }] },
+          {
+            ...HA,
+            kind: 'ORG_ADMIN',
+            memberships: [{ orgId: HA.id, role: 'ADMIN' }],
+          },
           {
             quizId: session().quizId,
             kind: 'OPEN',

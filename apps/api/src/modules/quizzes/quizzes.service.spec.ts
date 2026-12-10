@@ -31,6 +31,7 @@ import { QUIZ_COVER_IMAGE_STORE } from './quiz-cover.image-store';
 // Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong.
 
 const HA: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ha.nt@hcmus.edu.vn',
   name: 'Nguyễn Thu Hà',
@@ -39,6 +40,7 @@ const HA: AuthUser = {
 };
 const OTHER: AuthUser = {
   ...HA,
+  kind: 'REGULAR',
   id: '22222222-2222-4222-8222-222222222222',
 };
 const NOW = new Date('2026-11-07T08:00:00.000Z');
@@ -78,6 +80,7 @@ const question = (
 });
 const ADMIN: AuthUser = {
   ...HA,
+  kind: 'ORG_ADMIN',
   memberships: [
     { orgId: '55555555-5555-4555-8555-555555555555', role: 'ADMIN' },
   ],
@@ -366,6 +369,7 @@ describe('QuizzesService', () => {
       );
       const admin: AuthUser = {
         ...HA,
+        kind: 'ORG_ADMIN',
         memberships: [
           { orgId: '55555555-5555-4555-8555-555555555555', role: 'ADMIN' },
         ],

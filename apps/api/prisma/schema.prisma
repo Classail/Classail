@@ -46,6 +46,12 @@ enum MemberStatus {
   DECLINED
 }
 
+/// Loại tài khoản toàn hệ thống (DR-01, RB-43).
+enum AccountKind {
+  REGULAR
+  ORG_ADMIN
+}
+
 enum NotificationKind {
   INVITE
   SYSTEM
@@ -297,6 +303,7 @@ enum LiveStatus {
 /// Trạng thái xác minh email nằm ở auth.users (email_confirmed_at), không lưu lặp ở đây.
 model Account {
   id              String          @id @db.Uuid
+  kind            AccountKind     @default(REGULAR)
   email           String          @unique
   name            String
   activeOrgId     String?         @map("active_org_id") @db.Uuid
@@ -459,6 +466,8 @@ model OrgMember {
   name                String
   role                OrgRole
   status              MemberStatus
+  /// Thời điểm bị loại khỏi tổ chức; giữ dòng để bảo toàn MSSV và lịch sử (DR-11).
+  removedAt           DateTime?    @map("removed_at") @db.Timestamptz(3)
   invitedById         String?      @map("invited_by_id") @db.Uuid
   invitedAt           DateTime     @default(now()) @map("invited_at") @db.Timestamptz(3)
   /// Hạn lời mời và liên kết kích hoạt: 7 ngày (RB-32).

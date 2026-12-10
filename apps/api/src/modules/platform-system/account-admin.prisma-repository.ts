@@ -22,7 +22,7 @@ const ACCOUNT_SELECT = {
   deletedAt: true,
   createdAt: true,
   memberships: {
-    where: { status: 'JOINED' },
+    where: { status: 'JOINED', removedAt: null },
     orderBy: { invitedAt: 'asc' },
     select: { orgId: true, role: true, org: { select: { name: true } } },
   },

@@ -26,6 +26,7 @@ import { defaultScorer, rankRows, ReportsService } from './reports.service';
 // Mỗi ca bám một quy tắc BRD (RB-16, RB-17, RB-18, RB-19, RB-28, RB-29, RB-30) hoặc tiêu chí AC-07/AC-12/AC-14.
 
 const HA: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ha.nt@hcmus.edu.vn',
   name: 'Nguyễn Thu Hà',
@@ -34,6 +35,7 @@ const HA: AuthUser = {
 };
 const OTHER: AuthUser = {
   ...HA,
+  kind: 'REGULAR',
   id: '22222222-2222-4222-8222-222222222222',
 };
 const NOW = new Date('2026-11-07T08:00:00.000Z');

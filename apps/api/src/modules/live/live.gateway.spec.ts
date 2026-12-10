@@ -31,6 +31,7 @@ const SESSION = '44444444-4444-4444-8444-444444444444';
 const OTHER_SESSION = '55555555-5555-4555-8555-555555555555';
 
 const HA: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ha.nt@hcmus.edu.vn',
   name: 'Nguyễn Thu Hà',
@@ -39,6 +40,7 @@ const HA: AuthUser = {
 };
 const OTHER: AuthUser = {
   ...HA,
+  kind: 'REGULAR',
   id: '22222222-2222-4222-8222-222222222222',
   email: 'minh.lq@hcmus.edu.vn',
   name: 'Lê Quang Minh',

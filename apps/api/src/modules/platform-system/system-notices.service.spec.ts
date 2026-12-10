@@ -20,6 +20,7 @@ const at = (hours: number) => new Date(NOW.getTime() + hours * HOUR);
 const ORG_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const NOTICE_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const OPS: AuthUser = {
+  kind: 'REGULAR',
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   email: 'ops@hcmus.edu.vn',
   name: 'Vận hành HCMUS',
@@ -29,6 +30,7 @@ const OPS: AuthUser = {
 };
 const ORG_ADMIN: AuthUser = {
   ...OPS,
+  kind: 'ORG_ADMIN',
   id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   email: 'admin@hcmus.edu.vn',
   isPlatformAdmin: false,

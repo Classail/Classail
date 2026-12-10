@@ -4,6 +4,7 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { EVENTS } from '../../common/events';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
+import { SupabaseJwtGuard } from '../../common/auth/supabase-jwt.guard';
 import { AccountsPolicy } from './accounts.policy';
 import {
   ACCOUNTS_REPOSITORY,
@@ -17,6 +18,11 @@ import {
   createValidationPipe,
   vietnameseMessage,
 } from '../../common/http/validation-pipe';
+
+jest.mock('jose', () => ({
+  createRemoteJWKSet: jest.fn(),
+  jwtVerify: jest.fn(),
+}));
 import {
   AcceptTermsDto,
   UpdateMeDto,
@@ -31,6 +37,7 @@ import { AddSubjectQuizzesDto } from '../subjects/subjects.dto';
 
 const HCMUS = '44444444-4444-4444-8444-444444444444';
 const HA: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ha.nt@hcmus.edu.vn',
   name: 'Nguyễn Thu Hà',
@@ -38,6 +45,7 @@ const HA: AuthUser = {
   memberships: [{ orgId: HCMUS, role: 'TEACHER' }],
 };
 const ADMIN: AuthUser = {
+  kind: 'ORG_ADMIN',
   id: '22222222-2222-4222-8222-222222222222',
   email: 'vinh.lq@hcmus.edu.vn',
   name: 'Lê Quang Vinh',
@@ -57,6 +65,7 @@ const invitation = (
   name: HA.name,
   role: 'TEACHER',
   status: 'PENDING',
+  removedAt: null,
   studentId: null,
   invitedById: ADMIN.id,
   invitedAt: new Date(NOW.getTime() - DAY),
@@ -158,6 +167,7 @@ describe('AccountsService', () => {
             name: HA.name,
             role: 'TEACHER',
             status: 'JOINED',
+            removedAt: null,
             studentId: null,
             invitedById: ADMIN.id,
             invitedAt: NOW,
@@ -399,6 +409,7 @@ describe('AccountsService', () => {
       const { service, repo } = await setup();
       const suspended: AuthUser = {
         ...HA,
+        kind: 'REGULAR',
         memberships: [],
         suspendedOrgIds: [HCMUS],
         suspendedMemberships: [{ orgId: HCMUS, role: 'TEACHER' }],
@@ -656,6 +667,83 @@ describe('AccountsService', () => {
         exportedAt: NOW.toISOString(),
       });
     });
+  });
+});
+
+describe('SupabaseJwtGuard: chưa kích hoạt (SCRUM-186)', () => {
+  it('từ chối tài khoản chỉ có membership INACTIVE, nhưng không chặn khi đã JOINED nơi khác', async () => {
+    const findUnique = jest
+      .fn()
+      .mockResolvedValueOnce({
+        id: HA.id,
+        kind: 'REGULAR',
+        email: HA.email,
+        name: HA.name,
+        deletedAt: null,
+        activeOrgId: null,
+        isPlatformAdmin: false,
+        suspendedAt: null,
+        memberships: [
+          {
+            orgId: HCMUS,
+            role: 'LEARNER',
+            status: 'INACTIVE',
+            org: { suspendedAt: null },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        id: HA.id,
+        kind: 'REGULAR',
+        email: HA.email,
+        name: HA.name,
+        deletedAt: null,
+        activeOrgId: HCMUS,
+        isPlatformAdmin: false,
+        suspendedAt: null,
+        memberships: [
+          {
+            orgId: HCMUS,
+            role: 'TEACHER',
+            status: 'JOINED',
+            org: { suspendedAt: null },
+          },
+          {
+            orgId: HCMUS,
+            role: 'LEARNER',
+            status: 'INACTIVE',
+            org: { suspendedAt: null },
+          },
+        ],
+      });
+    const guard = new SupabaseJwtGuard(
+      {} as never,
+      { get: () => 'true' } as never,
+      { db: { account: { findUnique } } } as never,
+    );
+
+    await expect(
+      guard.authenticate({ 'x-dev-account-id': HA.id }),
+    ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    await expect(
+      guard.authenticate({ 'x-dev-account-id': HA.id }),
+    ).resolves.toMatchObject({
+      memberships: [{ orgId: HCMUS, role: 'TEACHER' }],
+    });
+    expect(findUnique).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        select: expect.objectContaining({
+          memberships: {
+            where: {
+              status: { in: ['JOINED', 'INACTIVE'] },
+              removedAt: null,
+            },
+            select: expect.any(Object),
+          },
+        }),
+      }),
+    );
   });
 });
 

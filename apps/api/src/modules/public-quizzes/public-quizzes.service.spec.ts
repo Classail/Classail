@@ -23,6 +23,7 @@ import { QUIZ_COVER_IMAGE_STORE } from '../quizzes/quiz-cover.image-store';
 // Kiểm tra quyền, điều kiện quiz và dữ liệu truyền xuống repository.
 
 const QUAN_TRI: AuthUser = {
+  kind: 'ORG_ADMIN',
   id: '44444444-4444-4444-8444-444444444444',
   email: 'quantri@hcmus.edu.vn',
   name: 'Quản trị HCMUS',
@@ -32,6 +33,7 @@ const QUAN_TRI: AuthUser = {
   ],
 };
 const REGULAR_USER: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'minh.tran@hcmus.edu.vn',
   name: 'Trần Nhật Minh',
@@ -986,6 +988,7 @@ describe('PublicQuizzesService đánh giá sao (RB-102)', () => {
   const OWNER_ID = '11111111-1111-4111-8111-111111111111';
   const PLAYER: AuthUser = {
     ...REGULAR_USER,
+    kind: 'REGULAR',
     id: '66666666-6666-4666-8666-666666666666',
     email: 'lan.pham@hcmus.edu.vn',
     name: 'Phạm Ngọc Lan',

@@ -54,6 +54,7 @@ describe('planStateOf (RB-117)', () => {
 
 describe('assertPlatformAdmin (RB-98)', () => {
   const base: AuthUser = {
+    kind: 'REGULAR',
     id: '11111111-1111-4111-8111-111111111111',
     email: 'vanhanh@hcmus.edu.vn',
     name: 'Đội vận hành',

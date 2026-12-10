@@ -16,6 +16,7 @@ import { GradebookService } from './gradebook.service';
 
 const ORG_ID = '99999999-9999-4999-8999-999999999999';
 const HA: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ha.nt@hcmus.edu.vn',
   name: 'Nguyễn Thu Hà',
@@ -372,9 +373,30 @@ describe('GradebookPrismaRepository', () => {
           memberships: [{ studentId: '02120001', status: 'JOINED' }],
         },
       },
+      {
+        accountId: 'c',
+        removedAt: null,
+        account: {
+          name: 'Phạm Lan',
+          memberships: [
+            {
+              studentId: '20120003',
+              status: 'JOINED',
+              removedAt: new Date('2026-11-21T00:00:00.000Z'),
+            },
+          ],
+        },
+      },
     ]);
     expect(await repo.listStudents(CLASS.id)).toEqual([
       { ...students[0], studentId: '02120001' },
+      {
+        accountId: 'c',
+        name: 'Phạm Lan',
+        studentId: '20120003',
+        activated: true,
+        left: true,
+      },
       { ...students[1], studentId: null, left: true },
     ]);
     expect(db.classMember.findMany.mock.calls[0][0].where).toEqual({

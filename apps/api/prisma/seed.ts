@@ -743,6 +743,10 @@ async function main() {
   const now = Date.now();
   const ids: Record<string, string> = {};
   for (const [i, p] of PEOPLE.entries()) ids[p.key] = await ensureAccount(p, i);
+  await prisma.account.update({
+    where: { id: ids['vinh'] },
+    data: { kind: 'ORG_ADMIN' },
+  });
   // Tài khoản mẫu đồng ý sẵn điều khoản bản hiện hành (RB-62) để đăng nhập nhanh vào thẳng trang làm việc.
   // Chỉ cập nhật tài khoản chưa đồng ý bản này, giữ nguyên thời điểm của tài khoản đã đồng ý.
   await prisma.account.updateMany({
