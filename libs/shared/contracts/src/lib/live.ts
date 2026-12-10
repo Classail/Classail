@@ -1,7 +1,11 @@
 // Nhóm live (SCRUM-94). REST là nguồn sự thật; Socket.IO chỉ báo có thay đổi (docs/adr/0003-realtime-live.md).
 import type { AttemptResult } from './assignments';
 import type { Id, IsoDate, WithServerTime } from './http';
-import type { AnswerValue, AnyQuestionForPlayer } from './question-types';
+import type {
+  AnswerValue,
+  AnyQuestionForPlayer,
+  CorrectAnswer,
+} from './question-types';
 import type { LiveAdvanceMode, LiveKind, LiveSessionStatus } from './statuses';
 
 /** Biểu mẫu vào live lớp. ID ổn định để câu trả lời không phụ thuộc thứ tự trường. */
@@ -219,11 +223,34 @@ export interface ParticipantStateView extends WithServerTime {
   /** Câu hiện tại của người này, không có đáp án (RB-16). */
   question: AnyQuestionForPlayer | null;
   questionEndsAt: IsoDate | null;
-  /** Lựa chọn đã gửi cho câu hiện tại; không nói đúng sai trước khi kết thúc. */
+  /** Lựa chọn đã gửi cho câu hiện tại; không tự nói đúng sai (xem lastResult). */
   myChoice: number | null;
   /** Câu trả lời dạng khác choice, nếu có. */
   myResponse?: AnswerValue | null;
+  /**
+   * Kết quả câu hiện tại sau khi câu khoá, chỉ ở chế độ giáo viên chuyển câu (ngoại lệ của RB-16): có khi phiên
+   * RUNNING, advanceMode TEACHER, đã tới mốc questionEndsAt và giáo viên chưa chuyển câu. null trong mọi trường hợp
+   * khác: câu chưa khoá, chế độ tự động (RB-39), phiên chưa chạy hoặc đã kết thúc, người bị loại.
+   */
+  lastResult: LiveQuestionOutcome | null;
   kicked: boolean;
+}
+
+/**
+ * Đúng sai của chính người chơi ở câu vừa khoá (RB-16, AC-58). Không có điểm, hạng (RB-28, RB-29) hay giải thích
+ * (RB-103, chỉ có ở LiveParticipantResult sau khi phiên kết thúc).
+ */
+export interface LiveQuestionOutcome {
+  questionIndex: number;
+  /** false khi người chơi không gửi đáp án trước khi câu khoá. */
+  answered: boolean;
+  /**
+   * true đúng, false sai hoặc chưa trả lời. null: câu không chấm điểm (POLL, OPEN_ENDED, RB-17a), màn hình chỉ báo
+   * "đã ghi nhận".
+   */
+  correct: boolean | null;
+  /** Đáp án đúng theo vị trí trên màn hình người chơi, như AttemptResult.items[].correctAnswer; null khi correct null. */
+  correctAnswer: CorrectAnswer | null;
 }
 
 /** PUT /live-sessions/{id}/participants/me/answers/{questionIndex} */

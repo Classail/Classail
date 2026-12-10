@@ -134,6 +134,16 @@ export interface AdvanceStrategy {
     questionIndex: number,
     now: Date,
   ): AfterAnswer;
+
+  /**
+   * Người này có được thấy đúng sai của câu hiện tại tại `now` (ngoại lệ RB-16, AC-58): câu đang mở đã khoá theo
+   * isLocked mà chưa chuyển câu. Nguồn duy nhất cho lastResult của getMyState; chế độ tự động luôn false (RB-39).
+   */
+  revealsOutcome(
+    session: LiveSession,
+    participant: LiveParticipant,
+    now: Date,
+  ): boolean;
 }
 
 /**
@@ -162,6 +172,11 @@ export const teacherAdvance: AdvanceStrategy = {
   },
   // Mẫu đã làm: chế độ giáo viên không làm gì thêm sau khi nhận đáp án.
   afterAnswer: () => ({ kind: 'STAY' }),
+  // Hết giờ mà giáo viên chưa chuyển câu: câu hiện tại vẫn là câu đó và đã khoá (RB-26), cả phòng thấy đúng sai.
+  revealsOutcome(session, participant, now) {
+    const current = this.currentQuestion(session, participant, now);
+    return !!current && this.isLocked(session, participant, current.index, now);
+  },
 };
 
 /**
@@ -212,6 +227,8 @@ export const autoAdvance: AdvanceStrategy = {
       },
     };
   },
+  // Mỗi người một nhịp, hết giờ tự sang câu: không báo đúng sai khi phiên còn chạy (RB-39).
+  revealsOutcome: () => false,
 };
 
 /** Bảng chọn strategy theo chế độ chuyển câu của phiên: ADVANCE_STRATEGIES[session.advanceMode]. */
@@ -1252,6 +1269,8 @@ export class LiveService {
    * - Chế độ tự động bù tiến độ theo giờ máy chủ; refresh không đặt lại timer (RB-26, RB-38).
    * - question từ strategy.currentQuestion, không có correctIndex (RB-16); questionEndsAt theo mốc máy chủ.
    * - myChoice: lựa chọn đã gửi cho câu hiện tại, không kèm đúng sai. serverTime = clock.now() (NFR-09).
+   * - lastResult (ngoại lệ RB-16, AC-58): chỉ khi strategy.revealsOutcome (TEACHER: có câu hiện tại và câu đó đã
+   *   khoá theo isLocked, RB-26; AUTO luôn false, RB-39). Không kèm điểm, hạng hay giải thích (RB-28, RB-103).
    * - Dựng bằng toParticipantState.
    */
   async getMyState(
@@ -1264,11 +1283,8 @@ export class LiveService {
       throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
     ({ session, me } = await this.syncAutoFor(session, me, token));
     const now = this.clock.now();
-    const current = ADVANCE_STRATEGIES[session.advanceMode].currentQuestion(
-      session,
-      me,
-      now,
-    );
+    const strategy = ADVANCE_STRATEGIES[session.advanceMode];
+    const current = strategy.currentQuestion(session, me, now);
     return toParticipantState(
       session,
       me,
@@ -1278,6 +1294,7 @@ export class LiveService {
       },
       current,
       now,
+      strategy.revealsOutcome(session, me, now),
     );
   }
 

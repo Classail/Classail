@@ -2265,6 +2265,212 @@ describe('LiveService', () => {
     });
   });
 
+  describe('getMyState: đúng sai từng câu khi câu khoá (RB-16, RB-39, AC-58)', () => {
+    const LOCKED_AT = new Date(NOW.getTime() - 30000);
+    const answerRow = (
+      patch: Partial<ParticipantWithAnswers['answers'][number]> = {},
+    ) =>
+      ({
+        questionIndex: 0,
+        choice: 1,
+        response: null,
+        correct: true,
+        points: 100,
+        answeredAt: LOCKED_AT,
+        ...patch,
+      }) as ParticipantWithAnswers['answers'][number];
+    async function stateOf(
+      live: LiveSessionWithQuiz,
+      me: ParticipantWithAnswers,
+    ) {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(live);
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(me),
+        listActiveParticipants: jest.fn().mockResolvedValue([me]),
+        countUnfinished: jest.fn().mockResolvedValue(1),
+        moveParticipant: jest.fn().mockResolvedValue(true),
+      });
+      return service.getMyState(live.id, 'token');
+    }
+
+    it('câu đã khoá ở chế độ giáo viên: báo đúng và đáp án đúng, không có điểm hay giải thích', async () => {
+      const state = await stateOf(
+        session({
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: LOCKED_AT,
+          questions: [
+            {
+              text: 'Chiều cao của cây AVL có n nút là?',
+              options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
+              correctIndex: 1,
+              explanation: 'Cây AVL luôn cân bằng.',
+            },
+          ],
+        }),
+        participantRow({ answers: [answerRow()] }),
+      );
+      expect(state.lastResult).toEqual({
+        questionIndex: 0,
+        answered: true,
+        correct: true,
+        correctAnswer: { choice: 1 },
+      });
+      expect(JSON.stringify(state)).not.toContain('Cây AVL luôn cân bằng.');
+      expect(state.lastResult).not.toHaveProperty('points');
+      expect(state.question).not.toHaveProperty('correctIndex');
+    });
+
+    it('chọn sai thì correct false; chưa trả lời cũng là sai và answered false', async () => {
+      const live = session({
+        status: 'RUNNING',
+        currentIndex: 0,
+        questionStartedAt: LOCKED_AT,
+      });
+      const wrong = await stateOf(
+        live,
+        participantRow({
+          answers: [answerRow({ choice: 2, correct: false, points: 0 })],
+        }),
+      );
+      expect(wrong.lastResult).toMatchObject({
+        answered: true,
+        correct: false,
+        correctAnswer: { choice: 1 },
+      });
+      const blank = await stateOf(live, participantRow());
+      expect(blank.lastResult).toEqual({
+        questionIndex: 0,
+        answered: false,
+        correct: false,
+        correctAnswer: { choice: 1 },
+      });
+    });
+
+    it('câu chưa khoá: lastResult null dù đã trả lời', async () => {
+      const state = await stateOf(
+        session({
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: new Date(NOW.getTime() - 29999),
+        }),
+        participantRow({ answers: [answerRow()] }),
+      );
+      expect(state.lastResult).toBeNull();
+      expect(JSON.stringify(state)).not.toContain('"correct"');
+    });
+
+    it('chế độ tự động không báo đúng sai khi phiên còn chạy (RB-39)', async () => {
+      const state = await stateOf(
+        session({
+          status: 'RUNNING',
+          advanceMode: 'AUTO',
+          questions: twoQuestions(),
+        }),
+        participantRow({
+          currentIndex: 1,
+          questionStartedAt: new Date(NOW.getTime() - 29000),
+          answers: [answerRow()],
+        }),
+      );
+      expect(state.lastResult).toBeNull();
+      expect(JSON.stringify(state)).not.toContain('"correct"');
+    });
+
+    it('câu không chấm điểm (khảo sát) chỉ báo đã ghi nhận: correct và correctAnswer null', async () => {
+      const state = await stateOf(
+        session({
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: LOCKED_AT,
+          questions: [
+            {
+              type: 'POLL',
+              text: 'Bạn thích cấu trúc dữ liệu nào?',
+              options: ['Mảng', 'Cây'],
+            },
+          ] as unknown as LiveSessionWithQuiz['questions'],
+        }),
+        participantRow({
+          answers: [answerRow({ choice: 0, correct: null, points: 0 })],
+        }),
+      );
+      expect(state.lastResult).toEqual({
+        questionIndex: 0,
+        answered: true,
+        correct: null,
+        correctAnswer: null,
+      });
+    });
+
+    it('revealsOutcome là nguồn duy nhất của cổng câu khoá: TEACHER theo isLocked, AUTO luôn false (RB-26, RB-39)', () => {
+      const me = participantRow();
+      const open = session({
+        status: 'RUNNING',
+        currentIndex: 0,
+        questionStartedAt: NOW,
+      });
+      const locked = session({
+        status: 'RUNNING',
+        currentIndex: 0,
+        questionStartedAt: LOCKED_AT,
+      });
+      const atDeadline = new Date(LOCKED_AT.getTime() + 30000);
+      expect(teacherAdvance.revealsOutcome(open, me, NOW)).toBe(false);
+      expect(teacherAdvance.revealsOutcome(locked, me, NOW)).toBe(true);
+      // Tại đúng mốc hết giờ: isLocked đã khoá nhận đáp án thì cũng đã báo đúng sai, không có khoảng hở.
+      expect(teacherAdvance.isLocked(locked, me, 0, atDeadline)).toBe(true);
+      expect(teacherAdvance.revealsOutcome(locked, me, atDeadline)).toBe(true);
+      expect(teacherAdvance.revealsOutcome(session(), me, NOW)).toBe(false);
+      expect(
+        teacherAdvance.revealsOutcome(
+          session({ ...locked, status: 'ENDED' }),
+          me,
+          NOW,
+        ),
+      ).toBe(false);
+      expect(
+        teacherAdvance.revealsOutcome(
+          locked,
+          participantRow({ kickedAt: NOW }),
+          NOW,
+        ),
+      ).toBe(false);
+      const auto = session({
+        advanceMode: 'AUTO',
+        status: 'RUNNING',
+        questions: twoQuestions(),
+      });
+      const autoMe = participantRow({ questionStartedAt: LOCKED_AT });
+      expect(autoAdvance.isLocked(auto, autoMe, 0, NOW)).toBe(true);
+      expect(autoAdvance.revealsOutcome(auto, autoMe, NOW)).toBe(false);
+    });
+
+    it('phòng chờ, phiên đã kết thúc hay người bị loại: lastResult null', async () => {
+      const waiting = await stateOf(session(), participantRow());
+      const ended = await stateOf(
+        session({
+          status: 'ENDED',
+          currentIndex: 0,
+          questionStartedAt: LOCKED_AT,
+        }),
+        participantRow({ answers: [answerRow()] }),
+      );
+      const kicked = await stateOf(
+        session({
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: LOCKED_AT,
+        }),
+        participantRow({ kickedAt: NOW, answers: [answerRow()] }),
+      );
+      expect(waiting.lastResult).toBeNull();
+      expect(ended.lastResult).toBeNull();
+      expect(kicked.lastResult).toBeNull();
+    });
+  });
+
   describe('leave', () => {
     // Lỗi tái hiện: khách bấm "Về trang đầu" ở sảnh nhưng vẫn nằm trong danh sách và số người của giảng viên.
     it('người tự rời phòng CHỜ bị gỡ khỏi phiên và chủ phiên nhận participant.left', async () => {

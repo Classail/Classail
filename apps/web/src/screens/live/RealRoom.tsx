@@ -1,11 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type {
   AnswerValue,
+  AnyQuestionForPlayer,
   LeaderboardView,
+  LiveQuestionOutcome,
   ParticipantStateView,
 } from '@aquora/contracts';
+import { Check, Minus, X } from 'lucide-react';
 import { useNavigate, useParams } from '@aquora/web-core/router';
 import { GuestShell } from '../../shells';
 import {
@@ -14,6 +23,7 @@ import {
   Button,
   Card,
   Dialog,
+  Ic,
   IllCeilingFan,
   IllCertificate,
   IllIcedTea,
@@ -37,6 +47,7 @@ import {
 } from './api';
 import { common, tr, useT } from '@aquora/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
+import { correctAnswerText, nextRetryDelay } from './outcome';
 import { useSoundPlayer } from '@/lib/sound/useSound';
 import { PLAYER_SOUNDS } from './liveSounds';
 import { SoundControl } from './SoundControl';
@@ -66,30 +77,44 @@ export default function RealRoom() {
   const mutationVersion = useRef(0);
   const latestServerTime = useRef(0);
   const expiredDeadline = useRef('');
-  /** Đích focus khi đổi câu (chữ câu hỏi), sau khi đã ghi nhận đáp án và khi phiên kết thúc, để người dùng bàn phím
-   *  không rơi về đầu trang. */
+  /** Số lần đã gọi lại sau mốc hết giờ của câu `deadline` để chờ lastResult; đổi câu thì đếm lại từ 0. */
+  const outcomeRetry = useRef({ deadline: '', count: 0 });
+  /** Đích focus khi đổi câu (chữ câu hỏi), sau khi đã ghi nhận đáp án, khi có đúng sai của câu vừa khoá và khi
+   *  phiên kết thúc, để người dùng bàn phím không rơi về đầu trang. */
   const questionRef = useRef<HTMLHeadingElement>(null);
   const recordedRef = useRef<HTMLParagraphElement>(null);
+  const outcomeRef = useRef<HTMLHeadingElement>(null);
   const endedRef = useRef<HTMLHeadingElement>(null);
   const roomStatus = state?.status;
   const questionIndex = state?.question?.index;
   const answeredCurrent = !!state?.participant.answeredCurrent;
+  // Đúng sai của chính mình ở câu vừa khoá; chỉ chế độ giáo viên chuyển câu mới có (RB-16, RB-39).
+  const outcome =
+    state?.status === 'RUNNING' &&
+    state.question &&
+    state.lastResult?.questionIndex === state.question.index
+      ? state.lastResult
+      : null;
+  const outcomeShown = !!outcome;
   useEffect(() => {
-    // Nút của câu cũ đã gỡ nên focus đang ở body; chỉ dời focus khi đó để không giành focus người dùng đang đặt.
+    // Nút của câu cũ (hoặc câu "đã ghi nhận" vừa bị bảng kết quả thay) đã gỡ nên focus đang ở body; chỉ dời focus
+    // khi đó để không giành focus người dùng đang đặt.
     const target =
       roomStatus === 'ENDED'
         ? endedRef.current
         : questionIndex === undefined
           ? null
-          : answeredCurrent
-            ? recordedRef.current
-            : questionRef.current;
+          : outcomeShown
+            ? outcomeRef.current
+            : answeredCurrent
+              ? recordedRef.current
+              : questionRef.current;
     if (
       target &&
       (!document.activeElement || document.activeElement === document.body)
     )
       target.focus();
-  }, [roomStatus, questionIndex, answeredCurrent]);
+  }, [roomStatus, questionIndex, answeredCurrent, outcomeShown]);
 
   useEffect(() => {
     setToken(getParticipantToken(sid));
@@ -164,6 +189,35 @@ export default function RealRoom() {
     clockOffset,
     refresh,
   ]);
+
+  // Câu khoá ở chế độ giáo viên chuyển câu thì API trả lastResult (RB-16, AC-58). Lần gọi lại ngay sau mốc hết giờ
+  // có thể tới trước giờ máy chủ (lệch đồng hồ): câu vẫn còn đó mà chưa có kết quả thì gọi lại theo serverTime của
+  // phản hồi (nextRetryDelay), tới khi có lastResult, đổi câu, phiên không còn chạy hay hết số lần cho phép.
+  const pendingOutcome =
+    state?.status === 'RUNNING' &&
+    !state.kicked &&
+    !!state.question &&
+    !!state.questionEndsAt &&
+    expiredDeadline.current === state.questionEndsAt &&
+    !state.lastResult;
+  const stateServerTime = state?.serverTime;
+  useEffect(() => {
+    const deadline = state?.questionEndsAt;
+    if (!pendingOutcome || !deadline || !stateServerTime) return;
+    if (outcomeRetry.current.deadline !== deadline)
+      outcomeRetry.current = { deadline, count: 0 };
+    const delay = nextRetryDelay(
+      Date.parse(stateServerTime),
+      deadline,
+      outcomeRetry.current.count,
+    );
+    if (delay === null) return;
+    const timer = setTimeout(() => {
+      outcomeRetry.current.count += 1;
+      void refresh().catch(() => undefined);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [pendingOutcome, state?.questionEndsAt, stateServerTime, refresh]);
 
   // Kết quả chỉ công bố khi phiên đã kết thúc (RB-16, RB-28): tải bảng xếp hạng một lần, lỗi thì cho thử lại.
   const loadBoard = useCallback(async () => {
@@ -358,13 +412,28 @@ export default function RealRoom() {
       )
     : 0;
   const locked = state.participant.answeredCurrent || seconds === 0 || !!error;
+  const outcomeText =
+    outcome && state.question
+      ? outcomeSummary(outcome, state.question, {
+          correct: t('outcome.correct'),
+          wrong: t('outcome.wrong'),
+          recorded: t('outcome.recorded'),
+          notAnswered: t('outcome.notAnswered'),
+          correctAnswer: (answer) => t('outcome.correctAnswer', { answer }),
+          true: t('answer.true'),
+          false: t('answer.false'),
+        })
+      : null;
   // Một vùng aria-live cho cả phòng, chỉ đổi chữ khi sang câu, còn 10 giây và hết giờ (không đọc từng giây).
   // Đã ghi nhận đáp án thì focus chuyển tới câu báo trên màn nên vùng này để trống.
-  const announcement =
-    state.status !== 'RUNNING' ||
-    !state.question ||
-    state.participant.finished ||
-    state.participant.answeredCurrent
+  const announcement = outcomeText
+    ? [outcomeText.title, outcomeText.note, outcomeText.answer]
+        .filter(Boolean)
+        .join('. ')
+    : state.status !== 'RUNNING' ||
+        !state.question ||
+        state.participant.finished ||
+        state.participant.answeredCurrent
       ? ''
       : seconds === 0
         ? t('room.questionExpired')
@@ -511,18 +580,32 @@ export default function RealRoom() {
                       busy={busy}
                       onSubmit={(value) => void answer(value)}
                     />
-                    {state.participant.answeredCurrent && (
+                    {outcome && outcomeText ? (
+                      <OutcomePanel
+                        headingRef={outcomeRef}
+                        outcome={outcome}
+                        title={outcomeText.title}
+                        answer={outcomeText.answer}
+                        note={outcomeText.note}
+                        waitText={t('outcome.waitNext')}
+                      />
+                    ) : (
                       <>
-                        <IllIcedTea size={120} />
-                        <p ref={recordedRef} tabIndex={-1}>
-                          {t('room.answerRecorded')}
-                        </p>
-                      </>
-                    )}
-                    {!state.participant.answeredCurrent && seconds === 0 && (
-                      <>
-                        <IllSchoolDrum size={120} />
-                        <p>{t('room.questionExpired')}</p>
+                        {state.participant.answeredCurrent && (
+                          <>
+                            <IllIcedTea size={120} />
+                            <p ref={recordedRef} tabIndex={-1}>
+                              {t('room.answerRecorded')}
+                            </p>
+                          </>
+                        )}
+                        {!state.participant.answeredCurrent &&
+                          seconds === 0 && (
+                            <>
+                              <IllSchoolDrum size={120} />
+                              <p>{t('room.questionExpired')}</p>
+                            </>
+                          )}
                       </>
                     )}
                   </>
@@ -669,5 +752,116 @@ function FinalResult({
           <p>{t('result.outsideTop', { rank: me.rank, score: me.score })}</p>
         )}
     </>
+  );
+}
+
+/** Chữ báo kết quả câu vừa khoá: Đúng, Sai kèm đáp án đúng; câu không chấm chỉ báo đã ghi nhận (AC-58). */
+function outcomeSummary(
+  outcome: LiveQuestionOutcome,
+  question: AnyQuestionForPlayer,
+  labels: {
+    correct: string;
+    wrong: string;
+    recorded: string;
+    notAnswered: string;
+    correctAnswer: (answer: string) => string;
+    true: string;
+    false: string;
+  },
+): { title: string; answer: string | null; note: string | null } {
+  if (outcome.correct === null)
+    return {
+      title: outcome.answered ? labels.recorded : labels.notAnswered,
+      answer: null,
+      note: null,
+    };
+  const answer = outcome.correctAnswer
+    ? correctAnswerText(question, outcome.correctAnswer, labels)
+    : '';
+  return {
+    title: outcome.correct ? labels.correct : labels.wrong,
+    answer: answer ? labels.correctAnswer(answer) : null,
+    note: outcome.answered ? null : labels.notAnswered,
+  };
+}
+
+/**
+ * G-04 sau khi câu khoá ở chế độ giáo viên chuyển câu: Đúng hoặc Sai và đáp án đúng; không điểm, không hạng.
+ * headingRef: tiêu đề nhận focus khi bảng này thay câu "đã ghi nhận" (người dùng bàn phím không rơi về body).
+ */
+function OutcomePanel({
+  headingRef,
+  outcome,
+  title,
+  answer,
+  note,
+  waitText,
+}: {
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  outcome: LiveQuestionOutcome;
+  title: string;
+  answer: string | null;
+  note: string | null;
+  waitText: string;
+}) {
+  const tone =
+    outcome.correct === null ? 'neutral' : outcome.correct ? 'right' : 'wrong';
+  const color =
+    tone === 'right'
+      ? 'var(--success)'
+      : tone === 'wrong'
+        ? 'var(--danger)'
+        : 'var(--muted-foreground)';
+  const background =
+    tone === 'right'
+      ? 'var(--success-bg)'
+      : tone === 'wrong'
+        ? 'var(--danger-bg)'
+        : 'var(--muted)';
+  return (
+    <div
+      data-testid="live-outcome"
+      data-outcome={tone}
+      style={{
+        width: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 8,
+        textAlign: 'center',
+      }}
+    >
+      <span
+        aria-hidden
+        style={{
+          width: 64,
+          height: 64,
+          borderRadius: 999,
+          background,
+          color,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ic
+          i={tone === 'right' ? Check : tone === 'wrong' ? X : Minus}
+          size={32}
+        />
+      </span>
+      <h3
+        ref={headingRef}
+        tabIndex={-1}
+        className="h1"
+        style={{ color, margin: 0 }}
+      >
+        {title}
+      </h3>
+      {note && <p style={{ margin: 0 }}>{note}</p>}
+      {answer && <p style={{ margin: 0 }}>{answer}</p>}
+      <p className="muted" style={{ margin: 0 }}>
+        {waitText}
+      </p>
+    </div>
   );
 }

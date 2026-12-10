@@ -1,6 +1,12 @@
+import {
+  correctAnswerOf,
+  isGradedType,
+  questionTypeOf,
+} from '@aquora/contracts';
 import type {
   AvatarInput,
   LiveHostView,
+  LiveQuestionOutcome,
   LiveRoomLookup,
   ParticipantStateView,
   ParticipantView,
@@ -20,7 +26,8 @@ import type {
 } from './live.repository';
 
 // Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
-// Người chơi không bao giờ nhận correctIndex (RB-16): mọi câu hỏi gửi cho người chơi đi qua toQuestionForPlayer.
+// Người chơi không bao giờ nhận correctIndex trong câu hỏi (RB-16): mọi câu hỏi gửi cho người chơi đi qua
+// toQuestionForPlayer. Đúng sai và đáp án đúng của câu đã khoá chỉ đi qua toQuestionOutcome (ngoại lệ RB-16, AC-58).
 // Mọi mốc thời gian là giờ máy chủ, đổi bằng toISOString() (NFR-09).
 
 /** Mẫu đã làm: bản chụp câu hỏi trong cột Json, ghi lúc tạo phiên (RB-04). */
@@ -154,9 +161,31 @@ export interface PlayerQuestion {
 }
 
 /**
+ * Đúng sai của chính người chơi ở câu `index` đã khoá (ngoại lệ RB-16, AC-58). Câu không chấm (POLL, OPEN_ENDED,
+ * RB-17a): correct và correctAnswer null. Câu có chấm: correct theo live_answers.correct đã lưu, chưa trả lời là
+ * false; correctAnswer theo vị trí hiển thị (correctAnswerOf). Không có điểm, hạng hay giải thích (RB-28, RB-103).
+ */
+export function toQuestionOutcome(
+  snapshot: AnyQuestionSnapshot,
+  index: number,
+  participant: ParticipantWithAnswers,
+): LiveQuestionOutcome {
+  const answer = participant.answers.find((a) => a.questionIndex === index);
+  const graded = isGradedType(questionTypeOf(snapshot));
+  return {
+    questionIndex: index,
+    answered: !!answer,
+    correct: graded ? (answer?.correct ?? false) : null,
+    correctAnswer: graded ? correctAnswerOf(snapshot) : null,
+  };
+}
+
+/**
  * Trạng thái của người chơi (G-02 đến G-06, kết nối lại). question: toQuestionForPlayer của `current`
  * (không có correctIndex, RB-16), null khi phiên chưa chạy, đã kết thúc hoặc người này đã làm hết câu.
  * myChoice: đáp án đã gửi cho câu hiện tại, không kèm đúng sai. kicked: kickedAt khác null (RB-41).
+ * lastResult: toQuestionOutcome của `current` chỉ khi service cho revealResult (câu đã khoá ở chế độ giáo viên
+ * chuyển câu); còn lại null.
  */
 export function toParticipantState(
   session: LiveSession,
@@ -164,6 +193,7 @@ export function toParticipantState(
   progress: ProgressView,
   current: PlayerQuestion | null,
   serverTime: Date,
+  revealResult = false,
 ): ParticipantStateView {
   const snapshot = current ? readSnapshot(session)[current.index] : undefined;
   return {
@@ -182,6 +212,10 @@ export function toParticipantState(
       ? ((participant.answers.find((a) => a.questionIndex === current.index)
           ?.response as AnswerValue | null | undefined) ?? null)
       : null,
+    lastResult:
+      revealResult && snapshot && current
+        ? toQuestionOutcome(snapshot, current.index, participant)
+        : null,
     kicked: participant.kickedAt !== null,
     serverTime: serverTime.toISOString(),
   };
