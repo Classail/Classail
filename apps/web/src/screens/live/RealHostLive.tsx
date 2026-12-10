@@ -21,6 +21,7 @@ import {
 } from '@aquora/ui';
 import { Dialog } from '@aquora/ui';
 import { QRCodeSVG } from 'qrcode.react';
+import { UserX } from 'lucide-react';
 import { P } from '../../routes';
 import { useLiveSync } from './common';
 import { LiveApiError, isBoardHidden, liveApi, saveBoardHidden } from './api';
@@ -279,7 +280,10 @@ export default function RealHostLive() {
           {accessError === 401 && (
             <Button to={P.login(P.host(sid))}>{t('access.signIn')}</Button>
           )}
-          <Button variant="dark" to={P.enter}>
+          <Button
+            variant={accessError === 401 ? 'secondary' : 'primary'}
+            to={P.enter}
+          >
             {t('home')}
           </Button>
         </div>
@@ -294,7 +298,7 @@ export default function RealHostLive() {
           <Button onClick={() => void act(refresh)}>
             {tc('action.retry')}
           </Button>
-          <Button variant="dark" to={P.enter}>
+          <Button variant="secondary" to={P.enter}>
             {t('home')}
           </Button>
         </p>
@@ -379,7 +383,7 @@ export default function RealHostLive() {
             )}
           {session.status !== 'ENDED' && (
             <Button
-              variant="dark"
+              variant="quiet"
               disabled={busy || !!error}
               onClick={() => setConfirmation({ kind: 'end' })}
             >
@@ -426,7 +430,7 @@ export default function RealHostLive() {
               </div>
               <div className={styles.actions}>
                 <Button
-                  variant="dark"
+                  variant="secondary"
                   onClick={() =>
                     void navigator.clipboard
                       .writeText(link)
@@ -438,7 +442,7 @@ export default function RealHostLive() {
                 >
                   {t('lobby.copyLink')}
                 </Button>
-                <Button variant="dark" onClick={() => setShowQr(true)}>
+                <Button variant="secondary" onClick={() => setShowQr(true)}>
                   {t('lobby.showQr')}
                 </Button>
               </div>
@@ -529,10 +533,14 @@ export default function RealHostLive() {
                       ))}
                       {results.type === 'OPEN_ENDED' && (
                         <>
-                          <Button onClick={() => setReviewingAnswers(true)}>
+                          <Button
+                            variant="secondary"
+                            onClick={() => setReviewingAnswers(true)}
+                          >
                             {t('stats.review')}
                           </Button>{' '}
                           <Button
+                            variant="soft"
                             onClick={() =>
                               setShowResponses((previous) => !previous)
                             }
@@ -602,7 +610,7 @@ export default function RealHostLive() {
                 <div role="alert" style={{ marginTop: 16 }}>
                   <p>{boardError}</p>
                   <Button
-                    variant="dark"
+                    variant="secondary"
                     onClick={() => setBoardAttempt((n) => n + 1)}
                   >
                     {tc('action.retry')}
@@ -617,7 +625,9 @@ export default function RealHostLive() {
                 <Button to={P.report(`live_${sid}`)}>
                   {t('action.viewReport')}
                 </Button>
-                <Button to={P.enter}>{t('home')}</Button>
+                <Button variant="secondary" to={P.enter}>
+                  {t('home')}
+                </Button>
               </div>
             </>
           )}
@@ -628,7 +638,7 @@ export default function RealHostLive() {
             <div role="alert">
               <p>{error}</p>
               <Button
-                variant="dark"
+                variant="secondary"
                 disabled={busy}
                 onClick={() => void act(refresh)}
               >
@@ -647,6 +657,7 @@ export default function RealHostLive() {
                 <div key={response.participantId}>
                   <p>{response.text}</p>
                   <Button
+                    variant="secondary"
                     disabled={busy}
                     onClick={() =>
                       void act(async () => {
@@ -727,10 +738,14 @@ export default function RealHostLive() {
                   ))}
                   {results.type === 'OPEN_ENDED' && (
                     <>
-                      <Button onClick={() => setReviewingAnswers(true)}>
+                      <Button
+                        variant="secondary"
+                        onClick={() => setReviewingAnswers(true)}
+                      >
                         {t('stats.review')}
                       </Button>
                       <Button
+                        variant="soft"
                         onClick={() => setShowResponses((value) => !value)}
                       >
                         {t('stats.toggleApproved')}
@@ -1102,7 +1117,7 @@ const PersonRow = memo(function PersonRow({
       {kind === 'CLASS' && status !== 'ENDED' && (
         <Button
           size="sm"
-          variant="dark"
+          variant="secondary"
           disabled={busy || person.rejoinAllowed}
           onClick={() => onAct(() => liveApi.allowRejoin(sid, person.id))}
         >
@@ -1137,6 +1152,7 @@ const PersonRow = memo(function PersonRow({
           </select>
           <Button
             size="sm"
+            variant="secondary"
             disabled={busy || !selected}
             onClick={() =>
               onAct(() => liveApi.matchStudent(sid, person.id, selected))
@@ -1146,7 +1162,7 @@ const PersonRow = memo(function PersonRow({
           </Button>
           <Button
             size="sm"
-            variant="dark"
+            variant="secondary"
             disabled={busy || person.studentLink?.status === 'IGNORED'}
             onClick={() =>
               onAct(() => liveApi.matchStudent(sid, person.id, null))
@@ -1174,8 +1190,9 @@ const PersonRow = memo(function PersonRow({
       )}
       {status === 'WAITING' && (
         <Button
-          variant="dark"
+          variant="danger-flat"
           size="sm"
+          icon={UserX}
           disabled={busy || blocked}
           onClick={() => onKick(person)}
         >

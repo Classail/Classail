@@ -278,7 +278,9 @@ function Projector({
   const warn = s.phase === 'RUNNING' && s.remainingMs <= 5 * 60_000;
 
   return (
+    // Màn chiếu nền tối: `theme-stage` cho nút phẳng nền trong suốt, viền và chữ của Sân khấu.
     <div
+      className="theme-stage"
       role="timer"
       aria-live="off"
       style={{
@@ -319,7 +321,7 @@ function Projector({
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <Button
-            variant="dark"
+            variant="secondary"
             icon={Plus}
             onClick={() => onExtra(5)}
             disabled={s.phase === 'ENDED'}
@@ -327,14 +329,14 @@ function Projector({
             {t('plusFive')}
           </Button>
           <Button
-            variant="dark"
+            variant="secondary"
             icon={Maximize}
             iconOnly
             aria-label={t('fullscreen')}
             onClick={fullscreen}
           />
           <Button
-            variant="dark"
+            variant="secondary"
             icon={X}
             iconOnly
             aria-label={t('exit')}

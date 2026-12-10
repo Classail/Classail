@@ -163,7 +163,11 @@ export default function Activities() {
               icon={Play}
               title={t('empty.title')}
               text={t('empty.text')}
-              action={<Button to={P.quizzes}>{t('empty.action')}</Button>}
+              action={
+                <Button variant="secondary" to={P.quizzes}>
+                  {t('empty.action')}
+                </Button>
+              }
             />
           </Card>
         }

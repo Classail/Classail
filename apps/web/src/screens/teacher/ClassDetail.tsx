@@ -21,6 +21,7 @@ import {
   RefreshCw,
   Upload,
   Users,
+  UserX,
 } from 'lucide-react';
 import { refreshTeacherClasses, TeacherShell } from '../../shells';
 import {
@@ -316,6 +317,7 @@ export default function ClassDetail() {
             </p>
             {!cls.archived && (
               <Button
+                variant="secondary"
                 onClick={() =>
                   setFormDraft(structuredClone(cls.liveForm ?? { fields: [] }))
                 }
@@ -329,6 +331,7 @@ export default function ClassDetail() {
             <FormEditor value={formDraft} onChange={setFormDraft} />
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
               <Button
+                variant="secondary"
                 disabled={busy || validateLiveForm(formDraft).length > 0}
                 onClick={() =>
                   void run(async () => {
@@ -400,7 +403,11 @@ export default function ClassDetail() {
               alignItems: 'stretch',
             }}
           >
-            <Button icon={QrCode} onClick={() => setQr(true)}>
+            <Button
+              variant="secondary"
+              icon={QrCode}
+              onClick={() => setQr(true)}
+            >
               {t('detail.code.showQr')}
             </Button>
             <Button variant="secondary" icon={Link2} onClick={copy}>
@@ -436,7 +443,11 @@ export default function ClassDetail() {
               action={
                 cls.archived ? undefined : (
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <Button icon={QrCode} onClick={() => setQr(true)}>
+                    <Button
+                      variant="secondary"
+                      icon={QrCode}
+                      onClick={() => setQr(true)}
+                    >
                       {t('detail.code.showQr')}
                     </Button>
                     <Button
@@ -579,8 +590,8 @@ export default function ClassDetail() {
                               )}
                               <Button
                                 size="sm"
-                                variant="ghost"
-                                style={{ color: 'var(--danger)' }}
+                                variant="danger-flat"
+                                icon={UserX}
                                 onClick={() => setRemoving(m)}
                               >
                                 {t('detail.roster.remove')}

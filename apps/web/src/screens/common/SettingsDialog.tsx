@@ -607,7 +607,11 @@ function AccountBody({ me }: { me: MeResponse }) {
                   {inv.expired ? (
                     <Badge>{t('account.expired')}</Badge>
                   ) : (
-                    <Button size="sm" to={P.invitation(inv.memberId)}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      to={P.invitation(inv.memberId)}
+                    >
                       {t('account.viewInvite')}
                     </Button>
                   )}

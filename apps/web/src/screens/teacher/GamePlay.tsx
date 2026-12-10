@@ -381,7 +381,9 @@ function Board({
       : null;
 
   return (
+    // Màn chiếu nền tối: `theme-stage` cho nút phẳng nền trong suốt, viền và chữ của Sân khấu.
     <div
+      className="theme-stage"
       style={{
         position: 'fixed',
         inset: 0,
@@ -422,7 +424,7 @@ function Board({
         </div>
         {!state.solved && (
           <Button
-            variant="dark"
+            variant="primary"
             icon={KeyRound}
             onClick={() => setOverlay({ type: 'keyword' })}
           >
@@ -430,7 +432,7 @@ function Board({
           </Button>
         )}
         <Button
-          variant="dark"
+          variant="secondary"
           icon={RotateCcw}
           onClick={() => {
             if (window.confirm(t('play.restartConfirm'))) onChange(null);
@@ -439,14 +441,14 @@ function Board({
           {t('play.restart')}
         </Button>
         <Button
-          variant="dark"
+          variant="secondary"
           icon={Maximize}
           iconOnly
           aria-label={t('play.fullscreen')}
           onClick={fullscreen}
         />
         <Button
-          variant="dark"
+          variant="secondary"
           icon={X}
           iconOnly
           aria-label={t('play.exit')}
@@ -775,7 +777,7 @@ function TeamButtons({
         <Button
           key={i}
           size="lg"
-          variant="success"
+          variant="secondary"
           icon={Check}
           onClick={() => onPick(i)}
         >
@@ -875,17 +877,17 @@ function QuestionPanel({
           label={t('play.correct')}
           onPick={onCorrect}
         />
-        <Button size="lg" variant="danger" icon={X} onClick={onWrong}>
+        <Button size="lg" variant="secondary" icon={X} onClick={onWrong}>
           {t('play.wrong')}
         </Button>
         <Button
           size="lg"
-          variant="dark"
+          variant="soft"
           onClick={() => setShowAnswer(!showAnswer)}
         >
           {showAnswer ? t('play.hideAnswer') : t('play.showAnswer')}
         </Button>
-        <Button size="lg" variant="dark" onClick={onClose}>
+        <Button size="lg" variant="secondary" onClick={onClose}>
           {t('play.skip')}
         </Button>
       </div>
@@ -950,7 +952,12 @@ function KeywordPanel({
             textAlign: 'center',
           }}
         />
-        <Button size="lg" type="submit" disabled={!guess.trim()}>
+        <Button
+          size="lg"
+          type="submit"
+          variant={result === 'right' ? 'secondary' : 'primary'}
+          disabled={!guess.trim()}
+        >
           {t('play.check')}
         </Button>
       </form>
@@ -979,7 +986,7 @@ function KeywordPanel({
             onPick={onSolve}
           />
         )}
-        <Button size="lg" variant="dark" onClick={onClose}>
+        <Button size="lg" variant="secondary" onClick={onClose}>
           {tc('action.close')}
         </Button>
       </div>

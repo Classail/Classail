@@ -153,7 +153,11 @@ export default function SystemPlans() {
           title={t('plans.empty')}
           text={t('plans.emptyText')}
           action={
-            <Button icon={Plus} onClick={() => setEditing('new')}>
+            <Button
+              variant="secondary"
+              icon={Plus}
+              onClick={() => setEditing('new')}
+            >
               {t('plans.create')}
             </Button>
           }

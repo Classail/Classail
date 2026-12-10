@@ -394,6 +394,7 @@ export function SlideStrip({
       </ol>
       {!readOnly && (
         <Button
+          variant="secondary"
           icon={Plus}
           iconOnly
           size="lg"

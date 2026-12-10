@@ -189,7 +189,7 @@ function AccountView({
         ) : (
           !deleted && (
             <Button
-              variant="danger"
+              variant="danger-flat"
               icon={Lock}
               disabled={busy}
               onClick={() => setDialog(true)}

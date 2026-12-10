@@ -186,7 +186,7 @@ function QuizReview({
                 : t('action.approve')}
             </Button>
             <Button
-              variant="danger"
+              variant="danger-flat"
               disabled={busy}
               onClick={() => setDialog('reject')}
             >
@@ -207,7 +207,7 @@ function QuizReview({
         ) : (
           quiz.visibility === 'PUBLIC' && (
             <Button
-              variant="secondary"
+              variant="danger-flat"
               disabled={busy}
               onClick={() => setDialog('hide')}
             >

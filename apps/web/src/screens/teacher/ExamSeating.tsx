@@ -469,6 +469,7 @@ function SeatsTab({
           }))}
         />
         <Button
+          variant="secondary"
           icon={Shuffle}
           disabled={!open || busy}
           onClick={() =>
@@ -513,7 +514,8 @@ function SeatsTab({
               <Button
                 key={p.accountId}
                 size="sm"
-                variant={selected === p.accountId ? 'purple' : 'secondary'}
+                variant="soft"
+                aria-pressed={selected === p.accountId}
                 onClick={() =>
                   setSelected(selected === p.accountId ? null : p.accountId)
                 }
@@ -644,21 +646,24 @@ function ProctorTab({
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <Button
                       size="sm"
-                      variant="success"
+                      variant="soft"
+                      aria-pressed={person.attendance === 'PRESENT'}
                       onClick={() => mark('PRESENT')}
                     >
                       {t('attendance.PRESENT')}
                     </Button>
                     <Button
                       size="sm"
-                      variant="secondary"
+                      variant="soft"
+                      aria-pressed={person.attendance === 'LATE'}
                       onClick={() => mark('LATE')}
                     >
                       {t('attendance.LATE')}
                     </Button>
                     <Button
                       size="sm"
-                      variant="danger"
+                      variant="soft"
+                      aria-pressed={person.attendance === 'ABSENT'}
                       onClick={() => mark('ABSENT')}
                     >
                       {t('attendance.ABSENT')}
@@ -702,6 +707,7 @@ function ProctorTab({
                 }))}
               />
               <Button
+                variant="secondary"
                 disabled={busy || !behavior.trim()}
                 onClick={() => {
                   void run(
@@ -766,6 +772,7 @@ function ProctorTab({
           <div>
             <Button
               size="sm"
+              variant="secondary"
               onClick={() =>
                 void run(
                   () => updateSeating(s.id, { note }),

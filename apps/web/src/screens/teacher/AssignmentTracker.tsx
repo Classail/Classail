@@ -232,9 +232,7 @@ export default function AssignmentTracker() {
                 <Button to={P.report(id)}>{t('viewReport')}</Button>
               </>
             ) : (
-              <Button variant="danger" onClick={() => setConfirm(true)}>
-                {t('close')}
-              </Button>
+              <Button onClick={() => setConfirm(true)}>{t('close')}</Button>
             )}
           </>
         ) : undefined
@@ -408,11 +406,7 @@ export default function AssignmentTracker() {
               >
                 {tc('action.cancel')}
               </Button>
-              <Button
-                variant="danger"
-                disabled={closing}
-                onClick={() => void close()}
-              >
+              <Button disabled={closing} onClick={() => void close()}>
                 {t('close')}
               </Button>
             </>
