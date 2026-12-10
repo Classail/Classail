@@ -35,6 +35,12 @@ Antigravity còn đọc `.agents/rules/` và bản cũ `.agent/` (không có "s"
 
 Skill tự viết của nhóm: `frontend-design` (thiết kế giao diện), `bug-report` (ghi Bug lên Jira theo `docs/bug-workflow.md`, cần MCP Atlassian cá nhân), `competitor-research` (thu thập góp ý người dùng từ app đối thủ lên trang Confluence để phiên điều phối tạo task; cần MCP Atlassian).
 
+Skill bên ngoài, chép nguyên văn (xem `NOTICE.md` trong thư mục skill): `impeccable` ([pbakaus/impeccable](https://github.com/pbakaus/impeccable), Apache-2.0) để soát và chỉnh giao diện (`critique`, `audit`, `polish`, `quieter`, `distill`…). Khi dùng:
+
+- Không bật hook của skill (`impeccable hooks on`): hook chạy sau mỗi lần sửa tệp và ghi vào cấu hình của từng công cụ.
+- Không để skill viết lại `DESIGN.md` hay tạo `PRODUCT.md` (lệnh `document`, `init`, hướng làm lại toàn bộ hình ảnh): đổi hướng hình ảnh vẫn đi canvas → `DESIGN.md` → code. Thư mục `.impeccable/` skill tạo ở gốc repo thì xem trước khi commit; tệp tạm đã gitignore.
+- Lần đầu chạy, `scripts/impeccable` tải engine (đã ghim mã SHA-256) từ GitHub về `~/.impeccable`; không tải được thì skill tự đọc `DESIGN.md`.
+
 Skill viết theo chuẩn Agent Skills: thư mục mang tên skill, trong có `SKILL.md` với frontmatter `name` và `description`. Viết bằng tiếng Việt như các tài liệu khác.
 
 ## 3. Claude Code dùng chung skill thế nào

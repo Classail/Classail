@@ -8,6 +8,9 @@ pnpm-lock.yaml
 docs/brd
 # Skill vendor nguyên văn từ anthropics/skills, không format lại
 .agents/skills/frontend-design/SKILL.md
+# Skill vendor nguyên văn từ pbakaus/impeccable, không format lại (trừ NOTICE.md của nhóm)
+.agents/skills/impeccable/*
+!.agents/skills/impeccable/NOTICE.md
 # Sinh tự động
 apps/web/next-env.d.ts
 apps/admin/next-env.d.ts

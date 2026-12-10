@@ -85,3 +85,12 @@ web-build/
 cache/
 # Bộ ảnh đo độ chính xác (F31): có chữ viết thật, không commit
 eval-data/
+
+# Tệp tạm của skill impeccable (.agents/skills/impeccable, docs/agents.md)
+**/.impeccable/hook.cache.json
+.impeccable/config.local.json
+.impeccable/live/
+.impeccable/history/
+.impeccable/review/
+.impeccable/build/
+.impeccable/mocks/
