@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# cmd.exe đọc tệp .cmd theo vị trí byte, xuống dòng LF làm hỏng launcher Windows của skill impeccable
+*.cmd text eol=crlf
