@@ -77,7 +77,7 @@ Quy tắc (NFR-06, NFR-07):
 ## 6. Danh sách trước pilot với dữ liệu thật
 
 - [ ] Chính sách dữ liệu được chủ sản phẩm duyệt ([data-policy.md](data-policy.md), bảng duyệt cuối tệp).
-- [ ] Sao lưu và thử khôi phục thành công một lần, có biên bản (SCRUM-56, NFR-06).
+- [ ] Sao lưu và thử khôi phục thành công một lần, có biên bản (SCRUM-217, NFR-06).
 - [x] Bộ e2e chạy với `E2E_STRICT=true` không còn kiểm tra nào chờ endpoint ([testing/e2e.md](../testing/e2e.md)); CI bật từ 11/11/2026.
 - [ ] Kịch bản mất mạng, lệch đồng hồ đạt ([testing/network-and-clock.md](../testing/network-and-clock.md)); đo tải đạt NFR-01 (SCRUM-54).
 - [ ] Render production ở gói không ngủ; SMTP riêng cho Supabase Auth và email mời trên `aquora-prod`.
@@ -86,6 +86,20 @@ Quy tắc (NFR-06, NFR-07):
 - [ ] Nhật ký thao tác quan trọng đã có (mục 7).
 - [ ] Chấm tự luận có AI: dự án Google Cloud của `GEMINI_API_KEY` đã bật Cloud Billing (Gemini API gói Paid Services, ADR-0007 mục "Điều khoản dữ liệu"); chưa bật thì để trống `GEMINI_API_KEY` trên môi trường dùng thật.
 - [ ] Giới hạn tần suất, CAPTCHA, Sentry và `health-check` đã bật trên môi trường dùng thật, thử theo mục 8.
+
+### Backup database staging
+
+Xác minh ngày 09/12/2026 trên Supabase Dashboard: `aquora-staging` đang dùng gói Free và mục **Database → Backups** chưa có bản sao lưu. Nhóm dự kiến nâng tổ chức Supabase lên Pro trước khi dùng dữ liệu thật. Gói Pro có backup database hằng ngày, giữ 7 ngày; việc nâng gói sẽ cung cấp backup tự động cho staging nhưng **không thay thế lần thử khôi phục** trong checklist trên. Xem [Database Backups của Supabase](https://supabase.com/docs/guides/platform/backups).
+
+Sau khi nâng gói:
+
+1. Mở **Database → Backups**, xác nhận có backup gần nhất trong 24 giờ và thời hạn khôi phục là 7 ngày.
+2. Thử khôi phục vào một dự án tạm riêng, không ghi đè `aquora-staging`. Nếu lựa chọn **Restore to a new project** khả dụng, dùng lựa chọn đó; nếu không, tạo một bản dump logic và khôi phục vào database tạm.
+3. Ghi thời điểm bắt đầu/kết thúc, thời gian khôi phục và số dòng của `accounts`, `org_members`, `classes`, `class_members`, `quizzes`, `assignments` và `live_sessions`.
+4. Kiểm tra API kết nối tới database đã khôi phục qua `/api/v1/health`, đăng nhập bằng tài khoản seed staging và mở được quiz, lớp của tài khoản đó.
+5. Sau khi lưu biên bản, xoá dự án/database tạm và xác nhận thao tác thành công. Không khôi phục trực tiếp lên staging để thử.
+
+Backup database không bao gồm object của Supabase Storage. Trước khi dùng dữ liệu thật, phải có quy trình sao lưu riêng cho object trong bucket. Backup hằng ngày cũng có thể mất các thay đổi kể từ lần backup gần nhất; nếu cần khôi phục chi tiết hơn thì cần đánh giá PITR và chi phí riêng.
 
 ## 7. Nhật ký thao tác quan trọng (NFR-07)
 

@@ -57,7 +57,7 @@ Staging tự deploy từ `main`: merge vào `main`, CI xanh thì `deploy-staging
 | Mô hình AI kiểm duyệt quiz (ADR-0010, hạn 20/12) | Quiz bật Công khai vào hàng chờ cho quản trị nền tảng duyệt tay; chưa có số đo độ chính xác trên bộ quiz mẫu                                                     | ADR-0010                         |
 | Cổng quản trị riêng `apps/admin` (ADR-0009)      | Quản trị nền tảng dùng trang trên web chính như hiện nay; quản trị tổ chức vẫn ở web sau khi tách                                                                | ADR-0009                         |
 
-**Không làm ở staging:** không chứa dữ liệu thật (mật khẩu seed công khai trong repo), không dùng database dev dùng chung, không có tên miền riêng, sao lưu tự động hay SMTP của bản phát hành; các phần đó thuộc production ([production.md](production.md)).
+**Giới hạn hiện tại:** staging không chứa dữ liệu thật (mật khẩu seed công khai trong repo) và không dùng database dev dùng chung. Supabase `aquora-staging` hiện ở gói Free nên chưa có backup tự động. Nhóm dự kiến nâng tổ chức Supabase lên Pro; gói Pro có backup hằng ngày, giữ 7 ngày. Chỉ dùng staging với dữ liệu mẫu cho đến khi nâng gói và hoàn tất thử khôi phục theo [runbook](operations/runbook.md) mục 6. Backup database không bao gồm object của Supabase Storage. SMTP riêng và các phần dành cho production vẫn theo [production.md](production.md).
 
 ## 1. Dựng lần đầu (chủ dự án, làm một lần)
 
