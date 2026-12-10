@@ -16,6 +16,7 @@ Mỗi quyết định kỹ thuật có đánh đổi quan trọng được ghi m
 | [0008](0008-redis-realtime.md)             | Redis cho realtime, 1000 người cùng lúc, 120 người mỗi phòng                 | Đã chốt    |
 | [0009](0009-admin-web-rieng.md)            | Quản trị nền tảng tách thành frontend riêng `apps/admin`                     | Đề xuất    |
 | [0010](0010-mo-hinh-ai-kiem-duyet-quiz.md) | Mô hình AI kiểm duyệt quiz công khai, chọn nhà cung cấp bằng biến môi trường | Đề xuất    |
+| [0011](0011-lop-hanh-vi-react-aria.md)     | Lớp hành vi component (bàn phím, focus, ARIA) bằng react-aria-components     | Đã chốt    |
 
 ## Mẫu
 

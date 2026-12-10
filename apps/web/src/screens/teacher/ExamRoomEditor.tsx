@@ -21,7 +21,7 @@ import {
   Notice,
   SelectField,
   SkelCards,
-  Tabs,
+  Segmented,
   TextField,
   toast,
 } from '@aquora/ui';
@@ -251,11 +251,11 @@ function Editor({ initial }: { initial: ExamRoomView }) {
         </Card>
 
         <Card style={{ padding: 16, display: 'grid', gap: 12 }}>
-          <Tabs
+          <Segmented
             label={t('editor.tools')}
             value={tool}
             onChange={setTool}
-            tabs={[
+            options={[
               ...ROOM_CELL_TYPES.map((type) => ({
                 id: type,
                 label: t(`cell.${type}`),

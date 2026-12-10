@@ -16,6 +16,8 @@ const seedAccount = (i: number) =>
 export const ACCOUNTS = {
   /** Nguyễn Thu Hà, Giảng viên HCMUS: chủ quiz C++, lớp CSC10004. */
   ha: seedAccount(1),
+  /** Lê Quang Vinh, Quản trị tổ chức HCMUS (trang Thành viên). */
+  vinh: seedAccount(2),
   /** Người học HCMUS (trang.lt@hcmus.edu.vn). */
   trang: seedAccount(6),
 } as const;

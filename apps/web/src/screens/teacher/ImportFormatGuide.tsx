@@ -73,9 +73,27 @@ const sectionStyle: React.CSSProperties = {
   gap: 16,
 };
 
-/** Bảng rộng cuộn ngang trong khung riêng, trang không bị cuộn ngang trên điện thoại. */
-function TableScroll({ children }: { children: React.ReactNode }) {
-  return <div style={{ overflowX: 'auto', margin: '0 -8px' }}>{children}</div>;
+/**
+ * Bảng rộng cuộn ngang trong khung riêng, trang không bị cuộn ngang trên điện thoại. Khung nhận focus và có tên để
+ * người dùng bàn phím cuộn được bằng phím mũi tên (axe: scrollable-region-focusable).
+ */
+function TableScroll({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+      style={{ overflowX: 'auto', margin: '0 -8px' }}
+    >
+      {children}
+    </div>
+  );
 }
 
 const Code = ({ children }: { children: React.ReactNode }) => (
@@ -221,12 +239,7 @@ export default function ImportFormatGuide() {
           tabs={TABS.map((id) => ({ id, label: t(`tab.${id}`) }))}
           value={format}
           onChange={setFormat}
-        />
-
-        <div
-          role="tabpanel"
-          aria-label={t(`tab.${format}`)}
-          style={{ display: 'flex', flexDirection: 'column', gap: 24 }}
+          gap={24}
         >
           <Card style={sectionStyle}>
             <p className="sm">{t(`intro.${format}`)}</p>
@@ -249,7 +262,7 @@ export default function ImportFormatGuide() {
               <h2 id="import-columns" className="h3">
                 {t('columns.title')}
               </h2>
-              <TableScroll>
+              <TableScroll label={t('columns.caption')}>
                 <table className="table">
                   <caption className="sr-only">{t('columns.caption')}</caption>
                   <thead>
@@ -287,7 +300,7 @@ export default function ImportFormatGuide() {
             <h2 id="import-types" className="h3">
               {t('types.title')}
             </h2>
-            <TableScroll>
+            <TableScroll label={t('types.caption')}>
               <table className="table">
                 <caption className="sr-only">{t('types.caption')}</caption>
                 <thead>
@@ -354,7 +367,7 @@ export default function ImportFormatGuide() {
                 : t('example.hint', { format })}
             </p>
             {tabular && (
-              <TableScroll>
+              <TableScroll label={t('example.tableCaption')}>
                 <table className="table">
                   <caption className="sr-only">
                     {t('example.tableCaption')}
@@ -400,7 +413,7 @@ export default function ImportFormatGuide() {
               </pre>
             )}
           </Card>
-        </div>
+        </Tabs>
       </div>
     </TeacherShell>
   );

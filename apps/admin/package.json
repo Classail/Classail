@@ -5,7 +5,8 @@
   "nx": {
     "sourceRoot": "apps/admin/src",
     "tags": [
-      "scope:admin"
+      "scope:admin",
+      "type:app"
     ],
     "targets": {
       "dev": {

@@ -260,7 +260,6 @@ export const cAdmin = defineMessages(
       title: 'Thành viên',
       offlineSub:
         'Chưa thể mời hay đổi vai trò. Dữ liệu đang xem là bản đã tải.',
-      actions: 'Hành động',
       changeRole: 'Đổi vai trò',
       remove: 'Loại khỏi tổ chức',
       lastAdmin: 'Quản trị viên cuối cùng không thể bị loại.',
@@ -539,7 +538,6 @@ export const cAdmin = defineMessages(
       title: 'Members',
       offlineSub:
         "You can't invite or change roles right now. You're viewing the data already loaded.",
-      actions: 'Actions',
       changeRole: 'Change role',
       remove: 'Remove from organization',
       lastAdmin: "The last admin can't be removed.",

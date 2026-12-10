@@ -211,34 +211,24 @@ function Seating({ initial }: { initial: ExamSeatingDetail }) {
             })}
           </Notice>
         )}
-        <div
-          style={{
-            display: 'flex',
-            gap: 8,
-            flexWrap: 'wrap',
-            alignItems: 'center',
-          }}
-        >
-          <Tabs
-            label={t('seating.tabsLabel')}
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              { id: 'seats', label: t('seating.tabSeats') },
-              { id: 'proctor', label: t('seating.tabProctor') },
-              { id: 'people', label: t('seating.tabPeople') },
-              ...(s.paperExamId
-                ? [
-                    {
-                      id: 'reconcile' as const,
-                      label: t('seating.tabReconcile'),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-          <span style={{ flex: 1 }} />
-          {(
+        <Tabs
+          label={t('seating.tabsLabel')}
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { id: 'seats', label: t('seating.tabSeats') },
+            { id: 'proctor', label: t('seating.tabProctor') },
+            { id: 'people', label: t('seating.tabPeople') },
+            ...(s.paperExamId
+              ? [
+                  {
+                    id: 'reconcile' as const,
+                    label: t('seating.tabReconcile'),
+                  },
+                ]
+              : []),
+          ]}
+          aside={(
             [
               ['seat-list', 'seating.pdfSeatList'],
               ['sign-sheet', 'seating.pdfSignSheet'],
@@ -259,17 +249,18 @@ function Seating({ initial }: { initial: ExamSeatingDetail }) {
               {t(label)}
             </Button>
           ))}
-        </div>
-        {tab === 'seats' && (
-          <SeatsTab s={s} open={open} busy={busy} run={run} />
-        )}
-        {tab === 'proctor' && (
-          <ProctorTab s={s} open={open} busy={busy} run={run} />
-        )}
-        {tab === 'people' && (
-          <PeopleTab s={s} open={open} busy={busy} run={run} />
-        )}
-        {tab === 'reconcile' && <ReconcileTab seatingId={s.id} />}
+        >
+          {tab === 'seats' && (
+            <SeatsTab s={s} open={open} busy={busy} run={run} />
+          )}
+          {tab === 'proctor' && (
+            <ProctorTab s={s} open={open} busy={busy} run={run} />
+          )}
+          {tab === 'people' && (
+            <PeopleTab s={s} open={open} busy={busy} run={run} />
+          )}
+          {tab === 'reconcile' && <ReconcileTab seatingId={s.id} />}
+        </Tabs>
       </div>
     </TeacherShell>
   );

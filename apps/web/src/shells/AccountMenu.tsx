@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@aquora/web-core/router';
 import {
   Building2,
@@ -9,10 +8,15 @@ import {
   LogOut,
   Play,
   Settings,
-  User,
 } from 'lucide-react';
-import { Ic } from '@aquora/ui';
-import { RoleAvatar, type Role } from '@aquora/ui';
+import {
+  Ic,
+  Menu,
+  MenuButton,
+  MenuItem,
+  RoleAvatar,
+  type Role,
+} from '@aquora/ui';
 import {
   activeOrg,
   canRegisterOrg,
@@ -57,18 +61,8 @@ export function AccountMenu({
   const signOut = useSession((s) => s.signOut);
   const nav = useNavigate();
   const openSettings = useSettingsDialog((s) => s.open);
-  const [open, setOpen] = useState(false);
   const t = useT(aShell);
   const th = useT(gHelp);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const on = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', on);
-    return () => document.removeEventListener('mousedown', on);
-  }, [open]);
   if (!me) return null;
   const role: Role =
     roleProp ??
@@ -89,102 +83,96 @@ export function AccountMenu({
       {initials(me.name)}
     </span>
   );
-  const item = (label: string, ic: typeof User, onClick: () => void) => (
-    <button
-      key={label}
-      type="button"
-      role="menuitem"
-      className="navitem"
-      style={{ width: '100%', background: 'transparent', cursor: 'pointer' }}
-      onClick={() => {
-        setOpen(false);
-        onClick();
-      }}
-    >
-      <Ic i={ic} size={18} />
-      {label}
-    </button>
-  );
-  return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      {open && (
-        <div
-          role="menu"
-          className="card"
-          style={{
-            position: 'absolute',
-            ...(compact
-              ? { top: 52, right: 0, width: 260 }
-              : rail
-                ? { bottom: 60, left: 0, width: 260 }
-                : { bottom: 60, left: 0, right: 0 }),
-            padding: 8,
-            zIndex: 30,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 2,
-          }}
-        >
-          {isPersonalAuthor(me) &&
-            item(t('menu.activities'), Play, () => nav(P.activities))}
-          {item(t('menu.settings'), Settings, () => openSettings())}
-          {item(th('menu'), LifeBuoy, () =>
-            nav(P.help(mode === 'learner' ? 'learner' : 'teacher')),
-          )}
-          {me.modes
-            .filter((m) => m !== mode)
-            .map((m) =>
-              item(
-                t('menu.switchTo', { mode: modeLabel(m, me).label }),
-                modeLabel(m, me).icon,
-                () => {
-                  setMode(m);
-                  nav(homeFor(m, isPersonalAuthor(me)));
-                },
-              ),
-            )}
-          {canRegisterOrg(me) &&
-            item(t('menu.registerOrg'), Building2, () => nav(P.orgCreate))}
-          {item(t('menu.signOut'), LogOut, () => {
-            void signOut().then(() => nav(P.login()));
-          })}
-        </div>
+  const items = (
+    <>
+      {isPersonalAuthor(me) && (
+        <MenuItem icon={Play} onAction={() => nav(P.activities)}>
+          {t('menu.activities')}
+        </MenuItem>
       )}
-      {compact || rail ? (
-        <button
-          type="button"
-          aria-haspopup="menu"
-          aria-expanded={open}
+      <MenuItem icon={Settings} onAction={() => openSettings()}>
+        {t('menu.settings')}
+      </MenuItem>
+      <MenuItem
+        icon={LifeBuoy}
+        onAction={() => nav(P.help(mode === 'learner' ? 'learner' : 'teacher'))}
+      >
+        {th('menu')}
+      </MenuItem>
+      {me.modes
+        .filter((m) => m !== mode)
+        .map((m) => (
+          <MenuItem
+            key={m}
+            icon={modeLabel(m, me).icon}
+            onAction={() => {
+              setMode(m);
+              nav(homeFor(m, isPersonalAuthor(me)));
+            }}
+          >
+            {t('menu.switchTo', { mode: modeLabel(m, me).label })}
+          </MenuItem>
+        ))}
+      {canRegisterOrg(me) && (
+        <MenuItem icon={Building2} onAction={() => nav(P.orgCreate)}>
+          {t('menu.registerOrg')}
+        </MenuItem>
+      )}
+      <MenuItem
+        icon={LogOut}
+        onAction={() => {
+          void signOut().then(() => nav(P.login()));
+        }}
+      >
+        {t('menu.signOut')}
+      </MenuItem>
+    </>
+  );
+  if (compact || rail)
+    return (
+      <Menu
+        placement={compact ? 'bottom end' : 'top start'}
+        offset={compact ? 8 : 16}
+        width={260}
+        trigger={
+          <MenuButton
+            aria-label={accountLabel}
+            title={roleTitle}
+            style={{
+              display: 'flex',
+              gap: 4,
+              alignItems: 'center',
+              height: 44,
+              padding: '0 4px',
+              background: 'transparent',
+              border: 0,
+              cursor: 'pointer',
+              color: 'inherit',
+            }}
+          >
+            {avatar}
+            {!rail && (
+              <span
+                style={{ color: 'var(--muted-foreground)', display: 'flex' }}
+              >
+                <Ic i={ChevronDown} size={16} />
+              </span>
+            )}
+          </MenuButton>
+        }
+      >
+        {items}
+      </Menu>
+    );
+  return (
+    <Menu
+      placement="top start"
+      offset={8}
+      width="trigger"
+      trigger={
+        <MenuButton
           aria-label={accountLabel}
           title={roleTitle}
-          onClick={() => setOpen((v) => !v)}
-          style={{
-            display: 'flex',
-            gap: 4,
-            alignItems: 'center',
-            height: 44,
-            padding: '0 4px',
-            background: 'transparent',
-            border: 0,
-            cursor: 'pointer',
-            color: 'inherit',
-          }}
-        >
-          {avatar}
-          {!rail && (
-            <span style={{ color: 'var(--muted-foreground)', display: 'flex' }}>
-              <Ic i={ChevronDown} size={16} />
-            </span>
-          )}
-        </button>
-      ) : (
-        <button
-          type="button"
-          aria-haspopup="menu"
-          aria-expanded={open}
-          aria-label={accountLabel}
-          title={roleTitle}
-          onClick={() => setOpen((v) => !v)}
           style={{
             display: 'flex',
             gap: 10,
@@ -235,8 +223,10 @@ export function AccountMenu({
           >
             <Ic i={ChevronDown} size={18} />
           </span>
-        </button>
-      )}
-    </div>
+        </MenuButton>
+      }
+    >
+      {items}
+    </Menu>
   );
 }

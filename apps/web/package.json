@@ -4,6 +4,10 @@
   "private": true,
   "nx": {
     "sourceRoot": "apps/web/src",
+    "tags": [
+      "scope:web",
+      "type:app"
+    ],
     "targets": {
       "typecheck": {
         "executor": "nx:run-commands",

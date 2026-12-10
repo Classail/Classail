@@ -19,6 +19,7 @@ import {
   IllDrawSticks,
   IllGroupDesks,
   SkelCards,
+  Segmented,
   Tabs,
   TextField,
   toast,
@@ -87,23 +88,22 @@ export default function ClassTools() {
         error={{ title: t('loadFailed') }}
         empty={<EmptyState title={t('emptyTitle')} text={t('emptyText')} />}
       >
-        <div style={{ display: 'grid', gap: 16 }}>
-          <Tabs
-            label={t('tabsLabel')}
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              { id: 'pick', label: t('tabPick') },
-              { id: 'groups', label: t('tabGroups') },
-            ]}
-          />
+        <Tabs
+          label={t('tabsLabel')}
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { id: 'pick', label: t('tabPick') },
+            { id: 'groups', label: t('tabGroups') },
+          ]}
+        >
           {q.data &&
             (tab === 'pick' ? (
               <Picker classId={classId} members={q.data.members} />
             ) : (
               <Groups classId={classId} members={q.data.members} />
             ))}
-        </div>
+        </Tabs>
       </Gate>
     </TeacherShell>
   );
@@ -377,14 +377,14 @@ function Groups({
           flexWrap: 'wrap',
         }}
       >
-        <Tabs
+        <Segmented
           label={t('splitLabel')}
           value={by}
           onChange={(v) => {
             setBy(v);
             setValue(v === 'count' ? '4' : '5');
           }}
-          tabs={[
+          options={[
             { id: 'count', label: t('byCount') },
             { id: 'size', label: t('bySize') },
           ]}
