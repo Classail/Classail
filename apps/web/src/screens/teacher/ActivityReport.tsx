@@ -297,125 +297,129 @@ export default function ActivityReport() {
           label={t('tabs.label')}
           value={tab}
           onChange={setTab}
+          gap={22}
           tabs={[
             { id: 'people', label: t('tabs.people') },
             { id: 'questions', label: t('tabs.questions') },
           ]}
-        />
-        {tab === 'people' ? (
-          <Card style={{ overflowX: 'auto' }}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{t('col.participant')}</th>
-                  <th>{live ? t('col.rank') : t('col.attempt')}</th>
-                  <th>{t('col.score')}</th>
-                  <th>{t('col.breakdown')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const badge = r.status ? ATTEMPT_BADGE[r.status] : undefined;
+        >
+          {tab === 'people' ? (
+            <Card style={{ overflowX: 'auto' }}>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t('col.participant')}</th>
+                    <th>{live ? t('col.rank') : t('col.attempt')}</th>
+                    <th>{t('col.score')}</th>
+                    <th>{t('col.breakdown')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => {
+                    const badge = r.status
+                      ? ATTEMPT_BADGE[r.status]
+                      : undefined;
+                    return (
+                      <tr key={r.id}>
+                        <td className="md">
+                          {r.name}
+                          {r.studentLink && (
+                            <div className="sm muted">
+                              {r.studentLink.status === 'MATCHED'
+                                ? t('studentId', {
+                                    id: String(r.studentLink.studentId),
+                                  })
+                                : r.studentLink.status === 'IGNORED'
+                                  ? t('ignored')
+                                  : t('notInRoster')}
+                            </div>
+                          )}
+                        </td>
+                        <td className={live ? 'num' : undefined}>
+                          {badge ? (
+                            <StatusBadge kind={badge} />
+                          ) : live && typeof r.rank === 'number' ? (
+                            <RankMark rank={r.rank} />
+                          ) : (
+                            r.rank
+                          )}
+                        </td>
+                        <td className="num md">{r.score}</td>
+                        <td className="num muted">
+                          {r.correctCount} · {r.wrongCount} · {r.blankCount}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Card>
+          ) : (
+            <Card>
+              <div
+                className="cap muted"
+                style={{
+                  padding: '12px 16px',
+                  borderBottom: '1px solid var(--border)',
+                }}
+              >
+                {t('questionsNote', { count: denominator })}
+              </div>
+              <ul>
+                {stats.map((s) => {
+                  const graded = isGradedStat(s);
+                  const low = graded && s.accuracy < 60;
                   return (
-                    <tr key={r.id}>
-                      <td className="md">
-                        {r.name}
-                        {r.studentLink && (
-                          <div className="sm muted">
-                            {r.studentLink.status === 'MATCHED'
-                              ? t('studentId', {
-                                  id: String(r.studentLink.studentId),
-                                })
-                              : r.studentLink.status === 'IGNORED'
-                                ? t('ignored')
-                                : t('notInRoster')}
-                          </div>
-                        )}
-                      </td>
-                      <td className={live ? 'num' : undefined}>
-                        {badge ? (
-                          <StatusBadge kind={badge} />
-                        ) : live && typeof r.rank === 'number' ? (
-                          <RankMark rank={r.rank} />
-                        ) : (
-                          r.rank
-                        )}
-                      </td>
-                      <td className="num md">{r.score}</td>
-                      <td className="num muted">
-                        {r.correctCount} · {r.wrongCount} · {r.blankCount}
-                      </td>
-                    </tr>
+                    <li key={s.index} className="report-qrow">
+                      <span className="num muted">
+                        {t('questionN', { n: s.index + 1 })}
+                      </span>
+                      <span className="sm md">{s.text}</span>
+                      <span aria-hidden="true">
+                        {graded && <ProgressBar value={s.accuracy} />}
+                      </span>
+                      {graded ? (
+                        <span
+                          className="sm num"
+                          style={{ color: low ? 'var(--warning)' : undefined }}
+                        >
+                          <span className="md">{fmtPct(s.accuracy)}</span>
+                          <br />
+                          <span className="muted">
+                            {t('correctOf', {
+                              correct: s.correctCount,
+                              total: denominator,
+                            })}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="sm muted">{t('notGraded')}</span>
+                      )}
+                      {((s.answerDistribution?.length ?? 0) > 0 ||
+                        (s.openEndedAnswers?.length ?? 0) > 0) && (
+                        <span
+                          className="cap muted"
+                          style={{ gridColumn: '2 / -1' }}
+                        >
+                          {s.answerDistribution?.length
+                            ? s.answerDistribution
+                                .map(
+                                  (choice) =>
+                                    `${choice.label}: ${choice.count} (${fmtPct(choice.percentage)})`,
+                                )
+                                .join(' · ')
+                            : t('openAnswers', {
+                                answers: s.openEndedAnswers?.join(' · ') ?? '',
+                              })}
+                        </span>
+                      )}
+                    </li>
                   );
                 })}
-              </tbody>
-            </table>
-          </Card>
-        ) : (
-          <Card>
-            <div
-              className="cap muted"
-              style={{
-                padding: '12px 16px',
-                borderBottom: '1px solid var(--border)',
-              }}
-            >
-              {t('questionsNote', { count: denominator })}
-            </div>
-            <ul>
-              {stats.map((s) => {
-                const graded = isGradedStat(s);
-                const low = graded && s.accuracy < 60;
-                return (
-                  <li key={s.index} className="report-qrow">
-                    <span className="num muted">
-                      {t('questionN', { n: s.index + 1 })}
-                    </span>
-                    <span className="sm md">{s.text}</span>
-                    <span aria-hidden="true">
-                      {graded && <ProgressBar value={s.accuracy} />}
-                    </span>
-                    {graded ? (
-                      <span
-                        className="sm num"
-                        style={{ color: low ? 'var(--warning)' : undefined }}
-                      >
-                        <span className="md">{fmtPct(s.accuracy)}</span>
-                        <br />
-                        <span className="muted">
-                          {t('correctOf', {
-                            correct: s.correctCount,
-                            total: denominator,
-                          })}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="sm muted">{t('notGraded')}</span>
-                    )}
-                    {((s.answerDistribution?.length ?? 0) > 0 ||
-                      (s.openEndedAnswers?.length ?? 0) > 0) && (
-                      <span
-                        className="cap muted"
-                        style={{ gridColumn: '2 / -1' }}
-                      >
-                        {s.answerDistribution?.length
-                          ? s.answerDistribution
-                              .map(
-                                (choice) =>
-                                  `${choice.label}: ${choice.count} (${fmtPct(choice.percentage)})`,
-                              )
-                              .join(' · ')
-                          : t('openAnswers', {
-                              answers: s.openEndedAnswers?.join(' · ') ?? '',
-                            })}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
-        )}
+              </ul>
+            </Card>
+          )}
+        </Tabs>
       </Gate>
     </TeacherShell>
   );

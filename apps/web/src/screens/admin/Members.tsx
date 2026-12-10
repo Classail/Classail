@@ -38,6 +38,9 @@ import {
   ErrorState,
   Ic,
   IllNoMembers,
+  Menu,
+  MenuButton,
+  MenuItem,
   OfflineBanner,
   Radio,
   SkelTable,
@@ -77,7 +80,6 @@ const HEAD_KEYS = [
 const PAGE_SIZE = 20;
 
 type Filter = 'all' | OrgRole;
-type Menu = { id: string; x: number; y: number; up: boolean };
 type Summary = {
   org: OrganizationView;
   counts: Record<MemberStatus, number>;
@@ -99,7 +101,6 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
   const [page, setPage] = useState(1);
   // Mở hộp thoại Mời ngay trên trang, không đổi route, để danh sách và bộ lọc không tải lại (A-03).
   const [inviteOpen, setInviteOpen] = useState(invite);
-  const [menu, setMenu] = useState<Menu | null>(null);
   const [roleFor, setRoleFor] = useState<MemberView | null>(null);
   const [removeFor, setRemoveFor] = useState<MemberView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -164,22 +165,6 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
     if (list.data && list.data.data.length === 0 && page > 1)
       setPage((p) => p - 1);
   }, [list.data, page]);
-
-  useEffect(() => {
-    if (!menu) return;
-    const off = () => setMenu(null);
-    const onDown = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest('[data-menu]')) off();
-    };
-    document.addEventListener('mousedown', onDown);
-    window.addEventListener('scroll', off, true);
-    window.addEventListener('resize', off);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      window.removeEventListener('scroll', off, true);
-      window.removeEventListener('resize', off);
-    };
-  }, [menu]);
 
   if (noOrg) return <Navigate to={P.orgCreate} replace />;
   // Thành viên tổ chức không phải Quản trị: báo cần vai trò Quản trị tổ chức (RB-43).
@@ -292,15 +277,6 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
       setBusy(false);
     }
   };
-
-  const openMenu = (e: React.MouseEvent<HTMLElement>, m: MemberView) => {
-    if (menu?.id === m.id) return setMenu(null);
-    const r = e.currentTarget.getBoundingClientRect();
-    const up = window.innerHeight - r.bottom < 170;
-    setMenu({ id: m.id, x: r.right, y: up ? r.top : r.bottom, up });
-  };
-
-  const menuMember = menu ? rows.find((m) => m.id === menu.id) : undefined;
 
   let body: React.ReactNode;
   if (summary.state === 'error' || (list.state === 'error' && !pageData))
@@ -502,20 +478,58 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
                           {t('members.reinvite')}
                         </Button>
                       )}
-                      <span data-menu>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          iconOnly
-                          icon={MoreHorizontal}
-                          aria-label={t('members.moreActions', {
-                            name: m.name,
-                          })}
-                          aria-haspopup="menu"
-                          aria-expanded={menu?.id === m.id}
-                          onClick={(e) => openMenu(e, m)}
-                        />
-                      </span>
+                      <Menu
+                        placement="bottom end"
+                        offset={4}
+                        width={230}
+                        // Menu dòng: không phủ lớp lên trang để bấm nút "…" của dòng khác vẫn ăn, trang không khoá cuộn.
+                        isNonModal
+                        footer={
+                          isLastAdmin(m) && (
+                            <p
+                              className="cap muted"
+                              style={{ padding: '4px 14px 6px' }}
+                            >
+                              {t('members.lastAdmin')}
+                            </p>
+                          )
+                        }
+                        trigger={
+                          <MenuButton
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            icon={MoreHorizontal}
+                            aria-label={t('members.moreActions', {
+                              name: m.name,
+                            })}
+                          />
+                        }
+                      >
+                        <MenuItem
+                          icon={Pencil}
+                          isDisabled={offline || busy || m.role === 'ADMIN'}
+                          title={
+                            m.role === 'ADMIN'
+                              ? t('members.adminFixed')
+                              : undefined
+                          }
+                          onAction={() => setRoleFor(m)}
+                        >
+                          {t('members.changeRole')}
+                        </MenuItem>
+                        <MenuItem
+                          icon={UserMinus}
+                          tone="danger"
+                          isDisabled={offline || busy || isLastAdmin(m)}
+                          title={
+                            isLastAdmin(m) ? t('members.needAdmin') : undefined
+                          }
+                          onAction={() => setRemoveFor(m)}
+                        >
+                          {t('members.remove')}
+                        </MenuItem>
+                      </Menu>
                     </div>
                   </td>
                 </tr>
@@ -586,76 +600,6 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
     >
       <PlanBanner orgId={orgId} />
       {body}
-
-      {menu && menuMember && (
-        <div
-          role="menu"
-          aria-label={t('members.actions')}
-          data-menu
-          style={{
-            position: 'fixed',
-            left: Math.max(8, menu.x - 230),
-            top: menu.up ? menu.y - 8 : menu.y + 4,
-            transform: menu.up ? 'translateY(-100%)' : undefined,
-            zIndex: 40,
-            width: 230,
-            padding: 6,
-            background: 'var(--surface)',
-            borderRadius: 'var(--radius-md)',
-            boxShadow: 'var(--shadow-sm)',
-            textAlign: 'left',
-          }}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            className="navitem"
-            disabled={offline || busy || menuMember.role === 'ADMIN'}
-            style={{
-              width: '100%',
-              background: 'transparent',
-              cursor: 'pointer',
-            }}
-            title={
-              menuMember.role === 'ADMIN' ? t('members.adminFixed') : undefined
-            }
-            onClick={() => {
-              setRoleFor(menuMember);
-              setMenu(null);
-            }}
-          >
-            <Ic i={Pencil} size={18} />
-            {t('members.changeRole')}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="navitem"
-            disabled={offline || busy || isLastAdmin(menuMember)}
-            title={isLastAdmin(menuMember) ? t('members.needAdmin') : undefined}
-            style={{
-              width: '100%',
-              background: 'transparent',
-              cursor: isLastAdmin(menuMember) ? 'not-allowed' : 'pointer',
-              color: isLastAdmin(menuMember)
-                ? 'var(--muted-foreground)'
-                : 'var(--danger)',
-            }}
-            onClick={() => {
-              setRemoveFor(menuMember);
-              setMenu(null);
-            }}
-          >
-            <Ic i={UserMinus} size={18} />
-            {t('members.remove')}
-          </button>
-          {isLastAdmin(menuMember) && (
-            <p className="cap muted" style={{ padding: '4px 14px 6px' }}>
-              {t('members.lastAdmin')}
-            </p>
-          )}
-        </div>
-      )}
 
       {roleFor && (
         <RoleDialog

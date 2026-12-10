@@ -57,28 +57,27 @@ export default function PlatformQueues() {
   else if (q.data) {
     const { moderation, reports } = q.data;
     body = (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <Tabs<Tab>
-          label={t('tabs.label')}
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            {
-              id: 'moderation',
-              label: t('tabs.moderation', { count: moderation.meta.total }),
-            },
-            {
-              id: 'reports',
-              label: t('tabs.reports', { count: reports.meta.total }),
-            },
-          ]}
-        />
+      <Tabs<Tab>
+        label={t('tabs.label')}
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          {
+            id: 'moderation',
+            label: t('tabs.moderation', { count: moderation.meta.total }),
+          },
+          {
+            id: 'reports',
+            label: t('tabs.reports', { count: reports.meta.total }),
+          },
+        ]}
+      >
         {tab === 'moderation' ? (
           <ModerationTable items={moderation.data} />
         ) : (
           <ReportTable items={reports.data} />
         )}
-      </div>
+      </Tabs>
     );
   }
 

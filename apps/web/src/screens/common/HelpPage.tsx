@@ -219,19 +219,17 @@ export default function HelpPage() {
         <p className="muted">{t('intro')}</p>
       </header>
       {/* Màn hẹp: hàng tab cuộn ngang thay vì tràn khỏi trang. */}
-      <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
-        <Tabs<Group>
-          label={t('tabsLabel')}
-          value={group}
-          onChange={setGroup}
-          tabs={[
-            { id: 'teacher', label: t('tab.teacher') },
-            { id: 'learner', label: t('tab.learner') },
-            { id: 'account', label: t('tab.account') },
-          ]}
-        />
-      </div>
-      <div role="tabpanel" style={{ display: 'grid', gap: 16 }}>
+      <Tabs<Group>
+        label={t('tabsLabel')}
+        value={group}
+        onChange={setGroup}
+        scroll
+        tabs={[
+          { id: 'teacher', label: t('tab.teacher') },
+          { id: 'learner', label: t('tab.learner') },
+          { id: 'account', label: t('tab.account') },
+        ]}
+      >
         {group === 'teacher' && (
           <Notice tone="info" title={t('teacher.noteTitle')}>
             {t('teacher.note')}
@@ -274,7 +272,7 @@ export default function HelpPage() {
             <p className="sm muted">{t('account.contact.learner')}</p>
           </Card>
         )}
-      </div>
+      </Tabs>
     </PublicShell>
   );
 }

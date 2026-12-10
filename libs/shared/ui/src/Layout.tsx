@@ -3,6 +3,16 @@
 import { useEffect, useRef } from 'react';
 import { Check, Lock, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import {
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs as AriaTabs,
+} from 'react-aria-components/Tabs';
+import {
+  ToggleButton,
+  ToggleButtonGroup,
+} from 'react-aria-components/ToggleButtonGroup';
 import { Ic } from './Ic';
 import { useT } from '@aquora/web-core/i18n';
 import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
@@ -64,31 +74,120 @@ export function Stat({
   );
 }
 
+/**
+ * Tabs (ADR-0011): ray pill `.tabs`, tab đang chọn là viên `surface`. Hành vi theo mẫu tab của WAI-ARIA do React Aria
+ * lo: mũi tên trái, phải chuyển và chọn tab, Home, End về tab đầu, cuối; Tab đi vào nội dung.
+ *
+ * `children` là nội dung của tab đang chọn, vẽ trong `role="tabpanel"` nối với tab (`aria-controls`,
+ * `aria-labelledby`); khoảng cách giữa dải tab, nội dung và các khối trong nội dung là `gap`. `aside` nằm cùng hàng
+ * với dải tab, sát phải (nút tải PDF). `scroll` cho dải tab cuộn ngang trên màn hẹp. Chọn một giá trị cho ô khác
+ * (không có nội dung riêng) thì dùng `Segmented`.
+ */
 export function Tabs<T extends string>({
   tabs,
   value,
   onChange,
   label,
+  children,
+  aside,
+  scroll,
+  gap = 16,
 }: {
   tabs: { id: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
   label: string;
+  children: React.ReactNode;
+  aside?: React.ReactNode;
+  scroll?: boolean;
+  gap?: number;
 }) {
-  return (
-    <div className="tabs" role="tablist" aria-label={label}>
-      {tabs.map((t) => (
-        <button
-          key={t.id}
-          role="tab"
-          aria-selected={value === t.id}
-          className={`tab ${value === t.id ? 'tab-active' : ''}`}
-          onClick={() => onChange(t.id)}
+  let head: React.ReactNode = (
+    <TabList aria-label={label} className="tabs" items={tabs}>
+      {(t) => (
+        <Tab
+          id={t.id}
+          className={({ isSelected }) =>
+            `tab ${isSelected ? 'tab-active' : ''}`
+          }
         >
           {t.label}
-        </button>
+        </Tab>
+      )}
+    </TabList>
+  );
+  // Màn hẹp: dải tab cuộn ngang thay vì tràn khỏi trang.
+  if (scroll)
+    head = <div style={{ overflowX: 'auto', maxWidth: '100%' }}>{head}</div>;
+  if (aside)
+    head = (
+      <div
+        style={{
+          display: 'flex',
+          gap: 8,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+        }}
+      >
+        {head}
+        <span style={{ flex: 1 }} />
+        {aside}
+      </div>
+    );
+  return (
+    <AriaTabs
+      selectedKey={value}
+      onSelectionChange={(k) => onChange(k as T)}
+      className="tabs-root"
+      style={{ '--tabs-gap': `${gap}px` } as React.CSSProperties}
+    >
+      {head}
+      <TabPanel id={value} className="tab-panel">
+        {children}
+      </TabPanel>
+    </AriaTabs>
+  );
+}
+
+/**
+ * Chọn một trong vài giá trị cho ô hay công cụ bên cạnh (chia nhóm theo số nhóm hay số người, loại ô khi vẽ sơ đồ
+ * phòng): cùng hình ray pill của `Tabs` nhưng là nhóm nút chọn một (`role="radiogroup"`), mũi tên chuyển giữa các nút.
+ */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <ToggleButtonGroup
+      aria-label={label}
+      className="tabs"
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={[value]}
+      onSelectionChange={(keys) => {
+        const next = [...keys][0];
+        if (next !== undefined && next !== value) onChange(next as T);
+      }}
+    >
+      {options.map((o) => (
+        <ToggleButton
+          key={o.id}
+          id={o.id}
+          className={({ isSelected }) =>
+            `tab ${isSelected ? 'tab-active' : ''}`
+          }
+        >
+          {o.label}
+        </ToggleButton>
       ))}
-    </div>
+    </ToggleButtonGroup>
   );
 }
 

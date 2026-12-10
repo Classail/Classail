@@ -194,127 +194,129 @@ export default function EssayReview() {
               label: t('review.tabPages', { count: waiting.length }),
             },
           ]}
-        />
-
-        {tab === 'scripts' &&
-          (scripts.state === 'loading' ? (
-            <SkelTable heads={heads} />
-          ) : scripts.state === 'error' ? (
-            <ErrorState
-              title={t('scriptsLoadFailed')}
-              onRetry={scripts.retry}
-            />
-          ) : list.length === 0 ? (
-            <Card>
-              <EmptyState
-                icon={ScanLine}
-                title={t('review.emptyTitle')}
-                text={t('review.emptyText')}
+        >
+          {tab === 'scripts' &&
+            (scripts.state === 'loading' ? (
+              <SkelTable heads={heads} />
+            ) : scripts.state === 'error' ? (
+              <ErrorState
+                title={t('scriptsLoadFailed')}
+                onRetry={scripts.retry}
               />
-            </Card>
-          ) : (
-            <Card style={{ padding: 0, overflowX: 'auto' }}>
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>{t('review.headStudentId')}</th>
-                    <th>{t('review.headName')}</th>
-                    <th>{t('review.headPages')}</th>
-                    <th>{t('review.headStatus')}</th>
-                    <th>{t('review.headGrade10')}</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((s) => (
-                    <tr key={s.id}>
-                      <td className="mono">{s.studentId ?? '—'}</td>
-                      <td>{s.studentName ?? t('outsideRoster')}</td>
-                      <td>
-                        {s.pagesReceived}/{e.pageCount}
-                      </td>
-                      <td>
-                        <Badge bg={SCRIPT_STATUS[s.status].bg}>
-                          {t(`scriptStatus.${s.status}`)}
-                        </Badge>
-                      </td>
-                      <td>
-                        {s.grade10 === null ? '—' : formatPoints(s.grade10)}
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          to={P.essayScript(s.id)}
-                        >
-                          {s.status === 'APPROVED' || published
-                            ? t('review.view')
-                            : t('review.grade')}
-                        </Button>
-                      </td>
+            ) : list.length === 0 ? (
+              <Card>
+                <EmptyState
+                  icon={ScanLine}
+                  title={t('review.emptyTitle')}
+                  text={t('review.emptyText')}
+                />
+              </Card>
+            ) : (
+              <Card style={{ padding: 0, overflowX: 'auto' }}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>{t('review.headStudentId')}</th>
+                      <th>{t('review.headName')}</th>
+                      <th>{t('review.headPages')}</th>
+                      <th>{t('review.headStatus')}</th>
+                      <th>{t('review.headGrade10')}</th>
+                      <th />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-          ))}
+                  </thead>
+                  <tbody>
+                    {list.map((s) => (
+                      <tr key={s.id}>
+                        <td className="mono">{s.studentId ?? '—'}</td>
+                        <td>{s.studentName ?? t('outsideRoster')}</td>
+                        <td>
+                          {s.pagesReceived}/{e.pageCount}
+                        </td>
+                        <td>
+                          <Badge bg={SCRIPT_STATUS[s.status].bg}>
+                            {t(`scriptStatus.${s.status}`)}
+                          </Badge>
+                        </td>
+                        <td>
+                          {s.grade10 === null ? '—' : formatPoints(s.grade10)}
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            to={P.essayScript(s.id)}
+                          >
+                            {s.status === 'APPROVED' || published
+                              ? t('review.view')
+                              : t('review.grade')}
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Card>
+            ))}
 
-        {tab === 'pages' &&
-          (pages.state === 'loading' ? (
-            <SkelTable heads={heads} />
-          ) : waiting.length === 0 ? (
-            <Card>
-              <EmptyState
-                icon={CheckCheck}
-                title={t('review.noPagesTitle')}
-                text={t('review.noPagesText')}
-              />
-            </Card>
-          ) : (
-            <div
-              style={{
-                display: 'grid',
-                gap: 16,
-                gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-              }}
-            >
-              {waiting.map((p) => (
-                <Card
-                  key={p.id}
-                  style={{ padding: 12, display: 'grid', gap: 8 }}
-                >
-                  {p.imageUrl ? (
-                    <img
-                      src={p.imageUrl}
-                      alt={t('review.pageImageAlt')}
-                      style={{
-                        width: '100%',
-                        aspectRatio: '210 / 297',
-                        objectFit: 'cover',
-                        borderRadius: 12,
-                        background: 'var(--muted)',
-                      }}
-                    />
-                  ) : (
-                    <span className="sm muted">{t('review.imageDeleted')}</span>
-                  )}
-                  <span className="sm">
-                    {p.issues.map((i) => t(`pageIssue.${i}`)).join(' · ') ||
-                      t('review.notGrouped')}
-                  </span>
-                  {!published && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setResolving(p)}
-                    >
-                      {t('review.resolve')}
-                    </Button>
-                  )}
-                </Card>
-              ))}
-            </div>
-          ))}
+          {tab === 'pages' &&
+            (pages.state === 'loading' ? (
+              <SkelTable heads={heads} />
+            ) : waiting.length === 0 ? (
+              <Card>
+                <EmptyState
+                  icon={CheckCheck}
+                  title={t('review.noPagesTitle')}
+                  text={t('review.noPagesText')}
+                />
+              </Card>
+            ) : (
+              <div
+                style={{
+                  display: 'grid',
+                  gap: 16,
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+                }}
+              >
+                {waiting.map((p) => (
+                  <Card
+                    key={p.id}
+                    style={{ padding: 12, display: 'grid', gap: 8 }}
+                  >
+                    {p.imageUrl ? (
+                      <img
+                        src={p.imageUrl}
+                        alt={t('review.pageImageAlt')}
+                        style={{
+                          width: '100%',
+                          aspectRatio: '210 / 297',
+                          objectFit: 'cover',
+                          borderRadius: 12,
+                          background: 'var(--muted)',
+                        }}
+                      />
+                    ) : (
+                      <span className="sm muted">
+                        {t('review.imageDeleted')}
+                      </span>
+                    )}
+                    <span className="sm">
+                      {p.issues.map((i) => t(`pageIssue.${i}`)).join(' · ') ||
+                        t('review.notGrouped')}
+                    </span>
+                    {!published && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setResolving(p)}
+                      >
+                        {t('review.resolve')}
+                      </Button>
+                    )}
+                  </Card>
+                ))}
+              </div>
+            ))}
+        </Tabs>
       </div>
 
       {confirmPublish && (

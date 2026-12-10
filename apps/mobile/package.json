@@ -39,5 +39,11 @@
     "react-native-url-polyfill": "^4.0.0",
     "react-native-web": "*"
   },
-  "main": "expo-router/entry"
+  "main": "expo-router/entry",
+  "nx": {
+    "tags": [
+      "scope:mobile",
+      "type:app"
+    ]
+  }
 }

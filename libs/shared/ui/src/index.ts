@@ -27,6 +27,7 @@ export {
   Card,
   Stat,
   Tabs,
+  Segmented,
   Chip,
   ProgressBar,
   Dialog,
@@ -49,6 +50,8 @@ export {
   type AvatarConfig,
 } from './Character';
 export { toast, Toaster } from './Toast';
+export { Menu, MenuButton, MenuItem, MenuSeparator, SubMenu } from './Menu';
+export { AriaProvider } from './AriaProvider';
 export { SystemNoticeBar } from './SystemNoticeBar';
 export {
   IllLoadingDrop,
