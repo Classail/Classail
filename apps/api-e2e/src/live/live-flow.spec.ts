@@ -3,7 +3,12 @@
 // Phiên tạo qua API ở chế độ giáo viên chuyển câu, mỗi câu 120 giây để không câu nào hết giờ trong lúc chạy test.
 // Các bước chạy lần lượt và dùng chung phiên tạo ở bước đầu; fixtures.ts xoá phiên này ở lần chạy sau.
 import { QUIZZES } from '../support/data';
-import { count, hasDatabase } from '../support/db';
+import {
+  clearLiveSessionCache,
+  count,
+  hasDatabase,
+  withDb,
+} from '../support/db';
 import { anon, as, expectStatus, participant } from '../support/http';
 
 const describeDb = hasDatabase() ? describe : describe.skip;
@@ -292,5 +297,161 @@ describeDb('Live: luồng thành công (SCRUM-53)', () => {
       score: 200,
       correctCount: 2,
     });
+  });
+});
+
+describeDb('Live: đúng sai từng câu khi câu khoá (RB-16, RB-39, AC-58)', () => {
+  const EXPLANATION = 'const khai báo hằng số trong C++.';
+
+  /** Đẩy mốc mở câu về quá khứ để câu hiện tại khoá theo giờ máy chủ (RB-26), rồi xoá cache phiên. */
+  async function lockCurrentQuestion(id: string) {
+    await withDb((db) =>
+      db.query(
+        `UPDATE live_sessions SET question_started_at = now() - interval '121 seconds' WHERE id = $1`,
+        [id],
+      ),
+    );
+    await clearLiveSessionCache();
+  }
+
+  it('chế độ giáo viên: trước khi khoá không lộ gì; khoá xong mỗi người thấy đúng sai của mình, không điểm, không giải thích', async () => {
+    const created = await as('ha').post('/live-sessions', {
+      quizId: QUIZZES.cppPrivate,
+      kind: 'OPEN',
+      advanceMode: 'TEACHER',
+      questionDuration: 120,
+    });
+    if (!expectStatus(created, [201], 'Hà tạo phòng live')) return;
+    const id: string = created.data.id;
+    const base = `/live-sessions/${id}`;
+    // Giải thích của câu 0 trong bản chụp: chỉ được trả sau khi phiên kết thúc (RB-103).
+    await withDb((db) =>
+      db.query(
+        `UPDATE live_sessions SET questions = jsonb_set(questions, '{0,explanation}', to_jsonb($2::text)) WHERE id = $1`,
+        [id, EXPLANATION],
+      ),
+    );
+    const a = await anon().post(`${base}/participants`, { name: 'Minh Anh' });
+    if (!expectStatus(a, [201], 'A vào phòng')) return;
+    const b = await anon().post(`${base}/participants`, { name: 'Bảo Ngọc' });
+    if (!expectStatus(b, [201], 'B vào phòng')) return;
+    const c = await anon().post(`${base}/participants`, { name: 'Thu Trang' });
+    if (!expectStatus(c, [201], 'C vào phòng')) return;
+    if (!expectStatus(await as('ha').post(`${base}/start`), [200], 'bắt đầu'))
+      return;
+    const pa = participant(a.data.participantToken);
+    const pb = participant(b.data.participantToken);
+    const pc = participant(c.data.participantToken);
+
+    // Câu 0 đáp án đúng 0: A đúng, B sai, C không trả lời.
+    expectStatus(
+      await pa.put(`${base}/participants/me/answers/0`, { choice: 0 }),
+      [200],
+      'A trả lời câu 0',
+    );
+    expectStatus(
+      await pb.put(`${base}/participants/me/answers/0`, { choice: 2 }),
+      [200],
+      'B trả lời câu 0',
+    );
+
+    const open = await pa.get(`${base}/participants/me`);
+    if (!expectStatus(open, [200], 'A đọc trạng thái khi câu chưa khoá'))
+      return;
+    expect(open.data.lastResult).toBeNull();
+    expect(JSON.stringify(open.data)).not.toMatch(
+      /correctIndex|"correct"|correctAnswer|explanation/,
+    );
+
+    await lockCurrentQuestion(id);
+
+    const ra = await pa.get(`${base}/participants/me`);
+    const rb = await pb.get(`${base}/participants/me`);
+    const rc = await pc.get(`${base}/participants/me`);
+    if (
+      !expectStatus(ra, [200], 'A đọc sau khi câu khoá') ||
+      !expectStatus(rb, [200], 'B đọc sau khi câu khoá') ||
+      !expectStatus(rc, [200], 'C đọc sau khi câu khoá')
+    )
+      return;
+    expect(ra.data.lastResult).toEqual({
+      questionIndex: 0,
+      answered: true,
+      correct: true,
+      correctAnswer: { choice: 0 },
+    });
+    expect(rb.data.lastResult).toEqual({
+      questionIndex: 0,
+      answered: true,
+      correct: false,
+      correctAnswer: { choice: 0 },
+    });
+    expect(rc.data.lastResult).toEqual({
+      questionIndex: 0,
+      answered: false,
+      correct: false,
+      correctAnswer: { choice: 0 },
+    });
+    for (const r of [ra, rb, rc]) {
+      expect(JSON.stringify(r.data)).not.toMatch(
+        /explanation|"points"|"score"|"rank"/,
+      );
+      expect(r.data.question).not.toHaveProperty('correctIndex');
+    }
+
+    // Giáo viên mở câu 1: câu mới chưa khoá nên không còn kết quả.
+    const next = await as('ha').post(`${base}/next-question`, {
+      fromIndex: 0,
+    });
+    if (!expectStatus(next, [200], 'Hà chuyển sang câu 1')) return;
+    const after = await pa.get(`${base}/participants/me`);
+    if (!expectStatus(after, [200], 'A đọc câu 1 đang mở')) return;
+    expect(after.data.question.index).toBe(1);
+    expect(after.data.lastResult).toBeNull();
+
+    expectStatus(await as('ha').post(`${base}/end`), [200], 'Hà kết thúc');
+    const ended = await pa.get(`${base}/participants/me`);
+    if (expectStatus(ended, [200], 'A đọc sau khi kết thúc'))
+      expect(ended.data.lastResult).toBeNull();
+  });
+
+  it('chế độ tự động: câu hết giờ cũng không báo đúng sai khi phiên còn chạy (RB-39)', async () => {
+    const created = await as('ha').post('/live-sessions', {
+      quizId: QUIZZES.cppPrivate,
+      kind: 'OPEN',
+      advanceMode: 'AUTO',
+      questionDuration: 120,
+    });
+    if (!expectStatus(created, [201], 'Hà tạo phòng AUTO')) return;
+    const id: string = created.data.id;
+    const base = `/live-sessions/${id}`;
+    const a = await anon().post(`${base}/participants`, { name: 'Minh Anh' });
+    if (!expectStatus(a, [201], 'A vào phòng AUTO')) return;
+    const b = await anon().post(`${base}/participants`, { name: 'Bảo Ngọc' });
+    if (!expectStatus(b, [201], 'B vào phòng AUTO')) return;
+    if (!expectStatus(await as('ha').post(`${base}/start`), [200], 'bắt đầu'))
+      return;
+    const pa = participant(a.data.participantToken);
+    expectStatus(
+      await pa.put(`${base}/participants/me/answers/0`, { choice: 0 }),
+      [200],
+      'A trả lời câu 0',
+    );
+    // Câu 1 của A hết giờ theo đồng hồ riêng: vẫn không có đúng sai.
+    await withDb((db) =>
+      db.query(
+        `UPDATE live_participants SET question_started_at = now() - interval '121 seconds' WHERE id = $1`,
+        [a.data.participant.id],
+      ),
+    );
+    await clearLiveSessionCache();
+    const state = await pa.get(`${base}/participants/me`);
+    if (!expectStatus(state, [200], 'A đọc trạng thái AUTO')) return;
+    expect(state.data.status).toBe('RUNNING');
+    expect(state.data.lastResult).toBeNull();
+    expect(JSON.stringify(state.data)).not.toMatch(
+      /correctIndex|"correct"|correctAnswer/,
+    );
+    expectStatus(await as('ha').post(`${base}/end`), [200], 'Hà kết thúc');
   });
 });

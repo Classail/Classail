@@ -51,6 +51,85 @@ test('khách vào bằng PIN, giáo viên bắt đầu, khách trả lời', asy
   }
 });
 
+test('câu khoá: mỗi máy người học thấy mình đúng hay sai và đáp án đúng (AC-58)', async ({
+  browser,
+  page: right,
+}) => {
+  test.setTimeout(60_000);
+  const api = await apiAs('ha');
+  // Thời lượng ngắn nhất cho phép (RB-25) để câu khoá trong lúc chạy test.
+  const created = await api.post('live-sessions', {
+    data: {
+      quizId: QUIZ_CPP,
+      kind: 'OPEN',
+      advanceMode: 'TEACHER',
+      questionDuration: 10,
+    },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+  const other = await browser.newContext();
+  const wrong = await other.newPage();
+
+  try {
+    for (const [page, name] of [
+      [right, 'Minh Anh'],
+      [wrong, 'Bảo Ngọc'],
+    ] as const) {
+      await page.goto('/join');
+      await page.getByLabel('Mã PIN').fill(session.pin);
+      await page.getByLabel('Tên hiển thị').fill(name);
+      await page
+        .getByRole('button', { name: 'Vào phòng', exact: true })
+        .click();
+      await expect(
+        page.getByRole('heading', { name: 'Đã vào phòng' }),
+      ).toBeVisible();
+    }
+    expect((await api.post(`live-sessions/${session.id}/start`)).status()).toBe(
+      200,
+    );
+
+    // Câu 1 đáp án đúng là A (fixtures CPP_QUESTIONS).
+    await right.getByRole('button', { name: 'A const' }).click();
+    await wrong.getByRole('button', { name: 'C static' }).click();
+    // Trước khi khoá: chỉ báo đã ghi nhận, chưa có đúng sai.
+    await expect(right.getByText('Đã ghi nhận đáp án.')).toBeVisible();
+    await expect(right.getByTestId('live-outcome')).toHaveCount(0);
+
+    const rightOutcome = right.getByTestId('live-outcome');
+    await expect(rightOutcome).toBeVisible({ timeout: 20_000 });
+    await expect(rightOutcome).toHaveAttribute('data-outcome', 'right');
+    await expect(rightOutcome).toContainText('Đúng');
+    await expect(rightOutcome).toContainText('Đáp án đúng: A. const');
+
+    const wrongOutcome = wrong.getByTestId('live-outcome');
+    await expect(wrongOutcome).toBeVisible({ timeout: 20_000 });
+    await expect(wrongOutcome).toHaveAttribute('data-outcome', 'wrong');
+    await expect(wrongOutcome).toContainText('Sai');
+    await expect(wrongOutcome).toContainText('Đáp án đúng: A. const');
+    // Không báo điểm hay hạng giữa chừng (RB-28, RB-29).
+    await expect(wrong.getByText('Điểm')).toHaveCount(0);
+
+    // Giáo viên chuyển câu: câu mới mở, khối kết quả biến mất.
+    expect(
+      (
+        await api.post(`live-sessions/${session.id}/next-question`, {
+          data: { fromIndex: 0 },
+        })
+      ).status(),
+    ).toBe(200);
+    await expect(
+      right.getByRole('heading', { name: 'Câu 2 / 4' }),
+    ).toBeVisible();
+    await expect(right.getByTestId('live-outcome')).toHaveCount(0);
+  } finally {
+    await api.post(`live-sessions/${session.id}/end`);
+    await api.dispose();
+    await other.close();
+  }
+});
+
 test('PIN không có thì báo lỗi, không vào phòng', async ({ page }) => {
   await page.goto('/join');
   await page.getByLabel('Mã PIN').fill('000000');

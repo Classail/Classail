@@ -215,6 +215,12 @@ Authorization: Bearer {{hostToken}}
 GET {{baseUrl}}/live-sessions/{{createTimerCheck.response.body.$.id}}/participants/me
 X-Participant-Token: {{joinTimerCheck.response.body.$.participantToken}}
 
+### Đợi qua questionEndsAt: lastResult của câu 0 (RB-16, AC-58). Trước mốc này lastResult luôn null.
+# Chưa trả lời nên mong đợi { "questionIndex": 0, "answered": false, "correct": false, "correctAnswer": { "choice": … } };
+# câu khảo sát hay câu mở thì correct và correctAnswer là null. Chế độ AUTO luôn trả lastResult null (RB-39).
+GET {{baseUrl}}/live-sessions/{{createTimerCheck.response.body.$.id}}/participants/me
+X-Participant-Token: {{joinTimerCheck.response.body.$.participantToken}}
+
 ### Đợi qua questionEndsAt rồi gửi lần đầu: mong đợi 409 ANSWER_LOCKED (AC-13)
 # Không chạy request trả lời này trước hạn nếu muốn kiểm tra đáp án mới sau hạn.
 # Sau hết giờ GET me vẫn ở câu 0 trong chế độ TEACHER, không tự chuyển câu.
