@@ -1,12 +1,14 @@
 /**
  * Bộ minh hoạ nét vẽ tay v3.0 "Biển" (canvas Aquora Design, trang Thương hiệu, nhóm "Bộ vẽ tay"; kế hoạch asset duyệt
- * 30/11/2026). Đồ vật lớp học Việt Nam và vài hình biển làm từ đồ dùng lớp học (thuyền gấp từ trang vở, sóng phấn).
+ * 30/11/2026). Đồ vật lớp học Việt Nam và vài hình biển: thuyền gấp phẳng của logo (không nét) trên sóng phấn.
  * Nét mực theo `--ink`, nền giấy theo `--surface`, khối màu đặc là màu vật liệu (`--ill-*`), nên tự đổi theo Sáng,
  * Tối và sân khấu. Lớp màu `il-f-*` (tô) và `il-s-*` (nét) ở styles/clay.css.
  * Đường nét chuyển nguyên từ các bảng vẽ tay trên canvas (màu đã đổi sang lớp `il-*`). Sửa hình thì sửa trên canvas
  * trước rồi chép lại đường nét vào đây, để canvas và code không lệch nhau.
  * Hình đi kèm tiêu đề và mô tả để aria-hidden (mặc định); hình mang nghĩa riêng thì truyền `label`.
  */
+
+import { FLAT_BOAT } from './Brand';
 
 type IllProps = {
   size?: number;
@@ -89,47 +91,38 @@ export function IllLoadingDrop({ size = 64, label }: IllProps) {
   );
 }
 
-/** Thuyền giấy gấp từ trang vở ô ly, trên nét sóng: khối Mở phòng live, Vào phòng live. */
+/**
+ * Thuyền gấp phẳng của logo (lưới 64, `FLAT_BOAT` ở Brand.tsx), không nét, không khối lệch; màu theo token
+ * `--ill-boat-*` (các tầng xanh trên nền sáng, màu logo trên nền tối, sân khấu và `.ill-on-deep`). Mỗi phần vẽ cả khối
+ * bằng màu nửa phải rồi phủ nửa trái lên. Buồm và thân tách riêng để `IllMailBoat` vẽ phong bì xen giữa.
+ */
+function BoatSail({ transform }: { transform: string }) {
+  return (
+    <g transform={transform}>
+      <polygon className="il-f-boat-sail-shade" points={FLAT_BOAT.sail} />
+      <polygon className="il-f-boat-sail" points={FLAT_BOAT.sailLeft} />
+    </g>
+  );
+}
+
+function BoatHull({ transform }: { transform: string }) {
+  return (
+    <g transform={transform}>
+      <polygon className="il-f-boat-hull-shade" points={FLAT_BOAT.hull} />
+      <polygon className="il-f-boat-hull" points={FLAT_BOAT.hullLeft} />
+    </g>
+  );
+}
+
+/** Đặt thuyền lưới 64 vào khung 100: x = 32 về x = 50, đáy thân về y = 74. */
+const BOAT_AT = 'translate(-1.2 -2.8) scale(1.6)';
+
+/** Thuyền gấp phẳng của logo trên nét sóng: hoạt động trống, kết quả của người học. */
 export function IllPaperBoat({ size = 150, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <path className="il-f-y" d="M16 60 H96 L82 80 H30 Z" />
-      <path className="il-f-c" d="M36 60 L56 26 L76 60 Z" />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M30 54 L50 20 L70 54 Z"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M10 54 H90 L76 74 H24 Z"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-steel"
-        d="M41 40 H59 M37 47 H63 M18 62 H82 M22 68 H78"
-        fill="none"
-        strokeWidth={1.4}
-        strokeLinecap="round"
-      />
-      <path
-        className="il-s-coral"
-        d="M30 57 V71"
-        fill="none"
-        strokeWidth={1.4}
-        strokeLinecap="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M50 23 V52"
-        fill="none"
-        strokeWidth={2}
-        strokeLinecap="round"
-      />
+      <BoatSail transform={BOAT_AT} />
+      <BoatHull transform={BOAT_AT} />
       <path
         className="il-s-wave"
         d="M4 86 C14 80 24 92 34 86 S54 80 64 86 S84 92 96 86"
@@ -2232,7 +2225,7 @@ export function IllKeyRing({ size = 120, label }: IllProps) {
   );
 }
 
-/** Thuyền giấy chở phong bì: đã gửi email. */
+/** Thuyền gấp phẳng chở phong bì: đã gửi email. Buồm vẽ trước phong bì, thân vẽ sau. */
 export function IllMailBoat({ size = 120, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
@@ -2244,14 +2237,7 @@ export function IllMailBoat({ size = 120, label }: IllProps) {
         strokeLinecap="round"
         opacity={0.45}
       />
-      <path className="il-f-y" d="M16 60 H96 L82 80 H30 Z" />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M30 54 L50 18 L70 54 Z"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <BoatSail transform={BOAT_AT} />
       <rect className="il-f-p" x="38" y="34" width="34" height="22" rx="3" />
       <rect
         className="il-f-paper il-s-ink"
@@ -2272,27 +2258,7 @@ export function IllMailBoat({ size = 120, label }: IllProps) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M10 54 H90 L76 74 H24 Z"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-steel"
-        d="M18 62 H82 M22 68 H78"
-        fill="none"
-        strokeWidth={1.4}
-        strokeLinecap="round"
-      />
-      <path
-        className="il-s-coral"
-        d="M30 57 V71"
-        fill="none"
-        strokeWidth={1.4}
-        strokeLinecap="round"
-      />
+      <BoatHull transform={BOAT_AT} />
       <path
         className="il-s-wave"
         d="M4 86 C14 80 24 92 34 86 S54 80 64 86 S84 92 96 86"
@@ -2777,7 +2743,7 @@ export function IllCertificate({ size = 120, label }: IllProps) {
   );
 }
 
-/** Thuyền giấy cập bờ: phiên live đã kết thúc. */
+/** Thuyền gấp phẳng cập bờ: phiên live đã kết thúc. */
 export function IllBoatAshore({ size = 150, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
@@ -2794,43 +2760,9 @@ export function IllBoatAshore({ size = 150, label }: IllProps) {
       <circle className="il-f-ink" cx="88" cy="92" r="1.6" />
       <circle className="il-f-ink" cx="70" cy="94" r="1.5" />
       <g transform="translate(26 16) rotate(-10 40 50) scale(0.66)">
-        <path className="il-f-y" d="M16 60 H96 L82 80 H30 Z" />
-        <path className="il-f-c" d="M36 60 L56 26 L76 60 Z" />
-        <path
-          className="il-f-paper il-s-ink"
-          d="M30 54 L50 20 L70 54 Z"
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-f-paper il-s-ink"
-          d="M10 54 H90 L76 74 H24 Z"
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-s-steel"
-          d="M41 40 H59 M37 47 H63 M18 62 H82 M22 68 H78"
-          fill="none"
-          strokeWidth={1.4}
-          strokeLinecap="round"
-        />
-        <path
-          className="il-s-coral"
-          d="M30 57 V71"
-          fill="none"
-          strokeWidth={1.4}
-          strokeLinecap="round"
-        />
-        <path
-          className="il-s-ink"
-          d="M50 23 V52"
-          fill="none"
-          strokeWidth={2}
-          strokeLinecap="round"
-        />
+        {/* Đáy thân hạ xuống y = 79 để mũi thuyền chạm bờ. */}
+        <BoatSail transform="translate(-1.2 2.2) scale(1.6)" />
+        <BoatHull transform="translate(-1.2 2.2) scale(1.6)" />
       </g>
       <path
         className="il-s-wave"

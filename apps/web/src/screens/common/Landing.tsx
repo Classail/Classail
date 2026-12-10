@@ -285,7 +285,7 @@ export function Landing() {
           borderBottom: '1.5px solid var(--border)',
         }}
       >
-        <LogoMark wordmark={22} />
+        <LogoMark wordmark />
         <span style={{ flex: 1 }} />
         {/* Ngôn ngữ, giao diện: khách theo trình duyệt; người đã đăng nhập đổi trong Cài đặt (RB-96, RB-97). */}
         {me ? (
@@ -309,8 +309,8 @@ export function Landing() {
           aria-labelledby="landing-title"
           waveHeight={150}
           boats={[
-            { size: 92, left: 120, bottom: 92, rotate: -8 },
-            { size: 56, right: 150, bottom: 104, rotate: 6, flip: true },
+            { size: 92, left: 150, bottom: 46, rotate: -7 },
+            { size: 56, right: 190, bottom: 74, rotate: 6, flip: true },
           ]}
           // Thẻ nhập mã lấn ra ngoài dải nên không cắt tràn.
           style={{ overflow: 'visible', padding: '52px 24px 0' }}

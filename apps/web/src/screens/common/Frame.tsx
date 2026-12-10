@@ -4,7 +4,7 @@ import { Link } from '@aquora/web-core/router';
 import { useIsMobile } from '../../mock/demo';
 import { P } from '../../routes';
 import { PublicShell } from '../../shells';
-import { BoatMark, IllClassroom, Wordmark } from '@aquora/ui';
+import { BrandLockup, IllClassroom } from '@aquora/ui';
 import { useT } from '@aquora/web-core/i18n';
 import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 
@@ -142,10 +142,7 @@ function BrandBlock() {
         textDecoration: 'none',
       }}
     >
-      <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <BoatMark size={36} />
-        <Wordmark size={22} />
-      </span>
+      <BrandLockup size={36} />
       <span className="sm muted">{t('tagline')}</span>
     </Link>
   );

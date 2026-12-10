@@ -1,6 +1,6 @@
 'use client';
 
-import { BoatMark, Card, Wordmark } from '@aquora/ui';
+import { BrandLockup, Card } from '@aquora/ui';
 import { useT } from '@aquora/web-core/i18n';
 import { admin } from '../messages/admin';
 
@@ -31,8 +31,7 @@ export function CenterFrame({
         }}
       >
         <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <BoatMark size={32} />
-          <Wordmark size={20} />
+          <BrandLockup size={32} />
           <span className="badge tone-neutral">{t('product')}</span>
         </span>
       </header>

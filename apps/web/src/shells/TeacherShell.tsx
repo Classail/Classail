@@ -144,7 +144,7 @@ export function TeacherShell({
       // Lề âm bằng đệm của khối nội dung (28) để dải tràn sát mép; đệm đáy 118 chừa chỗ cho sóng.
       <WaveBand
         aria-labelledby="shell-title"
-        boats={[{ size: 84, right: 84, bottom: 30, rotate: -7 }]}
+        boats={[{ size: 84, right: 84, bottom: 30, rotate: -6 }]}
         style={{ margin: '-28px -28px 0', padding: '30px 28px 118px' }}
       >
         <header
@@ -280,7 +280,7 @@ export function TeacherShell({
               textDecoration: 'none',
             }}
           >
-            <LogoMark wordmark={20} />
+            <LogoMark wordmark />
           </Link>
           <nav
             aria-label={t('navigation')}
@@ -362,7 +362,7 @@ export function TeacherShell({
                 textDecoration: 'none',
               }}
             >
-              <LogoMark size={32} wordmark={19} />
+              <LogoMark size={32} wordmark />
             </Link>
             {roleMark}
             <span style={{ flex: 1 }} />

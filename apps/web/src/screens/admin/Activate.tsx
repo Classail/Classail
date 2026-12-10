@@ -295,7 +295,7 @@ export function ActivatePage() {
       footer={footer}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <LogoMark wordmark={17} />
+        <LogoMark wordmark />
       </div>
       {!expired && q.state === 'ready' && (
         <>
