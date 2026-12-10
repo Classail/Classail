@@ -37,6 +37,7 @@ import {
 
 const ORG = '00000000-0000-4000-8000-000000000001';
 const HA: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ha.nt@hcmus.edu.vn',
   name: 'Nguyễn Thu Hà',
@@ -44,6 +45,7 @@ const HA: AuthUser = {
   memberships: [{ orgId: ORG, role: 'TEACHER' }],
 };
 const MINH: AuthUser = {
+  kind: 'REGULAR',
   id: '22222222-2222-4222-8222-222222222222',
   email: 'minh.tran@hcmus.edu.vn',
   name: 'Trần Minh',
@@ -796,6 +798,7 @@ describe('AssignmentsService', () => {
     const { service, repo } = await setup();
     const admin: AuthUser = {
       ...MINH,
+      kind: 'ORG_ADMIN',
       id: '33333333-3333-4333-8333-333333333333',
       email: 'vinh.pq@hcmus.edu.vn',
       name: 'Phạm Quang Vinh',
@@ -1673,6 +1676,7 @@ describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', 
   const LAN = 'hcmus-lan';
   const NGOC = 'hcmus-ngoc';
   const KHOA: AuthUser = {
+    kind: 'REGULAR',
     id: '33333333-3333-4333-8333-333333333333',
     email: 'khoa.le@hcmus.edu.vn',
     name: 'Lê Minh Khoa',

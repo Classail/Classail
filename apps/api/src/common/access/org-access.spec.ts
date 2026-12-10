@@ -18,8 +18,13 @@ const user = (
   memberships: AuthUser['memberships'],
   id = '00000000-0000-0000-0000-000000000001',
   activeOrgId?: string | null,
+  kind: AuthUser['kind'] = memberships.length > 0 &&
+  memberships.every((m) => m.role === 'ADMIN')
+    ? 'ORG_ADMIN'
+    : 'REGULAR',
 ): AuthUser => ({
   id,
+  kind,
   email: 'test@hcmus.edu.vn',
   name: 'Tài khoản thử',
   activeOrgId:
@@ -93,6 +98,15 @@ describe('org-access (RB-31, RB-43, RB-44, RB-46) [SCRUM-61]', () => {
       const u = user([]);
       expect(isAdminAccount(u)).toBe(false);
       expect(() => requireRegularAccount(u)).not.toThrow();
+    });
+
+    it('vẫn là tài khoản quản trị sau khi đã bị loại khỏi mọi tổ chức (SCRUM-186)', () => {
+      const u = user([], undefined, null, 'ORG_ADMIN');
+      expect(isAdminAccount(u)).toBe(true);
+      expect(modesFor(u)).toEqual(['admin']);
+      expect(() => requireRegularAccount(u)).toThrow(
+        expect.objectContaining({ code: 'REGULAR_ACCOUNT_ONLY' }),
+      );
     });
   });
 
@@ -248,7 +262,15 @@ describe('org-access (RB-31, RB-43, RB-44, RB-46) [SCRUM-61]', () => {
       active: AuthUser['memberships'],
       suspended: AuthUser['memberships'],
     ): AuthUser => ({
-      ...user(active, 'user-suspended', suspended[0]?.orgId ?? null),
+      ...user(
+        active,
+        'user-suspended',
+        suspended[0]?.orgId ?? null,
+        [...active, ...suspended].length > 0 &&
+          [...active, ...suspended].every((m) => m.role === 'ADMIN')
+          ? 'ORG_ADMIN'
+          : 'REGULAR',
+      ),
       suspendedOrgIds: suspended.map((m) => m.orgId),
       suspendedMemberships: suspended,
     });

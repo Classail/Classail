@@ -26,6 +26,7 @@ const ORG_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const PLAN_ID = 'a0000000-0000-4000-8000-000000000002';
 
 const OPS: AuthUser = {
+  kind: 'REGULAR',
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   email: 'ops@hcmus.edu.vn',
   name: 'Vận hành HCMUS',
@@ -35,6 +36,7 @@ const OPS: AuthUser = {
 };
 const ORG_ADMIN: AuthUser = {
   ...OPS,
+  kind: 'ORG_ADMIN',
   id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   isPlatformAdmin: false,
   memberships: [{ orgId: ORG_ID, role: 'ADMIN' }],

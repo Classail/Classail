@@ -33,6 +33,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     account: {
       select: {
         memberships: {
+          where: { removedAt: null },
           select: { orgId: true, status: true },
         },
       },

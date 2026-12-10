@@ -17,6 +17,7 @@ const NOW = new Date('2026-12-07T03:00:00.000Z');
 const CREATED = new Date('2026-11-01T01:00:00.000Z');
 const SIGNED_IN = new Date('2026-12-06T08:30:00.000Z');
 const OPS: AuthUser = {
+  kind: 'REGULAR',
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   email: 'ops@hcmus.edu.vn',
   name: 'Vận hành HCMUS',
@@ -26,6 +27,7 @@ const OPS: AuthUser = {
 };
 const ORG_ADMIN: AuthUser = {
   ...OPS,
+  kind: 'ORG_ADMIN',
   id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   isPlatformAdmin: false,
   memberships: [

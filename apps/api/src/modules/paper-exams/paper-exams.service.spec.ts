@@ -21,6 +21,7 @@ import { PaperSheetsService } from './paper-sheets.service';
 const NOW = new Date('2026-11-21T08:00:00.000Z');
 const ORG_ID = '99999999-9999-4999-8999-999999999999';
 const HA: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ha.nguyen@hcmus.edu.vn',
   name: 'Nguyễn Thu Hà',
@@ -29,6 +30,7 @@ const HA: AuthUser = {
 };
 const OTHER: AuthUser = {
   ...HA,
+  kind: 'REGULAR',
   id: '22222222-2222-4222-8222-222222222222',
   email: 'huy.pham@hcmus.edu.vn',
   name: 'Phạm Quang Huy',
@@ -328,6 +330,7 @@ describe('PaperExamsService', () => {
       // Người không có vai trò TEACHER trong tổ chức của lớp
       const studentUser: AuthUser = {
         ...OTHER,
+        kind: 'REGULAR',
         memberships: [{ orgId: ORG_ID, role: 'LEARNER' }],
       };
       await expect(

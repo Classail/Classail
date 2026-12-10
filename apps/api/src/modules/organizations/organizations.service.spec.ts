@@ -32,6 +32,7 @@ const NOW = new Date('2026-11-07T08:00:00.000Z');
 
 const YEN: AuthUser = {
   id: '11111111-1111-4111-8111-111111111111',
+  kind: 'ORG_ADMIN',
   email: 'yen.lh@hcmus.edu.vn',
   name: 'Lương Hải Yến',
   activeOrgId: ORG_ID,
@@ -39,6 +40,7 @@ const YEN: AuthUser = {
 };
 const MINH: AuthUser = {
   id: '22222222-2222-4222-8222-222222222222',
+  kind: 'REGULAR',
   email: 'minh.tran@hcmus.edu.vn',
   name: 'Trần Minh',
   activeOrgId: ORG_ID,
@@ -221,6 +223,7 @@ describe('OrganizationsService', () => {
     name: MINH.name,
     role: 'TEACHER' as const,
     status: 'JOINED' as const,
+    removedAt: null,
     studentId: null,
     invitedById: YEN.id,
     invitedAt: NOW,
@@ -236,6 +239,7 @@ describe('OrganizationsService', () => {
 
   const mockAccountUsage = (patch = {}) => ({
     id: MINH.id,
+    kind: 'REGULAR' as const,
     email: MINH.email,
     name: MINH.name,
     activeOrgId: ORG_ID,
@@ -601,12 +605,12 @@ describe('OrganizationsService', () => {
     });
 
     type RemoveCheck = NonNullable<
-      Parameters<OrganizationsRepository['removeMember']>[1]
+      Parameters<OrganizationsRepository['removeMember']>[2]
     >;
     /** Giả lập repository: chạy hàm kiểm tra với dòng hiện tại và số quản trị viên đọc trong giao dịch. */
     const removeWithAdmins =
       (adminCount: number): OrganizationsRepository['removeMember'] =>
-      async (member, assertCanRemove) => {
+      async (member, _at, assertCanRemove) => {
         assertCanRemove?.(
           member as unknown as Parameters<RemoveCheck>[0],
           adminCount,
@@ -636,6 +640,7 @@ describe('OrganizationsService', () => {
       expect(repo.countJoinedAdmins).not.toHaveBeenCalled();
       expect(repo.removeMember).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'm1' }),
+        NOW,
         expect.any(Function),
       );
     });
@@ -652,13 +657,14 @@ describe('OrganizationsService', () => {
       expect(repo.removeMember).toHaveBeenCalled();
     });
 
-    it('xoá dòng, bỏ activeOrgId, giữ quiz, lớp, kết quả (RB-34)', async () => {
+    it('ghi mốc loại, bỏ activeOrgId, giữ MSSV, lớp và kết quả (RB-34, DR-11)', async () => {
       const { service, repo, events } = await setup();
       repo.findMember.mockResolvedValue(mockMember());
       repo.removeMember.mockImplementation(removeWithAdmins(1));
       await service.removeMember(YEN, ORG_ID, 'm1');
       expect(repo.removeMember).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'm1' }),
+        NOW,
         expect.any(Function),
       );
       expect(events.emit).toHaveBeenCalledWith('audit.action', {
@@ -771,6 +777,7 @@ describe('OrganizationsService', () => {
       repo.findAccountsByEmails.mockResolvedValue([
         mockAccountUsage({
           email: 'admin@hcmus.edu.vn',
+          kind: 'ORG_ADMIN',
           memberships: [{ orgId: ORG_ID, role: 'ADMIN', status: 'JOINED' }],
         }),
         mockAccountUsage({
@@ -875,6 +882,7 @@ describe('OrganizationsService', () => {
       repo.findAccountsByEmails.mockResolvedValue([
         mockAccountUsage({
           email: 'admin@hcmus.edu.vn',
+          kind: 'ORG_ADMIN',
           memberships: [{ orgId: ORG_ID, role: 'ADMIN', status: 'JOINED' }],
         }),
       ]);
@@ -884,6 +892,49 @@ describe('OrganizationsService', () => {
         role: 'TEACHER',
       });
       expect(res.items[0].outcome).toBe('ADMIN');
+    });
+
+    it('vẫn chặn tài khoản ORG_ADMIN đã bị loại khỏi mọi tổ chức (SCRUM-186)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(mockOrg());
+      repo.findMembersByEmails.mockResolvedValue([]);
+      repo.findAccountsByEmails.mockResolvedValue([
+        mockAccountUsage({
+          email: 'removed-admin@hcmus.edu.vn',
+          kind: 'ORG_ADMIN',
+          memberships: [],
+        }),
+      ]);
+
+      const result = await service.previewInvitations(YEN, ORG_ID, {
+        emails: ['removed-admin@hcmus.edu.vn'],
+        role: 'TEACHER',
+      });
+      expect(result.items[0].outcome).toBe('ADMIN');
+    });
+
+    it('đặt kind ORG_ADMIN khi chấp nhận lời mời ADMIN', async () => {
+      const tx = {
+        orgMember: {
+          update: jest.fn().mockResolvedValue({ role: 'ADMIN' }),
+        },
+        account: {
+          update: jest.fn(),
+          updateMany: jest.fn(),
+        },
+        notification: { updateMany: jest.fn() },
+      };
+      const repo = new OrganizationsPrismaRepository({
+        db: {
+          $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
+        },
+      } as unknown as PrismaService);
+
+      await repo.accept({ id: 'member-id', orgId: ORG_ID }, 'account-id', NOW);
+      expect(tx.account.update).toHaveBeenCalledWith({
+        where: { id: 'account-id' },
+        data: { kind: 'ORG_ADMIN' },
+      });
     });
 
     it('xem trước không ghi gì, không gọi Supabase, không phát sự kiện', async () => {
@@ -1893,6 +1944,7 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
         orgId: ORG,
         role: 'ADMIN',
         status: 'JOINED',
+        removedAt: null,
         account: { is: { deletedAt: null } },
       },
     });
@@ -1912,10 +1964,12 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
       in: ['a@hcmus.edu.vn'],
       mode: 'insensitive',
     });
+    expect(findMany.mock.calls[0][0].where.removedAt).toBeNull();
     expect(findMany.mock.calls[1][0].where.email).toEqual({
       equals: 'a@hcmus.edu.vn',
       mode: 'insensitive',
     });
+    expect(findMany.mock.calls[1][0].where.removedAt).toBeNull();
     expect(accountFindMany.mock.calls[0][0].where.email).toEqual({
       in: ['a@hcmus.edu.vn'],
       mode: 'insensitive',
@@ -1957,31 +2011,37 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
     expect(tx.orgMember.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'm-old' },
-        data: expect.objectContaining({ email: 'a@hcmus.edu.vn' }),
+        data: expect.objectContaining({
+          email: 'a@hcmus.edu.vn',
+          removedAt: null,
+        }),
       }),
     );
   });
 
-  describe('removeMember đếm và xoá trong một giao dịch', () => {
+  describe('removeMember ghi thời điểm loại trong một giao dịch', () => {
     const member = { id: 'm-admin', orgId: ORG, accountId: 'acc-admin' };
     const fakeTx = (adminCount: number) => ({
       $queryRaw: jest.fn().mockResolvedValue([]),
       orgMember: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({ role: 'ADMIN', status: 'JOINED' }),
+        findUnique: jest.fn().mockResolvedValue({
+          role: 'ADMIN',
+          status: 'JOINED',
+          removedAt: null,
+        }),
         count: jest.fn().mockResolvedValue(adminCount),
-        delete: jest.fn(),
+        update: jest.fn(),
       },
       account: { updateMany: jest.fn() },
+      classMember: { updateMany: jest.fn() },
     });
 
-    it('khoá tổ chức, đếm quản trị viên rồi mới xoá', async () => {
+    it('khoá tổ chức, đếm quản trị viên rồi ghi removedAt', async () => {
       const tx = fakeTx(2);
       const check = jest.fn();
       await repoWith({
         $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
-      }).removeMember(member, check);
+      }).removeMember(member, NOW, check);
       expect(check).toHaveBeenCalledWith(
         { role: 'ADMIN', status: 'JOINED' },
         2,
@@ -1990,10 +2050,19 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
         tx.orgMember.count.mock.invocationCallOrder[0],
       );
       expect(tx.orgMember.count.mock.invocationCallOrder[0]).toBeLessThan(
-        tx.orgMember.delete.mock.invocationCallOrder[0],
+        tx.orgMember.update.mock.invocationCallOrder[0],
       );
-      expect(tx.orgMember.delete).toHaveBeenCalledWith({
+      expect(tx.orgMember.update).toHaveBeenCalledWith({
         where: { id: 'm-admin' },
+        data: { removedAt: NOW },
+      });
+      expect(tx.classMember.updateMany).toHaveBeenCalledWith({
+        where: {
+          accountId: 'acc-admin',
+          removedAt: null,
+          classroom: { is: { orgId: ORG } },
+        },
+        data: { removedAt: NOW },
       });
     });
 
@@ -2005,9 +2074,9 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
       await expect(
         repoWith({
           $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
-        }).removeMember(member, check),
+        }).removeMember(member, NOW, check),
       ).rejects.toMatchObject({ code: 'LAST_ADMIN' });
-      expect(tx.orgMember.delete).not.toHaveBeenCalled();
+      expect(tx.orgMember.update).not.toHaveBeenCalled();
       expect(tx.account.updateMany).not.toHaveBeenCalled();
     });
   });

@@ -94,20 +94,29 @@ export class LivePrismaRepository implements LiveRepository {
           select: {
             id: true,
             name: true,
-            memberships: { select: { orgId: true, studentId: true } },
+            memberships: {
+              where: { removedAt: null },
+              select: { orgId: true, studentId: true },
+            },
           },
         },
       },
       orderBy: { account: { name: 'asc' } },
     });
-    return rows.map((row) => ({
-      accountId: row.accountId,
-      name: row.account.name,
-      studentId:
-        row.account.memberships.find(
+    return rows
+      .filter((row) =>
+        row.account.memberships.some(
           (member) => member.orgId === row.classroom.orgId,
-        )?.studentId ?? null,
-    }));
+        ),
+      )
+      .map((row) => ({
+        accountId: row.accountId,
+        name: row.account.name,
+        studentId:
+          row.account.memberships.find(
+            (member) => member.orgId === row.classroom.orgId,
+          )?.studentId ?? null,
+      }));
   }
 
   async findStudent(
@@ -122,6 +131,7 @@ export class LivePrismaRepository implements LiveRepository {
     const member = await this.prisma.db.orgMember.findFirst({
       where: {
         orgId: classroom.orgId,
+        removedAt: null,
         role: 'LEARNER',
         status: { in: ['INACTIVE', 'JOINED'] },
         studentId: filter.studentId ?? { not: null },

@@ -13,6 +13,7 @@ const NOW = new Date('2026-12-28T08:00:00.000Z');
 const ORG_ID = '99999999-9999-4999-8999-999999999999';
 const GAME_ID = '0e000000-0000-4000-8000-000000000001';
 const HA: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ha.nt@hcmus.edu.vn',
   name: 'Nguyễn Thu Hà',
@@ -21,11 +22,13 @@ const HA: AuthUser = {
 };
 const HUY: AuthUser = {
   ...HA,
+  kind: 'REGULAR',
   id: '44444444-4444-4444-8444-444444444444',
   email: 'huy.pq@hcmus.edu.vn',
 };
 const LEARNER: AuthUser = {
   ...HA,
+  kind: 'REGULAR',
   id: '22222222-2222-4222-8222-222222222222',
   memberships: [{ orgId: ORG_ID, role: 'LEARNER' }],
 };

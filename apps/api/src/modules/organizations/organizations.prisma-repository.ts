@@ -22,12 +22,17 @@ const joinedAdminWhere = (orgId: string) => ({
   orgId,
   role: 'ADMIN' as const,
   status: 'JOINED' as const,
+  removedAt: null,
   account: { is: { deletedAt: null } },
 });
 
 // Include dùng chung:
 const withCount = {
-  _count: { select: { members: { where: { status: 'JOINED' as const } } } },
+  _count: {
+    select: {
+      members: { where: { status: 'JOINED' as const, removedAt: null } },
+    },
+  },
 } as const;
 
 const withOrgAndInviter = {
@@ -37,6 +42,7 @@ const withOrgAndInviter = {
 
 const accountUsageInclude = {
   memberships: {
+    where: { removedAt: null },
     select: { orgId: true, role: true, status: true },
   },
   _count: {
@@ -83,7 +89,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
       });
       await tx.account.update({
         where: { id: data.admin.id },
-        data: { activeOrgId: org.id },
+        data: { kind: 'ORG_ADMIN', activeOrgId: org.id },
       });
       return {
         ...org,
@@ -125,6 +131,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
     const where = {
       orgId: filter.orgId,
       ...(filter.role ? { role: filter.role } : {}),
+      removedAt: null,
       ...(filter.status ? { status: filter.status } : {}),
       ...(filter.q
         ? {
@@ -150,8 +157,8 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
   }
 
   findMember(memberId: string): Promise<MemberRecord | null> {
-    return this.prisma.db.orgMember.findUnique({
-      where: { id: memberId },
+    return this.prisma.db.orgMember.findFirst({
+      where: { id: memberId, removedAt: null },
       include: withOrgAndInviter,
     });
   }
@@ -159,8 +166,8 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
   findMemberByActivationTokenHash(
     tokenHash: string,
   ): Promise<MemberRecord | null> {
-    return this.prisma.db.orgMember.findUnique({
-      where: { activationTokenHash: tokenHash },
+    return this.prisma.db.orgMember.findFirst({
+      where: { activationTokenHash: tokenHash, removedAt: null },
       include: withOrgAndInviter,
     });
   }
@@ -169,6 +176,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
     return this.prisma.db.orgMember.findMany({
       where: {
         orgId,
+        removedAt: null,
         // Dòng cũ có thể lưu email có chữ hoa: so không phân biệt hoa thường.
         email: { in: emails, mode: 'insensitive' },
       },
@@ -205,6 +213,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
       expiresAt: data.expiresAt,
       respondedAt: null,
       activationTokenHash: data.activationTokenHash,
+      removedAt: null,
     };
     // Unique (org_id, email) phân biệt hoa thường: tìm dòng cũ không phân biệt hoa thường rồi ghi đè (và chuẩn hoá
     // email của nó) thay vì upsert theo khoá, để dòng cũ lưu chữ hoa không sinh dòng trùng.
@@ -258,6 +267,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
 
   async removeMember(
     member: Pick<OrgMember, 'id' | 'orgId' | 'accountId'>,
+    at: Date,
     assertCanRemove?: (
       current: Pick<OrgMember, 'role' | 'status'>,
       joinedAdminCount: number,
@@ -269,18 +279,30 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
         await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${member.orgId} FOR UPDATE`;
         const current = await tx.orgMember.findUnique({
           where: { id: member.id },
-          select: { role: true, status: true },
+          select: { role: true, status: true, removedAt: true },
         });
-        if (!current) return;
+        if (!current || current.removedAt) return;
         const joinedAdminCount = await tx.orgMember.count({
           where: joinedAdminWhere(member.orgId),
         });
-        assertCanRemove(current, joinedAdminCount);
+        assertCanRemove(
+          { role: current.role, status: current.status },
+          joinedAdminCount,
+        );
       }
-      await tx.orgMember.delete({
+      await tx.orgMember.update({
         where: { id: member.id },
+        data: { removedAt: at },
       });
       if (member.accountId) {
+        await tx.classMember.updateMany({
+          where: {
+            accountId: member.accountId,
+            removedAt: null,
+            classroom: { is: { orgId: member.orgId } },
+          },
+          data: { removedAt: at },
+        });
         await tx.account.updateMany({
           where: {
             id: member.accountId,
@@ -306,6 +328,12 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
         },
         include: withOrgAndInviter,
       });
+      if (updated.role === 'ADMIN') {
+        await tx.account.update({
+          where: { id: accountId },
+          data: { kind: 'ORG_ADMIN' },
+        });
+      }
       await tx.account.updateMany({
         where: {
           id: accountId,
@@ -390,7 +418,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
 
   findMembersByEmailAcrossOrgs(email: string): Promise<MemberRecord[]> {
     return this.prisma.db.orgMember.findMany({
-      where: { email: { equals: email, mode: 'insensitive' } },
+      where: { email: { equals: email, mode: 'insensitive' }, removedAt: null },
       include: withOrgAndInviter,
       orderBy: { invitedAt: 'desc' },
     });

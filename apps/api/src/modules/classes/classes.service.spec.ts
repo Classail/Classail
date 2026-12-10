@@ -33,6 +33,7 @@ import {
 
 const HCMUS = '55555555-5555-4555-8555-555555555555';
 const HA: AuthUser = {
+  kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ha.nt@hcmus.edu.vn',
   name: 'Nguyễn Thu Hà',
@@ -41,6 +42,7 @@ const HA: AuthUser = {
 };
 const GV_KHAC: AuthUser = {
   ...HA,
+  kind: 'REGULAR',
   id: '22222222-2222-4222-8222-222222222222',
   email: 'minh.lv@hcmus.edu.vn',
   name: 'Lê Văn Minh',
@@ -49,6 +51,7 @@ const NOW = new Date('2026-11-07T08:00:00.000Z');
 
 const NH: AuthUser = {
   ...HA,
+  kind: 'REGULAR',
   id: '33333333-3333-4333-8333-333333333333',
   email: 'minh.tran@hcmus.edu.vn',
   name: 'Trần Minh',
@@ -56,6 +59,7 @@ const NH: AuthUser = {
 };
 const NH_ORG_KHAC: AuthUser = {
   ...NH,
+  kind: 'REGULAR',
   activeOrgId: '77777777-7777-4777-8777-777777777777',
   memberships: [
     {
@@ -66,6 +70,7 @@ const NH_ORG_KHAC: AuthUser = {
 };
 const ADMIN: AuthUser = {
   ...HA,
+  kind: 'ORG_ADMIN',
   id: '44444444-4444-4444-8444-444444444444',
   email: 'admin@hcmus.edu.vn',
   memberships: [{ orgId: HCMUS, role: 'ADMIN' }],
@@ -301,6 +306,7 @@ describe('ClassesService', () => {
       repo.findById.mockResolvedValue(classroom());
       const daDoiVaiTro: AuthUser = {
         ...HA,
+        kind: 'REGULAR',
         memberships: [{ orgId: HCMUS, role: 'LEARNER' }],
       };
       await expect(
@@ -505,6 +511,7 @@ describe('ClassesService', () => {
       repo.findById.mockResolvedValue(classroom({ archivedAt: NOW }));
       const daDoiVaiTro: AuthUser = {
         ...HA,
+        kind: 'REGULAR',
         memberships: [{ orgId: HCMUS, role: 'LEARNER' }],
       };
       await expect(
@@ -1503,7 +1510,10 @@ describe('ClassesPrismaRepository nhập danh sách (SCRUM-288)', () => {
         name: true,
         email: true,
         termsAcceptedAt: true,
-        memberships: { select: { status: true } },
+        memberships: {
+          where: { removedAt: null },
+          select: { status: true },
+        },
       },
     });
   });
@@ -1545,5 +1555,58 @@ describe('ClassesPrismaRepository nhập danh sách (SCRUM-288)', () => {
       where: { id: 'org-m-old' },
       data: { activationTokenHash: 'hash-moi', expiresAt },
     });
+  });
+
+  it('mời lại người đã bị loại thì khôi phục dòng org_members, giữ MSSV và class_members cũ', async () => {
+    const at = new Date('2026-12-05T08:00:00.000Z');
+    const expiresAt = new Date('2026-12-12T08:00:00.000Z');
+    const removedAt = new Date('2026-12-04T08:00:00.000Z');
+    const tx = {
+      orgMember: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'org-m-old',
+          studentId: '20120077',
+          status: 'JOINED',
+          removedAt,
+        }),
+        create: jest.fn(),
+        update: jest.fn(),
+      },
+      classMember: { upsert: jest.fn() },
+    };
+    const repo = new ClassesPrismaRepository({
+      db: { $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) },
+    } as unknown as PrismaService);
+
+    await repo.importStudentsToClassBatch([
+      {
+        orgId: HCMUS,
+        classId: classroom().id,
+        accountId: '99999999-9999-4999-8999-999999999999',
+        studentId: '20120077',
+        name: 'Phạm Mồ Côi',
+        email: 'mocoi@hcmus.edu.vn',
+        status: 'INACTIVE',
+        invitedById: HA.id,
+        at,
+        expiresAt,
+        activationTokenHash: 'hash-moi',
+      },
+    ]);
+
+    expect(tx.orgMember.update).toHaveBeenCalledWith({
+      where: { id: 'org-m-old' },
+      data: expect.objectContaining({
+        studentId: '20120077',
+        removedAt: null,
+        status: 'INACTIVE',
+      }),
+    });
+    expect(tx.orgMember.create).not.toHaveBeenCalled();
+    expect(tx.classMember.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: { removedAt: null, joinedAt: at },
+      }),
+    );
   });
 });

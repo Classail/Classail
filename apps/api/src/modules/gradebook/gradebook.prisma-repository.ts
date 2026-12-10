@@ -35,7 +35,7 @@ export class GradebookPrismaRepository implements GradebookRepository {
             name: true,
             memberships: {
               where: { orgId: classroom.orgId },
-              select: { studentId: true, status: true },
+              select: { studentId: true, status: true, removedAt: true },
             },
           },
         },
@@ -48,7 +48,7 @@ export class GradebookPrismaRepository implements GradebookRepository {
         name: account.name,
         studentId: account.memberships[0]?.studentId ?? null,
         activated: account.memberships[0]?.status === 'JOINED',
-        left: removedAt !== null,
+        left: removedAt !== null || account.memberships[0]?.removedAt != null,
       }))
       .sort((a, b) => {
         if (a.studentId === null && b.studentId !== null) return 1;

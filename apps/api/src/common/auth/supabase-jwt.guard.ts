@@ -145,6 +145,7 @@ export class SupabaseJwtGuard implements CanActivate {
       where: { id: accountId },
       select: {
         id: true,
+        kind: true,
         email: true,
         name: true,
         deletedAt: true,
@@ -152,10 +153,14 @@ export class SupabaseJwtGuard implements CanActivate {
         isPlatformAdmin: true,
         suspendedAt: true,
         memberships: {
-          where: { status: 'JOINED' },
+          where: {
+            status: { in: ['JOINED', 'INACTIVE'] },
+            removedAt: null,
+          },
           select: {
             orgId: true,
             role: true,
+            status: true,
             org: { select: { suspendedAt: true } },
           },
         },
@@ -173,11 +178,22 @@ export class SupabaseJwtGuard implements CanActivate {
       );
     // Tài khoản bị quản trị nền tảng khoá (RB-118): từ chối mọi request có token, kể cả route @Public, để phiên đang
     // mở nhận lỗi ngay thay vì chờ token hết hạn. Khách không gửi token thì route @Public vẫn dùng được.
-    const { memberships: joined, suspendedAt, ...profile } = account;
+    const { memberships: activeMemberships, suspendedAt, ...profile } = account;
     if (suspendedAt)
       throw new AppError(
         'ACCOUNT_SUSPENDED',
         'Tài khoản đã bị khoá. Liên hệ đội vận hành Aquora.',
+      );
+    const joined = activeMemberships.filter(
+      (member) => member.status === 'JOINED',
+    );
+    if (
+      joined.length === 0 &&
+      activeMemberships.some((member) => member.status === 'INACTIVE')
+    )
+      throw new AppError(
+        'UNAUTHENTICATED',
+        'Tài khoản chưa được kích hoạt. Hãy dùng liên kết kích hoạt trong email.',
       );
     // Tổ chức bị quản trị nền tảng tạm khoá (RB-116): bỏ khỏi memberships, ghi vào suspendedOrgIds và
     // suspendedMemberships để requireAdminOf, requireTeacherRole, requireLearnerRole ném 403 ORG_SUSPENDED.

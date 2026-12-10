@@ -143,14 +143,28 @@ export class ClassesPrismaRepository implements ClassesRepository {
 
   listMembers(classId: string): Promise<ClassMemberWithAccount[]> {
     return this.prisma.db.classMember.findMany({
-      where: { classId, removedAt: null },
+      where: {
+        classId,
+        removedAt: null,
+        account: {
+          memberships: {
+            some: {
+              removedAt: null,
+              org: { classes: { some: { id: classId } } },
+            },
+          },
+        },
+      },
       include: {
         account: {
           select: {
             name: true,
             email: true,
             memberships: {
-              where: { org: { classes: { some: { id: classId } } } },
+              where: {
+                removedAt: null,
+                org: { classes: { some: { id: classId } } },
+              },
               select: { studentId: true, status: true },
             },
           },
@@ -161,8 +175,15 @@ export class ClassesPrismaRepository implements ClassesRepository {
   }
 
   findMember(classId: string, accountId: string): Promise<ClassMember | null> {
-    return this.prisma.db.classMember.findUnique({
-      where: { classId_accountId: { classId, accountId } },
+    return this.prisma.db.classMember.findFirst({
+      where: {
+        classId,
+        accountId,
+        removedAt: null,
+        classroom: {
+          org: { members: { some: { accountId, removedAt: null } } },
+        },
+      },
     });
   }
 
@@ -191,7 +212,17 @@ export class ClassesPrismaRepository implements ClassesRepository {
 
   listByMember(accountId: string): Promise<MyClassItem[]> {
     return this.prisma.db.classMember.findMany({
-      where: { accountId, removedAt: null },
+      where: {
+        accountId,
+        removedAt: null,
+        classroom: {
+          org: {
+            members: {
+              some: { accountId, status: 'JOINED', removedAt: null },
+            },
+          },
+        },
+      },
       include: {
         classroom: {
           include: {
@@ -210,7 +241,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
     studentId: string,
   ): Promise<OrgMemberStudentInfo | null> {
     return this.prisma.db.orgMember.findFirst({
-      where: { orgId, studentId },
+      where: { orgId, studentId, removedAt: null },
       select: {
         id: true,
         orgId: true,
@@ -229,7 +260,11 @@ export class ClassesPrismaRepository implements ClassesRepository {
     email: string,
   ): Promise<OrgMemberStudentInfo | null> {
     return this.prisma.db.orgMember.findFirst({
-      where: { orgId, email: { equals: email, mode: 'insensitive' } },
+      where: {
+        orgId,
+        removedAt: null,
+        email: { equals: email, mode: 'insensitive' },
+      },
       select: {
         id: true,
         orgId: true,
@@ -258,7 +293,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
   ): Promise<OrgMemberStudentInfo[]> {
     if (studentIds.length === 0) return Promise.resolve([]);
     return this.prisma.db.orgMember.findMany({
-      where: { orgId, studentId: { in: studentIds } },
+      where: { orgId, studentId: { in: studentIds }, removedAt: null },
       select: {
         id: true,
         orgId: true,
@@ -278,7 +313,11 @@ export class ClassesPrismaRepository implements ClassesRepository {
   ): Promise<OrgMemberStudentInfo[]> {
     if (emails.length === 0) return Promise.resolve([]);
     return this.prisma.db.orgMember.findMany({
-      where: { orgId, email: { in: emails, mode: 'insensitive' } },
+      where: {
+        orgId,
+        email: { in: emails, mode: 'insensitive' },
+        removedAt: null,
+      },
       select: {
         id: true,
         orgId: true,
@@ -301,7 +340,10 @@ export class ClassesPrismaRepository implements ClassesRepository {
         name: true,
         email: true,
         termsAcceptedAt: true,
-        memberships: { select: { status: true } },
+        memberships: {
+          where: { removedAt: null },
+          select: { status: true },
+        },
       },
     });
   }
@@ -351,6 +393,25 @@ export class ClassesPrismaRepository implements ClassesRepository {
       orgMemberId = created.id;
     } else {
       orgMemberId = existingOrgMember.id;
+      if (existingOrgMember.removedAt) {
+        await tx.orgMember.update({
+          where: { id: existingOrgMember.id },
+          data: {
+            accountId: params.accountId,
+            studentId: params.studentId,
+            name: params.name,
+            email: params.email.toLowerCase(),
+            role: 'LEARNER',
+            status: params.status,
+            invitedById: params.invitedById,
+            invitedAt: params.at,
+            expiresAt: params.expiresAt,
+            respondedAt: null,
+            activationTokenHash: params.activationTokenHash,
+            removedAt: null,
+          },
+        });
+      }
       const data: {
         studentId?: string;
         activationTokenHash?: string;
@@ -457,7 +518,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
             name: true,
             email: true,
             memberships: {
-              where: { orgId, status: 'INACTIVE' },
+              where: { orgId, status: 'INACTIVE', removedAt: null },
               select: { id: true },
             },
           },

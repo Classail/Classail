@@ -23,7 +23,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
       where: { id: accountId },
       include: {
         memberships: {
-          where: { status: 'JOINED' },
+          where: { status: 'JOINED', removedAt: null },
           include: { org: { select: { name: true } } },
           orderBy: { invitedAt: 'asc' },
         },
@@ -37,7 +37,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
       data: { name },
       include: {
         memberships: {
-          where: { status: 'JOINED' },
+          where: { status: 'JOINED', removedAt: null },
           include: { org: { select: { name: true } } },
           orderBy: { invitedAt: 'asc' },
         },
@@ -54,7 +54,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
       data: { theme: prefs.theme, locale: prefs.locale },
       include: {
         memberships: {
-          where: { status: 'JOINED' },
+          where: { status: 'JOINED', removedAt: null },
           include: { org: { select: { name: true } } },
           orderBy: { invitedAt: 'asc' },
         },
@@ -71,7 +71,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
       data: { activeOrgId: orgId },
       include: {
         memberships: {
-          where: { status: 'JOINED' },
+          where: { status: 'JOINED', removedAt: null },
           include: { org: { select: { name: true } } },
           orderBy: { invitedAt: 'asc' },
         },
@@ -86,6 +86,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
     return this.prisma.db.orgMember.findMany({
       where: {
         status: { in: ['PENDING', 'INACTIVE'] },
+        removedAt: null,
         OR: [{ accountId }, { email: { equals: email, mode: 'insensitive' } }],
       },
       include: {
@@ -106,7 +107,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
       data: { termsVersion, termsAcceptedAt: at },
       include: {
         memberships: {
-          where: { status: 'JOINED' },
+          where: { status: 'JOINED', removedAt: null },
           include: { org: { select: { name: true } } },
           orderBy: { invitedAt: 'asc' },
         },
@@ -123,6 +124,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
           accountId,
           role: 'ADMIN',
           status: 'JOINED',
+          removedAt: null,
           // Tổ chức còn thành viên khác: đã vào (JOINED), chờ kích hoạt (INACTIVE) hay lời mời chưa trả lời (PENDING).
           // Lời mời đã từ chối (DECLINED) và dòng của tài khoản đã xoá không còn là thành viên nên bỏ qua (RB-65).
           org: {
@@ -130,6 +132,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
               some: {
                 accountId: { not: accountId },
                 status: { not: 'DECLINED' },
+                removedAt: null,
                 account: { is: { deletedAt: null } },
               },
             },
@@ -207,7 +210,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
       await Promise.all([
         this.prisma.db.account.findUniqueOrThrow({ where: { id: accountId } }),
         this.prisma.db.orgMember.findMany({
-          where: { accountId, status: 'JOINED' },
+          where: { accountId, status: 'JOINED', removedAt: null },
           include: { org: { select: { name: true } } },
           orderBy: { respondedAt: 'asc' },
         }),

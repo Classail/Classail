@@ -238,10 +238,11 @@ describeDb('Tổ chức và lời mời (SCRUM-66)', () => {
       if (!expectStatus(res, [204], 'Vinh loại Tuấn')) return;
 
       expect(
-        await count(`org_members where id = $1 and status = 'JOINED'`, [
-          MEMBERS.tuan,
-        ]),
-      ).toBe(0);
+        await count(
+          `org_members where id = $1 and status = 'JOINED' and removed_at is not null`,
+          [MEMBERS.tuan],
+        ),
+      ).toBe(1);
       expect(
         await count(`quizzes where id = $1 and owner_id = $2`, [
           QUIZZES.tuanPrivate,

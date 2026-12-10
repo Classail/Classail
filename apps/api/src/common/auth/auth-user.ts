@@ -1,4 +1,5 @@
 import type { Id, OrgRole } from '@aquora/contracts';
+import type { AccountKind } from '../../generated/prisma/client';
 
 /** Một tổ chức tài khoản đã tham gia (chỉ trạng thái JOINED). */
 export interface AuthMembership {
@@ -12,6 +13,7 @@ export interface AuthMembership {
  */
 export interface AuthUser {
   id: Id;
+  kind: AccountKind;
   email: string;
   name: string;
   activeOrgId: Id | null;

@@ -156,13 +156,14 @@ export interface OrganizationsRepository {
   updateRole(memberId: string, role: OrgRole): Promise<MemberRecord>;
 
   /**
-   * Trong một giao dịch: xoá dòng, bỏ activeOrgId của tài khoản nếu đang trỏ tới tổ chức này (RB-34). Có
+   * Trong một giao dịch: ghi removedAt, bỏ activeOrgId của tài khoản nếu đang trỏ tới tổ chức này (RB-34). Có
    * `assertCanRemove` thì trước khi xoá khoá dòng tổ chức (SELECT … FOR UPDATE), đọc lại dòng và đếm quản trị viên
    * như countJoinedAdmins rồi gọi hàm này (service ném LAST_ADMIN thì huỷ giao dịch), để hai quản trị viên loại nhau
-   * cùng lúc không làm tổ chức mất quản trị viên (RB-44). Dòng đã bị xoá trước đó thì không làm gì.
+   * cùng lúc không làm tổ chức mất quản trị viên (RB-44). Dòng đã bị loại trước đó thì không làm gì.
    */
   removeMember(
     member: Pick<OrgMember, 'id' | 'orgId' | 'accountId'>,
+    at: Date,
     assertCanRemove?: (
       current: Pick<OrgMember, 'role' | 'status'>,
       joinedAdminCount: number,
