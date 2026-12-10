@@ -211,6 +211,16 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 | Phòng đã kết thúc                            | `IllBoatAshore`                                                    |
 | Chọn người ngẫu nhiên / chưa chia nhóm       | `IllDrawSticks`, `IllGroupDesks`                                   |
 
+## 3e. Âm thanh
+
+Âm thanh chỉ là báo hiệu (SCRUM-344): mọi thông tin vẫn hiện bằng chữ và hình, tắt tiếng không mất gì. Bộ phát ở `apps/web/src/lib/sound/player.ts`; tệp ở `apps/web/public/sounds/`, tổng hợp bằng `apps/web/scripts/generate-sounds.mjs`, không lấy tiếng hay nhạc của sản phẩm khác (CON-04).
+
+- **Nút âm thanh** (`SoundControl`): nút nổi `soft` khi bật, `ghost` khi tắt, icon `Volume2` / `VolumeX`, `aria-pressed`. Host (T-05 → T-07) đặt ở góc phải header cùng thanh âm lượng; khách và live lớp (G-01 → G-07) đặt ở header 60px dạng chỉ biểu tượng để tên phòng không bị cắt. Trình duyệt còn chặn tự phát thì thêm nút "Bật âm thanh" bên cạnh; không có Web Audio thì không hiện gì.
+- **Thanh âm lượng** là `<input type="range">` của trình duyệt với `accentColor: var(--primary)`: ngoại lệ được phép trên Sân khấu, không vẽ lại thanh trượt.
+- **Mặc định theo hồ sơ:** màn chiếu (`host`) bật, âm lượng 70%, có nhạc lặp ở sảnh và lúc trả lời; máy người học (`player`) tắt, âm lượng 80%, chỉ tiếng ngắn để lớp không ồn. Hệ điều hành bật `prefers-reduced-motion` thì màn chiếu cũng mặc định tắt. Lựa chọn lưu trong localStorage từng máy, người dùng bật lại được.
+- **Màn chiếu:** sảnh nhạc `lobby`, người vào `join` (gộp khi vào dồn); đang trả lời nhạc `question`; giáo viên chuyển câu thì tích tắc 5 giây cuối, hết giờ `time-up`, thống kê hiện ra `reveal`; kết thúc `end` rồi `leaderboard`. Chỉ phát cho thay đổi xảy ra khi màn đang mở, tải lại trang không phát lại.
+- **Máy người học:** `tap` khi chọn đáp án; cuối phiên một tiếng theo kết quả của mình: đúng từ một nửa số câu có chấm trở lên là `correct`, không thì `wrong`. Trước đó không có tín hiệu đúng sai (RB-16).
+
 ## 4. Khoảng cách, bán kính, vùng chạm
 
 - Thang 4px: `4 8 12 16 24 32 48 64`. Lề trang mobile 16px; khu làm việc 28–32px; host 36px.
@@ -256,7 +266,7 @@ Tám dạng câu (BRD RB-02a đến RB-02h), vẽ ở page "Dạng câu hỏi" (
 
 ## 7. Chuyển động
 
-Chỉ phản hồi hành động: hover nhấc 1px; nhấn lún 4px (100ms); chọn đáp án ở live → các ô còn lại mờ dần 160ms; chuyển câu mờ dần 200ms; 5 giây cuối timer nhịp nhẹ 1 lần/giây; màn chờ tải giọt nước rơi và sóng lan (1,6 giây). Không confetti, không hạt bay. Tôn trọng `prefers-reduced-motion`: tắt nhấc, lún, nhịp timer, giọt rơi và hoạt ảnh nhân vật.
+Chỉ phản hồi hành động: hover nhấc 1px; nhấn lún 4px (100ms); chọn đáp án ở live → các ô còn lại mờ dần 160ms; chuyển câu mờ dần 200ms; 5 giây cuối timer nhịp nhẹ 1 lần/giây; màn chờ tải giọt nước rơi và sóng lan (1,6 giây). Không confetti, không hạt bay. Tôn trọng `prefers-reduced-motion`: tắt nhấc, lún, nhịp timer, giọt rơi và hoạt ảnh nhân vật; âm thanh màn chiếu cũng mặc định tắt (§3e).
 
 ## 8. Giọng văn
 
@@ -302,6 +312,10 @@ Chủ dự án chốt ngày 09/12/2026 sau đợt soát "AI-slop" (canvas bản 
 - **Nút nổi chỉ cho nút chính:** mỗi màn và mỗi hộp thoại có nhiều nhất một nút nổi (Sóng, Khơi hoặc San hô); Bọt, Trời, Lặng và nút mở hộp phá huỷ là nút phẳng (§3b). Nút nổi ở mọi chỗ làm mọi nút to như nhau, người dùng không thấy ngay đâu là bước chính; giữ nút nổi cho đúng một hành động vẫn giữ bản sắc Aquora.
 - **Đóng bài dùng nút Sóng:** Đóng bài là bước bình thường (RB-15, RB-16) và mở lại được (RB-12, RB-105), nên không dùng San hô; San hô chỉ cho thao tác phá huỷ.
 - **PIN ở sảnh chữ kem (`ink`)**, không dùng `live`: máy chiếu lớp học làm nhạt và ám màu, chữ kem cho tương phản cao nhất.
+
+Bổ sung ngày 09/12/2026 (SCRUM-344):
+
+- **Âm thanh cho quiz live:** màn chiếu mặc định bật, máy người học mặc định tắt; nút bật tắt ở header host và khách, thanh âm lượng của trình duyệt trên Sân khấu; `prefers-reduced-motion` tắt cả âm thanh mặc định; tiếng tự tổng hợp, không chép của app khác (§3e).
 
 Vẫn giữ từ các bản trước:
 

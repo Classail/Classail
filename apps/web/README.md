@@ -29,10 +29,12 @@ src/
   screens/        màn hình theo nhóm: common · teacher · live (host + khách + live lớp) · learner · admin
   shells/         khung theo vai trò: TeacherShell, LearnerShell, GuestShell, HostShell, PublicShell
   components/     Providers (gắn trình duyệt, tải phiên, Toaster), Guards (RequireAuth, RequireMode, RequireOrgTeacher)
-  lib/            gradebook, features (cờ tính năng), i18n/messages của riêng web; gọi API, phiên, Supabase, i18n, điều hướng nằm ở @aquora/web-core
+  lib/            gradebook, features (cờ tính năng), i18n/messages của riêng web, sound/ (bộ phát âm thanh quiz live); gọi API, phiên, Supabase, i18n, điều hướng nằm ở @aquora/web-core
   mock/           bản đặc tả hành vi cũ (store, scoring) để đối chiếu và vài hàm tiện ích (useIsMobile, fmtClock); màn hình không đọc dữ liệu từ đây nữa
   routes.ts       mọi đường dẫn (P.xxx), dùng thay cho chuỗi cứng
   styles/         globals.css: chỉ import Tailwind và @aquora/ui/styles/base.css (token, clay, app.css nằm ở libs/shared/ui)
+public/sounds/    tệp âm thanh của quiz live (.ogg và .mp3, giấy phép ở LICENSES.md), tự sinh, không chép của ai
+scripts/          check-i18n.mjs (CI chặn chữ viết cứng), generate-sounds.mjs (tổng hợp lại public/sounds/, cần ffmpeg)
 ```
 
 ## Chạy trên máy
