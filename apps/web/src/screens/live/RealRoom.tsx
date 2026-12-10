@@ -412,6 +412,7 @@ export default function RealRoom() {
             <IllOffline size={120} />
             <p>{error}</p>
             <Button
+              variant="secondary"
               disabled={busy}
               onClick={() =>
                 void refresh().catch(() =>
@@ -517,7 +518,7 @@ export default function RealRoom() {
             ) : boardError ? (
               <div role="alert" style={{ width: '100%' }}>
                 <p>{boardError}</p>
-                <Button onClick={() => void loadBoard()}>
+                <Button variant="secondary" onClick={() => void loadBoard()}>
                   {t('room.reloadResults')}
                 </Button>
               </div>

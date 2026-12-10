@@ -525,11 +525,11 @@ function EditorBody({
         >
           <LogoMark size={34} />
         </Link>
-        <Button icon={Check} to={P.quizzes}>
+        <Button variant="secondary" icon={Check} to={P.quizzes}>
           {t('slides.done')}
         </Button>
         <Button
-          variant={preview ? 'primary' : 'secondary'}
+          variant="soft"
           icon={preview ? EyeOff : Eye}
           aria-pressed={preview}
           disabled={!qn || showPicker || view === 'settings'}

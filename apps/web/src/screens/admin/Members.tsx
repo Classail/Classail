@@ -327,7 +327,11 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
           title={t('members.emptyTitle')}
           text={t('members.emptyText')}
           action={
-            <Button icon={Plus} onClick={() => setInviteOpen(true)}>
+            <Button
+              variant="secondary"
+              icon={Plus}
+              onClick={() => setInviteOpen(true)}
+            >
               {t('members.invite')}
             </Button>
           }

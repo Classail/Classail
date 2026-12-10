@@ -109,7 +109,7 @@ export default function FormEditor({
             </strong>
             <Button
               type="button"
-              variant="danger"
+              variant="danger-flat"
               size="sm"
               icon={Trash2}
               onClick={() =>

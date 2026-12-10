@@ -149,6 +149,7 @@ export default function EssayReview() {
                 {t('review.approveConfident')}
               </Button>
               <Button
+                variant="deep"
                 icon={Megaphone}
                 onClick={() => setConfirmPublish(true)}
                 disabled={busy || list.length === 0}
@@ -302,7 +303,11 @@ export default function EssayReview() {
                       t('review.notGrouped')}
                   </span>
                   {!published && (
-                    <Button size="sm" onClick={() => setResolving(p)}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setResolving(p)}
+                    >
                       {t('review.resolve')}
                     </Button>
                   )}
@@ -321,7 +326,11 @@ export default function EssayReview() {
               <Button variant="ghost" onClick={() => setConfirmPublish(false)}>
                 {tc('action.cancel')}
               </Button>
-              <Button onClick={() => void publish()} disabled={busy}>
+              <Button
+                variant="deep"
+                onClick={() => void publish()}
+                disabled={busy}
+              >
                 {t('review.publishConfirm')}
               </Button>
             </>

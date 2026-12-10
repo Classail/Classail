@@ -125,7 +125,11 @@ export default function Games() {
                   <Button variant="secondary" to={P.gameEdit(g.id)}>
                     {t('list.edit')}
                   </Button>
-                  <Button to={P.gamePlay(g.id)} disabled={!g.valid}>
+                  <Button
+                    variant="secondary"
+                    to={P.gamePlay(g.id)}
+                    disabled={!g.valid}
+                  >
                     {t('list.present')}
                   </Button>
                 </div>

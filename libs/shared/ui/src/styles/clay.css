@@ -1,6 +1,7 @@
 /*
  * Thành phần dùng chung v3.0 "Biển" (DESIGN.md §3b): tự đổi theo Tối và `theme-stage` nhờ dùng chung token.
- * Nút là nút nổi: viền mực 2px, bóng đặc 4px phía dưới, bấm thì lún. Thẻ phẳng, viền cát mảnh. Không gradient.
+ * Nút chính của màn là nút nổi (viền mực 2px, bóng đặc 4px phía dưới, bấm thì lún); nút phụ là nút phẳng viền cát
+ * 1px (chốt 09/12/2026). Thẻ phẳng, viền cát mảnh. Không gradient.
  */
 @layer components {
   .aq {
@@ -103,13 +104,18 @@
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.04em;
-    color: var(--live);
+    /* Chữ kem trên Sân khấu (chốt 09/12/2026): máy chiếu làm nhạt màu, `live` chỉ cho timer và nhãn Đang chạy */
+    color: var(--ink);
   }
   .font-display {
     font-family: var(--font-display);
   }
 
-  /* Nút nổi (§3b): viền mực 2px, mặt màu, bóng đặc 4px màu tối hơn phía dưới, nhấc khi hover, lún khi bấm */
+  /*
+   * Nút (§3b, artboard `Buttons-0912`, chốt 09/12/2026). Mỗi màn và mỗi hộp thoại có nhiều nhất một nút nổi, là hành
+   * động chính; mọi nút khác là nút phẳng. Nút nổi: viền mực 2px, mặt màu, bóng đặc 4px màu tối hơn phía dưới, nhấc
+   * khi hover, lún khi bấm. Cỡ và bo dùng chung cho nút nổi và nút phẳng để bố cục không xê dịch.
+   */
   .btn {
     --face: var(--surface);
     --shade: var(--sea-mist);
@@ -138,6 +144,8 @@
     transition:
       transform 0.1s,
       box-shadow 0.1s,
+      background-color 0.1s,
+      color 0.1s,
       filter 0.12s;
     user-select: none;
   }
@@ -164,26 +172,13 @@
     width: 18px;
     height: 18px;
   }
-  /* Sóng: nút chính */
+  /* Sóng: nút chính của màn (nổi) */
   .btn-primary {
     --face: var(--c-primary);
     --shade: var(--c-primary-shade);
     --on-face: var(--on-primary);
   }
-  /* Bọt: nút phụ */
-  .btn-secondary {
-    --face: var(--surface);
-    --shade: var(--sea-mist);
-    --on-face: var(--ink);
-  }
-  /* Trời: lựa chọn đang bật, hành động nhẹ */
-  .btn-soft,
-  .btn-info {
-    --face: var(--sea-foam);
-    --shade: var(--sea-steel);
-    --on-face: var(--sea-ink);
-  }
-  /* Khơi: hành động chốt trên nền sáng */
+  /* Khơi: thay Sóng khi hành động chính là bước chốt trên nền sáng (nổi) */
   .btn-deep,
   .btn-dark,
   .btn-purple {
@@ -196,12 +191,73 @@
     --shade: #4f9a2e;
     --on-face: var(--sea-ink);
   }
-  /* San hô: xoá, mời ra */
+  /* San hô: nút xác nhận của hộp thoại phá huỷ (Xoá, Loại khỏi phòng) (nổi) */
   .btn-danger {
     --face: var(--c-danger);
     --shade: var(--c-danger-shade);
     --on-face: var(--on-danger);
   }
+
+  /*
+   * Nút phẳng: Bọt (`secondary`, nút phụ), Trời (`soft`, hành động nhẹ, công tắc), nút mở hộp phá huỷ (`danger-flat`,
+   * chữ `danger`). Nền `surface` (Sân khấu: trong suốt), viền 1px `border-strong`, không bóng, không nhấc, không lún;
+   * rê chuột và nhấn nền `muted`. `info` là tên cũ của Trời.
+   */
+  .btn-secondary,
+  .btn-soft,
+  .btn-info,
+  .btn-danger-flat {
+    --face: var(--surface);
+    --on-face: var(--ink);
+    --edge: var(--border-strong);
+    border-width: 1px;
+    box-shadow: none;
+  }
+  .btn-danger-flat {
+    --on-face: var(--danger);
+  }
+  .btn-secondary:hover,
+  .btn-soft:hover,
+  .btn-info:hover,
+  .btn-danger-flat:hover,
+  .btn-secondary:active,
+  .btn-soft:active,
+  .btn-info:active,
+  .btn-danger-flat:active {
+    --face: var(--muted);
+    transform: none;
+    filter: none;
+    box-shadow: none;
+  }
+  /* Trời đang bật: nền `role-bg`, chữ `role-ink`; viền trong suốt vẫn chiếm 1px để nút không đổi cỡ */
+  .btn-soft[aria-pressed='true']:not([disabled]),
+  .btn-info[aria-pressed='true']:not([disabled]) {
+    --face: var(--role-bg);
+    --on-face: var(--role-ink);
+    --edge: transparent;
+  }
+  .theme-stage .btn-secondary,
+  .theme-stage .btn-soft,
+  .theme-stage .btn-info,
+  .theme-stage .btn-danger-flat {
+    --face: transparent;
+  }
+  .theme-stage .btn-secondary:hover,
+  .theme-stage .btn-soft:hover,
+  .theme-stage .btn-info:hover,
+  .theme-stage .btn-danger-flat:hover,
+  .theme-stage .btn-secondary:active,
+  .theme-stage .btn-soft:active,
+  .theme-stage .btn-info:active,
+  .theme-stage .btn-danger-flat:active {
+    --face: var(--muted);
+  }
+  .theme-stage .btn-soft[aria-pressed='true']:not([disabled]),
+  .theme-stage .btn-info[aria-pressed='true']:not([disabled]) {
+    --face: var(--role-bg);
+  }
+
+  /* Chữ (`ghost`): không nền, không viền, chữ `primary`; hành động trong dòng, trong bảng */
   .btn-ghost {
     background: transparent;
     color: var(--primary);
@@ -217,14 +273,29 @@
     transform: translateY(1px);
     box-shadow: none;
   }
-  [data-theme='dark'] .btn-secondary,
-  .theme-stage .btn-secondary {
-    --face: var(--muted);
-    --shade: #000000;
-    --on-face: var(--ink);
+  /* Lặng: nút phụ không viền, chữ phụ, rê chuột chữ `ink` (Kết thúc phiên ở sảnh chờ) */
+  .btn-quiet {
+    background: transparent;
+    color: var(--text-muted);
+    border-width: 1px;
+    border-color: transparent;
+    box-shadow: none;
   }
+  .btn-quiet:hover,
+  .btn-quiet:active {
+    color: var(--ink);
+    transform: none;
+    filter: none;
+    box-shadow: none;
+  }
+
+  /*
+   * Vô hiệu: nút nổi và nút phẳng cùng bộ màu `c-disabled` / `on-disabled` / viền `disabled-edge`, nút phẳng không
+   * bóng. Chữ và Lặng giữ nền trong suốt, chữ `on-disabled`. Khai báo sau các biến thể để luôn thắng (kể cả trên
+   * Sân khấu và khi Trời đang bật).
+   */
   .btn[disabled],
-  .btn-disabled {
+  .btn.btn-disabled {
     --face: var(--c-disabled);
     --on-face: var(--on-disabled);
     --edge: var(--disabled-edge);
@@ -234,10 +305,14 @@
     filter: none;
     pointer-events: none;
   }
-  .btn-ghost[disabled] {
+  .btn-ghost[disabled],
+  .btn-ghost.btn-disabled,
+  .btn-quiet[disabled],
+  .btn-quiet.btn-disabled {
     background: transparent;
     border-color: transparent;
     box-shadow: none;
+    color: var(--on-disabled);
   }
   .btn-full,
   .btn.btn-full {

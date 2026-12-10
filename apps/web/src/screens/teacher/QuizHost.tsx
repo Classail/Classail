@@ -219,11 +219,15 @@ export default function QuizHost() {
           <Notice tone="warning" title={t('notDone')}>
             {error}{' '}
             {needsLogin ? (
-              <Button size="sm" to={P.login(P.quizHost(quizId))}>
+              <Button
+                size="sm"
+                variant="secondary"
+                to={P.login(P.quizHost(quizId))}
+              >
                 {t('signIn')}
               </Button>
             ) : (
-              <Button size="sm" onClick={() => void load()}>
+              <Button size="sm" variant="secondary" onClick={() => void load()}>
                 {tc('action.retry')}
               </Button>
             )}

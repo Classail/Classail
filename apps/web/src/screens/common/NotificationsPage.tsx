@@ -66,7 +66,7 @@ function actionFor(n: NotificationView): Action | null {
     return {
       label: tr(aAccount, 'notifications.viewInvite'),
       to: P.invitation(n.memberId),
-      variant: 'primary',
+      variant: 'secondary',
     };
   if (isResultNotice(n))
     return {

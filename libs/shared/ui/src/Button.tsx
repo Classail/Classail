@@ -11,6 +11,8 @@ export type ButtonVariant =
   | 'deep'
   | 'ghost'
   | 'danger'
+  | 'danger-flat'
+  | 'quiet'
   | 'dark'
   | 'success'
   | 'purple'
@@ -61,9 +63,14 @@ export function btnClass({
 }
 
 /**
- * Nút nổi v3.0 (DESIGN.md §3b): viền mực, bóng đặc, nhấc khi hover, lún khi bấm. `primary` Sóng (nút chính),
- * `secondary` Bọt, `soft` Trời (lựa chọn đang bật, hành động nhẹ), `deep` Khơi (hành động chốt), `danger` San hô.
- * `dark`, `info`, `purple`, `success` là tên cũ, giữ để màn hình cũ không vỡ.
+ * Nút v3.0 (DESIGN.md §3b, artboard `Buttons-0912`). Mỗi màn và mỗi hộp thoại có nhiều nhất một nút nổi:
+ * - Nút nổi (viền mực, bóng đặc, nhấc khi hover, lún khi bấm): `primary` Sóng (hành động chính của màn), `deep` Khơi
+ *   (thay Sóng khi hành động chính là bước chốt trên nền sáng), `danger` San hô (chỉ là nút xác nhận của hộp thoại phá
+ *   huỷ).
+ * - Nút phẳng (viền 1px, không bóng): `secondary` Bọt (nút phụ), `soft` Trời (hành động nhẹ, công tắc; đang bật khi
+ *   `aria-pressed`), `danger-flat` (nút trên trang mở hộp thoại phá huỷ, chữ `danger`), `quiet` Lặng (không viền, chữ
+ *   phụ), `ghost` Chữ.
+ * `dark`, `purple` (như Khơi), `info` (như Trời), `success` là tên cũ, giữ để màn hình cũ không vỡ.
  */
 export function Button(props: ButtonProps | LinkProps) {
   const { variant, size, icon, full, iconOnly, className, children } = props;

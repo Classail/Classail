@@ -136,7 +136,7 @@ export default function SystemOrg() {
                 </Button>
               ) : (
                 <Button
-                  variant="danger"
+                  variant="danger-flat"
                   size="sm"
                   icon={Ban}
                   onClick={() => setDialog('suspend')}

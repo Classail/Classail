@@ -136,7 +136,7 @@ export default function Classes() {
               title={t('list.emptyTitle')}
               text={t('list.emptyText')}
               action={
-                <Button icon={Plus} onClick={openDialog}>
+                <Button variant="secondary" icon={Plus} onClick={openDialog}>
                   {t('list.create')}
                 </Button>
               }

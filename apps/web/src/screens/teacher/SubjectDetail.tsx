@@ -358,6 +358,7 @@ export default function SubjectDetail() {
                   </div>
                   <Button
                     size="sm"
+                    variant="secondary"
                     icon={Plus}
                     onClick={() => open('class')}
                     disabled={subject.archived}
@@ -416,6 +417,7 @@ export default function SubjectDetail() {
                               action={
                                 <Button
                                   size="sm"
+                                  variant="secondary"
                                   disabled={subject.archived}
                                   onClick={() => openExistingClass(item.id)}
                                 >
@@ -448,6 +450,7 @@ export default function SubjectDetail() {
                   </div>
                   <Button
                     size="sm"
+                    variant="secondary"
                     icon={Plus}
                     onClick={() => open('quiz')}
                     disabled={subject.archived || availableQuizzes.length === 0}

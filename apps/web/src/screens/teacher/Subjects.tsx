@@ -114,7 +114,11 @@ export default function Subjects() {
               title={t('list.emptyTitle')}
               text={t('list.emptyText')}
               action={
-                <Button icon={Plus} onClick={() => setOpen(true)}>
+                <Button
+                  variant="secondary"
+                  icon={Plus}
+                  onClick={() => setOpen(true)}
+                >
                   {t('list.createFirst')}
                 </Button>
               }

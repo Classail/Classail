@@ -185,7 +185,13 @@ export function MyQuizzes({
           <Button variant="secondary" onClick={openImport}>
             {t('importFromFile')}
           </Button>
-          <Button icon={Plus} onClick={() => void create()} disabled={creating}>
+          {/* Ở trang chủ (cards), nút nổi duy nhất là Tham gia của ô nhập PIN. */}
+          <Button
+            variant={layout === 'cards' ? 'secondary' : 'primary'}
+            icon={Plus}
+            onClick={() => void create()}
+            disabled={creating}
+          >
             {t('createQuiz')}
           </Button>
         </>
@@ -200,6 +206,7 @@ export function MyQuizzes({
       <>
         <Button
           size="sm"
+          variant="secondary"
           icon={layout === 'cards' ? Play : undefined}
           to={P.quizHost(quiz.id)}
           disabled={!published}
@@ -309,6 +316,7 @@ export function MyQuizzes({
                 action={
                   <span style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                     <Button
+                      variant={createInHeader ? 'secondary' : 'primary'}
                       icon={Plus}
                       onClick={() => void create()}
                       disabled={creating}

@@ -321,7 +321,9 @@ export default function PaperExamEditor() {
                 >
                   {t('editor.reshuffle')}
                 </Button>
+                {/* Một nút nổi: Lưu thay đổi khi đang sửa, không thì Chốt đề. */}
                 <Button
+                  variant={isModified ? 'secondary' : 'primary'}
                   icon={Lock}
                   onClick={() => setConfirmLock(true)}
                   disabled={busy}
@@ -329,7 +331,7 @@ export default function PaperExamEditor() {
                   {t('editor.lock')}
                 </Button>
                 <Button
-                  variant="danger"
+                  variant="danger-flat"
                   icon={Trash2}
                   onClick={() => setConfirmDelete(true)}
                   disabled={busy}
@@ -350,6 +352,7 @@ export default function PaperExamEditor() {
                 </Button>
                 {exam.status === 'SCANNING' && (
                   <Button
+                    variant="deep"
                     icon={Send}
                     onClick={() => setConfirmPublish(true)}
                     disabled={busy}
@@ -496,14 +499,16 @@ export default function PaperExamEditor() {
                 }}
               >
                 <Button
-                  variant={activeSection === 'results' ? 'primary' : 'ghost'}
+                  variant="soft"
+                  aria-pressed={activeSection === 'results'}
                   icon={BarChart2}
                   onClick={() => setActiveSection('results')}
                 >
                   {t('editor.tabResults')}
                 </Button>
                 <Button
-                  variant={activeSection === 'versions' ? 'primary' : 'ghost'}
+                  variant="soft"
+                  aria-pressed={activeSection === 'versions'}
                   icon={Shuffle}
                   onClick={() => setActiveSection('versions')}
                 >
@@ -987,7 +992,8 @@ export default function PaperExamEditor() {
                     {exam.versions.map((v, idx) => (
                       <Button
                         key={v.code}
-                        variant={activeVersionTab === idx ? 'primary' : 'ghost'}
+                        variant="soft"
+                        aria-pressed={activeVersionTab === idx}
                         onClick={() => setActiveVersionTab(idx)}
                       >
                         {t('versions.tab', { code: v.code })}
@@ -1353,14 +1359,14 @@ export default function PaperExamEditor() {
                   style={{ display: 'flex', gap: 12 }}
                 >
                   <Button
-                    variant={editTf ? 'primary' : 'secondary'}
+                    variant="soft"
                     aria-pressed={editTf}
                     onClick={() => setEditTf(true)}
                   >
                     {t('answer.true')}
                   </Button>
                   <Button
-                    variant={!editTf ? 'primary' : 'secondary'}
+                    variant="soft"
                     aria-pressed={!editTf}
                     onClick={() => setEditTf(false)}
                   >
@@ -1387,7 +1393,11 @@ export default function PaperExamEditor() {
               >
                 {tc('action.cancel')}
               </Button>
-              <Button onClick={() => void handlePublish()} disabled={busy}>
+              <Button
+                variant="deep"
+                onClick={() => void handlePublish()}
+                disabled={busy}
+              >
                 {t('publish.confirm')}
               </Button>
             </>

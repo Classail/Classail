@@ -373,7 +373,12 @@ export default function JoinRoom() {
             </Button>
           </>
         ) : (
-          <Button full disabled={!authReady} to={P.login(P.joinRoom(pin))}>
+          <Button
+            full
+            variant="secondary"
+            disabled={!authReady}
+            to={P.login(P.joinRoom(pin))}
+          >
             {t('join.signInPrefill')}
           </Button>
         )}
