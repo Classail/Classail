@@ -148,9 +148,13 @@ export interface LtiRepository {
   findAccountByEmail(email: string): Promise<LtiAccountRow | null>;
   /** Ghi (nền tảng, sub) → tài khoản; đã có thì trỏ sang tài khoản mới. */
   linkUser(platformId: string, sub: string, accountId: string): Promise<void>;
+  /** Đã có dòng thành viên (mọi trạng thái, kể cả bị loại) với email này trong tổ chức. */
+  isOrgMember(orgId: string, email: string): Promise<boolean>;
+
   /**
    * Thêm tài khoản vào tổ chức với vai trò Người học, trạng thái JOINED, chọn làm tổ chức đang dùng nếu chưa có. Đã có
-   * dòng thành viên (mọi trạng thái, kể cả bị loại) thì không đổi gì. Trả true khi vừa thêm.
+   * dòng thành viên (mọi trạng thái, kể cả bị loại) thì không đổi gì, kể cả khi hai launch cùng lúc. Trả true khi vừa
+   * thêm.
    */
   admitLearnerToOrg(input: {
     orgId: string;

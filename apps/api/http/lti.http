@@ -105,3 +105,19 @@ POST {{baseUrl}}/lti/tickets/redeem
 Content-Type: application/json
 
 { "ticket": "dan-ve-tu-url" }
+
+# Phiên chọn nội dung: giảng viên bấm "chọn nội dung" trên LMS, web mở /lti/deep-link?c=<id>; id sống 30 phút, dùng một
+# lần. Token là phiên của chính giảng viên đó (đổi vé xong); tài khoản khác trả 401.
+@deepLinkId = dan-id-tu-url-deep-link
+@teacherToken = {{loginAdmin.response.body.$.access_token}}
+
+### Ngữ cảnh hộp chọn nội dung: tên khoá học và tên LMS
+GET {{baseUrl}}/lti/deep-links/{{deepLinkId}}
+Authorization: Bearer {{teacherToken}}
+
+### Chọn một bài giao đang mở của mình: trả returnUrl và jwt để web POST về LMS (403 NOT_OWNER, 409 ASSIGNMENT_CLOSED)
+POST {{baseUrl}}/lti/deep-links/{{deepLinkId}}/response
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "assignmentId": "0d000000-0000-4000-8000-0000000000aa" }

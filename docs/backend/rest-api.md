@@ -245,7 +245,7 @@ Luồng LMS (LMS và trình duyệt gọi, không cần token Aquora):
 | GET         | `/lti/deep-links/{id}`          | Giảng viên vừa mở từ LMS | Tên khoá học và LMS của phiên chọn nội dung (30 phút); tài khoản khác trả `401`                                                                                                                                |
 | POST        | `/lti/deep-links/{id}/response` | Giảng viên vừa mở từ LMS | Body `{ assignmentId }`: bài giao đang mở của chính mình (`403 NOT_OWNER`, `409 ASSIGNMENT_CLOSED`); trả `LtiDeepLinkResponse` (`returnUrl`, `jwt` ký bằng khoá Aquora) để web POST về LMS. Phiên dùng một lần |
 
-Bốn route mở giới hạn 30 lần **lỗi** mỗi phút theo IP (`RATE_LIMITS.ltiLaunch`). Hoạt động trên LMS gửi bài qua tham số custom `aquora_assignment=<assignmentId>` (Deep Linking tự điền); không có hay sai dạng trả lỗi `VALIDATION_FAILED`, bài không còn trả `ASSIGNMENT_NOT_FOUND`. Ghép tài khoản, thêm người học vào tổ chức và danh sách được giao, gửi điểm khi `assignment.closed` và `activity.regraded`: ADR-0013 mục Quyết định 6 đến 8. Request mẫu: `apps/api/http/lti.http`.
+Bốn route mở giới hạn 30 lần **lỗi** mỗi phút theo IP (`RATE_LIMITS.ltiLaunch`). Hoạt động trên LMS gửi bài qua tham số custom `aquora_assignment=<assignmentId>` (Deep Linking tự điền); không có hay sai dạng trả lỗi `VALIDATION_FAILED`, bài không còn trả `ASSIGNMENT_NOT_FOUND`. Ghép tài khoản, thêm người học vào tổ chức và danh sách được giao, gửi điểm khi `assignment.closed` và `activity.regraded`: ADR-0013 mục Quyết định 6 đến 8. Người học chưa là thành viên tổ chức tính vào hạn mức gói như mời thành viên (RB-117): `403 PLAN_READ_ONLY`, `422 ORG_MEMBER_LIMIT`, không thêm gì. Request mẫu: `apps/api/http/lti.http`.
 
 ### Quizzes (E3, SCRUM-91)
 

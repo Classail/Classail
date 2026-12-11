@@ -29,6 +29,7 @@ import {
 } from '../../common/events';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
+import { PlansService } from '../platform-system/plans.service';
 import { LtiToolKeys, type LtiToolConfig } from './lti-tool';
 import {
   LTI_REPOSITORY,
@@ -144,7 +145,9 @@ export function emailInDomains(email: string, domains: string[]): boolean {
  *   của nền tảng (kể cả tên miền con), khớp nguyên văn. Chưa có tài khoản mà có Supabase thì tạo người dùng đã xác minh
  *   email (user_metadata.created_via = lti). Không có email: báo LMS chưa chia sẻ email.
  * - Người học mở hoạt động: thêm vào tổ chức (của lớp, hoặc tổ chức của nền tảng khi bài giao bằng link) với vai trò
- *   Người học nếu chưa có dòng thành viên; bài theo lớp còn mở thì thêm vào danh sách được giao; nhớ `sub` để gửi điểm.
+ *   Người học nếu chưa có dòng thành viên. Thành viên mới tính vào hạn mức gói như mời thành viên (RB-117): gói READ_ONLY
+ *   trả 403 PLAN_READ_ONLY, đủ hạn mức trả 422 ORG_MEMBER_LIMIT, không thêm gì; người đã là thành viên không bị kiểm.
+ *   Bài theo lớp còn mở thì thêm vào danh sách được giao; nhớ `sub` để gửi điểm.
  *   Giảng viên không được tự nâng quyền: mở màn theo dõi bài, trang Aquora tự kiểm chủ bài.
  * - Chọn nội dung (Deep Linking): chỉ vai trò Instructor; chọn bài giao đang mở của chính mình; phản hồi ký bằng khoá
  *   của Aquora, cột điểm thang 10.
@@ -171,6 +174,7 @@ export class LtiService {
     private readonly supabase: SupabaseAdminService,
     @Inject(LTI_PLATFORM_KEYS) private readonly platformKeys: PlatformKeysFn,
     @Inject(LTI_FETCH) private readonly fetchFn: FetchFn,
+    private readonly plans: PlansService,
   ) {}
 
   private nowMs(): number {
@@ -462,7 +466,8 @@ export class LtiService {
 
     if (!launch.isInstructor) {
       const orgId = assignment.classOrgId ?? platform.orgId;
-      if (orgId) {
+      if (orgId && !(await this.repo.isOrgMember(orgId, account.email))) {
+        await this.assertOrgCanAdmit(orgId, platform);
         const added = await this.repo.admitLearnerToOrg({
           orgId,
           accountId: account.id,
@@ -492,6 +497,30 @@ export class LtiService {
         : `/learn/assignments/${assignmentId}`,
       mode: launch.isInstructor ? 'teacher' : 'learner',
     });
+  }
+
+  /**
+   * Thành viên mới từ LMS tính vào hạn mức gói của tổ chức như mời thành viên (RB-117). Câu báo của PlansService viết
+   * cho quản trị tổ chức; người học thấy trang HTML nên đổi sang câu chỉ việc cần làm, giữ nguyên mã lỗi.
+   */
+  private async assertOrgCanAdmit(
+    orgId: string,
+    platform: LtiPlatformRow,
+  ): Promise<void> {
+    try {
+      await this.plans.assertCanCreate(orgId, 'member', 1);
+    } catch (e) {
+      if (!(e instanceof AppError)) throw e;
+      this.logger.warn(
+        `Không thêm người học từ ${platform.name} vào tổ chức ${orgId}: ${e.code}`,
+      );
+      throw new AppError(
+        e.code,
+        e.code === 'ORG_MEMBER_LIMIT'
+          ? 'Tổ chức của lớp đã đủ số thành viên theo gói dịch vụ nên chưa thêm được bạn. Báo giảng viên hoặc quản trị tổ chức.'
+          : 'Gói dịch vụ của tổ chức đã hết hạn nên không thêm được thành viên mới. Báo giảng viên hoặc quản trị tổ chức.',
+      );
+    }
   }
 
   /** Ghép tài khoản Aquora: (nền tảng, sub) đã ghép, rồi theo email thuộc tên miền của nền tảng, rồi tạo mới. */

@@ -89,7 +89,7 @@ export default function LtiDeepLinkPage() {
       <header className="flex flex-col gap-1">
         <h1 className="text-lg font-semibold">{t('deepLink.title')}</h1>
         {info?.contextTitle && (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-fg text-sm">
             {t('deepLink.course', {
               platform: info.platformName,
               course: info.contextTitle,
@@ -99,12 +99,12 @@ export default function LtiDeepLinkPage() {
       </header>
 
       {error && (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
       {!error && items === null && id && (
-        <p className="text-muted-foreground">{t('deepLink.loading')}</p>
+        <p className="text-muted-fg">{t('deepLink.loading')}</p>
       )}
 
       {items && items.length === 0 && (
@@ -142,7 +142,7 @@ export default function LtiDeepLinkPage() {
                 />
                 <span className="flex flex-col">
                   <span className="font-medium">{a.title}</span>
-                  <span className="text-muted-foreground text-sm">
+                  <span className="text-muted-fg text-sm">
                     {a.className ?? t('deepLink.noClass')} ·{' '}
                     {t('deepLink.submitted', {
                       done: a.submittedCount,
@@ -153,7 +153,7 @@ export default function LtiDeepLinkPage() {
               </label>
             ))}
           </fieldset>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-fg text-sm">
             {t('deepLink.hint', { platform })}
           </p>
           <div>
