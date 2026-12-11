@@ -82,9 +82,17 @@ export const isQuizForbidden = (e: unknown): boolean =>
   isApiError(e, 'NOT_OWNER', 'QUIZ_NOT_FOUND') ||
   (isApiError(e, 'VALIDATION_FAILED') && e.fieldErrors.length === 0);
 
-/** Phần nội dung gửi lên khi lưu nháp (bỏ id câu hỏi phía máy khách). */
+/**
+ * Phần nội dung gửi lên khi lưu nháp (bỏ id câu hỏi phía máy khách). Giải thích đáp án (RB-103) dùng chung mọi dạng:
+ * giữ khi có nội dung, bỏ khi rỗng để API lưu `null`.
+ */
 export const toQuestionInput = (q: AnyQuestionInput): AnyQuestionInput => {
-  // Chỉ giữ trường của dạng đang soạn; loại id/key và trường của dạng trước.
+  const base = toTypedInput(q);
+  return q.explanation?.trim() ? { ...base, explanation: q.explanation } : base;
+};
+
+/** Trường riêng của dạng đang soạn; loại id/key và trường của dạng trước. */
+const toTypedInput = (q: AnyQuestionInput): AnyQuestionInput => {
   const text = q.text;
   switch (q.type) {
     case undefined:

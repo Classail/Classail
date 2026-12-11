@@ -103,6 +103,7 @@ export const cAttempt = defineMessages(
       questionLine: 'Câu {n} · {text}',
       yourAnswer: 'Bạn trả lời {answer}',
       correctPublished: 'Đáp án đúng được công bố trong dữ liệu chấm',
+      explanation: 'Giải thích: {text}',
     },
   },
   {
@@ -209,6 +210,7 @@ export const cAttempt = defineMessages(
       questionLine: 'Question {n} · {text}',
       yourAnswer: 'Your answer: {answer}',
       correctPublished: 'The correct answer is published in the grading data',
+      explanation: 'Explanation: {text}',
     },
   },
 );

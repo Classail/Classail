@@ -97,6 +97,23 @@ describe('common/questions', () => {
     });
   });
 
+  it('lưu, chụp và trả giải thích; không gửi giải thích cho người làm', () => {
+    const input: AnyQuestionInput = {
+      type: 'SINGLE_CHOICE',
+      text: 'Câu hỏi có giải thích',
+      options: ['A', 'B', 'C', 'D'],
+      correctIndex: 1,
+      explanation: '  Vì đáp án B đúng.  ',
+    };
+    const row = roundTrip(input);
+    const snapshot = toQuestionSnapshot(row, fixedRandom);
+    const player = toQuestionForPlayer(snapshot, 0);
+
+    expect(row.explanation).toBe('Vì đáp án B đúng.');
+    expect(snapshot.explanation).toBe('Vì đáp án B đúng.');
+    expect(player).not.toHaveProperty('explanation');
+  });
+
   it('câu gửi người làm không có đáp án ở mọi dạng (RB-16)', () => {
     for (const input of inputs) {
       const player = toQuestionForPlayer(

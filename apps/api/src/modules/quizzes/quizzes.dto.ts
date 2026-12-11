@@ -185,7 +185,7 @@ export class QuestionInputDto {
 
   /**
    * Giải thích đáp án, mọi dạng câu (BR-24, RB-103). DTO chỉ kiểm tra kiểu và độ dài; lưu xuống bảng questions còn
-   * TODO(SCRUM-248) ở toQuestionData.
+   * toQuestionData trim chuỗi này và lưu rỗng thành null.
    */
   @ApiPropertyOptional({
     type: String,

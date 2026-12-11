@@ -35,7 +35,7 @@ GET {{baseUrl}}/quizzes/{{publishedQuizId}}
 Authorization: Bearer {{token}}
 
 ### Lưu nháp: thay toàn bộ nội dung; mỗi câu đúng 4 lựa chọn; version sai trả 409 VERSION_CONFLICT
-# `explanation` (RB-103) tuỳ chọn ở mọi dạng câu, tối đa 1000 ký tự; hiện được nhận nhưng chưa lưu (đang làm).
+# `explanation` (RB-103) tuỳ chọn ở mọi dạng câu, tối đa 1000 ký tự; rỗng được lưu thành null.
 PUT {{baseUrl}}/quizzes/{{newQuizId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json

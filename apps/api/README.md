@@ -2,7 +2,7 @@
 
 Backend NestJS của Aquora. Kiến trúc và design pattern: [ADR-0002](../../docs/adr/0002-kien-truc-backend.md). Danh sách endpoint: [docs/backend/rest-api.md](../../docs/backend/rest-api.md). Kết nối database: [docs/backend/supabase.md](../../docs/backend/supabase.md).
 
-**Khung đã dựng sẵn đủ tệp, mọi hàm `TODO(SCRUM-xx)` đã làm xong (28/11/2026), trừ khung 5 tính năng thêm ngày 03/12/2026: `TODO(SCRUM-248)` đến `TODO(SCRUM-252)` (giải thích đáp án, thêm đáp án chấp nhận rồi chấm lại, sửa bài đã giao, cảnh báo khi bật Công khai, thêm một sinh viên vào lớp). Route của các hàm này trả `501` cho tới khi làm xong.** Task mới sửa thân hàm có sẵn, **không tạo, xoá hay đổi tên tệp** trong `src/`. CI chặn bằng `pnpm nx run api:check-structure`.
+**Khung đã dựng sẵn đủ tệp, mọi hàm `TODO(SCRUM-xx)` đã làm xong (09/12/2026), trừ khung các tính năng còn lại `TODO(SCRUM-249)` đến `TODO(SCRUM-252)`.** Task mới sửa thân hàm có sẵn, **không tạo, xoá hay đổi tên tệp** trong `src/`. CI chặn bằng `pnpm nx run api:check-structure`.
 
 Ví dụ task sửa hàm đã làm xong: live lớp sửa `LiveService.join`, dạng câu hỏi mới sửa `QuizzesService` và `common/scoring.ts`, nhật ký thao tác thêm điểm phát sự kiện ở nhiều service, quyền dữ liệu cá nhân sửa guard. Hàm nào được sửa thì ghi rõ trong mô tả hoặc bình luận của task trên Jira (danh sách theo lượt soát ở `docs/testing/soat-nghiep-vu-2026-11-21.md`); sửa luôn JSDoc "Quy tắc" và test của hàm đó. Vẫn không tạo, xoá hay đổi tên tệp.
 
@@ -12,7 +12,7 @@ Ví dụ task sửa hàm đã làm xong: live lớp sửa `LiveService.join`, d�
 pnpm nx serve api                 # http://localhost:3333/api/v1
 ```
 
-Hoặc `docker compose up` (`docs/docker.md`). Swagger ở http://localhost:3333/api/docs: mọi route đã khai báo; route còn `TODO(SCRUM-248)` đến `TODO(SCRUM-252)` trả `501`, còn lại đã làm.
+Hoặc `docker compose up` (`docs/docker.md`). Swagger ở http://localhost:3333/api/docs: mọi route đã khai báo; route còn `TODO(SCRUM-249)` đến `TODO(SCRUM-252)` trả `501`, còn lại đã làm.
 
 Chưa có `apps/api/.env` thì API vẫn chạy: `/api/v1/health` báo `database: not_configured`, route cần database trả `503`. Điền `.env` theo `docs/backend/supabase.md`.
 

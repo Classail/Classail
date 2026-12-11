@@ -25,6 +25,7 @@ import type {
   UpdateParticipantRequest,
   LiveAnswerResponse,
   LeaderboardView,
+  LiveParticipantResult,
   AnswerValue,
 } from '@aquora/contracts';
 
@@ -220,6 +221,12 @@ export const liveApi = {
   /** Bảng xếp hạng cuối phiên của người chơi: top 10 và dòng của mình (G-05, RB-28, RB-29). */
   leaderboard: (id: string, token: string) =>
     request<LeaderboardView>(`/live-sessions/${id}/leaderboard`, {}, token),
+  myResult: (id: string, token: string) =>
+    request<LiveParticipantResult>(
+      `/live-sessions/${id}/participants/me/result`,
+      {},
+      token,
+    ),
   /** Bảng xếp hạng cuối phiên cho màn chiếu của chủ phiên: toàn bộ người tham gia (T-07, RB-28, RB-29). */
   hostLeaderboard: (id: string) =>
     request<LeaderboardView>(`/live-sessions/${id}/leaderboard`, {}, 'host'),

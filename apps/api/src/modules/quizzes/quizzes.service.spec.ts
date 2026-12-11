@@ -352,6 +352,7 @@ describe('QuizzesService', () => {
             text: '',
             options: ['', '', '', ''],
             correctIndex: null,
+            explanation: null,
           },
         ],
         publishedAt: null,
@@ -1177,6 +1178,7 @@ describe('QuizzesService', () => {
             text: 'Độ phức tạp tìm kiếm trên cây AVL?',
             options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
             correctIndex: 1,
+            explanation: null,
           },
         ],
       });
@@ -1298,6 +1300,7 @@ describe('QuizzesService', () => {
             text: 'Độ phức tạp tìm kiếm trên cây AVL?',
             options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
             correctIndex: 1,
+            explanation: null,
           },
           {
             type: 'SINGLE_CHOICE',
@@ -1305,6 +1308,7 @@ describe('QuizzesService', () => {
             text: 'Tính chất nút gốc của cây đỏ-đen?',
             options: ['Luôn đỏ', 'Tùy chiều cao', 'Không có màu', 'Luôn đen'],
             correctIndex: 3,
+            explanation: null,
           },
         ],
       });
@@ -1329,6 +1333,7 @@ describe('QuizzesService', () => {
             text: 'Độ phức tạp tìm kiếm trên cây AVL?',
             options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
             correctIndex: 1,
+            explanation: null,
           },
           {
             id: '77777777-7777-4777-8777-777777777772',
@@ -1336,6 +1341,7 @@ describe('QuizzesService', () => {
             text: 'Tính chất nút gốc của cây đỏ-đen?',
             options: ['Luôn đỏ', 'Tùy chiều cao', 'Không có màu', 'Luôn đen'],
             correctIndex: 3,
+            explanation: null,
           },
         ],
         moderation: null,
@@ -1531,6 +1537,7 @@ describe('QuizzesService', () => {
               text: 'Độ phức tạp tìm kiếm trên cây AVL?',
               options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
               correctIndex: 1,
+              explanation: null,
             },
           ],
         },
@@ -2242,6 +2249,7 @@ describe('QuizzesPrismaRepository.applyRevision', () => {
           text: 'Độ phức tạp tìm kiếm trên cây AVL?',
           options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
           correctIndex: 1,
+          explanation: null,
         },
         {
           quizId: quiz().id,
@@ -2251,6 +2259,7 @@ describe('QuizzesPrismaRepository.applyRevision', () => {
           text: 'Câu thứ hai',
           options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
           correctIndex: 3,
+          explanation: null,
         },
       ],
     });

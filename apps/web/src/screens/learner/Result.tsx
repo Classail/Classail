@@ -397,6 +397,11 @@ export function Result() {
                       {t('result.correctPublished')}
                     </span>
                   )}
+                  {qn.explanation && (
+                    <span className="cap" style={{ color: 'var(--primary)' }}>
+                      {t('result.explanation', { text: qn.explanation })}
+                    </span>
+                  )}
                 </span>
                 <span className="label" style={{ whiteSpace: 'nowrap' }}>
                   {status}

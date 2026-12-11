@@ -1,7 +1,13 @@
 import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { validateAnswerValue } from '@aquora/contracts';
+import {
+  correctAnswerOf,
+  isGradedType,
+  questionTypeOf,
+  validateAnswerValue,
+  type AnswerValue,
+} from '@aquora/contracts';
 import { defaultScorer } from '../../common/scoring';
 import {
   toQuestionSnapshot,
@@ -1257,9 +1263,80 @@ export class LiveService {
     sessionId: string,
     token: string,
   ): Promise<LiveParticipantResult> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-248): kết quả từng câu của người chơi (token ${token.length} ký tự) trong phiên ${sessionId}`,
+    const me = await this.findMe(sessionId, token);
+    this.policy.assertNotKicked(me);
+    const session = await this.repo.findSessionById(sessionId);
+    if (!session)
+      throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
+    if (session.status !== 'ENDED')
+      throw new AppError(
+        'LIVE_NOT_ENDED',
+        'Kết quả chỉ có sau khi phiên kết thúc.',
+      );
+
+    const questions = readSnapshot(session);
+    const answers = new Map(
+      me.answers.map((answer) => [answer.questionIndex, answer]),
     );
+    const items = questions.map((question, index) => {
+      const stored = answers.get(index);
+      const answer = stored
+        ? stored.response !== null
+          ? (stored.response as unknown as AnswerValue)
+          : stored.choice !== null
+            ? { choice: stored.choice }
+            : null
+        : null;
+      const explanation = question.explanation ?? null;
+      const legacy = questionTypeOf(question) === 'SINGLE_CHOICE';
+      if (legacy && 'options' in question && 'correctIndex' in question) {
+        return {
+          index,
+          text: question.text,
+          options: question.options,
+          choice: stored?.choice ?? null,
+          answer,
+          grade: stored
+            ? stored.correct === null
+              ? ('UNGRADED' as const)
+              : stored.correct
+                ? ('CORRECT' as const)
+                : ('WRONG' as const)
+            : ('BLANK' as const),
+          correctIndex: question.correctIndex,
+          correctAnswer: correctAnswerOf(question),
+          explanation,
+        };
+      }
+      return {
+        index,
+        text: question.text,
+        type: question.type,
+        answer,
+        grade: stored
+          ? stored.correct === null
+            ? ('UNGRADED' as const)
+            : stored.correct
+              ? ('CORRECT' as const)
+              : ('WRONG' as const)
+          : ('BLANK' as const),
+        correctAnswer: correctAnswerOf(question),
+        explanation,
+      };
+    });
+
+    return {
+      sessionId,
+      title: session.title,
+      score: me.answers.reduce((total, answer) => total + answer.points, 0),
+      correctCount: me.answers.filter((answer) => answer.correct === true)
+        .length,
+      questionCount: questions.length,
+      gradedQuestionCount: questions.filter((question) =>
+        isGradedType(questionTypeOf(question)),
+      ).length,
+      items,
+    };
   }
 
   /**

@@ -84,6 +84,9 @@ export const dQuizEditor = defineMessages(
     duplicate: 'Nhân bản',
     deleteQuestion: 'Xoá câu',
     questionText: 'Nội dung câu hỏi',
+    explanationLabel: 'Giải thích đáp án (tuỳ chọn)',
+    explanationHint:
+      '{count}/{max} ký tự · Hiện cho người học sau khi công bố kết quả.',
     needsWork: 'Câu hỏi cần bổ sung',
     prevQuestion: 'Câu trước',
     nextQuestion: 'Câu tiếp',
@@ -210,6 +213,9 @@ export const dQuizEditor = defineMessages(
     duplicate: 'Duplicate',
     deleteQuestion: 'Delete question',
     questionText: 'Question text',
+    explanationLabel: 'Answer explanation (optional)',
+    explanationHint:
+      '{count}/{max} characters · Shown to learners after results are released.',
     needsWork: 'This question needs more work',
     prevQuestion: 'Previous',
     nextQuestion: 'Next',

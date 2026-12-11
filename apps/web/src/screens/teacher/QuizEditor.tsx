@@ -48,6 +48,7 @@ import {
 import { P } from '../../routes';
 import {
   QUIZ_MAX_QUESTIONS,
+  QUESTION_EXPLANATION_MAX_LENGTH,
   type AnyQuestionInput,
   type QuestionType,
   type QuizDetail,
@@ -80,7 +81,11 @@ import { ModerationNotice } from './ModerationNotice';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 
 /** Câu hỏi đang soạn: `key` chỉ dùng phía máy khách vì API tạo lại id câu sau mỗi lần lưu. */
-type DraftQuestion = AnyQuestionInput & { key: string };
+type DraftQuestion = AnyQuestionInput & {
+  key: string;
+  /** Bản dựng cũ của contracts có thể chưa sinh lại trường này. */
+  explanation?: string | null;
+};
 type Draft = {
   title: string;
   description: string;
@@ -832,6 +837,23 @@ function EditorBody({
                     readOnly={readOnly}
                     onChange={(value) =>
                       setQ(idx, (x) => ({ ...value, key: x.key }))
+                    }
+                  />
+                  <TextArea
+                    label={t('explanationLabel')}
+                    hint={t('explanationHint', {
+                      count: qn.explanation?.length ?? 0,
+                      max: QUESTION_EXPLANATION_MAX_LENGTH,
+                    })}
+                    value={qn.explanation ?? ''}
+                    readOnly={readOnly}
+                    maxLength={QUESTION_EXPLANATION_MAX_LENGTH}
+                    error={qServerError('explanation')}
+                    onChange={(e) =>
+                      setQ(idx, (x) => ({
+                        ...x,
+                        explanation: e.target.value,
+                      }))
                     }
                   />
                   {issuesByQ[idx]?.length > 0 && (
