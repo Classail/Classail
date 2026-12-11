@@ -1,10 +1,5 @@
 import { randomInt } from 'node:crypto';
-import {
-  Inject,
-  Injectable,
-  NotImplementedException,
-  Optional,
-} from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type {
   AddClassMemberResponse,
@@ -66,6 +61,25 @@ import {
 } from './classes.repository';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Dữ liệu batch-load cho một lần kiểm tra danh sách sinh viên (loadImportContext). */
+type ImportContext = Awaited<ReturnType<ClassesService['loadImportContext']>>;
+
+/** Một sinh viên hợp lệ đã có tài khoản, sẵn sàng ghi vào tổ chức và lớp (prepareStudentWrite). */
+interface StudentWrite {
+  item: ImportPreviewItem;
+  accountId: string;
+  /** Token kích hoạt thô khi dòng ghi INACTIVE (tài khoản mới hoặc có sẵn mà chưa kích hoạt); null khi JOINED. */
+  token: string | null;
+  tokenHash: string | null;
+  /** Vừa tạo người dùng Supabase cho email này. */
+  accountCreated: boolean;
+}
+
+/** Kết quả prepareStudentWrite: không tạo được tài khoản thì nơi gọi tự quyết bỏ qua hay báo lỗi. */
+type PrepareStudentWriteResult =
+  | { ok: true; write: StudentWrite }
+  | { ok: false; reason: 'NOT_CONFIGURED' | 'CREATE_FAILED' };
 
 /** Bảng ký tự mã lớp: bỏ 0, O, 1, I cho khỏi nhầm (RB-21). */
 export const CLASS_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -442,7 +456,7 @@ export class ClassesService {
    */
   private validateStudents(
     students: ImportStudentRow[],
-    ctx: Awaited<ReturnType<ClassesService['loadImportContext']>>,
+    ctx: ImportContext,
   ): ImportStudentsPreviewResponse {
     const items: ImportPreviewItem[] = [];
     const seenStudentIds = new Set<string>();
@@ -632,12 +646,145 @@ export class ClassesService {
     return this.validateStudents(dto.students, ctx);
   }
 
+  /** Người này sẽ thành thành viên mới của tổ chức (chưa có dòng org_members hoặc dòng đã từ chối), tính hạn mức gói (RB-117). */
+  private isNewOrgMember(item: ImportPreviewItem, ctx: ImportContext): boolean {
+    const member = ctx.byEmail.get(item.email.toLowerCase());
+    return !member || member.status === 'DECLINED';
+  }
+
+  /**
+   * Chuẩn bị ghi một sinh viên hợp lệ (VALID hoặc EXISTING_ACCOUNT), dùng chung cho nhập tệp và thêm một người:
+   * - Tài khoản có sẵn đã kích hoạt: JOINED, không token.
+   * - Tài khoản có sẵn chưa kích hoạt (kể cả tài khoản Supabase tạo ở lần nhập trước mà giao dịch DB lỗi): dùng lại,
+   *   không tạo người dùng Supabase lần nữa, token kích hoạt mới; accountCreated false.
+   * - Chưa có tài khoản: tạo người dùng Supabase chưa xác minh để Supabase gửi được email kích hoạt (RB-95); phải nằm
+   *   ngoài giao dịch DB. Chưa cấu hình Supabase hay tạo lỗi thì trả ok false, nơi gọi quyết định bỏ qua dòng (nhập
+   *   tệp) hay báo lỗi (thêm một người); không tạo dòng mồ côi.
+   */
+  private async prepareStudentWrite(
+    item: ImportPreviewItem,
+    ctx: ImportContext,
+  ): Promise<PrepareStudentWriteResult> {
+    const account = ctx.accountByEmail.get(item.email.toLowerCase());
+    if (account && !account.activated) {
+      const token = newToken();
+      return {
+        ok: true,
+        write: {
+          item,
+          accountId: account.id,
+          token,
+          tokenHash: hashToken(token),
+          accountCreated: false,
+        },
+      };
+    }
+    if (account)
+      return {
+        ok: true,
+        write: {
+          item,
+          accountId: account.id,
+          token: null,
+          tokenHash: null,
+          accountCreated: false,
+        },
+      };
+    if (!this.supabase?.isConfigured)
+      return { ok: false, reason: 'NOT_CONFIGURED' };
+    let accountId: string;
+    try {
+      accountId = await this.supabase.createUser({
+        email: item.email,
+        name: item.name,
+        emailConfirmed: false,
+      });
+    } catch {
+      return { ok: false, reason: 'CREATE_FAILED' };
+    }
+    const token = newToken();
+    return {
+      ok: true,
+      write: {
+        item,
+        accountId,
+        token,
+        tokenHash: hashToken(token),
+        accountCreated: true,
+      },
+    };
+  }
+
+  /** Tham số một dòng cho repo.importStudentsToClassBatch: INACTIVE kèm token khi cần kích hoạt, JOINED khi không. */
+  private toStudentBatchParam(
+    write: StudentWrite,
+    base: {
+      orgId: string;
+      classId: string;
+      invitedById: string;
+      at: Date;
+      expiresAt: Date;
+    },
+  ): Parameters<ClassesRepository['importStudentsToClassBatch']>[0][number] {
+    return {
+      ...base,
+      accountId: write.accountId,
+      studentId: write.item.studentId,
+      name: write.item.name,
+      email: write.item.email,
+      status: write.token ? 'INACTIVE' : 'JOINED',
+      activationTokenHash: write.tokenHash,
+    };
+  }
+
+  /**
+   * Sau khi giao dịch thành công, với dòng INACTIVE: ghi nhật ký org.invite và phát invitationCreated để gửi email
+   * kích hoạt qua Supabase (organizations nghe sự kiện này, RB-95).
+   */
+  private notifyInvited(
+    user: AuthUser,
+    classroom: ClassroomWithStats,
+    write: StudentWrite & { token: string },
+    orgMemberId: string,
+  ): void {
+    this.audit(user.id, 'org.invite', orgMemberId, classroom.orgId);
+    if (!this.events) return;
+    const event: InvitationCreatedEvent = {
+      memberId: orgMemberId,
+      orgId: classroom.orgId,
+      orgName: classroom.org.name,
+      email: write.item.email,
+      role: 'LEARNER',
+      accountId: null,
+      invitedByName: user.name,
+      activationToken: write.token,
+    };
+    this.events.emit(EVENTS.invitationCreated, event);
+  }
+
+  /** Thông báo trong ứng dụng cho các tài khoản đã kích hoạt vừa được thêm vào lớp (RB-56, RB-95). */
+  private notifyClassMembersAdded(
+    user: AuthUser,
+    classroom: ClassroomWithStats,
+    recipientIds: string[],
+  ): void {
+    if (recipientIds.length === 0 || !this.events) return;
+    const event: ClassMemberAddedEvent = {
+      recipientIds,
+      classId: classroom.id,
+      className: classroom.name,
+      orgName: classroom.org.name,
+      teacherName: user.name,
+    };
+    this.events.emit(EVENTS.classMemberAdded, event);
+  }
+
   /**
    * Nhập danh sách sinh viên vào lớp (F11, SCRUM-146).
    * Quy tắc: chỉ tài khoản đã kích hoạt thật (isActivatedAccount) mới là EXISTING_ACCOUNT, ghi JOINED và nhận thông
    * báo trong ứng dụng. Tài khoản có sẵn mà chưa kích hoạt (kể cả tài khoản Supabase tạo ở lần nhập trước mà giao dịch
    * DB lỗi) xử lý như tài khoản mới: không tạo người dùng Supabase lần nữa, ghi INACTIVE kèm token mới và phát
-   * invitationCreated để gửi email kích hoạt; không tính vào newAccountsCreated.
+   * invitationCreated để gửi email kích hoạt; không tính vào newAccountsCreated (prepareStudentWrite).
    * Gói của tổ chức (RB-117): READ_ONLY thì PLAN_READ_ONLY; số người sẽ thành thành viên mới của tổ chức (chưa có dòng
    * org_members hoặc dòng đã từ chối) vượt hạn mức thì ORG_MEMBER_LIMIT, không nhập dòng nào.
    */
@@ -652,136 +799,62 @@ export class ClassesService {
 
     const ctx = await this.loadImportContext(orgId, classId, dto.students);
     const preview = this.validateStudents(dto.students, ctx);
-    const newMembers = preview.items.filter((item) => {
-      if (item.outcome !== 'VALID' && item.outcome !== 'EXISTING_ACCOUNT')
-        return false;
-      const member = ctx.byEmail.get(item.email.toLowerCase());
-      return !member || member.status === 'DECLINED';
-    }).length;
+    const newMembers = preview.items.filter(
+      (item) =>
+        (item.outcome === 'VALID' || item.outcome === 'EXISTING_ACCOUNT') &&
+        this.isNewOrgMember(item, ctx),
+    ).length;
     await this.plans.assertCanCreate(orgId, 'member', newMembers);
 
     const now = this.clock.now();
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
 
-    let totalAdded = 0;
     let newAccountsCreated = 0;
     let alreadyInClass = 0;
 
     // Phase 1: tạo tài khoản Supabase cho sinh viên mới (phải nằm ngoài transaction DB)
-    interface ImportAction {
-      item: ImportPreviewItem;
-      accountId: string;
-      token: string | null;
-      tokenHash: string | null;
-    }
-    const actions: ImportAction[] = [];
-
+    const writes: StudentWrite[] = [];
     for (const item of preview.items) {
       if (item.outcome === 'ALREADY_IN_CLASS') {
         alreadyInClass++;
         continue;
       }
-      if (item.outcome !== 'VALID' && item.outcome !== 'EXISTING_ACCOUNT') {
+      if (item.outcome !== 'VALID' && item.outcome !== 'EXISTING_ACCOUNT')
         continue;
-      }
-
-      const account = ctx.accountByEmail.get(item.email.toLowerCase());
-      let accountId = account?.id;
-      let token: string | null = null;
-      let tokenHash: string | null = null;
-
-      if (account && !account.activated) {
-        // Dùng lại tài khoản chưa kích hoạt, không tạo người dùng Supabase lần nữa: dòng INACTIVE kèm token mới.
-        accountId = account.id;
-        token = newToken();
-        tokenHash = hashToken(token);
-      } else if (!accountId) {
-        // Sinh viên chưa có tài khoản: tạo qua Supabase (TH2)
-        if (this.supabase?.isConfigured) {
-          try {
-            // Chưa xác minh để Supabase gửi được email mời kích hoạt (RB-95).
-            accountId = await this.supabase.createUser({
-              email: item.email,
-              name: item.name,
-              emailConfirmed: false,
-            });
-          } catch {
-            // Supabase fail: bỏ qua dòng này, không tạo orphan record
-            continue;
-          }
-        } else {
-          // Không có Supabase: bỏ qua vì không thể tạo tài khoản thật
-          continue;
-        }
-
-        token = newToken();
-        tokenHash = hashToken(token);
-        newAccountsCreated++;
-      }
-
-      actions.push({ item, accountId, token, tokenHash });
+      const prepared = await this.prepareStudentWrite(item, ctx);
+      // Không tạo được tài khoản thật: bỏ qua dòng này, các dòng khác vẫn nhập.
+      if (!prepared.ok) continue;
+      if (prepared.write.accountCreated) newAccountsCreated++;
+      writes.push(prepared.write);
     }
 
     // Phase 2: ghi DB trong một transaction duy nhất
-    const batchParams = actions.map((a) => ({
-      orgId,
-      classId,
-      accountId: a.accountId,
-      studentId: a.item.studentId,
-      name: a.item.name,
-      email: a.item.email,
-      status: (a.token ? 'INACTIVE' : 'JOINED') as 'INACTIVE' | 'JOINED',
-      invitedById: user.id,
-      at: now,
-      expiresAt,
-      activationTokenHash: a.tokenHash,
-    }));
-
+    const base = { orgId, classId, invitedById: user.id, at: now, expiresAt };
     const results =
-      batchParams.length > 0
-        ? await this.repo.importStudentsToClassBatch(batchParams)
+      writes.length > 0
+        ? await this.repo.importStudentsToClassBatch(
+            writes.map((write) => this.toStudentBatchParam(write, base)),
+          )
         : [];
 
-    totalAdded = results.length;
+    const totalAdded = results.length;
     if (results.length > 0)
       this.audit(user.id, 'class.roster_import', classId, orgId);
 
     // Phase 3: phát event SAU KHI transaction thành công. Tài khoản mới: email kích hoạt qua Supabase
     // (organizations nghe invitationCreated); tài khoản đã có: chỉ thông báo trong ứng dụng (RB-95).
     const addedAccountIds: string[] = [];
-
-    for (let i = 0; i < actions.length; i++) {
-      const { item, accountId, token } = actions[i];
-      const { orgMemberId } = results[i];
-
-      if (token) this.audit(user.id, 'org.invite', orgMemberId, orgId);
-      if (token && this.events) {
-        const event: InvitationCreatedEvent = {
-          memberId: orgMemberId,
-          orgId,
-          orgName: classroom.org.name,
-          email: item.email,
-          role: 'LEARNER',
-          accountId: null,
-          invitedByName: user.name,
-          activationToken: token,
-        };
-        this.events.emit(EVENTS.invitationCreated, event);
-      } else {
-        addedAccountIds.push(accountId);
-      }
-    }
-
-    if (addedAccountIds.length > 0 && this.events) {
-      const event: ClassMemberAddedEvent = {
-        recipientIds: addedAccountIds,
-        classId,
-        className: classroom.name,
-        orgName: classroom.org.name,
-        teacherName: user.name,
-      };
-      this.events.emit(EVENTS.classMemberAdded, event);
-    }
+    writes.forEach((write, i) => {
+      if (write.token)
+        this.notifyInvited(
+          user,
+          classroom,
+          { ...write, token: write.token },
+          results[i].orgMemberId,
+        );
+      else addedAccountIds.push(write.accountId);
+    });
+    this.notifyClassMembersAdded(user, classroom, addedAccountIds);
 
     return {
       totalAdded,
@@ -793,8 +866,8 @@ export class ClassesService {
 
   /**
    * POST /classes/{id}/members — thêm một sinh viên không cần tệp (BR-27, RB-106). Trả AddClassMemberResponse (201).
-   * Quy tắc (giống một dòng của importStudents, RB-56; nên dùng lại loadImportContext, validateStudents và phần ghi của
-   * importStudents thay vì viết lại):
+   * Quy tắc (giống một dòng của importStudents, RB-56; dùng lại loadImportContext, validateStudents và phần ghi của
+   * importStudents: prepareStudentWrite, toStudentBatchParam, notifyInvited, notifyClassMembersAdded):
    * - findOwned (CLASS_NOT_FOUND, ORG_ROLE_REQUIRED, NOT_OWNER như importStudents); lớp lưu trữ thì CLASS_ARCHIVED.
    * - DTO đã kiểm tra MSSV 8 chữ số (STUDENT_ID_PATTERN), họ tên, email; email so không phân biệt hoa thường.
    * - outcome DUPLICATE_STUDENT_ID_DIFF_EMAIL (MSSV đã thuộc email khác trong tổ chức, hoặc email đã gắn MSSV khác):
@@ -815,9 +888,81 @@ export class ClassesService {
     classId: string,
     dto: AddClassMemberDto,
   ): Promise<AddClassMemberResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-252): ${user.id} thêm MSSV ${dto.studentId} vào lớp ${classId}`,
+    const classroom = await this.findOwned(user, classId);
+    this.assertNotArchived(classroom.archivedAt !== null);
+    const orgId = classroom.orgId;
+
+    const row: ImportStudentRow = {
+      studentId: dto.studentId.trim(),
+      name: dto.name.trim(),
+      email: dto.email.trim().toLowerCase(),
+    };
+    const ctx = await this.loadImportContext(orgId, classId, [row]);
+    const [item] = this.validateStudents([row], ctx).items;
+
+    if (item.outcome === 'DUPLICATE_STUDENT_ID_DIFF_EMAIL')
+      throw new AppError(
+        'STUDENT_ID_CONFLICT',
+        item.message ?? 'MSSV xung đột với thông tin đã có trong tổ chức.',
+      );
+    if (item.outcome === 'ALREADY_IN_CLASS')
+      throw new AppError(
+        'CLASS_MEMBER_EXISTS',
+        'Sinh viên đã ở trong lớp này.',
+      );
+    if (item.outcome !== 'VALID' && item.outcome !== 'EXISTING_ACCOUNT')
+      throw new AppError(
+        'VALIDATION_FAILED',
+        item.message ?? 'Thông tin sinh viên chưa hợp lệ.',
+      );
+
+    await this.plans.assertCanCreate(
+      orgId,
+      'member',
+      this.isNewOrgMember(item, ctx) ? 1 : 0,
     );
+
+    const prepared = await this.prepareStudentWrite(item, ctx);
+    if (!prepared.ok)
+      throw new AppError(
+        'AUTH_NOT_CONFIGURED',
+        prepared.reason === 'NOT_CONFIGURED'
+          ? 'Chưa cấu hình hệ thống xác thực để tạo tài khoản.'
+          : 'Không thể tạo tài khoản kích hoạt lúc này.',
+      );
+    const { write } = prepared;
+
+    const now = this.clock.now();
+    const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
+    const [{ orgMemberId }] = await this.repo.importStudentsToClassBatch([
+      this.toStudentBatchParam(write, {
+        orgId,
+        classId,
+        invitedById: user.id,
+        at: now,
+        expiresAt,
+      }),
+    ]);
+
+    this.audit(user.id, 'class.learner_add', classId, orgId);
+    if (write.token)
+      this.notifyInvited(
+        user,
+        classroom,
+        { ...write, token: write.token },
+        orgMemberId,
+      );
+    else this.notifyClassMembersAdded(user, classroom, [write.accountId]);
+
+    const member: ClassMemberView = {
+      accountId: write.accountId,
+      name: item.name,
+      email: item.email,
+      studentId: item.studentId,
+      status: write.token ? 'INACTIVE' : 'JOINED',
+      joinedAt: now.toISOString(),
+    };
+    return { member, accountCreated: write.accountCreated };
   }
 
   /** Gửi lại email kích hoạt cho 1 sinh viên (SCRUM-146). */

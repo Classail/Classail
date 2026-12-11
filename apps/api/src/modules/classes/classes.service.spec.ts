@@ -6,6 +6,7 @@ import type { ClassCodeLookup } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { IS_PUBLIC } from '../../common/auth/public.decorator';
 import { AppError } from '../../common/errors/app-error';
+import { EVENTS } from '../../common/events';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PlansService } from '../platform-system/plans.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
@@ -1370,23 +1371,274 @@ describe('ClassesService audit và transaction', () => {
 });
 
 describe('ClassesService.addMember thêm một sinh viên (RB-56, RB-106)', () => {
-  it.todo(
-    'không phải chủ lớp thì NOT_OWNER; lớp đã lưu trữ thì CLASS_ARCHIVED',
-  );
-  it.todo(
-    'MSSV đã thuộc email khác trong tổ chức, hoặc email đã gắn MSSV khác, thì STUDENT_ID_CONFLICT',
-  );
-  it.todo('sinh viên đang trong lớp thì CLASS_MEMBER_EXISTS');
-  it.todo(
-    'email chưa có tài khoản: tạo tài khoản chờ kích hoạt, OrgMember INACTIVE LEARNER, thêm vào lớp, phát invitationCreated; accountCreated true',
-  );
-  it.todo(
-    'email đã có tài khoản: thêm vào lớp, phát classMemberAdded; accountCreated false',
-  );
-  it.todo('Supabase chưa cấu hình thì AUTH_NOT_CONFIGURED, không ghi gì');
-  it.todo(
-    'người đã bị loại khỏi lớp thêm lại được; ghi nhật ký class.learner_add',
-  );
+  const dto = {
+    studentId: '22120001',
+    name: 'Trần Minh Khoa',
+    email: 'khoa.tm@hcmus.edu.vn',
+  };
+
+  it('không phải chủ lớp thì NOT_OWNER; lớp đã lưu trữ thì CLASS_ARCHIVED', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(classroom());
+
+    await expect(
+      service.addMember(GV_KHAC, classroom().id, dto),
+    ).rejects.toMatchObject({
+      code: 'NOT_OWNER',
+    });
+
+    repo.findById.mockResolvedValue(classroom({ archivedAt: NOW }));
+    await expect(
+      service.addMember(HA, classroom().id, dto),
+    ).rejects.toMatchObject({
+      code: 'CLASS_ARCHIVED',
+    });
+  });
+
+  it('MSSV đã thuộc email khác trong tổ chức, hoặc email đã gắn MSSV khác, thì STUDENT_ID_CONFLICT', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(classroom());
+    repo.listMembers.mockResolvedValue([]);
+    repo.findAccountsByEmails.mockResolvedValue([]);
+
+    // MSSV đã thuộc email khác
+    repo.findOrgMembersByStudentIds.mockResolvedValue([
+      {
+        id: 'om-1',
+        orgId: HCMUS,
+        name: 'Sinh viên khác',
+        email: 'other@hcmus.edu.vn',
+        studentId: '22120001',
+        accountId: 'acc-other',
+        status: 'JOINED',
+        activationTokenHash: null,
+      },
+    ]);
+    await expect(
+      service.addMember(HA, classroom().id, dto),
+    ).rejects.toMatchObject({
+      code: 'STUDENT_ID_CONFLICT',
+    });
+
+    // Email đã gắn MSSV khác
+    repo.findOrgMembersByStudentIds.mockResolvedValue([]);
+    repo.findOrgMembersByEmails.mockResolvedValue([
+      {
+        id: 'om-2',
+        orgId: HCMUS,
+        name: dto.name,
+        email: 'khoa.tm@hcmus.edu.vn',
+        studentId: '22129999',
+        accountId: 'acc-khoa',
+        status: 'JOINED',
+        activationTokenHash: null,
+      },
+    ]);
+    await expect(
+      service.addMember(HA, classroom().id, dto),
+    ).rejects.toMatchObject({
+      code: 'STUDENT_ID_CONFLICT',
+    });
+  });
+
+  it('sinh viên đang trong lớp thì CLASS_MEMBER_EXISTS', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(classroom());
+    // Người còn trong lớp luôn còn dòng org_members (listMembers lọc theo membership trong tổ chức).
+    repo.findOrgMembersByEmails.mockResolvedValue([
+      {
+        id: 'om-1',
+        orgId: HCMUS,
+        name: dto.name,
+        email: dto.email,
+        studentId: dto.studentId,
+        accountId: 'acc-1',
+        status: 'JOINED',
+        activationTokenHash: null,
+      },
+    ]);
+    repo.findAccountsByEmails.mockResolvedValue([
+      {
+        id: 'acc-1',
+        email: dto.email,
+        name: dto.name,
+        termsAcceptedAt: NOW,
+        memberships: [{ status: 'JOINED' }],
+      },
+    ]);
+    repo.listMembers.mockResolvedValue([
+      {
+        classId: classroom().id,
+        accountId: 'acc-1',
+        joinedAt: NOW,
+        removedAt: null,
+        account: {
+          name: dto.name,
+          email: dto.email,
+          memberships: [{ studentId: dto.studentId, status: 'JOINED' }],
+        },
+      },
+    ]);
+
+    await expect(
+      service.addMember(HA, classroom().id, dto),
+    ).rejects.toMatchObject({
+      code: 'CLASS_MEMBER_EXISTS',
+    });
+  });
+
+  it('email chưa có tài khoản: tạo tài khoản chờ kích hoạt, OrgMember INACTIVE LEARNER, thêm vào lớp, phát invitationCreated; accountCreated true', async () => {
+    const { service, repo, supabase, events } = await setup();
+    (supabase as unknown as { isConfigured: boolean }).isConfigured = true;
+    (supabase as unknown as { createUser: jest.Mock }).createUser = jest
+      .fn()
+      .mockResolvedValue('acc-new');
+    repo.findById.mockResolvedValue(classroom());
+    repo.listMembers.mockResolvedValue([]);
+    repo.findAccountsByEmails.mockResolvedValue([]);
+    repo.importStudentsToClassBatch.mockResolvedValue([
+      { orgMemberId: 'om-new', isNewMember: true },
+    ]);
+
+    const res = await service.addMember(HA, classroom().id, dto);
+
+    expect(res).toEqual({
+      accountCreated: true,
+      member: {
+        accountId: 'acc-new',
+        name: dto.name,
+        email: dto.email,
+        studentId: dto.studentId,
+        status: 'INACTIVE',
+        joinedAt: NOW.toISOString(),
+      },
+    });
+    expect(repo.importStudentsToClassBatch).toHaveBeenCalledWith([
+      expect.objectContaining({
+        accountId: 'acc-new',
+        studentId: dto.studentId,
+        status: 'INACTIVE',
+      }),
+    ]);
+    expect(events.emit).toHaveBeenCalledWith(
+      EVENTS.invitationCreated,
+      expect.objectContaining({
+        memberId: 'om-new',
+        email: dto.email,
+        role: 'LEARNER',
+      }),
+    );
+    expect(events.emit).toHaveBeenCalledWith(
+      EVENTS.auditAction,
+      expect.objectContaining({ action: 'class.learner_add' }),
+    );
+  });
+
+  it('email đã có tài khoản: thêm vào lớp, phát classMemberAdded; accountCreated false', async () => {
+    const { service, repo, events } = await setup();
+    repo.findById.mockResolvedValue(classroom());
+    repo.listMembers.mockResolvedValue([]);
+    repo.findAccountsByEmails.mockResolvedValue([
+      {
+        id: 'acc-existing',
+        email: dto.email,
+        name: 'Trần Minh Khoa',
+        termsAcceptedAt: NOW,
+        memberships: [{ status: 'JOINED' }],
+      },
+    ]);
+    repo.importStudentsToClassBatch.mockResolvedValue([
+      { orgMemberId: 'om-existing', isNewMember: false },
+    ]);
+
+    const res = await service.addMember(HA, classroom().id, dto);
+
+    expect(res).toEqual({
+      accountCreated: false,
+      member: {
+        accountId: 'acc-existing',
+        name: 'Trần Minh Khoa',
+        email: dto.email,
+        studentId: dto.studentId,
+        status: 'JOINED',
+        joinedAt: NOW.toISOString(),
+      },
+    });
+    expect(events.emit).toHaveBeenCalledWith(
+      EVENTS.classMemberAdded,
+      expect.objectContaining({
+        recipientIds: ['acc-existing'],
+        classId: classroom().id,
+      }),
+    );
+  });
+
+  it('Supabase chưa cấu hình thì AUTH_NOT_CONFIGURED, không ghi gì', async () => {
+    const { service, repo, supabase } = await setup();
+    (supabase as unknown as { isConfigured: boolean }).isConfigured = false;
+    repo.findById.mockResolvedValue(classroom());
+    repo.listMembers.mockResolvedValue([]);
+    repo.findAccountsByEmails.mockResolvedValue([]);
+
+    await expect(
+      service.addMember(HA, classroom().id, dto),
+    ).rejects.toMatchObject({
+      code: 'AUTH_NOT_CONFIGURED',
+    });
+    expect(repo.importStudentsToClassBatch).not.toHaveBeenCalled();
+  });
+
+  it('người đã bị loại khỏi lớp thêm lại được; ghi nhật ký class.learner_add', async () => {
+    const { service, repo, events } = await setup();
+    repo.findById.mockResolvedValue(classroom());
+    repo.findOrgMembersByEmails.mockResolvedValue([
+      {
+        id: 'om-1',
+        orgId: HCMUS,
+        name: dto.name,
+        email: dto.email,
+        studentId: dto.studentId,
+        accountId: 'acc-removed',
+        status: 'JOINED',
+        activationTokenHash: null,
+      },
+    ]);
+    repo.findAccountsByEmails.mockResolvedValue([
+      {
+        id: 'acc-removed',
+        email: dto.email,
+        name: dto.name,
+        termsAcceptedAt: NOW,
+        memberships: [{ status: 'JOINED' }],
+      },
+    ]);
+    // Đã bị loại (removedAt khác null) → không tính là đang trong lớp
+    repo.listMembers.mockResolvedValue([
+      {
+        classId: classroom().id,
+        accountId: 'acc-removed',
+        joinedAt: NOW,
+        removedAt: NOW,
+        account: {
+          name: dto.name,
+          email: dto.email,
+          memberships: [{ studentId: dto.studentId, status: 'JOINED' }],
+        },
+      },
+    ]);
+    repo.importStudentsToClassBatch.mockResolvedValue([
+      { orgMemberId: 'om-1', isNewMember: false },
+    ]);
+
+    const res = await service.addMember(HA, classroom().id, dto);
+
+    expect(res.accountCreated).toBe(false);
+    expect(res.member.accountId).toBe('acc-removed');
+    expect(events.emit).toHaveBeenCalledWith(
+      EVENTS.auditAction,
+      expect.objectContaining({ action: 'class.learner_add' }),
+    );
+  });
 });
 
 describe('ClassesService nhập danh sách: tài khoản mồ côi chưa kích hoạt (SCRUM-288)', () => {
