@@ -14,6 +14,7 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import type { ClockService } from '../../infrastructure/clock/clock.service';
 import type { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
+import type { PlansService } from '../platform-system/plans.service';
 import { LtiToolKeys } from './lti-tool';
 import type {
   FeatureFlagRow,
@@ -240,13 +241,15 @@ class FakeRepo implements LtiRepository {
   async linkUser(platformId: string, sub: string, accountId: string) {
     this.userLinks.set(`${platformId} ${sub}`, accountId);
   }
+  async isOrgMember(orgId: string, email: string) {
+    return this.orgMembers.some((m) => m.orgId === orgId && m.email === email);
+  }
   async admitLearnerToOrg(i: {
     orgId: string;
     accountId: string;
     email: string;
   }) {
-    if (this.orgMembers.some((m) => m.orgId === i.orgId && m.email === i.email))
-      return false;
+    if (await this.isOrgMember(i.orgId, i.email)) return false;
     this.orgMembers.push(i);
     return true;
   }
@@ -348,6 +351,7 @@ function makeService(
   };
   const fetchFn = opts.fetchFn ?? jest.fn();
   const keys = new LtiToolKeys(config);
+  const plans = { assertCanCreate: jest.fn().mockResolvedValue(undefined) };
   const service = new LtiService(
     repo,
     keys,
@@ -357,6 +361,7 @@ function makeService(
     (url: string) =>
       url === CANVAS_PLATFORM.jwksUrl ? canvasJwks : moodleJwks,
     fetchFn,
+    plans as unknown as PlansService,
   );
   return {
     service,
@@ -364,6 +369,7 @@ function makeService(
     keys,
     supabase,
     fetchFn,
+    plans,
     setNow: (d: Date) => {
       now = d;
     },
@@ -711,6 +717,34 @@ describe('handleLaunch và redeem', () => {
       accountId: MINH,
     });
     await expectCode(ctx.service.redeem(ticket));
+  });
+
+  it('người học mới tính vào hạn mức gói như mời thành viên (RB-117); đã là thành viên thì không kiểm', async () => {
+    const ctx = makeService();
+    await launch(ctx);
+    expect(ctx.plans.assertCanCreate).toHaveBeenCalledWith(ORG, 'member', 1);
+
+    ctx.plans.assertCanCreate.mockClear();
+    await launch(ctx);
+    expect(ctx.plans.assertCanCreate).not.toHaveBeenCalled();
+    expect(ctx.repo.orgMembers).toHaveLength(1);
+  });
+
+  it('tổ chức đủ hạn mức hay gói READ_ONLY: từ chối với cùng mã lỗi, không thêm thành viên hay danh sách được giao', async () => {
+    const ctx = makeService();
+    ctx.plans.assertCanCreate.mockRejectedValueOnce(
+      new AppError('ORG_MEMBER_LIMIT', 'Gói Cơ bản cho tối đa 50 thành viên'),
+    );
+    await expectCode(launch(ctx), 'ORG_MEMBER_LIMIT');
+    expect(ctx.repo.orgMembers).toEqual([]);
+    expect(ctx.repo.recipients).toEqual([]);
+    expect(ctx.repo.members).toEqual([]);
+
+    ctx.plans.assertCanCreate.mockRejectedValueOnce(
+      new AppError('PLAN_READ_ONLY', 'Gói dịch vụ của tổ chức đã hết hạn'),
+    );
+    await expectCode(launch(ctx), 'PLAN_READ_ONLY');
+    expect(ctx.repo.orgMembers).toEqual([]);
   });
 
   it('bài giao bằng link: thêm vào tổ chức của nền tảng, không ghi danh sách được giao', async () => {

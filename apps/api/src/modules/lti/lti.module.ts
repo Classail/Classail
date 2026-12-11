@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { createRemoteJWKSet, type JWTVerifyGetKey } from 'jose';
+import { PlatformSystemModule } from '../platform-system/platform-system.module';
 import { LtiAdminController } from './lti-admin.controller';
 import { LtiAdminService } from './lti-admin.service';
 import { LtiToolKeys } from './lti-tool';
@@ -31,6 +32,8 @@ function platformKeys(): PlatformKeysFn {
  * quản trị nền tảng bật tắt và khai báo LMS ở apps/admin.
  */
 @Module({
+  // PlansService: thành viên mới từ LMS tính vào hạn mức gói (RB-117).
+  imports: [PlatformSystemModule],
   controllers: [LtiController, LtiAdminController],
   providers: [
     LtiService,

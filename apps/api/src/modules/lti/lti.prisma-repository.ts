@@ -203,6 +203,14 @@ export class LtiPrismaRepository implements LtiRepository {
     });
   }
 
+  async isOrgMember(orgId: string, email: string): Promise<boolean> {
+    const existing = await this.db.orgMember.findUnique({
+      where: { orgId_email: { orgId, email } },
+      select: { id: true },
+    });
+    return existing !== null;
+  }
+
   async admitLearnerToOrg(input: {
     orgId: string;
     accountId: string;
@@ -212,24 +220,24 @@ export class LtiPrismaRepository implements LtiRepository {
   }): Promise<boolean> {
     const { orgId, accountId, email, name, now } = input;
     return this.db.$transaction(async (tx) => {
-      const existing = await tx.orgMember.findUnique({
-        where: { orgId_email: { orgId, email } },
-        select: { id: true },
+      // createMany + skipDuplicates: hai launch cùng lúc chỉ một bên ghi được (unique org_id + email), bên kia count = 0.
+      const { count } = await tx.orgMember.createMany({
+        data: [
+          {
+            orgId,
+            email,
+            name,
+            role: 'LEARNER',
+            status: 'JOINED',
+            accountId,
+            invitedAt: now,
+            expiresAt: now,
+            respondedAt: now,
+          },
+        ],
+        skipDuplicates: true,
       });
-      if (existing) return false;
-      await tx.orgMember.create({
-        data: {
-          orgId,
-          email,
-          name,
-          role: 'LEARNER',
-          status: 'JOINED',
-          accountId,
-          invitedAt: now,
-          expiresAt: now,
-          respondedAt: now,
-        },
-      });
+      if (count === 0) return false;
       await tx.account.updateMany({
         where: { id: accountId, activeOrgId: null },
         data: { activeOrgId: orgId },

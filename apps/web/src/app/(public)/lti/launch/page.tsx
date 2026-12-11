@@ -84,7 +84,7 @@ export default function LtiLaunchPage() {
             ? t('launch.openingFrom', { platform })
             : t('launch.opening')}
       </h1>
-      {error && <p className="text-muted-foreground">{error}</p>}
+      {error && <p className="text-muted-fg">{error}</p>}
     </main>
   );
 }
