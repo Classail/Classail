@@ -3,7 +3,7 @@ import {
   ApiError,
   isTransientError,
   retryTransient,
-  setAccountSuspendedHandler,
+  setApiErrorHandler,
 } from './api';
 
 const network = () => new ApiError(0, 'NETWORK', 'mất kết nối');
@@ -68,8 +68,11 @@ describe('retryTransient', () => {
   });
 });
 
-describe('ACCOUNT_SUSPENDED (RB-118)', () => {
-  afterEach(() => setAccountSuspendedHandler(null));
+describe('xử lý chung theo mã lỗi: ACCOUNT_SUSPENDED (RB-118), TERMS_NOT_ACCEPTED (RB-62)', () => {
+  afterEach(() => {
+    setApiErrorHandler('ACCOUNT_SUSPENDED', null);
+    setApiErrorHandler('TERMS_NOT_ACCEPTED', null);
+  });
 
   it('báo cho phiên đăng nhập rồi vẫn ném lỗi cho nơi gọi', async () => {
     const detail = 'Tài khoản đã bị khoá. Liên hệ đội vận hành Aquora.';
@@ -80,7 +83,7 @@ describe('ACCOUNT_SUSPENDED (RB-118)', () => {
       headers: new Headers(),
     } as Response) as typeof fetch;
     const handler = jest.fn();
-    setAccountSuspendedHandler(handler);
+    setApiErrorHandler('ACCOUNT_SUSPENDED', handler);
 
     await expect(api('/classes')).rejects.toMatchObject({
       status: 403,
@@ -92,6 +95,33 @@ describe('ACCOUNT_SUSPENDED (RB-118)', () => {
     );
   });
 
+  it('TERMS_NOT_ACCEPTED ở request bất kỳ gọi handler đã đăng ký rồi vẫn ném lỗi', async () => {
+    const detail =
+      'Bạn cần đồng ý Điều khoản sử dụng và Chính sách quyền riêng tư trước khi tiếp tục.';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ code: 'TERMS_NOT_ACCEPTED', detail }),
+      headers: new Headers(),
+    } as Response) as typeof fetch;
+    const suspended = jest.fn();
+    const terms = jest.fn();
+    setApiErrorHandler('ACCOUNT_SUSPENDED', suspended);
+    setApiErrorHandler('TERMS_NOT_ACCEPTED', terms);
+
+    await expect(
+      api('/live-sessions/join', { method: 'POST' }),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 'TERMS_NOT_ACCEPTED',
+      message: detail,
+    });
+    expect(terms).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'TERMS_NOT_ACCEPTED' }),
+    );
+    expect(suspended).not.toHaveBeenCalled();
+  });
+
   it('lỗi khác không gọi', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
@@ -100,7 +130,7 @@ describe('ACCOUNT_SUSPENDED (RB-118)', () => {
       headers: new Headers(),
     } as Response) as typeof fetch;
     const handler = jest.fn();
-    setAccountSuspendedHandler(handler);
+    setApiErrorHandler('ACCOUNT_SUSPENDED', handler);
     await expect(api('/classes')).rejects.toMatchObject({ code: 'NOT_OWNER' });
     expect(handler).not.toHaveBeenCalled();
   });

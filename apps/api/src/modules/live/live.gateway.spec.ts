@@ -19,14 +19,12 @@ import type { AddressInfo } from 'node:net';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { hashToken } from '../../common/auth/participant-token.decorator';
-import {
-  ALLOW_WITHOUT_TERMS,
-  IS_PUBLIC,
-} from '../../common/auth/public.decorator';
 import { SupabaseJwtGuard } from '../../common/auth/supabase-jwt.guard';
 import { AppError } from '../../common/errors/app-error';
 import { EVENTS, type LiveChangedEvent } from '../../common/events';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { AccountsController } from '../accounts/accounts.controller';
+import { LiveController } from './live.controller';
 import { LiveGateway, liveRooms, signalRooms } from './live.gateway';
 import { LivePolicy } from './live.policy';
 import { LIVE_REPOSITORY, type LiveRepository } from './live.repository';
@@ -42,21 +40,14 @@ const SESSION = '44444444-4444-4444-8444-444444444444';
 const OTHER_SESSION = '55555555-5555-4555-8555-555555555555';
 
 describe('SupabaseJwtGuard: chặn API khi chưa đồng ý điều khoản (RB-62)', () => {
+  // Reflector thật đọc metadata do @AllowWithoutTerms() và @Public() gắn lên controller thật, nên test chứng minh
+  // đúng các route được miễn, không phải chỉ cách guard đọc một cờ giả.
   function setupGuard(
     termsVersion: string | null,
-    options: { public?: boolean; allowWithoutTerms?: boolean } = {},
+    route: { handler: object; controller: object },
   ) {
-    const request = {
+    const request: { headers: Record<string, string | undefined> } = {
       headers: { 'x-dev-account-id': HA.id },
-    };
-    const reflector = {
-      getAllAndOverride: jest.fn((key: string) =>
-        key === IS_PUBLIC
-          ? (options.public ?? false)
-          : key === ALLOW_WITHOUT_TERMS
-            ? (options.allowWithoutTerms ?? false)
-            : undefined,
-      ),
     };
     const prisma = {
       db: {
@@ -81,57 +72,95 @@ describe('SupabaseJwtGuard: chặn API khi chưa đồng ý điều khoản (RB-
       ),
     };
     const guard = new SupabaseJwtGuard(
-      reflector as unknown as Reflector,
+      new Reflector(),
       config as unknown as ConfigService<never, true>,
       prisma as never,
     );
     const context = {
-      getHandler: () => ({}),
-      getClass: () => ({}),
+      getHandler: () => route.handler,
+      getClass: () => route.controller,
       switchToHttp: () => ({ getRequest: () => request }),
     } as unknown as ExecutionContext;
     return { guard, context, request, prisma };
   }
 
-  it('từ chối request đã đăng nhập khi termsVersion chưa đồng ý', async () => {
-    const { guard, context } = setupGuard(null);
+  const me = (handler: object) => ({
+    handler,
+    controller: AccountsController,
+  });
+  const allowedWithoutTerms: [string, object][] = [
+    ['GET /me', AccountsController.prototype.getMe],
+    ['POST /me/terms-acceptance', AccountsController.prototype.acceptTerms],
+    ['GET /me/deletion-check', AccountsController.prototype.checkDeletion],
+    ['DELETE /me', AccountsController.prototype.deleteMe],
+    ['GET /me/export', AccountsController.prototype.exportMyData],
+  ];
+  const blockedWithoutTerms: [string, object][] = [
+    ['PATCH /me', AccountsController.prototype.updateMe],
+    ['GET /me/invitations', AccountsController.prototype.listInvitations],
+  ];
+
+  it.each(blockedWithoutTerms)(
+    'từ chối %s khi termsVersion chưa đồng ý',
+    async (_route, handler) => {
+      const { guard, context } = setupGuard(null, me(handler));
+      await expect(guard.canActivate(context)).rejects.toMatchObject({
+        status: 403,
+        code: 'TERMS_NOT_ACCEPTED',
+      });
+    },
+  );
+
+  it.each(allowedWithoutTerms)(
+    'cho phép %s khi tài khoản chưa đồng ý (@AllowWithoutTerms)',
+    async (_route, handler) => {
+      const { guard, context, request } = setupGuard(null, me(handler));
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+      expect(request).toHaveProperty('user.mustAcceptTerms', true);
+    },
+  );
+
+  it('phiên bản điều khoản cũ cũng bị chặn, không chỉ chưa từng đồng ý', async () => {
+    const { guard, context } = setupGuard(
+      '2000-01-01',
+      me(AccountsController.prototype.updateMe),
+    );
     await expect(guard.canActivate(context)).rejects.toMatchObject({
-      status: 403,
       code: 'TERMS_NOT_ACCEPTED',
     });
   });
 
-  it.each([
-    ['GET /me', 'GET /me'],
-    ['POST /me/terms-acceptance', 'POST /me/terms-acceptance'],
-    ['GET /me/deletion-check', 'GET /me/deletion-check'],
-    ['DELETE /me', 'DELETE /me'],
-    ['GET /me/export', 'GET /me/export'],
-  ])('cho phép %s khi tài khoản chưa đồng ý', async () => {
-    const { guard, context, request } = setupGuard(null, {
-      allowWithoutTerms: true,
-    });
-    await expect(guard.canActivate(context)).resolves.toBe(true);
-    expect(request).toHaveProperty('user.mustAcceptTerms', true);
-  });
-
   it('tài khoản đã đồng ý vẫn gọi được API bình thường', async () => {
-    const { guard, context } = setupGuard(LEGAL_TERMS_VERSION);
+    const { guard, context, request } = setupGuard(
+      LEGAL_TERMS_VERSION,
+      me(AccountsController.prototype.updateMe),
+    );
     await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(request).toHaveProperty('user.mustAcceptTerms', false);
   });
 
   it('route @Public vẫn mở cho khách live không gửi token', async () => {
-    const { guard, context, prisma } = setupGuard(null, { public: true });
-    const request = context.switchToHttp().getRequest<{
-      headers: Record<string, string | undefined>;
-    }>();
+    const { guard, context, request, prisma } = setupGuard(null, {
+      handler: LiveController.prototype.getAvatarCatalog,
+      controller: LiveController,
+    });
     request.headers = {};
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(prisma.db.account.findUnique).not.toHaveBeenCalled();
   });
 
+  it('route @Public vẫn chặn tài khoản đăng nhập mà chưa đồng ý (vào live bằng tài khoản)', async () => {
+    const { guard, context } = setupGuard(null, {
+      handler: LiveController.prototype.getAvatarCatalog,
+      controller: LiveController,
+    });
+    await expect(guard.canActivate(context)).rejects.toMatchObject({
+      code: 'TERMS_NOT_ACCEPTED',
+    });
+  });
+
   it('chặn bắt tay Socket.IO của tài khoản chưa đồng ý', async () => {
-    const { guard } = setupGuard(null);
+    const { guard } = setupGuard(null, me(AccountsController.prototype.getMe));
     await expect(
       guard.authenticate({ 'x-dev-account-id': HA.id }),
     ).rejects.toMatchObject({ code: 'TERMS_NOT_ACCEPTED' });

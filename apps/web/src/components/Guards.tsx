@@ -45,7 +45,6 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
   const status = useSession((s) => s.status);
   const error = useSession((s) => s.error);
   const load = useSession((s) => s.load);
-  const me = useMe();
   const loc = useLocation();
   const t = useT(aShell);
   if (status === 'loading') return <SessionLoading />;
@@ -61,7 +60,33 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
     );
   if (status === 'anonymous')
     return <Navigate to={P.login(loc.pathname + loc.search)} replace />;
-  if (me?.mustAcceptTerms) return <TermsAcceptance />;
+  return <>{children}</>;
+}
+
+/** Đường dẫn vẫn đọc được khi chưa đồng ý điều khoản: trang điều khoản, chính sách và trợ giúp (không gọi API). */
+const PATHS_WITHOUT_TERMS = ['/terms', '/privacy', '/help'];
+
+const readableWithoutTerms = (pathname: string) =>
+  PATHS_WITHOUT_TERMS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+
+/**
+ * Tài khoản chưa đồng ý điều khoản (RB-62): API từ chối mọi request có phiên đăng nhập, kể cả route mở
+ * (403 TERMS_NOT_ACCEPTED), nên chặn ở mọi trang chứ không chỉ trang cần đăng nhập: người đã đăng nhập vào trang
+ * tham gia live hay quiz công khai cũng thấy trang điều khoản thay vì lỗi 403 không lối ra. Chỉ trừ trang điều khoản,
+ * chính sách, trợ giúp để đọc trước khi đồng ý. Đặt ở Providers; khách chưa đăng nhập không bị ảnh hưởng. Hồ sơ tải
+ * trước khi điều khoản đổi phiên bản vẫn bị chặn: session.ts đánh dấu lại khi API trả TERMS_NOT_ACCEPTED.
+ */
+export function RequireTermsAccepted({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const me = useMe();
+  const loc = useLocation();
+  if (me?.mustAcceptTerms && !readableWithoutTerms(loc.pathname))
+    return <TermsAcceptance />;
   return <>{children}</>;
 }
 

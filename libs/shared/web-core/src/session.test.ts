@@ -1,7 +1,8 @@
 import { tr } from './i18n/core';
 import { common } from './i18n/messages/common';
 import { signOut } from './supabase';
-import { useSession } from './session';
+import { startSession, useSession } from './session';
+import { api } from './api';
 
 jest.mock('./supabase', () => ({
   getSupabase: () => ({
@@ -130,5 +131,60 @@ describe('useSession.load khi API staging đang ngủ', () => {
       error: '',
       notice: detail,
     });
+  });
+});
+
+describe('403 TERMS_NOT_ACCEPTED ở request bất kỳ (RB-62)', () => {
+  const fetchMock = jest.fn();
+  const forbidden = () =>
+    Promise.resolve({
+      ok: false,
+      status: 403,
+      json: async () => ({
+        code: 'TERMS_NOT_ACCEPTED',
+        detail: 'Bạn cần đồng ý Điều khoản sử dụng trước khi tiếp tục.',
+      }),
+      headers: new Headers(),
+    } as Response);
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    global.fetch = fetchMock as typeof fetch;
+    // /me vẫn được miễn: trả hồ sơ cũ (chưa biết phải đồng ý); request khác bị chặn.
+    fetchMock.mockImplementation((url: string) =>
+      String(url).endsWith('/me')
+        ? Promise.resolve(ok({ ...me, mustAcceptTerms: false }))
+        : forbidden(),
+    );
+    useSession.setState({ me: null, status: 'loading', error: '' });
+  });
+
+  it('đánh dấu hồ sơ phải đồng ý để màn chặn hiện trang điều khoản, lỗi vẫn ném cho nơi gọi', async () => {
+    startSession();
+    await useSession.getState().load();
+    expect(useSession.getState().me).toMatchObject({ mustAcceptTerms: false });
+
+    await expect(api('/quizzes')).rejects.toMatchObject({
+      code: 'TERMS_NOT_ACCEPTED',
+    });
+    expect(useSession.getState()).toMatchObject({
+      status: 'ready',
+      me: { id: 'acc-1', mustAcceptTerms: true },
+    });
+  });
+
+  it('chưa có hồ sơ (trang khách gọi API trước khi /me xong) thì tải lại /me', async () => {
+    startSession();
+    useSession.setState({ me: null, status: 'loading' });
+    fetchMock.mockClear();
+
+    await expect(
+      api('/live-sessions/join', { method: 'POST' }),
+    ).rejects.toMatchObject({ code: 'TERMS_NOT_ACCEPTED' });
+    await Promise.resolve();
+    const meCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).endsWith('/me'),
+    );
+    expect(meCalls.length).toBeGreaterThanOrEqual(1);
   });
 });
