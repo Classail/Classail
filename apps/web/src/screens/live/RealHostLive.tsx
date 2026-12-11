@@ -433,6 +433,7 @@ export default function RealHostLive() {
               : t('info.teacherMode')}
             {' · '}
             {t('info.perQuestion', { seconds: session.questionDuration })}
+            {session.speedScoring ? ` · ${t('info.speedScoring')}` : ''}
           </p>
           {session.status === 'WAITING' ? (
             <>

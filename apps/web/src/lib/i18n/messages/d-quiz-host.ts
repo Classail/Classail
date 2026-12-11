@@ -69,6 +69,9 @@ export const dQuizHost = defineMessages(
     modeLocked: 'Không đổi chế độ sau khi phiên bắt đầu.',
     duration: 'Thời gian mỗi câu (giây)',
     durationError: 'Nhập số từ 10 đến 300 giây.',
+    speedScoring: 'Tính điểm theo tốc độ trả lời',
+    speedScoringHint:
+      'Câu đúng trả lời càng nhanh càng được nhiều điểm (50 đến 100 điểm). Mặc định tắt; không đổi sau khi phiên bắt đầu. Độ chính xác và bảng điểm lớp vẫn tính theo số câu đúng.',
     creating: 'Đang tạo phiên…',
     create: 'Tạo phiên',
   },
@@ -141,6 +144,9 @@ export const dQuizHost = defineMessages(
     modeLocked: "The mode can't be changed after the session starts.",
     duration: 'Time per question (seconds)',
     durationError: 'Enter a number from 10 to 300 seconds.',
+    speedScoring: 'Score by answer speed',
+    speedScoringHint:
+      'Faster correct answers earn more points (50 to 100 points). Off by default; cannot be changed after the session starts. Accuracy and the class gradebook still count correct answers.',
     creating: 'Creating session…',
     create: 'Create session',
   },

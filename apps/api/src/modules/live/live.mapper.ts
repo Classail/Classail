@@ -127,6 +127,7 @@ export function toLiveHostView(
     questionDuration: session.questionDuration,
     status: session.status,
     hideAvatars: session.hideAvatars,
+    speedScoring: session.speedScoring,
     questionCount: questions.length,
     currentIndex:
       session.advanceMode === 'TEACHER' ? session.currentIndex : null,

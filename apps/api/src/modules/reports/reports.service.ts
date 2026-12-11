@@ -2,10 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   type ActivityReport,
   type ActivityView,
+  type AnswerValue,
   type AnyQuestionSnapshot,
   type HistoryItem,
   type LeaderboardView,
   type Paginated,
+  POINTS_PER_CORRECT,
+  gradeAnswer,
   isGradedType,
   questionTypeOf,
   readAnswerValue,
@@ -64,6 +67,37 @@ function choicesByQuestionIndex(
       return readAnswerValue(answer.response) ?? answer.choice;
     })(),
   );
+}
+
+/**
+ * Chấm một người tham gia live: số câu đúng, sai, trống và độ chính xác luôn theo scorer (RB-17, RB-18).
+ * Khi phiên bật điểm tốc độ (RB-110), tổng điểm cộng từ điểm đã lưu của từng câu đúng (50 đến 100).
+ */
+function scoreLiveParticipant(
+  scorer: Scorer,
+  speedScoring: boolean | undefined,
+  questions: readonly AnyQuestionSnapshot[],
+  answers: readonly {
+    questionIndex: number;
+    choice: number | null;
+    response?: unknown;
+    points: number;
+  }[],
+): { choices: StoredAnswer[]; result: ScoreResult } {
+  const choices = choicesByQuestionIndex(questions, answers);
+  const base = scorer.score(questions, choices);
+  if (!speedScoring) return { choices, result: base };
+  let points = 0;
+  questions.forEach((question, index) => {
+    if (!isGradedType(questionTypeOf(question))) return;
+    const stored = choices[index];
+    const value: AnswerValue | null | undefined =
+      typeof stored === 'number' ? { choice: stored } : stored;
+    if (gradeAnswer(question, value) !== 'CORRECT') return;
+    const row = answers.find((a) => a.questionIndex === index);
+    points += row ? row.points : POINTS_PER_CORRECT;
+  });
+  return { choices, result: { ...base, points } };
 }
 
 function toQuestionStats(
@@ -223,9 +257,11 @@ export class ReportsService {
     const candidates = session.participants
       .filter((participant) => participant.kickedAt === null)
       .map((participant) => {
-        const result = this.scorer.score(
+        const { result } = scoreLiveParticipant(
+          this.scorer,
+          session.speedScoring,
           questions,
-          choicesByQuestionIndex(questions, participant.answers),
+          participant.answers,
         );
         return {
           participantId: participant.id,
@@ -290,11 +326,16 @@ export class ReportsService {
       (participant) => participant.kickedAt === null,
     );
     const scored = activeParticipants.map((participant) => {
-      const choices = choicesByQuestionIndex(questions, participant.answers);
+      const { choices, result } = scoreLiveParticipant(
+        this.scorer,
+        session.speedScoring,
+        questions,
+        participant.answers,
+      );
       return {
         participant,
         choices,
-        result: this.scorer.score(questions, choices),
+        result,
       };
     });
     const denominator = scored.length;
@@ -553,13 +594,13 @@ export class ReportsService {
       }
       const record = item.participation;
       const questions = toQuestionSnapshots(record.session.questions);
-      return toLiveHistoryItem(
-        record,
-        this.scorer.score(
-          questions,
-          choicesByQuestionIndex(questions, record.answers),
-        ),
+      const { result } = scoreLiveParticipant(
+        this.scorer,
+        record.session.speedScoring,
+        questions,
+        record.answers,
       );
+      return toLiveHistoryItem(record, result);
     });
     return paginate(data, total, query);
   }

@@ -47,6 +47,8 @@ export interface CreateLiveData {
   kind: LiveKind;
   advanceMode: LiveAdvanceMode;
   questionDuration: number;
+  /** Điểm theo tốc độ (RB-110), mặc định false. */
+  speedScoring?: boolean;
   pin: string;
   /** Bản chụp câu hỏi lúc mở (RB-04), ghi vào cột Json questions. */
   questions: AnyQuestionSnapshot[];
@@ -83,7 +85,7 @@ export interface LiveAnswerData {
   choice: number | null;
   response?: AnswerValue | null;
   correct: boolean | null;
-  /** POINTS_PER_CORRECT nếu đúng, 0 nếu sai; không có điểm tốc độ (RB-17). */
+  /** POINTS_PER_CORRECT nếu đúng (hoặc speedPoints 50..100 khi bật speedScoring, RB-110); 0 nếu sai hoặc không chấm (RB-17). */
   points: number;
   answeredAt: Date;
 }

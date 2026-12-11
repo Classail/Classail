@@ -34,6 +34,7 @@ import type {
 } from '@aquora/contracts';
 import {
   LIVE_FORM_PRESET,
+  speedPoints,
   validateLiveForm,
   validateLiveFormAnswers,
 } from '@aquora/contracts';
@@ -405,9 +406,6 @@ export class LiveService {
     user: AuthUser,
     dto: CreateLiveDto,
   ): Promise<CreateLiveResponse> {
-    // TODO(SCRUM-281): lưu speedScoring vào phiên (repo.createSession) rồi bỏ nhánh từ chối này (RB-110).
-    if (dto.speedScoring)
-      throw new NotImplementedException('Điểm theo tốc độ chưa làm.');
     const quiz = await this.repo.findQuizForSnapshot(dto.quizId);
     if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
     this.policy.assertQuizOwner(user, quiz);
@@ -465,6 +463,7 @@ export class LiveService {
           kind: dto.kind,
           advanceMode: dto.advanceMode ?? 'TEACHER',
           questionDuration: dto.questionDuration ?? 30,
+          speedScoring: dto.speedScoring ?? false,
           pin,
           questions: snapshot,
         });
@@ -1430,7 +1429,6 @@ export class LiveService {
    *   chưa tới, ngoài khoảng) hoặc tại hay sau mốc hết giờ theo giờ máy chủ (RB-26, NFR-09).
    * - Chấm: correct = choice === snapshot.correctIndex; points = POINTS_PER_CORRECT hoặc 0 (RB-17). Phiên bật
    *   speedScoring thì câu đúng được speedPoints(now − mốc mở câu của người này, questionDuration) (RB-110).
-   *   TODO(SCRUM-281): tính điểm tốc độ.
    * - Gửi cả choice và response mà choice khác response.choice (kể cả response không phải dạng chọn một) thì
    *   VALIDATION_FAILED; choice lưu luôn lấy từ câu trả lời được chấm (SCRUM-289).
    * - repo.insertAnswerIfAbsent; created = false (gửi đồng thời) thì trả DUPLICATE với bản đã lưu.
@@ -1472,13 +1470,12 @@ export class LiveService {
     if (session.status === 'ENDED')
       throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
     const now = this.clock.now();
+    const strategy = ADVANCE_STRATEGIES[session.advanceMode];
+    const current = strategy.currentQuestion(session, me, now);
     if (
-      ADVANCE_STRATEGIES[session.advanceMode].isLocked(
-        session,
-        me,
-        questionIndex,
-        now,
-      )
+      strategy.isLocked(session, me, questionIndex, now) ||
+      !current ||
+      current.index !== questionIndex
     )
       throw new AppError('ANSWER_LOCKED', 'Câu hỏi đã khoá hoặc chưa được mở.');
     const snapshot = readSnapshot(session)[questionIndex];
@@ -1512,13 +1509,22 @@ export class LiveService {
         issues.map((message) => ({ field: 'response', message })),
       );
     const score = defaultScorer.score([snapshot], [answer]);
+    const points =
+      score.correct === 1
+        ? session.speedScoring
+          ? speedPoints(
+              now.getTime() - current.startedAt.getTime(),
+              session.questionDuration,
+            )
+          : score.points
+        : 0;
     const result = await this.repo.insertAnswerIfAbsent({
       participantId: me.id,
       questionIndex,
       choice,
       response: dto.response ?? null,
       correct: score.total === 0 ? null : score.correct === 1,
-      points: score.points,
+      points,
       answeredAt: now,
     });
     const response: LiveAnswerResponse = {

@@ -39,6 +39,7 @@ export const bLiveHost = defineMessages(
       autoMode: 'Tự động theo từng người',
       teacherMode: 'Giáo viên chuyển câu',
       perQuestion: '{seconds} giây/câu',
+      speedScoring: 'Điểm theo tốc độ',
     },
     lobby: {
       goToBefore: 'Vào',
@@ -205,6 +206,7 @@ export const bLiveHost = defineMessages(
       autoMode: 'Self-paced',
       teacherMode: 'Teacher-paced',
       perQuestion: '{seconds}s per question',
+      speedScoring: 'Speed scoring',
     },
     lobby: {
       goToBefore: 'Go to',

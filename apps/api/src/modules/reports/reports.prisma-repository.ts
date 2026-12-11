@@ -198,6 +198,7 @@ export class ReportsPrismaRepository implements ReportsRepository {
                 questions: true,
                 status: true,
                 endedAt: true,
+                speedScoring: true,
                 quiz: { select: { title: true } },
                 classroom: { select: { name: true } },
               },

@@ -59,7 +59,7 @@ export interface CreateLiveRequest {
   questionDuration?: number;
   /** Bỏ trống để chụp mẫu mặc định của lớp. */
   form?: LiveForm;
-  /** Điểm theo tốc độ (RB-110), mặc định false; không đổi sau khi bắt đầu. TODO(SCRUM-281) */
+  /** Điểm theo tốc độ (RB-110), mặc định false; không đổi sau khi bắt đầu. */
   speedScoring?: boolean;
 }
 
@@ -144,7 +144,7 @@ export interface LiveHostView extends WithServerTime {
   questionDuration: number;
   status: LiveSessionStatus;
   hideAvatars: boolean;
-  /** RB-110. TODO(SCRUM-281): luôn trả. */
+  /** Điểm theo tốc độ (RB-110). */
   speedScoring?: boolean;
   questionCount: number;
   /** Chế độ giáo viên chuyển câu: câu đang mở. */
