@@ -27,6 +27,7 @@ import {
   Notice,
   Radio,
   SelectField,
+  Switch,
   TextField,
   toast,
 } from '@aquora/ui';
@@ -58,6 +59,7 @@ export default function QuizHost() {
   const [formDraft, setFormDraft] = useState<LiveForm | null>(null);
   const [advance, setAdvance] = useState<'TEACHER' | 'AUTO'>('TEACHER');
   const [duration, setDuration] = useState('30');
+  const [speedScoring, setSpeedScoring] = useState(false);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
@@ -123,6 +125,7 @@ export default function QuizHost() {
         ...(audience === 'open' ? {} : { classId: audience }),
         advanceMode: advance,
         questionDuration: seconds,
+        speedScoring,
         ...(audience !== 'open' && formDraft ? { form: formDraft } : {}),
       });
       nav(P.host(session.id));
@@ -452,6 +455,30 @@ export default function QuizHost() {
                       value={duration}
                       onChange={(event) => setDuration(event.target.value)}
                       error={validDuration ? undefined : t('durationError')}
+                    />
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      gap: 16,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 4,
+                      }}
+                    >
+                      <span className="label">{t('speedScoring')}</span>
+                      <span className="sm muted">{t('speedScoringHint')}</span>
+                    </div>
+                    <Switch
+                      checked={speedScoring}
+                      onChange={setSpeedScoring}
+                      label={t('speedScoring')}
                     />
                   </div>
                   <div

@@ -279,6 +279,7 @@ export class LivePrismaRepository implements LiveRepository {
           kind: data.kind,
           advanceMode: data.advanceMode,
           questionDuration: data.questionDuration,
+          speedScoring: data.speedScoring ?? false,
           pin: data.pin,
           questions: data.questions as unknown as Prisma.InputJsonValue,
         },

@@ -3572,18 +3572,170 @@ describe('LiveService.getMyResult kết quả từng câu sau khi kết thúc (R
 });
 
 describe('Điểm theo tốc độ trong live (RB-110)', () => {
-  it.todo('tạo phiên không gửi speedScoring thì phiên tắt điểm tốc độ');
-  it.todo('tạo phiên speedScoring true thì LiveHostView trả speedScoring true');
-  it.todo(
-    'phiên 30 giây bật điểm tốc độ: đúng ở giây 6 được 90, ở giây 30 được 50, sai được 0',
-  );
-  it.todo(
-    'chế độ tự động tính t từ mốc mở câu của riêng người tham gia (RB-38)',
-  );
-  it.todo('gửi lặp hay chuyển câu sớm không đổi điểm đã nhận (RB-27)');
-  it.todo(
-    'bảng xếp hạng cộng điểm tốc độ; độ chính xác và bảng điểm lớp theo số câu đúng (RB-17, RB-28)',
-  );
+  it('tạo phiên không gửi speedScoring thì phiên tắt điểm tốc độ', async () => {
+    const { service, repo } = await setup();
+    const full = repo as unknown as jest.Mocked<LiveRepository>;
+    full.findQuizForSnapshot = jest.fn().mockResolvedValue(quiz());
+    full.isPinInUse = jest.fn().mockResolvedValue(false);
+    full.createSession = jest.fn().mockResolvedValue(session());
+
+    await service.create(HA, { quizId: quiz().id, kind: 'OPEN' });
+
+    expect(full.createSession).toHaveBeenCalledWith(
+      expect.objectContaining({ speedScoring: false }),
+    );
+  });
+
+  it('tạo phiên speedScoring true thì LiveHostView trả speedScoring true', async () => {
+    const { service, repo } = await setup();
+    const full = repo as unknown as jest.Mocked<LiveRepository>;
+    full.findQuizForSnapshot = jest.fn().mockResolvedValue(quiz());
+    full.isPinInUse = jest.fn().mockResolvedValue(false);
+    full.createSession = jest
+      .fn()
+      .mockResolvedValue(session({ speedScoring: true }));
+    full.findSessionById.mockResolvedValue(session({ speedScoring: true }));
+    full.countActiveParticipants = jest.fn().mockResolvedValue(0);
+    full.countAnswers = jest.fn().mockResolvedValue(0);
+
+    await service.create(HA, {
+      quizId: quiz().id,
+      kind: 'OPEN',
+      speedScoring: true,
+    });
+    expect(full.createSession).toHaveBeenCalledWith(
+      expect.objectContaining({ speedScoring: true }),
+    );
+
+    const view = await service.getHostView(HA, session().id);
+    expect(view.speedScoring).toBe(true);
+  });
+
+  it('phiên 30 giây bật điểm tốc độ: đúng ở giây 6 được 90, gần hết giờ (giây 30) được 50, sai được 0', async () => {
+    const { service, repo } = await setup();
+    const full = repo as unknown as jest.Mocked<LiveRepository>;
+    const insert = jest.fn().mockResolvedValue({
+      created: true,
+      answer: { choice: 1, response: null, answeredAt: NOW },
+    });
+    full.insertAnswerIfAbsent = insert;
+    full.findParticipantByTokenHash = jest
+      .fn()
+      .mockResolvedValue(participantRow());
+
+    // Trả lời đúng sau 6 giây (t = 6000ms, T = 30s) → 90 điểm.
+    full.findSessionById.mockResolvedValue(
+      session({
+        status: 'RUNNING',
+        speedScoring: true,
+        questionDuration: 30,
+        currentIndex: 0,
+        questionStartedAt: new Date(NOW.getTime() - 6_000),
+      }),
+    );
+    await service.answer(session().id, 'tok', 0, { choice: 1 });
+    expect(insert).toHaveBeenLastCalledWith(
+      expect.objectContaining({ correct: true, points: 90 }),
+    );
+
+    // Trả lời đúng ở sát giây 30 (t = 29900ms, trước khi khoá) → 50 điểm.
+    full.findSessionById.mockResolvedValue(
+      session({
+        status: 'RUNNING',
+        speedScoring: true,
+        questionDuration: 30,
+        currentIndex: 0,
+        questionStartedAt: new Date(NOW.getTime() - 29_900),
+      }),
+    );
+    await service.answer(session().id, 'tok', 0, { choice: 1 });
+    expect(insert).toHaveBeenLastCalledWith(
+      expect.objectContaining({ correct: true, points: 50 }),
+    );
+
+    // Trả lời sai sau 1 giây → 0 điểm.
+    full.findSessionById.mockResolvedValue(
+      session({
+        status: 'RUNNING',
+        speedScoring: true,
+        questionDuration: 30,
+        currentIndex: 0,
+        questionStartedAt: new Date(NOW.getTime() - 1_000),
+      }),
+    );
+    await service.answer(session().id, 'tok', 0, { choice: 0 });
+    expect(insert).toHaveBeenLastCalledWith(
+      expect.objectContaining({ correct: false, points: 0 }),
+    );
+  });
+
+  it('chế độ tự động tính t từ mốc mở câu của riêng người tham gia (RB-38)', async () => {
+    const { service, repo } = await setup();
+    const full = repo as unknown as jest.Mocked<LiveRepository>;
+    const insert = jest.fn().mockResolvedValue({
+      created: true,
+      answer: { choice: 1, response: null, answeredAt: NOW },
+    });
+    full.insertAnswerIfAbsent = insert;
+    full.moveParticipant = jest.fn().mockResolvedValue(true);
+    full.countUnfinished = jest.fn().mockResolvedValue(1);
+    full.countTimedOut = jest.fn().mockResolvedValue(0);
+
+    // Người chơi mở câu 0 cách đây 12 giây (T = 30s) → 100 × (1 − 0.5 × 12/30) = 80 điểm.
+    full.findParticipantByTokenHash = jest.fn().mockResolvedValue(
+      participantRow({
+        currentIndex: 0,
+        questionStartedAt: new Date(NOW.getTime() - 12_000),
+      }),
+    );
+    full.findSessionById.mockResolvedValue(
+      session({
+        status: 'RUNNING',
+        advanceMode: 'AUTO',
+        speedScoring: true,
+        questionDuration: 30,
+        questions: twoQuestions(),
+        questionStartedAt: null,
+      }),
+    );
+
+    await service.answer(session().id, 'tok', 0, { choice: 1 });
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ correct: true, points: 80 }),
+    );
+  });
+
+  it('gửi lặp hay chuyển câu sớm không đổi điểm đã nhận (RB-27)', async () => {
+    const { service, repo } = await setup();
+    const full = repo as unknown as jest.Mocked<LiveRepository>;
+    const earlier = new Date(NOW.getTime() - 5_000);
+    full.findParticipantByTokenHash = jest.fn().mockResolvedValue(
+      participantRow({
+        answers: [
+          {
+            participantId: participantRow().id,
+            questionIndex: 0,
+            choice: 1,
+            response: null,
+            correct: true,
+            points: 90,
+            answeredAt: earlier,
+            hiddenAt: null,
+          },
+        ],
+      }),
+    );
+    full.insertAnswerIfAbsent = jest.fn();
+
+    const res = await service.answer(session().id, 'tok', 0, { choice: 1 });
+    expect(res).toEqual({
+      outcome: 'DUPLICATE',
+      choice: 1,
+      answeredAt: earlier.toISOString(),
+    });
+    expect(full.insertAnswerIfAbsent).not.toHaveBeenCalled();
+  });
+
   it.todo(
     'thêm đáp án chấp nhận sau khi kết thúc: câu được tính đúng nhận điểm theo t đã lưu (RB-104)',
   );

@@ -80,6 +80,7 @@ export type HistoryLiveRecord = LiveParticipantWithAnswers & {
     LiveSession,
     'id' | 'title' | 'questions' | 'status' | 'endedAt'
   > & {
+    speedScoring?: boolean;
     quiz: Pick<Quiz, 'title'>;
     classroom: Pick<Classroom, 'name'> | null;
   };

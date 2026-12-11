@@ -2081,5 +2081,43 @@ describe('ReportsService', () => {
       ]);
       expect(report.questionCount).toBe(5);
     });
+
+    it('phiên bật điểm tốc độ (RB-110): leaderboard và báo cáo cộng điểm đã lưu, độ chính xác vẫn theo số câu đúng', async () => {
+      const { service, repo } = await setup();
+      const fast = participant({
+        id: 'fast',
+        name: 'An',
+        choices: [ALL_CORRECT[0], ALL_CORRECT[1], null, null, null],
+      });
+      fast.answers[0].points = 95;
+      fast.answers[1].points = 90;
+      const slow = participant({
+        id: 'slow',
+        name: 'Bình',
+        choices: [ALL_CORRECT[0], ALL_CORRECT[1], null, null, null],
+      });
+      slow.answers[0].points = 60;
+      slow.answers[1].points = 55;
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          speedScoring: true,
+          participants: [slow, fast],
+        }),
+      );
+
+      const board = await service.getLeaderboard(HA, SESSION_ID);
+      expect(board.rows).toMatchObject([
+        { participantId: 'fast', rank: 1, score: 185, correctCount: 2 },
+        { participantId: 'slow', rank: 2, score: 115, correctCount: 2 },
+      ]);
+
+      const report = await service.getLiveReport(HA, SESSION_ID);
+      expect(report.participants).toMatchObject([
+        { id: 'fast', rank: 1, score: 185, correctCount: 2, accuracy: 40 },
+        { id: 'slow', rank: 2, score: 115, correctCount: 2, accuracy: 40 },
+      ]);
+      expect(report.averageScore).toBe(150);
+      expect(report.averageAccuracy).toBe(40);
+    });
   });
 });
