@@ -15,7 +15,7 @@ import {
   isApiError,
   isTransientError,
   retryTransient,
-  setAccountSuspendedHandler,
+  setApiErrorHandler,
   setDevAccountId,
 } from './api';
 import { getSupabase, signOut as supabaseSignOut } from './supabase';
@@ -67,6 +67,12 @@ type SessionState = {
    * khoản đã bị cấm) và giữ `message` (câu máy chủ trả) để trang đăng nhập hiện.
    */
   endSuspended: (message: string) => Promise<void>;
+  /**
+   * API trả 403 TERMS_NOT_ACCEPTED (RB-62) ở request bất kỳ: hồ sơ tải trước khi điều khoản đổi phiên bản, hay trang
+   * khách gọi bằng tài khoản (vào live, xem quiz công khai). Đánh dấu `me.mustAcceptTerms` để màn chặn hiện trang điều
+   * khoản ngay; chưa có hồ sơ thì tải lại /me (route này được miễn).
+   */
+  requireTerms: () => void;
 };
 
 export const useSession = create<SessionState>()((set, get) => ({
@@ -167,6 +173,14 @@ export const useSession = create<SessionState>()((set, get) => ({
       // Không xoá được phiên lưu trên trình duyệt: lần gọi API sau vẫn bị từ chối và quay lại đây.
     }
   },
+  requireTerms: () => {
+    const me = get().me;
+    if (!me) {
+      void get().load();
+      return;
+    }
+    if (!me.mustAcceptTerms) set({ me: { ...me, mustAcceptTerms: true } });
+  },
 }));
 
 let started = false;
@@ -174,8 +188,12 @@ let started = false;
 export function startSession() {
   if (started) return;
   started = true;
-  setAccountSuspendedHandler(
+  setApiErrorHandler(
+    'ACCOUNT_SUSPENDED',
     (e) => void useSession.getState().endSuspended(errorMessage(e)),
+  );
+  setApiErrorHandler('TERMS_NOT_ACCEPTED', () =>
+    useSession.getState().requireTerms(),
   );
   void useSession.getState().load();
   getSupabase()?.auth.onAuthStateChange((event) => {

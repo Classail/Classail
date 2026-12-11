@@ -1,4 +1,4 @@
-import type { FieldError, ProblemDetails } from '@aquora/contracts';
+import type { ErrorCode, FieldError, ProblemDetails } from '@aquora/contracts';
 import { getSupabase } from './supabase';
 import { tr, useLocale } from './i18n/core';
 import { ERROR_MESSAGES_EN } from './i18n/errors';
@@ -31,15 +31,18 @@ export class ApiError extends Error {
 }
 
 /**
- * Gọi khi API trả 403 ACCOUNT_SUSPENDED (tài khoản bị quản trị nền tảng khoá, RB-118) ở bất kỳ request nào. Phiên
- * đăng nhập (session.ts) đăng ký để đăng xuất và báo lý do ở trang đăng nhập; lỗi vẫn được ném cho nơi gọi.
+ * Xử lý chung theo mã lỗi, gọi ở bất kỳ request nào trước khi ném lỗi cho nơi gọi. Phiên đăng nhập (session.ts) đăng
+ * ký: ACCOUNT_SUSPENDED (tài khoản bị quản trị nền tảng khoá, RB-118) đăng xuất và báo lý do ở trang đăng nhập;
+ * TERMS_NOT_ACCEPTED (chưa đồng ý điều khoản, RB-62) đánh dấu hồ sơ để màn chặn hiện trang điều khoản.
  */
-let accountSuspendedHandler: ((error: ApiError) => void) | null = null;
+const apiErrorHandlers = new Map<ErrorCode, (error: ApiError) => void>();
 
-export function setAccountSuspendedHandler(
+export function setApiErrorHandler(
+  code: ErrorCode,
   handler: ((error: ApiError) => void) | null,
 ) {
-  accountSuspendedHandler = handler;
+  if (handler) apiErrorHandlers.set(code, handler);
+  else apiErrorHandlers.delete(code);
 }
 
 /** Câu lỗi mất kết nối theo ngôn ngữ đang chọn. */
@@ -152,7 +155,7 @@ async function send(path: string, opts: ApiOptions): Promise<Response> {
       problem?.detail ?? problem?.title ?? tr(common, 'error.server'),
       problem?.errors ?? [],
     );
-    if (error.code === 'ACCOUNT_SUSPENDED') accountSuspendedHandler?.(error);
+    apiErrorHandlers.get(error.code as ErrorCode)?.(error);
     throw error;
   }
   return response;
