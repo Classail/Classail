@@ -4,7 +4,7 @@
       "baseUrl": "http://localhost:3333/api/v1",
       "supabaseUrl": "https://bzcskljblzkbwaoassyh.supabase.co",
       "publishableKey": "sb_publishable_yU6UhT7QlepNCmmSFStDSA_sLPrmXXy",
-      "seedPassword": "Aquora@2026"
+      "seedPassword": "{{$dotenv SEED_PASSWORD}}"
     },
     "local": {
       "baseUrl": "http://localhost:3333/api/v1"

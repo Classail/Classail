@@ -284,7 +284,7 @@ Mô-đun gồm: đăng ký tổ chức theo gói ở web (`/org/new`, A-01); m�
   3. Với `role` = "OWNER".
   4. Với một email dài 255 ký tự.
   5. `PATCH /organizations/{hcmus}/members/{id}` với `role` = "OWNER".
-  6. `POST /activations/{token}` với `name` = " ", `password` = "Aquora@2026".
+  6. `POST /activations/{token}` với `name` = " ", `password` hợp lệ bất kỳ.
   7. Với `name` = "Nguyễn Văn An", `password` = "1234567" rồi `password` 73 ký tự.
 - Kết quả mong đợi:
   - Bước 1 đến 5: 400 `VALIDATION_FAILED`, thông báo tiếng Việt: "Nhập ít nhất một email.", "Mỗi lần mời tối đa 50 email.", "Vai trò chỉ là Giảng viên, Người học hoặc Quản trị viên.", "Email tối đa 254 ký tự.", "Chỉ đổi vai trò giữa Giảng viên và Người học."

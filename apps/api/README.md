@@ -27,7 +27,7 @@ Request mẫu cho mọi endpoint nằm ở `apps/api/http/`, mỗi mô-đun mộ
 3. Bấm **Send Request** trên request đăng nhập ở đầu tệp trước. Token Supabase lấy được dùng cho các request sau trong cùng tệp; hết hạn sau 1 giờ thì chạy lại.
 4. Request tạo mới (`createQuiz`, `createLive`…) có `# @name`; các request sau lấy id, version, PIN từ phản hồi của nó. Biến của REST Client chỉ có hiệu lực trong một tệp.
 
-Tài khoản mẫu do `db-seed` tạo, mật khẩu `Aquora@2026`:
+Tài khoản mẫu do `db-seed` tạo, mật khẩu là `SEED_PASSWORD` trong `apps/api/.env` (hỏi chủ dự án; Supabase dev và staging dùng chung mật khẩu này, `docs/staging.md`):
 
 | Email                                                                                          | Vai trò                                                               |
 | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |

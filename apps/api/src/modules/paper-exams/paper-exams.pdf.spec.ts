@@ -12,6 +12,10 @@ import type { RosterStudent } from './paper-exams.repository';
 
 const EXAM_ID = '33333333-3333-4333-8333-333333333333';
 
+// Vẽ PDF nhiều trang mất vài giây; trên runner CI test nhận dạng ảnh (paper-exams.recognizer.spec.ts) chạy song song
+// chiếm CPU nên giới hạn mặc định 5 giây của Jest làm test này đỏ ngẫu nhiên.
+jest.setTimeout(30_000);
+
 describe('DefaultPaperExamPdfRenderer', () => {
   let renderer: DefaultPaperExamPdfRenderer;
 
