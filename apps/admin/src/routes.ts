@@ -18,6 +18,7 @@ export const P = {
   systemAccount: (id: string) => `/system/accounts/${id}`, // chi tiết tài khoản (F70)
   systemAi: '/system/ai', // chi phí AI (F71)
   systemNotices: '/system/notices', // thông báo hệ thống (F72)
+  systemLti: '/system/lti', // tích hợp LMS qua LTI 1.3 (F95)
 } as const;
 
 /** Địa chỉ web người học, giảng viên (apps/web). Máy dev chạy web ở cổng 3000. */

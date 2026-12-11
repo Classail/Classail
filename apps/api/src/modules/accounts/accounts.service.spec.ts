@@ -845,6 +845,8 @@ describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
       notification: many(),
       quizPlay: many(),
       quizRating: many(),
+      ltiUserLink: many(),
+      ltiResourceLinkMember: many(),
     };
     const repo = new AccountsPrismaRepository({
       db: {
@@ -856,6 +858,13 @@ describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
       where: { accountId: ACCOUNT_ID },
     });
     expect(tx.quizRating.deleteMany).toHaveBeenCalledWith({
+      where: { accountId: ACCOUNT_ID },
+    });
+    // Ghép với LMS (ADR-0013): xoá để LMS không mở lại vào tài khoản đã xoá, không gửi điểm.
+    expect(tx.ltiUserLink.deleteMany).toHaveBeenCalledWith({
+      where: { accountId: ACCOUNT_ID },
+    });
+    expect(tx.ltiResourceLinkMember.deleteMany).toHaveBeenCalledWith({
       where: { accountId: ACCOUNT_ID },
     });
   });
@@ -906,6 +915,8 @@ describe('AccountsPrismaRepository chặn xoá quản trị viên (SCRUM-288)', 
       notification: many(),
       quizPlay: many(),
       quizRating: many(),
+      ltiUserLink: many(),
+      ltiResourceLinkMember: many(),
     };
     const repo = new AccountsPrismaRepository({
       db: { $transaction: (fn: (t: typeof tx) => Promise<void>) => fn(tx) },

@@ -18,6 +18,7 @@ Mỗi quyết định kỹ thuật có đánh đổi quan trọng được ghi m
 | [0010](0010-mo-hinh-ai-kiem-duyet-quiz.md) | Mô hình AI kiểm duyệt quiz công khai, chọn nhà cung cấp bằng biến môi trường     | Đề xuất    |
 | [0011](0011-lop-hanh-vi-react-aria.md)     | Lớp hành vi component (bàn phím, focus, ARIA) bằng react-aria-components         | Đã chốt    |
 | [0012](0012-luu-tru-tep-r2-va-supabase.md) | Hai kho tệp: Cloudflare R2 cho ảnh bìa quiz, Supabase Storage cho tệp nhỏ ít đọc | Đề xuất    |
+| [0013](0013-tich-hop-lms-lti.md)           | Tích hợp LMS qua LTI 1.3, cấu hình và bật tắt trong trang quản trị               | Đề xuất    |
 
 ## Mẫu
 

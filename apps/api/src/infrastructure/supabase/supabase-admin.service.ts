@@ -11,6 +11,8 @@ export interface CreateAuthUserInput {
   password?: string;
   /** true: coi như đã xác minh email (người được mời, dữ liệu mẫu). */
   emailConfirmed: boolean;
+  /** Thêm vào user_metadata, ví dụ đánh dấu tài khoản tạo từ LMS (tích hợp LTI, F95). */
+  metadata?: Record<string, string>;
 }
 
 export type StorageError = { message: string } | null;
@@ -113,11 +115,29 @@ export class SupabaseAdminService {
       email: input.email,
       password: input.password,
       email_confirm: input.emailConfirmed,
-      user_metadata: { name: input.name },
+      user_metadata: { ...input.metadata, name: input.name },
     });
     if (error || !data.user)
       throw new Error(`Supabase createUser: ${error?.message}`);
     return data.user.id;
+  }
+
+  /**
+   * Tích hợp LTI (F95): sinh link đăng nhập một lần cho người dùng đã có (không gửi email), trả `hashed_token` để
+   * web gọi `verifyOtp({ token_hash, type: 'email' })`. Chỉ gọi cho email đã có tài khoản: với email lạ Supabase tự tạo
+   * người dùng (docs/research/lti-moodle.md mục 10.2).
+   */
+  async magicLinkTokenHash(email: string): Promise<string> {
+    const { data, error } = await this.admin.generateLink({
+      type: 'magiclink',
+      email,
+    });
+    const hash = data?.properties?.hashed_token;
+    if (error || !hash)
+      throw new Error(
+        `Supabase generateLink: ${error?.message ?? 'không có hashed_token'}`,
+      );
+    return hash;
   }
 
   /**

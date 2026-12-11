@@ -166,6 +166,33 @@ export class Env {
   @IsOptional()
   @IsNumber()
   ESSAY_AI_BUDGET_MONTH_USD?: number;
+
+  // Tích hợp LMS qua LTI 1.3 (F95, ADR-0013). Các LMS (Moodle, Canvas…) và công tắc bật tắt nằm trong database, quản
+  // trị nền tảng sửa ở apps/admin; ở đây chỉ có khoá và địa chỉ của Aquora. Thiếu một trong ba biến thì LMS không mở
+  // được Aquora (trang quản trị báo "chưa cấu hình khoá").
+
+  /** Khoá riêng RSA của Aquora (PEM PKCS#8, xuống dòng viết \n). Chỉ ở máy chủ, không commit, không lưu database. */
+  @IsOptional()
+  @IsString()
+  LTI_PRIVATE_KEY?: string;
+
+  /** kid của khoá trong JWKS của Aquora; đổi kid khi xoay khoá. */
+  @IsOptional()
+  @IsString()
+  LTI_KEY_ID?: string;
+
+  /**
+   * Redirection URI đăng ký với LMS, cũng là địa chỉ nhận launch: https://<api>/api/v1/lti/launch. Initiate login URL
+   * và Public keyset URL suy ra cùng thư mục (…/lti/login, …/lti/jwks).
+   */
+  @IsOptional()
+  @IsString()
+  LTI_TOOL_URL?: string;
+
+  /** Trang web nhận vé sau launch; mặc định origin đầu tiên của WEB_ORIGIN. */
+  @IsOptional()
+  @IsString()
+  LTI_WEB_URL?: string;
 }
 
 /**

@@ -202,6 +202,9 @@ export class AccountsPrismaRepository implements AccountsRepository {
       // Lượt tự chơi và đánh giá sao gắn với tài khoản (RB-102, docs/operations/data-policy.md mục 6).
       await tx.quizPlay.deleteMany({ where: { accountId } });
       await tx.quizRating.deleteMany({ where: { accountId } });
+      // Ghép với người dùng LMS (sub) và danh sách người đã mở hoạt động LMS (ADR-0013): không gửi điểm, không ghép lại.
+      await tx.ltiUserLink.deleteMany({ where: { accountId } });
+      await tx.ltiResourceLinkMember.deleteMany({ where: { accountId } });
     });
   }
 

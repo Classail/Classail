@@ -23,3 +23,4 @@ export * from './lib/exam-clock';
 export * from './lib/platform-admin';
 export * from './lib/platform-system';
 export * from './lib/tournaments';
+export * from './lib/lti';

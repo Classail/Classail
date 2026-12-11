@@ -353,6 +353,8 @@ model Account {
   examParticipations ExamParticipant[]
   tournamentsOwned   Tournament[]
   tournamentEntries  TournamentParticipant[]
+  ltiUserLinks       LtiUserLink[]
+  ltiLinkMembers     LtiResourceLinkMember[]
 
   @@map("accounts")
 }
@@ -381,6 +383,7 @@ model Organization {
   classes        Classroom[]
   activeAccounts Account[]         @relation("ActiveOrganization")
   subscriptions  OrgSubscription[]
+  ltiPlatforms   LtiPlatform[]
   systemNotices  SystemNotice[]
 
   @@index([planId])
@@ -679,12 +682,13 @@ model Assignment {
   /// AntiCheatSettings ở @aquora/contracts, chốt lúc giao (RB-107); null: không bật biện pháp nào.
   antiCheat        Json?            @map("anti_cheat")
 
-  owner           Account               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  quiz            Quiz                  @relation(fields: [quizId], references: [id], onDelete: Restrict)
-  classroom       Classroom?            @relation(fields: [classId], references: [id], onDelete: SetNull)
-  recipients      AssignmentRecipient[]
-  attempts        Attempt[]
-  tournamentRound TournamentRound?
+  owner            Account               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  quiz             Quiz                  @relation(fields: [quizId], references: [id], onDelete: Restrict)
+  classroom        Classroom?            @relation(fields: [classId], references: [id], onDelete: SetNull)
+  recipients       AssignmentRecipient[]
+  attempts         Attempt[]
+  tournamentRound  TournamentRound?
+  ltiResourceLinks LtiResourceLink[]
 
   @@index([ownerId])
   @@index([classId])
@@ -1437,4 +1441,142 @@ model TournamentRound {
 
   @@unique([tournamentId, roundIndex])
   @@map("tournament_rounds")
+}
+
+// ---------- Công tắc tính năng, tích hợp LMS qua LTI 1.3 (F95, ADR-0013) ----------
+
+/// Công tắc tính năng toàn hệ thống, quản trị nền tảng bật tắt trong apps/admin, có hiệu lực ngay không cần deploy.
+/// Không có dòng nghĩa là tắt. Khoá dùng: `lti` (tích hợp LMS).
+model FeatureFlag {
+  key         String   @id
+  enabled     Boolean  @default(false)
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("feature_flags")
+}
+
+/// Loại LMS: chỉ đổi nhãn và gợi ý ở trang quản trị, mọi loại cùng một luồng LTI 1.3.
+enum LtiVendor {
+  MOODLE
+  CANVAS
+  BLACKBOARD
+  BRIGHTSPACE
+  SCHOOLOGY
+  SAKAI
+  OTHER
+}
+
+/// Một LMS đăng ký Aquora làm công cụ LTI 1.3 (giá trị ở trang cấu hình công cụ của LMS). Khoá riêng của Aquora không
+/// nằm ở đây mà ở biến môi trường máy chủ.
+model LtiPlatform {
+  id            String    @id @default(uuid()) @db.Uuid
+  name          String
+  vendor        LtiVendor @default(OTHER)
+  /// Platform ID (`iss`), lưu không có dấu / cuối.
+  issuer        String
+  clientId      String    @map("client_id")
+  deploymentIds String[]  @map("deployment_ids")
+  authUrl       String    @map("auth_url")
+  tokenUrl      String    @map("token_url")
+  jwksUrl       String    @map("jwks_url")
+  /// Tên miền email được ghép hoặc tạo tài khoản, chữ thường, gồm cả tên miền con khi so.
+  emailDomains  String[]  @map("email_domains")
+  /// Tổ chức nhận người học do LMS tạo tài khoản (vai trò Người học).
+  orgId         String?   @map("org_id") @db.Uuid
+  enabled       Boolean   @default(true)
+  lastLaunchAt  DateTime? @map("last_launch_at") @db.Timestamptz(3)
+  createdById   String?   @map("created_by_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org           Organization?     @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  userLinks     LtiUserLink[]
+  resourceLinks LtiResourceLink[]
+  sessions      LtiSession[]
+
+  @@unique([issuer, clientId])
+  @@map("lti_platforms")
+}
+
+/// Người dùng LMS (`sub` chỉ duy nhất trong một nền tảng) đã ghép với tài khoản Aquora. Xoá khi xoá tài khoản (RB-63).
+model LtiUserLink {
+  id         String   @id @default(uuid()) @db.Uuid
+  platformId String   @map("platform_id") @db.Uuid
+  sub        String
+  accountId  String   @map("account_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  platform LtiPlatform @relation(fields: [platformId], references: [id], onDelete: Cascade)
+  account  Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([platformId, sub])
+  @@index([accountId])
+  @@map("lti_user_links")
+}
+
+/// Một hoạt động LMS gắn với một bài giao Aquora, kèm cột điểm AGS (lineitem) nếu LMS bật gửi điểm.
+model LtiResourceLink {
+  id             String   @id @default(uuid()) @db.Uuid
+  platformId     String   @map("platform_id") @db.Uuid
+  /// `resource_link.id` của LMS.
+  resourceLinkId String   @map("resource_link_id")
+  assignmentId   String   @map("assignment_id") @db.Uuid
+  contextId      String?  @map("context_id")
+  contextTitle   String?  @map("context_title")
+  /// URL cột điểm; null khi LMS không bật gửi điểm cho hoạt động.
+  lineitemUrl    String?  @map("lineitem_url")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  platform   LtiPlatform             @relation(fields: [platformId], references: [id], onDelete: Cascade)
+  assignment Assignment              @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  members    LtiResourceLinkMember[]
+
+  @@unique([platformId, resourceLinkId])
+  @@index([assignmentId])
+  @@map("lti_resource_links")
+}
+
+/// Người học đã mở hoạt động từ LMS: nhận điểm về cột điểm của hoạt động đó khi bài đóng.
+model LtiResourceLinkMember {
+  linkId      String    @map("link_id") @db.Uuid
+  accountId   String    @map("account_id") @db.Uuid
+  /// `sub` của người học trên LMS (userId khi gửi Score).
+  sub         String
+  /// Kết quả lần gửi điểm gần nhất: mã HTTP của LMS, hoặc null khi chưa gửi hay lỗi mạng.
+  scoreStatus Int?      @map("score_status")
+  scoreSentAt DateTime? @map("score_sent_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  link    LtiResourceLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  account Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@id([linkId, accountId])
+  @@index([accountId])
+  @@map("lti_resource_link_members")
+}
+
+/// STATE: state và nonce từ bước login tới launch (10 phút). TICKET: vé chuyển phiên sang web (60 giây).
+/// DEEP_LINK: phiên chọn nội dung của giảng viên (30 phút).
+enum LtiSessionKind {
+  STATE
+  TICKET
+  DEEP_LINK
+}
+
+/// Dữ liệu tạm của luồng LTI, dùng một lần (xoá khi đọc), để nhiều instance API dùng chung. Không lưu id_token gốc.
+model LtiSession {
+  /// state (STATE), SHA-256 của vé (TICKET), uuid (DEEP_LINK).
+  id         String         @id
+  kind       LtiSessionKind
+  platformId String         @map("platform_id") @db.Uuid
+  data       Json
+  expiresAt  DateTime       @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  platform LtiPlatform @relation(fields: [platformId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("lti_sessions")
 }
