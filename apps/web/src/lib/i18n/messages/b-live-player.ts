@@ -71,6 +71,7 @@ export const bLivePlayer = defineMessages(
       afterTimeFailed:
         'Không tải được trạng thái sau khi hết giờ. Đang thử lại…',
       boardFailed: 'Không tải được kết quả cuối phiên.',
+      resultFailed: 'Không tải được phần giải thích đáp án.',
       avatarSaved: 'Đã lưu nhân vật',
       avatarFailed: 'Không lưu được nhân vật.',
       answerReceived: 'Đáp án đã được nhận. Đang tải lại trạng thái…',
@@ -120,6 +121,9 @@ export const bLivePlayer = defineMessages(
       player: 'Người tham gia',
       you: ' (bạn)',
       outsideTop: 'Bạn xếp hạng {rank} với {score} điểm, ngoài top 10.',
+      review: 'Xem lại giải thích từng câu',
+      questionLine: 'Câu {n} · {text}',
+      explanation: 'Giải thích: {text}',
     },
     outcome: {
       correct: 'Đúng',
@@ -226,6 +230,7 @@ export const bLivePlayer = defineMessages(
         'Live connection lost. Reconnecting; checking every 10 seconds.',
       afterTimeFailed: "Couldn't load the status after time ran out. Retrying…",
       boardFailed: "Couldn't load the final results.",
+      resultFailed: "Couldn't load the answer explanations.",
       avatarSaved: 'Character saved',
       avatarFailed: "Couldn't save your character.",
       answerReceived: 'Answer received. Reloading status…',
@@ -277,6 +282,9 @@ export const bLivePlayer = defineMessages(
       you: ' (you)',
       outsideTop:
         'You placed {rank} with {score, plural, one {# point} other {# points}}, outside the top 10.',
+      review: 'Review answer explanations',
+      questionLine: 'Question {n} · {text}',
+      explanation: 'Explanation: {text}',
     },
     outcome: {
       correct: 'Correct',

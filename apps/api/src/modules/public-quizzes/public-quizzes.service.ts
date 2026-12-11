@@ -173,9 +173,8 @@ export class PublicQuizzesService {
           ? correctAnswer.choice
           : null,
       correctAnswer,
-      // TODO(SCRUM-248): trả question.explanation (null khi câu không có giải thích, RB-103). Chỉ câu vừa chấm, không
-      //   trả ở GET /public-quizzes/{id} (toPublicQuizDetail) vì lúc đó người chơi chưa trả lời.
-      explanation: null,
+      // Chỉ câu vừa chấm được nhận giải thích; GET /public-quizzes/{id} vẫn đi qua toQuestionForPlayer.
+      explanation: question.explanation ?? null,
     };
   }
 

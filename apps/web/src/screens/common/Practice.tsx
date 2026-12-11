@@ -405,6 +405,20 @@ export function PracticePage() {
               })}
         </p>
       )}
+      {revealed && result?.explanation && (
+        <Card
+          style={{
+            padding: 16,
+            borderLeft: '4px solid var(--primary)',
+            background: 'var(--primary-bg)',
+          }}
+        >
+          <p className="sm md">{t('practice.explanation')}</p>
+          <p className="sm" style={{ margin: '6px 0 0' }}>
+            {result.explanation}
+          </p>
+        </Card>
+      )}
       <div ref={nextRef}>
         <Button
           full

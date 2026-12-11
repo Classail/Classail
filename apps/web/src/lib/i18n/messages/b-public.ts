@@ -105,6 +105,7 @@ export const bPublic = defineMessages(
       true: 'Đúng',
       false: 'Sai',
       pollNoted: 'Đã ghi nhận. Câu thăm dò không có đáp án đúng.',
+      explanation: 'Giải thích đáp án',
       unsupported:
         'Dạng câu này chưa chơi được ở trang tự chơi. Bấm Câu tiếp để bỏ qua; câu không tính điểm.',
     },
@@ -218,6 +219,7 @@ export const bPublic = defineMessages(
       true: 'True',
       false: 'False',
       pollNoted: "Answer recorded. Polls don't have a correct answer.",
+      explanation: 'Answer explanation',
       unsupported:
         "This question type isn't available in solo play yet. Select Next question to skip it; it isn't scored.",
     },

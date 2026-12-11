@@ -553,7 +553,7 @@ Mô-đun gồm giao bài cho lớp hoặc bằng link, vòng đời MỞ → Đ�
 - Kết quả mong đợi:
   - `items[0].explanation` là giải thích lúc giao ("Con trỏ lưu địa chỉ của biến."), không phải "Nội dung mới"; câu không có giải thích trả `explanation` null.
   - Trang kết quả hiện giải thích cạnh đáp án đúng của câu 1 và câu 3.
-- Ghi chú: code hiện `toAttemptResult` chưa trả `explanation` (TODO(SCRUM-248) ở `assignments.mapper.ts`).
+- Ghi chú: `toAttemptResult` trả `explanation` từ bản chụp sau khi công bố; bản chụp cũ không có trường này thì trả `null`.
 
 ## TC-ASG-030: Đổi ID không đọc hay sửa được lượt và bài của người khác
 

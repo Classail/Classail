@@ -115,6 +115,9 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
               text: question.text,
               options: [...question.options],
               correctIndex: question.correctIndex,
+              ...(question.explanation !== undefined
+                ? { explanation: question.explanation }
+                : {}),
               position,
             })),
           },
@@ -182,6 +185,9 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
           text: question.text,
           options: [...question.options],
           correctIndex: question.correctIndex,
+          ...(question.explanation !== undefined
+            ? { explanation: question.explanation }
+            : {}),
         })),
       });
       return tx.quiz.findUniqueOrThrow({
@@ -366,6 +372,9 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
           text: question.text,
           options: [...question.options],
           correctIndex: question.correctIndex,
+          ...(question.explanation !== undefined
+            ? { explanation: question.explanation }
+            : {}),
         })),
       });
       const removed = await tx.quiz.deleteMany({

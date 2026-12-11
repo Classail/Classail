@@ -109,7 +109,7 @@ export class QuizzesService {
   /**
    * GET /quizzes/{id} — nội dung đầy đủ cho chủ sở hữu (T-02). Mẫu đã làm.
    * Ảnh bìa (RB-101): URL ký có hạn; bản sửa dùng ảnh bìa của quiz gốc.
-   * Giải thích đáp án (RB-103): chủ quiz luôn thấy `explanation` của từng câu (toQuestionInput, TODO(SCRUM-248)).
+   * Giải thích đáp án (RB-103): chủ quiz luôn thấy `explanation` của từng câu (toQuestionInput).
    * openActivityCount (RB-45): số bài giao OPEN cộng số phiên live chưa ENDED dùng quiz; bản sửa đếm theo quiz gốc vì
    * hoạt động gắn với quiz gốc. Web cảnh báo khi bật Công khai mà số này lớn hơn 0, không chặn; updateVisibility không
    * đổi hành vi.
@@ -149,8 +149,8 @@ export class QuizzesService {
    * PUT /quizzes/{id} — lưu bản nháp (T-02, BR-TEA-03).
    * Quy tắc: chủ sở hữu; chỉ sửa quiz DRAFT (quiz đã xuất bản sửa qua bản sửa, RB-04);
    * repo.saveDraft trả null thì ném VERSION_CONFLICT để giao diện báo có bản lưu mới hơn.
-   * TODO(SCRUM-248): lưu `explanation` từng câu (RB-103) qua toQuestionData và saveDraft; DTO đã nhận trường này và
-   *   chặn quá QUESTION_EXPLANATION_MAX_LENGTH ký tự, hiện bị bỏ qua khi ghi. Giải thích không phải đáp án nên không
+   * `explanation` được trim và lưu qua toQuestionData/saveDraft; DTO chặn quá QUESTION_EXPLANATION_MAX_LENGTH ký tự.
+   * Giải thích không phải đáp án nên không
    *   ảnh hưởng điều kiện xuất bản (validateQuestionInput) và không gửi tới AI kiểm duyệt (RB-99 chỉ xét tên, mô tả,
    *   câu hỏi, lựa chọn) trừ khi chủ dự án đổi RB-99.
    */

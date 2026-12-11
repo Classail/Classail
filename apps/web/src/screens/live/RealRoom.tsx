@@ -11,6 +11,7 @@ import type {
   AnswerValue,
   AnyQuestionForPlayer,
   LeaderboardView,
+  LiveParticipantResult,
   LiveQuestionOutcome,
   ParticipantStateView,
 } from '@aquora/contracts';
@@ -71,6 +72,8 @@ export default function RealRoom() {
   const [ready, setReady] = useState(false);
   const [board, setBoard] = useState<LeaderboardView | null>(null);
   const [boardError, setBoardError] = useState('');
+  const [myResult, setMyResult] = useState<LiveParticipantResult | null>(null);
+  const [myResultError, setMyResultError] = useState('');
   // Máy người học chỉ có tiếng ngắn, mặc định tắt để lớp không ồn (SCRUM-344).
   const sound = useSoundPlayer('player', PLAYER_SOUNDS);
   const busyRef = useRef(false);
@@ -232,10 +235,25 @@ export default function RealRoom() {
       );
     }
   }, [sid]);
+  const loadMyResult = useCallback(async () => {
+    const current = getParticipantToken(sid);
+    if (!current) return;
+    try {
+      setMyResult(await liveApi.myResult(sid, current));
+      setMyResultError('');
+    } catch (e) {
+      setMyResultError(
+        e instanceof Error ? e.message : tr(bLivePlayer, 'room.resultFailed'),
+      );
+    }
+  }, [sid]);
   const ended = state?.status === 'ENDED' && !state.kicked;
   useEffect(() => {
     if (ended && !board) void loadBoard();
   }, [ended, board, loadBoard]);
+  useEffect(() => {
+    if (ended && !myResult) void loadMyResult();
+  }, [ended, myResult, loadMyResult]);
 
   // Đúng sai chỉ công bố khi phiên kết thúc (RB-16): phát một tiếng theo kết quả của mình, đúng từ một nửa số câu
   // chấm điểm trở lên là tiếng "đúng". Chỉ khi phiên kết thúc lúc màn đang mở, tải lại trang không phát lại.
@@ -626,7 +644,13 @@ export default function RealRoom() {
             </h1>
             <p>{t('room.thanks', { name: state.participant.name })}</p>
             {board ? (
-              <FinalResult board={board} questionCount={state.questionCount} />
+              <FinalResult
+                board={board}
+                questionCount={state.questionCount}
+                result={myResult}
+                resultError={myResultError}
+                onRetryResult={() => void loadMyResult()}
+              />
             ) : boardError ? (
               <div role="alert" style={{ width: '100%' }}>
                 <p>{boardError}</p>
@@ -667,9 +691,15 @@ export default function RealRoom() {
 function FinalResult({
   board,
   questionCount,
+  result,
+  resultError,
+  onRetryResult,
 }: {
   board: LeaderboardView;
   questionCount: number;
+  result: LiveParticipantResult | null;
+  resultError: string;
+  onRetryResult: () => void;
 }) {
   const t = useT(bLivePlayer);
   const { me } = board;
@@ -751,6 +781,51 @@ function FinalResult({
         !board.rows.some((row) => row.participantId === me.participantId) && (
           <p>{t('result.outsideTop', { rank: me.rank, score: me.score })}</p>
         )}
+      {result ? (
+        <Card style={{ overflow: 'hidden', width: '100%' }}>
+          <div
+            style={{
+              padding: '14px 16px',
+              borderBottom: '1px solid var(--border)',
+            }}
+          >
+            <span className="label">{t('result.review')}</span>
+          </div>
+          <ul>
+            {result.items.map((item, index) => (
+              <li
+                key={item.index}
+                style={{
+                  padding: '12px 16px',
+                  borderBottom:
+                    index < result.items.length - 1
+                      ? '1px solid var(--border)'
+                      : undefined,
+                }}
+              >
+                <div className="sm md">
+                  {t('result.questionLine', {
+                    n: item.index + 1,
+                    text: item.text,
+                  })}
+                </div>
+                {item.explanation && (
+                  <div className="cap" style={{ color: 'var(--primary)' }}>
+                    {t('result.explanation', { text: item.explanation })}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : resultError ? (
+        <div role="alert" style={{ width: '100%' }}>
+          <p>{resultError}</p>
+          <Button onClick={onRetryResult}>{t('room.reloadResults')}</Button>
+        </div>
+      ) : (
+        <p role="status">{t('room.loadingResults')}</p>
+      )}
     </>
   );
 }

@@ -88,7 +88,7 @@ Trạng thái: ⬜ chưa bắt đầu · 🟨 đang làm · ✅ đã xong
 | --------------------------------------------------------------- | ------------- | -------------------------- |
 | Ảnh bìa quiz                                                    | BR-22; RB-101 | ✅ (02/12)                 |
 | Đánh giá sao quiz công khai                                     | BR-23; RB-102 | ✅ (02/12)                 |
-| Giải thích đáp án                                               | BR-24; RB-103 | ⬜ khung `TODO(SCRUM-248)` |
+| Giải thích đáp án                                               | BR-24; RB-103 | ✅ SCRUM-248               |
 | Thêm đáp án chấp nhận cho câu điền rồi chấm lại                 | BR-25; RB-104 | ⬜ khung `TODO(SCRUM-249)` |
 | Sửa bài đã giao: đổi tên, mở lại                                | BR-26; RB-105 | ✅ (05/12)                 |
 | Cảnh báo khi bật Công khai quiz đang dùng cho hoạt động đang mở | RB-45         | ⬜ khung `TODO(SCRUM-251)` |

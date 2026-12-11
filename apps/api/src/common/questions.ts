@@ -16,17 +16,16 @@ import type { Prisma, Question } from '../generated/prisma/client';
 
 /**
  * Hàng của bảng questions mà các hàm dưới cần.
- * TODO(SCRUM-248): thêm 'explanation' (cột questions.explanation, RB-103) vào Pick; sửa các fixture test dựng QuestionRow.
+ * `explanation` là tuỳ chọn để các bản chụp JSON cũ không có trường này vẫn đọc được.
  */
 export type QuestionRow = Pick<
   Question,
   'type' | 'text' | 'options' | 'correctIndex' | 'details'
->;
+> &
+  Partial<Pick<Question, 'explanation'>>;
 
 /**
  * Dữ liệu ghi xuống bảng questions (thiếu quizId, position: repository tự thêm).
- * TODO(SCRUM-248): thêm `explanation: string | null` (RB-103) và để createDraft, saveDraft, applyRevision ở
- *   quizzes.prisma-repository ghi cột này (nhân bản, bản sửa, xuất bản bản sửa giữ giải thích).
  */
 export interface QuestionData {
   type: QuestionType;
@@ -34,6 +33,7 @@ export interface QuestionData {
   options: string[];
   correctIndex: number | null;
   details: Prisma.InputJsonValue | null;
+  explanation?: string | null;
 }
 
 /** Nội dung cột details theo dạng. SINGLE_CHOICE và POLL không dùng details (null). */
@@ -69,13 +69,30 @@ const detailsOf = <T>(row: QuestionRow) => (row.details ?? {}) as T;
 const four = (options: string[]) =>
   [0, 1, 2, 3].map((i) => options[i] ?? '') as [string, string, string, string];
 
+const normalizedExplanation = (value: unknown): string | null => {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed || null;
+};
+
+const hasExplanation = (value: object) =>
+  Object.prototype.hasOwnProperty.call(value, 'explanation');
+
+const explanationOf = (row: QuestionRow): string | null | undefined =>
+  hasExplanation(row) ? (row.explanation ?? null) : undefined;
+
 /**
  * Nội dung soạn → dữ liệu ghi bảng questions. Không kiểm tra hợp lệ: việc của validateQuestion (F18).
- * TODO(SCRUM-248): ghi `explanation` (RB-103): trim, chuỗi rỗng hoặc thiếu thành null. DTO đã chặn quá
- *   QUESTION_EXPLANATION_MAX_LENGTH ký tự; hiện giải thích gửi lên bị bỏ qua, không lưu.
  */
 export function toQuestionData(input: AnyQuestionInput): QuestionData {
-  const base = { text: input.text, correctIndex: null, details: null };
+  const base = {
+    text: input.text,
+    correctIndex: null,
+    details: null,
+    ...(hasExplanation(input)
+      ? { explanation: normalizedExplanation(input.explanation) }
+      : {}),
+  };
   switch (input.type) {
     case undefined:
     case 'SINGLE_CHOICE':
@@ -142,63 +159,76 @@ export function toQuestionData(input: AnyQuestionInput): QuestionData {
 
 /**
  * Hàng bảng questions → nội dung soạn cho chủ sở hữu (có đáp án). Câu cũ không có type trả SINGLE_CHOICE.
- * TODO(SCRUM-248): trả `explanation: row.explanation` (chủ quiz luôn thấy giải thích khi soạn, RB-103).
  */
 export function toQuestionInput(row: QuestionRow): AnyQuestionInput {
+  const explanation = explanationOf(row);
+  const withExplanation = <T extends object>(
+    input: T,
+  ): T & {
+    explanation?: string | null;
+  } => (explanation === undefined ? input : { ...input, explanation });
   switch (row.type) {
     case undefined:
     case 'SINGLE_CHOICE':
-      return {
+      return withExplanation({
         type: 'SINGLE_CHOICE',
         text: row.text,
         options: four(row.options),
         correctIndex: row.correctIndex,
-      };
+      });
     case 'MULTIPLE_CHOICE':
-      return {
+      return withExplanation({
         type: row.type,
         text: row.text,
         options: four(row.options),
         correctIndexes:
           detailsOf<{ correctIndexes?: number[] }>(row).correctIndexes ?? [],
-      };
+      });
     case 'TRUE_FALSE':
-      return {
+      return withExplanation({
         type: row.type,
         text: row.text,
         correct: detailsOf<{ correct?: boolean | null }>(row).correct ?? null,
-      };
+      });
     case 'FILL_IN': {
       const d =
         detailsOf<Partial<{ acceptedAnswers: string[] } & FillInMatching>>(row);
-      return {
+      return withExplanation({
         type: row.type,
         text: row.text,
         ...FILL_IN_DEFAULTS,
         ...d,
         acceptedAnswers: d.acceptedAnswers ?? [],
-      };
+      });
     }
     case 'ORDERING':
-      return { type: row.type, text: row.text, items: [...row.options] };
+      return withExplanation({
+        type: row.type,
+        text: row.text,
+        items: [...row.options],
+      });
     case 'MATCHING': {
       const rights = detailsOf<{ rights?: string[] }>(row).rights ?? [];
       const pairs: MatchingPair[] = row.options.map((left, i) => ({
         left,
         right: rights[i] ?? '',
       }));
-      return { type: row.type, text: row.text, pairs };
+      return withExplanation({ type: row.type, text: row.text, pairs });
     }
     case 'POLL':
-      return { type: row.type, text: row.text, options: [...row.options] };
+      return withExplanation({
+        type: row.type,
+        text: row.text,
+        options: [...row.options],
+      });
     case 'OPEN_ENDED':
-      return {
+      return withExplanation({
         type: row.type,
         text: row.text,
         maxLength:
           detailsOf<{ maxLength?: number }>(row).maxLength ??
           QUESTION_LIMITS.openEndedMaxLength.default,
-      };
+      });
   }
 }
 
@@ -206,40 +236,44 @@ export function toQuestionInput(row: QuestionRow): AnyQuestionInput {
  * Hàng bảng questions (đã hợp lệ, quiz đã xuất bản) → bản chụp lưu vào hoạt động (RB-04). ORDERING và MATCHING
  * trộn thứ tự hiện một lần ở đây; mọi người làm cùng hoạt động thấy cùng thứ tự. SINGLE_CHOICE giữ đúng dạng
  * QuestionSnapshot cũ (không thêm type) để code đang đọc bản chụp không đổi.
- * TODO(SCRUM-248): chép `explanation` vào bản chụp cho mọi dạng khi khác null (RB-04, RB-103); null thì bỏ trường để
- *   bản chụp câu không có giải thích giống hệt hiện nay. toQuestionForPlayer không bao giờ chép trường này (RB-16).
+ * `explanation` được chép khi khác null để bản chụp câu không có giải thích giữ nguyên dạng cũ.
+ * toQuestionForPlayer không bao giờ chép trường này (RB-16).
  */
 export function toQuestionSnapshot(
   row: QuestionRow,
   random = randomInt,
 ): AnyQuestionSnapshot {
   const input = toQuestionInput(row);
+  const withExplanation = <T extends object>(snapshot: T): T =>
+    input.explanation
+      ? { ...snapshot, explanation: input.explanation }
+      : snapshot;
   switch (input.type) {
     case undefined:
     case 'SINGLE_CHOICE':
-      return {
+      return withExplanation({
         text: input.text,
         options: input.options,
         correctIndex: input.correctIndex ?? 0,
-      };
+      });
     case 'TRUE_FALSE':
-      return {
+      return withExplanation({
         type: input.type,
         text: input.text,
         correct: input.correct ?? true,
-      };
+      });
     case 'ORDERING':
-      return {
+      return withExplanation({
         ...input,
         displayOrder: shuffledIndexes(input.items.length, random),
-      };
+      });
     case 'MATCHING':
-      return {
+      return withExplanation({
         ...input,
         rightOrder: shuffledIndexes(input.pairs.length, random),
-      };
+      });
     default:
-      return input;
+      return withExplanation(input);
   }
 }
 

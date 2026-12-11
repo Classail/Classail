@@ -73,6 +73,7 @@ export const eReport = defineMessages(
     correctOf: 'đúng · {correct}/{total}',
     notGraded: 'Không chấm điểm',
     openAnswers: 'Câu trả lời mở: {answers}',
+    explanation: 'Giải thích: {text}',
   },
   {
     title: 'Report',
@@ -145,5 +146,6 @@ export const eReport = defineMessages(
     correctOf: 'correct · {correct}/{total}',
     notGraded: 'Not graded',
     openAnswers: 'Open answers: {answers}',
+    explanation: 'Explanation: {text}',
   },
 );
