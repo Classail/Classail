@@ -1,4 +1,6 @@
 import type {
+  AddClassMemberRequest,
+  AddClassMemberResponse,
   AssignmentSummary,
   ClassDetail,
   ClassMemberView,
@@ -37,6 +39,13 @@ export const getClass = (classId: string) =>
 
 export const getClassMembers = (classId: string) =>
   api<ClassMemberView[]>(`/classes/${classId}/members`);
+
+/** Thêm một sinh viên vào lớp bằng form (BR-27, RB-106). */
+export const addClassMember = (classId: string, body: AddClassMemberRequest) =>
+  api<AddClassMemberResponse>(`/classes/${classId}/members`, {
+    method: 'POST',
+    body,
+  });
 
 /** Xem trước danh sách sinh viên import vào lớp (F11, SCRUM-146). */
 export const previewImportStudents = (

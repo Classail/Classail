@@ -9,7 +9,7 @@ import type {
   RotateCodeResponse,
   LiveForm,
 } from '@aquora/contracts';
-import { validateLiveForm } from '@aquora/contracts';
+import { STUDENT_ID_PATTERN, validateLiveForm } from '@aquora/contracts';
 import FormEditor from '../live/FormEditor';
 import { Link, useNavigate, useParams } from '@aquora/web-core/router';
 import {
@@ -20,6 +20,7 @@ import {
   QrCode,
   RefreshCw,
   Upload,
+  UserPlus,
   Users,
   UserX,
 } from 'lucide-react';
@@ -40,11 +41,17 @@ import {
 } from '@aquora/ui';
 import { P, BASE_URL } from '../../routes';
 import { FEATURES } from '../../lib/features';
-import { api, errorMessage, fieldErrors } from '@aquora/web-core/api';
+import {
+  api,
+  errorMessage,
+  fieldErrors,
+  isApiError,
+} from '@aquora/web-core/api';
 import { invalidateApiQueries, useApiQuery } from '@aquora/web-core/query';
 import { Forbidden } from './Gate';
 import { dayShort, dmy } from './format';
 import {
+  addClassMember,
   classQueryKey,
   getClass,
   getClassAssignments,
@@ -110,6 +117,18 @@ export default function ClassDetail() {
   const [renameErr, setRenameErr] = useState('');
   const [picker, setPicker] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [addForm, setAddForm] = useState({
+    studentId: '',
+    name: '',
+    email: '',
+  });
+  const [addErr, setAddErr] = useState<{
+    studentId?: string;
+    name?: string;
+    email?: string;
+    general?: string;
+  }>({});
   const [busy, setBusy] = useState(false);
   const [formDraft, setFormDraft] = useState<LiveForm | null>(null);
   const t = useT(eClass);
@@ -191,6 +210,65 @@ export default function ClassDetail() {
       const res = await resendAllActivations(cls.id);
       toast(t('detail.resendAllDone', { count: res.resentCount }));
     }, t('detail.resendFailed'));
+  };
+
+  const openAddStudent = () => {
+    setAddForm({ studentId: '', name: '', email: '' });
+    setAddErr({});
+    setAdding(true);
+  };
+
+  /** Thêm một sinh viên bằng form (POST /classes/{id}/members, RB-106). */
+  const submitAddStudent = async () => {
+    if (busy) return;
+    const studentId = addForm.studentId.trim();
+    const name = addForm.name.trim();
+    const email = addForm.email.trim().toLowerCase();
+    const nextErr: { studentId?: string; name?: string; email?: string } = {};
+    if (!STUDENT_ID_PATTERN.test(studentId))
+      nextErr.studentId = t('detail.addStudent.studentIdError');
+    if (!name) nextErr.name = t('detail.addStudent.nameRequired');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      nextErr.email = t('detail.addStudent.emailError');
+    if (nextErr.studentId || nextErr.name || nextErr.email) {
+      setAddErr(nextErr);
+      return;
+    }
+    setBusy(true);
+    setAddErr({});
+    try {
+      const res = await addClassMember(cls.id, { studentId, name, email });
+      setAdding(false);
+      void rosterChanged();
+      refreshTeacherClasses();
+      toast(
+        t(
+          res.accountCreated
+            ? 'detail.addStudent.doneNew'
+            : 'detail.addStudent.doneExisting',
+          { name: res.member.name },
+        ),
+      );
+    } catch (e) {
+      const fe = fieldErrors(e);
+      if (fe.studentId || fe.name || fe.email) {
+        setAddErr({
+          studentId: fe.studentId,
+          name: fe.name,
+          email: fe.email,
+        });
+      } else if (isApiError(e, 'STUDENT_ID_CONFLICT')) {
+        setAddErr({
+          studentId: errorMessage(e, t('detail.addStudent.failed')),
+        });
+      } else if (isApiError(e, 'CLASS_MEMBER_EXISTS')) {
+        setAddErr({ email: errorMessage(e, t('detail.addStudent.failed')) });
+      } else {
+        setAddErr({ general: errorMessage(e, t('detail.addStudent.failed')) });
+      }
+    } finally {
+      setBusy(false);
+    }
   };
 
   const openRename = () => {
@@ -452,6 +530,13 @@ export default function ClassDetail() {
                     </Button>
                     <Button
                       variant="secondary"
+                      icon={UserPlus}
+                      onClick={openAddStudent}
+                    >
+                      {t('detail.addStudent.button')}
+                    </Button>
+                    <Button
+                      variant="secondary"
                       icon={Upload}
                       onClick={() => setImporting(true)}
                     >
@@ -495,6 +580,14 @@ export default function ClassDetail() {
                         {t('detail.roster.resendAll')}
                       </Button>
                     )}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon={UserPlus}
+                      onClick={openAddStudent}
+                    >
+                      {t('detail.addStudent.button')}
+                    </Button>
                     <Button
                       size="sm"
                       variant="secondary"
@@ -911,6 +1004,88 @@ export default function ClassDetail() {
               </li>
             ))}
           </ul>
+        </Dialog>
+      )}
+      {adding && (
+        <Dialog
+          title={t('detail.addStudent.title')}
+          onClose={() => !busy && setAdding(false)}
+          actions={
+            <>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setAdding(false)}
+              >
+                {tc('action.cancel')}
+              </Button>
+              <Button disabled={busy} onClick={() => void submitAddStudent()}>
+                {busy
+                  ? t('detail.addStudent.submitting')
+                  : t('detail.addStudent.submit')}
+              </Button>
+            </>
+          }
+        >
+          <p className="sm muted" style={{ marginBottom: 16 }}>
+            {t('detail.addStudent.hint')}
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <TextField
+              label={t('detail.addStudent.studentId')}
+              inputMode="numeric"
+              maxLength={8}
+              placeholder={t('detail.addStudent.studentIdPlaceholder')}
+              value={addForm.studentId}
+              error={addErr.studentId}
+              onChange={(e) => {
+                setAddForm((f) => ({ ...f, studentId: e.target.value }));
+                if (addErr.studentId || addErr.general)
+                  setAddErr((er) => ({
+                    ...er,
+                    studentId: undefined,
+                    general: undefined,
+                  }));
+              }}
+            />
+            <TextField
+              label={t('detail.addStudent.name')}
+              maxLength={120}
+              placeholder={t('detail.addStudent.namePlaceholder')}
+              value={addForm.name}
+              error={addErr.name}
+              onChange={(e) => {
+                setAddForm((f) => ({ ...f, name: e.target.value }));
+                if (addErr.name || addErr.general)
+                  setAddErr((er) => ({
+                    ...er,
+                    name: undefined,
+                    general: undefined,
+                  }));
+              }}
+            />
+            <TextField
+              label={t('detail.addStudent.email')}
+              type="email"
+              placeholder={t('detail.addStudent.emailPlaceholder')}
+              value={addForm.email}
+              error={addErr.email}
+              onChange={(e) => {
+                setAddForm((f) => ({ ...f, email: e.target.value }));
+                if (addErr.email || addErr.general)
+                  setAddErr((er) => ({
+                    ...er,
+                    email: undefined,
+                    general: undefined,
+                  }));
+              }}
+            />
+            {addErr.general && (
+              <p className="sm" style={{ color: 'var(--danger)' }} role="alert">
+                {addErr.general}
+              </p>
+            )}
+          </div>
         </Dialog>
       )}
       {importing && (
