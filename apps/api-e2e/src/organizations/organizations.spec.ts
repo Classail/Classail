@@ -183,7 +183,7 @@ describeDb('Tổ chức và lời mời (SCRUM-66)', () => {
         `/activations/${EXPIRED_ACTIVATION_TOKEN}`,
         {
           name: 'Trịnh Như Quỳnh',
-          password: 'Aquora@2026',
+          password: 'Csc10004@E2e',
         },
       );
       expectStatus(res, [410], 'kích hoạt bằng liên kết hết hạn');

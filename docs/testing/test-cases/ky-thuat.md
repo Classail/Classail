@@ -638,7 +638,7 @@ Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. H
 - Bước:
   1. Gọi `GET <PRODUCTION_API_URL>/api/v1/me` với `X-Dev-Account-Id: 0b000000-0000-4000-8000-000000000001`.
   2. Mở trang đăng nhập web production.
-  3. Tìm chuỗi `Aquora@2026` và `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` trong bundle JS tải về.
+  3. Tìm giá trị `SEED_PASSWORD` (trong `apps/api/.env`) và chuỗi `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` trong bundle JS tải về.
   4. Truy vấn `accounts` trên database production theo email `ha.nt@hcmus.edu.vn`.
   5. Đọc `deploy-production.yml`.
 - Kết quả mong đợi: Bước 1 trả 401 `UNAUTHENTICATED`. Bước 2 không có khung "Đăng nhập nhanh". Bước 3 không thấy chuỗi nào. Bước 4 không có dòng (production chưa từng seed). Bước 5 chỉ có `prisma migrate deploy`, không có bước seed.

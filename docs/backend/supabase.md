@@ -108,7 +108,7 @@ pnpm nx run api:db-seed
 ```
 
 - `db-migrate` áp dụng mọi migration lên database của `DIRECT_URL`. Migration đầu tiên tạo bảng nghiệp vụ, bật RLS cho mọi bảng, và tạo trigger: khi Supabase Auth có người dùng mới (`auth.users`), tự thêm một dòng `public.accounts` cùng `id`.
-- `db-seed` thêm dữ liệu mẫu HCMUS giống bản demo (tổ chức, tài khoản Nguyễn Thu Hà, Lê Quang Vinh, Trần Minh, quiz công khai). Tài khoản mẫu được tạo qua Supabase Admin API nên đăng nhập được bằng mật khẩu đặt trong `apps/api/prisma/seed.ts` (chỉ dùng cho database dev; tài liệu này đăng công khai nên không ghi lại mật khẩu). Chưa điền `SUPABASE_URL` và `SUPABASE_SECRET_KEY` thì seed chỉ chèn bảng `accounts`, không đăng nhập được.
+- `db-seed` thêm dữ liệu mẫu HCMUS giống bản demo (tổ chức, tài khoản Nguyễn Thu Hà, Lê Quang Vinh, Trần Minh, quiz công khai). Tài khoản mẫu được tạo qua Supabase Admin API nên đăng nhập được bằng mật khẩu `SEED_PASSWORD` đặt trong `apps/api/.env` (bắt buộc khi có Supabase; hỏi chủ dự án, repo và tài liệu công khai nên không ghi lại mật khẩu). Chưa điền `SUPABASE_URL` và `SUPABASE_SECRET_KEY` thì seed chỉ chèn bảng `accounts`, không đăng nhập được.
 - Tài khoản test theo vai trò trong seed:
 
   | Email                                               | Vai trò                                                                                    |

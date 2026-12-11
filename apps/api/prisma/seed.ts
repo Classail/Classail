@@ -11,7 +11,10 @@ import { PrismaClient } from '../src/generated/prisma/client';
 import type { OrgRole } from '../src/generated/prisma/client';
 import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
 
-const SEED_PASSWORD = 'Aquora@2026';
+// Mật khẩu chung của tài khoản mẫu, đặt SEED_PASSWORD trong apps/api/.env (repo công khai nên không ghi trong code).
+// Chỉ cần khi có Supabase Auth; Postgres thường (e2e, CI) không tạo người dùng đăng nhập nên không cần.
+// Người dùng đã có không bị đổi mật khẩu khi seed lại.
+const SEED_PASSWORD = process.env['SEED_PASSWORD'] ?? '';
 const DAY = 24 * 60 * 60 * 1000;
 
 const url = process.env['DIRECT_URL'] || process.env['DATABASE_URL'];
@@ -29,6 +32,10 @@ const admin =
         auth: { persistSession: false, autoRefreshToken: false },
       }).auth.admin
     : null;
+if (admin && !SEED_PASSWORD)
+  throw new Error(
+    'Thiếu SEED_PASSWORD trong apps/api/.env: có Supabase Auth thì cần mật khẩu cho tài khoản mẫu (docs/backend/supabase.md).',
+  );
 
 const ORG_HCMUS = '0a000000-0000-4000-8000-000000000001';
 const ORG_CSC = '0a000000-0000-4000-8000-000000000002';
@@ -1032,7 +1039,7 @@ async function main() {
       `1 quản trị nền tảng, 1 nhiều vai trò), 2 tổ chức, ${QUIZZES.length} quiz, 2 lớp, 2 bài giao, ` +
       `1 quiz chờ duyệt, ${OPEN_REPORTS.length} báo cáo vi phạm.` +
       (admin
-        ? ` Đăng nhập bằng email ở trên, mật khẩu ${SEED_PASSWORD}.`
+        ? ' Đăng nhập bằng email ở trên, mật khẩu SEED_PASSWORD trong apps/api/.env.'
         : ' Không có Supabase Auth: tài khoản chỉ có trong bảng accounts, chưa đăng nhập được.'),
   );
 }

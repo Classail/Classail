@@ -35,7 +35,13 @@ permissions:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # workflow_run chạy với secret của repo, kể cả khi lần CI kích hoạt nó đến từ PR của fork (repo công khai,
+    # nhánh fork tên main vẫn qua bộ lọc branches). Chỉ deploy khi CI chạy do push vào main của chính repo này.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     environment:
       name: staging

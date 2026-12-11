@@ -24,7 +24,7 @@ Dựng xong ngày 28/11/2026. Không ghi khoá, mật khẩu hay chuỗi kết n
 | Database và Auth | Supabase `aquora-staging`, ref `bdbgjmdfrtvtasyfiueu` ([dashboard](https://supabase.com/dashboard/project/bdbgjmdfrtvtasyfiueu)) | Tổ chức Supabase của chủ dự án                                                                  |
 | Deploy, giám sát | GitHub environment `staging`, workflow `deploy-staging` và `health-check` (mỗi 5 phút)                                           | `namdin05`                                                                                      |
 
-Người có quyền: chủ dự án (`namdin05`) quản lý cả bốn phần. Thành viên khác chỉ cần web và tài khoản mẫu: mật khẩu chung của seed là `SEED_PASSWORD` trong `apps/api/prisma/seed.ts`, danh sách tài khoản theo vai trò ở `docs/backend/supabase.md`. Mật khẩu này công khai trong repo nên staging không được chứa dữ liệu thật; buổi thử với người dùng tạo tài khoản riêng.
+Người có quyền: chủ dự án (`namdin05`) quản lý cả bốn phần. Thành viên khác chỉ cần web và tài khoản mẫu: danh sách tài khoản theo vai trò ở `docs/backend/supabase.md`. Repo công khai nên mật khẩu tài khoản mẫu không ghi trong code. Supabase dev và staging dùng chung một mật khẩu cho dễ kiểm thử; chủ dự án gửi cho từng thành viên, không ghi vào repo, Jira hay Confluence. Mỗi người đặt mật khẩu này vào `SEED_PASSWORD` (`apps/api/.env`) và `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` (`apps/web/.env.local`, nếu dùng đăng nhập nhanh). Staging không được chứa dữ liệu thật; buổi thử với người dùng tạo tài khoản riêng.
 
 ## Hiện trạng (29/11/2026)
 
