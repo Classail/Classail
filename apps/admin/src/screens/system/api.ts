@@ -4,6 +4,8 @@ import type {
   AiUsageReport,
   AssignPlanRequest,
   CreatePlanRequest,
+  LtiAdminState,
+  LtiPlatformView,
   OrgSubscriptionView,
   OverviewTrendPoint,
   Paginated,
@@ -14,6 +16,7 @@ import type {
   PlatformOrgDetail,
   PlatformOrgListItem,
   PlatformOrgQuery,
+  SaveLtiPlatformRequest,
   SaveSystemNoticeRequest,
   SystemNoticeView,
   SystemOverview,
@@ -90,4 +93,23 @@ export const systemApi = {
     }),
   /** Dải thông báo (web cũng gọi endpoint này); admin dùng để xem trước. */
   activeNotices: () => api<ActiveSystemNotice[]>('/system-notices/active'),
+  // F95
+  lti: () => api<LtiAdminState>('/platform-admin/lti'),
+  setLtiEnabled: (enabled: boolean) =>
+    api<LtiAdminState>('/platform-admin/lti', {
+      method: 'PATCH',
+      body: { enabled },
+    }),
+  createLtiPlatform: (body: SaveLtiPlatformRequest) =>
+    api<LtiPlatformView>('/platform-admin/lti/platforms', {
+      method: 'POST',
+      body,
+    }),
+  updateLtiPlatform: (id: string, body: SaveLtiPlatformRequest) =>
+    api<LtiPlatformView>(`/platform-admin/lti/platforms/${id}`, {
+      method: 'PATCH',
+      body,
+    }),
+  removeLtiPlatform: (id: string) =>
+    api<void>(`/platform-admin/lti/platforms/${id}`, { method: 'DELETE' }),
 };

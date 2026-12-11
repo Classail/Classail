@@ -73,6 +73,10 @@ export const ERROR_MESSAGES_EN: Record<
   PLAN_READ_ONLY:
     "The organization's plan has expired. You can view data but can't create anything new.",
   NOTICE_NOT_FOUND: "We couldn't find this notice.",
+  LTI_DISABLED: 'The LMS integration is turned off.',
+  LTI_PLATFORM_NOT_FOUND: "We couldn't find this LMS.",
+  LTI_PLATFORM_EXISTS:
+    'An LMS with this Platform ID and Client ID is already registered.',
   MODERATION_OUTDATED:
     'The quiz changed or is no longer pending, so this review no longer applies.',
   CLASS_NOT_FOUND: "We couldn't find this class.",

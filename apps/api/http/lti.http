@@ -1,0 +1,107 @@
+# Tích hợp LMS qua LTI 1.3 (F95, ADR-0013). Phần quản trị cần cờ accounts.is_platform_admin = true.
+# Luồng LMS (/lti/login, /lti/launch) do LMS và trình duyệt gọi, không gọi tay được (id_token ký bằng khoá của LMS);
+# chạy cả luồng bằng Moodle Docker theo tools/lti-moodle/README.md.
+# Các request POST, PATCH, DELETE ghi vào database: chạy trên database cục bộ, hỏi nhóm trước khi chạy trên Supabase dev.
+
+@adminEmail = huy.pq@hcmus.edu.vn
+@adminToken = {{loginAdmin.response.body.$.access_token}}
+@platformId = {{createPlatform.response.body.$.id}}
+@orgId = 0a000000-0000-4000-8000-000000000001
+
+### Đăng nhập quản trị nền tảng
+# @name loginAdmin
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Khoá công khai của Aquora (LMS đọc khi kiểm phản hồi chọn nội dung và client_assertion)
+GET {{baseUrl}}/lti/jwks
+
+### Trạng thái: công tắc chung, địa chỉ của Aquora cho LMS, danh sách LMS
+GET {{baseUrl}}/platform-admin/lti
+Authorization: Bearer {{adminToken}}
+
+### Bật công tắc chung (có hiệu lực ngay, không cần deploy)
+PATCH {{baseUrl}}/platform-admin/lti
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "enabled": true }
+
+### Thêm Moodle Docker (tools/lti-moodle): giá trị lấy ở "Tool configuration details" của Moodle
+# @name createPlatform
+POST {{baseUrl}}/platform-admin/lti/platforms
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Moodle HCMUS (Docker)",
+  "vendor": "MOODLE",
+  "issuer": "http://localhost:8000",
+  "clientId": "dan-client-id-moodle",
+  "deploymentIds": ["1"],
+  "authUrl": "http://localhost:8000/mod/lti/auth.php",
+  "tokenUrl": "http://localhost:8000/mod/lti/token.php",
+  "jwksUrl": "http://localhost:8000/mod/lti/certs.php",
+  "emailDomains": ["hcmus.edu.vn"],
+  "orgId": "{{orgId}}"
+}
+
+### Thêm Canvas Cloud: issuer chung, nhiều Deployment ID; trùng (issuer, clientId) trả 409 LTI_PLATFORM_EXISTS
+POST {{baseUrl}}/platform-admin/lti/platforms
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Canvas HCMUS",
+  "vendor": "CANVAS",
+  "issuer": "https://canvas.instructure.com",
+  "clientId": "10000000000001",
+  "deploymentIds": ["12:8865aa05b4b79b64a91a86042e43af5ea8ae79eb"],
+  "authUrl": "https://sso.canvaslms.com/api/lti/authorize_redirect",
+  "tokenUrl": "https://sso.canvaslms.com/login/oauth2/token",
+  "jwksUrl": "https://sso.canvaslms.com/api/lti/security/jwks",
+  "emailDomains": ["hcmus.edu.vn"],
+  "enabled": false
+}
+
+### Tắt riêng một LMS (gửi lại toàn bộ cấu hình với enabled=false)
+PATCH {{baseUrl}}/platform-admin/lti/platforms/{{platformId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Moodle HCMUS (Docker)",
+  "vendor": "MOODLE",
+  "issuer": "http://localhost:8000",
+  "clientId": "dan-client-id-moodle",
+  "deploymentIds": ["1"],
+  "authUrl": "http://localhost:8000/mod/lti/auth.php",
+  "tokenUrl": "http://localhost:8000/mod/lti/token.php",
+  "jwksUrl": "http://localhost:8000/mod/lti/certs.php",
+  "emailDomains": ["hcmus.edu.vn"],
+  "orgId": "{{orgId}}",
+  "enabled": false
+}
+
+### Xoá LMS (xoá ghép người dùng, liên kết hoạt động; tài khoản Aquora giữ nguyên)
+DELETE {{baseUrl}}/platform-admin/lti/platforms/{{platformId}}
+Authorization: Bearer {{adminToken}}
+
+### Tắt công tắc chung: mọi LMS thấy trang "tích hợp đang tắt", không gửi điểm
+PATCH {{baseUrl}}/platform-admin/lti
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "enabled": false }
+
+### Đổi vé (web gọi sau launch; vé lấy từ #t=… của /lti/launch, dùng một lần trong 60 giây)
+POST {{baseUrl}}/lti/tickets/redeem
+Content-Type: application/json
+
+{ "ticket": "dan-ve-tu-url" }

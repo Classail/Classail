@@ -67,6 +67,10 @@ export const AUDIT_ACTIONS = [
   'notice.create',
   'notice.update',
   'notice.remove',
+  'lti.settings_update',
+  'lti.platform_create',
+  'lti.platform_update',
+  'lti.platform_delete',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -133,5 +137,10 @@ export const RATE_LIMITS = {
     by: 'ip',
     countOnly: 'failures',
   },
+  /**
+   * Route mở của LTI (/lti/login, /lti/launch, /lti/tickets/redeem): chỉ đếm lần bị từ chối, vì cả lớp mở hoạt động
+   * từ LMS cùng lúc qua một IP của trường.
+   */
+  ltiLaunch: { limit: 30, windowSeconds: 60, by: 'ip', countOnly: 'failures' },
 } as const satisfies Record<string, RateLimitRule>;
 export type RateLimitKey = keyof typeof RATE_LIMITS;

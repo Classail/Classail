@@ -10,6 +10,7 @@ import {
   Gauge,
   Megaphone,
   Package,
+  Plug,
   ScrollText,
   UserRound,
   type LucideIcon,
@@ -34,7 +35,8 @@ export type AdminNav =
   | 'systemPlans'
   | 'systemAccounts'
   | 'systemAi'
-  | 'systemNotices';
+  | 'systemNotices'
+  | 'systemLti';
 
 type SystemNav = Extract<AdminNav, `system${string}`>;
 
@@ -138,6 +140,7 @@ export function AdminShell({
                 icon: Megaphone,
                 to: P.systemNotices,
               },
+              { id: 'systemLti' as const, icon: Plug, to: P.systemLti },
             ],
           },
           {

@@ -31,6 +31,7 @@ import { ExamRoomsModule } from './modules/exam-rooms/exam-rooms.module';
 import { PlatformAdminModule } from './modules/platform-admin/platform-admin.module';
 import { PlatformSystemModule } from './modules/platform-system/platform-system.module';
 import { TournamentsModule } from './modules/tournaments/tournaments.module';
+import { LtiModule } from './modules/lti/lti.module';
 
 @Module({
   imports: [
@@ -68,6 +69,7 @@ import { TournamentsModule } from './modules/tournaments/tournaments.module';
     PlatformAdminModule,
     PlatformSystemModule,
     TournamentsModule,
+    LtiModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: SupabaseJwtGuard },
