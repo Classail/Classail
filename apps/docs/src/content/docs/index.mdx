@@ -1,119 +1,130 @@
 ---
 title: Aquora
-description: Tài liệu dự án Aquora — nền tảng tạo và tổ chức quiz cho lớp học.
+description: Aquora, nền tảng quiz cho lớp học của HCMUS. Giới thiệu sản phẩm và toàn bộ tài liệu hệ thống, build thẳng từ thư mục docs/ của repo.
 template: splash
 editUrl: false
+tableOfContents: false
 hero:
-  title: Tạo quiz một lần, dùng cho cả lớp học trực tiếp lẫn bài tự làm.
-  tagline: Aquora (Intelligent Assessment Platform) giúp giáo viên soạn quiz, tổ chức phiên live có PIN, timer và leaderboard, hoặc giao bài cho lớp rồi theo dõi ai đã làm. Đây là toàn bộ tài liệu của dự án.
-  image:
-    file: ../../assets/hero.svg
-    alt: Minh hoạ màn hình host của phiên live với PIN, timer và bốn lựa chọn A–D
+  title: Quiz cho lớp học, trực tiếp hay giao về nhà.
+  tagline: Giảng viên soạn quiz một lần, rồi mở phòng chơi bằng mã PIN trên lớp hoặc giao bài cho lớp tự làm và theo dõi ai đã nộp. Đây là trang giới thiệu và tài liệu hệ thống của Aquora.
   actions:
-    - text: Đọc BRD
-      link: /Aquora/brd/iap-brd-mvp-v0-5/
-      icon: right-arrow
-    - text: Kiến trúc hệ thống
-      link: /Aquora/architecture/
+    - text: Bắt đầu đọc tài liệu
+      link: /Aquora/process/onboarding/
+    - text: Mã nguồn trên GitHub
+      link: https://github.com/namdin05/Aquora
       variant: minimal
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-<span class="aq-pill">MVP · đang phát triển</span>
+## Aquora là gì
 
-<div class="aq-stats">
-  <div>
-    <strong>2</strong>
-    <span>chế độ: live và bài tự làm</span>
-  </div>
-  <div>
-    <strong>3</strong>
-    <span>bề mặt: Teacher, Learner, Guest</span>
-  </div>
-  <div>
-    <strong>12</strong>
-    <span>nhóm yêu cầu nghiệp vụ (BR)</span>
-  </div>
-  <div>
-    <strong>79</strong>
-    <span>endpoint REST trong backend NestJS</span>
-  </div>
-</div>
-
-## Sản phẩm làm gì
+Aquora (Intelligent Assessment Platform) là đồ án tốt nghiệp của nhóm sinh viên HCMUS. Bản phát hành v1.0 ngày 25/12/2026 dành cho giảng viên và sinh viên thật. Mọi quy tắc nghiệp vụ trong tài liệu này dẫn về mã yêu cầu của [BRD v1.0](/Aquora/brd/iap-brd-mvp-v1-0/) (BR, RB, AC, NFR).
 
 <CardGrid>
   <Card title="Quiz trực tiếp" icon="rocket">
-    Giáo viên mở phòng, chia sẻ PIN. Khách nhập tên hoặc thành viên lớp đăng
-    nhập để vào. Mỗi câu có timer, giáo viên chuyển câu, leaderboard hiện khi
-    kết thúc.
+    Giảng viên mở phòng và chia sẻ PIN. Người chơi vào bằng tên hoặc tài khoản
+    lớp; mỗi câu có đồng hồ, giảng viên chuyển câu, bảng xếp hạng hiện cuối
+    phiên.
   </Card>
-  <Card title="Bài tự làm" icon="pencil">
-    Giao cho một lớp hoặc mở link. Người học lưu tiến độ, tiếp tục trên thiết bị
-    khác, nộp một lần; giáo viên đóng bài và công bố.
+  <Card title="Bài giao theo lớp" icon="pencil">
+    Giao cho một lớp, người học lưu tiến độ và nộp một lần. Có giới hạn thời
+    gian và chống gian lận khi làm bài.
   </Card>
-  <Card title="Lớp và báo cáo" icon="list-format">
-    Quản lý danh sách lớp, biết ai chưa làm, xem kết quả cá nhân và tỷ lệ đúng
-    từng câu.
+  <Card title="Lớp, môn và báo cáo" icon="list-format">
+    Danh sách lớp, ai chưa làm, kết quả từng người và tỷ lệ đúng từng câu.
   </Card>
-  <Card title="Tổ chức (Enterprise)" icon="seti:folder">
-    Trường hoặc đơn vị đăng ký tổ chức; quản trị viên mời thành viên qua email
-    và gán vai trò.
+  <Card title="Tổ chức và quản trị" icon="seti:lock">
+    Trường đăng ký tổ chức, mời thành viên và gán vai trò. Đội vận hành duyệt
+    quiz công khai ở trang quản trị riêng, có AI kiểm duyệt hỗ trợ.
   </Card>
 </CardGrid>
 
-## Tài liệu
+## Bắt đầu từ đâu
+
+<p class="aq-section-lede">
+  Chọn theo việc bạn cần. Mỗi trang là bản đọc của một tệp markdown trong repo.
+</p>
 
 <CardGrid>
   <LinkCard
-    title="Yêu cầu nghiệp vụ (BRD)"
-    description="Phạm vi MVP, yêu cầu BR, quy tắc RB, dữ liệu DR, NFR và tiêu chí nghiệm thu."
-    href="/Aquora/brd/iap-brd-mvp-v0-5/"
+    title="Thành viên mới"
+    description="Hiện trạng dự án, cài đặt, quy trình làm một task và bảng cần gì thì đọc gì."
+    href="/Aquora/process/onboarding/"
   />
   <LinkCard
-    title="Đặc tả phần mềm (SRS)"
-    description="Yêu cầu chức năng chi tiết, use case, API và ràng buộc kỹ thuật."
-    href="/Aquora/srs/"
+    title="Nghiệp vụ (BRD v1.0)"
+    description="Phạm vi, yêu cầu BR, quy tắc RB, tiêu chí nghiệm thu AC và NFR."
+    href="/Aquora/brd/iap-brd-mvp-v1-0/"
   />
   <LinkCard
-    title="Danh mục tính năng"
-    description="Tính năng theo người dùng, truy ngược về mã yêu cầu trong BRD."
-    href="/Aquora/features/"
-  />
-  <LinkCard
-    title="Kiến trúc"
-    description="Monorepo Nx, frontend Next.js, backend NestJS, Supabase, realtime Socket.IO."
+    title="Kiến trúc và ADR"
+    description="Tổng quan hệ thống và các quyết định kỹ thuật có đánh đổi."
     href="/Aquora/architecture/"
   />
   <LinkCard
-    title="Backend"
-    description="Quy ước REST, danh sách endpoint và cách kết nối Supabase."
+    title="REST API"
+    description="Quy ước chung và danh sách endpoint của API NestJS."
     href="/Aquora/backend/rest-api/"
   />
   <LinkCard
-    title="Design pattern"
-    description="Quy ước tổ chức module, xử lý lỗi, contracts và các pattern dùng trong code."
-    href="/Aquora/patterns/"
+    title="Từng ứng dụng"
+    description="Backend apps/api, trang quản trị apps/admin, app giảng viên apps/mobile."
+    href="/Aquora/apps/api/"
   />
   <LinkCard
-    title="Quyết định kiến trúc (ADR)"
-    description="Mỗi quyết định có đánh đổi quan trọng được ghi một bản."
-    href="/Aquora/adr/"
+    title="Vận hành"
+    description="Staging, production, sổ tay vận hành và chính sách dữ liệu."
+    href="/Aquora/operations/"
   />
   <LinkCard
-    title="Design"
-    description="DESIGN.md foundations, bản dựng Design v2 trên canvas Claude Design và hướng dẫn AI sinh màn hình."
-    href="/Aquora/design/"
+    title="Kiểm thử"
+    description="Kế hoạch kiểm thử, e2e, đo tải, mất mạng và lệch đồng hồ."
+    href="/Aquora/testing/"
   />
   <LinkCard
-    title="Quy trình"
-    description="Git workflow, xử lý lỗi với Jira và GitHub, chạy dự án bằng Docker."
-    href="/Aquora/process/bug-workflow/"
-  />
-  <LinkCard
-    title="Thành viên mới"
-    description="Hiện trạng dự án, cài đặt, quy trình làm một task và bảng tra tài liệu."
-    href="/Aquora/process/onboarding/"
+    title="Thiết kế"
+    description="DESIGN.md: màu, chữ, logo, bố cục cho mọi màn của Aquora."
+    href="/Aquora/design/foundations/"
   />
 </CardGrid>
+
+## Hệ thống trong một trang
+
+<ul class="aq-stack">
+  <li>
+    <strong>apps/web</strong>
+    <span>
+      Next.js App Router, chỉ là lớp giao diện, đăng nhập Supabase Auth.
+    </span>
+  </li>
+  <li>
+    <strong>apps/api</strong>
+    <span>
+      NestJS, REST tiền tố /api/v1; mọi quy tắc nghiệp vụ và phân quyền nằm ở
+      đây.
+    </span>
+  </li>
+  <li>
+    <strong>apps/admin</strong>
+    <span>Trang quản trị nền tảng cho đội vận hành, origin riêng.</span>
+  </li>
+  <li>
+    <strong>apps/mobile</strong>
+    <span>App giảng viên Expo chấm bài giấy, phát hành ở v1.1.</span>
+  </li>
+  <li>
+    <strong>Dữ liệu</strong>
+    <span>Supabase Postgres qua Prisma 7.</span>
+  </li>
+  <li>
+    <strong>Realtime</strong>
+    <span>Socket.IO chỉ báo hiệu, dữ liệu lấy qua REST; Redis adapter.</span>
+  </li>
+</ul>
+
+Chi tiết và lý do chọn: [ADR-0001](/Aquora/adr/0001-stack-do-an/), [ADR-0002](/Aquora/adr/0002-kien-truc-backend/), [ADR-0003](/Aquora/adr/0003-realtime-live/), [ADR-0008](/Aquora/adr/0008-redis-realtime/).
+
+## Về tài liệu này
+
+Trang được build từ markdown trong thư mục `docs/` của repo mỗi khi nhánh `main` đổi ([ADR-0004](/Aquora/adr/0004-docs-site-github-pages/)). Muốn sửa thì mở PR sửa tệp gốc; nút "Chỉnh sửa trang" ở cuối mỗi trang dẫn thẳng tới tệp đó trên GitHub.

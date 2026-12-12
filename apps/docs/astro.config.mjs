@@ -31,14 +31,27 @@ export default defineConfig({
   integrations: [
     mermaid({ theme: 'neutral', autoTheme: true }),
     starlight({
-      title: 'Aquora Docs',
+      title: 'Tài liệu Aquora',
       description:
-        'Tài liệu dự án Aquora (Intelligent Assessment Platform): yêu cầu, kiến trúc, thiết kế và quy trình.',
+        'Aquora, nền tảng quiz cho lớp học của HCMUS: giới thiệu sản phẩm và toàn bộ tài liệu hệ thống (nghiệp vụ, kiến trúc, backend, vận hành, kiểm thử).',
+      // Logo thuyền gấp phẳng và favicon bản nhỏ, chép từ apps/web/public/brand (DESIGN.md §3d).
+      logo: { src: './src/assets/logo-boat.svg', alt: 'Aquora' },
+      favicon: '/favicon.svg',
+      head: [
+        {
+          tag: 'meta',
+          attrs: { name: 'theme-color', content: '#0B5471' },
+        },
+      ],
+      // Landing: dải biển có sóng và thuyền thay hero mặc định.
+      components: { Hero: './src/components/Hero.astro' },
       defaultLocale: 'root',
       locales: { root: { label: 'Tiếng Việt', lang: 'vi' } },
       social: [{ icon: 'github', label: 'GitHub', href: REPO_URL }],
       customCss: [
         '@fontsource/be-vietnam-pro/400.css',
+        '@fontsource/be-vietnam-pro/400-italic.css',
+        '@fontsource/be-vietnam-pro/500.css',
         '@fontsource/be-vietnam-pro/600.css',
         '@fontsource/be-vietnam-pro/700.css',
         './src/styles/custom.css',
@@ -53,6 +66,7 @@ export default defineConfig({
         ]),
         ...group('Kỹ thuật', [
           dir('Kiến trúc', 'architecture'),
+          dir('Ứng dụng', 'apps'),
           dir('Design pattern', 'patterns'),
           dir('Backend', 'backend'),
           dir('ADR', 'adr', true),

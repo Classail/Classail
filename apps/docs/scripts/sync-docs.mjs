@@ -85,6 +85,25 @@ const ROUTES = [
     title: 'Môi trường production',
     order: 7,
   },
+  // Hướng dẫn từng ứng dụng trong monorepo.
+  {
+    src: 'apps/api/README.md',
+    dest: 'apps/api.md',
+    title: 'Backend NestJS (apps/api)',
+    order: 1,
+  },
+  {
+    src: 'apps/admin/README.md',
+    dest: 'apps/admin.md',
+    title: 'Trang quản trị (apps/admin)',
+    order: 2,
+  },
+  {
+    src: 'docs/mobile.md',
+    dest: 'apps/mobile.md',
+    title: 'App giảng viên (apps/mobile)',
+    order: 3,
+  },
 ];
 
 // Thư mục con của docs/ được chép nguyên cấu trúc. README.md → trang index của mục.

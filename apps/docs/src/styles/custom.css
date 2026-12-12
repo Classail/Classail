@@ -1,79 +1,531 @@
-/* Màu và chữ lấy từ DESIGN.md (bg, surface, border, text, primary, live). */
+/*
+ * Nhận diện Aquora cho site tài liệu, theo DESIGN.md v3.0 "Biển":
+ * màu §2 (Biển sáng ở light, Biển tối ở dark), chữ Be Vietnam Pro §3,
+ * logo và dải sóng §2b, §3d. Không gradient.
+ *
+ * Starlight đảo thang xám giữa hai chế độ: --sl-color-white là chữ đậm nhất,
+ * --sl-color-black là nền; --sl-color-text (chữ thân bài) là gray-2.
+ */
+
+/* ---------- Chữ và nhịp đọc (chung hai chế độ) ---------- */
 :root {
   --sl-font: 'Be Vietnam Pro', system-ui, sans-serif;
-  --aq-live: #e4572e;
+
+  /* Thân bài 16 / 28 ở mọi màn: dấu tiếng Việt cần khoảng dòng rộng. */
+  --sl-text-body: 1rem;
+  --sl-line-height: 1.75;
+  --sl-line-height-headings: 1.3;
+
+  /* Cỡ tiêu đề vừa phải để bậc tiêu đề rõ mà không lấn thân bài. */
+  --sl-text-h1: 1.875rem; /* 30 */
+  --sl-text-h2: 1.5rem; /* 24 */
+  --sl-text-h3: 1.25rem; /* 20 */
+  --sl-text-h4: 1.0625rem; /* 17 */
+  --sl-text-h5: 1rem;
+
+  /*
+   * Bề rộng một dòng chữ: khoảng 65–70 ký tự tiếng Việt ở 16px Be Vietnam Pro
+   * (đo trên trang thật: 36rem ≈ 68 ký tự). Bảng, khối mã, sơ đồ được rộng
+   * hết cột nội dung (--sl-content-width).
+   */
+  --aq-measure: 36rem;
+  --sl-content-width: 46rem;
+
+  /* Bảng xanh biển dùng chung (DESIGN.md §2). */
+  --aq-sea-ink: #043042;
+  --aq-sea-deep: #0b5471;
+  --aq-sea-mid: #1478a0;
+  --aq-sea-wave: #40c2fb;
+  --aq-sea-foam: #b1e3fd;
+  --aq-sea-shallow: #cdeff8;
 }
 
-/* Mode tối */
+@media (min-width: 50em) {
+  :root {
+    --sl-text-h1: 2.25rem; /* 36 */
+    --sl-text-h2: 1.625rem; /* 26 */
+    --sl-text-h3: 1.3125rem; /* 21 */
+    --sl-text-h4: 1.125rem; /* 18 */
+  }
+}
+
+/* ---------- Biển tối (mặc định của Starlight là dark) ---------- */
 :root {
-  --sl-color-accent-low: #0b3134;
-  --sl-color-accent: #2fa3a8;
-  --sl-color-accent-high: #bfe6e5;
-  --sl-color-white: #f2f7f6;
-  --sl-color-gray-1: #d5ddda;
-  --sl-color-gray-2: #b4c2bf;
-  --sl-color-gray-3: #8a9c9f;
-  --sl-color-gray-4: #56696e;
-  --sl-color-gray-5: #2b3f44;
-  --sl-color-gray-6: #18303a;
-  --sl-color-black: #10262b;
+  --sl-color-white: #f6f0e7; /* ink */
+  --sl-color-gray-1: #ece6dc;
+  --sl-color-gray-2: #d6e3ea; /* thân bài, 13:1 trên nền */
+  --sl-color-gray-3: #a9c6d8; /* text-muted */
+  --sl-color-gray-4: #8ca3b2; /* text-subtle */
+  --sl-color-gray-5: #23465a; /* border */
+  --sl-color-gray-6: #0c2533; /* surface */
+  --sl-color-black: #061822; /* bg */
+
+  --sl-color-accent-low: #0e3447;
+  --sl-color-accent: #40c2fb;
+  --sl-color-accent-high: #7fd3fb; /* primary: liên kết */
+
+  --aq-surface: #0c2533;
+  --aq-muted: #12303f;
+  --aq-border: #23465a;
+  --aq-border-strong: #2f5970;
+  --aq-active-bg: rgb(64 194 251 / 0.16);
+  --aq-active-ink: #8fd8fb;
+  --aq-card-shadow: none;
+  --aq-logo-edge: #2f5970;
+
+  --sl-color-bg-nav: #061822;
+  --sl-color-bg-sidebar: #061822;
+  --sl-color-hairline: #23465a;
+  --sl-color-hairline-light: #23465a;
+  --sl-color-hairline-shade: #23465a;
+  --sl-color-bg-inline-code: #12303f;
+  --sl-color-text-invert: #043042;
 }
 
-/* Mode sáng */
+/* ---------- Biển sáng ---------- */
 :root[data-theme='light'] {
-  --sl-color-accent-low: #cfe7e6;
-  --sl-color-accent: #0b6e73;
-  --sl-color-accent-high: #063f42;
-  --sl-color-white: #15262b;
-  --sl-color-gray-1: #15262b;
-  --sl-color-gray-2: #2b3f44;
-  --sl-color-gray-3: #56696e;
-  --sl-color-gray-4: #8a9c9f;
-  --sl-color-gray-5: #d5ddda;
-  --sl-color-gray-6: #eef2f1;
-  --sl-color-gray-7: #f7f9f8;
-  --sl-color-black: #ffffff;
+  --sl-color-white: #043042; /* ink */
+  --sl-color-gray-1: #043042;
+  --sl-color-gray-2: #17394a; /* thân bài, 12:1 trên cát trắng */
+  --sl-color-gray-3: #565a61; /* text-muted, 6,8:1 */
+  --sl-color-gray-4: #6b6e74; /* text-subtle */
+  --sl-color-gray-5: #e8d9bc; /* border cát */
+  --sl-color-gray-6: #efe8dc; /* muted */
+  --sl-color-gray-7: #f7f1e6;
+  --sl-color-black: #fffcf5; /* bg cát trắng */
+
+  --sl-color-accent-low: #c2daea; /* role-bg */
+  --sl-color-accent: #0b5471; /* primary */
+  --sl-color-accent-high: #043042;
+
+  --aq-surface: #ffffff;
+  --aq-muted: #efe8dc;
+  --aq-border: #e8d9bc;
+  --aq-border-strong: #d9cdb8;
+  --aq-active-bg: #cdeff8;
+  --aq-active-ink: #043042;
+  --aq-card-shadow: 4px 4px 0 #efe3cb;
+  --aq-logo-edge: transparent;
+
+  --sl-color-bg-nav: #fffcf5;
+  --sl-color-bg-sidebar: #fffcf5;
+  --sl-color-hairline: #e8d9bc;
+  --sl-color-hairline-light: #e8d9bc;
+  --sl-color-hairline-shade: #e8d9bc;
+  --sl-color-bg-inline-code: #efe8dc;
+  --sl-color-text-invert: #ffffff;
 }
 
-/* Landing */
-.hero .tagline {
+/* ---------- Đầu trang ---------- */
+.site-title {
+  gap: 0.625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--sl-color-white);
+}
+.site-title img {
+  height: 2rem;
+  width: 2rem;
+  border-radius: 0.5rem;
+  box-shadow: inset 0 0 0 1.5px var(--aq-logo-edge);
+}
+header.header {
+  border-bottom: 1px solid var(--sl-color-hairline);
+}
+
+/* ---------- Thanh bên (DESIGN.md §5: mục đang chọn nền nước nông, vạch trái) ---------- */
+nav.sidebar .top-level > li > details > summary .group-label,
+nav.sidebar .top-level > li > details > summary .large {
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+nav.sidebar a {
+  border-radius: 0.5rem;
+  line-height: 1.45;
+}
+nav.sidebar a[aria-current='page'],
+nav.sidebar a[aria-current='page']:hover,
+nav.sidebar a[aria-current='page']:focus {
+  background: var(--aq-active-bg);
+  color: var(--aq-active-ink);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--sl-color-accent);
+}
+
+/* ---------- Thân bài: cột hẹp, nhịp đều ---------- */
+.sl-markdown-content {
+  font-size: var(--sl-text-body);
+  line-height: var(--sl-line-height);
+  color: var(--sl-color-text);
+  font-kerning: normal;
+  hyphens: manual;
+  text-wrap: pretty;
+}
+
+/* Chữ chạy dài giữ trong một cột hẹp; bảng, mã, sơ đồ thì rộng hết cột. */
+.sl-markdown-content > :is(p, ul, ol, dl, blockquote, h1, h2, h3, h4, h5, h6),
+.sl-markdown-content > .sl-heading-wrapper,
+.sl-markdown-content > .starlight-aside,
+main .sl-container > .content-panel-title,
+.content-panel h1#_top:not(.aq-hero h1) {
+  max-width: var(--aq-measure);
+}
+
+/* Đoạn văn cách nhau rõ hơn mặc định (1rem) để mắt nghỉ. */
+.sl-markdown-content {
+  --sl-content-gap-y: 1.125rem;
+}
+.sl-markdown-content li + li:not(:where(.not-content *)) {
+  margin-top: 0.375rem;
+}
+
+/* Tiêu đề: đậm, chữ khít nhẹ, khoảng trên rộng hơn khoảng dưới để gắn với đoạn sau. */
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content *)) {
+  color: var(--sl-color-white);
+  text-wrap: balance;
+}
+.sl-markdown-content h2:not(:where(.not-content *)) {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.sl-markdown-content :is(h3, h4, h5, h6):not(:where(.not-content *)) {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+/*
+ * Starlight bọc tiêu đề trong .sl-heading-wrapper (kèm nút neo). Khoảng cách và
+ * vạch đặt trên phần tử con trực tiếp của thân bài, không đặt lên h2 bên trong.
+ * h2 mở một phần mới: thêm vạch mảnh phía trên để quét trang dài dễ hơn.
+ */
+.sl-markdown-content > :is(h2, .sl-heading-wrapper.level-h2) {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--sl-color-hairline);
+}
+.sl-markdown-content > :is(h2, .sl-heading-wrapper.level-h2):first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+/* Tài liệu gốc hay có `---` trước một phần mới: giữ một vạch, không thành hai. */
+.sl-markdown-content > hr + :is(h2, .sl-heading-wrapper.level-h2) {
+  margin-top: 1.5rem;
+  padding-top: 0;
+  border-top: 0;
+}
+.sl-markdown-content > hr {
+  margin-top: 3rem;
+  border: 0;
+  border-top: 1px solid var(--sl-color-hairline);
+}
+.sl-markdown-content > :is(h3, .sl-heading-wrapper.level-h3) {
+  margin-top: 2.25rem;
+}
+.sl-markdown-content
+  > :is(h4, h5, h6, .sl-heading-wrapper:is(.level-h4, .level-h5, .level-h6)) {
+  margin-top: 1.75rem;
+}
+.sl-markdown-content > :is(h1, h2, h3, h4, h5, h6, .sl-heading-wrapper) + * {
+  margin-top: 0.75rem;
+}
+
+/* Tiêu đề trang. */
+h1#_top {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--sl-color-white);
+  text-wrap: balance;
+}
+
+/* Liên kết: gạch chân mảnh, rõ cả khi in đậm. */
+.sl-markdown-content a:not(:where(.not-content *)) {
+  color: var(--sl-color-text-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+  text-decoration-thickness: 2px;
+}
+
+.sl-markdown-content strong {
+  color: var(--sl-color-white);
+  font-weight: 600;
+}
+
+/* Mã trong dòng. */
+.sl-markdown-content code:not(:where(.not-content *)) {
+  font-size: 0.875em;
+  padding: 0.1em 0.35em;
+  border-radius: 0.3rem;
+  overflow-wrap: anywhere;
+}
+
+/* Trích dẫn. */
+.sl-markdown-content blockquote:not(:where(.not-content *)) {
+  border-inline-start: 3px solid var(--sl-color-accent);
+  padding-inline-start: 1rem;
+  color: var(--sl-color-gray-2);
+  font-style: normal;
+}
+
+/* Bảng: chữ nhỏ hơn một bậc, dòng thoáng, cuộn ngang khi hẹp. */
+.sl-markdown-content table:not(:where(.not-content *)) {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  border-collapse: collapse;
+}
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--sl-color-hairline);
+  vertical-align: top;
+}
+.sl-markdown-content th:not(:where(.not-content *)) {
+  background: var(--aq-muted);
+  color: var(--sl-color-white);
+  font-weight: 600;
+  text-align: start;
+}
+.sl-markdown-content td:not(:where(.not-content *)) {
+  min-width: 8rem;
+}
+
+/* Mục lục bên phải: chữ nhỏ, mục đang đọc nổi bật. */
+starlight-toc a {
+  line-height: 1.45;
+}
+starlight-toc a[aria-current='true'] {
+  color: var(--sl-color-text-accent);
+  font-weight: 600;
+}
+
+/* ---------- Landing ---------- */
+/* Trang có hero: khung rộng hơn và căn giữa để dải biển tràn hết màn. */
+:root[data-has-hero] body {
+  overflow-x: clip;
+}
+[data-has-hero] .sl-container {
+  max-width: 68rem;
+  margin-inline: auto;
+}
+[data-has-hero] .content-panel + .content-panel {
+  border-top: 0;
+}
+[data-has-hero] .content-panel:first-child {
+  padding-top: 0;
+}
+
+.aq-hero {
+  position: relative;
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+  background: var(--aq-sea-deep);
+  color: #ffffff;
+  overflow: hidden;
+}
+.aq-hero__inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  max-width: 68rem;
+  margin-inline: auto;
+  padding: 3rem var(--sl-content-pad-x) 1rem;
+}
+.aq-hero__copy {
   max-width: 40rem;
 }
-.aq-pill {
+.aq-hero__eyebrow {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--aq-sea-foam); /* 6,1:1 trên sea-deep */
+}
+.aq-hero h1#_top {
+  margin: 0;
+  font-size: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #ffffff; /* 8,3:1 */
+}
+.aq-hero__lede {
+  margin: 1rem 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  color: var(--aq-sea-shallow); /* 6,9:1 */
+  max-width: 36rem;
+}
+.aq-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+.aq-hero__boat {
+  display: none;
+}
+.aq-hero__waves {
+  display: block;
+  width: 100%;
+  height: 72px;
+}
+.aq-hero__waves .w1 {
+  fill: var(--aq-sea-mid);
+}
+.aq-hero__waves .w2 {
+  fill: var(--aq-sea-wave);
+}
+.aq-hero__waves .w3 {
+  fill: var(--aq-sea-shallow);
+}
+.aq-hero__waves .w4 {
+  fill: var(--sl-color-black); /* lớp cát = màu nền trang */
+}
+.aq-hero__waves .ripple {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+@media (min-width: 50em) {
+  .aq-hero__inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    padding-top: 4.5rem;
+    padding-bottom: 0;
+  }
+  .aq-hero__boat {
+    display: block;
+    width: 11rem;
+    height: auto;
+    margin: 0 2rem -1.75rem 0;
+    transform: rotate(-6deg);
+  }
+  .aq-hero__waves {
+    height: 110px;
+  }
+}
+
+/* Nút: nút nổi Sóng (hành động chính) và nút viền trên nền biển. */
+.aq-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.15rem 0.6rem;
-  border: 1px solid var(--sl-color-gray-5);
-  border-radius: 999px;
-  font-size: var(--sl-text-sm);
+  min-height: 2.75rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  transition:
+    transform 0.08s ease-out,
+    box-shadow 0.08s ease-out;
+}
+.aq-btn:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+}
+.aq-btn--wave {
+  background: var(--aq-sea-wave);
+  color: var(--aq-sea-ink);
+  border: 2px solid var(--aq-sea-ink);
+  box-shadow: 0 4px 0 var(--aq-sea-ink);
+}
+.aq-btn--wave:hover {
+  color: var(--aq-sea-ink);
+  transform: translateY(1px);
+  box-shadow: 0 3px 0 var(--aq-sea-ink);
+}
+.aq-btn--wave:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--aq-sea-ink);
+}
+.aq-btn--ghost {
+  color: #ffffff;
+  border: 1.5px solid rgb(255 255 255 / 0.55);
+}
+.aq-btn--ghost:hover {
+  color: #ffffff;
+  border-color: #ffffff;
+  background: rgb(255 255 255 / 0.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aq-btn {
+    transition: none;
+  }
+}
+
+/* Nội dung landing dưới hero. */
+.aq-section-lede {
+  color: var(--sl-color-gray-3);
+}
+[data-has-hero] .card,
+[data-has-hero] .sl-link-card {
+  background: var(--aq-surface);
+  border: 1px solid var(--aq-border);
+  border-radius: 0.875rem;
+  box-shadow: var(--aq-card-shadow);
+}
+[data-has-hero] .card .title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+[data-has-hero] .card .body {
+  font-size: 0.9375rem;
+  line-height: 1.65;
   color: var(--sl-color-gray-2);
 }
-.aq-pill::before {
-  content: '';
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--aq-live);
-}
-.aq-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 1rem;
-  margin-block: 1.5rem;
-}
-.aq-stats > div {
-  border: 1px solid var(--sl-color-gray-5);
-  border-radius: 12px;
-  padding: 1rem;
-}
-.aq-stats strong {
-  display: block;
-  font-size: 2rem;
-  font-variant-numeric: tabular-nums;
+[data-has-hero] .card .icon {
   color: var(--sl-color-accent);
+  background: var(--aq-active-bg);
+  border: 0;
+  border-radius: 0.5rem;
 }
-.aq-stats span {
-  font-size: var(--sl-text-sm);
+[data-has-hero] .sl-link-card:hover {
+  border-color: var(--sl-color-accent);
+}
+[data-has-hero] .sl-link-card .title {
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+[data-has-hero] .sl-link-card .description {
+  font-size: 0.9375rem;
+  line-height: 1.6;
   color: var(--sl-color-gray-3);
+}
+
+/* Bảng tóm tắt kiến trúc trên landing. */
+.aq-stack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.aq-stack li {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--aq-border);
+  border-radius: 0.75rem;
+  background: var(--aq-surface);
+  line-height: 1.55;
+}
+.aq-stack li + li {
+  margin-top: 0 !important;
+}
+.aq-stack strong {
+  display: block;
+  font-size: 0.9375rem;
+}
+.aq-stack span {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--sl-color-gray-3);
+}
+.sl-markdown-content > ul.aq-stack {
+  max-width: none;
 }
