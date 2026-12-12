@@ -1,5 +1,17 @@
-import type { CallHandler, ExecutionContext } from '@nestjs/common';
+import {
+  type CallHandler,
+  Controller,
+  type ExecutionContext,
+  Get,
+  Req,
+  VersioningType,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import type { Request } from 'express';
+import type { IncomingMessage } from 'node:http';
+import { NodeEnv, validateEnv } from '../../config/env.validation';
 import { RATE_LIMITS } from '@aquora/contracts';
 import RedisMock from 'ioredis-mock';
 import { lastValueFrom, of, throwError } from 'rxjs';
@@ -9,11 +21,16 @@ import { PublicQuizzesController } from '../../modules/public-quizzes/public-qui
 import { QuizzesController } from '../../modules/quizzes/quizzes.controller';
 import { AppError } from '../errors/app-error';
 import {
+  EDGE_SECRET_HEADER,
   MemoryRateLimitStore,
   RATE_LIMIT_METADATA,
   RateLimitInterceptor,
   RedisRateLimitStore,
+  type TrustedEdgeOptions,
+  edgeAllowRequest,
+  edgeClientIp,
   rateLimitSubject,
+  trustedEdgeMiddleware,
 } from './rate-limit';
 
 function context(
@@ -281,6 +298,235 @@ describe('Route có giới hạn tần suất (SCRUM-286)', () => {
     expect(RATE_LIMITS.recordPlay.by).toBe('account');
     expect(limitOf(PublicQuizzesController.prototype.recordPlay)).toBe(
       'recordPlay',
+    );
+  });
+});
+
+// ---------- Lớp biên Cloudflare (F82, SCRUM-337) ----------
+
+const SECRET = 'f'.repeat(64);
+const CLOUDFLARE: TrustedEdgeOptions = { edge: 'cloudflare', secret: SECRET };
+
+/** Route thử: /api/v1/health và /api/v1/whoami (trả req.ip), gắn middleware lớp biên như main.ts. */
+@Controller()
+class EdgeProbeController {
+  @Get('health')
+  health() {
+    return { status: 'ok' };
+  }
+
+  @Get('whoami')
+  whoami(@Req() req: Request) {
+    return { ip: req.ip };
+  }
+}
+
+async function withEdgeApp(
+  options: TrustedEdgeOptions,
+  run: (url: string) => Promise<void>,
+) {
+  const moduleRef = await Test.createTestingModule({
+    controllers: [EdgeProbeController],
+  }).compile();
+  const app = moduleRef.createNestApplication<NestExpressApplication>({
+    logger: false,
+  });
+  app.setGlobalPrefix('api');
+  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+  // Như Render (TRUST_PROXY=1): không có lớp biên thì IP lấy từ X-Forwarded-For.
+  app.set('trust proxy', 1);
+  const middleware = trustedEdgeMiddleware(options);
+  if (middleware) app.use(middleware);
+  await app.listen(0, '127.0.0.1');
+  try {
+    await run(`${await app.getUrl()}/api/v1`);
+  } finally {
+    await app.close();
+  }
+}
+
+async function call(url: string, headers: Record<string, string> = {}) {
+  const res = await fetch(url, { headers });
+  return {
+    status: res.status,
+    type: res.headers.get('content-type') ?? '',
+    body: (await res.json()) as Record<string, unknown>,
+  };
+}
+
+describe('Không có Cloudflare (máy dev, e2e: không đặt TRUSTED_EDGE, EDGE_SECRET)', () => {
+  it('không gắn middleware, Socket.IO nhận mọi handshake', () => {
+    expect(trustedEdgeMiddleware({})).toBeNull();
+    expect(edgeAllowRequest({})).toBeUndefined();
+  });
+
+  it('IP theo X-Forwarded-For như trước; CF-Connecting-IP tự gửi bị bỏ qua (không giả IP được)', async () => {
+    await withEdgeApp({}, async (api) => {
+      const res = await call(`${api}/whoami`, {
+        'x-forwarded-for': '203.0.113.7',
+        'cf-connecting-ip': '198.51.100.99',
+      });
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ ip: '203.0.113.7' });
+    });
+    expect(
+      edgeClientIp({ 'cf-connecting-ip': '198.51.100.99' }, undefined),
+    ).toBeUndefined();
+  });
+});
+
+describe('Có Cloudflare và đúng header bí mật', () => {
+  it('IP người gọi lấy từ CF-Connecting-IP thay cho IP máy chủ Cloudflare trong X-Forwarded-For', async () => {
+    await withEdgeApp(CLOUDFLARE, async (api) => {
+      const res = await call(`${api}/whoami`, {
+        [EDGE_SECRET_HEADER]: SECRET,
+        'x-forwarded-for': '203.0.113.7, 172.70.1.1',
+        'cf-connecting-ip': '2001:db8::1',
+      });
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ ip: '2001:db8::1' });
+    });
+  });
+
+  it('CF-Connecting-IP không phải IP hợp lệ thì giữ IP theo trust proxy', () => {
+    expect(
+      edgeClientIp({ 'cf-connecting-ip': 'không phải ip' }, 'cloudflare'),
+    ).toBeUndefined();
+    expect(edgeClientIp({}, 'cloudflare')).toBeUndefined();
+    expect(
+      edgeClientIp({ 'cf-connecting-ip': ' 203.0.113.7 ' }, 'cloudflare'),
+    ).toBe('203.0.113.7');
+  });
+
+  it('hai máy khác mạng có bộ đếm riêng; cả phòng 120 người chung wifi HCMUS vẫn vào live được (RB-100)', async () => {
+    const { interceptor } = setup();
+    const join = (cfIp: string) => {
+      const req = {
+        path: '/api/v1/live/join',
+        headers: { [EDGE_SECRET_HEADER]: SECRET, 'cf-connecting-ip': cfIp },
+      } as unknown as Request;
+      trustedEdgeMiddleware(CLOUDFLARE)?.(req, {} as never, () => undefined);
+      return req;
+    };
+    expect(rateLimitSubject(RATE_LIMITS.joinRoom, join('203.0.113.7'))).toBe(
+      'ip:203.0.113.7',
+    );
+    expect(rateLimitSubject(RATE_LIMITS.joinRoom, join('198.51.100.20'))).toBe(
+      'ip:198.51.100.20',
+    );
+
+    const results = await Promise.all(
+      Array.from({ length: 120 }, () =>
+        lastValueFrom(
+          interceptor.intercept(
+            context('joinRoom', join('203.0.113.7')).ctx,
+            ok,
+          ),
+        ),
+      ),
+    );
+    expect(results.every((r) => r === 'ok')).toBe(true);
+  });
+
+  it('handshake Socket.IO có header bí mật đúng được nhận', () => {
+    const allow = edgeAllowRequest(CLOUDFLARE);
+    const callback = jest.fn();
+    allow?.(
+      {
+        headers: { [EDGE_SECRET_HEADER]: SECRET },
+      } as unknown as IncomingMessage,
+      callback,
+    );
+    expect(callback).toHaveBeenCalledWith(null, true);
+  });
+});
+
+describe('Có Cloudflare nhưng sai hoặc thiếu header bí mật (gọi thẳng vào Render)', () => {
+  it('thiếu hoặc sai header: 403 EDGE_REQUIRED dạng problem+json', async () => {
+    await withEdgeApp(CLOUDFLARE, async (api) => {
+      const cases: Record<string, string>[] = [
+        {},
+        { [EDGE_SECRET_HEADER]: 'sai' },
+        { [EDGE_SECRET_HEADER]: `${SECRET}x` },
+        { [EDGE_SECRET_HEADER]: '' },
+      ];
+      for (const headers of cases) {
+        const res = await call(`${api}/whoami`, {
+          ...headers,
+          'cf-connecting-ip': '198.51.100.99',
+        });
+        expect(res.status).toBe(403);
+        expect(res.type).toContain('application/problem+json');
+        expect(res.body).toMatchObject({ status: 403, code: 'EDGE_REQUIRED' });
+      }
+      // Route không tồn tại cũng bị chặn trước khi tới router.
+      expect((await call(`${api}/khong-ton-tai`)).status).toBe(403);
+    });
+  });
+
+  it('/api/v1/health luôn cho qua để Render kiểm tra sống', async () => {
+    await withEdgeApp(CLOUDFLARE, async (api) => {
+      expect((await call(`${api}/health`)).status).toBe(200);
+      expect((await call(`${api}/health/`)).status).toBe(200);
+      expect((await call(`${api}/health?x=1`)).status).toBe(200);
+    });
+  });
+
+  it('handshake Socket.IO thiếu hoặc sai header bị từ chối', () => {
+    const allow = edgeAllowRequest(CLOUDFLARE);
+    const cases: Record<string, string>[] = [
+      {},
+      { [EDGE_SECRET_HEADER]: 'sai' },
+    ];
+    for (const headers of cases) {
+      const callback = jest.fn();
+      allow?.({ headers } as unknown as IncomingMessage, callback);
+      expect(callback).toHaveBeenCalledWith(expect.any(String), false);
+    }
+  });
+});
+
+describe('Biến môi trường lớp biên (env.validation.ts)', () => {
+  const production = {
+    NODE_ENV: NodeEnv.Production,
+    DATABASE_URL: 'postgresql://localhost:6543/postgres',
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_SECRET_KEY: 'sb_secret_test',
+    SUPABASE_JWKS_URL:
+      'https://example.supabase.co/auth/v1/.well-known/jwks.json',
+    TRUST_PROXY: '1',
+  };
+
+  it('production không có Cloudflare vẫn khởi động như trước', () => {
+    expect(validateEnv(production).TRUSTED_EDGE).toBeUndefined();
+  });
+
+  it('production có TRUSTED_EDGE thì bắt buộc EDGE_SECRET', () => {
+    expect(() =>
+      validateEnv({ ...production, TRUSTED_EDGE: 'cloudflare' }),
+    ).toThrow(/EDGE_SECRET: bắt buộc ở production/);
+    expect(
+      validateEnv({
+        ...production,
+        TRUSTED_EDGE: 'cloudflare',
+        EDGE_SECRET: SECRET,
+      }),
+    ).toMatchObject({ TRUSTED_EDGE: 'cloudflare', EDGE_SECRET: SECRET });
+  });
+
+  it('EDGE_SECRET cần TRUSTED_EDGE, đủ 32 ký tự; TRUSTED_EDGE chỉ nhận cloudflare', () => {
+    expect(() => validateEnv({ EDGE_SECRET: SECRET })).toThrow(
+      /TRUSTED_EDGE: bắt buộc khi đặt EDGE_SECRET/,
+    );
+    expect(() =>
+      validateEnv({ TRUSTED_EDGE: 'cloudflare', EDGE_SECRET: 'ngan' }),
+    ).toThrow(/EDGE_SECRET: dài ít nhất 32 ký tự/);
+    expect(() => validateEnv({ TRUSTED_EDGE: 'fastly' })).toThrow(
+      /TRUSTED_EDGE/,
+    );
+    // Máy dev: TRUSTED_EDGE không kèm EDGE_SECRET vẫn chạy (thử tay CF-Connecting-IP).
+    expect(validateEnv({ TRUSTED_EDGE: 'cloudflare' }).TRUSTED_EDGE).toBe(
+      'cloudflare',
     );
   });
 });

@@ -20,7 +20,7 @@ export function initErrorTracking(env: NodeJS.ProcessEnv = process.env): void {
   Sentry.init({
     dsn,
     environment: env['SENTRY_ENVIRONMENT'] ?? env['NODE_ENV'] ?? 'development',
-    release: env['RENDER_GIT_COMMIT'],
+    release: env['GIT_COMMIT'] || env['RENDER_GIT_COMMIT'] || undefined,
     // Sentry 11 thay sendDefaultPii bằng dataCollection: tắt hết, chỉ giữ user-agent để biết loại máy.
     dataCollection: {
       userInfo: false,

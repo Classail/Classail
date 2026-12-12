@@ -173,6 +173,7 @@ API đếm theo `RATE_LIMITS` ở `libs/shared/contracts/src/lib/operations.ts` 
 - Quy tắc đếm mọi lần gọi tăng bộ đếm trước rồi mới kiểm (một thao tác nguyên tử: `INCR` trong `MULTI` ở Redis), nên nhiều request song song cũng chỉ đúng `limit` lần qua (SCRUM-286).
 - Route theo tài khoản mà người gọi chưa đăng nhập (trang kích hoạt) thì đếm theo IP.
 - Render đặt `TRUST_PROXY=1` để API lấy IP thật từ `X-Forwarded-For`; không đặt thì mọi người gọi bị coi là một IP (IP của proxy). Từ SCRUM-286, `NODE_ENV=production` mà thiếu `TRUST_PROXY` (hay đặt 0) thì API báo lỗi và không khởi động.
+- API sau Cloudflare (F82, [production.md](../production.md) mục 1.2b): `TRUSTED_EDGE=cloudflare` để IP lấy từ `CF-Connecting-IP` (không thì cả nước dùng chung vài IP máy chủ Cloudflare), `EDGE_SECRET` để chặn gọi thẳng vào `onrender.com` (`403 EDGE_REQUIRED`, trừ `/api/v1/health`).
 - Có `REDIS_URL` (Render Key Value, ADR-0008) thì bộ đếm ở Redis: dùng chung giữa các instance, không mất khi khởi động lại; Redis lỗi thì tạm cho qua. Không có `REDIS_URL` thì bộ đếm nằm trong bộ nhớ của tiến trình (máy dev).
 - Đổi ngưỡng: sửa `RATE_LIMITS` (cần chủ dự án duyệt, contracts), cập nhật bảng này.
 

@@ -75,6 +75,8 @@ Aquora dùng song song hai kho tệp ([ADR-0012](adr/0012-luu-tru-tep-r2-va-supa
    | `SUPABASE_JWKS_URL`                                                      | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`                                                           |
    | `REDIS_URL`                                                              | Internal URL của Key Value production (mục 1.3)                                                                     |
    | `TRUST_PROXY`                                                            | `1` (bắt buộc, thiếu thì API không khởi động)                                                                       |
+   | `TRUSTED_EDGE`                                                           | `cloudflare` khi đã bật proxy Cloudflare cho tên miền API (mục 1.2b); trước đó để trống                             |
+   | `EDGE_SECRET`                                                            | giá trị bí mật của Transform Rule (mục 1.2b); bắt buộc khi đặt `TRUSTED_EDGE`                                       |
    | `SENTRY_DSN`                                                             | DSN dự án `aquora-api` (cùng dự án Sentry với staging, khác environment)                                            |
    | `SENTRY_ENVIRONMENT`                                                     | `production`                                                                                                        |
    | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | khoá R2 của bucket `aquora-prod` (mục 1.1b); đặt đủ cả bốn hoặc bỏ trống cả bốn                                     |
@@ -84,6 +86,23 @@ Aquora dùng song song hai kho tệp ([ADR-0012](adr/0012-luu-tru-tep-r2-va-supa
    Không đặt `AUTH_DEV_BYPASS` (API từ chối khởi động nếu bật ở production). `PORT` do Render tự đặt. Thiếu biến bắt buộc thì API không khởi động và ghi rõ biến nào trong log.
 
 5. Chép **Deploy Hook** ở **Settings → Deploy Hook**.
+
+### 1.2b Cloudflare trước API (F82)
+
+Chỉ API đi qua proxy Cloudflare; web và trang quản trị trên Vercel chỉ trỏ DNS (không bật proxy). Phần code đã có; cấu hình Cloudflare thật làm khi chốt tên miền (F84). Thứ tự để không chặn nhầm người dùng:
+
+1. Sinh giá trị bí mật: `openssl rand -hex 32`. Lưu ở trình quản lý mật khẩu của người trực, không ghi vào repo, Jira hay chat.
+2. Cloudflare → tên miền → **Rules → Transform Rules → Modify Request Header** (có ở gói Free): rule áp cho hostname của API (`api.<tên miền>`), **Set static** header `X-Aquora-Edge-Secret` bằng giá trị ở bước 1. Bật proxy (đám mây cam) cho bản ghi `api.` trỏ về `<dịch vụ>.onrender.com`, thêm Custom Domain tương ứng trên Render.
+3. Render → `aquora-api-prod` → **Environment:** đặt `TRUSTED_EDGE=cloudflare`, `EDGE_SECRET=<giá trị bước 1>`, lưu (Render deploy lại).
+4. Kiểm tra:
+   - `curl https://api.<tên miền>/api/v1/health` trả `200` kèm `commit` đúng bản đang chạy.
+   - `curl https://<dịch vụ>.onrender.com/api/v1/live-avatars` trả `403 EDGE_REQUIRED`; `/api/v1/health` trên địa chỉ đó vẫn `200` (Render kiểm tra sống).
+   - Hai máy ở hai mạng khác nhau có bộ đếm giới hạn tần suất riêng (test case giới hạn theo IP ở `docs/testing/test-cases/phi-chuc-nang.md`); cả phòng học chung wifi trường vẫn vào live (route vào phòng chỉ đếm lần sai, RB-100).
+5. GitHub: `PRODUCTION_API_URL` (mục 1.5) phải là địa chỉ qua Cloudflare (`https://api.<tên miền>`): smoke sau deploy gọi route khác `/health`, gọi thẳng `onrender.com` sẽ bị `403`.
+
+Đổi giá trị bí mật: đặt giá trị mới ở Transform Rule và `EDGE_SECRET` gần như cùng lúc (giữa hai bước, request qua Cloudflare bị `403`), nên làm ngoài giờ học. Gỡ Cloudflare: xoá `EDGE_SECRET` và `TRUSTED_EDGE` trên Render trước, rồi mới tắt proxy.
+
+Vì sao cần: sau Cloudflare, `X-Forwarded-For` mà API thấy qua `TRUST_PROXY=1` là IP máy chủ Cloudflare, nên mọi người đi qua cùng một điểm Cloudflare dùng chung một bộ đếm giới hạn tần suất. `CF-Connecting-IP` do Cloudflare ghi đè nên người gọi không tự đặt được, với điều kiện không ai gọi thẳng được vào Render: đó là việc của header bí mật.
 
 ### 1.3 Render: Key Value (Redis, ADR-0008)
 
@@ -162,7 +181,7 @@ Làm như mục 2. Lần đầu workflow áp toàn bộ migration lên database 
    Hoặc **Actions → deploy-production → Run workflow**, nhập mã commit hay tag.
 
 3. **Đọc tóm tắt của job `check`** trên trang lần chạy: commit, image, migration mới so với bản phát hành trước. Có migration mới thì mở Supabase → **Database → Backups** xem bản sao lưu gần nhất còn trong ngày.
-4. **Approve:** trang lần chạy hiện **Review deployments**, chọn `production`, **Approve and deploy**. Workflow migrate, deploy API, chờ `/api/v1/health` báo `"database":"up"`, rồi đẩy nhánh `release` để Vercel build web.
+4. **Approve:** trang lần chạy hiện **Review deployments**, chọn `production`, **Approve and deploy**. Workflow migrate, deploy API, chờ `/api/v1/health` báo `"database":"up"` và `commit` đúng commit đang phát hành (F82), rồi đẩy nhánh `release` để Vercel build web. Quay lại image build trước F82 (không ghi commit) thì workflow chỉ biết API sống và ghi cảnh báo.
 5. **Kiểm tra sau khi phát hành** (khoảng 5 phút sau khi workflow xanh): web mở được và đăng nhập được bằng tài khoản người trực, mở một phiên live thử với hai thiết bị, Sentry không có issue mới.
 6. Không phát hành trong giờ học đang có phiên live: deploy lại API làm rớt kết nối Socket.IO đang mở (thiết bị tự nối lại, nhưng mất vài giây).
 
@@ -181,6 +200,5 @@ Quay API về bản cũ không đụng database. Bản cũ cần schema cũ thì
 
 ## 4. Giới hạn hiện tại
 
-- `/api/v1/health` không trả mã commit, nên workflow chỉ biết API "sống", không biết đúng bản; xem bản đang chạy ở trang dịch vụ trên Render (tên image).
 - Workflow chưa đợi Vercel build xong; xem trạng thái ở trang Deployments của `aquora-web-prod`.
 - App giảng viên (Expo) thuộc v1.1, chưa có cấu hình production; bật CAPTCHA trên `aquora-prod` thì app chưa đăng nhập được ([runbook mục 8.2](operations/runbook.md)).
