@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type {
   AnswerValue,
   AnyQuestionForPlayer,
   AttemptView,
+  AttemptViolationType,
+  RecordViolationResponse,
   SaveAnswerResponse,
 } from '@aquora/contracts';
 import { Navigate, useNavigate, useParams } from '@aquora/web-core/router';
@@ -401,6 +403,8 @@ export function Attempt() {
     at: number;
     fresh: AttemptView;
   } | null>(null);
+  const [blurred, setBlurred] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
 
   const attemptId = useRef<string | null>(null);
   const version = useRef(0);
@@ -558,6 +562,106 @@ export function Attempt() {
   });
   const watching =
     !!att && att.status === 'IN_PROGRESS' && att.assignmentStatus === 'OPEN';
+
+  const reportViolation = useCallback(
+    (type: AttemptViolationType) => {
+      if (!att?.antiCheat || !attemptId.current) return;
+      const eventId =
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      void api<RecordViolationResponse>(
+        `/attempts/${attemptId.current}/violations`,
+        {
+          method: 'POST',
+          body: { eventId, type, clientAt: new Date().toISOString() },
+        },
+      )
+        .then((result) => {
+          setAtt((current) =>
+            current
+              ? {
+                  ...current,
+                  status: result.status,
+                  closeReason: result.closeReason,
+                  violationCount: result.violationCount,
+                }
+              : (current ?? null),
+          );
+        })
+        .catch(() => {
+          // Không chặn làm bài khi sự kiện chống gian lận không gửi được; máy chủ vẫn là nguồn đếm.
+        });
+    },
+    [att?.antiCheat, setAtt],
+  );
+
+  useEffect(() => {
+    if (!watching || !att?.antiCheat) return;
+    const policy = att.antiCheat;
+    const onVisibility = () => {
+      const left = document.visibilityState !== 'visible';
+      setBlurred(policy.blurOnLeave && left);
+      if (left && policy.detectLeavePage) reportViolation('LEAVE_PAGE');
+    };
+    const onBlur = () => {
+      setBlurred(policy.blurOnLeave);
+      if (policy.detectLeavePage) reportViolation('LEAVE_PAGE');
+    };
+    const onFocus = () => setBlurred(false);
+    const onFullscreen = () => {
+      const active = !!document.fullscreenElement;
+      setFullscreen(active);
+      if (!active && policy.requireFullscreen)
+        reportViolation('FULLSCREEN_EXIT');
+    };
+    const onClipboard = (event: Event) => {
+      if (!policy.blockCopy) return;
+      event.preventDefault();
+      const type =
+        event.type === 'copy'
+          ? 'COPY'
+          : event.type === 'cut'
+            ? 'COPY'
+            : 'PASTE';
+      reportViolation(type);
+    };
+    const onContextMenu = (event: MouseEvent) => {
+      if (!policy.blockCopy) return;
+      event.preventDefault();
+      reportViolation('CONTEXT_MENU');
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'PrintScreen') reportViolation('SCREENSHOT_KEY');
+    };
+    setFullscreen(!!document.fullscreenElement);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('fullscreenchange', onFullscreen);
+    document.addEventListener('copy', onClipboard);
+    document.addEventListener('cut', onClipboard);
+    document.addEventListener('paste', onClipboard);
+    document.addEventListener('contextmenu', onContextMenu);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('fullscreenchange', onFullscreen);
+      document.removeEventListener('copy', onClipboard);
+      document.removeEventListener('cut', onClipboard);
+      document.removeEventListener('paste', onClipboard);
+      document.removeEventListener('contextmenu', onContextMenu);
+      document.removeEventListener('keydown', onKeyDown);
+      setBlurred(false);
+    };
+  }, [att?.antiCheat, reportViolation, watching]);
+
+  const enterFullscreen = () => {
+    if (document.documentElement.requestFullscreen)
+      void document.documentElement.requestFullscreen().catch(() => undefined);
+  };
   useEffect(() => {
     if (!watching) return;
     const check = () => {
@@ -789,25 +893,71 @@ export function Attempt() {
       }
       footer={footer}
     >
-      <QuestionNav
-        n={n}
-        current={cur}
-        answers={shownAnswers}
-        onGo={go}
-        disabled={!!conflict}
-      />
-      <p role="status" className="sr-only">
-        {announce}
-      </p>
-      <h1 className="h3">{qn.text}</h1>
-      <AnswerEditor
-        key={cur}
-        question={qn}
-        answer={selected}
-        locked={locked || !!conflict}
-        onChange={(answer) => commit(cur, answer)}
-        stateOf={stateOf}
-      />
+      {att.antiCheat && (
+        <div
+          className="card"
+          style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+        >
+          <strong>{t('security.title')}</strong>
+          <span className="sm muted">
+            {t('security.count', { count: att.violationCount ?? 0 })}
+            {att.antiCheat.maxViolations !== null
+              ? ` · ${t('security.remaining', { count: Math.max(0, att.antiCheat.maxViolations - (att.violationCount ?? 0)) })}`
+              : ''}
+          </span>
+          {att.antiCheat.requireFullscreen && !fullscreen && !locked && (
+            <Button variant="secondary" onClick={enterFullscreen}>
+              {t('security.enterFullscreen')}
+            </Button>
+          )}
+        </div>
+      )}
+      <div style={{ position: 'relative' }}>
+        <div
+          style={{
+            filter: blurred ? 'blur(8px)' : undefined,
+            transition: 'filter 120ms ease',
+          }}
+        >
+          <QuestionNav
+            n={n}
+            current={cur}
+            answers={shownAnswers}
+            onGo={go}
+            disabled={!!conflict}
+          />
+          <p role="status" className="sr-only">
+            {announce}
+          </p>
+          <h1 className="h3">{qn.text}</h1>
+          <AnswerEditor
+            key={cur}
+            question={qn}
+            answer={selected}
+            locked={locked || !!conflict}
+            onChange={(answer) => commit(cur, answer)}
+            stateOf={stateOf}
+          />
+        </div>
+        {att.antiCheat?.watermark && (
+          <span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: '35% 10%',
+              color: 'var(--ink)',
+              opacity: 0.08,
+              fontSize: 28,
+              fontWeight: 700,
+              textAlign: 'center',
+              pointerEvents: 'none',
+              transform: 'rotate(-18deg)',
+            }}
+          >
+            {me?.name ?? ''} · {me?.email ?? ''}
+          </span>
+        )}
+      </div>
       {confirm && (
         <Dialog
           title={t('confirm.title')}

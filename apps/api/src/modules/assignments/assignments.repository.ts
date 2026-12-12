@@ -1,5 +1,6 @@
 import type {
   AnswerValue,
+  AntiCheatSettings,
   AnyQuestionSnapshot,
   AttemptCloseReason,
   AttemptStatus,
@@ -80,7 +81,7 @@ export type MyAttemptItem = Pick<Attempt, 'id' | 'status'> & {
  */
 export type MyAssignmentItem = Pick<
   Assignment,
-  'id' | 'title' | 'classId' | 'status' | 'openedAt'
+  'id' | 'title' | 'classId' | 'status' | 'openedAt' | 'antiCheat'
 > & {
   classroom: Pick<Classroom, 'name' | 'orgId'> | null;
   questionCount: number;
@@ -122,6 +123,7 @@ export interface NewAssignment {
   questions: AnyQuestionSnapshot[];
   /** Danh sách được giao chốt lúc giao; rỗng khi giao bằng link. */
   recipients: RecipientData[];
+  antiCheat: AntiCheatSettings | null;
   openedAt: Date;
 }
 

@@ -139,7 +139,7 @@ export interface AssignmentSummary {
   closedAt: IsoDate | null;
   /** TODO(SCRUM-280): luôn trả; null là không giới hạn (RB-109). */
   timeLimitMinutes?: number | null;
-  /** TODO(SCRUM-275): luôn trả; null là không bật (RB-107). */
+  /** Luôn trả; null là không bật (RB-107). */
   antiCheat?: AntiCheatSettings | null;
 }
 
@@ -206,7 +206,7 @@ export interface AttemptView {
   serverTime?: IsoDate;
   /** Có khi status = AUTO_CLOSED (RB-15). */
   closeReason?: AttemptCloseReason | null;
-  /** Cài đặt chống gian lận của bài và số vi phạm đã tính (RB-107, RB-108). TODO(SCRUM-275) */
+  /** Cài đặt chống gian lận của bài và số vi phạm đã tính (RB-107, RB-108). */
   antiCheat?: AntiCheatSettings | null;
   violationCount?: number;
 }

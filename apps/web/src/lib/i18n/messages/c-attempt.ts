@@ -41,6 +41,12 @@ export const cAttempt = defineMessages(
       offline: 'Chưa lưu được câu {list}. Kiểm tra mạng rồi bấm Thử lại.',
       offlineSub: 'Các câu đã lưu trước đó vẫn an toàn.',
     },
+    security: {
+      title: 'Đang bật chống gian lận',
+      count: 'Vi phạm đã tính: {count}',
+      remaining: 'Còn {count} lần trước khi tự chốt',
+      enterFullscreen: 'Bật toàn màn hình',
+    },
     confirm: {
       title: 'Nộp bài?',
       review: 'Xem lại',
@@ -145,6 +151,12 @@ export const cAttempt = defineMessages(
       offline:
         "Couldn't save question {list}. Check your connection, then select Try again.",
       offlineSub: 'Questions saved earlier are safe.',
+    },
+    security: {
+      title: 'Anti-cheat is enabled',
+      count: 'Counted violations: {count}',
+      remaining: '{count} remaining before auto-close',
+      enterFullscreen: 'Enter fullscreen',
     },
     confirm: {
       title: 'Submit assignment?',
