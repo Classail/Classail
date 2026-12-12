@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Providers } from '@/components/Providers';
 import { THEME_BOOT_SCRIPT } from '@aquora/web-core/theme';
-// Be Vietnam Pro cho nội dung, Bricolage Grotesque cho tiêu đề, số lớn, PIN (DESIGN.md §3). Font đóng gói qua
-// Fontsource (có bộ chữ tiếng Việt) để build không cần tải Google Fonts.
+// Be Vietnam Pro cho tiêu đề và nội dung; Bricolage Grotesque chỉ cho số lớn (PIN, timer, điểm, hạng) và chữ cái A–D
+// (DESIGN.md §3). Font đóng gói qua Fontsource (có bộ chữ tiếng Việt) để build không cần tải Google Fonts.
 import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
 import '@fontsource/be-vietnam-pro/600.css';

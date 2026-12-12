@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { THEME_BOOT_SCRIPT } from '@aquora/web-core/theme';
 import { Providers } from '@/components/Providers';
-// Cùng phông với apps/web (DESIGN.md §3): Be Vietnam Pro cho nội dung, Bricolage Grotesque cho tiêu đề.
+// Cùng phông với apps/web (DESIGN.md §3): Be Vietnam Pro cho tiêu đề và nội dung, Bricolage Grotesque chỉ cho số lớn.
 import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
 import '@fontsource/be-vietnam-pro/600.css';

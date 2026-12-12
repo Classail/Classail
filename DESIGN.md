@@ -105,20 +105,23 @@ Chưa áp:
 
 Hai họ chữ, cả hai có bộ chữ tiếng Việt, đóng gói bằng Fontsource (`@fontsource/be-vietnam-pro` 400–700, `@fontsource-variable/bricolage-grotesque`) để build không cần mạng; `--font` và `--font-display` ở `tokens.css`.
 
-- **Be Vietnam Pro** cho mọi chữ nội dung: thiết kế cho tiếng Việt, dấu rõ ở cỡ nhỏ.
-- **Bricolage Grotesque** cho tiêu đề trang, tiêu đề khối, số lớn (PIN, timer, điểm, hạng), chữ cái A–D trên khối đáp án. Không dùng cho đoạn văn hay nội dung câu hỏi.
+**Bricolage chỉ dùng cho số lớn (PIN, timer, điểm, số người, hạng) và chữ cái A–D. Mọi tiêu đề và chữ khác dùng Be Vietnam Pro** (chốt 09/12/2026, artboard `Brand-Type-0912`, hướng 3).
 
-| Token     | Họ / cỡ / dòng                                     | Weight | Dùng cho                                                  |
-| --------- | -------------------------------------------------- | ------ | --------------------------------------------------------- |
-| `pin`     | Bricolage 48–112 / 1, cách chữ 4%                  | 800    | PIN trên màn host (màu `ink`). Timer host 96 / 100.       |
-| `display` | Bricolage 56 / 60                                  | 700    | Số người, số đã trả lời, điểm tổng, tiêu đề trang vào.    |
-| `h1`      | Bricolage 32 / 38, chữ khít −3%                    | 600    | Tiêu đề trang.                                            |
-| `h2`      | Bricolage 22 / 28, chữ khít −1%                    | 600    | Tiêu đề khối, dialog, trạng thái rỗng.                    |
-| `h3`      | Be Vietnam Pro 17 / 24                             | 600    | Tiêu đề thẻ. Nội dung câu hỏi trên 360 tối thiểu 20 / 29. |
-| `body`    | Be Vietnam Pro 15 / 22 (desktop), 16 / 24 (mobile) | 400    | Chữ thường. Nút 15 / 20 weight 600.                       |
-| `body-sm` | Be Vietnam Pro 14 / 20                             | 400    | Bảng, chú thích, mô tả phụ.                               |
-| `label`   | Be Vietnam Pro 14 / 20                             | 600    | Nhãn ô nhập, tiêu đề nhóm. **Không viết hoa toàn bộ.**    |
-| `caption` | Be Vietnam Pro 12 / 16                             | 500    | Thời gian, mã môn, nhãn trạng thái.                       |
+- **Be Vietnam Pro** cho mọi tiêu đề (trang, khối, dialog, trạng thái rỗng, tiêu đề trên dải sóng, trang vào, màn khách) và mọi chữ làm việc: thiết kế cho tiếng Việt, dấu rõ ở cỡ nhỏ. Tiêu đề lớn ngoài `h1` (dải sóng T-01 34px, tên S-01 32px, "Vào phòng" C-01 56 / 60, tiêu đề trang đăng nhập) giữ cỡ riêng, cùng đậm 700, chữ khít −2%.
+- **Bricolage Grotesque** chỉ cho số lớn đọc từ xa trên màn chiếu (PIN, timer, điểm, số người, số đã trả lời, hạng) và chữ cái A–D trên khối đáp án. Không dùng cho tiêu đề, đoạn văn hay nội dung câu hỏi.
+
+| Token     | Họ / cỡ / dòng                                     | Weight | Dùng cho                                                       |
+| --------- | -------------------------------------------------- | ------ | -------------------------------------------------------------- |
+| `pin`     | Bricolage 48–112 / 1, cách chữ 4%                  | 800    | PIN trên màn host (màu `ink`). Timer host 96 / 100.            |
+| `rank`    | Bricolage, `tabular-nums`                          | 800    | Hạng trên bảng xếp hạng; chữ cái A–D trên khối Sân khấu, host. |
+| `display` | Bricolage 56 / 60, `tabular-nums`                  | 700    | Số người, số đã trả lời, điểm tổng, điểm trung bình.           |
+| `h1`      | Be Vietnam Pro 28 / 36, chữ khít −2%               | 700    | Tiêu đề trang.                                                 |
+| `h2`      | Be Vietnam Pro 20 / 28, chữ khít −1%               | 600    | Tiêu đề khối, dialog, trạng thái rỗng.                         |
+| `h3`      | Be Vietnam Pro 17 / 24                             | 600    | Tiêu đề thẻ. Nội dung câu hỏi trên 360 tối thiểu 20 / 29.      |
+| `body`    | Be Vietnam Pro 15 / 22 (desktop), 16 / 24 (mobile) | 400    | Chữ thường. Nút 15 / 20 weight 600.                            |
+| `body-sm` | Be Vietnam Pro 14 / 20                             | 400    | Bảng, chú thích, mô tả phụ.                                    |
+| `label`   | Be Vietnam Pro 14 / 20                             | 600    | Nhãn ô nhập, tiêu đề nhóm. **Không viết hoa toàn bộ.**         |
+| `caption` | Be Vietnam Pro 12 / 16                             | 500    | Thời gian, mã môn, nhãn trạng thái.                            |
 
 Không có chữ nào dưới 12px (kể cả chữ trong ô sơ đồ phòng thi, số trên chuông, chữ viết tắt lớp). Dòng chữ ≤ 72 ký tự. Số lớn bật `tabular-nums`. Khi thử font mới, kiểm tra "Ướ, ỡ, ặ, ề, ỵ" ở cỡ nhỏ nhất và đậm nhất.
 
@@ -278,7 +281,7 @@ Thuật ngữ cố định: Quiz · Phiên trực tiếp · Quiz trực tiếp �
 
 Nên: làm mờ dữ liệu cá nhân phía sau khi chiếu mã QR hay PIN; công tắc ẩn nhân vật trên màn chiếu (RB-42); một điểm nhấn mỗi màn; số lớn có nhãn nhỏ bên dưới; chỉ hành động chính của màn là nút nổi, nhiều nhất một nút mỗi màn và mỗi hộp thoại; nút khác phẳng; focus ring thấy rõ trên cả nền sáng và tối; dòng phụ dưới tên quiz ghi mã môn (CSC…); trạng thái rỗng có hình vẽ tay.
 
-Không nên: gradient; bóng mềm mờ kiểu bộ thẻ SaaS; eyebrow viết hoa tracked-out; icon emoji; Bricolage cho đoạn văn; nhân vật hay hình vẽ tay ở màn đang trả lời câu hỏi; meme, confetti; "→" sau chữ nút; màu làm cách duy nhất phân biệt A–D hay đúng/sai; hex cho nền hay chữ trong màn hình (chế độ Tối không đổi theo được).
+Không nên: gradient; bóng mềm mờ kiểu bộ thẻ SaaS; eyebrow viết hoa tracked-out; icon emoji; Bricolage cho tiêu đề hay đoạn văn; nhân vật hay hình vẽ tay ở màn đang trả lời câu hỏi; meme, confetti; "→" sau chữ nút; màu làm cách duy nhất phân biệt A–D hay đúng/sai; hex cho nền hay chữ trong màn hình (chế độ Tối không đổi theo được).
 
 ## 10. Hướng dẫn cho agent
 
@@ -302,7 +305,7 @@ Chủ sản phẩm xác nhận ngày 30/11/2026 khi chốt v3.0:
 - **Thanh bên có lằn ranh** phân biệt với vùng nội dung (chủ dự án thấy thanh bên cùng nền, không lằn ranh thì khó quan sát). Từ 01/12/2026 thanh bên nền cát `#F7EFDF` trơn trên nền trang cát trắng (§2b); bản thử có hạt chấm cát bị bỏ.
 - **Vai trò không còn màu riêng:** cả web dùng một bảng xanh; nhãn vai trò bằng chữ và icon. (Thay ngày 01/12/2026: vai trò bằng màu + biểu tượng ở ảnh đại diện và ô tròn, xem §2.)
 - **Phòng Live dùng Sân khấu biển đêm** cho cả màn host lẫn màn khách và người học khi chơi live.
-- **Chữ:** Be Vietnam Pro thay Lexend; Bricolage Grotesque thay Unbounded cho tiêu đề và số lớn.
+- **Chữ:** Be Vietnam Pro thay Lexend; Bricolage Grotesque thay Unbounded cho tiêu đề và số lớn. Thay ngày 09/12/2026: tiêu đề chuyển sang Be Vietnam Pro, Bricolage chỉ còn cho số lớn và chữ cái A–D (xem dưới).
 - **Logo Giọt hỏi** và bộ vẽ tay 33 chỗ dùng theo kế hoạch asset duyệt 30/11 (19 hình đổi màu, 12 hình vẽ mới, 2 hình dùng lại). Ngày 01/12 logo đổi sang Thuyền giấy và chữ "Aquora" vẽ tay; ngày 09/12 đổi tiếp sang thuyền gấp phẳng và chữ gõ (§3d).
 - **Logo, chữ thương hiệu và dải sóng hình học (09/12/2026):** chủ dự án yêu cầu làm lại logo và chữ thương hiệu không dùng nét vẽ tay. Trong ba hướng (A thuyền gấp phẳng, B chữ q đuôi sóng, C chữ A gạch ngang là sóng), chủ dự án chọn B rồi đổi sang A cùng ngày: A giữ ý thuyền giấy người dùng đã quen từ 01/12, ô đặc rõ ở 16px, một bộ tệp dùng cho mọi chỗ. Chữ "Aquora" gõ Be Vietnam Pro 700. Cùng ngày, dải sóng đổi sang cung tròn lặp đều (sóng Bézier kéo giãn bị dẹt ở màn rộng) và thuyền ở ba hình vẽ tay đổi sang thuyền gấp phẳng, để logo, dải sóng và hình minh hoạ dùng chung một chiếc thuyền. Đồ vật lớp học trong bộ vẽ tay vẫn giữ nét tay (§2b, §3d).
 - **Không dùng shadcn/ui làm lớp hình ảnh:** hướng shadcn thử sáng 30/11 bị thay bằng bảng màu biển và nút nổi; component vẫn là bộ của Aquora.
@@ -311,6 +314,7 @@ Chủ dự án chốt ngày 09/12/2026 sau đợt soát "AI-slop" (canvas bản 
 
 - **Nút nổi chỉ cho nút chính:** mỗi màn và mỗi hộp thoại có nhiều nhất một nút nổi (Sóng, Khơi hoặc San hô); Bọt, Trời, Lặng và nút mở hộp phá huỷ là nút phẳng (§3b). Nút nổi ở mọi chỗ làm mọi nút to như nhau, người dùng không thấy ngay đâu là bước chính; giữ nút nổi cho đúng một hành động vẫn giữ bản sắc Aquora.
 - **Đóng bài dùng nút Sóng:** Đóng bài là bước bình thường (RB-15, RB-16) và mở lại được (RB-12, RB-105), nên không dùng San hô; San hô chỉ cho thao tác phá huỷ.
+- **Một họ chữ cho màn làm việc** (SCRUM-330, artboard `Brand-Type-0912`, hướng 3 trong ba hướng chữ): mọi tiêu đề dùng Be Vietnam Pro (`h1` 28 / 36 đậm 700 chữ khít −2%, `h2` 20 / 28 đậm 600 −1%); Bricolage chỉ cho số lớn (PIN, timer, điểm, số người, hạng) và chữ cái A–D (§3). Hai họ chữ cạnh nhau ở mọi màn là một dấu hiệu AI-slop trong báo cáo soát 08/12; dồn cá tính Bricolage vào thứ phải đọc từ xa trên màn chiếu.
 - **PIN ở sảnh chữ kem (`ink`)**, không dùng `live`: máy chiếu lớp học làm nhạt và ám màu, chữ kem cho tương phản cao nhất.
 
 Bổ sung ngày 09/12/2026 (SCRUM-344):
