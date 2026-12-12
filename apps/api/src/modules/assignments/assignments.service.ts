@@ -1,10 +1,13 @@
 import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
+  COUNTED_VIOLATION_TYPES,
   TRUE_FALSE_OPTIONS,
+  VIOLATION_DEDUP_WINDOW_MS,
   questionTypeOf,
   validateAnswerValue,
   type AnyQuestionSnapshot,
+  type AntiCheatSettings,
 } from '@aquora/contracts';
 import type {
   AcceptedAnswerRegradeResult,
@@ -108,12 +111,10 @@ export class AssignmentsService {
     user: AuthUser,
     dto: CreateAssignmentDto,
   ): Promise<AssignmentDetail> {
-    // TODO(SCRUM-280): ghi timeLimitMinutes vào repo.create (RB-109) rồi bỏ nhánh từ chối này.
-    // TODO(SCRUM-275): ghi antiCheat vào repo.create (RB-107) rồi bỏ nhánh từ chối này.
-    // Tới lúc đó từ chối để giao diện không tưởng cài đặt đã được lưu.
-    if (dto.timeLimitMinutes != null || dto.antiCheat != null)
+    // SCRUM-280 còn giữ nhánh từ chối cho timer; anti-cheat đã được lưu (RB-107).
+    if (dto.timeLimitMinutes != null)
       throw new NotImplementedException(
-        'Giới hạn thời gian và chống gian lận khi giao bài chưa làm.',
+        'Giới hạn thời gian khi giao bài chưa làm.',
       );
     const classroom = dto.classId
       ? await this.repo.findClassWithRoster(dto.classId)
@@ -153,6 +154,7 @@ export class AssignmentsService {
       title: quiz.title,
       questions: quiz.questions.map((question) => toQuestionSnapshot(question)),
       recipients,
+      antiCheat: dto.antiCheat ?? null,
       openedAt: this.clock.now(),
     });
     this.audit(
@@ -709,9 +711,67 @@ export class AssignmentsService {
     attemptId: string,
     dto: RecordViolationDto,
   ): Promise<RecordViolationResponse> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-275): ghi vi phạm ${dto.type} (${dto.eventId}) của lượt ${attemptId} cho ${user.id}`,
-    );
+    const attempt = await this.repo.findAttemptById(attemptId);
+    if (!attempt)
+      throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
+    this.policy.assertAttemptOwner(user, attempt);
+
+    const antiCheat = attempt.assignment
+      .antiCheat as unknown as AntiCheatSettings | null;
+    const maxViolations = antiCheat?.maxViolations ?? null;
+    const inactive =
+      !antiCheat ||
+      attempt.assignment.status === 'CLOSED' ||
+      attempt.status !== 'IN_PROGRESS';
+    if (inactive)
+      return {
+        counted: false,
+        violationCount: attempt.violationCount,
+        maxViolations,
+        remaining:
+          maxViolations === null
+            ? null
+            : Math.max(0, maxViolations - attempt.violationCount),
+        status: attempt.status,
+        closeReason: attempt.closeReason,
+      };
+
+    const at = this.clock.now();
+    const result = await this.repo.recordViolation({
+      attemptId,
+      eventId: dto.eventId,
+      type: dto.type,
+      occurredAt: at,
+      clientAt: dto.clientAt ? new Date(dto.clientAt) : null,
+      maxViolations,
+      isCounted: (lastCountedSameTypeAt) =>
+        COUNTED_VIOLATION_TYPES.includes(dto.type) &&
+        (!lastCountedSameTypeAt ||
+          at.getTime() - lastCountedSameTypeAt.getTime() >=
+            VIOLATION_DEDUP_WINDOW_MS),
+    });
+    if (
+      !result.duplicate &&
+      result.status === 'AUTO_CLOSED' &&
+      result.closeReason === 'VIOLATIONS'
+    )
+      this.audit(
+        user.id,
+        'attempt.violation_lock',
+        attemptId,
+        attempt.assignment.classroom?.orgId ?? null,
+      );
+    return {
+      counted: result.counted,
+      violationCount: result.violationCount,
+      maxViolations,
+      remaining:
+        maxViolations === null
+          ? null
+          : Math.max(0, maxViolations - result.violationCount),
+      status: result.status,
+      closeReason: result.closeReason,
+    };
   }
 
   /** Phát sau khi ghi thành công; không đưa thông tin cá nhân hoặc nội dung bài vào audit. */

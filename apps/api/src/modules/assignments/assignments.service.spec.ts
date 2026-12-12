@@ -1350,6 +1350,7 @@ describe('AssignmentsService', () => {
       // Thẻ S-01 của bài đã đóng cũng chấm từ cùng dữ liệu: không ném, correctCount 0.
       repo.listForRecipient.mockResolvedValue([
         {
+          antiCheat: null,
           id: attempt.assignmentId,
           title: attempt.assignment.title,
           classId: null,
@@ -1695,6 +1696,7 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
         status: 'OPEN',
         openedAt: NOW,
         classroom: null,
+        antiCheat: null,
         attempts: [
           { id: 'att-open', status: 'IN_PROGRESS', _count: { answers: 2 } },
         ],
@@ -1706,6 +1708,7 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
         status: 'CLOSED',
         openedAt: NOW,
         classroom: { name: 'CSC10004', orgId: ORG },
+        antiCheat: null,
         attempts: [
           { id: 'att-closed', status: 'SUBMITTED', _count: { answers: 1 } },
         ],
@@ -1717,6 +1720,7 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
         status: 'CLOSED',
         openedAt: NOW,
         classroom: null,
+        antiCheat: null,
         attempts: [],
       },
     ];
@@ -1768,6 +1772,7 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
 
     expect(items).toEqual<MyAssignmentItem[]>([
       {
+        antiCheat: null,
         id: 'open',
         title: 'Bài đang mở',
         classId: null,
@@ -1786,6 +1791,7 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
         ],
       },
       {
+        antiCheat: null,
         id: 'closed',
         title: 'Bài đã đóng',
         classId: 'class',
@@ -1804,6 +1810,7 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
         ],
       },
       {
+        antiCheat: null,
         id: 'closed-untouched',
         title: 'Bài đã đóng, chưa làm',
         classId: null,
@@ -1845,6 +1852,7 @@ describe('listMine với dữ liệu tải nhẹ vẫn trả đúng số (S-01, 
     };
     repo.listForRecipient.mockResolvedValue([
       {
+        antiCheat: null,
         ...base,
         id: 'open',
         status: 'OPEN',
@@ -1855,6 +1863,7 @@ describe('listMine với dữ liệu tải nhẹ vẫn trả đúng số (S-01, 
         ],
       },
       {
+        antiCheat: null,
         ...base,
         id: 'closed',
         status: 'CLOSED',
@@ -1875,6 +1884,7 @@ describe('listMine với dữ liệu tải nhẹ vẫn trả đúng số (S-01, 
         ],
       },
       {
+        antiCheat: null,
         ...base,
         id: 'closed-untouched',
         status: 'CLOSED',
@@ -3227,25 +3237,207 @@ describe('Giới hạn thời gian bài tự làm (RB-109)', () => {
 });
 
 describe('Chống gian lận khi làm bài (RB-107, RB-108)', () => {
-  it.todo(
-    'giao bài với antiCheat lưu đúng cài đặt; maxViolations ngoài 1 đến 20 thì VALIDATION_FAILED',
+  const policy = {
+    detectLeavePage: true,
+    requireFullscreen: true,
+    blockCopy: true,
+    blurOnLeave: true,
+    watermark: true,
+    maxViolations: 2,
+  } as const;
+
+  function antiCheatAttempt(
+    antiCheat: typeof policy | null = policy,
+    violationCount = 0,
+    status: 'IN_PROGRESS' | 'SUBMITTED' | 'AUTO_CLOSED' = 'IN_PROGRESS',
+    assignmentStatus: 'OPEN' | 'CLOSED' = 'OPEN',
+  ) {
+    return {
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status,
+      currentIndex: 0,
+      version: 1,
+      startedAt: NOW,
+      submittedAt: status === 'SUBMITTED' ? NOW : null,
+      closedAt: status === 'AUTO_CLOSED' ? NOW : null,
+      closeReason: status === 'AUTO_CLOSED' ? ('VIOLATIONS' as const) : null,
+      violationCount,
+      deadlineAt: null,
+      answers: [],
+      assignment: {
+        id: 'assignment',
+        ownerId: HA.id,
+        quizId: 'quiz',
+        classId: null,
+        title: 'CSC10004 — bài kiểm tra',
+        questions: SNAPSHOT,
+        status: assignmentStatus,
+        openedAt: NOW,
+        closedAt: assignmentStatus === 'CLOSED' ? NOW : null,
+        antiCheat,
+        timeLimitMinutes: null,
+        classroom: null,
+      },
+    };
+  }
+
+  it('ghi nhận cài đặt chống gian lận khi giao bài', async () => {
+    const { service, repo } = await setup();
+    repo.findQuizForSnapshot.mockResolvedValue({
+      id: 'quiz',
+      ownerId: HA.id,
+      title: 'Quiz',
+      status: 'PUBLISHED',
+      questions: [],
+    } as never);
+    repo.create.mockResolvedValue({
+      ...antiCheatAttempt(),
+      id: 'assignment',
+      ownerId: HA.id,
+      quizId: 'quiz',
+      classId: null,
+      title: 'Quiz',
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      recipients: [],
+      attempts: [],
+      classroom: null,
+      questions: [],
+    } as never);
+    await service.create(HA, {
+      quizId: 'quiz',
+      classId: null,
+      antiCheat: policy,
+    });
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ antiCheat: policy }),
+    );
+  });
+
+  it('bài không bật chống gian lận thì không ghi sự kiện', async () => {
+    const { service, repo } = await setup();
+    repo.findAttemptById.mockResolvedValue(antiCheatAttempt(null) as never);
+    await expect(
+      service.recordViolation(MINH, 'attempt', {
+        eventId: 'event-1',
+        type: 'LEAVE_PAGE',
+      }),
+    ).resolves.toMatchObject({
+      counted: false,
+      violationCount: 0,
+      maxViolations: null,
+    });
+    expect(repo.recordViolation).not.toHaveBeenCalled();
+  });
+
+  it.each(['LEAVE_PAGE', 'FULLSCREEN_EXIT', 'SCREENSHOT_KEY'] as const)(
+    '%s được chuyển cho máy chủ để tính vi phạm',
+    async (type) => {
+      const { service, repo } = await setup();
+      repo.findAttemptById.mockResolvedValue(antiCheatAttempt() as never);
+      repo.recordViolation.mockResolvedValue({
+        duplicate: false,
+        counted: true,
+        violationCount: 1,
+        status: 'IN_PROGRESS',
+        closeReason: null,
+      });
+      await service.recordViolation(MINH, 'attempt', { eventId: type, type });
+      expect(repo.recordViolation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attemptId: 'attempt',
+          eventId: type,
+          type,
+        }),
+      );
+    },
   );
-  it.todo(
-    'bài không bật chống gian lận: ghi vi phạm trả counted false và không ghi gì',
-  );
-  it.todo(
-    'LEAVE_PAGE, FULLSCREEN_EXIT, SCREENSHOT_KEY tăng violationCount; COPY, PASTE, CONTEXT_MENU chỉ ghi nhận',
-  );
-  it.todo(
-    'hai LEAVE_PAGE cách nhau dưới 2 giây theo giờ máy chủ chỉ tính một lần',
-  );
-  it.todo('gửi lặp cùng eventId không tăng violationCount');
-  it.todo(
-    'vượt maxViolations thì chốt AUTO_CLOSED, closeReason VIOLATIONS, ghi nhật ký attempt.violation_lock',
-  );
-  it.todo('remaining = maxViolations − violationCount, null khi chỉ ghi nhận');
-  it.todo('sự kiện của lượt đã nộp, đã chốt hay bài đã đóng không được ghi');
-  it.todo('người khác gọi với lượt không phải của mình thì NOT_OWNER');
+
+  it('COPY, PASTE và CONTEXT_MENU chỉ ghi nhận, không tăng giới hạn', async () => {
+    const { service, repo } = await setup();
+    repo.findAttemptById.mockResolvedValue(antiCheatAttempt() as never);
+    repo.recordViolation.mockResolvedValue({
+      duplicate: false,
+      counted: false,
+      violationCount: 0,
+      status: 'IN_PROGRESS',
+      closeReason: null,
+    });
+    for (const type of ['COPY', 'PASTE', 'CONTEXT_MENU'] as const)
+      await expect(
+        service.recordViolation(MINH, 'attempt', { eventId: type, type }),
+      ).resolves.toMatchObject({
+        counted: false,
+        violationCount: 0,
+        remaining: 2,
+      });
+  });
+
+  it('vượt maxViolations thì tự chốt và ghi audit', async () => {
+    const { service, repo, events } = await setup();
+    repo.findAttemptById.mockResolvedValue(
+      antiCheatAttempt(policy, 2) as never,
+    );
+    repo.recordViolation.mockResolvedValue({
+      duplicate: false,
+      counted: true,
+      violationCount: 3,
+      status: 'AUTO_CLOSED',
+      closeReason: 'VIOLATIONS',
+    });
+    await expect(
+      service.recordViolation(MINH, 'attempt', {
+        eventId: 'event-lock',
+        type: 'LEAVE_PAGE',
+      }),
+    ).resolves.toMatchObject({
+      counted: true,
+      violationCount: 3,
+      remaining: 0,
+      status: 'AUTO_CLOSED',
+      closeReason: 'VIOLATIONS',
+    });
+    expect(events.emit).toHaveBeenCalledWith(
+      'audit.action',
+      expect.objectContaining({
+        action: 'attempt.violation_lock',
+        targetId: 'attempt',
+      }),
+    );
+  });
+
+  it('sự kiện của lượt đã nộp không được ghi', async () => {
+    const { service, repo } = await setup();
+    repo.findAttemptById.mockResolvedValue(
+      antiCheatAttempt(policy, 1, 'SUBMITTED') as never,
+    );
+    await expect(
+      service.recordViolation(MINH, 'attempt', {
+        eventId: 'late',
+        type: 'LEAVE_PAGE',
+      }),
+    ).resolves.toMatchObject({
+      counted: false,
+      violationCount: 1,
+      status: 'SUBMITTED',
+    });
+    expect(repo.recordViolation).not.toHaveBeenCalled();
+  });
+
+  it('người khác gọi với lượt không phải của mình thì NOT_OWNER', async () => {
+    const { service, repo } = await setup();
+    repo.findAttemptById.mockResolvedValue(antiCheatAttempt() as never);
+    await expect(
+      service.recordViolation(HA, 'attempt', {
+        eventId: 'foreign',
+        type: 'LEAVE_PAGE',
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    expect(repo.recordViolation).not.toHaveBeenCalled();
+  });
   it.todo(
     'trang theo dõi trả violationCount và số vi phạm theo loại cho từng người',
   );

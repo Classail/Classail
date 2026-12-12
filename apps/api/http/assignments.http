@@ -139,7 +139,7 @@ Content-Type: application/json
   "answer": "cây cân bằng"
 }
 
-### Giao bài có giới hạn 45 phút và chống gian lận (RB-107, RB-109). Đang làm: 501
+### Giao bài có giới hạn 45 phút và chống gian lận (RB-107, RB-109). Timer vẫn thuộc SCRUM-280
 # timeLimitMinutes 1 đến 300 hoặc null; maxViolations 1 đến 20 hoặc null (chỉ ghi nhận).
 POST {{baseUrl}}/assignments
 Authorization: Bearer {{teacherToken}}
@@ -159,7 +159,7 @@ Content-Type: application/json
   }
 }
 
-### Người học rời trang khi đang làm (RB-108). Đang làm: 501
+### Người học rời trang khi đang làm (RB-108)
 # Gửi lặp cùng eventId không đếm thêm; vượt maxViolations thì lượt bị chốt, closeReason VIOLATIONS.
 POST {{baseUrl}}/attempts/{{attemptId}}/violations
 Authorization: Bearer {{learnerToken}}
