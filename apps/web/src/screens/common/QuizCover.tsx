@@ -84,7 +84,7 @@ export function QuizCover({
             fontSize="76"
             fontWeight="700"
             fill="#043042"
-            style={{ fontFamily: 'var(--font-display)' }}
+            style={{ fontFamily: 'var(--font)' }}
           >
             {initial(title)}
           </text>

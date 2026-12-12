@@ -313,7 +313,6 @@ export function LearnerShell({
                   style={{
                     fontSize: 32,
                     lineHeight: '38px',
-                    letterSpacing: '-0.02em',
                   }}
                 >
                   {wave.name}

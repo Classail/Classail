@@ -459,10 +459,10 @@
     align-self: center;
   }
   .auth-art-title {
-    font-family: var(--font-display);
+    font-family: var(--font);
     font-size: 30px;
     line-height: 36px;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.02em;
     max-width: 22ch;
   }
@@ -506,10 +506,12 @@
     line-height: 20px;
     color: var(--sea-foam);
   }
+  /* Tiêu đề trên dải sóng: Be Vietnam Pro 700, chữ khít −2% (§3); cỡ đặt ở từng màn (T-01 34, S-01 32, C-01 56) */
   .wave-title {
     margin: 0;
-    font-family: var(--font-display);
-    font-weight: 600;
+    font-family: var(--font);
+    font-weight: 700;
+    letter-spacing: -0.02em;
     color: #ffffff;
   }
   .wave-lead {

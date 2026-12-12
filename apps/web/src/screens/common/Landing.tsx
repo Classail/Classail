@@ -338,8 +338,6 @@ export function Landing() {
                 style={{
                   fontSize: 56,
                   lineHeight: '60px',
-                  fontWeight: 700,
-                  letterSpacing: '-0.03em',
                 }}
               >
                 {t('landing.join')}
