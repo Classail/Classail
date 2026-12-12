@@ -43,6 +43,10 @@
       "types": "./src/supabase.ts",
       "default": "./src/supabase.ts"
     },
+    "./season": {
+      "types": "./src/season.ts",
+      "default": "./src/season.ts"
+    },
     "./theme": {
       "types": "./src/theme.ts",
       "default": "./src/theme.ts"

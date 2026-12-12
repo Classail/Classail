@@ -10,6 +10,7 @@ import { useT } from '@aquora/web-core/i18n';
 import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 import { gPrivacy } from '../../lib/i18n/messages/g-privacy';
 import { gHelp } from '../../lib/i18n/messages/g-help';
+import { AuthSeason } from './AuthSeason';
 
 /** Bấm đổi qua lại đăng nhập ↔ đăng ký xong thì trang mới mở trong khoảng này giữ khung đứng yên. */
 const AUTH_SWITCH_MS = 3000;
@@ -146,6 +147,7 @@ export function Frame({
       <div className={`aq page-bg auth-split${entering ? ' auth-in' : ''}`}>
         <AuthArt />
         <div className="auth-pane">
+          <AuthSeason />
           <main className="auth-form">
             {brand && <BrandBlock />}
             {children}
