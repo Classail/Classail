@@ -11,16 +11,14 @@ const contentDir = fileURLToPath(
 );
 const has = (dir) => existsSync(contentDir + dir);
 
-// Chỉ hiện nhóm có nội dung (scripts/sync-docs.mjs chạy trước khi build).
-const group = (label, items) => {
-  const kept = items.filter((i) => has(i.items[0].autogenerate.directory));
-  return kept.length ? [{ label, items: kept }] : [];
-};
-const dir = (label, directory, collapsed = false) => ({
-  label,
-  collapsed,
-  items: [{ autogenerate: { directory } }],
-});
+// Mỗi nhóm cấp 1 của `sidebar` là một mục trên thanh mục trên cùng; trang chỉ
+// thấy sidebar của mục chứa nó (src/routeData.ts). Thư mục rỗng thì bỏ qua.
+const dir = (label, directory, collapsed = false) =>
+  has(directory)
+    ? [{ label, collapsed, items: [{ autogenerate: { directory } }] }]
+    : [];
+const auto = (directory) =>
+  has(directory) ? [{ autogenerate: { directory } }] : [];
 
 export default defineConfig({
   site: SITE,
@@ -44,7 +42,12 @@ export default defineConfig({
         },
       ],
       // Landing: dải biển có sóng và thuyền thay hero mặc định.
-      components: { Hero: './src/components/Hero.astro' },
+      components: {
+        Hero: './src/components/Hero.astro',
+        Header: './src/components/Header.astro',
+      },
+      // Chia mục: lọc sidebar và trang trước/sau theo mục đang đọc.
+      routeMiddleware: './src/routeData.ts',
       defaultLocale: 'root',
       locales: { root: { label: 'Tiếng Việt', lang: 'vi' } },
       social: [{ icon: 'github', label: 'GitHub', href: REPO_URL }],
@@ -58,24 +61,56 @@ export default defineConfig({
       ],
       lastUpdated: false,
       sidebar: [
-        { label: 'Bắt đầu', link: '/getting-started/' },
-        ...group('Yêu cầu', [
-          dir('BRD', 'brd'),
-          dir('SRS', 'srs'),
-          dir('Tính năng', 'features'),
-        ]),
-        ...group('Kỹ thuật', [
-          dir('Kiến trúc', 'architecture'),
-          dir('Ứng dụng', 'apps'),
-          dir('Design pattern', 'patterns'),
-          dir('Backend', 'backend'),
-          dir('ADR', 'adr', true),
-          dir('Nghiên cứu', 'research'),
-        ]),
-        ...group('Thiết kế', [dir('Design', 'design')]),
-        ...group('Kiểm thử', [dir('Kiểm thử', 'testing')]),
-        ...group('Vận hành', [dir('Vận hành', 'operations')]),
-        ...group('Quy trình', [dir('Quy trình', 'process')]),
+        {
+          label: 'Bắt đầu',
+          items: [
+            { label: 'Giới thiệu repo', slug: 'getting-started' },
+            'process/onboarding',
+            'process/docker',
+            {
+              label: 'Quy trình làm việc',
+              items: [
+                'process/git-workflow',
+                'process/bug-workflow',
+                'process/github-setup',
+                'process/agents',
+                'process/confluence',
+              ],
+            },
+          ],
+        },
+        {
+          label: 'Nghiệp vụ',
+          items: [
+            ...dir('BRD', 'brd'),
+            ...dir('SRS', 'srs'),
+            ...dir('Tính năng', 'features'),
+            ...dir('Nghiên cứu', 'research'),
+          ],
+        },
+        {
+          label: 'System Design',
+          items: [...auto('backend'), ...dir('Design pattern', 'patterns')],
+        },
+        {
+          label: 'Architecture',
+          items: [
+            'architecture',
+            ...dir('Ứng dụng', 'apps'),
+            ...dir('Quyết định kiến trúc (ADR)', 'adr'),
+          ],
+        },
+        { label: 'Kiểm thử', items: auto('testing') },
+        {
+          label: 'Vận hành',
+          items: [
+            'process/staging',
+            'process/production',
+            ...auto('operations'),
+          ],
+        },
+        { label: 'Giao diện', items: auto('design') },
+        { label: 'Mobile', items: auto('mobile') },
       ],
     }),
   ],

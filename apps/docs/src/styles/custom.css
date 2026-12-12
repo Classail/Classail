@@ -529,3 +529,98 @@ starlight-toc a[aria-current='true'] {
 .sl-markdown-content > ul.aq-stack {
   max-width: none;
 }
+
+/* ---------- Thanh mục trên cùng (src/components/Header.astro) ---------- */
+/* Đầu trang cao thêm một hàng 2,75rem cho thanh mục. */
+:root {
+  --aq-row-top: 3.5rem;
+  --aq-row-sections: 2.75rem;
+  --sl-nav-height: calc(var(--aq-row-top) + var(--aq-row-sections));
+}
+@media (min-width: 50em) {
+  :root {
+    --aq-row-top: 4rem;
+  }
+}
+header.header {
+  padding-block: 0;
+}
+.aq-header {
+  display: grid;
+  grid-template-rows: var(--aq-row-top) var(--aq-row-sections);
+  height: 100%;
+}
+.aq-header__top {
+  min-width: 0;
+}
+/* Nút menu điện thoại nằm giữa hàng trên, không giữa cả đầu trang. */
+button.sl-menu-button {
+  top: calc((var(--aq-row-top) - var(--sl-menu-button-size)) / 2);
+}
+
+.aq-sections {
+  min-width: 0;
+  /* Kéo sát hai mép đầu trang để thanh cuộn ngang tràn hết bề rộng. */
+  margin-inline: calc(-1 * var(--sl-nav-pad-x));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.aq-sections::-webkit-scrollbar {
+  display: none;
+}
+.aq-sections ul {
+  display: flex;
+  gap: 0.25rem;
+  height: 100%;
+  margin: 0;
+  padding: 0 var(--sl-nav-pad-x);
+  list-style: none;
+}
+.aq-sections li {
+  display: flex;
+  flex: none;
+}
+.aq-sections a {
+  display: flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--sl-color-gray-3);
+  text-decoration: none;
+  /* Vạch dưới 3px cho mục đang đọc, chỗ giữ sẵn để chữ không nhảy. */
+  border-bottom: 3px solid transparent;
+  border-top: 3px solid transparent;
+}
+.aq-sections a:hover {
+  color: var(--sl-color-white);
+}
+.aq-sections a[aria-current='true'] {
+  color: var(--sl-color-white);
+  font-weight: 600;
+  border-bottom-color: var(--sl-color-accent);
+}
+.aq-sections a:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: -4px;
+  border-radius: 0.375rem;
+}
+@media (min-width: 50em) {
+  .aq-sections ul {
+    gap: 0.5rem;
+  }
+}
+
+/* Sidebar của một mục: liên kết cấp 1 là trang, không phải tiêu đề nhóm. */
+nav.sidebar .top-level > li > a.large:not([aria-current='page']) {
+  font-weight: 400;
+  color: var(--sl-color-gray-2);
+}
+nav.sidebar .top-level > li > a.large {
+  font-size: 0.9375rem;
+}
+nav.sidebar .top-level > li > details > summary .large {
+  font-size: 1rem;
+}
