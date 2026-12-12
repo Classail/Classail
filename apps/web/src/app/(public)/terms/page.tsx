@@ -1,6 +1,7 @@
 'use client';
 
 import { PublicShell } from '@/shells/PublicShell';
+import { LegalDocument } from '@/screens/common/LegalDocument';
 import { useT } from '@aquora/web-core/i18n';
 import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
 import {
@@ -11,23 +12,20 @@ import {
 export default function TermsPage() {
   const t = useT(gPrivacy);
   return (
-    <PublicShell width={900}>
-      <article style={{ padding: 24 }}>
-        <h1 className="h1">{t('terms.title')}</h1>
-        <p>
-          {t('terms.version', {
-            version: LEGAL_TERMS_VERSION,
-            date: LEGAL_TERMS_EFFECTIVE_DATE,
-          })}
-        </p>
-        <p>{t('terms.intro')}</p>
-        <h2 className="h3">{t('terms.accountTitle')}</h2>
-        <p>{t('terms.accountBody')}</p>
-        <h2 className="h3">{t('terms.dataTitle')}</h2>
-        <p>{t('terms.dataBody')}</p>
-        <h2 className="h3">{t('terms.changesTitle')}</h2>
-        <p>{t('terms.changesBody')}</p>
-      </article>
+    <PublicShell width={900} top>
+      <LegalDocument
+        title={t('terms.title')}
+        meta={t('terms.version', {
+          version: LEGAL_TERMS_VERSION,
+          date: LEGAL_TERMS_EFFECTIVE_DATE,
+        })}
+        intro={t('terms.intro')}
+        sections={[
+          { title: t('terms.accountTitle'), body: t('terms.accountBody') },
+          { title: t('terms.dataTitle'), body: t('terms.dataBody') },
+          { title: t('terms.changesTitle'), body: t('terms.changesBody') },
+        ]}
+      />
     </PublicShell>
   );
 }
