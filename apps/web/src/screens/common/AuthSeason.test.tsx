@@ -1,30 +1,8 @@
 import { render } from '@testing-library/react';
-import { AuthSeason, seasonOf } from './AuthSeason';
+import { AuthSeason } from './AuthSeason';
 
 /** Một thời điểm theo giờ Việt Nam (UTC+7). */
 const vn = (iso: string) => new Date(`${iso}+07:00`);
-
-describe('seasonOf: mùa theo tháng dương lịch, giờ Việt Nam', () => {
-  it.each([
-    ['2027-01-31T23:59:59', 'dong'],
-    ['2027-02-01T00:00:00', 'xuan'],
-    ['2027-04-30T23:59:59', 'xuan'],
-    ['2027-05-01T00:00:00', 'ha'],
-    ['2027-07-31T23:59:59', 'ha'],
-    ['2027-08-01T00:00:00', 'thu'],
-    ['2027-10-31T23:59:59', 'thu'],
-    ['2026-11-01T00:00:00', 'dong'],
-    ['2026-12-12T12:00:00', 'dong'],
-  ])('%s → %s', (iso, season) => {
-    expect(seasonOf(vn(iso))).toBe(season);
-  });
-
-  it('tính theo giờ Việt Nam, không theo múi giờ của máy', () => {
-    // 17:00 UTC ngày 31/1 là 0:00 ngày 1/2 ở Việt Nam: đã sang Xuân.
-    expect(seasonOf(new Date('2027-01-31T17:00:00Z'))).toBe('xuan');
-    expect(seasonOf(new Date('2027-01-31T16:59:59Z'))).toBe('dong');
-  });
-});
 
 describe('AuthSeason: lớp icon nền cột form', () => {
   beforeEach(() => jest.useFakeTimers({ now: vn('2026-12-12T09:00:00') }));
@@ -51,6 +29,17 @@ describe('AuthSeason: lớp icon nền cột form', () => {
     for (const i of icons) {
       const m = /^calc\(50% \+ (\d+)px\)$/.exec(i.style.right || i.style.left);
       expect(Number(m?.[1])).toBeGreaterThanOrEqual(200 + 24);
+    }
+  });
+
+  it('theo mùa đã đặt trên <html> (script đầu trang), không tự tính lại', () => {
+    document.documentElement.dataset.season = 'thu';
+    try {
+      const { container } = render(<AuthSeason />);
+      expect(container.querySelector('.auth-season')).toHaveClass('season-thu');
+      expect(container.querySelectorAll('svg.lucide-leaf')).toHaveLength(3);
+    } finally {
+      delete document.documentElement.dataset.season;
     }
   });
 

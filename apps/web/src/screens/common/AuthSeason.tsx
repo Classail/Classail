@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { pageSeason, type Season } from '@aquora/web-core/season';
 import {
   Bird,
   CloudSnow,
@@ -21,24 +22,10 @@ import {
   Wind,
 } from 'lucide-react';
 
-export type Season = 'xuan' | 'ha' | 'thu' | 'dong';
-
-/** Giờ Việt Nam là UTC+7 quanh năm (không đổi giờ mùa hè). */
-const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
-
 /**
- * Mùa theo tháng dương lịch của ngày `date` tính theo giờ Việt Nam, dù máy đặt múi giờ nào: Xuân tháng 2–4, Hạ 5–7,
- * Thu 8–10, Đông 11–1.
+ * Bốn icon mỗi mùa (canvas bản 163); 12 vị trí dùng lại theo chỉ số `icon` của `SLOTS`. Ô hoạ tiết nền trang
+ * (`--season-tile` trong app.css) dùng đúng bộ và thứ tự này.
  */
-export function seasonOf(date: Date): Season {
-  const month = new Date(date.getTime() + VN_OFFSET_MS).getUTCMonth() + 1;
-  if (month >= 2 && month <= 4) return 'xuan';
-  if (month >= 5 && month <= 7) return 'ha';
-  if (month >= 8 && month <= 10) return 'thu';
-  return 'dong';
-}
-
-/** Bốn icon mỗi mùa (canvas bản 163); 12 vị trí dùng lại theo chỉ số `icon` của `SLOTS`. */
 const ICONS: Record<Season, readonly LucideIcon[]> = {
   xuan: [Flower, Sprout, Bird, Flower2],
   ha: [Sun, Waves, Sailboat, Shell],
@@ -101,16 +88,12 @@ const SLOTS: readonly {
 const noSubscribe = () => () => undefined;
 
 /**
- * Mùa của hôm nay, chỉ tính ở trình duyệt. Trang đăng nhập, đăng ký dựng sẵn lúc build nên server không biết hôm nay;
- * lúc hydrate dùng `null` giống HTML của server (không có icon), ngay sau đó mới vẽ icon theo mùa, nên không lệch khi
- * hydrate. Mở bằng điều hướng trong app thì có icon ngay từ lần vẽ đầu.
+ * Mùa của trang (`data-season` trên `<html>`, script đầu trang đặt, web-core/season.ts), chỉ đọc ở trình duyệt. Lúc
+ * hydrate dùng `null` giống HTML của server (trang dựng sẵn lúc build nên server không vẽ icon), ngay sau đó mới vẽ icon
+ * theo mùa, nên không lệch khi hydrate. Mở bằng điều hướng trong app thì có icon ngay từ lần vẽ đầu.
  */
 function useSeason(): Season | null {
-  return useSyncExternalStore(
-    noSubscribe,
-    () => seasonOf(new Date()),
-    () => null,
-  );
+  return useSyncExternalStore(noSubscribe, pageSeason, () => null);
 }
 
 /**
