@@ -14,7 +14,7 @@ import {
   IllNoAssignments,
   Wordmark,
 } from '@aquora/ui';
-import { useIsMobile } from '../../mock/demo';
+import { useIsMobile } from '../../lib/useIsMobile';
 import { LearnerShell } from '../../shells';
 import { useApiQuery } from '@aquora/web-core/query';
 import { useMe, useSession } from '@aquora/web-core/session';

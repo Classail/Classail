@@ -4,7 +4,7 @@ import {
   GoogleGenAI,
   ThinkingLevel,
 } from '@google/genai';
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable, Logger, NotImplementedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { EssayCriterion, EssayCriterionScore } from '@aquora/contracts';
 import type { Env } from '../../config/env.validation';
@@ -103,6 +103,14 @@ const PRICES: Record<string, { input: number; output: number }> = {
 const FALLBACK_PRICE = { input: 4, output: 20 };
 
 export const DEFAULT_ESSAY_MODEL = 'gemini-4-hydrogen';
+
+/** Thời gian chờ tối đa một lần gửi yêu cầu tới Gemini (ms); đổi bằng ESSAY_AI_TIMEOUT_MS. */
+export const DEFAULT_ESSAY_TIMEOUT_MS = 60_000;
+
+/** Chữ AI chép dài hơn mức này thì cắt (vùng trả lời một câu không thể dài tới đây; tránh lưu đầu ra bất thường). */
+export const MAX_TRANSCRIPT_CHARS = 20_000;
+
+const logger = new Logger('EssayGrader');
 
 const THINKING: Record<string, ThinkingLevel> = {
   minimal: ThinkingLevel.MINIMAL,
@@ -258,8 +266,16 @@ export function normalizeSuggestion(
   let confidence = Math.min(1, Math.max(0, r.confidence));
   if (!legible) confidence = 0;
   if (missing) confidence = Math.min(confidence, 0.3);
+  let transcript = r.transcript;
+  if (transcript.length > MAX_TRANSCRIPT_CHARS) {
+    // Không ghi nội dung chữ vào log, chỉ độ dài.
+    logger.warn(
+      `Chữ AI chép dài ${transcript.length} ký tự, cắt còn ${MAX_TRANSCRIPT_CHARS}.`,
+    );
+    transcript = transcript.slice(0, MAX_TRANSCRIPT_CHARS);
+  }
   return {
-    transcript: r.transcript,
+    transcript,
     scores,
     comment: typeof r.comment === 'string' ? r.comment.slice(0, 500) : '',
     confidence: Math.round(confidence * 100) / 100,
@@ -267,17 +283,42 @@ export function normalizeSuggestion(
   };
 }
 
-/** Lỗi nên thử lại: quá tần suất, máy chủ bận, mất kết nối. */
-function retryable(error: unknown): boolean {
+const NETWORK_CODES = new Set(['ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED']);
+
+/**
+ * Lỗi nên thử lại: quá tần suất (429), máy chủ bận (5xx), mất kết nối hay hết thời gian chờ. Lỗi khác (400, lỗi lập
+ * trình như TypeError) thì không: gửi lại cũng lỗi y vậy, chỉ tốn thời gian của hàng đợi.
+ */
+export function retryable(error: unknown): boolean {
   if (error instanceof ApiError)
     return error.status === 429 || error.status >= 500;
-  return true;
+  if (typeof error !== 'object' || error === null) return false;
+  const e = error as { name?: unknown; code?: unknown; cause?: unknown };
+  if (e.name === 'AbortError' || e.name === 'TimeoutError') return true;
+  if (typeof e.code === 'string' && NETWORK_CODES.has(e.code)) return true;
+  // fetch của Node gói lỗi socket trong TypeError("fetch failed") với cause mang mã lỗi.
+  const cause = e.cause as { code?: unknown } | undefined;
+  return (
+    typeof cause === 'object' &&
+    cause !== null &&
+    typeof cause.code === 'string' &&
+    NETWORK_CODES.has(cause.code)
+  );
+}
+
+/** Lỗi khi một lần gửi quá thời gian chờ; retryable() cho thử lại. */
+class EssayGraderTimeoutError extends Error {
+  constructor(ms: number) {
+    super(`Gemini không trả lời sau ${ms} ms.`);
+    this.name = 'TimeoutError';
+  }
 }
 
 /**
  * Gợi ý bằng Gemini (ADR-0007): một yêu cầu mỗi câu, ảnh vùng trả lời dạng base64 (inlineData), đầu ra JSON theo
- * SUGGESTION_SCHEMA (responseJsonSchema). Lỗi 429, 5xx, mạng thì thử lại tối đa 2 lần; bị chặn vì an toàn thì câu
- * chuyển chấm tay.
+ * SUGGESTION_SCHEMA (responseJsonSchema). Mỗi lần gửi chờ tối đa ESSAY_AI_TIMEOUT_MS (mặc định 60 giây) rồi huỷ, để
+ * một yêu cầu treo không giữ chỗ của hàng đợi mãi. Lỗi 429, 5xx, mạng, hết thời gian chờ thì thử lại tối đa 2 lần; bị
+ * chặn vì an toàn thì câu chuyển chấm tay.
  */
 @Injectable()
 export class GeminiEssayGrader implements EssayGrader {
@@ -285,6 +326,8 @@ export class GeminiEssayGrader implements EssayGrader {
   private readonly client: GoogleGenAI | null;
   private readonly model: string;
   private readonly thinking: ThinkingLevel | undefined;
+  /** Thời gian chờ tối đa một lần gửi (ms). */
+  readonly timeoutMs: number;
   /** Chờ trước lần thử lại thứ 1, 2 (ms); test đặt 0. */
   retryDelays = [2_000, 6_000];
 
@@ -296,6 +339,35 @@ export class GeminiEssayGrader implements EssayGrader {
       config.get('ESSAY_AI_MODEL', { infer: true }) || DEFAULT_ESSAY_MODEL;
     this.thinking =
       THINKING[config.get('ESSAY_AI_THINKING', { infer: true }) ?? ''];
+    const timeout = Number(config.get('ESSAY_AI_TIMEOUT_MS', { infer: true }));
+    this.timeoutMs =
+      Number.isFinite(timeout) && timeout > 0
+        ? timeout
+        : DEFAULT_ESSAY_TIMEOUT_MS;
+  }
+
+  /**
+   * Gửi một yêu cầu, huỷ khi quá timeoutMs: abortSignal cắt kết nối HTTP của SDK, còn Promise.race bảo đảm hàm trả về
+   * dù SDK không tôn trọng tín hiệu huỷ.
+   */
+  private generate(
+    client: GoogleGenAI,
+    request: Parameters<GoogleGenAI['models']['generateContent']>[0],
+  ): ReturnType<GoogleGenAI['models']['generateContent']> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const error = new EssayGraderTimeoutError(this.timeoutMs);
+        controller.abort(error);
+        reject(error);
+      }, this.timeoutMs);
+    });
+    const call = client.models.generateContent({
+      ...request,
+      config: { ...request.config, abortSignal: controller.signal },
+    });
+    return Promise.race([call, timeout]).finally(() => clearTimeout(timer));
   }
 
   async suggest(input: EssayGradeInput): Promise<EssayGradeSuggestion> {
@@ -340,7 +412,7 @@ export class GeminiEssayGrader implements EssayGrader {
     for (let attempt = 0; ; attempt++) {
       try {
         attempts = attempt + 1;
-        response = await client.models.generateContent(request);
+        response = await this.generate(client, request);
         break;
       } catch (error) {
         if (attempt >= this.retryDelays.length || !retryable(error)) {

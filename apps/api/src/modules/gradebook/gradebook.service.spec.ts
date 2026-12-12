@@ -350,6 +350,7 @@ describe('GradebookPrismaRepository', () => {
       assignment: { findMany: jest.fn().mockResolvedValue([]) },
       liveSession: { findMany: jest.fn().mockResolvedValue([]) },
       paperExam: { findMany: jest.fn().mockResolvedValue([]) },
+      essayExam: { findMany: jest.fn().mockResolvedValue([]) },
     };
     return {
       db,
@@ -424,7 +425,7 @@ describe('GradebookPrismaRepository', () => {
     });
   });
 
-  it('gom ba nguồn công bố, chấm response lẫn choice cũ, bỏ câu không chấm', async () => {
+  it('gom bốn nguồn công bố, chấm response lẫn choice cũ, bỏ câu không chấm', async () => {
     const { db, repo } = setupRepo();
     const questions = [
       { text: 'CSC10004', options: ['A', 'B', 'C', 'D'], correctIndex: 0 },
@@ -497,12 +498,69 @@ describe('GradebookPrismaRepository', () => {
     });
     expect(db.liveSession.findMany.mock.calls[0][0]).toMatchObject({
       where: { classId: CLASS.id, kind: 'CLASS', status: 'ENDED' },
-      include: { participants: { where: { linkedAccountId: { not: null } } } },
+      include: {
+        // Người bị mời ra khỏi phiên không có ô điểm.
+        participants: {
+          where: { linkedAccountId: { not: null }, kickedAt: null },
+        },
+      },
     });
     expect(db.paperExam.findMany.mock.calls[0][0]).toMatchObject({
       where: { classId: CLASS.id, status: 'PUBLISHED' },
       include: {
         sheets: { where: { status: 'CONFIRMED', accountId: { not: null } } },
+      },
+    });
+  });
+
+  it('gom cả bài tự luận đã công bố: bài làm APPROVED có accountId, points là tổng điểm đã duyệt, grade10 của bài làm (RB-82)', async () => {
+    const { db, repo } = setupRepo();
+    const at = new Date('2026-11-25T00:00:00Z');
+    db.essayExam.findMany.mockResolvedValue([
+      {
+        id: 'essay',
+        classId: CLASS.id,
+        title: 'Tự luận CSC10004',
+        publishedAt: at,
+        createdAt: new Date('2026-11-01T00:00:00Z'),
+        _count: { questions: 2 },
+        scripts: [
+          {
+            accountId: 'a',
+            grade10: 7.5,
+            answers: [
+              {
+                finalScores: [
+                  { criterion: 0, points: 2 },
+                  { criterion: 1, points: 1.5 },
+                ],
+              },
+              { finalScores: [{ criterion: 0, points: 4 }] },
+              { finalScores: null },
+            ],
+          },
+        ],
+      },
+    ]);
+    const results = await repo.listPublishedActivities(CLASS.id);
+    expect(results).toEqual([
+      {
+        classId: CLASS.id,
+        activityId: 'essay',
+        type: 'ESSAY_EXAM',
+        title: 'Tự luận CSC10004',
+        publishedAt: at,
+        questionCount: 2,
+        results: [
+          { accountId: 'a', correctCount: 0, points: 7.5, grade10: 7.5 },
+        ],
+      },
+    ]);
+    expect(db.essayExam.findMany.mock.calls[0][0]).toMatchObject({
+      where: { classId: CLASS.id, status: 'PUBLISHED' },
+      include: {
+        _count: { select: { questions: true } },
+        scripts: { where: { status: 'APPROVED', accountId: { not: null } } },
       },
     });
   });
@@ -580,6 +638,10 @@ describe('GradebookPrismaRepository', () => {
     expect(db.paperExam.findMany.mock.calls[0][0]).toMatchObject({
       where: { classId: classIds, status: 'PUBLISHED' },
       include: { sheets: { where: { status: 'CONFIRMED', accountId: 'a' } } },
+    });
+    expect(db.essayExam.findMany.mock.calls[0][0]).toMatchObject({
+      where: { classId: classIds, status: 'PUBLISHED' },
+      include: { scripts: { where: { status: 'APPROVED', accountId: 'a' } } },
     });
     db.assignment.findMany.mockClear();
     expect(await repo.listMyPublishedActivities('a', [])).toEqual([]);

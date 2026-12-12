@@ -3,7 +3,7 @@ import type {
   UpdatePaperSheetRequest,
 } from '@aquora/contracts';
 import { PAPER_LIMITS } from '@aquora/contracts';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -23,6 +23,7 @@ import {
   text,
 } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
+import { useSession } from '../../lib/session';
 import { useApi } from '../../lib/use-api';
 import {
   ISSUE_LABEL,
@@ -36,6 +37,7 @@ const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 // Xem lại một phiếu (RB-50, RB-74): ảnh phiếu, sửa MSSV, mã đề, ô tô theo vị trí in rồi xác nhận hoặc loại.
 
 export default function SheetScreen() {
+  const { status } = useSession();
   const { sheetId } = useLocalSearchParams<{ sheetId: string }>();
   const router = useRouter();
   const sheet = useApi(
@@ -55,6 +57,7 @@ export default function SheetScreen() {
     setMarks(sheet.data.marks.map((row) => [...row]));
   }, [sheet.data]);
 
+  if (status === 'signedOut') return <Redirect href="/login" />;
   if (sheet.loading)
     return <StateView kind="loading" title="Đang tải phiếu…" />;
   if (sheet.error && !sheet.data)

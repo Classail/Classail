@@ -4,6 +4,7 @@ import type {
   Classroom,
   MemberStatus,
   Organization,
+  OrgRole,
   Subject,
 } from '../../generated/prisma/client';
 import type { LiveForm } from '@aquora/contracts';
@@ -42,7 +43,11 @@ export interface OrgMemberStudentInfo {
   studentId: string | null;
   email: string;
   name: string;
+  /** Giảng viên, quản trị viên không được nhập làm người học của lớp (RB-43, RB-46). */
+  role: OrgRole;
   status: MemberStatus;
+  /** Hạn lời mời: dòng PENDING quá hạn thì nhập danh sách mời lại (RB-32). */
+  expiresAt: Date;
   activationTokenHash: string | null;
 }
 

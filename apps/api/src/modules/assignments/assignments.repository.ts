@@ -35,10 +35,16 @@ export type AssignmentListItem = AssignmentRecord & {
 /** Lượt làm kèm các câu trả lời đã lưu (mỗi câu tối đa một dòng). */
 export type AttemptWithAnswers = Attempt & { answers: AttemptAnswer[] };
 
+/**
+ * Lượt làm cho màn theo dõi T-08: không tải câu trả lời, chỉ đếm câu đã trả lời (`_count.answers`: choice khác null
+ * hoặc response khác null, đếm bằng _count có where). Điểm không tính ở màn này (RB-16).
+ */
+export type AttemptProgress = Attempt & { _count: { answers: number } };
+
 /** Bài giao kèm danh sách được giao và mọi lượt làm, cho màn theo dõi T-08 (RB-30). */
 export type AssignmentWithProgress = AssignmentRecord & {
   recipients: AssignmentRecipientProgress[];
-  attempts: AttemptWithAnswers[];
+  attempts: AttemptProgress[];
 };
 
 export type AssignmentRecipientProgress = AssignmentRecipient & {
@@ -52,9 +58,34 @@ export type AttemptWithAssignment = AttemptWithAnswers & {
   assignment: AssignmentRecord;
 };
 
-/** Một dòng S-01: bài có tôi trong danh sách được giao, `attempts` chỉ gồm lượt của tôi (0 hoặc 1 phần tử). */
-export type MyAssignmentItem = AssignmentRecord & {
-  attempts: AttemptWithAnswers[];
+/** Câu trả lời đã lưu, chỉ các cột cần để chấm (toAnswerArray, scoreAnswers). */
+export type StoredAttemptAnswer = Pick<
+  AttemptAnswer,
+  'questionIndex' | 'choice' | 'response'
+>;
+
+/**
+ * Lượt của tôi trên thẻ S-01. `answeredCount` đếm ở database (choice khác null hoặc response khác null);
+ * `answers` chỉ tải khi bài đã CLOSED để tính correctCount (RB-16), bài còn OPEN là null.
+ */
+export type MyAttemptItem = Pick<Attempt, 'id' | 'status'> & {
+  answeredCount: number;
+  answers: StoredAttemptAnswer[] | null;
+};
+
+/**
+ * Một dòng S-01: bài có tôi trong danh sách được giao, `attempts` chỉ gồm lượt của tôi (0 hoặc 1 phần tử).
+ * Không tải bản chụp câu hỏi cho mọi bài (mỗi bản chụp có thể hàng chục KB): `questionCount` đếm ở database;
+ * `questions` chỉ có khi bài CLOSED và có lượt của tôi (để chấm), còn lại null.
+ */
+export type MyAssignmentItem = Pick<
+  Assignment,
+  'id' | 'title' | 'classId' | 'status' | 'openedAt'
+> & {
+  classroom: Pick<Classroom, 'name' | 'orgId'> | null;
+  questionCount: number;
+  questions: Assignment['questions'] | null;
+  attempts: MyAttemptItem[];
 };
 
 /** Quiz nguồn để kiểm tra và chụp nội dung khi giao bài (RB-03, RB-04); câu hỏi sắp theo position. */
@@ -145,7 +176,7 @@ export interface AssignmentsRepository {
   /** Bài giao kèm lớp, không kèm lượt làm. */
   findById(id: string): Promise<AssignmentRecord | null>;
 
-  /** Bài giao kèm danh sách được giao và mọi lượt làm (kèm câu trả lời). */
+  /** Bài giao kèm danh sách được giao và mọi lượt làm (chỉ đếm câu đã trả lời, không tải câu trả lời). */
   findWithProgress(id: string): Promise<AssignmentWithProgress | null>;
 
   /**
@@ -157,7 +188,10 @@ export interface AssignmentsRepository {
     at: Date,
   ): Promise<AssignmentWithProgress | null>;
 
-  /** Bài có `accountId` trong danh sách được giao, kèm lượt của chính người đó. */
+  /**
+   * Bài có `accountId` trong danh sách được giao, kèm lượt của chính người đó. Tải nhẹ: số câu và số câu đã trả
+   * lời đếm ở database; bản chụp và câu trả lời chỉ tải cho bài CLOSED có lượt (xem MyAssignmentItem).
+   */
   listForRecipient(accountId: string): Promise<MyAssignmentItem[]>;
 
   /** Dòng danh sách được giao của một tài khoản trong một bài, nếu có. */
@@ -183,8 +217,9 @@ export interface AssignmentsRepository {
 
   /**
    * Ghi một câu trả lời nếu lượt còn IN_PROGRESS và version trên database bằng `expectedVersion`, rồi tăng version.
-   * `response` thiếu (undefined) thì giữ nguyên cột; null thì xoá (SQL NULL).
-   * Trả null khi không khớp (thiết bị khác vừa lưu, vừa nộp hoặc bài vừa đóng; RB-13, RB-20).
+   * `choice` ghi đè cột choice (null là bỏ chọn). `response`: undefined (thiếu) là không đụng cột response; null là
+   * xoá câu trả lời đã lưu (ghi NULL); có giá trị là ghi đè (RB-13). Trả null khi không khớp (thiết bị khác vừa
+   * lưu, vừa nộp hoặc bài vừa đóng; RB-13, RB-20).
    */
   saveAnswerIfVersion(
     attemptId: string,

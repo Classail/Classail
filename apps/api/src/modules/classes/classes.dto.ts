@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsEmail,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -23,6 +24,7 @@ import type {
   EnrollRequest,
   ImportStudentRow,
   ImportStudentsRequest,
+  LiveForm,
   UpdateClassRequest,
 } from '@aquora/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
@@ -130,6 +132,31 @@ export class UpdateClassDto implements UpdateClassRequest {
   @IsNotEmpty({ message: 'Nhập tên lớp.' })
   @MaxLength(80, { message: 'Tên lớp tối đa 80 ký tự.' })
   name!: string;
+}
+
+/**
+ * PATCH /classes/{id}/live-form — biểu mẫu mặc định khi vào live của lớp (F13). DTO chỉ chắc `form` là một object;
+ * cấu trúc trường (validateLiveForm ở contracts) kiểm tra ở service, lỗi trả VALIDATION_FAILED kèm issues.
+ */
+export class SetLiveFormDto {
+  @ApiProperty({
+    description: 'Biểu mẫu { fields: [...] } theo LiveForm ở @aquora/contracts',
+    example: {
+      fields: [
+        {
+          id: 'student-code',
+          type: 'NUMBER',
+          label: 'MSSV',
+          required: true,
+          minLength: 8,
+          maxLength: 8,
+          identifier: true,
+        },
+      ],
+    },
+  })
+  @IsObject({ message: 'form phải là một đối tượng biểu mẫu.' })
+  form!: LiveForm;
 }
 
 export class EnrollDto implements EnrollRequest {

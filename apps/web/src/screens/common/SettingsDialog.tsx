@@ -40,7 +40,7 @@ import { aAccount } from '../../lib/i18n/messages/a-account';
 import { preferences } from '@aquora/web-core/i18n/messages/preferences';
 import { useApiQuery } from '@aquora/web-core/query';
 import { useMe, useSession } from '@aquora/web-core/session';
-import { useIsMobile } from '../../mock/demo';
+import { useIsMobile } from '../../lib/useIsMobile';
 import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
 import { useSettingsDialog } from '../../lib/settingsDialog';
 import {

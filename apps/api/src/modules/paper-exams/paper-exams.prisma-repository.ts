@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
-import type { Classroom, PaperSheet } from '../../generated/prisma/client';
+import type {
+  Classroom,
+  PaperExamVersion,
+  PaperSheet,
+} from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   NewPaperExam,
@@ -286,6 +290,40 @@ export class PaperExamsPrismaRepository implements PaperExamsRepository {
         }),
       ),
     );
+  }
+
+  async regradeExam(
+    examId: string,
+    questions: Prisma.InputJsonValue,
+    grade: (sheet: {
+      marks: Prisma.JsonValue;
+      version: PaperExamVersion | null;
+    }) => Prisma.InputJsonValue | null,
+  ): Promise<PaperExamWithVersions> {
+    const updated = await this.prisma.db.$transaction(async (tx) => {
+      const exam = await tx.paperExam.update({
+        where: { id: examId },
+        data: { questions },
+        include: examInclude,
+      });
+      const sheets = await tx.paperSheet.findMany({
+        where: { examId },
+        select: { id: true, marks: true, versionId: true },
+      });
+      for (const sheet of sheets) {
+        const result = grade({
+          marks: sheet.marks,
+          version: exam.versions.find((v) => v.id === sheet.versionId) ?? null,
+        });
+        await tx.paperSheet.update({
+          where: { id: sheet.id },
+          data: { result: result === null ? Prisma.DbNull : result },
+        });
+      }
+      return exam;
+    });
+    const counts = await this.needsReview([examId]);
+    return { ...updated, needsReviewCount: counts.get(examId) ?? 0 };
   }
 
   async deleteSheet(id: string): Promise<void> {

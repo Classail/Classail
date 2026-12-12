@@ -196,6 +196,7 @@ describe('PlatformAdminService (F52, RB-98)', () => {
       expect.objectContaining({
         moderationId: MOD_ID,
         quizId: QUIZ_ID,
+        quizVersion: 4,
         publish: true,
         adminId: OPS.id,
         at: NOW,
@@ -253,6 +254,21 @@ describe('PlatformAdminService (F52, RB-98)', () => {
     await expect(service.approve(OPS, MOD_ID)).rejects.toMatchObject({
       code: 'MODERATION_NOT_FOUND',
     });
+  });
+
+  it('hai quản trị quyết định cùng lúc: lỗi ghi có điều kiện từ repository đi thẳng ra, không ghi nhật ký', async () => {
+    const { service, repo, events } = await setup();
+    repo.approve.mockRejectedValue(
+      new AppError('MODERATION_ALREADY_DECIDED', 'Đã xử lý.'),
+    );
+    await expect(service.approve(OPS, MOD_ID)).rejects.toMatchObject({
+      code: 'MODERATION_ALREADY_DECIDED',
+    });
+    repo.hide.mockRejectedValue(new AppError('VERSION_CONFLICT', 'Đã ẩn.'));
+    await expect(
+      service.hide(OPS, QUIZ_ID, { reason: 'Spam quảng cáo' }),
+    ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+    expect(events.emit).not.toHaveBeenCalled();
   });
 
   it('từ chối: quiz về riêng tư, chủ quiz nhận lý do (AC-38)', async () => {
@@ -567,16 +583,17 @@ describe('PlatformAdminPrismaRepository: ghi có điều kiện', () => {
       quizReport: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       notification: { create: jest.fn() },
     };
-    const prisma = {
-      db: {
-        $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
-      },
+    const db = {
+      $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+      quizReport: { groupBy: jest.fn() },
+      quiz: { findMany: jest.fn().mockResolvedValue([]) },
     };
     return {
-      repo: new PlatformAdminPrismaRepository(
-        prisma as unknown as PrismaService,
-      ),
+      repo: new PlatformAdminPrismaRepository({
+        db,
+      } as unknown as PrismaService),
       tx,
+      db,
     };
   }
   const notice = { accountId: OWNER_ID, title: 't', text: 'x' };
@@ -697,5 +714,46 @@ describe('PlatformAdminPrismaRepository: ghi có điều kiện', () => {
     await expect(repo.unhide(input)).resolves.toBe(false);
     expect(tx.quizModeration.create).not.toHaveBeenCalled();
     expect(tx.notification.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('hàng báo cáo gom, xếp và cắt trang ở database; tổng là số quiz khác nhau', async () => {
+    const { db, repo } = setupTx();
+    const other = '0e000000-0000-4000-8000-000000000002';
+    db.quizReport.groupBy
+      .mockResolvedValueOnce([
+        { quizId: other, _count: { quizId: 3 }, _max: { createdAt: NOW } },
+      ])
+      .mockResolvedValueOnce([{ quizId: QUIZ_ID }, { quizId: other }]);
+    db.quiz.findMany.mockResolvedValue([
+      {
+        ...baseQuiz,
+        id: other,
+        owner: { name: 'Nguyễn Thu Hà' },
+        reports: [{ reason: 'SPAM', createdAt: NOW }],
+      },
+    ]);
+    const res = await repo.listReportQueue(1, 1);
+    expect(res.total).toBe(2);
+    expect(res.items).toEqual([
+      {
+        quiz: expect.objectContaining({ id: other }),
+        reports: [{ reason: 'SPAM', createdAt: NOW }],
+      },
+    ]);
+    expect(db.quizReport.groupBy.mock.calls[0][0]).toMatchObject({
+      by: ['quizId'],
+      where: { resolvedAt: null },
+      orderBy: [
+        { _count: { quizId: 'desc' } },
+        { _max: { createdAt: 'desc' } },
+        { quizId: 'asc' },
+      ],
+      skip: 1,
+      take: 1,
+    });
+    expect(db.quizReport.groupBy.mock.calls[1][0]).toEqual({
+      by: ['quizId'],
+      where: { resolvedAt: null },
+    });
   });
 });

@@ -120,6 +120,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
       data: { archivedAt: at },
       include: {
         org: { select: { name: true } },
+        subject: { select: { id: true, code: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
       },
     });
@@ -249,7 +250,9 @@ export class ClassesPrismaRepository implements ClassesRepository {
         studentId: true,
         email: true,
         name: true,
+        role: true,
         status: true,
+        expiresAt: true,
         activationTokenHash: true,
       },
     });
@@ -272,7 +275,9 @@ export class ClassesPrismaRepository implements ClassesRepository {
         studentId: true,
         email: true,
         name: true,
+        role: true,
         status: true,
+        expiresAt: true,
         activationTokenHash: true,
       },
     });
@@ -301,7 +306,9 @@ export class ClassesPrismaRepository implements ClassesRepository {
         studentId: true,
         email: true,
         name: true,
+        role: true,
         status: true,
+        expiresAt: true,
         activationTokenHash: true,
       },
     });
@@ -325,7 +332,9 @@ export class ClassesPrismaRepository implements ClassesRepository {
         studentId: true,
         email: true,
         name: true,
+        role: true,
         status: true,
+        expiresAt: true,
         activationTokenHash: true,
       },
     });
@@ -394,6 +403,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
     } else {
       orgMemberId = existingOrgMember.id;
       if (existingOrgMember.removedAt) {
+        // Người đã bị loại khỏi tổ chức được mời lại: khôi phục dòng cũ (giữ id, MSSV) với trạng thái mới.
         await tx.orgMember.update({
           where: { id: existingOrgMember.id },
           data: {
@@ -411,28 +421,46 @@ export class ClassesPrismaRepository implements ClassesRepository {
             removedAt: null,
           },
         });
-      }
-      const data: {
-        studentId?: string;
-        activationTokenHash?: string;
-        expiresAt?: Date;
-      } = {};
-      if (!existingOrgMember.studentId && params.studentId) {
-        data.studentId = params.studentId;
-      }
-      // Tài khoản chưa kích hoạt được gửi lại email: lưu token mới để liên kết trong email dùng được.
-      if (
-        existingOrgMember.status === 'INACTIVE' &&
-        params.activationTokenHash
-      ) {
-        data.activationTokenHash = params.activationTokenHash;
-        data.expiresAt = params.expiresAt;
-      }
-      if (Object.keys(data).length > 0) {
-        await tx.orgMember.update({
-          where: { id: existingOrgMember.id },
-          data,
-        });
+      } else {
+        const data: Prisma.OrgMemberUncheckedUpdateInput = {};
+        if (!existingOrgMember.studentId && params.studentId)
+          data.studentId = params.studentId;
+        if (params.status === 'JOINED') {
+          // Tài khoản đã kích hoạt: dòng INACTIVE, PENDING, DECLINED cũ thành JOINED (RB-56), giữ vai trò của dòng.
+          if (existingOrgMember.status !== 'JOINED') {
+            data.status = 'JOINED';
+            data.respondedAt = params.at;
+            data.activationTokenHash = null;
+          }
+        } else if (
+          params.status === 'INACTIVE' &&
+          existingOrgMember.status === 'INACTIVE'
+        ) {
+          // Tài khoản chưa kích hoạt được gửi lại email: lưu token mới để liên kết trong email dùng được.
+          if (params.activationTokenHash) {
+            data.activationTokenHash = params.activationTokenHash;
+            data.expiresAt = params.expiresAt;
+          }
+        } else if (
+          params.status !== 'PENDING' ||
+          existingOrgMember.status !== 'PENDING' ||
+          existingOrgMember.expiresAt <= params.at
+        ) {
+          // Mời lại (DECLINED, lời mời quá hạn) hoặc gửi liên kết kích hoạt cho dòng ở trạng thái khác: như
+          // upsertInvitation ở organizations (RB-32). Lời mời PENDING còn hạn thì giữ nguyên.
+          data.status = params.status;
+          data.invitedById = params.invitedById;
+          data.invitedAt = params.at;
+          data.expiresAt = params.expiresAt;
+          data.respondedAt = null;
+          data.activationTokenHash = params.activationTokenHash;
+        }
+        if (Object.keys(data).length > 0) {
+          await tx.orgMember.update({
+            where: { id: existingOrgMember.id },
+            data,
+          });
+        }
       }
     }
 

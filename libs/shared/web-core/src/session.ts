@@ -196,11 +196,16 @@ export function startSession() {
     useSession.getState().requireTerms(),
   );
   void useSession.getState().load();
-  getSupabase()?.auth.onAuthStateChange((event) => {
+  getSupabase()?.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
+      void useSession.getState().load();
+      return;
+    }
+    // supabase-js phát SIGNED_IN cả khi tab được focus lại hay token làm mới: cùng tài khoản đang hiện thì không
+    // gọi lại /me và thông báo; chỉ tải khi chưa có hồ sơ hay vừa đổi sang tài khoản khác.
     if (
-      event === 'SIGNED_IN' ||
-      event === 'SIGNED_OUT' ||
-      event === 'USER_UPDATED'
+      event === 'SIGNED_IN' &&
+      session?.user.id !== useSession.getState().me?.id
     )
       void useSession.getState().load();
   });

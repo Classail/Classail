@@ -57,7 +57,8 @@ export function toClassMemberView(
     name: member.account.name,
     email: member.account.email,
     studentId: orgMember?.studentId ?? null,
-    status: orgMember?.status === 'INACTIVE' ? 'INACTIVE' : 'JOINED',
+    // Trạng thái thật trong tổ chức: PENDING, DECLINED không hiện là "đã kích hoạt" (chỉ INACTIVE mới gửi lại được).
+    status: orgMember?.status ?? 'JOINED',
     joinedAt: member.joinedAt.toISOString(),
   };
 }

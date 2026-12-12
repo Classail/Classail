@@ -60,7 +60,8 @@ async function bootstrap() {
   );
   app.useGlobalPipes(createValidationPipe());
 
-  const swagger = new DocumentBuilder()
+  const devBypass = config.get('AUTH_DEV_BYPASS', { infer: true }) === 'true';
+  const swaggerBuilder = new DocumentBuilder()
     .setTitle('Aquora API')
     .setDescription(
       'REST API v1. Quy ước và danh sách endpoint: docs/backend/rest-api.md. ' +
@@ -75,13 +76,17 @@ async function bootstrap() {
       { type: 'apiKey', in: 'header', name: 'X-Participant-Token' },
       'participant',
     )
-    .addApiKey(
-      { type: 'apiKey', in: 'header', name: 'X-Dev-Account-Id' },
-      'dev-account',
-    )
-    .addSecurityRequirements('supabase')
-    .addSecurityRequirements('dev-account')
-    .build();
+    .addSecurityRequirements('supabase');
+  // Header X-Dev-Account-Id chỉ có tác dụng khi AUTH_DEV_BYPASS=true (SCRUM-21); không bật thì không đưa lên Swagger
+  // để tài liệu public không gợi ý một cách xác thực không tồn tại.
+  if (devBypass)
+    swaggerBuilder
+      .addApiKey(
+        { type: 'apiKey', in: 'header', name: 'X-Dev-Account-Id' },
+        'dev-account',
+      )
+      .addSecurityRequirements('dev-account');
+  const swagger = swaggerBuilder.build();
   SwaggerModule.setup(
     'api/docs',
     app,

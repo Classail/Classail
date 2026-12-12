@@ -58,15 +58,19 @@ export class QuestionImportParser {
           const sheet = wb.worksheets[0];
           if (!sheet)
             throw new ImportFormatError('File Excel chưa có trang tính.');
+          // Dừng ngay khi quá 100 câu (dòng tiêu đề + maxQuestions dòng câu) thay vì duyệt hết trang tính
+          // rồi mới đếm: file lớn không làm máy chủ bận lâu.
+          const maxRows = QUESTION_IMPORT_LIMITS.maxQuestions + 1;
+          const tooManyRows = () =>
+            new ImportFormatError(
+              `File có hơn ${QUESTION_IMPORT_LIMITS.maxQuestions} câu; một quiz tối đa ${QUESTION_IMPORT_LIMITS.maxQuestions} câu. Bỏ bớt câu hoặc tách thành nhiều file.`,
+            );
+          if (sheet.actualRowCount > maxRows) throw tooManyRows();
           rows = [];
           sheet.eachRow((row, number) => {
+            if (rows.length >= maxRows) throw tooManyRows();
             const cells: string[] = [];
-            // Không đọc quá số cột định nghĩa; cột thừa có nội dung là lỗi.
-            for (
-              let i = 1;
-              i <= Math.max(row.cellCount, QUESTION_IMPORT_COLUMNS.length);
-              i++
-            ) {
+            for (let i = 1; i <= QUESTION_IMPORT_COLUMNS.length; i++) {
               const cell = row.getCell(i);
               if (cell.type === 6)
                 throw new ImportFormatError(
@@ -74,11 +78,18 @@ export class QuestionImportParser {
                 );
               cells.push(cell.text);
             }
-            while (
-              cells.length > QUESTION_IMPORT_COLUMNS.length &&
-              !cells.at(-1)?.trim()
-            )
-              cells.pop();
+            // Không đọc hết cột thừa: gặp ô thừa đầu tiên có nội dung thì thêm một ô để báo lỗi số cột.
+            for (
+              let i = QUESTION_IMPORT_COLUMNS.length + 1;
+              i <= row.cellCount;
+              i++
+            ) {
+              const text = row.getCell(i).text;
+              if (text.trim()) {
+                cells.push(text);
+                break;
+              }
+            }
             rows.push({ cells, row: number });
           });
         }

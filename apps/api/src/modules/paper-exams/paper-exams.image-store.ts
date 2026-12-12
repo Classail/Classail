@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import sharp from 'sharp';
 import { AppError } from '../../common/errors/app-error';
+import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 
 export const PAPER_SHEET_IMAGE_STORE = Symbol('PAPER_SHEET_IMAGE_STORE');
@@ -34,7 +35,10 @@ export interface PaperSheetImageStore {
 export class SupabasePaperSheetImageStore implements PaperSheetImageStore {
   private readonly logger = new Logger('PaperSheetImages');
 
-  constructor(private readonly supabase: SupabaseAdminService) {}
+  constructor(
+    private readonly supabase: SupabaseAdminService,
+    private readonly clock: ClockService,
+  ) {}
 
   async put(examId: string, image: Buffer): Promise<string> {
     const jpeg = await sharp(image)
@@ -63,7 +67,9 @@ export class SupabasePaperSheetImageStore implements PaperSheetImageStore {
       throw this.unavailable('đọc', error?.message ?? 'không có URL');
     return {
       url: data.signedUrl,
-      expiresAt: new Date(Date.now() + PAPER_SHEET_URL_TTL_SECONDS * 1000),
+      expiresAt: new Date(
+        this.clock.now().getTime() + PAPER_SHEET_URL_TTL_SECONDS * 1000,
+      ),
     };
   }
 

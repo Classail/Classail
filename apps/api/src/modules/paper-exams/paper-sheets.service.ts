@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   Inject,
   Injectable,
@@ -15,6 +16,7 @@ import {
   toOriginalAnswers,
   type AnyQuestionSnapshot,
   type Paginated,
+  type PaperPdfPageResult,
   type PaperRecognition,
   type PaperSheetDetail,
   type PaperSheetIssue,
@@ -193,14 +195,18 @@ export class PaperSheetsService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * POST /paper-exams/{id}/sheet-files — PDF quét từ máy scan, mỗi trang một phiếu.
-   * Quy tắc: tối đa 100 trang; trang đọc được xử lý như upload(); trang không đọc được vẫn tạo phiếu NEEDS_REVIEW
-   * kèm ảnh để giảng viên nhập tay; trang không có ảnh JPEG thì cả tệp bị từ chối, báo số trang.
+   * Quy tắc:
+   * - Tối đa 100 trang; trang đọc được xử lý như upload(); trang không đọc được vẫn tạo phiếu NEEDS_REVIEW kèm ảnh để
+   *   giảng viên nhập tay; trang không có ảnh JPEG thì cả tệp bị từ chối, báo số trang.
+   * - Mỗi trang một kết quả: lỗi ở một trang (kho ảnh, đọc ảnh) ghi vào `error` của trang đó, các trang còn lại vẫn
+   *   lưu. Mã tải lên của trang suy từ sha256 của tệp và số trang nên gửi lại cùng tệp thì trang đã lưu được trả lại,
+   *   không tạo phiếu trùng (unique examId + clientUploadId).
    */
   async uploadPdf(
     user: AuthUser,
     examId: string,
     file: UploadedSheetFile | undefined,
-  ): Promise<PaperSheetView[]> {
+  ): Promise<PaperPdfPageResult[]> {
     const exam = await this.findOwnedExam(user, examId);
     this.policy.assertScanning(exam);
     if (!file || file.mimetype !== 'application/pdf')
@@ -216,28 +222,63 @@ export class PaperSheetsService implements OnModuleInit, OnModuleDestroy {
         `Không lấy được ảnh ở trang ${missing.join(', ')}. Quét lại ở chế độ ảnh màu hoặc xám (JPEG), hoặc tải từng ảnh.`,
       );
     const questions = this.questionsOf(exam);
-    const views: PaperSheetView[] = [];
-    for (const image of pages as Buffer[]) {
-      let recognition: PaperRecognition;
+    const fileDigest = createHash('sha256').update(file.buffer).digest('hex');
+    const results: PaperPdfPageResult[] = [];
+    for (const [index, image] of (pages as Buffer[]).entries()) {
+      const page = index + 1;
+      const clientUploadId = pdfPageUploadId(fileDigest, index);
       try {
-        recognition = await this.recognizer.recognize(
-          image,
-          exam.layout,
-          questions.length,
+        const existing = await this.repo.findSheetByClientUploadId(
+          exam.id,
+          clientUploadId,
         );
+        if (existing) {
+          results.push({
+            page,
+            sheet: toPaperSheetView(existing),
+            error: null,
+          });
+          continue;
+        }
+        let recognition: PaperRecognition;
+        try {
+          recognition = await this.recognizer.recognize(
+            image,
+            exam.layout,
+            questions.length,
+          );
+        } catch (error) {
+          if (
+            !(error instanceof AppError) ||
+            error.code !== 'PAPER_SHEET_UNREADABLE'
+          )
+            throw error;
+          recognition = this.unreadableRecognition(questions.length);
+        }
+        const sheet = await this.saveSheet(
+          exam,
+          image,
+          'UPLOAD',
+          recognition,
+          clientUploadId,
+        );
+        results.push({ page, sheet, error: null });
       } catch (error) {
-        if (
-          !(error instanceof AppError) ||
-          error.code !== 'PAPER_SHEET_UNREADABLE'
-        )
-          throw error;
-        recognition = this.unreadableRecognition(questions.length);
+        // Lỗi riêng một trang không bỏ các trang còn lại; không ghi nội dung ảnh hay MSSV vào log.
+        const pageError =
+          error instanceof AppError
+            ? { code: error.code, message: error.message }
+            : {
+                code: 'INTERNAL_ERROR' as const,
+                message: 'Không xử lý được trang này. Gửi lại tệp để thử lại.',
+              };
+        this.logger.warn(
+          `Trang ${page} của PDF phiếu bài ${exam.id} lỗi ${pageError.code}: ${String(error)}`,
+        );
+        results.push({ page, sheet: null, error: pageError });
       }
-      views.push(
-        await this.saveSheet(exam, image, 'UPLOAD', recognition, null),
-      );
     }
-    return views;
+    return results;
   }
 
   /** GET /paper-exams/{id}/sheets — phiếu của bài, lọc status. Mặc định mới quét trước. */
@@ -500,9 +541,10 @@ export class PaperSheetsService implements OnModuleInit, OnModuleDestroy {
         clientUploadId,
       });
     } catch (error) {
-      if (!clientUploadId || !isUniqueViolation(error)) throw error;
-      // Lần gửi khác cùng mã vừa tạo phiếu trước (RB-73): bỏ ảnh của lần này, trả phiếu đã có.
+      // Không lưu được phiếu thì ảnh vừa đẩy lên kho thành mồ côi: xoá rồi mới báo lỗi.
       await this.images.remove([imagePath]);
+      if (!clientUploadId || !isUniqueViolation(error)) throw error;
+      // Lần gửi khác cùng mã vừa tạo phiếu trước (RB-73): trả phiếu đã có.
       const existing = await this.repo.findSheetByClientUploadId(
         exam.id,
         clientUploadId,
@@ -582,6 +624,17 @@ export class PaperSheetsService implements OnModuleInit, OnModuleDestroy {
     this.policy.assertOwner(user, sheet.exam);
     return sheet;
   }
+}
+
+/**
+ * Mã tải lên của một trang PDF, dạng UUID (cột client_upload_id là uuid): sha256 của `<sha256 tệp>:<chỉ số trang>`,
+ * đặt chữ số phiên bản 4 và biến thể 8 cho đúng cú pháp UUID. Cùng tệp, cùng trang thì cùng mã.
+ */
+export function pdfPageUploadId(fileDigest: string, pageIndex: number): string {
+  const h = createHash('sha256')
+    .update(`${fileDigest}:${pageIndex}`)
+    .digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
 /** Lỗi Prisma vi phạm unique (P2002), không import lớp lỗi của Prisma vào service. */

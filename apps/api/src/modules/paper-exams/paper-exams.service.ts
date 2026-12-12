@@ -488,37 +488,25 @@ export class PaperExamsService {
 
     const newQuestions = questions.map((q, i) => (i === index ? updated : q));
 
-    // Chấm lại mọi phiếu có mã đề
-    const allSheets = await this.repo.listAllSheets(exam.id);
-    const updates = allSheets.map((sheet) => {
-      const version = sheet.versionId
-        ? sheet.exam.versions.find((v) => v.id === sheet.versionId)
-        : null;
-      if (version && sheet.marks) {
-        const result = gradePaperSheet(
+    // Ghi đáp án mới và chấm lại mọi phiếu có mã đề trong một giao dịch: ô tô của từng phiếu đọc ngay trong giao dịch
+    // (giảng viên có thể vừa sửa ô tô), nên không có phiếu chấm theo ô cũ hay đáp án ghi mà phiếu chưa chấm lại.
+    const saved = await this.repo.regradeExam(
+      exam.id,
+      newQuestions as unknown as Prisma.InputJsonValue,
+      ({ marks, version }) => {
+        if (!version || !Array.isArray(marks)) return null;
+        return gradePaperSheet(
           newQuestions,
           toOriginalAnswers(
             {
               questionOrder: version.questionOrder,
               optionOrders: version.optionOrders as number[][],
             },
-            sheet.marks as unknown as number[][],
+            marks as unknown as number[][],
           ),
-        );
-        return {
-          id: sheet.id,
-          result: result as unknown as Prisma.InputJsonValue,
-        };
-      }
-      return { id: sheet.id, result: null };
-    });
-
-    const [saved] = await Promise.all([
-      this.repo.updateExam(exam.id, {
-        questions: newQuestions as unknown as Prisma.InputJsonValue,
-      }),
-      this.repo.updateSheetResults(updates),
-    ]);
+        ) as unknown as Prisma.InputJsonValue;
+      },
+    );
 
     return toPaperExamDetail(saved);
   }

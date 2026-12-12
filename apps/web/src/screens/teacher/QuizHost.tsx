@@ -32,7 +32,8 @@ import {
   toast,
 } from '@aquora/ui';
 import { P } from '../../routes';
-import { LiveApiError, liveApi } from '../live/api';
+import { liveApi, liveErrorText } from '../live/api';
+import { isApiError } from '@aquora/web-core/api';
 import { common, tr, useT } from '@aquora/web-core/i18n';
 import { dQuizHost } from '../../lib/i18n/messages/d-quiz-host';
 
@@ -76,10 +77,8 @@ export default function QuizHost() {
       setError('');
       setNeedsLogin(false);
     } catch (cause) {
-      setNeedsLogin(cause instanceof LiveApiError && cause.status === 401);
-      setError(
-        cause instanceof Error ? cause.message : tr(dQuizHost, 'loadFailed'),
-      );
+      setNeedsLogin(isApiError(cause) && cause.status === 401);
+      setError(liveErrorText(cause, tr(dQuizHost, 'loadFailed')));
     } finally {
       setLoading(false);
     }
@@ -130,10 +129,8 @@ export default function QuizHost() {
       });
       nav(P.host(session.id));
     } catch (cause) {
-      setNeedsLogin(cause instanceof LiveApiError && cause.status === 401);
-      setError(
-        cause instanceof Error ? cause.message : tr(dQuizHost, 'createFailed'),
-      );
+      setNeedsLogin(isApiError(cause) && cause.status === 401);
+      setError(liveErrorText(cause, tr(dQuizHost, 'createFailed')));
     } finally {
       creatingRef.current = false;
       setCreating(false);

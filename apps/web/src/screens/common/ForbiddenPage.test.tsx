@@ -32,7 +32,7 @@ jest.mock('@aquora/web-core/session', () => {
   };
 });
 
-jest.mock('../../mock/demo', () => ({ useIsMobile: () => false }));
+jest.mock('../../lib/useIsMobile', () => ({ useIsMobile: () => false }));
 jest.mock('../../shells', () => ({
   PublicShell: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));

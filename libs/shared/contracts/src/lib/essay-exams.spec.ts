@@ -1,6 +1,7 @@
 import {
   ESSAY_LIMITS,
   ESSAY_PAGE,
+  ESSAY_PAGE_ISSUES,
   essayBoxHeight,
   essayLayout,
   essaySheetGeometry,
@@ -13,6 +14,19 @@ import {
 import { paperSheetGeometry } from './paper-exams';
 
 const EXAM = '0f000000-0000-4000-8000-000000000001';
+
+describe('ESSAY_PAGE_ISSUES', () => {
+  it('liệt kê đủ sáu lý do trang chờ xử lý (RB-77) để web và app lập bảng nhãn', () => {
+    expect([...ESSAY_PAGE_ISSUES]).toEqual([
+      'QR_UNREADABLE',
+      'WRONG_EXAM',
+      'STUDENT_ID_UNREADABLE',
+      'LOW_CONFIDENCE',
+      'NOT_IN_ROSTER',
+      'SCRIPT_APPROVED',
+    ]);
+  });
+});
 
 describe('essayLayout', () => {
   it('xếp các câu trên một trang khi đủ chỗ', () => {

@@ -21,9 +21,21 @@ import type {
   LiveSessionWithQuiz,
   NewParticipantData,
   ParticipantProgress,
+  ParticipantProgressRow,
   ParticipantWithAnswers,
   QuizForSnapshot,
 } from './live.repository';
+
+/**
+ * Lỗi vi phạm unique của Prisma (P2002) kèm chuỗi mô tả ràng buộc (meta.target là mảng cột hoặc tên index tuỳ
+ * loại index), để repository dịch sang Error có message cố định cho service.
+ */
+function uniqueViolation(error: unknown): string | null {
+  return error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+    ? JSON.stringify(error.meta ?? {})
+    : null;
+}
 
 const withQuizTitle = {
   quiz: { select: { title: true } },
@@ -203,21 +215,28 @@ export class LivePrismaRepository implements LiveRepository {
     linkedStudentId: string | null,
     at: Date,
   ): Promise<void> {
-    const result = await this.prisma.db.liveParticipant.updateMany({
-      where: {
-        id: participantId,
-        sessionId,
-        kickedAt: null,
-        session: { kind: 'CLASS', status: 'ENDED' },
-      },
-      data: {
-        linkedAccountId,
-        linkedStudentId,
-        matchIgnored: !linkedAccountId,
-        linkedAt: linkedAccountId ? at : null,
-        linkedManually: true,
-      },
-    });
+    let result: { count: number };
+    try {
+      result = await this.prisma.db.liveParticipant.updateMany({
+        where: {
+          id: participantId,
+          sessionId,
+          kickedAt: null,
+          session: { kind: 'CLASS', status: 'ENDED' },
+        },
+        data: {
+          linkedAccountId,
+          linkedStudentId,
+          matchIgnored: !linkedAccountId,
+          linkedAt: linkedAccountId ? at : null,
+          linkedManually: true,
+        },
+      });
+    } catch (error) {
+      // Unique sessionId + linkedAccountId: sinh viên đã gắn với người khác trong phiên.
+      if (uniqueViolation(error) !== null) throw new Error('STUDENT_LINKED');
+      throw error;
+    }
     if (!result.count)
       throw new AppError(
         'LIVE_NOT_ENDED',
@@ -407,6 +426,20 @@ export class LivePrismaRepository implements LiveRepository {
     });
   }
 
+  listActiveProgress(sessionId: string): Promise<ParticipantProgressRow[]> {
+    return this.prisma.db.liveParticipant.findMany({
+      where: { sessionId, kickedAt: null },
+      orderBy: { joinedAt: 'asc' },
+      select: {
+        id: true,
+        currentIndex: true,
+        questionStartedAt: true,
+        finishedAt: true,
+        kickedAt: true,
+      },
+    });
+  }
+
   countActiveParticipants(sessionId: string): Promise<number> {
     return this.prisma.db.liveParticipant.count({
       where: { sessionId, kickedAt: null },
@@ -450,7 +483,26 @@ export class LivePrismaRepository implements LiveRepository {
     });
   }
 
-  addParticipant(data: NewParticipantData): Promise<ParticipantWithAnswers> {
+  async addParticipant(
+    data: NewParticipantData,
+  ): Promise<ParticipantWithAnswers> {
+    try {
+      return await this.insertParticipant(data);
+    } catch (error) {
+      const violated = uniqueViolation(error);
+      if (violated === null) throw error;
+      if (violated.includes('linked_account_id'))
+        throw new Error('STUDENT_LINKED');
+      if (violated.includes('identifier_value'))
+        throw new Error('IDENTIFIER_IN_USE');
+      // Còn lại là live_participants_active_name_key (sessionId + name của người chưa bị loại).
+      throw new Error('NAME_IN_USE');
+    }
+  }
+
+  private insertParticipant(
+    data: NewParticipantData,
+  ): Promise<ParticipantWithAnswers> {
     return this.prisma.db.$transaction(async (tx) => {
       // Khoá phiên để thao tác vào phòng và bắt đầu không vượt qua nhau.
       const rows = await tx.$queryRaw<Array<{ status: string }>>`
@@ -614,6 +666,13 @@ export class LivePrismaRepository implements LiveRepository {
   countAnswers(sessionId: string, questionIndex: number): Promise<number> {
     return this.prisma.db.liveAnswer.count({
       where: { questionIndex, participant: { sessionId, kickedAt: null } },
+    });
+  }
+
+  listAnswers(sessionId: string, questionIndex: number): Promise<LiveAnswer[]> {
+    return this.prisma.db.liveAnswer.findMany({
+      where: { questionIndex, participant: { sessionId, kickedAt: null } },
+      orderBy: { answeredAt: 'asc' },
     });
   }
 

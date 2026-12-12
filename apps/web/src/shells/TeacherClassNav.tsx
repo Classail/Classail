@@ -22,6 +22,11 @@ let cached: CachedClasses | null = null;
 let currentAccount: string | null = null;
 const listeners = new Set<() => void>();
 
+/** Quên danh sách đã nhớ (test, đăng xuất). */
+export function clearTeacherClasses(): void {
+  cached = null;
+}
+
 /** Tải lại danh sách lớp ở thanh bên sau khi đổi tên, lưu trữ hay mở lại một lớp mà không rời trang. */
 export function refreshTeacherClasses(): void {
   listeners.forEach((reload) => reload());

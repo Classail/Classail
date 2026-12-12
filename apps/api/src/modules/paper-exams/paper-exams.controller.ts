@@ -29,6 +29,7 @@ import {
   type PaperExamResults,
   type PaperExamSummary,
   type PaperSheetDetail,
+  type PaperPdfPageResult,
   type PaperSheetView,
   type PublishPaperExamResponse,
 } from '@aquora/contracts';
@@ -266,13 +267,14 @@ export class PaperExamsController {
     },
   })
   @ApiOperation({
-    summary: 'Gửi một PDF quét từ máy scan, mỗi trang một phiếu (F22)',
+    summary:
+      'Gửi một PDF quét từ máy scan, mỗi trang một phiếu; trả kết quả từng trang (F22)',
   })
   uploadSheetPdf(
     @CurrentUser() user: AuthUser,
     @Param('examId', ParseUUIDPipe) examId: string,
     @UploadedFile() file: UploadedSheetFile | undefined,
-  ): Promise<PaperSheetView[]> {
+  ): Promise<PaperPdfPageResult[]> {
     return this.sheets.uploadPdf(user, examId, file);
   }
 

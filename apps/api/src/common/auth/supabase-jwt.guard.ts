@@ -116,8 +116,9 @@ export class SupabaseJwtGuard implements CanActivate {
 
     const header = headers['authorization'];
     if (!header) return null;
-    const [scheme, token] = header.split(' ');
-    if (scheme?.toLowerCase() !== 'bearer' || !token)
+    // Chấp nhận "Bearer <token>" không phân biệt hoa thường, nhiều khoảng trắng; từ chối token có khoảng trắng.
+    const token = /^Bearer\s+(\S+)$/i.exec(header.trim())?.[1];
+    if (!token)
       throw new AppError(
         'UNAUTHENTICATED',
         'Header Authorization phải có dạng "Bearer <token>".',

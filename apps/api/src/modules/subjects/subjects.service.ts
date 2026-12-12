@@ -210,7 +210,8 @@ export class SubjectsService {
 
   /**
    * PUT /subjects/{id}/classes/{classId} — xếp lớp có sẵn vào môn (lớp "Chưa phân loại" hoặc đổi môn).
-   * Quy tắc: lớp của người gọi (NOT_OWNER) và cùng tổ chức với môn; lớp đã lưu trữ vẫn xếp được.
+   * Quy tắc: lớp của người gọi (NOT_OWNER) và cùng tổ chức với môn; lớp đã lưu trữ vẫn xếp được. Response là
+   * ClassSummary với memberCount thật (số người đang học) do repository đếm cùng lúc ghi.
    */
   async assignClass(
     user: AuthUser,
@@ -233,8 +234,7 @@ export class SubjectsService {
     );
     return toClassSummary({
       ...updated,
-      subject: { id: subject.id, code: subject.code },
-      _count: { members: 0 },
+      subject: updated.subject ?? { id: subject.id, code: subject.code },
     });
   }
 

@@ -180,12 +180,16 @@ export interface OrganizationsRepository {
   /** DECLINED, respondedAt, đánh dấu đã đọc thông báo lời mời. */
   decline(memberId: string, at: Date): Promise<MemberRecord>;
 
-  /** Trong một giao dịch: INACTIVE → PENDING (hoặc JOINED), đặt tên ở dòng và ở accounts, xoá activationTokenHash. */
+  /**
+   * Trong một giao dịch: INACTIVE → PENDING (hoặc JOINED), đặt tên ở dòng và ở accounts, xoá activationTokenHash.
+   * `at` là clock.now() của service, ghi vào respondedAt khi JOINED.
+   */
   activate(
     memberId: string,
     accountId: string,
     name: string,
-    targetStatus?: MemberStatus,
+    targetStatus: MemberStatus,
+    at: Date,
   ): Promise<MemberRecord>;
 
   /** Tìm các dòng org_members theo email (mọi tổ chức, không phân biệt hoa thường). */

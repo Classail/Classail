@@ -13,7 +13,7 @@ import { Ic } from '@aquora/ui';
 import { RoleBadge, RoleDot, type Role } from '@aquora/ui';
 import { WaveBand } from '@aquora/ui';
 import { P } from '../routes';
-import { useIsMobile } from '../mock/demo';
+import { useIsMobile } from '../lib/useIsMobile';
 import { AccountMenu } from './AccountMenu';
 import { useSettingsDialog } from '../lib/settingsDialog';
 import { Bell_, Brand, JoinPinButton, LogoMark } from './parts';

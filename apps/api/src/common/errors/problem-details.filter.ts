@@ -17,20 +17,40 @@ const TITLES: Partial<Record<number, string>> = {
   401: 'Cần đăng nhập',
   403: 'Không có quyền',
   404: 'Không tìm thấy',
+  405: 'Phương thức không được hỗ trợ',
   409: 'Trạng thái hiện tại không cho phép',
   410: 'Liên kết đã hết hạn',
+  413: 'Dữ liệu quá lớn',
+  415: 'Định dạng không được hỗ trợ',
   422: 'Vi phạm quy tắc nghiệp vụ',
   429: 'Gọi quá nhiều lần',
   501: 'Chưa làm',
   503: 'Dịch vụ chưa sẵn sàng',
 };
 
+/** Mã cho HttpException của Nest; chỉ dùng mã có trong ERROR_CODES, không có thì theo khoảng status. */
 const CODE_BY_STATUS: Partial<Record<number, ErrorCode>> = {
   400: 'VALIDATION_FAILED',
   401: 'UNAUTHENTICATED',
   404: 'NOT_FOUND',
   429: 'RATE_LIMITED',
   501: 'NOT_IMPLEMENTED',
+};
+
+/**
+ * Thông báo cho người dùng khi Nest tự ném HttpException (ParseUUIDPipe, body quá lớn, route không có...):
+ * message gốc là tiếng Anh và có thể lộ chi tiết bên trong nên chỉ ghi log, người dùng nhận câu tiếng Việt.
+ */
+const DETAIL_BY_STATUS: Partial<Record<number, string>> = {
+  400: 'Dữ liệu gửi lên chưa hợp lệ.',
+  401: 'Cần đăng nhập để dùng chức năng này.',
+  403: 'Bạn không có quyền thực hiện thao tác này.',
+  404: 'Không tìm thấy đường dẫn.',
+  405: 'Phương thức không được hỗ trợ.',
+  413: 'Dữ liệu gửi lên quá lớn.',
+  415: 'Định dạng dữ liệu không được hỗ trợ.',
+  429: 'Bạn thao tác quá nhanh, thử lại sau.',
+  503: 'Dịch vụ chưa sẵn sàng. Thử lại sau.',
 };
 
 /** Mọi lỗi trả application/problem+json (RFC 9457) kèm `code` và lỗi theo trường. */
@@ -67,18 +87,26 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
-      if (status >= 500) reportError(exception);
       const res = exception.getResponse();
       const message =
         typeof res === 'string'
           ? res
           : ((res as { message?: string | string[] }).message ??
             exception.message);
+      const original = Array.isArray(message) ? message.join('; ') : message;
+      // Message gốc (tiếng Anh) chỉ ở log máy chủ.
+      if (status >= 500) {
+        this.logger.error(`HTTP ${status}: ${original}`, exception.stack);
+        reportError(exception);
+      } else this.logger.warn(`HTTP ${status}: ${original}`);
       return this.problem(
         status,
         CODE_BY_STATUS[status] ??
           (status >= 500 ? 'INTERNAL_ERROR' : 'VALIDATION_FAILED'),
-        Array.isArray(message) ? message.join('; ') : message,
+        DETAIL_BY_STATUS[status] ??
+          (status >= 500
+            ? 'Máy chủ gặp lỗi. Thử lại sau.'
+            : 'Yêu cầu không hợp lệ.'),
       );
     }
 

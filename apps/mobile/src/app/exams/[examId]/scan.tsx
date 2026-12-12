@@ -18,6 +18,12 @@ import {
   essayPageSummary,
   sheetSummary,
 } from '../../../scan/labels';
+import {
+  IMAGE_TOO_LARGE_MESSAGE,
+  imageTooLarge,
+  pickPictureSize,
+  readImageBytes,
+} from '../../../scan/image-limits';
 import { useScanQueue } from '../../../scan/queue-context';
 import {
   motionSpread,
@@ -46,6 +52,10 @@ export default function ScanScreen() {
   const [busy, setBusy] = useState(false);
   const [shotCount, setShotCount] = useState(0);
   const [flash, setFlash] = useState(false);
+  /** Cỡ ảnh chọn cho camera (cạnh dài không quá 2048): máy 48 MP chụp mặc định quá 10 MB, máy chủ từ chối. */
+  const [pictureSize, setPictureSize] = useState<string | undefined>();
+  /** Lời nhắc tại chỗ (ảnh quá lớn), hiện thay cho kết quả gần nhất. */
+  const [warning, setWarning] = useState<string | null>(null);
   const samples = useRef<MotionSample[]>([]);
   const autoState = useRef<AutoState>('armed');
   const lastShotAt = useRef(0);
@@ -55,16 +65,24 @@ export default function ScanScreen() {
     setBusy(true);
     try {
       const photo = await camera.current.takePictureAsync({
-        quality: 0.85,
+        quality: 0.8,
         shutterSound: false,
       });
       lastShotAt.current = Date.now();
       setFlash(true);
       setTimeout(() => setFlash(false), 150);
+      // Ảnh quá 10 MB thì máy chủ từ chối (413): báo chụp lại thay vì đưa vào hàng đợi rồi bị bỏ.
+      if (imageTooLarge(await readImageBytes(photo.uri))) {
+        setWarning(IMAGE_TOO_LARGE_MESSAGE);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        return;
+      }
+      setWarning(null);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await queue.enqueue(examId, photo.uri, essay ? 'essay' : 'paper');
       setShotCount((n) => n + 1);
-      void queue.process();
+      // kick chứ không process: ảnh lỗi mới được tự thử lại theo lịch.
+      void queue.kick();
     } finally {
       setBusy(false);
     }
@@ -111,6 +129,14 @@ export default function ScanScreen() {
   const waiting = items.filter((i) => i.examId === examId).length;
   const last = outcomes.find((o) => o.examId === examId);
 
+  const onCameraReady = () => {
+    setReady(true);
+    void camera.current
+      ?.getAvailablePictureSizesAsync()
+      .then((sizes) => setPictureSize(pickPictureSize(sizes)))
+      .catch(() => undefined);
+  };
+
   return (
     <View style={styles.root}>
       <Stack.Screen
@@ -124,7 +150,8 @@ export default function ScanScreen() {
         style={StyleSheet.absoluteFill}
         facing="back"
         animateShutter={false}
-        onCameraReady={() => setReady(true)}
+        pictureSize={pictureSize}
+        onCameraReady={onCameraReady}
       />
       {flash ? <View style={[StyleSheet.absoluteFill, styles.flash]} /> : null}
       <SafeAreaView style={styles.overlay} edges={['top', 'bottom']}>
@@ -158,7 +185,11 @@ export default function ScanScreen() {
         </View>
 
         <View style={styles.bottom}>
-          {last ? (
+          {warning ? (
+            <View style={styles.result} accessibilityLiveRegion="polite">
+              <Text style={styles.resultText}>{warning}</Text>
+            </View>
+          ) : last ? (
             <View
               style={[
                 styles.result,

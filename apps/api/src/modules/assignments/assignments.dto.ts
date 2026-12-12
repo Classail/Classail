@@ -174,15 +174,15 @@ const MAX_CHOICE_OPTIONS = Math.max(
 );
 
 export class SaveAnswerDto implements SaveAnswerRequest {
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: Number,
     nullable: true,
     minimum: 0,
     maximum: MAX_CHOICE_OPTIONS - 1,
     description:
-      'Chỉ số lựa chọn, từ 0 tới số lựa chọn của câu trừ 1 (Đúng/Sai: 0 Đúng, 1 Sai); null: bỏ chọn',
+      'Chỉ số lựa chọn, từ 0 tới số lựa chọn của câu trừ 1 (Đúng/Sai: 0 Đúng, 1 Sai); null hay không gửi: bỏ chọn (câu dạng khác chỉ gửi response)',
   })
-  @ValidateIf((_, value) => value !== null)
+  @IsOptional()
   @IsInt({ message: 'Lựa chọn phải là số nguyên.' })
   @Min(0, { message: 'Lựa chọn không được âm.' })
   @Max(MAX_CHOICE_OPTIONS - 1, {
@@ -197,7 +197,7 @@ export class SaveAnswerDto implements SaveAnswerRequest {
       'Câu trả lời theo dạng của câu hỏi; null: xoá câu trả lời đã lưu; không gửi: giữ nguyên.',
   })
   @IsOptional()
-  @IsObject()
+  @IsObject({ message: 'Câu trả lời phải là một đối tượng.' })
   response?: SaveAnswerRequest['response'];
 
   @ApiProperty({

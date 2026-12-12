@@ -19,16 +19,16 @@ import { toQuestionForPlayer } from '../../common/questions';
 import type {
   Assignment,
   AssignmentRecipient,
-  AttemptAnswer,
 } from '../../generated/prisma/client';
 import type {
   AssignmentListItem,
   AssignmentRecipientProgress,
   AssignmentWithProgress,
-  AttemptWithAnswers,
+  AttemptProgress,
   AttemptWithAssignment,
   MyAssignmentItem,
   SavedAnswer,
+  StoredAttemptAnswer,
 } from './assignments.repository';
 
 // Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
@@ -59,12 +59,14 @@ export function toQuestionsForPlayer(
 }
 
 /**
- * answers[i] là lựa chọn của câu i; câu chưa có dòng AttemptAnswer hoặc đã bỏ chọn là null. Độ dài = số câu.
- * response sai hình (dữ liệu cũ lưu trước khi API kiểm hình) coi như không có, dùng choice (SCRUM-282).
+ * answers[i] là lựa chọn của câu i; câu chưa có dòng AttemptAnswer hoặc đã bỏ chọn (choice null, response NULL)
+ * là null. Độ dài = số câu. response sai hình (dữ liệu cũ lưu trước khi API kiểm hình) coi như không có, dùng
+ * choice (SCRUM-282). Cùng tiêu chí "đã trả lời" với ANSWERED_ANSWER ở prisma-repository (đếm ở database nên
+ * không kiểm hình: dòng cũ sai hình vẫn được đếm là đã trả lời).
  */
 export function toAnswerArray(
   questionCount: number,
-  answers: AttemptAnswer[],
+  answers: StoredAttemptAnswer[],
 ): (AnswerValue | number | null)[] {
   const result = Array<AnswerValue | number | null>(questionCount).fill(null);
   for (const answer of answers) {
@@ -108,11 +110,12 @@ export function toAssignmentSummary(
 
 /**
  * Một người trong danh sách được giao (T-08). Không có lượt thì NOT_STARTED, answeredCount 0, không có điểm 0
- * (RB-15, RB-30); có lượt thì status = attempt.status, answeredCount đếm câu có choice khác null.
+ * (RB-15, RB-30); có lượt thì status = attempt.status, answeredCount = số dòng còn giá trị (`_count.answers`,
+ * đếm ở database, không tải câu trả lời).
  */
 export function toRecipientProgress(
   recipient: AssignmentRecipientProgress | AssignmentRecipient,
-  attempt: AttemptWithAnswers | undefined,
+  attempt: AttemptProgress | undefined,
   orgId?: string,
 ): RecipientProgress {
   const memberships =
@@ -141,11 +144,7 @@ export function toRecipientProgress(
     name: recipient.name,
     status: attempt.status,
     ...activation,
-    answeredCount: attempt.answers.filter(
-      (answer) =>
-        answer.choice !== null ||
-        (answer.response !== null && answer.response !== undefined),
-    ).length,
+    answeredCount: attempt._count.answers,
     submittedAt:
       attempt.submittedAt?.toISOString() ??
       attempt.closedAt?.toISOString() ??
@@ -193,18 +192,21 @@ export function toAssignmentDetail(
 }
 
 /**
- * Thẻ bài S-01 của người học. attemptId, attemptStatus null khi chưa bắt đầu; correctCount chỉ có khi bài
- * đã CLOSED và có lượt, còn lại null (RB-16).
+ * Thẻ bài S-01 của người học. attemptId, attemptStatus null khi chưa bắt đầu; questionCount và answeredCount
+ * đếm ở database; correctCount chỉ có khi bài đã CLOSED và có lượt (repo tải bản chụp và câu trả lời cho đúng
+ * các bài này), còn lại null (RB-16).
  */
 export function toMyAssignmentView(item: MyAssignmentItem): MyAssignmentView {
   const attempt = item.attempts[0];
-  const snapshot = readSnapshot(item.questions);
-  const answers = attempt
-    ? toAnswerArray(snapshot.length, attempt.answers)
-    : [];
   const score =
-    item.status === 'CLOSED' && attempt
-      ? scoreAnswers(snapshot, answers)
+    item.status === 'CLOSED' &&
+    attempt &&
+    item.questions !== null &&
+    attempt.answers !== null
+      ? scoreAnswers(
+          readSnapshot(item.questions),
+          toAnswerArray(item.questionCount, attempt.answers),
+        )
       : null;
   return {
     id: item.id,
@@ -212,15 +214,10 @@ export function toMyAssignmentView(item: MyAssignmentItem): MyAssignmentView {
     classId: item.classId,
     className: item.classroom?.name ?? null,
     status: item.status,
-    questionCount: snapshot.length,
+    questionCount: item.questionCount,
     attemptId: attempt?.id ?? null,
     attemptStatus: attempt?.status ?? null,
-    answeredCount: attempt
-      ? attempt.answers.filter(
-          (answer) =>
-            answer.choice !== null || readAnswerValue(answer.response) !== null,
-        ).length
-      : 0,
+    answeredCount: attempt?.answeredCount ?? 0,
     correctCount: score?.correctCount ?? null,
     openedAt: item.openedAt.toISOString(),
   };

@@ -5,7 +5,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -49,21 +48,12 @@ export function ScanQueueProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [online, setOnline] = useState(true);
   const [outcomes, setOutcomes] = useState<ScanOutcome[]>([]);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let active = true;
-
-    // Chạy hàng đợi rồi hẹn lần chạy kế tiếp theo ảnh đến hạn thử lại sớm nhất.
-    const kick = () => {
-      if (timer.current) clearTimeout(timer.current);
-      void queue.process().finally(() => {
-        if (!active) return;
-        const wait = queue.nextWakeMs();
-        if (wait !== null)
-          timer.current = setTimeout(kick, Math.max(wait, 1000));
-      });
-    };
+    // Hàng đợi tự hẹn lần chạy kế tiếp (queue.kick), dùng chung cho mọi chỗ cần chạy: có mạng lại, app trở lại,
+    // đăng nhập, sau mỗi lần chụp.
+    const kick = () => void queue.kick();
 
     const offItems = queue.subscribe(setItems);
     const offOutcome = queue.onOutcome((o) =>
@@ -93,7 +83,7 @@ export function ScanQueueProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
-      if (timer.current) clearTimeout(timer.current);
+      queue.stop();
       offItems();
       offOutcome();
       netSub.remove();
@@ -104,7 +94,8 @@ export function ScanQueueProvider({ children }: { children: ReactNode }) {
   // Chỉ gửi ảnh của tài khoản đang đăng nhập (SCRUM-183); đổi tài khoản thì chạy lại hàng đợi.
   useEffect(() => {
     queue.setAccount(accountId);
-    if (accountId) void queue.process();
+    // kick chứ không process: ảnh lỗi (503, mất mạng) mới được hẹn và tự thử lại.
+    if (accountId) void queue.kick();
   }, [queue, accountId]);
 
   const value = useMemo(() => {

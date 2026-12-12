@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   GAME_LIMITS,
   blankGameContent,
@@ -42,6 +42,8 @@ const MAX_TILES = GAME_LIMITS.picture.grid.max ** 2;
  */
 @Injectable()
 export class GamesService {
+  private readonly logger = new Logger(GamesService.name);
+
   constructor(
     @Inject(GAMES_REPOSITORY) private readonly repo: GamesRepository,
     private readonly policy: GamesPolicy,
@@ -86,7 +88,8 @@ export class GamesService {
 
   /**
    * PATCH /games/{id} — đổi tên hoặc thay toàn bộ nội dung. Nội dung phải cùng loại với trò chơi; lưới Lật tranh đổi
-   * kích thước thì số ô gửi lên phải khớp (validateGame báo nếu chưa).
+   * kích thước thì số ô gửi lên phải khớp (validateGame báo nếu chưa). Body không có `title` lẫn `content` thì
+   * VALIDATION_FAILED "Cần gửi ít nhất một thay đổi." (như PATCH /assignments), không ghi và không đổi updatedAt.
    */
   async update(
     user: AuthUser,
@@ -94,6 +97,12 @@ export class GamesService {
     dto: UpdateGameDto,
   ): Promise<GameDetail> {
     const game = await this.findOwned(user, gameId);
+    if (dto.title === undefined && dto.content === undefined) {
+      const detail = 'Cần gửi ít nhất một thay đổi.';
+      throw new AppError('VALIDATION_FAILED', detail, [
+        { field: 'title', message: detail },
+      ]);
+    }
     const content =
       dto.content === undefined
         ? undefined
@@ -111,7 +120,7 @@ export class GamesService {
   async remove(user: AuthUser, gameId: string): Promise<void> {
     const game = await this.findOwned(user, gameId);
     await this.repo.delete(game.id);
-    if (game.imagePath) await this.images.remove([game.imagePath]);
+    await this.removeStoredImage(game.imagePath);
   }
 
   /**
@@ -145,7 +154,7 @@ export class GamesService {
       throw new AppError('GAME_IMAGE_INVALID', 'Không đọc được ảnh này.');
     }
     const updated = await this.repo.update(game.id, { imagePath: path });
-    if (game.imagePath) await this.images.remove([game.imagePath]);
+    await this.removeStoredImage(game.imagePath);
     return this.detail(updated);
   }
 
@@ -154,8 +163,21 @@ export class GamesService {
     const game = await this.findOwned(user, gameId);
     if (!game.imagePath) return this.detail(game);
     const updated = await this.repo.update(game.id, { imagePath: null });
-    await this.images.remove([game.imagePath]);
+    await this.removeStoredImage(game.imagePath);
     return this.detail(updated);
+  }
+
+  /**
+   * Xoá ảnh cũ ở kho sau khi database đã ghi xong. Kho lỗi thì chỉ ghi log: thay đổi đã hoàn tất, không trả 500 cho
+   * người dùng; ảnh mồ côi dọn sau.
+   */
+  private async removeStoredImage(path: string | null): Promise<void> {
+    if (!path) return;
+    try {
+      await this.images.remove([path]);
+    } catch (error) {
+      this.logger.warn(`Không xoá được ảnh trò chơi ${path}: ${String(error)}`);
+    }
   }
 
   private async detail(game: Game): Promise<GameDetail> {

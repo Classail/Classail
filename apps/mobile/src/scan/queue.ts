@@ -1,5 +1,10 @@
-import type { EssayPageReceipt, PaperSheetView } from '@aquora/contracts';
+import type {
+  ErrorCode,
+  EssayPageReceipt,
+  PaperSheetView,
+} from '@aquora/contracts';
 import { ApiError } from '../lib/api';
+import { IMAGE_TOO_LARGE_MESSAGE } from './image-limits';
 
 // Hàng đợi ảnh phiếu trên máy (BRD v0.9 RB-73): chụp xong là vào hàng đợi, tải lên lần lượt khi có mạng, tắt app không
 // mất ảnh. Ảnh xoá ngay khi tải lên xong, xoá sau 7 ngày nếu vẫn chưa tải được. Mỗi ảnh có một mã (clientUploadId)
@@ -55,6 +60,8 @@ export type ScanOutcome =
 
 export const QUEUE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const EXPIRY_WARNING_MS = 24 * 60 * 60 * 1000;
+/** Khoảng tối thiểu giữa hai lần kick() tự hẹn, để không chạy dồn dập. */
+export const MIN_WAKE_MS = 1_000;
 
 /** Chờ trước lần thử thứ n (n từ 1): 2 giây, 5, 15, 30, rồi 60 giây. */
 export function retryDelayMs(attempts: number): number {
@@ -65,7 +72,7 @@ export function retryDelayMs(attempts: number): number {
 }
 
 /** Mã lỗi khiến thử lại cũng vô ích: ảnh hỏng hoặc bài không còn nhận phiếu. */
-const DROP_CODES = new Set([
+const DROP_CODES = new Set<ErrorCode>([
   'PAPER_SHEET_UNREADABLE',
   'PAPER_SHEET_IMAGE_INVALID',
   'PAPER_EXAM_NOT_LOCKED',
@@ -81,19 +88,30 @@ const DROP_CODES = new Set([
 
 /** Bỏ ảnh (drop) hay giữ lại để thử lại (retry). Mất mạng, lỗi máy chủ, hết phiên, quá tần suất: thử lại. */
 export function classifyError(error: unknown): 'drop' | 'retry' {
-  if (error instanceof ApiError && DROP_CODES.has(error.code)) return 'drop';
-  return 'retry';
+  if (!(error instanceof ApiError)) return 'retry';
+  // 413: multer chặn ảnh quá 10 MB trước khi vào service; gửi lại cũng vậy.
+  if (error.status === 413) return 'drop';
+  return DROP_CODES.has(error.code as ErrorCode) ? 'drop' : 'retry';
 }
 
 export function dropMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'Không gửi được ảnh này.';
   if (
-    error instanceof ApiError &&
-    (error.code === 'PAPER_SHEET_UNREADABLE' ||
-      error.code === 'ESSAY_PAGE_UNREADABLE')
+    error.code === 'PAPER_SHEET_UNREADABLE' ||
+    error.code === 'ESSAY_PAGE_UNREADABLE'
   )
     return 'Không thấy đủ bốn mốc góc của phiếu. Chụp lại cho phiếu nằm trọn trong khung.';
-  if (error instanceof ApiError) return error.message;
-  return 'Không gửi được ảnh này.';
+  // Ảnh quá lớn: multer trả 413 với thông báo tiếng Anh, service trả PAPER_SHEET_IMAGE_INVALID.
+  if (error.status === 413 || error.code === 'PAPER_SHEET_IMAGE_INVALID')
+    return IMAGE_TOO_LARGE_MESSAGE;
+  return error.message;
+}
+
+/** Chờ bao lâu trước lần thử sau: theo Retry-After của máy chủ (429) nếu có, không thì lùi dần theo số lần. */
+export function retryWaitMs(error: unknown, attempts: number): number {
+  if (error instanceof ApiError && error.retryAfter)
+    return error.retryAfter * 1000;
+  return retryDelayMs(attempts);
 }
 
 export function isExpired(item: QueueItem, now: Date): boolean {
@@ -117,6 +135,10 @@ export class UploadQueue {
   private items: QueueItem[] = [];
   private loaded: Promise<void> | null = null;
   private running = false;
+  /** Lần chạy kế tiếp đã hẹn bởi kick(). */
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  /** kick() gọi tới khi đang chạy: chạy lại ngay sau lượt này (có thể vừa thêm ảnh). */
+  private kickAgain = false;
   private listeners = new Set<Listener>();
   private outcomeListeners = new Set<OutcomeListener>();
   /**
@@ -243,7 +265,7 @@ export class UploadQueue {
             attempts,
             lastError: error instanceof Error ? error.message : 'Lỗi không rõ',
             nextAttemptAt: new Date(
-              this.now().getTime() + retryDelayMs(attempts),
+              this.now().getTime() + retryWaitMs(error, attempts),
             ).toISOString(),
           });
           await this.persist();
@@ -255,6 +277,47 @@ export class UploadQueue {
     } finally {
       this.running = false;
     }
+  }
+
+  /**
+   * Chạy hàng đợi rồi tự hẹn lần chạy kế theo ảnh đến hạn thử lại sớm nhất (tối thiểu MIN_WAKE_MS). Dùng ở mọi chỗ
+   * cần chạy hàng đợi (sau đăng nhập, sau mỗi lần chụp, khi có mạng lại, app trở lại): gọi process() trực tiếp thì
+   * ảnh lỗi được hẹn nextAttemptAt nhưng không ai chạy lại.
+   */
+  async kick(): Promise<void> {
+    this.clearTimer();
+    if (this.running) {
+      this.kickAgain = true;
+      return;
+    }
+    try {
+      await this.process();
+    } finally {
+      if (this.kickAgain) {
+        this.kickAgain = false;
+        void this.kick();
+      } else this.schedule();
+    }
+  }
+
+  /** Huỷ lần chạy đã hẹn (khi gỡ provider). */
+  stop(): void {
+    this.clearTimer();
+  }
+
+  private schedule(): void {
+    this.clearTimer();
+    const wait = this.nextWakeMs();
+    if (wait === null) return;
+    this.timer = setTimeout(
+      () => void this.kick(),
+      Math.max(wait, MIN_WAKE_MS),
+    );
+  }
+
+  private clearTimer(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
   }
 
   /** Thời điểm sớm nhất cần chạy lại process() (ms tính từ bây giờ); null khi hàng đợi rỗng. */

@@ -200,7 +200,8 @@ export class LiveAnswerDto implements LiveAnswerRequest {
 
   @ApiPropertyOptional({
     type: Object,
-    description: 'Câu trả lời theo dạng câu hỏi.',
+    description:
+      'Câu trả lời theo dạng câu hỏi; có trường này thì choice bị bỏ qua.',
   })
   @IsOptional()
   @IsObject()

@@ -197,6 +197,49 @@ describe('buổi thi (RB-88)', () => {
     );
   });
 
+  it('bài giấy của giảng viên khác thì NOT_OWNER (qua policy); bài của lớp khác thì PAPER_EXAM_NOT_FOUND', async () => {
+    const { service, repo } = await setup();
+    repo.findClass.mockResolvedValue({
+      id: CLASS_ID,
+      orgId: ORG_ID,
+      ownerId: HA.id,
+      archivedAt: null,
+    });
+    repo.findRoom.mockResolvedValue({
+      id: ROOM_ID,
+      ownerId: HA.id,
+      name: 'I.42',
+      layout: smallRoom(),
+    });
+    repo.findPaperExam.mockResolvedValue({
+      id: EXAM_ID,
+      classId: CLASS_ID,
+      ownerId: HUY.id,
+    });
+    await expect(
+      service.createSeating(HA, {
+        classId: CLASS_ID,
+        roomId: ROOM_ID,
+        title: 'x',
+        paperExamId: EXAM_ID,
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    repo.findPaperExam.mockResolvedValue({
+      id: EXAM_ID,
+      classId: 'lop-khac',
+      ownerId: HA.id,
+    });
+    await expect(
+      service.createSeating(HA, {
+        classId: CLASS_ID,
+        roomId: ROOM_ID,
+        title: 'x',
+        paperExamId: EXAM_ID,
+      }),
+    ).rejects.toMatchObject({ code: 'PAPER_EXAM_NOT_FOUND' });
+    expect(repo.createSeating).not.toHaveBeenCalled();
+  });
+
   it('thêm người đang ở buổi khác cùng bài thì SEATING_STUDENT_TAKEN', async () => {
     const { service, repo } = await setup();
     repo.listTakenInOtherSeatings.mockResolvedValue([sv(4).accountId]);
@@ -299,6 +342,19 @@ describe('coi thi (RB-91)', () => {
         status: 'ABSENT',
       }),
     ).rejects.toMatchObject({ code: 'SEATING_FINISHED' });
+  });
+
+  it('xoá vi phạm không có trong buổi thì NOT_FOUND, có thì trả buổi thi', async () => {
+    const { service, repo } = await setup();
+    repo.deleteIncident.mockResolvedValue(false);
+    await expect(
+      service.deleteIncident(HA, SEATING_ID, 'i-khong-co'),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    repo.deleteIncident.mockResolvedValue(true);
+    await expect(
+      service.deleteIncident(HA, SEATING_ID, 'i1'),
+    ).resolves.toMatchObject({ id: SEATING_ID });
+    expect(repo.deleteIncident).toHaveBeenCalledWith(SEATING_ID, 'i1');
   });
 
   it('kết thúc và mở lại ghi nhật ký; quá 24 giờ thì không mở lại được', async () => {

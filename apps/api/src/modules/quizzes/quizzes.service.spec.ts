@@ -5,6 +5,8 @@ import {
   QUESTION_IMPORT_COLUMNS,
   QUIZ_MAX_QUESTIONS,
 } from '@aquora/contracts';
+import { Workbook } from 'exceljs';
+import { QUESTION_IMPORT_LIMITS } from '@aquora/contracts';
 import { QuestionImportParser } from './quiz-import.parser';
 import { QuizImportService } from './quiz-import.service';
 import { createValidationPipe } from '../../common/http/validation-pipe';
@@ -1215,6 +1217,32 @@ describe('QuizzesService', () => {
         questions: [],
       });
     });
+    it.each(['', '   ', '\t\n'])(
+      'tên bản sao %j (rỗng hay chỉ khoảng trắng) thì dùng tên mặc định',
+      async (title) => {
+        const { service, repo } = await setup();
+        repo.findById.mockResolvedValue(quiz({ status: 'DRAFT' }));
+        repo.createDraft.mockResolvedValue(
+          quiz({ status: 'DRAFT', title: 'Cây AVL và cây đỏ-đen (bản sao)' }),
+        );
+        await service.duplicate(HA, quiz().id, { title });
+        expect(repo.createDraft).toHaveBeenCalledWith(HA.id, {
+          title: 'Cây AVL và cây đỏ-đen (bản sao)',
+          description: '',
+          questions: [],
+        });
+      },
+    );
+    it('tên bản sao được bỏ khoảng trắng hai đầu', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(quiz({ status: 'DRAFT' }));
+      repo.createDraft.mockResolvedValue(quiz({ status: 'DRAFT' }));
+      await service.duplicate(HA, quiz().id, { title: '  Ôn tập CSC10004  ' });
+      expect(repo.createDraft).toHaveBeenCalledWith(
+        HA.id,
+        expect.objectContaining({ title: 'Ôn tập CSC10004' }),
+      );
+    });
     it('không nhân bản quiz không tồn tại', async () => {
       const { service, repo } = await setup();
       repo.findById.mockResolvedValue(null);
@@ -1408,31 +1436,6 @@ describe('QuizzesService', () => {
         status: 404,
       });
       expect(repo.createDraft).toHaveBeenCalledTimes(1);
-    });
-    it('giữ nguyên title rỗng khi người gọi chủ động truyền chuỗi rỗng cho bản nháp', async () => {
-      const { service, repo } = await setup();
-      repo.findById.mockResolvedValue(quiz());
-      repo.createDraft.mockResolvedValue(
-        quiz({
-          id: '66666666-6666-4666-8666-666666666666',
-          status: 'DRAFT',
-          title: '',
-          publishedAt: null,
-        }),
-      );
-
-      await expect(
-        service.duplicate(HA, quiz().id, { title: '' }),
-      ).resolves.toMatchObject({
-        id: '66666666-6666-4666-8666-666666666666',
-        title: '',
-        status: 'DRAFT',
-      });
-      expect(repo.createDraft).toHaveBeenCalledWith(HA.id, {
-        title: '',
-        description: '',
-        questions: [],
-      });
     });
   });
 
@@ -2538,8 +2541,83 @@ describe('Nhập file tám dạng và DTO đa hình', () => {
     expect(result.issues).toHaveLength(1);
     expect(parser.detectFormat('malware.exe', 'application/json')).toBeNull();
   });
+  it('XLSX 150 dòng: dừng ngay khi quá 100 câu, không duyệt hết trang tính; file quá 2 MB vẫn bị chặn trước khi đọc', async () => {
+    const xlsx = async (count: number, formulaAtRow?: number) => {
+      const wb = new Workbook();
+      const sheet = wb.addWorksheet('CSC10004');
+      sheet.addRow([...QUESTION_IMPORT_COLUMNS]);
+      for (let i = 1; i <= count; i++) {
+        const row = sheet.addRow([
+          'SINGLE_CHOICE',
+          `CSC10004 câu ${i}`,
+          'A',
+          'B',
+          'C',
+          'D',
+          '',
+          '',
+          'A',
+        ]);
+        // Ô công thức ở dòng sâu: nếu parser vẫn duyệt tới đó sẽ báo lỗi công thức thay vì lỗi quá số câu.
+        if (formulaAtRow === row.number)
+          row.getCell(2).value = { formula: '1+1', result: 2 };
+      }
+      return Buffer.from(await wb.xlsx.writeBuffer());
+    };
+    const over = await parser.parse(await xlsx(150, 120), 'xlsx');
+    expect(over.questions).toEqual([]);
+    expect(over.issues).toEqual([
+      {
+        row: 1,
+        message: expect.stringContaining(
+          `tối đa ${QUESTION_IMPORT_LIMITS.maxQuestions} câu`,
+        ),
+      },
+    ]);
+    const full = await parser.parse(
+      await xlsx(QUESTION_IMPORT_LIMITS.maxQuestions),
+      'xlsx',
+    );
+    expect(full.issues).toEqual([]);
+    expect(full.questions).toHaveLength(QUESTION_IMPORT_LIMITS.maxQuestions);
+    // Đường kiểm tra kích thước không đổi: quá 2 MB trả lỗi trước khi mở workbook.
+    const huge = await parser.parse(
+      Buffer.alloc(QUESTION_IMPORT_LIMITS.maxBytes + 1),
+      'xlsx',
+    );
+    expect(huge.issues).toEqual([{ row: 1, message: 'File tối đa 2 MB.' }]);
+  });
+  it('XLSX có ô thừa ngoài các cột định nghĩa vẫn báo lỗi số cột', async () => {
+    const wb = new Workbook();
+    const sheet = wb.addWorksheet('CSC10004');
+    sheet.addRow([...QUESTION_IMPORT_COLUMNS]);
+    const row = sheet.addRow([
+      'SINGLE_CHOICE',
+      'CSC10004',
+      'A',
+      'B',
+      'C',
+      'D',
+      '',
+      '',
+      'A',
+    ]);
+    row.getCell(QUESTION_IMPORT_COLUMNS.length + 3).value = 'thừa';
+    const result = await parser.parse(
+      Buffer.from(await wb.xlsx.writeBuffer()),
+      'xlsx',
+    );
+    expect(result.questions).toEqual([]);
+    expect(result.issues).toEqual([
+      { row: 2, message: 'Số cột không khớp dòng tiêu đề.' },
+    ]);
+  });
   it('xem trước file 101 câu báo lỗi ngay vì một quiz tối đa 100 câu; 100 câu vẫn hợp lệ', async () => {
-    const imports = new QuizImportService(parser, {} as QuizzesService);
+    const imports = new QuizImportService(
+      parser,
+      {} as QuizzesService,
+      new QuizzesPolicy(),
+    );
     const header = QUESTION_IMPORT_COLUMNS.join(',');
     const csv = (count: number) => {
       const buffer = Buffer.from(
@@ -2622,6 +2700,7 @@ describe('Nhập file tám dạng và DTO đa hình', () => {
     const imports = new QuizImportService(
       parser,
       quizzes as unknown as QuizzesService,
+      new QuizzesPolicy(),
     );
     const upload = (buffer: Buffer) => ({
       buffer,
@@ -2689,6 +2768,7 @@ describe('Nhập file tám dạng và DTO đa hình', () => {
     const imports = new QuizImportService(
       parser,
       quizzes as unknown as QuizzesService,
+      new QuizzesPolicy(),
     );
     const file = await parser.template('json');
     const upload = {
@@ -2803,6 +2883,7 @@ describe('Biên RB-02a..h và nhập file nguyên vẹn', () => {
     const imports = new QuizImportService(
       parser,
       quizzes as unknown as QuizzesService,
+      new QuizzesPolicy(),
     );
     await expect(
       imports.importAsNewQuiz(

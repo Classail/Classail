@@ -1,15 +1,42 @@
-import { api, ApiError, NETWORK_ERROR, toApiError } from './api';
+import {
+  api,
+  ApiError,
+  FORM_TIMEOUT_MS,
+  JSON_TIMEOUT_MS,
+  NETWORK_ERROR,
+  parseRetryAfter,
+  TIMEOUT_ERROR,
+  toApiError,
+} from './api';
 
 jest.mock('./supabase', () => ({
   getAccessToken: jest.fn(async () => 'token-ha'),
 }));
 
-const json = (status: number, body: unknown) =>
+const json = (
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {},
+) =>
   ({
     ok: status >= 200 && status < 300,
     status,
+    headers: { get: (name: string) => headers[name] ?? null },
     text: async () => (body === undefined ? '' : JSON.stringify(body)),
-  }) as Response;
+  }) as unknown as Response;
+
+/** fetch giả không bao giờ trả lời; chỉ kết thúc khi bị huỷ qua signal. */
+const hangingFetch = () =>
+  jest.fn(
+    (_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const e = new Error('Aborted');
+          e.name = 'AbortError';
+          reject(e);
+        });
+      }),
+  ) as unknown as jest.MockedFunction<typeof fetch>;
 
 describe('api', () => {
   it('gửi Bearer token của phiên và trả JSON', async () => {
@@ -72,6 +99,81 @@ describe('api', () => {
     const e = toApiError(502, null);
     expect(e.code).toBe('INTERNAL_ERROR');
     expect(e.message).toContain('502');
+  });
+
+  it('429 đọc Retry-After để hàng đợi biết phải chờ bao lâu', async () => {
+    const fetchImpl = jest.fn(async () =>
+      json(
+        429,
+        { status: 429, code: 'RATE_LIMITED', title: 'Gọi quá nhiều lần' },
+        { 'Retry-After': '7' },
+      ),
+    );
+    await expect(api('/me', { fetchImpl })).rejects.toMatchObject({
+      status: 429,
+      code: 'RATE_LIMITED',
+      retryAfter: 7,
+      message: expect.stringContaining('7 giây'),
+    });
+    expect(parseRetryAfter(null)).toBeNull();
+    expect(parseRetryAfter('abc')).toBeNull();
+    expect(parseRetryAfter('0')).toBeNull();
+    expect(parseRetryAfter('12')).toBe(12);
+  });
+});
+
+describe('api hết giờ chờ', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('request JSON treo quá 20 giây thì huỷ, thành NETWORK_ERROR để thử lại', async () => {
+    const fetchImpl = hangingFetch();
+    const pending = api('/me', { fetchImpl });
+    const result = expect(pending).rejects.toEqual(
+      new ApiError(0, 'NETWORK_ERROR', TIMEOUT_ERROR),
+    );
+    await jest.advanceTimersByTimeAsync(JSON_TIMEOUT_MS);
+    await result;
+    const init = (
+      fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
+    )[1];
+    expect(init.signal?.aborted).toBe(true);
+  });
+
+  it('gửi ảnh (multipart) chờ tới 60 giây; chưa hết giờ thì không huỷ', async () => {
+    const fetchImpl = hangingFetch();
+    const form = new FormData();
+    const pending = api('/paper-exams/e1/sheets', {
+      method: 'POST',
+      form,
+      fetchImpl,
+    });
+    const result = expect(pending).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+    });
+    await jest.advanceTimersByTimeAsync(JSON_TIMEOUT_MS);
+    const init = (
+      fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
+    )[1];
+    expect(init.signal?.aborted).toBe(false);
+    await jest.advanceTimersByTimeAsync(FORM_TIMEOUT_MS - JSON_TIMEOUT_MS);
+    expect(init.signal?.aborted).toBe(true);
+    await result;
+  });
+
+  it('timeoutMs ghi đè thời gian chờ mặc định', async () => {
+    const fetchImpl = hangingFetch();
+    const result = expect(
+      api('/me', { fetchImpl, timeoutMs: 500 }),
+    ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    await jest.advanceTimersByTimeAsync(500);
+    await result;
+  });
+
+  it('trả lời kịp thì huỷ hẹn giờ, không còn timer treo', async () => {
+    const fetchImpl = jest.fn(async () => json(200, { ok: true }));
+    await expect(api('/me', { fetchImpl })).resolves.toEqual({ ok: true });
+    expect(jest.getTimerCount()).toBe(0);
   });
 });
 

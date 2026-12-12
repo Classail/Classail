@@ -1,4 +1,3 @@
-import { requireRegularAccount } from '../../common/access/org-access';
 import { Injectable } from '@nestjs/common';
 import {
   QUESTION_IMPORT_LIMITS,
@@ -11,6 +10,7 @@ import {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { QuestionImportParser } from './quiz-import.parser';
+import { QuizzesPolicy } from './quizzes.policy';
 import { QuizzesService } from './quizzes.service';
 
 /** Tệp nhận từ multipart (FileInterceptor của @nestjs/platform-express). */
@@ -30,6 +30,8 @@ export class QuizImportService {
   constructor(
     private readonly parser: QuestionImportParser,
     private readonly quizzes: QuizzesService,
+    // Quyền soạn (RB-43) dùng chung policy của mô-đun, không gọi thẳng hàm ở common/access.
+    private readonly policy: QuizzesPolicy,
   ) {}
 
   /**
@@ -42,7 +44,7 @@ export class QuizImportService {
     file: UploadedImportFile | undefined,
   ): Promise<QuestionImportPreview> {
     const { buffer, format } = this.readFile(file);
-    requireRegularAccount(user);
+    this.policy.assertCanAuthor(user);
     return this.parser.parse(buffer, format);
   }
 
@@ -57,7 +59,7 @@ export class QuizImportService {
     title: string | undefined,
   ): Promise<QuizDetail> {
     const { buffer, format } = this.readFile(file);
-    requireRegularAccount(user);
+    this.policy.assertCanAuthor(user);
     const preview = await this.parser.parse(buffer, format);
     this.assertValid(preview, preview.questions.length);
     const draft = await this.quizzes.create(user);
@@ -88,7 +90,7 @@ export class QuizImportService {
     file: UploadedImportFile | undefined,
   ): Promise<QuizDetail> {
     const { buffer, format } = this.readFile(file);
-    requireRegularAccount(user);
+    this.policy.assertCanAuthor(user);
     const quiz = await this.quizzes.get(user, quizId);
     const preview = await this.parser.parse(buffer, format);
     // Quiz mới tạo chỉ có một câu trống mặc định: thay câu đó bằng câu trong file thay vì nối sau nó.

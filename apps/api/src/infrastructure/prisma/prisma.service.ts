@@ -51,15 +51,19 @@ export class PrismaService implements OnModuleDestroy {
   async ping(timeoutMs = 2000): Promise<boolean> {
     if (!this.client) return false;
     const query = this.client.$queryRaw`select 1`;
-    const timeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('timeout')), timeoutMs),
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+    });
     try {
       await Promise.race([query, timeout]);
       return true;
     } catch (e) {
       this.logger.warn(`Không kết nối được database: ${(e as Error).message}`);
       return false;
+    } finally {
+      // Truy vấn xong trước hạn thì bỏ hẹn giờ, không giữ event loop và không tạo timer rò rỉ mỗi lần /health.
+      clearTimeout(timer);
     }
   }
 

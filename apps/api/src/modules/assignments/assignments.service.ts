@@ -622,15 +622,20 @@ export class AssignmentsService {
       );
   }
 
-  /** Câu trả lời đang làm dở phải đúng hình theo dạng câu; không kiểm thì dữ liệu hỏng làm chấm điểm lỗi. */
+  /**
+   * Câu trả lời đang làm dở phải đúng hình theo dạng câu; không kiểm thì dữ liệu hỏng làm chấm điểm lỗi. Không
+   * kiểm ở DTO vì cần bản chụp. Lý do trả trong fieldErrors (field 'response'), không tiết lộ đáp án đúng.
+   */
   private assertResponseShape(
     question: AnyQuestionSnapshot,
     response: unknown,
   ): void {
-    if (validateAnswerValue(question, response, { partial: true }).length > 0)
+    const issues = validateAnswerValue(question, response, { partial: true });
+    if (issues.length > 0)
       throw new AppError(
         'VALIDATION_FAILED',
         'Câu trả lời không đúng định dạng của câu hỏi.',
+        issues.map((message) => ({ field: 'response', message })),
       );
   }
 

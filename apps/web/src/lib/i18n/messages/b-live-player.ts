@@ -28,6 +28,8 @@ export const bLivePlayer = defineMessages(
       lookupFailed: 'Chưa tìm được phòng. Kiểm tra mã PIN và thử lại.',
       classJoinFailed: 'Không vào được live của lớp.',
       joinFailed: 'Không vào được phòng.',
+      ticketNotSaved:
+        'Không lưu được vé vào phòng trên trình duyệt này. Tải lại trang có thể phải vào lại.',
       signOutFailed: 'Chưa đăng xuất được. Hãy thử lại.',
       classTitle: 'Phòng của lớp',
       classNoticeTitle: 'Đây là live của lớp',
@@ -188,6 +190,8 @@ export const bLivePlayer = defineMessages(
       lookupFailed: "Couldn't find the room. Check the PIN and try again.",
       classJoinFailed: "Couldn't join the class live.",
       joinFailed: "Couldn't join the room.",
+      ticketNotSaved:
+        "Couldn't save your room ticket in this browser. Reloading the page may require joining again.",
       signOutFailed: "Couldn't sign out. Try again.",
       classTitle: 'Class room',
       classNoticeTitle: 'This is a class live',

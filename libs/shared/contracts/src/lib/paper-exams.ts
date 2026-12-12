@@ -1,6 +1,7 @@
 // Kiểm tra giấy và chấm bằng ảnh (E12, BRD v0.7 BR-TEA-10, RB-47 đến RB-53, DR-13 đến DR-15).
 // Đặc tả: docs/backend/paper-exams.md. Bố cục phiếu ở đây là hợp đồng chung giữa phần in phiếu, phần nhận dạng
 // ảnh và app giảng viên: đổi toạ độ phải đổi cả ba, nên đổi ở đây và tăng PAPER_SHEET_SPEC_VERSION.
+import type { ErrorCode } from './errors';
 import type { Id, IsoDate, PageQuery } from './http';
 import {
   gradeAnswer,
@@ -378,6 +379,20 @@ export interface PaperSheetDetail extends PaperSheetView {
   recognition: PaperRecognition;
   /** Ô đã chốt theo vị trí in (giống recognition.marks nếu chưa sửa tay). */
   marks: number[][];
+}
+
+/**
+ * POST /paper-exams/{id}/sheet-files: một phần tử mỗi trang PDF, theo thứ tự trang. Trang lỗi (kho ảnh, đọc ảnh) không
+ * chặn các trang khác; gửi lại cùng tệp thì trang đã lưu được trả lại, chỉ trang lỗi xử lý lại (mã tải lên suy từ nội
+ * dung tệp và số trang).
+ */
+export interface PaperPdfPageResult {
+  /** Số trang trong PDF, từ 1. */
+  page: number;
+  /** Phiếu đã lưu từ trang này; null khi trang lỗi. */
+  sheet: PaperSheetView | null;
+  /** Lỗi riêng của trang; null khi đã lưu. */
+  error: { code: ErrorCode; message: string } | null;
 }
 
 /** PATCH /paper-sheets/{id}: giảng viên sửa và xác nhận (F22 hàng chờ, RB-50). */

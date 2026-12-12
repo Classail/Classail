@@ -334,11 +334,13 @@ export class EssayExamsService {
     const studentId = read.reading.studentId;
     const issues: EssayPageIssue[] = [...read.issues];
 
-    // Chỉ gom khi MSSV đáng tin (QR hoặc ô tô rõ), có trong danh sách lớp và bài làm chưa duyệt; còn lại trang chờ
-    // giảng viên xử lý, không tạo bài làm, không đụng ảnh của bài khác (RB-76, RB-77).
+    // Chỉ gom khi biết số trang (QR đọc được) và MSSV đáng tin (QR hoặc ô tô rõ), có trong danh sách lớp, bài làm chưa
+    // duyệt; còn lại trang chờ giảng viên xử lý, không tạo bài làm (bài làm rỗng chặn công bố), không đụng ảnh của bài
+    // khác (RB-76, RB-77).
     let scriptId: string | null = null;
     if (
       studentId !== null &&
+      read.reading.page !== null &&
       !issues.includes('WRONG_EXAM') &&
       !issues.includes('LOW_CONFIDENCE')
     ) {
@@ -639,12 +641,16 @@ export class EssayExamsService {
     this.policy.assertTeacherIn(user, exam.classroom.orgId);
     this.policy.assertOwner(user, exam);
     this.policy.assertCollecting(exam);
-    // Trang đã khớp (có thể gom nhầm sinh viên) chuyển hay bỏ được, trừ khi bài làm đang giữ nó đã duyệt.
-    const attached =
-      page.status === 'MATCHED' && page.scriptId && page.pageNumber
-        ? { scriptId: page.scriptId, pageNumber: page.pageNumber }
-        : null;
-    if (attached) {
+    // Trang đang gắn bài làm thì chuyển hay bỏ phải gỡ khỏi bài đó: trang đã khớp (có thể gom nhầm sinh viên) gỡ cả
+    // vùng trả lời; trang chờ còn giữ scriptId (dữ liệu cũ, chưa có số trang) chỉ gỡ liên kết để bài làm rỗng không
+    // chặn công bố. Trang đã khớp của bài làm đã duyệt thì không chuyển được.
+    const attached = page.scriptId
+      ? {
+          scriptId: page.scriptId,
+          pageNumber: page.status === 'MATCHED' ? page.pageNumber : null,
+        }
+      : null;
+    if (attached?.pageNumber !== null && attached) {
       const owner = await this.repo.findScriptById(attached.scriptId);
       if (owner?.status === 'APPROVED')
         throw new AppError(
@@ -718,23 +724,44 @@ export class EssayExamsService {
   }
 
   /**
-   * Gỡ một trang khỏi bài làm cũ (trang bị chuyển hay bỏ): gỡ ảnh vùng trả lời và gợi ý của các câu trên trang đó, xoá
-   * bài làm nếu không còn trang và chưa có điểm chốt, còn thiếu trang thì về INCOMPLETE.
+   * Gỡ một trang khỏi bài làm cũ (trang bị chuyển hay bỏ). Bài còn một ảnh khác đã khớp cùng số trang (chụp lại) thì
+   * cắt lại vùng trả lời từ ảnh đó (gợi ý cũ bỏ, chấm lại); không còn thì gỡ ảnh vùng trả lời và gợi ý của các câu trên
+   * trang đó. Rồi xoá bài làm nếu không còn trang và chưa có điểm chốt, còn thiếu trang thì về INCOMPLETE. `pageNumber`
+   * null: trang chờ chỉ gắn liên kết, không có vùng trả lời nào để gỡ.
    */
   private async detachPage(
     exam: EssayExamWithQuestions,
-    from: { scriptId: string; pageNumber: number },
+    from: { scriptId: string; pageNumber: number | null },
   ): Promise<void> {
-    const questionIndexes = this.regionsOf(exam)
-      .filter((r) => r.page === from.pageNumber)
-      .map((r) => r.questionIndex);
-    const old = await this.repo.clearAnswerRegions(
-      from.scriptId,
-      questionIndexes,
-    );
-    if (old.length) await this.images.remove(old);
+    if (from.pageNumber !== null) {
+      const remaining = await this.repo.findMatchedPage(
+        from.scriptId,
+        from.pageNumber,
+      );
+      if (remaining) {
+        const read = await this.reader.read(
+          await this.images.get(remaining.imagePath),
+          exam.id,
+          this.regionsOf(exam),
+          from.pageNumber,
+        );
+        await this.attachCrops(exam, from.scriptId, read.crops);
+        return;
+      }
+      const questionIndexes = this.regionsOf(exam)
+        .filter((r) => r.page === from.pageNumber)
+        .map((r) => r.questionIndex);
+      const old = await this.repo.clearAnswerRegions(
+        from.scriptId,
+        questionIndexes,
+      );
+      if (old.length) await this.images.remove(old);
+    }
     if (await this.repo.deleteScriptIfEmpty(from.scriptId)) return;
-    if ((await this.repo.countMatchedPages(from.scriptId)) < exam.pageCount)
+    if (
+      from.pageNumber !== null &&
+      (await this.repo.countMatchedPages(from.scriptId)) < exam.pageCount
+    )
       await this.repo.setScriptStatus(from.scriptId, 'INCOMPLETE');
   }
 

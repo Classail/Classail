@@ -40,12 +40,13 @@ import {
 import { P } from '../../routes';
 import { AvatarPicker, LiveAnswerEditor, useLiveSync } from './common';
 import {
-  LiveApiError,
   clearParticipantToken,
   getParticipantToken,
   getRoomInfo,
   liveApi,
+  liveErrorText,
 } from './api';
+import { isApiError } from '@aquora/web-core/api';
 import { common, tr, useT } from '@aquora/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { correctAnswerText, nextRetryDelay } from './outcome';
@@ -146,11 +147,7 @@ export default function RealRoom() {
   }, [sid]);
 
   const handleSyncError = useCallback((failure: unknown) => {
-    setError(
-      failure instanceof Error
-        ? failure.message
-        : tr(bLivePlayer, 'room.lostConnection'),
-    );
+    setError(liveErrorText(failure, tr(bLivePlayer, 'room.lostConnection')));
   }, []);
 
   const connected = useLiveSync(
@@ -230,9 +227,7 @@ export default function RealRoom() {
       setBoard(await liveApi.leaderboard(sid, current));
       setBoardError('');
     } catch (e) {
-      setBoardError(
-        e instanceof Error ? e.message : tr(bLivePlayer, 'room.boardFailed'),
-      );
+      setBoardError(liveErrorText(e, tr(bLivePlayer, 'room.boardFailed')));
     }
   }, [sid]);
   const loadMyResult = useCallback(async () => {
@@ -293,10 +288,7 @@ export default function RealRoom() {
       setEditing(false);
       toast(tr(bLivePlayer, 'room.avatarSaved'));
     } catch (e) {
-      toast(
-        e instanceof Error ? e.message : tr(bLivePlayer, 'room.avatarFailed'),
-        'danger',
-      );
+      toast(liveErrorText(e, tr(bLivePlayer, 'room.avatarFailed')), 'danger');
     } finally {
       mutationVersion.current++;
       busyRef.current = false;
@@ -314,11 +306,8 @@ export default function RealRoom() {
       await liveApi.leave(sid, token);
     } catch (e) {
       // Token đã hết hiệu lực thì coi như đã rời. Lỗi khác (mất mạng, phòng vừa bắt đầu) thì ở lại để không mất chỗ.
-      if (!(e instanceof LiveApiError && e.code === 'PARTICIPANT_NOT_FOUND')) {
-        toast(
-          e instanceof Error ? e.message : tr(bLivePlayer, 'api.network'),
-          'danger',
-        );
+      if (!isApiError(e, 'PARTICIPANT_NOT_FOUND')) {
+        toast(liveErrorText(e, tr(bLivePlayer, 'api.network')), 'danger');
         await refresh().catch(() => undefined);
         mutationVersion.current++;
         busyRef.current = false;
@@ -367,10 +356,7 @@ export default function RealRoom() {
       await refresh().catch(() =>
         setError(tr(bLivePlayer, 'room.answerUnconfirmed')),
       );
-      toast(
-        e instanceof Error ? e.message : tr(bLivePlayer, 'room.answerFailed'),
-        'danger',
-      );
+      toast(liveErrorText(e, tr(bLivePlayer, 'room.answerFailed')), 'danger');
     } finally {
       busyRef.current = false;
       setBusy(false);

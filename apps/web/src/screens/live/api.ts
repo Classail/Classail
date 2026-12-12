@@ -2,9 +2,10 @@ import {
   ApiError,
   api,
   authHeaders,
+  errorMessage,
   type ApiOptions,
 } from '@aquora/web-core/api';
-import { ERROR_MESSAGES_EN, tr, useLocale } from '@aquora/web-core/i18n';
+import { tr } from '@aquora/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import type {
   LiveQuestionResults,
@@ -29,35 +30,40 @@ import type {
   AnswerValue,
 } from '@aquora/contracts';
 
-export class LiveApiError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    message: string,
-    public fieldErrors: { field: string; message: string }[] = [],
-  ) {
-    super(message);
-  }
-}
-
-type LiveRequest = Pick<ApiOptions, 'method' | 'body'>;
+/**
+ * Lỗi của API live là ApiError của lib/api.ts (cùng Retry-After, isTransientError, errorMessage, fieldErrors).
+ * Tên cũ giữ lại cho code còn nhắc tới.
+ * @deprecated dùng `ApiError` từ lib/api.
+ */
+export const LiveApiError = ApiError;
+export type LiveApiError = ApiError;
 
 /**
- * Gọi REST qua api() chung của lib/api.ts (cùng API_URL, cache, xử lý 204, 429 và lỗi mạng). Xác thực theo
- * `credentials`: 'host' gửi header của tài khoản đang đăng nhập (Bearer Supabase hoặc X-Dev-Account-Id ở chế độ dev);
- * chuỗi khác là token người chơi, chỉ gửi X-Participant-Token, không kèm Bearer; bỏ trống là route công khai.
- * Lỗi đổi thành LiveApiError để các màn live giữ cách bắt lỗi cũ.
+ * Câu lỗi hiện cho người dùng ở màn live: ApiError dịch theo ngôn ngữ (errorMessage), lỗi khác (socket…) giữ
+ * message, không phải Error thì dùng câu dự phòng.
+ */
+export const liveErrorText = (failure: unknown, fallback: string) =>
+  failure instanceof ApiError
+    ? errorMessage(failure, fallback)
+    : failure instanceof Error
+      ? failure.message
+      : fallback;
+
+/**
+ * Gọi API qua lib/api.ts. `credentials`: 'host' gửi xác thực của người đăng nhập (Bearer Supabase hoặc
+ * X-Dev-Account-Id, báo UNAUTHENTICATED ngay khi chưa đăng nhập); chuỗi khác là vé người tham gia
+ * (X-Participant-Token); bỏ trống là route công khai.
  */
 async function request<T>(
   path: string,
-  init: LiveRequest = {},
+  init: Pick<ApiOptions, 'method' | 'body' | 'query'> = {},
   credentials?: 'host' | string,
 ): Promise<T> {
   let headers: Record<string, string> = {};
   if (credentials === 'host') {
     headers = await authHeaders();
     if (Object.keys(headers).length === 0)
-      throw new LiveApiError(
+      throw new ApiError(
         401,
         'UNAUTHENTICATED',
         tr(bLivePlayer, 'api.signInRequired'),
@@ -65,24 +71,7 @@ async function request<T>(
   } else if (credentials) {
     headers = { 'X-Participant-Token': credentials };
   }
-  try {
-    return await api<T>(path, { ...init, headers, auth: false });
-  } catch (e) {
-    if (!(e instanceof ApiError)) throw e;
-    if (e.status === 0)
-      throw new LiveApiError(0, 'NETWORK', tr(bLivePlayer, 'api.network'));
-    // Tiếng Anh: câu theo mã lỗi (như errorMessage ở lib/api.ts); tiếng Việt giữ `detail` của máy chủ.
-    const english =
-      e.status !== 429 && useLocale.getState().locale === 'en'
-        ? (ERROR_MESSAGES_EN as Record<string, string>)[e.code]
-        : undefined;
-    throw new LiveApiError(
-      e.status,
-      e.code,
-      english ?? e.message,
-      e.fieldErrors,
-    );
-  }
+  return api<T>(path, { ...init, auth: false, headers });
 }
 
 export const liveApi = {
@@ -121,14 +110,14 @@ export const liveApi = {
     ),
   classes: () =>
     request<Paginated<ClassSummary>>(
-      '/classes?archived=false&pageSize=100',
-      {},
+      '/classes',
+      { query: { archived: false, pageSize: 100 } },
       'host',
     ),
   quizzes: () =>
     request<Paginated<QuizSummary>>(
-      '/quizzes?status=PUBLISHED&pageSize=100',
-      {},
+      '/quizzes',
+      { query: { status: 'PUBLISHED', pageSize: 100 } },
       'host',
     ),
   quiz: (id: string) => request<QuizDetail>(`/quizzes/${id}`, {}, 'host'),
@@ -254,41 +243,56 @@ export function saveBoardHidden(id: string, hidden: boolean) {
 }
 
 const tokenKey = (id: string) => `aq-live-token-${id}`;
-// Trình duyệt chặn lưu trữ (chế độ riêng tư, chính sách trường): không làm hỏng luồng vào phòng, chỉ mất khả năng
-// vào lại sau khi tải lại trang.
-export function saveParticipantToken(id: string, token: string) {
+/**
+ * Vé người tham gia còn giữ trong bộ nhớ của tab khi trình duyệt chặn localStorage (chế độ riêng tư, chặn cookie):
+ * đã vào phòng trên máy chủ thì tab này vẫn vào được phòng, chỉ không nhớ sau khi tải lại.
+ */
+const memoryTokens = new Map<string, string>();
+const memoryRooms = new Map<string, { pin: string; title: string }>();
+
+/** Lưu vé vào phòng; trả false khi trình duyệt chặn lưu trữ (vé vẫn giữ trong tab này). */
+export function saveParticipantToken(id: string, token: string): boolean {
+  memoryTokens.set(id, token);
   try {
     localStorage.setItem(tokenKey(id), token);
+    return true;
   } catch {
-    /* bỏ qua */
+    return false;
   }
 }
-export function getParticipantToken(id: string) {
+export function getParticipantToken(id: string): string | null {
   try {
-    return localStorage.getItem(tokenKey(id));
+    return localStorage.getItem(tokenKey(id)) ?? memoryTokens.get(id) ?? null;
   } catch {
-    return null;
+    return memoryTokens.get(id) ?? null;
   }
 }
 export function clearParticipantToken(id: string) {
+  memoryTokens.delete(id);
   try {
     localStorage.removeItem(tokenKey(id));
   } catch {
-    /* bỏ qua */
+    // Trình duyệt chặn lưu trữ: không có gì để xoá.
   }
 }
-export function saveRoomInfo(id: string, pin: string, title: string) {
+export function saveRoomInfo(id: string, pin: string, title: string): boolean {
+  memoryRooms.set(id, { pin, title });
   try {
     localStorage.setItem(`aq-live-room-${id}`, JSON.stringify({ pin, title }));
+    return true;
   } catch {
-    /* bỏ qua */
+    return false;
   }
 }
 export function getRoomInfo(id: string): { pin: string; title: string } | null {
   try {
-    return JSON.parse(localStorage.getItem(`aq-live-room-${id}`) ?? 'null');
+    return (
+      JSON.parse(localStorage.getItem(`aq-live-room-${id}`) ?? 'null') ??
+      memoryRooms.get(id) ??
+      null
+    );
   } catch {
-    return null;
+    return memoryRooms.get(id) ?? null;
   }
 }
 

@@ -67,18 +67,5 @@ export function useNow(ms = 250) {
   return now;
 }
 
-/** Khung mobile (< 1024px) theo DESIGN.md §5. */
-export function useIsMobile(breakpoint = 1024) {
-  const q = `(max-width: ${breakpoint - 1}px)`;
-  const [m, setM] = useState(() =>
-    typeof window === 'undefined' ? false : window.matchMedia(q).matches,
-  );
-  useEffect(() => {
-    const mq = window.matchMedia(q);
-    const on = () => setM(mq.matches);
-    mq.addEventListener('change', on);
-    on();
-    return () => mq.removeEventListener('change', on);
-  }, [q]);
-  return m;
-}
+/** Khung mobile: đã chuyển sang lib/useIsMobile.ts; giữ re-export cho các màn mẫu cũ. */
+export { useIsMobile } from '../lib/useIsMobile';

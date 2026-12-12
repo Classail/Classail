@@ -645,6 +645,7 @@ export class OrganizationsService {
       member.accountId!,
       dto.name,
       targetStatus,
+      now,
     );
     this.audit(
       member.accountId!,

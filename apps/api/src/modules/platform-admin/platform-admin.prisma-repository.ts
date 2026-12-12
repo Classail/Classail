@@ -45,19 +45,27 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
     skip: number,
     take: number,
   ): Promise<{ items: ReportQueueRow[]; total: number }> {
-    const groups = await this.prisma.db.quizReport.groupBy({
-      by: ['quizId'],
-      where: { resolvedAt: null },
-      _count: { _all: true },
-      _max: { createdAt: true },
-    });
-    groups.sort(
-      (a, b) =>
-        b._count._all - a._count._all ||
-        (b._max.createdAt?.getTime() ?? 0) - (a._max.createdAt?.getTime() ?? 0),
-    );
-    const page = groups.slice(skip, skip + take).map((g) => g.quizId);
-    if (page.length === 0) return { items: [], total: groups.length };
+    const where = { resolvedAt: null };
+    // Gom, xếp và cắt trang ở database; tổng là số quiz khác nhau còn báo cáo chưa xử lý.
+    const [groups, distinct] = await Promise.all([
+      this.prisma.db.quizReport.groupBy({
+        by: ['quizId'],
+        where,
+        _count: { quizId: true },
+        _max: { createdAt: true },
+        orderBy: [
+          { _count: { quizId: 'desc' } },
+          { _max: { createdAt: 'desc' } },
+          { quizId: 'asc' },
+        ],
+        skip,
+        take,
+      }),
+      this.prisma.db.quizReport.groupBy({ by: ['quizId'], where }),
+    ]);
+    const total = distinct.length;
+    const page = groups.map((g) => g.quizId);
+    if (page.length === 0) return { items: [], total };
     const quizzes = await this.prisma.db.quiz.findMany({
       where: { id: { in: page } },
       include: {
@@ -75,7 +83,7 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
       const { reports, ...quiz } = found;
       return [{ quiz, reports }];
     });
-    return { items, total: groups.length };
+    return { items, total };
   }
 
   async findQuiz(quizId: string): Promise<PlatformQuizRecord | null> {
