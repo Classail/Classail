@@ -63,7 +63,7 @@ Quy tắc:
   | Khách             | `#52525B`             | `#D4D4D8` 16% / `#E4E4E7`          | `user`           |
   | Quản trị nền tảng | `#B45309`             | `#FBBF24` 20% / `#FDE68A`          | `crown`          |
 
-  Máy tính: ảnh đại diện ở chân thanh bên (và ở menu tài khoản đầu trang) nền màu vai trò, chữ trắng, huy hiệu 18px nền trắng chứa biểu tượng ở góc dưới phải (`RoleAvatar`); nút tài khoản có `aria-label` "Tài khoản: <tên>, <vai trò>", `title` "Vai trò: <vai trò>". Điện thoại và phòng Live: ô tròn 28px màu vai trò chứa biểu tượng, `role="img"`, `aria-label` "Vai trò: …" (`RoleDot`). Tên vai trò bằng chữ chỉ còn ở Cài đặt → Tài khoản. Trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò). Màu vai trò không dùng một mình (WCAG 1.4.1) và tránh xanh lá, cam đỏ của trạng thái; hổ phách của Quản trị nền tảng do chủ dự án chọn. Tài khoản soạn quiz ngoài tổ chức ("Cá nhân") dùng màu, biểu tượng của Giảng viên; trang `/platform` hiện vai trò Quản trị nền tảng.
+  Máy tính: ảnh đại diện ở chân thanh bên (và ở menu tài khoản đầu trang) nền màu vai trò, chữ trắng, huy hiệu 18px nền trắng chứa biểu tượng ở góc dưới phải (`RoleAvatar`); nút tài khoản có `aria-label` "Tài khoản: <tên>, <vai trò>", `title` "Vai trò: <vai trò>". Điện thoại và phòng Live: ô tròn 28px màu vai trò chứa biểu tượng, `role="img"`, `aria-label` "Vai trò: …" (`RoleDot`); riêng đầu trang mobile của người học không có ô này, vai trò chỉ hiện ở huy hiệu ảnh đại diện trong drawer. Tên vai trò bằng chữ chỉ còn ở Cài đặt → Tài khoản. Trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò). Màu vai trò không dùng một mình (WCAG 1.4.1) và tránh xanh lá, cam đỏ của trạng thái; hổ phách của Quản trị nền tảng do chủ dự án chọn. Tài khoản soạn quiz ngoài tổ chức ("Cá nhân") dùng màu, biểu tượng của Giảng viên; trang `/platform` hiện vai trò Quản trị nền tảng.
 
 - Chữ trên mặt nút nổi sáng (Sóng, San hô) là `sea-ink`; chỉ nút Khơi (`sea-deep`) dùng chữ trắng. Nút phẳng chữ `ink`.
 - Bảng màu "Biển + nhấn" (chốt 01/12/2026): mọi cặp chữ / nền ở bảng trên đạt ≥ 4,5:1 ở cả Sáng, Tối và Sân khấu. Màn hình không viết lại mã màu ngữ nghĩa (kể cả làm giá trị dự phòng trong `var()`); dùng token hoặc `Badge tone`.
@@ -164,7 +164,9 @@ Web dùng bộ component của Aquora (React, ở `libs/shared/ui` (`@aquora/ui`
 - **Thẻ (Card)**: `surface`, bo 18, viền 1,5px `border` và bóng cứng `5px 5px 0 card-drop` (vẽ bằng `shadow-card`, §2b). Thẻ con dùng `shadow-sm` (chỉ viền mảnh).
 - **Ô nhập**: cao 46 / 52 (mobile), bo 10, nền `input-bg` trắng, viền trong 1px `border` cát. Focus: viền trong 2px `primary-face` cộng vòng `ring`. Lỗi: viền 2px `danger`.
 - **Thanh bên** (giảng viên, quản trị, người học desktop): 256px (thu gọn 76px), nền cát trơn `side-bg`, **lằn ranh phải 1,5px `side-border`**. Đầu thanh: logo thuyền gấp phẳng 32px, chữ "Aquora" gõ 21px (§3d), nút nhập mã PIN; vai trò ở ảnh đại diện chân thanh. Mục cao 40, bo 10, chữ `text-muted` 500, rê chuột nền `side-hover`; mục đang chọn nền `side-active-bg` (`#CDEFF8`), chữ `side-active-ink` 600, vạch trái 3px `side-active-bar`. Vùng nội dung bên phải nền `bg` cát trắng.
-- **Tab bar mobile**: viên nổi cách mép 8px, bo 999, nền `surface`, viền `border-strong`; mục đang chọn nền `role-bg`, chữ `role-ink`.
+- **Nhóm Học tập của thanh bên người học**: Trang chính (`house`), Lớp của tôi (`users`, sáng ở /learn/classes), Điểm của tôi (`award`), Lịch sử (`history`). `graduation-cap` chỉ là biểu tượng vai trò Người học. Thanh bên desktop không có mục Tài khoản: tài khoản ở khối chân thanh.
+- **Đầu trang mobile** (artboard `MobileHeader`): cao 52, nền `surface`, viền dưới 1px `border`, các phần cách 8px. Màn điều hướng chính người học (Trang chính, Lớp của tôi, Kết quả bài, Lịch sử, Điểm của tôi, Thông báo) có nút ☰ ở đầu trái (lề trái 4px, phải 14px): nút `quiet` 44×44 bo 10, icon `menu` 22px, đọc "Mở menu", `aria-haspopup="dialog"`, `aria-expanded` theo drawer. Sau ☰ là tiêu đề 15/22 đậm 600 cắt "…" (Trang chính hiện logo kèm chữ Aquora 19px), chuông phẳng tròn 44×44, số chưa đọc nền `notify` chữ 12px. Màn làm bài, vào lớp bằng mã, giới thiệu bài, live, lời mời giữ đầu trang cũ, không có ☰.
+- **Drawer mobile** (artboard `S01-drawer`, `Sidebar` chế độ drawer): mobile **không có thanh tab dưới**, mọi mục điều hướng nằm trong drawer. Drawer là thanh bên Web của người học trượt từ trái: rộng 296px (tối đa 85% màn), cao hết màn, nền `side-bg`, bóng `12px 0 32px -12px rgba(4,48,66,.35)`, lớp phủ `rgba(4,48,66,.45)` (Tối: `scrim`). Từ trên xuống: hàng đầu cao 52 có logo kèm chữ Aquora 24px và nút Đóng 44×44 (icon `x` 20px, đọc "Đóng menu"); nút phẳng `secondary` "Nhập mã PIN tham gia" (`key-round`) rộng hết drawer, cao 44; nhóm Học tập như thanh bên cộng mục Tài khoản (`user-round`, mở hộp Cài đặt ở phần tài khoản); khối tài khoản ở đáy. Mục cao 44. Đóng khi bấm Đóng, chạm lớp phủ, Esc, chọn mục; focus nằm trong drawer khi mở và về lại nút ☰ khi đóng (React Aria `ModalOverlay`, `Modal`, `Dialog`, `ui/Drawer.tsx`). Trượt vào 200ms ease-out; `prefers-reduced-motion` thì chỉ hiện dần.
 - **Tabs**: ray pill nền `muted`; tab đang chọn là viên `surface`. Mũi tên trái, phải chọn tab, Home, End; nội dung tab truyền làm `children` (vẽ trong `tabpanel`). Chọn một giá trị cho ô bên cạnh (chia nhóm, công cụ vẽ ô) dùng `Segmented`: cùng hình, là nhóm nút chọn một.
 - **Menu**: nút mở (`MenuButton`) và bảng nổi `.menu-panel` (nền `surface-raised`, viền `border`, bo 16; mọi menu dùng một hình này, kể cả menu tài khoản và menu dòng trong bảng), mục kiểu dòng `.navitem`, mục xoá, loại chữ `danger`. Mũi tên, Home, End chuyển mục, gõ chữ nhảy tới mục, Esc đóng và trả con trỏ về nút mở. Menu tài khoản là modal (phủ lớp trong suốt, khoá cuộn); menu dòng trong bảng truyền `isNonModal` để bấm nút của dòng khác vẫn ăn.
 - **Nhãn trạng thái**: pill cao 26, chữ 12/16 weight 500, nền `-bg`, chấm 6px. **Nhãn "Tổ chức"** (trang lời mời): cùng khung, có icon, nền `role-bg`, chữ `role-ink`. **Avatar chữ viết tắt**: nền `sand`, chữ `on-sand`; avatar của tài khoản đang đăng nhập lấy màu vai trò (§2).
@@ -227,7 +229,7 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 ## 4. Khoảng cách, bán kính, vùng chạm
 
 - Thang 4px: `4 8 12 16 24 32 48 64`. Lề trang mobile 16px; khu làm việc 28–32px; host 36px.
-- Bán kính: 8 (ô chữ cái), 10 (ô nhập, mục nav, nút nhỏ), 12 (nút), 14 (băng thông báo, nút lớn), 16–18 (thẻ, dialog), 999 (nhãn, chip, tab, tab bar).
+- Bán kính: 8 (ô chữ cái), 10 (ô nhập, mục nav, nút nhỏ), 12 (nút), 14 (băng thông báo, nút lớn), 16–18 (thẻ, dialog), 999 (nhãn, chip, tab).
 - Vùng chạm ≥ 44×44 (desktop nút cao 44, mobile 52). Dưới 768px, `clay.css` nâng nút nhỏ, nút icon, tab, chip, mục menu lên tối thiểu 44px; ô nhập đã cao 46px. Link trong dòng không bắt buộc.
 - Ô nhập luôn có nhãn: `TextField`, `TextArea`, `SelectField` tự nối `<label for>` với `id` và nối gợi ý, lỗi qua `aria-describedby`. Ô không có nhãn hiện thì có `aria-label` qua i18n (ví dụ "Lựa chọn A", "Vế trái 1", "Đáp án chấp nhận 1"). Bốn lựa chọn xếp dọc cách nhau 14–16px; trên 360px mỗi ô cao ≥ 64px.
 - Nút chính luôn ở **góc dưới phải** (desktop) hoặc **đáy màn hình, trải rộng** (mobile). Nút huỷ/phụ ở bên trái nút chính.
@@ -237,7 +239,7 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 - **Khu làm việc (≥1024, Biển)**: thanh bên cát 256px có lằn ranh, nội dung trên nền cát trắng rộng tối đa 1120px, căn trái. Đầu trang: tiêu đề `h1`, một dòng mô tả, chuông thông báo và nút chính bên phải; riêng T-01 đầu trang là dải sóng (§2b).
 - **Host khi chiếu (T-05 → T-07, Sân khấu)**: 1280 × 720, nền `bg` phẳng, không thanh bên. Header 76px; giữa là PIN và mã QR (sảnh), câu hỏi và 4 khối đáp án (đang chạy), bục ba hạng đầu (kết thúc); footer 92px hàng điều khiển ở góc phải. Chữ không dưới 20px.
 - **Khách và live lớp (360 và desktop, Sân khấu)**: một cột, header 60px, nội dung, khối trạng thái hoặc nút ở đáy. Bản desktop rộng tối đa 640px.
-- **Người học làm bài tự do (360, Biển)**: một cột, header 60px, khối hành động nổi ở đáy chứa Câu trước, Câu tiếp và Nộp bài. Trang chính có tab bar nổi.
+- **Người học làm bài tự do (360, Biển)**: một cột, header 60px, khối hành động nổi ở đáy chứa Câu trước, Câu tiếp và Nộp bài. Không có thanh tab dưới: màn điều hướng chính có đầu trang 52px với ☰ mở drawer (§3b); Trang chính có nút chính Nhập mã PIN tham gia dưới lời chào (nút nổi duy nhất của màn, hiện cả khi đang tải và khi lỗi).
 - **Người học desktop (từ 1024px)**: thanh bên 256px + thanh tiêu đề 64px + cột nội dung; S-01 thay thanh tiêu đề bằng dải sóng và cột nội dung 760px căn giữa (§2b).
 - **Trang chung**: đăng nhập và đăng ký trên desktop có tấm minh hoạ lớp học (khối `sea-deep`) bên trái thẻ; các trang khác là một thẻ giữa trang.
 
@@ -320,6 +322,12 @@ Chủ dự án chốt ngày 09/12/2026 sau đợt soát "AI-slop" (canvas bản 
 Bổ sung ngày 09/12/2026 (SCRUM-344):
 
 - **Âm thanh cho quiz live:** màn chiếu mặc định bật, máy người học mặc định tắt; nút bật tắt ở header host và khách, thanh âm lượng của trình duyệt trên Sân khấu; `prefers-reduced-motion` tắt cả âm thanh mặc định; tiếng tự tổng hợp, không chép của app khác (§3e).
+
+Chủ dự án chốt ngày 09/12/2026 (SCRUM-346, canvas bản 147, thay quyết định thanh tab 3 mục cùng ngày):
+
+- **Mobile không có thanh tab dưới, mọi mục vào drawer ☰:** bỏ thanh nổi 5 mục; drawer dùng lại thanh bên Web của người học, không làm bản riêng (§3b, §5).
+- **Thanh bên người học thêm Lớp của tôi**, icon Điểm của tôi là `award`; nhãn nút nhập mã là "Nhập mã PIN tham gia" ở cả drawer và Trang chính.
+- **Đầu trang mobile của người học không có ô vai trò** (chốt 12/12/2026): chỉ còn ☰, tiêu đề (logo ở Trang chính) và chuông, ở mọi màn người học kể cả màn không có ☰; vai trò chỉ hiện ở huy hiệu ảnh đại diện trong drawer (§3b).
 
 Vẫn giữ từ các bản trước:
 

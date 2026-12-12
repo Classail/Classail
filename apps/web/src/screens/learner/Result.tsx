@@ -77,11 +77,10 @@ export function Result() {
   );
   const shell = (
     children: React.ReactNode,
-    o: { footer?: React.ReactNode; tabs?: boolean; title?: string } = {},
+    o: { footer?: React.ReactNode; title?: string } = {},
   ) => (
     <LearnerShell
       title={o.title ?? asg?.title ?? t('result.title')}
-      tabs={o.tabs ?? true}
       active="home"
       footer={o.footer}
     >
@@ -204,7 +203,7 @@ export function Result() {
           ))}
         </div>
       </>,
-      { footer: home, tabs: false, title: asg.title },
+      { footer: home, title: asg.title },
     );
   }
 

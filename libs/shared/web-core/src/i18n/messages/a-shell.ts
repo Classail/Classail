@@ -29,11 +29,16 @@ export const aShell = defineMessages(
     personalNav: { myQuizzes: 'Quiz của tôi' },
     learnerNav: {
       home: 'Trang chính',
+      classes: 'Lớp của tôi',
       grades: 'Điểm của tôi',
       history: 'Lịch sử',
-      settings: 'Cài đặt',
+      account: 'Tài khoản',
       group: 'Học tập',
-      enterCode: 'Nhập mã',
+    },
+    drawer: {
+      open: 'Mở menu',
+      close: 'Đóng menu',
+      label: 'Menu',
     },
     join: {
       enterCode: 'Nhập mã tham gia',
@@ -131,11 +136,16 @@ export const aShell = defineMessages(
     personalNav: { myQuizzes: 'My quizzes' },
     learnerNav: {
       home: 'Home',
+      classes: 'My classes',
       grades: 'My grades',
       history: 'History',
-      settings: 'Settings',
+      account: 'Account',
       group: 'Learning',
-      enterCode: 'Enter code',
+    },
+    drawer: {
+      open: 'Open menu',
+      close: 'Close menu',
+      label: 'Menu',
     },
     join: {
       enterCode: 'Enter join code',

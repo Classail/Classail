@@ -1013,52 +1013,176 @@
     background: var(--sea-sky);
   }
 
-  /* Tab bar mobile: viên nổi cách mép 12px */
-  .tabbar {
+  /*
+   * Đầu trang mobile (artboard MobileHeader): cao 52, nền `surface`, viền dưới 1px. Màn điều hướng chính có nút ☰ ở đầu
+   * trái (lề trái 4px thay 14px), rồi ô vai trò 28px, tiêu đề 15/22 đậm 600 (dài thì cắt), chuông 44×44 tròn.
+   */
+  .mhead {
     display: flex;
-    margin: 0 8px 8px;
-    padding: 4px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--surface) 94%, transparent);
-    box-shadow:
-      0 0 0 1px var(--border-strong),
-      0 8px 20px -12px rgba(4, 48, 66, 0.3);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    align-items: center;
+    gap: 8px;
+    height: 52px;
+    flex: none;
+    padding: 0 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    color: var(--ink);
   }
-  .tabbar a,
-  .tabbar button {
+  .mhead.has-menu {
+    padding-left: 4px;
+  }
+  .mhead-title {
     flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    margin: 0;
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mhead-end {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .m .btn.mburger {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 10px;
+    color: var(--ink);
+  }
+  .mburger:hover {
+    background: var(--muted);
+  }
+  .m .btn.mbell {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 999px;
+  }
+  .mbell .notify-count {
+    top: -2px;
+    right: -2px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+
+  /*
+   * Drawer mobile (artboard S01-drawer, Sidebar drawer): thanh bên Web trượt từ trái, rộng 296 (tối đa 85% màn), cao
+   * hết màn, nền thanh bên, bóng đổ sang phải; lớp phủ phía sau che toàn màn. Hộp thoại React Aria (ui/Drawer.tsx).
+   * Trượt vào 200ms ease-out; giảm chuyển động thì chỉ hiện dần.
+   */
+  .mscrim {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: rgba(4, 48, 66, 0.45);
+  }
+  [data-theme='dark'] .mscrim,
+  .mscrim.theme-stage {
+    background: var(--scrim);
+  }
+  .mdrawer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 296px;
+    max-width: 85%;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    background: var(--side-bg);
+    box-shadow: 12px 0 32px -12px rgba(4, 48, 66, 0.35);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .mdrawer-dialog {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
     gap: 2px;
-    min-width: 0;
-    min-height: 52px;
-    padding: 6px 2px;
-    border-radius: 24px;
-    font-size: 12px;
-    line-height: 14px;
-    font-weight: 500;
-    text-align: center;
-    color: var(--text-muted);
-    text-decoration: none;
-    font-family: inherit;
-    background: transparent;
+    padding: 0 10px 12px;
+    outline: none;
+  }
+  .mscrim[data-entering] {
+    animation: aq-fade-in 200ms ease-out;
+  }
+  .mscrim[data-exiting] {
+    animation: aq-fade-in 150ms ease-in reverse;
+  }
+  .mdrawer[data-entering] {
+    animation: aq-drawer-in 200ms ease-out;
+  }
+  .mdrawer[data-exiting] {
+    animation: aq-drawer-in 150ms ease-in reverse;
+  }
+  @keyframes aq-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes aq-drawer-in {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* Thắng luật tắt hoạt ảnh chung ở app.css: chỉ hiện dần, không trượt. */
+    .mscrim[data-entering],
+    .mdrawer[data-entering] {
+      animation: aq-fade-in 200ms ease-out !important;
+    }
+    .mscrim[data-exiting],
+    .mdrawer[data-exiting] {
+      animation: aq-fade-in 150ms ease-in reverse !important;
+    }
+  }
+  /* Hàng đầu drawer: logo kèm chữ Aquora 24px và nút Đóng 44×44 (thay nút nhập PIN và nút thu gọn của thanh bên Web). */
+  .mdrawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: 52px;
+    padding: 0 0 0 6px;
+  }
+  .m .btn.mdrawer-close {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 10px;
+    color: var(--ink);
+  }
+  .mdrawer-close:hover {
+    background: var(--side-hover);
+  }
+  .m .btn.mdrawer-pin {
+    height: 44px;
+    min-height: 44px;
+    margin: 2px 0 10px;
+  }
+  /* Mục trong drawer cao 44 (vùng chạm), mục Tài khoản là nút nên bỏ kiểu nút mặc định. */
+  .mdrawer .navitem {
+    height: 44px;
+  }
+  button.navitem {
+    width: 100%;
     border: 0;
+    background: transparent;
+    font-family: inherit;
+    text-align: left;
     cursor: pointer;
-  }
-  .tabbar a svg,
-  .tabbar button svg {
-    width: 20px;
-    height: 20px;
-  }
-  .tabbar a.on,
-  .tabbar button.on {
-    background: var(--role-bg);
-    color: var(--role-ink);
-    font-weight: 600;
   }
 
   .scrim {
@@ -1159,12 +1283,12 @@
   }
 
   /* Liên kết chữ. Nút, mục menu, chip, thẻ render bằng <a> không nhận kiểu này. */
-  a:not(.btn, .navitem, .chip, .card, .tabbar a) {
+  a:not(.btn, .navitem, .chip, .card) {
     color: var(--primary);
     font-weight: 500;
     text-underline-offset: 3px;
   }
-  a:not(.btn, .navitem, .chip, .card, .tabbar a):hover {
+  a:not(.btn, .navitem, .chip, .card):hover {
     color: var(--primary-hover);
     text-decoration: underline;
   }

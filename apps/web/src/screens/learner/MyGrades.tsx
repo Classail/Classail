@@ -1,7 +1,7 @@
 'use client';
 
 import type { MyGradesView } from '@aquora/contracts';
-import { GraduationCap } from 'lucide-react';
+import { Award } from 'lucide-react';
 import { LearnerShell } from '../../shells';
 import { api } from '@aquora/web-core/api';
 import { useApiQuery } from '@aquora/web-core/query';
@@ -36,7 +36,7 @@ export default function MyGrades() {
       ) : q.state === 'empty' ? (
         <EmptyState
           illustration={<IllCalculator size={104} />}
-          icon={GraduationCap}
+          icon={Award}
           title={t('grades.emptyTitle')}
           text={t('grades.emptyText')}
         />

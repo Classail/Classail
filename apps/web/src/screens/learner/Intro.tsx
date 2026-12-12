@@ -51,7 +51,7 @@ export function Intro() {
   const shell = (children: React.ReactNode, footer?: React.ReactNode) => (
     <LearnerShell
       title={asg?.title ?? t('intro.fallbackTitle')}
-      tabs={false}
+      menu={false}
       noBell
       footer={footer}
     >

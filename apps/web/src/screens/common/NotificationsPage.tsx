@@ -334,7 +334,7 @@ export function NotificationsPage() {
             </>
           )
         }
-        tabs={false}
+        active={null}
         noBell
       >
         {content}

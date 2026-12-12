@@ -44,7 +44,7 @@ export function MyClasses() {
     </Button>
   );
   const shell = (children: React.ReactNode, footer?: React.ReactNode) => (
-    <LearnerShell title={t('classes.title')} active="home" footer={footer}>
+    <LearnerShell title={t('classes.title')} active="classes" footer={footer}>
       {children}
     </LearnerShell>
   );
