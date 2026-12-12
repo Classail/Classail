@@ -4,6 +4,7 @@ import { Prisma } from '../../generated/prisma/client';
 import type { Classroom, Subject } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
+  AssignedClass,
   NewSubject,
   NewSubjectClass,
   SubjectListFilter,
@@ -160,10 +161,14 @@ export class SubjectsPrismaRepository implements SubjectsRepository {
     subjectId: string,
     semester: Semester,
     academicYear: string,
-  ): Promise<Classroom> {
+  ): Promise<AssignedClass> {
     return this.prisma.db.classroom.update({
       where: { id: classId },
       data: { subjectId, semester, academicYear },
+      include: {
+        _count: { select: { members: { where: { removedAt: null } } } },
+        subject: { select: { id: true, code: true } },
+      },
     });
   }
 }

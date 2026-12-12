@@ -4,6 +4,7 @@ import * as ExcelJS from 'exceljs';
 import { paperSheetQrPayload, type PaperRecognition } from '@aquora/contracts';
 import type { UploadedSheetFile } from './paper-exams.dto';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { AppError } from '../../common/errors/app-error';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PAPER_SHEET_IMAGE_STORE } from './paper-exams.image-store';
 import { PAPER_EXAM_PDF } from './paper-exams.pdf';
@@ -17,6 +18,12 @@ import {
 } from './paper-exams.repository';
 import { PaperExamsService } from './paper-exams.service';
 import { PaperSheetsService } from './paper-sheets.service';
+
+// Tách ảnh trang PDF được giả lập: spec này không dựng PDF thật.
+jest.mock('./paper-exams.scan-pdf', () => ({ extractScannedPages: jest.fn() }));
+const { extractScannedPages } = jest.requireMock('./paper-exams.scan-pdf') as {
+  extractScannedPages: jest.Mock;
+};
 
 const NOW = new Date('2026-11-21T08:00:00.000Z');
 const ORG_ID = '99999999-9999-4999-8999-999999999999';
@@ -186,6 +193,7 @@ async function setup() {
     createSheet: jest.fn(),
     updateSheet: jest.fn(),
     updateSheetResults: jest.fn(),
+    regradeExam: jest.fn(),
     deleteSheet: jest.fn(),
     listExamsToPurge: jest.fn().mockResolvedValue([]),
     listSheetImagePaths: jest.fn(),
@@ -846,39 +854,44 @@ describe('PaperExamsService', () => {
       ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     });
 
-    it('sửa đáp án chấm lại mọi phiếu (RB-52)', async () => {
+    it('sửa đáp án chấm lại mọi phiếu trong một giao dịch, ô tô đọc trong giao dịch (RB-52)', async () => {
       const { exams, repo } = await scanning();
-      const sheet = sheetRow({
-        versionId: VERSION_ID,
-        marks: [[2], [0, 3], [1]], // Câu 0 chọn 2 (C), lúc đầu correctIndex là 2 -> đúng
+      const graded: unknown[] = [];
+      repo.regradeExam.mockImplementation(async (_id, questions, grade) => {
+        // Ô tô đọc ngay trong giao dịch: câu 0 chọn 2 (C), lúc đầu correctIndex là 2 -> đúng.
+        graded.push(
+          grade({
+            marks: [[2], [0, 3], [1]],
+            version: scanningExam().versions[0],
+          }),
+        );
+        // Phiếu chưa có mã đề thì chưa chấm.
+        graded.push(grade({ marks: [[2]], version: null }));
+        return scanningExam({ questions: questions as never });
       });
-      repo.listAllSheets.mockResolvedValue([sheet]);
-      repo.updateExam.mockImplementation(async (_, patch) =>
-        scanningExam({ questions: patch.questions as never }),
-      );
 
       // Đổi đáp án câu 0 từ 2 (C) sang 0 (A)
-      await exams.updateAnswerKey(HA, exam().id, 0, { correctIndex: 0 });
+      const detail = await exams.updateAnswerKey(HA, exam().id, 0, {
+        correctIndex: 0,
+      });
 
-      expect(repo.updateExam).toHaveBeenCalledWith(
+      expect(repo.regradeExam).toHaveBeenCalledWith(
         exam().id,
-        expect.objectContaining({
-          questions: expect.arrayContaining([
-            expect.objectContaining({ correctIndex: 0 }),
-          ]),
-        }),
+        expect.arrayContaining([expect.objectContaining({ correctIndex: 0 })]),
+        expect.any(Function),
       );
       // Phiếu chọn C giờ thành sai ở câu 0 -> correctCount = 2 (câu 1 và 2 vẫn đúng)
-      expect(repo.updateSheetResults).toHaveBeenCalledWith([
-        expect.objectContaining({
-          id: sheet.id,
-          result: expect.objectContaining({
-            correctCount: 2,
-            wrongCount: 1,
-            blankCount: 0,
-          }),
-        }),
-      ]);
+      expect(graded[0]).toMatchObject({
+        correctCount: 2,
+        wrongCount: 1,
+        blankCount: 0,
+      });
+      expect(graded[1]).toBeNull();
+      // Không còn hai lệnh ghi tách rời (đáp án mới mà phiếu chưa chấm lại, hay ngược lại).
+      expect(repo.updateExam).not.toHaveBeenCalled();
+      expect(repo.updateSheetResults).not.toHaveBeenCalled();
+      expect(repo.listAllSheets).not.toHaveBeenCalled();
+      expect(detail.questions[0]).toMatchObject({ correctIndex: 0 });
     });
 
     it('kết quả chỉ tính phiếu CONFIRMED; missingStudents là sinh viên chưa có phiếu; thống kê câu và lựa chọn', async () => {
@@ -1297,6 +1310,87 @@ describe('PaperSheetsService', () => {
       });
       expect(view.issues).toContain('VERSION_UNREADABLE');
       expect(view.result).toBeNull();
+    });
+  });
+
+  describe('uploadPdf', () => {
+    const pdf: UploadedSheetFile = {
+      buffer: Buffer.from('%PDF-1.4 phieu'),
+      mimetype: 'application/pdf',
+      size: 100,
+      originalname: 'phieu.pdf',
+    };
+    const UUID =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/;
+
+    it('trang lỗi khi lưu ghi lỗi vào kết quả trang đó, trang còn lại vẫn lưu; gửi lại cùng tệp không tạo phiếu trùng', async () => {
+      const { sheets, repo, recognizer, images } = await scanning();
+      extractScannedPages.mockResolvedValue([
+        Buffer.from('trang-1'),
+        Buffer.from('trang-2'),
+      ]);
+      recognizer.recognize.mockResolvedValue(recognition());
+      repo.findSheetByClientUploadId.mockResolvedValue(null);
+      repo.createSheet.mockRejectedValueOnce(new Error('mất kết nối'));
+
+      const first = await sheets.uploadPdf(HA, exam().id, pdf);
+      expect(first).toHaveLength(2);
+      expect(first[0]).toMatchObject({
+        page: 1,
+        sheet: null,
+        error: { code: 'INTERNAL_ERROR' },
+      });
+      expect(first[1]).toMatchObject({ page: 2, error: null });
+      expect(first[1].sheet?.id).toBe(sheetRow().id);
+      // Ảnh của trang không lưu được bị xoá khỏi kho.
+      expect(images.remove).toHaveBeenCalledWith(['exam/anh.jpg']);
+      const id1 = repo.createSheet.mock.calls[0][0].clientUploadId as string;
+      const id2 = repo.createSheet.mock.calls[1][0].clientUploadId as string;
+      expect(id1).toMatch(UUID);
+      expect(id2).toMatch(UUID);
+      expect(id1).not.toBe(id2);
+
+      // Gửi lại cùng tệp: trang 2 đã có phiếu (cùng mã) thì trả lại, không nhận dạng; trang 1 làm lại với cùng mã.
+      repo.findSheetByClientUploadId.mockImplementation(async (_e, id) =>
+        id === id2 ? sheetRow({ clientUploadId: id2 }) : null,
+      );
+      recognizer.recognize.mockClear();
+      const again = await sheets.uploadPdf(HA, exam().id, pdf);
+      expect(recognizer.recognize).toHaveBeenCalledTimes(1);
+      expect(again[0]).toMatchObject({ page: 1, error: null });
+      expect(again[1]).toMatchObject({ page: 2, error: null });
+      expect(repo.createSheet).toHaveBeenCalledTimes(3);
+      expect(repo.createSheet.mock.calls[2][0].clientUploadId).toBe(id1);
+    });
+
+    it('lỗi kho ảnh (AppError) ở một trang giữ mã lỗi; trang không đọc được vẫn tạo phiếu NEEDS_REVIEW', async () => {
+      const { sheets, repo, recognizer, images } = await scanning();
+      extractScannedPages.mockResolvedValue([
+        Buffer.from('trang-1'),
+        Buffer.from('trang-2'),
+      ]);
+      recognizer.recognize
+        .mockRejectedValueOnce(
+          new AppError('PAPER_SHEET_UNREADABLE', 'Không thấy mốc góc.'),
+        )
+        .mockResolvedValueOnce(recognition());
+      repo.findSheetByClientUploadId.mockResolvedValue(null);
+      images.put
+        .mockResolvedValueOnce('exam/anh.jpg')
+        .mockRejectedValueOnce(
+          new AppError('FILE_STORAGE_UNAVAILABLE', 'Chưa lưu được ảnh phiếu.'),
+        );
+      const r = await sheets.uploadPdf(HA, exam().id, pdf);
+      expect(r[0].sheet?.status).toBe('NEEDS_REVIEW');
+      expect(repo.createSheet).toHaveBeenCalledTimes(1);
+      expect(r[1]).toMatchObject({
+        page: 2,
+        sheet: null,
+        error: {
+          code: 'FILE_STORAGE_UNAVAILABLE',
+          message: 'Chưa lưu được ảnh phiếu.',
+        },
+      });
     });
   });
 

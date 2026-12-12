@@ -148,6 +148,13 @@ export class Env {
   @IsString()
   ESSAY_AI_MODEL?: string;
 
+  /** Thời gian chờ tối đa một lần gọi Gemini chấm tự luận (ms); bỏ trống hay 0 thì 60000. Quá hạn thì huỷ và thử lại. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  ESSAY_AI_TIMEOUT_MS?: number;
+
   /** Mức suy nghĩ của mô hình: minimal, low, medium, high, xhigh; bỏ trống thì theo mặc định của mô hình. */
   @IsOptional()
   @IsString()

@@ -193,6 +193,19 @@ export interface PaperExamsRepository {
   updateSheetResults(
     updates: { id: string; result: Prisma.InputJsonValue | null }[],
   ): Promise<void>;
+  /**
+   * Sửa đáp án và chấm lại mọi phiếu trong một giao dịch (RB-52): ghi `questions` mới, đọc `marks` và mã đề của từng
+   * phiếu ngay trong giao dịch (không dùng bản đọc trước đó) rồi ghi kết quả `grade` trả về (null: chưa chấm được).
+   * Trả bài đã cập nhật.
+   */
+  regradeExam(
+    examId: string,
+    questions: Prisma.InputJsonValue,
+    grade: (sheet: {
+      marks: Prisma.JsonValue;
+      version: PaperExamVersion | null;
+    }) => Prisma.InputJsonValue | null,
+  ): Promise<PaperExamWithVersions>;
   deleteSheet(id: string): Promise<void>;
 
   // ---------- Xoá ảnh 30 ngày sau khi công bố (RB-53, SCRUM-184) ----------

@@ -295,7 +295,8 @@ export class QuizzesService {
     if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
     this.policy.assertCanDuplicate(user, quiz);
     const copy = await this.repo.createDraft(user.id, {
-      title: dto.title ?? `${quiz.title} (bản sao)`,
+      // Tên rỗng hay chỉ khoảng trắng thì dùng tên mặc định.
+      title: dto.title?.trim() || `${quiz.title} (bản sao)`,
       description: quiz.description,
       questions: quiz.questions.map((question) =>
         toQuestionData(toQuestionInput(question)),

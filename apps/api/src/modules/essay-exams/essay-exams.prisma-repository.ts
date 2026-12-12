@@ -239,6 +239,13 @@ export class EssayExamsPrismaRepository implements EssayExamsRepository {
     return rows.length;
   }
 
+  findMatchedPage(scriptId: string, pageNumber: number) {
+    return this.prisma.db.essayPage.findFirst({
+      where: { scriptId, pageNumber, status: 'MATCHED' },
+      orderBy: { scannedAt: 'desc' },
+    });
+  }
+
   async setScriptStatus(
     scriptId: string,
     status: EssayScriptStatus,

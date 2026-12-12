@@ -5,6 +5,7 @@ import {
   questionTypeOf,
   type AnswerValue,
   type AnyQuestionSnapshot,
+  type EssayCriterionScore,
   type PaperScore,
 } from '@aquora/contracts';
 import type { Classroom } from '../../generated/prisma/client';
@@ -14,6 +15,17 @@ import type {
   GradebookRepository,
   GradebookStudent,
 } from './gradebook.repository';
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Tổng điểm của một bộ điểm tiêu chí (EssayCriterionScore[] lưu dạng JSON); null hay sai cấu trúc thì 0. */
+const sumCriterionScores = (json: unknown): number =>
+  Array.isArray(json)
+    ? (json as EssayCriterionScore[]).reduce(
+        (sum, s) => sum + (typeof s?.points === 'number' ? s.points : 0),
+        0,
+      )
+    : 0;
 
 /** Cài đặt Prisma (F16). Đọc từ bảng có sẵn, không có bảng riêng cho bảng điểm. */
 @Injectable()
@@ -81,7 +93,7 @@ export class GradebookPrismaRepository implements GradebookRepository {
     classId: string | { in: string[] },
     accountId?: string,
   ): Promise<(GradebookActivity & { classId: string })[]> {
-    const [assignments, lives, exams] = await Promise.all([
+    const [assignments, lives, exams, essays] = await Promise.all([
       this.prisma.db.assignment.findMany({
         where: { classId, status: 'CLOSED' },
         include: {
@@ -120,6 +132,19 @@ export class GradebookPrismaRepository implements GradebookRepository {
               { scannedAt: 'asc' },
               { id: 'asc' },
             ],
+          },
+        },
+      }),
+      this.prisma.db.essayExam.findMany({
+        where: { classId, status: 'PUBLISHED' },
+        include: {
+          _count: { select: { questions: true } },
+          scripts: {
+            where: {
+              status: 'APPROVED',
+              accountId: accountId ?? { not: null },
+            },
+            include: { answers: { select: { finalScores: true } } },
           },
         },
       }),
@@ -198,6 +223,32 @@ export class GradebookPrismaRepository implements GradebookRepository {
             ]),
           ).values(),
         ],
+      })),
+      ...essays.map((e) => ({
+        classId: e.classId,
+        activityId: e.id,
+        type: 'ESSAY_EXAM' as const,
+        title: e.title,
+        publishedAt: e.publishedAt ?? e.createdAt,
+        questionCount: e._count.questions,
+        // Bài tự luận chấm theo rubric: points là tổng điểm đã duyệt, grade10 lấy từ bài làm (RB-82).
+        results: e.scripts.flatMap((s) =>
+          s.accountId === null
+            ? []
+            : [
+                {
+                  accountId: s.accountId,
+                  correctCount: 0,
+                  points: round2(
+                    s.answers.reduce(
+                      (sum, a) => sum + sumCriterionScores(a.finalScores),
+                      0,
+                    ),
+                  ),
+                  grade10: s.grade10 ?? 0,
+                },
+              ],
+        ),
       })),
     ];
   }

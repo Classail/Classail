@@ -24,7 +24,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import { UserX } from 'lucide-react';
 import { P } from '../../routes';
 import { useLiveSync } from './common';
-import { LiveApiError, isBoardHidden, liveApi, saveBoardHidden } from './api';
+import { isBoardHidden, liveApi, liveErrorText, saveBoardHidden } from './api';
+import { ApiError } from '@aquora/web-core/api';
 import { HostChoice } from '@aquora/ui';
 import styles from './live.module.css';
 import { common, tr, useT } from '@aquora/web-core/i18n';
@@ -71,7 +72,7 @@ export default function RealHostLive() {
 
   const handleError = useCallback((failure: unknown) => {
     if (
-      failure instanceof LiveApiError &&
+      failure instanceof ApiError &&
       [401, 403, 404].includes(failure.status) &&
       !['NOT_IN_CLASS_ROSTER', 'PARTICIPANT_NOT_FOUND'].includes(failure.code)
     ) {
@@ -80,11 +81,7 @@ export default function RealHostLive() {
       setSession(null);
       setPeople([]);
     }
-    setError(
-      failure instanceof Error
-        ? failure.message
-        : tr(bLiveHost, 'error.connect'),
-    );
+    setError(liveErrorText(failure, tr(bLiveHost, 'error.connect')));
   }, []);
   const busyRef = useRef(false);
   const [confirmation, setConfirmation] = useState<
@@ -160,38 +157,43 @@ export default function RealHostLive() {
 
   /** Hàng nút điều khiển: đích trả focus khi nút vừa bấm bị khoá hoặc hộp thoại xác nhận đã đóng. */
   const controlsRef = useRef<HTMLDivElement>(null);
-  const act = async (operation: () => Promise<unknown>) => {
-    if (busyRef.current) return;
-    const origin = document.activeElement as HTMLElement | null;
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      await operation();
-      await refresh();
-    } catch (e) {
-      handleError(e);
-      toast(
-        e instanceof Error ? e.message : tr(bLiveHost, 'error.actionFailed'),
-        'danger',
-      );
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-      // Nút bị khoá trong lúc chờ nên focus rơi về body: trả về nút cũ, hoặc nút điều khiển đầu tiên còn bật.
-      requestAnimationFrame(() => {
-        if (document.activeElement && document.activeElement !== document.body)
-          return;
-        const selector = 'button:not([disabled]), a[href]';
-        const fallback =
-          controlsRef.current?.querySelector<HTMLElement>(selector) ??
-          document.querySelector('main')?.querySelector<HTMLElement>(selector);
-        (origin?.isConnected && !(origin as HTMLButtonElement).disabled
-          ? origin
-          : fallback
-        )?.focus();
-      });
-    }
-  };
+  const act = useCallback(
+    async (operation: () => Promise<unknown>) => {
+      if (busyRef.current) return;
+      const origin = document.activeElement as HTMLElement | null;
+      busyRef.current = true;
+      setBusy(true);
+      try {
+        await operation();
+        await refresh();
+      } catch (e) {
+        handleError(e);
+        toast(liveErrorText(e, tr(bLiveHost, 'error.actionFailed')), 'danger');
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+        // Nút bị khoá trong lúc chờ nên focus rơi về body: trả về nút cũ, hoặc nút điều khiển đầu tiên còn bật.
+        requestAnimationFrame(() => {
+          if (
+            document.activeElement &&
+            document.activeElement !== document.body
+          )
+            return;
+          const selector = 'button:not([disabled]), a[href]';
+          const fallback =
+            controlsRef.current?.querySelector<HTMLElement>(selector) ??
+            document
+              .querySelector('main')
+              ?.querySelector<HTMLElement>(selector);
+          (origin?.isConnected && !(origin as HTMLButtonElement).disabled
+            ? origin
+            : fallback
+          )?.focus();
+        });
+      }
+    },
+    [refresh, handleError],
+  );
 
   // Hàm ổn định cho từng dòng người tham gia (memo): luôn gọi act của lần dựng mới nhất.
   const actRef = useRef(act);
@@ -232,11 +234,7 @@ export default function RealHostLive() {
       })
       .catch((failure) => {
         if (active)
-          setRosterError(
-            failure instanceof Error
-              ? failure.message
-              : tr(bLiveHost, 'error.roster'),
-          );
+          setRosterError(liveErrorText(failure, tr(bLiveHost, 'error.roster')));
       });
     return () => {
       active = false;
@@ -254,11 +252,7 @@ export default function RealHostLive() {
       },
       (failure) => {
         if (active)
-          setBoardError(
-            failure instanceof Error
-              ? failure.message
-              : tr(bLiveHost, 'board.failed'),
-          );
+          setBoardError(liveErrorText(failure, tr(bLiveHost, 'board.failed')));
       },
     );
     return () => {

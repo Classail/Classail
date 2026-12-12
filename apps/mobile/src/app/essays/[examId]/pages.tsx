@@ -1,4 +1,4 @@
-import type { EssayPageView } from '@aquora/contracts';
+import type { EssayPageIssue, EssayPageView } from '@aquora/contracts';
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -22,7 +22,8 @@ import { useSession } from '../../../lib/session';
 import { useApi } from '../../../lib/use-api';
 import { colors, radius, space } from '../../../theme';
 
-const ISSUE: Record<string, string> = {
+/** Nhãn từng lý do trang chờ xử lý; thiếu lý do nào thì typecheck báo. */
+const ISSUE: Record<EssayPageIssue, string> = {
   QR_UNREADABLE: 'Không đọc được mã QR',
   WRONG_EXAM: 'Trang của bài khác',
   STUDENT_ID_UNREADABLE: 'Không đọc được MSSV',

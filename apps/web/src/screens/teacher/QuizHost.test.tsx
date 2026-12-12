@@ -24,9 +24,8 @@ jest.mock('@aquora/web-core/session', () => ({
 }));
 
 jest.mock('../live/api', () => ({
-  LiveApiError: class LiveApiError extends Error {
-    status = 0;
-  },
+  liveErrorText: (e: unknown, fallback: string) =>
+    e instanceof Error ? e.message : fallback,
   liveApi: {
     quiz: (...a: unknown[]) => quizFn(...a),
     classes: (...a: unknown[]) => classesFn(...a),

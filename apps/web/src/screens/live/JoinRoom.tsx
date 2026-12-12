@@ -15,18 +15,20 @@ import {
   StatusBadge,
   TextField,
   randomAvatar,
+  toast,
   type AvatarConfig,
 } from '@aquora/ui';
 import { P } from '../../routes';
 import { AvatarPicker, setPid } from './common';
 import {
-  LiveApiError,
   liveApi,
+  liveErrorText,
   getParticipantToken,
   clearParticipantToken,
   saveParticipantToken,
   saveRoomInfo,
 } from './api';
+import { isApiError } from '@aquora/web-core/api';
 import type { LiveRoomLookup, LiveFormAnswers } from '@aquora/contracts';
 import { validateLiveFormAnswers } from '@aquora/contracts';
 import { getSupabase } from '@aquora/web-core/supabase';
@@ -231,12 +233,15 @@ export default function JoinRoom() {
         },
         !!accountEmail,
       );
-      saveParticipantToken(live.sessionId, result.participantToken);
+      // Đã vào phòng trên máy chủ: trình duyệt chặn lưu trữ thì vẫn vào, chỉ báo để biết tải lại có thể phải vào lại
+      // (không báo lỗi rồi vào lại thành người trùng).
+      if (!saveParticipantToken(live.sessionId, result.participantToken))
+        toast(tr(bLivePlayer, 'join.ticketNotSaved'), 'danger');
       saveRoomInfo(live.sessionId, pin, live.title);
       setPid(live.sessionId, result.participant.id);
       nav(P.room(live.sessionId), { state: { joined: true } });
     } catch (error) {
-      if (error instanceof LiveApiError && error.fieldErrors.length) {
+      if (isApiError(error) && error.fieldErrors.length) {
         setFormErrors(
           Object.fromEntries(
             error.fieldErrors
@@ -248,22 +253,14 @@ export default function JoinRoom() {
           ),
         );
       }
-      if (
-        error instanceof LiveApiError &&
-        error.code === 'PARTICIPANT_NOT_FOUND'
-      )
+      if (isApiError(error, 'PARTICIPANT_NOT_FOUND'))
         clearParticipantToken(live.sessionId);
-      if (
-        error instanceof LiveApiError &&
-        ['LIVE_ENDED', 'LIVE_ALREADY_STARTED'].includes(error.code)
-      ) {
+      if (isApiError(error, 'LIVE_ENDED', 'LIVE_ALREADY_STARTED')) {
         nav(P.roomClosed(error.code === 'LIVE_ENDED' ? 'ended' : 'started'));
         return;
       }
       setLookupError(
-        error instanceof Error
-          ? error.message
-          : tr(bLivePlayer, 'join.classJoinFailed'),
+        liveErrorText(error, tr(bLivePlayer, 'join.classJoinFailed')),
       );
     } finally {
       joiningRef.current = false;
@@ -440,21 +437,18 @@ export default function JoinRoom() {
         name: trimmed,
         avatar,
       });
-      saveParticipantToken(room.sessionId, result.participantToken);
+      if (!saveParticipantToken(room.sessionId, result.participantToken))
+        toast(tr(bLivePlayer, 'join.ticketNotSaved'), 'danger');
       saveRoomInfo(room.sessionId, pin, room.title);
       setPid(room.sessionId, result.participant.id);
       nav(P.room(room.sessionId), { state: { joined: true } });
     } catch (error) {
-      if (error instanceof LiveApiError && error.code === 'NAME_INVALID') {
-        setErrors({ name: error.message });
+      if (isApiError(error, 'NAME_INVALID')) {
+        setErrors({ name: liveErrorText(error, error.message) });
         nameRef.current?.focus();
         return;
       }
-      setLookupError(
-        error instanceof Error
-          ? error.message
-          : tr(bLivePlayer, 'join.joinFailed'),
-      );
+      setLookupError(liveErrorText(error, tr(bLivePlayer, 'join.joinFailed')));
     } finally {
       joiningRef.current = false;
       setJoining(false);

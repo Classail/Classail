@@ -25,7 +25,6 @@ import type {
   MyClassView,
   Paginated,
   RotateCodeResponse,
-  LiveForm,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
@@ -38,6 +37,7 @@ import {
   CreateClassDto,
   EnrollDto,
   ImportStudentsDto,
+  SetLiveFormDto,
   UpdateClassDto,
 } from './classes.dto';
 import { ClassesService } from './classes.service';
@@ -95,9 +95,9 @@ export class ClassesController {
   setLiveForm(
     @CurrentUser() user: AuthUser,
     @Param('classId', ParseUUIDPipe) classId: string,
-    @Body() body: { form: LiveForm },
+    @Body() dto: SetLiveFormDto,
   ): Promise<ClassDetail> {
-    return this.classes.setLiveForm(user, classId, body.form);
+    return this.classes.setLiveForm(user, classId, dto.form);
   }
 
   @Patch('classes/:classId')

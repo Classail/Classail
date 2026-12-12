@@ -1074,6 +1074,9 @@ model AuditLog {
   @@index([at])
   @@index([actorId, at])
   @@index([targetId])
+  /// Lọc nhật ký theo tổ chức hay hành động kèm khoảng thời gian (GET /platform-admin/audit-logs, RB-69).
+  @@index([orgId, at])
+  @@index([action, at])
   @@map("audit_logs")
 }
 

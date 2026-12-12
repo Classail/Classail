@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate } from '@aquora/web-core/router';
 import { TriangleAlert } from 'lucide-react';
 import { Button, Ic, WaveBand, Wordmark } from '@aquora/ui';
-import { useIsMobile } from '../../mock/demo';
+import { useIsMobile } from '../../lib/useIsMobile';
 import type { LiveRoomLookup } from '@aquora/contracts';
 import { api, errorMessage, isApiError } from '@aquora/web-core/api';
 import {

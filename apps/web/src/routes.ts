@@ -1,4 +1,4 @@
-import type { Mode } from './mock/types';
+import type { Mode } from '@aquora/contracts';
 
 /**
  * Các mục của hộp Cài đặt. Thêm `?settings=<mục>` vào bất kỳ đường dẫn nào để mở hộp ở mục đó;

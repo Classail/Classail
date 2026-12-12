@@ -23,6 +23,7 @@ import type {
   LiveAvatarCatalog,
   LiveHostView,
   LiveParticipantResult,
+  LiveQuestionResults,
   LiveRoomLookup,
   LiveJoinProfile,
   LiveSessionStatus,
@@ -114,6 +115,12 @@ export interface OpenQuestion {
 export type AfterAnswer =
   { kind: 'STAY' } | { kind: 'ADVANCE'; progress: ParticipantProgress };
 
+/** Phần của người tham gia mà strategy cần; nhận cả dòng đầy đủ lẫn dòng chỉ có tiến độ (repo.listActiveProgress). */
+export type ParticipantForAdvance = Pick<
+  LiveParticipant,
+  'currentIndex' | 'questionStartedAt' | 'finishedAt' | 'kickedAt'
+>;
+
 /**
  * Cách chuyển câu, chọn theo session.advanceMode qua ADVANCE_STRATEGIES. Hàm thuần: chỉ tính, không ghi
  * database, không tự đọc giờ (service truyền `now = clock.now()`). Thêm chế độ mới chỉ thêm một đối tượng.
@@ -122,14 +129,14 @@ export interface AdvanceStrategy {
   /** Câu người này đang làm tại `now`; null khi phiên không RUNNING hoặc người này đã làm hết câu. */
   currentQuestion(
     session: LiveSession,
-    participant: LiveParticipant,
+    participant: ParticipantForAdvance,
     now: Date,
   ): OpenQuestion | null;
 
   /** Câu questionIndex có bị khoá với người này tại `now`: không phải câu đang mở, hoặc đã tới mốc hết giờ (RB-26). */
   isLocked(
     session: LiveSession,
-    participant: LiveParticipant,
+    participant: ParticipantForAdvance,
     questionIndex: number,
     now: Date,
   ): boolean;
@@ -137,7 +144,7 @@ export interface AdvanceStrategy {
   /** Việc làm sau khi nhận đáp án lần đầu cho câu questionIndex. */
   afterAnswer(
     session: LiveSession,
-    participant: LiveParticipant,
+    participant: ParticipantForAdvance,
     questionIndex: number,
     now: Date,
   ): AfterAnswer;
@@ -289,7 +296,7 @@ const AVATAR_ANIMALS = [
 ] as const;
 const AVATAR_SKINS = AVATAR_ANIMALS.map((item) => item.id);
 
-const AVATAR_CATALOG = {
+const AVATAR_CATALOG: LiveAvatarCatalog = {
   animals: AVATAR_ANIMALS.map(({ id, label }) => ({ id, label })),
   colors: [
     { hex: '#FF9A3D', label: 'Cam' },
@@ -350,32 +357,9 @@ export function resolveAvatar(avatar?: AvatarInput): AvatarInput {
  */
 @Injectable()
 export class LiveService {
+  /** GET /live-avatars — danh mục nhân vật cố định (RB-35), cùng nguồn với resolveAvatar. */
   getAvatarCatalog(): LiveAvatarCatalog {
-    return {
-      animals: [
-        { id: 'cat', label: 'Mèo' },
-        { id: 'bear', label: 'Gấu' },
-        { id: 'fox', label: 'Cáo' },
-        { id: 'penguin', label: 'Cánh cụt' },
-        { id: 'slime', label: 'Slime' },
-      ],
-      colors: [
-        { hex: '#FF9A3D', label: 'Cam' },
-        { hex: '#FF8FB1', label: 'Hồng' },
-        { hex: '#5EE6C0', label: 'Bạc hà' },
-        { hex: '#B58CFF', label: 'Tím' },
-        { hex: '#4DD0F5', label: 'Xanh trời' },
-        { hex: '#FFE14D', label: 'Chanh' },
-      ],
-      accessories: [
-        { id: 'none', label: 'Không' },
-        { id: 'wizard', label: 'Nón phù thủy' },
-        { id: 'shades', label: 'Kính râm' },
-        { id: 'crown', label: 'Vương miện' },
-        { id: 'headset', label: 'Tai nghe' },
-        { id: 'bow', label: 'Nơ hồng' },
-      ],
-    };
+    return AVATAR_CATALOG;
   }
 
   constructor(
@@ -838,44 +822,21 @@ export class LiveService {
     this.emitChanged(sessionId, 'participant.left', me.id);
   }
 
+  /**
+   * GET /live-sessions/{id}/questions/{index}/results — thống kê một câu cho host (F19).
+   * Quy tắc: chủ phiên; index ngoài bản chụp thì NOT_FOUND; câu còn nhận đáp án của bất kỳ ai thì ANSWER_LOCKED
+   * (assertQuestionLocked); chỉ đọc đáp án của câu này (repo.listAnswers), không kèm tên người gửi.
+   */
   async questionResults(
     user: AuthUser,
     sessionId: string,
     index: number,
-  ): Promise<import('@aquora/contracts').LiveQuestionResults> {
+  ): Promise<LiveQuestionResults> {
     const session = await this.findHostedSession(user, sessionId);
     const question = readSnapshot(session)[index];
     if (!question) throw new AppError('NOT_FOUND', 'Không tìm thấy câu hỏi.');
-    const now = this.clock.now();
-    const participants = await this.repo.listActiveParticipants(sessionId);
-    const unlocked =
-      session.status !== 'ENDED' &&
-      (session.advanceMode === 'TEACHER'
-        ? session.currentIndex === null ||
-          index > session.currentIndex ||
-          (index === session.currentIndex &&
-            (!session.questionStartedAt ||
-              now.getTime() <
-                session.questionStartedAt.getTime() +
-                  session.questionDuration * 1000))
-        : participants.some(
-            (person) =>
-              !person.finishedAt &&
-              (person.currentIndex < index ||
-                (person.currentIndex === index &&
-                  !!person.questionStartedAt &&
-                  now.getTime() <
-                    person.questionStartedAt.getTime() +
-                      session.questionDuration * 1000)),
-          ));
-    if (unlocked)
-      throw new AppError(
-        'ANSWER_LOCKED',
-        'Thống kê chỉ hiển thị khi câu đã khoá.',
-      );
-    const answers = participants.flatMap((person) =>
-      person.answers.filter((answer) => answer.questionIndex === index),
-    );
+    await this.assertQuestionLocked(session, index);
+    const answers = await this.repo.listAnswers(sessionId, index);
     const counts = Array.from(
       {
         length:
@@ -890,8 +851,7 @@ export class LiveService {
     const distribution = new Map<string, number>();
     const displayed = questionForPlayer(question, index);
     for (const answer of answers) {
-      const response = answer.response as
-        import('@aquora/contracts').AnswerValue | null;
+      const response = answer.response as AnswerValue | null;
       const choices =
         response && 'choices' in response ? response.choices : [answer.choice];
       for (const choice of choices)
@@ -950,7 +910,7 @@ export class LiveService {
     const session = await this.findHostedSession(user, sessionId);
     if (readSnapshot(session)[index]?.type !== 'OPEN_ENDED')
       throw new AppError('VALIDATION_FAILED', 'Chỉ duyệt câu trả lời mở.');
-    await this.questionResults(user, sessionId, index);
+    await this.assertQuestionLocked(session, index);
     if (
       !(await this.repo.hideAnswer(
         sessionId,
@@ -1039,12 +999,8 @@ export class LiveService {
         this.clock.now(),
       );
     } catch (error) {
-      if (
-        error &&
-        typeof error === 'object' &&
-        'code' in error &&
-        error.code === 'P2002'
-      )
+      // Repository báo trùng unique bằng Error('STUDENT_LINKED'); service không đọc mã lỗi Prisma.
+      if (error instanceof Error && error.message === 'STUDENT_LINKED')
         throw new AppError(
           'STUDENT_ALREADY_LINKED',
           'Sinh viên này đã có kết quả trong phiên. Hãy bỏ liên kết cũ trước.',
@@ -1199,27 +1155,14 @@ export class LiveService {
           participantToken,
         };
       } catch (error) {
-        if (
-          error &&
-          typeof error === 'object' &&
-          'code' in error &&
-          error.code === 'P2002' &&
-          'meta' in error &&
-          JSON.stringify(error.meta).includes('linked_account_id')
-        )
+        // Repository dịch lỗi unique của Prisma thành Error có message cố định (như PIN_IN_USE ở createSession).
+        const reason = error instanceof Error ? error.message : '';
+        if (reason === 'STUDENT_LINKED')
           throw new AppError(
             'STUDENT_ALREADY_LINKED',
             'Sinh viên này đã có kết quả trong phiên. Hãy báo giảng viên.',
           );
-        if (
-          error &&
-          typeof error === 'object' &&
-          'code' in error &&
-          error.code === 'P2002' &&
-          identifierValue &&
-          'meta' in error &&
-          JSON.stringify(error.meta).includes('identifier_value')
-        )
+        if (reason === 'IDENTIFIER_IN_USE')
           throw new AppError(
             'STUDENT_ALREADY_JOINED',
             'MSSV này đã vào phòng, nếu bạn bị mất kết nối hãy báo giảng viên',
@@ -1230,15 +1173,10 @@ export class LiveService {
               },
             ],
           );
-        if (error instanceof Error && error.message === 'LIVE_JOIN_CLOSED')
+        if (reason === 'LIVE_JOIN_CLOSED')
           throw new AppError('LIVE_ALREADY_STARTED', 'Phiên đã bắt đầu.');
-        if (!(
-          error &&
-          typeof error === 'object' &&
-          'code' in error &&
-          error.code === 'P2002'
-        ))
-          throw error;
+        // NAME_IN_USE: tên vừa bị người khác lấy giữa listNames và addParticipant; sinh tên khác rồi thử lại.
+        if (reason !== 'NAME_IN_USE') throw error;
       }
     }
     throw new AppError(
@@ -1452,10 +1390,7 @@ export class LiveService {
         outcome: 'DUPLICATE',
         choice: duplicate.choice,
         ...(duplicate.response !== null && duplicate.response !== undefined
-          ? {
-              response:
-                duplicate.response as import('@aquora/contracts').AnswerValue,
-            }
+          ? { response: duplicate.response as AnswerValue }
           : {}),
         answeredAt: duplicate.answeredAt.toISOString(),
       };
@@ -1479,7 +1414,9 @@ export class LiveService {
     )
       throw new AppError('ANSWER_LOCKED', 'Câu hỏi đã khoá hoặc chưa được mở.');
     const snapshot = readSnapshot(session)[questionIndex];
-    const answer =
+    // Có `response` thì bỏ qua `choice` (hợp đồng LiveAnswerRequest: client mới gửi response, bỏ choice); cột
+    // choice lưu theo đúng câu trả lời đã chấm để thống kê, myChoice và DUPLICATE khớp với điểm.
+    const answer: AnswerValue | null =
       dto.response ??
       (dto.choice === undefined ? null : { choice: dto.choice });
     // choice lưu lấy từ chính câu trả lời được chấm để thống kê theo choice khớp điểm (SCRUM-289).
@@ -1532,10 +1469,7 @@ export class LiveService {
       choice: result.answer.choice,
       ...(result.answer.response !== null &&
       result.answer.response !== undefined
-        ? {
-            response: result.answer
-              .response as import('@aquora/contracts').AnswerValue,
-          }
+        ? { response: result.answer.response as AnswerValue }
         : {}),
       answeredAt: result.answer.answeredAt.toISOString(),
     };
@@ -1568,8 +1502,46 @@ export class LiveService {
   }
 
   /**
+   * Câu còn nhận đáp án của bất kỳ ai thì ANSWER_LOCKED (thống kê và duyệt câu mở chỉ khi câu đã khoá, RB-16).
+   * TEACHER: câu chung chưa mở tới, hoặc đang mở và chưa tới hạn. AUTO: còn người chưa làm xong mà câu đang mở
+   * theo strategy (đã bù hết giờ theo giờ máy chủ) chưa vượt qua `index`; chỉ đọc cột tiến độ (repo.listActiveProgress).
+   */
+  private async assertQuestionLocked(
+    session: LiveSessionWithQuiz,
+    index: number,
+  ): Promise<void> {
+    if (session.status === 'ENDED') return;
+    const now = this.clock.now();
+    let unlocked: boolean;
+    if (session.status === 'WAITING') unlocked = true;
+    else if (session.advanceMode === 'TEACHER')
+      unlocked =
+        session.currentIndex === null ||
+        index > session.currentIndex ||
+        (index === session.currentIndex &&
+          (!session.questionStartedAt ||
+            now.getTime() <
+              session.questionStartedAt.getTime() +
+                session.questionDuration * 1000));
+    else {
+      const rows = await this.repo.listActiveProgress(session.id);
+      // currentQuestion đã trừ các chu kỳ hết giờ nên câu nó trả luôn còn hạn tại `now`.
+      unlocked = rows.some((row) => {
+        const current = autoAdvance.currentQuestion(session, row, now);
+        return !!current && current.index <= index;
+      });
+    }
+    if (unlocked)
+      throw new AppError(
+        'ANSWER_LOCKED',
+        'Thống kê chỉ hiển thị khi câu đã khoá.',
+      );
+  }
+
+  /**
    * Màn chủ phiên: bù các câu hết hạn của cả phòng theo đồng hồ máy chủ, không tạo timer nền. Một request của chủ
-   * phiên mỗi lần làm mới nên tải cả phòng ở đây không nhân theo số người chơi.
+   * phiên mỗi lần làm mới nên tải cả phòng ở đây không nhân theo số người chơi; chỉ đọc cột tiến độ
+   * (repo.listActiveProgress), không tải đáp án.
    */
   private async syncAuto(
     session: LiveSessionWithQuiz,
@@ -1577,9 +1549,8 @@ export class LiveService {
     if (session.advanceMode !== 'AUTO' || session.status !== 'RUNNING')
       return session;
     const now = this.clock.now();
-    for (const participant of await this.repo.listActiveParticipants(
-      session.id,
-    )) {
+    // Chỉ đọc cột tiến độ, không tải đáp án của cả phòng.
+    for (const participant of await this.repo.listActiveProgress(session.id)) {
       const next = this.overdueProgress(session, participant, now);
       if (next)
         await this.repo.moveParticipant(
@@ -1609,10 +1580,11 @@ export class LiveService {
       return { session, me };
     const now = this.clock.now();
     const next = me.kickedAt ? null : this.overdueProgress(session, me, now);
-    if (next) {
-      await this.repo.moveParticipant(me.id, me.currentIndex, next);
-      me = await this.findMe(session.id, token);
-    }
+    // Ghi thành công thì dùng ngay tiến độ vừa ghi; ghi trượt (yêu cầu khác của cùng người vừa ghi) thì đọc lại.
+    if (next)
+      me = (await this.repo.moveParticipant(me.id, me.currentIndex, next))
+        ? { ...me, ...next }
+        : await this.findMe(session.id, token);
     if (!me.finishedAt && !me.kickedAt) return { session, me };
     if (await this.endIfAllDone(session, now))
       session = (await this.repo.findSessionById(session.id)) ?? session;
@@ -1622,7 +1594,7 @@ export class LiveService {
   /** Tiến độ cần ghi khi người này đã qua mốc hết giờ của câu đang ghi trong database; null nếu không đổi. */
   private overdueProgress(
     session: LiveSessionWithQuiz,
-    participant: LiveParticipant,
+    participant: ParticipantForAdvance,
     now: Date,
   ): ParticipantProgress | null {
     if (participant.finishedAt || !participant.questionStartedAt) return null;
@@ -1715,9 +1687,8 @@ export class LiveService {
   /**
    * Mẫu đã làm: báo có thay đổi để Gateway (SCRUM-94, ADR-0003) đẩy tín hiệu cho trình duyệt. Gọi sau khi ghi xong.
    * participantId chỉ truyền với participant.left (chủ phiên loại người hoặc người tham gia tự rời).
-   * Để protected (không private) vì khi các hàm gọi nó còn TODO, noUnusedLocals sẽ báo lỗi; đổi lại private khi đã dùng.
    */
-  protected emitChanged(
+  private emitChanged(
     sessionId: string,
     reason: LiveChangedEvent['reason'],
     participantId?: string,

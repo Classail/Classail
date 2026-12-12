@@ -1,6 +1,7 @@
 // Nhóm lớp học (SCRUM-92). Lớp chỉ có trong tổ chức (RB-46).
 import type { Id, IsoDate } from './http';
 import type { LiveForm } from './live';
+import type { MemberStatus } from './statuses';
 import type { Semester } from './subjects';
 
 export interface ClassQuery {
@@ -62,7 +63,11 @@ export interface ClassMemberView {
   name: string;
   email: string;
   studentId?: string | null;
-  status?: 'JOINED' | 'INACTIVE';
+  /**
+   * Trạng thái dòng org_members của người học trong tổ chức của lớp: INACTIVE chưa kích hoạt (TH2), PENDING đã có
+   * tài khoản nhưng chưa nhận lời mời vào tổ chức, DECLINED đã từ chối, JOINED đã tham gia.
+   */
+  status?: MemberStatus;
   joinedAt: IsoDate;
 }
 

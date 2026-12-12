@@ -40,13 +40,15 @@ export type EssayPageStatus = (typeof ESSAY_PAGE_STATUSES)[number];
  * Lý do một trang chờ giảng viên xử lý (RB-77). Bốn lý do đầu do bộ đọc trang đặt; `NOT_IN_ROSTER` (MSSV đọc được
  * không có trong danh sách lớp) và `SCRIPT_APPROVED` (bài làm của MSSV đã duyệt) do máy chủ đặt khi gom trang.
  */
-export type EssayPageIssue =
-  | 'QR_UNREADABLE'
-  | 'WRONG_EXAM'
-  | 'STUDENT_ID_UNREADABLE'
-  | 'LOW_CONFIDENCE'
-  | 'NOT_IN_ROSTER'
-  | 'SCRIPT_APPROVED';
+export const ESSAY_PAGE_ISSUES = [
+  'QR_UNREADABLE',
+  'WRONG_EXAM',
+  'STUDENT_ID_UNREADABLE',
+  'LOW_CONFIDENCE',
+  'NOT_IN_ROSTER',
+  'SCRIPT_APPROVED',
+] as const;
+export type EssayPageIssue = (typeof ESSAY_PAGE_ISSUES)[number];
 
 /** Giới hạn của bài tự luận (RB-75). [Cần chốt] cùng BRD; đổi ở đây là đổi cho web, app và API. */
 export const ESSAY_LIMITS = {

@@ -44,42 +44,45 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   /** Nạp hồ sơ; không phải giảng viên thì đăng xuất ngay. Trả thông báo lỗi hoặc null. */
-  const loadMe = useCallback(async (token?: string): Promise<string | null> => {
-    try {
-      const profile = await api<MeResponse>('/me', { token });
-      if (!canUseTeacherApp(profile)) {
-        await getSupabase()?.auth.signOut();
-        setMe(null);
-        setStatus('signedOut');
-        setNotice(NOT_TEACHER_MESSAGE);
-        return NOT_TEACHER_MESSAGE;
-      }
-      setMe(profile);
-      setOffline(false);
-      setStatus('signedIn');
-      setNotice(null);
-      void writeCachedMe(profile);
-      return null;
-    } catch (e) {
-      // Mất mạng mà đã từng đăng nhập: dùng hồ sơ đã lưu để vẫn quét được, ảnh nằm trong hàng đợi (RB-73).
-      const cached = profileWhenOffline(e, await readCachedMe());
-      if (cached) {
-        setMe(cached);
-        setOffline(true);
+  const loadMe = useCallback(
+    async (token?: string | null): Promise<string | null> => {
+      try {
+        const profile = await api<MeResponse>('/me', { token });
+        if (!canUseTeacherApp(profile)) {
+          await getSupabase()?.auth.signOut();
+          setMe(null);
+          setStatus('signedOut');
+          setNotice(NOT_TEACHER_MESSAGE);
+          return NOT_TEACHER_MESSAGE;
+        }
+        setMe(profile);
+        setOffline(false);
         setStatus('signedIn');
         setNotice(null);
+        void writeCachedMe(profile);
         return null;
+      } catch (e) {
+        // Mất mạng mà đã từng đăng nhập: dùng hồ sơ đã lưu để vẫn quét được, ảnh nằm trong hàng đợi (RB-73).
+        const cached = profileWhenOffline(e, await readCachedMe());
+        if (cached) {
+          setMe(cached);
+          setOffline(true);
+          setStatus('signedIn');
+          setNotice(null);
+          return null;
+        }
+        const message =
+          e instanceof ApiError
+            ? e.message
+            : 'Không tải được hồ sơ. Thử lại sau.';
+        setMe(null);
+        setStatus('signedOut');
+        setNotice(message);
+        return message;
       }
-      const message =
-        e instanceof ApiError
-          ? e.message
-          : 'Không tải được hồ sơ. Thử lại sau.';
-      setMe(null);
-      setStatus('signedOut');
-      setNotice(message);
-      return message;
-    }
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     const sb = getSupabase();
@@ -88,11 +91,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     let active = true;
-    void sb.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      if (data.session) void loadMe(data.session.access_token);
-      else setStatus('signedOut');
-    });
+    void sb.auth
+      .getSession()
+      .then(async ({ data, error }) => {
+        if (!active) return;
+        if (data.session) {
+          await loadMe(data.session.access_token);
+          return;
+        }
+        // Token hết hạn mà không làm mới được (mất mạng khi mở app): supabase-js trả session null kèm error. Vẫn gọi
+        // loadMe để lỗi mạng rơi về hồ sơ đã lưu (SCRUM-183); máy chủ trả 401 thật thì mới đăng xuất.
+        const cached = error ? null : await readCachedMe();
+        if (!active) return;
+        if (error || cached) {
+          await loadMe(null);
+          return;
+        }
+        setStatus('signedOut');
+      })
+      // getSession() ném lỗi (kho phiên hỏng): về màn đăng nhập thay vì kẹt ở màn chờ.
+      .catch(() => active && setStatus('signedOut'));
     const { data: sub } = sb.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         setMe(null);

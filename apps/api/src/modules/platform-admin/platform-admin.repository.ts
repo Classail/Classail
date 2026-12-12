@@ -64,7 +64,7 @@ export interface PlatformAdminRepository {
     take: number,
   ): Promise<{ items: PendingModerationRow[]; total: number }>;
 
-  /** Quiz có báo cáo chưa xử lý, nhiều báo cáo trước rồi mới nhất trước. */
+  /** Quiz có báo cáo chưa xử lý, nhiều báo cáo trước rồi mới nhất trước; gom và phân trang ở database. */
   listReportQueue(
     skip: number,
     take: number,

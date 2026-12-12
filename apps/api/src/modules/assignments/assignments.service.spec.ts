@@ -1,8 +1,8 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
-import { validate } from 'class-validator';
-import type { QuestionSnapshot } from '@aquora/contracts';
+import { validate, validateSync } from 'class-validator';
+import type { AnyQuestionSnapshot, QuestionSnapshot } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { Prisma } from '../../generated/prisma/client';
@@ -23,8 +23,10 @@ import {
   ASSIGNMENTS_REPOSITORY,
   type AssignmentRecord,
   type AssignmentWithProgress,
+  type AttemptProgress,
   type AttemptWithAnswers,
   type AssignmentsRepository,
+  type MyAssignmentItem,
 } from './assignments.repository';
 import {
   ASSIGNMENT_TRANSITIONS,
@@ -374,7 +376,11 @@ describe('AssignmentsService', () => {
           status ?? 'SUBMITTED',
         );
         repo.listForRecipient.mockResolvedValue([
-          { ...attempt.assignment, attempts: status ? [attempt] : [] },
+          {
+            ...attempt.assignment,
+            questionCount: 5,
+            attempts: status ? [{ ...attempt, answeredCount: 4 }] : [],
+          },
         ]);
         const [card] = await service.listMine(MINH);
         expect(repo.listForRecipient).toHaveBeenCalledWith(MINH.id);
@@ -629,8 +635,22 @@ describe('AssignmentsService', () => {
       classroom: null,
     };
     repo.listForRecipient.mockResolvedValue([
-      { ...base, id: 'closed', classId: null, status: 'CLOSED', attempts: [] },
-      { ...base, id: 'new', classId: null, status: 'OPEN', attempts: [] },
+      {
+        ...base,
+        id: 'closed',
+        classId: null,
+        status: 'CLOSED',
+        questionCount: 1,
+        attempts: [],
+      },
+      {
+        ...base,
+        id: 'new',
+        classId: null,
+        status: 'OPEN',
+        questionCount: 1,
+        attempts: [],
+      },
     ] as never);
     expect(
       (await service.listMine(MINH)).map((item: { id: string }) => item.id),
@@ -1036,6 +1056,327 @@ describe('AssignmentsService', () => {
     },
   );
 
+  describe('bỏ chọn và kiểm tra cấu trúc câu trả lời dạng mới (RB-13, RB-15)', () => {
+    const MULTIPLE: AnyQuestionSnapshot = {
+      type: 'MULTIPLE_CHOICE',
+      text: 'CSC10004: cấu trúc nào là cây cân bằng?',
+      options: ['AVL', 'Đỏ đen', 'Danh sách liên kết', 'Ngăn xếp'],
+      correctIndexes: [0, 1],
+    };
+    const FILL: AnyQuestionSnapshot = {
+      type: 'FILL_IN',
+      text: 'Độ phức tạp tìm kiếm trên cây AVL?',
+      acceptedAnswers: ['O(log n)'],
+      caseSensitive: false,
+      ignoreDiacritics: false,
+      ignoreWhitespace: true,
+      numeric: false,
+    };
+    function fixtures(status: 'OPEN' | 'CLOSED' = 'OPEN') {
+      const assignment = {
+        id: 'assignment',
+        ownerId: HA.id,
+        quizId: 'quiz',
+        classId: null,
+        title: 'Bài CSC10004',
+        questions: [MULTIPLE, FILL] as unknown as Prisma.JsonValue,
+        status,
+        openedAt: NOW,
+        closedAt: status === 'CLOSED' ? NOW : null,
+        timeLimitMinutes: null,
+        antiCheat: null,
+        classroom: null,
+      };
+      const attempt = {
+        id: 'attempt',
+        assignmentId: assignment.id,
+        accountId: MINH.id,
+        status: 'IN_PROGRESS' as const,
+        currentIndex: 0,
+        version: 1,
+        startedAt: NOW,
+        submittedAt: null,
+        closedAt: null,
+        deadlineAt: null,
+        closeReason: null,
+        violationCount: 0,
+        answers: [] as AttemptWithAnswers['answers'],
+        assignment,
+      };
+      return { assignment, attempt };
+    }
+
+    it('DTO: response null (bỏ chọn) và response thiếu (giữ nguyên) đi tới service khác nhau', () => {
+      const cleared = plainToInstance(SaveAnswerDto, {
+        choice: null,
+        response: null,
+        version: 2,
+      });
+      expect(validateSync(cleared)).toEqual([]);
+      expect(cleared.response).toBeNull();
+      expect(cleared.choice).toBeNull();
+
+      const legacy = plainToInstance(SaveAnswerDto, { choice: 2, version: 2 });
+      expect(validateSync(legacy)).toEqual([]);
+      expect(legacy.response).toBeUndefined();
+
+      // Tài liệu cho phép gửi response mà không gửi choice (docs/backend/rest-api.md).
+      const onlyResponse = plainToInstance(SaveAnswerDto, {
+        response: { choices: [0, 1] },
+        version: 2,
+      });
+      expect(validateSync(onlyResponse)).toEqual([]);
+      expect(onlyResponse.choice).toBeUndefined();
+
+      expect(
+        validateSync(
+          plainToInstance(SaveAnswerDto, { response: 'x', version: 2 }),
+        ),
+      ).not.toEqual([]);
+    });
+
+    it('bỏ chọn câu dạng mới: response null được chuyển tới repo, getAttempt trả null và đóng bài chấm BLANK', async () => {
+      const { service, repo } = await setup();
+      const { attempt } = fixtures();
+
+      repo.findAttemptById.mockResolvedValueOnce(attempt);
+      repo.saveAnswerIfVersion.mockResolvedValueOnce({
+        version: 2,
+        savedAt: NOW,
+      });
+      await service.saveAnswer(MINH, attempt.id, 0, {
+        choice: null,
+        response: { choices: [0, 1] },
+        version: 1,
+      });
+      expect(repo.saveAnswerIfVersion).toHaveBeenLastCalledWith(
+        attempt.id,
+        0,
+        null,
+        1,
+        NOW,
+        { choices: [0, 1] },
+      );
+
+      const saved = {
+        attemptId: attempt.id,
+        questionIndex: 0,
+        choice: null,
+        response: { choices: [0, 1] } as unknown as Prisma.JsonValue,
+        updatedAt: NOW,
+      };
+      repo.findAttemptById.mockResolvedValueOnce({
+        ...attempt,
+        version: 2,
+        answers: [saved],
+      });
+      expect((await service.getAttempt(MINH, attempt.id)).answers).toEqual([
+        { choices: [0, 1] },
+        null,
+      ]);
+
+      // Web gửi { choice: null, response: null } khi bỏ chọn hết: phải tới repo với response = null (xoá),
+      // không phải thiếu (giữ nguyên), nếu không câu trả lời cũ vẫn còn và bị chấm khi đóng bài.
+      repo.findAttemptById.mockResolvedValueOnce({
+        ...attempt,
+        version: 2,
+        answers: [saved],
+      });
+      repo.saveAnswerIfVersion.mockResolvedValueOnce({
+        version: 3,
+        savedAt: NOW,
+      });
+      await service.saveAnswer(MINH, attempt.id, 0, {
+        choice: null,
+        response: null,
+        version: 2,
+      });
+      expect(repo.saveAnswerIfVersion).toHaveBeenLastCalledWith(
+        attempt.id,
+        0,
+        null,
+        2,
+        NOW,
+        null,
+      );
+
+      const clearedRow = { ...saved, response: null };
+      repo.findAttemptById.mockResolvedValueOnce({
+        ...attempt,
+        version: 3,
+        answers: [clearedRow],
+      });
+      expect((await service.getAttempt(MINH, attempt.id)).answers).toEqual([
+        null,
+        null,
+      ]);
+
+      const closedFixture = fixtures('CLOSED');
+      repo.findAttemptById.mockResolvedValueOnce({
+        ...closedFixture.attempt,
+        status: 'AUTO_CLOSED',
+        closedAt: NOW,
+        version: 4,
+        answers: [clearedRow],
+      });
+      const result = await service.getResult(MINH, attempt.id);
+      expect(result).toMatchObject({ correctCount: 0, score: 0 });
+      expect(result.items[0]).toMatchObject({ grade: 'BLANK', answer: null });
+    });
+
+    it('response thiếu thì repo không đụng cột response (câu trả lời cũ giữ nguyên)', async () => {
+      const { service, repo } = await setup();
+      const { attempt } = fixtures();
+      repo.findAttemptById.mockResolvedValueOnce(attempt);
+      repo.saveAnswerIfVersion.mockResolvedValueOnce({
+        version: 2,
+        savedAt: NOW,
+      });
+      await service.saveAnswer(MINH, attempt.id, 1, {
+        response: { text: 'O(log n)' },
+        version: 1,
+      });
+      // choice thiếu là bỏ chọn (null); response có giá trị thì ghi đè.
+      expect(repo.saveAnswerIfVersion).toHaveBeenLastCalledWith(
+        attempt.id,
+        1,
+        null,
+        1,
+        NOW,
+        { text: 'O(log n)' },
+      );
+      expect(repo.saveAnswerIfVersion.mock.calls[0]).toHaveLength(6);
+
+      repo.findAttemptById.mockResolvedValueOnce(attempt);
+      repo.saveAnswerIfVersion.mockResolvedValueOnce({
+        version: 3,
+        savedAt: NOW,
+      });
+      await service.saveAnswer(MINH, attempt.id, 1, { version: 2 });
+      // Không gửi response: repo không nhận tham số response (giữ nguyên cột đã lưu).
+      expect(repo.saveAnswerIfVersion).toHaveBeenLastCalledWith(
+        attempt.id,
+        1,
+        null,
+        2,
+        NOW,
+      );
+      expect(repo.saveAnswerIfVersion.mock.calls[1]).toHaveLength(5);
+    });
+
+    it.each([
+      ['choices không phải mảng', 0, { choices: 5 }],
+      ['choices trùng', 0, { choices: [1, 1] }],
+      ['choices ngoài khoảng', 0, { choices: [4] }],
+      ['text không phải chuỗi', 1, { text: 5 }],
+      ['text quá dài', 1, { text: 'a'.repeat(1001) }],
+      ['sai dạng câu', 1, { matches: 1 }],
+      ['sai dạng câu', 0, { order: 'x' }],
+      ['thừa khoá', 0, { choices: [0], text: 'x' }],
+    ] as const)(
+      'response lệch cấu trúc (%s) trả VALIDATION_FAILED, không lưu',
+      async (_, questionIndex, response) => {
+        const { service, repo } = await setup();
+        const { attempt } = fixtures();
+        repo.findAttemptById.mockResolvedValue(attempt);
+        await expect(
+          service.saveAnswer(MINH, attempt.id, questionIndex, {
+            choice: null,
+            response: response as never,
+            version: 1,
+          }),
+        ).rejects.toMatchObject({
+          code: 'VALIDATION_FAILED',
+          fieldErrors: [{ field: 'response', message: expect.any(String) }],
+        });
+        expect(repo.saveAnswerIfVersion).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['chọn dở', 0, { choices: [1] }],
+      ['bỏ chọn hết', 0, { choices: [] }],
+      ['xoá chữ', 1, { text: '' }],
+      ['đang gõ', 1, { text: 'O(log n)' }],
+    ] as const)(
+      'câu trả lời dở dang (%s) vẫn lưu được vì bài tự làm lưu dần (RB-13)',
+      async (_, questionIndex, response) => {
+        const { service, repo } = await setup();
+        const { attempt } = fixtures();
+        repo.findAttemptById.mockResolvedValue(attempt);
+        repo.saveAnswerIfVersion.mockResolvedValue({
+          version: 2,
+          savedAt: NOW,
+        });
+        await expect(
+          service.saveAnswer(MINH, attempt.id, questionIndex, {
+            choice: null,
+            response: response as SaveAnswerDto['response'],
+            version: 1,
+          }),
+        ).resolves.toEqual({ version: 2, savedAt: NOW.toISOString() });
+      },
+    );
+
+    it('dòng đã lệch trong database không làm kết quả 500: coi là chưa trả lời, chấm BLANK (SCRUM-282)', async () => {
+      const { service, repo } = await setup();
+      const { attempt } = fixtures('CLOSED');
+      repo.findAttemptById.mockResolvedValue({
+        ...attempt,
+        status: 'SUBMITTED',
+        submittedAt: NOW,
+        answers: [
+          {
+            attemptId: attempt.id,
+            questionIndex: 0,
+            choice: null,
+            response: { choices: 5 } as unknown as Prisma.JsonValue,
+            updatedAt: NOW,
+          },
+          {
+            attemptId: attempt.id,
+            questionIndex: 1,
+            choice: null,
+            response: { text: 5 } as unknown as Prisma.JsonValue,
+            updatedAt: NOW,
+          },
+        ],
+      });
+      const result = await service.getResult(MINH, attempt.id);
+      expect(result.items.map((item) => 'grade' in item && item.grade)).toEqual(
+        ['BLANK', 'BLANK'],
+      );
+
+      // Thẻ S-01 của bài đã đóng cũng chấm từ cùng dữ liệu: không ném, correctCount 0.
+      repo.listForRecipient.mockResolvedValue([
+        {
+          id: attempt.assignmentId,
+          title: attempt.assignment.title,
+          classId: null,
+          status: 'CLOSED',
+          openedAt: NOW,
+          classroom: null,
+          questionCount: 2,
+          questions: attempt.assignment.questions,
+          attempts: [
+            {
+              id: attempt.id,
+              status: 'SUBMITTED',
+              answeredCount: 2,
+              answers: [
+                { questionIndex: 0, choice: null, response: { choices: 5 } },
+                { questionIndex: 1, choice: null, response: { text: 5 } },
+              ],
+            },
+          ],
+        },
+      ]);
+      expect(await service.listMine(MINH)).toMatchObject([
+        { correctCount: 0, answeredCount: 2 },
+      ]);
+    });
+  });
+
   it('submit chuyển trạng thái, nộp lặp idempotent và result chỉ sau công bố', async () => {
     const { service, repo } = await setup();
     const open = {
@@ -1282,6 +1623,280 @@ describe('AssignmentsPrismaRepository.saveAnswerIfVersion', () => {
     ).resolves.toBeNull();
     expect(upsert).not.toHaveBeenCalled();
   });
+
+  it('response thiếu thì không đụng cột response; null thì ghi NULL (DbNull); có giá trị thì ghi đè (RB-13)', async () => {
+    const { repo, upsert } = setupAdapter();
+
+    await repo.saveAnswerIfVersion('attempt', 0, 1, 7, NOW);
+    expect(upsert.mock.calls[0][0].update).toEqual({
+      choice: 1,
+      updatedAt: NOW,
+    });
+
+    await repo.saveAnswerIfVersion('attempt', 0, null, 8, NOW, {
+      choices: [0, 1],
+    });
+    expect(upsert.mock.calls[1][0].update).toEqual({
+      choice: null,
+      updatedAt: NOW,
+      response: { choices: [0, 1] },
+    });
+
+    // Bỏ chọn câu dạng mới: trước đây null bị coi là "không gửi" nên câu trả lời cũ vẫn nằm lại và bị chấm.
+    await repo.saveAnswerIfVersion('attempt', 0, null, 9, NOW, null);
+    expect(upsert.mock.calls[2][0].update).toEqual({
+      choice: null,
+      updatedAt: NOW,
+      response: Prisma.DbNull,
+    });
+    expect(upsert.mock.calls[2][0].create).toEqual({
+      attemptId: 'attempt',
+      questionIndex: 0,
+      choice: null,
+      updatedAt: NOW,
+      response: Prisma.DbNull,
+    });
+  });
+});
+
+describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ', () => {
+  const answeredWhere = {
+    OR: [{ choice: { not: null } }, { response: { not: Prisma.AnyNull } }],
+  };
+
+  it('findWithProgress chỉ đếm câu đã trả lời bằng _count, không tải câu trả lời', async () => {
+    const findUnique = jest.fn().mockResolvedValue(null);
+    const repo = new AssignmentsPrismaRepository({
+      db: { assignment: { findUnique } },
+    } as unknown as PrismaService);
+    await repo.findWithProgress('assignment');
+    expect(findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          attempts: {
+            include: {
+              _count: { select: { answers: { where: answeredWhere } } },
+            },
+          },
+        }),
+      }),
+    );
+    expect(JSON.stringify(findUnique.mock.calls[0][0])).not.toContain(
+      '"answers":true',
+    );
+  });
+
+  it('listForRecipient: không tải bản chụp cho mọi bài; bài CLOSED có lượt mới tải bản chụp và câu trả lời', async () => {
+    const light = [
+      {
+        id: 'open',
+        title: 'Bài đang mở',
+        classId: null,
+        status: 'OPEN',
+        openedAt: NOW,
+        classroom: null,
+        attempts: [
+          { id: 'att-open', status: 'IN_PROGRESS', _count: { answers: 2 } },
+        ],
+      },
+      {
+        id: 'closed',
+        title: 'Bài đã đóng',
+        classId: 'class',
+        status: 'CLOSED',
+        openedAt: NOW,
+        classroom: { name: 'CSC10004', orgId: ORG },
+        attempts: [
+          { id: 'att-closed', status: 'SUBMITTED', _count: { answers: 1 } },
+        ],
+      },
+      {
+        id: 'closed-untouched',
+        title: 'Bài đã đóng, chưa làm',
+        classId: null,
+        status: 'CLOSED',
+        openedAt: NOW,
+        classroom: null,
+        attempts: [],
+      },
+    ];
+    const graded = [
+      {
+        id: 'closed',
+        questions: SNAPSHOT,
+        attempts: [
+          {
+            id: 'att-closed',
+            answers: [{ questionIndex: 0, choice: 0, response: null }],
+          },
+        ],
+      },
+    ];
+    const findMany = jest
+      .fn()
+      .mockResolvedValueOnce(light)
+      .mockResolvedValueOnce(graded);
+    const queryRaw = jest.fn().mockResolvedValue([
+      { id: 'open', questionCount: 3 },
+      { id: 'closed', questionCount: 1 },
+      { id: 'closed-untouched', questionCount: 2 },
+    ]);
+    const repo = new AssignmentsPrismaRepository({
+      db: { assignment: { findMany }, $queryRaw: queryRaw },
+    } as unknown as PrismaService);
+
+    const items = await repo.listForRecipient(MINH.id);
+
+    // Câu 1: select nhẹ, không có questions, lượt chỉ đếm.
+    const first = findMany.mock.calls[0][0];
+    expect(first.select.questions).toBeUndefined();
+    expect(first.select.attempts).toEqual({
+      where: { accountId: MINH.id },
+      select: {
+        id: true,
+        status: true,
+        _count: { select: { answers: { where: answeredWhere } } },
+      },
+    });
+    // Câu 2: số câu đếm trong database.
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    // Câu 3: chỉ bài CLOSED có lượt của tôi.
+    expect(findMany.mock.calls[1][0].where).toEqual({
+      id: { in: ['closed'] },
+    });
+    expect(findMany.mock.calls[1][0].select.questions).toBe(true);
+
+    expect(items).toEqual<MyAssignmentItem[]>([
+      {
+        id: 'open',
+        title: 'Bài đang mở',
+        classId: null,
+        status: 'OPEN',
+        openedAt: NOW,
+        classroom: null,
+        questionCount: 3,
+        questions: null,
+        attempts: [
+          {
+            id: 'att-open',
+            status: 'IN_PROGRESS',
+            answeredCount: 2,
+            answers: null,
+          },
+        ],
+      },
+      {
+        id: 'closed',
+        title: 'Bài đã đóng',
+        classId: 'class',
+        status: 'CLOSED',
+        openedAt: NOW,
+        classroom: { name: 'CSC10004', orgId: ORG },
+        questionCount: 1,
+        questions: SNAPSHOT as unknown as Prisma.JsonValue,
+        attempts: [
+          {
+            id: 'att-closed',
+            status: 'SUBMITTED',
+            answeredCount: 1,
+            answers: [{ questionIndex: 0, choice: 0, response: null }],
+          },
+        ],
+      },
+      {
+        id: 'closed-untouched',
+        title: 'Bài đã đóng, chưa làm',
+        classId: null,
+        status: 'CLOSED',
+        openedAt: NOW,
+        classroom: null,
+        questionCount: 2,
+        questions: null,
+        attempts: [],
+      },
+    ]);
+  });
+
+  it('listForRecipient không có bài thì không truy vấn thêm', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const queryRaw = jest.fn();
+    const repo = new AssignmentsPrismaRepository({
+      db: { assignment: { findMany }, $queryRaw: queryRaw },
+    } as unknown as PrismaService);
+    await expect(repo.listForRecipient(MINH.id)).resolves.toEqual([]);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(queryRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe('listMine với dữ liệu tải nhẹ vẫn trả đúng số (S-01, RB-16)', () => {
+  it('questionCount, answeredCount từ đếm; correctCount chỉ từ bài CLOSED có bản chụp và câu trả lời', async () => {
+    const { service, repo } = await setup();
+    const questions = [0, 1, 2, 3, 0].map((correctIndex, index) => ({
+      ...SNAPSHOT[0],
+      text: `CSC10004 câu ${index + 1}`,
+      correctIndex,
+    })) as unknown as Prisma.JsonValue;
+    const base = {
+      title: 'Bài CSC10004',
+      classId: null,
+      openedAt: NOW,
+      classroom: null,
+    };
+    repo.listForRecipient.mockResolvedValue([
+      {
+        ...base,
+        id: 'open',
+        status: 'OPEN',
+        questionCount: 5,
+        questions: null,
+        attempts: [
+          { id: 'a1', status: 'IN_PROGRESS', answeredCount: 4, answers: null },
+        ],
+      },
+      {
+        ...base,
+        id: 'closed',
+        status: 'CLOSED',
+        questionCount: 5,
+        questions,
+        attempts: [
+          {
+            id: 'a2',
+            status: 'AUTO_CLOSED',
+            answeredCount: 4,
+            // 3 đúng, 1 sai, 1 trống (AC-07)
+            answers: [0, 1, 2, 0].map((choice, questionIndex) => ({
+              questionIndex,
+              choice,
+              response: null,
+            })),
+          },
+        ],
+      },
+      {
+        ...base,
+        id: 'closed-untouched',
+        status: 'CLOSED',
+        questionCount: 5,
+        questions: null,
+        attempts: [],
+      },
+    ]);
+    const cards = await service.listMine(MINH);
+    expect(
+      cards.map((c) => [
+        c.id,
+        c.questionCount,
+        c.answeredCount,
+        c.correctCount,
+      ]),
+    ).toEqual([
+      ['open', 5, 4, null],
+      ['closed', 5, 4, 3],
+      ['closed-untouched', 5, 0, null],
+    ]);
+  });
 });
 
 describe('SCRUM-37: cạnh tranh đóng bài với lưu và nộp', () => {
@@ -1430,8 +2045,8 @@ describe('SCRUM-50: tiến độ lớp theo danh sách đã giao', () => {
   }));
   function makeAttempt(
     index: number,
-    status: AttemptWithAnswers['status'],
-  ): AttemptWithAnswers {
+    status: AttemptProgress['status'],
+  ): AttemptProgress {
     return {
       deadlineAt: null,
       closeReason: null,
@@ -1445,13 +2060,8 @@ describe('SCRUM-50: tiến độ lớp theo danh sách đã giao', () => {
       startedAt: NOW,
       submittedAt: status === 'SUBMITTED' ? NOW : null,
       closedAt: status === 'AUTO_CLOSED' ? NOW : null,
-      answers: [0, null, 1].map((choice, questionIndex) => ({
-        attemptId: `attempt-${index}`,
-        questionIndex,
-        choice,
-        response: null,
-        updatedAt: NOW,
-      })),
+      // Ba câu, trả lời hai (câu 1 bỏ chọn): repo đếm bằng _count có where, không tải câu trả lời.
+      _count: { answers: 2 },
     };
   }
   function fixture(
@@ -1689,10 +2299,11 @@ describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', 
     correctIndex,
   }));
 
+  /** Lượt kèm cả câu trả lời (findAttemptById) lẫn số câu đã trả lời (_count, màn theo dõi). */
   function makeAttempt(
     accountId: string,
     status: AttemptWithAnswers['status'],
-  ): AttemptWithAnswers {
+  ): AttemptWithAnswers & AttemptProgress {
     return {
       id: `attempt-${accountId}`,
       assignmentId,
@@ -1706,6 +2317,7 @@ describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', 
       deadlineAt: null,
       closeReason: null,
       violationCount: 0,
+      _count: { answers: 2 },
       answers: [0, 0].map((choice, questionIndex) => ({
         attemptId: `attempt-${accountId}`,
         questionIndex,
@@ -2008,7 +2620,10 @@ describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', 
     const reopenedRecord = record(reopened);
     const learner = (id: string): AuthUser => ({ ...MINH, id });
     const attemptOf = (accountId: string) => {
-      const attempt = reopened.attempts.find((a) => a.accountId === accountId);
+      // progress() dựng lượt bằng makeAttempt nên có cả answers; kiểu AssignmentWithProgress chỉ khai báo tiến độ.
+      const attempt = reopened.attempts.find(
+        (a) => a.accountId === accountId,
+      ) as (AttemptWithAnswers & AttemptProgress) | undefined;
       return attempt ? { ...attempt, assignment: reopenedRecord } : null;
     };
     repo.findById.mockResolvedValue(reopenedRecord);
@@ -2030,7 +2645,7 @@ describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', 
 
     // Lan bị chốt khi đóng: bắt đầu lại chỉ trả lượt cũ (RB-11), không mở cho làm tiếp.
     repo.findRecipient.mockResolvedValue(reopened.recipients[1]);
-    repo.findAttemptOf.mockResolvedValue(reopened.attempts[1]);
+    repo.findAttemptOf.mockResolvedValue(makeAttempt(LAN, 'AUTO_CLOSED'));
     await expect(
       service.startAttempt(learner(LAN), assignmentId),
     ).resolves.toMatchObject({ id: `attempt-${LAN}`, status: 'AUTO_CLOSED' });
@@ -2056,7 +2671,18 @@ describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', 
 
     // Thẻ bài S-01: chưa công bố nên không có số câu đúng.
     repo.listForRecipient.mockResolvedValue([
-      { ...reopenedRecord, attempts: [reopened.attempts[0]] },
+      {
+        ...reopenedRecord,
+        questionCount: questions.length,
+        attempts: [
+          {
+            id: reopened.attempts[0].id,
+            status: reopened.attempts[0].status,
+            answeredCount: 2,
+            answers: null,
+          },
+        ],
+      },
     ]);
     const [card] = await service.listMine(learner(HUY));
     expect(card).toMatchObject({
@@ -2083,7 +2709,7 @@ describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', 
 
     const closedRecord = record(progress());
     repo.findAttemptById.mockResolvedValue({
-      ...progress().attempts[0],
+      ...makeAttempt(HUY, 'SUBMITTED'),
       assignment: closedRecord,
     });
     await expect(
@@ -2160,7 +2786,7 @@ describe('AssignmentsPrismaRepository.updateSettings (RB-105)', () => {
       expect.objectContaining({
         where: { id: 'assignment' },
         include: expect.objectContaining({
-          attempts: { include: { answers: true } },
+          attempts: { include: { _count: expect.anything() } },
         }),
       }),
     );
@@ -2405,8 +3031,16 @@ describe('SCRUM-282: bỏ chọn xoá câu trả lời, response sai hình khôn
         classroom: null,
         status: 'CLOSED',
         questions: MULTI_SNAPSHOT,
+        questionCount: MULTI_SNAPSHOT.length,
         openedAt: NOW,
-        attempts: [{ id: 'attempt', status: 'SUBMITTED', answers }],
+        attempts: [
+          {
+            id: 'attempt',
+            status: 'SUBMITTED',
+            answeredCount: answers.length,
+            answers,
+          },
+        ],
       },
     ] as never);
     await expect(service.listMine(MINH)).resolves.toMatchObject([

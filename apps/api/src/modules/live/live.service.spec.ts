@@ -79,8 +79,9 @@ describe('Biểu mẫu live lớp (F13)', () => {
 import { Test } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import { LiveAnswerDto } from './live.dto';
+import { Prisma } from '../../generated/prisma/client';
 import type { LiveParticipant } from '../../generated/prisma/client';
+import { LiveAnswerDto } from './live.dto';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { hashToken } from '../../common/auth/participant-token.decorator';
@@ -759,14 +760,29 @@ describe('LiveService', () => {
     });
     it('xử lý trùng MSSV do hai thiết bị ghi đồng thời', async () => {
       const { service, methods } = await setupClass();
-      methods.addParticipant.mockRejectedValue({
-        code: 'P2002',
-        meta: { target: ['session_id', 'identifier_value'] },
-      });
+      methods.addParticipant.mockRejectedValue(new Error('IDENTIFIER_IN_USE'));
       await expect(
         service.join(undefined, session().id, dto),
-      ).rejects.toMatchObject({ code: 'STUDENT_ALREADY_JOINED' });
+      ).rejects.toMatchObject({
+        code: 'STUDENT_ALREADY_JOINED',
+        fieldErrors: [expect.objectContaining({ field: 'formAnswers.mssv' })],
+      });
       expect(methods.addParticipant).toHaveBeenCalledTimes(1);
+    });
+    it('sinh viên đã gắn với người khác trong phiên thì STUDENT_ALREADY_LINKED, không sinh tên lại', async () => {
+      const { service, methods } = await setupClass();
+      methods.addParticipant.mockRejectedValue(new Error('STUDENT_LINKED'));
+      await expect(
+        service.join(undefined, session().id, dto),
+      ).rejects.toMatchObject({ code: 'STUDENT_ALREADY_LINKED' });
+      expect(methods.addParticipant).toHaveBeenCalledTimes(1);
+    });
+    it('lỗi khác của repository (không phải unique) được ném nguyên', async () => {
+      const { service, methods } = await setupClass();
+      methods.addParticipant.mockRejectedValue(new Error('DB_DOWN'));
+      await expect(service.join(undefined, session().id, dto)).rejects.toThrow(
+        'DB_DOWN',
+      );
     });
     it('chỉ host được cấp quyền vào lại hoặc ghép kết quả', async () => {
       const { service, methods } = await setupClass('ENDED');
@@ -839,7 +855,7 @@ describe('LiveService', () => {
     });
     it('không ghi đè kết quả đã gắn của sinh viên khác', async () => {
       const { service, methods } = await setupClass('ENDED');
-      methods.matchParticipant.mockRejectedValue({ code: 'P2002' });
+      methods.matchParticipant.mockRejectedValue(new Error('STUDENT_LINKED'));
       await expect(
         service.matchParticipant(
           HA,
@@ -1271,7 +1287,7 @@ describe('LiveService', () => {
         .mockResolvedValue(ended);
       const endSession = jest.fn().mockResolvedValue(true);
       Object.assign(repo, {
-        listActiveParticipants: jest.fn().mockResolvedValue([]),
+        listActiveProgress: jest.fn().mockResolvedValue([]),
         countUnfinished: jest.fn().mockResolvedValue(0),
         countActiveParticipants: jest.fn().mockResolvedValue(0),
         endSession,
@@ -1358,7 +1374,7 @@ describe('LiveService', () => {
       Object.assign(repo, {
         countActiveParticipants: jest.fn().mockResolvedValue(1),
         startSession,
-        listActiveParticipants: jest.fn().mockResolvedValue([]),
+        listActiveProgress: jest.fn().mockResolvedValue([]),
         countUnfinished: jest.fn().mockResolvedValue(1),
       });
       const view = await service.start(HA, waiting.id);
@@ -1621,7 +1637,7 @@ describe('LiveService', () => {
         );
       const endSession = jest.fn().mockResolvedValue(true);
       Object.assign(repo, {
-        listActiveParticipants: jest.fn().mockResolvedValue([]),
+        listActiveProgress: jest.fn().mockResolvedValue([]),
         countUnfinished: jest.fn().mockResolvedValue(1),
         countActiveParticipants: jest.fn().mockResolvedValue(1),
         endSession,
@@ -1663,18 +1679,28 @@ describe('LiveService', () => {
         questionStartedAt: new Date(NOW.getTime() - 30000),
       });
       const after = participantRow({ currentIndex: 1, questionStartedAt: NOW });
-      const listActiveParticipants = jest
-        .fn()
-        .mockResolvedValueOnce([before])
-        .mockResolvedValueOnce([after]);
+      // Bù tiến độ chỉ đọc cột tiến độ (không tải đáp án), rồi mới tải danh sách đầy đủ.
+      const listActiveProgress = jest.fn().mockResolvedValue([
+        {
+          id: before.id,
+          currentIndex: before.currentIndex,
+          questionStartedAt: before.questionStartedAt,
+          finishedAt: null,
+          kickedAt: null,
+        },
+      ]);
+      const listActiveParticipants = jest.fn().mockResolvedValue([after]);
       const moveParticipant = jest.fn().mockResolvedValue(true);
       Object.assign(repo, {
+        listActiveProgress,
         listActiveParticipants,
         moveParticipant,
         countUnfinished: jest.fn().mockResolvedValue(1),
       });
       const rows = await service.listParticipants(HA, session().id);
       expect(rows[0].currentIndex).toBe(1);
+      expect(listActiveProgress).toHaveBeenCalledWith(session().id);
+      expect(listActiveParticipants).toHaveBeenCalledTimes(1);
       expect(moveParticipant).toHaveBeenCalledWith(
         before.id,
         0,
@@ -1957,7 +1983,7 @@ describe('LiveService', () => {
         .mockResolvedValueOnce(['Minh Anh']);
       const addParticipant = jest
         .fn()
-        .mockRejectedValueOnce({ code: 'P2002' })
+        .mockRejectedValueOnce(new Error('NAME_IN_USE'))
         .mockImplementation(async (data) => participantRow(data));
       Object.assign(repo, { listNames, addParticipant });
       const result = await service.join(undefined, session().id, {
@@ -2240,16 +2266,16 @@ describe('LiveService', () => {
       const before = participantRow({
         questionStartedAt: new Date(NOW.getTime() - 30000),
       });
-      const after = participantRow({ currentIndex: 1, questionStartedAt: NOW });
-      const findParticipantByTokenHash = jest
-        .fn()
-        .mockResolvedValueOnce(before)
-        .mockResolvedValue(after);
+      const findParticipantByTokenHash = jest.fn().mockResolvedValue(before);
       const moveParticipant = jest.fn().mockResolvedValue(true);
+      const listActiveParticipants = jest.fn();
+      const listActiveProgress = jest.fn();
+      const countUnfinished = jest.fn().mockResolvedValue(1);
       Object.assign(repo, {
         findParticipantByTokenHash,
-        listActiveParticipants: jest.fn().mockResolvedValue([before]),
-        countUnfinished: jest.fn().mockResolvedValue(1),
+        listActiveParticipants,
+        listActiveProgress,
+        countUnfinished,
         moveParticipant,
       });
       const state = await service.getMyState(live.id, 'token');
@@ -2262,6 +2288,79 @@ describe('LiveService', () => {
         0,
         expect.objectContaining({ currentIndex: 1 }),
       );
+      // Chỉ bù chính mình: không tải cả phòng, không đọc lại dòng của mình khi ghi thành công, chưa xong thì
+      // không cần đếm người chưa xong (ADR-0003 mục 3).
+      expect(listActiveParticipants).not.toHaveBeenCalled();
+      expect(listActiveProgress).not.toHaveBeenCalled();
+      expect(findParticipantByTokenHash).toHaveBeenCalledTimes(1);
+      expect(countUnfinished).not.toHaveBeenCalled();
+    });
+    it('ghi tiến độ trượt (yêu cầu khác của cùng người vừa ghi) thì đọc lại dòng của mình', async () => {
+      const { service, repo } = await setup();
+      const live = session({
+        status: 'RUNNING',
+        advanceMode: 'AUTO',
+        questions: twoQuestions(),
+      });
+      repo.findSessionById.mockResolvedValue(live);
+      const before = participantRow({
+        questionStartedAt: new Date(NOW.getTime() - 30000),
+      });
+      const after = participantRow({ currentIndex: 1, questionStartedAt: NOW });
+      const findParticipantByTokenHash = jest
+        .fn()
+        .mockResolvedValueOnce(before)
+        .mockResolvedValue(after);
+      Object.assign(repo, {
+        findParticipantByTokenHash,
+        moveParticipant: jest.fn().mockResolvedValue(false),
+        countUnfinished: jest.fn().mockResolvedValue(1),
+      });
+      const state = await service.getMyState(live.id, 'token');
+      expect(state.question?.index).toBe(1);
+      expect(findParticipantByTokenHash).toHaveBeenCalledTimes(2);
+    });
+    it('người gọi hết giờ câu cuối và là người cuối cùng thì phiên tự kết thúc (RB-39)', async () => {
+      const { service, repo, events } = await setup();
+      const running = session({ status: 'RUNNING', advanceMode: 'AUTO' });
+      const ended = session({
+        status: 'ENDED',
+        advanceMode: 'AUTO',
+        endedAt: NOW,
+      });
+      repo.findSessionById
+        .mockResolvedValueOnce(running)
+        .mockResolvedValue(ended);
+      const me = participantRow({
+        questionStartedAt: new Date(NOW.getTime() - 30000),
+      });
+      const moveParticipant = jest.fn().mockResolvedValue(true);
+      const endSession = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest.fn().mockResolvedValue(me),
+        listActiveProgress: jest.fn(),
+        moveParticipant,
+        countUnfinished: jest.fn().mockResolvedValue(0),
+        endSession,
+      });
+      const state = await service.getMyState(running.id, 'token');
+      expect(moveParticipant).toHaveBeenCalledWith(
+        me.id,
+        0,
+        expect.objectContaining({ currentIndex: 1, finishedAt: NOW }),
+      );
+      expect(endSession).toHaveBeenCalledWith(running.id, false, NOW);
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: running.id,
+        reason: 'session.ended',
+      });
+      expect(state.status).toBe('ENDED');
+      expect(state.participant.finished).toBe(true);
+      expect(state.question).toBeNull();
+      expect(
+        (repo as unknown as { listActiveProgress: jest.Mock })
+          .listActiveProgress,
+      ).not.toHaveBeenCalled();
     });
   });
 
@@ -3016,9 +3115,13 @@ describe('LiveService', () => {
       const me = participantRow({ questionStartedAt: NOW });
       const moveParticipant = jest.fn().mockResolvedValue(true);
       const endSession = jest.fn().mockResolvedValue(true);
+      const listActiveParticipants = jest.fn().mockResolvedValue([me]);
+      const listActiveProgress = jest.fn().mockResolvedValue([me]);
       Object.assign(repo, {
         findParticipantByTokenHash: jest.fn().mockResolvedValue(me),
         countUnfinished: jest.fn().mockResolvedValue(0),
+        listActiveParticipants,
+        listActiveProgress,
         insertAnswerIfAbsent: jest.fn().mockResolvedValue({
           created: true,
           answer: { choice: 1, answeredAt: NOW },
@@ -3030,6 +3133,10 @@ describe('LiveService', () => {
         choice: 1,
       });
       expect(response.outcome).toBe('ACCEPTED');
+      // Trả lời không bù tiến độ cả phòng (ADR-0003 mục 3): chỉ một lần ghi tiến độ của chính mình.
+      expect(listActiveParticipants).not.toHaveBeenCalled();
+      expect(listActiveProgress).not.toHaveBeenCalled();
+      expect(moveParticipant).toHaveBeenCalledTimes(1);
       expect(moveParticipant).toHaveBeenCalledWith(
         me.id,
         0,
@@ -3185,6 +3292,159 @@ describe('LiveService', () => {
     });
   });
 
+  describe('questionResults và moderateAnswer (thống kê theo câu, F19)', () => {
+    const progress = (patch: Partial<LiveParticipant> = {}) => ({
+      id: participantRow().id,
+      currentIndex: 0,
+      questionStartedAt: null,
+      finishedAt: null,
+      kickedAt: null,
+      ...patch,
+    });
+    async function autoRunning(rows: ReturnType<typeof progress>[]) {
+      const context = await setup();
+      context.repo.findSessionById.mockResolvedValue(
+        session({
+          status: 'RUNNING',
+          advanceMode: 'AUTO',
+          questions: twoQuestions(),
+        }),
+      );
+      const listActiveProgress = jest.fn().mockResolvedValue(rows);
+      const listActiveParticipants = jest.fn();
+      const listAnswers = jest.fn().mockResolvedValue([
+        {
+          participantId: participantRow().id,
+          questionIndex: 1,
+          choice: 1,
+          response: null,
+          correct: true,
+          points: 100,
+          hiddenAt: null,
+          answeredAt: NOW,
+        },
+      ]);
+      Object.assign(context.repo, {
+        listActiveProgress,
+        listActiveParticipants,
+        listAnswers,
+      });
+      return {
+        ...context,
+        listActiveProgress,
+        listActiveParticipants,
+        listAnswers,
+      };
+    }
+    it('chế độ tự động: người đã hết giờ mọi câu theo strategy thì câu sau cũng đã khoá, dù cột currentIndex còn cũ', async () => {
+      // currentIndex vẫn 0 (chưa ai bù tiến độ) nhưng đã qua 61 giây = hết cả hai câu 30 giây.
+      const { service, listAnswers, listActiveParticipants } =
+        await autoRunning([
+          progress({ questionStartedAt: new Date(NOW.getTime() - 61000) }),
+        ]);
+      const results = await service.questionResults(HA, session().id, 1);
+      expect(results).toMatchObject({
+        index: 1,
+        counts: [0, 1, 0, 0],
+        total: 1,
+      });
+      expect(listAnswers).toHaveBeenCalledWith(session().id, 1);
+      expect(listActiveParticipants).not.toHaveBeenCalled();
+    });
+    it('chế độ tự động: câu đang mở hoặc chưa tới với người chưa xong thì ANSWER_LOCKED', async () => {
+      const { service, listAnswers } = await autoRunning([
+        progress({ questionStartedAt: new Date(NOW.getTime() - 31000) }),
+      ]);
+      await expect(
+        service.questionResults(HA, session().id, 1),
+      ).rejects.toMatchObject({ code: 'ANSWER_LOCKED' });
+      expect(listAnswers).not.toHaveBeenCalled();
+      await expect(
+        service.questionResults(HA, session().id, 0),
+      ).resolves.toMatchObject({ index: 0 });
+    });
+    it('người đã xong hoặc phiên đã kết thúc không giữ câu mở', async () => {
+      const { service, repo } = await autoRunning([
+        progress({ currentIndex: 2, finishedAt: NOW }),
+      ]);
+      await expect(
+        service.questionResults(HA, session().id, 1),
+      ).resolves.toMatchObject({ index: 1 });
+      repo.findSessionById.mockResolvedValue(
+        session({
+          status: 'ENDED',
+          advanceMode: 'AUTO',
+          questions: twoQuestions(),
+        }),
+      );
+      await expect(
+        service.questionResults(HA, session().id, 0),
+      ).resolves.toMatchObject({ index: 0 });
+    });
+    it('chế độ giáo viên: phiên chờ hoặc câu đang mở còn hạn thì ANSWER_LOCKED; hết hạn thì đọc được', async () => {
+      const { service, repo } = await setup();
+      const listAnswers = jest.fn().mockResolvedValue([]);
+      Object.assign(repo, { listAnswers });
+      repo.findSessionById.mockResolvedValue(session());
+      await expect(
+        service.questionResults(HA, session().id, 0),
+      ).rejects.toMatchObject({ code: 'ANSWER_LOCKED' });
+      repo.findSessionById.mockResolvedValue(
+        session({ status: 'RUNNING', currentIndex: 0, questionStartedAt: NOW }),
+      );
+      await expect(
+        service.questionResults(HA, session().id, 0),
+      ).rejects.toMatchObject({ code: 'ANSWER_LOCKED' });
+      repo.findSessionById.mockResolvedValue(
+        session({
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: new Date(NOW.getTime() - 30000),
+        }),
+      );
+      await expect(
+        service.questionResults(HA, session().id, 0),
+      ).resolves.toMatchObject({ index: 0, total: 0 });
+      await expect(
+        service.questionResults(HA, session().id, 5),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    });
+    it('moderateAnswer chỉ kiểm câu đã khoá, không tải đáp án của câu', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: new Date(NOW.getTime() - 30000),
+          questions: [
+            { type: 'OPEN_ENDED', text: 'Ý kiến', maxLength: 200 },
+          ] as unknown as LiveSessionWithQuiz['questions'],
+        }),
+      );
+      const listAnswers = jest.fn();
+      const hideAnswer = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, { listAnswers, hideAnswer });
+      await service.moderateAnswer(
+        HA,
+        session().id,
+        0,
+        participantRow().id,
+        true,
+      );
+      expect(hideAnswer).toHaveBeenCalledWith(
+        session().id,
+        participantRow().id,
+        0,
+        NOW,
+      );
+      expect(listAnswers).not.toHaveBeenCalled();
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: session().id,
+        reason: 'session.updated',
+      });
+    });
+  });
+
   describe('tiến độ tự động của từng người', () => {
     // SCRUM-289: mỗi request của người chơi từng tải và cập nhật cả phòng (O(N²) khi N người cùng gọi).
     const autoRoom = () => {
@@ -3218,6 +3478,7 @@ describe('LiveService', () => {
         endSession,
         findParticipantByTokenHash: jest.fn().mockResolvedValue(fast),
       });
+      // Người nhanh đọc trạng thái của mình: còn hạn nên không ghi gì, và không chạm người chậm.
       const state = await service.getMyState(live.id, 'token');
       expect(state.question?.index).toBe(1);
       expect(state.questionEndsAt).toBe(
@@ -3338,6 +3599,8 @@ describe('LiveService', () => {
         endSession = jest.fn();
       repo.findSessionById.mockResolvedValue(live);
       Object.assign(repo, {
+        // Màn chủ phiên bù cả phòng nhưng chỉ đọc cột tiến độ, không tải đáp án.
+        listActiveProgress: jest.fn().mockResolvedValue([fast, slow]),
         listActiveParticipants: jest.fn().mockResolvedValue([fast, slow]),
         moveParticipant,
         countUnfinished: jest.fn().mockResolvedValue(2),
@@ -3569,6 +3832,141 @@ describe('LiveService.getMyResult kết quả từng câu sau khi kết thúc (R
   it.todo(
     'score và correctCount khớp hàng của tôi ở bảng xếp hạng, kể cả sau khi chấm lại (RB-104)',
   );
+});
+
+describe('LivePrismaRepository: dịch lỗi unique của Prisma cho service', () => {
+  const p2002 = (target: unknown) =>
+    new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+      code: 'P2002',
+      clientVersion: 'test',
+      meta: { target },
+    });
+  const data = {
+    sessionId: session().id,
+    accountId: null,
+    name: 'Minh',
+    avatar: CAT,
+    tokenHash: 'hash',
+  };
+  function repoWithCreate(error: unknown) {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ status: 'WAITING' }]),
+      liveParticipant: {
+        count: jest.fn().mockResolvedValue(0),
+        findFirst: jest.fn(),
+        create: jest.fn().mockRejectedValue(error),
+      },
+    };
+    return new LivePrismaRepository({
+      db: { $transaction: (run: (value: typeof tx) => unknown) => run(tx) },
+    } as unknown as PrismaService);
+  }
+  it.each([
+    [['session_id', 'name'], 'NAME_IN_USE'],
+    ['live_participants_active_name_key', 'NAME_IN_USE'],
+    [['session_id', 'identifier_value'], 'IDENTIFIER_IN_USE'],
+    [['session_id', 'linked_account_id'], 'STUDENT_LINKED'],
+  ])(
+    'addParticipant: P2002 trên %j thành Error(%s)',
+    async (target, message) => {
+      await expect(
+        repoWithCreate(p2002(target)).addParticipant(data as never),
+      ).rejects.toThrow(message);
+    },
+  );
+  it('addParticipant: lỗi khác P2002 và LIVE_JOIN_CLOSED được ném nguyên', async () => {
+    await expect(
+      repoWithCreate(new Error('DB_DOWN')).addParticipant(data as never),
+    ).rejects.toThrow('DB_DOWN');
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ status: 'RUNNING' }]),
+      liveParticipant: {
+        count: jest.fn(),
+        findFirst: jest.fn(),
+        create: jest.fn(),
+      },
+    };
+    const repository = new LivePrismaRepository({
+      db: { $transaction: (run: (value: typeof tx) => unknown) => run(tx) },
+    } as unknown as PrismaService);
+    await expect(repository.addParticipant(data as never)).rejects.toThrow(
+      'LIVE_JOIN_CLOSED',
+    );
+  });
+  it('matchParticipant: P2002 thành Error(STUDENT_LINKED), không có dòng thì LIVE_NOT_ENDED', async () => {
+    const updateMany = jest
+      .fn()
+      .mockRejectedValueOnce(p2002(['session_id', 'linked_account_id']))
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValue({ count: 1 });
+    const repository = new LivePrismaRepository({
+      db: { liveParticipant: { updateMany } },
+    } as unknown as PrismaService);
+    const args = [
+      session().id,
+      participantRow().id,
+      OTHER.id,
+      '00123456',
+      NOW,
+    ] as const;
+    await expect(repository.matchParticipant(...args)).rejects.toThrow(
+      'STUDENT_LINKED',
+    );
+    await expect(repository.matchParticipant(...args)).rejects.toMatchObject({
+      code: 'LIVE_NOT_ENDED',
+    });
+    await expect(repository.matchParticipant(...args)).resolves.toBeUndefined();
+  });
+});
+
+describe('LivePrismaRepository: truy vấn nhẹ cho bù tiến độ và thống kê theo câu', () => {
+  it('listActiveProgress chỉ chọn cột tiến độ của người chưa bị loại, không tải đáp án', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const repository = new LivePrismaRepository({
+      db: { liveParticipant: { findMany } },
+    } as unknown as PrismaService);
+    await repository.listActiveProgress(session().id);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { sessionId: session().id, kickedAt: null },
+      orderBy: { joinedAt: 'asc' },
+      select: {
+        id: true,
+        currentIndex: true,
+        questionStartedAt: true,
+        finishedAt: true,
+        kickedAt: true,
+      },
+    });
+    expect(findMany.mock.calls[0][0]).not.toHaveProperty('include');
+  });
+  it('listAnswers chỉ lấy đáp án của một câu từ người chưa bị loại', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const repository = new LivePrismaRepository({
+      db: { liveAnswer: { findMany } },
+    } as unknown as PrismaService);
+    await repository.listAnswers(session().id, 2);
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        questionIndex: 2,
+        participant: { sessionId: session().id, kickedAt: null },
+      },
+      orderBy: { answeredAt: 'asc' },
+    });
+  });
+});
+
+describe('LiveAnswerDto', () => {
+  it('choice không bị chặn ở 3 (khảo sát tới QUESTION_LIMITS.pollOptions.max lựa chọn); vẫn phải là số nguyên từ 0', () => {
+    expect(
+      validateSync(plainToInstance(LiveAnswerDto, { choice: 5 })),
+    ).toHaveLength(0);
+    expect(
+      validateSync(plainToInstance(LiveAnswerDto, { choice: -1 })),
+    ).not.toHaveLength(0);
+    expect(
+      validateSync(plainToInstance(LiveAnswerDto, { choice: 1.5 })),
+    ).not.toHaveLength(0);
+  });
 });
 
 describe('Điểm theo tốc độ trong live (RB-110)', () => {

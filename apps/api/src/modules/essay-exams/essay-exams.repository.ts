@@ -195,6 +195,11 @@ export interface EssayExamsRepository {
   ): Promise<string | null>;
   /** Số trang khác nhau đã khớp (MATCHED) của bài làm. */
   countMatchedPages(scriptId: string): Promise<number>;
+  /** Ảnh mới nhất đã khớp (MATCHED) của bài làm ở số trang này (trang chụp lại nhiều lần); null khi không có. */
+  findMatchedPage(
+    scriptId: string,
+    pageNumber: number,
+  ): Promise<EssayPage | null>;
   /** Đổi trạng thái; trạng thái khác APPROVED thì xoá grade10, người và lúc duyệt cùng lệnh (RB-82). */
   setScriptStatus(scriptId: string, status: EssayScriptStatus): Promise<void>;
   findScriptForGrading(scriptId: string): Promise<ScriptForGrading | null>;

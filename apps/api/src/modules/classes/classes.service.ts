@@ -69,9 +69,13 @@ type ImportContext = Awaited<ReturnType<ClassesService['loadImportContext']>>;
 interface StudentWrite {
   item: ImportPreviewItem;
   accountId: string;
-  /** Token kích hoạt thô khi dòng ghi INACTIVE (tài khoản mới hoặc có sẵn mà chưa kích hoạt); null khi JOINED. */
+  /** Token kích hoạt thô khi dòng ghi INACTIVE (tài khoản mới hoặc có sẵn mà chưa kích hoạt); null khi JOINED, PENDING. */
   token: string | null;
   tokenHash: string | null;
+  /** Dòng org_members sẽ ghi: INACTIVE kèm token; PENDING khi mời lại hay giữ lời mời còn hạn; JOINED khi đã kích hoạt. */
+  status: 'INACTIVE' | 'PENDING' | 'JOINED';
+  /** Mời lại vào tổ chức (REINVITE, TH1): phát invitationCreated có accountId thay vì classMemberAdded (RB-32). */
+  reinvite: boolean;
   /** Vừa tạo người dùng Supabase cho email này. */
   accountCreated: boolean;
 }
@@ -423,7 +427,37 @@ export class ClassesService {
       if (cm.removedAt === null) activeMemberAccountIds.add(cm.accountId);
     }
 
-    return { byStudentId, byEmail, accountByEmail, activeMemberAccountIds };
+    return {
+      byStudentId,
+      byEmail,
+      accountByEmail,
+      activeMemberAccountIds,
+      now: this.clock.now(),
+    };
+  }
+
+  /**
+   * Cách ghi một dòng hợp lệ (VALID hoặc EXISTING_ACCOUNT) khi nhập:
+   * - CREATE: chưa có tài khoản, tạo tài khoản Auth rồi INACTIVE kèm token (TH2);
+   * - ACTIVATE: đã có tài khoản nhưng chưa kích hoạt ở đâu, INACTIVE kèm token mới, không tạo tài khoản Auth lần nữa;
+   * - REINVITE: tài khoản đã kích hoạt nhưng dòng trong tổ chức DECLINED hoặc PENDING quá hạn, mời lại PENDING (TH1);
+   * - ADD: tài khoản đã kích hoạt, thêm thẳng vào lớp (JOINED, hoặc giữ PENDING còn hạn).
+   */
+  private importKind(
+    email: string,
+    ctx: ImportContext,
+  ): 'CREATE' | 'ACTIVATE' | 'REINVITE' | 'ADD' {
+    const account = ctx.accountByEmail.get(email);
+    if (!account) return 'CREATE';
+    if (!account.activated) return 'ACTIVATE';
+    const existing = ctx.byEmail.get(email);
+    if (
+      existing &&
+      (existing.status === 'DECLINED' ||
+        (existing.status === 'PENDING' && existing.expiresAt <= ctx.now))
+    )
+      return 'REINVITE';
+    return 'ADD';
   }
 
   /**
@@ -575,6 +609,21 @@ export class ClassesService {
         continue;
       }
 
+      // Giảng viên, quản trị viên của tổ chức không làm người học của lớp (RB-43, RB-46; enroll chặn bằng assertLearner).
+      if (existingByEmail && existingByEmail.role !== 'LEARNER') {
+        items.push({
+          row,
+          studentId,
+          name,
+          email,
+          outcome: 'INVALID_EMAIL',
+          message:
+            'Email thuộc giảng viên hoặc quản trị viên của tổ chức, không thêm làm người học được',
+        });
+        errorCount++;
+        continue;
+      }
+
       // Kiểm tra đã có trong lớp chưa
       if (existingByEmail?.accountId) {
         if (ctx.activeMemberAccountIds.has(existingByEmail.accountId)) {
@@ -591,29 +640,8 @@ export class ClassesService {
         }
       }
 
-      const account = ctx.accountByEmail.get(email);
-      if (account && !account.activated) {
-        // Tài khoản có sẵn nhưng chưa kích hoạt (kể cả tài khoản tạo dở ở lần nhập trước): gửi lại liên kết kích hoạt.
-        items.push({
-          row,
-          studentId,
-          name,
-          email,
-          outcome: 'VALID',
-          message: 'Hợp lệ (tài khoản chưa kích hoạt, sẽ gửi email kích hoạt)',
-        });
-        validCount++;
-      } else if (account) {
-        items.push({
-          row,
-          studentId,
-          name,
-          email,
-          outcome: 'EXISTING_ACCOUNT',
-          message: 'Đã có tài khoản Aquora (sẽ thêm vào lớp)',
-        });
-        validCount++;
-      } else {
+      const kind = this.importKind(email, ctx);
+      if (kind === 'CREATE') {
         items.push({
           row,
           studentId,
@@ -622,8 +650,37 @@ export class ClassesService {
           outcome: 'VALID',
           message: 'Hợp lệ (tài khoản mới, sẽ gửi email kích hoạt)',
         });
-        validCount++;
+      } else if (kind === 'ACTIVATE') {
+        items.push({
+          row,
+          studentId,
+          name,
+          email,
+          outcome: 'VALID',
+          message:
+            'Hợp lệ (tài khoản chưa kích hoạt, sẽ gửi lại email kích hoạt)',
+        });
+      } else if (kind === 'REINVITE') {
+        items.push({
+          row,
+          studentId,
+          name,
+          email,
+          outcome: 'EXISTING_ACCOUNT',
+          message:
+            'Đã có tài khoản Aquora (sẽ mời lại vào tổ chức và thêm vào lớp)',
+        });
+      } else {
+        items.push({
+          row,
+          studentId,
+          name,
+          email,
+          outcome: 'EXISTING_ACCOUNT',
+          message: 'Đã có tài khoản Aquora (sẽ thêm vào lớp)',
+        });
       }
+      validCount++;
     }
 
     return { total: students.length, validCount, errorCount, items };
@@ -653,20 +710,25 @@ export class ClassesService {
   }
 
   /**
-   * Chuẩn bị ghi một sinh viên hợp lệ (VALID hoặc EXISTING_ACCOUNT), dùng chung cho nhập tệp và thêm một người:
-   * - Tài khoản có sẵn đã kích hoạt: JOINED, không token.
-   * - Tài khoản có sẵn chưa kích hoạt (kể cả tài khoản Supabase tạo ở lần nhập trước mà giao dịch DB lỗi): dùng lại,
-   *   không tạo người dùng Supabase lần nữa, token kích hoạt mới; accountCreated false.
-   * - Chưa có tài khoản: tạo người dùng Supabase chưa xác minh để Supabase gửi được email kích hoạt (RB-95); phải nằm
-   *   ngoài giao dịch DB. Chưa cấu hình Supabase hay tạo lỗi thì trả ok false, nơi gọi quyết định bỏ qua dòng (nhập
-   *   tệp) hay báo lỗi (thêm một người); không tạo dòng mồ côi.
+   * Chuẩn bị ghi một sinh viên hợp lệ (VALID hoặc EXISTING_ACCOUNT), dùng chung cho nhập tệp và thêm một người, theo
+   * importKind:
+   * - ADD: tài khoản có sẵn đã kích hoạt: JOINED, không token; dòng PENDING còn hạn thì giữ PENDING.
+   * - REINVITE: tài khoản đã kích hoạt nhưng dòng tổ chức DECLINED hoặc PENDING quá hạn: mời lại PENDING, không token,
+   *   phát invitationCreated có accountId (TH1, RB-32).
+   * - ACTIVATE: tài khoản có sẵn chưa kích hoạt (kể cả tài khoản Supabase tạo ở lần nhập trước mà giao dịch DB lỗi):
+   *   dùng lại, không tạo người dùng Supabase lần nữa, INACTIVE kèm token kích hoạt mới; accountCreated false.
+   * - CREATE: chưa có tài khoản: tạo người dùng Supabase chưa xác minh để Supabase gửi được email kích hoạt (RB-95);
+   *   phải nằm ngoài giao dịch DB. Chưa cấu hình Supabase hay tạo lỗi thì trả ok false, nơi gọi quyết định bỏ qua dòng
+   *   (nhập tệp) hay báo lỗi (thêm một người); không tạo dòng mồ côi.
    */
   private async prepareStudentWrite(
     item: ImportPreviewItem,
     ctx: ImportContext,
   ): Promise<PrepareStudentWriteResult> {
-    const account = ctx.accountByEmail.get(item.email.toLowerCase());
-    if (account && !account.activated) {
+    const email = item.email.toLowerCase();
+    const kind = this.importKind(email, ctx);
+    const account = ctx.accountByEmail.get(email);
+    if (account && kind === 'ACTIVATE') {
       const token = newToken();
       return {
         ok: true,
@@ -675,11 +737,14 @@ export class ClassesService {
           accountId: account.id,
           token,
           tokenHash: hashToken(token),
+          status: 'INACTIVE',
+          reinvite: false,
           accountCreated: false,
         },
       };
     }
-    if (account)
+    if (account) {
+      const existing = ctx.byEmail.get(email);
       return {
         ok: true,
         write: {
@@ -687,9 +752,15 @@ export class ClassesService {
           accountId: account.id,
           token: null,
           tokenHash: null,
+          status:
+            kind === 'REINVITE' || existing?.status === 'PENDING'
+              ? 'PENDING'
+              : 'JOINED',
+          reinvite: kind === 'REINVITE',
           accountCreated: false,
         },
       };
+    }
     if (!this.supabase?.isConfigured)
       return { ok: false, reason: 'NOT_CONFIGURED' };
     let accountId: string;
@@ -710,12 +781,14 @@ export class ClassesService {
         accountId,
         token,
         tokenHash: hashToken(token),
+        status: 'INACTIVE',
+        reinvite: false,
         accountCreated: true,
       },
     };
   }
 
-  /** Tham số một dòng cho repo.importStudentsToClassBatch: INACTIVE kèm token khi cần kích hoạt, JOINED khi không. */
+  /** Tham số một dòng cho repo.importStudentsToClassBatch: INACTIVE kèm token khi cần kích hoạt, PENDING khi mời lại, JOINED khi không. */
   private toStudentBatchParam(
     write: StudentWrite,
     base: {
@@ -732,19 +805,20 @@ export class ClassesService {
       studentId: write.item.studentId,
       name: write.item.name,
       email: write.item.email,
-      status: write.token ? 'INACTIVE' : 'JOINED',
+      status: write.status,
       activationTokenHash: write.tokenHash,
     };
   }
 
   /**
-   * Sau khi giao dịch thành công, với dòng INACTIVE: ghi nhật ký org.invite và phát invitationCreated để gửi email
-   * kích hoạt qua Supabase (organizations nghe sự kiện này, RB-95).
+   * Sau khi giao dịch thành công, với dòng INACTIVE (có token) hay mời lại (reinvite): ghi nhật ký org.invite và phát
+   * invitationCreated. Có token (TH2): email kích hoạt qua Supabase, accountId null (organizations nghe sự kiện này,
+   * RB-95). Mời lại (TH1): accountId của người được mời để thông báo lời mời trong ứng dụng, activationToken null.
    */
   private notifyInvited(
     user: AuthUser,
     classroom: ClassroomWithStats,
-    write: StudentWrite & { token: string },
+    write: StudentWrite,
     orgMemberId: string,
   ): void {
     this.audit(user.id, 'org.invite', orgMemberId, classroom.orgId);
@@ -755,7 +829,7 @@ export class ClassesService {
       orgName: classroom.org.name,
       email: write.item.email,
       role: 'LEARNER',
-      accountId: null,
+      accountId: write.token ? null : write.accountId,
       invitedByName: user.name,
       activationToken: write.token,
     };
@@ -784,7 +858,9 @@ export class ClassesService {
    * Quy tắc: chỉ tài khoản đã kích hoạt thật (isActivatedAccount) mới là EXISTING_ACCOUNT, ghi JOINED và nhận thông
    * báo trong ứng dụng. Tài khoản có sẵn mà chưa kích hoạt (kể cả tài khoản Supabase tạo ở lần nhập trước mà giao dịch
    * DB lỗi) xử lý như tài khoản mới: không tạo người dùng Supabase lần nữa, ghi INACTIVE kèm token mới và phát
-   * invitationCreated để gửi email kích hoạt; không tính vào newAccountsCreated (prepareStudentWrite).
+   * invitationCreated để gửi email kích hoạt; không tính vào newAccountsCreated (prepareStudentWrite). Dòng tổ chức
+   * DECLINED hay PENDING quá hạn của tài khoản đã kích hoạt thì mời lại PENDING và phát invitationCreated có accountId
+   * (TH1, RB-32). Email của giảng viên, quản trị viên trong tổ chức bị từ chối (INVALID_EMAIL, RB-43, RB-46).
    * Gói của tổ chức (RB-117): READ_ONLY thì PLAN_READ_ONLY; số người sẽ thành thành viên mới của tổ chức (chưa có dòng
    * org_members hoặc dòng đã từ chối) vượt hạn mức thì ORG_MEMBER_LIMIT, không nhập dòng nào.
    */
@@ -845,13 +921,8 @@ export class ClassesService {
     // (organizations nghe invitationCreated); tài khoản đã có: chỉ thông báo trong ứng dụng (RB-95).
     const addedAccountIds: string[] = [];
     writes.forEach((write, i) => {
-      if (write.token)
-        this.notifyInvited(
-          user,
-          classroom,
-          { ...write, token: write.token },
-          results[i].orgMemberId,
-        );
+      if (write.token || write.reinvite)
+        this.notifyInvited(user, classroom, write, results[i].orgMemberId);
       else addedAccountIds.push(write.accountId);
     });
     this.notifyClassMembersAdded(user, classroom, addedAccountIds);
@@ -945,13 +1016,8 @@ export class ClassesService {
     ]);
 
     this.audit(user.id, 'class.learner_add', classId, orgId);
-    if (write.token)
-      this.notifyInvited(
-        user,
-        classroom,
-        { ...write, token: write.token },
-        orgMemberId,
-      );
+    if (write.token || write.reinvite)
+      this.notifyInvited(user, classroom, write, orgMemberId);
     else this.notifyClassMembersAdded(user, classroom, [write.accountId]);
 
     const member: ClassMemberView = {
@@ -959,7 +1025,7 @@ export class ClassesService {
       name: item.name,
       email: item.email,
       studentId: item.studentId,
-      status: write.token ? 'INACTIVE' : 'JOINED',
+      status: write.status,
       joinedAt: now.toISOString(),
     };
     return { member, accountCreated: write.accountCreated };

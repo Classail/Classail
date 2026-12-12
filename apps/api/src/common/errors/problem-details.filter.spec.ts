@@ -2,9 +2,16 @@
 import { scrubEvent } from './error-tracking';
 import {
   ArgumentsHost,
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
   Logger,
+  MethodNotAllowedException,
   NotFoundException,
   NotImplementedException,
+  PayloadTooLargeException,
+  ServiceUnavailableException,
+  UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import type { ProblemDetails } from '@aquora/contracts';
 import { Type } from 'class-transformer';
@@ -181,14 +188,93 @@ describe('ProblemDetailsFilter', () => {
     });
   });
 
-  it('HttpException của Nest (route không tồn tại) đổi sang mã chung', () => {
+  it('HttpException của Nest (route không tồn tại) đổi sang mã chung và thông báo tiếng Việt, message gốc chỉ vào log', () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
     expect(
       render(new NotFoundException('Cannot GET /api/v1/x')).body,
     ).toMatchObject({
       status: 404,
       code: 'NOT_FOUND',
-      detail: 'Cannot GET /api/v1/x',
+      detail: 'Không tìm thấy đường dẫn.',
     });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('Cannot GET /api/v1/x'),
+    );
+    warn.mockRestore();
+  });
+
+  it('HttpException 4xx khác của Nest (ParseUUIDPipe, body quá lớn...) không lộ message tiếng Anh, mã theo ERROR_CODES', () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    const uuid = render(
+      new BadRequestException('Validation failed (uuid is expected)'),
+    );
+    expect(uuid.body).toMatchObject({
+      status: 400,
+      code: 'VALIDATION_FAILED',
+      title: 'Dữ liệu chưa hợp lệ',
+      detail: 'Dữ liệu gửi lên chưa hợp lệ.',
+    });
+    expect(uuid.body.detail).not.toContain('uuid is expected');
+
+    expect(render(new PayloadTooLargeException()).body).toMatchObject({
+      status: 413,
+      code: 'VALIDATION_FAILED',
+      detail: 'Dữ liệu gửi lên quá lớn.',
+    });
+    expect(render(new UnsupportedMediaTypeException()).body).toMatchObject({
+      status: 415,
+      code: 'VALIDATION_FAILED',
+      detail: 'Định dạng dữ liệu không được hỗ trợ.',
+    });
+    expect(render(new MethodNotAllowedException()).body).toMatchObject({
+      status: 405,
+      code: 'VALIDATION_FAILED',
+      detail: 'Phương thức không được hỗ trợ.',
+    });
+    expect(
+      render(new ForbiddenException('Forbidden resource')).body,
+    ).toMatchObject({
+      status: 403,
+      code: 'VALIDATION_FAILED',
+      detail: 'Bạn không có quyền thực hiện thao tác này.',
+    });
+    // Status 4xx không có trong bảng: câu chung theo khoảng, không phải message gốc.
+    expect(render(new HttpException('I am a teapot', 418)).body).toMatchObject({
+      status: 418,
+      code: 'VALIDATION_FAILED',
+      detail: 'Yêu cầu không hợp lệ.',
+    });
+    warn.mockRestore();
+  });
+
+  it('HttpException 5xx của Nest: INTERNAL_ERROR, thông báo tiếng Việt, message gốc vào log lỗi', () => {
+    const error = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
+    expect(
+      render(new ServiceUnavailableException('Redis down at 10.0.0.5')).body,
+    ).toMatchObject({
+      status: 503,
+      code: 'INTERNAL_ERROR',
+      detail: 'Dịch vụ chưa sẵn sàng. Thử lại sau.',
+    });
+    expect(render(new HttpException('Bad gateway', 502)).body).toMatchObject({
+      status: 502,
+      code: 'INTERNAL_ERROR',
+      detail: 'Máy chủ gặp lỗi. Thử lại sau.',
+    });
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('Redis down at 10.0.0.5'),
+      expect.anything(),
+    );
+    error.mockRestore();
   });
 
   it('lỗi không lường trước: 500 INTERNAL_ERROR, không lộ thông tin bên trong', () => {

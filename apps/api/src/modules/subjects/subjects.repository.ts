@@ -8,6 +8,12 @@ import type {
 
 export const SUBJECTS_REPOSITORY = Symbol('SUBJECTS_REPOSITORY');
 
+/** Lớp sau khi xếp vào môn: kèm số người học đang học (removedAt null) và môn để dựng ClassSummary. */
+export type AssignedClass = Classroom & {
+  _count: { members: number };
+  subject: Pick<Subject, 'id' | 'code'> | null;
+};
+
 /** Một dòng ở trang Môn học của tôi: kèm số lớp, số quiz. */
 export type SubjectListItem = Subject & {
   _count: { classes: number; quizzes: number };
@@ -74,10 +80,11 @@ export interface SubjectsRepository {
   findClassById(classId: string): Promise<Classroom | null>;
   /** Tạo lớp của môn với mã lớp đã sinh; mã trùng thì service sinh lại (giống ClassesService.create). */
   createClass(data: NewSubjectClass): Promise<Classroom>;
+  /** Xếp lớp vào môn; trả lớp kèm số người học đang học và môn vừa xếp để dựng ClassSummary. */
   assignClass(
     classId: string,
     subjectId: string,
     semester: Semester,
     academicYear: string,
-  ): Promise<Classroom>;
+  ): Promise<AssignedClass>;
 }

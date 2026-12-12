@@ -109,7 +109,7 @@ export class PublicQuizzesService {
    * GET /public-quizzes/{id} — thông tin và câu hỏi để tự chơi (P-02).
    * Quy tắc:
    * - không có quiz, hoặc quiz không PUBLISHED và PUBLIC thì QUIZ_NOT_PUBLIC (findPlayable, RB-45);
-   * - câu hỏi không có correctIndex (RB-16) — toPublicQuizDetail;
+   * - câu hỏi không có đáp án (RB-16) — toPublicQuizDetail;
    * - URL ảnh bìa có hạn (RB-101), ratingAverage, ratingCount và `myRating` của tài khoản đang xem (RB-102; khách
    *   thì null). Route mở: `user` chỉ có khi request kèm token hợp lệ.
    */

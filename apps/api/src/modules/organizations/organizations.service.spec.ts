@@ -1514,6 +1514,7 @@ describe('OrganizationsService', () => {
         'act-acc-id',
         'Đoàn Duy',
         'PENDING',
+        NOW,
       );
       expect(res.status).toBe('PENDING');
       expect(events.emit).toHaveBeenCalledWith('audit.action', {
@@ -1559,6 +1560,7 @@ describe('OrganizationsService', () => {
         'acc-student',
         'Sinh viên A',
         'JOINED',
+        NOW,
       );
       expect(activated.status).toBe('JOINED');
     });
@@ -1842,6 +1844,7 @@ describe('OrganizationsService', () => {
         validateEnv({
           NODE_ENV: NodeEnv.Production,
           AUTH_DEV_BYPASS: 'true',
+          TRUST_PROXY: '1',
           DATABASE_URL: 'postgresql://test',
           SUPABASE_URL: 'https://test.supabase.co',
           SUPABASE_SECRET_KEY: 'sb_secret_test',
@@ -1855,11 +1858,11 @@ describe('OrganizationsService', () => {
         validateEnv({
           NODE_ENV: NodeEnv.Production,
           AUTH_DEV_BYPASS: 'false',
+          TRUST_PROXY: '1',
           DATABASE_URL: 'postgresql://test',
           SUPABASE_URL: 'https://test.supabase.co',
           SUPABASE_SECRET_KEY: 'sb_secret_test',
           SUPABASE_JWKS_URL: 'https://test.supabase.co/.well-known/jwks.json',
-          TRUST_PROXY: '1',
         }),
       ).not.toThrow();
     });
@@ -2079,5 +2082,31 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
       expect(tx.orgMember.update).not.toHaveBeenCalled();
       expect(tx.account.updateMany).not.toHaveBeenCalled();
     });
+  });
+
+  it('activate ghi respondedAt theo mốc at của service (clock.now), không tự lấy giờ', async () => {
+    const at = new Date('2026-11-08T09:00:00.000Z');
+    const tx = {
+      orgMember: {
+        update: jest
+          .fn()
+          .mockResolvedValue({ id: 'm1', orgId: ORG, status: 'JOINED' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      account: { update: jest.fn().mockResolvedValue({}) },
+    };
+    await repoWith({
+      $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
+    }).activate('m1', 'acc-student', 'Sinh viên A', 'JOINED', at);
+    expect(tx.orgMember.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: 'JOINED', respondedAt: at }),
+      }),
+    );
+    expect(tx.orgMember.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ respondedAt: at }),
+      }),
+    );
   });
 });

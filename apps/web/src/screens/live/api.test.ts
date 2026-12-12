@@ -1,3 +1,4 @@
+import { ApiError } from '@aquora/web-core/api';
 import { tr } from '@aquora/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import {
@@ -6,6 +7,7 @@ import {
   getParticipantToken,
   getRoomInfo,
   liveApi,
+  liveErrorText,
   saveParticipantToken,
   saveRoomInfo,
 } from './api';
@@ -16,11 +18,11 @@ jest.mock('@aquora/web-core/supabase', () => ({
 }));
 
 const fetchMock = jest.fn();
-const json = (status: number, body: unknown) =>
+const json = (status: number, body: unknown, headers?: HeadersInit) =>
   ({
     ok: status >= 200 && status < 300,
     status,
-    headers: new Headers(),
+    headers: new Headers(headers),
     json: async () => body,
     text: async () => (body === undefined ? '' : JSON.stringify(body)),
   }) as unknown as Response;
@@ -71,7 +73,7 @@ describe('liveApi qua lớp gọi REST chung (SCRUM-289)', () => {
     expect(sentHeaders().get('X-Participant-Token')).toBeNull();
   });
 
-  it('lỗi máy chủ thành LiveApiError giữ mã, câu lỗi và lỗi từng trường; mất mạng là status 0', async () => {
+  it('lỗi máy chủ là ApiError của lib/api (LiveApiError) giữ mã, câu lỗi và lỗi từng trường; mất mạng là status 0', async () => {
     fetchMock.mockResolvedValueOnce(
       json(400, {
         code: 'VALIDATION_FAILED',
@@ -83,6 +85,7 @@ describe('liveApi qua lớp gọi REST chung (SCRUM-289)', () => {
       .answer('s-1', 'tok-an', 0, { choices: [0] })
       .catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(LiveApiError);
+    expect(failure).toBeInstanceOf(ApiError);
     expect(failure).toMatchObject({
       status: 400,
       code: 'VALIDATION_FAILED',
@@ -93,8 +96,27 @@ describe('liveApi qua lớp gọi REST chung (SCRUM-289)', () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await expect(liveApi.lookup('123456')).rejects.toMatchObject({
       status: 0,
-      message: tr(bLivePlayer, 'api.network'),
+      code: 'NETWORK',
     });
+  });
+
+  it('429 kèm Retry-After thành ApiError RATE_LIMITED có retryAfter; liveErrorText giữ câu lỗi', async () => {
+    fetchMock.mockResolvedValue(
+      json(429, { code: 'RATE_LIMITED' }, { 'Retry-After': '7' }),
+    );
+    const failure = await liveApi.lookup('123456').catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ status: 429, retryAfter: 7 });
+    expect(liveErrorText(failure, 'dự phòng')).toBe(
+      (failure as ApiError).message,
+    );
+  });
+
+  it('liveErrorText: lỗi khác ApiError giữ message, không phải Error thì dùng câu dự phòng', () => {
+    expect(liveErrorText(new Error('socket đóng'), 'dự phòng')).toBe(
+      'socket đóng',
+    );
+    expect(liveErrorText('x', 'dự phòng')).toBe('dự phòng');
   });
 
   it('204 trả undefined', async () => {
@@ -104,23 +126,42 @@ describe('liveApi qua lớp gọi REST chung (SCRUM-289)', () => {
 });
 
 describe('lưu token và thông tin phòng khi trình duyệt chặn localStorage (SCRUM-289)', () => {
-  it('không ném lỗi; đọc lại trả null', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('không ném lỗi; vé và phòng còn giữ trong tab này, xoá rồi thì đọc lại trả null', () => {
     const blocked = () => {
       throw new DOMException('Bị chặn', 'SecurityError');
     };
-    const spies = [
-      jest.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked),
-      jest.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked),
-      jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(blocked),
-    ];
-    try {
-      expect(() => saveParticipantToken('s-1', 'tok-an')).not.toThrow();
-      expect(getParticipantToken('s-1')).toBeNull();
-      expect(() => clearParticipantToken('s-1')).not.toThrow();
-      expect(() => saveRoomInfo('s-1', '123456', 'CSC10004')).not.toThrow();
-      expect(getRoomInfo('s-1')).toBeNull();
-    } finally {
-      spies.forEach((spy) => spy.mockRestore());
-    }
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+    jest.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
+    jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(blocked);
+    expect(saveParticipantToken('s-1', 'tok-an')).toBe(false);
+    expect(saveRoomInfo('s-1', '123456', 'CSC10004')).toBe(false);
+    expect(getParticipantToken('s-1')).toBe('tok-an');
+    expect(getRoomInfo('s-1')).toEqual({ pin: '123456', title: 'CSC10004' });
+    expect(() => clearParticipantToken('s-1')).not.toThrow();
+    expect(getParticipantToken('s-1')).toBeNull();
+  });
+
+  it('setItem ném lỗi: báo không lưu được nhưng tab này vẫn đọc lại được vé và phòng', () => {
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    expect(saveParticipantToken('live-1', 'tok-1')).toBe(false);
+    expect(saveRoomInfo('live-1', '123456', 'CSC10004 · Ôn tập')).toBe(false);
+    expect(getParticipantToken('live-1')).toBe('tok-1');
+    expect(getRoomInfo('live-1')).toEqual({
+      pin: '123456',
+      title: 'CSC10004 · Ôn tập',
+    });
+  });
+
+  it('lưu được thì trả true và đọc từ localStorage', () => {
+    expect(saveParticipantToken('live-2', 'tok-2')).toBe(true);
+    expect(localStorage.getItem('aq-live-token-live-2')).toBe('tok-2');
+    expect(getParticipantToken('live-2')).toBe('tok-2');
   });
 });

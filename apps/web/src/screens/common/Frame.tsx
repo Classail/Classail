@@ -1,7 +1,7 @@
 'use client';
 
 import { Link } from '@aquora/web-core/router';
-import { useIsMobile } from '../../mock/demo';
+import { useIsMobile } from '../../lib/useIsMobile';
 import { P } from '../../routes';
 import { PublicShell } from '../../shells';
 import { BrandLockup, IllClassroom } from '@aquora/ui';

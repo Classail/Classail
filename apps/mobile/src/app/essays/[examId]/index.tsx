@@ -30,6 +30,11 @@ import {
   documentScannerAvailable,
   scanDocumentPages,
 } from '../../../scan/document-scanner';
+import {
+  IMAGE_TOO_LARGE_MESSAGE,
+  imageTooLarge,
+  readImageBytes,
+} from '../../../scan/image-limits';
 import { ESSAY_SCRIPT_STATUS_LABEL } from '../../../scan/labels';
 import { useScanQueue } from '../../../scan/queue-context';
 import { QueueNotices } from '../../../components/queue-notices';
@@ -100,8 +105,21 @@ export default function EssayExamScreen() {
   const scan = async () => {
     try {
       const uris = await scanDocumentPages();
-      for (const uri of uris) await queue.enqueue(examId, uri, 'essay');
-      if (uris.length) void queue.process();
+      let tooLarge = 0;
+      for (const uri of uris) {
+        // Máy 48 MP cho ảnh quá 10 MB: máy chủ từ chối (413), nên chặn ngay khi chụp.
+        if (imageTooLarge(await readImageBytes(uri))) {
+          tooLarge += 1;
+          continue;
+        }
+        await queue.enqueue(examId, uri, 'essay');
+      }
+      if (tooLarge)
+        Alert.alert(
+          `${tooLarge} trang chưa được nhận`,
+          IMAGE_TOO_LARGE_MESSAGE,
+        );
+      if (uris.length > tooLarge) void queue.kick();
     } catch {
       Alert.alert(
         'Không mở được trình quét',

@@ -1,5 +1,5 @@
 import { Injectable, NotImplementedException } from '@nestjs/common';
-import type { AnyQuestionSnapshot } from '@aquora/contracts';
+import type { AnswerValue, AnyQuestionSnapshot } from '@aquora/contracts';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
@@ -21,8 +21,17 @@ import type {
 
 // Gợi ý include dùng chung khi viết thân hàm:
 //   classroom: { select: { name: true, orgId: true } }
-//   attempts: { include: { answers: true } }
+//   attempts: { include: { _count: { select: { answers: { where: ANSWERED_ANSWER } } } } } (màn theo dõi: chỉ đếm)
+//   answers: true (chỉ khi cần chấm hay trả câu trả lời cho người làm)
 // Giao dịch: this.prisma.db.$transaction(async (tx) => { … }). Ghi có điều kiện: updateMany(where …) rồi xem count.
+
+/**
+ * Dòng câu trả lời còn giá trị: choice khác null hoặc response khác null (bỏ chọn ghi choice null và response
+ * NULL). Cùng tiêu chí với toAnswerArray ở mapper; dùng cho _count ở màn theo dõi và thẻ của người học.
+ */
+const ANSWERED_ANSWER = {
+  OR: [{ choice: { not: null } }, { response: { not: Prisma.AnyNull } }],
+} satisfies Prisma.AttemptAnswerWhereInput;
 
 @Injectable()
 export class AssignmentsPrismaRepository implements AssignmentsRepository {
@@ -38,6 +47,11 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         },
       },
     },
+  } as const;
+
+  /** Lượt làm cho màn theo dõi T-08: chỉ đếm câu đã trả lời, không tải câu trả lời (RB-30). */
+  private readonly attemptProgressInclude = {
+    _count: { select: { answers: { where: ANSWERED_ANSWER } } },
   } as const;
 
   /**
@@ -91,7 +105,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
       include: {
         classroom: { select: { name: true, orgId: true } },
         recipients: { include: this.recipientInclude },
-        attempts: { include: { answers: true } },
+        attempts: { include: this.attemptProgressInclude },
       },
     });
   }
@@ -147,7 +161,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
           orderBy: { name: 'asc' },
           include: this.recipientInclude,
         },
-        attempts: { include: { answers: true } },
+        attempts: { include: this.attemptProgressInclude },
       },
     });
   }
@@ -179,14 +193,20 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
             orderBy: { name: 'asc' },
             include: this.recipientInclude,
           },
-          attempts: { include: { answers: true } },
+          attempts: { include: this.attemptProgressInclude },
         },
       });
     });
   }
 
-  listForRecipient(accountId: string): Promise<MyAssignmentItem[]> {
-    return this.prisma.db.assignment.findMany({
+  /**
+   * Thẻ S-01 tải nhẹ: không kéo bản chụp câu hỏi (JSON, có thể hàng chục KB mỗi bài) và câu trả lời của mọi bài
+   * từng được giao. Ba câu truy vấn nhỏ: danh sách bài kèm lượt của tôi (chỉ đếm câu đã trả lời); số câu đếm
+   * bằng jsonb_array_length ngay trong database; bản chụp và câu trả lời chỉ cho bài CLOSED có lượt (để tính
+   * correctCount sau công bố, RB-16).
+   */
+  async listForRecipient(accountId: string): Promise<MyAssignmentItem[]> {
+    const items = await this.prisma.db.assignment.findMany({
       where: {
         OR: [
           { classId: null, recipients: { some: { accountId } } },
@@ -209,13 +229,79 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         ],
       },
       orderBy: { openedAt: 'desc' },
-      include: {
+      select: {
+        id: true,
+        title: true,
+        classId: true,
+        status: true,
+        openedAt: true,
         classroom: { select: { name: true, orgId: true } },
         attempts: {
           where: { accountId },
-          include: { answers: true },
+          select: {
+            id: true,
+            status: true,
+            _count: { select: { answers: { where: ANSWERED_ANSWER } } },
+          },
         },
       },
+    });
+    if (items.length === 0) return [];
+
+    const ids = items.map((item) => item.id);
+    const counts = await this.prisma.db.$queryRaw<
+      Array<{ id: string; questionCount: number }>
+    >`
+      SELECT id, jsonb_array_length(questions)::int AS "questionCount"
+      FROM assignments
+      WHERE id IN (${Prisma.join(ids)})
+    `;
+    const questionCountOf = new Map(
+      counts.map((row) => [row.id, row.questionCount]),
+    );
+
+    const closedIds = items
+      .filter((item) => item.status === 'CLOSED' && item.attempts.length > 0)
+      .map((item) => item.id);
+    const closed = closedIds.length
+      ? await this.prisma.db.assignment.findMany({
+          where: { id: { in: closedIds } },
+          select: {
+            id: true,
+            questions: true,
+            attempts: {
+              where: { accountId },
+              select: {
+                id: true,
+                answers: {
+                  select: { questionIndex: true, choice: true, response: true },
+                },
+              },
+            },
+          },
+        })
+      : [];
+    const closedOf = new Map(closed.map((item) => [item.id, item]));
+
+    return items.map((item) => {
+      const graded = closedOf.get(item.id);
+      return {
+        id: item.id,
+        title: item.title,
+        classId: item.classId,
+        status: item.status,
+        openedAt: item.openedAt,
+        classroom: item.classroom,
+        questionCount: questionCountOf.get(item.id) ?? 0,
+        questions: graded?.questions ?? null,
+        attempts: item.attempts.map((attempt) => ({
+          id: attempt.id,
+          status: attempt.status,
+          answeredCount: attempt._count.answers,
+          answers:
+            graded?.attempts.find((a) => a.id === attempt.id)?.answers ?? null,
+        })),
+      };
     });
   }
 
@@ -310,7 +396,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     choice: number | null,
     expectedVersion: number,
     at: Date,
-    response?: import('@aquora/contracts').AnswerValue | null,
+    response?: AnswerValue | null,
   ): Promise<SavedAnswer | null> {
     return this.prisma.db.$transaction(async (tx) => {
       // Cùng khóa dòng bài giao với closeWithAttempts để save có thứ tự hiệu lực rõ ràng.
@@ -327,7 +413,8 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         data: { version: { increment: 1 } },
       });
       if (updated.count === 0) return null;
-      // undefined: giữ nguyên cột response; null: ghi SQL NULL (Prisma.DbNull) để xoá câu trả lời cũ.
+      // response thiếu (undefined): giữ nguyên cột; null: xoá câu trả lời đã lưu (ghi NULL, không phải JSON null)
+      // để toAnswerArray coi là chưa trả lời và chấm BLANK khi đóng bài (RB-13, RB-15).
       const answerData = {
         choice,
         updatedAt: at,
@@ -426,7 +513,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
             orderBy: { name: 'asc' },
             include: this.recipientInclude,
           },
-          attempts: { include: { answers: true } },
+          attempts: { include: this.attemptProgressInclude },
         },
       });
     });

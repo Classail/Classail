@@ -21,7 +21,7 @@ import {
   toast,
 } from '@aquora/ui';
 import type { NotificationView, Paginated } from '@aquora/contracts';
-import { useIsMobile } from '../../mock/demo';
+import { useIsMobile } from '../../lib/useIsMobile';
 import { api, errorMessage } from '@aquora/web-core/api';
 import { useApiQuery } from '@aquora/web-core/query';
 import { useMe, useSession } from '@aquora/web-core/session';

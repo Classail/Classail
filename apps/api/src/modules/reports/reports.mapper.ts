@@ -270,12 +270,13 @@ export function toReportCsvRow(
 /**
  * Ghép bảng thành chuỗi CSV, giống downloadCsv ở apps/web/src/screens/teacher/format.ts:
  * BOM UTF-8 ở đầu (Excel đọc đúng tiếng Việt), mỗi ô trong ngoặc kép, dấu `"` nhân đôi, phân cách dấu phẩy, xuống dòng `\n`.
- * Ô chữ bắt đầu bằng = + - @ thì thêm `'` phía trước để Excel không chạy công thức (tên do khách tự đặt).
+ * Ô chữ bắt đầu bằng = + - @ hoặc tab, CR thì thêm `'` phía trước để Excel không chạy công thức (tên do khách tự đặt;
+ * tab và CR đứng đầu là cách lách bộ lọc ký tự đầu của bảng tính).
  */
 export function toCsv(rows: readonly (readonly (string | number)[])[]): string {
   const escapeCell = (v: string | number): string => {
     let s = String(v ?? '');
-    if (typeof v === 'string' && /^[=+\-@]/.test(s)) {
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) {
       s = `'${s}`;
     }
     return `"${s.replace(/"/g, '""')}"`;

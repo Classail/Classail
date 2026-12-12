@@ -44,7 +44,7 @@ Câu gửi người làm (`AnyQuestionForPlayer`) không có đáp án và khôn
 
 ## 4. Chấm
 
-`gradeAnswer(snapshot, answer)` ở contracts trả `CORRECT`, `WRONG`, `BLANK` hoặc `UNGRADED`. Web (tự chơi, dữ liệu mẫu) và API dùng chung hàm này nên chấm giống nhau. Câu trả lời sai định dạng tính `WRONG`, không ném lỗi; DTO kiểm tra định dạng trước khi lưu.
+`gradeAnswer(snapshot, answer)` ở contracts trả `CORRECT`, `WRONG`, `BLANK` hoặc `UNGRADED`. Web (tự chơi, dữ liệu mẫu) và API dùng chung hàm này nên chấm giống nhau. Câu trả lời sai định dạng (sai khoá, chỉ số ngoài khoảng, `choices` không phải mảng, `text` không phải chuỗi…) tính `WRONG`, không bao giờ ném lỗi, để một dòng hỏng trong database không làm kết quả hay báo cáo trả 500. Trước khi lưu, API kiểm tra cấu trúc bằng `validateAnswerValue(snapshot, value, { partial })` ở contracts: live (`partial` false) đòi trả lời trọn vẹn; bài tự làm (`partial: true`) nhận câu trả lời dở dang (`choices` rỗng, `text` rỗng, `matches` còn `null`) vì lưu dần (RB-13); sai cấu trúc trả `400 VALIDATION_FAILED`.
 
 Điền đáp án chuẩn hoá bằng `normalizeFillIn`: gộp khoảng trắng và bỏ ở hai đầu (hoặc bỏ hết nếu `ignoreWhitespace`), đổi chữ thường nếu không phân biệt hoa thường, bỏ dấu và đổi đ thành d nếu `ignoreDiacritics`. `numeric` so theo giá trị bằng `parseNumericAnswer` ("0,5" khớp "0.50").
 

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { KeywordGameContent } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -143,6 +144,21 @@ describe('GamesService (RB-83)', () => {
     expect(ok).toMatchObject({ valid: true, issues: [], itemCount: 3 });
   });
 
+  it('body trống thì VALIDATION_FAILED, không ghi database (không đổi updatedAt)', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(game());
+    await expect(service.update(HA, GAME_ID, {})).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+      message: 'Cần gửi ít nhất một thay đổi.',
+    });
+    expect(repo.update).not.toHaveBeenCalled();
+    repo.update.mockImplementation(async (_id, p) => game({ ...p }));
+    await expect(
+      service.update(HA, GAME_ID, { title: 'Ôn tập mới' }),
+    ).resolves.toMatchObject({ title: 'Ôn tập mới' });
+    expect(repo.update).toHaveBeenCalledWith(GAME_ID, { title: 'Ôn tập mới' });
+  });
+
   it('nội dung khác loại hay sai cấu trúc thì VALIDATION_FAILED', async () => {
     const { service, repo } = await setup();
     repo.findById.mockResolvedValue(game());
@@ -259,5 +275,38 @@ describe('GamesService ảnh Lật tranh (RB-85)', () => {
     await service.remove(HA, GAME_ID);
     expect(repo.delete).toHaveBeenCalledWith(GAME_ID);
     expect(images.remove).toHaveBeenCalledWith(['games/x/anh.jpg']);
+  });
+
+  it('kho ảnh lỗi khi xoá ảnh cũ thì chỉ ghi log: xoá trò chơi, thay ảnh, bỏ ảnh vẫn hoàn tất', async () => {
+    const { service, repo, images } = await setup();
+    const withImage = () => game({ ...picture(), imagePath: 'games/x/cu.jpg' });
+    repo.findById.mockResolvedValue(withImage());
+    repo.update.mockImplementation(async (_id, p) =>
+      game({ ...withImage(), ...p } as never),
+    );
+    images.remove.mockRejectedValue(new Error('storage down'));
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    await expect(service.remove(HA, GAME_ID)).resolves.toBeUndefined();
+    expect(repo.delete).toHaveBeenCalledWith(GAME_ID);
+    await expect(
+      service.putImage(HA, GAME_ID, {
+        buffer: Buffer.from('anh'),
+        mimetype: 'image/png',
+        size: 10,
+      }),
+    ).resolves.toMatchObject({ imageUrl: 'https://ky/anh' });
+    expect(repo.update).toHaveBeenLastCalledWith(GAME_ID, {
+      imagePath: 'games/x/anh.jpg',
+    });
+    await expect(service.removeImage(HA, GAME_ID)).resolves.toMatchObject({
+      imageUrl: null,
+    });
+    expect(repo.update).toHaveBeenLastCalledWith(GAME_ID, { imagePath: null });
+    expect(images.remove).toHaveBeenCalledTimes(3);
+    expect(warn).toHaveBeenCalledTimes(3);
+    warn.mockRestore();
   });
 });

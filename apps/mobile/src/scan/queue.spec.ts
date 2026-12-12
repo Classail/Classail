@@ -2,9 +2,12 @@ import type { PaperSheetView } from '@aquora/contracts';
 import { ApiError, NETWORK_ERROR } from '../lib/api';
 import {
   classifyError,
+  dropMessage,
   expiringSoon,
+  MIN_WAKE_MS,
   QUEUE_MAX_AGE_MS,
   retryDelayMs,
+  retryWaitMs,
   UploadQueue,
   type QueueItem,
   type Uploader,
@@ -183,6 +186,36 @@ describe('UploadQueue', () => {
     expect(outcomes).toEqual([{ kind: 'expired', id: 'cu', examId: EXAM }]);
   });
 
+  it('429 có Retry-After: hẹn thử lại đúng số giây máy chủ yêu cầu', async () => {
+    const upload = jest.fn(async () => {
+      throw new ApiError(429, 'RATE_LIMITED', 'Gọi quá nhiều lần', [], 30);
+    });
+    const { queue, mem } = setup(upload);
+    await queue.enqueue(EXAM, 'a.jpg');
+    await queue.process();
+    expect(mem.saved()[0]).toMatchObject({
+      attempts: 1,
+      nextAttemptAt: '2026-11-21T08:00:30.000Z',
+    });
+    expect(retryWaitMs(new ApiError(503, 'INTERNAL_ERROR', ''), 1)).toBe(2000);
+  });
+
+  it('ảnh quá lớn (413 của multer hay PAPER_SHEET_IMAGE_INVALID): bỏ ảnh, báo tiếng Việt', async () => {
+    const { queue, mem, outcomes } = setup(async () => {
+      throw new ApiError(413, 'VALIDATION_FAILED', 'File too large');
+    });
+    await queue.enqueue(EXAM, 'a.jpg');
+    await queue.process();
+    expect(mem.saved()).toEqual([]);
+    expect(outcomes[0]).toMatchObject({
+      kind: 'dropped',
+      message: expect.stringContaining('Ảnh quá lớn'),
+    });
+    expect(
+      dropMessage(new ApiError(422, 'PAPER_SHEET_IMAGE_INVALID', 'x')),
+    ).toContain('Ảnh quá lớn');
+  });
+
   it('gọi process chồng nhau thì chỉ chạy một lượt (không gửi một ảnh hai lần)', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
@@ -197,6 +230,64 @@ describe('UploadQueue', () => {
     release();
     await Promise.all([first, second]);
     expect(upload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('UploadQueue.kick (tự hẹn thử lại)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('sau đăng nhập gặp 503: tự hẹn lần thử lại theo nextAttemptAt, không cần ai gọi lại', async () => {
+    let fail = true;
+    const upload = jest.fn(async (i: QueueItem) => {
+      if (fail) throw new ApiError(503, 'INTERNAL_ERROR', 'Máy chủ bận');
+      return sheet(i.id);
+    });
+    const { queue, advance, outcomes } = setup(upload);
+    queue.setAccount('gv-a');
+    await queue.enqueue(EXAM, 'a.jpg');
+    // Đăng nhập xong: provider gọi kick() (trước đây gọi process() và ảnh lỗi nằm chờ mãi).
+    await queue.kick();
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(1);
+
+    fail = false;
+    advance(retryDelayMs(1));
+    await jest.advanceTimersByTimeAsync(retryDelayMs(1));
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(outcomes.at(-1)).toMatchObject({ kind: 'uploaded', id: 'id-1' });
+    // Hàng đợi rỗng: không hẹn thêm.
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('kick khi đang chạy: chạy thêm một lượt ngay sau đó (ảnh vừa chụp thêm)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const upload = jest.fn(async (i: QueueItem) => {
+      await gate;
+      return sheet(i.id);
+    });
+    const { queue } = setup(upload);
+    await queue.enqueue(EXAM, 'a.jpg');
+    const first = queue.kick();
+    await queue.enqueue(EXAM, 'b.jpg');
+    const second = queue.kick();
+    release();
+    await Promise.all([first, second]);
+    await jest.advanceTimersByTimeAsync(MIN_WAKE_MS);
+    expect(upload).toHaveBeenCalledTimes(2);
+  });
+
+  it('stop() huỷ lần chạy đã hẹn', async () => {
+    const upload = jest.fn(async () => {
+      throw new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR);
+    });
+    const { queue } = setup(upload);
+    await queue.enqueue(EXAM, 'a.jpg');
+    await queue.kick();
+    expect(jest.getTimerCount()).toBe(1);
+    queue.stop();
+    expect(jest.getTimerCount()).toBe(0);
   });
 });
 

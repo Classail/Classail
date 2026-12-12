@@ -1,9 +1,12 @@
 import {
   DEFAULT_ESSAY_MODEL,
+  DEFAULT_ESSAY_TIMEOUT_MS,
   EssayGraderError,
   GeminiEssayGrader,
+  MAX_TRANSCRIPT_CHARS,
   estimateCostUsd,
   normalizeSuggestion,
+  retryable,
 } from './essay-exams.grader';
 
 // Bộ chấm Gemini với SDK giả lập: kiểm tra yêu cầu gửi đi (ảnh, schema, mức suy nghĩ) và cách đọc kết quả. Không gọi API.
@@ -119,6 +122,39 @@ describe('normalizeSuggestion', () => {
     expect(() => normalizeSuggestion({ transcript: 1 }, RUBRIC)).toThrow(
       EssayGraderError,
     );
+  });
+
+  it('chữ chép dài quá 20 000 ký tự thì cắt', () => {
+    const r = normalizeSuggestion(
+      { ...GOOD, transcript: 'a'.repeat(MAX_TRANSCRIPT_CHARS + 5) },
+      RUBRIC,
+    );
+    expect(r.transcript).toHaveLength(MAX_TRANSCRIPT_CHARS);
+  });
+});
+
+describe('retryable', () => {
+  it('chỉ thử lại 429, 5xx, mất kết nối, hết thời gian chờ; lỗi lập trình thì không', () => {
+    expect(retryable(new ApiError(429))).toBe(true);
+    expect(retryable(new ApiError(503))).toBe(true);
+    expect(retryable(new ApiError(400))).toBe(false);
+    expect(
+      retryable(Object.assign(new Error('x'), { code: 'ECONNRESET' })),
+    ).toBe(true);
+    expect(
+      retryable(
+        Object.assign(new TypeError('fetch failed'), {
+          cause: { code: 'ETIMEDOUT' },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      retryable(Object.assign(new Error('x'), { name: 'AbortError' })),
+    ).toBe(true);
+    expect(
+      retryable(new TypeError('Cannot read properties of undefined')),
+    ).toBe(false);
+    expect(retryable('lỗi lạ')).toBe(false);
   });
 });
 
@@ -242,6 +278,56 @@ describe('GeminiEssayGrader', () => {
       },
     });
     expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('lỗi lập trình (TypeError) thì báo ngay, không thử lại; mất kết nối thì thử lại', async () => {
+    const g = grader();
+    generateContent.mockRejectedValue(new TypeError('x is not a function'));
+    await expect(g.suggest(input)).rejects.toMatchObject({
+      code: 'API_ERROR',
+      usage: expect.objectContaining({ attempts: 1 }),
+      httpStatus: null,
+    });
+    expect(generateContent).toHaveBeenCalledTimes(1);
+    generateContent.mockReset();
+    generateContent
+      .mockRejectedValueOnce(
+        Object.assign(new TypeError('fetch failed'), {
+          cause: { code: 'ECONNRESET' },
+        }),
+      )
+      .mockResolvedValueOnce(reply(GOOD));
+    await expect(g.suggest(input)).resolves.toMatchObject({
+      usage: expect.objectContaining({ attempts: 2 }),
+    });
+  });
+
+  it('yêu cầu treo quá thời gian chờ thì huỷ, thử lại rồi báo API_ERROR, trả chỗ cho hàng đợi', async () => {
+    jest.useFakeTimers();
+    try {
+      const g = grader({ GEMINI_API_KEY: 'gm', ESSAY_AI_TIMEOUT_MS: '5000' });
+      expect(g.timeoutMs).toBe(5000);
+      expect(grader().timeoutMs).toBe(DEFAULT_ESSAY_TIMEOUT_MS);
+      // SDK không bao giờ trả lời.
+      generateContent.mockImplementation(() => new Promise(() => undefined));
+      const result = g.suggest(input);
+      const settled = result.catch((e: unknown) => e);
+      // Mỗi lần hết giờ lại hẹn lần thử sau; chạy hết chuỗi hẹn giờ (3 lần gửi, 2 lần chờ thử lại).
+      await jest.runAllTimersAsync();
+      const error = (await settled) as EssayGraderError;
+      expect(error).toMatchObject({
+        code: 'API_ERROR',
+        usage: expect.objectContaining({ attempts: 3 }),
+        httpStatus: null,
+      });
+      expect(error.message).toContain('5000 ms');
+      expect(generateContent).toHaveBeenCalledTimes(3);
+      const signal = generateContent.mock.calls[0][0].config
+        .abortSignal as AbortSignal;
+      expect(signal.aborted).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('hết lượt thử lại khi 503 thì lỗi ghi đủ 3 lần gửi (SCRUM-182)', async () => {

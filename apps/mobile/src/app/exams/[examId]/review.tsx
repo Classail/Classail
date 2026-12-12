@@ -1,5 +1,5 @@
 import type { Paginated, PaperSheetView } from '@aquora/contracts';
-import { Link, Stack, useLocalSearchParams } from 'expo-router';
+import { Link, Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import {
   FlatList,
   Pressable,
@@ -10,11 +10,13 @@ import {
 import { Card, StateView, text } from '../../../components/ui';
 import { api } from '../../../lib/api';
 import { fetchAllPages, MAX_PAGE_SIZE } from '../../../lib/paging';
+import { useSession } from '../../../lib/session';
 import { useApi } from '../../../lib/use-api';
 import { ISSUE_LABEL, sheetSummary } from '../../../scan/labels';
 import { colors, space } from '../../../theme';
 
 export default function ReviewQueueScreen() {
+  const { status } = useSession();
   const { examId } = useLocalSearchParams<{ examId: string }>();
   // Lấy đủ mọi trang của hàng chờ, không chỉ 100 phiếu đầu (RB-74).
   const sheets = useApi(
@@ -27,6 +29,7 @@ export default function ReviewQueueScreen() {
     [examId],
   );
 
+  if (status === 'signedOut') return <Redirect href="/login" />;
   if (sheets.loading)
     return <StateView kind="loading" title="Đang tải hàng chờ…" />;
   if (sheets.error && !sheets.data)

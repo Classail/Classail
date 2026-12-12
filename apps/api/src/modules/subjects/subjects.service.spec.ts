@@ -278,17 +278,24 @@ describe('SubjectsService', () => {
         academicYear: '2026-2027',
         archivedAt: null,
         createdAt: NOW,
+        _count: { members: 37 },
+        subject: { id: subject().id, code: 'CSC10004' },
       };
       repo.findById.mockResolvedValue(subject());
       repo.findClassById.mockResolvedValue(unclassified);
       repo.assignClass.mockResolvedValue(assigned);
 
+      // memberCount là số người đang học do repository đếm, không phải 0 cố định.
       await expect(
         service.assignClass(HA, subject().id, unclassified.id, {
           semester: 'HK1',
           academicYear: '2026-2027',
         }),
-      ).resolves.toMatchObject({ subjectId: subject().id });
+      ).resolves.toMatchObject({
+        subjectId: subject().id,
+        subjectCode: 'CSC10004',
+        memberCount: 37,
+      });
 
       repo.findClassById.mockResolvedValue({
         ...unclassified,

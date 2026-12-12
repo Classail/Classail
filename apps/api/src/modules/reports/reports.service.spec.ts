@@ -1727,13 +1727,15 @@ describe('ReportsService', () => {
       ).rejects.toMatchObject({ code: 'NOT_OWNER' });
     });
 
-    it('CSV có BOM UTF-8, ô trong ngoặc kép, dấu " nhân đôi, chặn ô bắt đầu bằng = + - @', () => {
+    it('CSV có BOM UTF-8, ô trong ngoặc kép, dấu " nhân đôi, chặn ô bắt đầu bằng = + - @ tab CR', () => {
       const csv = toCsv([
         ['Người tham gia', 'Điểm'],
         ['=SUM(A1)', 100],
         ['+1+1', 50],
         ['-2+5', 0],
         ['@cmd', 0],
+        ['\t=1+1', 0],
+        ['\r=2+2', 0],
         ['Nguyễn "Hà"', 300],
       ]);
 
@@ -1742,6 +1744,8 @@ describe('ReportsService', () => {
       expect(csv).toContain('"\'+1+1","50"');
       expect(csv).toContain('"\'-2+5","0"');
       expect(csv).toContain('"\'@cmd","0"');
+      expect(csv).toContain('"\'\t=1+1","0"');
+      expect(csv).toContain('"\'\r=2+2","0"');
       expect(csv).toContain('"Nguyễn ""Hà""","300"');
     });
   });

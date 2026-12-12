@@ -4,13 +4,22 @@ import { signOut } from './supabase';
 import { startSession, useSession } from './session';
 import { api } from './api';
 
+type AuthListener = (
+  event: string,
+  session: { user: { id: string } } | null,
+) => void;
+/** Hàm theo dõi đăng nhập mà startSession đăng ký với Supabase; test gọi để giả lập sự kiện. */
+let authListener: AuthListener | null = null;
+
 jest.mock('./supabase', () => ({
   getSupabase: () => ({
     auth: {
       getSession: async () => ({
         data: { session: { access_token: 'token-test' } },
       }),
-      onAuthStateChange: jest.fn(),
+      onAuthStateChange: (fn: AuthListener) => {
+        authListener = fn;
+      },
     },
   }),
   signOut: jest.fn(),
@@ -186,5 +195,45 @@ describe('403 TERMS_NOT_ACCEPTED ở request bất kỳ (RB-62)', () => {
       String(url).endsWith('/me'),
     );
     expect(meCalls.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('startSession: sự kiện đăng nhập của Supabase', () => {
+  const fetchMock = jest.fn();
+  const meCalls = () =>
+    fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/me')).length;
+  /** Chờ load() đi qua authHeaders (async) tới lúc gọi fetch. */
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  beforeEach(() => {
+    fetchMock.mockReset().mockResolvedValue(ok(me));
+    global.fetch = fetchMock as typeof fetch;
+    useSession.setState({
+      me: null,
+      status: 'loading',
+      error: '',
+      waking: false,
+    });
+  });
+
+  it('SIGNED_IN khi tab focus lại (cùng tài khoản) không gọi lại /me; đổi tài khoản hay SIGNED_OUT thì tải lại', async () => {
+    startSession();
+    expect(authListener).not.toBeNull();
+    await useSession.getState().load();
+    await flush();
+    expect(useSession.getState().me?.id).toBe('acc-1');
+    const before = meCalls();
+
+    authListener?.('SIGNED_IN', { user: { id: 'acc-1' } });
+    await flush();
+    expect(meCalls()).toBe(before);
+
+    authListener?.('SIGNED_IN', { user: { id: 'acc-2' } });
+    await flush();
+    expect(meCalls()).toBe(before + 1);
+
+    authListener?.('SIGNED_OUT', null);
+    await flush();
+    expect(meCalls()).toBe(before + 2);
   });
 });

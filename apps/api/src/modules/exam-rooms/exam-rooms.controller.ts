@@ -36,6 +36,21 @@ import {
 import { ExamRoomsService } from './exam-rooms.service';
 
 /**
+ * Content-Disposition cho tên tệp có dấu (RFC 6266): `filename` bản ASCII không dấu cho client cũ, `filename*` bản
+ * UTF-8 mã hoá phần trăm cho trình duyệt.
+ */
+export function attachmentDisposition(filename: string): string {
+  const ascii = filename
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/[^\x20-\x7e]/g, '_')
+    .replace(/["\\]/g, '_');
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+}
+
+/**
  * Controller chỉ khai báo route và gọi đúng một hàm service. Hai gốc đường dẫn (/exam-rooms, /exam-seatings) nên
  * @Controller() để trống. Endpoint: docs/backend/rest-api.md, mục Exam rooms.
  */
@@ -230,7 +245,7 @@ export class ExamRoomsController {
     const file = await this.rooms.pdf(user, seatingId, query);
     return new StreamableFile(file.data, {
       type: 'application/pdf',
-      disposition: `attachment; filename="${encodeURIComponent(file.filename)}"`,
+      disposition: attachmentDisposition(file.filename),
     });
   }
 

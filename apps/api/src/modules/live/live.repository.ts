@@ -27,6 +27,12 @@ export type ParticipantWithAnswers = LiveParticipant & {
   answers: LiveAnswer[];
 };
 
+/** Chỉ cột tiến độ của người chưa bị loại, để bù tiến độ chế độ tự động mà không tải đáp án (RB-38). */
+export type ParticipantProgressRow = Pick<
+  LiveParticipant,
+  'id' | 'currentIndex' | 'questionStartedAt' | 'finishedAt' | 'kickedAt'
+>;
+
 /** Quiz kèm câu hỏi đã sắp theo position, để chụp bản câu hỏi khi mở live (RB-04). */
 export type QuizForSnapshot = Quiz & { questions: Question[] };
 
@@ -130,6 +136,10 @@ export interface LiveRepository {
     participantId: string,
     at: Date,
   ): Promise<boolean>;
+  /**
+   * Ghép tay kết quả của một người với sinh viên (hoặc bỏ qua khi accountId null) sau khi phiên ENDED.
+   * Sinh viên đã gắn với người khác trong phiên (unique sessionId + linkedAccountId) thì ném Error('STUDENT_LINKED').
+   */
   matchParticipant(
     sessionId: string,
     participantId: string,
@@ -185,6 +195,9 @@ export interface LiveRepository {
   /** Người chưa bị loại, theo joinedAt tăng dần, kèm đáp án. */
   listActiveParticipants(sessionId: string): Promise<ParticipantWithAnswers[]>;
 
+  /** Chỉ cột tiến độ của người chưa bị loại (bù tiến độ chế độ tự động, kiểm tra câu đã khoá), không tải đáp án. */
+  listActiveProgress(sessionId: string): Promise<ParticipantProgressRow[]>;
+
   /** Số người chưa bị loại (RB-08). */
   countActiveParticipants(sessionId: string): Promise<number>;
 
@@ -211,7 +224,11 @@ export interface LiveRepository {
     accountId: string,
   ): Promise<ParticipantWithAnswers | null>;
 
-  /** Thêm người tham gia. Tên trùng do ghi đồng thời làm lỗi unique (P2002); service sinh tên lại. */
+  /**
+   * Thêm người tham gia. Phiên không còn WAITING thì ném Error('LIVE_JOIN_CLOSED'). Vi phạm unique do ghi đồng thời
+   * dịch thành Error có message cố định, service không đọc mã Prisma: 'NAME_IN_USE' (tên, service sinh tên lại),
+   * 'IDENTIFIER_IN_USE' (mã định danh), 'STUDENT_LINKED' (sinh viên đã gắn với người khác trong phiên).
+   */
   addParticipant(data: NewParticipantData): Promise<ParticipantWithAnswers>;
 
   /** Thay token của người tham gia (vào lại từ thiết bị khác); token cũ hết hiệu lực. */
@@ -266,6 +283,9 @@ export interface LiveRepository {
 
   /** Số người chưa bị loại đã trả lời câu questionIndex (T-06). */
   countAnswers(sessionId: string, questionIndex: number): Promise<number>;
+
+  /** Đáp án câu questionIndex của người chưa bị loại (thống kê theo câu cho host, F19). */
+  listAnswers(sessionId: string, questionIndex: number): Promise<LiveAnswer[]>;
 
   /**
    * Idempotent: ghi đáp án nếu chưa có (khoá participantId + questionIndex). Đã có thì trả bản cũ với

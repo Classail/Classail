@@ -77,7 +77,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
         data: {
           orgId: org.id,
           accountId: data.admin.id,
-          email: data.admin.email,
+          email: data.admin.email.toLowerCase(),
           name: data.admin.name,
           role: 'ADMIN',
           status: 'JOINED',
@@ -173,6 +173,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
   }
 
   findMembersByEmails(orgId: string, emails: string[]): Promise<OrgMember[]> {
+    if (emails.length === 0) return Promise.resolve([]);
     return this.prisma.db.orgMember.findMany({
       where: {
         orgId,
@@ -188,6 +189,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
   }
 
   findAccountsByEmails(emails: string[]): Promise<AccountWithUsage[]> {
+    if (emails.length === 0) return Promise.resolve([]);
     return this.prisma.db.account.findMany({
       where: { email: { in: emails, mode: 'insensitive' } },
       include: accountUsageInclude,
@@ -377,10 +379,11 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
     memberId: string,
     accountId: string,
     name: string,
-    targetStatus: MemberStatus = 'PENDING',
+    targetStatus: MemberStatus,
+    at: Date,
   ): Promise<MemberRecord> {
     return this.prisma.db.$transaction(async (tx) => {
-      const now = new Date();
+      const now = at;
       const updated = await tx.orgMember.update({
         where: { id: memberId },
         data: {

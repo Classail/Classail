@@ -72,6 +72,8 @@ export type InviteOutcome =
 export interface InviteResultItem {
   email: string;
   outcome: InviteOutcome;
+  /** Chỉ có khi outcome là FAILED: lý do bằng tiếng Việt. */
+  message?: string;
 }
 
 export interface InviteResponse {

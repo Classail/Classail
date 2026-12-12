@@ -146,11 +146,12 @@ export class ExamRoomsService {
     let taken = new Set<string>();
     if (dto.paperExamId) {
       const exam = await this.repo.findPaperExam(dto.paperExamId);
-      if (!exam || exam.ownerId !== user.id || exam.classId !== cls.id)
+      if (!exam || exam.classId !== cls.id)
         throw new AppError(
           'PAPER_EXAM_NOT_FOUND',
           'Không tìm thấy bài kiểm tra giấy của lớp này.',
         );
+      this.policy.assertOwner(user, exam);
       taken = new Set(await this.repo.listTakenInOtherSeatings(exam.id, null));
     }
     const roster = await this.repo.listRoster(cls.id);
@@ -371,7 +372,11 @@ export class ExamRoomsService {
   ): Promise<ExamSeatingDetail> {
     const s = await this.findSeating(user, seatingId);
     this.policy.assertOpen(s);
-    await this.repo.deleteIncident(s.id, incidentId);
+    if (!(await this.repo.deleteIncident(s.id, incidentId)))
+      throw new AppError(
+        'NOT_FOUND',
+        'Không tìm thấy vi phạm này trong buổi thi.',
+      );
     return this.getSeating(user, s.id);
   }
 
