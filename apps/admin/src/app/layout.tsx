@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { SEASON_BOOT_SCRIPT } from '@aquora/web-core/season';
 import { THEME_BOOT_SCRIPT } from '@aquora/web-core/theme';
 import { Providers } from '@/components/Providers';
 // Cùng phông với apps/web (DESIGN.md §3): Be Vietnam Pro cho tiêu đề và nội dung, Bricolage Grotesque chỉ cho số lớn.
@@ -31,10 +32,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    // suppressHydrationWarning: script đầu trang đặt data-theme trước khi React gắn (RB-97, web-core/theme.ts).
+    // suppressHydrationWarning: script đầu trang đặt data-theme (RB-97, web-core/theme.ts) và data-season (nền bốn mùa,
+    // web-core/season.ts) trước khi React gắn.
     <html lang="vi" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: THEME_BOOT_SCRIPT + SEASON_BOOT_SCRIPT,
+          }}
+        />
       </head>
       <body>
         <Providers>{children}</Providers>

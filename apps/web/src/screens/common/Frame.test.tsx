@@ -116,6 +116,21 @@ describe('Frame: các khung khác giữ nguyên', () => {
     expect(container.querySelector('.auth-art')).toBeNull();
     expect(screen.queryByTestId('public-shell')).not.toBeInTheDocument();
   });
+
+  it('nền bốn mùa chỉ ở cột form desktop, nằm trong khung, không ở khối xanh', () => {
+    const { container } = renderAuth(true);
+    const season = container.querySelector('.auth-season');
+    expect(season?.parentElement).toHaveClass('auth-pane');
+    expect(container.querySelector('.auth-art .auth-season')).toBeNull();
+  });
+
+  it('mobile và trang không có art không có nền bốn mùa', () => {
+    expect(
+      renderAuth(false).container.querySelector('.auth-season'),
+    ).toBeNull();
+    mobile = true;
+    expect(renderAuth(true).container.querySelector('.auth-season')).toBeNull();
+  });
 });
 
 describe('Frame: khung trượt xuống khi vào trang đăng nhập, đăng ký', () => {
