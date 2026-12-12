@@ -96,6 +96,8 @@ jobs:
           file: docker/api.Dockerfile
           push: true
           tags: ${{ env.IMAGE }}:${{ env.SHA }}
+          # GET /api/v1/health trả commit này để bước "Chờ API staging sẵn sàng" so đúng bản (F82).
+          build-args: GIT_COMMIT=${{ env.SHA }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -129,8 +131,19 @@ jobs:
           for i in $(seq 1 30); do
             body=$(curl -fsS -m 20 "$API_URL/api/v1/health" || true)
             if echo "$body" | grep -q '"database":"up"'; then
-              echo "API staging sẵn sàng: $body"
-              exit 0
+              # /health trả commit đang chạy (F82): chờ tới khi Render chuyển sang đúng image vừa deploy.
+              commit=$(echo "$body" | jq -r '.commit // empty' 2>/dev/null || true)
+              case "$commit" in
+                "$SHA"*)
+                  echo "API staging sẵn sàng, đúng commit $commit: $body"
+                  exit 0 ;;
+                "")
+                  # Image build trước F82 không ghi commit (quay lại bản cũ): chỉ biết API sống, không biết đúng bản.
+                  echo "::warning::/health không trả commit (image build trước F82), không so được bản đang chạy với $SHA."
+                  echo "API staging sẵn sàng: $body"
+                  exit 0 ;;
+              esac
+              body="đang chạy commit $commit, chưa phải $SHA"
             fi
             echo "Lần $i: chưa sẵn sàng (${body:-không phản hồi}), chờ 20 giây"
             sleep 20

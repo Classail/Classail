@@ -19,6 +19,7 @@ export const ERROR_MESSAGES_EN: Record<
   INTERNAL_ERROR: 'Something went wrong on the server. Try again later.',
   DATABASE_NOT_CONFIGURED: "The server's database isn't configured.",
   AUTH_NOT_CONFIGURED: "Sign-in isn't configured on the server.",
+  EDGE_REQUIRED: 'Use the official Aquora address to reach the server.',
   NOT_OWNER: 'Only the owner can do this.',
   ADMIN_ACCOUNT_ONLY: 'Only organization admin accounts can do this.',
   REGULAR_ACCOUNT_ONLY: "Organization admin accounts can't do this.",

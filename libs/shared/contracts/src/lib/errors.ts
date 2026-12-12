@@ -11,6 +11,8 @@ export const ERROR_CODES = [
   'INTERNAL_ERROR',
   'DATABASE_NOT_CONFIGURED',
   'AUTH_NOT_CONFIGURED',
+  /** Gọi thẳng vào máy chủ API, không qua Cloudflare (thiếu hoặc sai header bí mật của lớp biên, F82). */
+  'EDGE_REQUIRED',
   // Quyền (RB-19, RB-43, RB-44, RB-46)
   'NOT_OWNER',
   'ADMIN_ACCOUNT_ONLY',

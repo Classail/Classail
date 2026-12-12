@@ -25,6 +25,11 @@ ENV NODE_ENV=production PORT=3333
 WORKDIR /app
 COPY --from=build /repo/apps/api/dist/ ./
 RUN pnpm install --prod --frozen-lockfile && rm -rf /root/.cache /root/.local/share/pnpm/store
+# Commit của image (workflow deploy-staging truyền --build-arg GIT_COMMIT=<sha>): GET /api/v1/health trả giá trị này
+# để workflow deploy biết Render đã chạy đúng bản (F82). Khai báo sau bước cài gói: ARG đổi giá trị làm mất cache
+# của mọi lệnh RUN phía sau nó.
+ARG GIT_COMMIT=
+ENV GIT_COMMIT=${GIT_COMMIT}
 USER node
 EXPOSE 3333
 # Render và các nền tảng khác kiểm tra sống qua GET /api/v1/health.
