@@ -49,26 +49,21 @@ jobs:
       REF: ${{ inputs.ref || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      # Lấy script kiểm từ main (tag có thể trỏ vào commit cũ chưa có script), đủ lịch sử để so commit với main.
       - uses: actions/checkout@v5
         with:
+          ref: main
           fetch-depth: 0
 
-      - name: Xác định commit
+      # Dùng chung với deploy-staging. Không bật DISPATCH_FROM_MAIN_ONLY: chạy tay từ tag v*.*.* vẫn hợp lệ,
+      # environment production đã giới hạn main và tag (docs/production.md mục 1.5).
+      - name: Commit phải nằm trên main
         id: sha
         run: |
-          SHA=$(git rev-parse --verify "${REF}^{commit}" 2>/dev/null) || {
-            echo "::error::Không tìm thấy commit hoặc tag '${REF}'."; exit 1; }
+          SHA=$(tools/scripts/check-commit-on-main.sh "$REF")
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "SHA=$SHA" >> "$GITHUB_ENV"
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/aquora-api" >> "$GITHUB_ENV"
-
-      - name: Commit phải nằm trên main
-        run: |
-          git fetch origin main --quiet
-          if ! git merge-base --is-ancestor "$SHA" origin/main; then
-            echo "::error::Commit $SHA không nằm trên main. Production chỉ nhận code đã merge vào main."
-            exit 1
-          fi
 
       - name: Commit phải đã deploy staging thành công
         run: |

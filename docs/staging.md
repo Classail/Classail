@@ -87,7 +87,7 @@ Làm như [production.md mục 1.1b](production.md) ([ADR-0012](adr/0012-luu-tru
 
 ### 1.2 Image đầu tiên
 
-Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run workflow**). Khi chưa cấu hình gì, workflow chỉ build và đẩy image `ghcr.io/namdin05/aquora-api:<commit>`, bỏ qua migrate và deploy.
+Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run workflow**, xem "Chạy tay" ở mục 1.5). Khi chưa cấu hình gì, workflow chỉ build và đẩy image `ghcr.io/namdin05/aquora-api:<commit>`, bỏ qua migrate và deploy.
 
 ### 1.3 Render
 
@@ -161,6 +161,8 @@ Trang quản trị Aquora (`apps/admin`, chỉ Quản trị nền tảng) là pr
 
 **Settings → Environments → New environment `staging`:**
 
+- **Deployment branches and tags:** chọn **Selected branches and tags**, chỉ thêm nhánh `main`. Lần chạy từ nhánh khác dùng YAML của nhánh đó, có thể đã bỏ bước kiểm ở dưới, nên chỉ giới hạn này mới chặn được secret của staging lọt sang nhánh chưa review. Luồng tự động vẫn chạy vì `workflow_run` luôn chạy trên `main`.
+
 | Loại     | Tên                      | Giá trị                                                                                                                |
 | -------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | Secret   | `STAGING_DIRECT_URL`     | Session pooler (cổng 5432) của staging                                                                                 |
@@ -169,6 +171,14 @@ Trang quản trị Aquora (`apps/admin`, chỉ Quản trị nền tảng) là pr
 | Variable | `STAGING_WEB_URL`        | địa chỉ web staging (`https://aquora-dev.vercel.app`), không bắt buộc: smoke sau deploy dùng để kiểm CORS và trang web |
 
 Chạy lại **Actions → deploy-staging → Run workflow**: lần này workflow migrate, deploy, chờ `/api/v1/health` báo `"database":"up"` rồi chạy smoke chỉ đọc (`tools/scripts/smoke-after-deploy.mjs`, `docs/testing/ci-cd.md` mục 3). Smoke lỗi thì job đỏ, kết quả từng kiểm tra ở tóm tắt của lần chạy.
+
+**Chạy tay** (**Actions → deploy-staging → Run workflow**): để **Use workflow from** là `main`. Ô `sha` nhận mã commit đầy đủ, mã rút gọn hoặc tag của một commit **đã merge vào `main`**; để trống thì deploy đầu `main`. Bước đầu tiên của job, "Commit phải nằm trên main" (`tools/scripts/check-commit-on-main.sh`, dùng chung với `deploy-production`), chạy trước mọi bước build, migrate, deploy và làm job đỏ khi:
+
+- chọn nhánh khác `main` ở **Use workflow from**: "Chạy tay phải chọn 'Use workflow from' là main…";
+- ô `sha` là commit không nằm trên `main` (nhánh chưa merge, PR đang mở): "Commit <SHA> không nằm trên main. Chỉ deploy code đã merge vào main.";
+- ô `sha` không phải commit có trong repo: "Không tìm thấy commit hoặc tag…".
+
+Muốn thử nhánh chưa merge trên hạ tầng thật thì dùng bản xem trước của Vercel ở PR, hoặc Docker local (`docs/docker.md`), không dùng staging. Test của bước kiểm: `bash tools/scripts/check-commit-on-main.test.sh`, chạy trong CI ở workflow `actionlint`.
 
 `STAGING_API_URL` phải là **Variable**, không phải Secret: workflow đọc `vars.STAGING_API_URL`, đặt nhầm thành Secret thì bước deploy bị bỏ qua mà không báo đỏ.
 
@@ -182,11 +192,11 @@ Chạy lại **Actions → deploy-staging → Run workflow**: lần này workflo
 
 ## 3. Quay lại bản ổn định
 
-| Phần     | Cách làm                                                                                                                                                                 |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| API      | **Actions → deploy-staging → Run workflow**, nhập mã commit ổn định trên `main`: dùng lại image có sẵn, không build. Hoặc nút **Rollback** của deploy trước trên Render. |
-| Web      | Vercel → **Deployments** → bản ổn định → **Instant Rollback**.                                                                                                           |
-| Database | Migration chỉ đi tiến: sửa schema bằng một migration mới (cách rollback ghi trong PR có migration). Mất dữ liệu thì khôi phục bản sao lưu (SCRUM-56).                    |
+| Phần     | Cách làm                                                                                                                                                                                             |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API      | **Actions → deploy-staging → Run workflow** (Use workflow from: `main`), nhập mã commit ổn định trên `main`: dùng lại image có sẵn, không build. Hoặc nút **Rollback** của deploy trước trên Render. |
+| Web      | Vercel → **Deployments** → bản ổn định → **Instant Rollback**.                                                                                                                                       |
+| Database | Migration chỉ đi tiến: sửa schema bằng một migration mới (cách rollback ghi trong PR có migration). Mất dữ liệu thì khôi phục bản sao lưu (SCRUM-56).                                                |
 
 Quay API về commit cũ không đụng database: commit cũ không có migration mới hơn nên bước migrate không đổi gì. Commit cũ cần schema cũ thì phải viết migration hoàn tác trước.
 
