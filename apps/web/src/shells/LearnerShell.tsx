@@ -1,15 +1,18 @@
 'use client';
 
-import { Link, useLocation } from '@aquora/web-core/router';
+import { useEffect, useState } from 'react';
+import { Link } from '@aquora/web-core/router';
 import {
-  GraduationCap,
+  Award,
   History,
   House,
   KeyRound,
-  Settings,
+  UserRound,
+  Users,
+  X,
   type LucideIcon,
 } from 'lucide-react';
-import { Ic } from '@aquora/ui';
+import { Button, Drawer, Ic } from '@aquora/ui';
 import { RoleBadge, RoleDot, type Role } from '@aquora/ui';
 import { WaveBand } from '@aquora/ui';
 import { P } from '../routes';
@@ -20,21 +23,17 @@ import { Bell_, Brand, JoinPinButton, LogoMark } from './parts';
 import { useT } from '@aquora/web-core/i18n';
 import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 
-/** Mục thanh bên Người học. */
-export type LearnerNavId = 'home' | 'grades' | 'history' | 'settings';
+/** Mục điều hướng Người học (thanh bên desktop và drawer mobile). */
+export type LearnerNavId = 'home' | 'classes' | 'grades' | 'history';
 
-export type LearnerNav = LearnerNavId;
-
-const navId = (n: LearnerNav): LearnerNavId => n;
-
-/** Mục dẫn sang trang. Cài đặt là hộp thoại: ở menu tài khoản (desktop) và nút cuối thanh dưới (mobile). */
-const NAV: {
-  id: Exclude<LearnerNavId, 'settings'>;
-  icon: LucideIcon;
-  to: string;
-}[] = [
+/**
+ * Nhóm Học tập (DESIGN.md §3b), dùng chung cho thanh bên desktop và drawer mobile. Tài khoản không phải trang: drawer
+ * thêm mục Tài khoản mở hộp Cài đặt, desktop để tài khoản ở khối cuối thanh bên.
+ */
+const NAV: { id: LearnerNavId; icon: LucideIcon; to: string }[] = [
   { id: 'home', icon: House, to: P.learnerHome },
-  { id: 'grades', icon: GraduationCap, to: P.myGrades },
+  { id: 'classes', icon: Users, to: P.myClasses },
+  { id: 'grades', icon: Award, to: P.myGrades },
   { id: 'history', icon: History, to: P.history },
 ];
 
@@ -46,12 +45,16 @@ type Props = {
   /** Thanh hành động cố định ở đáy (mobile) hoặc cuối cột (desktop). */
   footer?: React.ReactNode;
   banner?: React.ReactNode;
-  active?: LearnerNav;
+  /** Mục đang mở ở thanh bên và drawer; `null` khi màn không thuộc mục nào (Thông báo). */
+  active?: LearnerNavId | null;
   role?: Extract<Role, 'learner' | 'guest' | 'invite' | 'admin'>;
   /** Có thanh bên (Người học) hay không (Khách live: không thanh bên, cột 640). */
   sidebar?: boolean;
-  /** Thanh tab dưới đáy (mobile) cho các trang chính. */
-  tabs?: boolean;
+  /**
+   * Mobile: nút ☰ ở đầu trang mở drawer điều hướng (màn điều hướng chính: Trang chính, Lớp của tôi, Kết quả bài, Lịch
+   * sử, Điểm của tôi, Thông báo). Màn làm bài, vào lớp, lời mời tắt đi và giữ đầu trang cũ. Không có thanh tab dưới.
+   */
+  menu?: boolean;
   /** Bỏ chuông thông báo (màn làm bài, live). */
   noBell?: boolean;
   /** Mobile: cuộn bên trong khung thay vì cuộn trang (màn làm bài, live). */
@@ -82,7 +85,7 @@ export function LearnerShell({
   active = 'home',
   role = 'learner',
   sidebar = true,
-  tabs = true,
+  menu = true,
   noBell,
   fixedHeight,
   stage,
@@ -90,12 +93,18 @@ export function LearnerShell({
 }: Props) {
   const mobile = useIsMobile();
   const t = useT(aShell);
-  const activeId = navId(active);
   const themeCls = `role-${role === 'invite' ? 'admin' : role}${stage ? ' theme-stage' : ''}`;
   const bell = !noBell && role === 'learner' ? <Bell_ /> : null;
   // Vai trò bằng ô tròn màu + biểu tượng; trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò).
+  // Người học trên điện thoại: đầu trang chỉ có ☰, tiêu đề (logo ở Trang chính) và chuông; vai trò chỉ hiện ở huy hiệu
+  // ảnh đại diện trong drawer (chủ dự án chốt 12/12).
   const roleMark =
-    role === 'invite' ? <RoleBadge role="invite" /> : <RoleDot role={role} />;
+    role === 'invite' ? (
+      <RoleBadge role="invite" />
+    ) : mobile && role === 'learner' ? null : (
+      <RoleDot role={role} />
+    );
+  const withMenu = menu && sidebar && role === 'learner';
 
   if (mobile) {
     return (
@@ -111,46 +120,62 @@ export function LearnerShell({
           overflow: fixedHeight ? 'hidden' : undefined,
         }}
       >
-        <header
-          style={{
-            height: 60,
-            flex: 'none',
-            padding: '0 16px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            background: 'var(--bg)',
-            position: 'sticky',
-            top: 0,
-            zIndex: 20,
-          }}
-        >
-          <span
+        {withMenu ? (
+          // Đầu trang có ☰ (artboard MobileHeader): cao 52, nền surface, viền dưới; ☰, tiêu đề, chuông.
+          <header
+            className="mhead has-menu"
+            style={{ position: 'sticky', top: 0, zIndex: 20 }}
+          >
+            <LearnerDrawer active={active} role={role} themeCls={themeCls} />
+            {roleMark}
+            <span className="mhead-title">{title}</span>
+            <span className="mhead-end">
+              {right}
+              {!noBell && role === 'learner' && <Bell_ mobile />}
+            </span>
+          </header>
+        ) : (
+          <header
             style={{
+              height: 60,
+              flex: 'none',
+              padding: '0 16px',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
-              minWidth: 0,
+              justifyContent: 'space-between',
+              gap: 12,
+              background: 'var(--bg)',
+              position: 'sticky',
+              top: 0,
+              zIndex: 20,
             }}
           >
-            {roleMark}
             <span
-              className="sm md"
               style={{
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                minWidth: 0,
               }}
             >
-              {title}
+              {roleMark}
+              <span
+                className="sm md"
+                style={{
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {title}
+              </span>
             </span>
-          </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {right}
-            {bell}
-          </span>
-        </header>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {right}
+              {bell}
+            </span>
+          </header>
+        )}
         {banner}
         <main
           style={{
@@ -184,7 +209,6 @@ export function LearnerShell({
             {footer}
           </footer>
         )}
-        {tabs && sidebar && <MobileTabs active={active} />}
       </div>
     );
   }
@@ -253,22 +277,7 @@ export function LearnerShell({
             minHeight: '100vh',
           }}
         >
-          <div className="side-head">
-            <Brand />
-            <JoinPinButton />
-          </div>
-          <span className="navlabel">{t('learnerNav.group')}</span>
-          {NAV.map((n) => (
-            <Link
-              key={n.id}
-              to={n.to}
-              className={`navitem ${n.id === activeId ? 'navitem-active' : ''}`}
-              aria-current={n.id === activeId ? 'page' : undefined}
-            >
-              <Ic i={n.icon} size={18} />
-              {t(`learnerNav.${n.id}`)}
-            </Link>
-          ))}
+          <LearnerSideNav active={active} />
           <div style={{ flex: 1 }} />
           <AccountMenu role={role === 'invite' ? 'admin' : role} />
         </nav>
@@ -389,43 +398,137 @@ export function LearnerShell({
   );
 }
 
-function MobileTabs({ active }: { active: LearnerNav }) {
-  const loc = useLocation();
+/**
+ * Phần trên thanh bên Người học (artboard Sidebar), dùng chung cho desktop và drawer mobile. Desktop: logo kèm dòng
+ * phụ và nút nhập PIN dạng icon. Drawer (`close`): hàng đầu là logo kèm chữ Aquora 24px và nút Đóng, rồi nút "Nhập mã
+ * PIN tham gia" rộng hết drawer, nhóm Học tập thêm mục Tài khoản (mở hộp Cài đặt ở phần tài khoản). Chọn mục nào cũng
+ * đóng drawer.
+ */
+function LearnerSideNav({
+  active,
+  close,
+}: {
+  active: LearnerNavId | null;
+  /** Có thì đang ở drawer: đóng drawer. */
+  close?: () => void;
+}) {
   const t = useT(aShell);
-  const activeId = navId(active);
-  const settingsOpen = useSettingsDialog((s) => s.section !== null);
   const openSettings = useSettingsDialog((s) => s.open);
-  return (
-    <nav
-      className="tabbar"
-      aria-label={t('navigation')}
-      style={{ position: 'sticky', bottom: 0, zIndex: 20 }}
-    >
+  const items = (
+    <>
+      <span className="navlabel">{t('learnerNav.group')}</span>
       {NAV.map((n) => (
         <Link
           key={n.id}
           to={n.to}
-          className={n.id === activeId || loc.pathname === n.to ? 'on' : ''}
-          aria-current={n.id === activeId ? 'page' : undefined}
+          className={`navitem ${n.id === active ? 'navitem-active' : ''}`}
+          aria-current={n.id === active ? 'page' : undefined}
+          onClick={close}
         >
-          <Ic i={n.icon} size={20} />
+          <Ic i={n.icon} size={18} />
           {t(`learnerNav.${n.id}`)}
         </Link>
       ))}
-      <button
-        type="button"
-        className={settingsOpen ? 'on' : ''}
-        aria-haspopup="dialog"
-        onClick={() => openSettings()}
+    </>
+  );
+  if (!close)
+    return (
+      <>
+        <div className="side-head">
+          <Brand />
+          <JoinPinButton />
+        </div>
+        {items}
+      </>
+    );
+  return (
+    <>
+      <div className="mdrawer-head">
+        <LogoMark wordmark size={36} />
+        <button
+          type="button"
+          className="btn btn-quiet btn-icon mdrawer-close"
+          aria-label={t('drawer.close')}
+          title={t('drawer.close')}
+          onClick={close}
+        >
+          <Ic i={X} size={20} />
+        </button>
+      </div>
+      <Button
+        to={P.enter}
+        variant="secondary"
+        icon={KeyRound}
+        full
+        className="mdrawer-pin"
+        onClick={close}
       >
-        <Ic i={Settings} size={20} />
-        {t('learnerNav.settings')}
-      </button>
-      <Link to={P.enter}>
-        <Ic i={KeyRound} size={20} />
-        {t('learnerNav.enterCode')}
-      </Link>
-    </nav>
+        {t('join.pinTitle')}
+      </Button>
+      <nav
+        aria-label={t('navigation')}
+        style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
+      >
+        {items}
+        <button
+          type="button"
+          className="navitem"
+          aria-haspopup="dialog"
+          onClick={() => {
+            close();
+            openSettings('account');
+          }}
+        >
+          <Ic i={UserRound} size={18} />
+          {t('learnerNav.account')}
+        </button>
+      </nav>
+    </>
+  );
+}
+
+/**
+ * Nút ☰ và drawer điều hướng của Người học trên mobile (DESIGN.md §3b "Drawer mobile"): thanh bên Web ở chế độ drawer,
+ * khối tài khoản ở đáy. Hộp Cài đặt mở (từ mục Tài khoản hay menu tài khoản) thì drawer đóng.
+ */
+function LearnerDrawer({
+  active,
+  role,
+  themeCls,
+}: {
+  active: LearnerNavId | null;
+  role: Role;
+  themeCls: string;
+}) {
+  const t = useT(aShell);
+  const [open, setOpen] = useState(false);
+  const openSettings = useSettingsDialog((s) => s.open);
+  const settingsOpen = useSettingsDialog((s) => s.section !== null);
+  useEffect(() => {
+    if (settingsOpen) setOpen(false);
+  }, [settingsOpen]);
+  return (
+    <Drawer
+      openLabel={t('drawer.open')}
+      label={t('drawer.label')}
+      isOpen={open}
+      onOpenChange={setOpen}
+      className={`m ${themeCls}`}
+    >
+      {(close) => (
+        <>
+          <LearnerSideNav active={active} close={close} />
+          <div style={{ flex: 1, minHeight: 16 }} />
+          <AccountMenu
+            role={role}
+            onSettings={() => {
+              close();
+              openSettings();
+            }}
+          />
+        </>
+      )}
+    </Drawer>
   );
 }
 
@@ -441,7 +544,7 @@ export function GuestShell(
       sidebar={false}
       role={p.role ?? 'guest'}
       noBell
-      tabs={false}
+      menu={false}
       stage
     />
   );

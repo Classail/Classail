@@ -111,7 +111,7 @@ export function JoinClass() {
   return (
     <LearnerShell
       title={t('join.title')}
-      tabs={false}
+      menu={false}
       noBell
       footer={
         <Button

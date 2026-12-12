@@ -62,9 +62,9 @@ for (const { path, who } of PAGES) {
   });
 }
 
-// Menu và tab dựng trên React Aria (ADR-0011): đi được bằng bàn phím, Esc trả con trỏ về nút mở, quét axe cả lúc
-// menu đang mở (bảng nổi gắn ở cuối trang nên lần quét trang đóng không thấy).
-test.describe('bàn phím: menu và tab', () => {
+// Menu, tab và drawer ☰ dựng trên React Aria (ADR-0011): đi được bằng bàn phím, Esc trả con trỏ về nút mở, quét axe
+// cả lúc menu, drawer đang mở (bảng nổi gắn ở cuối trang nên lần quét trang đóng không thấy).
+test.describe('bàn phím: menu, tab và drawer', () => {
   test('menu tài khoản: mũi tên, Home, End, Esc trả con trỏ về nút mở', async ({
     context,
     page,
@@ -117,6 +117,33 @@ test.describe('bàn phím: menu và tab', () => {
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await expect(trigger).toBeFocused();
+  });
+
+  test('drawer ☰ ở điện thoại: quét axe lúc đang mở, Esc trả con trỏ về nút ☰', async ({
+    context,
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await loginAs(context, 'trang');
+    await page.goto('/learn');
+    const burger = page.getByRole('button', { name: 'Mở menu' });
+    await burger.focus();
+    await page.keyboard.press('Enter');
+    const drawer = page.getByRole('dialog', { name: 'Menu' });
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole('link', { name: 'Trang chính' }),
+    ).toHaveAttribute('aria-current', 'page');
+    // Chờ drawer trượt vào xong: giữa chừng chữ còn mờ, axe báo sai tương phản.
+    await page.waitForFunction(`document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || !a.effect?.target?.querySelector?.('[role="dialog"]'))`);
+
+    expect(await seriousViolations(page, info)).toEqual([]);
+
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(burger).toBeFocused();
   });
 
   test('tab: mũi tên chọn tab, Home, End; nội dung nối với tab đang chọn', async ({

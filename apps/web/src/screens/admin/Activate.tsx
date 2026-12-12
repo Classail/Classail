@@ -289,7 +289,7 @@ export function ActivatePage() {
     <LearnerShell
       role="invite"
       sidebar={false}
-      tabs={false}
+      menu={false}
       noBell
       title={t('activate.title')}
       footer={footer}

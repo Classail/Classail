@@ -41,17 +41,20 @@ import { gHelp } from '../lib/i18n/messages/g-help';
  *
  * Ảnh đại diện mang màu và biểu tượng của vai trò đang dùng (`role`, mặc định theo giao diện đang dùng); nút đọc
  * "Tài khoản: <tên>, <vai trò>". `roleAvatar={false}` giữ ảnh đại diện màu cát khi đầu trang đã có ô vai trò (RoleDot).
+ * `onSettings` thay cách mở hộp Cài đặt: drawer mobile đóng mình trước để focus vào được hộp Cài đặt.
  */
 export function AccountMenu({
   compact = false,
   rail = false,
   role: roleProp,
   roleAvatar = true,
+  onSettings,
 }: {
   compact?: boolean;
   rail?: boolean;
   role?: Role;
   roleAvatar?: boolean;
+  onSettings?: () => void;
 }) {
   const me = useMe();
   const mode = useSession((s) => s.mode);
@@ -90,7 +93,7 @@ export function AccountMenu({
           {t('menu.activities')}
         </MenuItem>
       )}
-      <MenuItem icon={Settings} onAction={() => openSettings()}>
+      <MenuItem icon={Settings} onAction={onSettings ?? (() => openSettings())}>
         {t('menu.settings')}
       </MenuItem>
       <MenuItem
