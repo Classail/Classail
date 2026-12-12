@@ -578,75 +578,24 @@
 }
 
 /*
- * Vào trang đăng nhập, đăng ký (Frame.tsx, chốt 12/12/2026, canvas bản 161). `auth-in` chỉ có trong một giây đầu sau khi
- * trang mở, nên re-render (lỗi, đang gửi) không chạy lại chuyển động.
- * - Desktop: khối xanh buông xuống như rèm từ mép trên (560ms), tiêu đề, dòng phụ, hình lớp học lần lượt trượt xuống.
- *   Mở từ liên kết đổi qua lại đăng nhập ↔ đăng ký thì khối xanh đứng yên (`auth-art-still`), chỉ cột form chạy lại.
- * - Cột form (`auth-seq`; mobile là phần giữa đầu trang và thanh nút đáy): từng khối trượt xuống 12px và hiện dần theo
- *   thứ tự logo, tiêu đề, cụm Google + Microsoft, vạch "hoặc dùng email", từng ô nhập, CAPTCHA, nút chính, các dòng
- *   dưới; trễ từ 120ms, mỗi khối thêm 40ms, tối đa 440ms (khối thứ tám trở đi và các khối sau form).
- * Chỉ đổi opacity, transform, clip-path nên ô nhập bấm được ngay cả khi chưa chạy xong. Giảm chuyển động: không chạy.
+ * Vào trang đăng nhập, đăng ký (Frame.tsx, chủ dự án chốt lại 12/12/2026, canvas bản 162): cả khung màn hình trượt
+ * xuống một khối từ phía trên cửa sổ (600ms); mọi phần bên trong đi cùng khung, không hiện dần từng khối. Desktop là
+ * lưới chia đôi `.auth-split` (khối xanh + cột form), mobile là cả màn (đầu trang, nội dung, thanh nút đáy).
+ * `auth-in` chỉ có trong một giây đầu sau khi trang mở, nên re-render (lỗi, đang gửi) không trượt lại; mở từ liên kết đổi
+ * qua lại đăng nhập ↔ đăng ký thì không có `auth-in`, khung đứng yên. Chỉ trượt lên trên mép cửa sổ (phần đó không cuộn
+ * được) nên không sinh thanh cuộn thừa; chỉ đổi transform nên ô nhập bấm được ngay. Giảm chuyển động: không trượt.
  */
-@keyframes authCurtain {
+@keyframes authSlideDown {
   from {
-    clip-path: inset(0 0 100% 0);
+    transform: translateY(-100%);
   }
   to {
-    clip-path: inset(0);
-  }
-}
-@keyframes authDrop {
-  from {
-    opacity: 0;
-    transform: translateY(-12px);
-  }
-  to {
-    opacity: 1;
     transform: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .auth-in .auth-art:not(.auth-art-still) {
-    animation: authCurtain 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  .auth-in .auth-art:not(.auth-art-still) > *,
-  .auth-in .auth-seq > :not(form),
-  .auth-in .auth-seq > form > * {
-    animation: authDrop 420ms cubic-bezier(0.16, 1, 0.3, 1) 440ms both;
-  }
-  .auth-in .auth-art > :nth-child(1) {
-    animation-delay: 200ms;
-  }
-  .auth-in .auth-art > :nth-child(2) {
-    animation-delay: 260ms;
-  }
-  .auth-in .auth-art > :nth-child(3) {
-    animation-delay: 340ms;
-  }
-  /* Logo là khối đầu của cột; các dòng trong form nối tiếp từ 160ms */
-  .auth-in .auth-seq > :first-child {
-    animation-delay: 120ms;
-  }
-  .auth-in .auth-seq > form > :nth-child(1) {
-    animation-delay: 160ms;
-  }
-  .auth-in .auth-seq > form > :nth-child(2) {
-    animation-delay: 200ms;
-  }
-  .auth-in .auth-seq > form > :nth-child(3) {
-    animation-delay: 240ms;
-  }
-  .auth-in .auth-seq > form > :nth-child(4) {
-    animation-delay: 280ms;
-  }
-  .auth-in .auth-seq > form > :nth-child(5) {
-    animation-delay: 320ms;
-  }
-  .auth-in .auth-seq > form > :nth-child(6) {
-    animation-delay: 360ms;
-  }
-  .auth-in .auth-seq > form > :nth-child(7) {
-    animation-delay: 400ms;
+  .auth-in {
+    animation: authSlideDown 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 }
 

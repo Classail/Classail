@@ -5,7 +5,7 @@ import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 import { gHelp } from '../../lib/i18n/messages/g-help';
 import { gPrivacy } from '../../lib/i18n/messages/g-privacy';
 import { P } from '../../routes';
-import { Frame, keepAuthArt } from './Frame';
+import { Frame, keepAuthFrame } from './Frame';
 
 let mobile = false;
 
@@ -118,65 +118,79 @@ describe('Frame: các khung khác giữ nguyên', () => {
   });
 });
 
-describe('Frame: chuyển động vào trang đăng nhập, đăng ký', () => {
+describe('Frame: khung trượt xuống khi vào trang đăng nhập, đăng ký', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('desktop: chạy khi vào trang, bỏ sau một giây để re-render không chạy lại', () => {
+  /** Phần tử đang trượt (`auth-in`). Chỉ có một: cả khung đi cùng nhau, không khối nào chạy riêng. */
+  const sliding = (c: HTMLElement) => c.querySelectorAll('.auth-in');
+
+  it('desktop: cả lưới chia đôi trượt, bỏ sau một giây để re-render không trượt lại', () => {
     const { container } = renderAuth(true);
     const root = container.querySelector('.auth-split');
     expect(root).toHaveClass('auth-in');
-    expect(screen.getByRole('main')).toHaveClass('auth-seq');
+    expect(sliding(container)).toHaveLength(1);
     act(() => jest.advanceTimersByTime(1000));
     expect(root).not.toHaveClass('auth-in');
+    expect(sliding(container)).toHaveLength(0);
   });
 
-  it('mobile: chỉ phần nội dung giữa đầu trang và thanh đáy chạy', () => {
+  it('mobile: cả màn (đầu trang, nội dung, thanh nút đáy) trượt cùng nhau', () => {
     mobile = true;
     const { container } = renderAuth(true);
-    expect(container.querySelector('.aq.m')).toHaveClass('auth-in');
-    expect(screen.getByRole('main')).toHaveClass('auth-seq');
+    const root = container.querySelector('.aq.m');
+    expect(root).toHaveClass('auth-in');
+    expect(sliding(container)).toHaveLength(1);
+    expect(root).toContainElement(screen.getByRole('banner'));
+    expect(root).toContainElement(screen.getByRole('main'));
+    expect(root).toContainElement(screen.getByRole('contentinfo'));
   });
 
-  it('trang không có art (lỗi, quên mật khẩu…) không có chuyển động', () => {
+  it('trang không có art (lỗi, quên mật khẩu…) không trượt', () => {
     const { container } = renderAuth(false);
-    expect(container.querySelector('.auth-in')).toBeNull();
-    expect(container.querySelector('.auth-seq')).toBeNull();
+    expect(sliding(container)).toHaveLength(0);
   });
 
-  /** Bấm một liên kết có gắn `keepAuthArt` (như liên kết cuối form đăng nhập, đăng ký). */
+  /** Bấm một liên kết có gắn `keepAuthFrame` (như liên kết cuối form đăng nhập, đăng ký). */
   function clickSwitch(init?: MouseEventInit) {
     const { unmount } = render(
-      <a href="/register" onClick={keepAuthArt}>
+      <a href="/register" onClick={keepAuthFrame}>
         Đăng ký
       </a>,
     );
     fireEvent.click(screen.getByText('Đăng ký'), init);
     unmount();
   }
-  const art = (c: HTMLElement) => c.querySelector('.auth-art');
 
-  it('đổi qua lại đăng nhập ↔ đăng ký: khối xanh đứng yên, form vẫn chạy lại', () => {
+  it('đổi qua lại đăng nhập ↔ đăng ký: khung đứng yên, hiện ngay', () => {
     clickSwitch();
     const { container, unmount } = renderAuth(true);
-    expect(art(container)).toHaveClass('auth-art-still');
-    expect(container.querySelector('.auth-split')).toHaveClass('auth-in');
+    expect(container.querySelector('.auth-split')).not.toBeNull();
+    expect(sliding(container)).toHaveLength(0);
     unmount();
 
-    // Cờ chỉ dùng một lần: vào trang lần sau (từ chỗ khác) khối xanh lại buông xuống.
+    // Cờ chỉ dùng một lần: vào trang lần sau (từ chỗ khác, tải lại) khung lại trượt xuống.
     const again = renderAuth(true);
-    expect(art(again.container)).not.toHaveClass('auth-art-still');
+    expect(sliding(again.container)).toHaveLength(1);
   });
 
-  it('bấm kèm phím bổ trợ (mở tab mới) hoặc quá 3 giây thì khối xanh vẫn buông xuống', () => {
+  it('đổi qua lại trên mobile: cả màn đứng yên', () => {
+    mobile = true;
+    clickSwitch();
+    const { container } = renderAuth(true);
+    expect(container.querySelector('.aq.m')).not.toBeNull();
+    expect(sliding(container)).toHaveLength(0);
+  });
+
+  it('bấm kèm phím bổ trợ (mở tab mới) hoặc quá 3 giây thì khung vẫn trượt xuống', () => {
     clickSwitch({ metaKey: true });
     const first = renderAuth(true);
-    expect(art(first.container)).not.toHaveClass('auth-art-still');
+    expect(sliding(first.container)).toHaveLength(1);
     first.unmount();
 
     clickSwitch();
     act(() => jest.advanceTimersByTime(3000));
     const late = renderAuth(true);
-    expect(art(late.container)).not.toHaveClass('auth-art-still');
+    expect(sliding(late.container)).toHaveLength(1);
   });
 });

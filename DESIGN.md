@@ -241,7 +241,7 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 - **Khách và live lớp (360 và desktop, Sân khấu)**: một cột, header 60px, nội dung, khối trạng thái hoặc nút ở đáy. Bản desktop rộng tối đa 640px.
 - **Người học làm bài tự do (360, Biển)**: một cột, header 60px, khối hành động nổi ở đáy chứa Câu trước, Câu tiếp và Nộp bài. Không có thanh tab dưới: màn điều hướng chính có đầu trang 52px với ☰ mở drawer (§3b); Trang chính có nút chính Nhập mã PIN tham gia dưới lời chào (nút nổi duy nhất của màn, hiện cả khi đang tải và khi lỗi).
 - **Người học desktop (từ 1024px)**: thanh bên 256px + thanh tiêu đề 64px + cột nội dung; S-01 thay thanh tiêu đề bằng dải sóng và cột nội dung 760px căn giữa (§2b).
-- **Trang chung**: đăng nhập và đăng ký trên desktop (từ 1024px) chia đôi toàn màn, không có thanh đầu trang. Cột trái 50% là khối `sea-deep` sát mép, cao bằng màn và đứng yên khi cột phải cuộn: tiêu đề 40 / 48 đậm 700 chữ trắng, một dòng `sea-foam` 17 / 26, tấm lớp học dồn xuống đáy. Cột phải 50% nền `bg`, form không bọc thẻ, cột rộng tối đa 400px căn giữa: logo và "Quiz cho lớp học" (dẫn về Trang vào), `h1` 28 / 34, hai nút phẳng Tiếp tục với Google, Microsoft (cao 44, chữ 14, icon thương hiệu 18px giữ màu ở mọi chế độ; đăng nhập Google, Microsoft chưa có nên bấm chỉ báo "Tính năng đang được phát triển"), vạch "hoặc dùng email", các ô nhập, nút chính rộng hết cột, liên kết sang trang kia; đáy cột là Điều khoản sử dụng, Chính sách quyền riêng tư, Trợ giúp 13px màu `text-muted`. Dưới 1024px dùng khung mobile, vẫn có hai nút và vạch ngăn ngay dưới tiêu đề. Các trang chung khác (xác minh email, quên mật khẩu, lỗi) là một thẻ giữa trang có thanh đầu.
+- **Trang chung**: đăng nhập và đăng ký trên desktop (từ 1024px) chia đôi toàn màn, không có thanh đầu trang. Cột trái 50% là khối `sea-deep` sát mép, cao bằng màn và đứng yên khi cột phải cuộn: tiêu đề 40 / 48 đậm 700 chữ trắng, một dòng `sea-foam` 17 / 26, tấm lớp học dồn xuống đáy. Cột phải 50% nền `bg`, form không bọc thẻ, cột rộng tối đa 400px căn giữa: logo và "Quiz cho lớp học" (dẫn về Trang vào), `h1` 28 / 34, hai nút phẳng Tiếp tục với Google, Microsoft (cao 44, chữ 14, icon thương hiệu 18px giữ màu ở mọi chế độ; đăng nhập Google, Microsoft chưa có nên bấm chỉ báo "Tính năng đang được phát triển"), vạch "hoặc dùng email", các ô nhập, nút chính rộng hết cột, liên kết sang trang kia; đáy cột là Điều khoản sử dụng, Chính sách quyền riêng tư, Trợ giúp 13px màu `text-muted`. Dưới 1024px dùng khung mobile, vẫn có hai nút và vạch ngăn ngay dưới tiêu đề. Vào trang thì cả khung trượt xuống một khối từ phía trên cửa sổ (§7). Các trang chung khác (xác minh email, quên mật khẩu, lỗi) là một thẻ giữa trang có thanh đầu.
 
 ## 6. Trạng thái là nội dung
 
@@ -273,11 +273,11 @@ Tám dạng câu (BRD RB-02a đến RB-02h), vẽ ở page "Dạng câu hỏi" (
 
 Chỉ phản hồi hành động: hover nhấc 1px; nhấn lún 4px (100ms); chọn đáp án ở live → các ô còn lại mờ dần 160ms; chuyển câu mờ dần 200ms; 5 giây cuối timer nhịp nhẹ 1 lần/giây; màn chờ tải giọt nước rơi và sóng lan (1,6 giây). Không confetti, không hạt bay. Tôn trọng `prefers-reduced-motion`: tắt nhấc, lún, nhịp timer, giọt rơi, hoạt ảnh nhân vật và chuyển động vào trang đăng nhập, đăng ký; âm thanh màn chiếu cũng mặc định tắt (§3e).
 
-Ngoại lệ duy nhất không gắn với một hành động là lúc **vào trang đăng nhập, đăng ký** (chốt 12/12/2026), easing `cubic-bezier(.16, 1, .3, 1)`:
+Ngoại lệ duy nhất không gắn với một hành động là lúc **vào trang đăng nhập, đăng ký** (chủ dự án chốt lại 12/12/2026, canvas bản 162): cả khung màn hình trượt xuống một khối từ phía trên cửa sổ, `translateY(-100%)` → vị trí cũ trong 600ms, easing `cubic-bezier(.16, 1, .3, 1)`.
 
-- Desktop: khối xanh buông xuống như rèm từ mép trên (`clip-path`, 560ms); tiêu đề, dòng phụ, hình lớp học trượt xuống, trễ 200, 260, 340ms.
-- Cột form (mobile: phần giữa đầu trang và thanh nút đáy): từng khối trượt xuống 12px và hiện dần 420ms theo thứ tự logo, tiêu đề, cụm Google + Microsoft, vạch "hoặc dùng email", từng ô nhập, CAPTCHA, nút chính, các dòng dưới; trễ từ 120ms, mỗi khối thêm 40ms, tối đa 440ms.
-- Đổi qua lại đăng nhập ↔ đăng ký bằng liên kết cuối form thì khối xanh đứng yên, chỉ cột form chạy lại. Chỉ chạy một lần khi vào trang (lỗi, đang gửi không chạy lại); ô nhập bấm được ngay cả khi chưa chạy xong.
+- Desktop: khung là cả lưới chia đôi (khối xanh lẫn cột form); mobile: cả màn gồm đầu trang, nội dung và thanh nút đáy. Mọi phần bên trong đi cùng khung, không có rèm hay hiện dần từng khối.
+- Đổi qua lại đăng nhập ↔ đăng ký bằng liên kết cuối form thì khung không trượt lại, trang mới hiện ngay. Tải lại trang hoặc đi từ trang khác vào thì trượt.
+- Chỉ trượt một lần khi vào trang (lỗi, đang gửi không trượt lại); ô nhập bấm được ngay; không sinh thanh cuộn thừa.
 
 ## 8. Giọng văn
 
@@ -338,6 +338,7 @@ Chủ dự án chốt ngày 09/12/2026 (SCRUM-346, canvas bản 147, thay quyế
 Chủ dự án chốt ngày 12/12/2026 (canvas bản 159, C-02 và C-04 web):
 
 - **Đăng nhập, đăng ký chia đôi toàn màn trên desktop:** minh hoạ trái 50%, form phải 50%, thay bố cục tấm minh hoạ và thẻ 440px lọt giữa trang (màn rộng để trống nhiều). Không có thanh đầu trang; logo ở đầu form thay chỗ đó (§5).
+- **Vào trang đăng nhập, đăng ký cả khung trượt xuống một khối** (canvas bản 162, thay bản 161 có rèm khối xanh và từng dòng form hiện dần): chủ dự án muốn nguyên khung cửa sổ trượt xuống chứ không tải từ từ (§7).
 
 Vẫn giữ từ các bản trước:
 

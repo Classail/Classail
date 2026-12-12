@@ -21,7 +21,8 @@ const KNOWN: { rule: string; html: RegExp }[] = [
 const isKnown = (rule: string, html: string) =>
   KNOWN.some((k) => k.rule === rule && k.html.test(html));
 
-// Tắt chuyển động (trang đăng nhập, đăng ký trượt xuống khi vào trang): axe quét lúc chữ còn mờ dần thì đo sai tương phản.
+// Tắt chuyển động (khung trang đăng nhập, đăng ký trượt xuống khi vào trang): axe quét lúc khung còn nằm trên mép cửa
+// sổ thì không đo được tương phản của phần chưa vào màn.
 test.use({ reducedMotion: 'reduce' });
 
 /** Trang quét, kèm tài khoản đăng nhập (null: khách). */
