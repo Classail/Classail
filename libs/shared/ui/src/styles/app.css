@@ -537,7 +537,45 @@
     .auth-split {
       grid-template-columns: minmax(0, 1fr);
     }
-    .auth-art {
+    .auth-art,
+    .auth-season {
+      display: none;
+    }
+  }
+}
+
+/*
+ * Nền bốn mùa ở cột form đăng nhập, đăng ký trên desktop (AuthSeason.tsx, chốt 12/12/2026, canvas bản 163): 12 icon
+ * lucide nét 1.5, màu `primary`, độ mờ 9%, mỗi bên form 6 icon, vị trí tính từ mép form 400px nên không icon nào nằm
+ * dưới chữ hay ô nhập. Bộ icon đổi theo mùa của tháng hiện tại (giờ Việt Nam). Icon cách mép form từ 84px (`far`) ẩn
+ * khi cột phải hẹp hơn 640px: container là chính lớp icon (phủ hết cột, không có padding) để đo đúng bề rộng cột, vì
+ * container query đo vùng nội dung mà `.auth-pane` có padding 48px. Form và chân trang nằm trên lớp icon; lớp icon không
+ * nhận chuột.
+ */
+@layer components {
+  .auth-pane {
+    position: relative;
+    overflow: clip;
+  }
+  .auth-form,
+  .auth-foot {
+    position: relative;
+    z-index: 1;
+  }
+  .auth-season {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    container-type: inline-size;
+  }
+  .auth-season .si {
+    position: absolute;
+    color: var(--primary);
+    opacity: 0.09;
+  }
+  @container (width < 640px) {
+    .auth-season .far {
       display: none;
     }
   }
