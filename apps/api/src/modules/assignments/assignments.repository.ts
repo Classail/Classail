@@ -81,7 +81,13 @@ export type MyAttemptItem = Pick<Attempt, 'id' | 'status'> & {
  */
 export type MyAssignmentItem = Pick<
   Assignment,
-  'id' | 'title' | 'classId' | 'status' | 'openedAt' | 'antiCheat'
+  | 'id'
+  | 'title'
+  | 'classId'
+  | 'status'
+  | 'openedAt'
+  | 'timeLimitMinutes'
+  | 'antiCheat'
 > & {
   classroom: Pick<Classroom, 'name' | 'orgId'> | null;
   questionCount: number;
@@ -123,6 +129,8 @@ export interface NewAssignment {
   questions: AnyQuestionSnapshot[];
   /** Danh sách được giao chốt lúc giao; rỗng khi giao bằng link. */
   recipients: RecipientData[];
+  /** null: không giới hạn. */
+  timeLimitMinutes: number | null;
   antiCheat: AntiCheatSettings | null;
   openedAt: Date;
 }
@@ -145,6 +153,8 @@ export interface NewAttempt {
   /** true với bài giao bằng link: thêm người gọi vào danh sách được giao trong cùng giao dịch. */
   addRecipient: boolean;
   startedAt: Date;
+  /** Hạn tính từ startedAt; null khi bài không giới hạn. */
+  deadlineAt: Date | null;
 }
 
 export interface SavedAnswer {

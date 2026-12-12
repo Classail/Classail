@@ -139,7 +139,7 @@ Content-Type: application/json
   "answer": "cây cân bằng"
 }
 
-### Giao bài có giới hạn 45 phút và chống gian lận (RB-107, RB-109). Timer vẫn thuộc SCRUM-280
+### Giao bài có giới hạn 45 phút và chống gian lận (RB-107, RB-109)
 # timeLimitMinutes 1 đến 300 hoặc null; maxViolations 1 đến 20 hoặc null (chỉ ghi nhận).
 POST {{baseUrl}}/assignments
 Authorization: Bearer {{teacherToken}}

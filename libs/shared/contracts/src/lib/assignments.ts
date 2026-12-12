@@ -137,7 +137,7 @@ export interface AssignmentSummary {
   submittedCount: number;
   openedAt: IsoDate;
   closedAt: IsoDate | null;
-  /** TODO(SCRUM-280): luôn trả; null là không giới hạn (RB-109). */
+  /** Luôn trả; null là không giới hạn (RB-109). */
   timeLimitMinutes?: number | null;
   /** Luôn trả; null là không bật (RB-107). */
   antiCheat?: AntiCheatSettings | null;
@@ -151,7 +151,7 @@ export interface RecipientProgress {
   activated?: boolean;
   answeredCount: number;
   submittedAt: IsoDate | null;
-  /** Có khi status = AUTO_CLOSED (RB-15). TODO(SCRUM-280) */
+  /** Có khi status = AUTO_CLOSED (RB-15). */
   closeReason?: AttemptCloseReason | null;
   /** Số vi phạm tính giới hạn và số theo từng loại (RB-108). TODO(SCRUM-276) */
   violationCount?: number;
@@ -181,7 +181,7 @@ export interface MyAssignmentView {
   /** Có sau khi đóng bài (RB-16). */
   correctCount: number | null;
   openedAt: IsoDate;
-  /** Hiện trước khi bắt đầu lượt (RB-107, RB-109). TODO(SCRUM-280, SCRUM-275): luôn trả. */
+  /** Hiện trước khi bắt đầu lượt (RB-107, RB-109). */
   timeLimitMinutes?: number | null;
   antiCheat?: AntiCheatSettings | null;
 }
@@ -200,9 +200,9 @@ export interface AttemptView {
   version: number;
   startedAt: IsoDate;
   submittedAt: IsoDate | null;
-  /** Hạn của lượt theo giờ máy chủ; null: không giới hạn (RB-109). TODO(SCRUM-280) */
+  /** Hạn của lượt theo giờ máy chủ; null: không giới hạn (RB-109). */
   deadlineAt?: IsoDate | null;
-  /** Giờ máy chủ lúc trả để web đếm ngược không phụ thuộc đồng hồ máy (NFR-09). TODO(SCRUM-280) */
+  /** Giờ máy chủ lúc trả để web đếm ngược không phụ thuộc đồng hồ máy (NFR-09). */
   serverTime?: IsoDate;
   /** Có khi status = AUTO_CLOSED (RB-15). */
   closeReason?: AttemptCloseReason | null;
@@ -238,7 +238,7 @@ export interface AttemptResult {
   attemptId: Id;
   title: string;
   status: AttemptStatus;
-  /** Có khi status = AUTO_CLOSED (RB-15). TODO(SCRUM-280) */
+  /** Có khi status = AUTO_CLOSED (RB-15). */
   closeReason?: AttemptCloseReason | null;
   correctCount: number;
   questionCount: number;

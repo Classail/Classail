@@ -1350,6 +1350,7 @@ describe('AssignmentsService', () => {
       // Thẻ S-01 của bài đã đóng cũng chấm từ cùng dữ liệu: không ném, correctCount 0.
       repo.listForRecipient.mockResolvedValue([
         {
+          timeLimitMinutes: null,
           antiCheat: null,
           id: attempt.assignmentId,
           title: attempt.assignment.title,
@@ -1696,6 +1697,7 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
         status: 'OPEN',
         openedAt: NOW,
         classroom: null,
+        timeLimitMinutes: null,
         antiCheat: null,
         attempts: [
           { id: 'att-open', status: 'IN_PROGRESS', _count: { answers: 2 } },
@@ -1708,6 +1710,7 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
         status: 'CLOSED',
         openedAt: NOW,
         classroom: { name: 'CSC10004', orgId: ORG },
+        timeLimitMinutes: null,
         antiCheat: null,
         attempts: [
           { id: 'att-closed', status: 'SUBMITTED', _count: { answers: 1 } },
@@ -1720,6 +1723,7 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
         status: 'CLOSED',
         openedAt: NOW,
         classroom: null,
+        timeLimitMinutes: null,
         antiCheat: null,
         attempts: [],
       },
@@ -1772,6 +1776,7 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
 
     expect(items).toEqual<MyAssignmentItem[]>([
       {
+        timeLimitMinutes: null,
         antiCheat: null,
         id: 'open',
         title: 'Bài đang mở',
@@ -1791,6 +1796,7 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
         ],
       },
       {
+        timeLimitMinutes: null,
         antiCheat: null,
         id: 'closed',
         title: 'Bài đã đóng',
@@ -1810,6 +1816,7 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
         ],
       },
       {
+        timeLimitMinutes: null,
         antiCheat: null,
         id: 'closed-untouched',
         title: 'Bài đã đóng, chưa làm',
@@ -1852,6 +1859,7 @@ describe('listMine với dữ liệu tải nhẹ vẫn trả đúng số (S-01, 
     };
     repo.listForRecipient.mockResolvedValue([
       {
+        timeLimitMinutes: null,
         antiCheat: null,
         ...base,
         id: 'open',
@@ -1863,6 +1871,7 @@ describe('listMine với dữ liệu tải nhẹ vẫn trả đúng số (S-01, 
         ],
       },
       {
+        timeLimitMinutes: null,
         antiCheat: null,
         ...base,
         id: 'closed',
@@ -1884,6 +1893,7 @@ describe('listMine với dữ liệu tải nhẹ vẫn trả đúng số (S-01, 
         ],
       },
       {
+        timeLimitMinutes: null,
         antiCheat: null,
         ...base,
         id: 'closed-untouched',
@@ -3210,18 +3220,145 @@ describe('SCRUM-282: choice theo số lựa chọn của câu, không cố đị
 });
 
 describe('Giới hạn thời gian bài tự làm (RB-109)', () => {
-  it.todo('giao bài với timeLimitMinutes 10 thì bài lưu 10; bỏ trống thì null');
+  const DEADLINE = new Date(NOW.getTime() + 10 * 60_000);
+  const timedAssignment = {
+    id: 'assignment',
+    ownerId: HA.id,
+    quizId: 'quiz',
+    classId: null,
+    title: 'Bài có giờ',
+    questions: SNAPSHOT as unknown as Prisma.JsonValue,
+    status: 'OPEN' as const,
+    openedAt: NOW,
+    closedAt: null,
+    timeLimitMinutes: 10,
+    classroom: null,
+  };
+
+  it('giao bài với timeLimitMinutes 10 thì bài lưu 10', async () => {
+    const { service, repo } = await setup();
+    repo.findQuizForSnapshot.mockResolvedValue({
+      id: 'quiz',
+      ownerId: HA.id,
+      title: 'Bài có giờ',
+      status: 'PUBLISHED',
+      questions: [],
+    } as never);
+    repo.create.mockResolvedValue({
+      ...timedAssignment,
+      recipients: [],
+      attempts: [],
+      classroom: null,
+    } as never);
+    await service.create(HA, {
+      quizId: 'quiz',
+      classId: null,
+      timeLimitMinutes: 10,
+    });
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ timeLimitMinutes: 10 }),
+    );
+  });
   it.todo(
     'timeLimitMinutes ngoài 1 đến 300 hay không nguyên thì VALIDATION_FAILED',
   );
-  it.todo('bắt đầu lượt của bài 10 phút thì deadlineAt = startedAt + 10 phút');
-  it.todo(
-    'bài không giới hạn thì deadlineAt null, AttemptView không có đếm ngược',
-  );
-  it.todo('AttemptView trả deadlineAt và serverTime theo giờ máy chủ');
-  it.todo(
-    'lưu đáp án sau deadlineAt thì chốt AUTO_CLOSED, closeReason TIME_UP và trả ATTEMPT_TIME_UP',
-  );
+  it('bắt đầu lượt của bài 10 phút thì deadlineAt = startedAt + 10 phút', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(timedAssignment as never);
+    repo.findRecipient.mockResolvedValue({} as never);
+    repo.findAttemptOf.mockResolvedValue(null);
+    repo.startAttempt.mockResolvedValue({
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'IN_PROGRESS',
+      currentIndex: 0,
+      version: 1,
+      startedAt: NOW,
+      deadlineAt: DEADLINE,
+      submittedAt: null,
+      closedAt: null,
+      closeReason: null,
+      answers: [],
+    } as never);
+    const view = await service.startAttempt(MINH, 'assignment');
+    expect(repo.startAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        startedAt: NOW,
+        deadlineAt: DEADLINE,
+      }),
+    );
+    expect(view).toMatchObject({
+      deadlineAt: DEADLINE.toISOString(),
+      serverTime: NOW.toISOString(),
+    });
+  });
+
+  it('AttemptView trả deadlineAt và serverTime theo giờ máy chủ', async () => {
+    const { service, repo } = await setup();
+    repo.findAttemptById.mockResolvedValue({
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'IN_PROGRESS',
+      currentIndex: 0,
+      version: 1,
+      startedAt: NOW,
+      deadlineAt: DEADLINE,
+      submittedAt: null,
+      closedAt: null,
+      closeReason: null,
+      answers: [],
+      assignment: timedAssignment,
+    } as never);
+    await expect(service.getAttempt(MINH, 'attempt')).resolves.toMatchObject({
+      deadlineAt: DEADLINE.toISOString(),
+      serverTime: NOW.toISOString(),
+    });
+  });
+
+  it('lưu đáp án sau deadlineAt thì chốt và trả ATTEMPT_TIME_UP', async () => {
+    const { service, repo } = await setup();
+    const expired = {
+      ...timedAssignment,
+      status: 'OPEN' as const,
+    };
+    repo.findAttemptById.mockResolvedValue({
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'IN_PROGRESS',
+      currentIndex: 0,
+      version: 1,
+      startedAt: NOW,
+      deadlineAt: new Date(NOW.getTime() - 1),
+      submittedAt: null,
+      closedAt: null,
+      closeReason: null,
+      answers: [],
+      assignment: expired,
+    } as never);
+    repo.closeAttemptIfExpired.mockResolvedValue({
+      id: 'attempt',
+      assignmentId: 'assignment',
+      accountId: MINH.id,
+      status: 'AUTO_CLOSED',
+      currentIndex: 0,
+      version: 2,
+      startedAt: NOW,
+      deadlineAt: new Date(NOW.getTime() - 1),
+      submittedAt: null,
+      closedAt: new Date(NOW.getTime() - 1),
+      closeReason: 'TIME_UP',
+      answers: [],
+      assignment: { ...expired, status: 'OPEN' },
+    } as never);
+    await expect(
+      service.saveAnswer(MINH, 'attempt', 0, { choice: 0, version: 1 }),
+    ).rejects.toMatchObject({ code: 'ATTEMPT_TIME_UP' });
+    expect(repo.closeAttemptIfExpired).toHaveBeenCalledWith('attempt', NOW);
+    expect(repo.saveAnswerIfVersion).not.toHaveBeenCalled();
+  });
   it.todo(
     'lượt hết giờ được chốt khi người học mở lại lượt, giữ các câu đã lưu',
   );
@@ -3407,6 +3544,35 @@ describe('Chống gian lận khi làm bài (RB-107, RB-108)', () => {
         targetId: 'attempt',
       }),
     );
+  });
+
+  it('sự kiện đến sau hạn làm bài: chốt TIME_UP, không đếm vi phạm (RB-109)', async () => {
+    const { service, repo } = await setup();
+    const attempt = antiCheatAttempt(policy, 1);
+    repo.findAttemptById.mockResolvedValue({
+      ...attempt,
+      deadlineAt: new Date(NOW.getTime() - 1_000),
+    } as never);
+    repo.closeAttemptIfExpired.mockResolvedValue({
+      ...attempt,
+      status: 'AUTO_CLOSED',
+      closeReason: 'TIME_UP',
+      closedAt: new Date(NOW.getTime() - 1_000),
+    } as never);
+    await expect(
+      service.recordViolation(MINH, 'attempt', {
+        eventId: 'late-after-deadline',
+        type: 'LEAVE_PAGE',
+      }),
+    ).resolves.toMatchObject({
+      counted: false,
+      violationCount: 1,
+      remaining: 1,
+      status: 'AUTO_CLOSED',
+      closeReason: 'TIME_UP',
+    });
+    expect(repo.closeAttemptIfExpired).toHaveBeenCalledWith('attempt', NOW);
+    expect(repo.recordViolation).not.toHaveBeenCalled();
   });
 
   it('sự kiện của lượt đã nộp không được ghi', async () => {
