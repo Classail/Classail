@@ -111,11 +111,6 @@ export class AssignmentsService {
     user: AuthUser,
     dto: CreateAssignmentDto,
   ): Promise<AssignmentDetail> {
-    // SCRUM-280 còn giữ nhánh từ chối cho timer; anti-cheat đã được lưu (RB-107).
-    if (dto.timeLimitMinutes != null)
-      throw new NotImplementedException(
-        'Giới hạn thời gian khi giao bài chưa làm.',
-      );
     const classroom = dto.classId
       ? await this.repo.findClassWithRoster(dto.classId)
       : null;
@@ -153,6 +148,7 @@ export class AssignmentsService {
       classId: dto.classId,
       title: quiz.title,
       questions: quiz.questions.map((question) => toQuestionSnapshot(question)),
+      timeLimitMinutes: dto.timeLimitMinutes ?? null,
       recipients,
       antiCheat: dto.antiCheat ?? null,
       openedAt: this.clock.now(),
@@ -420,20 +416,33 @@ export class AssignmentsService {
     const recipient = await this.repo.findRecipient(assignmentId, user.id);
     this.policy.assertCanStart(user, assignment, recipient);
 
+    const now = this.clock.now();
     const existing = await this.repo.findAttemptOf(assignmentId, user.id);
-    // TODO(SCRUM-280): lượt cũ quá deadlineAt mà còn IN_PROGRESS thì chốt TIME_UP trước khi trả (RB-109).
-    if (existing) return toAttemptView({ ...existing, assignment });
-    // TODO(SCRUM-280): bài có timeLimitMinutes thì deadlineAt = startedAt + timeLimitMinutes (NewAttempt, RB-109).
+    if (existing) {
+      if (
+        existing.status === 'IN_PROGRESS' &&
+        existing.deadlineAt &&
+        existing.deadlineAt <= now
+      ) {
+        const expired = await this.repo.closeAttemptIfExpired(existing.id, now);
+        if (expired) return toAttemptView(expired, now);
+      }
+      return toAttemptView({ ...existing, assignment }, now);
+    }
+    const deadlineAt = assignment.timeLimitMinutes
+      ? new Date(now.getTime() + assignment.timeLimitMinutes * 60_000)
+      : null;
 
     const attempt = await this.repo.startAttempt({
       assignmentId,
       accountId: user.id,
       name: user.name,
       addRecipient: assignment.classId === null,
-      startedAt: this.clock.now(),
+      startedAt: now,
+      deadlineAt,
     });
     if (!attempt) throw new AppError('ASSIGNMENT_CLOSED', 'Bài giao đã đóng.');
-    return toAttemptView({ ...attempt, assignment });
+    return toAttemptView({ ...attempt, assignment }, now);
   }
 
   /**
@@ -448,10 +457,14 @@ export class AssignmentsService {
     if (!attempt)
       throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
     this.policy.assertAttemptOwner(user, attempt);
-    // TODO(SCRUM-280): quá deadlineAt mà còn IN_PROGRESS thì repo.closeAttemptIfExpired rồi trả bản đã chốt; thêm
-    // deadlineAt, serverTime, closeReason vào AttemptView (RB-109, NFR-09).
-    // TODO(SCRUM-275): thêm antiCheat của bài và violationCount vào AttemptView (RB-107, RB-108).
-    return toAttemptView(attempt);
+    const now = this.clock.now();
+    const current =
+      attempt.status === 'IN_PROGRESS' &&
+      attempt.deadlineAt &&
+      attempt.deadlineAt <= now
+        ? ((await this.repo.closeAttemptIfExpired(attemptId, now)) ?? attempt)
+        : attempt;
+    return toAttemptView(current, now);
   }
 
   /**
@@ -482,8 +495,16 @@ export class AssignmentsService {
     this.policy.assertAttemptOwner(user, attempt);
     const snapshot = readSnapshot(attempt.assignment.questions);
     this.assertQuestionIndex(questionIndex, snapshot.length);
-    // TODO(SCRUM-280): clock.now() ≥ deadlineAt thì repo.closeAttemptIfExpired và ATTEMPT_TIME_UP; lượt đã chốt
-    // TIME_UP hay VIOLATIONS thì ATTEMPT_TIME_UP / ATTEMPT_LOCKED_VIOLATIONS thay cho ASSIGNMENT_CLOSED (RB-108, RB-109).
+    const now = this.clock.now();
+    if (
+      attempt.status === 'IN_PROGRESS' &&
+      attempt.deadlineAt &&
+      attempt.deadlineAt <= now
+    ) {
+      const expired = await this.repo.closeAttemptIfExpired(attemptId, now);
+      if (expired || attempt.deadlineAt <= now)
+        throw new AppError('ATTEMPT_TIME_UP', 'Đã hết thời gian làm bài.');
+    }
     this.assertCanChangeAttempt(attempt);
     if (dto.choice !== undefined && dto.choice !== null)
       this.assertChoiceInRange(snapshot[questionIndex], dto.choice);
@@ -498,14 +519,14 @@ export class AssignmentsService {
             questionIndex,
             dto.choice ?? null,
             dto.version,
-            this.clock.now(),
+            now,
           )
         : await this.repo.saveAnswerIfVersion(
             attemptId,
             questionIndex,
             dto.choice ?? null,
             dto.version,
-            this.clock.now(),
+            now,
             dto.response,
           );
     if (saved) return toSaveAnswerResponse(saved);
@@ -541,6 +562,7 @@ export class AssignmentsService {
       dto.currentIndex,
       readSnapshot(attempt.assignment.questions).length,
     );
+    await this.expireIfNeeded(attempt);
     this.assertCanChangeAttempt(attempt);
     await this.repo.setCurrentIndex(attemptId, dto.currentIndex);
   }
@@ -561,7 +583,9 @@ export class AssignmentsService {
     if (!attempt)
       throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
     this.policy.assertAttemptOwner(user, attempt);
-    if (attempt.status === 'SUBMITTED') return toAttemptView(attempt);
+    const now = this.clock.now();
+    if (attempt.status === 'SUBMITTED') return toAttemptView(attempt, now);
+    await this.expireIfNeeded(attempt);
     this.assertCanChangeAttempt(attempt);
     assertTransition(
       ATTEMPT_TRANSITIONS,
@@ -569,16 +593,13 @@ export class AssignmentsService {
       'SUBMITTED',
       'ATTEMPT_SUBMITTED',
     );
-    const submitted = await this.repo.submitIfInProgress(
-      attemptId,
-      this.clock.now(),
-    );
-    if (submitted) return toAttemptView(submitted);
+    const submitted = await this.repo.submitIfInProgress(attemptId, now);
+    if (submitted) return toAttemptView(submitted, now);
 
     const current = await this.repo.findAttemptById(attemptId);
     if (!current)
       throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
-    if (current.status === 'SUBMITTED') return toAttemptView(current);
+    if (current.status === 'SUBMITTED') return toAttemptView(current, now);
     this.assertAttemptRaceState(current);
     throw new AppError('VERSION_CONFLICT', 'Lượt làm bài đã thay đổi.');
   }
@@ -664,6 +685,16 @@ export class AssignmentsService {
     attempt: Awaited<ReturnType<AssignmentsRepository['findAttemptById']>> &
       object,
   ): void {
+    if (attempt.status === 'AUTO_CLOSED' && attempt.closeReason === 'TIME_UP')
+      throw new AppError('ATTEMPT_TIME_UP', 'Đã hết thời gian làm bài.');
+    if (
+      attempt.status === 'AUTO_CLOSED' &&
+      attempt.closeReason === 'VIOLATIONS'
+    )
+      throw new AppError(
+        'ATTEMPT_LOCKED_VIOLATIONS',
+        'Lượt làm bài đã bị khóa do vi phạm.',
+      );
     if (
       attempt.assignment.status === 'CLOSED' ||
       attempt.status === 'AUTO_CLOSED'
@@ -683,6 +714,16 @@ export class AssignmentsService {
     attempt: Awaited<ReturnType<AssignmentsRepository['findAttemptById']>> &
       object,
   ): void {
+    if (attempt.status === 'AUTO_CLOSED' && attempt.closeReason === 'TIME_UP')
+      throw new AppError('ATTEMPT_TIME_UP', 'Đã hết thời gian làm bài.');
+    if (
+      attempt.status === 'AUTO_CLOSED' &&
+      attempt.closeReason === 'VIOLATIONS'
+    )
+      throw new AppError(
+        'ATTEMPT_LOCKED_VIOLATIONS',
+        'Lượt làm bài đã bị khóa do vi phạm.',
+      );
     if (
       attempt.assignment.status === 'CLOSED' ||
       attempt.status === 'AUTO_CLOSED'
@@ -692,11 +733,28 @@ export class AssignmentsService {
       throw new AppError('ATTEMPT_SUBMITTED', 'Lượt làm bài đã được nộp.');
   }
 
+  private async expireIfNeeded(
+    attempt: Awaited<ReturnType<AssignmentsRepository['findAttemptById']>> &
+      object,
+  ): Promise<void> {
+    const now = this.clock.now();
+    if (
+      attempt.status === 'IN_PROGRESS' &&
+      attempt.deadlineAt &&
+      attempt.deadlineAt <= now
+    ) {
+      await this.repo.closeAttemptIfExpired(attempt.id, now);
+      throw new AppError('ATTEMPT_TIME_UP', 'Đã hết thời gian làm bài.');
+    }
+  }
+
   /**
    * POST /attempts/{id}/violations — ghi một vi phạm khi làm bài (RB-107, RB-108).
    * Quy tắc:
    * - Không có lượt thì ATTEMPT_NOT_FOUND; chỉ người làm (NOT_OWNER, RB-19).
    * - Bài không bật chống gian lận (antiCheat null) thì không ghi, trả counted false, violationCount 0.
+   * - Lượt IN_PROGRESS đã quá deadlineAt (RB-109): chốt TIME_UP trước (closeAttemptIfExpired), không ghi vi phạm, trả
+   *   trạng thái sau khi chốt.
    * - Lượt đã SUBMITTED hay AUTO_CLOSED, hoặc bài CLOSED: không ghi, trả trạng thái hiện tại (sự kiện đến muộn khi mất
    *   mạng không phải lỗi của người học).
    * - Ghi bằng repo.recordViolation trong giao dịch có khoá lượt: cùng eventId đã có thì không ghi thêm (gửi lặp).
@@ -719,6 +777,25 @@ export class AssignmentsService {
     const antiCheat = attempt.assignment
       .antiCheat as unknown as AntiCheatSettings | null;
     const maxViolations = antiCheat?.maxViolations ?? null;
+    const at = this.clock.now();
+    const remainingOf = (count: number) =>
+      maxViolations === null ? null : Math.max(0, maxViolations - count);
+    // Hết giờ (RB-109) thì chốt TIME_UP trước, sự kiện đến sau hạn không tính là vi phạm.
+    if (
+      attempt.status === 'IN_PROGRESS' &&
+      attempt.deadlineAt &&
+      attempt.deadlineAt <= at
+    ) {
+      const expired = await this.repo.closeAttemptIfExpired(attempt.id, at);
+      return {
+        counted: false,
+        violationCount: attempt.violationCount,
+        maxViolations,
+        remaining: remainingOf(attempt.violationCount),
+        status: expired?.status ?? 'AUTO_CLOSED',
+        closeReason: expired?.closeReason ?? 'TIME_UP',
+      };
+    }
     const inactive =
       !antiCheat ||
       attempt.assignment.status === 'CLOSED' ||
@@ -728,15 +805,11 @@ export class AssignmentsService {
         counted: false,
         violationCount: attempt.violationCount,
         maxViolations,
-        remaining:
-          maxViolations === null
-            ? null
-            : Math.max(0, maxViolations - attempt.violationCount),
+        remaining: remainingOf(attempt.violationCount),
         status: attempt.status,
         closeReason: attempt.closeReason,
       };
 
-    const at = this.clock.now();
     const result = await this.repo.recordViolation({
       attemptId,
       eventId: dto.eventId,

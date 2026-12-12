@@ -106,6 +106,7 @@ export function toAssignmentSummary(
     submittedCount: item._count.attempts,
     openedAt: item.openedAt.toISOString(),
     closedAt: item.closedAt?.toISOString() ?? null,
+    timeLimitMinutes: item.timeLimitMinutes,
     antiCheat: item.antiCheat as unknown as AntiCheatSettings | null,
   };
 }
@@ -176,6 +177,7 @@ export function toAssignmentDetail(
     submittedCount: finalized,
     openedAt: assignment.openedAt.toISOString(),
     closedAt: assignment.closedAt?.toISOString() ?? null,
+    timeLimitMinutes: assignment.timeLimitMinutes,
     quizId: assignment.quizId,
     questionCount: readSnapshot(assignment.questions).length,
     completionRate: recipientCount
@@ -222,12 +224,16 @@ export function toMyAssignmentView(item: MyAssignmentItem): MyAssignmentView {
     answeredCount: attempt?.answeredCount ?? 0,
     correctCount: score?.correctCount ?? null,
     openedAt: item.openedAt.toISOString(),
+    timeLimitMinutes: item.timeLimitMinutes,
     antiCheat: item.antiCheat as unknown as AntiCheatSettings | null,
   };
 }
 
 /** Màn làm bài S-04: câu hỏi qua toQuestionsForPlayer (không có đáp án, RB-16), answers qua toAnswerArray. */
-export function toAttemptView(attempt: AttemptWithAssignment): AttemptView {
+export function toAttemptView(
+  attempt: AttemptWithAssignment,
+  serverTime?: Date,
+): AttemptView {
   const snapshot = readSnapshot(attempt.assignment.questions);
   return {
     id: attempt.id,
@@ -241,6 +247,9 @@ export function toAttemptView(attempt: AttemptWithAssignment): AttemptView {
     version: attempt.version,
     startedAt: attempt.startedAt.toISOString(),
     submittedAt: attempt.submittedAt?.toISOString() ?? null,
+    deadlineAt: attempt.deadlineAt?.toISOString() ?? null,
+    serverTime: serverTime?.toISOString(),
+    closeReason: attempt.closeReason,
     antiCheat: attempt.assignment
       .antiCheat as unknown as AntiCheatSettings | null,
     violationCount: attempt.violationCount,

@@ -135,6 +135,7 @@ export const cLearner = defineMessages(
         'Bài này không còn hoặc đường dẫn chưa đúng. Về Trang chính để chọn bài khác.',
       questions: 'câu',
       noTimeLimit: 'Không giới hạn giờ',
+      timeLimit: 'Giới hạn {minutes} phút',
       otherClassTitle: 'Bài này được giao cho lớp khác',
       otherClassText:
         'Bạn không trong danh sách {list} lúc giao bài. Hỏi giáo viên để được thêm vào lớp.',
@@ -289,6 +290,7 @@ export const cLearner = defineMessages(
         'This assignment no longer exists or the link is wrong. Go back to Home to choose another one.',
       questions: '{count, plural, one {question} other {questions}}',
       noTimeLimit: 'No time limit',
+      timeLimit: '{minutes}-minute limit',
       otherClassTitle: 'This assignment was given to another class',
       otherClassText:
         "You weren't on the list for {list} when it was assigned. Ask your teacher to add you to the class.",

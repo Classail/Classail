@@ -9,6 +9,7 @@ import type {
   RecordViolationResponse,
   SaveAnswerResponse,
 } from '@aquora/contracts';
+import { ATTEMPT_DEADLINE_REMINDERS_SECONDS } from '@aquora/contracts';
 import { Navigate, useNavigate, useParams } from '@aquora/web-core/router';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 import {
@@ -47,6 +48,12 @@ type Drain = 'ok' | 'failed' | 'stopped';
 
 /** Chu kỳ kiểm tra bản mới trên máy chủ khi tab đang mở (S-08: tab hay thiết bị khác vừa ghi). */
 const POLL_MS = 20_000;
+
+const formatRemaining = (seconds: number) => {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return `${minutes}:${String(rest).padStart(2, '0')}`;
+};
 
 type StoredAnswer = AnswerValue | number | null;
 
@@ -464,7 +471,15 @@ export function Attempt() {
       nav(P.attemptResult(aid), { replace: true });
       return 'stopped';
     }
-    if (isApiError(e, 'VERSION_CONFLICT', 'ASSIGNMENT_CLOSED')) {
+    if (
+      isApiError(
+        e,
+        'VERSION_CONFLICT',
+        'ASSIGNMENT_CLOSED',
+        'ATTEMPT_TIME_UP',
+        'ATTEMPT_LOCKED_VIOLATIONS',
+      )
+    ) {
       try {
         const fresh = await fetchFresh();
         if (
@@ -676,6 +691,34 @@ export function Attempt() {
       window.removeEventListener('focus', check);
     };
   }, [watching]);
+
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const expiredCheck = useRef(false);
+  useEffect(() => {
+    if (!watching || !att?.deadlineAt) {
+      setRemainingSeconds(null);
+      expiredCheck.current = false;
+      return;
+    }
+    const deadline = Date.parse(att.deadlineAt);
+    const serverOffset = att.serverTime
+      ? Date.parse(att.serverTime) - Date.now()
+      : 0;
+    const tick = () => {
+      const remaining = Math.max(
+        0,
+        Math.ceil((deadline - (Date.now() + serverOffset)) / 1000),
+      );
+      setRemainingSeconds(remaining);
+      if (remaining === 0 && !expiredCheck.current) {
+        expiredCheck.current = true;
+        void checkRef.current();
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [att?.deadlineAt, att?.serverTime, watching]);
 
   const back = (
     <Button to={P.learnerHome} variant="secondary" full>
@@ -893,6 +936,31 @@ export function Attempt() {
       }
       footer={footer}
     >
+      {remainingSeconds !== null && !locked && (
+        <p
+          role="timer"
+          aria-live={
+            ATTEMPT_DEADLINE_REMINDERS_SECONDS.includes(
+              remainingSeconds as 300 | 60,
+            )
+              ? 'assertive'
+              : 'off'
+          }
+          className={remainingSeconds <= 300 ? 'card' : 'sm muted'}
+          style={
+            remainingSeconds <= 300
+              ? { margin: 0, color: 'var(--danger)' }
+              : { margin: 0 }
+          }
+        >
+          {t(
+            remainingSeconds <= 300
+              ? 'attempt.timeWarning'
+              : 'attempt.timeLeft',
+            { time: formatRemaining(remainingSeconds) },
+          )}
+        </p>
+      )}
       {att.antiCheat && (
         <div
           className="card"

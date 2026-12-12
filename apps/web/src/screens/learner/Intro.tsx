@@ -137,7 +137,11 @@ export function Intro() {
             {t('intro.questions', { count: n })}
           </span>
         )}
-        <span>{t('intro.noTimeLimit')}</span>
+        <span>
+          {asg?.timeLimitMinutes
+            ? t('intro.timeLimit', { minutes: asg.timeLimitMinutes })
+            : t('intro.noTimeLimit')}
+        </span>
       </div>
     </div>
   );
