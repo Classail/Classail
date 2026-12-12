@@ -21,10 +21,15 @@ const KNOWN: { rule: string; html: RegExp }[] = [
 const isKnown = (rule: string, html: string) =>
   KNOWN.some((k) => k.rule === rule && k.html.test(html));
 
+// Tắt chuyển động (khung trang đăng nhập, đăng ký trượt xuống khi vào trang): axe quét lúc khung còn nằm trên mép cửa
+// sổ thì không đo được tương phản của phần chưa vào màn.
+test.use({ reducedMotion: 'reduce' });
+
 /** Trang quét, kèm tài khoản đăng nhập (null: khách). */
 const PAGES: { path: string; who: Who | null }[] = [
   { path: '/', who: null },
   { path: '/login', who: null },
+  { path: '/register', who: null },
   { path: '/join', who: null },
   { path: '/explore', who: null },
   { path: '/quizzes', who: 'ha' },
