@@ -187,7 +187,7 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 - **Tệp gốc** (`public/brand/`, chép từ tệp thiết kế 09/12; sửa trên canvas trước rồi chép lại): `logo-boat.svg` (có sóng, từ 32px), `logo-boat-small.svg` (không sóng, dưới 32px), `logo-boat-dark.svg` (viền trong `#2F5970`), `logo-boat-mono.svg` (một màu), `logo-boat-round.svg` (biểu tượng tròn Android), `wordmark.svg`, `wordmark-dark.svg`, `wordmark-mono.svg`, `lockup.svg`, `lockup-dark.svg` (ô + chữ). Chữ trong `wordmark*` và `lockup*` là đường nét dựng từ `@fontsource/be-vietnam-pro` 700 (SVG dùng qua `<img>` không tải được phông web). Tệp dựng từ đó: `app/icon.svg` (bản small), `app/apple-icon.png` (180, ô tràn hết khung vì iOS tự bo góc), `public/favicon.ico` (16, 32 bản small; 48 bản thường), ảnh chia sẻ link `app/opengraph-image.png` (1200 × 630), đầu email `public/email/header.png` (600 × 140 có dải sóng, §2b; bản 2x, PNG vì nhiều trình email không hiện SVG). Admin dùng cùng `icon.svg`, `apple-icon.png`, `favicon.ico`.
 - **Bộ vẽ tay** (`ui/Illustrations.tsx`, 34 component `Ill*`): đồ vật lớp học Việt Nam và vài hình biển: thuyền gấp phẳng của logo (không nét) trên sóng phấn. Nét mực đầu tròn theo `ink`, giấy theo `surface`, khối màu đặc đặt lệch xuống dưới phải là màu vật liệu (`--ill-y`, `--ill-c`, `--ill-g`, `--ill-p`, bảng xanh `--ill-board`, phấn `--ill-chalk`), nét sóng `--ill-wave`. Tự đổi theo Sáng, Tối, Sân khấu; đặt trên khối `sea-deep` thì thêm class `ill-on-deep`.
 - **Thuyền trong hình vẽ tay** (`IllPaperBoat`, `IllMailBoat`, `IllBoatAshore`; chốt 09/12/2026, artboard `Doodle-Boat-0912`): cùng buồm và thân với logo (`FLAT_BOAT` trong `Brand.tsx`), chia đôi ở x = 32, đặt vào khung 100 bằng `translate(-1.2 -2.8) scale(1.6)` (đáy thân ở y 74); không nét mực, khối lệch, kẻ vở, lề đỏ hay cột buồm. `IllMailBoat` vẽ buồm trước phong bì, thân sau phong bì; `IllBoatAshore` hạ đáy thân xuống y 79 (`translate(-1.2 2.2) scale(1.6)`) để mũi chạm bờ. Bốn token màu (lớp `il-f-boat-*`): `--ill-boat-sail` (buồm trái), `--ill-boat-sail-shade` (buồm phải), `--ill-boat-hull` (thân trái), `--ill-boat-hull-shade` (thân phải). Sáng `#40C2FB`, `#1478A0`, `#40C2FB`, `#1D9BCD` (nửa trắng của logo sẽ chìm vào nền sáng nên đổi sang tầng xanh, giữ thứ bậc của logo); Tối, Sân khấu và `.ill-on-deep` dùng đúng màu logo `#FFFFFF`, `#7FE0F5`, `#FFFFFF`, `#CDEFF8`.
-- Ba cỡ: nhỏ 48–88px (cạnh tiêu đề, góc khối), vừa 104–150px (live, công cụ lớp, trạng thái rỗng trong một vùng), lớn 160–200px (trạng thái rỗng và lỗi cả trang). Tấm lớp học ở trang đăng nhập 460px.
+- Ba cỡ: nhỏ 48–88px (cạnh tiêu đề, góc khối), vừa 104–150px (live, công cụ lớp, trạng thái rỗng trong một vùng), lớn 160–200px (trạng thái rỗng và lỗi cả trang). Tấm lớp học ở trang đăng nhập, đăng ký rộng theo cột trái, tối đa 560px.
 - Hình trang trí để `aria-hidden` (mặc định); hình mang nghĩa riêng thì truyền `label`. **Không đặt hình ở màn đang trả lời câu hỏi.**
 - Đường nét trong `Illustrations.tsx` chuyển nguyên từ các bảng vẽ tay trên canvas. Sáu bảng vẽ tay cũ (`Doodle-*`) đã gỡ khỏi page Thương hiệu ngày 09/12/2026 (canvas bản 132); bản cũ còn trong lịch sử phiên bản canvas, bản 131. Thuyền gấp phẳng trong `IllPaperBoat`, `IllMailBoat`, `IllBoatAshore` ở artboard `Doodle-Boat-0912`. Hình mới hay hình sửa: vẽ trên canvas trước rồi chép vào code.
 
@@ -241,7 +241,7 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 - **Khách và live lớp (360 và desktop, Sân khấu)**: một cột, header 60px, nội dung, khối trạng thái hoặc nút ở đáy. Bản desktop rộng tối đa 640px.
 - **Người học làm bài tự do (360, Biển)**: một cột, header 60px, khối hành động nổi ở đáy chứa Câu trước, Câu tiếp và Nộp bài. Không có thanh tab dưới: màn điều hướng chính có đầu trang 52px với ☰ mở drawer (§3b); Trang chính có nút chính Nhập mã PIN tham gia dưới lời chào (nút nổi duy nhất của màn, hiện cả khi đang tải và khi lỗi).
 - **Người học desktop (từ 1024px)**: thanh bên 256px + thanh tiêu đề 64px + cột nội dung; S-01 thay thanh tiêu đề bằng dải sóng và cột nội dung 760px căn giữa (§2b).
-- **Trang chung**: đăng nhập và đăng ký trên desktop có tấm minh hoạ lớp học (khối `sea-deep`) bên trái thẻ; các trang khác là một thẻ giữa trang.
+- **Trang chung**: đăng nhập và đăng ký trên desktop (từ 1024px) chia đôi toàn màn, không có thanh đầu trang. Cột trái 50% là khối `sea-deep` sát mép, cao bằng màn và đứng yên khi cột phải cuộn: tiêu đề 40 / 48 đậm 700 chữ trắng, một dòng `sea-foam` 17 / 26, tấm lớp học dồn xuống đáy. Cột phải 50% nền `bg`, form không bọc thẻ, cột rộng tối đa 400px căn giữa: logo và "Quiz cho lớp học" (dẫn về Trang vào), `h1` 28 / 34, hai nút phẳng Tiếp tục với Google, Microsoft (cao 44, chữ 14, icon thương hiệu 18px giữ màu ở mọi chế độ; đăng nhập Google, Microsoft chưa có nên bấm chỉ báo "Tính năng đang được phát triển"), vạch "hoặc dùng email", các ô nhập, nút chính rộng hết cột, liên kết sang trang kia; đáy cột là Điều khoản sử dụng, Chính sách quyền riêng tư, Trợ giúp 13px màu `text-muted`. Dưới 1024px dùng khung mobile, vẫn có hai nút và vạch ngăn ngay dưới tiêu đề. Vào trang thì cả khung trượt xuống một khối từ phía trên cửa sổ (§7). Các trang chung khác (xác minh email, quên mật khẩu, lỗi) là một thẻ giữa trang có thanh đầu.
 
 ## 6. Trạng thái là nội dung
 
@@ -271,7 +271,13 @@ Tám dạng câu (BRD RB-02a đến RB-02h), vẽ ở page "Dạng câu hỏi" (
 
 ## 7. Chuyển động
 
-Chỉ phản hồi hành động: hover nhấc 1px; nhấn lún 4px (100ms); chọn đáp án ở live → các ô còn lại mờ dần 160ms; chuyển câu mờ dần 200ms; 5 giây cuối timer nhịp nhẹ 1 lần/giây; màn chờ tải giọt nước rơi và sóng lan (1,6 giây). Không confetti, không hạt bay. Tôn trọng `prefers-reduced-motion`: tắt nhấc, lún, nhịp timer, giọt rơi và hoạt ảnh nhân vật; âm thanh màn chiếu cũng mặc định tắt (§3e).
+Chỉ phản hồi hành động: hover nhấc 1px; nhấn lún 4px (100ms); chọn đáp án ở live → các ô còn lại mờ dần 160ms; chuyển câu mờ dần 200ms; 5 giây cuối timer nhịp nhẹ 1 lần/giây; màn chờ tải giọt nước rơi và sóng lan (1,6 giây). Không confetti, không hạt bay. Tôn trọng `prefers-reduced-motion`: tắt nhấc, lún, nhịp timer, giọt rơi, hoạt ảnh nhân vật và chuyển động vào trang đăng nhập, đăng ký; âm thanh màn chiếu cũng mặc định tắt (§3e).
+
+Ngoại lệ duy nhất không gắn với một hành động là lúc **vào trang đăng nhập, đăng ký** (chủ dự án chốt lại 12/12/2026, canvas bản 162): cả khung màn hình trượt xuống một khối từ phía trên cửa sổ, `translateY(-100%)` → vị trí cũ trong 600ms, easing `cubic-bezier(.16, 1, .3, 1)`.
+
+- Desktop: khung là cả lưới chia đôi (khối xanh lẫn cột form); mobile: cả màn gồm đầu trang, nội dung và thanh nút đáy. Mọi phần bên trong đi cùng khung, không có rèm hay hiện dần từng khối.
+- Đổi qua lại đăng nhập ↔ đăng ký bằng liên kết cuối form thì khung không trượt lại, trang mới hiện ngay. Tải lại trang hoặc đi từ trang khác vào thì trượt.
+- Chỉ trượt một lần khi vào trang (lỗi, đang gửi không trượt lại); ô nhập bấm được ngay; không sinh thanh cuộn thừa.
 
 ## 8. Giọng văn
 
@@ -328,6 +334,11 @@ Chủ dự án chốt ngày 09/12/2026 (SCRUM-346, canvas bản 147, thay quyế
 - **Mobile không có thanh tab dưới, mọi mục vào drawer ☰:** bỏ thanh nổi 5 mục; drawer dùng lại thanh bên Web của người học, không làm bản riêng (§3b, §5).
 - **Thanh bên người học thêm Lớp của tôi**, icon Điểm của tôi là `award`; nhãn nút nhập mã là "Nhập mã PIN tham gia" ở cả drawer và Trang chính.
 - **Đầu trang mobile của người học không có ô vai trò** (chốt 12/12/2026): chỉ còn ☰, tiêu đề (logo ở Trang chính) và chuông, ở mọi màn người học kể cả màn không có ☰; vai trò chỉ hiện ở huy hiệu ảnh đại diện trong drawer (§3b).
+
+Chủ dự án chốt ngày 12/12/2026 (canvas bản 159, C-02 và C-04 web):
+
+- **Đăng nhập, đăng ký chia đôi toàn màn trên desktop:** minh hoạ trái 50%, form phải 50%, thay bố cục tấm minh hoạ và thẻ 440px lọt giữa trang (màn rộng để trống nhiều). Không có thanh đầu trang; logo ở đầu form thay chỗ đó (§5).
+- **Vào trang đăng nhập, đăng ký cả khung trượt xuống một khối** (canvas bản 162, thay bản 161 có rèm khối xanh và từng dòng form hiện dần): chủ dự án muốn nguyên khung cửa sổ trượt xuống chứ không tải từ từ (§7).
 
 Vẫn giữ từ các bản trước:
 

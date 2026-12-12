@@ -38,6 +38,12 @@ export const aAuth = defineMessages(
       loadFailed:
         'Không tải được ô kiểm tra chống máy tự động. Tải lại trang hoặc kiểm tra mạng.',
     },
+    /** Nút đăng nhập, đăng ký bằng Google, Microsoft ở đầu C-02, C-04; chưa nối Supabase OAuth. */
+    sso: {
+      google: 'Tiếp tục với Google',
+      microsoft: 'Tiếp tục với Microsoft',
+      or: 'hoặc dùng email',
+    },
     login: {
       title: 'Đăng nhập',
       noAccount: 'Chưa có tài khoản?',
@@ -69,7 +75,7 @@ export const aAuth = defineMessages(
       orgBefore:
         'Đăng ký cho trường, đơn vị? Tạo tài khoản bằng một email riêng cho việc quản trị, rồi',
       orgLink: 'đăng ký tổ chức',
-      note: 'Một tài khoản dùng chung cho mọi lớp và tổ chức (BR-01, Q04). Không cần chọn vai trò; bạn có thể tự do soạn quiz, tổ chức live và làm bài. Vai trò (Quản trị, Giảng viên, Người học) chỉ do Quản trị viên chỉ định khi tham gia Tổ chức (RB-31).',
+      note: 'Một tài khoản dùng chung cho soạn quiz, vào lớp và làm bài; không cần chọn vai trò.',
     },
     code: {
       label: 'Mã trong email',
@@ -165,6 +171,11 @@ export const aAuth = defineMessages(
       loadFailed:
         "Couldn't load the bot check. Reload the page or check your connection.",
     },
+    sso: {
+      google: 'Continue with Google',
+      microsoft: 'Continue with Microsoft',
+      or: 'or use email',
+    },
     login: {
       title: 'Sign in',
       noAccount: "Don't have an account?",
@@ -197,7 +208,7 @@ export const aAuth = defineMessages(
       orgBefore:
         'Signing up for a school or unit? Create an account with a separate admin email, then',
       orgLink: 'register the organization',
-      note: "One account works across all classes and organizations (BR-01, Q04). You don't pick a role; you can create quizzes, run live sessions and take quizzes freely. Roles (Admin, Teacher, Learner) are assigned only by an admin when you join an organization (RB-31).",
+      note: 'One account for creating quizzes, joining classes and taking quizzes; no role to pick.',
     },
     code: {
       label: 'Code from the email',
