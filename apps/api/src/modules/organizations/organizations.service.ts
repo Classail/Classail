@@ -1,20 +1,21 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
-import type {
-  AuditAction,
-  ActivationView,
-  OrgPlanUsage,
-  InvitationView,
-  InviteOutcome,
-  InviteResponse,
-  InviteResultItem,
-  MemberStatus,
-  MemberView,
-  OrganizationView,
-  OrgRole,
-  Paginated,
-  ResendActivationResponse,
+import {
+  RATE_LIMITS,
+  type AuditAction,
+  type ActivationView,
+  type OrgPlanUsage,
+  type InvitationView,
+  type InviteOutcome,
+  type InviteResponse,
+  type InviteResultItem,
+  type MemberStatus,
+  type MemberView,
+  type OrganizationView,
+  type OrgRole,
+  type Paginated,
+  type ResendActivationResponse,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
@@ -64,8 +65,25 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Gửi lại email kích hoạt tối đa 5 lần mỗi giờ cho một người (RB-57). */
-const ACTIVATION_RESEND_LIMIT = 5;
-const ACTIVATION_RESEND_WINDOW_MS = 60 * 60 * 1000;
+export const ACTIVATION_RESEND_LIMIT = RATE_LIMITS.resendEmail.limit;
+const ACTIVATION_RESEND_WINDOW_MS =
+  RATE_LIMITS.resendEmail.windowSeconds * 1000;
+
+/**
+ * Số lần đã gửi lại email kích hoạt cho một người trong cửa sổ RB-57 hiện tại, đọc từ activation_sent_at và
+ * activation_send_count của dòng org_members; lần gửi gần nhất quá một giờ thì đếm lại từ 0. Dùng chung cho
+ * route công khai, mời lại của tổ chức và gửi lại của lớp (ClassesService).
+ */
+export function activationResendsInWindow(
+  member: { activationSentAt: Date | null; activationSendCount: number },
+  now: Date,
+): number {
+  if (!member.activationSentAt) return 0;
+  return now.getTime() - member.activationSentAt.getTime() <
+    ACTIVATION_RESEND_WINDOW_MS
+    ? member.activationSendCount
+    : 0;
+}
 
 /** Một email sau khi phân loại; `item` là dòng trả về, invite() đổi outcome thành FAILED khi ghi lỗi. */
 interface ClassifiedInvitation {
@@ -424,6 +442,10 @@ export class OrganizationsService {
    * POST /organizations/{orgId}/members/{memberId}/resend-invitation — gửi lại hoặc mời lại (A-02, RB-32).
    * Mời lại người đã từ chối hay lời mời đã hết hạn là thêm một chỗ: kiểm gói như mời mới (PLAN_READ_ONLY,
    * ORG_MEMBER_LIMIT, RB-117).
+   * Với dòng INACTIVE, mỗi người nhận tối đa 5 lần gửi lại trong một giờ (RB-57), đếm bằng
+   * activationSentAt và activationSendCount đã lưu trong org_members. Vượt giới hạn trả 429
+   * ACTIVATION_RESEND_LIMIT và không tạo token hay phát sự kiện mới. Dòng PENDING/DECLINED
+   * không dùng bộ đếm kích hoạt.
    */
   async resendInvitation(
     user: AuthUser,
@@ -482,14 +504,23 @@ export class OrganizationsService {
     )
       await this.plans.assertCanCreate(orgId, 'member', 1);
 
+    const now = this.clock.now();
+    let activationSent: { at: Date; count: number } | undefined;
     let token: string | null = null;
     let activationTokenHash: string | null = null;
     if (nextStatus === 'INACTIVE') {
+      const sentInWindow = activationResendsInWindow(member, now);
+      if (sentInWindow >= ACTIVATION_RESEND_LIMIT) {
+        throw new AppError(
+          'ACTIVATION_RESEND_LIMIT',
+          'Sinh viên này đã nhận đủ 5 email kích hoạt trong một giờ.',
+        );
+      }
+      activationSent = { at: now, count: sentInWindow + 1 };
       token = newToken();
       activationTokenHash = hashToken(token);
     }
 
-    const now = this.clock.now();
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
     const renewed = await this.repo.renewInvitation(memberId, {
       status: nextStatus,
@@ -497,6 +528,7 @@ export class OrganizationsService {
       invitedAt: now,
       expiresAt,
       activationTokenHash,
+      ...(activationSent ? { sent: activationSent } : {}),
     });
 
     this.audit(user.id, 'org.invite_resend', memberId, orgId);
@@ -679,11 +711,7 @@ export class OrganizationsService {
     if (!target) return accepted;
 
     const now = this.clock.now();
-    const inWindow =
-      target.activationSentAt !== null &&
-      now.getTime() - target.activationSentAt.getTime() <
-        ACTIVATION_RESEND_WINDOW_MS;
-    const sentInWindow = inWindow ? target.activationSendCount : 0;
+    const sentInWindow = activationResendsInWindow(target, now);
     if (sentInWindow >= ACTIVATION_RESEND_LIMIT) return accepted;
 
     const token = newToken();

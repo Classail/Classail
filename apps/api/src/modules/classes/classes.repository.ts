@@ -210,7 +210,14 @@ export interface ClassesRepository {
     orgId: string,
     accountId?: string,
   ): Promise<
-    { accountId: string; email: string; name: string; orgMemberId: string }[]
+    {
+      accountId: string;
+      email: string;
+      name: string;
+      orgMemberId: string;
+      activationSentAt: Date | null;
+      activationSendCount: number;
+    }[]
   >;
 
   /** Cập nhật token kích hoạt mới khi gửi lại. */
@@ -218,5 +225,6 @@ export interface ClassesRepository {
     orgMemberId: string,
     tokenHash: string,
     expiresAt: Date,
+    sent?: { at: Date; count: number },
   ): Promise<void>;
 }

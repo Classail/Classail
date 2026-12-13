@@ -1190,11 +1190,71 @@ describe('OrganizationsService', () => {
         expect.objectContaining({
           status: 'INACTIVE',
           activationTokenHash: expect.any(String),
+          sent: { at: NOW, count: 1 },
         }),
       );
       expect(events.emit).toHaveBeenCalledWith(
         'invitation.created',
         expect.objectContaining({ activationToken: expect.any(String) }),
+      );
+    });
+
+    it('INACTIVE dùng bộ đếm đã lưu của từng người nhận', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({
+          status: 'INACTIVE',
+          activationSentAt: new Date(NOW.getTime() - 10 * 60 * 1000),
+          activationSendCount: 3,
+        }),
+      );
+      repo.renewInvitation.mockResolvedValue(
+        mockMember({ status: 'INACTIVE' }),
+      );
+
+      await service.resendInvitation(YEN, ORG_ID, 'm1');
+
+      expect(repo.renewInvitation).toHaveBeenCalledWith(
+        'm1',
+        expect.objectContaining({ sent: { at: NOW, count: 4 } }),
+      );
+    });
+
+    it('INACTIVE vượt 5 lần trong một giờ thì trả ACTIVATION_RESEND_LIMIT và không gửi', async () => {
+      const { service, repo, events } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({
+          status: 'INACTIVE',
+          activationSentAt: new Date(NOW.getTime() - 10 * 60 * 1000),
+          activationSendCount: 5,
+        }),
+      );
+
+      await expect(
+        service.resendInvitation(YEN, ORG_ID, 'm1'),
+      ).rejects.toMatchObject({ code: 'ACTIVATION_RESEND_LIMIT' });
+      expect(repo.renewInvitation).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+
+    it('INACTIVE quá một giờ thì bắt đầu lại bộ đếm từ 1', async () => {
+      const { service, repo } = await setup();
+      repo.findMember.mockResolvedValue(
+        mockMember({
+          status: 'INACTIVE',
+          activationSentAt: new Date(NOW.getTime() - 3601 * 1000),
+          activationSendCount: 5,
+        }),
+      );
+      repo.renewInvitation.mockResolvedValue(
+        mockMember({ status: 'INACTIVE' }),
+      );
+
+      await service.resendInvitation(YEN, ORG_ID, 'm1');
+
+      expect(repo.renewInvitation).toHaveBeenCalledWith(
+        'm1',
+        expect.objectContaining({ sent: { at: NOW, count: 1 } }),
       );
     });
 
@@ -2020,6 +2080,29 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
         }),
       }),
     );
+  });
+
+  it('renewInvitation ghi bộ đếm gửi lại khi có metadata sent', async () => {
+    const update = jest.fn().mockResolvedValue({ id: 'm1' });
+    const repo = repoWith({ orgMember: { update } });
+
+    await repo.renewInvitation('m1', {
+      status: 'INACTIVE',
+      invitedById: 'account-1',
+      invitedAt: NOW,
+      expiresAt: new Date(NOW.getTime() + INVITATION_TTL_MS),
+      activationTokenHash: 'hash-new',
+      sent: { at: NOW, count: 4 },
+    });
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'm1' },
+      data: expect.objectContaining({
+        activationSentAt: NOW,
+        activationSendCount: 4,
+      }),
+      include: expect.any(Object),
+    });
   });
 
   describe('removeMember ghi thời điểm loại trong một giao dịch', () => {
