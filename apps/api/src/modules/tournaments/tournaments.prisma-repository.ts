@@ -78,15 +78,6 @@ function mapListItem<
   return { ...rest, viewerEntry: participants[0] ?? null };
 }
 
-function isPinUniqueError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code?: unknown }).code === 'P2002'
-  );
-}
-
 function toSnapshots(value: unknown): AnyQuestionSnapshot[] {
   return Array.isArray(value) ? (value as AnyQuestionSnapshot[]) : [];
 }
@@ -426,28 +417,31 @@ export class TournamentsPrismaRepository implements TournamentsRepository {
       let assignmentId: string | null = null;
 
       if (data.live) {
+        // PIN: kiểm tra rảnh trước khi tạo như LiveService.create (repo.isPinInUse, RB-06). Không bắt P2002 ở đây:
+        // một câu lệnh lỗi trong giao dịch Postgres huỷ cả giao dịch, lần thử sau sẽ không chạy được nữa.
         for (let attempt = 0; attempt < 20; attempt += 1) {
           const pin = data.live.newPin();
-          try {
-            const session = await tx.liveSession.create({
-              data: {
-                title: data.title,
-                ownerId: data.hostId,
-                quizId: round.quizId,
-                classId: null,
-                kind: 'OPEN',
-                advanceMode: data.live.advanceMode,
-                questionDuration: data.live.questionDuration,
-                speedScoring: data.live.speedScoring,
-                pin,
-                questions: data.questions as unknown as Prisma.InputJsonValue,
-              },
-            });
-            liveSessionId = session.id;
-            break;
-          } catch (error) {
-            if (!isPinUniqueError(error)) throw error;
-          }
+          const inUse = await tx.liveSession.findFirst({
+            where: { pin, status: { not: 'ENDED' } },
+            select: { id: true },
+          });
+          if (inUse) continue;
+          const session = await tx.liveSession.create({
+            data: {
+              title: data.title,
+              ownerId: data.hostId,
+              quizId: round.quizId,
+              classId: null,
+              kind: 'OPEN',
+              advanceMode: data.live.advanceMode,
+              questionDuration: data.live.questionDuration,
+              speedScoring: data.live.speedScoring,
+              pin,
+              questions: data.questions as unknown as Prisma.InputJsonValue,
+            },
+          });
+          liveSessionId = session.id;
+          break;
         }
         if (!liveSessionId) return null;
       } else if (data.assignment) {

@@ -6,8 +6,8 @@
  * - `games`: trò chơi lớp học (F42, F43). Chủ dự án chốt 29/11/2026 để sang v1.1. Bật bằng `NEXT_PUBLIC_GAMES=on`.
  * - `examRooms`: phòng thi, buổi thi và đồng hồ phòng thi (F45 đến F48). Sang v1.1 cùng ngày. Bật bằng
  *   `NEXT_PUBLIC_EXAM_ROOMS=on`.
- * - `tournaments`: giải đấu nhiều vòng trong tổ chức, lớp (F61, BRD v1.0 BR-31, RB-111 đến RB-113). Làm trên nhánh
- *   riêng, chỉ có khung giao diện với dữ liệu mẫu tới khi API xong; kiểm thử kịp thì bật ở v1.0. Bật bằng
+ * - `tournaments`: giải đấu nhiều vòng trong tổ chức, lớp (F61, BRD v1.0 BR-31, RB-111 đến RB-113). API và giao
+ *   diện đã nối dữ liệu thật (SCRUM-278); mặc định tắt tới khi kiểm thử xong, kịp thì bật ở v1.0. Bật bằng
  *   `NEXT_PUBLIC_TOURNAMENTS=on`.
  */
 const on = (v: string | undefined) => v?.trim() === 'on';

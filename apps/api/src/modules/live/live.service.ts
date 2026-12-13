@@ -1171,7 +1171,7 @@ export class LiveService {
           'Cần đăng nhập để tham gia vòng giải đấu.',
         );
       }
-      const tp = await this.repo.findTournamentParticipant?.(
+      const tp = await this.repo.findTournamentParticipant(
         session.tournamentRound.tournamentId,
         user.id,
       );

@@ -174,8 +174,8 @@ export interface LiveRepository {
   /** Tài khoản đang có trong danh sách lớp (class_members, removedAt null) (RB-22). */
   isInClassRoster(classId: string, accountId: string): Promise<boolean>;
 
-  /** Người chơi của giải đấu khi phiên live là một vòng giải (RB-112). */
-  findTournamentParticipant?(
+  /** Người chơi của giải đấu khi phiên live là một vòng giải (RB-112); không có thì null. */
+  findTournamentParticipant(
     tournamentId: string,
     accountId: string,
   ): Promise<{ name: string; eliminatedAfterRound: number | null } | null>;
