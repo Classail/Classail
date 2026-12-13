@@ -190,8 +190,7 @@ export class AccountsService {
    * Quy tắc:
    * - dto.confirmEmail khác user.email (so không phân biệt chữ hoa) thì ACCOUNT_DELETE_CONFIRM_MISMATCH (400).
    * - repo.findDeletionBlockers(user.id) không rỗng thì ACCOUNT_DELETE_BLOCKED (409), thông báo nêu lý do bằng tiếng Việt.
-   * - Thứ tự: repo.anonymize(user.id, clock.now()) trước, rồi supabase.deleteUser(user.id) để không đăng nhập được nữa.
-   *   Supabase lỗi thì vẫn coi là đã xoá (dòng đã ẩn danh, guard chặn tài khoản có deleted_at) và ghi log lỗi không kèm email.
+   * - Xoá người dùng Supabase Auth trước khi ẩn danh. Nếu Supabase chưa cấu hình hoặc lỗi, không ẩn danh và trả INTERNAL_ERROR để người dùng có thể thử lại.
    * - Phát EVENTS.auditAction { action: 'account.delete', actorId: user.id, targetId: user.id } (F38 ghi nhật ký).
    * - Guard (common/auth/supabase-jwt.guard.ts) phải từ chối tài khoản có deleted_at như không có tài khoản: token cũ
    *   còn hạn tới 1 giờ sau khi xoá.
@@ -220,14 +219,29 @@ export class AccountsService {
         `Chưa thể xoá tài khoản vì ${blockers.map((b) => labels[b] ?? b).join('; ')}.`,
       );
     }
-    await this.repo.anonymize(user.id, this.clock.now());
+    if (!this.supabase.isConfigured) {
+      this.logger.error(
+        `Không xoá được tài khoản ${user.id}: Supabase Admin API chưa được cấu hình.`,
+      );
+      throw new AppError(
+        'INTERNAL_ERROR',
+        'Chưa xoá được tài khoản, thử lại sau.',
+      );
+    }
+
     try {
-      if (this.supabase.isConfigured) await this.supabase.deleteUser(user.id);
+      await this.supabase.deleteUser(user.id);
     } catch (error) {
       this.logger.error(
         `Không xoá được thông tin xác thực Supabase của tài khoản ${user.id}: ${(error as Error).message}`,
       );
+      throw new AppError(
+        'INTERNAL_ERROR',
+        'Chưa xoá được tài khoản, thử lại sau.',
+      );
     }
+
+    await this.repo.anonymize(user.id, this.clock.now());
     this.events?.emit(EVENTS.auditAction, {
       action: 'account.delete',
       actorId: user.id,

@@ -3,7 +3,6 @@ import { Test } from '@nestjs/testing';
 import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
-import { EVENTS } from '../../common/events';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import { SupabaseJwtGuard } from '../../common/auth/supabase-jwt.guard';
 import { AccountsPolicy } from './accounts.policy';
@@ -598,27 +597,43 @@ describe('AccountsService', () => {
         service.deleteMe(HA, { confirmEmail: HA.email }),
       ).rejects.toMatchObject({ code: 'ACCOUNT_DELETE_BLOCKED' });
     });
-    it('ẩn danh và xử lý email không phân biệt hoa thường', async () => {
+    it('xoá Auth trước khi ẩn danh và xử lý email không phân biệt hoa thường', async () => {
       const { service, repo, supabase } = await setup();
       repo.findDeletionBlockers.mockResolvedValue([]);
       await service.deleteMe(HA, { confirmEmail: HA.email.toUpperCase() });
       expect(repo.anonymize).toHaveBeenCalledWith(HA.id, NOW);
       expect(supabase.deleteUser).toHaveBeenCalledWith(HA.id);
+      expect(supabase.deleteUser.mock.invocationCallOrder[0]).toBeLessThan(
+        repo.anonymize.mock.invocationCallOrder[0],
+      );
     });
-    it('Supabase lỗi vẫn phát audit sau khi ẩn danh', async () => {
+    it('Supabase lỗi trả 500, không ẩn danh và không phát audit', async () => {
       const { service, repo, supabase, events } = await setup();
       repo.findDeletionBlockers.mockResolvedValue([]);
       supabase.deleteUser.mockRejectedValue(new Error('provider unavailable'));
       await expect(
         service.deleteMe(HA, { confirmEmail: HA.email }),
-      ).resolves.toBeUndefined();
-      expect(repo.anonymize).toHaveBeenCalled();
-      expect(events.emit).toHaveBeenCalledWith(EVENTS.auditAction, {
-        action: 'account.delete',
-        actorId: HA.id,
-        targetId: HA.id,
-        orgId: null,
+      ).rejects.toMatchObject({
+        code: 'INTERNAL_ERROR',
+        detail: 'Chưa xoá được tài khoản, thử lại sau.',
       });
+      expect(repo.anonymize).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+    it('Supabase chưa cấu hình trả 500, không ẩn danh', async () => {
+      const { service, repo, supabase, events } = await setup();
+      repo.findDeletionBlockers.mockResolvedValue([]);
+      supabase.isConfigured = false;
+
+      await expect(
+        service.deleteMe(HA, { confirmEmail: HA.email }),
+      ).rejects.toMatchObject({
+        code: 'INTERNAL_ERROR',
+        detail: 'Chưa xoá được tài khoản, thử lại sau.',
+      });
+      expect(supabase.deleteUser).not.toHaveBeenCalled();
+      expect(repo.anonymize).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
     });
   });
 
