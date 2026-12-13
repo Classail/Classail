@@ -75,7 +75,6 @@ export const aAuth = defineMessages(
       orgBefore:
         'Đăng ký cho trường, đơn vị? Tạo tài khoản bằng một email riêng cho việc quản trị, rồi',
       orgLink: 'đăng ký tổ chức',
-      note: 'Một tài khoản dùng chung cho soạn quiz, vào lớp và làm bài; không cần chọn vai trò.',
     },
     code: {
       label: 'Mã trong email',
@@ -208,7 +207,6 @@ export const aAuth = defineMessages(
       orgBefore:
         'Signing up for a school or unit? Create an account with a separate admin email, then',
       orgLink: 'register the organization',
-      note: 'One account for creating quizzes, joining classes and taking quizzes; no role to pick.',
     },
     code: {
       label: 'Code from the email',

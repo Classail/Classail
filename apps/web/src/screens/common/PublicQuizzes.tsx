@@ -52,7 +52,8 @@ const fmt = (n: number) => n.toLocaleString(localeTag());
  * Thẻ quiz công khai (Quiz công khai, Trang chủ người học, Landing). Nút Chơi thử không hiện thường trực: rê chuột
  * hoặc Tab vào thẻ thì nội dung mờ đi, lớp phủ tối nhẹ và nút hiện ở giữa. Màn cảm ứng chạm vào thẻ là mở trang tự
  * chơi (nút giãn phủ cả thẻ, nút Play nhỏ ở góc ảnh bìa báo hiệu chạm được). Ảnh bìa (RB-101) nằm dưới lớp phủ, cũng
- * mờ khi rê chuột. Kiểu ở `.quiz-card` trong `styles/app.css`.
+ * mờ khi rê chuột. Thẻ không hiện mô tả quiz (chỉ ảnh bìa, tên, tác giả, số câu, lượt chơi, đánh giá); mô tả xem ở
+ * trang tự chơi. Kiểu ở `.quiz-card` trong `styles/app.css`.
  */
 export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
   const t = useT(bPublic);
@@ -68,7 +69,6 @@ export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
             {quiz.authorName} ·{' '}
             {t('quizzes.questions', { count: quiz.questionCount })}
           </p>
-          {quiz.description && <p className="sm">{quiz.description}</p>}
           <div
             style={{
               marginTop: 'auto',
