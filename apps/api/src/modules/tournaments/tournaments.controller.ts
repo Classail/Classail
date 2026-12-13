@@ -10,6 +10,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
@@ -26,14 +27,16 @@ import {
   AddTournamentRoundDto,
   CreateTournamentDto,
   FinishTournamentRoundDto,
+  JoinTournamentByIdDto,
   JoinTournamentDto,
+  ListTournamentsQueryDto,
   UpdateTournamentDto,
 } from './tournaments.dto';
 import { TournamentsService } from './tournaments.service';
 
 /**
  * Controller chỉ khai báo route và gọi đúng một hàm service. Endpoint: docs/backend/rest-api.md, mục Tournaments.
- * Mọi route cần đăng nhập; trả 501 NOT_IMPLEMENTED tới khi SCRUM-278 xong.
+ * Mọi route cần đăng nhập; trả 501 NOT_IMPLEMENTED tới khi phần thân hàm xong.
  */
 @ApiTags('tournaments')
 @Controller('tournaments')
@@ -42,15 +45,20 @@ export class TournamentsController {
 
   @Get()
   @ApiOperation({
-    summary: 'Giải tôi tạo và giải tôi tham gia, mới nhất trước (BR-31)',
+    summary:
+      'Giải của tổ chức đang chọn mà tôi thấy được, lọc theo lớp, mới nhất trước (BR-31, RB-111)',
   })
-  listMine(@CurrentUser() user: AuthUser): Promise<TournamentSummary[]> {
-    return this.tournaments.listMine(user);
+  list(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ListTournamentsQueryDto,
+  ): Promise<TournamentSummary[]> {
+    return this.tournaments.list(user, query);
   }
 
   @Post()
   @ApiOperation({
-    summary: 'Tạo giải, hệ thống cấp mã giải 6 ký tự (BR-31, RB-111)',
+    summary:
+      'Tạo giải cấp tổ chức (quản trị tổ chức) hoặc cấp lớp (giảng viên phụ trách); cấp mã giải 6 ký tự (BR-31, RB-111)',
   })
   create(
     @CurrentUser() user: AuthUser,
@@ -64,7 +72,7 @@ export class TournamentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Vào giải bằng mã khi giải còn đăng ký, tối đa 120 người (RB-111, RB-100)',
+      'Thành viên của phạm vi vào giải bằng mã khi giải còn đăng ký, tối đa 120 người (RB-111, RB-100)',
   })
   join(
     @CurrentUser() user: AuthUser,
@@ -73,9 +81,25 @@ export class TournamentsController {
     return this.tournaments.join(user, dto);
   }
 
+  @RateLimit('joinTournament')
+  @Post(':tournamentId/join')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Thành viên của phạm vi bấm Vào giải, không cần mã (RB-111, RB-100)',
+  })
+  joinById(
+    @CurrentUser() user: AuthUser,
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Body() dto: JoinTournamentByIdDto,
+  ): Promise<JoinTournamentResponse> {
+    return this.tournaments.joinById(user, tournamentId, dto);
+  }
+
   @Get(':tournamentId')
   @ApiOperation({
-    summary: 'Chi tiết giải và các vòng; chủ giải thấy mã giải (RB-111)',
+    summary:
+      'Chi tiết giải và các vòng; người tạo và người dẫn thấy mã giải (RB-111)',
   })
   get(
     @CurrentUser() user: AuthUser,
@@ -85,7 +109,10 @@ export class TournamentsController {
   }
 
   @Patch(':tournamentId')
-  @ApiOperation({ summary: 'Đổi tên, mô tả khi giải chưa kết thúc (RB-111)' })
+  @ApiOperation({
+    summary:
+      'Đổi tên, mô tả; người tạo giải cấp tổ chức đổi người dẫn (RB-111)',
+  })
   update(
     @CurrentUser() user: AuthUser,
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
@@ -97,7 +124,8 @@ export class TournamentsController {
   @Delete(':tournamentId/participants/:participantId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
-    summary: 'Chủ giải loại người chơi khi giải còn đăng ký (RB-111)',
+    summary:
+      'Người tạo hoặc người dẫn loại người chơi khi giải còn đăng ký (RB-111)',
   })
   removeParticipant(
     @CurrentUser() user: AuthUser,

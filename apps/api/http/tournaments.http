@@ -1,21 +1,28 @@
-# Giải đấu nhiều vòng (BRD v1.0 BR-31, RB-111 đến RB-113). Đặc tả: docs/backend/rest-api.md mục Tournaments.
-# Khung SCRUM-273: mọi request trả 501 NOT_IMPLEMENTED tới khi SCRUM-278 xong.
-# Thứ tự: "loginTeacher", "loginLearner", "createTournament", phía người chơi "joinTournament",
-# rồi "addLiveRound", "startRound", chơi phiên live như live.http, "finishRound", "standings".
-# Chủ giải: Nguyễn Thu Hà. Người chơi: Trần Minh.
-# Cẩn thận: database dùng chung cả nhóm. Các request sửa dùng giải mới tạo ở "createTournament".
+# Giải đấu nhiều vòng trong một tổ chức hoặc một lớp (BRD v1.0 BR-31, RB-43, RB-111 đến RB-113).
+# Đặc tả: docs/backend/rest-api.md mục Tournaments. Mọi request trả 501 NOT_IMPLEMENTED tới khi phần thân hàm xong.
+# Giải cấp lớp: "loginTeacher", "loginLearner", "createClassTournament", người học "joinTournamentById" hoặc
+# "joinTournament", rồi "addLiveRound", "startRound", chơi phiên live như live.http, "finishRound", "standings".
+# Giải cấp tổ chức: "loginAdmin", "createOrgTournament" (Thu Hà dẫn giải).
+# Người tạo giải lớp và người dẫn: Nguyễn Thu Hà (phụ trách lớp mẫu). Quản trị tổ chức: Lê Quang Vinh. Người chơi:
+# Hoàng Lan Chi (người học trong lớp mẫu).
+# Cẩn thận: database dùng chung cả nhóm. Các request sửa dùng giải mới tạo ở "createClassTournament".
 
 @teacherEmail = ha.nt@hcmus.edu.vn
-@learnerEmail = minh.tran@hcmus.edu.vn
+@learnerEmail = chi.hl@hcmus.edu.vn
+@adminEmail = vinh.lq@hcmus.edu.vn
 @teacherToken = {{loginTeacher.response.body.$.access_token}}
 @learnerToken = {{loginLearner.response.body.$.access_token}}
+@adminToken = {{loginAdmin.response.body.$.access_token}}
+# Lớp mẫu của Thu Hà và tài khoản Thu Hà (giảng viên của tổ chức mẫu)
+@classId = 0d000000-0000-4000-8000-000000000001
+@teacherAccountId = 0b000000-0000-4000-8000-000000000001
 # Quiz "Ôn tập C++ cơ bản" (đã xuất bản, riêng tư) của giảng viên
 @quizId = 0c000000-0000-4000-8000-000000000003
-@tournamentId = {{createTournament.response.body.$.id}}
-@tournamentCode = {{createTournament.response.body.$.code}}
+@tournamentId = {{createClassTournament.response.body.$.id}}
+@tournamentCode = {{createClassTournament.response.body.$.code}}
 @participantId = 00000000-0000-4000-8000-000000000000
 
-### Đăng nhập giảng viên (chủ giải)
+### Đăng nhập giảng viên (người tạo, người dẫn giải lớp)
 # @name loginTeacher
 POST {{supabaseUrl}}/auth/v1/token?grant_type=password
 apikey: {{publishableKey}}
@@ -37,36 +44,75 @@ Content-Type: application/json
   "password": "{{seedPassword}}"
 }
 
-### Tạo giải; hệ thống cấp mã 6 ký tự (RB-111)
-# @name createTournament
+### Đăng nhập quản trị tổ chức
+# @name loginAdmin
+POST {{supabaseUrl}}/auth/v1/token?grant_type=password
+apikey: {{publishableKey}}
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{seedPassword}}"
+}
+
+### Tạo giải cấp lớp: giảng viên phụ trách lớp, cũng là người dẫn; hệ thống cấp mã 6 ký tự (RB-111)
+# @name createClassTournament
 POST {{baseUrl}}/tournaments
 Authorization: Bearer {{teacherToken}}
 Content-Type: application/json
 
 {
-  "name": "Đấu trường CSC10004 HK1 2026-2027",
-  "description": "Ba vòng ôn tập C++ cho lớp CSC10004."
+  "name": "Thử thách con trỏ CSC10004",
+  "description": "Ba vòng ôn tập C++ cho lớp.",
+  "scope": "CLASS",
+  "classId": "{{classId}}"
 }
 
-### Giải của tôi (chủ giải)
+### Tạo giải cấp tổ chức: quản trị của tổ chức đang chọn, chọn giảng viên dẫn giải (RB-43, RB-111)
+# @name createOrgTournament
+POST {{baseUrl}}/tournaments
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Olympic Tin học cấp khoa 2026",
+  "scope": "ORG",
+  "hostIds": ["{{teacherAccountId}}"]
+}
+
+### Giải của tổ chức đang chọn (giảng viên: giải tổ chức, giải lớp mình phụ trách, giải mình dẫn)
 GET {{baseUrl}}/tournaments
 Authorization: Bearer {{teacherToken}}
 
-### Chi tiết giải (chủ giải thấy mã)
+### Giải của một lớp
+GET {{baseUrl}}/tournaments?classId={{classId}}
+Authorization: Bearer {{learnerToken}}
+
+### Chi tiết giải (người tạo, người dẫn thấy mã)
 GET {{baseUrl}}/tournaments/{{tournamentId}}
 Authorization: Bearer {{teacherToken}}
 
-### Đổi tên, mô tả
+### Đổi tên, mô tả (người tạo hoặc người dẫn)
 PATCH {{baseUrl}}/tournaments/{{tournamentId}}
 Authorization: Bearer {{teacherToken}}
 Content-Type: application/json
 
 {
-  "name": "Đấu trường CSC10004 (CLC)",
+  "name": "Thử thách con trỏ CSC10004 (CLC)",
   "description": null
 }
 
-### Người chơi vào giải bằng mã (giới hạn joinTournament; RB-111, RB-40)
+### Người học trong lớp bấm Vào giải, không cần mã (giới hạn joinTournament; RB-111, RB-40)
+# @name joinTournamentById
+POST {{baseUrl}}/tournaments/{{tournamentId}}/join
+Authorization: Bearer {{learnerToken}}
+Content-Type: application/json
+
+{
+  "name": "Lan Chi"
+}
+
+### Người học trong lớp vào giải bằng mã; người ngoài lớp nhận 403 TOURNAMENT_OUT_OF_SCOPE (RB-111)
 # @name joinTournament
 POST {{baseUrl}}/tournaments/join
 Authorization: Bearer {{learnerToken}}
@@ -74,18 +120,18 @@ Content-Type: application/json
 
 {
   "code": "{{tournamentCode}}",
-  "name": "Minh"
+  "name": "Lan Chi"
 }
 
-### Giải của tôi (người chơi)
+### Giải của tổ chức đang chọn (người học: viewer.joined cho biết đã vào giải)
 GET {{baseUrl}}/tournaments
 Authorization: Bearer {{learnerToken}}
 
-### Chủ giải loại người chơi khi giải còn đăng ký (lấy participantId từ dữ liệu, RB-111)
+### Người tạo hoặc người dẫn loại người chơi khi giải còn đăng ký (lấy participantId từ dữ liệu, RB-111)
 DELETE {{baseUrl}}/tournaments/{{tournamentId}}/participants/{{participantId}}
 Authorization: Bearer {{teacherToken}}
 
-### Thêm vòng live (RB-112)
+### Người dẫn thêm vòng live bằng quiz của mình (RB-112)
 # @name addLiveRound
 POST {{baseUrl}}/tournaments/{{tournamentId}}/rounds
 Authorization: Bearer {{teacherToken}}
@@ -130,7 +176,7 @@ Content-Type: application/json
   "keepTopN": 2
 }
 
-### Bảng điểm giải (chủ giải: toàn bộ)
+### Bảng điểm giải (người tạo, người dẫn: toàn bộ)
 # @name standings
 GET {{baseUrl}}/tournaments/{{tournamentId}}/standings
 Authorization: Bearer {{teacherToken}}

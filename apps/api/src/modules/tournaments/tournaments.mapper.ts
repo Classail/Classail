@@ -5,19 +5,31 @@ import type {
   TournamentStandings,
   TournamentStatus,
   TournamentSummary,
+  TournamentViewer,
 } from '@aquora/contracts';
-import type { TournamentParticipant } from '../../generated/prisma/client';
 import type {
   TournamentListItem,
   TournamentRoundWithLinks,
   TournamentWithContent,
 } from './tournaments.repository';
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Làm sẵn vì chỉ chép trường và lọc theo người xem;
-// người xem (chủ giải hay người chơi) do service xác định.
+// Đổi bản ghi database sang response ở @aquora/contracts. Làm sẵn vì chỉ chép trường và lọc theo người xem.
+// Người xem lấy từ ownerId, hosts và viewerEntry (repo lọc theo id người xem); quyền xem giải do service kiểm tra trước.
 
 /** Số dòng đầu người chơi thấy trên bảng điểm giải, ngoài dòng của mình (RB-29, RB-113). */
 export const STANDINGS_PLAYER_VISIBLE_ROWS = 10;
+
+/** Người tạo giải cấp lớp cũng là người dẫn (có dòng tournament_hosts). */
+export function toTournamentViewer(
+  tournament: TournamentListItem,
+  viewerId: string,
+): TournamentViewer {
+  return {
+    isCreator: tournament.ownerId === viewerId,
+    isHost: tournament.hosts.some((host) => host.accountId === viewerId),
+    joined: tournament.viewerEntry !== null,
+  };
+}
 
 export function toTournamentSummary(
   tournament: TournamentListItem,
@@ -27,7 +39,15 @@ export function toTournamentSummary(
     id: tournament.id,
     name: tournament.name,
     status: tournament.status,
-    owned: tournament.ownerId === viewerId,
+    scope: tournament.scope,
+    orgId: tournament.orgId,
+    classId: tournament.classId,
+    className: tournament.classroom?.name ?? null,
+    hosts: tournament.hosts.map((host) => ({
+      accountId: host.accountId,
+      name: host.account.name,
+    })),
+    viewer: toTournamentViewer(tournament, viewerId),
     playerCount: tournament._count.participants,
     roundCount: tournament._count.rounds,
     createdAt: tournament.createdAt.toISOString(),
@@ -35,7 +55,7 @@ export function toTournamentSummary(
   };
 }
 
-/** `showPin`: chủ giải hoặc người chơi còn trong giải; PIN chỉ có khi vòng live đang chạy và phiên chưa kết thúc. */
+/** `showPin`: người tạo, người dẫn hoặc người chơi còn trong giải; PIN chỉ có khi vòng live đang chạy và phiên chưa kết thúc. */
 export function toTournamentRoundView(
   round: TournamentRoundWithLinks,
   showPin: boolean,
@@ -60,34 +80,31 @@ export function toTournamentRoundView(
 }
 
 /**
- * Chủ giải thấy mã giải, `me` là null. Người chơi không thấy mã; `me` là tên trong giải và vòng bị loại.
- * `participant` là dòng người chơi của người xem (null với chủ giải).
+ * Người tạo và người dẫn thấy mã giải, `me` là null. Người chơi không thấy mã; `me` là tên trong giải và vòng bị loại.
+ * Thành viên của phạm vi chưa vào giải: không mã, không PIN, `me` null.
  */
 export function toTournamentDetail(
   tournament: TournamentWithContent,
   viewerId: string,
-  participant: Pick<
-    TournamentParticipant,
-    'name' | 'eliminatedAfterRound'
-  > | null,
 ): TournamentDetail {
-  const owned = tournament.ownerId === viewerId;
+  const summary = toTournamentSummary(tournament, viewerId);
+  const manager = summary.viewer.isCreator || summary.viewer.isHost;
+  const entry = tournament.viewerEntry;
   const showPin =
-    owned ||
-    (participant !== null && participant.eliminatedAfterRound === null);
+    manager || (entry !== null && entry.eliminatedAfterRound === null);
   return {
-    ...toTournamentSummary(tournament, viewerId),
+    ...summary,
     description: tournament.description,
-    code: owned ? tournament.code : null,
+    code: manager ? tournament.code : null,
     rounds: tournament.rounds.map((round) =>
       toTournamentRoundView(round, showPin),
     ),
     me:
-      owned || participant === null
+      manager || entry === null
         ? null
         : {
-            name: participant.name,
-            eliminatedAfterRound: participant.eliminatedAfterRound,
+            name: entry.name,
+            eliminatedAfterRound: entry.eliminatedAfterRound,
           },
   };
 }
@@ -98,21 +115,21 @@ export type RankedStandingRow = Omit<TournamentStandingRow, 'isMe'> & {
 };
 
 /**
- * Chủ giải thấy toàn bộ. Người chơi thấy STANDINGS_PLAYER_VISIBLE_ROWS dòng đầu và dòng của mình (thêm ở cuối nếu
+ * Người tạo và người dẫn (`isManager`) thấy toàn bộ. Người chơi thấy STANDINGS_PLAYER_VISIBLE_ROWS dòng đầu và dòng của mình (thêm ở cuối nếu
  * ngoài top), dòng của mình có isMe (RB-29, RB-113). Không trả accountId.
  */
 export function toTournamentStandings(
   tournament: { id: string; status: TournamentStatus },
   ranked: readonly RankedStandingRow[],
   roundsCounted: number,
-  viewer: { accountId: string; isOwner: boolean },
+  viewer: { accountId: string; isManager: boolean },
 ): TournamentStandings {
   const strip = ({ accountId, ...row }: RankedStandingRow) =>
-    accountId === viewer.accountId && !viewer.isOwner
+    accountId === viewer.accountId && !viewer.isManager
       ? { ...row, isMe: true }
       : row;
   let rows: TournamentStandingRow[];
-  if (viewer.isOwner) {
+  if (viewer.isManager) {
     rows = ranked.map(strip);
   } else {
     const top = ranked.slice(0, STANDINGS_PLAYER_VISIBLE_ROWS);

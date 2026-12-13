@@ -10,6 +10,7 @@ import type {
   NewTournament,
   NewTournamentRound,
   StartTournamentRoundData,
+  TournamentClass,
   TournamentListItem,
   TournamentPatch,
   TournamentQuiz,
@@ -21,7 +22,7 @@ import type {
 } from './tournaments.repository';
 
 /**
- * Cài đặt Prisma của giải đấu (khung SCRUM-273, làm ở SCRUM-278). Mẫu: SubjectsPrismaRepository (đọc, include đếm),
+ * Cài đặt Prisma của giải đấu. Mẫu: SubjectsPrismaRepository (đọc, include đếm),
  * AssignmentsPrismaRepository (giao dịch khoá dòng bằng $queryRaw … FOR UPDATE, tạo bài giao kèm danh sách),
  * LivePrismaRepository (tạo phiên, sinh lại PIN khi trùng).
  */
@@ -31,15 +32,20 @@ export class TournamentsPrismaRepository implements TournamentsRepository {
   // đổi lại thành private khi đã dùng.
   constructor(protected readonly prisma: PrismaService) {}
 
-  listForAccount(accountId: string): Promise<TournamentListItem[]> {
+  listVisible(
+    query: Parameters<TournamentsRepository['listVisible']>[0],
+  ): Promise<TournamentListItem[]> {
     throw new NotImplementedException(
-      `TODO(SCRUM-278): tournament.findMany ownerId = ${accountId} hoặc có participant accountId đó, _count participants và rounds, createdAt desc`,
+      `TODO(SCRUM-278): tournament.findMany orgId = ${query.orgId}${query.classId ? `, classId = ${query.classId}` : ''}, OR [scope ORG, classroom.ownerId hoặc classroom.members (removedAt null) = ${query.viewerId}, ownerId hoặc hosts = viewer], _count, classroom.name, hosts kèm account.name, participants của viewer làm viewerEntry, createdAt desc`,
     );
   }
 
-  findById(id: string): Promise<TournamentWithContent | null> {
+  findById(
+    id: string,
+    viewerId: string,
+  ): Promise<TournamentWithContent | null> {
     throw new NotImplementedException(
-      `TODO(SCRUM-278): tournament.findUnique ${id} kèm _count, rounds (roundIndex asc) với quiz.title, liveSession, assignment`,
+      `TODO(SCRUM-278): tournament.findUnique ${id} kèm _count, classroom.name, hosts, viewerEntry của ${viewerId}, rounds (roundIndex asc) với quiz.title, liveSession, assignment`,
     );
   }
 
@@ -51,13 +57,35 @@ export class TournamentsPrismaRepository implements TournamentsRepository {
 
   create(data: NewTournament): Promise<TournamentWithContent> {
     throw new NotImplementedException(
-      `TODO(SCRUM-278): tournament.create mã ${data.code} cho ${data.ownerId}, include như findById`,
+      `TODO(SCRUM-278): tournament.create ${data.scope} mã ${data.code} cho ${data.ownerId}, hosts.create ${data.hostIds.length} người, include như findById`,
     );
   }
 
-  update(id: string, patch: TournamentPatch): Promise<TournamentWithContent> {
+  update(
+    id: string,
+    patch: TournamentPatch,
+    viewerId: string,
+  ): Promise<TournamentWithContent> {
     throw new NotImplementedException(
-      `TODO(SCRUM-278): tournament.update ${id} (${Object.keys(patch).join(', ')}), include như findById`,
+      `TODO(SCRUM-278): $transaction tournament.update ${id} (${Object.keys(patch).join(', ')}), hostIds thì xoá và tạo lại tournament_hosts, include như findById của ${viewerId}`,
+    );
+  }
+
+  findClass(classId: string): Promise<TournamentClass | null> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-278): classroom.findUnique ${classId} select id, orgId, ownerId, name, archivedAt`,
+    );
+  }
+
+  isClassMember(classId: string, accountId: string): Promise<boolean> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-278): classMember.count lớp ${classId}, tài khoản ${accountId}, removedAt null`,
+    );
+  }
+
+  findOrgTeacherIds(orgId: string, accountIds: string[]): Promise<string[]> {
+    throw new NotImplementedException(
+      `TODO(SCRUM-278): orgMember.findMany tổ chức ${orgId}, accountId trong ${accountIds.length} id, role TEACHER, status JOINED, removedAt null, account.kind REGULAR`,
     );
   }
 
@@ -123,7 +151,7 @@ export class TournamentsPrismaRepository implements TournamentsRepository {
     data: StartTournamentRoundData,
   ): Promise<TournamentRoundWithLinks | null> {
     throw new NotImplementedException(
-      `TODO(SCRUM-278): $transaction khoá giải ${data.tournamentId}, tạo phiên live hoặc bài giao cho vòng ${data.roundId}, vòng → RUNNING`,
+      `TODO(SCRUM-278): $transaction khoá giải ${data.tournamentId}, tạo phiên live hoặc bài giao của ${data.hostId} cho vòng ${data.roundId}, vòng → RUNNING`,
     );
   }
 
