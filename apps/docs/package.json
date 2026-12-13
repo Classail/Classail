@@ -24,7 +24,9 @@
           "default",
           "{workspaceRoot}/docs/**/*",
           "{workspaceRoot}/DESIGN.md",
-          "{workspaceRoot}/README.md"
+          "{workspaceRoot}/README.md",
+          "{workspaceRoot}/apps/api/README.md",
+          "{workspaceRoot}/apps/admin/README.md"
         ],
         "outputs": [
           "{projectRoot}/dist"
