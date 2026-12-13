@@ -241,14 +241,6 @@ export function Landing() {
               </Button>
             </div>
           )}
-          {!me && (
-            <p
-              className="cap muted"
-              style={{ marginTop: 'auto', textAlign: 'center' }}
-            >
-              {t('landing.guestNoAccount')}
-            </p>
-          )}
         </form>
         {personal && (
           <div style={{ padding: '8px 16px 24px' }}>
@@ -367,9 +359,6 @@ export function Landing() {
               <Button type="submit" full size="lg" disabled={checking}>
                 {t('landing.join')}
               </Button>
-              <p className="sm muted" style={{ textAlign: 'center' }}>
-                {t('landing.guestNoAccount')}
-              </p>
             </form>
           </div>
         </WaveBand>
