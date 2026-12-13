@@ -163,6 +163,9 @@ export const ERROR_MESSAGES_EN: Record<
   TOURNAMENT_ROUND_NOT_ENDED: "This round's activity hasn't ended yet.",
   TOURNAMENT_ELIMINATED: "You've been eliminated from this tournament.",
   NOT_A_TOURNAMENT_PLAYER: "You're not a player in this tournament.",
+  TOURNAMENT_OUT_OF_SCOPE:
+    'This tournament is only for members of its organization or class.',
+  TOURNAMENT_HOST_ONLY: 'Only the tournament creator or hosts can do this.',
 };
 
 export function rateLimitedEn(waitSeconds: number | null): string {
