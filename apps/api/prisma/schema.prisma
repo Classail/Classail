@@ -142,6 +142,12 @@ enum TournamentRoundKind {
   ASSIGNMENT
 }
 
+/// Phạm vi giải (RB-111): ORG cả tổ chức, CLASS một lớp của tổ chức. Không có giải công khai.
+enum TournamentScope {
+  ORG
+  CLASS
+}
+
 /// PENDING: đã thêm, chưa mở hoạt động. RUNNING: phiên live hoặc bài giao đang chạy. ENDED: điểm vòng đã chốt.
 enum TournamentRoundStatus {
   PENDING
@@ -352,6 +358,7 @@ model Account {
   examSeatings       ExamSeating[]
   examParticipations ExamParticipant[]
   tournamentsOwned   Tournament[]
+  tournamentHosting  TournamentHost[]
   tournamentEntries  TournamentParticipant[]
   ltiUserLinks       LtiUserLink[]
   ltiLinkMembers     LtiResourceLinkMember[]
@@ -385,6 +392,7 @@ model Organization {
   subscriptions  OrgSubscription[]
   ltiPlatforms   LtiPlatform[]
   systemNotices  SystemNotice[]
+  tournaments    Tournament[]
 
   @@index([planId])
   @@map("organizations")
@@ -642,6 +650,7 @@ model Classroom {
   paperExams   PaperExam[]
   essayExams   EssayExam[]
   examSeatings ExamSeating[]
+  tournaments  Tournament[]
 
   @@index([ownerId])
   @@index([subjectId])
@@ -1375,10 +1384,16 @@ model ExamIncident {
   @@map("exam_incidents")
 }
 
-/// Giải đấu nhiều vòng (BR-31, RB-111 đến RB-113, DR-32). Làm trên nhánh riêng, không chặn v1.0.
+/// Giải đấu nhiều vòng trong một tổ chức hoặc một lớp (BR-31, RB-111 đến RB-113, DR-32). Làm trên nhánh riêng, không
+/// chặn v1.0. CHECK tournaments_scope_class_check: scope CLASS khi và chỉ khi có class_id.
 model Tournament {
   id          String           @id @default(uuid()) @db.Uuid
+  /// Người tạo: quản trị tổ chức (scope ORG) hoặc giảng viên phụ trách lớp (scope CLASS, cũng là người dẫn).
   ownerId     String           @map("owner_id") @db.Uuid
+  scope       TournamentScope
+  /// Tổ chức của giải; với scope CLASS là tổ chức của lớp.
+  orgId       String           @map("org_id") @db.Uuid
+  classId     String?          @map("class_id") @db.Uuid
   /// 1 đến 120 ký tự sau khi trim.
   name        String
   description String?
@@ -1390,12 +1405,32 @@ model Tournament {
   endedAt     DateTime?        @map("ended_at") @db.Timestamptz(3)
 
   owner        Account                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  org          Organization            @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  classroom    Classroom?              @relation(fields: [classId], references: [id], onDelete: Cascade)
+  hosts        TournamentHost[]
   participants TournamentParticipant[]
   rounds       TournamentRound[]
 
   @@unique([code], map: "tournaments_active_code_key", where: raw("status <> 'ENDED'"))
   @@index([ownerId])
+  @@index([orgId, createdAt])
+  @@index([classId])
   @@map("tournaments")
+}
+
+/// Người dẫn giải (RB-111, RB-112): giảng viên của tổ chức, thêm vòng bằng quiz của mình, mở và chốt vòng; không chơi
+/// trong giải mình dẫn. Giải scope CLASS có đúng một dòng là người tạo.
+model TournamentHost {
+  tournamentId String   @map("tournament_id") @db.Uuid
+  accountId    String   @map("account_id") @db.Uuid
+  addedAt      DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  account    Account    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@id([tournamentId, accountId])
+  @@index([accountId])
+  @@map("tournament_hosts")
 }
 
 /// Người chơi của giải: chỉ tài khoản (RB-111). Điểm lấy từ phiên live và bài giao của từng vòng, không lưu ở đây.
@@ -1417,7 +1452,7 @@ model TournamentParticipant {
   @@map("tournament_participants")
 }
 
-/// Một vòng giải đấu: một phiên live hoặc một bài giao mở từ quiz của chủ giải (RB-112).
+/// Một vòng giải đấu: một phiên live hoặc một bài giao mở từ quiz của người dẫn giải (RB-112).
 model TournamentRound {
   id            String                @id @default(uuid()) @db.Uuid
   tournamentId  String                @map("tournament_id") @db.Uuid

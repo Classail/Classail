@@ -1,6 +1,11 @@
+import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -13,6 +18,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import {
@@ -22,19 +28,25 @@ import {
   TOURNAMENT_CODE_ALPHABET,
   TOURNAMENT_CODE_LENGTH,
   TOURNAMENT_DESCRIPTION_MAX_LENGTH,
+  TOURNAMENT_MAX_HOSTS,
   TOURNAMENT_MAX_PLAYERS,
   TOURNAMENT_NAME_MAX_LENGTH,
+  TOURNAMENT_SCOPES,
   type AddTournamentRoundRequest,
   type CreateTournamentRequest,
   type FinishTournamentRoundRequest,
+  type JoinTournamentByIdRequest,
   type JoinTournamentRequest,
+  type ListTournamentsQuery,
   type LiveAdvanceMode,
   type TournamentRoundKind,
+  type TournamentScope,
   type UpdateTournamentRequest,
 } from '@aquora/contracts';
 import { AntiCheatSettingsDto } from '../assignments/assignments.dto';
 
-// Request DTO của mô-đun tournaments. DTO chỉ kiểm tra định dạng; trạng thái giải, quyền và số người kiểm tra ở service.
+// Request DTO của mô-đun tournaments. DTO chỉ kiểm tra định dạng; trạng thái giải, quyền, phạm vi và số người kiểm
+// tra ở service.
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -47,10 +59,32 @@ const ROUND_KINDS = [
   'LIVE',
   'ASSIGNMENT',
 ] as const satisfies readonly TournamentRoundKind[];
+const HOSTS_MESSAGE = `Chọn từ 1 đến ${TOURNAMENT_MAX_HOSTS} giảng viên dẫn giải, không trùng nhau.`;
+
+/** Danh sách người dẫn giải: 1 đến TOURNAMENT_MAX_HOSTS UUID không trùng (RB-111). */
+const HostIds = () =>
+  applyDecorators(
+    IsArray({ message: HOSTS_MESSAGE }),
+    ArrayMinSize(1, { message: HOSTS_MESSAGE }),
+    ArrayMaxSize(TOURNAMENT_MAX_HOSTS, { message: HOSTS_MESSAGE }),
+    ArrayUnique(undefined, { message: HOSTS_MESSAGE }),
+    IsUUID('all', { each: true, message: 'Mã người dẫn giải phải là UUID.' }),
+  );
+
+/** GET /tournaments */
+export class ListTournamentsQueryDto implements ListTournamentsQuery {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Chỉ lấy giải của một lớp.',
+  })
+  @IsOptional()
+  @IsUUID('all', { message: 'classId phải là UUID.' })
+  classId?: string;
+}
 
 export class CreateTournamentDto implements CreateTournamentRequest {
   @ApiProperty({
-    example: 'Đấu trường CSC10004 HK1 2026-2027',
+    example: 'Thử thách con trỏ CSC10001',
     maxLength: TOURNAMENT_NAME_MAX_LENGTH,
   })
   @Transform(trim)
@@ -72,6 +106,35 @@ export class CreateTournamentDto implements CreateTournamentRequest {
     message: `Mô tả tối đa ${TOURNAMENT_DESCRIPTION_MAX_LENGTH} ký tự.`,
   })
   description?: string | null;
+
+  @ApiProperty({
+    enum: TOURNAMENT_SCOPES,
+    description:
+      'ORG: cả tổ chức đang chọn, quản trị tổ chức tạo. CLASS: một lớp, giảng viên phụ trách lớp tạo (RB-111).',
+  })
+  @IsIn(TOURNAMENT_SCOPES, { message: 'Phạm vi giải là ORG hoặc CLASS.' })
+  scope!: TournamentScope;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description: 'Bắt buộc khi scope = CLASS; bỏ trống khi scope = ORG.',
+  })
+  @ValidateIf((dto: CreateTournamentDto) => dto.scope === 'CLASS')
+  @IsUUID('all', { message: 'Chọn lớp của giải.' })
+  classId?: string | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    minItems: 1,
+    maxItems: TOURNAMENT_MAX_HOSTS,
+    description:
+      'Giảng viên của tổ chức dẫn giải; bắt buộc khi scope = ORG, bỏ trống khi scope = CLASS.',
+  })
+  @ValidateIf((dto: CreateTournamentDto) => dto.scope === 'ORG')
+  @HostIds()
+  hostIds?: string[];
 }
 
 export class UpdateTournamentDto implements UpdateTournamentRequest {
@@ -97,6 +160,18 @@ export class UpdateTournamentDto implements UpdateTournamentRequest {
     message: `Mô tả tối đa ${TOURNAMENT_DESCRIPTION_MAX_LENGTH} ký tự.`,
   })
   description?: string | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    minItems: 1,
+    maxItems: TOURNAMENT_MAX_HOSTS,
+    description:
+      'Thay cả danh sách người dẫn; chỉ giải cấp tổ chức, chỉ người tạo.',
+  })
+  @IsOptional()
+  @HostIds()
+  hostIds?: string[];
 }
 
 export class JoinTournamentDto implements JoinTournamentRequest {
@@ -110,6 +185,20 @@ export class JoinTournamentDto implements JoinTournamentRequest {
   })
   code!: string;
 
+  @ApiPropertyOptional({
+    minLength: 1,
+    maxLength: 16,
+    description:
+      'Tên hiển thị trong giải 1–16 ký tự; bỏ trống thì lấy tên tài khoản (RB-40).',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString({ message: 'Tên hiển thị phải là chuỗi.' })
+  @Length(1, 16, { message: 'Tên hiển thị từ 1 đến 16 ký tự.' })
+  name?: string;
+}
+
+export class JoinTournamentByIdDto implements JoinTournamentByIdRequest {
   @ApiPropertyOptional({
     minLength: 1,
     maxLength: 16,
@@ -186,7 +275,7 @@ export class TournamentAssignmentRoundSettingsDto {
 export class AddTournamentRoundDto implements AddTournamentRoundRequest {
   @ApiProperty({
     format: 'uuid',
-    description: 'Quiz đã xuất bản của chủ giải (RB-112).',
+    description: 'Quiz đã xuất bản của người dẫn giải (RB-112).',
   })
   @IsUUID('all', { message: 'quizId phải là UUID.' })
   quizId!: string;
