@@ -46,6 +46,10 @@ const OUTCOME_STYLES: Record<
     color: 'var(--danger)',
     bg: 'var(--danger-bg)',
   },
+  INVALID_STUDENT_ID: {
+    color: 'var(--danger)',
+    bg: 'var(--danger-bg)',
+  },
   INVALID_EMAIL: {
     color: 'var(--danger)',
     bg: 'var(--danger-bg)',
