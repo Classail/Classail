@@ -32,6 +32,14 @@ import { dayTime, hhmm } from './format';
 import { resendActivation } from './classApi';
 import { common, tr, useT } from '@aquora/web-core/i18n';
 import { dAssignmentTracker } from '../../lib/i18n/messages/d-assignment-tracker';
+import { dViolations } from '../../lib/i18n/messages/d-violations';
+import {
+  autoSubmittedForViolations,
+  columnCount,
+  showCount,
+  showCounted,
+  violationColumns,
+} from './violations';
 
 const KIND: Record<CompletionStatus, BadgeKind> = {
   NOT_STARTED: 'attempt-not-started',
@@ -59,6 +67,7 @@ export default function AssignmentTracker() {
   const [reopening, setReopening] = useState(false);
   const [resending, setResending] = useState<string | null>(null);
   const t = useT(dAssignmentTracker);
+  const tv = useT(dViolations);
   const tc = useT(common);
 
   const q = useApiQuery(
@@ -114,6 +123,11 @@ export default function AssignmentTracker() {
   const recipients = asg?.recipientCount ?? rows.length;
   const pct = Math.round(asg?.completionRate ?? 0);
   const link = `${BASE_URL}${P.attempt(id)}`;
+  // Chống gian lận (RB-107, RB-108): bài không bật thì không có cột vi phạm.
+  const antiCheat = asg?.antiCheat ?? null;
+  const vCols = violationColumns(antiCheat);
+  // Dòng thời gian sự kiện của từng người chưa có trong hợp đồng: nút báo đang phát triển.
+  const violationDetails = () => toast(tc('inDevelopment'), 'info');
   const copy = () => {
     void navigator.clipboard?.writeText(link);
     toast(tr(dAssignmentTracker, 'linkCopied'));
@@ -322,7 +336,8 @@ export default function AssignmentTracker() {
           value={asg?.completionRate ?? 0}
           label={t('completionRate', { pct })}
         />
-        <Card style={{ overflow: 'hidden' }}>
+        {/* Bài bật chống gian lận có thêm cột vi phạm: cuộn ngang khi màn hẹp, như bảng báo cáo. */}
+        <Card style={{ overflowX: 'auto' }}>
           <div
             style={{
               display: 'flex',
@@ -333,7 +348,13 @@ export default function AssignmentTracker() {
             }}
           >
             <span className="label">{t('roster', { count: rows.length })}</span>
-            <span className="cap muted">{t('savesInstantly')}</span>
+            <span className="cap muted">
+              {antiCheat
+                ? antiCheat.maxViolations === null
+                  ? tv('note.recordOnly')
+                  : tv('note.limit', { max: antiCheat.maxViolations })
+                : t('savesInstantly')}
+            </span>
           </div>
           <table className="table">
             <thead>
@@ -342,6 +363,19 @@ export default function AssignmentTracker() {
                 <th>{t('col.attempt')}</th>
                 <th>{t('col.answered')}</th>
                 <th>{t('col.submittedAt')}</th>
+                {vCols.map((c) => (
+                  <th
+                    key={c}
+                    title={
+                      c === 'copyPaste' ? tv('col.copyPasteHint') : undefined
+                    }
+                  >
+                    {tv(`col.${c}`)}
+                  </th>
+                ))}
+                {antiCheat && (
+                  <th title={tv('col.countedHint')}>{tv('col.counted')}</th>
+                )}
                 <th aria-label={t('col.actions')} />
               </tr>
             </thead>
@@ -356,6 +390,14 @@ export default function AssignmentTracker() {
                       <StatusBadge
                         kind={unactivated ? 'member-inactive' : KIND[r.status]}
                       />
+                      {antiCheat && autoSubmittedForViolations(r) && (
+                        <div
+                          className="cap"
+                          style={{ color: 'var(--warning)' }}
+                        >
+                          {tv('autoSubmitted')}
+                        </div>
+                      )}
                     </td>
                     <td className="num">
                       {none
@@ -369,6 +411,27 @@ export default function AssignmentTracker() {
                         ? hhmm(Date.parse(r.submittedAt))
                         : '—'}
                     </td>
+                    {vCols.map((c) => (
+                      <td key={c} className="num">
+                        {showCount(columnCount(r, c))}
+                      </td>
+                    ))}
+                    {antiCheat && (
+                      <td className="num md">
+                        {showCounted(r, antiCheat)}
+                        {r.status !== 'NOT_STARTED' && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={tv('detailsFor', { name: r.name })}
+                            onClick={violationDetails}
+                            style={{ marginLeft: 8 }}
+                          >
+                            {tv('details')}
+                          </Button>
+                        )}
+                      </td>
+                    )}
                     <td className="num">
                       {unactivated && asg?.classId ? (
                         <Button
