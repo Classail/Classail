@@ -360,11 +360,6 @@ export default function ClassDetail() {
             <Button variant="secondary" to={P.classTools(cls.id)}>
               {t('detail.tools')}
             </Button>
-            {FEATURES.tournaments && (
-              <Button variant="secondary" to={P.tournaments(cls.id)}>
-                {t('detail.tournaments')}
-              </Button>
-            )}
             <Button
               variant="secondary"
               icon={Upload}

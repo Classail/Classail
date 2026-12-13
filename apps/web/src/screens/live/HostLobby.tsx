@@ -1,0 +1,426 @@
+'use client';
+
+import { useEffect, useId, useState } from 'react';
+import { Copy, Eye, EyeOff, MonitorSmartphone } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import {
+  LIVE_LIMITS,
+  type LiveAdvanceMode,
+  type LiveHostView,
+  type UpdateLiveRequest,
+} from '@aquora/contracts';
+import { Button, Ic, IllPaperBoat, Radio, Switch, toast } from '@aquora/ui';
+import { tr, useT } from '@aquora/web-core/i18n';
+import { useMe } from '@aquora/web-core/session';
+import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
+import { dQuizHost } from '@/lib/i18n/messages/d-quiz-host';
+import type { SoundPlayer, SoundState } from '@/lib/sound/player';
+import { P } from '../../routes';
+import {
+  getParticipantToken,
+  isCodeHidden,
+  liveApi,
+  saveCodeHidden,
+} from './api';
+import { SoundControl } from './SoundControl';
+import styles from './live.module.css';
+
+/** Thời gian mỗi câu cho phép (RB-25), như ở màn Tổ chức live và DTO của API. */
+const DURATION_MIN = 10;
+const DURATION_MAX = 300;
+
+/**
+ * Sảnh chờ của chủ phòng (T-05, BR-43, RB-131, RB-132), dùng cho mọi phiên live khi còn CHỜ. Bên trái là khung tham
+ * gia (địa chỉ trang Vào phòng, PIN lớn, mã QR, Sao chép link, Ẩn mã) và vùng chờ (danh sách người vào do màn chủ
+ * phiên dựng, "Tham gia trên thiết bị này" ở live mở). Bên phải là cột thông tin quiz và cài đặt phòng; màn hẹp thì
+ * cột này xuống dưới vùng chờ. Nút Bắt đầu và Kết thúc nằm ở đáy màn (RealHostLive).
+ */
+export function HostLobby({
+  sid,
+  session,
+  peopleCount,
+  people,
+  busy,
+  blocked,
+  act,
+  boardHidden,
+  onBoardHidden,
+  sound,
+  status,
+}: {
+  sid: string;
+  session: LiveHostView;
+  peopleCount: number;
+  /** Danh sách người đã vào (dòng PersonRow của màn chủ phiên). */
+  people: React.ReactNode;
+  busy: boolean;
+  /** Đang có lỗi kết nối: khoá các nút đổi cài đặt. */
+  blocked: boolean;
+  /** Chạy thao tác của màn chủ phiên: khoá nút, tải lại phòng, báo lỗi. */
+  act: (operation: () => Promise<unknown>) => void;
+  boardHidden: boolean;
+  onBoardHidden: (hidden: boolean) => void;
+  sound: { player: SoundPlayer; state: SoundState };
+  /** Dòng báo mất kết nối, lỗi kèm nút thử lại. */
+  status?: React.ReactNode;
+}) {
+  const t = useT(bLiveHost);
+  const me = useMe();
+  const peopleTitleId = useId();
+  const [codeHidden, setCodeHidden] = useState(false);
+  useEffect(() => setCodeHidden(isCodeHidden(sid)), [sid]);
+  const joined = useJoinedHere(sid);
+
+  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  const link = `${origin}${P.joinRoom(session.pin)}`;
+  // Địa chỉ hiện trên màn không kèm PIN, để Ẩn mã che được hết (RB-131).
+  const address = `${origin.replace(/^https?:\/\//, '')}${P.joinRoom()}`;
+  const open = session.kind === 'OPEN';
+
+  const toggleCode = () => {
+    const next = !codeHidden;
+    setCodeHidden(next);
+    saveCodeHidden(sid, next);
+  };
+
+  const joinHere = () => {
+    const target = joined
+      ? P.room(sid)
+      : P.joinRoom(session.pin, me?.name ?? undefined);
+    // Tab mới cùng trình duyệt; tab này giữ màn chủ phòng để chiếu và điều khiển (RB-130).
+    window.open(target, '_blank', 'noopener');
+  };
+
+  return (
+    <div className={styles.lobby}>
+      <div className={styles.lobbyMain}>
+        <section
+          className={`card-host ${styles.joinCard}`}
+          aria-label={t('lobby.joinTitle')}
+        >
+          <div className={styles.joinText}>
+            <p className={styles.joinAddress}>
+              {t('lobby.goTo')}{' '}
+              <b style={{ overflowWrap: 'anywhere' }}>{address}</b>
+            </p>
+            <p className="sm muted">{t('lobby.pinLabel')}</p>
+            <div className={styles.pinBox}>
+              {codeHidden ? (
+                <p className="pin" aria-label={t('lobby.pinHidden')}>
+                  <span aria-hidden="true">••• •••</span>
+                </p>
+              ) : (
+                <p className="pin">
+                  {session.pin.slice(0, 3)} {session.pin.slice(3)}
+                </p>
+              )}
+            </div>
+            <div className={styles.actions}>
+              <Button
+                variant="soft"
+                icon={Copy}
+                onClick={() =>
+                  void navigator.clipboard
+                    .writeText(link)
+                    .then(() => toast(tr(bLiveHost, 'lobby.copied')))
+                    .catch(() =>
+                      toast(tr(bLiveHost, 'error.copyFailed'), 'danger'),
+                    )
+                }
+              >
+                {t('lobby.copyLink')}
+              </Button>
+              <Button
+                variant="soft"
+                icon={codeHidden ? Eye : EyeOff}
+                aria-pressed={codeHidden}
+                onClick={toggleCode}
+              >
+                {t('lobby.hideCode')}
+              </Button>
+            </div>
+          </div>
+          <figure className={styles.qr}>
+            {codeHidden ? (
+              <div className={styles.qrHidden}>
+                <Ic i={EyeOff} size={32} />
+                <span>{t('lobby.codeHidden')}</span>
+              </div>
+            ) : (
+              <QRCodeSVG
+                value={link}
+                size={208}
+                marginSize={2}
+                role="img"
+                aria-label={t('lobby.qrLabel')}
+                className={styles.qrCode}
+              />
+            )}
+            <figcaption className="sm muted">
+              {open ? t('qr.openHint') : t('qr.classHint')}
+            </figcaption>
+          </figure>
+        </section>
+
+        <section
+          className={`card-host ${styles.waiting}`}
+          aria-labelledby={peopleTitleId}
+        >
+          <div className={styles.waitingHead}>
+            <h2 id={peopleTitleId} className="h3">
+              {t('people.title')}
+            </h2>
+            <span
+              className={styles.capacity}
+              aria-label={t('lobby.capacityLabel', {
+                count: peopleCount,
+                max: LIVE_LIMITS.maxParticipants,
+              })}
+            >
+              <b>{peopleCount}</b>/{LIVE_LIMITS.maxParticipants}
+            </span>
+          </div>
+          {peopleCount === 0 ? (
+            <div className={styles.waitingEmpty}>
+              <IllPaperBoat size={104} />
+              <p className="h3">{t('lobby.waiting')}</p>
+              <p className="muted">{t('lobby.needOne')}</p>
+            </div>
+          ) : (
+            people
+          )}
+          {open && (
+            <div className={styles.joinHere}>
+              <Button
+                variant="secondary"
+                icon={MonitorSmartphone}
+                onClick={joinHere}
+              >
+                {joined ? t('lobby.openPlayer') : t('lobby.joinHere')}
+              </Button>
+              <p className="sm muted">{t('lobby.joinHereHint')}</p>
+            </div>
+          )}
+          {status}
+        </section>
+      </div>
+
+      <LobbySettings
+        sid={sid}
+        session={session}
+        busy={busy}
+        blocked={blocked}
+        act={act}
+        boardHidden={boardHidden}
+        onBoardHidden={onBoardHidden}
+        sound={sound}
+      />
+    </div>
+  );
+}
+
+/**
+ * Chủ phòng đã tham gia trên trình duyệt này chưa (có vé người tham gia của phiên trong localStorage). Đọc lại khi
+ * tab khác ghi vé (sự kiện storage) hoặc khi quay lại tab này.
+ */
+function useJoinedHere(sid: string) {
+  const [joined, setJoined] = useState(false);
+  useEffect(() => {
+    const check = () => setJoined(!!getParticipantToken(sid));
+    check();
+    window.addEventListener('storage', check);
+    window.addEventListener('focus', check);
+    return () => {
+      window.removeEventListener('storage', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [sid]);
+  return joined;
+}
+
+/**
+ * Cột cài đặt sảnh (RB-132). Lối chơi (cách chuyển câu, thời gian mỗi câu, điểm tốc độ) lưu ở máy chủ qua
+ * PATCH /live-sessions/{id}, chỉ khi phòng còn CHỜ. Hiển thị: hiện nhân vật (máy chủ), bảng xếp hạng cuối phiên (chỉ
+ * trình duyệt này). Âm thanh của máy chủ phòng. Không có chế độ đội, tắt tiếng máy người chơi, chỉ tên an toàn (v1.0).
+ */
+function LobbySettings({
+  sid,
+  session,
+  busy,
+  blocked,
+  act,
+  boardHidden,
+  onBoardHidden,
+  sound,
+}: {
+  sid: string;
+  session: LiveHostView;
+  busy: boolean;
+  blocked: boolean;
+  act: (operation: () => Promise<unknown>) => void;
+  boardHidden: boolean;
+  onBoardHidden: (hidden: boolean) => void;
+  sound: { player: SoundPlayer; state: SoundState };
+}) {
+  const t = useT(bLiveHost);
+  const tq = useT(dQuizHost);
+  const locked = busy || blocked;
+  const radioName = useId();
+  const durationId = useId();
+  const [duration, setDuration] = useState(String(session.questionDuration));
+  const [durationError, setDurationError] = useState('');
+  const [editing, setEditing] = useState(false);
+  // Giá trị máy chủ đổi (lần lưu xong, tab khác đổi) thì ô theo, trừ khi đang gõ.
+  useEffect(() => {
+    if (!editing) setDuration(String(session.questionDuration));
+  }, [session.questionDuration, editing]);
+
+  const save = (patch: UpdateLiveRequest) =>
+    act(() => liveApi.updateSettings(sid, patch));
+
+  const commitDuration = () => {
+    const text = duration.trim();
+    const seconds = Number(text);
+    if (
+      !/^\d+$/.test(text) ||
+      seconds < DURATION_MIN ||
+      seconds > DURATION_MAX
+    ) {
+      // Giữ số vừa gõ cạnh câu báo lỗi; không gửi lên máy chủ.
+      setDurationError(tq('durationError'));
+      return;
+    }
+    setEditing(false);
+    setDurationError('');
+    if (seconds !== session.questionDuration)
+      save({ questionDuration: seconds });
+  };
+
+  const setMode = (mode: LiveAdvanceMode) => {
+    if (mode !== session.advanceMode) save({ advanceMode: mode });
+  };
+
+  return (
+    <aside className={`card-host ${styles.settings}`}>
+      <div className={styles.settingsGroup}>
+        <h2 className="h3" style={{ overflowWrap: 'anywhere' }}>
+          {session.title}
+        </h2>
+        <p className="muted">
+          {t('lobby.questionCount', { count: session.questionCount })}
+        </p>
+        <p className="sm muted">
+          {session.kind === 'CLASS' ? t('info.classKind') : t('info.openKind')}
+        </p>
+      </div>
+
+      <fieldset className={styles.settingsGroup} disabled={locked}>
+        <legend className="h3">{t('settings.gameplay')}</legend>
+        <fieldset className={styles.plainFieldset}>
+          <legend className="label">{tq('advanceMode')}</legend>
+          <Radio
+            name={radioName}
+            label={tq('teacherPaced')}
+            sub={tq('teacherPacedSub')}
+            checked={session.advanceMode === 'TEACHER'}
+            onChange={() => setMode('TEACHER')}
+          />
+          <Radio
+            name={radioName}
+            label={tq('selfPaced')}
+            sub={tq('selfPacedSub')}
+            checked={session.advanceMode === 'AUTO'}
+            onChange={() => setMode('AUTO')}
+          />
+        </fieldset>
+        <div className="field">
+          <label className="label" htmlFor={durationId}>
+            {tq('duration')}
+          </label>
+          <input
+            id={durationId}
+            className={`input ${durationError ? 'input-error' : ''}`}
+            inputMode="numeric"
+            value={duration}
+            aria-invalid={durationError ? true : undefined}
+            aria-describedby={`${durationId}-msg`}
+            onFocus={() => setEditing(true)}
+            onChange={(event) => {
+              setEditing(true);
+              setDuration(event.target.value);
+            }}
+            onBlur={commitDuration}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+            }}
+          />
+          <div
+            id={`${durationId}-msg`}
+            className={durationError ? 'hint hint-error' : 'hint'}
+            role={durationError ? 'alert' : undefined}
+          >
+            <span>{durationError || t('settings.durationHint')}</span>
+          </div>
+        </div>
+        <SettingSwitch
+          label={tq('speedScoring')}
+          hint={t('settings.speedHint')}
+          checked={!!session.speedScoring}
+          disabled={locked}
+          onChange={(value) => save({ speedScoring: value })}
+        />
+        <p className="sm muted">{t('settings.lockedOnStart')}</p>
+      </fieldset>
+
+      <fieldset className={styles.settingsGroup}>
+        <legend className="h3">{t('settings.display')}</legend>
+        <SettingSwitch
+          label={t('lobby.showAvatars')}
+          checked={!session.hideAvatars}
+          disabled={locked}
+          onChange={(value) => act(() => liveApi.updateHost(sid, !value))}
+        />
+        <SettingSwitch
+          label={t('lobby.showBoard')}
+          checked={!boardHidden}
+          onChange={(value) => onBoardHidden(!value)}
+        />
+      </fieldset>
+
+      <div className={styles.settingsGroup}>
+        <h3 className="h3">{t('settings.sound')}</h3>
+        <SoundControl player={sound.player} state={sound.state} volume />
+      </div>
+    </aside>
+  );
+}
+
+/** Một dòng công tắc: nhãn (và chú thích) bên trái, Switch bên phải. */
+function SettingSwitch({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <div className={styles.switchRow}>
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span className="label">{label}</span>
+        {hint && <span className="sm muted">{hint}</span>}
+      </span>
+      <Switch
+        checked={checked}
+        label={label}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    </div>
+  );
+}

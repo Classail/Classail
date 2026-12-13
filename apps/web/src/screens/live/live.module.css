@@ -23,3 +23,209 @@
   flex-wrap: wrap;
   gap: 12px;
 }
+
+/*
+ * Sảnh chờ của chủ phòng (HostLobby, RB-131): cột trái là khung tham gia và vùng chờ, cột phải là thông tin quiz và
+ * cài đặt (RB-132). Dưới 1000px cột cài đặt xuống dưới vùng chờ.
+ */
+.lobby {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: 24px;
+  align-items: start;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.lobbyMain {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+@media (max-width: 1000px) {
+  .lobby {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Khung tham gia: chữ và PIN bên trái, mã QR bên phải; màn hẹp thì QR xuống dưới. */
+.joinCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 28px;
+  padding: 28px;
+}
+
+.joinText {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.joinAddress {
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.qr {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: 240px;
+  text-align: center;
+}
+
+/* Mã QR cần nền trắng để máy quét đọc được trên Sân khấu (màu nằm ngoài bảng token có chủ đích). */
+.qrCode {
+  display: block;
+  width: 208px;
+  max-width: 100%;
+  height: auto;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.qrHidden {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  width: 208px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 700px) {
+  .joinCard {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px;
+  }
+  .qr {
+    justify-self: center;
+  }
+}
+
+/* Vùng chờ: tiêu đề kèm số người trên 120, danh sách hoặc trạng thái rỗng, nút tham gia trên thiết bị này. */
+.waiting {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  min-width: 0;
+}
+
+.waitingHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.capacity {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.capacity b {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.waitingEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 0;
+  text-align: center;
+}
+
+.lobbyPeople {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lobbyPeople > li {
+  border-radius: 12px;
+  background: var(--muted);
+}
+
+.joinHere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* Cột cài đặt: từng nhóm cách nhau bằng đường kẻ. */
+.settings {
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+  min-width: 0;
+}
+
+.settingsGroup {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settingsGroup + .settingsGroup {
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.settingsGroup > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.plainFieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.switchRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* Điện thoại: khung chính của màn chủ phiên đã lề 36px, thẻ sảnh lề 16px và nút dài được xuống dòng để không tràn. */
+@media (max-width: 700px) {
+  .waiting,
+  .settings {
+    padding: 16px;
+  }
+  .joinHere > :global(.btn) {
+    max-width: 100%;
+    height: auto;
+    min-height: 44px;
+    white-space: normal;
+    text-align: left;
+  }
+}

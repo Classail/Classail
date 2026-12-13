@@ -7,7 +7,6 @@ import {
   History,
   House,
   KeyRound,
-  Trophy,
   UserRound,
   Users,
   X,
@@ -17,7 +16,6 @@ import { Button, Drawer, Ic } from '@aquora/ui';
 import { RoleBadge, RoleDot, type Role } from '@aquora/ui';
 import { WaveBand } from '@aquora/ui';
 import { P } from '../routes';
-import { FEATURES } from '../lib/features';
 import { useIsMobile } from '../lib/useIsMobile';
 import { AccountMenu } from './AccountMenu';
 import { useSettingsDialog } from '../lib/settingsDialog';
@@ -26,8 +24,7 @@ import { useT } from '@aquora/web-core/i18n';
 import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 
 /** Mục điều hướng Người học (thanh bên desktop và drawer mobile). */
-export type LearnerNavId =
-  'home' | 'classes' | 'grades' | 'history' | 'tournaments';
+export type LearnerNavId = 'home' | 'classes' | 'grades' | 'history';
 
 /**
  * Nhóm Học tập (DESIGN.md §3b), dùng chung cho thanh bên desktop và drawer mobile. Tài khoản không phải trang: drawer
@@ -38,10 +35,6 @@ const NAV: { id: LearnerNavId; icon: LucideIcon; to: string }[] = [
   { id: 'classes', icon: Users, to: P.myClasses },
   { id: 'grades', icon: Award, to: P.myGrades },
   { id: 'history', icon: History, to: P.history },
-  // Giải đấu của tổ chức, lớp mình (BR-31); ẩn sau cờ (lib/features.ts).
-  ...(FEATURES.tournaments
-    ? [{ id: 'tournaments' as const, icon: Trophy, to: P.tournaments() }]
-    : []),
 ];
 
 type Props = {
