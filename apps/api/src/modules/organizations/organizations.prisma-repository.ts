@@ -407,20 +407,6 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
           ...(targetStatus === 'JOINED' ? { activeOrgId: updated.orgId } : {}),
         },
       });
-      if (targetStatus === 'JOINED') {
-        await tx.orgMember.updateMany({
-          where: {
-            accountId,
-            role: 'LEARNER',
-            status: 'INACTIVE',
-          },
-          data: {
-            status: 'JOINED',
-            activationTokenHash: null,
-            respondedAt: now,
-          },
-        });
-      }
       return updated;
     });
   }
