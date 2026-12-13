@@ -6,6 +6,7 @@ import type {
   LiveFormAnswers,
 } from '@aquora/contracts';
 import type {
+  Account,
   Classroom,
   LiveAdvanceMode,
   LiveAnswer,
@@ -33,8 +34,22 @@ export type ParticipantProgressRow = Pick<
   'id' | 'currentIndex' | 'questionStartedAt' | 'finishedAt' | 'kickedAt'
 >;
 
-/** Quiz kèm câu hỏi đã sắp theo position, để chụp bản câu hỏi khi mở live (RB-04). */
-export type QuizForSnapshot = Quiz & { questions: Question[] };
+/**
+ * Quiz kèm câu hỏi đã sắp theo position, để chụp bản câu hỏi khi mở live (RB-04), và mốc khoá của tác giả để xét
+ * quiz công khai còn chơi được không khi người khác mở phòng (RB-118, RB-128).
+ */
+export type QuizForSnapshot = Quiz & {
+  questions: Question[];
+  owner: Pick<Account, 'suspendedAt'>;
+};
+
+/** Cài đặt phiên sửa được trong sảnh (RB-42, RB-132). Trường không có thì giữ nguyên. */
+export interface LobbySettingsData {
+  hideAvatars?: boolean;
+  advanceMode?: LiveAdvanceMode;
+  questionDuration?: number;
+  speedScoring?: boolean;
+}
 
 /** Phần của lớp cần để kiểm tra quyền mở live lớp (RB-21, RB-46) và lớp lưu trữ. */
 export type ClassForLive = Pick<
@@ -177,6 +192,21 @@ export interface LiveRepository {
 
   /** Bật hoặc tắt ẩn nhân vật trên màn chiếu (RB-42). */
   setHideAvatars(id: string, hideAvatars: boolean): Promise<void>;
+
+  /**
+   * Phiên live mở (OPEN) còn WAITING mới nhất của người này từ quiz này; null nếu không có. Dùng để bấm Chơi lại
+   * thì vào phòng CHỜ cũ, không tạo phòng mới (RB-129).
+   */
+  findWaitingOpenSession(
+    ownerId: string,
+    quizId: string,
+  ): Promise<Pick<LiveSession, 'id' | 'pin'> | null>;
+
+  /**
+   * Ghi cài đặt sảnh chỉ khi phiên còn WAITING, trong một câu lệnh có điều kiện status (bấm Bắt đầu cùng lúc không
+   * lọt cài đặt vào phiên đang chạy, RB-132). Trả false nếu phiên không còn WAITING, không ghi gì.
+   */
+  updateLobbySettings(id: string, data: LobbySettingsData): Promise<boolean>;
 
   /**
    * Trong một giao dịch: WAITING → RUNNING nếu status vẫn WAITING, ghi startedAt; TEACHER mở câu 0;

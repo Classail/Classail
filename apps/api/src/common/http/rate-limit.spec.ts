@@ -17,6 +17,7 @@ import RedisMock from 'ioredis-mock';
 import { lastValueFrom, of, throwError } from 'rxjs';
 import type { RedisService } from '../../infrastructure/redis/redis.service';
 import { ClassesController } from '../../modules/classes/classes.controller';
+import { LiveController } from '../../modules/live/live.controller';
 import { PublicQuizzesController } from '../../modules/public-quizzes/public-quizzes.controller';
 import { QuizzesController } from '../../modules/quizzes/quizzes.controller';
 import { AppError } from '../errors/app-error';
@@ -36,6 +37,7 @@ import {
 function context(
   key: string | undefined,
   req: { ip?: string; user?: { id: string } },
+  res: { statusCode?: number } = {},
 ) {
   const headers: Record<string, string> = {};
   const handler = () => undefined;
@@ -46,11 +48,12 @@ function context(
     getClass: () => class {},
     switchToHttp: () => ({
       getRequest: () => req,
-      getResponse: () => ({
-        setHeader: (name: string, value: string) => {
-          headers[name] = value;
-        },
-      }),
+      getResponse: () =>
+        Object.assign(res, {
+          setHeader: (name: string, value: string) => {
+            headers[name] = value;
+          },
+        }),
     }),
   } as unknown as ExecutionContext;
   return { ctx, headers };
@@ -260,6 +263,61 @@ describe('RateLimitInterceptor (F37, NFR-10, RB-70)', () => {
     ).resolves.toBe('ok');
   });
 
+  it('createLive chỉ đếm lần tạo phòng mới (201); vào lại phòng CHỜ cũ (200) không tính (RB-129)', async () => {
+    const { interceptor } = setup();
+    const rule = RATE_LIMITS.createLive;
+    const user = { id: 'acc-live' };
+    const resumed = context(
+      'createLive',
+      { ip: '1.1.1.1', user },
+      {
+        statusCode: 200,
+      },
+    );
+    for (let i = 0; i < rule.limit * 2; i++)
+      await expect(
+        lastValueFrom(interceptor.intercept(resumed.ctx, ok)),
+      ).resolves.toBe('ok');
+
+    const created = context(
+      'createLive',
+      { ip: '1.1.1.1', user },
+      {
+        statusCode: 201,
+      },
+    );
+    for (let i = 0; i < rule.limit; i++)
+      await expect(
+        lastValueFrom(interceptor.intercept(created.ctx, ok)),
+      ).resolves.toBe('ok');
+    await expect(
+      lastValueFrom(interceptor.intercept(created.ctx, ok)),
+    ).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    expect(Number(created.headers['Retry-After'])).toBeGreaterThan(0);
+    // Hết lượt thì cả lần vào lại phòng cũ cũng bị chặn: request bị từ chối trước khi chạy.
+    await expect(
+      lastValueFrom(interceptor.intercept(resumed.ctx, ok)),
+    ).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+  });
+
+  it('createLive: lần gọi lỗi không tính', async () => {
+    const { interceptor } = setup();
+    const { ctx } = context(
+      'createLive',
+      { user: { id: 'acc-err' } },
+      {
+        statusCode: 201,
+      },
+    );
+    for (let i = 0; i < RATE_LIMITS.createLive.limit * 2; i++)
+      await expect(
+        lastValueFrom(interceptor.intercept(ctx, notFound)),
+      ).rejects.toMatchObject({ code: 'ROOM_NOT_FOUND' });
+    await expect(lastValueFrom(interceptor.intercept(ctx, ok))).resolves.toBe(
+      'ok',
+    );
+  });
+
   it('quy tắc theo tài khoản mà chưa đăng nhập thì đếm theo IP', () => {
     expect(
       rateLimitSubject(RATE_LIMITS.resendEmail, { ip: '2.2.2.2' } as never),
@@ -292,6 +350,11 @@ describe('Route có giới hạn tần suất (SCRUM-286)', () => {
     expect(limitOf(QuizzesController.prototype.updateVisibility)).toBe(
       'publishQuiz',
     );
+  });
+
+  it('mở phòng live đếm theo tài khoản (RB-70, RB-128)', () => {
+    expect(RATE_LIMITS.createLive.by).toBe('account');
+    expect(limitOf(LiveController.prototype.create)).toBe('createLive');
   });
 
   it('ghi lượt chơi quiz công khai (route mở) đếm theo IP', () => {
