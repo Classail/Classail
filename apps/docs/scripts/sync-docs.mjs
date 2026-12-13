@@ -85,6 +85,25 @@ const ROUTES = [
     title: 'Môi trường production',
     order: 7,
   },
+  // Hướng dẫn từng ứng dụng trong monorepo.
+  {
+    src: 'apps/api/README.md',
+    dest: 'apps/api.md',
+    title: 'Backend NestJS (apps/api)',
+    order: 1,
+  },
+  {
+    src: 'apps/admin/README.md',
+    dest: 'apps/admin.md',
+    title: 'Trang quản trị (apps/admin)',
+    order: 2,
+  },
+  {
+    src: 'docs/mobile.md',
+    dest: 'mobile/index.md',
+    title: 'App giảng viên (apps/mobile)',
+    order: 0,
+  },
 ];
 
 // Thư mục con của docs/ được chép nguyên cấu trúc. README.md → trang index của mục.
@@ -104,6 +123,16 @@ const DOC_DIRS = [
 
 // Ghi đè tiêu đề/thứ tự cho file không có H1 phù hợp.
 const OVERRIDES = {
+  // Mục System Design: quy ước REST và dữ liệu lên đầu.
+  'docs/backend/rest-api.md': { order: 1 },
+  'docs/backend/databases.md': { order: 2 },
+  'docs/backend/supabase.md': { order: 3 },
+  'docs/backend/question-types.md': { order: 4 },
+  // Hướng dẫn dùng app giảng viên nằm ở mục Mobile thay vì Vận hành.
+  'docs/operations/huong-dan-app-giang-vien.md': {
+    dest: 'mobile/huong-dan-app-giang-vien.md',
+    order: 1,
+  },
   'docs/brd/IAP_BRD_MVP_v1.0.md': {
     title: 'BRD v1.0 (hiện hành)',
     order: 1,
