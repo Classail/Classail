@@ -7,6 +7,7 @@ import {
   isGradedType,
   type ActivityReport as ActivityReportView,
   type ActivityType,
+  type AssignmentDetail,
   type CompletionStatus,
   type QuestionStat,
 } from '@aquora/contracts';
@@ -34,10 +35,19 @@ import {
 import { useApiQuery } from '@aquora/web-core/query';
 import { Forbidden, Gate } from './Gate';
 import { downloadCsv, hhmm, liveModeLabel } from './format';
-import { localeTag, tr, useT } from '@aquora/web-core/i18n';
+import { common, localeTag, tr, useT } from '@aquora/web-core/i18n';
 import { eReport } from '../../lib/i18n/messages/e-report';
 import { AcceptedAnswersPanel } from './AcceptedAnswersPanel';
 import { isFillInStat } from './acceptedAnswers';
+import { dViolations } from '../../lib/i18n/messages/d-violations';
+import {
+  autoSubmittedForViolations,
+  columnCount,
+  showCount,
+  showCounted,
+  violationColumns,
+  violationReportCsv,
+} from './violations';
 
 /** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
 const NAV = 'activities' as const;
@@ -68,16 +78,37 @@ function parseId(raw: string): { id: string; type: ActivityType | null } {
   return { id: raw, type: null };
 }
 
-async function fetchReport(raw: string) {
+/**
+ * Bài giao: báo cáo chưa có cài đặt chống gian lận và số vi phạm, nên đọc thêm GET /assignments/{id}
+ * (`antiCheat`, `recipients[].violations`, RB-107, RB-108) rồi ghép theo accountId. Lỗi ở lần đọc thêm không chặn
+ * báo cáo: coi như không có cột vi phạm.
+ */
+const fetchTracking = (id: string) =>
+  api<AssignmentDetail>(`/assignments/${id}`).catch(() => null);
+
+async function fetchReport(raw: string): Promise<{
+  type: ActivityType;
+  report: ActivityReportView;
+  tracking: AssignmentDetail | null;
+}> {
   const { id, type } = parseId(raw);
   const get = (t: ActivityType) =>
     api<ActivityReportView>(`${BASE[t]}/${id}/report`);
-  if (type) return { type, report: await get(type) };
+  const assignment = async () => {
+    const [report, tracking] = await Promise.all([
+      get('ASSIGNMENT'),
+      fetchTracking(id),
+    ]);
+    return { type: 'ASSIGNMENT' as const, report, tracking };
+  };
+  if (type === 'ASSIGNMENT') return assignment();
+  if (type === 'LIVE')
+    return { type: 'LIVE', report: await get('LIVE'), tracking: null };
   try {
-    return { type: 'LIVE' as const, report: await get('LIVE') };
+    return { type: 'LIVE', report: await get('LIVE'), tracking: null };
   } catch (e) {
     if (!isApiError(e, 'LIVE_NOT_FOUND')) throw e;
-    return { type: 'ASSIGNMENT' as const, report: await get('ASSIGNMENT') };
+    return assignment();
   }
 }
 
@@ -86,6 +117,8 @@ export default function ActivityReport() {
   const { id: rawId = '' } = useParams();
   const [tab, setTab] = useState<'people' | 'questions'>('people');
   const t = useT(eReport);
+  const tv = useT(dViolations);
+  const tc = useT(common);
 
   const q = useApiQuery(['activity-report', rawId], () => fetchReport(rawId), {
     // denominator = 0: chưa có lượt chốt, không diễn giải tỷ lệ 0 là tỷ lệ đúng.
@@ -153,9 +186,27 @@ export default function ActivityReport() {
   // Mẫu số độ chính xác chỉ gồm câu chấm điểm (RB-17a), khớp averageAccuracy của API.
   const answerSlots = denominator * gradedN;
   const stats = report?.questions ?? [];
+  // Chống gian lận chỉ có ở bài giao (RB-107); live và bài không bật thì không có cột vi phạm.
+  const tracking = q.data?.tracking ?? null;
+  const antiCheat = (!live && tracking?.antiCheat) || null;
+  const vCols = violationColumns(antiCheat);
+  const progress = new Map(
+    (tracking?.recipients ?? []).map((r) => [r.accountId, r]),
+  );
+  // Dòng thời gian sự kiện của từng người chưa có trong hợp đồng: nút báo đang phát triển.
+  const violationDetails = () => toast(tc('inDevelopment'), 'info');
 
   const exportCsv = async () => {
     if (!report || !type) return;
+    if (tab === 'people' && antiCheat && tracking) {
+      // Bài bật chống gian lận: report.csv của máy chủ chưa có cột vi phạm, nên ghép CSV ở web từ báo cáo và số vi
+      // phạm của trang theo dõi (cùng cột với máy chủ, thêm cột vi phạm; không có email, RB-29).
+      downloadCsv(
+        `bao-cao-${id}.csv`,
+        violationReportCsv(rows, tracking.recipients, antiCheat),
+      );
+      return;
+    }
     if (tab === 'people') {
       // CSV theo người do máy chủ tạo (RB-29: không có email).
       try {
@@ -314,6 +365,21 @@ export default function ActivityReport() {
                     <th>{live ? t('col.rank') : t('col.attempt')}</th>
                     <th>{t('col.score')}</th>
                     <th>{t('col.breakdown')}</th>
+                    {vCols.map((c) => (
+                      <th
+                        key={c}
+                        title={
+                          c === 'copyPaste'
+                            ? tv('col.copyPasteHint')
+                            : undefined
+                        }
+                      >
+                        {tv(`col.${c}`)}
+                      </th>
+                    ))}
+                    {antiCheat && (
+                      <th title={tv('col.countedHint')}>{tv('col.counted')}</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -321,6 +387,8 @@ export default function ActivityReport() {
                     const badge = r.status
                       ? ATTEMPT_BADGE[r.status]
                       : undefined;
+                    // Bài giao: id của dòng là accountId, tra số vi phạm ở trang theo dõi.
+                    const v = antiCheat ? progress.get(r.id) : undefined;
                     return (
                       <tr key={r.id}>
                         <td className="md">
@@ -345,11 +413,38 @@ export default function ActivityReport() {
                           ) : (
                             r.rank
                           )}
+                          {v && autoSubmittedForViolations(v) && (
+                            <div
+                              className="cap"
+                              style={{ color: 'var(--warning)' }}
+                            >
+                              {tv('autoSubmitted')}
+                            </div>
+                          )}
                         </td>
                         <td className="num md">{r.score}</td>
                         <td className="num muted">
                           {r.correctCount} · {r.wrongCount} · {r.blankCount}
                         </td>
+                        {vCols.map((c) => (
+                          <td key={c} className="num">
+                            {v ? showCount(columnCount(v, c)) : '—'}
+                          </td>
+                        ))}
+                        {antiCheat && (
+                          <td className="num md">
+                            {v ? showCounted(v, antiCheat) : '—'}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={tv('detailsFor', { name: r.name })}
+                              onClick={violationDetails}
+                              style={{ marginLeft: 8 }}
+                            >
+                              {tv('details')}
+                            </Button>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

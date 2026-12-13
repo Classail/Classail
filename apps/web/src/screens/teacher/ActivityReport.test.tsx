@@ -3,15 +3,19 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
   ActivityReport as ActivityReportView,
+  AssignmentDetail,
   QuestionStat,
 } from '@aquora/contracts';
 import { common, tr } from '@aquora/web-core/i18n';
 import { ApiError } from '@aquora/web-core/api';
 import { eReport } from '../../lib/i18n/messages/e-report';
+import { dViolations } from '../../lib/i18n/messages/d-violations';
 import ActivityReport from './ActivityReport';
 
 const apiMock = jest.fn();
 const toastMock = jest.fn();
+const downloadCsvMock = jest.fn();
+let routeId = 'live_s1';
 
 jest.mock('@aquora/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
@@ -19,14 +23,29 @@ jest.mock('@aquora/web-core/router', () => ({
   ),
   Navigate: () => null,
   useNavigate: () => jest.fn(),
-  useParams: () => ({ id: 'live_s1' }),
+  useParams: () => ({ id: routeId }),
 }));
 
-// Khung trang giảng viên đọc phiên đăng nhập và thanh bên; test chỉ cần nội dung báo cáo.
+// Khung trang giảng viên đọc phiên đăng nhập và thanh bên; test chỉ cần nội dung báo cáo và nút ở `actions`.
 jest.mock('../../shells', () => ({
-  TeacherShell: ({ children }: { children: ReactNode }) => (
-    <main>{children}</main>
+  TeacherShell: ({
+    children,
+    actions,
+  }: {
+    children: ReactNode;
+    actions?: ReactNode;
+  }) => (
+    <main>
+      {actions}
+      {children}
+    </main>
   ),
+}));
+
+// Trình duyệt test không tạo được tệp tải về: chỉ ghi lại bảng CSV được ghép.
+jest.mock('./format', () => ({
+  ...jest.requireActual('./format'),
+  downloadCsv: (...a: unknown[]) => downloadCsvMock(...a),
 }));
 
 jest.mock('@aquora/web-core/api', () => {
@@ -117,6 +136,18 @@ describe('ActivityReport: câu không chấm điểm (RB-17a)', () => {
   beforeEach(() => {
     apiMock.mockReset();
     apiMock.mockResolvedValue(report);
+    routeId = 'live_s1';
+  });
+
+  it('báo cáo live không đọc trang theo dõi, không có cột vi phạm', async () => {
+    render(<ActivityReport />);
+    await screen.findByText('Nguyễn Văn An');
+    expect(apiMock).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('columnheader', {
+        name: tr(dViolations, 'col.counted'),
+      }),
+    ).not.toBeInTheDocument();
   });
 
   it('thẻ Độ chính xác lấy mẫu số là số câu chấm điểm', async () => {
@@ -282,5 +313,133 @@ describe('ActivityReport: thêm đáp án chấp nhận cho câu điền (BR-25,
     expect(
       within(row).getByText(tr(eReport, 'accepted.isAccepted')),
     ).toBeInTheDocument();
+  });
+});
+
+describe('ActivityReport: số vi phạm của bài giao bật chống gian lận (RB-107, RB-108)', () => {
+  const tv = (key: string, vars?: Record<string, string | number>) =>
+    tr(dViolations, key as never, vars);
+  const asgReport: ActivityReportView = {
+    ...report,
+    activityId: 'a1',
+    type: 'ASSIGNMENT',
+    title: 'CSC10003 · Kiểm tra giữa kỳ',
+    className: 'CSC10003 · Nhóm 1',
+    advanceMode: null,
+    recipientCount: 2,
+    denominator: 2,
+    participants: [
+      {
+        ...report.participants[0],
+        id: 'hcmus-an',
+        rank: null,
+        status: 'SUBMITTED',
+      },
+      {
+        ...report.participants[0],
+        id: 'hcmus-ngoc',
+        name: 'Trần Bảo Ngọc',
+        rank: null,
+        status: 'AUTO_CLOSED',
+        score: 100,
+      },
+    ],
+  };
+  const tracking = (
+    antiCheat: AssignmentDetail['antiCheat'],
+  ): AssignmentDetail => ({
+    id: 'a1',
+    title: asgReport.title,
+    classId: 'class-csc10003',
+    className: asgReport.className,
+    status: 'CLOSED',
+    recipientCount: 2,
+    submittedCount: 1,
+    openedAt: '2026-12-01T08:00:00.000Z',
+    closedAt: '2026-12-02T08:00:00.000Z',
+    antiCheat,
+    quizId: 'quiz-csc10003',
+    questionCount: 8,
+    completionRate: 100,
+    recipients: [
+      {
+        accountId: 'hcmus-an',
+        name: 'Nguyễn Văn An',
+        status: 'SUBMITTED',
+        answeredCount: 8,
+        submittedAt: '2026-12-01T09:00:00.000Z',
+        violationCount: 1,
+        violations: { LEAVE_PAGE: 1 },
+      },
+      {
+        accountId: 'hcmus-ngoc',
+        name: 'Trần Bảo Ngọc',
+        status: 'AUTO_CLOSED',
+        closeReason: 'VIOLATIONS',
+        answeredCount: 3,
+        submittedAt: null,
+        violationCount: 3,
+        violations: { LEAVE_PAGE: 2, SCREENSHOT_KEY: 1 },
+      },
+    ],
+  });
+  const serve = (detail: AssignmentDetail) =>
+    apiMock.mockImplementation((path: string) =>
+      Promise.resolve(path.endsWith('/report') ? asgReport : detail),
+    );
+
+  beforeEach(() => {
+    apiMock.mockReset();
+    downloadCsvMock.mockReset();
+    routeId = 'asg_a1';
+  });
+
+  it('bài không bật: không có cột vi phạm', async () => {
+    serve(tracking(null));
+    render(<ActivityReport />);
+    await screen.findByText('Trần Bảo Ngọc');
+    expect(apiMock).toHaveBeenCalledWith('/assignments/a1');
+    expect(
+      screen.queryByRole('columnheader', { name: tv('col.counted') }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('bài bật: cột rời trang, vi phạm tính, nhãn tự nộp; CSV theo người ghép ở web có cột vi phạm', async () => {
+    serve(
+      tracking({
+        detectLeavePage: true,
+        requireFullscreen: false,
+        blockCopy: false,
+        blurOnLeave: false,
+        watermark: false,
+        maxViolations: 2,
+      }),
+    );
+    render(<ActivityReport />);
+
+    expect(
+      await screen.findByRole('columnheader', { name: tv('col.leavePage') }),
+    ).toBeInTheDocument();
+    // Biện pháp tắt thì không có cột.
+    expect(
+      screen.queryByRole('columnheader', { name: tv('col.fullscreenExit') }),
+    ).not.toBeInTheDocument();
+    const ngoc = screen.getByText('Trần Bảo Ngọc').closest('tr') as HTMLElement;
+    expect(within(ngoc).getByText(tv('autoSubmitted'))).toBeInTheDocument();
+    expect(within(ngoc).getByText('3/2')).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: tr(eReport, 'exportCsv') }),
+    );
+    expect(downloadCsvMock).toHaveBeenCalledTimes(1);
+    const [name, rows] = downloadCsvMock.mock.calls[0] as [
+      string,
+      (string | number)[][],
+    ];
+    expect(name).toBe('bao-cao-a1.csv');
+    expect(rows[0]).toContain(tv('csv.counted'));
+    expect(rows[2]).toEqual(
+      expect.arrayContaining(['Trần Bảo Ngọc', 3, 2, tv('csv.yes')]),
+    );
   });
 });
