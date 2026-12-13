@@ -1,0 +1,109 @@
+---
+// Hero của landing: dải biển sea-deep, thuyền gấp phẳng và sóng cung tròn
+// theo DESIGN.md §2b (artboard WaveBand-Geo-0912) và §3d (thuyền của logo).
+// Lấy title, tagline, actions từ frontmatter `hero` của index.mdx.
+// Starlight không xuất hằng PAGE_TITLE_ID; mã nhảy "Bỏ qua để đến nội dung" trỏ tới #_top.
+const PAGE_TITLE_ID = '_top';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero || {};
+
+// Sóng: chu kỳ 240, cung bán kính 200 dây cung 120, lần lượt lồi lên rồi võng xuống.
+// Mỗi lớp: đường giữa y và độ lệch pha (DESIGN.md §2b, khung cao 110).
+const H = 110;
+const layers = [
+  { id: 'deep', y: 30, shift: 0, cls: 'w1' },
+  { id: 'mid', y: 50, shift: 60, cls: 'w2' },
+  { id: 'shallow', y: 70, shift: 120, cls: 'w3' },
+  { id: 'sand', y: 90, shift: 180, cls: 'w4' },
+];
+const wavePath = (y: number) =>
+  `M0 ${y} a200 200 0 0 1 120 0 a200 200 0 0 0 120 0 V${H} H0 Z`;
+// Gợn trắng: sáu nửa vòng tròn r 3, một gợn mỗi chu kỳ, giữa lớp #40C2FB.
+const ripple =
+  'M42 60 a3 3 0 0 0 6 0 a3 3 0 0 1 6 0 a3 3 0 0 0 6 0 a3 3 0 0 1 6 0 a3 3 0 0 0 6 0 a3 3 0 0 1 6 0';
+---
+
+<section class="aq-hero not-content" aria-labelledby={PAGE_TITLE_ID}>
+  <div class="aq-hero__inner">
+    <div class="aq-hero__copy">
+      <p class="aq-hero__eyebrow">Nền tảng quiz cho lớp học · HCMUS</p>
+      <h1 id={PAGE_TITLE_ID} data-page-title set:html={title} />
+      {tagline && <p class="aq-hero__lede" set:html={tagline} />}
+      {
+        actions.length > 0 && (
+          <div class="aq-hero__actions">
+            {actions.map(({ link, text, variant }) => (
+              <a
+                href={link}
+                class:list={[
+                  'aq-btn',
+                  variant === 'primary' || !variant
+                    ? 'aq-btn--wave'
+                    : 'aq-btn--ghost',
+                ]}
+              >
+                {text}
+              </a>
+            ))}
+          </div>
+        )
+      }
+    </div>
+    <svg
+      class="aq-hero__boat"
+      viewBox="6 8 52 43"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <polygon points="32,11 32,33 20,33" fill="#FFFFFF"></polygon>
+      <polygon points="32,11 44,33 32,33" fill="#7FE0F5"></polygon>
+      <polygon points="9,37 32,37 32,48 17,48" fill="#FFFFFF"></polygon>
+      <polygon points="32,37 55,37 47,48 32,48" fill="#CDEFF8"></polygon>
+    </svg>
+  </div>
+  <svg
+    class="aq-hero__waves"
+    viewBox={`0 0 1440 ${H}`}
+    preserveAspectRatio="xMinYMax slice"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <defs>
+      {
+        layers.map((l) => (
+          <pattern
+            id={`aq-wave-${l.id}`}
+            x={-l.shift}
+            y="0"
+            width="240"
+            height={H}
+            patternUnits="userSpaceOnUse"
+          >
+            <path d={wavePath(l.y)} class={l.cls} />
+          </pattern>
+        ))
+      }
+      <pattern
+        id="aq-wave-ripple"
+        x="0"
+        y="0"
+        width="240"
+        height={H}
+        patternUnits="userSpaceOnUse"
+      >
+        <path d={ripple} class="ripple" />
+      </pattern>
+    </defs>
+    {
+      layers.map((l, i) => (
+        <>
+          <rect width="100%" height={H} fill={`url(#aq-wave-${l.id})`} />
+          {i === 1 && (
+            <rect width="100%" height={H} fill="url(#aq-wave-ripple)" />
+          )}
+        </>
+      ))
+    }
+  </svg>
+</section>
