@@ -12,9 +12,11 @@ import {
   IsUUID,
   Matches,
   MaxLength,
+  ValidateBy,
 } from 'class-validator';
 import {
   SEMESTERS,
+  isAcademicYear,
   type AddSubjectQuizzesRequest,
   type AssignClassToSubjectRequest,
   type CreateSubjectClassRequest,
@@ -32,7 +34,15 @@ const trim = ({ value }: { value: unknown }) =>
 const upperTrim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
 const SUBJECT_CODE = /^[A-Z]{2,5}\d{3,6}$/;
-const ACADEMIC_YEAR = /^\d{4}-\d{4}$/;
+
+const IsValidAcademicYear = () =>
+  ValidateBy({
+    name: 'isAcademicYear',
+    validator: {
+      validate: (value) => typeof value === 'string' && isAcademicYear(value),
+      defaultMessage: () => 'Năm học có dạng 2026-2027.',
+    },
+  });
 
 export class SubjectQueryDto extends PageQueryDto implements SubjectQuery {
   @ApiPropertyOptional({ type: Boolean })
@@ -105,7 +115,7 @@ export class CreateSubjectClassDto implements CreateSubjectClassRequest {
   semester!: Semester;
 
   @ApiProperty({ example: '2026-2027' })
-  @Matches(ACADEMIC_YEAR, { message: 'Năm học có dạng 2026-2027.' })
+  @IsValidAcademicYear()
   academicYear!: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
@@ -120,6 +130,6 @@ export class AssignClassToSubjectDto implements AssignClassToSubjectRequest {
   semester!: Semester;
 
   @ApiProperty({ example: '2026-2027' })
-  @Matches(ACADEMIC_YEAR, { message: 'Năm học có dạng 2026-2027.' })
+  @IsValidAcademicYear()
   academicYear!: string;
 }
