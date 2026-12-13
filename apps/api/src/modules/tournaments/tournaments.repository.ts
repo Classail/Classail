@@ -3,9 +3,12 @@ import type {
   AnyQuestionSnapshot,
   LiveAdvanceMode,
   TournamentRoundKind,
+  TournamentScope,
 } from '@aquora/contracts';
 import type {
+  Account,
   Assignment,
+  Classroom,
   LiveSession,
   Question,
   Quiz,
@@ -16,10 +19,31 @@ import type {
 
 export const TOURNAMENTS_REPOSITORY = Symbol('TOURNAMENTS_REPOSITORY');
 
-/** Một dòng ở danh sách giải của tôi: kèm số người chơi, số vòng. */
+/** Người dẫn giải kèm tên tài khoản. */
+export type TournamentHostWithName = {
+  accountId: string;
+  account: Pick<Account, 'name'>;
+};
+
+/**
+ * Một giải kèm số người chơi, số vòng, tên lớp (scope CLASS) và người dẫn (addedAt tăng dần). `viewerEntry` là dòng
+ * người chơi của người xem (repo lọc theo `viewerId` truyền vào), null khi người xem chưa vào giải.
+ */
 export type TournamentListItem = Tournament & {
   _count: { participants: number; rounds: number };
+  classroom: Pick<Classroom, 'name'> | null;
+  hosts: TournamentHostWithName[];
+  viewerEntry: Pick<
+    TournamentParticipant,
+    'id' | 'name' | 'eliminatedAfterRound'
+  > | null;
 };
+
+/** Lớp dùng làm phạm vi giải: kiểm tra giảng viên phụ trách, lớp còn hoạt động, tổ chức của lớp (RB-111). */
+export type TournamentClass = Pick<
+  Classroom,
+  'id' | 'orgId' | 'ownerId' | 'name' | 'archivedAt'
+>;
 
 /** Vòng kèm tên quiz và trạng thái phiên live hoặc bài giao đã mở (nếu có). */
 export type TournamentRoundWithLinks = TournamentRound & {
@@ -42,7 +66,14 @@ export type TournamentQuiz = Pick<
 };
 
 export interface NewTournament {
+  /** Người tạo: quản trị tổ chức (ORG) hoặc giảng viên phụ trách lớp (CLASS). */
   ownerId: string;
+  scope: TournamentScope;
+  orgId: string;
+  /** Có khi và chỉ khi scope CLASS (CHECK tournaments_scope_class_check). */
+  classId: string | null;
+  /** Người dẫn giải: hostIds đã kiểm tra với ORG; [ownerId] với CLASS. */
+  hostIds: string[];
   name: string;
   description: string | null;
   /** Mã đã sinh bằng newTournamentCode; trùng giải chưa kết thúc thì Prisma báo P2002, service sinh lại. */
@@ -52,6 +83,8 @@ export interface NewTournament {
 export interface TournamentPatch {
   name?: string;
   description?: string | null;
+  /** Thay cả danh sách người dẫn trong cùng giao dịch (chỉ giải ORG, đã kiểm tra ở service). */
+  hostIds?: string[];
 }
 
 /**
@@ -85,7 +118,8 @@ export type JoinTournamentOutcome =
 export interface StartTournamentRoundData {
   tournamentId: string;
   roundId: string;
-  ownerId: string;
+  /** Người dẫn mở vòng: chủ phiên live hoặc người giao bài của vòng. */
+  hostId: string;
   /** Có khi đây là vòng đầu: giải REGISTRATION → RUNNING, startedAt = at. */
   startTournament: boolean;
   at: Date;
@@ -120,13 +154,38 @@ export interface TournamentRoundResult {
 
 /** Truy cập dữ liệu giải đấu. Service chỉ biết interface này (ADR-0002 mục 4). */
 export interface TournamentsRepository {
-  /** Giải accountId là chủ hoặc là người chơi (kể cả đã bị loại), createdAt giảm dần. */
-  listForAccount(accountId: string): Promise<TournamentListItem[]>;
-  findById(id: string): Promise<TournamentWithContent | null>;
+  /**
+   * Giải của tổ chức `orgId` mà `viewerId` thấy được, createdAt giảm dần: mọi giải scope ORG của tổ chức; giải scope
+   * CLASS của lớp `viewerId` phụ trách hoặc đang là thành viên (class_members.removed_at null); giải `viewerId` tạo
+   * hoặc dẫn. `classId` có thì chỉ lấy giải của lớp đó. `viewerEntry` theo `viewerId`.
+   */
+  listVisible(query: {
+    orgId: string;
+    viewerId: string;
+    classId?: string;
+  }): Promise<TournamentListItem[]>;
+  /** `viewerEntry` theo `viewerId`. */
+  findById(id: string, viewerId: string): Promise<TournamentWithContent | null>;
   /** Giải chưa kết thúc có mã `code` (mã chỉ duy nhất giữa các giải chưa ENDED, RB-111). */
   findActiveByCode(code: string): Promise<Tournament | null>;
+  /** Tạo giải và các dòng tournament_hosts trong một giao dịch; include như findById (viewerEntry null). */
   create(data: NewTournament): Promise<TournamentWithContent>;
-  update(id: string, patch: TournamentPatch): Promise<TournamentWithContent>;
+  /** Có `hostIds` thì xoá và tạo lại tournament_hosts trong cùng giao dịch; include như findById theo `viewerId`. */
+  update(
+    id: string,
+    patch: TournamentPatch,
+    viewerId: string,
+  ): Promise<TournamentWithContent>;
+
+  /** Lớp làm phạm vi giải (kể cả lớp đã lưu trữ, để service báo đúng lỗi). */
+  findClass(classId: string): Promise<TournamentClass | null>;
+  /** `accountId` đang là thành viên lớp (class_members có dòng, removed_at null). */
+  isClassMember(classId: string, accountId: string): Promise<boolean>;
+  /**
+   * Trong `accountIds`, những tài khoản thường (kind REGULAR) có vai trò Giảng viên, trạng thái JOINED, chưa bị loại ở
+   * tổ chức `orgId`. Service so với hostIds để báo người dẫn không hợp lệ.
+   */
+  findOrgTeacherIds(orgId: string, accountIds: string[]): Promise<string[]>;
 
   findParticipant(
     tournamentId: string,

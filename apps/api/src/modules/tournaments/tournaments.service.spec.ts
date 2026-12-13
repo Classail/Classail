@@ -1,12 +1,15 @@
 import { NotImplementedException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import {
   TOURNAMENT_CODE_ALPHABET,
   TOURNAMENT_CODE_LENGTH,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { CreateTournamentDto } from './tournaments.dto';
 import {
   toTournamentDetail,
   toTournamentStandings,
@@ -27,23 +30,44 @@ import {
 } from './tournaments.service';
 
 const NOW = new Date('2026-12-05T08:00:00.000Z');
+const ORG_ID = '0a000000-0000-4000-8000-000000000001';
+const CLASS_ID = '0d000000-0000-4000-8000-000000000001';
 const HA: AuthUser = {
   kind: 'REGULAR',
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ha.nt@hcmus.edu.vn',
   name: 'Nguyễn Thu Hà',
-  activeOrgId: null,
-  memberships: [],
+  activeOrgId: ORG_ID,
+  memberships: [{ orgId: ORG_ID, role: 'TEACHER' }],
 };
 const MINH_ID = '22222222-2222-4222-8222-222222222222';
+const MINH: AuthUser = {
+  kind: 'REGULAR',
+  id: MINH_ID,
+  email: 'minh.lq@student.hcmus.edu.vn',
+  name: 'Lê Quang Minh',
+  activeOrgId: ORG_ID,
+  memberships: [{ orgId: ORG_ID, role: 'LEARNER' }],
+};
+const VINH: AuthUser = {
+  kind: 'ORG_ADMIN',
+  id: '66666666-6666-4666-8666-666666666666',
+  email: 'vinh.lq@hcmus.edu.vn',
+  name: 'Lê Quang Vinh',
+  activeOrgId: ORG_ID,
+  memberships: [{ orgId: ORG_ID, role: 'ADMIN' }],
+};
 const TOURNAMENT_ID = '33333333-3333-4333-8333-333333333333';
 
 const tournament = (
   patch: Partial<TournamentWithContent> = {},
 ): TournamentWithContent => ({
   id: TOURNAMENT_ID,
-  ownerId: HA.id,
-  name: 'Đấu trường CSC10004',
+  ownerId: VINH.id,
+  scope: 'ORG',
+  orgId: ORG_ID,
+  classId: null,
+  name: 'Olympic Tin học cấp khoa',
   description: null,
   code: 'K7M2QX',
   status: 'RUNNING',
@@ -51,6 +75,9 @@ const tournament = (
   startedAt: NOW,
   endedAt: null,
   _count: { participants: 3, rounds: 1 },
+  classroom: null,
+  hosts: [{ accountId: HA.id, account: { name: HA.name } }],
+  viewerEntry: null,
   rounds: [
     {
       id: '44444444-4444-4444-8444-444444444444',
@@ -86,11 +113,14 @@ const tournament = (
 
 async function setup() {
   const repo = {
-    listForAccount: jest.fn(),
+    listVisible: jest.fn(),
     findById: jest.fn(),
     findActiveByCode: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    findClass: jest.fn(),
+    isClassMember: jest.fn(),
+    findOrgTeacherIds: jest.fn(),
     findParticipant: jest.fn(),
     findParticipantById: jest.fn(),
     listParticipants: jest.fn(),
@@ -118,12 +148,127 @@ async function setup() {
 }
 
 describe('TournamentsService', () => {
-  describe('khung dựng sẵn (SCRUM-273)', () => {
-    it('trả 501 NOT_IMPLEMENTED tới khi SCRUM-278 xong', async () => {
+  describe('khung dựng sẵn', () => {
+    it('trả 501 NOT_IMPLEMENTED tới khi phần thân hàm xong', async () => {
       const { service } = await setup();
-      await expect(service.listMine(HA)).rejects.toBeInstanceOf(
+      await expect(service.list(HA, {})).rejects.toBeInstanceOf(
         NotImplementedException,
       );
+    });
+  });
+
+  describe('CreateTournamentDto (RB-111)', () => {
+    const errorsOf = async (body: object) =>
+      (await validate(plainToInstance(CreateTournamentDto, body))).map(
+        (error) => error.property,
+      );
+
+    it('scope CLASS cần classId, không cần hostIds', async () => {
+      await expect(
+        errorsOf({ name: 'Thử thách', scope: 'CLASS', classId: CLASS_ID }),
+      ).resolves.toEqual([]);
+      await expect(
+        errorsOf({ name: 'Thử thách', scope: 'CLASS' }),
+      ).resolves.toEqual(['classId']);
+    });
+
+    it('scope ORG cần 1 đến 5 người dẫn không trùng', async () => {
+      await expect(
+        errorsOf({ name: 'Olympic', scope: 'ORG', hostIds: [HA.id] }),
+      ).resolves.toEqual([]);
+      await expect(
+        errorsOf({ name: 'Olympic', scope: 'ORG', hostIds: [] }),
+      ).resolves.toEqual(['hostIds']);
+      await expect(
+        errorsOf({ name: 'Olympic', scope: 'ORG', hostIds: [HA.id, HA.id] }),
+      ).resolves.toEqual(['hostIds']);
+      await expect(
+        errorsOf({
+          name: 'Olympic',
+          scope: 'ORG',
+          hostIds: Array.from(
+            { length: 6 },
+            (_, i) => `1111111${i}-1111-4111-8111-111111111111`,
+          ),
+        }),
+      ).resolves.toEqual(['hostIds']);
+    });
+
+    it('không có giải công khai: scope khác ORG, CLASS bị từ chối', async () => {
+      await expect(
+        errorsOf({ name: 'Giải mở', scope: 'PUBLIC' }),
+      ).resolves.toEqual(['scope']);
+    });
+  });
+
+  describe('policy (RB-43, RB-111, RB-112)', () => {
+    const policy = new TournamentsPolicy();
+    const orgTournament = tournament();
+    const cls = {
+      id: CLASS_ID,
+      orgId: ORG_ID,
+      ownerId: HA.id,
+      name: 'CSC10001 Nhập môn lập trình',
+      archivedAt: null,
+    };
+
+    it('quản trị tổ chức là người tạo, không phải người dẫn; giảng viên được chọn là người dẫn', () => {
+      expect(policy.isCreator(VINH, orgTournament)).toBe(true);
+      expect(policy.isHost(VINH, orgTournament)).toBe(false);
+      expect(policy.isManager(VINH, orgTournament)).toBe(true);
+      expect(policy.isHost(HA, orgTournament)).toBe(true);
+      expect(policy.isManager(MINH, orgTournament)).toBe(false);
+    });
+
+    it('chỉ người dẫn thêm, mở, chốt vòng; người tạo nhận TOURNAMENT_HOST_ONLY', () => {
+      expect(() => policy.assertHost(HA, orgTournament)).not.toThrow();
+      expect(() => policy.assertHost(VINH, orgTournament)).toThrow(
+        expect.objectContaining({ code: 'TOURNAMENT_HOST_ONLY' }),
+      );
+      expect(() => policy.assertManager(MINH, orgTournament)).toThrow(
+        expect.objectContaining({ code: 'TOURNAMENT_HOST_ONLY' }),
+      );
+    });
+
+    it('giải cấp tổ chức: chỉ quản trị của tổ chức đang chọn tạo được', () => {
+      expect(policy.assertCanCreateOrgTournament(VINH)).toBe(ORG_ID);
+      expect(() => policy.assertCanCreateOrgTournament(HA)).toThrow(
+        expect.objectContaining({ code: 'ADMIN_ACCOUNT_ONLY' }),
+      );
+      expect(() =>
+        policy.assertCanCreateOrgTournament({ ...VINH, activeOrgId: null }),
+      ).toThrow(expect.objectContaining({ code: 'ADMIN_ACCOUNT_ONLY' }));
+    });
+
+    it('giải cấp lớp: chỉ giảng viên phụ trách lớp, lớp chưa lưu trữ', () => {
+      expect(() =>
+        policy.assertCanCreateClassTournament(HA, cls),
+      ).not.toThrow();
+      expect(() => policy.assertCanCreateClassTournament(VINH, cls)).toThrow(
+        expect.objectContaining({ code: 'REGULAR_ACCOUNT_ONLY' }),
+      );
+      expect(() => policy.assertCanCreateClassTournament(MINH, cls)).toThrow(
+        expect.objectContaining({ code: 'ORG_ROLE_REQUIRED' }),
+      );
+      expect(() =>
+        policy.assertCanCreateClassTournament(
+          { ...HA, id: MINH_ID },
+          { ...cls },
+        ),
+      ).toThrow(expect.objectContaining({ code: 'NOT_OWNER' }));
+      expect(() =>
+        policy.assertCanCreateClassTournament(HA, {
+          ...cls,
+          archivedAt: NOW,
+        }),
+      ).toThrow(expect.objectContaining({ code: 'CLASS_ARCHIVED' }));
+    });
+
+    it('người chơi giải cấp tổ chức là Giảng viên hoặc Người học, không phải quản trị', () => {
+      expect(policy.isOrgPlayer(HA, ORG_ID)).toBe(true);
+      expect(policy.isOrgPlayer(MINH, ORG_ID)).toBe(true);
+      expect(policy.isOrgPlayer(VINH, ORG_ID)).toBe(false);
+      expect(policy.isOrgPlayer(MINH, CLASS_ID)).toBe(false);
     });
   });
 
@@ -230,10 +375,10 @@ describe('TournamentsService', () => {
     });
     const ranked = Array.from({ length: 12 }, (_, i) => row(i + 1));
 
-    it('chủ giải thấy toàn bộ bảng điểm, không có isMe hay accountId', () => {
+    it('người tạo, người dẫn thấy toàn bộ bảng điểm, không có isMe hay accountId', () => {
       const view = toTournamentStandings(tournament(), ranked, 1, {
         accountId: HA.id,
-        isOwner: true,
+        isManager: true,
       });
       expect(view.rows).toHaveLength(12);
       expect(view.rows[0]).not.toHaveProperty('accountId');
@@ -243,7 +388,7 @@ describe('TournamentsService', () => {
     it('người chơi ngoài top 10 thấy 10 dòng đầu và dòng của mình', () => {
       const view = toTournamentStandings(tournament(), ranked, 1, {
         accountId: 'acc-12',
-        isOwner: false,
+        isManager: false,
       });
       expect(view.rows.map((r) => r.rank)).toEqual([
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12,
@@ -254,72 +399,138 @@ describe('TournamentsService', () => {
     it('người chơi trong top 10 thấy đúng 10 dòng, dòng của mình có isMe', () => {
       const view = toTournamentStandings(tournament(), ranked, 1, {
         accountId: 'acc-3',
-        isOwner: false,
+        isManager: false,
       });
       expect(view.rows).toHaveLength(10);
       expect(view.rows.filter((r) => r.isMe).map((r) => r.rank)).toEqual([3]);
     });
 
-    it('chủ giải thấy mã giải và PIN vòng đang chạy; người chơi không thấy mã', () => {
-      const owner = toTournamentDetail(tournament(), HA.id, null);
-      expect(owner).toMatchObject({ owned: true, code: 'K7M2QX', me: null });
-      expect(owner.rounds[0].pin).toBe('482913');
+    const entry = (eliminatedAfterRound: number | null) => ({
+      id: '77777777-7777-4777-8777-777777777777',
+      name: 'Minh',
+      eliminatedAfterRound,
+    });
 
-      const player = toTournamentDetail(tournament(), MINH_ID, {
-        name: 'Minh',
-        eliminatedAfterRound: null,
+    it('người tạo và người dẫn thấy mã giải và PIN vòng đang chạy; người chơi không thấy mã', () => {
+      const creator = toTournamentDetail(tournament(), VINH.id);
+      expect(creator).toMatchObject({
+        scope: 'ORG',
+        orgId: ORG_ID,
+        hosts: [{ accountId: HA.id, name: HA.name }],
+        viewer: { isCreator: true, isHost: false, joined: false },
+        code: 'K7M2QX',
+        me: null,
       });
+      expect(creator.rounds[0].pin).toBe('482913');
+
+      const host = toTournamentDetail(tournament(), HA.id);
+      expect(host).toMatchObject({
+        viewer: { isCreator: false, isHost: true, joined: false },
+        code: 'K7M2QX',
+      });
+
+      const player = toTournamentDetail(
+        tournament({ viewerEntry: entry(null) }),
+        MINH_ID,
+      );
       expect(player).toMatchObject({
-        owned: false,
+        viewer: { isCreator: false, isHost: false, joined: true },
         code: null,
         me: { name: 'Minh', eliminatedAfterRound: null },
       });
       expect(player.rounds[0].pin).toBe('482913');
     });
 
-    it('người chơi đã bị loại không thấy PIN của vòng đang chạy', () => {
-      const detail = toTournamentDetail(tournament(), MINH_ID, {
-        name: 'Minh',
-        eliminatedAfterRound: 1,
+    it('thành viên chưa vào giải không thấy mã, PIN; giải cấp lớp có tên lớp', () => {
+      const detail = toTournamentDetail(
+        tournament({
+          scope: 'CLASS',
+          classId: CLASS_ID,
+          classroom: { name: 'CSC10001 Nhập môn lập trình' },
+        }),
+        MINH_ID,
+      );
+      expect(detail).toMatchObject({
+        classId: CLASS_ID,
+        className: 'CSC10001 Nhập môn lập trình',
+        viewer: { joined: false },
+        code: null,
+        me: null,
       });
+      expect(detail.rounds[0].pin).toBeNull();
+    });
+
+    it('người chơi đã bị loại không thấy PIN của vòng đang chạy', () => {
+      const detail = toTournamentDetail(
+        tournament({ viewerEntry: entry(1) }),
+        MINH_ID,
+      );
       expect(detail.rounds[0].pin).toBeNull();
       expect(detail.me).toEqual({ name: 'Minh', eliminatedAfterRound: 1 });
     });
   });
 
   describe('create (RB-111)', () => {
-    it.todo('tài khoản quản trị tổ chức nhận REGULAR_ACCOUNT_ONLY (RB-43)');
     it.todo(
-      'tài khoản thường không thuộc tổ chức nào tạo được giải; giải mới REGISTRATION, có mã 6 ký tự',
+      'scope ORG: quản trị tổ chức đang chọn tạo, người dẫn là giảng viên trong hostIds; giải REGISTRATION, mã 6 ký tự',
+    );
+    it.todo(
+      'scope ORG: hostIds có người không phải giảng viên JOINED của tổ chức thì VALIDATION_FAILED',
+    );
+    it.todo(
+      'scope ORG: giảng viên (không phải quản trị) nhận ADMIN_ACCOUNT_ONLY',
+    );
+    it.todo(
+      'scope CLASS: giảng viên phụ trách lớp tạo và là người dẫn duy nhất; orgId là tổ chức của lớp',
+    );
+    it.todo(
+      'scope CLASS: lớp không có thì CLASS_NOT_FOUND; lớp của người khác thì NOT_OWNER; lớp lưu trữ thì CLASS_ARCHIVED',
+    );
+    it.todo(
+      'scope ORG kèm classId hoặc scope CLASS kèm hostIds thì VALIDATION_FAILED',
     );
     it.todo('mô tả rỗng sau khi trim lưu null');
     it.todo(
       'mã trùng giải chưa kết thúc (P2002) thì sinh lại; 5 lần đều trùng thì INTERNAL_ERROR',
     );
-    it.todo('ghi nhật ký tournament.create với orgId null');
+    it.todo('ghi nhật ký tournament.create với orgId của giải');
   });
 
-  describe('listMine, get', () => {
+  describe('list, get', () => {
+    it.todo('chưa chọn tổ chức thì list trả rỗng');
     it.todo(
-      'listMine gồm giải tôi tạo (owned true) và giải tôi tham gia, kể cả đã bị loại',
+      'list: giải cấp tổ chức, giải của lớp tôi học hoặc phụ trách, giải tôi tạo hoặc dẫn; classId lọc một lớp',
     );
     it.todo('get giải không có thì TOURNAMENT_NOT_FOUND');
     it.todo(
-      'người không phải chủ giải hay người chơi nhận NOT_A_TOURNAMENT_PLAYER',
+      'người ngoài tổ chức hoặc ngoài lớp nhận TOURNAMENT_OUT_OF_SCOPE (AC-50)',
+    );
+    it.todo(
+      'thành viên chưa vào giải xem được, không có mã, viewer.joined false',
     );
     it.todo('người chơi đã bị loại vẫn xem được giải, me.eliminatedAfterRound');
   });
 
   describe('update', () => {
-    it.todo('người khác chủ giải nhận NOT_OWNER');
+    it.todo('người chơi hoặc thành viên nhận TOURNAMENT_HOST_ONLY');
     it.todo('giải ENDED thì TOURNAMENT_ENDED');
-    it.todo('description null xoá mô tả; không đổi mã giải');
+    it.todo('description null xoá mô tả; không đổi mã giải, phạm vi');
+    it.todo(
+      'hostIds: chỉ người tạo giải cấp tổ chức (người dẫn nhận NOT_OWNER); giải cấp lớp thì VALIDATION_FAILED',
+    );
+    it.todo('hostIds có người đang là người chơi thì VALIDATION_FAILED');
   });
 
-  describe('join (RB-111, RB-40, RB-100)', () => {
+  describe('join, joinById (RB-111, RB-40, RB-100)', () => {
     it.todo('tài khoản quản trị tổ chức nhận REGULAR_ACCOUNT_ONLY (RB-43)');
     it.todo(
       'mã không thuộc giải chưa kết thúc nào thì TOURNAMENT_CODE_INVALID',
+    );
+    it.todo(
+      'người ngoài phạm vi có mã vẫn nhận TOURNAMENT_OUT_OF_SCOPE (AC-50)',
+    );
+    it.todo(
+      'thành viên lớp vào giải cấp lớp bằng nút, không cần mã; người bị loại khỏi lớp nhận TOURNAMENT_OUT_OF_SCOPE',
     );
     it.todo(
       'giải đang diễn ra thì TOURNAMENT_REGISTRATION_CLOSED (repo.join trả CLOSED)',
@@ -327,14 +538,17 @@ describe('TournamentsService', () => {
     it.todo('đã đủ 120 người thì TOURNAMENT_FULL (repo.join trả FULL)');
     it.todo('vào lặp trả cùng tournamentId, không tạo người chơi trùng');
     it.todo(
-      'chủ giải nhập mã giải của mình: trả tournamentId, không tạo người chơi',
+      'người tạo hoặc người dẫn vào giải của mình: trả tournamentId, không tạo người chơi',
     );
     it.todo('bỏ trống tên thì lấy tên tài khoản, cắt còn 16 ký tự');
     it.todo('tên trùng người chơi khác được đánh số "Minh Anh (2)" (RB-40)');
   });
 
   describe('removeParticipant (RB-111)', () => {
-    it.todo('người khác chủ giải nhận NOT_OWNER');
+    it.todo(
+      'người không phải người tạo hay người dẫn nhận TOURNAMENT_HOST_ONLY',
+    );
+    it.todo('quản trị tổ chức đã tạo giải loại được người chơi (RB-43)');
     it.todo('giải đang diễn ra thì TOURNAMENT_REGISTRATION_CLOSED');
     it.todo('giải đã kết thúc thì TOURNAMENT_ENDED');
     it.todo('người chơi không thuộc giải thì PARTICIPANT_NOT_FOUND');
@@ -343,10 +557,11 @@ describe('TournamentsService', () => {
 
   describe('addRound (RB-112)', () => {
     it.todo(
-      'người khác chủ giải nhận NOT_OWNER; giải ENDED thì TOURNAMENT_ENDED',
+      'người không phải người dẫn (kể cả quản trị đã tạo giải) nhận TOURNAMENT_HOST_ONLY hoặc REGULAR_ACCOUNT_ONLY',
     );
+    it.todo('giải ENDED thì TOURNAMENT_ENDED');
     it.todo(
-      'quiz không có thì QUIZ_NOT_FOUND; quiz của người khác thì NOT_OWNER',
+      'quiz không có thì QUIZ_NOT_FOUND; quiz của người khác, kể cả người dẫn khác, thì NOT_OWNER',
     );
     it.todo('quiz chưa xuất bản thì QUIZ_NOT_PUBLISHED');
     it.todo(
@@ -358,6 +573,9 @@ describe('TournamentsService', () => {
   });
 
   describe('startRound (RB-112)', () => {
+    it.todo(
+      'chỉ người dẫn mở vòng; phiên live hoặc bài giao thuộc người dẫn đó',
+    );
     it.todo('đang có vòng khác chạy thì TOURNAMENT_ROUND_RUNNING');
     it.todo(
       'mở vòng không phải vòng PENDING nhỏ nhất, hoặc vòng đã chạy, thì VALIDATION_FAILED',
@@ -392,6 +610,7 @@ describe('TournamentsService', () => {
   });
 
   describe('end (RB-113)', () => {
+    it.todo('người tạo (kể cả quản trị tổ chức) hoặc người dẫn kết thúc được');
     it.todo('đang có vòng chạy thì TOURNAMENT_ROUND_RUNNING');
     it.todo('giải đã kết thúc thì TOURNAMENT_ENDED');
     it.todo('kết thúc được khi giải còn REGISTRATION');
@@ -402,14 +621,14 @@ describe('TournamentsService', () => {
 
   describe('standings (RB-113, RB-29, RB-16)', () => {
     it.todo(
-      'người không phải chủ giải hay người chơi nhận NOT_A_TOURNAMENT_PLAYER',
+      'thành viên chưa vào giải nhận NOT_A_TOURNAMENT_PLAYER; người ngoài phạm vi TOURNAMENT_OUT_OF_SCOPE',
     );
     it.todo('chỉ tính vòng ENDED; vòng đang chạy không lộ điểm (RB-16)');
     it.todo(
       'vòng 2 bài tự làm (A 1 câu, B 3 câu): B 500 hạng 1, A 400 hạng 2 (AC-50)',
     );
     it.todo(
-      'chủ giải thấy toàn bộ; người chơi thấy 10 dòng đầu và dòng của mình',
+      'người tạo, người dẫn thấy toàn bộ; người chơi thấy 10 dòng đầu và dòng của mình',
     );
     it.todo('người bị loại vẫn thấy bảng điểm');
     it.todo('giải kết thúc thì bảng điểm chốt theo các vòng đã kết thúc');
