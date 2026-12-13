@@ -17,7 +17,11 @@ import type {
   Paginated,
   RotateCodeResponse,
 } from '@aquora/contracts';
-import { validateLiveForm, type LiveForm } from '@aquora/contracts';
+import {
+  STUDENT_ID_PATTERN,
+  validateLiveForm,
+  type LiveForm,
+} from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
   hashToken,
@@ -513,6 +517,19 @@ export class ClassesService {
           email: email || '',
           outcome: 'MISSING_STUDENT_ID',
           message: 'Thiếu MSSV',
+        });
+        errorCount++;
+        continue;
+      }
+
+      if (!STUDENT_ID_PATTERN.test(studentId)) {
+        items.push({
+          row,
+          studentId,
+          name: name || '',
+          email: email || '',
+          outcome: 'INVALID_STUDENT_ID',
+          message: 'MSSV gồm đúng 8 chữ số.',
         });
         errorCount++;
         continue;

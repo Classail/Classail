@@ -36,7 +36,7 @@ const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
 export class ImportStudentRowDto implements ImportStudentRow {
-  @ApiProperty({ example: '22120001' })
+  @ApiProperty({ example: '22120001', pattern: '^\\d{8}$' })
   @Transform(trim)
   @IsString({ message: 'MSSV phải là chữ số dạng chuỗi.' })
   studentId!: string;
