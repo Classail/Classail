@@ -111,7 +111,7 @@ test('câu khoá: mỗi máy người học thấy mình đúng hay sai và đá
     // Không báo điểm hay hạng giữa chừng (RB-28, RB-29).
     await expect(wrong.getByText('Điểm')).toHaveCount(0);
 
-    // Giáo viên chuyển câu: câu mới mở, khối kết quả biến mất.
+    // Chủ phiên chuyển câu: câu mới mở, khối kết quả biến mất.
     expect(
       (
         await api.post(`live-sessions/${session.id}/next-question`, {

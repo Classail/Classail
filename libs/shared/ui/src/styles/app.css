@@ -759,15 +759,14 @@
 }
 
 /*
- * Thẻ quiz công khai (PublicQuizCard): nút Chơi thử ẩn tới khi rê chuột hoặc Tab vào thẻ. Lúc đó nội dung thẻ mờ
- * (blur), lớp phủ tối nhẹ theo --scrim và nút hiện ở giữa. Nút dùng opacity (không visibility) nên vẫn nằm trong thứ
- * tự Tab; Tab tới nút thì :focus-within hiện lớp phủ. Màn cảm ứng (hover: none): không mờ, nút trong suốt giãn phủ cả
- * thẻ, chạm vào thẻ là mở trang tự chơi.
+ * Thẻ quiz công khai (PublicQuizCard): ảnh bìa, chữ, rồi hàng nút luôn hiện ở đáy (Chơi, Tự chơi; BR-42, RB-129).
+ * Không ẩn nút sau rê chuột để màn cảm ứng và bàn phím thấy ngay hai lối chơi.
  */
 @layer components {
+  /* Thẻ quiz công khai: rê chuột hoặc Tab vào thẻ thì nội dung mờ, lớp phủ hiện hai nút Chơi, Tự chơi. Màn cảm
+     ứng (hover: none) không rê được nên hai nút nằm sẵn ở đáy thẻ. */
   .quiz-card {
     position: relative;
-    isolation: isolate;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -785,21 +784,24 @@
     gap: 10px;
     padding: 16px 20px 20px;
   }
-  .quiz-card-play {
+  .quiz-card-actions {
     position: absolute;
     inset: 0;
     z-index: 1;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    align-content: center;
     justify-content: center;
+    gap: 8px;
     padding: 16px;
     background: color-mix(in srgb, var(--scrim) 55%, transparent);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.18s ease;
   }
-  .quiz-card:hover .quiz-card-play,
-  .quiz-card:focus-within .quiz-card-play {
+  .quiz-card:hover .quiz-card-actions,
+  .quiz-card:focus-within .quiz-card-actions {
     opacity: 1;
     pointer-events: auto;
   }
@@ -808,49 +810,29 @@
     filter: blur(3px);
   }
   @media (hover: none) {
-    .quiz-card-play,
-    .quiz-card:hover .quiz-card-play,
-    .quiz-card:focus-within .quiz-card-play {
-      padding: 0;
+    .quiz-card-actions,
+    .quiz-card:hover .quiz-card-actions,
+    .quiz-card:focus-within .quiz-card-actions {
+      position: static;
+      justify-content: flex-start;
+      padding: 0 20px 20px;
       background: none;
       opacity: 1;
       pointer-events: auto;
+    }
+    .quiz-card-actions > .btn:first-child {
+      flex: 1 1 auto;
     }
     .quiz-card:hover .quiz-card-body,
     .quiz-card:focus-within .quiz-card-body {
       filter: none;
     }
-    .quiz-card-play .btn {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      opacity: 0;
-      border-radius: inherit;
-      transform: none;
-    }
-    .quiz-card:has(.quiz-card-play .btn:focus-visible) {
-      outline: 3px solid var(--focus, var(--primary));
-      outline-offset: 2px;
-    }
-    /* Dấu hiệu chạm được: nút Play tròn nhỏ ở góc ảnh bìa (trang trí, nút thật là cả thẻ). */
-    .quiz-card .quiz-card-badge {
-      display: inline-flex;
-    }
   }
-  .quiz-card-badge {
-    display: none;
-    position: absolute;
-    right: 10px;
-    top: 10px;
-    width: 36px;
-    height: 36px;
-    border-radius: 999px;
-    align-items: center;
-    justify-content: center;
-    background: var(--c-primary);
-    color: var(--on-primary);
-    box-shadow: 0 0 0 2px var(--sea-ink);
+  @media (prefers-reduced-motion: reduce) {
+    .quiz-card-body,
+    .quiz-card-actions {
+      transition: none;
+    }
   }
 }
 
