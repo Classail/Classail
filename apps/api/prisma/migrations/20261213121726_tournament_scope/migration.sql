@@ -48,3 +48,6 @@ ALTER TABLE "tournament_hosts" ADD CONSTRAINT "tournament_hosts_tournament_id_fk
 
 -- AddForeignKey
 ALTER TABLE "tournament_hosts" ADD CONSTRAINT "tournament_hosts_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Bảng mới chỉ API (Prisma) đọc ghi; chặn Data API của Supabase như các bảng khác.
+ALTER TABLE "tournament_hosts" ENABLE ROW LEVEL SECURITY;
