@@ -1,3 +1,5 @@
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
@@ -9,6 +11,7 @@ import {
   type SubjectWithContent,
 } from './subjects.repository';
 import { SubjectsService } from './subjects.service';
+import { AssignClassToSubjectDto, CreateSubjectClassDto } from './subjects.dto';
 
 const NOW = new Date('2026-11-21T08:00:00.000Z');
 const ORG_ID = '99999999-9999-4999-8999-999999999999';
@@ -69,6 +72,49 @@ async function setup() {
 }
 
 describe('SubjectsService', () => {
+  describe('academic year DTO validation', () => {
+    it('accepts consecutive academic years for create and assign DTOs', async () => {
+      const createDto = plainToInstance(CreateSubjectClassDto, {
+        name: '24CLC03',
+        semester: 'HK1',
+        academicYear: '2026-2027',
+      }) as CreateSubjectClassDto;
+      const assignDto = plainToInstance(AssignClassToSubjectDto, {
+        semester: 'HK1',
+        academicYear: '2026-2027',
+      }) as AssignClassToSubjectDto;
+
+      await expect(validate(createDto)).resolves.toHaveLength(0);
+      await expect(validate(assignDto)).resolves.toHaveLength(0);
+    });
+
+    it.each(['2026-2028', '2027-2026', '0000-9999', '26-27'])(
+      'rejects invalid academic year %s for create and assign DTOs',
+      async (academicYear) => {
+        const createDto = plainToInstance(CreateSubjectClassDto, {
+          name: '24CLC03',
+          semester: 'HK1',
+          academicYear,
+        }) as CreateSubjectClassDto;
+        const assignDto = plainToInstance(AssignClassToSubjectDto, {
+          semester: 'HK1',
+          academicYear,
+        }) as AssignClassToSubjectDto;
+
+        await expect(validate(createDto)).resolves.toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ property: 'academicYear' }),
+          ]),
+        );
+        await expect(validate(assignDto)).resolves.toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ property: 'academicYear' }),
+          ]),
+        );
+      },
+    );
+  });
+
   describe('khung dựng sẵn', () => {
     it('list lấy môn của tôi trong tổ chức đang làm việc, sắp theo mã (mẫu đã làm)', async () => {
       const { service, repo } = await setup();

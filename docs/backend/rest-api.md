@@ -334,6 +334,8 @@ Môn học và kho quiz theo môn (BRD v0.7 BR-TEA-11, RB-54, RB-55). Môn thu�
 | POST        | `/subjects/{subjectId}/classes`           | Chủ môn | Tạo lớp của môn: `name`, `semester`, `academicYear`, `copyLiveFormFromClassId` | RB-55     |
 | PUT         | `/subjects/{subjectId}/classes/{classId}` | Chủ môn | Xếp lớp có sẵn vào môn và học kỳ; trả `ClassSummary` với `memberCount` thật    | RB-55     |
 
+`academicYear` ở `POST /subjects/{subjectId}/classes` và `PUT /subjects/{subjectId}/classes/{classId}` phải là hai năm liền nhau dạng `2026-2027` (`isAcademicYear` trong `@aquora/contracts`, năm sau bằng năm trước cộng 1); `2026-2028` hay `2027-2026` trả `400 VALIDATION_FAILED` với `errors[].field = "academicYear"`. Web kiểm cùng hàm trước khi gọi và hiện lỗi ngay ở ô Năm học.
+
 ### Classes (E4, SCRUM-92)
 
 | Phương thức | Đường dẫn                                                  | Quyền      | Việc                                                                | Màn, quy tắc           |
