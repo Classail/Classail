@@ -87,6 +87,8 @@ export interface RenewInvitationData {
   expiresAt: Date;
   /** Token mới khi dòng còn INACTIVE; null với tài khoản đã kích hoạt. */
   activationTokenHash: string | null;
+  /** Khi gửi lại liên kết kích hoạt: ghi mốc và số lần gửi trong cửa sổ RB-57. */
+  sent?: { at: Date; count: number };
 }
 
 /** Token để Nest tiêm cài đặt (OrganizationsPrismaRepository) vào service. */
@@ -146,7 +148,7 @@ export interface OrganizationsRepository {
    */
   upsertInvitation(data: InvitationData): Promise<MemberRecord>;
 
-  /** Gia hạn một lời mời có sẵn: trạng thái, người mời, mốc mời, hạn, token; respondedAt về null. */
+  /** Gia hạn một lời mời có sẵn; `sent` cập nhật bộ đếm riêng cho người nhận INACTIVE (RB-57). */
   renewInvitation(
     memberId: string,
     data: RenewInvitationData,

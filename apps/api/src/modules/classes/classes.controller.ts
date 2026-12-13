@@ -203,7 +203,6 @@ export class ClassesController {
     return this.classes.importStudents(user, classId, dto);
   }
 
-  @RateLimit('resendEmail')
   @Post('classes/:classId/members/:accountId/resend-activation')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -217,7 +216,6 @@ export class ClassesController {
     return this.classes.resendActivation(user, classId, accountId);
   }
 
-  @RateLimit('resendEmail')
   @Post('classes/:classId/members/resend-all-activations')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

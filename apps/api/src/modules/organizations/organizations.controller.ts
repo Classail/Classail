@@ -155,7 +155,6 @@ export class OrganizationsController {
     return this.organizations.invite(user, orgId, dto);
   }
 
-  @RateLimit('resendEmail')
   @Post('organizations/:orgId/members/:memberId/resend-invitation')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Gửi lại hoặc mời lại (A-02, RB-32)' })

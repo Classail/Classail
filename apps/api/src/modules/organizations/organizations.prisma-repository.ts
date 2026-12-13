@@ -254,6 +254,12 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
         expiresAt: data.expiresAt,
         respondedAt: null,
         activationTokenHash: data.activationTokenHash,
+        ...(data.sent
+          ? {
+              activationSentAt: data.sent.at,
+              activationSendCount: data.sent.count,
+            }
+          : {}),
       },
       include: withOrgAndInviter,
     });

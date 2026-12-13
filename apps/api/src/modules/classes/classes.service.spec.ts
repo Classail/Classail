@@ -1645,6 +1645,8 @@ describe('ClassesService', () => {
           email: 'inactive@hcmus.edu.vn',
           name: 'Chưa Kích Hoạt',
           orgMemberId: 'org-member-1',
+          activationSentAt: null,
+          activationSendCount: 0,
         },
       ]);
 
@@ -1658,6 +1660,7 @@ describe('ClassesService', () => {
         'org-member-1',
         expect.any(String),
         expect.any(Date),
+        { at: NOW, count: 1 },
       );
       expect(events.emit).toHaveBeenCalledWith(
         'invitation.created',
@@ -1677,6 +1680,30 @@ describe('ClassesService', () => {
       ).toHaveLength(1);
     });
 
+    it('resendActivation chặn người đã đủ 5 lần trong giờ (SCRUM-306)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.findUnactivatedMembers.mockResolvedValue([
+        {
+          accountId: 'inactive-id',
+          email: 'inactive@hcmus.edu.vn',
+          name: 'Chưa Kích Hoạt',
+          orgMemberId: 'org-member-1',
+          activationSentAt: new Date(NOW.getTime() - 10 * 60 * 1000),
+          activationSendCount: 5,
+        },
+      ]);
+
+      await expect(
+        service.resendActivation(HA, classroom().id, 'inactive-id'),
+      ).rejects.toMatchObject({ code: 'ACTIVATION_RESEND_LIMIT' });
+      expect(repo.updateActivationToken).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalledWith(
+        'invitation.created',
+        expect.anything(),
+      );
+    });
+
     it('resendAllActivations gửi lại cho toàn bộ người chưa kích hoạt trong lớp', async () => {
       const { service, repo, events } = await setup();
       repo.findById.mockResolvedValue(classroom());
@@ -1686,12 +1713,16 @@ describe('ClassesService', () => {
           email: 'inactive1@hcmus.edu.vn',
           name: 'Chưa Kích Hoạt 1',
           orgMemberId: 'org-member-1',
+          activationSentAt: null,
+          activationSendCount: 0,
         },
         {
           accountId: 'inactive-2',
           email: 'inactive2@hcmus.edu.vn',
           name: 'Chưa Kích Hoạt 2',
           orgMemberId: 'org-member-2',
+          activationSentAt: null,
+          activationSendCount: 0,
         },
       ]);
 
@@ -1712,6 +1743,45 @@ describe('ClassesService', () => {
       expect(
         events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
       ).toHaveLength(2);
+    });
+
+    it('resendAllActivations bỏ qua người đã đủ lượt nhưng vẫn gửi cho người còn lượt (SCRUM-306)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.findUnactivatedMembers.mockResolvedValue([
+        {
+          accountId: 'inactive-capped',
+          email: 'capped@hcmus.edu.vn',
+          name: 'Đủ lượt',
+          orgMemberId: 'org-member-capped',
+          activationSentAt: new Date(NOW.getTime() - 10 * 60 * 1000),
+          activationSendCount: 5,
+        },
+        {
+          accountId: 'inactive-available',
+          email: 'available@hcmus.edu.vn',
+          name: 'Còn lượt',
+          orgMemberId: 'org-member-available',
+          activationSentAt: null,
+          activationSendCount: 0,
+        },
+      ]);
+
+      await expect(
+        service.resendAllActivations(HA, classroom().id),
+      ).resolves.toEqual({ resentCount: 1 });
+      expect(repo.updateActivationToken).toHaveBeenCalledTimes(1);
+      expect(repo.updateActivationToken).toHaveBeenCalledWith(
+        'org-member-available',
+        expect.any(String),
+        expect.any(Date),
+        { at: NOW, count: 1 },
+      );
+      expect(
+        events.emit.mock.calls.filter(
+          ([name]) => name === 'invitation.created',
+        ),
+      ).toHaveLength(1);
     });
   });
 });

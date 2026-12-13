@@ -529,7 +529,14 @@ export class ClassesPrismaRepository implements ClassesRepository {
     orgId: string,
     accountId?: string,
   ): Promise<
-    { accountId: string; email: string; name: string; orgMemberId: string }[]
+    {
+      accountId: string;
+      email: string;
+      name: string;
+      orgMemberId: string;
+      activationSentAt: Date | null;
+      activationSendCount: number;
+    }[]
   > {
     const where: { classId: string; removedAt: null; accountId?: string } = {
       classId,
@@ -547,7 +554,11 @@ export class ClassesPrismaRepository implements ClassesRepository {
             email: true,
             memberships: {
               where: { orgId, status: 'INACTIVE', removedAt: null },
-              select: { id: true },
+              select: {
+                id: true,
+                activationSentAt: true,
+                activationSendCount: true,
+              },
             },
           },
         },
@@ -561,6 +572,8 @@ export class ClassesPrismaRepository implements ClassesRepository {
         name: cm.account.name,
         email: cm.account.email,
         orgMemberId: cm.account.memberships![0].id,
+        activationSentAt: cm.account.memberships![0].activationSentAt,
+        activationSendCount: cm.account.memberships![0].activationSendCount,
       }));
   }
 
@@ -568,10 +581,17 @@ export class ClassesPrismaRepository implements ClassesRepository {
     orgMemberId: string,
     tokenHash: string,
     expiresAt: Date,
+    sent?: { at: Date; count: number },
   ): Promise<void> {
     await this.prisma.db.orgMember.update({
       where: { id: orgMemberId },
-      data: { activationTokenHash: tokenHash, expiresAt },
+      data: {
+        activationTokenHash: tokenHash,
+        expiresAt,
+        ...(sent
+          ? { activationSentAt: sent.at, activationSendCount: sent.count }
+          : {}),
+      },
     });
   }
 }
