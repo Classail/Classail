@@ -1,0 +1,116 @@
+import type { ReactNode } from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ActivationView, InvitationView } from '@aquora/contracts';
+import { tr } from '@aquora/web-core/i18n';
+import { cAdmin } from '@/lib/i18n/messages/c-admin';
+import { P } from '../../routes';
+import { ActivatePage } from './Activate';
+
+const apiMock = jest.fn();
+const nav = jest.fn();
+
+jest.mock('@aquora/web-core/router', () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
+  useNavigate: () => nav,
+  useParams: () => ({ id: 'tok-1', token: 'tok-1' }),
+}));
+
+// Không có Supabase trong test: bỏ qua bước tự đăng nhập, chỉ kiểm điều hướng.
+jest.mock('@aquora/web-core/supabase', () => ({
+  isSupabaseConfigured: () => false,
+  signInWithPassword: jest.fn(),
+}));
+
+jest.mock('@aquora/web-core/session', () => ({
+  useSession: (pick: (s: { load: () => Promise<void> }) => unknown) =>
+    pick({ load: jest.fn() }),
+}));
+
+jest.mock('@aquora/web-core/api', () => {
+  const actual = jest.requireActual('@aquora/web-core/api');
+  return { ...actual, api: (...a: unknown[]) => apiMock(...a) };
+});
+
+jest.mock('@aquora/ui', () => {
+  const actual = jest.requireActual('@aquora/ui');
+  return { ...actual, toast: jest.fn() };
+});
+
+// Khung trang người học đọc phiên; test chỉ cần biểu mẫu và nút ở `footer`.
+jest.mock('../../shells', () => ({
+  LearnerShell: ({
+    children,
+    footer,
+  }: {
+    children: ReactNode;
+    footer?: ReactNode;
+  }) => (
+    <main>
+      {children}
+      {footer}
+    </main>
+  ),
+  LogoMark: () => null,
+}));
+
+const activation: ActivationView = {
+  email: 'sv.moi01@hcmus.edu.vn',
+  orgName: 'HCMUS',
+  role: 'LEARNER',
+  expired: false,
+  expiresAt: '2026-12-31T00:00:00.000Z',
+};
+
+const invitation = (status: InvitationView['status']): InvitationView => ({
+  memberId: 'm1',
+  orgId: 'org-1',
+  orgName: 'HCMUS',
+  role: 'LEARNER',
+  status,
+  invitedBy: 'Lê Quang Vinh',
+  invitedAt: '2026-12-01T00:00:00.000Z',
+  expiresAt: '2026-12-31T00:00:00.000Z',
+  expired: false,
+});
+
+async function activate(status: InvitationView['status']) {
+  apiMock.mockImplementation((path: string, init?: { method?: string }) =>
+    init?.method === 'POST'
+      ? Promise.resolve(invitation(status))
+      : Promise.resolve(activation),
+  );
+  render(<ActivatePage />);
+  const user = userEvent.setup();
+  await user.type(
+    await screen.findByLabelText(tr(cAdmin, 'activate.displayName')),
+    'Sinh viên mới',
+  );
+  await user.type(
+    screen.getByLabelText(tr(cAdmin, 'activate.password')),
+    'password123',
+  );
+  await user.click(
+    screen.getByRole('button', { name: tr(cAdmin, 'activate.submit') }),
+  );
+  await waitFor(() => expect(nav).toHaveBeenCalled());
+}
+
+describe('ActivatePage: điều hướng sau kích hoạt theo trạng thái (SCRUM-294)', () => {
+  beforeEach(() => {
+    apiMock.mockReset();
+    nav.mockReset();
+  });
+
+  it('lời mời còn PENDING (quản trị viên mời) sang I-01 để chấp nhận hay từ chối (BR-ORG-04, RB-33)', async () => {
+    await activate('PENDING');
+    expect(nav).toHaveBeenCalledWith(P.invitation('m1'), { replace: true });
+  });
+
+  it('dòng đã JOINED (sinh viên nhập qua lớp, RB-56) vào thẳng trang chủ người học', async () => {
+    await activate('JOINED');
+    expect(nav).toHaveBeenCalledWith(P.learnerHome, { replace: true });
+  });
+});
