@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AssignmentDetail } from '@aquora/contracts';
+import { Toaster } from '@aquora/ui';
 import { tr } from '@aquora/web-core/i18n';
 import { common } from '@aquora/web-core/i18n/messages/common';
 import { dAssignmentTracker } from '../../lib/i18n/messages/d-assignment-tracker';
+import { dViolations } from '../../lib/i18n/messages/d-violations';
 import AssignmentTracker from './AssignmentTracker';
 
 const apiMock = jest.fn();
@@ -164,5 +166,140 @@ describe('AssignmentTracker: sửa bài đã giao (BR-26, RB-105)', () => {
     expect(
       screen.queryByRole('button', { name: t('reopen.action') }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('AssignmentTracker: số vi phạm chống gian lận (RB-107, RB-108)', () => {
+  const tv = (key: string, vars?: Record<string, string | number>) =>
+    tr(dViolations, key as never, vars);
+  const antiCheat = {
+    detectLeavePage: true,
+    requireFullscreen: true,
+    blockCopy: true,
+    blurOnLeave: true,
+    watermark: false,
+    maxViolations: 3,
+  };
+
+  beforeEach(() => {
+    apiMock.mockReset();
+    search = '';
+  });
+
+  it('bài không bật chống gian lận: không có cột vi phạm, không có nút chi tiết', async () => {
+    apiMock.mockResolvedValueOnce(detail({ antiCheat: null }));
+    render(<AssignmentTracker />);
+    await screen.findByText('Phạm Quốc Huy');
+    expect(
+      screen.queryByRole('columnheader', { name: tv('col.counted') }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {
+        name: tv('detailsFor', { name: 'Phạm Quốc Huy' }),
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('bài bật: cột theo biện pháp, số theo loại, "n/giới hạn", nhãn tự nộp; thiếu số thì "—"', async () => {
+    apiMock.mockResolvedValueOnce(
+      detail({
+        antiCheat,
+        recipients: [
+          {
+            accountId: 'hcmus-huy',
+            name: 'Phạm Quốc Huy',
+            status: 'AUTO_CLOSED',
+            closeReason: 'VIOLATIONS',
+            activated: true,
+            answeredCount: 1,
+            submittedAt: null,
+            violationCount: 4,
+            violations: {
+              LEAVE_PAGE: 3,
+              FULLSCREEN_EXIT: 1,
+              COPY: 2,
+              PASTE: 1,
+            },
+          },
+          // API chưa trả số vi phạm (SCRUM-276).
+          {
+            accountId: 'hcmus-ngoc',
+            name: 'Trần Bảo Ngọc',
+            status: 'SUBMITTED',
+            activated: true,
+            answeredCount: 2,
+            submittedAt: '2026-12-01T09:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    render(<AssignmentTracker />);
+
+    for (const key of [
+      'col.leavePage',
+      'col.fullscreenExit',
+      'col.copyPaste',
+      'col.counted',
+    ])
+      expect(
+        await screen.findByRole('columnheader', { name: tv(key) }),
+      ).toBeInTheDocument();
+    expect(screen.getByText(tv('note.limit', { max: 3 }))).toBeInTheDocument();
+
+    const huy = screen.getByText('Phạm Quốc Huy').closest('tr') as HTMLElement;
+    const cells = within(huy)
+      .getAllByRole('cell')
+      .map((c) => c.textContent);
+    expect(cells).toEqual(
+      expect.arrayContaining(['3', '1', '3', expect.stringContaining('4/3')]),
+    );
+    expect(within(huy).getByText(tv('autoSubmitted'))).toBeInTheDocument();
+
+    const ngoc = screen.getByText('Trần Bảo Ngọc').closest('tr') as HTMLElement;
+    expect(
+      within(ngoc).queryByText(tv('autoSubmitted')),
+    ).not.toBeInTheDocument();
+    expect(
+      within(ngoc)
+        .getAllByRole('cell')
+        .filter((c) => c.textContent?.startsWith('—')).length,
+    ).toBeGreaterThanOrEqual(4);
+  });
+
+  it('bấm Chi tiết hiện toast "Tính năng đang được phát triển"', async () => {
+    apiMock.mockResolvedValueOnce(
+      detail({
+        antiCheat: { ...antiCheat, maxViolations: null },
+        recipients: [
+          {
+            accountId: 'hcmus-huy',
+            name: 'Phạm Quốc Huy',
+            status: 'SUBMITTED',
+            activated: true,
+            answeredCount: 2,
+            submittedAt: '2026-12-01T09:00:00.000Z',
+            violationCount: 1,
+            violations: { LEAVE_PAGE: 1 },
+          },
+        ],
+      }),
+    );
+    render(
+      <>
+        <AssignmentTracker />
+        <Toaster />
+      </>,
+    );
+    expect(await screen.findByText(tv('note.recordOnly'))).toBeInTheDocument();
+    const msg = tr(common, 'inDevelopment');
+    const before = screen.queryAllByText(msg).length;
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: tv('detailsFor', { name: 'Phạm Quốc Huy' }),
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByText(msg)).toHaveLength(before + 1),
+    );
   });
 });
