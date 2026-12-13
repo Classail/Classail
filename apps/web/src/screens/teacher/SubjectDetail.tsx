@@ -17,6 +17,7 @@ import type {
   QuizSummary,
   SubjectDetail as SubjectDetailView,
 } from '@aquora/contracts';
+import { isAcademicYear } from '@aquora/contracts';
 import { useNavigate, useParams } from '@aquora/web-core/router';
 import { P } from '../../routes';
 import { api, errorMessage, fieldErrors } from '@aquora/web-core/api';
@@ -67,6 +68,7 @@ export default function SubjectDetail() {
   const [className, setClassName] = useState('');
   const [semester, setSemester] = useState<'HK1' | 'HK2' | 'HK3'>('HK1');
   const [academicYear, setAcademicYear] = useState('2026-2027');
+  const [academicYearError, setAcademicYearError] = useState('');
   const [copyFrom, setCopyFrom] = useState('');
   const [existingClassId, setExistingClassId] = useState('');
   const [selectedQuiz, setSelectedQuiz] = useState('');
@@ -104,6 +106,7 @@ export default function SubjectDetail() {
 
   const open = (kind: Exclude<DialogKind, null>) => {
     setError('');
+    setAcademicYearError('');
     setDialog(kind);
     if (kind === 'edit' && subject) {
       setCode(subject.code);
@@ -123,6 +126,7 @@ export default function SubjectDetail() {
 
   const openExistingClass = (classId: string) => {
     setError('');
+    setAcademicYearError('');
     setExistingClassId(classId);
     setSemester('HK1');
     setDialog('class-existing');
@@ -170,6 +174,10 @@ export default function SubjectDetail() {
       setError(t('detail.classNameRequired'));
       return;
     }
+    if (!isAcademicYear(academicYear.trim())) {
+      setAcademicYearError(t('detail.academicYearInvalid'));
+      return;
+    }
     setBusy(true);
     try {
       await subjectApi.createClass(subject.id, {
@@ -208,6 +216,10 @@ export default function SubjectDetail() {
 
   const assignExistingClass = async () => {
     if (!subject || !existingClassId || busy) return;
+    if (!isAcademicYear(academicYear.trim())) {
+      setAcademicYearError(t('detail.academicYearInvalid'));
+      return;
+    }
     setBusy(true);
     try {
       await subjectApi.assignClass(subject.id, existingClassId, {
@@ -641,7 +653,11 @@ export default function SubjectDetail() {
               label={t('detail.academicYear')}
               value={academicYear}
               placeholder="2026-2027"
-              onChange={(event) => setAcademicYear(event.target.value)}
+              error={academicYearError}
+              onChange={(event) => {
+                setAcademicYear(event.target.value);
+                setAcademicYearError('');
+              }}
             />
           </div>
           <SelectField
@@ -688,7 +704,11 @@ export default function SubjectDetail() {
             label={t('detail.academicYear')}
             value={academicYear}
             placeholder="2026-2027"
-            onChange={(event) => setAcademicYear(event.target.value)}
+            error={academicYearError}
+            onChange={(event) => {
+              setAcademicYear(event.target.value);
+              setAcademicYearError('');
+            }}
           />
         </Dialog>
       )}
