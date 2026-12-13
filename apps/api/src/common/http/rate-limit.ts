@@ -9,11 +9,22 @@ import {
 import { Reflector } from '@nestjs/core';
 import {
   RATE_LIMITS,
+  type ProblemDetails,
   type RateLimitKey,
   type RateLimitRule,
 } from '@aquora/contracts';
-import type { Request, Response } from 'express';
-import { type Observable, catchError, from, mergeMap, throwError } from 'rxjs';
+import type { NextFunction, Request, Response } from 'express';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
+import { isIP } from 'node:net';
+import {
+  type Observable,
+  catchError,
+  from,
+  map,
+  mergeMap,
+  throwError,
+} from 'rxjs';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import type { AuthUser } from '../auth/auth-user';
 import { AppError } from '../errors/app-error';
@@ -159,6 +170,7 @@ type RateLimitedRequest = Request & { user?: AuthUser };
  * Interceptor toàn cục: chạy sau guard xác thực (biết tài khoản) và trước interceptor đọc file của route
  * (vượt ngưỡng thì không nhận file). Quy tắc `by: 'account'` mà người gọi chưa đăng nhập thì đếm theo IP.
  * Quy tắc `countOnly: 'failures'` chỉ tính lần gọi bị lỗi 4xx (dò PIN), để cả lớp chung một IP vẫn vào được.
+ * Quy tắc `countOnly: 'created'` chỉ tính lần gọi trả 201; route đặt 200 khi trả lại bản ghi đã có thì không tính.
  */
 @Injectable()
 export class RateLimitInterceptor implements NestInterceptor {
@@ -200,8 +212,28 @@ export class RateLimitInterceptor implements NestInterceptor {
       );
     };
 
+    // Chỉ đếm lần tạo mới (201): lần trả lại bản ghi đã có (200, như bấm Chơi lại vào phòng CHỜ cũ) không tính. Kiểm
+    // số đếm trước rồi tăng sau khi thành công, nên vài request song song có thể vượt ngưỡng một chút, như `failures`.
+    if (rule.countOnly === 'created')
+      return from(this.store.peek(key, now)).pipe(
+        mergeMap(({ count, retryAfter }) => {
+          if (count >= rule.limit) return reject(retryAfter);
+          return next
+            .handle()
+            .pipe(
+              mergeMap((body: unknown) =>
+                from(
+                  res.statusCode === 201
+                    ? this.store.add(key, rule.windowSeconds, this.now())
+                    : Promise.resolve(),
+                ).pipe(map(() => body)),
+              ),
+            );
+        }),
+      );
+
     // Đếm mọi lần gọi: tăng trước rồi kiểm số đếm vừa nhận, nên N request song song chỉ đúng `limit` lần qua.
-    if (rule.countOnly !== 'failures')
+    if (rule.countOnly === undefined)
       return from(this.store.add(key, rule.windowSeconds, now)).pipe(
         mergeMap(({ count, retryAfter }) =>
           count > rule.limit ? reject(retryAfter) : next.handle(),
@@ -236,4 +268,114 @@ export function rateLimitSubject(
 ): string {
   if (rule.by === 'account' && req.user) return `account:${req.user.id}`;
   return `ip:${req.ip ?? req.socket?.remoteAddress ?? 'unknown'}`;
+}
+
+// ---------- Lớp biên Cloudflare (F82): IP thật của người gọi, chặn gọi thẳng vào Render ----------
+
+/** Header bí mật Cloudflare gắn vào mọi request (Transform Rule, docs/production.md mục 1.2b). */
+export const EDGE_SECRET_HEADER = 'x-aquora-edge-secret';
+/** Header Cloudflare ghi IP của người gọi; Cloudflare ghi đè giá trị người gọi tự gửi. */
+export const CLOUDFLARE_IP_HEADER = 'cf-connecting-ip';
+/** Render kiểm tra sống gọi thẳng vào dịch vụ (không qua Cloudflare) nên route này luôn cho qua. */
+export const EDGE_EXEMPT_PATH = '/api/v1/health';
+
+/** Cấu hình lớp biên đọc từ TRUSTED_EDGE và EDGE_SECRET (env.validation.ts). */
+export interface TrustedEdgeOptions {
+  edge?: 'cloudflare';
+  secret?: string;
+}
+
+/**
+ * IP người gọi do lớp biên báo: CF-Connecting-IP khi TRUSTED_EDGE=cloudflare và header là một IP hợp lệ; không có
+ * thì undefined (dùng req.ip theo trust proxy như cũ). Dùng chung cho HTTP và handshake Socket.IO.
+ */
+export function edgeClientIp(
+  headers: IncomingHttpHeaders,
+  edge: TrustedEdgeOptions['edge'],
+): string | undefined {
+  if (edge !== 'cloudflare') return undefined;
+  const value = headers[CLOUDFLARE_IP_HEADER];
+  const ip = (Array.isArray(value) ? value[0] : value)?.trim();
+  return ip && isIP(ip) ? ip : undefined;
+}
+
+/** Request có header bí mật đúng không. So bằng băm SHA-256 và timingSafeEqual để không lộ độ dài hay từng ký tự. */
+export function hasEdgeSecret(
+  headers: IncomingHttpHeaders,
+  secret: string,
+): boolean {
+  const value = headers[EDGE_SECRET_HEADER];
+  if (typeof value !== 'string' || !value) return false;
+  const digest = (text: string) => createHash('sha256').update(text).digest();
+  return timingSafeEqual(digest(value), digest(secret));
+}
+
+/** Đường dẫn được miễn kiểm header bí mật: chỉ /api/v1/health (không phân biệt hoa thường, bỏ / ở cuối như Express). */
+export function isEdgeExempt(path: string): boolean {
+  return path.replace(/\/+$/, '').toLowerCase() === EDGE_EXEMPT_PATH;
+}
+
+const EDGE_REQUIRED_PROBLEM: ProblemDetails = {
+  type: 'https://aquora.vn/errors/edge-required',
+  title: 'Không có quyền',
+  status: 403,
+  code: 'EDGE_REQUIRED',
+  detail: 'Chỉ nhận yêu cầu gửi qua địa chỉ chính thức của Aquora.',
+};
+
+/**
+ * Middleware Express đặt đầu tiên trong main.ts, trước CORS, Swagger và mọi route:
+ * - có EDGE_SECRET: thiếu hoặc sai header bí mật thì trả 403 EDGE_REQUIRED (problem+json), trừ /api/v1/health;
+ * - TRUSTED_EDGE=cloudflare: req.ip là CF-Connecting-IP, nên khoá giới hạn tần suất (rateLimitSubject), LTI và log
+ *   thấy IP của người gọi chứ không phải IP máy chủ Cloudflare.
+ * Không đặt cả hai biến (máy dev, e2e) thì trả null: main.ts không gắn gì, hành vi như trước.
+ */
+export function trustedEdgeMiddleware(
+  options: TrustedEdgeOptions,
+): ((req: Request, res: Response, next: NextFunction) => void) | null {
+  const { edge, secret } = options;
+  if (!edge && !secret) return null;
+  return (req, res, next) => {
+    if (
+      secret &&
+      !isEdgeExempt(req.path) &&
+      !hasEdgeSecret(req.headers, secret)
+    ) {
+      res
+        .status(EDGE_REQUIRED_PROBLEM.status)
+        .type('application/problem+json')
+        .json(EDGE_REQUIRED_PROBLEM);
+      return;
+    }
+    const ip = edgeClientIp(req.headers, edge);
+    // req.ip là getter trên prototype của Express; đặt thuộc tính riêng của request để ghi đè.
+    if (ip)
+      Object.defineProperty(req, 'ip', {
+        value: ip,
+        configurable: true,
+        enumerable: true,
+      });
+    next();
+  };
+}
+
+/**
+ * `allowRequest` của Socket.IO (handshake đi thẳng vào engine.io, không qua middleware Express): có EDGE_SECRET thì
+ * từ chối handshake thiếu hoặc sai header bí mật. Không đặt EDGE_SECRET thì undefined (Socket.IO nhận mọi handshake).
+ * IP người gọi khi bắt tay lấy bằng edgeClientIp(socket.handshake.headers, edge).
+ */
+export function edgeAllowRequest(
+  options: TrustedEdgeOptions,
+):
+  | ((
+      req: IncomingMessage,
+      callback: (err: string | null | undefined, success: boolean) => void,
+    ) => void)
+  | undefined {
+  const { secret } = options;
+  if (!secret) return undefined;
+  return (req, callback) => {
+    if (hasEdgeSecret(req.headers, secret)) callback(null, true);
+    else callback(EDGE_REQUIRED_PROBLEM.detail, false);
+  };
 }

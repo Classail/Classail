@@ -49,26 +49,21 @@ jobs:
       REF: ${{ inputs.ref || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      # Lấy script kiểm từ main (tag có thể trỏ vào commit cũ chưa có script), đủ lịch sử để so commit với main.
       - uses: actions/checkout@v5
         with:
+          ref: main
           fetch-depth: 0
 
-      - name: Xác định commit
+      # Dùng chung với deploy-staging. Không bật DISPATCH_FROM_MAIN_ONLY: chạy tay từ tag v*.*.* vẫn hợp lệ,
+      # environment production đã giới hạn main và tag (docs/production.md mục 1.5).
+      - name: Commit phải nằm trên main
         id: sha
         run: |
-          SHA=$(git rev-parse --verify "${REF}^{commit}" 2>/dev/null) || {
-            echo "::error::Không tìm thấy commit hoặc tag '${REF}'."; exit 1; }
+          SHA=$(tools/scripts/check-commit-on-main.sh "$REF")
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "SHA=$SHA" >> "$GITHUB_ENV"
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/aquora-api" >> "$GITHUB_ENV"
-
-      - name: Commit phải nằm trên main
-        run: |
-          git fetch origin main --quiet
-          if ! git merge-base --is-ancestor "$SHA" origin/main; then
-            echo "::error::Commit $SHA không nằm trên main. Production chỉ nhận code đã merge vào main."
-            exit 1
-          fi
 
       - name: Commit phải đã deploy staging thành công
         run: |
@@ -177,8 +172,19 @@ jobs:
           for i in $(seq 1 30); do
             body=$(curl -fsS -m 20 "$API_URL/api/v1/health" || true)
             if echo "$body" | grep -q '"database":"up"'; then
-              echo "API production sẵn sàng: $body"
-              exit 0
+              # /health trả commit đang chạy (F82): chờ tới khi Render chuyển sang đúng image vừa deploy.
+              commit=$(echo "$body" | jq -r '.commit // empty' 2>/dev/null || true)
+              case "$commit" in
+                "$SHA"*)
+                  echo "API production sẵn sàng, đúng commit $commit: $body"
+                  exit 0 ;;
+                "")
+                  # Image build trước F82 không ghi commit (quay lại bản cũ): chỉ biết API sống, không biết đúng bản.
+                  echo "::warning::/health không trả commit (image build trước F82), không so được bản đang chạy với $SHA."
+                  echo "API production sẵn sàng: $body"
+                  exit 0 ;;
+              esac
+              body="đang chạy commit $commit, chưa phải $SHA"
             fi
             echo "Lần $i: chưa sẵn sàng (${body:-không phản hồi}), chờ 20 giây"
             sleep 20

@@ -1,0 +1,36 @@
+---
+// Đầu trang: hàng trên là đầu trang mặc định của Starlight (logo, tìm kiếm,
+// Sáng/Tối), hàng dưới là thanh các mục tài liệu do src/routeData.ts tính.
+import Default from '@astrojs/starlight/components/Header.astro';
+import type { DocSection } from '../routeData';
+
+const sections =
+  (Astro.locals as { aqSections?: DocSection[] }).aqSections ?? [];
+---
+
+<div class="aq-header">
+  <div class="aq-header__top"><Default /></div>
+  {
+    sections.length > 0 && (
+      <nav class="aq-sections print:hidden" aria-label="Các mục tài liệu">
+        <ul>
+          {sections.map((s) => (
+            <li>
+              <a href={s.href} aria-current={s.current ? 'true' : undefined}>
+                {s.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )
+  }
+</div>
+
+<script>
+  // Trên điện thoại thanh mục cuộn ngang: đưa mục đang đọc vào tầm nhìn.
+  const current = document.querySelector<HTMLElement>(
+    '.aq-sections a[aria-current="true"]',
+  );
+  current?.scrollIntoView({ block: 'nearest', inline: 'center' });
+</script>

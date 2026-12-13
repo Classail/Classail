@@ -1,17 +1,20 @@
 # Kiểm tra cú pháp và lỗi thường gặp của các workflow GitHub Actions (docs/testing/ci-cd.md mục 1): biểu thức
 # `${{ }}` sai, tham chiếu output hay job không có, sự kiện và tham số action sai tên, lỗi shell trong `run`
 # (shellcheck). Workflow sai chỉ lộ ra khi chạy thật, có khi đúng lúc deploy, nên chặn từ lúc mở PR.
+# Job check-commit-on-main chạy test của script mà hai workflow deploy dùng để chỉ nhận commit trên main.
 name: actionlint
 
 on:
   pull_request:
     paths:
       - '.github/workflows/**'
+      - 'tools/scripts/check-commit-on-main*'
   push:
     branches:
       - main
     paths:
       - '.github/workflows/**'
+      - 'tools/scripts/check-commit-on-main*'
 
 permissions:
   contents: read
@@ -30,3 +33,11 @@ jobs:
         uses: docker://rhysd/actionlint:1.7.7
         with:
           args: -color -ignore SC2086 -ignore SC2116 -ignore SC2001
+
+  check-commit-on-main:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Test script kiểm commit trên main (deploy-staging, deploy-production)
+        run: bash tools/scripts/check-commit-on-main.test.sh

@@ -33,6 +33,8 @@ export const common = defineMessages(
       saving: 'Đang lưu…',
       saved: 'Đã lưu',
     },
+    /** Bấm vào nút của tính năng chưa làm xong (toast), thay vì nút không phản hồi. */
+    inDevelopment: 'Tính năng đang được phát triển',
     language: {
       label: 'Ngôn ngữ',
       vi: 'Tiếng Việt',
@@ -71,6 +73,7 @@ export const common = defineMessages(
       saving: 'Saving…',
       saved: 'Saved',
     },
+    inDevelopment: 'This feature is under development',
     language: {
       label: 'Language',
       vi: 'Tiếng Việt',

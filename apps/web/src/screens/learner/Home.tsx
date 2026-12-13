@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import { useNavigate } from '@aquora/web-core/router';
-import { ChevronRight, PenLine } from 'lucide-react';
+import { ChevronRight, KeyRound, PenLine } from 'lucide-react';
 import { Link } from '@aquora/web-core/router';
 import {
+  BrandLockup,
   Button,
   EmptyState,
   ErrorState,
@@ -20,6 +21,7 @@ import { useApiQuery } from '@aquora/web-core/query';
 import { useMe, useSession } from '@aquora/web-core/session';
 import { P } from '../../routes';
 import { common, useT } from '@aquora/web-core/i18n';
+import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import {
   AssignmentCard,
@@ -43,6 +45,7 @@ export function Home() {
   const t = useT(cLearner);
   const mobile = useIsMobile();
   const tc = useT(common);
+  const ts = useT(aShell);
   const q = useApiQuery(
     ['learner-home', me?.id],
     async () => {
@@ -60,7 +63,7 @@ export function Home() {
 
   const shell = (children: React.ReactNode, sub?: React.ReactNode) => (
     <LearnerShell
-      title={<Wordmark size={mobile ? 15 : 17} />}
+      title={mobile ? <BrandLockup size={28} /> : <Wordmark size={17} />}
       active="home"
       wave={
         mobile ? undefined : { hello: t('home.hello'), name: me?.name, sub }
@@ -69,11 +72,21 @@ export function Home() {
       {children}
     </LearnerShell>
   );
+  // Điện thoại: nút chính duy nhất của màn, ngay dưới lời chào (DESIGN.md §5); nhập mã không cần dữ liệu Trang chính
+  // nên hiện cả khi đang tải và khi lỗi. Máy tính nhập mã ở nút PIN trên thanh bên.
+  const pin = mobile && (
+    <Button to={P.enter} size="lg" icon={KeyRound} full>
+      {ts('join.pinTitle')}
+    </Button>
+  );
   const greeting = mobile && (
-    <div>
-      <p className="sm muted">{t('home.hello')}</p>
-      <h1 className="h3">{me?.name}</h1>
-    </div>
+    <>
+      <div>
+        <p className="sm muted">{t('home.hello')}</p>
+        <h1 className="h3">{me?.name}</h1>
+      </div>
+      {pin}
+    </>
   );
   // Lối tắt sang giao diện Giáo viên chỉ hiện khi tài khoản được dùng giao diện đó (RB-43).
   const teach = me?.modes.includes('teacher') && (
@@ -136,11 +149,14 @@ export function Home() {
     );
   if (q.state === 'error')
     return shell(
-      <ErrorState
-        title={t('home.errorTitle')}
-        text={t('home.errorText')}
-        onRetry={q.retry}
-      />,
+      <>
+        {pin}
+        <ErrorState
+          title={t('home.errorTitle')}
+          text={t('home.errorText')}
+          onRetry={q.retry}
+        />
+      </>,
     );
   if (q.state === 'empty')
     return shell(
@@ -150,7 +166,15 @@ export function Home() {
           illustration={<IllNoAssignments />}
           title={t('home.emptyTitle')}
           text={t('home.emptyText')}
-          action={<Button to={P.joinClass()}>{t('common.joinByCode')}</Button>}
+          action={
+            // Điện thoại: nút Nhập mã PIN tham gia ở trên đã là nút chính.
+            <Button
+              to={P.joinClass()}
+              variant={mobile ? 'secondary' : 'primary'}
+            >
+              {t('common.joinByCode')}
+            </Button>
+          }
         />
         {teach}
       </>,

@@ -101,7 +101,7 @@ export class CreateLiveDto implements CreateLiveRequest {
     enum: LIVE_ADVANCE_MODES,
     default: 'TEACHER',
     description:
-      'TEACHER: giáo viên chuyển câu. AUTO: mỗi người tự sang câu (RB-38). Không đổi sau khi bắt đầu (RB-37).',
+      'TEACHER: giáo viên chuyển câu. AUTO: mỗi người tự sang câu (RB-38). Đổi được trong sảnh khi còn CHỜ, không đổi sau khi bắt đầu (RB-37, RB-132).',
   })
   @IsOptional()
   @IsIn(LIVE_ADVANCE_MODES)
@@ -122,20 +122,51 @@ export class CreateLiveDto implements CreateLiveRequest {
   @ApiPropertyOptional({
     default: false,
     description:
-      'Điểm theo tốc độ: câu đúng 50 đến 100 điểm theo thời gian trả lời; không đổi sau khi bắt đầu (RB-110).',
+      'Điểm theo tốc độ: câu đúng 50 đến 100 điểm theo thời gian trả lời; đổi được trong sảnh khi còn CHỜ, không đổi sau khi bắt đầu (RB-110, RB-132).',
   })
   @IsOptional()
   @IsBoolean()
   speedScoring?: boolean;
 }
 
+/** Gửi trường nào đổi trường đó; service chặn request không có trường nào (VALIDATION_FAILED). */
 export class UpdateLiveDto implements UpdateLiveRequest {
-  @ApiProperty({
+  @ApiPropertyOptional({
     description:
-      'true: ẩn nhân vật trên màn chiếu (sảnh và bảng xếp hạng của giáo viên) (RB-42).',
+      'true: ẩn nhân vật trên màn chiếu (sảnh và bảng xếp hạng của giáo viên); đổi được ở mọi trạng thái (RB-42).',
   })
+  @IsOptional()
   @IsBoolean()
-  hideAvatars!: boolean;
+  hideAvatars?: boolean;
+
+  @ApiPropertyOptional({
+    enum: LIVE_ADVANCE_MODES,
+    description:
+      'Cách chuyển câu; chỉ đổi khi phòng còn CHỜ (RB-37, RB-132), không thì LIVE_ALREADY_STARTED.',
+  })
+  @IsOptional()
+  @IsIn(LIVE_ADVANCE_MODES)
+  advanceMode?: LiveAdvanceMode;
+
+  @ApiPropertyOptional({
+    minimum: 10,
+    maximum: 300,
+    description:
+      'Giây mỗi câu; chỉ đổi khi phòng còn CHỜ (RB-25, RB-132), không thì LIVE_ALREADY_STARTED.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(10, { message: 'Thời lượng mỗi câu từ 10 đến 300 giây.' })
+  @Max(300, { message: 'Thời lượng mỗi câu từ 10 đến 300 giây.' })
+  questionDuration?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Điểm theo tốc độ; chỉ đổi khi phòng còn CHỜ (RB-110, RB-132), không thì LIVE_ALREADY_STARTED.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  speedScoring?: boolean;
 }
 
 /** Tham số đường dẫn GET /live-rooms/{pin}. */

@@ -2,5 +2,15 @@
 # Cách dùng REST Client: apps/api/README.md mục "Gọi thử API bằng REST Client".
 # Swagger cùng các endpoint: http://localhost:3333/api/docs
 
-### Trạng thái API, kết nối database và Supabase Admin
+### Trạng thái API, kết nối database, Supabase Admin và commit đang chạy (null khi chạy máy cá nhân)
+# Luôn trả lời kể cả khi API đặt EDGE_SECRET (sau Cloudflare): Render gọi thẳng route này để kiểm tra sống.
 GET {{baseUrl}}/health
+
+### Sau Cloudflare (EDGE_SECRET có giá trị): route khác gọi thẳng vào Render thiếu header bí mật thì 403 EDGE_REQUIRED.
+# Thử trên máy: đặt TRUSTED_EDGE=cloudflare, EDGE_SECRET=<32 ký tự trở lên> trong apps/api/.env rồi chạy lại API.
+GET {{baseUrl}}/live-avatars
+
+### Như Cloudflare gửi: có header bí mật, IP người gọi lấy từ CF-Connecting-IP
+GET {{baseUrl}}/live-avatars
+X-Aquora-Edge-Secret: <giá trị EDGE_SECRET trong apps/api/.env>
+CF-Connecting-IP: 203.0.113.7

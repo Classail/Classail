@@ -11,8 +11,10 @@ import {
   Patch,
   Post,
   Put,
+  Res,
 } from '@nestjs/common';
 import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import type {
   AcceptedAnswerRegradeResult,
   CreateLiveResponse,
@@ -115,16 +117,21 @@ export class LiveController {
     return this.live.getJoinProfile(user, sessionId);
   }
 
+  @RateLimit('createLive')
   @Post('live-sessions')
   @ApiOperation({
     summary:
-      'Tạo phiên live mở hoặc theo lớp, sinh PIN (T-04, RB-04, RB-25, RB-38, RB-46)',
+      'Tạo phiên live mở hoặc theo lớp, sinh PIN; live mở từ quiz công khai của người khác, bấm lại thì trả phòng CHỜ cũ với 200 (T-04, RB-04, RB-25, RB-38, RB-46, RB-128, RB-129)',
   })
-  create(
+  async create(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateLiveDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<CreateLiveResponse> {
-    return this.live.create(user, dto);
+    const created = await this.live.create(user, dto);
+    // Trả lại phòng CHỜ cũ không phải tạo mới: 200, và RATE_LIMITS.createLive không tính lần này.
+    if (created.resumed) res.status(HttpStatus.OK);
+    return created;
   }
 
   @Get('live-sessions/:sessionId')
@@ -141,7 +148,8 @@ export class LiveController {
 
   @Patch('live-sessions/:sessionId')
   @ApiOperation({
-    summary: 'Ẩn hoặc hiện nhân vật trên màn chiếu (T-05, RB-42)',
+    summary:
+      'Cài đặt phiên: ẩn nhân vật mọi lúc; cách chuyển câu, thời gian mỗi câu, điểm tốc độ khi còn CHỜ (T-05, RB-42, RB-132)',
   })
   update(
     @CurrentUser() user: AuthUser,

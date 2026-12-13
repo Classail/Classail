@@ -63,7 +63,7 @@ Quy tắc:
   | Khách             | `#52525B`             | `#D4D4D8` 16% / `#E4E4E7`          | `user`           |
   | Quản trị nền tảng | `#B45309`             | `#FBBF24` 20% / `#FDE68A`          | `crown`          |
 
-  Máy tính: ảnh đại diện ở chân thanh bên (và ở menu tài khoản đầu trang) nền màu vai trò, chữ trắng, huy hiệu 18px nền trắng chứa biểu tượng ở góc dưới phải (`RoleAvatar`); nút tài khoản có `aria-label` "Tài khoản: <tên>, <vai trò>", `title` "Vai trò: <vai trò>". Điện thoại và phòng Live: ô tròn 28px màu vai trò chứa biểu tượng, `role="img"`, `aria-label` "Vai trò: …" (`RoleDot`). Tên vai trò bằng chữ chỉ còn ở Cài đặt → Tài khoản. Trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò). Màu vai trò không dùng một mình (WCAG 1.4.1) và tránh xanh lá, cam đỏ của trạng thái; hổ phách của Quản trị nền tảng do chủ dự án chọn. Tài khoản soạn quiz ngoài tổ chức ("Cá nhân") dùng màu, biểu tượng của Giảng viên; trang `/platform` hiện vai trò Quản trị nền tảng.
+  Máy tính: ảnh đại diện ở chân thanh bên (và ở menu tài khoản đầu trang) nền màu vai trò, chữ trắng, huy hiệu 18px nền trắng chứa biểu tượng ở góc dưới phải (`RoleAvatar`); nút tài khoản có `aria-label` "Tài khoản: <tên>, <vai trò>", `title` "Vai trò: <vai trò>". Điện thoại và phòng Live: ô tròn 28px màu vai trò chứa biểu tượng, `role="img"`, `aria-label` "Vai trò: …" (`RoleDot`); riêng đầu trang mobile của người học không có ô này, vai trò chỉ hiện ở huy hiệu ảnh đại diện trong drawer. Tên vai trò bằng chữ chỉ còn ở Cài đặt → Tài khoản. Trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò). Màu vai trò không dùng một mình (WCAG 1.4.1) và tránh xanh lá, cam đỏ của trạng thái; hổ phách của Quản trị nền tảng do chủ dự án chọn. Tài khoản soạn quiz ngoài tổ chức ("Cá nhân") dùng màu, biểu tượng của Giảng viên; trang `/platform` hiện vai trò Quản trị nền tảng.
 
 - Chữ trên mặt nút nổi sáng (Sóng, San hô) là `sea-ink`; chỉ nút Khơi (`sea-deep`) dùng chữ trắng. Nút phẳng chữ `ink`.
 - Bảng màu "Biển + nhấn" (chốt 01/12/2026): mọi cặp chữ / nền ở bảng trên đạt ≥ 4,5:1 ở cả Sáng, Tối và Sân khấu. Màn hình không viết lại mã màu ngữ nghĩa (kể cả làm giá trị dự phòng trong `var()`); dùng token hoặc `Badge tone`.
@@ -105,20 +105,23 @@ Chưa áp:
 
 Hai họ chữ, cả hai có bộ chữ tiếng Việt, đóng gói bằng Fontsource (`@fontsource/be-vietnam-pro` 400–700, `@fontsource-variable/bricolage-grotesque`) để build không cần mạng; `--font` và `--font-display` ở `tokens.css`.
 
-- **Be Vietnam Pro** cho mọi chữ nội dung: thiết kế cho tiếng Việt, dấu rõ ở cỡ nhỏ.
-- **Bricolage Grotesque** cho tiêu đề trang, tiêu đề khối, số lớn (PIN, timer, điểm, hạng), chữ cái A–D trên khối đáp án. Không dùng cho đoạn văn hay nội dung câu hỏi.
+**Bricolage chỉ dùng cho số lớn (PIN, timer, điểm, số người, hạng) và chữ cái A–D. Mọi tiêu đề và chữ khác dùng Be Vietnam Pro** (chốt 09/12/2026, artboard `Brand-Type-0912`, hướng 3).
 
-| Token     | Họ / cỡ / dòng                                     | Weight | Dùng cho                                                  |
-| --------- | -------------------------------------------------- | ------ | --------------------------------------------------------- |
-| `pin`     | Bricolage 48–112 / 1, cách chữ 4%                  | 800    | PIN trên màn host (màu `ink`). Timer host 96 / 100.       |
-| `display` | Bricolage 56 / 60                                  | 700    | Số người, số đã trả lời, điểm tổng, tiêu đề trang vào.    |
-| `h1`      | Bricolage 32 / 38, chữ khít −3%                    | 600    | Tiêu đề trang.                                            |
-| `h2`      | Bricolage 22 / 28, chữ khít −1%                    | 600    | Tiêu đề khối, dialog, trạng thái rỗng.                    |
-| `h3`      | Be Vietnam Pro 17 / 24                             | 600    | Tiêu đề thẻ. Nội dung câu hỏi trên 360 tối thiểu 20 / 29. |
-| `body`    | Be Vietnam Pro 15 / 22 (desktop), 16 / 24 (mobile) | 400    | Chữ thường. Nút 15 / 20 weight 600.                       |
-| `body-sm` | Be Vietnam Pro 14 / 20                             | 400    | Bảng, chú thích, mô tả phụ.                               |
-| `label`   | Be Vietnam Pro 14 / 20                             | 600    | Nhãn ô nhập, tiêu đề nhóm. **Không viết hoa toàn bộ.**    |
-| `caption` | Be Vietnam Pro 12 / 16                             | 500    | Thời gian, mã môn, nhãn trạng thái.                       |
+- **Be Vietnam Pro** cho mọi tiêu đề (trang, khối, dialog, trạng thái rỗng, tiêu đề trên dải sóng, trang vào, màn khách) và mọi chữ làm việc: thiết kế cho tiếng Việt, dấu rõ ở cỡ nhỏ. Tiêu đề lớn ngoài `h1` (dải sóng T-01 34px, tên S-01 32px, "Vào phòng" C-01 56 / 60, tiêu đề trang đăng nhập) giữ cỡ riêng, cùng đậm 700, chữ khít −2%.
+- **Bricolage Grotesque** chỉ cho số lớn đọc từ xa trên màn chiếu (PIN, timer, điểm, số người, số đã trả lời, hạng) và chữ cái A–D trên khối đáp án. Không dùng cho tiêu đề, đoạn văn hay nội dung câu hỏi.
+
+| Token     | Họ / cỡ / dòng                                     | Weight | Dùng cho                                                       |
+| --------- | -------------------------------------------------- | ------ | -------------------------------------------------------------- |
+| `pin`     | Bricolage 48–112 / 1, cách chữ 4%                  | 800    | PIN trên màn host (màu `ink`). Timer host 96 / 100.            |
+| `rank`    | Bricolage, `tabular-nums`                          | 800    | Hạng trên bảng xếp hạng; chữ cái A–D trên khối Sân khấu, host. |
+| `display` | Bricolage 56 / 60, `tabular-nums`                  | 700    | Số người, số đã trả lời, điểm tổng, điểm trung bình.           |
+| `h1`      | Be Vietnam Pro 28 / 36, chữ khít −2%               | 700    | Tiêu đề trang.                                                 |
+| `h2`      | Be Vietnam Pro 20 / 28, chữ khít −1%               | 600    | Tiêu đề khối, dialog, trạng thái rỗng.                         |
+| `h3`      | Be Vietnam Pro 17 / 24                             | 600    | Tiêu đề thẻ. Nội dung câu hỏi trên 360 tối thiểu 20 / 29.      |
+| `body`    | Be Vietnam Pro 15 / 22 (desktop), 16 / 24 (mobile) | 400    | Chữ thường. Nút 15 / 20 weight 600.                            |
+| `body-sm` | Be Vietnam Pro 14 / 20                             | 400    | Bảng, chú thích, mô tả phụ.                                    |
+| `label`   | Be Vietnam Pro 14 / 20                             | 600    | Nhãn ô nhập, tiêu đề nhóm. **Không viết hoa toàn bộ.**         |
+| `caption` | Be Vietnam Pro 12 / 16                             | 500    | Thời gian, mã môn, nhãn trạng thái.                            |
 
 Không có chữ nào dưới 12px (kể cả chữ trong ô sơ đồ phòng thi, số trên chuông, chữ viết tắt lớp). Dòng chữ ≤ 72 ký tự. Số lớn bật `tabular-nums`. Khi thử font mới, kiểm tra "Ướ, ỡ, ặ, ề, ỵ" ở cỡ nhỏ nhất và đậm nhất.
 
@@ -161,7 +164,9 @@ Web dùng bộ component của Aquora (React, ở `libs/shared/ui` (`@aquora/ui`
 - **Thẻ (Card)**: `surface`, bo 18, viền 1,5px `border` và bóng cứng `5px 5px 0 card-drop` (vẽ bằng `shadow-card`, §2b). Thẻ con dùng `shadow-sm` (chỉ viền mảnh).
 - **Ô nhập**: cao 46 / 52 (mobile), bo 10, nền `input-bg` trắng, viền trong 1px `border` cát. Focus: viền trong 2px `primary-face` cộng vòng `ring`. Lỗi: viền 2px `danger`.
 - **Thanh bên** (giảng viên, quản trị, người học desktop): 256px (thu gọn 76px), nền cát trơn `side-bg`, **lằn ranh phải 1,5px `side-border`**. Đầu thanh: logo thuyền gấp phẳng 32px, chữ "Aquora" gõ 21px (§3d), nút nhập mã PIN; vai trò ở ảnh đại diện chân thanh. Mục cao 40, bo 10, chữ `text-muted` 500, rê chuột nền `side-hover`; mục đang chọn nền `side-active-bg` (`#CDEFF8`), chữ `side-active-ink` 600, vạch trái 3px `side-active-bar`. Vùng nội dung bên phải nền `bg` cát trắng.
-- **Tab bar mobile**: viên nổi cách mép 8px, bo 999, nền `surface`, viền `border-strong`; mục đang chọn nền `role-bg`, chữ `role-ink`.
+- **Nhóm Học tập của thanh bên người học**: Trang chính (`house`), Lớp của tôi (`users`, sáng ở /learn/classes), Điểm của tôi (`award`), Lịch sử (`history`). `graduation-cap` chỉ là biểu tượng vai trò Người học. Thanh bên desktop không có mục Tài khoản: tài khoản ở khối chân thanh.
+- **Đầu trang mobile** (artboard `MobileHeader`): cao 52, nền `surface`, viền dưới 1px `border`, các phần cách 8px. Màn điều hướng chính người học (Trang chính, Lớp của tôi, Kết quả bài, Lịch sử, Điểm của tôi, Thông báo) có nút ☰ ở đầu trái (lề trái 4px, phải 14px): nút `quiet` 44×44 bo 10, icon `menu` 22px, đọc "Mở menu", `aria-haspopup="dialog"`, `aria-expanded` theo drawer. Sau ☰ là tiêu đề 15/22 đậm 600 cắt "…" (Trang chính hiện logo kèm chữ Aquora 19px), chuông phẳng tròn 44×44, số chưa đọc nền `notify` chữ 12px. Màn làm bài, vào lớp bằng mã, giới thiệu bài, live, lời mời giữ đầu trang cũ, không có ☰.
+- **Drawer mobile** (artboard `S01-drawer`, `Sidebar` chế độ drawer): mobile **không có thanh tab dưới**, mọi mục điều hướng nằm trong drawer. Drawer là thanh bên Web của người học trượt từ trái: rộng 296px (tối đa 85% màn), cao hết màn, nền `side-bg`, bóng `12px 0 32px -12px rgba(4,48,66,.35)`, lớp phủ `rgba(4,48,66,.45)` (Tối: `scrim`). Từ trên xuống: hàng đầu cao 52 có logo kèm chữ Aquora 24px và nút Đóng 44×44 (icon `x` 20px, đọc "Đóng menu"); nút phẳng `secondary` "Nhập mã PIN tham gia" (`key-round`) rộng hết drawer, cao 44; nhóm Học tập như thanh bên cộng mục Tài khoản (`user-round`, mở hộp Cài đặt ở phần tài khoản); khối tài khoản ở đáy. Mục cao 44. Đóng khi bấm Đóng, chạm lớp phủ, Esc, chọn mục; focus nằm trong drawer khi mở và về lại nút ☰ khi đóng (React Aria `ModalOverlay`, `Modal`, `Dialog`, `ui/Drawer.tsx`). Trượt vào 200ms ease-out; `prefers-reduced-motion` thì chỉ hiện dần.
 - **Tabs**: ray pill nền `muted`; tab đang chọn là viên `surface`. Mũi tên trái, phải chọn tab, Home, End; nội dung tab truyền làm `children` (vẽ trong `tabpanel`). Chọn một giá trị cho ô bên cạnh (chia nhóm, công cụ vẽ ô) dùng `Segmented`: cùng hình, là nhóm nút chọn một.
 - **Menu**: nút mở (`MenuButton`) và bảng nổi `.menu-panel` (nền `surface-raised`, viền `border`, bo 16; mọi menu dùng một hình này, kể cả menu tài khoản và menu dòng trong bảng), mục kiểu dòng `.navitem`, mục xoá, loại chữ `danger`. Mũi tên, Home, End chuyển mục, gõ chữ nhảy tới mục, Esc đóng và trả con trỏ về nút mở. Menu tài khoản là modal (phủ lớp trong suốt, khoá cuộn); menu dòng trong bảng truyền `isNonModal` để bấm nút của dòng khác vẫn ăn.
 - **Nhãn trạng thái**: pill cao 26, chữ 12/16 weight 500, nền `-bg`, chấm 6px. **Nhãn "Tổ chức"** (trang lời mời): cùng khung, có icon, nền `role-bg`, chữ `role-ink`. **Avatar chữ viết tắt**: nền `sand`, chữ `on-sand`; avatar của tài khoản đang đăng nhập lấy màu vai trò (§2).
@@ -182,7 +187,7 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 - **Tệp gốc** (`public/brand/`, chép từ tệp thiết kế 09/12; sửa trên canvas trước rồi chép lại): `logo-boat.svg` (có sóng, từ 32px), `logo-boat-small.svg` (không sóng, dưới 32px), `logo-boat-dark.svg` (viền trong `#2F5970`), `logo-boat-mono.svg` (một màu), `logo-boat-round.svg` (biểu tượng tròn Android), `wordmark.svg`, `wordmark-dark.svg`, `wordmark-mono.svg`, `lockup.svg`, `lockup-dark.svg` (ô + chữ). Chữ trong `wordmark*` và `lockup*` là đường nét dựng từ `@fontsource/be-vietnam-pro` 700 (SVG dùng qua `<img>` không tải được phông web). Tệp dựng từ đó: `app/icon.svg` (bản small), `app/apple-icon.png` (180, ô tràn hết khung vì iOS tự bo góc), `public/favicon.ico` (16, 32 bản small; 48 bản thường), ảnh chia sẻ link `app/opengraph-image.png` (1200 × 630), đầu email `public/email/header.png` (600 × 140 có dải sóng, §2b; bản 2x, PNG vì nhiều trình email không hiện SVG). Admin dùng cùng `icon.svg`, `apple-icon.png`, `favicon.ico`.
 - **Bộ vẽ tay** (`ui/Illustrations.tsx`, 34 component `Ill*`): đồ vật lớp học Việt Nam và vài hình biển: thuyền gấp phẳng của logo (không nét) trên sóng phấn. Nét mực đầu tròn theo `ink`, giấy theo `surface`, khối màu đặc đặt lệch xuống dưới phải là màu vật liệu (`--ill-y`, `--ill-c`, `--ill-g`, `--ill-p`, bảng xanh `--ill-board`, phấn `--ill-chalk`), nét sóng `--ill-wave`. Tự đổi theo Sáng, Tối, Sân khấu; đặt trên khối `sea-deep` thì thêm class `ill-on-deep`.
 - **Thuyền trong hình vẽ tay** (`IllPaperBoat`, `IllMailBoat`, `IllBoatAshore`; chốt 09/12/2026, artboard `Doodle-Boat-0912`): cùng buồm và thân với logo (`FLAT_BOAT` trong `Brand.tsx`), chia đôi ở x = 32, đặt vào khung 100 bằng `translate(-1.2 -2.8) scale(1.6)` (đáy thân ở y 74); không nét mực, khối lệch, kẻ vở, lề đỏ hay cột buồm. `IllMailBoat` vẽ buồm trước phong bì, thân sau phong bì; `IllBoatAshore` hạ đáy thân xuống y 79 (`translate(-1.2 2.2) scale(1.6)`) để mũi chạm bờ. Bốn token màu (lớp `il-f-boat-*`): `--ill-boat-sail` (buồm trái), `--ill-boat-sail-shade` (buồm phải), `--ill-boat-hull` (thân trái), `--ill-boat-hull-shade` (thân phải). Sáng `#40C2FB`, `#1478A0`, `#40C2FB`, `#1D9BCD` (nửa trắng của logo sẽ chìm vào nền sáng nên đổi sang tầng xanh, giữ thứ bậc của logo); Tối, Sân khấu và `.ill-on-deep` dùng đúng màu logo `#FFFFFF`, `#7FE0F5`, `#FFFFFF`, `#CDEFF8`.
-- Ba cỡ: nhỏ 48–88px (cạnh tiêu đề, góc khối), vừa 104–150px (live, công cụ lớp, trạng thái rỗng trong một vùng), lớn 160–200px (trạng thái rỗng và lỗi cả trang). Tấm lớp học ở trang đăng nhập 460px.
+- Ba cỡ: nhỏ 48–88px (cạnh tiêu đề, góc khối), vừa 104–150px (live, công cụ lớp, trạng thái rỗng trong một vùng), lớn 160–200px (trạng thái rỗng và lỗi cả trang). Tấm lớp học ở trang đăng nhập, đăng ký rộng theo cột trái, tối đa 560px.
 - Hình trang trí để `aria-hidden` (mặc định); hình mang nghĩa riêng thì truyền `label`. **Không đặt hình ở màn đang trả lời câu hỏi.**
 - Đường nét trong `Illustrations.tsx` chuyển nguyên từ các bảng vẽ tay trên canvas. Sáu bảng vẽ tay cũ (`Doodle-*`) đã gỡ khỏi page Thương hiệu ngày 09/12/2026 (canvas bản 132); bản cũ còn trong lịch sử phiên bản canvas, bản 131. Thuyền gấp phẳng trong `IllPaperBoat`, `IllMailBoat`, `IllBoatAshore` ở artboard `Doodle-Boat-0912`. Hình mới hay hình sửa: vẽ trên canvas trước rồi chép vào code.
 
@@ -224,7 +229,7 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 ## 4. Khoảng cách, bán kính, vùng chạm
 
 - Thang 4px: `4 8 12 16 24 32 48 64`. Lề trang mobile 16px; khu làm việc 28–32px; host 36px.
-- Bán kính: 8 (ô chữ cái), 10 (ô nhập, mục nav, nút nhỏ), 12 (nút), 14 (băng thông báo, nút lớn), 16–18 (thẻ, dialog), 999 (nhãn, chip, tab, tab bar).
+- Bán kính: 8 (ô chữ cái), 10 (ô nhập, mục nav, nút nhỏ), 12 (nút), 14 (băng thông báo, nút lớn), 16–18 (thẻ, dialog), 999 (nhãn, chip, tab).
 - Vùng chạm ≥ 44×44 (desktop nút cao 44, mobile 52). Dưới 768px, `clay.css` nâng nút nhỏ, nút icon, tab, chip, mục menu lên tối thiểu 44px; ô nhập đã cao 46px. Link trong dòng không bắt buộc.
 - Ô nhập luôn có nhãn: `TextField`, `TextArea`, `SelectField` tự nối `<label for>` với `id` và nối gợi ý, lỗi qua `aria-describedby`. Ô không có nhãn hiện thì có `aria-label` qua i18n (ví dụ "Lựa chọn A", "Vế trái 1", "Đáp án chấp nhận 1"). Bốn lựa chọn xếp dọc cách nhau 14–16px; trên 360px mỗi ô cao ≥ 64px.
 - Nút chính luôn ở **góc dưới phải** (desktop) hoặc **đáy màn hình, trải rộng** (mobile). Nút huỷ/phụ ở bên trái nút chính.
@@ -234,9 +239,10 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 - **Khu làm việc (≥1024, Biển)**: thanh bên cát 256px có lằn ranh, nội dung trên nền cát trắng rộng tối đa 1120px, căn trái. Đầu trang: tiêu đề `h1`, một dòng mô tả, chuông thông báo và nút chính bên phải; riêng T-01 đầu trang là dải sóng (§2b).
 - **Host khi chiếu (T-05 → T-07, Sân khấu)**: 1280 × 720, nền `bg` phẳng, không thanh bên. Header 76px; giữa là PIN và mã QR (sảnh), câu hỏi và 4 khối đáp án (đang chạy), bục ba hạng đầu (kết thúc); footer 92px hàng điều khiển ở góc phải. Chữ không dưới 20px.
 - **Khách và live lớp (360 và desktop, Sân khấu)**: một cột, header 60px, nội dung, khối trạng thái hoặc nút ở đáy. Bản desktop rộng tối đa 640px.
-- **Người học làm bài tự do (360, Biển)**: một cột, header 60px, khối hành động nổi ở đáy chứa Câu trước, Câu tiếp và Nộp bài. Trang chính có tab bar nổi.
+- **Người học làm bài tự do (360, Biển)**: một cột, header 60px, khối hành động nổi ở đáy chứa Câu trước, Câu tiếp và Nộp bài. Không có thanh tab dưới: màn điều hướng chính có đầu trang 52px với ☰ mở drawer (§3b); Trang chính có nút chính Nhập mã PIN tham gia dưới lời chào (nút nổi duy nhất của màn, hiện cả khi đang tải và khi lỗi).
 - **Người học desktop (từ 1024px)**: thanh bên 256px + thanh tiêu đề 64px + cột nội dung; S-01 thay thanh tiêu đề bằng dải sóng và cột nội dung 760px căn giữa (§2b).
-- **Trang chung**: đăng nhập và đăng ký trên desktop có tấm minh hoạ lớp học (khối `sea-deep`) bên trái thẻ; các trang khác là một thẻ giữa trang.
+- **Trang chung**: đăng nhập và đăng ký trên desktop (từ 1024px) chia đôi toàn màn, không có thanh đầu trang. Cột trái 50% là khối `sea-deep` sát mép, cao bằng màn và đứng yên khi cột phải cuộn: tiêu đề 40 / 48 đậm 700 chữ trắng, một dòng `sea-foam` 17 / 26, tấm lớp học dồn xuống đáy. Cột phải 50% nền `bg`, form không bọc thẻ, cột rộng tối đa 400px căn giữa: logo và "Quiz cho lớp học" (dẫn về Trang vào), `h1` 28 / 34, hai nút phẳng Tiếp tục với Google, Microsoft (cao 44, chữ 14, icon thương hiệu 18px giữ màu ở mọi chế độ; đăng nhập Google, Microsoft chưa có nên bấm chỉ báo "Tính năng đang được phát triển"), vạch "hoặc dùng email", các ô nhập, nút chính rộng hết cột, liên kết sang trang kia; đáy cột là Điều khoản sử dụng, Chính sách quyền riêng tư, Trợ giúp 13px màu `text-muted`. Nền cột phải có 12 icon lucide nét chìm theo bốn mùa (nét 1.5, màu `primary`, độ mờ 9%), mỗi bên form 6 icon, đặt từ mép form 400px trở ra nên không icon nào nằm dưới chữ hay ô nhập; bộ icon theo tháng hiện tại, giờ Việt Nam: Xuân tháng 2–4 (Flower, Sprout, Bird, Flower2), Hạ 5–7 (Sun, Waves, Sailboat, Shell), Thu 8–10 (Leaf, Moon, Star, Wind), Đông 11–1 (Snowflake, TreePine, CloudSnow, MountainSnow). Cột phải hẹp hơn 640px thì chỉ còn 6 icon gần form. Lớp icon chỉ để trang trí, nằm trong khung nên trượt xuống cùng khung; không có ở khối xanh. Mobile và các trang khác dùng ô hoạ tiết bốn mùa bên dưới. Dưới 1024px dùng khung mobile, vẫn có hai nút và vạch ngăn ngay dưới tiêu đề. Vào trang thì cả khung trượt xuống một khối từ phía trên cửa sổ (§7). Các trang chung khác (xác minh email, quên mật khẩu, lỗi) là một thẻ giữa trang có thanh đầu.
+- **Nền bốn mùa** (chốt 12/12/2026, canvas bản 164): mọi trang nền trắng (`bg`) ở web và admin, desktop và mobile, có ô hoạ tiết 560×560 lặp kín nền. Mỗi ô 6 icon lucide nét 1.5, màu `primary`, độ mờ 9%, cùng bộ icon theo mùa với cột form đăng nhập; mật độ khoảng 25 icon trên màn 1440×900. Hoạ tiết nằm dưới nội dung của khung gốc màn: thẻ, ô nhập, hộp thoại, menu, thanh đầu, thanh bên có nền riêng nên vẫn trắng trơn; bảng nằm thẳng trên nền thì icon lộ sau hàng. Mùa đặt một lần cho cả trang (`data-season` trên `<html>`, script đầu trang). Không áp cho giao diện Tối, Phòng Live (Sân khấu), bản in, email và cột phải đăng nhập, đăng ký trên desktop (đã có 12 icon đặt sẵn quanh form).
 
 ## 6. Trạng thái là nội dung
 
@@ -266,7 +272,13 @@ Tám dạng câu (BRD RB-02a đến RB-02h), vẽ ở page "Dạng câu hỏi" (
 
 ## 7. Chuyển động
 
-Chỉ phản hồi hành động: hover nhấc 1px; nhấn lún 4px (100ms); chọn đáp án ở live → các ô còn lại mờ dần 160ms; chuyển câu mờ dần 200ms; 5 giây cuối timer nhịp nhẹ 1 lần/giây; màn chờ tải giọt nước rơi và sóng lan (1,6 giây). Không confetti, không hạt bay. Tôn trọng `prefers-reduced-motion`: tắt nhấc, lún, nhịp timer, giọt rơi và hoạt ảnh nhân vật; âm thanh màn chiếu cũng mặc định tắt (§3e).
+Chỉ phản hồi hành động: hover nhấc 1px; nhấn lún 4px (100ms); chọn đáp án ở live → các ô còn lại mờ dần 160ms; chuyển câu mờ dần 200ms; 5 giây cuối timer nhịp nhẹ 1 lần/giây; màn chờ tải giọt nước rơi và sóng lan (1,6 giây). Không confetti, không hạt bay. Tôn trọng `prefers-reduced-motion`: tắt nhấc, lún, nhịp timer, giọt rơi, hoạt ảnh nhân vật và chuyển động vào trang đăng nhập, đăng ký; âm thanh màn chiếu cũng mặc định tắt (§3e).
+
+Ngoại lệ duy nhất không gắn với một hành động là lúc **vào trang đăng nhập, đăng ký** (chủ dự án chốt lại 12/12/2026, canvas bản 162): cả khung màn hình trượt xuống một khối từ phía trên cửa sổ, `translateY(-100%)` → vị trí cũ trong 600ms, easing `cubic-bezier(.16, 1, .3, 1)`.
+
+- Desktop: khung là cả lưới chia đôi (khối xanh lẫn cột form); mobile: cả màn gồm đầu trang, nội dung và thanh nút đáy. Mọi phần bên trong đi cùng khung, không có rèm hay hiện dần từng khối.
+- Đổi qua lại đăng nhập ↔ đăng ký bằng liên kết cuối form thì khung không trượt lại, trang mới hiện ngay. Tải lại trang hoặc đi từ trang khác vào thì trượt.
+- Chỉ trượt một lần khi vào trang (lỗi, đang gửi không trượt lại); ô nhập bấm được ngay; không sinh thanh cuộn thừa.
 
 ## 8. Giọng văn
 
@@ -278,7 +290,7 @@ Thuật ngữ cố định: Quiz · Phiên trực tiếp · Quiz trực tiếp �
 
 Nên: làm mờ dữ liệu cá nhân phía sau khi chiếu mã QR hay PIN; công tắc ẩn nhân vật trên màn chiếu (RB-42); một điểm nhấn mỗi màn; số lớn có nhãn nhỏ bên dưới; chỉ hành động chính của màn là nút nổi, nhiều nhất một nút mỗi màn và mỗi hộp thoại; nút khác phẳng; focus ring thấy rõ trên cả nền sáng và tối; dòng phụ dưới tên quiz ghi mã môn (CSC…); trạng thái rỗng có hình vẽ tay.
 
-Không nên: gradient; bóng mềm mờ kiểu bộ thẻ SaaS; eyebrow viết hoa tracked-out; icon emoji; Bricolage cho đoạn văn; nhân vật hay hình vẽ tay ở màn đang trả lời câu hỏi; meme, confetti; "→" sau chữ nút; màu làm cách duy nhất phân biệt A–D hay đúng/sai; hex cho nền hay chữ trong màn hình (chế độ Tối không đổi theo được).
+Không nên: gradient; bóng mềm mờ kiểu bộ thẻ SaaS; eyebrow viết hoa tracked-out; icon emoji; Bricolage cho tiêu đề hay đoạn văn; nhân vật hay hình vẽ tay ở màn đang trả lời câu hỏi; meme, confetti; "→" sau chữ nút; màu làm cách duy nhất phân biệt A–D hay đúng/sai; hex cho nền hay chữ trong màn hình (chế độ Tối không đổi theo được).
 
 ## 10. Hướng dẫn cho agent
 
@@ -302,7 +314,7 @@ Chủ sản phẩm xác nhận ngày 30/11/2026 khi chốt v3.0:
 - **Thanh bên có lằn ranh** phân biệt với vùng nội dung (chủ dự án thấy thanh bên cùng nền, không lằn ranh thì khó quan sát). Từ 01/12/2026 thanh bên nền cát `#F7EFDF` trơn trên nền trang cát trắng (§2b); bản thử có hạt chấm cát bị bỏ.
 - **Vai trò không còn màu riêng:** cả web dùng một bảng xanh; nhãn vai trò bằng chữ và icon. (Thay ngày 01/12/2026: vai trò bằng màu + biểu tượng ở ảnh đại diện và ô tròn, xem §2.)
 - **Phòng Live dùng Sân khấu biển đêm** cho cả màn host lẫn màn khách và người học khi chơi live.
-- **Chữ:** Be Vietnam Pro thay Lexend; Bricolage Grotesque thay Unbounded cho tiêu đề và số lớn.
+- **Chữ:** Be Vietnam Pro thay Lexend; Bricolage Grotesque thay Unbounded cho tiêu đề và số lớn. Thay ngày 09/12/2026: tiêu đề chuyển sang Be Vietnam Pro, Bricolage chỉ còn cho số lớn và chữ cái A–D (xem dưới).
 - **Logo Giọt hỏi** và bộ vẽ tay 33 chỗ dùng theo kế hoạch asset duyệt 30/11 (19 hình đổi màu, 12 hình vẽ mới, 2 hình dùng lại). Ngày 01/12 logo đổi sang Thuyền giấy và chữ "Aquora" vẽ tay; ngày 09/12 đổi tiếp sang thuyền gấp phẳng và chữ gõ (§3d).
 - **Logo, chữ thương hiệu và dải sóng hình học (09/12/2026):** chủ dự án yêu cầu làm lại logo và chữ thương hiệu không dùng nét vẽ tay. Trong ba hướng (A thuyền gấp phẳng, B chữ q đuôi sóng, C chữ A gạch ngang là sóng), chủ dự án chọn B rồi đổi sang A cùng ngày: A giữ ý thuyền giấy người dùng đã quen từ 01/12, ô đặc rõ ở 16px, một bộ tệp dùng cho mọi chỗ. Chữ "Aquora" gõ Be Vietnam Pro 700. Cùng ngày, dải sóng đổi sang cung tròn lặp đều (sóng Bézier kéo giãn bị dẹt ở màn rộng) và thuyền ở ba hình vẽ tay đổi sang thuyền gấp phẳng, để logo, dải sóng và hình minh hoạ dùng chung một chiếc thuyền. Đồ vật lớp học trong bộ vẽ tay vẫn giữ nét tay (§2b, §3d).
 - **Không dùng shadcn/ui làm lớp hình ảnh:** hướng shadcn thử sáng 30/11 bị thay bằng bảng màu biển và nút nổi; component vẫn là bộ của Aquora.
@@ -311,11 +323,24 @@ Chủ dự án chốt ngày 09/12/2026 sau đợt soát "AI-slop" (canvas bản 
 
 - **Nút nổi chỉ cho nút chính:** mỗi màn và mỗi hộp thoại có nhiều nhất một nút nổi (Sóng, Khơi hoặc San hô); Bọt, Trời, Lặng và nút mở hộp phá huỷ là nút phẳng (§3b). Nút nổi ở mọi chỗ làm mọi nút to như nhau, người dùng không thấy ngay đâu là bước chính; giữ nút nổi cho đúng một hành động vẫn giữ bản sắc Aquora.
 - **Đóng bài dùng nút Sóng:** Đóng bài là bước bình thường (RB-15, RB-16) và mở lại được (RB-12, RB-105), nên không dùng San hô; San hô chỉ cho thao tác phá huỷ.
+- **Một họ chữ cho màn làm việc** (SCRUM-330, artboard `Brand-Type-0912`, hướng 3 trong ba hướng chữ): mọi tiêu đề dùng Be Vietnam Pro (`h1` 28 / 36 đậm 700 chữ khít −2%, `h2` 20 / 28 đậm 600 −1%); Bricolage chỉ cho số lớn (PIN, timer, điểm, số người, hạng) và chữ cái A–D (§3). Hai họ chữ cạnh nhau ở mọi màn là một dấu hiệu AI-slop trong báo cáo soát 08/12; dồn cá tính Bricolage vào thứ phải đọc từ xa trên màn chiếu.
 - **PIN ở sảnh chữ kem (`ink`)**, không dùng `live`: máy chiếu lớp học làm nhạt và ám màu, chữ kem cho tương phản cao nhất.
 
 Bổ sung ngày 09/12/2026 (SCRUM-344):
 
 - **Âm thanh cho quiz live:** màn chiếu mặc định bật, máy người học mặc định tắt; nút bật tắt ở header host và khách, thanh âm lượng của trình duyệt trên Sân khấu; `prefers-reduced-motion` tắt cả âm thanh mặc định; tiếng tự tổng hợp, không chép của app khác (§3e).
+
+Chủ dự án chốt ngày 09/12/2026 (SCRUM-346, canvas bản 147, thay quyết định thanh tab 3 mục cùng ngày):
+
+- **Mobile không có thanh tab dưới, mọi mục vào drawer ☰:** bỏ thanh nổi 5 mục; drawer dùng lại thanh bên Web của người học, không làm bản riêng (§3b, §5).
+- **Thanh bên người học thêm Lớp của tôi**, icon Điểm của tôi là `award`; nhãn nút nhập mã là "Nhập mã PIN tham gia" ở cả drawer và Trang chính.
+- **Đầu trang mobile của người học không có ô vai trò** (chốt 12/12/2026): chỉ còn ☰, tiêu đề (logo ở Trang chính) và chuông, ở mọi màn người học kể cả màn không có ☰; vai trò chỉ hiện ở huy hiệu ảnh đại diện trong drawer (§3b).
+
+Chủ dự án chốt ngày 12/12/2026 (canvas bản 159, C-02 và C-04 web):
+
+- **Đăng nhập, đăng ký chia đôi toàn màn trên desktop:** minh hoạ trái 50%, form phải 50%, thay bố cục tấm minh hoạ và thẻ 440px lọt giữa trang (màn rộng để trống nhiều). Không có thanh đầu trang; logo ở đầu form thay chỗ đó (§5).
+- **Nền bốn mùa** (canvas bản 163, 164): nền trắng một màu trông đơn điệu, nên thêm icon chìm đổi theo mùa: 12 icon đặt sẵn quanh form đăng nhập, đăng ký trên desktop, và ô hoạ tiết lặp ở mọi trang nền trắng khác ("chỉ những trang có nền trắng, không bao gồm email") (§5).
+- **Vào trang đăng nhập, đăng ký cả khung trượt xuống một khối** (canvas bản 162, thay bản 161 có rèm khối xanh và từng dòng form hiện dần): chủ dự án muốn nguyên khung cửa sổ trượt xuống chứ không tải từ từ (§7).
 
 Vẫn giữ từ các bản trước:
 

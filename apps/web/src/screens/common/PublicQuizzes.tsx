@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Play, Search, Users } from 'lucide-react';
+import { Search, Users } from 'lucide-react';
 import type { Paginated, PublicQuizSummary } from '@aquora/contracts';
 import {
   Button,
@@ -16,10 +16,13 @@ import {
 import { PublicShell } from '../../shells';
 import { api } from '@aquora/web-core/api';
 import { useApiQuery } from '@aquora/web-core/query';
+import { useNavigate, useSearchParams } from '@aquora/web-core/router';
 import { P } from '../../routes';
+import { useIsMobile } from '../../lib/useIsMobile';
 import { localeTag, useT } from '@aquora/web-core/i18n';
 import { QuizCover } from './QuizCover';
 import { QuizRatingBadge } from './QuizRating';
+import { PlayQuizActions } from './PlayPublicQuiz';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 
 /** Số quiz mỗi lần tải ở trang Khám phá; nút Tải thêm lấy trang tiếp theo. */
@@ -49,12 +52,19 @@ export function usePublicQuizzes(pageSize: number) {
 const fmt = (n: number) => n.toLocaleString(localeTag());
 
 /**
- * Thẻ quiz công khai (Quiz công khai, Trang chủ người học, Landing). Nút Chơi thử không hiện thường trực: rê chuột
- * hoặc Tab vào thẻ thì nội dung mờ đi, lớp phủ tối nhẹ và nút hiện ở giữa. Màn cảm ứng chạm vào thẻ là mở trang tự
- * chơi (nút giãn phủ cả thẻ, nút Play nhỏ ở góc ảnh bìa báo hiệu chạm được). Ảnh bìa (RB-101) nằm dưới lớp phủ, cũng
- * mờ khi rê chuột. Kiểu ở `.quiz-card` trong `styles/app.css`.
+ * Thẻ quiz công khai (Quiz công khai, Trang chủ người học, Landing): ảnh bìa (RB-101), tên, tác giả, số câu, lượt chơi,
+ * đánh giá. Thẻ không hiện mô tả quiz; mô tả xem ở trang tự chơi. Rê chuột hoặc Tab vào thẻ thì nội dung mờ đi và hai
+ * nút hiện trên lớp phủ (BR-42, RB-129): **Chơi** mở phòng live chơi cùng bạn bè, **Tự chơi** tới trang tự chơi; màn
+ * cảm ứng không rê được nên hai nút nằm sẵn ở đáy thẻ (`PlayQuizActions`). `onGone`: quiz vừa thôi
+ * công khai khi bấm Chơi, nơi chứa thẻ tải lại danh sách. Kiểu ở `.quiz-card` trong `styles/app.css`.
  */
-export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
+export function PublicQuizCard({
+  quiz,
+  onGone,
+}: {
+  quiz: PublicQuizSummary;
+  onGone?: () => void;
+}) {
   const t = useT(bPublic);
   return (
     <Card className="quiz-card" style={{ minWidth: 0 }}>
@@ -68,7 +78,6 @@ export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
             {quiz.authorName} ·{' '}
             {t('quizzes.questions', { count: quiz.questionCount })}
           </p>
-          {quiz.description && <p className="sm">{quiz.description}</p>}
           <div
             style={{
               marginTop: 'auto',
@@ -94,18 +103,7 @@ export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
           </div>
         </div>
       </div>
-      <span className="quiz-card-badge" aria-hidden="true">
-        <Ic i={Play} size={18} />
-      </span>
-      <div className="quiz-card-play">
-        <Button
-          icon={Play}
-          to={P.practice(quiz.id)}
-          aria-label={t('quizzes.tryItLabel', { title: quiz.title })}
-        >
-          {t('quizzes.tryIt')}
-        </Button>
-      </div>
+      <PlayQuizActions quizId={quiz.id} title={quiz.title} onGone={onGone} />
     </Card>
   );
 }
@@ -116,17 +114,21 @@ const grid: React.CSSProperties = {
   gap: 16,
 };
 
-/** Khối "Quiz công khai" ở trang vào: vài quiz nhiều lượt chơi nhất và lối sang trang Khám phá. */
+/**
+ * Khối "Quiz công khai" ở trang vào: ô tìm quiz (BR-GST-06) gửi từ khoá sang trang Khám phá, vài quiz nhiều lượt chơi
+ * nhất và nút Xem tất cả khi còn quiz chưa hiện. Ô tìm hiện ngay cả lúc đang tải (API staging khởi động nguội mất cả
+ * phút); lỗi hay chưa có quiz nào thì ẩn cả khối, không chắn ô PIN.
+ */
 export function PublicQuizSection({ limit = 6 }: { limit?: number }) {
   const t = useT(bPublic);
   const q = usePublicQuizzes(limit);
-  // Khối phụ ở trang vào: đang tải, lỗi hay chưa có quiz thì ẩn, không chắn ô PIN.
-  if (q.state !== 'ready' || !q.data) return null;
-  const shown = q.data.data;
-  const total = q.data.meta.total;
+  if (q.state === 'error' || q.state === 'empty') return null;
+  const page = q.state === 'ready' ? q.data : undefined;
+  const total = page?.meta.total ?? 0;
   return (
     <section
       aria-labelledby="public-quizzes"
+      aria-busy={q.state === 'loading' || undefined}
       style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
     >
       <div
@@ -150,12 +152,66 @@ export function PublicQuizSection({ limit = 6 }: { limit?: number }) {
           </Button>
         )}
       </div>
-      <div style={grid}>
-        {shown.slice(0, limit).map((quiz) => (
-          <PublicQuizCard key={quiz.id} quiz={quiz} />
-        ))}
-      </div>
+      <PublicQuizSearch />
+      {page && (
+        <div style={grid}>
+          {page.data.slice(0, limit).map((quiz) => (
+            <PublicQuizCard key={quiz.id} quiz={quiz} onGone={q.retry} />
+          ))}
+        </div>
+      )}
     </section>
+  );
+}
+
+/**
+ * Ô tìm ở trang vào: Enter hoặc nút Tìm mở trang Khám phá với `?q=`; ô trống thì mở Khám phá không lọc. Màn hẹp
+ * (dưới 480px) nút Tìm chỉ còn icon để ô nhập đủ chỗ cho chữ gợi ý.
+ */
+function PublicQuizSearch() {
+  const t = useT(bPublic);
+  const nav = useNavigate();
+  const narrow = useIsMobile(480);
+  const [term, setTerm] = useState('');
+  return (
+    <form
+      role="search"
+      aria-label={t('quizzes.search')}
+      onSubmit={(e) => {
+        e.preventDefault();
+        nav(P.exploreSearch(term.trim()));
+      }}
+      style={{
+        display: 'flex',
+        alignItems: 'flex-end',
+        gap: 8,
+        width: '100%',
+        maxWidth: 560,
+      }}
+    >
+      <TextField
+        type="search"
+        enterKeyHint="search"
+        label={t('quizzes.search')}
+        placeholder={t('quizzes.searchPlaceholder')}
+        value={term}
+        onChange={(e) => setTerm(e.target.value)}
+        className="min-w-0 flex-1"
+      />
+      {narrow ? (
+        <Button
+          type="submit"
+          variant="secondary"
+          icon={Search}
+          iconOnly
+          aria-label={t('quizzes.searchSubmit')}
+        />
+      ) : (
+        <Button type="submit" variant="secondary" icon={Search}>
+          {t('quizzes.searchSubmit')}
+        </Button>
+      )}
+    </form>
   );
 }
 
@@ -175,7 +231,9 @@ function useDebounced<T>(value: T, ms: number): T {
  */
 export function ExplorePage() {
   const tl = useT(bPublic);
-  const [term, setTerm] = useState('');
+  // Từ khoá gửi từ ô tìm ở trang vào (`/explore?q=`).
+  const [sp] = useSearchParams();
+  const [term, setTerm] = useState(() => sp.get('q') ?? '');
   const search = useDebounced(term.trim(), SEARCH_DEBOUNCE_MS);
   const q = useApiQuery(['public-quizzes', 'explore', search], () =>
     fetchPublicQuizzes({
@@ -195,6 +253,12 @@ export function ExplorePage() {
   const extra = more.search === search ? more : { items: [], page: 1 };
   const shown = [...(q.data?.data ?? []), ...extra.items];
   const total = q.data?.meta.total ?? 0;
+
+  /** Quiz vừa thôi công khai (bấm Chơi nhận QUIZ_NOT_PUBLIC): bỏ các trang đã tải thêm, tải lại từ trang 1. */
+  function reload() {
+    setMore({ search, items: [], page: 1 });
+    q.retry();
+  }
 
   async function loadMore() {
     setLoadingMore(true);
@@ -230,6 +294,8 @@ export function ExplorePage() {
       </div>
       <div style={{ maxWidth: 480 }}>
         <TextField
+          type="search"
+          enterKeyHint="search"
           label={tl('quizzes.search')}
           placeholder={tl('quizzes.searchPlaceholder')}
           value={term}
@@ -276,7 +342,7 @@ export function ExplorePage() {
           )}
           <div style={grid}>
             {shown.map((quiz) => (
-              <PublicQuizCard key={quiz.id} quiz={quiz} />
+              <PublicQuizCard key={quiz.id} quiz={quiz} onGone={reload} />
             ))}
           </div>
           {shown.length < total && (

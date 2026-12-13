@@ -9,26 +9,35 @@ import type { ServerOptions } from 'socket.io';
 import { AppModule } from './app.module';
 import type { Env } from './config/env.validation';
 import { createValidationPipe } from './common/http/validation-pipe';
+import {
+  type TrustedEdgeOptions,
+  edgeAllowRequest,
+  trustedEdgeMiddleware,
+} from './common/http/rate-limit';
 import { initErrorTracking } from './common/errors/error-tracking';
 import { RedisService } from './infrastructure/redis/redis.service';
 
 /**
  * Socket.IO (live.gateway.ts, ADR-0003) dùng cùng danh sách origin với REST. Có Redis thì dùng Redis adapter
- * (ADR-0008): tín hiệu phát ở instance này tới được kết nối đang nằm ở instance khác.
+ * (ADR-0008): tín hiệu phát ở instance này tới được kết nối đang nằm ở instance khác. Có EDGE_SECRET thì handshake
+ * cũng phải đi qua Cloudflare như REST (F82).
  */
 class CorsIoAdapter extends IoAdapter {
   constructor(
     app: INestApplication,
     private readonly origins: string[],
     private readonly redis: RedisService,
+    private readonly edge: TrustedEdgeOptions,
   ) {
     super(app);
   }
 
   override createIOServer(port: number, options?: ServerOptions) {
+    const allowRequest = edgeAllowRequest(this.edge);
     const server = super.createIOServer(port, {
       ...options,
       cors: { origin: this.origins },
+      ...(allowRequest ? { allowRequest } : {}),
     });
     if (this.redis.isConfigured)
       server.adapter(
@@ -53,10 +62,18 @@ async function bootstrap() {
   // Sau proxy của Render: lấy IP thật của người gọi từ X-Forwarded-For để giới hạn tần suất theo IP (F37).
   const trustProxy = config.get('TRUST_PROXY', { infer: true });
   if (trustProxy) app.set('trust proxy', trustProxy);
+  // Sau Cloudflare (F82): chặn request không đi qua Cloudflare và lấy IP từ CF-Connecting-IP. Gắn trước mọi
+  // middleware khác; không đặt TRUSTED_EDGE, EDGE_SECRET (máy dev, e2e) thì không gắn gì.
+  const edge: TrustedEdgeOptions = {
+    edge: config.get('TRUSTED_EDGE', { infer: true }),
+    secret: config.get('EDGE_SECRET', { infer: true }),
+  };
+  const edgeMiddleware = trustedEdgeMiddleware(edge);
+  if (edgeMiddleware) app.use(edgeMiddleware);
   // Retry-After của lỗi 429 phải đọc được từ web (khác origin).
   app.enableCors({ origin: origins, exposedHeaders: ['Retry-After'] });
   app.useWebSocketAdapter(
-    new CorsIoAdapter(app, origins, app.get(RedisService)),
+    new CorsIoAdapter(app, origins, app.get(RedisService), edge),
   );
   app.useGlobalPipes(createValidationPipe());
 

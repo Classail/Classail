@@ -168,11 +168,14 @@ API đếm theo `RATE_LIMITS` ở `libs/shared/contracts/src/lib/operations.ts` 
 | `publishQuiz`      | 30 lần / 1 giờ   | Tài khoản                | Xuất bản quiz, xuất bản bản sửa, bật hay tắt công khai (bật công khai gọi AI kiểm duyệt)                                              |
 | `recordPlay`       | 60 lần / 10 phút | Tài khoản, khách theo IP | `POST /public-quizzes/{id}/plays` (ghi lượt chơi quiz công khai)                                                                      |
 | `ltiLaunch`        | 30 lần / 1 phút  | IP, chỉ lần bị lỗi       | `GET, POST /lti/login`, `POST /lti/launch`, `POST /lti/tickets/redeem` (LMS mở Aquora)                                                |
+| `createLive`       | 20 lần / 10 phút | Tài khoản, chỉ lần tạo   | `POST /live-sessions` (mở phòng live; vào lại phòng CHỜ cũ trả `200`, không tính)                                                     |
 
 - `joinRoom`, `joinClass` và `ltiLaunch` chỉ tính lần gọi bị lỗi 4xx (PIN hay mã lớp sai, phòng đã đóng, lớp đã lưu trữ) để chặn dò mã mà cả lớp dùng chung một Wi-Fi (một IP) vẫn vào được.
+- `createLive` chỉ tính lần tạo phòng mới (`201`): bấm Chơi lại trên quiz công khai trả phòng CHỜ cũ (`200`) không tính (RB-129). Kiểm số đếm trước rồi tăng sau khi tạo, nên vài request song song có thể vượt ngưỡng một chút.
 - Quy tắc đếm mọi lần gọi tăng bộ đếm trước rồi mới kiểm (một thao tác nguyên tử: `INCR` trong `MULTI` ở Redis), nên nhiều request song song cũng chỉ đúng `limit` lần qua (SCRUM-286).
 - Route theo tài khoản mà người gọi chưa đăng nhập (trang kích hoạt) thì đếm theo IP.
 - Render đặt `TRUST_PROXY=1` để API lấy IP thật từ `X-Forwarded-For`; không đặt thì mọi người gọi bị coi là một IP (IP của proxy). Từ SCRUM-286, `NODE_ENV=production` mà thiếu `TRUST_PROXY` (hay đặt 0) thì API báo lỗi và không khởi động.
+- API sau Cloudflare (F82, [production.md](../production.md) mục 1.2b): `TRUSTED_EDGE=cloudflare` để IP lấy từ `CF-Connecting-IP` (không thì cả nước dùng chung vài IP máy chủ Cloudflare), `EDGE_SECRET` để chặn gọi thẳng vào `onrender.com` (`403 EDGE_REQUIRED`, trừ `/api/v1/health`).
 - Có `REDIS_URL` (Render Key Value, ADR-0008) thì bộ đếm ở Redis: dùng chung giữa các instance, không mất khi khởi động lại; Redis lỗi thì tạm cho qua. Không có `REDIS_URL` thì bộ đếm nằm trong bộ nhớ của tiến trình (máy dev).
 - Đổi ngưỡng: sửa `RATE_LIMITS` (cần chủ dự án duyệt, contracts), cập nhật bảng này.
 

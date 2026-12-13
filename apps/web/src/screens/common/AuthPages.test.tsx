@@ -3,8 +3,15 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { tr } from '@aquora/web-core/i18n';
 import { aAuth } from '@aquora/web-core/i18n/messages/a-auth';
+import { common } from '@aquora/web-core/i18n/messages/common';
+import { Toaster } from '@aquora/ui';
 import { P } from '../../routes';
-import { ForgotPage, LoginPage, VerifyEmailPage } from './AuthPages';
+import {
+  ForgotPage,
+  LoginPage,
+  RegisterPage,
+  VerifyEmailPage,
+} from './AuthPages';
 
 const nav = jest.fn();
 let search = new URLSearchParams();
@@ -14,6 +21,8 @@ let sessionNotice = '';
 const verifyEmailCode = jest.fn();
 const resetPasswordForEmail = jest.fn();
 const resendVerificationEmail = jest.fn();
+const signInWithPassword = jest.fn();
+const signUpWithPassword = jest.fn();
 
 jest.mock('@aquora/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
@@ -33,8 +42,8 @@ jest.mock('@aquora/web-core/supabase', () => {
     verifyEmailCode: (...a: unknown[]) => verifyEmailCode(...a),
     resetPasswordForEmail: (...a: unknown[]) => resetPasswordForEmail(...a),
     resendVerificationEmail: (...a: unknown[]) => resendVerificationEmail(...a),
-    signInWithPassword: jest.fn(),
-    signUpWithPassword: jest.fn(),
+    signInWithPassword: (...a: unknown[]) => signInWithPassword(...a),
+    signUpWithPassword: (...a: unknown[]) => signUpWithPassword(...a),
     updatePassword: jest.fn(),
   };
 });
@@ -75,8 +84,9 @@ jest.mock('@aquora/ui/turnstile', () => ({
   captchaPending: () => 'captcha',
 }));
 
-// Khung trang dùng PublicShell và đo màn hình; test chỉ cần nội dung bên trong.
+// Khung trang đo màn hình và dựng bố cục (Frame.test.tsx kiểm riêng); test chỉ cần nội dung bên trong.
 jest.mock('./Frame', () => ({
+  keepAuthFrame: jest.fn(),
   Frame: ({
     children,
     footer,
@@ -297,5 +307,51 @@ describe('ForgotPage: nhập mã đặt lại mật khẩu', () => {
 
     await waitFor(() => expect(resetPasswordForEmail).toHaveBeenCalled());
     expect(screen.queryByLabelText(tr(aAuth, 'code.label'))).toBeNull();
+  });
+});
+
+describe('Tiếp tục với Google, Microsoft: chưa nối Supabase OAuth', () => {
+  it.each([
+    ['LoginPage', () => <LoginPage />],
+    ['RegisterPage', () => <RegisterPage />],
+  ])(
+    '%s: bấm nút thì báo tính năng đang được phát triển, không điều hướng, không gọi Supabase',
+    async (_, page) => {
+      render(
+        <>
+          {page()}
+          <Toaster />
+        </>,
+      );
+      // Kho toast dùng chung giữa các test (tự tắt sau 3 giây): đếm thêm so với lúc trước khi bấm.
+      const msg = tr(common, 'inDevelopment');
+      const before = screen.queryAllByText(msg).length;
+      for (const key of ['sso.google', 'sso.microsoft'] as const) {
+        await userEvent.click(
+          screen.getByRole('button', { name: tr(aAuth, key) }),
+        );
+      }
+      await waitFor(() =>
+        expect(screen.getAllByText(msg)).toHaveLength(before + 2),
+      );
+      expect(nav).not.toHaveBeenCalled();
+      expect(signInWithPassword).not.toHaveBeenCalled();
+      expect(signUpWithPassword).not.toHaveBeenCalled();
+    },
+  );
+
+  it('vạch "hoặc dùng email" nằm giữa hai nút và ô Email', () => {
+    render(<LoginPage />);
+    const microsoft = screen.getByRole('button', {
+      name: tr(aAuth, 'sso.microsoft'),
+    });
+    const or = screen.getByText(tr(aAuth, 'sso.or'));
+    const email = screen.getByLabelText(tr(aAuth, 'field.email'));
+    expect(
+      microsoft.compareDocumentPosition(or) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      or.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });

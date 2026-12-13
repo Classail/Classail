@@ -25,10 +25,16 @@ export const P = {
   login: (returnTo?: string) =>
     returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : '/login', // C-04
   register: '/register', // C-02
-  verifyEmail: (email?: string) =>
-    email
-      ? `/verify-email?email=${encodeURIComponent(email)}`
-      : '/verify-email', // C-03
+  /** Đăng ký rồi xác minh email xong thì về `returnTo` (Chơi quiz công khai, RB-129). */
+  registerFor: (returnTo: string) =>
+    `/register?returnTo=${encodeURIComponent(returnTo)}`,
+  verifyEmail: (email?: string, returnTo?: string) => {
+    const query = new URLSearchParams();
+    if (email) query.set('email', email);
+    if (returnTo) query.set('returnTo', returnTo);
+    const search = query.toString();
+    return search ? `/verify-email?${search}` : '/verify-email';
+  }, // C-03
   forgot: '/forgot-password', // C-05 (yêu cầu)
   reset: '/reset-password', // C-05 (đặt mật khẩu mới)
   forbidden: '/forbidden', // C-06
@@ -50,7 +56,12 @@ export const P = {
 
   // Quiz công khai (ai cũng xem và tự chơi)
   explore: '/explore',
+  /** Khám phá lọc sẵn theo từ khoá (ô tìm ở trang vào); từ khoá trống thì như `explore`. */
+  exploreSearch: (q: string) =>
+    q ? `/explore?${new URLSearchParams({ q })}` : '/explore',
   practice: (quizId: string) => `/practice/${quizId}`,
+  /** Mở phòng live từ quiz công khai rồi vào sảnh chờ (BR-42, RB-129); cần đăng nhập, là returnTo sau Đăng nhập, Đăng ký. */
+  playQuiz: (quizId: string) => `/play/${quizId}`,
 
   // Quiz và Hoạt động: mọi tài khoản thường (Giảng viên, Người học, tài khoản cá nhân) đều soạn quiz và mở live,
   // nên không nằm dưới /teacher. Đường dẫn /teacher/quizzes, /teacher/activities cũ chuyển hướng ở next.config.js.
@@ -89,7 +100,10 @@ export const P = {
   host: (sid: string) => `/host/${sid}`,
 
   // Khách live (G-01 → G-07) và live lớp (S-10)
-  joinRoom: (pin?: string) => (pin ? `/join?pin=${pin}` : '/join'), // G-01
+  joinRoom: (pin?: string, name?: string) =>
+    pin
+      ? `/join?pin=${pin}${name ? `&name=${encodeURIComponent(name)}` : ''}`
+      : '/join', // G-01; name: tên điền sẵn khi chủ phòng tham gia trên thiết bị này (RB-130)
   room: (sid: string) => `/room/${sid}`, // G-02 → G-06
   roomClosed: (reason?: 'not_found' | 'started' | 'ended') =>
     `/room-unavailable${reason ? `?reason=${reason}` : ''}`, // G-07

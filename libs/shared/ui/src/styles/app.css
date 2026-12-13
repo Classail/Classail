@@ -434,49 +434,259 @@
   }
 }
 
-/* Trang đăng nhập, đăng ký trên desktop: tấm minh hoạ lớp học (khối xanh biển) bên trái thẻ. */
+/*
+ * Đăng nhập, đăng ký trên desktop (Frame.tsx, prop `art`; C-02, C-04 web, chốt 12/12/2026): chia đôi toàn màn, không
+ * có thanh đầu trang. Trái 50% là khối xanh biển có minh hoạ lớp học, cao bằng màn và đứng yên khi cột phải cuộn.
+ * Phải 50% là form trên nền trắng, không bọc thẻ, cột rộng tối đa 400px ở giữa; logo ở đầu form dẫn về Trang vào,
+ * liên kết điều khoản ở đáy cột. Dưới 1024px `Frame` dùng khung mobile, khối này không hiện.
+ * Tương phản trên #0B5471: trắng 8,3:1; --sea-foam 6,1:1.
+ */
 @layer components {
   .auth-split {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
-    gap: 24px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    min-height: 100vh;
+    min-height: 100dvh;
   }
   .auth-art {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 36px 32px 28px;
-    border-radius: var(--radius-2xl);
+    gap: 14px;
+    padding: 72px 64px 56px;
     background: var(--sea-deep);
     color: #ffffff;
     overflow: hidden;
-    position: sticky;
-    top: 88px;
-  }
-  .auth-art .ill {
-    margin-top: 20px;
-    align-self: center;
   }
   .auth-art-title {
-    font-family: var(--font-display);
-    font-size: 30px;
-    line-height: 36px;
-    font-weight: 600;
+    font-family: var(--font);
+    font-size: 40px;
+    line-height: 48px;
+    font-weight: 700;
     letter-spacing: -0.02em;
     max-width: 22ch;
+    color: #ffffff;
   }
   .auth-art-text {
+    font-size: 17px;
+    line-height: 26px;
     color: var(--sea-foam);
-    max-width: 40ch;
+    max-width: 36ch;
+  }
+  /* Màn thấp thì hình co lại theo chiều cao còn lại thay vì bị cắt ở đáy */
+  .auth-art .ill {
+    margin-top: auto;
+    align-self: center;
+    width: 100%;
+    max-width: 560px;
+    height: auto;
+    min-height: 0;
+  }
+  .auth-pane {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 48px 48px 20px;
+  }
+  .auth-form {
+    flex: 1 0 auto;
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+    padding: 24px 0;
+  }
+  .auth-form .auth-brand {
+    align-self: flex-start;
+    padding: 0 0 8px !important;
+  }
+  .auth-form h1 {
+    font-family: var(--font);
+    font-size: 28px;
+    line-height: 34px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .auth-alt {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
+  }
+  .auth-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 20px;
+    padding-top: 20px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .auth-foot a {
+    color: var(--text-muted);
   }
   @media (max-width: 1023px) {
     .auth-split {
       grid-template-columns: minmax(0, 1fr);
     }
-    .auth-art {
+    .auth-art,
+    .auth-season {
       display: none;
     }
+  }
+}
+
+/*
+ * Nền bốn mùa ở cột form đăng nhập, đăng ký trên desktop (AuthSeason.tsx, chốt 12/12/2026, canvas bản 163): 12 icon
+ * lucide nét 1.5, màu `primary`, độ mờ 9%, mỗi bên form 6 icon, vị trí tính từ mép form 400px nên không icon nào nằm
+ * dưới chữ hay ô nhập. Bộ icon đổi theo mùa của tháng hiện tại (giờ Việt Nam). Icon cách mép form từ 84px (`far`) ẩn
+ * khi cột phải hẹp hơn 640px: container là chính lớp icon (phủ hết cột, không có padding) để đo đúng bề rộng cột, vì
+ * container query đo vùng nội dung mà `.auth-pane` có padding 48px. Form và chân trang nằm trên lớp icon; lớp icon không
+ * nhận chuột.
+ */
+@layer components {
+  .auth-pane {
+    position: relative;
+    overflow: clip;
+  }
+  .auth-form,
+  .auth-foot {
+    position: relative;
+    z-index: 1;
+  }
+  .auth-season {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    container-type: inline-size;
+  }
+  .auth-season .si {
+    position: absolute;
+    color: var(--primary);
+    opacity: 0.09;
+  }
+  @container (width < 640px) {
+    .auth-season .far {
+      display: none;
+    }
+  }
+}
+
+/*
+ * Nút Tiếp tục với Google, Microsoft ở đầu đăng nhập, đăng ký (AuthPages.tsx `SsoButtons`, chốt 12/12/2026, cả desktop
+ * và mobile): hai nút phẳng rộng hết cột, cao 44, chữ 14 đậm 600, icon 18 cách chữ 10; dưới là vạch "hoặc dùng email"
+ * chữ 13/19 `text-muted`, hai bên kẻ 1px màu kẻ dòng (`--muted`, #EFE8DC ở chế độ Sáng).
+ */
+@layer components {
+  .auth-sso {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .aq .auth-sso .btn {
+    height: 44px;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .auth-or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    line-height: 19px;
+    color: var(--text-muted);
+  }
+  .auth-or::before,
+  .auth-or::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--muted);
+  }
+}
+
+/*
+ * Nền bốn mùa cho mọi trang nền trắng (chủ dự án chốt 12/12/2026, canvas bản 164: "chỉ những trang có nền trắng, không
+ * bao gồm email"). Ô hoạ tiết 560×560 lặp kín nền, mỗi ô 6 icon lucide nét 1.5 màu `primary` mờ 9%: cùng tông, cùng mật
+ * độ với 12 icon quanh form đăng nhập (khoảng 25 icon trên màn 1440×900). Tâm, cỡ, góc xoay, chỉ số icon trong bộ của
+ * mùa: (80,70) 40px −12° icon 0; (330,50) 28px 10° icon 1; (480,190) 36px 8° icon 2; (200,260) 32px 6° icon 3;
+ * (420,420) 44px −10° icon 0; (110,470) 30px 14° icon 1. Bộ icon theo `AuthSeason.tsx`; nét lấy từ lucide-react.
+ * - Mùa: `data-season` trên `<html>` do script đầu trang đặt (web-core/season.ts). Ô hoạ tiết là mặt nạ (`mask`), màu
+ *   lấy từ token `--primary` nên đổi theo token.
+ * - Chỉ khung gốc của màn (`.page-bg`, mọi shell web và admin, desktop và mobile) mang hoạ tiết, đặt dưới nội dung; thẻ,
+ *   ô nhập, hộp thoại, menu, thanh đầu, thanh bên có nền riêng nên che hoạ tiết. Bảng nằm thẳng trên nền thì icon lộ sau
+ *   hàng (canvas chấp nhận).
+ * - Không áp: giao diện Tối, Phòng Live (`.theme-stage`), bản in, email (trang xem trước email không dùng `.page-bg`),
+ *   cột phải đăng nhập, đăng ký trên desktop (`.auth-split` đã có 12 icon đặt sẵn; mobile vẫn dùng ô lặp).
+ */
+@layer base {
+  html[data-season='xuan'] {
+    --season-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Csvg x='60' y='50' width='40' height='40' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(-12 12 12)'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5'/%3E%3Cpath d='M12 7.5V9'/%3E%3Cpath d='M7.5 12H9'/%3E%3Cpath d='M16.5 12H15'/%3E%3Cpath d='M12 16.5V15'/%3E%3Cpath d='m8 8 1.88 1.88'/%3E%3Cpath d='M14.12 9.88 16 8'/%3E%3Cpath d='m8 16 1.88-1.88'/%3E%3Cpath d='M14.12 14.12 16 16'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='316' y='36' width='28' height='28' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(10 12 12)'%3E%3Cpath d='M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3'/%3E%3Cpath d='M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4'/%3E%3Cpath d='M5 21h14'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='462' y='172' width='36' height='36' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(8 12 12)'%3E%3Cpath d='M16 7h.01'/%3E%3Cpath d='M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20'/%3E%3Cpath d='m20 7 2 .5-2 .5'/%3E%3Cpath d='M10 18v3'/%3E%3Cpath d='M14 17.75V21'/%3E%3Cpath d='M7 18a6 6 0 0 0 3.84-10.61'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='184' y='244' width='32' height='32' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(6 12 12)'%3E%3Cpath d='M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1'/%3E%3Ccircle cx='12' cy='8' r='2'/%3E%3Cpath d='M12 10v12'/%3E%3Cpath d='M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5Z'/%3E%3Cpath d='M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5Z'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='398' y='398' width='44' height='44' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(-10 12 12)'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5'/%3E%3Cpath d='M12 7.5V9'/%3E%3Cpath d='M7.5 12H9'/%3E%3Cpath d='M16.5 12H15'/%3E%3Cpath d='M12 16.5V15'/%3E%3Cpath d='m8 8 1.88 1.88'/%3E%3Cpath d='M14.12 9.88 16 8'/%3E%3Cpath d='m8 16 1.88-1.88'/%3E%3Cpath d='M14.12 14.12 16 16'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='95' y='455' width='30' height='30' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(14 12 12)'%3E%3Cpath d='M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3'/%3E%3Cpath d='M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4'/%3E%3Cpath d='M5 21h14'/%3E%3C/g%3E%3C/svg%3E%3C/svg%3E");
+  }
+  html[data-season='ha'] {
+    --season-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Csvg x='60' y='50' width='40' height='40' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(-12 12 12)'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2'/%3E%3Cpath d='M12 20v2'/%3E%3Cpath d='m4.93 4.93 1.41 1.41'/%3E%3Cpath d='m17.66 17.66 1.41 1.41'/%3E%3Cpath d='M2 12h2'/%3E%3Cpath d='M20 12h2'/%3E%3Cpath d='m6.34 17.66-1.41 1.41'/%3E%3Cpath d='m19.07 4.93-1.41 1.41'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='316' y='36' width='28' height='28' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(10 12 12)'%3E%3Cpath d='M2 12q2.5 2 5 0t5 0 5 0 5 0'/%3E%3Cpath d='M2 19q2.5 2 5 0t5 0 5 0 5 0'/%3E%3Cpath d='M2 5q2.5 2 5 0t5 0 5 0 5 0'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='462' y='172' width='36' height='36' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(8 12 12)'%3E%3Cpath d='M10 2v15'/%3E%3Cpath d='M7 22a4 4 0 0 1-4-4 1 1 0 0 1 1-1h16a1 1 0 0 1 1 1 4 4 0 0 1-4 4z'/%3E%3Cpath d='M9.159 2.46a1 1 0 0 1 1.521-.193l9.977 8.98A1 1 0 0 1 20 13H4a1 1 0 0 1-.824-1.567z'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='184' y='244' width='32' height='32' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(6 12 12)'%3E%3Cpath d='M14 11a2 2 0 1 1-4 0 4 4 0 0 1 8 0 6 6 0 0 1-12 0 8 8 0 0 1 16 0 10 10 0 1 1-20 0 11.93 11.93 0 0 1 2.42-7.22 2 2 0 1 1 3.16 2.44'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='398' y='398' width='44' height='44' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(-10 12 12)'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2'/%3E%3Cpath d='M12 20v2'/%3E%3Cpath d='m4.93 4.93 1.41 1.41'/%3E%3Cpath d='m17.66 17.66 1.41 1.41'/%3E%3Cpath d='M2 12h2'/%3E%3Cpath d='M20 12h2'/%3E%3Cpath d='m6.34 17.66-1.41 1.41'/%3E%3Cpath d='m19.07 4.93-1.41 1.41'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='95' y='455' width='30' height='30' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(14 12 12)'%3E%3Cpath d='M2 12q2.5 2 5 0t5 0 5 0 5 0'/%3E%3Cpath d='M2 19q2.5 2 5 0t5 0 5 0 5 0'/%3E%3Cpath d='M2 5q2.5 2 5 0t5 0 5 0 5 0'/%3E%3C/g%3E%3C/svg%3E%3C/svg%3E");
+  }
+  html[data-season='thu'] {
+    --season-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Csvg x='60' y='50' width='40' height='40' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(-12 12 12)'%3E%3Cpath d='M11 20a10 10 0 0010-10 25.9 25.9 0 00-1.04-7.281 1 1 0 00-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0011 20'/%3E%3Cpath d='M2 21a5 5 0 012.911-4.544C7.613 15.212 8.351 15.24 11 13'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='316' y='36' width='28' height='28' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(10 12 12)'%3E%3Cpath d='M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='462' y='172' width='36' height='36' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(8 12 12)'%3E%3Cpath d='M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='184' y='244' width='32' height='32' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(6 12 12)'%3E%3Cpath d='M12.8 19.6A2 2 0 1 0 14 16H2'/%3E%3Cpath d='M17.5 8a2.5 2.5 0 1 1 2 4H2'/%3E%3Cpath d='M9.8 4.4A2 2 0 1 1 11 8H2'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='398' y='398' width='44' height='44' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(-10 12 12)'%3E%3Cpath d='M11 20a10 10 0 0010-10 25.9 25.9 0 00-1.04-7.281 1 1 0 00-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0011 20'/%3E%3Cpath d='M2 21a5 5 0 012.911-4.544C7.613 15.212 8.351 15.24 11 13'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='95' y='455' width='30' height='30' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(14 12 12)'%3E%3Cpath d='M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401'/%3E%3C/g%3E%3C/svg%3E%3C/svg%3E");
+  }
+  html[data-season='dong'] {
+    --season-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Csvg x='60' y='50' width='40' height='40' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(-12 12 12)'%3E%3Cpath d='m10 20-1.25-2.5L6 18'/%3E%3Cpath d='M10 4 8.75 6.5 6 6'/%3E%3Cpath d='m14 20 1.25-2.5L18 18'/%3E%3Cpath d='m14 4 1.25 2.5L18 6'/%3E%3Cpath d='m17 21-3-6h-4'/%3E%3Cpath d='m17 3-3 6 1.5 3'/%3E%3Cpath d='M2 12h6.5L10 9'/%3E%3Cpath d='m20 10-1.5 2 1.5 2'/%3E%3Cpath d='M22 12h-6.5L14 15'/%3E%3Cpath d='m4 10 1.5 2L4 14'/%3E%3Cpath d='m7 21 3-6-1.5-3'/%3E%3Cpath d='m7 3 3 6h4'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='316' y='36' width='28' height='28' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(10 12 12)'%3E%3Cpath d='m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7H17Z'/%3E%3Cpath d='M12 22v-3'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='462' y='172' width='36' height='36' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(8 12 12)'%3E%3Cpath d='M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242'/%3E%3Cpath d='M8 15h.01'/%3E%3Cpath d='M8 19h.01'/%3E%3Cpath d='M12 17h.01'/%3E%3Cpath d='M12 21h.01'/%3E%3Cpath d='M16 15h.01'/%3E%3Cpath d='M16 19h.01'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='184' y='244' width='32' height='32' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(6 12 12)'%3E%3Cpath d='m8 3 4 8 5-5 5 15H2L8 3z'/%3E%3Cpath d='M4.14 15.08c2.62-1.57 5.24-1.43 7.86.42 2.74 1.94 5.49 2 8.23.19'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='398' y='398' width='44' height='44' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(-10 12 12)'%3E%3Cpath d='m10 20-1.25-2.5L6 18'/%3E%3Cpath d='M10 4 8.75 6.5 6 6'/%3E%3Cpath d='m14 20 1.25-2.5L18 18'/%3E%3Cpath d='m14 4 1.25 2.5L18 6'/%3E%3Cpath d='m17 21-3-6h-4'/%3E%3Cpath d='m17 3-3 6 1.5 3'/%3E%3Cpath d='M2 12h6.5L10 9'/%3E%3Cpath d='m20 10-1.5 2 1.5 2'/%3E%3Cpath d='M22 12h-6.5L14 15'/%3E%3Cpath d='m4 10 1.5 2L4 14'/%3E%3Cpath d='m7 21 3-6-1.5-3'/%3E%3Cpath d='m7 3 3 6h4'/%3E%3C/g%3E%3C/svg%3E%3Csvg x='95' y='455' width='30' height='30' viewBox='0 0 24 24' overflow='visible'%3E%3Cg transform='rotate(14 12 12)'%3E%3Cpath d='m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7H17Z'/%3E%3Cpath d='M12 22v-3'/%3E%3C/g%3E%3C/svg%3E%3C/svg%3E");
+  }
+}
+@layer components {
+  @media screen {
+    html[data-season]:not([data-theme='dark'])
+      .page-bg:not(.theme-stage):not(.auth-split) {
+      position: relative;
+      isolation: isolate;
+    }
+    html[data-season]:not([data-theme='dark'])
+      .page-bg:not(.theme-stage):not(.auth-split)::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-color: var(--primary);
+      opacity: 0.09;
+      mask: var(--season-tile) 0 0 / 560px 560px repeat;
+    }
+    /* Khung lồng trong khung: chỉ khung ngoài vẽ, tránh hai lớp hoạ tiết lệch nhau. */
+    .page-bg .page-bg::before {
+      content: none;
+    }
+  }
+}
+
+/*
+ * Vào trang đăng nhập, đăng ký (Frame.tsx, chủ dự án chốt lại 12/12/2026, canvas bản 162): cả khung màn hình trượt
+ * xuống một khối từ phía trên cửa sổ (600ms); mọi phần bên trong đi cùng khung, không hiện dần từng khối. Desktop là
+ * lưới chia đôi `.auth-split` (khối xanh + cột form), mobile là cả màn (đầu trang, nội dung, thanh nút đáy).
+ * `auth-in` chỉ có trong một giây đầu sau khi trang mở, nên re-render (lỗi, đang gửi) không trượt lại; mở từ liên kết đổi
+ * qua lại đăng nhập ↔ đăng ký thì không có `auth-in`, khung đứng yên. Chỉ trượt lên trên mép cửa sổ (phần đó không cuộn
+ * được) nên không sinh thanh cuộn thừa; chỉ đổi transform nên ô nhập bấm được ngay. Giảm chuyển động: không trượt.
+ */
+@keyframes authSlideDown {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auth-in {
+    animation: authSlideDown 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 }
 
@@ -506,10 +716,12 @@
     line-height: 20px;
     color: var(--sea-foam);
   }
+  /* Tiêu đề trên dải sóng: Be Vietnam Pro 700, chữ khít −2% (§3); cỡ đặt ở từng màn (T-01 34, S-01 32, C-01 56) */
   .wave-title {
     margin: 0;
-    font-family: var(--font-display);
-    font-weight: 600;
+    font-family: var(--font);
+    font-weight: 700;
+    letter-spacing: -0.02em;
     color: #ffffff;
   }
   .wave-lead {
@@ -547,15 +759,14 @@
 }
 
 /*
- * Thẻ quiz công khai (PublicQuizCard): nút Chơi thử ẩn tới khi rê chuột hoặc Tab vào thẻ. Lúc đó nội dung thẻ mờ
- * (blur), lớp phủ tối nhẹ theo --scrim và nút hiện ở giữa. Nút dùng opacity (không visibility) nên vẫn nằm trong thứ
- * tự Tab; Tab tới nút thì :focus-within hiện lớp phủ. Màn cảm ứng (hover: none): không mờ, nút trong suốt giãn phủ cả
- * thẻ, chạm vào thẻ là mở trang tự chơi.
+ * Thẻ quiz công khai (PublicQuizCard): ảnh bìa, chữ, rồi hàng nút luôn hiện ở đáy (Chơi, Tự chơi; BR-42, RB-129).
+ * Không ẩn nút sau rê chuột để màn cảm ứng và bàn phím thấy ngay hai lối chơi.
  */
 @layer components {
+  /* Thẻ quiz công khai: rê chuột hoặc Tab vào thẻ thì nội dung mờ, lớp phủ hiện hai nút Chơi, Tự chơi. Màn cảm
+     ứng (hover: none) không rê được nên hai nút nằm sẵn ở đáy thẻ. */
   .quiz-card {
     position: relative;
-    isolation: isolate;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -573,21 +784,24 @@
     gap: 10px;
     padding: 16px 20px 20px;
   }
-  .quiz-card-play {
+  .quiz-card-actions {
     position: absolute;
     inset: 0;
     z-index: 1;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    align-content: center;
     justify-content: center;
+    gap: 8px;
     padding: 16px;
     background: color-mix(in srgb, var(--scrim) 55%, transparent);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.18s ease;
   }
-  .quiz-card:hover .quiz-card-play,
-  .quiz-card:focus-within .quiz-card-play {
+  .quiz-card:hover .quiz-card-actions,
+  .quiz-card:focus-within .quiz-card-actions {
     opacity: 1;
     pointer-events: auto;
   }
@@ -596,49 +810,29 @@
     filter: blur(3px);
   }
   @media (hover: none) {
-    .quiz-card-play,
-    .quiz-card:hover .quiz-card-play,
-    .quiz-card:focus-within .quiz-card-play {
-      padding: 0;
+    .quiz-card-actions,
+    .quiz-card:hover .quiz-card-actions,
+    .quiz-card:focus-within .quiz-card-actions {
+      position: static;
+      justify-content: flex-start;
+      padding: 0 20px 20px;
       background: none;
       opacity: 1;
       pointer-events: auto;
+    }
+    .quiz-card-actions > .btn:first-child {
+      flex: 1 1 auto;
     }
     .quiz-card:hover .quiz-card-body,
     .quiz-card:focus-within .quiz-card-body {
       filter: none;
     }
-    .quiz-card-play .btn {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      opacity: 0;
-      border-radius: inherit;
-      transform: none;
-    }
-    .quiz-card:has(.quiz-card-play .btn:focus-visible) {
-      outline: 3px solid var(--focus, var(--primary));
-      outline-offset: 2px;
-    }
-    /* Dấu hiệu chạm được: nút Play tròn nhỏ ở góc ảnh bìa (trang trí, nút thật là cả thẻ). */
-    .quiz-card .quiz-card-badge {
-      display: inline-flex;
-    }
   }
-  .quiz-card-badge {
-    display: none;
-    position: absolute;
-    right: 10px;
-    top: 10px;
-    width: 36px;
-    height: 36px;
-    border-radius: 999px;
-    align-items: center;
-    justify-content: center;
-    background: var(--c-primary);
-    color: var(--on-primary);
-    box-shadow: 0 0 0 2px var(--sea-ink);
+  @media (prefers-reduced-motion: reduce) {
+    .quiz-card-body,
+    .quiz-card-actions {
+      transition: none;
+    }
   }
 }
 

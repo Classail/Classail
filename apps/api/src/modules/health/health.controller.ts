@@ -10,8 +10,10 @@ export class HealthController {
 
   @Public()
   @Get()
-  @ApiOperation({ summary: 'Trạng thái API và kết nối database' })
-  @ApiOkResponse({ description: '{ status, database, supabaseAdmin }' })
+  @ApiOperation({
+    summary: 'Trạng thái API, kết nối database và commit đang chạy',
+  })
+  @ApiOkResponse({ description: '{ status, database, supabaseAdmin, commit }' })
   check(): Promise<HealthView> {
     return this.health.check();
   }

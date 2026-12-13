@@ -172,7 +172,6 @@ export function TeacherShell({
               style={{
                 fontSize: 34,
                 lineHeight: '40px',
-                letterSpacing: '-0.03em',
               }}
             >
               {title}

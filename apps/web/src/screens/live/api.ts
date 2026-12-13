@@ -24,6 +24,7 @@ import type {
   ClassMemberView,
   LiveJoinProfile,
   UpdateParticipantRequest,
+  UpdateLiveRequest,
   LiveAnswerResponse,
   LeaderboardView,
   LiveParticipantResult,
@@ -131,6 +132,13 @@ export const liveApi = {
     request<LiveHostView>(`/live-sessions/${id}`, {}, 'host'),
   participants: (id: string) =>
     request<ParticipantView[]>(`/live-sessions/${id}/participants`, {}, 'host'),
+  /** Cài đặt lối chơi trong sảnh khi phòng còn CHỜ (RB-132); đã bắt đầu thì máy chủ trả 409 LIVE_ALREADY_STARTED. */
+  updateSettings: (id: string, patch: UpdateLiveRequest) =>
+    request<LiveHostView>(
+      `/live-sessions/${id}`,
+      { method: 'PATCH', body: patch },
+      'host',
+    ),
   updateHost: (id: string, hideAvatars: boolean) =>
     request<LiveHostView>(
       `/live-sessions/${id}`,
@@ -239,6 +247,27 @@ export function saveBoardHidden(id: string, hidden: boolean) {
     else localStorage.removeItem(boardHiddenKey(id));
   } catch {
     // Trình duyệt chặn lưu: công tắc chỉ giữ đến khi tải lại trang.
+  }
+}
+
+const codeHiddenKey = (id: string) => `aq-live-code-hidden-${id}`;
+/**
+ * Nút "Ẩn mã" ở sảnh (RB-131): che PIN và mã QR trên màn chủ phòng, ví dụ khi đang chia sẻ màn hình. Chỉ nhớ ở trình
+ * duyệt này theo phiên, không gửi lên máy chủ; người đã có PIN vẫn vào được.
+ */
+export function isCodeHidden(id: string) {
+  try {
+    return localStorage.getItem(codeHiddenKey(id)) === '1';
+  } catch {
+    return false;
+  }
+}
+export function saveCodeHidden(id: string, hidden: boolean) {
+  try {
+    if (hidden) localStorage.setItem(codeHiddenKey(id), '1');
+    else localStorage.removeItem(codeHiddenKey(id));
+  } catch {
+    // Trình duyệt chặn lưu: chỉ giữ đến khi tải lại trang.
   }
 }
 

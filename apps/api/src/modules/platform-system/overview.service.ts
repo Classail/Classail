@@ -66,7 +66,7 @@ function vnDateKey(at: Date): string {
  * - Ngân sách AI: chi phí từ đầu tháng giờ Việt Nam so với ESSAY_AI_BUDGET_MONTH_USD; warn khi tỉ lệ >= AI_BUDGET_WARN_RATIO
  *   (RB-119). Chưa đặt ngân sách thì budgetUsd, ratio null và warn false.
  * - Dịch vụ: database UP/DOWN theo ping; redis DISABLED khi không cấu hình, UP/DOWN theo lệnh PING; version lấy
- *   RENDER_GIT_COMMIT (7 ký tự đầu) nếu có, không thì "dev".
+ *   GIT_COMMIT (commit ghi trong image), không có thì RENDER_GIT_COMMIT (7 ký tự đầu); không có cả hai thì "dev".
  * - Xu hướng: 1 đến 90 ngày (mặc định 30), cũ nhất trước, đủ mọi ngày, ngày trống là 0.
  */
 @Injectable()
@@ -193,9 +193,11 @@ export class OverviewService {
     }
   }
 
-  /** 7 ký tự đầu của RENDER_GIT_COMMIT; chạy máy cá nhân thì "dev". */
+  /** 7 ký tự đầu của GIT_COMMIT hay RENDER_GIT_COMMIT; chạy máy cá nhân thì "dev". */
   private version(): string {
-    const commit = this.config.get('RENDER_GIT_COMMIT', { infer: true });
+    const commit =
+      this.config.get('GIT_COMMIT', { infer: true }) ??
+      this.config.get('RENDER_GIT_COMMIT', { infer: true });
     return commit ? commit.slice(0, 7) : 'dev';
   }
 }

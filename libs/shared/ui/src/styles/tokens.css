@@ -9,6 +9,8 @@
  * Cuối tệp là bí danh cho tên biến cũ để màn hình chưa đổi tên vẫn nhận màu mới.
  */
 :root {
+  /* Be Vietnam Pro cho mọi tiêu đề và chữ; Bricolage chỉ cho số lớn (PIN, timer, điểm, số người, hạng) và chữ cái A–D
+     (DESIGN.md §3, chốt 09/12/2026). */
   --font: 'Be Vietnam Pro', system-ui, sans-serif;
   --font-display:
     'Bricolage Grotesque Variable', 'Bricolage Grotesque', var(--font);

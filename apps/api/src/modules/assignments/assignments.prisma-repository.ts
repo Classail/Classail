@@ -97,6 +97,11 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         classId: data.classId,
         title: data.title,
         questions: data.questions as unknown as Prisma.InputJsonValue,
+        timeLimitMinutes: data.timeLimitMinutes,
+        antiCheat:
+          data.antiCheat === null
+            ? Prisma.DbNull
+            : (data.antiCheat as unknown as Prisma.InputJsonValue),
         openedAt: data.openedAt,
         recipients: {
           createMany: { data: data.recipients },
@@ -235,6 +240,8 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         classId: true,
         status: true,
         openedAt: true,
+        timeLimitMinutes: true,
+        antiCheat: true,
         classroom: { select: { name: true, orgId: true } },
         attempts: {
           where: { accountId },
@@ -292,6 +299,8 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         status: item.status,
         openedAt: item.openedAt,
         classroom: item.classroom,
+        timeLimitMinutes: item.timeLimitMinutes,
+        antiCheat: item.antiCheat,
         questionCount: questionCountOf.get(item.id) ?? 0,
         questions: graded?.questions ?? null,
         attempts: item.attempts.map((attempt) => ({
@@ -354,6 +363,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
             assignmentId: data.assignmentId,
             accountId: data.accountId,
             startedAt: data.startedAt,
+            deadlineAt: data.deadlineAt,
           },
           include: { answers: true },
         });
@@ -532,17 +542,160 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     attemptId: string,
     at: Date,
   ): Promise<AttemptWithAssignment | null> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-280): attempt.updateMany lượt ${attemptId} IN_PROGRESS, deadlineAt ≤ ${at.toISOString()} → AUTO_CLOSED, TIME_UP, rồi đọc lại`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      // Khoá cùng dòng bài giao với save/submit/close để hết hạn không vượt qua một thao tác đồng thời.
+      if (!(await this.lockAssignmentForAttempt(tx, attemptId))) return null;
+      const attempt = await tx.attempt.findUnique({
+        where: { id: attemptId },
+        select: {
+          status: true,
+          deadlineAt: true,
+          assignment: { select: { status: true } },
+        },
+      });
+      if (
+        !attempt ||
+        attempt.status !== 'IN_PROGRESS' ||
+        attempt.assignment.status !== 'OPEN' ||
+        !attempt.deadlineAt ||
+        attempt.deadlineAt > at
+      )
+        return null;
+      const updated = await tx.attempt.updateMany({
+        where: {
+          id: attemptId,
+          status: 'IN_PROGRESS',
+          deadlineAt: { lte: at },
+          assignment: { status: 'OPEN' },
+        },
+        data: {
+          status: 'AUTO_CLOSED',
+          closeReason: 'TIME_UP',
+          closedAt: attempt.deadlineAt,
+          version: { increment: 1 },
+        },
+      });
+      if (updated.count === 0) return null;
+      return tx.attempt.findUnique({
+        where: { id: attemptId },
+        include: {
+          answers: true,
+          assignment: {
+            include: { classroom: { select: { name: true, orgId: true } } },
+          },
+        },
+      });
+    });
   }
 
   recordViolation(
     data: Parameters<AssignmentsRepository['recordViolation']>[0],
   ): ReturnType<AssignmentsRepository['recordViolation']> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-275): $transaction khoá lượt ${data.attemptId}, ghi attempt_violations ${data.type}, tăng violation_count, chốt VIOLATIONS khi vượt`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM attempts WHERE id = ${data.attemptId} FOR UPDATE`;
+      const attempt = await tx.attempt.findUnique({
+        where: { id: data.attemptId },
+        select: {
+          id: true,
+          status: true,
+          closeReason: true,
+          violationCount: true,
+          assignment: { select: { status: true } },
+        },
+      });
+      if (!attempt)
+        return {
+          duplicate: false,
+          counted: false,
+          violationCount: 0,
+          status: 'IN_PROGRESS' as const,
+          closeReason: null,
+        };
+
+      if (
+        attempt.status !== 'IN_PROGRESS' ||
+        attempt.assignment.status !== 'OPEN'
+      )
+        return {
+          duplicate: false,
+          counted: false,
+          violationCount: attempt.violationCount,
+          status: attempt.status,
+          closeReason: attempt.closeReason,
+        };
+
+      const duplicate = await tx.attemptViolation.findUnique({
+        where: {
+          attemptId_eventId: {
+            attemptId: data.attemptId,
+            eventId: data.eventId,
+          },
+        },
+        select: { counted: true },
+      });
+      if (duplicate)
+        return {
+          duplicate: true,
+          counted: false,
+          violationCount: attempt.violationCount,
+          status: attempt.status,
+          closeReason: attempt.closeReason,
+        };
+
+      const lastCounted = await tx.attemptViolation.findFirst({
+        where: {
+          attemptId: data.attemptId,
+          type: data.type,
+          counted: true,
+        },
+        orderBy: { occurredAt: 'desc' },
+        select: { occurredAt: true },
+      });
+      const counted = data.isCounted(lastCounted?.occurredAt ?? null);
+      await tx.attemptViolation.create({
+        data: {
+          attemptId: data.attemptId,
+          type: data.type,
+          eventId: data.eventId,
+          counted,
+          occurredAt: data.occurredAt,
+          clientAt: data.clientAt,
+        },
+      });
+
+      const violationCount = counted
+        ? attempt.violationCount + 1
+        : attempt.violationCount;
+      const shouldClose =
+        counted &&
+        data.maxViolations !== null &&
+        violationCount > data.maxViolations;
+      if (counted) {
+        await tx.attempt.update({
+          where: { id: data.attemptId },
+          data: {
+            violationCount,
+            ...(shouldClose
+              ? {
+                  status: 'AUTO_CLOSED',
+                  closeReason: 'VIOLATIONS',
+                  closedAt: data.occurredAt,
+                  version: { increment: 1 },
+                }
+              : {}),
+          },
+        });
+      }
+      return {
+        duplicate: false,
+        counted,
+        violationCount,
+        status: shouldClose ? ('AUTO_CLOSED' as const) : attempt.status,
+        closeReason: shouldClose
+          ? ('VIOLATIONS' as const)
+          : attempt.closeReason,
+      };
+    });
   }
 
   private async lockAssignmentForAttempt(

@@ -241,6 +241,7 @@ export function Dialog({
   onClose,
   blur,
   width = 512,
+  closeOnBackdrop = false,
 }: {
   title: string;
   children?: React.ReactNode;
@@ -248,9 +249,16 @@ export function Dialog({
   onClose?: () => void;
   blur?: boolean;
   width?: number;
+  /**
+   * Bấm ra lớp phủ ngoài hộp cũng đóng (như Esc). Chỉ bật cho hộp thông báo, nhắc việc không có dữ liệu đang nhập;
+   * hộp có form để tắt, tránh mất chữ khi lỡ tay.
+   */
+  closeOnBackdrop?: boolean;
 }) {
   const t = useT(aUi);
   const ref = useRef<HTMLDivElement>(null);
+  /** Nhấn chuột bắt đầu trên lớp phủ (không phải kéo chọn chữ trong hộp rồi thả ra ngoài). */
+  const pressedOnBackdrop = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -289,7 +297,20 @@ export function Dialog({
     };
   }, []);
   return (
-    <div className={`scrim-fixed ${blur ? 'scrim-blur' : ''}`}>
+    <div
+      className={`scrim-fixed ${blur ? 'scrim-blur' : ''}`}
+      onPointerDown={(e) => {
+        pressedOnBackdrop.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (
+          closeOnBackdrop &&
+          pressedOnBackdrop.current &&
+          e.target === e.currentTarget
+        )
+          onClose?.();
+      }}
+    >
       <div
         ref={ref}
         className="card aq"

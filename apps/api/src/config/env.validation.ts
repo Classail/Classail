@@ -2,6 +2,7 @@ import { plainToInstance, Type } from 'class-transformer';
 import {
   IsBooleanString,
   IsEnum,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -10,6 +11,7 @@ import {
   Matches,
   Max,
   Min,
+  MinLength,
   validateSync,
 } from 'class-validator';
 
@@ -88,6 +90,30 @@ export class Env {
   TRUST_PROXY?: number;
 
   /**
+   * Lớp biên đứng trước API (F82, docs/production.md mục 1.2b). `cloudflare`: IP người gọi lấy từ header
+   * CF-Connecting-IP (Cloudflare ghi, người gọi không tự đặt được khi đi qua Cloudflare) thay cho X-Forwarded-For,
+   * để mỗi người dùng có bộ đếm giới hạn tần suất riêng thay vì dùng chung IP máy chủ Cloudflare. Bỏ trống: không có
+   * lớp biên (máy dev, e2e). Đặt mà không có EDGE_SECRET thì ai gọi thẳng vào Render cũng tự đặt được header này.
+   */
+  @IsOptional()
+  @IsIn(['cloudflare'], {
+    message: 'chỉ nhận giá trị cloudflare hoặc để trống',
+  })
+  TRUSTED_EDGE?: 'cloudflare';
+
+  /**
+   * Giá trị bí mật Cloudflare gắn vào mọi request (Transform Rule, header X-Aquora-Edge-Secret). Có giá trị thì API
+   * từ chối request thiếu hoặc sai header bằng 403 EDGE_REQUIRED, trừ GET /api/v1/health (Render kiểm tra sống gọi
+   * thẳng). Bắt buộc ở production khi đặt TRUSTED_EDGE. Chỉ ở máy chủ và trên Cloudflare, không commit.
+   */
+  @IsOptional()
+  @IsString()
+  @MinLength(32, {
+    message: 'dài ít nhất 32 ký tự (sinh bằng openssl rand -hex 32)',
+  })
+  EDGE_SECRET?: string;
+
+  /**
    * Redis (Render Key Value, ADR-0008): Socket.IO adapter cho nhiều instance, bộ đếm giới hạn tần suất dùng chung,
    * cache phiên live (F56). Dạng redis://… hoặc rediss://…; bỏ trống thì chạy bằng bộ nhớ trong như một instance.
    */
@@ -125,10 +151,21 @@ export class Env {
   @IsString()
   R2_BUCKET?: string;
 
-  /** Commit đang chạy, Render tự đặt; trang tổng quan hệ thống hiện 7 ký tự đầu làm phiên bản API (F67). */
+  /**
+   * Commit đang chạy, Render tự đặt khi build từ git; dịch vụ chạy image (staging, production) không có biến này mà
+   * dùng GIT_COMMIT bên dưới. Trang tổng quan hệ thống hiện 7 ký tự đầu làm phiên bản API (F67).
+   */
   @IsOptional()
   @IsString()
   RENDER_GIT_COMMIT?: string;
+
+  /**
+   * Commit của image, ghi lúc build (docker/api.Dockerfile, build-arg GIT_COMMIT do workflow deploy-staging truyền).
+   * GET /health trả giá trị này để workflow deploy so đúng bản vừa deploy (F82); ưu tiên hơn RENDER_GIT_COMMIT.
+   */
+  @IsOptional()
+  @IsString()
+  GIT_COMMIT?: string;
 
   /** Tên môi trường trên Sentry (staging, release); mặc định theo NODE_ENV. */
   @IsOptional()
@@ -243,7 +280,15 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       problems.push(
         'TRUST_PROXY: bắt buộc ở production (Render: 1) để giới hạn tần suất theo IP thật của người gọi; thiếu thì mọi người dùng chung một bộ đếm',
       );
+    if (env.TRUSTED_EDGE && !env.EDGE_SECRET)
+      problems.push(
+        'EDGE_SECRET: bắt buộc ở production khi đặt TRUSTED_EDGE; thiếu thì ai gọi thẳng vào Render cũng giả được CF-Connecting-IP và vượt qua Cloudflare',
+      );
   }
+  if (env.EDGE_SECRET && !env.TRUSTED_EDGE)
+    problems.push(
+      'TRUSTED_EDGE: bắt buộc khi đặt EDGE_SECRET (Cloudflare: cloudflare); thiếu thì mọi request qua Cloudflare bị coi là cùng một IP',
+    );
 
   const r2Keys = [
     'R2_ACCOUNT_ID',

@@ -40,6 +40,15 @@ export const cAttempt = defineMessages(
       next: 'Câu tiếp',
       offline: 'Chưa lưu được câu {list}. Kiểm tra mạng rồi bấm Thử lại.',
       offlineSub: 'Các câu đã lưu trước đó vẫn an toàn.',
+      timeLeft: 'Còn {time}',
+      timeWarning: 'Sắp hết giờ: còn {time}.',
+      timeUp: 'Đã hết thời gian. Các câu đã lưu được chốt tự động.',
+    },
+    security: {
+      title: 'Đang bật chống gian lận',
+      count: 'Vi phạm đã tính: {count}',
+      remaining: 'Còn {count} lần trước khi tự chốt',
+      enterFullscreen: 'Bật toàn màn hình',
     },
     confirm: {
       title: 'Nộp bài?',
@@ -145,6 +154,15 @@ export const cAttempt = defineMessages(
       offline:
         "Couldn't save question {list}. Check your connection, then select Try again.",
       offlineSub: 'Questions saved earlier are safe.',
+      timeLeft: '{time} remaining',
+      timeWarning: 'Time is nearly up: {time} remaining.',
+      timeUp: 'Time is up. Saved answers were closed automatically.',
+    },
+    security: {
+      title: 'Anti-cheat is enabled',
+      count: 'Counted violations: {count}',
+      remaining: '{count} remaining before auto-close',
+      enterFullscreen: 'Enter fullscreen',
     },
     confirm: {
       title: 'Submit assignment?',

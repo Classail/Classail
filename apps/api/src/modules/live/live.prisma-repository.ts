@@ -9,6 +9,7 @@ import type {
   LiveAdvanceMode,
   LiveAnswer,
   LiveParticipant,
+  LiveSession,
 } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
@@ -19,6 +20,7 @@ import type {
   LiveAnswerData,
   LiveRepository,
   LiveSessionWithQuiz,
+  LobbySettingsData,
   NewParticipantData,
   ParticipantProgress,
   ParticipantProgressRow,
@@ -249,7 +251,10 @@ export class LivePrismaRepository implements LiveRepository {
     return this.prisma.db.quiz.findUnique({
       relationLoadStrategy: 'join',
       where: { id: quizId },
-      include: { questions: { orderBy: { position: 'asc' } } },
+      include: {
+        questions: { orderBy: { position: 'asc' } },
+        owner: { select: { suspendedAt: true } },
+      },
     });
   }
 
@@ -348,6 +353,29 @@ export class LivePrismaRepository implements LiveRepository {
       data: { hideAvatars },
     });
     await this.bumpSession(id);
+  }
+
+  findWaitingOpenSession(
+    ownerId: string,
+    quizId: string,
+  ): Promise<Pick<LiveSession, 'id' | 'pin'> | null> {
+    return this.prisma.db.liveSession.findFirst({
+      where: { ownerId, quizId, kind: 'OPEN', status: 'WAITING' },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, pin: true },
+    });
+  }
+
+  async updateLobbySettings(
+    id: string,
+    data: LobbySettingsData,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.db.liveSession.updateMany({
+      where: { id, status: 'WAITING' },
+      data,
+    });
+    if (count > 0) await this.bumpSession(id);
+    return count > 0;
   }
 
   async startSession(

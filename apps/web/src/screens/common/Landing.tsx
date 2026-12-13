@@ -118,7 +118,7 @@ export function Landing() {
         ref={input}
         aria-label={t('landing.pin')}
         aria-invalid={error ? true : undefined}
-        aria-describedby="pin-msg"
+        aria-describedby={error ? 'pin-msg' : undefined}
         inputMode="numeric"
         autoComplete="off"
         maxLength={6}
@@ -142,18 +142,13 @@ export function Landing() {
       />
     </div>
   );
-  const hint = (
-    <div
-      id="pin-msg"
-      className={`hint ${error ? 'hint-error' : ''}`}
-      role={error ? 'alert' : undefined}
-    >
-      {error && <Ic i={TriangleAlert} size={16} />}
-      <span>
-        {error || (mobile ? t('landing.hintMobile') : t('landing.hintDesktop'))}
-      </span>
+  // Chỉ hiện khi có lỗi: sáu ô đã cho thấy mã gồm 6 số, không cần dòng gợi ý thường trực.
+  const hint = error ? (
+    <div id="pin-msg" className="hint hint-error" role="alert">
+      <Ic i={TriangleAlert} size={16} />
+      <span>{error}</span>
     </div>
-  );
+  ) : null;
 
   if (mobile) {
     return (
@@ -246,14 +241,6 @@ export function Landing() {
               </Button>
             </div>
           )}
-          {!me && (
-            <p
-              className="cap muted"
-              style={{ marginTop: 'auto', textAlign: 'center' }}
-            >
-              {t('landing.guestNoAccount')}
-            </p>
-          )}
         </form>
         {personal && (
           <div style={{ padding: '8px 16px 24px' }}>
@@ -338,8 +325,6 @@ export function Landing() {
                 style={{
                   fontSize: 56,
                   lineHeight: '60px',
-                  fontWeight: 700,
-                  letterSpacing: '-0.03em',
                 }}
               >
                 {t('landing.join')}
@@ -374,9 +359,6 @@ export function Landing() {
               <Button type="submit" full size="lg" disabled={checking}>
                 {t('landing.join')}
               </Button>
-              <p className="sm muted" style={{ textAlign: 'center' }}>
-                {t('landing.guestNext')}
-              </p>
             </form>
           </div>
         </WaveBand>
@@ -404,9 +386,8 @@ export function Landing() {
         >
           {!me && (
             <p className="sm muted">
-              {t('landing.teacherBefore')}{' '}
               <Link to={P.login()}>{t('landing.signIn')}</Link>{' '}
-              {t('landing.teacherAfter')}
+              {t('landing.hostAfter')}
             </p>
           )}
           {orgLine}

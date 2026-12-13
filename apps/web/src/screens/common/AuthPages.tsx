@@ -32,7 +32,7 @@ import {
 } from '@aquora/web-core/dev-accounts';
 import { useMe, useSession } from '@aquora/web-core/session';
 import { P } from '../../routes';
-import { Frame } from './Frame';
+import { Frame, keepAuthFrame } from './Frame';
 import { safeReturnTo } from '@aquora/web-core/return-to';
 import { ACCOUNT_LIMITS } from '@aquora/contracts';
 import { captchaPending, useCaptcha } from '@aquora/ui/turnstile';
@@ -116,6 +116,79 @@ function CodeField({
         fontVariantNumeric: 'tabular-nums',
       }}
     />
+  );
+}
+
+/** Chữ G bốn màu của Google: giữ màu thương hiệu ở mọi chế độ. */
+function GoogleMark() {
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      width="18"
+      height="18"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+      />
+    </svg>
+  );
+}
+
+/** Bốn ô vuông của Microsoft: giữ màu thương hiệu ở mọi chế độ. */
+function MicrosoftMark() {
+  return (
+    <svg
+      viewBox="0 0 21 21"
+      width="18"
+      height="18"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="1" y="1" width="9" height="9" fill="#F25022" />
+      <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
+      <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
+      <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
+    </svg>
+  );
+}
+
+/**
+ * Hai nút Tiếp tục với Google, Microsoft ngay dưới tiêu đề C-02, C-04, rồi vạch "hoặc dùng email" trước form email.
+ * Chưa có đăng nhập Google, Microsoft: hai nút chờ nối `signInWithOAuth` của Supabase, lúc này bấm chỉ báo tính năng
+ * đang được phát triển (không điều hướng, không gọi Supabase).
+ */
+function SsoButtons() {
+  const t = useT(aAuth);
+  const soon = () => toast(tr(common, 'inDevelopment'), 'info');
+  return (
+    <>
+      <div className="auth-sso">
+        <Button type="button" variant="secondary" full onClick={soon}>
+          <GoogleMark />
+          {t('sso.google')}
+        </Button>
+        <Button type="button" variant="secondary" full onClick={soon}>
+          <MicrosoftMark />
+          {t('sso.microsoft')}
+        </Button>
+      </div>
+      <p className="auth-or">{t('sso.or')}</p>
+    </>
   );
 }
 
@@ -227,7 +300,12 @@ export function LoginPage() {
       footer={
         <p className="sm" style={{ textAlign: 'center' }}>
           {t('login.noAccount')}{' '}
-          <Link to={P.register}>{t('login.signUp')}</Link>
+          <Link
+            to={returnTo ? P.registerFor(returnTo) : P.register}
+            onClick={keepAuthFrame}
+          >
+            {t('login.signUp')}
+          </Link>
         </p>
       }
     >
@@ -237,6 +315,7 @@ export function LoginPage() {
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
         <h1 className="h3">{t('login.title')}</h1>
+        <SsoButtons />
         {notice && !error ? (
           <Notice tone="danger" title={notice} />
         ) : (
@@ -315,6 +394,9 @@ export function LoginPage() {
 /** C-02 Đăng ký [SCRUM-20]: không chọn vai trò (BR-01, BR-TEA-01, Q04, RB-31); một tài khoản dùng chung cho mọi lớp và tổ chức. */
 export function RegisterPage() {
   const nav = useNavigate();
+  const [sp] = useSearchParams();
+  // Đến từ nút Chơi quiz công khai (RB-129): xác minh email xong thì về đúng trang đó.
+  const returnTo = safeReturnTo(sp.get('returnTo')) ?? undefined;
   const [f, setF] = useState({ email: '', password: '', name: '' });
   const [err, setErr] = useState({ email: '', password: '', name: '' });
   const [submitting, setSubmitting] = useState(false);
@@ -346,7 +428,7 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       await signUpWithPassword(f.name, email, f.password, captcha.token);
-      nav(P.verifyEmail(email));
+      nav(P.verifyEmail(email, returnTo));
     } catch (e) {
       captcha.reset();
       const msg = authError(e, tr(aAuth, 'register.failed'));
@@ -367,7 +449,9 @@ export function RegisterPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <p className="sm" style={{ textAlign: 'center' }}>
             {t('register.haveAccount')}{' '}
-            <Link to={P.login()}>{t('register.signIn')}</Link>
+            <Link to={P.login(returnTo)} onClick={keepAuthFrame}>
+              {t('register.signIn')}
+            </Link>
           </p>
           <p className="sm muted" style={{ textAlign: 'center' }}>
             {t('register.orgBefore')}{' '}
@@ -382,6 +466,7 @@ export function RegisterPage() {
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
         <h1 className="h3">{t('register.heading')}</h1>
+        <SsoButtons />
         <TextField
           label={t('field.email')}
           type="email"
@@ -412,7 +497,6 @@ export function RegisterPage() {
         <Button type="submit" full disabled={submitting}>
           {submitting ? t('register.submitting') : t('register.submit')}
         </Button>
-        <p className="sm muted">{t('register.note')}</p>
         <p className="sm muted">
           {tp('register.before')}{' '}
           <Link to="/terms">{tp('register.terms')}</Link> {tp('register.and')}{' '}
@@ -436,6 +520,7 @@ export function VerifyEmailPage() {
   const load = useSession((s) => s.load);
   const [failed, setFailed] = useState(false);
   const email = sp.get('email') ?? me?.email ?? 'ban@hcmus.edu.vn';
+  const returnTo = safeReturnTo(sp.get('returnTo')) ?? undefined;
   const [left, restartCountdown] = useCountdown(RESEND_SECONDS);
   const [code, setCode] = useState('');
   const [codeErr, setCodeErr] = useState('');
@@ -445,8 +530,10 @@ export function VerifyEmailPage() {
 
   const links = (
     <p className="sm" style={{ textAlign: 'center' }}>
-      <Link to={P.register}>{t('verify.changeEmail')}</Link> ·{' '}
-      <Link to={P.login()}>{t('verify.signIn')}</Link>
+      <Link to={returnTo ? P.registerFor(returnTo) : P.register}>
+        {t('verify.changeEmail')}
+      </Link>{' '}
+      · <Link to={P.login(returnTo)}>{t('verify.signIn')}</Link>
     </p>
   );
 
@@ -498,14 +585,17 @@ export function VerifyEmailPage() {
     try {
       const profile = await load();
       toast(tr(aAuth, 'verify.verified'));
-      nav(profile ? landingFor(profile) : P.login(), { replace: true });
+      nav(profile ? (returnTo ?? landingFor(profile)) : P.login(returnTo), {
+        replace: true,
+      });
     } finally {
       setVerifying(false);
     }
   };
 
   // Đã bấm liên kết trong email (có thể ở máy khác): liên kết xác minh xong thì mở trang đăng nhập.
-  const confirm = () => nav(me ? home() : P.login(), { replace: true });
+  const confirm = () =>
+    nav(me ? (returnTo ?? home()) : P.login(returnTo), { replace: true });
   const mm = `00:${String(left).padStart(2, '0')}`;
 
   if (failed)
