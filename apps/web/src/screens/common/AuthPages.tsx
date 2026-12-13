@@ -491,7 +491,6 @@ export function RegisterPage() {
         <Button type="submit" full disabled={submitting}>
           {submitting ? t('register.submitting') : t('register.submit')}
         </Button>
-        <p className="sm muted">{t('register.note')}</p>
         <p className="sm muted">
           {tp('register.before')}{' '}
           <Link to="/terms">{tp('register.terms')}</Link> {tp('register.and')}{' '}

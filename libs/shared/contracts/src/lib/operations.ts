@@ -104,8 +104,11 @@ export interface RateLimitRule {
   windowSeconds: number;
   /** Đếm theo IP (khách chưa đăng nhập) hay theo tài khoản. */
   by: 'ip' | 'account';
-  /** `failures`: chỉ tính lần gọi bị lỗi 4xx (dò PIN), để cả lớp dùng chung một IP vẫn vào phòng được. */
-  countOnly?: 'failures';
+  /**
+   * `failures`: chỉ tính lần gọi bị lỗi 4xx (dò PIN), để cả lớp dùng chung một IP vẫn vào phòng được.
+   * `created`: chỉ tính lần gọi thành công với 201 Created; lần trả lại bản ghi đã có (200) không tính.
+   */
+  countOnly?: 'failures' | 'created';
 }
 
 /**
@@ -142,5 +145,16 @@ export const RATE_LIMITS = {
    * từ LMS cùng lúc qua một IP của trường.
    */
   ltiLaunch: { limit: 30, windowSeconds: 60, by: 'ip', countOnly: 'failures' },
+  /**
+   * Mở phòng live (POST /live-sessions), mọi loại phòng (RB-70, RB-128, RISK-18): chặn tạo phòng hàng loạt giữ PIN.
+   * Chỉ tính lần tạo phòng mới; bấm Chơi lại vào phòng CHỜ cũ (200, `resumed`) không tính. 20 lần mỗi 10 phút đủ
+   * cho giảng viên mở liền nhiều phiên trong buổi học.
+   */
+  createLive: {
+    limit: 20,
+    windowSeconds: 600,
+    by: 'account',
+    countOnly: 'created',
+  },
 } as const satisfies Record<string, RateLimitRule>;
 export type RateLimitKey = keyof typeof RATE_LIMITS;

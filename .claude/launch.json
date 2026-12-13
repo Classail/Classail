@@ -38,6 +38,12 @@
       "env": {
         "WEB_ORIGIN": "http://localhost:3000,http://localhost:8081"
       }
+    },
+    {
+      "name": "docs",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["nx", "preview", "@aquora/docs", "--", "--port", "4321"],
+      "port": 4321
     }
   ]
 }

@@ -21,4 +21,4 @@ Toàn bộ tài liệu được build thành site tại **https://namdin05.githu
 - `production.md` — Môi trường production cho dữ liệu thật: dựng lần đầu, phát hành bằng tag có bước duyệt, quay lại bản ổn định.
 - `backend/` — Quy ước REST và danh sách endpoint (`rest-api.md`), hướng dẫn kết nối Supabase (`supabase.md`), ba database dev, staging, production (`databases.md`). Cách viết code backend: `apps/api/README.md`.
 
-Thêm trang mới: tạo file `.md` trong thư mục tương ứng (dòng `# Tiêu đề` đầu tiên thành tiêu đề trang; `README.md` thành trang mở đầu của mục). File lẻ ở gốc `docs/` phải khai báo trong `ROUTES` của `apps/docs/scripts/sync-docs.mjs`. Xem trước: `pnpm nx dev @aquora/docs`.
+Thêm trang mới: tạo file `.md` trong thư mục tương ứng (dòng `# Tiêu đề` đầu tiên thành tiêu đề trang; `README.md` thành trang mở đầu của mục). File lẻ ở gốc `docs/` phải khai báo trong `ROUTES` của `apps/docs/scripts/sync-docs.mjs` và thêm vào một mục trong `sidebar` của `apps/docs/astro.config.mjs` (site chia tám mục, mỗi mục một sidebar riêng; thư mục con đã gắn với mục của nó nên tự hiện). Xem trước: `pnpm nx dev @aquora/docs`.
