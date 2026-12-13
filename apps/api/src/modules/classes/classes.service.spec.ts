@@ -838,9 +838,9 @@ describe('ClassesService', () => {
 
       expect(res.validCount).toBe(0);
       expect(res.errorCount).toBe(3);
-      expect(res.items.every((item) => item.outcome === 'INVALID_STUDENT_ID')).toBe(
-        true,
-      );
+      expect(
+        res.items.every((item) => item.outcome === 'INVALID_STUDENT_ID'),
+      ).toBe(true);
       expect(res.items[0].message).toBe('MSSV gồm đúng 8 chữ số.');
     });
 
@@ -1713,7 +1713,6 @@ describe('ClassesService', () => {
         events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
       ).toHaveLength(2);
     });
-
   });
 });
 
