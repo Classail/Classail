@@ -115,6 +115,27 @@ Content-Type: application/json
   "hideAvatars": false
 }
 
+### Đổi cài đặt lối chơi trong sảnh khi phòng còn CHỜ (RB-132); phòng đã bắt đầu thì 409 LIVE_ALREADY_STARTED
+PATCH {{baseUrl}}/live-sessions/{{sessionId}}
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{
+  "advanceMode": "AUTO",
+  "questionDuration": 20,
+  "speedScoring": true
+}
+
+### Người học mở phòng từ quiz công khai của người khác (RB-128): 201 resumed false; gọi lại khi phòng còn CHỜ thì 200 resumed true, cùng PIN (RB-129)
+POST {{baseUrl}}/live-sessions
+Authorization: Bearer {{learnerToken}}
+Content-Type: application/json
+
+{
+  "quizId": "0c000000-0000-4000-8000-000000000001",
+  "kind": "OPEN"
+}
+
 ### Khách tìm phòng theo PIN (G-01)
 # @name lookupRoom
 GET {{baseUrl}}/live-rooms/{{pin}}

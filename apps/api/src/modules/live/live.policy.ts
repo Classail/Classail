@@ -7,6 +7,8 @@ import {
 } from '../../common/access/org-access';
 import { AppError } from '../../common/errors/app-error';
 import type {
+  Account,
+  LiveKind,
   LiveParticipant,
   LiveSession,
   Quiz,
@@ -33,6 +35,32 @@ export class LivePolicy {
   /** Mẫu đã làm: chỉ mở live từ quiz của mình (RB-19). Sai thì NOT_OWNER. */
   assertQuizOwner(user: AuthUser, quiz: Pick<Quiz, 'ownerId'>): void {
     requireOwner(user, quiz.ownerId);
+  }
+
+  /**
+   * Mở live từ quiz của người khác (RB-128): chỉ live mở (CLASS thì NOT_OWNER như assertQuizOwner) và quiz phải
+   * đang công khai: đã xuất bản, PUBLIC (không PRIVATE, không chờ duyệt), chưa bị đội vận hành ẩn (RB-68), tác giả
+   * không bị khoá (RB-118). Cùng điều kiện với PublicQuizzesPolicy.assertPlayable; sai thì QUIZ_NOT_PUBLIC (404,
+   * không lộ quiz riêng tư có hay không).
+   */
+  assertCanHostPublicQuiz(
+    user: AuthUser,
+    quiz: Pick<Quiz, 'ownerId' | 'status' | 'visibility' | 'publicHiddenAt'> & {
+      owner: Pick<Account, 'suspendedAt'>;
+    },
+    kind: LiveKind,
+  ): void {
+    if (kind !== 'OPEN') {
+      requireOwner(user, quiz.ownerId);
+      return;
+    }
+    if (
+      quiz.status !== 'PUBLISHED' ||
+      quiz.visibility !== 'PUBLIC' ||
+      quiz.publicHiddenAt != null ||
+      quiz.owner.suspendedAt != null
+    )
+      throw new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.');
   }
 
   /**
