@@ -119,7 +119,7 @@ export const cAdmin = defineMessages(
         'Đã gửi lại email kích hoạt mới. Vui lòng kiểm tra hộp thư của bạn.',
       resentToast: 'Đã gửi lại email kích hoạt',
       rateLimited:
-        'Bạn đã yêu cầu gửi lại quá số lần cho phép trong một giờ (tối đa 3 lần). Vui lòng thử lại sau.',
+        'Bạn đã yêu cầu gửi lại quá số lần cho phép trong một giờ (tối đa {limit} lần). Vui lòng thử lại sau.',
       alreadyActive: 'Tài khoản này đã được kích hoạt. Vui lòng đăng nhập.',
       notFound: 'Không tìm thấy thông tin kích hoạt cho email này.',
       resendFailed: 'Không thể gửi lại email kích hoạt. Vui lòng thử lại sau.',
@@ -391,7 +391,7 @@ export const cAdmin = defineMessages(
         'A new activation email has been sent. Please check your inbox.',
       resentToast: 'Activation email sent again',
       rateLimited:
-        "You've requested too many resends in an hour (up to 3). Please try again later.",
+        "You've requested too many resends in an hour (up to {limit}). Please try again later.",
       alreadyActive: 'This account is already activated. Please sign in.',
       notFound: 'No activation details found for this email.',
       resendFailed:

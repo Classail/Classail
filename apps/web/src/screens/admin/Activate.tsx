@@ -19,6 +19,7 @@ import type {
   InvitationView,
   ResendActivationResponse,
 } from '@aquora/contracts';
+import { RATE_LIMITS } from '@aquora/contracts';
 import {
   api,
   errorMessage,
@@ -96,7 +97,11 @@ export function ActivatePage() {
       toast(t('activate.resentToast'));
     } catch (err) {
       if (isApiError(err, 'RATE_LIMITED')) {
-        setResendError(t('activate.rateLimited'));
+        setResendError(
+          t('activate.rateLimited', {
+            limit: RATE_LIMITS.resendEmail.limit,
+          }),
+        );
       } else if (isApiError(err, 'INVITATION_ALREADY_ANSWERED')) {
         setResendError(t('activate.alreadyActive'));
       } else if (isApiError(err, 'INVITATION_NOT_FOUND')) {
