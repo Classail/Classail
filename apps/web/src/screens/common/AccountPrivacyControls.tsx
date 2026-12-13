@@ -54,7 +54,7 @@ export function AccountPrivacyControls({ email }: { email: string }) {
         method: 'DELETE',
         body: { confirmEmail: confirm },
       });
-      await signOut();
+      await signOut('local');
     } catch (e) {
       setMessage(errorMessage(e, t('account.deleteFailed')));
       setCheck(null);

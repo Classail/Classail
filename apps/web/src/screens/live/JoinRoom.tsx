@@ -366,7 +366,7 @@ export default function JoinRoom() {
               variant="ghost"
               disabled={joining}
               onClick={async () => {
-                const result = await getSupabase()?.auth.signOut();
+                const result = await getSupabase()?.auth.signOut({ scope: 'local' });
                 if (result?.error) {
                   setLookupError(tr(bLivePlayer, 'join.signOutFailed'));
                   return;
