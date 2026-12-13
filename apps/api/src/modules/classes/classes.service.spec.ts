@@ -811,6 +811,39 @@ describe('ClassesService', () => {
       expect(res.items[2].outcome).toBe('INVALID_EMAIL');
     });
 
+    it('phát hiện MSSV không đúng 8 chữ số và không tính là dòng hợp lệ (SCRUM-305)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.listMembers.mockResolvedValue([]);
+
+      const res = await service.previewImportStudents(HA, classroom().id, {
+        students: [
+          {
+            studentId: '2212001',
+            name: 'Nguyễn Văn An',
+            email: 'an.nv@hcmus.edu.vn',
+          },
+          {
+            studentId: '221200012',
+            name: 'Trần Thị Bình',
+            email: 'binh.tt@hcmus.edu.vn',
+          },
+          {
+            studentId: 'SV22A001',
+            name: 'Lê Văn Cường',
+            email: 'cuong.lv@hcmus.edu.vn',
+          },
+        ],
+      });
+
+      expect(res.validCount).toBe(0);
+      expect(res.errorCount).toBe(3);
+      expect(
+        res.items.every((item) => item.outcome === 'INVALID_STUDENT_ID'),
+      ).toBe(true);
+      expect(res.items[0].message).toBe('MSSV gồm đúng 8 chữ số.');
+    });
+
     it('phát hiện MSSV trùng nhau trong chính file nhập', async () => {
       const { service, repo } = await setup();
       repo.findById.mockResolvedValue(classroom());
