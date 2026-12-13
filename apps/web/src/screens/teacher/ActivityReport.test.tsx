@@ -5,11 +5,13 @@ import type {
   ActivityReport as ActivityReportView,
   QuestionStat,
 } from '@aquora/contracts';
-import { tr } from '@aquora/web-core/i18n';
+import { common, tr } from '@aquora/web-core/i18n';
+import { ApiError } from '@aquora/web-core/api';
 import { eReport } from '../../lib/i18n/messages/e-report';
 import ActivityReport from './ActivityReport';
 
 const apiMock = jest.fn();
+const toastMock = jest.fn();
 
 jest.mock('@aquora/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
@@ -30,6 +32,11 @@ jest.mock('../../shells', () => ({
 jest.mock('@aquora/web-core/api', () => {
   const actual = jest.requireActual('@aquora/web-core/api');
   return { ...actual, api: (...a: unknown[]) => apiMock(...a) };
+});
+
+jest.mock('@aquora/ui', () => {
+  const actual = jest.requireActual('@aquora/ui');
+  return { ...actual, toast: (...a: unknown[]) => toastMock(...a) };
 });
 
 function stat(
@@ -156,5 +163,124 @@ describe('ActivityReport: câu không chấm điểm (RB-17a)', () => {
       ),
     ).toBeInTheDocument();
     expect(wrong.innerHTML).toContain('var(--warning)');
+  });
+});
+
+describe('ActivityReport: thêm đáp án chấp nhận cho câu điền (BR-25, RB-104)', () => {
+  const fillInReport: ActivityReportView = {
+    ...report,
+    questions: [
+      stat(0, 1),
+      stat(1, 0, {
+        type: 'FILL_IN',
+        correctIndex: undefined,
+        choiceCounts: [0, 0, 0, 0],
+        answerDistribution: [
+          { label: 'Thủ đô Hà Nội', count: 3, percentage: 100 },
+        ],
+      }),
+    ],
+  };
+  const path = '/live-sessions/s1/questions/1/accepted-answers';
+
+  beforeEach(() => {
+    apiMock.mockReset();
+    toastMock.mockReset();
+  });
+
+  async function openQuestions() {
+    render(<ActivityReport />);
+    await screen.findByText(tr(eReport, 'tabs.questions'));
+    await userEvent.click(
+      screen.getByRole('tab', { name: tr(eReport, 'tabs.questions') }),
+    );
+  }
+
+  it('chỉ câu điền có khung đáp án chấp nhận, hiện câu trả lời kèm số lượt', async () => {
+    apiMock.mockResolvedValue(fillInReport);
+    await openQuestions();
+
+    expect(
+      within(questionRow(1)).queryByText(tr(eReport, 'accepted.title')),
+    ).not.toBeInTheDocument();
+    const row = questionRow(2);
+    expect(
+      within(row).getByText(tr(eReport, 'accepted.title')),
+    ).toBeInTheDocument();
+    expect(within(row).getByText('Thủ đô Hà Nội')).toBeInTheDocument();
+    expect(
+      within(row).getByText(tr(eReport, 'accepted.responses', { count: 3 })),
+    ).toBeInTheDocument();
+  });
+
+  it('API còn trả 501 thì báo tính năng đang phát triển, màn không vỡ', async () => {
+    apiMock.mockImplementation((p: string) =>
+      p === path
+        ? Promise.reject(
+            new ApiError(501, 'NOT_IMPLEMENTED', 'TODO(SCRUM-249): chi tiết'),
+          )
+        : Promise.resolve(fillInReport),
+    );
+    await openQuestions();
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: tr(eReport, 'accepted.acceptAria', { answer: 'Thủ đô Hà Nội' }),
+      }),
+    );
+
+    expect(toastMock).toHaveBeenCalledWith(
+      tr(common, 'inDevelopment'),
+      'warning',
+    );
+    expect(
+      within(questionRow(2)).getByText('Thủ đô Hà Nội'),
+    ).toBeInTheDocument();
+  });
+
+  it('thêm đáp án mới: gửi POST, báo số bài được tăng điểm rồi tải lại báo cáo', async () => {
+    apiMock.mockImplementation((p: string) =>
+      p === path
+        ? Promise.resolve({
+            activityId: 's1',
+            type: 'LIVE',
+            questionIndex: 1,
+            acceptedAnswers: ['Hà Nội', 'Thủ đô Hà Nội'],
+            changedCount: 3,
+          })
+        : Promise.resolve(fillInReport),
+    );
+    await openQuestions();
+    const reportCalls = apiMock.mock.calls.length;
+
+    await userEvent.type(
+      screen.getByLabelText(tr(eReport, 'accepted.newLabel')),
+      'Thủ đô Hà Nội',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: tr(eReport, 'accepted.add') }),
+    );
+
+    expect(apiMock).toHaveBeenCalledWith(path, {
+      method: 'POST',
+      body: { answer: 'Thủ đô Hà Nội' },
+    });
+    expect(toastMock).toHaveBeenCalledWith(
+      tr(eReport, 'accepted.done', { answer: 'Thủ đô Hà Nội', count: 3 }),
+    );
+    expect(apiMock.mock.calls.length).toBeGreaterThan(reportCalls + 1);
+    const row = questionRow(2);
+    expect(
+      within(row).getByText(
+        tr(eReport, 'accepted.current', {
+          answers: 'Hà Nội · Thủ đô Hà Nội',
+          count: 2,
+          max: 10,
+        }),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(row).getByText(tr(eReport, 'accepted.isAccepted')),
+    ).toBeInTheDocument();
   });
 });

@@ -36,6 +36,8 @@ import { Forbidden, Gate } from './Gate';
 import { downloadCsv, hhmm, liveModeLabel } from './format';
 import { localeTag, tr, useT } from '@aquora/web-core/i18n';
 import { eReport } from '../../lib/i18n/messages/e-report';
+import { AcceptedAnswersPanel } from './AcceptedAnswersPanel';
+import { isFillInStat } from './acceptedAnswers';
 
 /** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
 const NAV = 'activities' as const;
@@ -395,24 +397,27 @@ export default function ActivityReport() {
                       ) : (
                         <span className="sm muted">{t('notGraded')}</span>
                       )}
-                      {((s.answerDistribution?.length ?? 0) > 0 ||
-                        (s.openEndedAnswers?.length ?? 0) > 0) && (
-                        <span
-                          className="cap muted"
-                          style={{ gridColumn: '2 / -1' }}
-                        >
-                          {s.answerDistribution?.length
-                            ? s.answerDistribution
-                                .map(
-                                  (choice) =>
-                                    `${choice.label}: ${choice.count} (${fmtPct(choice.percentage)})`,
-                                )
-                                .join(' · ')
-                            : t('openAnswers', {
-                                answers: s.openEndedAnswers?.join(' · ') ?? '',
-                              })}
-                        </span>
-                      )}
+                      {/* Câu điền: câu trả lời khác nhau hiện trong khung đáp án chấp nhận bên dưới. */}
+                      {!isFillInStat(s) &&
+                        ((s.answerDistribution?.length ?? 0) > 0 ||
+                          (s.openEndedAnswers?.length ?? 0) > 0) && (
+                          <span
+                            className="cap muted"
+                            style={{ gridColumn: '2 / -1' }}
+                          >
+                            {s.answerDistribution?.length
+                              ? s.answerDistribution
+                                  .map(
+                                    (choice) =>
+                                      `${choice.label}: ${choice.count} (${fmtPct(choice.percentage)})`,
+                                  )
+                                  .join(' · ')
+                              : t('openAnswers', {
+                                  answers:
+                                    s.openEndedAnswers?.join(' · ') ?? '',
+                                })}
+                          </span>
+                        )}
                       {s.explanation && (
                         <span
                           className="cap"
@@ -423,6 +428,16 @@ export default function ActivityReport() {
                         >
                           {t('explanation', { text: s.explanation })}
                         </span>
+                      )}
+                      {/* Thêm đáp án chấp nhận rồi chấm lại (BR-25, RB-104): bài giao, hoặc live đã kết thúc
+                          (báo cáo live chỉ có sau ENDED). Báo cáo chỉ chủ hoạt động mở được (RB-19). */}
+                      {type && isFillInStat(s) && (
+                        <AcceptedAnswersPanel
+                          type={type}
+                          activityId={id}
+                          stat={s}
+                          onRegraded={q.reload}
+                        />
                       )}
                     </li>
                   );
