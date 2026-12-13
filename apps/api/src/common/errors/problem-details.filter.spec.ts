@@ -253,6 +253,24 @@ describe('ProblemDetailsFilter', () => {
     warn.mockRestore();
   });
 
+  it('body-parser quá giới hạn trả 413 application/problem+json bằng tiếng Việt', () => {
+    const error = Object.assign(new Error('request entity too large'), {
+      type: 'entity.too.large',
+      status: 413,
+      statusCode: 413,
+    });
+
+    const { status, contentType, body } = render(error);
+
+    expect(status).toBe(413);
+    expect(contentType).toBe('application/problem+json');
+    expect(body).toMatchObject({
+      status: 413,
+      code: 'VALIDATION_FAILED',
+      detail: 'Dữ liệu gửi lên quá lớn.',
+    });
+  });
+
   it('HttpException 5xx của Nest: INTERNAL_ERROR, thông báo tiếng Việt, message gốc vào log lỗi', () => {
     const error = jest
       .spyOn(Logger.prototype, 'error')

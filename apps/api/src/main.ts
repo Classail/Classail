@@ -50,6 +50,8 @@ class CorsIoAdapter extends IoAdapter {
 async function bootstrap() {
   initErrorTracking();
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Đủ chứa quiz tối đa 100 câu cùng nội dung, lựa chọn và giải thích theo giới hạn DTO.
+  app.useBodyParser('json', { limit: '1mb' });
   const config = app.get(ConfigService<Env, true>);
   const origins = config
     .get('WEB_ORIGIN', { infer: true })
