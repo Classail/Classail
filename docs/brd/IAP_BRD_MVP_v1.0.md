@@ -471,7 +471,7 @@ Leaderboard chỉ ở cuối live (và bảng điểm giải đấu sau mỗi v�
 | **BR-ORG-01** | Đăng ký tổ chức | Người đại diện đăng ký tổ chức gói Enterprise (tên tổ chức, tên miền email tuỳ chọn) bằng một tài khoản chưa dùng để soạn quiz, dạy hay học; tài khoản đó thành tài khoản quản trị tổ chức và là quản trị viên đầu tiên (RB-44). Tên tổ chức không trùng tên tổ chức đã có, so không phân biệt hoa thường và khoảng trắng thừa; đổi tên tổ chức cũng theo quy tắc này. | Cao |
 | **BR-ORG-02** | Mời thành viên | Nhập một hoặc nhiều email, chọn vai trò trong tổ chức (Quản trị, Giảng viên, Người học); hệ thống cho biết email nào đã có tài khoản trước khi gửi, và chặn email không hợp vai trò theo RB-44. | Cao |
 | **BR-ORG-03** | Theo dõi lời mời | Xem trạng thái từng thành viên: đã tham gia, chờ chấp nhận, chưa kích hoạt, đã từ chối; gửi lại hoặc mời lại; đổi vai trò giữa Giảng viên và Người học; loại khỏi tổ chức. | Cao |
-| **BR-ORG-04** | Phía người được mời | Email đã có tài khoản: nhận email mời và thông báo trong ứng dụng, chấp nhận hoặc từ chối. Email chưa có tài khoản: tài khoản được tạo, người nhận kích hoạt bằng liên kết rồi chấp nhận hoặc từ chối. | Cao |
+| **BR-ORG-04** | Phía người được mời | Email đã có tài khoản: nhận thông báo lời mời trong ứng dụng, chấp nhận hoặc từ chối (không gửi email). Email chưa có tài khoản: tài khoản được tạo, người nhận kích hoạt bằng liên kết rồi chấp nhận hoặc từ chối. | Cao |
 
 Tài khoản thường không thuộc tổ chức nào vẫn soạn quiz, xuất bản (kể cả công khai) và tổ chức live bằng PIN. Lớp, giao bài và giao diện Người học chỉ có trong tổ chức: vai trò Giảng viên mở lớp và giao bài, vai trò Người học mở việc vào lớp bằng mã, làm bài được giao và live lớp (RB-46). Vai trò không hạn chế việc soạn quiz của tài khoản thường. Vai trò Quản trị thì khác: nó thuộc về tài khoản quản trị tổ chức, tài khoản chỉ dùng cổng quản trị (RB-43, RB-44). Từ v1.1, tài khoản thường mở được không gian cá nhân để tạo lớp mà không cần tổ chức (mục 7.9).
 
@@ -984,4 +984,4 @@ Bản phát hành v1.0 hoàn thiện vòng công việc của giảng viên: so�
 
 [\[R4\] Quiz.com Trang chủ](https://quiz.com/)
 
-Nguồn sản phẩm được khảo sát ngày 28/10/2026. 
+Nguồn sản phẩm được khảo sát ngày 28/10/2026.

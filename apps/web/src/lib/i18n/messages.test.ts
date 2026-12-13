@@ -2,6 +2,7 @@ import { tr, useLocale } from '@aquora/web-core/i18n';
 import { aAccount } from './messages/a-account';
 import { cLearner } from './messages/c-learner';
 import { dQuizHost } from './messages/d-quiz-host';
+import { cAdmin } from './messages/c-admin';
 
 // Chữ số ít/số nhiều của các nhóm chữ ở web (khung i18n ở @aquora/web-core có test riêng).
 describe('tr: chữ tiếng Anh có số ít/số nhiều đúng, tiếng Việt giữ nguyên', () => {
@@ -33,5 +34,14 @@ describe('tr: chữ tiếng Anh có số ít/số nhiều đúng, tiếng Việt
   it('không còn khoá mô tả cứng "4 lựa chọn mỗi câu" ở màn giới thiệu bài', () => {
     expect('choicesPer' in cLearner.en.intro).toBe(false);
     expect('choicesPer' in cLearner.vi.intro).toBe(false);
+  });
+
+  it('mô tả lời mời TH1 và quyền theo vai trò đúng ở cả hai ngôn ngữ', () => {
+    expect(cAdmin.vi.invite.kind.TH1.note).toContain('thông báo của app');
+    expect(cAdmin.en.invite.kind.TH1.note).toContain('app notifications');
+    expect(cAdmin.vi.members.roleNote).toContain('tạo lớp, giao bài');
+    expect(cAdmin.vi.members.roleNote).toContain('vào lớp và làm bài');
+    expect(cAdmin.en.members.roleNote).toContain('creating classes');
+    expect(cAdmin.en.members.roleNote).toContain('joining classes');
   });
 });
