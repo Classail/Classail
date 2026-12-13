@@ -1163,6 +1163,32 @@ export class LiveService {
       }
     }
     this.assertWaiting(session.status);
+    let tournamentPlayerName: string | null = null;
+    if (session.tournamentRound) {
+      if (!user) {
+        throw new AppError(
+          'UNAUTHENTICATED',
+          'Cần đăng nhập để tham gia vòng giải đấu.',
+        );
+      }
+      const tp = await this.repo.findTournamentParticipant?.(
+        session.tournamentRound.tournamentId,
+        user.id,
+      );
+      if (!tp) {
+        throw new AppError(
+          'NOT_A_TOURNAMENT_PLAYER',
+          'Bạn không phải người chơi của giải đấu này.',
+        );
+      }
+      if (tp.eliminatedAfterRound !== null) {
+        throw new AppError(
+          'TOURNAMENT_ELIMINATED',
+          'Bạn đã bị loại khỏi giải đấu.',
+        );
+      }
+      tournamentPlayerName = tp.name;
+    }
     const student =
       session.kind === 'CLASS' && session.classId && identifierValue
         ? await this.repo.findStudent(session.classId, {
@@ -1170,12 +1196,13 @@ export class LiveService {
           })
         : null;
     const name = (
-      session.kind === 'CLASS'
+      tournamentPlayerName?.trim().slice(0, 16) ??
+      (session.kind === 'CLASS'
         ? ((displayField ? dto.formAnswers?.[displayField.id] : user?.name) ??
           user?.name ??
           dto.name ??
           '')
-        : (dto.name ?? '')
+        : (dto.name ?? ''))
     ).trim();
     if (!name || name.length > 16)
       throw new AppError(

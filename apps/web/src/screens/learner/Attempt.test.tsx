@@ -14,6 +14,7 @@ jest.mock('@aquora/web-core/router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
   useNavigate: () => jest.fn(),
   useParams: () => ({ aid: 'asg-csc10004' }),
+  useSearchParams: () => [new URLSearchParams()],
 }));
 
 jest.mock('@aquora/web-core/session', () => ({

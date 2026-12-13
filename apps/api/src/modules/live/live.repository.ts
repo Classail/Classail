@@ -21,6 +21,7 @@ import type {
 export type LiveSessionWithQuiz = LiveSession & {
   quiz: Pick<Quiz, 'title'>;
   classroom?: { orgId: string } | null;
+  tournamentRound?: { tournamentId: string } | null;
 };
 
 /** Người tham gia kèm các đáp án đã ghi nhận (answeredCurrent, myChoice, kiểm tra gửi lặp). */
@@ -172,6 +173,12 @@ export interface LiveRepository {
 
   /** Tài khoản đang có trong danh sách lớp (class_members, removedAt null) (RB-22). */
   isInClassRoster(classId: string, accountId: string): Promise<boolean>;
+
+  /** Người chơi của giải đấu khi phiên live là một vòng giải (RB-112). */
+  findTournamentParticipant?(
+    tournamentId: string,
+    accountId: string,
+  ): Promise<{ name: string; eliminatedAfterRound: number | null } | null>;
 
   // ---------- Phiên ----------
 

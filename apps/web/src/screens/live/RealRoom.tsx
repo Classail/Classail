@@ -16,7 +16,11 @@ import type {
   ParticipantStateView,
 } from '@aquora/contracts';
 import { Check, Minus, X } from 'lucide-react';
-import { useNavigate, useParams } from '@aquora/web-core/router';
+import {
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from '@aquora/web-core/router';
 import { GuestShell } from '../../shells';
 import {
   Avatar,
@@ -54,8 +58,14 @@ import { useSoundPlayer } from '@/lib/sound/useSound';
 import { PLAYER_SOUNDS } from './liveSounds';
 import { SoundControl } from './SoundControl';
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default function RealRoom() {
   const { sid = '' } = useParams();
+  const [sp] = useSearchParams();
+  const rawTid = sp.get('tournamentId');
+  const tournamentId = rawTid && UUID_RE.test(rawTid) ? rawTid : null;
   const nav = useNavigate();
   const t = useT(bLivePlayer);
   const tc = useT(common);
@@ -316,7 +326,7 @@ export default function RealRoom() {
       }
     }
     clearParticipantToken(sid);
-    nav(P.enter);
+    nav(tournamentId ? P.tournament(tournamentId) : P.enter);
   };
   const answer = async (value: number | AnswerValue) => {
     if (
@@ -485,7 +495,7 @@ export default function RealRoom() {
               disabled={busy}
               onClick={() => void leave()}
             >
-              {t('home')}
+              {tournamentId ? t('backToTournament') : t('home')}
             </Button>
           </>
         ) : undefined
@@ -647,7 +657,13 @@ export default function RealRoom() {
             ) : (
               <p role="status">{t('room.loadingResults')}</p>
             )}
-            <Button to={P.enter}>{t('home')}</Button>
+            {tournamentId ? (
+              <Button to={P.tournament(tournamentId)}>
+                {t('backToTournament')}
+              </Button>
+            ) : (
+              <Button to={P.enter}>{t('home')}</Button>
+            )}
           </>
         )}
       </div>

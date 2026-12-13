@@ -1,0 +1,432 @@
+/* Giải đấu (F61): chỉ bố cục riêng của các màn giải; nút, thẻ, nhãn, bảng dùng class chung ở clay.css. */
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.footerActions {
+  display: grid;
+  gap: 10px;
+}
+.footerActions > * {
+  width: 100%;
+}
+
+.learnerHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.learnerHead p {
+  max-width: 64ch;
+}
+
+.scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.scope svg {
+  flex: none;
+}
+
+/* Danh sách */
+.filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.group + .group {
+  margin-top: 32px;
+}
+.groupTitle {
+  margin-bottom: 12px;
+}
+.rows {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: center;
+}
+.rowMain {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.rowName {
+  color: var(--ink);
+  text-decoration: none;
+}
+.rowName:hover {
+  text-decoration: underline;
+}
+.rowSide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Dải vòng: mỗi vòng một đoạn, đã xong tô đặc, đang chạy viền đậm, chưa mở để trống. */
+.track {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+.trackStep {
+  width: 28px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.trackEnded {
+  background: var(--sea-sky);
+}
+.trackRunning {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--sea-sky);
+}
+
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+  .rowSide {
+    justify-content: flex-start;
+  }
+}
+
+/* Trang một giải */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  margin-bottom: 24px;
+}
+.fact {
+  flex: 1 1 160px;
+  padding: 16px 20px;
+  display: grid;
+  gap: 2px;
+}
+.fact + .fact {
+  border-left: 1.5px solid var(--border);
+}
+.factValue {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 36px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.factCode {
+  letter-spacing: 0.08em;
+}
+.factCodeRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 640px) {
+  .fact + .fact {
+    border-left: 0;
+    border-top: 1.5px solid var(--border);
+  }
+  .fact {
+    flex-basis: 100%;
+    padding: 12px 16px;
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.layout > * {
+  min-width: 0;
+}
+
+.panel {
+  padding: 20px;
+}
+.panelHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.panelSub {
+  margin-bottom: 16px;
+}
+
+/* Các vòng: danh sách có thứ tự, số vòng nối nhau bằng một đường dọc. */
+.rounds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.round {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 20px;
+}
+.round:last-child {
+  padding-bottom: 0;
+}
+.round:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 17px;
+  top: 38px;
+  bottom: 2px;
+  width: 2px;
+  background: var(--border);
+}
+.roundNo {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  border: 2px solid var(--border-strong);
+  color: var(--text-muted);
+  background: var(--surface);
+}
+.roundNoEnded {
+  border-color: var(--sea-sky);
+  background: var(--sea-sky);
+  color: var(--sea-ink);
+}
+.roundNoRunning {
+  border-color: var(--live);
+  color: var(--live);
+}
+.roundBody {
+  display: grid;
+  gap: 4px;
+  padding-top: 6px;
+}
+.roundTitle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.keep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+/* Bảng xếp hạng */
+.tableWrap {
+  overflow-x: auto;
+  margin: 0 -20px;
+  padding: 0 20px;
+}
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.total {
+  text-align: right;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.me td {
+  background: var(--role-bg);
+}
+.out td {
+  color: var(--text-muted);
+}
+.nameCell {
+  display: grid;
+  gap: 2px;
+  min-width: 140px;
+}
+.youTag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--role-ink);
+  border: 1px solid var(--role-ink);
+}
+.roundsInline {
+  display: none;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* Điện thoại: bỏ cột từng vòng, ghi điểm từng vòng dưới tên để bảng không phải cuộn ngang. */
+@media (max-width: 640px) {
+  .roundCol {
+    display: none;
+  }
+  .roundsInline {
+    display: block;
+  }
+}
+.outNote {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Vạch cắt top N: một dây nét đứt chắn ngang bảng, nhãn nằm giữa dây. */
+.cut td {
+  padding: 6px 12px;
+  border-bottom: 0;
+}
+.cut:hover td {
+  background: transparent;
+}
+.cutLine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--primary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cutLine::before,
+.cutLine::after {
+  content: '';
+  flex: 1;
+  border-top: 2px dashed currentColor;
+}
+
+/* Tạo giải */
+.form {
+  display: grid;
+  gap: 24px;
+  max-width: 760px;
+}
+.section {
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+}
+.checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 4px 16px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+  flex: none;
+}
+.roundEdit {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: end;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.roundEdit:first-child {
+  border-top: 0;
+}
+.roundEditNo {
+  padding-bottom: 12px;
+}
+@media (max-width: 640px) {
+  .roundEdit {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .roundEditNo {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+  }
+}
+.formFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Vào giải bằng mã */
+.join {
+  max-width: 480px;
+  padding: 24px;
+  display: grid;
+  gap: 16px;
+}
+.codeInput input {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.note svg {
+  flex: none;
+  margin-top: 2px;
+}

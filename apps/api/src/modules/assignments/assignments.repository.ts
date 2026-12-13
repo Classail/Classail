@@ -23,6 +23,7 @@ import type {
 /** Bài giao kèm lớp (null khi giao bằng link): tên để hiển thị, orgId để kiểm tra vai trò (RB-46). */
 export type AssignmentRecord = Assignment & {
   classroom: Pick<Classroom, 'name' | 'orgId'> | null;
+  tournamentRound?: { tournamentId: string } | null;
 };
 
 /**
