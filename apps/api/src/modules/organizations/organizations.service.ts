@@ -65,9 +65,25 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Gửi lại email kích hoạt tối đa 5 lần mỗi giờ cho một người (RB-57). */
-const ACTIVATION_RESEND_LIMIT = RATE_LIMITS.resendEmail.limit;
+export const ACTIVATION_RESEND_LIMIT = RATE_LIMITS.resendEmail.limit;
 const ACTIVATION_RESEND_WINDOW_MS =
   RATE_LIMITS.resendEmail.windowSeconds * 1000;
+
+/**
+ * Số lần đã gửi lại email kích hoạt cho một người trong cửa sổ RB-57 hiện tại, đọc từ activation_sent_at và
+ * activation_send_count của dòng org_members; lần gửi gần nhất quá một giờ thì đếm lại từ 0. Dùng chung cho
+ * route công khai, mời lại của tổ chức và gửi lại của lớp (ClassesService).
+ */
+export function activationResendsInWindow(
+  member: { activationSentAt: Date | null; activationSendCount: number },
+  now: Date,
+): number {
+  if (!member.activationSentAt) return 0;
+  return now.getTime() - member.activationSentAt.getTime() <
+    ACTIVATION_RESEND_WINDOW_MS
+    ? member.activationSendCount
+    : 0;
+}
 
 /** Một email sau khi phân loại; `item` là dòng trả về, invite() đổi outcome thành FAILED khi ghi lỗi. */
 interface ClassifiedInvitation {
@@ -493,7 +509,7 @@ export class OrganizationsService {
     let token: string | null = null;
     let activationTokenHash: string | null = null;
     if (nextStatus === 'INACTIVE') {
-      const sentInWindow = this.activationResendCount(member, now);
+      const sentInWindow = activationResendsInWindow(member, now);
       if (sentInWindow >= ACTIVATION_RESEND_LIMIT) {
         throw new AppError(
           'ACTIVATION_RESEND_LIMIT',
@@ -695,11 +711,7 @@ export class OrganizationsService {
     if (!target) return accepted;
 
     const now = this.clock.now();
-    const inWindow =
-      target.activationSentAt !== null &&
-      now.getTime() - target.activationSentAt.getTime() <
-        ACTIVATION_RESEND_WINDOW_MS;
-    const sentInWindow = inWindow ? target.activationSendCount : 0;
+    const sentInWindow = activationResendsInWindow(target, now);
     if (sentInWindow >= ACTIVATION_RESEND_LIMIT) return accepted;
 
     const token = newToken();
@@ -887,18 +899,6 @@ export class OrganizationsService {
   /** Gốc liên kết trong email: giá trị đầu của WEB_ORIGIN (nhiều giá trị cách nhau bằng dấu phẩy). */
   private webOrigin(): string {
     return this.config.get('WEB_ORIGIN', { infer: true }).split(',')[0].trim();
-  }
-
-  /** Số lần gửi lại của một người trong cửa sổ RB-57 hiện tại. */
-  private activationResendCount(
-    member: { activationSentAt?: Date | null; activationSendCount?: number },
-    now: Date,
-  ): number {
-    if (!member.activationSentAt) return 0;
-    return now.getTime() - member.activationSentAt.getTime() <
-      ACTIVATION_RESEND_WINDOW_MS
-      ? (member.activationSendCount ?? 0)
-      : 0;
   }
 
   /** Phát sau khi ghi thành công; không đưa thông tin cá nhân hoặc nội dung bài vào audit. */

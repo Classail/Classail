@@ -1208,7 +1208,9 @@ describe('OrganizationsService', () => {
           activationSendCount: 3,
         }),
       );
-      repo.renewInvitation.mockResolvedValue(mockMember({ status: 'INACTIVE' }));
+      repo.renewInvitation.mockResolvedValue(
+        mockMember({ status: 'INACTIVE' }),
+      );
 
       await service.resendInvitation(YEN, ORG_ID, 'm1');
 
@@ -1244,7 +1246,9 @@ describe('OrganizationsService', () => {
           activationSendCount: 5,
         }),
       );
-      repo.renewInvitation.mockResolvedValue(mockMember({ status: 'INACTIVE' }));
+      repo.renewInvitation.mockResolvedValue(
+        mockMember({ status: 'INACTIVE' }),
+      );
 
       await service.resendInvitation(YEN, ORG_ID, 'm1');
 

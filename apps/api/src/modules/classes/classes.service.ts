@@ -17,11 +17,7 @@ import type {
   Paginated,
   RotateCodeResponse,
 } from '@aquora/contracts';
-import {
-  RATE_LIMITS,
-  validateLiveForm,
-  type LiveForm,
-} from '@aquora/contracts';
+import { validateLiveForm, type LiveForm } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
   hashToken,
@@ -37,7 +33,11 @@ import {
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
-import { INVITATION_TTL_MS } from '../organizations/organizations.service';
+import {
+  ACTIVATION_RESEND_LIMIT,
+  INVITATION_TTL_MS,
+  activationResendsInWindow,
+} from '../organizations/organizations.service';
 import { PlansService } from '../platform-system/plans.service';
 import type {
   AddClassMemberDto,
@@ -65,8 +65,6 @@ import {
 } from './classes.repository';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const ACTIVATION_RESEND_LIMIT = RATE_LIMITS.resendEmail.limit;
-const ACTIVATION_RESEND_WINDOW_MS = RATE_LIMITS.resendEmail.windowSeconds * 1000;
 
 /** Dữ liệu batch-load cho một lần kiểm tra danh sách sinh viên (loadImportContext). */
 type ImportContext = Awaited<ReturnType<ClassesService['loadImportContext']>>;
@@ -1061,7 +1059,7 @@ export class ClassesService {
 
     const target = members[0];
     const now = this.clock.now();
-    const sentInWindow = this.activationResendCount(target, now);
+    const sentInWindow = activationResendsInWindow(target, now);
     if (sentInWindow >= ACTIVATION_RESEND_LIMIT)
       throw new AppError(
         'ACTIVATION_RESEND_LIMIT',
@@ -1112,7 +1110,7 @@ export class ClassesService {
 
     let resentCount = 0;
     for (const m of members) {
-      const sentInWindow = this.activationResendCount(m, now);
+      const sentInWindow = activationResendsInWindow(m, now);
       if (sentInWindow >= ACTIVATION_RESEND_LIMIT) continue;
 
       const token = newToken();
@@ -1142,18 +1140,6 @@ export class ClassesService {
     }
 
     return { resentCount };
-  }
-
-  /** Số lần gửi lại của một người trong cửa sổ RB-57 hiện tại. */
-  private activationResendCount(
-    member: { activationSentAt?: Date | null; activationSendCount?: number },
-    now: Date,
-  ): number {
-    if (!member.activationSentAt) return 0;
-    return now.getTime() - member.activationSentAt.getTime() <
-      ACTIVATION_RESEND_WINDOW_MS
-      ? (member.activationSendCount ?? 0)
-      : 0;
   }
 
   private requireActiveOrganization(user: AuthUser): string {
