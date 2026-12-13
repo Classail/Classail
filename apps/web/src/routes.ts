@@ -88,6 +88,18 @@ export const P = {
   examSeating: (id: string) => `/teacher/exam-seatings/${id}`, // F45 đến F47: buổi thi
   examClock: '/teacher/exam-clock', // F48: đồng hồ phòng thi trình chiếu
 
+  // Giải đấu trong tổ chức, lớp (F61, BR-31): mọi thành viên tổ chức, ẩn sau cờ FEATURES.tournaments.
+  // `scope` lọc danh sách theo phạm vi: `org` hoặc id lớp.
+  tournaments: (scope?: string) =>
+    scope ? `/tournaments?scope=${encodeURIComponent(scope)}` : '/tournaments',
+  tournamentNew: (scope?: string) =>
+    scope
+      ? `/tournaments/new?scope=${encodeURIComponent(scope)}`
+      : '/tournaments/new',
+  tournamentJoin: (code?: string) =>
+    code ? `/tournaments/join?code=${code}` : '/tournaments/join',
+  tournament: (id: string) => `/tournaments/${id}`,
+
   // Host live (T-05 → T-07 theo trạng thái phiên)
   host: (sid: string) => `/host/${sid}`,
 

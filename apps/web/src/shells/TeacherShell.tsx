@@ -9,6 +9,7 @@ import {
   Gamepad2,
   KeyRound,
   Play,
+  Trophy,
   User,
   Users,
 } from 'lucide-react';
@@ -38,6 +39,7 @@ export type TeacherNavId =
   | 'classes'
   | 'games'
   | 'examRooms'
+  | 'tournaments'
   | 'members';
 
 export type TeacherNav = TeacherNavId;
@@ -88,7 +90,19 @@ export function TeacherShell({
   const activeId = active && navId(active);
   const items: { id: TeacherNavId; icon: typeof User; to: string }[] =
     role === 'admin'
-      ? [{ id: 'members', icon: Users, to: P.orgMembers }]
+      ? [
+          { id: 'members', icon: Users, to: P.orgMembers },
+          // Quản trị tổ chức tạo giải cấp tổ chức (BR-31, RB-111); ẩn sau cờ (lib/features.ts).
+          ...(FEATURES.tournaments
+            ? [
+                {
+                  id: 'tournaments' as const,
+                  icon: Trophy,
+                  to: P.tournaments(),
+                },
+              ]
+            : []),
+        ]
       : [
           { id: 'quiz', icon: BookOpen, to: P.quizzes },
           { id: 'activities', icon: Play, to: P.activities },
@@ -107,6 +121,16 @@ export function TeacherShell({
                         id: 'examRooms' as const,
                         icon: DoorOpen,
                         to: P.examRooms,
+                      },
+                    ]
+                  : []),
+                // Giải đấu trong tổ chức, lớp (BR-31): giảng viên tạo, dẫn giải của lớp mình.
+                ...(FEATURES.tournaments
+                  ? [
+                      {
+                        id: 'tournaments' as const,
+                        icon: Trophy,
+                        to: P.tournaments(),
                       },
                     ]
                   : []),
