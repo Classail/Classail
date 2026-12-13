@@ -52,7 +52,10 @@ export default function JoinRoom() {
   const initial = (sp.get('pin') ?? '').replace(/\D/g, '').slice(0, 6);
   const prefilled = initial.length === 6;
   const [pin, setPin] = useState(initial);
-  const [name, setName] = useState('');
+  // Chủ phòng bấm "Tham gia trên thiết bị này" (RB-130): tên điền sẵn tên tài khoản, sửa được.
+  const [name, setName] = useState(() =>
+    (sp.get('name') ?? '').trim().slice(0, LIVE_NAME_MAX_LENGTH),
+  );
   /** Câu báo cho trình đọc màn hình sau khi bấm "Tên ngẫu nhiên" (ô tên không nhận focus nên cần báo). */
   const [randomNameNote, setRandomNameNote] = useState('');
   const [formAnswers, setFormAnswers] = useState<LiveFormAnswers>({});

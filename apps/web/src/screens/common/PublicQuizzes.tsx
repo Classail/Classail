@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Play, Search, Users } from 'lucide-react';
+import { Search, Users } from 'lucide-react';
 import type { Paginated, PublicQuizSummary } from '@aquora/contracts';
 import {
   Button,
@@ -22,6 +22,7 @@ import { useIsMobile } from '../../lib/useIsMobile';
 import { localeTag, useT } from '@aquora/web-core/i18n';
 import { QuizCover } from './QuizCover';
 import { QuizRatingBadge } from './QuizRating';
+import { PlayQuizActions } from './PlayPublicQuiz';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 
 /** Số quiz mỗi lần tải ở trang Khám phá; nút Tải thêm lấy trang tiếp theo. */
@@ -51,13 +52,19 @@ export function usePublicQuizzes(pageSize: number) {
 const fmt = (n: number) => n.toLocaleString(localeTag());
 
 /**
- * Thẻ quiz công khai (Quiz công khai, Trang chủ người học, Landing). Nút Chơi thử không hiện thường trực: rê chuột
- * hoặc Tab vào thẻ thì nội dung mờ đi, lớp phủ tối nhẹ và nút hiện ở giữa. Màn cảm ứng chạm vào thẻ là mở trang tự
- * chơi (nút giãn phủ cả thẻ, nút Play nhỏ ở góc ảnh bìa báo hiệu chạm được). Ảnh bìa (RB-101) nằm dưới lớp phủ, cũng
- * mờ khi rê chuột. Thẻ không hiện mô tả quiz (chỉ ảnh bìa, tên, tác giả, số câu, lượt chơi, đánh giá); mô tả xem ở
- * trang tự chơi. Kiểu ở `.quiz-card` trong `styles/app.css`.
+ * Thẻ quiz công khai (Quiz công khai, Trang chủ người học, Landing): ảnh bìa (RB-101), tên, tác giả, số câu, lượt chơi,
+ * đánh giá. Thẻ không hiện mô tả quiz; mô tả xem ở trang tự chơi. Rê chuột hoặc Tab vào thẻ thì nội dung mờ đi và hai
+ * nút hiện trên lớp phủ (BR-42, RB-129): **Chơi** mở phòng live chơi cùng bạn bè, **Tự chơi** tới trang tự chơi; màn
+ * cảm ứng không rê được nên hai nút nằm sẵn ở đáy thẻ (`PlayQuizActions`). `onGone`: quiz vừa thôi
+ * công khai khi bấm Chơi, nơi chứa thẻ tải lại danh sách. Kiểu ở `.quiz-card` trong `styles/app.css`.
  */
-export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
+export function PublicQuizCard({
+  quiz,
+  onGone,
+}: {
+  quiz: PublicQuizSummary;
+  onGone?: () => void;
+}) {
   const t = useT(bPublic);
   return (
     <Card className="quiz-card" style={{ minWidth: 0 }}>
@@ -96,18 +103,7 @@ export function PublicQuizCard({ quiz }: { quiz: PublicQuizSummary }) {
           </div>
         </div>
       </div>
-      <span className="quiz-card-badge" aria-hidden="true">
-        <Ic i={Play} size={18} />
-      </span>
-      <div className="quiz-card-play">
-        <Button
-          icon={Play}
-          to={P.practice(quiz.id)}
-          aria-label={t('quizzes.tryItLabel', { title: quiz.title })}
-        >
-          {t('quizzes.tryIt')}
-        </Button>
-      </div>
+      <PlayQuizActions quizId={quiz.id} title={quiz.title} onGone={onGone} />
     </Card>
   );
 }
@@ -160,7 +156,7 @@ export function PublicQuizSection({ limit = 6 }: { limit?: number }) {
       {page && (
         <div style={grid}>
           {page.data.slice(0, limit).map((quiz) => (
-            <PublicQuizCard key={quiz.id} quiz={quiz} />
+            <PublicQuizCard key={quiz.id} quiz={quiz} onGone={q.retry} />
           ))}
         </div>
       )}
@@ -258,6 +254,12 @@ export function ExplorePage() {
   const shown = [...(q.data?.data ?? []), ...extra.items];
   const total = q.data?.meta.total ?? 0;
 
+  /** Quiz vừa thôi công khai (bấm Chơi nhận QUIZ_NOT_PUBLIC): bỏ các trang đã tải thêm, tải lại từ trang 1. */
+  function reload() {
+    setMore({ search, items: [], page: 1 });
+    q.retry();
+  }
+
   async function loadMore() {
     setLoadingMore(true);
     setMoreFailed(false);
@@ -340,7 +342,7 @@ export function ExplorePage() {
           )}
           <div style={grid}>
             {shown.map((quiz) => (
-              <PublicQuizCard key={quiz.id} quiz={quiz} />
+              <PublicQuizCard key={quiz.id} quiz={quiz} onGone={reload} />
             ))}
           </div>
           {shown.length < total && (

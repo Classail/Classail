@@ -65,7 +65,7 @@ Phạm vi: mở phiên live mở và live lớp, PIN, link và mã QR, khách v�
 - Tự động: Đã có: `apps/api-e2e/src/live/live-flow.spec.ts` (Hà tạo phòng: PIN 6 chữ số, phòng chờ và mở cho khách (T-04, RB-06)); mặc định chế độ và thời lượng ở `apps/api/src/modules/live/live.service.spec.ts` (dùng chế độ giáo viên và 30 giây khi không gửi cấu hình (RB-25))
 - Tiền điều kiện: Hà đăng nhập; quiz "Ôn tập C++ cơ bản" đã xuất bản.
 - Bước:
-  1. Mở `/quizzes/{quizId}/host`, chọn "Quiz trực tiếp", Đối tượng "Mở bằng mã PIN", giữ mặc định "Giáo viên chuyển câu" và thời gian mỗi câu, bấm "Tạo phiên".
+  1. Mở `/quizzes/{quizId}/host`, chọn "Quiz trực tiếp", Đối tượng "Mở bằng mã PIN", giữ mặc định "Chủ phiên chuyển câu" và thời gian mỗi câu, bấm "Tạo phiên".
   2. Gọi `GET /live-sessions/{id}` bằng token của Hà.
   3. Gọi `GET /live-rooms/{pin}` không đăng nhập.
 - Kết quả mong đợi:
@@ -860,7 +860,7 @@ Phạm vi: mở phiên live mở và live lớp, PIN, link và mã QR, khách v�
   3. Huy gọi `GET /live-sessions/{id}/report`.
 - Kết quả mong đợi:
   1. 409 `LIVE_NOT_ENDED`.
-  2. Báo cáo có từng người, từng câu, chế độ "Giáo viên chuyển câu"; người đúng 2 câu có độ chính xác 50% (chia cho 4 câu); câu 3, 4 tính chưa trả lời, tách riêng với sai.
+  2. Báo cáo có từng người, từng câu, chế độ "Chủ phiên chuyển câu"; người đúng 2 câu có độ chính xác 50% (chia cho 4 câu); câu 3, 4 tính chưa trả lời, tách riêng với sai.
   3. 403 `NOT_OWNER`.
 
 ## TC-LIV-043: Phân quyền điều khiển phiên

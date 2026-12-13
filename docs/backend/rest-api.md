@@ -613,8 +613,6 @@ Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/p
 
 Giải đấu nhiều vòng (BRD v1.0 BR-31, RB-111 đến RB-113, DR-32, AC-50). **Mọi endpoint trả `501 NOT_IMPLEMENTED` tới khi SCRUM-278 xong; làm trên nhánh riêng, không chặn v1.0.** Kiểu request, response và hằng số: `libs/shared/contracts/src/lib/tournaments.ts`. Quy tắc chi tiết: JSDoc "Quy tắc" ở `apps/api/src/modules/tournaments/tournaments.service.ts`. Request mẫu: `apps/api/http/tournaments.http`.
 
-> **Phạm vi đổi ngày 13/12/2026 (BRD BR-31, RB-43, RB-111):** giải chỉ dành cho thành viên một tổ chức hoặc một lớp, không có giải công khai. Giải cấp lớp do giảng viên quản lý lớp tạo; giải cấp tổ chức do quản trị tổ chức tạo và chọn giảng viên dẫn giải. Người ngoài phạm vi không vào được, kể cả có mã. Bảng dưới còn mô tả mô hình cũ (ai cũng tạo, vào bằng mã) và sẽ sửa cùng hợp đồng trong `libs/shared/contracts/src/lib/tournaments.ts`. Giao diện khung đang ở `apps/web/src/screens/tournaments/`, ẩn sau cờ `NEXT_PUBLIC_TOURNAMENTS`.
-
 Mọi route cần đăng nhập (khách không vào được giải); tài khoản quản trị tổ chức nhận `403 REGULAR_ACCOUNT_ONLY` (RB-43). Giải không thuộc tổ chức nên không cần vai trò Giảng viên. "Chủ giải" là người tạo giải; "Người chơi" là tài khoản đã vào giải bằng mã, kể cả đã bị loại.
 
 | Phương thức | Đường dẫn                                                  | Quyền                | Việc                                                                                                                                                               | Quy tắc        |

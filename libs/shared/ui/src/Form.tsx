@@ -207,14 +207,17 @@ export function Radio({
   );
 }
 
+/** Công tắc bật tắt. `disabled` khoá thật trên nút (không nhận focus, trình đọc màn hình báo đã khoá). */
 export function Switch({
   checked,
   onChange,
   label,
+  disabled,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label: string;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -222,6 +225,7 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
       style={{
         width: 52,
@@ -231,7 +235,8 @@ export function Switch({
         background: checked ? 'var(--c-primary)' : 'var(--c-disabled)',
         padding: 0,
         position: 'relative',
-        cursor: 'pointer',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.5 : undefined,
         flex: 'none',
         boxShadow: 'inset 0 1px 2px rgba(31,27,58,.12)',
       }}

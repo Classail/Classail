@@ -539,7 +539,7 @@ Mô-đun này gồm: chủ quiz bật Công khai khi xuất bản hoặc ở tra
 - Tự động: Ứng viên: Web e2e
 - Tiền điều kiện: quiz "CSC10004 · Ôn tập ngăn xếp" 4 câu một đáp án của `canhan@hcmus.edu.vn` đã được duyệt công khai; `plays` hiện là 0.
 - Bước:
-  1. Khách (chưa đăng nhập) mở `http://localhost:3000/`, thấy thẻ quiz, bấm "Chơi thử".
+  1. Khách (chưa đăng nhập) mở `http://localhost:3000/`, thấy thẻ quiz, bấm "Tự chơi".
   2. Bấm "Bắt đầu". Câu 1, 2, 3 chọn đáp án đúng; câu 4 chọn sai. Sau mỗi câu bấm "Câu tiếp", câu cuối bấm "Xem kết quả".
   3. Chủ quiz xem `/activities` và báo cáo của mình; gọi `GET /quizzes/{quizId}`.
 - Kết quả mong đợi:
