@@ -17,7 +17,14 @@ import type { NextFunction, Request, Response } from 'express';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 import { isIP } from 'node:net';
-import { type Observable, catchError, from, mergeMap, throwError } from 'rxjs';
+import {
+  type Observable,
+  catchError,
+  from,
+  map,
+  mergeMap,
+  throwError,
+} from 'rxjs';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import type { AuthUser } from '../auth/auth-user';
 import { AppError } from '../errors/app-error';
@@ -163,6 +170,7 @@ type RateLimitedRequest = Request & { user?: AuthUser };
  * Interceptor toàn cục: chạy sau guard xác thực (biết tài khoản) và trước interceptor đọc file của route
  * (vượt ngưỡng thì không nhận file). Quy tắc `by: 'account'` mà người gọi chưa đăng nhập thì đếm theo IP.
  * Quy tắc `countOnly: 'failures'` chỉ tính lần gọi bị lỗi 4xx (dò PIN), để cả lớp chung một IP vẫn vào được.
+ * Quy tắc `countOnly: 'created'` chỉ tính lần gọi trả 201; route đặt 200 khi trả lại bản ghi đã có thì không tính.
  */
 @Injectable()
 export class RateLimitInterceptor implements NestInterceptor {
@@ -204,8 +212,28 @@ export class RateLimitInterceptor implements NestInterceptor {
       );
     };
 
+    // Chỉ đếm lần tạo mới (201): lần trả lại bản ghi đã có (200, như bấm Chơi lại vào phòng CHỜ cũ) không tính. Kiểm
+    // số đếm trước rồi tăng sau khi thành công, nên vài request song song có thể vượt ngưỡng một chút, như `failures`.
+    if (rule.countOnly === 'created')
+      return from(this.store.peek(key, now)).pipe(
+        mergeMap(({ count, retryAfter }) => {
+          if (count >= rule.limit) return reject(retryAfter);
+          return next
+            .handle()
+            .pipe(
+              mergeMap((body: unknown) =>
+                from(
+                  res.statusCode === 201
+                    ? this.store.add(key, rule.windowSeconds, this.now())
+                    : Promise.resolve(),
+                ).pipe(map(() => body)),
+              ),
+            );
+        }),
+      );
+
     // Đếm mọi lần gọi: tăng trước rồi kiểm số đếm vừa nhận, nên N request song song chỉ đúng `limit` lần qua.
-    if (rule.countOnly !== 'failures')
+    if (rule.countOnly === undefined)
       return from(this.store.add(key, rule.windowSeconds, now)).pipe(
         mergeMap(({ count, retryAfter }) =>
           count > rule.limit ? reject(retryAfter) : next.handle(),

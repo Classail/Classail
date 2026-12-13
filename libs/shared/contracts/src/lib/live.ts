@@ -48,7 +48,10 @@ export interface LiveAvatarCatalog {
   accessories: { id: string; label: string }[];
 }
 
-/** POST /live-sessions */
+/**
+ * POST /live-sessions. Live mở (OPEN) tạo được từ quiz của mình hoặc từ quiz công khai của người khác (RB-128); live
+ * lớp (CLASS) chỉ từ quiz của mình.
+ */
 export interface CreateLiveRequest {
   quizId: Id;
   kind: LiveKind;
@@ -59,13 +62,18 @@ export interface CreateLiveRequest {
   questionDuration?: number;
   /** Bỏ trống để chụp mẫu mặc định của lớp. */
   form?: LiveForm;
-  /** Điểm theo tốc độ (RB-110), mặc định false; không đổi sau khi bắt đầu. */
+  /** Điểm theo tốc độ (RB-110), mặc định false; đổi được trong sảnh khi phòng còn CHỜ (RB-132). */
   speedScoring?: boolean;
 }
 
 export interface CreateLiveResponse {
   id: Id;
   pin: string;
+  /**
+   * true: người gọi đã có phòng CHỜ mở từ quiz công khai này nên máy chủ trả lại phòng đó, không tạo phòng mới
+   * (RB-129). Trả 200 thay vì 201 và không tính vào giới hạn mở phòng (RATE_LIMITS.createLive).
+   */
+  resumed: boolean;
 }
 
 /**
@@ -76,9 +84,19 @@ export interface NextQuestionRequest {
   fromIndex: number;
 }
 
-/** PATCH /live-sessions/{id} */
+/**
+ * PATCH /live-sessions/{id}: gửi trường nào đổi trường đó, cần ít nhất một trường.
+ * hideAvatars đổi được ở mọi trạng thái (RB-42). advanceMode, questionDuration, speedScoring là cài đặt lối chơi,
+ * chỉ đổi khi phòng còn CHỜ (RB-132); phòng đã bắt đầu thì LIVE_ALREADY_STARTED, đã kết thúc thì LIVE_ENDED.
+ */
 export interface UpdateLiveRequest {
-  hideAvatars: boolean;
+  hideAvatars?: boolean;
+  /** RB-37. */
+  advanceMode?: LiveAdvanceMode;
+  /** Giây mỗi câu, 10 đến 300 (RB-25). */
+  questionDuration?: number;
+  /** RB-110. */
+  speedScoring?: boolean;
 }
 
 export interface ParticipantView {

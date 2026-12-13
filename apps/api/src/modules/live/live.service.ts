@@ -375,16 +375,23 @@ export class LiveService {
   /**
    * POST /live-sessions — tạo phiên (T-04).
    * Quy tắc:
-   * - Quiz phải có (QUIZ_NOT_FOUND), của người gọi (policy.assertQuizOwner, NOT_OWNER), đã xuất bản và không
-   *   phải bản sửa (QUIZ_NOT_PUBLISHED, RB-03).
+   * - Quiz phải có (QUIZ_NOT_FOUND), đã xuất bản và không phải bản sửa (QUIZ_NOT_PUBLISHED, RB-03).
+   * - Quiz của người gọi: như trước (RB-19). Quiz của người khác (RB-128): chỉ live mở, CLASS thì NOT_OWNER; tài
+   *   khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY (RB-43); quiz phải đang công khai (đã xuất bản, PUBLIC, không
+   *   bị ẩn, tác giả không bị khoá), không thì QUIZ_NOT_PUBLIC (policy.assertCanHostPublicQuiz). Phiên thuộc người
+   *   gọi (ownerId), tác giả không thấy phiên hay báo cáo; không tăng plays của quiz (RB-45).
+   * - Bấm Chơi lại (RB-129): người gọi đã có phiên OPEN còn WAITING từ quiz công khai của người khác này thì trả
+   *   phiên đó với resumed = true, không tạo phiên mới, không đổi cài đặt (controller trả 200, không tính vào
+   *   RATE_LIMITS.createLive). Chỉ áp cho quiz của người khác: giảng viên mở live từ quiz của mình ở màn Tổ chức live
+   *   chọn cài đặt mỗi lần nên luôn nhận phòng mới đúng cài đặt vừa chọn.
    * - OPEN: policy.assertCanCreateOpen (tài khoản quản trị tổ chức không mở live, RB-43); bỏ qua dto.classId.
    * - CLASS: lớp phải có (CLASS_NOT_FOUND), chưa lưu trữ (CLASS_ARCHIVED); policy.assertCanCreateForClass
    *   (Giảng viên trong tổ chức của lớp, chủ lớp; RB-21, RB-46). Gói của tổ chức: READ_ONLY thì PLAN_READ_ONLY, đủ
    *   số phiên live lớp đang mở (WAITING, RUNNING) thì PLAN_LIMIT_REACHED (RB-117).
    * - Chụp câu hỏi theo position thành QuestionSnapshot[] (RB-04); sửa quiz sau đó không đổi phiên.
-   * - questionDuration 10 đến 300 giây đã kiểm ở DTO (RB-25); advanceMode cố định từ đây (RB-37, RB-38).
-   * - PIN: newPin() lặp tới khi repo.isPinInUse trả false (RB-06). Phiên mới ở WAITING.
-   * - speedScoring mặc định false, lưu vào phiên và không đổi sau khi bắt đầu (RB-110).
+   * - questionDuration 10 đến 300 giây đã kiểm ở DTO (RB-25), mặc định 30; advanceMode mặc định TEACHER (RB-37,
+   *   RB-38); speedScoring mặc định false (RB-110). Ba giá trị này đổi được trong sảnh khi còn WAITING (update).
+   * - PIN: newPin() lặp tới khi repo.isPinInUse trả false (RB-06). Phiên mới ở WAITING, resumed = false.
    */
   async create(
     user: AuthUser,
@@ -392,12 +399,20 @@ export class LiveService {
   ): Promise<CreateLiveResponse> {
     const quiz = await this.repo.findQuizForSnapshot(dto.quizId);
     if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');
-    this.policy.assertQuizOwner(user, quiz);
+    const ownQuiz = quiz.ownerId === user.id;
+    if (!ownQuiz) {
+      if (dto.kind === 'OPEN') this.policy.assertCanCreateOpen(user);
+      this.policy.assertCanHostPublicQuiz(user, quiz, dto.kind);
+    }
     if (quiz.status !== 'PUBLISHED' || quiz.revisionOfId)
       throw new AppError(
         'QUIZ_NOT_PUBLISHED',
         'Chỉ mở live từ quiz đã xuất bản.',
       );
+    if (!ownQuiz) {
+      const waiting = await this.repo.findWaitingOpenSession(user.id, quiz.id);
+      if (waiting) return { id: waiting.id, pin: waiting.pin, resumed: true };
+    }
     let classId: string | null = null;
     let joinForm: LiveForm | null = null;
     if (dto.kind === 'CLASS') {
@@ -457,7 +472,7 @@ export class LiveService {
           session.id,
           session.classroom?.orgId ?? null,
         );
-        return { id: session.id, pin };
+        return { id: session.id, pin, resumed: false };
       } catch (error) {
         if (!(error instanceof Error) || error.message !== 'PIN_IN_USE')
           throw error;
@@ -511,18 +526,56 @@ export class LiveService {
   }
 
   /**
-   * PATCH /live-sessions/{id} — ẩn hoặc hiện nhân vật trên màn chiếu (T-05, RB-42).
-   * Quy tắc: chủ phiên; đổi được ở mọi trạng thái (sảnh chờ và bảng xếp hạng cuối phiên); chỉ đổi cờ
-   * hideAvatars, không đổi dữ liệu nhân vật, không ảnh hưởng điện thoại người chơi. emitChanged 'session.updated'
-   * (chủ phiên mở màn chiếu ở tab khác cũng cập nhật). Trả như getHostView.
+   * PATCH /live-sessions/{id} — cài đặt phiên trong sảnh (T-05, RB-42, RB-132).
+   * Quy tắc:
+   * - Chủ phiên (findHostedSession). Gửi trường nào đổi trường đó; không gửi trường nào thì VALIDATION_FAILED.
+   * - hideAvatars đổi được ở mọi trạng thái (sảnh chờ và bảng xếp hạng cuối phiên); chỉ đổi cờ, không đổi dữ liệu
+   *   nhân vật, không ảnh hưởng điện thoại người chơi (RB-42).
+   * - advanceMode, questionDuration (10 đến 300 giây, kiểm ở DTO), speedScoring chỉ đổi khi phiên còn WAITING
+   *   (RB-25, RB-37, RB-110, RB-132): đang chạy thì LIVE_ALREADY_STARTED, đã kết thúc thì LIVE_ENDED, và không ghi
+   *   trường nào của request (kể cả hideAvatars). repo.updateLobbySettings ghi có điều kiện status = WAITING nên bấm
+   *   Bắt đầu cùng lúc cũng không lọt cài đặt vào phiên đang chạy.
+   * - emitChanged 'session.updated' (màn chủ phòng ở tab khác cũng cập nhật). Trả như getHostView.
    */
   async update(
     user: AuthUser,
     sessionId: string,
     dto: UpdateLiveDto,
   ): Promise<LiveHostView> {
-    await this.findHostedSession(user, sessionId);
-    await this.repo.setHideAvatars(sessionId, dto.hideAvatars);
+    const session = await this.findHostedSession(user, sessionId);
+    const gameplay = {
+      ...(dto.advanceMode !== undefined && { advanceMode: dto.advanceMode }),
+      ...(dto.questionDuration !== undefined && {
+        questionDuration: dto.questionDuration,
+      }),
+      ...(dto.speedScoring !== undefined && { speedScoring: dto.speedScoring }),
+    };
+    const hasGameplay = Object.keys(gameplay).length > 0;
+    if (!hasGameplay && dto.hideAvatars === undefined)
+      throw new AppError('VALIDATION_FAILED', 'Chưa có cài đặt nào để đổi.');
+    if (hasGameplay) {
+      const written =
+        session.status === 'WAITING' &&
+        (await this.repo.updateLobbySettings(sessionId, {
+          ...gameplay,
+          ...(dto.hideAvatars !== undefined && {
+            hideAvatars: dto.hideAvatars,
+          }),
+        }));
+      if (!written) {
+        const current =
+          session.status === 'WAITING'
+            ? ((await this.repo.findSessionById(sessionId))?.status ?? 'ENDED')
+            : session.status;
+        if (current === 'ENDED')
+          throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
+        throw new AppError(
+          'LIVE_ALREADY_STARTED',
+          'Phòng đã bắt đầu, không đổi được cài đặt lối chơi.',
+        );
+      }
+    } else if (dto.hideAvatars !== undefined)
+      await this.repo.setHideAvatars(sessionId, dto.hideAvatars);
     this.emitChanged(sessionId, 'session.updated');
     return this.getHostView(user, sessionId);
   }

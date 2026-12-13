@@ -402,7 +402,10 @@ const quiz = (patch: Partial<QuizForSnapshot> = {}): QuizForSnapshot =>
     ownerId: HA.id,
     title: session().title,
     status: 'PUBLISHED',
+    visibility: 'PRIVATE',
+    publicHiddenAt: null,
     revisionOfId: null,
+    owner: { suspendedAt: null },
     questions: [
       { text: 'Câu 1?', options: ['A', 'B', 'C', 'D'], correctIndex: 1 },
     ],
@@ -1017,7 +1020,7 @@ describe('LiveService', () => {
       source.questions[0].text = 'Câu hỏi đã sửa';
       expect(createSession.mock.calls[0][0].questions[0].text).toBe('Câu 1?');
     });
-    it('phân biệt quiz không có và quiz không thuộc người gọi', async () => {
+    it('phân biệt quiz không có và quiz riêng tư của người khác (RB-128)', async () => {
       const { service, repo } = await setup();
       const findQuizForSnapshot = jest
         .fn()
@@ -1034,7 +1037,134 @@ describe('LiveService', () => {
         code: 'QUIZ_NOT_FOUND',
       });
       await expect(service.create(HA, dto)).rejects.toMatchObject({
-        code: 'NOT_OWNER',
+        code: 'QUIZ_NOT_PUBLIC',
+      });
+    });
+
+    describe('mở phòng từ quiz công khai của người khác (RB-128, RB-129)', () => {
+      const publicQuiz = (patch: Partial<QuizForSnapshot> = {}) =>
+        quiz({ visibility: 'PUBLIC', ...patch });
+      function arrange(source: QuizForSnapshot, waiting = null as unknown) {
+        return setup().then((ctx) => {
+          const createSession = jest
+            .fn()
+            .mockResolvedValue(session({ ownerId: OTHER.id }));
+          const findWaitingOpenSession = jest.fn().mockResolvedValue(waiting);
+          Object.assign(ctx.repo, {
+            findQuizForSnapshot: jest.fn().mockResolvedValue(source),
+            isPinInUse: jest.fn().mockResolvedValue(false),
+            findWaitingOpenSession,
+            createSession,
+          });
+          return { ...ctx, createSession, findWaitingOpenSession };
+        });
+      }
+
+      it('tài khoản thường mở được live mở, phiên thuộc người mở, cài đặt mặc định (AC-63)', async () => {
+        const { service, createSession, findWaitingOpenSession, events } =
+          await arrange(publicQuiz());
+        const result = await service.create(OTHER, {
+          quizId: session().quizId,
+          kind: 'OPEN',
+        });
+        expect(result).toEqual({
+          id: session().id,
+          pin: expect.stringMatching(/^[1-9]\d{5}$/),
+          resumed: false,
+        });
+        expect(findWaitingOpenSession).toHaveBeenCalledWith(
+          OTHER.id,
+          session().quizId,
+        );
+        expect(createSession).toHaveBeenCalledWith(
+          expect.objectContaining({
+            ownerId: OTHER.id,
+            quizId: session().quizId,
+            kind: 'OPEN',
+            classId: null,
+            advanceMode: 'TEACHER',
+            questionDuration: 30,
+            speedScoring: false,
+          }),
+        );
+        expect(events.emit).toHaveBeenCalledWith(
+          'audit.action',
+          expect.objectContaining({ actorId: OTHER.id, action: 'live.create' }),
+        );
+      });
+
+      it('đã có phòng CHỜ từ cùng quiz thì trả lại phòng đó, không tạo mới (RB-129)', async () => {
+        const waiting = { id: session().id, pin: '482913' };
+        const { service, createSession } = await arrange(publicQuiz(), waiting);
+        await expect(
+          service.create(OTHER, {
+            quizId: session().quizId,
+            kind: 'OPEN',
+            questionDuration: 60,
+          }),
+        ).resolves.toEqual({ ...waiting, resumed: true });
+        expect(createSession).not.toHaveBeenCalled();
+      });
+
+      it('chủ quiz mở từ quiz của mình luôn nhận phòng mới đúng cài đặt vừa chọn', async () => {
+        const { service, createSession, findWaitingOpenSession } =
+          await arrange(publicQuiz(), { id: 'cu', pin: '111111' });
+        const result = await service.create(HA, {
+          quizId: session().quizId,
+          kind: 'OPEN',
+          questionDuration: 60,
+        });
+        expect(result.resumed).toBe(false);
+        expect(findWaitingOpenSession).not.toHaveBeenCalled();
+        expect(createSession).toHaveBeenCalledWith(
+          expect.objectContaining({ ownerId: HA.id, questionDuration: 60 }),
+        );
+      });
+
+      it.each([
+        ['riêng tư', { visibility: 'PRIVATE' as const }],
+        ['chờ duyệt', { visibility: 'PENDING_REVIEW' as const }],
+        ['bị ẩn (RB-68)', { publicHiddenAt: NOW }],
+        ['tác giả bị khoá (RB-118)', { owner: { suspendedAt: NOW } }],
+        ['nháp', { status: 'DRAFT' as const }],
+      ])(
+        'quiz %s thì QUIZ_NOT_PUBLIC, không tạo phòng (AC-67)',
+        async (_label, patch) => {
+          const { service, createSession, findWaitingOpenSession } =
+            await arrange(publicQuiz(patch as Partial<QuizForSnapshot>));
+          await expect(
+            service.create(OTHER, { quizId: session().quizId, kind: 'OPEN' }),
+          ).rejects.toMatchObject({ code: 'QUIZ_NOT_PUBLIC' });
+          expect(findWaitingOpenSession).not.toHaveBeenCalled();
+          expect(createSession).not.toHaveBeenCalled();
+        },
+      );
+
+      it('live lớp từ quiz công khai của người khác vẫn NOT_OWNER', async () => {
+        const { service, createSession } = await arrange(publicQuiz());
+        await expect(
+          service.create(OTHER, {
+            quizId: session().quizId,
+            kind: 'CLASS',
+            classId: '66666666-6666-4666-8666-666666666666',
+          }),
+        ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+        expect(createSession).not.toHaveBeenCalled();
+      });
+
+      it('tài khoản quản trị tổ chức không mở phòng (RB-43, AC-64)', async () => {
+        const { service, createSession } = await arrange(publicQuiz());
+        await expect(
+          service.create(
+            {
+              ...OTHER,
+              kind: 'ORG_ADMIN',
+              memberships: [{ orgId: HA.id, role: 'ADMIN' }],
+            },
+            { quizId: session().quizId, kind: 'OPEN' },
+          ),
+        ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
+        expect(createSession).not.toHaveBeenCalled();
       });
     });
     it.each([
@@ -1312,6 +1442,101 @@ describe('LiveService', () => {
   });
 
   describe('update', () => {
+    async function arrangeUpdate(
+      status: 'WAITING' | 'RUNNING' | 'ENDED',
+      written = true,
+    ) {
+      const ctx = await setup();
+      ctx.repo.findSessionById.mockResolvedValue(session({ status }));
+      const updateLobbySettings = jest.fn().mockResolvedValue(written);
+      const setHideAvatars = jest.fn().mockResolvedValue(undefined);
+      Object.assign(ctx.repo, {
+        updateLobbySettings,
+        setHideAvatars,
+        countActiveParticipants: jest.fn().mockResolvedValue(0),
+        countAnswers: jest.fn().mockResolvedValue(0),
+      });
+      return { ...ctx, updateLobbySettings, setHideAvatars };
+    }
+
+    it('phòng còn CHỜ: đổi cách chuyển câu, thời gian mỗi câu, điểm tốc độ và phát tín hiệu (RB-132, AC-66)', async () => {
+      const { service, updateLobbySettings, events } =
+        await arrangeUpdate('WAITING');
+      await service.update(HA, session().id, {
+        advanceMode: 'AUTO',
+        questionDuration: 20,
+        speedScoring: true,
+      });
+      expect(updateLobbySettings).toHaveBeenCalledWith(session().id, {
+        advanceMode: 'AUTO',
+        questionDuration: 20,
+        speedScoring: true,
+      });
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: session().id,
+        reason: 'session.updated',
+      });
+    });
+
+    it('gửi kèm hideAvatars thì ghi cùng một lần', async () => {
+      const { service, updateLobbySettings, setHideAvatars } =
+        await arrangeUpdate('WAITING');
+      await service.update(HA, session().id, {
+        questionDuration: 45,
+        hideAvatars: true,
+      });
+      expect(updateLobbySettings).toHaveBeenCalledWith(session().id, {
+        questionDuration: 45,
+        hideAvatars: true,
+      });
+      expect(setHideAvatars).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['RUNNING', 'LIVE_ALREADY_STARTED'],
+      ['ENDED', 'LIVE_ENDED'],
+    ] as const)(
+      'phòng %s: đổi cài đặt lối chơi bị chặn với %s, không ghi gì (AC-66)',
+      async (status, code) => {
+        const { service, updateLobbySettings, setHideAvatars, events } =
+          await arrangeUpdate(status);
+        await expect(
+          service.update(HA, session().id, {
+            questionDuration: 20,
+            hideAvatars: true,
+          }),
+        ).rejects.toMatchObject({ code });
+        expect(updateLobbySettings).not.toHaveBeenCalled();
+        expect(setHideAvatars).not.toHaveBeenCalled();
+        expect(events.emit).not.toHaveBeenCalled();
+      },
+    );
+
+    it('bấm Bắt đầu cùng lúc (ghi có điều kiện trả false) thì LIVE_ALREADY_STARTED', async () => {
+      const { service, repo } = await arrangeUpdate('WAITING', false);
+      repo.findSessionById
+        .mockResolvedValueOnce(session({ status: 'WAITING' }))
+        .mockResolvedValue(session({ status: 'RUNNING' }));
+      await expect(
+        service.update(HA, session().id, { speedScoring: true }),
+      ).rejects.toMatchObject({ code: 'LIVE_ALREADY_STARTED' });
+    });
+
+    it('không gửi trường nào thì VALIDATION_FAILED', async () => {
+      const { service } = await arrangeUpdate('WAITING');
+      await expect(service.update(HA, session().id, {})).rejects.toMatchObject({
+        code: 'VALIDATION_FAILED',
+      });
+    });
+
+    it('người khác không đổi được cài đặt (NOT_OWNER)', async () => {
+      const { service, updateLobbySettings } = await arrangeUpdate('WAITING');
+      await expect(
+        service.update(OTHER, session().id, { questionDuration: 20 }),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(updateLobbySettings).not.toHaveBeenCalled();
+    });
+
     it.each(['WAITING', 'RUNNING', 'ENDED'] as const)(
       'đổi hideAvatars ở trạng thái %s và phát tín hiệu (RB-42)',
       async (status) => {
@@ -3775,7 +4000,53 @@ describe('LivePrismaRepository.findQuizForSnapshot (SCRUM-104)', () => {
     expect(findUnique).toHaveBeenCalledWith({
       relationLoadStrategy: 'join',
       where: { id: 'quiz-1' },
-      include: { questions: { orderBy: { position: 'asc' } } },
+      include: {
+        questions: { orderBy: { position: 'asc' } },
+        owner: { select: { suspendedAt: true } },
+      },
+    });
+  });
+});
+
+describe('LivePrismaRepository: phòng CHỜ cũ và cài đặt sảnh (RB-129, RB-132)', () => {
+  it('tìm phiên OPEN còn WAITING mới nhất của người mở từ quiz đó', async () => {
+    const findFirst = jest.fn().mockResolvedValue({ id: 's', pin: '482913' });
+    const repo = new LivePrismaRepository({
+      db: { liveSession: { findFirst } },
+    } as unknown as PrismaService);
+    await expect(repo.findWaitingOpenSession('acc', 'quiz')).resolves.toEqual({
+      id: 's',
+      pin: '482913',
+    });
+    expect(findFirst).toHaveBeenCalledWith({
+      where: {
+        ownerId: 'acc',
+        quizId: 'quiz',
+        kind: 'OPEN',
+        status: 'WAITING',
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, pin: true },
+    });
+  });
+
+  it('chỉ ghi cài đặt khi phiên còn WAITING, báo false khi không còn', async () => {
+    const updateMany = jest
+      .fn()
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+    const repo = new LivePrismaRepository({
+      db: { liveSession: { updateMany } },
+    } as unknown as PrismaService);
+    await expect(
+      repo.updateLobbySettings('s', { questionDuration: 20 }),
+    ).resolves.toBe(true);
+    await expect(
+      repo.updateLobbySettings('s', { speedScoring: true }),
+    ).resolves.toBe(false);
+    expect(updateMany).toHaveBeenNthCalledWith(1, {
+      where: { id: 's', status: 'WAITING' },
+      data: { questionDuration: 20 },
     });
   });
 });
