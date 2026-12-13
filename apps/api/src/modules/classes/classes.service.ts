@@ -37,7 +37,11 @@ import {
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
-import { INVITATION_TTL_MS } from '../organizations/organizations.service';
+import {
+  ACTIVATION_RESEND_LIMIT,
+  INVITATION_TTL_MS,
+  activationResendsInWindow,
+} from '../organizations/organizations.service';
 import { PlansService } from '../platform-system/plans.service';
 import type {
   AddClassMemberDto,
@@ -1072,6 +1076,13 @@ export class ClassesService {
 
     const target = members[0];
     const now = this.clock.now();
+    const sentInWindow = activationResendsInWindow(target, now);
+    if (sentInWindow >= ACTIVATION_RESEND_LIMIT)
+      throw new AppError(
+        'ACTIVATION_RESEND_LIMIT',
+        'Sinh viên này đã nhận đủ 5 email kích hoạt trong một giờ.',
+      );
+
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
     const token = newToken();
     const tokenHash = hashToken(token);
@@ -1080,6 +1091,7 @@ export class ClassesService {
       target.orgMemberId,
       tokenHash,
       expiresAt,
+      { at: now, count: sentInWindow + 1 },
     );
 
     this.audit(user.id, 'org.invite_resend', target.orgMemberId, orgId);
@@ -1113,14 +1125,20 @@ export class ClassesService {
     const now = this.clock.now();
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
 
+    let resentCount = 0;
     for (const m of members) {
+      const sentInWindow = activationResendsInWindow(m, now);
+      if (sentInWindow >= ACTIVATION_RESEND_LIMIT) continue;
+
       const token = newToken();
       const tokenHash = hashToken(token);
       await this.repo.updateActivationToken(
         m.orgMemberId,
         tokenHash,
         expiresAt,
+        { at: now, count: sentInWindow + 1 },
       );
+      resentCount++;
 
       this.audit(user.id, 'org.invite_resend', m.orgMemberId, orgId);
       if (this.events) {
@@ -1138,7 +1156,7 @@ export class ClassesService {
       }
     }
 
-    return { resentCount: members.length };
+    return { resentCount };
   }
 
   private requireActiveOrganization(user: AuthUser): string {

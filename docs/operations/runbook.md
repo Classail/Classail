@@ -156,19 +156,19 @@ Người đó đăng nhập lại (hoặc tải lại trang) để thấy mục 
 
 API đếm theo `RATE_LIMITS` ở `libs/shared/contracts/src/lib/operations.ts` (`apps/api/src/common/http/rate-limit.ts`). Vượt ngưỡng trả `429 RATE_LIMITED` kèm header `Retry-After` (giây); web hiện "Bạn thao tác quá nhanh, thử lại sau N giây".
 
-| Khoá               | Ngưỡng           | Đếm theo                 | Route                                                                                    |
-| ------------------ | ---------------- | ------------------------ | ---------------------------------------------------------------------------------------- |
-| `joinRoom`         | 20 lần / 1 phút  | IP, chỉ lần bị lỗi       | `GET /live-rooms/{pin}`, `POST /live-sessions/{id}/participants`                         |
-| `importFile`       | 10 lần / 10 phút | Tài khoản                | Xem trước và nhập sinh viên vào lớp, xem trước và nhập câu hỏi vào quiz                  |
-| `uploadPaperSheet` | 120 lần / 1 phút | Tài khoản                | Tải ảnh phiếu, tệp PDF phiếu của bài giấy; tải trang bài tự luận                         |
-| `resendEmail`      | 5 lần / 1 giờ    | Tài khoản (hay IP)       | Gửi lại email kích hoạt (một người, cả lớp, trang kích hoạt), gửi lại lời mời tổ chức    |
-| `reportQuiz`       | 10 lần / 1 giờ   | Tài khoản                | Báo cáo quiz công khai                                                                   |
-| `exportData`       | 3 lần / 1 giờ    | Tài khoản                | Tải dữ liệu tài khoản                                                                    |
-| `joinClass`        | 20 lần / 1 phút  | IP, chỉ lần bị lỗi       | `GET /class-enrollments/{code}`, `POST /class-enrollments`                               |
-| `publishQuiz`      | 30 lần / 1 giờ   | Tài khoản                | Xuất bản quiz, xuất bản bản sửa, bật hay tắt công khai (bật công khai gọi AI kiểm duyệt) |
-| `recordPlay`       | 60 lần / 10 phút | Tài khoản, khách theo IP | `POST /public-quizzes/{id}/plays` (ghi lượt chơi quiz công khai)                         |
-| `ltiLaunch`        | 30 lần / 1 phút  | IP, chỉ lần bị lỗi       | `GET, POST /lti/login`, `POST /lti/launch`, `POST /lti/tickets/redeem` (LMS mở Aquora)   |
-| `createLive`       | 20 lần / 10 phút | Tài khoản, chỉ lần tạo   | `POST /live-sessions` (mở phòng live; vào lại phòng CHỜ cũ trả `200`, không tính)        |
+| Khoá               | Ngưỡng           | Đếm theo                 | Route                                                                                                                                 |
+| ------------------ | ---------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `joinRoom`         | 20 lần / 1 phút  | IP, chỉ lần bị lỗi       | `GET /live-rooms/{pin}`, `POST /live-sessions/{id}/participants`                                                                      |
+| `importFile`       | 10 lần / 10 phút | Tài khoản                | Xem trước và nhập sinh viên vào lớp, xem trước và nhập câu hỏi vào quiz                                                               |
+| `uploadPaperSheet` | 120 lần / 1 phút | Tài khoản                | Tải ảnh phiếu, tệp PDF phiếu của bài giấy; tải trang bài tự luận                                                                      |
+| `resendEmail`      | 5 lần / 1 giờ    | IP cho route công khai   | Bảo vệ các route gửi lại email kích hoạt công khai; route lớp/tổ chức dùng thêm bộ đếm bền vững tối đa 5 lần/giờ theo từng người nhận |
+| `reportQuiz`       | 10 lần / 1 giờ   | Tài khoản                | Báo cáo quiz công khai                                                                                                                |
+| `exportData`       | 3 lần / 1 giờ    | Tài khoản                | Tải dữ liệu tài khoản                                                                                                                 |
+| `joinClass`        | 20 lần / 1 phút  | IP, chỉ lần bị lỗi       | `GET /class-enrollments/{code}`, `POST /class-enrollments`                                                                            |
+| `publishQuiz`      | 30 lần / 1 giờ   | Tài khoản                | Xuất bản quiz, xuất bản bản sửa, bật hay tắt công khai (bật công khai gọi AI kiểm duyệt)                                              |
+| `recordPlay`       | 60 lần / 10 phút | Tài khoản, khách theo IP | `POST /public-quizzes/{id}/plays` (ghi lượt chơi quiz công khai)                                                                      |
+| `ltiLaunch`        | 30 lần / 1 phút  | IP, chỉ lần bị lỗi       | `GET, POST /lti/login`, `POST /lti/launch`, `POST /lti/tickets/redeem` (LMS mở Aquora)                                                |
+| `createLive`       | 20 lần / 10 phút | Tài khoản, chỉ lần tạo   | `POST /live-sessions` (mở phòng live; vào lại phòng CHỜ cũ trả `200`, không tính)                                                     |
 
 - `joinRoom`, `joinClass` và `ltiLaunch` chỉ tính lần gọi bị lỗi 4xx (PIN hay mã lớp sai, phòng đã đóng, lớp đã lưu trữ) để chặn dò mã mà cả lớp dùng chung một Wi-Fi (một IP) vẫn vào được.
 - `createLive` chỉ tính lần tạo phòng mới (`201`): bấm Chơi lại trên quiz công khai trả phòng CHỜ cũ (`200`) không tính (RB-129). Kiểm số đếm trước rồi tăng sau khi tạo, nên vài request song song có thể vượt ngưỡng một chút.
