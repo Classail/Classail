@@ -48,7 +48,7 @@ export const gHelp = defineMessages(
         title: 'Mở live ở lớp hoặc bằng mã PIN',
         s1: 'Ở Quiz, bấm Tổ chức trên một quiz đã xuất bản rồi chọn Quiz trực tiếp. Trong môn học, bấm Mở live cũng được.',
         s2: 'Ở Đối tượng, chọn Mở bằng mã PIN để ai cũng vào được mà không cần tài khoản, hoặc chọn lớp để người tham gia điền Biểu mẫu vào live (ví dụ MSSV và Họ tên).',
-        s3: 'Chọn Cách chuyển câu (Giáo viên chuyển câu hoặc Tự động theo người tham gia) và thời gian mỗi câu từ 10 đến 300 giây, rồi bấm Tạo phiên.',
+        s3: 'Chọn Cách chuyển câu (Chủ phiên chuyển câu hoặc Tự động theo người tham gia) và thời gian mỗi câu từ 10 đến 300 giây, rồi bấm Tạo phiên.',
         s4: 'Chiếu màn hình chờ để người tham gia nhập PIN hoặc quét mã QR. Có ít nhất một người thì bấm Bắt đầu phiên; bấm Chuyển câu để sang câu tiếp.',
         s5: 'Bấm Kết thúc phiên rồi Xem báo cáo để xem kết quả theo người tham gia, theo câu và Xuất CSV. Báo cáo cũng có ở mục Hoạt động.',
         tip: 'Sau khi bắt đầu thì không đổi được cách chuyển câu; phiên đã kết thúc không mở lại được.',
@@ -109,7 +109,7 @@ export const gHelp = defineMessages(
       },
       report: {
         title: 'Báo cáo quiz vi phạm',
-        s1: 'Mở quiz ở Quiz công khai, bấm Chơi thử, rồi bấm Báo cáo vi phạm. Cần đăng nhập để báo cáo.',
+        s1: 'Mở quiz ở Quiz công khai, bấm Tự chơi, rồi bấm Báo cáo vi phạm. Cần đăng nhập để báo cáo.',
         s2: 'Chọn lý do, thêm ghi chú nếu cần (tối đa 500 ký tự), rồi bấm Gửi báo cáo. Quản trị nền tảng xem xét báo cáo; tác giả quiz không biết ai đã báo cáo.',
       },
       contact: {
@@ -167,7 +167,7 @@ export const gHelp = defineMessages(
         title: 'Run a live session in class or with a PIN',
         s1: 'In Quizzes, select Host on a published quiz and choose Live quiz. You can also select Start live in a course.',
         s2: 'Under Audience, choose Open with PIN so anyone can join without an account, or choose a class so participants fill in the live join form (for example student ID and full name).',
-        s3: 'Choose the question pacing (Teacher-paced or Self-paced) and the time per question, from 10 to 300 seconds, then select Create session.',
+        s3: 'Choose the question pacing (Host-paced or Self-paced) and the time per question, from 10 to 300 seconds, then select Create session.',
         s4: 'Show the lobby so participants can enter the PIN or scan the QR code. Once at least one person has joined, select Start session; select Next question to move on.',
         s5: 'Select End session, then View report to see results by participant and by question, and Export CSV. Reports are also under Activities.',
         tip: 'Pacing cannot change after the session starts, and an ended session cannot be reopened.',
@@ -228,7 +228,7 @@ export const gHelp = defineMessages(
       },
       report: {
         title: 'Report a quiz',
-        s1: 'Open the quiz from Public quizzes, select Try it, then select Report. You need to sign in to report.',
+        s1: 'Open the quiz from Public quizzes, select Play solo, then select Report. You need to sign in to report.',
         s2: 'Choose a reason, add a note if needed (up to 500 characters), then select Send report. Platform admins review reports; the quiz author does not see who reported.',
       },
       contact: {

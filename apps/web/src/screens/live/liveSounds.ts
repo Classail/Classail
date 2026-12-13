@@ -38,7 +38,7 @@ export function secondsUntil(
  * Âm thanh màn chiếu theo trạng thái phiên (SCRUM-344). Chỉ phát tiếng cho thay đổi xảy ra khi màn đang mở: tải lại
  * trang giữa phiên không phát lại tiếng người vào, hết giờ hay kết thúc.
  * - Phòng chờ: nhạc `lobby` lặp; có người vào thì tiếng `join`, gộp khi nhiều người vào liền.
- * - Đang trả lời: nhạc `question` lặp. Giáo viên chuyển câu: tích tắc 5 giây cuối, hết giờ thì tắt nhạc và phát
+ * - Đang trả lời: nhạc `question` lặp. Chủ phiên chuyển câu: tích tắc 5 giây cuối, hết giờ thì tắt nhạc và phát
  *   `time-up`, có thống kê câu vừa khoá thì `reveal`. Tự chuyển câu: mỗi người một nhịp nên chỉ có nhạc.
  * - Kết thúc: `end`, rồi `leaderboard` khi bảng xếp hạng hiện ra.
  */

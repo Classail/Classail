@@ -20,7 +20,6 @@ import {
   toast,
 } from '@aquora/ui';
 import { Dialog } from '@aquora/ui';
-import { QRCodeSVG } from 'qrcode.react';
 import { UserX } from 'lucide-react';
 import { P } from '../../routes';
 import { useLiveSync } from './common';
@@ -33,6 +32,7 @@ import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
 import { useSoundPlayer } from '@/lib/sound/useSound';
 import { HOST_SOUNDS, secondsUntil, useHostLiveSounds } from './liveSounds';
 import { SoundControl } from './SoundControl';
+import { HostLobby } from './HostLobby';
 
 export default function RealHostLive() {
   const { sid = '' } = useParams();
@@ -52,7 +52,6 @@ export default function RealHostLive() {
     Record<string, string>
   >({});
   const [rosterError, setRosterError] = useState('');
-  const [showQr, setShowQr] = useState(false);
   const [kickCandidate, setKickCandidate] = useState<ParticipantView | null>(
     null,
   );
@@ -322,21 +321,57 @@ export default function RealHostLive() {
       </HostShell>
     );
 
-  const link =
-    typeof window === 'undefined'
-      ? ''
-      : `${window.location.origin}${P.joinRoom(session.pin)}`;
   const question = session.currentQuestion;
+  const changeBoardHidden = (hidden: boolean) => {
+    setBoardHidden(hidden);
+    saveBoardHidden(sid, hidden);
+  };
+  const statusNote = (
+    <>
+      {!connected && session.status !== 'ENDED' && (
+        <p role="status">{t('error.fallbackSync')}</p>
+      )}
+      {error && (
+        <div role="alert">
+          <p>{error}</p>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => void act(refresh)}
+          >
+            {t('action.reconnect')}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+  const personRows = people.map((person) => (
+    <PersonRow
+      key={person.id}
+      sid={sid}
+      person={person}
+      hideAvatars={session.hideAvatars}
+      status={session.status}
+      kind={session.kind}
+      advanceMode={session.advanceMode}
+      questionCount={session.questionCount}
+      form={session.form}
+      busy={busy}
+      blocked={!!error}
+      roster={roster}
+      selected={selectedStudents[person.id] ?? ''}
+      linkedAccounts={linkedAccounts}
+      onAct={onRowAct}
+      onSelect={onRowSelect}
+      onKick={setKickCandidate}
+    />
+  ));
   const boardToggle = (
     <label style={{ display: 'flex', gap: 10, marginTop: 16 }}>
       <input
         type="checkbox"
         checked={!boardHidden}
-        onChange={(e) => {
-          const hidden = !e.target.checked;
-          setBoardHidden(hidden);
-          saveBoardHidden(sid, hidden);
-        }}
+        onChange={(e) => changeBoardHidden(!e.target.checked)}
       />{' '}
       {t('lobby.showBoard')}
     </label>
@@ -358,7 +393,12 @@ export default function RealHostLive() {
         />
       }
       right={t('peopleCount', { count: people.length })}
-      tools={<SoundControl player={sound.player} state={sound.state} volume />}
+      tools={
+        // Sảnh: nút âm thanh nằm ở cột cài đặt (RB-132), không lặp ở đầu trang.
+        session.status === 'WAITING' ? undefined : (
+          <SoundControl player={sound.player} state={sound.state} volume />
+        )
+      }
       footer={
         <div
           ref={controlsRef}
@@ -405,477 +445,377 @@ export default function RealHostLive() {
         </div>
       }
     >
-      <div
-        className={styles.hostGrid}
-        style={{
-          width: '100%',
-          maxWidth: 980,
-          margin: 'auto',
-          padding: 24,
-          display: 'grid',
-          gap: 24,
-        }}
-      >
-        <section className="card-host" style={{ padding: 28 }}>
-          <p className="sm" style={{ marginBottom: 16 }}>
-            {session.kind === 'CLASS'
-              ? t('info.classKind')
-              : t('info.openKind')}
-            {' · '}
-            {session.advanceMode === 'AUTO'
-              ? t('info.autoMode')
-              : t('info.teacherMode')}
-            {' · '}
-            {t('info.perQuestion', { seconds: session.questionDuration })}
-            {session.speedScoring ? ` · ${t('info.speedScoring')}` : ''}
-          </p>
-          {session.status === 'WAITING' ? (
-            <>
-              <p>
-                {t('lobby.goToBefore')}{' '}
-                <b style={{ overflowWrap: 'anywhere' }}>{link}</b>{' '}
-                {t('lobby.goToAfter')}
-              </p>
-              <div className={styles.pinBox}>
-                <p className="pin">
-                  {session.pin.slice(0, 3)} {session.pin.slice(3)}
-                </p>
-              </div>
-              <div className={styles.actions}>
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(link)
-                      .then(() => toast(tr(bLiveHost, 'lobby.copied')))
-                      .catch(() =>
-                        toast(tr(bLiveHost, 'error.copyFailed'), 'danger'),
-                      )
-                  }
-                >
-                  {t('lobby.copyLink')}
-                </Button>
-                <Button variant="secondary" onClick={() => setShowQr(true)}>
-                  {t('lobby.showQr')}
-                </Button>
-              </div>
-              <p style={{ marginTop: 20 }}>
-                {t('lobby.joined', { count: people.length })}
-              </p>
-              <label style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-                <input
-                  type="checkbox"
-                  checked={!session.hideAvatars}
-                  disabled={busy || !!error}
-                  onChange={(e) =>
-                    void act(() => liveApi.updateHost(sid, !e.target.checked))
-                  }
-                />{' '}
-                {t('lobby.showAvatars')}
-              </label>
-              {boardToggle}
-            </>
-          ) : session.status === 'RUNNING' ? (
-            <>
-              <h2>
-                {session.advanceMode === 'AUTO'
-                  ? t('running.roomProgress')
-                  : t('running.questionOf', {
-                      n: (session.currentIndex ?? 0) + 1,
-                      total: session.questionCount,
-                    })}
-              </h2>
-              {session.advanceMode === 'TEACHER' && (
-                <p>
-                  <SecondsLeft
-                    endsAt={session.questionEndsAt}
-                    clockOffset={clockOffset}
-                  />
-                  {' — '}
-                  {t('running.answered', {
-                    answered: session.answeredCount,
-                    total: people.length,
-                  })}
-                </p>
-              )}
-              {session.advanceMode === 'AUTO' && (
-                <p>
-                  {t('running.autoInfo', {
-                    done: people.filter((person) => person.finished).length,
-                    total: people.length,
-                  })}
-                </p>
-              )}
-              {question && (
-                <>
-                  <h3>{question.text}</h3>
-                  {results && results.index === question.index && (
-                    <section aria-label={t('stats.label')}>
-                      <p>{t('stats.answers', { count: results.total })}</p>
-                      {results.counts.map((count, index) => (
-                        <div key={index} style={{ padding: 8 }}>
-                          <span>
-                            {String.fromCharCode(65 + index)}: {count} (
-                            {results.total
-                              ? Math.round((count / results.total) * 100)
-                              : 0}
-                            %)
-                          </span>
-                          <meter
-                            aria-label={t('stats.share', { n: index + 1 })}
-                            min={0}
-                            max={Math.max(1, results.total)}
-                            value={count}
-                            style={{ width: '100%' }}
-                          />
-                        </div>
-                      ))}
-                      {results.distribution.map((item) => (
-                        <div key={item.label} style={{ padding: 8 }}>
-                          <p>
-                            {item.label}: {item.count}
-                          </p>
-                          <meter
-                            aria-label={item.label}
-                            min={0}
-                            max={Math.max(1, results.total)}
-                            value={item.count}
-                            style={{ width: '100%' }}
-                          />
-                        </div>
-                      ))}
-                      {results.type === 'OPEN_ENDED' && (
-                        <>
-                          <Button
-                            variant="secondary"
-                            onClick={() => setReviewingAnswers(true)}
-                          >
-                            {t('stats.review')}
-                          </Button>{' '}
-                          <Button
-                            variant="soft"
-                            onClick={() =>
-                              setShowResponses((previous) => !previous)
-                            }
-                          >
-                            {showResponses
-                              ? t('stats.hideOnScreen')
-                              : t('stats.showOnScreen')}
-                          </Button>
-                          {showResponses && (
-                            <ul>
-                              {results.responses
-                                .filter((response) => !response.hidden)
-                                .map((response) => (
-                                  <li key={response.participantId}>
-                                    {response.text}
-                                  </li>
-                                ))}
-                            </ul>
-                          )}
-                        </>
-                      )}
-                    </section>
-                  )}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns:
-                        'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
-                      gap: 20,
-                      marginTop: 24,
-                    }}
-                  >
-                    {('options' in question
-                      ? question.options
-                      : question.type === 'TRUE_FALSE'
-                        ? [t('running.true'), t('running.false')]
-                        : 'items' in question
-                          ? question.items
-                          : 'left' in question
-                            ? question.left
-                            : []
-                    ).map((choice, i) => (
-                      <HostChoice
-                        key={i}
-                        letter={(['a', 'b', 'c', 'd'] as const)[i % 4]}
-                        label={String.fromCharCode(65 + i)}
-                      >
-                        {choice}
-                      </HostChoice>
-                    ))}
-                  </div>
-                </>
-              )}
-              {boardToggle}
-            </>
-          ) : (
-            <>
-              <IllBoatAshore size={150} />
-              <h2>{t('ended.title')}</h2>
-              <p>{t('ended.joined', { count: people.length })}</p>
-              {boardToggle}
-              {boardHidden ? (
-                <p style={{ marginTop: 16 }}>{t('board.hidden')}</p>
-              ) : board ? (
-                <HostLeaderboard board={board} />
-              ) : boardError ? (
-                <div role="alert" style={{ marginTop: 16 }}>
-                  <p>{boardError}</p>
-                  <Button
-                    variant="secondary"
-                    onClick={() => setBoardAttempt((n) => n + 1)}
-                  >
-                    {tc('action.retry')}
-                  </Button>
-                </div>
-              ) : (
-                <p role="status" style={{ marginTop: 16 }}>
-                  {t('board.loading')}
-                </p>
-              )}
-              <div className={styles.actions} style={{ marginTop: 24 }}>
-                <Button to={P.report(`live_${sid}`)}>
-                  {t('action.viewReport')}
-                </Button>
-                <Button variant="secondary" to={P.enter}>
-                  {t('home')}
-                </Button>
-              </div>
-            </>
-          )}
-          {!connected && session.status !== 'ENDED' && (
-            <p role="status">{t('error.fallbackSync')}</p>
-          )}
-          {error && (
-            <div role="alert">
-              <p>{error}</p>
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void act(refresh)}
-              >
-                {t('action.reconnect')}
-              </Button>
-            </div>
-          )}
-        </section>
-        <section className="card-host" style={{ padding: 24 }}>
-          {reviewingAnswers && results && (
-            <Dialog
-              title={t('moderate.title')}
-              onClose={() => setReviewingAnswers(false)}
-            >
-              {results.responses.map((response) => (
-                <div key={response.participantId}>
-                  <p>{response.text}</p>
-                  <Button
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={() =>
-                      void act(async () => {
-                        await liveApi.moderate(
-                          sid,
-                          results.index,
-                          response.participantId,
-                          !response.hidden,
-                        );
-                        setResults(
-                          await liveApi.questionResults(sid, results.index),
-                        );
-                      })
-                    }
-                  >
-                    {response.hidden ? t('moderate.show') : t('moderate.hide')}
-                  </Button>
-                </div>
-              ))}
-            </Dialog>
-          )}
-          {session.advanceMode === 'AUTO' && (
-            <section>
-              <h2>{t('stats.byQuestion')}</h2>
-              <label>
-                {t('stats.pickLocked')}{' '}
-                <select
-                  aria-label={t('stats.selectLabel')}
-                  defaultValue=""
-                  onChange={(event) => {
-                    const index = Number(event.target.value);
-                    void liveApi
-                      .questionResults(sid, index)
-                      .then(setResults)
-                      .catch(handleError);
-                  }}
-                >
-                  <option value="" disabled>
-                    {t('stats.pick')}
-                  </option>
-                  {Array.from({ length: session.questionCount }, (_, index) => (
-                    <option key={index} value={index}>
-                      {t('stats.questionN', { n: index + 1 })}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {results && (
-                <>
+      {session.status === 'WAITING' ? (
+        <HostLobby
+          sid={sid}
+          session={session}
+          peopleCount={people.length}
+          people={<ul className={styles.lobbyPeople}>{personRows}</ul>}
+          busy={busy}
+          blocked={!!error}
+          act={(operation) => void act(operation)}
+          boardHidden={boardHidden}
+          onBoardHidden={changeBoardHidden}
+          sound={sound}
+          status={statusNote}
+        />
+      ) : (
+        <div
+          className={styles.hostGrid}
+          style={{
+            width: '100%',
+            maxWidth: 980,
+            margin: 'auto',
+            padding: 24,
+            display: 'grid',
+            gap: 24,
+          }}
+        >
+          <section className="card-host" style={{ padding: 28 }}>
+            <p className="sm" style={{ marginBottom: 16 }}>
+              {session.kind === 'CLASS'
+                ? t('info.classKind')
+                : t('info.openKind')}
+              {' · '}
+              {session.advanceMode === 'AUTO'
+                ? t('info.autoMode')
+                : t('info.teacherMode')}
+              {' · '}
+              {t('info.perQuestion', { seconds: session.questionDuration })}
+              {session.speedScoring ? ` · ${t('info.speedScoring')}` : ''}
+            </p>
+            {session.status === 'RUNNING' ? (
+              <>
+                <h2>
+                  {session.advanceMode === 'AUTO'
+                    ? t('running.roomProgress')
+                    : t('running.questionOf', {
+                        n: (session.currentIndex ?? 0) + 1,
+                        total: session.questionCount,
+                      })}
+                </h2>
+                {session.advanceMode === 'TEACHER' && (
                   <p>
-                    {t('stats.questionAnswers', {
-                      n: results.index + 1,
-                      count: results.total,
+                    <SecondsLeft
+                      endsAt={session.questionEndsAt}
+                      clockOffset={clockOffset}
+                    />
+                    {' — '}
+                    {t('running.answered', {
+                      answered: session.answeredCount,
+                      total: people.length,
                     })}
                   </p>
-                  {results.counts.map((count, index) => (
-                    <p key={index}>
-                      {String.fromCharCode(65 + index)}: {count} (
-                      {results.total
-                        ? Math.round((count / results.total) * 100)
-                        : 0}
-                      %)
-                    </p>
-                  ))}
-                  {results.distribution.map((item) => (
-                    <div key={item.label} style={{ padding: 8 }}>
-                      <p>
-                        {item.label}: {item.count}
-                      </p>
-                      <meter
-                        aria-label={item.label}
-                        min={0}
-                        max={Math.max(1, results.total)}
-                        value={item.count}
-                        style={{ width: '100%' }}
-                      />
-                    </div>
-                  ))}
-                  {results.type === 'OPEN_ENDED' && (
-                    <>
-                      <Button
-                        variant="secondary"
-                        onClick={() => setReviewingAnswers(true)}
-                      >
-                        {t('stats.review')}
-                      </Button>
-                      <Button
-                        variant="soft"
-                        onClick={() => setShowResponses((value) => !value)}
-                      >
-                        {t('stats.toggleApproved')}
-                      </Button>
-                      {showResponses && (
-                        <ul>
-                          {results.responses
-                            .filter((response) => !response.hidden)
-                            .map((response) => (
-                              <li key={response.participantId}>
-                                {response.text}
-                              </li>
-                            ))}
-                        </ul>
-                      )}
-                    </>
-                  )}
-                </>
-              )}
-            </section>
-          )}
-          <h2>{t('people.title')}</h2>
-          {rosterError && <p role="alert">{rosterError}</p>}
-          {people.length === 0 && <p>{t('people.empty')}</p>}
-          {kickCandidate && session.status === 'WAITING' && (
-            <div style={{ color: 'var(--ink)' }}>
-              <Dialog
-                title={t('kick.title')}
-                onClose={busy ? undefined : () => setKickCandidate(null)}
-                actions={
+                )}
+                {session.advanceMode === 'AUTO' && (
+                  <p>
+                    {t('running.autoInfo', {
+                      done: people.filter((person) => person.finished).length,
+                      total: people.length,
+                    })}
+                  </p>
+                )}
+                {question && (
                   <>
-                    <Button
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => setKickCandidate(null)}
-                    >
-                      {t('cancel')}
-                    </Button>
-                    <Button
-                      variant="danger"
-                      disabled={busy || !!error}
-                      onClick={() => {
-                        const person = kickCandidate;
-                        setKickCandidate(null);
-                        void act(() => liveApi.kick(sid, person.id));
+                    <h3>{question.text}</h3>
+                    {results && results.index === question.index && (
+                      <section aria-label={t('stats.label')}>
+                        <p>{t('stats.answers', { count: results.total })}</p>
+                        {results.counts.map((count, index) => (
+                          <div key={index} style={{ padding: 8 }}>
+                            <span>
+                              {String.fromCharCode(65 + index)}: {count} (
+                              {results.total
+                                ? Math.round((count / results.total) * 100)
+                                : 0}
+                              %)
+                            </span>
+                            <meter
+                              aria-label={t('stats.share', { n: index + 1 })}
+                              min={0}
+                              max={Math.max(1, results.total)}
+                              value={count}
+                              style={{ width: '100%' }}
+                            />
+                          </div>
+                        ))}
+                        {results.distribution.map((item) => (
+                          <div key={item.label} style={{ padding: 8 }}>
+                            <p>
+                              {item.label}: {item.count}
+                            </p>
+                            <meter
+                              aria-label={item.label}
+                              min={0}
+                              max={Math.max(1, results.total)}
+                              value={item.count}
+                              style={{ width: '100%' }}
+                            />
+                          </div>
+                        ))}
+                        {results.type === 'OPEN_ENDED' && (
+                          <>
+                            <Button
+                              variant="secondary"
+                              onClick={() => setReviewingAnswers(true)}
+                            >
+                              {t('stats.review')}
+                            </Button>{' '}
+                            <Button
+                              variant="soft"
+                              onClick={() =>
+                                setShowResponses((previous) => !previous)
+                              }
+                            >
+                              {showResponses
+                                ? t('stats.hideOnScreen')
+                                : t('stats.showOnScreen')}
+                            </Button>
+                            {showResponses && (
+                              <ul>
+                                {results.responses
+                                  .filter((response) => !response.hidden)
+                                  .map((response) => (
+                                    <li key={response.participantId}>
+                                      {response.text}
+                                    </li>
+                                  ))}
+                              </ul>
+                            )}
+                          </>
+                        )}
+                      </section>
+                    )}
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns:
+                          'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+                        gap: 20,
+                        marginTop: 24,
                       }}
                     >
-                      {t('kick.confirm')}
-                    </Button>
+                      {('options' in question
+                        ? question.options
+                        : question.type === 'TRUE_FALSE'
+                          ? [t('running.true'), t('running.false')]
+                          : 'items' in question
+                            ? question.items
+                            : 'left' in question
+                              ? question.left
+                              : []
+                      ).map((choice, i) => (
+                        <HostChoice
+                          key={i}
+                          letter={(['a', 'b', 'c', 'd'] as const)[i % 4]}
+                          label={String.fromCharCode(65 + i)}
+                        >
+                          {choice}
+                        </HostChoice>
+                      ))}
+                    </div>
                   </>
-                }
+                )}
+                {boardToggle}
+              </>
+            ) : (
+              <>
+                <IllBoatAshore size={150} />
+                <h2>{t('ended.title')}</h2>
+                <p>{t('ended.joined', { count: people.length })}</p>
+                {boardToggle}
+                {boardHidden ? (
+                  <p style={{ marginTop: 16 }}>{t('board.hidden')}</p>
+                ) : board ? (
+                  <HostLeaderboard board={board} />
+                ) : boardError ? (
+                  <div role="alert" style={{ marginTop: 16 }}>
+                    <p>{boardError}</p>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setBoardAttempt((n) => n + 1)}
+                    >
+                      {tc('action.retry')}
+                    </Button>
+                  </div>
+                ) : (
+                  <p role="status" style={{ marginTop: 16 }}>
+                    {t('board.loading')}
+                  </p>
+                )}
+                <div className={styles.actions} style={{ marginTop: 24 }}>
+                  <Button to={P.report(`live_${sid}`)}>
+                    {t('action.viewReport')}
+                  </Button>
+                  <Button variant="secondary" to={P.enter}>
+                    {t('home')}
+                  </Button>
+                </div>
+              </>
+            )}
+            {statusNote}
+          </section>
+          <section className="card-host" style={{ padding: 24 }}>
+            {reviewingAnswers && results && (
+              <Dialog
+                title={t('moderate.title')}
+                onClose={() => setReviewingAnswers(false)}
               >
-                {t('kick.body', { name: kickCandidate.name })}
+                {results.responses.map((response) => (
+                  <div key={response.participantId}>
+                    <p>{response.text}</p>
+                    <Button
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        void act(async () => {
+                          await liveApi.moderate(
+                            sid,
+                            results.index,
+                            response.participantId,
+                            !response.hidden,
+                          );
+                          setResults(
+                            await liveApi.questionResults(sid, results.index),
+                          );
+                        })
+                      }
+                    >
+                      {response.hidden
+                        ? t('moderate.show')
+                        : t('moderate.hide')}
+                    </Button>
+                  </div>
+                ))}
               </Dialog>
-            </div>
-          )}
-          <ul style={{ listStyle: 'none', padding: 0 }}>
-            {people.map((person) => (
-              <PersonRow
-                key={person.id}
-                sid={sid}
-                person={person}
-                hideAvatars={session.hideAvatars}
-                status={session.status}
-                kind={session.kind}
-                advanceMode={session.advanceMode}
-                questionCount={session.questionCount}
-                form={session.form}
-                busy={busy}
-                blocked={!!error}
-                roster={roster}
-                selected={selectedStudents[person.id] ?? ''}
-                linkedAccounts={linkedAccounts}
-                onAct={onRowAct}
-                onSelect={onRowSelect}
-                onKick={setKickCandidate}
-              />
-            ))}
-          </ul>
-        </section>
-      </div>
-      {showQr && session.status === 'WAITING' && (
+            )}
+            {session.advanceMode === 'AUTO' && (
+              <section>
+                <h2>{t('stats.byQuestion')}</h2>
+                <label>
+                  {t('stats.pickLocked')}{' '}
+                  <select
+                    aria-label={t('stats.selectLabel')}
+                    defaultValue=""
+                    onChange={(event) => {
+                      const index = Number(event.target.value);
+                      void liveApi
+                        .questionResults(sid, index)
+                        .then(setResults)
+                        .catch(handleError);
+                    }}
+                  >
+                    <option value="" disabled>
+                      {t('stats.pick')}
+                    </option>
+                    {Array.from(
+                      { length: session.questionCount },
+                      (_, index) => (
+                        <option key={index} value={index}>
+                          {t('stats.questionN', { n: index + 1 })}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+                {results && (
+                  <>
+                    <p>
+                      {t('stats.questionAnswers', {
+                        n: results.index + 1,
+                        count: results.total,
+                      })}
+                    </p>
+                    {results.counts.map((count, index) => (
+                      <p key={index}>
+                        {String.fromCharCode(65 + index)}: {count} (
+                        {results.total
+                          ? Math.round((count / results.total) * 100)
+                          : 0}
+                        %)
+                      </p>
+                    ))}
+                    {results.distribution.map((item) => (
+                      <div key={item.label} style={{ padding: 8 }}>
+                        <p>
+                          {item.label}: {item.count}
+                        </p>
+                        <meter
+                          aria-label={item.label}
+                          min={0}
+                          max={Math.max(1, results.total)}
+                          value={item.count}
+                          style={{ width: '100%' }}
+                        />
+                      </div>
+                    ))}
+                    {results.type === 'OPEN_ENDED' && (
+                      <>
+                        <Button
+                          variant="secondary"
+                          onClick={() => setReviewingAnswers(true)}
+                        >
+                          {t('stats.review')}
+                        </Button>
+                        <Button
+                          variant="soft"
+                          onClick={() => setShowResponses((value) => !value)}
+                        >
+                          {t('stats.toggleApproved')}
+                        </Button>
+                        {showResponses && (
+                          <ul>
+                            {results.responses
+                              .filter((response) => !response.hidden)
+                              .map((response) => (
+                                <li key={response.participantId}>
+                                  {response.text}
+                                </li>
+                              ))}
+                          </ul>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+              </section>
+            )}
+            <h2>{t('people.title')}</h2>
+            {rosterError && <p role="alert">{rosterError}</p>}
+            {people.length === 0 && <p>{t('people.empty')}</p>}
+            <ul style={{ listStyle: 'none', padding: 0 }}>{personRows}</ul>
+          </section>
+        </div>
+      )}
+      {kickCandidate && session.status === 'WAITING' && (
         <div style={{ color: 'var(--ink)' }}>
           <Dialog
-            title={t('qr.title')}
-            onClose={() => setShowQr(false)}
+            title={t('kick.title')}
+            onClose={busy ? undefined : () => setKickCandidate(null)}
             actions={
-              <Button onClick={() => setShowQr(false)}>{t('qr.close')}</Button>
+              <>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => setKickCandidate(null)}
+                >
+                  {t('cancel')}
+                </Button>
+                <Button
+                  variant="danger"
+                  disabled={busy || !!error}
+                  onClick={() => {
+                    const person = kickCandidate;
+                    setKickCandidate(null);
+                    void act(() => liveApi.kick(sid, person.id));
+                  }}
+                >
+                  {t('kick.confirm')}
+                </Button>
+              </>
             }
           >
-            <div
-              style={{
-                textAlign: 'center',
-                display: 'grid',
-                gap: 16,
-                justifyItems: 'center',
-              }}
-            >
-              <QRCodeSVG
-                value={link}
-                size={240}
-                marginSize={4}
-                style={{
-                  maxWidth: '100%',
-                  height: 'auto',
-                  background: 'white',
-                }}
-              />
-              <strong className="h2">
-                PIN: {session.pin.slice(0, 3)} {session.pin.slice(3)}
-              </strong>
-              <p>
-                {session.kind === 'CLASS'
-                  ? t('qr.classHint')
-                  : t('qr.openHint')}
-              </p>
-            </div>
+            {t('kick.body', { name: kickCandidate.name })}
           </Dialog>
         </div>
       )}

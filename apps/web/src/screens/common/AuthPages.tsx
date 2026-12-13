@@ -300,7 +300,10 @@ export function LoginPage() {
       footer={
         <p className="sm" style={{ textAlign: 'center' }}>
           {t('login.noAccount')}{' '}
-          <Link to={P.register} onClick={keepAuthFrame}>
+          <Link
+            to={returnTo ? P.registerFor(returnTo) : P.register}
+            onClick={keepAuthFrame}
+          >
             {t('login.signUp')}
           </Link>
         </p>
@@ -391,6 +394,9 @@ export function LoginPage() {
 /** C-02 Đăng ký [SCRUM-20]: không chọn vai trò (BR-01, BR-TEA-01, Q04, RB-31); một tài khoản dùng chung cho mọi lớp và tổ chức. */
 export function RegisterPage() {
   const nav = useNavigate();
+  const [sp] = useSearchParams();
+  // Đến từ nút Chơi quiz công khai (RB-129): xác minh email xong thì về đúng trang đó.
+  const returnTo = safeReturnTo(sp.get('returnTo')) ?? undefined;
   const [f, setF] = useState({ email: '', password: '', name: '' });
   const [err, setErr] = useState({ email: '', password: '', name: '' });
   const [submitting, setSubmitting] = useState(false);
@@ -422,7 +428,7 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       await signUpWithPassword(f.name, email, f.password, captcha.token);
-      nav(P.verifyEmail(email));
+      nav(P.verifyEmail(email, returnTo));
     } catch (e) {
       captcha.reset();
       const msg = authError(e, tr(aAuth, 'register.failed'));
@@ -443,7 +449,7 @@ export function RegisterPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <p className="sm" style={{ textAlign: 'center' }}>
             {t('register.haveAccount')}{' '}
-            <Link to={P.login()} onClick={keepAuthFrame}>
+            <Link to={P.login(returnTo)} onClick={keepAuthFrame}>
               {t('register.signIn')}
             </Link>
           </p>
@@ -514,6 +520,7 @@ export function VerifyEmailPage() {
   const load = useSession((s) => s.load);
   const [failed, setFailed] = useState(false);
   const email = sp.get('email') ?? me?.email ?? 'ban@hcmus.edu.vn';
+  const returnTo = safeReturnTo(sp.get('returnTo')) ?? undefined;
   const [left, restartCountdown] = useCountdown(RESEND_SECONDS);
   const [code, setCode] = useState('');
   const [codeErr, setCodeErr] = useState('');
@@ -523,8 +530,10 @@ export function VerifyEmailPage() {
 
   const links = (
     <p className="sm" style={{ textAlign: 'center' }}>
-      <Link to={P.register}>{t('verify.changeEmail')}</Link> ·{' '}
-      <Link to={P.login()}>{t('verify.signIn')}</Link>
+      <Link to={returnTo ? P.registerFor(returnTo) : P.register}>
+        {t('verify.changeEmail')}
+      </Link>{' '}
+      · <Link to={P.login(returnTo)}>{t('verify.signIn')}</Link>
     </p>
   );
 
@@ -576,14 +585,17 @@ export function VerifyEmailPage() {
     try {
       const profile = await load();
       toast(tr(aAuth, 'verify.verified'));
-      nav(profile ? landingFor(profile) : P.login(), { replace: true });
+      nav(profile ? (returnTo ?? landingFor(profile)) : P.login(returnTo), {
+        replace: true,
+      });
     } finally {
       setVerifying(false);
     }
   };
 
   // Đã bấm liên kết trong email (có thể ở máy khác): liên kết xác minh xong thì mở trang đăng nhập.
-  const confirm = () => nav(me ? home() : P.login(), { replace: true });
+  const confirm = () =>
+    nav(me ? (returnTo ?? home()) : P.login(returnTo), { replace: true });
   const mm = `00:${String(left).padStart(2, '0')}`;
 
   if (failed)
