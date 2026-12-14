@@ -98,13 +98,13 @@ describe('verifyEmailCode', () => {
 describe('signOut', () => {
   beforeEach(() => authSignOut.mockReset());
 
-  it('mặc định thu hồi mọi phiên như web vẫn làm', async () => {
+  it('mặc định thu hồi mọi phiên', async () => {
     const { signOut } = loadModule();
     await signOut();
     expect(authSignOut).toHaveBeenCalledWith({ scope: 'global' });
   });
 
-  it('trang quản trị chỉ đăng xuất ở địa chỉ của nó (ADR-0009 mục 3)', async () => {
+  it('scope local chỉ đăng xuất phiên trên thiết bị hiện tại', async () => {
     const { signOut } = loadModule();
     await signOut('local');
     expect(authSignOut).toHaveBeenCalledWith({ scope: 'local' });

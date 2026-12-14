@@ -59,7 +59,7 @@ export const aAccount = defineMessages(
       changePassword: 'Đổi mật khẩu',
       signOut: 'Đăng xuất',
       signOutHint:
-        'Đăng xuất khỏi thiết bị này. Bài đang làm dở vẫn được lưu và tiếp tục được ở thiết bị khác.',
+        'Chỉ đăng xuất khỏi thiết bị này. Các thiết bị khác vẫn giữ phiên đăng nhập.',
       switchDialog: 'Chuyển tổ chức đang làm việc',
       switch: 'Chuyển',
       personal: 'Tài khoản cá nhân',
@@ -196,7 +196,7 @@ export const aAccount = defineMessages(
       changePassword: 'Change password',
       signOut: 'Sign out',
       signOutHint:
-        'Sign out of this device. Work in progress is saved and you can continue on another device.',
+        'Sign out of this device only. Other devices will stay signed in.',
       switchDialog: 'Switch working organization',
       switch: 'Switch',
       personal: 'Personal account',

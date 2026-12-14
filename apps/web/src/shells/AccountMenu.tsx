@@ -124,7 +124,7 @@ export function AccountMenu({
       <MenuItem
         icon={LogOut}
         onAction={() => {
-          void signOut().then(() => nav(P.login()));
+          void signOut('local').then(() => nav(P.login()));
         }}
       >
         {t('menu.signOut')}

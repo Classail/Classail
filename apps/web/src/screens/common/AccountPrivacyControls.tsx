@@ -54,6 +54,7 @@ export function AccountPrivacyControls({ email }: { email: string }) {
         method: 'DELETE',
         body: { confirmEmail: confirm },
       });
+      // Tài khoản đã xoá: thu hồi mọi phiên (mặc định `global`), không chỉ thiết bị này.
       await signOut();
     } catch (e) {
       setMessage(errorMessage(e, t('account.deleteFailed')));
