@@ -89,6 +89,7 @@ docs: BRD v0.4 (mô hình tổ chức)
   - PR không thuộc task nào (cấu hình, dependency) thì tiêu đề, tên nhánh, mô tả và commit đều không có key.
   - CI (bước "Key Jira chỉ theo tiêu đề PR" của job `main`) chặn PR vi phạm, kể cả khi sửa mô tả sau khi mở PR. Sửa xong tiêu đề hoặc mô tả thì CI tự chạy lại.
   - PR xếp chồng (base là nhánh của PR khác chưa merge): CI chỉ xét commit từ nhánh base tới nhánh PR, nên commit của PR bên dưới không bị tính. Merge PR bên dưới xong thì rebase nhánh PR trên lên `main` (`git rebase --onto origin/main <nhánh-base-cũ>`), đổi base sang `main`, để squash không kéo theo commit có key của task khác.
+- Không ghi công agent: commit trong PR không có dòng `Co-authored-by` trỏ tới công cụ AI (Claude, Codex, Cursor…), vì GitHub giữ các dòng đó khi squash và đưa tài khoản của công cụ vào Contributors. Mô tả PR không có dòng "Generated with …". Bước "Không ghi công agent" của job `main` chặn PR vi phạm. Lỡ có thì sửa message các commit đó trên nhánh của mình (`git rebase` rồi `git push --force-with-lease`), hoặc gộp lại thành một commit mới.
 - Mô tả: làm gì, vì sao, cách test, ảnh chụp nếu có UI, link BRD/ADR liên quan.
 - Thay đổi DB/Supabase (migration, RLS) phải ghi rõ trong PR và có cách rollback.
 - Quyết định kỹ thuật có đánh đổi lớn → thêm ADR trong `docs/adr/`.

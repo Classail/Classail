@@ -74,6 +74,28 @@ jobs:
           if [ "$fail" = 0 ]; then echo "Task của PR: $(echo $title)"; fi
           exit $fail
 
+      - name: Không ghi công agent
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          # GitHub giữ dòng Co-authored-by của các commit khi squash, tài khoản của công cụ AI vào Contributors (AGENTS.md).
+          pattern='noreply@anthropic\.com|co-authored-by:.*(claude|codex|cursor|copilot|gemini|openai)|generated with \[?claude'
+          git fetch --quiet origin "$BASE_REF"
+          bad=$(git log --format='%h %an' --perl-regexp -i --grep="$pattern" "origin/$BASE_REF..$HEAD_SHA" || true)
+          fail=0
+          if [ -n "$bad" ]; then
+            echo "::error::Commit ghi công agent (Co-authored-by của công cụ AI): $(echo $bad). Sửa message các commit này trên nhánh của bạn rồi push lại (docs/git-workflow.md mục 5)."
+            fail=1
+          fi
+          if printf '%s' "$PR_BODY" | grep -qiE "$pattern"; then
+            echo "::error::Mô tả PR có dòng ghi công agent. Xoá dòng đó khỏi mô tả PR."
+            fail=1
+          fi
+          exit $fail
+
       # Reads the pnpm version from "packageManager" in package.json
       - uses: pnpm/action-setup@v4
 
