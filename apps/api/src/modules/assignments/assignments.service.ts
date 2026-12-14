@@ -414,6 +414,12 @@ export class AssignmentsService {
     if (!assignment)
       throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
     const recipient = await this.repo.findRecipient(assignmentId, user.id);
+    if (assignment.tournamentRound && !recipient) {
+      throw new AppError(
+        'NOT_A_TOURNAMENT_PLAYER',
+        'Bạn không có trong danh sách người chơi của vòng giải đấu này.',
+      );
+    }
     this.policy.assertCanStart(user, assignment, recipient);
 
     const now = this.clock.now();
@@ -436,8 +442,8 @@ export class AssignmentsService {
     const attempt = await this.repo.startAttempt({
       assignmentId,
       accountId: user.id,
-      name: user.name,
-      addRecipient: assignment.classId === null,
+      name: recipient?.name ?? user.name,
+      addRecipient: assignment.classId === null && !assignment.tournamentRound,
       startedAt: now,
       deadlineAt,
     });

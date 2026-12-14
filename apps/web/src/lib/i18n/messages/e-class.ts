@@ -36,6 +36,7 @@ export const eClass = defineMessages(
       paperExams: 'Kiểm tra giấy',
       essayExams: 'Bài tự luận',
       tools: 'Chọn người, chia nhóm',
+      tournaments: 'Giải đấu',
       importStudents: 'Nhập sinh viên',
       assign: 'Giao bài cho lớp',
       form: {
@@ -279,6 +280,7 @@ export const eClass = defineMessages(
       paperExams: 'Paper tests',
       essayExams: 'Essays',
       tools: 'Pick learners, make groups',
+      tournaments: 'Tournaments',
       importStudents: 'Import students',
       assign: 'Assign to class',
       form: {

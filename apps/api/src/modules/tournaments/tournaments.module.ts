@@ -5,7 +5,7 @@ import { TournamentsPrismaRepository } from './tournaments.prisma-repository';
 import { TOURNAMENTS_REPOSITORY } from './tournaments.repository';
 import { TournamentsService } from './tournaments.service';
 
-/** Giải đấu nhiều vòng (BRD v1.0 BR-31, RB-111 đến RB-113). Khung SCRUM-273; mọi endpoint trả 501 tới khi SCRUM-278 xong. */
+/** Giải đấu nhiều vòng trong tổ chức, lớp (BRD v1.0 BR-31, RB-111 đến RB-113). */
 @Module({
   controllers: [TournamentsController],
   providers: [

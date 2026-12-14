@@ -616,7 +616,7 @@ Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/p
 
 ### Tournaments (BR-31, SCRUM-278)
 
-Giải đấu nhiều vòng trong một tổ chức hoặc một lớp (BRD v1.0 BR-31, RB-43, RB-111 đến RB-113, DR-32, AC-50, Q18). **Mọi endpoint trả `501 NOT_IMPLEMENTED` tới khi phần thân hàm xong; làm trên nhánh riêng, không chặn v1.0.** Kiểu request, response và hằng số: `libs/shared/contracts/src/lib/tournaments.ts`. Quy tắc chi tiết: JSDoc "Quy tắc" ở `apps/api/src/modules/tournaments/tournaments.service.ts`, quyền ở `tournaments.policy.ts`. Request mẫu: `apps/api/http/tournaments.http`. Giao diện khung: `apps/web/src/screens/tournaments/`, ẩn sau cờ `NEXT_PUBLIC_TOURNAMENTS`.
+Giải đấu nhiều vòng trong một tổ chức hoặc một lớp (BRD v1.0 BR-31, RB-43, RB-111 đến RB-113, DR-32, AC-50, Q18). Kiểu request, response và hằng số: `libs/shared/contracts/src/lib/tournaments.ts`. Quy tắc chi tiết: JSDoc "Quy tắc" ở `apps/api/src/modules/tournaments/tournaments.service.ts`, quyền ở `tournaments.policy.ts`. Request mẫu: `apps/api/http/tournaments.http`. Giao diện web: `apps/web/src/screens/tournaments/`, ẩn sau cờ `NEXT_PUBLIC_TOURNAMENTS`.
 
 Không có giải công khai. Mỗi giải có `scope`:
 

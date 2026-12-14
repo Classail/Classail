@@ -42,6 +42,7 @@ function uniqueViolation(error: unknown): string | null {
 const withQuizTitle = {
   quiz: { select: { title: true } },
   classroom: { select: { orgId: true } },
+  tournamentRound: { select: { tournamentId: true } },
 } as const;
 
 /**
@@ -309,6 +310,16 @@ export class LivePrismaRepository implements LiveRepository {
         },
         include: withQuizTitle,
       });
+    });
+  }
+
+  findTournamentParticipant(
+    tournamentId: string,
+    accountId: string,
+  ): Promise<{ name: string; eliminatedAfterRound: number | null } | null> {
+    return this.prisma.db.tournamentParticipant.findUnique({
+      where: { tournamentId_accountId: { tournamentId, accountId } },
+      select: { name: true, eliminatedAfterRound: true },
     });
   }
 
