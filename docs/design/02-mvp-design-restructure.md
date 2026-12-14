@@ -10,7 +10,7 @@ Khác với BRD v0.3 (Q04: chọn vai trò khi đăng ký; §5.2: quản trị t
 
 - Mọi người **đăng ký tài khoản bình thường**, không chọn vai trò. Một tài khoản dùng cho mọi lớp và tổ chức.
 - **Admin** là người đại diện trường/tổ chức đăng ký gói **Enterprise** (A-01). Admin mời thành viên vào Organization và gán vai trò (Giảng viên / Người học / Quản trị) khi mời (A-02, A-03).
-- **TH1** email đã có tài khoản: nhận email mời hoặc thông báo trong app, chấp nhận hoặc từ chối (I-01).
+- **TH1** email đã có tài khoản: nhận lời mời trong thông báo của app (không gửi email, RB-95), chấp nhận hoặc từ chối (I-01).
 - **TH2** email chưa có tài khoản: tổ chức tạo tài khoản, người dùng kích hoạt (đặt tên, mật khẩu) rồi chấp nhận hay từ chối lời mời (I-02 → I-01).
 - Khách live vẫn vào bằng PIN không cần tài khoản (không đổi).
 
@@ -78,17 +78,17 @@ Ký hiệu trạng thái bắt buộc: **R** rỗng, **L** đang tải, **E** l�
 
 ### 4.1 Dùng chung
 
-| ID         | Màn hình              | Nội dung chính                                                                                                                                                                                | Trạng thái | Căn cứ           |
-| ---------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------- |
-| C-01       | Trang vào             | Ô PIN 6 số rất lớn, nút "Vào phòng"; phụ: Đăng nhập, Đăng ký.                                                                                                                                 | E          | RB-06, BR-GST-01 |
-| C-02       | Đăng ký               | Email, mật khẩu, tên hiển thị. Không chọn vai trò (xem §0).                                                                                                                                   | E          | §0               |
-| C-03       | Xác minh email        | Trạng thái chờ xác minh, gửi lại.                                                                                                                                                             | E          | BR-TEA-01        |
-| C-04       | Đăng nhập             | Email/mật khẩu; quay về đúng đường dẫn sau đăng nhập (returnTo).                                                                                                                              | E          | BR-LRN-02        |
-| C-05       | Quên/đặt lại mật khẩu |                                                                                                                                                                                               | E          | BR-TEA-01        |
-| C-06       | Không có quyền / 404  | Giải thích và lối ra (về trang chính, nhập PIN khác).                                                                                                                                         | –          | RB-19, NFR-02    |
-| C-07       | Tài khoản             | Hồ sơ, tổ chức đang dùng và đổi tổ chức, đăng xuất. Thêm sau rà soát BRD v0.5.                                                                                                                | L E        | BR-ORG-03        |
-| N-01       | Thông báo             | Lời mời vào tổ chức, thông báo hệ thống; đánh dấu đã đọc.                                                                                                                                     | R L E      | RB-32, BR-ORG-02 |
-| E-01..E-04 | Email hệ thống        | Mời (TH1), kích hoạt tài khoản (TH2), xác minh email, đặt lại mật khẩu. Hạn liên kết: lời mời 7 ngày (RB-32), kích hoạt 7 ngày, xác minh 24 giờ, đặt lại 30 phút (chủ dự án chốt 04/11/2026). | –          | RB-32, BR-TEA-01 |
+| ID         | Màn hình              | Nội dung chính                                                                                                                                                                                 | Trạng thái | Căn cứ           |
+| ---------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------- |
+| C-01       | Trang vào             | Ô PIN 6 số rất lớn, nút "Vào phòng"; phụ: Đăng nhập, Đăng ký.                                                                                                                                  | E          | RB-06, BR-GST-01 |
+| C-02       | Đăng ký               | Email, mật khẩu, tên hiển thị. Không chọn vai trò (xem §0).                                                                                                                                    | E          | §0               |
+| C-03       | Xác minh email        | Trạng thái chờ xác minh, gửi lại.                                                                                                                                                              | E          | BR-TEA-01        |
+| C-04       | Đăng nhập             | Email/mật khẩu; quay về đúng đường dẫn sau đăng nhập (returnTo).                                                                                                                               | E          | BR-LRN-02        |
+| C-05       | Quên/đặt lại mật khẩu |                                                                                                                                                                                                | E          | BR-TEA-01        |
+| C-06       | Không có quyền / 404  | Giải thích và lối ra (về trang chính, nhập PIN khác).                                                                                                                                          | –          | RB-19, NFR-02    |
+| C-07       | Tài khoản             | Hồ sơ, tổ chức đang dùng và đổi tổ chức, đăng xuất. Thêm sau rà soát BRD v0.5.                                                                                                                 | L E        | BR-ORG-03        |
+| N-01       | Thông báo             | Lời mời vào tổ chức, thông báo hệ thống; đánh dấu đã đọc.                                                                                                                                      | R L E      | RB-32, BR-ORG-02 |
+| E-01..E-04 | Email hệ thống        | Kích hoạt tài khoản kèm lời mời (TH2), xác minh email, đặt lại mật khẩu. Hạn liên kết: lời mời 7 ngày (RB-32), kích hoạt 7 ngày, xác minh 24 giờ, đặt lại 30 phút (chủ dự án chốt 04/11/2026). | –          | RB-32, BR-TEA-01 |
 
 ### 4.2 Giáo viên
 
