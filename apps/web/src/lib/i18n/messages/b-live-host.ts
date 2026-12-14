@@ -6,6 +6,7 @@ export const bLiveHost = defineMessages(
     title: 'Phiên live',
     loading: 'Đang tải phòng…',
     home: 'Về trang đầu',
+    backToTournament: 'Quay lại giải đấu',
     cancel: 'Hủy',
     peopleCount: '{count} người',
     error: {
@@ -191,6 +192,7 @@ export const bLiveHost = defineMessages(
     title: 'Live session',
     loading: 'Loading room…',
     home: 'Back to home',
+    backToTournament: 'Back to tournament',
     cancel: 'Cancel',
     peopleCount: '{count} in room',
     error: {

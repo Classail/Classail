@@ -96,15 +96,36 @@ export const P = {
   examSeating: (id: string) => `/teacher/exam-seatings/${id}`, // F45 đến F47: buổi thi
   examClock: '/teacher/exam-clock', // F48: đồng hồ phòng thi trình chiếu
 
+  // Giải đấu trong tổ chức, lớp (F61, BR-31): mọi thành viên tổ chức, ẩn sau cờ FEATURES.tournaments.
+  // `scope` lọc danh sách theo phạm vi: `org` hoặc id lớp.
+  tournaments: (scope?: string) =>
+    scope ? `/tournaments?scope=${encodeURIComponent(scope)}` : '/tournaments',
+  tournamentNew: (scope?: string) =>
+    scope
+      ? `/tournaments/new?scope=${encodeURIComponent(scope)}`
+      : '/tournaments/new',
+  tournamentJoin: (code?: string) =>
+    code ? `/tournaments/join?code=${code}` : '/tournaments/join',
+  tournament: (id: string) => `/tournaments/${id}`,
+
   // Host live (T-05 → T-07 theo trạng thái phiên)
-  host: (sid: string) => `/host/${sid}`,
+  host: (sid: string, tournamentId?: string) =>
+    tournamentId
+      ? `/host/${sid}?tournamentId=${encodeURIComponent(tournamentId)}`
+      : `/host/${sid}`,
 
   // Khách live (G-01 → G-07) và live lớp (S-10)
-  joinRoom: (pin?: string, name?: string) =>
-    pin
-      ? `/join?pin=${pin}${name ? `&name=${encodeURIComponent(name)}` : ''}`
-      : '/join', // G-01; name: tên điền sẵn khi chủ phòng tham gia trên thiết bị này (RB-130)
-  room: (sid: string) => `/room/${sid}`, // G-02 → G-06
+  joinRoom: (pin?: string, name?: string, tournamentId?: string) => {
+    if (!pin) return '/join';
+    const q = new URLSearchParams({ pin });
+    if (name) q.set('name', name);
+    if (tournamentId) q.set('tournamentId', tournamentId);
+    return `/join?${q.toString()}`;
+  }, // G-01; name: tên điền sẵn khi chủ phòng tham gia trên thiết bị này (RB-130)
+  room: (sid: string, tournamentId?: string) =>
+    tournamentId
+      ? `/room/${sid}?tournamentId=${encodeURIComponent(tournamentId)}`
+      : `/room/${sid}`, // G-02 → G-06
   roomClosed: (reason?: 'not_found' | 'started' | 'ended') =>
     `/room-unavailable${reason ? `?reason=${reason}` : ''}`, // G-07
   classLive: '/learn/live', // S-10
@@ -114,9 +135,18 @@ export const P = {
   myClasses: '/learn/classes', // S-11
   joinClass: (code?: string) =>
     code ? `/learn/join-class?code=${code}` : '/learn/join-class', // S-02
-  attempt: (aid: string) => `/learn/assignments/${aid}`, // S-03
-  attemptDo: (aid: string) => `/learn/assignments/${aid}/attempt`, // S-04, S-05, S-08
-  attemptResult: (aid: string) => `/learn/assignments/${aid}/result`, // S-06, S-07
+  attempt: (aid: string, tournamentId?: string) =>
+    tournamentId
+      ? `/learn/assignments/${aid}?tournamentId=${encodeURIComponent(tournamentId)}`
+      : `/learn/assignments/${aid}`, // S-03
+  attemptDo: (aid: string, tournamentId?: string) =>
+    tournamentId
+      ? `/learn/assignments/${aid}/attempt?tournamentId=${encodeURIComponent(tournamentId)}`
+      : `/learn/assignments/${aid}/attempt`, // S-04, S-05, S-08
+  attemptResult: (aid: string, tournamentId?: string) =>
+    tournamentId
+      ? `/learn/assignments/${aid}/result?tournamentId=${encodeURIComponent(tournamentId)}`
+      : `/learn/assignments/${aid}/result`, // S-06, S-07
   myGrades: '/learn/grades', // S-12 Điểm của tôi
   history: '/learn/history', // S-09
   myEssayResult: (examId: string) => `/learn/essay-exams/${examId}`, // F30: điểm, nhận xét bài tự luận

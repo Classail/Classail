@@ -36,7 +36,7 @@ import { TournamentsService } from './tournaments.service';
 
 /**
  * Controller chỉ khai báo route và gọi đúng một hàm service. Endpoint: docs/backend/rest-api.md, mục Tournaments.
- * Mọi route cần đăng nhập; trả 501 NOT_IMPLEMENTED tới khi phần thân hàm xong.
+ * Mọi route cần đăng nhập.
  */
 @ApiTags('tournaments')
 @Controller('tournaments')

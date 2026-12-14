@@ -196,6 +196,17 @@ export function RequireOrgTeacher({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * Giải đấu chỉ dành cho thành viên tổ chức (BR-31, RB-111): quản trị, giảng viên hay người học của ít nhất một tổ chức.
+ * Tài khoản chưa thuộc tổ chức nào sang C-06. Dùng bên trong RequireAuth.
+ */
+export function RequireOrgMember({ children }: { children: React.ReactNode }) {
+  const me = useMe();
+  if (!me || me.memberships.length === 0)
+    return <Navigate to={P.forbiddenOrg} replace />;
+  return <>{children}</>;
+}
+
+/**
  * Trang soạn, xuất bản, tổ chức của một quiz. Quyền chủ sở hữu do API kiểm (RB-19): màn nhận lỗi
  * NOT_OWNER hoặc QUIZ_NOT_FOUND thì tự sang trang Không có quyền, nên ở đây chỉ giữ chỗ.
  */
