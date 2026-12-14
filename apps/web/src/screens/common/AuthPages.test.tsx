@@ -387,7 +387,9 @@ describe('OAuthCallbackPage (F65)', () => {
     load.mockResolvedValue({ memberships: [], modes: ['teacher'] });
     render(<OAuthCallbackPage />);
 
-    await waitFor(() => expect(nav).toHaveBeenCalledWith('/', { replace: true }));
+    await waitFor(() =>
+      expect(nav).toHaveBeenCalledWith('/', { replace: true }),
+    );
   });
 
   it('đăng xuất cục bộ và chặn callback cho tài khoản quản trị', async () => {

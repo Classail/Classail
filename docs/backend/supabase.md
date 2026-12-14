@@ -8,11 +8,11 @@
 
 ## 1. Supabase dùng vào việc gì
 
-| Thành phần                              | Dùng                                                                       | Ai gọi                                                                                            |
-| --------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Postgres                                | Toàn bộ dữ liệu nghiệp vụ (quiz, lớp, live, bài giao, tổ chức)             | Chỉ NestJS, qua Prisma                                                                            |
+| Thành phần                              | Dùng                                                                                   | Ai gọi                                                                                        |
+| --------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Postgres                                | Toàn bộ dữ liệu nghiệp vụ (quiz, lớp, live, bài giao, tổ chức)                         | Chỉ NestJS, qua Prisma                                                                        |
 | Auth                                    | Đăng ký, đăng nhập email, Google/Microsoft, xác minh email, đặt lại mật khẩu, phát JWT | Frontend gọi trực tiếp; NestJS xác thực JWT và dùng Admin API khi mời người chưa có tài khoản |
-| Data API (PostgREST), Realtime, Storage | Không dùng ở MVP (realtime của live dùng Socket.IO trong NestJS, ADR-0003) | Không ai                                                                                          |
+| Data API (PostgREST), Realtime, Storage | Không dùng ở MVP (realtime của live dùng Socket.IO trong NestJS, ADR-0003)             | Không ai                                                                                      |
 
 Frontend **không** đọc ghi bảng qua Supabase. Mọi dữ liệu nghiệp vụ đi qua REST của NestJS (`docs/backend/rest-api.md`).
 

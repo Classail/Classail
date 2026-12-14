@@ -313,11 +313,7 @@ export class SupabaseJwtGuard implements CanActivate {
     const hasInactiveMemberships = activeMemberships.some(
       (member) => member.status === 'INACTIVE',
     );
-    if (
-      !allowOAuthActivation &&
-      joined.length === 0 &&
-      hasInactiveMemberships
-    )
+    if (!allowOAuthActivation && joined.length === 0 && hasInactiveMemberships)
       throw new AppError(
         'UNAUTHENTICATED',
         'Tài khoản chưa được kích hoạt. Hãy dùng liên kết kích hoạt trong email.',

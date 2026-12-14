@@ -756,7 +756,8 @@ describe('SupabaseJwtGuard: xác minh Google/Microsoft (SCRUM-291)', () => {
     get: (key: string) =>
       ({
         AUTH_DEV_BYPASS: 'false',
-        SUPABASE_JWKS_URL: 'https://example.supabase.co/auth/v1/.well-known/jwks.json',
+        SUPABASE_JWKS_URL:
+          'https://example.supabase.co/auth/v1/.well-known/jwks.json',
         SUPABASE_URL: 'https://example.supabase.co',
       })[key],
   };
@@ -876,13 +877,13 @@ describe('SupabaseJwtGuard: xác minh Google/Microsoft (SCRUM-291)', () => {
       payload: { sub: HA.id, amr: [{ method: 'password', timestamp: 1 }] },
     });
     const inactiveAccount = account([
-        {
-          orgId: HCMUS,
-          role: 'LEARNER',
-          status: 'INACTIVE',
-          org: { suspendedAt: null },
-        },
-      ]);
+      {
+        orgId: HCMUS,
+        role: 'LEARNER',
+        status: 'INACTIVE',
+        org: { suspendedAt: null },
+      },
+    ]);
     const findUnique = jest
       .fn()
       .mockResolvedValueOnce(inactiveAccount)
@@ -951,7 +952,8 @@ describe('SupabaseJwtGuard: xác minh Google/Microsoft (SCRUM-291)', () => {
       guard.authenticate({ authorization: 'Bearer oauth-token' }),
     ).rejects.toMatchObject({
       code: 'REGULAR_ACCOUNT_ONLY',
-      message: 'Tài khoản quản trị tổ chức chỉ đăng nhập bằng email và mật khẩu.',
+      message:
+        'Tài khoản quản trị tổ chức chỉ đăng nhập bằng email và mật khẩu.',
     });
     expect(updateMany).not.toHaveBeenCalled();
     expect(findUnique).toHaveBeenCalledTimes(1);

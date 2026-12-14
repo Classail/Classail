@@ -147,7 +147,10 @@ describe('signInWithOAuth (F65)', () => {
 
     expect(authSignInWithOAuth).toHaveBeenCalledWith({
       provider: 'azure',
-      options: { redirectTo: 'http://localhost/auth/callback', scopes: 'email' },
+      options: {
+        redirectTo: 'http://localhost/auth/callback',
+        scopes: 'email',
+      },
     });
   });
 

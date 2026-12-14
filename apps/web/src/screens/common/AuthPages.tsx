@@ -33,11 +33,7 @@ import {
   DEV_ACCOUNTS,
   DEV_LOGIN_PASSWORD,
 } from '@aquora/web-core/dev-accounts';
-import {
-  isAdminAccount,
-  useMe,
-  useSession,
-} from '@aquora/web-core/session';
+import { isAdminAccount, useMe, useSession } from '@aquora/web-core/session';
 import { P } from '../../routes';
 import { Frame, keepAuthFrame } from './Frame';
 import { safeReturnTo } from '@aquora/web-core/return-to';
@@ -557,8 +553,7 @@ export function OAuthCallbackPage() {
         if (callbackError) throw new Error(t('callback.failed'));
         const supabase = getSupabase();
         if (!supabase) throw new Error(notConfigured());
-        const { data, error: sessionError } =
-          await supabase.auth.getSession();
+        const { data, error: sessionError } = await supabase.auth.getSession();
         if (sessionError) throw sessionError;
         if (!data.session) throw new Error(t('callback.failed'));
 
