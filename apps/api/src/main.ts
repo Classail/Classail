@@ -72,6 +72,10 @@ async function bootstrap() {
   if (edgeMiddleware) app.use(edgeMiddleware);
   // Retry-After của lỗi 429 phải đọc được từ web (khác origin).
   app.enableCors({ origin: origins, exposedHeaders: ['Retry-After'] });
+  // Gắn sau chặn Cloudflare và CORS: body chỉ được đọc khi request hợp lệ, và lỗi 413 hay JSON hỏng vẫn có header CORS
+  // để web đọc được. 2 MiB đủ cho quiz 100 câu ở trần giới hạn DTO (chữ tiếng Việt có dấu tới 3 byte UTF-8), khớp
+  // QUESTION_IMPORT_LIMITS.maxBytes.
+  app.useBodyParser('json', { limit: '2mb' });
   app.useWebSocketAdapter(
     new CorsIoAdapter(app, origins, app.get(RedisService), edge),
   );

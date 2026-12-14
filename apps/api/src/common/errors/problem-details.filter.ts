@@ -68,6 +68,20 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   }
 
   private toProblem(exception: unknown): ProblemDetails {
+    if (
+      typeof exception === 'object' &&
+      exception !== null &&
+      'type' in exception &&
+      exception.type === 'entity.too.large'
+    ) {
+      this.logger.warn('HTTP 413: JSON request body quá lớn');
+      return this.problem(
+        HttpStatus.PAYLOAD_TOO_LARGE,
+        'VALIDATION_FAILED',
+        'Dữ liệu gửi lên quá lớn.',
+      );
+    }
+
     if (exception instanceof AppError)
       return this.problem(
         exception.status,
