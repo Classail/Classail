@@ -18,6 +18,7 @@ import {
   type ResendActivationResponse,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import type { VerifiedSessionActivation } from '../../common/auth/supabase-jwt.guard';
 import {
   hashToken,
   newToken,
@@ -110,7 +111,7 @@ export const MEMBER_TRANSITIONS: Transitions<MemberStatus> = {
 };
 
 @Injectable()
-export class OrganizationsService {
+export class OrganizationsService implements VerifiedSessionActivation {
   private readonly logger = new Logger(OrganizationsService.name);
 
   constructor(
@@ -686,6 +687,27 @@ export class OrganizationsService {
       member.orgId,
     );
     return toInvitationView(activated, now);
+  }
+
+  /**
+   * Kích hoạt bằng phiên đăng nhập Google/Microsoft có email đã xác minh (F65, BR-TEA-24, RB-57, RB-133). Không có
+   * endpoint riêng: SupabaseJwtGuard gọi qua token VERIFIED_SESSION_ACTIVATION ở request đầu tiên của phiên OAuth khi
+   * tài khoản còn lời mời INACTIVE chưa hết hạn.
+   * Quy tắc:
+   * - Chỉ dòng INACTIVE còn hạn (RB-32), chưa gỡ, vai trò Giảng viên/Người học; lời mời hết hạn giữ nguyên để gửi lại.
+   * - Dòng có MSSV (giảng viên nhập vào lớp, RB-56) → JOINED và activeOrgId nếu còn trống; lời mời tổ chức → PENDING
+   *   để người nhận tự chấp nhận hoặc từ chối (BR-ORG-04), cùng cách với activate() qua liên kết.
+   * - Không gọi Supabase (không đặt mật khẩu), không đổi tên. Mỗi dòng đổi ghi nhật ký account.activate với actor là
+   *   chính tài khoản. Trả số dòng đã đổi; 0 khi không có gì để kích hoạt.
+   */
+  async activateByVerifiedSession(accountId: string): Promise<number> {
+    const changed = await this.repo.activateByVerifiedSession(
+      accountId,
+      this.clock.now(),
+    );
+    for (const member of changed)
+      this.audit(accountId, 'account.activate', accountId, member.orgId);
+    return changed.length;
   }
 
   /**

@@ -3,7 +3,10 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { validateEnv } from './config/env.validation';
-import { SupabaseJwtGuard } from './common/auth/supabase-jwt.guard';
+import {
+  SupabaseJwtGuard,
+  VERIFIED_SESSION_ACTIVATION,
+} from './common/auth/supabase-jwt.guard';
 import { ProblemDetailsFilter } from './common/errors/problem-details.filter';
 import { RateLimitInterceptor } from './common/http/rate-limit';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
@@ -17,6 +20,7 @@ import { QuizzesModule } from './modules/quizzes/quizzes.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
+import { OrganizationsService } from './modules/organizations/organizations.service';
 import { PublicQuizzesModule } from './modules/public-quizzes/public-quizzes.module';
 import { ClassesModule } from './modules/classes/classes.module';
 import { AssignmentsModule } from './modules/assignments/assignments.module';
@@ -73,6 +77,8 @@ import { LtiModule } from './modules/lti/lti.module';
   ],
   providers: [
     { provide: APP_GUARD, useClass: SupabaseJwtGuard },
+    // Guard kích hoạt lời mời của phiên Google/Microsoft qua OrganizationsService (F65, RB-133).
+    { provide: VERIFIED_SESSION_ACTIVATION, useExisting: OrganizationsService },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
     { provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor },
   ],

@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  Inject,
   Injectable,
   Logger,
 } from '@nestjs/common';
@@ -30,6 +31,18 @@ type Req = {
 type AuthIdentity = { accountId: string; isOAuth: boolean };
 
 /**
+ * Cổng kích hoạt bằng phiên đăng nhập đã xác minh email (F65, RB-57, RB-133): guard chỉ gọi, nghiệp vụ nằm ở
+ * OrganizationsService.activateByVerifiedSession. app.module.ts và live.module.ts nối token này với service đó.
+ */
+export const VERIFIED_SESSION_ACTIVATION = Symbol(
+  'VERIFIED_SESSION_ACTIVATION',
+);
+export interface VerifiedSessionActivation {
+  /** Kích hoạt mọi lời mời INACTIVE còn hạn của tài khoản; trả số dòng đã đổi. */
+  activateByVerifiedSession(accountId: string): Promise<number>;
+}
+
+/**
  * Guard toàn cục (SCRUM-21): xác thực access token Supabase, gắn AuthUser và chặn tài khoản chưa đồng ý điều khoản.
  * - Token ký bằng khoá mới: kiểm tra qua JWKS (SUPABASE_JWKS_URL). Dự án cũ: SUPABASE_JWT_SECRET (HS256).
  * - Route có @Public(): không bắt buộc token.
@@ -45,6 +58,8 @@ export class SupabaseJwtGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly config: ConfigService<Env, true>,
     private readonly prisma: PrismaService,
+    @Inject(VERIFIED_SESSION_ACTIVATION)
+    private readonly activation: VerifiedSessionActivation,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -96,27 +111,29 @@ export class SupabaseJwtGuard implements CanActivate {
   ): Promise<AuthUser | null> {
     const identity = await this.resolveAccountId(headers);
     if (!identity) return null;
-    let user = await this.loadUser(identity.accountId, identity.isOAuth);
-    if (identity.isOAuth && user.kind === 'ORG_ADMIN')
+    const user = await this.loadUser(identity.accountId, identity.isOAuth);
+    if (!identity.isOAuth) return user;
+    // Quản trị tổ chức chỉ đăng nhập bằng email/mật khẩu (RB-43, RB-133): từ chối trước khi đổi membership.
+    if (user.kind === 'ORG_ADMIN')
       throw new AppError(
         'REGULAR_ACCOUNT_ONLY',
         'Tài khoản quản trị tổ chức chỉ đăng nhập bằng email và mật khẩu.',
       );
-    if (identity.isOAuth && user.hasInactiveMemberships) {
-      try {
-        await this.activateOAuthMemberships(identity.accountId);
-      } catch (error) {
-        this.logger.error(
-          `Không kích hoạt được lời mời OAuth cho tài khoản ${identity.accountId}: ${(error as Error).message}`,
-        );
-        throw new AppError(
-          'INTERNAL_ERROR',
-          'Chưa kích hoạt được lời mời. Vui lòng thử đăng nhập lại.',
-        );
-      }
-      user = await this.loadUser(identity.accountId);
+    if (!user.hasInactiveMemberships) return user;
+    // Phiên OAuth có email đã xác minh được tính là kích hoạt (RB-57): nghiệp vụ ở OrganizationsService, guard chỉ
+    // gọi rồi nạp lại hồ sơ. Lỗi thì không cho qua, để phiên không ở trạng thái lưng chừng.
+    try {
+      await this.activation.activateByVerifiedSession(identity.accountId);
+    } catch (error) {
+      this.logger.error(
+        `Không kích hoạt được lời mời OAuth cho tài khoản ${identity.accountId}: ${(error as Error).message}`,
+      );
+      throw new AppError(
+        'INTERNAL_ERROR',
+        'Chưa kích hoạt được lời mời. Vui lòng thử đăng nhập lại.',
+      );
     }
-    return user;
+    return this.loadUser(identity.accountId);
   }
 
   /** Trả id tài khoản và phương thức đăng nhập; không có thông tin đăng nhập thì null. */
@@ -163,63 +180,6 @@ export class SupabaseJwtGuard implements CanActivate {
           entry.method === 'oauth',
       );
     return { accountId: payload.sub, isOAuth };
-  }
-
-  /**
-   * OAuth chỉ kích hoạt lời mời INACTIVE còn hạn và có email đã xác minh qua Supabase (RB-57, RB-133).
-   * Sinh viên do giảng viên nhập vào lớp thành JOINED; lời mời quản trị tổ chức thành PENDING để người nhận tự quyết.
-   */
-  private async activateOAuthMemberships(accountId: string): Promise<void> {
-    const now = new Date();
-    await this.prisma.db.$transaction(async (tx) => {
-      const pending = await tx.orgMember.findMany({
-        where: {
-          accountId,
-          status: 'INACTIVE',
-          removedAt: null,
-          expiresAt: { gt: now },
-          role: { in: ['TEACHER', 'LEARNER'] },
-        },
-        select: { id: true, orgId: true, studentId: true },
-      });
-
-      let joinedOrgId: string | null = null;
-      for (const member of pending) {
-        const classInvite = member.studentId !== null;
-        const result = await tx.orgMember.updateMany({
-          where: {
-            id: member.id,
-            accountId,
-            status: 'INACTIVE',
-            removedAt: null,
-            expiresAt: { gt: now },
-          },
-          data: {
-            status: classInvite ? 'JOINED' : 'PENDING',
-            activationTokenHash: null,
-            ...(classInvite ? { respondedAt: now } : {}),
-          },
-        });
-        if (result.count === 0) continue;
-
-        if (classInvite) joinedOrgId ??= member.orgId;
-        await tx.auditLog.create({
-          data: {
-            actorId: accountId,
-            action: 'account.activate',
-            targetId: accountId,
-            orgId: member.orgId,
-            at: now,
-          },
-        });
-      }
-
-      if (joinedOrgId)
-        await tx.account.updateMany({
-          where: { id: accountId, activeOrgId: null },
-          data: { activeOrgId: joinedOrgId },
-        });
-    });
   }
 
   private async verify(token: string): Promise<JWTPayload> {
@@ -279,6 +239,7 @@ export class SupabaseJwtGuard implements CanActivate {
             orgId: true,
             role: true,
             status: true,
+            expiresAt: true,
             org: { select: { suspendedAt: true } },
           },
         },
@@ -310,10 +271,15 @@ export class SupabaseJwtGuard implements CanActivate {
     const joined = activeMemberships.filter(
       (member) => member.status === 'JOINED',
     );
-    const hasInactiveMemberships = activeMemberships.some(
+    const inactive = activeMemberships.filter(
       (member) => member.status === 'INACTIVE',
     );
-    if (!allowOAuthActivation && joined.length === 0 && hasInactiveMemberships)
+    // Phiên OAuth chỉ kích hoạt được dòng INACTIVE còn hạn (RB-32, RB-57); dòng hết hạn chờ gửi lại liên kết như cũ.
+    const now = Date.now();
+    const canActivate =
+      allowOAuthActivation &&
+      inactive.some((member) => member.expiresAt.getTime() > now);
+    if (joined.length === 0 && inactive.length > 0 && !canActivate)
       throw new AppError(
         'UNAUTHENTICATED',
         'Tài khoản chưa được kích hoạt. Hãy dùng liên kết kích hoạt trong email.',
@@ -330,7 +296,7 @@ export class SupabaseJwtGuard implements CanActivate {
       ...profile,
       mustAcceptTerms: termsVersion !== LEGAL_TERMS_VERSION,
       memberships,
-      ...(hasInactiveMemberships ? { hasInactiveMemberships: true } : {}),
+      ...(canActivate ? { hasInactiveMemberships: true } : {}),
       ...(suspendedMemberships.length
         ? {
             suspendedOrgIds: suspendedMemberships.map((m) => m.orgId),
