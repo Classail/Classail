@@ -1,5 +1,7 @@
+import { RATE_LIMITS } from '@aquora/contracts';
 import { tr, useLocale } from '@aquora/web-core/i18n';
 import { aAccount } from './messages/a-account';
+import { cAdmin } from './messages/c-admin';
 import { cLearner } from './messages/c-learner';
 import { dQuizHost } from './messages/d-quiz-host';
 
@@ -33,5 +35,18 @@ describe('tr: chữ tiếng Anh có số ít/số nhiều đúng, tiếng Việt
   it('không còn khoá mô tả cứng "4 lựa chọn mỗi câu" ở màn giới thiệu bài', () => {
     expect('choicesPer' in cLearner.en.intro).toBe(false);
     expect('choicesPer' in cLearner.vi.intro).toBe(false);
+  });
+
+  it('thông báo giới hạn gửi lại email lấy số lần từ hợp đồng dùng chung', () => {
+    const limit = RATE_LIMITS.resendEmail.limit;
+
+    expect(tr(cAdmin, 'activate.rateLimited', { limit })).toContain(
+      `(tối đa ${limit} lần)`,
+    );
+
+    useLocale.setState({ locale: 'en' });
+    expect(tr(cAdmin, 'activate.rateLimited', { limit })).toContain(
+      `(up to ${limit})`,
+    );
   });
 });
