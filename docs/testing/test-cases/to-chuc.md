@@ -200,7 +200,6 @@ Mô-đun gồm: đăng ký tổ chức theo gói ở web (`/org/new`, A-01); m�
   - Bước 3: dòng Hà có nhãn "Không mời" và ghi chú "Tài khoản này đang dùng để dạy hoặc học. Quản trị cần email riêng".
   - Bước 4: báo "Mỗi lần mời tối đa 50 email. Bớt email rồi gửi lại.", không gọi preview.
   - Bước 5: toast "Đã gửi 3 lời mời"; thẻ "Chờ chấp nhận" tăng 1, "Chưa kích hoạt" tăng 2; bảng có các dòng mới.
-- Ghi chú: code hiện ghi nhãn TH1 là "Đã có tài khoản · nhận email và thông báo trong app", trong khi RB-95 (bổ sung 22/11) chỉ cho thông báo trong ứng dụng, không gửi email cho TH1; BR-ORG-04 còn ghi "nhận email mời", BRD cần thống nhất.
 
 ## TC-ORG-009: Mời email đã có tài khoản (TH1), mời lặp không trùng
 
@@ -526,7 +525,6 @@ Mô-đun gồm: đăng ký tổ chức theo gói ở web (`/org/new`, A-01); m�
   - Bước 2: `canTeachClasses` = true, `modes` có "teacher".
   - Bước 3: 200, lời mời vẫn PENDING với vai trò mới.
   - Bước 4: 200, không ghi database, không thêm nhật ký.
-- Ghi chú: code hiện ghi ở trang quản trị "Vai trò chỉ dùng để phân nhóm... Mọi tài khoản, trong hay ngoài tổ chức, đều soạn quiz, tổ chức live, giao bài và làm bài" và mô tả Giảng viên, Người học là "Phân nhóm trong tổ chức"; trái RB-46 (giao bài, lớp cần vai trò Giảng viên; làm bài được giao cần vai trò Người học).
 
 ## TC-ORG-027: Không đổi vai trò sang hay khỏi Quản trị
 

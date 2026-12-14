@@ -159,7 +159,7 @@ export const cAdmin = defineMessages(
     invite: {
       kind: {
         TH1: {
-          note: 'Đã có tài khoản · nhận email và thông báo trong app',
+          note: 'Đã có tài khoản · nhận lời mời trong thông báo của app',
           tag: 'TH1 · Mời',
         },
         TH2: {
@@ -211,8 +211,9 @@ export const cAdmin = defineMessages(
       roleSub: {
         ADMIN: 'Tài khoản quản trị riêng: chỉ mời và quản lý thành viên.',
         TEACHER:
-          'Phân nhóm trong tổ chức; vẫn soạn quiz và tổ chức live như mọi tài khoản thường.',
-        LEARNER: 'Phân nhóm trong tổ chức.',
+          'Có thể tạo lớp, giao bài; như mọi tài khoản, được soạn quiz và tổ chức live.',
+        LEARNER:
+          'Có thể vào lớp, làm bài được giao; như mọi tài khoản, được soạn quiz và tổ chức live.',
       },
       head: {
         name: 'Tên',
@@ -256,7 +257,7 @@ export const cAdmin = defineMessages(
       prevPage: 'Trang trước',
       nextPage: 'Trang sau',
       roleNote:
-        'Vai trò chỉ dùng để phân nhóm trong tổ chức. Mọi tài khoản, trong hay ngoài tổ chức, đều soạn quiz, tổ chức live, giao bài và làm bài.',
+        'Mọi tài khoản đều có thể soạn quiz và tổ chức live. Vai trò Giảng viên cho phép tạo lớp, giao bài; vai trò Người học cho phép vào lớp và làm bài được giao.',
       title: 'Thành viên',
       offlineSub:
         'Chưa thể mời hay đổi vai trò. Dữ liệu đang xem là bản đã tải.',
@@ -271,7 +272,7 @@ export const cAdmin = defineMessages(
       lastAdminBlocked:
         'Tổ chức cần ít nhất một quản trị viên. Chọn người khác làm quản trị trước khi đổi vai trò này.',
       roleDialogNote:
-        'Giảng viên và Người học chỉ dùng để phân nhóm; đổi qua lại không đổi quyền với quiz, lớp hay kết quả của họ. Quản trị là tài khoản riêng: muốn đổi thì loại khỏi tổ chức rồi mời tài khoản khác.',
+        'Đổi giữa Giảng viên và Người học là đổi quyền trong tổ chức: Giảng viên tạo lớp, giao bài; Người học vào lớp, làm bài được giao. Quiz và kết quả đã có vẫn giữ nguyên. Quản trị là tài khoản riêng: muốn đổi thì loại khỏi tổ chức rồi mời tài khoản khác.',
     },
   },
   {
@@ -434,7 +435,7 @@ export const cAdmin = defineMessages(
     invite: {
       kind: {
         TH1: {
-          note: 'Has an account · gets an email and an in-app notification',
+          note: 'Has an account · receives the invitation in app notifications',
           tag: 'TH1 · Invite',
         },
         TH2: {
@@ -489,8 +490,9 @@ export const cAdmin = defineMessages(
       roleSub: {
         ADMIN: 'Dedicated admin account: only invites and manages members.',
         TEACHER:
-          'Grouping within the organization; can still create quizzes and host live sessions like any regular account.',
-        LEARNER: 'Grouping within the organization.',
+          'Can create classes and assign work; like every account, can create quizzes and host live sessions.',
+        LEARNER:
+          'Can join classes and take assigned work; like every account, can create quizzes and host live sessions.',
       },
       head: {
         name: 'Name',
@@ -534,7 +536,7 @@ export const cAdmin = defineMessages(
       prevPage: 'Previous page',
       nextPage: 'Next page',
       roleNote:
-        'Roles are only for grouping within the organization. Every account, in or out of an organization, can create quizzes, host live sessions, assign work and take assignments.',
+        'Every account can create quizzes and host live sessions. Teacher role allows creating classes and assigning work; Learner role allows joining classes and taking assigned work.',
       title: 'Members',
       offlineSub:
         "You can't invite or change roles right now. You're viewing the data already loaded.",
@@ -549,7 +551,7 @@ export const cAdmin = defineMessages(
       lastAdminBlocked:
         'The organization needs at least one admin. Make someone else an admin before changing this role.',
       roleDialogNote:
-        "Teacher and Learner are only for grouping; switching doesn't change their access to their quizzes, classes or results. Admin is a separate account: to change it, remove them from the organization and invite another account.",
+        'Switching between Teacher and Learner changes what they can do in the organization: Teachers create classes and assign work; Learners join classes and take assigned work. Existing quizzes and results are kept. Admin is a separate account: to change it, remove them from the organization and invite another account.',
     },
   },
 );

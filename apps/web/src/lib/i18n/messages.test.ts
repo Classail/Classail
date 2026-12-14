@@ -37,6 +37,31 @@ describe('tr: chữ tiếng Anh có số ít/số nhiều đúng, tiếng Việt
     expect('choicesPer' in cLearner.vi.intro).toBe(false);
   });
 
+  it('mô tả lời mời TH1 và quyền theo vai trò đúng ở cả hai ngôn ngữ', () => {
+    expect(cAdmin.vi.invite.kind.TH1.note).toContain('thông báo của app');
+    expect(cAdmin.en.invite.kind.TH1.note).toContain('app notifications');
+    expect(cAdmin.vi.members.roleNote).toContain('tạo lớp, giao bài');
+    expect(cAdmin.vi.members.roleNote).toContain('vào lớp và làm bài');
+    expect(cAdmin.en.members.roleNote).toContain('creating classes');
+    expect(cAdmin.en.members.roleNote).toContain('joining classes');
+    expect(cAdmin.vi.invite.kind.TH1.note).not.toMatch(/email/i);
+    expect(cAdmin.en.invite.kind.TH1.note).not.toMatch(/email/i);
+    expect(cAdmin.vi.members.roleSub.TEACHER).toContain('tạo lớp, giao bài');
+    expect(cAdmin.vi.members.roleSub.LEARNER).toContain(
+      'vào lớp, làm bài được giao',
+    );
+    expect(cAdmin.en.members.roleSub.TEACHER).toContain('create classes');
+    expect(cAdmin.en.members.roleSub.LEARNER).toContain('join classes');
+    expect(cAdmin.vi.members.roleDialogNote).not.toContain('phân nhóm');
+    expect(cAdmin.vi.members.roleDialogNote).toContain(
+      'Giảng viên tạo lớp, giao bài',
+    );
+    expect(cAdmin.en.members.roleDialogNote).not.toContain('grouping');
+    expect(cAdmin.en.members.roleDialogNote).toContain(
+      'Teachers create classes',
+    );
+  });
+
   it('thông báo giới hạn gửi lại email lấy số lần từ hợp đồng dùng chung', () => {
     const limit = RATE_LIMITS.resendEmail.limit;
 
