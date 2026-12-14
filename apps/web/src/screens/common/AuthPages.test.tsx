@@ -3,12 +3,11 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { tr } from '@aquora/web-core/i18n';
 import { aAuth } from '@aquora/web-core/i18n/messages/a-auth';
-import { common } from '@aquora/web-core/i18n/messages/common';
-import { Toaster } from '@aquora/ui';
 import { P } from '../../routes';
 import {
   ForgotPage,
   LoginPage,
+  OAuthCallbackPage,
   RegisterPage,
   VerifyEmailPage,
 } from './AuthPages';
@@ -18,11 +17,15 @@ let search = new URLSearchParams();
 const load = jest.fn();
 /** Câu phiên giữ lại khi tài khoản bị khoá (RB-118); rỗng là không có. */
 let sessionNotice = '';
+let sessionErrorCode: string | null = null;
 const verifyEmailCode = jest.fn();
 const resetPasswordForEmail = jest.fn();
 const resendVerificationEmail = jest.fn();
 const signInWithPassword = jest.fn();
+const signInWithOAuth = jest.fn();
 const signUpWithPassword = jest.fn();
+const getSession = jest.fn();
+const signOut = jest.fn();
 
 jest.mock('@aquora/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
@@ -42,6 +45,9 @@ jest.mock('@aquora/web-core/supabase', () => {
     verifyEmailCode: (...a: unknown[]) => verifyEmailCode(...a),
     resetPasswordForEmail: (...a: unknown[]) => resetPasswordForEmail(...a),
     resendVerificationEmail: (...a: unknown[]) => resendVerificationEmail(...a),
+    signInWithOAuth: (...a: unknown[]) => signInWithOAuth(...a),
+    getSupabase: () => ({ auth: { getSession } }),
+    signOut: (...a: unknown[]) => signOut(...a),
     signInWithPassword: (...a: unknown[]) => signInWithPassword(...a),
     signUpWithPassword: (...a: unknown[]) => signUpWithPassword(...a),
     updatePassword: jest.fn(),
@@ -54,9 +60,13 @@ jest.mock('@aquora/web-core/session', () => {
     waking: false,
     notice: sessionNotice,
     error: '',
+    errorCode: sessionErrorCode,
+    signOut,
   });
   return {
     useMe: () => null,
+    isAdminAccount: (me: { modes?: string[] } | null) =>
+      !!me && me.modes?.length === 1 && me.modes[0] === 'admin',
     useSession: Object.assign(
       (pick: (s: ReturnType<typeof state>) => unknown) => pick(state()),
       { getState: state },
@@ -113,6 +123,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   search = new URLSearchParams();
   sessionNotice = '';
+  sessionErrorCode = null;
 });
 
 describe('LoginPage: tài khoản bị khoá (RB-118)', () => {
@@ -310,35 +321,46 @@ describe('ForgotPage: nhập mã đặt lại mật khẩu', () => {
   });
 });
 
-describe('Tiếp tục với Google, Microsoft: chưa nối Supabase OAuth', () => {
+describe('Tiếp tục với Google, Microsoft (F65)', () => {
   it.each([
     ['LoginPage', () => <LoginPage />],
     ['RegisterPage', () => <RegisterPage />],
   ])(
-    '%s: bấm nút thì báo tính năng đang được phát triển, không điều hướng, không gọi Supabase',
+    '%s: gọi Supabase OAuth và khoá cả hai nút trong lúc chuyển hướng',
     async (_, page) => {
-      render(
-        <>
-          {page()}
-          <Toaster />
-        </>,
+      signInWithOAuth.mockReturnValue(new Promise(() => undefined));
+      render(page());
+      await userEvent.click(
+        screen.getByRole('button', { name: tr(aAuth, 'sso.google') }),
       );
-      // Kho toast dùng chung giữa các test (tự tắt sau 3 giây): đếm thêm so với lúc trước khi bấm.
-      const msg = tr(common, 'inDevelopment');
-      const before = screen.queryAllByText(msg).length;
-      for (const key of ['sso.google', 'sso.microsoft'] as const) {
-        await userEvent.click(
-          screen.getByRole('button', { name: tr(aAuth, key) }),
-        );
-      }
       await waitFor(() =>
-        expect(screen.getAllByText(msg)).toHaveLength(before + 2),
+        expect(signInWithOAuth).toHaveBeenCalledWith('google', undefined),
       );
+      expect(
+        screen.getByRole('button', { name: tr(aAuth, 'sso.googleRedirect') }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: tr(aAuth, 'sso.microsoft') }),
+      ).toBeDisabled();
       expect(nav).not.toHaveBeenCalled();
       expect(signInWithPassword).not.toHaveBeenCalled();
       expect(signUpWithPassword).not.toHaveBeenCalled();
     },
   );
+
+  it('hiện lỗi provider và cho phép thử lại', async () => {
+    signInWithOAuth.mockRejectedValueOnce(new Error('provider is not enabled'));
+    render(<LoginPage />);
+    await userEvent.click(
+      screen.getByRole('button', { name: tr(aAuth, 'sso.google') }),
+    );
+    expect(
+      await screen.findByText(tr(aAuth, 'sso.failed')),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: tr(aAuth, 'sso.google') }),
+    ).toBeEnabled();
+  });
 
   it('vạch "hoặc dùng email" nằm giữa hai nút và ô Email', () => {
     render(<LoginPage />);
@@ -353,5 +375,35 @@ describe('Tiếp tục với Google, Microsoft: chưa nối Supabase OAuth', () 
     expect(
       or.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+});
+
+describe('OAuthCallbackPage (F65)', () => {
+  it('tải hồ sơ từ phiên Supabase rồi quay về trang mặc định', async () => {
+    getSession.mockResolvedValue({
+      data: { session: { access_token: 'oauth-token' } },
+      error: null,
+    });
+    load.mockResolvedValue({ memberships: [], modes: ['teacher'] });
+    render(<OAuthCallbackPage />);
+
+    await waitFor(() => expect(nav).toHaveBeenCalledWith('/', { replace: true }));
+  });
+
+  it('đăng xuất cục bộ và chặn callback cho tài khoản quản trị', async () => {
+    getSession.mockResolvedValue({
+      data: { session: { access_token: 'oauth-token' } },
+      error: null,
+    });
+    load.mockResolvedValue(null);
+    sessionErrorCode = 'REGULAR_ACCOUNT_ONLY';
+    signOut.mockResolvedValue(undefined);
+    render(<OAuthCallbackPage />);
+
+    expect(
+      await screen.findByText(tr(aAuth, 'callback.adminOnly')),
+    ).toBeInTheDocument();
+    expect(signOut).toHaveBeenCalledWith('local');
+    expect(nav).not.toHaveBeenCalled();
   });
 });

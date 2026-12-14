@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from '@aquora/web-core/router';
 import {
   EMAIL_OTP_LENGTH,
@@ -9,7 +9,10 @@ import {
   isSupabaseConfigured,
   resendVerificationEmail,
   resetPasswordForEmail,
+  getSupabase,
+  signInWithOAuth,
   signInWithPassword,
+  signOut,
   signUpWithPassword,
   updatePassword,
   verifyEmailCode,
@@ -30,7 +33,11 @@ import {
   DEV_ACCOUNTS,
   DEV_LOGIN_PASSWORD,
 } from '@aquora/web-core/dev-accounts';
-import { useMe, useSession } from '@aquora/web-core/session';
+import {
+  isAdminAccount,
+  useMe,
+  useSession,
+} from '@aquora/web-core/session';
 import { P } from '../../routes';
 import { Frame, keepAuthFrame } from './Frame';
 import { safeReturnTo } from '@aquora/web-core/return-to';
@@ -167,26 +174,49 @@ function MicrosoftMark() {
   );
 }
 
-/**
- * Hai nút Tiếp tục với Google, Microsoft ngay dưới tiêu đề C-02, C-04, rồi vạch "hoặc dùng email" trước form email.
- * Chưa có đăng nhập Google, Microsoft: hai nút chờ nối `signInWithOAuth` của Supabase, lúc này bấm chỉ báo tính năng
- * đang được phát triển (không điều hướng, không gọi Supabase).
- */
-function SsoButtons() {
+/** Hai nút SSO dùng chung cho đăng nhập và đăng ký (F65). */
+function SsoButtons({ returnTo }: { returnTo?: string }) {
   const t = useT(aAuth);
-  const soon = () => toast(tr(common, 'inDevelopment'), 'info');
+  const [provider, setProvider] = useState<'google' | 'azure' | null>(null);
+  const [error, setError] = useState('');
+  const start = async (next: 'google' | 'azure') => {
+    if (provider) return;
+    setError('');
+    setProvider(next);
+    try {
+      await signInWithOAuth(next, returnTo);
+    } catch (cause) {
+      setError(authError(cause, t('sso.failed')));
+      setProvider(null);
+    }
+  };
   return (
     <>
       <div className="auth-sso">
-        <Button type="button" variant="secondary" full onClick={soon}>
+        <Button
+          type="button"
+          variant="secondary"
+          full
+          disabled={provider !== null}
+          onClick={() => void start('google')}
+        >
           <GoogleMark />
-          {t('sso.google')}
+          {provider === 'google' ? t('sso.googleRedirect') : t('sso.google')}
         </Button>
-        <Button type="button" variant="secondary" full onClick={soon}>
+        <Button
+          type="button"
+          variant="secondary"
+          full
+          disabled={provider !== null}
+          onClick={() => void start('azure')}
+        >
           <MicrosoftMark />
-          {t('sso.microsoft')}
+          {provider === 'azure'
+            ? t('sso.microsoftRedirect')
+            : t('sso.microsoft')}
         </Button>
       </div>
+      {error && <Notice tone="danger" title={error} />}
       <p className="auth-or">{t('sso.or')}</p>
     </>
   );
@@ -315,7 +345,7 @@ export function LoginPage() {
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
         <h1 className="h3">{t('login.title')}</h1>
-        <SsoButtons />
+        <SsoButtons returnTo={returnTo ?? undefined} />
         {notice && !error ? (
           <Notice tone="danger" title={notice} />
         ) : (
@@ -466,7 +496,7 @@ export function RegisterPage() {
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
         <h1 className="h3">{t('register.heading')}</h1>
-        <SsoButtons />
+        <SsoButtons returnTo={returnTo} />
         <TextField
           label={t('field.email')}
           type="email"
@@ -503,6 +533,79 @@ export function RegisterPage() {
           <Link to="/privacy">{tp('register.privacy')}</Link>.
         </p>
       </form>
+    </Frame>
+  );
+}
+
+/** Nhận phiên Supabase sau khi người dùng xác thực ở Google hoặc Microsoft (F65). */
+export function OAuthCallbackPage() {
+  const nav = useNavigate();
+  const [sp] = useSearchParams();
+  const returnTo = safeReturnTo(sp.get('returnTo'));
+  const callbackError = sp.get('error_description') ?? sp.get('error');
+  const load = useSession((s) => s.load);
+  const started = useRef(false);
+  const [error, setError] = useState('');
+  const t = useT(aAuth);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    let active = true;
+    const complete = async () => {
+      try {
+        if (callbackError) throw new Error(t('callback.failed'));
+        const supabase = getSupabase();
+        if (!supabase) throw new Error(notConfigured());
+        const { data, error: sessionError } =
+          await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!data.session) throw new Error(t('callback.failed'));
+
+        const me = await load();
+        if (!me) {
+          const state = useSession.getState();
+          if (state.errorCode === 'REGULAR_ACCOUNT_ONLY') {
+            await state.signOut('local');
+            throw new Error(t('callback.adminOnly'));
+          }
+          const message = state.error;
+          throw new Error(message || t('callback.failed'));
+        }
+        if (isAdminAccount(me)) {
+          await signOut('local');
+          throw new Error(t('callback.adminOnly'));
+        }
+        nav(returnTo ?? landingFor(me), { replace: true });
+      } catch (cause) {
+        if (active) {
+          setError(
+            cause instanceof Error ? cause.message : t('callback.failed'),
+          );
+        }
+      }
+    };
+    void complete();
+    return () => {
+      active = false;
+      started.current = false;
+    };
+  }, [callbackError, load, nav, returnTo, t]);
+
+  return (
+    <Frame art title={t('callback.title')} brand>
+      <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <h1 className="h3">{t('callback.title')}</h1>
+        {error ? (
+          <Notice tone="danger" title={error}>
+            <Button full to={P.login(returnTo ?? undefined)}>
+              {t('callback.backToLogin')}
+            </Button>
+          </Notice>
+        ) : (
+          <Notice tone="info" title={t('callback.waiting')} />
+        )}
+      </section>
     </Frame>
   );
 }

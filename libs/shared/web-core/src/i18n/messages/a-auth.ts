@@ -38,11 +38,22 @@ export const aAuth = defineMessages(
       loadFailed:
         'Không tải được ô kiểm tra chống máy tự động. Tải lại trang hoặc kiểm tra mạng.',
     },
-    /** Nút đăng nhập, đăng ký bằng Google, Microsoft ở đầu C-02, C-04; chưa nối Supabase OAuth. */
+    /** Nút đăng nhập, đăng ký bằng Google và Microsoft ở đầu C-02, C-04 (F65). */
     sso: {
       google: 'Tiếp tục với Google',
+      googleRedirect: 'Đang chuyển tới Google…',
       microsoft: 'Tiếp tục với Microsoft',
+      microsoftRedirect: 'Đang chuyển tới Microsoft…',
+      failed: 'Chưa thể đăng nhập. Thử lại hoặc dùng email và mật khẩu.',
       or: 'hoặc dùng email',
+    },
+    callback: {
+      title: 'Hoàn tất đăng nhập',
+      waiting: 'Đang xác nhận phiên đăng nhập…',
+      failed: 'Không hoàn tất được đăng nhập bằng nhà cung cấp này.',
+      adminOnly:
+        'Tài khoản quản trị tổ chức chỉ đăng nhập bằng email và mật khẩu.',
+      backToLogin: 'Quay lại đăng nhập',
     },
     login: {
       title: 'Đăng nhập',
@@ -172,8 +183,19 @@ export const aAuth = defineMessages(
     },
     sso: {
       google: 'Continue with Google',
+      googleRedirect: 'Redirecting to Google…',
       microsoft: 'Continue with Microsoft',
+      microsoftRedirect: 'Redirecting to Microsoft…',
+      failed: 'Sign-in failed. Try again or use your email and password.',
       or: 'or use email',
+    },
+    callback: {
+      title: 'Finishing sign-in',
+      waiting: 'Confirming your sign-in session…',
+      failed: 'Could not complete sign-in with this provider.',
+      adminOnly:
+        'Organization admin accounts can only sign in with email and password.',
+      backToLogin: 'Back to sign in',
     },
     login: {
       title: 'Sign in',

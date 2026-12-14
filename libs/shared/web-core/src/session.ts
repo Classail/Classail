@@ -49,6 +49,8 @@ type SessionState = {
   setUnread: (n: number) => void;
   status: SessionStatus;
   error: string;
+  /** Mã API cuối cùng khi load hồ sơ lỗi (dùng callback SSO để chặn loại tài khoản không được phép). */
+  errorCode: string | null;
   /**
    * Lý do phiên vừa bị kết thúc mà người dùng cần biết (tài khoản bị khoá, RB-118): trang đăng nhập hiện câu này. Xoá
    * khi tải được hồ sơ (đăng nhập lại thành công).
@@ -92,13 +94,14 @@ export const useSession = create<SessionState>()((set, get) => ({
   setUnread: (unread) => set({ unread }),
   status: 'loading',
   error: '',
+  errorCode: null,
   notice: '',
   waking: false,
   mode: 'teacher',
   load: async () => {
     const headers = await authHeaders();
     if (Object.keys(headers).length === 0) {
-      set({ me: null, status: 'anonymous', error: '' });
+      set({ me: null, status: 'anonymous', error: '', errorCode: null });
       return null;
     }
     try {
@@ -111,7 +114,15 @@ export const useSession = create<SessionState>()((set, get) => ({
       const mode = saved && me.modes.includes(saved) ? saved : defaultMode(me);
       applyAccountTheme(me.theme);
       applyAccountLocale(me.locale);
-      set({ me, status: 'ready', error: '', notice: '', waking: false, mode });
+      set({
+        me,
+        status: 'ready',
+        error: '',
+        errorCode: null,
+        notice: '',
+        waking: false,
+        mode,
+      });
       void get().loadUnread();
       return me;
     } catch (e) {
@@ -121,11 +132,18 @@ export const useSession = create<SessionState>()((set, get) => ({
       }
       if (e instanceof ApiError && e.status === 401) {
         if (getDevAccountId()) setDevAccountId(null);
-        set({ me: null, status: 'anonymous', error: '', waking: false });
+        set({
+          me: null,
+          status: 'anonymous',
+          error: '',
+          errorCode: e.code,
+          waking: false,
+        });
         return null;
       }
       set({
         status: get().me ? 'ready' : 'error',
+        errorCode: e instanceof ApiError ? e.code : null,
         waking: false,
         error: isTransientError(e)
           ? tr(common, 'error.serverUnavailable')
@@ -154,7 +172,13 @@ export const useSession = create<SessionState>()((set, get) => ({
   signOut: async (scope) => {
     setDevAccountId(null);
     await supabaseSignOut(scope);
-    set({ me: null, status: 'anonymous', error: '', unread: 0 });
+    set({
+      me: null,
+      status: 'anonymous',
+      error: '',
+      errorCode: null,
+      unread: 0,
+    });
   },
   endSuspended: async (message) => {
     setDevAccountId(null);
@@ -163,6 +187,7 @@ export const useSession = create<SessionState>()((set, get) => ({
       me: null,
       status: 'anonymous',
       error: '',
+      errorCode: null,
       unread: 0,
       waking: false,
       notice: message,

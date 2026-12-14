@@ -750,6 +750,214 @@ describe('SupabaseJwtGuard: chưa kích hoạt (SCRUM-186)', () => {
   });
 });
 
+describe('SupabaseJwtGuard: xác minh Google/Microsoft (SCRUM-291)', () => {
+  const oauthClaims = { sub: HA.id, amr: [{ method: 'oauth', timestamp: 1 }] };
+  const config = {
+    get: (key: string) =>
+      ({
+        AUTH_DEV_BYPASS: 'false',
+        SUPABASE_JWKS_URL: 'https://example.supabase.co/auth/v1/.well-known/jwks.json',
+        SUPABASE_URL: 'https://example.supabase.co',
+      })[key],
+  };
+
+  const account = (memberships: object[], kind = 'REGULAR') => ({
+    id: HA.id,
+    kind,
+    email: HA.email,
+    name: HA.name,
+    deletedAt: null,
+    activeOrgId: null,
+    isPlatformAdmin: false,
+    suspendedAt: null,
+    termsVersion: LEGAL_TERMS_VERSION,
+    memberships,
+  });
+
+  beforeEach(() => {
+    const jwtVerify = jest.requireMock('jose').jwtVerify as jest.Mock;
+    jwtVerify.mockReset();
+    jwtVerify.mockResolvedValue({ payload: oauthClaims });
+  });
+
+  it('xác minh email OAuth kích hoạt sinh viên nhập qua lớp, giữ lời mời admin ở PENDING', async () => {
+    const jwtVerify = jest.requireMock('jose').jwtVerify as jest.Mock;
+    const findUnique = jest
+      .fn()
+      .mockResolvedValueOnce(
+        account([
+          {
+            orgId: HCMUS,
+            role: 'LEARNER',
+            status: 'INACTIVE',
+            org: { suspendedAt: null },
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        account([
+          {
+            orgId: HCMUS,
+            role: 'LEARNER',
+            status: 'JOINED',
+            org: { suspendedAt: null },
+          },
+          {
+            orgId: 'other-org',
+            role: 'LEARNER',
+            status: 'PENDING',
+            org: { suspendedAt: null },
+          },
+        ]),
+      );
+    const findMany = jest.fn().mockResolvedValue([
+      { id: 'class-member', orgId: HCMUS, studentId: '22120001' },
+      { id: 'org-invitation', orgId: 'other-org', studentId: null },
+    ]);
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const auditCreate = jest.fn().mockResolvedValue({});
+    const accountUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      orgMember: { findMany, updateMany },
+      auditLog: { create: auditCreate },
+      account: { updateMany: accountUpdateMany },
+    };
+    const transaction = jest.fn((work: (client: typeof tx) => unknown) =>
+      Promise.resolve(work(tx)),
+    );
+    const guard = new SupabaseJwtGuard(
+      {} as never,
+      config as never,
+      {
+        db: {
+          account: { findUnique },
+          orgMember: { findMany },
+          auditLog: { create: auditCreate },
+          $transaction: transaction,
+        },
+      } as never,
+    );
+
+    await expect(
+      guard.authenticate({ authorization: 'Bearer oauth-token' }),
+    ).resolves.toMatchObject({
+      memberships: [{ orgId: HCMUS, role: 'LEARNER' }],
+    });
+    expect(jwtVerify).toHaveBeenCalled();
+    expect(updateMany).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'class-member' }),
+        data: expect.objectContaining({ status: 'JOINED' }),
+      }),
+    );
+    expect(updateMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'org-invitation' }),
+        data: expect.objectContaining({ status: 'PENDING' }),
+      }),
+    );
+    expect(auditCreate).toHaveBeenCalledTimes(2);
+    expect(findMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        accountId: HA.id,
+        status: 'INACTIVE',
+        removedAt: null,
+        expiresAt: { gt: expect.any(Date) },
+      }),
+      select: { id: true, orgId: true, studentId: true },
+    });
+  });
+
+  it('không tự kích hoạt khi phiên dùng mật khẩu hoặc lời mời đã hết hạn', async () => {
+    const jwtVerify = jest.requireMock('jose').jwtVerify as jest.Mock;
+    jwtVerify.mockResolvedValueOnce({
+      payload: { sub: HA.id, amr: [{ method: 'password', timestamp: 1 }] },
+    });
+    const inactiveAccount = account([
+        {
+          orgId: HCMUS,
+          role: 'LEARNER',
+          status: 'INACTIVE',
+          org: { suspendedAt: null },
+        },
+      ]);
+    const findUnique = jest
+      .fn()
+      .mockResolvedValueOnce(inactiveAccount)
+      .mockResolvedValueOnce(inactiveAccount);
+    const findMany = jest.fn();
+    const guard = new SupabaseJwtGuard(
+      {} as never,
+      config as never,
+      {
+        db: { account: { findUnique }, orgMember: { findMany } },
+      } as never,
+    );
+
+    await expect(
+      guard.authenticate({ authorization: 'Bearer password-token' }),
+    ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(findMany).not.toHaveBeenCalled();
+
+    jwtVerify.mockResolvedValueOnce({ payload: oauthClaims });
+    findMany.mockResolvedValueOnce([]);
+    const expiredTx = {
+      orgMember: { findMany },
+      auditLog: { create: jest.fn() },
+      account: { updateMany: jest.fn() },
+    };
+    const expiredTransaction = jest.fn(
+      (work: (client: typeof expiredTx) => unknown) =>
+        Promise.resolve(work(expiredTx)),
+    );
+    (
+      guard as unknown as {
+        prisma: { db: { $transaction: typeof expiredTransaction } };
+      }
+    ).prisma.db.$transaction = expiredTransaction;
+    await expect(
+      guard.authenticate({ authorization: 'Bearer expired-oauth-token' }),
+    ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(findMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ expiresAt: { gt: expect.any(Date) } }),
+      select: { id: true, orgId: true, studentId: true },
+    });
+  });
+
+  it('chặn OAuth với tài khoản quản trị tổ chức trước khi đổi membership', async () => {
+    const updateMany = jest.fn();
+    const findUnique = jest.fn().mockResolvedValue(
+      account(
+        [
+          {
+            orgId: HCMUS,
+            role: 'ADMIN',
+            status: 'JOINED',
+            org: { suspendedAt: null },
+          },
+        ],
+        'ORG_ADMIN',
+      ),
+    );
+    const guard = new SupabaseJwtGuard(
+      {} as never,
+      config as never,
+      { db: { account: { findUnique } } } as never,
+    );
+
+    await expect(
+      guard.authenticate({ authorization: 'Bearer oauth-token' }),
+    ).rejects.toMatchObject({
+      code: 'REGULAR_ACCOUNT_ONLY',
+      message: 'Tài khoản quản trị tổ chức chỉ đăng nhập bằng email và mật khẩu.',
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(findUnique).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Thông báo kiểm tra dữ liệu tiếng Việt (SCRUM-188)', () => {
   const pipe = createValidationPipe();
   const fieldErrorsOf = async (
