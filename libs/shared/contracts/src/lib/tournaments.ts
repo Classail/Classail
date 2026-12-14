@@ -1,5 +1,4 @@
 // Giải đấu nhiều vòng trong một tổ chức hoặc một lớp (BRD v1.0 BR-31, RB-43, RB-111 đến RB-113, DR-32, Q18).
-// Làm trên nhánh riêng, không chặn v1.0: mọi endpoint trả 501 NOT_IMPLEMENTED cho tới khi phần thân hàm xong.
 import type { Id, IsoDate } from './http';
 import type { AntiCheatSettings } from './assignments';
 import type { LiveAdvanceMode } from './statuses';

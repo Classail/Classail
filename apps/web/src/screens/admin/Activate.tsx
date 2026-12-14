@@ -19,6 +19,7 @@ import type {
   InvitationView,
   ResendActivationResponse,
 } from '@aquora/contracts';
+import { RATE_LIMITS } from '@aquora/contracts';
 import {
   api,
   errorMessage,
@@ -96,7 +97,11 @@ export function ActivatePage() {
       toast(t('activate.resentToast'));
     } catch (err) {
       if (isApiError(err, 'RATE_LIMITED')) {
-        setResendError(t('activate.rateLimited'));
+        setResendError(
+          t('activate.rateLimited', {
+            limit: RATE_LIMITS.resendEmail.limit,
+          }),
+        );
       } else if (isApiError(err, 'INVITATION_ALREADY_ANSWERED')) {
         setResendError(t('activate.alreadyActive'));
       } else if (isApiError(err, 'INVITATION_NOT_FOUND')) {
@@ -125,27 +130,22 @@ export function ActivatePage() {
         { method: 'POST', body, auth: false },
       );
       toast(t('activate.activated'));
+      // Điều hướng theo trạng thái dòng sau kích hoạt (SCRUM-294): đã JOINED (sinh viên do giảng viên nhập qua lớp,
+      // RB-56) vào thẳng trang chủ người học; còn PENDING (quản trị viên mời, BR-ORG-04, RB-33) sang I-01 để người
+      // nhận chấp nhận hay từ chối.
+      const next =
+        inv.status === 'JOINED' ? P.learnerHome : P.invitation(inv.memberId);
 
       // Tự động đăng nhập nếu có cấu hình Supabase
       if (isSupabaseConfigured()) {
         try {
           await signInWithPassword(activation.email, password);
           await load();
-          if (inv.role === 'LEARNER') {
-            nav(P.learnerHome, { replace: true });
-            return;
-          }
         } catch {
-          // Bỏ qua lỗi tự đăng nhập, chuyển sang điều hướng thông thường
+          // Bỏ qua lỗi tự đăng nhập, vẫn điều hướng như thường
         }
       }
-
-      // Người học chuyển thẳng đến trang chủ người học; vai trò khác đến I-01
-      if (inv.role === 'LEARNER') {
-        nav(P.learnerHome, { replace: true });
-      } else {
-        nav(P.invitation(inv.memberId), { replace: true });
-      }
+      nav(next, { replace: true });
     } catch (err) {
       if (isApiError(err, 'ACTIVATION_EXPIRED', 'INVITATION_NOT_FOUND'))
         q.retry();

@@ -1,8 +1,9 @@
+import { RATE_LIMITS } from '@aquora/contracts';
 import { tr, useLocale } from '@aquora/web-core/i18n';
 import { aAccount } from './messages/a-account';
+import { cAdmin } from './messages/c-admin';
 import { cLearner } from './messages/c-learner';
 import { dQuizHost } from './messages/d-quiz-host';
-import { cAdmin } from './messages/c-admin';
 
 // Chữ số ít/số nhiều của các nhóm chữ ở web (khung i18n ở @aquora/web-core có test riêng).
 describe('tr: chữ tiếng Anh có số ít/số nhiều đúng, tiếng Việt giữ nguyên', () => {
@@ -58,6 +59,19 @@ describe('tr: chữ tiếng Anh có số ít/số nhiều đúng, tiếng Việt
     expect(cAdmin.en.members.roleDialogNote).not.toContain('grouping');
     expect(cAdmin.en.members.roleDialogNote).toContain(
       'Teachers create classes',
+    );
+  });
+
+  it('thông báo giới hạn gửi lại email lấy số lần từ hợp đồng dùng chung', () => {
+    const limit = RATE_LIMITS.resendEmail.limit;
+
+    expect(tr(cAdmin, 'activate.rateLimited', { limit })).toContain(
+      `(tối đa ${limit} lần)`,
+    );
+
+    useLocale.setState({ locale: 'en' });
+    expect(tr(cAdmin, 'activate.rateLimited', { limit })).toContain(
+      `(up to ${limit})`,
     );
   });
 });

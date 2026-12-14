@@ -240,6 +240,8 @@ export interface TournamentsRepository {
   }): Promise<boolean>;
   /** Kết quả thô của các vòng ENDED, theo roundIndex tăng dần. */
   listEndedRoundResults(tournamentId: string): Promise<TournamentRoundResult[]>;
+  /** Kết quả thô của một vòng có phiên live đã ENDED hoặc bài giao đã CLOSED (dùng khi chốt vòng). */
+  findRoundResult(roundId: string): Promise<TournamentRoundResult | null>;
   /** Giải → ENDED, endedAt = at, khi không có vòng RUNNING (điều kiện trong câu lệnh); trả false nếu không đổi được. */
   end(id: string, at: Date): Promise<boolean>;
 }
