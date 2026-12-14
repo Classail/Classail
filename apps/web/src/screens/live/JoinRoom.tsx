@@ -42,9 +42,14 @@ import { LIVE_NAME_MAX_LENGTH, randomLiveName } from './randomName';
 const fmt = (digits: string) =>
   digits.length > 3 ? `${digits.slice(0, 3)} ${digits.slice(3)}` : digits;
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** G-01 Nhập PIN + tên + chọn nhân vật. Khách không cần tài khoản (BR-GST-01). */
 export default function JoinRoom() {
   const [sp] = useSearchParams();
+  const rawTid = sp.get('tournamentId');
+  const tournamentId = rawTid && UUID_RE.test(rawTid) ? rawTid : undefined;
   const nav = useNavigate();
   const t = useT(bLivePlayer);
   const tp = useT(gPrivacy);
@@ -242,7 +247,7 @@ export default function JoinRoom() {
         toast(tr(bLivePlayer, 'join.ticketNotSaved'), 'danger');
       saveRoomInfo(live.sessionId, pin, live.title);
       setPid(live.sessionId, result.participant.id);
-      nav(P.room(live.sessionId), { state: { joined: true } });
+      nav(P.room(live.sessionId, tournamentId), { state: { joined: true } });
     } catch (error) {
       if (isApiError(error) && error.fieldErrors.length) {
         setFormErrors(
@@ -436,15 +441,19 @@ export default function JoinRoom() {
         nav(P.roomClosed(room.status === 'RUNNING' ? 'started' : 'ended'));
         return;
       }
-      const result = await liveApi.join(room.sessionId, {
-        name: trimmed,
-        avatar,
-      });
+      const result = await liveApi.join(
+        room.sessionId,
+        {
+          name: trimmed,
+          avatar,
+        },
+        !!accountEmail,
+      );
       if (!saveParticipantToken(room.sessionId, result.participantToken))
         toast(tr(bLivePlayer, 'join.ticketNotSaved'), 'danger');
       saveRoomInfo(room.sessionId, pin, room.title);
       setPid(room.sessionId, result.participant.id);
-      nav(P.room(room.sessionId), { state: { joined: true } });
+      nav(P.room(room.sessionId, tournamentId), { state: { joined: true } });
     } catch (error) {
       if (isApiError(error, 'NAME_INVALID')) {
         setErrors({ name: liveErrorText(error, error.message) });
@@ -537,7 +546,7 @@ export default function JoinRoom() {
       <Button
         full
         icon={Rocket}
-        disabled={joining || lookingUp}
+        disabled={joining || lookingUp || !authReady}
         onClick={submit}
       >
         {joining ? t('join.joining') : t('join.title')}

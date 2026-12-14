@@ -2,7 +2,12 @@
 
 import { useState } from 'react';
 import type { AttemptView } from '@aquora/contracts';
-import { Navigate, useNavigate, useParams } from '@aquora/web-core/router';
+import {
+  Navigate,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from '@aquora/web-core/router';
 import {
   Button,
   ErrorState,
@@ -26,8 +31,14 @@ import { findMyAssignment } from './data';
  * Thông tin bài lấy từ GET /me/assignments (GET /assignments/{id} chỉ dành cho người giao bài). Bài giao bằng link
  * chưa bắt đầu chưa có trong danh sách: chỉ biết được bài khi bấm Bắt đầu (POST /assignments/{id}/attempts).
  */
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function Intro() {
   const { aid = '' } = useParams();
+  const [sp] = useSearchParams();
+  const rawTid = sp.get('tournamentId');
+  const tournamentId = rawTid && UUID_RE.test(rawTid) ? rawTid : undefined;
   const me = useMe();
   const nav = useNavigate();
   const t = useT(cLearner);
@@ -44,8 +55,12 @@ export function Intro() {
   const asg = q.data;
 
   const home = (
-    <Button to={P.learnerHome} variant="secondary" full>
-      {t('common.backHome')}
+    <Button
+      to={tournamentId ? P.tournament(tournamentId) : P.learnerHome}
+      variant="secondary"
+      full
+    >
+      {tournamentId ? t('common.backToTournament') : t('common.backHome')}
     </Button>
   );
   const shell = (children: React.ReactNode, footer?: React.ReactNode) => (
@@ -156,8 +171,11 @@ export function Intro() {
           })}
         </Notice>
       </>,
-      <Button to={P.learnerHome} full>
-        {t('common.backHome')}
+      <Button
+        to={tournamentId ? P.tournament(tournamentId) : P.learnerHome}
+        full
+      >
+        {tournamentId ? t('common.backToTournament') : t('common.backHome')}
       </Button>,
     );
 
@@ -167,12 +185,12 @@ export function Intro() {
       asg.attemptStatus === 'SUBMITTED' ||
       asg.attemptStatus === 'AUTO_CLOSED')
   )
-    return <Navigate to={P.attemptResult(aid)} replace />;
+    return <Navigate to={P.attemptResult(aid, tournamentId)} replace />;
 
   const doing = asg?.attemptStatus === 'IN_PROGRESS';
   const go = async () => {
     if (doing) {
-      nav(P.attemptDo(aid));
+      nav(P.attemptDo(aid, tournamentId));
       return;
     }
     if (starting) return;
@@ -182,7 +200,7 @@ export function Intro() {
       await api<AttemptView>(`/assignments/${aid}/attempts`, {
         method: 'POST',
       });
-      nav(P.attemptDo(aid));
+      nav(P.attemptDo(aid, tournamentId));
     } catch (e) {
       if (isApiError(e, 'NOT_A_RECIPIENT')) setBlocked('not-recipient');
       // Id trên URL sai định dạng (400) cũng là không tìm thấy bài.

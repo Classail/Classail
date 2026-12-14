@@ -4,6 +4,7 @@ import { defineMessages } from '@aquora/web-core/i18n';
 export const bLivePlayer = defineMessages(
   {
     home: 'Về trang đầu',
+    backToTournament: 'Quay lại giải đấu',
     otherPin: 'Nhập PIN khác',
     reconnect: 'Thử kết nối lại',
     api: {
@@ -166,6 +167,7 @@ export const bLivePlayer = defineMessages(
   },
   {
     home: 'Back to home',
+    backToTournament: 'Back to tournament',
     otherPin: 'Enter another PIN',
     reconnect: 'Reconnect',
     api: {

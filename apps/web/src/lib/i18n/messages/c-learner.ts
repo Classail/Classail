@@ -22,6 +22,7 @@ export const cLearner = defineMessages(
     },
     common: {
       backHome: 'Về trang chính',
+      backToTournament: 'Quay lại giải đấu',
       joinByCode: 'Vào lớp bằng mã',
     },
     home: {
@@ -172,6 +173,7 @@ export const cLearner = defineMessages(
     },
     common: {
       backHome: 'Back to home',
+      backToTournament: 'Back to tournament',
       joinByCode: 'Join class with code',
     },
     home: {

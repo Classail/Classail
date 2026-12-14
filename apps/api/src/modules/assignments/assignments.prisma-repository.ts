@@ -153,7 +153,10 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
   findById(id: string): Promise<AssignmentRecord | null> {
     return this.prisma.db.assignment.findUnique({
       where: { id },
-      include: { classroom: { select: { name: true, orgId: true } } },
+      include: {
+        classroom: { select: { name: true, orgId: true } },
+        tournamentRound: { select: { tournamentId: true } },
+      },
     });
   }
 
