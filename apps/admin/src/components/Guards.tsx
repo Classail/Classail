@@ -63,12 +63,16 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
       <Navigate to={P.login(here === P.home ? undefined : here)} replace />
     );
   }
-  if (me?.mustAcceptTerms) return <TermsAcceptance />;
+  if (me?.mustAcceptTerms)
+    return <TermsAcceptance firstTime={!me.termsAcceptedVersion} />;
   return <>{children}</>;
 }
 
-/** Điều khoản mới (RB-102): đồng ý ngay ở đây như ở web; trang điều khoản nằm ở web. */
-function TermsAcceptance() {
+/**
+ * Đồng ý điều khoản (RB-62, RB-102): đồng ý ngay ở đây như ở web; trang điều khoản nằm ở web. Tài khoản chưa từng đồng ý
+ * (`termsAcceptedVersion` null) thấy tiêu đề đồng ý lần đầu; đã đồng ý bản cũ thì thấy tiêu đề điều khoản đã cập nhật.
+ */
+function TermsAcceptance({ firstTime }: { firstTime: boolean }) {
   const load = useSession((s) => s.load);
   const t = useT(admin);
   const [busy, setBusy] = useState(false);
@@ -84,7 +88,9 @@ function TermsAcceptance() {
       }}
     >
       <Card style={{ maxWidth: 720, padding: 28 }}>
-        <h1 className="h2">{t('consent.title')}</h1>
+        <h1 className="h2">
+          {t(firstTime ? 'consent.newTitle' : 'consent.updatedTitle')}
+        </h1>
         <p>{t('consent.body', { version: LEGAL_TERMS_VERSION })}</p>
         <p style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
           <a href={WEB.terms} target="_blank" rel="noreferrer">

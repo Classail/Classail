@@ -26,7 +26,8 @@ export const admin = defineMessages(
       home: 'Về trang quản trị',
     },
     consent: {
-      title: 'Điều khoản đã được cập nhật',
+      newTitle: 'Đồng ý điều khoản sử dụng',
+      updatedTitle: 'Điều khoản đã được cập nhật',
       body: 'Để tiếp tục sử dụng Aquora, vui lòng xem Điều khoản sử dụng và Chính sách quyền riêng tư phiên bản {version}.',
       terms: 'Điều khoản sử dụng',
       privacy: 'Chính sách quyền riêng tư',
@@ -54,7 +55,8 @@ export const admin = defineMessages(
       home: 'Back to admin home',
     },
     consent: {
-      title: 'The terms have changed',
+      newTitle: 'Agree to the terms of use',
+      updatedTitle: 'The terms have changed',
       body: 'To continue using Aquora, review the Terms of use and Privacy policy, version {version}.',
       terms: 'Terms of use',
       privacy: 'Privacy policy',
