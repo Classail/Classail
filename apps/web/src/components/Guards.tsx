@@ -91,6 +91,7 @@ export function RequireTermsAccepted({
 }
 
 function TermsAcceptance() {
+  const me = useMe();
   const load = useSession((s) => s.load);
   const t = useT(gPrivacy);
   const [busy, setBusy] = useState(false);
@@ -106,7 +107,13 @@ function TermsAcceptance() {
       }}
     >
       <Card style={{ maxWidth: 720, padding: 28 }}>
-        <h1 className="h2">{t('consent.title')}</h1>
+        <h1 className="h2">
+          {t(
+            me?.termsAcceptedVersion
+              ? 'consent.updatedTitle'
+              : 'consent.newTitle',
+          )}
+        </h1>
         <p>{t('consent.body', { version: LEGAL_TERMS_VERSION })}</p>
         <p style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
           <a href="/terms">{t('consent.terms')}</a>

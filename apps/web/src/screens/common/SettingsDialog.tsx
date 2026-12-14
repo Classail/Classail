@@ -655,7 +655,7 @@ function AccountBody({ me }: { me: MeResponse }) {
           <Button
             variant="secondary"
             icon={LogOut}
-            onClick={() => void signOut().then(() => nav(P.login()))}
+            onClick={() => void signOut('local').then(() => nav(P.login()))}
           >
             {t('account.signOut')}
           </Button>
