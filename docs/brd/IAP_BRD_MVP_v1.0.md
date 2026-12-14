@@ -209,7 +209,7 @@ Mã BR chỉ yêu cầu nghiệp vụ; RB chỉ quy tắc; DR chỉ dữ liệu;
 | :---: | :---- |
 | Tài khoản | Mọi người đăng ký **tài khoản bình thường**, không chọn vai trò khi đăng ký. Một tài khoản dùng cho cả soạn quiz, tổ chức lớp lẫn làm bài; **không có ràng buộc** nào buộc phải thuộc tổ chức mới được soạn quiz. |
 | Tổ chức | Thêm **tổ chức (gói Enterprise)**: người đại diện trường/đơn vị đăng ký và trở thành quản trị viên; quản trị viên mời thành viên và gán vai trò trong tổ chức. |
-| Lời mời | TH1 email đã có tài khoản: nhận email mời hoặc thông báo trong ứng dụng, chấp nhận hoặc từ chối. TH2 email chưa có tài khoản: hệ thống tạo tài khoản, người nhận kích hoạt (đặt tên hiển thị, mật khẩu) rồi chấp nhận hoặc từ chối lời mời. |
+| Lời mời | TH1 email đã có tài khoản: nhận lời mời trong thông báo của ứng dụng (không gửi email, RB-95), chấp nhận hoặc từ chối. TH2 email chưa có tài khoản: hệ thống tạo tài khoản, người nhận kích hoạt (đặt tên hiển thị, mật khẩu) rồi chấp nhận hoặc từ chối lời mời. |
 | Mã mới | BR-12, BR-ORG-01..04, RB-31..34, DR-11, DR-12, Q04 (sửa), Q09. |
 
 # **3** **Bối cảnh và cơ hội kinh doanh**

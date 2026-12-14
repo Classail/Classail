@@ -272,7 +272,7 @@ export const cAdmin = defineMessages(
       lastAdminBlocked:
         'Tổ chức cần ít nhất một quản trị viên. Chọn người khác làm quản trị trước khi đổi vai trò này.',
       roleDialogNote:
-        'Giảng viên và Người học chỉ dùng để phân nhóm; đổi qua lại không đổi quyền với quiz, lớp hay kết quả của họ. Quản trị là tài khoản riêng: muốn đổi thì loại khỏi tổ chức rồi mời tài khoản khác.',
+        'Đổi giữa Giảng viên và Người học là đổi quyền trong tổ chức: Giảng viên tạo lớp, giao bài; Người học vào lớp, làm bài được giao. Quiz và kết quả đã có vẫn giữ nguyên. Quản trị là tài khoản riêng: muốn đổi thì loại khỏi tổ chức rồi mời tài khoản khác.',
     },
   },
   {
@@ -551,7 +551,7 @@ export const cAdmin = defineMessages(
       lastAdminBlocked:
         'The organization needs at least one admin. Make someone else an admin before changing this role.',
       roleDialogNote:
-        "Teacher and Learner are only for grouping; switching doesn't change their access to their quizzes, classes or results. Admin is a separate account: to change it, remove them from the organization and invite another account.",
+        'Switching between Teacher and Learner changes what they can do in the organization: Teachers create classes and assign work; Learners join classes and take assigned work. Existing quizzes and results are kept. Admin is a separate account: to change it, remove them from the organization and invite another account.',
     },
   },
 );
