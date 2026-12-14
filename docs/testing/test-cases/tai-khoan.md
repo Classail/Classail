@@ -265,8 +265,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Kết quả mong đợi:
   - Bước 1: hộp Cài đặt đóng, chuyển tới `/login`.
   - Bước 2: chuyển tới `/login?returnTo=%2Fquizzes`.
-  - Bước 3: web đăng xuất mọi phiên (phạm vi `global`), B phải đăng nhập lại khi phiên làm mới thất bại.
-- Ghi chú: code hiện ghi chú thích "Đăng xuất khỏi thiết bị này" trong khi `signOut` mặc định thu hồi mọi phiên; cần thống nhất câu chữ với hành vi.
+  - Bước 3: web chỉ đăng xuất thiết bị A (phạm vi `local`), B vẫn giữ phiên và dùng tiếp được.
 
 ## TC-ACC-013: Phiên hết hạn trả 401 thì về trạng thái chưa đăng nhập
 
@@ -387,11 +386,10 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
   5. Gọi lại `GET /api/v1/me`, tải lại `/quizzes`.
 - Kết quả mong đợi:
   - Bước 1: `termsAcceptedVersion: null`, `mustAcceptTerms: true`.
-  - Bước 2: mọi trang làm việc chỉ hiện màn điều khoản có phiên bản `1.0` và nút "Tôi đã đọc và đồng ý"; không hiện nội dung trang.
+  - Bước 2: mọi trang làm việc chỉ hiện màn điều khoản có tiêu đề "Đồng ý điều khoản sử dụng", phiên bản `1.0` và nút "Tôi đã đọc và đồng ý"; không hiện nội dung trang.
   - Bước 3: mở `/terms`, `/privacy` không cần đăng nhập, ghi phiên bản và ngày hiệu lực.
   - Bước 4: `POST /me/terms-acceptance` trả `200`, trang làm việc hiện ra.
   - Bước 5: `termsAcceptedVersion: "1.0"`, `mustAcceptTerms: false`; database lưu thời điểm đồng ý; tải lại không hỏi lại.
-- Ghi chú: code hiện dùng cùng tiêu đề "Điều khoản đã được cập nhật" cho cả lần đồng ý đầu tiên của tài khoản mới.
 
 ## TC-ACC-020: Đổi phiên bản điều khoản thì hỏi lại
 

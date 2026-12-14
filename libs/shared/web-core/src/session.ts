@@ -61,7 +61,7 @@ type SessionState = {
   load: () => Promise<MeResponse | null>;
   setMode: (mode: Mode) => void;
   setActiveOrg: (orgId: string | null) => Promise<void>;
-  /** `scope` như signOut của supabase.ts: mặc định `global`, trang quản trị truyền `local`. */
+  /** `scope` như signOut của supabase.ts: mặc định `global` (xoá tài khoản dùng mặc định này); nút Đăng xuất của web và trang quản trị truyền `local`. */
   signOut: (scope?: 'global' | 'local') => Promise<void>; /**
    * API trả 403 ACCOUNT_SUSPENDED (RB-118): bỏ phiên trên trình duyệt (scope `local`, không gọi máy chủ Auth vì tài
    * khoản đã bị cấm) và giữ `message` (câu máy chủ trả) để trang đăng nhập hiện.
