@@ -1,4 +1,4 @@
-# Setup GitHub: chỉ owner được merge vào `main`
+# Setup GitHub: chỉ owner (và agent trên máy owner) được merge vào `main`
 
 Repo: `namdin05/Aquora` (private, tài khoản cá nhân). Quy ước làm việc: [`git-workflow.md`](./git-workflow.md).
 
@@ -11,6 +11,8 @@ Repo: `namdin05/Aquora` (private, tài khoản cá nhân). Quy ước làm việ
 - Không dùng branch protection kiểu cũ (Settings → Branches). Lớp này từng bật thêm ngày 07/11/2026 (1 approval, review của Code Owners) và đã xoá cùng ngày vì chồng quy tắc với `main-quality`. Đừng bật lại; muốn đổi quy tắc thì sửa ruleset.
 
 Owner merge bằng quyền bypass của `main-owner-merge` (Restrict updates chặn mọi người, kể cả owner, nếu không bypass): trên web tích ô bypass rules cạnh nút merge; bằng CLI là `gh pr merge <số> --squash --admin`. Bypass này không bỏ qua được `main-quality`.
+
+Từ 14/12/2026, AI agent trên máy owner cũng merge bằng lệnh CLI trên cho PR không có phần giao diện, sau khi tự review (`docs/git-workflow.md` mục 7). Ruleset không đổi.
 
 Lưu ý khi merge: từ 11/11/2026 `main-quality` không còn bắt nhánh cập nhật theo `main` (bỏ tích Require branches to be up to date), để merge liên tiếp nhiều PR mà không phải update branch và chờ CI chạy lại sau mỗi lần merge. CI `main` trên PR vẫn bắt buộc xanh. Hai PR cùng sửa một tệp dùng chung (`libs/shared/contracts`, `schema.prisma`, cấu hình CI) thì merge từng cái, cập nhật nhánh cái sau và chờ CI xanh lại. Sau mỗi lần merge, CI chạy lại trên `main`; `main` đỏ thì Jira tự tạo Bug (`docs/bug-workflow.md` mục 7.3) và sửa ngay trước khi merge tiếp.
 
