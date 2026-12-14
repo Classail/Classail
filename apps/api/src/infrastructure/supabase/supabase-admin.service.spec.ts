@@ -90,6 +90,23 @@ describe('SupabaseAdminService cấm đăng nhập, lần đăng nhập gần nh
     });
   });
 
+  it('xoá người dùng Auth không còn thì coi như đã xoá, lỗi khác thì ném', async () => {
+    const notFound = jest.fn().mockResolvedValue({
+      data: null,
+      error: { message: 'User not found', status: 404, code: 'user_not_found' },
+    });
+    await expect(
+      setup({ deleteUser: notFound }).deleteUser(userId),
+    ).resolves.toBeUndefined();
+    const down = jest.fn().mockResolvedValue({
+      data: null,
+      error: { message: 'down', status: 500 },
+    });
+    await expect(
+      setup({ deleteUser: down }).deleteUser(userId),
+    ).rejects.toThrow(/down/);
+  });
+
   it('Supabase lỗi khi cấm thì ném lỗi để nơi gọi ghi log', async () => {
     const updateUserById = jest
       .fn()
