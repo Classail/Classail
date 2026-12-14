@@ -10,6 +10,7 @@ import type {
 import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
+import { reportError } from '../../common/errors/error-tracking';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import type {
@@ -190,7 +191,11 @@ export class AccountsService {
    * Quy tắc:
    * - dto.confirmEmail khác user.email (so không phân biệt chữ hoa) thì ACCOUNT_DELETE_CONFIRM_MISMATCH (400).
    * - repo.findDeletionBlockers(user.id) không rỗng thì ACCOUNT_DELETE_BLOCKED (409), thông báo nêu lý do bằng tiếng Việt.
-   * - Xoá người dùng Supabase Auth trước khi ẩn danh. Nếu Supabase chưa cấu hình hoặc lỗi, không ẩn danh và trả INTERNAL_ERROR để người dùng có thể thử lại.
+   * - Xoá người dùng Supabase Auth trước khi ẩn danh. Supabase chưa cấu hình thì AUTH_NOT_CONFIGURED (503); xoá Auth lỗi thì
+   *   INTERNAL_ERROR (500). Cả hai không ẩn danh, không phát audit, người dùng thử lại được.
+   * - Người dùng Auth đã không còn thì supabase.deleteUser coi như xoá xong, nên gọi lại DELETE /me hoàn tất phần ẩn danh
+   *   nếu lần trước xoá Auth xong mà ẩn danh lỗi. Ẩn danh lỗi sau khi đã xoá Auth thì ghi log mức error kèm id tài khoản,
+   *   gửi reportError rồi ném lại lỗi.
    * - Phát EVENTS.auditAction { action: 'account.delete', actorId: user.id, targetId: user.id } (F38 ghi nhật ký).
    * - Guard (common/auth/supabase-jwt.guard.ts) phải từ chối tài khoản có deleted_at như không có tài khoản: token cũ
    *   còn hạn tới 1 giờ sau khi xoá.
@@ -224,8 +229,8 @@ export class AccountsService {
         `Không xoá được tài khoản ${user.id}: Supabase Admin API chưa được cấu hình.`,
       );
       throw new AppError(
-        'INTERNAL_ERROR',
-        'Chưa xoá được tài khoản, thử lại sau.',
+        'AUTH_NOT_CONFIGURED',
+        'Chưa xoá được tài khoản vì máy chủ chưa cấu hình đăng nhập, thử lại sau.',
       );
     }
 
@@ -241,7 +246,16 @@ export class AccountsService {
       );
     }
 
-    await this.repo.anonymize(user.id, this.clock.now());
+    try {
+      await this.repo.anonymize(user.id, this.clock.now());
+    } catch (error) {
+      // Auth đã xoá mà dữ liệu chưa ẩn danh: người dùng gọi lại DELETE /me để hoàn tất (deleteUser bỏ qua Auth không còn).
+      this.logger.error(
+        `Đã xoá Supabase Auth nhưng chưa ẩn danh được tài khoản ${user.id}: ${(error as Error).message}`,
+      );
+      reportError(error);
+      throw error;
+    }
     this.events?.emit(EVENTS.auditAction, {
       action: 'account.delete',
       actorId: user.id,

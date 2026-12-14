@@ -620,7 +620,7 @@ describe('AccountsService', () => {
       expect(repo.anonymize).not.toHaveBeenCalled();
       expect(events.emit).not.toHaveBeenCalled();
     });
-    it('Supabase chưa cấu hình trả 500, không ẩn danh', async () => {
+    it('Supabase chưa cấu hình trả 503 AUTH_NOT_CONFIGURED, không ẩn danh', async () => {
       const { service, repo, supabase, events } = await setup();
       repo.findDeletionBlockers.mockResolvedValue([]);
       supabase.isConfigured = false;
@@ -628,12 +628,31 @@ describe('AccountsService', () => {
       await expect(
         service.deleteMe(HA, { confirmEmail: HA.email }),
       ).rejects.toMatchObject({
-        code: 'INTERNAL_ERROR',
-        detail: 'Chưa xoá được tài khoản, thử lại sau.',
+        code: 'AUTH_NOT_CONFIGURED',
+        status: 503,
       });
       expect(supabase.deleteUser).not.toHaveBeenCalled();
       expect(repo.anonymize).not.toHaveBeenCalled();
       expect(events.emit).not.toHaveBeenCalled();
+    });
+    it('ẩn danh lỗi sau khi đã xoá Auth thì ném lại lỗi, không phát audit', async () => {
+      const { service, repo, supabase, events } = await setup();
+      repo.findDeletionBlockers.mockResolvedValue([]);
+      repo.anonymize.mockRejectedValueOnce(new Error('db timeout'));
+
+      await expect(
+        service.deleteMe(HA, { confirmEmail: HA.email }),
+      ).rejects.toThrow('db timeout');
+      expect(supabase.deleteUser).toHaveBeenCalledWith(HA.id);
+      expect(events.emit).not.toHaveBeenCalled();
+
+      // Gọi lại: deleteUser coi Auth không còn là đã xoá, nên lần này ẩn danh xong và phát audit.
+      await service.deleteMe(HA, { confirmEmail: HA.email });
+      expect(repo.anonymize).toHaveBeenCalledTimes(2);
+      expect(events.emit).toHaveBeenCalledTimes(1);
+      expect(events.emit.mock.calls[0][1]).toMatchObject({
+        action: 'account.delete',
+      });
     });
   });
 
