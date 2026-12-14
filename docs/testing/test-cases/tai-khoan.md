@@ -516,7 +516,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Loại: Bảo mật
 - Mức: API e2e
 - Tự động: Ứng viên: API e2e (đã có phần phát nhật ký ở `apps/api/src/modules/accounts/accounts.service.spec.ts`, deleteMe / "Supabase lỗi vẫn phát audit sau khi ẩn danh")
-- Tiền điều kiện: Postgres local. Đăng nhập `trang.lt@hcmus.edu.vn`, giữ lại access token.
+- Tiền điều kiện: Postgres local, API có `SUPABASE_URL` và `SUPABASE_SECRET_KEY` (không có thì `DELETE /me` trả `503 AUTH_NOT_CONFIGURED`). Đăng nhập `trang.lt@hcmus.edu.vn`, giữ lại access token.
 - Bước:
   1. Ở `/?settings=privacy`, bấm "Kiểm tra điều kiện xoá", nhập email, bấm "Xoá tài khoản của tôi".
   2. Dùng token cũ gọi `GET /api/v1/me` và `GET /api/v1/me/notifications`.

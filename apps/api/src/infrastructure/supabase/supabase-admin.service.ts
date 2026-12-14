@@ -175,10 +175,17 @@ export class SupabaseAdminService {
     if (error) throw new Error(`Supabase updateUserById: ${error.message}`);
   }
 
-  /** Xoá người dùng Auth khi xoá tài khoản (RB-63). Dòng accounts không có khoá ngoại tới auth.users nên không bị xoá theo. */
+  /**
+   * Xoá người dùng Auth khi xoá tài khoản (RB-63). Dòng accounts không có khoá ngoại tới auth.users nên không bị xoá theo.
+   * Người dùng Auth không còn (đã xoá ở lần gọi trước, tài khoản mẫu không có dòng auth.users) coi như đã xoá, để xoá
+   * tài khoản gọi lại được tới khi ẩn danh xong.
+   */
   async deleteUser(userId: string): Promise<void> {
     const { error } = await this.admin.deleteUser(userId);
-    if (error) throw new Error(`Supabase deleteUser: ${error.message}`);
+    if (!error) return;
+    const { status, code } = error as { status?: number; code?: string };
+    if (status === 404 || code === 'user_not_found') return;
+    throw new Error(`Supabase deleteUser: ${error.message}`);
   }
 
   /**
