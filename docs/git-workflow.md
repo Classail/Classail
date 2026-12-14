@@ -6,7 +6,7 @@ Quy ước làm việc với git/GitHub cho repo này. Áp dụng cho cả ngư�
 
 - `main` luôn ở trạng thái build được và CI xanh. **Không ai push thẳng lên `main`.**
 - Mọi thay đổi đi qua **Pull Request** từ một nhánh riêng.
-- **Merge vào `main`:** owner (`namdin05`) merge; AI agent merge thay owner các PR không có phần giao diện, sau khi tự review (mục 7). Thành viên chỉ tạo PR. Không ai bật auto-merge.
+- **Merge vào `main`:** owner (`namdin05`) merge PR dựng khung hay đổi giao diện; AI agent merge thay owner các PR còn lại, sau khi tự review (mục 7). Thành viên chỉ tạo PR. Không ai bật auto-merge.
 - Một PR = một mục đích. Không trộn feature với refactor/format không liên quan.
 
 ## 2. Đặt tên nhánh
@@ -76,7 +76,7 @@ docs: BRD v0.4 (mô hình tổ chức)
    Chỉ `--force-with-lease` trên **nhánh của mình**, không bao giờ force-push `main`.
 5. Push và mở PR vào `main`, điền đủ PR template.
 6. Chờ CI xanh, xử lý review comment (mục 6).
-7. Merge bằng **Squash and merge**: owner merge PR có phần giao diện, agent merge phần còn lại (mục 7). Tiêu đề squash commit theo Conventional Commits. Nhánh được xoá sau khi merge.
+7. Merge bằng **Squash and merge**: owner merge PR dựng khung hay đổi giao diện, agent merge phần còn lại (mục 7). Tiêu đề squash commit theo Conventional Commits. Nhánh được xoá sau khi merge.
 8. Workflow `Jira` chuyển task có key trong tiêu đề PR sang **Testing** (mục 5). Người review thử lại trên `main` rồi chuyển **Done** khi task đạt Definition of Done (mục 6).
 
 ## 5. Pull Request
@@ -101,7 +101,7 @@ Mỗi task có người làm (assignee trên Jira), người review, tiêu chí 
 
 ### Review
 
-- Từ 14/12/2026: PR có phần giao diện do owner (`namdin05`) review; PR còn lại do AI agent review bằng `/code-review` rồi merge (mục 7). `.github/CODEOWNERS` vẫn tự yêu cầu owner review mọi PR, nhưng owner chỉ cần đọc PR có nhãn `needs-owner-review`.
+- Từ 14/12/2026: PR dựng khung hay đổi giao diện do owner (`namdin05`) review, xem ảnh trong PR; PR còn lại do AI agent review bằng `/code-review` rồi merge (mục 7). `.github/CODEOWNERS` vẫn tự yêu cầu owner review mọi PR, nhưng owner chỉ cần đọc PR có nhãn `needs-owner-review`.
 - Người review đọc diff, chạy lại phần "Cách kiểm tra" trong PR và để nhận xét. Người làm sửa rồi trả lời từng nhận xét. Ruleset `main-quality` chặn merge khi còn hội thoại chưa giải quyết.
 - Merge PR nghĩa là đã duyệt. Ruleset đặt số approval bắt buộc là 0 vì GitHub không cho tự approve PR của chính mình, mà PR của owner cũng phải qua ruleset.
 - PR của owner đụng tới phần việc của thành viên (hợp đồng API, schema, cấu trúc `apps/api/src`): nhờ thành viên đó xem trước khi merge.
@@ -127,16 +127,17 @@ Task chỉ chuyển **Done** khi đủ cả sáu điều:
 
 ### 7.1. PR phải chờ chủ dự án duyệt
 
-Chủ dự án quyết định ngày 14/12/2026: chỉ duyệt phần giao diện. Agent không merge PR có một trong các điều sau, mà gắn nhãn `needs-owner-review`, thêm mục "Cần chủ dự án duyệt" vào mô tả PR (lý do, màn nào đổi, ảnh trước/sau) rồi chờ chủ dự án review và merge:
+Chủ dự án quyết định ngày 14/12/2026: chỉ duyệt PR dựng khung giao diện, tức PR mà người review phải xem ảnh mới duyệt được. Agent không merge PR có một trong các điều sau, mà gắn nhãn `needs-owner-review`, thêm mục "Cần chủ dự án duyệt" vào mô tả PR (màn nào đổi, ảnh trước/sau, Sáng/Tối nếu có) rồi chờ chủ dự án review và merge:
 
-- **Có phần giao diện:** sửa tệp trong `apps/web/`, `apps/admin/`, `apps/mobile/`, `libs/shared/ui/`, `libs/shared/web-core/src/i18n/` (chữ hiển thị) hoặc `DESIGN.md`. Không tính tệp chỉ có test (`*.test.ts`, `*.test.tsx`, `*.spec.ts`) và các dự án e2e (`apps/web-e2e/`, `apps/api-e2e/`).
-- **Sửa chính quy tắc review và merge:** mục "Git, Jira và lỗi" của `AGENTS.md`, tệp này, `docs/github-setup.md`, `.github/CODEOWNERS`, `.github/rulesets/`.
-- `/code-review` còn lỗi chưa sửa được, hoặc lỗi cần chủ dự án quyết định nghiệp vụ.
+- **Dựng khung hay đổi giao diện:** thêm màn hình, hộp thoại, thành phần mới; đổi bố cục, kiểu dáng, màu, chữ to nhỏ, biểu tượng, hình vẽ (`apps/web/`, `apps/admin/`, `apps/mobile/`, `libs/shared/ui/`, `DESIGN.md`, CSS). Task `[UI] …` luôn thuộc nhóm này.
+- `/code-review` còn lỗi cần chủ dự án quyết định nghiệp vụ.
 - Chủ dự án hoặc người làm ghi trong PR là muốn chờ duyệt.
 
-PR vừa có API vừa có giao diện thì cả PR phải chờ. Nên tách: phần API một PR, phần giao diện một PR theo task `[UI] …` riêng.
+Các PR sau agent tự merge dù có sửa tệp trong `apps/web/`, `apps/admin/`: sửa logic, gọi API, xử lý lỗi, chữ hiển thị trong i18n, điều hướng, test, miễn không đổi cách màn hình trông ra sao. Không chắc thì xếp vào nhóm chờ duyệt.
 
-### 7.2. Agent review và sửa PR không có phần giao diện
+PR vừa có API vừa dựng giao diện thì cả PR phải chờ. Nên tách: phần API một PR, phần giao diện một PR theo task `[UI] …` riêng.
+
+### 7.2. Agent review và sửa PR
 
 Áp dụng cho PR của agent và của thành viên.
 
