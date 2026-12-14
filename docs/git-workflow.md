@@ -6,7 +6,7 @@ Quy ước làm việc với git/GitHub cho repo này. Áp dụng cho cả ngư�
 
 - `main` luôn ở trạng thái build được và CI xanh. **Không ai push thẳng lên `main`.**
 - Mọi thay đổi đi qua **Pull Request** từ một nhánh riêng.
-- **Chỉ owner (`namdin05`) được merge PR vào `main`.** Người khác (và AI agent) chỉ tạo PR, không merge, không bật auto-merge.
+- **Merge vào `main`:** owner (`namdin05`) merge; AI agent merge thay owner các PR không có phần giao diện, sau khi tự review (mục 7). Thành viên chỉ tạo PR. Không ai bật auto-merge.
 - Một PR = một mục đích. Không trộn feature với refactor/format không liên quan.
 
 ## 2. Đặt tên nhánh
@@ -76,7 +76,7 @@ docs: BRD v0.4 (mô hình tổ chức)
    Chỉ `--force-with-lease` trên **nhánh của mình**, không bao giờ force-push `main`.
 5. Push và mở PR vào `main`, điền đủ PR template.
 6. Chờ CI xanh, xử lý review comment (mục 6).
-7. Owner merge bằng **Squash and merge**; tiêu đề squash commit theo Conventional Commits. Nhánh được xoá sau khi merge.
+7. Merge bằng **Squash and merge**: owner merge PR có phần giao diện, agent merge phần còn lại (mục 7). Tiêu đề squash commit theo Conventional Commits. Nhánh được xoá sau khi merge.
 8. Workflow `Jira` chuyển task có key trong tiêu đề PR sang **Testing** (mục 5). Người review thử lại trên `main` rồi chuyển **Done** khi task đạt Definition of Done (mục 6).
 
 ## 5. Pull Request
@@ -101,9 +101,9 @@ Mỗi task có người làm (assignee trên Jira), người review, tiêu chí 
 
 ### Review
 
-- Người review mặc định là owner (`namdin05`): `.github/CODEOWNERS` tự yêu cầu owner review mọi PR.
+- Từ 14/12/2026: PR có phần giao diện do owner (`namdin05`) review; PR còn lại do AI agent review bằng `/code-review` rồi merge (mục 7). `.github/CODEOWNERS` vẫn tự yêu cầu owner review mọi PR, nhưng owner chỉ cần đọc PR có nhãn `needs-owner-review`.
 - Người review đọc diff, chạy lại phần "Cách kiểm tra" trong PR và để nhận xét. Người làm sửa rồi trả lời từng nhận xét. Ruleset `main-quality` chặn merge khi còn hội thoại chưa giải quyết.
-- Owner merge PR nghĩa là đã duyệt. Ruleset đặt số approval bắt buộc là 0 vì GitHub không cho tự approve PR của chính mình, mà PR của owner cũng phải qua ruleset. PR của thành viên vẫn chỉ vào `main` sau khi owner đọc và merge.
+- Merge PR nghĩa là đã duyệt. Ruleset đặt số approval bắt buộc là 0 vì GitHub không cho tự approve PR của chính mình, mà PR của owner cũng phải qua ruleset.
 - PR của owner đụng tới phần việc của thành viên (hợp đồng API, schema, cấu trúc `apps/api/src`): nhờ thành viên đó xem trước khi merge.
 
 ### Definition of Done
@@ -120,9 +120,43 @@ Task chỉ chuyển **Done** khi đủ cả sáu điều:
 ## 7. Quy tắc riêng cho AI agent
 
 - Không commit, push, mở PR khi người dùng chưa yêu cầu.
-- Không bao giờ: push lên `main`, merge PR, bật auto-merge, force-push nhánh của người khác, bỏ qua hook (`--no-verify`), sửa cấu hình branch protection/ruleset.
+- Không bao giờ: push lên `main`, bật auto-merge, force-push nhánh của người khác, bỏ qua hook (`--no-verify`), sửa cấu hình branch protection/ruleset.
+- Chỉ merge PR theo mục 7.1 đến 7.3. Ngoài các trường hợp đó, agent không merge.
 - Đang ở `main` mà cần commit → tạo nhánh mới trước.
 - Không dùng lệnh git tương tác (`rebase -i`, `add -i`).
+
+### 7.1. PR phải chờ chủ dự án duyệt
+
+Chủ dự án quyết định ngày 14/12/2026: chỉ duyệt phần giao diện. Agent không merge PR có một trong các điều sau, mà gắn nhãn `needs-owner-review`, thêm mục "Cần chủ dự án duyệt" vào mô tả PR (lý do, màn nào đổi, ảnh trước/sau) rồi chờ chủ dự án review và merge:
+
+- **Có phần giao diện:** sửa tệp trong `apps/web/`, `apps/admin/`, `apps/mobile/`, `libs/shared/ui/`, `libs/shared/web-core/src/i18n/` (chữ hiển thị) hoặc `DESIGN.md`. Không tính tệp chỉ có test (`*.test.ts`, `*.test.tsx`, `*.spec.ts`) và các dự án e2e (`apps/web-e2e/`, `apps/api-e2e/`).
+- **Sửa chính quy tắc review và merge:** mục "Git, Jira và lỗi" của `AGENTS.md`, tệp này, `docs/github-setup.md`, `.github/CODEOWNERS`, `.github/rulesets/`.
+- `/code-review` còn lỗi chưa sửa được, hoặc lỗi cần chủ dự án quyết định nghiệp vụ.
+- Chủ dự án hoặc người làm ghi trong PR là muốn chờ duyệt.
+
+PR vừa có API vừa có giao diện thì cả PR phải chờ. Nên tách: phần API một PR, phần giao diện một PR theo task `[UI] …` riêng.
+
+### 7.2. Agent review và sửa PR không có phần giao diện
+
+Áp dụng cho PR của agent và của thành viên.
+
+1. PR không ở dạng Draft; tiêu đề, tên nhánh, mô tả đúng mục 5.
+2. Chạy `/code-review` trên PR (mức `high`). Với PR của thành viên, đọc thêm mục "Quy tắc khi viết code" ở `apps/api/README.md` và JSDoc "Quy tắc" của service liên quan.
+3. Sửa lỗi review tìm ra:
+   - PR của agent: agent sửa, commit, push lên nhánh PR.
+   - PR của thành viên: lỗi nhỏ, rõ cách sửa thì agent đẩy commit sửa lên nhánh đó (không force-push, không rebase); lỗi cần người làm quyết định thì để comment trên PR và chờ thành viên sửa.
+   - Sửa xong thì chạy lại `/code-review` cho phần vừa sửa.
+4. CI job `main` xanh, mọi hội thoại review đã giải quyết.
+
+### 7.3. Agent merge
+
+1. Merge bằng tài khoản owner trên máy chủ dự án: `gh pr merge <số> --squash --admin` (bypass `main-owner-merge`, không bypass được `main-quality`, `docs/github-setup.md`). Không sửa tiêu đề hay mô tả squash.
+2. PR xếp chồng: merge PR bên dưới trước, rồi chuyển PR bên trên sang `main` như mục 5.
+3. Hai PR cùng sửa một tệp dùng chung (`libs/shared/contracts`, `schema.prisma`, cấu hình CI): merge từng cái, cập nhật nhánh cái sau và chờ CI xanh lại.
+4. Sau khi merge, CI chạy lại trên `main` và staging tự deploy, nên không merge trong lúc đang có buổi thử trên staging (`docs/operations/runbook.md`). `main` đỏ thì agent sửa ngay trước khi merge PR khác.
+5. Báo chủ dự án danh sách PR đã merge, PR đang chờ duyệt và lý do chờ.
+
+`/ship` và `/steward` của Claude Code chỉ đẩy code, theo dõi CI và sửa lỗi trên PR, không merge. Bước merge luôn theo mục này.
 
 ## 8. Cấu hình GitHub (đã/ cần bật)
 
