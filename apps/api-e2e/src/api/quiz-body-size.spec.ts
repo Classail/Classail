@@ -29,10 +29,10 @@ describeDb('Lưu quiz kích thước lớn (RB-01, RB-02)', () => {
     expect(saved.data.questions).toHaveLength(100);
   });
 
-  it('body vượt 1 MiB trả lỗi RFC 9457 bằng tiếng Việt', async () => {
+  it('body vượt 2 MiB trả lỗi RFC 9457 bằng tiếng Việt', async () => {
     const oversized = await as('ha').put(
       '/quizzes/00000000-0000-4000-8000-000000000001',
-      { content: 'x'.repeat(1024 * 1024) },
+      { content: 'x'.repeat(2 * 1024 * 1024) },
     );
 
     expect(oversized.status).toBe(413);
