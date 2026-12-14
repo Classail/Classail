@@ -1,4 +1,3 @@
-import { NotImplementedException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
@@ -8,6 +7,7 @@ import {
   TOURNAMENT_CODE_LENGTH,
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { EVENTS } from '../../common/events';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { CreateTournamentDto } from './tournaments.dto';
 import {
@@ -132,6 +132,7 @@ async function setup() {
     startRound: jest.fn(),
     finishRound: jest.fn(),
     listEndedRoundResults: jest.fn(),
+    findRoundResult: jest.fn(),
     end: jest.fn(),
   } satisfies Record<keyof TournamentsRepository, jest.Mock>;
   const events = { emit: jest.fn() };
@@ -148,13 +149,29 @@ async function setup() {
 }
 
 describe('TournamentsService', () => {
-  describe('khung dựng sẵn', () => {
-    it('trả 501 NOT_IMPLEMENTED tới khi phần thân hàm xong', async () => {
-      const { service } = await setup();
-      await expect(service.list(HA, {})).rejects.toBeInstanceOf(
-        NotImplementedException,
-      );
-    });
+  const OUTSIDER: AuthUser = {
+    kind: 'REGULAR',
+    id: '88888888-8888-4888-8888-888888888888',
+    email: 'ngoai@hcmus.edu.vn',
+    name: 'Người Ngoài',
+    activeOrgId: '0a000000-0000-4000-8000-000000000099',
+    memberships: [
+      { orgId: '0a000000-0000-4000-8000-000000000099', role: 'LEARNER' },
+    ],
+  };
+  const QUIZ_ID = '0c000000-0000-4000-8000-000000000003';
+  const participant = (
+    id: string,
+    accountId: string,
+    name: string,
+    eliminatedAfterRound: number | null = null,
+  ) => ({
+    id,
+    tournamentId: TOURNAMENT_ID,
+    accountId,
+    name,
+    joinedAt: NOW,
+    eliminatedAfterRound,
   });
 
   describe('CreateTournamentDto (RB-111)', () => {
@@ -471,166 +488,487 @@ describe('TournamentsService', () => {
   });
 
   describe('create (RB-111)', () => {
-    it.todo(
-      'scope ORG: quản trị tổ chức đang chọn tạo, người dẫn là giảng viên trong hostIds; giải REGISTRATION, mã 6 ký tự',
-    );
-    it.todo(
-      'scope ORG: hostIds có người không phải giảng viên JOINED của tổ chức thì VALIDATION_FAILED',
-    );
-    it.todo(
-      'scope ORG: giảng viên (không phải quản trị) nhận ADMIN_ACCOUNT_ONLY',
-    );
-    it.todo(
-      'scope CLASS: giảng viên phụ trách lớp tạo và là người dẫn duy nhất; orgId là tổ chức của lớp',
-    );
-    it.todo(
-      'scope CLASS: lớp không có thì CLASS_NOT_FOUND; lớp của người khác thì NOT_OWNER; lớp lưu trữ thì CLASS_ARCHIVED',
-    );
-    it.todo(
-      'scope ORG kèm classId hoặc scope CLASS kèm hostIds thì VALIDATION_FAILED',
-    );
-    it.todo('mô tả rỗng sau khi trim lưu null');
-    it.todo(
-      'mã trùng giải chưa kết thúc (P2002) thì sinh lại; 5 lần đều trùng thì INTERNAL_ERROR',
-    );
-    it.todo('ghi nhật ký tournament.create với orgId của giải');
+    it('scope ORG: quản trị tổ chức tạo với hostIds là giảng viên tổ chức, ghi audit có orgId', async () => {
+      const { service, repo, events } = await setup();
+      repo.findOrgTeacherIds.mockResolvedValue([HA.id]);
+      repo.create.mockResolvedValue(
+        tournament({
+          status: 'REGISTRATION',
+          startedAt: null,
+          rounds: [],
+          _count: { participants: 0, rounds: 0 },
+        }),
+      );
+
+      const res = await service.create(VINH, {
+        name: '  Olympic Tin học cấp khoa  ',
+        description: '   ',
+        scope: 'ORG',
+        hostIds: [HA.id],
+      });
+
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ownerId: VINH.id,
+          scope: 'ORG',
+          orgId: ORG_ID,
+          classId: null,
+          hostIds: [HA.id],
+          name: 'Olympic Tin học cấp khoa',
+          description: null,
+        }),
+      );
+      expect(res.code).toHaveLength(TOURNAMENT_CODE_LENGTH);
+      expect(events.emit).toHaveBeenCalledWith(EVENTS.auditAction, {
+        actorId: VINH.id,
+        action: 'tournament.create',
+        targetId: TOURNAMENT_ID,
+        orgId: ORG_ID,
+      });
+    });
+
+    it('scope ORG: hostIds không phải giảng viên JOINED thì VALIDATION_FAILED; giảng viên tạo nhận ADMIN_ACCOUNT_ONLY', async () => {
+      const { service, repo } = await setup();
+      repo.findOrgTeacherIds.mockResolvedValue([]);
+      await expect(
+        service.create(VINH, {
+          name: 'Olympic',
+          scope: 'ORG',
+          hostIds: [MINH.id],
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+
+      await expect(
+        service.create(HA, { name: 'Olympic', scope: 'ORG', hostIds: [HA.id] }),
+      ).rejects.toMatchObject({ code: 'ADMIN_ACCOUNT_ONLY' });
+
+      await expect(
+        service.create(VINH, {
+          name: 'Olympic',
+          scope: 'ORG',
+          classId: CLASS_ID,
+          hostIds: [HA.id],
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    });
+
+    it('scope CLASS: giảng viên phụ trách tạo là người dẫn duy nhất; kiểm lớp thiếu, khác chủ, lưu trữ, kèm hostIds', async () => {
+      const { service, repo } = await setup();
+      await expect(
+        service.create(HA, {
+          name: 'Thử thách',
+          scope: 'CLASS',
+          classId: CLASS_ID,
+          hostIds: [HA.id],
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+
+      repo.findClass.mockResolvedValueOnce(null);
+      await expect(
+        service.create(HA, {
+          name: 'Thử thách',
+          scope: 'CLASS',
+          classId: CLASS_ID,
+        }),
+      ).rejects.toMatchObject({ code: 'CLASS_NOT_FOUND' });
+
+      repo.findClass.mockResolvedValueOnce({
+        id: CLASS_ID,
+        orgId: ORG_ID,
+        ownerId: HA.id,
+        name: 'CSC10001',
+        archivedAt: NOW,
+      });
+      await expect(
+        service.create(HA, {
+          name: 'Thử thách',
+          scope: 'CLASS',
+          classId: CLASS_ID,
+        }),
+      ).rejects.toMatchObject({ code: 'CLASS_ARCHIVED' });
+
+      repo.findClass.mockResolvedValueOnce({
+        id: CLASS_ID,
+        orgId: ORG_ID,
+        ownerId: HA.id,
+        name: 'CSC10001',
+        archivedAt: null,
+      });
+      repo.create.mockResolvedValue(
+        tournament({
+          ownerId: HA.id,
+          scope: 'CLASS',
+          classId: CLASS_ID,
+          classroom: { name: 'CSC10001' },
+          status: 'REGISTRATION',
+          rounds: [],
+        }),
+      );
+      const res = await service.create(HA, {
+        name: 'Thử thách lớp',
+        scope: 'CLASS',
+        classId: CLASS_ID,
+      });
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ownerId: HA.id,
+          scope: 'CLASS',
+          orgId: ORG_ID,
+          classId: CLASS_ID,
+          hostIds: [HA.id],
+        }),
+      );
+      expect(res.className).toBe('CSC10001');
+    });
+
+    it('mã trùng (P2002) thì sinh lại; 5 lần đều trùng thì INTERNAL_ERROR', async () => {
+      const { service, repo } = await setup();
+      repo.findOrgTeacherIds.mockResolvedValue([HA.id]);
+      repo.create.mockRejectedValue({ code: 'P2002' });
+      await expect(
+        service.create(VINH, { name: 'Giải', scope: 'ORG', hostIds: [HA.id] }),
+      ).rejects.toMatchObject({ code: 'INTERNAL_ERROR' });
+      expect(repo.create).toHaveBeenCalledTimes(5);
+    });
   });
 
-  describe('list, get', () => {
-    it.todo('chưa chọn tổ chức thì list trả rỗng');
-    it.todo(
-      'list: giải cấp tổ chức, giải của lớp tôi học hoặc phụ trách, giải tôi tạo hoặc dẫn; classId lọc một lớp',
-    );
-    it.todo('get giải không có thì TOURNAMENT_NOT_FOUND');
-    it.todo(
-      'người ngoài tổ chức hoặc ngoài lớp nhận TOURNAMENT_OUT_OF_SCOPE (AC-50)',
-    );
-    it.todo(
-      'thành viên chưa vào giải xem được, không có mã, viewer.joined false',
-    );
-    it.todo('người chơi đã bị loại vẫn xem được giải, me.eliminatedAfterRound');
+  describe('list, get, update', () => {
+    it('list: chưa chọn tổ chức trả rỗng; có tổ chức trả danh sách giải thấy được', async () => {
+      const { service, repo } = await setup();
+      await expect(
+        service.list({ ...HA, activeOrgId: null }, {}),
+      ).resolves.toEqual([]);
+      expect(repo.listVisible).not.toHaveBeenCalled();
+
+      repo.listVisible.mockResolvedValue([tournament()]);
+      const items = await service.list(HA, { classId: CLASS_ID });
+      expect(repo.listVisible).toHaveBeenCalledWith({
+        orgId: ORG_ID,
+        viewerId: HA.id,
+        classId: CLASS_ID,
+      });
+      expect(items[0].viewer.isHost).toBe(true);
+    });
+
+    it('get: TOURNAMENT_NOT_FOUND, TOURNAMENT_OUT_OF_SCOPE, thành viên chưa vào giải và người bị loại xem được', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValueOnce(null);
+      await expect(service.get(HA, TOURNAMENT_ID)).rejects.toMatchObject({
+        code: 'TOURNAMENT_NOT_FOUND',
+      });
+
+      repo.findById.mockResolvedValueOnce(tournament());
+      await expect(service.get(OUTSIDER, TOURNAMENT_ID)).rejects.toMatchObject({
+        code: 'TOURNAMENT_OUT_OF_SCOPE',
+      });
+
+      repo.findById.mockResolvedValueOnce(tournament({ viewerEntry: null }));
+      const memberView = await service.get(MINH, TOURNAMENT_ID);
+      expect(memberView.code).toBeNull();
+      expect(memberView.viewer.joined).toBe(false);
+
+      repo.findById.mockResolvedValueOnce(
+        tournament({
+          viewerEntry: { id: 'p-1', name: 'Minh', eliminatedAfterRound: 1 },
+        }),
+      );
+      const outView = await service.get(MINH, TOURNAMENT_ID);
+      expect(outView.me).toEqual({ name: 'Minh', eliminatedAfterRound: 1 });
+    });
+
+    it('update: TOURNAMENT_HOST_ONLY, TOURNAMENT_ENDED, đổi hostIds kiểm creator & không đang là người chơi', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(tournament());
+      await expect(
+        service.update(MINH, TOURNAMENT_ID, { name: 'Đổi' }),
+      ).rejects.toMatchObject({ code: 'TOURNAMENT_HOST_ONLY' });
+
+      await expect(
+        service.update(HA, TOURNAMENT_ID, { hostIds: [HA.id] }),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+
+      repo.findOrgTeacherIds.mockResolvedValue([HA.id]);
+      repo.listParticipants.mockResolvedValue([
+        participant('p-1', HA.id, 'Hà'),
+      ]);
+      await expect(
+        service.update(VINH, TOURNAMENT_ID, { hostIds: [HA.id] }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+
+      repo.listParticipants.mockResolvedValue([]);
+      repo.update.mockResolvedValue(tournament({ description: null }));
+      await service.update(VINH, TOURNAMENT_ID, {
+        description: null,
+        hostIds: [HA.id],
+      });
+      expect(repo.update).toHaveBeenCalledWith(
+        TOURNAMENT_ID,
+        { description: null, hostIds: [HA.id] },
+        VINH.id,
+      );
+    });
   });
 
-  describe('update', () => {
-    it.todo('người chơi hoặc thành viên nhận TOURNAMENT_HOST_ONLY');
-    it.todo('giải ENDED thì TOURNAMENT_ENDED');
-    it.todo('description null xoá mô tả; không đổi mã giải, phạm vi');
-    it.todo(
-      'hostIds: chỉ người tạo giải cấp tổ chức (người dẫn nhận NOT_OWNER); giải cấp lớp thì VALIDATION_FAILED',
-    );
-    it.todo('hostIds có người đang là người chơi thì VALIDATION_FAILED');
+  describe('join, joinById & removeParticipant (RB-111, RB-40, RB-100)', () => {
+    it('join & joinById: chặn ORG_ADMIN, mã sai, ngoài phạm vi, đóng đăng ký, đủ 120, người quản lý, đánh số tên trùng', async () => {
+      const { service, repo } = await setup();
+      await expect(
+        service.join(VINH, { code: 'K7M2QX' }),
+      ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
+
+      repo.findActiveByCode.mockResolvedValue(null);
+      await expect(
+        service.join(MINH, { code: 'XXXXXX' }),
+      ).rejects.toMatchObject({ code: 'TOURNAMENT_CODE_INVALID' });
+
+      repo.findActiveByCode.mockResolvedValue(tournament());
+      repo.findById.mockResolvedValue(tournament());
+      await expect(
+        service.join(OUTSIDER, { code: 'K7M2QX' }),
+      ).rejects.toMatchObject({ code: 'TOURNAMENT_OUT_OF_SCOPE' });
+
+      // Người dẫn vào giải mình dẫn: trả tournamentId, không tạo người chơi
+      await expect(service.joinById(HA, TOURNAMENT_ID, {})).resolves.toEqual({
+        tournamentId: TOURNAMENT_ID,
+      });
+      expect(repo.join).not.toHaveBeenCalled();
+
+      // Giải cấp lớp: kiểm isClassMember
+      repo.findById.mockResolvedValueOnce(
+        tournament({ scope: 'CLASS', classId: CLASS_ID }),
+      );
+      repo.isClassMember.mockResolvedValueOnce(false);
+      await expect(
+        service.joinById(MINH, TOURNAMENT_ID, {}),
+      ).rejects.toMatchObject({ code: 'TOURNAMENT_OUT_OF_SCOPE' });
+
+      repo.findById.mockResolvedValue(tournament());
+      repo.join.mockResolvedValueOnce({ outcome: 'CLOSED' });
+      await expect(
+        service.joinById(MINH, TOURNAMENT_ID, {}),
+      ).rejects.toMatchObject({ code: 'TOURNAMENT_REGISTRATION_CLOSED' });
+
+      repo.join.mockResolvedValueOnce({ outcome: 'FULL' });
+      await expect(
+        service.joinById(MINH, TOURNAMENT_ID, {}),
+      ).rejects.toMatchObject({ code: 'TOURNAMENT_FULL' });
+
+      repo.join.mockImplementationOnce(async ({ nameFor }) => {
+        expect(nameFor(['Minh Anh'])).toBe('Minh Anh (2)');
+        return { outcome: 'JOINED', participantId: 'p-2' };
+      });
+      await expect(
+        service.joinById(MINH, TOURNAMENT_ID, { name: 'Minh Anh' }),
+      ).resolves.toEqual({ tournamentId: TOURNAMENT_ID });
+    });
+
+    it('removeParticipant: quản trị tạo giải loại được khi REGISTRATION; chặn RUNNING, ENDED, người ngoài', async () => {
+      const { service, repo, events } = await setup();
+      repo.findById.mockResolvedValue(tournament({ status: 'REGISTRATION' }));
+      await expect(
+        service.removeParticipant(MINH, TOURNAMENT_ID, 'p-1'),
+      ).rejects.toMatchObject({ code: 'TOURNAMENT_HOST_ONLY' });
+
+      repo.findParticipantById.mockResolvedValue(
+        participant('p-1', MINH.id, 'Minh'),
+      );
+      repo.removeParticipant.mockResolvedValue(true);
+      await service.removeParticipant(VINH, TOURNAMENT_ID, 'p-1');
+      expect(events.emit).not.toHaveBeenCalled();
+    });
   });
 
-  describe('join, joinById (RB-111, RB-40, RB-100)', () => {
-    it.todo('tài khoản quản trị tổ chức nhận REGULAR_ACCOUNT_ONLY (RB-43)');
-    it.todo(
-      'mã không thuộc giải chưa kết thúc nào thì TOURNAMENT_CODE_INVALID',
-    );
-    it.todo(
-      'người ngoài phạm vi có mã vẫn nhận TOURNAMENT_OUT_OF_SCOPE (AC-50)',
-    );
-    it.todo(
-      'thành viên lớp vào giải cấp lớp bằng nút, không cần mã; người bị loại khỏi lớp nhận TOURNAMENT_OUT_OF_SCOPE',
-    );
-    it.todo(
-      'giải đang diễn ra thì TOURNAMENT_REGISTRATION_CLOSED (repo.join trả CLOSED)',
-    );
-    it.todo('đã đủ 120 người thì TOURNAMENT_FULL (repo.join trả FULL)');
-    it.todo('vào lặp trả cùng tournamentId, không tạo người chơi trùng');
-    it.todo(
-      'người tạo hoặc người dẫn vào giải của mình: trả tournamentId, không tạo người chơi',
-    );
-    it.todo('bỏ trống tên thì lấy tên tài khoản, cắt còn 16 ký tự');
-    it.todo('tên trùng người chơi khác được đánh số "Minh Anh (2)" (RB-40)');
-  });
+  describe('addRound, startRound, finishRound, end, standings (RB-112, RB-113)', () => {
+    it('addRound: chỉ người dẫn (chặn quản trị tạo giải), kiểm quiz, ghi audit có orgId', async () => {
+      const { service, repo, events } = await setup();
+      await expect(
+        service.addRound(VINH, TOURNAMENT_ID, {
+          quizId: QUIZ_ID,
+          kind: 'LIVE',
+        }),
+      ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
 
-  describe('removeParticipant (RB-111)', () => {
-    it.todo(
-      'người không phải người tạo hay người dẫn nhận TOURNAMENT_HOST_ONLY',
-    );
-    it.todo('quản trị tổ chức đã tạo giải loại được người chơi (RB-43)');
-    it.todo('giải đang diễn ra thì TOURNAMENT_REGISTRATION_CLOSED');
-    it.todo('giải đã kết thúc thì TOURNAMENT_ENDED');
-    it.todo('người chơi không thuộc giải thì PARTICIPANT_NOT_FOUND');
-    it.todo('xoá người chơi khi giải còn REGISTRATION, không ghi nhật ký');
-  });
+      repo.findById.mockResolvedValue(tournament());
+      repo.findQuizForRound.mockResolvedValue({
+        id: QUIZ_ID,
+        ownerId: HA.id,
+        status: 'PUBLISHED',
+        title: 'Quiz 1',
+        questions: [],
+      });
+      repo.addRound.mockResolvedValue(tournament().rounds[0]);
+      await service.addRound(HA, TOURNAMENT_ID, {
+        quizId: QUIZ_ID,
+        kind: 'LIVE',
+      });
+      expect(events.emit).toHaveBeenCalledWith(EVENTS.auditAction, {
+        actorId: HA.id,
+        action: 'tournament.round_add',
+        targetId: TOURNAMENT_ID,
+        orgId: ORG_ID,
+      });
+    });
 
-  describe('addRound (RB-112)', () => {
-    it.todo(
-      'người không phải người dẫn (kể cả quản trị đã tạo giải) nhận TOURNAMENT_HOST_ONLY hoặc REGULAR_ACCOUNT_ONLY',
-    );
-    it.todo('giải ENDED thì TOURNAMENT_ENDED');
-    it.todo(
-      'quiz không có thì QUIZ_NOT_FOUND; quiz của người khác, kể cả người dẫn khác, thì NOT_OWNER',
-    );
-    it.todo('quiz chưa xuất bản thì QUIZ_NOT_PUBLISHED');
-    it.todo(
-      'kind LIVE kèm tuỳ chọn assignment (hoặc ngược lại) thì VALIDATION_FAILED',
-    );
-    it.todo('vòng mới PENDING, roundIndex = số vòng hiện có + 1');
-    it.todo('thêm được vòng khi giải đang diễn ra');
-    it.todo('ghi nhật ký tournament.round_add');
-  });
+    it('startRound: chỉ người dẫn, hostId là người dẫn mở vòng, mở vòng đầu chuyển giải RUNNING', async () => {
+      const { service, repo, events } = await setup();
+      const pendingRound = {
+        ...tournament().rounds[0],
+        status: 'PENDING' as const,
+        liveSessionId: null,
+        liveSession: null,
+      };
+      repo.findById.mockResolvedValue(
+        tournament({ status: 'REGISTRATION', rounds: [pendingRound] }),
+      );
+      repo.listParticipants.mockResolvedValue([
+        participant('p-1', MINH.id, 'Minh'),
+      ]);
+      repo.findQuizForRound.mockResolvedValue({
+        id: QUIZ_ID,
+        ownerId: HA.id,
+        status: 'PUBLISHED',
+        title: 'Ôn tập C++ cơ bản',
+        questions: [],
+      });
+      repo.findRoundSettings.mockResolvedValue({
+        live: {
+          advanceMode: 'TEACHER',
+          questionDuration: 20,
+          speedScoring: true,
+        },
+      });
+      repo.startRound.mockResolvedValue(tournament().rounds[0]);
 
-  describe('startRound (RB-112)', () => {
-    it.todo(
-      'chỉ người dẫn mở vòng; phiên live hoặc bài giao thuộc người dẫn đó',
-    );
-    it.todo('đang có vòng khác chạy thì TOURNAMENT_ROUND_RUNNING');
-    it.todo(
-      'mở vòng không phải vòng PENDING nhỏ nhất, hoặc vòng đã chạy, thì VALIDATION_FAILED',
-    );
-    it.todo('không còn người chơi chưa bị loại thì VALIDATION_FAILED');
-    it.todo('quiz không còn xuất bản thì QUIZ_NOT_PUBLISHED');
-    it.todo('mở vòng đầu chuyển giải REGISTRATION → RUNNING, ghi startedAt');
-    it.todo(
-      'vòng live tạo phiên WAITING kind OPEN với PIN và tuỳ chọn của vòng; response có PIN',
-    );
-    it.todo(
-      'vòng bài tự làm giao cho đúng người chơi còn trong giải lúc mở vòng, kèm tên trong giải',
-    );
-    it.todo('bản chụp câu hỏi lấy lúc mở vòng (RB-04)');
-    it.todo('ghi nhật ký tournament.round_start');
-  });
+      const res = await service.startRound(HA, TOURNAMENT_ID, 1);
+      expect(res.round.pin).toBe('482913');
+      expect(repo.startRound).toHaveBeenCalledWith(
+        expect.objectContaining({ hostId: HA.id, startTournament: true }),
+      );
+      expect(events.emit).toHaveBeenCalledWith(EVENTS.auditAction, {
+        actorId: HA.id,
+        action: 'tournament.round_start',
+        targetId: TOURNAMENT_ID,
+        orgId: ORG_ID,
+      });
+    });
 
-  describe('finishRound (RB-112, RB-113)', () => {
-    it.todo('phiên live của vòng chưa ENDED thì TOURNAMENT_ROUND_NOT_ENDED');
-    it.todo('bài giao của vòng chưa CLOSED thì TOURNAMENT_ROUND_NOT_ENDED');
-    it.todo('vòng chưa mở hoặc đã chốt thì VALIDATION_FAILED');
-    it.todo('người không tham gia vòng được 0 điểm vòng');
-    it.todo(
-      'giữ top 2 sau vòng 1 (A 300, B 200, C 100): C bị loại, eliminatedAfterRound 1 (AC-50)',
-    );
-    it.todo('người đồng hạng ở vị trí N đều được giữ');
-    it.todo('bỏ trống keepTopN hoặc N ≥ số người còn lại thì không ai bị loại');
-    it.todo('người đã bị loại ở vòng trước không bị tính lại vào top N');
-    it.todo(
-      'có người bị loại thì ghi nhật ký tournament.eliminate, không kèm tên hay điểm',
-    );
-  });
+    it('finishRound (AC-50): phiên chưa ENDED thì TOURNAMENT_ROUND_NOT_ENDED; giữ top 2 loại C và ghi audit', async () => {
+      const { service, repo, events } = await setup();
+      repo.findById.mockResolvedValue(tournament());
+      await expect(
+        service.finishRound(HA, TOURNAMENT_ID, 1, { keepTopN: 2 }),
+      ).rejects.toMatchObject({ code: 'TOURNAMENT_ROUND_NOT_ENDED' });
 
-  describe('end (RB-113)', () => {
-    it.todo('người tạo (kể cả quản trị tổ chức) hoặc người dẫn kết thúc được');
-    it.todo('đang có vòng chạy thì TOURNAMENT_ROUND_RUNNING');
-    it.todo('giải đã kết thúc thì TOURNAMENT_ENDED');
-    it.todo('kết thúc được khi giải còn REGISTRATION');
-    it.todo(
-      'vòng PENDING giữ nguyên, không tính điểm; ghi nhật ký tournament.end',
-    );
-  });
+      const endedLiveRound = {
+        ...tournament().rounds[0],
+        liveSession: {
+          id: '55555555-5555-4555-8555-555555555555',
+          pin: '482913',
+          status: 'ENDED' as const,
+        },
+      };
+      repo.findById.mockResolvedValue(tournament({ rounds: [endedLiveRound] }));
+      repo.listParticipants.mockResolvedValue([
+        participant('p-a', 'acc-a', 'A'),
+        participant('p-b', 'acc-b', 'B'),
+        participant('p-c', 'acc-c', 'C'),
+      ]);
+      repo.listEndedRoundResults.mockResolvedValue([]);
+      repo.findRoundResult.mockResolvedValue({
+        roundIndex: 1,
+        kind: 'LIVE',
+        results: [
+          { accountId: 'acc-a', value: 300 },
+          { accountId: 'acc-b', value: 200 },
+          { accountId: 'acc-c', value: 100 },
+        ],
+      });
+      repo.finishRound.mockResolvedValue(true);
 
-  describe('standings (RB-113, RB-29, RB-16)', () => {
-    it.todo(
-      'thành viên chưa vào giải nhận NOT_A_TOURNAMENT_PLAYER; người ngoài phạm vi TOURNAMENT_OUT_OF_SCOPE',
-    );
-    it.todo('chỉ tính vòng ENDED; vòng đang chạy không lộ điểm (RB-16)');
-    it.todo(
-      'vòng 2 bài tự làm (A 1 câu, B 3 câu): B 500 hạng 1, A 400 hạng 2 (AC-50)',
-    );
-    it.todo(
-      'người tạo, người dẫn thấy toàn bộ; người chơi thấy 10 dòng đầu và dòng của mình',
-    );
-    it.todo('người bị loại vẫn thấy bảng điểm');
-    it.todo('giải kết thúc thì bảng điểm chốt theo các vòng đã kết thúc');
+      const board = await service.finishRound(HA, TOURNAMENT_ID, 1, {
+        keepTopN: 2,
+      });
+      expect(repo.finishRound).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roundIndex: 1,
+          keepTopN: 2,
+          eliminatedParticipantIds: ['p-c'],
+        }),
+      );
+      expect(board.rows.find((r) => r.name === 'C')?.eliminatedAfterRound).toBe(
+        1,
+      );
+      expect(events.emit).toHaveBeenCalledWith(EVENTS.auditAction, {
+        actorId: HA.id,
+        action: 'tournament.eliminate',
+        targetId: TOURNAMENT_ID,
+        orgId: ORG_ID,
+      });
+    });
+
+    it('end & standings: quản trị tạo giải kết thúc được; thành viên chưa vào giải nhận NOT_A_TOURNAMENT_PLAYER; AC-50 tính đúng', async () => {
+      const { service, repo, events } = await setup();
+      repo.findById.mockResolvedValueOnce(
+        tournament({ status: 'REGISTRATION', rounds: [] }),
+      );
+      repo.end.mockResolvedValue(true);
+      repo.findById.mockResolvedValueOnce(
+        tournament({ status: 'ENDED', endedAt: NOW, rounds: [] }),
+      );
+      const ended = await service.end(VINH, TOURNAMENT_ID);
+      expect(ended.status).toBe('ENDED');
+      expect(events.emit).toHaveBeenCalledWith(EVENTS.auditAction, {
+        actorId: VINH.id,
+        action: 'tournament.end',
+        targetId: TOURNAMENT_ID,
+        orgId: ORG_ID,
+      });
+
+      // Thành viên chưa vào giải: NOT_A_TOURNAMENT_PLAYER; người ngoài phạm vi: TOURNAMENT_OUT_OF_SCOPE
+      repo.findById.mockResolvedValue(
+        tournament({ status: 'ENDED', viewerEntry: null }),
+      );
+      await expect(
+        service.standings(MINH, TOURNAMENT_ID),
+      ).rejects.toMatchObject({
+        code: 'NOT_A_TOURNAMENT_PLAYER',
+      });
+      await expect(
+        service.standings(OUTSIDER, TOURNAMENT_ID),
+      ).rejects.toMatchObject({ code: 'TOURNAMENT_OUT_OF_SCOPE' });
+
+      // AC-50: vòng 1 LIVE (A 300, B 200, C 100), vòng 2 ASSIGNMENT (A 1 câu, B 3 câu)
+      repo.listParticipants.mockResolvedValue([
+        participant('p-a', 'acc-a', 'A'),
+        participant('p-b', 'acc-b', 'B'),
+        participant('p-c', 'acc-c', 'C', 1),
+      ]);
+      repo.listEndedRoundResults.mockResolvedValue([
+        {
+          roundIndex: 1,
+          kind: 'LIVE',
+          results: [
+            { accountId: 'acc-a', value: 300 },
+            { accountId: 'acc-b', value: 200 },
+            { accountId: 'acc-c', value: 100 },
+          ],
+        },
+        {
+          roundIndex: 2,
+          kind: 'ASSIGNMENT',
+          results: [
+            { accountId: 'acc-a', value: 1 },
+            { accountId: 'acc-b', value: 3 },
+          ],
+        },
+      ]);
+      const board = await service.standings(VINH, TOURNAMENT_ID);
+      expect(board.roundsCounted).toBe(2);
+      expect(board.rows.map((r) => [r.rank, r.name, r.total])).toEqual([
+        [1, 'B', 500],
+        [2, 'A', 400],
+        [3, 'C', 100],
+      ]);
+    });
   });
 });

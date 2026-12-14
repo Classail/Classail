@@ -6,7 +6,7 @@ import {
   type AttemptView,
   type MyAssignmentView,
 } from '@aquora/contracts';
-import { Navigate, useParams } from '@aquora/web-core/router';
+import { Navigate, useParams, useSearchParams } from '@aquora/web-core/router';
 import { Check, Minus, X } from 'lucide-react';
 import {
   Button,
@@ -55,8 +55,14 @@ async function loadResult(aid: string): Promise<Loaded> {
 }
 
 /** S-06 Chờ công bố (bài còn mở) và S-07 Kết quả cá nhân (bài đã đóng, RB-16/RB-17). Điểm do máy chủ tính. */
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function Result() {
   const { aid = '' } = useParams();
+  const [sp] = useSearchParams();
+  const rawTid = sp.get('tournamentId');
+  const tournamentId = rawTid && UUID_RE.test(rawTid) ? rawTid : undefined;
   const me = useMe();
   const t = useT(cAttempt);
   const tl = useT(cLearner);
@@ -71,8 +77,8 @@ export function Result() {
   const asg = d && d.kind !== 'none' ? d.row : undefined;
 
   const home = (
-    <Button to={P.learnerHome} full>
-      {tl('common.backHome')}
+    <Button to={tournamentId ? P.tournament(tournamentId) : P.learnerHome} full>
+      {tournamentId ? tl('common.backToTournament') : tl('common.backHome')}
     </Button>
   );
   const shell = (
@@ -134,7 +140,7 @@ export function Result() {
     (d.kind === 'no-attempt' ||
       (d.kind === 'pending' && d.attempt.status === 'IN_PROGRESS'))
   )
-    return <Navigate to={P.attempt(aid)} replace />;
+    return <Navigate to={P.attempt(aid, tournamentId)} replace />;
 
   if (d.kind === 'pending') {
     const att = d.attempt;

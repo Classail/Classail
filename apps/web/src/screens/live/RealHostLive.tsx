@@ -9,7 +9,7 @@ import type {
   ClassMemberView,
   LeaderboardView,
 } from '@aquora/contracts';
-import { useParams } from '@aquora/web-core/router';
+import { useParams, useSearchParams } from '@aquora/web-core/router';
 import { HostShell } from '../../shells';
 import {
   AvatarFace,
@@ -34,8 +34,14 @@ import { HOST_SOUNDS, secondsUntil, useHostLiveSounds } from './liveSounds';
 import { SoundControl } from './SoundControl';
 import { HostLobby } from './HostLobby';
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default function RealHostLive() {
   const { sid = '' } = useParams();
+  const [sp] = useSearchParams();
+  const rawTid = sp.get('tournamentId');
+  const tournamentId = rawTid && UUID_RE.test(rawTid) ? rawTid : null;
   const t = useT(bLiveHost);
   const tc = useT(common);
   const [session, setSession] = useState<LiveHostView | null>(null);
@@ -644,12 +650,25 @@ export default function RealHostLive() {
                   </p>
                 )}
                 <div className={styles.actions} style={{ marginTop: 24 }}>
-                  <Button to={P.report(`live_${sid}`)}>
-                    {t('action.viewReport')}
-                  </Button>
-                  <Button variant="secondary" to={P.enter}>
-                    {t('home')}
-                  </Button>
+                  {tournamentId ? (
+                    <>
+                      <Button to={P.tournament(tournamentId)}>
+                        {t('backToTournament')}
+                      </Button>
+                      <Button variant="secondary" to={P.report(`live_${sid}`)}>
+                        {t('action.viewReport')}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button to={P.report(`live_${sid}`)}>
+                        {t('action.viewReport')}
+                      </Button>
+                      <Button variant="secondary" to={P.enter}>
+                        {t('home')}
+                      </Button>
+                    </>
+                  )}
                 </div>
               </>
             )}

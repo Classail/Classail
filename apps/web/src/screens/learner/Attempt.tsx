@@ -10,7 +10,12 @@ import type {
   SaveAnswerResponse,
 } from '@aquora/contracts';
 import { ATTEMPT_DEADLINE_REMINDERS_SECONDS } from '@aquora/contracts';
-import { Navigate, useNavigate, useParams } from '@aquora/web-core/router';
+import {
+  Navigate,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from '@aquora/web-core/router';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 import {
   Button,
@@ -375,8 +380,14 @@ function AnswerEditor({
  * lượt để version luôn khớp. Version cũ (409 VERSION_CONFLICT) nghĩa là tab hay thiết bị khác vừa ghi: hiện hộp
  * Tải lại, không ghi đè im lặng (RB-13). Bài bị đóng giữa chừng (ASSIGNMENT_CLOSED) thì khoá và chốt (RB-15, RB-20).
  */
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function Attempt() {
   const { aid = '' } = useParams();
+  const [sp] = useSearchParams();
+  const rawTid = sp.get('tournamentId');
+  const tournamentId = rawTid && UUID_RE.test(rawTid) ? rawTid : undefined;
   const nav = useNavigate();
   const me = useMe();
   const t = useT(cAttempt);
@@ -468,7 +479,7 @@ export function Attempt() {
     syncPending();
     setSave('saved');
     if (isApiError(e, 'ATTEMPT_SUBMITTED')) {
-      nav(P.attemptResult(aid), { replace: true });
+      nav(P.attemptResult(aid, tournamentId), { replace: true });
       return 'stopped';
     }
     if (
@@ -750,7 +761,7 @@ export function Attempt() {
     q.state === 'error' &&
     (q.error?.status === 403 || q.error?.status === 404)
   )
-    return <Navigate to={P.attempt(aid)} replace />;
+    return <Navigate to={P.attempt(aid, tournamentId)} replace />;
   if (q.state === 'error')
     return (
       <LearnerShell
@@ -769,9 +780,9 @@ export function Attempt() {
     );
 
   // Chưa có lượt (chưa bấm Bắt đầu) hoặc không được giao: về S-03.
-  if (!att) return <Navigate to={P.attempt(aid)} replace />;
+  if (!att) return <Navigate to={P.attempt(aid, tournamentId)} replace />;
   if (att.status === 'SUBMITTED')
-    return <Navigate to={P.attemptResult(aid)} replace />;
+    return <Navigate to={P.attemptResult(aid, tournamentId)} replace />;
 
   const n = att.questions.length;
   const locked =
@@ -829,7 +840,7 @@ export function Attempt() {
       await api<AttemptView>(`/attempts/${att.id}/submit`, { method: 'POST' });
       setSubmitErr(false);
       toast(t('attempt.submitted'));
-      nav(P.attemptResult(aid));
+      nav(P.attemptResult(aid, tournamentId));
     } catch (e) {
       if (isTransientError(e)) setSubmitErr(true);
       else if (isApiError(e, 'ASSIGNMENT_CLOSED')) {
@@ -875,7 +886,7 @@ export function Attempt() {
       </Button>
     </div>
   ) : locked ? (
-    <Button full to={P.attemptResult(aid)}>
+    <Button full to={P.attemptResult(aid, tournamentId)}>
       {t('attempt.viewStatus')}
     </Button>
   ) : (
@@ -1101,7 +1112,7 @@ export function Attempt() {
         <Dialog
           title={t('closed.title')}
           actions={
-            <Button full to={P.attemptResult(aid)}>
+            <Button full to={P.attemptResult(aid, tournamentId)}>
               {t('closed.viewResult')}
             </Button>
           }
