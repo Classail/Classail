@@ -419,7 +419,7 @@ Mô-đun này phủ các yêu cầu xuyên mô-đun của bản v1.0: phân quy�
 - Loại: Dữ liệu
 - Mức: API e2e
 - Tự động: Ứng viên: API e2e
-- Tiền điều kiện: Vinh (quản trị HCMUS), Hà, một tài khoản người học mới tạo cho test có thể xoá. Đội vận hành Aquora là quản trị nền tảng.
+- Tiền điều kiện: Vinh (quản trị HCMUS), Hà, một tài khoản người học mới tạo cho test có thể xoá. Đội vận hành Aquora là quản trị nền tảng. API có `SUPABASE_URL`, `SUPABASE_SECRET_KEY` để `DELETE /me` xoá được Supabase Auth.
 - Bước:
   1. Vinh mời `sv.moi@hcmus.edu.vn` vai trò Người học.
   2. Hà xuất bản một quiz nháp hợp lệ.

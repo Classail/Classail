@@ -134,6 +134,8 @@ Quyền dữ liệu cá nhân (F36, BRD v0.8 BR-14, RB-62 đến RB-66). `GET /m
 | DELETE      | `/me`                  | Đăng nhập | Xoá tài khoản, body `confirmEmail`; `204`                                | C-07; RB-63–RB-65 |
 | GET         | `/me/export`           | Đăng nhập | Tải dữ liệu của tôi (`AccountExport`, JSON)                              | C-07; RB-66       |
 
+`DELETE /me` chỉ ẩn danh dữ liệu trong ứng dụng sau khi xoá thành công thông tin xác thực Supabase Auth. Supabase chưa cấu hình (máy dev không có khoá secret) thì API trả `503 AUTH_NOT_CONFIGURED`; không xoá được tài khoản Auth thì trả `500 INTERNAL_ERROR` với thông báo `Chưa xoá được tài khoản, thử lại sau.`. Hai trường hợp này chưa đổi dữ liệu trong ứng dụng. Người dùng Auth đã không còn thì coi như đã xoá, nên gọi lại `DELETE /me` hoàn tất phần ẩn danh nếu lần trước lỗi giữa chừng.
+
 Lý do chặn `ORG_ADMIN_WITH_MEMBERS` (RB-65): tài khoản là quản trị viên (`ADMIN`, `JOINED`) của tổ chức còn thành viên khác ở `JOINED`, `INACTIVE` hay lời mời `PENDING`; không tính lời mời đã từ chối (`DECLINED`) và dòng của tài khoản đã xoá. Xoá được thì dòng `ADMIN` `JOINED` của tài khoản chuyển `DECLINED`, nên tổ chức không còn đếm tài khoản đã xoá là quản trị viên.
 
 ### Organizations (E9, SCRUM-96)
