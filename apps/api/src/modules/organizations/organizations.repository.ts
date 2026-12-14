@@ -183,7 +183,7 @@ export interface OrganizationsRepository {
   decline(memberId: string, at: Date): Promise<MemberRecord>;
 
   /**
-   * Trong một giao dịch: INACTIVE → PENDING (hoặc JOINED), đặt tên ở dòng và ở accounts, xoá activationTokenHash.
+   * Trong một giao dịch: chỉ cập nhật dòng được kích hoạt sang PENDING hoặc JOINED, đặt tên và xoá activationTokenHash.
    * `at` là clock.now() của service, ghi vào respondedAt khi JOINED.
    */
   activate(

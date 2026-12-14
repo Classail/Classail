@@ -144,7 +144,7 @@ describe('OrganizationsService', () => {
       );
     });
 
-    it('chặn chấp nhận khi đã từ chối, và mọi chuyển từ JOINED (F12 cho phép INACTIVE -> JOINED cho sinh viên)', () => {
+    it('cho INACTIVE → JOINED để service dùng riêng cho dòng LEARNER có studentId; chặn các chuyển khác từ JOINED', () => {
       expect(canTransition(MEMBER_TRANSITIONS, 'INACTIVE', 'JOINED')).toBe(
         true,
       );
@@ -1588,12 +1588,13 @@ describe('OrganizationsService', () => {
       ).toHaveLength(1);
     });
 
-    it('kích hoạt tài khoản sinh viên (LEARNER) chuyển thẳng thành JOINED (F12)', async () => {
+    it('kích hoạt LEARNER đã nhập qua lớp (có studentId) thành JOINED (F12)', async () => {
       const { service, repo, supabase } = await setup();
       repo.findMemberByActivationTokenHash.mockResolvedValue(
         mockMember({
           role: 'LEARNER',
           status: 'INACTIVE',
+          studentId: '22120001',
           accountId: 'acc-student',
           expiresAt: new Date(NOW.getTime() + 100000),
         }),
@@ -1623,6 +1624,41 @@ describe('OrganizationsService', () => {
         NOW,
       );
       expect(activated.status).toBe('JOINED');
+    });
+
+    it('kích hoạt lời mời LEARNER của quản trị viên thành PENDING để người nhận tự trả lời', async () => {
+      const { service, repo } = await setup();
+      repo.findMemberByActivationTokenHash.mockResolvedValue(
+        mockMember({
+          role: 'LEARNER',
+          status: 'INACTIVE',
+          studentId: null,
+          accountId: 'acc-invited-learner',
+          expiresAt: new Date(NOW.getTime() + 100000),
+        }),
+      );
+      repo.activate.mockResolvedValue(
+        mockMember({
+          role: 'LEARNER',
+          status: 'PENDING',
+          studentId: null,
+          accountId: 'acc-invited-learner',
+        }),
+      );
+
+      const activated = await service.activate('valid-token', {
+        name: 'Sinh viên được mời',
+        password: 'password123',
+      });
+
+      expect(repo.activate).toHaveBeenCalledWith(
+        expect.any(String),
+        'acc-invited-learner',
+        'Sinh viên được mời',
+        'PENDING',
+        NOW,
+      );
+      expect(activated.status).toBe('PENDING');
     });
 
     it('POST với liên kết hết hạn trả ACTIVATION_EXPIRED (RB-33)', async () => {
@@ -2167,29 +2203,27 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
     });
   });
 
-  it('activate ghi respondedAt theo mốc at của service (clock.now), không tự lấy giờ', async () => {
+  it('activate chỉ cập nhật dòng có token, không tự JOINED các lời mời INACTIVE khác', async () => {
     const at = new Date('2026-11-08T09:00:00.000Z');
+    const update = jest
+      .fn()
+      .mockResolvedValue({ id: 'm1', orgId: ORG, status: 'JOINED' });
+    const updateMany = jest.fn();
     const tx = {
-      orgMember: {
-        update: jest
-          .fn()
-          .mockResolvedValue({ id: 'm1', orgId: ORG, status: 'JOINED' }),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-      },
+      orgMember: { update, updateMany },
       account: { update: jest.fn().mockResolvedValue({}) },
     };
     await repoWith({
       $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
     }).activate('m1', 'acc-student', 'Sinh viên A', 'JOINED', at);
-    expect(tx.orgMember.update).toHaveBeenCalledWith(
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'm1' } }),
+    );
+    expect(update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ status: 'JOINED', respondedAt: at }),
       }),
     );
-    expect(tx.orgMember.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ respondedAt: at }),
-      }),
-    );
+    expect(updateMany).not.toHaveBeenCalled();
   });
 });

@@ -96,7 +96,7 @@ interface ClassifiedInvitation {
 /**
  * Chuyển trạng thái của một dòng org_members (DR-12). Kiểm tra bằng
  * assertTransition(MEMBER_TRANSITIONS, from, to, code) ở common/state-machine.ts.
- * - INACTIVE → PENDING: kích hoạt tài khoản TH2 (POST /activations/{token}). INACTIVE → INACTIVE: gửi lại liên kết kích hoạt.
+ * - INACTIVE → PENDING: kích hoạt lời mời TH2 (POST /activations/{token}). LEARNER có studentId do giảng viên nhập qua lớp mới được chuyển thẳng JOINED. INACTIVE → INACTIVE: gửi lại liên kết kích hoạt.
  * - PENDING → JOINED | DECLINED: người nhận chấp nhận hoặc từ chối (RB-33). PENDING → PENDING: gửi lại, gia hạn.
  * - DECLINED → PENDING: mời lại (RB-32). Tài khoản đã từ chối thì đã kích hoạt, nên không quay về INACTIVE.
  * - JOINED: không chuyển tiếp; khi rời tổ chức giữ dòng và ghi removedAt (removeMember, RB-34, DR-11).
@@ -663,7 +663,7 @@ export class OrganizationsService {
       );
     }
     const targetStatus: MemberStatus =
-      member.role === 'LEARNER' ? 'JOINED' : 'PENDING';
+      member.role === 'LEARNER' && member.studentId ? 'JOINED' : 'PENDING';
     assertTransition(
       MEMBER_TRANSITIONS,
       member.status,
