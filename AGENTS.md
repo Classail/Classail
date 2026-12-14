@@ -62,6 +62,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 - Không ai push thẳng `main`; mọi thay đổi qua PR, CI xanh, merge bằng Squash and merge (`docs/github-setup.md`).
 - Từ 14/12/2026, agent tự review (`/code-review`), sửa và merge mọi PR, cả PR của thành viên, theo `docs/git-workflow.md` mục 7. Chỉ PR dựng khung hay đổi giao diện (màn mới, bố cục, hình thức hiển thị; người review phải xem ảnh mới duyệt được) thì gắn nhãn `needs-owner-review`, đính ảnh và chờ chủ dự án duyệt, merge. PR chỉ sửa logic, chữ hay hành vi trong `apps/web`, `apps/admin` mà không đổi giao diện thì agent merge.
 - Agent: không commit, push hay mở PR khi người dùng chưa yêu cầu; không bao giờ push lên `main`, bật auto-merge, force-push nhánh của người khác, bỏ qua hook (`--no-verify`) hay sửa cấu hình branch protection/ruleset; chỉ merge PR theo đúng `docs/git-workflow.md` mục 7. Đang ở `main` mà cần commit thì tạo nhánh mới trước.
+- Không ghi công agent trên repo: commit không có dòng `Co-authored-by` của Claude, Codex, Cursor hay công cụ AI nào (email `noreply@anthropic.com`…), mô tả PR không có dòng kiểu "Generated with Claude Code". Tài khoản GitHub của công cụ sẽ hiện trong Contributors nếu commit có dòng đó. `.claude/settings.json` đã tắt ghi công của Claude Code; công cụ khác thì tắt trong cài đặt của công cụ. CI chặn PR vi phạm (`docs/git-workflow.md` mục 5).
 - Quy trình ghi và sửa lỗi: `docs/bug-workflow.md` (sửa lỗi phải có test tái hiện).
 
 ## Lệnh thường dùng
