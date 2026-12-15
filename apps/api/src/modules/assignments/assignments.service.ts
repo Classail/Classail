@@ -188,11 +188,14 @@ export class AssignmentsService {
   }
 
   /**
-   * GET /assignments/{id} — theo dõi bài giao (T-08, RB-30).
+   * GET /assignments/{id} — theo dõi bài giao (T-08, RB-30, RB-107, RB-108).
    * Quy tắc:
    * - Không có bài thì ASSIGNMENT_NOT_FOUND; cần vai trò Giảng viên trong tổ chức của lớp (ORG_ROLE_REQUIRED, RB-46), sau đó chỉ chủ sở hữu (NOT_OWNER, RB-19).
    * - Mỗi người trong danh sách được giao có trạng thái NOT_STARTED, IN_PROGRESS, SUBMITTED hoặc AUTO_CLOSED;
    *   người chưa bắt đầu không có lượt, không có điểm 0 (RB-15, RB-30).
+   * - Trả `antiCheat` của bài (null nếu không bật) và `closeReason` khi lượt bị tự chốt. Khi bật chống gian lận,
+   *   mỗi người đã có lượt có thêm `violationCount` và `violations` theo từng loại (loại tính giới hạn chỉ đếm
+   *   sự kiện `counted = true`, loại chỉ ghi nhận đếm đủ; RB-108).
    * - completionRate = lượt chốt / số người được giao x 100, làm tròn 2 chữ số (RB-30, AC-12: 20/30 → 66,67).
    */
   async get(user: AuthUser, assignmentId: string): Promise<AssignmentDetail> {
