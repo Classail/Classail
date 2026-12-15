@@ -5,6 +5,7 @@ import type {
   AttemptCloseReason,
   AttemptStatus,
   AttemptViolationType,
+  ViolationCounts,
 } from '@aquora/contracts';
 import type {
   Account,
@@ -41,7 +42,11 @@ export type AttemptWithAnswers = Attempt & { answers: AttemptAnswer[] };
  * Lượt làm cho màn theo dõi T-08: không tải câu trả lời, chỉ đếm câu đã trả lời (`_count.answers`: choice khác null
  * hoặc response khác null, đếm bằng _count có where). Điểm không tính ở màn này (RB-16).
  */
-export type AttemptProgress = Attempt & { _count: { answers: number } };
+export type AttemptProgress = Attempt & {
+  _count: { answers: number };
+  /** Số vi phạm theo từng loại (chỉ tải khi bài bật chống gian lận, RB-108). */
+  violations?: ViolationCounts;
+};
 
 /** Bài giao kèm danh sách được giao và mọi lượt làm, cho màn theo dõi T-08 (RB-30). */
 export type AssignmentWithProgress = AssignmentRecord & {

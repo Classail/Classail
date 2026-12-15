@@ -1,4 +1,4 @@
-import type { ActivityType } from '@aquora/contracts';
+import type { ActivityType, ViolationCounts } from '@aquora/contracts';
 import type {
   Account,
   Assignment,
@@ -55,7 +55,11 @@ export type LiveSessionWithResults = LiveSession & {
 };
 
 /** Lượt làm kèm đáp án đã lưu. */
-export type AttemptWithAnswers = Attempt & { answers: AttemptAnswer[] };
+export type AttemptWithAnswers = Attempt & {
+  answers: AttemptAnswer[];
+  /** Số vi phạm theo loại (chỉ tải khi bài bật chống gian lận, RB-108). */
+  violations?: ViolationCounts;
+};
 
 /** Bài giao đủ dữ liệu cho báo cáo: tên lớp, danh sách được giao, mọi lượt làm kèm đáp án và tên tài khoản. */
 export type AssignmentWithResults = Assignment & {

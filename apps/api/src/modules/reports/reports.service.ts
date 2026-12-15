@@ -3,6 +3,7 @@ import {
   type ActivityReport,
   type ActivityView,
   type AnswerValue,
+  type AntiCheatSettings,
   type AnyQuestionSnapshot,
   type HistoryItem,
   type LeaderboardView,
@@ -27,6 +28,7 @@ import { ClockService } from '../../infrastructure/clock/clock.service';
 import type { ActivityQueryDto, HistoryQueryDto } from './reports.dto';
 import {
   REPORT_CSV_HEADER,
+  VIOLATION_CSV_HEADER,
   toAssignmentActivityView,
   toAttemptHistoryItem,
   toCsv,
@@ -36,10 +38,12 @@ import {
   toParticipantResultRow,
   toQuestionStat,
   toReportCsvRow,
+  toViolationCsvCells,
 } from './reports.mapper';
 import { ReportsPolicy } from './reports.policy';
 import {
   REPORTS_REPOSITORY,
+  type AssignmentWithResults,
   type ReportsRepository,
 } from './reports.repository';
 
@@ -406,6 +410,14 @@ export class ReportsService {
     user: AuthUser,
     assignmentId: string,
   ): Promise<ActivityReport> {
+    const { report } = await this.loadAssignmentReport(user, assignmentId);
+    return report;
+  }
+
+  private async loadAssignmentReport(
+    user: AuthUser,
+    assignmentId: string,
+  ): Promise<{ assignment: AssignmentWithResults; report: ActivityReport }> {
     const assignment = await this.repo.findAssignmentWithResults(assignmentId);
     if (!assignment) {
       throw new AppError(
@@ -451,7 +463,7 @@ export class ReportsService {
       )
       .sort((a, b) => b.score - a.score);
 
-    return {
+    const report: ActivityReport = {
       activityId: assignment.id,
       type: 'ASSIGNMENT',
       title: assignment.title,
@@ -481,6 +493,7 @@ export class ReportsService {
       createdAt: assignment.openedAt.toISOString(),
       endedAt: assignment.closedAt ? assignment.closedAt.toISOString() : null,
     };
+    return { assignment, report };
   }
 
   /**
@@ -541,23 +554,47 @@ export class ReportsService {
    * Quy tắc:
    * - Cùng quyền và điều kiện CLOSED như getAssignmentReport: ASSIGNMENT_NOT_FOUND, NOT_OWNER, RESULT_NOT_PUBLISHED.
    * - Chỉ lượt đã chốt (RB-30), điểm giảm dần; cột và mã hoá như exportLiveReportCsv. Không có email (RB-29).
+   * - Bài bật chống gian lận (`antiCheat !== null`): nối thêm 9 cột VIOLATION_CSV_HEADER (6 loại vi phạm,
+   *   tổng vi phạm tính giới hạn, giới hạn và cờ tự nộp do vi phạm; RB-108).
    */
   async exportAssignmentReportCsv(
     user: AuthUser,
     assignmentId: string,
   ): Promise<string> {
-    const report = await this.getAssignmentReport(user, assignmentId);
-    const rows = report.participants.map((participant) =>
-      toReportCsvRow(participant.name, {
+    const { assignment, report } = await this.loadAssignmentReport(
+      user,
+      assignmentId,
+    );
+    const antiCheat =
+      (assignment.antiCheat as unknown as AntiCheatSettings | null) ?? null;
+    const attemptByAccount = new Map(
+      assignment.attempts.map((attempt) => [attempt.accountId, attempt]),
+    );
+    const rows = report.participants.map((participant) => {
+      const base = toReportCsvRow(participant.name, {
         total: report.questionCount,
         correct: participant.correctCount,
         wrong: participant.wrongCount,
         blank: participant.blankCount,
         points: participant.score,
         accuracy: participant.accuracy,
-      }),
-    );
-    return toCsv([REPORT_CSV_HEADER, ...rows]);
+      });
+      if (!antiCheat) return base;
+      const attempt = attemptByAccount.get(participant.id);
+      return [
+        ...base,
+        ...toViolationCsvCells(
+          attempt ?? { violationCount: 0, closeReason: null, violations: {} },
+          antiCheat,
+        ),
+      ];
+    });
+    return toCsv([
+      antiCheat
+        ? [...REPORT_CSV_HEADER, ...VIOLATION_CSV_HEADER]
+        : REPORT_CSV_HEADER,
+      ...rows,
+    ]);
   }
 
   /**

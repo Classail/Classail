@@ -3,6 +3,7 @@ import type { AnswerValue, AnyQuestionSnapshot } from '@aquora/contracts';
 import { AppError } from '../../common/errors/app-error';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { aggregateViolationGroups } from './assignments.mapper';
 import type {
   AssignmentListFilter,
   AssignmentListItem,
@@ -162,8 +163,8 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     });
   }
 
-  findWithProgress(id: string): Promise<AssignmentWithProgress | null> {
-    return this.prisma.db.assignment.findUnique({
+  async findWithProgress(id: string): Promise<AssignmentWithProgress | null> {
+    const assignment = await this.prisma.db.assignment.findUnique({
       where: { id },
       include: {
         classroom: { select: { name: true, orgId: true } },
@@ -174,6 +175,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         attempts: { include: this.attemptProgressInclude },
       },
     });
+    return this.attachViolations(this.prisma.db, assignment);
   }
 
   closeWithAttempts(
@@ -195,7 +197,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
           version: { increment: 1 },
         },
       });
-      return tx.assignment.findUnique({
+      const closed = await tx.assignment.findUnique({
         where: { id: assignmentId },
         include: {
           classroom: { select: { name: true, orgId: true } },
@@ -206,6 +208,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
           attempts: { include: this.attemptProgressInclude },
         },
       });
+      return this.attachViolations(tx, closed);
     });
   }
 
@@ -520,7 +523,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         },
       });
       if (updated.count === 0) return null;
-      return tx.assignment.findUnique({
+      const assignment = await tx.assignment.findUnique({
         where: { id: assignmentId },
         include: {
           classroom: { select: { name: true, orgId: true } },
@@ -531,6 +534,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
           attempts: { include: this.attemptProgressInclude },
         },
       });
+      return this.attachViolations(tx, assignment);
     });
   }
 
@@ -732,6 +736,34 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
           : attempt.closeReason,
       };
     });
+  }
+
+  /**
+   * Gom số vi phạm theo từng lượt bằng một truy vấn groupBy khi bài bật chống gian lận (RB-108).
+   * Bài không bật `antiCheat` hoặc chưa có lượt thì bỏ qua để giữ nhẹ truy vấn.
+   */
+  private async attachViolations(
+    client: Pick<Prisma.TransactionClient, 'attemptViolation'>,
+    assignment: AssignmentWithProgress | null,
+  ): Promise<AssignmentWithProgress | null> {
+    if (!assignment || !assignment.antiCheat || !assignment.attempts?.length) {
+      return assignment;
+    }
+    const grouped = await client.attemptViolation.groupBy({
+      by: ['attemptId', 'type', 'counted'],
+      where: {
+        attemptId: { in: assignment.attempts.map((attempt) => attempt.id) },
+      },
+      _count: { _all: true },
+    });
+    const byAttempt = aggregateViolationGroups(grouped);
+    return {
+      ...assignment,
+      attempts: assignment.attempts.map((attempt) => ({
+        ...attempt,
+        violations: byAttempt.get(attempt.id) ?? {},
+      })),
+    };
   }
 
   private async lockAssignmentForAttempt(

@@ -7,8 +7,10 @@ import type {
   AttemptStatus,
 } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { toCsv, toQuestionStat } from './reports.mapper';
 import { ReportsPolicy } from './reports.policy';
+import { ReportsPrismaRepository } from './reports.prisma-repository';
 import {
   REPORTS_REPOSITORY,
   type AssignmentActivityRecord,
@@ -1725,6 +1727,192 @@ describe('ReportsService', () => {
       await expect(
         service.exportAssignmentReportCsv(OTHER, ASSIGNMENT_ID),
       ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    });
+
+    it('CSV bài giao bật chống gian lận (RB-108): thêm đủ 9 cột vi phạm, giới hạn và cờ tự nộp, không email', async () => {
+      const { service, repo } = await setup();
+      repo.findAssignmentWithResults.mockResolvedValue(
+        assignment({
+          status: 'CLOSED',
+          closedAt: ENDED,
+          antiCheat: {
+            detectLeavePage: true,
+            requireFullscreen: true,
+            blockCopy: true,
+            blurOnLeave: false,
+            watermark: false,
+            maxViolations: 3,
+          },
+          recipients: [
+            {
+              assignmentId: ASSIGNMENT_ID,
+              accountId: 'acc-1',
+              name: 'Lê Thu Trang',
+            },
+            {
+              assignmentId: ASSIGNMENT_ID,
+              accountId: 'acc-2',
+              name: '=Đỗ Đức Mạnh',
+            },
+          ],
+          attempts: [
+            {
+              ...attempt({
+                accountId: 'acc-1',
+                status: 'SUBMITTED',
+                choices: ALL_CORRECT,
+              }),
+              violationCount: 1,
+              closeReason: null,
+              violations: { LEAVE_PAGE: 1, COPY: 2 },
+            },
+            {
+              ...attempt({
+                accountId: 'acc-2',
+                status: 'AUTO_CLOSED',
+                choices: [0, 1, null, null, null],
+              }),
+              violationCount: 4,
+              closeReason: 'VIOLATIONS',
+              violations: {
+                LEAVE_PAGE: 3,
+                FULLSCREEN_EXIT: 1,
+                CONTEXT_MENU: 2,
+              },
+            },
+          ],
+        }),
+      );
+
+      const csv = await service.exportAssignmentReportCsv(HA, ASSIGNMENT_ID);
+      const lines = csv.split('\n');
+
+      expect(lines).toHaveLength(3);
+      expect(lines[0]).toBe(
+        '\uFEFF"Người tham gia","Điểm","Đúng","Sai","Trống","Độ chính xác (%)",' +
+          '"Rời trang","Thoát toàn màn hình","Phím chụp màn hình","Sao chép, cắt","Dán","Chuột phải",' +
+          '"Vi phạm tính giới hạn","Giới hạn","Tự nộp do vi phạm"',
+      );
+      expect(lines[1]).toBe(
+        '"Lê Thu Trang","500","5","0","0","100","1","0","0","2","0","0","1","3",""',
+      );
+      expect(lines[2]).toBe(
+        '"\'=Đỗ Đức Mạnh","200","2","0","3","40","3","1","0","0","0","2","4","3","Có"',
+      );
+      expect(csv).not.toContain('@hcmus.edu.vn');
+    });
+
+    it('CSV bài giao bật chống gian lận chế độ chỉ ghi nhận (maxViolations null): cột Giới hạn và Tự nộp để trống', async () => {
+      const { service, repo } = await setup();
+      repo.findAssignmentWithResults.mockResolvedValue(
+        assignment({
+          status: 'CLOSED',
+          closedAt: ENDED,
+          antiCheat: {
+            detectLeavePage: true,
+            requireFullscreen: false,
+            blockCopy: false,
+            blurOnLeave: false,
+            watermark: false,
+            maxViolations: null,
+          },
+          recipients: [
+            {
+              assignmentId: ASSIGNMENT_ID,
+              accountId: 'acc-1',
+              name: 'Lê Thu Trang',
+            },
+          ],
+          attempts: [
+            {
+              ...attempt({
+                accountId: 'acc-1',
+                status: 'SUBMITTED',
+                choices: ALL_CORRECT,
+              }),
+              violationCount: 2,
+              closeReason: null,
+              violations: { LEAVE_PAGE: 2 },
+            },
+          ],
+        }),
+      );
+
+      const csv = await service.exportAssignmentReportCsv(HA, ASSIGNMENT_ID);
+      const lines = csv.split('\n');
+
+      expect(lines).toHaveLength(2);
+      expect(lines[1]).toBe(
+        '"Lê Thu Trang","500","5","0","0","100","2","0","0","0","0","0","2","",""',
+      );
+    });
+
+    it('ReportsPrismaRepository.findAssignmentWithResults gom vi phạm bằng groupBy khi bật antiCheat và bỏ qua khi tắt', async () => {
+      const groupBy = jest.fn().mockResolvedValue([
+        {
+          attemptId: 'att-1',
+          type: 'LEAVE_PAGE',
+          counted: true,
+          _count: { _all: 2 },
+        },
+        {
+          attemptId: 'att-1',
+          type: 'LEAVE_PAGE',
+          counted: false,
+          _count: { _all: 1 },
+        },
+        {
+          attemptId: 'att-1',
+          type: 'CONTEXT_MENU',
+          counted: false,
+          _count: { _all: 4 },
+        },
+      ]);
+      const findUnique = jest.fn().mockResolvedValueOnce({
+        id: ASSIGNMENT_ID,
+        antiCheat: {
+          detectLeavePage: true,
+          requireFullscreen: false,
+          blockCopy: true,
+          blurOnLeave: false,
+          watermark: false,
+          maxViolations: 3,
+        },
+        attempts: [{ id: 'att-1' }, { id: 'att-2' }],
+        recipients: [],
+        classroom: null,
+      });
+      const repository = new ReportsPrismaRepository({
+        db: {
+          assignment: { findUnique },
+          attemptViolation: { groupBy },
+        },
+      } as unknown as PrismaService);
+
+      const withAntiCheat =
+        await repository.findAssignmentWithResults(ASSIGNMENT_ID);
+      expect(groupBy).toHaveBeenCalledWith({
+        by: ['attemptId', 'type', 'counted'],
+        where: { attemptId: { in: ['att-1', 'att-2'] } },
+        _count: { _all: true },
+      });
+      expect(withAntiCheat?.attempts.map((a) => a.violations)).toEqual([
+        { LEAVE_PAGE: 2, CONTEXT_MENU: 4 },
+        {},
+      ]);
+
+      groupBy.mockClear();
+      findUnique.mockResolvedValueOnce({
+        id: ASSIGNMENT_ID,
+        antiCheat: null,
+        attempts: [{ id: 'att-3' }],
+        recipients: [],
+        classroom: null,
+      });
+      const withoutAntiCheat =
+        await repository.findAssignmentWithResults(ASSIGNMENT_ID);
+      expect(groupBy).not.toHaveBeenCalled();
+      expect(withoutAntiCheat?.attempts[0]?.violations).toBeUndefined();
     });
 
     it('CSV có BOM UTF-8, ô trong ngoặc kép, dấu " nhân đôi, chặn ô bắt đầu bằng = + - @ tab CR', () => {

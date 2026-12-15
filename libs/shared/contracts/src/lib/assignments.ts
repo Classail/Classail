@@ -153,7 +153,7 @@ export interface RecipientProgress {
   submittedAt: IsoDate | null;
   /** Có khi status = AUTO_CLOSED (RB-15). */
   closeReason?: AttemptCloseReason | null;
-  /** Số vi phạm tính giới hạn và số theo từng loại (RB-108). TODO(SCRUM-276) */
+  /** Số vi phạm tính giới hạn và số theo từng loại khi bài bật chống gian lận (RB-108). */
   violationCount?: number;
   violations?: ViolationCounts;
 }

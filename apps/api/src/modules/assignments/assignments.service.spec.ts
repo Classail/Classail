@@ -3955,7 +3955,291 @@ describe('Chống gian lận khi làm bài (RB-107, RB-108)', () => {
     ).rejects.toMatchObject({ code: 'NOT_OWNER' });
     expect(repo.recordViolation).not.toHaveBeenCalled();
   });
-  it.todo(
-    'trang theo dõi trả violationCount và số vi phạm theo loại cho từng người',
-  );
+  it('trang theo dõi trả antiCheat, closeReason, violationCount và số vi phạm theo loại cho từng người (RB-107, RB-108)', async () => {
+    const { service, repo } = await setup();
+    const assignmentId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const trangId = '33333333-3333-4333-8333-333333333333';
+    const linhId = '44444444-4444-4444-8444-444444444444';
+    const chiId = '55555555-5555-4555-8555-555555555555';
+    repo.findWithProgress.mockResolvedValue({
+      id: assignmentId,
+      ownerId: HA.id,
+      quizId: 'quiz-1',
+      classId: 'class-1',
+      title: 'CSC10004 · Kiểm tra chống gian lận',
+      status: 'OPEN',
+      questions: SNAPSHOT as unknown as AssignmentWithProgress['questions'],
+      openedAt: NOW,
+      closedAt: null,
+      timeLimitMinutes: 30,
+      antiCheat: policy as unknown as AssignmentWithProgress['antiCheat'],
+      classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+      recipients: [
+        { assignmentId, accountId: MINH.id, name: 'Trần Minh' },
+        { assignmentId, accountId: trangId, name: 'Lê Thu Trang' },
+        { assignmentId, accountId: linhId, name: 'Vũ Mỹ Linh' },
+        { assignmentId, accountId: chiId, name: 'Hoàng Lan Chi' },
+      ],
+      attempts: [
+        {
+          id: 'att-minh',
+          assignmentId,
+          accountId: MINH.id,
+          status: 'SUBMITTED',
+          closeReason: null,
+          violationCount: 2,
+          currentIndex: 0,
+          version: 2,
+          startedAt: NOW,
+          submittedAt: NOW,
+          closedAt: null,
+          deadlineAt: null,
+          _count: { answers: 1 },
+          violations: { LEAVE_PAGE: 2, COPY: 3 },
+        },
+        {
+          id: 'att-trang',
+          assignmentId,
+          accountId: trangId,
+          status: 'AUTO_CLOSED',
+          closeReason: 'VIOLATIONS',
+          violationCount: 3,
+          currentIndex: 0,
+          version: 4,
+          startedAt: NOW,
+          submittedAt: null,
+          closedAt: NOW,
+          deadlineAt: null,
+          _count: { answers: 1 },
+          violations: { LEAVE_PAGE: 2, FULLSCREEN_EXIT: 1 },
+        },
+        {
+          id: 'att-linh',
+          assignmentId,
+          accountId: linhId,
+          status: 'IN_PROGRESS',
+          closeReason: null,
+          violationCount: 0,
+          currentIndex: 0,
+          version: 1,
+          startedAt: NOW,
+          submittedAt: null,
+          closedAt: null,
+          deadlineAt: null,
+          _count: { answers: 0 },
+          violations: {},
+        },
+      ],
+    });
+
+    const detail = await service.get(HA, assignmentId);
+    expect(detail.antiCheat).toEqual(policy);
+    expect(detail.recipients).toEqual([
+      expect.objectContaining({
+        accountId: MINH.id,
+        status: 'SUBMITTED',
+        violationCount: 2,
+        violations: { LEAVE_PAGE: 2, COPY: 3 },
+      }),
+      expect.objectContaining({
+        accountId: trangId,
+        status: 'AUTO_CLOSED',
+        closeReason: 'VIOLATIONS',
+        violationCount: 3,
+        violations: { LEAVE_PAGE: 2, FULLSCREEN_EXIT: 1 },
+      }),
+      expect.objectContaining({
+        accountId: linhId,
+        status: 'IN_PROGRESS',
+        violationCount: 0,
+        violations: {},
+      }),
+      expect.objectContaining({
+        accountId: chiId,
+        status: 'NOT_STARTED',
+      }),
+    ]);
+    // Người chưa bắt đầu không có violationCount / violations (web hiện "—").
+    expect(detail.recipients[3]?.violationCount).toBeUndefined();
+    expect(detail.recipients[3]?.violations).toBeUndefined();
+    // Người nộp thường không có closeReason.
+    expect(detail.recipients[0]?.closeReason).toBeUndefined();
+  });
+
+  it('bài không bật chống gian lận trả antiCheat null, không trả violationCount/violations nhưng vẫn trả closeReason khi hết giờ', async () => {
+    const { service, repo } = await setup();
+    const assignmentId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    repo.findWithProgress.mockResolvedValue({
+      id: assignmentId,
+      ownerId: HA.id,
+      quizId: 'quiz-1',
+      classId: 'class-1',
+      title: 'CSC10004 · Bài thường',
+      status: 'OPEN',
+      questions: SNAPSHOT as unknown as AssignmentWithProgress['questions'],
+      openedAt: NOW,
+      closedAt: null,
+      timeLimitMinutes: 15,
+      antiCheat: null,
+      classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+      recipients: [{ assignmentId, accountId: MINH.id, name: 'Trần Minh' }],
+      attempts: [
+        {
+          id: 'att-minh',
+          assignmentId,
+          accountId: MINH.id,
+          status: 'AUTO_CLOSED',
+          closeReason: 'TIME_UP',
+          violationCount: 0,
+          currentIndex: 0,
+          version: 2,
+          startedAt: NOW,
+          submittedAt: null,
+          closedAt: NOW,
+          deadlineAt: NOW,
+          _count: { answers: 1 },
+        },
+      ],
+    });
+
+    const detail = await service.get(HA, assignmentId);
+    expect(detail.antiCheat).toBeNull();
+    expect(detail.recipients[0]).toMatchObject({
+      accountId: MINH.id,
+      status: 'AUTO_CLOSED',
+      closeReason: 'TIME_UP',
+    });
+    expect(detail.recipients[0]?.violationCount).toBeUndefined();
+    expect(detail.recipients[0]?.violations).toBeUndefined();
+  });
+
+  it('AssignmentsPrismaRepository.findWithProgress gom vi phạm bằng groupBy: loại tính giới hạn chỉ đếm counted=true, loại chỉ ghi nhận đếm đủ; bài không bật antiCheat bỏ qua groupBy', async () => {
+    const groupBy = jest.fn().mockResolvedValue([
+      // LEAVE_PAGE: 2 dòng counted=true + 1 dòng dedup counted=false → chỉ đếm 2
+      {
+        attemptId: 'att-1',
+        type: 'LEAVE_PAGE',
+        counted: true,
+        _count: { _all: 2 },
+      },
+      {
+        attemptId: 'att-1',
+        type: 'LEAVE_PAGE',
+        counted: false,
+        _count: { _all: 1 },
+      },
+      // COPY / PASTE / CONTEXT_MENU luôn counted=false → đếm tất cả
+      { attemptId: 'att-1', type: 'COPY', counted: false, _count: { _all: 3 } },
+      {
+        attemptId: 'att-1',
+        type: 'PASTE',
+        counted: false,
+        _count: { _all: 1 },
+      },
+      // SCREENSHOT_KEY counted=true
+      {
+        attemptId: 'att-2',
+        type: 'SCREENSHOT_KEY',
+        counted: true,
+        _count: { _all: 1 },
+      },
+    ]);
+    const findUnique = jest.fn().mockResolvedValueOnce({
+      id: 'assign-1',
+      antiCheat: policy,
+      attempts: [
+        { id: 'att-1', _count: { answers: 1 } },
+        { id: 'att-2', _count: { answers: 1 } },
+        { id: 'att-3', _count: { answers: 0 } },
+      ],
+      recipients: [],
+      classroom: null,
+    });
+    const repository = new AssignmentsPrismaRepository({
+      db: {
+        assignment: { findUnique },
+        attemptViolation: { groupBy },
+      },
+    } as unknown as PrismaService);
+
+    const withAntiCheat = await repository.findWithProgress('assign-1');
+    expect(groupBy).toHaveBeenCalledWith({
+      by: ['attemptId', 'type', 'counted'],
+      where: { attemptId: { in: ['att-1', 'att-2', 'att-3'] } },
+      _count: { _all: true },
+    });
+    expect(withAntiCheat?.attempts.map((a) => a.violations)).toEqual([
+      { LEAVE_PAGE: 2, COPY: 3, PASTE: 1 },
+      { SCREENSHOT_KEY: 1 },
+      {},
+    ]);
+
+    groupBy.mockClear();
+    findUnique.mockResolvedValueOnce({
+      id: 'assign-2',
+      antiCheat: null,
+      attempts: [{ id: 'att-4', _count: { answers: 1 } }],
+      recipients: [],
+      classroom: null,
+    });
+    const withoutAntiCheat = await repository.findWithProgress('assign-2');
+    expect(groupBy).not.toHaveBeenCalled();
+    expect(withoutAntiCheat?.attempts[0]?.violations).toBeUndefined();
+  });
+
+  it('AssignmentsPrismaRepository.closeWithAttempts và updateSettings vẫn gom vi phạm khi bài bật antiCheat', async () => {
+    const groupBy = jest.fn().mockResolvedValue([
+      {
+        attemptId: 'att-1',
+        type: 'LEAVE_PAGE',
+        counted: true,
+        _count: { _all: 1 },
+      },
+      {
+        attemptId: 'att-1',
+        type: 'COPY',
+        counted: false,
+        _count: { _all: 2 },
+      },
+    ]);
+    const tx = {
+      assignment: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'assign-1',
+          antiCheat: policy,
+          attempts: [{ id: 'att-1', _count: { answers: 1 } }],
+          recipients: [],
+          classroom: null,
+        }),
+      },
+      attempt: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      attemptViolation: { groupBy },
+    };
+    const repository = new AssignmentsPrismaRepository({
+      db: {
+        $transaction: jest.fn(async (op: (client: typeof tx) => unknown) =>
+          op(tx),
+        ),
+      },
+    } as unknown as PrismaService);
+
+    const closed = await repository.closeWithAttempts('assign-1', NOW);
+    expect(closed?.attempts[0]?.violations).toEqual({
+      LEAVE_PAGE: 1,
+      COPY: 2,
+    });
+
+    const updated = await repository.updateSettings('assign-1', {
+      title: 'Tên mới',
+      reopen: false,
+    });
+    expect(updated?.attempts[0]?.violations).toEqual({
+      LEAVE_PAGE: 1,
+      COPY: 2,
+    });
+    expect(groupBy).toHaveBeenCalledTimes(2);
+  });
 });

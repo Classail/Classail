@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AttemptStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { aggregateReportViolations } from './reports.mapper';
 import type {
   ActivityListFilter,
   ActivityRecord,
@@ -131,10 +132,10 @@ export class ReportsPrismaRepository implements ReportsRepository {
     });
   }
 
-  findAssignmentWithResults(
+  async findAssignmentWithResults(
     assignmentId: string,
   ): Promise<AssignmentWithResults | null> {
-    return this.prisma.db.assignment.findUnique({
+    const assignment = await this.prisma.db.assignment.findUnique({
       where: { id: assignmentId },
       include: {
         classroom: { select: { name: true } },
@@ -147,6 +148,24 @@ export class ReportsPrismaRepository implements ReportsRepository {
         },
       },
     });
+    if (!assignment || !assignment.antiCheat || !assignment.attempts.length) {
+      return assignment;
+    }
+    const grouped = await this.prisma.db.attemptViolation.groupBy({
+      by: ['attemptId', 'type', 'counted'],
+      where: {
+        attemptId: { in: assignment.attempts.map((attempt) => attempt.id) },
+      },
+      _count: { _all: true },
+    });
+    const byAttempt = aggregateReportViolations(grouped);
+    return {
+      ...assignment,
+      attempts: assignment.attempts.map((attempt) => ({
+        ...attempt,
+        violations: byAttempt.get(attempt.id) ?? {},
+      })),
+    };
   }
 
   async listHistoryByAccount(

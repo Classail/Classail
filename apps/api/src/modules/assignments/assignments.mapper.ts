@@ -3,10 +3,12 @@ import {
   type AssignmentSummary,
   type AttemptResult,
   type AttemptView,
+  type AttemptViolationType,
   type MyAssignmentView,
   type AnyQuestionForPlayer,
   type AnyQuestionSnapshot,
   type AntiCheatSettings,
+  COUNTED_VIOLATION_TYPES,
   correctAnswerOf,
   gradeAnswer,
   questionTypeOf,
@@ -14,6 +16,7 @@ import {
   type AnswerValue,
   type RecipientProgress,
   type SaveAnswerResponse,
+  type ViolationCounts,
 } from '@aquora/contracts';
 import { defaultScorer, type StoredAnswer } from '../../common/scoring';
 import { toQuestionForPlayer } from '../../common/questions';
@@ -111,15 +114,48 @@ export function toAssignmentSummary(
   };
 }
 
+const COUNTED_VIOLATION_SET = new Set<AttemptViolationType>(
+  COUNTED_VIOLATION_TYPES,
+);
+
+/** Một dòng kết quả `attemptViolation.groupBy({ by: ['attemptId', 'type', 'counted'], _count: { _all: true } })`. */
+export interface ViolationGroupRow {
+  attemptId: string;
+  type: AttemptViolationType;
+  counted: boolean;
+  _count: { _all: number };
+}
+
+/**
+ * Gom số vi phạm theo từng lượt và từng loại (RB-108, AC-47):
+ * - Loại tính vào giới hạn (LEAVE_PAGE, FULLSCREEN_EXIT, SCREENSHOT_KEY): chỉ đếm dòng `counted = true` để sự kiện
+ *   trùng trong 2 giây (`counted = false`) không đội số và tổng khớp `Attempt.violationCount`.
+ * - Loại chỉ ghi nhận (COPY, PASTE, CONTEXT_MENU): luôn lưu `counted = false`, đếm tất cả dòng.
+ */
+export function aggregateViolationGroups(
+  rows: readonly ViolationGroupRow[],
+): Map<string, ViolationCounts> {
+  const byAttempt = new Map<string, ViolationCounts>();
+  for (const row of rows) {
+    if (COUNTED_VIOLATION_SET.has(row.type) && !row.counted) continue;
+    const counts = byAttempt.get(row.attemptId) ?? {};
+    counts[row.type] = (counts[row.type] ?? 0) + row._count._all;
+    byAttempt.set(row.attemptId, counts);
+  }
+  return byAttempt;
+}
+
 /**
  * Một người trong danh sách được giao (T-08). Không có lượt thì NOT_STARTED, answeredCount 0, không có điểm 0
  * (RB-15, RB-30); có lượt thì status = attempt.status, answeredCount = số dòng còn giá trị (`_count.answers`,
- * đếm ở database, không tải câu trả lời).
+ * đếm ở database, không tải câu trả lời). Khi bài bật chống gian lận (`hasAntiCheat`), trả thêm `violationCount`
+ * và `violations` theo từng loại cho người đã có lượt (RB-108).
  */
 export function toRecipientProgress(
   recipient: AssignmentRecipientProgress | AssignmentRecipient,
   attempt: AttemptProgress | undefined,
   orgId?: string,
+  hasAntiCheat = false,
 ): RecipientProgress {
   const memberships =
     'account' in recipient ? recipient.account?.memberships : undefined;
@@ -152,6 +188,13 @@ export function toRecipientProgress(
       attempt.submittedAt?.toISOString() ??
       attempt.closedAt?.toISOString() ??
       null,
+    ...(attempt.closeReason ? { closeReason: attempt.closeReason } : {}),
+    ...(hasAntiCheat
+      ? {
+          violationCount: attempt.violationCount,
+          violations: attempt.violations ?? {},
+        }
+      : {}),
   };
 }
 
@@ -167,6 +210,9 @@ export function toAssignmentDetail(
       attempt.status === 'SUBMITTED' || attempt.status === 'AUTO_CLOSED',
   ).length;
   const recipientCount = assignment.recipients.length;
+  const antiCheat =
+    (assignment.antiCheat as unknown as AntiCheatSettings | null) ?? null;
+  const hasAntiCheat = antiCheat !== null;
   return {
     id: assignment.id,
     title: assignment.title,
@@ -178,6 +224,7 @@ export function toAssignmentDetail(
     openedAt: assignment.openedAt.toISOString(),
     closedAt: assignment.closedAt?.toISOString() ?? null,
     timeLimitMinutes: assignment.timeLimitMinutes,
+    antiCheat,
     quizId: assignment.quizId,
     questionCount: readSnapshot(assignment.questions).length,
     completionRate: recipientCount
@@ -190,6 +237,7 @@ export function toAssignmentDetail(
           (attempt) => attempt.accountId === recipient.accountId,
         ),
         assignment.classroom?.orgId,
+        hasAntiCheat,
       ),
     ),
   };
