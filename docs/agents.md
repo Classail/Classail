@@ -9,14 +9,14 @@ Các thư mục `.claude/`, `.codex/`, `.cursor/` chỉ còn phần riêng mà t
 
 ## 1. Mỗi công cụ đọc gì
 
-| Công cụ     | Quy tắc                                 | Skill                                                 | Phần riêng                                                          |
-| ----------- | --------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------- |
-| Claude Code | `CLAUDE.md`, tệp này import `AGENTS.md` | `.claude/skills/`: link tới `.agents/skills/` (mục 3) | `.claude/settings.json`: plugin Nx (skill và MCP của Nx), sandbox   |
-| Codex       | `AGENTS.md`                             | `.agents/skills/`                                     | `.codex/config.toml` (MCP Nx), `.codex/agents/`                     |
-| Cursor      | `AGENTS.md`                             | `.agents/skills/`                                     | `.cursor/agents/`, `.cursor/commands/`; MCP cấu hình trong ứng dụng |
-| Antigravity | `AGENTS.md`                             | `.agents/skills/`                                     | MCP cấu hình trong ứng dụng                                         |
+| Công cụ     | Quy tắc                                         | Skill                                                 | Phần riêng                                                          |
+| ----------- | ----------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------- |
+| Claude Code | `.claude/CLAUDE.md`, tệp này import `AGENTS.md` | `.claude/skills/`: link tới `.agents/skills/` (mục 3) | `.claude/settings.json`: plugin Nx (skill và MCP của Nx), sandbox   |
+| Codex       | `AGENTS.md`                                     | `.agents/skills/`                                     | `.codex/config.toml` (MCP Nx), `.codex/agents/`                     |
+| Cursor      | `AGENTS.md`                                     | `.agents/skills/`                                     | `.cursor/agents/`, `.cursor/commands/`; MCP cấu hình trong ứng dụng |
+| Antigravity | `AGENTS.md`                                     | `.agents/skills/`                                     | MCP cấu hình trong ứng dụng                                         |
 
-`AGENTS.md` phải nằm ở gốc repo vì các công cụ chỉ tìm nó ở đó. `CLAUDE.md` chỉ có dòng `@AGENTS.md` và khối Nx, không thêm quy tắc.
+`AGENTS.md` phải nằm ở gốc repo vì các công cụ chỉ tìm nó ở đó. `.claude/CLAUDE.md` chỉ có dòng `@../AGENTS.md` (đường dẫn tính từ thư mục của tệp), không thêm quy tắc. Claude Code đọc `CLAUDE.md` ở gốc repo hoặc trong `.claude/`; repo để trong `.claude/` cho gốc gọn.
 
 Antigravity còn đọc `.agents/rules/` và bản cũ `.agent/` (không có "s"). Repo không dùng hai chỗ này: quy tắc chỉ viết ở `AGENTS.md`.
 
@@ -57,9 +57,11 @@ Mở Claude Code sau khi link (hoặc gõ `/skills`) để thấy skill mới.
 ## 4. Làm mới phần do Nx sinh
 
 ```bash
-pnpm nx configure-ai-agents --agents claude codex cursor
+pnpm nx configure-ai-agents --agents codex cursor
 ```
 
-Lệnh này cập nhật khối Nx trong `AGENTS.md` và `CLAUDE.md` (giữa hai dòng `nx configuration`), skill Nx trong `.agents/skills/`, MCP và lệnh trong `.codex/`, `.cursor/`. Kiểm tra mà không sửa gì: thêm `--check`.
+Lệnh này cập nhật khối Nx trong `AGENTS.md` (giữa hai dòng `nx configuration`), skill Nx trong `.agents/skills/`, MCP và lệnh trong `.codex/`, `.cursor/`. Kiểm tra mà không sửa gì: thêm `--check`.
+
+Không thêm `claude` vào lệnh: Claude Code đã nhận skill và MCP của Nx qua plugin `nx@nx-claude-plugins` trong `.claude/settings.json`, và Nx sẽ tạo lại `CLAUDE.md` ở gốc repo.
 
 Sau khi chạy, xem `git status`: skill tự viết (ví dụ `frontend-design`) phải còn nguyên. Nx thêm skill mới không có tiền tố `nx-` thì bổ sung tên vào `FROM_NX_PLUGIN` trong script ở mục 3.
