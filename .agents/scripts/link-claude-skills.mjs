@@ -1,6 +1,6 @@
 // Cho Claude Code dùng chung skill ở `.agents/skills/` (docs/agents.md).
 //
-// Codex, Cursor, Gemini CLI và Antigravity đọc thẳng `.agents/skills/`; Claude Code chỉ đọc
+// Codex, Cursor và Antigravity đọc thẳng `.agents/skills/`; Claude Code chỉ đọc
 // `.claude/skills/`, nhưng chấp nhận mỗi thư mục skill ở đó là symlink tới chỗ khác. Script này
 // tạo `.claude/skills/<tên>` trỏ về `.agents/skills/<tên>` (Windows dùng junction, không cần quyền
 // admin) và gỡ các link cũ không còn nguồn. `.claude/skills/` đã gitignore: không viết skill ở đó.

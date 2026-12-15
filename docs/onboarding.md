@@ -142,7 +142,7 @@ Những điều dễ sai:
 
 ## 6. Dùng agent AI
 
-- Quy tắc chung nằm ở `AGENTS.md`. Codex, Cursor, Antigravity và Gemini CLI đọc trực tiếp; Claude Code đọc qua `CLAUDE.md`. Không viết quy tắc riêng cho từng công cụ.
+- Quy tắc chung nằm ở `AGENTS.md`. Codex, Cursor và Antigravity đọc trực tiếp; Claude Code đọc qua `CLAUDE.md`. Không viết quy tắc riêng cho từng công cụ.
 - Mở đầu phiên làm task bằng một câu như: _"Đọc AGENTS.md và docs/onboarding.md, rồi làm SCRUM-91: hàm `create` trong `quizzes.service.ts`"_. Agent sẽ tự tìm đến JSDoc "Quy tắc" ở service, mục tương ứng trong `rest-api.md` và BRD.
-- Skill của mọi công cụ chỉ viết ở `.agents/skills/`; Claude Code đọc qua link do `pnpm agents:link` tạo. MCP của Nx khai báo ở `.codex/config.toml`, `.gemini/settings.json` và plugin Nx trong `.claude/settings.json`. Jira và Supabase MCP không cấu hình trong repo: ai cần thì tự kết nối bằng tài khoản của mình. Muốn thêm gì thì sửa ở đâu: `docs/agents.md`.
+- Skill của mọi công cụ chỉ viết ở `.agents/skills/`; Claude Code đọc qua link do `pnpm agents:link` tạo. MCP của Nx khai báo ở `.codex/config.toml` và plugin Nx trong `.claude/settings.json`. Jira và Supabase MCP không cấu hình trong repo: ai cần thì tự kết nối bằng tài khoản của mình. Muốn thêm gì thì sửa ở đâu: `docs/agents.md`.
 - Agent không commit, push hay mở PR khi chưa được yêu cầu, chỉ merge PR theo `docs/git-workflow.md` mục 7, không đổi cấu hình bảo vệ nhánh, không đưa secret vào code hay tài liệu, và hỏi trước khi chạy lệnh ghi lên database dùng chung (migration, seed, xoá dữ liệu).
