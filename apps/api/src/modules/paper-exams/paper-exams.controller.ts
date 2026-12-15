@@ -35,6 +35,7 @@ import {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { CreatedLocation } from '../../common/http/paginated';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
   CreatePaperExamDto,
@@ -86,6 +87,7 @@ export class PaperExamsController {
   }
 
   @Post('paper-exams')
+  @CreatedLocation('/paper-exams')
   @ApiOperation({
     summary:
       'Tạo bài kiểm tra giấy từ quiz đã xuất bản, gắn một lớp (F21, RB-47, RB-48)',
@@ -221,6 +223,7 @@ export class PaperExamsController {
 
   @RateLimit('uploadPaperSheet')
   @Post('paper-exams/:examId/sheets')
+  @CreatedLocation('/paper-sheets')
   @UseInterceptors(imageUpload)
   @ApiConsumes('multipart/form-data')
   @ApiBody({

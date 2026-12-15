@@ -26,6 +26,7 @@ import type {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { CreatedLocation } from '../../common/http/paginated';
 import {
   AddAcceptedAnswerDto,
   AssignmentQueryDto,
@@ -49,6 +50,7 @@ export class AssignmentsController {
   constructor(private readonly assignments: AssignmentsService) {}
 
   @Post('assignments')
+  @CreatedLocation('/assignments')
   @ApiOperation({
     summary:
       'Giao bài cho lớp hoặc mở link, chụp nội dung quiz (T-04, RB-03, RB-04, RB-22, RB-46)',

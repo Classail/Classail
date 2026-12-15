@@ -29,6 +29,7 @@ import type {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { Public } from '../../common/auth/public.decorator';
+import { CreatedLocation } from '../../common/http/paginated';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
   AddClassMemberDto,
@@ -73,6 +74,7 @@ export class ClassesController {
   }
 
   @Post('classes')
+  @CreatedLocation('/classes')
   @ApiOperation({ summary: 'Tạo lớp, sinh mã (T-11, BR-09, RB-21, RB-46)' })
   create(
     @CurrentUser() user: AuthUser,

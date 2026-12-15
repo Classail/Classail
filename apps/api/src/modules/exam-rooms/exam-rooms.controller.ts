@@ -22,6 +22,7 @@ import type {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { CreatedLocation } from '../../common/http/paginated';
 import {
   ArrangeSeatsDto,
   AttendanceDto,
@@ -66,6 +67,7 @@ export class ExamRoomsController {
   }
 
   @Post('exam-rooms')
+  @CreatedLocation('/exam-rooms')
   @ApiOperation({ summary: 'Tạo sơ đồ phòng (RB-87)' })
   createRoom(
     @CurrentUser() user: AuthUser,
@@ -115,6 +117,7 @@ export class ExamRoomsController {
   }
 
   @Post('exam-seatings')
+  @CreatedLocation('/exam-seatings')
   @ApiOperation({
     summary:
       'Tạo buổi thi cho một lớp trên một sơ đồ, gắn bài giấy tuỳ chọn (RB-88)',

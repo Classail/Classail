@@ -92,7 +92,7 @@ Danh sách mã lỗi đặt ở `@aquora/contracts` (`ERROR_CODES`) để fronte
 ### Response
 
 - Kiểu response của từng endpoint nằm ở `@aquora/contracts` và hiện trên Swagger theo kiểu trả về của controller.
-- Tạo mới (`POST` tạo tài nguyên) trả tài nguyên vừa tạo. Thao tác chuyển trạng thái trả tài nguyên sau khi đổi (ví dụ `POST /quizzes/{id}/publish` trả `QuizDetail`, `POST /live-sessions/{id}/start` trả `LiveHostView`).
+- Tạo mới (`POST` tạo tài nguyên đơn có đường dẫn `GET` theo `id`) trả `201`, tài nguyên vừa tạo và header `Location: /api/v1/<tài nguyên>/<id>` (được mở qua CORS `Access-Control-Expose-Headers` cùng `Retry-After`). Các route tạo hàng loạt, không có `GET` đơn lẻ theo `id`, hoặc trả `200` khi dùng lại bản ghi cũ (như `POST /class-enrollments`, `POST /live-sessions` khi mở lại phòng CHỜ cũ) không đặt `Location`. Thao tác chuyển trạng thái trả tài nguyên sau khi đổi (ví dụ `POST /quizzes/{id}/publish` trả `QuizDetail`, `POST /live-sessions/{id}/start` trả `LiveHostView`).
 - Không có body thì trả `204`: `DELETE`, `PATCH /attempts/{id}`, `POST /me/notifications/mark-all-read`, `POST /public-quizzes/{id}/plays`.
 - `POST /class-enrollments` trả `200` kèm `alreadyMember` (vào lặp không tạo trùng), không trả `201`.
 - Trả mảng, không phân trang (số lượng nhỏ): `GET /me/classes`, `GET /me/assignments`, `GET /classes/{id}/members`, `GET /live-sessions/{id}/participants`.

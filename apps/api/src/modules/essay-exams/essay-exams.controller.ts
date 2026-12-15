@@ -36,6 +36,7 @@ import {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { CreatedLocation } from '../../common/http/paginated';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
   CreateEssayExamDto,
@@ -78,6 +79,7 @@ export class EssayExamsController {
   }
 
   @Post('essay-exams')
+  @CreatedLocation('/essay-exams')
   @ApiOperation({
     summary: 'Tạo bài tự luận có rubric cho một lớp (F28, BR-TEA-15, RB-75)',
   })

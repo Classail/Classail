@@ -22,6 +22,7 @@ import type {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { CreatedLocation } from '../../common/http/paginated';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
   AddTournamentRoundDto,
@@ -56,6 +57,7 @@ export class TournamentsController {
   }
 
   @Post()
+  @CreatedLocation('/tournaments')
   @ApiOperation({
     summary:
       'Tạo giải cấp tổ chức (quản trị tổ chức) hoặc cấp lớp (giảng viên phụ trách); cấp mã giải 6 ký tự (BR-31, RB-111)',

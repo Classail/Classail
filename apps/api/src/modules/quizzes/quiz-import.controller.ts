@@ -31,6 +31,7 @@ import {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { CreatedLocation } from '../../common/http/paginated';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
   QuizImportService,
@@ -118,6 +119,7 @@ export class QuizImportController {
 
   @RateLimit('importFile')
   @Post('import')
+  @CreatedLocation('/quizzes')
   @UseInterceptors(fileUpload)
   @ApiConsumes('multipart/form-data')
   @ApiBody(fileBody({ title: { type: 'string' } }))

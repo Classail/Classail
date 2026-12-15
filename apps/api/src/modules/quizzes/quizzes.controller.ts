@@ -25,6 +25,7 @@ import {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { CreatedLocation } from '../../common/http/paginated';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
   DuplicateQuizDto,
@@ -61,6 +62,7 @@ export class QuizzesController {
   }
 
   @Post()
+  @CreatedLocation('/quizzes')
   @ApiOperation({ summary: 'Tạo quiz nháp (T-01, RB-43)' })
   create(@CurrentUser() user: AuthUser): Promise<QuizDetail> {
     return this.quizzes.create(user);
@@ -130,6 +132,7 @@ export class QuizzesController {
   }
 
   @Post(':quizId/duplicate')
+  @CreatedLocation('/quizzes')
   @ApiOperation({
     summary: 'Nhân bản quiz của mình hoặc quiz công khai (RB-45)',
   })
@@ -151,6 +154,7 @@ export class QuizzesController {
   }
 
   @Post(':quizId/revision')
+  @CreatedLocation('/quizzes')
   @ApiOperation({ summary: 'Tạo bản sửa (hoặc trả bản đang có) (RB-04)' })
   createRevision(
     @CurrentUser() user: AuthUser,

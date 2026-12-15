@@ -9,6 +9,7 @@ import type { ServerOptions } from 'socket.io';
 import { AppModule } from './app.module';
 import type { Env } from './config/env.validation';
 import { createValidationPipe } from './common/http/validation-pipe';
+import { CORS_EXPOSED_HEADERS } from './common/http/paginated';
 import {
   type TrustedEdgeOptions,
   edgeAllowRequest,
@@ -70,8 +71,8 @@ async function bootstrap() {
   };
   const edgeMiddleware = trustedEdgeMiddleware(edge);
   if (edgeMiddleware) app.use(edgeMiddleware);
-  // Retry-After của lỗi 429 phải đọc được từ web (khác origin).
-  app.enableCors({ origin: origins, exposedHeaders: ['Retry-After'] });
+  // Retry-After (429) và Location (POST 201) phải đọc được từ web/admin (khác origin).
+  app.enableCors({ origin: origins, exposedHeaders: CORS_EXPOSED_HEADERS });
   // Gắn sau chặn Cloudflare và CORS: body chỉ được đọc khi request hợp lệ, và lỗi 413 hay JSON hỏng vẫn có header CORS
   // để web đọc được. 2 MiB đủ cho quiz 100 câu ở trần giới hạn DTO (chữ tiếng Việt có dấu tới 3 byte UTF-8), khớp
   // QUESTION_IMPORT_LIMITS.maxBytes.

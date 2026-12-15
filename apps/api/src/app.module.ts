@@ -8,6 +8,7 @@ import {
   VERIFIED_SESSION_ACTIVATION,
 } from './common/auth/supabase-jwt.guard';
 import { ProblemDetailsFilter } from './common/errors/problem-details.filter';
+import { CreatedLocationInterceptor } from './common/http/paginated';
 import { RateLimitInterceptor } from './common/http/rate-limit';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { SupabaseAdminModule } from './infrastructure/supabase/supabase-admin.module';
@@ -81,6 +82,7 @@ import { LtiModule } from './modules/lti/lti.module';
     { provide: VERIFIED_SESSION_ACTIVATION, useExisting: OrganizationsService },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
     { provide: APP_INTERCEPTOR, useClass: RateLimitInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: CreatedLocationInterceptor },
   ],
 })
 export class AppModule {}
