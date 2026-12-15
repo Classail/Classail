@@ -751,15 +751,32 @@ describe('LiveService', () => {
         }),
       ).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
     });
-    it('không cấp quyền vào lại cho người đã bị loại', async () => {
-      const { service, methods } = await setupClass();
+    it('người bị loại khi phòng còn CHỜ vào lại được bằng MSSV của mình với tên mới (RB-41, RB-58)', async () => {
+      const { service, methods } = await setupClass('WAITING');
+      methods.findParticipantByIdentifier.mockResolvedValue(
+        participantRow({ kickedAt: NOW }),
+      );
+      const result = await service.join(undefined, session().id, dto);
+      expect(result.participantToken).toBeTruthy();
+      expect(methods.consumeRejoin).not.toHaveBeenCalled();
+      expect(methods.addParticipant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          identifierValue: '00123456',
+          linkedAccountId: OTHER.id,
+          linkedStudentId: '00123456',
+        }),
+      );
+    });
+    it('người bị loại khi phòng đã chạy không vào lại được bằng MSSV', async () => {
+      const { service, methods } = await setupClass('RUNNING');
       methods.findParticipantByIdentifier.mockResolvedValue(
         participantRow({ kickedAt: NOW }),
       );
       await expect(
         service.join(undefined, session().id, dto),
-      ).rejects.toMatchObject({ code: 'PARTICIPANT_KICKED' });
+      ).rejects.toMatchObject({ code: 'LIVE_ALREADY_STARTED' });
       expect(methods.consumeRejoin).not.toHaveBeenCalled();
+      expect(methods.addParticipant).not.toHaveBeenCalled();
     });
     it('xử lý trùng MSSV do hai thiết bị ghi đồng thời', async () => {
       const { service, methods } = await setupClass();
@@ -4136,7 +4153,9 @@ describe('LivePrismaRepository: dịch lỗi unique của Prisma cho service', (
     [['session_id', 'name'], 'NAME_IN_USE'],
     ['live_participants_active_name_key', 'NAME_IN_USE'],
     [['session_id', 'identifier_value'], 'IDENTIFIER_IN_USE'],
+    ['live_participants_active_identifier_key', 'IDENTIFIER_IN_USE'],
     [['session_id', 'linked_account_id'], 'STUDENT_LINKED'],
+    ['live_participants_active_linked_account_key', 'STUDENT_LINKED'],
   ])(
     'addParticipant: P2002 trên %j thành Error(%s)',
     async (target, message) => {
@@ -4145,6 +4164,21 @@ describe('LivePrismaRepository: dịch lỗi unique của Prisma cho service', (
       ).rejects.toThrow(message);
     },
   );
+  it('findParticipantByIdentifier: chỉ tìm người chưa bị loại (kickedAt: null)', async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const repository = new LivePrismaRepository({
+      db: { liveParticipant: { findFirst } },
+    } as unknown as PrismaService);
+    await repository.findParticipantByIdentifier(session().id, '22120001');
+    expect(findFirst).toHaveBeenCalledWith({
+      where: {
+        sessionId: session().id,
+        identifierValue: '22120001',
+        kickedAt: null,
+      },
+      include: { answers: true },
+    });
+  });
   it('addParticipant: lỗi khác P2002 và LIVE_JOIN_CLOSED được ném nguyên', async () => {
     await expect(
       repoWithCreate(new Error('DB_DOWN')).addParticipant(data as never),

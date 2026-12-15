@@ -261,7 +261,7 @@ export default function JoinRoom() {
           ),
         );
       }
-      if (isApiError(error, 'PARTICIPANT_NOT_FOUND'))
+      if (isApiError(error, 'PARTICIPANT_NOT_FOUND', 'PARTICIPANT_KICKED'))
         clearParticipantToken(live.sessionId);
       if (isApiError(error, 'LIVE_ENDED', 'LIVE_ALREADY_STARTED')) {
         nav(P.roomClosed(error.code === 'LIVE_ENDED' ? 'ended' : 'started'));

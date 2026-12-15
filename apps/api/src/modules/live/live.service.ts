@@ -1141,8 +1141,7 @@ export class LiveService {
         sessionId,
         identifierValue,
       );
-      if (existing) {
-        this.policy.assertNotKicked(existing);
+      if (existing && !existing.kickedAt) {
         const participantToken = newToken();
         const resumed = await this.repo.consumeRejoin(
           existing.id,
