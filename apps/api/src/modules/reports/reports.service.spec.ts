@@ -2155,5 +2155,26 @@ describe('ReportsService', () => {
         { label: 'O(n)', count: 1, percentage: 20 },
       ]);
     });
+
+    it('toQuestionStat câu FILL_IN gom các câu trả lời mà câu coi là một (không phân biệt hoa thường, dấu)', () => {
+      const stat = toQuestionStat(
+        0,
+        {
+          type: 'FILL_IN',
+          text: 'CSC10001: thủ đô của Việt Nam?',
+          acceptedAnswers: ['Hà Nội'],
+          caseSensitive: false,
+          ignoreDiacritics: true,
+          ignoreWhitespace: false,
+          numeric: false,
+        },
+        [{ text: 'Ha Noi' }, { text: 'ha noi' }, { text: 'Hà Nội' }],
+        3,
+      );
+
+      expect(stat.answerDistribution).toEqual([
+        { label: 'Ha Noi', count: 3, percentage: 100 },
+      ]);
+    });
   });
 });

@@ -147,11 +147,11 @@ export function toQuestionStat(
       if (questionTypeOf(question) === 'FILL_IN' && 'text' in answer) {
         const trimmed = answer.text.trim();
         if (trimmed) {
-          const key = normalizeFillIn(trimmed, {
-            caseSensitive: true,
-            ignoreDiacritics: false,
-            ignoreWhitespace: false,
-          });
+          // Gom theo cách so của câu: hai câu trả lời câu coi là một thì chỉ hiện một dòng (RB-104).
+          const key =
+            question.type === 'FILL_IN'
+              ? normalizeFillIn(trimmed, question)
+              : trimmed;
           const existing = fillInCounts.get(key);
           if (existing) existing.count++;
           else fillInCounts.set(key, { label: trimmed, count: 1 });
