@@ -100,7 +100,7 @@ describeDb('Live: luồng thành công (SCRUM-53)', () => {
       expect(blank.data.code).toBe('NAME_INVALID');
     const tooLong = await join('Nguyễn Thị Minh Khai');
     if (expectStatus(tooLong, [400], 'khách vào với tên quá 16 ký tự'))
-      expect(tooLong.data.code).toBe('VALIDATION_FAILED');
+      expect(tooLong.data.code).toBe('NAME_INVALID');
 
     const lobby = await as('ha').get(
       `/live-sessions/${session()}/participants`,
