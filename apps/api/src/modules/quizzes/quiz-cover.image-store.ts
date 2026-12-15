@@ -26,6 +26,13 @@ export const QUIZ_COVER_URL_TTL_SECONDS = 60 * 60;
 /** Cạnh dài tối đa sau khi thu nhỏ: đủ nét cho thẻ quiz và đầu trang tự chơi trên màn hình rộng. */
 export const QUIZ_COVER_MAX_EDGE = 1600;
 
+/** Thông báo lỗi chung khi ảnh bìa sai định dạng hoặc vượt quá 2 MB (RB-101). */
+export const QUIZ_COVER_INVALID_MESSAGE =
+  'Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB.';
+
+/** Định dạng ảnh thật mà sharp đọc từ nội dung tệp được phép làm ảnh bìa (RB-101). */
+const QUIZ_COVER_FORMATS = new Set(['jpeg', 'png', 'webp']);
+
 export interface SignedCoverUrl {
   url: string;
   expiresAt: Date;
@@ -38,9 +45,10 @@ export interface SignedCoverUrl {
  */
 export interface QuizCoverImageStore {
   /**
-   * Xử lý (xoay EXIF, thu cạnh dài về QUIZ_COVER_MAX_EDGE, nén WebP, bỏ metadata) rồi lưu; trả đường dẫn dạng
-   * `<quizId>/<uuid>.webp`. Ảnh hỏng hay không phải ảnh thì sharp ném lỗi thường (không phải AppError): service đổi
-   * thành QUIZ_COVER_INVALID. Kho lỗi thì FILE_STORAGE_UNAVAILABLE.
+   * Kiểm tra định dạng thật từ nội dung ảnh (`jpeg`, `png`, `webp`), rồi xử lý (xoay EXIF, thu cạnh dài về
+   * QUIZ_COVER_MAX_EDGE, nén WebP, bỏ metadata) và lưu; trả đường dẫn dạng `<quizId>/<uuid>.webp`. Định dạng ngoài
+   * danh sách (GIF, SVG, TIFF...) ném `AppError('QUIZ_COVER_INVALID')`; ảnh hỏng hay không phải ảnh thì sharp ném
+   * lỗi thường (không phải AppError): service đổi thành QUIZ_COVER_INVALID. Kho lỗi thì FILE_STORAGE_UNAVAILABLE.
    */
   put(quizId: string, image: Buffer): Promise<string>;
   signedUrl(path: string): Promise<SignedCoverUrl>;
@@ -76,6 +84,9 @@ export class BucketQuizCoverImageStore implements QuizCoverImageStore {
   }
 
   async put(quizId: string, image: Buffer): Promise<string> {
+    const { format } = await sharp(image).metadata();
+    if (!format || !QUIZ_COVER_FORMATS.has(format))
+      throw new AppError('QUIZ_COVER_INVALID', QUIZ_COVER_INVALID_MESSAGE);
     const webp = await sharp(image)
       .rotate()
       .resize({

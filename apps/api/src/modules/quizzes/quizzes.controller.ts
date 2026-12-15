@@ -1,13 +1,17 @@
 import {
   Body,
+  type CallHandler,
   Controller,
   Delete,
+  type ExecutionContext,
   Get,
   HttpCode,
   HttpStatus,
+  type NestInterceptor,
   Param,
   ParseUUIDPipe,
   Patch,
+  PayloadTooLargeException,
   Post,
   Put,
   Query,
@@ -16,6 +20,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { catchError, throwError } from 'rxjs';
 import {
   QUIZ_COVER_MAX_BYTES,
   type Paginated,
@@ -25,7 +30,9 @@ import {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { AppError } from '../../common/errors/app-error';
 import { RateLimit } from '../../common/http/rate-limit';
+import { QUIZ_COVER_INVALID_MESSAGE } from './quiz-cover.image-store';
 import {
   DuplicateQuizDto,
   PublishQuizDto,
@@ -36,11 +43,26 @@ import {
 } from './quizzes.dto';
 import { QuizzesService } from './quizzes.service';
 
-// Cho multer nhận tới QUIZ_COVER_MAX_BYTES + 1 byte để service tự báo QUIZ_COVER_INVALID (thông báo tiếng Việt rõ hơn
-// 413 mặc định); tệp lớn hơn nữa multer chặn sớm.
+// Chặn sớm ngay mốc 2 MB (multer cho qua <= QUIZ_COVER_MAX_BYTES, cắt ngay khi vượt để không nạp tệp lớn vào RAM)
+// và đổi PayloadTooLargeException của multer thành 422 QUIZ_COVER_INVALID bằng tiếng Việt (RB-101, AC-40).
 const coverUpload = FileInterceptor('file', {
-  limits: { fileSize: QUIZ_COVER_MAX_BYTES + 1, files: 1 },
+  limits: { fileSize: QUIZ_COVER_MAX_BYTES, files: 1 },
 });
+const coverTooLarge: NestInterceptor = {
+  intercept(_context: ExecutionContext, next: CallHandler) {
+    return next
+      .handle()
+      .pipe(
+        catchError((error: unknown) =>
+          throwError(() =>
+            error instanceof PayloadTooLargeException
+              ? new AppError('QUIZ_COVER_INVALID', QUIZ_COVER_INVALID_MESSAGE)
+              : error,
+          ),
+        ),
+      );
+  },
+};
 
 /**
  * Controller chỉ khai báo route, nhận DTO đã kiểm tra, lấy người dùng và gọi đúng một hàm service.
@@ -173,7 +195,7 @@ export class QuizzesController {
   }
 
   @Put(':quizId/cover')
-  @UseInterceptors(coverUpload)
+  @UseInterceptors(coverTooLarge, coverUpload)
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
