@@ -757,6 +757,7 @@ describe('SupabaseJwtGuard: chưa kích hoạt (SCRUM-186)', () => {
       {} as never,
       { get: () => 'true' } as never,
       { db: { account: { findUnique } } } as never,
+      {} as never,
     );
 
     await expect(
@@ -781,6 +782,162 @@ describe('SupabaseJwtGuard: chưa kích hoạt (SCRUM-186)', () => {
         }),
       }),
     );
+  });
+});
+
+describe('SupabaseJwtGuard: xác minh Google/Microsoft (SCRUM-291)', () => {
+  const oauthClaims = { sub: HA.id, amr: [{ method: 'oauth', timestamp: 1 }] };
+  const config = {
+    get: (key: string) =>
+      ({
+        AUTH_DEV_BYPASS: 'false',
+        SUPABASE_JWKS_URL:
+          'https://example.supabase.co/auth/v1/.well-known/jwks.json',
+        SUPABASE_URL: 'https://example.supabase.co',
+      })[key],
+  };
+  const FUTURE = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const PAST = new Date(Date.now() - 1000);
+  const membership = (status: string, expiresAt = FUTURE, orgId = HCMUS) => ({
+    orgId,
+    role: 'LEARNER',
+    status,
+    expiresAt,
+    org: { suspendedAt: null },
+  });
+  const account = (memberships: object[], kind = 'REGULAR') => ({
+    id: HA.id,
+    kind,
+    email: HA.email,
+    name: HA.name,
+    deletedAt: null,
+    activeOrgId: null,
+    isPlatformAdmin: false,
+    suspendedAt: null,
+    termsVersion: LEGAL_TERMS_VERSION,
+    memberships,
+  });
+  // Guard chỉ gọi cổng kích hoạt (OrganizationsService cài đặt), không tự ghi database.
+  const makeGuard = (
+    findUnique: jest.Mock,
+    activateByVerifiedSession: jest.Mock = jest.fn(),
+  ) => ({
+    guard: new SupabaseJwtGuard(
+      {} as never,
+      config as never,
+      { db: { account: { findUnique } } } as never,
+      { activateByVerifiedSession } as never,
+    ),
+    activateByVerifiedSession,
+  });
+
+  beforeEach(() => {
+    const jwtVerify = jest.requireMock('jose').jwtVerify as jest.Mock;
+    jwtVerify.mockReset();
+    jwtVerify.mockResolvedValue({ payload: oauthClaims });
+  });
+
+  it('phiên OAuth còn lời mời INACTIVE còn hạn: gọi OrganizationsService kích hoạt rồi nạp lại hồ sơ', async () => {
+    const findUnique = jest
+      .fn()
+      .mockResolvedValueOnce(account([membership('INACTIVE')]))
+      .mockResolvedValueOnce(
+        account([
+          membership('JOINED'),
+          membership('PENDING', FUTURE, 'other-org'),
+        ]),
+      );
+    const { guard, activateByVerifiedSession } = makeGuard(
+      findUnique,
+      jest.fn().mockResolvedValue(1),
+    );
+
+    await expect(
+      guard.authenticate({ authorization: 'Bearer oauth-token' }),
+    ).resolves.toMatchObject({
+      memberships: [{ orgId: HCMUS, role: 'LEARNER' }],
+    });
+    expect(activateByVerifiedSession).toHaveBeenCalledTimes(1);
+    expect(activateByVerifiedSession).toHaveBeenCalledWith(HA.id);
+    expect(findUnique).toHaveBeenCalledTimes(2);
+  });
+
+  it('phiên OAuth đã có dòng JOINED và không còn INACTIVE thì không gọi kích hoạt', async () => {
+    const findUnique = jest
+      .fn()
+      .mockResolvedValue(account([membership('JOINED')]));
+    const { guard, activateByVerifiedSession } = makeGuard(findUnique);
+
+    await expect(
+      guard.authenticate({ authorization: 'Bearer oauth-token' }),
+    ).resolves.toMatchObject({ memberships: [{ orgId: HCMUS }] });
+    expect(activateByVerifiedSession).not.toHaveBeenCalled();
+    expect(findUnique).toHaveBeenCalledTimes(1);
+  });
+
+  it('không tự kích hoạt khi phiên dùng mật khẩu hoặc lời mời đã hết hạn', async () => {
+    const jwtVerify = jest.requireMock('jose').jwtVerify as jest.Mock;
+    jwtVerify.mockResolvedValueOnce({
+      payload: { sub: HA.id, amr: [{ method: 'password', timestamp: 1 }] },
+    });
+    const password = makeGuard(
+      jest.fn().mockResolvedValue(account([membership('INACTIVE')])),
+    );
+    await expect(
+      password.guard.authenticate({ authorization: 'Bearer password-token' }),
+    ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(password.activateByVerifiedSession).not.toHaveBeenCalled();
+
+    const expired = makeGuard(
+      jest.fn().mockResolvedValue(account([membership('INACTIVE', PAST)])),
+    );
+    await expect(
+      expired.guard.authenticate({ authorization: 'Bearer oauth-token' }),
+    ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(expired.activateByVerifiedSession).not.toHaveBeenCalled();
+  });
+
+  it('chặn OAuth với tài khoản quản trị tổ chức trước khi đổi membership', async () => {
+    const findUnique = jest.fn().mockResolvedValue(
+      account(
+        [
+          {
+            orgId: HCMUS,
+            role: 'ADMIN',
+            status: 'JOINED',
+            expiresAt: FUTURE,
+            org: { suspendedAt: null },
+          },
+        ],
+        'ORG_ADMIN',
+      ),
+    );
+    const { guard, activateByVerifiedSession } = makeGuard(findUnique);
+
+    await expect(
+      guard.authenticate({ authorization: 'Bearer oauth-token' }),
+    ).rejects.toMatchObject({
+      code: 'REGULAR_ACCOUNT_ONLY',
+      message:
+        'Tài khoản quản trị tổ chức chỉ đăng nhập bằng email và mật khẩu.',
+    });
+    expect(activateByVerifiedSession).not.toHaveBeenCalled();
+    expect(findUnique).toHaveBeenCalledTimes(1);
+  });
+
+  it('kích hoạt lỗi thì trả INTERNAL_ERROR và không nạp lại hồ sơ', async () => {
+    const findUnique = jest
+      .fn()
+      .mockResolvedValue(account([membership('INACTIVE')]));
+    const { guard } = makeGuard(
+      findUnique,
+      jest.fn().mockRejectedValue(new Error('db down')),
+    );
+
+    await expect(
+      guard.authenticate({ authorization: 'Bearer oauth-token' }),
+    ).rejects.toMatchObject({ code: 'INTERNAL_ERROR' });
+    expect(findUnique).toHaveBeenCalledTimes(1);
   });
 });
 

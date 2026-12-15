@@ -96,6 +96,33 @@ export async function signInWithPassword(
   return data;
 }
 
+/** Bắt đầu đăng nhập hoặc đăng ký bằng Google/Microsoft (F65, BR-TEA-01). */
+export async function signInWithOAuth(
+  provider: 'google' | 'azure',
+  returnTo?: string,
+) {
+  const sb = getSupabase();
+  if (!sb) {
+    throw new Error(tr(aAuth, 'error.supabaseNotConfigured'));
+  }
+  if (typeof window === 'undefined') {
+    throw new Error(tr(aAuth, 'error.supabaseNotConfigured'));
+  }
+
+  const callback = new URL('/auth/callback', window.location.origin);
+  if (returnTo) callback.searchParams.set('returnTo', returnTo);
+
+  const { data, error } = await sb.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: callback.toString(),
+      ...(provider === 'azure' ? { scopes: 'email' } : {}),
+    },
+  });
+  if (error) throw error;
+  return data;
+}
+
 /**
  * Đăng xuất: xóa phiên làm việc trên trình duyệt (BR-TEA-01). Mặc định `global` thu hồi mọi phiên của tài khoản;
  * web truyền `local` để chỉ đăng xuất thiết bị này, còn trang quản trị dùng `local` theo ADR-0009 mục 3.

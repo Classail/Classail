@@ -67,6 +67,7 @@ async function setup() {
     accept: jest.fn(),
     decline: jest.fn(),
     activate: jest.fn(),
+    activateByVerifiedSession: jest.fn(),
     findMembersByEmailAcrossOrgs: jest.fn(),
     updateActivationToken: jest.fn(),
   };
@@ -2225,5 +2226,42 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
       }),
     );
     expect(updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('activateByVerifiedSession: kích hoạt bằng phiên Google/Microsoft (SCRUM-291, RB-57, RB-133)', () => {
+  it('ghi nhật ký account.activate cho từng dòng đã đổi và trả số dòng', async () => {
+    const { service, repo, events } = await setup();
+    repo.activateByVerifiedSession.mockResolvedValue([
+      { id: 'member-class', orgId: ORG_ID, status: 'JOINED' },
+      { id: 'member-invite', orgId: OTHER_ORG_ID, status: 'PENDING' },
+    ]);
+
+    await expect(service.activateByVerifiedSession(MINH.id)).resolves.toBe(2);
+
+    expect(repo.activateByVerifiedSession).toHaveBeenCalledWith(MINH.id, NOW);
+    expect(events.emit).toHaveBeenCalledTimes(2);
+    expect(events.emit).toHaveBeenCalledWith(EVENTS.auditAction, {
+      actorId: MINH.id,
+      action: 'account.activate',
+      targetId: MINH.id,
+      orgId: ORG_ID,
+    });
+    expect(events.emit).toHaveBeenCalledWith(EVENTS.auditAction, {
+      actorId: MINH.id,
+      action: 'account.activate',
+      targetId: MINH.id,
+      orgId: OTHER_ORG_ID,
+    });
+  });
+
+  it('không có dòng nào để kích hoạt thì trả 0, không ghi nhật ký, không gọi Supabase', async () => {
+    const { service, repo, events, supabase } = await setup();
+    repo.activateByVerifiedSession.mockResolvedValue([]);
+
+    await expect(service.activateByVerifiedSession(MINH.id)).resolves.toBe(0);
+
+    expect(events.emit).not.toHaveBeenCalled();
+    expect(supabase.setPassword).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,15 @@
 const verifyOtp = jest.fn();
 const authSignOut = jest.fn();
+const authSignInWithOAuth = jest.fn();
 
 jest.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({ auth: { verifyOtp, signOut: authSignOut } }),
+  createClient: () => ({
+    auth: {
+      verifyOtp,
+      signOut: authSignOut,
+      signInWithOAuth: authSignInWithOAuth,
+    },
+  }),
 }));
 
 type SupabaseModule = typeof import('./supabase');
@@ -108,5 +115,50 @@ describe('signOut', () => {
     const { signOut } = loadModule();
     await signOut('local');
     expect(authSignOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+});
+
+describe('signInWithOAuth (F65)', () => {
+  beforeEach(() => authSignInWithOAuth.mockReset());
+
+  it('chuyển hướng Google về callback và giữ returnTo đã mã hoá', async () => {
+    const { signInWithOAuth } = loadModule();
+    authSignInWithOAuth.mockResolvedValue({
+      data: { provider: 'google', url: 'https://accounts.google.com/' },
+      error: null,
+    });
+
+    await signInWithOAuth('google', '/practice/quiz-1');
+
+    expect(authSignInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google',
+      options: {
+        redirectTo:
+          'http://localhost/auth/callback?returnTo=%2Fpractice%2Fquiz-1',
+      },
+    });
+  });
+
+  it('yêu cầu email scope khi bắt đầu đăng nhập Microsoft', async () => {
+    const { signInWithOAuth } = loadModule();
+    authSignInWithOAuth.mockResolvedValue({ data: {}, error: null });
+
+    await signInWithOAuth('azure');
+
+    expect(authSignInWithOAuth).toHaveBeenCalledWith({
+      provider: 'azure',
+      options: {
+        redirectTo: 'http://localhost/auth/callback',
+        scopes: 'email',
+      },
+    });
+  });
+
+  it('ném lỗi Supabase để giao diện báo và cho phép thử lại', async () => {
+    const { signInWithOAuth } = loadModule();
+    const error = new Error('provider is not enabled');
+    authSignInWithOAuth.mockResolvedValue({ data: null, error });
+
+    await expect(signInWithOAuth('google')).rejects.toBe(error);
   });
 });

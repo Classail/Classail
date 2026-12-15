@@ -411,6 +411,47 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
     });
   }
 
+  activateByVerifiedSession(
+    accountId: string,
+    at: Date,
+  ): Promise<Array<Pick<OrgMember, 'id' | 'orgId' | 'status'>>> {
+    return this.prisma.db.$transaction(async (tx) => {
+      const pending = await tx.orgMember.findMany({
+        where: {
+          accountId,
+          status: 'INACTIVE',
+          removedAt: null,
+          expiresAt: { gt: at },
+          role: { in: ['TEACHER', 'LEARNER'] },
+        },
+        select: { id: true, orgId: true, studentId: true },
+      });
+      const changed: Array<Pick<OrgMember, 'id' | 'orgId' | 'status'>> = [];
+      for (const member of pending) {
+        const status: MemberStatus =
+          member.studentId !== null ? 'JOINED' : 'PENDING';
+        // updateMany có điều kiện status để request song song của cùng phiên chỉ kích hoạt một lần.
+        const result = await tx.orgMember.updateMany({
+          where: { id: member.id, status: 'INACTIVE' },
+          data: {
+            status,
+            activationTokenHash: null,
+            ...(status === 'JOINED' ? { respondedAt: at } : {}),
+          },
+        });
+        if (result.count > 0)
+          changed.push({ id: member.id, orgId: member.orgId, status });
+      }
+      const joined = changed.find((member) => member.status === 'JOINED');
+      if (joined)
+        await tx.account.updateMany({
+          where: { id: accountId, activeOrgId: null },
+          data: { activeOrgId: joined.orgId },
+        });
+      return changed;
+    });
+  }
+
   findMembersByEmailAcrossOrgs(email: string): Promise<MemberRecord[]> {
     return this.prisma.db.orgMember.findMany({
       where: { email: { equals: email, mode: 'insensitive' }, removedAt: null },

@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  Inject,
   Injectable,
   Logger,
 } from '@nestjs/common';
@@ -27,6 +28,20 @@ type Req = {
   user?: AuthUser;
 };
 
+type AuthIdentity = { accountId: string; isOAuth: boolean };
+
+/**
+ * Cổng kích hoạt bằng phiên đăng nhập đã xác minh email (F65, RB-57, RB-133): guard chỉ gọi, nghiệp vụ nằm ở
+ * OrganizationsService.activateByVerifiedSession. app.module.ts và live.module.ts nối token này với service đó.
+ */
+export const VERIFIED_SESSION_ACTIVATION = Symbol(
+  'VERIFIED_SESSION_ACTIVATION',
+);
+export interface VerifiedSessionActivation {
+  /** Kích hoạt mọi lời mời INACTIVE còn hạn của tài khoản; trả số dòng đã đổi. */
+  activateByVerifiedSession(accountId: string): Promise<number>;
+}
+
 /**
  * Guard toàn cục (SCRUM-21): xác thực access token Supabase, gắn AuthUser và chặn tài khoản chưa đồng ý điều khoản.
  * - Token ký bằng khoá mới: kiểm tra qua JWKS (SUPABASE_JWKS_URL). Dự án cũ: SUPABASE_JWT_SECRET (HS256).
@@ -43,6 +58,8 @@ export class SupabaseJwtGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly config: ConfigService<Env, true>,
     private readonly prisma: PrismaService,
+    @Inject(VERIFIED_SESSION_ACTIVATION)
+    private readonly activation: VerifiedSessionActivation,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -92,15 +109,37 @@ export class SupabaseJwtGuard implements CanActivate {
   private async authenticateWithoutTerms(
     headers: Req['headers'],
   ): Promise<AuthUser | null> {
-    const accountId = await this.resolveAccountId(headers);
-    if (!accountId) return null;
-    return this.loadUser(accountId);
+    const identity = await this.resolveAccountId(headers);
+    if (!identity) return null;
+    const user = await this.loadUser(identity.accountId, identity.isOAuth);
+    if (!identity.isOAuth) return user;
+    // Quản trị tổ chức chỉ đăng nhập bằng email/mật khẩu (RB-43, RB-133): từ chối trước khi đổi membership.
+    if (user.kind === 'ORG_ADMIN')
+      throw new AppError(
+        'REGULAR_ACCOUNT_ONLY',
+        'Tài khoản quản trị tổ chức chỉ đăng nhập bằng email và mật khẩu.',
+      );
+    if (!user.hasInactiveMemberships) return user;
+    // Phiên OAuth có email đã xác minh được tính là kích hoạt (RB-57): nghiệp vụ ở OrganizationsService, guard chỉ
+    // gọi rồi nạp lại hồ sơ. Lỗi thì không cho qua, để phiên không ở trạng thái lưng chừng.
+    try {
+      await this.activation.activateByVerifiedSession(identity.accountId);
+    } catch (error) {
+      this.logger.error(
+        `Không kích hoạt được lời mời OAuth cho tài khoản ${identity.accountId}: ${(error as Error).message}`,
+      );
+      throw new AppError(
+        'INTERNAL_ERROR',
+        'Chưa kích hoạt được lời mời. Vui lòng thử đăng nhập lại.',
+      );
+    }
+    return this.loadUser(identity.accountId);
   }
 
-  /** Trả id tài khoản từ token (hoặc header dev); không có thông tin đăng nhập thì null. */
+  /** Trả id tài khoản và phương thức đăng nhập; không có thông tin đăng nhập thì null. */
   private async resolveAccountId(
     headers: Req['headers'],
-  ): Promise<string | null> {
+  ): Promise<AuthIdentity | null> {
     const devId = headers[DEV_HEADER];
     if (
       devId &&
@@ -111,7 +150,7 @@ export class SupabaseJwtGuard implements CanActivate {
           'UNAUTHENTICATED',
           'X-Dev-Account-Id phải là UUID của một dòng trong bảng accounts.',
         );
-      return devId;
+      return { accountId: devId, isOAuth: false };
     }
 
     const header = headers['authorization'];
@@ -130,7 +169,17 @@ export class SupabaseJwtGuard implements CanActivate {
         'UNAUTHENTICATED',
         'Token không có định danh người dùng.',
       );
-    return payload.sub;
+    const amr = (payload as JWTPayload & { amr?: unknown }).amr;
+    const isOAuth =
+      Array.isArray(amr) &&
+      amr.some(
+        (entry) =>
+          typeof entry === 'object' &&
+          entry !== null &&
+          'method' in entry &&
+          entry.method === 'oauth',
+      );
+    return { accountId: payload.sub, isOAuth };
   }
 
   private async verify(token: string): Promise<JWTPayload> {
@@ -165,7 +214,10 @@ export class SupabaseJwtGuard implements CanActivate {
     );
   }
 
-  private async loadUser(accountId: string): Promise<AuthUser> {
+  private async loadUser(
+    accountId: string,
+    allowOAuthActivation = false,
+  ): Promise<AuthUser> {
     const account = await this.prisma.db.account.findUnique({
       where: { id: accountId },
       select: {
@@ -187,6 +239,7 @@ export class SupabaseJwtGuard implements CanActivate {
             orgId: true,
             role: true,
             status: true,
+            expiresAt: true,
             org: { select: { suspendedAt: true } },
           },
         },
@@ -218,10 +271,15 @@ export class SupabaseJwtGuard implements CanActivate {
     const joined = activeMemberships.filter(
       (member) => member.status === 'JOINED',
     );
-    if (
-      joined.length === 0 &&
-      activeMemberships.some((member) => member.status === 'INACTIVE')
-    )
+    const inactive = activeMemberships.filter(
+      (member) => member.status === 'INACTIVE',
+    );
+    // Phiên OAuth chỉ kích hoạt được dòng INACTIVE còn hạn (RB-32, RB-57); dòng hết hạn chờ gửi lại liên kết như cũ.
+    const now = Date.now();
+    const canActivate =
+      allowOAuthActivation &&
+      inactive.some((member) => member.expiresAt.getTime() > now);
+    if (joined.length === 0 && inactive.length > 0 && !canActivate)
       throw new AppError(
         'UNAUTHENTICATED',
         'Tài khoản chưa được kích hoạt. Hãy dùng liên kết kích hoạt trong email.',
@@ -238,6 +296,7 @@ export class SupabaseJwtGuard implements CanActivate {
       ...profile,
       mustAcceptTerms: termsVersion !== LEGAL_TERMS_VERSION,
       memberships,
+      ...(canActivate ? { hasInactiveMemberships: true } : {}),
       ...(suspendedMemberships.length
         ? {
             suspendedOrgIds: suspendedMemberships.map((m) => m.orgId),

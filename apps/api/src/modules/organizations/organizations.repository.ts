@@ -194,6 +194,18 @@ export interface OrganizationsRepository {
     at: Date,
   ): Promise<MemberRecord>;
 
+  /**
+   * Kích hoạt bằng phiên đăng nhập đã xác minh email (F65, RB-57, RB-133). Trong một giao dịch, với mọi dòng INACTIVE
+   * còn hạn (expiresAt > at), chưa gỡ, vai trò Giảng viên/Người học của tài khoản: dòng có MSSV (giảng viên nhập vào
+   * lớp) → JOINED và respondedAt; lời mời tổ chức → PENDING; xoá activationTokenHash; activeOrgId lấy tổ chức JOINED
+   * đầu tiên nếu còn trống. Chỉ trả các dòng thật sự đổi, nên hai request song song của cùng phiên không kích hoạt
+   * hai lần.
+   */
+  activateByVerifiedSession(
+    accountId: string,
+    at: Date,
+  ): Promise<Array<Pick<OrgMember, 'id' | 'orgId' | 'status'>>>;
+
   /** Tìm các dòng org_members theo email (mọi tổ chức, không phân biệt hoa thường). */
   findMembersByEmailAcrossOrgs(email: string): Promise<MemberRecord[]>;
 

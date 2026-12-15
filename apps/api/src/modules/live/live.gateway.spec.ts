@@ -75,6 +75,7 @@ describe('SupabaseJwtGuard: chặn API khi chưa đồng ý điều khoản (RB-
       new Reflector(),
       config as unknown as ConfigService<never, true>,
       prisma as never,
+      {} as never,
     );
     const context = {
       getHandler: () => route.handler,
