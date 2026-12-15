@@ -139,6 +139,7 @@ export interface LiveRepository {
     name: string;
     email: string;
   } | null>;
+  /** Tìm người chưa bị loại (kickedAt: null) theo mã định danh trong phiên (RB-41, RB-58). */
   findParticipantByIdentifier(
     sessionId: string,
     identifier: string,

@@ -161,8 +161,8 @@ export class LivePrismaRepository implements LiveRepository {
   }
 
   findParticipantByIdentifier(sessionId: string, identifierValue: string) {
-    return this.prisma.db.liveParticipant.findUnique({
-      where: { sessionId_identifierValue: { sessionId, identifierValue } },
+    return this.prisma.db.liveParticipant.findFirst({
+      where: { sessionId, identifierValue, kickedAt: null },
       include: { answers: true },
     });
   }
@@ -530,10 +530,9 @@ export class LivePrismaRepository implements LiveRepository {
     } catch (error) {
       const violated = uniqueViolation(error);
       if (violated === null) throw error;
-      if (violated.includes('linked_account_id'))
+      if (violated.includes('linked_account'))
         throw new Error('STUDENT_LINKED');
-      if (violated.includes('identifier_value'))
-        throw new Error('IDENTIFIER_IN_USE');
+      if (violated.includes('identifier')) throw new Error('IDENTIFIER_IN_USE');
       // Còn lại là live_participants_active_name_key (sessionId + name của người chưa bị loại).
       throw new Error('NAME_IN_USE');
     }

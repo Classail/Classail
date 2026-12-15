@@ -541,7 +541,16 @@ export default function RealRoom() {
             <IllSchoolBag size={120} />
             <h1>{t('room.kickedTitle')}</h1>
             <p>{t('room.kickedText')}</p>
-            <Button to={P.joinRoom(room?.pin)}>{t('room.rejoin')}</Button>
+            <Button
+              onClick={() => {
+                clearParticipantToken(sid);
+                nav(
+                  P.joinRoom(room?.pin, undefined, tournamentId ?? undefined),
+                );
+              }}
+            >
+              {t('room.rejoin')}
+            </Button>
             <Button variant="ghost" to={P.enter}>
               {t('home')}
             </Button>
