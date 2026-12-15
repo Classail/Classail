@@ -42,8 +42,8 @@ pnpm nx graph                                   # xem đồ thị phụ thuộc
 
 ## Dùng agent AI (Claude Code, Codex, Cursor, Antigravity)
 
-Quy tắc chung cho mọi agent nằm ở một file duy nhất: [AGENTS.md](AGENTS.md). Muốn thêm hay đổi quy tắc thì sửa file này; `CLAUDE.md` chỉ import nó. Skill dùng chung ở `.agents/skills/`. Khi Nx báo cấu hình agent lỗi thời, chạy:
+Quy tắc chung cho mọi agent nằm ở một file duy nhất: [AGENTS.md](AGENTS.md). Muốn thêm hay đổi quy tắc thì sửa file này; `.claude/CLAUDE.md` chỉ import nó. Skill dùng chung ở `.agents/skills/`. Khi Nx báo cấu hình agent lỗi thời, chạy:
 
 ```sh
-pnpm nx configure-ai-agents --agents claude codex cursor
+pnpm nx configure-ai-agents --agents codex cursor
 ```

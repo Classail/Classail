@@ -24,7 +24,7 @@
 
 # Aquora (IAP): quy tắc chung cho mọi agent
 
-File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và Antigravity. `CLAUDE.md` import file này bằng dòng `@AGENTS.md`; phần còn lại của `CLAUDE.md` là khối Nx do Nx tự thêm. Muốn đổi quy tắc thì sửa ở đây, không thêm quy tắc vào `CLAUDE.md` hay file riêng của từng công cụ. Các khối Nx (giữa hai dòng `nx configuration`) do `nx configure-ai-agents` cập nhật, không sửa tay.
+File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và Antigravity. `.claude/CLAUDE.md` chỉ có dòng `@../AGENTS.md` để Claude Code import file này. Muốn đổi quy tắc thì sửa ở đây, không thêm quy tắc vào `.claude/CLAUDE.md` hay file riêng của từng công cụ. Các khối Nx (giữa hai dòng `nx configuration`) do `nx configure-ai-agents` cập nhật, không sửa tay.
 
 ## Đọc trước khi làm
 
@@ -75,7 +75,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 
 ## Cấu hình agent
 
-- Quy tắc: `AGENTS.md` (file này). Claude Code đọc qua dòng `@AGENTS.md` trong `CLAUDE.md`; Codex, Cursor, Antigravity đọc trực tiếp.
+- Quy tắc: `AGENTS.md` (file này). Claude Code đọc qua dòng `@../AGENTS.md` trong `.claude/CLAUDE.md`; Codex, Cursor, Antigravity đọc trực tiếp.
 - Skill: chỉ viết ở `.agents/skills/` (Codex, Cursor, Antigravity đọc trực tiếp). Claude Code đọc qua link trong `.claude/skills/` do `pnpm agents:link` tạo (tự chạy sau `pnpm install`); skill Nx thì Claude nhận qua plugin trong `.claude/settings.json`. Không viết skill hay quy tắc vào `.claude/`, `.codex/`, `.cursor/`. Hướng dẫn đầy đủ: `docs/agents.md`.
 - MCP mỗi công cụ một tệp: `.claude/settings.json`, `.codex/config.toml`. Cursor và Antigravity cấu hình MCP trong ứng dụng (Nx Console).
-- Làm mới khối Nx, skill Nx và MCP: `pnpm nx configure-ai-agents --agents claude codex cursor`.
+- Làm mới khối Nx, skill Nx và MCP: `pnpm nx configure-ai-agents --agents codex cursor` (không thêm `claude`: Claude nhận skill và MCP của Nx qua plugin, thêm `claude` thì Nx tạo lại `CLAUDE.md` ở gốc repo).
