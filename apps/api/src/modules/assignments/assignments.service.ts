@@ -1,10 +1,12 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   COUNTED_VIOLATION_TYPES,
   TRUE_FALSE_OPTIONS,
   VIOLATION_DEDUP_WINDOW_MS,
+  gradeAnswer,
   questionTypeOf,
+  readAnswerValue,
   validateAnswerValue,
   type AnyQuestionSnapshot,
   type AntiCheatSettings,
@@ -25,12 +27,19 @@ import type {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
-import { EVENTS, type AuditActionEvent } from '../../common/events';
+import {
+  EVENTS,
+  type ActivityRegradedEvent,
+  type AuditActionEvent,
+} from '../../common/events';
 import { assertTransition, type Transitions } from '../../common/state-machine';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PlansService } from '../platform-system/plans.service';
-import { toQuestionSnapshot } from '../../common/questions';
+import {
+  appendFillInAcceptedAnswer,
+  toQuestionSnapshot,
+} from '../../common/questions';
 import type {
   AddAcceptedAnswerDto,
   AssignmentQueryDto,
@@ -358,9 +367,81 @@ export class AssignmentsService {
     questionIndex: number,
     dto: AddAcceptedAnswerDto,
   ): Promise<AcceptedAnswerRegradeResult> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-249): ${user.id} thêm đáp án (${dto.answer.length} ký tự) cho câu ${questionIndex} của bài ${assignmentId}`,
+    const assignment = await this.repo.findById(assignmentId);
+    if (!assignment)
+      throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
+    const orgId = assignment.classroom?.orgId ?? null;
+    this.policy.assertCanAssign(user, assignment.classroom?.orgId);
+    this.policy.assertOwner(user, assignment);
+
+    const snapshot = readSnapshot(assignment.questions);
+    this.assertQuestionIndex(questionIndex, snapshot.length);
+    if (questionTypeOf(snapshot[questionIndex]) !== 'FILL_IN')
+      throw new AppError(
+        'QUESTION_NOT_FILL_IN',
+        'Chỉ thêm được đáp án cho câu điền.',
+      );
+
+    let previousQuestion: AnyQuestionSnapshot = snapshot[questionIndex];
+    const updatedQuestions = await this.repo.updateSnapshot(
+      assignmentId,
+      (current) => {
+        const mutated = appendFillInAcceptedAnswer(
+          current,
+          questionIndex,
+          dto.answer,
+        );
+        previousQuestion = mutated.previous;
+        return mutated.nextQuestions;
+      },
     );
+    const updatedQuestion = updatedQuestions[questionIndex];
+    const answers = await this.repo.listQuestionAnswers(
+      assignmentId,
+      questionIndex,
+    );
+
+    const improvedAccountIds: string[] = [];
+    for (const row of answers) {
+      if (
+        row.attemptStatus !== 'SUBMITTED' &&
+        row.attemptStatus !== 'AUTO_CLOSED'
+      )
+        continue;
+      const value =
+        readAnswerValue(row.response) ??
+        (row.choice !== null ? { choice: row.choice } : null);
+      if (
+        gradeAnswer(previousQuestion, value) === 'WRONG' &&
+        gradeAnswer(updatedQuestion, value) === 'CORRECT'
+      ) {
+        improvedAccountIds.push(row.accountId);
+      }
+    }
+
+    this.audit(user.id, 'assignment.regrade', assignmentId, orgId);
+    const recipientIds = [...new Set(improvedAccountIds)];
+    if (assignment.status === 'CLOSED' && recipientIds.length > 0) {
+      const event: ActivityRegradedEvent = {
+        type: 'ASSIGNMENT',
+        activityId: assignmentId,
+        title: assignment.title,
+        recipientIds,
+      };
+      this.events.emit(EVENTS.activityRegraded, event);
+    }
+
+    const acceptedAnswers =
+      updatedQuestion.type === 'FILL_IN'
+        ? [...updatedQuestion.acceptedAnswers]
+        : [];
+    return {
+      activityId: assignmentId,
+      type: 'ASSIGNMENT',
+      questionIndex,
+      acceptedAnswers,
+      changedCount: improvedAccountIds.length,
+    };
   }
 
   /**

@@ -65,6 +65,14 @@ export type AttemptWithAssignment = AttemptWithAnswers & {
   assignment: AssignmentRecord;
 };
 
+/** Câu trả lời cho một câu trong bài giao kèm trạng thái lượt (để đếm lượt tăng điểm khi chấm lại, RB-104). */
+export interface AssignmentQuestionAnswer {
+  accountId: string;
+  attemptStatus: AttemptStatus;
+  choice: number | null;
+  response: AttemptAnswer['response'];
+}
+
 /** Câu trả lời đã lưu, chỉ các cột cần để chấm (toAnswerArray, scoreAnswers). */
 export type StoredAttemptAnswer = Pick<
   AttemptAnswer,
@@ -276,6 +284,12 @@ export interface AssignmentsRepository {
     assignmentId: string,
     mutate: (questions: AnyQuestionSnapshot[]) => AnyQuestionSnapshot[],
   ): Promise<AnyQuestionSnapshot[]>;
+
+  /** Câu trả lời của mọi lượt cho một câu trong bài giao (để đếm lượt đổi từ sai sang đúng khi chấm lại, RB-104). */
+  listQuestionAnswers(
+    assignmentId: string,
+    questionIndex: number,
+  ): Promise<AssignmentQuestionAnswer[]>;
 
   /**
    * Chốt lượt hết giờ (RB-109): IN_PROGRESS → AUTO_CLOSED, closeReason TIME_UP, closedAt = deadlineAt (không phải `at`,

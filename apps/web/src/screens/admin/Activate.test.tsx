@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { RATE_LIMITS } from '@aquora/contracts';
 import type { ActivationView, InvitationView } from '@aquora/contracts';
+import { ApiError } from '@aquora/web-core/api';
 import { tr } from '@aquora/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 import { P } from '../../routes';
@@ -112,5 +114,36 @@ describe('ActivatePage: điều hướng sau kích hoạt theo trạng thái (SC
   it('dòng đã JOINED (sinh viên nhập qua lớp, RB-56) vào thẳng trang chủ người học', async () => {
     await activate('JOINED');
     expect(nav).toHaveBeenCalledWith(P.learnerHome, { replace: true });
+  });
+});
+
+describe('ActivatePage: thông báo giới hạn gửi lại email (SCRUM-366)', () => {
+  beforeEach(() => {
+    apiMock.mockReset();
+    apiMock.mockImplementation((path: string) => {
+      if (path === '/activations/tok-1') {
+        return Promise.resolve({ ...activation, expired: true });
+      }
+      return Promise.reject(
+        new ApiError(429, 'RATE_LIMITED', 'Rate limited', [], 75),
+      );
+    });
+  });
+
+  it('nói giới hạn thuộc về mạng và lấy thời gian chờ từ Retry-After', async () => {
+    render(<ActivatePage />);
+    await userEvent.setup().click(
+      await screen.findByRole('button', {
+        name: tr(cAdmin, 'activate.resend'),
+      }),
+    );
+
+    expect(
+      await screen.findByText(
+        new RegExp(
+          `mạng hiện tại.*${RATE_LIMITS.resendEmail.limit} lần trong 1 giờ.*1 phút 15 giây`,
+        ),
+      ),
+    ).toBeInTheDocument();
   });
 });

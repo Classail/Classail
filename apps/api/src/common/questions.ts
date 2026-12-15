@@ -1,6 +1,9 @@
 import { randomInt } from 'node:crypto';
 import {
   QUESTION_LIMITS,
+  normalizeFillIn,
+  parseNumericAnswer,
+  questionTypeOf,
   type AnyQuestionForPlayer,
   type AnyQuestionInput,
   type AnyQuestionSnapshot,
@@ -8,7 +11,10 @@ import {
   type MatchingPair,
   type QuestionType,
 } from '@aquora/contracts';
+import { AppError } from './errors/app-error';
 import type { Prisma, Question } from '../generated/prisma/client';
+
+type FillInQuestionSnapshot = Extract<AnyQuestionSnapshot, { type: 'FILL_IN' }>;
 
 // Đổi qua lại giữa bảng questions, nội dung soạn (AnyQuestionInput), bản chụp (AnyQuestionSnapshot) và câu gửi
 // cho người làm (AnyQuestionForPlayer). Một chỗ duy nhất biết cột details chứa gì cho từng dạng
@@ -332,4 +338,87 @@ export function toQuestionForPlayer(
         maxLength: snapshot.maxLength,
       };
   }
+}
+
+/**
+ * Nối một đáp án chấp nhận mới vào câu FILL_IN trong bản chụp câu hỏi (BR-25, RB-104).
+ * Chỉ thêm (không sửa, không xoá đáp án cũ), trả bản chụp mới không làm thay đổi mảng/đối tượng đầu vào.
+ * Dùng chung cho bài tự làm và phiên live để áp dụng cùng quy tắc so chữ, số và giới hạn.
+ */
+export function appendFillInAcceptedAnswer(
+  questions: readonly AnyQuestionSnapshot[],
+  index: number,
+  rawAnswer: string,
+): {
+  previous: FillInQuestionSnapshot;
+  updated: FillInQuestionSnapshot;
+  nextQuestions: AnyQuestionSnapshot[];
+} {
+  if (!Number.isInteger(index) || index < 0 || index >= questions.length)
+    throw new AppError(
+      'VALIDATION_FAILED',
+      'Chỉ số câu hỏi phải nằm trong phạm vi của bài.',
+    );
+
+  const target = questions[index];
+  if (questionTypeOf(target) !== 'FILL_IN' || target.type !== 'FILL_IN')
+    throw new AppError(
+      'QUESTION_NOT_FILL_IN',
+      'Chỉ thêm được đáp án cho câu điền.',
+    );
+
+  const trimmed = rawAnswer.trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed.length > QUESTION_LIMITS.fillInAnswers.maxLength
+  )
+    throw new AppError(
+      'VALIDATION_FAILED',
+      `Đáp án phải từ 1 đến ${QUESTION_LIMITS.fillInAnswers.maxLength} ký tự.`,
+    );
+
+  if (target.numeric) {
+    const parsed = parseNumericAnswer(trimmed);
+    if (parsed === null)
+      throw new AppError(
+        'VALIDATION_FAILED',
+        'Đáp án của câu điền số phải là số hợp lệ.',
+      );
+    const exists = target.acceptedAnswers.some((existing) => {
+      const n = parseNumericAnswer(existing);
+      return (
+        n !== null && Math.abs(n - parsed) <= 1e-9 * Math.max(1, Math.abs(n))
+      );
+    });
+    if (exists)
+      throw new AppError(
+        'ACCEPTED_ANSWER_EXISTS',
+        'Đáp án này đã được chấp nhận.',
+      );
+  } else {
+    const normalized = normalizeFillIn(trimmed, target);
+    const exists = target.acceptedAnswers.some(
+      (existing) => normalizeFillIn(existing, target) === normalized,
+    );
+    if (exists)
+      throw new AppError(
+        'ACCEPTED_ANSWER_EXISTS',
+        'Đáp án này đã được chấp nhận.',
+      );
+  }
+
+  if (target.acceptedAnswers.length >= QUESTION_LIMITS.fillInAnswers.max)
+    throw new AppError(
+      'VALIDATION_FAILED',
+      `Mỗi câu điền tối đa ${QUESTION_LIMITS.fillInAnswers.max} đáp án chấp nhận.`,
+    );
+
+  const updated: FillInQuestionSnapshot = {
+    ...target,
+    acceptedAnswers: [...target.acceptedAnswers, trimmed],
+  };
+  const nextQuestions = questions.map((question, position) =>
+    position === index ? updated : question,
+  );
+  return { previous: target, updated, nextQuestions };
 }

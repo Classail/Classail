@@ -8,7 +8,7 @@ import type {
 } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
-import { toCsv } from './reports.mapper';
+import { toCsv, toQuestionStat } from './reports.mapper';
 import { ReportsPolicy } from './reports.policy';
 import { ReportsPrismaRepository } from './reports.prisma-repository';
 import {
@@ -2310,6 +2310,59 @@ describe('ReportsService', () => {
       ]);
       expect(report.averageScore).toBe(150);
       expect(report.averageAccuracy).toBe(40);
+    });
+
+    it('toQuestionStat câu FILL_IN gom câu trả lời khác nhau kèm số lượt vào answerDistribution (RB-104)', () => {
+      const stat = toQuestionStat(
+        0,
+        {
+          type: 'FILL_IN',
+          text: 'CSC10004: độ phức tạp tìm kiếm nhị phân?',
+          acceptedAnswers: ['O(log n)'],
+          caseSensitive: false,
+          ignoreDiacritics: false,
+          ignoreWhitespace: true,
+          numeric: false,
+        },
+        [
+          { text: 'O(log n)' },
+          { text: ' log2(n) ' },
+          { text: 'log2(n)' },
+          { text: '  ' },
+          null,
+          { text: 'O(n)' },
+        ],
+        6,
+      );
+
+      expect(stat.type).toBe('FILL_IN');
+      expect(stat.correctCount).toBe(1);
+      expect(stat.answerDistribution).toEqual([
+        { label: 'log2(n)', count: 2, percentage: 40 },
+        { label: 'O(log n)', count: 1, percentage: 20 },
+        { label: 'O(n)', count: 1, percentage: 20 },
+      ]);
+    });
+
+    it('toQuestionStat câu FILL_IN gom các câu trả lời mà câu coi là một (không phân biệt hoa thường, dấu)', () => {
+      const stat = toQuestionStat(
+        0,
+        {
+          type: 'FILL_IN',
+          text: 'CSC10001: thủ đô của Việt Nam?',
+          acceptedAnswers: ['Hà Nội'],
+          caseSensitive: false,
+          ignoreDiacritics: true,
+          ignoreWhitespace: false,
+          numeric: false,
+        },
+        [{ text: 'Ha Noi' }, { text: 'ha noi' }, { text: 'Hà Nội' }],
+        3,
+      );
+
+      expect(stat.answerDistribution).toEqual([
+        { label: 'Ha Noi', count: 3, percentage: 100 },
+      ]);
     });
   });
 });
