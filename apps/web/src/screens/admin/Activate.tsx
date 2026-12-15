@@ -33,14 +33,41 @@ import {
 } from '@aquora/web-core/supabase';
 import { useSession } from '@aquora/web-core/session';
 import { P } from '../../routes';
-import { useT } from '@aquora/web-core/i18n';
+import { useLocale, useT } from '@aquora/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
+
+/** Hiển thị thời lượng giới hạn theo các đơn vị lớn nhất; nhận giây từ hợp đồng API. */
+function formatDuration(seconds: number, locale: 'vi' | 'en'): string {
+  let remaining = Math.max(1, Math.ceil(seconds));
+  const units = [
+    { seconds: 86_400, vi: 'ngày', en: 'day' },
+    { seconds: 3_600, vi: 'giờ', en: 'hour' },
+    { seconds: 60, vi: 'phút', en: 'minute' },
+    { seconds: 1, vi: 'giây', en: 'second' },
+  ];
+  const parts: string[] = [];
+
+  for (const unit of units) {
+    const count = Math.floor(remaining / unit.seconds);
+    if (count === 0) continue;
+    remaining -= count * unit.seconds;
+    const label =
+      locale === 'vi'
+        ? unit.vi
+        : `${unit.en}${count === 1 ? '' : 's'}`;
+    parts.push(`${new Intl.NumberFormat(locale).format(count)} ${label}`);
+    if (parts.length === 2) break;
+  }
+
+  return parts.join(' ');
+}
 
 /** I-02 Kích hoạt tài khoản (TH2): email cố định, đặt tên hiển thị và mật khẩu, rồi sang I-01 hoặc vào lớp. Route mở. */
 export function ActivatePage() {
   const { token = '' } = useParams();
   const nav = useNavigate();
   const t = useT(cAdmin);
+  const locale = useLocale((s) => s.locale);
   const load = useSession((s) => s.load);
   const q = useApiQuery(
     ['activation', token],
@@ -97,10 +124,17 @@ export function ActivatePage() {
       toast(t('activate.resentToast'));
     } catch (err) {
       if (isApiError(err, 'RATE_LIMITED')) {
+        const values = {
+          limit: RATE_LIMITS.resendEmail.limit,
+          window: formatDuration(RATE_LIMITS.resendEmail.windowSeconds, locale),
+        };
         setResendError(
-          t('activate.rateLimited', {
-            limit: RATE_LIMITS.resendEmail.limit,
-          }),
+          err.retryAfter && err.retryAfter > 0
+            ? t('activate.rateLimitedWait', {
+                ...values,
+                wait: formatDuration(err.retryAfter, locale),
+              })
+            : t('activate.rateLimited', values),
         );
       } else if (isApiError(err, 'INVITATION_ALREADY_ANSWERED')) {
         setResendError(t('activate.alreadyActive'));

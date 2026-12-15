@@ -65,15 +65,20 @@ describe('tr: chữ tiếng Anh có số ít/số nhiều đúng, tiếng Việt
 
   it('thông báo giới hạn gửi lại email lấy số lần từ hợp đồng dùng chung', () => {
     const limit = RATE_LIMITS.resendEmail.limit;
+    const window = '1 giờ';
 
-    expect(tr(cAdmin, 'activate.rateLimited', { limit })).toContain(
-      `(tối đa ${limit} lần)`,
-    );
+    expect(
+      tr(cAdmin, 'activate.rateLimited', { limit, window }),
+    ).toContain(`mạng hiện tại đã đạt giới hạn ${limit} lần trong ${window}`);
 
     useLocale.setState({ locale: 'en' });
-    expect(tr(cAdmin, 'activate.rateLimited', { limit })).toContain(
-      `(up to ${limit})`,
-    );
+    expect(
+      tr(cAdmin, 'activate.rateLimitedWait', {
+        limit,
+        window: '1 hour',
+        wait: '75 seconds',
+      }),
+    ).toContain(`this network have reached the limit of ${limit} in 1 hour`);
   });
 
   it('màn host và hộp QR live lớp mô tả vào bằng PIN và MSSV, không đòi đăng nhập tài khoản (RB-58)', () => {
