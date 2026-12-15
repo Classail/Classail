@@ -410,8 +410,48 @@ describe('NotificationsService', () => {
 });
 
 describe('NotificationsService.onActivityRegraded (RB-104)', () => {
-  it.todo(
-    'tạo một thông báo SYSTEM "Điểm đã được cập nhật" cho mỗi người trong recipientIds, không ghi đáp án hay điểm',
-  );
-  it.todo('recipientIds rỗng thì không gọi repo.createMany');
+  it('tạo một thông báo SYSTEM "Điểm đã được cập nhật" cho mỗi người trong recipientIds theo ngôn ngữ, không ghi đáp án hay điểm', async () => {
+    const { service, repo } = await setup();
+    repo.localesOf.mockResolvedValue(
+      new Map([
+        [MINH.id, 'VI'],
+        [OTHER.id, 'EN'],
+      ]),
+    );
+    await service.onActivityRegraded({
+      type: 'ASSIGNMENT',
+      activityId: 'assign-1',
+      title: 'CSC10004 · Cây AVL',
+      recipientIds: [MINH.id, OTHER.id, MINH.id],
+    });
+    expect(repo.localesOf).toHaveBeenCalledWith([MINH.id, OTHER.id]);
+    expect(repo.createMany).toHaveBeenCalledWith([
+      {
+        accountId: MINH.id,
+        kind: 'SYSTEM',
+        title: 'Điểm đã được cập nhật: CSC10004 · Cây AVL',
+        text: 'Giảng viên đã chấm lại bài, điểm của bạn đã tăng.',
+        memberId: null,
+      },
+      {
+        accountId: OTHER.id,
+        kind: 'SYSTEM',
+        title: 'Score updated: CSC10004 · Cây AVL',
+        text: 'Your teacher regraded the activity and your score increased.',
+        memberId: null,
+      },
+    ]);
+  });
+
+  it('recipientIds rỗng thì không gọi repo.createMany', async () => {
+    const { service, repo } = await setup();
+    await service.onActivityRegraded({
+      type: 'LIVE',
+      activityId: 'live-1',
+      title: 'CSC10004 · Live',
+      recipientIds: [],
+    });
+    expect(repo.localesOf).not.toHaveBeenCalled();
+    expect(repo.createMany).not.toHaveBeenCalled();
+  });
 });

@@ -4089,22 +4089,411 @@ describe('LiveService audit context tổ chức', () => {
 });
 
 describe('LiveService.addAcceptedAnswer thêm đáp án rồi chấm lại (RB-104)', () => {
-  it.todo(
-    'không có phiên thì LIVE_NOT_FOUND; không phải chủ phiên thì NOT_OWNER; phiên chưa ENDED thì LIVE_NOT_ENDED',
-  );
-  it.todo(
-    'index ngoài bản chụp thì VALIDATION_FAILED; câu không phải FILL_IN thì QUESTION_NOT_FILL_IN',
-  );
-  it.todo(
-    'đáp án trùng sau khi chuẩn hoá theo cách so của câu thì ACCEPTED_ANSWER_EXISTS; đủ 10 đáp án thì VALIDATION_FAILED',
-  );
-  it.todo(
-    'ghi lại correct, points của live_answers câu đó; người sai thành đúng được 100 điểm, người đã đúng giữ nguyên',
-  );
-  it.todo(
-    'phát activityRegraded với tài khoản đã gắn hoặc đăng nhập của người vừa tăng điểm (bỏ khách), emitChanged session.updated',
-  );
-  it.todo('ghi nhật ký live.regrade, không kèm đáp án');
+  const fillIn = (
+    patch: Partial<Extract<AnyQuestionSnapshot, { type: 'FILL_IN' }>> = {},
+  ): Extract<AnyQuestionSnapshot, { type: 'FILL_IN' }> => ({
+    type: 'FILL_IN',
+    text: 'CSC10004: độ phức tạp tìm kiếm nhị phân?',
+    acceptedAnswers: ['O(log n)'],
+    caseSensitive: false,
+    ignoreDiacritics: true,
+    ignoreWhitespace: true,
+    numeric: false,
+    ...patch,
+  });
+
+  const endedLive = (
+    questions: AnyQuestionSnapshot[],
+    patch: Partial<LiveSessionWithQuiz> = {},
+  ) =>
+    session({
+      status: 'ENDED',
+      endedAt: NOW,
+      questions: questions as unknown as LiveSessionWithQuiz['questions'],
+      ...patch,
+    });
+
+  it('không có phiên thì LIVE_NOT_FOUND; không phải chủ phiên thì NOT_OWNER; phiên chưa ENDED thì LIVE_NOT_ENDED', async () => {
+    const { service, repo } = await setup();
+    const applyAcceptedAnswer = jest.fn();
+    Object.assign(repo, { applyAcceptedAnswer });
+
+    repo.findSessionById.mockResolvedValueOnce(null);
+    await expect(
+      service.addAcceptedAnswer(HA, session().id, 0, { answer: 'log n' }),
+    ).rejects.toMatchObject({ code: 'LIVE_NOT_FOUND' });
+
+    repo.findSessionById.mockResolvedValueOnce(endedLive([fillIn()]));
+    await expect(
+      service.addAcceptedAnswer(
+        { ...HA, id: '99999999-9999-4999-8999-999999999999' },
+        session().id,
+        0,
+        { answer: 'log n' },
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+
+    for (const status of ['WAITING', 'RUNNING'] as const) {
+      repo.findSessionById.mockResolvedValueOnce(
+        endedLive([fillIn()], { status, endedAt: null }),
+      );
+      await expect(
+        service.addAcceptedAnswer(HA, session().id, 0, { answer: 'log n' }),
+      ).rejects.toMatchObject({ code: 'LIVE_NOT_ENDED' });
+    }
+    expect(applyAcceptedAnswer).not.toHaveBeenCalled();
+  });
+
+  it('index ngoài bản chụp thì VALIDATION_FAILED; câu không phải FILL_IN thì QUESTION_NOT_FILL_IN', async () => {
+    const { service, repo } = await setup();
+    const applyAcceptedAnswer = jest.fn();
+    Object.assign(repo, { applyAcceptedAnswer });
+    repo.findSessionById.mockResolvedValue(
+      endedLive([readSnapshot(session())[0], fillIn()]),
+    );
+
+    await expect(
+      service.addAcceptedAnswer(HA, session().id, -1, { answer: 'log n' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(
+      service.addAcceptedAnswer(HA, session().id, 2, { answer: 'log n' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(
+      service.addAcceptedAnswer(HA, session().id, 0, { answer: 'O(log n)' }),
+    ).rejects.toMatchObject({ code: 'QUESTION_NOT_FILL_IN' });
+    expect(applyAcceptedAnswer).not.toHaveBeenCalled();
+  });
+
+  it('đáp án trùng sau khi chuẩn hoá theo cách so của câu thì ACCEPTED_ANSWER_EXISTS; đủ 10 đáp án hoặc sai số thì VALIDATION_FAILED', async () => {
+    const { service, repo } = await setup();
+    const applyAcceptedAnswer = jest.fn(async (_id, _idx, mutate) => ({
+      questions: mutate(currentQuestions),
+      improved: [],
+    }));
+    Object.assign(repo, { applyAcceptedAnswer });
+
+    let currentQuestions: AnyQuestionSnapshot[] = [
+      fillIn({ acceptedAnswers: ['Cây cân bằng'] }),
+    ];
+    repo.findSessionById.mockResolvedValueOnce(endedLive(currentQuestions));
+    await expect(
+      service.addAcceptedAnswer(HA, session().id, 0, {
+        answer: 'cay can bang',
+      }),
+    ).rejects.toMatchObject({ code: 'ACCEPTED_ANSWER_EXISTS' });
+
+    currentQuestions = [
+      fillIn({
+        acceptedAnswers: Array.from({ length: 10 }, (_, i) => `a${i}`),
+      }),
+    ];
+    repo.findSessionById.mockResolvedValueOnce(endedLive(currentQuestions));
+    await expect(
+      service.addAcceptedAnswer(HA, session().id, 0, { answer: 'a10' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+
+    currentQuestions = [fillIn({ acceptedAnswers: ['3,14'], numeric: true })];
+    repo.findSessionById.mockResolvedValueOnce(endedLive(currentQuestions));
+    await expect(
+      service.addAcceptedAnswer(HA, session().id, 0, { answer: '3.140' }),
+    ).rejects.toMatchObject({ code: 'ACCEPTED_ANSWER_EXISTS' });
+
+    repo.findSessionById.mockResolvedValueOnce(endedLive(currentQuestions));
+    await expect(
+      service.addAcceptedAnswer(HA, session().id, 0, { answer: 'pi' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('ghi lại correct, points của live_answers câu đó; người sai thành đúng được 100 điểm, người đã đúng giữ nguyên', async () => {
+    const { service, repo } = await setup();
+    const q0 = fillIn({ acceptedAnswers: ['O(log n)'] });
+    type RegradeFn = Parameters<LiveRepository['applyAcceptedAnswer']>[3];
+    const captured: {
+      regrade?: RegradeFn;
+      question?: AnyQuestionSnapshot;
+    } = {};
+
+    Object.assign(repo, {
+      applyAcceptedAnswer: jest.fn(async (_id, idx, mutate, regrade) => {
+        const next = mutate([q0]);
+        captured.question = next[idx];
+        captured.regrade = regrade;
+        return {
+          questions: next,
+          improved: [{ participantId: 'p-wrong', accountId: null }],
+        };
+      }),
+    });
+    repo.findSessionById.mockResolvedValue(endedLive([q0]));
+
+    const result = await service.addAcceptedAnswer(HA, session().id, 0, {
+      answer: 'log2(n)',
+    });
+
+    expect(result).toEqual({
+      activityId: session().id,
+      type: 'LIVE',
+      questionIndex: 0,
+      acceptedAnswers: ['O(log n)', 'log2(n)'],
+      changedCount: 1,
+    });
+    const runRegrade = captured.regrade;
+    const questionAfter = captured.question;
+    expect(runRegrade).toBeDefined();
+    expect(questionAfter).toBeDefined();
+    if (!runRegrade || !questionAfter) throw new Error('missing regrade');
+
+    // Sai → đúng: được 100 điểm (POINTS_PER_CORRECT)
+    expect(
+      runRegrade(questionAfter, {
+        participantId: 'p-wrong',
+        questionIndex: 0,
+        choice: null,
+        response: { text: 'log2(n)' },
+        correct: false,
+        points: 0,
+        answeredAt: NOW,
+        hiddenAt: null,
+      }),
+    ).toEqual({ correct: true, points: 100 });
+
+    // Đã đúng sẵn (kể cả có điểm tốc độ 78): giữ nguyên điểm cũ
+    expect(
+      runRegrade(questionAfter, {
+        participantId: 'p-already-right',
+        questionIndex: 0,
+        choice: null,
+        response: { text: 'O(log n)' },
+        correct: true,
+        points: 78,
+        answeredAt: NOW,
+        hiddenAt: null,
+      }),
+    ).toEqual({ correct: true, points: 78 });
+
+    // Vẫn sai: giữ 0 điểm
+    expect(
+      runRegrade(questionAfter, {
+        participantId: 'p-still-wrong',
+        questionIndex: 0,
+        choice: null,
+        response: { text: 'O(n)' },
+        correct: false,
+        points: 0,
+        answeredAt: NOW,
+        hiddenAt: null,
+      }),
+    ).toEqual({ correct: false, points: 0 });
+  });
+
+  it('phát activityRegraded với tài khoản đã gắn hoặc đăng nhập của người vừa tăng điểm (bỏ khách), emitChanged session.updated', async () => {
+    const { service, repo, events } = await setup();
+    const q0 = fillIn({ acceptedAnswers: ['O(log n)'] });
+    Object.assign(repo, {
+      applyAcceptedAnswer: jest.fn(async (_id, _idx, mutate) => ({
+        questions: mutate([q0]),
+        improved: [
+          { participantId: 'p-guest', accountId: null },
+          { participantId: 'p-acc-1', accountId: 'acc-minh' },
+          { participantId: 'p-acc-2', accountId: 'acc-trang' },
+        ],
+      })),
+    });
+    repo.findSessionById.mockResolvedValue(endedLive([q0]));
+
+    const res = await service.addAcceptedAnswer(HA, session().id, 0, {
+      answer: 'log n',
+    });
+
+    expect(res.changedCount).toBe(3);
+    expect(events.emit).toHaveBeenCalledWith('activity.regraded', {
+      type: 'LIVE',
+      activityId: session().id,
+      title: session().title,
+      recipientIds: ['acc-minh', 'acc-trang'],
+    });
+    expect(events.emit).toHaveBeenCalledWith('live.changed', {
+      sessionId: session().id,
+      reason: 'session.updated',
+    });
+  });
+
+  it('ghi nhật ký live.regrade, không kèm đáp án', async () => {
+    const { service, repo, events } = await setup();
+    const orgId = '99999999-9999-4999-8999-999999999999';
+    const q0 = fillIn({ acceptedAnswers: ['O(log n)'] });
+    Object.assign(repo, {
+      applyAcceptedAnswer: jest.fn(async (_id, _idx, mutate) => ({
+        questions: mutate([q0]),
+        improved: [],
+      })),
+    });
+    repo.findSessionById.mockResolvedValue(
+      endedLive([q0], { classroom: { orgId } }),
+    );
+
+    await service.addAcceptedAnswer(HA, session().id, 0, {
+      answer: 'đáp-án-bí-mật',
+    });
+
+    const auditCalls = events.emit.mock.calls.filter(
+      ([name]) => name === 'audit.action',
+    );
+    expect(auditCalls).toEqual([
+      [
+        'audit.action',
+        {
+          actorId: HA.id,
+          action: 'live.regrade',
+          targetId: session().id,
+          orgId,
+        },
+      ],
+    ]);
+    expect(JSON.stringify(auditCalls)).not.toContain('đáp-án-bí-mật');
+    expect(events.emit).not.toHaveBeenCalledWith(
+      'activity.regraded',
+      expect.anything(),
+    );
+  });
+});
+
+describe('LivePrismaRepository.applyAcceptedAnswer (RB-104)', () => {
+  it('khoá phiên FOR UPDATE, ghi bản chụp mới, chỉ cập nhật live_answers đổi điểm, bỏ người bị loại và bumpSession', async () => {
+    const initial = [
+      {
+        type: 'FILL_IN' as const,
+        text: 'CSC10004?',
+        acceptedAnswers: ['O(log n)'],
+        caseSensitive: false,
+        ignoreDiacritics: false,
+        ignoreWhitespace: true,
+        numeric: false,
+      },
+    ];
+    const answers = [
+      {
+        participantId: 'p-linked',
+        questionIndex: 0,
+        choice: null,
+        response: { text: 'log n' },
+        correct: false,
+        points: 0,
+        answeredAt: NOW,
+        hiddenAt: null,
+        participant: {
+          id: 'p-linked',
+          accountId: null,
+          linkedAccountId: 'acc-sv-1',
+        },
+      },
+      {
+        participantId: 'p-guest',
+        questionIndex: 0,
+        choice: null,
+        response: { text: 'log n' },
+        correct: false,
+        points: 0,
+        answeredAt: NOW,
+        hiddenAt: null,
+        participant: {
+          id: 'p-guest',
+          accountId: null,
+          linkedAccountId: null,
+        },
+      },
+      {
+        participantId: 'p-right',
+        questionIndex: 0,
+        choice: null,
+        response: { text: 'O(log n)' },
+        correct: true,
+        points: 85,
+        answeredAt: NOW,
+        hiddenAt: null,
+        participant: {
+          id: 'p-right',
+          accountId: 'acc-sv-2',
+          linkedAccountId: null,
+        },
+      },
+    ];
+    const tx = {
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ status: 'ENDED', questions: initial }]),
+      liveSession: { update: jest.fn().mockResolvedValue({}) },
+      liveAnswer: {
+        findMany: jest.fn().mockResolvedValue(answers),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const redis = { bump: jest.fn().mockResolvedValue(undefined) };
+    const repository = new LivePrismaRepository(
+      {
+        db: { $transaction: (run: (client: typeof tx) => unknown) => run(tx) },
+      } as unknown as PrismaService,
+      redis as never,
+    );
+
+    const out = await repository.applyAcceptedAnswer(
+      'session-1',
+      0,
+      (qs) => [
+        {
+          ...(qs[0] as (typeof initial)[0]),
+          acceptedAnswers: ['O(log n)', 'log n'],
+        },
+      ],
+      (_q, ans) =>
+        ans.correct
+          ? { correct: true, points: ans.points }
+          : { correct: true, points: 100 },
+    );
+
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.liveAnswer.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          questionIndex: 0,
+          participant: { sessionId: 'session-1', kickedAt: null },
+        },
+      }),
+    );
+    expect(tx.liveAnswer.update).toHaveBeenCalledTimes(2);
+    expect(out.improved).toEqual([
+      { participantId: 'p-linked', accountId: 'acc-sv-1' },
+      { participantId: 'p-guest', accountId: null },
+    ]);
+    expect(redis.bump).toHaveBeenCalledWith('live:session', 'session-1');
+  });
+
+  it('phiên chưa ENDED trong giao dịch thì ném LIVE_NOT_ENDED và không bumpSession', async () => {
+    const tx = {
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ status: 'RUNNING', questions: [] }]),
+      liveSession: { update: jest.fn() },
+    };
+    const redis = { bump: jest.fn() };
+    const repository = new LivePrismaRepository(
+      {
+        db: { $transaction: (run: (client: typeof tx) => unknown) => run(tx) },
+      } as unknown as PrismaService,
+      redis as never,
+    );
+
+    await expect(
+      repository.applyAcceptedAnswer(
+        'session-1',
+        0,
+        (qs) => qs,
+        () => ({ correct: true, points: 100 }),
+      ),
+    ).rejects.toMatchObject({ code: 'LIVE_NOT_ENDED' });
+    expect(tx.liveSession.update).not.toHaveBeenCalled();
+    expect(redis.bump).not.toHaveBeenCalled();
+  });
 });
 
 describe('LiveService.getMyResult kết quả từng câu sau khi kết thúc (RB-16, RB-103)', () => {

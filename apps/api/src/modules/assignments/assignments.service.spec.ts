@@ -98,6 +98,7 @@ async function setup() {
     submitIfInProgress: jest.fn(),
     updateSettings: jest.fn(),
     updateSnapshot: jest.fn(),
+    listQuestionAnswers: jest.fn().mockResolvedValue([]),
     closeAttemptIfExpired: jest.fn(),
     recordViolation: jest.fn(),
   };
@@ -2837,27 +2838,377 @@ describe('AssignmentsPrismaRepository.updateSettings (RB-105)', () => {
 });
 
 describe('AssignmentsService.addAcceptedAnswer thêm đáp án rồi chấm lại (RB-104)', () => {
-  it.todo(
-    'không có bài thì ASSIGNMENT_NOT_FOUND; ORG_ROLE_REQUIRED; không phải chủ bài thì NOT_OWNER',
-  );
-  it.todo('questionIndex ngoài bản chụp thì VALIDATION_FAILED');
-  it.todo('câu không phải FILL_IN thì QUESTION_NOT_FILL_IN');
-  it.todo(
-    'đáp án trùng sau khi chuẩn hoá theo cách so của câu (hoa thường, dấu, khoảng trắng, số) thì ACCEPTED_ANSWER_EXISTS',
-  );
-  it.todo(
-    'đã đủ 10 đáp án hoặc câu numeric mà đáp án không phải số thì VALIDATION_FAILED',
-  );
-  it.todo(
-    'nối đáp án vào bản chụp qua repo.updateSnapshot, không xoá đáp án cũ, không đổi quiz gốc',
-  );
-  it.todo(
-    'changedCount đếm lượt có câu này đổi từ WRONG sang CORRECT; getResult sau đó trả điểm mới',
-  );
-  it.todo(
-    'bài CLOSED: phát activityRegraded với tài khoản có điểm tăng; bài OPEN thì không phát',
-  );
-  it.todo('ghi nhật ký assignment.regrade, không kèm đáp án');
+  const assignmentId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const fillIn = (
+    patch: Partial<Extract<AnyQuestionSnapshot, { type: 'FILL_IN' }>> = {},
+  ): Extract<AnyQuestionSnapshot, { type: 'FILL_IN' }> => ({
+    type: 'FILL_IN',
+    text: 'CSC10004: độ phức tạp tìm kiếm nhị phân?',
+    acceptedAnswers: ['O(log n)'],
+    caseSensitive: false,
+    ignoreDiacritics: true,
+    ignoreWhitespace: true,
+    numeric: false,
+    ...patch,
+  });
+
+  const recordOf = (
+    questions: AnyQuestionSnapshot[],
+    patch: Partial<AssignmentRecord> = {},
+  ): AssignmentRecord => ({
+    id: assignmentId,
+    ownerId: HA.id,
+    quizId: '33333333-3333-4333-8333-333333333333',
+    classId: '44444444-4444-4444-8444-444444444444',
+    title: 'CSC10004 · Bài tập cây AVL',
+    status: 'CLOSED',
+    questions: questions as unknown as AssignmentRecord['questions'],
+    openedAt: NOW,
+    closedAt: NOW,
+    timeLimitMinutes: null,
+    antiCheat: null,
+    classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+    ...patch,
+  });
+
+  it('không có bài thì ASSIGNMENT_NOT_FOUND; ORG_ROLE_REQUIRED; không phải chủ bài thì NOT_OWNER', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValueOnce(null);
+    await expect(
+      service.addAcceptedAnswer(HA, assignmentId, 0, { answer: 'log n' }),
+    ).rejects.toMatchObject({ code: 'ASSIGNMENT_NOT_FOUND' });
+
+    repo.findById.mockResolvedValue(recordOf([fillIn()]));
+    await expect(
+      service.addAcceptedAnswer(MINH, assignmentId, 0, { answer: 'log n' }),
+    ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
+
+    const otherTeacher: AuthUser = {
+      ...HA,
+      id: '99999999-9999-4999-8999-999999999999',
+      email: 'huy.pq@hcmus.edu.vn',
+    };
+    await expect(
+      service.addAcceptedAnswer(otherTeacher, assignmentId, 0, {
+        answer: 'log n',
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    expect(repo.updateSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('questionIndex ngoài bản chụp thì VALIDATION_FAILED', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(recordOf([fillIn()]));
+    for (const badIndex of [-1, 1, 5]) {
+      await expect(
+        service.addAcceptedAnswer(HA, assignmentId, badIndex, {
+          answer: 'log n',
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    }
+    expect(repo.updateSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('câu không phải FILL_IN thì QUESTION_NOT_FILL_IN', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(recordOf([...SNAPSHOT, fillIn()]));
+    await expect(
+      service.addAcceptedAnswer(HA, assignmentId, 0, { answer: 'A' }),
+    ).rejects.toMatchObject({ code: 'QUESTION_NOT_FILL_IN' });
+    expect(repo.updateSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('đáp án trùng sau khi chuẩn hoá theo cách so của câu (hoa thường, dấu, khoảng trắng, số) thì ACCEPTED_ANSWER_EXISTS', async () => {
+    const { service, repo } = await setup();
+    const textQ = fillIn({
+      acceptedAnswers: ['Cây cân bằng'],
+      caseSensitive: false,
+      ignoreDiacritics: true,
+      ignoreWhitespace: true,
+    });
+    repo.findById.mockResolvedValueOnce(recordOf([textQ]));
+    repo.updateSnapshot.mockImplementationOnce(async (_id, mutate) =>
+      mutate([textQ]),
+    );
+    await expect(
+      service.addAcceptedAnswer(HA, assignmentId, 0, {
+        answer: '  cay   canbang ',
+      }),
+    ).rejects.toMatchObject({ code: 'ACCEPTED_ANSWER_EXISTS' });
+
+    const numQ = fillIn({
+      acceptedAnswers: ['0,5'],
+      numeric: true,
+    });
+    repo.findById.mockResolvedValueOnce(recordOf([numQ]));
+    repo.updateSnapshot.mockImplementationOnce(async (_id, mutate) =>
+      mutate([numQ]),
+    );
+    await expect(
+      service.addAcceptedAnswer(HA, assignmentId, 0, { answer: '0.50' }),
+    ).rejects.toMatchObject({ code: 'ACCEPTED_ANSWER_EXISTS' });
+  });
+
+  it('đã đủ 10 đáp án hoặc câu numeric mà đáp án không phải số thì VALIDATION_FAILED', async () => {
+    const { service, repo } = await setup();
+    const fullQ = fillIn({
+      acceptedAnswers: Array.from({ length: 10 }, (_, i) => `ans-${i + 1}`),
+    });
+    repo.findById.mockResolvedValueOnce(recordOf([fullQ]));
+    repo.updateSnapshot.mockImplementationOnce(async (_id, mutate) =>
+      mutate([fullQ]),
+    );
+    await expect(
+      service.addAcceptedAnswer(HA, assignmentId, 0, { answer: 'ans-11' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+
+    const numQ = fillIn({ acceptedAnswers: ['42'], numeric: true });
+    repo.findById.mockResolvedValueOnce(recordOf([numQ]));
+    repo.updateSnapshot.mockImplementationOnce(async (_id, mutate) =>
+      mutate([numQ]),
+    );
+    await expect(
+      service.addAcceptedAnswer(HA, assignmentId, 0, {
+        answer: 'bốn mươi hai',
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('nối đáp án vào bản chụp qua repo.updateSnapshot, không xoá đáp án cũ, không đổi quiz gốc', async () => {
+    const { service, repo } = await setup();
+    const original = fillIn({ acceptedAnswers: ['O(log n)'] });
+    const snapshot: AnyQuestionSnapshot[] = [...SNAPSHOT, original];
+    repo.findById.mockResolvedValue(recordOf(snapshot));
+    let persisted: AnyQuestionSnapshot[] = [];
+    repo.updateSnapshot.mockImplementation(async (_id, mutate) => {
+      persisted = mutate(snapshot);
+      return persisted;
+    });
+    repo.listQuestionAnswers.mockResolvedValue([]);
+
+    const result = await service.addAcceptedAnswer(HA, assignmentId, 1, {
+      answer: '  log2(n)  ',
+    });
+
+    expect(result).toEqual({
+      activityId: assignmentId,
+      type: 'ASSIGNMENT',
+      questionIndex: 1,
+      acceptedAnswers: ['O(log n)', 'log2(n)'],
+      changedCount: 0,
+    });
+    expect(original.acceptedAnswers).toEqual(['O(log n)']);
+    expect((persisted[1] as typeof original).acceptedAnswers).toEqual([
+      'O(log n)',
+      'log2(n)',
+    ]);
+    expect(persisted[0]).toEqual(SNAPSHOT[0]);
+  });
+
+  it('changedCount đếm lượt đã chốt có câu này đổi từ WRONG sang CORRECT; getResult sau đó trả điểm mới', async () => {
+    const { service, repo } = await setup();
+    const q0 = fillIn({ acceptedAnswers: ['O(log n)'] });
+    let savedSnapshot: AnyQuestionSnapshot[] = [q0];
+    repo.findById.mockResolvedValue(recordOf(savedSnapshot));
+    repo.updateSnapshot.mockImplementation(async (_id, mutate) => {
+      savedSnapshot = mutate(savedSnapshot);
+      return savedSnapshot;
+    });
+    repo.listQuestionAnswers.mockResolvedValue([
+      // Đã đúng sẵn → không đếm
+      {
+        accountId: 'sv-da-dung',
+        attemptStatus: 'SUBMITTED',
+        choice: null,
+        response: { text: 'O(log n)' },
+      },
+      // Đổi WRONG → CORRECT (SUBMITTED) → đếm
+      {
+        accountId: MINH.id,
+        attemptStatus: 'SUBMITTED',
+        choice: null,
+        response: { text: 'log2(n)' },
+      },
+      // Đổi WRONG → CORRECT (AUTO_CLOSED) → đếm
+      {
+        accountId: 'sv-auto',
+        attemptStatus: 'AUTO_CLOSED',
+        choice: null,
+        response: { text: 'LOG2(N)' },
+      },
+      // Đang làm dở IN_PROGRESS → không tính là lượt đã chốt
+      {
+        accountId: 'sv-dang-lam',
+        attemptStatus: 'IN_PROGRESS',
+        choice: null,
+        response: { text: 'log2(n)' },
+      },
+      // Vẫn sai → không đếm
+      {
+        accountId: 'sv-sai',
+        attemptStatus: 'SUBMITTED',
+        choice: null,
+        response: { text: 'O(n)' },
+      },
+    ]);
+
+    const res = await service.addAcceptedAnswer(HA, assignmentId, 0, {
+      answer: 'log2(n)',
+    });
+    expect(res.changedCount).toBe(2);
+
+    // Kiểm tra getResult đọc từ bản chụp mới trả điểm 100 cho Trần Minh.
+    repo.findAttemptById.mockResolvedValue({
+      id: 'att-minh',
+      assignmentId,
+      accountId: MINH.id,
+      status: 'SUBMITTED',
+      closeReason: null,
+      violationCount: 0,
+      currentIndex: 0,
+      version: 2,
+      startedAt: NOW,
+      submittedAt: NOW,
+      closedAt: null,
+      deadlineAt: null,
+      answers: [
+        {
+          attemptId: 'att-minh',
+          questionIndex: 0,
+          choice: null,
+          response: { text: 'log2(n)' },
+          updatedAt: NOW,
+        },
+      ],
+      assignment: recordOf(savedSnapshot),
+    });
+    const attemptResult = await service.getResult(MINH, 'att-minh');
+    expect(attemptResult.score).toBe(100);
+    expect(attemptResult.correctCount).toBe(1);
+    expect(attemptResult.items[0]?.grade).toBe('CORRECT');
+  });
+
+  it('bài CLOSED: phát activityRegraded với tài khoản có điểm tăng; bài OPEN thì không phát', async () => {
+    const { service, repo, events } = await setup();
+    const q0 = fillIn({ acceptedAnswers: ['O(log n)'] });
+    repo.updateSnapshot.mockImplementation(async (_id, mutate) => mutate([q0]));
+    repo.listQuestionAnswers.mockResolvedValue([
+      {
+        accountId: MINH.id,
+        attemptStatus: 'SUBMITTED',
+        choice: null,
+        response: { text: 'log n' },
+      },
+    ]);
+
+    repo.findById.mockResolvedValueOnce(recordOf([q0], { status: 'CLOSED' }));
+    await service.addAcceptedAnswer(HA, assignmentId, 0, { answer: 'log n' });
+    expect(events.emit).toHaveBeenCalledWith(EVENTS.activityRegraded, {
+      type: 'ASSIGNMENT',
+      activityId: assignmentId,
+      title: 'CSC10004 · Bài tập cây AVL',
+      recipientIds: [MINH.id],
+    });
+
+    events.emit.mockClear();
+    repo.findById.mockResolvedValueOnce(
+      recordOf([q0], { status: 'OPEN', closedAt: null }),
+    );
+    const openRes = await service.addAcceptedAnswer(HA, assignmentId, 0, {
+      answer: 'log n',
+    });
+    expect(openRes.changedCount).toBe(1);
+    expect(events.emit).not.toHaveBeenCalledWith(
+      EVENTS.activityRegraded,
+      expect.anything(),
+    );
+  });
+
+  it('ghi nhật ký assignment.regrade, không kèm đáp án', async () => {
+    const { service, repo, events } = await setup();
+    const q0 = fillIn({ acceptedAnswers: ['O(log n)'] });
+    repo.findById.mockResolvedValue(recordOf([q0]));
+    repo.updateSnapshot.mockImplementation(async (_id, mutate) => mutate([q0]));
+    repo.listQuestionAnswers.mockResolvedValue([]);
+
+    await service.addAcceptedAnswer(HA, assignmentId, 0, {
+      answer: 'đáp-án-bí-mật',
+    });
+
+    const auditCalls = events.emit.mock.calls.filter(
+      ([name]) => name === EVENTS.auditAction,
+    );
+    expect(auditCalls).toEqual([
+      [
+        EVENTS.auditAction,
+        {
+          actorId: HA.id,
+          action: 'assignment.regrade',
+          targetId: assignmentId,
+          orgId: ORG,
+        },
+      ],
+    ]);
+    expect(JSON.stringify(auditCalls)).not.toContain('đáp-án-bí-mật');
+  });
+});
+
+describe('AssignmentsPrismaRepository.updateSnapshot và listQuestionAnswers (RB-104)', () => {
+  it('khoá dòng bài giao bằng SELECT FOR UPDATE, gọi mutate và ghi questions mới', async () => {
+    const initial = [
+      {
+        type: 'FILL_IN' as const,
+        text: 'CSC10004?',
+        acceptedAnswers: ['O(log n)'],
+        caseSensitive: false,
+        ignoreDiacritics: false,
+        ignoreWhitespace: true,
+        numeric: false,
+      },
+    ];
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ questions: initial }]),
+      assignment: { update: jest.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      db: {
+        $transaction: jest.fn((run: (client: typeof tx) => unknown) => run(tx)),
+        attemptAnswer: { findMany: jest.fn().mockResolvedValue([]) },
+      },
+    };
+    const repo = new AssignmentsPrismaRepository(
+      prisma as unknown as PrismaService,
+    );
+
+    const updated = await repo.updateSnapshot('assign-1', (qs) => [
+      {
+        ...(qs[0] as (typeof initial)[0]),
+        acceptedAnswers: ['O(log n)', 'log n'],
+      },
+    ]);
+
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.assignment.update).toHaveBeenCalledWith({
+      where: { id: 'assign-1' },
+      data: { questions: updated },
+    });
+    expect(updated).toHaveLength(1);
+  });
+
+  it('không tìm thấy bài trong giao dịch thì ném ASSIGNMENT_NOT_FOUND, không ghi', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      assignment: { update: jest.fn() },
+    };
+    const repo = new AssignmentsPrismaRepository({
+      db: { $transaction: (run: (client: typeof tx) => unknown) => run(tx) },
+    } as unknown as PrismaService);
+
+    await expect(
+      repo.updateSnapshot('missing', (qs) => qs),
+    ).rejects.toMatchObject({ code: 'ASSIGNMENT_NOT_FOUND' });
+    expect(tx.assignment.update).not.toHaveBeenCalled();
+  });
 });
 
 describe('toAttemptResult giải thích đáp án (RB-103)', () => {
