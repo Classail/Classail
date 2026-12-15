@@ -81,7 +81,7 @@ import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { Prisma } from '../../generated/prisma/client';
 import type { LiveParticipant } from '../../generated/prisma/client';
-import { LiveAnswerDto } from './live.dto';
+import { JoinLiveDto, LiveAnswerDto } from './live.dto';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { hashToken } from '../../common/auth/participant-token.decorator';
@@ -4237,6 +4237,55 @@ describe('LiveAnswerDto', () => {
     expect(
       validateSync(plainToInstance(LiveAnswerDto, { choice: 1.5 })),
     ).not.toHaveLength(0);
+  });
+});
+
+describe('JoinLiveDto (RB-40)', () => {
+  it('tên quá 16 ký tự, rỗng hoặc có khoảng trắng thừa qua được DTO để service kiểm sau khi trim; không phải chuỗi vẫn bị chặn', () => {
+    expect(
+      validateSync(
+        plainToInstance(JoinLiveDto, { name: 'Nguyễn Thị Minh Anh HCMUS' }),
+      ),
+    ).toHaveLength(0);
+    expect(
+      validateSync(plainToInstance(JoinLiveDto, { name: '   Minh Anh      ' })),
+    ).toHaveLength(0);
+    expect(
+      validateSync(plainToInstance(JoinLiveDto, { name: '' })),
+    ).toHaveLength(0);
+    expect(
+      validateSync(plainToInstance(JoinLiveDto, { name: 123 })),
+    ).not.toHaveLength(0);
+  });
+
+  it('live mở: tên sau trim quá 16 ký tự trả NAME_INVALID, tên có khoảng trắng thừa nhưng sau trim 1..16 ký tự được nhận', async () => {
+    const longDto = plainToInstance(JoinLiveDto, {
+      name: 'Nguyễn Thị Minh Anh HCMUS',
+    });
+    expect(validateSync(longDto)).toHaveLength(0);
+
+    const paddedDto = plainToInstance(JoinLiveDto, {
+      name: '   Minh Anh      ',
+    });
+    expect(validateSync(paddedDto)).toHaveLength(0);
+
+    const { service, repo } = await setup();
+    const full = repo as unknown as jest.Mocked<LiveRepository>;
+    full.findSessionById.mockResolvedValue(session({ kind: 'OPEN' }));
+    full.listNames = jest.fn().mockResolvedValue([]);
+    full.addParticipant = jest
+      .fn()
+      .mockImplementation(async (row) => participantRow({ name: row.name }));
+
+    await expect(
+      service.join(undefined, session().id, longDto),
+    ).rejects.toMatchObject({
+      code: 'NAME_INVALID',
+      message: 'Tên hiển thị phải có từ 1 đến 16 ký tự.',
+    });
+
+    const joined = await service.join(undefined, session().id, paddedDto);
+    expect(joined.participant.name).toBe('Minh Anh');
   });
 });
 

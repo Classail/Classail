@@ -10,7 +10,6 @@ import {
   IsObject,
   IsString,
   IsUUID,
-  Length,
   Matches,
   Max,
   MaxLength,
@@ -38,7 +37,7 @@ import {
 } from '@aquora/contracts';
 
 // Request DTO của mô-đun live. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
-// DTO chỉ kiểm tra định dạng. Quy tắc theo trạng thái phiên (RB-06, RB-07, RB-36), tên chỉ toàn khoảng trắng
+// DTO chỉ kiểm tra định dạng. Quy tắc theo trạng thái phiên (RB-06, RB-07, RB-36), độ dài tên sau khi trim
 // (RB-40, NAME_INVALID) và giá trị nhân vật có trong danh mục (RB-35) kiểm tra ở service.
 
 export class AvatarInputDto implements AvatarInput {
@@ -188,11 +187,10 @@ export class JoinLiveDto implements JoinLiveRequest {
     minLength: 1,
     maxLength: 16,
     description:
-      'Tên hiển thị 1–16 ký tự. Live lớp ưu tiên trường tên của biểu mẫu, rồi tên tài khoản hoặc tên này (RB-40).',
+      'Tên hiển thị 1–16 ký tự sau khi trim (service trả NAME_INVALID nếu không đạt). Live lớp ưu tiên trường tên của biểu mẫu, rồi tên tài khoản hoặc tên này (RB-40).',
   })
   @IsOptional()
-  @IsString()
-  @Length(1, 16, { message: 'Tên hiển thị từ 1 đến 16 ký tự.' })
+  @IsString({ message: 'Tên hiển thị phải là chữ.' })
   name?: string;
 
   @ApiPropertyOptional({ type: AvatarInputDto })
