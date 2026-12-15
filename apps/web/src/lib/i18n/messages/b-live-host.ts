@@ -35,7 +35,7 @@ export const bLiveHost = defineMessages(
       viewReport: 'Xem báo cáo',
     },
     info: {
-      classKind: 'Live lớp · Cần tài khoản thuộc lớp',
+      classKind: 'Live lớp · Vào bằng PIN, điền MSSV',
       openKind: 'Live mở · Vào bằng PIN',
       autoMode: 'Tự động theo từng người',
       teacherMode: 'Chủ phiên chuyển câu',
@@ -142,7 +142,7 @@ export const bLiveHost = defineMessages(
       body: '{name} sẽ bị loại khỏi sảnh chờ. Người này có thể vào lại bằng tên khác.',
     },
     qr: {
-      classHint: 'Đăng nhập tài khoản thuộc lớp để tham gia.',
+      classHint: 'Không cần tài khoản. Điền MSSV và họ tên để tham gia.',
       openHint: 'Không cần tài khoản. Nhập tên để tham gia.',
     },
     confirm: {
@@ -220,7 +220,7 @@ export const bLiveHost = defineMessages(
       viewReport: 'View report',
     },
     info: {
-      classKind: 'Class live · Class account required',
+      classKind: 'Class live · Join with PIN, enter student ID',
       openKind: 'Open live · Join with PIN',
       autoMode: 'Self-paced',
       teacherMode: 'Host-paced',
@@ -328,7 +328,7 @@ export const bLiveHost = defineMessages(
       body: '{name} will be removed from the lobby. They can rejoin with a different name.',
     },
     qr: {
-      classHint: 'Sign in with a class account to join.',
+      classHint: 'No account needed. Enter your student ID and name to join.',
       openHint: 'No account needed. Enter a name to join.',
     },
     confirm: {
