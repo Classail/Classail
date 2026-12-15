@@ -122,6 +122,12 @@ export const cAdmin = defineMessages(
         'Yêu cầu gửi lại email từ mạng hiện tại đã đạt giới hạn {limit} lần trong {window}.',
       rateLimitedWait:
         'Yêu cầu gửi lại email từ mạng hiện tại đã đạt giới hạn {limit} lần trong {window}. Vui lòng thử lại sau {wait}.',
+      duration: {
+        day: '{count} ngày',
+        hour: '{count} giờ',
+        minute: '{count} phút',
+        second: '{count} giây',
+      },
       alreadyActive: 'Tài khoản này đã được kích hoạt. Vui lòng đăng nhập.',
       notFound: 'Không tìm thấy thông tin kích hoạt cho email này.',
       resendFailed: 'Không thể gửi lại email kích hoạt. Vui lòng thử lại sau.',
@@ -397,6 +403,12 @@ export const cAdmin = defineMessages(
         'Resend requests from this network have reached the limit of {limit} in {window}.',
       rateLimitedWait:
         'Resend requests from this network have reached the limit of {limit} in {window}. Please try again after {wait}.',
+      duration: {
+        day: '{count, plural, one {# day} other {# days}}',
+        hour: '{count, plural, one {# hour} other {# hours}}',
+        minute: '{count, plural, one {# minute} other {# minutes}}',
+        second: '{count, plural, one {# second} other {# seconds}}',
+      },
       alreadyActive: 'This account is already activated. Please sign in.',
       notFound: 'No activation details found for this email.',
       resendFailed:

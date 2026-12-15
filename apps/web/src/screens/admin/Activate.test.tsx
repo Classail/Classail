@@ -132,9 +132,13 @@ describe('ActivatePage: thông báo giới hạn gửi lại email (SCRUM-366)',
 
   it('nói giới hạn thuộc về mạng và lấy thời gian chờ từ Retry-After', async () => {
     render(<ActivatePage />);
-    await userEvent.setup().click(
-      await screen.findByRole('button', { name: tr(cAdmin, 'activate.resend') }),
-    );
+    await userEvent
+      .setup()
+      .click(
+        await screen.findByRole('button', {
+          name: tr(cAdmin, 'activate.resend'),
+        }),
+      );
 
     expect(
       await screen.findByText(

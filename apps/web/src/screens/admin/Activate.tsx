@@ -33,29 +33,30 @@ import {
 } from '@aquora/web-core/supabase';
 import { useSession } from '@aquora/web-core/session';
 import { P } from '../../routes';
-import { useLocale, useT } from '@aquora/web-core/i18n';
+import { useT } from '@aquora/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
+type DurationUnit = 'day' | 'hour' | 'minute' | 'second';
+
 /** Hiển thị thời lượng giới hạn theo các đơn vị lớn nhất; nhận giây từ hợp đồng API. */
-function formatDuration(seconds: number, locale: 'vi' | 'en'): string {
+function formatDuration(
+  seconds: number,
+  formatUnit: (unit: DurationUnit, count: number) => string,
+): string {
   let remaining = Math.max(1, Math.ceil(seconds));
   const units = [
-    { seconds: 86_400, vi: 'ngày', en: 'day' },
-    { seconds: 3_600, vi: 'giờ', en: 'hour' },
-    { seconds: 60, vi: 'phút', en: 'minute' },
-    { seconds: 1, vi: 'giây', en: 'second' },
-  ];
+    { seconds: 86_400, unit: 'day' },
+    { seconds: 3_600, unit: 'hour' },
+    { seconds: 60, unit: 'minute' },
+    { seconds: 1, unit: 'second' },
+  ] as const;
   const parts: string[] = [];
 
   for (const unit of units) {
     const count = Math.floor(remaining / unit.seconds);
     if (count === 0) continue;
     remaining -= count * unit.seconds;
-    const label =
-      locale === 'vi'
-        ? unit.vi
-        : `${unit.en}${count === 1 ? '' : 's'}`;
-    parts.push(`${new Intl.NumberFormat(locale).format(count)} ${label}`);
+    parts.push(formatUnit(unit.unit, count));
     if (parts.length === 2) break;
   }
 
@@ -67,7 +68,19 @@ export function ActivatePage() {
   const { token = '' } = useParams();
   const nav = useNavigate();
   const t = useT(cAdmin);
-  const locale = useLocale((s) => s.locale);
+  const formatDurationLabel = (seconds: number) =>
+    formatDuration(seconds, (unit, count) => {
+      switch (unit) {
+        case 'day':
+          return t('activate.duration.day', { count });
+        case 'hour':
+          return t('activate.duration.hour', { count });
+        case 'minute':
+          return t('activate.duration.minute', { count });
+        case 'second':
+          return t('activate.duration.second', { count });
+      }
+    });
   const load = useSession((s) => s.load);
   const q = useApiQuery(
     ['activation', token],
@@ -126,13 +139,13 @@ export function ActivatePage() {
       if (isApiError(err, 'RATE_LIMITED')) {
         const values = {
           limit: RATE_LIMITS.resendEmail.limit,
-          window: formatDuration(RATE_LIMITS.resendEmail.windowSeconds, locale),
+          window: formatDurationLabel(RATE_LIMITS.resendEmail.windowSeconds),
         };
         setResendError(
           err.retryAfter && err.retryAfter > 0
             ? t('activate.rateLimitedWait', {
                 ...values,
-                wait: formatDuration(err.retryAfter, locale),
+                wait: formatDurationLabel(err.retryAfter),
               })
             : t('activate.rateLimited', values),
         );

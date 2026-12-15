@@ -67,9 +67,9 @@ describe('tr: chữ tiếng Anh có số ít/số nhiều đúng, tiếng Việt
     const limit = RATE_LIMITS.resendEmail.limit;
     const window = '1 giờ';
 
-    expect(
-      tr(cAdmin, 'activate.rateLimited', { limit, window }),
-    ).toContain(`mạng hiện tại đã đạt giới hạn ${limit} lần trong ${window}`);
+    expect(tr(cAdmin, 'activate.rateLimited', { limit, window })).toContain(
+      `mạng hiện tại đã đạt giới hạn ${limit} lần trong ${window}`,
+    );
 
     useLocale.setState({ locale: 'en' });
     expect(
