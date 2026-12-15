@@ -119,7 +119,7 @@ export const cAdmin = defineMessages(
         'Đã gửi lại email kích hoạt mới. Vui lòng kiểm tra hộp thư của bạn.',
       resentToast: 'Đã gửi lại email kích hoạt',
       rateLimited:
-        'Yêu cầu gửi lại email từ mạng hiện tại đã đạt giới hạn {limit} lần trong {window}.',
+        'Yêu cầu gửi lại email từ mạng hiện tại đã đạt giới hạn {limit} lần trong {window}. Vui lòng thử lại sau.',
       rateLimitedWait:
         'Yêu cầu gửi lại email từ mạng hiện tại đã đạt giới hạn {limit} lần trong {window}. Vui lòng thử lại sau {wait}.',
       duration: {
@@ -400,7 +400,7 @@ export const cAdmin = defineMessages(
         'A new activation email has been sent. Please check your inbox.',
       resentToast: 'Activation email sent again',
       rateLimited:
-        'Resend requests from this network have reached the limit of {limit} in {window}.',
+        'Resend requests from this network have reached the limit of {limit} in {window}. Please try again later.',
       rateLimitedWait:
         'Resend requests from this network have reached the limit of {limit} in {window}. Please try again after {wait}.',
       duration: {
