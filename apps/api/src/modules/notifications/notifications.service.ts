@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import type { NotificationView, Paginated } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -42,6 +42,7 @@ const NOTICE: Record<
     roles: Record<InvitationCreatedEvent['role'], string>;
     invitation: (e: InvitationCreatedEvent, role: string) => NoticeText;
     assignmentClosed: (title: string) => NoticeText;
+    activityRegraded: (title: string) => NoticeText;
     classMemberAdded: (e: ClassMemberAddedEvent) => NoticeText;
     essayAiBudgetReached: (e: EssayAiBudgetReachedEvent) => NoticeText;
   }
@@ -55,6 +56,10 @@ const NOTICE: Record<
     assignmentClosed: (title) => ({
       title: `Bài đã đóng: ${title}`,
       text: 'Kết quả của bạn đã được công bố.',
+    }),
+    activityRegraded: (title) => ({
+      title: `Điểm đã được cập nhật: ${title}`,
+      text: 'Giảng viên đã chấm lại bài, điểm của bạn đã tăng.',
     }),
     classMemberAdded: (e) => ({
       title: `Bạn được thêm vào lớp ${e.className}`,
@@ -78,6 +83,10 @@ const NOTICE: Record<
     assignmentClosed: (title) => ({
       title: `Assignment closed: ${title}`,
       text: 'Your results have been released.',
+    }),
+    activityRegraded: (title) => ({
+      title: `Score updated: ${title}`,
+      text: 'Your teacher regraded the activity and your score increased.',
     }),
     classMemberAdded: (e) => ({
       title: `You were added to class ${e.className}`,
@@ -268,8 +277,10 @@ export class NotificationsService {
    */
   @OnEvent(EVENTS.activityRegraded)
   async onActivityRegraded(event: ActivityRegradedEvent): Promise<void> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-249): tạo thông báo "Điểm đã được cập nhật" cho ${event.recipientIds.length} người của ${event.type} ${event.activityId}`,
+    const recipientIds = [...new Set(event.recipientIds)];
+    if (recipientIds.length === 0) return;
+    await this.createForEach(recipientIds, (locale) =>
+      NOTICE[locale].activityRegraded(event.title),
     );
   }
 

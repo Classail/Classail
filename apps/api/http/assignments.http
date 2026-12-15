@@ -129,7 +129,7 @@ Content-Type: application/json
   "status": "OPEN"
 }
 
-### Thêm đáp án chấp nhận cho câu điền số 2 rồi chấm lại (RB-104). Đang làm: 501
+### Thêm đáp án chấp nhận cho câu điền số 2 rồi chấm lại (RB-104)
 # Câu không phải FILL_IN: 422 QUESTION_NOT_FILL_IN. Đáp án đã có (theo cách so của câu): 409 ACCEPTED_ANSWER_EXISTS.
 POST {{baseUrl}}/assignments/{{assignmentId}}/questions/2/accepted-answers
 Authorization: Bearer {{teacherToken}}

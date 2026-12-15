@@ -1,4 +1,8 @@
-import { gradeAnswer, questionTypeOf } from '@aquora/contracts';
+import {
+  gradeAnswer,
+  normalizeFillIn,
+  questionTypeOf,
+} from '@aquora/contracts';
 import type {
   ActivityView,
   AvatarInput,
@@ -121,6 +125,7 @@ export function toQuestionStat(
     percentage: number;
   }[] = [];
   const openEndedAnswers: string[] = [];
+  const fillInCounts = new Map<string, { label: string; count: number }>();
   for (const stored of choices) {
     const answer: AnswerValue | null | undefined =
       typeof stored === 'number' ? { choice: stored } : stored;
@@ -139,6 +144,19 @@ export function toQuestionStat(
       }
       if (questionTypeOf(question) === 'OPEN_ENDED' && 'text' in answer)
         openEndedAnswers.push(answer.text);
+      if (questionTypeOf(question) === 'FILL_IN' && 'text' in answer) {
+        const trimmed = answer.text.trim();
+        if (trimmed) {
+          // Gom theo cách so của câu: hai câu trả lời câu coi là một thì chỉ hiện một dòng (RB-104).
+          const key =
+            question.type === 'FILL_IN'
+              ? normalizeFillIn(trimmed, question)
+              : trimmed;
+          const existing = fillInCounts.get(key);
+          if (existing) existing.count++;
+          else fillInCounts.set(key, { label: trimmed, count: 1 });
+        }
+      }
     }
   }
 
@@ -164,6 +182,19 @@ export function toQuestionStat(
             : 0,
       });
     });
+  } else if (questionTypeOf(question) === 'FILL_IN') {
+    [...fillInCounts.values()]
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+      .forEach(({ label, count }) => {
+        answerDistribution.push({
+          label,
+          count,
+          percentage:
+            answeredCount > 0
+              ? Math.round((count / answeredCount) * 10000) / 100
+              : 0,
+        });
+      });
   }
 
   const result: QuestionStat = {

@@ -1,4 +1,4 @@
-import { Injectable, NotImplementedException, Optional } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import {
   LIVE_LIMITS,
   type AnyQuestionSnapshot,
@@ -787,7 +787,7 @@ export class LivePrismaRepository implements LiveRepository {
     });
   }
 
-  applyAcceptedAnswer(
+  async applyAcceptedAnswer(
     sessionId: string,
     questionIndex: number,
     mutate: (questions: AnyQuestionSnapshot[]) => AnyQuestionSnapshot[],
@@ -799,8 +799,65 @@ export class LivePrismaRepository implements LiveRepository {
     questions: AnyQuestionSnapshot[];
     improved: { participantId: string; accountId: string | null }[];
   }> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-249): $transaction: khoá phiên ${sessionId}, ${mutate.name || 'mutate'} bản chụp, ghi questions, ${regrade.name || 'regrade'} live_answers câu ${questionIndex}; sau commit gọi bumpSession`,
-    );
+    const result = await this.prisma.db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<
+        Array<{ status: string; questions: Prisma.JsonValue }>
+      >`
+        SELECT status, questions FROM live_sessions WHERE id = ${sessionId}::uuid FOR UPDATE
+      `;
+      if (rows.length === 0)
+        throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
+      if (rows[0].status !== 'ENDED')
+        throw new AppError(
+          'LIVE_NOT_ENDED',
+          'Chỉ chấm lại được sau khi phiên kết thúc.',
+        );
+      const current = rows[0].questions as unknown as AnyQuestionSnapshot[];
+      const next = mutate(current);
+      await tx.liveSession.update({
+        where: { id: sessionId },
+        data: { questions: next as unknown as Prisma.InputJsonValue },
+      });
+      const updatedQuestion = next[questionIndex];
+      const answers = await tx.liveAnswer.findMany({
+        where: {
+          questionIndex,
+          participant: { sessionId, kickedAt: null },
+        },
+        include: {
+          participant: {
+            select: { id: true, accountId: true, linkedAccountId: true },
+          },
+        },
+      });
+      const improved: { participantId: string; accountId: string | null }[] =
+        [];
+      for (const row of answers) {
+        const graded = regrade(updatedQuestion, row);
+        if (graded.correct !== row.correct || graded.points !== row.points) {
+          await tx.liveAnswer.update({
+            where: {
+              participantId_questionIndex: {
+                participantId: row.participantId,
+                questionIndex: row.questionIndex,
+              },
+            },
+            data: { correct: graded.correct, points: graded.points },
+          });
+        }
+        if (row.correct !== true && graded.correct === true) {
+          improved.push({
+            participantId: row.participantId,
+            accountId:
+              row.participant.linkedAccountId ??
+              row.participant.accountId ??
+              null,
+          });
+        }
+      }
+      return { questions: next, improved };
+    });
+    await this.bumpSession(sessionId);
+    return result;
   }
 }

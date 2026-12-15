@@ -1,15 +1,19 @@
-import { Inject, Injectable, NotImplementedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
+  POINTS_PER_CORRECT,
   correctAnswerOf,
+  gradeAnswer,
   isGradedType,
   questionTypeOf,
+  readAnswerValue,
   validateAnswerValue,
   type AnswerValue,
 } from '@aquora/contracts';
 import { defaultScorer } from '../../common/scoring';
 import {
+  appendFillInAcceptedAnswer,
   toQuestionSnapshot,
   toQuestionForPlayer as questionForPlayer,
 } from '../../common/questions';
@@ -47,6 +51,7 @@ import {
 import { AppError } from '../../common/errors/app-error';
 import {
   EVENTS,
+  type ActivityRegradedEvent,
   type AuditActionEvent,
   type LiveChangedEvent,
 } from '../../common/events';
@@ -731,9 +736,79 @@ export class LiveService {
     index: number,
     dto: AddLiveAcceptedAnswerDto,
   ): Promise<AcceptedAnswerRegradeResult> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-249): ${user.id} thêm đáp án (${dto.answer.length} ký tự) cho câu ${index} của phiên ${sessionId}`,
+    const session = await this.findHostedSession(user, sessionId);
+    if (session.status !== 'ENDED')
+      throw new AppError(
+        'LIVE_NOT_ENDED',
+        'Chỉ chấm lại được sau khi phiên kết thúc.',
+      );
+    const snapshot = readSnapshot(session);
+    if (!Number.isInteger(index) || index < 0 || index >= snapshot.length)
+      throw new AppError(
+        'VALIDATION_FAILED',
+        'Chỉ số câu hỏi phải nằm trong phạm vi của bài.',
+      );
+    if (questionTypeOf(snapshot[index]) !== 'FILL_IN')
+      throw new AppError(
+        'QUESTION_NOT_FILL_IN',
+        'Chỉ thêm được đáp án cho câu điền.',
+      );
+
+    const { questions, improved } = await this.repo.applyAcceptedAnswer(
+      sessionId,
+      index,
+      (current) =>
+        appendFillInAcceptedAnswer(current, index, dto.answer).nextQuestions,
+      (question, answer) => {
+        if (answer.correct === true)
+          return { correct: true, points: answer.points };
+        const value =
+          readAnswerValue(answer.response) ??
+          (answer.choice !== null ? { choice: answer.choice } : null);
+        const grade = gradeAnswer(question, value);
+        if (grade === 'UNGRADED') return { correct: null, points: 0 };
+        if (grade === 'CORRECT')
+          return { correct: true, points: POINTS_PER_CORRECT };
+        return { correct: false, points: 0 };
+      },
     );
+
+    this.audit(
+      user.id,
+      'live.regrade',
+      sessionId,
+      session.classroom?.orgId ?? null,
+    );
+    const recipientIds = [
+      ...new Set(
+        improved
+          .map((item) => item.accountId)
+          .filter((id): id is string => id !== null),
+      ),
+    ];
+    if (recipientIds.length > 0) {
+      const event: ActivityRegradedEvent = {
+        type: 'LIVE',
+        activityId: sessionId,
+        title: session.title,
+        recipientIds,
+      };
+      this.events.emit(EVENTS.activityRegraded, event);
+    }
+    this.emitChanged(sessionId, 'session.updated');
+
+    const updatedQuestion = questions[index];
+    const acceptedAnswers =
+      updatedQuestion.type === 'FILL_IN'
+        ? [...updatedQuestion.acceptedAnswers]
+        : [];
+    return {
+      activityId: sessionId,
+      type: 'LIVE',
+      questionIndex: index,
+      acceptedAnswers,
+      changedCount: improved.length,
+    };
   }
 
   /**
