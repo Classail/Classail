@@ -1,6 +1,7 @@
 import { RATE_LIMITS } from '@aquora/contracts';
 import { tr, useLocale } from '@aquora/web-core/i18n';
 import { aAccount } from './messages/a-account';
+import { bLiveHost } from './messages/b-live-host';
 import { cAdmin } from './messages/c-admin';
 import { cLearner } from './messages/c-learner';
 import { dQuizHost } from './messages/d-quiz-host';
@@ -73,5 +74,17 @@ describe('tr: chữ tiếng Anh có số ít/số nhiều đúng, tiếng Việt
     expect(tr(cAdmin, 'activate.rateLimited', { limit })).toContain(
       `(up to ${limit})`,
     );
+  });
+
+  it('màn host và hộp QR live lớp mô tả vào bằng PIN và MSSV, không đòi đăng nhập tài khoản (RB-58)', () => {
+    expect(bLiveHost.vi.info.classKind).toContain('MSSV');
+    expect(bLiveHost.vi.info.classKind).not.toMatch(/tài khoản/i);
+    expect(bLiveHost.vi.qr.classHint).toMatch(/không cần tài khoản/i);
+    expect(bLiveHost.vi.qr.classHint).toContain('MSSV');
+
+    expect(bLiveHost.en.info.classKind).toMatch(/student ID/i);
+    expect(bLiveHost.en.info.classKind).not.toMatch(/account required/i);
+    expect(bLiveHost.en.qr.classHint).toMatch(/no account needed/i);
+    expect(bLiveHost.en.qr.classHint).toMatch(/student ID/i);
   });
 });
