@@ -1,10 +1,12 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { AnswerValue, AnyQuestionSnapshot } from '@aquora/contracts';
+import { AppError } from '../../common/errors/app-error';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   AssignmentListFilter,
   AssignmentListItem,
+  AssignmentQuestionAnswer,
   AssignmentRecord,
   AssignmentRecipientProgress,
   AssignmentsRepository,
@@ -536,9 +538,40 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     assignmentId: string,
     mutate: (questions: AnyQuestionSnapshot[]) => AnyQuestionSnapshot[],
   ): Promise<AnyQuestionSnapshot[]> {
-    throw new NotImplementedException(
-      `TODO(SCRUM-249): $transaction: SELECT … FOR UPDATE bài ${assignmentId}, ${mutate.name || 'mutate'}(questions), assignment.update questions`,
-    );
+    return this.prisma.db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ questions: Prisma.JsonValue }>>`
+        SELECT questions FROM assignments WHERE id = ${assignmentId}::uuid FOR UPDATE
+      `;
+      if (rows.length === 0)
+        throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
+      const current = rows[0].questions as unknown as AnyQuestionSnapshot[];
+      const next = mutate(current);
+      await tx.assignment.update({
+        where: { id: assignmentId },
+        data: { questions: next as unknown as Prisma.InputJsonValue },
+      });
+      return next;
+    });
+  }
+
+  async listQuestionAnswers(
+    assignmentId: string,
+    questionIndex: number,
+  ): Promise<AssignmentQuestionAnswer[]> {
+    const rows = await this.prisma.db.attemptAnswer.findMany({
+      where: { questionIndex, attempt: { assignmentId } },
+      select: {
+        choice: true,
+        response: true,
+        attempt: { select: { accountId: true, status: true } },
+      },
+    });
+    return rows.map((row) => ({
+      accountId: row.attempt.accountId,
+      attemptStatus: row.attempt.status,
+      choice: row.choice,
+      response: row.response,
+    }));
   }
 
   closeAttemptIfExpired(
