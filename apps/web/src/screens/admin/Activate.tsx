@@ -36,11 +36,51 @@ import { P } from '../../routes';
 import { useT } from '@aquora/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
+type DurationUnit = 'day' | 'hour' | 'minute' | 'second';
+
+/** Hiển thị thời lượng giới hạn theo các đơn vị lớn nhất; nhận giây từ hợp đồng API. */
+function formatDuration(
+  seconds: number,
+  formatUnit: (unit: DurationUnit, count: number) => string,
+): string {
+  let remaining = Math.max(1, Math.ceil(seconds));
+  const units = [
+    { seconds: 86_400, unit: 'day' },
+    { seconds: 3_600, unit: 'hour' },
+    { seconds: 60, unit: 'minute' },
+    { seconds: 1, unit: 'second' },
+  ] as const;
+  const parts: string[] = [];
+
+  for (const unit of units) {
+    const count = Math.floor(remaining / unit.seconds);
+    if (count === 0) continue;
+    remaining -= count * unit.seconds;
+    parts.push(formatUnit(unit.unit, count));
+    if (parts.length === 2) break;
+  }
+
+  return parts.join(' ');
+}
+
 /** I-02 Kích hoạt tài khoản (TH2): email cố định, đặt tên hiển thị và mật khẩu, rồi sang I-01 hoặc vào lớp. Route mở. */
 export function ActivatePage() {
   const { token = '' } = useParams();
   const nav = useNavigate();
   const t = useT(cAdmin);
+  const formatDurationLabel = (seconds: number) =>
+    formatDuration(seconds, (unit, count) => {
+      switch (unit) {
+        case 'day':
+          return t('activate.duration.day', { count });
+        case 'hour':
+          return t('activate.duration.hour', { count });
+        case 'minute':
+          return t('activate.duration.minute', { count });
+        case 'second':
+          return t('activate.duration.second', { count });
+      }
+    });
   const load = useSession((s) => s.load);
   const q = useApiQuery(
     ['activation', token],
@@ -97,10 +137,17 @@ export function ActivatePage() {
       toast(t('activate.resentToast'));
     } catch (err) {
       if (isApiError(err, 'RATE_LIMITED')) {
+        const values = {
+          limit: RATE_LIMITS.resendEmail.limit,
+          window: formatDurationLabel(RATE_LIMITS.resendEmail.windowSeconds),
+        };
         setResendError(
-          t('activate.rateLimited', {
-            limit: RATE_LIMITS.resendEmail.limit,
-          }),
+          err.retryAfter && err.retryAfter > 0
+            ? t('activate.rateLimitedWait', {
+                ...values,
+                wait: formatDurationLabel(err.retryAfter),
+              })
+            : t('activate.rateLimited', values),
         );
       } else if (isApiError(err, 'INVITATION_ALREADY_ANSWERED')) {
         setResendError(t('activate.alreadyActive'));
