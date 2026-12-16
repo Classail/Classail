@@ -197,10 +197,54 @@ export class Env {
   @IsString()
   ESSAY_AI_THINKING?: string;
 
-  /** Mô hình Gemini kiểm duyệt quiz trước khi công khai; mặc định gemini-3.5-flash-lite (RB-99). */
+  /**
+   * Nhà cung cấp AI kiểm duyệt quiz trước khi công khai (RB-99, ADR-0010): gemini (dùng GEMINI_API_KEY) hoặc
+   * openai-compatible (API kiểu OpenAI: Ollama tự chạy, Cloudflare Workers AI, Groq…). Bỏ trống thì không kiểm bằng
+   * AI dù có khoá nào: mọi quiz bật Công khai chờ người duyệt.
+   */
+  @IsOptional()
+  @IsIn(['gemini', 'openai-compatible'], {
+    message: 'chỉ nhận gemini, openai-compatible hoặc để trống',
+  })
+  QUIZ_MODERATION_PROVIDER?: 'gemini' | 'openai-compatible';
+
+  /**
+   * Mô hình kiểm duyệt quiz của nhà cung cấp đã chọn. gemini: mặc định gemini-3.5-flash-lite; openai-compatible: bắt
+   * buộc (ví dụ gemma4:26b-a4b với Ollama).
+   */
   @IsOptional()
   @IsString()
   QUIZ_MODERATION_MODEL?: string;
+
+  /**
+   * Địa chỉ gốc API kiểu OpenAI khi QUIZ_MODERATION_PROVIDER=openai-compatible, tới trước /chat/completions (ví dụ
+   * http://localhost:11434/v1 với Ollama). Bắt buộc với openai-compatible.
+   */
+  @IsOptional()
+  @IsString()
+  QUIZ_MODERATION_BASE_URL?: string;
+
+  /** Khoá API kiểu OpenAI (gửi Bearer). Chỉ ở máy chủ, không commit; Ollama tự chạy thì bỏ trống. */
+  @IsOptional()
+  @IsString()
+  QUIZ_MODERATION_API_KEY?: string;
+
+  /**
+   * Mức suy nghĩ gửi kèm (`reasoning_effort` kiểu OpenAI) với openai-compatible: none, low, medium, high. Bỏ trống thì
+   * theo mặc định của mô hình. Mô hình suy luận (Gemma 4, Qwen3, gpt-oss) đặt none để kiểm nhanh hơn nhiều lần.
+   */
+  @IsOptional()
+  @IsIn(['none', 'low', 'medium', 'high'], {
+    message: 'chỉ nhận none, low, medium, high hoặc để trống',
+  })
+  QUIZ_MODERATION_REASONING_EFFORT?: 'none' | 'low' | 'medium' | 'high';
+
+  /** Thời gian chờ tối đa một lần kiểm (ms) với openai-compatible; bỏ trống hay 0 thì 20000. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  QUIZ_MODERATION_TIMEOUT_MS?: number;
 
   /** Hạn mức chi phí AI mỗi bài và mỗi tháng (USD); mặc định AI_GRADING_LIMITS ở contracts (RB-81). */
   @IsOptional()
