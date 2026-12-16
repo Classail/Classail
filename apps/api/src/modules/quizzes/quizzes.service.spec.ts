@@ -1,14 +1,25 @@
+import { VersioningType } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Request, Response, NextFunction } from 'express';
+import sharp from 'sharp';
 import type { AnyQuestionInput, QuizIssue } from '@aquora/contracts';
 import {
   QUESTION_TYPES,
   QUESTION_IMPORT_COLUMNS,
+  QUIZ_COVER_MAX_BYTES,
   QUIZ_MAX_QUESTIONS,
 } from '@aquora/contracts';
 import { Workbook } from 'exceljs';
 import { QUESTION_IMPORT_LIMITS } from '@aquora/contracts';
+import { ProblemDetailsFilter } from '../../common/errors/problem-details.filter';
+import { R2StorageService } from '../../infrastructure/r2/r2-storage.service';
+import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
+import { QuizImportController } from './quiz-import.controller';
 import { QuestionImportParser } from './quiz-import.parser';
 import { QuizImportService } from './quiz-import.service';
+import { QuizzesController } from './quizzes.controller';
 import { createValidationPipe } from '../../common/http/validation-pipe';
 import { Test } from '@nestjs/testing';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -27,7 +38,10 @@ import {
 import { toQuizSummary, validateQuestionInput } from './quizzes.mapper';
 import { QuizzesService } from './quizzes.service';
 import { QUIZ_MODERATOR, QuizModeratorError } from './quiz-moderator';
-import { QUIZ_COVER_IMAGE_STORE } from './quiz-cover.image-store';
+import {
+  BucketQuizCoverImageStore,
+  QUIZ_COVER_IMAGE_STORE,
+} from './quiz-cover.image-store';
 
 // Mẫu unit test cho service: repository là đối tượng giả (jest.fn), không cần database.
 // Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong.
@@ -3449,5 +3463,462 @@ describe('QuizzesPrismaRepository.countOpenActivities (RB-45)', () => {
       [{ quizId: OTHER_QUIZ_ID, status: 'WAITING' }],
     );
     await expect(repo.countOpenActivities(QUIZ_ID)).resolves.toBe(0);
+  });
+});
+
+/** Chèn các đoạn COM (FF FE) ngay sau SOI của JPEG để tạo ảnh JPEG hợp lệ đúng kích thước byte mong muốn. */
+function padJpegToExactSize(jpeg: Buffer, targetBytes: number): Buffer {
+  const segments: Buffer[] = [jpeg.subarray(0, 2)];
+  let remaining = targetBytes - jpeg.length;
+  while (remaining > 0) {
+    const payloadLength =
+      remaining <= 65537 ? remaining - 4 : Math.min(65533, remaining - 8);
+    const header = Buffer.from([
+      0xff,
+      0xfe,
+      ((payloadLength + 2) >> 8) & 0xff,
+      (payloadLength + 2) & 0xff,
+    ]);
+    segments.push(header, Buffer.alloc(payloadLength));
+    remaining -= 4 + payloadLength;
+  }
+  segments.push(jpeg.subarray(2));
+  const padded = Buffer.concat(segments);
+  expect(padded.length).toBe(targetBytes);
+  return padded;
+}
+
+function makeSampleImage() {
+  return sharp({
+    create: {
+      width: 16,
+      height: 16,
+      channels: 3,
+      background: { r: 24, g: 120, b: 192 },
+    },
+  });
+}
+
+describe('BucketQuizCoverImageStore định dạng ảnh thật (RB-101)', () => {
+  function setupStore() {
+    const bucket = {
+      upload: jest.fn().mockResolvedValue({ error: null }),
+      createSignedUrl: jest.fn().mockResolvedValue({
+        data: { signedUrl: 'https://storage.test/cover.webp?token=t' },
+        error: null,
+      }),
+      createSignedUrls: jest.fn().mockResolvedValue({ data: [], error: null }),
+      copy: jest.fn().mockResolvedValue({ error: null }),
+      remove: jest.fn().mockResolvedValue({ error: null }),
+    };
+    const supabase = {
+      bucket: jest.fn().mockReturnValue(bucket),
+    } as unknown as SupabaseAdminService;
+    const r2 = { isConfigured: false } as unknown as R2StorageService;
+    const clock = { now: () => NOW } as ClockService;
+    const store = new BucketQuizCoverImageStore(supabase, r2, clock);
+    return { store, bucket };
+  }
+
+  it('nhận JPEG, PNG, WebP thật và lưu dưới dạng WebP vào kho ảnh', async () => {
+    const { store, bucket } = setupStore();
+    const samples = [
+      await makeSampleImage().jpeg().toBuffer(),
+      await makeSampleImage().png().toBuffer(),
+      await makeSampleImage().webp().toBuffer(),
+    ];
+
+    for (const sample of samples) {
+      bucket.upload.mockClear();
+      const path = await store.put(quiz().id, sample);
+      expect(path).toMatch(new RegExp(`^${quiz().id}/.+\\.webp$`));
+      expect(bucket.upload).toHaveBeenCalledTimes(1);
+      const uploaded = bucket.upload.mock.calls[0][1] as Buffer;
+      expect((await sharp(uploaded).metadata()).format).toBe('webp');
+    }
+  });
+
+  it('từ chối GIF, SVG và TIFF bằng QUIZ_COVER_INVALID, không tải lên kho ảnh', async () => {
+    const { store, bucket } = setupStore();
+    const gif = await makeSampleImage().gif().toBuffer();
+    const tiff = await makeSampleImage().tiff().toBuffer();
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#0055aa"/></svg>',
+    );
+    const svgXml = Buffer.from(
+      '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#0055aa"/></svg>',
+    );
+
+    for (const bad of [gif, svg, svgXml, tiff]) {
+      await expect(store.put(quiz().id, bad)).rejects.toMatchObject({
+        status: 422,
+        code: 'QUIZ_COVER_INVALID',
+        detail: 'Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB.',
+      });
+    }
+    expect(bucket.upload).not.toHaveBeenCalled();
+  });
+
+  it('tệp PDF đổi đuôi hoặc PNG cụt byte ném lỗi không phải AppError để service báo không đọc được ảnh', async () => {
+    const { store, bucket } = setupStore();
+    const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF');
+    const truncatedPng = (await makeSampleImage().png().toBuffer()).subarray(
+      0,
+      24,
+    );
+
+    for (const broken of [pdf, truncatedPng]) {
+      let caught: unknown;
+      try {
+        await store.put(quiz().id, broken);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(Error);
+      expect(caught).not.toBeInstanceOf(AppError);
+    }
+    expect(bucket.upload).not.toHaveBeenCalled();
+  });
+});
+
+describe('HTTP multipart ảnh bìa và nhập câu hỏi (RB-61, RB-101, AC-40)', () => {
+  async function withUploadApp(
+    run: (ctx: {
+      api: string;
+      repo: jest.Mocked<QuizzesRepository>;
+      bucket: {
+        upload: jest.Mock;
+        createSignedUrl: jest.Mock;
+        remove: jest.Mock;
+      };
+    }) => Promise<void>,
+  ) {
+    const repo: jest.Mocked<QuizzesRepository> = {
+      listByOwner: jest.fn(),
+      findById: jest.fn(),
+      createDraft: jest.fn(),
+      saveDraft: jest.fn(),
+      setVisibility: jest.fn(),
+      publish: jest.fn(),
+      findRevisionOf: jest.fn(),
+      countActivities: jest.fn(),
+      countOpenActivities: jest.fn().mockResolvedValue(0),
+      applyRevision: jest.fn(),
+      delete: jest.fn(),
+      latestModeration: jest.fn().mockResolvedValue(null),
+      recordModeration: jest.fn(),
+      applyModerationResult: jest.fn().mockResolvedValue(true),
+      withdrawPendingModerations: jest.fn(),
+      logModerationCall: jest.fn().mockResolvedValue(undefined),
+      setCoverImagePath: jest.fn(),
+      ratingStats: jest.fn().mockResolvedValue(new Map()),
+    };
+    const bucket = {
+      upload: jest.fn().mockResolvedValue({ error: null }),
+      createSignedUrl: jest.fn().mockResolvedValue({
+        data: { signedUrl: 'https://storage.test/cover.webp?token=t' },
+        error: null,
+      }),
+      createSignedUrls: jest.fn().mockResolvedValue({ data: [], error: null }),
+      copy: jest.fn().mockResolvedValue({ error: null }),
+      remove: jest.fn().mockResolvedValue({ error: null }),
+    };
+    const supabase = {
+      bucket: jest.fn().mockReturnValue(bucket),
+    } as unknown as SupabaseAdminService;
+    const r2 = { isConfigured: false } as unknown as R2StorageService;
+    const clock = { now: () => NOW } as ClockService;
+    const coverStore = new BucketQuizCoverImageStore(supabase, r2, clock);
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [QuizImportController, QuizzesController],
+      providers: [
+        { provide: APP_FILTER, useClass: ProblemDetailsFilter },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        QuizzesService,
+        QuizzesPolicy,
+        QuizImportService,
+        QuestionImportParser,
+        { provide: QUIZZES_REPOSITORY, useValue: repo },
+        { provide: ClockService, useValue: clock },
+        {
+          provide: QUIZ_MODERATOR,
+          useValue: { configured: false, check: jest.fn() },
+        },
+        { provide: QUIZ_COVER_IMAGE_STORE, useValue: coverStore },
+      ],
+    }).compile();
+
+    const app = moduleRef.createNestApplication<NestExpressApplication>({
+      logger: false,
+    });
+    app.setGlobalPrefix('api');
+    app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+    app.useGlobalPipes(createValidationPipe());
+    app.use(
+      (
+        req: Request & { user?: AuthUser },
+        _res: Response,
+        next: NextFunction,
+      ) => {
+        req.user = HA;
+        next();
+      },
+    );
+    await app.listen(0, '127.0.0.1');
+    try {
+      await run({ api: `${await app.getUrl()}/api/v1`, repo, bucket });
+    } finally {
+      await app.close();
+    }
+  }
+
+  async function sendMultipart(
+    url: string,
+    method: 'PUT' | 'POST',
+    form: FormData,
+  ) {
+    const res = await fetch(url, { method, body: form });
+    return {
+      status: res.status,
+      contentType: res.headers.get('content-type') ?? '',
+      body: (await res.json()) as Record<string, unknown>,
+    };
+  }
+
+  it('PUT /quizzes/:id/cover: ảnh 3 MB và 2 MB + 1 byte trả 422 QUIZ_COVER_INVALID bằng tiếng Việt', async () => {
+    await withUploadApp(async ({ api, repo, bucket }) => {
+      repo.findById.mockResolvedValue(quiz());
+      const basePng = await makeSampleImage().png().toBuffer();
+
+      for (const size of [3 * 1024 * 1024, QUIZ_COVER_MAX_BYTES + 1]) {
+        const oversized = Buffer.concat([
+          basePng,
+          Buffer.alloc(size - basePng.length),
+        ]);
+        const form = new FormData();
+        form.append(
+          'file',
+          new Blob([oversized], { type: 'image/png' }),
+          'cover.png',
+        );
+        const res = await sendMultipart(
+          `${api}/quizzes/${quiz().id}/cover`,
+          'PUT',
+          form,
+        );
+        expect(res.status).toBe(422);
+        expect(res.contentType).toContain('application/problem+json');
+        expect(res.body).toMatchObject({
+          status: 422,
+          code: 'QUIZ_COVER_INVALID',
+          detail: 'Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB.',
+        });
+      }
+      expect(bucket.upload).not.toHaveBeenCalled();
+    });
+  });
+
+  it('PUT /quizzes/:id/cover: ảnh JPEG hợp lệ đúng 2 MB được nhận và lưu WebP', async () => {
+    await withUploadApp(async ({ api, repo, bucket }) => {
+      let storedPath: string | null = null;
+      repo.findById.mockImplementation(async () =>
+        quiz({ coverImagePath: storedPath }),
+      );
+      repo.setCoverImagePath.mockImplementation(async (_id, path) => {
+        storedPath = path;
+        return quiz({ coverImagePath: path });
+      });
+
+      const exact2MbJpeg = padJpegToExactSize(
+        await makeSampleImage().jpeg().toBuffer(),
+        QUIZ_COVER_MAX_BYTES,
+      );
+      const form = new FormData();
+      form.append(
+        'file',
+        new Blob([exact2MbJpeg], { type: 'image/jpeg' }),
+        'cover.jpg',
+      );
+      const res = await sendMultipart(
+        `${api}/quizzes/${quiz().id}/cover`,
+        'PUT',
+        form,
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body.coverImageUrl).toBe(
+        'https://storage.test/cover.webp?token=t',
+      );
+      expect(bucket.upload).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('PUT /quizzes/:id/cover: GIF hoặc SVG đổi tên cover.jpg (image/jpeg) bị từ chối bằng 422 QUIZ_COVER_INVALID; PDF báo không đọc được', async () => {
+    await withUploadApp(async ({ api, repo, bucket }) => {
+      repo.findById.mockResolvedValue(quiz());
+      const gif = await makeSampleImage().gif().toBuffer();
+      const svg = Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#0055aa"/></svg>',
+      );
+      const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF');
+
+      for (const spoofed of [gif, svg]) {
+        const form = new FormData();
+        form.append(
+          'file',
+          new Blob([spoofed], { type: 'image/jpeg' }),
+          'cover.jpg',
+        );
+        const res = await sendMultipart(
+          `${api}/quizzes/${quiz().id}/cover`,
+          'PUT',
+          form,
+        );
+        expect(res.status).toBe(422);
+        expect(res.contentType).toContain('application/problem+json');
+        expect(res.body).toMatchObject({
+          status: 422,
+          code: 'QUIZ_COVER_INVALID',
+          detail: 'Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB.',
+        });
+      }
+
+      const pdfForm = new FormData();
+      pdfForm.append(
+        'file',
+        new Blob([pdf], { type: 'image/jpeg' }),
+        'cover.jpg',
+      );
+      const pdfRes = await sendMultipart(
+        `${api}/quizzes/${quiz().id}/cover`,
+        'PUT',
+        pdfForm,
+      );
+      expect(pdfRes.status).toBe(422);
+      expect(pdfRes.body).toMatchObject({
+        status: 422,
+        code: 'QUIZ_COVER_INVALID',
+        detail: 'Không đọc được ảnh này.',
+      });
+
+      expect(bucket.upload).not.toHaveBeenCalled();
+      expect(repo.setCoverImagePath).not.toHaveBeenCalled();
+    });
+  });
+
+  it('POST /quizzes/import/preview, /import và /:id/import: tệp > 2 MB trả 413 IMPORT_FILE_TOO_LARGE; đúng 2 MB vẫn đọc được', async () => {
+    await withUploadApp(async ({ api }) => {
+      const csvHeader = `${QUESTION_IMPORT_COLUMNS.join(',')}\n`;
+      const csvRow = 'SINGLE_CHOICE,CSC10004 câu hỏi kiểm thử,A,B,C,D,,,A\n';
+      const csv3Mb = Buffer.from(
+        csvHeader + csvRow.repeat(Math.ceil((3 * 1024 * 1024) / csvRow.length)),
+        'utf8',
+      );
+      const csv2MbPlus1 = Buffer.from(
+        csvHeader +
+          csvRow.repeat(
+            Math.ceil((QUESTION_IMPORT_LIMITS.maxBytes + 1) / csvRow.length),
+          ),
+        'utf8',
+      ).subarray(0, QUESTION_IMPORT_LIMITS.maxBytes + 1);
+
+      // Preview 3 MB và 2 MB + 1 byte -> 413 IMPORT_FILE_TOO_LARGE
+      for (const payload of [csv3Mb, csv2MbPlus1]) {
+        const form = new FormData();
+        form.append(
+          'file',
+          new Blob([payload], { type: 'text/csv' }),
+          'CSC10004.csv',
+        );
+        const res = await sendMultipart(
+          `${api}/quizzes/import/preview`,
+          'POST',
+          form,
+        );
+        expect(res.status).toBe(413);
+        expect(res.contentType).toContain('application/problem+json');
+        expect(res.body).toMatchObject({
+          status: 413,
+          code: 'IMPORT_FILE_TOO_LARGE',
+          detail: 'File tối đa 2 MB.',
+        });
+      }
+
+      // POST /quizzes/import với 3 MB -> 413 IMPORT_FILE_TOO_LARGE
+      const newQuizForm = new FormData();
+      newQuizForm.append(
+        'file',
+        new Blob([csv3Mb], { type: 'text/csv' }),
+        'CSC10004.csv',
+      );
+      const newQuizRes = await sendMultipart(
+        `${api}/quizzes/import`,
+        'POST',
+        newQuizForm,
+      );
+      expect(newQuizRes.status).toBe(413);
+      expect(newQuizRes.body).toMatchObject({
+        status: 413,
+        code: 'IMPORT_FILE_TOO_LARGE',
+        detail: 'File tối đa 2 MB.',
+      });
+
+      // POST /quizzes/:id/import gửi file trước version -> vẫn phải trả 413 IMPORT_FILE_TOO_LARGE, không bị ValidationPipe biến thành 400
+      const appendForm = new FormData();
+      appendForm.append(
+        'file',
+        new Blob([csv3Mb], { type: 'text/csv' }),
+        'CSC10004.csv',
+      );
+      appendForm.append('version', '1');
+      const appendRes = await sendMultipart(
+        `${api}/quizzes/${quiz().id}/import`,
+        'POST',
+        appendForm,
+      );
+      expect(appendRes.status).toBe(413);
+      expect(appendRes.body).toMatchObject({
+        status: 413,
+        code: 'IMPORT_FILE_TOO_LARGE',
+        detail: 'File tối đa 2 MB.',
+      });
+
+      // Tệp JSON hợp lệ đúng 2 MB (2.097.152 byte) phải qua được biên giới hạn
+      const jsonCore = JSON.stringify([
+        {
+          type: 'SINGLE_CHOICE',
+          text: 'CSC10004: độ phức tạp tìm kiếm cây AVL?',
+          options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+          correctIndex: 1,
+        },
+      ]);
+      const exact2MbJson = Buffer.from(
+        jsonCore +
+          ' '.repeat(
+            QUESTION_IMPORT_LIMITS.maxBytes -
+              Buffer.byteLength(jsonCore, 'utf8'),
+          ),
+        'utf8',
+      );
+      expect(exact2MbJson.length).toBe(QUESTION_IMPORT_LIMITS.maxBytes);
+      const exactForm = new FormData();
+      exactForm.append(
+        'file',
+        new Blob([exact2MbJson], { type: 'application/json' }),
+        'CSC10004.json',
+      );
+      const exactRes = await sendMultipart(
+        `${api}/quizzes/import/preview`,
+        'POST',
+        exactForm,
+      );
+      expect(exactRes.status).toBe(200);
+      expect(exactRes.body).toMatchObject({
+        format: 'json',
+        issues: [],
+      });
+      expect(exactRes.body.questions).toHaveLength(1);
+    });
   });
 });

@@ -1,11 +1,15 @@
 import {
   Body,
+  type CallHandler,
   Controller,
+  type ExecutionContext,
   Get,
   HttpCode,
   HttpStatus,
+  type NestInterceptor,
   Param,
   ParseUUIDPipe,
+  PayloadTooLargeException,
   Post,
   StreamableFile,
   UploadedFile,
@@ -14,6 +18,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { catchError, throwError } from 'rxjs';
 import {
   IsIn,
   IsInt,
@@ -31,15 +36,36 @@ import {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { AppError } from '../../common/errors/app-error';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
+  IMPORT_FILE_TOO_LARGE_MESSAGE,
   QuizImportService,
   type UploadedImportFile,
 } from './quiz-import.service';
 
+// Chặn sớm ngay mốc 2 MB và đổi PayloadTooLargeException của multer sang 413 IMPORT_FILE_TOO_LARGE (RB-61).
 const fileUpload = FileInterceptor('file', {
-  limits: { fileSize: QUESTION_IMPORT_LIMITS.maxBytes + 1, files: 1 },
+  limits: { fileSize: QUESTION_IMPORT_LIMITS.maxBytes, files: 1 },
 });
+const importTooLarge: NestInterceptor = {
+  intercept(_context: ExecutionContext, next: CallHandler) {
+    return next
+      .handle()
+      .pipe(
+        catchError((error: unknown) =>
+          throwError(() =>
+            error instanceof PayloadTooLargeException
+              ? new AppError(
+                  'IMPORT_FILE_TOO_LARGE',
+                  IMPORT_FILE_TOO_LARGE_MESSAGE,
+                )
+              : error,
+          ),
+        ),
+      );
+  },
+};
 
 const MIME: Record<QuestionImportFormat, string> = {
   json: 'application/json',
@@ -103,7 +129,7 @@ export class QuizImportController {
   @RateLimit('importFile')
   @Post('import/preview')
   @HttpCode(HttpStatus.OK)
-  @UseInterceptors(fileUpload)
+  @UseInterceptors(importTooLarge, fileUpload)
   @ApiConsumes('multipart/form-data')
   @ApiBody(fileBody())
   @ApiOperation({
@@ -118,7 +144,7 @@ export class QuizImportController {
 
   @RateLimit('importFile')
   @Post('import')
-  @UseInterceptors(fileUpload)
+  @UseInterceptors(importTooLarge, fileUpload)
   @ApiConsumes('multipart/form-data')
   @ApiBody(fileBody({ title: { type: 'string' } }))
   @ApiOperation({
@@ -135,7 +161,7 @@ export class QuizImportController {
   @RateLimit('importFile')
   @Post(':quizId/import')
   @HttpCode(HttpStatus.OK)
-  @UseInterceptors(fileUpload)
+  @UseInterceptors(importTooLarge, fileUpload)
   @ApiConsumes('multipart/form-data')
   @ApiBody(fileBody({ version: { type: 'integer' } }))
   @ApiOperation({ summary: 'Thêm câu từ file vào cuối quiz nháp (F9, RB-61)' })
