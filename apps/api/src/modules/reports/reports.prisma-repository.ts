@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { aggregateViolationCounts } from '@aquora/contracts';
 import type { AttemptStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
-import { aggregateReportViolations } from './reports.mapper';
 import type {
   ActivityListFilter,
   ActivityRecord,
@@ -158,7 +158,9 @@ export class ReportsPrismaRepository implements ReportsRepository {
       },
       _count: { _all: true },
     });
-    const byAttempt = aggregateReportViolations(grouped);
+    const byAttempt = aggregateViolationCounts(
+      grouped.map(({ _count, ...row }) => ({ ...row, count: _count._all })),
+    );
     return {
       ...assignment,
       attempts: assignment.attempts.map((attempt) => ({

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useParams } from '@aquora/web-core/router';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Sparkles } from 'lucide-react';
 import type { PlatformQuizView } from '@aquora/contracts';
 import { PLATFORM_DECISION_REASON_MAX_LENGTH } from '@aquora/contracts';
 import {
@@ -18,7 +18,7 @@ import {
 } from '@aquora/ui';
 import { errorMessage, isApiError } from '@aquora/web-core/api';
 import { useApiQuery } from '@aquora/web-core/query';
-import { tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
+import { common, tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
 import { platform } from '../../messages/platform';
 import { P } from '../../routes';
 import { AdminShell } from '../../components/AdminShell';
@@ -81,6 +81,7 @@ function QuizReview({
   onChange: (next: PlatformQuizView) => void;
 }) {
   const t = useT(platform);
+  const tc = useT(common);
   const tag = useLocaleTag();
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogKind>(null);
@@ -170,6 +171,15 @@ function QuizReview({
           {t(`visibility.${quiz.visibility}`)}
         </span>
         <span style={{ flex: 1 }} />
+        {/* Kiểm lại bằng AI theo yêu cầu (ADR-0010): chưa có hạn mức chi phí AI nên chỉ báo tính năng đang phát triển. */}
+        <Button
+          variant="secondary"
+          icon={Sparkles}
+          disabled={busy}
+          onClick={() => toast(tc('inDevelopment'), 'info')}
+        >
+          {t('action.aiCheck')}
+        </Button>
         {pending && (
           <>
             <Button

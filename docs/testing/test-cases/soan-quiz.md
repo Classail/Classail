@@ -489,7 +489,7 @@ Phạm vi: thư viện quiz của tôi (T-01, `/quizzes`), trình soạn dạng 
   1. Gửi từng tệp vào `POST /api/v1/quizzes/import/preview`.
   2. Gửi request không có trường `file`.
 - Kết quả mong đợi: `.txt` trả 400 `IMPORT_FILE_INVALID` "Chỉ nhận file .json, .csv hoặc .xlsx."; thiếu tệp trả 400 `IMPORT_FILE_INVALID` "Chọn một file .json, .csv hoặc .xlsx."; tệp 2 MB + 1 byte trả 413 `IMPORT_FILE_TOO_LARGE` "File tối đa 2 MB."; tệp 3 MB bị từ chối, thông báo tiếng Việt về giới hạn 2 MB. UTF-16 trả issue "Không đọc được CSV UTF-8. Kiểm tra định dạng file."; công thức trả issue "Dòng 3: không dùng công thức trong file nhập."; tiêu đề sai trả issue "Dòng tiêu đề phải là type, text, option1, ..., answer."; dòng thừa cột trả issue dòng 4 "Số cột không khớp dòng tiêu đề.". Không có lỗi 500.
-- Ghi chú: code hiện để multer chặn tệp lớn hơn 2 MB + 1 byte, trả 413 `VALIDATION_FAILED` với thông báo tiếng Anh của multer thay vì `IMPORT_FILE_TOO_LARGE`.
+- Ghi chú: trước SCRUM-296, multer chặn tệp lớn hơn 2 MB và trả 413 `VALIDATION_FAILED` thông báo tiếng Anh; nay cả ba route nhập trả 413 `IMPORT_FILE_TOO_LARGE`.
 
 ## TC-QZ-031: Nhập nối: quyền, trạng thái quiz, version
 
@@ -577,7 +577,7 @@ Phạm vi: thư viện quiz của tôi (T-01, `/quizzes`), trình soạn dạng 
   2. Gọi `PUT /api/v1/quizzes/{id}/cover` (multipart, trường `file`) với ảnh 3 MB, `bia.jpg`, `bia.png`, gửi `Content-Type: image/jpeg` hoặc `image/png` theo đuôi.
   3. Gọi với ảnh WebP 2 MB.
 - Kết quả mong đợi: bước 1 web báo ngay "Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB." và không gọi API. Bước 2 mọi tệp bị từ chối: 422 `QUIZ_COVER_INVALID` với thông báo tiếng Việt ("Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB." hoặc "Không đọc được ảnh này."); ảnh bìa A giữ nguyên, bucket không có tệp mới. Bước 3 trả 200.
-- Ghi chú: code hiện chỉ kiểm `mimetype` do máy khách gửi rồi để sharp đọc, không kiểm loại thật theo nội dung tệp; GIF, SVG hay TIFF đổi đuôi sẽ được nhận và lưu thành WebP. Tệp lớn hơn 2 MB + 1 byte bị multer chặn với 413 `VALIDATION_FAILED` thông báo tiếng Anh, không phải 422 `QUIZ_COVER_INVALID`.
+- Ghi chú: từ SCRUM-296, API kiểm loại thật của ảnh theo nội dung (chỉ JPEG, PNG, WebP), nên GIF, SVG hay TIFF đổi đuôi bị từ chối với 422 `QUIZ_COVER_INVALID`; tệp lớn hơn 2 MB cũng trả 422 `QUIZ_COVER_INVALID`, không còn 413 `VALIDATION_FAILED`.
 
 ## TC-QZ-037: Ảnh bìa được xoay, thu nhỏ, bỏ metadata, không tăng version
 

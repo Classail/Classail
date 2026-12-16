@@ -13,6 +13,9 @@ import { QuestionImportParser } from './quiz-import.parser';
 import { QuizzesPolicy } from './quizzes.policy';
 import { QuizzesService } from './quizzes.service';
 
+/** Thông báo lỗi khi tệp nhập câu hỏi vượt quá 2 MB (RB-61). */
+export const IMPORT_FILE_TOO_LARGE_MESSAGE = 'File tối đa 2 MB.';
+
 /** Tệp nhận từ multipart (FileInterceptor của @nestjs/platform-express). */
 export interface UploadedImportFile {
   buffer: Buffer;
@@ -140,7 +143,10 @@ export class QuizImportService {
         'Chọn một file .json, .csv hoặc .xlsx.',
       );
     if (file.size > QUESTION_IMPORT_LIMITS.maxBytes)
-      throw new AppError('IMPORT_FILE_TOO_LARGE', 'File tối đa 2 MB.');
+      throw new AppError(
+        'IMPORT_FILE_TOO_LARGE',
+        IMPORT_FILE_TOO_LARGE_MESSAGE,
+      );
     const format = this.parser.detectFormat(file.originalname, file.mimetype);
     if (!format)
       throw new AppError(

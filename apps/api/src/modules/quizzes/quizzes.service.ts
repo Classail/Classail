@@ -36,6 +36,7 @@ import {
 } from './quiz-moderator';
 import {
   QUIZ_COVER_IMAGE_STORE,
+  QUIZ_COVER_INVALID_MESSAGE,
   type QuizCoverImageStore,
   type SignedCoverUrl,
 } from './quiz-cover.image-store';
@@ -324,9 +325,10 @@ export class QuizzesService {
    *   chữ); quiz đang công khai hiện ảnh mới ngay, ảnh vi phạm xử lý qua báo cáo (RB-67, RB-68).
    * - Thiếu `file`, `mimetype` ngoài QUIZ_COVER_MIME_TYPES hay `size` lớn hơn QUIZ_COVER_MAX_BYTES:
    *   QUIZ_COVER_INVALID "Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB.".
-   * - covers.put(quiz.id, file.buffer) (xoay EXIF, thu về 1600 px, WebP, bỏ metadata). Lỗi không phải AppError
-   *   (sharp không đọc được, tệp hỏng dù đúng đuôi): QUIZ_COVER_INVALID "Không đọc được ảnh này."; AppError
-   *   (FILE_STORAGE_UNAVAILABLE) ném lại nguyên.
+   * - covers.put(quiz.id, file.buffer) kiểm định dạng thật (`jpeg`, `png`, `webp`) trước khi xoay EXIF, thu về 1600 px,
+   *   nén WebP, bỏ metadata. Định dạng ngoài danh sách (GIF, SVG, TIFF...) ném lại nguyên `AppError('QUIZ_COVER_INVALID')`;
+   *   lỗi không phải AppError (sharp không đọc được, tệp hỏng dù đúng đuôi): QUIZ_COVER_INVALID "Không đọc được ảnh này.";
+   *   AppError (FILE_STORAGE_UNAVAILABLE) ném lại nguyên.
    * - repo.setCoverImagePath(quiz.id, path); ghi database lỗi thì covers.remove([path]) rồi ném lại (không để ảnh
    *   mồ côi). Ghi xong mới covers.remove([đường dẫn cũ]) nếu có.
    * - Trả this.get(user, quizId) (kèm moderation và URL ký mới).
@@ -342,10 +344,7 @@ export class QuizzesService {
       !(QUIZ_COVER_MIME_TYPES as readonly string[]).includes(file.mimetype) ||
       file.size > QUIZ_COVER_MAX_BYTES
     )
-      throw new AppError(
-        'QUIZ_COVER_INVALID',
-        'Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB.',
-      );
+      throw new AppError('QUIZ_COVER_INVALID', QUIZ_COVER_INVALID_MESSAGE);
     let path: string;
     try {
       path = await this.covers.put(quiz.id, file.buffer);

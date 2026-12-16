@@ -85,6 +85,7 @@ export const platform = defineMessages(
       reportResolved: 'Đã xử lý',
     },
     action: {
+      aiCheck: 'Kiểm tra bằng AI',
       approve: 'Duyệt cho công khai',
       approveRevision: 'Duyệt bản sửa',
       reject: 'Từ chối',
@@ -249,6 +250,7 @@ export const platform = defineMessages(
       reportResolved: 'Handled',
     },
     action: {
+      aiCheck: 'Check with AI',
       approve: 'Approve as public',
       approveRevision: 'Approve revision',
       reject: 'Reject',
