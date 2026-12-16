@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Smoke sau deploy (docs/testing/ci-cd.md mục 3): gọi API (và web nếu có địa chỉ) vừa deploy, chỉ bằng GET và
 // OPTIONS, không ghi gì vào database. Chạy trong deploy-staging, deploy-production sau bước chờ /health; chạy tay:
-//   API_URL=https://aquora-api-staging.onrender.com WEB_URL=https://aquora-dev.vercel.app node tools/scripts/smoke-after-deploy.mjs
+//   API_URL=https://api-staging.classail.live WEB_URL=https://staging.classail.live node tools/scripts/smoke-after-deploy.mjs
 // Chỉ dùng thư viện có sẵn của Node (fetch), không cần pnpm install.
 import { appendFileSync } from 'node:fs';
 
 const apiBase = (process.env.API_URL ?? '').replace(/\/+$/, '');
 const webBase = (process.env.WEB_URL ?? '').replace(/\/+$/, '');
 if (!apiBase) {
-  console.error('Thiếu API_URL, ví dụ https://aquora-api-staging.onrender.com');
+  console.error('Thiếu API_URL, ví dụ https://api-staging.classail.live');
   process.exit(1);
 }
 const api = `${apiBase}/api/v1`;

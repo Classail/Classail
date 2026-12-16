@@ -14,15 +14,16 @@ API phải chạy ở nơi giữ được kết nối lâu (ADR-0003 mục 6), n
 
 ## Địa chỉ hiện tại
 
-Dựng xong ngày 28/11/2026. Không ghi khoá, mật khẩu hay chuỗi kết nối ở đây; cần thì xin chủ dự án.
+Dựng xong ngày 28/11/2026, gắn tên miền `classail.live` qua Cloudflare ngày 16/12/2026 (mục 1.6). Không ghi khoá, mật khẩu hay chuỗi kết nối ở đây; cần thì xin chủ dự án.
 
-| Phần             | Địa chỉ                                                                                                                          | Quản lý                                                                                         |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Web              | https://aquora-dev.vercel.app                                                                                                    | Vercel, tài khoản của chủ dự án; đổi từ `aquora-inky.vercel.app` ngày 29/11/2026 (tên cũ đã gỡ) |
-| Trang quản trị   | https://aquora-admin-dev.vercel.app (project `aquora-admin-dev`, chỉ Quản trị nền tảng)                                          | Vercel, tài khoản của chủ dự án                                                                 |
-| API              | https://aquora-api-staging.onrender.com (health: `/api/v1/health`, Swagger: `/api/docs`)                                         | Render, tài khoản của chủ dự án; Key Value `aquora-redis-staging` cùng vùng                     |
-| Database và Auth | Supabase `aquora-staging`, ref `bdbgjmdfrtvtasyfiueu` ([dashboard](https://supabase.com/dashboard/project/bdbgjmdfrtvtasyfiueu)) | Tổ chức Supabase của chủ dự án                                                                  |
-| Deploy, giám sát | GitHub environment `staging`, workflow `deploy-staging` và `health-check` (mỗi 5 phút)                                           | `namdin05`                                                                                      |
+| Phần             | Địa chỉ                                                                                                                                                                                                                     | Quản lý                                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Web              | https://staging.classail.live (địa chỉ cũ https://aquora-dev.vercel.app vẫn chạy)                                                                                                                                           | Vercel, project `aquora-dev`, tài khoản của chủ dự án                                                     |
+| Trang quản trị   | https://admin-staging.classail.live (project `aquora-admin-dev`, chỉ Quản trị nền tảng; địa chỉ cũ https://aquora-admin-dev.vercel.app vẫn chạy)                                                                            | Vercel, tài khoản của chủ dự án                                                                           |
+| API              | https://api-staging.classail.live (health: `/api/v1/health`, Swagger: `/api/docs`), đi qua proxy Cloudflare. Gọi thẳng https://aquora-api-staging.onrender.com chỉ còn `/api/v1/health`, route khác trả `403 EDGE_REQUIRED` | Render, dịch vụ `aquora-api-staging`, tài khoản của chủ dự án; Key Value `aquora-redis-staging` cùng vùng |
+| Tên miền, DNS    | `classail.live` (đăng ký miễn phí năm đầu tới 16/12/2027, chỉ dùng cho đồ án, tắt tự gia hạn), DNS ở Cloudflare gói Free                                                                                                    | Cloudflare, tài khoản của chủ dự án                                                                       |
+| Database và Auth | Supabase `aquora-staging`, ref `bdbgjmdfrtvtasyfiueu` ([dashboard](https://supabase.com/dashboard/project/bdbgjmdfrtvtasyfiueu))                                                                                            | Tổ chức Supabase của chủ dự án                                                                            |
+| Deploy, giám sát | GitHub environment `staging`, workflow `deploy-staging` và `health-check` (mỗi 5 phút)                                                                                                                                      | `namdin05`                                                                                                |
 
 Người có quyền: chủ dự án (`namdin05`) quản lý cả bốn phần. Thành viên khác chỉ cần web và tài khoản mẫu: danh sách tài khoản theo vai trò ở `docs/backend/supabase.md`. Repo công khai nên mật khẩu tài khoản mẫu không ghi trong code. Supabase dev và staging dùng chung một mật khẩu cho dễ kiểm thử; chủ dự án gửi cho từng thành viên, không ghi vào repo, Jira hay Confluence. Mỗi người đặt mật khẩu này vào `SEED_PASSWORD` (`apps/api/.env`) và `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` (`apps/web/.env.local`, nếu dùng đăng nhập nhanh). Staging không được chứa dữ liệu thật; buổi thử với người dùng tạo tài khoản riêng.
 
@@ -32,18 +33,19 @@ Staging tự deploy từ `main`: merge vào `main`, CI xanh thì `deploy-staging
 
 **Đã làm**
 
-| Việc                                                                                                                                                                                                                   | Mục        |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Dự án Supabase `aquora-staging`; migration do workflow áp, RLS bật cho mọi bảng kể cả `_prisma_migrations`                                                                                                             | 1.1        |
-| Seed dữ liệu mẫu HCMUS (tài khoản theo vai trò, quiz, tổ chức, lớp); tài khoản `vanhanh` là quản trị nền tảng                                                                                                          | 1.1 bước 3 |
-| Site URL và Redirect URL `https://aquora-dev.vercel.app/**`                                                                                                                                                            | 1.1 bước 4 |
-| API trên Render gói Free, vùng Singapore; Key Value `aquora-redis-staging` qua `REDIS_URL`                                                                                                                             | 1.3, 1.3b  |
-| Web trên Vercel, `NEXT_PUBLIC_API_URL` có `/api/v1`                                                                                                                                                                    | 1.4        |
-| Trang quản trị trên Vercel (`aquora-admin-dev`, 07/12/2026), `NEXT_PUBLIC_WEB_URL` trỏ về web staging                                                                                                                  | 1.4b       |
-| Environment `staging` trên GitHub, deploy tự động sau CI; `HEALTH_CHECK_URLS` cho `health-check`                                                                                                                       | 1.5        |
-| Bucket `paper-sheets` riêng tư (ảnh phiếu, dùng khi bật lại bài giấy ở v1.1)                                                                                                                                           | 1.1 bước 6 |
-| Đã thử: đăng nhập bằng tài khoản seed, mở trang quiz, lớp, hoạt động; tạo phiên live, khách vào qua WebSocket, trả lời, kết thúc                                                                                       |            |
-| Đã thử AI (29/11): bật Công khai một quiz được duyệt tự động; ảnh trang phiếu tự luận mẫu gửi qua Swagger, AI chép đúng chữ và gợi ý điểm hợp lý, khoảng 0,001 USD mỗi câu. AI tạm dừng ở v1.0 nên gỡ khoá khỏi Render |            |
+| Việc                                                                                                                                                                                                                                                | Mục        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Dự án Supabase `aquora-staging`; migration do workflow áp, RLS bật cho mọi bảng kể cả `_prisma_migrations`                                                                                                                                          | 1.1        |
+| Seed dữ liệu mẫu HCMUS (tài khoản theo vai trò, quiz, tổ chức, lớp); tài khoản `vanhanh` là quản trị nền tảng                                                                                                                                       | 1.1 bước 3 |
+| Site URL và Redirect URL `https://aquora-dev.vercel.app/**`                                                                                                                                                                                         | 1.1 bước 4 |
+| API trên Render gói Free, vùng Singapore; Key Value `aquora-redis-staging` qua `REDIS_URL`                                                                                                                                                          | 1.3, 1.3b  |
+| Web trên Vercel, `NEXT_PUBLIC_API_URL` có `/api/v1`                                                                                                                                                                                                 | 1.4        |
+| Trang quản trị trên Vercel (`aquora-admin-dev`, 07/12/2026), `NEXT_PUBLIC_WEB_URL` trỏ về web staging                                                                                                                                               | 1.4b       |
+| Environment `staging` trên GitHub, deploy tự động sau CI; `HEALTH_CHECK_URLS` cho `health-check`                                                                                                                                                    | 1.5        |
+| Tên miền `classail.live` qua Cloudflare (16/12/2026): `staging.`, `admin-staging.` trỏ DNS về Vercel; `api-staging.` qua proxy Cloudflare, header bí mật chặn gọi thẳng vào Render (F82); đã thử CORS, WebSocket, `403 EDGE_REQUIRED` khi gọi thẳng | 1.6        |
+| Bucket `paper-sheets` riêng tư (ảnh phiếu, dùng khi bật lại bài giấy ở v1.1)                                                                                                                                                                        | 1.1 bước 6 |
+| Đã thử: đăng nhập bằng tài khoản seed, mở trang quiz, lớp, hoạt động; tạo phiên live, khách vào qua WebSocket, trả lời, kết thúc                                                                                                                    |            |
+| Đã thử AI (29/11): bật Công khai một quiz được duyệt tự động; ảnh trang phiếu tự luận mẫu gửi qua Swagger, AI chép đúng chữ và gợi ý điểm hợp lý, khoảng 0,001 USD mỗi câu. AI tạm dừng ở v1.0 nên gỡ khoá khỏi Render                              |            |
 
 **Chưa làm** (chủ dự án, cần tài khoản, khoá hoặc thanh toán)
 
@@ -107,7 +109,7 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
    | `SUPABASE_JWKS_URL`                                                                                        | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`                                                                                                                                                                                                  |
    | `REDIS_URL`                                                                                                | Internal URL của Render Key Value (mục 1.3b)                                                                                                                                                                                                               |
    | `TRUST_PROXY`                                                                                              | `1` (lấy IP thật sau proxy của Render để giới hạn tần suất; bắt buộc, thiếu thì API không khởi động)                                                                                                                                                       |
-   | `TRUSTED_EDGE`, `EDGE_SECRET`                                                                              | để trống tới khi bật Cloudflare cho API staging (F84); khi bật, đặt như production ([production.md](production.md) mục 1.2b), giá trị bí mật riêng của staging                                                                                             |
+   | `TRUSTED_EDGE`, `EDGE_SECRET`                                                                              | `cloudflare` và giá trị bí mật riêng của staging (mục 1.6 bước 4); để trống cả hai khi API chưa đi qua Cloudflare. `EDGE_SECRET` dài ít nhất 32 ký tự, đặt một biến mà thiếu biến kia thì API không khởi động                                              |
    | `SENTRY_DSN`                                                                                               | DSN dự án `aquora-api` trên Sentry (bỏ trống thì tắt)                                                                                                                                                                                                      |
    | `SENTRY_ENVIRONMENT`                                                                                       | `staging`                                                                                                                                                                                                                                                  |
    | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`                                   | khoá R2 của bucket `aquora-staging` (mục 1.1b); bỏ trống cả bốn thì ảnh bìa dùng bucket `quiz-covers` của Supabase                                                                                                                                         |
@@ -118,6 +120,8 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
    Không đặt `AUTH_DEV_BYPASS` (API từ chối khởi động nếu bật ở production). `PORT` do Render tự đặt.
 
 6. Chép **Deploy Hook** ở **Settings → Deploy Hook**.
+
+Lưu biến ở **Environment** làm Render deploy lại bằng **Image URL** trong **Settings**, không phải image mới nhất mà workflow đã gửi qua Deploy Hook. Image URL còn là tag cũ thì API quay về bản cũ (mục 5, "API chạy bản cũ sau khi lưu biến trên Render"). Sau khi đổi biến, kiểm `/api/v1/health` có trường `commit` đúng đầu `main`; sai thì đặt Image URL là `ghcr.io/namdin05/aquora-api:<commit đầy đủ>` rồi **Manual Deploy**, hoặc chạy lại `deploy-staging`.
 
 ### 1.3b Render Key Value (Redis, ADR-0008)
 
@@ -132,17 +136,19 @@ Merge PR thêm workflow này (hoặc chạy **Actions → deploy-staging → Run
 2. **Root Directory:** `apps/web`; Framework: Next.js; Node 24. Vercel tự cài gói từ gốc workspace pnpm.
 3. **Environment Variables** (Production và Preview):
 
-   | Biến                                          | Giá trị                                                         |
-   | --------------------------------------------- | --------------------------------------------------------------- |
-   | `NEXT_PUBLIC_API_URL`                         | địa chỉ API trên Render, thêm `/api/v1`                         |
-   | `NEXT_PUBLIC_SUPABASE_URL`                    | `https://<ref>.supabase.co` của staging                         |
-   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`        | khoá `sb_publishable_…` của staging                             |
-   | `NEXT_PUBLIC_AUTH_DEV_BYPASS`                 | `false` (không bật ở staging)                                   |
-   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`              | Site Key Turnstile (runbook mục 8.2)                            |
-   | `NEXT_PUBLIC_SENTRY_DSN`                      | DSN dự án `aquora-web` trên Sentry                              |
-   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `staging`                                                       |
-   | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống như bản v1.0; đặt `on` khi cần thử bài kiểm tra giấy   |
-   | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống như bản v1.0; đặt `on` khi cần thử Trò chơi, Phòng thi |
+   | Biến                                          | Giá trị                                                                                |
+   | --------------------------------------------- | -------------------------------------------------------------------------------------- |
+   | `NEXT_PUBLIC_API_URL`                         | địa chỉ API qua Cloudflare, thêm `/api/v1`: `https://api-staging.classail.live/api/v1` |
+   | `NEXT_PUBLIC_SUPABASE_URL`                    | `https://<ref>.supabase.co` của staging                                                |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`        | khoá `sb_publishable_…` của staging                                                    |
+   | `NEXT_PUBLIC_AUTH_DEV_BYPASS`                 | `false` (không bật ở staging)                                                          |
+   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`              | Site Key Turnstile (runbook mục 8.2)                                                   |
+   | `NEXT_PUBLIC_SENTRY_DSN`                      | DSN dự án `aquora-web` trên Sentry                                                     |
+   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `staging`                                                                              |
+   | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống như bản v1.0; đặt `on` khi cần thử bài kiểm tra giấy                          |
+   | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống như bản v1.0; đặt `on` khi cần thử Trò chơi, Phòng thi                        |
+
+   Chọn kiểu **Config** cho mọi biến `NEXT_PUBLIC_…`. Vercel không cho lưu biến có tiền tố này ở kiểu **Secret** (giá trị luôn nằm trong code gửi về trình duyệt), và biến đã là Secret thì không đổi sang Config được: phải xoá rồi tạo lại. Biến `NEXT_PUBLIC_…` gắn vào code lúc build nên đổi giá trị xong phải **Redeploy** bản Production.
 
 4. Production branch: `main`. Sau khi có địa chỉ, cập nhật `WEB_ORIGIN` trên Render và Redirect URLs của Supabase (1.1 bước 4).
 
@@ -152,7 +158,7 @@ Trang quản trị Aquora (`apps/admin`, chỉ Quản trị nền tảng) là pr
 
 1. **Add New → Project**, import lại repo `namdin05/Aquora`, tên ví dụ `aquora-admin-dev`.
 2. **Root Directory:** `apps/admin`; Framework: Next.js; Node 24.
-3. **Environment Variables** (Production và Preview): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_AUTH_DEV_BYPASS`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` giống web (mục 1.4), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web staging (nút "Mở Aquora", quên mật khẩu, điều khoản trỏ về web).
+3. **Environment Variables** (Production và Preview): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_AUTH_DEV_BYPASS`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` giống web (mục 1.4), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web staging, `https://staging.classail.live` (nút "Mở Aquora", quên mật khẩu, điều khoản trỏ về web).
 4. Production branch: `main`. Sau khi có địa chỉ:
    - Render: thêm địa chỉ này vào sau địa chỉ web trong `WEB_ORIGIN` (mục 1.3).
    - Supabase: thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs.
@@ -164,12 +170,12 @@ Trang quản trị Aquora (`apps/admin`, chỉ Quản trị nền tảng) là pr
 
 - **Deployment branches and tags:** chọn **Selected branches and tags**, chỉ thêm nhánh `main`. Lần chạy từ nhánh khác dùng YAML của nhánh đó, có thể đã bỏ bước kiểm ở dưới, nên chỉ giới hạn này mới chặn được secret của staging lọt sang nhánh chưa review. Luồng tự động vẫn chạy vì `workflow_run` luôn chạy trên `main`.
 
-| Loại     | Tên                      | Giá trị                                                                                                                |
-| -------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Secret   | `STAGING_DIRECT_URL`     | Session pooler (cổng 5432) của staging                                                                                 |
-| Secret   | `RENDER_DEPLOY_HOOK_URL` | Deploy Hook ở 1.3                                                                                                      |
-| Variable | `STAGING_API_URL`        | địa chỉ API trên Render, không có `/` ở cuối                                                                           |
-| Variable | `STAGING_WEB_URL`        | địa chỉ web staging (`https://aquora-dev.vercel.app`), không bắt buộc: smoke sau deploy dùng để kiểm CORS và trang web |
+| Loại     | Tên                      | Giá trị                                                                                                                                                         |
+| -------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Secret   | `STAGING_DIRECT_URL`     | Session pooler (cổng 5432) của staging                                                                                                                          |
+| Secret   | `RENDER_DEPLOY_HOOK_URL` | Deploy Hook ở 1.3                                                                                                                                               |
+| Variable | `STAGING_API_URL`        | địa chỉ API qua Cloudflare, `https://api-staging.classail.live`, không có `/` ở cuối. Smoke gọi cả route khác `/health`, nên địa chỉ `onrender.com` sẽ bị `403` |
+| Variable | `STAGING_WEB_URL`        | địa chỉ web staging (`https://staging.classail.live`), không bắt buộc: smoke sau deploy dùng để kiểm CORS và trang web                                          |
 
 Chạy lại **Actions → deploy-staging → Run workflow**: lần này workflow migrate, deploy, chờ `/api/v1/health` báo `"database":"up"` rồi chạy smoke chỉ đọc (`tools/scripts/smoke-after-deploy.mjs`, `docs/testing/ci-cd.md` mục 3). Smoke lỗi thì job đỏ, kết quả từng kiểm tra ở tóm tắt của lần chạy.
 
@@ -181,9 +187,32 @@ Chạy lại **Actions → deploy-staging → Run workflow**: lần này workflo
 
 Muốn thử nhánh chưa merge trên hạ tầng thật thì dùng bản xem trước của Vercel ở PR, hoặc Docker local (`docs/docker.md`), không dùng staging. Test của bước kiểm: `bash tools/scripts/check-commit-on-main.test.sh`, chạy trong CI ở workflow `actionlint`.
 
-`STAGING_API_URL` phải là **Variable**, không phải Secret: workflow đọc `vars.STAGING_API_URL`, đặt nhầm thành Secret thì bước deploy bị bỏ qua mà không báo đỏ.
+`STAGING_API_URL` phải là **Variable**, không phải Secret: workflow đọc `vars.STAGING_API_URL`, đặt nhầm thành Secret thì bước deploy bị bỏ qua mà không báo đỏ. Có cả Secret cùng tên thì xoá Secret đi, tránh nhầm khi đổi địa chỉ.
 
 **Settings → Secrets and variables → Actions → Variables** (cấp repo): `HEALTH_CHECK_URLS` = địa chỉ API staging. Workflow `health-check` gọi `/api/v1/health` mỗi 5 phút, báo đỏ khi API không lên, đồng thời giữ dịch vụ Render gói Free không ngủ (750 giờ miễn phí mỗi tháng đủ cho một dịch vụ chạy liên tục). Nhiều địa chỉ cách nhau bằng dấu cách.
+
+### 1.6 Tên miền và Cloudflare (F78, F84)
+
+Đã làm ngày 16/12/2026 với `classail.live`. Web và trang quản trị chỉ trỏ DNS (không qua proxy); chỉ API đi qua proxy Cloudflare để có IP thật của người gọi và chặn gọi thẳng vào Render ([production.md](production.md) mục 1.2b). Dùng tên con một cấp (`api-staging`, không dùng `api.staging`) vì chứng chỉ miễn phí của Cloudflare chỉ phủ `*.classail.live`.
+
+| Tên             | Bản ghi Cloudflare                                             | Proxy              |
+| --------------- | -------------------------------------------------------------- | ------------------ |
+| `staging`       | CNAME tới giá trị Vercel đưa ra cho project `aquora-dev`       | DNS only (mây xám) |
+| `admin-staging` | CNAME tới giá trị Vercel đưa ra cho project `aquora-admin-dev` | DNS only (mây xám) |
+| `api-staging`   | CNAME `aquora-api-staging.onrender.com`                        | Proxied (mây cam)  |
+
+1. **Zone:** Cloudflare → **Add a domain**, gói Free; đổi nameserver ở nhà đăng ký sang hai nameserver Cloudflare đưa ra, chờ trạng thái **Active**. **SSL/TLS → Overview:** Full (strict); **Edge Certificates:** bật Always Use HTTPS. **Security → Bots:** để tắt Bot Fight Mode (chặn được cả request hợp lệ tới API).
+2. **Web và trang quản trị:** Vercel → project → **Settings → Domains**, thêm tên miền, chép bản ghi CNAME sang Cloudflare (mây xám). Vercel tự cấp chứng chỉ. Cập nhật `WEB_ORIGIN` trên Render (web trước, trang quản trị sau, giữ địa chỉ `vercel.app` cũ trong lúc chuyển), Site URL và Redirect URLs của Supabase (mục 1.1 bước 4), `NEXT_PUBLIC_WEB_URL` của trang quản trị.
+3. **API:** Render → **Settings → Custom Domains**, thêm `api-staging.classail.live`; tạo CNAME ở Cloudflare để mây xám tới khi Render báo đã cấp chứng chỉ, rồi bật mây cam. Đổi `NEXT_PUBLIC_API_URL` của cả hai project Vercel (Redeploy) và Variable `STAGING_API_URL` sang địa chỉ mới **trước** bước 4, nếu không web gọi thẳng `onrender.com` sẽ bị `403`.
+4. **Header bí mật:** sinh giá trị bằng `openssl rand -hex 32`, chỉ lưu ở trình quản lý mật khẩu. Cloudflare → **Rules → Overview → Create rule → Request Header Transform Rule**: Hostname equals `api-staging.classail.live`, **Set static** header `X-Aquora-Edge-Secret` bằng giá trị đó. Render: `TRUSTED_EDGE=cloudflare`, `EDGE_SECRET=<giá trị>`; kiểm lại Image URL sau khi lưu (cuối mục 1.3).
+5. **Kiểm tra:**
+   - `curl https://api-staging.classail.live/api/v1/health` trả `200` và `commit` đúng đầu `main`.
+   - `curl https://aquora-api-staging.onrender.com/api/v1/live-avatars` trả `403 EDGE_REQUIRED`; `/api/v1/health` trên địa chỉ đó vẫn `200`.
+   - Preflight CORS (mục 5) với Origin `https://staging.classail.live` và `https://admin-staging.classail.live` có `access-control-allow-origin` đúng.
+   - WebSocket qua Cloudflare bắt tay được (`101`) ở `wss://api-staging.classail.live/api/socket.io/?EIO=4&transport=websocket`.
+   - Đăng nhập trên `staging.classail.live`, mở một phiên live thử.
+
+Chưa làm trên staging: WAF và giới hạn tần suất của Cloudflare (F84), Cloudflare Access cho trang quản trị và Swagger (F87), email gửi từ tên miền (F80).
 
 ## 2. Hằng ngày
 
@@ -203,7 +232,8 @@ Quay API về commit cũ không đụng database: commit cũ không có migratio
 
 ## 4. Giới hạn hiện tại
 
-- `NEXT_PUBLIC_API_URL` trên Vercel phải có tiền tố `/api/v1` (ví dụ `https://aquora-api-staging.onrender.com/api/v1`), giống `apps/web/.env.example`.
+- `NEXT_PUBLIC_API_URL` trên Vercel phải có tiền tố `/api/v1` (ví dụ `https://api-staging.classail.live/api/v1`), giống `apps/web/.env.example`.
+- `classail.live` là tên miền miễn phí năm đầu, hết hạn 16/12/2027 và không gia hạn; sau đồ án thì staging quay về địa chỉ `vercel.app`, `onrender.com` (gỡ `TRUSTED_EDGE`, `EDGE_SECRET` trước khi tắt proxy).
 - Email kích hoạt do Supabase Auth gửi (mẫu "Invite user"); chưa có SMTP riêng thì email không tới người ngoài tổ chức Supabase (xem "Hiện trạng").
 - Render gói free tự ngủ; đo tải và buổi thử phải dùng gói không ngủ.
 - Gemini gói miễn phí (Unpaid Services): Google được dùng nội dung gửi đi để cải thiện sản phẩm, nên chỉ thử bằng quiz và ảnh bài mẫu, không đưa bài làm thật lên staging. Hạn mức lượt gọi mỗi phút thấp: chấm nhiều câu cùng lúc có thể gặp lỗi 429, API thử lại 2 lần rồi chuyển câu sang "Cần chấm tay".
@@ -220,7 +250,7 @@ Trình duyệt báo `GET …/api/v1/me` bị chặn CORS, preflight không có `
 Phân biệt: gọi `GET <API>/api/v1/health`. Treo hay lỗi 5xx là trường hợp 1; trả `"status":"ok"` ngay thì thử preflight:
 
 ```bash
-curl -si -X OPTIONS <API>/api/v1/me -H 'Origin: https://aquora-dev.vercel.app' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization'
+curl -si -X OPTIONS <API>/api/v1/me -H 'Origin: https://staging.classail.live' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization'
 ```
 
 Có `access-control-allow-origin` đúng địa chỉ web là cấu hình đúng; thiếu là trường hợp 2.
@@ -232,3 +262,15 @@ Việc của chủ dự án (agent không tự đổi cấu hình Render, Vercel
 - Đổi hay thêm tên miền web trên Vercel thì cập nhật `WEB_ORIGIN` trên Render cùng lúc (mục 1.3, 1.4 bước 4), rồi thử lệnh `curl` ở trên.
 - Lịch cron của GitHub không giữ được API thức: từ 22/11 đến 02/12 workflow `health-check` chỉ chạy 27 lần (vài lần mỗi ngày, có khi cách nhau hơn 10 giờ) dù đặt 5 phút. Muốn API không ngủ thì nâng Render lên gói trả phí thấp nhất, ít nhất trong ngày kiểm thử, đo tải và buổi thử; hoặc dùng dịch vụ gọi định kỳ bên ngoài GitHub.
 - API không phản hồi nhiều phút liền (lâu hơn một lần khởi động): xem **Events** và **Logs** của dịch vụ trên Render quanh thời điểm đó, và mục dùng giờ miễn phí của workspace (gói Free có hạn giờ chạy mỗi tháng, hết thì Render dừng dịch vụ tới đầu tháng sau).
+
+### API chạy bản cũ sau khi lưu biến trên Render
+
+Dấu hiệu: `/api/v1/health` không có trường `commit` hoặc `commit` khác đầu `main`; tính năng mới (ví dụ chặn gọi thẳng `403 EDGE_REQUIRED`) không có tác dụng dù đã đặt biến. Workflow `deploy-staging` vẫn xanh nhưng có cảnh báo "/health không trả commit (image build trước F82)".
+
+Nguyên nhân: dịch vụ Render chạy từ image, nên mỗi lần lưu biến ở **Environment**, Render deploy lại theo **Image URL** trong **Settings**, không theo image Deploy Hook vừa gửi. Ngày 16/12/2026 Image URL còn là tag cũ, lưu `TRUSTED_EDGE`, `EDGE_SECRET` làm API quay về bản trước F82 nên không chặn gì.
+
+Cách sửa: Render → `aquora-api-staging` → **Settings → Image URL**, đặt `ghcr.io/namdin05/aquora-api:<commit đầy đủ đang ở đầu main>`, **Manual Deploy**; rồi kiểm `/health` có đúng `commit`. Bản mới khởi động lỗi (**Events** báo Deploy failed) thì xem **Logs**: lỗi cấu hình ghi rõ tên biến, ví dụ `EDGE_SECRET: dài ít nhất 32 ký tự`.
+
+### Gọi API báo `403 EDGE_REQUIRED`
+
+Request đi thẳng vào `onrender.com` hoặc Transform Rule của Cloudflare không gửi đúng header. Kiểm `NEXT_PUBLIC_API_URL` của Vercel và `STAGING_API_URL` trên GitHub là `https://api-staging.classail.live`; nếu gọi qua địa chỉ đó vẫn `403` thì giá trị ở Transform Rule và `EDGE_SECRET` trên Render không khớp (đổi giá trị: [production.md](production.md) mục 1.2b).

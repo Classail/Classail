@@ -88,12 +88,14 @@ Aquora dùng song song hai kho tệp ([ADR-0012](adr/0012-luu-tru-tep-r2-va-supa
 
 5. Chép **Deploy Hook** ở **Settings → Deploy Hook**.
 
+Lưu biến ở **Environment** làm Render deploy lại theo **Image URL** trong **Settings**, không theo image Deploy Hook vừa gửi. Trước khi đổi biến, đặt Image URL đúng tag đang chạy (`ghcr.io/namdin05/aquora-api:<commit đầy đủ>`); sau khi lưu, kiểm `/api/v1/health` trả đúng `commit`. Staging đã gặp lỗi này ngày 16/12/2026: API quay về bản cũ mà workflow vẫn xanh ([staging.md](staging.md) mục 5).
+
 ### 1.2b Cloudflare trước API (F82)
 
 Chỉ API đi qua proxy Cloudflare; web và trang quản trị trên Vercel chỉ trỏ DNS (không bật proxy). Phần code đã có; cấu hình Cloudflare thật làm khi chốt tên miền (F84). Thứ tự để không chặn nhầm người dùng:
 
 1. Sinh giá trị bí mật: `openssl rand -hex 32`. Lưu ở trình quản lý mật khẩu của người trực, không ghi vào repo, Jira hay chat.
-2. Cloudflare → tên miền → **Rules → Transform Rules → Modify Request Header** (có ở gói Free): rule áp cho hostname của API (`api.<tên miền>`), **Set static** header `X-Aquora-Edge-Secret` bằng giá trị ở bước 1. Bật proxy (đám mây cam) cho bản ghi `api.` trỏ về `<dịch vụ>.onrender.com`, thêm Custom Domain tương ứng trên Render.
+2. Cloudflare → tên miền → **Rules → Overview → Create rule → Request Header Transform Rule** (có ở gói Free; giao diện cũ là **Rules → Transform Rules → Modify Request Header**): rule áp cho hostname của API (`api.<tên miền>`), **Set static** header `X-Aquora-Edge-Secret` bằng giá trị ở bước 1. Thêm Custom Domain tương ứng trên Render, tạo bản ghi `api.` trỏ về `<dịch vụ>.onrender.com` ở chế độ DNS only tới khi Render cấp chứng chỉ, rồi mới bật proxy (đám mây cam). Đổi `NEXT_PUBLIC_API_URL` của web, trang quản trị (Redeploy) và `PRODUCTION_API_URL` sang địa chỉ qua Cloudflare trước bước 3, nếu không web gọi thẳng `onrender.com` sẽ bị `403`. Để tắt **Security → Bots → Bot Fight Mode**. Diễn tập đã làm trên staging ([staging.md](staging.md) mục 1.6).
 3. Render → `aquora-api-prod` → **Environment:** đặt `TRUSTED_EDGE=cloudflare`, `EDGE_SECRET=<giá trị bước 1>`, lưu (Render deploy lại).
 4. Kiểm tra:
    - `curl https://api.<tên miền>/api/v1/health` trả `200` kèm `commit` đúng bản đang chạy.
@@ -137,7 +139,7 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
    | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống ở v1.0 (ẩn bài kiểm tra giấy); `on` ở v1.1 khi phát hành app giảng viên |
    | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống ở v1.0 (ẩn Trò chơi, Phòng thi); `on` ở v1.1                            |
 
-   Không đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`: khung đăng nhập nhanh tự ẩn.
+   Không đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`: khung đăng nhập nhanh tự ẩn. Mọi biến `NEXT_PUBLIC_…` chọn kiểu **Config**: Vercel không cho biến có tiền tố này ở kiểu Secret, và Secret không đổi sang Config được (phải xoá, tạo lại). Đổi giá trị xong phải Redeploy vì biến gắn vào code lúc build.
 
 6. Tên miền riêng (nếu có): **Settings → Domains**. Có tên miền thì cập nhật `WEB_ORIGIN` trên Render, Redirect URLs trên Supabase và hostname của widget Turnstile.
 7. Gói Hobby của Vercel chỉ dành cho mục đích phi thương mại; đồ án dùng được, đem đi kinh doanh thì nâng gói.

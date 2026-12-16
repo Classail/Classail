@@ -37,7 +37,7 @@ Lỗi thì job đỏ, kết quả từng kiểm tra ở tóm tắt của lần c
 Chạy tay, chỉ cần Node:
 
 ```bash
-API_URL=https://aquora-api-staging.onrender.com WEB_URL=https://aquora-dev.vercel.app node tools/scripts/smoke-after-deploy.mjs
+API_URL=https://api-staging.classail.live WEB_URL=https://staging.classail.live node tools/scripts/smoke-after-deploy.mjs
 ```
 
 Thêm kiểm tra vào smoke: chỉ thêm lời gọi không ghi dữ liệu và không cần đăng nhập. Kiểm tra cần tài khoản hay ghi dữ liệu thuộc e2e, chạy trên database tạm.
