@@ -2,11 +2,17 @@ import type { ReactNode } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PlatformQuizView } from '@aquora/contracts';
-import { tr } from '@aquora/web-core/i18n';
+import { common, tr } from '@aquora/web-core/i18n';
 import { platform } from '../../messages/platform';
 import PlatformQuiz from './PlatformQuiz';
 
 const quizFn = jest.fn();
+const toastMock = jest.fn();
+
+jest.mock('@aquora/ui', () => {
+  const actual = jest.requireActual('@aquora/ui');
+  return { ...actual, toast: (...a: unknown[]) => toastMock(...a) };
+});
 
 jest.mock('@aquora/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
@@ -232,5 +238,24 @@ describe('PlatformQuiz: Lịch sử kiểm duyệt', () => {
     expect(
       within(await history()).getByText(tr(platform, 'quiz.historyEmpty')),
     ).toBeInTheDocument();
+  });
+});
+
+describe('PlatformQuiz: kiểm tra bằng AI', () => {
+  it('bấm Kiểm tra bằng AI chỉ báo tính năng đang phát triển, không gọi API', async () => {
+    const user = userEvent.setup();
+    quizFn.mockResolvedValue(
+      quiz({ visibility: 'PENDING_REVIEW', moderations: [pendingMakePublic] }),
+    );
+    render(<PlatformQuiz />);
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: tr(platform, 'action.aiCheck'),
+      }),
+    );
+
+    expect(toastMock).toHaveBeenCalledWith(tr(common, 'inDevelopment'), 'info');
+    expect(quizFn).toHaveBeenCalledTimes(1);
   });
 });
