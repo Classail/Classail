@@ -186,7 +186,7 @@ Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. H
   2. Gọi `PUT /api/v1/quizzes/<quizId>/cover` với tệp PNG 3 MB ở trường `file`.
   3. Gọi lại với tệp PDF đổi đuôi thành `.jpg`, 100 KB.
 - Kết quả mong đợi: Bước 1 trả 400 dạng problem+json, `code: "VALIDATION_FAILED"`, không có stack trace hay tên thư viện trong body. Bước 2 và 3 trả 422 `QUIZ_COVER_INVALID` với thông báo tiếng Việt nói rõ giới hạn 2 MB và loại tệp cho phép. Không có bước nào trả 500.
-- Ghi chú: code hiện đặt giới hạn multer ở `QUIZ_COVER_MAX_BYTES + 1`, nên tệp 3 MB có thể bị multer chặn trước với 413, và filter gán `code: "VALIDATION_FAILED"`, `title: "Lỗi"`, `detail` tiếng Anh cho mọi `HttpException` 4xx không có trong `CODE_BY_STATUS`. Cần chạy thử để xác nhận.
+- Ghi chú: từ SCRUM-296, tệp ảnh bìa lớn hơn 2 MB trả 422 `QUIZ_COVER_INVALID` thông báo tiếng Việt, không còn 413 `VALIDATION_FAILED` của multer.
 
 ## TC-TEC-011: Lưu được quiz ở kích thước tối đa hợp lệ
 
