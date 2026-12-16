@@ -356,7 +356,8 @@ export class AssignmentsService {
    *   QUESTION_LIMITS.fillInAnswers.max đáp án thì VALIDATION_FAILED. Chỉ nối vào acceptedAnswers, không xoá, không
    *   sửa phần khác của bản chụp; quiz gốc không đổi (RB-04).
    * - Chấm lại: điểm bài giao tính lúc đọc từ bản chụp (scoreAnswers, gradebook) nên không ghi điểm. changedCount =
-   *   số lượt có câu này đổi từ WRONG sang CORRECT (gradeAnswer với bản chụp cũ và mới); điểm chỉ tăng.
+   *   số lượt đã nộp (SUBMITTED, AUTO_CLOSED) có câu này đổi từ WRONG sang CORRECT (gradeAnswer với bản chụp cũ và
+   *   mới); điểm chỉ tăng. Lượt đang làm (IN_PROGRESS) không đếm vì chưa có điểm, khi nộp vẫn chấm theo bản chụp mới.
    * - Bài đã CLOSED: phát EVENTS.activityRegraded (type 'ASSIGNMENT', recipientIds là tài khoản của các lượt đã chốt
    *   vừa tăng điểm) để notifications báo "Điểm đã được cập nhật". Bài còn OPEN thì không báo (chưa công bố, RB-16).
    * - Ghi nhật ký 'assignment.regrade' (RB-69), không ghi đáp án.
