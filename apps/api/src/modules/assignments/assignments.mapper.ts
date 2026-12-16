@@ -3,12 +3,10 @@ import {
   type AssignmentSummary,
   type AttemptResult,
   type AttemptView,
-  type AttemptViolationType,
   type MyAssignmentView,
   type AnyQuestionForPlayer,
   type AnyQuestionSnapshot,
   type AntiCheatSettings,
-  COUNTED_VIOLATION_TYPES,
   correctAnswerOf,
   gradeAnswer,
   questionTypeOf,
@@ -16,7 +14,6 @@ import {
   type AnswerValue,
   type RecipientProgress,
   type SaveAnswerResponse,
-  type ViolationCounts,
 } from '@aquora/contracts';
 import { defaultScorer, type StoredAnswer } from '../../common/scoring';
 import { toQuestionForPlayer } from '../../common/questions';
@@ -112,37 +109,6 @@ export function toAssignmentSummary(
     timeLimitMinutes: item.timeLimitMinutes,
     antiCheat: item.antiCheat as unknown as AntiCheatSettings | null,
   };
-}
-
-const COUNTED_VIOLATION_SET = new Set<AttemptViolationType>(
-  COUNTED_VIOLATION_TYPES,
-);
-
-/** Một dòng kết quả `attemptViolation.groupBy({ by: ['attemptId', 'type', 'counted'], _count: { _all: true } })`. */
-export interface ViolationGroupRow {
-  attemptId: string;
-  type: AttemptViolationType;
-  counted: boolean;
-  _count: { _all: number };
-}
-
-/**
- * Gom số vi phạm theo từng lượt và từng loại (RB-108, AC-47):
- * - Loại tính vào giới hạn (LEAVE_PAGE, FULLSCREEN_EXIT, SCREENSHOT_KEY): chỉ đếm dòng `counted = true` để sự kiện
- *   trùng trong 2 giây (`counted = false`) không đội số và tổng khớp `Attempt.violationCount`.
- * - Loại chỉ ghi nhận (COPY, PASTE, CONTEXT_MENU): luôn lưu `counted = false`, đếm tất cả dòng.
- */
-export function aggregateViolationGroups(
-  rows: readonly ViolationGroupRow[],
-): Map<string, ViolationCounts> {
-  const byAttempt = new Map<string, ViolationCounts>();
-  for (const row of rows) {
-    if (COUNTED_VIOLATION_SET.has(row.type) && !row.counted) continue;
-    const counts = byAttempt.get(row.attemptId) ?? {};
-    counts[row.type] = (counts[row.type] ?? 0) + row._count._all;
-    byAttempt.set(row.attemptId, counts);
-  }
-  return byAttempt;
 }
 
 /**

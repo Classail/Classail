@@ -91,6 +91,38 @@ export interface RecordViolationResponse {
 /** Số vi phạm theo loại của một người (trang theo dõi, báo cáo, tệp Excel; RB-108). */
 export type ViolationCounts = Partial<Record<AttemptViolationType, number>>;
 
+/** Số dòng vi phạm của một lượt theo loại và cờ `counted` (một dòng kết quả groupBy ở máy chủ). */
+export interface ViolationGroupCount {
+  attemptId: string;
+  type: AttemptViolationType;
+  counted: boolean;
+  count: number;
+}
+
+const COUNTED_VIOLATION_SET = new Set<AttemptViolationType>(
+  COUNTED_VIOLATION_TYPES,
+);
+
+/**
+ * Gom số vi phạm theo từng lượt và từng loại (RB-108, AC-47). Trang theo dõi bài giao và CSV báo cáo cùng dùng hàm
+ * này để hai nơi luôn ra cùng số:
+ * - Loại tính vào giới hạn (COUNTED_VIOLATION_TYPES): chỉ đếm dòng `counted = true`, để sự kiện trùng trong
+ *   VIOLATION_DEDUP_WINDOW_MS (`counted = false`) không đội số và tổng khớp `Attempt.violationCount`.
+ * - Loại chỉ ghi nhận (COPY, PASTE, CONTEXT_MENU): luôn lưu `counted = false`, đếm tất cả dòng.
+ */
+export function aggregateViolationCounts(
+  rows: readonly ViolationGroupCount[],
+): Map<string, ViolationCounts> {
+  const byAttempt = new Map<string, ViolationCounts>();
+  for (const row of rows) {
+    if (COUNTED_VIOLATION_SET.has(row.type) && !row.counted) continue;
+    const counts = byAttempt.get(row.attemptId) ?? {};
+    counts[row.type] = (counts[row.type] ?? 0) + row.count;
+    byAttempt.set(row.attemptId, counts);
+  }
+  return byAttempt;
+}
+
 /** POST /assignments */
 export interface CreateAssignmentRequest {
   quizId: Id;

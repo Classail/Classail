@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import type { AnswerValue, AnyQuestionSnapshot } from '@aquora/contracts';
+import {
+  aggregateViolationCounts,
+  type AnswerValue,
+  type AnyQuestionSnapshot,
+} from '@aquora/contracts';
 import { AppError } from '../../common/errors/app-error';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
-import { aggregateViolationGroups } from './assignments.mapper';
 import type {
   AssignmentListFilter,
   AssignmentListItem,
@@ -756,7 +759,9 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
       },
       _count: { _all: true },
     });
-    const byAttempt = aggregateViolationGroups(grouped);
+    const byAttempt = aggregateViolationCounts(
+      grouped.map(({ _count, ...row }) => ({ ...row, count: _count._all })),
+    );
     return {
       ...assignment,
       attempts: assignment.attempts.map((attempt) => ({
