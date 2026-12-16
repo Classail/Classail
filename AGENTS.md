@@ -34,7 +34,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 
 ## Dự án
 
-- Nền tảng quiz: quiz trực tiếp bằng PIN và bài tự làm theo lớp. MVP hoàn thiện 09/11 đến 13/11/2026; bản phát hành v1.0 ngày 25/12/2026. Đặc tả nghiệp vụ: `docs/brd/IAP_BRD_MVP_v1.0.md` (mã BR, RB, AC, NFR; mục 7.7 là phạm vi v1.1); dẫn mã này khi giải thích quyết định.
+- Nền tảng quiz: quiz trực tiếp bằng PIN và bài tự làm theo lớp. Tên sản phẩm là **Classail** từ 16/12/2026 (tên cũ Aquora), tên miền `classail.live`: chữ hiển thị cho người dùng viết Classail; tên trong code, gói `@aquora/*`, repo và dịch vụ hạ tầng giữ `aquora` tới sau v1.0. MVP hoàn thiện 09/11 đến 13/11/2026; bản phát hành v1.0 ngày 25/12/2026. Đặc tả nghiệp vụ: `docs/brd/IAP_BRD_MVP_v1.0.md` (mã BR, RB, AC, NFR; mục 7.7 là phạm vi v1.1); dẫn mã này khi giải thích quyết định.
 - Monorepo Nx, pnpm 10, Node 24:
   - `apps/web`: Next.js App Router, chỉ là lớp giao diện, gọi API NestJS qua `@aquora/web-core/api`, đăng nhập Supabase Auth. Thiết kế theo `DESIGN.md`.
   - `apps/admin`: trang quản trị Aquora Next.js riêng cho đội vận hành (Quản trị nền tảng: hàng chờ duyệt, xem quiz, nhật ký), khác origin với web, có trang đăng nhập riêng. Quản trị tổ chức (thành viên, lời mời) vẫn ở web; web không có lối vào trang này. Hướng dẫn: `apps/admin/README.md`.
