@@ -25,6 +25,7 @@ import type {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { Public } from '../../common/auth/public.decorator';
+import { CreatedLocation } from '../../common/http/paginated';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
   ActivateDto,
@@ -48,6 +49,7 @@ export class OrganizationsController {
   constructor(private readonly organizations: OrganizationsService) {}
 
   @Post('organizations')
+  @CreatedLocation('/organizations')
   @ApiOperation({
     summary:
       'Đăng ký tổ chức; tài khoản thành tài khoản quản trị (A-01, BR-ORG-01, RB-44)',

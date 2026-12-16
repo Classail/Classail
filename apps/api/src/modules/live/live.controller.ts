@@ -31,6 +31,7 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { ParticipantToken } from '../../common/auth/participant-token.decorator';
 import { Public } from '../../common/auth/public.decorator';
+import { CreatedLocation } from '../../common/http/paginated';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
   AddLiveAcceptedAnswerDto,
@@ -119,6 +120,7 @@ export class LiveController {
 
   @RateLimit('createLive')
   @Post('live-sessions')
+  @CreatedLocation('/live-sessions')
   @ApiOperation({
     summary:
       'Tạo phiên live mở hoặc theo lớp, sinh PIN; live mở từ quiz công khai của người khác, bấm lại thì trả phòng CHỜ cũ với 200 (T-04, RB-04, RB-25, RB-38, RB-46, RB-128, RB-129)',

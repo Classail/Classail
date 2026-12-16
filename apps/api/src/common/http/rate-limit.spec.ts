@@ -3,24 +3,45 @@ import {
   Controller,
   type ExecutionContext,
   Get,
+  HttpStatus,
+  type Provider,
   Req,
   VersioningType,
 } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
+import { APP_INTERCEPTOR, Reflector } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { IncomingMessage } from 'node:http';
+import { AppModule } from '../../app.module';
 import { NodeEnv, validateEnv } from '../../config/env.validation';
 import { RATE_LIMITS } from '@aquora/contracts';
 import RedisMock from 'ioredis-mock';
 import { lastValueFrom, of, throwError } from 'rxjs';
 import type { RedisService } from '../../infrastructure/redis/redis.service';
+import { AssignmentsController } from '../../modules/assignments/assignments.controller';
+import { AssignmentsService } from '../../modules/assignments/assignments.service';
 import { ClassesController } from '../../modules/classes/classes.controller';
+import { ClassesService } from '../../modules/classes/classes.service';
+import { EssayExamsController } from '../../modules/essay-exams/essay-exams.controller';
+import { ExamRoomsController } from '../../modules/exam-rooms/exam-rooms.controller';
+import { GamesController } from '../../modules/games/games.controller';
 import { LiveController } from '../../modules/live/live.controller';
+import { LiveService } from '../../modules/live/live.service';
+import { OrganizationsController } from '../../modules/organizations/organizations.controller';
+import { PaperExamsController } from '../../modules/paper-exams/paper-exams.controller';
 import { PublicQuizzesController } from '../../modules/public-quizzes/public-quizzes.controller';
+import { QuizImportController } from '../../modules/quizzes/quiz-import.controller';
 import { QuizzesController } from '../../modules/quizzes/quizzes.controller';
+import { QuizzesService } from '../../modules/quizzes/quizzes.service';
+import { SubjectsController } from '../../modules/subjects/subjects.controller';
+import { SubjectsService } from '../../modules/subjects/subjects.service';
+import { TournamentsController } from '../../modules/tournaments/tournaments.controller';
 import { AppError } from '../errors/app-error';
+import { ProblemDetailsFilter } from '../errors/problem-details.filter';
+import { CORS_EXPOSED_HEADERS, CREATED_LOCATION_METADATA } from './paginated';
 import {
   EDGE_SECRET_HEADER,
   MemoryRateLimitStore,
@@ -591,5 +612,229 @@ describe('Biến môi trường lớp biên (env.validation.ts)', () => {
     expect(validateEnv({ TRUSTED_EDGE: 'cloudflare' }).TRUSTED_EDGE).toBe(
       'cloudflare',
     );
+  });
+});
+
+// ---------- Header Location cho POST tạo mới (NFR-08, rest-api.md mục 1) ----------
+
+describe('Header Location cho route POST tạo tài nguyên mới (NFR-08)', () => {
+  const CREATED_ID = '33333333-3333-4333-8333-333333333333';
+  const PARENT_ID = '44444444-4444-4444-8444-444444444444';
+
+  function appInterceptors(): Provider[] {
+    const providers = (Reflect.getMetadata('providers', AppModule) ??
+      []) as Provider[];
+    return providers.filter(
+      (p) =>
+        typeof p === 'object' &&
+        p !== null &&
+        'provide' in p &&
+        p.provide === APP_INTERCEPTOR &&
+        'useClass' in p &&
+        p.useClass !== RateLimitInterceptor,
+    );
+  }
+
+  async function withLocationApp(
+    run: (ctx: {
+      api: string;
+      live: { create: jest.Mock };
+      quizzes: { create: jest.Mock; duplicate: jest.Mock };
+    }) => Promise<void>,
+  ) {
+    const quizzes = {
+      create: jest.fn().mockResolvedValue({ id: CREATED_ID }),
+      duplicate: jest.fn().mockResolvedValue({ id: CREATED_ID }),
+    };
+    const classes = {
+      create: jest.fn().mockResolvedValue({ id: CREATED_ID }),
+      enroll: jest
+        .fn()
+        .mockResolvedValue({ classId: CREATED_ID, alreadyMember: false }),
+    };
+    const subjects = {
+      create: jest.fn().mockResolvedValue({ id: CREATED_ID }),
+      createClass: jest.fn().mockResolvedValue({ id: CREATED_ID }),
+    };
+    const assignments = {
+      create: jest.fn().mockResolvedValue({ id: CREATED_ID }),
+    };
+    const live = {
+      create: jest
+        .fn()
+        .mockResolvedValue({ id: CREATED_ID, pin: '482915', resumed: false }),
+    };
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [
+        QuizzesController,
+        ClassesController,
+        SubjectsController,
+        AssignmentsController,
+        LiveController,
+      ],
+      providers: [
+        ...appInterceptors(),
+        { provide: QuizzesService, useValue: quizzes },
+        { provide: ClassesService, useValue: classes },
+        { provide: SubjectsService, useValue: subjects },
+        { provide: AssignmentsService, useValue: assignments },
+        { provide: LiveService, useValue: live },
+      ],
+    }).compile();
+
+    const app = moduleRef.createNestApplication<NestExpressApplication>({
+      logger: false,
+    });
+    app.setGlobalPrefix('api');
+    app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+    app.enableCors({
+      origin: ['http://localhost:3000'],
+      exposedHeaders: CORS_EXPOSED_HEADERS,
+    });
+    app.useGlobalFilters(new ProblemDetailsFilter());
+    app.use(
+      (
+        req: Request & { user?: unknown },
+        _res: Response,
+        next: NextFunction,
+      ) => {
+        req.user = {
+          kind: 'REGULAR',
+          id: '11111111-1111-4111-8111-111111111111',
+          email: 'ha.nt@hcmus.edu.vn',
+          name: 'Nguyễn Thu Hà',
+          activeOrgId: null,
+          memberships: [],
+        };
+        next();
+      },
+    );
+    await app.listen(0, '127.0.0.1');
+    try {
+      await run({ api: `${await app.getUrl()}/api/v1`, live, quizzes });
+    } finally {
+      await app.close();
+    }
+  }
+
+  it('POST tạo tài nguyên đơn trả 201 kèm Location đúng đường dẫn GET (kể cả khi khác URL POST)', async () => {
+    await withLocationApp(async ({ api }) => {
+      const cases: [string, string][] = [
+        ['/quizzes', `/api/v1/quizzes/${CREATED_ID}`],
+        [`/quizzes/${PARENT_ID}/duplicate`, `/api/v1/quizzes/${CREATED_ID}`],
+        ['/classes', `/api/v1/classes/${CREATED_ID}`],
+        [`/subjects/${PARENT_ID}/classes`, `/api/v1/classes/${CREATED_ID}`],
+        ['/assignments', `/api/v1/assignments/${CREATED_ID}`],
+        ['/live-sessions', `/api/v1/live-sessions/${CREATED_ID}`],
+      ];
+
+      for (const [path, expectedLocation] of cases) {
+        const res = await fetch(`${api}${path}`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin: 'http://localhost:3000',
+          },
+          body: '{}',
+        });
+        expect(res.status).toBe(HttpStatus.CREATED);
+        expect(res.headers.get('location')).toBe(expectedLocation);
+        const exposed = (
+          res.headers.get('access-control-expose-headers') ?? ''
+        ).toLowerCase();
+        expect(exposed).toContain('location');
+        expect(exposed).toContain('retry-after');
+      }
+    });
+  });
+
+  it('không đặt Location khi trả 200 (vào lớp, mở lại phòng live CHỜ cũ) hoặc khi service ném lỗi', async () => {
+    await withLocationApp(async ({ api, live, quizzes }) => {
+      const enroll = await fetch(`${api}/class-enrollments`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      });
+      expect(enroll.status).toBe(HttpStatus.OK);
+      expect(enroll.headers.get('location')).toBeNull();
+
+      live.create.mockResolvedValueOnce({
+        id: CREATED_ID,
+        pin: '482915',
+        resumed: true,
+      });
+      const resumed = await fetch(`${api}/live-sessions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      });
+      expect(resumed.status).toBe(HttpStatus.OK);
+      expect(resumed.headers.get('location')).toBeNull();
+
+      quizzes.create.mockRejectedValueOnce(
+        new AppError('REGULAR_ACCOUNT_ONLY', 'Chỉ tài khoản thường.'),
+      );
+      const failed = await fetch(`${api}/quizzes`, { method: 'POST' });
+      expect(failed.status).toBe(HttpStatus.FORBIDDEN);
+      expect(failed.headers.get('location')).toBeNull();
+    });
+  });
+
+  it('đủ 17 route POST tạo tài nguyên đơn trên 12 controller được gắn metadata Location chính xác', () => {
+    const locationOf = (handler: unknown) =>
+      Reflect.getMetadata(CREATED_LOCATION_METADATA, handler as object);
+
+    expect(locationOf(QuizzesController.prototype.create)).toBe('/quizzes');
+    expect(locationOf(QuizzesController.prototype.duplicate)).toBe('/quizzes');
+    expect(locationOf(QuizzesController.prototype.createRevision)).toBe(
+      '/quizzes',
+    );
+    expect(locationOf(QuizImportController.prototype.importAsNewQuiz)).toBe(
+      '/quizzes',
+    );
+    expect(locationOf(ClassesController.prototype.create)).toBe('/classes');
+    expect(locationOf(SubjectsController.prototype.create)).toBe('/subjects');
+    expect(locationOf(SubjectsController.prototype.createClass)).toBe(
+      '/classes',
+    );
+    expect(locationOf(AssignmentsController.prototype.create)).toBe(
+      '/assignments',
+    );
+    expect(locationOf(LiveController.prototype.create)).toBe('/live-sessions');
+    expect(locationOf(OrganizationsController.prototype.create)).toBe(
+      '/organizations',
+    );
+    expect(locationOf(GamesController.prototype.create)).toBe('/games');
+    expect(locationOf(PaperExamsController.prototype.create)).toBe(
+      '/paper-exams',
+    );
+    expect(locationOf(PaperExamsController.prototype.uploadSheet)).toBe(
+      '/paper-sheets',
+    );
+    expect(locationOf(EssayExamsController.prototype.create)).toBe(
+      '/essay-exams',
+    );
+    expect(locationOf(ExamRoomsController.prototype.createRoom)).toBe(
+      '/exam-rooms',
+    );
+    expect(locationOf(ExamRoomsController.prototype.createSeating)).toBe(
+      '/exam-seatings',
+    );
+    expect(locationOf(TournamentsController.prototype.create)).toBe(
+      '/tournaments',
+    );
+
+    // Các route không tạo tài nguyên đơn có GET /:id không gắn metadata Location.
+    expect(locationOf(ClassesController.prototype.enroll)).toBeUndefined();
+    expect(
+      locationOf(PublicQuizzesController.prototype.report),
+    ).toBeUndefined();
+  });
+
+  it('main.ts mở cả Retry-After lẫn Location trong CORS exposedHeaders', () => {
+    const mainSrc = readFileSync(join(__dirname, '../../main.ts'), 'utf8');
+    expect(mainSrc).toMatch(/enableCors\([\s\S]*exposedHeaders/);
+    expect(mainSrc).toMatch(/CORS_EXPOSED_HEADERS|Location/);
   });
 });

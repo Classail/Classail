@@ -277,7 +277,6 @@ Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. H
   4. Gọi `POST /api/v1/public-quizzes/<quizId công khai>/plays`.
   5. Gọi `DELETE /api/v1/quizzes/<quizId>/cover`.
 - Kết quả mong đợi: Bước 1 trả 201 kèm `QuizDetail` và header `Location` trỏ tới `/api/v1/quizzes/<id>`. Bước 2 trả 204, body rỗng. Bước 3 cả hai lần trả 200, lần hai `alreadyMember: true`. Bước 4 trả 204. Bước 5 trả 200 kèm `QuizDetail` (ngoại lệ đã ghi trong tài liệu).
-- Ghi chú: code hiện không đặt header `Location` ở bất kỳ route `POST` tạo mới nào (không có trong `apps/api/src`), lệch quy ước ở `docs/backend/rest-api.md` mục 1.
 
 ## TC-TEC-017: Response khớp kiểu contracts, giờ ISO, serverTime
 

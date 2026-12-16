@@ -24,6 +24,7 @@ import {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { CreatedLocation } from '../../common/http/paginated';
 import { CreateGameDto, GameQueryDto, UpdateGameDto } from './games.dto';
 import { GamesService, type UploadedGameImage } from './games.service';
 
@@ -47,6 +48,7 @@ export class GamesController {
   }
 
   @Post()
+  @CreatedLocation('/games')
   @ApiOperation({
     summary: 'Tạo Ô chữ từ khoá hoặc Lật tranh với nội dung trống (RB-83)',
   })

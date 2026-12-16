@@ -37,6 +37,7 @@ import {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AppError } from '../../common/errors/app-error';
+import { CreatedLocation } from '../../common/http/paginated';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
   IMPORT_FILE_TOO_LARGE_MESSAGE,
@@ -144,6 +145,7 @@ export class QuizImportController {
 
   @RateLimit('importFile')
   @Post('import')
+  @CreatedLocation('/quizzes')
   @UseInterceptors(importTooLarge, fileUpload)
   @ApiConsumes('multipart/form-data')
   @ApiBody(fileBody({ title: { type: 'string' } }))

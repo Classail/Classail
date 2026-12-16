@@ -21,6 +21,7 @@ import type {
 } from '@aquora/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { CreatedLocation } from '../../common/http/paginated';
 import {
   AddSubjectQuizzesDto,
   AssignClassToSubjectDto,
@@ -49,6 +50,7 @@ export class SubjectsController {
   }
 
   @Post()
+  @CreatedLocation('/subjects')
   @ApiOperation({
     summary:
       'Tạo môn học; mã môn không trùng giữa các môn của tôi (F10, RB-54)',
@@ -102,6 +104,7 @@ export class SubjectsController {
   }
 
   @Post(':subjectId/classes')
+  @CreatedLocation('/classes')
   @ApiOperation({
     summary:
       'Tạo lớp mới của môn, chọn học kỳ, chép form live từ lớp cũ (F10, RB-55)',
