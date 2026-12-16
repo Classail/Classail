@@ -12,8 +12,8 @@
 # Cấu hình (Settings → Environments → staging). Thiếu thì bước tương ứng được bỏ qua kèm thông báo, không làm đỏ:
 #   secrets.STAGING_DIRECT_URL      chuỗi Session pooler (cổng 5432) của dự án Supabase staging
 #   secrets.RENDER_DEPLOY_HOOK_URL  Deploy Hook của dịch vụ API trên Render
-#   vars.STAGING_API_URL            địa chỉ API staging, ví dụ https://aquora-api-staging.onrender.com
-#   vars.STAGING_WEB_URL            địa chỉ web staging, ví dụ https://aquora-dev.vercel.app (không bắt buộc: thiếu thì
+#   vars.STAGING_API_URL            địa chỉ API staging, ví dụ https://api-staging.classail.live
+#   vars.STAGING_WEB_URL            địa chỉ web staging, ví dụ https://staging.classail.live (không bắt buộc: thiếu thì
 #                                   smoke sau deploy bỏ qua kiểm tra CORS và trang web)
 name: deploy-staging
 
