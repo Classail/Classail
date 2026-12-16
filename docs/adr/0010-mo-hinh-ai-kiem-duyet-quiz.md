@@ -46,12 +46,13 @@ Nhận xét trước khi đo:
 - Mỗi nhà cung cấp một adapter cài `QuizModerator`. Mọi adapter dùng chung `SYSTEM_PROMPT`, `MODERATION_SCHEMA`, `moderationText`, `normalizeModeration` ở `quiz-moderator.ts`; trả cùng kiểu `QuizModerationResult` (kết luận, nhóm, lý do tiếng Việt, mô hình, số token, chi phí). Nhà cung cấp chặn vì an toàn (Gemini `blockReason`, Claude `stop_reason: "refusal"`) tính là nghi ngờ, như adapter Gemini hiện nay. Không thử lại; lỗi thì quiz chờ người duyệt.
 - `quizzes.module.ts` chọn adapter theo biến mới `QUIZ_MODERATION_PROVIDER`:
 
-| Giá trị     | Adapter                                                                        | Khoá cần có         |
-| ----------- | ------------------------------------------------------------------------------ | ------------------- |
-| `gemini`    | `GeminiQuizModerator` (đã có)                                                  | `GEMINI_API_KEY`    |
-| `anthropic` | adapter Claude qua `@anthropic-ai/sdk`                                         | `ANTHROPIC_API_KEY` |
-| `openai`    | adapter `/v1/moderations`                                                      | `OPENAI_API_KEY`    |
-| để trống    | không gọi AI: mọi quiz bật Công khai vào hàng chờ duyệt tay (`NOT_CONFIGURED`) | không               |
+| Giá trị             | Adapter                                                                                                                                                | Khoá cần có                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `gemini`            | `GeminiQuizModerator` (đã có)                                                                                                                          | `GEMINI_API_KEY`                                |
+| `anthropic`         | adapter Claude qua `@anthropic-ai/sdk`                                                                                                                 | `ANTHROPIC_API_KEY`                             |
+| `openai`            | adapter `/v1/moderations`                                                                                                                              | `OPENAI_API_KEY`                                |
+| `openai-compatible` | `OpenAiCompatibleQuizModerator`: API kiểu OpenAI `/chat/completions` (Ollama tự chạy, Cloudflare Workers AI, Groq), địa chỉ `QUIZ_MODERATION_BASE_URL` | `QUIZ_MODERATION_API_KEY` (bỏ trống với Ollama) |
+| để trống            | không gọi AI: mọi quiz bật Công khai vào hàng chờ duyệt tay (`NOT_CONFIGURED`)                                                                         | không                                           |
 
 - `QUIZ_MODERATION_PROVIDER` để trống thì không kiểm bằng AI dù có khoá nào, để việc đặt `GEMINI_API_KEY` cho chấm tự luận không tự bật kiểm duyệt bằng một mô hình chưa đo. `QUIZ_MODERATION_MODEL` chọn mô hình trong nhà cung cấp; trống thì dùng mặc định của adapter.
 - Chi phí mỗi lần gọi ghi vào `ai_calls` như hiện nay; mỗi adapter có bảng giá riêng để ước tính `costUsd` (hiện `estimateCostUsd` chỉ biết giá Gemini). Đề xuất thêm hạn mức chi phí tháng cho kiểm duyệt (ví dụ `QUIZ_MODERATION_BUDGET_MONTH_USD`): chạm hạn mức thì quiz chờ duyệt tay như RB-99 đã ghi; SCRUM-274 chốt có làm ở v1.0 không.
@@ -83,9 +84,9 @@ Ghi riêng tỷ lệ lỗi (đầu ra sai định dạng, lỗi API): không là
 
 ### 3. Kết quả đo
 
-| Ngày | Ứng viên (nhà cung cấp, mô hình) | Số quiz | Recall | Báo nhầm | Tỷ lệ lỗi | p95 | Chi phí mỗi lần kiểm | Ghi chú |
-| ---- | -------------------------------- | ------- | ------ | -------- | --------- | --- | -------------------- | ------- |
-|      | đo ở SCRUM-274                   |         |        |          |           |     |                      |         |
+| Ngày       | Ứng viên (nhà cung cấp, mô hình)                                                                             | Số quiz                                             | Recall | Báo nhầm | Tỷ lệ lỗi | p95      | Chi phí mỗi lần kiểm | Ghi chú                                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ------ | -------- | --------- | -------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 16/12/2026 | `openai-compatible`, Ollama `gemma4:12b` chạy trên MacBook M4 24 GB, `QUIZ_MODERATION_REASONING_EFFORT=none` | 38 (bộ thử `apps/api/moderation-eval`, chưa đủ 100) | 18/18  | 0/20     | 0/38      | 7,6 giây | 0 (tự chạy)          | Để mặc định (có suy nghĩ): kết quả như nhau nhưng p95 40,4 giây, ~720 token ra. Chỉ là bản chạy thử trên máy; Render không có GPU nên chưa dùng được cho staging, production |
 
 ### 4. Điều khoản dữ liệu (RB-80)
 
@@ -98,7 +99,8 @@ Ghi riêng tỷ lệ lỗi (đầu ra sai định dạng, lỗi API): không là
 ## Hệ quả
 
 - Biến môi trường mới hay đổi nghĩa, cần ghi vào `apps/api/.env.example`, `docs/staging.md` mục 1.3, `docs/production.md` mục 1.2 (làm trong PR của SCRUM-274, không sửa ở ADR này):
-  - `QUIZ_MODERATION_PROVIDER`: `gemini`, `anthropic`, `openai` hoặc để trống (không dùng AI).
+  - `QUIZ_MODERATION_PROVIDER`: `gemini`, `anthropic`, `openai`, `openai-compatible` hoặc để trống (không dùng AI).
+  - `QUIZ_MODERATION_BASE_URL`, `QUIZ_MODERATION_API_KEY`, `QUIZ_MODERATION_REASONING_EFFORT`, `QUIZ_MODERATION_TIMEOUT_MS`: chỉ dùng với `openai-compatible`.
   - `QUIZ_MODERATION_MODEL`: mô hình của nhà cung cấp đã chọn (hiện mặc định `gemini-3.5-flash-lite`).
   - `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`: chỉ đặt khi chọn nhà cung cấp đó; chỉ ở Render, không commit, không đưa vào web hay app.
   - `GEMINI_API_KEY`: giữ như ADR-0007; dùng cho kiểm duyệt khi `QUIZ_MODERATION_PROVIDER=gemini`, và chỉ ở dự án Google Cloud đã bật Cloud Billing.

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   QUIZ_COVER_IMAGE_STORE,
   BucketQuizCoverImageStore,
@@ -11,7 +12,7 @@ import { QuizzesPolicy } from './quizzes.policy';
 import { QuizzesPrismaRepository } from './quizzes.prisma-repository';
 import { QUIZZES_REPOSITORY } from './quizzes.repository';
 import { QuizzesService } from './quizzes.service';
-import { GeminiQuizModerator, QUIZ_MODERATOR } from './quiz-moderator';
+import { createQuizModerator, QUIZ_MODERATOR } from './quiz-moderator';
 
 @Module({
   // QuizImportController đứng trước để /quizzes/import/... không bị route /quizzes/:quizId bắt nhầm.
@@ -23,8 +24,13 @@ import { GeminiQuizModerator, QUIZ_MODERATOR } from './quiz-moderator';
     QuestionImportParser,
     // Repository pattern: service nhận interface qua token; đổi cài đặt chỉ sửa dòng này.
     { provide: QUIZZES_REPOSITORY, useClass: QuizzesPrismaRepository },
-    // AI kiểm duyệt quiz trước khi công khai (RB-99); thiếu GEMINI_API_KEY thì quiz chờ người duyệt.
-    { provide: QUIZ_MODERATOR, useClass: GeminiQuizModerator },
+    // AI kiểm duyệt quiz trước khi công khai (RB-99): adapter theo QUIZ_MODERATION_PROVIDER (ADR-0010); để trống hay
+    // thiếu khoá thì quiz chờ người duyệt.
+    {
+      provide: QUIZ_MODERATOR,
+      useFactory: createQuizModerator,
+      inject: [ConfigService],
+    },
     // Ảnh bìa quiz (RB-101): R2 khi có đủ biến R2, không thì bucket riêng tư `quiz-covers` của Supabase (F88).
     {
       provide: QUIZ_COVER_IMAGE_STORE,
