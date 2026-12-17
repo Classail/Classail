@@ -4,7 +4,7 @@ import {
   type GameContent,
   type GameDetail,
   type GameSummary,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { Game } from '../../generated/prisma/client';
 
 const contentOf = (g: Game) => g.content as unknown as GameContent;

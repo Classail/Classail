@@ -13,8 +13,8 @@ import type {
   PaperExamSummary,
   SeatingReconcileReport,
   UpdateExamSeatingRequest,
-} from '@aquora/contracts';
-import { api, downloadFile } from '@aquora/web-core/api';
+} from '@classail/contracts';
+import { api, downloadFile } from '@classail/web-core/api';
 
 // Gọi API sơ đồ phòng và buổi thi (F45 đến F47; docs/backend/rest-api.md mục Exam rooms).
 

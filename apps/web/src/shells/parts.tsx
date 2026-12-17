@@ -1,16 +1,16 @@
 'use client';
 
 import { Bell, Key } from 'lucide-react';
-import { Link } from '@aquora/web-core/router';
-import { BoatMark, BrandLockup, Wordmark } from '@aquora/ui';
-import { Ic } from '@aquora/ui';
+import { Link } from '@classail/web-core/router';
+import { BoatMark, BrandLockup, Wordmark } from '@classail/ui';
+import { Ic } from '@classail/ui';
 import { P } from '../routes';
-import { useSession } from '@aquora/web-core/session';
-import { useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
+import { useSession } from '@classail/web-core/session';
+import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 
 /**
- * Logo Aquora (thuyền gấp phẳng) ở thanh bên và đầu trang. Có `wordmark` thì vẽ ô + chữ "Aquora" (`BrandLockup`: chữ
+ * Logo Classail (thuyền gấp phẳng) ở thanh bên và đầu trang. Có `wordmark` thì vẽ ô + chữ "Classail" (`BrandLockup`: chữ
  * bằng ô / 1,5, ô cách chữ 0,42em).
  */
 export function LogoMark({
@@ -19,7 +19,7 @@ export function LogoMark({
 }: {
   /** Cỡ ô logo (px). */
   size?: number;
-  /** Vẽ thêm chữ "Aquora" sau ô. */
+  /** Vẽ thêm chữ "Classail" sau ô. */
   wordmark?: boolean;
 }) {
   return wordmark ? <BrandLockup size={size} /> : <BoatMark size={size} />;

@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { AUDIT_ACTIONS } from '@aquora/contracts';
+import { AUDIT_ACTIONS } from '@classail/contracts';
 import type { AuditActionEvent } from '../../common/events';
 import { ClockService } from '../clock/clock.service';
 import { PrismaService } from '../prisma/prisma.service';

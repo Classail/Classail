@@ -1,9 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { useNavigate } from '@aquora/web-core/router';
+import { useNavigate } from '@classail/web-core/router';
 import { Plus, Play } from 'lucide-react';
-import type { ActivityType, ActivityView, Paginated } from '@aquora/contracts';
+import type {
+  ActivityType,
+  ActivityView,
+  Paginated,
+} from '@classail/contracts';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -14,13 +18,13 @@ import {
   SkelTable,
   StatusBadge,
   type BadgeKind,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
-import { api } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+import { api } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import { Gate } from './Gate';
 import { dayTime, liveModeLabel } from './format';
-import { common, tr, useT } from '@aquora/web-core/i18n';
+import { common, tr, useT } from '@classail/web-core/i18n';
 import { dActivities } from '../../lib/i18n/messages/d-activities';
 
 type Item = {

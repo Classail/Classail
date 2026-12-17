@@ -2,7 +2,7 @@
 
 Biên bản thủ công cho SCRUM-55 (NFR-04, NFR-09, AC-09, AC-13). Phần máy chủ (chặn đúng hạn, gửi lặp, kết nối lại không tạo người trùng) đã có kiểm tra tự động trong `apps/api-e2e/src/live/timer-reconnect.spec.ts` ([e2e.md](e2e.md)). Tài liệu này phủ phần cần trình duyệt thật: mất mạng, refresh, đổi giờ máy.
 
-Các màn live (vào phòng, phòng chờ, câu hỏi, kết thúc) đã gọi API thật. Chạy trên staging với thiết bị thật, hoặc trên máy với `nx serve api` và `nx dev @aquora/web` (mục 4). Kết quả các lần chạy ở mục 5.
+Các màn live (vào phòng, phòng chờ, câu hỏi, kết thúc) đã gọi API thật. Chạy trên staging với thiết bị thật, hoặc trên máy với `nx serve api` và `nx dev @classail/web` (mục 4). Kết quả các lần chạy ở mục 5.
 
 ## 1. Chuẩn bị
 
@@ -51,9 +51,9 @@ Kịch bản không đạt thì ghi Bug theo `docs/bug-workflow.md`, kèm bướ
 
 Dùng khi chưa có staging hay thiết bị thật. Cách này kiểm được logic đồng bộ của máy khách và máy chủ, nhưng không thay được lần chạy trên thiết bị thật (mục 5 ghi rõ giới hạn).
 
-1. **Database tạm:** Postgres Docker như [e2e.md](e2e.md) mục 2, một database riêng (ví dụ `aquora_nc`), chạy `api:db-migrate` và `api:db-seed`. Không dùng Supabase dev dùng chung.
+1. **Database tạm:** Postgres Docker như [e2e.md](e2e.md) mục 2, một database riêng (ví dụ `classail_nc`), chạy `api:db-migrate` và `api:db-seed`. Không dùng Supabase dev dùng chung.
 2. **API:** `pnpm nx build api`, rồi chạy `apps/api/dist/main.js` với `DATABASE_URL`, `DIRECT_URL` trỏ vào database tạm, `AUTH_DEV_BYPASS=true`, `WEB_ORIGIN=http://localhost:3000,http://127.0.0.1:3000`.
-3. **Web:** `NEXT_PUBLIC_API_URL=http://localhost:3333/api/v1 NEXT_PUBLIC_AUTH_DEV_BYPASS=true pnpm nx dev @aquora/web`.
+3. **Web:** `NEXT_PUBLIC_API_URL=http://localhost:3333/api/v1 NEXT_PUBLIC_AUTH_DEV_BYPASS=true pnpm nx dev @classail/web`.
 4. **Giáo viên:** gọi API bằng header `X-Dev-Account-Id` của tài khoản seed Hà (`apps/api/http/live.http`): tạo phiên `OPEN` với quiz "Ôn tập C++ cơ bản", bắt đầu, chuyển câu, kết thúc.
 5. **Hai người tham gia:** một tab mở `http://localhost:3000/join?pin=…`, một tab mở `http://127.0.0.1:3000/join?pin=…`. Hai origin khác nhau nên token người tham gia (lưu trong `localStorage`) không dùng chung.
 6. **Mô phỏng trong console của tab:**
@@ -94,6 +94,6 @@ Dùng khi chưa có staging hay thiết bị thật. Cách này kiểm được 
 
 ## Kiểm tra tự động F34 (25/11/2026)
 
-Test `apps/api-e2e/src/live/class-join.spec.ts` chạy `pnpm nx run api-e2e:e2e --testNamePattern=F34` với API cổng 3357 và Postgres Docker riêng (`aquora_scrum172_isolated`), `E2E_STRICT=true`: ngắt socket 30 giây trong lúc host bắt đầu phiên, nối lại bằng token cũ, kiểm tra đúng `participantId`, chỉ có một người chơi và đồng bộ trong ngưỡng 15 giây; phần đo chuyển câu (gồm cửa sổ gộp 200 ms và lần GET REST) đạt dưới 1 giây.
+Test `apps/api-e2e/src/live/class-join.spec.ts` chạy `pnpm nx run api-e2e:e2e --testNamePattern=F34` với API cổng 3357 và Postgres Docker riêng (`classail_scrum172_isolated`), `E2E_STRICT=true`: ngắt socket 30 giây trong lúc host bắt đầu phiên, nối lại bằng token cũ, kiểm tra đúng `participantId`, chỉ có một người chơi và đồng bộ trong ngưỡng 15 giây; phần đo chuyển câu (gồm cửa sổ gộp 200 ms và lần GET REST) đạt dưới 1 giây.
 
 Web dùng `useLiveSync` trong `apps/web/src/screens/live/common.tsx`: socket ổn thì chỉ lấy REST theo sự kiện (gộp tín hiệu và rải nhẹ 100–300 ms), socket lỗi thì dự phòng 10 giây, khi nối lại lấy ngay, và đóng kết nối khi phiên `ENDED`. Đồng hồ dùng mốc máy chủ cộng thời gian đơn điệu `performance.now()`. Host chế độ `AUTO` vẫn đọc tiến độ mỗi 5 giây khi socket nối để máy chủ xử lý người hết giờ dù không có tín hiệu. Còn cần chạy lại các kịch bản NC trên staging và điện thoại thật.

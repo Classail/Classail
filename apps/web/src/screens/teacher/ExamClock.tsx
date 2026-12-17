@@ -9,11 +9,11 @@ import {
   formatClockDuration,
   validateExamClock,
   type ExamClockConfig,
-} from '@aquora/contracts';
-import { useSearchParams } from '@aquora/web-core/router';
+} from '@classail/contracts';
+import { useSearchParams } from '@classail/web-core/router';
 import { TeacherShell } from '../../shells';
-import { Button, Card, Notice, TextField } from '@aquora/ui';
-import { useLocaleTag, useT } from '@aquora/web-core/i18n';
+import { Button, Card, Notice, TextField } from '@classail/ui';
+import { useLocaleTag, useT } from '@classail/web-core/i18n';
 import { gExamClock } from '@/lib/i18n/messages/g-exam-clock';
 import { useContractMessage } from '@/lib/i18n/messages/g-contract';
 

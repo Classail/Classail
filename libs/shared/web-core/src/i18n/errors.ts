@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@aquora/contracts';
+import type { ErrorCode } from '@classail/contracts';
 
 /**
  * Thông báo lỗi tiếng Anh theo mã lỗi của máy chủ (RB-96). Tiếng Việt dùng thẳng `detail` máy chủ trả (cụ thể

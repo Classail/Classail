@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useLocale } from '@aquora/web-core/i18n';
+import { useLocale } from '@classail/web-core/i18n';
 import { Dialog } from './Layout';
 
 const backdrop = () => screen.getByRole('dialog').parentElement as HTMLElement;

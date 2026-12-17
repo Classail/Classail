@@ -16,7 +16,7 @@ import type {
   Paginated,
   PlatformQuizView,
   ReportQueueItem,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { PageQueryDto } from '../../common/http/pagination.dto';

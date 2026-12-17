@@ -1,9 +1,9 @@
 'use client';
 
 import { Check } from 'lucide-react';
-import type { AnyQuestionInput } from '@aquora/contracts';
-import { Ic } from '@aquora/ui';
-import { useT } from '@aquora/web-core/i18n';
+import type { AnyQuestionInput } from '@classail/contracts';
+import { Ic } from '@classail/ui';
+import { useT } from '@classail/web-core/i18n';
 import { platform } from '../../messages/platform';
 import { questionReview } from '../../messages/question-review';
 

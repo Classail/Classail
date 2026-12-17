@@ -17,7 +17,7 @@ Kịch bản cho buổi review canvas Design v2 và chốt `DESIGN.md` từ bả
    - thuật ngữ và giọng văn đúng `DESIGN.md` §8;
    - có ghi chú mã BR/RB.
 2. Người tổng hợp chép mọi comment vào bảng ở mục 4, ghi trước đề xuất xử lý.
-3. So các trang chính trong `apps/web` (chạy `pnpm nx dev @aquora/web`) với artboard tương ứng. Chỗ code khác canvas thì ghi vào bảng ở mục 4.
+3. So các trang chính trong `apps/web` (chạy `pnpm nx dev @classail/web`) với artboard tương ứng. Chỗ code khác canvas thì ghi vào bảng ở mục 4.
 
 | Page             | Số artboard | Mã màn hình                                      | Người xem |
 | ---------------- | ----------- | ------------------------------------------------ | --------- |

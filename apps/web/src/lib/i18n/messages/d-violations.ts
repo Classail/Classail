@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /**
  * Số vi phạm chống gian lận (RB-107, RB-108) ở trang theo dõi bài giao (T-08), báo cáo (T-09) và tệp CSV xuất từ báo

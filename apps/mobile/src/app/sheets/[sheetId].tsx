@@ -1,8 +1,8 @@
 import type {
   PaperSheetDetail,
   UpdatePaperSheetRequest,
-} from '@aquora/contracts';
-import { PAPER_LIMITS } from '@aquora/contracts';
+} from '@classail/contracts';
+import { PAPER_LIMITS } from '@classail/contracts';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {

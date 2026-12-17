@@ -7,7 +7,7 @@ import type {
   OrgRole,
   Subject,
 } from '../../generated/prisma/client';
-import type { LiveForm } from '@aquora/contracts';
+import type { LiveForm } from '@classail/contracts';
 
 /** Một dòng ở trang Lớp học (T-11): kèm số người học đang trong lớp (removedAt null). */
 export type ClassListItem = Classroom & {

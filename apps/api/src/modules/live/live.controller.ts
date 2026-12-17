@@ -26,7 +26,7 @@ import type {
   LiveRoomLookup,
   ParticipantStateView,
   ParticipantView,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { ParticipantToken } from '../../common/auth/participant-token.decorator';

@@ -5,7 +5,7 @@ import { validate } from 'class-validator';
 import {
   TOURNAMENT_CODE_ALPHABET,
   TOURNAMENT_CODE_LENGTH,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { EVENTS } from '../../common/events';
 import { ClockService } from '../../infrastructure/clock/clock.service';

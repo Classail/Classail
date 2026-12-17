@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Id } from '@aquora/contracts';
+import type { Id } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
   requireLearnerRole,

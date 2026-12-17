@@ -10,7 +10,7 @@ import {
   type PaperSheetIssue,
   type PaperSheetLayout,
   type SheetPoint,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { AppError } from '../../common/errors/app-error';
 import {
   adaptiveThreshold,
@@ -36,7 +36,7 @@ export type SheetFrame = Pick<
 >;
 
 /**
- * Đọc một ảnh phiếu theo bố cục ở @aquora/contracts (paperSheetGeometry). Không biết gì về đáp án hay lớp:
+ * Đọc một ảnh phiếu theo bố cục ở @classail/contracts (paperSheetGeometry). Không biết gì về đáp án hay lớp:
  * trả MSSV, mã đề, QR và độ đậm từng ô. Chấm điểm, khớp sinh viên, quyết định ô tô theo dạng câu làm ở
  * PaperSheetsService. Đổi cách xử lý ảnh chỉ đổi cài đặt ở paper-exams.module.ts.
  */

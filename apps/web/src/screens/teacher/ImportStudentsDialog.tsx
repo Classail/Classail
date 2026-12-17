@@ -14,11 +14,11 @@ import type {
   ImportStudentOutcome,
   ImportStudentRow,
   ImportStudentsPreviewResponse,
-} from '@aquora/contracts';
-import { Button, Dialog, toast } from '@aquora/ui';
-import { errorMessage } from '@aquora/web-core/api';
+} from '@classail/contracts';
+import { Button, Dialog, toast } from '@classail/ui';
+import { errorMessage } from '@classail/web-core/api';
 import { importStudents, previewImportStudents } from './classApi';
-import { common, tr, useT } from '@aquora/web-core/i18n';
+import { common, tr, useT } from '@classail/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
 
 /** Màu theo kết quả kiểm tra từng dòng; nhãn lấy theo khoá `importStudents.outcome.<giá trị>`. */

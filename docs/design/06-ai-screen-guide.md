@@ -33,11 +33,11 @@ Yêu cầu:
 - Đường dẫn: thêm vào routes.ts, đặt màn hình ở screens/[nhóm]/ và gắn route bằng page.tsx trong src/app/ (nhóm (app) nếu cần đăng nhập).
 
 Ràng buộc:
-- Chỉ dùng thành phần ở libs/shared/ui (import từ '@aquora/ui') và khung ở apps/web/src/shells; không viết hex, không emoji, không thư viện UI mới.
+- Chỉ dùng thành phần ở libs/shared/ui (import từ '@classail/ui') và khung ở apps/web/src/shells; không viết hex, không emoji, không thư viện UI mới.
 - Chữ trên nút màu là màu mực; nhãn lựa chọn A–D là chữ cái trong viên tròn; không hiện đúng/sai/điểm cho người học trước khi công bố.
 - Copy tiếng Việt theo DESIGN.md §8 (câu chủ động, sentence case, không viết hoa toàn bộ).
-- Điều hướng (Link, useNavigate, useParams, useSearchParams) import từ '@aquora/web-core/router'; mọi tệp màn hình bắt đầu bằng 'use client'.
-- Chạy: pnpm nx typecheck @aquora/web, pnpm nx lint @aquora/web, pnpm nx build @aquora/web.
+- Điều hướng (Link, useNavigate, useParams, useSearchParams) import từ '@classail/web-core/router'; mọi tệp màn hình bắt đầu bằng 'use client'.
+- Chạy: pnpm nx typecheck @classail/web, pnpm nx lint @classail/web, pnpm nx build @classail/web.
 Trả về: danh sách tệp đã thêm/sửa và cách mở màn hình để kiểm tra.
 ```
 
@@ -99,7 +99,7 @@ Màn hình mẫu dựng trước khi có §7, nên có thể còn chỗ chưa đ
 | Chiếu cho cả phòng                           | `HostShell` (nền tối)              | `live/HostLive.tsx`                             |
 | Đăng nhập, lỗi, trang đơn                    | `PublicShell`                      | `common/AuthPages.tsx`                          |
 
-Thành phần ở `libs/shared/ui` (import từ `@aquora/ui`): `Button` (primary, secondary, ghost, danger, success, purple, info; `size` sm/md/lg; `icon`; `to`), `TextField`, `TextArea`, `SelectField`, `Radio`, `Switch`, `StatusBadge`, `RoleBadge`, `Notice`, `OfflineBanner`, `SaveIndicator`, `EmptyState`, `ErrorState`, `Skel*`, `Card`, `Stat`, `Tabs`, `Chip`, `ProgressBar`, `Dialog`, `Choice` (A–D), `HostChoice`, `QrCard`, `Avatar`/`AvatarFace`, `toast`. Icon: `lucide-react` qua `Ic`. Màu: biến CSS (`var(--ink)`, `var(--c-primary)`…) hoặc lớp Tailwind đã ánh xạ (`text-ink`, `bg-c-primary`).
+Thành phần ở `libs/shared/ui` (import từ `@classail/ui`): `Button` (primary, secondary, ghost, danger, success, purple, info; `size` sm/md/lg; `icon`; `to`), `TextField`, `TextArea`, `SelectField`, `Radio`, `Switch`, `StatusBadge`, `RoleBadge`, `Notice`, `OfflineBanner`, `SaveIndicator`, `EmptyState`, `ErrorState`, `Skel*`, `Card`, `Stat`, `Tabs`, `Chip`, `ProgressBar`, `Dialog`, `Choice` (A–D), `HostChoice`, `QrCard`, `Avatar`/`AvatarFace`, `toast`. Icon: `lucide-react` qua `Ic`. Màu: biến CSS (`var(--ink)`, `var(--c-primary)`…) hoặc lớp Tailwind đã ánh xạ (`text-ink`, `bg-c-primary`).
 
 ## 5. Trạng thái bắt buộc
 
@@ -112,7 +112,7 @@ Mỗi màn hình có dữ liệu máy chủ có đủ: **rỗng** (lời mời h
 3. Gắn route: tạo `apps/web/src/app/(public)/<đường-dẫn>/page.tsx` cho trang công khai hoặc `apps/web/src/app/(app)/<đường-dẫn>/page.tsx` cho trang cần đăng nhập (nhóm `(app)` đã bọc `RequireAuth`). Màn của một giao diện đặt dưới thư mục giao diện đó để được `RequireMode` chặn đúng: `teacher/` (Giáo viên), `learn/` (Người học), `org/members`, `org/invite` (Quản trị; tài khoản Quản trị không mở được màn Giáo viên hay Người học). Màn quản trị nền tảng không đặt ở web mà ở `apps/admin/src/app/(admin)/platform/` (`apps/admin/README.md`); tham số động đặt tên đúng như màn hình đọc, ví dụ `[classId]`. `page.tsx` chỉ import và render màn hình, ví dụ `import Classes from '@/screens/teacher/Classes'; export default function Page() { return <Classes />; }`.
 4. Dữ liệu thiếu thì thêm vào `mock/types.ts`, `mock/seed.ts`, `mock/store.ts` (hành động nhỏ, có tên động từ). Quy tắc nghiệp vụ nằm trong hành động của store, không rải trong giao diện: khi có API NestJS, thân hành động đó được thay bằng lời gọi `fetch`.
 5. Liên kết từ màn hình khác dùng `P.xxx`, không viết chuỗi cứng.
-6. Điều hướng và tham số dùng `@aquora/web-core/router` (`Link to=…`, `useNavigate`, `useParams`, `useSearchParams`, `Navigate`), không import trực tiếp `next/navigation`: tệp này là bộ chuyển giữa API quen thuộc và Next.js App Router.
+6. Điều hướng và tham số dùng `@classail/web-core/router` (`Link to=…`, `useNavigate`, `useParams`, `useSearchParams`, `Navigate`), không import trực tiếp `next/navigation`: tệp này là bộ chuyển giữa API quen thuộc và Next.js App Router.
 7. Mọi tệp màn hình, thành phần dùng hook phải có dòng đầu `'use client';`.
 
 ## 7. Danh sách kiểm tra chống lệch giao diện
@@ -126,7 +126,7 @@ Mỗi màn hình có dữ liệu máy chủ có đủ: **rỗng** (lời mời h
 - [ ] Đủ rỗng, đang tải, lỗi (và mất kết nối, đã khoá, không có quyền nếu áp dụng).
 - [ ] Mobile 360 và desktop 1280 (Teacher từ 1024); vùng chạm ≥ 44px; thao tác được bằng bàn phím; focus ring thấy rõ.
 - [ ] Không tính năng ngoài BRD §5.1; có chú thích mã BR/RB trong mô tả PR.
-- [ ] `pnpm nx typecheck @aquora/web`, `lint`, `build` đều qua.
+- [ ] `pnpm nx typecheck @classail/web`, `lint`, `build` đều qua.
 
 ## 8. Sau khi có màn hình mới
 

@@ -1,22 +1,22 @@
-import type { QuizIssue } from '@aquora/contracts';
+import type { QuizIssue } from '@classail/contracts';
 import {
   QUESTION_TYPES,
   QUESTION_LIMITS,
   displayRatingAverage,
   parseNumericAnswer,
   type QuestionType,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   QuizDetail,
   QuizModerationOwnerView,
   QuizSummary,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { toQuestionInput } from '../../common/questions';
 import type { QuizModeration } from '../../generated/prisma/client';
 import type { QuizModerationInput } from './quiz-moderator';
 import type { QuizListItem, QuizWithQuestions } from './quizzes.repository';
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
+// Đổi bản ghi database sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 
 /** URL ký có hạn của ảnh bìa (QuizCoverImageStore.signedUrl, RB-101). */
 export interface CoverUrl {

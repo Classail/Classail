@@ -1,6 +1,6 @@
 'use client';
 
-import { useNavigate } from '@aquora/web-core/router';
+import { useNavigate } from '@classail/web-core/router';
 import {
   Bell,
   Building2,
@@ -19,14 +19,14 @@ import {
   IllNoNotifications,
   Skel,
   toast,
-} from '@aquora/ui';
-import type { NotificationView, Paginated } from '@aquora/contracts';
+} from '@classail/ui';
+import type { NotificationView, Paginated } from '@classail/contracts';
 import { useIsMobile } from '../../lib/useIsMobile';
-import { api, errorMessage } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useMe, useSession } from '@aquora/web-core/session';
+import { api, errorMessage } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { useMe, useSession } from '@classail/web-core/session';
 import { P } from '../../routes';
-import { localeTag, tr, useT } from '@aquora/web-core/i18n';
+import { localeTag, tr, useT } from '@classail/web-core/i18n';
 import { aAccount } from '../../lib/i18n/messages/a-account';
 import { LearnerShell, TeacherShell } from '../../shells';
 

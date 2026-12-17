@@ -4,7 +4,7 @@ Bộ âm thanh của quiz live (SCRUM-344). Web phát các tệp này tĩnh qua 
 
 ## Nguồn
 
-Mọi tệp do nhóm Aquora **tự tạo bằng tổng hợp số** với script [`apps/web/scripts/generate-sounds.mjs`](../../scripts/generate-sounds.mjs):
+Mọi tệp do nhóm Classail **tự tạo bằng tổng hợp số** với script [`apps/web/scripts/generate-sounds.mjs`](../../scripts/generate-sounds.mjs):
 
 - Không dùng mẫu thu âm, thư viện âm thanh hay tệp tải từ nơi khác.
 - Mỗi tiếng được tính từ sóng sin, nhiễu giả ngẫu nhiên có hạt giống cố định và đường bao âm lượng viết trong script.
@@ -20,7 +20,7 @@ Mỗi tiếng có hai tệp: `.ogg` (Opus, 48 kHz, mono) cho trình duyệt đ�
 
 ## Giấy phép
 
-Nhóm Aquora dành các tệp âm thanh này cho phạm vi công cộng theo **CC0 1.0 Universal** (<https://creativecommons.org/publicdomain/zero/1.0/>). Script tạo âm thanh theo giấy phép MIT của repo (`package.json`).
+Nhóm Classail dành các tệp âm thanh này cho phạm vi công cộng theo **CC0 1.0 Universal** (<https://creativecommons.org/publicdomain/zero/1.0/>). Script tạo âm thanh theo giấy phép MIT của repo (`package.json`).
 
 ## Từng tệp
 

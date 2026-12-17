@@ -5,10 +5,10 @@ import type {
   TournamentScope,
   TournamentStatus,
   TournamentViewer,
-} from '@aquora/contracts';
-import { Badge } from '@aquora/ui';
-import { useT } from '@aquora/web-core/i18n';
-import { useSession } from '@aquora/web-core/session';
+} from '@classail/contracts';
+import { Badge } from '@classail/ui';
+import { useT } from '@classail/web-core/i18n';
+import { useSession } from '@classail/web-core/session';
 import { LearnerShell, TeacherShell } from '../../shells';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { gTournaments } from '../../lib/i18n/messages/g-tournaments';

@@ -8,14 +8,14 @@ import type {
   AttemptViolationType,
   RecordViolationResponse,
   SaveAnswerResponse,
-} from '@aquora/contracts';
-import { ATTEMPT_DEADLINE_REMINDERS_SECONDS } from '@aquora/contracts';
+} from '@classail/contracts';
+import { ATTEMPT_DEADLINE_REMINDERS_SECONDS } from '@classail/contracts';
 import {
   Navigate,
   useNavigate,
   useParams,
   useSearchParams,
-} from '@aquora/web-core/router';
+} from '@classail/web-core/router';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 import {
   Button,
@@ -31,18 +31,18 @@ import {
   TextArea,
   TextField,
   IllClosed,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { LearnerShell } from '../../shells';
-import { useApiQuery } from '@aquora/web-core/query';
+import { useApiQuery } from '@classail/web-core/query';
 import {
   api,
   errorMessage,
   isApiError,
   isTransientError,
-} from '@aquora/web-core/api';
-import { useMe } from '@aquora/web-core/session';
+} from '@classail/web-core/api';
+import { useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
-import { common, useT } from '@aquora/web-core/i18n';
+import { common, useT } from '@classail/web-core/i18n';
 import { cAttempt } from '../../lib/i18n/messages/c-attempt';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { findMyAssignment, hm } from './data';

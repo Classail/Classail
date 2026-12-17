@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { LiveRosterView, ParticipantView } from '@aquora/contracts';
+import type { LiveRosterView, ParticipantView } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { ClockService } from '../../infrastructure/clock/clock.service';

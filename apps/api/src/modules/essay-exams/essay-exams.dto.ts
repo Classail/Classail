@@ -35,7 +35,7 @@ import {
   type EssayPdfKind,
   type EssayQuestionInput,
   type UpdateEssayExamRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
 const trim = ({ value }: TransformFnParams): unknown =>

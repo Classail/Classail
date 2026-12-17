@@ -5,7 +5,7 @@ import type {
   Locale,
   QuizVisibility,
   ThemePreference,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   Account,
   OrgMember,

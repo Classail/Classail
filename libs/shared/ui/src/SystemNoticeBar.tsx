@@ -1,8 +1,8 @@
 'use client';
 
 import { Info, TriangleAlert, X } from 'lucide-react';
-import { useT } from '@aquora/web-core/i18n';
-import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
+import { useT } from '@classail/web-core/i18n';
+import { aUi } from '@classail/web-core/i18n/messages/a-ui';
 import { Ic } from './Ic';
 
 /** Chữ chỉ dành cho trình đọc màn hình. */

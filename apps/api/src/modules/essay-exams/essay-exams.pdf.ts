@@ -9,7 +9,7 @@ import {
   essayLayout,
   essaySheetGeometry,
   essaySheetQrPayload,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
 /** Một sinh viên khi in phiếu có sẵn tên (RB-76). */
 export interface EssaySheetStudent {

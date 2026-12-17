@@ -1,6 +1,6 @@
-# Aquora
+# Classail
 
-Intelligent Assessment Platform (IAP) — nền tảng tạo và tổ chức quiz: quiz trực tiếp có timer/leaderboard và bài tự làm theo lớp. Đặc tả nghiệp vụ ở [docs/brd/IAP_BRD_MVP_v1.0.md](docs/brd/IAP_BRD_MVP_v1.0.md). Site tài liệu: https://namdin05.github.io/Classail/.
+Intelligent Assessment Platform (IAP) — nền tảng tạo và tổ chức quiz: quiz trực tiếp có timer/leaderboard và bài tự làm theo lớp. Đặc tả nghiệp vụ ở [docs/brd/IAP_BRD_MVP_v1.0.md](docs/brd/IAP_BRD_MVP_v1.0.md). Site tài liệu: https://classail.github.io/Classail/.
 
 **Thành viên mới:** đọc [docs/onboarding.md](docs/onboarding.md) trước: hiện trạng dự án, cài đặt, quy trình làm một task và bảng tra tài liệu. Agent AI cũng được dẫn tới tệp này qua [AGENTS.md](AGENTS.md).
 
@@ -11,7 +11,7 @@ Intelligent Assessment Platform (IAP) — nền tảng tạo và tổ chức qui
 | `apps/web`              | Frontend Next.js (App Router, Tailwind), gọi API NestJS, đăng nhập Supabase Auth                                                                 |
 | `apps/api`              | Backend NestJS, REST `http://localhost:3333/api/v1`, Swagger `/api/docs`; khung dựng sẵn, thành viên điền TODO ([hướng dẫn](apps/api/README.md)) |
 | `apps/api-e2e`          | Test e2e cho API                                                                                                                                 |
-| `libs/shared/contracts` | `@aquora/contracts` — kiểu, hằng số dùng chung FE/BE                                                                                             |
+| `libs/shared/contracts` | `@classail/contracts` — kiểu, hằng số dùng chung FE/BE                                                                                           |
 | `apps/docs`             | Site tài liệu Astro Starlight, build từ `docs/` và deploy lên GitHub Pages                                                                       |
 | `docs`                  | BRD, ADR, quy ước REST, hướng dẫn Supabase (`docs/backend`), quy trình Git và xử lý lỗi; mục lục ở [docs/README.md](docs/README.md)              |
 
@@ -28,7 +28,7 @@ docker compose up            # web http://localhost:3000, api http://localhost:3
 ```sh
 pnpm install
 pnpm nx serve api
-pnpm nx dev @aquora/web      # frontend Next.js, http://localhost:3000
+pnpm nx dev @classail/web      # frontend Next.js, http://localhost:3000
 ```
 
 ## Lệnh thường dùng

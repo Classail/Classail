@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { QuizReportReason } from '@aquora/contracts';
+import type { QuizReportReason } from '@classail/contracts';
 import { AppError } from '../../common/errors/app-error';
 import {
   Prisma,

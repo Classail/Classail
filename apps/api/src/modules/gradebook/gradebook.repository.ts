@@ -1,4 +1,4 @@
-import type { GradebookActivityType } from '@aquora/contracts';
+import type { GradebookActivityType } from '@classail/contracts';
 import type { Classroom } from '../../generated/prisma/client';
 
 export const GRADEBOOK_REPOSITORY = Symbol('GRADEBOOK_REPOSITORY');

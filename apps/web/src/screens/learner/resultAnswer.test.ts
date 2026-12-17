@@ -1,4 +1,4 @@
-import type { AttemptResult } from '@aquora/contracts';
+import type { AttemptResult } from '@classail/contracts';
 import { resultAnswerText } from './resultAnswer';
 
 type Item = AttemptResult['items'][number];

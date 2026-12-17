@@ -16,12 +16,12 @@ import type {
   MyClassView,
   Paginated,
   RotateCodeResponse,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   STUDENT_ID_PATTERN,
   validateLiveForm,
   type LiveForm,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
   hashToken,

@@ -5,13 +5,13 @@ import { RequireAuth } from './Guards';
 
 let me: { mustAcceptTerms: boolean; termsAcceptedVersion: string | null };
 
-jest.mock('@aquora/web-core/session', () => ({
+jest.mock('@classail/web-core/session', () => ({
   useSession: (select: (s: Record<string, unknown>) => unknown) =>
     select({ status: 'ready', error: '', waking: false, load: jest.fn() }),
   useMe: () => me,
 }));
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Navigate: () => null,
   useLocation: () => ({ pathname: '/', search: '' }),
 }));

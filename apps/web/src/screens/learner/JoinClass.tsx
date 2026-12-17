@@ -5,14 +5,14 @@ import type {
   ClassCodeLookup,
   EnrollResponse,
   MyClassView,
-} from '@aquora/contracts';
-import { useNavigate, useSearchParams } from '@aquora/web-core/router';
-import { Button, Notice, TextField, toast } from '@aquora/ui';
+} from '@classail/contracts';
+import { useNavigate, useSearchParams } from '@classail/web-core/router';
+import { Button, Notice, TextField, toast } from '@classail/ui';
 import { LearnerShell } from '../../shells';
-import { api, errorMessage, isApiError } from '@aquora/web-core/api';
-import { useMe, useSession } from '@aquora/web-core/session';
+import { api, errorMessage, isApiError } from '@classail/web-core/api';
+import { useMe, useSession } from '@classail/web-core/session';
 import { P } from '../../routes';
-import { useT } from '@aquora/web-core/i18n';
+import { useT } from '@classail/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { fetchMyClasses } from './data';
 

@@ -3,7 +3,7 @@
 // docs/backend/rest-api.md mục Live.
 // Tài khoản: Minh (người học, không phải tác giả) mở phòng từ quiz công khai của Hà; Khoa dùng riêng cho giới hạn
 // tần suất để bộ đếm không ảnh hưởng test khác; Vinh là quản trị tổ chức.
-import { RATE_LIMITS } from '@aquora/contracts';
+import { RATE_LIMITS } from '@classail/contracts';
 import { QUIZZES } from '../support/data';
 import {
   clearLiveSessionCache,

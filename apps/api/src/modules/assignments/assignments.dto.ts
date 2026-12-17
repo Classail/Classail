@@ -35,10 +35,10 @@ import {
   type SaveAnswerRequest,
   type UpdateAssignmentRequest,
   type UpdateAttemptRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
-// Request DTO của mô-đun assignments. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// Request DTO của mô-đun assignments. Mỗi lớp `implements` kiểu ở @classail/contracts để không lệch hợp đồng.
 // Chỉ kiểm tra định dạng; giới hạn theo số câu của bài (questionIndex, currentIndex < số câu) kiểm tra ở service.
 
 export class AssignmentQueryDto

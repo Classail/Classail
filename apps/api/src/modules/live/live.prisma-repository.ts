@@ -3,7 +3,7 @@ import {
   LIVE_LIMITS,
   type AnyQuestionSnapshot,
   type AvatarInput,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { Prisma } from '../../generated/prisma/client';
 import type {
   LiveAdvanceMode,

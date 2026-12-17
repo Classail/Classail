@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import { blankRoomLayout, type RoomLayout } from '@aquora/contracts';
+import { blankRoomLayout, type RoomLayout } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { EXAM_SEATING_PDF, PdfLibExamSeatingRenderer } from './exam-rooms.pdf';

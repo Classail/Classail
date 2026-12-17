@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AttendanceStatus, SeatingStudent } from '@aquora/contracts';
+import type { AttendanceStatus, SeatingStudent } from '@classail/contracts';
 import type { ExamSeating, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {

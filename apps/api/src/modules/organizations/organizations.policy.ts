@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { InviteOutcome, OrgRole } from '@aquora/contracts';
+import type { InviteOutcome, OrgRole } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { requireAdminOf } from '../../common/access/org-access';
 import { AppError } from '../../common/errors/app-error';

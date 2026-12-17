@@ -1,4 +1,4 @@
-import type { GameKind } from '@aquora/contracts';
+import type { GameKind } from '@classail/contracts';
 import type { Game, Prisma } from '../../generated/prisma/client';
 
 export interface GameListFilter {

@@ -8,7 +8,7 @@ Không bắt buộc dùng Docker: ai đã cài Node và pnpm vẫn chạy trực
 
 - **macOS, Windows:** Docker Desktop (đã có Docker Compose v2).
 - **Linux:** Docker Engine và plugin `docker compose`.
-- **Windows:** bật WSL 2 và **clone repo vào trong WSL** (ví dụ `~/code/Aquora` trong Ubuntu), không để ở `C:\…`. Repo nằm trên ổ Windows thì cài gói và theo dõi file rất chậm.
+- **Windows:** bật WSL 2 và **clone repo vào trong WSL** (ví dụ `~/code/Classail` trong Ubuntu), không để ở `C:\…`. Repo nằm trên ổ Windows thì cài gói và theo dõi file rất chậm.
 
 ## Chạy app
 
@@ -29,8 +29,8 @@ Mỗi lần `up`, service `install` chạy `pnpm install --frozen-lockfile` trư
 | Service     | Việc                                                     | Cổng trên máy             |
 | ----------- | -------------------------------------------------------- | ------------------------- |
 | `install`   | Cài gói theo `pnpm-lock.yaml` rồi thoát                  |                           |
-| `web`       | `pnpm nx dev @aquora/web` (Next.js)                      | `3000` (đổi `WEB_PORT`)   |
-| `admin`     | `pnpm nx dev @aquora/admin` (Next.js, trang quản trị)    | `3001` (đổi `ADMIN_PORT`) |
+| `web`       | `pnpm nx dev @classail/web` (Next.js)                    | `3000` (đổi `WEB_PORT`)   |
+| `admin`     | `pnpm nx dev @classail/admin` (Next.js, trang quản trị)  | `3001` (đổi `ADMIN_PORT`) |
 | `api`       | `pnpm nx serve api` (NestJS, có Nx daemon để tự reload)  | `3333` (đổi `API_PORT`)   |
 | `workspace` | Container rảnh để chạy lệnh và cho VS Code Dev Container | (profile `tools`)         |
 
@@ -48,10 +48,10 @@ docker compose run --rm workspace pnpm nx run-many -t lint test build typecheck
 docker compose run --rm workspace pnpm nx g @nx/nest:resource quiz --project=api
 ```
 
-Thêm thư viện cho một project (ví dụ `@aquora/web`), rồi khởi động lại để web và api nhận gói mới:
+Thêm thư viện cho một project (ví dụ `@classail/web`), rồi khởi động lại để web và api nhận gói mới:
 
 ```bash
-docker compose run --rm workspace pnpm add dayjs --filter @aquora/web
+docker compose run --rm workspace pnpm add dayjs --filter @classail/web
 ```
 
 ```bash
@@ -66,16 +66,16 @@ docker compose run --rm workspace bash
 
 ## Dùng VS Code Dev Containers (tuỳ chọn)
 
-Cài extension **Dev Containers**, mở repo rồi chọn **Reopen in Container**. VS Code dùng `.devcontainer/devcontainer.json`, chạy service `workspace`, cài gói và gắn sẵn ESLint, Prettier, Nx Console, Tailwind. Terminal trong VS Code lúc đó là terminal của container: chạy `pnpm nx dev @aquora/web` hay `pnpm nx serve api` như bình thường, cổng 3000 và 3333 được chuyển ra máy.
+Cài extension **Dev Containers**, mở repo rồi chọn **Reopen in Container**. VS Code dùng `.devcontainer/devcontainer.json`, chạy service `workspace`, cài gói và gắn sẵn ESLint, Prettier, Nx Console, Tailwind. Terminal trong VS Code lúc đó là terminal của container: chạy `pnpm nx dev @classail/web` hay `pnpm nx serve api` như bình thường, cổng 3000 và 3333 được chuyển ra máy.
 
 ## Dọn và làm lại
 
-| Khi nào                                             | Lệnh                                                                |
-| --------------------------------------------------- | ------------------------------------------------------------------- |
-| Dừng và xoá container (giữ gói đã cài)              | `docker compose down`                                               |
-| Gói hỏng, muốn cài lại từ đầu                       | `docker compose down -v` rồi `docker compose up`                    |
-| Đổi `docker/dev.Dockerfile` (ví dụ nâng Node, pnpm) | `docker compose build` rồi `docker compose up`                      |
-| Next.js báo lỗi lạ sau khi đổi nhánh                | `docker compose down`, `docker volume rm aquora_web_next`, rồi `up` |
+| Khi nào                                             | Lệnh                                                                  |
+| --------------------------------------------------- | --------------------------------------------------------------------- |
+| Dừng và xoá container (giữ gói đã cài)              | `docker compose down`                                                 |
+| Gói hỏng, muốn cài lại từ đầu                       | `docker compose down -v` rồi `docker compose up`                      |
+| Đổi `docker/dev.Dockerfile` (ví dụ nâng Node, pnpm) | `docker compose build` rồi `docker compose up`                        |
+| Next.js báo lỗi lạ sau khi đổi nhánh                | `docker compose down`, `docker volume rm classail_web_next`, rồi `up` |
 
 `down -v` xoá volume `node_modules`, `.next`, cache Nx và kho pnpm của Docker; mã nguồn trên máy không bị đụng tới.
 

@@ -9,8 +9,8 @@ import type {
   SubjectQuery,
   SubjectSummary,
   UpdateSubjectRequest,
-} from '@aquora/contracts';
-import { api } from '@aquora/web-core/api';
+} from '@classail/contracts';
+import { api } from '@classail/web-core/api';
 
 const pageSize = 100;
 

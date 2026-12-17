@@ -1,6 +1,6 @@
-import type { GradebookActivityType } from '@aquora/contracts';
-import { tr } from '@aquora/web-core/i18n';
-import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
+import type { GradebookActivityType } from '@classail/contracts';
+import { tr } from '@classail/web-core/i18n';
+import { aUi } from '@classail/web-core/i18n/messages/a-ui';
 
 const TYPES: GradebookActivityType[] = [
   'ASSIGNMENT',

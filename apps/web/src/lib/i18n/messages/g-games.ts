@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /**
  * Trò chơi lớp học (F42, F43): danh sách, soạn, trình chiếu. Màn trình chiếu chiếu lên màn hình lớp nên bản tiếng

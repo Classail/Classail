@@ -9,7 +9,7 @@ import {
   type SystemNoticeLevel,
   type SystemNoticeState,
   type SystemNoticeView,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   Button,
   Card,
@@ -22,10 +22,10 @@ import {
   TextArea,
   TextField,
   toast,
-} from '@aquora/ui';
-import { errorMessage, fieldErrors, isApiError } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { common, tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
+} from '@classail/ui';
+import { errorMessage, fieldErrors, isApiError } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { common, tr, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { AdminShell } from '../../components/AdminShell';
 import { system } from '../../messages/system';
 import { systemApi } from './api';

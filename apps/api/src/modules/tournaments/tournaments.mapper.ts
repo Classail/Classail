@@ -6,14 +6,14 @@ import type {
   TournamentStatus,
   TournamentSummary,
   TournamentViewer,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   TournamentListItem,
   TournamentRoundWithLinks,
   TournamentWithContent,
 } from './tournaments.repository';
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Làm sẵn vì chỉ chép trường và lọc theo người xem.
+// Đổi bản ghi database sang response ở @classail/contracts. Làm sẵn vì chỉ chép trường và lọc theo người xem.
 // Người xem lấy từ ownerId, hosts và viewerEntry (repo lọc theo id người xem); quyền xem giải do service kiểm tra trước.
 
 /** Số dòng đầu người chơi thấy trên bảng điểm giải, ngoài dòng của mình (RB-29, RB-113). */

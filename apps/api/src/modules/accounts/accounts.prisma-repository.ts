@@ -3,8 +3,8 @@ import type {
   AccountDeletionBlocker,
   Locale,
   ThemePreference,
-} from '@aquora/contracts';
-import { DELETED_ACCOUNT_NAME } from '@aquora/contracts';
+} from '@classail/contracts';
+import { DELETED_ACCOUNT_NAME } from '@classail/contracts';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   AccountExportRecord,

@@ -6,7 +6,7 @@ import {
 } from '@google/genai';
 import { Injectable, Logger, NotImplementedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { EssayCriterion, EssayCriterionScore } from '@aquora/contracts';
+import type { EssayCriterion, EssayCriterionScore } from '@classail/contracts';
 import type { Env } from '../../config/env.validation';
 
 /** Đầu vào gợi ý điểm một câu (RB-78, RB-80): chỉ ảnh vùng trả lời và nội dung câu, không danh tính sinh viên. */

@@ -1,8 +1,8 @@
 'use client';
 
 import { Volume2, VolumeX } from 'lucide-react';
-import { Button } from '@aquora/ui';
-import { useT } from '@aquora/web-core/i18n';
+import { Button } from '@classail/ui';
+import { useT } from '@classail/web-core/i18n';
 import { bLiveSound } from '@/lib/i18n/messages/b-live-sound';
 import type { SoundPlayer, SoundState } from '@/lib/sound/player';
 

@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
-import { Button, Card, Dialog, ErrorState, toast } from '@aquora/ui';
-import { ApiError, errorMessage } from '@aquora/web-core/api';
-import { tr, useT } from '@aquora/web-core/i18n';
-import { useNavigate, useParams } from '@aquora/web-core/router';
-import { isAdminAccount, useSession } from '@aquora/web-core/session';
+import { Button, Card, Dialog, ErrorState, toast } from '@classail/ui';
+import { ApiError, errorMessage } from '@classail/web-core/api';
+import { tr, useT } from '@classail/web-core/i18n';
+import { useNavigate, useParams } from '@classail/web-core/router';
+import { isAdminAccount, useSession } from '@classail/web-core/session';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 import { P } from '../../routes';
 import { PublicShell } from '../../shells';

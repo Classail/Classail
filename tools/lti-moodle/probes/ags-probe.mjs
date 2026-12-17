@@ -1,6 +1,6 @@
 // Bản thử LTI (SCRUM-349): gọi AGS trực tiếp với Moodle dev, kiểm cách Moodle quy đổi scoreGiven/scoreMaximum và luật
 // timestamp. Chạy từ gốc repo:
-//   LTI_KEY_FILE=~/aquora-moodle/aquora-lti-key.pem LTI_CLIENT_ID=<Client ID> node tools/lti-moodle/probes/ags-probe.mjs \
+//   LTI_KEY_FILE=~/classail-moodle/classail-lti-key.pem LTI_CLIENT_ID=<Client ID> node tools/lti-moodle/probes/ags-probe.mjs \
 //     <lineitem URL> <userId Moodle> <scoreGiven> <scoreMaximum> [timestamp ISO]
 import { readFileSync } from 'node:fs';
 import { createPrivateKey, randomUUID } from 'node:crypto';
@@ -15,7 +15,7 @@ const clientId = process.env.LTI_CLIENT_ID;
 const tokenUrl =
   process.env.LTI_PLATFORM_TOKEN_URL ??
   'http://localhost:8000/mod/lti/token.php';
-const kid = process.env.LTI_KEY_ID ?? 'aquora-dev-1';
+const kid = process.env.LTI_KEY_ID ?? 'classail-dev-1';
 const assertion = await new SignJWT({})
   .setProtectedHeader({ alg: 'RS256', kid })
   .setIssuer(clientId)

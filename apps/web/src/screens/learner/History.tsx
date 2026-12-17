@@ -1,19 +1,19 @@
 'use client';
 
-import type { HistoryItem, MyAssignmentView } from '@aquora/contracts';
-import { Link } from '@aquora/web-core/router';
+import type { HistoryItem, MyAssignmentView } from '@classail/contracts';
+import { Link } from '@classail/web-core/router';
 import {
   EmptyState,
   ErrorState,
   Skel,
   StatusBadge,
   IllNoHistory,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { LearnerShell } from '../../shells';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useMe } from '@aquora/web-core/session';
+import { useApiQuery } from '@classail/web-core/query';
+import { useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
-import { tr, useT } from '@aquora/web-core/i18n';
+import { tr, useT } from '@classail/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import {
   badgeOf,
@@ -22,7 +22,7 @@ import {
   fetchMyAssignments,
   fetchMyHistory,
 } from './data';
-import type { BadgeKind } from '@aquora/ui';
+import type { BadgeKind } from '@classail/ui';
 
 type Item = {
   id: string;

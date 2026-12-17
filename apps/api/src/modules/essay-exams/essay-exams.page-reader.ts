@@ -8,7 +8,7 @@ import {
   type EssayPageReading,
   type EssayRegion,
   type SheetRect,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { AppError } from '../../common/errors/app-error';
 import {
   isAmbiguous,

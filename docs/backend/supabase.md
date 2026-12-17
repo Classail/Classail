@@ -21,7 +21,7 @@ Frontend **không** đọc ghi bảng qua Supabase. Mọi dữ liệu nghiệp v
 Dự án dev hiện tại do chủ dự án tạo ở vùng Singapore như bước 2, dùng từ 21/11/2026 (dự án dev cũ ở eu-west-1 đã thôi dùng; staging và production cũng ở Singapore, xem [databases.md](databases.md)). Ai còn chuỗi kết nối cũ thì xin lại `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_SECRET_KEY` và lấy URL, publishable key mới ở `.vscode/settings.json`. Các bước cấu hình Auth dưới đây (3 đến 6) cần làm xong trước khi frontend nối Supabase Auth; khi làm thì đánh dấu lại ở đây.
 
 1. Vào https://supabase.com/dashboard, tạo organization cho nhóm, mời thành viên ở **Organization → Team**.
-2. **New project:** tên `aquora-dev`, region **Southeast Asia (Singapore)** cho gần Việt Nam, đặt **Database password** đủ mạnh và lưu vào trình quản lý mật khẩu của nhóm (không gửi qua chat công khai).
+2. **New project:** tên `classail-dev`, region **Southeast Asia (Singapore)** cho gần Việt Nam, đặt **Database password** đủ mạnh và lưu vào trình quản lý mật khẩu của nhóm (không gửi qua chat công khai).
 3. **Authentication → URL Configuration:**
    - Site URL: `http://localhost:3000`
    - Redirect URLs: thêm `http://localhost:3000/**`, `https://<staging-domain>/auth/callback` và `https://<production-domain>/auth/callback`. Web gửi người dùng về `/auth/callback` sau khi nhà cung cấp xác thực; chỉ thêm domain staging/production thật vào danh sách cho phép.

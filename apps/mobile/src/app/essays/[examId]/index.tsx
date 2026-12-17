@@ -3,7 +3,7 @@ import type {
   EssayExamDetail,
   EssayPageView,
   EssayScriptView,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   Link,
   Redirect,

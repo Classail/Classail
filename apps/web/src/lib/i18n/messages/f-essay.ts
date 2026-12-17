@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /** Bài tự luận trên giấy: danh sách, soạn đề và rubric, duyệt bài làm, công bố (F28, F30). */
 export const fEssay = defineMessages(
@@ -26,7 +26,7 @@ export const fEssay = defineMessages(
       NOT_IN_ROSTER: 'MSSV không có trong danh sách lớp',
       SCRIPT_APPROVED: 'Bài làm của MSSV này đã duyệt',
     },
-    /** Theo ESSAY_MANUAL_REASON_LABELS ở @aquora/contracts. */
+    /** Theo ESSAY_MANUAL_REASON_LABELS ở @classail/contracts. */
     manualReason: {
       LOW_CONFIDENCE: 'AI không chắc',
       ILLEGIBLE: 'Chữ khó đọc',
@@ -34,7 +34,7 @@ export const fEssay = defineMessages(
       AI_DISABLED: 'AI đang tắt',
       BUDGET: 'Hết hạn mức AI',
     },
-    /** Theo ESSAY_SCORE_EVENT_LABELS ở @aquora/contracts. */
+    /** Theo ESSAY_SCORE_EVENT_LABELS ở @classail/contracts. */
     scoreEvent: {
       AI_SUGGESTED: 'AI gợi ý',
       MANUAL_REQUIRED: 'Chuyển chấm tay',

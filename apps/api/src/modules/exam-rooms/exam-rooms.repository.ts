@@ -2,7 +2,7 @@ import type {
   AttendanceStatus,
   IncidentAction,
   SeatingStudent,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   Classroom,
   ExamIncident,

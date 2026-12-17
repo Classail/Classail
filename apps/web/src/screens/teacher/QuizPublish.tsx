@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Navigate, useNavigate, useParams } from '@aquora/web-core/router';
+import { Navigate, useNavigate, useParams } from '@classail/web-core/router';
 import { CircleAlert, CircleCheck } from 'lucide-react';
-import type { QuizDetail, QuizValidation } from '@aquora/contracts';
+import type { QuizDetail, QuizValidation } from '@classail/contracts';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -15,13 +15,13 @@ import {
   SkelCards,
   Switch,
   toast,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
-import { errorMessage, isApiError } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+import { errorMessage, isApiError } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import { QUIZ_FORBIDDEN, isQuizForbidden, quizApi } from './quizApi';
 import { questionTitle, QUESTION_LABELS, splitIssues } from './validate';
-import { common, tr, useT } from '@aquora/web-core/i18n';
+import { common, tr, useT } from '@classail/web-core/i18n';
 import { dQuizPublish } from '../../lib/i18n/messages/d-quiz-publish';
 import { moderation } from '../../lib/i18n/messages/moderation';
 import { ModerationNotice } from './ModerationNotice';

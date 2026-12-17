@@ -4,7 +4,7 @@
     {
       "name": "web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["nx", "dev", "@aquora/web"],
+      "runtimeArgs": ["nx", "dev", "@classail/web"],
       "port": 3000
     },
     {
@@ -42,7 +42,14 @@
     {
       "name": "docs",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["nx", "preview", "@aquora/docs", "--", "--port", "4321"],
+      "runtimeArgs": [
+        "nx",
+        "preview",
+        "@classail/docs",
+        "--",
+        "--port",
+        "4321"
+      ],
       "port": 4321
     }
   ]

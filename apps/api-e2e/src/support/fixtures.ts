@@ -2,7 +2,7 @@
 // bài giao, lượt làm, phiên live ở đúng trạng thái cần thử mà không phụ thuộc endpoint tạo (có thể còn TODO).
 // Chạy lại nhiều lần được: mỗi lần đặt lại đúng trạng thái ban đầu và xoá dữ liệu test tạo ra lần trước.
 import type { Client } from 'pg';
-import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
+import { LEGAL_TERMS_VERSION } from '@classail/contracts';
 import {
   ACCOUNTS,
   ASSIGNMENTS,

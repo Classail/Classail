@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { RATE_LIMITS } from '@aquora/contracts';
-import type { ActivationView, InvitationView } from '@aquora/contracts';
-import { ApiError } from '@aquora/web-core/api';
-import { tr } from '@aquora/web-core/i18n';
+import { RATE_LIMITS } from '@classail/contracts';
+import type { ActivationView, InvitationView } from '@classail/contracts';
+import { ApiError } from '@classail/web-core/api';
+import { tr } from '@classail/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 import { P } from '../../routes';
 import { ActivatePage } from './Activate';
@@ -12,7 +12,7 @@ import { ActivatePage } from './Activate';
 const apiMock = jest.fn();
 const nav = jest.fn();
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
@@ -21,23 +21,23 @@ jest.mock('@aquora/web-core/router', () => ({
 }));
 
 // Không có Supabase trong test: bỏ qua bước tự đăng nhập, chỉ kiểm điều hướng.
-jest.mock('@aquora/web-core/supabase', () => ({
+jest.mock('@classail/web-core/supabase', () => ({
   isSupabaseConfigured: () => false,
   signInWithPassword: jest.fn(),
 }));
 
-jest.mock('@aquora/web-core/session', () => ({
+jest.mock('@classail/web-core/session', () => ({
   useSession: (pick: (s: { load: () => Promise<void> }) => unknown) =>
     pick({ load: jest.fn() }),
 }));
 
-jest.mock('@aquora/web-core/api', () => {
-  const actual = jest.requireActual('@aquora/web-core/api');
+jest.mock('@classail/web-core/api', () => {
+  const actual = jest.requireActual('@classail/web-core/api');
   return { ...actual, api: (...a: unknown[]) => apiMock(...a) };
 });
 
-jest.mock('@aquora/ui', () => {
-  const actual = jest.requireActual('@aquora/ui');
+jest.mock('@classail/ui', () => {
+  const actual = jest.requireActual('@classail/ui');
   return { ...actual, toast: jest.fn() };
 });
 

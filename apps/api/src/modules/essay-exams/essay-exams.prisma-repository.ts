@@ -3,7 +3,7 @@ import type {
   EssayManualReason,
   EssayPageStatus,
   EssayScriptStatus,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {

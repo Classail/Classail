@@ -1,8 +1,8 @@
-import type { FieldError, ProblemDetails } from '@aquora/contracts';
+import type { FieldError, ProblemDetails } from '@classail/contracts';
 import { env } from './env';
 import { getAccessToken } from './supabase';
 
-// Lớp gọi REST của app (ADR-0002): kiểu request và response lấy từ @aquora/contracts, lỗi theo RFC 9457.
+// Lớp gọi REST của app (ADR-0002): kiểu request và response lấy từ @classail/contracts, lỗi theo RFC 9457.
 
 export class ApiError extends Error {
   constructor(

@@ -87,7 +87,7 @@ Sửa tạm bản build (`PrismaPg({ connectionString, max: 40 })`), 4000 khách
 Mục tiêu từ 23/11/2026: 1000 người cùng lúc toàn hệ thống (NFR-17), mỗi phòng tối đa 120 người (RB-100). Kịch bản `apps/api-e2e/load/live-load-rooms.mjs` chạy song song nhiều tiến trình `live-load.mjs`, mỗi tiến trình một phòng, rồi gom kết quả (p95 lớn nhất giữa các phòng, tổng lỗi theo mã):
 
 ```bash
-docker run -d --name aquora-redis -p 56379:6379 redis:7.4-alpine
+docker run -d --name classail-redis -p 56379:6379 redis:7.4-alpine
 # API: REDIS_URL=redis://localhost:56379 (bỏ biến này để đo không Redis)
 MODE=socket node apps/api-e2e/load/live-load-rooms.mjs 9 112 http://localhost:3333
 ```
@@ -116,7 +116,7 @@ Lần đo local ngày 21/11/2026 với bản tích hợp live (có đồng bộ 
 
 ## F34 — đo lại local ngày 25/11/2026
 
-Windows, Node 24.16.0, API cổng 3357; Postgres 17 Alpine trong container riêng `aquora-scrum172-pg`, DB `aquora_scrum172_isolated`, cổng 55437. API, DB và máy tạo tải cùng máy; xác thực dev, dữ liệu seed HCMUS. Không dùng DB Supabase chung để tạo phiên hoặc người chơi.
+Windows, Node 24.16.0, API cổng 3357; Postgres 17 Alpine trong container riêng `classail-scrum172-pg`, DB `classail_scrum172_isolated`, cổng 55437. API, DB và máy tạo tải cùng máy; xác thực dev, dữ liệu seed HCMUS. Không dùng DB Supabase chung để tạo phiên hoặc người chơi.
 
 Chạy lần lượt `MODE=socket node apps/api-e2e/load/live-load.mjs N http://localhost:3357` với N = 30, 100, 300, quiz chọn một của seed, 2 câu mỗi phiên. Script gộp tín hiệu trong 200 ms rồi gọi REST, tuần tự hoá request theo từng người và host. Không chạy build/lint đồng thời khi đo.
 

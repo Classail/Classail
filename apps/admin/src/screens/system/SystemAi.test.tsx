@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import type { AiUsageReport } from '@aquora/contracts';
-import { ApiError } from '@aquora/web-core/api';
+import type { AiUsageReport } from '@classail/contracts';
+import { ApiError } from '@classail/web-core/api';
 import SystemAi from './SystemAi';
 
 const aiUsageFn = jest.fn();

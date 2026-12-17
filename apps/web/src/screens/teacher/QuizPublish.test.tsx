@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { QuizDetail, QuizValidation } from '@aquora/contracts';
-import { tr } from '@aquora/web-core/i18n';
+import type { QuizDetail, QuizValidation } from '@classail/contracts';
+import { tr } from '@classail/web-core/i18n';
 import { dQuizPublish } from '../../lib/i18n/messages/d-quiz-publish';
 import QuizPublish from './QuizPublish';
 
@@ -10,7 +10,7 @@ const getFn = jest.fn();
 const validationFn = jest.fn();
 const publishFn = jest.fn();
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),

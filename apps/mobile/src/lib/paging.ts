@@ -1,4 +1,4 @@
-import type { Paginated } from '@aquora/contracts';
+import type { Paginated } from '@classail/contracts';
 
 /** Số mục mỗi lần gọi; API cho tối đa 100. */
 export const MAX_PAGE_SIZE = 100;

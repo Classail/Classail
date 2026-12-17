@@ -6,10 +6,10 @@ Production là nơi giảng viên và sinh viên HCMUS dùng thật (pilot, bả
 | ------------------------ | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | API (NestJS + Socket.IO) | Render, Web Service riêng từ image Docker, vùng Singapore, gói không ngủ | Workflow `deploy-production` khi gắn tag `v*.*.*` hoặc bấm tay, có bước duyệt           |
 | Redis                    | Render Key Value riêng, cùng vùng                                        | Không cần deploy                                                                        |
-| Web (Next.js)            | Vercel, project riêng `aquora-web-prod`, thư mục gốc `apps/web`          | Vercel build nhánh `release`; nhánh này chỉ workflow ghi, luôn là commit đang chạy      |
-| Trang quản trị (Next.js) | Vercel, project riêng `aquora-admin-prod`, thư mục gốc `apps/admin`      | Như web: build nhánh `release`                                                          |
-| Database và Auth         | Dự án Supabase riêng `aquora-prod`, vùng ap-southeast-1, gói Pro         | Migration do workflow chạy sau khi được duyệt (`prisma migrate deploy`); **không seed** |
-| Image API                | Dùng lại image của staging, `ghcr.io/namdin05/aquora-api:<commit>`       | Không build lại: thứ người dùng nhận là đúng thứ đã thử trên staging                    |
+| Web (Next.js)            | Vercel, project riêng `classail-web-prod`, thư mục gốc `apps/web`        | Vercel build nhánh `release`; nhánh này chỉ workflow ghi, luôn là commit đang chạy      |
+| Trang quản trị (Next.js) | Vercel, project riêng `classail-admin-prod`, thư mục gốc `apps/admin`    | Như web: build nhánh `release`                                                          |
+| Database và Auth         | Dự án Supabase riêng `classail-prod`, vùng ap-southeast-1, gói Pro       | Migration do workflow chạy sau khi được duyệt (`prisma migrate deploy`); **không seed** |
+| Image API                | Dùng lại image của staging, `ghcr.io/classail/classail-api:<commit>`     | Không build lại: thứ người dùng nhận là đúng thứ đã thử trên staging                    |
 
 ## Khác staging ở đâu
 
@@ -29,7 +29,7 @@ Làm sau khi staging đã chạy ([staging.md](staging.md) mục 1), vì product
 ### 1.1 Supabase
 
 1. Gói free cho tối đa hai dự án đang chạy (dev và staging đã dùng hết). Nâng tổ chức Supabase lên **Pro**, hoặc tạo tổ chức riêng có gói Pro cho production. Gói Pro không tự tạm dừng dự án và có sao lưu hằng ngày (NFR-06).
-2. Tạo dự án `aquora-prod`, vùng **Southeast Asia (Singapore)**, mật khẩu database mạnh và chỉ người trực giữ.
+2. Tạo dự án `classail-prod`, vùng **Southeast Asia (Singapore)**, mật khẩu database mạnh và chỉ người trực giữ.
 3. Cấu hình như dự án dev ở [backend/supabase.md](backend/supabase.md): tắt Data API cho schema `public`, lấy chuỗi kết nối, khoá, JWKS URL. **Không chạy seed**; migration do workflow chạy lần phát hành đầu (mục 1.6).
 
    Chuỗi kết nối cho GitHub Actions và Render lấy ở **Connect → Session pooler** (cổng 5432, host `…pooler.supabase.com`, user `postgres.<ref>`) và **Transaction pooler** (cổng 6543), không dùng **Direct connection** (`db.<ref>.supabase.co`). Direct connection chỉ có địa chỉ IPv6, kể cả ở gói Pro khi chưa mua add-on IPv4; máy GitHub Actions và Render chỉ có IPv4 nên báo `P1001: Can't reach database server` (đã gặp khi dựng staging, [staging.md](staging.md) mục 1.1).
@@ -43,11 +43,11 @@ Làm sau khi staging đã chạy ([staging.md](staging.md) mục 1), vì product
 
 ### 1.1b Cloudflare R2: ảnh bìa quiz
 
-Aquora dùng song song hai kho tệp ([ADR-0012](adr/0012-luu-tru-tep-r2-va-supabase.md), F88, SCRUM-343): **R2** cho tệp được tải nhiều lần, hiện là ảnh bìa quiz (R2 không tính phí băng thông tải xuống); **Supabase Storage** cho tệp nhỏ, ít khi tải, và ảnh phiếu `paper-sheets` (có MSSV, giữ ở Supabase theo [data-policy.md](operations/data-policy.md)).
+Classail dùng song song hai kho tệp ([ADR-0012](adr/0012-luu-tru-tep-r2-va-supabase.md), F88, SCRUM-343): **R2** cho tệp được tải nhiều lần, hiện là ảnh bìa quiz (R2 không tính phí băng thông tải xuống); **Supabase Storage** cho tệp nhỏ, ít khi tải, và ảnh phiếu `paper-sheets` (có MSSV, giữ ở Supabase theo [data-policy.md](operations/data-policy.md)).
 
 1. Cloudflare → **R2 Object Storage**: bật R2 (Cloudflare yêu cầu thêm phương thức thanh toán, gói miễn phí vẫn áp dụng). Kiểm hạn mức miễn phí trên trang giá chính thức của R2.
-2. **Create bucket** `aquora-prod`, **Location: Automatic** với gợi ý **Asia-Pacific (APAC)**. Không bật Public access, không gắn tên miền công khai: web chỉ nhận URL ký có hạn (RB-101).
-3. **Manage API tokens → Create API token**: quyền **Object Read & Write**, chỉ áp cho bucket `aquora-prod`, không đặt hạn. Chép **Access Key ID** và **Secret Access Key** (chỉ hiện một lần) vào Render (mục 1.2); **Account ID** ở trang tổng quan R2.
+2. **Create bucket** `classail-prod`, **Location: Automatic** với gợi ý **Asia-Pacific (APAC)**. Không bật Public access, không gắn tên miền công khai: web chỉ nhận URL ký có hạn (RB-101).
+3. **Manage API tokens → Create API token**: quyền **Object Read & Write**, chỉ áp cho bucket `classail-prod`, không đặt hạn. Chép **Access Key ID** và **Secret Access Key** (chỉ hiện một lần) vào Render (mục 1.2); **Account ID** ở trang tổng quan R2.
 4. Dựng mới từ đầu thì không cần bucket `quiz-covers` trên Supabase khi đã đặt biến R2 (bước 9 mục 1.1 bỏ qua được).
 5. **Đang có ảnh bìa trong bucket `quiz-covers` của Supabase thì chuyển kho đúng thứ tự sau**, vì API chỉ đọc, thay và xoá ảnh ở kho đang chọn (`R2_*` có thì R2, không thì Supabase), không tự chép giữa hai kho:
    1. Chép toàn bộ tệp sang R2 trước: `rclone copy` từ S3 của Supabase Storage (bucket `quiz-covers`) sang bucket R2, khoá đích `quiz-covers/<đường dẫn cũ>`; chạy lại `rclone copy` lần nữa ngay trước khi đổi biến để lấy ảnh vừa tải lên trong lúc chép.
@@ -61,7 +61,7 @@ Aquora dùng song song hai kho tệp ([ADR-0012](adr/0012-luu-tru-tep-r2-va-supa
 ### 1.2 Render: API
 
 1. Dùng lại Registry Credential đọc GHCR đã tạo cho staging.
-2. **New → Web Service → Existing Image**: `ghcr.io/namdin05/aquora-api:<commit đang chạy ổn trên staging>`, tên `aquora-api-prod`.
+2. **New → Web Service → Existing Image**: `ghcr.io/classail/classail-api:<commit đang chạy ổn trên staging>`, tên `classail-api-prod`.
 3. Vùng **Singapore**; gói trả phí thấp nhất không ngủ. **Health Check Path:** `/api/v1/health`. **Auto-Deploy:** tắt (workflow gọi Deploy Hook).
 4. **Environment:**
 
@@ -69,17 +69,17 @@ Aquora dùng song song hai kho tệp ([ADR-0012](adr/0012-luu-tru-tep-r2-va-supa
    | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
    | `NODE_ENV`                                                                                                 | `production`                                                                                                                                                       |
    | `WEB_ORIGIN`                                                                                               | địa chỉ web production, rồi trang quản trị production (cách nhau bằng dấu phẩy; địa chỉ đầu là web, dùng cho email)                                                |
-   | `DATABASE_URL`                                                                                             | Transaction pooler (cổng 6543) của `aquora-prod`                                                                                                                   |
-   | `SUPABASE_URL`                                                                                             | `https://<ref>.supabase.co` của `aquora-prod`                                                                                                                      |
-   | `SUPABASE_SECRET_KEY`                                                                                      | khoá `sb_secret_…` của `aquora-prod`                                                                                                                               |
+   | `DATABASE_URL`                                                                                             | Transaction pooler (cổng 6543) của `classail-prod`                                                                                                                 |
+   | `SUPABASE_URL`                                                                                             | `https://<ref>.supabase.co` của `classail-prod`                                                                                                                    |
+   | `SUPABASE_SECRET_KEY`                                                                                      | khoá `sb_secret_…` của `classail-prod`                                                                                                                             |
    | `SUPABASE_JWKS_URL`                                                                                        | `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`                                                                                                          |
    | `REDIS_URL`                                                                                                | Internal URL của Key Value production (mục 1.3)                                                                                                                    |
    | `TRUST_PROXY`                                                                                              | `1` (bắt buộc, thiếu thì API không khởi động)                                                                                                                      |
    | `TRUSTED_EDGE`                                                                                             | `cloudflare` khi đã bật proxy Cloudflare cho tên miền API (mục 1.2b); trước đó để trống                                                                            |
    | `EDGE_SECRET`                                                                                              | giá trị bí mật của Transform Rule (mục 1.2b); bắt buộc khi đặt `TRUSTED_EDGE`                                                                                      |
-   | `SENTRY_DSN`                                                                                               | DSN dự án `aquora-api` (cùng dự án Sentry với staging, khác environment)                                                                                           |
+   | `SENTRY_DSN`                                                                                               | DSN dự án `classail-api` (cùng dự án Sentry với staging, khác environment)                                                                                         |
    | `SENTRY_ENVIRONMENT`                                                                                       | `production`                                                                                                                                                       |
-   | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`                                   | khoá R2 của bucket `aquora-prod` (mục 1.1b); đặt đủ cả bốn hoặc bỏ trống cả bốn                                                                                    |
+   | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`                                   | khoá R2 của bucket `classail-prod` (mục 1.1b); đặt đủ cả bốn hoặc bỏ trống cả bốn                                                                                  |
    | `GEMINI_API_KEY`                                                                                           | để trống ở v1.0: AI tạm dừng (chốt 29/11/2026, ADR-0007); v1.1 chỉ đặt khi dự án Google Cloud đã bật Cloud Billing                                                 |
    | `QUIZ_MODERATION_PROVIDER`, `QUIZ_MODERATION_MODEL`, `QUIZ_MODERATION_BASE_URL`, `QUIZ_MODERATION_API_KEY` | để trống tới khi SCRUM-274 chốt nhà cung cấp và mô hình (ADR-0010); để trống thì mọi quiz bật Công khai chờ duyệt tay. Ý nghĩa từng biến ở `apps/api/.env.example` |
    | `ESSAY_AI_BUDGET_EXAM_USD`, `ESSAY_AI_BUDGET_MONTH_USD`                                                    | hạn mức chi cho chấm tự luận bằng AI, xem `apps/api/.env.example`                                                                                                  |
@@ -88,15 +88,15 @@ Aquora dùng song song hai kho tệp ([ADR-0012](adr/0012-luu-tru-tep-r2-va-supa
 
 5. Chép **Deploy Hook** ở **Settings → Deploy Hook**.
 
-Lưu biến ở **Environment** làm Render deploy lại theo **Image URL** trong **Settings**, không theo image Deploy Hook vừa gửi. Trước khi đổi biến, đặt Image URL đúng tag đang chạy (`ghcr.io/namdin05/aquora-api:<commit đầy đủ>`); sau khi lưu, kiểm `/api/v1/health` trả đúng `commit`. Staging đã gặp lỗi này ngày 16/12/2026: API quay về bản cũ mà workflow vẫn xanh ([staging.md](staging.md) mục 5).
+Lưu biến ở **Environment** làm Render deploy lại theo **Image URL** trong **Settings**, không theo image Deploy Hook vừa gửi. Trước khi đổi biến, đặt Image URL đúng tag đang chạy (`ghcr.io/classail/classail-api:<commit đầy đủ>`); sau khi lưu, kiểm `/api/v1/health` trả đúng `commit`. Staging đã gặp lỗi này ngày 16/12/2026: API quay về bản cũ mà workflow vẫn xanh ([staging.md](staging.md) mục 5).
 
 ### 1.2b Cloudflare trước API (F82)
 
 Chỉ API đi qua proxy Cloudflare; web và trang quản trị trên Vercel chỉ trỏ DNS (không bật proxy). Phần code đã có; cấu hình Cloudflare thật làm khi chốt tên miền (F84). Thứ tự để không chặn nhầm người dùng:
 
 1. Sinh giá trị bí mật: `openssl rand -hex 32`. Lưu ở trình quản lý mật khẩu của người trực, không ghi vào repo, Jira hay chat.
-2. Cloudflare → tên miền → **Rules → Overview → Create rule → Request Header Transform Rule** (có ở gói Free; giao diện cũ là **Rules → Transform Rules → Modify Request Header**): rule áp cho hostname của API (`api.<tên miền>`), **Set static** header `X-Aquora-Edge-Secret` bằng giá trị ở bước 1. Thêm Custom Domain tương ứng trên Render, tạo bản ghi `api.` trỏ về `<dịch vụ>.onrender.com` ở chế độ DNS only tới khi Render cấp chứng chỉ, rồi mới bật proxy (đám mây cam). Đổi `NEXT_PUBLIC_API_URL` của web, trang quản trị (Redeploy) và `PRODUCTION_API_URL` sang địa chỉ qua Cloudflare trước bước 3, nếu không web gọi thẳng `onrender.com` sẽ bị `403`. Để tắt **Security → Bots → Bot Fight Mode**. Diễn tập đã làm trên staging ([staging.md](staging.md) mục 1.6).
-3. Render → `aquora-api-prod` → **Environment:** đặt `TRUSTED_EDGE=cloudflare`, `EDGE_SECRET=<giá trị bước 1>`, lưu (Render deploy lại).
+2. Cloudflare → tên miền → **Rules → Overview → Create rule → Request Header Transform Rule** (có ở gói Free; giao diện cũ là **Rules → Transform Rules → Modify Request Header**): rule áp cho hostname của API (`api.<tên miền>`), **Set static** header `X-Classail-Edge-Secret` bằng giá trị ở bước 1. Thêm Custom Domain tương ứng trên Render, tạo bản ghi `api.` trỏ về `<dịch vụ>.onrender.com` ở chế độ DNS only tới khi Render cấp chứng chỉ, rồi mới bật proxy (đám mây cam). Đổi `NEXT_PUBLIC_API_URL` của web, trang quản trị (Redeploy) và `PRODUCTION_API_URL` sang địa chỉ qua Cloudflare trước bước 3, nếu không web gọi thẳng `onrender.com` sẽ bị `403`. Để tắt **Security → Bots → Bot Fight Mode**. Diễn tập đã làm trên staging ([staging.md](staging.md) mục 1.6).
+3. Render → `classail-api-prod` → **Environment:** đặt `TRUSTED_EDGE=cloudflare`, `EDGE_SECRET=<giá trị bước 1>`, lưu (Render deploy lại).
 4. Kiểm tra:
    - `curl https://api.<tên miền>/api/v1/health` trả `200` kèm `commit` đúng bản đang chạy.
    - `curl https://<dịch vụ>.onrender.com/api/v1/live-avatars` trả `403 EDGE_REQUIRED`; `/api/v1/health` trên địa chỉ đó vẫn `200` (Render kiểm tra sống).
@@ -109,13 +109,13 @@ Vì sao cần: sau Cloudflare, `X-Forwarded-For` mà API thấy qua `TRUST_PROXY
 
 ### 1.3 Render: Key Value (Redis, ADR-0008)
 
-**New → Key Value**: tên `aquora-redis-prod`, vùng **Singapore**, gói trả phí thấp nhất, **Maxmemory policy** `allkeys-lru`. Chép **Internal Key Value URL** vào `REDIS_URL` của `aquora-api-prod`. Kiểm tra như staging ([staging.md](staging.md) mục 1.3b).
+**New → Key Value**: tên `classail-redis-prod`, vùng **Singapore**, gói trả phí thấp nhất, **Maxmemory policy** `allkeys-lru`. Chép **Internal Key Value URL** vào `REDIS_URL` của `classail-api-prod`. Kiểm tra như staging ([staging.md](staging.md) mục 1.3b).
 
 ### 1.4 Vercel: web
 
 Production dùng **project Vercel thứ hai**, không dùng chung project với staging, để biến môi trường của production không bao giờ lọt vào bản xem trước của PR.
 
-1. **Add New → Project**, import lại repo `namdin05/Classail`, tên `aquora-web-prod`.
+1. **Add New → Project**, import lại repo `Classail/Classail`, tên `classail-web-prod`.
 2. **Root Directory:** `apps/web`; Framework: Next.js; Node 24.
 3. **Settings → Git → Production Branch:** `release`.
 4. **Settings → Git → Ignored Build Step**, chọn **Custom**, lệnh dưới để project này chỉ build nhánh `release` (PR và `main` đã có project staging lo):
@@ -129,11 +129,11 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
    | Biến                                          | Giá trị                                                                          |
    | --------------------------------------------- | -------------------------------------------------------------------------------- |
    | `NEXT_PUBLIC_API_URL`                         | địa chỉ API production, thêm `/api/v1`                                           |
-   | `NEXT_PUBLIC_SUPABASE_URL`                    | `https://<ref>.supabase.co` của `aquora-prod`                                    |
-   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`        | khoá `sb_publishable_…` của `aquora-prod`                                        |
+   | `NEXT_PUBLIC_SUPABASE_URL`                    | `https://<ref>.supabase.co` của `classail-prod`                                  |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`        | khoá `sb_publishable_…` của `classail-prod`                                      |
    | `NEXT_PUBLIC_AUTH_DEV_BYPASS`                 | `false`                                                                          |
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`              | Site Key của widget Turnstile production                                         |
-   | `NEXT_PUBLIC_SENTRY_DSN`                      | DSN dự án `aquora-web`                                                           |
+   | `NEXT_PUBLIC_SENTRY_DSN`                      | DSN dự án `classail-web`                                                         |
    | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `production`                                                                     |
    | `NEXT_PUBLIC_SUPPORT_EMAIL`                   | email hỗ trợ hiện ở trang Trợ giúp `/help`                                       |
    | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống ở v1.0 (ẩn bài kiểm tra giấy); `on` ở v1.1 khi phát hành app giảng viên |
@@ -144,16 +144,16 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
 6. Tên miền riêng (nếu có): **Settings → Domains**. Có tên miền thì cập nhật `WEB_ORIGIN` trên Render, Redirect URLs trên Supabase và hostname của widget Turnstile.
 7. Gói Hobby của Vercel chỉ dành cho mục đích phi thương mại; đồ án dùng được, đem đi kinh doanh thì nâng gói.
 
-### 1.4b Vercel: trang quản trị Aquora
+### 1.4b Vercel: trang quản trị Classail
 
-Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sang. Làm như mục 1.4 với project thứ ba `aquora-admin-prod`: **Root Directory** `apps/admin`, Production Branch `release`, cùng lệnh Ignored Build Step. Biến môi trường giống web (bỏ các cờ tính năng và `NEXT_PUBLIC_SUPPORT_EMAIL`), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web production. Sau khi có địa chỉ: thêm vào `WEB_ORIGIN` trên Render (sau địa chỉ web), thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs của Supabase và hostname vào widget Turnstile.
+Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sang. Làm như mục 1.4 với project thứ ba `classail-admin-prod`: **Root Directory** `apps/admin`, Production Branch `release`, cùng lệnh Ignored Build Step. Biến môi trường giống web (bỏ các cờ tính năng và `NEXT_PUBLIC_SUPPORT_EMAIL`), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web production. Sau khi có địa chỉ: thêm vào `WEB_ORIGIN` trên Render (sau địa chỉ web), thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs của Supabase và hostname vào widget Turnstile.
 
 ### 1.5 GitHub
 
 1. **Settings → Environments → New environment `production`:**
    - **Required reviewers:** `namdin05` (người trực dự phòng thêm vào nếu cần). Đây là bước duyệt trước khi động tới database production.
    - **Deployment branches and tags:** chọn **Selected branches and tags**, thêm nhánh `main` và tag `v*.*.*`.
-   - Secret `PRODUCTION_DIRECT_URL`: Session pooler (cổng 5432) của `aquora-prod`.
+   - Secret `PRODUCTION_DIRECT_URL`: Session pooler (cổng 5432) của `classail-prod`.
    - Secret `RENDER_PRODUCTION_DEPLOY_HOOK_URL`: Deploy Hook ở 1.2.
    - Variable `PRODUCTION_API_URL`: địa chỉ API production, không có `/` ở cuối. Phải tạo ở mục **Variables**, không phải Secrets: workflow đọc `vars.PRODUCTION_API_URL`, đặt nhầm thành Secret thì job `deploy` dừng ngay vì báo thiếu `PRODUCTION_API_URL`.
    - Variable `PRODUCTION_WEB_URL`: địa chỉ web production (không bắt buộc, hiện trong tóm tắt và trang Environments; smoke sau deploy dùng để kiểm API mới nhận origin của web).
@@ -174,7 +174,7 @@ Làm như mục 2. Lần đầu workflow áp toàn bộ migration lên database 
    ```
 
    ```bash
-   git tag -a v1.0.0 <mã commit> -m "Aquora v1.0.0"
+   git tag -a v1.0.0 <mã commit> -m "Classail v1.0.0"
    ```
 
    ```bash
@@ -195,13 +195,13 @@ Workflow chỉ dừng chờ duyệt ở job `deploy`; từ chối (**Reject**) t
 | Phần     | Cách làm                                                                                                                                                                                                        |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Cả hai   | **Actions → deploy-production → Run workflow**, nhập tag hoặc commit ổn định trước đó, Approve. Workflow deploy lại image cũ và đưa nhánh `release` lùi về commit đó (web build lại).                           |
-| API gấp  | Render → `aquora-api-prod` → **Events** → deploy trước → **Rollback** (vài chục giây, không chờ duyệt). Sau đó chạy workflow như dòng trên để web và nhánh `release` khớp lại.                                  |
-| Web gấp  | Vercel → `aquora-web-prod` → **Deployments** → bản ổn định → **Instant Rollback**.                                                                                                                              |
+| API gấp  | Render → `classail-api-prod` → **Events** → deploy trước → **Rollback** (vài chục giây, không chờ duyệt). Sau đó chạy workflow như dòng trên để web và nhánh `release` khớp lại.                                |
+| Web gấp  | Vercel → `classail-web-prod` → **Deployments** → bản ổn định → **Instant Rollback**.                                                                                                                            |
 | Database | Migration chỉ đi tiến: hoàn tác bằng một migration mới, đi qua staging rồi phát hành như thường. Mất hay hỏng dữ liệu thì khôi phục bản sao lưu (SCRUM-217), báo theo [runbook mục 5.1](operations/runbook.md). |
 
 Quay API về bản cũ không đụng database. Bản cũ cần schema cũ thì phải viết migration hoàn tác trước, vì bản mới có thể đã ghi dữ liệu theo schema mới.
 
 ## 4. Giới hạn hiện tại
 
-- Workflow chưa đợi Vercel build xong; xem trạng thái ở trang Deployments của `aquora-web-prod`.
-- App giảng viên (Expo) thuộc v1.1, chưa có cấu hình production; bật CAPTCHA trên `aquora-prod` thì app chưa đăng nhập được ([runbook mục 8.2](operations/runbook.md)).
+- Workflow chưa đợi Vercel build xong; xem trạng thái ở trang Deployments của `classail-web-prod`.
+- App giảng viên (Expo) thuộc v1.1, chưa có cấu hình production; bật CAPTCHA trên `classail-prod` thì app chưa đăng nhập được ([runbook mục 8.2](operations/runbook.md)).

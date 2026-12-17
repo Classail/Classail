@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import type { Mode } from '@aquora/contracts';
+import type { Mode } from '@classail/contracts';
 import { P } from '@/routes';
 import HostLayout from '@/app/(app)/host/layout';
 import QuizzesLayout from '@/app/(app)/quizzes/layout';
@@ -10,14 +10,14 @@ const setMode = jest.fn();
 let modes: Mode[] = ['teacher', 'learner'];
 let currentMode: Mode = 'learner';
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Navigate: ({ to }: { to: string }) => {
     redirects.push(to);
     return null;
   },
 }));
 
-jest.mock('@aquora/web-core/session', () => ({
+jest.mock('@classail/web-core/session', () => ({
   useMe: () => ({ id: 'learner01', modes, memberships: [] }),
   useSession: (
     pick: (s: { mode: Mode; setMode: (m: Mode) => void }) => unknown,

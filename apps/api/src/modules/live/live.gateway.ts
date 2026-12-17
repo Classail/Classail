@@ -10,7 +10,7 @@ import {
   LIVE_SOCKET,
   type ErrorCode,
   type LiveSignal,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   DefaultEventsMap,
   ExtendedError,

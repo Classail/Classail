@@ -3,7 +3,7 @@ import {
   aggregateViolationCounts,
   type AnswerValue,
   type AnyQuestionSnapshot,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { AppError } from '../../common/errors/app-error';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';

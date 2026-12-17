@@ -47,7 +47,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # sync docs → astro build → quét secret trong dist/ (fail nếu có)
-      - run: pnpm nx run @aquora/docs:build --skip-nx-cache
+      - run: pnpm nx run @classail/docs:build --skip-nx-cache
 
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4

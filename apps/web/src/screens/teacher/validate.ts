@@ -2,13 +2,13 @@ import {
   QUESTION_LIMITS,
   QUESTION_TYPES,
   parseNumericAnswer,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   AnyQuestionInput,
   QuestionType,
   QuizIssue,
-} from '@aquora/contracts';
-import { tr } from '@aquora/web-core/i18n';
+} from '@classail/contracts';
+import { tr } from '@classail/web-core/i18n';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 
 export const LETTERS = ['A', 'B', 'C', 'D'] as const;

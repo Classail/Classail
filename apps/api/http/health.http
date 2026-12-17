@@ -12,5 +12,5 @@ GET {{baseUrl}}/live-avatars
 
 ### Như Cloudflare gửi: có header bí mật, IP người gọi lấy từ CF-Connecting-IP
 GET {{baseUrl}}/live-avatars
-X-Aquora-Edge-Secret: <giá trị EDGE_SECRET trong apps/api/.env>
+X-Classail-Edge-Secret: <giá trị EDGE_SECRET trong apps/api/.env>
 CF-Connecting-IP: 203.0.113.7

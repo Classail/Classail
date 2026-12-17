@@ -9,7 +9,7 @@ Mỗi lát cắt (slice) của MVP là một file trong thư mục này, ví d�
 1. **Phạm vi**: các mã BR/RB trong BRD mà lát cắt này đáp ứng.
 2. **Use case**: tác nhân, tiền điều kiện, luồng chính, luồng thay thế, hậu điều kiện.
 3. **Yêu cầu chức năng**: mã `FR-<slice>-NN`, mỗi yêu cầu kiểm chứng được.
-4. **Dữ liệu**: thực thể, trường, ràng buộc, vòng đời trạng thái (khớp `@aquora/contracts`).
+4. **Dữ liệu**: thực thể, trường, ràng buộc, vòng đời trạng thái (khớp `@classail/contracts`).
 5. **API**: endpoint, request/response, mã lỗi.
 6. **Yêu cầu phi chức năng** riêng của lát cắt (hiệu năng, đồng thời, bảo mật).
 7. **Tiêu chí nghiệm thu**: kịch bản Given/When/Then, truy ngược về AC trong BRD.

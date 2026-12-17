@@ -4,7 +4,7 @@ Bảng đầy đủ 12 pattern ở backend, kèm chỗ dùng và lý do, nằm �
 
 ## Trạng thái nghiệp vụ là hằng số trong contracts
 
-Mỗi tập trạng thái khai báo một lần trong `@aquora/contracts` dưới dạng mảng `as const`, kiểu TypeScript suy ra từ mảng:
+Mỗi tập trạng thái khai báo một lần trong `@classail/contracts` dưới dạng mảng `as const`, kiểu TypeScript suy ra từ mảng:
 
 ```ts
 // Vòng đời phiên live: CHỜ → ĐANG CHẠY → KẾT THÚC, không quay ngược (RB-05).

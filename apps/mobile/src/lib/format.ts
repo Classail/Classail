@@ -2,7 +2,7 @@ import type {
   EssayExamStatus,
   PaperExamStatus,
   Semester,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
 const SEMESTER_LABEL: Record<Semester, string> = {
   HK1: 'HK1',

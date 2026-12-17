@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /** T-10 Danh sách hoạt động (Activities.tsx). */
 export const dActivities = defineMessages(

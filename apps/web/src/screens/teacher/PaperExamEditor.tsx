@@ -17,8 +17,11 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import type { AnyQuestionSnapshot, PaperSheetLayout } from '@aquora/contracts';
-import { useNavigate, useParams } from '@aquora/web-core/router';
+import type {
+  AnyQuestionSnapshot,
+  PaperSheetLayout,
+} from '@classail/contracts';
+import { useNavigate, useParams } from '@classail/web-core/router';
 import { TeacherShell } from '../../shells';
 import {
   Badge,
@@ -31,10 +34,10 @@ import {
   Stat,
   TextField,
   toast,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
-import { errorMessage } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+import { errorMessage } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import { Gate } from './Gate';
 import {
   deletePaperExam,
@@ -51,7 +54,7 @@ import {
   updatePaperExam,
 } from './paperApi';
 import { PAPER_EXAM_STATUS, VERSION_OPTIONS } from './PaperExams';
-import { common, tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
+import { common, tr, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { fPaper } from '@/lib/i18n/messages/f-paper';
 
 /** Bỏ kiểu mặc định của <button> để ô đáp án trông như thẻ chọn mà vẫn bấm được bằng bàn phím. */

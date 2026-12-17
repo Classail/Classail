@@ -1,7 +1,7 @@
-import { useLocale, type Locale } from '@aquora/web-core/i18n';
+import { useLocale, type Locale } from '@classail/web-core/i18n';
 
 /**
- * Lỗi kiểm tra từ `@aquora/contracts` (validateGame, validateRoom, validateExamClock, groupCount) viết sẵn tiếng
+ * Lỗi kiểm tra từ `@classail/contracts` (validateGame, validateRoom, validateExamClock, groupCount) viết sẵn tiếng
  * Việt và dùng chung với máy chủ nên không sửa ở contracts. Bản tiếng Việt giữ nguyên câu; bản tiếng Anh dịch theo
  * mẫu câu, câu không khớp mẫu nào thì giữ nguyên.
  */

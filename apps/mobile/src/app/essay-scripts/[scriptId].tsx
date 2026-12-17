@@ -5,7 +5,7 @@ import {
   scoreEventSummary,
   type EssayExamDetail,
   type EssayScriptDetail,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {

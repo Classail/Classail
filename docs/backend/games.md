@@ -9,7 +9,7 @@ Căn cứ: BRD v1.0 mục 7.7, BR-18, BR-TEA-16, BR-TEA-17, RB-83 đến RB-86, 
 | `KEYWORD` | Ô chữ từ khoá | Từ khoá chính 3 đến 15 chữ; mỗi chữ một hàng (câu hỏi, đáp án chứa chữ đó); bảng căn để các chữ từ khoá cùng một cột |
 | `PICTURE` | Lật tranh     | Một ảnh, lưới 2×2 đến 5×5 ô che ảnh, mỗi ô một câu; từ khoá của bức tranh và tối đa 5 cách viết khác                 |
 
-Đáp án và từ khoá so khớp sau chuẩn hoá (`normalizeAnswer` ở `@aquora/contracts`): viết hoa, bỏ dấu (Đ thành D), bỏ khoảng trắng và ký tự không phải chữ hay số. "Hash map" chơi là `HASHMAP`, "Hà Nội" khớp "ha noi".
+Đáp án và từ khoá so khớp sau chuẩn hoá (`normalizeAnswer` ở `@classail/contracts`): viết hoa, bỏ dấu (Đ thành D), bỏ khoảng trắng và ký tự không phải chữ hay số. "Hash map" chơi là `HASHMAP`, "Hà Nội" khớp "ha noi".
 
 ## 2. Quy tắc (code ở `libs/shared/contracts/src/lib/games.ts` và `apps/api/src/modules/games`)
 

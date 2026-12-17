@@ -33,7 +33,7 @@ import {
   type EssayScriptView,
   type MyEssayResult,
   type Paginated,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { CreatedLocation } from '../../common/http/paginated';

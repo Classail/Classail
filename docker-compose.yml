@@ -1,13 +1,13 @@
 # Môi trường phát triển bằng Docker. Hướng dẫn: docs/docker.md
 #   docker compose up            # cài gói, chạy web (3000), trang quản trị (3001) và api (3333)
-#   docker compose run --rm workspace pnpm nx lint @aquora/web
-name: aquora
+#   docker compose run --rm workspace pnpm nx lint @classail/web
+name: classail
 
 x-dev: &dev
   build:
     context: docker
     dockerfile: dev.Dockerfile
-  image: aquora-dev:node24
+  image: classail-dev:node24
   working_dir: /workspace
   volumes:
     - .:/workspace
@@ -35,7 +35,7 @@ services:
 
   web:
     <<: *dev
-    command: pnpm nx dev @aquora/web --hostname=0.0.0.0 --port=3000
+    command: pnpm nx dev @classail/web --hostname=0.0.0.0 --port=3000
     ports:
       - '${WEB_PORT:-3000}:3000'
     depends_on:
@@ -44,7 +44,7 @@ services:
 
   admin:
     <<: *dev
-    command: pnpm nx dev @aquora/admin --hostname=0.0.0.0 --port=3001
+    command: pnpm nx dev @classail/admin --hostname=0.0.0.0 --port=3001
     ports:
       - '${ADMIN_PORT:-3001}:3001'
     depends_on:

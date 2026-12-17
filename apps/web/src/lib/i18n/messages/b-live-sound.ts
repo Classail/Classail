@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /** Nút âm thanh của quiz live (SCRUM-344): màn chiếu của giảng viên và máy người học. */
 export const bLiveSound = defineMessages(

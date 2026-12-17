@@ -4,15 +4,15 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Request, Response, NextFunction } from 'express';
 import sharp from 'sharp';
-import type { AnyQuestionInput, QuizIssue } from '@aquora/contracts';
+import type { AnyQuestionInput, QuizIssue } from '@classail/contracts';
 import {
   QUESTION_TYPES,
   QUESTION_IMPORT_COLUMNS,
   QUIZ_COVER_MAX_BYTES,
   QUIZ_MAX_QUESTIONS,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { Workbook } from 'exceljs';
-import { QUESTION_IMPORT_LIMITS } from '@aquora/contracts';
+import { QUESTION_IMPORT_LIMITS } from '@classail/contracts';
 import { ProblemDetailsFilter } from '../../common/errors/problem-details.filter';
 import { R2StorageService } from '../../infrastructure/r2/r2-storage.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';

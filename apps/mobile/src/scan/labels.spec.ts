@@ -1,4 +1,4 @@
-import type { PaperSheetView } from '@aquora/contracts';
+import type { PaperSheetView } from '@classail/contracts';
 import {
   essayPageSummary,
   formatGrade,

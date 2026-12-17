@@ -1,6 +1,6 @@
 ---
 name: bug-report
-description: Ghi một lỗi của Aquora thành Bug trên Jira (dự án SCRUM) đúng mẫu của nhóm. Dùng khi người dùng muốn báo lỗi, ghi bug, log bug, "tạo Bug", gặp lỗi khi kiểm thử staging, hoặc muốn chuyển một issue GitHub, ghi chú buổi thử người dùng sang Jira. Hỏi đủ thông tin, tìm Bug trùng, chọn mức độ, nhãn, epic, người nhận, cho người dùng duyệt bản nháp rồi mới tạo qua MCP Atlassian của chính người dùng.
+description: Ghi một lỗi của Classail thành Bug trên Jira (dự án SCRUM) đúng mẫu của nhóm. Dùng khi người dùng muốn báo lỗi, ghi bug, log bug, "tạo Bug", gặp lỗi khi kiểm thử staging, hoặc muốn chuyển một issue GitHub, ghi chú buổi thử người dùng sang Jira. Hỏi đủ thông tin, tìm Bug trùng, chọn mức độ, nhãn, epic, người nhận, cho người dùng duyệt bản nháp rồi mới tạo qua MCP Atlassian của chính người dùng.
 ---
 
 # Báo lỗi lên Jira
@@ -118,7 +118,7 @@ Không chuyển trạng thái Bug: Bug mới nằm ở **Idea** để chủ dự
 
 ## Chuyển từ issue GitHub
 
-1. Đọc issue (`gh issue view <số> --repo namdin05/Classail`), lấy nội dung và ảnh.
+1. Đọc issue (`gh issue view <số> --repo Classail/Classail`), lấy nội dung và ảnh.
 2. Làm bước 1 đến 5, mục "Nguồn" ghi `issue GitHub #<số>`.
 3. Tạo xong, hỏi người dùng có muốn đóng issue GitHub kèm comment dẫn sang Bug Jira không. Chỉ đóng và comment khi họ đồng ý: hành động này hiện dưới tên họ trên GitHub.
 

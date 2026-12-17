@@ -5,11 +5,11 @@ import type {
   LiveAvatarCatalog,
   AnyQuestionForPlayer,
   AnswerValue,
-} from '@aquora/contracts';
-import { LIVE_SOCKET } from '@aquora/contracts';
+} from '@classail/contracts';
+import { LIVE_SOCKET } from '@classail/contracts';
 import { io, type Socket } from 'socket.io-client';
-import { authHeaders } from '@aquora/web-core/api';
-import { Button, Choice, LETTERS } from '@aquora/ui';
+import { authHeaders } from '@classail/web-core/api';
+import { Button, Choice, LETTERS } from '@classail/ui';
 import { Clock, Dices } from 'lucide-react';
 import {
   ACCESSORIES,
@@ -18,8 +18,8 @@ import {
   Avatar,
   Ic,
   type AvatarConfig,
-} from '@aquora/ui';
-import { tr, useT } from '@aquora/web-core/i18n';
+} from '@classail/ui';
+import { tr, useT } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { OrderingList } from './OrderingList';
 

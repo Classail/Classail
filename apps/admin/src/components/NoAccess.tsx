@@ -1,15 +1,15 @@
 'use client';
 
-import { Button, IllForbidden } from '@aquora/ui';
-import { useT } from '@aquora/web-core/i18n';
-import { useNavigate } from '@aquora/web-core/router';
-import { useMe, useSession } from '@aquora/web-core/session';
+import { Button, IllForbidden } from '@classail/ui';
+import { useT } from '@classail/web-core/i18n';
+import { useNavigate } from '@classail/web-core/router';
+import { useMe, useSession } from '@classail/web-core/session';
 import { admin } from '../messages/admin';
 import { P, WEB } from '../routes';
 import { CenterFrame } from './CenterFrame';
 
 /**
- * Không có quyền ở trang quản trị Aquora: giải thích và cho đổi tài khoản; không chuyển hướng im lặng. Tài khoản thường
+ * Không có quyền ở trang quản trị Classail: giải thích và cho đổi tài khoản; không chuyển hướng im lặng. Tài khoản thường
  * và Quản trị tổ chức (làm việc ở web) đều thấy màn này.
  */
 export function NoAccess() {

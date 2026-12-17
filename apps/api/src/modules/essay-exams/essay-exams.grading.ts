@@ -12,7 +12,7 @@ import {
   AI_GRADING_LIMITS,
   ESSAY_LIMITS,
   type EssayCriterion,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { EVENTS, type EssayAiBudgetReachedEvent } from '../../common/events';
 import type { Env } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';

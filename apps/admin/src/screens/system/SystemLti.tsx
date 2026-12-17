@@ -11,7 +11,7 @@ import {
   type LtiToolInfo,
   type LtiVendor,
   type SaveLtiPlatformRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   Button,
   Card,
@@ -25,10 +25,10 @@ import {
   TextArea,
   TextField,
   toast,
-} from '@aquora/ui';
-import { errorMessage, fieldErrors, isApiError } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { common, tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
+} from '@classail/ui';
+import { errorMessage, fieldErrors, isApiError } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { common, tr, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { AdminShell } from '../../components/AdminShell';
 import { system } from '../../messages/system';
 import { systemApi } from './api';
@@ -147,7 +147,7 @@ export function validateLtiDraft(
 }
 
 /**
- * Tích hợp LMS (F95, ADR-0013): công tắc chung, địa chỉ của Aquora để dán vào LMS, danh sách LMS (thêm, sửa, bật tắt,
+ * Tích hợp LMS (F95, ADR-0013): công tắc chung, địa chỉ của Classail để dán vào LMS, danh sách LMS (thêm, sửa, bật tắt,
  * xoá có xác nhận). Mọi thay đổi có hiệu lực ngay ở lần mở kế tiếp, không cần deploy lại.
  */
 export default function SystemLti() {

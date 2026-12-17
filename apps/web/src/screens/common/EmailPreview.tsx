@@ -1,10 +1,10 @@
 'use client';
 
-import { useParams } from '@aquora/web-core/router';
-import { Button } from '@aquora/ui';
+import { useParams } from '@classail/web-core/router';
+import { Button } from '@classail/ui';
 import { P } from '../../routes';
 import { NotFoundPage } from './StatusPages';
-import { useT } from '@aquora/web-core/i18n';
+import { useT } from '@classail/web-core/i18n';
 import { aAccount } from '../../lib/i18n/messages/a-account';
 
 type MailId = 'invitation' | 'activation' | 'verify' | 'reset';

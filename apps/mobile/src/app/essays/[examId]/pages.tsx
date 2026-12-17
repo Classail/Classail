@@ -1,4 +1,4 @@
-import type { EssayPageIssue, EssayPageView } from '@aquora/contracts';
+import type { EssayPageIssue, EssayPageView } from '@classail/contracts';
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {

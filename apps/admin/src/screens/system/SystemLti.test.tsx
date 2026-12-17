@@ -6,8 +6,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { LtiAdminState, LtiPlatformView } from '@aquora/contracts';
-import { ApiError } from '@aquora/web-core/api';
+import type { LtiAdminState, LtiPlatformView } from '@classail/contracts';
+import { ApiError } from '@classail/web-core/api';
 import SystemLti, { validateLtiDraft } from './SystemLti';
 
 // F95: màn tích hợp LMS ở trang quản trị (công tắc chung, danh sách LMS, thêm, bật tắt, xoá).
@@ -69,9 +69,9 @@ const state = (patch: Partial<LtiAdminState> = {}): LtiAdminState => ({
   enabled: false,
   updatedAt: null,
   tool: {
-    launchUrl: 'https://api.aquora.test/api/v1/lti/launch',
-    loginUrl: 'https://api.aquora.test/api/v1/lti/login',
-    jwksUrl: 'https://api.aquora.test/api/v1/lti/jwks',
+    launchUrl: 'https://api.classail.test/api/v1/lti/launch',
+    loginUrl: 'https://api.classail.test/api/v1/lti/login',
+    jwksUrl: 'https://api.classail.test/api/v1/lti/jwks',
     keyConfigured: true,
   },
   platforms: [platform()],
@@ -86,7 +86,7 @@ describe('SystemLti', () => {
     render(<SystemLti />);
     expect(await screen.findByText('Moodle HCMUS')).toBeTruthy();
     expect(
-      screen.getByText('https://api.aquora.test/api/v1/lti/login'),
+      screen.getByText('https://api.classail.test/api/v1/lti/login'),
     ).toBeTruthy();
     expect(screen.getByText('12 người, 3 hoạt động')).toBeTruthy();
     expect(

@@ -10,8 +10,8 @@ import {
   User,
 } from 'lucide-react';
 import { Ic } from './Ic';
-import { tr, useT } from '@aquora/web-core/i18n';
-import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
+import { tr, useT } from '@classail/web-core/i18n';
+import { aUi } from '@classail/web-core/i18n/messages/a-ui';
 
 /** Tông màu của từng nhãn trạng thái; chữ lấy theo ngôn ngữ ở `aUi.status` (cùng khoá). */
 const BADGE_TONES = {

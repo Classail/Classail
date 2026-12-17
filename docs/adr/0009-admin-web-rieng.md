@@ -13,14 +13,14 @@ Hiện mọi màn hình nằm chung trong `apps/web`:
 - Cổng quản trị tổ chức: `(app)/org/members`, `(app)/org/invite` (A-02, A-03), bọc bởi `RequireMode mode="admin"` (`apps/web/src/components/Guards.tsx`); màn ở `apps/web/src/screens/admin/`. Đăng ký tổ chức `(public)/org/new` (A-01) do tài khoản chưa thuộc tổ chức nào dùng.
 - Quản trị nền tảng: `(app)/platform` (hàng chờ duyệt, báo cáo), `(app)/platform/quizzes/[quizId]`, `(app)/platform/audit`; màn ở `apps/web/src/screens/platform/`. Web chỉ kiểm cần đăng nhập, API chặn người không có cờ `isPlatformAdmin`.
 
-Có hai loại quản trị. Quản trị tổ chức là người của trường: quản lý thành viên, lời mời trong tổ chức của mình, làm việc cùng chỗ với giảng viên và người học (RB-43). Quản trị nền tảng là đội vận hành Aquora (RB-98): duyệt quiz công khai, xử lý báo cáo, xem nhật ký trên toàn hệ thống. Nhóm thứ hai không phải người dùng của trường: để màn của họ chung app nghĩa là thanh bên, khung, gói JavaScript của web mang theo lối vào mà người dùng thường không bao giờ dùng, và mỗi lần sửa màn vận hành dễ đụng tệp dùng chung của web. Buổi họp 05/12/2026 với giảng viên hướng dẫn chốt tách trang quản trị thành ứng dụng riêng, làm ở mức P1, không được làm chậm bản v1.0. Ngày 07/12/2026 chủ dự án chốt chỉ tách quản trị nền tảng; cổng quản trị tổ chức ở lại web.
+Có hai loại quản trị. Quản trị tổ chức là người của trường: quản lý thành viên, lời mời trong tổ chức của mình, làm việc cùng chỗ với giảng viên và người học (RB-43). Quản trị nền tảng là đội vận hành Classail (RB-98): duyệt quiz công khai, xử lý báo cáo, xem nhật ký trên toàn hệ thống. Nhóm thứ hai không phải người dùng của trường: để màn của họ chung app nghĩa là thanh bên, khung, gói JavaScript của web mang theo lối vào mà người dùng thường không bao giờ dùng, và mỗi lần sửa màn vận hành dễ đụng tệp dùng chung của web. Buổi họp 05/12/2026 với giảng viên hướng dẫn chốt tách trang quản trị thành ứng dụng riêng, làm ở mức P1, không được làm chậm bản v1.0. Ngày 07/12/2026 chủ dự án chốt chỉ tách quản trị nền tảng; cổng quản trị tổ chức ở lại web.
 
 Ràng buộc:
 
 - Mọi quy tắc nghiệp vụ và kiểm tra quyền vẫn ở NestJS (ADR-0002); frontend mới không thêm Route Handlers, Server Actions hay đọc database.
 - Cùng một dự án Supabase và cùng API cho cả hai frontend; không có loại tài khoản hay cơ chế xác thực riêng (trang quản trị có màn đăng nhập riêng nhưng dùng cùng tài khoản Supabase).
 - Nhóm nhỏ, lịch v1.0 kín: chi phí dựng thêm app phải thấp, dùng lại được thành phần giao diện đang có.
-- Hạ tầng: web trên Vercel (staging `aquora-dev.vercel.app`, production project `aquora-web-prod`), API trên Render có CORS theo `WEB_ORIGIN` (danh sách cách nhau bằng dấu phẩy, `apps/api/src/config/env.validation.ts`, `main.ts` dùng cho cả REST và Socket.IO).
+- Hạ tầng: web trên Vercel (staging `aquora-dev.vercel.app`, production project `classail-web-prod`), API trên Render có CORS theo `WEB_ORIGIN` (danh sách cách nhau bằng dấu phẩy, `apps/api/src/config/env.validation.ts`, `main.ts` dùng cho cả REST và Socket.IO).
 
 ## Các phương án
 
@@ -28,7 +28,7 @@ Ràng buộc:
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Giữ trong `apps/web`, chặn bằng guard theo vai trò (hiện trạng) | Không tốn công; một lần deploy, một bộ cấu hình                                                                                                                  | Màn quản trị và màn người học dính nhau: shell, route, gói JS chung; thay đổi quản trị dễ xung đột với PR của web; khó giới hạn riêng (tên miền, CSP, theo dõi lỗi) |
 | **Ứng dụng Next.js riêng `apps/admin` trong cùng monorepo Nx**  | Ranh giới rõ theo người dùng; deploy, tên miền, biến môi trường riêng; dùng chung contracts và thư viện giao diện qua lib Nx; `nx affected` chỉ build app bị đổi | Thêm một project Vercel mỗi môi trường; thêm origin ở Render, Supabase, Turnstile; phải tách mã dùng chung ra lib                                                   |
-| Repo riêng cho trang quản trị                                   | Tách hẳn quyền truy cập mã, CI riêng                                                                                                                             | Không dùng chung `@aquora/contracts` và giao diện trực tiếp (phải phát hành gói); hai nơi cấu hình CI, quy tắc agent, hook; không đáng với quy mô đồ án             |
+| Repo riêng cho trang quản trị                                   | Tách hẳn quyền truy cập mã, CI riêng                                                                                                                             | Không dùng chung `@classail/contracts` và giao diện trực tiếp (phải phát hành gói); hai nơi cấu hình CI, quy tắc agent, hook; không đáng với quy mô đồ án           |
 
 ## Quyết định
 
@@ -48,7 +48,7 @@ Web không có lối vào trang quản trị: không có mục ở thanh bên ha
 | Môi trường | Địa chỉ                                                                                                     | Vercel                                                               |
 | ---------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | Staging    | đề xuất `https://aquora-admin-dev.vercel.app`                                                               | project riêng, Root Directory `apps/admin`, tự deploy khi `main` đổi |
-| Production | tên miền con `admin.<tên miền riêng>` nếu có tên miền riêng; chưa có thì địa chỉ `*.vercel.app` của project | project riêng (như `aquora-web-prod`), build nhánh `release`         |
+| Production | tên miền con `admin.<tên miền riêng>` nếu có tên miền riêng; chưa có thì địa chỉ `*.vercel.app` của project | project riêng (như `classail-web-prod`), build nhánh `release`       |
 
 Mỗi khi thêm hay đổi địa chỉ trang quản trị, cùng lúc:
 
@@ -66,7 +66,7 @@ Mỗi khi thêm hay đổi địa chỉ trang quản trị, cùng lúc:
 ### 4. Mã dùng chung
 
 - Lib Nx dùng chung cho cả hai app (đã làm ở SCRUM-277: `libs/shared/web-core` cho API client, phiên, Supabase Auth, i18n, điều hướng; `libs/shared/ui` cho thành phần và token giao diện). Đề xuất ban đầu: thành phần giao diện (thành phần shadcn, `src/ui`), token giao diện (`styles/tokens.css`), khung i18n (`lib/i18n/core`), API client có kiểu (`lib/api.ts`) và client Supabase Auth. Tên, số lượng lib (một hay hai, ví dụ giao diện tách khỏi API client) chốt ở SCRUM-277. Chuỗi dịch của màn nào ở app đó.
-- `@aquora/contracts` giữ nguyên; không đổi request, response hay endpoint vì ADR này.
+- `@classail/contracts` giữ nguyên; không đổi request, response hay endpoint vì ADR này.
 - SCRUM-277 dựng app và lib bằng generator của Nx (dùng skill `nx-generate`, `@nx/next` cho app, `@nx/js` hay `@nx/react` cho lib), không chép tay cấu hình.
 
 ### 5. Cách chuyển

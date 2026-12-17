@@ -29,11 +29,11 @@ export default defineConfig({
   integrations: [
     mermaid({ theme: 'neutral', autoTheme: true }),
     starlight({
-      title: 'Tài liệu Aquora',
+      title: 'Tài liệu Classail',
       description:
-        'Aquora, nền tảng quiz cho lớp học của HCMUS: giới thiệu sản phẩm và toàn bộ tài liệu hệ thống (nghiệp vụ, kiến trúc, backend, vận hành, kiểm thử).',
+        'Classail, nền tảng quiz cho lớp học của HCMUS: giới thiệu sản phẩm và toàn bộ tài liệu hệ thống (nghiệp vụ, kiến trúc, backend, vận hành, kiểm thử).',
       // Logo thuyền gấp phẳng và favicon bản nhỏ, chép từ apps/web/public/brand (DESIGN.md §3d).
-      logo: { src: './src/assets/logo-boat.svg', alt: 'Aquora' },
+      logo: { src: './src/assets/logo-boat.svg', alt: 'Classail' },
       favicon: '/favicon.svg',
       head: [
         {

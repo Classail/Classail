@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createPrivateKey, createPublicKey, type KeyObject } from 'node:crypto';
-import type { LtiToolInfo } from '@aquora/contracts';
+import type { LtiToolInfo } from '@classail/contracts';
 import type { Env } from '../../config/env.validation';
 
-/** Khoá và địa chỉ của Aquora khi đóng vai công cụ LTI; đọc một lần từ biến môi trường (không nằm trong database). */
+/** Khoá và địa chỉ của Classail khi đóng vai công cụ LTI; đọc một lần từ biến môi trường (không nằm trong database). */
 export interface LtiToolConfig {
   launchUrl: string;
   loginUrl: string;
@@ -59,7 +59,7 @@ export class LtiToolKeys {
     return { ...urls, keyConfigured: this.config !== null };
   }
 
-  /** JWKS công khai của Aquora (LMS kiểm chữ ký phản hồi Deep Linking và client_assertion khi cấp token). */
+  /** JWKS công khai của Classail (LMS kiểm chữ ký phản hồi Deep Linking và client_assertion khi cấp token). */
   jwks(): { keys: Record<string, unknown>[] } {
     const cfg = this.config;
     if (!cfg) return { keys: [] };

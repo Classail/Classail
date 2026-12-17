@@ -16,7 +16,7 @@ export function initMonitoring(): void {
   Sentry.init({
     dsn,
     environment: Updates.channel || 'local',
-    release: `vn.aquora.teacher@${Constants.expoConfig?.version ?? '0.0.0'}`,
+    release: `vn.classail.teacher@${Constants.expoConfig?.version ?? '0.0.0'}`,
     dist: Updates.updateId ?? undefined,
     sendDefaultPii: false,
     attachScreenshot: false,

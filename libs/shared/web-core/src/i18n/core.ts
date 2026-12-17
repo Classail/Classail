@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Locale as AccountLocale } from '@aquora/contracts';
+import type { Locale as AccountLocale } from '@classail/contracts';
 
 /**
  * Ngôn ngữ giao diện web: tiếng Việt và tiếng Anh (RB-96). Chưa chọn thì theo trình duyệt (browserLocale). Người đã

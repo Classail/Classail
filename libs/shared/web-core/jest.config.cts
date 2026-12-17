@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 /// <reference types="node" />
-// Test của @aquora/web-core: jsdom + Testing Library, biên dịch TSX bằng SWC như apps/web. Chạy: pnpm nx test web-core
+// Test của @classail/web-core: jsdom + Testing Library, biên dịch TSX bằng SWC như apps/web. Chạy: pnpm nx test web-core
 module.exports = {
   displayName: 'web-core',
   preset: '../../../jest.preset.js',
