@@ -201,12 +201,14 @@ Muốn thử nhánh chưa merge trên hạ tầng thật thì dùng bản xem tr
 | `staging`       | CNAME tới giá trị Vercel đưa ra cho project `classail-dev`       | DNS only (mây xám) |
 | `admin-staging` | CNAME tới giá trị Vercel đưa ra cho project `classail-admin-dev` | DNS only (mây xám) |
 | `api-staging`   | CNAME `aquora-api-staging.onrender.com`                          | Proxied (mây cam)  |
+| `docs`          | CNAME `classail.github.io` (site tài liệu, GitHub Pages)         | DNS only (mây xám) |
 
 1. **Zone:** Cloudflare → **Add a domain**, gói Free; đổi nameserver ở nhà đăng ký sang hai nameserver Cloudflare đưa ra, chờ trạng thái **Active**. **SSL/TLS → Overview:** Full (strict); **Edge Certificates:** bật Always Use HTTPS. **Security → Bots:** để tắt Bot Fight Mode (chặn được cả request hợp lệ tới API).
 2. **Web và trang quản trị:** Vercel → project → **Settings → Domains**, thêm tên miền, chép bản ghi CNAME sang Cloudflare (mây xám). Vercel tự cấp chứng chỉ. Cập nhật `WEB_ORIGIN` trên Render (web trước, trang quản trị sau, giữ địa chỉ `vercel.app` cũ trong lúc chuyển), Site URL và Redirect URLs của Supabase (mục 1.1 bước 4), `NEXT_PUBLIC_WEB_URL` của trang quản trị.
 3. **API:** Render → **Settings → Custom Domains**, thêm `api-staging.classail.live`; tạo CNAME ở Cloudflare để mây xám tới khi Render báo đã cấp chứng chỉ, rồi bật mây cam. Đổi `NEXT_PUBLIC_API_URL` của cả hai project Vercel (Redeploy) và Variable `STAGING_API_URL` sang địa chỉ mới **trước** bước 4, nếu không web gọi thẳng `onrender.com` sẽ bị `403`.
 4. **Header bí mật:** sinh giá trị bằng `openssl rand -hex 32`, chỉ lưu ở trình quản lý mật khẩu. Cloudflare → **Rules → Overview → Create rule → Request Header Transform Rule**: Hostname equals `api-staging.classail.live`, **Set static** header `X-Classail-Edge-Secret` bằng giá trị đó. Render: `TRUSTED_EDGE=cloudflare`, `EDGE_SECRET=<giá trị>`; kiểm lại Image URL sau khi lưu (cuối mục 1.3).
-5. **Kiểm tra:**
+5. **Site tài liệu:** GitHub → repo → **Settings → Pages → Custom domain** đặt `docs.classail.live`; Cloudflare thêm CNAME `docs` → `classail.github.io` (mây xám, để GitHub cấp chứng chỉ); khi GitHub báo DNS đúng thì bật **Enforce HTTPS**. `SITE`, `BASE` của site ở `apps/docs/site.config.mjs`.
+6. **Kiểm tra:**
    - `curl https://api-staging.classail.live/api/v1/health` trả `200` và `commit` đúng đầu `main`.
    - `curl https://aquora-api-staging.onrender.com/api/v1/live-avatars` trả `403 EDGE_REQUIRED`; `/api/v1/health` trên địa chỉ đó vẫn `200`.
    - Preflight CORS (mục 5) với Origin `https://staging.classail.live` và `https://admin-staging.classail.live` có `access-control-allow-origin` đúng.

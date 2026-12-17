@@ -22,7 +22,7 @@ const auto = (directory) =>
 
 export default defineConfig({
   site: SITE,
-  base: BASE,
+  base: BASE || '/',
   trailingSlash: 'always',
   // Chỉ có ảnh SVG, không cần sharp để tối ưu ảnh.
   image: { service: passthroughImageService() },
