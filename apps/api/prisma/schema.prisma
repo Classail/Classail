@@ -1,4 +1,4 @@
-// Schema dữ liệu MVP của Aquora (SCRUM-15). Nguồn: BRD v0.5 mục 9 (DR-01 đến DR-12) và ADR-0002.
+// Schema dữ liệu MVP của Classail (SCRUM-15). Nguồn: BRD v0.5 mục 9 (DR-01 đến DR-12) và ADR-0002.
 // Chỉ chủ dự án duyệt thay đổi tệp này (CODEOWNERS). Đổi schema: sửa tệp, tạo migration mới, cập nhật docs/backend.
 // Chuỗi kết nối cấu hình ở prisma.config.ts (CLI) và src/infrastructure/prisma/prisma.service.ts (lúc chạy).
 
@@ -674,7 +674,7 @@ model ClassMember {
 
 // ---------- Bài tự làm ----------
 
-/// DR-05. questions là bản chụp nội dung quiz lúc giao (RB-04), kiểu QuestionSnapshot[] ở @aquora/contracts.
+/// DR-05. questions là bản chụp nội dung quiz lúc giao (RB-04), kiểu QuestionSnapshot[] ở @classail/contracts.
 model Assignment {
   id               String           @id @default(uuid()) @db.Uuid
   ownerId          String           @map("owner_id") @db.Uuid
@@ -688,7 +688,7 @@ model Assignment {
   closedAt         DateTime?        @map("closed_at") @db.Timestamptz(3)
   /// Giới hạn thời gian mỗi lượt, 1 đến 300 phút (CHECK trong migration); null: không giới hạn. Chốt lúc giao (RB-109).
   timeLimitMinutes Int?             @map("time_limit_minutes")
-  /// AntiCheatSettings ở @aquora/contracts, chốt lúc giao (RB-107); null: không bật biện pháp nào.
+  /// AntiCheatSettings ở @classail/contracts, chốt lúc giao (RB-107); null: không bật biện pháp nào.
   antiCheat        Json?            @map("anti_cheat")
 
   owner            Account               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
@@ -750,7 +750,7 @@ model AttemptAnswer {
   questionIndex Int      @map("question_index")
   /// SINGLE_CHOICE, TRUE_FALSE, POLL: lựa chọn; null là đã bỏ chọn hoặc dạng khác.
   choice        Int?
-  /// Dạng khác: AnswerValue ở @aquora/contracts ({ choices }, { text }, { order }, { matches }).
+  /// Dạng khác: AnswerValue ở @classail/contracts ({ choices }, { text }, { order }, { matches }).
   response      Json?
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -878,7 +878,7 @@ model LiveAnswer {
   questionIndex Int       @map("question_index")
   /// SINGLE_CHOICE, TRUE_FALSE, POLL: lựa chọn; null với dạng khác.
   choice        Int?
-  /// Dạng khác: AnswerValue ở @aquora/contracts.
+  /// Dạng khác: AnswerValue ở @classail/contracts.
   response      Json?
   /// null với dạng không chấm (POLL, OPEN_ENDED, RB-17a).
   correct       Boolean?
@@ -1028,7 +1028,7 @@ model QuizRating {
   id        String   @id @default(uuid()) @db.Uuid
   quizId    String   @map("quiz_id") @db.Uuid
   accountId String   @map("account_id") @db.Uuid
-  /// Từ 1 đến 5 (QUIZ_RATING_STARS ở @aquora/contracts); API kiểm tra, database thêm CHECK.
+  /// Từ 1 đến 5 (QUIZ_RATING_STARS ở @classail/contracts); API kiểm tra, database thêm CHECK.
   stars     Int
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -1042,7 +1042,7 @@ model QuizRating {
 }
 
 /// Nhật ký thao tác quan trọng (NFR-07, RB-69, DR-19). Không khoá ngoại để dòng còn lại khi tài khoản, lớp hay quiz bị
-/// xoá. Không ghi email, tên, đáp án hay token. action lấy từ AUDIT_ACTIONS ở @aquora/contracts.
+/// xoá. Không ghi email, tên, đáp án hay token. action lấy từ AUDIT_ACTIONS ở @classail/contracts.
 /// Kiểm duyệt quiz công khai (DR-28, RB-99): kết quả AI và quyết định của quản trị nền tảng, cùng vòng đời quiz.
 model QuizModeration {
   id             String                 @id @default(uuid()) @db.Uuid
@@ -1277,7 +1277,7 @@ model AiCall {
 
 // ---------- Trò chơi lớp học (E14, v1.1) ----------
 
-/// DR-23. Trò chơi trình chiếu của giảng viên (RB-83). content là GameContent ở @aquora/contracts; bản nháp lưu được
+/// DR-23. Trò chơi trình chiếu của giảng viên (RB-83). content là GameContent ở @classail/contracts; bản nháp lưu được
 /// khi còn lỗi, chỉ trình chiếu khi hợp lệ (RB-86). Không lưu tiến độ lượt chơi.
 model Game {
   id        String   @id @default(uuid()) @db.Uuid
@@ -1298,7 +1298,7 @@ model Game {
 
 // ---------- Phòng thi (E14, v1.1) ----------
 
-/// DR-24. Sơ đồ phòng của giảng viên (RB-87); layout là RoomLayout ở @aquora/contracts.
+/// DR-24. Sơ đồ phòng của giảng viên (RB-87); layout là RoomLayout ở @classail/contracts.
 model ExamRoom {
   id        String   @id @default(uuid()) @db.Uuid
   ownerId   String   @map("owner_id") @db.Uuid
@@ -1506,7 +1506,7 @@ enum LtiVendor {
   OTHER
 }
 
-/// Một LMS đăng ký Aquora làm công cụ LTI 1.3 (giá trị ở trang cấu hình công cụ của LMS). Khoá riêng của Aquora không
+/// Một LMS đăng ký Classail làm công cụ LTI 1.3 (giá trị ở trang cấu hình công cụ của LMS). Khoá riêng của Classail không
 /// nằm ở đây mà ở biến môi trường máy chủ.
 model LtiPlatform {
   id            String    @id @default(uuid()) @db.Uuid
@@ -1538,7 +1538,7 @@ model LtiPlatform {
   @@map("lti_platforms")
 }
 
-/// Người dùng LMS (`sub` chỉ duy nhất trong một nền tảng) đã ghép với tài khoản Aquora. Xoá khi xoá tài khoản (RB-63).
+/// Người dùng LMS (`sub` chỉ duy nhất trong một nền tảng) đã ghép với tài khoản Classail. Xoá khi xoá tài khoản (RB-63).
 model LtiUserLink {
   id         String   @id @default(uuid()) @db.Uuid
   platformId String   @map("platform_id") @db.Uuid
@@ -1554,7 +1554,7 @@ model LtiUserLink {
   @@map("lti_user_links")
 }
 
-/// Một hoạt động LMS gắn với một bài giao Aquora, kèm cột điểm AGS (lineitem) nếu LMS bật gửi điểm.
+/// Một hoạt động LMS gắn với một bài giao Classail, kèm cột điểm AGS (lineitem) nếu LMS bật gửi điểm.
 model LtiResourceLink {
   id             String   @id @default(uuid()) @db.Uuid
   platformId     String   @map("platform_id") @db.Uuid

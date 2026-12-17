@@ -1,6 +1,8 @@
 import { isResultNotice } from './NotificationsPage';
 
-jest.mock('@aquora/web-core/router', () => ({ useNavigate: () => jest.fn() }));
+jest.mock('@classail/web-core/router', () => ({
+  useNavigate: () => jest.fn(),
+}));
 
 describe('isResultNotice: thông báo bài đã đóng có nút Xem kết quả', () => {
   it('nhận tiêu đề tiếng Việt và tiếng Anh do máy chủ viết theo ngôn ngữ người nhận', () => {

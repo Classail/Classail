@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Semester } from '@aquora/contracts';
+import type { Semester } from '@classail/contracts';
 import { Prisma } from '../../generated/prisma/client';
 import type { Classroom, Subject } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';

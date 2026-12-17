@@ -11,7 +11,7 @@ import {
   type AnyQuestionSnapshot,
   type PaperExamVersionView,
   type PaperSheetLayout,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { RosterStudent } from './paper-exams.repository';
 
 export const PAPER_EXAM_PDF = Symbol('PAPER_EXAM_PDF');

@@ -1,6 +1,6 @@
 'use client';
 
-import { Link, useLocation } from '@aquora/web-core/router';
+import { Link, useLocation } from '@classail/web-core/router';
 import {
   BookOpen,
   ChevronsLeft,
@@ -13,9 +13,9 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import { Ic } from '@aquora/ui';
-import { RoleDot, type Role } from '@aquora/ui';
-import { WaveBand } from '@aquora/ui';
+import { Ic } from '@classail/ui';
+import { RoleDot, type Role } from '@classail/ui';
+import { WaveBand } from '@classail/ui';
 import { P } from '../routes';
 import { FEATURES } from '../lib/features';
 import {
@@ -23,13 +23,13 @@ import {
   isPersonalAuthor,
   useMe,
   useSession,
-} from '@aquora/web-core/session';
+} from '@classail/web-core/session';
 import { AccountMenu } from './AccountMenu';
 import { useIsMobile } from '../lib/useIsMobile';
 import { Bell_, Brand, JoinPinButton, LogoMark } from './parts';
 import { ClassNavGroup, useSideCollapsed } from './TeacherClassNav';
-import { useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
+import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 
 /** Mục thanh bên Giáo viên / Quản trị. */
 export type TeacherNavId =
@@ -79,7 +79,7 @@ export function TeacherShell({
   const me = useMe();
   const orgTeacher = canTeachClasses(me);
   const role = roleProp ?? (mode === 'admin' ? 'admin' : 'teacher');
-  // Vai trò hiện ở ảnh đại diện và ô tròn, theo khung. Quản trị nền tảng ở trang quản trị Aquora riêng (apps/admin).
+  // Vai trò hiện ở ảnh đại diện và ô tròn, theo khung. Quản trị nền tảng ở trang quản trị Classail riêng (apps/admin).
   const userRole: Role =
     role === 'admin' ? 'admin' : orgTeacher ? 'teacher' : 'personal';
   const t = useT(aShell);
@@ -138,7 +138,7 @@ export function TeacherShell({
             : []),
         ];
   // Cài đặt không có mục riêng: đã có trong menu người dùng (AccountMenu). Quản trị nền tảng (RB-98) không có lối vào
-  // ở đây: dùng trang quản trị Aquora riêng, đăng nhập riêng (ADR-0009).
+  // ở đây: dùng trang quản trị Classail riêng, đăng nhập riêng (ADR-0009).
   const link = (it: (typeof items)[number]) => (
     <Link
       key={it.id}

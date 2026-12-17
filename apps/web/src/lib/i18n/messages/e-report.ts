@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /** Báo cáo hoạt động (T-09): phiên live hoặc bài giao đã kết thúc. */
 export const eReport = defineMessages(

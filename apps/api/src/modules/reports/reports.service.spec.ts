@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import { POINTS_PER_CORRECT, type QuestionSnapshot } from '@aquora/contracts';
+import { POINTS_PER_CORRECT, type QuestionSnapshot } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { hashToken } from '../../common/auth/participant-token.decorator';
 import type {

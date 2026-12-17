@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { KeywordGameContent } from '@aquora/contracts';
+import type { KeywordGameContent } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import type { Game } from '../../generated/prisma/client';
 import { PAPER_SHEET_IMAGE_STORE } from '../paper-exams/paper-exams.image-store';

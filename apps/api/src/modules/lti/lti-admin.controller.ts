@@ -11,7 +11,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { LtiAdminState, LtiPlatformView } from '@aquora/contracts';
+import type { LtiAdminState, LtiPlatformView } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { LtiAdminService } from './lti-admin.service';

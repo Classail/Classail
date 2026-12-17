@@ -1,9 +1,9 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /**
- * Chữ riêng của trang quản trị Aquora (quản trị nền tảng, ADR-0009): khung, đăng nhập, trang không có quyền, đồng ý
+ * Chữ riêng của trang quản trị Classail (quản trị nền tảng, ADR-0009): khung, đăng nhập, trang không có quyền, đồng ý
  * điều khoản (chép từ g-privacy của web). Tên mục thanh bên, chữ đăng nhập
- * chung (ô email, mật khẩu, lỗi Supabase) lấy từ nhóm dùng chung a-shell, a-auth ở @aquora/web-core.
+ * chung (ô email, mật khẩu, lỗi Supabase) lấy từ nhóm dùng chung a-shell, a-auth ở @classail/web-core.
  */
 export const admin = defineMessages(
   {

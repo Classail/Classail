@@ -5,7 +5,7 @@ import {
   questionTypeOf,
   type AnswerValue,
   type AnyQuestionSnapshot,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
 export type StoredAnswer = AnswerValue | number | null | undefined;
 

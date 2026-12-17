@@ -1,4 +1,4 @@
-import type { EssayExamSummary, Paginated } from '@aquora/contracts';
+import type { EssayExamSummary, Paginated } from '@classail/contracts';
 import { Link, Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import {
   FlatList,

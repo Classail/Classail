@@ -1,4 +1,4 @@
-# @aquora/contracts
+# @classail/contracts
 
 Hợp đồng dùng chung giữa `apps/web` và `apps/api`: enum (`statuses.ts`), quy ước HTTP (`http.ts`), mã lỗi (`errors.ts`) và kiểu request/response cho từng nhóm endpoint ở `docs/backend/rest-api.md`.
 

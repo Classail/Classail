@@ -33,9 +33,9 @@ import {
   type SeatingOrder,
   type SeatingSpacing,
   type UpdateExamSeatingRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
-// Request DTO của mô-đun exam-rooms. DTO chỉ kiểm tra định dạng; sơ đồ kiểm bằng validateRoom (@aquora/contracts),
+// Request DTO của mô-đun exam-rooms. DTO chỉ kiểm tra định dạng; sơ đồ kiểm bằng validateRoom (@classail/contracts),
 // quyền và quy tắc RB-87 đến RB-92 ở service.
 
 const trim = ({ value }: { value: unknown }) =>
@@ -52,7 +52,10 @@ export class ExamRoomDto implements ExamRoomInput {
   @Transform(trim)
   name!: string;
 
-  @ApiProperty({ description: 'RoomLayout ở @aquora/contracts', type: Object })
+  @ApiProperty({
+    description: 'RoomLayout ở @classail/contracts',
+    type: Object,
+  })
   @IsObject({ message: 'Sơ đồ phải là đối tượng.' })
   layout!: RoomLayout;
 }

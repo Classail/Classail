@@ -1,6 +1,6 @@
 # App giảng viên (Expo)
 
-App di động cho giảng viên chấm bài kiểm tra trên giấy (Epic E13). Stack và lý do: [ADR-0006](adr/0006-app-giang-vien-expo.md). Mã nguồn: `apps/mobile`, project Nx `@aquora/mobile`.
+App di động cho giảng viên chấm bài kiểm tra trên giấy (Epic E13). Stack và lý do: [ADR-0006](adr/0006-app-giang-vien-expo.md). Mã nguồn: `apps/mobile`, project Nx `@classail/mobile`.
 
 ## 1. Chạy trên máy
 
@@ -10,26 +10,26 @@ App di động cho giảng viên chấm bài kiểm tra trên giấy (Epic E13).
 4. Chạy Metro:
 
    ```bash
-   pnpm nx start @aquora/mobile
+   pnpm nx start @classail/mobile
    ```
 
 5. Mở app:
    - **Xem nhanh giao diện:** bấm `w` để mở bản web (react-native-web). SecureStore không có trên web nên phiên lưu bằng localStorage; `expo-file-system` cũng không có nên hàng đợi ảnh chỉ giữ trong bộ nhớ (đóng tab là mất) và không có bộ nhớ đệm khi mất mạng; bản web không phát hành.
    - **Điện thoại thật:** cài bản dev build (mục 3) rồi quét QR của Metro. Điện thoại không gọi được `localhost` của máy tính: đặt `EXPO_PUBLIC_API_URL` bằng IP LAN, ví dụ `http://192.168.1.10:3333/api/v1`, và thêm địa chỉ đó vào `WEB_ORIGIN` của API nếu chạy bản web.
-   - **Simulator iOS, emulator Android:** cần Xcode hoặc Android Studio; `pnpm nx run-ios @aquora/mobile`, `pnpm nx run-android @aquora/mobile`.
+   - **Simulator iOS, emulator Android:** cần Xcode hoặc Android Studio; `pnpm nx run-ios @classail/mobile`, `pnpm nx run-android @classail/mobile`.
 
 Không dùng Expo Go: app cần dev build vì F27 dùng camera native.
 
 ## 2. Kiểm tra trước khi đẩy code
 
 ```bash
-pnpm nx run-many -t lint test typecheck -p @aquora/mobile
+pnpm nx run-many -t lint test typecheck -p @classail/mobile
 ```
 
 Đóng gói thử JS cho iOS và Android (không cần Xcode):
 
 ```bash
-pnpm nx export @aquora/mobile -- --platform ios --platform android
+pnpm nx export @classail/mobile -- --platform ios --platform android
 ```
 
 ## 3. Build, phát hành thử và cập nhật (F32)
@@ -52,17 +52,17 @@ Chưa có tài khoản Apple thì pilot chỉ chạy trên Android (APK) hoặc 
 1. `npx eas-cli login`, rồi trong `apps/mobile`: `npx eas-cli init` (ghi `extra.eas.projectId` vào `app.json`) và `npx eas-cli update:configure` (ghi `updates.url`). Commit hai thay đổi này.
 2. Biến môi trường trên EAS (Project → Environment variables), mỗi môi trường `development`, `preview`, `production`:
    - `EXPO_PUBLIC_API_URL` (API staging cho `preview`), `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-   - `EXPO_PUBLIC_SENTRY_DSN`: DSN của project Sentry `aquora-teacher` (khoá công khai).
+   - `EXPO_PUBLIC_SENTRY_DSN`: DSN của project Sentry `classail-teacher` (khoá công khai).
    - Tải sourcemap lên Sentry để đọc được stack trace: `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (bí mật, chọn "Secret"). Chưa có thì đặt `SENTRY_DISABLE_AUTO_UPLOAD=true` để build không lỗi.
 3. Không đặt khoá `sb_secret_…`, `GEMINI_API_KEY` hay mật khẩu database vào app: mọi biến `EXPO_PUBLIC_*` đều nằm lộ trong tệp cài đặt.
 
 ### 3.3. Các bản build
 
-| Profile       | Kênh cập nhật | Dùng cho                                                            | Lệnh                                                        |
-| ------------- | ------------- | ------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `development` | `development` | Dev build có dev client, cài máy của nhóm                           | `pnpm nx eas-build @aquora/mobile -- --profile development` |
-| `preview`     | `preview`     | Android: tệp APK gửi link cho giảng viên pilot; iOS: máy đã đăng ký | `pnpm nx eas-build @aquora/mobile -- --profile preview`     |
-| `production`  | `production`  | TestFlight (iOS) và Internal testing (Android), sau đó cửa hàng     | `pnpm nx eas-build @aquora/mobile -- --profile production`  |
+| Profile       | Kênh cập nhật | Dùng cho                                                            | Lệnh                                                          |
+| ------------- | ------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `development` | `development` | Dev build có dev client, cài máy của nhóm                           | `pnpm nx eas-build @classail/mobile -- --profile development` |
+| `preview`     | `preview`     | Android: tệp APK gửi link cho giảng viên pilot; iOS: máy đã đăng ký | `pnpm nx eas-build @classail/mobile -- --profile preview`     |
+| `production`  | `production`  | TestFlight (iOS) và Internal testing (Android), sau đó cửa hàng     | `pnpm nx eas-build @classail/mobile -- --profile production`  |
 
 - **TestFlight:** build `production` cho iOS rồi `npx eas-cli submit --platform ios --profile production` (lần đầu EAS hỏi tài khoản Apple và tạo app trên App Store Connect). Thêm email giảng viên vào nhóm thử nội bộ trên TestFlight.
 - **Android:** gửi link APK của bản `preview` (giảng viên bật "Cài ứng dụng không rõ nguồn gốc"), hoặc `npx eas-cli submit --platform android --profile production` vào kênh Internal testing khi có Play Console.
@@ -131,7 +131,7 @@ Cần đo ở F31: trình quét tài liệu cắt sát mép giấy và có thể
 
 ```
 apps/mobile/
-  app.json, eas.json        cấu hình Expo và EAS (tên app, mã định danh vn.aquora.teacher)
+  app.json, eas.json        cấu hình Expo và EAS (tên app, mã định danh vn.classail.teacher)
   src/app/                  route của Expo Router: _layout, login, index (lớp của tôi), classes/[classId],
                             exams/[examId] (bài, scan, review), sheets/[sheetId], class-essays/[classId],
                             essays/[examId] (bài tự luận, pages), essay-scripts/[scriptId]
@@ -142,4 +142,4 @@ apps/mobile/
   src/theme.ts              token Đất sét
 ```
 
-Quy tắc như web: mọi nghiệp vụ và kiểm tra quyền ở API; kiểu dữ liệu lấy từ `@aquora/contracts`; chữ hiển thị tiếng Việt; dữ liệu mẫu chỉ HCMUS.
+Quy tắc như web: mọi nghiệp vụ và kiểm tra quyền ở API; kiểu dữ liệu lấy từ `@classail/contracts`; chữ hiển thị tiếng Việt; dữ liệu mẫu chỉ HCMUS.

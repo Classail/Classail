@@ -12,17 +12,17 @@ Giảng viên cần chụp phiếu trả lời hàng loạt ngay trong phòng th
 
 - Nhóm viết TypeScript và React (web Next.js); không ai rành Swift, Kotlin hay Dart.
 - Nhận dạng và chấm chạy ở API (ADR-0005); app chỉ chụp, xếp hàng tải lên và duyệt.
-- Kiểu request, response, mã lỗi phải dùng chung với web qua `@aquora/contracts`.
+- Kiểu request, response, mã lỗi phải dùng chung với web qua `@classail/contracts`.
 - Cần iOS và Android; nhóm không có máy Mac build iOS thường xuyên.
 
 ## Các phương án
 
-| Phương án                        | Ưu                                                                                                                           | Nhược                                                                                          |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Native (Swift và Kotlin)         | Camera và hiệu năng tốt nhất                                                                                                 | Hai mã nguồn, hai ngôn ngữ mới; không dùng lại contracts                                       |
-| Flutter                          | Một mã nguồn, giao diện mượt                                                                                                 | Dart mới với nhóm; phải viết lại kiểu dữ liệu, không nằm trong Nx                              |
-| Web app (PWA)                    | Không phải cài                                                                                                               | Không chụp liên tục, không xử lý khung hình, iOS hạn chế lưu trữ nền                           |
-| **Expo (React Native) trong Nx** | TypeScript và React như web; import thẳng `@aquora/contracts`; EAS build iOS trên máy chủ Expo, cập nhật OTA cho bản sửa nhỏ | Camera nâng cao cần thư viện native (VisionCamera) nên phải dùng dev build, không dùng Expo Go |
+| Phương án                        | Ưu                                                                                                                             | Nhược                                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Native (Swift và Kotlin)         | Camera và hiệu năng tốt nhất                                                                                                   | Hai mã nguồn, hai ngôn ngữ mới; không dùng lại contracts                                       |
+| Flutter                          | Một mã nguồn, giao diện mượt                                                                                                   | Dart mới với nhóm; phải viết lại kiểu dữ liệu, không nằm trong Nx                              |
+| Web app (PWA)                    | Không phải cài                                                                                                                 | Không chụp liên tục, không xử lý khung hình, iOS hạn chế lưu trữ nền                           |
+| **Expo (React Native) trong Nx** | TypeScript và React như web; import thẳng `@classail/contracts`; EAS build iOS trên máy chủ Expo, cập nhật OTA cho bản sửa nhỏ | Camera nâng cao cần thư viện native (VisionCamera) nên phải dùng dev build, không dùng Expo Go |
 
 ## Quyết định
 
@@ -38,6 +38,6 @@ Giảng viên cần chụp phiếu trả lời hàng loạt ngay trong phòng th
 ## Hệ quả
 
 - Thêm phụ thuộc Expo và React Native vào `package.json` gốc (single version policy của Nx) và `apps/mobile/package.json` (EAS build đọc tệp này).
-- CI chạy lint, typecheck, test của `@aquora/mobile` qua `nx affected`; build EAS chạy tay hoặc bằng workflow riêng khi có tài khoản Expo.
+- CI chạy lint, typecheck, test của `@classail/mobile` qua `nx affected`; build EAS chạy tay hoặc bằng workflow riêng khi có tài khoản Expo.
 - Cần tài khoản Expo (EAS) cho build; tài khoản Apple Developer và Google Play Console cho phát hành thử ([Cần chốt] ở F32).
-- Mã định danh app tạm là `vn.aquora.teacher`; đổi trước lần phát hành đầu tiên nếu nhóm chọn tên miền khác.
+- Mã định danh app tạm là `vn.classail.teacher`; đổi trước lần phát hành đầu tiên nếu nhóm chọn tên miền khác.

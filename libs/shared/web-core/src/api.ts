@@ -1,4 +1,8 @@
-import type { ErrorCode, FieldError, ProblemDetails } from '@aquora/contracts';
+import type {
+  ErrorCode,
+  FieldError,
+  ProblemDetails,
+} from '@classail/contracts';
 import { getSupabase } from './supabase';
 import { tr, useLocale } from './i18n/core';
 import { ERROR_MESSAGES_EN } from './i18n/errors';

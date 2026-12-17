@@ -6,7 +6,7 @@ import {
   type QuestionImportFormat,
   type QuestionImportPreview,
   type QuizDetail,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { QuestionImportParser } from './quiz-import.parser';

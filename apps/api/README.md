@@ -1,6 +1,6 @@
-# @aquora/api
+# @classail/api
 
-Backend NestJS của Aquora. Kiến trúc và design pattern: [ADR-0002](../../docs/adr/0002-kien-truc-backend.md). Danh sách endpoint: [docs/backend/rest-api.md](../../docs/backend/rest-api.md). Kết nối database: [docs/backend/supabase.md](../../docs/backend/supabase.md).
+Backend NestJS của Classail. Kiến trúc và design pattern: [ADR-0002](../../docs/adr/0002-kien-truc-backend.md). Danh sách endpoint: [docs/backend/rest-api.md](../../docs/backend/rest-api.md). Kết nối database: [docs/backend/supabase.md](../../docs/backend/supabase.md).
 
 **Khung đã dựng sẵn đủ tệp, mọi hàm `TODO(SCRUM-xx)` đã làm xong (09/12/2026), trừ khung các tính năng còn lại `TODO(SCRUM-249)` đến `TODO(SCRUM-252)`.** Task mới sửa thân hàm có sẵn, **không tạo, xoá hay đổi tên tệp** trong `src/`. CI chặn bằng `pnpm nx run api:check-structure`.
 
@@ -68,7 +68,7 @@ apps/api/
       <m>.repository.ts    interface truy cập dữ liệu + token
       <m>.prisma-repository.ts  cài đặt bằng Prisma
       <m>.policy.ts        quyền
-      <m>.mapper.ts        bản ghi database → response ở @aquora/contracts
+      <m>.mapper.ts        bản ghi database → response ở @classail/contracts
       <m>.dto.ts           request DTO (class-validator)
       <m>.module.ts        nối các phần trên
 ```
@@ -97,7 +97,7 @@ apps/api/
 ## Quy tắc khi viết code
 
 - **Không đổi chữ ký đã khai báo** (route, DTO, kiểu trả về, tên hàm public, interface repository) khi chưa hỏi chủ dự án: frontend dựa vào đó. Thêm hàm private hay hằng trong tệp có sẵn thì được.
-- **Lỗi nghiệp vụ** ném `new AppError('<MÃ>', 'thông báo tiếng Việt')`, mã lấy từ `ERROR_CODES` ở `@aquora/contracts`; không ném `HttpException` tự chế, không trả `{ error: … }`.
+- **Lỗi nghiệp vụ** ném `new AppError('<MÃ>', 'thông báo tiếng Việt')`, mã lấy từ `ERROR_CODES` ở `@classail/contracts`; không ném `HttpException` tự chế, không trả `{ error: … }`.
 - **Quyền** đi qua policy và các hàm ở `common/access/org-access.ts`; không tự viết lại quy tắc vai trò.
 - **Thời gian** luôn lấy `this.clock.now()`, không `new Date()` (test cố định được giờ, timer theo giờ máy chủ, NFR-09).
 - **Service không import Prisma.** Truy vấn và giao dịch (`this.prisma.db.$transaction`) nằm trong `<m>.prisma-repository.ts`.

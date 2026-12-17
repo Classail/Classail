@@ -16,7 +16,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { STUDENT_ID_PATTERN } from '@aquora/contracts';
+import { STUDENT_ID_PATTERN } from '@classail/contracts';
 import type {
   AddClassMemberRequest,
   ClassQuery,
@@ -26,10 +26,10 @@ import type {
   ImportStudentsRequest,
   LiveForm,
   UpdateClassRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
-// Request DTO của mô-đun classes. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// Request DTO của mô-đun classes. Mỗi lớp `implements` kiểu ở @classail/contracts để không lệch hợp đồng.
 // DTO chỉ kiểm tra định dạng; mã có tồn tại, lớp có lưu trữ hay không (RB-21) kiểm tra ở service.
 
 const trim = ({ value }: { value: unknown }) =>
@@ -140,7 +140,8 @@ export class UpdateClassDto implements UpdateClassRequest {
  */
 export class SetLiveFormDto {
   @ApiProperty({
-    description: 'Biểu mẫu { fields: [...] } theo LiveForm ở @aquora/contracts',
+    description:
+      'Biểu mẫu { fields: [...] } theo LiveForm ở @classail/contracts',
     example: {
       fields: [
         {

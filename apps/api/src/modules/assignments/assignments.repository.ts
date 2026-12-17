@@ -6,7 +6,7 @@ import type {
   AttemptStatus,
   AttemptViolationType,
   ViolationCounts,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   Account,
   Assignment,

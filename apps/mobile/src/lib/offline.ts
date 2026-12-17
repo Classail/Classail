@@ -1,4 +1,4 @@
-import type { MeResponse } from '@aquora/contracts';
+import type { MeResponse } from '@classail/contracts';
 import { ApiError } from './api';
 import { canUseTeacherApp } from './teacher';
 

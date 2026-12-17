@@ -5,7 +5,7 @@ import type {
   InviteResultItem,
   MemberView,
   OrganizationView,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { InvitationCreatedEvent } from '../../common/events';
 import type { OrgMember } from '../../generated/prisma/client';
 import type {
@@ -13,7 +13,7 @@ import type {
   OrganizationWithCount,
 } from './organizations.repository';
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài,
+// Đổi bản ghi database sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài,
 // không bao giờ trả activationTokenHash. `now` luôn là clock.now() của máy chủ (NFR-09).
 
 /** Lời mời quá hạn chưa trả lời (RB-32): PENDING hoặc INACTIVE và expiresAt đã qua. */

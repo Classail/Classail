@@ -1,8 +1,8 @@
 'use client';
 
-import type { AnyQuestionInput } from '@aquora/contracts';
-import { Button, TextField } from '@aquora/ui';
-import { common, useT } from '@aquora/web-core/i18n';
+import type { AnyQuestionInput } from '@classail/contracts';
+import { Button, TextField } from '@classail/ui';
+import { common, useT } from '@classail/web-core/i18n';
 import { dQuestionEditor } from '../../lib/i18n/messages/d-question-editor';
 
 type ListKind = 'answer' | 'item' | 'option';

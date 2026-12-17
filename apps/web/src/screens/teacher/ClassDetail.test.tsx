@@ -5,8 +5,8 @@ import type {
   ClassDetail as ClassDetailView,
   ClassGradebook,
   ClassMemberView,
-} from '@aquora/contracts';
-import { tr } from '@aquora/web-core/i18n';
+} from '@classail/contracts';
+import { tr } from '@classail/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
 import ClassDetail from './ClassDetail';
 
@@ -16,7 +16,7 @@ const CLASS_ID = 'class-1';
 let roster: ClassMemberView[] = [];
 const apiMock = jest.fn();
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
@@ -39,8 +39,8 @@ jest.mock('../../shells', () => ({
   ),
 }));
 
-jest.mock('@aquora/web-core/api', () => ({
-  ...jest.requireActual('@aquora/web-core/api'),
+jest.mock('@classail/web-core/api', () => ({
+  ...jest.requireActual('@classail/web-core/api'),
   api: (...a: unknown[]) => apiMock(...a),
 }));
 

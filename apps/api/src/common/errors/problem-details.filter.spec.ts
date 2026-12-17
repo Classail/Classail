@@ -13,7 +13,7 @@ import {
   ServiceUnavailableException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import type { ProblemDetails } from '@aquora/contracts';
+import type { ProblemDetails } from '@classail/contracts';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
@@ -98,7 +98,7 @@ describe('ProblemDetailsFilter', () => {
     expect(status).toBe(409);
     expect(contentType).toBe('application/problem+json');
     expect(body).toEqual({
-      type: 'https://aquora.vn/errors/assignment-closed',
+      type: 'https://classail.live/errors/assignment-closed',
       title: 'Trạng thái hiện tại không cho phép',
       status: 409,
       code: 'ASSIGNMENT_CLOSED',
@@ -306,7 +306,7 @@ describe('ProblemDetailsFilter', () => {
 
     expect(status).toBe(500);
     expect(body).toEqual({
-      type: 'https://aquora.vn/errors/internal-error',
+      type: 'https://classail.live/errors/internal-error',
       title: 'Lỗi',
       status: 500,
       code: 'INTERNAL_ERROR',

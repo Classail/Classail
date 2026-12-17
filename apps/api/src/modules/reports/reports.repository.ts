@@ -1,4 +1,4 @@
-import type { ActivityType, ViolationCounts } from '@aquora/contracts';
+import type { ActivityType, ViolationCounts } from '@classail/contracts';
 import type {
   Account,
   Assignment,

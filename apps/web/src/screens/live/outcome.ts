@@ -1,4 +1,4 @@
-import type { AnyQuestionForPlayer, CorrectAnswer } from '@aquora/contracts';
+import type { AnyQuestionForPlayer, CorrectAnswer } from '@classail/contracts';
 
 const letter = (index: number) => String.fromCharCode(65 + index);
 

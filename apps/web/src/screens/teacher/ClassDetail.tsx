@@ -8,10 +8,10 @@ import type {
   QuizSummary,
   RotateCodeResponse,
   LiveForm,
-} from '@aquora/contracts';
-import { STUDENT_ID_PATTERN, validateLiveForm } from '@aquora/contracts';
+} from '@classail/contracts';
+import { STUDENT_ID_PATTERN, validateLiveForm } from '@classail/contracts';
 import FormEditor from '../live/FormEditor';
-import { Link, useNavigate, useParams } from '@aquora/web-core/router';
+import { Link, useNavigate, useParams } from '@classail/web-core/router';
 import {
   ArchiveRestore,
   Link2,
@@ -38,7 +38,7 @@ import {
   TextField,
   toast,
   type BadgeKind,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P, BASE_URL } from '../../routes';
 import { FEATURES } from '../../lib/features';
 import {
@@ -46,8 +46,8 @@ import {
   errorMessage,
   fieldErrors,
   isApiError,
-} from '@aquora/web-core/api';
-import { invalidateApiQueries, useApiQuery } from '@aquora/web-core/query';
+} from '@classail/web-core/api';
+import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
 import { Forbidden } from './Gate';
 import { dayShort, dmy } from './format';
 import {
@@ -64,7 +64,7 @@ import {
 } from './classApi';
 import { ClassGradebook } from './ClassGradebook';
 import { ImportStudentsDialog } from './ImportStudentsDialog';
-import { common, useT } from '@aquora/web-core/i18n';
+import { common, useT } from '@classail/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
 
 /** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */

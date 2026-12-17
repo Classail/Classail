@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from '@aquora/web-core/router';
+import { Link, useNavigate, useSearchParams } from '@classail/web-core/router';
 import {
   EMAIL_OTP_LENGTH,
   authErrorMessage as authError,
@@ -16,8 +16,8 @@ import {
   signUpWithPassword,
   updatePassword,
   verifyEmailCode,
-} from '@aquora/web-core/supabase';
-import type { MeResponse } from '@aquora/contracts';
+} from '@classail/web-core/supabase';
+import type { MeResponse } from '@classail/contracts';
 import { RefreshCw } from 'lucide-react';
 import {
   Button,
@@ -27,21 +27,21 @@ import {
   Notice,
   TextField,
   toast,
-} from '@aquora/ui';
-import { devBypassEnabled, setDevAccountId } from '@aquora/web-core/api';
+} from '@classail/ui';
+import { devBypassEnabled, setDevAccountId } from '@classail/web-core/api';
 import {
   DEV_ACCOUNTS,
   DEV_LOGIN_PASSWORD,
-} from '@aquora/web-core/dev-accounts';
-import { isAdminAccount, useMe, useSession } from '@aquora/web-core/session';
+} from '@classail/web-core/dev-accounts';
+import { isAdminAccount, useMe, useSession } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { Frame, keepAuthFrame } from './Frame';
-import { safeReturnTo } from '@aquora/web-core/return-to';
-import { ACCOUNT_LIMITS } from '@aquora/contracts';
-import { captchaPending, useCaptcha } from '@aquora/ui/turnstile';
-import { tr, useT } from '@aquora/web-core/i18n';
-import { aAuth } from '@aquora/web-core/i18n/messages/a-auth';
-import { common } from '@aquora/web-core/i18n/messages/common';
+import { safeReturnTo } from '@classail/web-core/return-to';
+import { ACCOUNT_LIMITS } from '@classail/contracts';
+import { captchaPending, useCaptcha } from '@classail/ui/turnstile';
+import { tr, useT } from '@classail/web-core/i18n';
+import { aAuth } from '@classail/web-core/i18n/messages/a-auth';
+import { common } from '@classail/web-core/i18n/messages/common';
 import { gPrivacy } from '../../lib/i18n/messages/g-privacy';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

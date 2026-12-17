@@ -1,5 +1,5 @@
 {
-  "name": "Aquora",
+  "name": "Classail",
   "dockerComposeFile": ["../docker-compose.yml"],
   "service": "workspace",
   "runServices": ["workspace"],

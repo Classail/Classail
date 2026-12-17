@@ -1,13 +1,13 @@
-# Hướng dẫn app Aquora cho giảng viên
+# Hướng dẫn app Classail cho giảng viên
 
-Dành cho giảng viên dùng thử app **Aquora Giảng viên** (iOS, Android) để chấm bài kiểm tra trên giấy. Soạn đề, in phiếu làm trên trang web Aquora; chụp phiếu và duyệt điểm làm được trên app hoặc web. Căn cứ BRD v0.9: BR-16, BR-17, NFR-13.
+Dành cho giảng viên dùng thử app **Classail Giảng viên** (iOS, Android) để chấm bài kiểm tra trên giấy. Soạn đề, in phiếu làm trên trang web Classail; chụp phiếu và duyệt điểm làm được trên app hoặc web. Căn cứ BRD v0.9: BR-16, BR-17, NFR-13.
 
 ## 1. Cài app và đăng nhập
 
-1. Nhóm Aquora gửi bạn một trong hai cách cài:
+1. Nhóm Classail gửi bạn một trong hai cách cài:
    - **iPhone:** lời mời TestFlight qua email. Cài app TestFlight từ App Store, mở lời mời, bấm Cài đặt.
    - **Android:** đường dẫn tải tệp APK. Mở bằng trình duyệt, cho phép "Cài ứng dụng không rõ nguồn gốc" khi máy hỏi, rồi cài.
-2. Mở app, đăng nhập bằng tài khoản giảng viên Aquora (email trường, ví dụ `ha.nt@hcmus.edu.vn`). Tài khoản sinh viên hay quản trị tổ chức không vào được app.
+2. Mở app, đăng nhập bằng tài khoản giảng viên Classail (email trường, ví dụ `ha.nt@hcmus.edu.vn`). Tài khoản sinh viên hay quản trị tổ chức không vào được app.
 3. Lần đầu chụp, app hỏi quyền camera: chọn Cho phép. Ảnh chỉ gửi tới máy chủ của trường để chấm.
 
 App tự nhận bản sửa lỗi nhỏ: khi thấy thông báo "Có bản cập nhật", bấm Khởi động lại (ảnh đang chờ gửi vẫn được giữ) hoặc Để sau.
@@ -71,4 +71,4 @@ Trên web có cùng các chức năng với màn hình rộng hơn: bài tự lu
 | Không thấy bài trong app    | Bài phải được chốt đề trên web; kéo xuống để tải lại danh sách.                                          |
 | App tự thoát                | Mở lại; lỗi được ghi tự động (không kèm dữ liệu sinh viên). Báo nhóm kèm giờ xảy ra.                     |
 
-Báo lỗi cho nhóm Aquora kèm **dòng phiên bản** ở cuối màn "Lớp của tôi" (ví dụ `1.0.0 · preview · bản cập nhật 3f2a9c1d`) và ảnh chụp màn hình nếu có (che MSSV, họ tên sinh viên).
+Báo lỗi cho nhóm Classail kèm **dòng phiên bản** ở cuối màn "Lớp của tôi" (ví dụ `1.0.0 · preview · bản cập nhật 3f2a9c1d`) và ảnh chụp màn hình nếu có (che MSSV, họ tên sinh viên).

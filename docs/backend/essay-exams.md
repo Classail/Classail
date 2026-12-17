@@ -16,7 +16,7 @@
 Bố cục bằng milimét trên A4 dọc, hàm `essaySheetGeometry()` và `essayLayout(answerLines)` ở contracts:
 
 - Mốc góc, vùng QR, vùng tiêu đề, lưới tô MSSV 8 cột trùng phiếu trắc nghiệm (`paperSheetGeometry`) để dùng chung bộ đọc ảnh của F22.
-- QR mỗi trang: `aquora:essay:1:<examId>:<trang>[:<MSSV>]` (`essaySheetQrPayload`, `parseEssaySheetQr`).
+- QR mỗi trang: `classail:essay:1:<examId>:<trang>[:<MSSV>]` (`essaySheetQrPayload`, `parseEssaySheetQr`).
 - Vùng trả lời từ y = 130 đến 272 mm (`ESSAY_PAGE`). Mỗi câu một khung: dòng tiêu đề "Câu n (x điểm)" cao 8 mm rồi các dòng kẻ cách 8 mm (3 đến 16 dòng). Khung không tách qua hai trang; câu không đủ chỗ thì sang trang sau.
 - Phần cắt gửi AI là `region.answer` (không có dòng tiêu đề, họ tên hay MSSV, RB-80).
 - PDF vẽ bằng pdf-lib, font Baloo 2 (OFL) ở `apps/api/src/assets/fonts` nhúng nguyên (cắt font biến thiên làm mất nét chữ). Viền và chữ in xám để bộ đọc chỉ thấy mốc góc và mực của sinh viên.
@@ -47,7 +47,7 @@ Hàng đợi `EssayGradingQueue` (`essay-exams.grading.ts`), chạy nền trong 
 - AI tắt cho bài hoặc chưa có `GEMINI_API_KEY`: mọi câu "Cần chấm tay" lý do `AI_DISABLED`, không gọi AI (NFR-14).
 - Trước mỗi lần gọi: tổng chi phí của bài (`ESSAY_AI_BUDGET_EXAM_USD`, mặc định 5) hoặc của tháng (`ESSAY_AI_BUDGET_MONTH_USD`, mặc định 100, tính từ 00:00 ngày 1 giờ Việt Nam) chạm hạn mức thì dừng, câu còn lại chấm tay lý do `BUDGET` (RB-81). Chủ bài nhận một thông báo trong ứng dụng ("AI dừng gợi ý: <tên bài>"); mỗi bài báo tối đa một lần mỗi tháng (`essay_exams.ai_budget_notified_at`). Hạn mức kiểm tra trước từng lần gọi nên hai bài làm chạy song song có thể vượt hạn mức tối đa 2 lần gọi. Không có mã lỗi HTTP cho hạn mức vì việc gợi ý chạy nền.
 - Gọi `EssayGrader.suggest` (Gemini, ADR-0007) với ảnh vùng trả lời, nội dung câu, đáp án mẫu, rubric (RB-80); ghi `ai_calls` mỗi lần, kể cả khi lỗi (mô hình, token, chi phí ước tính, mã lỗi, số lần gửi `attempts`: lỗi 429, 5xx, mạng thì thử lại tối đa 2 lần trong cùng một dòng nhật ký).
-- Độ tin cậy dưới `ESSAY_LIMITS.confidenceThreshold` (0,7) (`LOW_CONFIDENCE`), chữ không đọc được (`ILLEGIBLE`), bị từ chối, bị cắt hay lỗi (`AI_ERROR`): câu `needs_manual` kèm `manual_reason` (RB-79). Web và app hiện lý do cạnh cờ "Cần chấm tay" (`manualLabel` ở `@aquora/contracts`).
+- Độ tin cậy dưới `ESSAY_LIMITS.confidenceThreshold` (0,7) (`LOW_CONFIDENCE`), chữ không đọc được (`ILLEGIBLE`), bị từ chối, bị cắt hay lỗi (`AI_ERROR`): câu `needs_manual` kèm `manual_reason` (RB-79). Web và app hiện lý do cạnh cờ "Cần chấm tay" (`manualLabel` ở `@classail/contracts`).
 - Mọi gợi ý AI, cờ chấm tay, điểm giảng viên lưu và việc bỏ gợi ý hay điểm chốt đều thêm một dòng vào `essay_score_events` cùng giao dịch (RB-82, mục 3d).
 - Đọc lại bài làm trước mỗi lần gọi: AI vừa bị tắt thì câu còn lại chấm tay, không gọi thêm (AC-28); rubric, đáp án mẫu hay ảnh vùng đổi trong lúc chờ AI thì bỏ gợi ý đó.
 - Chỉ chuyển `NEEDS_REVIEW` khi mọi câu có ảnh đã có gợi ý hoặc cờ chấm tay. Xếp hàng lại một bài đang chấm thì bài được chấm thêm một lượt khi lượt hiện tại xong. API khởi động lại thì nhặt lại bài `AI_PENDING`.

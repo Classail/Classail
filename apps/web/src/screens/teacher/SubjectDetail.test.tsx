@@ -1,21 +1,21 @@
 import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ClassSummary, SubjectDetail as View } from '@aquora/contracts';
-import { tr, type MessageKey } from '@aquora/web-core/i18n';
+import type { ClassSummary, SubjectDetail as View } from '@classail/contracts';
+import { tr, type MessageKey } from '@classail/web-core/i18n';
 import { eSubject } from '../../lib/i18n/messages/e-subject';
 import { dAssignmentSettings } from '../../lib/i18n/messages/d-assignment-settings';
 import SubjectDetail from './SubjectDetail';
 
 const apiMock = jest.fn();
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   useNavigate: () => jest.fn(),
   useParams: () => ({ subjectId: 'subject-csc10006' }),
 }));
 
-jest.mock('@aquora/web-core/api', () => ({
-  ...jest.requireActual('@aquora/web-core/api'),
+jest.mock('@classail/web-core/api', () => ({
+  ...jest.requireActual('@classail/web-core/api'),
   api: (...a: unknown[]) => apiMock(...a),
 }));
 
@@ -56,7 +56,7 @@ const subject = {
   ],
 } as View;
 
-jest.mock('@aquora/web-core/query', () => ({
+jest.mock('@classail/web-core/query', () => ({
   useApiQuery: () => ({
     state: 'ready',
     data: { subject, quizzes: [], unclassified: [] },

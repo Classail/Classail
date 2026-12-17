@@ -7,7 +7,7 @@ import {
   SUSPEND_REASON_MAX_LENGTH,
   type OrgRole,
   type PlatformOrgDetail,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   Button,
   Card,
@@ -24,11 +24,11 @@ import {
   TextArea,
   TextField,
   toast,
-} from '@aquora/ui';
-import { errorMessage, isApiError } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useParams } from '@aquora/web-core/router';
-import { tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
+} from '@classail/ui';
+import { errorMessage, isApiError } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { useParams } from '@classail/web-core/router';
+import { tr, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { AdminShell } from '../../components/AdminShell';
 import { platform } from '../../messages/platform';
 import { system } from '../../messages/system';

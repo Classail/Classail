@@ -17,12 +17,12 @@ import type {
   CreateAssignmentRequest,
   QuizSummary,
   SubjectDetail as SubjectDetailView,
-} from '@aquora/contracts';
-import { isAcademicYear } from '@aquora/contracts';
-import { useNavigate, useParams } from '@aquora/web-core/router';
+} from '@classail/contracts';
+import { isAcademicYear } from '@classail/contracts';
+import { useNavigate, useParams } from '@classail/web-core/router';
 import { P } from '../../routes';
-import { api, errorMessage, fieldErrors } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+import { api, errorMessage, fieldErrors } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -34,7 +34,7 @@ import {
   SkelCards,
   TextField,
   toast,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { Gate } from './Gate';
 import { AssignmentSettingsFields } from './AssignmentSettingsFields';
 import {
@@ -44,7 +44,7 @@ import {
 import { quizApi } from './quizApi';
 import { subjectApi } from './subjectApi';
 import { liveApi } from '../live/api';
-import { common, useT } from '@aquora/web-core/i18n';
+import { common, useT } from '@classail/web-core/i18n';
 import { eSubject } from '../../lib/i18n/messages/e-subject';
 
 /** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */

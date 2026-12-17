@@ -1,5 +1,5 @@
 import type { EventEmitter2 } from '@nestjs/event-emitter';
-import type { OrgPlanUsage, OrgSubscriptionView } from '@aquora/contracts';
+import type { OrgPlanUsage, OrgSubscriptionView } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { EVENTS } from '../../common/events';

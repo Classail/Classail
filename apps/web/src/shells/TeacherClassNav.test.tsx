@@ -1,23 +1,23 @@
 import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
-import type { ClassSummary } from '@aquora/contracts';
+import type { ClassSummary } from '@classail/contracts';
 import { ClassNavGroup, clearTeacherClasses } from './TeacherClassNav';
 
 const apiFn = jest.fn();
 let me: { id: string } | null = null;
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
   useLocation: () => ({ pathname: '/teacher' }),
 }));
 
-jest.mock('@aquora/web-core/session', () => ({
+jest.mock('@classail/web-core/session', () => ({
   useMe: () => me,
 }));
 
-jest.mock('@aquora/web-core/api', () => ({
+jest.mock('@classail/web-core/api', () => ({
   api: (...args: unknown[]) => apiFn(...args),
 }));
 

@@ -1,5 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
-import type { ErrorCode, FieldError } from '@aquora/contracts';
+import type { ErrorCode, FieldError } from '@classail/contracts';
 
 /** HTTP status của từng mã lỗi (docs/backend/rest-api.md mục 1, bảng Lỗi). */
 export const ERROR_HTTP_STATUS: Record<ErrorCode, HttpStatus> = {

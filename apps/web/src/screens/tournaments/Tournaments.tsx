@@ -9,7 +9,7 @@ import type {
   Paginated,
   TournamentStatus,
   TournamentSummary,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   Badge,
   Button,
@@ -20,12 +20,12 @@ import {
   IllNoResults,
   SkelCards,
   toast,
-} from '@aquora/ui';
-import { api, errorMessage } from '@aquora/web-core/api';
-import { useT } from '@aquora/web-core/i18n';
-import { useApiQuery } from '@aquora/web-core/query';
-import { Link, useNavigate, useSearchParams } from '@aquora/web-core/router';
-import { useMe, useSession } from '@aquora/web-core/session';
+} from '@classail/ui';
+import { api, errorMessage } from '@classail/web-core/api';
+import { useT } from '@classail/web-core/i18n';
+import { useApiQuery } from '@classail/web-core/query';
+import { Link, useNavigate, useSearchParams } from '@classail/web-core/router';
+import { useMe, useSession } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { gTournaments } from '../../lib/i18n/messages/g-tournaments';
 import {

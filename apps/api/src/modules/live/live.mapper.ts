@@ -2,7 +2,7 @@ import {
   correctAnswerOf,
   isGradedType,
   questionTypeOf,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   AvatarInput,
   LiveHostView,
@@ -13,9 +13,9 @@ import type {
   AnyQuestionForPlayer,
   AnyQuestionSnapshot,
   LiveForm,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { toQuestionForPlayer as toPlayerQuestion } from '../../common/questions';
-import type { AnswerValue } from '@aquora/contracts';
+import type { AnswerValue } from '@classail/contracts';
 import type {
   LiveParticipant,
   LiveSession,
@@ -25,7 +25,7 @@ import type {
   ParticipantWithAnswers,
 } from './live.repository';
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
+// Đổi bản ghi database sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Người chơi không bao giờ nhận correctIndex trong câu hỏi (RB-16): mọi câu hỏi gửi cho người chơi đi qua
 // toQuestionForPlayer. Đúng sai và đáp án đúng của câu đã khoá chỉ đi qua toQuestionOutcome (ngoại lệ RB-16, AC-58).
 // Mọi mốc thời gian là giờ máy chủ, đổi bằng toISOString() (NFR-09).

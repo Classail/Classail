@@ -3,7 +3,7 @@ import {
   QUESTION_TYPES,
   type AnyQuestionInput,
   type QuestionType,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
 /**
  * Ví dụ cho trang mẫu định dạng tệp nhập câu hỏi (ImportFormatGuide.tsx): mỗi dạng câu một câu, đọc lại được qua

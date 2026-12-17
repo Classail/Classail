@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
-import { api, errorMessage } from '@aquora/web-core/api';
-import { useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
-import { common } from '@aquora/web-core/i18n/messages/common';
-import { Navigate, useLocation } from '@aquora/web-core/router';
-import { useMe, useSession } from '@aquora/web-core/session';
-import { Button, Card, ErrorState, SkelCards } from '@aquora/ui';
+import { LEGAL_TERMS_VERSION } from '@classail/contracts';
+import { api, errorMessage } from '@classail/web-core/api';
+import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
+import { common } from '@classail/web-core/i18n/messages/common';
+import { Navigate, useLocation } from '@classail/web-core/router';
+import { useMe, useSession } from '@classail/web-core/session';
+import { Button, Card, ErrorState, SkelCards } from '@classail/ui';
 import { isPlatformAdmin } from '../lib/access';
 import { admin } from '../messages/admin';
 import { P, WEB } from '../routes';

@@ -5,7 +5,7 @@ import {
   normalizeFillIn,
   type ActivityType,
   type QuestionStat,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
 /** Một câu trả lời khác nhau của người học ở câu điền, kèm số lượt. */
 export type DistinctAnswer = { label: string; count: number };

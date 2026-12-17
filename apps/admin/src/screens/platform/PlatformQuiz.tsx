@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { useParams } from '@aquora/web-core/router';
+import { useParams } from '@classail/web-core/router';
 import { ArrowLeft, Sparkles } from 'lucide-react';
-import type { PlatformQuizView } from '@aquora/contracts';
-import { PLATFORM_DECISION_REASON_MAX_LENGTH } from '@aquora/contracts';
+import type { PlatformQuizView } from '@classail/contracts';
+import { PLATFORM_DECISION_REASON_MAX_LENGTH } from '@classail/contracts';
 import {
   Button,
   Card,
@@ -15,10 +15,10 @@ import {
   Skel,
   TextArea,
   toast,
-} from '@aquora/ui';
-import { errorMessage, isApiError } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { common, tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
+} from '@classail/ui';
+import { errorMessage, isApiError } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { common, tr, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { platform } from '../../messages/platform';
 import { P } from '../../routes';
 import { AdminShell } from '../../components/AdminShell';

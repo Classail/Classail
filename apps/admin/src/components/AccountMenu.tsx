@@ -20,24 +20,24 @@ import {
   THEME_OPTIONS,
   useLanguageChoice,
   useThemeChoice,
-} from '@aquora/ui';
-import { common, useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
-import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
-import { preferences } from '@aquora/web-core/i18n/messages/preferences';
-import { initials, useMe } from '@aquora/web-core/session';
+} from '@classail/ui';
+import { common, useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
+import { aUi } from '@classail/web-core/i18n/messages/a-ui';
+import { preferences } from '@classail/web-core/i18n/messages/preferences';
+import { initials, useMe } from '@classail/web-core/session';
 import { admin } from '../messages/admin';
 import { WEB } from '../routes';
 
 /**
  * Menu tài khoản của trang quản trị, kiểu menu tài khoản của ứng dụng Claude: chân thanh bên chỉ còn một hàng
- * (ảnh đại diện, tên); bấm vào mở menu có email, Ngôn ngữ, Giao diện (menu con), Mở Aquora và Đăng xuất.
+ * (ảnh đại diện, tên); bấm vào mở menu có email, Ngôn ngữ, Giao diện (menu con), Mở Classail và Đăng xuất.
  *
  * - `variant="side"`: hàng ở chân thanh bên, menu mở lên trên, menu con mở sang phải. `collapsed`: chỉ ảnh đại diện.
  * - `variant="top"`: nút ảnh đại diện ở thanh trên (màn hẹp), menu mở xuống dưới, canh phải, menu con mở ngay dưới
  *   dòng của nó.
  *
- * Hành vi bàn phím (mũi tên, Home, End, Esc trả con trỏ về nút mở, mũi tên phải mở menu con) do `Menu` của @aquora/ui
+ * Hành vi bàn phím (mũi tên, Home, End, Esc trả con trỏ về nút mở, mũi tên phải mở menu con) do `Menu` của @classail/ui
  * (React Aria, ADR-0011) lo.
  */
 export function AccountMenu({

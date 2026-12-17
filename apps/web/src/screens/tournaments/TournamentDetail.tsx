@@ -12,7 +12,7 @@ import type {
   TournamentRoundView,
   TournamentStandingRow,
   TournamentStandings,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   Badge,
   Button,
@@ -29,11 +29,11 @@ import {
   Switch,
   TextField,
   toast,
-} from '@aquora/ui';
-import { api, errorMessage, isApiError } from '@aquora/web-core/api';
-import { common, useT } from '@aquora/web-core/i18n';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useNavigate, useParams } from '@aquora/web-core/router';
+} from '@classail/ui';
+import { api, errorMessage, isApiError } from '@classail/web-core/api';
+import { common, useT } from '@classail/web-core/i18n';
+import { useApiQuery } from '@classail/web-core/query';
+import { useNavigate, useParams } from '@classail/web-core/router';
 import { P } from '../../routes';
 import { gTournaments } from '../../lib/i18n/messages/g-tournaments';
 import {

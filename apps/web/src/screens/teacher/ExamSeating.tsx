@@ -24,8 +24,8 @@ import {
   type SeatingOrder,
   type SeatingReconcileReport,
   type SeatingSpacing,
-} from '@aquora/contracts';
-import { useNavigate, useParams } from '@aquora/web-core/router';
+} from '@classail/contracts';
+import { useNavigate, useParams } from '@classail/web-core/router';
 import { TeacherShell } from '../../shells';
 import {
   Badge,
@@ -39,10 +39,10 @@ import {
   TextArea,
   TextField,
   toast,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
-import { errorMessage } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+import { errorMessage } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import { Gate } from './Gate';
 import { CELL_STYLE } from './ExamRoomEditor';
 import {
@@ -59,7 +59,7 @@ import {
   setAttendance,
   updateSeating,
 } from './examRoomApi';
-import { common, useLocaleTag, useT } from '@aquora/web-core/i18n';
+import { common, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { gExamRoom } from '@/lib/i18n/messages/g-exam-room';
 
 type Tab = 'seats' | 'proctor' | 'people' | 'reconcile';

@@ -1,5 +1,5 @@
 // Tích hợp LMS qua LTI 1.3 (F95, SCRUM-351, ADR-0013). Mỗi LMS (Moodle, Canvas, Blackboard…) là một nền tảng do quản
-// trị Aquora khai báo trong apps/admin; công tắc chung bật tắt cả tính năng, không cần sửa code hay deploy lại.
+// trị Classail khai báo trong apps/admin; công tắc chung bật tắt cả tính năng, không cần sửa code hay deploy lại.
 // Route LMS gọi bằng trình duyệt (/lti/login, /lti/launch) trả chuyển hướng hoặc trang HTML, không có kiểu ở đây.
 import type { Id, IsoDate } from './http';
 
@@ -39,13 +39,13 @@ export const LTI_LIMITS = {
   emailDomainsMax: 20,
 } as const;
 
-/** Địa chỉ của Aquora để quản trị LMS dán vào form đăng ký công cụ; null khi máy chủ chưa đặt LTI_TOOL_URL. */
+/** Địa chỉ của Classail để quản trị LMS dán vào form đăng ký công cụ; null khi máy chủ chưa đặt LTI_TOOL_URL. */
 export interface LtiToolInfo {
   /** Initiate login URL (OIDC login). */
   loginUrl: string | null;
   /** Redirection URI, cũng là Tool URL và Deep Linking URL. */
   launchUrl: string | null;
-  /** Public keyset URL của Aquora. */
+  /** Public keyset URL của Classail. */
   jwksUrl: string | null;
   /** false: máy chủ chưa đặt LTI_PRIVATE_KEY, LTI_KEY_ID, LTI_TOOL_URL; LMS chưa dùng được dù công tắc bật. */
   keyConfigured: boolean;
@@ -72,16 +72,16 @@ export interface LtiPlatformView {
   orgId: Id | null;
   orgName: string | null;
   enabled: boolean;
-  /** Số người dùng LMS đã ghép với tài khoản Aquora. */
+  /** Số người dùng LMS đã ghép với tài khoản Classail. */
   linkedUsers: number;
-  /** Số hoạt động LMS đã gắn với bài giao Aquora. */
+  /** Số hoạt động LMS đã gắn với bài giao Classail. */
   resourceLinks: number;
   lastLaunchAt: IsoDate | null;
   createdAt: IsoDate;
   updatedAt: IsoDate;
 }
 
-/** GET /platform-admin/lti — công tắc chung, địa chỉ của Aquora và các nền tảng. */
+/** GET /platform-admin/lti — công tắc chung, địa chỉ của Classail và các nền tảng. */
 export interface LtiAdminState {
   /** Công tắc chung; mặc định tắt. */
   enabled: boolean;

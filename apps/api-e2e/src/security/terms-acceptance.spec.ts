@@ -1,5 +1,5 @@
 // RB-62: điều khoản phải được áp dụng ở API, không chỉ ở giao diện web.
-import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
+import { LEGAL_TERMS_VERSION } from '@classail/contracts';
 import { ACCOUNTS } from '../support/data';
 import { hasDatabase, withDb } from '../support/db';
 import { as, expectStatus } from '../support/http';

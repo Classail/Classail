@@ -17,7 +17,7 @@ import {
   type PlanState,
   type ServiceState,
   type SystemOverview as Overview,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   Button,
   Card,
@@ -27,11 +27,11 @@ import {
   IllForbidden,
   SkelCards,
   Stat,
-} from '@aquora/ui';
-import { isApiError } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { Link } from '@aquora/web-core/router';
-import { useLocaleTag, useT } from '@aquora/web-core/i18n';
+} from '@classail/ui';
+import { isApiError } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { Link } from '@classail/web-core/router';
+import { useLocaleTag, useT } from '@classail/web-core/i18n';
 import { AdminShell } from '../../components/AdminShell';
 import { platform } from '../../messages/platform';
 import { system } from '../../messages/system';

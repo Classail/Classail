@@ -1,6 +1,6 @@
 'use client';
 
-import type { MyClassView } from '@aquora/contracts';
+import type { MyClassView } from '@classail/contracts';
 import { LogIn, School } from 'lucide-react';
 import {
   Button,
@@ -9,12 +9,12 @@ import {
   IllNoClasses,
   SkelCards,
   StatusBadge,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { LearnerShell } from '../../shells';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useMe } from '@aquora/web-core/session';
+import { useApiQuery } from '@classail/web-core/query';
+import { useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
-import { useT } from '@aquora/web-core/i18n';
+import { useT } from '@classail/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import {
   AssignmentCard,

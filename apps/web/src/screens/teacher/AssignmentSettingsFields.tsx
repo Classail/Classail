@@ -5,9 +5,9 @@ import {
   ANTI_CHEAT_MAX_VIOLATIONS_MIN,
   ASSIGNMENT_TIME_LIMIT_MAX_MINUTES,
   ASSIGNMENT_TIME_LIMIT_MIN_MINUTES,
-} from '@aquora/contracts';
-import { Switch, TextField } from '@aquora/ui';
-import { useT } from '@aquora/web-core/i18n';
+} from '@classail/contracts';
+import { Switch, TextField } from '@classail/ui';
+import { useT } from '@classail/web-core/i18n';
 import { dAssignmentSettings } from '../../lib/i18n/messages/d-assignment-settings';
 import {
   ANTI_CHEAT_FLAGS,

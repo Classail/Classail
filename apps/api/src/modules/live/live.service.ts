@@ -10,7 +10,7 @@ import {
   readAnswerValue,
   validateAnswerValue,
   type AnswerValue,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { defaultScorer } from '../../common/scoring';
 import {
   appendFillInAcceptedAnswer,
@@ -36,13 +36,13 @@ import type {
   ParticipantView,
   LiveForm,
   LiveFormAnswers,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   LIVE_FORM_PRESET,
   speedPoints,
   validateLiveForm,
   validateLiveFormAnswers,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
   hashToken,

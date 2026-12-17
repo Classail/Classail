@@ -7,7 +7,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import type { PageQuery } from '@aquora/contracts';
+import type { PageQuery } from '@classail/contracts';
 
 /** Tham số phân trang chung; DTO truy vấn của từng mô-đun kế thừa lớp này. */
 export class PageQueryDto implements PageQuery {

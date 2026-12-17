@@ -25,7 +25,7 @@ import type {
   MyClassView,
   Paginated,
   RotateCodeResponse,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { Public } from '../../common/auth/public.decorator';

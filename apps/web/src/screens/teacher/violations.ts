@@ -5,8 +5,8 @@ import {
   type AttemptViolationType,
   type ParticipantResultRow,
   type RecipientProgress,
-} from '@aquora/contracts';
-import { tr } from '@aquora/web-core/i18n';
+} from '@classail/contracts';
+import { tr } from '@classail/web-core/i18n';
 import { dViolations } from '../../lib/i18n/messages/d-violations';
 
 /**

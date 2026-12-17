@@ -4,7 +4,7 @@ import type {
   PaperSheetIssue,
   PaperSheetStatus,
   PaperSheetView,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
 export const ISSUE_LABEL: Record<PaperSheetIssue, string> = {
   STUDENT_ID_UNREADABLE: 'Không đọc được MSSV',

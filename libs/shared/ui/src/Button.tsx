@@ -1,7 +1,7 @@
 'use client';
 
 import type { LucideIcon } from 'lucide-react';
-import { Link } from '@aquora/web-core/router';
+import { Link } from '@classail/web-core/router';
 import { Ic } from './Ic';
 
 export type ButtonVariant =

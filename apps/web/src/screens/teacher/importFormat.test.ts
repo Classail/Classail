@@ -1,4 +1,4 @@
-import { QUESTION_IMPORT_COLUMNS, QUESTION_TYPES } from '@aquora/contracts';
+import { QUESTION_IMPORT_COLUMNS, QUESTION_TYPES } from '@classail/contracts';
 import {
   importCsv,
   importJson,

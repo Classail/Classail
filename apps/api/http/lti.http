@@ -19,10 +19,10 @@ Content-Type: application/json
   "password": "{{seedPassword}}"
 }
 
-### Khoá công khai của Aquora (LMS đọc khi kiểm phản hồi chọn nội dung và client_assertion)
+### Khoá công khai của Classail (LMS đọc khi kiểm phản hồi chọn nội dung và client_assertion)
 GET {{baseUrl}}/lti/jwks
 
-### Trạng thái: công tắc chung, địa chỉ của Aquora cho LMS, danh sách LMS
+### Trạng thái: công tắc chung, địa chỉ của Classail cho LMS, danh sách LMS
 GET {{baseUrl}}/platform-admin/lti
 Authorization: Bearer {{adminToken}}
 
@@ -89,7 +89,7 @@ Content-Type: application/json
   "enabled": false
 }
 
-### Xoá LMS (xoá ghép người dùng, liên kết hoạt động; tài khoản Aquora giữ nguyên)
+### Xoá LMS (xoá ghép người dùng, liên kết hoạt động; tài khoản Classail giữ nguyên)
 DELETE {{baseUrl}}/platform-admin/lti/platforms/{{platformId}}
 Authorization: Bearer {{adminToken}}
 

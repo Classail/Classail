@@ -1,23 +1,23 @@
 'use client';
 
 import { useEffect } from 'react';
-import type { Mode } from '@aquora/contracts';
-import { Navigate, useLocation } from '@aquora/web-core/router';
+import type { Mode } from '@classail/contracts';
+import { Navigate, useLocation } from '@classail/web-core/router';
 import {
   canTeachClasses,
   isAdminAccount,
   useMe,
   useSession,
-} from '@aquora/web-core/session';
+} from '@classail/web-core/session';
 import { P } from '@/routes';
-import { ErrorState, SkelCards } from '@aquora/ui';
-import { useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
-import { common } from '@aquora/web-core/i18n/messages/common';
-import { api, errorMessage } from '@aquora/web-core/api';
-import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
+import { ErrorState, SkelCards } from '@classail/ui';
+import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
+import { common } from '@classail/web-core/i18n/messages/common';
+import { api, errorMessage } from '@classail/web-core/api';
+import { LEGAL_TERMS_VERSION } from '@classail/contracts';
 import { useState } from 'react';
-import { Button, Card } from '@aquora/ui';
+import { Button, Card } from '@classail/ui';
 import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
 
 function SessionLoading() {

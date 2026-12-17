@@ -113,30 +113,30 @@ Authorization: Bearer {{token}}
 ### Nhập câu hỏi: xem trước (đặt file thử ở apps/api/http/samples/cau-hoi.csv, chỉ dữ liệu HCMUS)
 POST {{baseUrl}}/quizzes/import/preview
 Authorization: Bearer {{token}}
-Content-Type: multipart/form-data; boundary=AquoraBoundary
+Content-Type: multipart/form-data; boundary=ClassailBoundary
 
---AquoraBoundary
+--ClassailBoundary
 Content-Disposition: form-data; name="file"; filename="cau-hoi.csv"
 Content-Type: text/csv
 
 < ./samples/cau-hoi.csv
---AquoraBoundary--
+--ClassailBoundary--
 
 ### Nhập câu hỏi: tạo quiz nháp mới từ file
 POST {{baseUrl}}/quizzes/import
 Authorization: Bearer {{token}}
-Content-Type: multipart/form-data; boundary=AquoraBoundary
+Content-Type: multipart/form-data; boundary=ClassailBoundary
 
---AquoraBoundary
+--ClassailBoundary
 Content-Disposition: form-data; name="title"
 
 Ôn tập CSC10004 từ file
---AquoraBoundary
+--ClassailBoundary
 Content-Disposition: form-data; name="file"; filename="cau-hoi.csv"
 Content-Type: text/csv
 
 < ./samples/cau-hoi.csv
---AquoraBoundary--
+--ClassailBoundary--
 
 ### Lưu hỗn hợp 8 dạng (dùng quiz nháp/version mới nhất; không chạy trên DB chung khi chưa được phép)
 PUT {{baseUrl}}/quizzes/{{createQuiz.response.body.$.id}}
@@ -180,14 +180,14 @@ Content-Type: application/json
 # Chưa tạo bucket `quiz-covers`: 503 FILE_STORAGE_UNAVAILABLE.
 PUT {{baseUrl}}/quizzes/{{newQuizId}}/cover
 Authorization: Bearer {{token}}
-Content-Type: multipart/form-data; boundary=AquoraBoundary
+Content-Type: multipart/form-data; boundary=ClassailBoundary
 
---AquoraBoundary
+--ClassailBoundary
 Content-Disposition: form-data; name="file"; filename="anh-bia-csc10004.jpg"
 Content-Type: image/jpeg
 
 < ./samples/anh-bia-csc10004.jpg
---AquoraBoundary--
+--ClassailBoundary--
 
 ### Gỡ ảnh bìa (RB-101): trả QuizDetail với coverImageUrl null; chưa có ảnh vẫn 200
 DELETE {{baseUrl}}/quizzes/{{newQuizId}}/cover

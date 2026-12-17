@@ -11,7 +11,7 @@ import {
   type AiUsageDay,
   type AiUsageQuery,
   type AiUsageReport,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   Button,
   Card,
@@ -22,11 +22,11 @@ import {
   SkelCards,
   Stat,
   TextField,
-} from '@aquora/ui';
-import { isApiError } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useLocaleTag, useT } from '@aquora/web-core/i18n';
-import { Link } from '@aquora/web-core/router';
+} from '@classail/ui';
+import { isApiError } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { useLocaleTag, useT } from '@classail/web-core/i18n';
+import { Link } from '@classail/web-core/router';
 import { AdminShell } from '../../components/AdminShell';
 import { platform } from '../../messages/platform';
 import { system } from '../../messages/system';

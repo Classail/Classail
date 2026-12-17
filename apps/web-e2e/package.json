@@ -1,11 +1,11 @@
 {
-  "name": "@aquora/web-e2e",
+  "name": "@classail/web-e2e",
   "version": "0.0.1",
   "private": true,
   "nx": {
     "name": "web-e2e",
     "implicitDependencies": [
-      "@aquora/web",
+      "@classail/web",
       "api"
     ],
     "targets": {

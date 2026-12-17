@@ -11,11 +11,11 @@ import {
   UNGRADED_QUESTION_TYPES,
   type QuestionImportFormat,
   type QuestionType,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { TeacherShell } from '../../shells';
-import { Button, Card, Tabs, toast } from '@aquora/ui';
-import { downloadFile, errorMessage } from '@aquora/web-core/api';
-import { tr, useT } from '@aquora/web-core/i18n';
+import { Button, Card, Tabs, toast } from '@classail/ui';
+import { downloadFile, errorMessage } from '@classail/web-core/api';
+import { tr, useT } from '@classail/web-core/i18n';
 import { dImportFormat } from '../../lib/i18n/messages/d-import-format';
 import { importTemplatePath } from './quizApi';
 import { questionLabel } from './validate';
@@ -102,7 +102,7 @@ const Code = ({ children }: { children: React.ReactNode }) => (
 
 /**
  * Trang mẫu định dạng tệp nhập câu hỏi (F9, RB-61): cột, cách ghi đáp án từng dạng câu, ví dụ đủ 8 dạng cho CSV,
- * Excel, JSON. Mở từ hộp "Nhập câu hỏi từ tệp" ở thẻ mới. Tên cột, dạng câu, giới hạn lấy từ @aquora/contracts.
+ * Excel, JSON. Mở từ hộp "Nhập câu hỏi từ tệp" ở thẻ mới. Tên cột, dạng câu, giới hạn lấy từ @classail/contracts.
  */
 export default function ImportFormatGuide() {
   const t = useT(dImportFormat);

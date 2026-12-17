@@ -1,6 +1,6 @@
 # Vận hành
 
-Tài liệu dựng, triển khai và vận hành Aquora cho staging và pilot (SCRUM-57; BRD NFR-06 đến NFR-08, AC-10, mục 13.1). Site tài liệu công khai: không ghi secret, chuỗi kết nối hay dữ liệu thật vào đây.
+Tài liệu dựng, triển khai và vận hành Classail cho staging và pilot (SCRUM-57; BRD NFR-06 đến NFR-08, AC-10, mục 13.1). Site tài liệu công khai: không ghi secret, chuỗi kết nối hay dữ liệu thật vào đây.
 
 | Tệp                                                        | Nội dung                                                                                                             |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |

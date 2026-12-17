@@ -1,7 +1,10 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import * as ExcelJS from 'exceljs';
-import { paperSheetQrPayload, type PaperRecognition } from '@aquora/contracts';
+import {
+  paperSheetQrPayload,
+  type PaperRecognition,
+} from '@classail/contracts';
 import type { UploadedSheetFile } from './paper-exams.dto';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';

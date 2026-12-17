@@ -1,8 +1,8 @@
 /// <reference types="jest" />
 /// <reference types="node" />
-// Test web: jsdom + Testing Library, biên dịch TSX bằng SWC. Chạy: pnpm nx test @aquora/web
+// Test web: jsdom + Testing Library, biên dịch TSX bằng SWC. Chạy: pnpm nx test @classail/web
 module.exports = {
-  displayName: '@aquora/web',
+  displayName: '@classail/web',
   preset: '../../jest.preset.js',
   testEnvironment: 'jsdom',
   testMatch: ['<rootDir>/src/**/*.test.{ts,tsx}'],

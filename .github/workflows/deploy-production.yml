@@ -63,7 +63,7 @@ jobs:
           SHA=$(tools/scripts/check-commit-on-main.sh "$REF")
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "SHA=$SHA" >> "$GITHUB_ENV"
-          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/aquora-api" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/classail-api" >> "$GITHUB_ENV"
 
       - name: Commit phải đã deploy staging thành công
         run: |
@@ -140,7 +140,7 @@ jobs:
             echo "::error::Environment production còn thiếu:$missing. Xem docs/production.md mục 1.5."
             exit 1
           fi
-          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/aquora-api" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/classail-api" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v5
         with:

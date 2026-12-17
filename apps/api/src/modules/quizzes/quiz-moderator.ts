@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   QUIZ_MODERATION_CATEGORIES,
   type QuizModerationCategory,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { Env } from '../../config/env.validation';
 import {
   estimateCostUsd,

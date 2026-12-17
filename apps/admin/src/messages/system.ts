@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /**
  * Quản trị hệ thống (E16, F67–F72): tổng quan, tổ chức, gói dịch vụ, tài khoản, chi phí AI, thông báo hệ thống.

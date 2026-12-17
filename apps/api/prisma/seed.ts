@@ -9,7 +9,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { createClient } from '@supabase/supabase-js';
 import { PrismaClient } from '../src/generated/prisma/client';
 import type { OrgRole } from '../src/generated/prisma/client';
-import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
+import { LEGAL_TERMS_VERSION } from '@classail/contracts';
 
 // Mật khẩu chung của tài khoản mẫu, đặt SEED_PASSWORD trong apps/api/.env (repo công khai nên không ghi trong code).
 // Chỉ cần khi có Supabase Auth; Postgres thường (e2e, CI) không tạo người dùng đăng nhập nên không cần.

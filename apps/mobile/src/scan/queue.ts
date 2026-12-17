@@ -2,7 +2,7 @@ import type {
   ErrorCode,
   EssayPageReceipt,
   PaperSheetView,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { ApiError } from '../lib/api';
 import { IMAGE_TOO_LARGE_MESSAGE } from './image-limits';
 

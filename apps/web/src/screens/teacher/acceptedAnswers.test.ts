@@ -1,4 +1,4 @@
-import type { QuestionStat } from '@aquora/contracts';
+import type { QuestionStat } from '@classail/contracts';
 import {
   acceptedAnswersPath,
   canAddMore,

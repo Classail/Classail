@@ -21,9 +21,9 @@ import {
   type LtiVendor,
   type SaveLtiPlatformRequest,
   type UpdateLtiSettingsRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
-// Request DTO của mô-đun lti (F95). Mỗi lớp `implements` kiểu ở @aquora/contracts. Kiểm định dạng ở đây; trùng LMS,
+// Request DTO của mô-đun lti (F95). Mỗi lớp `implements` kiểu ở @classail/contracts. Kiểm định dạng ở đây; trùng LMS,
 // tổ chức tồn tại, bỏ trùng danh sách ở service.
 
 const trim = ({ value }: TransformFnParams): unknown =>

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { MeResponse, QuizDetail } from '@aquora/contracts';
-import { tr, type MessageKey } from '@aquora/web-core/i18n';
+import type { MeResponse, QuizDetail } from '@classail/contracts';
+import { tr, type MessageKey } from '@classail/web-core/i18n';
 import { dQuizHost } from '../../lib/i18n/messages/d-quiz-host';
 import { dAssignmentSettings } from '../../lib/i18n/messages/d-assignment-settings';
 import QuizHost from './QuizHost';
@@ -13,7 +13,7 @@ const apiMock = jest.fn();
 let me: Partial<MeResponse> | null = null;
 let search = new URLSearchParams();
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
@@ -22,7 +22,7 @@ jest.mock('@aquora/web-core/router', () => ({
   useSearchParams: () => [search],
 }));
 
-jest.mock('@aquora/web-core/session', () => ({
+jest.mock('@classail/web-core/session', () => ({
   useMe: () => me,
   canTeachClasses: (m: Partial<MeResponse> | null) => !!m?.canTeachClasses,
 }));
@@ -37,8 +37,8 @@ jest.mock('../live/api', () => ({
   },
 }));
 
-jest.mock('@aquora/web-core/api', () => ({
-  ...jest.requireActual('@aquora/web-core/api'),
+jest.mock('@classail/web-core/api', () => ({
+  ...jest.requireActual('@classail/web-core/api'),
   api: (...a: unknown[]) => apiMock(...a),
 }));
 

@@ -10,7 +10,7 @@ import {
   validateAnswerValue,
   type AnyQuestionSnapshot,
   type AntiCheatSettings,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   AcceptedAnswerRegradeResult,
   AuditAction,
@@ -24,7 +24,7 @@ import type {
   Paginated,
   RecordViolationResponse,
   SaveAnswerResponse,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import {

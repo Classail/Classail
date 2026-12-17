@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { AttemptView } from '@aquora/contracts';
-import { ApiError, type ApiOptions } from '@aquora/web-core/api';
-import { tr } from '@aquora/web-core/i18n';
-import { common } from '@aquora/web-core/i18n/messages/common';
+import type { AttemptView } from '@classail/contracts';
+import { ApiError, type ApiOptions } from '@classail/web-core/api';
+import { tr } from '@classail/web-core/i18n';
+import { common } from '@classail/web-core/i18n/messages/common';
 import { cAttempt } from '../../lib/i18n/messages/c-attempt';
 import { Attempt } from './Attempt';
 
 const apiFn = jest.fn();
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Navigate: () => null,
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
   useNavigate: () => jest.fn(),
@@ -17,13 +17,13 @@ jest.mock('@aquora/web-core/router', () => ({
   useSearchParams: () => [new URLSearchParams()],
 }));
 
-jest.mock('@aquora/web-core/session', () => ({
+jest.mock('@classail/web-core/session', () => ({
   useMe: () => ({ id: 'acc-an', email: 'an.nv@hcmus.edu.vn' }),
 }));
 
 // Giữ ApiError, isApiError, isTransientError thật; chỉ thay lời gọi mạng.
-jest.mock('@aquora/web-core/api', () => ({
-  ...jest.requireActual('@aquora/web-core/api'),
+jest.mock('@classail/web-core/api', () => ({
+  ...jest.requireActual('@classail/web-core/api'),
   api: (path: string, opts?: ApiOptions) => apiFn(path, opts),
 }));
 

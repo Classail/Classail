@@ -41,10 +41,10 @@ import {
   type SuspendRequest,
   type SystemNoticeLevel,
   type UpdatePlanRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
-// Request DTO của mô-đun platform-system (E16). Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// Request DTO của mô-đun platform-system (E16). Mỗi lớp `implements` kiểu ở @classail/contracts để không lệch hợp đồng.
 // Kiểm tra định dạng ở đây; quy tắc nghiệp vụ (khoảng thời gian hợp lệ, gói đang bán…) ở service.
 
 const trim = ({ value }: TransformFnParams): unknown =>

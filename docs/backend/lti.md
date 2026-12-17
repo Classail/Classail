@@ -1,17 +1,17 @@
 # Tích hợp LMS qua LTI 1.3: vận hành
 
-Hướng dẫn cho người vận hành Aquora và quản trị LMS của trường. Thiết kế và lý do: [ADR-0013](../adr/0013-tich-hop-lms-lti.md); endpoint: [rest-api.md](rest-api.md) mục "Tích hợp LMS"; nghiên cứu, kết quả bản thử với Moodle: [docs/research/lti-moodle.md](../research/lti-moodle.md).
+Hướng dẫn cho người vận hành Classail và quản trị LMS của trường. Thiết kế và lý do: [ADR-0013](../adr/0013-tich-hop-lms-lti.md); endpoint: [rest-api.md](rest-api.md) mục "Tích hợp LMS"; nghiên cứu, kết quả bản thử với Moodle: [docs/research/lti-moodle.md](../research/lti-moodle.md).
 
-Aquora là **tool** LTI 1.3; Moodle, Canvas, Blackboard, Brightspace… là **platform**. Một Aquora phục vụ nhiều LMS cùng lúc; mỗi LMS khai báo một lần trong trang quản trị, không cần sửa code hay deploy lại.
+Classail là **tool** LTI 1.3; Moodle, Canvas, Blackboard, Brightspace… là **platform**. Một Classail phục vụ nhiều LMS cùng lúc; mỗi LMS khai báo một lần trong trang quản trị, không cần sửa code hay deploy lại.
 
 ## 1. Chuẩn bị máy chủ (một lần cho mỗi môi trường)
 
-Khoá riêng của Aquora chỉ đặt ở biến môi trường của API (Render: Environment), không commit, không gửi qua chat:
+Khoá riêng của Classail chỉ đặt ở biến môi trường của API (Render: Environment), không commit, không gửi qua chat:
 
 | Biến              | Giá trị                                                                                                                        |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `LTI_PRIVATE_KEY` | Khoá RSA 2048 bit dạng PEM: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`. Dán một dòng, xuống dòng viết `\n` |
-| `LTI_KEY_ID`      | `kid` trong JWKS, ví dụ `aquora-prod-2026-12`. Đổi khi xoay khoá                                                               |
+| `LTI_KEY_ID`      | `kid` trong JWKS, ví dụ `classail-prod-2026-12`. Đổi khi xoay khoá                                                             |
 | `LTI_TOOL_URL`    | `https://<api>/api/v1/lti/launch`. Initiate login URL (`…/lti/login`) và Public keyset URL (`…/lti/jwks`) suy ra cùng thư mục  |
 | `LTI_WEB_URL`     | Tuỳ chọn: trang web nhận vé sau launch; bỏ trống thì lấy origin đầu tiên của `WEB_ORIGIN`                                      |
 
@@ -23,18 +23,18 @@ Trang `/lti/deep-link` của web chạy trong iframe của LMS: không thêm `X-
 
 Trang quản trị (`apps/admin`) → **Hệ thống → Tích hợp LMS**:
 
-- **Công tắc chung** (mặc định tắt): tắt thì mọi LMS thấy trang "Tích hợp LMS của Aquora đang tắt", Aquora không gửi điểm. Bật lại có hiệu lực ngay ở lần mở kế tiếp.
+- **Công tắc chung** (mặc định tắt): tắt thì mọi LMS thấy trang "Tích hợp LMS của Classail đang tắt", Classail không gửi điểm. Bật lại có hiệu lực ngay ở lần mở kế tiếp.
 - **Công tắc từng LMS**: tạm dừng một trường mà không ảnh hưởng trường khác. Tắt thay vì xoá khi chỉ muốn dừng: xoá LMS xoá luôn ghép tài khoản và liên kết hoạt động, các hoạt động đã tạo trên LMS không mở được nữa.
 
 Mọi thay đổi ghi nhật ký (`lti.settings_update`, `lti.platform_create`, `lti.platform_update`, `lti.platform_delete`), xem ở **Nền tảng → Nhật ký**.
 
 ## 3. Thêm một LMS
 
-Hai bên trao đổi giá trị: quản trị LMS dán địa chỉ của Aquora vào LMS, rồi gửi lại cho quản trị Aquora các giá trị LMS sinh ra.
+Hai bên trao đổi giá trị: quản trị LMS dán địa chỉ của Classail vào LMS, rồi gửi lại cho quản trị Classail các giá trị LMS sinh ra.
 
-**Bước 1, trên LMS.** Lấy ở khung "Thông tin của Aquora cho LMS" (nút Chép):
+**Bước 1, trên LMS.** Lấy ở khung "Thông tin của Classail cho LMS" (nút Chép):
 
-| Trường trên LMS                                                                   | Giá trị của Aquora                                                                                                          |
+| Trường trên LMS                                                                   | Giá trị của Classail                                                                                                        |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Tool URL, Redirection URI(s), Deep Linking/Content Selection URL, Target link URI | `https://<api>/api/v1/lti/launch`                                                                                           |
 | Initiate login URL / OpenID Connect Initiation Url                                | `https://<api>/api/v1/lti/login`                                                                                            |
@@ -43,9 +43,9 @@ Hai bên trao đổi giá trị: quản trị LMS dán địa chỉ của Aquora
 | Dịch vụ                                                                           | Deep Linking (chọn nội dung); Assignment and Grade Services ở mức gửi điểm (Moodle: "Use this service for grade sync only") |
 | Quyền riêng tư                                                                    | Gửi tên và email **luôn luôn** (Moodle: "Always"; "Delegate to teacher" làm hỏng Deep Linking, báo cáo mục 10.3)            |
 
-**Bước 2, trên Aquora.** Bấm **Thêm LMS**, điền:
+**Bước 2, trên Classail.** Bấm **Thêm LMS**, điền:
 
-| Ô trong Aquora             | Moodle                                                         | Canvas                                                    | Blackboard Learn                                                                 |
+| Ô trong Classail           | Moodle                                                         | Canvas                                                    | Blackboard Learn                                                                 |
 | -------------------------- | -------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Platform ID (issuer)       | Địa chỉ trang Moodle, ví dụ `https://courses.fit.hcmus.edu.vn` | `https://canvas.instructure.com` (Canvas Cloud)           | `https://blackboard.com`                                                         |
 | Client ID                  | Mục "Tool configuration details" sau khi lưu tool              | Số của Developer Key                                      | Application ID ở Anthology Developer Portal                                      |
@@ -63,26 +63,26 @@ Một LMS dùng nhiều Client ID (ví dụ hai tool trên cùng Moodle) thì kh
 
 ## 4. Giảng viên và người học dùng thế nào
 
-1. Giảng viên thêm hoạt động "External tool" Aquora vào khoá học, bấm **Chọn nội dung** (Select content), chọn một bài giao đang mở của mình. LMS điền sẵn tên hoạt động và cột điểm thang 10.
-2. Người học bấm hoạt động: Aquora ghép tài khoản theo email (chưa có thì tạo, khi máy chủ có Supabase), thêm vào tổ chức và danh sách được giao, mở trang làm bài.
-3. Giảng viên đóng bài trên Aquora: điểm thang 10 về sổ điểm LMS. Chấm lại câu sau khi đóng: gửi lại cho người được tăng điểm. Người học không làm bài thì để trống (RB-60).
+1. Giảng viên thêm hoạt động "External tool" Classail vào khoá học, bấm **Chọn nội dung** (Select content), chọn một bài giao đang mở của mình. LMS điền sẵn tên hoạt động và cột điểm thang 10.
+2. Người học bấm hoạt động: Classail ghép tài khoản theo email (chưa có thì tạo, khi máy chủ có Supabase), thêm vào tổ chức và danh sách được giao, mở trang làm bài.
+3. Giảng viên đóng bài trên Classail: điểm thang 10 về sổ điểm LMS. Chấm lại câu sau khi đóng: gửi lại cho người được tăng điểm. Người học không làm bài thì để trống (RB-60).
 
 ## 5. Xử lý sự cố
 
-| Triệu chứng trên LMS hay Aquora                                             | Nguyên nhân thường gặp                                                                                                                                                                   |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Tích hợp LMS của Aquora đang tắt" hoặc "Kết nối giữa … và Aquora đang tắt" | Công tắc chung, hoặc công tắc của LMS đó, đang tắt                                                                                                                                       |
-| `503 AUTH_NOT_CONFIGURED`                                                   | Máy chủ thiếu `LTI_PRIVATE_KEY`, `LTI_KEY_ID` hoặc `LTI_TOOL_URL`                                                                                                                        |
-| "LMS này chưa được đăng ký với Aquora", "Client ID không khớp…"             | Platform ID, Client ID hoặc Deployment ID trên Aquora khác giá trị LMS gửi                                                                                                               |
-| "chưa chia sẻ email"                                                        | Quyền riêng tư của tool trên LMS chưa đặt gửi email luôn luôn                                                                                                                            |
-| `NOT_FOUND` khi người học mở                                                | Email ngoài tên miền đã khai báo, hoặc máy chủ chưa có Supabase nên không tạo được tài khoản mới                                                                                         |
-| "đã đủ số thành viên theo gói" hoặc "Gói dịch vụ của tổ chức đã hết hạn"    | Người học chưa là thành viên tổ chức và tổ chức đã chạm hạn mức gói (`422 ORG_MEMBER_LIMIT`) hoặc gói READ_ONLY (`403 PLAN_READ_ONLY`, RB-117); nâng gói hoặc bớt thành viên rồi mở lại  |
-| LMS báo không kiểm được chữ ký phản hồi chọn nội dung                       | LMS không đọc được `…/lti/jwks` (Moodle chặn dải IP riêng, cổng lạ ở cURL security; xem `tools/lti-moodle/README.md`)                                                                    |
-| Điểm không về                                                               | Hoạt động không có cột điểm (không có claim AGS), người học chưa mở hoạt động từ LMS, hoặc LMS trả lỗi: log API `LtiService` ghi mã trả về, cột `lti_resource_link_members.score_status` |
-| Moodle trả 409 khi gửi điểm                                                 | `timestamp` không mới hơn bản đã ghi (Moodle so theo giây); thường do gửi lại trong cùng giây, bản sau sẽ được nhận                                                                      |
+| Triệu chứng trên LMS hay Classail                                               | Nguyên nhân thường gặp                                                                                                                                                                   |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Tích hợp LMS của Classail đang tắt" hoặc "Kết nối giữa … và Classail đang tắt" | Công tắc chung, hoặc công tắc của LMS đó, đang tắt                                                                                                                                       |
+| `503 AUTH_NOT_CONFIGURED`                                                       | Máy chủ thiếu `LTI_PRIVATE_KEY`, `LTI_KEY_ID` hoặc `LTI_TOOL_URL`                                                                                                                        |
+| "LMS này chưa được đăng ký với Classail", "Client ID không khớp…"               | Platform ID, Client ID hoặc Deployment ID trên Classail khác giá trị LMS gửi                                                                                                             |
+| "chưa chia sẻ email"                                                            | Quyền riêng tư của tool trên LMS chưa đặt gửi email luôn luôn                                                                                                                            |
+| `NOT_FOUND` khi người học mở                                                    | Email ngoài tên miền đã khai báo, hoặc máy chủ chưa có Supabase nên không tạo được tài khoản mới                                                                                         |
+| "đã đủ số thành viên theo gói" hoặc "Gói dịch vụ của tổ chức đã hết hạn"        | Người học chưa là thành viên tổ chức và tổ chức đã chạm hạn mức gói (`422 ORG_MEMBER_LIMIT`) hoặc gói READ_ONLY (`403 PLAN_READ_ONLY`, RB-117); nâng gói hoặc bớt thành viên rồi mở lại  |
+| LMS báo không kiểm được chữ ký phản hồi chọn nội dung                           | LMS không đọc được `…/lti/jwks` (Moodle chặn dải IP riêng, cổng lạ ở cURL security; xem `tools/lti-moodle/README.md`)                                                                    |
+| Điểm không về                                                                   | Hoạt động không có cột điểm (không có claim AGS), người học chưa mở hoạt động từ LMS, hoặc LMS trả lỗi: log API `LtiService` ghi mã trả về, cột `lti_resource_link_members.score_status` |
+| Moodle trả 409 khi gửi điểm                                                     | `timestamp` không mới hơn bản đã ghi (Moodle so theo giây); thường do gửi lại trong cùng giây, bản sau sẽ được nhận                                                                      |
 
 ## 6. Dữ liệu và quyền riêng tư
 
-Aquora lưu: cấu hình LMS (`lti_platforms`, không có bí mật), ghép (LMS, `sub`) → tài khoản (`lti_user_links`), hoạt động LMS → bài giao và URL cột điểm (`lti_resource_links`), người đã mở và mã trả về lần gửi điểm cuối (`lti_resource_link_members`), state và vé ngắn hạn (`lti_sessions`, tự dọn). Không lưu tên, vai trò hay khoá học từ LMS. Tài khoản tạo từ LMS có `user_metadata.created_via = 'lti'` trong Supabase Auth. Xoá tài khoản Aquora xoá luôn các ghép của tài khoản đó.
+Classail lưu: cấu hình LMS (`lti_platforms`, không có bí mật), ghép (LMS, `sub`) → tài khoản (`lti_user_links`), hoạt động LMS → bài giao và URL cột điểm (`lti_resource_links`), người đã mở và mã trả về lần gửi điểm cuối (`lti_resource_link_members`), state và vé ngắn hạn (`lti_sessions`, tự dọn). Không lưu tên, vai trò hay khoá học từ LMS. Tài khoản tạo từ LMS có `user_metadata.created_via = 'lti'` trong Supabase Auth. Xoá tài khoản Classail xoá luôn các ghép của tài khoản đó.
 
 Thử trên máy với Moodle Docker: [tools/lti-moodle/README.md](../../tools/lti-moodle/README.md).

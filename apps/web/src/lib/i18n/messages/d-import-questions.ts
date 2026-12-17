@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /** Hộp thoại nhập câu hỏi từ file JSON, CSV, Excel (ImportQuestionsDialog.tsx). */
 export const dImportQuestions = defineMessages(

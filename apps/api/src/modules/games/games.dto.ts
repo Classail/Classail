@@ -16,11 +16,11 @@ import {
   type GameKind,
   type GameQuery,
   type UpdateGameRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
 // Request DTO của mô-đun games. DTO chỉ kiểm tra định dạng; cấu trúc nội dung kiểm ở GamesService (parseContent),
-// quy tắc nghiệp vụ ở validateGame (@aquora/contracts, RB-83 đến RB-85).
+// quy tắc nghiệp vụ ở validateGame (@classail/contracts, RB-83 đến RB-85).
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -67,7 +67,7 @@ export class UpdateGameDto implements UpdateGameRequest {
 
   @ApiPropertyOptional({
     description:
-      'GameContent ở @aquora/contracts, cùng loại với trò chơi; thay toàn bộ nội dung',
+      'GameContent ở @classail/contracts, cùng loại với trò chơi; thay toàn bộ nội dung',
     type: Object,
   })
   @IsOptional()

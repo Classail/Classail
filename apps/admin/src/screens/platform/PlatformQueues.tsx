@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { ScrollText } from 'lucide-react';
-import { Link } from '@aquora/web-core/router';
-import type { ModerationQueueItem, ReportQueueItem } from '@aquora/contracts';
+import { Link } from '@classail/web-core/router';
+import type { ModerationQueueItem, ReportQueueItem } from '@classail/contracts';
 import {
   Button,
   Card,
@@ -14,10 +14,10 @@ import {
   IllIcedTea,
   SkelTable,
   Tabs,
-} from '@aquora/ui';
-import { isApiError } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useLocaleTag, useT } from '@aquora/web-core/i18n';
+} from '@classail/ui';
+import { isApiError } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { useLocaleTag, useT } from '@classail/web-core/i18n';
 import { platform } from '../../messages/platform';
 import { P } from '../../routes';
 import { AdminShell } from '../../components/AdminShell';

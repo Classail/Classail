@@ -1,4 +1,4 @@
-import type { Paginated, PaperSheetView } from '@aquora/contracts';
+import type { Paginated, PaperSheetView } from '@classail/contracts';
 import { Link, Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import {
   FlatList,

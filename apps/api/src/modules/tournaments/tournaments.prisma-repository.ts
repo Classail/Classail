@@ -6,7 +6,7 @@ import {
   isGradedType,
   questionTypeOf,
   readAnswerValue,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   Prisma,
   Tournament,

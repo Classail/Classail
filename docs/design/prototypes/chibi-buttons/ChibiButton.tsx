@@ -1,5 +1,5 @@
 /**
- * ChibiButton — bộ nút phong cách Chibi / Playful 3D-Tactile (prototype cho Aquora).
+ * ChibiButton — bộ nút phong cách Chibi / Playful 3D-Tactile (prototype cho Classail).
  *
  * Stack: React 18 + TypeScript + Tailwind CSS 3 + lucide-react (strokeWidth 2.5–3).
  * Font: Baloo 2 cho mọi chữ (có subset tiếng Việt; Fredoka thì không). Khai báo trong tailwind.config:
@@ -772,7 +772,7 @@ export default function ChibiShowcase() {
         </Section>
 
         <footer className="text-xs font-semibold text-[var(--c-muted)]">
-          Prototype phong cách chibi cho Aquora · React + Tailwind +
+          Prototype phong cách chibi cho Classail · React + Tailwind +
           lucide-react · Font Baloo 2. Cùng công thức viền và bóng cứng với
           canvas Design v2 (DESIGN.md §3b).
         </footer>

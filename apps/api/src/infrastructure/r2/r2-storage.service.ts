@@ -19,7 +19,7 @@ import type {
 /**
  * Cloudflare R2 qua API tương thích S3, chỉ dùng ở máy chủ bằng khoá API của R2 (F88, SCRUM-343, ADR-0012).
  *
- * Aquora dùng song song hai kho tệp (docs/adr/0012-luu-tru-tep-r2-va-supabase.md): R2 cho tệp được tải nhiều lần
+ * Classail dùng song song hai kho tệp (docs/adr/0012-luu-tru-tep-r2-va-supabase.md): R2 cho tệp được tải nhiều lần
  * (ảnh bìa quiz), vì R2 không tính phí băng thông tải xuống; Supabase Storage cho tệp nhỏ, ít khi tải. Mỗi môi trường
  * một bucket R2 riêng tư (`R2_BUCKET`); mỗi loại tệp nằm dưới một tiền tố trùng tên bucket Supabase cũ
  * (`quiz-covers/...`), nên database giữ nguyên đường dẫn. Tệp ở R2 không nằm trong bản sao lưu của Supabase.

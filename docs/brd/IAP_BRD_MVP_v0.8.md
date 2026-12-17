@@ -13,7 +13,7 @@ Quiz trực tiếp và bài tự làm
 Phiên bản 0.8  
 Ngày 21 tháng 11 năm 2026
 
-Nhóm thực hiện  Aquora  
+Nhóm thực hiện  Classail  
 Giảng viên hướng dẫn  Trần Duy Hoàng
 
 # **Mục lục**
@@ -60,7 +60,7 @@ Mục 7 phân nhóm yêu cầu theo giáo viên, người học và khách. Mụ
 | **Phiên bản tài liệu** | 0.7 |
 | **Ngày cập nhật** | 10/11/2026 |
 | **Trạng thái** | Đã chốt Q01–Q13 (10/11/2026); dùng làm cơ sở xây dựng và nghiệm thu MVP |
-| **Nhóm thực hiện** | Aquora: Đinh Hoàng Nam (trưởng nhóm), Nguyễn Quốc Bảo, Nguyễn Trường Duy, Nguyễn Văn Hộp, \[họ tên thành viên thlam23\] |
+| **Nhóm thực hiện** | Classail: Đinh Hoàng Nam (trưởng nhóm), Nguyễn Quốc Bảo, Nguyễn Trường Duy, Nguyễn Văn Hộp, \[họ tên thành viên thlam23\] |
 | **Môn học hoặc đơn vị** | \[Điền theo đề tài thực tế\] |
 | **Giảng viên hướng dẫn** | Trần Duy Hoàng |
 | **Người duyệt phạm vi** | Đinh Hoàng Nam (chủ sản phẩm) |
@@ -111,7 +111,7 @@ Mã BR chỉ yêu cầu nghiệp vụ; RB chỉ quy tắc; DR chỉ dữ liệu;
 | Nội dung công khai | Báo cáo quiz công khai vi phạm, ẩn quiz khỏi trang chủ (BR-15, RB-67, RB-68, DR-18, AC-24). |
 | Vận hành | Nhật ký thao tác quan trọng lên ưu tiên Cao (NFR-07, RB-69, DR-19); giới hạn tần suất và CAPTCHA (NFR-10, RB-70); theo dõi lỗi và cảnh báo (NFR-11); AC-25. |
 | Lộ trình | App giảng viên chấm bài giấy và tự luận viết tay chấm bằng AI, hình ảnh trong câu hỏi, hạn nộp tự động chuyển sang v1.1 (mục 5.4); chưa có mã BR, thêm khi đặc tả. |
-| Cần chốt | Giữ hay xoá MSSV trong danh sách lớp khi sinh viên xoá tài khoản (RB-64, cần hỏi nhà trường); thời hạn giữ nhật ký thao tác (RB-69, mặc định 12 tháng); ngưỡng giới hạn tần suất (RB-70, mặc định ghi ở `RATE_LIMITS` trong `@aquora/contracts`). Code dựng theo mặc định đề xuất. |
+| Cần chốt | Giữ hay xoá MSSV trong danh sách lớp khi sinh viên xoá tài khoản (RB-64, cần hỏi nhà trường); thời hạn giữ nhật ký thao tác (RB-69, mặc định 12 tháng); ngưỡng giới hạn tần suất (RB-70, mặc định ghi ở `RATE_LIMITS` trong `@classail/contracts`). Code dựng theo mặc định đề xuất. |
 | Mã mới | BR-14, BR-15, RB-62 đến RB-70, DR-17 đến DR-19, NFR-10 đến NFR-12, AC-23 đến AC-25. Sửa nghĩa: DR-08 (chi tiết nhật ký ở DR-19), NFR-07 (ưu tiên Cao). Mọi mã khác giữ nguyên nghĩa. |
 
 ## **2.5 Thay đổi ở phiên bản 0.7 (so với 0.6)**
@@ -125,7 +125,7 @@ Mã BR chỉ yêu cầu nghiệp vụ; RB chỉ quy tắc; DR chỉ dữ liệu;
 | Live ở lớp không cần đăng nhập | Vào bằng PIN hoặc QR và form thông tin; kết quả gắn vào sinh viên khi mã định danh khớp MSSV, không khớp thì "Ngoài danh sách" và giảng viên ghép tay (sửa BR-LRN-08, BR-TEA-05, RB-22, RB-24; thêm RB-58, DR-04 sửa). Quyết định 14/11/2026. SCRUM-143. |
 | Bài về nhà và bảng điểm | Bài về nhà vẫn bắt buộc tài khoản (RB-11), giao cả sinh viên chưa kích hoạt (RB-59); bảng điểm lớp và trang điểm của sinh viên (BR-TEA-13, BR-LRN-09, RB-60). Nhập câu hỏi từ file JSON, CSV, Excel (BR-TEA-14, RB-61). SCRUM-143. |
 | Chưa đổi | AI, tự luận viết tay và app di động vẫn ngoài phạm vi; đưa vào ở bản sau cùng NFR về ảnh phiếu và quy tắc dùng AI. |
-| Cần chốt | Giới hạn số lựa chọn, số mục từng dạng (RB-02a đến RB-02h, đang theo `QUESTION_LIMITS` ở `@aquora/contracts`); thời hạn giữ ảnh phiếu (RB-53); điểm thang 10 hay thang 100 khi đưa vào bảng điểm lớp (RB-51). Mặc định đề xuất ghi ngay trong từng quy tắc; code dựng theo mặc định đó. |
+| Cần chốt | Giới hạn số lựa chọn, số mục từng dạng (RB-02a đến RB-02h, đang theo `QUESTION_LIMITS` ở `@classail/contracts`); thời hạn giữ ảnh phiếu (RB-53); điểm thang 10 hay thang 100 khi đưa vào bảng điểm lớp (RB-51). Mặc định đề xuất ghi ngay trong từng quy tắc; code dựng theo mặc định đó. |
 | Mã mới | BR-13, BR-TEA-10 đến BR-TEA-14, BR-LRN-09, RB-02a đến RB-02h, RB-17a, RB-47 đến RB-61, DR-13 đến DR-16, AC-19 đến AC-22. Sửa nghĩa: BR-02, BR-09, BR-TEA-03, BR-TEA-05, BR-LRN-08, RB-02, RB-21, RB-22, RB-24, RB-46, DR-02, DR-04, DR-06, DR-09. Mọi mã khác giữ nguyên nghĩa. |
 
 ## **2.6 Thay đổi ở phiên bản 0.6 (so với 0.5)**

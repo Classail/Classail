@@ -1,4 +1,4 @@
-import type { Semester } from '@aquora/contracts';
+import type { Semester } from '@classail/contracts';
 import type {
   Classroom,
   Quiz,

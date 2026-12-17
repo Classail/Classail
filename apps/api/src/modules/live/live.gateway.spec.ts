@@ -14,7 +14,7 @@ import {
   LEGAL_TERMS_VERSION,
   type LiveSignal,
   type LiveSignalReason,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AddressInfo } from 'node:net';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import type { AuthUser } from '../../common/auth/auth-user';

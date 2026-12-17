@@ -1,6 +1,6 @@
 # Dịch giao diện web (F54, RB-96)
 
-Hướng dẫn cho người và agent khi đưa chữ của một màn hình vào i18n. Khung ở `libs/shared/web-core/src/i18n/` (import từ `@aquora/web-core/i18n`); chữ của màn web ở `apps/web/src/lib/i18n/messages/`.
+Hướng dẫn cho người và agent khi đưa chữ của một màn hình vào i18n. Khung ở `libs/shared/web-core/src/i18n/` (import từ `@classail/web-core/i18n`); chữ của màn web ở `apps/web/src/lib/i18n/messages/`.
 
 ## Cách dùng
 
@@ -10,7 +10,7 @@ Hướng dẫn cho người và agent khi đưa chữ của một màn hình và
 - Chữ chung (Lưu, Huỷ, Thử lại, Đang tải…) có ở `common` (`lib/i18n/messages/common.ts`); dùng lại thay vì khai báo trùng.
 - Ngày giờ, số: thay `'vi-VN'` bằng `localeTag()` (ngoài component) hoặc `useLocaleTag()` (trong component).
 - Lỗi API: `errorMessage(e, t('...'))`; câu dự phòng phải dịch. Tiếng Anh tự lấy câu theo mã lỗi ở `lib/i18n/errors.ts`.
-- Nhãn lấy từ `@aquora/contracts` (ví dụ lý do báo cáo, loại ô ghế, loại trò chơi, `DELETED_ACCOUNT_NAME`): không sửa contracts; thêm khoá theo giá trị enum trong tệp chữ của màn và dùng khoá đó.
+- Nhãn lấy từ `@classail/contracts` (ví dụ lý do báo cáo, loại ô ghế, loại trò chơi, `DELETED_ACCOUNT_NAME`): không sửa contracts; thêm khoá theo giá trị enum trong tệp chữ của màn và dùng khoá đó.
 - Không dịch nội dung do người dùng hay máy chủ cung cấp: tên quiz, câu hỏi, tên người, câu trả lời, `detail` lỗi máy chủ.
 - Dịch cả `aria-label`, `title`, `placeholder`, `alt`, tiêu đề hộp thoại, chữ trong toast.
 - Câu có link hay chữ đậm ở giữa: tách thành nhiều khoá (`before`, `link`, `after`), giữ cấu trúc JSX; không ghép mảnh câu đã dịch theo trật tự tiếng Việt.
@@ -23,7 +23,7 @@ Mẫu: `components/ThemeSwitch.tsx`, `components/LanguageSwitch.tsx`, `lib/i18n/
 ## Kiểm tra
 
 - `node apps/web/scripts/check-i18n.mjs --list`: liệt kê chuỗi tiếng Việt còn viết cứng (đọc AST, bỏ qua chú thích).
-- `pnpm nx run @aquora/web:typecheck`.
+- `pnpm nx run @classail/web:typecheck`.
 
 ## Bảng thuật ngữ tiếng Anh
 

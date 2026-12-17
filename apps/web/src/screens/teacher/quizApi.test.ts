@@ -1,4 +1,4 @@
-import type { AnyQuestionInput } from '@aquora/contracts';
+import type { AnyQuestionInput } from '@classail/contracts';
 import { toQuestionInput } from './quizApi';
 
 describe('toQuestionInput', () => {

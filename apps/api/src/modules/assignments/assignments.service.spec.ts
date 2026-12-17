@@ -2,7 +2,10 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
 import { validate, validateSync } from 'class-validator';
-import type { AnyQuestionSnapshot, QuestionSnapshot } from '@aquora/contracts';
+import type {
+  AnyQuestionSnapshot,
+  QuestionSnapshot,
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { Prisma } from '../../generated/prisma/client';

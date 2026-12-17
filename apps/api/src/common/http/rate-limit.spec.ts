@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import type { IncomingMessage } from 'node:http';
 import { AppModule } from '../../app.module';
 import { NodeEnv, validateEnv } from '../../config/env.validation';
-import { RATE_LIMITS } from '@aquora/contracts';
+import { RATE_LIMITS } from '@classail/contracts';
 import RedisMock from 'ioredis-mock';
 import { lastValueFrom, of, throwError } from 'rxjs';
 import type { RedisService } from '../../infrastructure/redis/redis.service';
@@ -44,6 +44,7 @@ import { ProblemDetailsFilter } from '../errors/problem-details.filter';
 import { CORS_EXPOSED_HEADERS, CREATED_LOCATION_METADATA } from './paginated';
 import {
   EDGE_SECRET_HEADER,
+  LEGACY_EDGE_SECRET_HEADER,
   MemoryRateLimitStore,
   RATE_LIMIT_METADATA,
   RateLimitInterceptor,
@@ -522,6 +523,26 @@ describe('Có Cloudflare và đúng header bí mật', () => {
       callback,
     );
     expect(callback).toHaveBeenCalledWith(null, true);
+  });
+
+  it('header tên cũ X-Aquora-Edge-Secret vẫn được nhận khi Cloudflare chưa đổi Transform Rule', () => {
+    const allow = edgeAllowRequest(CLOUDFLARE);
+    const ok = jest.fn();
+    allow?.(
+      {
+        headers: { [LEGACY_EDGE_SECRET_HEADER]: SECRET },
+      } as unknown as IncomingMessage,
+      ok,
+    );
+    expect(ok).toHaveBeenCalledWith(null, true);
+    const wrong = jest.fn();
+    allow?.(
+      {
+        headers: { [LEGACY_EDGE_SECRET_HEADER]: 'sai' },
+      } as unknown as IncomingMessage,
+      wrong,
+    );
+    expect(wrong).not.toHaveBeenCalledWith(null, true);
   });
 });
 

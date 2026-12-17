@@ -4,8 +4,8 @@ import {
   authHeaders,
   errorMessage,
   type ApiOptions,
-} from '@aquora/web-core/api';
-import { tr } from '@aquora/web-core/i18n';
+} from '@classail/web-core/api';
+import { tr } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import type {
   LiveQuestionResults,
@@ -29,7 +29,7 @@ import type {
   LeaderboardView,
   LiveParticipantResult,
   AnswerValue,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
 /**
  * Lỗi của API live là ApiError của lib/api.ts (cùng Retry-After, isTransientError, errorMessage, fieldErrors).

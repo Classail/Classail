@@ -4,13 +4,13 @@ import type {
   SubjectDetail,
   SubjectSummary,
   SubjectTermGroup,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   SubjectListItem,
   SubjectWithContent,
 } from './subjects.repository';
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Làm sẵn vì chỉ chép trường và gom nhóm.
+// Đổi bản ghi database sang response ở @classail/contracts. Làm sẵn vì chỉ chép trường và gom nhóm.
 
 export function toSubjectSummary(subject: SubjectListItem): SubjectSummary {
   return {

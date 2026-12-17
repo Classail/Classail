@@ -1,7 +1,7 @@
 'use client';
 
-import { BrandLockup, Card } from '@aquora/ui';
-import { useT } from '@aquora/web-core/i18n';
+import { BrandLockup, Card } from '@classail/ui';
+import { useT } from '@classail/web-core/i18n';
 import { admin } from '../messages/admin';
 
 /**

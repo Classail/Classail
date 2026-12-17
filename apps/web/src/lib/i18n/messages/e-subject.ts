@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /** Môn học của giáo viên (F10): danh sách môn, kho quiz và lớp theo học kỳ. */
 export const eSubject = defineMessages(

@@ -19,7 +19,7 @@ export function useOtaUpdate(): void {
         if (!active || !fetched.isNew) return;
         Alert.alert(
           'Có bản cập nhật',
-          'Aquora vừa tải bản sửa lỗi mới. Khởi động lại để dùng ngay; ảnh đang chờ gửi vẫn được giữ.',
+          'Classail vừa tải bản sửa lỗi mới. Khởi động lại để dùng ngay; ảnh đang chờ gửi vẫn được giữ.',
           [
             { text: 'Để sau', style: 'cancel' },
             {

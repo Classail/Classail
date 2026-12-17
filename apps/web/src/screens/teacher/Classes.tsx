@@ -6,8 +6,8 @@ import type {
   ClassDetail,
   ClassSummary,
   Paginated,
-} from '@aquora/contracts';
-import { Link, useNavigate, useSearchParams } from '@aquora/web-core/router';
+} from '@classail/contracts';
+import { Link, useNavigate, useSearchParams } from '@classail/web-core/router';
 import { Plus } from 'lucide-react';
 import { TeacherShell } from '../../shells';
 import {
@@ -20,13 +20,13 @@ import {
   TextField,
   toast,
   IllNoClasses,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
-import { api, errorMessage, fieldErrors } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+import { api, errorMessage, fieldErrors } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import { Gate } from './Gate';
 import { ts } from './classApi';
-import { common, useT } from '@aquora/web-core/i18n';
+import { common, useT } from '@classail/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
 
 /** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */

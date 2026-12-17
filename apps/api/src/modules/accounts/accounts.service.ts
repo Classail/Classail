@@ -6,8 +6,8 @@ import type {
   AccountExport,
   InvitationView,
   MeResponse,
-} from '@aquora/contracts';
-import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
+} from '@classail/contracts';
+import { LEGAL_TERMS_VERSION } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { reportError } from '../../common/errors/error-tracking';

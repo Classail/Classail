@@ -1,4 +1,4 @@
-// Quản trị hệ thống trong trang quản trị Aquora (E16, BRD v1.0 BR-33 đến BR-38, RB-115 đến RB-121, DR-33 đến DR-35).
+// Quản trị hệ thống trong trang quản trị Classail (E16, BRD v1.0 BR-33 đến BR-38, RB-115 đến RB-121, DR-33 đến DR-35).
 // Chỉ quản trị nền tảng (RB-98) gọi được các endpoint /platform-admin/... dưới đây. Ranh giới với quản trị tổ chức:
 // không mời, xoá thành viên, đổi vai trò, không xem lớp, bài giao, điểm (RB-115).
 import type { Id, IsoDate, PageQuery } from './http';

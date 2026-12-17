@@ -5,7 +5,7 @@ import {
   ASSIGNMENT_TIME_LIMIT_MIN_MINUTES,
   type AntiCheatSettings,
   type CreateAssignmentRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
 /** Các cờ bật tắt của AntiCheatSettings (RB-107 mục a đến e), theo thứ tự hiện trong hộp giao bài. */
 export const ANTI_CHEAT_FLAGS = [

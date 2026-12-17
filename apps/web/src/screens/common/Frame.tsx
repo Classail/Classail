@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Link } from '@aquora/web-core/router';
+import { Link } from '@classail/web-core/router';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { P } from '../../routes';
 import { PublicShell } from '../../shells';
-import { BrandLockup, IllClassroom } from '@aquora/ui';
-import { useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
+import { BrandLockup, IllClassroom } from '@classail/ui';
+import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { gPrivacy } from '../../lib/i18n/messages/g-privacy';
 import { gHelp } from '../../lib/i18n/messages/g-help';
 import { AuthSeason } from './AuthSeason';
@@ -72,9 +72,9 @@ export function Frame({
   width = 440,
   art,
 }: {
-  /** Tên trang trên thanh tiêu đề mobile (chuỗi, hoặc `Wordmark` ở trang chỉ mang tên Aquora). */
+  /** Tên trang trên thanh tiêu đề mobile (chuỗi, hoặc `Wordmark` ở trang chỉ mang tên Classail). */
   title: React.ReactNode;
-  /** Hiện khối "Aquora · Quiz cho lớp học" (trang vào tài khoản). */
+  /** Hiện khối "Classail · Quiz cho lớp học" (trang vào tài khoản). */
   brand?: boolean;
   children: React.ReactNode;
   /** Hành động cố định ở đáy (mobile) hoặc cuối thẻ (desktop). */

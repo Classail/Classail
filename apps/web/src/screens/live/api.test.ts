@@ -1,5 +1,5 @@
-import { ApiError } from '@aquora/web-core/api';
-import { tr } from '@aquora/web-core/i18n';
+import { ApiError } from '@classail/web-core/api';
+import { tr } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import {
   LiveApiError,
@@ -13,7 +13,7 @@ import {
 } from './api';
 
 const getSession = jest.fn();
-jest.mock('@aquora/web-core/supabase', () => ({
+jest.mock('@classail/web-core/supabase', () => ({
   getSupabase: () => ({ auth: { getSession } }),
 }));
 

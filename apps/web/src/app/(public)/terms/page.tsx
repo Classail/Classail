@@ -2,12 +2,12 @@
 
 import { PublicShell } from '@/shells/PublicShell';
 import { LegalDocument } from '@/screens/common/LegalDocument';
-import { useT } from '@aquora/web-core/i18n';
+import { useT } from '@classail/web-core/i18n';
 import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
 import {
   LEGAL_TERMS_EFFECTIVE_DATE,
   LEGAL_TERMS_VERSION,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
 export default function TermsPage() {
   const t = useT(gPrivacy);

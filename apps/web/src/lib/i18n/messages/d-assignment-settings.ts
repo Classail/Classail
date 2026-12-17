@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /**
  * Giới hạn thời gian (RB-109) và chống gian lận (RB-107) khi giao bài tự làm: thẻ Giao bài ở T-04 (QuizHost.tsx) và
