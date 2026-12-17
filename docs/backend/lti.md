@@ -88,5 +88,5 @@ Aquora lưu: cấu hình LMS (`lti_platforms`, không có bí mật), ghép (LMS
 ## 7. Hướng dẫn cho LMS, demo, dọn dữ liệu thử
 
 - Thầy cô hay quản trị Moodle thêm Classail vào khoá học: [lti-moodle-khoa.md](lti-moodle-khoa.md).
-- Demo với Moodle: repo riêng `classail-lti-demo`. Repo đó là hệ thống bên ngoài: chạy Moodle Docker ra Internet qua Cloudflare Tunnel, chỉ gọi API công khai của Classail (khai báo LMS, bật công tắc bằng `/platform-admin/lti`; soạn quiz, giao bài bằng API giảng viên), không chạy mã nguồn hay đọc ghi database của Classail. Bản Classail dùng để demo phải có khoá LTI (mục 1).
+- Demo với Moodle: repo riêng [Aquora/lti-demo](https://github.com/Aquora/lti-demo). Repo đó là hệ thống bên ngoài: chạy Moodle Docker ra Internet qua Cloudflare Tunnel, chỉ gọi API công khai của Classail (khai báo LMS, bật công tắc bằng `/platform-admin/lti`; soạn quiz, giao bài bằng API giảng viên), không chạy mã nguồn hay đọc ghi database của Classail. Bản Classail dùng để demo phải có khoá LTI (mục 1).
 - Xoá tài khoản do LMS tạo sau buổi demo, thử nghiệm: [tools/lti/cleanup-lti-accounts.sql](../../tools/lti/cleanup-lti-accounts.sql) (chủ dự án chạy trong Supabase Dashboard). Công cụ thử AGS, GoTrue cho người phát triển: [tools/lti/README.md](../../tools/lti/README.md).

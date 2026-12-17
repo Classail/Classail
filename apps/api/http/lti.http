@@ -1,6 +1,6 @@
 # Tích hợp LMS qua LTI 1.3 (F95, ADR-0013). Phần quản trị cần cờ accounts.is_platform_admin = true.
 # Luồng LMS (/lti/login, /lti/launch) do LMS và trình duyệt gọi, không gọi tay được (id_token ký bằng khoá của LMS);
-# chạy cả luồng với Moodle bằng repo demo classail-lti-demo (docs/backend/lti.md mục 7).
+# chạy cả luồng với Moodle bằng repo demo https://github.com/Aquora/lti-demo (docs/backend/lti.md mục 7).
 # Các request POST, PATCH, DELETE ghi vào database: chạy trên database cục bộ, hỏi nhóm trước khi chạy trên Supabase dev.
 
 @adminEmail = huy.pq@hcmus.edu.vn

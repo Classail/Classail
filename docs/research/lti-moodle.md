@@ -5,7 +5,7 @@
 - Trạng thái: **báo cáo nghiên cứu.** Quyết định làm thật ở [ADR-0013](../adr/0013-tich-hop-lms-lti.md) (11/12/2026): LMS cấu hình trong trang quản trị, bật tắt không cần sửa code, mọi LMS hỗ trợ LTI 1.3 đi chung một luồng. Biến `LTI_PLATFORM*`, `LTI_STATE_*`, `LTI_ORG_ID`, `LTI_EMAIL_DOMAINS` của bản thử (mục 10) không còn; vận hành ở [docs/backend/lti.md](../backend/lti.md).
 - Căn cứ trong repo: ADR-0001, ADR-0002, ADR-0003, ADR-0008; `apps/api/prisma/schema.prisma`; `docs/backend/rest-api.md` (xác thực, Classes, Assignments, Gradebook); BRD v1.0 mục 5.2 (LMS/SIS nằm ngoài v1.0), RB-16, RB-22, RB-23, RB-57, RB-62 đến RB-64.
 - Nguồn bên ngoài: danh sách ở mục 9. Thông tin về Moodle và thư viện được kiểm tra ngày 05/12/2026.
-- Bản thử (SCRUM-349, 09/12/2026): chạy được đủ luồng trên Moodle 5.3 thật. Điều đã xác nhận, bác bỏ và việc cho v1.1 ở **mục 10**; demo chạy lại bằng repo riêng `classail-lti-demo` (`docs/backend/lti.md` mục 7).
+- Bản thử (SCRUM-349, 09/12/2026): chạy được đủ luồng trên Moodle 5.3 thật. Điều đã xác nhận, bác bỏ và việc cho v1.1 ở **mục 10**; demo chạy lại bằng repo riêng [Aquora/lti-demo](https://github.com/Aquora/lti-demo) (`docs/backend/lti.md` mục 7).
 
 ## 1. Mục tiêu và kết luận
 
@@ -684,11 +684,11 @@ Thư viện và dịch vụ:
 
 ## 10. Kết quả bản thử (SCRUM-349, 09/12/2026)
 
-Code bản thử trên nhánh `spike/SCRUM-279-lti-prototype`; bản đưa vào `main` theo ADR-0013. Demo, kịch bản quay video và ảnh: repo riêng `classail-lti-demo` (từ 17/12/2026; trước đó ở `tools/lti-moodle/` của repo này).
+Code bản thử trên nhánh `spike/SCRUM-279-lti-prototype`; bản đưa vào `main` theo ADR-0013. Demo, kịch bản quay video và ảnh: repo riêng [Aquora/lti-demo](https://github.com/Aquora/lti-demo) (từ 17/12/2026; trước đó ở `tools/lti-moodle/` của repo này).
 
 ### 10.1 Môi trường và kết quả
 
-- Moodle 5.3 (`MOODLE_503_STABLE`, PHP 8.4, Postgres) chạy bằng `moodlehq/moodle-docker` ở `localhost:8000`. Khoá học `CSC10004`, giảng viên `ha.nt`, sinh viên `minh.tran`, `trang.lt` (email trùng tài khoản mẫu). Toàn bộ dựng bằng `setup-moodle.php` (nay ở repo `classail-lti-demo`) thay cho bấm tay, kể cả đăng ký tool và thêm hoạt động.
+- Moodle 5.3 (`MOODLE_503_STABLE`, PHP 8.4, Postgres) chạy bằng `moodlehq/moodle-docker` ở `localhost:8000`. Khoá học `CSC10004`, giảng viên `ha.nt`, sinh viên `minh.tran`, `trang.lt` (email trùng tài khoản mẫu). Toàn bộ dựng bằng `setup-moodle.php` (nay ở repo [Aquora/lti-demo](https://github.com/Aquora/lti-demo)) thay cho bấm tay, kể cả đăng ký tool và thêm hoạt động.
 - Aquora: API và web chạy trên máy, database `aquora_lti` trong Postgres Docker (`aquora-e2e-pg`), đăng nhập web bằng `AUTH_DEV_BYPASS`. Không ghi gì vào Supabase dev.
 - Luồng đã chạy trên Moodle thật, theo đúng thứ tự "Xong khi" của task:
 

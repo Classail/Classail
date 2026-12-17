@@ -1,6 +1,6 @@
 # Công cụ LTI phía Classail
 
-Công cụ cho người phát triển và vận hành tích hợp LMS ([ADR-0013](../../docs/adr/0013-tich-hop-lms-lti.md), vận hành: [docs/backend/lti.md](../../docs/backend/lti.md)). Demo với Moodle không nằm ở đây: repo demo riêng `classail-lti-demo` chạy Moodle như một hệ thống bên ngoài và chỉ gọi API công khai của Classail.
+Công cụ cho người phát triển và vận hành tích hợp LMS ([ADR-0013](../../docs/adr/0013-tich-hop-lms-lti.md), vận hành: [docs/backend/lti.md](../../docs/backend/lti.md)). Demo với Moodle không nằm ở đây: repo demo riêng [Aquora/lti-demo](https://github.com/Aquora/lti-demo) chạy Moodle như một hệ thống bên ngoài và chỉ gọi API công khai của Classail.
 
 | Tệp                             | Việc                                                                                                                    |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
