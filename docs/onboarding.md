@@ -41,11 +41,11 @@ Việc còn lại tới bản phát hành v1.0 (25/12/2026; xem Jira để biế
 
 ## 3. Cài đặt lần đầu
 
-1. **Xin quyền** từ chủ dự án (GitHub `namdin05`): collaborator của repo `namdin05/Aquora`, thành viên dự án Jira `SCRUM`, và các giá trị bí mật cho `apps/api/.env` (bước 4).
+1. **Xin quyền** từ chủ dự án (GitHub `namdin05`): collaborator của repo `namdin05/Classail`, thành viên dự án Jira `SCRUM`, và các giá trị bí mật cho `apps/api/.env` (bước 4).
 2. **Clone và chọn cách chạy:** Node 24 (`.nvmrc`) và pnpm 10 cài trên máy, hoặc Docker (`docs/docker.md`).
 
    ```bash
-   git clone https://github.com/namdin05/Aquora.git
+   git clone https://github.com/namdin05/Classail.git
    ```
 
    ```bash

@@ -118,7 +118,7 @@ Không chuyển trạng thái Bug: Bug mới nằm ở **Idea** để chủ dự
 
 ## Chuyển từ issue GitHub
 
-1. Đọc issue (`gh issue view <số> --repo namdin05/Aquora`), lấy nội dung và ảnh.
+1. Đọc issue (`gh issue view <số> --repo namdin05/Classail`), lấy nội dung và ảnh.
 2. Làm bước 1 đến 5, mục "Nguồn" ghi `issue GitHub #<số>`.
 3. Tạo xong, hỏi người dùng có muốn đóng issue GitHub kèm comment dẫn sang Bug Jira không. Chỉ đóng và comment khi họ đồng ý: hành động này hiện dưới tên họ trên GitHub.
 
