@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { MeResponse, QuizDetail } from '@aquora/contracts';
-import { tr } from '@aquora/web-core/i18n';
+import { tr, type MessageKey } from '@aquora/web-core/i18n';
 import { dQuizHost } from '../../lib/i18n/messages/d-quiz-host';
+import { dAssignmentSettings } from '../../lib/i18n/messages/d-assignment-settings';
 import QuizHost from './QuizHost';
 
 const quizFn = jest.fn();
 const classesFn = jest.fn();
+const apiMock = jest.fn();
 let me: Partial<MeResponse> | null = null;
+let search = new URLSearchParams();
 
 jest.mock('@aquora/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
@@ -15,7 +19,7 @@ jest.mock('@aquora/web-core/router', () => ({
   ),
   useNavigate: () => jest.fn(),
   useParams: () => ({ quizId: 'quiz-csc10005' }),
-  useSearchParams: () => [new URLSearchParams()],
+  useSearchParams: () => [search],
 }));
 
 jest.mock('@aquora/web-core/session', () => ({
@@ -31,6 +35,11 @@ jest.mock('../live/api', () => ({
     classes: (...a: unknown[]) => classesFn(...a),
     create: jest.fn(),
   },
+}));
+
+jest.mock('@aquora/web-core/api', () => ({
+  ...jest.requireActual('@aquora/web-core/api'),
+  api: (...a: unknown[]) => apiMock(...a),
 }));
 
 // Khung trang cần phiên đăng nhập và thanh bên; test chỉ cần nội dung bên trong.
@@ -52,6 +61,8 @@ const quiz = {
 beforeEach(() => {
   quizFn.mockReset().mockResolvedValue(quiz);
   classesFn.mockReset();
+  apiMock.mockReset().mockResolvedValue({ id: 'assignment-1' });
+  search = new URLSearchParams();
 });
 
 describe('QuizHost: danh sách lớp theo loại tài khoản', () => {
@@ -86,5 +97,91 @@ describe('QuizHost: danh sách lớp theo loại tài khoản', () => {
     expect(
       screen.queryByText(tr(dQuizHost, 'noClassesPersonal')),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('QuizHost: giao bài kèm giới hạn thời gian và chống gian lận (SCRUM-376)', () => {
+  const ts = (key: MessageKey<(typeof dAssignmentSettings)['vi']>) =>
+    tr(dAssignmentSettings, key);
+
+  beforeEach(() => {
+    me = { canTeachClasses: true };
+    search = new URLSearchParams('mode=assign');
+    classesFn.mockResolvedValue({
+      data: [],
+      meta: { page: 1, pageSize: 100, total: 0 },
+    });
+  });
+
+  it('mặc định gửi không giới hạn và không bật chống gian lận', async () => {
+    const user = userEvent.setup();
+    render(<QuizHost />);
+    await user.click(
+      await screen.findByRole('button', { name: tr(dQuizHost, 'assign') }),
+    );
+
+    expect(apiMock).toHaveBeenCalledWith('/assignments', {
+      method: 'POST',
+      body: {
+        quizId: 'quiz-csc10005',
+        classId: null,
+        timeLimitMinutes: null,
+        antiCheat: null,
+      },
+    });
+  });
+
+  it('gửi số phút và các biện pháp giảng viên bật', async () => {
+    const user = userEvent.setup();
+    render(<QuizHost />);
+    await user.type(await screen.findByLabelText(ts('timeLimit')), '45');
+    // Các cờ chỉ hiện khi bật công tắc Chống gian lận.
+    expect(
+      screen.queryByRole('switch', { name: ts('flag.watermark') }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: ts('antiCheat') }));
+    await user.click(
+      screen.getByRole('switch', { name: ts('flag.watermark') }),
+    );
+    await user.click(
+      screen.getByRole('switch', { name: ts('flag.blurOnLeave') }),
+    );
+    await user.type(screen.getByLabelText(ts('maxViolations')), '3');
+    await user.click(
+      screen.getByRole('button', { name: tr(dQuizHost, 'assign') }),
+    );
+
+    expect(apiMock).toHaveBeenCalledWith('/assignments', {
+      method: 'POST',
+      body: {
+        quizId: 'quiz-csc10005',
+        classId: null,
+        timeLimitMinutes: 45,
+        antiCheat: {
+          detectLeavePage: true,
+          requireFullscreen: false,
+          blockCopy: false,
+          blurOnLeave: false,
+          watermark: true,
+          maxViolations: 3,
+        },
+      },
+    });
+  });
+
+  it('số phút ngoài 1 đến 300 thì báo lỗi, không gọi API', async () => {
+    const user = userEvent.setup();
+    render(<QuizHost />);
+    await user.type(await screen.findByLabelText(ts('timeLimit')), '301');
+    await user.click(
+      screen.getByRole('button', { name: tr(dQuizHost, 'assign') }),
+    );
+
+    expect(
+      screen.getByText(
+        tr(dAssignmentSettings, 'timeLimitError', { min: 1, max: 300 }),
+      ),
+    ).toBeInTheDocument();
+    expect(apiMock).not.toHaveBeenCalled();
   });
 });

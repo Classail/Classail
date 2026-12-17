@@ -5,6 +5,7 @@ import type {
   AssignmentDetail,
   ClassSummary,
   ClassDetail,
+  CreateAssignmentRequest,
   LiveForm,
   QuizDetail,
 } from '@aquora/contracts';
@@ -20,6 +21,11 @@ import {
 import { canTeachClasses, useMe } from '@aquora/web-core/session';
 import { TeacherShell } from '../../shells';
 import { ModerationNotice } from './ModerationNotice';
+import { AssignmentSettingsFields } from './AssignmentSettingsFields';
+import {
+  DEFAULT_ASSIGNMENT_SETTINGS,
+  toAssignmentSettings,
+} from './assignmentSettings';
 import {
   Button,
   Card,
@@ -54,6 +60,10 @@ export default function QuizHost() {
   );
   const [assignTo, setAssignTo] = useState<string>(sp.get('class') ?? 'open');
   const [assigning, setAssigning] = useState(false);
+  const [assignSettings, setAssignSettings] = useState(
+    DEFAULT_ASSIGNMENT_SETTINGS,
+  );
+  const [showAssignErrors, setShowAssignErrors] = useState(false);
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
   const [classes, setClasses] = useState<ClassSummary[]>([]);
   const [audience, setAudience] = useState('open');
@@ -139,14 +149,21 @@ export default function QuizHost() {
 
   const assign = async () => {
     if (!quiz || assigning) return;
+    const settings = toAssignmentSettings(assignSettings);
+    if (!settings) {
+      setShowAssignErrors(true);
+      return;
+    }
     setAssigning(true);
     try {
+      const body: CreateAssignmentRequest = {
+        quizId: quiz.id,
+        classId: assignTo === 'open' ? null : assignTo,
+        ...settings,
+      };
       const created = await api<AssignmentDetail>('/assignments', {
         method: 'POST',
-        body: {
-          quizId: quiz.id,
-          classId: assignTo === 'open' ? null : assignTo,
-        },
+        body,
       });
       toast(tr(dQuizHost, 'assigned'));
       nav(P.assignment(created.id));
@@ -297,6 +314,11 @@ export default function QuizHost() {
                 hint={t('dueDateHint')}
               />
             </div>
+            <AssignmentSettingsFields
+              value={assignSettings}
+              onChange={setAssignSettings}
+              showErrors={showAssignErrors}
+            />
             <div
               style={{
                 display: 'flex',
