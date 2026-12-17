@@ -1,6 +1,6 @@
 # Setup GitHub: chỉ owner (và agent trên máy owner) được merge vào `main`
 
-Repo: `namdin05/Aquora` (private, tài khoản cá nhân). Quy ước làm việc: [`git-workflow.md`](./git-workflow.md).
+Repo: `namdin05/Classail` (public từ 11/12/2026, tài khoản cá nhân). Quy ước làm việc: [`git-workflow.md`](./git-workflow.md).
 
 ## Hiện trạng (07/11/2026)
 
@@ -24,30 +24,30 @@ Repo cá nhân không có tuỳ chọn "Restrict who can push" theo từng user 
 - Ruleset `main-owner-merge` bật rule **Restrict updates** cho `main` và chỉ cho **Repository admin** bypass (chỉ qua PR) → collaborator mở được PR nhưng nút Merge bị khoá; chỉ bạn merge được.
 - Ruleset `main-quality` (không ai bypass) bắt buộc PR + CI xanh → cả bạn cũng không push thẳng hay merge khi CI đỏ.
 
-> **Lưu ý gói tài khoản:** Rulesets/branch protection cho **repo private** cần **GitHub Pro** (hoặc Team). Với gói Free, GitHub báo lỗi "Upgrade to GitHub Pro or make this repository public". Lựa chọn: nâng Pro, hoặc chuyển repo sang Organization (Team), hoặc để public.
+> **Lưu ý gói tài khoản:** Rulesets/branch protection cho **repo private** cần **GitHub Pro** (hoặc Team). Với gói Free, GitHub báo lỗi "Upgrade to GitHub Pro or make this repository public". Lựa chọn: nâng Pro, hoặc chuyển repo sang Organization (Team), hoặc để public. Repo đã chuyển sang public từ 11/12/2026 nên ruleset chạy được với gói Free.
 
 ## Cách 1 — bằng `gh` CLI (nhanh nhất)
 
 Chạy ở thư mục gốc repo, với `gh` đã đăng nhập bằng tài khoản owner:
 
 ```bash
-gh api -X POST repos/namdin05/Aquora/rulesets --input .github/rulesets/main-owner-merge.json
+gh api -X POST repos/namdin05/Classail/rulesets --input .github/rulesets/main-owner-merge.json
 ```
 
 ```bash
-gh api -X POST repos/namdin05/Aquora/rulesets --input .github/rulesets/main-quality.json
+gh api -X POST repos/namdin05/Classail/rulesets --input .github/rulesets/main-quality.json
 ```
 
 Chỉ cho phép squash merge và tự xoá nhánh sau khi merge:
 
 ```bash
-gh api -X PATCH repos/namdin05/Aquora -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false -F delete_branch_on_merge=true -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY
+gh api -X PATCH repos/namdin05/Classail -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false -F delete_branch_on_merge=true -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY
 ```
 
 Kiểm tra:
 
 ```bash
-gh api repos/namdin05/Aquora/rulesets --jq '.[] | .name + " " + .enforcement'
+gh api repos/namdin05/Classail/rulesets --jq '.[] | .name + " " + .enforcement'
 ```
 
 ## Cách 2 — bằng giao diện web

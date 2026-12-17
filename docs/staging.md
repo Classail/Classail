@@ -133,7 +133,7 @@ Lưu biến ở **Environment** làm Render deploy lại bằng **Image URL** tr
 
 ### 1.4 Vercel
 
-1. **Add New → Project**, import repo `namdin05/Aquora`.
+1. **Add New → Project**, import repo `namdin05/Classail`.
 2. **Root Directory:** `apps/web`; Framework: Next.js; Node 24. Vercel tự cài gói từ gốc workspace pnpm.
 3. **Environment Variables** (Production và Preview):
 
@@ -157,7 +157,7 @@ Lưu biến ở **Environment** làm Render deploy lại bằng **Image URL** tr
 
 Trang quản trị Aquora (`apps/admin`, chỉ Quản trị nền tảng) là project Vercel thứ hai, cùng repo, có trang đăng nhập riêng. Web không liên kết hay chuyển hướng sang đây nên project web không cần biết địa chỉ này; Quản trị tổ chức vẫn làm việc ở web.
 
-1. **Add New → Project**, import lại repo `namdin05/Aquora`, tên ví dụ `aquora-admin-dev`.
+1. **Add New → Project**, import lại repo `namdin05/Classail`, tên ví dụ `aquora-admin-dev`.
 2. **Root Directory:** `apps/admin`; Framework: Next.js; Node 24.
 3. **Environment Variables** (Production và Preview): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_AUTH_DEV_BYPASS`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` giống web (mục 1.4), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web staging, `https://staging.classail.live` (nút "Mở Aquora", quên mật khẩu, điều khoản trỏ về web).
 4. Production branch: `main`. Sau khi có địa chỉ:

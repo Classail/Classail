@@ -115,7 +115,7 @@ Vì sao cần: sau Cloudflare, `X-Forwarded-For` mà API thấy qua `TRUST_PROXY
 
 Production dùng **project Vercel thứ hai**, không dùng chung project với staging, để biến môi trường của production không bao giờ lọt vào bản xem trước của PR.
 
-1. **Add New → Project**, import lại repo `namdin05/Aquora`, tên `aquora-web-prod`.
+1. **Add New → Project**, import lại repo `namdin05/Classail`, tên `aquora-web-prod`.
 2. **Root Directory:** `apps/web`; Framework: Next.js; Node 24.
 3. **Settings → Git → Production Branch:** `release`.
 4. **Settings → Git → Ignored Build Step**, chọn **Custom**, lệnh dưới để project này chỉ build nhánh `release` (PR và `main` đã có project staging lo):
