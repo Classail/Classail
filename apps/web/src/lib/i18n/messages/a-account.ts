@@ -91,25 +91,25 @@ export const aAccount = defineMessages(
       to: 'Đến:',
       subject: 'Tiêu đề:',
       footer:
-        'Aquora · Quiz cho lớp học. Bạn nhận email này vì địa chỉ của bạn được dùng ở Aquora. Nếu không phải bạn, hãy bỏ qua email.',
+        'Classail · Quiz cho lớp học. Bạn nhận email này vì địa chỉ của bạn được dùng ở Classail. Nếu không phải bạn, hãy bỏ qua email.',
       demo: 'Đây là bản xem trước trong demo; ứng dụng chưa gửi email thật.',
       invitation: {
         tag: 'Mời vào tổ chức, email đã có tài khoản',
         subject:
-          'Trung tâm Tin học, Trường ĐH Khoa học Tự nhiên mời bạn vào Aquora',
+          'Trung tâm Tin học, Trường ĐH Khoa học Tự nhiên mời bạn vào Classail',
         title:
           'Bạn được mời vào Trung tâm Tin học, Trường ĐH Khoa học Tự nhiên',
         body1:
           'Lương Hải Yến đã mời bạn tham gia tổ chức với vai trò Giảng viên.',
         body2:
-          'Chấp nhận hoặc từ chối trong Aquora. Lời mời hết hạn sau 7 ngày.',
+          'Chấp nhận hoặc từ chối trong Classail. Lời mời hết hạn sau 7 ngày.',
         cta: 'Xem lời mời',
         note: 'Bạn cũng thấy lời mời này ở mục Thông báo trong ứng dụng.',
       },
       activation: {
         tag: 'Mời và kích hoạt, email chưa có tài khoản',
-        subject: 'Kích hoạt tài khoản Aquora của bạn',
-        title: 'Tài khoản Aquora của bạn đã sẵn sàng',
+        subject: 'Kích hoạt tài khoản Classail của bạn',
+        title: 'Tài khoản Classail của bạn đã sẵn sàng',
         body1:
           'Trung tâm Tin học, Trường ĐH Khoa học Tự nhiên đã tạo tài khoản cho bạn. Kích hoạt để đặt tên hiển thị và mật khẩu, rồi chấp nhận hoặc từ chối lời mời.',
         body2: 'Liên kết kích hoạt có hiệu lực 7 ngày.',
@@ -118,7 +118,7 @@ export const aAccount = defineMessages(
       },
       verify: {
         tag: 'Xác minh email khi đăng ký',
-        subject: 'Xác minh email Aquora',
+        subject: 'Xác minh email Classail',
         title: 'Xác minh địa chỉ email của bạn',
         body1:
           'Bấm nút dưới đây để hoàn tất đăng ký. Bạn cần xác minh trước khi soạn quiz hoặc làm bài.',
@@ -128,7 +128,7 @@ export const aAccount = defineMessages(
       },
       reset: {
         tag: 'Khôi phục mật khẩu',
-        subject: 'Đặt lại mật khẩu Aquora',
+        subject: 'Đặt lại mật khẩu Classail',
         title: 'Đặt lại mật khẩu',
         body1:
           'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản này. Bấm nút dưới đây để chọn mật khẩu mới.',
@@ -229,24 +229,25 @@ export const aAccount = defineMessages(
       to: 'To:',
       subject: 'Subject:',
       footer:
-        "Aquora · Quizzes for the classroom. You're receiving this email because your address was used on Aquora. If this wasn't you, ignore this email.",
+        "Classail · Quizzes for the classroom. You're receiving this email because your address was used on Classail. If this wasn't you, ignore this email.",
       demo: "This is a demo preview; the app doesn't send real emails yet.",
       invitation: {
         tag: 'Organization invitation, email already has an account',
         subject:
-          'Trung tâm Tin học, Trường ĐH Khoa học Tự nhiên invited you to Aquora',
+          'Trung tâm Tin học, Trường ĐH Khoa học Tự nhiên invited you to Classail',
         title:
           "You've been invited to Trung tâm Tin học, Trường ĐH Khoa học Tự nhiên",
         body1:
           'Lương Hải Yến invited you to join the organization as a Teacher.',
-        body2: 'Accept or decline in Aquora. The invitation expires in 7 days.',
+        body2:
+          'Accept or decline in Classail. The invitation expires in 7 days.',
         cta: 'View invitation',
         note: "You'll also see this invitation under Notifications in the app.",
       },
       activation: {
         tag: 'Invitation and activation, email has no account yet',
-        subject: 'Activate your Aquora account',
-        title: 'Your Aquora account is ready',
+        subject: 'Activate your Classail account',
+        title: 'Your Classail account is ready',
         body1:
           'Trung tâm Tin học, Trường ĐH Khoa học Tự nhiên created an account for you. Activate it to set your display name and password, then accept or decline the invitation.',
         body2: 'The activation link is valid for 7 days.',
@@ -255,7 +256,7 @@ export const aAccount = defineMessages(
       },
       verify: {
         tag: 'Email verification at sign-up',
-        subject: 'Verify your Aquora email',
+        subject: 'Verify your Classail email',
         title: 'Verify your email address',
         body1:
           'Select the button below to finish signing up. You need to verify before creating quizzes or taking them.',
@@ -265,7 +266,7 @@ export const aAccount = defineMessages(
       },
       reset: {
         tag: 'Password recovery',
-        subject: 'Reset your Aquora password',
+        subject: 'Reset your Classail password',
         title: 'Reset password',
         body1:
           'We received a request to reset the password for this account. Select the button below to choose a new password.',

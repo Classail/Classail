@@ -21,7 +21,7 @@ export const DEV_ACCOUNTS = [
   },
   {
     id: fixedId(37),
-    name: 'Đội vận hành Aquora', // i18n-ignore
+    name: 'Đội vận hành Classail', // i18n-ignore
     email: 'vanhanh@hcmus.edu.vn',
     note: 'Quản trị nền tảng, có quiz chờ duyệt và báo cáo', // i18n-ignore
   },

@@ -326,7 +326,7 @@ export class SaveSystemNoticeDto implements SaveSystemNoticeRequest {
   level!: SystemNoticeLevel;
 
   @ApiProperty({
-    example: 'Aquora bảo trì từ 22:00 đến 23:00 tối nay.',
+    example: 'Classail bảo trì từ 22:00 đến 23:00 tối nay.',
     maxLength: NOTICE_TEXT_MAX_LENGTH,
   })
   @Transform(trim)
@@ -338,7 +338,7 @@ export class SaveSystemNoticeDto implements SaveSystemNoticeRequest {
   textVi!: string;
 
   @ApiProperty({
-    example: 'Aquora will be under maintenance from 22:00 to 23:00 tonight.',
+    example: 'Classail will be under maintenance from 22:00 to 23:00 tonight.',
     maxLength: NOTICE_TEXT_MAX_LENGTH,
   })
   @Transform(trim)

@@ -7,7 +7,7 @@ export const aShell = defineMessages(
     authArtTitle: 'Hỏi cả lớp trong một phút, biết ngay ai đã hiểu.',
     authArtText: 'Chiếu câu hỏi lên bảng, cả lớp trả lời ngay trên điện thoại.',
     navigation: 'Điều hướng',
-    backToEnter: 'Về trang vào Aquora',
+    backToEnter: 'Về trang vào Classail',
     teacherNav: {
       quiz: 'Quiz',
       activities: 'Hoạt động',
@@ -116,7 +116,7 @@ export const aShell = defineMessages(
     authArtText:
       'Put the question on the screen; everyone answers on their phone.',
     navigation: 'Navigation',
-    backToEnter: 'Back to the Aquora start page',
+    backToEnter: 'Back to the Classail start page',
     teacherNav: {
       quiz: 'Quizzes',
       activities: 'Activities',

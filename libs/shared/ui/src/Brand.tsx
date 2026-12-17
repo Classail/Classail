@@ -141,7 +141,7 @@ export function Wordmark({ size = 24 }: { size?: number }) {
         color: 'var(--brand-word-ink, #043042)',
       }}
     >
-      Aquora
+      Classail
     </span>
   );
 }

@@ -8,7 +8,7 @@ export const gHelp = defineMessages(
   {
     title: 'Trợ giúp',
     intro:
-      'Hướng dẫn ngắn các việc thường làm trên Aquora. Chọn nhóm phù hợp với bạn.',
+      'Hướng dẫn ngắn các việc thường làm trên Classail. Chọn nhóm phù hợp với bạn.',
     tabsLabel: 'Nhóm hướng dẫn',
     tab: {
       teacher: 'Giảng viên',
@@ -60,7 +60,7 @@ export const gHelp = defineMessages(
         s3: 'Trang theo dõi cho biết ai Đã nộp, Đang làm, Chưa bắt đầu hay Chưa kích hoạt. Bấm Gửi lại email cho người chưa kích hoạt.',
         s4: 'Tới hạn thì bấm Đóng bài. Bài đang làm được chốt với các câu đã trả lời, và lúc này sinh viên mới thấy điểm và đáp án. Bài đã đóng vẫn mở lại được: bấm Mở lại để người chưa làm kịp làm tiếp.',
         s5: 'Điểm vào Bảng điểm trên trang lớp theo thang 10; bấm Xuất Excel (.xlsx) để tải về.',
-        tip: 'Mỗi tài khoản làm một lượt, không giới hạn giờ. Aquora không tự đóng bài theo hạn: hãy báo hạn cho lớp và tự bấm Đóng bài.',
+        tip: 'Mỗi tài khoản làm một lượt, không giới hạn giờ. Classail không tự đóng bài theo hạn: hãy báo hạn cho lớp và tự bấm Đóng bài.',
       },
     },
     learner: {
@@ -68,7 +68,7 @@ export const gHelp = defineMessages(
       note: 'Tài khoản sinh viên được tạo khi giảng viên nhập danh sách lớp. Tài khoản tự đăng ký là tài khoản cá nhân, chưa vào lớp được cho tới khi trường mời bạn làm Người học.',
       activate: {
         title: 'Kích hoạt tài khoản',
-        s1: 'Mở email "Kích hoạt tài khoản Aquora của bạn" và bấm Kích hoạt tài khoản. Liên kết dùng được trong 7 ngày.',
+        s1: 'Mở email "Kích hoạt tài khoản Classail của bạn" và bấm Kích hoạt tài khoản. Liên kết dùng được trong 7 ngày.',
         s2: 'Nhập Tên hiển thị và Mật khẩu (ít nhất 8 ký tự), bấm Kích hoạt và tiếp tục. Bạn được đăng nhập ngay.',
         s3: 'Liên kết đã hết hạn hoặc đã dùng: nhập email ở trang đó và bấm Gửi lại email kích hoạt (tối đa 5 lần mỗi giờ), hoặc nhờ giảng viên gửi lại.',
         tip: 'Không thấy email thì xem thư mục Spam hoặc Quảng cáo.',
@@ -88,7 +88,7 @@ export const gHelp = defineMessages(
       },
       live: {
         title: 'Vào live',
-        s1: 'Ở trang đầu của Aquora, nhập Mã PIN 6 số giảng viên chiếu rồi bấm Vào phòng, hoặc quét mã QR trên màn chiếu.',
+        s1: 'Ở trang đầu của Classail, nhập Mã PIN 6 số giảng viên chiếu rồi bấm Vào phòng, hoặc quét mã QR trên màn chiếu.',
         s2: 'Nhập Tên hiển thị (tối đa 16 ký tự), chọn nhân vật nếu muốn, rồi bấm Vào phòng. Live của lớp hỏi thêm thông tin như MSSV và Họ tên; đăng nhập trước để điền sẵn.',
         s3: 'Trả lời trên máy của bạn khi câu hỏi hiện lên. Kết quả và bảng xếp hạng hiện khi phiên kết thúc.',
       },
@@ -127,7 +127,7 @@ export const gHelp = defineMessages(
   {
     title: 'Help',
     intro:
-      'Short guides for common tasks in Aquora. Pick the group that fits you.',
+      'Short guides for common tasks in Classail. Pick the group that fits you.',
     tabsLabel: 'Guide groups',
     tab: {
       teacher: 'Teachers',
@@ -179,7 +179,7 @@ export const gHelp = defineMessages(
         s3: 'The tracking page shows who has Submitted, is In progress, has Not started or is Not activated. Select Resend email for people who are not activated.',
         s4: 'When the due date comes, select Close assignment. Attempts in progress are locked with the answers given so far, and only then do students see their scores and answers. A closed assignment can still be reopened: select Reopen so students who missed it can finish.',
         s5: 'Scores go to the Gradebook on the class page, out of 10; select Export Excel (.xlsx) to download them.',
-        tip: 'Each account gets one attempt with no time limit. Aquora does not close assignments on a due date: tell the class the deadline and close the assignment yourself.',
+        tip: 'Each account gets one attempt with no time limit. Classail does not close assignments on a due date: tell the class the deadline and close the assignment yourself.',
       },
     },
     learner: {
@@ -187,7 +187,7 @@ export const gHelp = defineMessages(
       note: 'Your student account is created when your teacher imports the class list. An account you sign up for yourself is a personal account and cannot join classes until your school invites you as a learner.',
       activate: {
         title: 'Activate your account',
-        s1: 'Open the email "Kích hoạt tài khoản Aquora của bạn" and select the activation button. The link works for 7 days.',
+        s1: 'Open the email "Kích hoạt tài khoản Classail của bạn" and select the activation button. The link works for 7 days.',
         s2: 'Enter a display name and a password (at least 8 characters), then select Activate and continue. You are signed in right away.',
         s3: 'If the link has expired or was already used, enter your email on that page and select Resend activation email (up to 5 times an hour), or ask your teacher to resend it.',
         tip: "If you can't find the email, check your Spam or Promotions folder.",
@@ -207,7 +207,7 @@ export const gHelp = defineMessages(
       },
       live: {
         title: 'Join a live session',
-        s1: 'On the Aquora start page, enter the 6-digit PIN your teacher shows and select Join, or scan the QR code on the screen.',
+        s1: 'On the Classail start page, enter the 6-digit PIN your teacher shows and select Join, or scan the QR code on the screen.',
         s2: 'Enter a display name (up to 16 characters), pick a character if you like, then select Join room. A class live also asks for details such as your student ID and full name; sign in first to fill them in.',
         s3: 'Answer on your device when each question appears. Results and the leaderboard appear when the session ends.',
       },

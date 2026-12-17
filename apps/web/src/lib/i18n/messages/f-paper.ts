@@ -127,7 +127,7 @@ export const fPaper = defineMessages(
       examTitle: 'Xuất PDF đề thi theo mã đề',
       examText: 'Mỗi mã đề có thứ tự câu và lựa chọn riêng (không in đáp án).',
       examButton: 'Đề mã {code} (PDF)',
-      sheetTitle: 'Xuất PDF phiếu trả lời Aquora',
+      sheetTitle: 'Xuất PDF phiếu trả lời Classail',
       sheetText:
         'Mẫu A4 chuẩn gồm 4 mốc góc nhận dạng, vùng QR và lưới tô MSSV, mã đề.',
       blankSheet: 'Phiếu trống (1 trang)',
@@ -311,7 +311,7 @@ export const fPaper = defineMessages(
       examText:
         'Each version has its own question and option order (answers not printed).',
       examButton: 'Version {code} test (PDF)',
-      sheetTitle: 'Export Aquora answer sheet PDF',
+      sheetTitle: 'Export Classail answer sheet PDF',
       sheetText:
         'Standard A4 template with 4 corner markers, a QR area and bubble grids for student ID and test version.',
       blankSheet: 'Blank sheet (1 page)',

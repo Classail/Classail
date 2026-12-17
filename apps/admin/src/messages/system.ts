@@ -269,7 +269,7 @@ export const system = defineMessages(
       },
       forbidden: {
         title: 'Chỉ quản trị nền tảng xem được',
-        text: 'Tài khoản này không có quyền quản trị nền tảng Aquora.',
+        text: 'Tài khoản này không có quyền quản trị nền tảng Classail.',
       },
     },
     accounts: {
@@ -432,12 +432,12 @@ export const system = defineMessages(
     },
     notices: {
       title: 'Thông báo hệ thống',
-      sub: 'Dải thông báo bảo trì, sự cố hiện trên trang Aquora',
+      sub: 'Dải thông báo bảo trì, sự cố hiện trên trang Classail',
       create: 'Tạo thông báo',
       loadFailed: 'Chưa tải được danh sách thông báo',
       empty: 'Chưa có thông báo nào',
       emptyText:
-        'Tạo thông báo khi cần báo bảo trì hay sự cố. Dải thông báo hiện ở đầu trang Aquora trong giờ hiệu lực.',
+        'Tạo thông báo khi cần báo bảo trì hay sự cố. Dải thông báo hiện ở đầu trang Classail trong giờ hiệu lực.',
       count: '{count} thông báo',
       col: {
         level: 'Mức',
@@ -492,7 +492,7 @@ export const system = defineMessages(
       },
       removeDialog: {
         title: 'Gỡ thông báo này?',
-        text: 'Dải thông báo thôi hiện ngay trên trang Aquora. Thông báo vẫn nằm trong danh sách để xem lại, không bật lại được.',
+        text: 'Dải thông báo thôi hiện ngay trên trang Classail. Thông báo vẫn nằm trong danh sách để xem lại, không bật lại được.',
         confirm: 'Gỡ thông báo',
       },
       toast: {
@@ -504,19 +504,19 @@ export const system = defineMessages(
     },
     lti: {
       title: 'Tích hợp LMS',
-      sub: 'Mở bài Aquora từ Moodle, Canvas và các LMS hỗ trợ LTI 1.3; điểm tự gửi về sổ điểm khi đóng bài. Bật tắt và thêm LMS ở đây, không cần sửa code.',
+      sub: 'Mở bài Classail từ Moodle, Canvas và các LMS hỗ trợ LTI 1.3; điểm tự gửi về sổ điểm khi đóng bài. Bật tắt và thêm LMS ở đây, không cần sửa code.',
       loadFailed: 'Không tải được cấu hình tích hợp LMS.',
       master: {
         title: 'Công tắc chung',
-        on: 'Đang bật: LMS đã khai báo và đang bật mở được Aquora.',
-        off: 'Đang tắt: mọi LMS thấy trang báo tích hợp tạm tắt; Aquora không gửi điểm.',
+        on: 'Đang bật: LMS đã khai báo và đang bật mở được Classail.',
+        off: 'Đang tắt: mọi LMS thấy trang báo tích hợp tạm tắt; Classail không gửi điểm.',
         label: 'Bật tích hợp LMS',
         updatedAt: 'Đổi lần cuối {time}',
         toastOn: 'Đã bật tích hợp LMS.',
         toastOff: 'Đã tắt tích hợp LMS.',
       },
       tool: {
-        title: 'Thông tin của Aquora cho LMS',
+        title: 'Thông tin của Classail cho LMS',
         text: 'Dán các địa chỉ này vào trang đăng ký công cụ LTI 1.3 của LMS (Moodle: Quản trị trang > Plugin > Hoạt động > Công cụ ngoài > Cấu hình thủ công).',
         launchUrl: 'Tool URL, Redirection URI, Deep Linking URL',
         loginUrl: 'Initiate login URL',
@@ -525,7 +525,7 @@ export const system = defineMessages(
         copied: 'Đã chép.',
         missingTitle: 'Máy chủ chưa có khoá LTI',
         missingText:
-          'Đặt LTI_PRIVATE_KEY, LTI_KEY_ID, LTI_TOOL_URL trong biến môi trường của API (docs/backend/lti.md). Chưa có khoá thì LMS không mở được Aquora dù công tắc bật.',
+          'Đặt LTI_PRIVATE_KEY, LTI_KEY_ID, LTI_TOOL_URL trong biến môi trường của API (docs/backend/lti.md). Chưa có khoá thì LMS không mở được Classail dù công tắc bật.',
       },
       platforms: {
         title: 'LMS đã khai báo',
@@ -871,7 +871,7 @@ export const system = defineMessages(
       },
       forbidden: {
         title: 'Platform admins only',
-        text: 'This account isn’t an Aquora platform admin.',
+        text: 'This account isn’t an Classail platform admin.',
       },
     },
     accounts: {
@@ -1034,12 +1034,12 @@ export const system = defineMessages(
     },
     notices: {
       title: 'System notices',
-      sub: 'Maintenance and incident banners shown on the Aquora site',
+      sub: 'Maintenance and incident banners shown on the Classail site',
       create: 'Create notice',
       loadFailed: "Couldn't load notices",
       empty: 'No notices yet',
       emptyText:
-        'Create a notice to announce maintenance or an incident. The banner shows at the top of the Aquora site while it is active.',
+        'Create a notice to announce maintenance or an incident. The banner shows at the top of the Classail site while it is active.',
       count: '{count, plural, one {# notice} other {# notices}}',
       col: {
         level: 'Level',
@@ -1094,7 +1094,7 @@ export const system = defineMessages(
       },
       removeDialog: {
         title: 'Remove this notice?',
-        text: "The banner disappears from the Aquora site right away. The notice stays in the list for reference and can't be turned back on.",
+        text: "The banner disappears from the Classail site right away. The notice stays in the list for reference and can't be turned back on.",
         confirm: 'Remove notice',
       },
       toast: {
@@ -1106,19 +1106,19 @@ export const system = defineMessages(
     },
     lti: {
       title: 'LMS integration',
-      sub: 'Open Aquora assignments from Moodle, Canvas and other LTI 1.3 LMSs; grades go back to the gradebook when an assignment closes. Turn it on or off and add LMSs here, no code changes needed.',
+      sub: 'Open Classail assignments from Moodle, Canvas and other LTI 1.3 LMSs; grades go back to the gradebook when an assignment closes. Turn it on or off and add LMSs here, no code changes needed.',
       loadFailed: "Couldn't load the LMS integration settings.",
       master: {
         title: 'Main switch',
-        on: 'On: LMSs that are added and turned on can open Aquora.',
-        off: "Off: every LMS sees a page saying the integration is paused; Aquora doesn't send grades.",
+        on: 'On: LMSs that are added and turned on can open Classail.',
+        off: "Off: every LMS sees a page saying the integration is paused; Classail doesn't send grades.",
         label: 'Turn on LMS integration',
         updatedAt: 'Last changed {time}',
         toastOn: 'LMS integration turned on.',
         toastOff: 'LMS integration turned off.',
       },
       tool: {
-        title: 'Aquora details for your LMS',
+        title: 'Classail details for your LMS',
         text: "Paste these URLs into the LMS's LTI 1.3 tool registration page (Moodle: Site administration > Plugins > Activity modules > External tool > Configure a tool manually).",
         launchUrl: 'Tool URL, Redirection URI, Deep Linking URL',
         loginUrl: 'Initiate login URL',
@@ -1127,7 +1127,7 @@ export const system = defineMessages(
         copied: 'Copied.',
         missingTitle: "The server doesn't have an LTI key yet",
         missingText:
-          "Set LTI_PRIVATE_KEY, LTI_KEY_ID and LTI_TOOL_URL in the API's environment (docs/backend/lti.md). Without a key, LMSs can't open Aquora even when the switch is on.",
+          "Set LTI_PRIVATE_KEY, LTI_KEY_ID and LTI_TOOL_URL in the API's environment (docs/backend/lti.md). Without a key, LMSs can't open Classail even when the switch is on.",
       },
       platforms: {
         title: 'Added LMSs',
@@ -1178,7 +1178,7 @@ export const system = defineMessages(
           'One domain per line, subdomains included (hcmus.edu.vn also accepts fit.hcmus.edu.vn). Other emails are rejected.',
         orgId: 'Organization ID for learners (optional)',
         orgHint:
-          "Learners who open Aquora from this LMS join this organization as Learners when the assignment isn't in a class. Leave empty to skip.",
+          "Learners who open Classail from this LMS join this organization as Learners when the assignment isn't in a class. Leave empty to skip.",
         orgPlaceholder: "The organization's UUID",
         enabled: 'Turn on this LMS',
         save: 'Save',

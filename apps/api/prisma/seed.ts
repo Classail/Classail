@@ -101,7 +101,7 @@ const PEOPLE: Person[] = [
   { key: 'canhan', name: 'Trịnh Bảo Châu', email: 'canhan@hcmus.edu.vn' },
   {
     key: 'vanhanh',
-    name: 'Đội vận hành Aquora',
+    name: 'Đội vận hành Classail',
     email: 'vanhanh@hcmus.edu.vn',
   },
   { key: 'phong', name: 'Ngô Thanh Phong', email: 'phong.nt@hcmus.edu.vn' },

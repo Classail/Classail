@@ -127,7 +127,7 @@ export const fEssay = defineMessages(
       tabPages: 'Trang chờ xử lý ({count})',
       emptyTitle: 'Chưa có bài làm',
       emptyText:
-        'Dùng app Aquora dành cho giảng viên để chụp từng trang phiếu tự luận; các trang được gom theo MSSV.',
+        'Dùng app Classail dành cho giảng viên để chụp từng trang phiếu tự luận; các trang được gom theo MSSV.',
       view: 'Xem',
       grade: 'Chấm',
       noPagesTitle: 'Không có trang chờ',
@@ -310,7 +310,7 @@ export const fEssay = defineMessages(
       tabPages: 'Pending pages ({count})',
       emptyTitle: 'No scripts yet',
       emptyText:
-        'Use the Aquora teacher app to capture each page of the essay sheet; pages are grouped by student ID.',
+        'Use the Classail teacher app to capture each page of the essay sheet; pages are grouped by student ID.',
       view: 'View',
       grade: 'Grade',
       noPagesTitle: 'No pending pages',

@@ -40,8 +40,8 @@ const ORG_ADMIN: AuthUser = {
 const row = (patch: Partial<NoticeRow> = {}): NoticeRow => ({
   id: NOTICE_ID,
   level: 'WARNING',
-  textVi: 'Aquora bảo trì từ 22:00 đến 23:00 tối nay.',
-  textEn: 'Aquora will be under maintenance from 22:00 to 23:00 tonight.',
+  textVi: 'Classail bảo trì từ 22:00 đến 23:00 tối nay.',
+  textEn: 'Classail will be under maintenance from 22:00 to 23:00 tonight.',
   startsAt: at(-1),
   endsAt: at(1),
   orgId: null,
@@ -59,8 +59,8 @@ const dto = (patch: Partial<SaveSystemNoticeDto> = {}): SaveSystemNoticeDto =>
     {},
     {
       level: 'WARNING' as const,
-      textVi: 'Aquora bảo trì từ 22:00 đến 23:00 tối nay.',
-      textEn: 'Aquora will be under maintenance from 22:00 to 23:00 tonight.',
+      textVi: 'Classail bảo trì từ 22:00 đến 23:00 tối nay.',
+      textEn: 'Classail will be under maintenance from 22:00 to 23:00 tonight.',
       startsAt: at(1).toISOString(),
       endsAt: at(2).toISOString(),
     },
@@ -189,8 +189,8 @@ describe('SystemNoticesService (F72, RB-120)', () => {
     expect(views[1]).toEqual({
       id: '2',
       level: 'WARNING',
-      textVi: 'Aquora bảo trì từ 22:00 đến 23:00 tối nay.',
-      textEn: 'Aquora will be under maintenance from 22:00 to 23:00 tonight.',
+      textVi: 'Classail bảo trì từ 22:00 đến 23:00 tối nay.',
+      textEn: 'Classail will be under maintenance from 22:00 to 23:00 tonight.',
       startsAt: at(-1).toISOString(),
       endsAt: at(1).toISOString(),
       orgId: null,
@@ -258,8 +258,8 @@ describe('SystemNoticesService (F72, RB-120)', () => {
         id: NOTICE_ID,
         level: 'WARNING',
         text: {
-          vi: 'Aquora bảo trì từ 22:00 đến 23:00 tối nay.',
-          en: 'Aquora will be under maintenance from 22:00 to 23:00 tonight.',
+          vi: 'Classail bảo trì từ 22:00 đến 23:00 tối nay.',
+          en: 'Classail will be under maintenance from 22:00 to 23:00 tonight.',
         },
         endsAt: at(1).toISOString(),
       },

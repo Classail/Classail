@@ -39,8 +39,8 @@ const warning: ActiveSystemNotice = {
   id: 'n-warning',
   level: 'WARNING',
   text: {
-    vi: 'Aquora bảo trì từ 22:00 đến 23:00 tối nay.',
-    en: 'Aquora will be under maintenance from 22:00 to 23:00 tonight.',
+    vi: 'Classail bảo trì từ 22:00 đến 23:00 tối nay.',
+    en: 'Classail will be under maintenance from 22:00 to 23:00 tonight.',
   },
   endsAt: inHours(2),
 };
@@ -73,7 +73,7 @@ describe('SystemNotices (F72, RB-120)', () => {
   it('hiện thông báo theo ngôn ngữ, WARNING là alert, INFO là status', async () => {
     render(<SystemNotices />);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Cảnh báo: Aquora bảo trì từ 22:00 đến 23:00 tối nay.',
+      'Cảnh báo: Classail bảo trì từ 22:00 đến 23:00 tối nay.',
     );
     expect(screen.getByRole('status')).toHaveTextContent(
       'Thông báo: Khoa CNTT HCMUS cập nhật lịch thi CSC10004.',
@@ -82,7 +82,7 @@ describe('SystemNotices (F72, RB-120)', () => {
 
     act(() => useLocale.getState().setLocale('en'));
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Warning: Aquora will be under maintenance from 22:00 to 23:00 tonight.',
+      'Warning: Classail will be under maintenance from 22:00 to 23:00 tonight.',
     );
   });
 

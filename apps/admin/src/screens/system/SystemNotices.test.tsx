@@ -47,8 +47,8 @@ const ORG_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const notice = (patch: Partial<SystemNoticeView> = {}): SystemNoticeView => ({
   id: 'n-1',
   level: 'WARNING',
-  textVi: 'Aquora bảo trì từ 22:00 đến 23:00 tối nay.',
-  textEn: 'Aquora will be under maintenance from 22:00 to 23:00 tonight.',
+  textVi: 'Classail bảo trì từ 22:00 đến 23:00 tối nay.',
+  textEn: 'Classail will be under maintenance from 22:00 to 23:00 tonight.',
   startsAt: '2026-12-10T15:00:00.000Z',
   endsAt: '2026-12-10T16:00:00.000Z',
   orgId: null,
@@ -83,10 +83,10 @@ const rowOf = (text: string) =>
 describe('SystemNotices (F72)', () => {
   it('liệt kê thông báo với mức, phạm vi, trạng thái; chỉ sửa được khi chưa kết thúc, gỡ được khi chưa gỡ', async () => {
     render(<SystemNotices />);
-    await screen.findByText('Aquora bảo trì từ 22:00 đến 23:00 tối nay.');
+    await screen.findByText('Classail bảo trì từ 22:00 đến 23:00 tối nay.');
     expect(screen.getByText('4 thông báo')).toBeInTheDocument();
 
-    const active = rowOf('Aquora bảo trì từ 22:00 đến 23:00 tối nay.');
+    const active = rowOf('Classail bảo trì từ 22:00 đến 23:00 tối nay.');
     expect(within(active).getByText('Cảnh báo')).toBeInTheDocument();
     expect(within(active).getByText('Đang hiện')).toBeInTheDocument();
     expect(within(active).getByText('Mọi người dùng')).toBeInTheDocument();
@@ -138,17 +138,17 @@ describe('SystemNotices (F72)', () => {
 
     fireEvent.click(d.getByLabelText(/Cảnh báo/));
     fireEvent.change(d.getByLabelText('Nội dung tiếng Việt'), {
-      target: { value: 'Aquora bảo trì tối nay.' },
+      target: { value: 'Classail bảo trì tối nay.' },
     });
-    expect(d.getByText('23/300 ký tự')).toBeInTheDocument();
+    expect(d.getByText('25/300 ký tự')).toBeInTheDocument();
     fireEvent.change(d.getByLabelText('Nội dung tiếng Anh'), {
-      target: { value: 'Aquora maintenance tonight.' },
+      target: { value: 'Classail maintenance tonight.' },
     });
 
     const previews = d.getAllByTestId('notice-preview');
     expect(previews).toHaveLength(2);
-    expect(previews[0]).toHaveTextContent('Aquora bảo trì tối nay.');
-    expect(previews[1]).toHaveTextContent('Aquora maintenance tonight.');
+    expect(previews[0]).toHaveTextContent('Classail bảo trì tối nay.');
+    expect(previews[1]).toHaveTextContent('Classail maintenance tonight.');
     // Bản xem trước không phải vùng thông báo trực tiếp.
     expect(d.queryByRole('alert')).toBeNull();
 
@@ -172,8 +172,8 @@ describe('SystemNotices (F72)', () => {
     await waitFor(() => expect(createFn).toHaveBeenCalledTimes(1));
     expect(createFn).toHaveBeenCalledWith({
       level: 'WARNING',
-      textVi: 'Aquora bảo trì tối nay.',
-      textEn: 'Aquora maintenance tonight.',
+      textVi: 'Classail bảo trì tối nay.',
+      textEn: 'Classail maintenance tonight.',
       startsAt: new Date('2026-12-10T22:00').toISOString(),
       endsAt: new Date('2026-12-10T23:00').toISOString(),
       orgId: null,
@@ -181,12 +181,12 @@ describe('SystemNotices (F72)', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
-    expect(screen.getByText('Aquora bảo trì tối nay.')).toBeInTheDocument();
+    expect(screen.getByText('Classail bảo trì tối nay.')).toBeInTheDocument();
   });
 
   it('id tổ chức sai định dạng hay không tồn tại thì báo ở ô', async () => {
     render(<SystemNotices />);
-    await screen.findByText('Aquora bảo trì từ 22:00 đến 23:00 tối nay.');
+    await screen.findByText('Classail bảo trì từ 22:00 đến 23:00 tối nay.');
     fireEvent.click(screen.getByRole('button', { name: 'Tạo thông báo' }));
     const d = within(screen.getByRole('dialog'));
     fireEvent.change(d.getByLabelText('Nội dung tiếng Việt'), {
@@ -221,47 +221,47 @@ describe('SystemNotices (F72)', () => {
       notice({ ...body, id, state: 'ACTIVE' }),
     );
     render(<SystemNotices />);
-    await screen.findByText('Aquora bảo trì từ 22:00 đến 23:00 tối nay.');
+    await screen.findByText('Classail bảo trì từ 22:00 đến 23:00 tối nay.');
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Sửa thông báo: Aquora bảo trì từ 22:00 đến 23:00 tối nay.',
+        name: 'Sửa thông báo: Classail bảo trì từ 22:00 đến 23:00 tối nay.',
       }),
     );
     const d = within(
       screen.getByRole('dialog', { name: 'Sửa thông báo hệ thống' }),
     );
     expect(d.getByLabelText('Nội dung tiếng Việt')).toHaveValue(
-      'Aquora bảo trì từ 22:00 đến 23:00 tối nay.',
+      'Classail bảo trì từ 22:00 đến 23:00 tối nay.',
     );
     expect(d.getByLabelText('Bắt đầu')).toHaveValue(
       toLocalInput(new Date('2026-12-10T15:00:00.000Z')),
     );
     fireEvent.change(d.getByLabelText('Nội dung tiếng Việt'), {
-      target: { value: 'Aquora bảo trì từ 22:30.' },
+      target: { value: 'Classail bảo trì từ 22:30.' },
     });
     fireEvent.click(d.getByRole('button', { name: 'Lưu thông báo' }));
     await waitFor(() =>
       expect(updateFn).toHaveBeenCalledWith(
         'n-1',
         expect.objectContaining({
-          textVi: 'Aquora bảo trì từ 22:30.',
+          textVi: 'Classail bảo trì từ 22:30.',
           startsAt: '2026-12-10T15:00:00.000Z',
           endsAt: '2026-12-10T16:00:00.000Z',
         }),
       ),
     );
     expect(
-      await screen.findByText('Aquora bảo trì từ 22:30.'),
+      await screen.findByText('Classail bảo trì từ 22:30.'),
     ).toBeInTheDocument();
   });
 
   it('gỡ thông báo phải xác nhận; sau khi gỡ, trạng thái đổi thành Đã gỡ', async () => {
     removeFn.mockResolvedValue(notice({ state: 'REMOVED' }));
     render(<SystemNotices />);
-    await screen.findByText('Aquora bảo trì từ 22:00 đến 23:00 tối nay.');
+    await screen.findByText('Classail bảo trì từ 22:00 đến 23:00 tối nay.');
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Gỡ thông báo: Aquora bảo trì từ 22:00 đến 23:00 tối nay.',
+        name: 'Gỡ thông báo: Classail bảo trì từ 22:00 đến 23:00 tối nay.',
       }),
     );
     const dialog = screen.getByRole('dialog', { name: 'Gỡ thông báo này?' });
@@ -273,7 +273,7 @@ describe('SystemNotices (F72)', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
-    const row = rowOf('Aquora bảo trì từ 22:00 đến 23:00 tối nay.');
+    const row = rowOf('Classail bảo trì từ 22:00 đến 23:00 tối nay.');
     expect(within(row).getByText('Đã gỡ')).toBeInTheDocument();
   });
 });

@@ -13,9 +13,9 @@ import '@/styles/globals.css';
 
 // Metadata tĩnh phía máy chủ, chưa biết ngôn ngữ người dùng: giữ tiếng Việt.
 export const metadata: Metadata = {
-  title: 'Aquora · Quiz cho lớp học', // i18n-ignore
+  title: 'Classail · Quiz cho lớp học', // i18n-ignore
   description:
-    'Aquora: soạn quiz, tổ chức quiz trực tiếp có PIN và timer, hoặc giao bài cho lớp.', // i18n-ignore
+    'Classail: soạn quiz, tổ chức quiz trực tiếp có PIN và timer, hoặc giao bài cho lớp.', // i18n-ignore
 };
 
 export const viewport: Viewport = {

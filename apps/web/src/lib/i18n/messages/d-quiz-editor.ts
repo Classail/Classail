@@ -95,7 +95,7 @@ export const dQuizEditor = defineMessages(
       text: 'Câu hỏi này sẽ bị gỡ khỏi bản nháp. Các hoạt động đã mở vẫn giữ nội dung cũ.',
     },
     slides: {
-      home: 'Về trang chính Aquora',
+      home: 'Về trang chính Classail',
       done: 'Xong',
       preview: 'Xem trước',
       exportFile: 'Xuất tệp',
@@ -224,7 +224,7 @@ export const dQuizEditor = defineMessages(
       text: 'This question will be removed from the draft. Activities already open keep the old content.',
     },
     slides: {
-      home: 'Back to the Aquora home page',
+      home: 'Back to the Classail home page',
       done: 'Done',
       preview: 'Preview',
       exportFile: 'Export file',

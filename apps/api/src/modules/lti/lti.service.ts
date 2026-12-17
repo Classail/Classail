@@ -187,13 +187,13 @@ export class LtiService {
     if (!flag?.enabled)
       throw new AppError(
         'LTI_DISABLED',
-        'Tích hợp LMS của Aquora đang tắt. Liên hệ quản trị Aquora.',
+        'Tích hợp LMS của Classail đang tắt. Liên hệ quản trị Classail.',
       );
     const cfg = this.keys.config;
     if (!cfg)
       throw new AppError(
         'AUTH_NOT_CONFIGURED',
-        'Máy chủ Aquora chưa cấu hình khoá LTI.',
+        'Máy chủ Classail chưa cấu hình khoá LTI.',
       );
     return cfg;
   }
@@ -202,7 +202,7 @@ export class LtiService {
     if (!platform.enabled)
       throw new AppError(
         'LTI_DISABLED',
-        `Kết nối giữa ${platform.name} và Aquora đang tắt. Liên hệ quản trị Aquora.`,
+        `Kết nối giữa ${platform.name} và Classail đang tắt. Liên hệ quản trị Classail.`,
       );
   }
 
@@ -220,8 +220,8 @@ export class LtiService {
       throw new AppError(
         'UNAUTHENTICATED',
         candidates.length
-          ? 'Client ID không khớp đăng ký của Aquora.'
-          : 'LMS này chưa được đăng ký với Aquora.',
+          ? 'Client ID không khớp đăng ký của Classail.'
+          : 'LMS này chưa được đăng ký với Classail.',
       );
     this.assertPlatformEnabled(found);
     return found;
@@ -232,7 +232,7 @@ export class LtiService {
     if (!platform)
       throw new AppError(
         'UNAUTHENTICATED',
-        'LMS này không còn được đăng ký với Aquora.',
+        'LMS này không còn được đăng ký với Classail.',
       );
     this.assertPlatformEnabled(platform);
     return platform;
@@ -256,7 +256,7 @@ export class LtiService {
     if (deployment && !platform.deploymentIds.includes(deployment))
       throw new AppError(
         'UNAUTHENTICATED',
-        'Deployment ID không khớp đăng ký của Aquora.',
+        'Deployment ID không khớp đăng ký của Classail.',
       );
     const loginHint = str('login_hint');
     const target = str('target_link_uri');
@@ -268,7 +268,7 @@ export class LtiService {
     if (!sameUrl(target, cfg.launchUrl))
       throw new AppError(
         'UNAUTHENTICATED',
-        'target_link_uri không phải địa chỉ của Aquora.',
+        'target_link_uri không phải địa chỉ của Classail.',
       );
 
     const now = this.clock.now();
@@ -368,7 +368,7 @@ export class LtiService {
       throw reject(`message_type ${String(messageType)}`);
     const target = claim<string>('target_link_uri');
     if (typeof target !== 'string' || !sameUrl(target, cfg.launchUrl))
-      throw reject('target_link_uri không phải của Aquora');
+      throw reject('target_link_uri không phải của Classail');
     const roles = claim<unknown>('roles');
     if (!Array.isArray(roles)) throw reject('thiếu roles');
     // Mở hoạt động: bắt buộc resource_link.id (LTI Core 5.3.5). Chọn nội dung: bắt buộc deep_linking_settings với
@@ -401,7 +401,7 @@ export class LtiService {
     if (typeof t.sub !== 'string' || !t.sub)
       throw new AppError(
         'UNAUTHENTICATED',
-        'LMS mở Aquora ở chế độ ẩn danh. Đăng nhập LMS rồi mở lại hoạt động.',
+        'LMS mở Classail ở chế độ ẩn danh. Đăng nhập LMS rồi mở lại hoạt động.',
       );
 
     const context = claim<{ id?: string; title?: string } | undefined>(
@@ -447,13 +447,13 @@ export class LtiService {
     if (!assignmentId || !UUID_RE.test(assignmentId))
       throw new AppError(
         'VALIDATION_FAILED',
-        'Hoạt động trên LMS chưa gắn bài Aquora (tham số aquora_assignment). Giảng viên chọn lại nội dung cho hoạt động.',
+        'Hoạt động trên LMS chưa gắn bài Classail (tham số aquora_assignment). Giảng viên chọn lại nội dung cho hoạt động.',
       );
     const assignment = await this.repo.findAssignment(assignmentId);
     if (!assignment)
       throw new AppError(
         'ASSIGNMENT_NOT_FOUND',
-        'Bài Aquora gắn với hoạt động này không còn tồn tại.',
+        'Bài Classail gắn với hoạt động này không còn tồn tại.',
       );
     const link = await this.repo.upsertResourceLink({
       platformId: platform.id,
@@ -532,25 +532,25 @@ export class LtiService {
     if (!launch.email)
       throw new AppError(
         'UNAUTHENTICATED',
-        `${platform.name} chưa chia sẻ email người dùng với Aquora. Liên hệ quản trị ${platform.name} (quyền riêng tư của công cụ: luôn chia sẻ email).`,
+        `${platform.name} chưa chia sẻ email người dùng với Classail. Liên hệ quản trị ${platform.name} (quyền riêng tư của công cụ: luôn chia sẻ email).`,
       );
     const email = launch.email.trim().toLowerCase();
     if (!emailInDomains(email, platform.emailDomains))
       throw new AppError(
         'NOT_FOUND',
-        `Aquora chỉ nhận email thuộc ${platform.emailDomains.join(', ')} (kể cả tên miền con) từ ${platform.name}.`,
+        `Classail chỉ nhận email thuộc ${platform.emailDomains.join(', ')} (kể cả tên miền con) từ ${platform.name}.`,
       );
     let account = await this.repo.findAccountByEmail(email);
     if (account?.deletedAt)
       throw new AppError(
         'NOT_FOUND',
-        'Tài khoản Aquora trùng email của bạn đã bị xoá.',
+        'Tài khoản Classail trùng email của bạn đã bị xoá.',
       );
     if (account) return account;
     if (!this.supabase.isConfigured)
       throw new AppError(
         'NOT_FOUND',
-        'Chưa có tài khoản Aquora trùng email của bạn, và máy chủ chưa nối Supabase để tạo tài khoản.',
+        'Chưa có tài khoản Classail trùng email của bạn, và máy chủ chưa nối Supabase để tạo tài khoản.',
       );
     try {
       const id = await this.supabase.createUser({
@@ -568,7 +568,7 @@ export class LtiService {
     if (!account)
       throw new AppError(
         'NOT_FOUND',
-        'Không tạo được tài khoản Aquora cho email của bạn. Thử lại sau.',
+        'Không tạo được tài khoản Classail cho email của bạn. Thử lại sau.',
       );
     return account;
   }
@@ -581,7 +581,7 @@ export class LtiService {
     if (!launch.isInstructor)
       throw new AppError(
         'ORG_ROLE_REQUIRED',
-        'Chỉ giảng viên của khoá học mới chọn được bài Aquora cho hoạt động.',
+        'Chỉ giảng viên của khoá học mới chọn được bài Classail cho hoạt động.',
       );
     const id = randomUUID();
     const settings = launch.deepLinking as NonNullable<
@@ -710,12 +710,12 @@ export class LtiService {
     if (assignment.ownerId !== user.id)
       throw new AppError(
         'NOT_OWNER',
-        'Chỉ chọn được bài do chính bạn giao trên Aquora.',
+        'Chỉ chọn được bài do chính bạn giao trên Classail.',
       );
     if (assignment.status !== 'OPEN')
       throw new AppError(
         'ASSIGNMENT_CLOSED',
-        'Bài đã đóng. Mở lại bài trên Aquora hoặc chọn bài khác.',
+        'Bài đã đóng. Mở lại bài trên Classail hoặc chọn bài khác.',
       );
     if (!(await this.repo.takeSession('DEEP_LINK', id)))
       throw new AppError(
@@ -734,7 +734,7 @@ export class LtiService {
           type: 'ltiResourceLink',
           title: assignment.title,
           // Moodle chép vào mô tả hoạt động.
-          text: 'Làm bài trên Aquora. Điểm thang 10 tự về sổ điểm khi giảng viên đóng bài.',
+          text: 'Làm bài trên Classail. Điểm thang 10 tự về sổ điểm khi giảng viên đóng bài.',
           url: cfg.launchUrl,
           custom: { aquora_assignment: assignmentId },
           // LMS lấy scoreMaximum làm điểm tối đa của cột; Aquora gửi grade10 nên đặt 10.
@@ -745,7 +745,7 @@ export class LtiService {
           },
         },
       ],
-      [`${LTI_DL_CLAIM}msg`]: `Đã chọn bài Aquora "${assignment.title}".`,
+      [`${LTI_DL_CLAIM}msg`]: `Đã chọn bài Classail "${assignment.title}".`,
       ...(data.data ? { [`${LTI_DL_CLAIM}data`]: data.data } : {}),
     })
       .setProtectedHeader({ alg: 'RS256', kid: cfg.keyId, typ: 'JWT' })

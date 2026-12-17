@@ -145,7 +145,7 @@ describe('DefaultPaperExamPdfRenderer', () => {
       }
     });
 
-    it('mã QR tạo ra có payload hợp lệ theo chuẩn Aquora', () => {
+    it('mã QR tạo ra có payload hợp lệ theo chuẩn Classail', () => {
       const payloadBlank = `aquora:paper:1:${EXAM_ID}`;
       const parsedBlank = parsePaperSheetQr(payloadBlank);
       expect(parsedBlank).toEqual({

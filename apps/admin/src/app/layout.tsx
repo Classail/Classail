@@ -12,9 +12,9 @@ import '@/styles/globals.css';
 
 // Metadata tĩnh phía máy chủ, chưa biết ngôn ngữ người dùng: giữ tiếng Việt.
 export const metadata: Metadata = {
-  title: 'Aquora · Quản trị', // i18n-ignore
+  title: 'Classail · Quản trị', // i18n-ignore
   description:
-    'Trang quản trị Aquora: thành viên tổ chức, duyệt quiz công khai, nhật ký.', // i18n-ignore
+    'Trang quản trị Classail: thành viên tổ chức, duyệt quiz công khai, nhật ký.', // i18n-ignore
   // Trang quản trị không cần xuất hiện trên công cụ tìm kiếm.
   robots: { index: false, follow: false },
 };

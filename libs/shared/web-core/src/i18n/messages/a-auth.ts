@@ -27,7 +27,7 @@ export const aAuth = defineMessages(
       rateLimited: 'Bạn thao tác quá nhanh. Đợi một phút rồi thử lại.',
       weakPassword: 'Mật khẩu chưa hợp lệ: cần ít nhất 8 ký tự.',
       network: 'Không kết nối được máy chủ đăng nhập.',
-      accountSuspended: 'Tài khoản đã bị khoá. Liên hệ đội vận hành Aquora.',
+      accountSuspended: 'Tài khoản đã bị khoá. Liên hệ đội vận hành Classail.',
       passwordShort: 'Mật khẩu cần ít nhất 8 ký tự.',
       passwordMismatch: 'Hai mật khẩu chưa giống nhau.',
       nameInvalid: 'Nhập tên hiển thị, tối đa {max} ký tự.',
@@ -89,7 +89,7 @@ export const aAuth = defineMessages(
     },
     code: {
       label: 'Mã trong email',
-      hint: 'Mã gồm {n} chữ số, ở đầu email Aquora vừa gửi.',
+      hint: 'Mã gồm {n} chữ số, ở đầu email Classail vừa gửi.',
       incomplete: 'Nhập đủ {n} chữ số của mã trong email.',
       invalid:
         'Mã không đúng hoặc đã hết hạn. Kiểm tra mã trong email mới nhất, hoặc bấm gửi lại để nhận mã mới.',
@@ -108,7 +108,7 @@ export const aAuth = defineMessages(
       heading: 'Kiểm tra hộp thư',
       sentBefore: 'Đã gửi mã {n} số đến',
       sentAfter:
-        '. Nhập mã dưới đây để bắt đầu dùng Aquora, hoặc bấm nút trong email.',
+        '. Nhập mã dưới đây để bắt đầu dùng Classail, hoặc bấm nút trong email.',
       resendIn: 'Gửi lại được sau {time}',
       verify: 'Xác minh',
       verifying: 'Đang xác minh…',
@@ -170,7 +170,7 @@ export const aAuth = defineMessages(
       weakPassword: 'Invalid password: use at least 8 characters.',
       network: "Can't reach the sign-in server.",
       accountSuspended:
-        'This account is suspended. Contact the Aquora team for details.',
+        'This account is suspended. Contact the Classail team for details.',
       passwordShort: 'Password must be at least 8 characters.',
       passwordMismatch: "The passwords don't match.",
       nameInvalid: 'Enter a display name of up to {max} characters.',
@@ -232,7 +232,7 @@ export const aAuth = defineMessages(
     },
     code: {
       label: 'Code from the email',
-      hint: 'The {n}-digit code at the top of the email Aquora just sent.',
+      hint: 'The {n}-digit code at the top of the email Classail just sent.',
       incomplete: 'Enter all {n} digits of the code in the email.',
       invalid:
         'The code is wrong or has expired. Check the code in the latest email, or resend to get a new one.',
@@ -251,7 +251,7 @@ export const aAuth = defineMessages(
       heading: 'Check your inbox',
       sentBefore: 'We sent a {n}-digit code to',
       sentAfter:
-        '. Enter it below to start using Aquora, or click the button in the email.',
+        '. Enter it below to start using Classail, or click the button in the email.',
       resendIn: 'You can resend in {time}',
       verify: 'Verify',
       verifying: 'Verifying…',

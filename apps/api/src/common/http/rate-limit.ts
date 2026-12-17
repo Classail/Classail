@@ -320,7 +320,7 @@ const EDGE_REQUIRED_PROBLEM: ProblemDetails = {
   title: 'Không có quyền',
   status: 403,
   code: 'EDGE_REQUIRED',
-  detail: 'Chỉ nhận yêu cầu gửi qua địa chỉ chính thức của Aquora.',
+  detail: 'Chỉ nhận yêu cầu gửi qua địa chỉ chính thức của Classail.',
 };
 
 /**

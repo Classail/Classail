@@ -11,7 +11,7 @@ import { AppError } from '../errors/app-error';
 // biến mất. Tài khoản cá nhân, quiz riêng, live PIN tự do không gọi require* theo tổ chức nên vẫn dùng được.
 
 const ORG_SUSPENDED_DETAIL =
-  'Tổ chức đang bị tạm khoá. Liên hệ đội vận hành Aquora.';
+  'Tổ chức đang bị tạm khoá. Liên hệ đội vận hành Classail.';
 
 export function hasRole(user: AuthUser, role: OrgRole, orgId?: Id): boolean {
   return user.memberships.some(

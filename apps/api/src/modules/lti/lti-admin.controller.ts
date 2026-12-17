@@ -27,7 +27,7 @@ export class LtiAdminController {
   constructor(private readonly admin: LtiAdminService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Công tắc, địa chỉ của Aquora và danh sách LMS' })
+  @ApiOperation({ summary: 'Công tắc, địa chỉ của Classail và danh sách LMS' })
   state(@CurrentUser() user: AuthUser): Promise<LtiAdminState> {
     return this.admin.state(user);
   }

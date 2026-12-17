@@ -84,7 +84,7 @@ async function bootstrap() {
 
   const devBypass = config.get('AUTH_DEV_BYPASS', { infer: true }) === 'true';
   const swaggerBuilder = new DocumentBuilder()
-    .setTitle('Aquora API')
+    .setTitle('Classail API')
     .setDescription(
       'REST API v1. Quy ước và danh sách endpoint: docs/backend/rest-api.md. ' +
         'Route trả 501 NOT_IMPLEMENTED là phần còn TODO.',

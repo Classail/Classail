@@ -91,7 +91,7 @@ export function EmailPreviewPage() {
           {/* Đầu email 600 × 140 có dải sóng (public/email/header.png), giống mẫu email Supabase Auth. */}
           <img
             src="/email/header.png"
-            alt="Aquora"
+            alt="Classail"
             width={600}
             height={140}
             style={{ display: 'block', width: '100%', height: 'auto' }}

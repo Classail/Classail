@@ -75,7 +75,7 @@ describe('xử lý chung theo mã lỗi: ACCOUNT_SUSPENDED (RB-118), TERMS_NOT_A
   });
 
   it('báo cho phiên đăng nhập rồi vẫn ném lỗi cho nơi gọi', async () => {
-    const detail = 'Tài khoản đã bị khoá. Liên hệ đội vận hành Aquora.';
+    const detail = 'Tài khoản đã bị khoá. Liên hệ đội vận hành Classail.';
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
       status: 403,
