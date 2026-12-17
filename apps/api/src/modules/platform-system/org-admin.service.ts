@@ -6,7 +6,7 @@ import type {
   Paginated,
   PlatformOrgDetail,
   PlatformOrgListItem,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { EVENTS, type AuditActionEvent } from '../../common/events';

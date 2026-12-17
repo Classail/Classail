@@ -1,17 +1,17 @@
 <?php
-// Tích hợp LTI 1.3 Aquora ↔ Moodle (ADR-0013). Dựng sẵn Moodle Docker để thử và demo, thay cho bấm tay trên giao diện:
-// - mở cURL tới máy chủ (chỉ máy dev) để Moodle gọi được JWKS của Aquora;
+// Tích hợp LTI 1.3 Classail ↔ Moodle (ADR-0013). Dựng sẵn Moodle Docker để thử và demo, thay cho bấm tay trên giao diện:
+// - mở cURL tới máy chủ (chỉ máy dev) để Moodle gọi được JWKS của Classail;
 // - tạo khoá học CSC10004, giảng viên ha.nt, sinh viên minh.tran, trang.lt (email trùng tài khoản mẫu của db-seed) và
-//   lan.pham (email @fit.hcmus.edu.vn, chưa có tài khoản Aquora: thử luồng tạo tài khoản từ Moodle);
-// - đăng ký Aquora là External tool LTI 1.3 (bảng ở docs/research/lti-moodle.md mục 2.2), bật Deep Linking;
-// - có --assignment: thêm (hoặc sửa) hoạt động trong khoá học, custom parameter aquora_assignment, điểm tối đa 10;
+//   lan.pham (email @fit.hcmus.edu.vn, chưa có tài khoản Classail: thử luồng tạo tài khoản từ Moodle);
+// - đăng ký Classail là External tool LTI 1.3 (bảng ở docs/research/lti-moodle.md mục 2.2), bật Deep Linking;
+// - có --assignment: thêm (hoặc sửa) hoạt động trong khoá học, custom parameter classail_assignment, điểm tối đa 10;
 // - có --reset (clip demo): xoá mọi hoạt động External tool trong khoá học và điểm của chúng, tắt user tour.
-// In ra cấu hình Moodle để khai báo trong trang quản trị Aquora (LTI_PLATFORM_JSON). Chạy lại được (sửa thay vì tạo trùng).
+// In ra cấu hình Moodle để khai báo trong trang quản trị Classail (LTI_PLATFORM_JSON). Chạy lại được (sửa thay vì tạo trùng).
 //
 // Chạy trong container webserver của moodle-docker (hướng dẫn: tools/lti-moodle/README.md):
-//   php aquora-setup-moodle.php --password=<mật khẩu người dùng Moodle> [--assignment=<uuid>]
-// Bản song song trên Render (API HTTPS): thêm tool thứ hai, không đụng tool "Aquora" trỏ vào máy:
-//   php aquora-setup-moodle.php --password=… --tool-name="Aquora staging" --api=https://<api> --api-internal=https://<api>
+//   php classail-setup-moodle.php --password=<mật khẩu người dùng Moodle> [--assignment=<uuid>]
+// Bản song song trên Render (API HTTPS): thêm tool thứ hai, không đụng tool "Classail" trỏ vào máy:
+//   php classail-setup-moodle.php --password=… --tool-name="Classail staging" --api=https://<api> --api-internal=https://<api>
 
 define('CLI_SCRIPT', true);
 require('/var/www/html/config.php');
@@ -26,15 +26,15 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
     'api' => 'http://localhost:3333',
     'api-internal' => 'http://host.docker.internal:3333',
     'web' => 'http://localhost:3000',
-    'tool-name' => 'Aquora',
+    'tool-name' => 'Classail',
     'reset' => false,
     'help' => false,
 ], ['h' => 'help']);
 
 if ($options['help'] || $options['password'] === '') {
-    cli_writeln('php aquora-setup-moodle.php --password=<mật khẩu người dùng> [--assignment=<uuid>] ' .
+    cli_writeln('php classail-setup-moodle.php --password=<mật khẩu người dùng> [--assignment=<uuid>] ' .
         '[--api=http://localhost:3333] [--api-internal=http://host.docker.internal:3333] [--web=http://localhost:3000] ' .
-        '[--tool-name=Aquora] [--reset]');
+        '[--tool-name=Classail] [--reset]');
     exit($options['help'] ? 0 : 1);
 }
 
@@ -53,7 +53,7 @@ $people = [
     ['ha.nt', 'ha.nt@hcmus.edu.vn', 'Thu Hà', 'Nguyễn', '', 'editingteacher'],
     ['minh.tran', 'minh.tran@hcmus.edu.vn', 'Minh', 'Trần', '23127001', 'student'],
     ['trang.lt', 'trang.lt@hcmus.edu.vn', 'Thu Trang', 'Lê', '23127002', 'student'],
-    // Tên miền con, chưa có tài khoản Aquora: launch đầu tiên tạo tài khoản (khi API có Supabase).
+    // Tên miền con, chưa có tài khoản Classail: launch đầu tiên tạo tài khoản (khi API có Supabase).
     ['lan.pham', 'lan.pham@fit.hcmus.edu.vn', 'Lan', 'Phạm', '23127003', 'student'],
 ];
 $userids = [];
@@ -83,7 +83,7 @@ if (!$course) {
         'category' => core_course_category::get_default()->id,
         'format' => 'topics',
         'numsections' => 2,
-        'summary' => 'Khoá học thử tích hợp Aquora qua LTI 1.3 (HCMUS).',
+        'summary' => 'Khoá học thử tích hợp Classail qua LTI 1.3 (HCMUS).',
     ]);
 }
 
@@ -104,10 +104,10 @@ foreach ($people as [$username, , , , , $role]) {
     $manual->enrol_user($instance, $userids[$username], $roleid);
 }
 
-// 5. Đăng ký Aquora: External tool LTI 1.3, keyset URL, AGS "grade sync only", chia sẻ tên và email, nhận điểm.
+// 5. Đăng ký Classail: External tool LTI 1.3, keyset URL, AGS "grade sync only", chia sẻ tên và email, nhận điểm.
 $config = (object) [
     'lti_typename' => $toolname,
-    'lti_description' => 'Bài kiểm tra và quiz trên Aquora; điểm thang 10 tự về sổ điểm khi giảng viên đóng bài.',
+    'lti_description' => 'Bài kiểm tra và quiz trên Classail; điểm thang 10 tự về sổ điểm khi giảng viên đóng bài.',
     'lti_toolurl' => "{$api}/api/v1/lti/launch",
     'lti_ltiversion' => LTI_VERSION_1P3,
     // Biểu tượng ở hộp chọn hoạt động và trang khoá học; Moodle tự xếp https vào secureicon.
@@ -122,7 +122,7 @@ $config = (object) [
     'lti_sendname' => LTI_SETTING_ALWAYS,
     'lti_sendemailaddr' => LTI_SETTING_ALWAYS,
     'lti_acceptgrades' => LTI_SETTING_ALWAYS,
-    // Deep Linking: giảng viên bấm "Chọn nội dung" khi thêm hoạt động để chọn bài Aquora (không cần gõ assignment_id).
+    // Deep Linking: giảng viên bấm "Chọn nội dung" khi thêm hoạt động để chọn bài Classail (không cần gõ assignment_id).
     'lti_contentitem' => 1,
     'lti_toolurl_ContentItemSelectionRequest' => "{$api}/api/v1/lti/launch",
     'lti_forcessl' => 0,
@@ -140,7 +140,7 @@ if ($type) {
 }
 $type = $DB->get_record('lti_types', ['id' => $typeid], '*', MUST_EXIST);
 
-// Clip demo: khoá học không còn hoạt động Aquora nào để quay cảnh thêm bằng Deep Linking; xoá cả cột điểm của chúng.
+// Clip demo: khoá học không còn hoạt động Classail nào để quay cảnh thêm bằng Deep Linking; xoá cả cột điểm của chúng.
 // User tour (hộp "Welcome" ở lần vào đầu) che màn hình khi quay nên tắt hết.
 if ($options['reset']) {
     $ltimodule = $DB->get_field('modules', 'id', ['name' => 'lti'], MUST_EXIST);
@@ -157,14 +157,14 @@ if ($options['reset']) {
     cli_writeln('Đã xoá hoạt động External tool trong khoá học, tắt user tour, đánh dấu đã đọc thông báo.');
 }
 
-// 6. Hoạt động Aquora trong khoá học, chọn bài bằng custom parameter (thay Deep Linking).
+// 6. Hoạt động Classail trong khoá học, chọn bài bằng custom parameter (thay Deep Linking).
 if ($options['assignment'] !== '') {
-    $custom = 'aquora_assignment=' . $options['assignment'];
+    $custom = 'classail_assignment=' . $options['assignment'];
     $lti = $DB->get_record('lti', ['course' => $course->id, 'typeid' => $typeid]);
     if ($lti) {
         $DB->set_field('lti', 'instructorcustomparameters', $custom, ['id' => $lti->id]);
         rebuild_course_cache($course->id, true);
-        cli_writeln("Đã sửa hoạt động Aquora (lti id {$lti->id}): {$custom}");
+        cli_writeln("Đã sửa hoạt động Classail (lti id {$lti->id}): {$custom}");
     } else {
         $module = (object) [
             'modulename' => 'lti',
@@ -172,7 +172,7 @@ if ($options['assignment'] !== '') {
             'section' => 1,
             'visible' => 1,
             'name' => "{$toolname} · Bài kiểm tra CSC10004",
-            'introeditor' => ['text' => 'Làm bài trên Aquora; điểm thang 10 về sổ điểm khi giảng viên đóng bài.',
+            'introeditor' => ['text' => 'Làm bài trên Classail; điểm thang 10 về sổ điểm khi giảng viên đóng bài.',
                 'format' => FORMAT_HTML, 'itemid' => 0],
             'showdescription' => 1,
             'typeid' => $typeid,
@@ -185,19 +185,19 @@ if ($options['assignment'] !== '') {
             'instructorchoiceacceptgrades' => LTI_SETTING_ALWAYS,
         ];
         $created = create_module($module);
-        cli_writeln("Đã tạo hoạt động Aquora (cmid {$created->coursemodule}): {$custom}");
+        cli_writeln("Đã tạo hoạt động Classail (cmid {$created->coursemodule}): {$custom}");
     }
 }
 
 $wwwroot = $CFG->wwwroot;
 cli_writeln('');
 cli_writeln("Khoá học: {$wwwroot}/course/view.php?id={$course->id}");
-cli_writeln('Khai báo Moodle này trong trang quản trị Aquora (Hệ thống > Tích hợp LMS > Thêm LMS), hoặc POST body dưới');
+cli_writeln('Khai báo Moodle này trong trang quản trị Classail (Hệ thống > Tích hợp LMS > Thêm LMS), hoặc POST body dưới');
 cli_writeln('tới /api/v1/platform-admin/lti/platforms (apps/api/http/lti.http):');
 cli_writeln("LTI_CLIENT_ID={$type->clientid}");
 cli_writeln("LTI_DEPLOYMENT_ID={$typeid}");
 cli_writeln('LTI_PLATFORM_JSON=' . json_encode([
-    'name' => $toolname === 'Aquora' ? 'Moodle HCMUS (Docker)' : "Moodle ({$toolname})",
+    'name' => $toolname === 'Classail' ? 'Moodle HCMUS (Docker)' : "Moodle ({$toolname})",
     'vendor' => 'MOODLE',
     'issuer' => $wwwroot,
     'clientId' => $type->clientid,
@@ -208,5 +208,5 @@ cli_writeln('LTI_PLATFORM_JSON=' . json_encode([
     'emailDomains' => ['hcmus.edu.vn'],
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 cli_writeln('');
-cli_writeln('Biến môi trường của API (khoá của Aquora, không phải của Moodle):');
+cli_writeln('Biến môi trường của API (khoá của Classail, không phải của Moodle):');
 cli_writeln("LTI_TOOL_URL={$api}/api/v1/lti/launch");

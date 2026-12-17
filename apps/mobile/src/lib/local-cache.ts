@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
-import type { MeResponse } from '@aquora/contracts';
+import type { MeResponse } from '@classail/contracts';
 import { secureStorage } from './secure-storage';
 
 // Bộ nhớ đệm để mở được app khi mất mạng (SCRUM-183): danh sách lớp, bài, chi tiết đề ở thư mục riêng của app; hồ sơ
@@ -11,7 +11,7 @@ const supported = Platform.OS !== 'web';
 const dir = () => new Directory(Paths.document, 'api-cache');
 const fileOf = (key: string) =>
   new File(dir(), `${key.replace(/[^A-Za-z0-9._-]/g, '_')}.json`);
-const ME_KEY = 'aquora.me';
+const ME_KEY = 'classail.me';
 
 export async function readCache<T>(key: string): Promise<T | null> {
   if (!supported) return null;

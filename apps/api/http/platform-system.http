@@ -133,8 +133,8 @@ Content-Type: application/json
 
 {
   "level": "WARNING",
-  "textVi": "Aquora bảo trì từ 22:00 đến 23:00 ngày 20/12. Live đang chạy có thể bị ngắt.",
-  "textEn": "Aquora maintenance from 22:00 to 23:00 on Dec 20. Running live sessions may be interrupted.",
+  "textVi": "Classail bảo trì từ 22:00 đến 23:00 ngày 20/12. Live đang chạy có thể bị ngắt.",
+  "textEn": "Classail maintenance from 22:00 to 23:00 on Dec 20. Running live sessions may be interrupted.",
   "startsAt": "2026-12-19T08:00:00+07:00",
   "endsAt": "2026-12-20T23:00:00+07:00",
   "orgId": null

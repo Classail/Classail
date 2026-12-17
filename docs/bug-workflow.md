@@ -153,7 +153,7 @@ Hiện trạng (11/11/2026): đã làm xong cả mục 7. Có loại Bug (7.1), 
 ### 7.2 Cài GitHub for Jira
 
 1. Jira → **Apps → Explore more apps**, tìm **GitHub for Jira** (của Atlassian, miễn phí) → **Get app**.
-2. Mở app → **Connect GitHub organization** → đăng nhập GitHub bằng tài khoản `namdin05` → cài app cho repo `Aquora` (repo private vẫn được).
+2. Mở app → **Connect GitHub organization** → đăng nhập GitHub bằng tài khoản `namdin05` → cài app cho repo `Classail` (repo private vẫn được).
 3. Chờ app đồng bộ lịch sử. Từ đó, nhánh, commit, PR có key sẽ hiện ở mục **Development** của issue.
 4. Smart commits chỉ ghi được khi email commit trùng email tài khoản Jira. Mỗi người kiểm tra `git config user.email`.
 
@@ -176,8 +176,8 @@ Hai rule cũ trong **Project settings → Automation** (rule A "PR merge → Tes
 
 ### 7.4 Secret cho GitHub Actions
 
-1. Tạo API token: đăng nhập Atlassian bằng tài khoản có quyền chuyển trạng thái và tạo issue trong dự án SCRUM → https://id.atlassian.com/manage-profile/security/api-tokens → **Create API token**, đặt tên `aquora-github-actions`, chọn hạn (tối đa 1 năm; ghi ngày hết hạn vào lịch để thay).
-2. GitHub → repo `Aquora` → **Settings → Secrets and variables → Actions → New repository secret**:
+1. Tạo API token: đăng nhập Atlassian bằng tài khoản có quyền chuyển trạng thái và tạo issue trong dự án SCRUM → https://id.atlassian.com/manage-profile/security/api-tokens → **Create API token**, đặt tên `classail-github-actions`, chọn hạn (tối đa 1 năm; ghi ngày hết hạn vào lịch để thay).
+2. GitHub → repo `Classail` → **Settings → Secrets and variables → Actions → New repository secret**:
    - `JIRA_USER_EMAIL`: email của tài khoản Atlassian vừa tạo token.
    - `JIRA_API_TOKEN`: token vừa tạo.
 3. Tuỳ chọn, tab **Variables**: `JIRA_BASE_URL` khi đổi site (mặc định `https://project-datn.atlassian.net`).

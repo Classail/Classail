@@ -30,10 +30,10 @@ import {
   type QuizVisibilityChoice,
   type SaveQuizRequest,
   type UpdateQuizVisibilityRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
-// Request DTO của mô-đun quizzes. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// Request DTO của mô-đun quizzes. Mỗi lớp `implements` kiểu ở @classail/contracts để không lệch hợp đồng.
 // Bản nháp cho phép chuỗi rỗng; điều kiện xuất bản (RB-01, RB-02) kiểm tra ở service, không ở đây.
 
 export class QuizQueryDto extends PageQueryDto implements QuizQuery {

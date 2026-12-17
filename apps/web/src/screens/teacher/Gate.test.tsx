@@ -1,20 +1,20 @@
 import { render, screen } from '@testing-library/react';
-import { ApiError } from '@aquora/web-core/api';
-import { tr } from '@aquora/web-core/i18n';
+import { ApiError } from '@classail/web-core/api';
+import { tr } from '@classail/web-core/i18n';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 import { P } from '../../routes';
 import { Gate } from './Gate';
 
 const redirects: string[] = [];
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Navigate: ({ to }: { to: string }) => {
     redirects.push(to);
     return null;
   },
 }));
 
-jest.mock('@aquora/web-core/session', () => ({ useMe: () => null }));
+jest.mock('@classail/web-core/session', () => ({ useMe: () => null }));
 
 const networkText = () => tr(dTeacherShared, 'gate.errorText');
 

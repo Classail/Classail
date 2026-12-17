@@ -1,15 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { ClassSummary, Paginated } from '@aquora/contracts';
-import { Link, useLocation } from '@aquora/web-core/router';
+import type { ClassSummary, Paginated } from '@classail/contracts';
+import { Link, useLocation } from '@classail/web-core/router';
 import { Plus, Users } from 'lucide-react';
-import { Ic } from '@aquora/ui';
+import { Ic } from '@classail/ui';
 import { P } from '../routes';
-import { api } from '@aquora/web-core/api';
-import { useMe } from '@aquora/web-core/session';
-import { useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
+import { api } from '@classail/web-core/api';
+import { useMe } from '@classail/web-core/session';
+import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 
 /**
  * Danh sách lớp đang dùng cho thanh bên Giáo viên. Mỗi trang dựng lại TeacherShell nên giữ bản đã tải ở mức mô-đun:

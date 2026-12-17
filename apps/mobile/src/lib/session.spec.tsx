@@ -1,4 +1,4 @@
-import type { MeResponse } from '@aquora/contracts';
+import type { MeResponse } from '@classail/contracts';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { api, ApiError, NETWORK_ERROR } from './api';

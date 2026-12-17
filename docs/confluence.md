@@ -1,6 +1,6 @@
 # Bản đọc tài liệu trên Confluence
 
-Tài liệu nằm trong repo (`docs/`, `apps/api/prisma/schema.prisma`) và được review cùng code trong PR. Để người không quen GitHub đọc dễ hơn, workflow `Confluence` chép một bản sang Confluence của nhóm, dưới trang **Tài liệu Aquora (bản đọc từ repo)** trong space "Dồ án tốt nghiệp" (MO).
+Tài liệu nằm trong repo (`docs/`, `apps/api/prisma/schema.prisma`) và được review cùng code trong PR. Để người không quen GitHub đọc dễ hơn, workflow `Confluence` chép một bản sang Confluence của nhóm, dưới trang **Tài liệu Classail (bản đọc từ repo)** trong space "Dồ án tốt nghiệp" (MO).
 
 ## 1. Nguyên tắc
 
@@ -34,7 +34,7 @@ Chưa có hai secret thì workflow vẫn xanh và chỉ in ghi chú. Mỗi bản
 ## 4. Thêm hoặc bỏ một trang
 
 1. Sửa mảng `TREE` trong `apps/docs/scripts/sync-confluence.mjs`. Không ghi `title` thì tiêu đề lấy từ dòng `# ` đầu tiên của file.
-2. Xem trước: `pnpm nx run @aquora/docs:confluence -- --dry-run`, kết quả ở `apps/docs/dist/confluence/` (mỗi trang một tệp HTML, danh sách ở `pages.json`).
+2. Xem trước: `pnpm nx run @classail/docs:confluence -- --dry-run`, kết quả ở `apps/docs/dist/confluence/` (mỗi trang một tệp HTML, danh sách ở `pages.json`).
 3. Mở PR. Sau khi merge, trang mới được tạo. Trang bỏ khỏi `TREE` hoặc đổi tiêu đề không bị xoá tự động: xoá tay trên Confluence.
 
 Nội dung đẩy lên Confluence cũng được quét secret như site tài liệu: vẫn áp dụng quy tắc không ghi secret, mật khẩu hay dữ liệu thật vào `docs/`.

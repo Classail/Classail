@@ -1,22 +1,22 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Link, useNavigate } from '@aquora/web-core/router';
+import { Link, useNavigate } from '@classail/web-core/router';
 import { TriangleAlert } from 'lucide-react';
-import { Button, Ic, WaveBand, Wordmark } from '@aquora/ui';
+import { Button, Ic, WaveBand, Wordmark } from '@classail/ui';
 import { useIsMobile } from '../../lib/useIsMobile';
-import type { LiveRoomLookup } from '@aquora/contracts';
-import { api, errorMessage, isApiError } from '@aquora/web-core/api';
+import type { LiveRoomLookup } from '@classail/contracts';
+import { api, errorMessage, isApiError } from '@classail/web-core/api';
 import {
   canRegisterOrg,
   isPersonalAuthor,
   useMe,
-} from '@aquora/web-core/session';
+} from '@classail/web-core/session';
 import { P } from '../../routes';
 import { AccountMenu, LogoMark, WorkspaceLinks } from '../../shells';
 import { MyQuizzes } from '../teacher/MyQuizzes';
 import { PublicQuizSection } from './PublicQuizzes';
-import { tr, useT } from '@aquora/web-core/i18n';
+import { tr, useT } from '@classail/web-core/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 
 /**

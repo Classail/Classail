@@ -1,5 +1,5 @@
 /**
- * Đường dẫn của trang quản trị Aquora (quản trị nền tảng, ADR-0009). Mọi liên kết trong app đi qua đây; mã màn hình theo docs/design/02 §4.
+ * Đường dẫn của trang quản trị Classail (quản trị nền tảng, ADR-0009). Mọi liên kết trong app đi qua đây; mã màn hình theo docs/design/02 §4.
  */
 export const P = {
   home: '/', // Sang tổng quan hệ thống (F67)

@@ -3,7 +3,7 @@ import {
   gradeAnswer,
   normalizeFillIn,
   questionTypeOf,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   ActivityView,
   AntiCheatSettings,
@@ -17,7 +17,7 @@ import type {
   QuestionStat,
   AnswerValue,
   ViolationCounts,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { LiveParticipant } from '../../generated/prisma/client';
 import type {
   AssignmentActivityRecord,
@@ -27,7 +27,7 @@ import type {
 } from './reports.repository';
 import type { ScoreResult, StoredAnswer } from '../../common/scoring';
 
-// Đổi read model sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
+// Đổi read model sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Không bao giờ đưa email vào response hay CSV (RB-29). Điểm đã chấm sẵn bằng Scorer ở service, mapper không tự tính điểm.
 
 /** Một dòng T-10 kiểu live: title = tên quiz chụp lúc tạo phiên (RB-04), status = trạng thái phiên, advanceMode của phiên (BR-TEA-08), participantCount = _count.participants. */

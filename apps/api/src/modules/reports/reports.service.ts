@@ -13,7 +13,7 @@ import {
   isGradedType,
   questionTypeOf,
   readAnswerValue,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   defaultScorer,
   type ScoreResult,

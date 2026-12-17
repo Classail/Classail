@@ -1,5 +1,5 @@
 {
-  "name": "@aquora/web",
+  "name": "@classail/web",
   "version": "0.0.1",
   "private": true,
   "nx": {
@@ -38,9 +38,9 @@
     }
   },
   "dependencies": {
-    "@aquora/contracts": "workspace:*",
-    "@aquora/ui": "workspace:*",
-    "@aquora/web-core": "workspace:*",
+    "@classail/contracts": "workspace:*",
+    "@classail/ui": "workspace:*",
+    "@classail/web-core": "workspace:*",
     "@fontsource-variable/bricolage-grotesque": "5.3.0",
     "@fontsource/be-vietnam-pro": "5.3.0",
     "@sentry/nextjs": "11.11.0",

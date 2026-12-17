@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AriaProvider, Toaster } from '@aquora/ui';
-import { startLocale } from '@aquora/web-core/i18n';
-import { startSession } from '@aquora/web-core/session';
-import { startTheme } from '@aquora/web-core/theme';
+import { AriaProvider, Toaster } from '@classail/ui';
+import { startLocale } from '@classail/web-core/i18n';
+import { startSession } from '@classail/web-core/session';
+import { startTheme } from '@classail/web-core/theme';
 
 /**
  * Chỉ dựng giao diện sau khi trình duyệt đã gắn: phiên đăng nhập (Supabase hoặc tài khoản dev) nằm ở trình duyệt,

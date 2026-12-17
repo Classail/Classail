@@ -1,6 +1,6 @@
 ---
 name: competitor-research
-description: Thu thập góp ý, yêu cầu tính năng và phàn nàn của giáo viên, học sinh trên các nền tảng quiz khác (ưu tiên Wayground Teacher Wishlist, rồi Kahoot, Quizlet, Blooket, Gimkit), đối chiếu với BRD của Aquora và cập nhật trang Confluence "Research: góp ý người dùng từ app đối thủ và ứng viên task" để phiên điều phối biến thành task Jira. Dùng khi người dùng muốn research đối thủ, tìm ý tưởng tính năng, chế độ chơi mới, "cập nhật trang research", hoặc khi lịch chạy hàng tuần gọi tới.
+description: Thu thập góp ý, yêu cầu tính năng và phàn nàn của giáo viên, học sinh trên các nền tảng quiz khác (ưu tiên Wayground Teacher Wishlist, rồi Kahoot, Quizlet, Blooket, Gimkit), đối chiếu với BRD của Classail và cập nhật trang Confluence "Research: góp ý người dùng từ app đối thủ và ứng viên task" để phiên điều phối biến thành task Jira. Dùng khi người dùng muốn research đối thủ, tìm ý tưởng tính năng, chế độ chơi mới, "cập nhật trang research", hoặc khi lịch chạy hàng tuần gọi tới.
 ---
 
 # Research góp ý người dùng từ app đối thủ
@@ -15,7 +15,7 @@ Mục tiêu: dữ liệu thô (góp ý thật, nguyên văn, có link) và ứng
   - `15073291` "Dữ liệu thô: Wayground Teacher Wishlist" (mã `WG-`, `WGQ-`).
   - `15073661` "Dữ liệu thô: Kahoot, Quizlet, Blooket, Gimkit và review Wayground" (mã `WR-`, `KH-`, `QZ-`, `BG-`).
   - Các lần chạy sau thêm trang con "Dữ liệu thô: cập nhật DD/MM/YYYY", mỗi lần một trang (bước 4).
-- Các trang này nằm ngoài cây "Tài liệu Aquora (bản đọc từ repo)" nên được sửa trực tiếp qua MCP. Không sửa các trang trong cây đó (`docs/confluence.md`).
+- Các trang này nằm ngoài cây "Tài liệu Classail (bản đọc từ repo)" nên được sửa trực tiếp qua MCP. Không sửa các trang trong cây đó (`docs/confluence.md`).
 - Không đọc được trang chính (bị xoá, đổi id): tìm theo tiêu đề bằng CQL `space = "MO" AND title ~ "Research: góp ý người dùng"`. Vẫn không thấy thì dừng và báo người dùng, không tự tạo lại.
 
 ## 1. Đọc trạng thái hiện tại
@@ -24,7 +24,7 @@ Mục tiêu: dữ liệu thô (góp ý thật, nguyên văn, có link) và ứng
    - bảng ứng viên: mã, trạng thái, cột **Jira** (giá trị do phiên điều phối điền, phải giữ nguyên), danh sách mã góp ý thô;
    - mã ứng viên lớn nhất (ví dụ C51).
 2. Đọc các trang con dữ liệu thô (markdown là đủ) để có tập link và mã đã có, và số lớn nhất của từng tiền tố (`WR-26`, `KH-40`, `QZ-25`, `BG-54`...). Mã WG/WGQ là số bài trên bảng góp ý nên không cần đếm.
-3. Đọc mục 5.2, 5.4, 7 và 8 của BRD hiện hành (`docs/brd/` bản số lớn nhất, hiện là `IAP_BRD_MVP_v1.0.md`) để đối chiếu. BRD có bản mới hơn lần chạy trước thì rà lại cột "So với Aquora" của các ứng viên bị ảnh hưởng.
+3. Đọc mục 5.2, 5.4, 7 và 8 của BRD hiện hành (`docs/brd/` bản số lớn nhất, hiện là `IAP_BRD_MVP_v1.0.md`) để đối chiếu. BRD có bản mới hơn lần chạy trước thì rà lại cột "So với Classail" của các ứng viên bị ảnh hưởng.
 
 ## 2. Kiểm tra mạng
 
@@ -36,7 +36,7 @@ Thử `curl -sS -m 20 -o /dev/null -w "%{http_code}" https://feedback.wayground.
 
 ## 3. Thu thập (chạy song song)
 
-Chia ba nhóm, mỗi nhóm giao cho một subagent chạy song song (công cụ Agent). Đưa mỗi subagent danh sách link và mã đã có ở bước 1 để bỏ qua, bối cảnh Aquora ngắn gọn (nền tảng quiz đại học: live bằng PIN, bài tự làm theo lớp, kiểm tra giấy chấm bằng ảnh, bảng điểm lớp) và yêu cầu dưới đây.
+Chia ba nhóm, mỗi nhóm giao cho một subagent chạy song song (công cụ Agent). Đưa mỗi subagent danh sách link và mã đã có ở bước 1 để bỏ qua, bối cảnh Classail ngắn gọn (nền tảng quiz đại học: live bằng PIN, bài tự làm theo lớp, kiểm tra giấy chấm bằng ảnh, bảng điểm lớp) và yêu cầu dưới đây.
 
 | Nhóm                | Nguồn                                                                                                                      | Gợi ý tìm                                                                                                                                                                                                                                |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -63,7 +63,7 @@ Ngoài góp ý, ghi lại **tính năng hoặc chế độ chơi đối thủ m�
 ## 5. Gom thành ứng viên và đối chiếu BRD
 
 - Gắn mỗi góp ý mới vào ứng viên có sẵn nếu cùng nhu cầu. Chỉ tạo ứng viên mới (mã tiếp theo) khi nhu cầu thật sự khác.
-- Ứng viên mới ghi: tên (tiếng Việt), đối chiếu BRD (mã BR, RB hoặc mục 5.2, 5.4; không thấy thì "Chưa có BR"), trạng thái so với Aquora, đề xuất, ưu tiên gợi ý.
+- Ứng viên mới ghi: tên (tiếng Việt), đối chiếu BRD (mã BR, RB hoặc mục 5.2, 5.4; không thấy thì "Chưa có BR"), trạng thái so với Classail, đề xuất, ưu tiên gợi ý.
 - Trạng thái chỉ dùng các giá trị sẵn có, kèm màu: Đã có (green), Một phần (yellow), Mới (blue), Đã lên kế hoạch v1.1 (purple), Ngoài phạm vi v1.0 (red), Ghi nhận (neutral).
 - Trước khi ghi "Đã có", tìm trong code (`apps/api/src`, `apps/web/src`) hoặc `docs/backend/rest-api.md` để chắc tính năng có thật, không chỉ dựa vào BRD.
 - Live lớp và bài được giao chấm theo độ chính xác, không tính tốc độ (RB-27, RB-28). Góp ý đòi tính điểm tốc độ hay may rủi trong phần có điểm thì ghi là xung đột BRD.
@@ -99,4 +99,4 @@ Cuối phiên, trả lời ngắn bằng tiếng Việt:
 - Không tạo, sửa hay chuyển trạng thái issue Jira.
 - Không sửa code, BRD hay tài liệu trong repo; không commit, push hay mở PR.
 - Không sửa các trang Confluence do workflow đồng bộ từ repo.
-- Không ghi tên người đăng góp ý; không đưa dữ liệu của người dùng Aquora vào truy vấn tìm kiếm.
+- Không ghi tên người đăng góp ý; không đưa dữ liệu của người dùng Classail vào truy vấn tìm kiếm.

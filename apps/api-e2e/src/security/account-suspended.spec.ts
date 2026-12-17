@@ -1,6 +1,6 @@
 // F70, AC-55: quản trị nền tảng khoá tài khoản giảng viên (RB-118). Phiên đang mở nhận 403 ACCOUNT_SUSPENDED (kể cả
 // route mở khi gửi token), quiz công khai của người đó biến khỏi trang Khám phá; mở khoá thì trở lại như cũ.
-// Dữ liệu: seed (apps/api/prisma/seed.ts). Huy có quiz công khai QUIZZES.huyPublic; "Đội vận hành Aquora"
+// Dữ liệu: seed (apps/api/prisma/seed.ts). Huy có quiz công khai QUIZZES.huyPublic; "Đội vận hành Classail"
 // (vanhanh@hcmus.edu.vn, người thứ 37 trong seed) là quản trị nền tảng. e2e không cấu hình Supabase nên bước cấm đăng
 // nhập ở Supabase Auth lỗi và chỉ ghi log; API vẫn trả thành công (account-admin.service.ts).
 import axios from 'axios';

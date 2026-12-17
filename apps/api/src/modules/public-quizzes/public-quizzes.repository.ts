@@ -1,4 +1,4 @@
-import type { QuizReportReason } from '@aquora/contracts';
+import type { QuizReportReason } from '@classail/contracts';
 import type {
   Account,
   Question,

@@ -4,28 +4,41 @@
 #   tools/lti-moodle/demo/demo.sh up      # dựng (hoặc đặt lại) sạch: Postgres, seed, Moodle, API, web
 #   tools/lti-moodle/demo/demo.sh status  # xem cái gì đang chạy
 #   tools/lti-moodle/demo/demo.sh stop    # dừng API và web, giữ Moodle và dữ liệu
-#   tools/lti-moodle/demo/demo.sh down    # dừng hết, xoá container và volume Moodle, xoá database aquora_lti
+#   tools/lti-moodle/demo/demo.sh down    # dừng hết, xoá container và volume Moodle, xoá database classail_lti
 #
-# Chạy lại `up` trước mỗi lần quay: dữ liệu Aquora về seed + quiz clip, khoá học Moodle không còn hoạt động Aquora.
+# Chạy lại `up` trước mỗi lần quay: dữ liệu Classail về seed + quiz clip, khoá học Moodle không còn hoạt động Classail.
 # Chỉ dùng Docker trên máy. Không đọc, không ghi Supabase: biến SUPABASE_* bị đặt rỗng cho API, seed và web, dù
 # apps/api/.env hay apps/web/.env.local có giá trị gì. Không sửa hai tệp đó.
 #
-# Thư mục ngoài repo (mặc định ~/Code/aquora-moodle nếu đã có, không thì ~/aquora-moodle; đổi bằng AQUORA_MOODLE_HOME)
-# chứa mã Moodle, khoá RSA của tool, mật khẩu thử (secrets.env), log và PID của API, web.
+# Thư mục ngoài repo (mặc định ~/Code/classail-moodle nếu đã có, không thì ~/classail-moodle; đổi bằng CLASSAIL_MOODLE_HOME)
+# chứa mã Moodle, khoá RSA của tool, mật khẩu thử (secrets.env), log và PID của API, web. Máy đã dựng trước khi đổi tên
+# (17/12/2026) có thư mục aquora-moodle và container aquora-e2e-pg: script dùng lại chúng, không dựng Moodle lại từ đầu.
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/../../.." && pwd)
-if [[ -n "${AQUORA_MOODLE_HOME:-}" ]]; then
-  HOME_DIR=$AQUORA_MOODLE_HOME
+if [[ -n "${CLASSAIL_MOODLE_HOME:-}" ]]; then
+  HOME_DIR=$CLASSAIL_MOODLE_HOME
+elif [[ -d "$HOME/Code/classail-moodle" ]]; then
+  HOME_DIR=$HOME/Code/classail-moodle
 elif [[ -d "$HOME/Code/aquora-moodle" ]]; then
   HOME_DIR=$HOME/Code/aquora-moodle
-else
+elif [[ -d "$HOME/aquora-moodle" ]]; then
   HOME_DIR=$HOME/aquora-moodle
+else
+  HOME_DIR=$HOME/classail-moodle
 fi
 LOG_DIR=$HOME_DIR/logs
-PG=aquora-e2e-pg
+PG=classail-e2e-pg
+if ! docker inspect "$PG" >/dev/null 2>&1 && docker inspect aquora-e2e-pg >/dev/null 2>&1; then
+  PG=aquora-e2e-pg
+fi
+# Khoá RSA của tool: thư mục cũ có tệp aquora-lti-key.pem thì dùng tiếp.
+KEY_FILE=$HOME_DIR/classail-lti-key.pem
+if [[ ! -f $KEY_FILE && -f $HOME_DIR/aquora-lti-key.pem ]]; then
+  KEY_FILE=$HOME_DIR/aquora-lti-key.pem
+fi
 PG_PORT=55432
-DB=aquora_lti
+DB=classail_lti
 DB_URL=postgresql://postgres@localhost:$PG_PORT/$DB
 API_PORT=3333
 WEB_PORT=3000
@@ -110,7 +123,7 @@ prepare_home() {
 export MOODLE_DOCKER_WWWROOT=$HOME_DIR/moodle
 export MOODLE_DOCKER_DB=pgsql
 export MOODLE_DOCKER_PHP_VERSION=8.4
-export COMPOSE_PROJECT_NAME=aquora-moodle
+export COMPOSE_PROJECT_NAME=classail-moodle
 EOF
   fi
   if [[ ! -f $HOME_DIR/secrets.env ]]; then
@@ -123,16 +136,16 @@ MOODLE_USER_PASS=Aq-$(openssl rand -hex 4)-Demo9
 EOF
     umask 022
   fi
-  if [[ ! -f $HOME_DIR/aquora-lti-key.pem ]]; then
-    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$HOME_DIR/aquora-lti-key.pem" 2>/dev/null
-    chmod 600 "$HOME_DIR/aquora-lti-key.pem"
+  if [[ ! -f $KEY_FILE ]]; then
+    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$KEY_FILE" 2>/dev/null
+    chmod 600 "$KEY_FILE"
   fi
 }
 
 prepare_postgres() {
   say "Postgres Docker ($PG, cổng $PG_PORT), database $DB làm lại từ đầu"
   if ! docker inspect "$PG" >/dev/null 2>&1; then
-    docker run -d --name "$PG" -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=aquora_e2e -p "$PG_PORT:5432" postgres:17-alpine >/dev/null
+    docker run -d --name "$PG" -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=classail_e2e -p "$PG_PORT:5432" postgres:17-alpine >/dev/null
   fi
   docker start "$PG" >/dev/null
   for _ in $(seq 30); do docker exec "$PG" pg_isready -U postgres >/dev/null 2>&1 && break || sleep 1; done
@@ -157,8 +170,8 @@ prepare_moodle() {
       die "cài Moodle lỗi, xem $LOG_DIR/moodle-install.log"
   fi
   wait_http "$MOODLE_URL/login/index.php" 120 "Moodle"
-  cp "$REPO/tools/lti-moodle/setup-moodle.php" "$HOME_DIR/moodle/aquora-setup-moodle.php"
-  moodle exec -T webserver php aquora-setup-moodle.php --password="$MOODLE_USER_PASS" --reset >"$LOG_DIR/setup-moodle.log" 2>&1 ||
+  cp "$REPO/tools/lti-moodle/setup-moodle.php" "$HOME_DIR/moodle/classail-setup-moodle.php"
+  moodle exec -T webserver php classail-setup-moodle.php --password="$MOODLE_USER_PASS" --reset >"$LOG_DIR/setup-moodle.log" 2>&1 ||
     die "setup-moodle.php lỗi, xem $LOG_DIR/setup-moodle.log"
   # Client ID và Deployment ID của tool vừa đăng ký trên Moodle.
   LTI_CLIENT_ID=$(sed -n 's/^LTI_CLIENT_ID=//p' "$LOG_DIR/setup-moodle.log" | tail -1)
@@ -167,9 +180,9 @@ prepare_moodle() {
 }
 
 # Khai báo Moodle Docker là một LMS và bật công tắc chung, như quản trị nền tảng làm ở trang Tích hợp LMS. Ghi thẳng
-# vào database aquora_lti vừa tạo (chỉ Postgres Docker trên máy). Người học mở từ Moodle vào tổ chức HCMUS của seed.
+# vào database classail_lti vừa tạo (chỉ Postgres Docker trên máy). Người học mở từ Moodle vào tổ chức HCMUS của seed.
 register_moodle() {
-  say "Khai báo Moodle trong Aquora và bật tích hợp LMS"
+  say "Khai báo Moodle trong Classail và bật tích hợp LMS"
   docker exec -i "$PG" psql -U postgres -d "$DB" -v ON_ERROR_STOP=1 -q >"$LOG_DIR/register-moodle.log" 2>&1 <<SQL ||
 INSERT INTO lti_platforms (id, name, vendor, issuer, client_id, deployment_ids, auth_url, token_url, jwks_url,
   email_domains, org_id, enabled, updated_at)
@@ -185,8 +198,8 @@ SQL
 start_api() {
   say "API NestJS (cổng $API_PORT)"
   export AUTH_DEV_BYPASS=true WEB_ORIGIN=http://localhost:$WEB_PORT
-  export LTI_KEY_ID=aquora-dev-1 LTI_TOOL_URL=http://localhost:$API_PORT/api/v1/lti/launch
-  LTI_PRIVATE_KEY=$(cat "$HOME_DIR/aquora-lti-key.pem")
+  export LTI_KEY_ID=classail-dev-1 LTI_TOOL_URL=http://localhost:$API_PORT/api/v1/lti/launch
+  LTI_PRIVATE_KEY=$(cat "$KEY_FILE")
   export LTI_PRIVATE_KEY
   # Chỉ nohup chạy nền (không kèm cd), đóng stdin, stdout: không giữ đầu ra của script, PID đúng tiến trình pnpm.
   (cd "$REPO" || exit 1
@@ -198,11 +211,11 @@ start_api() {
 
 start_web() {
   say "Build web bản production (không có nút dev của Next.js, trang mở nhanh; vài phút)"
-  (cd "$REPO" && pnpm nx build @aquora/web --skip-nx-cache --output-style=static >"$LOG_DIR/web-build.log" 2>&1) ||
+  (cd "$REPO" && pnpm nx build @classail/web --skip-nx-cache --output-style=static >"$LOG_DIR/web-build.log" 2>&1) ||
     die "build web lỗi, xem $LOG_DIR/web-build.log"
   say "Web Next.js (cổng $WEB_PORT)"
   (cd "$REPO" || exit 1
-    nohup pnpm nx start @aquora/web --output-style=stream </dev/null >"$LOG_DIR/web.log" 2>&1 &
+    nohup pnpm nx start @classail/web --output-style=stream </dev/null >"$LOG_DIR/web.log" 2>&1 &
     echo $! >"$HOME_DIR/web.pid")
   wait_http "http://localhost:$WEB_PORT/" 60 "Web"
 }
@@ -228,7 +241,7 @@ cmd_up() {
 Xong. Kịch bản quay: tools/lti-moodle/demo/kich-ban-clip.md
   Moodle:  $MOODLE_URL/login/index.php  (khoá học CSC10004)
            giảng viên ha.nt, sinh viên minh.tran; mật khẩu MOODLE_USER_PASS trong $HOME_DIR/secrets.env
-  Aquora:  http://localhost:$WEB_PORT
+  Classail:  http://localhost:$WEB_PORT
   Log:     $LOG_DIR/api.log, $LOG_DIR/web.log
 Quay lại từ đầu: chạy lại "tools/lti-moodle/demo/demo.sh up".
 EOF
@@ -244,7 +257,7 @@ cmd_down() {
   cmd_stop
   [[ -f $HOME_DIR/env.sh ]] && moodle down -v >/dev/null 2>&1 || true
   docker exec "$PG" dropdb -U postgres --if-exists --force "$DB" 2>/dev/null || true
-  rm -f "$HOME_DIR/aquora-lti-state.json"
+  rm -f "$HOME_DIR/classail-lti-state.json"
   echo "Đã xoá container, volume Moodle và database $DB. Giữ mã Moodle, khoá RSA, secrets.env trong $HOME_DIR."
 }
 

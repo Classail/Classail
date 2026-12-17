@@ -247,7 +247,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
   2. Đăng nhập bằng `ha.nt@hcmus.edu.vn` sau mỗi lần.
 - Kết quả mong đợi:
   - Không hiện thông báo "Sau khi đăng nhập bạn sẽ quay về…".
-  - Sau đăng nhập luôn ở lại origin của Aquora, về trang mặc định `/`; không mở tên miền khác, không chạy script.
+  - Sau đăng nhập luôn ở lại origin của Classail, về trang mặc định `/`; không mở tên miền khác, không chạy script.
   - Cùng kiểm tra áp dụng ở trang đăng nhập của `apps/admin`.
 
 ## TC-ACC-012: Đăng xuất từ hộp Cài đặt
@@ -593,7 +593,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
   2. Gọi trực tiếp `GET /api/v1/me/export`.
   3. Đóng bài A bằng Hà, gọi lại `GET /me/export` bằng Minh.
 - Kết quả mong đợi:
-  - Bước 1: tải tệp `aquora-my-data.json`.
+  - Bước 1: tải tệp `classail-my-data.json`.
   - Bước 2: `200`; có `profile` (email, tên của Minh), `memberships`, `classes`, `attempts`, `liveParticipations`, `quizzes`, `termsAcceptedVersion`, `exportedAt`.
   - Không có email, tên hay điểm của Trang hay người khác; không có đáp án đúng hay nội dung câu hỏi.
   - Trước khi đóng bài, lượt của bài A có `score: null`, `correct: null`; sau khi đóng mới có điểm.
@@ -686,7 +686,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
   1. Mở `/?settings=language`, chọn "English".
   2. Xem khung trang (thanh bên, tiêu đề), `/learn`, trang làm bài, màn vào live `/join`.
   3. Đăng xuất, xem trang `/login`.
-  4. Đăng nhập Minh ở một trình duyệt khác chưa từng mở Aquora.
+  4. Đăng nhập Minh ở một trình duyệt khác chưa từng mở Classail.
 - Kết quả mong đợi:
   - Bước 1: `PATCH /me/preferences` với `{ "locale": "EN" }` trả `200`; giao diện đổi ngay, `<html lang="en">`.
   - Bước 2: chữ của khung, tên trạng thái, nút đều tiếng Anh; tên quiz, tên lớp và câu trả lời giữ nguyên tiếng Việt.

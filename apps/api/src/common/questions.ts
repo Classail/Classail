@@ -10,7 +10,7 @@ import {
   type FillInMatching,
   type MatchingPair,
   type QuestionType,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { AppError } from './errors/app-error';
 import type { Prisma, Question } from '../generated/prisma/client';
 

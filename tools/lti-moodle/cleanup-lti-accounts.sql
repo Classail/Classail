@@ -1,5 +1,5 @@
 -- Xoá tài khoản do tích hợp LTI tạo từ LMS (ADR-0013) sau buổi demo, thử nghiệm. Chủ dự án chạy trong Supabase Dashboard
--- của dự án aquora-staging: SQL Editor, dán từng phần, đọc kết quả bước 1 trước khi chạy bước 2. Không chạy trên Supabase dev.
+-- của dự án classail-staging: SQL Editor, dán từng phần, đọc kết quả bước 1 trước khi chạy bước 2. Không chạy trên Supabase dev.
 --
 -- Tài khoản tạo từ LMS có user_metadata.created_via = 'lti', lti_platform = id dòng lti_platforms (lti.service.ts, accountFor). Tài khoản đã có
 -- sẵn trên staging mà chỉ được ghép theo email thì không bị đánh dấu và không bị xoá ở đây.

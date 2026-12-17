@@ -1,5 +1,5 @@
 {
-  "name": "@aquora/api",
+  "name": "@classail/api",
   "version": "0.0.1",
   "private": true,
   "nx": {
@@ -169,7 +169,7 @@
     ]
   },
   "dependencies": {
-    "@aquora/contracts": "workspace:*",
+    "@classail/contracts": "workspace:*",
     "@aws-sdk/client-s3": "^3.1187.0",
     "@aws-sdk/s3-request-presigner": "^3.1187.0",
     "@google/genai": "3.6.1",

@@ -6,10 +6,10 @@ import {
   QUIZ_COVER_MAX_BYTES,
   QUIZ_COVER_MIME_TYPES,
   type QuizDetail,
-} from '@aquora/contracts';
-import { Button, toast } from '@aquora/ui';
-import { errorMessage } from '@aquora/web-core/api';
-import { tr, useT } from '@aquora/web-core/i18n';
+} from '@classail/contracts';
+import { Button, toast } from '@classail/ui';
+import { errorMessage } from '@classail/web-core/api';
+import { tr, useT } from '@classail/web-core/i18n';
 import { dQuizEditor } from '../../lib/i18n/messages/d-quiz-editor';
 import { QuizCover } from '../common/QuizCover';
 import { quizApi } from './quizApi';

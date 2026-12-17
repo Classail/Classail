@@ -1,12 +1,12 @@
-import { RATE_LIMITS } from '@aquora/contracts';
-import { tr, useLocale } from '@aquora/web-core/i18n';
+import { RATE_LIMITS } from '@classail/contracts';
+import { tr, useLocale } from '@classail/web-core/i18n';
 import { aAccount } from './messages/a-account';
 import { bLiveHost } from './messages/b-live-host';
 import { cAdmin } from './messages/c-admin';
 import { cLearner } from './messages/c-learner';
 import { dQuizHost } from './messages/d-quiz-host';
 
-// Chữ số ít/số nhiều của các nhóm chữ ở web (khung i18n ở @aquora/web-core có test riêng).
+// Chữ số ít/số nhiều của các nhóm chữ ở web (khung i18n ở @classail/web-core có test riêng).
 describe('tr: chữ tiếng Anh có số ít/số nhiều đúng, tiếng Việt giữ nguyên', () => {
   afterEach(() => useLocale.setState({ locale: 'vi' }));
 

@@ -8,7 +8,7 @@ import {
   QUIZ_MAX_QUESTIONS,
   type QuestionImportPreview,
   type QuizDetail,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   Button,
   btnClass,
@@ -17,12 +17,12 @@ import {
   Notice,
   TextField,
   toast,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
-import { downloadFile, errorMessage } from '@aquora/web-core/api';
+import { downloadFile, errorMessage } from '@classail/web-core/api';
 import { importPreview, importAsNewQuiz, importTemplatePath } from './quizApi';
 import { QUESTION_LABELS } from './validate';
-import { common, tr, useT } from '@aquora/web-core/i18n';
+import { common, tr, useT } from '@classail/web-core/i18n';
 import { dImportQuestions } from '../../lib/i18n/messages/d-import-questions';
 
 export function ImportQuestionsDialog({

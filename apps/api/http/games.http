@@ -65,14 +65,14 @@ Content-Type: application/json
 ### Tải ảnh cho Lật tranh (JPEG hoặc PNG, tối đa 5 MB)
 PUT {{baseUrl}}/games/{{pictureId}}/image
 Authorization: Bearer {{teacherToken}}
-Content-Type: multipart/form-data; boundary=AquoraBoundary
+Content-Type: multipart/form-data; boundary=ClassailBoundary
 
---AquoraBoundary
+--ClassailBoundary
 Content-Disposition: form-data; name="image"; filename="cay-nhi-phan.png"
 Content-Type: image/png
 
 < ./samples/cay-nhi-phan.png
---AquoraBoundary--
+--ClassailBoundary--
 
 ### Một trò chơi: nội dung, issues, URL ảnh có hạn
 GET {{baseUrl}}/games/{{pictureId}}

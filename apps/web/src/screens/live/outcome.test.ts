@@ -1,4 +1,4 @@
-import type { AnyQuestionForPlayer } from '@aquora/contracts';
+import type { AnyQuestionForPlayer } from '@classail/contracts';
 import {
   OUTCOME_RETRY_LIMIT,
   correctAnswerText,

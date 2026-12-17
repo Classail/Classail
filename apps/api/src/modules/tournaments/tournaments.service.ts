@@ -15,7 +15,7 @@ import {
   type TournamentStandings,
   type TournamentStatus,
   type TournamentSummary,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { requireOrgNotSuspended } from '../../common/access/org-access';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';

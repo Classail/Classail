@@ -7,17 +7,17 @@ import type {
   ClassDetail,
   LiveForm,
   QuizDetail,
-} from '@aquora/contracts';
-import { validateLiveForm } from '@aquora/contracts';
+} from '@classail/contracts';
+import { validateLiveForm } from '@classail/contracts';
 import FormEditor from '../live/FormEditor';
 import { ClipboardList, Play } from 'lucide-react';
-import { api, errorMessage } from '@aquora/web-core/api';
+import { api, errorMessage } from '@classail/web-core/api';
 import {
   useNavigate,
   useParams,
   useSearchParams,
-} from '@aquora/web-core/router';
-import { canTeachClasses, useMe } from '@aquora/web-core/session';
+} from '@classail/web-core/router';
+import { canTeachClasses, useMe } from '@classail/web-core/session';
 import { TeacherShell } from '../../shells';
 import { ModerationNotice } from './ModerationNotice';
 import {
@@ -30,11 +30,11 @@ import {
   Switch,
   TextField,
   toast,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
 import { liveApi, liveErrorText } from '../live/api';
-import { isApiError } from '@aquora/web-core/api';
-import { common, tr, useT } from '@aquora/web-core/i18n';
+import { isApiError } from '@classail/web-core/api';
+import { common, tr, useT } from '@classail/web-core/i18n';
 import { dQuizHost } from '../../lib/i18n/messages/d-quiz-host';
 
 type HostMode = 'live' | 'assign';

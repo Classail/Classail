@@ -1,4 +1,4 @@
-import type { Mode } from '@aquora/contracts';
+import type { Mode } from '@classail/contracts';
 
 /**
  * Các mục của hộp Cài đặt. Thêm `?settings=<mục>` vào bất kỳ đường dẫn nào để mở hộp ở mục đó;
@@ -174,4 +174,6 @@ export const homeFor = (mode: Mode, personal = false) =>
         : P.quizzes;
 
 export const BASE_URL =
-  typeof window !== 'undefined' ? window.location.origin : 'https://aquora.vn';
+  typeof window !== 'undefined'
+    ? window.location.origin
+    : 'https://classail.live';

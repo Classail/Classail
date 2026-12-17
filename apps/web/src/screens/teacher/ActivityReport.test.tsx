@@ -5,9 +5,9 @@ import type {
   ActivityReport as ActivityReportView,
   AssignmentDetail,
   QuestionStat,
-} from '@aquora/contracts';
-import { common, tr } from '@aquora/web-core/i18n';
-import { ApiError } from '@aquora/web-core/api';
+} from '@classail/contracts';
+import { common, tr } from '@classail/web-core/i18n';
+import { ApiError } from '@classail/web-core/api';
 import { eReport } from '../../lib/i18n/messages/e-report';
 import { dViolations } from '../../lib/i18n/messages/d-violations';
 import ActivityReport from './ActivityReport';
@@ -17,7 +17,7 @@ const toastMock = jest.fn();
 const downloadCsvMock = jest.fn();
 let routeId = 'live_s1';
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
@@ -48,13 +48,13 @@ jest.mock('./format', () => ({
   downloadCsv: (...a: unknown[]) => downloadCsvMock(...a),
 }));
 
-jest.mock('@aquora/web-core/api', () => {
-  const actual = jest.requireActual('@aquora/web-core/api');
+jest.mock('@classail/web-core/api', () => {
+  const actual = jest.requireActual('@classail/web-core/api');
   return { ...actual, api: (...a: unknown[]) => apiMock(...a) };
 });
 
-jest.mock('@aquora/ui', () => {
-  const actual = jest.requireActual('@aquora/ui');
+jest.mock('@classail/ui', () => {
+  const actual = jest.requireActual('@classail/ui');
   return { ...actual, toast: (...a: unknown[]) => toastMock(...a) };
 });
 

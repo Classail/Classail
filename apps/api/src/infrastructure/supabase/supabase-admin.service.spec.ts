@@ -6,7 +6,7 @@ import { SupabaseAdminService } from './supabase-admin.service';
 describe('SupabaseAdminService.sendActivationEmail', () => {
   const input = {
     email: 'sv1@hcmus.edu.vn',
-    redirectTo: 'https://aquora.test/activate/token-1',
+    redirectTo: 'https://classail.test/activate/token-1',
     orgName: 'Trường Đại học Khoa học Tự nhiên',
     invitedByName: 'Nguyễn Thu Hà',
   };

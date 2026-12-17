@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /**
  * Giải đấu nhiều vòng trong tổ chức, lớp (F61, BRD v1.0 BR-31, RB-111 đến RB-113): danh sách, tạo giải, trang một

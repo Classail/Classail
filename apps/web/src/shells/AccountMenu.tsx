@@ -1,6 +1,6 @@
 'use client';
 
-import { useNavigate } from '@aquora/web-core/router';
+import { useNavigate } from '@classail/web-core/router';
 import {
   Building2,
   ChevronDown,
@@ -16,7 +16,7 @@ import {
   MenuItem,
   RoleAvatar,
   type Role,
-} from '@aquora/ui';
+} from '@classail/ui';
 import {
   activeOrg,
   canRegisterOrg,
@@ -25,13 +25,13 @@ import {
   isPersonalAuthor,
   useMe,
   useSession,
-} from '@aquora/web-core/session';
+} from '@classail/web-core/session';
 import { P, homeFor } from '../routes';
 import { useSettingsDialog } from '../lib/settingsDialog';
 import { modeLabel } from './WorkspaceLinks';
-import { useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
-import { aUi } from '@aquora/web-core/i18n/messages/a-ui';
+import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
+import { aUi } from '@classail/web-core/i18n/messages/a-ui';
 import { gHelp } from '../lib/i18n/messages/g-help';
 
 /**

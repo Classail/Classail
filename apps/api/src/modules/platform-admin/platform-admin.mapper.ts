@@ -6,7 +6,7 @@ import type {
   QuizModerationCategory,
   QuizReportReason,
   ReportQueueItem,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { toQuestionInput } from '../../common/questions';
 import type { AuditLog } from '../../generated/prisma/client';
 import type {
@@ -15,7 +15,7 @@ import type {
   ReportQueueRow,
 } from './platform-admin.repository';
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
+// Đổi bản ghi database sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 
 const categories = (values: string[]) => values as QuizModerationCategory[];
 

@@ -87,7 +87,9 @@ describe('phiếu tự luận', () => {
     expect(
       parseEssaySheetQr(essaySheetQrPayload(EXAM, 1))?.studentId,
     ).toBeNull();
-    expect(parseEssaySheetQr(`aquora:paper:1:${EXAM}`)).toBeNull();
+    expect(parseEssaySheetQr(`classail:paper:1:${EXAM}`)).toBeNull();
+    // Phiếu in trước khi đổi tên (tiền tố aquora:) vẫn đọc được.
+    expect(parseEssaySheetQr(`aquora:essay:1:${EXAM}:2`)?.page).toBe(2);
   });
 });
 

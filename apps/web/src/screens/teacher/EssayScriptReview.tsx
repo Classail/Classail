@@ -9,8 +9,8 @@ import {
   type EssayManualReason,
   type EssayScoreEventView,
   type EssayScriptDetail,
-} from '@aquora/contracts';
-import { useNavigate, useParams } from '@aquora/web-core/router';
+} from '@classail/contracts';
+import { useNavigate, useParams } from '@classail/web-core/router';
 import { TeacherShell } from '../../shells';
 import {
   Badge,
@@ -21,10 +21,10 @@ import {
   SkelCards,
   TextArea,
   toast,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
-import { errorMessage } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+import { errorMessage } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import {
   SCRIPT_STATUS,
   formatPoints,
@@ -33,7 +33,7 @@ import {
   listEssayScripts,
   reviewEssayScript,
 } from './essayApi';
-import { common, tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
+import { common, tr, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { fEssay } from '@/lib/i18n/messages/f-essay';
 
 /** Điểm đang nhập của một câu: chuỗi để giữ ô trống khi chưa chấm. */
@@ -110,13 +110,13 @@ export default function EssayScriptReview() {
     0,
   );
 
-  /** Nhãn cờ chấm tay kèm lý do (như manualLabel ở @aquora/contracts, theo ngôn ngữ giao diện). */
+  /** Nhãn cờ chấm tay kèm lý do (như manualLabel ở @classail/contracts, theo ngôn ngữ giao diện). */
   const manualLabel = (reason: EssayManualReason | null) =>
     reason
       ? `${t('script.manual')} · ${t(`manualReason.${reason}`)}`
       : t('script.manual');
 
-  /** Một dòng lịch sử điểm (như scoreEventSummary ở @aquora/contracts, theo ngôn ngữ giao diện). */
+  /** Một dòng lịch sử điểm (như scoreEventSummary ở @classail/contracts, theo ngôn ngữ giao diện). */
   const eventSummary = (ev: EssayScoreEventView) => {
     const parts = [t(`scoreEvent.${ev.kind}`)];
     if (ev.actorName) parts.push(ev.actorName);

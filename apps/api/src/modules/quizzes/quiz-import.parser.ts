@@ -7,7 +7,7 @@ import {
   type QuestionImportFormat,
   type QuestionImportPreview,
   type QuestionImportIssue,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { validateQuestionInput } from './quizzes.mapper';
 
 /** Đọc file, không ghi DB; mọi dòng dùng chung quy tắc xuất bản (RB-61, RB-02a..h). */

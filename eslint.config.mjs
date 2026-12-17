@@ -25,7 +25,7 @@ export default [
               sourceTag: '*',
               onlyDependOnLibsWithTags: ['*'],
             },
-            // ADR-0011: màn hình chỉ import Menu, Tabs… từ `@aquora/ui`, không import thẳng react-aria-components.
+            // ADR-0011: màn hình chỉ import Menu, Tabs… từ `@classail/ui`, không import thẳng react-aria-components.
             {
               sourceTag: 'type:app',
               bannedExternalImports: [

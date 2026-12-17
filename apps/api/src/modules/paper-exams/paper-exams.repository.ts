@@ -4,7 +4,7 @@ import type {
   PaperSheetLayout,
   PaperSheetSource,
   PaperSheetStatus,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   Classroom,
   PaperExam,

@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { AvatarConfig } from '@aquora/ui';
-import { avatarFor } from '@aquora/ui';
+import type { AvatarConfig } from '@classail/ui';
+import { avatarFor } from '@classail/ui';
 import { createSeed, rng, type Db } from './seed';
 import { autoState, uniqueName, validName } from './live';
-import { getSupabase } from '@aquora/web-core/supabase';
+import { getSupabase } from '@classail/web-core/supabase';
 import type {
   Account,
   Assignment,
@@ -1231,7 +1231,7 @@ export const useStore = create<State>()(
       },
     }),
     {
-      name: 'aquora-demo-v4',
+      name: 'classail-demo-v4',
       version: 1,
       partialize: (s) => {
         // Chỉ lưu dữ liệu, bỏ hàm.
@@ -1247,7 +1247,7 @@ export const useStore = create<State>()(
 // Đồng bộ giữa các tab: host ở một tab, khách ở tab khác.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
-    if (e.key === 'aquora-demo-v4') void useStore.persist.rehydrate();
+    if (e.key === 'classail-demo-v4') void useStore.persist.rehydrate();
   });
 }
 

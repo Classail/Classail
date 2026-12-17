@@ -5,7 +5,7 @@ import type {
   NotificationView,
   OrgRole,
   Paginated,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   api,
   ApiError,

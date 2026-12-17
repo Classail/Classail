@@ -3,13 +3,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type {
   PracticeAnswerResponse,
   PublicQuizDetail,
-} from '@aquora/contracts';
-import { api } from '@aquora/web-core/api';
+} from '@classail/contracts';
+import { api } from '@classail/web-core/api';
 import { PracticePage } from './Practice';
 
 // Trang tự chơi quiz công khai (BR-GST-06, RB-02a..h, RB-17a, RB-45, AC-18): đủ cả 8 dạng câu hỏi.
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   useParams: () => ({ quizId: 'quiz-1' }),
   useNavigate: () => jest.fn(),
   Link: ({
@@ -26,8 +26,8 @@ jest.mock('@aquora/web-core/router', () => ({
     </a>
   ),
 }));
-jest.mock('@aquora/web-core/session', () => {
-  const actual = jest.requireActual('@aquora/web-core/session');
+jest.mock('@classail/web-core/session', () => {
+  const actual = jest.requireActual('@classail/web-core/session');
   return {
     ...actual,
     useMe: () => null,
@@ -40,7 +40,7 @@ jest.mock('../../shells', () => ({
 }));
 jest.mock('./ReportQuiz', () => ({ ReportQuizButton: () => null }));
 jest.mock('./QuizRating', () => ({ RateQuiz: () => null }));
-jest.mock('@aquora/web-core/api', () => ({
+jest.mock('@classail/web-core/api', () => ({
   api: jest.fn(),
   errorMessage: (_e: unknown, fallback: string) => fallback,
   isApiError: () => false,

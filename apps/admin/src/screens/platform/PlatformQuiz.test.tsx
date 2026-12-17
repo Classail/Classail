@@ -1,20 +1,20 @@
 import type { ReactNode } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PlatformQuizView } from '@aquora/contracts';
-import { common, tr } from '@aquora/web-core/i18n';
+import type { PlatformQuizView } from '@classail/contracts';
+import { common, tr } from '@classail/web-core/i18n';
 import { platform } from '../../messages/platform';
 import PlatformQuiz from './PlatformQuiz';
 
 const quizFn = jest.fn();
 const toastMock = jest.fn();
 
-jest.mock('@aquora/ui', () => {
-  const actual = jest.requireActual('@aquora/ui');
+jest.mock('@classail/ui', () => {
+  const actual = jest.requireActual('@classail/ui');
   return { ...actual, toast: (...a: unknown[]) => toastMock(...a) };
 });
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),

@@ -14,13 +14,13 @@ import type {
   LiveParticipantResult,
   LiveQuestionOutcome,
   ParticipantStateView,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { Check, Minus, X } from 'lucide-react';
 import {
   useNavigate,
   useParams,
   useSearchParams,
-} from '@aquora/web-core/router';
+} from '@classail/web-core/router';
 import { GuestShell } from '../../shells';
 import {
   Avatar,
@@ -40,7 +40,7 @@ import {
   StatusBadge,
   toast,
   type AvatarConfig,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
 import { AvatarPicker, LiveAnswerEditor, useLiveSync } from './common';
 import {
@@ -50,8 +50,8 @@ import {
   liveApi,
   liveErrorText,
 } from './api';
-import { isApiError } from '@aquora/web-core/api';
-import { common, tr, useT } from '@aquora/web-core/i18n';
+import { isApiError } from '@classail/web-core/api';
+import { common, tr, useT } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { correctAnswerText, nextRetryDelay } from './outcome';
 import { useSoundPlayer } from '@/lib/sound/useSound';

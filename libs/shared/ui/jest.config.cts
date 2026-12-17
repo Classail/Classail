@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 /// <reference types="node" />
-// Test của @aquora/ui: jsdom + Testing Library, biên dịch TSX bằng SWC như apps/web. Chạy: pnpm nx test ui
+// Test của @classail/ui: jsdom + Testing Library, biên dịch TSX bằng SWC như apps/web. Chạy: pnpm nx test ui
 module.exports = {
   displayName: 'ui',
   preset: '../../../jest.preset.js',

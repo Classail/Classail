@@ -1,23 +1,23 @@
 'use client';
 
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from '@aquora/web-core/router';
+import { useNavigate, useSearchParams } from '@classail/web-core/router';
 import { ArrowLeft, Check, Minus } from 'lucide-react';
 import { PublicShell } from '../../shells';
 import type {
   CreateOrganizationRequest,
   OrganizationView,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   api,
   errorMessage,
   fieldErrors,
   isApiError,
-} from '@aquora/web-core/api';
-import { hasRole, useMe, useSession } from '@aquora/web-core/session';
-import { Button, Card, Ic, Notice, TextField, toast } from '@aquora/ui';
+} from '@classail/web-core/api';
+import { hasRole, useMe, useSession } from '@classail/web-core/session';
+import { Button, Card, Ic, Notice, TextField, toast } from '@classail/ui';
 import { P } from '../../routes';
-import { common, useT } from '@aquora/web-core/i18n';
+import { common, useT } from '@classail/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
 const DOMAIN_RE = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i;

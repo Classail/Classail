@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useNavigate, useParams } from '@aquora/web-core/router';
+import { useNavigate, useParams } from '@classail/web-core/router';
 import { TriangleAlert } from 'lucide-react';
 import { LearnerShell, LogoMark } from '../../shells';
 import {
@@ -12,28 +12,28 @@ import {
   Skel,
   TextField,
   toast,
-} from '@aquora/ui';
+} from '@classail/ui';
 import type {
   ActivateRequest,
   ActivationView,
   InvitationView,
   ResendActivationResponse,
-} from '@aquora/contracts';
-import { RATE_LIMITS } from '@aquora/contracts';
+} from '@classail/contracts';
+import { RATE_LIMITS } from '@classail/contracts';
 import {
   api,
   errorMessage,
   fieldErrors,
   isApiError,
-} from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+} from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import {
   isSupabaseConfigured,
   signInWithPassword,
-} from '@aquora/web-core/supabase';
-import { useSession } from '@aquora/web-core/session';
+} from '@classail/web-core/supabase';
+import { useSession } from '@classail/web-core/session';
 import { P } from '../../routes';
-import { useT } from '@aquora/web-core/i18n';
+import { useT } from '@classail/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 
 type DurationUnit = 'day' | 'hour' | 'minute' | 'second';

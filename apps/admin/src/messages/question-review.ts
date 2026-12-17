@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /**
  * Chữ khi xem câu hỏi của một quiz (PlatformQuiz, QuestionAnswers): tên dạng câu, Đúng / Sai. Chép từ nhóm soạn quiz

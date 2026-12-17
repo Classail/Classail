@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@aquora/contracts';
+import type { ErrorCode } from '@classail/contracts';
 import { AppError } from './errors/app-error';
 
 /** Bảng chuyển trạng thái: từ mỗi trạng thái được sang những trạng thái nào. */

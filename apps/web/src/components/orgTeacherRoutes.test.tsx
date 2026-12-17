@@ -6,14 +6,14 @@ import SubjectsLayout from '@/app/(app)/teacher/subjects/layout';
 const redirects: string[] = [];
 let canTeachClasses = false;
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Navigate: ({ to }: { to: string }) => {
     redirects.push(to);
     return null;
   },
 }));
 
-jest.mock('@aquora/web-core/session', () => ({
+jest.mock('@classail/web-core/session', () => ({
   useMe: () => ({ id: 'minh', canTeachClasses }),
   canTeachClasses: (me: { canTeachClasses: boolean } | null) =>
     !!me && me.canTeachClasses,

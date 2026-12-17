@@ -5,7 +5,7 @@ import {
   essayLayout,
   essaySheetGeometry,
   essaySheetQrPayload,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { SharpEssayPageReader } from './essay-exams.page-reader';
 import { PdfLibEssaySheetRenderer } from './essay-exams.pdf';
 

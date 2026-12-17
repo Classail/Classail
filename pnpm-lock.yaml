@@ -61,7 +61,7 @@ importers:
         version: 7.10.1(prisma@7.10.1(@types/node@24.19.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
       '@sentry/node':
         specifier: 11.11.0
-        version: 11.11.0(rollup@4.68.8)(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+        version: 11.11.0(rollup@4.68.8)(webpack@5.110.3)
       '@socket.io/redis-adapter':
         specifier: 8.3.0
         version: 8.3.0(socket.io-adapter@2.5.8)
@@ -378,13 +378,13 @@ importers:
 
   apps/admin:
     dependencies:
-      '@aquora/contracts':
+      '@classail/contracts':
         specifier: workspace:*
         version: link:../../libs/shared/contracts
-      '@aquora/ui':
+      '@classail/ui':
         specifier: workspace:*
         version: link:../../libs/shared/ui
-      '@aquora/web-core':
+      '@classail/web-core':
         specifier: workspace:*
         version: link:../../libs/shared/web-core
       '@fontsource-variable/bricolage-grotesque':
@@ -408,15 +408,15 @@ importers:
 
   apps/api:
     dependencies:
-      '@aquora/contracts':
-        specifier: workspace:*
-        version: link:../../libs/shared/contracts
       '@aws-sdk/client-s3':
         specifier: ^3.1187.0
         version: 3.1187.0
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1187.0
         version: 3.1187.0
+      '@classail/contracts':
+        specifier: workspace:*
+        version: link:../../libs/shared/contracts
       '@google/genai':
         specifier: 3.6.1
         version: 3.6.1
@@ -455,7 +455,7 @@ importers:
         version: 7.10.1(prisma@7.10.1(@types/node@24.19.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
       '@sentry/node':
         specifier: 11.11.0
-        version: 11.11.0(rollup@4.68.8)(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+        version: 11.11.0(rollup@4.68.8)(webpack@5.110.3)
       '@socket.io/redis-adapter':
         specifier: 8.3.0
         version: 8.3.0(socket.io-adapter@2.5.8)
@@ -508,7 +508,7 @@ importers:
 
   apps/api-e2e:
     dependencies:
-      '@aquora/contracts':
+      '@classail/contracts':
         specifier: workspace:*
         version: link:../../libs/shared/contracts
 
@@ -536,7 +536,7 @@ importers:
 
   apps/mobile:
     dependencies:
-      '@aquora/contracts':
+      '@classail/contracts':
         specifier: workspace:*
         version: link:../../libs/shared/contracts
       '@expo/metro':
@@ -632,13 +632,13 @@ importers:
 
   apps/web:
     dependencies:
-      '@aquora/contracts':
+      '@classail/contracts':
         specifier: workspace:*
         version: link:../../libs/shared/contracts
-      '@aquora/ui':
+      '@classail/ui':
         specifier: workspace:*
         version: link:../../libs/shared/ui
-      '@aquora/web-core':
+      '@classail/web-core':
         specifier: workspace:*
         version: link:../../libs/shared/web-core
       '@fontsource-variable/bricolage-grotesque':
@@ -675,16 +675,16 @@ importers:
 
   libs/shared/ui:
     dependencies:
-      '@aquora/contracts':
+      '@classail/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@aquora/web-core':
+      '@classail/web-core':
         specifier: workspace:*
         version: link:../web-core
 
   libs/shared/web-core:
     dependencies:
-      '@aquora/contracts':
+      '@classail/contracts':
         specifier: workspace:*
         version: link:../contracts
 
@@ -18896,7 +18896,7 @@ snapshots:
       '@sentry/replay': 11.11.0
       '@sentry/replay-canvas': 11.11.0
 
-  '@sentry/bundler-plugins@11.11.0(rollup@4.68.8)(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))':
+  '@sentry/bundler-plugins@11.11.0(rollup@4.68.8)(webpack@5.110.3)':
     dependencies:
       '@sentry/core': 11.11.0
       dotenv: 17.4.2
@@ -18981,11 +18981,11 @@ snapshots:
       '@opentelemetry/api': 1.10.0
       '@rollup/plugin-commonjs': 28.0.1(rollup@4.68.8)
       '@sentry/browser-utils': 11.11.0
-      '@sentry/bundler-plugins': 11.11.0(rollup@4.68.8)(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      '@sentry/bundler-plugins': 11.11.0(rollup@4.68.8)(webpack@5.110.3)
       '@sentry/cloudflare': 11.11.0(vite@8.3.6(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(less@4.8.1)(sass-embedded@1.107.1)(sass@1.107.1)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
       '@sentry/conventions': 0.30.0
       '@sentry/core': 11.11.0
-      '@sentry/node': 11.11.0(rollup@4.68.8)(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      '@sentry/node': 11.11.0(rollup@4.68.8)(webpack@5.110.3)
       '@sentry/opentelemetry': 11.11.0(@opentelemetry/api@1.10.0)
       '@sentry/react': 11.11.0(react@19.3.1)
       '@sentry/server-runtime-injection': 11.11.0
@@ -19002,10 +19002,10 @@ snapshots:
       - webpack
       - wrangler
 
-  '@sentry/node@11.11.0(rollup@4.68.8)(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))':
+  '@sentry/node@11.11.0(rollup@4.68.8)(webpack@5.110.3)':
     dependencies:
       '@opentelemetry/api': 1.10.0
-      '@sentry/bundler-plugins': 11.11.0(rollup@4.68.8)(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      '@sentry/bundler-plugins': 11.11.0(rollup@4.68.8)(webpack@5.110.3)
       '@sentry/conventions': 0.30.0
       '@sentry/core': 11.11.0
       '@sentry/opentelemetry': 11.11.0(@opentelemetry/api@1.10.0)
@@ -20785,7 +20785,7 @@ snapshots:
     dependencies:
       '@babel/core': 7.29.7
       find-cache-dir: 4.0.0
-      schema-utils: 4.8.2(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      schema-utils: 4.8.2(webpack@5.110.3)
       webpack: 5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1)
 
   babel-plugin-const-enum@1.2.0(@babel/core@7.29.7):
@@ -21522,7 +21522,7 @@ snapshots:
     dependencies:
       glob-parent: 6.0.2
       normalize-path: 3.0.0
-      schema-utils: 4.8.2(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      schema-utils: 4.8.2(webpack@5.110.3)
       serialize-javascript: 7.1.4
       tinyglobby: 0.2.17
       webpack: 5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1)
@@ -21626,7 +21626,7 @@ snapshots:
       cssnano: 7.1.9(postcss@8.5.32)
       jest-worker: 30.5.1
       postcss: 8.5.32
-      schema-utils: 4.8.2(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      schema-utils: 4.8.2(webpack@5.110.3)
       serialize-javascript: 7.1.4
       webpack: 5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1)
     optionalDependencies:
@@ -26401,7 +26401,7 @@ snapshots:
 
   mini-css-extract-plugin@2.4.7(webpack@5.110.3):
     dependencies:
-      schema-utils: 4.8.2(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      schema-utils: 4.8.2(webpack@5.110.3)
       webpack: 5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1)
 
   mini-svg-data-uri@1.4.4:
@@ -26436,10 +26436,10 @@ snapshots:
 
   minimist@1.2.8: {}
 
-  minimizer-webpack-plugin@5.14.0(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1)):
+  minimizer-webpack-plugin@5.14.0(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack@5.110.3):
     dependencies:
       jest-worker: 27.5.1
-      schema-utils: 4.8.2(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      schema-utils: 4.8.2(webpack@5.110.3)
       terser: 5.51.2
       webpack: 5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1)
     optionalDependencies:
@@ -28356,7 +28356,7 @@ snapshots:
       ajv: 6.15.0
       ajv-keywords: 3.5.2(ajv@6.15.0)
 
-  schema-utils@4.8.2(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1)):
+  schema-utils@4.8.2(webpack@5.110.3):
     dependencies:
       '@types/json-schema': 7.0.15
       ajv: 8.20.0
@@ -29089,7 +29089,7 @@ snapshots:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       jest-worker: 27.5.1
-      schema-utils: 4.8.2(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      schema-utils: 4.8.2(webpack@5.110.3)
       terser: 5.51.2
       webpack: 5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1)
     optionalDependencies:
@@ -29728,7 +29728,7 @@ snapshots:
       mime-types: 3.0.2
       on-finished: 2.4.2
       range-parser: 1.3.0
-      schema-utils: 4.8.2(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      schema-utils: 4.8.2(webpack@5.110.3)
     optionalDependencies:
       webpack: 5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1)
 
@@ -29755,7 +29755,7 @@ snapshots:
       launch-editor: 2.14.2
       open: 10.2.0
       p-retry: 6.2.1
-      schema-utils: 4.8.2(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      schema-utils: 4.8.2(webpack@5.110.3)
       selfsigned: 5.5.0
       serve-index: 1.9.2
       sockjs: 0.3.24
@@ -29807,9 +29807,9 @@ snapshots:
       events: 3.3.0
       graceful-fs: 4.2.11
       mime-db: 1.54.0
-      minimizer-webpack-plugin: 5.14.0(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      minimizer-webpack-plugin: 5.14.0(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack@5.110.3)
       neo-async: 2.6.2
-      schema-utils: 4.8.2(webpack@5.110.3(@swc/core@1.15.8(@swc/helpers@0.5.18))(esbuild@0.28.2)(postcss@8.5.32)(sharp@0.35.5(@types/node@24.19.2))(webpack-cli@7.3.1))
+      schema-utils: 4.8.2(webpack@5.110.3)
       tapable: 2.3.3
       watchpack: 2.6.3
       webpack-sources: 3.7.0

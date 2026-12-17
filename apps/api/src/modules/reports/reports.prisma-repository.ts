@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { aggregateViolationCounts } from '@aquora/contracts';
+import { aggregateViolationCounts } from '@classail/contracts';
 import type { AttemptStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {

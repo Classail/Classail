@@ -62,7 +62,7 @@ const toolPem = generateKeyPairSync('rsa', { modulusLength: 2048 })
 const ENV: Partial<Record<keyof Env, string>> = {
   LTI_TOOL_URL: TOOL_URL,
   LTI_PRIVATE_KEY: toolPem.replace(/\n/g, '\\n'),
-  LTI_KEY_ID: 'aquora-test-1',
+  LTI_KEY_ID: 'classail-test-1',
   WEB_ORIGIN: 'http://localhost:3000',
   AUTH_DEV_BYPASS: 'true',
 };
@@ -414,7 +414,7 @@ function claims(nonce: string, over: Claims = {}): Claims {
       title: 'Cấu trúc dữ liệu và giải thuật',
     },
     [`${LTI_CLAIM}roles`]: [LEARNER],
-    [`${LTI_CLAIM}custom`]: { aquora_assignment: ASSIGNMENT },
+    [`${LTI_CLAIM}custom`]: { classail_assignment: ASSIGNMENT },
     [LTI_AGS_CLAIM]: { lineitem: LINEITEM },
     ...over,
   };
@@ -501,7 +501,7 @@ describe('Công tắc và khoá', () => {
     const [key] = service.jwks().keys;
     expect(key).toMatchObject({
       kty: 'RSA',
-      kid: 'aquora-test-1',
+      kid: 'classail-test-1',
       alg: 'RS256',
       use: 'sig',
     });
@@ -572,7 +572,7 @@ describe('verifyLaunch (bảng kiểm id_token, mục 2.4)', () => {
       email: 'minh.tran@hcmus.edu.vn',
       isInstructor: false,
       resourceLinkId: '2',
-      custom: { aquora_assignment: ASSIGNMENT },
+      custom: { classail_assignment: ASSIGNMENT },
       lineitem: LINEITEM,
     });
   });
@@ -841,6 +841,15 @@ describe('handleLaunch và redeem', () => {
     await expectCode(launch(ctx), 'ASSIGNMENT_NOT_FOUND');
   });
 
+  it('hoạt động thêm trước khi đổi tên (tham số aquora_assignment) vẫn mở được bài', async () => {
+    const ctx = makeService();
+    await expect(
+      launch(ctx, {
+        [`${LTI_CLAIM}custom`]: { aquora_assignment: ASSIGNMENT },
+      }),
+    ).resolves.toBeTruthy();
+  });
+
   it('vé quá 60 giây bị từ chối; tắt công tắc thì không đổi vé được', async () => {
     const ctx = makeService();
     const url = await launch(ctx);
@@ -900,7 +909,7 @@ describe('Chọn nội dung (Deep Linking)', () => {
       createLocalJWKSet(ctx.service.jwks() as never),
       { issuer: 'moodle-client', audience: MOODLE, currentDate: NOW },
     );
-    expect(protectedHeader.kid).toBe('aquora-test-1');
+    expect(protectedHeader.kid).toBe('classail-test-1');
     expect(payload).toMatchObject({
       [`${LTI_CLAIM}deployment_id`]: '1',
       [`${LTI_CLAIM}message_type`]: 'LtiDeepLinkingResponse',
@@ -908,7 +917,7 @@ describe('Chọn nội dung (Deep Linking)', () => {
       [`${LTI_DL_CLAIM}content_items`]: [
         expect.objectContaining({
           url: TOOL_URL,
-          custom: { aquora_assignment: ASSIGNMENT },
+          custom: { classail_assignment: ASSIGNMENT },
           lineItem: expect.objectContaining({ scoreMaximum: 10 }),
         }),
       ],

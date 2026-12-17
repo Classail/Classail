@@ -1,5 +1,5 @@
 /*
- * Token Aquora v3.0 "Biển" (DESIGN.md §2, §3, §3b, §4; chốt 30/11/2026 trên canvas Aquora Design), theme "Sóng biển &
+ * Token Classail v3.0 "Biển" (DESIGN.md §2, §3, §3b, §4; chốt 30/11/2026 trên canvas Aquora Design), theme "Sóng biển &
  * cát trắng" chốt 01/12/2026 (DESIGN.md §2b): nền cát trắng, thanh bên cát, thẻ viền cát bóng cứng; chữ mực biển,
  * nhiều tầng xanh; nút nổi viền mực. Khu làm việc là :root (Sáng) và data-theme='dark'
  * (Tối), màn live dùng `theme-stage` (sân khấu biển đêm) đặt ở gốc màn host, khách, live lớp. Không gradient; dải sóng
@@ -31,7 +31,7 @@
   --on-sand: #443b2c;
   --coral: #e4572e;
 
-  /* Thương hiệu (ui/Brand.tsx): viền trong ô logo (chỉ có trên nền tối), màu chữ Aquora */
+  /* Thương hiệu (ui/Brand.tsx): viền trong ô logo (chỉ có trên nền tối), màu chữ Classail */
   --brand-logo-edge: transparent;
   --brand-word-ink: #043042;
 

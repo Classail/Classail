@@ -1,4 +1,4 @@
-import { PAPER_LIMITS } from '@aquora/contracts';
+import { PAPER_LIMITS } from '@classail/contracts';
 import { File } from 'expo-file-system';
 
 // Giới hạn ảnh chụp trước khi vào hàng đợi: máy chủ nhận tối đa PAPER_LIMITS.maxImageBytes (multer trả 413 với thông

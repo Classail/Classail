@@ -7,7 +7,7 @@ import {
   type AnyQuestionSnapshot,
   type EssayCriterionScore,
   type PaperScore,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { Classroom } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {

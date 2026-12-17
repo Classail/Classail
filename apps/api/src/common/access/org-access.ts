@@ -1,4 +1,4 @@
-import type { Id, Mode, OrgRole } from '@aquora/contracts';
+import type { Id, Mode, OrgRole } from '@classail/contracts';
 import type { AuthUser } from '../auth/auth-user';
 import { AppError } from '../errors/app-error';
 

@@ -25,7 +25,7 @@ export const useDemo = create<DemoState>()(
       setForce: (force) => set({ force }),
       setOffline: (offline) => set({ offline }),
     }),
-    { name: 'aquora-demo-ui', partialize: (s) => ({ latency: s.latency }) },
+    { name: 'classail-demo-ui', partialize: (s) => ({ latency: s.latency }) },
   ),
 );
 

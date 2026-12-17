@@ -1,4 +1,4 @@
-# Tích hợp Aquora vào Moodle bằng LTI 1.3 (báo cáo khả thi)
+# Tích hợp Classail vào Moodle bằng LTI 1.3 (báo cáo khả thi)
 
 - Ngày: 05/12/2026
 - Task Jira: SCRUM-279 (F62)
@@ -9,13 +9,13 @@
 
 ## 1. Mục tiêu và kết luận
 
-**Mục tiêu:** giảng viên dạy trên Moodle của trường thêm một hoạt động "Aquora" vào khoá học, chọn quiz của mình; sinh viên bấm vào hoạt động thì mở bài trên Aquora mà không cần đăng nhập lần nữa; điểm tự về sổ điểm Moodle.
+**Mục tiêu:** giảng viên dạy trên Moodle của trường thêm một hoạt động "Classail" vào khoá học, chọn quiz của mình; sinh viên bấm vào hoạt động thì mở bài trên Classail mà không cần đăng nhập lần nữa; điểm tự về sổ điểm Moodle.
 
 **Kết luận: khả thi cho v1.1, với phạm vi hẹp.**
 
 | Hạng mục                                                   | v1.1     | Ghi chú                                                                |
 | ---------------------------------------------------------- | -------- | ---------------------------------------------------------------------- |
-| Mở Aquora từ Moodle (launch LTI 1.3, OIDC)                 | Có       | Moodle 5.3 hỗ trợ đầy đủ LTI 1.3 phía platform                         |
+| Mở Classail từ Moodle (launch LTI 1.3, OIDC)               | Có       | Moodle 5.3 hỗ trợ đầy đủ LTI 1.3 phía platform                         |
 | Giảng viên chọn quiz khi thêm hoạt động (Deep Linking 2.0) | Có       | Moodle mở màn chọn nội dung của tool trong hộp thoại iframe            |
 | Đẩy điểm về sổ điểm Moodle (AGS 2.0, chỉ Score)            | Có       | Gửi `grade10` (thang 10) khi bài đóng, khi chấm lại                    |
 | Chỉ bài tự làm (assignment)                                | Có       | Live qua LTI để sau: PIN, sảnh và màn chiếu không hợp với cửa sổ nhúng |
@@ -32,25 +32,25 @@ Ba điều kiện để v1.1 làm được:
 
 Ước lượng: bản thử cho buổi demo 19/12 khoảng **7 người-ngày**; bản v1.1 (launch, Deep Linking, AGS) khoảng **30 đến 36 người-ngày** (mục 6).
 
-## 2. LTI 1.3 hoạt động thế nào trong trường hợp của Aquora
+## 2. LTI 1.3 hoạt động thế nào trong trường hợp của Classail
 
 ### 2.1 Vai trò
 
 | Thuật ngữ LTI   | Trong dự án                                                                     |
 | --------------- | ------------------------------------------------------------------------------- |
 | Platform (LMS)  | Moodle của trường                                                               |
-| Tool            | Aquora: API NestJS trên Render nhận launch, web Next.js trên Vercel hiển thị    |
+| Tool            | Classail: API NestJS trên Render nhận launch, web Next.js trên Vercel hiển thị  |
 | `iss` (issuer)  | Địa chỉ gốc của Moodle (`$CFG->wwwroot`), ví dụ `https://moodle.example.edu.vn` |
-| `client_id`     | Moodle sinh ra khi đăng ký tool; một Moodle một `client_id` cho Aquora          |
+| `client_id`     | Moodle sinh ra khi đăng ký tool; một Moodle một `client_id` cho Classail        |
 | `deployment_id` | Moodle dùng id của loại tool (`typeid`); một đăng ký có thể có nhiều deployment |
-| Resource link   | Một hoạt động Aquora trong một khoá học Moodle                                  |
+| Resource link   | Một hoạt động Classail trong một khoá học Moodle                                |
 | Context         | Khoá học Moodle                                                                 |
 
 ### 2.2 Đăng ký: thủ công và động
 
-**Thủ công (đề xuất cho v1.1).** Quản trị Moodle vào _Site administration > Plugins > Activity modules > External tool > Manage tools > configure a tool manually_ và điền các URL của Aquora:
+**Thủ công (đề xuất cho v1.1).** Quản trị Moodle vào _Site administration > Plugins > Activity modules > External tool > Manage tools > configure a tool manually_ và điền các URL của Classail:
 
-| Trường trên Moodle                           | Giá trị Aquora (staging, ví dụ)                                                 |
+| Trường trên Moodle                           | Giá trị Classail (staging, ví dụ)                                               |
 | -------------------------------------------- | ------------------------------------------------------------------------------- |
 | Tool URL                                     | `https://<api>/api/v1/lti/launch`                                               |
 | LTI version                                  | LTI 1.3                                                                         |
@@ -63,14 +63,14 @@ Ba điều kiện để v1.1 làm được:
 | Services: Names and Role Provisioning        | Không dùng ở v1.1                                                               |
 | Privacy                                      | Chia sẻ tên: Always; chia sẻ email: Always; Accept grades from the tool: Always |
 
-Sau khi lưu, nút "View configuration details" của tool hiện các giá trị Aquora cần nhập ngược lại: Platform ID (`iss`), Client ID, Deployment ID, Public keyset URL (`/mod/lti/certs.php`), Access token URL (`/mod/lti/token.php`), Authentication request URL (`/mod/lti/auth.php`). Giảng viên cũng có thể tự thêm tool ở mức khoá học nếu quản trị cho phép.
+Sau khi lưu, nút "View configuration details" của tool hiện các giá trị Classail cần nhập ngược lại: Platform ID (`iss`), Client ID, Deployment ID, Public keyset URL (`/mod/lti/certs.php`), Access token URL (`/mod/lti/token.php`), Authentication request URL (`/mod/lti/auth.php`). Giảng viên cũng có thể tự thêm tool ở mức khoá học nếu quản trị cho phép.
 
-**Động (sau v1.1).** Quản trị Moodle dán URL đăng ký của Aquora vào ô Tool URL và bấm "Add LTI Advantage". Moodle mở URL đó kèm `openid_configuration` và `registration_token`; Aquora đọc cấu hình OpenID của Moodle (phải kiểm tra URL khớp issuer), POST bản đăng ký (gồm `initiate_login_uri`, `redirect_uris`, `jwks_uri`, `scope`, khối `https://purl.imsglobal.org/spec/lti-tool-configuration`), nhận `client_id`, rồi gọi `postMessage({subject:'org.imsglobal.lti.close'})`. Tool vào trạng thái chờ, quản trị Moodle duyệt mới chạy. Với Aquora, URL đăng ký nên kèm mã một lần do quản trị tổ chức tạo trên Aquora, để biết đăng ký này thuộc tổ chức nào.
+**Động (sau v1.1).** Quản trị Moodle dán URL đăng ký của Classail vào ô Tool URL và bấm "Add LTI Advantage". Moodle mở URL đó kèm `openid_configuration` và `registration_token`; Classail đọc cấu hình OpenID của Moodle (phải kiểm tra URL khớp issuer), POST bản đăng ký (gồm `initiate_login_uri`, `redirect_uris`, `jwks_uri`, `scope`, khối `https://purl.imsglobal.org/spec/lti-tool-configuration`), nhận `client_id`, rồi gọi `postMessage({subject:'org.imsglobal.lti.close'})`. Tool vào trạng thái chờ, quản trị Moodle duyệt mới chạy. Với Classail, URL đăng ký nên kèm mã một lần do quản trị tổ chức tạo trên Classail, để biết đăng ký này thuộc tổ chức nào.
 
 ### 2.3 Luồng launch (OIDC do bên thứ ba khởi tạo)
 
 ```
-Trình duyệt          Moodle                         Aquora API (Render)                Aquora web (Vercel)
+Trình duyệt          Moodle                         Classail API (Render)                Classail web (Vercel)
    │ bấm hoạt động     │                                   │                                   │
    │──────────────────▶│ form POST tới Initiate login URL  │                                   │
    │◀──────────────────│ iss, login_hint, target_link_uri, │                                   │
@@ -92,7 +92,7 @@ Trình duyệt          Moodle                         Aquora API (Render)      
    │                                                       │─── phiên Supabase, đường dẫn ────▶│ 5. vào trang bài
 ```
 
-`login_hint` của Moodle là id người dùng Moodle; `lti_message_hint` là JSON Moodle tự đọc lại, Aquora chỉ chuyển tiếp nguyên văn.
+`login_hint` của Moodle là id người dùng Moodle; `lti_message_hint` là JSON Moodle tự đọc lại, Classail chỉ chuyển tiếp nguyên văn.
 
 ### 2.4 Kiểm id_token
 
@@ -107,16 +107,16 @@ Theo LTI Security Framework mục 5.1.3 và LTI Core 1.3 mục 5.3:
 | `state` khớp, gắn với trình duyệt đã bắt đầu (mục 5.3)                                        | Từ chối                          |
 | `deployment_id` thuộc đăng ký này                                                             | Từ chối                          |
 | `message_type` là `LtiResourceLinkRequest` hoặc `LtiDeepLinkingRequest`; `version` là `1.3.0` | Từ chối                          |
-| `target_link_uri` trong token là địa chỉ của Aquora                                           | Từ chối                          |
+| `target_link_uri` trong token là địa chỉ của Classail                                         | Từ chối                          |
 | Không có `sub` (launch ẩn danh)                                                               | Báo lỗi tiếng Việt, không mở bài |
 
 Moodle 5.3 đặt `exp = iat + 60` giây (`lti_sign_jwt` trong `mod/lti/locallib.php`), nên launch phải được xử lý trong vòng một phút sau khi Moodle ký.
 
-Claim Aquora dùng (tiền tố `https://purl.imsglobal.org/spec/lti/claim/`): `deployment_id`, `resource_link.id`, `context.id`, `context.title`, `context.label`, `roles`, `custom`, `lis.person_sourcedid` (Moodle điền `idnumber` của người dùng), cùng `sub`, `email`, `name` của OIDC. Claim AGS: `https://purl.imsglobal.org/spec/lti-ags/claim/endpoint`.
+Claim Classail dùng (tiền tố `https://purl.imsglobal.org/spec/lti/claim/`): `deployment_id`, `resource_link.id`, `context.id`, `context.title`, `context.label`, `roles`, `custom`, `lis.person_sourcedid` (Moodle điền `idnumber` của người dùng), cùng `sub`, `email`, `name` của OIDC. Claim AGS: `https://purl.imsglobal.org/spec/lti-ags/claim/endpoint`.
 
 ### 2.5 JWKS và xoay khoá
 
-- Aquora có một cặp khoá RSA 2048 bit (hoặc lớn hơn) để ký: phản hồi Deep Linking và client assertion khi xin access token. Khoá công khai công bố ở `GET /api/v1/lti/jwks`, mỗi khoá có `kid` riêng, không dùng lại `kid` cho khoá khác.
+- Classail có một cặp khoá RSA 2048 bit (hoặc lớn hơn) để ký: phản hồi Deep Linking và client assertion khi xin access token. Khoá công khai công bố ở `GET /api/v1/lti/jwks`, mỗi khoá có `kid` riêng, không dùng lại `kid` cho khoá khác.
 - Xoay khoá: thêm khoá mới vào JWKS trước, bắt đầu ký bằng khoá mới, giữ khoá cũ trong JWKS một thời gian chồng lấn (đề xuất 7 ngày), rồi bỏ. Spec không quy định chu kỳ; đề xuất 12 tháng hoặc ngay khi nghi lộ.
 - JWKS của Moodle: tải theo `kid`, cache theo `cache-control`; gặp `kid` lạ thì tải lại một lần. Thư viện `jose` (đã có trong repo, `SupabaseJwtGuard` đang dùng `createRemoteJWKSet`) làm sẵn việc này.
 
@@ -124,7 +124,7 @@ Claim Aquora dùng (tiền tố `https://purl.imsglobal.org/spec/lti/claim/`): `
 
 1. Trong form thêm hoạt động External tool, giảng viên bấm "Select content". Moodle gửi `LtiDeepLinkingRequest` qua cùng luồng OIDC, trong một hộp thoại iframe.
 2. Claim `deep_linking_settings` có `deep_link_return_url`, `accept_types` (phải có `ltiResourceLink`), `accept_presentation_document_targets`, `accept_multiple`, `data`.
-3. Aquora hiện danh sách quiz đã xuất bản của giảng viên (dùng lại `GET /quizzes`), giảng viên chọn một quiz.
+3. Classail hiện danh sách quiz đã xuất bản của giảng viên (dùng lại `GET /quizzes`), giảng viên chọn một quiz.
 4. API ký JWT `LtiDeepLinkingResponse`: `iss` = `client_id`, `aud` = issuer của Moodle, `deployment_id`, `nonce` mới, `data` trả lại nguyên văn, `content_items`:
 
 ```json
@@ -133,12 +133,12 @@ Claim Aquora dùng (tiền tố `https://purl.imsglobal.org/spec/lti/claim/`): `
     "type": "ltiResourceLink",
     "title": "CSC10004 · Cây AVL",
     "url": "https://<api>/api/v1/lti/launch",
-    "custom": { "aquora_link": "<id liên kết>" },
+    "custom": { "classail_link": "<id liên kết>" },
     "lineItem": {
       "scoreMaximum": 10,
       "label": "CSC10004 · Cây AVL",
       "resourceId": "<id liên kết>",
-      "tag": "aquora"
+      "tag": "classail"
     }
   }
 ]
@@ -146,15 +146,15 @@ Claim Aquora dùng (tiền tố `https://purl.imsglobal.org/spec/lti/claim/`): `
 
 5. Web gửi JWT về `deep_link_return_url` bằng form tự submit, tham số tên `JWT`. Moodle tạo hoạt động và cột điểm với điểm tối đa 10.
 
-`resource_link.id` chỉ có ở lần launch đầu tiên sau đó, nên Aquora ghép `aquora_link` với `resource_link.id` khi hoạt động được mở lần đầu.
+`resource_link.id` chỉ có ở lần launch đầu tiên sau đó, nên Classail ghép `classail_link` với `resource_link.id` khi hoạt động được mở lần đầu.
 
 ### 2.7 AGS 2.0: đẩy điểm về sổ điểm Moodle
 
 - Launch có claim AGS với `scope`, `lineitems`, và `lineitem` khi hoạt động có đúng một cột điểm. Moodle có thể đổi URL nên lưu bản mới nhất mỗi lần launch.
-- Xin access token: POST tới Access token URL của Moodle với `grant_type=client_credentials`, `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer`, `client_assertion` (JWT ký bằng khoá của Aquora: `iss` = `sub` = `client_id`, `aud` = token URL, `iat`, `exp` 5 phút, `jti`), `scope` cần dùng. Cache token tới gần hạn (thường 3600 giây).
+- Xin access token: POST tới Access token URL của Moodle với `grant_type=client_credentials`, `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer`, `client_assertion` (JWT ký bằng khoá của Classail: `iss` = `sub` = `client_id`, `aud` = token URL, `iat`, `exp` 5 phút, `jti`), `scope` cần dùng. Cache token tới gần hạn (thường 3600 giây).
 - Gửi điểm: `POST {lineitem}/scores`, `Content-Type: application/vnd.ims.lis.v1.score+json`.
 
-| Trường Score       | Aquora gửi                                                                                      |
+| Trường Score       | Classail gửi                                                                                    |
 | ------------------ | ----------------------------------------------------------------------------------------------- |
 | `userId`           | `sub` của sinh viên trên Moodle                                                                 |
 | `scoreGiven`       | `grade10` (= số câu đúng / số câu được chấm × 10, làm tròn 2 chữ số, như `gradebook.mapper.ts`) |
@@ -165,7 +165,7 @@ Claim Aquora dùng (tiền tố `https://purl.imsglobal.org/spec/lti/claim/`): `
 
 Quy tắc của spec cần nhớ: platform bỏ qua bản có `timestamp` cũ hơn bản đã ghi; không gửi hai bản cùng `timestamp`; `scoreGiven` vắng mặt nghĩa là xoá điểm. Moodle quy đổi theo `scoreMaximum` sang điểm tối đa của cột (cần xác nhận trong bản thử).
 
-**Thang điểm.** Aquora có `score` (100 điểm mỗi câu đúng, RB-17) và `grade10`. Gửi `grade10` với `scoreMaximum: 10` để khớp bảng điểm Aquora và thói quen chấm thang 10. Nếu trường muốn cột Moodle thang 100 thì vẫn gửi thang 10, Moodle quy đổi.
+**Thang điểm.** Classail có `score` (100 điểm mỗi câu đúng, RB-17) và `grade10`. Gửi `grade10` với `scoreMaximum: 10` để khớp bảng điểm Classail và thói quen chấm thang 10. Nếu trường muốn cột Moodle thang 100 thì vẫn gửi thang 10, Moodle quy đổi.
 
 **Không lộ điểm trước công bố (RB-16).** Chỉ gửi `scoreGiven` khi bài `CLOSED`. Lúc sinh viên nộp chỉ gửi trạng thái `Submitted` / `Pending`, không kèm điểm.
 
@@ -175,9 +175,9 @@ Quy tắc của spec cần nhớ: platform bỏ qua bản có `timestamp` cũ h�
 - Mỗi thành viên có `user_id` (bằng `sub`), `roles`, `status`; `name`, `email` chỉ có khi platform cho phép. Phân trang bằng header `Link` `rel="next"`; có link `rel="differences"` để lấy phần thay đổi.
 - Dùng để: hiện sinh viên chưa từng mở hoạt động trong màn theo dõi bài, và để chốt danh sách được giao đúng nghĩa RB-22. v1.1 chưa cần vì sinh viên được thêm khi mở hoạt động lần đầu.
 
-## 3. Ghép dữ liệu Moodle với Aquora
+## 3. Ghép dữ liệu Moodle với Classail
 
-### 3.1 Người dùng Moodle và tài khoản Aquora
+### 3.1 Người dùng Moodle và tài khoản Classail
 
 Khoá định danh duy nhất là cặp `(iss, sub)`. `sub` của Moodle là id người dùng dạng số, ổn định, không đổi khi đổi email. Email và tên **có thể vắng** nếu quản trị Moodle tắt chia sẻ.
 
@@ -185,56 +185,56 @@ Ràng buộc từ schema hiện tại: `accounts.id` trùng `auth.users.id` củ
 
 Thứ tự ghép khi launch:
 
-| Bước | Điều kiện                                                                                                           | Việc                                                                                                                               |
-| ---- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Có dòng `lti_user_links (platform, sub)`                                                                            | Dùng tài khoản đã ghép                                                                                                             |
-| 2    | `lis.person_sourcedid` khớp `org_members.student_id` của tổ chức gắn với Moodle này, và email (nếu có) khớp dòng đó | Ghép tự động, ghi `lti_user_links`                                                                                                 |
-| 3    | Email có, thuộc tên miền của tổ chức (`organizations.domain`, ví dụ `hcmus.edu.vn`), có tài khoản Aquora cùng email | Ghép tự động, ghi `lti_user_links`                                                                                                 |
-| 4    | Email có, chưa có tài khoản Aquora                                                                                  | Tạo người dùng Supabase bằng Admin API (`createUser`, đánh dấu email đã xác nhận), thêm vào tổ chức với vai trò theo `roles`       |
-| 5    | Email khác tên miền tổ chức                                                                                         | Không ghép tự động; hỏi người dùng đăng nhập Aquora một lần để xác nhận ghép                                                       |
-| 6    | Không có email                                                                                                      | v1.1: báo "Moodle chưa chia sẻ email, liên hệ quản trị Moodle". Sau: email giả trên tên miền riêng, cần thử Supabase có nhận không |
+| Bước | Điều kiện                                                                                                             | Việc                                                                                                                               |
+| ---- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Có dòng `lti_user_links (platform, sub)`                                                                              | Dùng tài khoản đã ghép                                                                                                             |
+| 2    | `lis.person_sourcedid` khớp `org_members.student_id` của tổ chức gắn với Moodle này, và email (nếu có) khớp dòng đó   | Ghép tự động, ghi `lti_user_links`                                                                                                 |
+| 3    | Email có, thuộc tên miền của tổ chức (`organizations.domain`, ví dụ `hcmus.edu.vn`), có tài khoản Classail cùng email | Ghép tự động, ghi `lti_user_links`                                                                                                 |
+| 4    | Email có, chưa có tài khoản Classail                                                                                  | Tạo người dùng Supabase bằng Admin API (`createUser`, đánh dấu email đã xác nhận), thêm vào tổ chức với vai trò theo `roles`       |
+| 5    | Email khác tên miền tổ chức                                                                                           | Không ghép tự động; hỏi người dùng đăng nhập Classail một lần để xác nhận ghép                                                     |
+| 6    | Không có email                                                                                                        | v1.1: báo "Moodle chưa chia sẻ email, liên hệ quản trị Moodle". Sau: email giả trên tên miền riêng, cần thử Supabase có nhận không |
 
 Lý do không tin email tuyệt đối: người dùng hay quản trị Moodle có thể sửa email; ghép theo email khác tên miền tổ chức mở đường chiếm tài khoản. Chỉ tin email khi đăng ký Moodle do quản trị **chính tổ chức đó** tạo (mục 3.2).
 
-Sinh viên chưa có tài khoản Supabase: tạo ở bước 4. Sau này họ muốn đăng nhập thẳng Aquora thì dùng "Quên mật khẩu" với email thật. Cách này **đụng RB-57** (tài khoản do giảng viên nhập chỉ kích hoạt bằng link email): sinh viên đã được nhập vào lớp Aquora với trạng thái `INACTIVE` mà mở từ Moodle thì có được coi là đã kích hoạt không là câu hỏi mở (mục 8). RB-62: lần đầu mở từ Moodle vẫn phải hiện màn đồng ý điều khoản.
+Sinh viên chưa có tài khoản Supabase: tạo ở bước 4. Sau này họ muốn đăng nhập thẳng Classail thì dùng "Quên mật khẩu" với email thật. Cách này **đụng RB-57** (tài khoản do giảng viên nhập chỉ kích hoạt bằng link email): sinh viên đã được nhập vào lớp Classail với trạng thái `INACTIVE` mà mở từ Moodle thì có được coi là đã kích hoạt không là câu hỏi mở (mục 8). RB-62: lần đầu mở từ Moodle vẫn phải hiện màn đồng ý điều khoản.
 
 ### 3.2 Moodle, khoá học và tổ chức, lớp
 
-| Moodle                           | Aquora                                                                                                                                                     |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Một Moodle (`iss` + `client_id`) | Một **tổ chức** (`organizations`). Quản trị tổ chức tạo đăng ký trên Aquora; quản trị nền tảng (RB-98) thấy mọi đăng ký                                    |
-| `deployment_id`                  | Thuộc đăng ký; mặc định cùng tổ chức. Cho phép nhiều deployment phòng khi Moodle tạo thêm                                                                  |
-| Khoá học (`context.id`)          | Một **lớp** (`classes`) trong tổ chức đó, tạo khi giảng viên mở hoạt động lần đầu; `owner_id` là giảng viên đó; tên lấy `context.title`                    |
-| Giảng viên thứ hai cùng khoá học | Aquora chưa có đồng giảng viên (BRD 5.2). v1.1: chỉ chủ lớp xem báo cáo; giảng viên khác mở được bài nhưng nhận thông báo "lớp do giảng viên khác quản lý" |
+| Moodle                           | Classail                                                                                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Một Moodle (`iss` + `client_id`) | Một **tổ chức** (`organizations`). Quản trị tổ chức tạo đăng ký trên Classail; quản trị nền tảng (RB-98) thấy mọi đăng ký                                    |
+| `deployment_id`                  | Thuộc đăng ký; mặc định cùng tổ chức. Cho phép nhiều deployment phòng khi Moodle tạo thêm                                                                    |
+| Khoá học (`context.id`)          | Một **lớp** (`classes`) trong tổ chức đó, tạo khi giảng viên mở hoạt động lần đầu; `owner_id` là giảng viên đó; tên lấy `context.title`                      |
+| Giảng viên thứ hai cùng khoá học | Classail chưa có đồng giảng viên (BRD 5.2). v1.1: chỉ chủ lớp xem báo cáo; giảng viên khác mở được bài nhưng nhận thông báo "lớp do giảng viên khác quản lý" |
 
 Lớp tạo từ Moodle vẫn cần `code` (mã vào lớp) theo schema; sinh viên không cần dùng mã đó.
 
 ### 3.3 Hoạt động Moodle và bài giao, phiên live
 
-| Moodle                                  | Aquora                                                                                                                                                                          |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Resource link (hoạt động)               | Một **bài giao** (`assignments`) gắn lớp của khoá học. Chụp nội dung quiz (RB-04) khi giảng viên chọn quiz ở Deep Linking                                                       |
-| Sao chép khoá học, sao lưu và khôi phục | Moodle giữ `custom` nhưng sinh `resource_link.id` mới trong khoá học khác. Nếu `aquora_link` trỏ tới bài thuộc lớp khác thì tạo bài mới cùng quiz cho lớp mới, không dùng chung |
-| Phiên live                              | Sau v1.1. Hướng có thể: giảng viên mở hoạt động thì tạo phiên live lớp và vào màn host; sinh viên mở thì vào phòng với PIN điền sẵn và tự gắn tài khoản (RB-58)                 |
+| Moodle                                  | Classail                                                                                                                                                                          |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resource link (hoạt động)               | Một **bài giao** (`assignments`) gắn lớp của khoá học. Chụp nội dung quiz (RB-04) khi giảng viên chọn quiz ở Deep Linking                                                         |
+| Sao chép khoá học, sao lưu và khôi phục | Moodle giữ `custom` nhưng sinh `resource_link.id` mới trong khoá học khác. Nếu `classail_link` trỏ tới bài thuộc lớp khác thì tạo bài mới cùng quiz cho lớp mới, không dùng chung |
+| Phiên live                              | Sau v1.1. Hướng có thể: giảng viên mở hoạt động thì tạo phiên live lớp và vào màn host; sinh viên mở thì vào phòng với PIN điền sẵn và tự gắn tài khoản (RB-58)                   |
 
 **Danh sách được giao.** Hiện danh sách được giao chốt lúc giao bài (RB-22, RB-23). Với Moodle, sinh viên vào khoá học sau vẫn mở hoạt động được, nên cần quy tắc: sinh viên có vai trò Learner trong khoá học mở hoạt động khi bài còn `OPEN` thì được thêm vào lớp và vào danh sách được giao. Đây là thay đổi quy tắc, cần ghi vào BRD.
 
 ### 3.4 Vai trò
 
-| `roles` trong launch                                                                    | Aquora                                                                                                |
+| `roles` trong launch                                                                    | Classail                                                                                              |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor`                          | `TEACHER` trong tổ chức (thêm nếu chưa có), chủ lớp nếu là người đầu tiên; mở màn theo dõi bài (T-08) |
 | `http://purl.imsglobal.org/vocab/lis/v2/membership#Learner`                             | `LEARNER`; mở trang làm bài (S-03, S-04)                                                              |
 | `…/institution/person#Administrator`, `…/system/person#Administrator` (quản trị Moodle) | Không cấp quyền quản trị tổ chức. Xử lý như Instructor nếu có Instructor, không thì từ chối           |
 | Rỗng hoặc vai trò khác                                                                  | Coi như Learner, chỉ đọc                                                                              |
 
-Moodle gán `Instructor` cho người có quyền `mod/lti:manage` ở hoạt động (thường là giảng viên có quyền sửa), còn lại là `Learner` (`lti_get_ims_role`). Vai trò trên Moodle không được nâng tài khoản thành quản trị tổ chức Aquora (RB-43).
+Moodle gán `Instructor` cho người có quyền `mod/lti:manage` ở hoạt động (thường là giảng viên có quyền sửa), còn lại là `Learner` (`lti_get_ims_role`). Vai trò trên Moodle không được nâng tài khoản thành quản trị tổ chức Classail (RB-43).
 
 ### 3.5 Tuỳ biến quiz theo khoá học
 
 - Mỗi hoạt động là một bài giao có bản chụp riêng, nên mỗi khoá học chọn quiz khác nhau và sửa quiz sau đó không đổi bài đang mở (RB-04).
-- Đổi tên bài, mở lại bài, thêm đáp án chấp nhận: dùng màn có sẵn của Aquora (RB-104, RB-105). Mở trang Aquora từ hoạt động bằng vai trò Instructor.
-- Tham số thêm (ví dụ trộn câu, hiện giải thích) có thể đi qua `custom` của content item khi Aquora có các tuỳ chọn đó. v1.1 không thêm tuỳ chọn mới.
+- Đổi tên bài, mở lại bài, thêm đáp án chấp nhận: dùng màn có sẵn của Classail (RB-104, RB-105). Mở trang Classail từ hoạt động bằng vai trò Instructor.
+- Tham số thêm (ví dụ trộn câu, hiện giải thích) có thể đi qua `custom` của content item khi Classail có các tuỳ chọn đó. v1.1 không thêm tuỳ chọn mới.
 
 ## 4. Kiến trúc đề xuất
 
@@ -250,7 +250,7 @@ Mô-đun `lti` không import service khác (ADR-0002): tạo lớp, thêm thành
 | ------------------------ | ---------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------ |
 | GET, POST                | `/api/v1/lti/login`                                  | Mở                               | Nhận OIDC initiation, lưu state và nonce, chuyển tới Authentication request URL của Moodle |
 | POST                     | `/api/v1/lti/launch`                                 | Mở (form `id_token`, `state`)    | Kiểm id_token, ghép dữ liệu, tạo vé, chuyển sang web                                       |
-| GET                      | `/api/v1/lti/jwks`                                   | Mở                               | JWKS công khai của Aquora                                                                  |
+| GET                      | `/api/v1/lti/jwks`                                   | Mở                               | JWKS công khai của Classail                                                                |
 | POST                     | `/api/v1/lti/sessions`                               | Mở (vé một lần)                  | Đổi vé lấy thông tin đăng nhập cho web và đường dẫn đích                                   |
 | GET                      | `/api/v1/lti/launches/{launchId}`                    | Đăng nhập, đúng người launch     | Ngữ cảnh launch cho web: vai trò, lớp, bài, có phải Deep Linking không                     |
 | POST                     | `/api/v1/lti/deep-link-responses`                    | Đăng nhập, Instructor của launch | Nhận `quizId`, tạo bài giao, trả `{ returnUrl, jwt }` để web tự submit                     |
@@ -262,17 +262,17 @@ Mọi route mở có giới hạn tần suất theo `RATE_LIMITS` (F37). Request
 
 ### 4.3 Bảng mới
 
-| Bảng                 | Cột chính                                                                                                                                                 | Ghi chú                                                                                     |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `lti_platforms`      | `id`, `org_id`, `issuer`, `client_id`, `auth_url`, `token_url`, `jwks_url`, `active`, `created_by_id`, `created_at`                                       | Duy nhất `(issuer, client_id)`                                                              |
-| `lti_deployments`    | `platform_id`, `deployment_id`, `org_id`                                                                                                                  | Duy nhất `(platform_id, deployment_id)`                                                     |
-| `lti_user_links`     | `platform_id`, `sub`, `account_id`, `linked_by` (`SOURCEDID`, `EMAIL`, `CREATED`, `MANUAL`), `linked_at`                                                  | Duy nhất `(platform_id, sub)` và `(platform_id, account_id)`; xoá khi xoá tài khoản (RB-63) |
-| `lti_contexts`       | `platform_id`, `context_id`, `class_id`, `title`                                                                                                          | Duy nhất `(platform_id, context_id)`                                                        |
-| `lti_resource_links` | `id` (giá trị `aquora_link`), `platform_id`, `resource_link_id` (null tới lần launch đầu), `context_id`, `assignment_id`, `lineitem_url`, `lineitems_url` | Duy nhất `(platform_id, resource_link_id)`                                                  |
-| `lti_score_outbox`   | `resource_link_id`, `account_id`, `payload`, `timestamp`, `status` (`PENDING`, `SENT`, `FAILED`), `attempts`, `last_error`                                | Một dòng mỗi lần gửi; xem 4.5                                                               |
-| `lti_launches` (tạm) | `id`, `ticket_hash`, `account_id`, `platform_id`, `message_type`, `claims` (JSON đã lọc), `expires_at`, `used_at`                                         | Vé 60 giây, ngữ cảnh 2 giờ; dọn khi đọc                                                     |
+| Bảng                 | Cột chính                                                                                                                                                   | Ghi chú                                                                                     |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `lti_platforms`      | `id`, `org_id`, `issuer`, `client_id`, `auth_url`, `token_url`, `jwks_url`, `active`, `created_by_id`, `created_at`                                         | Duy nhất `(issuer, client_id)`                                                              |
+| `lti_deployments`    | `platform_id`, `deployment_id`, `org_id`                                                                                                                    | Duy nhất `(platform_id, deployment_id)`                                                     |
+| `lti_user_links`     | `platform_id`, `sub`, `account_id`, `linked_by` (`SOURCEDID`, `EMAIL`, `CREATED`, `MANUAL`), `linked_at`                                                    | Duy nhất `(platform_id, sub)` và `(platform_id, account_id)`; xoá khi xoá tài khoản (RB-63) |
+| `lti_contexts`       | `platform_id`, `context_id`, `class_id`, `title`                                                                                                            | Duy nhất `(platform_id, context_id)`                                                        |
+| `lti_resource_links` | `id` (giá trị `classail_link`), `platform_id`, `resource_link_id` (null tới lần launch đầu), `context_id`, `assignment_id`, `lineitem_url`, `lineitems_url` | Duy nhất `(platform_id, resource_link_id)`                                                  |
+| `lti_score_outbox`   | `resource_link_id`, `account_id`, `payload`, `timestamp`, `status` (`PENDING`, `SENT`, `FAILED`), `attempts`, `last_error`                                  | Một dòng mỗi lần gửi; xem 4.5                                                               |
+| `lti_launches` (tạm) | `id`, `ticket_hash`, `account_id`, `platform_id`, `message_type`, `claims` (JSON đã lọc), `expires_at`, `used_at`                                           | Vé 60 giây, ngữ cảnh 2 giờ; dọn khi đọc                                                     |
 
-State và nonce của bước login: Redis (`lti:state:<state>`, `SET … EX 600`, xoá khi dùng) theo ADR-0008; không có `REDIS_URL` thì dùng một bảng nhỏ hoặc bộ nhớ (chỉ máy dev). Không lưu id_token gốc; chỉ lưu claim cần dùng. Khoá riêng của Aquora không lưu trong database (mục 5.1).
+State và nonce của bước login: Redis (`lti:state:<state>`, `SET … EX 600`, xoá khi dùng) theo ADR-0008; không có `REDIS_URL` thì dùng một bảng nhỏ hoặc bộ nhớ (chỉ máy dev). Không lưu id_token gốc; chỉ lưu claim cần dùng. Khoá riêng của Classail không lưu trong database (mục 5.1).
 
 ### 4.4 Chuyển phiên sang Next.js
 
@@ -283,18 +283,18 @@ Next.js không có Route Handler nghiệp vụ (ADR-0001), nên launch kết th�
 1. API tạo vé ngẫu nhiên 256 bit, lưu băm SHA-256, hạn 60 giây, chuyển `302` tới `https://<web>/lti/launch#t=<vé>`. Vé ở phần `#` nên không vào log của Vercel hay Render.
 2. Trang `/lti/launch` của web gọi `POST /api/v1/lti/sessions { ticket }`. API đánh dấu vé đã dùng (nguyên tử), gọi Supabase Admin `generateLink({ type: 'magiclink', email })`, trả `token_hash` và đường dẫn đích (không gửi email).
 3. Web gọi `supabase.auth.verifyOtp({ token_hash, type: 'email' })` (repo đã dùng `verifyOtp` cho mã OTP email), có phiên Supabase bình thường; mọi endpoint, socket live, `SupabaseJwtGuard` dùng như cũ.
-4. Nếu trình duyệt đang đăng nhập tài khoản Aquora khác: hỏi "Bạn đang đăng nhập bằng tài khoản khác, tiếp tục bằng tài khoản Moodle?" rồi mới đăng xuất và thay phiên.
+4. Nếu trình duyệt đang đăng nhập tài khoản Classail khác: hỏi "Bạn đang đăng nhập bằng tài khoản khác, tiếp tục bằng tài khoản Moodle?" rồi mới đăng xuất và thay phiên.
 5. Trong iframe (Deep Linking), dùng client Supabase riêng `persistSession: false` để phiên chỉ nằm trong bộ nhớ của khung đó.
 
 Ưu: không sửa guard, `accounts.id` vẫn là `auth.users.id`, sinh viên sau này đăng nhập thẳng được. Nhược: cần email; phụ thuộc Admin API của Supabase (cần thử `generateLink` với tài khoản tạo bằng `createUser`).
 
-**Phương án B: JWT riêng của Aquora.** API ký access token ngắn hạn (ES256, 1 giờ, `iss` = Aquora), `SupabaseJwtGuard` chấp nhận thêm issuer này. Ưu: không cần email, không gọi Supabase mỗi lần launch. Nhược: sửa guard dùng chung cho mọi route và socket; phải tự làm làm mới token; tài khoản không có người dùng Supabase thì phá giả định `accounts.id = auth.users.id` (xoá tài khoản, đăng nhập thẳng sau này). Chỉ chọn nếu trường không chia sẻ email.
+**Phương án B: JWT riêng của Classail.** API ký access token ngắn hạn (ES256, 1 giờ, `iss` = Classail), `SupabaseJwtGuard` chấp nhận thêm issuer này. Ưu: không cần email, không gọi Supabase mỗi lần launch. Nhược: sửa guard dùng chung cho mọi route và socket; phải tự làm làm mới token; tài khoản không có người dùng Supabase thì phá giả định `accounts.id = auth.users.id` (xoá tài khoản, đăng nhập thẳng sau này). Chỉ chọn nếu trường không chia sẻ email.
 
 Bản thử 19/12 dùng cách đơn giản hơn cả hai: `AUTH_DEV_BYPASS` (mục 7).
 
 ### 4.5 Đồng bộ điểm
 
-| Sự kiện Aquora                                               | Gửi Moodle                                                                                                       |
+| Sự kiện Classail                                             | Gửi Moodle                                                                                                       |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Sinh viên nộp bài                                            | `activityProgress: Submitted`, `gradingProgress: Pending`, không `scoreGiven`                                    |
 | Bài đóng (`assignment.closed`)                               | Mỗi lượt đã chốt: `scoreGiven = grade10`, `scoreMaximum: 10`, `Completed`, `FullyGraded`                         |
@@ -304,20 +304,20 @@ Bản thử 19/12 dùng cách đơn giản hơn cả hai: `AUTH_DEV_BYPASS` (m�
 
 Cách gửi: trong giao dịch đóng bài chỉ ghi dòng vào `lti_score_outbox`; sau khi commit, listener gửi lần lượt, cập nhật `SENT` hoặc `FAILED`. Máy chủ không có tiến trình nền (ADR-0003 mục 3), nên dòng `FAILED` được gửi lại khi: chủ bài bấm "Gửi lại điểm lên Moodle", giảng viên mở lại hoạt động từ Moodle, hoặc (tuỳ chọn) workflow GitHub Actions gọi một endpoint có khoá mỗi 15 phút như `health-check`. Moodle bỏ bản cũ theo `timestamp`, nên gửi lại không ghi đè điểm mới hơn.
 
-Giảng viên sửa điểm tay trên Moodle rồi Aquora gửi lại thì điểm Moodle bị ghi đè. Đây là hành vi chung của AGS; cần thống nhất với trường (mục 8).
+Giảng viên sửa điểm tay trên Moodle rồi Classail gửi lại thì điểm Moodle bị ghi đè. Đây là hành vi chung của AGS; cần thống nhất với trường (mục 8).
 
 ## 5. Rủi ro
 
 ### 5.1 Bảo mật khoá riêng
 
-- Khoá riêng của Aquora ký mọi phản hồi Deep Linking và xin token AGS. Lộ khoá là kẻ khác ghi điểm được vào Moodle.
+- Khoá riêng của Classail ký mọi phản hồi Deep Linking và xin token AGS. Lộ khoá là kẻ khác ghi điểm được vào Moodle.
 - Lưu ở biến môi trường của Render (`LTI_PRIVATE_KEY` dạng PEM, `LTI_KEY_ID`), giống `SUPABASE_SECRET_KEY`; không commit, không đưa lên Vercel. Khi xoay khoá thêm `LTI_PREVIOUS_PUBLIC_KEY` để JWKS còn khoá cũ trong thời gian chồng lấn.
 - Production và staging dùng hai cặp khoá khác nhau. Runbook thêm mục "nghi lộ khoá LTI": sinh khoá mới, đổi biến, khoá cũ rời JWKS ngay.
 - Không ghi `id_token`, access token AGS hay vé vào log; Sentry đã lọc token (NFR-11), thêm tên trường `id_token`, `JWT`, `client_assertion` vào bộ lọc.
 
 ### 5.2 Nhúng trong iframe
 
-- Hiện cả web (Vercel) lẫn API không đặt `X-Frame-Options` hay `Content-Security-Policy: frame-ancestors`, nên trang nào cũng nhúng được Aquora. Đây đã là rủi ro clickjacking, có hay không có LTI.
+- Hiện cả web (Vercel) lẫn API không đặt `X-Frame-Options` hay `Content-Security-Policy: frame-ancestors`, nên trang nào cũng nhúng được Classail. Đây đã là rủi ro clickjacking, có hay không có LTI.
 - Đề xuất: toàn web đặt `frame-ancestors 'self'`; riêng `/lti/*` cho phép thêm origin của các Moodle đã đăng ký (danh sách trong biến môi trường lúc build, ví dụ `LTI_FRAME_ANCESTORS`, đặt qua `headers()` của `next.config.js`). Không dùng `X-Frame-Options` cho `/lti/*` vì nó không cho liệt kê nhiều origin.
 - v1.1 đặt launch container mặc định là **New window**: trang làm bài chạy ở cửa sổ riêng, không vướng iframe, phiên Supabase lưu như bình thường. Chỉ màn chọn quiz của Deep Linking bắt buộc chạy trong hộp thoại iframe của Moodle.
 
@@ -329,21 +329,21 @@ Giảng viên sửa điểm tay trên Moodle rồi Aquora gửi lại thì đi�
 | Firefox     | Phân vùng cookie theo trang cấp cao (Total Cookie Protection)                                       |
 | Chrome      | Google bỏ kế hoạch chặn cookie bên thứ ba (04/2025), người dùng tự chọn chặn; ẩn danh chặn mặc định |
 
-Ảnh hưởng tới Aquora:
+Ảnh hưởng tới Classail:
 
 - **State của OIDC.** Spec khuyên gắn `state` với trình duyệt (chống CSRF đăng nhập). Cách quen là cookie, nhưng cookie đặt ở bước login nằm trong iframe của Moodle là cookie bên thứ ba.
 - **Moodle không hỗ trợ LTI Platform Storage.** Mã `lti_build_login_request` của Moodle 5.3 không gửi `lti_storage_target`, nên không dùng được cách `postMessage` `lti.put_data` / `lti.get_data` của 1EdTech như trên Canvas. Moodle chỉ thêm cookie Partitioned (CHIPS) cho chính nó (MDL-80835).
 - Cách làm đề xuất:
   1. State và nonce lưu ở máy chủ (Redis), một lần, 10 phút; nonce trong id_token là lớp chống phát lại chính.
   2. Gắn trình duyệt bằng cookie `SameSite=None; Secure; Partitioned` (vẫn đọc được trong cùng khung iframe ở Chrome, Firefox). Nếu cookie không quay về (Safari), dùng `localStorage` của origin API trong cùng khung, như ltijs v7 làm.
-  3. Cả hai không được: hiện nút "Mở Aquora trong cửa sổ mới" (launch lại ở cửa sổ cấp cao).
+  3. Cả hai không được: hiện nút "Mở Classail trong cửa sổ mới" (launch lại ở cửa sổ cấp cao).
 - Sau launch, web không dùng cookie nào của API: phiên đi bằng vé một lần và Bearer token (mục 4.4).
-- Thử trên máy với Moodle ở `localhost:8000` và Aquora ở `localhost:3000`, `localhost:3333` **không** lộ lỗi cookie vì cùng site `localhost`. Phải thử thêm trên staging (Moodle khác tên miền) với Safari.
+- Thử trên máy với Moodle ở `localhost:8000` và Classail ở `localhost:3000`, `localhost:3333` **không** lộ lỗi cookie vì cùng site `localhost`. Phải thử thêm trên staging (Moodle khác tên miền) với Safari.
 
 ### 5.4 Lệch đồng hồ
 
 - id_token Moodle sống 60 giây. Cho lệch `iat`, `exp` tối đa 60 giây; ghi log khi lệch quá 10 giây. Render và máy chủ trường đều đồng bộ NTP nên rủi ro thấp.
-- `timestamp` của Score lấy `clock.now()` của Aquora (NFR-09), không lấy giờ máy khách.
+- `timestamp` của Score lấy `clock.now()` của Classail (NFR-09), không lấy giờ máy khách.
 - Render gói miễn phí ngủ khi rảnh: bước login đầu tiên có thể chờ 30 đến 60 giây. Không làm hỏng id_token (id_token ký sau khi API đã thức) nhưng trải nghiệm kém; production cần gói không ngủ.
 
 ### 5.5 Nhiều trường (multi-tenant)
@@ -374,7 +374,7 @@ Giảng viên sửa điểm tay trên Moodle rồi Aquora gửi lại thì đi�
 
 ### 5.9 Tự viết hay dùng thư viện
 
-| Lựa chọn                                           | Giấy phép  | Tình trạng (05/12/2026)                                                                                  | Hợp với Aquora                                                                                                                                                                                                                                                                  |
+| Lựa chọn                                           | Giấy phép  | Tình trạng (05/12/2026)                                                                                  | Hợp với Classail                                                                                                                                                                                                                                                                |
 | -------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ltijs` 7.0.7                                      | Apache-2.0 | v7 viết lại hoàn toàn bằng TypeScript, phát hành 09/2026 (bản cuối 06/10/2026); trước đó 5.9.9 (12/2025) | Đủ launch, Deep Linking, AGS, NRPS, đăng ký động; state không dùng cookie. Nhưng mặc định MongoDB và Express riêng, kéo theo `mongoose`, `express`, `ioredis`; muốn dùng Prisma phải tự viết `DatabaseManager`, muốn chạy trong Nest phải tự viết `HttpHandler`. v7 còn rất mới |
 | `ltijs-sequelize`                                  | Apache-2.0 | Bản cuối 2021, cho ltijs v5                                                                              | Không dùng                                                                                                                                                                                                                                                                      |
@@ -428,7 +428,7 @@ Hai người làm song song (một backend LTI, một web và tài khoản) mấ
 
 ## 7. Kế hoạch bản thử cho demo 19/12
 
-**Mục tiêu demo:** trên Moodle chạy ở máy, sinh viên bấm hoạt động Aquora trong khoá học CSC10004, làm quiz trên Aquora, giảng viên đóng bài trên Aquora, điểm hiện trong sổ điểm Moodle.
+**Mục tiêu demo:** trên Moodle chạy ở máy, sinh viên bấm hoạt động Classail trong khoá học CSC10004, làm quiz trên Classail, giảng viên đóng bài trên Classail, điểm hiện trong sổ điểm Moodle.
 
 **Giới hạn để kịp:** một Moodle cấu hình bằng biến môi trường (không bảng mới, không migration); Postgres Docker trên máy (`docs/testing/e2e.md` mục 2), không ghi vào Supabase dev dùng chung; đăng nhập bằng `AUTH_DEV_BYPASS`; ghép người dùng theo email với tài khoản mẫu HCMUS do `db-seed` tạo; chọn bài bằng tham số tuỳ chỉnh thay cho Deep Linking. Code trên nhánh `spike/SCRUM-279-lti-prototype`, không mở PR vào `main` (thêm tệp trong `apps/api/src` làm `check-structure` đỏ).
 
@@ -439,27 +439,27 @@ Chuẩn bị Moodle (một người, khoảng nửa ngày; cần tải mã Moodl
 1. Clone `moodlehq/moodle-docker` và mã Moodle nhánh `MOODLE_503_STABLE` (Moodle 5.3 LTS, 10/2026) với `--depth 1`.
 2. Đặt `MOODLE_DOCKER_WWWROOT=<thư mục mã Moodle>`, `MOODLE_DOCKER_DB=pgsql`; chép `config.docker-template.php` thành `config.php` trong thư mục mã Moodle.
 3. `bin/moodle-docker-compose up -d`, `bin/moodle-docker-wait-for-db`, rồi chạy `admin/cli/install_database.php --agree-license --adminpass=<mật khẩu dev>` trong container `webserver`. Moodle ở `http://localhost:8000`.
-4. Vào _Site administration > General > Security > HTTP security_: nếu "cURL blocked hosts list" chặn dải mạng riêng hoặc "cURL allowed ports" chỉ có 80, 443 thì bỏ chặn (chỉ trên máy dev). Moodle cần gọi JWKS của Aquora từ trong container.
+4. Vào _Site administration > General > Security > HTTP security_: nếu "cURL blocked hosts list" chặn dải mạng riêng hoặc "cURL allowed ports" chỉ có 80, 443 thì bỏ chặn (chỉ trên máy dev). Moodle cần gọi JWKS của Classail từ trong container.
 5. Tạo khoá học `CSC10004` (Cấu trúc dữ liệu và giải thuật), một giảng viên và hai sinh viên. Email của họ trùng email một giảng viên và hai sinh viên mẫu do `db-seed` tạo (bảng ở `apps/api/README.md`); đặt `ID number` của sinh viên bằng MSSV trong dữ liệu mẫu.
 
-Chuẩn bị Aquora:
+Chuẩn bị Classail:
 
 6. Postgres Docker trên máy, `pnpm nx run api:db-migrate` và `api:db-seed` trỏ vào database đó; `AUTH_DEV_BYPASS=true` ở API, `NEXT_PUBLIC_AUTH_DEV_BYPASS=true` ở web.
 7. Sinh khoá RSA cho tool trên máy (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`), đặt vào `apps/api/.env` (không commit).
-8. Chạy `pnpm nx serve api` (cổng 3333) và `pnpm nx dev @aquora/web` (cổng 3000) trực tiếp trên máy, không trong Docker, để cả trình duyệt lẫn API gọi được `localhost:8000`.
-9. Trên Aquora, giảng viên mẫu giao một bài từ quiz mẫu cho lớp CSC10004 · Nhóm 2; ghi lại `assignmentId`.
+8. Chạy `pnpm nx serve api` (cổng 3333) và `pnpm nx dev @classail/web` (cổng 3000) trực tiếp trên máy, không trong Docker, để cả trình duyệt lẫn API gọi được `localhost:8000`.
+9. Trên Classail, giảng viên mẫu giao một bài từ quiz mẫu cho lớp CSC10004 · Nhóm 2; ghi lại `assignmentId`.
 
 Đăng ký tool trên Moodle:
 
 10. _Manage tools > configure a tool manually_: Tool URL và Redirection URI `http://localhost:3333/api/v1/lti/launch`; Initiate login URL `http://localhost:3333/api/v1/lti/login`; Public key type Keyset URL, `http://host.docker.internal:3333/api/v1/lti/jwks` (Moodle trong container gọi ra máy chủ; trên Linux thêm `extra_hosts: host-gateway`); AGS "grade sync only"; Privacy: chia sẻ tên, email Always, Accept grades Always; launch container New window.
 11. Mở "View configuration details", chép Platform ID, Client ID, Deployment ID, các URL vào `apps/api/.env` (bảng 7.2).
-12. Trong khoá học, thêm hoạt động External tool chọn tool Aquora, điểm tối đa 10, Custom parameters `assignment_id=<assignmentId>`.
+12. Trong khoá học, thêm hoạt động External tool chọn tool Classail, điểm tối đa 10, Custom parameters `assignment_id=<assignmentId>`.
 
 Chạy demo:
 
-13. Đăng nhập Moodle bằng sinh viên, bấm hoạt động: Aquora mở trang làm bài đúng tài khoản sinh viên mẫu. Làm và nộp.
-14. Đăng nhập Moodle bằng giảng viên, bấm hoạt động: Aquora mở màn theo dõi bài. Đóng bài.
-15. Mở sổ điểm khoá học trên Moodle: cột Aquora có điểm thang 10 của sinh viên.
+13. Đăng nhập Moodle bằng sinh viên, bấm hoạt động: Classail mở trang làm bài đúng tài khoản sinh viên mẫu. Làm và nộp.
+14. Đăng nhập Moodle bằng giảng viên, bấm hoạt động: Classail mở màn theo dõi bài. Đóng bài.
+15. Mở sổ điểm khoá học trên Moodle: cột Classail có điểm thang 10 của sinh viên.
 16. (Tuỳ chọn) Bật Supports Deep Linking, Content Selection URL như Tool URL; giảng viên thêm hoạt động bằng "Select content" và chọn quiz.
 
 ### 7.2 Biến môi trường của bản thử
@@ -473,7 +473,7 @@ LTI_PLATFORM_TOKEN_URL=http://localhost:8000/mod/lti/token.php
 LTI_PLATFORM_JWKS_URL=http://localhost:8000/mod/lti/certs.php
 LTI_TOOL_URL=http://localhost:3333/api/v1/lti/launch
 LTI_PRIVATE_KEY="<PEM, chỉ trên máy>"
-LTI_KEY_ID=aquora-dev-1
+LTI_KEY_ID=classail-dev-1
 ```
 
 Thêm các biến này vào `config/env.validation.ts` dạng tuỳ chọn.
@@ -634,20 +634,20 @@ Cho chủ dự án:
 1. Có đưa LTI vào v1.1 không, hay chỉ dừng ở bản thử và báo cáo cho đồ án?
 2. Duyệt mô-đun `lti` mới, 6 đến 7 bảng, biến môi trường khoá riêng, và ADR-0011?
 3. Phạm vi v1.1: chỉ bài tự làm, hay cần cả live?
-4. Người đến từ Moodle chưa có tài khoản: tự tạo tài khoản Aquora (phương án A) có được không? Sinh viên đã được nhập vào lớp với trạng thái chưa kích hoạt mà mở từ Moodle thì coi là đã kích hoạt (sửa RB-57) hay vẫn bắt kích hoạt qua email?
+4. Người đến từ Moodle chưa có tài khoản: tự tạo tài khoản Classail (phương án A) có được không? Sinh viên đã được nhập vào lớp với trạng thái chưa kích hoạt mà mở từ Moodle thì coi là đã kích hoạt (sửa RB-57) hay vẫn bắt kích hoạt qua email?
 5. Sinh viên vào khoá học Moodle sau khi giao bài: thêm vào danh sách được giao khi mở hoạt động (sửa RB-22, RB-23)?
-6. Đẩy điểm lúc nào: chỉ khi đóng bài (giữ RB-16) hay cả lúc nộp? Mở lại bài thì xoá điểm trên Moodle? Điểm Aquora có được ghi đè điểm giảng viên sửa tay trên Moodle?
-7. Ai đăng ký Moodle trên Aquora: quản trị tổ chức hay chỉ quản trị nền tảng?
-8. Cho nhúng Aquora trong iframe của Moodle (ngoài màn chọn quiz) hay chỉ mở cửa sổ mới?
+6. Đẩy điểm lúc nào: chỉ khi đóng bài (giữ RB-16) hay cả lúc nộp? Mở lại bài thì xoá điểm trên Moodle? Điểm Classail có được ghi đè điểm giảng viên sửa tay trên Moodle?
+7. Ai đăng ký Moodle trên Classail: quản trị tổ chức hay chỉ quản trị nền tảng?
+8. Cho nhúng Classail trong iframe của Moodle (ngoài màn chọn quiz) hay chỉ mở cửa sổ mới?
 9. Tên miền production cho API trước khi đăng ký với trường (URL đã đăng ký trên Moodle đổi về sau thì trường phải sửa lại)?
 
 Cho giảng viên hướng dẫn và nhà trường:
 
 10. Đơn vị nào của HCMUS chạy Moodle, phiên bản nào? Có bản sandbox để thử, và ai là quản trị có quyền đăng ký tool?
 11. Moodle của trường có chia sẻ tên, email người dùng với tool không? Trường `ID number` của sinh viên có phải MSSV không?
-12. Gửi điểm và danh tính sinh viên giữa Moodle của trường và Aquora cần văn bản đồng ý hay thoả thuận xử lý dữ liệu không? Bên nào là bên kiểm soát dữ liệu theo quy định bảo vệ dữ liệu cá nhân (ví dụ Nghị định 13/2023/NĐ-CP)?
+12. Gửi điểm và danh tính sinh viên giữa Moodle của trường và Classail cần văn bản đồng ý hay thoả thuận xử lý dữ liệu không? Bên nào là bên kiểm soát dữ liệu theo quy định bảo vệ dữ liệu cá nhân (ví dụ Nghị định 13/2023/NĐ-CP)?
 13. Có yêu cầu chứng nhận LTI Advantage của 1EdTech, hay chạy được với Moodle của trường là đủ cho đồ án?
-14. Khi sao chép khoá học sang học kỳ mới, giảng viên muốn bài Aquora tạo mới theo khoá học mới (đề xuất) hay giữ chung?
+14. Khi sao chép khoá học sang học kỳ mới, giảng viên muốn bài Classail tạo mới theo khoá học mới (đề xuất) hay giữ chung?
 
 ## 9. Nguồn
 
@@ -689,29 +689,29 @@ Code bản thử trên nhánh `spike/SCRUM-279-lti-prototype`; bản đưa vào 
 ### 10.1 Môi trường và kết quả
 
 - Moodle 5.3 (`MOODLE_503_STABLE`, PHP 8.4, Postgres) chạy bằng `moodlehq/moodle-docker` ở `localhost:8000`. Khoá học `CSC10004`, giảng viên `ha.nt`, sinh viên `minh.tran`, `trang.lt` (email trùng tài khoản mẫu). Toàn bộ dựng bằng `tools/lti-moodle/setup-moodle.php` thay cho bấm tay, kể cả đăng ký tool và thêm hoạt động.
-- Aquora: API và web chạy trên máy, database `aquora_lti` trong Postgres Docker (`aquora-e2e-pg`), đăng nhập web bằng `AUTH_DEV_BYPASS`. Không ghi gì vào Supabase dev.
+- Classail: API và web chạy trên máy, database `classail_lti` trong Postgres Docker (`classail-e2e-pg`), đăng nhập web bằng `AUTH_DEV_BYPASS`. Không ghi gì vào Supabase dev.
 - Luồng đã chạy trên Moodle thật, theo đúng thứ tự "Xong khi" của task:
 
-| Bước                                                      | Kết quả                                                                                                                    |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Sinh viên `minh.tran` bấm hoạt động Aquora trong CSC10004 | Aquora mở trang bài "Cây AVL và cây đỏ-đen" đúng tài khoản Trần Minh, không hỏi đăng nhập Aquora                           |
-| Làm 4 câu (3 đúng), nộp                                   | Lượt `SUBMITTED`; Moodle chưa có điểm                                                                                      |
-| Giảng viên `ha.nt` bấm cùng hoạt động                     | Aquora mở màn theo dõi bài của Nguyễn Thu Hà (vai trò Instructor); phiên dev của sinh viên trên cùng trình duyệt được thay |
-| Giảng viên đóng bài trên Aquora                           | API xin token AGS, gửi Score; Moodle trả 200                                                                               |
-| Sổ điểm Moodle (_Grader report_)                          | Minh Trần **7.50**; Thu Trang Lê để trống (không làm bài, đúng RB-60)                                                      |
+| Bước                                                        | Kết quả                                                                                                                      |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Sinh viên `minh.tran` bấm hoạt động Classail trong CSC10004 | Classail mở trang bài "Cây AVL và cây đỏ-đen" đúng tài khoản Trần Minh, không hỏi đăng nhập Classail                         |
+| Làm 4 câu (3 đúng), nộp                                     | Lượt `SUBMITTED`; Moodle chưa có điểm                                                                                        |
+| Giảng viên `ha.nt` bấm cùng hoạt động                       | Classail mở màn theo dõi bài của Nguyễn Thu Hà (vai trò Instructor); phiên dev của sinh viên trên cùng trình duyệt được thay |
+| Giảng viên đóng bài trên Classail                           | API xin token AGS, gửi Score; Moodle trả 200                                                                                 |
+| Sổ điểm Moodle (_Grader report_)                            | Minh Trần **7.50**; Thu Trang Lê để trống (không làm bài, đúng RB-60)                                                        |
 
 - Deep Linking, chạy sau đó trên cùng Moodle:
 
-| Bước                                                                          | Kết quả                                                                                                                                                          |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Giảng viên `ha.nt` thêm External tool "Aquora", bấm _Select content_          | Moodle mở hộp thoại iframe, gửi `LtiDeepLinkingRequest`; Aquora hiện màn chọn bài với tên khoá học và các bài đang mở của Nguyễn Thu Hà                          |
-| Chọn bài "Cây AVL và cây đỏ-đen", bấm _Thêm vào Moodle_                       | Moodle kiểm chữ ký phản hồi qua JWKS của Aquora, đóng hộp thoại, điền sẵn tên, Custom parameters `assignment_id=<id>`, điểm tối đa 10, `lineitemresourceid=<id>` |
-| Lưu hoạt động                                                                 | Cột điểm mới "Cây AVL và cây đỏ-đen", thang 10                                                                                                                   |
-| Sinh viên `minh.tran` mở hoạt động mới, làm 3/4 câu đúng, giảng viên đóng bài | Launch có claim AGS của cột mới; Moodle trả 200; cột mới: Minh Trần **7.50**                                                                                     |
+| Bước                                                                          | Kết quả                                                                                                                                                            |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Giảng viên `ha.nt` thêm External tool "Classail", bấm _Select content_        | Moodle mở hộp thoại iframe, gửi `LtiDeepLinkingRequest`; Classail hiện màn chọn bài với tên khoá học và các bài đang mở của Nguyễn Thu Hà                          |
+| Chọn bài "Cây AVL và cây đỏ-đen", bấm _Thêm vào Moodle_                       | Moodle kiểm chữ ký phản hồi qua JWKS của Classail, đóng hộp thoại, điền sẵn tên, Custom parameters `assignment_id=<id>`, điểm tối đa 10, `lineitemresourceid=<id>` |
+| Lưu hoạt động                                                                 | Cột điểm mới "Cây AVL và cây đỏ-đen", thang 10                                                                                                                     |
+| Sinh viên `minh.tran` mở hoạt động mới, làm 3/4 câu đúng, giảng viên đóng bài | Launch có claim AGS của cột mới; Moodle trả 200; cột mới: Minh Trần **7.50**                                                                                       |
 
 Bước sinh viên ở đây chạy bằng script HTTP giả trình duyệt (đăng nhập Moodle, mở `launch.php`, đi qua `/lti/login`, `auth.php`, `/lti/launch`), mở vé trên trình duyệt thật, còn làm bài, nộp, đóng bài gọi API trực tiếp; luồng sinh viên bấm trên giao diện đã chạy ở bảng trên.
 
-- 55 unit test cho `lti.service.ts` (13 test Deep Linking: thiếu `deep_linking_settings` hay `deep_link_return_url`, URL trả về không phải http(s), Moodle không nhận `ltiResourceLink`, sinh viên gửi yêu cầu Deep Linking, phản hồi kiểm được bằng JWKS của Aquora, phiên chọn bài dùng một lần, quá 30 phút, tài khoản khác, bài không tồn tại, của người khác, đã đóng). Phần còn lại: mỗi điều kiện ở bảng 2.4 có ít nhất một test sai (chữ ký khoá khác, `kid` lạ, sai `iss`, sai `aud`, nhiều `aud` thiếu `azp`, `azp` sai, hết hạn quá 60 giây, `iat` ở tương lai, nonce sai hoặc thiếu, state lạ, phát lại, state quá 10 phút, sai hoặc thiếu `deployment_id`, sai `version`, `message_type` lạ, `target_link_uri` ngoài Aquora, thiếu `roles`, `resource_link`, `sub`), cộng vé một lần, client assertion và Score.
+- 55 unit test cho `lti.service.ts` (13 test Deep Linking: thiếu `deep_linking_settings` hay `deep_link_return_url`, URL trả về không phải http(s), Moodle không nhận `ltiResourceLink`, sinh viên gửi yêu cầu Deep Linking, phản hồi kiểm được bằng JWKS của Classail, phiên chọn bài dùng một lần, quá 30 phút, tài khoản khác, bài không tồn tại, của người khác, đã đóng). Phần còn lại: mỗi điều kiện ở bảng 2.4 có ít nhất một test sai (chữ ký khoá khác, `kid` lạ, sai `iss`, sai `aud`, nhiều `aud` thiếu `azp`, `azp` sai, hết hạn quá 60 giây, `iat` ở tương lai, nonce sai hoặc thiếu, state lạ, phát lại, state quá 10 phút, sai hoặc thiếu `deployment_id`, sai `version`, `message_type` lạ, `target_link_uri` ngoài Classail, thiếu `roles`, `resource_link`, `sub`), cộng vé một lần, client assertion và Score.
 
 ### 10.2 Điều đã xác nhận
 
@@ -758,17 +758,17 @@ Kết luận: phương án A khả thi, và không cần `AUTH_DEV_BYPASS`. Bả
 | 2.7: "không gửi hai bản cùng `timestamp`"                  | Chặt hơn: Moodle so `timestamp` theo **giây** và từ chối (409) bản có `timestamp` không mới hơn bản đã ghi (`>=`). Thử: lặp cùng `timestamp` → 409; cùng giây, lệch 500 ms → 409. Outbox v1.1 phải bảo đảm mỗi bản sau cách bản trước ít nhất 1 giây theo từng người, từng cột (ví dụ chấm lại ngay sau khi đóng bài) |
 | 7.1 bước 4, 5, 10 đến 12 cần bấm tay trên giao diện Moodle | Làm được hết bằng CLI (`lti_add_type`, `create_module`, `\core\user::create_user`); `setup-moodle.php` chạy lại được, dùng cho cả môi trường thử v1.1                                                                                                                                                                 |
 | 7.3: tham số `Deployment ID`                               | Moodle dùng id của loại tool (`lti_types.id`), ở máy mới là `1`                                                                                                                                                                                                                                                       |
-| 2.6 bước 3: chọn quiz đã xuất bản                          | Bản thử chọn **bài giao đang mở** (`GET /assignments?status=OPEN`) cho gọn: không cần tạo bài lúc chọn, không cần biết lớp Aquora nào ứng với khoá Moodle. v1.1 vẫn nên chọn quiz rồi tạo bài gắn lớp như 2.6, vì giảng viên mới dùng Aquora qua Moodle chưa có bài nào                                               |
+| 2.6 bước 3: chọn quiz đã xuất bản                          | Bản thử chọn **bài giao đang mở** (`GET /assignments?status=OPEN`) cho gọn: không cần tạo bài lúc chọn, không cần biết lớp Classail nào ứng với khoá Moodle. v1.1 vẫn nên chọn quiz rồi tạo bài gắn lớp như 2.6, vì giảng viên mới dùng Classail qua Moodle chưa có bài nào                                           |
 | 3.1: quyền riêng tư "Always" hoặc "Delegate to teacher"    | Chỉ **"Always"** dùng được với Deep Linking: `content_item_to_form` đặt lựa chọn của hoạt động là "Never" gửi tên, email; với "Delegate" thì hoạt động tạo bằng Deep Linking không gửi email và không ghép được tài khoản. Hướng dẫn quản trị Moodle ở v1.1 phải ghi rõ                                               |
 | 3: launch container theo nội dung                          | Từ Moodle 4.3, launch container lấy theo cấu hình tool, phản hồi Deep Linking không đổi được (`iframe`, `window` trong content item bị bỏ qua)                                                                                                                                                                        |
 
 ### 10.4 Chưa làm, chưa thử
 
-- Deep Linking: chỉ chọn bài đã giao, một bài mỗi lần (`accept_multiple` bỏ qua); chưa chọn quiz rồi tạo bài, chưa gắn khoá Moodle với lớp Aquora.
-- Cookie bên thứ ba, Safari, iframe: chưa thử. Moodle và Aquora cùng site `localhost` nên không lộ lỗi (5.3): trong hộp thoại Deep Linking, iframe dùng chung `localStorage` với tab Aquora, nên tài khoản dev của tab Aquora bị thay. Khác site thì bộ nhớ của iframe bị tách (storage partitioning), cần client Supabase `persistSession: false` như 4.4 bước 5; cần staging với tên miền khác để thử.
+- Deep Linking: chỉ chọn bài đã giao, một bài mỗi lần (`accept_multiple` bỏ qua); chưa chọn quiz rồi tạo bài, chưa gắn khoá Moodle với lớp Classail.
+- Cookie bên thứ ba, Safari, iframe: chưa thử. Moodle và Classail cùng site `localhost` nên không lộ lỗi (5.3): trong hộp thoại Deep Linking, iframe dùng chung `localStorage` với tab Classail, nên tài khoản dev của tab Classail bị thay. Khác site thì bộ nhớ của iframe bị tách (storage partitioning), cần client Supabase `persistSession: false` như 4.4 bước 5; cần staging với tên miền khác để thử.
 - `state` chưa gắn với trình duyệt (cookie Partitioned): bản thử chỉ dựa vào state một lần lưu ở máy chủ và nonce.
 - Gửi `Submitted` lúc sinh viên nộp, gửi lại khi chấm lại (`activity.regraded`), outbox và gửi lại khi lỗi: chưa làm.
-- Chưa giới hạn tần suất các route `/lti/*`; chưa có hợp đồng trong `@aquora/contracts`, chưa có `apps/api/http/lti.http`.
+- Chưa giới hạn tần suất các route `/lti/*`; chưa có hợp đồng trong `@classail/contracts`, chưa có `apps/api/http/lti.http`.
 - State, nonce, vé nằm trong bộ nhớ một instance; liên kết cột điểm ghi ra tệp JSON (`LTI_STATE_FILE`) hoặc tệp trong bucket Storage (`LTI_STATE_BUCKET`) thay cho bảng `lti_resource_links`, `lti_user_links`.
 - `api:check-structure` đỏ vì thêm `apps/api/src/modules/lti/*`, đúng như dự kiến; đó là lý do nhánh không mở PR.
 
@@ -778,7 +778,7 @@ Không có phát hiện nào làm đổi kết luận "khả thi cho bài tự l
 
 ### 10.6 Chuyển phiên Supabase thật và bản song song trên staging (09/12/2026)
 
-Để demo trên Moodle của khoa (Moodle 4.3 trở lên, giảng viên tự thêm "LTI External tool" ở khoá học), bản thử bỏ phụ thuộc `AUTH_DEV_BYPASS` và chạy được trên một API riêng dùng chung Supabase `aquora-staging`. Việc của chủ dự án: `tools/lti-moodle/staging-song-song.md`; hướng dẫn thầy: `tools/lti-moodle/huong-dan-moodle-khoa.md`.
+Để demo trên Moodle của khoa (Moodle 4.3 trở lên, giảng viên tự thêm "LTI External tool" ở khoá học), bản thử bỏ phụ thuộc `AUTH_DEV_BYPASS` và chạy được trên một API riêng dùng chung Supabase `classail-staging`. Việc của chủ dự án: `tools/lti-moodle/staging-song-song.md`; hướng dẫn thầy: `tools/lti-moodle/huong-dan-moodle-khoa.md`.
 
 | Thay đổi                        | Cách làm                                                                                                                                                                                                                                                                                                    |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -787,7 +787,7 @@ Không có phát hiện nào làm đổi kết luận "khả thi cho bài tự l
 | Tên miền email                  | `LTI_EMAIL_DOMAINS` (mặc định `hcmus.edu.vn`): nhận tên miền đó và mọi tên miền con (`fit.hcmus.edu.vn`, `student.hcmus.edu.vn`). Ghép đúng email, không gộp `x@fit.hcmus.edu.vn` với `x@hcmus.edu.vn` vì có thể là hai người                                                                               |
 | Tổ chức                         | Người học tạo từ Moodle là tài khoản Cá nhân, không mở được trang Người học (kể cả bài giao qua link). `LTI_ORG_ID`: thêm họ vào tổ chức đó với vai trò Người học. Không áp cho giảng viên và tài khoản có sẵn (không tự nâng quyền); giảng viên được cấp vai trò bằng SQL của chủ dự án                    |
 | Nhiều Moodle                    | `LTI_PLATFORMS` (mảng JSON) thay bộ biến `LTI_PLATFORM_*` (vẫn nhận): Moodle Docker và Moodle của khoa cùng lúc; state nhớ Moodle nào, JWKS, token AGS theo từng Moodle. Mảng rỗng vẫn phục vụ JWKS để Moodle của khoa đăng ký trước khi có Client ID                                                       |
-| Tham số bài                     | `aquora_assignment` (Deep Linking gửi tên này; vẫn nhận `assignment_id`), kiểm dạng UUID                                                                                                                                                                                                                    |
+| Tham số bài                     | `classail_assignment` (Deep Linking gửi tên này; vẫn nhận `assignment_id`), kiểm dạng UUID                                                                                                                                                                                                                  |
 | Liên kết cột điểm               | `LTI_STATE_BUCKET`: tệp `line-items.json` trong bucket riêng tư, vì đĩa của Render Free mất khi deploy, ngủ dậy                                                                                                                                                                                             |
 | Xoá sau demo                    | `tools/lti-moodle/cleanup-lti-accounts.sql`: xoá người dùng Supabase có `created_via = 'lti-moodle'` cùng dòng `accounts`, thành viên tổ chức (mọi khoá ngoại tới `accounts` là CASCADE hoặc SET NULL)                                                                                                      |
 

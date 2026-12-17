@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import type { ActiveSystemNotice } from '@aquora/contracts';
-import { api } from '@aquora/web-core/api';
-import { useLocale } from '@aquora/web-core/i18n';
-import { useSession } from '@aquora/web-core/session';
-import { SystemNoticeBar } from '@aquora/ui';
+import type { ActiveSystemNotice } from '@classail/contracts';
+import { api } from '@classail/web-core/api';
+import { useLocale } from '@classail/web-core/i18n';
+import { useSession } from '@classail/web-core/session';
+import { SystemNoticeBar } from '@classail/ui';
 
 /** Giữ kết quả GET /system-notices/active 30 giây (RB-120); quay lại tab sau đó thì tải lại. */
 export const NOTICE_CACHE_MS = 30_000;

@@ -1,11 +1,11 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import type { OrgPlanUsage, PlanState } from '@aquora/contracts';
-import { api } from '@aquora/web-core/api';
-import { tr, useLocale } from '@aquora/web-core/i18n';
+import type { OrgPlanUsage, PlanState } from '@classail/contracts';
+import { api } from '@classail/web-core/api';
+import { tr, useLocale } from '@classail/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 import { PlanBanner } from './PlanBanner';
 
-jest.mock('@aquora/web-core/api', () => ({ api: jest.fn() }));
+jest.mock('@classail/web-core/api', () => ({ api: jest.fn() }));
 
 const apiMock = api as unknown as jest.Mock;
 const ORG_ID = '0a000000-0000-4000-8000-000000000001';

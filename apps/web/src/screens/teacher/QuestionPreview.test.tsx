@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import type { AnyQuestionInput } from '@aquora/contracts';
+import type { AnyQuestionInput } from '@classail/contracts';
 import { QuestionPreview } from './QuestionPreview';
 
 const ordering: AnyQuestionInput = {

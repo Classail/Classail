@@ -1,4 +1,4 @@
-import { PAPER_LIMITS } from '@aquora/contracts';
+import { PAPER_LIMITS } from '@classail/contracts';
 import {
   IMAGE_TOO_LARGE_MESSAGE,
   imageTooLarge,

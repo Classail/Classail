@@ -1,7 +1,7 @@
 // Hợp đồng API (docs/testing/e2e.md mục 5): danh sách route API thật sự có (Swagger
 // /api/docs-json) phải khớp danh sách endpoint ở docs/backend/rest-api.md, và mọi lỗi trả cùng một dạng
-// ProblemDetails của @aquora/contracts. Thêm route mà quên tài liệu, hay tài liệu ghi route không còn, đều đỏ.
-import { ERROR_CODES } from '@aquora/contracts';
+// ProblemDetails của @classail/contracts. Thêm route mà quên tài liệu, hay tài liệu ghi route không còn, đều đỏ.
+import { ERROR_CODES } from '@classail/contracts';
 import { anon, as } from '../support/http';
 import {
   docEndpoints,

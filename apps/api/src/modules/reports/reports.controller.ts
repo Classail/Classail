@@ -14,7 +14,7 @@ import type {
   HistoryItem,
   LeaderboardView,
   Paginated,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { PARTICIPANT_TOKEN_HEADER } from '../../common/auth/participant-token.decorator';

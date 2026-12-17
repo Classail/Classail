@@ -46,7 +46,7 @@ export default function LoginScreen() {
         >
           <View style={styles.brand}>
             <View style={styles.blob} accessibilityElementsHidden />
-            <Text style={text.h1}>Aquora Giảng viên</Text>
+            <Text style={text.h1}>Classail Giảng viên</Text>
             <Text style={text.muted}>
               Chấm bài kiểm tra trên giấy bằng điện thoại.
             </Text>
@@ -79,7 +79,7 @@ export default function LoginScreen() {
             <Button label="Đăng nhập" onPress={submit} loading={busy} />
           </Card>
           <Text style={[text.muted, styles.hint]}>
-            Dùng tài khoản Aquora có vai trò Giảng viên. Quên mật khẩu thì đặt
+            Dùng tài khoản Classail có vai trò Giảng viên. Quên mật khẩu thì đặt
             lại trên trang web.
           </Text>
         </ScrollView>

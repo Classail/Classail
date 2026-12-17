@@ -36,7 +36,7 @@ Mỗi bộ ảnh là một thư mục có `truth.json` và các ảnh. Mẫu: `a
 
 ### 2.4. Mẫu đồng ý dùng chữ viết
 
-> Tôi đồng ý cho nhóm Aquora (đồ án tốt nghiệp, Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM) dùng ảnh bài viết tay tôi viết hôm nay để đo độ chính xác của chức năng chấm tự luận. Bài viết không ghi họ tên thật của tôi; ảnh vùng trả lời có thể được gửi tới dịch vụ AI Gemini của Google để chép chữ và gợi ý điểm. Ảnh không công khai, không đưa vào mã nguồn và được xoá sau khi bảo vệ đồ án. Tôi có thể rút lại đồng ý bất cứ lúc nào bằng cách báo nhóm.
+> Tôi đồng ý cho nhóm Classail (đồ án tốt nghiệp, Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM) dùng ảnh bài viết tay tôi viết hôm nay để đo độ chính xác của chức năng chấm tự luận. Bài viết không ghi họ tên thật của tôi; ảnh vùng trả lời có thể được gửi tới dịch vụ AI Gemini của Google để chép chữ và gợi ý điểm. Ảnh không công khai, không đưa vào mã nguồn và được xoá sau khi bảo vệ đồ án. Tôi có thể rút lại đồng ý bất cứ lúc nào bằng cách báo nhóm.
 >
 > Mã người viết: W\_\_ · Ngày: \_\_/\_\_/2026 · Chữ ký: \_\_\_\_\_\_
 

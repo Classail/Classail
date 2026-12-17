@@ -86,7 +86,7 @@ jobs:
             echo "::notice::Chưa có RENDER_DEPLOY_HOOK_URL hoặc STAGING_API_URL, chỉ build image. Xem docs/staging.md."
             echo "deploy=false" >> "$GITHUB_OUTPUT"; fi
           # Tên image trên GHCR phải viết thường.
-          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/aquora-api" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/classail-api" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v5
         with:

@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useNavigate } from '@aquora/web-core/router';
+import { useNavigate } from '@classail/web-core/router';
 import { ChevronRight, KeyRound, PenLine } from 'lucide-react';
-import { Link } from '@aquora/web-core/router';
+import { Link } from '@classail/web-core/router';
 import {
   BrandLockup,
   Button,
@@ -14,14 +14,14 @@ import {
   SkelCards,
   IllNoAssignments,
   Wordmark,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { LearnerShell } from '../../shells';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useMe, useSession } from '@aquora/web-core/session';
+import { useApiQuery } from '@classail/web-core/query';
+import { useMe, useSession } from '@classail/web-core/session';
 import { P } from '../../routes';
-import { common, useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
+import { common, useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import {
   AssignmentCard,

@@ -1,10 +1,10 @@
 'use client';
 
-import type { OrgPlanUsage, PlanState } from '@aquora/contracts';
-import { Notice } from '@aquora/ui';
-import { api } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useT } from '@aquora/web-core/i18n';
+import type { OrgPlanUsage, PlanState } from '@classail/contracts';
+import { Notice } from '@classail/ui';
+import { api } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { useT } from '@classail/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
 import { fmtDate } from './hooks';
 

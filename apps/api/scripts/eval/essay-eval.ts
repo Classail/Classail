@@ -14,7 +14,7 @@ import {
   essayLayout,
   type EssayCriterionScore,
   type EssayQuestionInput,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { GeminiEssayGrader } from '../../src/modules/essay-exams/essay-exams.grader';
 import { SharpEssayPageReader } from '../../src/modules/essay-exams/essay-exams.page-reader';
 import { argValue, hasFlag } from './args';

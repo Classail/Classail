@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { THEME_PREFERENCES, type ThemePreference } from '@aquora/contracts';
+import { THEME_PREFERENCES, type ThemePreference } from '@classail/contracts';
 
 /**
  * Giao diện Sáng, Tối, Theo máy cho khu làm việc và trang công khai (RB-97). Lựa chọn lưu theo tài khoản (PATCH

@@ -1,4 +1,4 @@
-import type { MeResponse } from '@aquora/contracts';
+import type { MeResponse } from '@classail/contracts';
 import { canUseTeacherApp } from './teacher';
 
 const me = (patch: Partial<MeResponse>): MeResponse =>

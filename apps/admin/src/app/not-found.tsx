@@ -1,8 +1,8 @@
 'use client';
 
-import { Button, IllNotFound } from '@aquora/ui';
-import { useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
+import { Button, IllNotFound } from '@classail/ui';
+import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { CenterFrame } from '@/components/CenterFrame';
 import { admin } from '@/messages/admin';
 import { P } from '@/routes';

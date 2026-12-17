@@ -722,7 +722,7 @@ Mô-đun gồm: đăng ký tổ chức theo gói ở web (`/org/new`, A-01); m�
   3. Bấm "Đăng nhập tài khoản khác", đăng nhập `vanhanh@hcmus.edu.vn`, mở `/org/members`.
   4. Bấm "Về trang quản trị".
 - Kết quả mong đợi:
-  - Bước 1 và 2: trang "Tài khoản này không có quyền quản trị", chữ có email `ha.nt@hcmus.edu.vn`, nút "Sang trang Aquora" và "Đăng nhập tài khoản khác"; không hiện danh sách thành viên; `GET /organizations/{hcmus}` nếu có gọi trả 403 `ADMIN_ACCOUNT_ONLY`.
+  - Bước 1 và 2: trang "Tài khoản này không có quyền quản trị", chữ có email `ha.nt@hcmus.edu.vn`, nút "Sang trang Classail" và "Đăng nhập tài khoản khác"; không hiện danh sách thành viên; `GET /organizations/{hcmus}` nếu có gọi trả 403 `ADMIN_ACCOUNT_ONLY`.
   - Bước 3: trang "Trang này dành cho Quản trị tổ chức", có nút "Về trang quản trị".
   - Bước 4: sang `/platform`.
 

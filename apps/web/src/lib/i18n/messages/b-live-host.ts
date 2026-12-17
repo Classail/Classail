@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /** Màn chủ phiên live (RealHostLive) và trình soạn biểu mẫu vào phòng (FormEditor). */
 export const bLiveHost = defineMessages(

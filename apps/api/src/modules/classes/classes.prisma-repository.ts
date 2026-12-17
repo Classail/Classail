@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { LiveForm } from '@aquora/contracts';
+import type { LiveForm } from '@classail/contracts';
 import { Prisma } from '../../generated/prisma/client';
 import type {
   Account,

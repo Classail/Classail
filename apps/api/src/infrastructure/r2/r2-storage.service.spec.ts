@@ -17,7 +17,7 @@ const R2_ENV = {
   R2_ACCOUNT_ID: ACCOUNT_ID,
   R2_ACCESS_KEY_ID: 'AKIDTEST',
   R2_SECRET_ACCESS_KEY: 'secret-test',
-  R2_BUCKET: 'aquora-staging',
+  R2_BUCKET: 'classail-staging',
 };
 
 /** Giờ máy chủ giả, đổi được giữa chừng để thử URL ký ổn định trong một khung giờ. */
@@ -61,7 +61,7 @@ describe('R2StorageService', () => {
     const command = send.mock.calls[0][0] as PutObjectCommand;
     expect(command).toBeInstanceOf(PutObjectCommand);
     expect(command.input).toMatchObject({
-      Bucket: 'aquora-staging',
+      Bucket: 'classail-staging',
       Key: 'quiz-covers/q1/a.webp',
       ContentType: 'image/webp',
     });
@@ -90,8 +90,8 @@ describe('R2StorageService', () => {
     expect(data).toEqual({ path: 'q2/b.webp' });
     const command = send.mock.calls[0][0] as CopyObjectCommand;
     expect(command.input).toMatchObject({
-      Bucket: 'aquora-staging',
-      CopySource: 'aquora-staging/quiz-covers/q1/a.webp',
+      Bucket: 'classail-staging',
+      CopySource: 'classail-staging/quiz-covers/q1/a.webp',
       Key: 'quiz-covers/q2/b.webp',
     });
   });
@@ -118,7 +118,7 @@ describe('R2StorageService', () => {
     const later = await bucket.createSignedUrl('q1/a.webp', 3600);
     expect(first.error).toBeNull();
     expect(first.data?.signedUrl).toContain(
-      `https://${ACCOUNT_ID}.r2.cloudflarestorage.com/aquora-staging/quiz-covers/q1/a.webp`,
+      `https://${ACCOUNT_ID}.r2.cloudflarestorage.com/classail-staging/quiz-covers/q1/a.webp`,
     );
     expect(first.data?.signedUrl).toContain('X-Amz-Date=20261210T030000Z');
     expect(first.data?.signedUrl).toContain('X-Amz-Expires=7200');

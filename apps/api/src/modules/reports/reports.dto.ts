@@ -4,10 +4,10 @@ import {
   ACTIVITY_TYPES,
   type ActivityQuery,
   type ActivityType,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
-// Request DTO của mô-đun reports. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// Request DTO của mô-đun reports. Mỗi lớp `implements` kiểu ở @classail/contracts để không lệch hợp đồng.
 // Mô-đun chỉ đọc nên chỉ có DTO truy vấn; id trên đường dẫn kiểm tra bằng ParseUUIDPipe ở controller.
 
 /** GET /activities (T-10). Kế thừa page, pageSize, q (tìm theo tên); luôn mới nhất trước. */

@@ -8,7 +8,7 @@ import { as, expectStatus } from '../support/http';
 
 const describeDb = hasDatabase() ? describe : describe.skip;
 
-/** Phần AttemptView (@aquora/contracts) mà test dùng; api-e2e không phụ thuộc thư viện contracts. */
+/** Phần AttemptView (@classail/contracts) mà test dùng; api-e2e không phụ thuộc thư viện contracts. */
 interface AttemptView {
   id: string;
   version: number;

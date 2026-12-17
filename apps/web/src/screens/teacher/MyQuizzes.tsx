@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from '@aquora/web-core/router';
+import { Link, useNavigate } from '@classail/web-core/router';
 import {
   Copy,
   FileDown,
@@ -11,7 +11,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import type { QuizSummary } from '@aquora/contracts';
+import type { QuizSummary } from '@classail/contracts';
 import {
   Button,
   Card,
@@ -23,10 +23,10 @@ import {
   TextField,
   toast,
   IllNoQuizzes,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
-import { errorMessage } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+import { errorMessage } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import { Gate } from './Gate';
 import { ago } from './format';
 import { ImportQuestionsDialog } from './ImportQuestionsDialog';
@@ -34,7 +34,7 @@ import { ExportQuestionsDialog } from './ExportQuestionsDialog';
 import { quizApi } from './quizApi';
 import { QuizCover } from '../common/QuizCover';
 import { QuizRatingBadge } from '../common/QuizRating';
-import { common, tr, useT } from '@aquora/web-core/i18n';
+import { common, tr, useT } from '@classail/web-core/i18n';
 import { dQuizLibrary } from '../../lib/i18n/messages/d-quiz-library';
 import { moderation } from '../../lib/i18n/messages/moderation';
 import { RejectedBadge, RejectedReason } from './ModerationNotice';

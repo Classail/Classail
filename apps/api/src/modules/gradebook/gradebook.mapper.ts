@@ -2,8 +2,8 @@ import type {
   ClassGradebook,
   GradebookCell,
   GradebookColumn,
-} from '@aquora/contracts';
-import { POINTS_PER_CORRECT } from '@aquora/contracts';
+} from '@classail/contracts';
+import { POINTS_PER_CORRECT } from '@classail/contracts';
 import type {
   GradebookActivity,
   GradebookStudent,

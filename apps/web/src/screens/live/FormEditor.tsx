@@ -4,11 +4,11 @@ import type {
   LiveForm,
   LiveFormField,
   LiveFormFieldType,
-} from '@aquora/contracts';
-import { LIVE_FORM_PRESET, validateLiveForm } from '@aquora/contracts';
+} from '@classail/contracts';
+import { LIVE_FORM_PRESET, validateLiveForm } from '@classail/contracts';
 import { Plus, Trash2 } from 'lucide-react';
-import { Button, SelectField, TextArea, TextField } from '@aquora/ui';
-import { tr, useT } from '@aquora/web-core/i18n';
+import { Button, SelectField, TextArea, TextField } from '@classail/ui';
+import { tr, useT } from '@classail/web-core/i18n';
 import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
 
 /** Thứ tự kiểu trường trong danh sách chọn; nhãn dịch lúc vẽ (form.kind.<kiểu>). */

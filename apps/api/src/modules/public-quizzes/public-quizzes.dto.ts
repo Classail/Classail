@@ -20,10 +20,10 @@ import {
   type QuizReportReason,
   type RateQuizRequest,
   type ReportQuizRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
-// Request DTO của mô-đun public-quizzes. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// Request DTO của mô-đun public-quizzes. Mỗi lớp `implements` kiểu ở @classail/contracts để không lệch hợp đồng.
 
 /** Tham số chung đủ dùng: `q` tìm trong tên quiz, mô tả, tác giả (không phân biệt dấu); `sort` mặc định "-plays" (plays, updatedAt, title). */
 export class PublicQuizQueryDto

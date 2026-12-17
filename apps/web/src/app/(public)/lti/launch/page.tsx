@@ -1,21 +1,21 @@
 'use client';
 
-// Mở Aquora từ LMS qua LTI 1.3 (F95, ADR-0013). API chuyển tới /lti/launch#t=<vé> sau khi kiểm id_token; trang này
+// Mở Classail từ LMS qua LTI 1.3 (F95, ADR-0013). API chuyển tới /lti/launch#t=<vé> sau khi kiểm id_token; trang này
 // đổi vé rồi mở bài. Có Supabase: vé đổi được token_hash, gọi verifyOtp để có phiên thật. Máy dev không Supabase
 // (Moodle Docker): vé đổi được id tài khoản cho chế độ AUTH_DEV_BYPASS.
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from '@aquora/web-core/router';
+import { useNavigate } from '@classail/web-core/router';
 import {
   api,
   ApiError,
   devBypassEnabled,
   errorMessage,
   setDevAccountId,
-} from '@aquora/web-core/api';
-import { useSession } from '@aquora/web-core/session';
-import { getSupabase } from '@aquora/web-core/supabase';
-import { useT } from '@aquora/web-core/i18n';
-import type { LtiTicketResult } from '@aquora/contracts';
+} from '@classail/web-core/api';
+import { useSession } from '@classail/web-core/session';
+import { getSupabase } from '@classail/web-core/supabase';
+import { useT } from '@classail/web-core/i18n';
+import type { LtiTicketResult } from '@classail/contracts';
 import { gLti } from '@/lib/i18n/messages/g-lti';
 
 export default function LtiLaunchPage() {

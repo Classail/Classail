@@ -5,11 +5,11 @@ import { Info } from 'lucide-react';
 import {
   TOURNAMENT_CODE_LENGTH,
   type JoinTournamentResponse,
-} from '@aquora/contracts';
-import { Button, Card, TextField, toast } from '@aquora/ui';
-import { api, errorMessage } from '@aquora/web-core/api';
-import { useT } from '@aquora/web-core/i18n';
-import { useNavigate, useSearchParams } from '@aquora/web-core/router';
+} from '@classail/contracts';
+import { Button, Card, TextField, toast } from '@classail/ui';
+import { api, errorMessage } from '@classail/web-core/api';
+import { useT } from '@classail/web-core/i18n';
+import { useNavigate, useSearchParams } from '@classail/web-core/router';
 import { P } from '../../routes';
 import { gTournaments } from '../../lib/i18n/messages/g-tournaments';
 import { TournamentFrame } from './common';

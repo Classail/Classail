@@ -12,7 +12,7 @@ import {
   type RoomLayout,
   type SeatingReconcileReport,
   type SeatingStudent,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { EVENTS, type AuditActionEvent } from '../../common/events';

@@ -1,12 +1,12 @@
 'use client';
 
-import { Navigate } from '@aquora/web-core/router';
-import { ErrorState } from '@aquora/ui';
+import { Navigate } from '@classail/web-core/router';
+import { ErrorState } from '@classail/ui';
 import { P } from '../../routes';
-import { useMe } from '@aquora/web-core/session';
-import type { QueryState } from '@aquora/web-core/query';
-import { ApiError, errorMessage, isApiError } from '@aquora/web-core/api';
-import { useT } from '@aquora/web-core/i18n';
+import { useMe } from '@classail/web-core/session';
+import type { QueryState } from '@classail/web-core/query';
+import { ApiError, errorMessage, isApiError } from '@classail/web-core/api';
+import { useT } from '@classail/web-core/i18n';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 
 /**

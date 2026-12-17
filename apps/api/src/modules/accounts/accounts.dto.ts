@@ -20,9 +20,9 @@ import {
   type DeleteAccountRequest,
   type SetActiveOrganizationRequest,
   type UpdateMeRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
-// Request DTO của mô-đun accounts. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// Request DTO của mô-đun accounts. Mỗi lớp `implements` kiểu ở @classail/contracts để không lệch hợp đồng.
 
 const trim = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim() : value;

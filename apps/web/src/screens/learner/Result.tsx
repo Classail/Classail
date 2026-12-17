@@ -5,8 +5,12 @@ import {
   type AttemptResult,
   type AttemptView,
   type MyAssignmentView,
-} from '@aquora/contracts';
-import { Navigate, useParams, useSearchParams } from '@aquora/web-core/router';
+} from '@classail/contracts';
+import {
+  Navigate,
+  useParams,
+  useSearchParams,
+} from '@classail/web-core/router';
 import { Check, Minus, X } from 'lucide-react';
 import {
   Button,
@@ -18,13 +22,13 @@ import {
   Skel,
   SkelCards,
   StatusBadge,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { LearnerShell } from '../../shells';
-import { useApiQuery } from '@aquora/web-core/query';
-import { api, errorMessage, isApiError } from '@aquora/web-core/api';
-import { useMe } from '@aquora/web-core/session';
+import { useApiQuery } from '@classail/web-core/query';
+import { api, errorMessage, isApiError } from '@classail/web-core/api';
+import { useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
-import { useT } from '@aquora/web-core/i18n';
+import { useT } from '@classail/web-core/i18n';
 import { cAttempt } from '../../lib/i18n/messages/c-attempt';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { dmy, findMyAssignment, fmtPct, hm } from './data';

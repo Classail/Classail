@@ -6,12 +6,12 @@ import type {
   MyAssignmentView,
   MyClassView,
   Paginated,
-} from '@aquora/contracts';
-import { Link } from '@aquora/web-core/router';
-import { api } from '@aquora/web-core/api';
-import { StatusBadge, type BadgeKind } from '@aquora/ui';
+} from '@classail/contracts';
+import { Link } from '@classail/web-core/router';
+import { api } from '@classail/web-core/api';
+import { StatusBadge, type BadgeKind } from '@classail/ui';
 import { P } from '../../routes';
-import { localeTag, tr, useT } from '@aquora/web-core/i18n';
+import { localeTag, tr, useT } from '@classail/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 
 type When = IsoDate | number;

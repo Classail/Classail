@@ -5,7 +5,7 @@ import type {
   Id,
   LiveSignalReason,
   OrgRole,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
 export const EVENTS = {
   /** organizations, classes phát; notifications tạo thông báo (TH1), organizations nhờ Supabase gửi email kích hoạt (TH2, RB-95). */
@@ -63,7 +63,7 @@ export interface ActivityRegradedEvent {
 
 export interface LiveChangedEvent {
   sessionId: Id;
-  /** Danh sách và người nhận từng lý do: LIVE_SIGNAL_REASONS ở @aquora/contracts, bảng ở ADR-0003. */
+  /** Danh sách và người nhận từng lý do: LIVE_SIGNAL_REASONS ở @classail/contracts, bảng ở ADR-0003. */
   reason: LiveSignalReason;
   /** Chỉ có ở participant.left khi chủ phiên loại một người: Gateway báo riêng người đó rồi ngắt kết nối (RB-41). */
   participantId?: Id;

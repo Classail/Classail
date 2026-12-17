@@ -102,7 +102,7 @@ export class Env {
   TRUSTED_EDGE?: 'cloudflare';
 
   /**
-   * Giá trị bí mật Cloudflare gắn vào mọi request (Transform Rule, header X-Aquora-Edge-Secret). Có giá trị thì API
+   * Giá trị bí mật Cloudflare gắn vào mọi request (Transform Rule, header X-Classail-Edge-Secret). Có giá trị thì API
    * từ chối request thiếu hoặc sai header bằng 403 EDGE_REQUIRED, trừ GET /api/v1/health (Render kiểm tra sống gọi
    * thẳng). Bắt buộc ở production khi đặt TRUSTED_EDGE. Chỉ ở máy chủ và trên Cloudflare, không commit.
    */
@@ -256,15 +256,15 @@ export class Env {
   ESSAY_AI_BUDGET_MONTH_USD?: number;
 
   // Tích hợp LMS qua LTI 1.3 (F95, ADR-0013). Các LMS (Moodle, Canvas…) và công tắc bật tắt nằm trong database, quản
-  // trị nền tảng sửa ở apps/admin; ở đây chỉ có khoá và địa chỉ của Aquora. Thiếu một trong ba biến thì LMS không mở
-  // được Aquora (trang quản trị báo "chưa cấu hình khoá").
+  // trị nền tảng sửa ở apps/admin; ở đây chỉ có khoá và địa chỉ của Classail. Thiếu một trong ba biến thì LMS không mở
+  // được Classail (trang quản trị báo "chưa cấu hình khoá").
 
-  /** Khoá riêng RSA của Aquora (PEM PKCS#8, xuống dòng viết \n). Chỉ ở máy chủ, không commit, không lưu database. */
+  /** Khoá riêng RSA của Classail (PEM PKCS#8, xuống dòng viết \n). Chỉ ở máy chủ, không commit, không lưu database. */
   @IsOptional()
   @IsString()
   LTI_PRIVATE_KEY?: string;
 
-  /** kid của khoá trong JWKS của Aquora; đổi kid khi xoay khoá. */
+  /** kid của khoá trong JWKS của Classail; đổi kid khi xoay khoá. */
   @IsOptional()
   @IsString()
   LTI_KEY_ID?: string;

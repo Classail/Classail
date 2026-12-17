@@ -1,8 +1,8 @@
 'use client';
 
 import { Hammer } from 'lucide-react';
-import { EmptyState } from '@aquora/ui';
-import { useT } from '@aquora/web-core/i18n';
+import { EmptyState } from '@classail/ui';
+import { useT } from '@classail/web-core/i18n';
 import { AdminShell, type AdminNav } from '../../components/AdminShell';
 import { system } from '../../messages/system';
 

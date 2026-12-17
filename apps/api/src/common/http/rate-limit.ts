@@ -12,7 +12,7 @@ import {
   type ProblemDetails,
   type RateLimitKey,
   type RateLimitRule,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { NextFunction, Request, Response } from 'express';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
@@ -29,10 +29,10 @@ import { RedisService } from '../../infrastructure/redis/redis.service';
 import type { AuthUser } from '../auth/auth-user';
 import { AppError } from '../errors/app-error';
 
-export const RATE_LIMIT_METADATA = 'aquora:rate-limit';
+export const RATE_LIMIT_METADATA = 'classail:rate-limit';
 
 /**
- * Giới hạn tần suất của route theo RATE_LIMITS ở @aquora/contracts (NFR-10, RB-70). Vượt ngưỡng: 429 RATE_LIMITED,
+ * Giới hạn tần suất của route theo RATE_LIMITS ở @classail/contracts (NFR-10, RB-70). Vượt ngưỡng: 429 RATE_LIMITED,
  * header Retry-After (giây). Nhiều route cùng một khoá thì dùng chung một bộ đếm.
  */
 export const RateLimit = (key: RateLimitKey) =>
@@ -273,7 +273,12 @@ export function rateLimitSubject(
 // ---------- Lớp biên Cloudflare (F82): IP thật của người gọi, chặn gọi thẳng vào Render ----------
 
 /** Header bí mật Cloudflare gắn vào mọi request (Transform Rule, docs/production.md mục 1.2b). */
-export const EDGE_SECRET_HEADER = 'x-aquora-edge-secret';
+export const EDGE_SECRET_HEADER = 'x-classail-edge-secret';
+/**
+ * Tên header cũ trước khi đổi tên kỹ thuật sang Classail (17/12/2026). Vẫn nhận để API không chặn hết request khi
+ * Transform Rule của Cloudflare chưa đổi sang `X-Classail-Edge-Secret`; bỏ sau khi staging và production đã đổi.
+ */
+export const LEGACY_EDGE_SECRET_HEADER = 'x-aquora-edge-secret';
 /** Header Cloudflare ghi IP của người gọi; Cloudflare ghi đè giá trị người gọi tự gửi. */
 export const CLOUDFLARE_IP_HEADER = 'cf-connecting-ip';
 /** Render kiểm tra sống gọi thẳng vào dịch vụ (không qua Cloudflare) nên route này luôn cho qua. */
@@ -304,7 +309,8 @@ export function hasEdgeSecret(
   headers: IncomingHttpHeaders,
   secret: string,
 ): boolean {
-  const value = headers[EDGE_SECRET_HEADER];
+  const value =
+    headers[EDGE_SECRET_HEADER] ?? headers[LEGACY_EDGE_SECRET_HEADER];
   if (typeof value !== 'string' || !value) return false;
   const digest = (text: string) => createHash('sha256').update(text).digest();
   return timingSafeEqual(digest(value), digest(secret));
@@ -316,7 +322,7 @@ export function isEdgeExempt(path: string): boolean {
 }
 
 const EDGE_REQUIRED_PROBLEM: ProblemDetails = {
-  type: 'https://aquora.vn/errors/edge-required',
+  type: 'https://classail.live/errors/edge-required',
   title: 'Không có quyền',
   status: 403,
   code: 'EDGE_REQUIRED',

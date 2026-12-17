@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { pageSeason, type Season } from '@aquora/web-core/season';
+import { pageSeason, type Season } from '@classail/web-core/season';
 import {
   Bird,
   CloudSnow,

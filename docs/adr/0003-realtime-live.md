@@ -57,7 +57,7 @@ Kết nối tới namespace `/live`, path `/api/socket.io`, CORS theo `WEB_ORIGI
 
 ```ts
 import { io } from 'socket.io-client';
-import { LIVE_SOCKET, type LiveSignal } from '@aquora/contracts';
+import { LIVE_SOCKET, type LiveSignal } from '@classail/contracts';
 
 const socket = io(`${API_ORIGIN}${LIVE_SOCKET.namespace}`, {
   path: LIVE_SOCKET.path,

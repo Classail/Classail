@@ -6,7 +6,7 @@ import type {
   Paginated,
   PlatformQuizView,
   ReportQueueItem,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import type { Locale } from '../../generated/prisma/client';
 import { AppError } from '../../common/errors/app-error';

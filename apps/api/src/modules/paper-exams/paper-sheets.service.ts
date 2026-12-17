@@ -23,7 +23,7 @@ import {
   type PaperSheetSource,
   type PaperSheetStatus,
   type PaperSheetView,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
@@ -87,7 +87,7 @@ interface SheetEvaluation {
 /**
  * Use case của phiếu đã quét (F22, SCRUM-157; BRD v0.7 RB-49, RB-50, RB-53). Đặc tả: docs/backend/paper-exams.md
  * mục 4. Ảnh vào từ app giảng viên (chụp) hoặc web (tải lên); nhận dạng bằng SheetRecognizer, lưu ảnh bằng
- * PaperSheetImageStore, chấm bằng gradePaperSheet của @aquora/contracts.
+ * PaperSheetImageStore, chấm bằng gradePaperSheet của @classail/contracts.
  */
 /** Chu kỳ dọn ảnh phiếu của bài đã công bố quá hạn giữ ảnh (RB-53). */
 const PURGE_INTERVAL_MS = 6 * 60 * 60 * 1000;

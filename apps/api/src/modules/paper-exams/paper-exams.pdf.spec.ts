@@ -3,7 +3,7 @@ import {
   parsePaperSheetQr,
   type AnyQuestionSnapshot,
   type PaperExamVersionView,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   DefaultPaperExamPdfRenderer,
   type PaperExamPdfInput,
@@ -146,7 +146,7 @@ describe('DefaultPaperExamPdfRenderer', () => {
     });
 
     it('mã QR tạo ra có payload hợp lệ theo chuẩn Classail', () => {
-      const payloadBlank = `aquora:paper:1:${EXAM_ID}`;
+      const payloadBlank = `classail:paper:1:${EXAM_ID}`;
       const parsedBlank = parsePaperSheetQr(payloadBlank);
       expect(parsedBlank).toEqual({
         spec: 1,
@@ -154,7 +154,7 @@ describe('DefaultPaperExamPdfRenderer', () => {
         studentId: null,
       });
 
-      const payloadStudent = `aquora:paper:1:${EXAM_ID}:20120001`;
+      const payloadStudent = `classail:paper:1:${EXAM_ID}:20120001`;
       const parsedStudent = parsePaperSheetQr(payloadStudent);
       expect(parsedStudent).toEqual({
         spec: 1,

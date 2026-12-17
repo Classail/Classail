@@ -8,7 +8,7 @@ import {
   type AiUsageBucket,
   type AiUsageReport,
   type AiUsageTotals,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import type { Env } from '../../config/env.validation';

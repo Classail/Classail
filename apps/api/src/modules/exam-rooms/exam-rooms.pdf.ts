@@ -6,7 +6,7 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import {
   INCIDENT_ACTION_LABELS,
   type ExamSeatingDetail,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
 export const EXAM_SEATING_PDF = Symbol('EXAM_SEATING_PDF');
 

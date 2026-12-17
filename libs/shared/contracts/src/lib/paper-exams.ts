@@ -74,15 +74,21 @@ export const PAPER_RECOGNITION = {
 /** Phiên bản bố cục phiếu; in trong mã QR để phần nhận dạng biết đọc theo bố cục nào. */
 export const PAPER_SHEET_SPEC_VERSION = 1;
 
-/** Nội dung mã QR in trên phiếu: `aquora:paper:<spec>:<examId>` hoặc thêm `:<studentId>` khi in sẵn tên. */
+/**
+ * Nội dung mã QR in trên phiếu: `classail:paper:<spec>:<examId>` hoặc thêm `:<studentId>` khi in sẵn tên. Phiếu in trước
+ * 17/12/2026 có tiền tố `aquora:`; hàm đọc nhận cả hai.
+ */
 export function paperSheetQrPayload(examId: Id, studentId?: string): string {
-  return `aquora:paper:${PAPER_SHEET_SPEC_VERSION}:${examId}${studentId ? `:${studentId}` : ''}`;
+  return `classail:paper:${PAPER_SHEET_SPEC_VERSION}:${examId}${studentId ? `:${studentId}` : ''}`;
 }
 
 export function parsePaperSheetQr(
   payload: string,
 ): { spec: number; examId: Id; studentId: string | null } | null {
-  const m = /^aquora:paper:(\d+):([0-9a-f-]{36})(?::(\d{8}))?$/i.exec(payload);
+  const m =
+    /^(?:classail|aquora):paper:(\d+):([0-9a-f-]{36})(?::(\d{8}))?$/i.exec(
+      payload,
+    );
   if (!m) return null;
   return { spec: Number(m[1]), examId: m[2], studentId: m[3] ?? null };
 }

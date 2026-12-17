@@ -15,11 +15,11 @@ import {
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
-import { BoatMark, Ic, RoleDot, Wordmark, type Role } from '@aquora/ui';
-import { useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
-import { Link, useNavigate } from '@aquora/web-core/router';
-import { useMe, useSession } from '@aquora/web-core/session';
+import { BoatMark, Ic, RoleDot, Wordmark, type Role } from '@classail/ui';
+import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
+import { Link, useNavigate } from '@classail/web-core/router';
+import { useMe, useSession } from '@classail/web-core/session';
 import { isPlatformAdmin } from '../lib/access';
 import { admin } from '../messages/admin';
 import { system } from '../messages/system';

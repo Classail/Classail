@@ -1,10 +1,10 @@
-import type { EssayCriterion, EssayExamStatus } from '@aquora/contracts';
+import type { EssayCriterion, EssayExamStatus } from '@classail/contracts';
 import type {
   EssayCriterionScore,
   EssayManualReason,
   EssayPageStatus,
   EssayScriptStatus,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   Account,
   Classroom,

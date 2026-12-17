@@ -2,7 +2,7 @@ import {
   QUESTION_IMPORT_COLUMNS,
   QUESTION_LIMITS,
   type AnyQuestionInput,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { importRow, toCsv } from './importFormat';
 import { questionIssues } from './validate';
 

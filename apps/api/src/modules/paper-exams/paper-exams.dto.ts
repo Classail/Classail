@@ -32,10 +32,10 @@ import {
   type UpdatePaperAnswerKeyRequest,
   type UpdatePaperExamRequest,
   type UpdatePaperSheetRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
-// Request DTO của mô-đun paper-exams. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// Request DTO của mô-đun paper-exams. Mỗi lớp `implements` kiểu ở @classail/contracts để không lệch hợp đồng.
 // DTO chỉ kiểm tra định dạng; quyền, trạng thái bài (RB-48) và số câu (RB-47) kiểm tra ở service.
 
 const trim = ({ value }: { value: unknown }) =>

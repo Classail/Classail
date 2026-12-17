@@ -5,7 +5,7 @@ import {
   type MembershipView,
   type MeResponse,
   type Mode,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   AccountExportRecord,
   AccountProfile,
@@ -13,7 +13,7 @@ import type {
   MembershipWithOrg,
 } from './accounts.repository';
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
+// Đổi bản ghi database sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 
 /** Phần tính ở service, không lưu trong bảng accounts. */
 export interface MeExtras {

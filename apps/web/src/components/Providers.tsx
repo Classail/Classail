@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { startSession } from '@aquora/web-core/session';
-import { startTheme } from '@aquora/web-core/theme';
-import { startLocale } from '@aquora/web-core/i18n';
-import { AriaProvider, Toaster } from '@aquora/ui';
+import { startSession } from '@classail/web-core/session';
+import { startTheme } from '@classail/web-core/theme';
+import { startLocale } from '@classail/web-core/i18n';
+import { AriaProvider, Toaster } from '@classail/ui';
 import { SettingsDialog } from '@/screens/common/SettingsDialog';
 import { RequireTermsAccepted } from './Guards';
 import { SystemNotices } from './SystemNotices';

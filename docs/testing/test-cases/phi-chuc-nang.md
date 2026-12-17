@@ -436,14 +436,14 @@ Mô-đun này phủ các yêu cầu xuyên mô-đun của bản v1.0: phân quy�
 - Loại: Chức năng
 - Mức: Kiểm tay
 - Tự động: Kiểm tay
-- Tiền điều kiện: Staging có `SENTRY_DSN` (aquora-api), `NEXT_PUBLIC_SENTRY_DSN` (aquora-web), quy tắc cảnh báo "A new issue is created" gửi email người trực.
+- Tiền điều kiện: Staging có `SENTRY_DSN` (classail-api), `NEXT_PUBLIC_SENTRY_DSN` (classail-web), quy tắc cảnh báo "A new issue is created" gửi email người trực.
 - Bước:
   1. Trên một bản xem trước, đặt `DATABASE_URL` sai rồi gọi một route cần database bằng tài khoản Hà.
   2. Gọi một route trả lỗi nghiệp vụ 4xx (ví dụ PIN sai).
   3. Mở `/activate/<token mẫu>?x=1` trên web, chạy `throw new Error('thử Sentry')` trong console.
   4. Lặp bước 3 trên trang quản trị.
   5. Mở hai issue mới trên Sentry.
-- Kết quả mong đợi: Có issue mới ở aquora-api (bước 1) và aquora-web (bước 3, 4); người trực nhận email. Bước 2 không tạo issue. Issue không chứa email, tên, đáp án, `Authorization`, `X-Participant-Token`, body hay query; URL web không còn phần `?` và `#`.
+- Kết quả mong đợi: Có issue mới ở classail-api (bước 1) và classail-web (bước 3, 4); người trực nhận email. Bước 2 không tạo issue. Issue không chứa email, tên, đáp án, `Authorization`, `X-Participant-Token`, body hay query; URL web không còn phần `?` và `#`.
 
 ## TC-NFR-028: Sự kiện Sentry của API được làm sạch
 
@@ -685,7 +685,7 @@ Mô-đun này phủ các yêu cầu xuyên mô-đun của bản v1.0: phân quy�
 - Loại: Dữ liệu
 - Mức: Kiểm tay
 - Tự động: Kiểm tay
-- Tiền điều kiện: Dự án Supabase `aquora-prod` gói Pro (hoặc staging có sao lưu). Người trực có quyền dashboard.
+- Tiền điều kiện: Dự án Supabase `classail-prod` gói Pro (hoặc staging có sao lưu). Người trực có quyền dashboard.
 - Bước:
   1. Supabase, Database, Backups: xác nhận có bản sao lưu hằng ngày trong 24 giờ gần nhất.
   2. Ghi số dòng của `accounts`, `quizzes`, `classes`, `attempts`, `live_participants`, `audit_logs`.

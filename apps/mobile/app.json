@@ -1,16 +1,16 @@
 {
   "expo": {
-    "name": "Aquora Giảng viên",
-    "slug": "aquora-teacher",
+    "name": "Classail Giảng viên",
+    "slug": "classail-teacher",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "aquora-teacher",
+    "scheme": "classail-teacher",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "vn.aquora.teacher"
+      "bundleIdentifier": "vn.classail.teacher"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "backgroundColor": "#F3F2F8"
       },
       "edgeToEdgeEnabled": true,
-      "package": "vn.aquora.teacher"
+      "package": "vn.classail.teacher"
     },
     "web": {
       "bundler": "metro",
@@ -39,7 +39,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Aquora dùng camera để chụp phiếu trả lời của sinh viên và gửi tới máy chủ Aquora để chấm. Ảnh xoá khỏi máy sau khi gửi xong.",
+          "cameraPermission": "Classail dùng camera để chụp phiếu trả lời của sinh viên và gửi tới máy chủ Classail để chấm. Ảnh xoá khỏi máy sau khi gửi xong.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -47,7 +47,7 @@
       [
         "react-native-document-scanner-plugin",
         {
-          "cameraPermission": "Aquora dùng camera để quét phiếu tự luận của sinh viên và gửi tới máy chủ Aquora để chấm; vùng trả lời từng câu (không có họ tên, MSSV) được gửi tới dịch vụ AI để gợi ý điểm."
+          "cameraPermission": "Classail dùng camera để quét phiếu tự luận của sinh viên và gửi tới máy chủ Classail để chấm; vùng trả lời từng câu (không có họ tên, MSSV) được gửi tới dịch vụ AI để gợi ý điểm."
         }
       ],
       "@sentry/react-native",

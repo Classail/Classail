@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Id, Mode } from '@aquora/contracts';
+import type { Id, Mode } from '@classail/contracts';
 import {
   canTeachClasses,
   modesFor,

@@ -21,13 +21,13 @@ Fixtures chặn chạy trên database không phải localhost (hay service `post
 Cần Docker. Dùng cổng 55432 để không đụng Postgres khác trên máy.
 
 ```bash
-docker run -d --name aquora-e2e-pg -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=aquora_e2e -p 55432:5432 postgres:17-alpine
+docker run -d --name classail-e2e-pg -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=classail_e2e -p 55432:5432 postgres:17-alpine
 ```
 
 Mỗi terminal chạy e2e đặt biến môi trường trỏ vào container. Biến môi trường được ưu tiên hơn `apps/api/.env`, nên API và Prisma dùng database tạm thay vì Supabase dev:
 
 ```bash
-export DATABASE_URL=postgresql://postgres@localhost:55432/aquora_e2e DIRECT_URL=postgresql://postgres@localhost:55432/aquora_e2e AUTH_DEV_BYPASS=true
+export DATABASE_URL=postgresql://postgres@localhost:55432/classail_e2e DIRECT_URL=postgresql://postgres@localhost:55432/classail_e2e AUTH_DEV_BYPASS=true
 ```
 
 Lần đầu (và mỗi khi có migration mới):
@@ -42,7 +42,7 @@ Chạy e2e (Nx tự build và bật API ở cổng 3333; tắt `nx serve api` đ
 pnpm nx run api-e2e:e2e
 ```
 
-Chạy lại bao nhiêu lần cũng được: fixtures đặt lại trạng thái ban đầu mỗi lần. Dọn container: `docker rm -f aquora-e2e-pg`.
+Chạy lại bao nhiêu lần cũng được: fixtures đặt lại trạng thái ban đầu mỗi lần. Dọn container: `docker rm -f classail-e2e-pg`.
 
 ## 3. Viết thêm test
 
@@ -102,4 +102,4 @@ Kiểm tra database ngoài Jest: `pnpm nx run api-e2e:db-check` (CI chạy sau `
 - Áp hết migration rồi so database với `schema.prisma` (`prisma migrate diff --exit-code`). Khác nhau nghĩa là sửa schema mà thiếu migration, hoặc migration viết tay tạo thứ schema không khai báo (lần `migrate dev` sau sẽ sinh migration xoá nó). Index có điều kiện khai báo bằng `where: raw(...)`.
 - Chạy seed lần nữa: số dòng mọi bảng phải giữ nguyên.
 
-Lệnh này chạy lại seed nên chỉ nhận database trên máy hoặc service `postgres` của CI. Database Docker dùng chung giữa nhiều worktree có thể đã áp migration của nhánh khác; khi đó tạo database riêng trong cùng container (`docker exec aquora-e2e-pg createdb -U postgres aquora_e2e_<tên>`) rồi trỏ `DATABASE_URL`, `DIRECT_URL` vào đó.
+Lệnh này chạy lại seed nên chỉ nhận database trên máy hoặc service `postgres` của CI. Database Docker dùng chung giữa nhiều worktree có thể đã áp migration của nhánh khác; khi đó tạo database riêng trong cùng container (`docker exec classail-e2e-pg createdb -U postgres classail_e2e_<tên>`) rồi trỏ `DATABASE_URL`, `DIRECT_URL` vào đó.

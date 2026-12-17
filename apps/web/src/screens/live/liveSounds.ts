@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { LiveAdvanceMode, LiveSessionStatus } from '@aquora/contracts';
+import type { LiveAdvanceMode, LiveSessionStatus } from '@classail/contracts';
 import type { SoundName, SoundPlayer } from '@/lib/sound/player';
 
 /** Tiếng màn chiếu cần, tải lười khi mở màn chủ phiên. */

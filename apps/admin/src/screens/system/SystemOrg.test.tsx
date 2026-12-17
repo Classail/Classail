@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PlanView, PlatformOrgDetail } from '@aquora/contracts';
-import { ApiError } from '@aquora/web-core/api';
+import type { PlanView, PlatformOrgDetail } from '@classail/contracts';
+import { ApiError } from '@classail/web-core/api';
 import SystemOrg from './SystemOrg';
 
 const orgFn = jest.fn();
@@ -15,7 +15,7 @@ const ORG_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const PLAN_ID = 'a0000000-0000-4000-8000-000000000002';
 const OLD_PLAN_ID = 'a0000000-0000-4000-8000-000000000009';
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),

@@ -24,7 +24,7 @@ import {
   type Semester,
   type SubjectQuery,
   type UpdateSubjectRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
 // Request DTO của mô-đun subjects. DTO chỉ kiểm tra định dạng; mã môn trùng (RB-54) và quyền kiểm tra ở service.

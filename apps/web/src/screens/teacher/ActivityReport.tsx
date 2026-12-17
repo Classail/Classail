@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useParams } from '@aquora/web-core/router';
+import { useParams } from '@classail/web-core/router';
 import { FileText } from 'lucide-react';
 import {
   isGradedType,
@@ -10,7 +10,7 @@ import {
   type AssignmentDetail,
   type CompletionStatus,
   type QuestionStat,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -24,18 +24,18 @@ import {
   Tabs,
   toast,
   type BadgeKind,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
 import {
   api,
   downloadFile,
   errorMessage,
   isApiError,
-} from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+} from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import { Forbidden, Gate } from './Gate';
 import { downloadCsv, hhmm, liveModeLabel } from './format';
-import { common, localeTag, tr, useT } from '@aquora/web-core/i18n';
+import { common, localeTag, tr, useT } from '@classail/web-core/i18n';
 import { eReport } from '../../lib/i18n/messages/e-report';
 import { AcceptedAnswersPanel } from './AcceptedAnswersPanel';
 import { isFillInStat } from './acceptedAnswers';

@@ -8,8 +8,8 @@ import type {
   LiveQuestionResults,
   ClassMemberView,
   LeaderboardView,
-} from '@aquora/contracts';
-import { useParams, useSearchParams } from '@aquora/web-core/router';
+} from '@classail/contracts';
+import { useParams, useSearchParams } from '@classail/web-core/router';
 import { HostShell } from '../../shells';
 import {
   AvatarFace,
@@ -18,16 +18,16 @@ import {
   RankMark,
   StatusBadge,
   toast,
-} from '@aquora/ui';
-import { Dialog } from '@aquora/ui';
+} from '@classail/ui';
+import { Dialog } from '@classail/ui';
 import { UserX } from 'lucide-react';
 import { P } from '../../routes';
 import { useLiveSync } from './common';
 import { isBoardHidden, liveApi, liveErrorText, saveBoardHidden } from './api';
-import { ApiError } from '@aquora/web-core/api';
-import { HostChoice } from '@aquora/ui';
+import { ApiError } from '@classail/web-core/api';
+import { HostChoice } from '@classail/ui';
 import styles from './live.module.css';
-import { common, tr, useT } from '@aquora/web-core/i18n';
+import { common, tr, useT } from '@classail/web-core/i18n';
 import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
 import { useSoundPlayer } from '@/lib/sound/useSound';
 import { HOST_SOUNDS, secondsUntil, useHostLiveSounds } from './liveSounds';

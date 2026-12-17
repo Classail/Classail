@@ -1,24 +1,24 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Button, Notice, TextField } from '@aquora/ui';
-import { captchaPending, useCaptcha } from '@aquora/ui/turnstile';
-import { devBypassEnabled, setDevAccountId } from '@aquora/web-core/api';
+import { Button, Notice, TextField } from '@classail/ui';
+import { captchaPending, useCaptcha } from '@classail/ui/turnstile';
+import { devBypassEnabled, setDevAccountId } from '@classail/web-core/api';
 import {
   DEV_ACCOUNTS,
   DEV_LOGIN_PASSWORD,
-} from '@aquora/web-core/dev-accounts';
-import { tr, useT } from '@aquora/web-core/i18n';
-import { aAuth } from '@aquora/web-core/i18n/messages/a-auth';
-import { common } from '@aquora/web-core/i18n/messages/common';
-import { safeReturnTo } from '@aquora/web-core/return-to';
-import { useNavigate, useSearchParams } from '@aquora/web-core/router';
-import { useSession } from '@aquora/web-core/session';
+} from '@classail/web-core/dev-accounts';
+import { tr, useT } from '@classail/web-core/i18n';
+import { aAuth } from '@classail/web-core/i18n/messages/a-auth';
+import { common } from '@classail/web-core/i18n/messages/common';
+import { safeReturnTo } from '@classail/web-core/return-to';
+import { useNavigate, useSearchParams } from '@classail/web-core/router';
+import { useSession } from '@classail/web-core/session';
 import {
   authErrorMessage,
   isSupabaseConfigured,
   signInWithPassword,
-} from '@aquora/web-core/supabase';
+} from '@classail/web-core/supabase';
 import { CenterFrame } from '../components/CenterFrame';
 import { admin } from '../messages/admin';
 import { P, WEB } from '../routes';
