@@ -1,6 +1,6 @@
 # Setup GitHub: chỉ owner (và agent trên máy owner) được merge vào `main`
 
-Repo: `namdin05/Classail` (private, tài khoản cá nhân). Quy ước làm việc: [`git-workflow.md`](./git-workflow.md).
+Repo: `namdin05/Classail` (public từ 11/12/2026, tài khoản cá nhân). Quy ước làm việc: [`git-workflow.md`](./git-workflow.md).
 
 ## Hiện trạng (07/11/2026)
 
@@ -24,7 +24,7 @@ Repo cá nhân không có tuỳ chọn "Restrict who can push" theo từng user 
 - Ruleset `main-owner-merge` bật rule **Restrict updates** cho `main` và chỉ cho **Repository admin** bypass (chỉ qua PR) → collaborator mở được PR nhưng nút Merge bị khoá; chỉ bạn merge được.
 - Ruleset `main-quality` (không ai bypass) bắt buộc PR + CI xanh → cả bạn cũng không push thẳng hay merge khi CI đỏ.
 
-> **Lưu ý gói tài khoản:** Rulesets/branch protection cho **repo private** cần **GitHub Pro** (hoặc Team). Với gói Free, GitHub báo lỗi "Upgrade to GitHub Pro or make this repository public". Lựa chọn: nâng Pro, hoặc chuyển repo sang Organization (Team), hoặc để public.
+> **Lưu ý gói tài khoản:** Rulesets/branch protection cho **repo private** cần **GitHub Pro** (hoặc Team). Với gói Free, GitHub báo lỗi "Upgrade to GitHub Pro or make this repository public". Lựa chọn: nâng Pro, hoặc chuyển repo sang Organization (Team), hoặc để public. Repo đã chuyển sang public từ 11/12/2026 nên ruleset chạy được với gói Free.
 
 ## Cách 1 — bằng `gh` CLI (nhanh nhất)
 
