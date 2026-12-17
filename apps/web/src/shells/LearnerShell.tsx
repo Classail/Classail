@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Link } from '@aquora/web-core/router';
+import { Link } from '@classail/web-core/router';
 import {
   Award,
   History,
@@ -13,17 +13,17 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { Button, Drawer, Ic } from '@aquora/ui';
-import { RoleBadge, RoleDot, type Role } from '@aquora/ui';
-import { WaveBand } from '@aquora/ui';
+import { Button, Drawer, Ic } from '@classail/ui';
+import { RoleBadge, RoleDot, type Role } from '@classail/ui';
+import { WaveBand } from '@classail/ui';
 import { P } from '../routes';
 import { FEATURES } from '../lib/features';
 import { useIsMobile } from '../lib/useIsMobile';
 import { AccountMenu } from './AccountMenu';
 import { useSettingsDialog } from '../lib/settingsDialog';
 import { Bell_, Brand, JoinPinButton, LogoMark } from './parts';
-import { useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
+import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 
 /** Mục điều hướng Người học (thanh bên desktop và drawer mobile). */
 export type LearnerNavId =
@@ -407,7 +407,7 @@ export function LearnerShell({
 
 /**
  * Phần trên thanh bên Người học (artboard Sidebar), dùng chung cho desktop và drawer mobile. Desktop: logo kèm dòng
- * phụ và nút nhập PIN dạng icon. Drawer (`close`): hàng đầu là logo kèm chữ Aquora 24px và nút Đóng, rồi nút "Nhập mã
+ * phụ và nút nhập PIN dạng icon. Drawer (`close`): hàng đầu là logo kèm chữ Classail 24px và nút Đóng, rồi nút "Nhập mã
  * PIN tham gia" rộng hết drawer, nhóm Học tập thêm mục Tài khoản (mở hộp Cài đặt ở phần tài khoản). Chọn mục nào cũng
  * đóng drawer.
  */

@@ -528,7 +528,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Loại: Chức năng
 - Mức: Kiểm tay
 - Tự động: Kiểm tay (cần hộp thư thật và mẫu email cấu hình trên Supabase staging)
-- Tiền điều kiện: staging; ba hộp thư `@hcmus.edu.vn` của nhóm chưa có tài khoản Aquora; `minh.tran@hcmus.edu.vn` đã có tài khoản.
+- Tiền điều kiện: staging; ba hộp thư `@hcmus.edu.vn` của nhóm chưa có tài khoản Classail; `minh.tran@hcmus.edu.vn` đã có tài khoản.
 - Bước:
   1. Hà nhập tệp 4 dòng: ba email mới (MSSV 22120201 đến 22120203) và Minh (MSSV 22120010) vào lớp "CSC10004 · Nhóm 2".
   2. Mở hộp thư của ba email mới.

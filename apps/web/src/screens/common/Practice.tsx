@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { useNavigate, useParams } from '@aquora/web-core/router';
+import { useNavigate, useParams } from '@classail/web-core/router';
 import { Copy, Play, RotateCcw, Trophy } from 'lucide-react';
 import {
   Button,
@@ -18,7 +18,7 @@ import {
   TextField,
   toast,
   type ChoiceState,
-} from '@aquora/ui';
+} from '@classail/ui';
 import {
   POINTS_PER_CORRECT,
   isGradedType,
@@ -28,13 +28,13 @@ import {
   type PracticeAnswerResponse,
   type PublicQuizDetail,
   type QuizDetail,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PublicShell } from '../../shells';
-import { api, errorMessage, isApiError } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useMe, useSession } from '@aquora/web-core/session';
+import { api, errorMessage, isApiError } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { useMe, useSession } from '@classail/web-core/session';
 import { P } from '../../routes';
-import { tr, useLocaleTag, useT } from '@aquora/web-core/i18n';
+import { tr, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 import { OrderingList } from '../live/OrderingList';
 import { correctAnswerText } from '../live/outcome';

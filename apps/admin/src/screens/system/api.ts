@@ -21,8 +21,8 @@ import type {
   SystemNoticeView,
   SystemOverview,
   UpdatePlanRequest,
-} from '@aquora/contracts';
-import { api } from '@aquora/web-core/api';
+} from '@classail/contracts';
+import { api } from '@classail/web-core/api';
 
 /** REST của quản trị hệ thống (E16, docs/backend/rest-api.md mục Quản trị hệ thống). */
 export const systemApi = {

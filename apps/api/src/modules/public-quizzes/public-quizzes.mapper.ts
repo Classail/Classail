@@ -5,7 +5,7 @@ import {
   type AnyQuestionSnapshot,
   type PublicQuizDetail,
   type PublicQuizSummary,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   toQuestionForPlayer as toPlayerQuestion,
   toQuestionSnapshot,
@@ -16,7 +16,7 @@ import type {
   PublicQuizWithQuestions,
 } from './public-quizzes.repository';
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
+// Đổi bản ghi database sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Không bao giờ thêm đáp án đúng hay email tác giả vào đây (RB-16, RB-45).
 
 /**

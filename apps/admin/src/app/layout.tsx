@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import { SEASON_BOOT_SCRIPT } from '@aquora/web-core/season';
-import { THEME_BOOT_SCRIPT } from '@aquora/web-core/theme';
+import { SEASON_BOOT_SCRIPT } from '@classail/web-core/season';
+import { THEME_BOOT_SCRIPT } from '@classail/web-core/theme';
 import { Providers } from '@/components/Providers';
 // Cùng phông với apps/web (DESIGN.md §3): Be Vietnam Pro cho tiêu đề và nội dung, Bricolage Grotesque chỉ cho số lớn.
 import '@fontsource/be-vietnam-pro/400.css';

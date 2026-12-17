@@ -2,7 +2,7 @@ import type {
   EssayPageReceipt,
   PaperSheetView,
   UploadPaperSheetFields,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { api } from '../lib/api';
 import type { QueueItem } from './queue';
 

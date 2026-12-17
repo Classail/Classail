@@ -9,12 +9,12 @@ import type {
   QuizSummary,
   TournamentDetail,
   TournamentRoundKind,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   TOURNAMENT_DESCRIPTION_MAX_LENGTH,
   TOURNAMENT_MAX_HOSTS,
   TOURNAMENT_NAME_MAX_LENGTH,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   Button,
   Card,
@@ -24,12 +24,12 @@ import {
   TextArea,
   TextField,
   toast,
-} from '@aquora/ui';
-import { api, errorMessage } from '@aquora/web-core/api';
-import { useT } from '@aquora/web-core/i18n';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useNavigate, useSearchParams } from '@aquora/web-core/router';
-import { useMe, useSession } from '@aquora/web-core/session';
+} from '@classail/ui';
+import { api, errorMessage } from '@classail/web-core/api';
+import { useT } from '@classail/web-core/i18n';
+import { useApiQuery } from '@classail/web-core/query';
+import { useNavigate, useSearchParams } from '@classail/web-core/router';
+import { useMe, useSession } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { gTournaments } from '../../lib/i18n/messages/g-tournaments';
 import { TournamentFrame } from './common';

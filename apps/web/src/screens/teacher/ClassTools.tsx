@@ -9,8 +9,8 @@ import {
   splitIntoGroups,
   type ClassMemberView,
   type GroupSplit,
-} from '@aquora/contracts';
-import { useParams } from '@aquora/web-core/router';
+} from '@classail/contracts';
+import { useParams } from '@classail/web-core/router';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -23,9 +23,9 @@ import {
   Tabs,
   TextField,
   toast,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
-import { useApiQuery } from '@aquora/web-core/query';
+import { useApiQuery } from '@classail/web-core/query';
 import {
   loadGroups,
   loadPicker,
@@ -36,7 +36,7 @@ import {
 } from '../../lib/classGroups';
 import { Gate } from './Gate';
 import { getClass, getClassMembers } from './classApi';
-import { tr, useT } from '@aquora/web-core/i18n';
+import { tr, useT } from '@classail/web-core/i18n';
 import { gTools } from '@/lib/i18n/messages/g-tools';
 import { useContractMessage } from '@/lib/i18n/messages/g-contract';
 

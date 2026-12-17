@@ -42,7 +42,7 @@ import {
   type TournamentRoundKind,
   type TournamentScope,
   type UpdateTournamentRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { AntiCheatSettingsDto } from '../assignments/assignments.dto';
 
 // Request DTO của mô-đun tournaments. DTO chỉ kiểm tra định dạng; trạng thái giải, quyền, phạm vi và số người kiểm

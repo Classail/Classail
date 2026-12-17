@@ -4,8 +4,8 @@ import type {
   ActivityReport,
   AssignmentDetail,
   CompletionStatus,
-} from '@aquora/contracts';
-import { Link, useParams } from '@aquora/web-core/router';
+} from '@classail/contracts';
+import { Link, useParams } from '@classail/web-core/router';
 import { ArrowLeft, ClipboardList } from 'lucide-react';
 import { TeacherShell } from '../../shells';
 import {
@@ -18,10 +18,10 @@ import {
   Stat,
   StatusBadge,
   type BadgeKind,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
-import { api } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+import { api } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import { Forbidden } from './Gate';
 import { dmy } from './format';
 import {
@@ -32,7 +32,7 @@ import {
   memberNotFound,
   ts,
 } from './classApi';
-import { useT } from '@aquora/web-core/i18n';
+import { useT } from '@classail/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
 
 /** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */

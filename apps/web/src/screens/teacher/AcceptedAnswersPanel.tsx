@@ -8,10 +8,10 @@ import {
   type ActivityType,
   type AddAcceptedAnswerRequest,
   type QuestionStat,
-} from '@aquora/contracts';
-import { Button, TextField, toast } from '@aquora/ui';
-import { api, errorMessage, isApiError } from '@aquora/web-core/api';
-import { common, tr, useT } from '@aquora/web-core/i18n';
+} from '@classail/contracts';
+import { Button, TextField, toast } from '@classail/ui';
+import { api, errorMessage, isApiError } from '@classail/web-core/api';
+import { common, tr, useT } from '@classail/web-core/i18n';
 import { eReport } from '../../lib/i18n/messages/e-report';
 import {
   acceptedAnswersPath,

@@ -24,7 +24,7 @@ import type {
   PlatformOrgListItem,
   SystemNoticeView,
   SystemOverview,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AccountAdminService } from './account-admin.service';
@@ -46,7 +46,7 @@ import { PlansService } from './plans.service';
 import { SystemNoticesService } from './system-notices.service';
 
 /**
- * Quản trị hệ thống (E16, F67–F72) cho đội vận hành Aquora. Mọi route chỉ dành cho quản trị nền tảng; service kiểm
+ * Quản trị hệ thống (E16, F67–F72) cho đội vận hành Classail. Mọi route chỉ dành cho quản trị nền tảng; service kiểm
  * quyền. Controller chỉ khai báo route và gọi đúng một hàm service. Endpoint: docs/backend/rest-api.md, mục
  * Quản trị hệ thống.
  */

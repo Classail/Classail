@@ -1,4 +1,4 @@
-import type { Id, OrgRole } from '@aquora/contracts';
+import type { Id, OrgRole } from '@classail/contracts';
 import type { AccountKind } from '../../generated/prisma/client';
 
 /** Một tổ chức tài khoản đã tham gia (chỉ trạng thái JOINED). */

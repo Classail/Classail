@@ -16,7 +16,7 @@ import {
   type OrgRole,
   type Paginated,
   type ResendActivationResponse,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import type { VerifiedSessionActivation } from '../../common/auth/supabase-jwt.guard';
 import {

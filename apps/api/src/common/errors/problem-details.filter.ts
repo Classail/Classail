@@ -7,7 +7,7 @@ import {
   Logger,
   NotImplementedException,
 } from '@nestjs/common';
-import type { ErrorCode, ProblemDetails } from '@aquora/contracts';
+import type { ErrorCode, ProblemDetails } from '@classail/contracts';
 import type { Response } from 'express';
 import { AppError } from './app-error';
 import { reportError } from './error-tracking';
@@ -140,7 +140,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     errors?: ProblemDetails['errors'],
   ): ProblemDetails {
     return {
-      type: `https://aquora.vn/errors/${code.toLowerCase().replace(/_/g, '-')}`,
+      type: `https://classail.live/errors/${code.toLowerCase().replace(/_/g, '-')}`,
       title: TITLES[status] ?? 'Lỗi',
       status,
       code,

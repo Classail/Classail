@@ -1,13 +1,13 @@
 'use client';
 
-import { Link } from '@aquora/web-core/router';
+import { Link } from '@classail/web-core/router';
 import { LogoMark } from './parts';
 import { WorkspaceLinks } from './WorkspaceLinks';
 import { AccountMenu } from './AccountMenu';
 import { P } from '../routes';
-import { useMe } from '@aquora/web-core/session';
-import { useT } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
+import { useMe } from '@classail/web-core/session';
+import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { gPrivacy } from '../lib/i18n/messages/g-privacy';
 import { gHelp } from '../lib/i18n/messages/g-help';
 

@@ -1,4 +1,4 @@
-import { gradeAnswer, type AnyQuestionInput } from '@aquora/contracts';
+import { gradeAnswer, type AnyQuestionInput } from '@classail/contracts';
 import {
   shuffledIndexes,
   toQuestionData,

@@ -1,4 +1,4 @@
-import type { MeResponse } from '@aquora/contracts';
+import type { MeResponse } from '@classail/contracts';
 import {
   createContext,
   useCallback,

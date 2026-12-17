@@ -4,12 +4,12 @@ Dành cho người trực staging và pilot. Người trực mặc định là c
 
 ## 1. Môi trường
 
-| Môi trường  | Dùng cho                                 | API                         | Web                       | Database                                 | Tài liệu                                                     |
-| ----------- | ---------------------------------------- | --------------------------- | ------------------------- | ---------------------------------------- | ------------------------------------------------------------ |
-| Máy cá nhân | Phát triển                               | `pnpm nx serve api`         | `pnpm nx dev @aquora/web` | Supabase dev dùng chung                  | [onboarding.md](../onboarding.md), [docker.md](../docker.md) |
-| CI          | Lint, test, build, e2e                   | Job GitHub Actions          |                           | Postgres tạm của job                     | [testing/e2e.md](../testing/e2e.md)                          |
-| Staging     | e2e trên hạ tầng thật, đo tải, buổi thử  | Render (Singapore)          | Vercel                    | Dự án Supabase riêng `aquora-staging`    | `docs/staging.md`                                            |
-| Production  | Dữ liệu thật của lớp HCMUS (pilot, v1.0) | Render riêng, gói không ngủ | Vercel, project riêng     | Dự án Supabase riêng `aquora-prod` (Pro) | [production.md](../production.md), mục 6 của tài liệu này    |
+| Môi trường  | Dùng cho                                 | API                         | Web                         | Database                                   | Tài liệu                                                     |
+| ----------- | ---------------------------------------- | --------------------------- | --------------------------- | ------------------------------------------ | ------------------------------------------------------------ |
+| Máy cá nhân | Phát triển                               | `pnpm nx serve api`         | `pnpm nx dev @classail/web` | Supabase dev dùng chung                    | [onboarding.md](../onboarding.md), [docker.md](../docker.md) |
+| CI          | Lint, test, build, e2e                   | Job GitHub Actions          |                             | Postgres tạm của job                       | [testing/e2e.md](../testing/e2e.md)                          |
+| Staging     | e2e trên hạ tầng thật, đo tải, buổi thử  | Render (Singapore)          | Vercel                      | Dự án Supabase riêng `classail-staging`    | `docs/staging.md`                                            |
+| Production  | Dữ liệu thật của lớp HCMUS (pilot, v1.0) | Render riêng, gói không ngủ | Vercel, project riêng       | Dự án Supabase riêng `classail-prod` (Pro) | [production.md](../production.md), mục 6 của tài liệu này    |
 
 Production tách khỏi staging: cùng code, khác hạ tầng, database và khoá; chỉ nhận bản đã chạy trên staging qua workflow `deploy-production` có bước duyệt ([production.md](../production.md)). Trước khi đưa dữ liệu thật vào phải làm đủ danh sách ở mục 6.
 
@@ -43,7 +43,7 @@ Làm trước buổi thử hay buổi pilot ít nhất 30 phút:
 | Database, Auth    | Supabase → **Logs** (Postgres, Auth)                         | Truy vấn lỗi, đăng nhập, gửi email xác minh                                                    |
 | Web               | Vercel → dự án → **Logs**                                    | Lỗi build, lỗi render phía máy chủ                                                             |
 | Deploy, migration | GitHub → **Actions** → `deploy-staging`, `deploy-production` | Build image (staging), `prisma migrate deploy`, chờ health; production có bước duyệt           |
-| Lỗi ứng dụng      | Sentry → dự án `aquora-api`, `aquora-web`                    | Lỗi 5xx của API, lỗi trình duyệt đã làm sạch (mục 8.3)                                         |
+| Lỗi ứng dụng      | Sentry → dự án `classail-api`, `classail-web`                | Lỗi 5xx của API, lỗi trình duyệt đã làm sạch (mục 8.3)                                         |
 | Health định kỳ    | GitHub → **Actions** → `health-check`                        | Kết quả gọi `/api/v1/health` mỗi 5 phút (mục 8.4)                                              |
 
 Quy tắc (NFR-06, NFR-07):
@@ -81,8 +81,8 @@ Quy tắc (NFR-06, NFR-07):
 - [ ] Ảnh bìa quiz ở Cloudflare R2 **không nằm trong bản sao lưu của Supabase** (ADR-0012): biên bản sao lưu, khôi phục ghi riêng cách sao lưu bucket R2 (ví dụ `rclone sync` theo lịch) và cách khôi phục, hoặc ghi rõ chấp nhận mất ảnh bìa xoá nhầm.
 - [x] Bộ e2e chạy với `E2E_STRICT=true` không còn kiểm tra nào chờ endpoint ([testing/e2e.md](../testing/e2e.md)); CI bật từ 11/11/2026.
 - [ ] Kịch bản mất mạng, lệch đồng hồ đạt ([testing/network-and-clock.md](../testing/network-and-clock.md)); đo tải đạt NFR-01 (SCRUM-54).
-- [ ] Render production ở gói không ngủ; SMTP riêng cho Supabase Auth và email mời trên `aquora-prod`.
-- [ ] Production dựng xong theo [production.md](../production.md) mục 1: dự án Supabase `aquora-prod` chưa từng chạy seed, khoá `sb_secret_…` chỉ người trực giữ, không đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` hay `AUTH_DEV_BYPASS`.
+- [ ] Render production ở gói không ngủ; SMTP riêng cho Supabase Auth và email mời trên `classail-prod`.
+- [ ] Production dựng xong theo [production.md](../production.md) mục 1: dự án Supabase `classail-prod` chưa từng chạy seed, khoá `sb_secret_…` chỉ người trực giữ, không đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` hay `AUTH_DEV_BYPASS`.
 - [ ] Người trực và người dự phòng có quyền vào Render, Supabase, Vercel; danh sách truy cập cập nhật.
 - [ ] Nhật ký thao tác quan trọng đã có (mục 7).
 - [ ] Chấm tự luận có AI: dự án Google Cloud của `GEMINI_API_KEY` đã bật Cloud Billing (Gemini API gói Paid Services, ADR-0007 mục "Điều khoản dữ liệu"); chưa bật thì để trống `GEMINI_API_KEY` trên môi trường dùng thật.
@@ -90,12 +90,12 @@ Quy tắc (NFR-06, NFR-07):
 
 ### Backup database staging
 
-Xác minh ngày 09/12/2026 trên Supabase Dashboard: `aquora-staging` đang dùng gói Free và mục **Database → Backups** chưa có bản sao lưu. Nhóm dự kiến nâng tổ chức Supabase lên Pro trước khi dùng dữ liệu thật. Gói Pro có backup database hằng ngày, giữ 7 ngày; việc nâng gói sẽ cung cấp backup tự động cho staging nhưng **không thay thế lần thử khôi phục** trong checklist trên. Xem [Database Backups của Supabase](https://supabase.com/docs/guides/platform/backups).
+Xác minh ngày 09/12/2026 trên Supabase Dashboard: `classail-staging` đang dùng gói Free và mục **Database → Backups** chưa có bản sao lưu. Nhóm dự kiến nâng tổ chức Supabase lên Pro trước khi dùng dữ liệu thật. Gói Pro có backup database hằng ngày, giữ 7 ngày; việc nâng gói sẽ cung cấp backup tự động cho staging nhưng **không thay thế lần thử khôi phục** trong checklist trên. Xem [Database Backups của Supabase](https://supabase.com/docs/guides/platform/backups).
 
 Sau khi nâng gói:
 
 1. Mở **Database → Backups**, xác nhận có backup gần nhất trong 24 giờ và thời hạn khôi phục là 7 ngày.
-2. Thử khôi phục vào một dự án tạm riêng, không ghi đè `aquora-staging`. Nếu lựa chọn **Restore to a new project** khả dụng, dùng lựa chọn đó; nếu không, tạo một bản dump logic và khôi phục vào database tạm.
+2. Thử khôi phục vào một dự án tạm riêng, không ghi đè `classail-staging`. Nếu lựa chọn **Restore to a new project** khả dụng, dùng lựa chọn đó; nếu không, tạo một bản dump logic và khôi phục vào database tạm.
 3. Ghi thời điểm bắt đầu/kết thúc, thời gian khôi phục và số dòng của `accounts`, `org_members`, `classes`, `class_members`, `quizzes`, `assignments` và `live_sessions`.
 4. Kiểm tra API kết nối tới database đã khôi phục qua `/api/v1/health`, đăng nhập bằng tài khoản seed staging và mở được quiz, lớp của tài khoản đó.
 5. Sau khi lưu biên bản, xoá dự án/database tạm và xác nhận thao tác thành công. Không khôi phục trực tiếp lên staging để thử.
@@ -106,7 +106,7 @@ Backup database không bao gồm object của Supabase Storage. Trước khi dù
 
 NFR-07 yêu cầu ghi được chủ thể, hoạt động và thời điểm của thao tác quan trọng để điều tra sai lệch, và giới hạn người xem log.
 
-Mỗi thao tác trong bảng dưới phát `EVENTS.auditAction` sau khi ghi thành công. `infrastructure/audit/audit.listener.ts` chạy bất đồng bộ và ghi một dòng `audit_logs` gồm `actor_id`, `action` (danh sách `AUDIT_ACTIONS` ở `@aquora/contracts`), `target_id`, `org_id`, `at` từ đồng hồ máy chủ. Không ghi email, tên, đáp án, ghi chú báo cáo hoặc token; lỗi ghi chỉ log action, không log payload hay lỗi Prisma thô. Chưa cấu hình database thì bỏ qua; lỗi audit không làm thất bại thao tác chính. Đây là ghi best effort: tiến trình dừng hoặc DB lỗi có thể mất sự kiện, không có cơ chế phát lại.
+Mỗi thao tác trong bảng dưới phát `EVENTS.auditAction` sau khi ghi thành công. `infrastructure/audit/audit.listener.ts` chạy bất đồng bộ và ghi một dòng `audit_logs` gồm `actor_id`, `action` (danh sách `AUDIT_ACTIONS` ở `@classail/contracts`), `target_id`, `org_id`, `at` từ đồng hồ máy chủ. Không ghi email, tên, đáp án, ghi chú báo cáo hoặc token; lỗi ghi chỉ log action, không log payload hay lỗi Prisma thô. Chưa cấu hình database thì bỏ qua; lỗi audit không làm thất bại thao tác chính. Đây là ghi best effort: tiến trình dừng hoặc DB lỗi có thể mất sự kiện, không có cơ chế phát lại.
 
 `target_id` là tài nguyên bị thay đổi: thành viên tổ chức cho lời mời/đổi vai trò/loại thành viên, tài khoản cho kích hoạt/xoá tài khoản, lớp cho thao tác roster, participant cho loại người chơi; các thao tác còn lại dùng ID quiz/bài giao/bài giấy/buổi thi/phiên live. `org_id` lấy từ tài nguyên hoặc lớp liên quan; quiz cá nhân, live mở và bài giao link dùng null. Live tự kết thúc (hết giờ hoặc người cuối trả lời xong) và gửi lại kích hoạt qua route công khai dùng `actor_id = null`. Thao tác lặp không thay đổi trạng thái và cập nhật đồng thời không thắng không phát thêm sự kiện.
 
@@ -167,7 +167,7 @@ API đếm theo `RATE_LIMITS` ở `libs/shared/contracts/src/lib/operations.ts` 
 | `joinClass`        | 20 lần / 1 phút  | IP, chỉ lần bị lỗi       | `GET /class-enrollments/{code}`, `POST /class-enrollments`                                                                            |
 | `publishQuiz`      | 30 lần / 1 giờ   | Tài khoản                | Xuất bản quiz, xuất bản bản sửa, bật hay tắt công khai (bật công khai gọi AI kiểm duyệt)                                              |
 | `recordPlay`       | 60 lần / 10 phút | Tài khoản, khách theo IP | `POST /public-quizzes/{id}/plays` (ghi lượt chơi quiz công khai)                                                                      |
-| `ltiLaunch`        | 30 lần / 1 phút  | IP, chỉ lần bị lỗi       | `GET, POST /lti/login`, `POST /lti/launch`, `POST /lti/tickets/redeem` (LMS mở Aquora)                                                |
+| `ltiLaunch`        | 30 lần / 1 phút  | IP, chỉ lần bị lỗi       | `GET, POST /lti/login`, `POST /lti/launch`, `POST /lti/tickets/redeem` (LMS mở Classail)                                              |
 | `createLive`       | 20 lần / 10 phút | Tài khoản, chỉ lần tạo   | `POST /live-sessions` (mở phòng live; vào lại phòng CHỜ cũ trả `200`, không tính)                                                     |
 
 - `joinRoom`, `joinClass` và `ltiLaunch` chỉ tính lần gọi bị lỗi 4xx (PIN hay mã lớp sai, phòng đã đóng, lớp đã lưu trữ) để chặn dò mã mà cả lớp dùng chung một Wi-Fi (một IP) vẫn vào được.
@@ -185,7 +185,7 @@ Supabase Auth kiểm CAPTCHA ở **đăng nhập, đăng ký, quên mật khẩu
 
 Bật theo đúng thứ tự, không thì không ai đăng nhập được:
 
-1. Cloudflare → **Turnstile → Add widget**: tên `aquora-staging`, hostname là tên miền web (Vercel), chế độ **Managed**. Chép **Site Key** và **Secret Key**.
+1. Cloudflare → **Turnstile → Add widget**: tên `classail-staging`, hostname là tên miền web (Vercel), chế độ **Managed**. Chép **Site Key** và **Secret Key**.
 2. Vercel → `NEXT_PUBLIC_TURNSTILE_SITE_KEY` = Site Key, deploy lại web; mở trang đăng nhập thấy ô kiểm tra.
 3. Supabase → **Authentication → Attack Protection → Enable CAPTCHA protection**, nhà cung cấp **Turnstile**, dán Secret Key.
 4. Thử đăng nhập, đăng ký, quên mật khẩu trên web staging.
@@ -196,8 +196,8 @@ Tắt khẩn cấp (ô kiểm tra lỗi, người dùng không đăng nhập đ�
 
 ### 8.3 Theo dõi lỗi (Sentry)
 
-- Hai dự án Sentry: `aquora-api` (Node.js) và `aquora-web` (Next.js), vùng dữ liệu chọn khi tạo tổ chức Sentry (ghi vào [data-policy.md](data-policy.md) mục 4).
-- Render: `SENTRY_DSN` (DSN của `aquora-api`), `SENTRY_ENVIRONMENT=staging`. Vercel: `NEXT_PUBLIC_SENTRY_DSN` (DSN của `aquora-web`), `NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging`. Bỏ trống thì không gửi gì.
+- Hai dự án Sentry: `classail-api` (Node.js) và `classail-web` (Next.js), vùng dữ liệu chọn khi tạo tổ chức Sentry (ghi vào [data-policy.md](data-policy.md) mục 4).
+- Render: `SENTRY_DSN` (DSN của `classail-api`), `SENTRY_ENVIRONMENT=staging`. Vercel: `NEXT_PUBLIC_SENTRY_DSN` (DSN của `classail-web`), `NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging`. Bỏ trống thì không gửi gì.
 - API chỉ gửi lỗi 5xx (lỗi ngoài dự kiến), không gửi lỗi nghiệp vụ 4xx. Web gửi lỗi chưa bắt được ở trình duyệt và lỗi làm hỏng cả trang.
 - Không gửi email, tên, đáp án, token: tắt thu thập thông tin người dùng, cookie, header (API giữ `user-agent`), body request, query; web bỏ query và hash của URL (liên kết kích hoạt mang token), không ghi console và nội dung ô nhập.
 - Sentry → **Alerts**: tạo quy tắc "A new issue is created" gửi email người trực cho cả hai dự án.

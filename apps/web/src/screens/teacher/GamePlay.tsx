@@ -12,8 +12,8 @@ import {
   type GameDetail,
   type KeywordGameContent,
   type PictureGameContent,
-} from '@aquora/contracts';
-import { useParams } from '@aquora/web-core/router';
+} from '@classail/contracts';
+import { useParams } from '@classail/web-core/router';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -22,14 +22,14 @@ import {
   SelectField,
   SkelCards,
   TextField,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
-import { useApiQuery } from '@aquora/web-core/query';
+import { useApiQuery } from '@classail/web-core/query';
 import { loadGroups } from '../../lib/classGroups';
 import { Gate } from './Gate';
 import { getGame } from './gameApi';
 import { listMyClasses } from './examRoomApi';
-import { common, useT } from '@aquora/web-core/i18n';
+import { common, useT } from '@classail/web-core/i18n';
 import { gGames } from '@/lib/i18n/messages/g-games';
 
 const STAGE = '#0C0C14';

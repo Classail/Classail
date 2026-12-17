@@ -7,7 +7,7 @@ import {
   type AuditAction,
   type AuditLogEntry,
   type AuditLogQuery,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   Button,
   Card,
@@ -20,10 +20,10 @@ import {
   SkelTable,
   TextField,
   toast,
-} from '@aquora/ui';
-import { isApiError } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useLocaleTag, useT } from '@aquora/web-core/i18n';
+} from '@classail/ui';
+import { isApiError } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { useLocaleTag, useT } from '@classail/web-core/i18n';
 import { platform } from '../../messages/platform';
 import { P } from '../../routes';
 import { AdminShell } from '../../components/AdminShell';

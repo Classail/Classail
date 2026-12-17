@@ -27,7 +27,7 @@ jobs:
         env:
           # Chỉ nhận kết nối trong job, không cần mật khẩu.
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: aquora_e2e
+          POSTGRES_DB: classail_e2e
         ports:
           - 5432:5432
         options: >-
@@ -135,8 +135,8 @@ jobs:
       # e2e giao diện (web-e2e) chạy ở job riêng bên dưới.
       - name: e2e
         env:
-          DATABASE_URL: postgresql://postgres@localhost:5432/aquora_e2e
-          DIRECT_URL: postgresql://postgres@localhost:5432/aquora_e2e
+          DATABASE_URL: postgresql://postgres@localhost:5432/classail_e2e
+          DIRECT_URL: postgresql://postgres@localhost:5432/classail_e2e
           AUTH_DEV_BYPASS: 'true'
           # Mọi endpoint đã cài xong: endpoint nào trả 501 là lỗi, không còn ghi "đang chờ" (docs/testing/e2e.md).
           E2E_STRICT: 'true'
@@ -161,7 +161,7 @@ jobs:
         image: postgres:17-alpine
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: aquora_e2e
+          POSTGRES_DB: classail_e2e
         ports:
           - 5432:5432
         options: >-
@@ -170,8 +170,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres@localhost:5432/aquora_e2e
-      DIRECT_URL: postgresql://postgres@localhost:5432/aquora_e2e
+      DATABASE_URL: postgresql://postgres@localhost:5432/classail_e2e
+      DIRECT_URL: postgresql://postgres@localhost:5432/classail_e2e
       AUTH_DEV_BYPASS: 'true'
       NEXT_PUBLIC_AUTH_DEV_BYPASS: 'true'
       NEXT_PUBLIC_API_URL: http://localhost:3333/api/v1

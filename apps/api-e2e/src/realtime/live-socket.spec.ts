@@ -2,7 +2,7 @@
 // Gateway chỉ báo hiệu `live.changed` { sessionId, reason, serverTime }; dữ liệu lấy lại qua REST. Kiểm tra bắt tay
 // từ chối đúng người, tín hiệu tới đúng phòng (bảng người nhận ở ADR-0003 mục 4) và không mang tên, đáp án (RISK-04).
 // Chủ phiên bắt tay bằng header X-Dev-Account-Id (API chạy AUTH_DEV_BYPASS=true), giống REST trong e2e.
-import { LIVE_SOCKET, type LiveSignal } from '@aquora/contracts';
+import { LIVE_SOCKET, type LiveSignal } from '@classail/contracts';
 import { io, type Socket } from 'socket.io-client';
 import { ACCOUNTS, QUIZZES, type Who } from '../support/data';
 import { hasDatabase } from '../support/db';

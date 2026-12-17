@@ -6,7 +6,7 @@ import {
   type OverviewTrendPoint,
   type ServiceState,
   type SystemOverview,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import type { Env } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';

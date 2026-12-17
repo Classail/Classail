@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PlatformAccountListItem } from '@aquora/contracts';
-import { tr } from '@aquora/web-core/i18n';
+import type { PlatformAccountListItem } from '@classail/contracts';
+import { tr } from '@classail/web-core/i18n';
 import { system } from '../../messages/system';
 import { P } from '../../routes';
 import SystemAccounts from './SystemAccounts';
 
 const accountsFn = jest.fn();
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),

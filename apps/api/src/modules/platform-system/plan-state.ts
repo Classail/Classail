@@ -2,7 +2,7 @@ import {
   PLAN_EXPIRING_DAYS,
   PLAN_GRACE_DAYS,
   type PlanState,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 

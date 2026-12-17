@@ -22,7 +22,7 @@ import {
   type PaperScore,
   type PublishPaperExamResponse,
   type RoomLayout,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { Prisma } from '../../generated/prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
@@ -393,7 +393,7 @@ export class PaperExamsService {
    * PATCH /paper-exams/{id}/questions/{index} — sửa đáp án đúng của một câu rồi chấm lại mọi phiếu (F23, RB-52).
    * Quy tắc: policy.assertScanning; index ngoài khoảng thì NOT_FOUND; chỉ nhận trường đúng dạng câu (SINGLE_CHOICE:
    * correctIndex; MULTIPLE_CHOICE: correctIndexes ≥ 1; TRUE_FALSE: correct), sai thì VALIDATION_FAILED;
-   * chấm lại bằng gradePaperSheet (@aquora/contracts) và repo.updateSheetResults trong cùng lượt.
+   * chấm lại bằng gradePaperSheet (@classail/contracts) và repo.updateSheetResults trong cùng lượt.
    */
   async updateAnswerKey(
     user: AuthUser,

@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { useParams, useSearchParams } from '@aquora/web-core/router';
+import { useParams, useSearchParams } from '@classail/web-core/router';
 import { Link2, Pencil, RotateCcw, Users } from 'lucide-react';
 import {
   ASSIGNMENT_TITLE_MAX_LENGTH,
   type AssignmentDetail,
   type CompletionStatus,
   type UpdateAssignmentRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { TeacherShell } from '../../shells';
 import {
   Button,
@@ -23,14 +23,14 @@ import {
   TextField,
   toast,
   type BadgeKind,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P, BASE_URL } from '../../routes';
-import { api, errorMessage, isApiError } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+import { api, errorMessage, isApiError } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import { Forbidden, Gate } from './Gate';
 import { dayTime, hhmm } from './format';
 import { resendActivation } from './classApi';
-import { common, tr, useT } from '@aquora/web-core/i18n';
+import { common, tr, useT } from '@classail/web-core/i18n';
 import { dAssignmentTracker } from '../../lib/i18n/messages/d-assignment-tracker';
 import { dViolations } from '../../lib/i18n/messages/d-violations';
 import {

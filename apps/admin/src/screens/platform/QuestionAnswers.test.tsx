@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
-import type { AnyQuestionInput } from '@aquora/contracts';
-import { tr } from '@aquora/web-core/i18n';
+import type { AnyQuestionInput } from '@classail/contracts';
+import { tr } from '@classail/web-core/i18n';
 import { platform } from '../../messages/platform';
 import { questionReview } from '../../messages/question-review';
 import { QuestionReview } from './QuestionAnswers';

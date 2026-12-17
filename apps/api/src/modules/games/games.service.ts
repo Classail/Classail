@@ -8,7 +8,7 @@ import {
   type GameKind,
   type GameSummary,
   type Paginated,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
@@ -36,7 +36,7 @@ const MAX_TILES = GAME_LIMITS.picture.grid.max ** 2;
  * Use case trò chơi lớp học trình chiếu (F42, F43; BRD v1.0 BR-18, BR-TEA-16, BR-TEA-17, RB-83 đến RB-86).
  * Quy tắc chung:
  * - Chỉ tài khoản có vai trò Giảng viên trong tổ chức (ORG_ROLE_REQUIRED); chỉ chủ trò chơi đọc, sửa, xoá (NOT_OWNER).
- * - Bản nháp lưu được khi nội dung còn lỗi nghiệp vụ (validateGame ở @aquora/contracts); response trả `issues` và
+ * - Bản nháp lưu được khi nội dung còn lỗi nghiệp vụ (validateGame ở @classail/contracts); response trả `issues` và
  *   `valid` để web chặn trình chiếu (RB-86). Dữ liệu sai cấu trúc (kiểu, quá số hàng, đổi loại) thì VALIDATION_FAILED.
  * - Tiến độ lượt chơi không lưu ở máy chủ (RB-86).
  */

@@ -11,7 +11,7 @@ import {
   type SeatingOrder,
   type SeatingSpacing,
   type SeatingStudent,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { ExamRoom } from '../../generated/prisma/client';
 import type { SeatingFull, SeatingRow } from './exam-rooms.repository';
 

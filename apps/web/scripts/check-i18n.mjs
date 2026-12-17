@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Kiểm tra chữ cứng tiếng Việt trong code frontend (F54, RB-96): mọi chữ hiện cho người dùng phải nằm trong các tệp
-// chữ (`lib/i18n/messages/*.ts` của web, `messages/*.ts` của admin, `i18n/messages/*.ts` của @aquora/web-core) và lấy
+// chữ (`lib/i18n/messages/*.ts` của web, `messages/*.ts` của admin, `i18n/messages/*.ts` của @classail/web-core) và lấy
 // qua useT/tr. Script đọc AST (chuỗi, template, chữ trong JSX), bỏ qua chú thích, báo chuỗi có chữ cái riêng của
 // tiếng Việt.
 //

@@ -1,4 +1,7 @@
-import type { AnyQuestionSnapshot, QuestionSnapshot } from '@aquora/contracts';
+import type {
+  AnyQuestionSnapshot,
+  QuestionSnapshot,
+} from '@classail/contracts';
 import { defaultScorer } from './scoring';
 
 const QUESTIONS: QuestionSnapshot[] = [0, 1, 2, 3, 0].map((correctIndex) => ({

@@ -1,6 +1,6 @@
 'use client';
 
-// Chọn nội dung (Deep Linking, F95). Giảng viên chọn nội dung khi thêm hoạt động Aquora trên LMS; LMS mở trang này trong
+// Chọn nội dung (Deep Linking, F95). Giảng viên chọn nội dung khi thêm hoạt động Classail trên LMS; LMS mở trang này trong
 // hộp thoại (iframe) sau bước /lti/launch. Giảng viên chọn một bài đang mở của mình; API ký LtiDeepLinkingResponse,
 // trang tự gửi form POST `JWT` về LMS để điền sẵn hoạt động.
 import { useEffect, useRef, useState } from 'react';
@@ -9,10 +9,10 @@ import type {
   LtiDeepLinkInfo,
   LtiDeepLinkResponse,
   Paginated,
-} from '@aquora/contracts';
-import { api, errorMessage } from '@aquora/web-core/api';
-import { useT } from '@aquora/web-core/i18n';
-import { Button } from '@aquora/ui';
+} from '@classail/contracts';
+import { api, errorMessage } from '@classail/web-core/api';
+import { useT } from '@classail/web-core/i18n';
+import { Button } from '@classail/ui';
 import { gLti } from '@/lib/i18n/messages/g-lti';
 
 /** Gửi JWT về LMS bằng form POST trong cùng khung (Deep Linking 2.0 mục 4.5: trường tên `JWT`). */
@@ -116,7 +116,7 @@ export default function LtiDeepLinkPage() {
             target="_blank"
             rel="noreferrer"
           >
-            {t('deepLink.openAquora')}
+            {t('deepLink.openClassail')}
           </a>
         </div>
       )}

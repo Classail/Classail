@@ -4,7 +4,7 @@
 // Bộ ảnh có chữ viết của người thật: để ngoài repo (thư mục eval-data/ đã nằm trong .gitignore).
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { paperSheetGeometry, type PaperSheetLayout } from '@aquora/contracts';
+import { paperSheetGeometry, type PaperSheetLayout } from '@classail/contracts';
 import {
   isAmbiguous,
   SharpSheetRecognizer,

@@ -1,11 +1,11 @@
 /**
- * Thương hiệu Aquora (canvas Aquora Design, trang Thương hiệu, artboard `Logo-New-0912` hướng A, chốt 09/12/2026).
+ * Thương hiệu Classail (canvas Aquora Design, trang Thương hiệu, artboard `Logo-New-0912` hướng A, chốt 09/12/2026).
  *
  * - Logo thuyền gấp phẳng (`BoatMark`): ô 64 × 64 bo góc 15 màu #0B5471, không viền, không bóng; thuyền dựng từ tam giác
  *   (buồm) và hình thang (thân), mỗi hình tách đôi ở x = 32 thành nửa trắng và nửa xanh nhạt; sóng là sáu nửa vòng
  *   tròn bán kính 3. Dưới 32px bỏ sóng, thuyền dịch xuống cho cân giữa ô. Trên nền tối có viền trong 1,5px (token
  *   `--brand-logo-edge` trong `styles/tokens.css`, nền sáng là `transparent`).
- * - Chữ "Aquora" (`Wordmark`): gõ Be Vietnam Pro 700, cách chữ −0.02em; màu `--brand-word-ink` (#043042 nền sáng,
+ * - Chữ "Classail" (`Wordmark`): gõ Be Vietnam Pro 700, cách chữ −0.02em; màu `--brand-word-ink` (#043042 nền sáng,
  *   #F6F0E7 nền tối và sân khấu).
  * - Ô + chữ (`BrandLockup`): chữ bằng ô / 1,5, ô cách chữ 0,42em, giữa chữ hoa canh giữa ô.
  *
@@ -54,7 +54,7 @@ export function BoatMark({
   label,
 }: {
   size?: number;
-  /** Có nhãn thì logo mang nghĩa (role="img"); không có thì là trang trí, đi kèm chữ "Aquora". */
+  /** Có nhãn thì logo mang nghĩa (role="img"); không có thì là trang trí, đi kèm chữ "Classail". */
   label?: string;
 }) {
   const small = size < 32;
@@ -122,9 +122,9 @@ export function PaperBoat({
 }
 
 /**
- * Chữ "Aquora" gõ Be Vietnam Pro 700, cách chữ −0.02em, cao dòng bằng cỡ chữ (với số đo của phông, giữa chữ hoa nằm
+ * Chữ "Classail" gõ Be Vietnam Pro 700, cách chữ −0.02em, cao dòng bằng cỡ chữ (với số đo của phông, giữa chữ hoa nằm
  * đúng giữa dòng nên canh giữa theo ô logo được). `size` là cỡ chữ (px). Là chữ thật nên trình đọc màn hình đọc
- * "Aquora"; `translate="no"` để công cụ dịch trang không dịch tên.
+ * "Classail"; `translate="no"` để công cụ dịch trang không dịch tên.
  */
 export function Wordmark({ size = 24 }: { size?: number }) {
   return (
@@ -146,13 +146,13 @@ export function Wordmark({ size = 24 }: { size?: number }) {
   );
 }
 
-/** Cỡ chữ "Aquora" đi cùng ô logo cỡ `size`: ô cao bằng 1,5 lần cỡ chữ (ô 36 với chữ 24, ô 32 với chữ 21). */
+/** Cỡ chữ "Classail" đi cùng ô logo cỡ `size`: ô cao bằng 1,5 lần cỡ chữ (ô 36 với chữ 24, ô 32 với chữ 21). */
 function wordmarkSizeFor(size: number) {
   return Math.round(size / 1.5);
 }
 
 /**
- * Ô logo + chữ "Aquora" (lockup) ở đầu trang, trang chủ, trang lỗi, admin: chữ bằng ô / 1,5, ô cách chữ 0,42em
+ * Ô logo + chữ "Classail" (lockup) ở đầu trang, trang chủ, trang lỗi, admin: chữ bằng ô / 1,5, ô cách chữ 0,42em
  * (10px ở cỡ 24), giữa chữ hoa canh giữa ô. `size` là cỡ ô (px).
  */
 export function BrandLockup({ size = 36 }: { size?: number }) {

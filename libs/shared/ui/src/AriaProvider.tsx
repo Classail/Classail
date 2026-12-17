@@ -7,8 +7,8 @@ import {
   useLocale,
   type Locale,
   type Vars,
-} from '@aquora/web-core/i18n';
-import { aAria } from '@aquora/web-core/i18n/messages/a-aria';
+} from '@classail/web-core/i18n';
+import { aAria } from '@classail/web-core/i18n/messages/a-aria';
 
 /** Nhóm trong `aAria` ứng với gói React Aria có chuỗi dựng sẵn. */
 const ARIA_PACKAGES = {

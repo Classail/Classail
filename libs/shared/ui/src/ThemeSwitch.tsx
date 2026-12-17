@@ -1,13 +1,13 @@
 'use client';
 
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
-import type { MeResponse, ThemePreference } from '@aquora/contracts';
-import { api } from '@aquora/web-core/api';
-import { useSession } from '@aquora/web-core/session';
-import { useTheme } from '@aquora/web-core/theme';
+import type { MeResponse, ThemePreference } from '@classail/contracts';
+import { api } from '@classail/web-core/api';
+import { useSession } from '@classail/web-core/session';
+import { useTheme } from '@classail/web-core/theme';
 import { toast } from './Toast';
-import { tr, useT } from '@aquora/web-core/i18n';
-import { preferences } from '@aquora/web-core/i18n/messages/preferences';
+import { tr, useT } from '@classail/web-core/i18n';
+import { preferences } from '@classail/web-core/i18n/messages/preferences';
 
 export const THEME_OPTIONS: {
   id: ThemePreference;

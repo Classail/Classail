@@ -1,5 +1,5 @@
 {
-  "name": "@aquora/web-core",
+  "name": "@classail/web-core",
   "version": "0.0.1",
   "private": true,
   "exports": {
@@ -74,6 +74,6 @@
     }
   },
   "dependencies": {
-    "@aquora/contracts": "workspace:*"
+    "@classail/contracts": "workspace:*"
   }
 }

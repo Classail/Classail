@@ -4,7 +4,7 @@ import type {
   AnyQuestionSnapshot,
   LiveForm,
   LiveFormAnswers,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type {
   Account,
   Classroom,

@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PlatformOrgListItem } from '@aquora/contracts';
-import { ApiError } from '@aquora/web-core/api';
+import type { PlatformOrgListItem } from '@classail/contracts';
+import { ApiError } from '@classail/web-core/api';
 import SystemOrgs from './SystemOrgs';
 
 const orgsFn = jest.fn();
 const plansFn = jest.fn();
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({
     to,
     children,

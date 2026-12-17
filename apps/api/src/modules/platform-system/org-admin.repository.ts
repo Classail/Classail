@@ -1,4 +1,4 @@
-import type { PlanState } from '@aquora/contracts';
+import type { PlanState } from '@classail/contracts';
 import type { AuditLog, OrgRole, Plan } from '../../generated/prisma/client';
 
 /** Bộ lọc đã đổi kiểu cho danh sách tổ chức; trường trống thì không lọc. */

@@ -15,7 +15,7 @@ import type {
   AccountExport,
   InvitationView,
   MeResponse,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AllowWithoutTerms } from '../../common/auth/public.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';

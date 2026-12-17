@@ -1,8 +1,8 @@
 /// <reference types="jest" />
 /// <reference types="node" />
-// Test trang quản trị: jsdom + Testing Library, biên dịch TSX bằng SWC. Chạy: pnpm nx test @aquora/admin
+// Test trang quản trị: jsdom + Testing Library, biên dịch TSX bằng SWC. Chạy: pnpm nx test @classail/admin
 module.exports = {
-  displayName: '@aquora/admin',
+  displayName: '@classail/admin',
   preset: '../../jest.preset.js',
   testEnvironment: 'jsdom',
   testMatch: ['<rootDir>/src/**/*.test.{ts,tsx}'],

@@ -32,7 +32,7 @@ pnpm exec playwright install chromium
 Mỗi terminal đặt biến môi trường trỏ vào database tạm, rồi chạy:
 
 ```bash
-export DATABASE_URL=postgresql://postgres@localhost:55432/aquora_e2e DIRECT_URL=postgresql://postgres@localhost:55432/aquora_e2e AUTH_DEV_BYPASS=true
+export DATABASE_URL=postgresql://postgres@localhost:55432/classail_e2e DIRECT_URL=postgresql://postgres@localhost:55432/classail_e2e AUTH_DEV_BYPASS=true
 ```
 
 ```bash

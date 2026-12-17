@@ -1,5 +1,5 @@
 /**
- * LobbyJoin — màn "Vào sảnh & tùy biến nhân vật Chibi" (prototype cho Aquora).
+ * LobbyJoin — màn "Vào sảnh & tùy biến nhân vật Chibi" (prototype cho Classail).
  *
  * Dùng lại đúng bộ nút của ChibiButton.tsx: <ChibiButton>, công thức class BASE (viền ink 3px, bóng cứng
  * `0 var(--depth) 0 0 var(--shade), 0 var(--depth) 0 3px ink`, lún khi :active) và chibiVars().

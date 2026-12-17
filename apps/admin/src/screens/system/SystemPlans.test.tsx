@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PlanView } from '@aquora/contracts';
-import { ApiError } from '@aquora/web-core/api';
-import { tr } from '@aquora/web-core/i18n';
+import type { PlanView } from '@classail/contracts';
+import { ApiError } from '@classail/web-core/api';
+import { tr } from '@classail/web-core/i18n';
 import { system } from '../../messages/system';
 import SystemPlans from './SystemPlans';
 

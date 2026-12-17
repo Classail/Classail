@@ -1,5 +1,5 @@
 import { PDFArray, PDFDocument, PDFDict, PDFName, PDFRawStream } from 'pdf-lib';
-import { PAPER_LIMITS } from '@aquora/contracts';
+import { PAPER_LIMITS } from '@classail/contracts';
 import { AppError } from '../../common/errors/app-error';
 
 /**

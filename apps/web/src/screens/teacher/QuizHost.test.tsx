@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
-import type { MeResponse, QuizDetail } from '@aquora/contracts';
-import { tr } from '@aquora/web-core/i18n';
+import type { MeResponse, QuizDetail } from '@classail/contracts';
+import { tr } from '@classail/web-core/i18n';
 import { dQuizHost } from '../../lib/i18n/messages/d-quiz-host';
 import QuizHost from './QuizHost';
 
@@ -9,7 +9,7 @@ const quizFn = jest.fn();
 const classesFn = jest.fn();
 let me: Partial<MeResponse> | null = null;
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
@@ -18,7 +18,7 @@ jest.mock('@aquora/web-core/router', () => ({
   useSearchParams: () => [new URLSearchParams()],
 }));
 
-jest.mock('@aquora/web-core/session', () => ({
+jest.mock('@classail/web-core/session', () => ({
   useMe: () => me,
   canTeachClasses: (m: Partial<MeResponse> | null) => !!m?.canTeachClasses,
 }));

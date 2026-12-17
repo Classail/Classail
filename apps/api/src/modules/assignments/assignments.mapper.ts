@@ -14,7 +14,7 @@ import {
   type AnswerValue,
   type RecipientProgress,
   type SaveAnswerResponse,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { defaultScorer, type StoredAnswer } from '../../common/scoring';
 import { toQuestionForPlayer } from '../../common/questions';
 import type {
@@ -32,7 +32,7 @@ import type {
   StoredAttemptAnswer,
 } from './assignments.repository';
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
+// Đổi bản ghi database sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Mọi response gửi người học dùng toQuestionsForPlayer: không bao giờ có correctIndex trước công bố (RB-16).
 
 /** Kết quả chấm một lượt (RB-17, RB-18). Giống scoreAnswers ở apps/web/src/mock/scoring.ts. */

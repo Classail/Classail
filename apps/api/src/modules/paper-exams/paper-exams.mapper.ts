@@ -8,7 +8,7 @@ import type {
   PaperSheetDetail,
   PaperSheetIssue,
   PaperSheetView,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { PaperExamVersion } from '../../generated/prisma/client';
 import type {
   PaperExamListItem,
@@ -16,7 +16,7 @@ import type {
   PaperSheetWithExam,
 } from './paper-exams.repository';
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
+// Đổi bản ghi database sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Làm sẵn vì chỉ chép trường. Đáp án (questions) chỉ có trong PaperExamDetail, chỉ chủ bài đọc được.
 
 export function toPaperExamVersionView(

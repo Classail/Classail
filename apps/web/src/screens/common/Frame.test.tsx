@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { tr } from '@aquora/web-core/i18n';
-import { aShell } from '@aquora/web-core/i18n/messages/a-shell';
+import { tr } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { gHelp } from '../../lib/i18n/messages/g-help';
 import { gPrivacy } from '../../lib/i18n/messages/g-privacy';
 import { P } from '../../routes';
@@ -9,7 +9,7 @@ import { Frame, keepAuthFrame } from './Frame';
 
 let mobile = false;
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({
     to,
     children,

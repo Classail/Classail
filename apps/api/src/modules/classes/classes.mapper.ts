@@ -5,7 +5,7 @@ import type {
   ClassSummary,
   EnrollResponse,
   MyClassView,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { Classroom } from '../../generated/prisma/client';
 import type {
   ClassListItem,
@@ -20,7 +20,7 @@ export function toClassCodeLookup(
   return { id: classroom.id, name: classroom.name };
 }
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
+// Đổi bản ghi database sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Làm sẵn vì chỉ chép trường. memberCount lấy từ _count đã lọc removedAt null ở repository.
 
 export function toClassSummary(item: ClassListItem): ClassSummary {

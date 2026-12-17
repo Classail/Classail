@@ -1,13 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import type { AttemptView } from '@aquora/contracts';
+import type { AttemptView } from '@classail/contracts';
 import {
   Navigate,
   useNavigate,
   useParams,
   useSearchParams,
-} from '@aquora/web-core/router';
+} from '@classail/web-core/router';
 import {
   Button,
   ErrorState,
@@ -16,13 +16,13 @@ import {
   Skel,
   StatusBadge,
   toast,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { LearnerShell } from '../../shells';
-import { useApiQuery } from '@aquora/web-core/query';
-import { api, errorMessage, isApiError } from '@aquora/web-core/api';
-import { useMe } from '@aquora/web-core/session';
+import { useApiQuery } from '@classail/web-core/query';
+import { api, errorMessage, isApiError } from '@classail/web-core/api';
+import { useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
-import { useT } from '@aquora/web-core/i18n';
+import { useT } from '@classail/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { findMyAssignment } from './data';
 

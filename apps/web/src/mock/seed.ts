@@ -1,4 +1,4 @@
-import { avatarFor } from '@aquora/ui';
+import { avatarFor } from '@classail/ui';
 import type {
   Account,
   AppNotification,

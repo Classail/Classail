@@ -75,22 +75,22 @@ Authorization: Bearer {{teacherToken}}
 ### Gửi một ảnh phiếu (F22). Đặt ảnh thử ở apps/api/http/samples/phieu.jpg (không commit ảnh có dữ liệu thật)
 POST {{baseUrl}}/paper-exams/{{examId}}/sheets
 Authorization: Bearer {{teacherToken}}
-Content-Type: multipart/form-data; boundary=AquoraBoundary
+Content-Type: multipart/form-data; boundary=ClassailBoundary
 
---AquoraBoundary
+--ClassailBoundary
 Content-Disposition: form-data; name="source"
 
 UPLOAD
---AquoraBoundary
+--ClassailBoundary
 Content-Disposition: form-data; name="clientUploadId"
 
 5f1d2c9e-8a7b-4c3d-9e2f-1a2b3c4d5e6f
---AquoraBoundary
+--ClassailBoundary
 Content-Disposition: form-data; name="image"; filename="phieu.jpg"
 Content-Type: image/jpeg
 
 < ./samples/phieu.jpg
---AquoraBoundary--
+--ClassailBoundary--
 
 ### Hàng chờ xem lại
 # @name sheets

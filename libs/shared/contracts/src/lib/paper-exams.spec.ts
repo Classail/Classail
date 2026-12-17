@@ -68,6 +68,12 @@ describe('paper sheet QR', () => {
       parsePaperSheetQr(paperSheetQrPayload(EXAM_ID, '20120001'))?.studentId,
     ).toBe('20120001');
     expect(parsePaperSheetQr('https://example.com')).toBeNull();
+    // Phiếu in trước khi đổi tên (tiền tố aquora:) vẫn đọc được.
+    expect(parsePaperSheetQr(`aquora:paper:1:${EXAM_ID}:20120001`)).toEqual({
+      spec: 1,
+      examId: EXAM_ID,
+      studentId: '20120001',
+    });
   });
 });
 

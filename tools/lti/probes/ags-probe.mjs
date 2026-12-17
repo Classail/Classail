@@ -15,7 +15,7 @@ const clientId = process.env.LTI_CLIENT_ID;
 const tokenUrl =
   process.env.LTI_PLATFORM_TOKEN_URL ??
   'http://localhost:8000/mod/lti/token.php';
-const kid = process.env.LTI_KEY_ID ?? 'aquora-dev-1';
+const kid = process.env.LTI_KEY_ID ?? 'classail-dev-1';
 const assertion = await new SignJWT({})
   .setProtectedHeader({ alg: 'RS256', kid })
   .setIssuer(clientId)

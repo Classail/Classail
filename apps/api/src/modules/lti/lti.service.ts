@@ -18,7 +18,7 @@ import {
   type LtiDeepLinkResponse,
   type LtiLaunchMode,
   type LtiTicketResult,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { Env } from '../../config/env.validation';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
@@ -137,7 +137,7 @@ export function emailInDomains(email: string, domains: string[]): boolean {
  * Quy tắc:
  * - Công tắc chung `feature_flags.lti` tắt (mặc định) thì login, launch, đổi vé, chọn nội dung trả 503 LTI_DISABLED và
  *   không gửi điểm; nền tảng bị tắt thì chỉ nền tảng đó bị chặn. Đọc database mỗi request nên bật tắt có hiệu lực ngay.
- * - Thiếu khoá của Aquora (LTI_PRIVATE_KEY, LTI_KEY_ID, LTI_TOOL_URL) thì 503 AUTH_NOT_CONFIGURED. JWKS luôn trả (rỗng
+ * - Thiếu khoá của Classail (LTI_PRIVATE_KEY, LTI_KEY_ID, LTI_TOOL_URL) thì 503 AUTH_NOT_CONFIGURED. JWKS luôn trả (rỗng
  *   khi thiếu khoá) để LMS đăng ký trước khi bật.
  * - Nền tảng tra theo `iss` + `client_id`; `deployment_id` phải nằm trong danh sách đã khai báo. id_token kiểm theo
  *   bảng mục 2.4 của báo cáo; state dùng một lần (lưu ở lti_sessions, xoá khi đọc).
@@ -148,9 +148,9 @@ export function emailInDomains(email: string, domains: string[]): boolean {
  *   Người học nếu chưa có dòng thành viên. Thành viên mới tính vào hạn mức gói như mời thành viên (RB-117): gói READ_ONLY
  *   trả 403 PLAN_READ_ONLY, đủ hạn mức trả 422 ORG_MEMBER_LIMIT, không thêm gì; người đã là thành viên không bị kiểm.
  *   Bài theo lớp còn mở thì thêm vào danh sách được giao; nhớ `sub` để gửi điểm.
- *   Giảng viên không được tự nâng quyền: mở màn theo dõi bài, trang Aquora tự kiểm chủ bài.
+ *   Giảng viên không được tự nâng quyền: mở màn theo dõi bài, trang Classail tự kiểm chủ bài.
  * - Chọn nội dung (Deep Linking): chỉ vai trò Instructor; chọn bài giao đang mở của chính mình; phản hồi ký bằng khoá
- *   của Aquora, cột điểm thang 10.
+ *   của Classail, cột điểm thang 10.
  * - Bài đóng: gửi Score `grade10` (số câu đúng / số câu chấm × 10, làm tròn 2 chữ số) cho người học đã mở hoạt động có
  *   cột điểm; chấm lại sau khi đóng thì gửi lại cho người được tăng điểm. Lỗi chỉ ghi log và lưu mã trả về.
  */
@@ -238,7 +238,7 @@ export class LtiService {
     return platform;
   }
 
-  /** GET /lti/jwks — khoá công khai của Aquora; luôn trả (rỗng khi thiếu khoá). */
+  /** GET /lti/jwks — khoá công khai của Classail; luôn trả (rỗng khi thiếu khoá). */
   jwks() {
     return this.keys.jwks();
   }
@@ -441,13 +441,16 @@ export class LtiService {
     await this.repo.linkUser(platform.id, launch.sub, account.id);
     if (launch.deepLinking) return this.startDeepLink(launch, account);
 
-    // aquora_assignment do Deep Linking gửi; assignment_id là tên cũ của bản thử.
+    // classail_assignment do Deep Linking gửi. aquora_assignment là tên trước 17/12/2026 (hoạt động Moodle đã thêm
+    // trước khi đổi tên vẫn mở được); assignment_id là tên cũ của bản thử.
     const assignmentId =
-      launch.custom['aquora_assignment'] ?? launch.custom['assignment_id'];
+      launch.custom['classail_assignment'] ??
+      launch.custom['aquora_assignment'] ??
+      launch.custom['assignment_id'];
     if (!assignmentId || !UUID_RE.test(assignmentId))
       throw new AppError(
         'VALIDATION_FAILED',
-        'Hoạt động trên LMS chưa gắn bài Classail (tham số aquora_assignment). Giảng viên chọn lại nội dung cho hoạt động.',
+        'Hoạt động trên LMS chưa gắn bài Classail (tham số classail_assignment). Giảng viên chọn lại nội dung cho hoạt động.',
       );
     const assignment = await this.repo.findAssignment(assignmentId);
     if (!assignment)
@@ -523,7 +526,7 @@ export class LtiService {
     }
   }
 
-  /** Ghép tài khoản Aquora: (nền tảng, sub) đã ghép, rồi theo email thuộc tên miền của nền tảng, rồi tạo mới. */
+  /** Ghép tài khoản Classail: (nền tảng, sub) đã ghép, rồi theo email thuộc tên miền của nền tảng, rồi tạo mới. */
   private async accountFor(launch: LtiLaunch): Promise<LtiAccountRow> {
     const { platform } = launch;
     const linked = await this.repo.findLinkedAccount(platform.id, launch.sub);
@@ -692,7 +695,7 @@ export class LtiService {
 
   /**
    * POST /lti/deep-links/{id}/response — giảng viên chọn một bài giao đang mở của mình. Ký LtiDeepLinkingResponse
-   * (Deep Linking 2.0 mục 4.5): một ltiResourceLink có custom `aquora_assignment` và cột điểm thang 10. Phiên chọn dùng
+   * (Deep Linking 2.0 mục 4.5): một ltiResourceLink có custom `classail_assignment` và cột điểm thang 10. Phiên chọn dùng
    * một lần.
    */
   async respondDeepLink(
@@ -736,8 +739,8 @@ export class LtiService {
           // Moodle chép vào mô tả hoạt động.
           text: 'Làm bài trên Classail. Điểm thang 10 tự về sổ điểm khi giảng viên đóng bài.',
           url: cfg.launchUrl,
-          custom: { aquora_assignment: assignmentId },
-          // LMS lấy scoreMaximum làm điểm tối đa của cột; Aquora gửi grade10 nên đặt 10.
+          custom: { classail_assignment: assignmentId },
+          // LMS lấy scoreMaximum làm điểm tối đa của cột; Classail gửi grade10 nên đặt 10.
           lineItem: {
             scoreMaximum: 10,
             label: assignment.title,
@@ -877,7 +880,7 @@ export class LtiService {
     return results;
   }
 
-  /** Access token AGS theo client credentials + client_assertion ký bằng khoá của Aquora (Security Framework 4.1). */
+  /** Access token AGS theo client credentials + client_assertion ký bằng khoá của Classail (Security Framework 4.1). */
   private async getAgsToken(
     cfg: LtiToolConfig,
     platform: LtiPlatformRow,

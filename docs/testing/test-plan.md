@@ -1,6 +1,6 @@
 # Kế hoạch kiểm thử bản phát hành v1.0
 
-Kế hoạch kiểm thử Aquora từ nay tới bản phát hành v1.0 ngày 25/12/2026. Nghiệp vụ theo `docs/brd/IAP_BRD_MVP_v1.0.md`; mọi test case dẫn mã BR, RB, AC, NFR của BRD. Test case nằm ở [test-cases/](test-cases/), cách chạy từng bộ tự động ở [e2e.md](e2e.md), [web-e2e.md](web-e2e.md), [ci-cd.md](ci-cd.md).
+Kế hoạch kiểm thử Classail từ nay tới bản phát hành v1.0 ngày 25/12/2026. Nghiệp vụ theo `docs/brd/IAP_BRD_MVP_v1.0.md`; mọi test case dẫn mã BR, RB, AC, NFR của BRD. Test case nằm ở [test-cases/](test-cases/), cách chạy từng bộ tự động ở [e2e.md](e2e.md), [web-e2e.md](web-e2e.md), [ci-cd.md](ci-cd.md).
 
 ## 1. Phạm vi
 
@@ -29,7 +29,7 @@ Bảy miền kỹ thuật, cộng kiểm thử chức năng theo mô-đun (mục
 ### 2.1. API và hợp đồng
 
 - Swagger và `docs/backend/rest-api.md` khớp hai chiều: route nào có trong API cũng có dòng trong tài liệu, không có dòng thừa hay trùng (`contract/openapi-vs-docs.spec.ts`).
-- Lỗi theo RFC 9457: `application/problem+json` đủ `type`, `title`, `status`, `code`; `code` thuộc `ERROR_CODES` của `@aquora/contracts`.
+- Lỗi theo RFC 9457: `application/problem+json` đủ `type`, `title`, `status`, `code`; `code` thuộc `ERROR_CODES` của `@classail/contracts`.
 - Luồng nghiệp vụ qua HTTP thật: live, bài giao, lớp, tổ chức, quyền truy cập chéo (các thư mục khác trong `apps/api-e2e/src`).
 - Đổi request hay response thì sửa `libs/shared/contracts`, `rest-api.md` và `apps/api/http/*.http` trong cùng PR (`AGENTS.md`); test hợp đồng đỏ khi quên tài liệu.
 

@@ -6,8 +6,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { SystemNoticeView } from '@aquora/contracts';
-import { ApiError } from '@aquora/web-core/api';
+import type { SystemNoticeView } from '@classail/contracts';
+import { ApiError } from '@classail/web-core/api';
 import SystemNotices, { toLocalInput } from './SystemNotices';
 
 // F72 (RB-120): màn thông báo hệ thống ở trang quản trị.

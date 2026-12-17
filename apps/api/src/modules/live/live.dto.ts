@@ -34,9 +34,9 @@ import {
   type LiveKind,
   type UpdateLiveRequest,
   type UpdateParticipantRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
-// Request DTO của mô-đun live. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// Request DTO của mô-đun live. Mỗi lớp `implements` kiểu ở @classail/contracts để không lệch hợp đồng.
 // DTO chỉ kiểm tra định dạng. Quy tắc theo trạng thái phiên (RB-06, RB-07, RB-36), độ dài tên sau khi trim
 // (RB-40, NAME_INVALID) và giá trị nhân vật có trong danh mục (RB-35) kiểm tra ở service.
 

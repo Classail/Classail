@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { Paginated, PublicQuizSummary } from '@aquora/contracts';
-import { api } from '@aquora/web-core/api';
+import type { Paginated, PublicQuizSummary } from '@classail/contracts';
+import { api } from '@classail/web-core/api';
 import { ExplorePage, PublicQuizSection } from './PublicQuizzes';
 
 // SCRUM-360: trang chủ phải tìm được quiz công khai (BR-GST-06) và luôn có lối sang Khám phá.
@@ -9,7 +9,7 @@ import { ExplorePage, PublicQuizSection } from './PublicQuizzes';
 const navigate = jest.fn();
 let search = new URLSearchParams();
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
@@ -22,7 +22,7 @@ jest.mock('../../shells', () => ({
 jest.mock('../../lib/useIsMobile', () => ({ useIsMobile: () => false }));
 jest.mock('./QuizCover', () => ({ QuizCover: () => null }));
 jest.mock('./QuizRating', () => ({ QuizRatingBadge: () => null }));
-jest.mock('@aquora/web-core/api', () => ({
+jest.mock('@classail/web-core/api', () => ({
   api: jest.fn(),
   errorMessage: (_e: unknown, fallback: string) => fallback,
   isApiError: () => false,

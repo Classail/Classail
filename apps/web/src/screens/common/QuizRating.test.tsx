@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react';
-import { useLocale } from '@aquora/web-core/i18n';
+import { useLocale } from '@classail/web-core/i18n';
 import { QuizRatingBadge, RateQuiz } from './QuizRating';
 
-jest.mock('@aquora/web-core/api', () => ({
+jest.mock('@classail/web-core/api', () => ({
   api: jest.fn(),
   errorMessage: (_e: unknown, fallback: string) => fallback,
 }));

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { AssignmentDetail } from '@aquora/contracts';
-import { Toaster } from '@aquora/ui';
-import { tr } from '@aquora/web-core/i18n';
-import { common } from '@aquora/web-core/i18n/messages/common';
+import type { AssignmentDetail } from '@classail/contracts';
+import { Toaster } from '@classail/ui';
+import { tr } from '@classail/web-core/i18n';
+import { common } from '@classail/web-core/i18n/messages/common';
 import { dAssignmentTracker } from '../../lib/i18n/messages/d-assignment-tracker';
 import { dViolations } from '../../lib/i18n/messages/d-violations';
 import AssignmentTracker from './AssignmentTracker';
@@ -12,7 +12,7 @@ import AssignmentTracker from './AssignmentTracker';
 const apiMock = jest.fn();
 let search = '';
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
@@ -38,8 +38,8 @@ jest.mock('../../shells', () => ({
   ),
 }));
 
-jest.mock('@aquora/web-core/api', () => {
-  const actual = jest.requireActual('@aquora/web-core/api');
+jest.mock('@classail/web-core/api', () => {
+  const actual = jest.requireActual('@classail/web-core/api');
   return { ...actual, api: (...a: unknown[]) => apiMock(...a) };
 });
 

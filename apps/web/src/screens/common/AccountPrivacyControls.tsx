@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import type { AccountDeletionCheck, AccountExport } from '@aquora/contracts';
-import { api, errorMessage } from '@aquora/web-core/api';
-import { useSession } from '@aquora/web-core/session';
-import { Button, Card, TextField } from '@aquora/ui';
-import { useT } from '@aquora/web-core/i18n';
+import type { AccountDeletionCheck, AccountExport } from '@classail/contracts';
+import { api, errorMessage } from '@classail/web-core/api';
+import { useSession } from '@classail/web-core/session';
+import { Button, Card, TextField } from '@classail/ui';
+import { useT } from '@classail/web-core/i18n';
 import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
 
 export function AccountPrivacyControls({ email }: { email: string }) {
@@ -26,7 +26,7 @@ export function AccountPrivacyControls({ email }: { email: string }) {
       );
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'aquora-my-data.json';
+      a.download = 'classail-my-data.json';
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {

@@ -13,7 +13,7 @@ Quiz trực tiếp và bài tự làm
 Phiên bản 0.6  
 Ngày 10 tháng 11 năm 2026
 
-Nhóm thực hiện  Aquora  
+Nhóm thực hiện  Classail  
 Giảng viên hướng dẫn  Trần Duy Hoàng
 
 # **Mục lục**
@@ -60,7 +60,7 @@ Mục 7 phân nhóm yêu cầu theo giáo viên, người học và khách. Mụ
 | **Phiên bản tài liệu** | 0.6 |
 | **Ngày cập nhật** | 10/11/2026 |
 | **Trạng thái** | Đã chốt Q01–Q13 (10/11/2026); dùng làm cơ sở xây dựng và nghiệm thu MVP |
-| **Nhóm thực hiện** | Aquora: Đinh Hoàng Nam (trưởng nhóm), Nguyễn Quốc Bảo, Nguyễn Trường Duy, Nguyễn Văn Hộp, \[họ tên thành viên thlam23\] |
+| **Nhóm thực hiện** | Classail: Đinh Hoàng Nam (trưởng nhóm), Nguyễn Quốc Bảo, Nguyễn Trường Duy, Nguyễn Văn Hộp, \[họ tên thành viên thlam23\] |
 | **Môn học hoặc đơn vị** | \[Điền theo đề tài thực tế\] |
 | **Giảng viên hướng dẫn** | Trần Duy Hoàng |
 | **Người duyệt phạm vi** | Đinh Hoàng Nam (chủ sản phẩm) |

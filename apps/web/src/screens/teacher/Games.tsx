@@ -2,17 +2,24 @@
 
 import { useState } from 'react';
 import { Grid3x3, Plus, Rows3 } from 'lucide-react';
-import type { GameKind } from '@aquora/contracts';
-import { useNavigate } from '@aquora/web-core/router';
+import type { GameKind } from '@classail/contracts';
+import { useNavigate } from '@classail/web-core/router';
 import { TeacherShell } from '../../shells';
-import { Badge, Button, Card, EmptyState, SkelTable, toast } from '@aquora/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  SkelTable,
+  toast,
+} from '@classail/ui';
 import { P } from '../../routes';
-import { errorMessage } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+import { errorMessage } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import { Gate } from './Gate';
 import { createGame, listGames } from './gameApi';
 import { dmy } from './format';
-import { tr, useT } from '@aquora/web-core/i18n';
+import { tr, useT } from '@classail/web-core/i18n';
 import { gGames } from '@/lib/i18n/messages/g-games';
 
 const KIND_ICON = { KEYWORD: Rows3, PICTURE: Grid3x3 } as const;

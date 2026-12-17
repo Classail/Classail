@@ -1,5 +1,5 @@
 import { ValidationError, ValidationPipe } from '@nestjs/common';
-import type { FieldError } from '@aquora/contracts';
+import type { FieldError } from '@classail/contracts';
 import { AppError } from '../errors/app-error';
 
 /** Câu tiếng Việt cho từng loại kiểm tra của class-validator; `n` là số trong câu mặc định (độ dài, giới hạn). */

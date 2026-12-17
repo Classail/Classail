@@ -15,10 +15,10 @@ import type {
   ResolveEssayPageRequest,
   ReviewEssayScriptRequest,
   UpdateEssayExamRequest,
-} from '@aquora/contracts';
-import { ESSAY_LIMITS } from '@aquora/contracts';
-import { api, downloadFile } from '@aquora/web-core/api';
-import { localeTag } from '@aquora/web-core/i18n';
+} from '@classail/contracts';
+import { ESSAY_LIMITS } from '@classail/contracts';
+import { api, downloadFile } from '@classail/web-core/api';
+import { localeTag } from '@classail/web-core/i18n';
 
 // Gọi API bài tự luận (F28, F30; BRD v0.9 BR-TEA-15, RB-75 đến RB-82). Endpoint: docs/backend/rest-api.md mục Essay exams.
 

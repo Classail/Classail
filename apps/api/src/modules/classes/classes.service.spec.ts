@@ -2,7 +2,7 @@ import { Test } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import type { ClassCodeLookup } from '@aquora/contracts';
+import type { ClassCodeLookup } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { IS_PUBLIC } from '../../common/auth/public.decorator';
 import { RATE_LIMIT_METADATA } from '../../common/http/rate-limit';

@@ -116,7 +116,7 @@ export default function ScanScreen() {
       <StateView
         kind="info"
         title="Cần quyền dùng camera"
-        text="Aquora dùng camera để chụp phiếu trả lời. Ảnh chỉ gửi tới máy chủ của trường để chấm."
+        text="Classail dùng camera để chụp phiếu trả lời. Ảnh chỉ gửi tới máy chủ của trường để chấm."
         actionLabel={permission.canAskAgain ? 'Cho phép camera' : 'Mở Cài đặt'}
         onAction={() =>
           permission.canAskAgain

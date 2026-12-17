@@ -1,6 +1,6 @@
 # Ba database: dev, staging, production
 
-Aquora dùng ba dự án Supabase tách biệt, mỗi môi trường một dự án. Tài liệu này giải thích từng database dùng vào việc gì, ai được ghi, và schema đi từ database này sang database khác thế nào. Cách lấy khoá và chuỗi kết nối: [supabase.md](supabase.md). Dựng staging: `docs/staging.md` (SCRUM-17).
+Classail dùng ba dự án Supabase tách biệt, mỗi môi trường một dự án. Tài liệu này giải thích từng database dùng vào việc gì, ai được ghi, và schema đi từ database này sang database khác thế nào. Cách lấy khoá và chuỗi kết nối: [supabase.md](supabase.md). Dựng staging: `docs/staging.md` (SCRUM-17).
 
 **Nguyên tắc:** chỉ **schema** (các tệp trong `apps/api/prisma/migrations`) đi qua cả ba database. **Dữ liệu không bao giờ được chép** từ database này sang database khác. Dữ liệu test sinh ra khi phát triển nằm lại ở dev, không lên production.
 
@@ -14,7 +14,7 @@ code → PR → main ──────────────► Dev         t
 
 Bộ e2e trong CI không dùng database nào ở trên: mỗi lần chạy có một Postgres tạm, chạy xong thì bỏ (`docs/testing/e2e.md`).
 
-## 1. Dev: `aquora-dev`
+## 1. Dev: `classail-dev`
 
 **Tác dụng:** nơi cả nhóm viết code hằng ngày. API chạy trên máy từng người (`pnpm nx serve api`) nối vào đây.
 
@@ -31,7 +31,7 @@ Bộ e2e trong CI không dùng database nào ở trên: mỗi lần chạy có m
 - Ai sắp chạy lệnh ghi lớn (migration, `db-seed`, xoá dữ liệu) thì báo nhóm trước. Agent AI phải hỏi người dùng trước (`AGENTS.md`).
 - Migration của nhánh chưa merge chỉ thử trên Postgres trên máy (`npx supabase start` hoặc container như e2e), không chạy lên dev. Lỡ chạy thì báo nhóm.
 
-## 2. Staging: `aquora-staging`
+## 2. Staging: `classail-staging`
 
 **Tác dụng:** bản sao gần giống production nhất. Luôn chạy đúng code của `main`, do workflow `deploy-staging` tự deploy sau mỗi lần merge.
 
@@ -50,7 +50,7 @@ Bộ e2e trong CI không dùng database nào ở trên: mỗi lần chạy có m
 - Dữ liệu là seed HCMUS và dữ liệu do người kiểm thử tạo.
 - Không ai trỏ `apps/api/.env` trên máy cá nhân vào staging. Khoá của staging chỉ nằm trên Render và trong GitHub Environment `staging`.
 
-## 3. Production: `aquora-prod`
+## 3. Production: `classail-prod`
 
 **Tác dụng:** dữ liệu thật của pilot: tài khoản giáo viên và sinh viên HCMUS, quiz, lớp, kết quả.
 
@@ -95,5 +95,5 @@ Bộ e2e trong CI không dùng database nào ở trên: mỗi lần chạy có m
 - Gói Free của Supabase chỉ cho **2 dự án chạy cùng lúc**: dev và staging đã đủ hai. Khi tạo production, chọn một trong hai cách:
   - Nâng một dự án lên gói Pro (khoảng 25 USD/tháng). Gói này có thêm sao lưu hằng ngày, đúng thứ NFR-06 cần cho production.
   - Tạm dừng (pause) dev trong những ngày pilot, khi nhóm đã ngừng phát triển nhiều.
-- Dự án dev hiện tại là một dự án Supabase có sẵn được dùng lại, tên hiển thị cũ không phải `aquora-dev`. Đổi tên ở **Settings → General**; mã dự án và chuỗi kết nối giữ nguyên nên không ảnh hưởng `.env` của ai.
+- Dự án dev hiện tại là một dự án Supabase có sẵn được dùng lại, tên hiển thị cũ không phải `classail-dev`. Đổi tên ở **Settings → General**; mã dự án và chuỗi kết nối giữ nguyên nên không ảnh hưởng `.env` của ai.
 - Thứ tự tạo: staging ngay khi dựng staging (SCRUM-17); production trước pilot, cùng lúc chốt chính sách dữ liệu.

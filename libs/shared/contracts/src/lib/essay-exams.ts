@@ -245,15 +245,16 @@ export function essaySheetQrPayload(
   page: number,
   studentId?: string,
 ): string {
-  return `aquora:essay:${ESSAY_SHEET_SPEC_VERSION}:${examId}:${page}${studentId ? `:${studentId}` : ''}`;
+  return `classail:essay:${ESSAY_SHEET_SPEC_VERSION}:${examId}:${page}${studentId ? `:${studentId}` : ''}`;
 }
 
 export function parseEssaySheetQr(
   payload: string,
 ): { spec: number; examId: Id; page: number; studentId: string | null } | null {
-  const m = /^aquora:essay:(\d+):([0-9a-f-]{36}):(\d{1,2})(?::(\d{8}))?$/i.exec(
-    payload,
-  );
+  const m =
+    /^(?:classail|aquora):essay:(\d+):([0-9a-f-]{36}):(\d{1,2})(?::(\d{8}))?$/i.exec(
+      payload,
+    );
   if (!m) return null;
   return {
     spec: Number(m[1]),

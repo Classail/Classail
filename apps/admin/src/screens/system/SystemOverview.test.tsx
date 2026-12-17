@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { OverviewTrendPoint, SystemOverview } from '@aquora/contracts';
-import { ApiError } from '@aquora/web-core/api';
+import type { OverviewTrendPoint, SystemOverview } from '@classail/contracts';
+import { ApiError } from '@classail/web-core/api';
 import SystemOverviewScreen from './SystemOverview';
 
 const overviewFn = jest.fn();
 const trendsFn = jest.fn();
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({
     to,
     children,

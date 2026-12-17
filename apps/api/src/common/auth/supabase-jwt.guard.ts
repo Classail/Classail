@@ -14,7 +14,7 @@ import {
   type JWTVerifyGetKey,
 } from 'jose';
 import type { Env } from '../../config/env.validation';
-import { LEGAL_TERMS_VERSION } from '@aquora/contracts';
+import { LEGAL_TERMS_VERSION } from '@classail/contracts';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AppError } from '../errors/app-error';
 import type { AuthUser } from './auth-user';

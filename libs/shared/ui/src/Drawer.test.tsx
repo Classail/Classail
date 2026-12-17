@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useLocale } from '@aquora/web-core/i18n';
+import { useLocale } from '@classail/web-core/i18n';
 import { AriaProvider } from './AriaProvider';
 import { Drawer } from './Drawer';
 

@@ -6,7 +6,7 @@ import {
   type LiveForm,
   type AnyQuestionSnapshot,
   type QuestionSnapshot,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 
 describe('Biểu mẫu live lớp (F13)', () => {
   const form: LiveForm = {
@@ -465,7 +465,7 @@ describe('LiveService', () => {
   describe('F19: câu hỏi đa dạng', () => {
     const cases: {
       question: AnyQuestionSnapshot;
-      response: import('@aquora/contracts').AnswerValue;
+      response: import('@classail/contracts').AnswerValue;
       points: number;
     }[] = [
       {
@@ -3452,7 +3452,7 @@ describe('LiveService', () => {
         await expect(
           service.answer(session().id, 'token', 0, {
             choice,
-            response: response as import('@aquora/contracts').AnswerValue,
+            response: response as import('@classail/contracts').AnswerValue,
           }),
         ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
         expect(insertAnswerIfAbsent).not.toHaveBeenCalled();

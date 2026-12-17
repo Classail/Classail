@@ -24,10 +24,10 @@ import {
   type ResendActivationRequest,
   type UpdateMemberRequest,
   type UpdateOrganizationRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
-// Request DTO của mô-đun organizations. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// Request DTO của mô-đun organizations. Mỗi lớp `implements` kiểu ở @classail/contracts để không lệch hợp đồng.
 // Quy tắc nghiệp vụ (RB-44, hạn lời mời, phân loại email) kiểm tra ở service và policy, không ở đây.
 
 const trim = ({ value }: TransformFnParams): unknown =>

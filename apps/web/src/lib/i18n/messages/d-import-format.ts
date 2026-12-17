@@ -1,4 +1,4 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
 /** Trang mẫu định dạng file nhập câu hỏi (ImportFormatGuide.tsx). */
 export const dImportFormat = defineMessages(

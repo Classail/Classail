@@ -1,4 +1,4 @@
-import type { ClassSummary, Paginated } from '@aquora/contracts';
+import type { ClassSummary, Paginated } from '@classail/contracts';
 import { Link, Redirect, Stack } from 'expo-router';
 import {
   Alert,
@@ -113,14 +113,14 @@ export default function ClassesScreen() {
             style={[text.muted, styles.version]}
             accessibilityLabel={`Phiên bản ${appVersionLabel()}`}
           >
-            Aquora Giảng viên {appVersionLabel()}
+            Classail Giảng viên {appVersionLabel()}
           </Text>
         }
         ListEmptyComponent={
           <StateView
             kind="empty"
             title="Chưa có lớp nào"
-            text="Tạo lớp và nhập danh sách sinh viên trên trang web Aquora, rồi kéo xuống để tải lại."
+            text="Tạo lớp và nhập danh sách sinh viên trên trang web Classail, rồi kéo xuống để tải lại."
           />
         }
         renderItem={({ item }) => (

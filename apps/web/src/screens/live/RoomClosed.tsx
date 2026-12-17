@@ -1,16 +1,16 @@
 'use client';
 
-import { useSearchParams } from '@aquora/web-core/router';
+import { useSearchParams } from '@classail/web-core/router';
 import { GuestShell } from '../../shells';
 import {
   Button,
   IllBoatAshore,
   IllEmptyRoomPlate,
   IllRoomPlate,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
 import { CenterMessage } from './common';
-import { useT } from '@aquora/web-core/i18n';
+import { useT } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 
 /** G-07 Phòng đã kết thúc / không nhận / không tồn tại. */

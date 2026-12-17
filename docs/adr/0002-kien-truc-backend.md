@@ -28,7 +28,7 @@ NestJS (apps/api) — nơi duy nhất chứa quy tắc nghiệp vụ và kiểm 
                                      │
 Supabase: Postgres + Auth (Realtime, Storage chưa dùng ở MVP)
 
-libs/shared/contracts (@aquora/contracts): enum, kiểu request/response, mã lỗi — frontend và backend cùng import
+libs/shared/contracts (@classail/contracts): enum, kiểu request/response, mã lỗi — frontend và backend cùng import
 ```
 
 Nguyên tắc:
@@ -145,7 +145,7 @@ apps/web/src/
 | **Container / Presentational** | `screens/` lấy dữ liệu qua hook; `ui/`, `shells/` chỉ nhận props                                                                                     |
 | **Adapter**                    | `data/` có cùng tên hook cho bản mock và bản API, chọn theo biến môi trường; màn hình không biết nguồn dữ liệu                                       |
 | **Server state tách UI state** | Dữ liệu máy chủ ở TanStack Query (cache, tải lại, trạng thái đang tải và lỗi); Zustand chỉ giữ trạng thái giao diện (giao diện đang dùng, bảng Demo) |
-| **API client có kiểu**         | Kiểu request/response import từ `@aquora/contracts`; lỗi `ApiError` mang `code` để màn hình hiện đúng thông báo                                      |
+| **API client có kiểu**         | Kiểu request/response import từ `@classail/contracts`; lỗi `ApiError` mang `code` để màn hình hiện đúng thông báo                                    |
 
 Phần này thuộc frontend, làm sau khi các mô-đun backend có endpoint chạy được.
 
@@ -162,11 +162,11 @@ Phần này thuộc frontend, làm sau khi các mô-đun backend có endpoint ch
 | -------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Truy cập dữ liệu     | **Prisma** nối Supabase Postgres qua pooler (schema, migration, kiểu TypeScript sinh tự động)      | Drizzle (nhẹ hơn, ít tài liệu tiếng Việt hơn); `supabase-js` gọi PostgREST (nghiệp vụ dễ bị kéo sang RLS, khó giao dịch) |
 | Đăng nhập            | **Frontend gọi Supabase Auth trực tiếp**; NestJS chỉ xác thực JWT bằng JWKS và đọc bảng `accounts` | NestJS bọc mọi endpoint đăng ký, đăng nhập (thêm việc, trùng chức năng Supabase)                                         |
-| Kiểm tra dữ liệu vào | **class-validator** trong `<m>.dto.ts`, lớp DTO `implements` kiểu ở `@aquora/contracts`            | zod dùng chung FE/BE (`nestjs-zod`): ít trùng lặp hơn, thêm thư viện                                                     |
+| Kiểm tra dữ liệu vào | **class-validator** trong `<m>.dto.ts`, lớp DTO `implements` kiểu ở `@classail/contracts`          | zod dùng chung FE/BE (`nestjs-zod`): ít trùng lặp hơn, thêm thư viện                                                     |
 | Khách live           | Vào phòng nhận `participantToken` (ký bởi máy chủ), gửi kèm header `X-Participant-Token`           | Bắt khách tạo phiên ẩn danh trên Supabase                                                                                |
 
 ## 7. Rủi ro đã thấy
 
 - **Lộ đáp án qua quiz công khai.** Tự chơi phải cho biết đáp án đúng sau mỗi câu (RB-45). Nếu giáo viên vừa công khai vừa giao bài cùng một quiz, người học có thể tự chơi để biết đáp án. Đề xuất: máy chủ chấm từng câu khi tự chơi thay vì gửi cả bộ đáp án, và trang xuất bản cảnh báo khi quiz đang có hoạt động mở. Cần chủ dự án quyết thêm có ẩn quiz khỏi danh sách công khai khi đang có hoạt động mở hay không.
 - **Email mặc định của Supabase bị giới hạn số lượng mỗi giờ**, chỉ đủ khi phát triển. Trước pilot cần SMTP riêng (xem `docs/backend/supabase.md`).
-- `USER_ROLES = ['TEACHER', 'LEARNER']` cũ trong `@aquora/contracts` đã thay bằng `ORG_ROLES` (Quản trị, Giảng viên, Người học trong tổ chức) khi dựng khung.
+- `USER_ROLES = ['TEACHER', 'LEARNER']` cũ trong `@classail/contracts` đã thay bằng `ORG_ROLES` (Quản trị, Giảng viên, Người học trong tổ chức) khi dựng khung.

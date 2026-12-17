@@ -1,7 +1,7 @@
-import type { NotificationView } from '@aquora/contracts';
+import type { NotificationView } from '@classail/contracts';
 import type { Notification } from '../../generated/prisma/client';
 
-// Đổi bản ghi database sang response ở @aquora/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
+// Đổi bản ghi database sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 
 /** read suy từ readAt; không trả accountId ra ngoài. */
 export function toNotificationView(n: Notification): NotificationView {

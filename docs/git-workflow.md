@@ -1,4 +1,4 @@
-# Git workflow — Aquora
+# Git workflow — Classail
 
 Quy ước làm việc với git/GitHub cho repo này. Áp dụng cho cả người và AI agent (Claude Code, Codex, Cursor, …).
 

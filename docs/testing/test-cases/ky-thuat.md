@@ -1,6 +1,6 @@
 # Test case: Kỹ thuật (hợp đồng API, database, CI/CD)
 
-Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. Hợp đồng API gồm tiền tố `/api/v1`, Swagger, dạng lỗi RFC 9457 kèm `code`, mã lỗi trong `@aquora/contracts`, phân trang và kiểm tra đầu vào DTO. Database gồm migration, seed, RLS, ràng buộc và chỉ mục. CI/CD gồm các workflow trong `.github/workflows`. Tài khoản mẫu lấy từ seed: Nguyễn Thu Hà `ha.nt@hcmus.edu.vn` (giảng viên HCMUS, chủ quiz và lớp mẫu), Lê Quang Vinh `vinh.lq@hcmus.edu.vn` (quản trị tổ chức HCMUS), Trần Minh `minh.tran@hcmus.edu.vn` (người học lớp A), Phạm Quang Huy `huy.pq@hcmus.edu.vn` (giảng viên B), Đội vận hành Classail `vanhanh@hcmus.edu.vn` (quản trị nền tảng). Kiểm ở mức API e2e dùng Postgres tạm (`postgres:17-alpine`, cổng 55432 trên máy hoặc service của job CI), API chạy với `AUTH_DEV_BYPASS=true` và header `X-Dev-Account-Id` (Hà là `0b000000-0000-4000-8000-000000000001`). Dữ liệu cần có: đã chạy `api:db-migrate`, `api:db-seed` và fixtures của `apps/api-e2e`. Ca CI/CD cần quyền ghi repo trên một nhánh thử, quyền xem environment `staging` và `production`. Không chạy lệnh ghi lên Supabase dev dùng chung.
+Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. Hợp đồng API gồm tiền tố `/api/v1`, Swagger, dạng lỗi RFC 9457 kèm `code`, mã lỗi trong `@classail/contracts`, phân trang và kiểm tra đầu vào DTO. Database gồm migration, seed, RLS, ràng buộc và chỉ mục. CI/CD gồm các workflow trong `.github/workflows`. Tài khoản mẫu lấy từ seed: Nguyễn Thu Hà `ha.nt@hcmus.edu.vn` (giảng viên HCMUS, chủ quiz và lớp mẫu), Lê Quang Vinh `vinh.lq@hcmus.edu.vn` (quản trị tổ chức HCMUS), Trần Minh `minh.tran@hcmus.edu.vn` (người học lớp A), Phạm Quang Huy `huy.pq@hcmus.edu.vn` (giảng viên B), Đội vận hành Classail `vanhanh@hcmus.edu.vn` (quản trị nền tảng). Kiểm ở mức API e2e dùng Postgres tạm (`postgres:17-alpine`, cổng 55432 trên máy hoặc service của job CI), API chạy với `AUTH_DEV_BYPASS=true` và header `X-Dev-Account-Id` (Hà là `0b000000-0000-4000-8000-000000000001`). Dữ liệu cần có: đã chạy `api:db-migrate`, `api:db-seed` và fixtures của `apps/api-e2e`. Ca CI/CD cần quyền ghi repo trên một nhánh thử, quyền xem environment `staging` và `production`. Không chạy lệnh ghi lên Supabase dev dùng chung.
 
 ## Tóm tắt
 
@@ -80,7 +80,7 @@ Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. H
   1. Mở `http://localhost:3333/api/docs`.
   2. Gọi `GET /api/docs-json`.
   3. Đọc `components.securitySchemes` và `servers`, `paths` trong JSON.
-- Kết quả mong đợi: Bước 1 trả 200, trang Swagger UI có tiêu đề "Aquora API". Bước 2 trả JSON OpenAPI 3 hợp lệ. Có ba scheme `supabase` (bearer JWT), `participant` (header `X-Participant-Token`), `dev-account` (header `X-Dev-Account-Id`). Mọi đường dẫn bắt đầu bằng `/api/v1/`.
+- Kết quả mong đợi: Bước 1 trả 200, trang Swagger UI có tiêu đề "Classail API". Bước 2 trả JSON OpenAPI 3 hợp lệ. Có ba scheme `supabase` (bearer JWT), `participant` (header `X-Participant-Token`), `dev-account` (header `X-Dev-Account-Id`). Mọi đường dẫn bắt đầu bằng `/api/v1/`.
 
 ## TC-TEC-003: Swagger khớp danh sách endpoint trong rest-api.md
 
@@ -107,7 +107,7 @@ Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. H
 - Bước:
   1. Ném `AppError('ASSIGNMENT_CLOSED', 'Bài đã đóng, không lưu thêm được.')` qua `ProblemDetailsFilter`.
   2. Lặp với `NOT_OWNER`, `CLASS_NOT_FOUND`, `INVITATION_EXPIRED`.
-- Kết quả mong đợi: Bước 1 trả 409, `Content-Type: application/problem+json`, body đúng `{ type: "https://aquora.vn/errors/assignment-closed", title: "Trạng thái hiện tại không cho phép", status: 409, code: "ASSIGNMENT_CLOSED", detail: "Bài đã đóng, không lưu thêm được." }`. Bước 2 lần lượt trả 403, 404, 410 với `code` tương ứng.
+- Kết quả mong đợi: Bước 1 trả 409, `Content-Type: application/problem+json`, body đúng `{ type: "https://classail.live/errors/assignment-closed", title: "Trạng thái hiện tại không cho phép", status: 409, code: "ASSIGNMENT_CLOSED", detail: "Bài đã đóng, không lưu thêm được." }`. Bước 2 lần lượt trả 403, 404, 410 với `code` tương ứng.
 
 ## TC-TEC-005: 400 VALIDATION_FAILED có lỗi theo trường
 
@@ -257,8 +257,8 @@ Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. H
 - Tự động: Đã có: `libs/shared/contracts/src/lib/statuses.spec.ts` (error codes / has no duplicates)
 - Tiền điều kiện: Không cần database.
 - Bước:
-  1. Chạy test của `@aquora/contracts`.
-  2. Chạy typecheck của `api` và `@aquora/web-core`.
+  1. Chạy test của `@classail/contracts`.
+  2. Chạy typecheck của `api` và `@classail/web-core`.
   3. So các mã ở bảng "Lỗi" mục 1 của `docs/backend/rest-api.md` với `ERROR_CODES`.
 - Kết quả mong đợi: `ERROR_CODES` không có mã trùng. Thêm một mã vào `ERROR_CODES` mà không thêm vào `ERROR_HTTP_STATUS` (`apps/api/src/common/errors/app-error.ts`) hay `ERROR_MESSAGES_EN` (`libs/shared/web-core/src/i18n/errors.ts`) thì typecheck đỏ. Mọi mã trong bảng tài liệu có trong `ERROR_CODES`.
 
@@ -287,7 +287,7 @@ Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. H
 - Tự động: Ứng viên: API e2e
 - Tiền điều kiện: Fixtures e2e có bài giao A đang mở và một phiên live đang chạy của Hà.
 - Bước:
-  1. Sinh JSON Schema từ kiểu `MeResponse`, `Paginated<QuizSummary>`, `PublicQuizDetail`, `AttemptView`, `LiveHostView`, `ParticipantStateView` trong `@aquora/contracts`.
+  1. Sinh JSON Schema từ kiểu `MeResponse`, `Paginated<QuizSummary>`, `PublicQuizDetail`, `AttemptView`, `LiveHostView`, `ParticipantStateView` trong `@classail/contracts`.
   2. Gọi `GET /api/v1/me`, `GET /api/v1/quizzes`, `GET /api/v1/public-quizzes/<id>`, `GET /api/v1/attempts/<id>` (Trần Minh), trạng thái live của khách.
   3. Kiểm từng response với schema.
 - Kết quả mong đợi: Mọi response khớp schema, khoá viết camelCase, ID là UUID, thời gian dạng ISO 8601 UTC kết thúc bằng `Z`. Response của lượt làm và live có `serverTime`. Response của người làm và khách không có `correctIndex`, đáp án đúng hay giải thích trước khi công bố.
@@ -313,7 +313,7 @@ Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. H
 - Loại: Dữ liệu
 - Mức: API e2e
 - Tự động: Đã có: `.github/workflows/ci.yml` (job main, bước e2e: `api:db-generate`, `api:db-migrate`, `api:db-seed` trên service `postgres:17-alpine` mới)
-- Tiền điều kiện: Container `postgres:17-alpine` mới, database `aquora_e2e` rỗng, không có schema `auth`.
+- Tiền điều kiện: Container `postgres:17-alpine` mới, database `classail_e2e` rỗng, không có schema `auth`.
 - Bước:
   1. Đặt `DATABASE_URL` và `DIRECT_URL` trỏ container.
   2. Chạy `pnpm nx run api:db-migrate`.
@@ -539,9 +539,9 @@ Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. H
 - Loại: Chức năng
 - Mức: Kiểm tay
 - Tự động: Kiểm tay
-- Tiền điều kiện: Docker trên máy; container `aquora-e2e-pg` ở cổng 55432.
+- Tiền điều kiện: Docker trên máy; container `classail-e2e-pg` ở cổng 55432.
 - Bước:
-  1. Chạy `pnpm nx run api-e2e:e2e` với `E2E_STRICT=true`, `DATABASE_URL=postgresql://postgres@localhost:55432/aquora_e2e`.
+  1. Chạy `pnpm nx run api-e2e:e2e` với `E2E_STRICT=true`, `DATABASE_URL=postgresql://postgres@localhost:55432/classail_e2e`.
   2. Tạm đổi thân một hàm service thành `throw new NotImplementedException('TODO(SCRUM-xx)')`, chạy lại.
   3. Chạy với `E2E_DATABASE_URL` trỏ một host không phải localhost và không đặt `E2E_ALLOW_REMOTE_DB`.
   4. Chạy bước 1 hai lần liên tiếp.
@@ -573,7 +573,7 @@ Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. H
 - Tiền điều kiện: Environment `staging` có `STAGING_DIRECT_URL`, `RENDER_DEPLOY_HOOK_URL`, `STAGING_API_URL`; một PR có migration mới vừa merge vào `main`.
 - Bước:
   1. Theo dõi CI trên `main` rồi workflow `deploy-staging`.
-  2. Kiểm GHCR có image `ghcr.io/<owner>/aquora-api:<sha>`.
+  2. Kiểm GHCR có image `ghcr.io/<owner>/classail-api:<sha>`.
   3. Kiểm `_prisma_migrations` trên database staging.
   4. Gọi `GET <STAGING_API_URL>/api/v1/health`.
   5. Chạy image trên máy: `docker run` với biến môi trường tối thiểu, đọc `whoami` trong container và liệt kê `/app`.
@@ -622,7 +622,7 @@ Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. H
   1. `deploy-staging`, Run workflow với `sha` của A.
   2. `deploy-production`, Run workflow với tag của A, Approve.
   3. Đọc tên image đang chạy trên Render, nhánh `release`, `_prisma_migrations` của hai database.
-- Kết quả mong đợi: Bước 1 bỏ qua build (image đã có), bước migrate không áp gì, API staging trả health ổn. Bước 2 deploy lại image `aquora-api:<sha A>`, nhánh `release` lùi về A, Vercel build lại web từ A. Bước 3 database không bị hoàn tác migration; dữ liệu ghi bởi bản B còn nguyên.
+- Kết quả mong đợi: Bước 1 bỏ qua build (image đã có), bước migrate không áp gì, API staging trả health ổn. Bước 2 deploy lại image `classail-api:<sha A>`, nhánh `release` lùi về A, Vercel build lại web từ A. Bước 3 database không bị hoàn tác migration; dữ liệu ghi bởi bản B còn nguyên.
 - Ghi chú: code hiện cho `deploy-staging` chạy tay với bất kỳ SHA nào, không kiểm commit nằm trên `main` như `deploy-production`.
 
 ## TC-TEC-043: Production không có bypass, đăng nhập nhanh, seed

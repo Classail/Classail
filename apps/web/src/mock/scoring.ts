@@ -1,4 +1,4 @@
-import { POINTS_PER_CORRECT } from '@aquora/contracts';
+import { POINTS_PER_CORRECT } from '@classail/contracts';
 import type { Attempt, LiveSession, Question } from './types';
 
 /** RB-17: mỗi câu đúng POINTS_PER_CORRECT (100) điểm, dùng chung với backend; độ chính xác = đúng / tổng số câu × 100, làm tròn 2 chữ số. */

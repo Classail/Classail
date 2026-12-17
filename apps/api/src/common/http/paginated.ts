@@ -7,7 +7,7 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { PageQuery, Paginated } from '@aquora/contracts';
+import type { PageQuery, Paginated } from '@classail/contracts';
 import type { Response } from 'express';
 import { type Observable, tap } from 'rxjs';
 
@@ -16,7 +16,7 @@ export const DEFAULT_PAGE_SIZE = 20;
 /** Các header phản hồi mà trình duyệt khác origin được đọc qua CORS (main.ts). */
 export const CORS_EXPOSED_HEADERS = ['Retry-After', 'Location'];
 
-export const CREATED_LOCATION_METADATA = 'aquora:created-location';
+export const CREATED_LOCATION_METADATA = 'classail:created-location';
 
 /**
  * Gắn lên route `POST` tạo tài nguyên đơn có đường dẫn `GET` theo `id` (rest-api.md mục 1).

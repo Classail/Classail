@@ -14,18 +14,18 @@ let me: {
   termsAcceptedVersion: null,
 };
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Navigate: () => null,
   useLocation: () => ({ pathname, search: '' }),
 }));
-jest.mock('@aquora/web-core/session', () => ({
+jest.mock('@classail/web-core/session', () => ({
   useMe: () => me,
   useSession: (pick: (s: { load: () => Promise<null> }) => unknown) =>
     pick({ load: async () => null }),
   isAdminAccount: () => false,
   canTeachClasses: () => false,
 }));
-jest.mock('@aquora/web-core/api', () => ({
+jest.mock('@classail/web-core/api', () => ({
   api: jest.fn(),
   errorMessage: () => '',
 }));

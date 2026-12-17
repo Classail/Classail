@@ -8,17 +8,17 @@ import {
   type QuizReportReason,
   type QuizReportReceipt,
   type ReportQuizRequest,
-} from '@aquora/contracts';
-import { Button, Dialog, Radio, TextArea, toast } from '@aquora/ui';
+} from '@classail/contracts';
+import { Button, Dialog, Radio, TextArea, toast } from '@classail/ui';
 import {
   api,
   errorMessage,
   fieldErrors,
   isApiError,
-} from '@aquora/web-core/api';
-import { tr, useT } from '@aquora/web-core/i18n';
+} from '@classail/web-core/api';
+import { tr, useT } from '@classail/web-core/i18n';
 import { report } from '../../lib/i18n/messages/report';
-import { useMe } from '@aquora/web-core/session';
+import { useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
 
 /**

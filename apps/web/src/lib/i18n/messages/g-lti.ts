@@ -1,6 +1,6 @@
-import { defineMessages } from '@aquora/web-core/i18n';
+import { defineMessages } from '@classail/web-core/i18n';
 
-/** Mở Aquora từ LMS qua LTI 1.3 (F95): trang nhận vé /lti/launch và hộp chọn bài /lti/deep-link. */
+/** Mở Classail từ LMS qua LTI 1.3 (F95): trang nhận vé /lti/launch và hộp chọn bài /lti/deep-link. */
 export const gLti = defineMessages(
   {
     launch: {
@@ -23,7 +23,7 @@ export const gLti = defineMessages(
         'Thiếu mã phiên chọn bài. Đóng hộp này rồi chọn nội dung lần nữa.',
       empty:
         'Bạn chưa có bài nào đang mở. Giao bài trên Classail trước, rồi chọn nội dung lần nữa.',
-      openAquora: 'Mở Classail để giao bài',
+      openClassail: 'Mở Classail để giao bài',
       noClass: 'Giao bằng link',
       submitted: '{done}/{total} đã nộp',
       pick: 'Thêm vào {platform}',
@@ -54,7 +54,7 @@ export const gLti = defineMessages(
         'The selection session is missing. Close this window and choose content again.',
       empty:
         "You don't have any open assignments. Assign a quiz on Classail first, then choose content again.",
-      openAquora: 'Open Classail to assign a quiz',
+      openClassail: 'Open Classail to assign a quiz',
       noClass: 'Shared by link',
       submitted: '{done}/{total} submitted',
       pick: 'Add to {platform}',

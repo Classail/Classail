@@ -1147,7 +1147,7 @@
       animation: aq-fade-in 150ms ease-in reverse !important;
     }
   }
-  /* Hàng đầu drawer: logo kèm chữ Aquora 24px và nút Đóng 44×44 (thay nút nhập PIN và nút thu gọn của thanh bên Web). */
+  /* Hàng đầu drawer: logo kèm chữ Classail 24px và nút Đóng 44×44 (thay nút nhập PIN và nút thu gọn của thanh bên Web). */
   .mdrawer-head {
     display: flex;
     align-items: center;

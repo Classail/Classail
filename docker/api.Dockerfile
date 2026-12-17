@@ -1,5 +1,5 @@
 # Image chạy thật của API (staging, sau này pilot). Không dùng cho phát triển (xem dev.Dockerfile).
-# Build từ gốc repo: docker build -f docker/api.Dockerfile -t aquora-api .
+# Build từ gốc repo: docker build -f docker/api.Dockerfile -t classail-api .
 # Biến môi trường (DATABASE_URL, SUPABASE_*, WEB_ORIGIN…) truyền lúc chạy, không đưa vào image.
 # Migration không chạy trong container: workflow deploy-staging chạy `prisma migrate deploy` trước khi deploy.
 
@@ -14,7 +14,7 @@ ENV NX_DAEMON=false NX_NO_CLOUD=true CI=true
 WORKDIR /repo
 COPY . .
 RUN pnpm install --frozen-lockfile
-# prune = build (webpack, gồm prisma generate) + dist/package.json + lockfile rút gọn + @aquora/contracts.
+# prune = build (webpack, gồm prisma generate) + dist/package.json + lockfile rút gọn + @classail/contracts.
 RUN pnpm nx run api:prune --skip-nx-cache
 
 # ---------- Runtime: chỉ dist và phụ thuộc production ----------

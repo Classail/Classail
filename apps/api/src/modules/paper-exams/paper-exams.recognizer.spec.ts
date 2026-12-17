@@ -5,7 +5,7 @@ import {
   paperSheetGeometry,
   paperSheetQrPayload,
   type PaperSheetLayout,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { isAmbiguous, SharpSheetRecognizer } from './paper-exams.recognizer';
 import { extractScannedPages } from './paper-exams.scan-pdf';
 import {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Search, Users } from 'lucide-react';
-import type { Paginated, PublicQuizSummary } from '@aquora/contracts';
+import type { Paginated, PublicQuizSummary } from '@classail/contracts';
 import {
   Button,
   Card,
@@ -12,14 +12,14 @@ import {
   IllNoResults,
   Skel,
   TextField,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { PublicShell } from '../../shells';
-import { api } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useNavigate, useSearchParams } from '@aquora/web-core/router';
+import { api } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { useNavigate, useSearchParams } from '@classail/web-core/router';
 import { P } from '../../routes';
 import { useIsMobile } from '../../lib/useIsMobile';
-import { localeTag, useT } from '@aquora/web-core/i18n';
+import { localeTag, useT } from '@classail/web-core/i18n';
 import { QuizCover } from './QuizCover';
 import { QuizRatingBadge } from './QuizRating';
 import { PlayQuizActions } from './PlayPublicQuiz';

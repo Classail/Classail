@@ -10,7 +10,7 @@ import {
   type EssayQuestionView,
   type EssayScriptView,
   type MyEssayResult,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { EssayPage, EssayQuestion } from '../../generated/prisma/client';
 import type {
   EssayExamWithQuestions,

@@ -1,4 +1,4 @@
-import { Navigate } from '@aquora/web-core/router';
+import { Navigate } from '@classail/web-core/router';
 import { P } from '@/routes';
 
 /** Trang đầu: sang tổng quan hệ thống (F67). Quyền đã kiểm ở layout (admin). */

@@ -1,4 +1,4 @@
-import type { LtiVendor } from '@aquora/contracts';
+import type { LtiVendor } from '@classail/contracts';
 
 /** Một LMS đã khai báo, như dòng lti_platforms. */
 export interface LtiPlatformRow {

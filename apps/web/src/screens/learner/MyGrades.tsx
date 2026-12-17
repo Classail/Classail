@@ -1,20 +1,20 @@
 'use client';
 
-import type { MyGradesView } from '@aquora/contracts';
+import type { MyGradesView } from '@classail/contracts';
 import { Award } from 'lucide-react';
 import { LearnerShell } from '../../shells';
-import { api } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
-import { useMe } from '@aquora/web-core/session';
+import { api } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
+import { useMe } from '@classail/web-core/session';
 import {
   Card,
   EmptyState,
   ErrorState,
   IllCalculator,
   SkelCards,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { activityLabel } from '../../lib/gradebook';
-import { useLocaleTag, useT } from '@aquora/web-core/i18n';
+import { useLocaleTag, useT } from '@classail/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 
 /** S-12 Điểm đã công bố của chính người học, nhóm theo lớp (RB-60). */

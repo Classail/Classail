@@ -15,7 +15,7 @@ import {
   type EssayScriptView,
   type MyEssayResult,
   type Paginated,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';

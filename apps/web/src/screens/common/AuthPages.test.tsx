@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { tr } from '@aquora/web-core/i18n';
-import { aAuth } from '@aquora/web-core/i18n/messages/a-auth';
+import { tr } from '@classail/web-core/i18n';
+import { aAuth } from '@classail/web-core/i18n/messages/a-auth';
 import { P } from '../../routes';
 import {
   ForgotPage,
@@ -27,7 +27,7 @@ const signUpWithPassword = jest.fn();
 const getSession = jest.fn();
 const signOut = jest.fn();
 
-jest.mock('@aquora/web-core/router', () => ({
+jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
   ),
@@ -35,8 +35,8 @@ jest.mock('@aquora/web-core/router', () => ({
   useSearchParams: () => [search],
 }));
 
-jest.mock('@aquora/web-core/supabase', () => {
-  const actual = jest.requireActual('@aquora/web-core/supabase');
+jest.mock('@classail/web-core/supabase', () => {
+  const actual = jest.requireActual('@classail/web-core/supabase');
   return {
     EMAIL_OTP_LENGTH: actual.EMAIL_OTP_LENGTH,
     authErrorMessage: actual.authErrorMessage,
@@ -54,7 +54,7 @@ jest.mock('@aquora/web-core/supabase', () => {
   };
 });
 
-jest.mock('@aquora/web-core/session', () => {
+jest.mock('@classail/web-core/session', () => {
   const state = () => ({
     load,
     waking: false,
@@ -74,17 +74,17 @@ jest.mock('@aquora/web-core/session', () => {
   };
 });
 
-jest.mock('@aquora/web-core/api', () => ({
+jest.mock('@classail/web-core/api', () => ({
   devBypassEnabled: () => false,
   setDevAccountId: jest.fn(),
 }));
 
-jest.mock('@aquora/web-core/dev-accounts', () => ({
+jest.mock('@classail/web-core/dev-accounts', () => ({
   DEV_ACCOUNTS: [],
   DEV_LOGIN_PASSWORD: '',
 }));
 
-jest.mock('@aquora/ui/turnstile', () => ({
+jest.mock('@classail/ui/turnstile', () => ({
   useCaptcha: () => ({
     ready: true,
     token: '',
@@ -135,7 +135,7 @@ describe('LoginPage: tài khoản bị khoá (RB-118)', () => {
 
   it('Supabase báo tài khoản bị cấm thì đổi thành câu tài khoản bị khoá', () => {
     const { authErrorMessage } = jest.requireActual(
-      '@aquora/web-core/supabase',
+      '@classail/web-core/supabase',
     );
     expect(authErrorMessage(new Error('User is banned'), 'x')).toBe(
       tr(aAuth, 'error.accountSuspended'),

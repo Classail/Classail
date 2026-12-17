@@ -7,7 +7,7 @@ import {
   type AnyQuestionInput,
   type QuestionImportFormat,
   type QuestionImportPreview,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import {
   exportCsv,
   exportFileName,

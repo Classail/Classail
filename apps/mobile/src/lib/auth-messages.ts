@@ -4,7 +4,7 @@ export function signInErrorMessage(raw: string | undefined): string {
   if (m.includes('invalid login credentials'))
     return 'Email hoặc mật khẩu không đúng.';
   if (m.includes('email not confirmed'))
-    return 'Email chưa được xác minh. Mở email xác minh của Aquora rồi đăng nhập lại.';
+    return 'Email chưa được xác minh. Mở email xác minh của Classail rồi đăng nhập lại.';
   if (m.includes('rate limit') || m.includes('too many'))
     return 'Bạn thử đăng nhập quá nhiều lần. Đợi vài phút rồi thử lại.';
   if (m.includes('network') || m.includes('fetch'))

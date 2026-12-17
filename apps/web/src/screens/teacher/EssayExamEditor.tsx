@@ -6,8 +6,8 @@ import {
   ESSAY_LIMITS,
   type EssayExamDetail,
   type EssayQuestionInput,
-} from '@aquora/contracts';
-import { useParams } from '@aquora/web-core/router';
+} from '@classail/contracts';
+import { useParams } from '@classail/web-core/router';
 import { TeacherShell } from '../../shells';
 import {
   Badge,
@@ -21,10 +21,10 @@ import {
   TextArea,
   TextField,
   toast,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
-import { errorMessage, fieldErrors } from '@aquora/web-core/api';
-import { useApiQuery } from '@aquora/web-core/query';
+import { errorMessage, fieldErrors } from '@classail/web-core/api';
+import { useApiQuery } from '@classail/web-core/query';
 import {
   blankQuestion,
   downloadEssaySheets,
@@ -35,7 +35,7 @@ import {
   updateEssayExam,
 } from './essayApi';
 import { ESSAY_STATUS } from './EssayExams';
-import { common, tr, useT } from '@aquora/web-core/i18n';
+import { common, tr, useT } from '@classail/web-core/i18n';
 import { fEssay } from '@/lib/i18n/messages/f-essay';
 
 /**

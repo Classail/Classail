@@ -12,7 +12,7 @@ Toàn bộ code nằm trong một monorepo **Nx** quản lý bằng **pnpm works
 | `apps/api`              | NestJS              | Backend REST tiền tố `/api/v1`, cổng `3333`, Swagger ở `/api/docs`. Nơi duy nhất có nghiệp vụ.                  |
 | `apps/api-e2e`          | Jest                | Test e2e gọi vào API đang chạy.                                                                                 |
 | `apps/mobile`           | Expo (React Native) | App giảng viên quét phiếu kiểm tra giấy, gọi API như web, đăng nhập Supabase Auth (ADR-0006). Phát hành ở v1.1. |
-| `libs/shared/contracts` | Thư viện TS         | `@aquora/contracts`: trạng thái, kiểu request/response, mã lỗi dùng chung giữa web và api.                      |
+| `libs/shared/contracts` | Thư viện TS         | `@classail/contracts`: trạng thái, kiểu request/response, mã lỗi dùng chung giữa web và api.                    |
 | `apps/docs`             | Astro Starlight     | Site tài liệu này, build từ `docs/` và `DESIGN.md`, deploy lên GitHub Pages (ADR-0004).                         |
 
 Ngoài các project: **Redis** (Render Key Value) làm Socket.IO adapter, cache phiên live và bộ đếm giới hạn tần suất dùng chung giữa các instance API; không đặt `REDIS_URL` thì API chạy bằng bộ nhớ trong ([ADR-0008](../adr/0008-redis-realtime.md)).
@@ -27,7 +27,7 @@ flowchart LR
   subgraph Server["Máy chủ"]
     API[apps/api<br/>NestJS]
   end
-  C[libs/shared/contracts<br/>@aquora/contracts]
+  C[libs/shared/contracts<br/>@classail/contracts]
   AUTH[Supabase Auth]
   DB[(Supabase Postgres)]
   W -->|đăng nhập, nhận JWT| AUTH
@@ -44,7 +44,7 @@ flowchart LR
 - **Máy chủ là nguồn sự thật** cho quyền, điểm, timer và trạng thái (NFR-02). Next.js không dùng Route Handlers hay Server Actions cho nghiệp vụ, không đọc ghi database; Supabase ở frontend chỉ dùng cho Auth.
 - **Backend là modular monolith theo lớp:** mỗi mô-đun nghiệp vụ (accounts, organizations, quizzes, public-quizzes, classes, assignments, live, reports, notifications) có đúng 9 tệp: controller, service, repository, Prisma repository, policy, mapper, DTO, module và unit test. Khung dựng sẵn, CI chặn thêm hay xoá tệp (`api:check-structure`).
 - **REST trước, realtime báo hiệu:** mọi thao tác live có endpoint REST. Gateway Socket.IO (namespace `/live`) chỉ phát `live.changed`; máy khách gọi lại REST để lấy dữ liệu. Timer tính theo mốc hết giờ do máy chủ ghi, không hẹn giờ ở máy chủ.
-- **Lỗi thống nhất:** RFC 9457 kèm `code` lấy từ `ERROR_CODES` ở `@aquora/contracts`.
+- **Lỗi thống nhất:** RFC 9457 kèm `code` lấy từ `ERROR_CODES` ở `@classail/contracts`.
 
 ## Tài liệu liên quan
 

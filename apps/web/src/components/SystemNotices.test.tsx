@@ -5,9 +5,9 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import type { ActiveSystemNotice } from '@aquora/contracts';
-import { api } from '@aquora/web-core/api';
-import { useLocale } from '@aquora/web-core/i18n';
+import type { ActiveSystemNotice } from '@classail/contracts';
+import { api } from '@classail/web-core/api';
+import { useLocale } from '@classail/web-core/i18n';
 import {
   DISMISSED_NOTICES_KEY,
   isStagePath,
@@ -25,10 +25,10 @@ let session: { status: string; me: { id: string } | null } = {
 };
 
 jest.mock('next/navigation', () => ({ usePathname: () => pathname }));
-jest.mock('@aquora/web-core/session', () => ({
+jest.mock('@classail/web-core/session', () => ({
   useSession: (pick: (s: unknown) => unknown) => pick(session),
 }));
-jest.mock('@aquora/web-core/api', () => ({ api: jest.fn() }));
+jest.mock('@classail/web-core/api', () => ({ api: jest.fn() }));
 
 const apiMock = api as jest.MockedFunction<typeof api>;
 

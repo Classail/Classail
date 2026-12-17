@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import type { AnyQuestionInput } from '@aquora/contracts';
-import { TextArea, TextField } from '@aquora/ui';
+import type { AnyQuestionInput } from '@classail/contracts';
+import { TextArea, TextField } from '@classail/ui';
 import { OrderingList } from '../live/OrderingList';
-import { useT } from '@aquora/web-core/i18n';
+import { useT } from '@classail/web-core/i18n';
 import { dQuestionEditor } from '../../lib/i18n/messages/d-question-editor';
 
 /** Xem thử tương tác, không hiện đáp án hay tín hiệu đúng/sai. Key ở editor đặt lại trạng thái khi đổi câu. */

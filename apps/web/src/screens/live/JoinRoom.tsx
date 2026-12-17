@@ -6,7 +6,7 @@ import {
   Navigate,
   useNavigate,
   useSearchParams,
-} from '@aquora/web-core/router';
+} from '@classail/web-core/router';
 import { Dices, Rocket } from 'lucide-react';
 import { GuestShell } from '../../shells';
 import {
@@ -17,7 +17,7 @@ import {
   randomAvatar,
   toast,
   type AvatarConfig,
-} from '@aquora/ui';
+} from '@classail/ui';
 import { P } from '../../routes';
 import { AvatarPicker, setPid } from './common';
 import {
@@ -28,11 +28,11 @@ import {
   saveParticipantToken,
   saveRoomInfo,
 } from './api';
-import { isApiError } from '@aquora/web-core/api';
-import type { LiveRoomLookup, LiveFormAnswers } from '@aquora/contracts';
-import { validateLiveFormAnswers } from '@aquora/contracts';
-import { getSupabase } from '@aquora/web-core/supabase';
-import { tr, useLocale, useT } from '@aquora/web-core/i18n';
+import { isApiError } from '@classail/web-core/api';
+import type { LiveRoomLookup, LiveFormAnswers } from '@classail/contracts';
+import { validateLiveFormAnswers } from '@classail/contracts';
+import { getSupabase } from '@classail/web-core/supabase';
+import { tr, useLocale, useT } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
 import { useSoundPlayer } from '@/lib/sound/useSound';

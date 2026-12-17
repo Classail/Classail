@@ -1,4 +1,4 @@
-import type { Paginated, PaperExamSummary } from '@aquora/contracts';
+import type { Paginated, PaperExamSummary } from '@classail/contracts';
 import {
   Link,
   Redirect,

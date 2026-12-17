@@ -13,7 +13,7 @@ Quiz trực tiếp và bài tự làm
 Phiên bản 1.0  
 Ngày 22 tháng 11 năm 2026
 
-Nhóm thực hiện  Aquora  
+Nhóm thực hiện  Classail  
 Giảng viên hướng dẫn  Trần Duy Hoàng
 
 # **Mục lục**
@@ -60,7 +60,7 @@ Mục 7 phân nhóm yêu cầu theo giáo viên, người học và khách. Mụ
 | **Phiên bản tài liệu** | 0.7 |
 | **Ngày cập nhật** | 10/11/2026 |
 | **Trạng thái** | Đã chốt Q01–Q13 (10/11/2026); dùng làm cơ sở xây dựng và nghiệm thu MVP |
-| **Nhóm thực hiện** | Aquora: Đinh Hoàng Nam (trưởng nhóm), Nguyễn Quốc Bảo, Nguyễn Trường Duy, Nguyễn Văn Hộp, \[họ tên thành viên thlam23\] |
+| **Nhóm thực hiện** | Classail: Đinh Hoàng Nam (trưởng nhóm), Nguyễn Quốc Bảo, Nguyễn Trường Duy, Nguyễn Văn Hộp, \[họ tên thành viên thlam23\] |
 | **Môn học hoặc đơn vị** | \[Điền theo đề tài thực tế\] |
 | **Giảng viên hướng dẫn** | Trần Duy Hoàng |
 | **Người duyệt phạm vi** | Đinh Hoàng Nam (chủ sản phẩm) |
@@ -98,7 +98,7 @@ Chủ sản phẩm dùng để review phạm vi và ưu tiên. Nhóm phát tri�
 | **Tự chơi** | Chơi một mình một quiz công khai, không giới hạn thời gian, đáp án hiện sau mỗi câu; không phải hoạt động, không tạo lượt làm hay báo cáo. |
 | **Tài khoản quản trị tổ chức** | Tài khoản riêng chỉ dùng cổng quản trị của tổ chức (thành viên, lời mời, vai trò); không soạn quiz, không dạy, không làm bài (RB-43). Mọi tài khoản khác là **tài khoản thường**. |
 | **Thành viên tổ chức** | Tài khoản đã chấp nhận lời mời vào một tổ chức, kèm vai trò trong tổ chức đó (Quản trị, Giảng viên, Người học). Vai trò Quản trị chỉ gán cho tài khoản quản trị tổ chức. |
-| **Quản trị nền tảng** | Vai trò của đội vận hành Aquora, không thuộc tổ chức nào: duyệt quiz công khai bị AI nghi ngờ, xử lý báo cáo vi phạm, ẩn hoặc bỏ ẩn quiz công khai (RB-98). Khác tài khoản quản trị tổ chức. |
+| **Quản trị nền tảng** | Vai trò của đội vận hành Classail, không thuộc tổ chức nào: duyệt quiz công khai bị AI nghi ngờ, xử lý báo cáo vi phạm, ẩn hoặc bỏ ẩn quiz công khai (RB-98). Khác tài khoản quản trị tổ chức. |
 | **Lời mời** | Yêu cầu do quản trị viên gửi tới một email để tham gia tổ chức; có hạn và có thể từ chối. |
 
 Mã BR chỉ yêu cầu nghiệp vụ; RB chỉ quy tắc; DR chỉ dữ liệu; NFR chỉ chất lượng; AC chỉ nghiệm thu. Các mã trong BRD thuộc hệ đánh số riêng, không thay thế mã US trong PRD.
@@ -132,7 +132,7 @@ Mã BR chỉ yêu cầu nghiệp vụ; RB chỉ quy tắc; DR chỉ dữ liệu;
 | Phạm vi (bổ sung 05/12, chốt với giảng viên hướng dẫn) | **AI kiểm duyệt quiz công khai** trở lại v1.0 (đảo quyết định 29/11/2026), mô hình không bắt buộc Gemini, chọn theo độ chính xác tiếng Việt, chi phí và điều khoản dữ liệu (RB-99, ADR-0010). **App giảng viên, bài kiểm tra giấy và AI gợi ý điểm tự luận** làm sau release v1.0 (mục 5.4); các mã BR-13, BR-16, BR-17 giữ nguyên nội dung nhưng không nghiệm thu ở v1.0. |
 | Chống gian lận (bổ sung 05/12) | Giảng viên bật từng biện pháp khi giao bài tự làm: ghi nhận rời trang, yêu cầu toàn màn hình, chặn sao chép, làm mờ đề, hình mờ, tự chốt khi vượt số lần vi phạm; máy chủ đếm và quyết định. Trình duyệt không chặn được mọi cách chụp màn hình: v1.0 phát hiện, làm mờ và truy vết (BR-28, RB-107, RB-108). |
 | Thời gian làm bài và điểm tốc độ (bổ sung 05/12) | Sửa quy tắc đã chốt từ MVP: bài tự làm được đặt **giới hạn thời gian** có đếm ngược, máy chủ tự chốt khi hết giờ (BR-29, RB-109; sửa RB-12, Q06); live có công tắc **điểm theo tốc độ**, mặc định tắt, câu đúng được từ 50 đến 100 điểm theo thời gian trả lời; bảng điểm lớp và độ chính xác vẫn theo số câu đúng (BR-30, RB-110; sửa RB-08, RB-17, RB-27, RB-28, Q12). Bỏ "timer bài tự làm, điểm tốc độ" khỏi mục 5.2. |
-| Giải đấu và cổng quản trị (bổ sung 05/12) | Làm trên nhánh riêng, merge khi kiểm thử xong, không chặn phát hành v1.0: **giải đấu nhiều vòng** trong một tổ chức hoặc lớp (phạm vi sửa 13/12), mỗi vòng là một phiên live hoặc bài tự làm, điểm cộng dồn, tuỳ chọn giữ top N (BR-31, RB-111 đến RB-113); **cổng quản trị nền tảng là trang web riêng** cho đội vận hành Aquora; quản trị tổ chức vẫn ở trang chính (BR-32, RB-114, ADR-0009). Tích hợp Moodle qua LTI 1.3 chỉ là báo cáo khả thi và bản thử, chưa vào phạm vi. |
+| Giải đấu và cổng quản trị (bổ sung 05/12) | Làm trên nhánh riêng, merge khi kiểm thử xong, không chặn phát hành v1.0: **giải đấu nhiều vòng** trong một tổ chức hoặc lớp (phạm vi sửa 13/12), mỗi vòng là một phiên live hoặc bài tự làm, điểm cộng dồn, tuỳ chọn giữ top N (BR-31, RB-111 đến RB-113); **cổng quản trị nền tảng là trang web riêng** cho đội vận hành Classail; quản trị tổ chức vẫn ở trang chính (BR-32, RB-114, ADR-0009). Tích hợp Moodle qua LTI 1.3 chỉ là báo cáo khả thi và bản thử, chưa vào phạm vi. |
 | Mã mới (bổ sung 05/12) | BR-28 đến BR-32, RB-107 đến RB-114, DR-31, DR-32, AC-47 đến AC-51, RISK-15, RISK-16, Q16. Sửa nội dung: mục 5.1, 5.2, 5.4, 7.5, RB-08, RB-12, RB-15, RB-17, RB-27, RB-28, RB-30, RB-69, CON-02, Q06, Q12. |
 | Quản trị hệ thống (bổ sung 07/12, chủ dự án chốt) | Thêm vào v1.0 app quản trị hệ thống cho đội vận hành (mục 7.8): tổng quan, quản lý tổ chức (tạm khoá), gói dịch vụ và hạn mức (danh mục gói quản lý trong app, ghi tay thanh toán, hết hạn có 7 ngày ân hạn rồi chỉ đọc), quản lý tài khoản (khoá), chi phí AI, thông báo hệ thống. Mã mới: BR-33 đến BR-38, RB-115 đến RB-121, DR-33 đến DR-35, AC-52 đến AC-57. Sửa nội dung RB-98. |
 | Ngôn ngữ (bổ sung 08/12, chủ dự án chốt) | Ngôn ngữ mặc định theo trình duyệt (tiếng Việt hoặc tiếng Anh; ngôn ngữ khác hiện tiếng Anh), giao diện mặc định Theo máy như cũ. Bỏ nút đổi ngôn ngữ, giao diện ở đầu trang và chân trang công khai, trang đăng nhập quản trị; người đã đăng nhập đổi trong Cài đặt. Tự đăng ký thì tài khoản nhận ngôn ngữ đang hiển thị. RB-96, BR-20 sửa nội dung. |
@@ -164,7 +164,7 @@ Mã BR chỉ yêu cầu nghiệp vụ; RB chỉ quy tắc; DR chỉ dữ liệu;
 | Nội dung công khai | Báo cáo quiz công khai vi phạm, ẩn quiz khỏi trang chủ (BR-15, RB-67, RB-68, DR-18, AC-24). |
 | Vận hành | Nhật ký thao tác quan trọng lên ưu tiên Cao (NFR-07, RB-69, DR-19); giới hạn tần suất và CAPTCHA (NFR-10, RB-70); theo dõi lỗi và cảnh báo (NFR-11); AC-25. |
 | Lộ trình | App giảng viên chấm bài giấy và tự luận viết tay chấm bằng AI, hình ảnh trong câu hỏi, hạn nộp tự động chuyển sang v1.1 (mục 5.4); chưa có mã BR, thêm khi đặc tả. |
-| Cần chốt | Giữ hay xoá MSSV trong danh sách lớp khi sinh viên xoá tài khoản (RB-64, cần hỏi nhà trường); thời hạn giữ nhật ký thao tác (RB-69, mặc định 12 tháng); ngưỡng giới hạn tần suất (RB-70, mặc định ghi ở `RATE_LIMITS` trong `@aquora/contracts`). Code dựng theo mặc định đề xuất. |
+| Cần chốt | Giữ hay xoá MSSV trong danh sách lớp khi sinh viên xoá tài khoản (RB-64, cần hỏi nhà trường); thời hạn giữ nhật ký thao tác (RB-69, mặc định 12 tháng); ngưỡng giới hạn tần suất (RB-70, mặc định ghi ở `RATE_LIMITS` trong `@classail/contracts`). Code dựng theo mặc định đề xuất. |
 | Mã mới | BR-14, BR-15, RB-62 đến RB-70, DR-17 đến DR-19, NFR-10 đến NFR-12, AC-23 đến AC-25. Sửa nghĩa: DR-08 (chi tiết nhật ký ở DR-19), NFR-07 (ưu tiên Cao). Mọi mã khác giữ nguyên nghĩa. |
 
 ## **2.7 Thay đổi ở phiên bản 0.7 (so với 0.6)**
@@ -178,7 +178,7 @@ Mã BR chỉ yêu cầu nghiệp vụ; RB chỉ quy tắc; DR chỉ dữ liệu;
 | Live ở lớp không cần đăng nhập | Vào bằng PIN hoặc QR và form thông tin; kết quả gắn vào sinh viên khi mã định danh khớp MSSV, không khớp thì "Ngoài danh sách" và giảng viên ghép tay (sửa BR-LRN-08, BR-TEA-05, RB-22, RB-24; thêm RB-58, DR-04 sửa). Quyết định 14/11/2026. SCRUM-143. |
 | Bài về nhà và bảng điểm | Bài về nhà vẫn bắt buộc tài khoản (RB-11), giao cả sinh viên chưa kích hoạt (RB-59); bảng điểm lớp và trang điểm của sinh viên (BR-TEA-13, BR-LRN-09, RB-60). Nhập câu hỏi từ file JSON, CSV, Excel (BR-TEA-14, RB-61). SCRUM-143. |
 | Chưa đổi | AI, tự luận viết tay và app di động vẫn ngoài phạm vi; đưa vào ở bản sau cùng NFR về ảnh phiếu và quy tắc dùng AI. |
-| Cần chốt | Giới hạn số lựa chọn, số mục từng dạng (RB-02a đến RB-02h, đang theo `QUESTION_LIMITS` ở `@aquora/contracts`); thời hạn giữ ảnh phiếu (RB-53); điểm thang 10 hay thang 100 khi đưa vào bảng điểm lớp (RB-51). Mặc định đề xuất ghi ngay trong từng quy tắc; code dựng theo mặc định đó. |
+| Cần chốt | Giới hạn số lựa chọn, số mục từng dạng (RB-02a đến RB-02h, đang theo `QUESTION_LIMITS` ở `@classail/contracts`); thời hạn giữ ảnh phiếu (RB-53); điểm thang 10 hay thang 100 khi đưa vào bảng điểm lớp (RB-51). Mặc định đề xuất ghi ngay trong từng quy tắc; code dựng theo mặc định đó. |
 | Mã mới | BR-13, BR-TEA-10 đến BR-TEA-14, BR-LRN-09, RB-02a đến RB-02h, RB-17a, RB-47 đến RB-61, DR-13 đến DR-16, AC-19 đến AC-22. Sửa nghĩa: BR-02, BR-09, BR-TEA-03, BR-TEA-05, BR-LRN-08, RB-02, RB-21, RB-22, RB-24, RB-46, DR-02, DR-04, DR-06, DR-09. Mọi mã khác giữ nguyên nghĩa. |
 
 ## **2.8 Thay đổi ở phiên bản 0.6 (so với 0.5)**
@@ -376,7 +376,7 @@ Cao là yêu cầu cần có để hoàn thành MVP hai chế độ. Trung bình
 | **BR-29** | Giới hạn thời gian bài tự làm | Giảng viên đặt số phút khi giao bài; người học thấy đồng hồ đếm ngược tính từ lúc bắt đầu lượt; hết giờ máy chủ chốt lượt với các câu đã lưu (RB-109). | Cao |
 | **BR-30** | Điểm theo tốc độ trong live | Giảng viên bật khi tạo phiên (mặc định tắt); câu đúng trả lời nhanh được nhiều điểm hơn; bảng xếp hạng dùng điểm này, bảng điểm lớp vẫn theo số câu đúng (RB-110). | Cao |
 | **BR-31** | Giải đấu nhiều vòng trong tổ chức, lớp (nhánh riêng) | Người quản lý một tổ chức hoặc một lớp tạo giải cho thành viên của phạm vi đó: quản trị tổ chức tạo giải cấp tổ chức và chọn giảng viên làm người dẫn giải; giảng viên phụ trách lớp tạo và dẫn giải cấp lớp. Thành viên vào bằng nút Vào giải hoặc mã giải; không có giải công khai, người ngoài phạm vi không vào được. Mỗi vòng là một phiên live hoặc bài tự làm; điểm cộng dồn qua các vòng; tuỳ chọn chỉ giữ top N sau mỗi vòng (RB-111 đến RB-113). | Trung bình |
-| **BR-32** | Cổng quản trị nền tảng riêng (nhánh riêng) | Quản trị nền tảng (đội vận hành Aquora) dùng một trang web riêng có đăng nhập riêng, tách khỏi trang của giảng viên, người học và quản trị tổ chức; cùng tài khoản và cùng API (RB-114, ADR-0009). | Trung bình |
+| **BR-32** | Cổng quản trị nền tảng riêng (nhánh riêng) | Quản trị nền tảng (đội vận hành Classail) dùng một trang web riêng có đăng nhập riêng, tách khỏi trang của giảng viên, người học và quản trị tổ chức; cùng tài khoản và cùng API (RB-114, ADR-0009). | Trung bình |
 
 Yêu cầu chi tiết ở 7.2-7.5 phân bổ trách nhiệm theo người dùng. Không coi một màn hình xuất hiện là đủ nghiệm thu; cần chứng minh quy trình và các tình huống lỗi liên quan.
 
@@ -513,7 +513,7 @@ Nhóm này dành cho giảng viên trong tổ chức, dùng trên lớp và tron
 
 ## **7.8 Quản trị hệ thống cho đội vận hành (E16)**
 
-Đội vận hành Aquora (tài khoản có cờ quản trị nền tảng, RB-98) dùng app quản trị riêng để theo dõi và vận hành toàn nền tảng. Mục này không đổi quyền của quản trị tổ chức (mục 7.6): quản trị tổ chức vẫn chỉ quản lý trong tổ chức của mình. Quản trị nền tảng chỉ thấy số đếm tổng hợp, không thấy bài làm, điểm hay đáp án của người học. Thanh toán chưa qua hệ thống: đội vận hành ghi tay việc gán, gia hạn gói.
+Đội vận hành Classail (tài khoản có cờ quản trị nền tảng, RB-98) dùng app quản trị riêng để theo dõi và vận hành toàn nền tảng. Mục này không đổi quyền của quản trị tổ chức (mục 7.6): quản trị tổ chức vẫn chỉ quản lý trong tổ chức của mình. Quản trị nền tảng chỉ thấy số đếm tổng hợp, không thấy bài làm, điểm hay đáp án của người học. Thanh toán chưa qua hệ thống: đội vận hành ghi tay việc gán, gia hạn gói.
 
 | Mã | Tên yêu cầu | Mô tả nghiệp vụ | Ưu tiên |
 | :---: | :---- | :---- | :---: |

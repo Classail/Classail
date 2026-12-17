@@ -22,7 +22,7 @@
 
 <!-- nx configuration end-->
 
-# Aquora (IAP): quy tắc chung cho mọi agent
+# Classail (IAP): quy tắc chung cho mọi agent
 
 File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và Antigravity. `.claude/CLAUDE.md` chỉ có dòng `@../AGENTS.md` để Claude Code import file này. Muốn đổi quy tắc thì sửa ở đây, không thêm quy tắc vào `.claude/CLAUDE.md` hay file riêng của từng công cụ. Các khối Nx (giữa hai dòng `nx configuration`) do `nx configure-ai-agents` cập nhật, không sửa tay.
 
@@ -34,14 +34,14 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 
 ## Dự án
 
-- Nền tảng quiz: quiz trực tiếp bằng PIN và bài tự làm theo lớp. Tên sản phẩm là **Classail** từ 16/12/2026 (tên cũ Aquora), tên miền `classail.live`: chữ hiển thị cho người dùng viết Classail; tên trong code, gói `@aquora/*`, repo và dịch vụ hạ tầng giữ `aquora` tới sau v1.0. MVP hoàn thiện 09/11 đến 13/11/2026; bản phát hành v1.0 ngày 25/12/2026. Đặc tả nghiệp vụ: `docs/brd/IAP_BRD_MVP_v1.0.md` (mã BR, RB, AC, NFR; mục 7.7 là phạm vi v1.1); dẫn mã này khi giải thích quyết định.
+- Nền tảng quiz: quiz trực tiếp bằng PIN và bài tự làm theo lớp. Tên sản phẩm là **Classail** từ 16/12/2026 (tên cũ Aquora), tên miền `classail.live`. Từ 17/12/2026 tên kỹ thuật cũng là `classail`: gói `@classail/*`, repo `Classail/Classail`, image `classail-api`, dịch vụ hạ tầng. Chỉ còn chữ `aquora` ở migration đã áp, địa chỉ cũ không đổi được (`aquora-api-staging.onrender.com`, `aquora-dev.vercel.app`) và các chỗ đọc tên cũ để tương thích. MVP hoàn thiện 09/11 đến 13/11/2026; bản phát hành v1.0 ngày 25/12/2026. Đặc tả nghiệp vụ: `docs/brd/IAP_BRD_MVP_v1.0.md` (mã BR, RB, AC, NFR; mục 7.7 là phạm vi v1.1); dẫn mã này khi giải thích quyết định.
 - Monorepo Nx, pnpm 10, Node 24:
-  - `apps/web`: Next.js App Router, chỉ là lớp giao diện, gọi API NestJS qua `@aquora/web-core/api`, đăng nhập Supabase Auth. Thiết kế theo `DESIGN.md`.
-  - `apps/admin`: trang quản trị Aquora Next.js riêng cho đội vận hành (Quản trị nền tảng: hàng chờ duyệt, xem quiz, nhật ký), khác origin với web, có trang đăng nhập riêng. Quản trị tổ chức (thành viên, lời mời) vẫn ở web; web không có lối vào trang này. Hướng dẫn: `apps/admin/README.md`.
+  - `apps/web`: Next.js App Router, chỉ là lớp giao diện, gọi API NestJS qua `@classail/web-core/api`, đăng nhập Supabase Auth. Thiết kế theo `DESIGN.md`.
+  - `apps/admin`: trang quản trị Classail Next.js riêng cho đội vận hành (Quản trị nền tảng: hàng chờ duyệt, xem quiz, nhật ký), khác origin với web, có trang đăng nhập riêng. Quản trị tổ chức (thành viên, lời mời) vẫn ở web; web không có lối vào trang này. Hướng dẫn: `apps/admin/README.md`.
   - `apps/api`: NestJS, REST tiền tố `/api/v1`, Swagger ở `/api/docs`. Hướng dẫn: `apps/api/README.md`.
   - `apps/mobile`: app giảng viên Expo (React Native), chấm bài kiểm tra giấy; gọi API như web, đăng nhập Supabase Auth. Hướng dẫn: `docs/mobile.md`, ADR-0006.
-  - `libs/shared/contracts` (`@aquora/contracts`): kiểu request/response, hằng số, mã lỗi dùng chung cho web và api.
-  - `libs/shared/web-core` (`@aquora/web-core`): gọi API, phiên, Supabase Auth, i18n, điều hướng dùng chung cho web và admin. `libs/shared/ui` (`@aquora/ui`): thành phần giao diện, hình vẽ tay và CSS token dùng chung.
+  - `libs/shared/contracts` (`@classail/contracts`): kiểu request/response, hằng số, mã lỗi dùng chung cho web và api.
+  - `libs/shared/web-core` (`@classail/web-core`): gọi API, phiên, Supabase Auth, i18n, điều hướng dùng chung cho web và admin. `libs/shared/ui` (`@classail/ui`): thành phần giao diện, hình vẽ tay và CSS token dùng chung.
 - Kiến trúc đã chốt: `docs/adr/0001-stack-do-an.md`, `0002-kien-truc-backend.md`, `0003-realtime-live.md`; app di động: `0006-app-giang-vien-expo.md`. Database là Supabase Postgres qua Prisma 7; realtime dùng Socket.IO trong NestJS, chỉ báo hiệu, dữ liệu lấy qua REST.
 
 ## Quy tắc bắt buộc
@@ -54,7 +54,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 - Dữ liệu mẫu, ví dụ và test chỉ dùng HCMUS (Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM): email `@hcmus.edu.vn`, mã môn `CSC…`. Không dùng dữ liệu của trường khác.
 - Không commit `.env`, khoá `sb_secret_…`, mật khẩu database hay token. Khoá secret chỉ dùng ở máy chủ, không đưa vào frontend.
 - Tài liệu, chú thích code và thông báo lỗi cho người dùng viết tiếng Việt; tên biến, hàm, tệp viết tiếng Anh.
-- Các trang dưới "Tài liệu Aquora (bản đọc từ repo)" trên Confluence do workflow `Confluence` sinh từ repo: sửa tài liệu trong repo, không sửa các trang đó qua Atlassian MCP (`docs/confluence.md`).
+- Các trang dưới "Tài liệu Classail (bản đọc từ repo)" trên Confluence do workflow `Confluence` sinh từ repo: sửa tài liệu trong repo, không sửa các trang đó qua Atlassian MCP (`docs/confluence.md`).
 
 ## Git, Jira và lỗi
 
@@ -67,7 +67,7 @@ File này là nguồn quy tắc duy nhất cho Claude Code, Codex, Cursor và An
 
 ## Lệnh thường dùng
 
-- Chạy: `pnpm nx dev @aquora/web` (cổng 3000), `pnpm nx dev @aquora/admin` (cổng 3001), `pnpm nx serve api` (cổng 3333), `pnpm nx start @aquora/mobile` (app Expo). Docker: `docs/docker.md`.
+- Chạy: `pnpm nx dev @classail/web` (cổng 3000), `pnpm nx dev @classail/admin` (cổng 3001), `pnpm nx serve api` (cổng 3333), `pnpm nx start @classail/mobile` (app Expo). Docker: `docs/docker.md`.
 - Trước khi đẩy code: `pnpm nx affected -t lint test typecheck build`, `pnpm nx format:check`, `pnpm nx run api:check-structure`.
 - Database: `pnpm nx run api:db-migrate`, `api:db-seed`, `api:db-studio`; cấu hình `apps/api/.env` theo `docs/backend/supabase.md`.
 - Gọi thử API: REST Client với các tệp trong `apps/api/http/` (`apps/api/README.md`).

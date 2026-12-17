@@ -8,10 +8,10 @@ import {
   type LiveAdvanceMode,
   type LiveHostView,
   type UpdateLiveRequest,
-} from '@aquora/contracts';
-import { Button, Ic, IllPaperBoat, Radio, Switch, toast } from '@aquora/ui';
-import { tr, useT } from '@aquora/web-core/i18n';
-import { useMe } from '@aquora/web-core/session';
+} from '@classail/contracts';
+import { Button, Ic, IllPaperBoat, Radio, Switch, toast } from '@classail/ui';
+import { tr, useT } from '@classail/web-core/i18n';
+import { useMe } from '@classail/web-core/session';
 import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
 import { dQuizHost } from '@/lib/i18n/messages/d-quiz-host';
 import type { SoundPlayer, SoundState } from '@/lib/sound/player';

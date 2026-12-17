@@ -3,7 +3,7 @@ import {
   PLAN_EXPIRING_DAYS,
   PLAN_GRACE_DAYS,
   type PlanState,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import type { OrgRole, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {

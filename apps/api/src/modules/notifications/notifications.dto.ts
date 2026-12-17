@@ -4,10 +4,10 @@ import { IsBoolean, IsOptional } from 'class-validator';
 import type {
   NotificationQuery,
   UpdateNotificationRequest,
-} from '@aquora/contracts';
+} from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
 
-// Request DTO của mô-đun notifications. Mỗi lớp `implements` kiểu ở @aquora/contracts để không lệch hợp đồng.
+// Request DTO của mô-đun notifications. Mỗi lớp `implements` kiểu ở @classail/contracts để không lệch hợp đồng.
 
 /**
  * ValidationPipe bật enableImplicitConversion nên chuỗi "false" bị đổi thành true. Đọc giá trị gốc từ `obj`:

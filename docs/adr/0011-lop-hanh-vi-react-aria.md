@@ -8,7 +8,7 @@
 
 ## Bối cảnh
 
-`@aquora/ui` tự viết hành vi cho từng component:
+`@classail/ui` tự viết hành vi cho từng component:
 
 - Menu tài khoản của web chỉ mở, đóng bằng chuột (không phím mũi tên, Esc không đóng); menu tài khoản của trang quản trị tự viết mũi tên lên, xuống, Esc; menu thao tác dòng ở trang Thành viên không đi được bằng bàn phím.
 - `Tabs` có `role="tab"` nhưng không có phím mũi tên, Home, End, không nối với nội dung (`tabpanel`), mọi tab đều nằm trong thứ tự Tab.
@@ -18,17 +18,17 @@ Các màn sắp tới cần thêm component khó viết đúng: chọn trong dan
 
 Ràng buộc:
 
-- Hình ảnh giữ CSS của Aquora (`clay.css`, `tokens.css`); thư viện không được áp hình riêng.
+- Hình ảnh giữ CSS của Classail (`clay.css`, `tokens.css`); thư viện không được áp hình riêng.
 - Giao diện tiếng Việt và tiếng Anh (RB-96); `check-i18n` chặn chữ viết cứng. Thư viện nào có chuỗi dựng sẵn (nhãn cho trình đọc màn hình, thông báo kéo thả, tên ngày tháng) thì chuỗi đó phải theo ngôn ngữ đang chọn.
 - Bundle web không phình vô cớ.
 
 ## Quyết định
 
-### 1. Dùng react-aria-components làm lớp hành vi của `@aquora/ui`
+### 1. Dùng react-aria-components làm lớp hành vi của `@classail/ui`
 
 - Thêm `react-aria-components` (Adobe, Apache-2.0) vào `package.json` gốc, ghim đúng phiên bản (1.22.1). Lên phiên bản thì chạy lại `pnpm nx test ui` (test kiểm cả chuỗi dựng sẵn, mục 3).
-- Thư viện không kèm CSS. Mỗi component đặt class của Aquora (`.tabs`, `.tab`, `.tab-active`, `.navitem`, `.menu-panel`…); trạng thái lấy qua render props (`isSelected`, `isOpen`) hoặc thuộc tính `data-*` của thư viện (`data-selected`, `data-focus-visible`, `data-disabled`). Viền focus vẫn là `:focus-visible` chung của `app.css`.
-- Màn hình chỉ import từ `@aquora/ui`, không import thẳng `react-aria-components` trong `apps/`: luật `@nx/enforce-module-boundaries` ở `eslint.config.mjs` gốc cấm dự án gắn thẻ `type:app` (web, trang quản trị, mobile) import `react-aria-components` và mọi đường dẫn con. Trong `@aquora/ui` import theo đường dẫn con (`react-aria-components/Menu`, `react-aria-components/Tabs`) để bundle chỉ kéo component dùng tới.
+- Thư viện không kèm CSS. Mỗi component đặt class của Classail (`.tabs`, `.tab`, `.tab-active`, `.navitem`, `.menu-panel`…); trạng thái lấy qua render props (`isSelected`, `isOpen`) hoặc thuộc tính `data-*` của thư viện (`data-selected`, `data-focus-visible`, `data-disabled`). Viền focus vẫn là `:focus-visible` chung của `app.css`.
+- Màn hình chỉ import từ `@classail/ui`, không import thẳng `react-aria-components` trong `apps/`: luật `@nx/enforce-module-boundaries` ở `eslint.config.mjs` gốc cấm dự án gắn thẻ `type:app` (web, trang quản trị, mobile) import `react-aria-components` và mọi đường dẫn con. Trong `@classail/ui` import theo đường dẫn con (`react-aria-components/Menu`, `react-aria-components/Tabs`) để bundle chỉ kéo component dùng tới.
 - Thứ tự đưa vào: Menu và Tabs (SCRUM-328); sau đó Select, ComboBox, Dialog, Table; kéo thả và chọn ngày khi màn cần (sắp câu hỏi, hạn bài).
 
 ### 2. Component đã dựng (SCRUM-328)
@@ -46,9 +46,9 @@ Bảng nổi của menu gắn vào cuối `body` (portal), là bảng modal củ
 
 ### 3. Ngôn ngữ và chuỗi dựng sẵn
 
-- `AriaProvider` (`@aquora/ui`) gắn một lần trong `Providers` của web và trang quản trị. Nó bọc `I18nProvider` của React Aria với `localeTag()` của ngôn ngữ đang chọn (`vi-VN` hay `en-US`): ngày, số, hướng chữ của các component sau này theo đó.
-- React Aria chưa có bộ chuỗi tiếng Việt; không cấp thì trình đọc màn hình đọc chữ tiếng Anh (ví dụ nút ẩn "Dismiss" cuối mỗi bảng nổi). Chuỗi dựng sẵn khai báo ở `@aquora/web-core/i18n/messages/a-aria.ts` bằng `defineMessages(vi, en)` như mọi tệp chữ khác, mỗi nhóm ứng với một gói của React Aria, khoá giữ đúng tên khoá của thư viện. Tệp nằm ở `web-core` (cạnh `a-ui`), không ở `apps/web/src/lib/i18n`, vì web và trang quản trị dùng chung.
-- `AriaProvider` đưa chuỗi cho React Aria qua bảng chuỗi toàn cục `window[Symbol.for('react-aria.i18n.strings')]`, cơ chế mà `LocalizedStringProvider` của thư viện dùng. React Aria đọc bảng một lần rồi giữ tham chiếu tới bảng của từng gói, nên khi đổi ngôn ngữ `AriaProvider` sửa giá trị tại chỗ trước khi component con vẽ lại. Câu có chỗ chèn (`{count}`) được bọc thành hàm gọi `formatMessage` của Aquora.
+- `AriaProvider` (`@classail/ui`) gắn một lần trong `Providers` của web và trang quản trị. Nó bọc `I18nProvider` của React Aria với `localeTag()` của ngôn ngữ đang chọn (`vi-VN` hay `en-US`): ngày, số, hướng chữ của các component sau này theo đó.
+- React Aria chưa có bộ chuỗi tiếng Việt; không cấp thì trình đọc màn hình đọc chữ tiếng Anh (ví dụ nút ẩn "Dismiss" cuối mỗi bảng nổi). Chuỗi dựng sẵn khai báo ở `@classail/web-core/i18n/messages/a-aria.ts` bằng `defineMessages(vi, en)` như mọi tệp chữ khác, mỗi nhóm ứng với một gói của React Aria, khoá giữ đúng tên khoá của thư viện. Tệp nằm ở `web-core` (cạnh `a-ui`), không ở `apps/web/src/lib/i18n`, vì web và trang quản trị dùng chung.
+- `AriaProvider` đưa chuỗi cho React Aria qua bảng chuỗi toàn cục `window[Symbol.for('react-aria.i18n.strings')]`, cơ chế mà `LocalizedStringProvider` của thư viện dùng. React Aria đọc bảng một lần rồi giữ tham chiếu tới bảng của từng gói, nên khi đổi ngôn ngữ `AriaProvider` sửa giá trị tại chỗ trước khi component con vẽ lại. Câu có chỗ chèn (`{count}`) được bọc thành hàm gọi `formatMessage` của Classail.
 - Khi đã có bảng toàn cục, component dùng gói chưa có trong bảng sẽ báo lỗi ngay khi vẽ (lỗi của React Aria "Strings for package … were not included"). Đây là chốt chặn có chủ đích: thêm component cần chuỗi (Select, Table, kéo thả, chọn ngày) thì thêm nhóm vào `a-aria.ts` và tên gói vào `ARIA_PACKAGES` của `AriaProvider`, kèm test vẽ component đó. Gói đang cấp: `@react-aria/overlays` (`dismiss`: nút ẩn "Đóng"), `@react-aria/menu` (`longPressMessage`).
 
 ## Hệ quả

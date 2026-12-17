@@ -1,7 +1,7 @@
 'use client';
 
-import type { MeResponse } from '@aquora/contracts';
-import { api } from '@aquora/web-core/api';
+import type { MeResponse } from '@classail/contracts';
+import { api } from '@classail/web-core/api';
 import {
   common,
   toAccountLocale,
@@ -9,9 +9,9 @@ import {
   useLocale,
   useT,
   type Locale,
-} from '@aquora/web-core/i18n';
-import { preferences } from '@aquora/web-core/i18n/messages/preferences';
-import { useSession } from '@aquora/web-core/session';
+} from '@classail/web-core/i18n';
+import { preferences } from '@classail/web-core/i18n/messages/preferences';
+import { useSession } from '@classail/web-core/session';
 import { toast } from './Toast';
 
 export const LANGUAGE_OPTIONS: {
