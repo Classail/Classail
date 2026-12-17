@@ -1,6 +1,6 @@
 # Tài liệu dự án Aquora (IAP)
 
-Toàn bộ tài liệu được build thành site tại **https://namdin05.github.io/Aquora/** (`apps/docs`, xem [ADR-0004](adr/0004-docs-site-github-pages.md)). Site **công khai**: không ghi secret, mật khẩu hay dữ liệu thật vào các file ở đây.
+Toàn bộ tài liệu được build thành site tại **https://namdin05.github.io/Classail/** (`apps/docs`, xem [ADR-0004](adr/0004-docs-site-github-pages.md)). Site **công khai**: không ghi secret, mật khẩu hay dữ liệu thật vào các file ở đây.
 
 - `onboarding.md` — **Đọc đầu tiên:** hiện trạng dự án, cài đặt, quy trình làm một task, bảng cần gì thì đọc gì.
 - `brd/` — Đặc tả yêu cầu nghiệp vụ (BRD). Bản hiện tại: `IAP_BRD_MVP_v1.0.md` cho bản phát hành v1.0 và công cụ lớp học, phòng thi của v1.1 (mục 7.7), đã chốt Q01–Q13 (v0.3 đến v0.9 giữ lại để đối chiếu). `q01-q13-decision-review.md`: bảng chốt các lựa chọn Q01–Q13 với chủ sản phẩm.

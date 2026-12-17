@@ -9,7 +9,7 @@ hero:
   tagline: Giảng viên soạn quiz một lần, rồi mở phòng chơi bằng mã PIN trên lớp hoặc giao bài cho lớp tự làm và theo dõi ai đã nộp. Đây là trang giới thiệu và tài liệu hệ thống của Aquora.
   actions:
     - text: Bắt đầu đọc tài liệu
-      link: /Aquora/process/onboarding/
+      link: /Classail/process/onboarding/
     - text: Mã nguồn trên GitHub
       link: https://github.com/namdin05/Aquora
       variant: minimal
@@ -19,7 +19,7 @@ import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 ## Aquora là gì
 
-Aquora (Intelligent Assessment Platform) là đồ án tốt nghiệp của nhóm sinh viên HCMUS. Bản phát hành v1.0 ngày 25/12/2026 dành cho giảng viên và sinh viên thật. Mọi quy tắc nghiệp vụ trong tài liệu này dẫn về mã yêu cầu của [BRD v1.0](/Aquora/brd/iap-brd-mvp-v1-0/) (BR, RB, AC, NFR).
+Aquora (Intelligent Assessment Platform) là đồ án tốt nghiệp của nhóm sinh viên HCMUS. Bản phát hành v1.0 ngày 25/12/2026 dành cho giảng viên và sinh viên thật. Mọi quy tắc nghiệp vụ trong tài liệu này dẫn về mã yêu cầu của [BRD v1.0](/Classail/brd/iap-brd-mvp-v1-0/) (BR, RB, AC, NFR).
 
 <CardGrid>
   <Card title="Quiz trực tiếp" icon="rocket">
@@ -51,42 +51,42 @@ Aquora (Intelligent Assessment Platform) là đồ án tốt nghiệp của nhó
   <LinkCard
     title="Bắt đầu"
     description="Hiện trạng dự án, cài đặt, chạy bằng Docker và quy trình làm một task."
-    href="/Aquora/process/onboarding/"
+    href="/Classail/process/onboarding/"
   />
   <LinkCard
     title="Nghiệp vụ"
     description="BRD v1.0: phạm vi, yêu cầu BR, quy tắc RB, tiêu chí AC, NFR; danh mục tính năng."
-    href="/Aquora/brd/iap-brd-mvp-v1-0/"
+    href="/Classail/brd/iap-brd-mvp-v1-0/"
   />
   <LinkCard
     title="System Design"
     description="REST API, dữ liệu và Supabase, dạng câu hỏi, live, phòng thi, LTI, design pattern."
-    href="/Aquora/backend/rest-api/"
+    href="/Classail/backend/rest-api/"
   />
   <LinkCard
     title="Architecture"
     description="Tổng quan hệ thống, ranh giới các ứng dụng và các quyết định kiến trúc (ADR)."
-    href="/Aquora/architecture/"
+    href="/Classail/architecture/"
   />
   <LinkCard
     title="Kiểm thử"
     description="Kế hoạch kiểm thử, ca kiểm thử, e2e, đo tải, mất mạng và lệch đồng hồ."
-    href="/Aquora/testing/"
+    href="/Classail/testing/"
   />
   <LinkCard
     title="Vận hành"
     description="Staging, production, sổ tay vận hành, email và chính sách dữ liệu."
-    href="/Aquora/process/staging/"
+    href="/Classail/process/staging/"
   />
   <LinkCard
     title="Giao diện"
     description="DESIGN.md: màu, chữ, logo, bố cục; quy trình thiết kế màn mới."
-    href="/Aquora/design/foundations/"
+    href="/Classail/design/foundations/"
   />
   <LinkCard
     title="Mobile"
     description="App giảng viên Expo chấm bài giấy và hướng dẫn dùng app."
-    href="/Aquora/mobile/"
+    href="/Classail/mobile/"
   />
 </CardGrid>
 
@@ -124,8 +124,8 @@ Aquora (Intelligent Assessment Platform) là đồ án tốt nghiệp của nhó
   </li>
 </ul>
 
-Chi tiết và lý do chọn: [ADR-0001](/Aquora/adr/0001-stack-do-an/), [ADR-0002](/Aquora/adr/0002-kien-truc-backend/), [ADR-0003](/Aquora/adr/0003-realtime-live/), [ADR-0008](/Aquora/adr/0008-redis-realtime/).
+Chi tiết và lý do chọn: [ADR-0001](/Classail/adr/0001-stack-do-an/), [ADR-0002](/Classail/adr/0002-kien-truc-backend/), [ADR-0003](/Classail/adr/0003-realtime-live/), [ADR-0008](/Classail/adr/0008-redis-realtime/).
 
 ## Về tài liệu này
 
-Trang được build từ markdown trong thư mục `docs/` của repo mỗi khi nhánh `main` đổi ([ADR-0004](/Aquora/adr/0004-docs-site-github-pages/)). Muốn sửa thì mở PR sửa tệp gốc; nút "Chỉnh sửa trang" ở cuối mỗi trang dẫn thẳng tới tệp đó trên GitHub.
+Trang được build từ markdown trong thư mục `docs/` của repo mỗi khi nhánh `main` đổi ([ADR-0004](/Classail/adr/0004-docs-site-github-pages/)). Muốn sửa thì mở PR sửa tệp gốc; nút "Chỉnh sửa trang" ở cuối mỗi trang dẫn thẳng tới tệp đó trên GitHub.
