@@ -256,7 +256,7 @@ describe('org-access (RB-31, RB-43, RB-44, RB-46) [SCRUM-61]', () => {
   });
   describe('Tổ chức bị tạm khoá (RB-116, F68)', () => {
     const SUSPENDED_DETAIL =
-      'Tổ chức đang bị tạm khoá. Liên hệ đội vận hành Aquora.';
+      'Tổ chức đang bị tạm khoá. Liên hệ đội vận hành Classail.';
     /** Như guard điền: tổ chức bị khoá không nằm trong memberships. */
     const suspendedUser = (
       active: AuthUser['memberships'],

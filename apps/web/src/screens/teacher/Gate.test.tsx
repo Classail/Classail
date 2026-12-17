@@ -55,7 +55,7 @@ describe('Gate: lỗi tải dữ liệu', () => {
   });
 
   it('403 ORG_SUSPENDED hiện câu báo khoá của máy chủ tại chỗ, không sang trang Không có quyền (RB-116)', () => {
-    const detail = 'Tổ chức đang bị tạm khoá. Liên hệ đội vận hành Aquora.';
+    const detail = 'Tổ chức đang bị tạm khoá. Liên hệ đội vận hành Classail.';
     renderGate(new ApiError(403, 'ORG_SUSPENDED', detail));
     expect(redirects).toEqual([]);
     expect(screen.getByText(detail)).toBeInTheDocument();

@@ -256,7 +256,7 @@ export class PlansService {
     if (planStateOf(org, now) === 'READ_ONLY')
       throw new AppError(
         'PLAN_READ_ONLY',
-        `Gói dịch vụ của tổ chức đã hết hạn quá ${PLAN_GRACE_DAYS} ngày nên chỉ xem được dữ liệu. Liên hệ Aquora để gia hạn.`,
+        `Gói dịch vụ của tổ chức đã hết hạn quá ${PLAN_GRACE_DAYS} ngày nên chỉ xem được dữ liệu. Liên hệ Classail để gia hạn.`,
       );
     if (adding <= 0) return;
     const plan = await this.effectivePlan(org.plan);

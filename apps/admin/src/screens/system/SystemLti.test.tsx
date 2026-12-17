@@ -81,7 +81,7 @@ const state = (patch: Partial<LtiAdminState> = {}): LtiAdminState => ({
 beforeEach(() => jest.resetAllMocks());
 
 describe('SystemLti', () => {
-  it('hiện công tắc chung, địa chỉ của Aquora và LMS đã khai báo', async () => {
+  it('hiện công tắc chung, địa chỉ của Classail và LMS đã khai báo', async () => {
     ltiFn.mockResolvedValue(state());
     render(<SystemLti />);
     expect(await screen.findByText('Moodle HCMUS')).toBeTruthy();

@@ -266,7 +266,7 @@ export class SupabaseJwtGuard implements CanActivate {
     if (suspendedAt)
       throw new AppError(
         'ACCOUNT_SUSPENDED',
-        'Tài khoản đã bị khoá. Liên hệ đội vận hành Aquora.',
+        'Tài khoản đã bị khoá. Liên hệ đội vận hành Classail.',
       );
     const joined = activeMemberships.filter(
       (member) => member.status === 'JOINED',

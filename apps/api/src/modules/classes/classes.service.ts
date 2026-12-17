@@ -689,7 +689,7 @@ export class ClassesService {
           email,
           outcome: 'EXISTING_ACCOUNT',
           message:
-            'Đã có tài khoản Aquora (sẽ mời lại vào tổ chức và thêm vào lớp)',
+            'Đã có tài khoản Classail (sẽ mời lại vào tổ chức và thêm vào lớp)',
         });
       } else {
         items.push({
@@ -698,7 +698,7 @@ export class ClassesService {
           name,
           email,
           outcome: 'EXISTING_ACCOUNT',
-          message: 'Đã có tài khoản Aquora (sẽ thêm vào lớp)',
+          message: 'Đã có tài khoản Classail (sẽ thêm vào lớp)',
         });
       }
       validCount++;

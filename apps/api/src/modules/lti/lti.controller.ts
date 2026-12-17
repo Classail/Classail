@@ -59,14 +59,14 @@ class LtiHtmlErrorFilter implements ExceptionFilter {
     const message =
       e instanceof AppError && e.detail
         ? e.detail
-        : 'Không mở được Aquora từ LMS. Thử lại sau.';
+        : 'Không mở được Classail từ LMS. Thử lại sau.';
     res
       .status(status)
       .type('html')
       .send(
-        `<!doctype html><html lang="vi"><meta charset="utf-8"><title>Aquora</title>` +
+        `<!doctype html><html lang="vi"><meta charset="utf-8"><title>Classail</title>` +
           `<body style="font-family:system-ui;max-width:40rem;margin:4rem auto;padding:0 1rem">` +
-          `<h1 style="font-size:1.25rem">Không mở được Aquora</h1><p>${escapeHtml(message)}</p></body></html>`,
+          `<h1 style="font-size:1.25rem">Không mở được Classail</h1><p>${escapeHtml(message)}</p></body></html>`,
       );
   }
 }
@@ -82,7 +82,7 @@ export class LtiController {
 
   @Public()
   @Get('jwks')
-  @ApiOperation({ summary: 'JWKS công khai của Aquora (LMS kiểm chữ ký)' })
+  @ApiOperation({ summary: 'JWKS công khai của Classail (LMS kiểm chữ ký)' })
   jwks() {
     return this.lti.jwks();
   }

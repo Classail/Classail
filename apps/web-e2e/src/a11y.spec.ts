@@ -13,7 +13,7 @@ import { type Who, loginAs } from './support/fixtures';
 const KNOWN: { rule: string; html: RegExp }[] = [
   {
     rule: 'label-content-name-mismatch',
-    html: /aria-label="Về trang vào Aquora"/,
+    html: /aria-label="Về trang vào Classail"/,
   },
   { rule: 'label-content-name-mismatch', html: /class="side-pin"/ },
   { rule: 'label-content-name-mismatch', html: /aria-label="Tài khoản: / },

@@ -496,7 +496,7 @@ describe('Công tắc và khoá', () => {
     });
   });
 
-  it('JWKS của Aquora chỉ có khoá công khai, đúng kid', () => {
+  it('JWKS của Classail chỉ có khoá công khai, đúng kid', () => {
     const { service } = makeService();
     const [key] = service.jwks().keys;
     expect(key).toMatchObject({
@@ -542,7 +542,10 @@ describe('Login (OIDC)', () => {
     ['iss lạ', { iss: 'http://moodle.khac' }],
     ['client_id lạ', { client_id: 'khac' }],
     ['deployment lạ', { lti_deployment_id: '99' }],
-    ['target_link_uri ngoài Aquora', { target_link_uri: 'http://evil/launch' }],
+    [
+      'target_link_uri ngoài Classail',
+      { target_link_uri: 'http://evil/launch' },
+    ],
   ])('từ chối %s', async (_, over) => {
     const { service } = makeService();
     await expectCode(login(service, over));
@@ -883,7 +886,7 @@ describe('Chọn nội dung (Deep Linking)', () => {
     return new URL(path, 'http://x').searchParams.get('c')!;
   }
 
-  it('giảng viên chọn bài: phản hồi ký bằng khoá Aquora, LMS kiểm được bằng JWKS', async () => {
+  it('giảng viên chọn bài: phản hồi ký bằng khoá Classail, LMS kiểm được bằng JWKS', async () => {
     const ctx = makeService();
     const id = await deepLinkLaunch(ctx);
     await expect(ctx.service.getDeepLink(id, user(HA))).resolves.toEqual({

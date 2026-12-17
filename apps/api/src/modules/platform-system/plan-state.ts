@@ -13,7 +13,7 @@ export function assertPlatformAdmin(user: AuthUser): void {
   if (!user.isPlatformAdmin)
     throw new AppError(
       'PLATFORM_ADMIN_ONLY',
-      'Chỉ quản trị nền tảng Aquora dùng được chức năng này.',
+      'Chỉ quản trị nền tảng Classail dùng được chức năng này.',
     );
 }
 

@@ -128,7 +128,7 @@ beforeEach(() => {
 
 describe('LoginPage: tài khoản bị khoá (RB-118)', () => {
   it('phiên vừa bị kết thúc vì khoá thì hiện câu máy chủ trả', () => {
-    sessionNotice = 'Tài khoản đã bị khoá. Liên hệ đội vận hành Aquora.';
+    sessionNotice = 'Tài khoản đã bị khoá. Liên hệ đội vận hành Classail.';
     render(<LoginPage />);
     expect(screen.getByText(sessionNotice)).toBeInTheDocument();
   });

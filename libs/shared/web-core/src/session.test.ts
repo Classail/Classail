@@ -123,7 +123,7 @@ describe('useSession.load khi API staging đang ngủ', () => {
   });
 
   it('403 ACCOUNT_SUSPENDED (RB-118): đăng xuất trên trình duyệt, giữ câu máy chủ trả để trang đăng nhập hiện', async () => {
-    const detail = 'Tài khoản đã bị khoá. Liên hệ đội vận hành Aquora.';
+    const detail = 'Tài khoản đã bị khoá. Liên hệ đội vận hành Classail.';
     fetchMock.mockResolvedValue({
       ok: false,
       status: 403,
