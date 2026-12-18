@@ -34,7 +34,7 @@ export const aAuth = defineMessages(
     },
     captcha: {
       pending:
-        'Đang kiểm tra bạn không phải máy tự động. Đợi ô kiểm tra hiện dấu tích rồi bấm lại.',
+        'Đang kiểm tra bạn không phải máy tự động. Đợi vài giây rồi bấm lại; nếu hiện ô kiểm tra thì làm theo hướng dẫn trong ô.',
       loadFailed:
         'Không tải được ô kiểm tra chống máy tự động. Tải lại trang hoặc kiểm tra mạng.',
     },
@@ -177,7 +177,7 @@ export const aAuth = defineMessages(
     },
     captcha: {
       pending:
-        "Checking that you're not a bot. Wait for the check mark, then try again.",
+        "Checking that you're not a bot. Wait a few seconds and try again; if a check box appears, follow its instructions.",
       loadFailed:
         "Couldn't load the bot check. Reload the page or check your connection.",
     },

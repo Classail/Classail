@@ -63,7 +63,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Bước:
   1. Mở `/register`.
   2. Nhập Email `sv.thu01@hcmus.edu.vn`, Mật khẩu `Hcmus@2026`, Tên hiển thị `Võ Thị Thu`.
-  3. Chờ ô CAPTCHA hiện dấu tích, bấm "Tạo tài khoản".
+  3. Bấm "Tạo tài khoản" (nếu ô CAPTCHA hiện ra thì làm theo ô trước).
 - Kết quả mong đợi:
   - Form không có ô chọn vai trò.
   - Trang chuyển tới `/verify-email?email=sv.thu01%40hcmus.edu.vn`, hiện "Kiểm tra hộp thư" và "Đã gửi mã 6 số đến sv.thu01@hcmus.edu.vn".
@@ -97,16 +97,17 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Tự động: Kiểm tay
 - Tiền điều kiện: Staging có `NEXT_PUBLIC_TURNSTILE_SITE_KEY` và secret Turnstile ở Supabase (Attack Protection).
 - Bước:
-  1. Mở `/register`, điền hợp lệ, bấm "Tạo tài khoản" trước khi ô kiểm tra hiện dấu tích.
-  2. Chờ dấu tích, bấm lại.
+  1. Mở `/register`, điền hợp lệ, bấm "Tạo tài khoản" ngay khi trang vừa tải, trước khi Cloudflare kiểm xong (chặn tạm `challenges.cloudflare.com` để chắc chắn chưa có token).
+  2. Bỏ chặn, đợi vài giây, bấm lại.
   3. Lặp bước 1 và 2 ở `/login`, `/forgot-password` và nút "Gửi lại email" ở `/verify-email`.
   4. Dùng công cụ dev gửi thẳng yêu cầu đăng ký tới Supabase Auth không kèm token CAPTCHA.
   5. Sau một lần đăng nhập sai, bấm "Đăng nhập" lại ngay không chờ ô kiểm tra mới.
 - Kết quả mong đợi:
-  - Bước 1: không gửi yêu cầu, hiện "Đang kiểm tra bạn không phải máy tự động. Đợi ô kiểm tra hiện dấu tích rồi bấm lại.".
+  - Trình duyệt bình thường: không thấy ô kiểm tra nào (Cloudflare tự xác nhận). Ô chỉ hiện khi Cloudflare cần người dùng bấm; khi hiện thì rộng bằng các ô nhập và cùng giao diện Sáng/Tối với trang.
+  - Bước 1: không gửi yêu cầu, hiện "Đang kiểm tra bạn không phải máy tự động. Đợi vài giây rồi bấm lại; nếu hiện ô kiểm tra thì làm theo hướng dẫn trong ô.".
   - Bước 2 và 3: yêu cầu đi qua bình thường.
   - Bước 4: Supabase từ chối, không tạo tài khoản.
-  - Bước 5: ô kiểm tra được làm mới (mỗi token dùng một lần), phải chờ dấu tích mới gửi được.
+  - Bước 5: ô kiểm tra được làm mới (mỗi token dùng một lần), phải chờ Cloudflare kiểm lại mới gửi được.
   - Không tải được ô kiểm tra (chặn `challenges.cloudflare.com`) thì hiện "Không tải được ô kiểm tra chống máy tự động. Tải lại trang hoặc kiểm tra mạng.".
 
 ## TC-ACC-004: Xác minh email bằng mã đúng

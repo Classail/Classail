@@ -8,6 +8,9 @@ import { aAuth } from '@classail/web-core/i18n/messages/a-auth';
  * CAPTCHA Cloudflare Turnstile cho Supabase Auth (F37, NFR-10). Bật khi có NEXT_PUBLIC_TURNSTILE_SITE_KEY; secret
  * tương ứng đặt ở Supabase (Authentication > Attack Protection). Khi bật, Supabase đòi token ở đăng nhập, đăng ký,
  * quên mật khẩu và gửi lại email xác minh. Mỗi token dùng một lần: gọi `reset()` sau mỗi lần gửi.
+ *
+ * Ô kiểm tra ẩn khi Cloudflare tự xác nhận được (`interaction-only`), chỉ hiện khi cần người dùng bấm; khi hiện thì
+ * giãn theo bề ngang form (`flexible`) và theo giao diện Sáng/Tối đang vẽ trên trang.
  */
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '';
 const SCRIPT_SRC =
@@ -26,6 +29,8 @@ interface TurnstileApi {
       'error-callback': () => void;
       language?: string;
       theme?: 'light' | 'dark' | 'auto';
+      size?: 'normal' | 'flexible' | 'compact';
+      appearance?: 'always' | 'execute' | 'interaction-only';
     },
   ): string;
   reset(widgetId: string): void;
@@ -61,6 +66,14 @@ function loadTurnstile(): Promise<TurnstileApi> {
 
 export const captchaEnabled = () => SITE_KEY !== '';
 
+/** Giao diện đang vẽ trên trang (`data-theme` do web-core/theme đặt); chưa đặt thì Sáng. */
+export function pageTheme(): 'light' | 'dark' {
+  return typeof document !== 'undefined' &&
+    document.documentElement.dataset.theme === 'dark'
+    ? 'dark'
+    : 'light';
+}
+
 /**
  * Ô kiểm tra và token hiện tại. `token` rỗng khi chưa kiểm xong hoặc đã hết hạn; không bật CAPTCHA thì `token`
  * là undefined và `ready` luôn true.
@@ -93,7 +106,9 @@ export function useCaptcha() {
         widgetId.current = api.render(el, {
           sitekey: SITE_KEY,
           language: useLocale.getState().locale,
-          theme: 'light',
+          theme: pageTheme(),
+          size: 'flexible',
+          appearance: 'interaction-only',
           callback: (value) => {
             setFailed(false);
             setToken(value);
