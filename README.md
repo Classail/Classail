@@ -1,6 +1,6 @@
 # Classail
 
-Intelligent Assessment Platform (IAP) — nền tảng tạo và tổ chức quiz: quiz trực tiếp có timer/leaderboard và bài tự làm theo lớp. Đặc tả nghiệp vụ ở [docs/brd/IAP_BRD_MVP_v1.0.md](docs/brd/IAP_BRD_MVP_v1.0.md). Site tài liệu: https://docs.classail.live/.
+Intelligent Assessment Platform (IAP) — nền tảng tạo và tổ chức quiz: quiz trực tiếp có timer/leaderboard và bài tự làm theo lớp. Đặc tả nghiệp vụ ở [docs/brd/IAP_BRD_MVP_v1.0.md](docs/brd/IAP_BRD_MVP_v1.0.md). Site tài liệu: https://docs.classail.live/. Bản xem design (chỉ đọc): https://design.classail.live/.
 
 **Thành viên mới:** đọc [docs/onboarding.md](docs/onboarding.md) trước: hiện trạng dự án, cài đặt, quy trình làm một task và bảng tra tài liệu. Agent AI cũng được dẫn tới tệp này qua [AGENTS.md](AGENTS.md).
 
