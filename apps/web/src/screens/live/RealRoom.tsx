@@ -15,13 +15,21 @@ import type {
   LiveQuestionOutcome,
   ParticipantStateView,
 } from '@classail/contracts';
-import { Check, Minus, X } from 'lucide-react';
+import {
+  Check,
+  Minus,
+  TimerOff,
+  TriangleAlert,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import {
   useNavigate,
   useParams,
   useSearchParams,
 } from '@classail/web-core/router';
-import { GuestShell } from '../../shells';
+import { GuestShell, LogoMark } from '../../shells';
+import { useIsMobile } from '../../lib/useIsMobile';
 import styles from './live.module.css';
 import {
   Avatar,
@@ -35,15 +43,21 @@ import {
   IllIcedTea,
   IllOffline,
   IllSchoolBag,
-  IllSchoolDrum,
   RankMark,
+  RoleDot,
   Stat,
   StatusBadge,
   toast,
   type AvatarConfig,
 } from '@classail/ui';
 import { P } from '../../routes';
-import { AvatarPicker, LiveAnswerEditor, useLiveSync } from './common';
+import {
+  AvatarPicker,
+  LiveAnswerEditor,
+  QuestionTimer,
+  TimeBar,
+  useLiveSync,
+} from './common';
 import {
   clearParticipantToken,
   getParticipantToken,
@@ -100,6 +114,10 @@ export default function RealRoom() {
   const recordedRef = useRef<HTMLParagraphElement>(null);
   const outcomeRef = useRef<HTMLHeadingElement>(null);
   const endedRef = useRef<HTMLHeadingElement>(null);
+  /** Thời lượng câu đang mở (ms) cho thanh thời gian: API người chơi chỉ có mốc khoá câu, nên lấy thời gian còn lại
+   *  lúc mới thấy câu (tải lại giữa câu thì thanh tính từ lúc tải). */
+  const questionSpan = useRef({ deadline: '', ms: 0 });
+  const mobile = useIsMobile();
   const roomStatus = state?.status;
   const questionIndex = state?.question?.index;
   const answeredCurrent = !!state?.participant.answeredCurrent;
@@ -427,6 +445,21 @@ export default function RealRoom() {
       )
     : 0;
   const locked = state.participant.answeredCurrent || seconds === 0 || !!error;
+  const remaining = state.questionEndsAt
+    ? Math.max(0, Date.parse(state.questionEndsAt) - now - clockOffset)
+    : 0;
+  if (
+    state.questionEndsAt &&
+    questionSpan.current.deadline !== state.questionEndsAt
+  )
+    questionSpan.current = {
+      deadline: state.questionEndsAt,
+      ms: rememberQuestionSpan(
+        sid,
+        state.questionEndsAt,
+        Math.max(remaining, 1000),
+      ),
+    };
   const outcomeText =
     outcome && state.question
       ? outcomeSummary(outcome, state.question, {
@@ -458,6 +491,137 @@ export default function RealRoom() {
               n: state.question.index + 1,
               total: state.questionCount,
             });
+
+  const retry = () =>
+    void refresh().catch(() => setError(tr(bLivePlayer, 'room.connectRetry')));
+
+  // G-03 (chốt 18/12/2026): câu đang mở dùng khung riêng cao đúng một màn, không cuộn. Đồng hồ ở đầu trang, câu hỏi ở
+  // phần trên, lưới lựa chọn 2×2 cao 40% màn ở phần dưới, nút gửi hoặc thông báo trạng thái ở chân trang.
+  if (
+    state.status === 'RUNNING' &&
+    !state.kicked &&
+    !state.participant.finished &&
+    state.question
+  ) {
+    const question = state.question;
+    const title = room?.title ?? t('room.title');
+    const count = t('room.questionOf', {
+      n: question.index + 1,
+      total: state.questionCount,
+    });
+    const response = state.myResponse;
+    const initial =
+      response && 'choices' in response
+        ? response.choices
+        : response && 'choice' in response
+          ? [response.choice]
+          : state.myChoice !== null && state.myChoice !== undefined
+            ? [state.myChoice]
+            : [];
+    const status =
+      outcome && outcomeText ? (
+        <OutcomePanel
+          headingRef={outcomeRef}
+          outcome={outcome}
+          title={outcomeText.title}
+          answer={outcomeText.answer}
+          note={outcomeText.note}
+          waitText={t('outcome.waitNext')}
+        />
+      ) : state.participant.answeredCurrent ? (
+        <>
+          <Ic i={Check} size={22} className={styles.footIcon} />
+          <span ref={recordedRef} tabIndex={-1}>
+            {t('room.answerRecorded')}
+          </span>
+        </>
+      ) : seconds === 0 ? (
+        <>
+          <Ic i={TimerOff} size={22} className={styles.timerOutIcon} />
+          <span>{t('room.timeUpLocked')}</span>
+        </>
+      ) : undefined;
+    return (
+      <div
+        className={`aq page-bg role-guest theme-stage ${styles.stage} ${
+          mobile ? `m ${styles.compact}` : ''
+        }`}
+      >
+        {mobile ? (
+          <header className={styles.stageMobileHead}>
+            <LogoMark size={28} />
+            <span className={styles.stageTitle} style={{ fontSize: 15 }}>
+              {title}
+            </span>
+            <StatusBadge kind="live-running" />
+            <SoundControl player={sound.player} state={sound.state} compact />
+          </header>
+        ) : (
+          <header className={styles.stageHead}>
+            <LogoMark wordmark />
+            <RoleDot role="guest" />
+            <span className={styles.stageTitle}>{title}</span>
+            <span className={styles.qCount}>{count}</span>
+            <QuestionTimer seconds={seconds} />
+            <SoundControl player={sound.player} state={sound.state} compact />
+          </header>
+        )}
+        <TimeBar
+          remaining={remaining}
+          total={questionSpan.current.ms}
+          label={t('answer.timeBar')}
+        />
+        {error ? (
+          <div
+            role="alert"
+            className={`${styles.stageNotice} ${styles.stageNoticeError}`}
+          >
+            <Ic i={TriangleAlert} size={18} />
+            <span>{error}</span>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={retry}>
+              {t('reconnect')}
+            </Button>
+          </div>
+        ) : (
+          !connected && (
+            <div role="status" className={styles.stageNotice}>
+              <Ic i={WifiOff} size={18} />
+              <span>{t('room.fallbackSync')}</span>
+              <Button variant="ghost" size="sm" onClick={retry}>
+                {t('reconnect')}
+              </Button>
+            </div>
+          )
+        )}
+        <p role="status" className="sr-only">
+          {announcement}
+        </p>
+        <LiveAnswerEditor
+          key={`${sid}-${question.index}`}
+          question={question}
+          heading={
+            <h1 ref={questionRef} tabIndex={-1} className={styles.qText}>
+              {question.text}
+            </h1>
+          }
+          before={
+            mobile ? (
+              <div className={styles.qMeta}>
+                <span className={styles.qCount}>{count}</span>
+                <QuestionTimer seconds={seconds} />
+              </div>
+            ) : undefined
+          }
+          initial={initial}
+          locked={locked}
+          busy={busy}
+          status={status}
+          compact={mobile}
+          onSubmit={(value) => void answer(value)}
+        />
+      </div>
+    );
+  }
 
   return (
     <GuestShell
@@ -579,70 +743,15 @@ export default function RealRoom() {
               </>
             ) : (
               <>
+                {/* Câu đang mở dùng khung G-03 ở trên; tới đây là lúc chờ câu tiếp theo. */}
                 <h1>
                   {t('room.questionOf', {
-                    n: state.question
-                      ? state.question.index + 1
-                      : state.participant.currentIndex + 1,
+                    n: state.participant.currentIndex + 1,
                     total: state.questionCount,
                   })}
                 </h1>
-                {state.question ? (
-                  <>
-                    <p role="timer">
-                      {seconds > 0
-                        ? t('room.secondsLeft', { seconds })
-                        : t('room.timeUp')}
-                    </p>
-                    <h2
-                      ref={questionRef}
-                      tabIndex={-1}
-                      className={styles.questionTitle}
-                    >
-                      {state.question.text}
-                    </h2>
-                    <LiveAnswerEditor
-                      key={`${sid}-${state.question.index}`}
-                      question={state.question}
-                      locked={locked || state.participant.answeredCurrent}
-                      busy={busy}
-                      onSubmit={(value) => void answer(value)}
-                    />
-                    {outcome && outcomeText ? (
-                      <OutcomePanel
-                        headingRef={outcomeRef}
-                        outcome={outcome}
-                        title={outcomeText.title}
-                        answer={outcomeText.answer}
-                        note={outcomeText.note}
-                        waitText={t('outcome.waitNext')}
-                      />
-                    ) : (
-                      <>
-                        {state.participant.answeredCurrent && (
-                          <>
-                            <IllIcedTea size={120} />
-                            <p ref={recordedRef} tabIndex={-1}>
-                              {t('room.answerRecorded')}
-                            </p>
-                          </>
-                        )}
-                        {!state.participant.answeredCurrent &&
-                          seconds === 0 && (
-                            <>
-                              <IllSchoolDrum size={120} />
-                              <p>{t('room.questionExpired')}</p>
-                            </>
-                          )}
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <IllCeilingFan size={88} />
-                    <p>{t('room.waitingNext')}</p>
-                  </>
-                )}
+                <IllCeilingFan size={88} />
+                <p>{t('room.waitingNext')}</p>
               </>
             )}
           </>
@@ -877,7 +986,8 @@ function outcomeSummary(
 }
 
 /**
- * G-04 sau khi câu khoá ở chế độ giáo viên chuyển câu: Đúng hoặc Sai và đáp án đúng; không điểm, không hạng.
+ * G-04 sau khi câu khoá ở chế độ giáo viên chuyển câu: Đúng hoặc Sai và đáp án đúng; không điểm, không hạng. Nằm ở
+ * chân trang màn câu hỏi, thay chỗ nút gửi (lưới lựa chọn vẫn hiện ô đã chọn).
  * headingRef: tiêu đề nhận focus khi bảng này thay câu "đã ghi nhận" (người dùng bàn phím không rơi về body).
  */
 function OutcomePanel({
@@ -913,46 +1023,53 @@ function OutcomePanel({
     <div
       data-testid="live-outcome"
       data-outcome={tone}
-      style={{
-        width: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 8,
-        textAlign: 'center',
-      }}
+      className={styles.outcome}
     >
       <span
         aria-hidden
-        style={{
-          width: 64,
-          height: 64,
-          borderRadius: 999,
-          background,
-          color,
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+        className={styles.outcomeMark}
+        style={{ background, color }}
       >
         <Ic
           i={tone === 'right' ? Check : tone === 'wrong' ? X : Minus}
-          size={32}
+          size={24}
         />
       </span>
-      <h3
+      <h2
         ref={headingRef}
         tabIndex={-1}
-        className="h1"
-        style={{ color, margin: 0 }}
+        className={styles.outcomeTitle}
+        style={{ color }}
       >
         {title}
-      </h3>
-      {note && <p style={{ margin: 0 }}>{note}</p>}
-      {answer && <p style={{ margin: 0 }}>{answer}</p>}
-      <p className="muted" style={{ margin: 0 }}>
-        {waitText}
-      </p>
+      </h2>
+      {note && <p>{note}</p>}
+      {answer && <p>{answer}</p>}
+      <p className="muted">{waitText}</p>
     </div>
   );
+}
+
+/**
+ * Tổng thời gian của câu để vẽ thanh thời gian. Trạng thái của khách không có thời lượng câu, nên lấy thời gian còn
+ * lại lúc thấy câu lần đầu và nhớ theo hạn câu trong sessionStorage: tải lại trang giữa câu thanh vẫn đúng tỉ lệ.
+ */
+function rememberQuestionSpan(
+  sessionId: string,
+  deadline: string,
+  firstSeenMs: number,
+): number {
+  const key = `aq-live-span-${sessionId}`;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null') as {
+      deadline?: string;
+      ms?: number;
+    } | null;
+    if (saved?.deadline === deadline && typeof saved.ms === 'number')
+      return Math.max(saved.ms, firstSeenMs);
+    sessionStorage.setItem(key, JSON.stringify({ deadline, ms: firstSeenMs }));
+  } catch {
+    // Trình duyệt chặn sessionStorage: dùng thời gian còn lại lúc thấy câu.
+  }
+  return firstSeenMs;
 }
