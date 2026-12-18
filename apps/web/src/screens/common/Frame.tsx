@@ -60,6 +60,7 @@ function useEntering(on: boolean) {
  * Khung cho trang chung một cột (đăng ký, đăng nhập, lỗi…): mobile theo artboard 360
  * (thanh tiêu đề 52 + nội dung + hành động đáy), desktop là thẻ ở giữa `PublicShell`.
  * Đăng nhập, đăng ký (`art`) trên desktop chia đôi toàn màn: minh hoạ trái 50%, form phải 50% (C-02, C-04 web).
+ * Đăng nhập, đăng ký trên mobile có chân trang pháp lý ở cuối phần cuộn, như bản máy tính.
  * Vào trang đăng nhập, đăng ký thì cả khung (desktop là lưới chia đôi, mobile là cả màn) trượt xuống một khối từ phía
  * trên cửa sổ (CSS `auth-in` trong app.css).
  */
@@ -84,7 +85,7 @@ export function Frame({
   width?: number;
   /**
    * Desktop: chia đôi toàn màn, không có thanh đầu trang; trái là khối minh hoạ lớp học, phải là form không bọc thẻ
-   * (đăng nhập, đăng ký). Mobile bỏ qua.
+   * (đăng nhập, đăng ký). Mobile: thêm chân trang pháp lý ở cuối nội dung.
    */
   art?: boolean;
 }) {
@@ -124,6 +125,8 @@ export function Frame({
         >
           {brand && <BrandBlock />}
           {children}
+          {/* Đăng nhập, đăng ký: chân trang pháp lý ở cuối phần cuộn, trên thanh hành động đáy (C-02, C-04 mobile). */}
+          {art && <AuthFoot style={{ marginTop: 'auto' }} />}
         </main>
         {footer && (
           <footer
@@ -196,12 +199,15 @@ function AuthArt() {
   );
 }
 
-/** Đáy cột phải: thay chân trang của `PublicShell` (trang này không có thanh đầu, chân trang riêng). */
-function AuthFoot() {
+/**
+ * Chân trang pháp lý của đăng nhập, đăng ký: desktop ở đáy cột phải (thay chân trang của `PublicShell`, trang này không
+ * có thanh đầu), mobile ở cuối phần cuộn.
+ */
+function AuthFoot({ style }: { style?: React.CSSProperties }) {
   const tp = useT(gPrivacy);
   const th = useT(gHelp);
   return (
-    <footer className="auth-foot">
+    <footer className="auth-foot" style={style}>
       <Link to="/terms">{tp('footer.terms')}</Link>
       <Link to="/privacy">{tp('footer.privacy')}</Link>
       <Link to={P.help()}>{th('footer')}</Link>

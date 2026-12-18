@@ -94,6 +94,9 @@ jest.mock('@classail/ui/turnstile', () => ({
   captchaPending: () => 'captcha',
 }));
 
+let mobile = false;
+jest.mock('../../lib/useIsMobile', () => ({ useIsMobile: () => mobile }));
+
 // Khung trang đo màn hình và dựng bố cục (Frame.test.tsx kiểm riêng); test chỉ cần nội dung bên trong.
 jest.mock('./Frame', () => ({
   keepAuthFrame: jest.fn(),
@@ -106,7 +109,7 @@ jest.mock('./Frame', () => ({
   }) => (
     <main>
       {children}
-      {footer}
+      {footer && <footer>{footer}</footer>}
     </main>
   ),
 }));
@@ -124,6 +127,37 @@ beforeEach(() => {
   search = new URLSearchParams();
   sessionNotice = '';
   sessionErrorCode = null;
+  mobile = false;
+});
+
+describe('RegisterPage: gợi ý đăng ký tổ chức (A-01)', () => {
+  const orgLink = () =>
+    screen.getByRole('link', { name: tr(aAuth, 'register.orgLink') });
+  const submit = () =>
+    screen.getByRole('button', { name: tr(aAuth, 'register.submit') });
+
+  it('desktop: ở cuối form, cạnh liên kết Đăng nhập', () => {
+    render(<RegisterPage />);
+    expect(orgLink()).toHaveAttribute('href', P.orgCreate);
+    expect(orgLink().closest('form')).toBeNull();
+    expect(orgLink().closest('footer')).not.toBeNull();
+  });
+
+  it('mobile: ngay dưới nút Tạo tài khoản trong form, thanh đáy chỉ còn Đăng nhập', () => {
+    mobile = true;
+    render(<RegisterPage />);
+    expect(screen.getAllByText(tr(aAuth, 'register.orgLink'))).toHaveLength(1);
+    expect(orgLink()).toHaveAttribute('href', P.orgCreate);
+    expect(orgLink().closest('form')).not.toBeNull();
+    expect(
+      submit().compareDocumentPosition(orgLink()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const bar = screen.getByRole('link', {
+      name: tr(aAuth, 'register.signIn'),
+    });
+    expect(bar.closest('footer')).not.toContainElement(orgLink());
+  });
 });
 
 describe('LoginPage: tài khoản bị khoá (RB-118)', () => {
