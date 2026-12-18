@@ -1,7 +1,7 @@
 // Bản thử LTI (SCRUM-349): thử phương án A của báo cáo mục 4.4 (bàn giao phiên Supabase) trên GoTrue chạy riêng trong
 // Docker, không đụng Supabase dev dùng chung: createUser → generateLink magiclink → verifyOtp token_hash.
-// Dựng GoTrue: tools/lti-moodle/README.md mục 6. Chạy từ gốc repo:
-//   GOTRUE_URL=http://localhost:59999 GOTRUE_JWT_SECRET_FILE=<tệp secret> node tools/lti-moodle/probes/generatelink-probe.mjs
+// Dựng GoTrue: tools/lti/README.md. Chạy từ gốc repo:
+//   GOTRUE_URL=http://localhost:59999 GOTRUE_JWT_SECRET_FILE=<tệp secret> node tools/lti/probes/generatelink-probe.mjs
 import { readFileSync } from 'node:fs';
 const root = new URL('../../../node_modules/', import.meta.url).href;
 const { createClient } = await import(

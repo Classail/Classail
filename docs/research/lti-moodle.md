@@ -5,7 +5,7 @@
 - Trạng thái: **báo cáo nghiên cứu.** Quyết định làm thật ở [ADR-0013](../adr/0013-tich-hop-lms-lti.md) (11/12/2026): LMS cấu hình trong trang quản trị, bật tắt không cần sửa code, mọi LMS hỗ trợ LTI 1.3 đi chung một luồng. Biến `LTI_PLATFORM*`, `LTI_STATE_*`, `LTI_ORG_ID`, `LTI_EMAIL_DOMAINS` của bản thử (mục 10) không còn; vận hành ở [docs/backend/lti.md](../backend/lti.md).
 - Căn cứ trong repo: ADR-0001, ADR-0002, ADR-0003, ADR-0008; `apps/api/prisma/schema.prisma`; `docs/backend/rest-api.md` (xác thực, Classes, Assignments, Gradebook); BRD v1.0 mục 5.2 (LMS/SIS nằm ngoài v1.0), RB-16, RB-22, RB-23, RB-57, RB-62 đến RB-64.
 - Nguồn bên ngoài: danh sách ở mục 9. Thông tin về Moodle và thư viện được kiểm tra ngày 05/12/2026.
-- Bản thử (SCRUM-349, 09/12/2026): chạy được đủ luồng trên Moodle 5.3 thật. Điều đã xác nhận, bác bỏ và việc cho v1.1 ở **mục 10**; hướng dẫn chạy lại ở `tools/lti-moodle/README.md`.
+- Bản thử (SCRUM-349, 09/12/2026): chạy được đủ luồng trên Moodle 5.3 thật. Điều đã xác nhận, bác bỏ và việc cho v1.1 ở **mục 10**; demo chạy lại bằng repo riêng [Classail/lti-demo](https://github.com/Classail/lti-demo) (`docs/backend/lti.md` mục 7).
 
 ## 1. Mục tiêu và kết luận
 
@@ -684,11 +684,11 @@ Thư viện và dịch vụ:
 
 ## 10. Kết quả bản thử (SCRUM-349, 09/12/2026)
 
-Code bản thử trên nhánh `spike/SCRUM-279-lti-prototype`; bản đưa vào `main` theo ADR-0013. Hướng dẫn chạy lại, kịch bản quay video và ảnh: `tools/lti-moodle/README.md`, `tools/lti-moodle/demo/`.
+Code bản thử trên nhánh `spike/SCRUM-279-lti-prototype`; bản đưa vào `main` theo ADR-0013. Demo, kịch bản quay video và ảnh: repo riêng [Classail/lti-demo](https://github.com/Classail/lti-demo) (từ 17/12/2026; trước đó ở `tools/lti-moodle/` của repo này).
 
 ### 10.1 Môi trường và kết quả
 
-- Moodle 5.3 (`MOODLE_503_STABLE`, PHP 8.4, Postgres) chạy bằng `moodlehq/moodle-docker` ở `localhost:8000`. Khoá học `CSC10004`, giảng viên `ha.nt`, sinh viên `minh.tran`, `trang.lt` (email trùng tài khoản mẫu). Toàn bộ dựng bằng `tools/lti-moodle/setup-moodle.php` thay cho bấm tay, kể cả đăng ký tool và thêm hoạt động.
+- Moodle 5.3 (`MOODLE_503_STABLE`, PHP 8.4, Postgres) chạy bằng `moodlehq/moodle-docker` ở `localhost:8000`. Khoá học `CSC10004`, giảng viên `ha.nt`, sinh viên `minh.tran`, `trang.lt` (email trùng tài khoản mẫu). Toàn bộ dựng bằng `setup-moodle.php` (nay ở repo [Classail/lti-demo](https://github.com/Classail/lti-demo)) thay cho bấm tay, kể cả đăng ký tool và thêm hoạt động.
 - Classail: API và web chạy trên máy, database `classail_lti` trong Postgres Docker (`classail-e2e-pg`), đăng nhập web bằng `AUTH_DEV_BYPASS`. Không ghi gì vào Supabase dev.
 - Luồng đã chạy trên Moodle thật, theo đúng thứ tự "Xong khi" của task:
 
@@ -732,7 +732,7 @@ Bước sinh viên ở đây chạy bằng script HTTP giả trình duyệt (đ�
 | Moodle trong container gọi JWKS qua `host.docker.internal` | Được, sau khi bỏ chặn cURL ở _HTTP security_ (bước 4 mục 7.1). Chưa thử với cấu hình mặc định                                                                                                                                                                                                |
 | Launch container "New window"                              | Moodle mở cửa sổ mới bằng JavaScript; trình duyệt chặn popup thì mở thẳng `mod/lti/view.php?id=<cmid>` vẫn chạy cùng luồng                                                                                                                                                                   |
 
-**Điểm chưa rõ 1: Moodle quy đổi `scoreGiven` và `scoreMaximum` thế nào.** Đã rõ, bằng mã (`gradebookservices::save_grade_item`) và thử thật (`tools/lti-moodle/probes/ags-probe.mjs`):
+**Điểm chưa rõ 1: Moodle quy đổi `scoreGiven` và `scoreMaximum` thế nào.** Đã rõ, bằng mã (`gradebookservices::save_grade_item`) và thử thật (`tools/lti/probes/ags-probe.mjs`):
 
 - `scoreMaximum` khác điểm tối đa của cột thì Moodle quy đổi: điểm ghi = `scoreGiven × grademax / scoreMaximum`. Thử: cột thang 100, gửi 7,5/10 → Moodle ghi **75**; cột thang 10 → **7.5**. Vậy gửi `grade10` với `scoreMaximum: 10` dùng được cho cột thang nào cũng được, như báo cáo đề xuất (2.7).
 - `gradingProgress` khác `FullyGraded` thì Moodle bỏ `scoreGiven` (đặt null), tức là xoá điểm đang có. Cách "Pending, không gửi điểm trước công bố" (RB-16) an toàn; "mở lại bài thì gửi Pending để xoá điểm" (4.5) cũng đúng hướng (đọc mã, chưa thử thật).
@@ -778,7 +778,7 @@ Không có phát hiện nào làm đổi kết luận "khả thi cho bài tự l
 
 ### 10.6 Chuyển phiên Supabase thật và bản song song trên staging (09/12/2026)
 
-Để demo trên Moodle của khoa (Moodle 4.3 trở lên, giảng viên tự thêm "LTI External tool" ở khoá học), bản thử bỏ phụ thuộc `AUTH_DEV_BYPASS` và chạy được trên một API riêng dùng chung Supabase `classail-staging`. Việc của chủ dự án: `tools/lti-moodle/staging-song-song.md`; hướng dẫn thầy: `tools/lti-moodle/huong-dan-moodle-khoa.md`.
+Để demo trên Moodle của khoa (Moodle 4.3 trở lên, giảng viên tự thêm "LTI External tool" ở khoá học), bản thử bỏ phụ thuộc `AUTH_DEV_BYPASS` và chạy được trên một API riêng dùng chung Supabase `classail-staging`. Việc của chủ dự án: `tools/lti-moodle/staging-song-song.md`; hướng dẫn thầy: `docs/backend/lti-moodle-khoa.md`.
 
 | Thay đổi                        | Cách làm                                                                                                                                                                                                                                                                                                    |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -789,7 +789,7 @@ Không có phát hiện nào làm đổi kết luận "khả thi cho bài tự l
 | Nhiều Moodle                    | `LTI_PLATFORMS` (mảng JSON) thay bộ biến `LTI_PLATFORM_*` (vẫn nhận): Moodle Docker và Moodle của khoa cùng lúc; state nhớ Moodle nào, JWKS, token AGS theo từng Moodle. Mảng rỗng vẫn phục vụ JWKS để Moodle của khoa đăng ký trước khi có Client ID                                                       |
 | Tham số bài                     | `classail_assignment` (Deep Linking gửi tên này; vẫn nhận `assignment_id`), kiểm dạng UUID                                                                                                                                                                                                                  |
 | Liên kết cột điểm               | `LTI_STATE_BUCKET`: tệp `line-items.json` trong bucket riêng tư, vì đĩa của Render Free mất khi deploy, ngủ dậy                                                                                                                                                                                             |
-| Xoá sau demo                    | `tools/lti-moodle/cleanup-lti-accounts.sql`: xoá người dùng Supabase có `created_via = 'lti-moodle'` cùng dòng `accounts`, thành viên tổ chức (mọi khoá ngoại tới `accounts` là CASCADE hoặc SET NULL)                                                                                                      |
+| Xoá sau demo                    | `tools/lti/cleanup-lti-accounts.sql`: xoá người dùng Supabase có `created_via = 'lti-moodle'` cùng dòng `accounts`, thành viên tổ chức (mọi khoá ngoại tới `accounts` là CASCADE hoặc SET NULL)                                                                                                             |
 
 Thử trên máy: GoTrue v2.177.0 trong Docker trỏ vào Postgres Docker (schema `auth`, trigger lấy từ migration đầu), proxy nhỏ giả đường dẫn `/auth/v1` và CORS như Supabase; web tắt `AUTH_DEV_BYPASS`. Sinh viên `lan.pham@fit.hcmus.edu.vn` chưa có tài khoản bấm hoạt động trên Moodle Docker: tài khoản được tạo, vào tổ chức HCMUS với vai trò Người học, web có phiên do GoTrue cấp (`amr: otp`), mở trang bài; làm bài, nộp; giảng viên đóng bài; sổ điểm Moodle **5.00**. Script xoá chạy trên cùng database: xoá đúng tài khoản đó, ba tài khoản mẫu còn nguyên. 77 unit test cho `lti.service.ts`.
 

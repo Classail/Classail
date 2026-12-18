@@ -77,7 +77,7 @@ Một LMS dùng nhiều Client ID (ví dụ hai tool trên cùng Moodle) thì kh
 | "chưa chia sẻ email"                                                            | Quyền riêng tư của tool trên LMS chưa đặt gửi email luôn luôn                                                                                                                            |
 | `NOT_FOUND` khi người học mở                                                    | Email ngoài tên miền đã khai báo, hoặc máy chủ chưa có Supabase nên không tạo được tài khoản mới                                                                                         |
 | "đã đủ số thành viên theo gói" hoặc "Gói dịch vụ của tổ chức đã hết hạn"        | Người học chưa là thành viên tổ chức và tổ chức đã chạm hạn mức gói (`422 ORG_MEMBER_LIMIT`) hoặc gói READ_ONLY (`403 PLAN_READ_ONLY`, RB-117); nâng gói hoặc bớt thành viên rồi mở lại  |
-| LMS báo không kiểm được chữ ký phản hồi chọn nội dung                           | LMS không đọc được `…/lti/jwks` (Moodle chặn dải IP riêng, cổng lạ ở cURL security; xem `tools/lti-moodle/README.md`)                                                                    |
+| LMS báo không kiểm được chữ ký phản hồi chọn nội dung                           | LMS không đọc được `…/lti/jwks` (Moodle chặn dải IP riêng, cổng lạ ở cURL security: _Site administration > General > Security > HTTP security_)                                          |
 | Điểm không về                                                                   | Hoạt động không có cột điểm (không có claim AGS), người học chưa mở hoạt động từ LMS, hoặc LMS trả lỗi: log API `LtiService` ghi mã trả về, cột `lti_resource_link_members.score_status` |
 | Moodle trả 409 khi gửi điểm                                                     | `timestamp` không mới hơn bản đã ghi (Moodle so theo giây); thường do gửi lại trong cùng giây, bản sau sẽ được nhận                                                                      |
 
@@ -85,4 +85,8 @@ Một LMS dùng nhiều Client ID (ví dụ hai tool trên cùng Moodle) thì kh
 
 Classail lưu: cấu hình LMS (`lti_platforms`, không có bí mật), ghép (LMS, `sub`) → tài khoản (`lti_user_links`), hoạt động LMS → bài giao và URL cột điểm (`lti_resource_links`), người đã mở và mã trả về lần gửi điểm cuối (`lti_resource_link_members`), state và vé ngắn hạn (`lti_sessions`, tự dọn). Không lưu tên, vai trò hay khoá học từ LMS. Tài khoản tạo từ LMS có `user_metadata.created_via = 'lti'` trong Supabase Auth. Xoá tài khoản Classail xoá luôn các ghép của tài khoản đó.
 
-Thử trên máy với Moodle Docker: [tools/lti-moodle/README.md](../../tools/lti-moodle/README.md).
+## 7. Hướng dẫn cho LMS, demo, dọn dữ liệu thử
+
+- Thầy cô hay quản trị Moodle thêm Classail vào khoá học: [lti-moodle-khoa.md](lti-moodle-khoa.md).
+- Demo với Moodle: repo riêng [Classail/lti-demo](https://github.com/Classail/lti-demo). Repo đó là hệ thống bên ngoài: chạy Moodle Docker ra Internet qua Cloudflare Tunnel, chỉ gọi API công khai của Classail (khai báo LMS, bật công tắc bằng `/platform-admin/lti`; soạn quiz, giao bài bằng API giảng viên), không chạy mã nguồn hay đọc ghi database của Classail. Bản Classail dùng để demo phải có khoá LTI (mục 1).
+- Xoá tài khoản do LMS tạo sau buổi demo, thử nghiệm: [tools/lti/cleanup-lti-accounts.sql](../../tools/lti/cleanup-lti-accounts.sql) (chủ dự án chạy trong Supabase Dashboard). Công cụ thử AGS, GoTrue cho người phát triển: [tools/lti/README.md](../../tools/lti/README.md).

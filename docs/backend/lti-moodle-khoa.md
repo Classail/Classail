@@ -2,7 +2,7 @@
 
 Trang này dành cho thầy, cô quản lý khoá học trên Moodle của khoa. Làm một lần, khoảng 10 phút. Sau đó giảng viên thêm bài Classail vào khoá học như một hoạt động; sinh viên bấm vào là mở bài trên Classail, không cần đăng nhập lại; điểm tự về sổ điểm Moodle khi giảng viên đóng bài trên Classail.
 
-Nên bắt đầu bằng **một khoá học thử** có thầy, cô và thành viên nhóm. Moodle gửi họ tên và email của người bấm sang Classail để ghép tài khoản (quyền riêng tư: [docs/backend/lti.md](../../docs/backend/lti.md) mục 6).
+Nên bắt đầu bằng **một khoá học thử** có thầy, cô và thành viên nhóm. Moodle gửi họ tên và email của người bấm sang Classail để ghép tài khoản (quyền riêng tư: [docs/backend/lti.md](lti.md) mục 6).
 
 Nhóm gửi kèm địa chỉ API của Classail, gọi là `<API>` trong trang này (staging hay production, dạng `https://<api>`). Thay `<API>` bằng địa chỉ đó ở mọi ô bên dưới; các địa chỉ này cũng hiện ở trang quản trị Classail, mục **Tích hợp LMS**.
 
