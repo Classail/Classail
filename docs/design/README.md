@@ -9,6 +9,8 @@ Tài liệu phục vụ việc tái cấu trúc toàn bộ design của Classail
 | [06-ai-screen-guide.md](06-ai-screen-guide.md)               | Hướng dẫn cho AI sinh màn hình mới vào `apps/web` đúng Design v2: ngữ cảnh cần đưa, prompt mẫu, khuôn một màn hình, chọn khung và thành phần, danh sách kiểm tra chống lệch. |
 | [07-design-v2-review.md](07-design-v2-review.md)             | Kịch bản buổi review và chốt Design v2 cùng `DESIGN.md` với chủ sản phẩm: chuẩn bị, việc cần xem, biên bản chốt.                                                             |
 
+Bản xem chỉ đọc các màn Web và Mobile của canvas: https://design.classail.live/ (repo [`Classail/classail-design`](https://github.com/Classail/classail-design), xuất lại mỗi lần chốt design).
+
 Frontend dựng từ canvas nằm ở [`apps/web`](../../apps/web/README.md), gọi API thật từ 15/11/2026. Thêm màn hình mới theo quy trình ở mục dưới.
 
 Skill `frontend-design` (Anthropic, Apache-2.0) đã được vendor vào `.agents/skills/frontend-design/` để agent trong repo này tự dùng khi làm UI (Claude Code đọc qua link ở `.claude/skills/`). Foundations (v3.0 "Biển", đã chốt 30/11/2026) nằm ở [`DESIGN.md`](../../DESIGN.md) gốc repo.
