@@ -44,7 +44,6 @@ import { ProblemDetailsFilter } from '../errors/problem-details.filter';
 import { CORS_EXPOSED_HEADERS, CREATED_LOCATION_METADATA } from './paginated';
 import {
   EDGE_SECRET_HEADER,
-  LEGACY_EDGE_SECRET_HEADER,
   MemoryRateLimitStore,
   RATE_LIMIT_METADATA,
   RateLimitInterceptor,
@@ -525,24 +524,16 @@ describe('Có Cloudflare và đúng header bí mật', () => {
     expect(callback).toHaveBeenCalledWith(null, true);
   });
 
-  it('header tên cũ X-Aquora-Edge-Secret vẫn được nhận khi Cloudflare chưa đổi Transform Rule', () => {
+  it('header tên cũ X-Aquora-Edge-Secret không còn được nhận, kể cả đúng giá trị', () => {
     const allow = edgeAllowRequest(CLOUDFLARE);
-    const ok = jest.fn();
+    const callback = jest.fn();
     allow?.(
       {
-        headers: { [LEGACY_EDGE_SECRET_HEADER]: SECRET },
+        headers: { 'x-aquora-edge-secret': SECRET },
       } as unknown as IncomingMessage,
-      ok,
+      callback,
     );
-    expect(ok).toHaveBeenCalledWith(null, true);
-    const wrong = jest.fn();
-    allow?.(
-      {
-        headers: { [LEGACY_EDGE_SECRET_HEADER]: 'sai' },
-      } as unknown as IncomingMessage,
-      wrong,
-    );
-    expect(wrong).not.toHaveBeenCalledWith(null, true);
+    expect(callback).toHaveBeenCalledWith(expect.any(String), false);
   });
 });
 
@@ -554,6 +545,8 @@ describe('Có Cloudflare nhưng sai hoặc thiếu header bí mật (gọi thẳ
         { [EDGE_SECRET_HEADER]: 'sai' },
         { [EDGE_SECRET_HEADER]: `${SECRET}x` },
         { [EDGE_SECRET_HEADER]: '' },
+        // Tên header cũ trước khi đổi tên sang Classail: không còn được nhận, kể cả đúng giá trị.
+        { 'x-aquora-edge-secret': SECRET },
       ];
       for (const headers of cases) {
         const res = await call(`${api}/whoami`, {

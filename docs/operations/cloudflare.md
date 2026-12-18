@@ -64,11 +64,7 @@ Cách bật, thứ tự và cách đổi giá trị bí mật ở [production.md
 - IP người gọi lấy từ `CF-Connecting-IP`. Header này do Cloudflare ghi đè, người gọi không tự đặt được. Giới hạn tần suất của API ([runbook.md](runbook.md) mục 8.1) đếm theo IP này.
 - **Bot Fight Mode để tắt** (**Security → Bots**). Ở gói Free không đặt được ngoại lệ cho Bot Fight Mode, và nó chặn được cả request hợp lệ tới API (máy đo tải, LMS gọi LTI, script kiểm tra).
 
-**Tên header cũ.** Transform Rule của staging tạo ngày 16/12/2026 gửi header tên cũ `X-Aquora-Edge-Secret`. API vẫn nhận tên này (`LEGACY_EDGE_SECRET_HEADER` trong `apps/api/src/common/http/rate-limit.ts`). Đổi sang tên mới:
-
-1. Sửa Transform Rule, đổi tên header thành `X-Classail-Edge-Secret`, giữ nguyên giá trị. API nhận cả hai tên nên không có lúc nào bị `403`.
-2. Kiểm `curl https://api-staging.classail.live/api/v1/live-avatars` vẫn trả `200`.
-3. Mở PR bỏ `LEGACY_EDGE_SECRET_HEADER` khỏi API. Production tạo Transform Rule mới thì dùng ngay tên mới.
+Header tên cũ `X-Aquora-Edge-Secret` (trước khi đổi tên kỹ thuật sang Classail) không còn được nhận: Transform Rule của staging đã đổi sang `X-Classail-Edge-Secret` ngày 18/12/2026, và API chỉ nhận tên mới từ bản sau đó. Kiểm rule đang gửi đúng tên: gửi kèm một giá trị sai, `curl -H 'X-Classail-Edge-Secret: sai' https://api-staging.classail.live/api/v1/live-avatars` vẫn phải trả `200`, vì Cloudflare ghi đè header cùng tên.
 
 ## 5. WAF và giới hạn tần suất
 
