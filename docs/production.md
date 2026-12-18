@@ -2,14 +2,15 @@
 
 Production là nơi giảng viên và sinh viên HCMUS dùng thật (pilot, bản phát hành v1.0 ngày 25/12/2026). Chạy **cùng code** với staging nhưng hạ tầng, database và khoá tách riêng, và chỉ nhận bản đã chạy ổn trên staging. Ba database và quy tắc của từng database: [backend/databases.md](backend/databases.md).
 
-| Phần                     | Chạy ở                                                                   | Deploy                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| API (NestJS + Socket.IO) | Render, Web Service riêng từ image Docker, vùng Singapore, gói không ngủ | Workflow `deploy-production` khi gắn tag `v*.*.*` hoặc bấm tay, có bước duyệt           |
-| Redis                    | Render Key Value riêng, cùng vùng                                        | Không cần deploy                                                                        |
-| Web (Next.js)            | Vercel, project riêng `classail-web-prod`, thư mục gốc `apps/web`        | Vercel build nhánh `release`; nhánh này chỉ workflow ghi, luôn là commit đang chạy      |
-| Trang quản trị (Next.js) | Vercel, project riêng `classail-admin-prod`, thư mục gốc `apps/admin`    | Như web: build nhánh `release`                                                          |
-| Database và Auth         | Dự án Supabase riêng `classail-prod`, vùng ap-southeast-1, gói Pro       | Migration do workflow chạy sau khi được duyệt (`prisma migrate deploy`); **không seed** |
-| Image API                | Dùng lại image của staging, `ghcr.io/classail/classail-api:<commit>`     | Không build lại: thứ người dùng nhận là đúng thứ đã thử trên staging                    |
+| Phần                     | Chạy ở                                                                   | Deploy                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| API (NestJS + Socket.IO) | Render, Web Service riêng từ image Docker, vùng Singapore, gói không ngủ | Workflow `deploy-production` khi gắn tag `v*.*.*` hoặc bấm tay, có bước duyệt               |
+| Redis                    | Render Key Value riêng, cùng vùng                                        | Không cần deploy                                                                            |
+| Web (Next.js)            | Vercel, project riêng `classail-web-prod`, thư mục gốc `apps/web`        | Vercel build nhánh `release`; nhánh này chỉ workflow ghi, luôn là commit đang chạy          |
+| Trang quản trị (Next.js) | Vercel, project riêng `classail-admin-prod`, thư mục gốc `apps/admin`    | Như web: build nhánh `release`                                                              |
+| Database và Auth         | Dự án Supabase riêng `classail-prod`, vùng ap-southeast-1, gói Pro       | Migration do workflow chạy sau khi được duyệt (`prisma migrate deploy`); **không seed**     |
+| Image API                | Dùng lại image của staging, `ghcr.io/classail/classail-api:<commit>`     | Không build lại: thứ người dùng nhận là đúng thứ đã thử trên staging                        |
+| Tên miền, DNS            | `classail.live` trên Cloudflare gói Free; chỉ `api.` đi qua proxy        | Không cần deploy; bản ghi và quy tắc ở [operations/cloudflare.md](operations/cloudflare.md) |
 
 ## Khác staging ở đâu
 
@@ -92,7 +93,7 @@ Lưu biến ở **Environment** làm Render deploy lại theo **Image URL** tron
 
 ### 1.2b Cloudflare trước API (F82)
 
-Chỉ API đi qua proxy Cloudflare; web và trang quản trị trên Vercel chỉ trỏ DNS (không bật proxy). Phần code đã có; cấu hình Cloudflare thật làm khi chốt tên miền (F84). Thứ tự để không chặn nhầm người dùng:
+Chỉ API đi qua proxy Cloudflare; web và trang quản trị trên Vercel chỉ trỏ DNS (không bật proxy). Lý do ở [ADR-0014](adr/0014-cloudflare-truoc-classail.md); bảng bản ghi DNS, cài đặt SSL và quy tắc WAF ở [operations/cloudflare.md](operations/cloudflare.md). Staging đã chạy cấu hình này từ 16/12/2026 (F84). Thứ tự để không chặn nhầm người dùng:
 
 1. Sinh giá trị bí mật: `openssl rand -hex 32`. Lưu ở trình quản lý mật khẩu của người trực, không ghi vào repo, Jira hay chat.
 2. Cloudflare → tên miền → **Rules → Overview → Create rule → Request Header Transform Rule** (có ở gói Free; giao diện cũ là **Rules → Transform Rules → Modify Request Header**): rule áp cho hostname của API (`api.<tên miền>`), **Set static** header `X-Classail-Edge-Secret` bằng giá trị ở bước 1. Thêm Custom Domain tương ứng trên Render, tạo bản ghi `api.` trỏ về `<dịch vụ>.onrender.com` ở chế độ DNS only tới khi Render cấp chứng chỉ, rồi mới bật proxy (đám mây cam). Đổi `NEXT_PUBLIC_API_URL` của web, trang quản trị (Redeploy) và `PRODUCTION_API_URL` sang địa chỉ qua Cloudflare trước bước 3, nếu không web gọi thẳng `onrender.com` sẽ bị `403`. Để tắt **Security → Bots → Bot Fight Mode**. Diễn tập đã làm trên staging ([staging.md](staging.md) mục 1.6).
@@ -102,6 +103,7 @@ Chỉ API đi qua proxy Cloudflare; web và trang quản trị trên Vercel ch�
    - `curl https://<dịch vụ>.onrender.com/api/v1/live-avatars` trả `403 EDGE_REQUIRED`; `/api/v1/health` trên địa chỉ đó vẫn `200` (Render kiểm tra sống).
    - Hai máy ở hai mạng khác nhau có bộ đếm giới hạn tần suất riêng (test case giới hạn theo IP ở `docs/testing/test-cases/phi-chuc-nang.md`); cả phòng học chung wifi trường vẫn vào live (route vào phòng chỉ đếm lần sai, RB-100).
 5. GitHub: `PRODUCTION_API_URL` (mục 1.5) phải là địa chỉ qua Cloudflare (`https://api.<tên miền>`): smoke sau deploy gọi route khác `/health`, gọi thẳng `onrender.com` sẽ bị `403`.
+6. WAF và giới hạn tần suất của Cloudflare theo [operations/cloudflare.md](operations/cloudflare.md) mục 5: thêm `api.classail.live` vào quy tắc chặn dò tệp và giới hạn theo IP, bật quy tắc chặn Swagger (`/api/docs`) ở production. Kiểm `https://api.classail.live/api/docs` bị Cloudflare chặn.
 
 Đổi giá trị bí mật: đặt giá trị mới ở Transform Rule và `EDGE_SECRET` gần như cùng lúc (giữa hai bước, request qua Cloudflare bị `403`), nên làm ngoài giờ học. Gỡ Cloudflare: xoá `EDGE_SECRET` và `TRUSTED_EDGE` trên Render trước, rồi mới tắt proxy.
 
@@ -141,12 +143,12 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
 
    Không đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`: khung đăng nhập nhanh tự ẩn. Mọi biến `NEXT_PUBLIC_…` chọn kiểu **Config**: Vercel không cho biến có tiền tố này ở kiểu Secret, và Secret không đổi sang Config được (phải xoá, tạo lại). Đổi giá trị xong phải Redeploy vì biến gắn vào code lúc build.
 
-6. Tên miền riêng (nếu có): **Settings → Domains**. Có tên miền thì cập nhật `WEB_ORIGIN` trên Render, Redirect URLs trên Supabase và hostname của widget Turnstile.
+6. Tên miền: **Settings → Domains**, thêm `classail.live` và `www.classail.live`; chép bản ghi Vercel đưa ra sang Cloudflare, để **DNS only** ([operations/cloudflare.md](operations/cloudflare.md) mục 2). Sau đó cập nhật `WEB_ORIGIN` trên Render, Site URL và Redirect URLs trên Supabase, hostname của widget Turnstile.
 7. Gói Hobby của Vercel chỉ dành cho mục đích phi thương mại; đồ án dùng được, đem đi kinh doanh thì nâng gói.
 
 ### 1.4b Vercel: trang quản trị Classail
 
-Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sang. Làm như mục 1.4 với project thứ ba `classail-admin-prod`: **Root Directory** `apps/admin`, Production Branch `release`, cùng lệnh Ignored Build Step. Biến môi trường giống web (bỏ các cờ tính năng và `NEXT_PUBLIC_SUPPORT_EMAIL`), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web production. Sau khi có địa chỉ: thêm vào `WEB_ORIGIN` trên Render (sau địa chỉ web), thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs của Supabase và hostname vào widget Turnstile.
+Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sang. Làm như mục 1.4 với project thứ ba `classail-admin-prod`, tên miền `admin.classail.live` (DNS only): **Root Directory** `apps/admin`, Production Branch `release`, cùng lệnh Ignored Build Step. Biến môi trường giống web (bỏ các cờ tính năng và `NEXT_PUBLIC_SUPPORT_EMAIL`), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web production. Sau khi có địa chỉ: thêm vào `WEB_ORIGIN` trên Render (sau địa chỉ web), thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs của Supabase và hostname vào widget Turnstile.
 
 ### 1.5 GitHub
 
@@ -204,4 +206,5 @@ Quay API về bản cũ không đụng database. Bản cũ cần schema cũ thì
 ## 4. Giới hạn hiện tại
 
 - Workflow chưa đợi Vercel build xong; xem trạng thái ở trang Deployments của `classail-web-prod`.
+- `classail.live` hết hạn 16/12/2027 và không gia hạn; trước ngày đó phải quay về địa chỉ `vercel.app`, `onrender.com` ([operations/cloudflare.md](operations/cloudflare.md) mục 9). Hạn mức gói Free của Cloudflare (số quy tắc WAF, quy tắc giới hạn tần suất) kiểm trên trang chính thức trước khi thêm quy tắc.
 - App giảng viên (Expo) thuộc v1.1, chưa có cấu hình production; bật CAPTCHA trên `classail-prod` thì app chưa đăng nhập được ([runbook mục 8.2](operations/runbook.md)).

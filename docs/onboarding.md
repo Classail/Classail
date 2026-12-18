@@ -137,6 +137,7 @@ Những điều dễ sai:
 | Kiểm thử giao diện web (Playwright, a11y)            | `docs/testing/web-e2e.md`, `apps/web-e2e`                                             |
 | Vận hành, xem log, sự cố, chính sách dữ liệu pilot   | `docs/operations/runbook.md`, `docs/operations/data-policy.md`                        |
 | Môi trường staging, deploy, quay lại bản cũ          | `docs/staging.md`                                                                     |
+| Tên miền, DNS, Cloudflare, người dùng bị chặn        | `docs/operations/cloudflare.md`, `docs/adr/0014-cloudflare-truoc-classail.md`         |
 | Production, phát hành một bản, quay lại bản cũ       | `docs/production.md`                                                                  |
 | Site tài liệu                                        | `docs/adr/0004-docs-site-github-pages.md`, `apps/docs`                                |
 | Bản đọc trên Confluence                              | `docs/confluence.md`                                                                  |
