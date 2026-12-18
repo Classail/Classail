@@ -49,6 +49,7 @@ export function PublicShell({
       >
         <Link
           to={P.enter}
+          className="tap-link"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -105,12 +106,12 @@ export function PublicShell({
         </div>
       </main>
       <footer
+        className="legal-foot"
         style={{
           padding: '16px 20px',
           display: 'flex',
           flexWrap: 'wrap',
           justifyContent: 'center',
-          gap: '8px 20px',
           borderTop: '1.5px dashed var(--border)',
         }}
       >

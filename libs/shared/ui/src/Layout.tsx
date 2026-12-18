@@ -233,7 +233,11 @@ export function ProgressBar({
   );
 }
 
-/** Hộp thoại: thẻ bo 28 trên lớp phủ; blur=true khi chiếu cho cả phòng (QR, PIN). */
+/**
+ * Hộp thoại: thẻ bo 28 ở giữa lớp phủ; blur=true khi chiếu cho cả phòng (QR, PIN). Dưới 768px mở từ đáy màn (clay.css
+ * `.dlg`, chốt 14/12/2026): rộng hết màn, bo trên 24, thanh kéo 36×4, nút Đóng 44, nút trong `actions` trải ngang và
+ * nút cuối (nút chính) lên đầu.
+ */
 export function Dialog({
   title,
   children,
@@ -298,7 +302,7 @@ export function Dialog({
   }, []);
   return (
     <div
-      className={`scrim-fixed ${blur ? 'scrim-blur' : ''}`}
+      className={`scrim-fixed dlg-scrim ${blur ? 'scrim-blur' : ''}`}
       onPointerDown={(e) => {
         pressedOnBackdrop.current = e.target === e.currentTarget;
       }}
@@ -313,55 +317,28 @@ export function Dialog({
     >
       <div
         ref={ref}
-        className="card aq"
+        className="card aq dlg"
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        style={{
-          width: '100%',
-          maxWidth: width,
-          padding: 24,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 16,
-          maxHeight: '92vh',
-          overflow: 'auto',
-        }}
+        style={{ '--dlg-w': `${width}px` } as React.CSSProperties}
       >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 12,
-            alignItems: 'flex-start',
-          }}
-        >
+        <span className="dlg-grab" aria-hidden="true" />
+        <div className="dlg-head">
           <h2 className="h2">{title}</h2>
           {onClose && (
             <button
               type="button"
               aria-label={t('layout.close')}
               onClick={onClose}
-              className="btn btn-ghost btn-icon btn-sm"
+              className="btn btn-ghost btn-icon btn-sm dlg-close"
             >
               <Ic i={X} size={18} />
             </button>
           )}
         </div>
-        {children && <div className="sm">{children}</div>}
-        {actions && (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: 10,
-              flexWrap: 'wrap',
-              paddingTop: 4,
-            }}
-          >
-            {actions}
-          </div>
-        )}
+        {children && <div className="sm dlg-body">{children}</div>}
+        {actions && <div className="dlg-actions">{actions}</div>}
       </div>
     </div>
   );
