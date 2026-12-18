@@ -533,7 +533,7 @@ describe('Có Cloudflare và đúng header bí mật', () => {
       } as unknown as IncomingMessage,
       callback,
     );
-    expect(callback).not.toHaveBeenCalledWith(null, true);
+    expect(callback).toHaveBeenCalledWith(expect.any(String), false);
   });
 });
 
@@ -545,6 +545,8 @@ describe('Có Cloudflare nhưng sai hoặc thiếu header bí mật (gọi thẳ
         { [EDGE_SECRET_HEADER]: 'sai' },
         { [EDGE_SECRET_HEADER]: `${SECRET}x` },
         { [EDGE_SECRET_HEADER]: '' },
+        // Tên header cũ trước khi đổi tên sang Classail: không còn được nhận, kể cả đúng giá trị.
+        { 'x-aquora-edge-secret': SECRET },
       ];
       for (const headers of cases) {
         const res = await call(`${api}/whoami`, {
