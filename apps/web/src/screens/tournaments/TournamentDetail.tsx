@@ -360,7 +360,7 @@ export default function TournamentDetail() {
           </span>
           <span className="sm muted">{t('detail.roundsDone')}</span>
         </div>
-        <div className={s.fact}>
+        <div className={`${s.fact} ${s.factStatus}`}>
           <span>
             <TournamentStatusBadge status={x.status} />
           </span>
@@ -373,7 +373,7 @@ export default function TournamentDetail() {
       </div>
 
       {role === 'player' && x.me && (
-        <div style={{ marginBottom: 24 }}>
+        <div className={s.meNote}>
           <Notice
             tone={x.me.eliminatedAfterRound ? 'warning' : 'info'}
             title={
@@ -878,7 +878,7 @@ function StandingRow({
               {r.rounds
                 .slice(0, counted)
                 .map((p, i) => `${t('detail.headRound', { n: i + 1 })} ${p}`)
-                .join(', ')}
+                .join(' · ')}
             </span>
             {r.eliminatedAfterRound && (
               <span className={s.outNote}>
