@@ -664,7 +664,11 @@ export default function RealRoom() {
             ) : boardError ? (
               <div role="alert" style={{ width: '100%' }}>
                 <p>{boardError}</p>
-                <Button variant="secondary" onClick={() => void loadBoard()}>
+                <Button
+                  variant="secondary"
+                  className={styles.endAction}
+                  onClick={() => void loadBoard()}
+                >
                   {t('room.reloadResults')}
                 </Button>
               </div>
@@ -672,11 +676,16 @@ export default function RealRoom() {
               <p role="status">{t('room.loadingResults')}</p>
             )}
             {tournamentId ? (
-              <Button to={P.tournament(tournamentId)}>
+              <Button
+                to={P.tournament(tournamentId)}
+                className={styles.endAction}
+              >
                 {t('backToTournament')}
               </Button>
             ) : (
-              <Button to={P.enter}>{t('home')}</Button>
+              <Button to={P.enter} className={styles.endAction}>
+                {t('home')}
+              </Button>
             )}
           </>
         )}
@@ -837,7 +846,9 @@ function FinalResult({
       ) : resultError ? (
         <div role="alert" style={{ width: '100%' }}>
           <p>{resultError}</p>
-          <Button onClick={onRetryResult}>{t('room.reloadResults')}</Button>
+          <Button onClick={onRetryResult} className={styles.endAction}>
+            {t('room.reloadResults')}
+          </Button>
         </div>
       ) : (
         <p role="status">{t('room.loadingResults')}</p>
