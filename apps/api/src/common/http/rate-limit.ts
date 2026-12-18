@@ -274,11 +274,6 @@ export function rateLimitSubject(
 
 /** Header bí mật Cloudflare gắn vào mọi request (Transform Rule, docs/production.md mục 1.2b). */
 export const EDGE_SECRET_HEADER = 'x-classail-edge-secret';
-/**
- * Tên header cũ trước khi đổi tên kỹ thuật sang Classail (17/12/2026). Vẫn nhận để API không chặn hết request khi
- * Transform Rule của Cloudflare chưa đổi sang `X-Classail-Edge-Secret`; bỏ sau khi staging và production đã đổi.
- */
-export const LEGACY_EDGE_SECRET_HEADER = 'x-aquora-edge-secret';
 /** Header Cloudflare ghi IP của người gọi; Cloudflare ghi đè giá trị người gọi tự gửi. */
 export const CLOUDFLARE_IP_HEADER = 'cf-connecting-ip';
 /** Render kiểm tra sống gọi thẳng vào dịch vụ (không qua Cloudflare) nên route này luôn cho qua. */
@@ -309,8 +304,7 @@ export function hasEdgeSecret(
   headers: IncomingHttpHeaders,
   secret: string,
 ): boolean {
-  const value =
-    headers[EDGE_SECRET_HEADER] ?? headers[LEGACY_EDGE_SECRET_HEADER];
+  const value = headers[EDGE_SECRET_HEADER];
   if (typeof value !== 'string' || !value) return false;
   const digest = (text: string) => createHash('sha256').update(text).digest();
   return timingSafeEqual(digest(value), digest(secret));
