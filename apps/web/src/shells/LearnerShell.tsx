@@ -103,12 +103,17 @@ export function LearnerShell({
   const themeCls = `role-${role === 'invite' ? 'admin' : role}${stage ? ' theme-stage' : ''}`;
   const bell = !noBell && role === 'learner' ? <Bell_ /> : null;
   // Vai trò bằng ô tròn màu + biểu tượng; trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò).
-  // Người học trên điện thoại: đầu trang chỉ có ☰, tiêu đề (logo ở Trang chính) và chuông; vai trò chỉ hiện ở huy hiệu
-  // ảnh đại diện trong drawer (chủ dự án chốt 12/12).
+  // Đầu trang điện thoại không có ô vai trò: người học chỉ có ☰, tiêu đề (logo ở Trang chính) và chuông, vai trò xem ở
+  // huy hiệu ảnh đại diện trong drawer (chốt 12/12); khách Phòng Live chỉ có logo thuyền, tên quiz, nhãn trạng thái
+  // (chốt 14/12). Desktop giữ ô vai trò.
   const roleMark =
     role === 'invite' ? (
       <RoleBadge role="invite" />
-    ) : mobile && role === 'learner' ? null : (
+    ) : mobile && (role === 'learner' || role === 'guest') ? (
+      stage && !sidebar ? (
+        <LogoMark size={28} />
+      ) : null
+    ) : (
       <RoleDot role={role} />
     );
   const withMenu = menu && sidebar && role === 'learner';

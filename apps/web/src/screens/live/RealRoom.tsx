@@ -22,6 +22,7 @@ import {
   useSearchParams,
 } from '@classail/web-core/router';
 import { GuestShell } from '../../shells';
+import styles from './live.module.css';
 import {
   Avatar,
   AvatarFace,
@@ -539,7 +540,7 @@ export default function RealRoom() {
         {state.kicked ? (
           <>
             <IllSchoolBag size={120} />
-            <h1>{t('room.kickedTitle')}</h1>
+            <h1 className={styles.statusTitle}>{t('room.kickedTitle')}</h1>
             <p>{t('room.kickedText')}</p>
             <Button
               onClick={() => {
@@ -558,7 +559,7 @@ export default function RealRoom() {
         ) : state.status === 'WAITING' ? (
           <>
             <Avatar {...avatar} size={150} bounce />
-            <h1>{t('room.joinedTitle')}</h1>
+            <h1 className={styles.statusTitle}>{t('room.joinedTitle')}</h1>
             <p>{t('room.waitText')}</p>
             <p>
               {t('room.inRoom')} <AvatarFace avatar={avatar} size={28} />{' '}
@@ -570,7 +571,7 @@ export default function RealRoom() {
             {state.participant.finished ? (
               <>
                 <IllIcedTea size={120} />
-                <h1>
+                <h1 className={styles.statusTitle}>
                   {t('room.finishedTitle', { count: state.questionCount })}
                 </h1>
                 <p role="status">{t('room.finishedWait')}</p>
@@ -593,7 +594,11 @@ export default function RealRoom() {
                         ? t('room.secondsLeft', { seconds })
                         : t('room.timeUp')}
                     </p>
-                    <h2 ref={questionRef} tabIndex={-1}>
+                    <h2
+                      ref={questionRef}
+                      tabIndex={-1}
+                      className={styles.questionTitle}
+                    >
                       {state.question.text}
                     </h2>
                     <LiveAnswerEditor
@@ -644,7 +649,7 @@ export default function RealRoom() {
         ) : (
           <>
             <IllCertificate size={120} />
-            <h1 ref={endedRef} tabIndex={-1}>
+            <h1 ref={endedRef} tabIndex={-1} className={styles.statusTitle}>
               {t('room.endedTitle')}
             </h1>
             <p>{t('room.thanks', { name: state.participant.name })}</p>

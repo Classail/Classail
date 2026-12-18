@@ -533,6 +533,28 @@
   .auth-foot a {
     color: var(--text-muted);
   }
+  .legal-foot {
+    gap: 8px 20px;
+  }
+  /* Chân trang pháp lý trên điện thoại (Điều khoản · Quyền riêng tư · Trợ giúp, chốt 14/12/2026): chữ 14, mỗi liên kết
+     cao 44 (vùng chạm), cách nhau 20, cho phép xuống dòng. `.legal-foot` là chân trang của PublicShell. */
+  @media (max-width: 767.98px) {
+    .legal-foot,
+    .auth-foot {
+      column-gap: 20px;
+      row-gap: 0;
+      font-size: 14px;
+      line-height: 20px;
+    }
+    .legal-foot a,
+    .auth-foot a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
   @media (max-width: 1023px) {
     .auth-split {
       grid-template-columns: minmax(0, 1fr);
