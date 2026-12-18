@@ -17,6 +17,7 @@ export function PublicShell({
   width = 440,
   nav = true,
   top = false,
+  guestNavOnPhone = true,
   className = '',
 }: {
   children: React.ReactNode;
@@ -24,6 +25,11 @@ export function PublicShell({
   nav?: boolean;
   /** Canh nội dung lên trên thay vì giữa trang (trang dài hoặc đổi tab làm chiều cao thay đổi). */
   top?: boolean;
+  /**
+   * false: trên điện thoại (dưới 768px) khách chỉ thấy logo ở đầu trang, trang tự đặt lối đăng nhập nếu cần (Quiz
+   * công khai, Tự chơi, Trợ giúp, Quyền riêng tư · 360, chốt 16/12/2026).
+   */
+  guestNavOnPhone?: boolean;
   className?: string;
 }) {
   const me = useMe();
@@ -62,7 +68,7 @@ export function PublicShell({
         </Link>
         {nav && (
           <span
-            className="public-header-nav"
+            className={`public-header-nav${!me && !guestNavOnPhone ? ' public-header-nav-guest' : ''}`}
             style={{ display: 'flex', gap: 8, alignItems: 'center' }}
           >
             {/* Ngôn ngữ, giao diện: khách theo trình duyệt; người đã đăng nhập đổi trong Cài đặt (RB-96, RB-97). */}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from '@classail/web-core/router';
 import {
   EMAIL_OTP_LENGTH,
@@ -36,6 +36,7 @@ import {
 import { isAdminAccount, useMe, useSession } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { Frame, keepAuthFrame } from './Frame';
+import { useIsMobile } from '../../lib/useIsMobile';
 import { safeReturnTo } from '@classail/web-core/return-to';
 import { ACCOUNT_LIMITS } from '@classail/contracts';
 import { captchaPending, useCaptcha } from '@classail/ui/turnstile';
@@ -969,6 +970,9 @@ export function ResetPasswordPage() {
   const [err, setErr] = useState({ password: '', again: '' });
   const [submitting, setSubmitting] = useState(false);
   const t = useT(aAuth);
+  // Điện thoại (C-08 · 360, chốt 16/12/2026): nút Đổi mật khẩu trải ngang ở thanh đáy, trên liên kết quay lại.
+  const phone = useIsMobile(768);
+  const formId = useId();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1003,17 +1007,27 @@ export function ResetPasswordPage() {
       title={t('reset.title')}
       brand
       footer={
-        <p className="sm" style={{ textAlign: 'center' }}>
-          <Link to={P.login()}>{t('reset.back')}</Link>
-        </p>
+        <>
+          {phone && (
+            <Button type="submit" form={formId} full disabled={submitting}>
+              {submitting ? t('reset.submitting') : t('reset.submit')}
+            </Button>
+          )}
+          <p className="sm" style={{ textAlign: 'center' }}>
+            <Link to={P.login()} className="tap-link">
+              {t('reset.back')}
+            </Link>
+          </p>
+        </>
       }
     >
       <form
+        id={formId}
         onSubmit={submit}
         noValidate
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
-        <h1 className="h3">{t('reset.heading')}</h1>
+        <h1 className={phone ? 'h2' : 'h3'}>{t('reset.heading')}</h1>
         <TextField
           label={t('field.newPassword')}
           type="password"
@@ -1031,9 +1045,11 @@ export function ResetPasswordPage() {
           error={err.again}
           onChange={(e) => setF({ ...f, again: e.target.value })}
         />
-        <Button type="submit" full disabled={submitting}>
-          {submitting ? t('reset.submitting') : t('reset.submit')}
-        </Button>
+        {!phone && (
+          <Button type="submit" full disabled={submitting}>
+            {submitting ? t('reset.submitting') : t('reset.submit')}
+          </Button>
+        )}
       </form>
     </Frame>
   );

@@ -2,7 +2,15 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate, useParams } from '@classail/web-core/router';
-import { Copy, Play, RotateCcw, Trophy } from 'lucide-react';
+import {
+  CircleAlert,
+  CircleCheck,
+  Copy,
+  Info,
+  Play,
+  RotateCcw,
+  Trophy,
+} from 'lucide-react';
 import {
   Button,
   Card,
@@ -40,6 +48,8 @@ import { OrderingList } from '../live/OrderingList';
 import { correctAnswerText } from '../live/outcome';
 import { ReportQuizButton } from './ReportQuiz';
 import { RateQuiz } from './QuizRating';
+import { useIsMobile } from '../../lib/useIsMobile';
+import styles from './practice.module.css';
 
 type Step = 'intro' | number | 'done';
 /** Câu trả lời người chơi đã gửi và kết quả máy chủ chấm (đáp án chỉ có sau khi gửi, RB-45). */
@@ -70,6 +80,8 @@ function PracticeAnswerEditor({
 }) {
   const t = useT(bPublic);
   const hintId = useId();
+  // Điện thoại: các lựa chọn cách nhau 12px để bốn đáp án và nút Câu tiếp vừa một màn (P-02 · 360).
+  const choiceGap = useIsMobile(768) ? 12 : 20;
   const [choices, setChoices] = useState<number[]>([]);
   const [text, setText] = useState('');
   const [order, setOrder] = useState<number[]>(() =>
@@ -110,7 +122,7 @@ function PracticeAnswerEditor({
       <div
         role="group"
         aria-labelledby={headingId}
-        style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
+        style={{ display: 'flex', flexDirection: 'column', gap: choiceGap }}
       >
         {labels.map((opt, k) => (
           <Choice
@@ -158,7 +170,7 @@ function PracticeAnswerEditor({
           role="group"
           aria-labelledby={headingId}
           aria-describedby={hintId}
-          style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
+          style={{ display: 'flex', flexDirection: 'column', gap: choiceGap }}
         >
           {question.options.map((opt, k) => (
             <Choice
@@ -352,6 +364,8 @@ export function PracticePage() {
   const me = useMe();
   const t = useT(bPublic);
   const localeTag = useLocaleTag();
+  // Điện thoại (P-02 · 360, chốt 16/12/2026): nút nằm dưới thẻ, nút Câu tiếp dính ở đáy màn.
+  const phone = useIsMobile(768);
   // Route mở; đã đăng nhập thì vẫn gửi header để máy chủ chặn tài khoản quản trị (REGULAR_ACCOUNT_ONLY, RB-43).
   const q = useApiQuery(
     ['public-quiz', quizId],
@@ -387,7 +401,7 @@ export function PracticePage() {
 
   if (q.state === 'loading')
     return (
-      <PublicShell width={640}>
+      <PublicShell width={640} guestNavOnPhone={false}>
         <Card
           aria-busy="true"
           aria-label={t('practice.loading')}
@@ -412,7 +426,7 @@ export function PracticePage() {
     !isApiError(q.error, 'QUIZ_NOT_PUBLIC', 'NOT_FOUND', 'VALIDATION_FAILED')
   )
     return (
-      <PublicShell width={640}>
+      <PublicShell width={640} guestNavOnPhone={false}>
         <ErrorState
           title={t('practice.loadFailed')}
           text={errorMessage(q.error, t('practice.serverDown'))}
@@ -423,7 +437,7 @@ export function PracticePage() {
 
   if (!quiz)
     return (
-      <PublicShell width={640}>
+      <PublicShell width={640} guestNavOnPhone={false}>
         <EmptyState
           title={t('practice.notPublicTitle')}
           text={t('practice.notPublicText')}
@@ -463,12 +477,31 @@ export function PracticePage() {
     }
   };
 
-  if (step === 'intro')
+  if (step === 'intro') {
+    const introActions = (
+      <>
+        <Button icon={Play} size="lg" full onClick={start}>
+          {t('practice.start')}
+        </Button>
+        {canCopy && (
+          <Button
+            variant="secondary"
+            icon={Copy}
+            full
+            disabled={copying}
+            onClick={() => void copy()}
+          >
+            {t('practice.copy')}
+          </Button>
+        )}
+        <ReportQuizButton quizId={quiz.id} />
+      </>
+    );
     return (
-      <PublicShell width={640}>
+      <PublicShell width={640} guestNavOnPhone={false}>
         <Card
           style={{
-            padding: 28,
+            padding: phone ? 24 : 28,
             display: 'flex',
             flexDirection: 'column',
             gap: 14,
@@ -485,57 +518,84 @@ export function PracticePage() {
           </p>
           {quiz.description && <p>{quiz.description}</p>}
           <ul
-            className="sm"
-            style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+            className={phone ? styles.rules : 'sm'}
+            style={
+              phone
+                ? undefined
+                : { display: 'flex', flexDirection: 'column', gap: 4 }
+            }
           >
             <li>{t('practice.rule1')}</li>
             <li>{t('practice.rule2')}</li>
             <li>{t('practice.rule3')}</li>
           </ul>
-          <Button icon={Play} size="lg" full onClick={start}>
-            {t('practice.start')}
-          </Button>
-          {canCopy && (
-            <Button
-              variant="secondary"
-              icon={Copy}
-              full
-              disabled={copying}
-              onClick={() => void copy()}
-            >
-              {t('practice.copy')}
-            </Button>
-          )}
-          <ReportQuizButton quizId={quiz.id} />
+          {!phone && introActions}
         </Card>
+        {phone && introActions}
       </PublicShell>
     );
+  }
 
-  if (step === 'done')
+  if (step === 'done') {
+    const doneActions = (
+      <>
+        <Button icon={RotateCcw} full onClick={start}>
+          {t('practice.again')}
+        </Button>
+        {canCopy && (
+          <Button
+            variant="secondary"
+            icon={Copy}
+            full
+            disabled={copying}
+            onClick={() => void copy()}
+          >
+            {t('practice.copy')}
+          </Button>
+        )}
+        {!me && (
+          <Button variant="secondary" full to={P.login(P.practice(quiz.id))}>
+            {t('practice.signInToCopy')}
+          </Button>
+        )}
+        <Button variant="ghost" full to={P.explore}>
+          {t('practice.otherQuizzes')}
+        </Button>
+        <ReportQuizButton quizId={quiz.id} />
+      </>
+    );
     return (
-      <PublicShell width={640}>
+      <PublicShell width={640} guestNavOnPhone={false}>
         <Card
+          className={phone ? styles.doneCard : undefined}
           style={{
-            padding: 28,
+            padding: phone ? 24 : 28,
             display: 'flex',
             flexDirection: 'column',
             gap: 16,
             alignItems: 'stretch',
           }}
         >
-          <span
-            style={{ color: 'var(--primary)', display: 'inline-flex' }}
-            aria-hidden="true"
-          >
-            <Ic i={Trophy} size={36} />
-          </span>
+          {!phone && (
+            <span
+              style={{ color: 'var(--primary)', display: 'inline-flex' }}
+              aria-hidden="true"
+            >
+              <Ic i={Trophy} size={36} />
+            </span>
+          )}
           <h1 ref={headingRef} tabIndex={-1} className="h1">
             {t('practice.done')}
           </h1>
           <p className="muted" style={{ fontWeight: 600 }}>
             {quiz.title}
           </p>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <div
+            className={phone ? styles.stats : undefined}
+            style={
+              phone ? undefined : { display: 'flex', gap: 12, flexWrap: 'wrap' }
+            }
+          >
             <Stat
               label={t('practice.correct')}
               value={`${correctCount}/${gradedCount}`}
@@ -562,32 +622,12 @@ export function PracticePage() {
           ) : (
             <p className="sm muted">{t('rating.signIn')}</p>
           )}
-          <Button icon={RotateCcw} full onClick={start}>
-            {t('practice.again')}
-          </Button>
-          {canCopy && (
-            <Button
-              variant="secondary"
-              icon={Copy}
-              full
-              disabled={copying}
-              onClick={() => void copy()}
-            >
-              {t('practice.copy')}
-            </Button>
-          )}
-          {!me && (
-            <Button variant="secondary" full to={P.login(P.practice(quiz.id))}>
-              {t('practice.signInToCopy')}
-            </Button>
-          )}
-          <Button variant="ghost" full to={P.explore}>
-            {t('practice.otherQuizzes')}
-          </Button>
-          <ReportQuizButton quizId={quiz.id} />
+          {!phone && doneActions}
         </Card>
+        {phone && doneActions}
       </PublicShell>
     );
+  }
 
   const i = step;
   const qn = quiz.questions[i];
@@ -652,7 +692,7 @@ export function PracticePage() {
   };
 
   return (
-    <PublicShell width={640}>
+    <PublicShell width={640} guestNavOnPhone={false}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span className="sm md">
           {t('practice.progressOf', { n: i + 1, total: n, title: quiz.title })}
@@ -662,11 +702,22 @@ export function PracticePage() {
           label={t('practice.progress')}
         />
       </div>
-      <Card style={{ padding: 24 }}>
-        <h1 ref={headingRef} id={headingId} tabIndex={-1} className="h2">
+      {phone ? (
+        <h1
+          ref={headingRef}
+          id={headingId}
+          tabIndex={-1}
+          className={styles.question}
+        >
           {qn.text}
         </h1>
-      </Card>
+      ) : (
+        <Card style={{ padding: 24 }}>
+          <h1 ref={headingRef} id={headingId} tabIndex={-1} className="h2">
+            {qn.text}
+          </h1>
+        </Card>
+      )}
       <PracticeAnswerEditor
         key={`${run}-${qn.index}`}
         question={qn}
@@ -676,25 +727,40 @@ export function PracticePage() {
         onSubmit={(value) => void submitAnswer(value)}
       />
       {revealed && ungraded && (
-        <p className="md" role="status">
-          {qnType === 'OPEN_ENDED'
-            ? t('practice.openEndedNoted')
-            : t('practice.pollNoted')}
+        <p className={phone ? `md ${styles.verdict}` : 'md'} role="status">
+          {phone && <Ic i={Info} size={20} />}
+          <span>
+            {qnType === 'OPEN_ENDED'
+              ? t('practice.openEndedNoted')
+              : t('practice.pollNoted')}
+          </span>
         </p>
       )}
       {revealed && !ungraded && (
         <p
-          className="md"
+          className={
+            phone
+              ? `md ${styles.verdict} ${result.correct ? styles.verdictRight : styles.verdictWrong}`
+              : 'md'
+          }
           role="status"
-          style={{
-            color: result.correct ? 'var(--success)' : 'var(--danger)',
-          }}
+          style={
+            phone
+              ? undefined
+              : { color: result.correct ? 'var(--success)' : 'var(--danger)' }
+          }
         >
-          {result.correct
-            ? t('practice.right')
-            : correctText
-              ? t('practice.wrong', { answer: correctText })
-              : t('practice.wrongFallback')}
+          {/* Điện thoại: hộp nền kèm biểu tượng ✓ / ! để kết quả không chỉ dựa vào màu. */}
+          {phone && (
+            <Ic i={result.correct ? CircleCheck : CircleAlert} size={20} />
+          )}
+          <span>
+            {result.correct
+              ? t('practice.right')
+              : correctText
+                ? t('practice.wrong', { answer: correctText })
+                : t('practice.wrongFallback')}
+          </span>
         </p>
       )}
       {revealed && result?.explanation && (
@@ -712,11 +778,15 @@ export function PracticePage() {
         </Card>
       )}
       {(singleTap || revealed) && (
-        <div ref={nextRef}>
+        <div ref={nextRef} className={phone ? styles.nextBar : undefined}>
           <Button full size="lg" disabled={!revealed} onClick={next}>
             {i + 1 < n ? t('practice.next') : t('practice.results')}
           </Button>
         </div>
+      )}
+      {/* Chừa chỗ cho thanh Câu tiếp cố định ở đáy màn điện thoại. */}
+      {phone && (singleTap || revealed) && (
+        <div aria-hidden="true" className={styles.nextSpacer} />
       )}
     </PublicShell>
   );

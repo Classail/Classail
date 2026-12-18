@@ -408,6 +408,7 @@ export default function RealHostLive() {
       footer={
         <div
           ref={controlsRef}
+          className={styles.hostControls}
           style={{
             display: 'flex',
             gap: 12,
@@ -418,6 +419,7 @@ export default function RealHostLive() {
         >
           {session.status === 'WAITING' && (
             <Button
+              className={styles.hostStart}
               disabled={busy || !!error || people.length === 0}
               onClick={() => void act(() => liveApi.start(sid))}
             >
@@ -442,6 +444,7 @@ export default function RealHostLive() {
           {session.status !== 'ENDED' && (
             <Button
               variant="quiet"
+              className={styles.hostEnd}
               disabled={busy || !!error}
               onClick={() => setConfirmation({ kind: 'end' })}
             >

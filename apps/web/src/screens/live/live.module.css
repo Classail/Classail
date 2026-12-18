@@ -245,3 +245,76 @@
     font-weight: 600;
   }
 }
+
+/* Sảnh chờ của chủ phòng trên điện thoại (T-05 · 360, chốt 16/12/2026): hai nút dưới PIN chia đều hàng, mã QR ngay
+   dưới, lối chơi gọn thành chip, thanh đáy Kết thúc phiên (co theo chữ) và Bắt đầu phiên (chiếm phần còn lại). */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.sheetGroups {
+  display: grid;
+  gap: 20px;
+}
+
+@media (max-width: 767.98px) {
+  .joinCard {
+    gap: 16px;
+    padding: 16px;
+    text-align: center;
+  }
+  .joinText {
+    align-items: stretch;
+  }
+  .joinAddress {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .joinCard .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .joinCard .actions > :global(.btn) {
+    min-width: 0;
+    padding-inline: 12px;
+  }
+  .qr {
+    max-width: none;
+  }
+  .qrCode,
+  .qrHidden {
+    width: 160px;
+  }
+  .lobbyPeople {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hostControls {
+    flex-wrap: nowrap !important;
+  }
+  .hostControls > .hostStart {
+    order: 2;
+    flex: 1 1 auto;
+  }
+  .hostControls > .hostEnd {
+    order: 1;
+    flex: none;
+  }
+}

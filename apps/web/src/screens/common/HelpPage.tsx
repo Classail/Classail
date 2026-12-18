@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Mail } from 'lucide-react';
+import { ChevronDown, Mail } from 'lucide-react';
 import { PublicShell } from '@/shells/PublicShell';
 import {
   Card,
@@ -16,6 +16,8 @@ import { useSearchParams } from '@classail/web-core/router';
 import { useSession } from '@classail/web-core/session';
 import { useT, type MessageKey } from '@classail/web-core/i18n';
 import { gHelp } from '@/lib/i18n/messages/g-help';
+import { useIsMobile } from '@/lib/useIsMobile';
+import styles from './help.module.css';
 
 type HelpKey = MessageKey<typeof gHelp.vi>;
 type Group = 'teacher' | 'learner' | 'account';
@@ -200,6 +202,45 @@ function SectionCard({
   );
 }
 
+/**
+ * Điện thoại (H-01 · 360, chốt 16/12/2026): các mục của một tab gộp trong một thẻ, mỗi mục mở/gập bằng
+ * `<details>` (tiêu đề cao từ 44); mục đầu mở sẵn.
+ */
+function SectionAccordion({
+  sections,
+  t,
+}: {
+  sections: Section[];
+  t: (key: HelpKey) => string;
+}) {
+  return (
+    <Card className={styles.accordion}>
+      {sections.map((section, index) => (
+        <details
+          key={section.id}
+          className={styles.item}
+          open={index === 0 || undefined}
+        >
+          <summary className={styles.summary}>
+            <h2 className={styles.summaryTitle}>{t(section.title)}</h2>
+            <span className={styles.chevron} aria-hidden="true">
+              <Ic i={ChevronDown} size={20} />
+            </span>
+          </summary>
+          <div className={styles.body}>
+            <ol className={styles.steps}>
+              {section.steps.map((step) => (
+                <li key={step}>{t(step)}</li>
+              ))}
+            </ol>
+            {section.tip && <p className="sm muted">{t(section.tip)}</p>}
+          </div>
+        </details>
+      ))}
+    </Card>
+  );
+}
+
 /** Trang Trợ giúp (F24): hướng dẫn ngắn cho giảng viên, sinh viên và cách liên hệ hỗ trợ. Ai cũng xem được. */
 export default function HelpPage() {
   const t = useT(gHelp);
@@ -211,68 +252,80 @@ export default function HelpPage() {
   );
   const sections =
     group === 'teacher' ? TEACHER : group === 'learner' ? LEARNER : ACCOUNT;
+  const phone = useIsMobile(768);
 
   return (
-    <PublicShell width={900} top>
+    <PublicShell width={900} top guestNavOnPhone={false}>
       <header style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <h1 className="h1">{t('title')}</h1>
         <p className="muted">{t('intro')}</p>
       </header>
-      {/* Màn hẹp: hàng tab cuộn ngang thay vì tràn khỏi trang. */}
-      <Tabs<Group>
-        label={t('tabsLabel')}
-        value={group}
-        onChange={setGroup}
-        scroll
-        tabs={[
-          { id: 'teacher', label: t('tab.teacher') },
-          { id: 'learner', label: t('tab.learner') },
-          { id: 'account', label: t('tab.account') },
-        ]}
-      >
-        {group === 'teacher' && (
-          <Notice tone="info" title={t('teacher.noteTitle')}>
-            {t('teacher.note')}
-          </Notice>
-        )}
-        {group === 'learner' && (
-          <Notice tone="info" title={t('learner.noteTitle')}>
-            {t('learner.note')}
-          </Notice>
-        )}
-        {sections.map((section) => (
-          <SectionCard key={section.id} section={section} t={t} />
-        ))}
-        {group === 'account' && (
-          <Card
-            as="section"
-            aria-labelledby="help-contact"
-            style={{
-              padding: 24,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 12,
-            }}
-          >
-            <h2 id="help-contact" className="h3">
-              {t('account.contact.title')}
-            </h2>
-            {SUPPORT_EMAIL ? (
-              <p style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                <Ic i={Mail} size={20} />
-                <span>
-                  {t('account.contact.emailBefore')}{' '}
-                  <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-                  {t('account.contact.emailAfter')}
-                </span>
-              </p>
-            ) : (
-              <p>{t('account.contact.noEmail')}</p>
-            )}
-            <p className="sm muted">{t('account.contact.learner')}</p>
-          </Card>
-        )}
-      </Tabs>
+      {/* Màn hẹp: hàng tab cuộn ngang thay vì tràn khỏi trang; điện thoại: ba tab chia đều hàng. */}
+      <div className={styles.tabs}>
+        <Tabs<Group>
+          label={t('tabsLabel')}
+          value={group}
+          onChange={setGroup}
+          scroll
+          tabs={[
+            { id: 'teacher', label: t('tab.teacher') },
+            { id: 'learner', label: t('tab.learner') },
+            {
+              id: 'account',
+              label: phone ? t('tab.accountShort') : t('tab.account'),
+            },
+          ]}
+        >
+          {group === 'teacher' && (
+            <Notice tone="info" title={t('teacher.noteTitle')}>
+              {t('teacher.note')}
+            </Notice>
+          )}
+          {group === 'learner' && (
+            <Notice tone="info" title={t('learner.noteTitle')}>
+              {t('learner.note')}
+            </Notice>
+          )}
+          {phone ? (
+            <SectionAccordion key={group} sections={sections} t={t} />
+          ) : (
+            sections.map((section) => (
+              <SectionCard key={section.id} section={section} t={t} />
+            ))
+          )}
+          {group === 'account' && (
+            <Card
+              as="section"
+              aria-labelledby="help-contact"
+              style={{
+                padding: 24,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+            >
+              <h2 id="help-contact" className="h3">
+                {t('account.contact.title')}
+              </h2>
+              {SUPPORT_EMAIL ? (
+                <p
+                  style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}
+                >
+                  <Ic i={Mail} size={20} />
+                  <span>
+                    {t('account.contact.emailBefore')}{' '}
+                    <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+                    {t('account.contact.emailAfter')}
+                  </span>
+                </p>
+              ) : (
+                <p>{t('account.contact.noEmail')}</p>
+              )}
+              <p className="sm muted">{t('account.contact.learner')}</p>
+            </Card>
+          )}
+        </Tabs>
+      </div>
     </PublicShell>
   );
 }

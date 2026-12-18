@@ -1,0 +1,91 @@
+/* Tự chơi quiz công khai trên điện thoại (P-02 · 360, chốt 16/12/2026). Chỉ dùng khi bề ngang dưới 768px. */
+
+/* Luật chơi ở màn bắt đầu: gạch đầu dòng, chữ 16/24. */
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+  list-style: disc;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* Câu hỏi: tiêu đề 22px, không bọc trong thẻ. */
+.question {
+  margin: 0;
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* Kết quả sau khi chọn: hộp nền nhạt kèm biểu tượng. */
+.verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--muted);
+}
+
+.verdict > :first-child {
+  flex: none;
+  margin-top: 2px;
+}
+
+.verdictRight {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.verdictWrong {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+/* Nút Câu tiếp dính ở đáy màn, nền trang, kẻ trên. */
+.nextBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1.5px solid var(--border);
+}
+
+.nextSpacer {
+  height: 72px;
+}
+
+/* Màn xong: chữ canh giữa, ba ô số liệu chia đều một hàng (số trên, nhãn dưới). */
+.doneCard {
+  text-align: center;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stats > :global(.card) {
+  min-width: 0 !important;
+  padding: 12px 8px !important;
+  flex-direction: column-reverse !important;
+  align-items: center;
+  box-shadow: none !important;
+  background: var(--muted);
+  border-color: transparent;
+}
+
+.stats :global(.num) {
+  font-size: 24px !important;
+  line-height: 32px !important;
+}
