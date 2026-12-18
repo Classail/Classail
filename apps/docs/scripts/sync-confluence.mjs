@@ -93,6 +93,7 @@ const TREE = [
       { src: 'docs/operations/runbook.md' },
       { src: 'docs/operations/data-policy.md' },
       { src: 'docs/operations/email.md' },
+      { src: 'docs/operations/cloudflare.md' },
     ],
   },
 ];

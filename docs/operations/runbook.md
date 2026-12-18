@@ -37,14 +37,15 @@ Làm trước buổi thử hay buổi pilot ít nhất 30 phút:
 
 ## 4. Xem log
 
-| Nguồn             | Ở đâu                                                        | Có gì                                                                                          |
-| ----------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| API               | Render → dịch vụ API → **Logs**                              | Log NestJS: lỗi 5xx, cảnh báo database, lỗi gửi email kích hoạt qua Supabase (không kèm token) |
-| Database, Auth    | Supabase → **Logs** (Postgres, Auth)                         | Truy vấn lỗi, đăng nhập, gửi email xác minh                                                    |
-| Web               | Vercel → dự án → **Logs**                                    | Lỗi build, lỗi render phía máy chủ                                                             |
-| Deploy, migration | GitHub → **Actions** → `deploy-staging`, `deploy-production` | Build image (staging), `prisma migrate deploy`, chờ health; production có bước duyệt           |
-| Lỗi ứng dụng      | Sentry → dự án `classail-api`, `classail-web`                | Lỗi 5xx của API, lỗi trình duyệt đã làm sạch (mục 8.3)                                         |
-| Health định kỳ    | GitHub → **Actions** → `health-check`                        | Kết quả gọi `/api/v1/health` mỗi 5 phút (mục 8.4)                                              |
+| Nguồn             | Ở đâu                                                        | Có gì                                                                                                                    |
+| ----------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| API               | Render → dịch vụ API → **Logs**                              | Log NestJS: lỗi 5xx, cảnh báo database, lỗi gửi email kích hoạt qua Supabase (không kèm token)                           |
+| Database, Auth    | Supabase → **Logs** (Postgres, Auth)                         | Truy vấn lỗi, đăng nhập, gửi email xác minh                                                                              |
+| Web               | Vercel → dự án → **Logs**                                    | Lỗi build, lỗi render phía máy chủ                                                                                       |
+| Deploy, migration | GitHub → **Actions** → `deploy-staging`, `deploy-production` | Build image (staging), `prisma migrate deploy`, chờ health; production có bước duyệt                                     |
+| Lỗi ứng dụng      | Sentry → dự án `classail-api`, `classail-web`                | Lỗi 5xx của API, lỗi trình duyệt đã làm sạch (mục 8.3)                                                                   |
+| Health định kỳ    | GitHub → **Actions** → `health-check`                        | Kết quả gọi `/api/v1/health` mỗi 5 phút (mục 8.4)                                                                        |
+| Cloudflare        | Cloudflare → `classail.live` → **Security → Events**         | Request tới API bị WAF hay giới hạn tần suất của Cloudflare chặn, tìm theo Ray ID ([cloudflare.md](cloudflare.md) mục 6) |
 
 Quy tắc (NFR-06, NFR-07):
 
@@ -54,18 +55,20 @@ Quy tắc (NFR-06, NFR-07):
 
 ## 5. Sự cố thường gặp
 
-| Dấu hiệu                                    | Nguyên nhân hay gặp                                                                                                            | Cách xử lý                                                                                                    |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Render báo deploy lỗi, API không khởi động  | Thiếu biến môi trường bắt buộc ở production (API kiểm tra lúc khởi động)                                                       | Đọc dòng lỗi đầu tiên trong log, bổ sung biến trên Render (`docs/staging.md` mục 1.3)                         |
-| `/health` báo `"database":"down"`           | Dự án Supabase bị tạm dừng, sai chuỗi kết nối, hết kết nối pooler                                                              | Mở Supabase dashboard, khôi phục dự án nếu bị dừng; kiểm tra `DATABASE_URL` dùng Transaction pooler cổng 6543 |
-| Trình duyệt báo lỗi CORS                    | Địa chỉ web không có trong `WEB_ORIGIN`, hoặc API đang ngủ, khởi động lại (trang lỗi của Render không có header CORS)          | Phân biệt và xử lý theo `docs/staging.md` mục 5; thiếu địa chỉ thì thêm vào `WEB_ORIGIN` trên Render          |
-| Mọi request trả 401                         | Sai `SUPABASE_JWKS_URL` hoặc dự án Supabase của web khác của API                                                               | So `NEXT_PUBLIC_SUPABASE_URL` trên Vercel với `SUPABASE_URL` trên Render                                      |
-| Màn live không tự cập nhật, phải tải lại    | Socket.IO không nối được: sai địa chỉ API, proxy chặn WebSocket                                                                | Xem tab Network của trình duyệt (`/socket.io`); dữ liệu vẫn lấy được qua REST khi tải lại (ADR-0003)          |
-| Người được mời không nhận email             | Supabase chưa bật SMTP riêng (gói free giới hạn số email mỗi giờ), thiếu Redirect URL `/activate/**`, mẫu Invite user chưa dán | Xem Authentication → Logs trên Supabase; làm theo `docs/operations/email.md` mục 2, rồi gửi lại kích hoạt     |
-| Người dùng báo "thao tác quá nhanh"         | Vượt `RATE_LIMITS` (mục 8.1); thiếu `TRUST_PROXY=1` thì mọi người chung một bộ đếm                                             | Kiểm `TRUST_PROXY` trên Render; ngưỡng sai thì sửa `RATE_LIMITS` và deploy                                    |
-| Không ai đăng nhập được sau khi bật CAPTCHA | Secret ở Supabase không khớp Site Key trên Vercel, hoặc web chưa deploy bản có ô kiểm tra                                      | Tắt CAPTCHA ở Supabase trước, kiểm lại khoá (mục 8.2)                                                         |
-| Workflow deploy đỏ ở bước migration         | Migration lỗi trên dữ liệu staging                                                                                             | Không sửa migration đã áp; viết migration mới sửa lỗi; API vẫn chạy bản cũ                                    |
-| Sai điểm, lộ dữ liệu, chặn luồng chính      | Lỗi nghiệp vụ                                                                                                                  | Mục 5.1                                                                                                       |
+| Dấu hiệu                                              | Nguyên nhân hay gặp                                                                                                            | Cách xử lý                                                                                                    |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Render báo deploy lỗi, API không khởi động            | Thiếu biến môi trường bắt buộc ở production (API kiểm tra lúc khởi động)                                                       | Đọc dòng lỗi đầu tiên trong log, bổ sung biến trên Render (`docs/staging.md` mục 1.3)                         |
+| `/health` báo `"database":"down"`                     | Dự án Supabase bị tạm dừng, sai chuỗi kết nối, hết kết nối pooler                                                              | Mở Supabase dashboard, khôi phục dự án nếu bị dừng; kiểm tra `DATABASE_URL` dùng Transaction pooler cổng 6543 |
+| Trình duyệt báo lỗi CORS                              | Địa chỉ web không có trong `WEB_ORIGIN`, hoặc API đang ngủ, khởi động lại (trang lỗi của Render không có header CORS)          | Phân biệt và xử lý theo `docs/staging.md` mục 5; thiếu địa chỉ thì thêm vào `WEB_ORIGIN` trên Render          |
+| Mọi request trả 401                                   | Sai `SUPABASE_JWKS_URL` hoặc dự án Supabase của web khác của API                                                               | So `NEXT_PUBLIC_SUPABASE_URL` trên Vercel với `SUPABASE_URL` trên Render                                      |
+| Màn live không tự cập nhật, phải tải lại              | Socket.IO không nối được: sai địa chỉ API, proxy chặn WebSocket                                                                | Xem tab Network của trình duyệt (`/socket.io`); dữ liệu vẫn lấy được qua REST khi tải lại (ADR-0003)          |
+| Người được mời không nhận email                       | Supabase chưa bật SMTP riêng (gói free giới hạn số email mỗi giờ), thiếu Redirect URL `/activate/**`, mẫu Invite user chưa dán | Xem Authentication → Logs trên Supabase; làm theo `docs/operations/email.md` mục 2, rồi gửi lại kích hoạt     |
+| Người dùng báo "thao tác quá nhanh"                   | Vượt `RATE_LIMITS` (mục 8.1); thiếu `TRUST_PROXY=1` thì mọi người chung một bộ đếm                                             | Kiểm `TRUST_PROXY` trên Render; ngưỡng sai thì sửa `RATE_LIMITS` và deploy                                    |
+| Không ai đăng nhập được sau khi bật CAPTCHA           | Secret ở Supabase không khớp Site Key trên Vercel, hoặc web chưa deploy bản có ô kiểm tra                                      | Tắt CAPTCHA ở Supabase trước, kiểm lại khoá (mục 8.2)                                                         |
+| Trang lỗi Cloudflare có Ray ID (`1020`, `429`, `52x`) | Quy tắc WAF hay giới hạn tần suất của Cloudflare chặn nhầm; `52x` là Render không trả lời                                      | Xử lý theo [cloudflare.md](cloudflare.md) mục 6; không tắt proxy của API để chữa cháy                         |
+| Gọi API trả `403 EDGE_REQUIRED`                       | Request không đi qua Cloudflare hoặc header bí mật không khớp `EDGE_SECRET`                                                    | `docs/staging.md` mục 5                                                                                       |
+| Workflow deploy đỏ ở bước migration                   | Migration lỗi trên dữ liệu staging                                                                                             | Không sửa migration đã áp; viết migration mới sửa lỗi; API vẫn chạy bản cũ                                    |
+| Sai điểm, lộ dữ liệu, chặn luồng chính                | Lỗi nghiệp vụ                                                                                                                  | Mục 5.1                                                                                                       |
 
 ### 5.1 Quy trình khi có sự cố
 
@@ -87,6 +90,7 @@ Quy tắc (NFR-06, NFR-07):
 - [ ] Nhật ký thao tác quan trọng đã có (mục 7).
 - [ ] Chấm tự luận có AI: dự án Google Cloud của `GEMINI_API_KEY` đã bật Cloud Billing (Gemini API gói Paid Services, ADR-0007 mục "Điều khoản dữ liệu"); chưa bật thì để trống `GEMINI_API_KEY` trên môi trường dùng thật.
 - [ ] Giới hạn tần suất, CAPTCHA, Sentry và `health-check` đã bật trên môi trường dùng thật, thử theo mục 8.
+- [ ] Cloudflare cho production theo [cloudflare.md](cloudflare.md): bản ghi `@`, `www`, `admin`, `api`; header bí mật và `TRUSTED_EDGE`; WAF chặn dò tệp và Swagger; DNSSEC đã Active; người dự phòng có quyền vào tài khoản Cloudflare.
 
 ### Backup database staging
 
@@ -175,6 +179,7 @@ API đếm theo `RATE_LIMITS` ở `libs/shared/contracts/src/lib/operations.ts` 
 - Quy tắc đếm mọi lần gọi tăng bộ đếm trước rồi mới kiểm (một thao tác nguyên tử: `INCR` trong `MULTI` ở Redis), nên nhiều request song song cũng chỉ đúng `limit` lần qua (SCRUM-286).
 - Route theo tài khoản mà người gọi chưa đăng nhập (trang kích hoạt) thì đếm theo IP.
 - Render đặt `TRUST_PROXY=1` để API lấy IP thật từ `X-Forwarded-For`; không đặt thì mọi người gọi bị coi là một IP (IP của proxy). Từ SCRUM-286, `NODE_ENV=production` mà thiếu `TRUST_PROXY` (hay đặt 0) thì API báo lỗi và không khởi động.
+- Cloudflare đứng trước API chỉ thêm lớp ngoài: chặn dò tệp, giới hạn theo IP với ngưỡng cao hơn nhiều so với một phòng học ([cloudflare.md](cloudflare.md) mục 5). Ngưỡng của bảng trên vẫn là giới hạn chính.
 - API sau Cloudflare (F82, [production.md](../production.md) mục 1.2b): `TRUSTED_EDGE=cloudflare` để IP lấy từ `CF-Connecting-IP` (không thì cả nước dùng chung vài IP máy chủ Cloudflare), `EDGE_SECRET` để chặn gọi thẳng vào `onrender.com` (`403 EDGE_REQUIRED`, trừ `/api/v1/health`).
 - Có `REDIS_URL` (Render Key Value, ADR-0008) thì bộ đếm ở Redis: dùng chung giữa các instance, không mất khi khởi động lại; Redis lỗi thì tạm cho qua. Không có `REDIS_URL` thì bộ đếm nằm trong bộ nhớ của tiến trình (máy dev).
 - Đổi ngưỡng: sửa `RATE_LIMITS` (cần chủ dự án duyệt, contracts), cập nhật bảng này.

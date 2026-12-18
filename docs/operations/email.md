@@ -23,6 +23,16 @@ SMTP mặc định của Supabase chỉ gửi vài email mỗi giờ, chỉ tớ
 - Xác minh tên miền gửi (SPF, DKIM) để email không vào thư rác. Chưa có tên miền thì dùng địa chỉ gửi thử của nhà cung cấp, chỉ gửi được tới email đã đăng ký trước.
 - Không commit mật khẩu SMTP; chỉ dán ở trang Supabase.
 
+## 1b. Bản ghi email trên Cloudflare
+
+DNS của `classail.live` ở Cloudflare ([cloudflare.md](cloudflare.md)), nên mọi bản ghi email thêm ở Cloudflare → **DNS → Records**, để **DNS only**. Chưa làm (F80, SCRUM-335).
+
+- **Gửi (SPF, DKIM):** nhà cung cấp SMTP đưa ra các bản ghi khi xác minh tên miền gửi. Chép đúng tên và giá trị. Nhiều nhà cung cấp dùng tên con riêng cho thư gửi đi (ví dụ `send.classail.live`) để không đụng bản ghi của tên gốc.
+- **Một tên chỉ có một bản ghi SPF** (TXT bắt đầu bằng `v=spf1`). Hai dịch vụ cùng gửi hay nhận ở một tên thì gộp các `include:` vào một bản ghi; hai bản ghi SPF làm cả hai không hợp lệ.
+- **DMARC:** TXT tên `_dmarc`, bắt đầu ở chế độ theo dõi `v=DMARC1; p=none; rua=mailto:<hộp thư của nhóm>`. Sau vài tuần thư gửi đều đạt SPF và DKIM thì nâng lên `p=quarantine`.
+- **Nhận thư (Email Routing):** Cloudflare → **Email → Email Routing** tự thêm MX và SPF cho tên gốc, chuyển thư gửi tới địa chỉ như `hotro@classail.live` về hộp thư của nhóm. Dùng cho email hỗ trợ (`NEXT_PUBLIC_SUPPORT_EMAIL`). Địa chỉ `no-reply@` không cần nhận thư.
+- Kiểm tra: gửi một email kích hoạt tới hộp thư Gmail của nhóm, mở **Show original**, thấy `SPF: PASS`, `DKIM: PASS`, `DMARC: PASS`.
+
 ## 2. Cấu hình trên trang Supabase
 
 Làm cho từng dự án (dev, staging, release):
