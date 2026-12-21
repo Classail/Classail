@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { EVENTS } from '../../common/events';
 import type {
+  AccountDeletionBlocker,
   AccountDeletionCheck,
   AccountExport,
   InvitationView,
@@ -196,6 +197,9 @@ export class AccountsService {
    * - Người dùng Auth đã không còn thì supabase.deleteUser coi như xoá xong, nên gọi lại DELETE /me hoàn tất phần ẩn danh
    *   nếu lần trước xoá Auth xong mà ẩn danh lỗi. Ẩn danh lỗi sau khi đã xoá Auth thì ghi log mức error kèm id tài khoản,
    *   gửi reportError rồi ném lại lỗi.
+   * - repo.anonymize kiểm lại lý do chặn trong chính giao dịch ẩn danh (SCRUM-368): live hay bài giao mở trong lúc gọi
+   *   Supabase xoá Auth thì không ẩn danh, trả ACCOUNT_DELETE_BLOCKED (409) "Chưa hoàn tất xoá tài khoản vì …", không phát
+   *   audit, ghi log mức error kèm id tài khoản và gửi reportError (tài khoản dở dang cần vận hành theo dõi). Người dùng kết thúc hoạt động đó rồi gọi lại DELETE /me để hoàn tất.
    * - Phát EVENTS.auditAction { action: 'account.delete', actorId: user.id, targetId: user.id } (F38 ghi nhật ký).
    * - Guard (common/auth/supabase-jwt.guard.ts) phải từ chối tài khoản có deleted_at như không có tài khoản: token cũ
    *   còn hạn tới 1 giờ sau khi xoá.
@@ -211,17 +215,9 @@ export class AccountsService {
     }
     const blockers = await this.repo.findDeletionBlockers(user.id);
     if (blockers.length) {
-      const labels: Record<string, string> = {
-        ORG_ADMIN_WITH_MEMBERS:
-          'bạn đang là quản trị viên tổ chức còn thành viên',
-        LIVE_RUNNING: 'bạn đang có phiên live chưa kết thúc',
-        ASSIGNMENT_OPEN: 'bạn đang có bài giao còn mở',
-        PAPER_EXAM_OPEN:
-          'bạn đang có bài kiểm tra giấy chưa công bố đã có phiếu',
-      };
       throw new AppError(
         'ACCOUNT_DELETE_BLOCKED',
-        `Chưa thể xoá tài khoản vì ${blockers.map((b) => labels[b] ?? b).join('; ')}.`,
+        `Chưa thể xoá tài khoản vì ${deletionBlockerText(blockers)}.`,
       );
     }
     if (!this.supabase.isConfigured) {
@@ -246,8 +242,9 @@ export class AccountsService {
       );
     }
 
+    let lateBlockers: AccountDeletionBlocker[];
     try {
-      await this.repo.anonymize(user.id, this.clock.now());
+      lateBlockers = await this.repo.anonymize(user.id, this.clock.now());
     } catch (error) {
       // Auth đã xoá mà dữ liệu chưa ẩn danh: người dùng gọi lại DELETE /me để hoàn tất (deleteUser bỏ qua Auth không còn).
       this.logger.error(
@@ -255,6 +252,18 @@ export class AccountsService {
       );
       reportError(error);
       throw error;
+    }
+    if (lateBlockers.length) {
+      // Live hay bài giao mở trong lúc gọi Supabase (SCRUM-368): Auth đã xoá nhưng chưa ẩn danh. Người dùng còn token tới
+      // khi hết hạn để kết thúc hoạt động đó và gọi lại DELETE /me. Không gọi lại thì tài khoản dở dang mãi (không đăng
+      // nhập được, chưa ẩn danh), nên báo cả Sentry để vận hành hoàn tất tay.
+      const message = `Đã xoá Supabase Auth nhưng chưa ẩn danh tài khoản ${user.id} vì phát sinh trong lúc xoá: ${lateBlockers.join(', ')}`;
+      this.logger.error(message);
+      reportError(new Error(message));
+      throw new AppError(
+        'ACCOUNT_DELETE_BLOCKED',
+        `Chưa hoàn tất xoá tài khoản vì ${deletionBlockerText(lateBlockers)}. Kết thúc hoạt động đó rồi xoá lại.`,
+      );
     }
     this.events?.emit(EVENTS.auditAction, {
       action: 'account.delete',
@@ -275,4 +284,15 @@ export class AccountsService {
     const record = await this.repo.findExportData(user.id);
     return toAccountExport(record, this.clock.now());
   }
+}
+
+/** Lý do chặn xoá tài khoản bằng tiếng Việt (RB-65), nối bằng dấu chấm phẩy. */
+function deletionBlockerText(blockers: AccountDeletionBlocker[]): string {
+  const labels: Record<AccountDeletionBlocker, string> = {
+    ORG_ADMIN_WITH_MEMBERS: 'bạn đang là quản trị viên tổ chức còn thành viên',
+    LIVE_RUNNING: 'bạn đang có phiên live chưa kết thúc',
+    ASSIGNMENT_OPEN: 'bạn đang có bài giao còn mở',
+    PAPER_EXAM_OPEN: 'bạn đang có bài kiểm tra giấy chưa công bố đã có phiếu',
+  };
+  return blockers.map((b) => labels[b]).join('; ');
 }
