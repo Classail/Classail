@@ -2,15 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate, useParams } from '@classail/web-core/router';
-import {
-  CircleAlert,
-  CircleCheck,
-  Copy,
-  Info,
-  Play,
-  RotateCcw,
-  Trophy,
-} from 'lucide-react';
+import { Copy, Play, RotateCcw, Trophy } from 'lucide-react';
 import {
   Button,
   Card,
@@ -80,8 +72,6 @@ function PracticeAnswerEditor({
 }) {
   const t = useT(bPublic);
   const hintId = useId();
-  // Điện thoại: các lựa chọn cách nhau 12px để bốn đáp án và nút Câu tiếp vừa một màn (P-02 · 360).
-  const choiceGap = useIsMobile(768) ? 12 : 20;
   const [choices, setChoices] = useState<number[]>([]);
   const [text, setText] = useState('');
   const [order, setOrder] = useState<number[]>(() =>
@@ -122,7 +112,7 @@ function PracticeAnswerEditor({
       <div
         role="group"
         aria-labelledby={headingId}
-        style={{ display: 'flex', flexDirection: 'column', gap: choiceGap }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
       >
         {labels.map((opt, k) => (
           <Choice
@@ -170,7 +160,7 @@ function PracticeAnswerEditor({
           role="group"
           aria-labelledby={headingId}
           aria-describedby={hintId}
-          style={{ display: 'flex', flexDirection: 'column', gap: choiceGap }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
         >
           {question.options.map((opt, k) => (
             <Choice
@@ -364,7 +354,8 @@ export function PracticePage() {
   const me = useMe();
   const t = useT(bPublic);
   const localeTag = useLocaleTag();
-  // Điện thoại (P-02 · 360, chốt 16/12/2026): nút nằm dưới thẻ, nút Câu tiếp dính ở đáy màn.
+  // Điện thoại (chốt 16/12/2026): màn Bắt đầu và Hoàn thành đặt nút dưới thẻ. Màn câu hỏi giữ bố cục cũ, sẽ đổi sang
+  // khung Phòng Live ở việc riêng.
   const phone = useIsMobile(768);
   // Route mở; đã đăng nhập thì vẫn gửi header để máy chủ chặn tài khoản quản trị (REGULAR_ACCOUNT_ONLY, RB-43).
   const q = useApiQuery(
@@ -692,7 +683,7 @@ export function PracticePage() {
   };
 
   return (
-    <PublicShell width={640} guestNavOnPhone={false}>
+    <PublicShell width={640}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span className="sm md">
           {t('practice.progressOf', { n: i + 1, total: n, title: quiz.title })}
@@ -702,22 +693,11 @@ export function PracticePage() {
           label={t('practice.progress')}
         />
       </div>
-      {phone ? (
-        <h1
-          ref={headingRef}
-          id={headingId}
-          tabIndex={-1}
-          className={styles.question}
-        >
+      <Card style={{ padding: 24 }}>
+        <h1 ref={headingRef} id={headingId} tabIndex={-1} className="h2">
           {qn.text}
         </h1>
-      ) : (
-        <Card style={{ padding: 24 }}>
-          <h1 ref={headingRef} id={headingId} tabIndex={-1} className="h2">
-            {qn.text}
-          </h1>
-        </Card>
-      )}
+      </Card>
       <PracticeAnswerEditor
         key={`${run}-${qn.index}`}
         question={qn}
@@ -727,40 +707,25 @@ export function PracticePage() {
         onSubmit={(value) => void submitAnswer(value)}
       />
       {revealed && ungraded && (
-        <p className={phone ? `md ${styles.verdict}` : 'md'} role="status">
-          {phone && <Ic i={Info} size={20} />}
-          <span>
-            {qnType === 'OPEN_ENDED'
-              ? t('practice.openEndedNoted')
-              : t('practice.pollNoted')}
-          </span>
+        <p className="md" role="status">
+          {qnType === 'OPEN_ENDED'
+            ? t('practice.openEndedNoted')
+            : t('practice.pollNoted')}
         </p>
       )}
       {revealed && !ungraded && (
         <p
-          className={
-            phone
-              ? `md ${styles.verdict} ${result.correct ? styles.verdictRight : styles.verdictWrong}`
-              : 'md'
-          }
+          className="md"
           role="status"
-          style={
-            phone
-              ? undefined
-              : { color: result.correct ? 'var(--success)' : 'var(--danger)' }
-          }
+          style={{
+            color: result.correct ? 'var(--success)' : 'var(--danger)',
+          }}
         >
-          {/* Điện thoại: hộp nền kèm biểu tượng ✓ / ! để kết quả không chỉ dựa vào màu. */}
-          {phone && (
-            <Ic i={result.correct ? CircleCheck : CircleAlert} size={20} />
-          )}
-          <span>
-            {result.correct
-              ? t('practice.right')
-              : correctText
-                ? t('practice.wrong', { answer: correctText })
-                : t('practice.wrongFallback')}
-          </span>
+          {result.correct
+            ? t('practice.right')
+            : correctText
+              ? t('practice.wrong', { answer: correctText })
+              : t('practice.wrongFallback')}
         </p>
       )}
       {revealed && result?.explanation && (
@@ -778,15 +743,11 @@ export function PracticePage() {
         </Card>
       )}
       {(singleTap || revealed) && (
-        <div ref={nextRef} className={phone ? styles.nextBar : undefined}>
+        <div ref={nextRef}>
           <Button full size="lg" disabled={!revealed} onClick={next}>
             {i + 1 < n ? t('practice.next') : t('practice.results')}
           </Button>
         </div>
-      )}
-      {/* Chừa chỗ cho thanh Câu tiếp cố định ở đáy màn điện thoại. */}
-      {phone && (singleTap || revealed) && (
-        <div aria-hidden="true" className={styles.nextSpacer} />
       )}
     </PublicShell>
   );

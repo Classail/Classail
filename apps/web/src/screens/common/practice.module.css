@@ -1,4 +1,5 @@
-/* Tự chơi quiz công khai trên điện thoại (P-02 · 360, chốt 16/12/2026). Chỉ dùng khi bề ngang dưới 768px. */
+/* Tự chơi quiz công khai trên điện thoại (chốt 16/12/2026): màn Bắt đầu và Hoàn thành, chỉ dùng khi bề ngang dưới
+   768px. Màn câu hỏi không dùng tệp này. */
 
 /* Luật chơi ở màn bắt đầu: gạch đầu dòng, chữ 16/24. */
 .rules {
@@ -10,58 +11,6 @@
   list-style: disc;
   font-size: 16px;
   line-height: 24px;
-}
-
-/* Câu hỏi: tiêu đề 22px, không bọc trong thẻ. */
-.question {
-  margin: 0;
-  font-size: 22px;
-  line-height: 30px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-}
-
-/* Kết quả sau khi chọn: hộp nền nhạt kèm biểu tượng. */
-.verdict {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
-  background: var(--muted);
-}
-
-.verdict > :first-child {
-  flex: none;
-  margin-top: 2px;
-}
-
-.verdictRight {
-  color: var(--success);
-  background: var(--success-bg);
-}
-
-.verdictWrong {
-  color: var(--danger);
-  background: var(--danger-bg);
-}
-
-/* Nút Câu tiếp dính ở đáy màn, nền trang, kẻ trên. */
-.nextBar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: var(--bg);
-  border-top: 1.5px solid var(--border);
-}
-
-.nextSpacer {
-  height: 72px;
 }
 
 /* Màn xong: chữ canh giữa, ba ô số liệu chia đều một hàng (số trên, nhãn dưới). */

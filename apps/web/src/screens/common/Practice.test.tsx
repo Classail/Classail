@@ -526,35 +526,13 @@ it('khi gửi câu trả lời nhiều bước bị lỗi mạng thì giữ nguy
   ).toBeInTheDocument();
 });
 
-it('điện thoại: nút Bắt đầu nằm ngoài thẻ, câu hỏi không bọc thẻ, kết quả có câu chữ và nút Câu tiếp ở thanh đáy (P-02 · 360)', async () => {
+it('điện thoại: nút Bắt đầu nằm dưới thẻ giới thiệu quiz', async () => {
   mobile = true;
   try {
     mockQuiz(allTypesQuiz);
     render(<PracticePage />);
     const startButton = await screen.findByRole('button', { name: 'Bắt đầu' });
     expect(startButton.closest('.card')).toBeNull();
-    fireEvent.click(startButton);
-
-    const heading = await screen.findByRole('heading', {
-      name: 'Hệ số cân bằng của nút trong cây AVL là gì?',
-    });
-    expect(heading.closest('.card')).toBeNull();
-
-    mockedApi.mockResolvedValueOnce(
-      answer({
-        correct: false,
-        grade: 'WRONG',
-        correctIndex: 0,
-        correctAnswer: { choice: 0 },
-      }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: /Số lá của cây/ }));
-    expect(
-      await screen.findByText(
-        'Chưa đúng. Đáp án đúng: A. Chiều cao cây con trái trừ phải',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Câu tiếp' })).toBeEnabled();
   } finally {
     mobile = false;
   }
