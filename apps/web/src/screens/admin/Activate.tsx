@@ -13,6 +13,7 @@ import {
   TextField,
   toast,
 } from '@classail/ui';
+import { useCaptcha } from '@classail/ui/turnstile';
 import type {
   ActivateRequest,
   ActivationView,
@@ -161,6 +162,8 @@ export function ActivatePage() {
     }
   };
 
+  const captcha = useCaptcha();
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activation || saving) return;
@@ -176,22 +179,33 @@ export function ActivatePage() {
         `/activations/${encodeURIComponent(token)}`,
         { method: 'POST', body, auth: false },
       );
-      toast(t('activate.activated'));
       // Điều hướng theo trạng thái dòng sau kích hoạt (SCRUM-294): đã JOINED (sinh viên do giảng viên nhập qua lớp,
       // RB-56) vào thẳng trang chủ người học; còn PENDING (quản trị viên mời, BR-ORG-04, RB-33) sang I-01 để người
       // nhận chấp nhận hay từ chối.
       const next =
         inv.status === 'JOINED' ? P.learnerHome : P.invitation(inv.memberId);
 
-      // Tự động đăng nhập nếu có cấu hình Supabase
+      // Tự đăng nhập bằng mật khẩu vừa đặt. Supabase bật CAPTCHA thì đăng nhập phải kèm token Turnstile
+      // (SCRUM-384). Chưa có token hoặc đăng nhập bị từ chối: tài khoản vẫn đã kích hoạt, nên báo rồi sang trang
+      // đăng nhập, đăng nhập xong về đúng trang `next`, thay vì để guard đẩy sang đăng nhập không lời giải thích.
       if (isSupabaseConfigured()) {
-        try {
-          await signInWithPassword(activation.email, password);
-          await load();
-        } catch {
-          // Bỏ qua lỗi tự đăng nhập, vẫn điều hướng như thường
+        let signedIn = false;
+        if (captcha.ready) {
+          try {
+            await signInWithPassword(activation.email, password, captcha.token);
+            await load();
+            signedIn = true;
+          } catch {
+            captcha.reset();
+          }
+        }
+        if (!signedIn) {
+          toast(t('activate.activatedSignIn'));
+          nav(P.login(next), { replace: true });
+          return;
         }
       }
+      toast(t('activate.activated'));
       nav(next, { replace: true });
     } catch (err) {
       if (isApiError(err, 'ACTIVATION_EXPIRED', 'INVITATION_NOT_FOUND'))
@@ -323,6 +337,7 @@ export function ActivatePage() {
           onChange={(e) => setPassword(e.target.value)}
         />
         <p className="cap muted">{t('activate.afterNote')}</p>
+        {captcha.widget}
       </form>
     );
     footer = (
