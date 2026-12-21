@@ -367,7 +367,7 @@ export function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Link className="sm" to={P.forgot}>
+          <Link className="sm tap-link" to={P.forgot}>
             {t('login.forgot')}
           </Link>
         </div>
