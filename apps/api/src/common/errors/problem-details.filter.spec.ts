@@ -1,5 +1,5 @@
 // Test mẫu cho định dạng lỗi chung (SCRUM-89, docs/backend/rest-api.md mục 1): mọi lỗi ra RFC 9457 kèm `code`.
-import { scrubEvent } from './error-tracking';
+import { reportError, scrubEvent } from './error-tracking';
 import {
   ArgumentsHost,
   BadRequestException,
@@ -26,6 +26,12 @@ import {
 import { createValidationPipe } from '../http/validation-pipe';
 import { AppError } from './app-error';
 import { ProblemDetailsFilter } from './problem-details.filter';
+
+// Theo dõi lỗi nào được gửi Sentry: chỉ lỗi 5xx (lỗi không lường trước), không gửi lỗi 4xx do người gọi.
+jest.mock('./error-tracking', () => ({
+  ...jest.requireActual('./error-tracking'),
+  reportError: jest.fn(),
+}));
 
 class OptionDto {
   @IsString({ message: 'Đáp án phải là chuỗi.' })
@@ -269,6 +275,94 @@ describe('ProblemDetailsFilter', () => {
       code: 'VALIDATION_FAILED',
       detail: 'Dữ liệu gửi lên quá lớn.',
     });
+  });
+
+  /** Lỗi body-parser thật (http-errors): status 4xx, `expose` true, `type` cho biết loại lỗi. */
+  const bodyParserError = (type: string, status: number, message: string) =>
+    Object.assign(new Error(message), {
+      type,
+      status,
+      statusCode: status,
+      expose: true,
+    });
+
+  it.each([
+    [
+      'charset không hỗ trợ',
+      bodyParserError(
+        'charset.unsupported',
+        415,
+        'unsupported charset "LATIN2"',
+      ),
+      415,
+      'Định dạng dữ liệu không được hỗ trợ.',
+    ],
+    [
+      'content-encoding không hỗ trợ',
+      bodyParserError(
+        'encoding.unsupported',
+        415,
+        'unsupported content encoding "br2"',
+      ),
+      415,
+      'Định dạng dữ liệu không được hỗ trợ.',
+    ],
+    [
+      'người gọi huỷ request khi đang gửi body',
+      bodyParserError('request.aborted', 400, 'request aborted'),
+      400,
+      'Dữ liệu gửi lên chưa hợp lệ.',
+    ],
+  ])(
+    'lỗi đọc body (%s) trả đúng mã 4xx bằng tiếng Việt, không báo Sentry (SCRUM-367)',
+    (_name, exception, status, detail) => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      jest.mocked(reportError).mockClear();
+
+      const result = render(exception);
+
+      expect(result.status).toBe(status);
+      expect(result.contentType).toBe('application/problem+json');
+      expect(result.body).toMatchObject({
+        status,
+        code: 'VALIDATION_FAILED',
+        detail,
+      });
+      expect(reportError).not.toHaveBeenCalled();
+      warn.mockRestore();
+    },
+  );
+
+  it('lỗi có status 5xx hoặc không `expose` vẫn là 500 INTERNAL_ERROR và báo Sentry', () => {
+    const log = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    jest.mocked(reportError).mockClear();
+
+    const hidden = Object.assign(
+      new Error('stream encoding should not be set'),
+      {
+        type: 'stream.encoding.set',
+        status: 500,
+        expose: false,
+      },
+    );
+    const notExposed = Object.assign(new Error('secret detail'), {
+      status: 400,
+      expose: false,
+    });
+
+    for (const exception of [hidden, notExposed]) {
+      expect(render(exception).body).toMatchObject({
+        status: 500,
+        code: 'INTERNAL_ERROR',
+        detail: 'Máy chủ gặp lỗi. Thử lại sau.',
+      });
+    }
+    expect(reportError).toHaveBeenCalledTimes(2);
+    log.mockRestore();
   });
 
   it('HttpException 5xx của Nest: INTERNAL_ERROR, thông báo tiếng Việt, message gốc vào log lỗi', () => {
