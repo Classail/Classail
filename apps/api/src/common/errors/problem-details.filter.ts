@@ -53,6 +53,38 @@ const DETAIL_BY_STATUS: Partial<Record<number, string>> = {
   503: 'Dịch vụ chưa sẵn sàng. Thử lại sau.',
 };
 
+/**
+ * Lỗi 4xx của body-parser (thư viện `http-errors`, có `expose` hoặc `type`) khi đọc body. Lỗi 5xx, hay lỗi không
+ * có cả `expose` lẫn `type` (lỗi lập trình, chi tiết nội bộ) không khớp, vẫn thành 500 và gửi Sentry.
+ */
+function bodyReadError(
+  exception: unknown,
+): { status: number; type?: string } | null {
+  if (
+    typeof exception !== 'object' ||
+    exception === null ||
+    exception instanceof HttpException ||
+    exception instanceof AppError
+  )
+    return null;
+  const { status, expose, type } = exception as {
+    status?: unknown;
+    expose?: unknown;
+    type?: unknown;
+  };
+  // body-parser luôn đặt `expose` và `type` (entity.too.large, charset.unsupported, request.aborted...); nhận một
+  // trong hai để không phụ thuộc phiên bản thư viện.
+  if (
+    (expose !== true && typeof type !== 'string') ||
+    typeof status !== 'number' ||
+    !Number.isInteger(status) ||
+    status < 400 ||
+    status >= 500
+  )
+    return null;
+  return { status, type: typeof type === 'string' ? type : undefined };
+}
+
 /** Mọi lỗi trả application/problem+json (RFC 9457) kèm `code` và lỗi theo trường. */
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
@@ -68,17 +100,18 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   }
 
   private toProblem(exception: unknown): ProblemDetails {
-    if (
-      typeof exception === 'object' &&
-      exception !== null &&
-      'type' in exception &&
-      exception.type === 'entity.too.large'
-    ) {
-      this.logger.warn('HTTP 413: JSON request body quá lớn');
+    // Lỗi của body-parser khi đọc body (http-errors): quá lớn (413), charset hay content-encoding không hỗ trợ
+    // (415), người gọi huỷ request giữa chừng (400)... Đều do người gọi, không phải lỗi máy chủ: trả đúng mã 4xx,
+    // không gửi Sentry (SCRUM-299, SCRUM-367). JSON hỏng thì Nest đã tự đổi sang BadRequestException.
+    const clientError = bodyReadError(exception);
+    if (clientError) {
+      this.logger.warn(
+        `HTTP ${clientError.status}: lỗi đọc body (${clientError.type ?? 'không rõ loại'})`,
+      );
       return this.problem(
-        HttpStatus.PAYLOAD_TOO_LARGE,
-        'VALIDATION_FAILED',
-        'Dữ liệu gửi lên quá lớn.',
+        clientError.status,
+        CODE_BY_STATUS[clientError.status] ?? 'VALIDATION_FAILED',
+        DETAIL_BY_STATUS[clientError.status] ?? 'Yêu cầu không hợp lệ.',
       );
     }
 
