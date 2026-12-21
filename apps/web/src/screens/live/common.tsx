@@ -9,8 +9,8 @@ import type {
 import { LIVE_SOCKET } from '@classail/contracts';
 import { io, type Socket } from 'socket.io-client';
 import { authHeaders } from '@classail/web-core/api';
-import { Button, LETTERS } from '@classail/ui';
-import { Check, Clock, Dices, Timer, User } from 'lucide-react';
+import { Button, LETTERS, RoleDot, type Role } from '@classail/ui';
+import { Check, Clock, Dices, Info, Timer, User, X } from 'lucide-react';
 import {
   ACCESSORIES,
   ANIMALS,
@@ -21,6 +21,7 @@ import {
 } from '@classail/ui';
 import { tr, useT } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
+import { LogoMark } from '../../shells/parts';
 import { OrderingList } from './OrderingList';
 import styles from './live.module.css';
 
@@ -673,8 +674,37 @@ export function QuestionTimer({ seconds }: { seconds: number }) {
 }
 
 /**
- * Thanh thời gian còn lại ngay dưới đầu trang (cao 6px, điện thoại 4px). `total` là thời lượng câu (ms); không biết
- * thì thanh đầy tới khi hết giờ.
+ * Thanh ngay dưới đầu trang màn câu hỏi (cao 6px, điện thoại 4px): thời gian còn lại ở Phòng Live, tiến độ câu ở Tự
+ * chơi. `now`, `max` là giá trị của `progressbar`.
+ */
+export function StageBar({
+  now,
+  max,
+  label,
+}: {
+  now: number;
+  max: number;
+  label: string;
+}) {
+  const percent =
+    max > 0 ? Math.max(0, Math.min(100, Math.round((now / max) * 100))) : 0;
+  return (
+    <div
+      className={styles.tbar}
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-valuenow={Math.max(0, Math.min(max, now))}
+    >
+      <span style={{ width: `${percent}%` }} />
+    </div>
+  );
+}
+
+/**
+ * Thanh thời gian còn lại ngay dưới đầu trang. `total` là thời lượng câu (ms); không biết thì thanh đầy tới khi hết
+ * giờ.
  */
 export function TimeBar({
   remaining,
@@ -689,17 +719,141 @@ export function TimeBar({
     total > 0
       ? Math.max(0, Math.min(100, Math.round((remaining / total) * 100)))
       : 0;
+  return <StageBar now={percent} max={100} label={label} />;
+}
+
+/**
+ * Khung màn câu hỏi trên nền sân khấu (G-03, P-02): cao đúng một màn, không cuộn. `compact` là bố cục điện thoại.
+ */
+export function StageFrame({
+  compact,
+  children,
+}: {
+  compact: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div
-      className={styles.tbar}
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={percent}
+      className={`aq page-bg role-guest theme-stage ${styles.stage} ${
+        compact ? `m ${styles.compact}` : ''
+      }`}
     >
-      <span style={{ width: `${percent}%` }} />
+      {children}
     </div>
+  );
+}
+
+/**
+ * Đầu trang màn câu hỏi. Máy tính: logo có chữ, chấm vai trò, tiêu đề, rồi `children` (số câu, đồng hồ…). Điện thoại:
+ * logo, tiêu đề, `children`.
+ */
+export function StageHeader({
+  compact,
+  title,
+  role,
+  children,
+}: {
+  compact: boolean;
+  title: React.ReactNode;
+  role?: Role;
+  children?: React.ReactNode;
+}) {
+  return compact ? (
+    <header className={styles.stageMobileHead}>
+      <LogoMark size={28} />
+      <span className={`${styles.stageTitle} ${styles.stageTitleSm}`}>
+        {title}
+      </span>
+      {children}
+    </header>
+  ) : (
+    <header className={styles.stageHead}>
+      <LogoMark wordmark />
+      {role && <RoleDot role={role} />}
+      <span className={styles.stageTitle}>{title}</span>
+      {children}
+    </header>
+  );
+}
+
+/** Viên "2 đúng" (xanh lá) ở chỗ đồng hồ của màn Tự chơi. */
+export function ScoreChip({ children }: { children: React.ReactNode }) {
+  return (
+    <span className={styles.score}>
+      <Ic i={Check} size={17} stroke={2.5} />
+      <span className="num">{children}</span>
+    </span>
+  );
+}
+
+/** Nhãn trên ô sau khi chấm (Tự chơi): `ok` là ô đáp án đúng, `bad` là ô đã chọn mà sai. */
+export type AnswerVerdict = 'ok' | 'bad';
+
+/**
+ * Chân trang màn Tự chơi (P-02): vùng `status` giữ nguyên chỗ để trình đọc màn hình đọc khi chữ đổi (gợi ý trước khi
+ * chọn, kết quả sau khi chấm) và nút "Câu tiếp" (máy tính rộng 280 bên phải; điện thoại trải ngang dưới dòng kết quả).
+ */
+export function StageFooter({
+  compact,
+  children,
+  action,
+}: {
+  compact: boolean;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <footer
+      className={[styles.foot, compact && action ? styles.footStack : '']
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <div
+        role="status"
+        className={`${styles.footStatus} ${action ? '' : styles.footHint}`}
+      >
+        {children}
+      </div>
+      {action && <div className={styles.submit}>{action}</div>}
+    </footer>
+  );
+}
+
+/** Dòng kết quả có biểu tượng: "✓ Chính xác!", "✗ Chưa đúng. Đáp án đúng là B.", "ⓘ Đã ghi nhận…". */
+export function VerdictLine({
+  tone,
+  title,
+  detail,
+}: {
+  tone: AnswerVerdict | 'info';
+  title: React.ReactNode;
+  detail?: React.ReactNode;
+}) {
+  return (
+    <span
+      className={`${styles.verdictLine} ${
+        tone === 'ok'
+          ? styles.verdictOk
+          : tone === 'bad'
+            ? styles.verdictBad
+            : ''
+      }`}
+    >
+      <Ic
+        i={tone === 'ok' ? Check : tone === 'bad' ? X : Info}
+        size={18}
+        stroke={2.5}
+      />
+      <span>
+        <b>{title}</b>
+        {detail && (
+          <>
+            {' '}
+            <span className={styles.verdictDetail}>{detail}</span>
+          </>
+        )}
+      </span>
+    </span>
   );
 }
 
@@ -729,6 +883,8 @@ export function AnswerGrid({
   countLabel,
   correct,
   correctLabel,
+  verdicts,
+  verdictLabels,
   big = false,
   narrow = false,
   onPick,
@@ -749,6 +905,12 @@ export function AnswerGrid({
   /** Màn chiếu: ô đáp án đúng sau khi câu khoá. */
   correct?: number | null;
   correctLabel?: string;
+  /**
+   * Tự chơi sau khi chấm: nhãn "✓ Đúng" / "✗ Bạn chọn" ở góc trên phải thay dấu tích; ô không có nhãn mờ đi. Ô đã
+   * chọn vẫn có viền.
+   */
+  verdicts?: (AnswerVerdict | null)[];
+  verdictLabels?: Record<AnswerVerdict, string>;
   /** Đúng/Sai: chữ to hơn. */
   big?: boolean;
   /** Màn chiếu có cột người tham gia: chữ trong ô 24. */
@@ -773,15 +935,32 @@ export function AnswerGrid({
     >
       {options.map((option, index) => {
         const chosen = picked.includes(index);
+        const verdict = verdicts ? (verdicts[index] ?? null) : undefined;
         const on = chosen || (reveal && correct === index);
-        const dim = reveal ? correct !== index : locked && !chosen;
+        const dim =
+          verdict !== undefined
+            ? verdict === null
+            : reveal
+              ? correct !== index
+              : locked && !chosen;
         const className = [styles.ans, on && styles.ansOn, dim && styles.ansDim]
           .filter(Boolean)
           .join(' ');
         const content = (
           <>
             <span className={styles.ansKey}>{option.key}</span>{' '}
-            {on &&
+            {verdict ? (
+              <span
+                className={`${styles.verdict} ${
+                  verdict === 'ok' ? styles.verdictOk : styles.verdictBad
+                }`}
+              >
+                <Ic i={verdict === 'ok' ? Check : X} size={18} stroke={3} />
+                {verdictLabels?.[verdict]}
+              </span>
+            ) : (
+              verdict === undefined &&
+              on &&
               (reveal && correct === index ? (
                 <span
                   className={styles.ansTick}
@@ -797,7 +976,8 @@ export function AnswerGrid({
                 >
                   <Ic i={Check} size={22} stroke={3} />
                 </span>
-              ))}
+              ))
+            )}
             <span className={styles.ansText}>{option.text}</span>
             {counts && (
               <span
@@ -855,7 +1035,12 @@ export function LiveAnswerEditor({
   locked,
   busy,
   status,
+  footer: footerOverride,
   compact,
+  instant = false,
+  picked: pickedOverride,
+  verdicts,
+  verdictLabels,
   onSubmit,
 }: {
   question: AnyQuestionForPlayer;
@@ -869,8 +1054,17 @@ export function LiveAnswerEditor({
   busy: boolean;
   /** Thông báo trạng thái thay chỗ nút gửi ở chân trang (role="status"). */
   status?: React.ReactNode;
+  /** Thay cả chân trang (Tự chơi: gợi ý, kết quả và nút "Câu tiếp"); `null` là không có chân trang. */
+  footer?: React.ReactNode;
   /** Điện thoại: chân trang chỉ có nút gửi rộng hết màn. */
   compact: boolean;
+  /** Tự chơi: câu một đáp án, Đúng/Sai, khảo sát chạm là gửi ngay, không có nút gửi. */
+  instant?: boolean;
+  /** Ô đã chọn do màn ngoài giữ (Tự chơi: chọn rồi chấm ngay, gửi lỗi thì bỏ chọn). */
+  picked?: number[];
+  /** Tự chơi sau khi chấm: nhãn đúng/bạn chọn trên ô (xem `AnswerGrid`). */
+  verdicts?: (AnswerVerdict | null)[];
+  verdictLabels?: Record<AnswerVerdict, string>;
   onSubmit: (value: AnswerValue) => void;
 }) {
   const t = useT(bLivePlayer);
@@ -884,11 +1078,14 @@ export function LiveAnswerEditor({
   );
   const disabled = locked || busy;
   const hintId = useId();
-  const footer = status ? (
-    <footer className={styles.foot} role="status">
-      {status}
-    </footer>
-  ) : null;
+  const footer =
+    footerOverride !== undefined ? (
+      footerOverride
+    ) : status ? (
+      <footer className={styles.foot} role="status">
+        {status}
+      </footer>
+    ) : null;
 
   if (!isChoiceQuestion(question)) {
     let editor: React.ReactNode = null;
@@ -900,6 +1097,11 @@ export function LiveAnswerEditor({
           </label>
           <textarea
             id="live-text-answer"
+            inputMode={
+              question.type === 'FILL_IN' && question.numeric
+                ? 'decimal'
+                : undefined
+            }
             value={text}
             maxLength={
               question.type === 'OPEN_ENDED' ? question.maxLength : 1000
@@ -907,6 +1109,14 @@ export function LiveAnswerEditor({
             disabled={disabled}
             onChange={(event) => setText(event.target.value)}
           />
+          {question.type === 'OPEN_ENDED' && (
+            <p className="cap muted">
+              {t('answer.chars', {
+                count: text.length,
+                max: question.maxLength,
+              })}
+            </p>
+          )}
           <Button
             disabled={disabled || !text.trim()}
             onClick={() => onSubmit({ text })}
@@ -1017,7 +1227,8 @@ export function LiveAnswerEditor({
     : question.type === 'POLL'
       ? t('answer.pollHint')
       : null;
-  const picked = [...choices].sort((a, b) => a - b);
+  const multipleOrDraft = multiple || !instant;
+  const picked = [...(pickedOverride ?? choices)].sort((a, b) => a - b);
   const submit = () =>
     onSubmit(multiple ? { choices: picked } : { choice: picked[0] });
   return (
@@ -1041,19 +1252,25 @@ export function LiveAnswerEditor({
           interactive
           disabled={disabled}
           locked={locked}
+          verdicts={verdicts}
+          verdictLabels={verdictLabels}
           big={trueFalse}
           onPick={(index) =>
-            setChoices((previous) =>
-              multiple
-                ? previous.includes(index)
-                  ? previous.filter((value) => value !== index)
-                  : [...previous, index]
-                : [index],
-            )
+            multipleOrDraft
+              ? setChoices((previous) =>
+                  multiple
+                    ? previous.includes(index)
+                      ? previous.filter((value) => value !== index)
+                      : [...previous, index]
+                    : [index],
+                )
+              : onSubmit({ choice: index })
           }
         />
       </main>
-      {footer ?? (
+      {footerOverride !== undefined || footer ? (
+        footer
+      ) : (
         <footer className={styles.foot}>
           {!compact && (
             <span className={styles.footNote}>
