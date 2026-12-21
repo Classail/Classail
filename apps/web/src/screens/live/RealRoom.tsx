@@ -28,7 +28,7 @@ import {
   useParams,
   useSearchParams,
 } from '@classail/web-core/router';
-import { GuestShell, LogoMark } from '../../shells';
+import { GuestShell } from '../../shells';
 import { useIsMobile } from '../../lib/useIsMobile';
 import styles from './live.module.css';
 import {
@@ -44,7 +44,6 @@ import {
   IllOffline,
   IllSchoolBag,
   RankMark,
-  RoleDot,
   Stat,
   StatusBadge,
   toast,
@@ -55,6 +54,8 @@ import {
   AvatarPicker,
   LiveAnswerEditor,
   QuestionTimer,
+  StageFrame,
+  StageHeader,
   TimeBar,
   useLiveSync,
 } from './common';
@@ -542,30 +543,21 @@ export default function RealRoom() {
         </>
       ) : undefined;
     return (
-      <div
-        className={`aq page-bg role-guest theme-stage ${styles.stage} ${
-          mobile ? `m ${styles.compact}` : ''
-        }`}
-      >
-        {mobile ? (
-          <header className={styles.stageMobileHead}>
-            <LogoMark size={28} />
-            <span className={styles.stageTitle} style={{ fontSize: 15 }}>
-              {title}
-            </span>
-            <StatusBadge kind="live-running" />
-            <SoundControl player={sound.player} state={sound.state} compact />
-          </header>
-        ) : (
-          <header className={styles.stageHead}>
-            <LogoMark wordmark />
-            <RoleDot role="guest" />
-            <span className={styles.stageTitle}>{title}</span>
-            <span className={styles.qCount}>{count}</span>
-            <QuestionTimer seconds={seconds} />
-            <SoundControl player={sound.player} state={sound.state} compact />
-          </header>
-        )}
+      <StageFrame compact={mobile}>
+        <StageHeader compact={mobile} title={title} role="guest">
+          {mobile ? (
+            <>
+              <StatusBadge kind="live-running" />
+              <SoundControl player={sound.player} state={sound.state} compact />
+            </>
+          ) : (
+            <>
+              <span className={styles.qCount}>{count}</span>
+              <QuestionTimer seconds={seconds} />
+              <SoundControl player={sound.player} state={sound.state} compact />
+            </>
+          )}
+        </StageHeader>
         <TimeBar
           remaining={remaining}
           total={questionSpan.current.ms}
@@ -619,7 +611,7 @@ export default function RealRoom() {
           compact={mobile}
           onSubmit={(value) => void answer(value)}
         />
-      </div>
+      </StageFrame>
     );
   }
 

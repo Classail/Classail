@@ -1,23 +1,17 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from '@classail/web-core/router';
 import { Copy, Play, RotateCcw, Trophy } from 'lucide-react';
 import {
   Button,
   Card,
-  Choice,
   EmptyState,
   ErrorState,
   Ic,
-  LETTERS,
-  ProgressBar,
   Skel,
   Stat,
-  TextArea,
-  TextField,
   toast,
-  type ChoiceState,
 } from '@classail/ui';
 import {
   POINTS_PER_CORRECT,
@@ -36,8 +30,20 @@ import { useMe, useSession } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { tr, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
-import { OrderingList } from '../live/OrderingList';
+import { useIsMobile } from '../../lib/useIsMobile';
+import {
+  LiveAnswerEditor,
+  ScoreChip,
+  StageBar,
+  StageFooter,
+  StageFrame,
+  StageHeader,
+  VerdictLine,
+  isChoiceQuestion,
+  type AnswerVerdict,
+} from '../live/common';
 import { correctAnswerText } from '../live/outcome';
+import liveStyles from '../live/live.module.css';
 import { ReportQuizButton } from './ReportQuiz';
 import { RateQuiz } from './QuizRating';
 
@@ -45,301 +51,21 @@ type Step = 'intro' | number | 'done';
 /** Câu trả lời người chơi đã gửi và kết quả máy chủ chấm (đáp án chỉ có sau khi gửi, RB-45). */
 type Answer = { value: AnswerValue; result: PracticeAnswerResponse | null };
 
-/** Ba dạng chọn một chạm gửi ngay; năm dạng còn lại cần nút gửi riêng trước khi hiện "Câu tiếp". */
+/** Ba dạng chọn một chạm là chấm ngay; năm dạng còn lại có nút gửi riêng trước khi hiện "Câu tiếp". */
 function isSingleTap(question: AnyQuestionForPlayer): boolean {
   const type = questionTypeOf(question);
   return type === 'SINGLE_CHOICE' || type === 'TRUE_FALSE' || type === 'POLL';
 }
 
-/**
- * Ô trả lời cho đủ 8 dạng câu ở trang tự chơi (RB-02a..h). Gắn `key={`${run}-${question.index}`}` để đổi câu cùng
- * dạng hoặc bấm Chơi lại không rò rỉ dữ liệu nháp; khi rớt mạng ở câu nhiều bước, giữ nguyên nháp để gửi lại.
- */
-function PracticeAnswerEditor({
-  question,
-  headingId,
-  answer,
-  sending,
-  onSubmit,
-}: {
-  question: AnyQuestionForPlayer;
-  headingId: string;
-  answer: Answer | null;
-  sending: boolean;
-  onSubmit: (value: AnswerValue) => void;
-}) {
-  const t = useT(bPublic);
-  const hintId = useId();
-  const [choices, setChoices] = useState<number[]>([]);
-  const [text, setText] = useState('');
-  const [order, setOrder] = useState<number[]>(() =>
-    question.type === 'ORDERING' ? question.items.map((_, idx) => idx) : [],
-  );
-  const [matches, setMatches] = useState<(number | null)[]>(() =>
-    question.type === 'MATCHING' ? question.left.map(() => null) : [],
-  );
-
-  const type = questionTypeOf(question);
-  const result = answer?.result ?? null;
-  const revealed = result !== null;
-  const ungraded = result?.grade === 'UNGRADED';
-  const disabled = revealed || sending;
-
-  if (type === 'SINGLE_CHOICE' || type === 'TRUE_FALSE' || type === 'POLL') {
-    const labels =
-      type === 'TRUE_FALSE'
-        ? [t('practice.true'), t('practice.false')]
-        : 'options' in question
-          ? question.options
-          : [];
-    const picked =
-      answer && 'choice' in answer.value ? answer.value.choice : null;
-    const correctIndex =
-      result?.correctIndex ??
-      (result?.correctAnswer && 'choice' in result.correctAnswer
-        ? result.correctAnswer.choice
-        : null);
-    const stateOf = (k: number): ChoiceState => {
-      if (!revealed) return k === picked ? 'selected' : 'default';
-      if (ungraded) return k === picked ? 'locked-selected' : 'locked';
-      if (k === correctIndex) return 'correct';
-      if (k === picked) return 'wrong';
-      return 'locked';
-    };
-    return (
-      <div
-        role="group"
-        aria-labelledby={headingId}
-        style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
-      >
-        {labels.map((opt, k) => (
-          <Choice
-            key={k}
-            letter={LETTERS[k % LETTERS.length]}
-            label={String.fromCharCode(65 + k)}
-            state={stateOf(k)}
-            disabled={sending}
-            onClick={() => onSubmit({ choice: k })}
-          >
-            {opt}
-          </Choice>
-        ))}
-      </div>
-    );
-  }
-
-  if (question.type === 'MULTIPLE_CHOICE') {
-    const picked =
-      answer && 'choices' in answer.value ? answer.value.choices : choices;
-    const expected =
-      result?.correctAnswer && 'choices' in result.correctAnswer
-        ? result.correctAnswer.choices
-        : [];
-    const stateOf = (k: number): ChoiceState => {
-      if (!revealed) return picked.includes(k) ? 'selected' : 'default';
-      if (expected.includes(k)) return 'correct';
-      if (picked.includes(k)) return 'wrong';
-      return 'locked';
-    };
-    const toggle = (k: number) => {
-      if (disabled) return;
-      setChoices((previous) =>
-        previous.includes(k)
-          ? previous.filter((value) => value !== k)
-          : [...previous, k].sort((a, b) => a - b),
-      );
-    };
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <p id={hintId} className="sm muted">
-          {t('practice.multiHint')}
-        </p>
-        <div
-          role="group"
-          aria-labelledby={headingId}
-          aria-describedby={hintId}
-          style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
-        >
-          {question.options.map((opt, k) => (
-            <Choice
-              key={k}
-              letter={LETTERS[k % LETTERS.length]}
-              label={String.fromCharCode(65 + k)}
-              state={stateOf(k)}
-              disabled={sending}
-              onClick={() => toggle(k)}
-            >
-              {opt}
-            </Choice>
-          ))}
-        </div>
-        {!revealed && (
-          <Button
-            size="lg"
-            full
-            disabled={sending || choices.length === 0}
-            onClick={() => onSubmit({ choices })}
-          >
-            {t('practice.submitAnswer')}
-          </Button>
-        )}
-      </div>
-    );
-  }
-
-  if (question.type === 'FILL_IN') {
-    return (
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!disabled && text.trim()) onSubmit({ text });
-        }}
-        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
-      >
-        <TextField
-          label={t('practice.answerLabel')}
-          placeholder={t('practice.answerPlaceholder')}
-          inputMode={question.numeric ? 'decimal' : 'text'}
-          maxLength={1000}
-          value={text}
-          disabled={disabled}
-          onChange={(event) => setText(event.target.value)}
-        />
-        {!revealed && (
-          <Button
-            type="submit"
-            size="lg"
-            full
-            disabled={sending || !text.trim()}
-          >
-            {t('practice.submitAnswer')}
-          </Button>
-        )}
-      </form>
-    );
-  }
-
-  if (question.type === 'ORDERING') {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <p id={hintId} className="sm muted">
-          {t('practice.orderHint')}
-        </p>
-        <OrderingList
-          items={question.items}
-          order={order}
-          onChange={setOrder}
-          disabled={disabled}
-          describedBy={hintId}
-        />
-        {!revealed && (
-          <Button
-            size="lg"
-            full
-            disabled={sending}
-            onClick={() => onSubmit({ order })}
-          >
-            {t('practice.submitAnswer')}
-          </Button>
-        )}
-      </div>
-    );
-  }
-
-  if (question.type === 'MATCHING') {
-    const incomplete = matches.some((value) => value === null);
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <p id={hintId} className="sm muted">
-          {t('practice.matchHint')}
-        </p>
-        {question.left.map((left, index) => (
-          <label className="field" key={index}>
-            <span
-              id={`${hintId}-left-${index}`}
-              className="label"
-              style={{ overflowWrap: 'anywhere' }}
-            >
-              {left}
-            </span>
-            {/* Tên của ô chọn chỉ là vế trái, không lẫn chữ của lựa chọn đang chọn. */}
-            <select
-              className="input"
-              aria-labelledby={`${hintId}-left-${index}`}
-              aria-describedby={hintId}
-              disabled={disabled}
-              value={matches[index] ?? ''}
-              onChange={(event) =>
-                setMatches((previous) =>
-                  previous.map((value, position) =>
-                    position === index
-                      ? event.target.value === ''
-                        ? null
-                        : Number(event.target.value)
-                      : value,
-                  ),
-                )
-              }
-            >
-              <option value="">{t('practice.choosePair')}</option>
-              {question.right.map((right, option) => (
-                <option
-                  key={option}
-                  value={option}
-                  disabled={matches.some(
-                    (value, position) => position !== index && value === option,
-                  )}
-                >
-                  {right}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
-        {!revealed && (
-          <Button
-            size="lg"
-            full
-            disabled={sending || incomplete}
-            onClick={() => onSubmit({ matches })}
-          >
-            {t('practice.submitAnswer')}
-          </Button>
-        )}
-      </div>
-    );
-  }
-
-  // OPEN_ENDED (RB-02h, RB-17a)
-  if (question.type === 'OPEN_ENDED') {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <TextArea
-          label={t('practice.answerLabel')}
-          placeholder={t('practice.answerPlaceholder')}
-          rows={5}
-          maxLength={question.maxLength}
-          value={text}
-          disabled={disabled}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <p className="cap muted">
-          {t('practice.chars', { count: text.length, max: question.maxLength })}
-        </p>
-        {!revealed && (
-          <Button
-            size="lg"
-            full
-            disabled={sending || !text.trim()}
-            onClick={() => onSubmit({ text })}
-          >
-            {t('practice.submitOpenEnded')}
-          </Button>
-        )}
-      </div>
-    );
-  }
-  return null;
+/** Chữ cái của lựa chọn thứ `index` (A, B…); câu Đúng/Sai dùng chữ "Đúng", "Sai". */
+function choiceName(
+  question: AnyQuestionForPlayer,
+  index: number,
+  labels: { true: string; false: string },
+): string {
+  if (question.type === 'TRUE_FALSE')
+    return index === 0 ? labels.true : labels.false;
+  return String.fromCharCode(65 + index);
 }
 
 /**
@@ -352,6 +78,7 @@ export function PracticePage() {
   const me = useMe();
   const t = useT(bPublic);
   const localeTag = useLocaleTag();
+  const mobile = useIsMobile();
   // Route mở; đã đăng nhập thì vẫn gửi header để máy chủ chặn tài khoản quản trị (REGULAR_ACCOUNT_ONLY, RB-43).
   const q = useApiQuery(
     ['public-quiz', quizId],
@@ -374,7 +101,6 @@ export function PracticePage() {
    *  focus rơi về body, người dùng bàn phím phải Tab lại từ đầu trang. */
   const headingRef = useRef<HTMLHeadingElement>(null);
   const nextRef = useRef<HTMLDivElement>(null);
-  const headingId = useId();
   useEffect(() => {
     if (step !== 'intro') headingRef.current?.focus();
   }, [step]);
@@ -593,21 +319,64 @@ export function PracticePage() {
   const qn = quiz.questions[i];
   const qnType = questionTypeOf(qn);
   const singleTap = isSingleTap(qn);
+  const choiceQuestion = isChoiceQuestion(qn);
   const answer = answers[i] ?? null;
   const result = answer?.result ?? null;
   const revealed = result !== null;
   const ungraded = result?.grade === 'UNGRADED';
+  const tfLabels = { true: t('practice.true'), false: t('practice.false') };
   const correctAnswer =
     result?.correctAnswer ??
     (result?.correctIndex !== null && result?.correctIndex !== undefined
       ? { choice: result.correctIndex }
       : null);
-  const correctText = correctAnswer
-    ? correctAnswerText(qn, correctAnswer, {
-        true: t('practice.true'),
-        false: t('practice.false'),
-      })
-    : '';
+  const pickedChoices: number[] | undefined = !answer
+    ? undefined
+    : 'choices' in answer.value
+      ? answer.value.choices
+      : 'choice' in answer.value
+        ? [answer.value.choice]
+        : undefined;
+  // Câu lựa chọn nói đáp án đúng bằng chữ cái (B; A, C); câu Đúng/Sai bằng chữ; dạng khác bằng nội dung đáp án.
+  const correctText = !correctAnswer
+    ? ''
+    : choiceQuestion && 'choice' in correctAnswer
+      ? choiceName(qn, correctAnswer.choice, tfLabels)
+      : choiceQuestion && 'choices' in correctAnswer
+        ? correctAnswer.choices
+            .map((index) => choiceName(qn, index, tfLabels))
+            .join(', ')
+        : correctAnswerText(qn, correctAnswer, tfLabels);
+  /** Nhãn trên ô sau khi chấm: ô đúng "✓ Đúng", ô đã chọn mà sai "✗ Bạn chọn"; ô còn lại mờ (không nhãn). */
+  const verdicts: (AnswerVerdict | null)[] | undefined =
+    revealed && !ungraded && choiceQuestion && pickedChoices
+      ? Array.from(
+          {
+            length:
+              qn.type === 'TRUE_FALSE'
+                ? 2
+                : 'options' in qn
+                  ? qn.options.length
+                  : 0,
+          },
+          (_, k): AnswerVerdict | null => {
+            const expected = !correctAnswer
+              ? null
+              : 'choice' in correctAnswer
+                ? [correctAnswer.choice]
+                : 'choices' in correctAnswer
+                  ? correctAnswer.choices
+                  : null;
+            if (expected) {
+              if (expected.includes(k)) return 'ok';
+              return pickedChoices.includes(k) ? 'bad' : null;
+            }
+            // Máy chủ không trả đáp án đúng: chỉ ô đã chọn có nhãn theo kết quả chấm.
+            if (!pickedChoices.includes(k)) return null;
+            return result.correct ? 'ok' : 'bad';
+          },
+        )
+      : undefined;
 
   const submitAnswer = async (value: AnswerValue) => {
     if (revealed || sending) return;
@@ -651,74 +420,120 @@ export function PracticePage() {
     }
   };
 
+  const explanation = revealed && result.explanation && (
+    <p className={liveStyles.footExplain} tabIndex={0}>
+      <b>{t('practice.explanation')}:</b> <span>{result.explanation}</span>
+    </p>
+  );
+  const resultLine = !revealed ? null : ungraded ? (
+    <VerdictLine
+      tone="info"
+      title={
+        qnType === 'OPEN_ENDED'
+          ? t('practice.openEndedNoted')
+          : t('practice.pollNoted')
+      }
+    />
+  ) : result.correct ? (
+    <VerdictLine tone="ok" title={t('practice.right')} />
+  ) : (
+    <VerdictLine
+      tone="bad"
+      title={t('practice.wrongTitle')}
+      detail={
+        correctText
+          ? t('practice.wrongAnswer', { answer: correctText })
+          : undefined
+      }
+    />
+  );
+  // Câu nhiều đáp án chưa gửi: chân trang của Phòng Live ("Đã chọn A, C…" và nút gửi). Câu còn lại: vùng status giữ
+  // chỗ, trước khi chấm là gợi ý, sau khi chấm là kết quả và nút "Câu tiếp".
+  const footer =
+    qn.type === 'MULTIPLE_CHOICE' && !revealed ? undefined : (
+      <StageFooter
+        compact={mobile}
+        action={
+          revealed ? (
+            <div ref={nextRef}>
+              <Button size={mobile ? 'md' : 'lg'} full onClick={next}>
+                {i + 1 < n ? t('practice.next') : t('practice.results')}
+              </Button>
+            </div>
+          ) : undefined
+        }
+      >
+        {revealed ? (
+          <>
+            {resultLine}
+            {explanation}
+          </>
+        ) : singleTap ? (
+          t('practice.pickHint')
+        ) : (
+          t('practice.checkHint')
+        )}
+      </StageFooter>
+    );
+  const count = t('practice.questionOf', { n: i + 1, total: n });
+  const chip = (
+    <ScoreChip>{t('practice.correctCount', { count: correctCount })}</ScoreChip>
+  );
+
   return (
-    <PublicShell width={640}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span className="sm md">
-          {t('practice.progressOf', { n: i + 1, total: n, title: quiz.title })}
-        </span>
-        <ProgressBar
-          value={((i + 1) / n) * 100}
-          label={t('practice.progress')}
-        />
-      </div>
-      <Card style={{ padding: 24 }}>
-        <h1 ref={headingRef} id={headingId} tabIndex={-1} className="h2">
-          {qn.text}
-        </h1>
-      </Card>
-      <PracticeAnswerEditor
+    <StageFrame compact={mobile}>
+      <StageHeader
+        compact={mobile}
+        title={
+          mobile ? quiz.title : t('practice.soloTitle', { title: quiz.title })
+        }
+        role={me ? undefined : 'guest'}
+      >
+        {!mobile && (
+          <>
+            <span className={liveStyles.qCount}>{count}</span>
+            {chip}
+          </>
+        )}
+      </StageHeader>
+      <StageBar
+        now={i + 1}
+        max={n}
+        label={t('practice.progressLabel', { n: i + 1, total: n })}
+      />
+      <LiveAnswerEditor
         key={`${run}-${qn.index}`}
         question={qn}
-        headingId={headingId}
-        answer={answer}
-        sending={sending}
+        heading={
+          <h1 ref={headingRef} tabIndex={-1} className={liveStyles.qText}>
+            {qn.text}
+          </h1>
+        }
+        before={
+          mobile ? (
+            <div className={liveStyles.qMeta}>
+              <span className={liveStyles.qCount}>
+                {t('practice.questionOfSolo', { n: i + 1, total: n })}
+              </span>
+              {chip}
+            </div>
+          ) : undefined
+        }
+        initial={[]}
+        locked={revealed}
+        busy={sending}
+        footer={footer}
+        compact={mobile}
+        instant={singleTap}
+        picked={singleTap || revealed ? (pickedChoices ?? []) : undefined}
+        verdicts={verdicts}
+        verdictLabels={{
+          ok: t('practice.verdictOk'),
+          bad: t('practice.verdictPicked'),
+        }}
         onSubmit={(value) => void submitAnswer(value)}
       />
-      {revealed && ungraded && (
-        <p className="md" role="status">
-          {qnType === 'OPEN_ENDED'
-            ? t('practice.openEndedNoted')
-            : t('practice.pollNoted')}
-        </p>
-      )}
-      {revealed && !ungraded && (
-        <p
-          className="md"
-          role="status"
-          style={{
-            color: result.correct ? 'var(--success)' : 'var(--danger)',
-          }}
-        >
-          {result.correct
-            ? t('practice.right')
-            : correctText
-              ? t('practice.wrong', { answer: correctText })
-              : t('practice.wrongFallback')}
-        </p>
-      )}
-      {revealed && result?.explanation && (
-        <Card
-          style={{
-            padding: 16,
-            borderLeft: '4px solid var(--primary)',
-            background: 'var(--primary-bg)',
-          }}
-        >
-          <p className="sm md">{t('practice.explanation')}</p>
-          <p className="sm" style={{ margin: '6px 0 0' }}>
-            {result.explanation}
-          </p>
-        </Card>
-      )}
-      {(singleTap || revealed) && (
-        <div ref={nextRef}>
-          <Button full size="lg" disabled={!revealed} onClick={next}>
-            {i + 1 < n ? t('practice.next') : t('practice.results')}
-          </Button>
-        </div>
-      )}
-    </PublicShell>
+    </StageFrame>
   );
 }
 

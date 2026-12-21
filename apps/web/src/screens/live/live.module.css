@@ -275,6 +275,11 @@
   white-space: nowrap;
 }
 
+/* Điện thoại: tiêu đề cạnh logo 28. */
+.stageTitleSm {
+  font-size: 15px;
+}
+
 .qCount {
   flex: none;
   color: var(--text-muted);
@@ -302,6 +307,22 @@
   border-radius: 999px;
   background: var(--info-bg);
   color: var(--primary);
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Tự chơi: viên "2 đúng" ở chỗ đồng hồ, chữ xanh lá trên nền xanh lá nhạt. */
+.score {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--choice-d) 14%, transparent);
+  color: var(--choice-d);
   font-size: 16px;
   font-weight: 700;
   white-space: nowrap;
@@ -498,6 +519,32 @@ button.ans:focus-visible {
   border-radius: 10px;
 }
 
+/* Tự chơi sau khi chấm: nhãn "✓ Đúng" (xanh lá) hoặc "✗ Bạn chọn" (hồng) trên nền tối ở góc trên phải ô. */
+.verdict {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.verdictOk {
+  color: var(--choice-d);
+}
+
+.verdictBad {
+  color: var(--choice-b);
+}
+
 .ansCount {
   position: absolute;
   right: 14px;
@@ -567,6 +614,48 @@ button.ans:focus-visible {
 .submit {
   flex: none;
   width: 280px;
+}
+
+/* Chân trang Tự chơi: vùng status (gợi ý hoặc kết quả) và nút "Câu tiếp". */
+.footStatus {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.footHint {
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.verdictLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.verdictLine > svg {
+  flex: none;
+}
+
+.verdictLine b {
+  font-weight: 700;
+}
+
+.verdictDetail {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.footExplain {
+  margin: 6px 0 0;
+  max-height: 72px;
+  overflow-y: auto;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
 }
 
 .footIcon {
@@ -643,6 +732,13 @@ button.ans:focus-visible {
   font-size: 15px;
 }
 
+.qMeta > .score {
+  margin-left: auto;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+
 .qMeta > .qProgress {
   width: 64px;
 }
@@ -690,6 +786,20 @@ button.ans:focus-visible {
   width: 100%;
 }
 
+.compact .footHint {
+  text-align: center;
+}
+
+/* Điện thoại sau khi chấm: dòng kết quả ở giữa, nút "Câu tiếp" rộng hết màn ở dưới. */
+.footStack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.footStack .footStatus {
+  text-align: center;
+}
+
 @media (max-width: 767.98px) {
   .ansGrid {
     gap: 10px;
@@ -731,6 +841,18 @@ button.ans:focus-visible {
   .ansBig .ans {
     font-size: 24px;
     line-height: 30px;
+  }
+  .verdict {
+    top: 8px;
+    right: 8px;
+    height: 26px;
+    gap: 4px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .verdict svg {
+    width: 14px;
+    height: 14px;
   }
 }
 

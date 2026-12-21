@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type {
   PracticeAnswerResponse,
   PublicQuizDetail,
@@ -38,6 +44,8 @@ jest.mock('@classail/web-core/session', () => {
 jest.mock('../../shells', () => ({
   PublicShell: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
+let mockMobile = false;
+jest.mock('../../lib/useIsMobile', () => ({ useIsMobile: () => mockMobile }));
 jest.mock('./ReportQuiz', () => ({ ReportQuizButton: () => null }));
 jest.mock('./QuizRating', () => ({ RateQuiz: () => null }));
 jest.mock('@classail/web-core/api', () => ({
@@ -131,7 +139,16 @@ const answer = (patch: Partial<PracticeAnswerResponse>) =>
     ...patch,
   }) satisfies PracticeAnswerResponse;
 
+/** Vùng status ở chân trang (gợi ý hoặc kết quả); OrderingList có vùng status riêng. */
+const expectStatus = (text: string) =>
+  waitFor(() =>
+    expect(
+      within(screen.getByRole('contentinfo')).getByRole('status'),
+    ).toHaveTextContent(text),
+  );
+
 function mockQuiz(quiz: PublicQuizDetail) {
+  mockMobile = false;
   mockedApi.mockReset();
   mockedApi.mockImplementation(async (path: string) => {
     if (path === '/public-quizzes/quiz-1') return quiz;
@@ -145,7 +162,21 @@ it('chơi trọn vẹn quiz đủ 8 dạng câu, gửi response theo AnswerValue
   render(<PracticePage />);
   fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu' }));
 
-  // 1. SINGLE_CHOICE (sai + có giải thích)
+  // Khung Phòng Live: tên quiz kèm "· tự chơi", "Câu n / tổng", viên "N đúng", thanh tiến độ câu, gợi ý ở chân trang.
+  expect(
+    await screen.findByText('CSC10004 ôn tập dạng câu · tự chơi'),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Câu 1 / 8')).toBeInTheDocument();
+  expect(screen.getByText('0 đúng')).toBeInTheDocument();
+  expect(
+    screen.getByRole('progressbar', { name: 'Tiến độ: câu 1 trên 8' }),
+  ).toHaveAttribute('aria-valuenow', '1');
+  await expectStatus('Chọn một đáp án để xem đúng sai ngay.');
+  expect(
+    screen.queryByRole('button', { name: 'Gửi đáp án' }),
+  ).not.toBeInTheDocument();
+
+  // 1. SINGLE_CHOICE (sai + có giải thích): chạm là chấm ngay
   mockedApi.mockResolvedValueOnce(
     answer({
       correct: false,
@@ -156,14 +187,25 @@ it('chơi trọn vẹn quiz đủ 8 dạng câu, gửi response theo AnswerValue
     }),
   );
   fireEvent.click(screen.getByRole('button', { name: /Số lá của cây/ }));
+  await expectStatus('Chưa đúng. Đáp án đúng là A.');
   expect(
-    await screen.findByText(
-      'Chưa đúng. Đáp án đúng: A. Chiều cao cây con trái trừ phải',
-    ),
+    within(
+      screen.getByRole('button', { name: /Chiều cao cây con trái trừ phải/ }),
+    ).getByText('Đúng'),
   ).toBeInTheDocument();
+  const pickedWrong = screen.getByRole('button', { name: /Số lá của cây/ });
+  expect(within(pickedWrong).getByText('Bạn chọn')).toBeInTheDocument();
+  expect(pickedWrong).toHaveAttribute('aria-pressed', 'true');
+  expect(pickedWrong).toBeDisabled();
+  expect(
+    within(screen.getByRole('button', { name: /Độ sâu của nút/ })).queryByText(
+      /Đúng|Bạn chọn/,
+    ),
+  ).not.toBeInTheDocument();
   expect(
     screen.getByText('Hệ số cân bằng = h(trái) - h(phải).'),
   ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Câu tiếp' })).toHaveFocus();
   expect(mockedApi).toHaveBeenLastCalledWith(
     '/public-quizzes/quiz-1/practice-answers',
     { method: 'POST', body: { questionIndex: 0, response: { choice: 1 } } },
@@ -172,7 +214,7 @@ it('chơi trọn vẹn quiz đủ 8 dạng câu, gửi response theo AnswerValue
 
   // 2. MULTIPLE_CHOICE (chọn A & C, đáp án đúng là A & D)
   const submitMulti = await screen.findByRole('button', {
-    name: 'Kiểm tra đáp án',
+    name: 'Gửi đáp án',
   });
   expect(submitMulti).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: /Cây AVL/ }));
@@ -187,11 +229,7 @@ it('chơi trọn vẹn quiz đủ 8 dạng câu, gửi response theo AnswerValue
     }),
   );
   fireEvent.click(submitMulti);
-  expect(
-    await screen.findByText(
-      'Chưa đúng. Đáp án đúng: A. Cây AVL; D. Cây đỏ-đen',
-    ),
-  ).toBeInTheDocument();
+  await expectStatus('Chưa đúng. Đáp án đúng là A, D.');
   expect(mockedApi).toHaveBeenLastCalledWith(
     '/public-quizzes/quiz-1/practice-answers',
     {
@@ -199,15 +237,19 @@ it('chơi trọn vẹn quiz đủ 8 dạng câu, gửi response theo AnswerValue
       body: { questionIndex: 1, response: { choices: [0, 2] } },
     },
   );
-  expect(screen.getByRole('button', { name: /Cây AVL/ })).toHaveClass(
-    'choice-correct',
-  );
-  expect(screen.getByRole('button', { name: /Cây đỏ-đen/ })).toHaveClass(
-    'choice-correct',
-  );
-  expect(screen.getByRole('button', { name: /Mảng chưa sắp/ })).toHaveClass(
-    'choice-wrong',
-  );
+  expect(
+    within(screen.getByRole('button', { name: /Cây AVL/ })).getByText('Đúng'),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('button', { name: /Cây đỏ-đen/ })).getByText(
+      'Đúng',
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('button', { name: /Mảng chưa sắp/ })).getByText(
+      'Bạn chọn',
+    ),
+  ).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Câu tiếp' }));
 
   // 3. TRUE_FALSE (đúng)
@@ -221,6 +263,7 @@ it('chơi trọn vẹn quiz đủ 8 dạng câu, gửi response theo AnswerValue
   );
   fireEvent.click(await screen.findByRole('button', { name: /Sai/ }));
   expect(await screen.findByText('Chính xác!')).toBeInTheDocument();
+  expect(screen.getByText('1 đúng')).toBeInTheDocument();
   expect(mockedApi).toHaveBeenLastCalledWith(
     '/public-quizzes/quiz-1/practice-answers',
     { method: 'POST', body: { questionIndex: 2, response: { choice: 1 } } },
@@ -230,7 +273,8 @@ it('chơi trọn vẹn quiz đủ 8 dạng câu, gửi response theo AnswerValue
   // 4. FILL_IN (numeric -> inputMode="decimal", chặn chuỗi chỉ có khoảng trắng)
   const fillInput = await screen.findByLabelText('Câu trả lời của bạn');
   expect(fillInput).toHaveAttribute('inputmode', 'decimal');
-  const submitFill = screen.getByRole('button', { name: 'Kiểm tra đáp án' });
+  await expectStatus('Gửi câu trả lời để xem đúng sai ngay.');
+  const submitFill = screen.getByRole('button', { name: 'Gửi câu trả lời' });
   expect(submitFill).toBeDisabled();
   fireEvent.change(fillInput, { target: { value: '   ' } });
   expect(submitFill).toBeDisabled();
@@ -264,7 +308,7 @@ it('chơi trọn vẹn quiz đủ 8 dạng câu, gửi response theo AnswerValue
       correctAnswer: { order: [1, 2, 0] },
     }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra đáp án' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi thứ tự' }));
   expect(await screen.findByText('Chính xác!')).toBeInTheDocument();
   expect(mockedApi).toHaveBeenLastCalledWith(
     '/public-quizzes/quiz-1/practice-answers',
@@ -277,7 +321,7 @@ it('chơi trọn vẹn quiz đủ 8 dạng câu, gửi response theo AnswerValue
 
   // 6. MATCHING (phải ghép đủ 3 cặp; chọn vế phải dòng 1 thì dòng 2 bị khoá lựa chọn đó)
   const submitMatch = await screen.findByRole('button', {
-    name: 'Kiểm tra đáp án',
+    name: 'Gửi các cặp',
   });
   expect(submitMatch).toBeDisabled();
   const tcpSelect = screen.getByLabelText('TCP');
@@ -372,8 +416,9 @@ it('chơi trọn vẹn quiz đủ 8 dạng câu, gửi response theo AnswerValue
   // Chơi lại đặt sạch trạng thái về câu 1
   fireEvent.click(screen.getByRole('button', { name: 'Chơi lại' }));
   expect(
-    await screen.findByText(/Câu 1\/8 · CSC10004 ôn tập dạng câu/),
+    await screen.findByRole('progressbar', { name: 'Tiến độ: câu 1 trên 8' }),
   ).toBeInTheDocument();
+  expect(screen.getByText('0 đúng')).toBeInTheDocument();
 });
 
 it('hiện đúng đáp án dạng chữ cho FILL_IN, ORDERING, MATCHING, TRUE_FALSE khi sai và không rò rỉ nháp giữa 2 câu cùng dạng', async () => {
@@ -415,10 +460,8 @@ it('hiện đúng đáp án dạng chữ cho FILL_IN, ORDERING, MATCHING, TRUE_F
       correctAnswer: { acceptedAnswers: ['Hà Nội', 'Ha Noi'] },
     }),
   );
-  fireEvent.submit(fill1.closest('form')!);
-  expect(
-    await screen.findByText('Chưa đúng. Đáp án đúng: Hà Nội / Ha Noi'),
-  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi câu trả lời' }));
+  await expectStatus('Chưa đúng. Đáp án đúng là Hà Nội / Ha Noi.');
   fireEvent.click(screen.getByRole('button', { name: 'Câu tiếp' }));
 
   // Câu 2 FILL_IN liền sau: ô nhập phải trống, không dính "Đà Nẵng"
@@ -432,7 +475,7 @@ it('hiện đúng đáp án dạng chữ cho FILL_IN, ORDERING, MATCHING, TRUE_F
       correctAnswer: { acceptedAnswers: ['C++'] },
     }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra đáp án' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi câu trả lời' }));
   expect(await screen.findByText('Chính xác!')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Câu tiếp' }));
 
@@ -444,14 +487,10 @@ it('hiện đúng đáp án dạng chữ cho FILL_IN, ORDERING, MATCHING, TRUE_F
       correctAnswer: { order: [1, 2, 0] },
     }),
   );
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Kiểm tra đáp án' }),
+  fireEvent.click(await screen.findByRole('button', { name: 'Gửi thứ tự' }));
+  await expectStatus(
+    'Chưa đúng. Đáp án đúng là Tiền xử lý → Biên dịch → Liên kết.',
   );
-  expect(
-    await screen.findByText(
-      'Chưa đúng. Đáp án đúng: Tiền xử lý → Biên dịch → Liên kết',
-    ),
-  ).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Câu tiếp' }));
 
   // Câu 4 MATCHING sai -> hiện cặp trái – phải
@@ -466,12 +505,10 @@ it('hiện đúng đáp án dạng chữ cho FILL_IN, ORDERING, MATCHING, TRUE_F
       correctAnswer: { matches: [1, 0] },
     }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra đáp án' }));
-  expect(
-    await screen.findByText(
-      'Chưa đúng. Đáp án đúng: TCP – Tầng giao vận; IP – Tầng mạng',
-    ),
-  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi các cặp' }));
+  await expectStatus(
+    'Chưa đúng. Đáp án đúng là TCP – Tầng giao vận; IP – Tầng mạng.',
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Câu tiếp' }));
 
   // Câu 5 TRUE_FALSE sai -> hiện "Sai", không phải chữ "B"
@@ -484,8 +521,12 @@ it('hiện đúng đáp án dạng chữ cho FILL_IN, ORDERING, MATCHING, TRUE_F
     }),
   );
   fireEvent.click(await screen.findByRole('button', { name: /Đúng/ }));
+  await expectStatus('Chưa đúng. Đáp án đúng là Sai.');
   expect(
-    await screen.findByText('Chưa đúng. Đáp án đúng: Sai'),
+    within(screen.getByRole('button', { name: /Sai/ })).getByText('Đúng'),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('button', { name: /Bạn chọn/ })).getByText('Đ'),
   ).toBeInTheDocument();
 });
 
@@ -522,4 +563,64 @@ it('khi gửi câu trả lời nhiều bước bị lỗi mạng thì giữ nguy
       'Đã ghi nhận. Câu trả lời mở không có đáp án đúng.',
     ),
   ).toBeInTheDocument();
+});
+
+it('câu một đáp án gửi lỗi thì bỏ chọn để chạm lại, không có ô nào bị khoá', async () => {
+  mockQuiz(
+    baseQuiz([
+      {
+        index: 0,
+        text: 'Ngôn ngữ dùng trong môn CSC10002?',
+        options: ['C++', 'Pascal'],
+      },
+    ]),
+  );
+  render(<PracticePage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu' }));
+
+  mockedApi.mockRejectedValueOnce(new Error('Network error'));
+  fireEvent.click(await screen.findByRole('button', { name: /C\+\+/ }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /C\+\+/ })).toBeEnabled(),
+  );
+  expect(screen.getByRole('button', { name: /C\+\+/ })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Xem kết quả' }),
+  ).not.toBeInTheDocument();
+
+  mockedApi.mockResolvedValueOnce(
+    answer({ correct: true, grade: 'CORRECT', correctIndex: 0 }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: /C\+\+/ }));
+  expect(await screen.findByText('Chính xác!')).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('button', { name: /C\+\+/ })).getByText('Đúng'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Xem kết quả' })).toHaveFocus();
+});
+
+it('điện thoại: đầu trang chỉ có tên quiz, dưới đầu trang là "Câu n / tổng · tự chơi" và viên số câu đúng', async () => {
+  mockQuiz(
+    baseQuiz([
+      {
+        index: 0,
+        text: 'Ngôn ngữ dùng trong môn CSC10002?',
+        options: ['C++', 'Pascal'],
+      },
+    ]),
+  );
+  mockMobile = true;
+  render(<PracticePage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu' }));
+
+  expect(
+    within(await screen.findByRole('banner')).getByText(
+      'CSC10004 ôn tập dạng câu',
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Câu 1 / 1 · tự chơi')).toBeInTheDocument();
+  expect(screen.getByText('0 đúng')).toBeInTheDocument();
 });
