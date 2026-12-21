@@ -134,6 +134,8 @@ export const cAdmin = defineMessages(
       nameRequired: 'Nhập tên hiển thị.',
       passwordShort: 'Mật khẩu cần ít nhất 8 ký tự.',
       activated: 'Đã kích hoạt tài khoản',
+      activatedSignIn:
+        'Đã kích hoạt tài khoản. Đăng nhập bằng email và mật khẩu vừa đặt.',
       activateFailed: 'Chưa kích hoạt được. Hỏi quản trị viên gửi lại lời mời.',
       invalidTitle: 'Liên kết kích hoạt không còn hiệu lực hoặc đã dùng',
       expiredTitle: 'Liên kết kích hoạt đã hết hạn',
@@ -416,6 +418,8 @@ export const cAdmin = defineMessages(
       nameRequired: 'Enter a display name.',
       passwordShort: 'Password must be at least 8 characters.',
       activated: 'Account activated',
+      activatedSignIn:
+        'Account activated. Sign in with your email and the password you just set.',
       activateFailed:
         "Couldn't activate. Ask an admin to send the invitation again.",
       invalidTitle: 'This activation link is no longer valid or has been used',
