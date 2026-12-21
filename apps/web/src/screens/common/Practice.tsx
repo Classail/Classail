@@ -556,6 +556,7 @@ export function PracticePage() {
         footer={footer}
         compact={mobile}
         instant={singleTap}
+        submitOnEnter
         picked={singleTap || revealed ? (pickedChoices ?? []) : undefined}
         verdicts={verdicts}
         verdictLabels={{

@@ -1038,6 +1038,7 @@ export function LiveAnswerEditor({
   footer: footerOverride,
   compact,
   instant = false,
+  submitOnEnter = false,
   picked: pickedOverride,
   verdicts,
   verdictLabels,
@@ -1060,6 +1061,11 @@ export function LiveAnswerEditor({
   compact: boolean;
   /** Tự chơi: câu một đáp án, Đúng/Sai, khảo sát chạm là gửi ngay, không có nút gửi. */
   instant?: boolean;
+  /**
+   * Tự chơi: câu điền nhấn Enter là gửi (Shift+Enter xuống dòng; không gửi khi ô trống hay đang gõ dấu bằng bộ gõ).
+   * Phòng Live không bật.
+   */
+  submitOnEnter?: boolean;
   /** Ô đã chọn do màn ngoài giữ (Tự chơi: chọn rồi chấm ngay, gửi lỗi thì bỏ chọn). */
   picked?: number[];
   /** Tự chơi sau khi chấm: nhãn đúng/bạn chọn trên ô (xem `AnswerGrid`). */
@@ -1108,6 +1114,21 @@ export function LiveAnswerEditor({
             }
             disabled={disabled}
             onChange={(event) => setText(event.target.value)}
+            onKeyDown={
+              submitOnEnter && question.type === 'FILL_IN'
+                ? (event) => {
+                    if (
+                      event.key !== 'Enter' ||
+                      event.shiftKey ||
+                      event.nativeEvent.isComposing ||
+                      event.keyCode === 229
+                    )
+                      return;
+                    event.preventDefault();
+                    if (!disabled && text.trim()) onSubmit({ text });
+                  }
+                : undefined
+            }
           />
           {question.type === 'OPEN_ENDED' && (
             <p className="cap muted">
