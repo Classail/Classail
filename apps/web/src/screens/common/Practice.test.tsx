@@ -530,6 +530,51 @@ it('hiện đúng đáp án dạng chữ cho FILL_IN, ORDERING, MATCHING, TRUE_F
   ).toBeInTheDocument();
 });
 
+it('câu điền: Enter là gửi, Shift+Enter và Enter khi đang gõ dấu không gửi, ô trống không gửi', async () => {
+  mockQuiz(
+    baseQuiz([
+      { index: 0, type: 'FILL_IN', text: 'Thủ đô Việt Nam?', numeric: false },
+    ]),
+  );
+  render(<PracticePage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu' }));
+  const input = await screen.findByLabelText('Câu trả lời của bạn');
+  const answerCalls = () =>
+    mockedApi.mock.calls.filter(
+      ([path]) => path === '/public-quizzes/quiz-1/practice-answers',
+    ).length;
+
+  // Ô trống (hoặc chỉ có khoảng trắng): Enter không gửi.
+  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.change(input, { target: { value: '   ' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(answerCalls()).toBe(0);
+
+  // Shift+Enter để xuống dòng, đang gõ dấu (bộ gõ tiếng Việt) thì Enter chỉ chốt chữ: không gửi.
+  fireEvent.change(input, { target: { value: 'Hà Nội' } });
+  fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+  fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+  expect(answerCalls()).toBe(0);
+
+  mockedApi.mockResolvedValueOnce(
+    answer({
+      correct: true,
+      grade: 'CORRECT',
+      correctAnswer: { acceptedAnswers: ['Hà Nội'] },
+    }),
+  );
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(await screen.findByText('Chính xác!')).toBeInTheDocument();
+  expect(mockedApi).toHaveBeenLastCalledWith(
+    '/public-quizzes/quiz-1/practice-answers',
+    {
+      method: 'POST',
+      body: { questionIndex: 0, response: { text: 'Hà Nội' } },
+    },
+  );
+  expect(answerCalls()).toBe(1);
+});
+
 it('khi gửi câu trả lời nhiều bước bị lỗi mạng thì giữ nguyên nội dung đã nhập để thử lại', async () => {
   mockQuiz(
     baseQuiz([
