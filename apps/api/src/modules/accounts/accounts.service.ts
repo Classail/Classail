@@ -199,7 +199,7 @@ export class AccountsService {
    *   gửi reportError rồi ném lại lỗi.
    * - repo.anonymize kiểm lại lý do chặn trong chính giao dịch ẩn danh (SCRUM-368): live hay bài giao mở trong lúc gọi
    *   Supabase xoá Auth thì không ẩn danh, trả ACCOUNT_DELETE_BLOCKED (409) "Chưa hoàn tất xoá tài khoản vì …", không phát
-   *   audit, ghi log mức error kèm id tài khoản. Người dùng kết thúc hoạt động đó rồi gọi lại DELETE /me để hoàn tất.
+   *   audit, ghi log mức error kèm id tài khoản và gửi reportError (tài khoản dở dang cần vận hành theo dõi). Người dùng kết thúc hoạt động đó rồi gọi lại DELETE /me để hoàn tất.
    * - Phát EVENTS.auditAction { action: 'account.delete', actorId: user.id, targetId: user.id } (F38 ghi nhật ký).
    * - Guard (common/auth/supabase-jwt.guard.ts) phải từ chối tài khoản có deleted_at như không có tài khoản: token cũ
    *   còn hạn tới 1 giờ sau khi xoá.
@@ -255,10 +255,11 @@ export class AccountsService {
     }
     if (lateBlockers.length) {
       // Live hay bài giao mở trong lúc gọi Supabase (SCRUM-368): Auth đã xoá nhưng chưa ẩn danh. Người dùng còn token tới
-      // khi hết hạn để kết thúc hoạt động đó và gọi lại DELETE /me; log mức error để vận hành biết tài khoản dở dang.
-      this.logger.error(
-        `Đã xoá Supabase Auth nhưng chưa ẩn danh tài khoản ${user.id} vì phát sinh trong lúc xoá: ${lateBlockers.join(', ')}`,
-      );
+      // khi hết hạn để kết thúc hoạt động đó và gọi lại DELETE /me. Không gọi lại thì tài khoản dở dang mãi (không đăng
+      // nhập được, chưa ẩn danh), nên báo cả Sentry để vận hành hoàn tất tay.
+      const message = `Đã xoá Supabase Auth nhưng chưa ẩn danh tài khoản ${user.id} vì phát sinh trong lúc xoá: ${lateBlockers.join(', ')}`;
+      this.logger.error(message);
+      reportError(new Error(message));
       throw new AppError(
         'ACCOUNT_DELETE_BLOCKED',
         `Chưa hoàn tất xoá tài khoản vì ${deletionBlockerText(lateBlockers)}. Kết thúc hoạt động đó rồi xoá lại.`,

@@ -14,6 +14,7 @@ import {
 import { AccountsService } from './accounts.service';
 import { AccountsPrismaRepository } from './accounts.prisma-repository';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { reportError } from '../../common/errors/error-tracking';
 import {
   createValidationPipe,
   vietnameseMessage,
@@ -78,6 +79,12 @@ const invitation = (
   invitedBy: { name: ADMIN.name },
   ...patch,
 });
+
+// Tài khoản xoá dở (SCRUM-368) phải báo Sentry để vận hành hoàn tất tay.
+jest.mock('../../common/errors/error-tracking', () => ({
+  ...jest.requireActual('../../common/errors/error-tracking'),
+  reportError: jest.fn(),
+}));
 
 async function setup() {
   const events = { emit: jest.fn() };
@@ -640,6 +647,7 @@ describe('AccountsService', () => {
       repo.findDeletionBlockers.mockResolvedValue([]);
       // Lúc kiểm đầu tiên chưa có gì; trong lúc gọi Supabase xoá Auth thì tab khác mở phiên live.
       repo.anonymize.mockResolvedValueOnce(['LIVE_RUNNING']);
+      jest.mocked(reportError).mockClear();
 
       await expect(
         service.deleteMe(HA, { confirmEmail: HA.email }),
@@ -650,6 +658,11 @@ describe('AccountsService', () => {
       });
       expect(supabase.deleteUser).toHaveBeenCalledWith(HA.id);
       expect(events.emit).not.toHaveBeenCalled();
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining(HA.id),
+        }),
+      );
 
       // Kết thúc phiên live rồi gọi lại: Auth đã không còn nên lần này ẩn danh xong và phát audit.
       await service.deleteMe(HA, { confirmEmail: HA.email });
