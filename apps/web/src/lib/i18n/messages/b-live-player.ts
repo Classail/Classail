@@ -151,6 +151,7 @@ export const bLivePlayer = defineMessages(
       timeLeft: 'Còn {seconds} giây',
       yourAnswer: 'Câu trả lời của bạn',
       submitAnswer: 'Gửi câu trả lời',
+      chars: '{count}/{max} ký tự',
       orderHint: 'Chạm mũi tên (hoặc Tab tới mũi tên rồi Enter) để xếp thứ tự.',
       movedTo: '{item} ở vị trí {position} / {total}.',
       choicesLabel: 'Các lựa chọn',
@@ -327,6 +328,7 @@ export const bLivePlayer = defineMessages(
       timeLeft: '{seconds, plural, one {# second left} other {# seconds left}}',
       yourAnswer: 'Your answer',
       submitAnswer: 'Send answer',
+      chars: '{count}/{max} characters',
       orderHint:
         'Tap the arrows (or Tab to an arrow and press Enter) to reorder.',
       movedTo: '{item} is now at position {position} of {total}.',
