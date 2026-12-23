@@ -407,6 +407,28 @@
     margin-left: auto;
   }
 }
+/* Màn chủ phiên (HostShell) trên điện thoại (T-05 · 360, chốt 16/12/2026): lề 16 thay cho 36, thanh đáy kẻ trên. */
+@media (max-width: 767.98px) {
+  .host-shell-head {
+    gap: 8px 12px !important;
+    min-height: 56px !important;
+    padding: 8px 16px !important;
+  }
+  .host-shell-main {
+    padding: 8px 16px 24px !important;
+  }
+  .host-shell-foot {
+    min-height: 76px !important;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom)) !important;
+    border-top: 1px solid var(--border);
+  }
+}
+/* Trang chung chỉ có logo ở đầu trang khi khách xem trên điện thoại (PublicShell `guestNavOnPhone={false}`). */
+@media (max-width: 767.98px) {
+  .public-header-nav-guest {
+    display: none !important;
+  }
+}
 
 /* T-09 tab Theo câu (ActivityReport.tsx): mỗi câu một hàng lưới số câu, nội dung, thanh tỷ lệ, tỷ lệ đúng. Trên điện
    thoại thanh tỷ lệ xuống hàng dưới và cột nội dung co lại, để thẻ không rộng hơn màn hình và kéo tràn ngang cả trang. */
@@ -848,6 +870,35 @@
     .quiz-card:hover .quiz-card-body,
     .quiz-card:focus-within .quiz-card-body {
       filter: none;
+    }
+  }
+  /* Điện thoại (dưới 768px, chốt 16/12/2026): hai nút luôn ở đáy thẻ và chia đều hàng, kể cả máy có chuột. */
+  @media (max-width: 767.98px) {
+    .quiz-card-actions,
+    .quiz-card:hover .quiz-card-actions,
+    .quiz-card:focus-within .quiz-card-actions {
+      position: static;
+      flex-wrap: nowrap;
+      padding: 0 16px 16px;
+      background: none;
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .quiz-card-actions > .btn,
+    .quiz-card-actions > .btn:first-child {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .quiz-card:hover .quiz-card-body,
+    .quiz-card:focus-within .quiz-card-body {
+      filter: none;
+    }
+    /* Ảnh bìa thấp hơn (12:5) để ba thẻ ở trang vào không đẩy nút Xem tất cả quá xa. */
+    .quiz-card .quiz-cover {
+      aspect-ratio: 12 / 5;
+    }
+    .quiz-card-text {
+      padding: 16px;
     }
   }
   @media (prefers-reduced-motion: reduce) {

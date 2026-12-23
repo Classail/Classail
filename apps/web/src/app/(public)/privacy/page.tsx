@@ -12,7 +12,7 @@ import {
 export default function PrivacyPage() {
   const t = useT(gPrivacy);
   return (
-    <PublicShell width={900} top>
+    <PublicShell width={900} top guestNavOnPhone={false}>
       <LegalDocument
         title={t('privacy.title')}
         meta={t('privacy.version', {

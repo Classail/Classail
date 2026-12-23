@@ -16,7 +16,7 @@ import {
   useParams,
   useSearchParams,
 } from '@classail/web-core/router';
-import { ChevronLeft, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import {
   Button,
   Choice,
@@ -33,6 +33,7 @@ import {
   IllClosed,
 } from '@classail/ui';
 import { LearnerShell } from '../../shells';
+import { useIsMobile } from '../../lib/useIsMobile';
 import { useApiQuery } from '@classail/web-core/query';
 import {
   api,
@@ -393,6 +394,8 @@ export function Attempt() {
   const t = useT(cAttempt);
   const tl = useT(cLearner);
   const tc = useT(common);
+  // Chân trang một hàng chỉ dưới 768px; máy tính bảng giữ hai hàng như máy tính.
+  const mobile = useIsMobile(768);
   // Đường dẫn chỉ có id bài: lấy id lượt từ GET /me/assignments rồi đọc lượt (GET /attempts/{id}).
   const q = useApiQuery(
     ['attempt', aid, me?.id],
@@ -889,6 +892,37 @@ export function Attempt() {
     <Button full to={P.attemptResult(aid, tournamentId)}>
       {t('attempt.viewStatus')}
     </Button>
+  ) : mobile ? (
+    // Điện thoại: một hàng vừa 360px (chốt 18/12). "Câu trước" là nút vuông 52 chỉ có mũi tên, "Câu tiếp" và
+    // "Nộp bài" chia đều phần còn lại.
+    <div style={{ display: 'flex', gap: 10, width: '100%' }}>
+      <Button
+        variant="secondary"
+        icon={ChevronLeft}
+        iconOnly
+        aria-label={t('attempt.prev')}
+        title={t('attempt.prev')}
+        disabled={cur === 0}
+        style={{ flex: '0 0 52px', width: 52, height: 52 }}
+        onClick={() => go(cur - 1)}
+      />
+      <Button
+        variant="secondary"
+        disabled={cur === n - 1}
+        style={{ flex: '1 1 0', minWidth: 0, padding: '0 12px' }}
+        onClick={() => go(cur + 1)}
+      >
+        {t('attempt.next')}
+        <ChevronRight size={18} aria-hidden="true" />
+      </Button>
+      <Button
+        style={{ flex: '1 1 0', minWidth: 0, padding: '0 12px' }}
+        onClick={() => setConfirm(true)}
+        disabled={submitting}
+      >
+        {t('attempt.submit')}
+      </Button>
+    </div>
   ) : (
     <>
       <div style={{ display: 'flex', gap: 10, width: '100%' }}>

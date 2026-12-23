@@ -610,6 +610,18 @@ it('khi gửi câu trả lời nhiều bước bị lỗi mạng thì giữ nguy
   ).toBeInTheDocument();
 });
 
+it('điện thoại: nút Bắt đầu nằm dưới thẻ giới thiệu quiz', async () => {
+  mockQuiz(allTypesQuiz);
+  mockMobile = true;
+  try {
+    render(<PracticePage />);
+    const startButton = await screen.findByRole('button', { name: 'Bắt đầu' });
+    expect(startButton.closest('.card')).toBeNull();
+  } finally {
+    mockMobile = false;
+  }
+});
+
 it('câu một đáp án gửi lỗi thì bỏ chọn để chạm lại, không có ô nào bị khoá', async () => {
   mockQuiz(
     baseQuiz([

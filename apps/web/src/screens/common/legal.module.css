@@ -64,3 +64,31 @@
     margin-top: 28px;
   }
 }
+
+/* Điện thoại (H-02 · 360, chốt 16/12/2026): một cột sát lề 16 của PublicShell, chữ 16/24, mục cách 24. */
+@media (max-width: 767.98px) {
+  .doc {
+    padding: 8px 0 32px;
+    line-height: 24px;
+  }
+  .head {
+    padding-bottom: 16px;
+  }
+  .title {
+    font-size: 26px;
+    line-height: 32px;
+  }
+  .intro {
+    margin-top: 16px;
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .section {
+    margin-top: 24px;
+  }
+  .section h2 {
+    margin-bottom: 6px;
+    font-size: 18px;
+    line-height: 26px;
+  }
+}

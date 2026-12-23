@@ -70,6 +70,11 @@ export const bLiveHost = defineMessages(
       durationHint: 'Từ 10 đến 300 giây. Bấm ra ngoài ô hoặc Enter để lưu.',
       speedHint: 'Câu đúng trả lời nhanh được nhiều điểm hơn (50 đến 100).',
       lockedOnStart: 'Lối chơi khoá khi phòng bắt đầu.',
+      change: 'Đổi lối chơi',
+      done: 'Xong',
+      speedOff: 'Không tính tốc độ',
+      avatarsOn: 'Hiện nhân vật',
+      avatarsOff: 'Ẩn nhân vật',
     },
     board: {
       title: 'Bảng xếp hạng',
@@ -264,6 +269,11 @@ export const bLiveHost = defineMessages(
         'From 10 to 300 seconds. Click outside the box or press Enter to save.',
       speedHint: 'Faster correct answers earn more points (50 to 100).',
       lockedOnStart: 'Gameplay settings lock when the room starts.',
+      change: 'Change gameplay',
+      done: 'Done',
+      speedOff: 'No speed bonus',
+      avatarsOn: 'Avatars shown',
+      avatarsOff: 'Avatars hidden',
     },
     board: {
       title: 'Leaderboard',

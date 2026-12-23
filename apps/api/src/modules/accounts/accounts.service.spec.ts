@@ -14,6 +14,7 @@ import {
 import { AccountsService } from './accounts.service';
 import { AccountsPrismaRepository } from './accounts.prisma-repository';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { reportError } from '../../common/errors/error-tracking';
 import {
   createValidationPipe,
   vietnameseMessage,
@@ -79,6 +80,12 @@ const invitation = (
   ...patch,
 });
 
+// Tài khoản xoá dở (SCRUM-368) phải báo Sentry để vận hành hoàn tất tay.
+jest.mock('../../common/errors/error-tracking', () => ({
+  ...jest.requireActual('../../common/errors/error-tracking'),
+  reportError: jest.fn(),
+}));
+
 async function setup() {
   const events = { emit: jest.fn() };
   const repo: jest.Mocked<AccountsRepository> = {
@@ -89,7 +96,7 @@ async function setup() {
     listInvitations: jest.fn(),
     acceptTerms: jest.fn(),
     findDeletionBlockers: jest.fn(),
-    anonymize: jest.fn(),
+    anonymize: jest.fn().mockResolvedValue([]),
     findExportData: jest.fn(),
   };
   const supabase = {
@@ -635,6 +642,33 @@ describe('AccountsService', () => {
       expect(repo.anonymize).not.toHaveBeenCalled();
       expect(events.emit).not.toHaveBeenCalled();
     });
+    it('live hay bài giao mở trong lúc xoá Auth: ẩn danh kiểm lại, trả 409, không phát audit; xong việc thì xoá lại được (SCRUM-368)', async () => {
+      const { service, repo, supabase, events } = await setup();
+      repo.findDeletionBlockers.mockResolvedValue([]);
+      // Lúc kiểm đầu tiên chưa có gì; trong lúc gọi Supabase xoá Auth thì tab khác mở phiên live.
+      repo.anonymize.mockResolvedValueOnce(['LIVE_RUNNING']);
+      jest.mocked(reportError).mockClear();
+
+      await expect(
+        service.deleteMe(HA, { confirmEmail: HA.email }),
+      ).rejects.toMatchObject({
+        code: 'ACCOUNT_DELETE_BLOCKED',
+        detail:
+          'Chưa hoàn tất xoá tài khoản vì bạn đang có phiên live chưa kết thúc. Kết thúc hoạt động đó rồi xoá lại.',
+      });
+      expect(supabase.deleteUser).toHaveBeenCalledWith(HA.id);
+      expect(events.emit).not.toHaveBeenCalled();
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining(HA.id),
+        }),
+      );
+
+      // Kết thúc phiên live rồi gọi lại: Auth đã không còn nên lần này ẩn danh xong và phát audit.
+      await service.deleteMe(HA, { confirmEmail: HA.email });
+      expect(repo.anonymize).toHaveBeenCalledTimes(2);
+      expect(events.emit).toHaveBeenCalledTimes(1);
+    });
     it('ẩn danh lỗi sau khi đã xoá Auth thì ném lại lỗi, không phát audit', async () => {
       const { service, repo, supabase, events } = await setup();
       repo.findDeletionBlockers.mockResolvedValue([]);
@@ -1023,13 +1057,21 @@ describe('Thông báo kiểm tra dữ liệu tiếng Việt (SCRUM-188)', () => 
   });
 });
 
+/** Truy vấn lý do chặn xoá trong giao dịch ẩn danh, mặc định không có lý do nào (SCRUM-368). */
+const noBlockers = () => ({
+  liveSession: { count: jest.fn().mockResolvedValue(0) },
+  assignment: { count: jest.fn().mockResolvedValue(0) },
+  paperExam: { count: jest.fn().mockResolvedValue(0) },
+});
+
 describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
   it('xoá lượt tự chơi và đánh giá sao của tài khoản trong cùng giao dịch', async () => {
     const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
     const many = () => ({ updateMany: jest.fn(), deleteMany: jest.fn() });
     const tx = {
+      ...noBlockers(),
       account: { update: jest.fn() },
-      orgMember: many(),
+      orgMember: { ...many(), findMany: jest.fn().mockResolvedValue([]) },
       assignmentRecipient: many(),
       liveParticipant: many(),
       quiz: many(),
@@ -1058,6 +1100,44 @@ describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
     expect(tx.ltiResourceLinkMember.deleteMany).toHaveBeenCalledWith({
       where: { accountId: ACCOUNT_ID },
     });
+  });
+});
+
+describe('AccountsPrismaRepository.anonymize kiểm lại lý do chặn (SCRUM-368)', () => {
+  it('live hay bài giao mở sau lần kiểm đầu: trả lý do chặn, không ẩn danh gì trong giao dịch', async () => {
+    const ACCOUNT_ID = '33333333-3333-4333-8333-333333333333';
+    const many = () => ({ updateMany: jest.fn(), deleteMany: jest.fn() });
+    const tx = {
+      ...noBlockers(),
+      account: { update: jest.fn() },
+      orgMember: { ...many(), findMany: jest.fn().mockResolvedValue([]) },
+      assignmentRecipient: many(),
+      liveParticipant: many(),
+      quiz: many(),
+      notification: many(),
+      quizPlay: many(),
+      quizRating: many(),
+      ltiUserLink: many(),
+      ltiResourceLinkMember: many(),
+    };
+    tx.liveSession.count.mockResolvedValue(1);
+    tx.assignment.count.mockResolvedValue(1);
+    const repo = new AccountsPrismaRepository({
+      db: {
+        $transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
+      },
+    } as unknown as PrismaService);
+
+    await expect(
+      repo.anonymize(ACCOUNT_ID, new Date('2026-12-21T08:00:00.000Z')),
+    ).resolves.toEqual(['LIVE_RUNNING', 'ASSIGNMENT_OPEN']);
+    // Kiểm bằng chính giao dịch ẩn danh, không phải kết nối ngoài.
+    expect(tx.liveSession.count).toHaveBeenCalledWith({
+      where: { ownerId: ACCOUNT_ID, status: { in: ['WAITING', 'RUNNING'] } },
+    });
+    expect(tx.account.update).not.toHaveBeenCalled();
+    expect(tx.orgMember.updateMany).not.toHaveBeenCalled();
+    expect(tx.quiz.updateMany).not.toHaveBeenCalled();
   });
 });
 
@@ -1098,8 +1178,9 @@ describe('AccountsPrismaRepository chặn xoá quản trị viên (SCRUM-288)', 
     const at = new Date('2026-12-05T08:00:00.000Z');
     const many = () => ({ updateMany: jest.fn(), deleteMany: jest.fn() });
     const tx = {
+      ...noBlockers(),
       account: { update: jest.fn() },
-      orgMember: many(),
+      orgMember: { ...many(), findMany: jest.fn().mockResolvedValue([]) },
       assignmentRecipient: many(),
       liveParticipant: many(),
       quiz: many(),

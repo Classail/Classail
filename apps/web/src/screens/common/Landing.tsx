@@ -248,7 +248,7 @@ export function Landing() {
           </div>
         )}
         <div style={{ padding: '8px 16px 32px' }}>
-          <PublicQuizSection limit={4} />
+          <PublicQuizSection limit={3} />
         </div>
         {orgLine && <div style={{ padding: '0 16px 32px' }}>{orgLine}</div>}
       </div>

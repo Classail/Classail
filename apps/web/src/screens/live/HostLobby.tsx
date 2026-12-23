@@ -1,7 +1,13 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { Copy, Eye, EyeOff, MonitorSmartphone } from 'lucide-react';
+import {
+  Copy,
+  Eye,
+  EyeOff,
+  MonitorSmartphone,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   LIVE_LIMITS,
@@ -9,7 +15,15 @@ import {
   type LiveHostView,
   type UpdateLiveRequest,
 } from '@classail/contracts';
-import { Button, Ic, IllPaperBoat, Radio, Switch, toast } from '@classail/ui';
+import {
+  Button,
+  Dialog,
+  Ic,
+  IllPaperBoat,
+  Radio,
+  Switch,
+  toast,
+} from '@classail/ui';
 import { tr, useT } from '@classail/web-core/i18n';
 import { useMe } from '@classail/web-core/session';
 import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
@@ -23,6 +37,7 @@ import {
   saveCodeHidden,
 } from './api';
 import { SoundControl } from './SoundControl';
+import { useIsMobile } from '../../lib/useIsMobile';
 import styles from './live.module.css';
 
 /** Thời gian mỗi câu cho phép (RB-25), như ở màn Tổ chức live và DTO của API. */
@@ -270,6 +285,9 @@ function LobbySettings({
   const [duration, setDuration] = useState(String(session.questionDuration));
   const [durationError, setDurationError] = useState('');
   const [editing, setEditing] = useState(false);
+  const phone = useIsMobile(768);
+  const gameplayTitleId = useId();
+  const [sheetOpen, setSheetOpen] = useState(false);
   // Giá trị máy chủ đổi (lần lưu xong, tab khác đổi) thì ô theo, trừ khi đang gõ.
   useEffect(() => {
     if (!editing) setDuration(String(session.questionDuration));
@@ -300,22 +318,13 @@ function LobbySettings({
     if (mode !== session.advanceMode) save({ advanceMode: mode });
   };
 
-  return (
-    <aside className={`card-host ${styles.settings}`}>
-      <div className={styles.settingsGroup}>
-        <h2 className="h3" style={{ overflowWrap: 'anywhere' }}>
-          {session.title}
-        </h2>
-        <p className="muted">
-          {t('lobby.questionCount', { count: session.questionCount })}
-        </p>
-        <p className="sm muted">
-          {session.kind === 'CLASS' ? t('info.classKind') : t('info.openKind')}
-        </p>
-      </div>
-
+  const groups = (
+    <>
       <fieldset className={styles.settingsGroup} disabled={locked}>
-        <legend className="h3">{t('settings.gameplay')}</legend>
+        {/* Điện thoại: hộp thoại đã có tiêu đề Lối chơi, legend chỉ còn cho trình đọc màn hình. */}
+        <legend className={phone ? 'sr-only' : 'h3'}>
+          {t('settings.gameplay')}
+        </legend>
         <fieldset className={styles.plainFieldset}>
           <legend className="label">{tq('advanceMode')}</legend>
           <Radio
@@ -391,6 +400,75 @@ function LobbySettings({
         <h3 className="h3">{t('settings.sound')}</h3>
         <SoundControl player={sound.player} state={sound.state} volume />
       </div>
+    </>
+  );
+
+  // Điện thoại (T-05 · 360, chốt 16/12/2026): lối chơi gọn thành chip, các tuỳ chọn mở trong hộp thoại từ đáy.
+  if (phone) {
+    const chips = [
+      session.advanceMode === 'AUTO'
+        ? t('info.autoMode')
+        : t('info.teacherMode'),
+      t('info.perQuestion', { seconds: session.questionDuration }),
+      session.speedScoring ? t('info.speedScoring') : t('settings.speedOff'),
+      session.hideAvatars ? t('settings.avatarsOff') : t('settings.avatarsOn'),
+    ];
+    return (
+      <section
+        className={`card-host ${styles.settings}`}
+        aria-labelledby={gameplayTitleId}
+      >
+        <h2 id={gameplayTitleId} className="h3">
+          {t('settings.gameplay')}
+        </h2>
+        <ul className={styles.chips}>
+          {chips.map((chip) => (
+            <li key={chip} className={styles.chip}>
+              {chip}
+            </li>
+          ))}
+        </ul>
+        <div>
+          <Button
+            variant="secondary"
+            icon={SlidersHorizontal}
+            onClick={() => setSheetOpen(true)}
+          >
+            {t('settings.change')}
+          </Button>
+        </div>
+        <p className="sm muted">{t('settings.lockedOnStart')}</p>
+        {sheetOpen && (
+          <Dialog
+            title={t('settings.gameplay')}
+            onClose={() => setSheetOpen(false)}
+            actions={
+              <Button onClick={() => setSheetOpen(false)}>
+                {t('settings.done')}
+              </Button>
+            }
+          >
+            <div className={styles.sheetGroups}>{groups}</div>
+          </Dialog>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <aside className={`card-host ${styles.settings}`}>
+      <div className={styles.settingsGroup}>
+        <h2 className="h3" style={{ overflowWrap: 'anywhere' }}>
+          {session.title}
+        </h2>
+        <p className="muted">
+          {t('lobby.questionCount', { count: session.questionCount })}
+        </p>
+        <p className="sm muted">
+          {session.kind === 'CLASS' ? t('info.classKind') : t('info.openKind')}
+        </p>
+      </div>
+      {groups}
     </aside>
   );
 }

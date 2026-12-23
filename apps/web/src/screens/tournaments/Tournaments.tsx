@@ -28,6 +28,7 @@ import { Link, useNavigate, useSearchParams } from '@classail/web-core/router';
 import { useMe, useSession } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { gTournaments } from '../../lib/i18n/messages/g-tournaments';
+import { useIsMobile } from '../../lib/useIsMobile';
 import {
   ScopeLine,
   TournamentFrame,
@@ -46,6 +47,7 @@ const GROUPS = [
 /**
  * Danh sách giải của tổ chức và các lớp mình thuộc về (F61, BR-31, RB-111).
  * Lọc theo phạm vi bằng `?scope=org` hoặc `?scope=<id lớp>` (nút Giải đấu ở trang lớp mở sẵn bộ lọc lớp đó).
+ * Điện thoại: dải chip lọc cuộn ngang, nút Nhập mã giải dính ở đáy; người học chưa có giải nào thì nút nằm trong khung rỗng.
  */
 export default function Tournaments() {
   const t = useT(gTournaments);
@@ -53,6 +55,8 @@ export default function Tournaments() {
   const me = useMe();
   const mode = useSession((st) => st.mode);
   const canCreate = useCanCreate();
+  // Cùng mốc với TournamentFrame: dưới mốc này nút hành động của người học nằm ở chân màn.
+  const mobile = useIsMobile();
   const [params, setParams] = useSearchParams();
   const scope = params.get('scope') ?? 'all';
   const [joiningId, setJoiningId] = useState<string | null>(null);
@@ -112,7 +116,14 @@ export default function Tournaments() {
     }
   };
 
-  const actions = (
+  const learnerEmptyMobile =
+    mobile &&
+    mode === 'learner' &&
+    scope === 'all' &&
+    q.state === 'ready' &&
+    shown.length === 0;
+
+  const actions = learnerEmptyMobile ? undefined : (
     <>
       {mode !== 'admin' && (
         <Button
@@ -161,7 +172,21 @@ export default function Tournaments() {
       {q.state === 'error' && (
         <ErrorState title={t('list.loadFailed')} onRetry={q.retry} />
       )}
-      {q.state === 'ready' && shown.length === 0 && (
+      {learnerEmptyMobile && (
+        <Card>
+          <EmptyState
+            illustration={<IllNoResults />}
+            title={t('list.emptyTitle')}
+            text={t('list.emptyLearner')}
+            action={
+              <Button icon={KeyRound} to={P.tournamentJoin()}>
+                {t('list.joinByCode')}
+              </Button>
+            }
+          />
+        </Card>
+      )}
+      {!learnerEmptyMobile && q.state === 'ready' && shown.length === 0 && (
         <EmptyState
           illustration={<IllNoResults />}
           title={
@@ -233,27 +258,31 @@ function Row({
         </p>
       </div>
       <div className={s.rowSide}>
-        <TournamentStatusBadge status={x.status} />
-        {role === 'player' && x.viewer.joined && (
-          <Badge tone="success">{t('list.joined')}</Badge>
-        )}
-        {role === 'player' &&
-          !x.viewer.joined &&
-          x.status === 'REGISTRATION' && (
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={joining}
-              onClick={onJoin}
-            >
-              {t('list.join')}
-            </Button>
+        <div className={s.rowBadges}>
+          <TournamentStatusBadge status={x.status} />
+          {role === 'player' && x.viewer.joined && (
+            <Badge tone="success">{t('list.joined')}</Badge>
           )}
-        <Button variant="ghost" size="sm" to={P.tournament(x.id)}>
-          {role === 'creator' || role === 'host'
-            ? t('list.manage')
-            : t('list.view')}
-        </Button>
+        </div>
+        <div className={s.rowButtons}>
+          {role === 'player' &&
+            !x.viewer.joined &&
+            x.status === 'REGISTRATION' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={joining}
+                onClick={onJoin}
+              >
+                {t('list.join')}
+              </Button>
+            )}
+          <Button variant="ghost" size="sm" to={P.tournament(x.id)}>
+            {role === 'creator' || role === 'host'
+              ? t('list.manage')
+              : t('list.view')}
+          </Button>
+        </div>
       </div>
     </Card>
   );

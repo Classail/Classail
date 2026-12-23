@@ -41,6 +41,7 @@ export function HostShell({
       }}
     >
       <header
+        className="host-shell-head"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -62,6 +63,7 @@ export function HostShell({
       </header>
       {banner}
       <main
+        className="host-shell-main"
         style={{
           flex: 1,
           minHeight: 0,
@@ -75,6 +77,7 @@ export function HostShell({
       </main>
       {footer && (
         <footer
+          className="host-shell-foot"
           style={{
             display: 'flex',
             alignItems: 'center',

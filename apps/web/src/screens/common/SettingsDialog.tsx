@@ -224,6 +224,7 @@ function SettingsModal({ section }: { section: SettingsSection }) {
                     type="button"
                     className={`tab ${id === section ? 'tab-active' : ''}`}
                     aria-current={id === section ? 'true' : undefined}
+                    style={{ minHeight: 44 }}
                     onClick={() => open(id)}
                   >
                     {label(id)}
@@ -369,6 +370,32 @@ function WithMe({
 
 function LoadingCard() {
   const t = useT(aAccount);
+  // Điện thoại (C-07 · 360, chốt 16/12/2026): bốn thẻ khung xương, mỗi thẻ ba dòng, như các thẻ của mục Tài khoản.
+  const phone = useIsMobile(768);
+  if (phone)
+    return (
+      <div
+        aria-busy="true"
+        aria-label={t('account.loading')}
+        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+      >
+        {[0, 1, 2, 3].map((i) => (
+          <Card
+            key={i}
+            style={{
+              padding: 24,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+            }}
+          >
+            <Skel w="40%" />
+            <Skel w="80%" />
+            <Skel w="55%" />
+          </Card>
+        ))}
+      </div>
+    );
   return (
     <Card
       style={{
@@ -418,6 +445,13 @@ function AccountBody({ me }: { me: MeResponse }) {
   );
 
   const myOrgs = me.memberships;
+  // Điện thoại: báo chưa lưu được nằm trong thẻ Hồ sơ, ngay dưới tiêu đề và trên nút Lưu thay đổi (C-07 · 360).
+  const phone = useIsMobile(768);
+  const saveFailedNotice = saveFailed && (
+    <Notice tone="warning" title={t('account.saveFailedTitle')}>
+      {t('account.saveFailedText')}
+    </Notice>
+  );
 
   const save = async () => {
     const clean = name.trim();
@@ -472,11 +506,7 @@ function AccountBody({ me }: { me: MeResponse }) {
 
   return (
     <>
-      {saveFailed && (
-        <Notice tone="warning" title={t('account.saveFailedTitle')}>
-          {t('account.saveFailedText')}
-        </Notice>
-      )}
+      {!phone && saveFailedNotice}
       <Card
         style={{
           padding: 20,
@@ -486,6 +516,7 @@ function AccountBody({ me }: { me: MeResponse }) {
         }}
       >
         <h2 className="h3">{t('account.profile')}</h2>
+        {phone && saveFailedNotice}
         <TextField
           label={t('account.name')}
           hint={t('account.nameHint')}
@@ -499,7 +530,12 @@ function AccountBody({ me }: { me: MeResponse }) {
           value={me.email}
           readOnly
         />
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: phone ? 'flex-start' : 'flex-end',
+          }}
+        >
           <Button disabled={saving} onClick={() => void save()}>
             {tc('action.saveChanges')}
           </Button>
