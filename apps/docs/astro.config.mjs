@@ -32,7 +32,7 @@ export default defineConfig({
       title: 'Tài liệu Classail',
       description:
         'Classail, nền tảng quiz cho lớp học của HCMUS: giới thiệu sản phẩm và toàn bộ tài liệu hệ thống (nghiệp vụ, kiến trúc, backend, vận hành, kiểm thử).',
-      // Logo thuyền gấp phẳng và favicon bản nhỏ, chép từ apps/web/public/brand (DESIGN.md §3d).
+      // Logo buồm bốn ô và favicon bản nhỏ, chép từ apps/web/public/brand (DESIGN.md §3d).
       logo: { src: './src/assets/logo-boat.svg', alt: 'Classail' },
       favicon: '/favicon.svg',
       head: [

@@ -1,6 +1,6 @@
 /**
  * Bộ minh hoạ nét vẽ tay v3.0 "Biển" (canvas Aquora Design, trang Thương hiệu, nhóm "Bộ vẽ tay"; kế hoạch asset duyệt
- * 30/11/2026). Đồ vật lớp học Việt Nam và vài hình biển: thuyền gấp phẳng của logo (không nét) trên sóng phấn.
+ * 30/11/2026). Đồ vật lớp học Việt Nam và vài hình biển: thuyền gấp phẳng của logo 09/12 (không nét) trên sóng phấn.
  * Nét mực theo `--ink`, nền giấy theo `--surface`, khối màu đặc là màu vật liệu (`--ill-*`), nên tự đổi theo Sáng,
  * Tối và sân khấu. Lớp màu `il-f-*` (tô) và `il-s-*` (nét) ở styles/clay.css.
  * Đường nét chuyển nguyên từ các bảng vẽ tay trên canvas (màu đã đổi sang lớp `il-*`). Sửa hình thì sửa trên canvas

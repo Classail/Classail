@@ -10,7 +10,7 @@ import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 
 /**
- * Logo Classail (thuyền gấp phẳng) ở thanh bên và đầu trang. Có `wordmark` thì vẽ ô + chữ "Classail" (`BrandLockup`: chữ
+ * Logo Classail (buồm bốn ô) ở thanh bên và đầu trang. Có `wordmark` thì vẽ ô + chữ "Classail" (`BrandLockup`: chữ
  * bằng ô / 1,5, ô cách chữ 0,42em).
  */
 export function LogoMark({
