@@ -1081,3 +1081,20 @@ button.ans:focus-visible {
     width: 100%;
   }
 }
+
+/* Màn trạng thái Phòng Live của người chơi khi mất kết nối (SCRUM-390): hình, câu báo lỗi và nút thử lại xếp thành một
+   cột căn giữa có khoảng cách. Tailwind preflight đặt svg là block và bỏ lề của p, nên text-align: center không đủ. */
+.statusNotice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  text-align: center;
+}
+
+.statusNoticeText {
+  max-width: 52ch;
+  text-align: center;
+  text-wrap: balance;
+}
