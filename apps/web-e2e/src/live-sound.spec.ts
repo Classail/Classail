@@ -64,9 +64,10 @@ test('nút âm thanh trên màn chiếu và máy người học, máy không có
     ).toBeVisible();
     await host.getByRole('button', { name: 'Bắt đầu phiên' }).click();
     await expect(
-      guest.getByRole('heading', { name: 'Câu 1 / 4' }),
+      guest.getByRole('banner').getByText('Câu 1 / 4'),
     ).toBeVisible();
     await guest.getByRole('button', { name: 'A const' }).click();
+    await guest.getByRole('button', { name: 'Gửi đáp án' }).click();
     await expect(host.getByText('1/1 đã trả lời')).toBeVisible();
 
     // Giảng viên tắt tiếng: thanh âm lượng khoá, tải lại trang vẫn tắt.

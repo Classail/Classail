@@ -14,15 +14,23 @@ import { HostShell } from '../../shells';
 import {
   AvatarFace,
   Button,
+  Ic,
   IllBoatAshore,
   RankMark,
   StatusBadge,
   toast,
 } from '@classail/ui';
 import { Dialog } from '@classail/ui';
-import { UserX } from 'lucide-react';
+import {
+  ArrowRight,
+  Flag,
+  TriangleAlert,
+  UserX,
+  Users,
+  WifiOff,
+} from 'lucide-react';
 import { P } from '../../routes';
-import { useLiveSync } from './common';
+import { AnswerGrid, TimeBar, isChoiceQuestion, useLiveSync } from './common';
 import { isBoardHidden, liveApi, liveErrorText, saveBoardHidden } from './api';
 import { ApiError } from '@classail/web-core/api';
 import { HostChoice } from '@classail/ui';
@@ -49,6 +57,8 @@ export default function RealHostLive() {
   const [results, setResults] = useState<LiveQuestionResults | null>(null);
   const [reviewingAnswers, setReviewingAnswers] = useState(false);
   const [showResponses, setShowResponses] = useState(false);
+  /** T-06: cột "Người tham gia" bên phải màn câu hỏi (chế độ giáo viên chuyển câu); mặc định đóng để lưới rộng hết. */
+  const [peopleOpen, setPeopleOpen] = useState(false);
   useEffect(() => {
     setShowResponses(false);
     setReviewingAnswers(false);
@@ -383,9 +393,253 @@ export default function RealHostLive() {
     </label>
   );
 
+  const running = session.status === 'RUNNING';
+  const teacherMode = session.advanceMode === 'TEACHER';
+  // T-06: cột "Người tham gia" mở bằng nút số người ở đầu trang; chế độ tự động luôn hiện cột này.
+  const peopleShown = running && (!teacherMode || peopleOpen);
+  const resultsNow =
+    question && results && results.index === question.index ? results : null;
+  const peopleColumn = (
+    <aside
+      id="live-people"
+      aria-labelledby="live-people-title"
+      className={styles.peopleCol}
+    >
+      <h2 id="live-people-title">{t('people.title')}</h2>
+      {rosterError && <p role="alert">{rosterError}</p>}
+      {people.length === 0 && <p>{t('people.empty')}</p>}
+      <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>{personRows}</ul>
+      {boardToggle}
+    </aside>
+  );
+  const openEndedTools = (current: LiveQuestionResults) =>
+    current.type === 'OPEN_ENDED' && (
+      <div className={styles.actions}>
+        <Button variant="secondary" onClick={() => setReviewingAnswers(true)}>
+          {t('stats.review')}
+        </Button>
+        <Button
+          variant="soft"
+          onClick={() => setShowResponses((previous) => !previous)}
+        >
+          {showResponses ? t('stats.hideOnScreen') : t('stats.showOnScreen')}
+        </Button>
+        {showResponses && (
+          <ul style={{ width: '100%' }}>
+            {current.responses
+              .filter((response) => !response.hidden)
+              .map((response) => (
+                <li key={response.participantId}>{response.text}</li>
+              ))}
+          </ul>
+        )}
+      </div>
+    );
+  const distribution = (current: LiveQuestionResults) =>
+    current.distribution.map((item) => (
+      <div key={item.label} style={{ padding: 8 }}>
+        <p>
+          {item.label}: {item.count}
+        </p>
+        <meter
+          aria-label={item.label}
+          min={0}
+          max={Math.max(1, current.total)}
+          value={item.count}
+          style={{ width: '100%' }}
+        />
+      </div>
+    ));
+  // Câu chọn đáp án (một, nhiều, Đúng/Sai, khảo sát): lưới 2×2 cao 40% màn, số người chọn trong từng ô và dấu tích ở
+  // ô đúng khi câu đã khoá (API chỉ trả thống kê, đáp án đúng sau mốc khoá câu, RB-16). Dạng khác: danh sách mục và
+  // thống kê như cũ, cuộn trong cột.
+  const questionView = question && (
+    <div className={styles.hostCol}>
+      {isChoiceQuestion(question) ? (
+        <>
+          <div className={styles.qTop}>
+            <h2 className={styles.qText}>{question.text}</h2>
+          </div>
+          <AnswerGrid
+            label={t('stats.gridLabel')}
+            options={
+              question.type === 'TRUE_FALSE'
+                ? [
+                    {
+                      key: t('running.trueKey'),
+                      text: t('running.true'),
+                      tone: 3,
+                    },
+                    {
+                      key: t('running.falseKey'),
+                      text: t('running.false'),
+                      tone: 1,
+                    },
+                  ]
+                : ('options' in question ? question.options : []).map(
+                    (option, index) => ({
+                      key: String.fromCharCode(65 + index),
+                      text: option,
+                    }),
+                  )
+            }
+            counts={resultsNow?.counts}
+            countLabel={(count, key) => t('stats.choiceCount', { count, key })}
+            correct={question.correctIndex}
+            correctLabel={t('running.correctMark')}
+            big={question.type === 'TRUE_FALSE'}
+            narrow={peopleShown}
+          />
+        </>
+      ) : (
+        <div className={styles.hostFree}>
+          <h2 className={styles.qText}>{question.text}</h2>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns:
+                'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+              gap: 20,
+            }}
+          >
+            {('items' in question
+              ? question.items
+              : 'left' in question
+                ? question.left
+                : []
+            ).map((choice, i) => (
+              <HostChoice
+                key={i}
+                letter={(['a', 'b', 'c', 'd'] as const)[i % 4]}
+                label={String.fromCharCode(65 + i)}
+              >
+                {choice}
+              </HostChoice>
+            ))}
+          </div>
+          {resultsNow && (
+            <section aria-label={t('stats.label')}>
+              <p>{t('stats.answers', { count: resultsNow.total })}</p>
+              {distribution(resultsNow)}
+              {openEndedTools(resultsNow)}
+            </section>
+          )}
+        </div>
+      )}
+    </div>
+  );
+  const done = people.filter((person) => person.finished).length;
+  const autoStats = (
+    <section>
+      <h3>{t('stats.byQuestion')}</h3>
+      <label>
+        {t('stats.pickLocked')}{' '}
+        <select
+          aria-label={t('stats.selectLabel')}
+          defaultValue=""
+          onChange={(event) => {
+            const index = Number(event.target.value);
+            void liveApi
+              .questionResults(sid, index)
+              .then(setResults)
+              .catch(handleError);
+          }}
+        >
+          <option value="" disabled>
+            {t('stats.pick')}
+          </option>
+          {Array.from({ length: session.questionCount }, (_, index) => (
+            <option key={index} value={index}>
+              {t('stats.questionN', { n: index + 1 })}
+            </option>
+          ))}
+        </select>
+      </label>
+      {results && (
+        <>
+          <p>
+            {t('stats.questionAnswers', {
+              n: results.index + 1,
+              count: results.total,
+            })}
+          </p>
+          {results.counts.map((count, index) => (
+            <p key={index}>
+              {String.fromCharCode(65 + index)}: {count} (
+              {results.total ? Math.round((count / results.total) * 100) : 0}
+              %)
+            </p>
+          ))}
+          {distribution(results)}
+          {openEndedTools(results)}
+        </>
+      )}
+    </section>
+  );
+  /** Loại phòng, cách chuyển câu, thời lượng câu: "Mở · Tự động · 20 giây/câu". */
+  const sessionInfo = (
+    <>
+      {session.kind === 'CLASS' ? t('info.classKind') : t('info.openKind')}
+      {' · '}
+      {session.advanceMode === 'AUTO'
+        ? t('info.autoMode')
+        : t('info.teacherMode')}
+      {' · '}
+      {t('info.perQuestion', { seconds: session.questionDuration })}
+      {session.speedScoring ? ` · ${t('info.speedScoring')}` : ''}
+    </>
+  );
+  const autoView = (
+    <div className={`${styles.hostCol} ${styles.hostFree}`}>
+      <h2 className="h2">{t('running.roomProgress')}</h2>
+      <p className="sm muted">{sessionInfo}</p>
+      <p>{t('running.autoInfo', { done, total: people.length })}</p>
+      {autoStats}
+    </div>
+  );
+  const notices = (
+    <>
+      {error ? (
+        <div
+          role="alert"
+          className={`${styles.stageNotice} ${styles.stageNoticeError}`}
+        >
+          <Ic i={TriangleAlert} size={18} />
+          <span>{error}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => void act(refresh)}
+          >
+            {t('action.reconnect')}
+          </Button>
+        </div>
+      ) : (
+        !connected && (
+          <div role="status" className={styles.stageNotice}>
+            <Ic i={WifiOff} size={18} />
+            <span>{t('error.fallbackSync')}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() => void act(refresh)}
+            >
+              {t('action.reconnect')}
+            </Button>
+          </div>
+        )
+      )}
+    </>
+  );
+  const progressTotal = Math.max(people.length, 0);
+  const progressValue = teacherMode ? session.answeredCount : done;
+
   return (
     <HostShell
       title={session.title}
+      fit={running}
       badge={
         <StatusBadge
           kind={
@@ -398,24 +652,99 @@ export default function RealHostLive() {
           dark
         />
       }
-      right={t('peopleCount', { count: people.length })}
+      right={
+        running && teacherMode ? (
+          <button
+            type="button"
+            className={styles.peopleToggle}
+            aria-expanded={peopleOpen}
+            aria-controls={peopleOpen ? 'live-people' : undefined}
+            aria-label={t('people.toggle', { count: people.length })}
+            onClick={() => setPeopleOpen((open) => !open)}
+          >
+            <Ic i={Users} size={20} />
+            {t('peopleCount', { count: people.length })}
+          </button>
+        ) : running ? (
+          <span
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+          >
+            <Ic i={Users} size={20} />
+            {t('peopleCount', { count: people.length })}
+          </span>
+        ) : (
+          t('peopleCount', { count: people.length })
+        )
+      }
       tools={
         // Sảnh: nút âm thanh nằm ở cột cài đặt (RB-132), không lặp ở đầu trang.
         session.status === 'WAITING' ? undefined : (
-          <SoundControl player={sound.player} state={sound.state} volume />
+          <>
+            {running && teacherMode && (
+              <>
+                <span aria-hidden="true" className={styles.headDivider} />
+                <span className={styles.qCount} style={{ fontSize: 17 }}>
+                  {t('running.questionOf', {
+                    n: (session.currentIndex ?? 0) + 1,
+                    total: session.questionCount,
+                  })}
+                </span>
+                <HostClock
+                  endsAt={session.questionEndsAt}
+                  clockOffset={clockOffset}
+                />
+              </>
+            )}
+            <SoundControl player={sound.player} state={sound.state} volume />
+          </>
         )
+      }
+      banner={
+        running ? (
+          <>
+            {teacherMode && (
+              <HostTimeBar
+                startedAt={session.questionStartedAt}
+                endsAt={session.questionEndsAt}
+                clockOffset={clockOffset}
+              />
+            )}
+            {notices}
+          </>
+        ) : undefined
       }
       footer={
         <div
           ref={controlsRef}
-          style={{
-            display: 'flex',
-            gap: 12,
-            flexWrap: 'wrap',
-            justifyContent: 'flex-end',
-            width: '100%',
-          }}
+          className={styles.hostFoot}
+          style={running ? undefined : { justifyContent: 'flex-end' }}
         >
+          {running && (
+            <div className={styles.hostProgress}>
+              <span className={styles.answeredCount}>
+                <b>{progressValue}</b>
+                <span className="muted">
+                  {teacherMode
+                    ? t('running.answeredTail', { total: progressTotal })
+                    : t('running.doneTail', { total: progressTotal })}
+                </span>
+              </span>
+              <div
+                className={`bar ${styles.hostBar}`}
+                aria-hidden="true"
+                style={teacherMode ? undefined : { width: 220 }}
+              >
+                <span
+                  style={{
+                    width: `${progressTotal ? Math.round((progressValue / progressTotal) * 100) : 0}%`,
+                    background: teacherMode
+                      ? 'var(--primary)'
+                      : 'var(--choice-d)',
+                  }}
+                />
+              </div>
+            </div>
+          )}
           {session.status === 'WAITING' && (
             <Button
               disabled={busy || !!error || people.length === 0}
@@ -424,22 +753,34 @@ export default function RealHostLive() {
               {t('action.start')}
             </Button>
           )}
-          {session.status === 'RUNNING' &&
-            session.advanceMode === 'TEACHER' && (
-              <Button
-                disabled={busy || !!error || session.currentIndex === null}
-                onClick={() => {
-                  const index = session.currentIndex;
-                  if (index === null) return;
-                  if (secondsUntil(session.questionEndsAt, clockOffset) > 0)
-                    setConfirmation({ kind: 'next', fromIndex: index });
-                  else void act(() => liveApi.next(sid, index));
-                }}
-              >
-                {t('action.next')}
-              </Button>
-            )}
-          {session.status !== 'ENDED' && (
+          {running && (
+            <Button
+              variant="secondary"
+              size={teacherMode ? 'md' : 'lg'}
+              icon={Flag}
+              disabled={busy || !!error}
+              onClick={() => setConfirmation({ kind: 'end' })}
+            >
+              {t('action.end')}
+            </Button>
+          )}
+          {running && teacherMode && (
+            <Button
+              size="lg"
+              disabled={busy || !!error || session.currentIndex === null}
+              onClick={() => {
+                const index = session.currentIndex;
+                if (index === null) return;
+                if (secondsUntil(session.questionEndsAt, clockOffset) > 0)
+                  setConfirmation({ kind: 'next', fromIndex: index });
+                else void act(() => liveApi.next(sid, index));
+              }}
+            >
+              {t('action.next')}
+              <Ic i={ArrowRight} size={18} />
+            </Button>
+          )}
+          {session.status === 'WAITING' && (
             <Button
               variant="quiet"
               disabled={busy || !!error}
@@ -465,6 +806,13 @@ export default function RealHostLive() {
           sound={sound}
           status={statusNote}
         />
+      ) : running ? (
+        <div
+          className={`${styles.hostStage} ${peopleShown ? styles.withPeople : ''}`}
+        >
+          {teacherMode ? questionView : autoView}
+          {peopleShown && peopleColumn}
+        </div>
       ) : (
         <div
           className={styles.hostGrid}
@@ -479,331 +827,94 @@ export default function RealHostLive() {
         >
           <section className="card-host" style={{ padding: 28 }}>
             <p className="sm" style={{ marginBottom: 16 }}>
-              {session.kind === 'CLASS'
-                ? t('info.classKind')
-                : t('info.openKind')}
-              {' · '}
-              {session.advanceMode === 'AUTO'
-                ? t('info.autoMode')
-                : t('info.teacherMode')}
-              {' · '}
-              {t('info.perQuestion', { seconds: session.questionDuration })}
-              {session.speedScoring ? ` · ${t('info.speedScoring')}` : ''}
+              {sessionInfo}
             </p>
-            {session.status === 'RUNNING' ? (
-              <>
-                <h2>
-                  {session.advanceMode === 'AUTO'
-                    ? t('running.roomProgress')
-                    : t('running.questionOf', {
-                        n: (session.currentIndex ?? 0) + 1,
-                        total: session.questionCount,
-                      })}
-                </h2>
-                {session.advanceMode === 'TEACHER' && (
-                  <p>
-                    <SecondsLeft
-                      endsAt={session.questionEndsAt}
-                      clockOffset={clockOffset}
-                    />
-                    {' — '}
-                    {t('running.answered', {
-                      answered: session.answeredCount,
-                      total: people.length,
-                    })}
-                  </p>
-                )}
-                {session.advanceMode === 'AUTO' && (
-                  <p>
-                    {t('running.autoInfo', {
-                      done: people.filter((person) => person.finished).length,
-                      total: people.length,
-                    })}
-                  </p>
-                )}
-                {question && (
-                  <>
-                    <h3>{question.text}</h3>
-                    {results && results.index === question.index && (
-                      <section aria-label={t('stats.label')}>
-                        <p>{t('stats.answers', { count: results.total })}</p>
-                        {results.counts.map((count, index) => (
-                          <div key={index} style={{ padding: 8 }}>
-                            <span>
-                              {String.fromCharCode(65 + index)}: {count} (
-                              {results.total
-                                ? Math.round((count / results.total) * 100)
-                                : 0}
-                              %)
-                            </span>
-                            <meter
-                              aria-label={t('stats.share', { n: index + 1 })}
-                              min={0}
-                              max={Math.max(1, results.total)}
-                              value={count}
-                              style={{ width: '100%' }}
-                            />
-                          </div>
-                        ))}
-                        {results.distribution.map((item) => (
-                          <div key={item.label} style={{ padding: 8 }}>
-                            <p>
-                              {item.label}: {item.count}
-                            </p>
-                            <meter
-                              aria-label={item.label}
-                              min={0}
-                              max={Math.max(1, results.total)}
-                              value={item.count}
-                              style={{ width: '100%' }}
-                            />
-                          </div>
-                        ))}
-                        {results.type === 'OPEN_ENDED' && (
-                          <>
-                            <Button
-                              variant="secondary"
-                              onClick={() => setReviewingAnswers(true)}
-                            >
-                              {t('stats.review')}
-                            </Button>{' '}
-                            <Button
-                              variant="soft"
-                              onClick={() =>
-                                setShowResponses((previous) => !previous)
-                              }
-                            >
-                              {showResponses
-                                ? t('stats.hideOnScreen')
-                                : t('stats.showOnScreen')}
-                            </Button>
-                            {showResponses && (
-                              <ul>
-                                {results.responses
-                                  .filter((response) => !response.hidden)
-                                  .map((response) => (
-                                    <li key={response.participantId}>
-                                      {response.text}
-                                    </li>
-                                  ))}
-                              </ul>
-                            )}
-                          </>
-                        )}
-                      </section>
-                    )}
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns:
-                          'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
-                        gap: 20,
-                        marginTop: 24,
-                      }}
-                    >
-                      {('options' in question
-                        ? question.options
-                        : question.type === 'TRUE_FALSE'
-                          ? [t('running.true'), t('running.false')]
-                          : 'items' in question
-                            ? question.items
-                            : 'left' in question
-                              ? question.left
-                              : []
-                      ).map((choice, i) => (
-                        <HostChoice
-                          key={i}
-                          letter={(['a', 'b', 'c', 'd'] as const)[i % 4]}
-                          label={String.fromCharCode(65 + i)}
-                        >
-                          {choice}
-                        </HostChoice>
-                      ))}
-                    </div>
-                  </>
-                )}
-                {boardToggle}
-              </>
+            <IllBoatAshore size={150} />
+            <h2>{t('ended.title')}</h2>
+            <p>{t('ended.joined', { count: people.length })}</p>
+            {boardToggle}
+            {boardHidden ? (
+              <p style={{ marginTop: 16 }}>{t('board.hidden')}</p>
+            ) : board ? (
+              <HostLeaderboard board={board} />
+            ) : boardError ? (
+              <div role="alert" style={{ marginTop: 16 }}>
+                <p>{boardError}</p>
+                <Button
+                  variant="secondary"
+                  onClick={() => setBoardAttempt((n) => n + 1)}
+                >
+                  {tc('action.retry')}
+                </Button>
+              </div>
             ) : (
-              <>
-                <IllBoatAshore size={150} />
-                <h2>{t('ended.title')}</h2>
-                <p>{t('ended.joined', { count: people.length })}</p>
-                {boardToggle}
-                {boardHidden ? (
-                  <p style={{ marginTop: 16 }}>{t('board.hidden')}</p>
-                ) : board ? (
-                  <HostLeaderboard board={board} />
-                ) : boardError ? (
-                  <div role="alert" style={{ marginTop: 16 }}>
-                    <p>{boardError}</p>
-                    <Button
-                      variant="secondary"
-                      onClick={() => setBoardAttempt((n) => n + 1)}
-                    >
-                      {tc('action.retry')}
-                    </Button>
-                  </div>
-                ) : (
-                  <p role="status" style={{ marginTop: 16 }}>
-                    {t('board.loading')}
-                  </p>
-                )}
-                <div className={styles.actions} style={{ marginTop: 24 }}>
-                  {tournamentId ? (
-                    <>
-                      <Button to={P.tournament(tournamentId)}>
-                        {t('backToTournament')}
-                      </Button>
-                      <Button variant="secondary" to={P.report(`live_${sid}`)}>
-                        {t('action.viewReport')}
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button to={P.report(`live_${sid}`)}>
-                        {t('action.viewReport')}
-                      </Button>
-                      <Button variant="secondary" to={P.enter}>
-                        {t('home')}
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </>
+              <p role="status" style={{ marginTop: 16 }}>
+                {t('board.loading')}
+              </p>
             )}
+            <div className={styles.actions} style={{ marginTop: 24 }}>
+              {tournamentId ? (
+                <>
+                  <Button to={P.tournament(tournamentId)}>
+                    {t('backToTournament')}
+                  </Button>
+                  <Button variant="secondary" to={P.report(`live_${sid}`)}>
+                    {t('action.viewReport')}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button to={P.report(`live_${sid}`)}>
+                    {t('action.viewReport')}
+                  </Button>
+                  <Button variant="secondary" to={P.enter}>
+                    {t('home')}
+                  </Button>
+                </>
+              )}
+            </div>
             {statusNote}
           </section>
           <section className="card-host" style={{ padding: 24 }}>
-            {reviewingAnswers && results && (
-              <Dialog
-                title={t('moderate.title')}
-                onClose={() => setReviewingAnswers(false)}
-              >
-                {results.responses.map((response) => (
-                  <div key={response.participantId}>
-                    <p>{response.text}</p>
-                    <Button
-                      variant="secondary"
-                      disabled={busy}
-                      onClick={() =>
-                        void act(async () => {
-                          await liveApi.moderate(
-                            sid,
-                            results.index,
-                            response.participantId,
-                            !response.hidden,
-                          );
-                          setResults(
-                            await liveApi.questionResults(sid, results.index),
-                          );
-                        })
-                      }
-                    >
-                      {response.hidden
-                        ? t('moderate.show')
-                        : t('moderate.hide')}
-                    </Button>
-                  </div>
-                ))}
-              </Dialog>
-            )}
-            {session.advanceMode === 'AUTO' && (
-              <section>
-                <h2>{t('stats.byQuestion')}</h2>
-                <label>
-                  {t('stats.pickLocked')}{' '}
-                  <select
-                    aria-label={t('stats.selectLabel')}
-                    defaultValue=""
-                    onChange={(event) => {
-                      const index = Number(event.target.value);
-                      void liveApi
-                        .questionResults(sid, index)
-                        .then(setResults)
-                        .catch(handleError);
-                    }}
-                  >
-                    <option value="" disabled>
-                      {t('stats.pick')}
-                    </option>
-                    {Array.from(
-                      { length: session.questionCount },
-                      (_, index) => (
-                        <option key={index} value={index}>
-                          {t('stats.questionN', { n: index + 1 })}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                </label>
-                {results && (
-                  <>
-                    <p>
-                      {t('stats.questionAnswers', {
-                        n: results.index + 1,
-                        count: results.total,
-                      })}
-                    </p>
-                    {results.counts.map((count, index) => (
-                      <p key={index}>
-                        {String.fromCharCode(65 + index)}: {count} (
-                        {results.total
-                          ? Math.round((count / results.total) * 100)
-                          : 0}
-                        %)
-                      </p>
-                    ))}
-                    {results.distribution.map((item) => (
-                      <div key={item.label} style={{ padding: 8 }}>
-                        <p>
-                          {item.label}: {item.count}
-                        </p>
-                        <meter
-                          aria-label={item.label}
-                          min={0}
-                          max={Math.max(1, results.total)}
-                          value={item.count}
-                          style={{ width: '100%' }}
-                        />
-                      </div>
-                    ))}
-                    {results.type === 'OPEN_ENDED' && (
-                      <>
-                        <Button
-                          variant="secondary"
-                          onClick={() => setReviewingAnswers(true)}
-                        >
-                          {t('stats.review')}
-                        </Button>
-                        <Button
-                          variant="soft"
-                          onClick={() => setShowResponses((value) => !value)}
-                        >
-                          {t('stats.toggleApproved')}
-                        </Button>
-                        {showResponses && (
-                          <ul>
-                            {results.responses
-                              .filter((response) => !response.hidden)
-                              .map((response) => (
-                                <li key={response.participantId}>
-                                  {response.text}
-                                </li>
-                              ))}
-                          </ul>
-                        )}
-                      </>
-                    )}
-                  </>
-                )}
-              </section>
-            )}
+            {session.advanceMode === 'AUTO' && autoStats}
             <h2>{t('people.title')}</h2>
             {rosterError && <p role="alert">{rosterError}</p>}
             {people.length === 0 && <p>{t('people.empty')}</p>}
             <ul style={{ listStyle: 'none', padding: 0 }}>{personRows}</ul>
           </section>
+        </div>
+      )}
+      {reviewingAnswers && results && (
+        <div style={{ color: 'var(--ink)' }}>
+          <Dialog
+            title={t('moderate.title')}
+            onClose={() => setReviewingAnswers(false)}
+          >
+            {results.responses.map((response) => (
+              <div key={response.participantId}>
+                <p>{response.text}</p>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(async () => {
+                      await liveApi.moderate(
+                        sid,
+                        results.index,
+                        response.participantId,
+                        !response.hidden,
+                      );
+                      setResults(
+                        await liveApi.questionResults(sid, results.index),
+                      );
+                    })
+                  }
+                >
+                  {response.hidden ? t('moderate.show') : t('moderate.hide')}
+                </Button>
+              </div>
+            ))}
+          </Dialog>
         </div>
       )}
       {kickCandidate && session.status === 'WAITING' && (
@@ -952,11 +1063,26 @@ function HostLeaderboard({ board }: { board: LeaderboardView }) {
   );
 }
 
-/**
- * Đồng hồ đếm ngược của câu đang mở. Tự đếm mỗi 250 ms trong component riêng để chỉ dòng chữ này vẽ lại, không
- * kéo cả màn chủ phiên và danh sách người tham gia vẽ lại 4 lần mỗi giây (SCRUM-289).
- */
-function SecondsLeft({
+/** Thời gian còn lại (ms) tới mốc khoá câu theo giờ máy chủ. */
+function msUntil(endsAt: string | null, clockOffset: number) {
+  if (!endsAt || typeof performance === 'undefined') return 0;
+  return Math.max(0, Date.parse(endsAt) - performance.now() - clockOffset);
+}
+
+/** Tự đếm mỗi 250 ms trong component dùng nó, để chỉ đồng hồ vẽ lại, không kéo cả màn chủ phiên (SCRUM-289). */
+function useRemaining(endsAt: string | null, clockOffset: number) {
+  const [ms, setMs] = useState(() => msUntil(endsAt, clockOffset));
+  useEffect(() => {
+    const tick = () => setMs(msUntil(endsAt, clockOffset));
+    tick();
+    const clock = setInterval(tick, 250);
+    return () => clearInterval(clock);
+  }, [endsAt, clockOffset]);
+  return ms;
+}
+
+/** Đồng hồ mm:ss 40px ở đầu trang màn chiếu (T-06); hết giờ thì chữ xám. */
+function HostClock({
   endsAt,
   clockOffset,
 }: {
@@ -964,18 +1090,41 @@ function SecondsLeft({
   clockOffset: number;
 }) {
   const t = useT(bLiveHost);
-  const [seconds, setSeconds] = useState(() =>
-    typeof performance === 'undefined' ? 0 : secondsUntil(endsAt, clockOffset),
+  const seconds = Math.ceil(useRemaining(endsAt, clockOffset) / 1000);
+  return (
+    <span
+      role="timer"
+      aria-label={
+        seconds > 0
+          ? t('running.secondsLeft', { seconds })
+          : t('running.timeUp')
+      }
+      className={`${styles.hostClock} ${seconds === 0 ? styles.hostClockOut : ''}`}
+    >
+      {`${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(
+        seconds % 60,
+      ).padStart(2, '0')}`}
+    </span>
   );
-  useEffect(() => {
-    const tick = () => setSeconds(secondsUntil(endsAt, clockOffset));
-    tick();
-    const clock = setInterval(tick, 250);
-    return () => clearInterval(clock);
-  }, [endsAt, clockOffset]);
-  return seconds > 0
-    ? t('running.secondsLeft', { seconds })
-    : t('running.timeUp');
+}
+
+/** Thanh thời gian còn lại cao 6px ngay dưới đầu trang màn chiếu. */
+function HostTimeBar({
+  startedAt,
+  endsAt,
+  clockOffset,
+}: {
+  startedAt: string | null;
+  endsAt: string | null;
+  clockOffset: number;
+}) {
+  const t = useT(bLiveHost);
+  const remaining = useRemaining(endsAt, clockOffset);
+  const total =
+    startedAt && endsAt ? Date.parse(endsAt) - Date.parse(startedAt) : 0;
+  return (
+    <TimeBar remaining={remaining} total={total} label={t('running.timeBar')} />
+  );
 }
 
 /**

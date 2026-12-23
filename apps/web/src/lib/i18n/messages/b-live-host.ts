@@ -87,7 +87,12 @@ export const bLiveHost = defineMessages(
       questionOf: 'Câu {n} / {total}',
       secondsLeft: 'Còn {seconds} giây',
       timeUp: 'Hết giờ, đã khóa nhận đáp án',
-      answered: '{answered}/{total} đã trả lời',
+      answeredTail: '/{total} đã trả lời',
+      doneTail: '/{total} đã làm xong',
+      timeBar: 'Thời gian còn lại',
+      trueKey: 'Đ',
+      falseKey: 'S',
+      correctMark: 'Đáp án đúng',
       autoInfo:
         'Người tham gia tự chuyển câu sau khi trả lời hoặc hết giờ. {done}/{total} người đã hoàn tất. Phiên tự kết thúc khi tất cả hoàn tất.',
       true: 'Đúng',
@@ -95,6 +100,8 @@ export const bLiveHost = defineMessages(
     },
     stats: {
       label: 'Thống kê câu hỏi',
+      gridLabel: 'Các lựa chọn và số người chọn',
+      choiceCount: '{count} người chọn {key}',
       answers: '{count} câu trả lời',
       share: 'Tỷ lệ đáp án {n}',
       review: 'Duyệt câu trả lời',
@@ -119,6 +126,7 @@ export const bLiveHost = defineMessages(
     },
     people: {
       title: 'Người tham gia',
+      toggle: '{count} người, danh sách người tham gia',
       empty: 'Chưa có ai vào phòng.',
       matched: 'Đã gắn MSSV {id}',
       ignored: 'Đã bỏ qua',
@@ -273,7 +281,12 @@ export const bLiveHost = defineMessages(
       questionOf: 'Question {n} / {total}',
       secondsLeft: '{seconds}s left',
       timeUp: "Time's up. Answers locked",
-      answered: '{answered}/{total} answered',
+      answeredTail: '/{total} answered',
+      doneTail: '/{total} finished',
+      timeBar: 'Time left',
+      trueKey: 'T',
+      falseKey: 'F',
+      correctMark: 'Correct answer',
       autoInfo:
         'Players move on after answering or when time runs out. {done}/{total} finished. The session ends when everyone is done.',
       true: 'True',
@@ -281,6 +294,9 @@ export const bLiveHost = defineMessages(
     },
     stats: {
       label: 'Question stats',
+      gridLabel: 'Answer choices and picks',
+      choiceCount:
+        '{count, plural, one {# player} other {# players}} picked {key}',
       answers: 'Answers: {count}',
       share: 'Answer {n} share',
       review: 'Review answers',
@@ -305,6 +321,7 @@ export const bLiveHost = defineMessages(
     },
     people: {
       title: 'Players',
+      toggle: '{count} in room, player list',
       empty: 'No one has joined yet.',
       matched: 'Linked to student ID {id}',
       ignored: 'Skipped',
