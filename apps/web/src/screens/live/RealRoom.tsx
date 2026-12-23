@@ -70,6 +70,7 @@ import { isApiError } from '@classail/web-core/api';
 import { common, tr, useT } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { correctAnswerText, nextRetryDelay } from './outcome';
+import { roomNotice } from './roomNotice';
 import { useSoundPlayer } from '@/lib/sound/useSound';
 import { PLAYER_SOUNDS } from './liveSounds';
 import { SoundControl } from './SoundControl';
@@ -495,6 +496,13 @@ export default function RealRoom() {
 
   const retry = () =>
     void refresh().catch(() => setError(tr(bLivePlayer, 'room.connectRetry')));
+  // Màn trạng thái chỉ hiện một thông báo kết nối; đang lỗi thì ẩn nội dung phòng đã cũ (SCRUM-390).
+  const { notice, showBody } = roomNotice({
+    error,
+    connected,
+    kicked: state.kicked,
+    status: state.status,
+  });
 
   // G-03 (chốt 18/12/2026): câu đang mở dùng khung riêng cao đúng một màn, không cuộn. Đồng hồ ở đầu trang, câu hỏi ở
   // phần trên, lưới lựa chọn 2×2 cao 40% màn ở phần dưới, nút gửi hoặc thông báo trạng thái ở chân trang.
@@ -673,13 +681,15 @@ export default function RealRoom() {
         <p role="status" className="sr-only">
           {announcement}
         </p>
-        {!connected && !state.kicked && state.status !== 'ENDED' && (
-          <p role="status">{t('room.fallbackSync')}</p>
+        {notice === 'fallback' && (
+          <p role="status" className={styles.statusNoticeText}>
+            {t('room.fallbackSync')}
+          </p>
         )}
-        {error && (
-          <div role="alert" style={{ width: '100%', textAlign: 'center' }}>
+        {notice === 'error' && (
+          <div role="alert" className={styles.statusNotice}>
             <IllOffline size={120} />
-            <p>{error}</p>
+            <p className={styles.statusNoticeText}>{error}</p>
             <Button
               variant="secondary"
               disabled={busy}
@@ -693,7 +703,7 @@ export default function RealRoom() {
             </Button>
           </div>
         )}
-        {state.kicked ? (
+        {!showBody ? null : state.kicked ? (
           <>
             <IllSchoolBag size={120} />
             <h1 className={styles.statusTitle}>{t('room.kickedTitle')}</h1>
