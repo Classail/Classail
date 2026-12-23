@@ -96,9 +96,31 @@ export async function signInWithPassword(
   return data;
 }
 
+export type OAuthProvider = 'google' | 'azure';
+
+/**
+ * Nhà cung cấp đã bật trên dự án Supabase đang dùng chưa, đọc từ cấu hình công khai của Supabase Auth. Hỏi trước khi
+ * gọi `signInWithOAuth`: hàm đó chuyển trang ngay, nhà cung cấp chưa bật thì người dùng gặp trang lỗi JSON của Supabase
+ * (SCRUM-388). Không đọc được cấu hình thì ném lỗi.
+ */
+export async function isOAuthProviderEnabled(
+  provider: OAuthProvider,
+): Promise<boolean> {
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error(tr(aAuth, 'error.supabaseNotConfigured'));
+  }
+  const res = await fetch(new URL('/auth/v1/settings', supabaseUrl).href, {
+    headers: { apikey: supabaseKey },
+  });
+  if (!res.ok) throw new Error(`Supabase Auth settings ${res.status}`);
+  const settings: { external?: Partial<Record<OAuthProvider, boolean>> } =
+    await res.json();
+  return settings.external?.[provider] === true;
+}
+
 /** Bắt đầu đăng nhập hoặc đăng ký bằng Google/Microsoft (F65, BR-TEA-01). */
 export async function signInWithOAuth(
-  provider: 'google' | 'azure',
+  provider: OAuthProvider,
   returnTo?: string,
 ) {
   const sb = getSupabase();
