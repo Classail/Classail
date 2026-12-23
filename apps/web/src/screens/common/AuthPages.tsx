@@ -430,6 +430,7 @@ export function RegisterPage() {
   const captcha = useCaptcha();
   const t = useT(aAuth);
   const tp = useT(gPrivacy);
+  const mobile = useIsMobile();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -467,6 +468,15 @@ export function RegisterPage() {
     }
   };
 
+  // Gợi ý đăng ký tổ chức (A-01): desktop ở cuối form cạnh liên kết Đăng nhập; mobile ngay dưới nút Tạo tài khoản,
+  // trong phần cuộn, vì thanh đáy chỉ giữ liên kết Đăng nhập (C-02 mobile).
+  const orgHint = (
+    <p className="sm muted" style={{ textAlign: 'center' }}>
+      {t('register.orgBefore')}{' '}
+      <Link to={P.orgCreate}>{t('register.orgLink')}</Link>.
+    </p>
+  );
+
   return (
     <Frame
       art
@@ -480,10 +490,7 @@ export function RegisterPage() {
               {t('register.signIn')}
             </Link>
           </p>
-          <p className="sm muted" style={{ textAlign: 'center' }}>
-            {t('register.orgBefore')}{' '}
-            <Link to={P.orgCreate}>{t('register.orgLink')}</Link>.
-          </p>
+          {!mobile && orgHint}
         </div>
       }
     >
@@ -529,6 +536,7 @@ export function RegisterPage() {
           <Link to="/terms">{tp('register.terms')}</Link> {tp('register.and')}{' '}
           <Link to="/privacy">{tp('register.privacy')}</Link>.
         </p>
+        {mobile && orgHint}
       </form>
     </Frame>
   );

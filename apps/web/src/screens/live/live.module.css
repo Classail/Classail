@@ -318,3 +318,11 @@
     flex: none;
   }
 }
+
+/* Kết thúc Phòng Live của khách trên điện thoại (chốt 18/12/2026): nút Tải lại kết quả và Về trang đầu trải hết hàng,
+   mỗi nút một hàng. */
+@media (max-width: 767.98px) {
+  .endAction {
+    width: 100%;
+  }
+}

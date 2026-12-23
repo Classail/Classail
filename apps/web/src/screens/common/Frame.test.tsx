@@ -117,6 +117,33 @@ describe('Frame: các khung khác giữ nguyên', () => {
     expect(screen.queryByTestId('public-shell')).not.toBeInTheDocument();
   });
 
+  it('mobile có art: chân trang pháp lý ở cuối nội dung, trên thanh nút đáy', () => {
+    mobile = true;
+    const { container } = renderAuth(true);
+    const main = screen.getByRole('main');
+    const foot = main.querySelector('footer.auth-foot');
+    expect(foot).not.toBeNull();
+    expect(main.lastElementChild).toBe(foot);
+    expect(
+      within(foot as HTMLElement)
+        .getAllByRole('link')
+        .map((a) => [a.textContent, a.getAttribute('href')]),
+    ).toEqual([
+      [tr(gPrivacy, 'footer.terms'), '/terms'],
+      [tr(gPrivacy, 'footer.privacy'), '/privacy'],
+      [tr(gHelp, 'footer'), P.help()],
+    ]);
+    // Thanh nút đáy (footer của trang) vẫn đứng sau main, chỉ chứa hành động.
+    expect(main.nextElementSibling).toHaveTextContent('Đăng ký');
+    expect(container.querySelectorAll('.auth-foot')).toHaveLength(1);
+  });
+
+  it('mobile không có art (lỗi, quên mật khẩu…) không thêm chân trang pháp lý', () => {
+    mobile = true;
+    const { container } = renderAuth(false);
+    expect(container.querySelector('.auth-foot')).toBeNull();
+  });
+
   it('nền bốn mùa chỉ ở cột form desktop, nằm trong khung, không ở khối xanh', () => {
     const { container } = renderAuth(true);
     const season = container.querySelector('.auth-season');
@@ -158,7 +185,9 @@ describe('Frame: khung trượt xuống khi vào trang đăng nhập, đăng ký
     expect(sliding(container)).toHaveLength(1);
     expect(root).toContainElement(screen.getByRole('banner'));
     expect(root).toContainElement(screen.getByRole('main'));
-    expect(root).toContainElement(screen.getByRole('contentinfo'));
+    // Thanh nút đáy và chân trang pháp lý trong nội dung.
+    for (const foot of screen.getAllByRole('contentinfo'))
+      expect(root).toContainElement(foot);
   });
 
   it('trang không có art (lỗi, quên mật khẩu…) không trượt', () => {

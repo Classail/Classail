@@ -34,7 +34,7 @@ import {
 /**
  * S-01 Trang chính người học: bài được giao (GET /me/assignments) và lớp của tôi (GET /me/classes). Máy tính: đầu
  * trang là dải sóng có lời chào, tên và số bài đang mở (không có dòng phụ khi đang tải hay lỗi); điện thoại giữ khối
- * chào ở đầu cột.
+ * chào ở đầu cột, dưới tên là cùng dòng tóm tắt số bài đang mở.
  */
 export function Home() {
   const [classFilter, setClassFilter] = useState('all');
@@ -79,15 +79,18 @@ export function Home() {
       {ts('join.pinTitle')}
     </Button>
   );
-  const greeting = mobile && (
-    <>
-      <div>
-        <p className="sm muted">{t('home.hello')}</p>
-        <h1 className="h3">{me?.name}</h1>
-      </div>
-      {pin}
-    </>
-  );
+  // Điện thoại: dòng tóm tắt dưới tên cùng chữ với dải sóng máy tính (S-01, S-01 rỗng); không có khi đang tải.
+  const greeting = (summary?: string) =>
+    mobile && (
+      <>
+        <div>
+          <p className="sm muted">{t('home.hello')}</p>
+          <h1 className="h3">{me?.name}</h1>
+          {summary && <p className="sm muted">{summary}</p>}
+        </div>
+        {pin}
+      </>
+    );
   // Lối tắt sang giao diện Giáo viên chỉ hiện khi tài khoản được dùng giao diện đó (RB-43).
   const teach = me?.modes.includes('teacher') && (
     <section
@@ -143,7 +146,7 @@ export function Home() {
   if (q.state === 'loading')
     return shell(
       <>
-        {greeting}
+        {greeting()}
         <SkelCards n={3} />
       </>,
     );
@@ -161,7 +164,7 @@ export function Home() {
   if (q.state === 'empty')
     return shell(
       <>
-        {greeting}
+        {greeting(t('home.noneAssignedYet'))}
         <EmptyState
           illustration={<IllNoAssignments />}
           title={t('home.emptyTitle')}
@@ -202,7 +205,7 @@ export function Home() {
   });
   return shell(
     <>
-      {greeting}
+      {greeting(waveSub)}
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span className="label">{t('home.assigned')}</span>
         <div

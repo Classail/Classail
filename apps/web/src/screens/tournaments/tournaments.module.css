@@ -26,6 +26,12 @@
 .learnerHead p {
   max-width: 64ch;
 }
+/* Khung mobile của LearnerShell đã cách các khối 16px. */
+@media (max-width: 767.98px) {
+  .learnerHead {
+    margin-bottom: 0;
+  }
+}
 
 .scope {
   display: inline-flex;
@@ -45,6 +51,23 @@
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 24px;
+}
+/* Điện thoại: chip cao 44 (clay.css) trên một hàng, cuộn ngang tới sát mép phải màn. */
+@media (max-width: 767.98px) {
+  .filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -16px 0 0;
+    padding-right: 16px;
+    scrollbar-width: none;
+  }
+  .filters::-webkit-scrollbar {
+    display: none;
+  }
+  .filters > * {
+    flex: none;
+    white-space: nowrap;
+  }
 }
 
 .group + .group {
@@ -87,6 +110,11 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+/* Máy tính: nhãn và nút nằm chung một hàng bên phải. */
+.rowBadges,
+.rowButtons {
+  display: contents;
+}
 
 /* Dải vòng: mỗi vòng một đoạn, đã xong tô đặc, đang chạy viền đậm, chưa mở để trống. */
 .track {
@@ -108,12 +136,35 @@
   box-shadow: inset 0 0 0 2px var(--sea-sky);
 }
 
-@media (max-width: 640px) {
+/* Điện thoại: thẻ một cột; nhãn một hàng, nút một hàng riêng chia đều chiều ngang. */
+@media (max-width: 767.98px) {
+  .group + .group {
+    margin-top: 4px;
+  }
   .row {
     grid-template-columns: 1fr;
+    padding: 16px;
   }
   .rowSide {
-    justify-content: flex-start;
+    display: grid;
+    gap: 12px;
+    justify-content: stretch;
+  }
+  .rowBadges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .rowButtons {
+    display: flex;
+    gap: 10px;
+  }
+  .rowButtons > * {
+    flex: 1 1 0;
+  }
+  .rowButtons > :only-child {
+    flex: none;
   }
 }
 
@@ -151,14 +202,32 @@
   align-items: center;
   gap: 4px;
 }
-@media (max-width: 640px) {
-  .fact + .fact {
-    border-left: 0;
-    border-top: 1.5px solid var(--border);
+/* Điện thoại: số liệu xếp dọc, mỗi dòng một số và nhãn đứng cạnh. */
+@media (max-width: 767.98px) {
+  .facts {
+    flex-direction: column;
+    padding: 4px 18px;
+    margin-bottom: 0;
   }
   .fact {
-    flex-basis: 100%;
-    padding: 12px 16px;
+    flex-basis: auto;
+    padding: 12px 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+  }
+  .fact + .fact {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .factValue {
+    font-size: 26px;
+    line-height: 32px;
+  }
+  .factStatus {
+    align-items: center;
+    padding: 14px 0;
   }
 }
 
@@ -177,8 +246,22 @@
   min-width: 0;
 }
 
+.meNote {
+  margin-bottom: 24px;
+}
 .panel {
   padding: 20px;
+}
+@media (max-width: 767.98px) {
+  .layout {
+    gap: 16px;
+  }
+  .panel {
+    padding: 16px;
+  }
+  .meNote {
+    margin-bottom: 0;
+  }
 }
 .panelHead {
   display: flex;
@@ -243,6 +326,29 @@
   gap: 4px;
   padding-top: 6px;
 }
+/* Điện thoại: danh sách vòng thẳng một cột, các vòng ngăn bằng đường kẻ, bỏ vòng tròn số. */
+@media (max-width: 767.98px) {
+  .round {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+  }
+  .round:last-child {
+    padding-bottom: 0;
+  }
+  .round:not(:last-child)::before,
+  .roundNo {
+    display: none;
+  }
+  .roundBody {
+    padding-top: 0;
+  }
+  .roundTitle h3 {
+    font-size: 16px;
+    line-height: 24px;
+  }
+}
 .roundTitle {
   display: flex;
   gap: 8px;
@@ -263,6 +369,12 @@
   overflow-x: auto;
   margin: 0 -20px;
   padding: 0 20px;
+}
+@media (max-width: 767.98px) {
+  .tableWrap {
+    margin: 0 -16px;
+    padding: 0 16px;
+  }
 }
 .num {
   text-align: right;
@@ -307,7 +419,7 @@
   font-variant-numeric: tabular-nums;
 }
 /* Điện thoại: bỏ cột từng vòng, ghi điểm từng vòng dưới tên để bảng không phải cuộn ngang. */
-@media (max-width: 640px) {
+@media (max-width: 767.98px) {
   .roundCol {
     display: none;
   }
@@ -417,6 +529,16 @@
   font-size: 24px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
+}
+/* Điện thoại: thẻ hết bề ngang, ô mã cao 52 (clay.css), chữ mã 22. */
+@media (max-width: 767.98px) {
+  .join {
+    max-width: none;
+    padding: 16px;
+  }
+  .codeInput input {
+    font-size: 22px;
+  }
 }
 .note {
   display: flex;

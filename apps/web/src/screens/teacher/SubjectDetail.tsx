@@ -14,6 +14,7 @@ import {
 import type {
   AssignmentDetail,
   ClassSummary,
+  CreateAssignmentRequest,
   QuizSummary,
   SubjectDetail as SubjectDetailView,
 } from '@classail/contracts';
@@ -35,6 +36,11 @@ import {
   toast,
 } from '@classail/ui';
 import { Gate } from './Gate';
+import { AssignmentSettingsFields } from './AssignmentSettingsFields';
+import {
+  DEFAULT_ASSIGNMENT_SETTINGS,
+  toAssignmentSettings,
+} from './assignmentSettings';
 import { quizApi } from './quizApi';
 import { subjectApi } from './subjectApi';
 import { liveApi } from '../live/api';
@@ -73,6 +79,10 @@ export default function SubjectDetail() {
   const [existingClassId, setExistingClassId] = useState('');
   const [selectedQuiz, setSelectedQuiz] = useState('');
   const [selectedClass, setSelectedClass] = useState('');
+  const [assignSettings, setAssignSettings] = useState(
+    DEFAULT_ASSIGNMENT_SETTINGS,
+  );
+  const [showAssignErrors, setShowAssignErrors] = useState(false);
   const t = useT(eSubject);
   const tc = useT(common);
   const terms = TERMS.map((value) => ({
@@ -121,6 +131,8 @@ export default function SubjectDetail() {
     if (kind === 'assign' || kind === 'live') {
       setSelectedQuiz(subject?.quizzes[0]?.id ?? '');
       setSelectedClass(classes[0]?.id ?? '');
+      setAssignSettings(DEFAULT_ASSIGNMENT_SETTINGS);
+      setShowAssignErrors(false);
     }
   };
 
@@ -255,11 +267,21 @@ export default function SubjectDetail() {
       setError(t('detail.pickBoth'));
       return;
     }
+    const settings = toAssignmentSettings(assignSettings);
+    if (!settings) {
+      setShowAssignErrors(true);
+      return;
+    }
     setBusy(true);
     try {
+      const body: CreateAssignmentRequest = {
+        quizId: selectedQuiz,
+        classId: selectedClass,
+        ...settings,
+      };
       const assignment = await api<AssignmentDetail>('/assignments', {
         method: 'POST',
-        body: { quizId: selectedQuiz, classId: selectedClass },
+        body,
       });
       toast(t('detail.assigned'));
       nav(P.assignment(assignment.id));
@@ -784,6 +806,15 @@ export default function SubjectDetail() {
             }))}
             onChange={(event) => setSelectedQuiz(event.target.value)}
           />
+          {dialog === 'assign' && (
+            <div style={{ marginTop: 16 }}>
+              <AssignmentSettingsFields
+                value={assignSettings}
+                onChange={setAssignSettings}
+                showErrors={showAssignErrors}
+              />
+            </div>
+          )}
         </Dialog>
       )}
     </TeacherShell>
