@@ -1,11 +1,18 @@
 /**
- * Bộ minh hoạ nét vẽ tay v3.0 "Biển" (canvas Aquora Design, trang Thương hiệu, nhóm "Bộ vẽ tay"; kế hoạch asset duyệt
- * 30/11/2026). Đồ vật lớp học Việt Nam và vài hình biển: thuyền gấp phẳng của logo 09/12 (không nét) trên sóng phấn.
- * Nét mực theo `--ink`, nền giấy theo `--surface`, khối màu đặc là màu vật liệu (`--ill-*`), nên tự đổi theo Sáng,
- * Tối và sân khấu. Lớp màu `il-f-*` (tô) và `il-s-*` (nét) ở styles/clay.css.
- * Đường nét chuyển nguyên từ các bảng vẽ tay trên canvas (màu đã đổi sang lớp `il-*`). Sửa hình thì sửa trên canvas
- * trước rồi chép lại đường nét vào đây, để canvas và code không lệch nhau.
- * Hình đi kèm tiêu đề và mô tả để aria-hidden (mặc định); hình mang nghĩa riêng thì truyền `label`.
+ * Bộ hình minh hoạ khối phẳng theo logo buồm bốn ô (canvas Classail Design bản 192, page Thương hiệu, artboard
+ * `Ill-Flat-2312`; chủ dự án duyệt 23/12/2026, thay bộ nét vẽ tay v3.0 "Biển"). Mỗi hình có một khối chính đậm (lớp a)
+ * và tối đa hai màu nhấn; không viền mực, không bóng, không gradient. Hình lặp lại dáng của logo: buồm phần tư chia 2×2,
+ * ô 2×2 như lưới đáp án Phòng Live, thân thuyền hình thang. Thuyền trong `IllPaperBoat` và `IllBoatAshore` vẫn là
+ * thuyền gấp phẳng 09/12 (`FLAT_BOAT` ở Brand.tsx).
+ *
+ * Màu theo lớp `il-f-*` (tô) và `il-s-*` (nét) ở styles/clay.css, đọc token `--ill-*` ở styles/tokens.css nên tự đổi
+ * theo Sáng, Tối và Sân khấu: `a` khối chính, `b` nhấn xanh, `c` nền mềm, `s` khối phụ, `d` vàng, `e` san hô (chỉ cho
+ * lỗi, hết giờ), `g` xanh lá (chỉ cho đã xong), `cw` đá trong khối, `on-a` chi tiết trên khối, `hole` ô khoét (màu nền
+ * nơi đặt hình), `ink` nét đậm trên nền vàng hoặc xanh lá (luôn #043042), `glint` vệt sáng trên giọt nước.
+ *
+ * Hình học chép nguyên từ canvas (tệp `ill-flat.json` của hộp thư design). Sửa hình thì sửa trên canvas trước rồi chép
+ * lại vào đây, để canvas và code không lệch nhau. Hình đi kèm tiêu đề và mô tả để aria-hidden (mặc định); hình mang nghĩa
+ * riêng thì truyền `label`.
  */
 
 import { FLAT_BOAT } from './Brand';
@@ -44,438 +51,178 @@ function Svg({
   );
 }
 
-/** Giọt nước rơi xuống, sóng phấn lan ra: đang tải. Đứng yên khi bật giảm chuyển động. */
+/**
+ * Thuyền gấp phẳng 09/12 (lưới 64, `FLAT_BOAT` ở Brand.tsx), chia đôi ở x = 32: nửa trái buồm và thân là khối chính,
+ * buồm phải nhấn xanh, thân phải khối phụ. `transform` đặt thuyền vào khung 100.
+ */
+function FlatBoat({ transform }: { transform: string }) {
+  return (
+    <g transform={transform}>
+      <polygon className="il-f-b" points={FLAT_BOAT.sail} />
+      <polygon className="il-f-a" points={FLAT_BOAT.sailLeft} />
+      <polygon className="il-f-s" points={FLAT_BOAT.hull} />
+      <polygon className="il-f-a" points={FLAT_BOAT.hullLeft} />
+    </g>
+  );
+}
+
+/** Giọt nước rơi xuống, sóng lan ra hai bên: đang tải. Đứng yên khi bật giảm chuyển động. */
 export function IllLoadingDrop({ size = 64, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
       <g className="aq-drop">
         <path
-          className="il-f-c"
-          d="M55 15 C50 23 37 37 37 49 A18 18 0 0 0 73 49 C73 37 60 23 55 15 Z"
+          className="il-f-b"
+          d="M50 12C61 29 71 42 71 57A21 21 0 0 1 29 57C29 42 39 29 50 12Z"
         />
         <path
-          className="il-f-paper il-s-ink"
-          d="M50 10 C45 18 32 32 32 44 A18 18 0 0 0 68 44 C68 32 55 18 50 10 Z"
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-s-steel"
-          d="M40.5 46 C40.5 41 42.5 37 45.5 34"
+          className="il-s-glint"
+          d="M38 56a12 12 0 0 1 4-10"
           fill="none"
-          strokeWidth={2.4}
+          strokeWidth={4.5}
           strokeLinecap="round"
         />
       </g>
-      <ellipse
-        className="il-s-ink aq-rip"
-        rx="14"
-        ry="4"
-        cx="50"
-        cy="84"
+      <path
+        className="il-s-a aq-rip"
+        d="M14 86C22 81 30 91 38 86M62 86C70 81 78 91 86 86"
         fill="none"
-        strokeWidth={2.6}
-      />
-      <ellipse
-        className="il-s-ink aq-rip aq-rip2"
-        rx="30"
-        ry="7.5"
-        cx="50"
-        cy="84"
-        fill="none"
-        strokeWidth={2.2}
-        strokeDasharray="5 7"
+        strokeWidth={4.5}
+        strokeLinecap="round"
       />
     </Svg>
   );
 }
 
-/**
- * Thuyền gấp phẳng của logo (lưới 64, `FLAT_BOAT` ở Brand.tsx), không nét, không khối lệch; màu theo token
- * `--ill-boat-*` (các tầng xanh trên nền sáng, màu logo trên nền tối, sân khấu và `.ill-on-deep`). Mỗi phần vẽ cả khối
- * bằng màu nửa phải rồi phủ nửa trái lên. Buồm và thân tách riêng để `IllMailBoat` vẽ phong bì xen giữa.
- */
-function BoatSail({ transform }: { transform: string }) {
-  return (
-    <g transform={transform}>
-      <polygon className="il-f-boat-sail-shade" points={FLAT_BOAT.sail} />
-      <polygon className="il-f-boat-sail" points={FLAT_BOAT.sailLeft} />
-    </g>
-  );
-}
-
-function BoatHull({ transform }: { transform: string }) {
-  return (
-    <g transform={transform}>
-      <polygon className="il-f-boat-hull-shade" points={FLAT_BOAT.hull} />
-      <polygon className="il-f-boat-hull" points={FLAT_BOAT.hullLeft} />
-    </g>
-  );
-}
-
-/** Đặt thuyền lưới 64 vào khung 100: x = 32 về x = 50, đáy thân về y = 74. */
-const BOAT_AT = 'translate(-1.2 -2.8) scale(1.6)';
-
-/** Thuyền gấp phẳng của logo trên nét sóng: hoạt động trống, kết quả của người học. */
+/** Thuyền gấp phẳng 09/12 (`FLAT_BOAT`) trên nét sóng: hoạt động trống, kết quả của người học. */
 export function IllPaperBoat({ size = 150, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <BoatSail transform={BOAT_AT} />
-      <BoatHull transform={BOAT_AT} />
+      <FlatBoat transform="translate(-1.2 -2.8) scale(1.6)" />
       <path
-        className="il-s-wave"
-        d="M4 86 C14 80 24 92 34 86 S54 80 64 86 S84 92 96 86"
+        className="il-s-b"
+        d="M8 89C16 83 24 95 32 89S48 83 56 89S72 95 80 89S92 85 96 87"
         fill="none"
-        strokeWidth={2.6}
+        strokeWidth={4.5}
         strokeLinecap="round"
       />
     </Svg>
   );
 }
 
-/** Ly trà đá: giảng viên đã xử lý hết việc. */
+/** Ly trà đá có ống hút và đá viên: giảng viên đã xử lý hết việc. */
 export function IllIcedTea({ size = 64, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <path className="il-f-c" d="M34 30 H78 L72 96 H40 Z" />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M28 24 H72 L66 90 H34 Z"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+      <path className="il-f-c" d="M26 20H74L67 90H33Z" />
+      <path className="il-f-d" d="M29.5 44H70.5L67 90H33Z" />
+      <rect
+        className="il-f-cw"
+        x="36"
+        y="50"
+        width="13"
+        height="13"
+        rx="3"
+        transform="rotate(-12 42 56)"
+      />
+      <rect
+        className="il-f-cw"
+        x="52"
+        y="58"
+        width="12"
+        height="12"
+        rx="3"
+        transform="rotate(10 58 64)"
+      />
+      <rect
+        className="il-f-cw"
+        x="40"
+        y="68"
+        width="11"
+        height="11"
+        rx="3"
+        transform="rotate(4 45 73)"
       />
       <path
-        className="il-s-ink"
-        d="M31 40 H69"
+        className="il-s-a"
+        d="M60 50L66 12H76"
         fill="none"
-        strokeWidth={2.2}
+        strokeWidth={5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path
-        className="il-s-ink"
-        d="M38 48 h11 v11 h-11 Z M52 56 h11 v11 h-11 Z M41 68 h10 v10 h-10 Z"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M58 24 L68 4"
-        fill="none"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <rect className="il-f-a" x="22" y="16" width="56" height="7" rx="3.5" />
     </Svg>
   );
 }
 
-/** Bông lau bảng: người học chưa nộp bài nào. */
+/** Bông lau bảng, vệt lau và bụi phấn: người học chưa nộp bài nào. */
 export function IllBoardEraser({ size = 88, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <rect className="il-f-y" x="22" y="40" width="62" height="22" rx="6" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="16"
-        y="34"
-        width="62"
-        height="22"
-        rx="6"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-ink" x="16" y="56" width="62" height="10" rx="3" />
+      <rect className="il-f-a" x="22" y="30" width="56" height="22" rx="7" />
+      <rect className="il-f-b" x="18" y="50" width="64" height="14" rx="4" />
       <path
-        className="il-s-ink"
-        d="M30 34 C30 24 64 24 64 34"
+        className="il-s-s"
+        d="M16 76C30 70 44 82 58 76S80 72 86 74"
         fill="none"
-        strokeWidth={3.2}
+        strokeWidth={5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <circle className="il-f-s" cx="26" cy="86" r="2.5" />
+      <circle className="il-f-s" cx="38" cy="88" r="2" />
+      <circle className="il-f-s" cx="70" cy="86" r="2.2" />
       <path
-        className="il-s-ink"
-        d="M12 84 C26 78 40 90 56 82"
+        className="il-s-d"
+        d="M84 22l4-4M86 30h6M78 16v-6"
         fill="none"
-        strokeWidth={2.2}
+        strokeWidth={3.5}
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeDasharray="4 5"
       />
-      <circle className="il-f-ink" cx="82" cy="76" r="1.8" />
-      <circle className="il-f-ink" cx="74" cy="82" r="1.6" />
-      <circle className="il-f-ink" cx="88" cy="86" r="1.5" />
     </Svg>
   );
 }
 
-/** Máy tính cầm tay: chưa có điểm được công bố. */
+/** Máy tính cầm tay, phím bằng vàng: chưa có điểm được công bố. */
 export function IllCalculator({ size = 88, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <rect className="il-f-c" x="32" y="14" width="48" height="80" rx="8" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="26"
-        y="8"
-        width="48"
-        height="80"
-        rx="8"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="33"
-        y="15"
-        width="34"
-        height="14"
-        rx="3"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M46 22 H62"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="34"
-        y="38"
-        width="8"
-        height="6"
-        rx="2"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="46"
-        y="38"
-        width="8"
-        height="6"
-        rx="2"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="58"
-        y="38"
-        width="8"
-        height="6"
-        rx="2"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="34"
-        y="50"
-        width="8"
-        height="6"
-        rx="2"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="46"
-        y="50"
-        width="8"
-        height="6"
-        rx="2"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="58"
-        y="50"
-        width="8"
-        height="6"
-        rx="2"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="34"
-        y="62"
-        width="8"
-        height="6"
-        rx="2"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="46"
-        y="62"
-        width="8"
-        height="6"
-        rx="2"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="58"
-        y="62"
-        width="8"
-        height="6"
-        rx="2"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="34"
-        y="74"
-        width="8"
-        height="6"
-        rx="2"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="46"
-        y="74"
-        width="8"
-        height="6"
-        rx="2"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-ink" x="58" y="74" width="8" height="6" rx="2" />
+      <rect className="il-f-a" x="24" y="8" width="52" height="84" rx="11" />
+      <rect className="il-f-c" x="32" y="16" width="36" height="18" rx="4" />
+      <rect className="il-f-on-a" x="54" y="22" width="10" height="6" rx="2" />
+      <rect className="il-f-s" x="32" y="40" width="10" height="8" rx="2.5" />
+      <rect className="il-f-s" x="45" y="40" width="10" height="8" rx="2.5" />
+      <rect className="il-f-s" x="58" y="40" width="10" height="8" rx="2.5" />
+      <rect className="il-f-s" x="32" y="52" width="10" height="8" rx="2.5" />
+      <rect className="il-f-s" x="45" y="52" width="10" height="8" rx="2.5" />
+      <rect className="il-f-s" x="58" y="52" width="10" height="8" rx="2.5" />
+      <rect className="il-f-s" x="32" y="64" width="10" height="8" rx="2.5" />
+      <rect className="il-f-s" x="45" y="64" width="10" height="8" rx="2.5" />
+      <rect className="il-f-s" x="32" y="76" width="10" height="8" rx="2.5" />
+      <rect className="il-f-s" x="45" y="76" width="10" height="8" rx="2.5" />
+      <rect className="il-f-d" x="58" y="64" width="10" height="20" rx="3" />
     </Svg>
   );
 }
 
-/** Bảng xanh vừa lau sạch: chưa có quiz. */
+/** Thẻ quiz 2×2 như lưới đáp án, dấu cộng vàng ở góc: chưa có quiz. */
 export function IllNoQuizzes({ size = 176, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
-      <rect
-        className="il-f-board"
-        x="26"
-        y="34"
-        width="160"
-        height="100"
-        rx="6"
-      />
-      <rect
-        className="il-s-ink"
-        x="20"
-        y="28"
-        width="160"
-        height="100"
-        rx="6"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-chalk"
-        d="M130 48 H170 M144 58 H170"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-chalk"
-        d="M38 56 C46 46 56 62 66 50"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-chalk"
-        d="M44 106 H118"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="7 8"
-      />
-      <rect className="il-f-y" x="30" y="132" width="154" height="7" rx="3" />
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-c" x="14" y="12" width="68" height="72" rx="14" />
+      <rect className="il-f-a" x="24" y="24" width="22" height="22" rx="6" />
+      <rect className="il-f-s" x="50" y="24" width="22" height="22" rx="6" />
+      <rect className="il-f-s" x="24" y="50" width="22" height="22" rx="6" />
+      <rect className="il-f-s" x="50" y="50" width="22" height="22" rx="6" />
+      <circle className="il-f-hole" cx="80" cy="80" r="16" />
+      <circle className="il-f-d" cx="80" cy="80" r="12" />
       <path
         className="il-s-ink"
-        d="M24 134 H180"
+        d="M80 74v12M74 80h12"
         fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="56"
-        y="124"
-        width="20"
-        height="7"
-        rx="3"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-y" x="122" y="118" width="36" height="9" rx="3" />
-      <rect
-        className="il-s-ink"
-        x="122"
-        y="118"
-        width="36"
-        height="9"
-        rx="3"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-ink" x="122" y="127" width="36" height="5" rx="2" />
-      <rect className="il-f-y" x="44" y="170" width="128" height="10" rx="3" />
-      <path
-        className="il-s-ink"
-        d="M36 166 H164 M48 166 V196 M152 166 V196"
-        fill="none"
-        strokeWidth={4.5}
+        strokeWidth={4}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -483,148 +230,28 @@ export function IllNoQuizzes({ size = 176, label }: IllProps) {
   );
 }
 
-/** Phòng học trống, hai dãy bàn gỗ chưa có ai: chưa có lớp. */
+/** Bảng có buồm bốn ô, hai dãy bàn trống: chưa có lớp. */
 export function IllNoClasses({ size = 176, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
-      <rect
-        className="il-f-board"
-        x="46"
-        y="20"
-        width="120"
-        height="40"
-        rx="4"
-      />
-      <rect
-        className="il-s-ink"
-        x="40"
-        y="14"
-        width="120"
-        height="40"
-        rx="4"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-a" x="12" y="14" width="76" height="48" rx="8" />
+      <path
+        className="il-f-cw"
+        d="M34 39.12V26A28 28 0 0 1 46.88 29.14V39.12Z"
       />
       <path
-        className="il-s-chalk"
-        d="M54 28 H84"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        className="il-f-cw"
+        d="M48.88 39.12V30.28A28 28 0 0 1 57.72 39.12Z"
       />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="44"
-        y="80"
-        width="50"
-        height="8"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <path className="il-f-cw" d="M34 41.12H46.88V54H34Z" />
+      <path className="il-f-cw" d="M48.88 54V41.12H58.86A28 28 0 0 1 62 54Z" />
+      <rect className="il-f-s" x="16" y="72" width="30" height="7" rx="3.5" />
+      <rect className="il-f-s" x="54" y="72" width="30" height="7" rx="3.5" />
       <path
-        className="il-s-ink"
-        d="M48 88 V108 M90 88 V108"
+        className="il-s-s"
+        d="M22 79v9M40 79v9M60 79v9M78 79v9"
         fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="106"
-        y="80"
-        width="50"
-        height="8"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M110 88 V108 M152 88 V108"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-y" x="28" y="130" width="72" height="10" rx="2" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="22"
-        y="124"
-        width="72"
-        height="10"
-        rx="2"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M28 134 V166 M88 134 V166"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M32 152 H84"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="7 8"
-      />
-      <rect className="il-f-y" x="112" y="130" width="72" height="10" rx="2" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="106"
-        y="124"
-        width="72"
-        height="10"
-        rx="2"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M112 134 V166 M172 134 V166"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M116 152 H168"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="7 8"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="166"
-        cy="180"
-        r="15"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M166 173 V187 M159 180 H173"
-        fill="none"
-        strokeWidth={4.5}
+        strokeWidth={4}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -635,64 +262,16 @@ export function IllNoClasses({ size = 176, label }: IllProps) {
 /** Cặp sách mở, bên trong trống: chưa có bài được giao. */
 export function IllNoAssignments({ size = 176, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
-      <rect
-        className="il-s-ink"
-        x="72"
-        y="8"
-        width="56"
-        height="60"
-        rx="6"
-        transform="rotate(-6 100 38)"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="7 8"
-      />
-      <rect className="il-f-g" x="48" y="94" width="120" height="88" rx="14" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="40"
-        y="86"
-        width="120"
-        height="88"
-        rx="14"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <path className="il-f-c" d="M22 40L30 16H70L78 40Z" />
+      <rect className="il-f-a" x="14" y="38" width="72" height="48" rx="10" />
+      <rect className="il-f-s" x="24" y="48" width="52" height="6" rx="3" />
+      <rect className="il-f-d" x="44" y="34" width="12" height="12" rx="3" />
       <path
-        className="il-f-paper il-s-ink"
-        d="M46 88 C46 62 60 52 80 52 H120 C140 52 154 62 154 88 Z"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M60 84 C62 70 72 64 84 64 H116 C128 64 138 70 140 84"
+        className="il-s-a"
+        d="M40 16V10H60V16"
         fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="92"
-        y="92"
-        width="16"
-        height="12"
-        rx="3"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M56 126 H144 M56 150 H144"
-        fill="none"
-        strokeWidth={3}
+        strokeWidth={5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -703,318 +282,87 @@ export function IllNoAssignments({ size = 176, label }: IllProps) {
 /** Lịch bloc, vài tờ bay ra: chưa có lịch sử. */
 export function IllNoHistory({ size = 176, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-c" x="16" y="26" width="56" height="60" rx="8" />
       <path
-        className="il-s-ink"
-        d="M84 26 L100 8 L116 26"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        className="il-f-a"
+        d="M16 34a8 8 0 0 1 8-8h40a8 8 0 0 1 8 8v8H16Z"
       />
-      <rect className="il-f-g" x="54" y="34" width="108" height="140" rx="8" />
+      <rect className="il-f-d" x="28" y="20" width="5" height="12" rx="2.5" />
+      <rect className="il-f-d" x="55" y="20" width="5" height="12" rx="2.5" />
+      <rect className="il-f-s" x="26" y="52" width="36" height="5" rx="2.5" />
+      <rect className="il-f-s" x="26" y="62" width="28" height="5" rx="2.5" />
+      <rect className="il-f-s" x="26" y="72" width="20" height="5" rx="2.5" />
       <rect
-        className="il-f-paper il-s-ink"
-        x="46"
-        y="26"
-        width="108"
-        height="140"
-        rx="8"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-ink" x="46" y="26" width="108" height="26" rx="8" />
-      <circle className="il-f-paper" cx="72" cy="39" r="4" />
-      <circle className="il-f-paper" cx="100" cy="39" r="4" />
-      <circle className="il-f-paper" cx="128" cy="39" r="4" />
-      <path
-        className="il-s-ink"
-        d="M72 92 H128"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M80 116 H120 M88 132 H112"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M150 150 C164 146 172 156 184 150"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="7 8"
-      />
-      <rect
-        className="il-s-ink"
-        x="150"
-        y="160"
-        width="30"
-        height="24"
+        className="il-f-b"
+        x="72"
+        y="14"
+        width="18"
+        height="22"
         rx="3"
-        transform="rotate(18 165 172)"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="7 8"
-      />
-    </Svg>
-  );
-}
-
-/** Kệ sách thư viện còn ô trống: không có kết quả tìm kiếm. */
-export function IllNoResults({ size = 120, label }: IllProps) {
-  return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
-      <rect className="il-f-p" x="32" y="32" width="152" height="152" rx="6" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="24"
-        y="24"
-        width="152"
-        height="152"
-        rx="6"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        transform="rotate(18 81 25)"
       />
       <rect
-        className="il-f-paper il-s-ink"
-        x="34"
-        y="38"
-        width="14"
-        height="38"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="50"
-        y="44"
-        width="12"
-        height="32"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="64"
-        y="34"
-        width="16"
-        height="42"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="84"
-        y="42"
-        width="12"
-        height="34"
-        rx="2"
-        transform="rotate(14 90 76)"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="106"
-        y="46"
-        width="14"
-        height="30"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="122"
+        className="il-f-s"
+        x="80"
         y="40"
         width="12"
-        height="36"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="34"
-        y="94"
-        width="16"
-        height="34"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="52"
-        y="88"
-        width="12"
-        height="40"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="66"
-        y="96"
-        width="14"
-        height="32"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="88"
-        y="92"
-        width="14"
-        height="36"
-        rx="2"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="4 5"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="118"
-        y="90"
-        width="16"
-        height="38"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="136"
-        y="98"
-        width="12"
-        height="30"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="34"
-        y="142"
-        width="14"
-        height="34"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="50"
-        y="138"
-        width="16"
-        height="38"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="68"
-        y="146"
-        width="12"
-        height="30"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="114"
-        y="156"
-        width="44"
-        height="10"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="110"
-        y="166"
-        width="52"
-        height="10"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M24 76 H176 M24 128 H176"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        height="15"
+        rx="2.5"
+        transform="rotate(-14 86 47)"
       />
     </Svg>
   );
 }
 
-/** Loa phát thanh im lặng: chưa có thông báo. */
+/** Kệ sách còn ô trống: không có kết quả tìm kiếm. */
+export function IllNoResults({ size = 120, label }: IllProps) {
+  return (
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-c" x="14" y="12" width="72" height="78" rx="6" />
+      <rect className="il-f-a" x="14" y="12" width="72" height="6" rx="3" />
+      <rect className="il-f-a" x="14" y="48" width="72" height="6" rx="3" />
+      <rect className="il-f-a" x="14" y="84" width="72" height="6" rx="3" />
+      <rect className="il-f-b" x="22" y="24" width="8" height="24" rx="2" />
+      <rect className="il-f-d" x="32" y="28" width="8" height="20" rx="2" />
+      <rect className="il-f-s" x="42" y="22" width="7" height="26" rx="2" />
+      <rect
+        className="il-f-e"
+        x="51"
+        y="30"
+        width="9"
+        height="18"
+        rx="2"
+        transform="rotate(14 55 48)"
+      />
+      <rect className="il-f-s" x="22" y="60" width="8" height="24" rx="2" />
+      <rect className="il-f-b" x="32" y="62" width="8" height="22" rx="2" />
+      <path
+        className="il-s-s"
+        d="M56 66h20M56 76h14"
+        fill="none"
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeDasharray="3 4"
+      />
+    </Svg>
+  );
+}
+
+/** Chuông đang ngủ (chữ z vàng): chưa có thông báo. */
 export function IllNoNotifications({ size = 88, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <path className="il-f-a" d="M26 64V46A24 24 0 0 1 74 46V64L81 72H19Z" />
+      <rect className="il-f-a" x="45" y="14" width="10" height="10" rx="5" />
+      <path className="il-f-b" d="M41 76H59A9 9 0 0 1 41 76Z" />
+      <path className="il-f-s" d="M35 47A15 15 0 0 1 50 32V47Z" />
       <path
-        className="il-s-ink"
-        d="M30 96 V40"
+        className="il-s-d"
+        d="M74 16h10l-10 10h10M86 32h6l-6 6h6"
         fill="none"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path className="il-f-p" d="M38 46 L78 26 C86 36 86 60 78 70 L38 54 Z" />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M32 40 L72 20 C80 30 80 54 72 64 L32 48 Z"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-ink" x="24" y="38" width="10" height="12" rx="2" />
-      <path
-        className="il-s-ink"
-        d="M84 30 C90 38 90 48 84 56 M92 22 C100 34 100 52 92 64"
-        fill="none"
-        strokeWidth={2.2}
+        strokeWidth={3.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -1022,443 +370,116 @@ export function IllNoNotifications({ size = 88, label }: IllProps) {
   );
 }
 
-/** Bàn gỗ hai chỗ còn trống: chưa có thành viên. */
+/** Bàn hai chỗ, hai ghế còn trống: chưa có thành viên. */
 export function IllNoMembers({ size = 120, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <path className="il-f-y" d="M16 42 H96 V52 H16 Z M22 52 H90 V62 H22 Z" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="10"
-        y="36"
-        width="80"
-        height="10"
-        rx="2"
-        strokeWidth={3.2}
+      <rect className="il-f-s" x="20" y="22" width="22" height="22" rx="6" />
+      <rect className="il-f-s" x="58" y="22" width="22" height="22" rx="6" />
+      <rect className="il-f-a" x="10" y="42" width="80" height="10" rx="3" />
+      <rect className="il-f-c" x="16" y="52" width="68" height="18" rx="2" />
+      <path
+        className="il-s-a"
+        d="M18 52v34M82 52v34"
+        fill="none"
+        strokeWidth={5}
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M16 46 V58 H84 V46"
-        fill="none"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M18 58 V90 M82 58 V90"
-        fill="none"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M22 76 H78"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M50 46 V58"
-        fill="none"
-        strokeWidth={1.1}
-        strokeLinecap="round"
-        opacity={0.45}
       />
     </Svg>
   );
 }
 
-/** Khay hồ sơ phòng giáo vụ đã trống: hàng chờ duyệt trống. */
+/** Khay hồ sơ đã trống, dấu tích xanh lá: hàng chờ duyệt trống. */
 export function IllEmptyTray({ size = 120, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <rect
-        className="il-s-ink"
-        x="56"
-        y="6"
-        width="26"
-        height="30"
-        rx="3"
-        transform="rotate(12 69 21)"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="4 5"
-      />
+      <rect className="il-f-c" x="18" y="34" width="64" height="24" rx="4" />
+      <rect className="il-f-s" x="24" y="28" width="52" height="10" rx="3" />
+      <path className="il-f-a" d="M10 54H90L82 82H18Z" />
+      <rect className="il-f-on-a" x="36" y="62" width="28" height="6" rx="3" />
+      <circle className="il-f-hole" cx="80" cy="24" r="16" />
+      <circle className="il-f-g" cx="80" cy="24" r="12" />
       <path
         className="il-s-ink"
-        d="M62 22 L67 27 L77 16"
+        d="M74.5 24l4 4 7.5-8"
         fill="none"
-        strokeWidth={2.2}
+        strokeWidth={4}
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
-      <rect className="il-f-y" x="16" y="52" width="76" height="30" rx="6" />
-      <path
-        className="il-s-ink"
-        d="M18 46 L25 36 H71 L78 46"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M10 46 H86 V70 C86 74 83 76 79 76 H17 C13 76 10 74 10 70 Z"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="38"
-        y="56"
-        width="20"
-        height="8"
-        rx="2"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M14 90 C30 84 50 96 70 88"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="4 5"
       />
     </Svg>
   );
 }
 
-/** Cửa lớp đóng, dấu chân đi xa: không tìm thấy trang. */
+/** Hải đăng rọi đèn đi tìm: không tìm thấy trang. */
 export function IllNotFound({ size = 176, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
-      <rect className="il-f-y" x="68" y="48" width="80" height="142" />
-      <rect
-        className="il-s-ink"
-        x="60"
-        y="40"
-        width="80"
-        height="150"
-        rx="4"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="74"
-        y="56"
-        width="52"
-        height="36"
-        rx="4"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M100 56 V92"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="126" cy="124" r="4.5" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="70"
-        y="8"
-        width="60"
-        height="24"
-        rx="5"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M95 16 C95 12 105 12 105 16.5 C105 20 100 20 100 24"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="100" cy="28" r="1.8" />
-      <path
-        className="il-s-ink"
-        d="M8 190 H192"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <ellipse className="il-f-ink" rx="5" ry="2.8" cx="46" cy="182" />
-      <ellipse className="il-f-ink" rx="5" ry="2.8" cx="34" cy="176" />
-      <ellipse className="il-f-ink" rx="5" ry="2.8" cx="22" cy="182" />
-      <ellipse className="il-f-ink" rx="5" ry="2.8" cx="10" cy="176" />
-      <path
-        className="il-f-g"
-        d="M176 162 C168 146 170 134 176 128 C182 134 184 146 176 162 Z"
-      />
-      <path
-        className="il-s-ink"
-        d="M172 160 C164 144 166 132 172 126 C178 132 180 144 172 160 M172 158 C162 152 156 152 152 146 M172 156 C182 150 188 150 192 144"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M160 160 H184 L180 190 H164 Z"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <path className="il-f-d" d="M50 26L90 14V38Z" />
+      <path className="il-f-d" d="M50 26L10 14V38Z" opacity={0.5} />
+      <path className="il-f-a" d="M40 18A10 10 0 0 1 60 18Z" />
+      <rect className="il-f-a" x="40" y="18" width="20" height="10" rx="2" />
+      <path className="il-f-c" d="M40 32h20l6 50H34Z" />
+      <path className="il-f-a" d="M38.6 44h22.8l1.2 10H37.4Z" />
+      <path className="il-f-a" d="M36.2 64h27.6l1.2 10H35Z" />
+      <rect className="il-f-a" x="24" y="82" width="52" height="7" rx="3.5" />
     </Svg>
   );
 }
 
-/** Bảng treo chìa khoá thiếu một chìa: không có quyền. */
+/** Ổ khoá có lỗ khoá hình buồm: không có quyền. */
 export function IllForbidden({ size = 176, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
-      <circle className="il-f-ink" cx="100" cy="14" r="3.5" />
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
       <path
-        className="il-s-ink"
-        d="M74 34 L100 14 L126 34"
+        className="il-s-a"
+        d="M34 46V34a16 16 0 0 1 32 0v12"
         fill="none"
-        strokeWidth={3}
+        strokeWidth={8}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <rect className="il-f-p" x="38" y="42" width="140" height="110" rx="8" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="30"
-        y="34"
-        width="140"
-        height="110"
-        rx="8"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M56 52 V60 C56 65 62 65 62 60 M84 52 V60 C84 65 90 65 90 60 M112 52 V60 C112 65 118 65 118 60 M140 52 V60 C140 65 146 65 146 60"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="59"
-        cy="76"
-        r="8"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M59 84 V118 M59 106 H66 M59 113 H65"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="87"
-        cy="76"
-        r="8"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M87 84 V118 M87 106 H94 M87 113 H93"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-s-ink"
-        cx="115"
-        cy="76"
-        r="8"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="4 5"
-      />
-      <path
-        className="il-s-ink"
-        d="M115 84 V118 M115 106 H122"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="4 5"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="143"
-        cy="76"
-        r="8"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M143 84 V118 M143 106 H150 M143 113 H149"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M60 132 H140"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <rect className="il-f-a" x="22" y="44" width="56" height="44" rx="10" />
+      <path className="il-f-b" d="M46 74V56A14 14 0 0 1 60 70H50Z" />
     </Svg>
   );
 }
 
-/** Phích cắm tuột khỏi ổ: mất kết nối (vẽ cho nền sân khấu). */
+/** Sóng wifi bị gạch chéo san hô: mất kết nối (vẽ cho nền sân khấu). */
 export function IllOffline({ size = 176, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
-      <rect className="il-f-c" x="26" y="128" width="124" height="34" rx="10" />
-      <rect
-        className="il-f-deep il-s-cream"
-        x="20"
-        y="122"
-        width="124"
-        height="34"
-        rx="10"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-s-cream"
-        cx="44"
-        cy="139"
-        r="10"
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <path
+        className="il-s-a"
+        d="M18 50A44 44 0 0 1 82 50"
         fill="none"
-        strokeWidth={3}
+        strokeWidth={8}
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
-      <circle
-        className="il-s-cream"
-        cx="76"
-        cy="139"
-        r="10"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-s-cream"
-        cx="108"
-        cy="139"
-        r="10"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-cream" cx="40" cy="139" r="2.4" />
-      <circle className="il-f-cream" cx="48" cy="139" r="2.4" />
-      <circle className="il-f-cream" cx="72" cy="139" r="2.4" />
-      <circle className="il-f-cream" cx="80" cy="139" r="2.4" />
-      <circle className="il-f-cream" cx="104" cy="139" r="2.4" />
-      <circle className="il-f-cream" cx="112" cy="139" r="2.4" />
-      <rect
-        className="il-f-cream"
-        x="126"
-        y="132"
-        width="10"
-        height="14"
-        rx="3"
       />
       <path
-        className="il-s-cream"
-        d="M20 139 C4 139 4 172 18 182"
+        className="il-s-b"
+        d="M31 63A26 26 0 0 1 69 63"
         fill="none"
-        strokeWidth={4.5}
+        strokeWidth={8}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <g transform="rotate(-18 140 64)">
-        <rect
-          className="il-f-c"
-          x="128"
-          y="52"
-          width="36"
-          height="30"
-          rx="10"
-        />
-        <rect
-          className="il-f-deep il-s-cream"
-          x="122"
-          y="46"
-          width="36"
-          height="30"
-          rx="10"
-          strokeWidth={4.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-s-cream"
-          d="M132 76 V88 M148 76 V88"
-          fill="none"
-          strokeWidth={4.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-s-cream"
-          d="M140 46 C140 26 160 16 184 20"
-          fill="none"
-          strokeWidth={4.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
+      <circle className="il-f-a" cx="50" cy="77" r="7" />
       <path
-        className="il-s-cream"
-        d="M100 98 L106 110 M126 104 L120 114 M114 92 V104"
+        className="il-s-hole"
+        d="M20 20L80 80"
         fill="none"
-        strokeWidth={3}
+        strokeWidth={14}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        className="il-s-e"
+        d="M20 20L80 80"
+        fill="none"
+        strokeWidth={7}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -1466,67 +487,36 @@ export function IllOffline({ size = 176, label }: IllProps) {
   );
 }
 
-/** Trống trường báo hết giờ: bài được giao đã đóng. */
+/** Trống trường kèm đồng hồ san hô: bài được giao đã đóng. */
 export function IllClosed({ size = 176, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
       <path
-        className="il-f-g"
-        d="M52 78 V138 C52 150 78 158 108 158 C138 158 164 150 164 138 V78 Z"
-      />
-      <path
-        className="il-s-ink"
-        d="M44 70 V130 C44 142 70 150 100 150 C130 150 156 142 156 130 V70"
+        className="il-s-a"
+        d="M28 66L20 92M72 66L80 92M50 70V92"
         fill="none"
         strokeWidth={4.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <ellipse
-        className="il-f-paper il-s-ink"
-        rx="56"
-        ry="16"
-        cx="100"
-        cy="70"
-        strokeWidth={4.5}
+      <rect className="il-f-a" x="22" y="40" width="56" height="32" rx="6" />
+      <rect className="il-f-b" x="22" y="50" width="56" height="8" rx="0" />
+      <path className="il-f-c" d="M22 40a28 9 0 0 1 56 0a28 9 0 0 1-56 0Z" />
+      <path
+        className="il-s-a"
+        d="M58 34L80 12"
+        fill="none"
+        strokeWidth={5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <circle className="il-f-hole" cx="76" cy="70" r="17" />
+      <circle className="il-f-e" cx="76" cy="70" r="13" />
       <path
         className="il-s-ink"
-        d="M44 94 C44 104 70 112 100 112 C130 112 156 104 156 94"
+        d="M76 63v7h6"
         fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="58" cy="104" r="2.5" />
-      <circle className="il-f-ink" cx="78" cy="110" r="2.5" />
-      <circle className="il-f-ink" cx="100" cy="112" r="2.5" />
-      <circle className="il-f-ink" cx="122" cy="110" r="2.5" />
-      <circle className="il-f-ink" cx="142" cy="104" r="2.5" />
-      <path
-        className="il-s-ink"
-        d="M56 144 L46 190 M144 144 L154 190"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M170 14 L118 60"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="116" cy="62" r="6" />
-      <path
-        className="il-s-ink"
-        d="M70 44 C60 38 58 28 62 20 M86 38 C80 30 82 18 88 12 M136 40 C144 34 150 36 156 42"
-        fill="none"
-        strokeWidth={3}
+        strokeWidth={3.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -1534,90 +524,21 @@ export function IllClosed({ size = 176, label }: IllProps) {
   );
 }
 
-/** Đèn huỳnh quang chập chờn: máy chủ lỗi hoặc đang bận. */
+/** Màn hình 2×2 có một ô lỗi san hô: máy chủ lỗi hoặc đang bận. */
 export function IllServerError({ size = 176, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-c" x="12" y="16" width="76" height="58" rx="12" />
+      <rect className="il-f-a" x="22" y="26" width="26" height="17" rx="4" />
+      <rect className="il-f-s" x="52" y="26" width="26" height="17" rx="4" />
+      <rect className="il-f-s" x="22" y="47" width="26" height="17" rx="4" />
+      <rect className="il-f-e" x="52" y="47" width="26" height="17" rx="4" />
+      <rect className="il-f-a" x="36" y="80" width="28" height="7" rx="3.5" />
       <path
         className="il-s-ink"
-        d="M64 8 V46 M136 8 V46"
+        d="M65 50v6M65 60v.5"
         fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-y" x="34" y="52" width="148" height="24" rx="10" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="26"
-        y="44"
-        width="148"
-        height="24"
-        rx="10"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M42 44 V68 M158 44 V68"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-ink" x="92" y="50" width="26" height="12" rx="4" />
-      <path
-        className="il-s-ink"
-        d="M60 84 L52 100 M100 86 V104 M140 84 L148 100"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M120 80 L128 90 L120 95 L129 106"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M76 92 L70 106 M126 112 L132 124"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="7 8"
-      />
-      <rect className="il-f-y" x="44" y="160" width="124" height="11" rx="3" />
-      <rect
-        className="il-s-ink"
-        x="36"
-        y="152"
-        width="124"
-        height="11"
-        rx="3"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M46 163 V194 M150 163 V194"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M54 180 H142"
-        fill="none"
-        strokeWidth={3}
+        strokeWidth={3.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -1628,163 +549,47 @@ export function IllServerError({ size = 176, label }: IllProps) {
 /** Biển số phòng để trống: mã PIN sai hoặc phòng đã đóng. */
 export function IllEmptyRoomPlate({ size = 176, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
-      <circle className="il-f-ink" cx="100" cy="14" r="4" />
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
       <path
-        className="il-s-ink"
-        d="M62 50 L100 16 L138 50"
+        className="il-s-a"
+        d="M38 30L50 14L62 30"
         fill="none"
-        strokeWidth={3}
+        strokeWidth={3.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <rect className="il-f-c" x="38" y="58" width="140" height="70" rx="12" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="30"
-        y="50"
-        width="140"
-        height="70"
-        rx="12"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="46" cy="64" r="3.5" />
-      <circle className="il-f-ink" cx="154" cy="64" r="3.5" />
-      <circle className="il-f-ink" cx="46" cy="106" r="3.5" />
-      <circle className="il-f-ink" cx="154" cy="106" r="3.5" />
-      <rect
-        className="il-s-ink"
-        x="62"
-        y="70"
-        width="76"
-        height="30"
-        rx="6"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="7 8"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="38"
-        y="146"
-        width="16"
-        height="22"
-        rx="4"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="60"
-        y="146"
-        width="16"
-        height="22"
-        rx="4"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="82"
-        y="146"
-        width="16"
-        height="22"
-        rx="4"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="104"
-        y="146"
-        width="16"
-        height="22"
-        rx="4"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="126"
-        y="146"
-        width="16"
-        height="22"
-        rx="4"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="148"
-        y="146"
-        width="16"
-        height="22"
-        rx="4"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="46" cy="157" r="3" />
-      <circle className="il-f-ink" cx="68" cy="157" r="3" />
-      <circle className="il-f-ink" cx="90" cy="157" r="3" />
-      <path
-        className="il-s-ink"
-        d="M104 182 H164"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="7 8"
-      />
+      <circle className="il-f-a" cx="50" cy="13" r="3.5" />
+      <rect className="il-f-a" x="12" y="30" width="76" height="46" rx="9" />
+      <rect className="il-f-c" x="20" y="38" width="60" height="30" rx="5" />
+      <rect className="il-f-s" x="27" y="56" width="9" height="4" rx="2" />
+      <rect className="il-f-s" x="39" y="56" width="9" height="4" rx="2" />
+      <rect className="il-f-s" x="51" y="56" width="9" height="4" rx="2" />
+      <rect className="il-f-s" x="63" y="56" width="9" height="4" rx="2" />
     </Svg>
   );
 }
 
-/** Biển số phòng treo cửa lớp: phòng đang chạy, không nhận thêm người. */
+/** Biển số phòng bốn ô màu đáp án, chấm san hô đang chạy: phòng đang chạy, không nhận thêm người. */
 export function IllRoomPlate({ size = 120, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <rect className="il-f-c" x="20" y="36" width="72" height="36" rx="6" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="14"
-        y="30"
-        width="72"
-        height="36"
-        rx="6"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="22" cy="38" r="2" />
-      <circle className="il-f-ink" cx="78" cy="38" r="2" />
-      <circle className="il-f-ink" cx="22" cy="58" r="2" />
-      <circle className="il-f-ink" cx="78" cy="58" r="2" />
       <path
-        className="il-s-ink"
-        d="M32 44 H68"
+        className="il-s-a"
+        d="M38 30L50 14L62 30"
         fill="none"
-        strokeWidth={3.2}
+        strokeWidth={3.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path
-        className="il-s-ink"
-        d="M38 54 H62"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <circle className="il-f-a" cx="50" cy="13" r="3.5" />
+      <rect className="il-f-a" x="12" y="30" width="76" height="46" rx="9" />
+      <rect className="il-f-c" x="20" y="38" width="60" height="30" rx="5" />
+      <rect className="il-f-b" x="27" y="44" width="9" height="16" rx="2.5" />
+      <rect className="il-f-d" x="39" y="44" width="9" height="16" rx="2.5" />
+      <rect className="il-f-e" x="51" y="44" width="9" height="16" rx="2.5" />
+      <rect className="il-f-g" x="63" y="44" width="9" height="16" rx="2.5" />
+      <circle className="il-f-hole" cx="84" cy="32" r="8" />
+      <circle className="il-f-e" cx="84" cy="32" r="5" />
     </Svg>
   );
 }
@@ -1794,49 +599,29 @@ export function IllSchoolDrum({ size = 120, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
       <path
-        className="il-f-y"
-        d="M24 40 V70 C24 76 38 80 54 80 C70 80 84 76 84 70 V40 Z"
-      />
-      <path
-        className="il-s-ink"
-        d="M20 34 V64 C20 70 34 74 50 74 C66 74 80 70 80 64 V34"
+        className="il-s-a"
+        d="M28 66L20 92M72 66L80 92M50 70V92"
         fill="none"
-        strokeWidth={3.2}
+        strokeWidth={4.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <ellipse
-        className="il-f-paper il-s-ink"
-        cx="50"
-        cy="34"
-        rx="30"
-        ry="9"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <rect className="il-f-a" x="22" y="40" width="56" height="32" rx="6" />
+      <rect className="il-f-b" x="22" y="50" width="56" height="8" rx="0" />
+      <path className="il-f-c" d="M22 40a28 9 0 0 1 56 0a28 9 0 0 1-56 0Z" />
       <path
-        className="il-s-ink"
-        d="M20 46 C20 52 34 56 50 56 C66 56 80 52 80 46"
+        className="il-s-a"
+        d="M58 34L80 12"
         fill="none"
-        strokeWidth={2.2}
+        strokeWidth={5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
-        className="il-s-ink"
-        d="M28 72 L20 94 M72 72 L80 94 M66 6 L86 22"
+        className="il-s-d"
+        d="M14 26a14 14 0 0 1 8-12M8 34a24 24 0 0 1 10-22M86 30a14 14 0 0 1 2 12"
         fill="none"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="64" cy="5" r="3.5" />
-      <path
-        className="il-s-ink"
-        d="M38 14 C34 10 34 4 36 2 M48 12 C46 8 48 2 50 0"
-        fill="none"
-        strokeWidth={2.2}
+        strokeWidth={3.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -1848,636 +633,171 @@ export function IllSchoolDrum({ size = 120, label }: IllProps) {
 export function IllSchoolBag({ size = 120, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <rect className="il-f-g" x="26" y="40" width="60" height="54" rx="10" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="20"
-        y="34"
-        width="60"
-        height="54"
-        rx="10"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
       <path
-        className="il-f-paper il-s-ink"
-        d="M20 52 V44 C20 38 26 34 32 34 H68 C74 34 80 38 80 44 V52 C80 58 74 62 68 62 H32 C26 62 20 58 20 52 Z"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="44"
-        y="56"
-        width="12"
-        height="10"
-        rx="2"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M38 34 C38 22 62 22 62 34"
+        className="il-s-a"
+        d="M40 26V18H60V26"
         fill="none"
-        strokeWidth={3.2}
+        strokeWidth={5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <rect className="il-f-a" x="14" y="26" width="72" height="58" rx="10" />
+      <path
+        className="il-f-b"
+        d="M14 36a10 10 0 0 1 10-10h52a10 10 0 0 1 10 10v16H14Z"
+      />
+      <rect className="il-f-d" x="43" y="46" width="14" height="14" rx="3" />
+      <rect className="il-f-on-a" x="47" y="51" width="6" height="4" rx="1" />
     </Svg>
   );
 }
 
-/** Lớp học có máy chiếu, bốn ô đáp án trên bảng: đăng nhập, đăng ký. */
+/** Lớp học có máy chiếu, bốn ô đáp án trên bảng, ba dãy bàn: đăng nhập, đăng ký. */
 export function IllClassroom({ size = 600, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 300 204" label={label}>
+      <rect className="il-f-a" x="40" y="10" width="6" height="22" rx="3" />
+      <rect className="il-f-a" x="26" y="30" width="34" height="16" rx="5" />
+      <path className="il-f-d" d="M60 34L84 28V48L60 42Z" opacity={0.6} />
+      <rect className="il-f-c" x="86" y="14" width="170" height="108" rx="12" />
+      <rect className="il-f-b" x="100" y="26" width="68" height="38" rx="7" />
+      <rect className="il-f-d" x="174" y="26" width="68" height="38" rx="7" />
+      <rect className="il-f-e" x="100" y="70" width="68" height="38" rx="7" />
+      <rect className="il-f-g" x="174" y="70" width="68" height="38" rx="7" />
+      <rect className="il-f-a" x="36" y="146" width="64" height="10" rx="4" />
       <path
-        className="il-s-ink"
-        d="M56 0 V18"
+        className="il-s-s"
+        d="M44 156v30M92 156v30"
         fill="none"
-        strokeWidth={2.6}
+        strokeWidth={6}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <rect className="il-f-a" x="118" y="146" width="64" height="10" rx="4" />
       <path
-        className="il-f-paper il-s-ink"
-        d="M56 22 C38 16 18 18 12 24 C20 30 38 30 56 22 Z"
-        strokeWidth={2.6}
+        className="il-s-s"
+        d="M126 156v30M174 156v30"
+        fill="none"
+        strokeWidth={6}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <rect className="il-f-a" x="200" y="146" width="64" height="10" rx="4" />
       <path
-        className="il-f-paper il-s-ink"
-        d="M56 22 C74 16 94 18 100 24 C92 30 74 30 56 22 Z"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="56" cy="22" r="6" />
-      <path
-        className="il-s-ink"
-        d="M14 38 C30 44 46 44 58 40"
+        className="il-s-s"
+        d="M208 156v30M256 156v30"
         fill="none"
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="5 6"
-      />
-      <path
-        className="il-s-ink"
-        d="M224 0 V12"
-        fill="none"
-        strokeWidth={2.6}
+        strokeWidth={6}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="206"
-        y="12"
-        width="38"
-        height="18"
-        rx="5"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="212" cy="30" r="4" />
-      <path
-        className="il-s-ink"
-        d="M208 33 L118 68 M214 34 L234 68"
-        fill="none"
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="5 6"
-      />
-      <rect
-        className="il-f-board"
-        x="48"
-        y="62"
-        width="216"
-        height="96"
-        rx="6"
-      />
-      <rect
-        className="il-s-ink"
-        x="42"
-        y="56"
-        width="216"
-        height="96"
-        rx="6"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-proj"
-        x="116"
-        y="68"
-        width="120"
-        height="76"
-        rx="4"
-      />
-      <rect className="il-f-c" x="124" y="76" width="48" height="26" rx="7" />
-      <rect className="il-f-p" x="180" y="76" width="48" height="26" rx="7" />
-      <rect className="il-f-y" x="124" y="110" width="48" height="26" rx="7" />
-      <rect className="il-f-g" x="180" y="110" width="48" height="26" rx="7" />
-      <path
-        className="il-s-chalk"
-        d="M58 76 H96 M58 88 H104 M58 100 H86"
-        fill="none"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-chalk"
-        d="M60 124 C68 114 78 130 88 118"
-        fill="none"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M38 154 H262"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path className="il-f-c" d="M104 156 H120 L118 176 H106 Z" />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M98 150 H114 L112 172 H100 Z"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M100 158 H112 M103 162 h4 v4 h-4 Z"
-        fill="none"
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M108 150 L114 136"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <g transform="translate(214 134) scale(0.42)">
-        <rect className="il-f-y" x="26" y="40" width="60" height="54" rx="10" />
-        <rect
-          className="il-f-paper il-s-ink"
-          x="20"
-          y="34"
-          width="60"
-          height="54"
-          rx="10"
-          strokeWidth={6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-f-paper il-s-ink"
-          d="M20 52 V44 C20 38 26 34 32 34 H68 C74 34 80 38 80 44 V52 C80 58 74 62 68 62 H32 C26 62 20 58 20 52 Z"
-          strokeWidth={6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-s-ink"
-          d="M38 34 C38 22 62 22 62 34"
-          fill="none"
-          strokeWidth={6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
-      <rect className="il-f-y" x="26" y="178" width="112" height="12" rx="3" />
-      <rect
-        className="il-s-ink"
-        x="20"
-        y="172"
-        width="112"
-        height="12"
-        rx="3"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M30 184 V204 M122 184 V204"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-y" x="174" y="178" width="112" height="12" rx="3" />
-      <rect
-        className="il-s-ink"
-        x="168"
-        y="172"
-        width="112"
-        height="12"
-        rx="3"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M178 184 V204 M270 184 V204"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <rect className="il-f-s" x="54" y="124" width="28" height="18" rx="6" />
+      <rect className="il-f-s" x="136" y="124" width="28" height="18" rx="6" />
+      <rect className="il-f-s" x="218" y="124" width="28" height="18" rx="6" />
     </Svg>
   );
 }
 
-/** Chùm chìa khoá trên móc: quên mật khẩu. */
+/** Chìa khoá trên móc tròn: quên mật khẩu. */
 export function IllKeyRing({ size = 120, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <path
-        className="il-s-ink"
-        d="M50 2 V12"
-        fill="none"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="50"
-        cy="17"
-        r="5"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-s-ink"
-        cx="50"
-        cy="31"
-        r="9"
-        fill="none"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <g transform="rotate(40 50 40)">
-        <circle className="il-f-c" cx="53" cy="59" r="8" />
-        <circle
-          className="il-f-paper il-s-ink"
-          cx="50"
-          cy="56"
-          r="8"
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle
-          className="il-s-ink"
-          cx="50"
-          cy="56"
-          r="2.6"
-          fill="none"
-          strokeWidth={2.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+      <g transform="rotate(-35 50 50)">
         <path
-          className="il-s-ink"
-          d="M50 64 V86 M50 76 H56 M50 82 H54"
-          fill="none"
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          className="il-f-a"
+          d="M14 50a18 18 0 1 0 36 0a18 18 0 1 0-36 0ZM24 50a8 8 0 1 1 16 0a8 8 0 1 1-16 0Z"
+          fillRule="evenodd"
         />
-      </g>
-      <g transform="rotate(-40 50 40)">
-        <circle className="il-f-y" cx="53" cy="59" r="8" />
-        <circle
-          className="il-f-paper il-s-ink"
-          cx="50"
-          cy="56"
-          r="8"
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle
-          className="il-s-ink"
-          cx="50"
-          cy="56"
-          r="2.6"
-          fill="none"
-          strokeWidth={2.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-s-ink"
-          d="M50 64 V86 M50 74 H55 M50 80 H57"
-          fill="none"
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        <path className="il-f-a" d="M48 45h40v10h-6v10h-9V55h-6v8h-9v-8H48Z" />
       </g>
       <circle
-        className="il-s-ink"
-        cx="30"
-        cy="90"
-        r="6"
+        className="il-s-b"
+        cx="26"
+        cy="24"
+        r="10"
         fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="4 5"
-      />
-      <path
-        className="il-s-ink"
-        d="M36 90 H72 M62 90 V96 M68 90 V95"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="4 5"
+        strokeWidth={5}
       />
     </Svg>
   );
 }
 
-/** Thuyền gấp phẳng chở phong bì: đã gửi email. Buồm vẽ trước phong bì, thân vẽ sau. */
+/** Phong bì vàng làm buồm trên thân thuyền, trôi trên sóng: đã gửi email. */
 export function IllMailBoat({ size = 120, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
       <path
-        className="il-s-ink"
-        d="M2 46 H10 M4 54 H12 M2 62 H8"
+        className="il-s-b"
+        d="M4 40h12M0 50h14M6 60h8"
         fill="none"
-        strokeWidth={1.2}
-        strokeLinecap="round"
-        opacity={0.45}
-      />
-      <BoatSail transform={BOAT_AT} />
-      <rect className="il-f-p" x="38" y="34" width="34" height="22" rx="3" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="33"
-        y="29"
-        width="34"
-        height="22"
-        rx="3"
-        strokeWidth={3.2}
+        strokeWidth={3.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
-        className="il-s-ink"
-        d="M33 31 L50 43 L67 31"
+        className="il-s-a"
+        d="M50 14V70"
         fill="none"
-        strokeWidth={2.2}
+        strokeWidth={4}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <BoatHull transform={BOAT_AT} />
+      <g transform="rotate(-6 52 42)">
+        <rect className="il-f-d" x="24" y="24" width="56" height="38" rx="6" />
+        <path
+          className="il-s-ink"
+          d="M28 29l24 17 24-17"
+          fill="none"
+          strokeWidth={4.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+      <path className="il-f-a" d="M12 70H88L77 83H23Z" />
       <path
-        className="il-s-wave"
-        d="M4 86 C14 80 24 92 34 86 S54 80 64 86 S84 92 96 86"
+        className="il-s-b"
+        d="M8 89C16 83 24 95 32 89S48 83 56 89S72 95 80 89S92 85 96 87"
         fill="none"
-        strokeWidth={2.6}
+        strokeWidth={4.5}
         strokeLinecap="round"
       />
     </Svg>
   );
 }
 
-/** Giới thiệu chế độ soạn quiz. */
+/** Tờ quiz 2×2 và bút chì: giới thiệu chế độ soạn quiz. */
 export function IllModeAuthor({ size = 120, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
-      <path
-        className="il-f-y"
-        d="M108 58 C92 50 68 48 38 54 V168 C68 162 92 164 108 172 C124 164 148 162 178 168 V54 C148 48 124 50 108 58 Z"
-      />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M100 50 C84 42 60 40 30 46 V160 C60 154 84 156 100 164 Z"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M100 50 C116 42 140 40 170 46 V160 C140 154 116 156 100 164 Z"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M108 66 H162 M108 76 H162 M108 86 H162 M108 96 H162 M108 106 H162 M108 116 H162 M108 126 H162 M108 136 H162 M108 146 H162"
-        fill="none"
-        strokeWidth={1.4}
-        strokeLinecap="round"
-        opacity={0.4}
-      />
-      <path
-        className="il-s-ink"
-        d="M120 58 V152 M132 56 V152 M144 54 V152 M156 54 V152"
-        fill="none"
-        strokeWidth={1.4}
-        strokeLinecap="round"
-        opacity={0.4}
-      />
-      <path
-        className="il-s-ink"
-        d="M42 68 H88"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-s-ink"
-        cx="48"
-        cy="90"
-        r="5"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="48" cy="108" r="5.5" />
-      <circle
-        className="il-s-ink"
-        cx="48"
-        cy="126"
-        r="5"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M58 90 H86 M58 108 H80 M58 126 H84"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <g transform="rotate(35 140 110)">
-        <rect
-          className="il-f-paper il-s-ink"
-          x="134"
-          y="60"
-          width="12"
-          height="70"
-          rx="5"
-          strokeWidth={4.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-s-ink"
-          d="M134 130 L140 144 L146 130 M146 66 H151 V92 M134 82 H146"
-          fill="none"
-          strokeWidth={4.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-c" x="14" y="12" width="58" height="76" rx="8" />
+      <rect className="il-f-a" x="22" y="22" width="42" height="6" rx="3" />
+      <rect className="il-f-a" x="22" y="34" width="18" height="14" rx="3" />
+      <rect className="il-f-s" x="44" y="34" width="18" height="14" rx="3" />
+      <rect className="il-f-s" x="22" y="52" width="18" height="14" rx="3" />
+      <rect className="il-f-s" x="44" y="52" width="18" height="14" rx="3" />
+      <g transform="rotate(35 70 56)">
+        <rect className="il-f-d" x="63" y="18" width="14" height="56" rx="3" />
+        <path className="il-f-a" d="M63 74h14l-7 13Z" />
+        <rect className="il-f-e" x="63" y="12" width="14" height="8" rx="3" />
       </g>
     </Svg>
   );
 }
 
-/** Giới thiệu chế độ tổ chức trực tiếp. */
+/** Màn chiếu bốn ô đáp án, sóng phát: giới thiệu chế độ tổ chức trực tiếp. */
 export function IllModeLive({ size = 120, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-a" x="10" y="18" width="64" height="46" rx="8" />
+      <rect className="il-f-b" x="17" y="25" width="23" height="15" rx="3" />
+      <rect className="il-f-d" x="44" y="25" width="23" height="15" rx="3" />
+      <rect className="il-f-e" x="17" y="43" width="23" height="15" rx="3" />
+      <rect className="il-f-g" x="44" y="43" width="23" height="15" rx="3" />
+      <rect className="il-f-a" x="34" y="64" width="16" height="12" rx="0" />
+      <rect className="il-f-a" x="24" y="76" width="36" height="6" rx="3" />
       <path
-        className="il-s-ink"
-        d="M150 0 V10"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="132"
-        y="10"
-        width="38"
-        height="18"
-        rx="5"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="138" cy="28" r="4" />
-      <path
-        className="il-s-ink"
-        d="M134 31 L60 58 M140 32 L170 58"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="7 8"
-      />
-      <rect
-        className="il-f-board"
-        x="26"
-        y="56"
-        width="164"
-        height="100"
-        rx="6"
-      />
-      <rect
-        className="il-s-ink"
-        x="20"
-        y="50"
-        width="164"
-        height="100"
-        rx="6"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-proj"
-        x="56"
-        y="60"
-        width="118"
-        height="82"
-        rx="4"
-      />
-      <rect className="il-f-c" x="64" y="68" width="48" height="30" rx="7" />
-      <rect className="il-f-p" x="118" y="68" width="48" height="30" rx="7" />
-      <rect className="il-f-y" x="64" y="106" width="48" height="30" rx="7" />
-      <rect className="il-f-g" x="118" y="106" width="48" height="30" rx="7" />
-      <path
-        className="il-s-chalk"
-        d="M28 70 H48 M28 82 H44"
-        fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M16 150 H188"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="36"
-        y="142"
-        width="16"
-        height="6"
-        rx="2"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-y" x="46" y="178" width="124" height="10" rx="3" />
-      <rect
-        className="il-s-ink"
-        x="40"
-        y="172"
-        width="124"
-        height="10"
-        rx="3"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M50 182 V200 M154 182 V200"
+        className="il-s-b"
+        d="M82 34a12 12 0 0 1 0 18M89 27a22 22 0 0 1 0 32"
         fill="none"
         strokeWidth={4.5}
         strokeLinecap="round"
@@ -2487,74 +807,55 @@ export function IllModeLive({ size = 120, label }: IllProps) {
   );
 }
 
-/** Giới thiệu chế độ giao bài cho lớp. */
+/** Bìa kẹp danh sách đã tích, lịch hạn nộp: giới thiệu chế độ giao bài cho lớp. */
 export function IllModeAssign({ size = 120, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
-      <g transform="rotate(8 124 66)">
-        <rect
-          className="il-f-paper il-s-ink"
-          x="96"
-          y="26"
-          width="56"
-          height="72"
-          rx="4"
-          strokeWidth={4.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-s-ink"
-          d="M106 42 H142 M106 54 H138 M106 66 H134"
-          fill="none"
-          strokeWidth={3}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
-      <rect className="il-f-y" x="44" y="92" width="128" height="92" rx="14" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="36"
-        y="84"
-        width="128"
-        height="92"
-        rx="14"
-        strokeWidth={4.5}
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-a" x="18" y="16" width="52" height="72" rx="8" />
+      <rect className="il-f-c" x="24" y="24" width="40" height="58" rx="4" />
+      <rect className="il-f-on-a" x="34" y="10" width="20" height="12" rx="4" />
+      <path
+        className="il-s-b"
+        d="M30 38l3 3 6-6"
+        fill="none"
+        strokeWidth={3.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <rect className="il-f-s" x="44" y="35" width="14" height="5" rx="2.5" />
+      <path
+        className="il-s-b"
+        d="M30 52l3 3 6-6"
+        fill="none"
+        strokeWidth={3.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect className="il-f-s" x="44" y="49" width="14" height="5" rx="2.5" />
+      <path
+        className="il-s-b"
+        d="M30 66l3 3 6-6"
+        fill="none"
+        strokeWidth={3.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect className="il-f-s" x="44" y="63" width="14" height="5" rx="2.5" />
+      <rect
+        className="il-f-hole"
+        x="58"
+        y="56"
+        width="34"
+        height="34"
+        rx="10"
+      />
+      <rect className="il-f-d" x="62" y="60" width="26" height="26" rx="6" />
+      <rect className="il-f-on-a" x="62" y="60" width="26" height="8" rx="0" />
       <path
         className="il-s-ink"
-        d="M80 84 C80 66 120 66 120 84"
+        d="M70 76h10"
         fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M36 104 V98 C36 90 42 84 50 84 H150 C158 84 164 90 164 98 V112 C164 120 158 126 150 126 H50 C42 126 36 120 36 112 Z"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="92"
-        y="118"
-        width="16"
-        height="14"
-        rx="3"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M48 154 H152"
-        fill="none"
-        strokeWidth={3}
+        strokeWidth={3.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -2566,108 +867,89 @@ export function IllModeAssign({ size = 120, label }: IllProps) {
 export function IllCeilingFan({ size = 104, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-a" x="47.5" y="4" width="5" height="34" rx="2.5" />
       <path
-        className="il-s-ink"
-        d="M50 4 V30"
+        className="il-f-s"
+        d="M50 50C58 41 82 40 92 47C84 56 60 57 50 50Z"
+        transform="rotate(0 50 50)"
+      />
+      <path
+        className="il-f-b"
+        d="M50 50C58 41 82 40 92 47C84 56 60 57 50 50Z"
+        transform="rotate(120 50 50)"
+      />
+      <path
+        className="il-f-s"
+        d="M50 50C58 41 82 40 92 47C84 56 60 57 50 50Z"
+        transform="rotate(240 50 50)"
+      />
+      <circle className="il-f-a" cx="50" cy="50" r="10" />
+      <circle className="il-f-hole" cx="50" cy="50" r="3.5" />
+      <path
+        className="il-s-b"
+        d="M84 70a40 40 0 0 1-22 16M16 70a40 40 0 0 0 22 16"
         fill="none"
-        strokeWidth={3.2}
+        strokeWidth={4}
         strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-c" x="44" y="34" width="20" height="12" rx="5" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="40"
-        y="30"
-        width="20"
-        height="12"
-        rx="5"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M50 44 C30 38 10 42 6 48 C14 54 32 52 50 44 Z"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M50 44 C70 38 90 42 94 48 C86 54 68 52 50 44 Z"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M50 44 C46 60 48 74 52 80 C58 74 58 60 50 44 Z"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M14 64 C24 74 34 80 42 82 M86 64 C78 74 70 80 62 82"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="4 5"
       />
     </Svg>
   );
 }
 
-/** Giơ tay phát biểu: đã nhận câu trả lời. */
+/** Bàn tay giơ lên, ô tích vàng: đã nhận câu trả lời. */
 export function IllRaiseHand({ size = 104, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
-      <path
-        className="il-f-c"
-        d="M79 198 L83 134 C77 126 73 110 75 96 L73 64 C73 56 85 56 86 64 L88 90 L87 46 C87 38 99 38 100 46 L102 86 L103 40 C103 32 115 32 116 40 L117 86 L120 52 C121 44 133 45 132 53 L129 98 L139 88 C145 82 155 90 149 98 L133 124 C127 134 123 140 121 148 L119 198 Z"
-      />
-      <path
-        className="il-s-ink"
-        d="M72 198 L76 128 C70 120 66 104 68 90 L66 58 C66 50 78 50 79 58 L81 84 L80 40 C80 32 92 32 93 40 L95 80 L96 34 C96 26 108 26 109 34 L110 80 L113 46 C114 38 126 39 125 47 L122 92 L132 82 C138 76 148 84 142 92 L126 118 C120 128 116 134 114 142 L112 198"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M142 14 H184 C190 14 194 18 194 24 V48 C194 54 190 58 184 58 H164 L152 70 V58 H142 C136 58 132 54 132 48 V24 C132 18 136 14 142 14 Z"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M148 36 L158 46 L178 26"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect className="il-f-y" x="14" y="164" width="184" height="14" rx="3" />
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-a" x="34" y="70" width="30" height="24" rx="4" />
+      <rect className="il-f-b" x="32" y="40" width="34" height="34" rx="10" />
       <rect
-        className="il-f-paper il-s-ink"
-        x="8"
-        y="158"
-        width="184"
-        height="14"
-        rx="3"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        className="il-f-b"
+        x="33.0"
+        y="22"
+        width="7.6"
+        height="34"
+        rx="3.8"
       />
+      <rect
+        className="il-f-b"
+        x="41.6"
+        y="14"
+        width="7.6"
+        height="34"
+        rx="3.8"
+      />
+      <rect
+        className="il-f-b"
+        x="50.2"
+        y="18"
+        width="7.6"
+        height="34"
+        rx="3.8"
+      />
+      <rect
+        className="il-f-b"
+        x="58.8"
+        y="26"
+        width="7.6"
+        height="34"
+        rx="3.8"
+      />
+      <rect
+        className="il-f-b"
+        x="22"
+        y="44"
+        width="20"
+        height="9"
+        rx="4.5"
+        transform="rotate(-38 32 48)"
+      />
+      <rect className="il-f-hole" x="62" y="6" width="34" height="30" rx="9" />
+      <rect className="il-f-d" x="66" y="10" width="26" height="22" rx="6" />
       <path
         className="il-s-ink"
-        d="M20 172 V200 M180 172 V200"
+        d="M72 21l4 4 8-8"
         fill="none"
-        strokeWidth={4.5}
+        strokeWidth={3.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -2675,341 +957,135 @@ export function IllRaiseHand({ size = 104, label }: IllProps) {
   );
 }
 
-/** Giấy khen: bảng xếp hạng cuối phiên. */
+/** Giấy khen có huy chương sao: bảng xếp hạng cuối phiên. */
 export function IllCertificate({ size = 120, label }: IllProps) {
   return (
-    <Svg size={size} viewBox="0 0 200 200" label={label}>
-      <rect className="il-f-y" x="30" y="42" width="148" height="112" rx="6" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="22"
-        y="34"
-        width="148"
-        height="112"
-        rx="6"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-s-ink"
-        x="32"
-        y="44"
-        width="128"
-        height="92"
-        rx="3"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <Svg size={size} viewBox="0 0 100 100" label={label}>
+      <rect className="il-f-c" x="10" y="16" width="68" height="56" rx="6" />
+      <rect className="il-f-a" x="10" y="16" width="68" height="12" rx="6" />
+      <rect className="il-f-a" x="10" y="22" width="68" height="6" rx="0" />
+      <rect className="il-f-s" x="20" y="38" width="40" height="5" rx="2.5" />
+      <rect className="il-f-s" x="20" y="48" width="30" height="5" rx="2.5" />
+      <rect className="il-f-s" x="20" y="58" width="36" height="5" rx="2.5" />
+      <path className="il-f-e" d="M66 66l-6 26 8-5 6 7 2-26Z" />
+      <path className="il-f-e" d="M78 66l6 26-8-5-6 7-2-26Z" opacity={0.75} />
+      <circle className="il-f-hole" cx="72" cy="60" r="16" />
+      <circle className="il-f-d" cx="72" cy="60" r="12" />
       <path
-        className="il-s-ink"
-        d="M62 66 H130"
-        fill="none"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M52 86 H140 M64 100 H128"
-        fill="none"
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-f-paper il-s-ink"
-        d="M140 140 L132 178 L144 170 L152 182 L156 146"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="148"
-        cy="132"
-        r="18"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <polygon
-        className="il-f-ink"
-        points="148,124 150.1,129.2 155.6,129.5 151.3,133.1 152.7,138.5 148,135.5 143.3,138.5 144.7,133.1 140.4,129.5 145.9,129.2"
+        className="il-f-on-a"
+        d="M72 52l2.4 5 5.4.6-4 3.7 1.1 5.3-4.9-2.7-4.9 2.7 1.1-5.3-4-3.7 5.4-.6Z"
       />
     </Svg>
   );
 }
 
-/** Thuyền gấp phẳng cập bờ: phiên live đã kết thúc. */
+/** Thuyền gấp phẳng 09/12 (`FLAT_BOAT`) cập bờ cát: phiên live đã kết thúc. */
 export function IllBoatAshore({ size = 150, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <path className="il-f-y" d="M50 82 C64 72 82 70 100 72 V100 H50 Z" />
-      <path
-        className="il-s-ink"
-        d="M46 84 C60 74 80 70 98 72"
-        fill="none"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-ink" cx="78" cy="88" r="1.8" />
-      <circle className="il-f-ink" cx="88" cy="92" r="1.6" />
-      <circle className="il-f-ink" cx="70" cy="94" r="1.5" />
+      <path className="il-f-d" d="M44 84C60 72 80 70 100 72V100H44Z" />
+      <circle className="il-f-on-a" cx="80" cy="88" r="1.8" />
+      <circle className="il-f-on-a" cx="90" cy="92" r="1.6" />
+      <circle className="il-f-on-a" cx="72" cy="94" r="1.5" />
       <g transform="translate(26 16) rotate(-10 40 50) scale(0.66)">
-        {/* Đáy thân hạ xuống y = 79 để mũi thuyền chạm bờ. */}
-        <BoatSail transform="translate(-1.2 2.2) scale(1.6)" />
-        <BoatHull transform="translate(-1.2 2.2) scale(1.6)" />
+        <FlatBoat transform="translate(-1.2 2.2) scale(1.6)" />
       </g>
       <path
-        className="il-s-wave"
-        d="M2 88 C10 83 18 93 26 88 S40 83 46 87"
+        className="il-s-b"
+        d="M4 90C12 85 20 95 28 90S40 86 46 88"
         fill="none"
-        strokeWidth={2.6}
-        strokeLinecap="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M4 96 C12 92 20 99 30 95"
-        fill="none"
-        strokeWidth={2.2}
+        strokeWidth={4.5}
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeDasharray="4 5"
       />
     </Svg>
   );
 }
 
-/** Ống thăm tre đựng que tên: chọn người ngẫu nhiên. */
+/** Ống thăm đựng que tên, một que đầu san hô được rút lên: chọn người ngẫu nhiên. */
 export function IllDrawSticks({ size = 104, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <g transform="translate(0 6)">
-        <path
-          className="il-s-ink"
-          d="M36 40 L30 14 M44 40 L42 10 M60 40 L66 14"
-          fill="none"
-          strokeWidth={2.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-s-ink"
-          d="M52 34 L58 4"
-          fill="none"
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <rect
-          className="il-f-p"
-          x="56"
-          y="2"
-          width="12"
-          height="16"
-          rx="3"
-          transform="rotate(11 62 10)"
-        />
-        <rect
-          className="il-f-paper il-s-ink"
-          x="53"
-          y="-1"
-          width="12"
-          height="16"
-          rx="3"
-          transform="rotate(11 59 7)"
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-s-ink"
-          d="M72 8 L80 4 M74 18 H83"
-          fill="none"
-          strokeWidth={2.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeDasharray="4 5"
-        />
-        <rect className="il-f-g" x="34" y="46" width="40" height="48" rx="6" />
-        <rect
-          className="il-f-paper il-s-ink"
-          x="28"
-          y="40"
-          width="40"
-          height="50"
-          rx="6"
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-s-ink"
-          d="M28 57 H68 M28 74 H68"
-          fill="none"
-          strokeWidth={2.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="il-s-ink"
-          d="M38 44 V54 M58 60 V70 M44 78 V86"
-          fill="none"
-          strokeWidth={1.2}
-          strokeLinecap="round"
-          opacity={0.45}
-        />
-      </g>
+      <rect
+        className="il-f-s"
+        x="34"
+        y="26"
+        width="7"
+        height="46"
+        rx="3.5"
+        transform="rotate(-14 37.5 72)"
+      />
+      <rect
+        className="il-f-b"
+        x="44"
+        y="20"
+        width="7"
+        height="46"
+        rx="3.5"
+        transform="rotate(-4 47.5 66)"
+      />
+      <rect
+        className="il-f-e"
+        x="54"
+        y="24"
+        width="7"
+        height="46"
+        rx="3.5"
+        transform="rotate(8 57.5 70)"
+      />
+      <rect
+        className="il-f-s"
+        x="62"
+        y="28"
+        width="7"
+        height="46"
+        rx="3.5"
+        transform="rotate(18 65.5 74)"
+      />
+      <rect
+        className="il-f-d"
+        x="52"
+        y="4"
+        width="7"
+        height="42"
+        rx="3.5"
+        transform="rotate(4 55 46)"
+      />
+      <rect
+        className="il-f-e"
+        x="52"
+        y="4"
+        width="7"
+        height="10"
+        rx="3.5"
+        transform="rotate(4 55 46)"
+      />
+      <path className="il-f-a" d="M26 50H74L69 92H31Z" />
+      <rect
+        className="il-f-on-a"
+        x="30"
+        y="58"
+        width="40"
+        height="5"
+        rx="2.5"
+      />
     </Svg>
   );
 }
 
-/** Hai bàn gỗ ghép thành nhóm: chia nhóm. */
+/** Bốn bàn ghép thành nhóm: chia nhóm. */
 export function IllGroupDesks({ size = 104, label }: IllProps) {
   return (
     <Svg size={size} viewBox="0 0 100 100" label={label}>
-      <rect
-        className="il-s-ink"
-        x="4"
-        y="10"
-        width="84"
-        height="76"
-        rx="14"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="4 5"
-      />
-      <rect className="il-f-y" x="20" y="40" width="64" height="28" rx="3" />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="14"
-        y="34"
-        width="32"
-        height="28"
-        rx="2"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect
-        className="il-f-paper il-s-ink"
-        x="46"
-        y="34"
-        width="32"
-        height="28"
-        rx="2"
-        strokeWidth={3.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        className="il-s-ink"
-        d="M20 42 H40 M20 48 H36 M52 42 H72 M52 48 H66"
-        fill="none"
-        strokeWidth={1.2}
-        strokeLinecap="round"
-        opacity={0.45}
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="22"
-        cy="22"
-        r="5.5"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="22"
-        cy="74"
-        r="5.5"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="38"
-        cy="22"
-        r="5.5"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="38"
-        cy="74"
-        r="5.5"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="54"
-        cy="22"
-        r="5.5"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="54"
-        cy="74"
-        r="5.5"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="70"
-        cy="22"
-        r="5.5"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        className="il-f-paper il-s-ink"
-        cx="70"
-        cy="74"
-        r="5.5"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-c" cx="38" cy="22" r="5.5" />
-      <circle
-        className="il-s-ink"
-        cx="38"
-        cy="22"
-        r="5.5"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle className="il-f-p" cx="70" cy="74" r="5.5" />
-      <circle
-        className="il-s-ink"
-        cx="70"
-        cy="74"
-        r="5.5"
-        fill="none"
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <rect className="il-f-s" x="14" y="8" width="14" height="12" rx="4" />
+      <rect className="il-f-s" x="72" y="8" width="14" height="12" rx="4" />
+      <rect className="il-f-s" x="14" y="80" width="14" height="12" rx="4" />
+      <rect className="il-f-s" x="72" y="80" width="14" height="12" rx="4" />
+      <rect className="il-f-a" x="12" y="22" width="36" height="26" rx="4" />
+      <rect className="il-f-a" x="52" y="22" width="36" height="26" rx="4" />
+      <rect className="il-f-a" x="12" y="52" width="36" height="26" rx="4" />
+      <rect className="il-f-a" x="52" y="52" width="36" height="26" rx="4" />
+      <circle className="il-f-d" cx="50" cy="50" r="6" />
     </Svg>
   );
 }

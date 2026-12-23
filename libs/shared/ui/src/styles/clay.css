@@ -654,86 +654,88 @@
     opacity: 0.4;
   }
 
-  /* Minh hoạ nét vẽ tay (ui/Illustrations.tsx): nét theo --ink, giấy theo --surface, khối màu là màu vật liệu */
+  /* Minh hoạ khối phẳng (ui/Illustrations.tsx, duyệt 23/12/2026): màu theo token --ill-* nên tự đổi theo theme */
   .ill {
     flex: none;
     max-width: 100%;
     height: auto;
   }
-  .ill .il-f-board {
-    fill: var(--ill-board);
+  .ill .il-f-a {
+    fill: var(--ill-a);
   }
-  /* Thuyền gấp phẳng (buồm, thân; nửa trái sáng, nửa phải đậm hơn), màu theo token --ill-boat-* */
-  .ill .il-f-boat-sail {
-    fill: var(--ill-boat-sail);
-  }
-  .ill .il-f-boat-sail-shade {
-    fill: var(--ill-boat-sail-shade);
-  }
-  .ill .il-f-boat-hull {
-    fill: var(--ill-boat-hull);
-  }
-  .ill .il-f-boat-hull-shade {
-    fill: var(--ill-boat-hull-shade);
+  .ill .il-f-b {
+    fill: var(--ill-b);
   }
   .ill .il-f-c {
     fill: var(--ill-c);
   }
-  .ill .il-f-cream {
-    fill: var(--ill-cream);
+  .ill .il-f-s {
+    fill: var(--ill-s);
   }
-  .ill .il-f-deep {
-    fill: var(--sea-deep);
+  .ill .il-f-d {
+    fill: var(--ill-d);
+  }
+  .ill .il-f-e {
+    fill: var(--ill-e);
   }
   .ill .il-f-g {
     fill: var(--ill-g);
   }
-  .ill .il-f-ink {
-    fill: var(--ink);
+  .ill .il-f-cw {
+    fill: var(--ill-cw);
   }
-  .ill .il-f-p {
-    fill: var(--ill-p);
+  .ill .il-f-on-a {
+    fill: var(--ill-on-a);
   }
-  .ill .il-f-paper {
-    fill: var(--surface);
+  /* Ô khoét quanh huy hiệu: màu nền nơi đặt hình (--ill-hole), để huy hiệu tách khỏi khối chính */
+  .ill .il-f-hole {
+    fill: var(--ill-hole);
   }
-  .ill .il-f-proj {
-    fill: rgba(255, 255, 255, 0.16);
+  .ill .il-s-a {
+    stroke: var(--ill-a);
   }
-  .ill .il-f-y {
-    fill: var(--ill-y);
+  .ill .il-s-b {
+    stroke: var(--ill-b);
   }
-  .ill .il-s-chalk {
-    stroke: var(--ill-chalk);
+  .ill .il-s-d {
+    stroke: var(--ill-d);
   }
-  .ill .il-s-coral {
-    stroke: var(--coral);
+  .ill .il-s-e {
+    stroke: var(--ill-e);
   }
-  .ill .il-s-cream {
-    stroke: var(--ill-cream);
+  .ill .il-s-s {
+    stroke: var(--ill-s);
   }
+  .ill .il-s-hole {
+    stroke: var(--ill-hole);
+  }
+  /* Nét đậm trên nền vàng hoặc xanh lá: luôn #043042 ở mọi theme */
   .ill .il-s-ink {
-    stroke: var(--ink);
+    stroke: var(--ill-ink);
   }
-  .ill .il-s-steel {
-    stroke: var(--ill-sea);
+  /* Vệt sáng trên giọt nước */
+  .ill .il-s-glint {
+    stroke: #ffffff;
+    opacity: 0.85;
   }
-  .ill .il-s-wave {
-    stroke: var(--ill-wave);
+  /* Trong thẻ, ô khoét theo nền thẻ */
+  .card {
+    --ill-hole: var(--surface);
   }
-  /* Đặt hình trên khối xanh biển (khối Mở phòng live): nét sóng đổi sang xanh thép, thuyền dùng màu logo */
+  /* Đặt hình trên khối xanh khơi (cột trái trang đăng nhập): bảng màu sân khấu, nền mềm sáng hơn nền khối */
   .ill-on-deep {
-    --ill-wave: var(--sea-steel);
-    --ill-boat-sail: #ffffff;
-    --ill-boat-sail-shade: #7fe0f5;
-    --ill-boat-hull: #ffffff;
-    --ill-boat-hull-shade: #cdeff8;
+    --ill-a: #ffffff;
+    --ill-b: #7fe0f5;
+    --ill-c: #1478a0;
+    --ill-s: #2d7fa6;
+    --ill-d: #ffd27a;
+    --ill-e: #ff8f7a;
+    --ill-g: #a8e87a;
+    --ill-cw: #0b5471;
+    --ill-on-a: #1478a0;
+    --ill-hole: var(--sea-deep);
   }
-  /* Sân khấu tối: giấy của hình vẽ tay là xanh biển (--ill-paper-stage), nét kem theo --ink */
-  .theme-stage .ill .il-f-paper {
-    fill: var(--ill-paper-stage);
-  }
-  /* Màn chờ tải: giọt rơi, sóng lan */
+  /* Màn chờ tải: giọt rơi xuống chỗ của nó trên canvas, sóng lan ra hai bên */
   .ill .aq-drop {
     animation: aqDrop 1.6s ease-in infinite;
   }
@@ -743,24 +745,21 @@
     transform-origin: center;
     animation: aqRip 1.6s ease-out infinite;
   }
-  .ill .aq-rip2 {
-    animation-delay: 0.12s;
-  }
   @keyframes aqDrop {
     0% {
-      transform: translateY(-10px);
+      transform: translateY(-24px);
       opacity: 0;
     }
     15% {
       opacity: 1;
     }
     58% {
-      transform: translateY(18px);
+      transform: translateY(0);
       opacity: 1;
     }
     68%,
     100% {
-      transform: translateY(22px);
+      transform: translateY(4px);
       opacity: 0;
     }
   }
@@ -781,7 +780,6 @@
   @media (prefers-reduced-motion: reduce) {
     .ill .aq-drop {
       animation: none;
-      transform: translateY(14px);
     }
     .ill .aq-rip {
       animation: none;

@@ -88,7 +88,7 @@ export function TimerLabel({
 }
 
 /**
- * Màn thông báo giữa trang của Live (G-06, G-07, S-10): hình vẽ tay (ui/Illustrations.tsx) căn giữa trên tiêu đề,
+ * Màn thông báo giữa trang của Live (G-06, G-07, S-10): hình minh hoạ (ui/Illustrations.tsx) căn giữa trên tiêu đề,
  * không ô nền. Hình là trang trí (aria-hidden), tiêu đề và lời dẫn nói đủ.
  */
 export function CenterMessage({
