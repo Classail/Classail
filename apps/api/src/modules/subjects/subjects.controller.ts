@@ -40,7 +40,7 @@ export class SubjectsController {
 
   @Get()
   @ApiOperation({
-    summary: 'Môn học của tôi trong tổ chức đang làm việc (F10, BR-TEA-11)',
+    summary: 'Môn học của tôi (F10, BR-TEA-11, RB-135)',
   })
   list(
     @CurrentUser() user: AuthUser,

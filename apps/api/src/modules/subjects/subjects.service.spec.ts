@@ -23,6 +23,7 @@ const HA: AuthUser = {
   activeOrgId: ORG_ID,
   memberships: [{ orgId: ORG_ID, role: 'TEACHER' }],
 };
+const SPACE_ID = '99999999-9999-4999-8999-999999999999';
 const LEARNER: AuthUser = {
   ...HA,
   kind: 'REGULAR',
@@ -48,6 +49,7 @@ const subject = (
 
 async function setup() {
   const repo = {
+    ensurePersonalSpace: jest.fn().mockResolvedValue(SPACE_ID),
     list: jest.fn(),
     findById: jest.fn(),
     findByCode: jest.fn(),
@@ -116,14 +118,13 @@ describe('SubjectsService', () => {
   });
 
   describe('khung dựng sẵn', () => {
-    it('list lấy môn của tôi trong tổ chức đang làm việc, sắp theo mã (mẫu đã làm)', async () => {
+    it('list lấy mọi môn của tôi, sắp theo mã (RB-135)', async () => {
       const { service, repo } = await setup();
       repo.list.mockResolvedValue({ items: [subject()], total: 1 });
       const page = await service.list(HA, {});
       expect(repo.list).toHaveBeenCalledWith(
         expect.objectContaining({
           ownerId: HA.id,
-          orgId: ORG_ID,
           archived: false,
           orderBy: { code: 'asc' },
         }),
@@ -131,11 +132,28 @@ describe('SubjectsService', () => {
       expect(page.data[0]).toMatchObject({ code: 'CSC10004', archived: false });
     });
 
-    it('người học không có trang Môn học (ORG_ROLE_REQUIRED, RB-46)', async () => {
-      const { service } = await setup();
-      await expect(service.list(LEARNER, {})).rejects.toMatchObject({
-        code: 'ORG_ROLE_REQUIRED',
+    it('mọi tài khoản thường dùng trang Môn học; tài khoản quản trị thì không (RB-43, RB-46)', async () => {
+      const { service, repo } = await setup();
+      repo.list.mockResolvedValue({ items: [], total: 0 });
+      await expect(service.list(LEARNER, {})).resolves.toMatchObject({
+        data: [],
       });
+      await expect(
+        service.list({ ...HA, kind: 'ORG_ADMIN' }, {}),
+      ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
+    });
+
+    it('môn mới nằm trong không gian cá nhân của người tạo (RB-122)', async () => {
+      const { service, repo } = await setup();
+      repo.findByCode.mockResolvedValue(null);
+      repo.create.mockResolvedValue(subject({ orgId: SPACE_ID }));
+      await service.create(
+        { ...HA, activeOrgId: null, memberships: [] },
+        { code: 'CSC10004', name: 'Cấu trúc dữ liệu và giải thuật' },
+      );
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ orgId: SPACE_ID, ownerId: HA.id }),
+      );
     });
 
     it('giảng viên khác nhận NOT_OWNER; không có môn thì SUBJECT_NOT_FOUND', async () => {
@@ -160,6 +178,7 @@ describe('SubjectsService', () => {
         orgId: ORG_ID,
         ownerId: HA.id,
         name: id,
+        kind: 'CLASS' as const,
         code: 'K7M2QX',
         subjectId: subject().id,
         semester,
@@ -298,6 +317,8 @@ describe('SubjectsService', () => {
       });
       expect(repo.createClass).toHaveBeenCalledWith(
         expect.objectContaining({
+          // Môn cũ nằm trong tổ chức, lớp mới vẫn vào không gian cá nhân (RB-122, RB-135).
+          orgId: SPACE_ID,
           subjectId: subject().id,
           semester: 'HK2',
           academicYear: '2026-2027',

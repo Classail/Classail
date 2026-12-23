@@ -27,6 +27,7 @@ export const EVENTS = {
 export interface InvitationCreatedEvent {
   memberId: Id;
   orgId: Id;
+  /** Tên tổ chức; sinh viên nhập vào lớp trong không gian cá nhân thì là tên lớp (RB-122). */
   orgName: string;
   email: string;
   role: OrgRole;
@@ -42,7 +43,8 @@ export interface ClassMemberAddedEvent {
   recipientIds: Id[];
   classId: Id;
   className: string;
-  orgName: string;
+  /** null khi lớp nằm trong không gian cá nhân của chủ lớp (RB-122). */
+  orgName: string | null;
   teacherName: string;
 }
 

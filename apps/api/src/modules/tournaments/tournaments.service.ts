@@ -256,8 +256,9 @@ export class TournamentsService {
     user: AuthUser,
     query: ListTournamentsQueryDto,
   ): Promise<TournamentSummary[]> {
-    if (user.activeOrgId === null) return [];
-    requireOrgNotSuspended(user, user.activeOrgId);
+    // Giải cấp lớp theo chủ lớp và thành viên lớp nên không cần chọn tổ chức (RB-46).
+    if (user.activeOrgId !== null)
+      requireOrgNotSuspended(user, user.activeOrgId);
     const items = await this.repo.listVisible({
       orgId: user.activeOrgId,
       viewerId: user.id,

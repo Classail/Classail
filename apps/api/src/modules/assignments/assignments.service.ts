@@ -105,7 +105,7 @@ export class AssignmentsService {
   /**
    * POST /assignments — giao bài cho một lớp hoặc mở link (T-04, BR-TEA-07).
    * Quy tắc:
-   * - Cần vai trò Giảng viên (policy.assertCanAssign; giao lớp thì ở tổ chức của lớp), sai thì ORG_ROLE_REQUIRED (RB-46).
+   * - Mọi tài khoản thường (policy.assertCanAssign, RB-43, RB-46); chỗ chứa của lớp bị khoá thì ORG_SUSPENDED (RB-116).
    * - Quiz phải có (QUIZ_NOT_FOUND), của người gọi (NOT_OWNER, RB-19) và đã PUBLISHED (QUIZ_NOT_PUBLISHED, RB-03).
    * - Giao lớp: lớp phải có (CLASS_NOT_FOUND), người gọi là chủ lớp (NOT_OWNER, RB-21), lớp chưa lưu trữ (CLASS_ARCHIVED).
    *   Danh sách được giao là thành viên còn trong lớp lúc này, chụp kèm tên; thêm hay loại thành viên sau đó không đổi
@@ -174,7 +174,7 @@ export class AssignmentsService {
   /**
    * GET /assignments — bài tôi đã giao (T-10).
    * Quy tắc:
-   * - Cần vai trò Giảng viên (ORG_ROLE_REQUIRED, RB-46).
+   * - Mọi tài khoản thường (RB-43, RB-46).
    * - Chỉ bài của người gọi; lọc classId, status, q theo tên bài; sort cho phép openedAt, title; mặc định openedAt giảm dần.
    * - submittedCount đếm lượt đã chốt (SUBMITTED hoặc AUTO_CLOSED, RB-30). Phân trang bằng toSkipTake, paginate.
    */
@@ -199,7 +199,7 @@ export class AssignmentsService {
   /**
    * GET /assignments/{id} — theo dõi bài giao (T-08, RB-30, RB-107, RB-108).
    * Quy tắc:
-   * - Không có bài thì ASSIGNMENT_NOT_FOUND; cần vai trò Giảng viên trong tổ chức của lớp (ORG_ROLE_REQUIRED, RB-46), sau đó chỉ chủ sở hữu (NOT_OWNER, RB-19).
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND; chỉ chủ sở hữu (NOT_OWNER, RB-19).
    * - Mỗi người trong danh sách được giao có trạng thái NOT_STARTED, IN_PROGRESS, SUBMITTED hoặc AUTO_CLOSED;
    *   người chưa bắt đầu không có lượt, không có điểm 0 (RB-15, RB-30).
    * - Trả `antiCheat` của bài (null nếu không bật) và `closeReason` khi lượt bị tự chốt. Khi bật chống gian lận,
@@ -219,7 +219,7 @@ export class AssignmentsService {
   /**
    * POST /assignments/{id}/close — đóng bài và công bố kết quả (T-08, BR-TEA-07).
    * Quy tắc:
-   * - Không có bài thì ASSIGNMENT_NOT_FOUND; cần vai trò Giảng viên trong tổ chức của lớp (ORG_ROLE_REQUIRED, RB-46), sau đó chỉ chủ sở hữu (NOT_OWNER, RB-19).
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND; chỉ chủ sở hữu (NOT_OWNER, RB-19).
    * - Chỉ OPEN → CLOSED (assertTransition với ASSIGNMENT_TRANSITIONS); đã đóng thì ASSIGNMENT_CLOSED (RB-12).
    * - Một giao dịch (repo.closeWithAttempts): đặt CLOSED, closedAt = clock.now() và chốt mọi lượt IN_PROGRESS thành
    *   AUTO_CLOSED theo đáp án đã lưu (RB-15). Repo trả null nghĩa là yêu cầu đóng khác vừa thắng → ASSIGNMENT_CLOSED (RB-20).
@@ -270,7 +270,7 @@ export class AssignmentsService {
   /**
    * PATCH /assignments/{id} — sửa cài đặt bài đã giao (BR-26, RB-105). Trả AssignmentDetail sau khi ghi.
    * Quy tắc:
-   * - Không có bài thì ASSIGNMENT_NOT_FOUND; cần vai trò Giảng viên trong tổ chức của lớp (ORG_ROLE_REQUIRED, RB-46),
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND; không xét vai trò tổ chức (RB-46),
    *   sau đó chỉ chủ sở hữu (NOT_OWNER, RB-19) — như get(), close().
    * - Body không có `title` lẫn `status` thì VALIDATION_FAILED "Cần gửi ít nhất một thay đổi.".
    * - `title` (DTO đã trim, 1..ASSIGNMENT_TITLE_MAX_LENGTH): đổi tên hoạt động ở mọi trạng thái; quiz gốc và bản chụp
@@ -346,7 +346,7 @@ export class AssignmentsService {
    * POST /assignments/{id}/questions/{questionIndex}/accepted-answers — thêm đáp án chấp nhận cho một câu điền rồi
    * chấm lại mọi lượt (BR-25, RB-104). Trả AcceptedAnswerRegradeResult.
    * Quy tắc:
-   * - Không có bài thì ASSIGNMENT_NOT_FOUND; ORG_ROLE_REQUIRED (RB-46), NOT_OWNER (RB-19) như close().
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND; NOT_OWNER (RB-19) như close().
    * - Bài OPEN hay CLOSED đều được (kể cả đã công bố). questionIndex ngoài bản chụp thì VALIDATION_FAILED
    *   (assertQuestionIndex).
    * - Câu không phải FILL_IN thì QUESTION_NOT_FILL_IN "Chỉ thêm được đáp án cho câu điền.".
@@ -448,19 +448,15 @@ export class AssignmentsService {
   /**
    * GET /me/assignments — bài được giao cho tôi (S-01).
    * Quy tắc:
-   * - Cần vai trò Người học (policy.assertLearner, ORG_ROLE_REQUIRED, RB-46), trừ tài khoản vừa kích hoạt
-   *   còn PENDING nhưng đã có bài chốt theo lớp.
+   * - Mọi tài khoản thường (policy.assertLearner, RB-43, RB-46), không cần thuộc tổ chức nào.
    * - Bài có người gọi trong danh sách được giao: bài theo lớp chốt lúc giao (RB-22, RB-23); bài giao bằng link chỉ có
    *   sau khi đã bắt đầu làm.
    * - Kèm lượt của tôi nếu có (attemptId, attemptStatus, answeredCount); correctCount chỉ có khi bài đã CLOSED (RB-16).
    * - Sắp: đang làm, chưa làm, chờ công bố, đã đóng; cùng nhóm thì mới giao trước (apps/web/src/screens/learner/data.tsx).
    */
   async listMine(user: AuthUser): Promise<MyAssignmentView[]> {
+    this.policy.assertLearner(user);
     const items = await this.repo.listForRecipient(user.id);
-    // Sinh viên vừa kích hoạt có thể vẫn còn ở trạng thái PENDING trong tổ chức,
-    // nhưng đã có bài chốt theo lớp. Cho phép họ thấy bài; các bài link vẫn cần
-    // vai trò learner như quy tắc cũ.
-    if (!items.some((item) => item.classId)) this.policy.assertLearner(user);
     const rank = (item: (typeof items)[number]): number => {
       const attempt = item.attempts[0];
       if (item.status === 'CLOSED') return 3;
@@ -483,9 +479,9 @@ export class AssignmentsService {
    * POST /assignments/{id}/attempts — bắt đầu lượt làm, đã có thì trả lượt cũ (S-03, RB-11).
    * Quy tắc:
    * - Không có bài thì ASSIGNMENT_NOT_FOUND.
-   * - Quyền theo policy.assertCanStart: bài theo lớp cần vai trò Người học ở tổ chức của lớp (ORG_ROLE_REQUIRED, RB-46)
-   *   và có trong danh sách chốt lúc giao (NOT_A_RECIPIENT, RB-22, RB-23); bài giao bằng link thì người có vai trò
-   *   Người học ở một tổ chức có link đều làm được (ORG_ROLE_REQUIRED nếu không, RB-46), bắt đầu thì được thêm vào danh sách.
+   * - Quyền theo policy.assertCanStart: tài khoản thường (RB-43, RB-46); bài theo lớp cần có trong danh sách chốt lúc
+   *   giao (NOT_A_RECIPIENT, RB-22, RB-23); bài giao bằng link thì ai có link cũng làm được, bắt đầu thì được thêm vào
+   *   danh sách.
    * - Một lượt mỗi tài khoản (RB-11): đã có lượt (mọi trạng thái, kể cả khi bài đã đóng) thì trả lượt đó, không tạo mới;
    *   gọi lặp hay hai thiết bị cùng lúc vẫn ra một lượt (khoá duy nhất assignmentId + accountId).
    * - Chưa có lượt mà bài đã CLOSED thì ASSIGNMENT_CLOSED; repo.startAttempt trả null (bài vừa đóng) cũng vậy (RB-20).

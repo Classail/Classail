@@ -15,11 +15,11 @@ const me = (patch: Partial<MeResponse>): MeResponse =>
   }) as MeResponse;
 
 describe('canUseTeacherApp', () => {
-  it('giảng viên trong tổ chức dùng được app (RB-46)', () => {
+  it('tài khoản thường dùng được app, không cần thuộc tổ chức (RB-46)', () => {
     expect(canUseTeacherApp(me({}))).toBe(true);
   });
 
-  it('tài khoản ngoài tổ chức hoặc chỉ là người học thì không', () => {
+  it('máy chủ báo không dạy lớp được thì không', () => {
     expect(canUseTeacherApp(me({ canTeachClasses: false }))).toBe(false);
     expect(
       canUseTeacherApp(me({ modes: ['learner'], canTeachClasses: false })),

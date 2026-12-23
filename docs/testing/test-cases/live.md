@@ -102,7 +102,7 @@ Phạm vi: mở phiên live mở và live lớp, PIN, link và mã QR, khách v�
 - Ưu tiên: P2
 - Loại: Phân quyền
 - Mức: Unit
-- Tự động: Đã có: `apps/api/src/modules/live/live.service.spec.ts` (live lớp cần vai trò Giảng viên và là chủ lớp (RB-46); live lớp báo lỗi khi lớp %s; live mở bỏ qua classId)
+- Tự động: Đã có: `apps/api/src/modules/live/live.service.spec.ts` (live lớp: chỉ chủ lớp, chỗ chứa không bị khoá (RB-46, RB-116); live lớp báo lỗi khi lớp %s; live mở bỏ qua classId)
 - Tiền điều kiện: lớp "CSC10004 · Nhóm 2" của Hà; một lớp đã lưu trữ của Hà.
 - Bước:
   1. Hà gọi `POST /live-sessions` với `kind` = `CLASS`, `classId` lớp của mình, không gửi `form`.

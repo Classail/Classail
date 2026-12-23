@@ -57,7 +57,7 @@ apps/api/
     main.ts, app.module.ts                     khởi động, đăng ký mô-đun
     config/env.validation.ts                   biến môi trường
     common/                                    auth (guard JWT Supabase, @CurrentUser, @Public, @ParticipantToken),
-                                               access (quy tắc vai trò RB-43, RB-46), errors (AppError, định dạng lỗi),
+                                               access (quy tắc quyền RB-43, RB-46), errors (AppError, định dạng lỗi),
                                                http (phân trang, ValidationPipe), state-machine.ts, events.ts
     infrastructure/                            prisma, supabase (Admin API, gửi email kích hoạt), redis (ADR-0008), clock, audit (ghi audit_logs từ EVENTS.auditAction)
     generated/prisma/                          Prisma Client sinh tự động (không commit, không sửa)
@@ -98,7 +98,7 @@ apps/api/
 
 - **Không đổi chữ ký đã khai báo** (route, DTO, kiểu trả về, tên hàm public, interface repository) khi chưa hỏi chủ dự án: frontend dựa vào đó. Thêm hàm private hay hằng trong tệp có sẵn thì được.
 - **Lỗi nghiệp vụ** ném `new AppError('<MÃ>', 'thông báo tiếng Việt')`, mã lấy từ `ERROR_CODES` ở `@classail/contracts`; không ném `HttpException` tự chế, không trả `{ error: … }`.
-- **Quyền** đi qua policy và các hàm ở `common/access/org-access.ts`; không tự viết lại quy tắc vai trò.
+- **Quyền** đi qua policy và các hàm ở `common/access/org-access.ts`; không tự viết lại quy tắc quyền. Lớp, môn, bài giao, live lớp, bảng điểm xét chủ lớp và thành viên lớp (`requireClassAccess`), không xét vai trò trong tổ chức (RB-46, ADR-0015).
 - **Thời gian** luôn lấy `this.clock.now()`, không `new Date()` (test cố định được giờ, timer theo giờ máy chủ, NFR-09).
 - **Service không import Prisma.** Truy vấn và giao dịch (`this.prisma.db.$transaction`) nằm trong `<m>.prisma-repository.ts`.
 - **Không gửi đáp án đúng** cho người làm bài, người chơi trước khi công bố (RB-16): mapper chịu trách nhiệm.

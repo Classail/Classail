@@ -5,6 +5,7 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
+  IsIn,
   IsNotEmpty,
   IsObject,
   IsOptional,
@@ -19,6 +20,7 @@ import {
 import { STUDENT_ID_PATTERN } from '@classail/contracts';
 import type {
   AddClassMemberRequest,
+  ClassKind,
   ClassQuery,
   CreateClassRequest,
   EnrollRequest,
@@ -123,6 +125,14 @@ export class CreateClassDto implements CreateClassRequest {
   @IsNotEmpty({ message: 'Nhập tên lớp.' })
   @MaxLength(80, { message: 'Tên lớp tối đa 80 ký tự.' })
   name!: string;
+
+  @ApiPropertyOptional({
+    enum: ['CLASS', 'GROUP'],
+    description: 'Tên gọi Lớp học hay Nhóm học (RB-127); mặc định GROUP.',
+  })
+  @IsOptional()
+  @IsIn(['CLASS', 'GROUP'], { message: 'kind là CLASS hoặc GROUP.' })
+  kind?: ClassKind;
 }
 
 export class UpdateClassDto implements UpdateClassRequest {
@@ -132,6 +142,15 @@ export class UpdateClassDto implements UpdateClassRequest {
   @IsNotEmpty({ message: 'Nhập tên lớp.' })
   @MaxLength(80, { message: 'Tên lớp tối đa 80 ký tự.' })
   name!: string;
+
+  @ApiPropertyOptional({
+    enum: ['CLASS', 'GROUP'],
+    description:
+      'Tên gọi Lớp học hay Nhóm học (RB-127); bỏ trống thì giữ nguyên.',
+  })
+  @IsOptional()
+  @IsIn(['CLASS', 'GROUP'], { message: 'kind là CLASS hoặc GROUP.' })
+  kind?: ClassKind;
 }
 
 /**

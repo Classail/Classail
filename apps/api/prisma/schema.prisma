@@ -46,6 +46,19 @@ enum MemberStatus {
   DECLINED
 }
 
+/// Loại tổ chức (DR-36, RB-122): PERSONAL là không gian cá nhân tự tạo cho chủ lớp, chỉ để chứa lớp, môn và danh bạ
+/// sinh viên; không dùng để cấp quyền và không hiện ra như một tổ chức (ADR-0015).
+enum OrganizationKind {
+  ENTERPRISE
+  PERSONAL
+}
+
+/// Tên gọi hiển thị của lớp (RB-127): Lớp học hoặc Nhóm học. Chỉ đổi chữ trên giao diện, không đổi tính năng.
+enum ClassroomKind {
+  CLASS
+  GROUP
+}
+
 /// Loại tài khoản toàn hệ thống (DR-01, RB-43).
 enum AccountKind {
   REGULAR
@@ -332,6 +345,7 @@ model Account {
   updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   activeOrg          Organization?           @relation("ActiveOrganization", fields: [activeOrgId], references: [id], onDelete: SetNull)
+  personalSpace      Organization?           @relation("PersonalSpaceOwner")
   memberships        OrgMember[]             @relation("MemberAccount")
   invitationsSent    OrgMember[]             @relation("MemberInviter")
   notifications      Notification[]
@@ -368,22 +382,26 @@ model Account {
 
 /// DR-11.
 model Organization {
-  id            String    @id @default(uuid()) @db.Uuid
+  id            String           @id @default(uuid()) @db.Uuid
   name          String
   domain        String?
   /// Cột cũ (trước E16), giữ để không vỡ dữ liệu; gói thật nằm ở plan_id (RB-117).
-  plan          String    @default("enterprise")
+  plan          String           @default("enterprise")
   /// Cột cũ (trước E16): hạn mức thành viên lấy từ gói (plans.max_members) kể từ F69.
-  maxMembers    Int       @default(200) @map("max_members")
+  maxMembers    Int              @default(200) @map("max_members")
   /// Gói hiện tại và ngày hết hạn, chép từ dòng org_subscriptions mới nhất đang hiệu lực (RB-117, DR-33). null: chưa gán gói.
-  planId        String?   @map("plan_id") @db.Uuid
+  planId        String?          @map("plan_id") @db.Uuid
   /// null: không hết hạn.
-  planExpiresAt DateTime? @map("plan_expires_at") @db.Timestamptz(3)
+  planExpiresAt DateTime?        @map("plan_expires_at") @db.Timestamptz(3)
   /// Quản trị nền tảng tạm khoá tổ chức (RB-116): thành viên không dùng được tính năng của tổ chức.
-  suspendedAt   DateTime? @map("suspended_at") @db.Timestamptz(3)
-  suspendReason String?   @map("suspend_reason")
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  suspendedAt   DateTime?        @map("suspended_at") @db.Timestamptz(3)
+  suspendReason String?          @map("suspend_reason")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  kind          OrganizationKind @default(ENTERPRISE)
+  /// Chủ không gian cá nhân: chỉ khác null khi kind là PERSONAL, mỗi tài khoản tối đa một (RB-122).
+  ownerId       String?          @unique @map("owner_id") @db.Uuid
 
+  owner          Account?          @relation("PersonalSpaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   currentPlan    Plan?             @relation(fields: [planId], references: [id], onDelete: SetNull)
   members        OrgMember[]
   subjects       Subject[]
@@ -395,6 +413,8 @@ model Organization {
   tournaments    Tournament[]
 
   @@index([planId])
+  /// Guard hỏi mỗi request có lớp nào của người gọi nằm trong tổ chức đang bị khoá (RB-116).
+  @@index([suspendedAt])
   @@map("organizations")
 }
 
@@ -624,22 +644,25 @@ model SubjectQuiz {
 
 // ---------- Lớp ----------
 
-/// DR-09. Lớp chỉ có trong tổ chức (RB-46).
+/// DR-09. org_id là chỗ chứa (không gian cá nhân của chủ lớp, hoặc tổ chức cũ), không phải nguồn quyền: quyền theo chủ lớp
+/// và thành viên lớp (RB-46, RB-123, ADR-0015).
 model Classroom {
-  id           String    @id @default(uuid()) @db.Uuid
-  orgId        String    @map("org_id") @db.Uuid
-  ownerId      String    @map("owner_id") @db.Uuid
+  id           String        @id @default(uuid()) @db.Uuid
+  orgId        String        @map("org_id") @db.Uuid
+  ownerId      String        @map("owner_id") @db.Uuid
   name         String
+  /// Tên gọi hiển thị Lớp học hay Nhóm học (RB-127).
+  kind         ClassroomKind @default(CLASS)
   /// Môn của lớp (RB-55); null là "Chưa phân loại".
-  subjectId    String?   @map("subject_id") @db.Uuid
+  subjectId    String?       @map("subject_id") @db.Uuid
   semester     Semester?
   /// Năm học dạng "2026-2027".
-  academicYear String?   @map("academic_year")
-  liveForm     Json?     @map("live_form")
+  academicYear String?       @map("academic_year")
+  liveForm     Json?         @map("live_form")
   /// 6 ký tự, không dùng ký tự dễ nhầm (0, O, 1, I); đổi mã thì mã cũ hết hiệu lực (RB-21).
-  code         String    @unique
-  archivedAt   DateTime? @map("archived_at") @db.Timestamptz(3)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  code         String        @unique
+  archivedAt   DateTime?     @map("archived_at") @db.Timestamptz(3)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   org          Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
   owner        Account       @relation(fields: [ownerId], references: [id], onDelete: Cascade)

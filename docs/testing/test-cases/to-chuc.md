@@ -669,7 +669,7 @@ Mô-đun gồm: đăng ký tổ chức theo gói ở web (`/org/new`, A-01); m�
   2. Vinh gọi `GET /classes`.
 - Kết quả mong đợi:
   - Bước 1: 403 `REGULAR_ACCOUNT_ONLY` "Tài khoản quản trị tổ chức chỉ dùng cổng quản trị."; không tạo quiz.
-  - Bước 2: 403 `ORG_ROLE_REQUIRED`.
+  - Bước 2: 403 `REGULAR_ACCOUNT_ONLY`.
 
 ## TC-ORG-036: Tài khoản quản trị không mở live, không vào lớp, không làm bài
 
@@ -687,8 +687,8 @@ Mô-đun gồm: đăng ký tổ chức theo gói ở web (`/org/new`, A-01); m�
   5. Vinh gọi `GET /me` và `PATCH /me` đổi tên thành "Lê Quang Vinh (QT)".
 - Kết quả mong đợi:
   - Bước 1: 403 `REGULAR_ACCOUNT_ONLY`.
-  - Bước 2 và 3: 403 `ORG_ROLE_REQUIRED`; không tạo thành viên lớp hay lượt làm.
-  - Bước 4: 403 (`REGULAR_ACCOUNT_ONLY` hoặc `ORG_ROLE_REQUIRED`); không tạo bài giao.
+  - Bước 2 và 3: 403 `REGULAR_ACCOUNT_ONLY`; không tạo thành viên lớp hay lượt làm.
+  - Bước 4: 403 `REGULAR_ACCOUNT_ONLY`; không tạo bài giao.
   - Bước 5: 200; `modes` = `["admin"]`; đổi tên được (trang tài khoản của mình).
 
 ## TC-ORG-037: Tài khoản quản trị mở trang web thường nhận trang không có quyền
@@ -780,8 +780,7 @@ Mô-đun gồm: đăng ký tổ chức theo gói ở web (`/org/new`, A-01); m�
   5. Chuyển lại Trung tâm Tin học, gọi `GET /classes`.
 - Kết quả mong đợi:
   - Bước 3: `PUT /me/active-organization` trả 200; toast "Đã chuyển sang Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM (Người học)"; nhãn "Đang làm việc" chuyển sang HCMUS; tải lại trang vẫn giữ.
-  - Bước 4: 403 `ORG_ROLE_REQUIRED` (ở HCMUS Phong không là Giảng viên).
-  - Bước 5: 200, trả danh sách lớp của Phong ở Trung tâm Tin học (có thể rỗng).
+  - Bước 4 và 5: 200, cùng một danh sách: mọi lớp của Phong, không theo tổ chức đang chọn (RB-46, RB-135).
 
 ## TC-ORG-042: Chọn tổ chức chưa tham gia bị từ chối
 

@@ -76,13 +76,13 @@ export class PaperExamsService {
 
   /**
    * GET /paper-exams — bài kiểm tra giấy tôi tạo (mẫu đã làm).
-   * Quy tắc: cần vai trò Giảng viên ở một tổ chức (ORG_ROLE_REQUIRED); chỉ bài của user.id; lọc classId, status; `q` tìm theo tên; sort createdAt, title (mặc định "-createdAt").
+   * Quy tắc: mọi tài khoản thường (RB-46); chỉ bài của user.id; lọc classId, status; `q` tìm theo tên; sort createdAt, title (mặc định "-createdAt").
    */
   async list(
     user: AuthUser,
     query: PaperExamQueryDto,
   ): Promise<Paginated<PaperExamSummary>> {
-    this.policy.assertTeacherRole(user);
+    this.policy.assertRegular(user);
     const { items, total } = await this.repo.listExams({
       ownerId: user.id,
       classId: query.classId,
@@ -104,8 +104,8 @@ export class PaperExamsService {
   /**
    * POST /paper-exams — tạo bài từ quiz của môn, gắn một lớp (F21, RB-47, RB-48).
    * Quy tắc:
-   * - Lớp phải tồn tại (CLASS_NOT_FOUND), chưa lưu trữ (CLASS_ARCHIVED), người gọi là Giảng viên trong tổ chức
-   *   của lớp (policy.assertTeacherIn) và là chủ lớp (NOT_OWNER).
+   * - Lớp phải tồn tại (CLASS_NOT_FOUND), chưa lưu trữ (CLASS_ARCHIVED), người gọi là tài khoản
+   *   thường (policy.assertRegular) và là chủ lớp (NOT_OWNER).
    * - Quiz của người gọi (NOT_OWNER), đã xuất bản (QUIZ_NOT_PUBLISHED, RB-03).
    * - Chụp câu bằng toQuestionSnapshot (common/questions.ts); chỉ giữ dạng trong PAPER_QUESTION_TYPES, câu khác
    *   ghi vào excluded { quizIndex, type, text } (RB-47). Không còn câu nào: PAPER_EXAM_NO_QUESTIONS; nhiều hơn
@@ -119,7 +119,7 @@ export class PaperExamsService {
     const classroom = await this.repo.findClassById(dto.classId);
     if (!classroom)
       throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
-    this.policy.assertTeacherIn(user, classroom.orgId);
+    this.policy.assertRegular(user, classroom.orgId);
     this.policy.assertOwner(user, classroom);
     if (classroom.archivedAt)
       throw new AppError(
@@ -841,7 +841,7 @@ export class PaperExamsService {
         'PAPER_EXAM_NOT_FOUND',
         'Không tìm thấy bài kiểm tra giấy.',
       );
-    this.policy.assertTeacherIn(user, exam.classroom.orgId);
+    this.policy.assertRegular(user, exam.classroom.orgId);
     this.policy.assertOwner(user, exam);
     return exam;
   }

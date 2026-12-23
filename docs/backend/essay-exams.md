@@ -98,7 +98,7 @@ Chủ dự án chốt ngày 22/11/2026: lưu mọi lần đổi điểm, không 
 
 ## 5. Quy tắc đã cài ở F28
 
-- Tạo bài: lớp tồn tại, chưa lưu trữ; người gọi là Giảng viên trong tổ chức của lớp và chủ lớp.
+- Tạo bài: lớp tồn tại, chưa lưu trữ; người gọi là chủ lớp.
 - Rubric: 1 đến 6 tiêu chí, điểm theo bước 0,25, tổng điểm tiêu chí bằng điểm tối đa của câu; sai thì `422 ESSAY_RUBRIC_INVALID` kèm từng trường.
 - Sửa: `PUBLISHED` thì `409 ESSAY_EXAM_PUBLISHED`; `COLLECTING` chỉ đổi tên, bật tắt AI, rubric, đáp án mẫu, đổi phần khác thì `409 ESSAY_EXAM_LOCKED`.
 - Xoá: chỉ bài nháp. Chốt đề gọi lại khi đã chốt thì trả bài như cũ.

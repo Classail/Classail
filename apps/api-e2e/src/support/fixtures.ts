@@ -77,6 +77,15 @@ async function cleanUp(db: Client) {
   );
   // Lời mời test gửi cho tài khoản chưa thuộc tổ chức nào.
   await db.query(`delete from org_members where email = $1`, [EMAILS.khoa]);
+  // Dữ liệu dạy học của tài khoản ngoài tổ chức (classes/personal-class.spec.ts): xoá phiên live, bài, quiz, lớp rồi không gian cá nhân.
+  for (const table of [
+    'live_sessions',
+    'assignments',
+    'quizzes',
+    'classes',
+    'organizations',
+  ])
+    await db.query(`delete from ${table} where owner_id = $1`, [ACCOUNTS.khoa]);
   // Lớp do test tạo.
   await db.query(
     `delete from classes where owner_id = any($1::uuid[]) and id <> all($2::uuid[])`,
@@ -136,7 +145,7 @@ async function upsertMember(db: Client, m: MemberRow) {
      on conflict (id) do update set org_id = excluded.org_id, account_id = excluded.account_id, email = excluded.email,
        name = excluded.name, role = excluded.role, status = excluded.status, invited_by_id = excluded.invited_by_id,
        invited_at = excluded.invited_at, expires_at = excluded.expires_at, responded_at = excluded.responded_at,
-       activation_token_hash = excluded.activation_token_hash`,
+       activation_token_hash = excluded.activation_token_hash, removed_at = null`,
     [
       m.id,
       m.orgId,

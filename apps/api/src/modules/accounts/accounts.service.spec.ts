@@ -1,6 +1,6 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
-import { LEGAL_TERMS_VERSION } from '@classail/contracts';
+import { DELETED_ACCOUNT_NAME, LEGAL_TERMS_VERSION } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
@@ -131,9 +131,9 @@ describe('AccountsService', () => {
       expect(policy.canTeachClasses(ADMIN)).toBe(false);
     });
 
-    it('Giảng viên trong tổ chức soạn quiz và mở Lớp, Giao bài (RB-46)', async () => {
+    it('tài khoản thường soạn quiz, mở Lớp, Giao bài và học lớp của người khác (RB-46)', async () => {
       const { policy } = await setup();
-      expect(policy.modes(HA)).toEqual(['teacher']);
+      expect(policy.modes(HA)).toEqual(['teacher', 'learner']);
       expect(policy.canTeachClasses(HA)).toBe(true);
     });
   });
@@ -193,7 +193,7 @@ describe('AccountsService', () => {
       ]);
     });
 
-    it('tính modes và canTeachClasses theo vai trò (RB-43, RB-46)', async () => {
+    it('tính modes và canTeachClasses theo loại tài khoản (RB-43, RB-46)', async () => {
       const { service, repo } = await setup();
       repo.findProfile.mockResolvedValue({
         id: HA.id,
@@ -213,7 +213,7 @@ describe('AccountsService', () => {
         memberships: [],
       });
       const meTeacher = await service.getMe(HA);
-      expect(meTeacher.modes).toEqual(['teacher']);
+      expect(meTeacher.modes).toEqual(['teacher', 'learner']);
       expect(meTeacher.canTeachClasses).toBe(true);
 
       repo.findProfile.mockResolvedValue({
@@ -758,7 +758,7 @@ describe('SupabaseJwtGuard: chưa kích hoạt (SCRUM-186)', () => {
             orgId: HCMUS,
             role: 'LEARNER',
             status: 'INACTIVE',
-            org: { suspendedAt: null },
+            org: { kind: 'ENTERPRISE', suspendedAt: null },
           },
         ],
       })
@@ -777,20 +777,25 @@ describe('SupabaseJwtGuard: chưa kích hoạt (SCRUM-186)', () => {
             orgId: HCMUS,
             role: 'TEACHER',
             status: 'JOINED',
-            org: { suspendedAt: null },
+            org: { kind: 'ENTERPRISE', suspendedAt: null },
           },
           {
             orgId: HCMUS,
             role: 'LEARNER',
             status: 'INACTIVE',
-            org: { suspendedAt: null },
+            org: { kind: 'ENTERPRISE', suspendedAt: null },
           },
         ],
       });
     const guard = new SupabaseJwtGuard(
       {} as never,
       { get: () => 'true' } as never,
-      { db: { account: { findUnique } } } as never,
+      {
+        db: {
+          account: { findUnique },
+          organization: { findMany: jest.fn().mockResolvedValue([]) },
+        },
+      } as never,
       {} as never,
     );
 
@@ -819,6 +824,97 @@ describe('SupabaseJwtGuard: chưa kích hoạt (SCRUM-186)', () => {
   });
 });
 
+describe('SupabaseJwtGuard: không gian cá nhân và chỗ chứa bị khoá (RB-116, RB-122)', () => {
+  const PERSONAL = '88888888-8888-4888-8888-888888888888';
+  const load = (memberships: object[], suspended: string[] = []) => {
+    const findMany = jest
+      .fn()
+      .mockResolvedValue(suspended.map((id) => ({ id })));
+    const guard = new SupabaseJwtGuard(
+      {} as never,
+      { get: () => 'true' } as never,
+      {
+        db: {
+          account: {
+            findUnique: jest.fn().mockResolvedValue({
+              id: HA.id,
+              kind: 'REGULAR',
+              email: HA.email,
+              name: HA.name,
+              deletedAt: null,
+              activeOrgId: null,
+              isPlatformAdmin: false,
+              suspendedAt: null,
+              termsVersion: LEGAL_TERMS_VERSION,
+              memberships,
+            }),
+          },
+          organization: { findMany },
+        },
+      } as never,
+      {} as never,
+    );
+    return {
+      findMany,
+      user: guard.authenticate({ 'x-dev-account-id': HA.id }),
+    };
+  };
+  const row = (
+    orgId: string,
+    kind: string,
+    suspendedAt: Date | null = null,
+  ) => ({
+    orgId,
+    role: 'LEARNER',
+    status: 'JOINED',
+    org: { kind, suspendedAt },
+  });
+
+  it('dòng danh bạ trong không gian cá nhân không thành tổ chức đã tham gia', async () => {
+    const { user } = load([
+      row(PERSONAL, 'PERSONAL'),
+      row(HCMUS, 'ENTERPRISE'),
+    ]);
+    await expect(user).resolves.toMatchObject({
+      memberships: [{ orgId: HCMUS, role: 'LEARNER' }],
+    });
+  });
+
+  it('chỗ chứa bị khoá của lớp mình dạy hay học vào suspendedOrgIds dù không có dòng thành viên', async () => {
+    const { user, findMany } = load([], [HCMUS]);
+    const loaded = await user;
+    expect(loaded?.suspendedOrgIds).toEqual([HCMUS]);
+    expect(loaded?.suspendedMemberships).toBeUndefined();
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          suspendedAt: { not: null },
+          OR: [
+            { ownerId: HA.id },
+            { classes: { some: { ownerId: HA.id } } },
+            {
+              classes: {
+                some: {
+                  members: { some: { accountId: HA.id, removedAt: null } },
+                },
+              },
+            },
+          ],
+        },
+      }),
+    );
+  });
+
+  it('tổ chức vừa có dòng thành viên vừa chứa lớp chỉ ghi một lần', async () => {
+    const { user } = load([row(HCMUS, 'ENTERPRISE', NOW)], [HCMUS]);
+    await expect(user).resolves.toMatchObject({
+      memberships: [],
+      suspendedOrgIds: [HCMUS],
+      suspendedMemberships: [{ orgId: HCMUS, role: 'LEARNER' }],
+    });
+  });
+});
+
 describe('SupabaseJwtGuard: xác minh Google/Microsoft (SCRUM-291)', () => {
   const oauthClaims = { sub: HA.id, amr: [{ method: 'oauth', timestamp: 1 }] };
   const config = {
@@ -837,7 +933,7 @@ describe('SupabaseJwtGuard: xác minh Google/Microsoft (SCRUM-291)', () => {
     role: 'LEARNER',
     status,
     expiresAt,
-    org: { suspendedAt: null },
+    org: { kind: 'ENTERPRISE', suspendedAt: null },
   });
   const account = (memberships: object[], kind = 'REGULAR') => ({
     id: HA.id,
@@ -859,7 +955,12 @@ describe('SupabaseJwtGuard: xác minh Google/Microsoft (SCRUM-291)', () => {
     guard: new SupabaseJwtGuard(
       {} as never,
       config as never,
-      { db: { account: { findUnique } } } as never,
+      {
+        db: {
+          account: { findUnique },
+          organization: { findMany: jest.fn().mockResolvedValue([]) },
+        },
+      } as never,
       { activateByVerifiedSession } as never,
     ),
     activateByVerifiedSession,
@@ -940,7 +1041,7 @@ describe('SupabaseJwtGuard: xác minh Google/Microsoft (SCRUM-291)', () => {
             role: 'ADMIN',
             status: 'JOINED',
             expiresAt: FUTURE,
-            org: { suspendedAt: null },
+            org: { kind: 'ENTERPRISE', suspendedAt: null },
           },
         ],
         'ORG_ADMIN',
@@ -1072,6 +1173,8 @@ describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
       ...noBlockers(),
       account: { update: jest.fn() },
       orgMember: { ...many(), findMany: jest.fn().mockResolvedValue([]) },
+      classroom: many(),
+      organization: many(),
       assignmentRecipient: many(),
       liveParticipant: many(),
       quiz: many(),
@@ -1111,6 +1214,8 @@ describe('AccountsPrismaRepository.anonymize kiểm lại lý do chặn (SCRUM-3
       ...noBlockers(),
       account: { update: jest.fn() },
       orgMember: { ...many(), findMany: jest.fn().mockResolvedValue([]) },
+      classroom: many(),
+      organization: many(),
       assignmentRecipient: many(),
       liveParticipant: many(),
       quiz: many(),
@@ -1181,6 +1286,8 @@ describe('AccountsPrismaRepository chặn xoá quản trị viên (SCRUM-288)', 
       ...noBlockers(),
       account: { update: jest.fn() },
       orgMember: { ...many(), findMany: jest.fn().mockResolvedValue([]) },
+      classroom: many(),
+      organization: many(),
       assignmentRecipient: many(),
       liveParticipant: many(),
       quiz: many(),
@@ -1197,6 +1304,15 @@ describe('AccountsPrismaRepository chặn xoá quản trị viên (SCRUM-288)', 
     expect(tx.orgMember.updateMany).toHaveBeenCalledWith({
       where: { accountId: ACCOUNT_ID, role: 'ADMIN', status: 'JOINED' },
       data: { status: 'DECLINED', respondedAt: at },
+    });
+    // Lớp của chủ đã xoá chuyển lưu trữ, không xoá; tên không gian cá nhân ẩn danh theo (RB-122, RB-124).
+    expect(tx.classroom.updateMany).toHaveBeenCalledWith({
+      where: { ownerId: ACCOUNT_ID, archivedAt: null },
+      data: { archivedAt: at },
+    });
+    expect(tx.organization.updateMany).toHaveBeenCalledWith({
+      where: { ownerId: ACCOUNT_ID },
+      data: { name: DELETED_ACCOUNT_NAME },
     });
   });
 });

@@ -267,15 +267,15 @@ describe('PaperExamsService', () => {
       });
     });
 
-    it('chặn chủ bài đã mất vai trò Giảng viên trong tổ chức (ORG_ROLE_REQUIRED)', async () => {
+    it('chủ bài đã mất vai trò Giảng viên vẫn mở được (RB-46, AC-73)', async () => {
       const { exams, repo } = await setup();
       repo.findExamById.mockResolvedValue(exam());
       const learner = {
         ...HA,
         memberships: [{ orgId: ORG_ID, role: 'LEARNER' as const }],
       };
-      await expect(exams.get(learner, exam().id)).rejects.toMatchObject({
-        code: 'ORG_ROLE_REQUIRED',
+      await expect(exams.get(learner, exam().id)).resolves.toMatchObject({
+        id: exam().id,
       });
     });
 
@@ -333,12 +333,12 @@ describe('PaperExamsService', () => {
   });
 
   describe('create (F21)', () => {
-    it('cần vai trò Giảng viên trong tổ chức của lớp và là chủ lớp (RB-46)', async () => {
+    it('chỉ chủ lớp, không xét vai trò trong tổ chức (RB-46)', async () => {
       const { exams, repo } = await setup();
       repo.findClassById.mockResolvedValue(mockClass());
       repo.findQuizForPaper.mockResolvedValue(mockQuiz());
 
-      // Người không có vai trò TEACHER trong tổ chức của lớp
+      // Không phải chủ lớp, là người học trong tổ chức của lớp
       const studentUser: AuthUser = {
         ...OTHER,
         kind: 'REGULAR',
@@ -353,9 +353,9 @@ describe('PaperExamsService', () => {
           shuffleQuestions: false,
           shuffleOptions: false,
         }),
-      ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
 
-      // Không phải chủ lớp
+      // Không phải chủ lớp, là giảng viên
       repo.findClassById.mockResolvedValue(mockClass({ ownerId: OTHER.id }));
       await expect(
         exams.create(HA, {
@@ -1111,13 +1111,9 @@ describe('PaperSheetsService', () => {
     await expect(sheets.list(OTHER, exam().id, {})).rejects.toMatchObject({
       code: 'NOT_OWNER',
     });
-    const learner = {
-      ...HA,
-      memberships: [{ orgId: ORG_ID, role: 'LEARNER' as const }],
-    };
-    await expect(sheets.list(learner, exam().id, {})).rejects.toMatchObject({
-      code: 'ORG_ROLE_REQUIRED',
-    });
+    await expect(
+      sheets.list({ ...HA, suspendedOrgIds: [ORG_ID] }, exam().id, {}),
+    ).rejects.toMatchObject({ code: 'ORG_SUSPENDED' });
   });
 
   describe('upload', () => {

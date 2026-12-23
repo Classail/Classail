@@ -333,10 +333,10 @@ describeDb('Bài tự làm: luồng thành công (SCRUM-53)', () => {
 
     it('người ngoài lớp và người khác không làm hay xem được (RB-19, RB-46)', async () => {
       const id = need(assignmentId, 'bài giao');
-      // Vinh là quản trị HCMUS, không có vai trò Người học (RB-43, RB-46).
+      // Vinh là quản trị HCMUS, không làm bài (RB-43).
       const vinh = await as('vinh').post(`/assignments/${id}/attempts`);
       if (expectStatus(vinh, [403], 'Vinh bắt đầu bài của lớp A'))
-        expect(vinh.data.code).toBe('ORG_ROLE_REQUIRED');
+        expect(vinh.data.code).toBe('REGULAR_ACCOUNT_ONLY');
 
       const other = await as('manh').get(
         `/attempts/${need(linh, 'lượt của Linh').id}/result`,

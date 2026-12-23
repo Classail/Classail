@@ -6,7 +6,7 @@ import type {
   EnrollResponse,
   MyClassView,
 } from '@classail/contracts';
-import type { Classroom } from '../../generated/prisma/client';
+import type { Classroom, Organization } from '../../generated/prisma/client';
 import type {
   ClassListItem,
   ClassMemberWithAccount,
@@ -23,10 +23,18 @@ export function toClassCodeLookup(
 // Đổi bản ghi database sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Làm sẵn vì chỉ chép trường. memberCount lấy từ _count đã lọc removedAt null ở repository.
 
+/** Tên tổ chức để hiện ra; không gian cá nhân không phải tổ chức nên là null (RB-122). */
+export function orgNameOf(
+  org: Pick<Organization, 'name' | 'kind'>,
+): string | null {
+  return org.kind === 'PERSONAL' ? null : org.name;
+}
+
 export function toClassSummary(item: ClassListItem): ClassSummary {
   return {
     id: item.id,
     name: item.name,
+    kind: item.kind,
     subjectId: item.subjectId,
     subjectCode: item.subject?.code ?? null,
     semester: item.semester,
@@ -42,7 +50,7 @@ export function toClassDetail(classroom: ClassroomWithStats): ClassDetail {
   return {
     ...toClassSummary(classroom),
     orgId: classroom.orgId,
-    orgName: classroom.org.name,
+    orgName: orgNameOf(classroom.org),
     liveForm: classroom.liveForm as ClassDetail['liveForm'],
   };
 }
@@ -57,7 +65,8 @@ export function toClassMemberView(
     name: member.account.name,
     email: member.account.email,
     studentId: orgMember?.studentId ?? null,
-    // Trạng thái thật trong tổ chức: PENDING, DECLINED không hiện là "đã kích hoạt" (chỉ INACTIVE mới gửi lại được).
+    // Dòng danh bạ của chỗ chứa; người vào lớp bằng mã có thể không có dòng nào, là đang dùng (RB-46). Trạng thái thật:
+    // PENDING, DECLINED không hiện là "đã kích hoạt" (chỉ INACTIVE mới gửi lại được).
     status: orgMember?.status ?? 'JOINED',
     joinedAt: member.joinedAt.toISOString(),
   };
@@ -68,7 +77,8 @@ export function toMyClassView(item: MyClassItem): MyClassView {
     id: item.classroom.id,
     name: item.classroom.name,
     teacherName: item.classroom.owner.name,
-    orgName: item.classroom.org.name,
+    kind: item.classroom.kind,
+    orgName: orgNameOf(item.classroom.org),
     archived: item.classroom.archivedAt !== null,
     memberCount: item.classroom._count.members,
     joinedAt: item.joinedAt.toISOString(),

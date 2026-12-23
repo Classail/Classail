@@ -64,6 +64,7 @@ describe('SupabaseJwtGuard: chặn API khi chưa đồng ý điều khoản (RB-
             memberships: [],
           }),
         },
+        organization: { findMany: jest.fn().mockResolvedValue([]) },
       },
     };
     const config = {

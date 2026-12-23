@@ -4,7 +4,7 @@ import { Prisma } from '../../generated/prisma/client';
 import type {
   Account,
   ClassMember,
-  Classroom,
+  ClassroomKind,
   MemberStatus,
 } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
@@ -13,6 +13,7 @@ import type {
   ClassListFilter,
   ClassListItem,
   ClassMemberWithAccount,
+  ClassroomForJoin,
   ClassroomWithStats,
   ImportAccountInfo,
   MyClassItem,
@@ -20,17 +21,55 @@ import type {
   OrgMemberStudentInfo,
 } from './classes.repository';
 
+/**
+ * Không gian cá nhân của chủ lớp (RB-122, DR-36): tổ chức loại PERSONAL, chỉ là chỗ chứa lớp, môn và danh bạ sinh viên.
+ * Mô-đun classes và subjects dùng chung. Tên là tên chủ, chỉ để tra cứu trong database. Hai request cùng lúc: bên sau
+ * vướng unique owner_id thì đọc lại dòng vừa tạo. Không đặt activeOrgId, không ghi org_members cho chủ (RB-123).
+ */
+export async function ensurePersonalSpace(
+  db: PrismaService['db'],
+  owner: { id: string; name: string },
+): Promise<string> {
+  const where = { ownerId: owner.id };
+  const existing = await db.organization.findUnique({
+    where,
+    select: { id: true },
+  });
+  if (existing) return existing.id;
+  try {
+    const created = await db.organization.create({
+      data: { name: owner.name, kind: 'PERSONAL', ownerId: owner.id },
+      select: { id: true },
+    });
+    return created.id;
+  } catch (error) {
+    if (
+      !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+      error.code !== 'P2002'
+    )
+      throw error;
+    const winner = await db.organization.findUniqueOrThrow({
+      where,
+      select: { id: true },
+    });
+    return winner.id;
+  }
+}
+
 @Injectable()
 export class ClassesPrismaRepository implements ClassesRepository {
   // `protected` thay cho `private` (khác quizzes): khi mọi hàm còn TODO, tsc (noUnusedLocals) báo lỗi thuộc tính private chưa đọc.
   constructor(protected readonly prisma: PrismaService) {}
+
+  ensurePersonalSpace(owner: { id: string; name: string }): Promise<string> {
+    return ensurePersonalSpace(this.prisma.db, owner);
+  }
 
   async listByOwner(
     filter: ClassListFilter,
   ): Promise<{ items: ClassListItem[]; total: number }> {
     const where = {
       ownerId: filter.ownerId,
-      orgId: filter.orgId,
       ...(filter.archived === undefined
         ? {}
         : { archivedAt: filter.archived ? { not: null } : null }),
@@ -63,15 +102,18 @@ export class ClassesPrismaRepository implements ClassesRepository {
     return this.prisma.db.classroom.findUnique({
       where: { id },
       include: {
-        org: { select: { name: true } },
+        org: { select: { name: true, kind: true } },
         subject: { select: { id: true, code: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
       },
     });
   }
 
-  findByCode(code: string): Promise<Classroom | null> {
-    return this.prisma.db.classroom.findUnique({ where: { code } });
+  findByCode(code: string): Promise<ClassroomForJoin | null> {
+    return this.prisma.db.classroom.findUnique({
+      where: { code },
+      include: { org: { select: { suspendedAt: true } } },
+    });
   }
 
   async codeExists(code: string): Promise<boolean> {
@@ -83,19 +125,22 @@ export class ClassesPrismaRepository implements ClassesRepository {
     return this.prisma.db.classroom.create({
       data,
       include: {
-        org: { select: { name: true } },
+        org: { select: { name: true, kind: true } },
         subject: { select: { id: true, code: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
       },
     });
   }
 
-  rename(id: string, name: string): Promise<ClassroomWithStats> {
+  rename(
+    id: string,
+    patch: { name: string; kind?: ClassroomKind },
+  ): Promise<ClassroomWithStats> {
     return this.prisma.db.classroom.update({
       where: { id },
-      data: { name },
+      data: { name: patch.name, kind: patch.kind },
       include: {
-        org: { select: { name: true } },
+        org: { select: { name: true, kind: true } },
         subject: { select: { id: true, code: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
       },
@@ -107,7 +152,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
       where: { id },
       data: { liveForm: form as unknown as Prisma.InputJsonValue },
       include: {
-        org: { select: { name: true } },
+        org: { select: { name: true, kind: true } },
         subject: { select: { id: true, code: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
       },
@@ -119,7 +164,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
       where: { id },
       data: { archivedAt: at },
       include: {
-        org: { select: { name: true } },
+        org: { select: { name: true, kind: true } },
         subject: { select: { id: true, code: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
       },
@@ -131,7 +176,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
       where: { id },
       data: { archivedAt: null },
       include: {
-        org: { select: { name: true } },
+        org: { select: { name: true, kind: true } },
         subject: { select: { id: true, code: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
       },
@@ -144,18 +189,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
 
   listMembers(classId: string): Promise<ClassMemberWithAccount[]> {
     return this.prisma.db.classMember.findMany({
-      where: {
-        classId,
-        removedAt: null,
-        account: {
-          memberships: {
-            some: {
-              removedAt: null,
-              org: { classes: { some: { id: classId } } },
-            },
-          },
-        },
-      },
+      where: { classId, removedAt: null },
       include: {
         account: {
           select: {
@@ -176,15 +210,8 @@ export class ClassesPrismaRepository implements ClassesRepository {
   }
 
   findMember(classId: string, accountId: string): Promise<ClassMember | null> {
-    return this.prisma.db.classMember.findFirst({
-      where: {
-        classId,
-        accountId,
-        removedAt: null,
-        classroom: {
-          org: { members: { some: { accountId, removedAt: null } } },
-        },
-      },
+    return this.prisma.db.classMember.findUnique({
+      where: { classId_accountId: { classId, accountId } },
     });
   }
 
@@ -213,22 +240,12 @@ export class ClassesPrismaRepository implements ClassesRepository {
 
   listByMember(accountId: string): Promise<MyClassItem[]> {
     return this.prisma.db.classMember.findMany({
-      where: {
-        accountId,
-        removedAt: null,
-        classroom: {
-          org: {
-            members: {
-              some: { accountId, status: 'JOINED', removedAt: null },
-            },
-          },
-        },
-      },
+      where: { accountId, removedAt: null },
       include: {
         classroom: {
           include: {
             owner: { select: { name: true } },
-            org: { select: { name: true } },
+            org: { select: { name: true, kind: true } },
             _count: { select: { members: { where: { removedAt: null } } } },
           },
         },
@@ -346,6 +363,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
       where: { email: { in: emails, mode: 'insensitive' } },
       select: {
         id: true,
+        kind: true,
         name: true,
         email: true,
         termsAcceptedAt: true,
@@ -464,19 +482,24 @@ export class ClassesPrismaRepository implements ClassesRepository {
       }
     }
 
-    await tx.classMember.upsert({
-      where: {
-        classId_accountId: {
+    // Người đang ở trong lớp (vào bằng mã, nay bổ sung MSSV) giữ ngày vào lớp; người đã bị loại thì vào lại.
+    await tx.classMember.createMany({
+      data: [
+        {
           classId: params.classId,
           accountId: params.accountId,
+          joinedAt: params.at,
         },
-      },
-      create: {
+      ],
+      skipDuplicates: true,
+    });
+    await tx.classMember.updateMany({
+      where: {
         classId: params.classId,
         accountId: params.accountId,
-        joinedAt: params.at,
+        removedAt: { not: null },
       },
-      update: { removedAt: null, joinedAt: params.at },
+      data: { removedAt: null, joinedAt: params.at },
     });
 
     return { isNewMember, orgMemberId };

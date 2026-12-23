@@ -3,10 +3,10 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import {
   hasRole,
   requireAdminOf,
+  requireClassAccess,
   requireOrgNotSuspended,
   requireOwner,
   requireRegularAccount,
-  requireTeacherRole,
 } from '../../common/access/org-access';
 import { AppError } from '../../common/errors/app-error';
 import type { Tournament } from '../../generated/prisma/client';
@@ -19,7 +19,7 @@ type TournamentRoles = Pick<Tournament, 'ownerId'> & {
 
 /**
  * Quyền với giải đấu (RB-43, RB-111 đến RB-113). Giải thuộc một tổ chức hoặc một lớp, không có giải công khai.
- * - Người tạo: quản trị tổ chức (scope ORG) hoặc giảng viên phụ trách lớp (scope CLASS). Người tạo giải cấp lớp cũng là
+ * - Người tạo: quản trị tổ chức (scope ORG) hoặc chủ lớp (scope CLASS). Người tạo giải cấp lớp cũng là
  *   người dẫn.
  * - Người dẫn: thêm vòng bằng quiz của mình, mở và chốt vòng. Người tạo hoặc người dẫn sửa tên, mô tả, loại người chơi
  *   khi còn đăng ký, kết thúc giải. Chỉ người tạo đổi danh sách người dẫn.
@@ -84,12 +84,11 @@ export class TournamentsPolicy {
   }
 
   /**
-   * Tạo giải cấp lớp: tài khoản thường có vai trò Giảng viên ở tổ chức của lớp và là giảng viên phụ trách lớp
-   * (REGULAR_ACCOUNT_ONLY, ORG_ROLE_REQUIRED hoặc ORG_SUSPENDED, NOT_OWNER). Lớp đã lưu trữ thì CLASS_ARCHIVED.
+   * Tạo giải cấp lớp: tài khoản thường là chủ lớp, không xét vai trò trong tổ chức (REGULAR_ACCOUNT_ONLY, ORG_SUSPENDED
+   * hoặc NOT_OWNER; RB-46). Lớp đã lưu trữ thì CLASS_ARCHIVED.
    */
   assertCanCreateClassTournament(user: AuthUser, cls: TournamentClass): void {
-    requireRegularAccount(user);
-    requireTeacherRole(user, cls.orgId);
+    requireClassAccess(user, cls.orgId);
     requireOwner(user, cls.ownerId);
     if (cls.archivedAt !== null)
       throw new AppError(

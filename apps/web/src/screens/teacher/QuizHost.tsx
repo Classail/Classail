@@ -96,7 +96,7 @@ export default function QuizHost() {
   useEffect(() => {
     void load();
   }, [load]);
-  // Lớp chỉ có trong tổ chức (RB-46): tài khoản không dạy lớp không gọi GET /classes (máy chủ trả ORG_ROLE_REQUIRED),
+  // Tài khoản quản trị tổ chức không dạy lớp nên không gọi GET /classes (máy chủ trả REGULAR_ACCOUNT_ONLY, RB-43),
   // nếu gọi thì lỗi đó hiện thành "chưa tải được danh sách lớp" dù không có gì để tải.
   useEffect(() => {
     if (!orgTeacher) {

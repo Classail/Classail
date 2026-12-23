@@ -86,7 +86,7 @@ apps/api/
         <m>.service.spec.ts
         <m>.repository.ts          # interface + injection token
         <m>.prisma-repository.ts   # cài đặt bằng Prisma
-        <m>.policy.ts              # quyền: chủ sở hữu, vai trò trong tổ chức
+        <m>.policy.ts              # quyền: chủ sở hữu, thành viên lớp, loại tài khoản
         <m>.mapper.ts
         <m>.dto.ts                 # mọi request DTO (class-validator) của mô-đun
 ```

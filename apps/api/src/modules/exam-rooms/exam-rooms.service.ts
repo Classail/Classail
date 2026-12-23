@@ -53,7 +53,7 @@ const REOPEN_MS = ROOM_LIMITS.reopenHours * 60 * 60 * 1000;
 /**
  * Use case sơ đồ phòng thi và buổi thi (F45 đến F47; BRD v1.0 BR-19, BR-TEA-19 đến BR-TEA-21, RB-87 đến RB-92).
  * Quy tắc chung:
- * - Tài khoản có vai trò Giảng viên trong tổ chức (ORG_ROLE_REQUIRED); chỉ chủ sơ đồ, chủ buổi thao tác (NOT_OWNER).
+ * - Mọi tài khoản thường (RB-43, RB-46); chỉ chủ sơ đồ, chủ buổi thao tác (NOT_OWNER).
  * - Buổi thi chụp bản sao sơ đồ và danh sách lớp lúc tạo (RB-88, RISK-13); xếp chỗ ở máy chủ (RB-89).
  * - Buổi đã kết thúc thì không sửa (SEATING_FINISHED); mở lại được trong 24 giờ, kết thúc và mở lại ghi nhật ký (RB-91).
  */

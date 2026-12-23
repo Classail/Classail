@@ -115,16 +115,21 @@ describe('GradebookService', () => {
     expect(average10([null, null])).toBeNull();
   });
 
-  it('chủ lớp phải còn vai trò Giảng viên; sau đó chỉ chủ lớp xem bảng điểm (RB-19, RB-46)', async () => {
+  it('chỉ chủ lớp xem bảng điểm, kể cả khi đã mất vai trò Giảng viên (RB-19, RB-46, AC-73)', async () => {
     const { service, repo } = await setup();
     repo.findClass.mockResolvedValue(CLASS);
+    repo.listStudents.mockResolvedValue([]);
+    repo.listPublishedActivities.mockResolvedValue([]);
     const learner = {
       ...HA,
       memberships: [{ orgId: ORG_ID, role: 'LEARNER' as const }],
     };
     await expect(
       service.getClassGradebook(learner, CLASS.id),
-    ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
+    ).resolves.toBeDefined();
+    await expect(
+      service.getClassGradebook({ ...HA, suspendedOrgIds: [ORG_ID] }, CLASS.id),
+    ).rejects.toMatchObject({ code: 'ORG_SUSPENDED' });
     repo.findClass.mockResolvedValue({ ...CLASS, ownerId: 'nguoi-khac' });
     await expect(service.getClassGradebook(HA, CLASS.id)).rejects.toMatchObject(
       { code: 'NOT_OWNER' },
@@ -358,7 +363,7 @@ describe('GradebookPrismaRepository', () => {
     };
   }
 
-  it('roster gồm cả người đã rời lớp (left), lấy MSSV đúng tổ chức và sắp ổn định', async () => {
+  it('roster gồm cả người đã rời lớp (left); danh bạ chỉ cho MSSV, không quyết định còn học hay không (RB-46)', async () => {
     const { db, repo } = setupRepo();
     db.classMember.findMany.mockResolvedValue([
       {
@@ -396,9 +401,9 @@ describe('GradebookPrismaRepository', () => {
         name: 'Phạm Lan',
         studentId: '20120003',
         activated: true,
-        left: true,
+        left: false,
       },
-      { ...students[1], studentId: null, left: true },
+      { ...students[1], studentId: null, activated: true, left: true },
     ]);
     expect(db.classMember.findMany.mock.calls[0][0].where).toEqual({
       classId: CLASS.id,

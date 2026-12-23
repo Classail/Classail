@@ -208,6 +208,8 @@ describe('OrganizationsService', () => {
     maxMembers: 200,
     planId: null,
     planExpiresAt: null,
+    kind: 'ENTERPRISE' as const,
+    ownerId: null,
     suspendedAt: null,
     suspendReason: null,
     createdAt: NOW,
@@ -2204,11 +2206,14 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
     });
   });
 
-  it('activate chỉ cập nhật dòng có token, không tự JOINED các lời mời INACTIVE khác', async () => {
+  it('activate chỉ JOINED dòng có token và dòng danh bạ ở không gian cá nhân, không động lời mời tổ chức khác (RB-122)', async () => {
     const at = new Date('2026-11-08T09:00:00.000Z');
-    const update = jest
-      .fn()
-      .mockResolvedValue({ id: 'm1', orgId: ORG, status: 'JOINED' });
+    const update = jest.fn().mockResolvedValue({
+      id: 'm1',
+      orgId: ORG,
+      status: 'JOINED',
+      org: { kind: 'PERSONAL' },
+    });
     const updateMany = jest.fn();
     const tx = {
       orgMember: { update, updateMany },
@@ -2225,7 +2230,23 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
         data: expect.objectContaining({ status: 'JOINED', respondedAt: at }),
       }),
     );
-    expect(updateMany).not.toHaveBeenCalled();
+    expect(updateMany).toHaveBeenCalledTimes(1);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        accountId: 'acc-student',
+        id: { not: 'm1' },
+        status: 'INACTIVE',
+        removedAt: null,
+        studentId: { not: null },
+        org: { kind: 'PERSONAL' },
+      },
+      data: { status: 'JOINED', respondedAt: at, activationTokenHash: null },
+    });
+    // Không gian cá nhân không làm tổ chức đang chọn.
+    expect(tx.account.update).toHaveBeenCalledWith({
+      where: { id: 'acc-student' },
+      data: { name: 'Sinh viên A' },
+    });
   });
 });
 

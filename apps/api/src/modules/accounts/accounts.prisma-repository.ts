@@ -15,6 +15,17 @@ import type {
 } from './accounts.repository';
 import { scoreAnswers, toAnswerArray } from '../assignments/assignments.mapper';
 
+/** Không gian cá nhân của chủ lớp là danh bạ sinh viên, không phải tổ chức để hiện cho người dùng (RB-122). */
+const enterpriseOrg = { kind: 'ENTERPRISE' } as const;
+
+const profileInclude = {
+  memberships: {
+    where: { status: 'JOINED', removedAt: null, org: enterpriseOrg },
+    include: { org: { select: { name: true } } },
+    orderBy: { invitedAt: 'asc' },
+  },
+} as const satisfies Prisma.AccountInclude;
+
 @Injectable()
 export class AccountsPrismaRepository implements AccountsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -22,27 +33,22 @@ export class AccountsPrismaRepository implements AccountsRepository {
   findProfile(accountId: string): Promise<AccountProfile | null> {
     return this.prisma.db.account.findUnique({
       where: { id: accountId },
-      include: {
-        memberships: {
-          where: { status: 'JOINED', removedAt: null },
-          include: { org: { select: { name: true } } },
-          orderBy: { invitedAt: 'asc' },
-        },
-      },
+      include: profileInclude,
     });
   }
 
   updateName(accountId: string, name: string): Promise<AccountProfile> {
-    return this.prisma.db.account.update({
-      where: { id: accountId },
-      data: { name },
-      include: {
-        memberships: {
-          where: { status: 'JOINED', removedAt: null },
-          include: { org: { select: { name: true } } },
-          orderBy: { invitedAt: 'asc' },
-        },
-      },
+    return this.prisma.db.$transaction(async (tx) => {
+      // Tên không gian cá nhân theo tên chủ (RB-122); chưa có không gian thì không đổi dòng nào.
+      await tx.organization.updateMany({
+        where: { ownerId: accountId },
+        data: { name },
+      });
+      return tx.account.update({
+        where: { id: accountId },
+        data: { name },
+        include: profileInclude,
+      });
     });
   }
 
@@ -53,13 +59,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
     return this.prisma.db.account.update({
       where: { id: accountId },
       data: { theme: prefs.theme, locale: prefs.locale },
-      include: {
-        memberships: {
-          where: { status: 'JOINED', removedAt: null },
-          include: { org: { select: { name: true } } },
-          orderBy: { invitedAt: 'asc' },
-        },
-      },
+      include: profileInclude,
     });
   }
 
@@ -70,13 +70,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
     return this.prisma.db.account.update({
       where: { id: accountId },
       data: { activeOrgId: orgId },
-      include: {
-        memberships: {
-          where: { status: 'JOINED', removedAt: null },
-          include: { org: { select: { name: true } } },
-          orderBy: { invitedAt: 'asc' },
-        },
-      },
+      include: profileInclude,
     });
   }
 
@@ -88,6 +82,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
       where: {
         status: { in: ['PENDING', 'INACTIVE'] },
         removedAt: null,
+        org: enterpriseOrg,
         OR: [{ accountId }, { email: { equals: email, mode: 'insensitive' } }],
       },
       include: {
@@ -106,13 +101,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
     return this.prisma.db.account.update({
       where: { id: accountId },
       data: { termsVersion, termsAcceptedAt: at },
-      include: {
-        memberships: {
-          where: { status: 'JOINED', removedAt: null },
-          include: { org: { select: { name: true } } },
-          orderBy: { invitedAt: 'asc' },
-        },
-      },
+      include: profileInclude,
     });
   }
 
@@ -151,6 +140,16 @@ export class AccountsPrismaRepository implements AccountsRepository {
         where: { accountId, role: 'ADMIN', status: 'JOINED' },
         data: { status: 'DECLINED', respondedAt: at },
       });
+      // Lớp của chủ đã xoá chuyển lưu trữ, không xoá (RB-124): sinh viên vẫn xem được kết quả cũ. Tên không gian cá nhân
+      // là tên chủ nên ẩn danh cùng lúc.
+      await tx.classroom.updateMany({
+        where: { ownerId: accountId, archivedAt: null },
+        data: { archivedAt: at },
+      });
+      await tx.organization.updateMany({
+        where: { ownerId: accountId },
+        data: { name: DELETED_ACCOUNT_NAME },
+      });
       await tx.assignmentRecipient.updateMany({
         where: { accountId },
         data: { name: DELETED_ACCOUNT_NAME },
@@ -179,7 +178,12 @@ export class AccountsPrismaRepository implements AccountsRepository {
       await Promise.all([
         this.prisma.db.account.findUniqueOrThrow({ where: { id: accountId } }),
         this.prisma.db.orgMember.findMany({
-          where: { accountId, status: 'JOINED', removedAt: null },
+          where: {
+            accountId,
+            status: 'JOINED',
+            removedAt: null,
+            org: enterpriseOrg,
+          },
           include: { org: { select: { name: true } } },
           orderBy: { respondedAt: 'asc' },
         }),

@@ -67,7 +67,7 @@ export interface LtiAssignmentRow {
   title: string;
   status: 'OPEN' | 'CLOSED';
   classId: string | null;
-  /** Tổ chức của lớp; null khi bài giao bằng link. */
+  /** Tổ chức của lớp; null khi bài giao bằng link hoặc lớp nằm trong không gian cá nhân (RB-122). */
   classOrgId: string | null;
 }
 

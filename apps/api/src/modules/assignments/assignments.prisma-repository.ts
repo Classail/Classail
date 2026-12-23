@@ -223,27 +223,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
    */
   async listForRecipient(accountId: string): Promise<MyAssignmentItem[]> {
     const items = await this.prisma.db.assignment.findMany({
-      where: {
-        OR: [
-          { classId: null, recipients: { some: { accountId } } },
-          {
-            classId: { not: null },
-            classroom: {
-              org: {
-                members: {
-                  some: {
-                    accountId,
-                    status: { in: ['PENDING', 'JOINED'] },
-                  },
-                },
-              },
-            },
-            recipients: {
-              some: { accountId },
-            },
-          },
-        ],
-      },
+      where: { recipients: { some: { accountId } } },
       orderBy: { openedAt: 'desc' },
       select: {
         id: true,

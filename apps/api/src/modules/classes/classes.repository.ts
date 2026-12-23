@@ -2,6 +2,7 @@ import type {
   Account,
   ClassMember,
   Classroom,
+  ClassroomKind,
   MemberStatus,
   Organization,
   OrgRole,
@@ -17,7 +18,12 @@ export type ClassListItem = Classroom & {
 
 /** Lớp kèm tên tổ chức và số người học đang trong lớp (T-12). */
 export type ClassroomWithStats = ClassListItem & {
-  org: Pick<Organization, 'name'>;
+  org: Pick<Organization, 'name' | 'kind'>;
+};
+
+/** Lớp tìm theo mã, kèm trạng thái khoá của chỗ chứa: người nhập mã chưa liên quan tới lớp nên guard chưa biết (RB-116). */
+export type ClassroomForJoin = Classroom & {
+  org: Pick<Organization, 'suspendedAt'>;
 };
 
 /** Một người học trong danh sách lớp, kèm tên và email lấy từ tài khoản và thông tin membership trong tổ chức. */
@@ -33,7 +39,7 @@ export type ClassMemberWithAccount = ClassMember & {
  */
 export type ImportAccountInfo = Pick<
   Account,
-  'id' | 'name' | 'email' | 'termsAcceptedAt'
+  'id' | 'kind' | 'name' | 'email' | 'termsAcceptedAt'
 > & { memberships: { status: MemberStatus }[] };
 
 export interface OrgMemberStudentInfo {
@@ -43,7 +49,6 @@ export interface OrgMemberStudentInfo {
   studentId: string | null;
   email: string;
   name: string;
-  /** Giảng viên, quản trị viên không được nhập làm người học của lớp (RB-43, RB-46). */
   role: OrgRole;
   status: MemberStatus;
   /** Hạn lời mời: dòng PENDING quá hạn thì nhập danh sách mời lại (RB-32). */
@@ -55,7 +60,7 @@ export interface OrgMemberStudentInfo {
 export type MyClassItem = ClassMember & {
   classroom: Classroom & {
     owner: Pick<Account, 'name'>;
-    org: Pick<Organization, 'name'>;
+    org: Pick<Organization, 'name' | 'kind'>;
     /** Số thành viên chưa bị loại (removedAt null). */
     _count: { members: number };
   };
@@ -63,7 +68,6 @@ export type MyClassItem = ClassMember & {
 
 export interface ClassListFilter {
   ownerId: string;
-  orgId: string;
   /** Bỏ trống: mọi lớp; true: chỉ lớp lưu trữ; false: chỉ lớp đang dùng. */
   archived?: boolean;
   q?: string;
@@ -77,6 +81,7 @@ export interface NewClassroom {
   orgId: string;
   ownerId: string;
   name: string;
+  kind: ClassroomKind;
   code: string;
 }
 
@@ -88,7 +93,13 @@ export const CLASSES_REPOSITORY = Symbol('CLASSES_REPOSITORY');
  * Repository không quyết định nghiệp vụ (quyền, lưu trữ, mã hết hiệu lực) — việc đó ở service và policy.
  */
 export interface ClassesRepository {
-  /** Lớp của một giáo viên trong một tổ chức, lọc archived theo archivedAt, tìm `q` theo tên lớp. */
+  /**
+   * Id không gian cá nhân của `owner` (RB-122): tổ chức loại PERSONAL, mỗi tài khoản tối đa một, tạo khi chưa có. Hai
+   * request cùng lúc vẫn ra một dòng.
+   */
+  ensurePersonalSpace(owner: { id: string; name: string }): Promise<string>;
+
+  /** Mọi lớp của một chủ lớp, lọc archived theo archivedAt, tìm `q` theo tên lớp. */
   listByOwner(
     filter: ClassListFilter,
   ): Promise<{ items: ClassListItem[]; total: number }>;
@@ -97,7 +108,7 @@ export interface ClassesRepository {
   findById(id: string): Promise<ClassroomWithStats | null>;
 
   /** Lớp đang dùng mã `code` (đã chuẩn hoá chữ hoa); mã cũ sau khi đổi không còn tìm thấy (RB-21). */
-  findByCode(code: string): Promise<Classroom | null>;
+  findByCode(code: string): Promise<ClassroomForJoin | null>;
 
   /** Mã đã có lớp nào dùng chưa, để sinh mã không trùng. */
   codeExists(code: string): Promise<boolean>;
@@ -105,8 +116,11 @@ export interface ClassesRepository {
   /** Tạo lớp với mã đã sinh. */
   create(data: NewClassroom): Promise<ClassroomWithStats>;
 
-  /** Đổi tên lớp. */
-  rename(id: string, name: string): Promise<ClassroomWithStats>;
+  /** Đổi tên lớp và tên gọi Lớp học, Nhóm học (bỏ trống thì giữ nguyên, RB-127). */
+  rename(
+    id: string,
+    patch: { name: string; kind?: ClassroomKind },
+  ): Promise<ClassroomWithStats>;
   setLiveForm(id: string, form: LiveForm): Promise<ClassroomWithStats>;
 
   /** Ghi archivedAt; lớp và lịch sử hoạt động giữ nguyên. */

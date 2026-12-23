@@ -39,7 +39,8 @@ export class OverviewPrismaRepository implements OverviewRepository {
       [active],
     ] = await Promise.all([
       db.account.count({ where: { deletedAt: null } }),
-      db.organization.count(),
+      // Không gian cá nhân không tính là tổ chức (RB-122).
+      db.organization.count({ where: { kind: 'ENTERPRISE' } }),
       db.quiz.count({ where: { status: 'PUBLISHED' } }),
       db.quiz.count({
         where: {
@@ -55,7 +56,9 @@ export class OverviewPrismaRepository implements OverviewRepository {
       db.account.count({
         where: { deletedAt: null, createdAt: { gte: weekStart } },
       }),
-      db.organization.count({ where: { createdAt: { gte: weekStart } } }),
+      db.organization.count({
+        where: { kind: 'ENTERPRISE', createdAt: { gte: weekStart } },
+      }),
       db.quizModeration.count({ where: { status: 'PENDING' } }),
       db.$queryRaw<{ n: number }[]>`
         SELECT count(DISTINCT quiz_id)::int AS n FROM quiz_reports WHERE resolved_at IS NULL`,
@@ -102,7 +105,7 @@ export class OverviewPrismaRepository implements OverviewRepository {
       ),
       org AS (
         SELECT (created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS d, count(*)::int AS n
-        FROM organizations WHERE created_at >= ${from} AND created_at < ${to} GROUP BY 1
+        FROM organizations WHERE kind = 'ENTERPRISE' AND created_at >= ${from} AND created_at < ${to} GROUP BY 1
       ),
       live AS (
         SELECT (created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS d, count(*)::int AS n
@@ -151,6 +154,7 @@ export class OverviewPrismaRepository implements OverviewRepository {
 
   orgPlans(): Promise<{ planId: string | null; planExpiresAt: Date | null }[]> {
     return this.prisma.db.organization.findMany({
+      where: { kind: 'ENTERPRISE' },
       select: { planId: true, planExpiresAt: true },
     });
   }

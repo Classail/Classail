@@ -125,7 +125,11 @@ export class LtiPrismaRepository implements LtiRepository {
   }
 
   async orgExists(orgId: string): Promise<boolean> {
-    return (await this.db.organization.count({ where: { id: orgId } })) > 0;
+    return (
+      (await this.db.organization.count({
+        where: { id: orgId, kind: 'ENTERPRISE' },
+      })) > 0
+    );
   }
 
   async createSession(input: {
@@ -255,12 +259,15 @@ export class LtiPrismaRepository implements LtiRepository {
         title: true,
         status: true,
         classId: true,
-        classroom: { select: { orgId: true } },
+        classroom: { select: { orgId: true, org: { select: { kind: true } } } },
       },
     });
     if (!row) return null;
     const { classroom, ...rest } = row;
-    return { ...rest, classOrgId: classroom?.orgId ?? null };
+    return {
+      ...rest,
+      classOrgId: classroom?.org.kind === 'ENTERPRISE' ? classroom.orgId : null,
+    };
   }
 
   async addRecipient(

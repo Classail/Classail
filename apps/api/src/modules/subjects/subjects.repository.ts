@@ -31,7 +31,6 @@ export type SubjectWithContent = SubjectListItem & {
 
 export interface SubjectListFilter {
   ownerId: string;
-  orgId: string;
   archived?: boolean;
   q?: string;
   skip: number;
@@ -65,6 +64,8 @@ export interface NewSubjectClass {
 
 /** Truy cập dữ liệu môn học. Service chỉ biết interface này (ADR-0002 mục 4). */
 export interface SubjectsRepository {
+  /** Id không gian cá nhân của `owner`, tạo khi chưa có (RB-122); cùng cài đặt với ClassesRepository. */
+  ensurePersonalSpace(owner: { id: string; name: string }): Promise<string>;
   list(
     filter: SubjectListFilter,
   ): Promise<{ items: SubjectListItem[]; total: number }>;

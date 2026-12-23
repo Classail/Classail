@@ -1247,7 +1247,7 @@ describe('LiveService', () => {
         ),
       ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
     });
-    it('live lớp cần vai trò Giảng viên và là chủ lớp (RB-46)', async () => {
+    it('live lớp: chỉ chủ lớp, chỗ chứa không bị khoá (RB-46, RB-116)', async () => {
       const { service, repo } = await setup();
       const classroom = {
         id: '66666666-6666-4666-8666-666666666666',
@@ -1269,9 +1269,9 @@ describe('LiveService', () => {
         advanceMode: 'TEACHER' as const,
         questionDuration: 30,
       };
-      await expect(service.create(HA, dto)).rejects.toMatchObject({
-        code: 'ORG_ROLE_REQUIRED',
-      });
+      await expect(
+        service.create({ ...HA, suspendedOrgIds: [classroom.orgId] }, dto),
+      ).rejects.toMatchObject({ code: 'ORG_SUSPENDED' });
       await expect(
         service.create(
           {

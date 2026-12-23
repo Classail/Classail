@@ -54,9 +54,9 @@ export class AccountsService {
    * GET /me — hồ sơ, tổ chức và vai trò, giao diện được dùng (C-07).
    * Quy tắc:
    * - repo.findProfile(user.id); không có thì ACCOUNT_NOT_FOUND.
-   * - memberships chỉ gồm tổ chức JOINED, kèm tên tổ chức; không có vai trò toàn hệ thống (RB-31).
-   * - modes = policy.modes(user): tài khoản quản trị chỉ có ['admin'] (RB-43); có vai trò Người học thì
-   *   thêm 'learner' (RB-46). canTeachClasses = policy.canTeachClasses(user) (RB-46).
+   * - memberships chỉ gồm tổ chức JOINED, kèm tên tổ chức, không gồm không gian cá nhân (RB-122); không có vai trò toàn hệ thống (RB-31).
+   * - modes = policy.modes(user): tài khoản thường có 'teacher' và 'learner' (RB-46), tài khoản quản trị chỉ có
+   *   ['admin'] (RB-43). canTeachClasses = policy.canTeachClasses(user): true với mọi tài khoản thường (RB-46).
    * - emailVerified = supabase.isEmailConfirmed(user.id); khi supabase.isConfigured là false (chạy dev bằng
    *   X-Dev-Account-Id) trả false, không ném AUTH_NOT_CONFIGURED.
    * - Ghép bằng toMeResponse ở accounts.mapper.ts.

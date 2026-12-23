@@ -112,7 +112,8 @@ export class OrgAdminPrismaRepository implements OrgAdminRepository {
   async list(
     filter: OrgListFilter,
   ): Promise<{ items: OrgListRow[]; total: number }> {
-    const and: Prisma.OrganizationWhereInput[] = [];
+    // Không gian cá nhân không phải tổ chức để quản trị ở đây (RB-122).
+    const and: Prisma.OrganizationWhereInput[] = [{ kind: 'ENTERPRISE' }];
     if (filter.q)
       and.push({
         OR: [
@@ -125,7 +126,7 @@ export class OrgAdminPrismaRepository implements OrgAdminRepository {
       and.push({ suspendedAt: filter.suspended ? { not: null } : null });
     if (filter.planState)
       and.push(planStateWhere(filter.planState, filter.now));
-    const where: Prisma.OrganizationWhereInput = and.length ? { AND: and } : {};
+    const where: Prisma.OrganizationWhereInput = { AND: and };
 
     const [records, total] = await Promise.all([
       this.prisma.db.organization.findMany({
@@ -156,7 +157,7 @@ export class OrgAdminPrismaRepository implements OrgAdminRepository {
   ): Promise<OrgDetailRow | null> {
     const db = this.prisma.db;
     const record = await db.organization.findUnique({
-      where: { id: orgId },
+      where: { id: orgId, kind: 'ENTERPRISE' },
       select: listSelect(now),
     });
     if (!record) return null;
@@ -217,7 +218,11 @@ export class OrgAdminPrismaRepository implements OrgAdminRepository {
     reason: string | null,
   ): Promise<boolean> {
     const { count } = await this.prisma.db.organization.updateMany({
-      where: { id: orgId, suspendedAt: at ? null : { not: null } },
+      where: {
+        id: orgId,
+        kind: 'ENTERPRISE',
+        suspendedAt: at ? null : { not: null },
+      },
       data: { suspendedAt: at, suspendReason: reason },
     });
     return count > 0;

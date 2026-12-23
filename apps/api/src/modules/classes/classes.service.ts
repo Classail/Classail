@@ -22,6 +22,7 @@ import {
   validateLiveForm,
   type LiveForm,
 } from '@classail/contracts';
+import { orgSuspended } from '../../common/access/org-access';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
   hashToken,
@@ -57,6 +58,7 @@ import {
   toClassCodeLookup,
   toClassMemberView,
   toClassSummary,
+  orgNameOf,
   toEnrollResponse,
   toMyClassView,
 } from './classes.mapper';
@@ -93,6 +95,11 @@ type PrepareStudentWriteResult =
   | { ok: true; write: StudentWrite }
   | { ok: false; reason: 'NOT_CONFIGURED' | 'CREATE_FAILED' };
 
+/** Nơi được mời ghi trong email kích hoạt: tên tổ chức, hoặc tên lớp khi lớp nằm trong không gian cá nhân (RB-122). */
+function inviteName(classroom: ClassroomWithStats): string {
+  return orgNameOf(classroom.org) ?? classroom.name;
+}
+
 /** Bảng ký tự mã lớp: bỏ 0, O, 1, I cho khỏi nhầm (RB-21). */
 export const CLASS_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CLASS_CODE_LENGTH = 6;
@@ -110,7 +117,8 @@ export function newClassCode(): string {
 }
 
 /**
- * Use case của lớp học, roster, mã vào lớp và lớp của tôi (E4, SCRUM-92). Lớp chỉ có trong tổ chức (RB-46).
+ * Use case của lớp học, roster, mã vào lớp và lớp của tôi (E4, SCRUM-92). Mọi tài khoản thường tạo lớp và vào lớp; quyền
+ * xét theo chủ lớp và thành viên lớp, không theo vai trò trong tổ chức (RB-46, RB-122, RB-123, ADR-0015).
  * Đặc tả sống: hành động createClass, rotateCode, archiveClass, removeClassMember, joinClassByCode và hàm
  * newClassCode ở apps/web/src/mock/store.ts. Mẫu viết hàm: list() và get() ở mô-đun quizzes.
  */
@@ -142,20 +150,17 @@ export class ClassesService {
   /**
    * GET /classes — lớp tôi dạy (T-11, RB-46).
    * Quy tắc:
-   * - tổ chức là tổ chức đang làm việc user.activeOrgId (RB-31); null thì ORG_ROLE_REQUIRED;
-   *   policy.assertTeacherIn(user, orgId) (tài khoản ngoài tổ chức, Người học, quản trị đều bị chặn);
-   * - chỉ lớp có ownerId là người gọi trong tổ chức đó; `archived` bỏ trống thì mọi lớp; `q` tìm theo tên;
+   * - mọi tài khoản thường; tài khoản quản trị tổ chức thì REGULAR_ACCOUNT_ONLY (RB-43);
+   * - mọi lớp có ownerId là người gọi, kể cả lớp cũ nằm trong một tổ chức (RB-135); `archived` bỏ trống thì mọi lớp; `q` tìm theo tên;
    * - sort mặc định "-createdAt", cho phép createdAt, name (toOrderBy); memberCount chỉ đếm người chưa bị loại.
    */
   async list(
     user: AuthUser,
     query: ClassQueryDto,
   ): Promise<Paginated<ClassSummary>> {
-    const orgId = this.requireActiveOrganization(user);
-    this.policy.assertTeacherIn(user, orgId);
+    this.policy.assertRegular(user);
     const { items, total } = await this.repo.listByOwner({
       ownerId: user.id,
-      orgId,
       archived: query.archived,
       q: query.q,
       subjectId: query.subjectId,
@@ -170,21 +175,24 @@ export class ClassesService {
   /**
    * POST /classes — tạo lớp, sinh mã (T-11, BR-09).
    * Quy tắc:
-   * - lớp thuộc tổ chức đang làm việc user.activeOrgId; null thì ORG_ROLE_REQUIRED;
-   *   policy.assertTeacherIn(user, orgId) (RB-46; tài khoản quản trị không tạo lớp, RB-43);
+   * - mọi tài khoản thường, không cần tổ chức hay vai trò (RB-46; tài khoản quản trị không tạo lớp, RB-43);
+   * - lớp luôn nằm trong không gian cá nhân của người gọi, tự tạo khi chưa có (RB-122); đang bị khoá thì ORG_SUSPENDED;
+   * - tên gọi `kind` mặc định GROUP (RB-127);
    * - chủ lớp là người gọi (RB-21); tên đã trim ở DTO;
    * - mã sinh bằng newClassCode(), trùng (repo.codeExists) thì sinh lại, tối đa 5 lần (RB-21).
-   * - gói của tổ chức: READ_ONLY thì PLAN_READ_ONLY, đủ số lớp chưa lưu trữ thì PLAN_LIMIT_REACHED (RB-117).
+   * - gói của chỗ chứa: READ_ONLY thì PLAN_READ_ONLY, đủ số lớp chưa lưu trữ thì PLAN_LIMIT_REACHED (RB-117).
    */
   async create(user: AuthUser, dto: CreateClassDto): Promise<ClassDetail> {
-    const orgId = this.requireActiveOrganization(user);
-    this.policy.assertTeacherIn(user, orgId);
+    this.policy.assertRegular(user);
+    const orgId = await this.repo.ensurePersonalSpace(user);
+    this.policy.assertRegular(user, orgId);
     await this.plans.assertCanCreate(orgId, 'class');
     const { result } = await this.withAvailableCode((code) =>
       this.repo.create({
         orgId,
         ownerId: user.id,
         name: dto.name,
+        kind: dto.kind ?? 'GROUP',
         code,
       }),
     );
@@ -194,8 +202,8 @@ export class ClassesService {
 
   /**
    * GET /classes/{id} — chi tiết lớp (T-12).
-   * Quy tắc: không có lớp thì CLASS_NOT_FOUND; không phải chủ lớp thì NOT_OWNER; chủ lớp không còn vai trò
-   * Giảng viên trong tổ chức của lớp thì ORG_ROLE_REQUIRED (findOwned, RB-19, RB-46). Lớp lưu trữ vẫn xem được.
+   * Quy tắc: không có lớp thì CLASS_NOT_FOUND; không phải chủ lớp thì NOT_OWNER; chỗ chứa của lớp đang bị
+   * khoá thì ORG_SUSPENDED (findOwned, RB-19, RB-116). Lớp lưu trữ vẫn xem được.
    */
   async get(user: AuthUser, classId: string): Promise<ClassDetail> {
     const classroom = await this.findOwned(user, classId);
@@ -216,7 +224,7 @@ export class ClassesService {
   }
 
   /**
-   * PATCH /classes/{id} — đổi tên lớp (T-12).
+   * PATCH /classes/{id} — đổi tên lớp, tên gọi Lớp học hay Nhóm học (T-12, RB-127).
    * Quy tắc: chủ lớp (findOwned); lớp lưu trữ chỉ xem, sửa thì CLASS_ARCHIVED (T-12 ẩn nút sửa).
    */
   async rename(
@@ -226,7 +234,7 @@ export class ClassesService {
   ): Promise<ClassDetail> {
     const classroom = await this.findOwned(user, classId);
     this.assertNotArchived(classroom.archivedAt !== null);
-    return toClassDetail(await this.repo.rename(classId, dto.name));
+    return toClassDetail(await this.repo.rename(classId, dto));
   }
 
   /**
@@ -247,7 +255,7 @@ export class ClassesService {
   /**
    * POST /classes/{id}/unarchive — mở lại lớp đã lưu trữ (T-12, BR-CLS-01, RB-24).
    * Quy tắc:
-   * - chủ lớp (findOwned: NOT_OWNER, ORG_ROLE_REQUIRED như các thao tác khác);
+   * - chủ lớp (findOwned: NOT_OWNER, ORG_SUSPENDED như các thao tác khác);
    * - lớp chưa lưu trữ thì CLASS_NOT_ARCHIVED (409), không ghi gì;
    * - xoá archivedAt: lớp nhận thành viên bằng mã hiện tại và hoạt động mới như trước; roster, lịch sử giữ nguyên;
    * - ghi nhật ký class.unarchive (RB-69).
@@ -323,22 +331,26 @@ export class ClassesService {
   /**
    * POST /class-enrollments — người học vào lớp bằng mã (S-02, RB-21, RB-46, AC-11). Luôn trả 200.
    * Quy tắc:
-   * - cần vai trò Người học ở ít nhất một tổ chức: policy.assertLearner(user), sai thì ORG_ROLE_REQUIRED
-   *   (tài khoản ngoài tổ chức và tài khoản quản trị, RB-43, RB-46);
+   * - mọi tài khoản thường, không cần tổ chức hay vai trò (RB-46); tài khoản quản trị thì REGULAR_ACCOUNT_ONLY (RB-43);
    * - mã (DTO đã chữ hoa) không khớp lớp nào thì CLASS_CODE_INVALID; mã cũ sau khi đổi cũng vậy (RB-21);
-   * - phải là Người học trong tổ chức của lớp: policy.assertLearner(user, classroom.orgId), sai thì
-   *   ORG_ROLE_REQUIRED (AC-11: tài khoản ngoài tổ chức nhập mã nhận trang không có quyền);
+   * - chỗ chứa của lớp đang bị khoá thì ORG_SUSPENDED (RB-116); chủ lớp nhập mã lớp mình thì VALIDATION_FAILED (chủ
+   *   không làm người học trong lớp của mình, RB-123);
    * - lớp lưu trữ thì CLASS_ARCHIVED (RB-21), kiểm tra trước bước dưới như joinClassByCode;
    * - đang là thành viên (removedAt null) thì alreadyMember true, không tạo trùng (RB-21);
    * - chưa có, hoặc đã bị loại, thì repo.upsertMember(…, clock.now()), alreadyMember false (giống mock:
    *   người bị loại nhập lại mã thì vào lại; muốn chặn thì giáo viên đổi mã). Trả toEnrollResponse.
    */
   async enroll(user: AuthUser, dto: EnrollDto): Promise<EnrollResponse> {
-    this.policy.assertLearner(user);
+    this.policy.assertRegular(user);
     const classroom = await this.repo.findByCode(dto.code);
     if (!classroom)
       throw new AppError('CLASS_CODE_INVALID', 'Mã lớp không hợp lệ.');
-    this.policy.assertLearner(user, classroom.orgId);
+    if (classroom.org.suspendedAt) throw orgSuspended();
+    if (classroom.ownerId === user.id)
+      throw new AppError(
+        'VALIDATION_FAILED',
+        'Bạn là chủ lớp này nên không vào lớp làm người học.',
+      );
     if (classroom.archivedAt !== null)
       throw new AppError('CLASS_ARCHIVED', 'Lớp đã được lưu trữ.');
 
@@ -352,18 +364,18 @@ export class ClassesService {
   /**
    * GET /me/classes — lớp của tôi (S-11).
    * Quy tắc:
-   * - cần vai trò Người học ở ít nhất một tổ chức: policy.assertLearner(user), sai thì ORG_ROLE_REQUIRED (RB-46);
-   * - lớp tài khoản đang là thành viên (removedAt null) ở mọi tổ chức, mới vào trước, gồm cả lớp lưu trữ
+   * - mọi tài khoản thường (REGULAR_ACCOUNT_ONLY với tài khoản quản trị, RB-43, RB-46);
+   * - mọi lớp tài khoản đang là thành viên (removedAt null), mới vào trước, gồm cả lớp lưu trữ
    *   (S-11 hiện riêng nhóm lưu trữ theo cờ `archived` của MyClassView). Trả mảng, không phân trang.
    */
   async listMine(user: AuthUser): Promise<MyClassView[]> {
-    this.policy.assertLearner(user);
+    this.policy.assertRegular(user);
     return (await this.repo.listByMember(user.id)).map(toMyClassView);
   }
 
   /**
-   * Khung dựng sẵn: tìm lớp, không có thì CLASS_NOT_FOUND; không phải chủ lớp thì NOT_OWNER; chủ lớp không còn
-   * vai trò Giảng viên trong tổ chức của lớp thì ORG_ROLE_REQUIRED (RB-19, RB-46).
+   * Khung dựng sẵn: tìm lớp, không có thì CLASS_NOT_FOUND; không phải chủ lớp thì NOT_OWNER; chỗ chứa của
+   * lớp đang bị khoá thì ORG_SUSPENDED (RB-19, RB-116). Không xét vai trò trong tổ chức (RB-46).
    */
   private async findOwned(
     user: AuthUser,
@@ -373,7 +385,7 @@ export class ClassesService {
     if (!classroom)
       throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
     this.policy.assertOwner(user, classroom);
-    this.policy.assertTeacherIn(user, classroom.orgId);
+    this.policy.assertRegular(user, classroom.orgId);
     return classroom;
   }
 
@@ -387,10 +399,11 @@ export class ClassesService {
    * Trả về maps để lookup in-memory trong vòng lặp validate.
    */
   private async loadImportContext(
-    orgId: string,
-    classId: string,
+    classroom: Pick<ClassroomWithStats, 'id' | 'orgId'>,
+    owner: AuthUser,
     students: ImportStudentRow[],
   ) {
+    const { id: classId, orgId } = classroom;
     const studentIds = students
       .map((s) => s.studentId?.trim())
       .filter((id): id is string => Boolean(id));
@@ -430,6 +443,12 @@ export class ClassesService {
       });
     });
 
+    const adminEmails = new Set(
+      accounts
+        .filter((a) => a.kind === 'ORG_ADMIN')
+        .map((a) => a.email.toLowerCase()),
+    );
+
     const activeMemberAccountIds = new Set<string>();
     for (const cm of classMembers) {
       if (cm.removedAt === null) activeMemberAccountIds.add(cm.accountId);
@@ -440,6 +459,8 @@ export class ClassesService {
       byEmail,
       accountByEmail,
       activeMemberAccountIds,
+      adminEmails,
+      ownerEmail: owner.email.toLowerCase(),
       now: this.clock.now(),
     };
   }
@@ -606,7 +627,7 @@ export class ClassesService {
           name,
           email,
           outcome: 'DUPLICATE_STUDENT_ID_DIFF_EMAIL',
-          message: 'MSSV đã được sử dụng bởi email khác trong tổ chức',
+          message: 'MSSV đã gắn với email khác trong danh bạ sinh viên',
         });
         errorCount++;
         continue;
@@ -624,22 +645,25 @@ export class ClassesService {
           name,
           email,
           outcome: 'DUPLICATE_STUDENT_ID_DIFF_EMAIL',
-          message: 'Email đã được liên kết với MSSV khác trong tổ chức',
+          message: 'Email đã gắn với MSSV khác trong danh bạ sinh viên',
         });
         errorCount++;
         continue;
       }
 
-      // Giảng viên, quản trị viên của tổ chức không làm người học của lớp (RB-43, RB-46; enroll chặn bằng assertLearner).
-      if (existingByEmail && existingByEmail.role !== 'LEARNER') {
+      // Chủ lớp không làm người học trong lớp của mình (RB-123); tài khoản quản trị tổ chức không học (RB-43). Vai trò
+      // khác trong tổ chức không chặn: giảng viên học lớp của người khác được (RB-46).
+      const isOwner = email === ctx.ownerEmail;
+      if (isOwner || ctx.adminEmails.has(email)) {
         items.push({
           row,
           studentId,
           name,
           email,
           outcome: 'INVALID_EMAIL',
-          message:
-            'Email thuộc giảng viên hoặc quản trị viên của tổ chức, không thêm làm người học được',
+          message: isOwner
+            ? 'Đây là email của bạn, chủ lớp không làm người học trong lớp của mình'
+            : 'Email thuộc tài khoản quản trị tổ chức, không thêm làm người học được',
         });
         errorCount++;
         continue;
@@ -698,7 +722,9 @@ export class ClassesService {
           name,
           email,
           outcome: 'EXISTING_ACCOUNT',
-          message: 'Đã có tài khoản Classail (sẽ thêm vào lớp)',
+          message: this.isInClass(email, ctx)
+            ? 'Đã vào lớp bằng mã (sẽ bổ sung MSSV)'
+            : 'Đã có tài khoản Classail (sẽ thêm vào lớp)',
         });
       }
       validCount++;
@@ -716,12 +742,14 @@ export class ClassesService {
     const classroom = await this.findOwned(user, classId);
     this.assertNotArchived(classroom.archivedAt !== null);
 
-    const ctx = await this.loadImportContext(
-      classroom.orgId,
-      classId,
-      dto.students,
-    );
+    const ctx = await this.loadImportContext(classroom, user, dto.students);
     return this.validateStudents(dto.students, ctx);
+  }
+
+  /** Đang ở trong lớp mà chưa có dòng danh bạ (vào bằng mã, RB-46): nhập để bổ sung MSSV, không báo "được thêm vào lớp". */
+  private isInClass(email: string, ctx: ImportContext): boolean {
+    const account = ctx.accountByEmail.get(email.toLowerCase());
+    return !!account && ctx.activeMemberAccountIds.has(account.id);
   }
 
   /** Người này sẽ thành thành viên mới của tổ chức (chưa có dòng org_members hoặc dòng đã từ chối), tính hạn mức gói (RB-117). */
@@ -847,7 +875,7 @@ export class ClassesService {
     const event: InvitationCreatedEvent = {
       memberId: orgMemberId,
       orgId: classroom.orgId,
-      orgName: classroom.org.name,
+      orgName: inviteName(classroom),
       email: write.item.email,
       role: 'LEARNER',
       accountId: write.token ? null : write.accountId,
@@ -868,7 +896,7 @@ export class ClassesService {
       recipientIds,
       classId: classroom.id,
       className: classroom.name,
-      orgName: classroom.org.name,
+      orgName: orgNameOf(classroom.org),
       teacherName: user.name,
     };
     this.events.emit(EVENTS.classMemberAdded, event);
@@ -881,7 +909,7 @@ export class ClassesService {
    * DB lỗi) xử lý như tài khoản mới: không tạo người dùng Supabase lần nữa, ghi INACTIVE kèm token mới và phát
    * invitationCreated để gửi email kích hoạt; không tính vào newAccountsCreated (prepareStudentWrite). Dòng tổ chức
    * DECLINED hay PENDING quá hạn của tài khoản đã kích hoạt thì mời lại PENDING và phát invitationCreated có accountId
-   * (TH1, RB-32). Email của giảng viên, quản trị viên trong tổ chức bị từ chối (INVALID_EMAIL, RB-43, RB-46).
+   * (TH1, RB-32). Email của chủ lớp và của tài khoản quản trị tổ chức bị từ chối (INVALID_EMAIL, RB-43, RB-123).
    * Gói của tổ chức (RB-117): READ_ONLY thì PLAN_READ_ONLY; số người sẽ thành thành viên mới của tổ chức (chưa có dòng
    * org_members hoặc dòng đã từ chối) vượt hạn mức thì ORG_MEMBER_LIMIT, không nhập dòng nào.
    */
@@ -894,7 +922,7 @@ export class ClassesService {
     this.assertNotArchived(classroom.archivedAt !== null);
     const orgId = classroom.orgId;
 
-    const ctx = await this.loadImportContext(orgId, classId, dto.students);
+    const ctx = await this.loadImportContext(classroom, user, dto.students);
     const preview = this.validateStudents(dto.students, ctx);
     const newMembers = preview.items.filter(
       (item) =>
@@ -944,7 +972,8 @@ export class ClassesService {
     writes.forEach((write, i) => {
       if (write.token || write.reinvite)
         this.notifyInvited(user, classroom, write, results[i].orgMemberId);
-      else addedAccountIds.push(write.accountId);
+      else if (!ctx.activeMemberAccountIds.has(write.accountId))
+        addedAccountIds.push(write.accountId);
     });
     this.notifyClassMembersAdded(user, classroom, addedAccountIds);
 
@@ -960,7 +989,7 @@ export class ClassesService {
    * POST /classes/{id}/members — thêm một sinh viên không cần tệp (BR-27, RB-106). Trả AddClassMemberResponse (201).
    * Quy tắc (giống một dòng của importStudents, RB-56; dùng lại loadImportContext, validateStudents và phần ghi của
    * importStudents: prepareStudentWrite, toStudentBatchParam, notifyInvited, notifyClassMembersAdded):
-   * - findOwned (CLASS_NOT_FOUND, ORG_ROLE_REQUIRED, NOT_OWNER như importStudents); lớp lưu trữ thì CLASS_ARCHIVED.
+   * - findOwned (CLASS_NOT_FOUND, NOT_OWNER, ORG_SUSPENDED như importStudents); lớp lưu trữ thì CLASS_ARCHIVED.
    * - DTO đã kiểm tra MSSV 8 chữ số (STUDENT_ID_PATTERN), họ tên, email; email so không phân biệt hoa thường.
    * - outcome DUPLICATE_STUDENT_ID_DIFF_EMAIL (MSSV đã thuộc email khác trong tổ chức, hoặc email đã gắn MSSV khác):
    *   STUDENT_ID_CONFLICT với message của validateStudents.
@@ -989,7 +1018,7 @@ export class ClassesService {
       name: dto.name.trim(),
       email: dto.email.trim().toLowerCase(),
     };
-    const ctx = await this.loadImportContext(orgId, classId, [row]);
+    const ctx = await this.loadImportContext(classroom, user, [row]);
     const [item] = this.validateStudents([row], ctx).items;
 
     if (item.outcome === 'DUPLICATE_STUDENT_ID_DIFF_EMAIL')
@@ -1039,7 +1068,8 @@ export class ClassesService {
     this.audit(user.id, 'class.learner_add', classId, orgId);
     if (write.token || write.reinvite)
       this.notifyInvited(user, classroom, write, orgMemberId);
-    else this.notifyClassMembersAdded(user, classroom, [write.accountId]);
+    else if (!ctx.activeMemberAccountIds.has(write.accountId))
+      this.notifyClassMembersAdded(user, classroom, [write.accountId]);
 
     const member: ClassMemberView = {
       accountId: write.accountId,
@@ -1099,7 +1129,7 @@ export class ClassesService {
       const event: InvitationCreatedEvent = {
         memberId: target.orgMemberId,
         orgId,
-        orgName: classroom.org.name,
+        orgName: inviteName(classroom),
         email: target.email,
         role: 'LEARNER',
         accountId: null,
@@ -1145,7 +1175,7 @@ export class ClassesService {
         const event: InvitationCreatedEvent = {
           memberId: m.orgMemberId,
           orgId,
-          orgName: classroom.org.name,
+          orgName: inviteName(classroom),
           email: m.email,
           role: 'LEARNER',
           accountId: null,
@@ -1157,15 +1187,6 @@ export class ClassesService {
     }
 
     return { resentCount };
-  }
-
-  private requireActiveOrganization(user: AuthUser): string {
-    if (!user.activeOrgId)
-      throw new AppError(
-        'ORG_ROLE_REQUIRED',
-        'Cần chọn tổ chức đang làm việc để dùng lớp.',
-      );
-    return user.activeOrgId;
   }
 
   private assertNotArchived(archived: boolean): void {

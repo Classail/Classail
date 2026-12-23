@@ -13,7 +13,7 @@ Căn cứ: BRD v1.0 mục 7.7, BR-18, BR-TEA-16, BR-TEA-17, RB-83 đến RB-86, 
 
 ## 2. Quy tắc (code ở `libs/shared/contracts/src/lib/games.ts` và `apps/api/src/modules/games`)
 
-- Quyền (RB-83): tài khoản có vai trò Giảng viên trong một tổ chức; chỉ chủ trò chơi xem, sửa, xoá, trình chiếu. Thiếu vai trò thì `403 ORG_ROLE_REQUIRED`, trò chơi của người khác thì `403 NOT_OWNER`.
+- Quyền (RB-83): mọi tài khoản thường, không cần thuộc tổ chức (RB-46); chỉ chủ trò chơi xem, sửa, xoá, trình chiếu. Tài khoản quản trị tổ chức thì `403 REGULAR_ACCOUNT_ONLY`, trò chơi của người khác thì `403 NOT_OWNER`.
 - Kiểm tra nội dung (`validateGame`, dùng chung web và API): web báo lỗi tại chỗ khi soạn; API trả cùng danh sách `issues` trong response. Bản nháp lưu được khi còn lỗi; chỉ trình chiếu khi `valid`.
 - Ô chữ (RB-84): số hàng bằng số chữ của từ khoá (web tự thêm, bớt hàng khi đổi từ khoá); đáp án 2 đến 20 chữ sau chuẩn hoá và phải chứa chữ tương ứng; chữ xuất hiện nhiều lần thì giảng viên chọn ô (`keyIndex`, mặc định lần đầu). `keywordLayout` tính cột bắt đầu của từng hàng.
 - Lật tranh (RB-85): ảnh JPEG hoặc PNG tối đa 5 MB, lưu ở kho riêng tư `paper-sheets` với đường dẫn `games/<id>/<uuid>.jpg` sau khi xoay theo EXIF, thu nhỏ cạnh dài về 2000 điểm ảnh, bỏ metadata; URL ký có hạn 10 phút chỉ trả cho chủ trò chơi. Số ô bằng hàng × cột; chưa có ảnh thì chưa hợp lệ. Màn chiếu không để khe giữa các ô che để không lộ ảnh.

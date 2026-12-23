@@ -273,12 +273,19 @@ export const isPersonalAuthor = (me: MeResponse | null | undefined) =>
 export const canRegisterOrg = (me: MeResponse | null | undefined) =>
   !!me && me.memberships.length === 0;
 
-/** Giao diện mở ra sau khi đăng nhập. */
+/**
+ * Giao diện mở ra sau khi đăng nhập lần đầu trên trình duyệt (sau đó nhớ lựa chọn). Mọi tài khoản thường dạy được và học
+ * được (RB-46), nên chỉ đoán: người chỉ là Người học trong tổ chức mở giao diện Người học, còn lại mở giao diện dạy.
+ */
 export function defaultMode(me: MeResponse): Mode {
-  if (me.canTeachClasses && me.modes.includes('teacher')) return 'teacher';
   if (me.modes.includes('admin') && !me.modes.includes('teacher'))
     return 'admin';
-  if (hasRole(me, 'LEARNER') && me.modes.includes('learner')) return 'learner';
+  if (
+    hasRole(me, 'LEARNER') &&
+    !hasRole(me, 'TEACHER') &&
+    me.modes.includes('learner')
+  )
+    return 'learner';
   return me.modes[0] ?? 'teacher';
 }
 

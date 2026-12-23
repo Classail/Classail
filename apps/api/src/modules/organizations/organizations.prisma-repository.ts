@@ -36,7 +36,7 @@ const withCount = {
 } as const;
 
 const withOrgAndInviter = {
-  org: { select: { id: true, name: true } },
+  org: { select: { id: true, name: true, kind: true } },
   invitedBy: { select: { name: true } },
 } as const;
 
@@ -107,6 +107,8 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
 
   listOrganizationNames(): Promise<Array<{ id: string; name: string }>> {
     return this.prisma.db.organization.findMany({
+      // Tên không gian cá nhân là tên chủ lớp, không chiếm tên tổ chức (RB-122).
+      where: { kind: 'ENTERPRISE' },
       select: { id: true, name: true },
     });
   }
@@ -400,11 +402,27 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
         },
         include: withOrgAndInviter,
       });
+      // Sinh viên được nhiều giảng viên nhập có một dòng chờ kích hoạt ở mỗi không gian cá nhân: đặt mật khẩu một lần là
+      // kích hoạt cả tài khoản nên các dòng đó thành JOINED cùng lúc (RB-56, RB-122). Lời mời tổ chức giữ nguyên.
+      await tx.orgMember.updateMany({
+        where: {
+          accountId,
+          id: { not: memberId },
+          status: 'INACTIVE',
+          removedAt: null,
+          studentId: { not: null },
+          org: { kind: 'PERSONAL' },
+        },
+        data: { status: 'JOINED', respondedAt: now, activationTokenHash: null },
+      });
       await tx.account.update({
         where: { id: accountId },
         data: {
           name,
-          ...(targetStatus === 'JOINED' ? { activeOrgId: updated.orgId } : {}),
+          // Không gian cá nhân không làm tổ chức đang chọn (RB-122).
+          ...(targetStatus === 'JOINED' && updated.org.kind === 'ENTERPRISE'
+            ? { activeOrgId: updated.orgId }
+            : {}),
         },
       });
       return updated;
@@ -424,7 +442,12 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
           expiresAt: { gt: at },
           role: { in: ['TEACHER', 'LEARNER'] },
         },
-        select: { id: true, orgId: true, studentId: true },
+        select: {
+          id: true,
+          orgId: true,
+          studentId: true,
+          org: { select: { kind: true } },
+        },
       });
       const changed: Array<Pick<OrgMember, 'id' | 'orgId' | 'status'>> = [];
       for (const member of pending) {
@@ -442,7 +465,13 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
         if (result.count > 0)
           changed.push({ id: member.id, orgId: member.orgId, status });
       }
-      const joined = changed.find((member) => member.status === 'JOINED');
+      // Không gian cá nhân không làm tổ chức đang chọn (RB-122).
+      const enterprise = new Set(
+        pending.filter((m) => m.org.kind === 'ENTERPRISE').map((m) => m.orgId),
+      );
+      const joined = changed.find(
+        (member) => member.status === 'JOINED' && enterprise.has(member.orgId),
+      );
       if (joined)
         await tx.account.updateMany({
           where: { id: accountId, activeOrgId: null },

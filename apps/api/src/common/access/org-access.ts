@@ -2,13 +2,14 @@ import type { Id, Mode, OrgRole } from '@classail/contracts';
 import type { AuthUser } from '../auth/auth-user';
 import { AppError } from '../errors/app-error';
 
-// Quy tắc vai trò theo tổ chức (BRD RB-43, RB-44, RB-46). Giống apps/web/src/mock/store.ts (modesFor,
-// canTeachClasses, isAdminAccount) để frontend và backend hiểu quyền như nhau. Policy của mô-đun gọi các hàm này.
+// Quyền không phụ thuộc vai trò trong tổ chức (BRD RB-46, RB-123, ADR-0015): lớp, môn, bài giao, live, bảng điểm chỉ
+// xét chủ lớp (requireOwner), thành viên lớp hoặc người được giao; `requireClassAccess` chỉ chặn tài khoản quản trị tổ
+// chức (RB-43) và chỗ chứa đang bị khoá (RB-116). Vai trò (hasRole, requireAdminOf) chỉ còn dùng ở mô-đun
+// organizations và giải đấu cấp tổ chức. Policy của mô-đun gọi các hàm này, không tự viết lại.
 
-// Tổ chức bị quản trị nền tảng tạm khoá (RB-116): guard bỏ khỏi user.memberships và ghi vào user.suspendedOrgIds,
-// user.suspendedMemberships. Các hàm require* ném 403 ORG_SUSPENDED trước khi kiểm vai trò; giao diện được dùng
-// (modesFor, isAdminAccount, canTeachClasses) vẫn tính cả tổ chức bị khoá để màn của tổ chức hiện câu báo khoá thay vì
-// biến mất. Tài khoản cá nhân, quiz riêng, live PIN tự do không gọi require* theo tổ chức nên vẫn dùng được.
+// Tổ chức hoặc không gian cá nhân bị quản trị nền tảng tạm khoá (RB-116, RB-124): guard bỏ khỏi user.memberships và ghi
+// vào user.suspendedOrgIds (gồm cả chỗ chứa của lớp mình làm chủ hay đang học mà mình không có dòng thành viên). Các hàm
+// require* nhận `orgId` ném 403 ORG_SUSPENDED. Quiz riêng, live PIN tự do không gọi require* theo tổ chức nên vẫn dùng được.
 
 const ORG_SUSPENDED_DETAIL =
   'Tổ chức đang bị tạm khoá. Liên hệ đội vận hành Classail.';
@@ -24,34 +25,19 @@ function allMemberships(user: AuthUser) {
   return [...user.memberships, ...(user.suspendedMemberships ?? [])];
 }
 
-/** Người gọi là thành viên của `orgId` và tổ chức đó đang bị tạm khoá (RB-116). */
+/** `orgId` là tổ chức hoặc chỗ chứa lớp của người gọi và đang bị tạm khoá (RB-116). */
 export function isOrgSuspended(user: AuthUser, orgId: Id): boolean {
   return user.suspendedOrgIds?.includes(orgId) ?? false;
 }
 
 /** Tổ chức `orgId` của người gọi đang bị khoá thì 403 ORG_SUSPENDED (RB-116). */
 export function requireOrgNotSuspended(user: AuthUser, orgId: Id): void {
-  if (isOrgSuspended(user, orgId))
-    throw new AppError('ORG_SUSPENDED', ORG_SUSPENDED_DETAIL);
+  if (isOrgSuspended(user, orgId)) throw orgSuspended();
 }
 
-/**
- * Chặn trước khi kiểm vai trò (RB-116):
- * - Có `orgId`: tổ chức đó bị khoá thì ORG_SUSPENDED.
- * - Không có `orgId` (cần vai trò ở một tổ chức bất kỳ): không còn tổ chức hoạt động nào có vai trò này nhưng có ở
- *   tổ chức bị khoá thì ORG_SUSPENDED; còn tổ chức hoạt động thì để hàm gọi kiểm vai trò như thường.
- */
-function assertRoleOrgNotSuspended(
-  user: AuthUser,
-  role: OrgRole,
-  orgId?: Id,
-): void {
-  if (orgId !== undefined) return requireOrgNotSuspended(user, orgId);
-  if (
-    !hasRole(user, role) &&
-    user.suspendedMemberships?.some((m) => m.role === role)
-  )
-    throw new AppError('ORG_SUSPENDED', ORG_SUSPENDED_DETAIL);
+/** Lỗi 403 ORG_SUSPENDED khi nơi gọi tự đọc `suspendedAt` của chỗ chứa (người gọi chưa liên quan tới lớp, ví dụ vào lớp bằng mã). */
+export function orgSuspended(): AppError {
+  return new AppError('ORG_SUSPENDED', ORG_SUSPENDED_DETAIL);
 }
 
 /** Tài khoản quản trị tổ chức: kind ORG_ADMIN, chỉ dùng cổng quản trị (RB-43, DR-01). */
@@ -59,18 +45,16 @@ export function isAdminAccount(user: AuthUser): boolean {
   return user.kind === 'ORG_ADMIN';
 }
 
-/** Lớp và giao bài cần vai trò Giảng viên ở một tổ chức (RB-46). */
+/** Tạo lớp và giao bài: mọi tài khoản thường (RB-46, RB-123). */
 export function canTeachClasses(user: AuthUser): boolean {
-  return allMemberships(user).some((m) => m.role === 'TEACHER');
+  return !isAdminAccount(user);
 }
 
-/** Giao diện được dùng: mọi tài khoản thường soạn quiz; Người học trong tổ chức mở giao diện Người học (RB-46). */
+/** Giao diện được dùng: tài khoản thường có cả giao diện dạy và học (RB-46); tài khoản quản trị chỉ có 'admin' (RB-43). */
 export function modesFor(user: AuthUser): Mode[] {
   if (isAdminAccount(user)) return ['admin'];
-  const roles = new Set(allMemberships(user).map((m) => m.role));
-  const modes: Mode[] = ['teacher'];
-  if (roles.has('LEARNER')) modes.push('learner');
-  if (roles.has('ADMIN')) modes.push('admin');
+  const modes: Mode[] = ['teacher', 'learner'];
+  if (allMemberships(user).some((m) => m.role === 'ADMIN')) modes.push('admin');
   return modes;
 }
 
@@ -83,24 +67,14 @@ export function requireRegularAccount(user: AuthUser): void {
     );
 }
 
-/** Tạo lớp, giao bài, live lớp (RB-46). */
-export function requireTeacherRole(user: AuthUser, orgId?: Id): void {
-  assertRoleOrgNotSuspended(user, 'TEACHER', orgId);
-  if (!hasRole(user, 'TEACHER', orgId))
-    throw new AppError(
-      'ORG_ROLE_REQUIRED',
-      'Cần vai trò Giảng viên trong tổ chức để dùng lớp và giao bài.',
-    );
-}
-
-/** Vào lớp bằng mã, làm bài được giao, live lớp (RB-46). */
-export function requireLearnerRole(user: AuthUser, orgId?: Id): void {
-  assertRoleOrgNotSuspended(user, 'LEARNER', orgId);
-  if (!hasRole(user, 'LEARNER', orgId))
-    throw new AppError(
-      'ORG_ROLE_REQUIRED',
-      'Cần vai trò Người học trong tổ chức để vào lớp và làm bài được giao.',
-    );
+/**
+ * Dùng lớp, môn, bài giao, bảng điểm (RB-46, RB-123): tài khoản thường (REGULAR_ACCOUNT_ONLY, RB-43) và, khi có `orgId`
+ * (chỗ chứa của lớp hay môn), chỗ chứa đó không bị khoá (ORG_SUSPENDED, RB-116). Không xét vai trò trong tổ chức. Đây
+ * chưa phải quyền trên lớp: nơi gọi còn phải kiểm chủ lớp (requireOwner), thành viên lớp hoặc người được giao.
+ */
+export function requireClassAccess(user: AuthUser, orgId?: Id): void {
+  requireRegularAccount(user);
+  if (orgId !== undefined) requireOrgNotSuspended(user, orgId);
 }
 
 /** Cổng quản trị của một tổ chức (RB-43). */

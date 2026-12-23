@@ -468,7 +468,9 @@ export class LtiService {
     });
 
     if (!launch.isInstructor) {
-      const orgId = assignment.classOrgId ?? platform.orgId;
+      // Chỉ ghi danh bạ thành viên cho tổ chức dùng LMS; quyền làm bài theo danh sách được giao, không cần dòng này (RB-46).
+      // Lớp trong không gian cá nhân không thuộc tổ chức nào nên không ghi.
+      const orgId = assignment.classId ? assignment.classOrgId : platform.orgId;
       if (orgId && !(await this.repo.isOrgMember(orgId, account.email))) {
         await this.assertOrgCanAdmit(orgId, platform);
         const added = await this.repo.admitLearnerToOrg({
@@ -583,7 +585,7 @@ export class LtiService {
   ): Promise<string> {
     if (!launch.isInstructor)
       throw new AppError(
-        'ORG_ROLE_REQUIRED',
+        'NOT_OWNER',
         'Chỉ giảng viên của khoá học mới chọn được bài Classail cho hoạt động.',
       );
     const id = randomUUID();

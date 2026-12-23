@@ -59,7 +59,7 @@ export default function TournamentCreate() {
       });
       return page.data;
     },
-    { enabled: !admin && !!me?.activeOrgId },
+    { enabled: !admin && !!me },
   );
 
   const teachersQuery = useApiQuery(

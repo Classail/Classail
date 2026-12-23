@@ -927,7 +927,7 @@ describe('Chọn nội dung (Deep Linking)', () => {
 
   it('người học gửi yêu cầu chọn nội dung bị từ chối', async () => {
     const ctx = makeService();
-    await expectCode(deepLinkLaunch(ctx, [LEARNER]), 'ORG_ROLE_REQUIRED');
+    await expectCode(deepLinkLaunch(ctx, [LEARNER]), 'NOT_OWNER');
   });
 
   it('tài khoản khác, bài không phải của mình, bài đã đóng: từ chối và giữ phiên', async () => {

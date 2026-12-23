@@ -3,10 +3,9 @@ import type { Id } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import {
-  requireRegularAccount,
-  requireLearnerRole,
+  requireClassAccess,
   requireOwner,
-  requireTeacherRole,
+  requireRegularAccount,
 } from '../../common/access/org-access';
 import type {
   Assignment,
@@ -25,9 +24,12 @@ import type {
  */
 @Injectable()
 export class AssignmentsPolicy {
-  /** Mẫu đã làm: giao bài, xem bài đã giao cần vai trò Giảng viên; giao lớp thì ở tổ chức của lớp (RB-46). */
+  /**
+   * Giao bài, xem bài đã giao: mọi tài khoản thường (RB-46). `orgId` là chỗ chứa của lớp, đang bị khoá thì
+   * ORG_SUSPENDED (RB-116); quyền với lớp và bài xét tiếp bằng assertClassOwner, assertOwner.
+   */
   assertCanAssign(user: AuthUser, orgId?: Id): void {
-    requireTeacherRole(user, orgId);
+    requireClassAccess(user, orgId);
   }
 
   /** Mẫu đã làm: chỉ giao quiz của mình (RB-19); quiz công khai của người khác thì nhân bản trước (RB-45). */
@@ -48,45 +50,29 @@ export class AssignmentsPolicy {
     requireOwner(user, assignment.ownerId);
   }
 
-  /** Mẫu đã làm: danh sách bài được giao cho tôi (S-01) cần vai trò Người học (RB-46). */
+  /** Danh sách bài được giao cho tôi (S-01): mọi tài khoản thường (RB-46). */
   assertLearner(user: AuthUser): void {
-    requireLearnerRole(user);
+    requireRegularAccount(user);
   }
 
   /**
-   * Bắt đầu làm bài (S-03).
-   * - Bài theo lớp (classId khác null): cần vai trò Người học ở tổ chức của lớp (requireLearnerRole với
-   *   assignment.classroom.orgId, ORG_ROLE_REQUIRED, RB-46) và có trong danh sách chốt lúc giao (`recipient` khác null),
-   *   không thì NOT_A_RECIPIENT (RB-22, RB-23). Tài khoản vừa kích hoạt còn PENDING được đi tiếp để làm bài;
-   *   vào lớp sau khi giao không làm được bài cũ.
-   * - Bài giao bằng link (classId null): cần vai trò Người học ở một tổ chức (requireLearnerRole, ORG_ROLE_REQUIRED,
-   *   RB-46: làm bài được giao cần vai trò Người học); tài khoản quản trị tổ chức vì vậy cũng bị chặn (RB-43).
+   * Bắt đầu làm bài (S-03): tài khoản thường (RB-43, RB-46).
+   * - Bài theo lớp (classId khác null): chỗ chứa của lớp không bị khoá (ORG_SUSPENDED, RB-116) và có trong danh sách
+   *   chốt lúc giao (`recipient` khác null), không thì NOT_A_RECIPIENT (RB-22, RB-23): vào lớp sau khi giao không làm
+   *   được bài cũ.
+   * - Bài giao bằng link (classId null): ai có link cũng làm được.
    */
   assertCanStart(
     user: AuthUser,
     assignment: AssignmentRecord,
     recipient: AssignmentRecipientProgress | null,
   ): void {
-    if (assignment.classId) {
-      const orgId = assignment.classroom?.orgId;
-      const isActivatedPending =
-        !!orgId &&
-        !!recipient?.account?.memberships.some(
-          (membership) =>
-            membership.orgId === orgId && membership.status === 'PENDING',
-        );
-      // Vai trò trước, danh sách sau: người không có vai trò Người học nhận ORG_ROLE_REQUIRED (RB-46).
-      if (!isActivatedPending) requireLearnerRole(user, orgId);
-      if (!recipient)
-        throw new AppError(
-          'NOT_A_RECIPIENT',
-          'Bạn không có trong danh sách được giao bài này.',
-        );
-      return;
-    }
-
-    requireRegularAccount(user);
-    requireLearnerRole(user);
+    requireClassAccess(user, assignment.classroom?.orgId);
+    if (assignment.classId && !recipient)
+      throw new AppError(
+        'NOT_A_RECIPIENT',
+        'Bạn không có trong danh sách được giao bài này.',
+      );
   }
 
   /** Mẫu đã làm: xem, lưu, nộp, xem kết quả lượt làm chỉ dành cho người làm (RB-19, AC-08). */
