@@ -16,7 +16,8 @@ import {
 import { PublicShell } from '../../shells';
 import { api } from '@classail/web-core/api';
 import { useApiQuery } from '@classail/web-core/query';
-import { useNavigate, useSearchParams } from '@classail/web-core/router';
+import { Link, useNavigate, useSearchParams } from '@classail/web-core/router';
+import { useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { localeTag, useT } from '@classail/web-core/i18n';
@@ -114,6 +115,13 @@ const grid: React.CSSProperties = {
   gap: 16,
 };
 
+/** Điện thoại: thẻ quiz xếp một cột, cách nhau 12px. */
+const phoneList: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
+};
+
 /**
  * Khối "Quiz công khai" ở trang vào: ô tìm quiz (BR-GST-06) gửi từ khoá sang trang Khám phá, vài quiz nhiều lượt chơi
  * nhất và nút Xem tất cả khi còn quiz chưa hiện. Ô tìm hiện ngay cả lúc đang tải (API staging khởi động nguội mất cả
@@ -122,6 +130,8 @@ const grid: React.CSSProperties = {
 export function PublicQuizSection({ limit = 6 }: { limit?: number }) {
   const t = useT(bPublic);
   const q = usePublicQuizzes(limit);
+  // Điện thoại (C-01 · 360, chốt 16/12/2026): không có ô tìm, nút Xem tất cả trải ngang dưới các thẻ.
+  const phone = useIsMobile(768);
   if (q.state === 'error' || q.state === 'empty') return null;
   const page = q.state === 'ready' ? q.data : undefined;
   const total = page?.meta.total ?? 0;
@@ -146,19 +156,24 @@ export function PublicQuizSection({ limit = 6 }: { limit?: number }) {
           </h2>
           <p className="sm muted">{t('quizzes.sectionHint')}</p>
         </div>
-        {total > limit && (
+        {!phone && total > limit && (
           <Button variant="secondary" size="sm" to={P.explore}>
             {t('quizzes.seeAll', { total })}
           </Button>
         )}
       </div>
-      <PublicQuizSearch />
+      {!phone && <PublicQuizSearch />}
       {page && (
-        <div style={grid}>
+        <div style={phone ? phoneList : grid}>
           {page.data.slice(0, limit).map((quiz) => (
             <PublicQuizCard key={quiz.id} quiz={quiz} onGone={q.retry} />
           ))}
         </div>
+      )}
+      {phone && total > limit && (
+        <Button variant="secondary" full to={P.explore}>
+          {t('quizzes.seeAll', { total })}
+        </Button>
       )}
     </section>
   );
@@ -231,6 +246,8 @@ function useDebounced<T>(value: T, ms: number): T {
  */
 export function ExplorePage() {
   const tl = useT(bPublic);
+  const phone = useIsMobile(768);
+  const me = useMe();
   // Từ khoá gửi từ ô tìm ở trang vào (`/explore?q=`).
   const [sp] = useSearchParams();
   const [term, setTerm] = useState(() => sp.get('q') ?? '');
@@ -282,7 +299,7 @@ export function ExplorePage() {
   }
 
   return (
-    <PublicShell width={1600}>
+    <PublicShell width={1600} guestNavOnPhone={false}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <h1 className="h1">{tl('quizzes.title')}</h1>
         <p className="muted" style={{ fontWeight: 600 }}>
@@ -340,7 +357,7 @@ export function ExplorePage() {
               {tl('quizzes.found', { total })}
             </p>
           )}
-          <div style={grid}>
+          <div style={phone ? phoneList : grid}>
             {shown.map((quiz) => (
               <PublicQuizCard key={quiz.id} quiz={quiz} onGone={reload} />
             ))}
@@ -361,6 +378,7 @@ export function ExplorePage() {
               )}
               <Button
                 variant="secondary"
+                full={phone}
                 onClick={loadMore}
                 disabled={loadingMore}
                 aria-busy={loadingMore}
@@ -375,6 +393,19 @@ export function ExplorePage() {
             </div>
           )}
         </>
+      )}
+      {/* Điện thoại: đầu trang chỉ còn logo, lối đăng nhập cho khách nằm cuối danh sách (P-01 · 360). */}
+      {phone && !me && (
+        <p className="sm muted" style={{ textAlign: 'center' }}>
+          {tl('landing.haveAccount')}{' '}
+          <Link to={P.login(P.explore)} className="tap-link">
+            {tl('landing.signIn')}
+          </Link>
+          {' · '}
+          <Link to={P.registerFor(P.explore)} className="tap-link">
+            {tl('landing.signUp')}
+          </Link>
+        </p>
       )}
     </PublicShell>
   );

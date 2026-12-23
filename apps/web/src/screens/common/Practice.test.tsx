@@ -38,6 +38,8 @@ jest.mock('@classail/web-core/session', () => {
 jest.mock('../../shells', () => ({
   PublicShell: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
+let mobile = false;
+jest.mock('../../lib/useIsMobile', () => ({ useIsMobile: () => mobile }));
 jest.mock('./ReportQuiz', () => ({ ReportQuizButton: () => null }));
 jest.mock('./QuizRating', () => ({ RateQuiz: () => null }));
 jest.mock('@classail/web-core/api', () => ({
@@ -522,4 +524,16 @@ it('khi gửi câu trả lời nhiều bước bị lỗi mạng thì giữ nguy
       'Đã ghi nhận. Câu trả lời mở không có đáp án đúng.',
     ),
   ).toBeInTheDocument();
+});
+
+it('điện thoại: nút Bắt đầu nằm dưới thẻ giới thiệu quiz', async () => {
+  mobile = true;
+  try {
+    mockQuiz(allTypesQuiz);
+    render(<PracticePage />);
+    const startButton = await screen.findByRole('button', { name: 'Bắt đầu' });
+    expect(startButton.closest('.card')).toBeNull();
+  } finally {
+    mobile = false;
+  }
 });

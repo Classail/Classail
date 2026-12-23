@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Play } from 'lucide-react';
+import { Play, Users } from 'lucide-react';
 import { Button, Card, Dialog, ErrorState, toast } from '@classail/ui';
 import { ApiError, errorMessage } from '@classail/web-core/api';
 import { tr, useT } from '@classail/web-core/i18n';
@@ -11,6 +11,7 @@ import { bPublic } from '@/lib/i18n/messages/b-public';
 import { P } from '../../routes';
 import { PublicShell } from '../../shells';
 import { liveApi } from '../live/api';
+import { useIsMobile } from '../../lib/useIsMobile';
 
 /** Kết quả bấm Chơi: vào sảnh, cần đăng nhập, tài khoản quản trị, quiz thôi công khai hay lỗi khác (câu báo). */
 type OpenOutcome =
@@ -165,12 +166,15 @@ export function PlayQuizActions({
   };
 
   const canHover = useCanHover();
+  // Điện thoại (dưới 768px, chốt 16/12/2026): hai nút phụ chia đều hàng, Chơi có biểu tượng nhóm người, Tự chơi có
+  // biểu tượng phát; nút luôn nằm ở đáy thẻ (`.quiz-card-actions` trong app.css), kể cả khi có chuột.
+  const phone = useIsMobile(768);
   return (
     <>
       <div className="quiz-card-actions">
         <Button
-          variant={canHover ? 'primary' : 'secondary'}
-          icon={Play}
+          variant={canHover && !phone ? 'primary' : 'secondary'}
+          icon={phone ? Users : Play}
           disabled={opening}
           aria-busy={opening || undefined}
           aria-label={opening ? undefined : t('play.playLabel', { title })}
@@ -179,7 +183,8 @@ export function PlayQuizActions({
           {opening ? t('play.opening') : t('play.play')}
         </Button>
         <Button
-          variant={canHover ? 'secondary' : 'ghost'}
+          variant={canHover || phone ? 'secondary' : 'ghost'}
+          icon={phone ? Play : undefined}
           to={P.practice(quizId)}
           aria-label={t('play.soloLabel', { title })}
         >

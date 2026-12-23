@@ -40,6 +40,8 @@ import { OrderingList } from '../live/OrderingList';
 import { correctAnswerText } from '../live/outcome';
 import { ReportQuizButton } from './ReportQuiz';
 import { RateQuiz } from './QuizRating';
+import { useIsMobile } from '../../lib/useIsMobile';
+import styles from './practice.module.css';
 
 type Step = 'intro' | number | 'done';
 /** Câu trả lời người chơi đã gửi và kết quả máy chủ chấm (đáp án chỉ có sau khi gửi, RB-45). */
@@ -352,6 +354,9 @@ export function PracticePage() {
   const me = useMe();
   const t = useT(bPublic);
   const localeTag = useLocaleTag();
+  // Điện thoại (chốt 16/12/2026): màn Bắt đầu và Hoàn thành đặt nút dưới thẻ. Màn câu hỏi giữ bố cục cũ, sẽ đổi sang
+  // khung Phòng Live ở việc riêng.
+  const phone = useIsMobile(768);
   // Route mở; đã đăng nhập thì vẫn gửi header để máy chủ chặn tài khoản quản trị (REGULAR_ACCOUNT_ONLY, RB-43).
   const q = useApiQuery(
     ['public-quiz', quizId],
@@ -387,7 +392,7 @@ export function PracticePage() {
 
   if (q.state === 'loading')
     return (
-      <PublicShell width={640}>
+      <PublicShell width={640} guestNavOnPhone={false}>
         <Card
           aria-busy="true"
           aria-label={t('practice.loading')}
@@ -412,7 +417,7 @@ export function PracticePage() {
     !isApiError(q.error, 'QUIZ_NOT_PUBLIC', 'NOT_FOUND', 'VALIDATION_FAILED')
   )
     return (
-      <PublicShell width={640}>
+      <PublicShell width={640} guestNavOnPhone={false}>
         <ErrorState
           title={t('practice.loadFailed')}
           text={errorMessage(q.error, t('practice.serverDown'))}
@@ -423,7 +428,7 @@ export function PracticePage() {
 
   if (!quiz)
     return (
-      <PublicShell width={640}>
+      <PublicShell width={640} guestNavOnPhone={false}>
         <EmptyState
           title={t('practice.notPublicTitle')}
           text={t('practice.notPublicText')}
@@ -463,12 +468,31 @@ export function PracticePage() {
     }
   };
 
-  if (step === 'intro')
+  if (step === 'intro') {
+    const introActions = (
+      <>
+        <Button icon={Play} size="lg" full onClick={start}>
+          {t('practice.start')}
+        </Button>
+        {canCopy && (
+          <Button
+            variant="secondary"
+            icon={Copy}
+            full
+            disabled={copying}
+            onClick={() => void copy()}
+          >
+            {t('practice.copy')}
+          </Button>
+        )}
+        <ReportQuizButton quizId={quiz.id} />
+      </>
+    );
     return (
-      <PublicShell width={640}>
+      <PublicShell width={640} guestNavOnPhone={false}>
         <Card
           style={{
-            padding: 28,
+            padding: phone ? 24 : 28,
             display: 'flex',
             flexDirection: 'column',
             gap: 14,
@@ -485,57 +509,84 @@ export function PracticePage() {
           </p>
           {quiz.description && <p>{quiz.description}</p>}
           <ul
-            className="sm"
-            style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+            className={phone ? styles.rules : 'sm'}
+            style={
+              phone
+                ? undefined
+                : { display: 'flex', flexDirection: 'column', gap: 4 }
+            }
           >
             <li>{t('practice.rule1')}</li>
             <li>{t('practice.rule2')}</li>
             <li>{t('practice.rule3')}</li>
           </ul>
-          <Button icon={Play} size="lg" full onClick={start}>
-            {t('practice.start')}
-          </Button>
-          {canCopy && (
-            <Button
-              variant="secondary"
-              icon={Copy}
-              full
-              disabled={copying}
-              onClick={() => void copy()}
-            >
-              {t('practice.copy')}
-            </Button>
-          )}
-          <ReportQuizButton quizId={quiz.id} />
+          {!phone && introActions}
         </Card>
+        {phone && introActions}
       </PublicShell>
     );
+  }
 
-  if (step === 'done')
+  if (step === 'done') {
+    const doneActions = (
+      <>
+        <Button icon={RotateCcw} full onClick={start}>
+          {t('practice.again')}
+        </Button>
+        {canCopy && (
+          <Button
+            variant="secondary"
+            icon={Copy}
+            full
+            disabled={copying}
+            onClick={() => void copy()}
+          >
+            {t('practice.copy')}
+          </Button>
+        )}
+        {!me && (
+          <Button variant="secondary" full to={P.login(P.practice(quiz.id))}>
+            {t('practice.signInToCopy')}
+          </Button>
+        )}
+        <Button variant="ghost" full to={P.explore}>
+          {t('practice.otherQuizzes')}
+        </Button>
+        <ReportQuizButton quizId={quiz.id} />
+      </>
+    );
     return (
-      <PublicShell width={640}>
+      <PublicShell width={640} guestNavOnPhone={false}>
         <Card
+          className={phone ? styles.doneCard : undefined}
           style={{
-            padding: 28,
+            padding: phone ? 24 : 28,
             display: 'flex',
             flexDirection: 'column',
             gap: 16,
             alignItems: 'stretch',
           }}
         >
-          <span
-            style={{ color: 'var(--primary)', display: 'inline-flex' }}
-            aria-hidden="true"
-          >
-            <Ic i={Trophy} size={36} />
-          </span>
+          {!phone && (
+            <span
+              style={{ color: 'var(--primary)', display: 'inline-flex' }}
+              aria-hidden="true"
+            >
+              <Ic i={Trophy} size={36} />
+            </span>
+          )}
           <h1 ref={headingRef} tabIndex={-1} className="h1">
             {t('practice.done')}
           </h1>
           <p className="muted" style={{ fontWeight: 600 }}>
             {quiz.title}
           </p>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <div
+            className={phone ? styles.stats : undefined}
+            style={
+              phone ? undefined : { display: 'flex', gap: 12, flexWrap: 'wrap' }
+            }
+          >
             <Stat
               label={t('practice.correct')}
               value={`${correctCount}/${gradedCount}`}
@@ -562,32 +613,12 @@ export function PracticePage() {
           ) : (
             <p className="sm muted">{t('rating.signIn')}</p>
           )}
-          <Button icon={RotateCcw} full onClick={start}>
-            {t('practice.again')}
-          </Button>
-          {canCopy && (
-            <Button
-              variant="secondary"
-              icon={Copy}
-              full
-              disabled={copying}
-              onClick={() => void copy()}
-            >
-              {t('practice.copy')}
-            </Button>
-          )}
-          {!me && (
-            <Button variant="secondary" full to={P.login(P.practice(quiz.id))}>
-              {t('practice.signInToCopy')}
-            </Button>
-          )}
-          <Button variant="ghost" full to={P.explore}>
-            {t('practice.otherQuizzes')}
-          </Button>
-          <ReportQuizButton quizId={quiz.id} />
+          {!phone && doneActions}
         </Card>
+        {phone && doneActions}
       </PublicShell>
     );
+  }
 
   const i = step;
   const qn = quiz.questions[i];

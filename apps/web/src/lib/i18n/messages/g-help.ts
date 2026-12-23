@@ -14,6 +14,8 @@ export const gHelp = defineMessages(
       teacher: 'Giảng viên',
       learner: 'Sinh viên',
       account: 'Tài khoản và hỗ trợ',
+      /** Nhãn gọn cho ba tab chia đều hàng trên điện thoại. */
+      accountShort: 'Tài khoản',
     },
     menu: 'Trợ giúp',
     footer: 'Trợ giúp',
@@ -133,6 +135,7 @@ export const gHelp = defineMessages(
       teacher: 'Teachers',
       learner: 'Students',
       account: 'Account and support',
+      accountShort: 'Account',
     },
     menu: 'Help',
     footer: 'Help',
