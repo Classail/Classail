@@ -316,8 +316,12 @@ export function NotificationsPage() {
             : markAll
         }
         footer={
+          // Điện thoại: hai nút xếp dọc, trải ngang; nút chính "Về trang chính" ở trên (chốt 18/12).
           mobile && (
             <>
+              <Button to={P.learnerHome} full>
+                {t('notifications.home')}
+              </Button>
               {unread > 0 && (
                 <Button
                   variant="secondary"
@@ -328,9 +332,6 @@ export function NotificationsPage() {
                   {t('notifications.markRead')}
                 </Button>
               )}
-              <Button to={P.learnerHome} variant="secondary" full>
-                {t('notifications.home')}
-              </Button>
             </>
           )
         }

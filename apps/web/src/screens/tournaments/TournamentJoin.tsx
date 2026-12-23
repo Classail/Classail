@@ -6,12 +6,13 @@ import {
   TOURNAMENT_CODE_LENGTH,
   type JoinTournamentResponse,
 } from '@classail/contracts';
-import { Button, Card, TextField, toast } from '@classail/ui';
+import { Button, Card, Notice, TextField, toast } from '@classail/ui';
 import { api, errorMessage } from '@classail/web-core/api';
 import { useT } from '@classail/web-core/i18n';
 import { useNavigate, useSearchParams } from '@classail/web-core/router';
 import { P } from '../../routes';
 import { gTournaments } from '../../lib/i18n/messages/g-tournaments';
+import { useIsMobile } from '../../lib/useIsMobile';
 import { TournamentFrame } from './common';
 import s from './tournaments.module.css';
 
@@ -21,9 +22,11 @@ const CODE_RE = new RegExp(`^[A-Z0-9]{${TOURNAMENT_CODE_LENGTH}}$`);
 
 /**
  * Vào giải bằng mã (F61, RB-111): chỉ thành viên của tổ chức hoặc lớp tổ chức giải vào được, khi giải còn nhận người.
+ * Điện thoại (dưới 768px): ô mã cao 52, lỗi ngay dưới ô, lưu ý phạm vi trong khung thông báo, các nút trải ngang.
  */
 export default function TournamentJoin() {
   const t = useT(gTournaments);
+  const mobile = useIsMobile(768);
   const nav = useNavigate();
   const [params] = useSearchParams();
   const [code, setCode] = useState((params.get('code') ?? '').toUpperCase());
@@ -61,7 +64,7 @@ export default function TournamentJoin() {
   return (
     <TournamentFrame title={t('join.title')}>
       <Card as="section" className={s.join}>
-        <p className="muted">{t('join.sub')}</p>
+        <p className={mobile ? undefined : 'muted'}>{t('join.sub')}</p>
         <form
           onSubmit={(e) => void submit(e)}
           noValidate
@@ -86,16 +89,20 @@ export default function TournamentJoin() {
             maxLength={NAME_MAX}
             onChange={(e) => setName(e.target.value)}
           />
-          <p className={s.note}>
-            <Info size={16} aria-hidden />
-            {t('join.scopeNote')}
-          </p>
+          {mobile ? (
+            <Notice tone="info" title={t('join.scopeNote')} />
+          ) : (
+            <p className={s.note}>
+              <Info size={16} aria-hidden />
+              {t('join.scopeNote')}
+            </p>
+          )}
           <Button type="submit" full disabled={busy}>
             {busy ? t('join.submitting') : t('join.submit')}
           </Button>
         </form>
         <div>
-          <Button variant="ghost" to={P.tournaments()}>
+          <Button variant="ghost" full={mobile} to={P.tournaments()}>
             {t('join.back')}
           </Button>
         </div>

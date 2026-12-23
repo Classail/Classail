@@ -5,6 +5,7 @@ import type {
   ThemePreference,
 } from '@classail/contracts';
 import { DELETED_ACCOUNT_NAME } from '@classail/contracts';
+import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   AccountExportRecord,
@@ -115,55 +116,19 @@ export class AccountsPrismaRepository implements AccountsRepository {
     });
   }
 
-  async findDeletionBlockers(
-    accountId: string,
-  ): Promise<AccountDeletionBlocker[]> {
-    const [admins, live, assignments, exams] = await Promise.all([
-      this.prisma.db.orgMember.findMany({
-        where: {
-          accountId,
-          role: 'ADMIN',
-          status: 'JOINED',
-          removedAt: null,
-          // Tổ chức còn thành viên khác: đã vào (JOINED), chờ kích hoạt (INACTIVE) hay lời mời chưa trả lời (PENDING).
-          // Lời mời đã từ chối (DECLINED) và dòng của tài khoản đã xoá không còn là thành viên nên bỏ qua (RB-65).
-          org: {
-            members: {
-              some: {
-                accountId: { not: accountId },
-                status: { not: 'DECLINED' },
-                removedAt: null,
-                account: { is: { deletedAt: null } },
-              },
-            },
-          },
-        },
-        select: { id: true },
-      }),
-      this.prisma.db.liveSession.count({
-        where: { ownerId: accountId, status: { in: ['WAITING', 'RUNNING'] } },
-      }),
-      this.prisma.db.assignment.count({
-        where: { ownerId: accountId, status: 'OPEN' },
-      }),
-      this.prisma.db.paperExam.count({
-        where: {
-          ownerId: accountId,
-          status: { not: 'PUBLISHED' },
-          sheets: { some: {} },
-        },
-      }),
-    ]);
-    return [
-      ...(admins.length ? ['ORG_ADMIN_WITH_MEMBERS' as const] : []),
-      ...(live ? ['LIVE_RUNNING' as const] : []),
-      ...(assignments ? ['ASSIGNMENT_OPEN' as const] : []),
-      ...(exams ? ['PAPER_EXAM_OPEN' as const] : []),
-    ];
+  findDeletionBlockers(accountId: string): Promise<AccountDeletionBlocker[]> {
+    return deletionBlockers(this.prisma.db, accountId);
   }
 
-  async anonymize(accountId: string, at: Date): Promise<void> {
-    await this.prisma.db.$transaction(async (tx) => {
+  async anonymize(
+    accountId: string,
+    at: Date,
+  ): Promise<AccountDeletionBlocker[]> {
+    return this.prisma.db.$transaction(async (tx) => {
+      // Kiểm lại trong chính giao dịch ẩn danh (SCRUM-368): giữa lần kiểm của service và lúc này có một lần gọi mạng
+      // xoá Supabase Auth, đủ để tab khác mở live hay bài giao. Còn lý do chặn thì không ẩn danh, trả lý do cho service.
+      const blockers = await deletionBlockers(tx, accountId);
+      if (blockers.length) return blockers;
       await tx.account.update({
         where: { id: accountId },
         data: {
@@ -205,6 +170,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
       // Ghép với người dùng LMS (sub) và danh sách người đã mở hoạt động LMS (ADR-0013): không gửi điểm, không ghép lại.
       await tx.ltiUserLink.deleteMany({ where: { accountId } });
       await tx.ltiResourceLinkMember.deleteMany({ where: { accountId } });
+      return [];
     });
   }
 
@@ -319,4 +285,59 @@ export class AccountsPrismaRepository implements AccountsRepository {
       quizzes,
     };
   }
+}
+
+/** Truy vấn dùng chung cho findDeletionBlockers và lần kiểm lại trong giao dịch ẩn danh (RB-65, SCRUM-368). */
+type BlockerDb = Pick<
+  Prisma.TransactionClient,
+  'orgMember' | 'liveSession' | 'assignment' | 'paperExam'
+>;
+
+/** Lý do chặn xoá tài khoản (RB-65), xem AccountsRepository.findDeletionBlockers. */
+async function deletionBlockers(
+  db: BlockerDb,
+  accountId: string,
+): Promise<AccountDeletionBlocker[]> {
+  const [admins, live, assignments, exams] = await Promise.all([
+    db.orgMember.findMany({
+      where: {
+        accountId,
+        role: 'ADMIN',
+        status: 'JOINED',
+        removedAt: null,
+        // Tổ chức còn thành viên khác: đã vào (JOINED), chờ kích hoạt (INACTIVE) hay lời mời chưa trả lời (PENDING).
+        // Lời mời đã từ chối (DECLINED) và dòng của tài khoản đã xoá không còn là thành viên nên bỏ qua (RB-65).
+        org: {
+          members: {
+            some: {
+              accountId: { not: accountId },
+              status: { not: 'DECLINED' },
+              removedAt: null,
+              account: { is: { deletedAt: null } },
+            },
+          },
+        },
+      },
+      select: { id: true },
+    }),
+    db.liveSession.count({
+      where: { ownerId: accountId, status: { in: ['WAITING', 'RUNNING'] } },
+    }),
+    db.assignment.count({
+      where: { ownerId: accountId, status: 'OPEN' },
+    }),
+    db.paperExam.count({
+      where: {
+        ownerId: accountId,
+        status: { not: 'PUBLISHED' },
+        sheets: { some: {} },
+      },
+    }),
+  ]);
+  return [
+    ...(admins.length ? ['ORG_ADMIN_WITH_MEMBERS' as const] : []),
+    ...(live ? ['LIVE_RUNNING' as const] : []),
+    ...(assignments ? ['ASSIGNMENT_OPEN' as const] : []),
+    ...(exams ? ['PAPER_EXAM_OPEN' as const] : []),
+  ];
 }

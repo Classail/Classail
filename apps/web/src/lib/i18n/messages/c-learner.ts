@@ -118,6 +118,7 @@ export const cLearner = defineMessages(
       correctOf: '{correct}/{total} câu đúng',
       notJoined: 'Chưa tham gia',
       scale10: 'thang 10',
+      publishedOn: 'Công bố {date}',
     },
     essay: {
       title: 'Bài tự luận',
@@ -272,6 +273,7 @@ export const cLearner = defineMessages(
       correctOf: '{correct}/{total} correct',
       notJoined: 'Did not take part',
       scale10: 'out of 10',
+      publishedOn: 'Published {date}',
     },
     essay: {
       title: 'Essay',

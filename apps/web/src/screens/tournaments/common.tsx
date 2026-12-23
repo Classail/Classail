@@ -2,13 +2,22 @@
 
 import { Building2, Users } from 'lucide-react';
 import type {
+  MeResponse,
+  Mode,
   TournamentScope,
   TournamentStatus,
   TournamentViewer,
 } from '@classail/contracts';
 import { Badge } from '@classail/ui';
 import { useT } from '@classail/web-core/i18n';
-import { useSession } from '@classail/web-core/session';
+import { Navigate } from '@classail/web-core/router';
+import {
+  activeRole,
+  canTeachClasses,
+  useMe,
+  useSession,
+} from '@classail/web-core/session';
+import { P } from '../../routes';
 import { LearnerShell, TeacherShell } from '../../shells';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { gTournaments } from '../../lib/i18n/messages/g-tournaments';
@@ -24,10 +33,45 @@ export function viewerRoleOf(viewer: TournamentViewer): ViewerRole {
   return 'player';
 }
 
-/** Ai tạo được giải: quản trị tổ chức (cấp tổ chức) và giảng viên (cấp lớp). Người học không tạo (RB-111). */
+/**
+ * Ai tạo được giải (RB-111): quản trị của tổ chức đang làm việc (giải cấp tổ chức, giao diện Quản trị) và tài khoản có
+ * vai trò Giảng viên (giải cấp lớp). Không xét theo giao diện đang dùng: mọi tài khoản thường đều có giao diện soạn quiz
+ * (`teacher`), kể cả người học (SCRUM-385). Máy chủ vẫn kiểm quyền khi tạo (TournamentsPolicy).
+ */
+export function canCreateTournament(
+  me: MeResponse | null | undefined,
+  mode: Mode,
+): boolean {
+  if (!me) return false;
+  if (mode === 'admin') return activeRole(me) === 'ADMIN';
+  return canTeachClasses(me);
+}
+
 export function useCanCreate() {
+  const me = useMe();
   const mode = useSession((st) => st.mode);
-  return mode === 'admin' || mode === 'teacher';
+  return canCreateTournament(me, mode);
+}
+
+/**
+ * Trang tạo giải: người không tạo được giải mở thẳng đường dẫn thì sang trang Không có quyền (C-06) thay vì thấy form
+ * rồi mới nhận lỗi khi bấm tạo (SCRUM-385). Dùng bên trong RequireOrgMember.
+ */
+export function RequireTournamentCreator({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const mode = useSession((st) => st.mode);
+  const canCreate = useCanCreate();
+  if (!canCreate)
+    return (
+      <Navigate
+        to={P.forbiddenNeed(mode === 'admin' ? 'admin' : 'teacher')}
+        replace
+      />
+    );
+  return <>{children}</>;
 }
 
 const STATUS_TONE = {

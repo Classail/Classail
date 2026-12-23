@@ -115,12 +115,15 @@ export interface AccountsRepository {
   findDeletionBlockers(accountId: string): Promise<AccountDeletionBlocker[]>;
 
   /**
-   * Ẩn danh tài khoản trong một giao dịch (RB-64): name = DELETED_ACCOUNT_NAME, email = `deleted-<id>@deleted.invalid`
+   * Ẩn danh tài khoản trong một giao dịch (RB-64). Đầu giao dịch kiểm lại lý do chặn như findDeletionBlockers (RB-65):
+   * live hay bài giao có thể được mở trong lúc service gọi Supabase xoá Auth (SCRUM-368). Còn lý do thì không ghi gì
+   * và trả danh sách đó; rỗng nghĩa là đã ẩn danh xong.
+   * Ẩn danh: name = DELETED_ACCOUNT_NAME, email = `deleted-<id>@deleted.invalid`
    * (giải phóng email để đăng ký lại), active_org_id = null, deleted_at = at; quiz của tài khoản chuyển PRIVATE;
    * xoá thông báo của tài khoản. Không xoá lượt làm, điểm, phiếu, câu trả lời live hay dòng org_members (giữ MSSV);
    * dòng ADMIN JOINED chuyển DECLINED để tổ chức không còn đếm tài khoản đã xoá là quản trị viên.
    */
-  anonymize(accountId: string, at: Date): Promise<void>;
+  anonymize(accountId: string, at: Date): Promise<AccountDeletionBlocker[]>;
 
   /** Dữ liệu của chính tài khoản cho tệp tải về (RB-66). */
   findExportData(accountId: string): Promise<AccountExportRecord>;

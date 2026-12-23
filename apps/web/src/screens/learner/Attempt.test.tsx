@@ -8,6 +8,10 @@ import { cAttempt } from '../../lib/i18n/messages/c-attempt';
 import { Attempt } from './Attempt';
 
 const apiFn = jest.fn();
+let mobile = false;
+
+// jsdom không có matchMedia: test tự chọn khung điện thoại hay máy tính.
+jest.mock('../../lib/useIsMobile', () => ({ useIsMobile: () => mobile }));
 
 jest.mock('@classail/web-core/router', () => ({
   Navigate: () => null,
@@ -73,6 +77,64 @@ const attempt: AttemptView = {
 
 beforeEach(() => {
   apiFn.mockReset();
+  mobile = false;
+});
+
+describe('Attempt: chân trang điều hướng câu', () => {
+  const twoQuestions: AttemptView = {
+    ...attempt,
+    questions: [
+      ...attempt.questions,
+      {
+        index: 1,
+        text: 'Cấu trúc nào theo nguyên tắc FIFO?',
+        options: ['Hàng đợi', 'Ngăn xếp', 'Cây', 'Đồ thị'],
+      },
+    ] as AttemptView['questions'],
+    answers: [null, null],
+  };
+  const prev = tr(cAttempt, 'attempt.prev');
+
+  it('điện thoại: "Câu trước" là nút chỉ có mũi tên, vẫn đọc được tên; ba nút cùng một hàng', async () => {
+    mobile = true;
+    apiFn.mockImplementation(async (path: string) =>
+      path === '/attempts/att-1' ? twoQuestions : undefined,
+    );
+    render(<Attempt />);
+
+    const back = await screen.findByRole('button', { name: prev });
+    expect(back).toHaveAttribute('title', prev);
+    expect(back.textContent).toBe('');
+    expect(back).toBeDisabled();
+    const next = screen.getByRole('button', {
+      name: tr(cAttempt, 'attempt.next'),
+    });
+    const submit = screen.getByRole('button', {
+      name: tr(cAttempt, 'attempt.submit'),
+    });
+    expect(next.parentElement).toBe(back.parentElement);
+    expect(submit.parentElement).toBe(back.parentElement);
+
+    fireEvent.click(next);
+    expect(
+      await screen.findByText('Cấu trúc nào theo nguyên tắc FIFO?'),
+    ).toBeInTheDocument();
+    expect(back).toBeEnabled();
+  });
+
+  it('máy tính: giữ "Câu trước" có chữ, "Nộp bài" ở hàng riêng', async () => {
+    apiFn.mockImplementation(async (path: string) =>
+      path === '/attempts/att-1' ? twoQuestions : undefined,
+    );
+    render(<Attempt />);
+
+    const back = await screen.findByRole('button', { name: prev });
+    expect(back).toHaveTextContent(prev);
+    const submit = screen.getByRole('button', {
+      name: tr(cAttempt, 'attempt.submit'),
+    });
+    expect(submit.parentElement).not.toBe(back.parentElement);
+  });
 });
 
 describe('Attempt: lỗi tạm thời khi lưu đáp án (SCRUM-289)', () => {
