@@ -10,6 +10,7 @@ import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { gPrivacy } from '../lib/i18n/messages/g-privacy';
 import { gHelp } from '../lib/i18n/messages/g-help';
+import { AppVersion } from '../components/AppVersion';
 
 /** Trang chung (đăng nhập, lỗi, email): nền cát trắng, header viền cát, footer kẻ nét đứt, một cột ở giữa. */
 export function PublicShell({
@@ -124,6 +125,7 @@ export function PublicShell({
         <Link to="/terms">{tp('footer.terms')}</Link>
         <Link to="/privacy">{tp('footer.privacy')}</Link>
         <Link to={P.help()}>{th('footer')}</Link>
+        <AppVersion />
       </footer>
     </div>
   );

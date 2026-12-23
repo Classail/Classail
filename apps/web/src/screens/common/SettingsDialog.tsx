@@ -50,6 +50,7 @@ import {
   isSettingsSection,
   type SettingsSection,
 } from '../../routes';
+import { AppVersion } from '../../components/AppVersion';
 import { AccountPrivacyControls } from './AccountPrivacyControls';
 
 /** Nhãn vai trò trong tổ chức; dịch lúc gọi (trong lúc vẽ hay trong toast). */
@@ -153,6 +154,7 @@ function SettingsModal({ section }: { section: SettingsSection }) {
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <SectionBody section={section} />
+        {mobile && <AppVersion style={{ textAlign: 'center' }} />}
       </div>
     </div>
   );
@@ -272,6 +274,7 @@ function SettingsModal({ section }: { section: SettingsSection }) {
                   {label(id)}
                 </button>
               ))}
+              <AppVersion style={{ marginTop: 'auto', paddingLeft: 12 }} />
             </nav>
             {body}
           </div>

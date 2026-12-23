@@ -65,6 +65,19 @@ jobs:
           echo "SHA=$SHA" >> "$GITHUB_ENV"
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/classail-api" >> "$GITHUB_ENV"
 
+      # Web hiện số trong apps/web/package.json (src/lib/version.ts) nên tag phải trùng số đó. Phát hành bằng mã commit
+      # (Run workflow) thì không có tag để so.
+      - name: Tag phải trùng phiên bản web hiển thị
+        run: |
+          VERSION=$(git show "$SHA:apps/web/package.json" | jq -r .version)
+          case "$REF" in
+            v[0-9]*)
+              if [ "$REF" != "v$VERSION" ]; then
+                echo "::error::Tag $REF nhưng apps/web/package.json ghi $VERSION. Sửa version qua PR rồi gắn tag vào commit mới (docs/production.md mục 2)."
+                exit 1
+              fi ;;
+          esac
+
       - name: Commit phải đã deploy staging thành công
         run: |
           n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy-staging.yml --commit "$SHA" \

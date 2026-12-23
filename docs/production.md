@@ -169,7 +169,8 @@ Làm như mục 2. Lần đầu workflow áp toàn bộ migration lên database 
 ## 2. Phát hành một bản
 
 1. **Chọn commit:** một commit trên `main` đã chạy trên staging và qua kiểm tra nhanh ([runbook mục 3](operations/runbook.md)). Workflow từ chối commit chưa deploy staging thành công.
-2. **Gắn tag** (chủ dự án, theo [SemVer](https://semver.org/lang/vi/): `v1.0.0`, sửa lỗi nhỏ `v1.0.1`):
+2. **Kiểm số phiên bản:** chân trang và hộp Cài đặt của web hiện `version` trong `apps/web/package.json` (staging hiện thêm môi trường và mã commit). Bản mới thì tăng số này bằng một PR trước khi gắn tag; workflow từ chối tag không trùng, ví dụ tag `v0.0.1` cần `"version": "0.0.1"`.
+3. **Gắn tag** (chủ dự án, theo [SemVer](https://semver.org/lang/vi/): `v1.0.0`, sửa lỗi nhỏ `v1.0.1`):
 
    ```bash
    git fetch origin
@@ -185,10 +186,10 @@ Làm như mục 2. Lần đầu workflow áp toàn bộ migration lên database 
 
    Hoặc **Actions → deploy-production → Run workflow**, nhập mã commit hay tag.
 
-3. **Đọc tóm tắt của job `check`** trên trang lần chạy: commit, image, migration mới so với bản phát hành trước. Có migration mới thì mở Supabase → **Database → Backups** xem bản sao lưu gần nhất còn trong ngày.
-4. **Approve:** trang lần chạy hiện **Review deployments**, chọn `production`, **Approve and deploy**. Workflow migrate, deploy API, chờ `/api/v1/health` báo `"database":"up"` và `commit` đúng commit đang phát hành (F82), rồi đẩy nhánh `release` để Vercel build web. Quay lại image build trước F82 (không ghi commit) thì workflow chỉ biết API sống và ghi cảnh báo.
-5. **Kiểm tra sau khi phát hành** (khoảng 5 phút sau khi workflow xanh): web mở được và đăng nhập được bằng tài khoản người trực, mở một phiên live thử với hai thiết bị, Sentry không có issue mới.
-6. Không phát hành trong giờ học đang có phiên live: deploy lại API làm rớt kết nối Socket.IO đang mở (thiết bị tự nối lại, nhưng mất vài giây).
+4. **Đọc tóm tắt của job `check`** trên trang lần chạy: commit, image, migration mới so với bản phát hành trước. Có migration mới thì mở Supabase → **Database → Backups** xem bản sao lưu gần nhất còn trong ngày.
+5. **Approve:** trang lần chạy hiện **Review deployments**, chọn `production`, **Approve and deploy**. Workflow migrate, deploy API, chờ `/api/v1/health` báo `"database":"up"` và `commit` đúng commit đang phát hành (F82), rồi đẩy nhánh `release` để Vercel build web. Quay lại image build trước F82 (không ghi commit) thì workflow chỉ biết API sống và ghi cảnh báo.
+6. **Kiểm tra sau khi phát hành** (khoảng 5 phút sau khi workflow xanh): web mở được và đăng nhập được bằng tài khoản người trực, mở một phiên live thử với hai thiết bị, Sentry không có issue mới.
+7. Không phát hành trong giờ học đang có phiên live: deploy lại API làm rớt kết nối Socket.IO đang mở (thiết bị tự nối lại, nhưng mất vài giây).
 
 Workflow chỉ dừng chờ duyệt ở job `deploy`; từ chối (**Reject**) thì không có gì thay đổi.
 

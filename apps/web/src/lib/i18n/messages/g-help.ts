@@ -19,6 +19,7 @@ export const gHelp = defineMessages(
     },
     menu: 'Trợ giúp',
     footer: 'Trợ giúp',
+    version: 'Phiên bản {version}',
     teacher: {
       noteTitle: 'Tài khoản cá nhân và tài khoản tổ chức',
       note: 'Tài khoản cá nhân có Quiz và Hoạt động, tổ chức live bằng mã PIN. Môn học, lớp, nhập sinh viên, giao bài, và bảng điểm dành cho Giảng viên trong tổ chức do quản trị tổ chức mời.',
@@ -139,6 +140,7 @@ export const gHelp = defineMessages(
     },
     menu: 'Help',
     footer: 'Help',
+    version: 'Version {version}',
     teacher: {
       noteTitle: 'Personal and organization accounts',
       note: 'A personal account has Quizzes and Activities and can host live sessions with a PIN. Courses, classes, importing students, assignments, and the gradebook are for teachers invited by an organization admin.',
