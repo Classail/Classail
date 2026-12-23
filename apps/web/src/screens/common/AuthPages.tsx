@@ -182,12 +182,22 @@ function SsoButtons({ returnTo }: { returnTo?: string }) {
   /** Đang chuyển tới nhà cung cấp này. */
   const [provider, setProvider] = useState<'google' | 'azure' | null>(null);
   const [error, setError] = useState('');
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const start = async (next: 'google' | 'azure') => {
     if (busy) return;
     setError('');
     setBusy(true);
     try {
-      if (!(await isOAuthProviderEnabled(next))) {
+      const enabled = await isOAuthProviderEnabled(next);
+      // Trong lúc chờ, người dùng đã sang trang khác hay đăng nhập bằng email: không kéo họ sang nhà cung cấp nữa.
+      if (!mounted.current) return;
+      if (!enabled) {
         toast(tr(common, 'inDevelopment'), 'info');
         setBusy(false);
         return;

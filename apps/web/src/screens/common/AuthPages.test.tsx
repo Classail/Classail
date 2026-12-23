@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { tr } from '@classail/web-core/i18n';
 import { aAuth } from '@classail/web-core/i18n/messages/a-auth';
@@ -390,6 +390,24 @@ describe('Tiếp tục với Google, Microsoft (F65)', () => {
       expect(
         screen.getByRole('button', { name: tr(aAuth, label) }),
       ).toBeEnabled();
+    },
+  );
+
+  it.each([true, false])(
+    'rời trang trong lúc hỏi Supabase thì không chuyển trang, không báo gì (đã bật = %s)',
+    async (enabled) => {
+      let answer: (value: boolean) => void = () => undefined;
+      isOAuthProviderEnabled.mockReturnValue(
+        new Promise<boolean>((resolve) => (answer = resolve)),
+      );
+      const { unmount } = render(<LoginPage />);
+      await userEvent.click(
+        screen.getByRole('button', { name: tr(aAuth, 'sso.google') }),
+      );
+      unmount();
+      await act(async () => answer(enabled));
+      expect(signInWithOAuth).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
     },
   );
 
