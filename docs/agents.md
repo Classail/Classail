@@ -32,7 +32,7 @@ Antigravity còn đọc `.agents/rules/` và bản cũ `.agent/` (không có "s"
 | MCP cá nhân (Jira, Supabase…)          | Cấu hình trên máy mình, không commit                                                                                    |
 | Cài đặt riêng của mình cho Claude Code | `.claude/settings.local.json` (đã gitignore)                                                                            |
 
-Skill tự viết của nhóm: `frontend-design` (thiết kế giao diện), `bug-report` (ghi Bug lên Jira theo `docs/bug-workflow.md`, cần MCP Atlassian cá nhân), `competitor-research` (thu thập góp ý người dùng từ app đối thủ lên trang Confluence để phiên điều phối tạo task; cần MCP Atlassian).
+Skill tự viết của nhóm: `frontend-design` (thiết kế giao diện), `bug-report` (ghi Bug lên Jira theo `docs/bug-workflow.md`, cần MCP Atlassian cá nhân), `competitor-research` (thu thập góp ý người dùng từ app đối thủ lên trang Confluence để phiên điều phối tạo task; cần MCP Atlassian), `release` (soạn bản nháp GitHub Release gom mọi PR từ bản trước, theo `docs/production.md` mục 2; chủ dự án tự Publish và Approve).
 
 Skill bên ngoài, chép nguyên văn (xem `NOTICE.md` trong thư mục skill): `impeccable` ([pbakaus/impeccable](https://github.com/pbakaus/impeccable), Apache-2.0) để soát và chỉnh giao diện (`critique`, `audit`, `polish`, `quieter`, `distill`…). Khi dùng:
 
