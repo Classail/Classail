@@ -30,6 +30,11 @@ const signUpWithPassword = jest.fn();
 const getSession = jest.fn();
 const signOut = jest.fn();
 
+jest.mock('../../lib/features', () => ({ FEATURES: { organizations: false } }));
+const mockFeatures = jest.requireMock<{
+  FEATURES: { organizations: boolean };
+}>('../../lib/features').FEATURES;
+
 jest.mock('@classail/web-core/router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
     <a href={to}>{children}</a>
@@ -140,6 +145,23 @@ beforeEach(() => {
 });
 
 describe('RegisterPage: gợi ý đăng ký tổ chức (A-01)', () => {
+  beforeEach(() => {
+    mockFeatures.organizations = true;
+  });
+  afterEach(() => {
+    mockFeatures.organizations = false;
+  });
+
+  it.each([false, true])(
+    'cờ tổ chức tắt thì không có gợi ý (mobile: %s)',
+    (m) => {
+      mockFeatures.organizations = false;
+      mobile = m;
+      render(<RegisterPage />);
+      expect(document.body.textContent).not.toMatch(/tổ chức/i);
+    },
+  );
+
   const orgLink = () =>
     screen.getByRole('link', { name: tr(aAuth, 'register.orgLink') });
   const submit = () =>

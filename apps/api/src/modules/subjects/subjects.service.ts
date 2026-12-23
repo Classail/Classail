@@ -243,7 +243,7 @@ export class SubjectsService {
     if (!user.activeOrgId)
       throw new AppError(
         'ORG_ROLE_REQUIRED',
-        'Chọn tổ chức đang làm việc trước khi quản lý môn học.',
+        'Cần vai trò Giảng viên để quản lý môn học.',
       );
     this.policy.assertTeacherIn(user, user.activeOrgId);
     return user.activeOrgId;

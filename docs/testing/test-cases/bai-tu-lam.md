@@ -124,7 +124,7 @@ Mô-đun gồm giao bài cho lớp hoặc bằng link, vòng đời MỞ → Đ�
   5. Trên web, Châu mở `/quizzes/<id>/host`; Vinh mở `/learn/assignments/<id bài CSC10004>`.
 - Kết quả mong đợi:
   - Bước 1, 2, 3, 4 trả 403 `ORG_ROLE_REQUIRED`; không tạo bài, không tạo lượt.
-  - Bước 5: Châu thấy "Lớp học chỉ có trong tổ chức. Tài khoản của bạn tổ chức live bằng mã PIN." và không giao được bài; Vinh được chuyển tới `/forbidden?type=org&need=learner` có lời giải thích.
+  - Bước 5: Châu thấy "Lớp học dành cho vai trò Giảng viên. Tài khoản của bạn mở live bằng mã PIN." và không giao được bài; Vinh được chuyển tới `/forbidden?type=org&need=learner` có lời giải thích.
 
 ## TC-ASG-005: Giao lại cùng quiz tạo hoạt động độc lập
 

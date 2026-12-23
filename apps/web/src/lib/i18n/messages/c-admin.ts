@@ -88,7 +88,7 @@ export const cAdmin = defineMessages(
       },
     },
     invitation: {
-      joined: 'Đã tham gia tổ chức',
+      joined: 'Đã tham gia',
       declined: 'Đã từ chối lời mời',
       answerFailed: 'Chưa trả lời được lời mời.',
       loadFailed: 'Chưa tải được lời mời',
@@ -111,7 +111,7 @@ export const cAdmin = defineMessages(
       decline: 'Từ chối',
       backHome: 'Về trang chính',
       title: 'Lời mời',
-      heading: 'Lời mời vào tổ chức',
+      heading: 'Lời mời tham gia',
     },
     activate: {
       emailRequired: 'Vui lòng nhập địa chỉ email của bạn.',
@@ -159,12 +159,12 @@ export const cAdmin = defineMessages(
       password: 'Mật khẩu',
       passwordHint: 'Ít nhất 8 ký tự.',
       afterNote:
-        'Sau khi kích hoạt, bạn chọn chấp nhận hoặc từ chối lời mời vào tổ chức.',
+        'Sau khi kích hoạt, bạn chọn chấp nhận hoặc từ chối lời mời tham gia.',
       submit: 'Kích hoạt và tiếp tục',
       title: 'Kích hoạt',
       heading: 'Kích hoạt tài khoản',
       intro: '{org} đã tạo tài khoản cho bạn. Đặt tên và mật khẩu để bắt đầu.',
-      orgFallback: 'Tổ chức',
+      orgFallback: 'Quản trị viên',
     },
     invite: {
       kind: {
@@ -372,7 +372,7 @@ export const cAdmin = defineMessages(
       },
     },
     invitation: {
-      joined: 'Joined the organization',
+      joined: 'Joined',
       declined: 'Invitation declined',
       answerFailed: "Couldn't respond to the invitation.",
       loadFailed: "Couldn't load the invitation",
@@ -394,7 +394,7 @@ export const cAdmin = defineMessages(
       decline: 'Decline',
       backHome: 'Back to home',
       title: 'Invitation',
-      heading: 'Invitation to join an organization',
+      heading: 'Invitation to join',
     },
     activate: {
       emailRequired: 'Please enter your email address.',
@@ -444,13 +444,13 @@ export const cAdmin = defineMessages(
       password: 'Password',
       passwordHint: 'At least 8 characters.',
       afterNote:
-        "After activating, you'll choose to accept or decline the invitation to the organization.",
+        "After activating, you'll choose to accept or decline the invitation.",
       submit: 'Activate and continue',
       title: 'Activate',
       heading: 'Activate account',
       intro:
         '{org} created an account for you. Set your name and password to get started.',
-      orgFallback: 'Your organization',
+      orgFallback: 'An admin',
     },
     invite: {
       kind: {

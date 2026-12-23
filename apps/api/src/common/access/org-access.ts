@@ -89,7 +89,7 @@ export function requireTeacherRole(user: AuthUser, orgId?: Id): void {
   if (!hasRole(user, 'TEACHER', orgId))
     throw new AppError(
       'ORG_ROLE_REQUIRED',
-      'Cần vai trò Giảng viên trong tổ chức để dùng lớp và giao bài.',
+      'Cần vai trò Giảng viên để dùng lớp và giao bài.',
     );
 }
 
@@ -99,7 +99,7 @@ export function requireLearnerRole(user: AuthUser, orgId?: Id): void {
   if (!hasRole(user, 'LEARNER', orgId))
     throw new AppError(
       'ORG_ROLE_REQUIRED',
-      'Cần vai trò Người học trong tổ chức để vào lớp và làm bài được giao.',
+      'Cần vai trò Người học để vào lớp và làm bài được giao.',
     );
 }
 
