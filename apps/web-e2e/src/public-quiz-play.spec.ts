@@ -99,9 +99,16 @@ test('người học bấm Chơi vào sảnh, đổi thời gian mỗi câu, b�
     ).toBeVisible();
     await host.getByRole('button', { name: 'Bắt đầu phiên' }).click();
     await expect(
-      guest.getByRole('heading', { name: 'Câu 1 / 4' }),
+      guest.getByRole('banner').getByText('Câu 1 / 4'),
     ).toBeVisible();
-    await expect(host.getByText('20 giây/câu')).toBeVisible();
+    // Màn chiếu T-06 chỉ có đồng hồ ở đầu trang: đếm từ 20 giây chứ không phải 30 mặc định.
+    const clock = host.getByRole('timer');
+    await expect(clock).toHaveAttribute('aria-label', /^Còn \d+ giây$/);
+    const left = Number(
+      (await clock.getAttribute('aria-label'))?.match(/\d+/)?.[0],
+    );
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThanOrEqual(20);
   } finally {
     if (sessionId) await api.post(`live-sessions/${sessionId}/end`);
     await api.dispose();

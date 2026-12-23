@@ -9,8 +9,8 @@ import type {
 import { LIVE_SOCKET } from '@classail/contracts';
 import { io, type Socket } from 'socket.io-client';
 import { authHeaders } from '@classail/web-core/api';
-import { Button, Choice, LETTERS } from '@classail/ui';
-import { Clock, Dices } from 'lucide-react';
+import { Button, LETTERS } from '@classail/ui';
+import { Check, Clock, Dices, Timer, User } from 'lucide-react';
 import {
   ACCESSORIES,
   ANIMALS,
@@ -22,6 +22,7 @@ import {
 import { tr, useT } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { OrderingList } from './OrderingList';
+import styles from './live.module.css';
 
 /** Thời gian còn lại dạng mm:ss, làm tròn lên theo giây. Màn live không dùng dữ liệu mẫu (mock/store) nữa. */
 function fmtClock(ms: number) {
@@ -642,21 +643,239 @@ export function useLiveSync(
   return connected;
 }
 
-/** Các thao tác dùng được bằng bàn phím và chạm trên điện thoại. */
+/** Màu nền của ô lựa chọn thứ `index`: A–D, từ E trở đi dùng lại màu A–D. */
+const choiceColor = (index: number) =>
+  ({
+    '--choice': `var(--choice-${LETTERS[index % LETTERS.length]})`,
+  }) as React.CSSProperties;
+
+/**
+ * Đồng hồ đầu trang màn câu hỏi (G-03): biểu tượng đồng hồ và "18 giây" trong viên nền xanh; hết giờ thì nền vàng,
+ * chữ "Hết giờ". Nhịp nhẹ 5 giây cuối (tắt khi giảm chuyển động).
+ */
+export function QuestionTimer({ seconds }: { seconds: number }) {
+  const t = useT(bLivePlayer);
+  return (
+    <span
+      role="timer"
+      className={`${styles.timer} ${seconds === 0 ? styles.timerOut : ''} ${
+        seconds > 0 && seconds <= 5 ? 'timer-pulse' : ''
+      }`}
+    >
+      <Ic i={Timer} size={17} />
+      <span className="num">
+        {seconds > 0
+          ? t('answer.secondsShort', { seconds })
+          : t('answer.timeOver')}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Thanh thời gian còn lại ngay dưới đầu trang (cao 6px, điện thoại 4px). `total` là thời lượng câu (ms); không biết
+ * thì thanh đầy tới khi hết giờ.
+ */
+export function TimeBar({
+  remaining,
+  total,
+  label,
+}: {
+  remaining: number;
+  total: number;
+  label: string;
+}) {
+  const percent =
+    total > 0
+      ? Math.max(0, Math.min(100, Math.round((remaining / total) * 100)))
+      : 0;
+  return (
+    <div
+      className={styles.tbar}
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+    >
+      <span style={{ width: `${percent}%` }} />
+    </div>
+  );
+}
+
+/** Một ô lựa chọn; `tone` là màu A–D (0–3) khi khác thứ tự ô, như Đúng xanh lá, Sai hồng ở câu Đúng/Sai. */
+export type AnswerOption = {
+  key: string;
+  text: React.ReactNode;
+  tone?: number;
+};
+
+/**
+ * Lưới lựa chọn 2×2 cao 40% màn (G-03, T-06, chốt 18/12/2026): chữ giữa ô, chữ cái A–D ở góc trên trái. Đúng/Sai là
+ * lưới 1×2 chữ to. Người chơi: ô là nút bật tắt (`aria-pressed`), ô đã chọn có viền đôi và dấu tích tròn (nhiều đáp
+ * án: dấu tích vuông), đã gửi thì ô không chọn mờ 35%. Màn chiếu: ô không bấm được, số người chọn ở góc dưới phải,
+ * hết giờ thì ô đáp án đúng có dấu tích, các ô khác mờ.
+ */
+export function AnswerGrid({
+  options,
+  label,
+  describedBy,
+  picked = [],
+  square = false,
+  interactive = false,
+  disabled = false,
+  locked = false,
+  counts,
+  countLabel,
+  correct,
+  correctLabel,
+  big = false,
+  narrow = false,
+  onPick,
+}: {
+  options: AnswerOption[];
+  label: string;
+  describedBy?: string;
+  picked?: number[];
+  /** Nhiều đáp án: dấu tích vuông. */
+  square?: boolean;
+  interactive?: boolean;
+  disabled?: boolean;
+  /** Đã gửi hoặc hết giờ: ô không chọn mờ đi. */
+  locked?: boolean;
+  /** Màn chiếu: số người chọn từng ô (chỉ có khi câu đã khoá). */
+  counts?: number[];
+  countLabel?: (count: number, key: string) => string;
+  /** Màn chiếu: ô đáp án đúng sau khi câu khoá. */
+  correct?: number | null;
+  correctLabel?: string;
+  /** Đúng/Sai: chữ to hơn. */
+  big?: boolean;
+  /** Màn chiếu có cột người tham gia: chữ trong ô 24. */
+  narrow?: boolean;
+  onPick?: (index: number) => void;
+}) {
+  const rows = Math.max(1, Math.ceil(options.length / 2));
+  const reveal = correct !== undefined && correct !== null;
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      aria-describedby={describedBy}
+      className={[
+        styles.ansGrid,
+        big && styles.ansBig,
+        narrow && styles.ansNarrow,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}
+    >
+      {options.map((option, index) => {
+        const chosen = picked.includes(index);
+        const on = chosen || (reveal && correct === index);
+        const dim = reveal ? correct !== index : locked && !chosen;
+        const className = [styles.ans, on && styles.ansOn, dim && styles.ansDim]
+          .filter(Boolean)
+          .join(' ');
+        const content = (
+          <>
+            <span className={styles.ansKey}>{option.key}</span>{' '}
+            {on &&
+              (reveal && correct === index ? (
+                <span
+                  className={styles.ansTick}
+                  role="img"
+                  aria-label={correctLabel}
+                >
+                  <Ic i={Check} size={22} stroke={3} />
+                </span>
+              ) : (
+                <span
+                  className={`${styles.ansTick} ${square ? styles.ansTickSquare : ''}`}
+                  aria-hidden="true"
+                >
+                  <Ic i={Check} size={22} stroke={3} />
+                </span>
+              ))}
+            <span className={styles.ansText}>{option.text}</span>
+            {counts && (
+              <span
+                className={styles.ansCount}
+                aria-label={countLabel?.(counts[index] ?? 0, option.key)}
+              >
+                <Ic i={User} size={18} />
+                <span aria-hidden="true">{counts[index] ?? 0}</span>
+              </span>
+            )}
+          </>
+        );
+        return interactive ? (
+          <button
+            key={index}
+            type="button"
+            className={className}
+            style={choiceColor(option.tone ?? index)}
+            aria-pressed={chosen}
+            disabled={disabled}
+            onClick={() => onPick?.(index)}
+          >
+            {content}
+          </button>
+        ) : (
+          <div
+            key={index}
+            className={className}
+            style={choiceColor(option.tone ?? index)}
+          >
+            {content}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Dạng câu trả lời bằng lưới lựa chọn; các dạng khác (điền, sắp xếp, ghép cặp, trả lời mở) giữ khung nhập riêng. */
+export const isChoiceQuestion = (question: AnyQuestionForPlayer) =>
+  question.type === 'TRUE_FALSE' || 'options' in question;
+
+/**
+ * Phần thân màn câu hỏi của người chơi (G-03): vùng trên (60%) là câu hỏi căn giữa theo chiều dọc kèm gợi ý, vùng
+ * dưới là lưới lựa chọn 2×2 cao 40% màn; chân trang là "Đã chọn B. Có thể đổi trước khi gửi." và nút "Gửi đáp án"
+ * (điện thoại: nút rộng hết màn), hoặc `status` (đã ghi nhận, hết giờ, kết quả câu vừa khoá) thay chỗ nút.
+ * Chọn rồi mới gửi, kể cả câu một đáp án, Đúng/Sai và khảo sát (chốt 18/12/2026). Dạng điền, sắp xếp, ghép cặp, trả
+ * lời mở giữ khung nhập có nút gửi riêng dưới câu hỏi.
+ */
 export function LiveAnswerEditor({
   question,
+  heading,
+  before,
+  initial,
   locked,
   busy,
+  status,
+  compact,
   onSubmit,
 }: {
   question: AnyQuestionForPlayer;
+  /** Tiêu đề câu hỏi (h1, nhận focus khi đổi câu). */
+  heading: React.ReactNode;
+  /** Điện thoại: hàng "Câu 3 / 10" và đồng hồ ở đầu vùng nội dung. */
+  before?: React.ReactNode;
+  /** Lựa chọn đã gửi (tải lại trang vẫn hiện ô đã chọn). */
+  initial: number[];
   locked: boolean;
   busy: boolean;
+  /** Thông báo trạng thái thay chỗ nút gửi ở chân trang (role="status"). */
+  status?: React.ReactNode;
+  /** Điện thoại: chân trang chỉ có nút gửi rộng hết màn. */
+  compact: boolean;
   onSubmit: (value: AnswerValue) => void;
 }) {
   const t = useT(bLivePlayer);
   const [text, setText] = useState('');
-  const [choices, setChoices] = useState<number[]>([]);
+  const [choices, setChoices] = useState<number[]>(initial);
   const [order, setOrder] = useState<number[]>(
     'items' in question ? question.items.map((_, index) => index) : [],
   );
@@ -665,154 +884,200 @@ export function LiveAnswerEditor({
   );
   const disabled = locked || busy;
   const hintId = useId();
-  if (question.type === 'FILL_IN' || question.type === 'OPEN_ENDED')
-    return (
-      <div className="field" style={{ width: '100%' }}>
-        <label className="label" htmlFor="live-text-answer">
-          {t('answer.yourAnswer')}
-        </label>
-        <textarea
-          id="live-text-answer"
-          value={text}
-          maxLength={question.type === 'OPEN_ENDED' ? question.maxLength : 1000}
-          disabled={disabled}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <Button
-          disabled={disabled || !text.trim()}
-          onClick={() => onSubmit({ text })}
-        >
-          {t('answer.submitAnswer')}
-        </Button>
-      </div>
-    );
-  if (question.type === 'ORDERING')
-    return (
-      <div style={{ display: 'grid', gap: 16, width: '100%' }}>
-        <p id={hintId}>{t('answer.orderHint')}</p>
-        <OrderingList
-          items={question.items}
-          order={order}
-          onChange={setOrder}
-          disabled={disabled}
-          describedBy={hintId}
-        />
-        <Button disabled={disabled} onClick={() => onSubmit({ order })}>
-          {t('answer.submitOrder')}
-        </Button>
-      </div>
-    );
-  if (question.type === 'MATCHING')
-    return (
-      <div style={{ display: 'grid', gap: 16, width: '100%' }}>
-        <p id={hintId}>{t('answer.matchHint')}</p>
-        {question.left.map((left, index) => (
-          <label className="field" key={index}>
-            <span
-              id={`${hintId}-left-${index}`}
-              className="label"
-              style={{ overflowWrap: 'anywhere' }}
-            >
-              {left}
-            </span>
-            {/* Tên của ô chọn chỉ là vế trái, không lẫn chữ của lựa chọn đang chọn. */}
-            <select
-              className="input"
-              aria-labelledby={`${hintId}-left-${index}`}
-              aria-describedby={hintId}
-              disabled={disabled}
-              value={matches[index] ?? ''}
-              onChange={(event) =>
-                setMatches((previous) =>
-                  previous.map((value, position) =>
-                    position === index
-                      ? event.target.value === ''
-                        ? null
-                        : Number(event.target.value)
-                      : value,
-                  ),
-                )
-              }
-            >
-              <option value="">{t('answer.choosePair')}</option>
-              {question.right.map((right, option) => (
-                <option
-                  key={option}
-                  value={option}
-                  disabled={matches.some(
-                    (value, position) => position !== index && value === option,
-                  )}
-                >
-                  {right}
-                </option>
-              ))}
-            </select>
+  const footer = status ? (
+    <footer className={styles.foot} role="status">
+      {status}
+    </footer>
+  ) : null;
+
+  if (!isChoiceQuestion(question)) {
+    let editor: React.ReactNode = null;
+    if (question.type === 'FILL_IN' || question.type === 'OPEN_ENDED')
+      editor = (
+        <div className="field" style={{ width: '100%' }}>
+          <label className="label" htmlFor="live-text-answer">
+            {t('answer.yourAnswer')}
           </label>
-        ))}
-        <Button
-          disabled={disabled || matches.some((value) => value === null)}
-          onClick={() => onSubmit({ matches })}
-        >
-          {t('answer.submitPairs')}
-        </Button>
-      </div>
-    );
-  const options =
-    question.type === 'TRUE_FALSE'
-      ? [t('answer.true'), t('answer.false')]
-      : 'options' in question
-        ? question.options
-        : [];
-  return (
-    <div
-      role="group"
-      aria-label={t('answer.choicesLabel')}
-      aria-describedby={
-        question.type === 'MULTIPLE_CHOICE' ? hintId : undefined
-      }
-      style={{ display: 'grid', gap: 16, width: '100%' }}
-    >
-      {question.type === 'MULTIPLE_CHOICE' && (
-        <p id={hintId}>{t('answer.multiHint')}</p>
-      )}
-      {options.map((option, index) => {
-        const picked = choices.includes(index);
-        return (
-          <Choice
-            key={index}
-            letter={LETTERS[index % LETTERS.length]}
-            label={String.fromCharCode(65 + index)}
-            state={
-              disabled
-                ? picked
-                  ? 'locked-selected'
-                  : 'locked'
-                : picked
-                  ? 'selected'
-                  : 'default'
+          <textarea
+            id="live-text-answer"
+            value={text}
+            maxLength={
+              question.type === 'OPEN_ENDED' ? question.maxLength : 1000
             }
-            onClick={() =>
-              question.type === 'MULTIPLE_CHOICE'
-                ? setChoices((previous) =>
-                    previous.includes(index)
-                      ? previous.filter((value) => value !== index)
-                      : [...previous, index],
-                  )
-                : (setChoices([index]), onSubmit({ choice: index }))
-            }
+            disabled={disabled}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <Button
+            disabled={disabled || !text.trim()}
+            onClick={() => onSubmit({ text })}
           >
-            {option}
-          </Choice>
-        );
-      })}
-      {question.type === 'MULTIPLE_CHOICE' && (
-        <Button
-          disabled={disabled || !choices.length}
-          onClick={() => onSubmit({ choices })}
-        >
-          {t('answer.submitChoices')}
-        </Button>
+            {t('answer.submitAnswer')}
+          </Button>
+        </div>
+      );
+    else if (question.type === 'ORDERING')
+      editor = (
+        <div style={{ display: 'grid', gap: 16, width: '100%' }}>
+          <p id={hintId}>{t('answer.orderHint')}</p>
+          <OrderingList
+            items={question.items}
+            order={order}
+            onChange={setOrder}
+            disabled={disabled}
+            describedBy={hintId}
+          />
+          <Button disabled={disabled} onClick={() => onSubmit({ order })}>
+            {t('answer.submitOrder')}
+          </Button>
+        </div>
+      );
+    else if (question.type === 'MATCHING')
+      editor = (
+        <div style={{ display: 'grid', gap: 16, width: '100%' }}>
+          <p id={hintId}>{t('answer.matchHint')}</p>
+          {question.left.map((left, index) => (
+            <label className="field" key={index}>
+              <span
+                id={`${hintId}-left-${index}`}
+                className="label"
+                style={{ overflowWrap: 'anywhere' }}
+              >
+                {left}
+              </span>
+              {/* Tên của ô chọn chỉ là vế trái, không lẫn chữ của lựa chọn đang chọn. */}
+              <select
+                className="input"
+                aria-labelledby={`${hintId}-left-${index}`}
+                aria-describedby={hintId}
+                disabled={disabled}
+                value={matches[index] ?? ''}
+                onChange={(event) =>
+                  setMatches((previous) =>
+                    previous.map((value, position) =>
+                      position === index
+                        ? event.target.value === ''
+                          ? null
+                          : Number(event.target.value)
+                        : value,
+                    ),
+                  )
+                }
+              >
+                <option value="">{t('answer.choosePair')}</option>
+                {question.right.map((right, option) => (
+                  <option
+                    key={option}
+                    value={option}
+                    disabled={matches.some(
+                      (value, position) =>
+                        position !== index && value === option,
+                    )}
+                  >
+                    {right}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <Button
+            disabled={disabled || matches.some((value) => value === null)}
+            onClick={() => onSubmit({ matches })}
+          >
+            {t('answer.submitPairs')}
+          </Button>
+        </div>
+      );
+    return (
+      <>
+        <main className={`${styles.qMain} ${styles.qMainFree}`}>
+          {before}
+          <div className={styles.qFree}>
+            {heading}
+            {editor}
+          </div>
+        </main>
+        {footer}
+      </>
+    );
+  }
+
+  const multiple = question.type === 'MULTIPLE_CHOICE';
+  const trueFalse = question.type === 'TRUE_FALSE';
+  const options: AnswerOption[] = trueFalse
+    ? [
+        { key: t('answer.trueKey'), text: t('answer.true'), tone: 3 },
+        { key: t('answer.falseKey'), text: t('answer.false'), tone: 1 },
+      ]
+    : ('options' in question ? question.options : []).map((option, index) => ({
+        key: String.fromCharCode(65 + index),
+        text: option,
+      }));
+  const hint = multiple
+    ? t('answer.multiHint')
+    : question.type === 'POLL'
+      ? t('answer.pollHint')
+      : null;
+  const picked = [...choices].sort((a, b) => a - b);
+  const submit = () =>
+    onSubmit(multiple ? { choices: picked } : { choice: picked[0] });
+  return (
+    <>
+      <main className={styles.qMain}>
+        {before}
+        <div className={styles.qTop}>
+          {heading}
+          {hint && (
+            <p id={hintId} className={styles.qHint}>
+              {hint}
+            </p>
+          )}
+        </div>
+        <AnswerGrid
+          options={options}
+          label={t('answer.choicesLabel')}
+          describedBy={hint ? hintId : undefined}
+          picked={picked}
+          square={multiple}
+          interactive
+          disabled={disabled}
+          locked={locked}
+          big={trueFalse}
+          onPick={(index) =>
+            setChoices((previous) =>
+              multiple
+                ? previous.includes(index)
+                  ? previous.filter((value) => value !== index)
+                  : [...previous, index]
+                : [index],
+            )
+          }
+        />
+      </main>
+      {footer ?? (
+        <footer className={styles.foot}>
+          {!compact && (
+            <span className={styles.footNote}>
+              {picked.length ? (
+                <>
+                  {t('answer.pickedLead')}{' '}
+                  <b>{picked.map((index) => options[index]?.key).join(', ')}</b>
+                  . {t('answer.pickedTail')}
+                </>
+              ) : (
+                t(multiple ? 'answer.pickSome' : 'answer.pickFirst')
+              )}
+            </span>
+          )}
+          <Button
+            size="lg"
+            className={styles.submit}
+            disabled={disabled || !picked.length}
+            onClick={submit}
+          >
+            {t('answer.submitChoices')}
+          </Button>
+        </footer>
       )}
-    </div>
+    </>
   );
 }

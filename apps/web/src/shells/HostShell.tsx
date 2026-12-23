@@ -5,7 +5,7 @@ import { RoleDot } from '@classail/ui';
 /**
  * Host khi chiếu (T-05 → T-07): Sân khấu (`theme-stage`, nền tối phẳng), không thanh bên, chữ từ 20px trở lên.
  * Trên cùng: tên quiz + nhãn trạng thái + ô vai trò (màu + biểu tượng) + số người + công cụ (âm thanh). Dưới: hàng
- * điều khiển ở góc phải.
+ * điều khiển ở góc phải. `fit` (màn câu hỏi T-06): khung cao đúng một màn, không cuộn, lề 24px, đầu trang 68, chân 84.
  */
 export function HostShell({
   title,
@@ -15,6 +15,7 @@ export function HostShell({
   children,
   footer,
   banner,
+  fit = false,
 }: {
   title: React.ReactNode;
   badge?: React.ReactNode;
@@ -24,12 +25,15 @@ export function HostShell({
   children: React.ReactNode;
   footer?: React.ReactNode;
   banner?: React.ReactNode;
+  fit?: boolean;
 }) {
   return (
     <div
       className="aq m role-teacher theme-stage page-bg"
       style={{
-        minHeight: '100vh',
+        minHeight: fit ? undefined : '100vh',
+        height: fit ? '100dvh' : undefined,
+        overflow: fit ? 'hidden' : undefined,
         display: 'flex',
         flexDirection: 'column',
         color: 'var(--ink)',
@@ -41,10 +45,11 @@ export function HostShell({
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 16,
-          minHeight: 76,
-          padding: '0 36px',
+          gap: fit ? 12 : 16,
+          minHeight: fit ? 68 : 76,
+          padding: fit ? '0 24px' : '0 36px',
           flexWrap: 'wrap',
+          flex: 'none',
         }}
       >
         <h1 className="h3">{title}</h1>
@@ -62,10 +67,10 @@ export function HostShell({
         style={{
           flex: 1,
           minHeight: 0,
-          padding: '24px 36px',
+          padding: fit ? '16px 24px 0' : '24px 36px',
           display: 'flex',
-          gap: 48,
-          flexWrap: 'wrap',
+          gap: fit ? 20 : 48,
+          flexWrap: fit ? 'nowrap' : 'wrap',
         }}
       >
         {children}
@@ -78,9 +83,10 @@ export function HostShell({
             alignItems: 'center',
             justifyContent: 'flex-end',
             gap: 12,
-            minHeight: 92,
-            padding: '0 36px',
+            minHeight: fit ? 84 : 92,
+            padding: fit ? '0 24px' : '0 36px',
             flexWrap: 'wrap',
+            flex: 'none',
           }}
         >
           {footer}

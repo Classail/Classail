@@ -39,10 +39,15 @@ test('khách vào bằng PIN, giáo viên bắt đầu, khách trả lời', asy
 
     await host.getByRole('button', { name: 'Bắt đầu phiên' }).click();
     await expect(
-      guest.getByRole('heading', { name: 'Câu 1 / 4' }),
+      guest.getByRole('banner').getByText('Câu 1 / 4'),
     ).toBeVisible();
     await expect(guest.getByRole('timer')).toContainText('giây');
+    // Chọn rồi bấm Gửi đáp án (G-03): chạm vào ô chưa gửi ngay.
     await guest.getByRole('button', { name: 'A const' }).click();
+    await expect(
+      guest.getByRole('button', { name: 'A const' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await guest.getByRole('button', { name: 'Gửi đáp án' }).click();
 
     await expect(host.getByText('1/1 đã trả lời')).toBeVisible();
   } finally {
@@ -92,7 +97,9 @@ test('câu khoá: mỗi máy người học thấy mình đúng hay sai và đá
 
     // Câu 1 đáp án đúng là A (fixtures CPP_QUESTIONS).
     await right.getByRole('button', { name: 'A const' }).click();
+    await right.getByRole('button', { name: 'Gửi đáp án' }).click();
     await wrong.getByRole('button', { name: 'C static' }).click();
+    await wrong.getByRole('button', { name: 'Gửi đáp án' }).click();
     // Trước khi khoá: chỉ báo đã ghi nhận, chưa có đúng sai.
     await expect(right.getByText('Đã ghi nhận đáp án.')).toBeVisible();
     await expect(right.getByTestId('live-outcome')).toHaveCount(0);
@@ -120,7 +127,7 @@ test('câu khoá: mỗi máy người học thấy mình đúng hay sai và đá
       ).status(),
     ).toBe(200);
     await expect(
-      right.getByRole('heading', { name: 'Câu 2 / 4' }),
+      right.getByRole('banner').getByText('Câu 2 / 4'),
     ).toBeVisible();
     await expect(right.getByTestId('live-outcome')).toHaveCount(0);
   } finally {

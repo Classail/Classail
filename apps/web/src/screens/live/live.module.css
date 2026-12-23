@@ -231,7 +231,7 @@
 }
 
 /* Màn khách Phòng Live trên điện thoại (RealRoom, chốt 14/12/2026): tiêu đề màn trạng thái (Đã vào phòng, Đã làm hết,
-   Phiên đã kết thúc, Bị mời ra) 26px, tiêu đề câu hỏi 22px. */
+   Phiên đã kết thúc, Bị mời ra) 26px. Câu hỏi dùng .qText của màn câu hỏi. */
 @media (max-width: 767.98px) {
   .statusTitle {
     font-size: 26px;
@@ -239,11 +239,644 @@
     font-weight: 700;
     letter-spacing: -0.01em;
   }
-  .questionTitle {
-    font-size: 22px;
-    line-height: 30px;
-    font-weight: 600;
+}
+
+/*
+ * Màn câu hỏi Phòng Live (G-03 người chơi, T-06 màn chiếu; chốt 18/12/2026): khung cao đúng một màn, không cuộn.
+ * Đầu trang có "Câu 3 / 10" và đồng hồ, ngay dưới là thanh thời gian còn lại; phần trên (60%) là câu hỏi, phần dưới
+ * là lưới lựa chọn 2×2 cao 40% màn rộng hết trang. Lề 16px (máy tính, điện thoại), 24px (màn chiếu).
+ */
+.stage {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--ink);
+}
+
+.stageHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 68px;
+  padding: 0 24px 0 32px;
+  border-bottom: 1px solid var(--border);
+}
+
+.stageTitle {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qCount {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Thanh tiến độ câu nhỏ cạnh "Câu 3 / 10" (chế độ tự động). */
+.qProgress {
+  flex: none;
+  display: inline-block;
+  width: 96px;
+  height: 8px;
+}
+
+.timer {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--info-bg);
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.timerOut {
+  background: var(--warning-bg);
+  color: var(--choice-c);
+}
+
+.tbar {
+  flex: none;
+  height: 6px;
+  background: var(--muted);
+}
+
+.tbar > span {
+  display: block;
+  height: 100%;
+  border-radius: 0 999px 999px 0;
+  background: var(--primary);
+  transition: width 0.25s linear;
+}
+
+/* Mất kết nối, lỗi đồng bộ: dải báo rộng hết trang dưới thanh thời gian. */
+.stageNotice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.stageNotice > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.stageNoticeError {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.qMain {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 16px 16px;
+}
+
+.qTop {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.qText {
+  margin: 0;
+  max-width: 1040px;
+  font-size: 42px;
+  line-height: 54px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.qText:focus {
+  outline: none;
+}
+
+.qHint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 24px;
+  text-align: center;
+}
+
+/* Dạng điền, sắp xếp, ghép cặp, trả lời mở: câu hỏi và khung nhập xếp dọc, cuộn trong vùng nội dung khi dài. */
+.qMainFree {
+  overflow-y: auto;
+}
+
+.qFree {
+  width: 100%;
+  max-width: 720px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.ansGrid {
+  flex: none;
+  height: 40vh;
+  height: 40dvh;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ans {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 68px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 20px;
+  background: var(--choice);
+  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.18);
+  color: var(--on-choice);
+  font: inherit;
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+}
+
+button.ans {
+  cursor: pointer;
+}
+
+button.ans:disabled {
+  cursor: default;
+}
+
+button.ans:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  button.ans:not(:disabled):hover {
+    filter: brightness(1.06);
   }
+}
+
+.ansText {
+  min-width: 0;
+  max-height: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.ansKey,
+.ansTick {
+  position: absolute;
+  top: 14px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ansKey {
+  left: 14px;
+  border-radius: 12px;
+  background: rgba(1, 15, 24, 0.16);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.ansTick {
+  right: 14px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.ansTickSquare {
+  border-radius: 10px;
+}
+
+.ansCount {
+  position: absolute;
+  right: 14px;
+  bottom: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(1, 15, 24, 0.16);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ansOn {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 6px var(--ink),
+    inset 0 -6px 0 rgba(0, 0, 0, 0.18);
+}
+
+.ansDim {
+  opacity: 0.35;
+}
+
+/* Đúng/Sai: lưới 1×2, chữ 40 (điện thoại 24). */
+.ansBig .ans {
+  font-size: 40px;
+  line-height: 48px;
+}
+
+/* Màn chiếu có cột người tham gia bên phải: chữ trong ô 24. */
+.ansNarrow .ans {
+  padding: 12px 60px;
+  font-size: 24px;
+  line-height: 31px;
+}
+
+.foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 76px;
+  padding: 10px 16px 10px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.footNote {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.footNote b {
+  color: var(--ink);
+}
+
+.submit {
+  flex: none;
+  width: 280px;
+}
+
+.footIcon {
+  flex: none;
+  color: var(--choice-d);
+}
+
+.timerOutIcon {
+  flex: none;
+  color: var(--choice-c);
+}
+
+/* Kết quả câu vừa khoá (chế độ giáo viên chuyển câu) ở chân trang: dấu, Đúng/Sai, đáp án đúng, lời chờ. */
+.outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.outcomeMark {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+}
+
+.outcomeTitle {
+  margin: 0;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+}
+
+.outcomeTitle:focus {
+  outline: none;
+}
+
+.outcome p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* Điện thoại (360): chữ câu hỏi 24 căn trái, ô 15, khe 10, thanh thời gian 4px, chân trang chỉ nút rộng hết màn. */
+.stageMobileHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 16px;
+}
+
+.qMeta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qMeta > .qCount {
+  font-size: 15px;
+}
+
+.qMeta > .timer {
+  margin-left: auto;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+
+.qMeta > .qProgress {
+  width: 64px;
+}
+
+.compact .tbar {
+  height: 4px;
+}
+
+.compact .stageNotice {
+  padding: 10px 16px;
+}
+
+.compact .qMain {
+  gap: 12px;
+  padding: 12px 16px 16px;
+}
+
+.compact .qTop {
+  align-items: stretch;
+  gap: 6px;
+}
+
+.compact .qText {
+  font-size: 24px;
+  line-height: 32px;
+  text-align: left;
+  text-wrap: wrap;
+}
+
+.compact .qHint {
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+}
+
+.compact .foot {
+  min-height: 74px;
+  gap: 10px;
+  padding: 12px 16px 18px;
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.compact .submit {
+  width: 100%;
+}
+
+@media (max-width: 767.98px) {
+  .ansGrid {
+    gap: 10px;
+  }
+  .ans {
+    padding: 36px 8px 10px;
+    border-radius: 16px;
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18);
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .ansKey,
+  .ansTick {
+    top: 8px;
+    width: 26px;
+    height: 26px;
+  }
+  .ansKey {
+    left: 8px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .ansTick {
+    right: 8px;
+  }
+  .ansTick svg {
+    width: 16px;
+    height: 16px;
+  }
+  .ansTickSquare {
+    border-radius: 8px;
+  }
+  .ansOn {
+    box-shadow:
+      0 0 0 3px var(--bg),
+      0 0 0 5px var(--ink),
+      inset 0 -4px 0 rgba(0, 0, 0, 0.18);
+  }
+  .ansBig .ans {
+    font-size: 24px;
+    line-height: 30px;
+  }
+}
+
+/*
+ * Màn chiếu T-06: lề 24px, câu hỏi 44 (40 khi có cột người tham gia), cột "Người tham gia" 330px bên phải; chân
+ * trang "8/12 đã trả lời" kèm thanh tiến độ cạnh hai nút.
+ */
+.hostStage {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  gap: 20px;
+}
+
+.hostCol {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.hostCol .qText {
+  max-width: 1080px;
+  font-size: 44px;
+  line-height: 56px;
+}
+
+.hostStage.withPeople .qText {
+  font-size: 40px;
+  line-height: 52px;
+}
+
+.hostFree {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hostFree .qText {
+  font-size: 36px;
+  line-height: 46px;
+}
+
+.peopleCol {
+  flex: none;
+  width: 330px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  overflow-y: auto;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.peopleCol > h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.peopleToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.peopleToggle[aria-expanded='true'] {
+  background: var(--muted);
+  color: var(--ink);
+}
+
+.peopleToggle:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.headDivider {
+  flex: none;
+  width: 1px;
+  height: 28px;
+  background: var(--border);
+}
+
+.hostClock {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 40px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+}
+
+.hostClockOut {
+  color: var(--text-muted);
+}
+
+.hostFoot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hostProgress {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hostBar {
+  flex: none;
+  width: 200px;
+  height: 10px;
+}
+
+.answeredCount {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.answeredCount b {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
 }
 
 /* Sảnh chờ của chủ phòng trên điện thoại (T-05 · 360, chốt 16/12/2026): hai nút dưới PIN chia đều hàng, mã QR ngay
