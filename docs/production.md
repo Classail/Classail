@@ -170,7 +170,9 @@ Làm như mục 2. Lần đầu workflow áp toàn bộ migration lên database 
 
 1. **Chọn commit:** một commit trên `main` đã chạy trên staging và qua kiểm tra nhanh ([runbook mục 3](operations/runbook.md)). Workflow từ chối commit chưa deploy staging thành công.
 2. **Kiểm số phiên bản:** chân trang và hộp Cài đặt của web hiện `version` trong `apps/web/package.json` (staging hiện thêm môi trường và mã commit). Bản mới thì tăng số này bằng một PR trước khi gắn tag; workflow từ chối tag không trùng, ví dụ tag `v0.0.1` cần `"version": "0.0.1"`.
-3. **Gắn tag** (chủ dự án, theo [SemVer](https://semver.org/lang/vi/): `v1.0.0`, sửa lỗi nhỏ `v1.0.1`):
+3. **Tạo release** (chủ dự án, số theo [SemVer](https://semver.org/lang/vi/): `v1.0.0`, sửa lỗi nhỏ `v1.0.1`): nhờ agent dùng skill [`release`](../.agents/skills/release/SKILL.md) soạn bản nháp GitHub Release, gồm ghi chú và danh sách PR đã merge từ bản trước. Đọc lại rồi bấm **Publish release**: GitHub tạo tag và workflow chạy ngay.
+
+   Không cần trang release thì gắn tag bằng lệnh:
 
    ```bash
    git fetch origin
