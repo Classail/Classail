@@ -104,7 +104,7 @@ export function LearnerShell({
   const bell = !noBell && role === 'learner' ? <Bell_ /> : null;
   // Vai trò bằng ô tròn màu + biểu tượng; trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò).
   // Đầu trang điện thoại không có ô vai trò: người học chỉ có ☰, tiêu đề (logo ở Trang chính) và chuông, vai trò xem ở
-  // huy hiệu ảnh đại diện trong drawer (chốt 12/12); khách Phòng Live chỉ có logo thuyền, tên quiz, nhãn trạng thái
+  // huy hiệu ảnh đại diện trong drawer (chốt 12/12); khách Phòng Live chỉ có logo, tên quiz, nhãn trạng thái
   // (chốt 14/12). Desktop giữ ô vai trò.
   const roleMark =
     role === 'invite' ? (

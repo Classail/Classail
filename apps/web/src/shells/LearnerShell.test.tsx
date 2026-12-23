@@ -21,7 +21,7 @@ const guestMark = () =>
     name: tr(aUi, 'roleMark', { role: tr(aUi, 'role.guest') }),
   });
 
-// Đầu trang khách Phòng Live (chốt 14/12/2026): điện thoại không có ô vai trò, chỉ logo thuyền, tên quiz, nhãn trạng
+// Đầu trang khách Phòng Live (chốt 14/12/2026): điện thoại không có ô vai trò, chỉ logo, tên quiz, nhãn trạng
 // thái; desktop giữ ô vai trò.
 describe('GuestShell: ô vai trò của khách', () => {
   beforeEach(() => act(() => useLocale.setState({ locale: 'vi' })));
