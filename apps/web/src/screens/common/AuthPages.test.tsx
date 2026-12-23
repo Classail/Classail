@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { tr } from '@classail/web-core/i18n';
 import { aAuth } from '@classail/web-core/i18n/messages/a-auth';
+import { common } from '@classail/web-core/i18n/messages/common';
 import { P } from '../../routes';
 import {
   ForgotPage,
@@ -23,6 +24,8 @@ const resetPasswordForEmail = jest.fn();
 const resendVerificationEmail = jest.fn();
 const signInWithPassword = jest.fn();
 const signInWithOAuth = jest.fn();
+const isOAuthProviderEnabled = jest.fn();
+const toast = jest.fn();
 const signUpWithPassword = jest.fn();
 const getSession = jest.fn();
 const signOut = jest.fn();
@@ -46,6 +49,7 @@ jest.mock('@classail/web-core/supabase', () => {
     resetPasswordForEmail: (...a: unknown[]) => resetPasswordForEmail(...a),
     resendVerificationEmail: (...a: unknown[]) => resendVerificationEmail(...a),
     signInWithOAuth: (...a: unknown[]) => signInWithOAuth(...a),
+    isOAuthProviderEnabled: (...a: unknown[]) => isOAuthProviderEnabled(...a),
     getSupabase: () => ({ auth: { getSession } }),
     signOut: (...a: unknown[]) => signOut(...a),
     signInWithPassword: (...a: unknown[]) => signInWithPassword(...a),
@@ -53,6 +57,11 @@ jest.mock('@classail/web-core/supabase', () => {
     updatePassword: jest.fn(),
   };
 });
+
+jest.mock('@classail/ui', () => ({
+  ...jest.requireActual('@classail/ui'),
+  toast: (...a: unknown[]) => toast(...a),
+}));
 
 jest.mock('@classail/web-core/session', () => {
   const state = () => ({
@@ -356,6 +365,49 @@ describe('ForgotPage: nhập mã đặt lại mật khẩu', () => {
 });
 
 describe('Tiếp tục với Google, Microsoft (F65)', () => {
+  beforeEach(() => {
+    toast.mockReset();
+    signInWithOAuth.mockReset();
+    isOAuthProviderEnabled.mockReset().mockResolvedValue(true);
+  });
+
+  it.each([
+    ['google', 'sso.google'],
+    ['azure', 'sso.microsoft'],
+  ] as const)(
+    '%s chưa bật trên Supabase: ở lại trang, báo đang phát triển (SCRUM-388)',
+    async (provider, label) => {
+      isOAuthProviderEnabled.mockResolvedValue(false);
+      render(<LoginPage />);
+      await userEvent.click(
+        screen.getByRole('button', { name: tr(aAuth, label) }),
+      );
+      await waitFor(() =>
+        expect(toast).toHaveBeenCalledWith(tr(common, 'inDevelopment'), 'info'),
+      );
+      expect(isOAuthProviderEnabled).toHaveBeenCalledWith(provider);
+      expect(signInWithOAuth).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('button', { name: tr(aAuth, label) }),
+      ).toBeEnabled();
+    },
+  );
+
+  it('không hỏi được Supabase: báo lỗi, không chuyển trang, cho thử lại', async () => {
+    isOAuthProviderEnabled.mockRejectedValue(new Error('settings 503'));
+    render(<LoginPage />);
+    await userEvent.click(
+      screen.getByRole('button', { name: tr(aAuth, 'sso.google') }),
+    );
+    expect(
+      await screen.findByText(tr(aAuth, 'sso.failed')),
+    ).toBeInTheDocument();
+    expect(signInWithOAuth).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: tr(aAuth, 'sso.google') }),
+    ).toBeEnabled();
+  });
+
   it.each([
     ['LoginPage', () => <LoginPage />],
     ['RegisterPage', () => <RegisterPage />],

@@ -162,3 +162,50 @@ describe('signInWithOAuth (F65)', () => {
     await expect(signInWithOAuth('google')).rejects.toBe(error);
   });
 });
+
+describe('isOAuthProviderEnabled (SCRUM-388)', () => {
+  const realFetch = global.fetch;
+  const fetchMock = jest.fn();
+  const settings = (external: Record<string, boolean>) => ({
+    ok: true,
+    json: async () => ({ external }),
+  });
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    global.fetch = fetchMock as unknown as typeof fetch;
+  });
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  it('đọc cấu hình công khai của Supabase Auth theo từng nhà cung cấp', async () => {
+    const { isOAuthProviderEnabled } = loadModule();
+    fetchMock.mockResolvedValue(settings({ google: true, azure: false }));
+
+    await expect(isOAuthProviderEnabled('google')).resolves.toBe(true);
+    await expect(isOAuthProviderEnabled('azure')).resolves.toBe(false);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://example.supabase.co/auth/v1/settings',
+      { headers: { apikey: 'sb_publishable_test' } },
+    );
+  });
+
+  it('cấu hình không nhắc tới nhà cung cấp thì coi là chưa bật', async () => {
+    const { isOAuthProviderEnabled } = loadModule();
+    fetchMock.mockResolvedValue(settings({}));
+    await expect(isOAuthProviderEnabled('google')).resolves.toBe(false);
+  });
+
+  it('Supabase trả lỗi hay chưa cấu hình thì ném lỗi, không coi là chưa bật', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 503 });
+    await expect(
+      loadModule().isOAuthProviderEnabled('google'),
+    ).rejects.toThrow();
+    fetchMock.mockClear();
+    await expect(
+      loadModule(false).isOAuthProviderEnabled('google'),
+    ).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

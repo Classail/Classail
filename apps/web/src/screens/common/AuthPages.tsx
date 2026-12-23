@@ -6,6 +6,7 @@ import {
   EMAIL_OTP_LENGTH,
   authErrorMessage as authError,
   cleanEmailCode,
+  isOAuthProviderEnabled,
   isSupabaseConfigured,
   resendVerificationEmail,
   resetPasswordForEmail,
@@ -171,20 +172,32 @@ function MicrosoftMark() {
   );
 }
 
-/** Hai nút SSO dùng chung cho đăng nhập và đăng ký (F65). */
+/**
+ * Hai nút SSO dùng chung cho đăng nhập và đăng ký (F65). Nhà cung cấp chưa bật trên Supabase thì bấm chỉ báo đang phát
+ * triển, không chuyển trang (SCRUM-388).
+ */
 function SsoButtons({ returnTo }: { returnTo?: string }) {
   const t = useT(aAuth);
+  const [busy, setBusy] = useState(false);
+  /** Đang chuyển tới nhà cung cấp này. */
   const [provider, setProvider] = useState<'google' | 'azure' | null>(null);
   const [error, setError] = useState('');
   const start = async (next: 'google' | 'azure') => {
-    if (provider) return;
+    if (busy) return;
     setError('');
-    setProvider(next);
+    setBusy(true);
     try {
+      if (!(await isOAuthProviderEnabled(next))) {
+        toast(tr(common, 'inDevelopment'), 'info');
+        setBusy(false);
+        return;
+      }
+      setProvider(next);
       await signInWithOAuth(next, returnTo);
     } catch (cause) {
       setError(authError(cause, t('sso.failed')));
       setProvider(null);
+      setBusy(false);
     }
   };
   return (
@@ -194,7 +207,7 @@ function SsoButtons({ returnTo }: { returnTo?: string }) {
           type="button"
           variant="secondary"
           full
-          disabled={provider !== null}
+          disabled={busy}
           onClick={() => void start('google')}
         >
           <GoogleMark />
@@ -204,7 +217,7 @@ function SsoButtons({ returnTo }: { returnTo?: string }) {
           type="button"
           variant="secondary"
           full
-          disabled={provider !== null}
+          disabled={busy}
           onClick={() => void start('azure')}
         >
           <MicrosoftMark />
