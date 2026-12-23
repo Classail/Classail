@@ -611,9 +611,9 @@ it('khi gửi câu trả lời nhiều bước bị lỗi mạng thì giữ nguy
 });
 
 it('điện thoại: nút Bắt đầu nằm dưới thẻ giới thiệu quiz', async () => {
+  mockQuiz(allTypesQuiz);
   mockMobile = true;
   try {
-    mockQuiz(allTypesQuiz);
     render(<PracticePage />);
     const startButton = await screen.findByRole('button', { name: 'Bắt đầu' });
     expect(startButton.closest('.card')).toBeNull();

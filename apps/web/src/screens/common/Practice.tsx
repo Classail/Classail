@@ -46,7 +46,6 @@ import { correctAnswerText } from '../live/outcome';
 import liveStyles from '../live/live.module.css';
 import { ReportQuizButton } from './ReportQuiz';
 import { RateQuiz } from './QuizRating';
-import { useIsMobile } from '../../lib/useIsMobile';
 import styles from './practice.module.css';
 
 type Step = 'intro' | number | 'done';
