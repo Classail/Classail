@@ -15,9 +15,9 @@
  */
 
 /**
- * Thuyền gấp phẳng (lưới 64) của logo 09/12, nay chỉ dùng cho dải sóng (`WaveBand`, qua `PaperBoat`) và hình vẽ tay
- * (`Illustrations.tsx`); logo đã đổi sang buồm bốn ô ngày 23/12. Mỗi hình vẽ cả khối bằng màu nửa phải rồi phủ nửa trái
- * lên trên, để chỗ ghép ở x = 32 không lộ khe khi thuyền nghiêng.
+ * Thuyền gấp phẳng (lưới 64) của logo 09/12, nay chỉ dùng cho dải sóng (`WaveBand`, qua `PaperBoat`) và hai hình
+ * minh hoạ `IllPaperBoat`, `IllBoatAshore` (`Illustrations.tsx`); logo đã đổi sang buồm bốn ô ngày 23/12. Mỗi hình vẽ
+ * cả khối bằng màu nửa phải rồi phủ nửa trái lên trên, để chỗ ghép ở x = 32 không lộ khe khi thuyền nghiêng.
  */
 export const FLAT_BOAT = {
   sail: '32,11 44,33 20,33',

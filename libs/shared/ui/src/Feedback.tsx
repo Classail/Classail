@@ -163,7 +163,7 @@ export function SaveIndicator({
 
 /**
  * Màn hình rỗng là lời mời: icon 24 trong ô bo 16 nền `role-bg` của vai trò (DESIGN.md §3b).
- * Màn trạng thái (lỗi tải, rỗng, đã gửi, hết giờ, kết thúc) truyền `illustration`: một hình vẽ tay
+ * Màn trạng thái (lỗi tải, rỗng, đã gửi, hết giờ, kết thúc) truyền `illustration`: một hình minh hoạ
  * (ui/Illustrations.tsx) đứng thay ô icon, không ô nền, căn giữa trên tiêu đề, aria-hidden vì tiêu đề
  * và lời dẫn đã nói đủ. Cỡ hình đổi từ ô cũ: 56/60 → 120, 64 → 128, 72 → 136, 80 → 150.
  */
@@ -234,7 +234,7 @@ export function ErrorState({
   text?: string;
   onRetry?: () => void;
   bare?: boolean;
-  /** Mặc định là đèn huỳnh quang chập chờn (máy chủ lỗi); không tìm thấy thì truyền IllNotFound. */
+  /** Mặc định là màn hình 2×2 có ô lỗi (máy chủ lỗi); không tìm thấy thì truyền IllNotFound. */
   illustration?: React.ReactNode;
 }) {
   const t = useT(aUi);
