@@ -233,9 +233,10 @@ describeDb('Live: giới hạn mở phòng (RB-70, AC-67)', () => {
           headers: Record<string, unknown>;
         }
       | undefined;
+    // Linh không mở live ở bộ test nào khác: hết lượt ở đây không chặn test chạy sau.
     // Mỗi lần kết thúc phòng vừa mở để lần sau tạo phòng mới (phòng CHỜ cũ được trả lại và không tính).
     for (let i = 0; i <= limit; i++) {
-      const res = await as('khoa').post('/live-sessions', {
+      const res = await as('linh').post('/live-sessions', {
         quizId: QUIZZES.avlPublic,
         kind: 'OPEN',
       });
@@ -243,8 +244,8 @@ describeDb('Live: giới hạn mở phòng (RB-70, AC-67)', () => {
         limited = res;
         break;
       }
-      expectStatus(res, [201], `Khoa mở phòng lần ${i + 1}`);
-      await as('khoa').post(`/live-sessions/${res.data.id}/end`);
+      expectStatus(res, [201], `Linh mở phòng lần ${i + 1}`);
+      await as('linh').post(`/live-sessions/${res.data.id}/end`);
     }
     expect(limited).toBeDefined();
     if (!limited) return;
