@@ -2,6 +2,11 @@
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Phiên bản hiện ở chân trang và hộp Cài đặt (src/lib/version.ts). Vercel cấp mã commit lúc build; máy dev để trống.
+  env: {
+    APP_VERSION: require('./package.json').version,
+    APP_COMMIT: process.env.VERCEL_GIT_COMMIT_SHA ?? '',
+  },
   // Các lib dùng chung xuất mã TypeScript gốc (libs/shared/*), Next.js biên dịch cùng ứng dụng.
   transpilePackages: [
     '@classail/contracts',

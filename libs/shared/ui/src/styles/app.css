@@ -558,6 +558,11 @@
   .legal-foot {
     gap: 8px 20px;
   }
+  .app-version {
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
   /* Chân trang pháp lý trên điện thoại (Điều khoản · Quyền riêng tư · Trợ giúp, chốt 14/12/2026): chữ 14, mỗi liên kết
      cao 44 (vùng chạm), cách nhau 20, cho phép xuống dòng. `.legal-foot` là chân trang của PublicShell. */
   @media (max-width: 767.98px) {
@@ -575,6 +580,12 @@
       justify-content: center;
       min-width: 44px;
       min-height: 44px;
+    }
+    /* Hàng riêng dưới ba liên kết. */
+    .legal-foot .app-version,
+    .auth-foot .app-version {
+      flex-basis: 100%;
+      text-align: center;
     }
   }
   @media (max-width: 1023px) {

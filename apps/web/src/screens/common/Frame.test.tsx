@@ -9,6 +9,8 @@ import { Frame, keepAuthFrame } from './Frame';
 
 let mobile = false;
 
+jest.mock('../../lib/version', () => ({ APP_VERSION_LABEL: '0.0.1' }));
+
 jest.mock('@classail/web-core/router', () => ({
   Link: ({
     to,
@@ -97,6 +99,16 @@ describe('Frame: đăng nhập, đăng ký trên desktop chia đôi toàn màn',
     const art = container.querySelector('.auth-art');
     expect(art).toHaveAttribute('aria-hidden', 'true');
     expect(art).toHaveTextContent(tr(aShell, 'authArtTitle'));
+  });
+});
+
+describe('Frame: phiên bản ở chân trang đăng nhập, đăng ký', () => {
+  it.each([false, true])('mobile = %s: hiện một lần trong chân trang', (m) => {
+    mobile = m;
+    const { container } = renderAuth(true);
+    const text = tr(gHelp, 'version', { version: '0.0.1' });
+    expect(screen.getAllByText(text)).toHaveLength(1);
+    expect(container.querySelector('.auth-foot')).toHaveTextContent(text);
   });
 });
 

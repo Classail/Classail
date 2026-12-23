@@ -10,6 +10,7 @@ import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { gPrivacy } from '../../lib/i18n/messages/g-privacy';
 import { gHelp } from '../../lib/i18n/messages/g-help';
+import { AppVersion } from '../../components/AppVersion';
 import { AuthSeason } from './AuthSeason';
 
 /** Bấm đổi qua lại đăng nhập ↔ đăng ký xong thì trang mới mở trong khoảng này giữ khung đứng yên. */
@@ -211,6 +212,7 @@ function AuthFoot({ style }: { style?: React.CSSProperties }) {
       <Link to="/terms">{tp('footer.terms')}</Link>
       <Link to="/privacy">{tp('footer.privacy')}</Link>
       <Link to={P.help()}>{th('footer')}</Link>
+      <AppVersion />
     </footer>
   );
 }
