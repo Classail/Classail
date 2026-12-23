@@ -130,15 +130,14 @@ export interface LiveRepository {
   listStudents(
     classId: string,
   ): Promise<{ accountId: string; studentId: string | null; name: string }[]>;
+  /**
+   * Người đang học trong lớp, tìm theo MSSV trong danh bạ của chỗ chứa hoặc theo tài khoản. Người vào lớp bằng mã có thể
+   * chưa có MSSV: tìm theo tài khoản vẫn ra, `studentId` là null (RB-46, RB-58).
+   */
   findStudent(
     classId: string,
-    filter: { studentId?: string; accountId?: string },
-  ): Promise<{
-    accountId: string;
-    studentId: string;
-    name: string;
-    email: string;
-  } | null>;
+    filter: { studentId: string } | { accountId: string },
+  ): Promise<{ accountId: string; studentId: string | null } | null>;
   /** Tìm người chưa bị loại (kickedAt: null) theo mã định danh trong phiên (RB-41, RB-58). */
   findParticipantByIdentifier(
     sessionId: string,

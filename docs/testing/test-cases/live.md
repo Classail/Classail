@@ -701,7 +701,7 @@ Phạm vi: mở phiên live mở và live lớp, PIN, link và mã QR, khách v�
 - Ưu tiên: P1
 - Loại: Dữ liệu
 - Mức: API e2e
-- Tự động: Đã có: `apps/api-e2e/src/live/class-join.spec.ts` (khách ghép MSSV, chặn trùng, host cho vào lại và ghép tay sau phiên); `apps/api/src/modules/live/live.service.spec.ts` (ghép tay sau phiên vào đúng sinh viên trong lớp; không ghép sang sinh viên lớp khác hoặc sinh viên chưa có MSSV; không ghi đè kết quả đã gắn của sinh viên khác; chưa kết thúc thì chưa được ghép tay)
+- Tự động: Đã có: `apps/api-e2e/src/live/class-join.spec.ts` (khách ghép MSSV, chặn trùng, host cho vào lại và ghép tay sau phiên); `apps/api/src/modules/live/live.service.spec.ts` (ghép tay sau phiên vào đúng sinh viên trong lớp; không ghép sang người ngoài lớp; không ghi đè kết quả đã gắn của sinh viên khác; chưa kết thúc thì chưa được ghép tay)
 - Tiền điều kiện: live lớp 30 người; người "Ngoài danh sách" MSSV 22120099; 22120001 đã gắn; Lê Thu Trang (22120002) chưa có kết quả.
 - Bước:
   1. Khi phiên còn chạy, Hà gọi `PATCH /live-sessions/{id}/participants/{p}/link` với `accountId` của Lê Thu Trang.

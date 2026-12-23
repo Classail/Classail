@@ -152,19 +152,64 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
     ).toContain(classId);
   });
 
-  it('mở live lớp trong không gian cá nhân (RB-25)', async () => {
+  it('mở live lớp; người vào lớp bằng mã chưa có MSSV ghép được kết quả sau phiên (RB-25, RB-58)', async () => {
     const quizzes = await as('khoa').get('/quizzes');
     const res = await as('khoa').post('/live-sessions', {
       quizId: quizzes.data.data[0].id,
       kind: 'CLASS',
       classId,
+      form: {
+        fields: [
+          {
+            id: 'mssv',
+            type: 'NUMBER',
+            label: 'MSSV',
+            required: true,
+            identifier: true,
+          },
+          {
+            id: 'ten',
+            type: 'TEXT',
+            label: 'Tên',
+            required: true,
+            displayName: true,
+          },
+        ],
+      },
     });
     expectStatus(res, [201], 'Khoa mở live lớp');
-    expectStatus(
-      await as('khoa').post(`/live-sessions/${res.data.id}/end`),
-      [200],
-      'Khoa kết thúc live lớp',
+    const url = `/live-sessions/${res.data.id}`;
+    const joined = await as('yen').post(`${url}/participants`, {
+      formAnswers: { mssv: '20129003', ten: 'Yến' },
+    });
+    expectStatus(joined, [201], 'Yến vào phòng');
+    expectStatus(await as('khoa').post(`${url}/start`), [200], 'Khoa bắt đầu');
+    expectStatus(await as('khoa').post(`${url}/end`), [200], 'Khoa kết thúc');
+
+    const before = await as('khoa').get(`${url}/roster`);
+    expectStatus(before, [200], 'Khoa đối chiếu danh sách');
+    expect(before.data.outsideRoster).toHaveLength(1);
+    expect(
+      before.data.absent.map((x: { accountId: string }) => x.accountId),
+    ).toContain(ACCOUNTS.yen);
+    const linked = await as('khoa').patch(
+      `${url}/participants/${joined.data.participant.id}/link`,
+      { accountId: ACCOUNTS.yen },
     );
+    expectStatus(linked, [200], 'Khoa ghép kết quả cho Yến');
+    expect(linked.data.linkedStudent).toMatchObject({
+      accountId: ACCOUNTS.yen,
+      studentId: null,
+    });
+    const outsider = await as('khoa').patch(
+      `${url}/participants/${joined.data.participant.id}/link`,
+      { accountId: ACCOUNTS.dat },
+    );
+    expectStatus(outsider, [403], 'ghép sang người ngoài lớp');
+    expect(outsider.data.code).toBe('NOT_IN_CLASS_ROSTER');
+
+    const book = await as('khoa').get(`/classes/${classId}/gradebook`);
+    expect(book.data.columns).toHaveLength(2);
   });
 });
 

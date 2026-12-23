@@ -860,7 +860,7 @@ describe('LiveService', () => {
         NOW,
       );
     });
-    it('không ghép sang sinh viên lớp khác hoặc sinh viên chưa có MSSV', async () => {
+    it('không ghép sang người ngoài lớp', async () => {
       const { service, methods } = await setupClass('ENDED');
       methods.findStudent.mockResolvedValue(null);
       await expect(

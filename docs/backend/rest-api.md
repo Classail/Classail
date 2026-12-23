@@ -484,7 +484,7 @@ Live `CLASS` nhận khách bằng PIN/QR và biểu mẫu, không yêu cầu tà
 
 Tên hiển thị sau khi bỏ khoảng trắng đầu/cuối phải có 1–16 ký tự cho cả live lớp và live mở (RB-40). Live lớp lấy tên từ trường `displayName` của biểu mẫu; nếu không có thì dùng tên tài khoản hoặc `name` đã nhập. Tên vượt 16 ký tự trả `400 NAME_INVALID`, kể cả khi các trường biểu mẫu khác hợp lệ.
 
-API gắn mã định danh với `OrgMember.studentId` của tổ chức sở hữu lớp và chỉ nhận sinh viên đang trong lớp (`removedAt = null`, trạng thái tổ chức `JOINED` hoặc `INACTIVE`). MSSV giữ nguyên dạng chuỗi, chỉ bỏ khoảng trắng đầu/cuối. Không khớp vẫn chơi, host thấy `studentLink.status = UNMATCHED` (Ngoài danh sách). Liên kết kết quả (`linkedAccountId`, `linkedStudentId`) tách khỏi tài khoản đăng nhập; F16 dùng liên kết này làm nguồn bảng điểm, không dùng tên hiển thị hay `accountId` đăng nhập.
+API gắn mã định danh với `OrgMember.studentId` trong danh bạ của chỗ chứa lớp và chỉ nhận người đang trong lớp (`removedAt = null`). MSSV giữ nguyên dạng chuỗi, chỉ bỏ khoảng trắng đầu/cuối. Không khớp vẫn chơi, host thấy `studentLink.status = UNMATCHED` (Ngoài danh sách). Liên kết kết quả (`linkedAccountId`, `linkedStudentId`) tách khỏi tài khoản đăng nhập; F16 dùng liên kết này làm nguồn bảng điểm, không dùng tên hiển thị hay `accountId` đăng nhập.
 
 | Phương thức | Đường dẫn                                                       | Quyền     | Nội dung                                                                                                                                                                 |
 | ----------- | --------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -496,7 +496,7 @@ API gắn mã định danh với `OrgMember.studentId` của tổ chức sở h�
 
 Thiết bị khác gửi lại MSSV đã có trả `409 STUDENT_ALREADY_JOINED`: “MSSV này đã vào phòng, nếu bạn bị mất kết nối hãy báo giảng viên”. Sau khi host cấp quyền, lần vào kế tiếp dùng MSSV đó nhận token mới cho dòng người chơi cũ; token cũ hết hiệu lực, quyền vào lại được tiêu thụ nguyên tử. Không nhận người mới sau khi phiên bắt đầu.
 
-Host nhận `studentLink: { accountId, studentId, status }` và `rejoinAllowed` ở danh sách người chơi; trạng thái là `MATCHED`, `UNMATCHED`, `IGNORED`. Người chơi khác không nhận các trường này. Báo cáo host nhận cùng `studentLink`; CSV bổ sung MSSV đã gắn và trạng thái ghép. Một sinh viên chỉ có một kết quả được gắn trong phiên; ghép trùng trả `409 STUDENT_ALREADY_LINKED`, phải bỏ liên kết cũ trước. Ghép sang người không có MSSV trong lớp trả `403 NOT_IN_CLASS_ROSTER`; ghép trước khi kết thúc trả `409 LIVE_NOT_ENDED`. Live `OPEN` giữ nguyên hành vi.
+Host nhận `studentLink: { accountId, studentId, status }` và `rejoinAllowed` ở danh sách người chơi; trạng thái là `MATCHED`, `UNMATCHED`, `IGNORED`. Người chơi khác không nhận các trường này. Báo cáo host nhận cùng `studentLink`; CSV bổ sung MSSV đã gắn và trạng thái ghép. Một sinh viên chỉ có một kết quả được gắn trong phiên; ghép trùng trả `409 STUDENT_ALREADY_LINKED`, phải bỏ liên kết cũ trước. Ghép sang người không ở trong lớp trả `403 NOT_IN_CLASS_ROSTER`; người vào lớp bằng mã chưa có MSSV vẫn ghép được (`studentId` là `null`); ghép trước khi kết thúc trả `409 LIVE_NOT_ENDED`. Live `OPEN` giữ nguyên hành vi.
 
 ### Reports (E7, SCRUM-95)
 

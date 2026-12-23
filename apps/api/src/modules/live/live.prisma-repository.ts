@@ -130,25 +130,42 @@ export class LivePrismaRepository implements LiveRepository {
 
   async findStudent(
     classId: string,
-    filter: { studentId?: string; accountId?: string },
+    filter: { studentId: string } | { accountId: string },
   ) {
     const classroom = await this.prisma.db.classroom.findUnique({
       where: { id: classId },
       select: { orgId: true },
     });
     if (!classroom) return null;
-    const member = await this.prisma.db.orgMember.findFirst({
+    const entry = { orgId: classroom.orgId, removedAt: null };
+    const member = await this.prisma.db.classMember.findFirst({
       where: {
-        orgId: classroom.orgId,
+        classId,
         removedAt: null,
-        studentId: filter.studentId ?? { not: null },
-        accountId: filter.accountId ?? { not: null },
-        account: { classMemberships: { some: { classId, removedAt: null } } },
+        ...('accountId' in filter
+          ? { accountId: filter.accountId }
+          : {
+              account: {
+                memberships: {
+                  some: { ...entry, studentId: filter.studentId },
+                },
+              },
+            }),
       },
-      select: { accountId: true, studentId: true, name: true, email: true },
+      select: {
+        accountId: true,
+        account: {
+          select: {
+            memberships: { where: entry, select: { studentId: true } },
+          },
+        },
+      },
     });
-    return member?.accountId && member.studentId
-      ? { ...member, accountId: member.accountId, studentId: member.studentId }
+    return member
+      ? {
+          accountId: member.accountId,
+          studentId: member.account.memberships[0]?.studentId ?? null,
+        }
       : null;
   }
 
