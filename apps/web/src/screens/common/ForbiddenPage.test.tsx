@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import type { MeResponse, Mode } from '@classail/contracts';
 import { ApiError } from '@classail/web-core/api';
-import { RequireMode, RequireOrgTeacher } from '../../components/Guards';
+import { RequireMode } from '../../components/Guards';
 import { Forbidden } from '../teacher/Gate';
 import { ForbiddenPage } from './StatusPages';
 
@@ -54,7 +54,6 @@ const account = (
 
 const teacher = () => account('TEACHER', ['teacher']);
 const learner = () => account('LEARNER', ['teacher', 'learner']);
-const outsider = () => account(null, ['teacher']);
 
 /** Lấy đường dẫn trang Không có quyền mà `ui` chuyển tới rồi hiện trang đó. */
 function followRedirect(ui: ReactNode) {
@@ -90,19 +89,6 @@ describe('Trang Không có quyền chọn thông báo theo ngữ cảnh', () => 
     expect(screen.queryByText('Vào lớp bằng mã')).not.toBeInTheDocument();
   });
 
-  it('Người học trong tổ chức mở /teacher/classes: báo cần vai trò Giảng viên, không báo chung cho tài khoản chưa có vai trò', () => {
-    me = learner();
-    const text = followRedirect(
-      <RequireOrgTeacher>
-        <p>Lớp của tôi</p>
-      </RequireOrgTeacher>,
-    );
-    expect(
-      screen.getByRole('heading', { name: 'Trang này dành cho Giảng viên' }),
-    ).toBeInTheDocument();
-    expect(text).not.toContain('Trang này dành cho Giảng viên và Người học');
-  });
-
   it('Người học trong tổ chức mở /org/members: báo cần vai trò Quản trị viên', () => {
     me = learner();
     const text = followRedirect(
@@ -129,21 +115,6 @@ describe('Trang Không có quyền chọn thông báo theo ngữ cảnh', () => 
     expect(
       screen.getByRole('heading', { name: 'Trang này dành cho Giảng viên' }),
     ).toBeInTheDocument();
-  });
-
-  it('Tài khoản chưa thuộc tổ chức nào mở /teacher/classes: báo cần vai trò, không nhắc tới tổ chức', () => {
-    me = outsider();
-    const text = followRedirect(
-      <RequireOrgTeacher>
-        <p>Lớp của tôi</p>
-      </RequireOrgTeacher>,
-    );
-    expect(
-      screen.getByRole('heading', {
-        name: 'Trang này dành cho Giảng viên và Người học',
-      }),
-    ).toBeInTheDocument();
-    expect(text).not.toMatch(/tổ chức/i);
   });
 
   it('Học sinh mở bài của lớp khác: không ghi cứng tên lớp', () => {

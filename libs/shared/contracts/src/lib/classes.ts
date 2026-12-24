@@ -32,6 +32,11 @@ export interface ClassSummary {
   archived: boolean;
   memberCount: number;
   createdAt: IsoDate;
+  /**
+   * Tên tổ chức với lớp cũ thuộc một tổ chức (RB-135): tính năng theo gói của tổ chức đó, không theo `MeResponse.plan`.
+   * null khi lớp nằm trong không gian cá nhân (RB-122).
+   */
+  orgName?: string | null;
 }
 
 /** GET /classes/{id} (T-12) */

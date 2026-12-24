@@ -25,10 +25,12 @@ export class SubjectsPrismaRepository implements SubjectsRepository {
   }
 
   private readonly contentInclude = {
+    org: { select: { name: true, kind: true } },
     _count: { select: { classes: true, quizzes: true } },
     classes: {
       orderBy: { createdAt: 'desc' as const },
       include: {
+        org: { select: { name: true, kind: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
       },
     },
@@ -170,6 +172,7 @@ export class SubjectsPrismaRepository implements SubjectsRepository {
       where: { id: classId },
       data: { subjectId, semester, academicYear },
       include: {
+        org: { select: { name: true, kind: true } },
         _count: { select: { members: { where: { removedAt: null } } } },
         subject: { select: { id: true, code: true } },
       },

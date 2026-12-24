@@ -992,3 +992,192 @@
     fill: var(--ill-y);
   }
 }
+
+/*
+ * Gói cá nhân (BRD mục 7.9): nhãn Pro, dải nhắc gói, bảng so sánh và mục Gói trong Cài đặt; trang Lớp và trang chi tiết
+ * lớp theo gói.
+ */
+@layer components {
+  .pro-chip {
+    display: inline-flex;
+    flex: none;
+    min-height: 20px;
+    padding: 1px 8px;
+    background: var(--sea-foam);
+    color: var(--sea-ink);
+    font-weight: 600;
+  }
+  .navitem > .pro-chip {
+    margin-left: auto;
+  }
+  .link-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font: inherit;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .plan-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--tone-bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .plan-banner > svg {
+    flex: none;
+    margin-top: 1px;
+    color: var(--tone);
+  }
+  .plan-compare th[scope='row'] {
+    font-weight: 400;
+    white-space: normal;
+  }
+  .plan-usages {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 16px 24px;
+  }
+  .plan-usage {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .plan-usage-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .plan-locked {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 8px 0 0;
+    padding-left: 18px;
+    list-style: disc;
+  }
+  .plan-rule {
+    width: 100%;
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .class-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 16px;
+  }
+  .class-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 20px;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .class-card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .kind-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    margin: 0 0 12px;
+    padding: 0;
+    border: 0;
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .class-rows,
+  .pro-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .class-rows > li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+  }
+  .class-rows > li:first-child {
+    border-top: 0;
+  }
+  .class-rows > li > span:first-child {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .pro-list > li {
+    border-top: 1px solid var(--border);
+  }
+  .pro-list > li:last-child {
+    border-bottom: 1px solid var(--border);
+  }
+  .pro-list button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    min-height: 56px;
+    padding: 12px 4px;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .pro-list button:hover {
+    background: var(--side-hover);
+  }
+  .pro-list button > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pro-list-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+  }
+  .roster-actions,
+  .roster-name {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+}
+/* Mức dùng vượt hạn mức sau khi về Miễn phí: thanh đầy màu báo lỗi. */
+.bar-over .bar > span {
+  background: var(--danger);
+}

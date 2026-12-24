@@ -85,6 +85,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
         : {}),
     };
     const include = {
+      org: { select: { name: true, kind: true } },
       _count: { select: { members: { where: { removedAt: null } } } },
       subject: { select: { id: true, code: true } },
     } as const;

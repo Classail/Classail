@@ -24,6 +24,9 @@ jest.mock('@classail/web-core/router', () => ({
   useParams: () => ({ classId: 'class-1' }),
 }));
 
+// jsdom không có matchMedia.
+jest.mock('../../lib/useIsMobile', () => ({ useIsMobile: () => false }));
+
 jest.mock('../../shells', () => ({
   TeacherShell: ({
     actions,
@@ -153,7 +156,7 @@ describe('ClassDetail: Bảng điểm làm mới khi danh sách lớp đổi', (
     render(<ClassDetail />);
     expect(await screen.findByText(noScores)).toBeInTheDocument();
 
-    const removeLabel = tr(eClass, 'detail.roster.remove');
+    const removeLabel = tr(eClass, 'detail.roster.remove', { noun: 'lớp' });
     await user.click(screen.getByRole('button', { name: removeLabel }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: removeLabel }));

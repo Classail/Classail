@@ -18,14 +18,12 @@ import { RoleDot, type Role } from '@classail/ui';
 import { WaveBand } from '@classail/ui';
 import { P } from '../routes';
 import { FEATURES } from '../lib/features';
-import {
-  canTeachClasses,
-  isPersonalAuthor,
-  useMe,
-  useSession,
-} from '@classail/web-core/session';
+import { canTeachClasses, useMe, useSession } from '@classail/web-core/session';
 import { AccountMenu } from './AccountMenu';
 import { useIsMobile } from '../lib/useIsMobile';
+import { usePlan } from '../lib/plan';
+import { PlanBanner } from '../components/PlanBanner';
+import { ProChip } from '../components/ProChip';
 import { Bell_, Brand, JoinPinButton, LogoMark } from './parts';
 import { ClassNavGroup, useSideCollapsed } from './TeacherClassNav';
 import { useT } from '@classail/web-core/i18n';
@@ -77,11 +75,11 @@ export function TeacherShell({
 }) {
   const mode = useSession((s) => s.mode);
   const me = useMe();
-  const orgTeacher = canTeachClasses(me);
+  const canTeach = canTeachClasses(me);
+  const { allows } = usePlan();
   const role = roleProp ?? (mode === 'admin' ? 'admin' : 'teacher');
   // Vai trò hiện ở ảnh đại diện và ô tròn, theo khung. Quản trị nền tảng ở trang quản trị Classail riêng (apps/admin).
-  const userRole: Role =
-    role === 'admin' ? 'admin' : orgTeacher ? 'teacher' : 'personal';
+  const userRole: Role = role;
   const t = useT(aShell);
   // Dưới 1024px thanh bên 256px chiếm chỗ và đè lên nội dung khi xuống dòng: đổi sang thanh trên gọn.
   const narrow = useIsMobile();
@@ -106,8 +104,8 @@ export function TeacherShell({
       : [
           { id: 'quiz', icon: BookOpen, to: P.quizzes },
           { id: 'activities', icon: Play, to: P.activities },
-          // Lớp chỉ có trong tổ chức.
-          ...(orgTeacher
+          // Mọi tài khoản thường có lớp (RB-46); quản trị tổ chức thì không (RB-43).
+          ...(canTeach
             ? [
                 { id: 'subjects' as const, icon: BookOpen, to: P.subjects },
                 { id: 'classes' as const, icon: Users, to: P.classes },
@@ -139,6 +137,8 @@ export function TeacherShell({
         ];
   // Cài đặt không có mục riêng: đã có trong menu người dùng (AccountMenu). Quản trị nền tảng (RB-98) không có lối vào
   // ở đây: dùng trang quản trị Classail riêng, đăng nhập riêng (ADR-0009).
+  // Gói đang dùng chưa có môn học: mục vẫn mở được (xem môn cũ, giới thiệu gói) nhưng có nhãn Pro.
+  const locked = (id: TeacherNavId) => id === 'subjects' && !allows('SUBJECTS');
   const link = (it: (typeof items)[number]) => (
     <Link
       key={it.id}
@@ -149,14 +149,18 @@ export function TeacherShell({
     >
       <Ic i={it.icon} size={18} />
       <span className="navtext">{t(`teacherNav.${it.id}`)}</span>
+      {locked(it.id) && !collapsed && <ProChip />}
     </Link>
   );
   // Thanh bên rộng: lớp nằm trong nhóm "Lớp của tôi" nên bỏ mục Lớp ở nhóm Làm việc. Mục đang chọn của trang lớp
   // (`classes`) được tô ở nhóm đó: trang danh sách tô "Tất cả lớp", trang một lớp tô đúng lớp.
   const sideItems = items.filter((it) => it.id !== 'classes');
-  const classGroup = role !== 'admin' && orgTeacher;
+  const classGroup = role !== 'admin' && canTeach;
   const onClassList =
     activeId === 'classes' && /^\/teacher\/classes\/?$/.test(pathname ?? '');
+  const planBanner = role !== 'admin' && (
+    <PlanBanner onClasses={activeId === 'classes' || activeId === 'subjects'} />
+  );
   const headerActions = (
     <>
       <Bell_ />
@@ -258,95 +262,6 @@ export function TeacherShell({
       {children}
     </div>
   );
-  // Tài khoản soạn quiz ngoài tổ chức: không có thanh bên quản lý, chỉ thanh trên gọn (quiz của tôi ở trang vào).
-  if (role !== 'admin' && isPersonalAuthor(me)) {
-    const top = [
-      {
-        id: 'quiz' as const,
-        icon: BookOpen,
-        to: P.enter,
-        label: t('personalNav.myQuizzes'),
-      },
-      {
-        id: 'activities' as const,
-        icon: Play,
-        to: P.activities,
-        label: t('teacherNav.activities'),
-      },
-    ];
-    return (
-      <div
-        className="aq page-bg role-teacher"
-        style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
-      >
-        <header
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 12,
-            padding: '10px 28px',
-            background: 'var(--bg)',
-            position: 'sticky',
-            top: 0,
-            zIndex: 20,
-          }}
-        >
-          <Link
-            to={P.enter}
-            aria-label={t('backToEnter')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              color: 'var(--ink)',
-              textDecoration: 'none',
-            }}
-          >
-            <LogoMark wordmark />
-          </Link>
-          <nav
-            aria-label={t('navigation')}
-            style={{ display: 'flex', gap: 4, marginLeft: 12 }}
-          >
-            {top.map((it) => (
-              <Link
-                key={it.id}
-                to={it.to}
-                className={`btn btn-sm ${it.id === activeId ? 'btn-secondary' : 'btn-ghost'}`}
-                aria-current={it.id === activeId ? 'page' : undefined}
-              >
-                <Ic i={it.icon} size={16} />
-                {it.label}
-              </Link>
-            ))}
-          </nav>
-          <span style={{ flex: 1 }} />
-          <AccountMenu compact role={userRole} />
-        </header>
-        <main
-          style={{
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-          }}
-        >
-          {banner}
-          <div
-            style={{
-              width: '100%',
-              maxWidth: 1180,
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            {content}
-          </div>
-        </main>
-      </div>
-    );
-  }
   const roleMark = <RoleDot role={userRole} />;
   if (narrow) {
     const compactItem: React.CSSProperties = {
@@ -429,6 +344,7 @@ export function TeacherShell({
             flexDirection: 'column',
           }}
         >
+          {planBanner}
           {banner}
           {content}
         </main>
@@ -513,6 +429,7 @@ export function TeacherShell({
           flexDirection: 'column',
         }}
       >
+        {planBanner}
         {banner}
         {content}
       </main>

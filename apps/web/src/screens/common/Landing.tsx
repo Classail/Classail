@@ -7,14 +7,9 @@ import { Button, Ic, WaveBand, Wordmark } from '@classail/ui';
 import { useIsMobile } from '../../lib/useIsMobile';
 import type { LiveRoomLookup } from '@classail/contracts';
 import { api, errorMessage, isApiError } from '@classail/web-core/api';
-import {
-  canRegisterOrg,
-  isPersonalAuthor,
-  useMe,
-} from '@classail/web-core/session';
+import { canRegisterOrg, useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { AccountMenu, LogoMark, WorkspaceLinks } from '../../shells';
-import { MyQuizzes } from '../teacher/MyQuizzes';
 import { PublicQuizSection } from './PublicQuizzes';
 import { tr, useT } from '@classail/web-core/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
@@ -30,11 +25,6 @@ export function Landing() {
   const nav = useNavigate();
   const me = useMe();
   const t = useT(bPublic);
-  // Tài khoản soạn quiz ngoài tổ chức: trang này là trang chính, quiz của họ hiện ngay dưới ô PIN.
-  const personal = isPersonalAuthor(me);
-  // Nút giao diện khác còn hiện được (tài khoản soạn quiz cá nhân không có nút Soạn quiz riêng).
-  const hasWorkspaceLinks =
-    !!me && me.modes.some((m) => !(personal && m === 'teacher'));
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(false);
@@ -206,32 +196,24 @@ export function Landing() {
           <Button type="submit" full disabled={checking}>
             {t('landing.join')}
           </Button>
-          {(!me || hasWorkspaceLinks) && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                padding: '8px 0',
-              }}
-            >
-              <span
-                style={{ flex: 1, height: 2, background: 'var(--border)' }}
-              />
-              <span className="sm muted">
-                {me ? t('landing.signedIn') : t('landing.haveAccount')}
-              </span>
-              <span
-                style={{ flex: 1, height: 2, background: 'var(--border)' }}
-              />
-            </div>
-          )}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              padding: '8px 0',
+            }}
+          >
+            <span style={{ flex: 1, height: 2, background: 'var(--border)' }} />
+            <span className="sm muted">
+              {me ? t('landing.signedIn') : t('landing.haveAccount')}
+            </span>
+            <span style={{ flex: 1, height: 2, background: 'var(--border)' }} />
+          </div>
           {me ? (
-            hasWorkspaceLinks && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <WorkspaceLinks full />
-              </div>
-            )
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <WorkspaceLinks full />
+            </div>
           ) : (
             <div style={{ display: 'flex', gap: 12 }}>
               <Button to={P.login()} variant="secondary" className="flex-1">
@@ -243,11 +225,6 @@ export function Landing() {
             </div>
           )}
         </form>
-        {personal && (
-          <div style={{ padding: '8px 16px 24px' }}>
-            <MyQuizzes layout="cards" />
-          </div>
-        )}
         <div style={{ padding: '8px 16px 32px' }}>
           <PublicQuizSection limit={3} />
         </div>
@@ -366,11 +343,6 @@ export function Landing() {
         {/* Chừa chỗ cho phần thẻ nhập mã lấn xuống (112px) cộng khoảng thở. */}
         <div aria-hidden="true" style={{ flex: 1, minHeight: 188 }} />
       </main>
-      {personal && (
-        <div style={{ padding: '0 48px 40px' }}>
-          <MyQuizzes layout="cards" />
-        </div>
-      )}
       <div style={{ padding: '0 48px 48px' }}>
         <PublicQuizSection />
       </div>

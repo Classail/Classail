@@ -20,8 +20,14 @@ import { classQueryKey, isClassForbidden } from './classApi';
 import { common, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
 
-/** Bảng điểm lấy trực tiếp từ các hoạt động đã công bố (RB-60). */
-export function ClassGradebook({ classId }: { classId: string }) {
+/** Bảng điểm lấy trực tiếp từ các hoạt động đã công bố (RB-60). `readOnly`: gói Pro đã hết hạn, chỉ xem và xuất (RB-126). */
+export function ClassGradebook({
+  classId,
+  readOnly = false,
+}: {
+  classId: string;
+  readOnly?: boolean;
+}) {
   const q = useApiQuery([...classQueryKey(classId), 'gradebook'], () =>
     api<Gradebook>(`/classes/${classId}/gradebook`),
   );
@@ -59,7 +65,7 @@ export function ClassGradebook({ classId }: { classId: string }) {
     }
   };
   return (
-    <Card style={{ padding: 20, marginBottom: 20 }}>
+    <Card style={{ padding: 20 }}>
       <div
         style={{
           display: 'flex',
@@ -70,8 +76,15 @@ export function ClassGradebook({ classId }: { classId: string }) {
         }}
       >
         <div>
-          <h2 className="h3">{t('gradebook.title')}</h2>
-          <p className="sm muted">{t('gradebook.hint')}</p>
+          <h2 className="h2" style={{ display: 'flex', gap: 8 }}>
+            {t('gradebook.title')}
+            {readOnly && (
+              <Badge tone="neutral">{t('gradebook.readOnly')}</Badge>
+            )}
+          </h2>
+          <p className="sm muted">
+            {t(readOnly ? 'gradebook.readOnlyHint' : 'gradebook.hint')}
+          </p>
         </div>
         <Button
           icon={Download}

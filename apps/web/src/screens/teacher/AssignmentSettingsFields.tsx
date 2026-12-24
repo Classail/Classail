@@ -7,6 +7,8 @@ import {
   ASSIGNMENT_TIME_LIMIT_MIN_MINUTES,
 } from '@classail/contracts';
 import { Switch, TextField } from '@classail/ui';
+import { ProChip } from '../../components/ProChip';
+import { usePlanDialog } from '../../lib/plan';
 import { useT } from '@classail/web-core/i18n';
 import { dAssignmentSettings } from '../../lib/i18n/messages/d-assignment-settings';
 import {
@@ -30,11 +32,14 @@ function SwitchRow({
   hint,
   checked,
   onChange,
+  pro = false,
 }: {
   label: string;
   hint: string;
   checked: boolean;
   onChange: (v: boolean) => void;
+  /** Gói đang dùng chưa có tính năng này: gắn nhãn Pro. */
+  pro?: boolean;
 }) {
   return (
     <div
@@ -46,7 +51,9 @@ function SwitchRow({
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <span className="label">{label}</span>
+        <span className="label">
+          {label} {pro && <ProChip />}
+        </span>
         <span className="sm muted">{hint}</span>
       </div>
       <Switch checked={checked} onChange={onChange} label={label} />
@@ -57,17 +64,22 @@ function SwitchRow({
 /**
  * Giới hạn thời gian (RB-109) và chống gian lận (RB-107) khi giao bài tự làm. Dùng ở thẻ Giao bài của T-04 và hộp
  * Giao bài ở trang môn học; nơi gọi giữ giá trị và đổi sang request bằng toAssignmentSettings.
+ * `antiCheatAllowed`: gói của chủ lớp có chống gian lận (RB-134); chưa có thì bật công tắc mở lời giới thiệu gói.
  * `showErrors`: hiện lỗi ô sai (sau khi giảng viên bấm Giao bài), để không báo đỏ khi đang gõ dở.
  */
 export function AssignmentSettingsFields({
   value,
   onChange,
+  antiCheatAllowed,
   showErrors,
 }: {
   value: AssignmentSettingsDraft;
   onChange: (next: AssignmentSettingsDraft) => void;
+  antiCheatAllowed: boolean;
   showErrors?: boolean;
 }) {
+  const introduce = usePlanDialog((s) => s.open);
+  const antiCheatOn = antiCheatAllowed && value.antiCheatOn;
   const t = useT(dAssignmentSettings);
   const errors = showErrors ? assignmentSettingsErrors(value) : {};
   return (
@@ -86,10 +98,15 @@ export function AssignmentSettingsFields({
       <SwitchRow
         label={t('antiCheat')}
         hint={t('antiCheatHint')}
-        checked={value.antiCheatOn}
-        onChange={(antiCheatOn) => onChange({ ...value, antiCheatOn })}
+        pro={!antiCheatAllowed}
+        checked={antiCheatOn}
+        onChange={(on) =>
+          antiCheatAllowed
+            ? onChange({ ...value, antiCheatOn: on })
+            : introduce('ANTI_CHEAT')
+        }
       />
-      {value.antiCheatOn && (
+      {antiCheatOn && (
         <div
           style={{
             display: 'flex',

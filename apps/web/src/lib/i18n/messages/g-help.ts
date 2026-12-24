@@ -21,8 +21,8 @@ export const gHelp = defineMessages(
     footer: 'Trợ giúp',
     version: 'Phiên bản {version}',
     teacher: {
-      noteTitle: 'Tài khoản cá nhân và vai trò Giảng viên',
-      note: 'Tài khoản cá nhân có Quiz và Hoạt động, mở live bằng mã PIN. Môn học, lớp, nhập sinh viên, giao bài và bảng điểm dành cho tài khoản được quản trị viên cấp vai trò Giảng viên.',
+      noteTitle: 'Gói Miễn phí và Cá nhân Pro',
+      note: 'Gói nào cũng soạn quiz, tổ chức live bằng mã PIN, tạo lớp hoặc nhóm và giao bài. Bảng điểm, nhập danh sách, live lớp, môn học và chống gian lận có trong gói Cá nhân Pro. Xem gói của bạn ở Cài đặt, mục Gói.',
       quiz: {
         title: 'Soạn quiz',
         s1: 'Mở Quiz ở thanh bên, bấm Tạo quiz. Có sẵn câu hỏi trong file thì bấm Nhập từ file (JSON, CSV UTF-8 hoặc .xlsx).',
@@ -41,10 +41,10 @@ export const gHelp = defineMessages(
       },
       students: {
         title: 'Nhập sinh viên vào lớp',
-        s1: 'Mở lớp ở mục Lớp, bấm Nhập sinh viên. Bấm Tải file mẫu để lấy file .csv có ba cột MSSV, Họ và tên, Email.',
+        s1: 'Mở lớp ở mục Lớp, bấm Nhập danh sách. Bấm Tải file mẫu để lấy file .csv có ba cột MSSV, Họ và tên, Email.',
         s2: 'Chọn file .csv hoặc .xlsx, tối đa 500 dòng. Bảng xem trước đánh dấu từng dòng: hợp lệ, đã có tài khoản, đã ở trong lớp, hoặc lỗi như thiếu MSSV, email không hợp lệ, MSSV trùng.',
         s3: 'Bấm nút Nhập sinh viên ở cuối hộp thoại để xác nhận. Sinh viên chưa có tài khoản nhận email kích hoạt; ai đã có tài khoản được thêm vào lớp ngay.',
-        s4: 'Cột Trạng thái cho biết ai Chưa kích hoạt. Bấm Gửi lại kích hoạt cho từng người, hoặc Gửi lại tất cả chưa kích hoạt.',
+        s4: 'Nhãn Chưa kích hoạt nằm cạnh tên trong danh sách. Bấm Gửi lại kích hoạt cho từng người, hoặc Gửi lại tất cả chưa kích hoạt.',
         s5: 'Sinh viên cũng tự vào lớp được bằng Mã tham gia: bấm Chiếu mã QR cho cả lớp quét, hoặc Sao chép link. Mã bị lộ thì bấm Đổi mã; thành viên hiện tại vẫn ở lại lớp.',
       },
       live: {
@@ -68,7 +68,7 @@ export const gHelp = defineMessages(
     },
     learner: {
       noteTitle: 'Tài khoản sinh viên',
-      note: 'Tài khoản sinh viên được tạo khi giảng viên nhập danh sách lớp. Tài khoản tự đăng ký là tài khoản cá nhân, chưa vào lớp được cho tới khi trường mời bạn làm Người học.',
+      note: 'Tài khoản sinh viên được tạo khi giảng viên nhập danh sách lớp. Tài khoản tự đăng ký là tài khoản cá nhân, vào lớp được ngay bằng mã giảng viên đưa.',
       activate: {
         title: 'Kích hoạt tài khoản',
         s1: 'Mở email "Kích hoạt tài khoản Classail của bạn" và bấm Kích hoạt tài khoản. Liên kết dùng được trong 7 ngày.',
@@ -142,8 +142,8 @@ export const gHelp = defineMessages(
     footer: 'Help',
     version: 'Version {version}',
     teacher: {
-      noteTitle: 'Personal accounts and the Teacher role',
-      note: 'A personal account has Quizzes and Activities and can host live sessions with a PIN. Courses, classes, importing students, assignments, and the gradebook are for accounts an admin has given the Teacher role.',
+      noteTitle: 'Free and Personal Pro plans',
+      note: 'Every plan lets you create quizzes, host live sessions with a PIN, create classes or groups and assign work. The gradebook, list import, class live, courses and anti-cheating are part of Personal Pro. See your plan under Settings, Plan.',
       quiz: {
         title: 'Create a quiz',
         s1: 'Open Quizzes in the sidebar and select Create quiz. If your questions are in a file, select Import from file (JSON, UTF-8 CSV or .xlsx).',
@@ -189,7 +189,7 @@ export const gHelp = defineMessages(
     },
     learner: {
       noteTitle: 'Student accounts',
-      note: 'Your student account is created when your teacher imports the class list. An account you sign up for yourself is a personal account and cannot join classes until your school invites you as a learner.',
+      note: 'Your student account is created when your teacher imports the class list. An account you sign up for yourself can join a class right away with the code from your teacher.',
       activate: {
         title: 'Activate your account',
         s1: 'Open the email "Kích hoạt tài khoản Classail của bạn" and select the activation button. The link works for 7 days.',

@@ -1,6 +1,7 @@
 import type { Semester } from '@classail/contracts';
 import type {
   Classroom,
+  Organization,
   Quiz,
   Subject,
   SubjectQuiz,
@@ -8,8 +9,9 @@ import type {
 
 export const SUBJECTS_REPOSITORY = Symbol('SUBJECTS_REPOSITORY');
 
-/** Lớp sau khi xếp vào môn: kèm số người học đang học (removedAt null) và môn để dựng ClassSummary. */
+/** Lớp sau khi xếp vào môn: kèm chỗ chứa, số người học đang học (removedAt null) và môn để dựng ClassSummary. */
 export type AssignedClass = Classroom & {
+  org: Pick<Organization, 'name' | 'kind'>;
   _count: { members: number };
   subject: Pick<Subject, 'id' | 'code'> | null;
 };
@@ -21,7 +23,11 @@ export type SubjectListItem = Subject & {
 
 /** Môn đầy đủ (F10): lớp kèm số người học, quiz trong kho kèm số câu. */
 export type SubjectWithContent = SubjectListItem & {
-  classes: (Classroom & { _count: { members: number } })[];
+  org: Pick<Organization, 'name' | 'kind'>;
+  classes: (Classroom & {
+    org: Pick<Organization, 'name' | 'kind'>;
+    _count: { members: number };
+  })[];
   quizzes: (SubjectQuiz & {
     quiz: Pick<Quiz, 'id' | 'title' | 'status' | 'updatedAt' | 'ownerId'> & {
       _count: { questions: number };

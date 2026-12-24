@@ -44,6 +44,7 @@ import {
 import { quizApi } from './quizApi';
 import { subjectApi } from './subjectApi';
 import { liveApi } from '../live/api';
+import { usePlan, usePlanDialog } from '../../lib/plan';
 import { common, useT } from '@classail/web-core/i18n';
 import { eSubject } from '../../lib/i18n/messages/e-subject';
 
@@ -83,6 +84,8 @@ export default function SubjectDetail() {
     DEFAULT_ASSIGNMENT_SETTINGS,
   );
   const [showAssignErrors, setShowAssignErrors] = useState(false);
+  const { allows } = usePlan();
+  const introduce = usePlanDialog((x) => x.open);
   const t = useT(eSubject);
   const tc = useT(common);
   const terms = TERMS.map((value) => ({
@@ -114,7 +117,22 @@ export default function SubjectDetail() {
     (quiz) => !subject?.quizzes.some((item) => item.id === quiz.id),
   );
 
+  // Môn cũ của tổ chức theo gói của tổ chức, môn khác theo gói cá nhân (RB-134, RB-135).
+  const canEdit = allows('SUBJECTS', subject);
+  /** Chạy `action`, hoặc giới thiệu gói khi gói chưa có môn học. */
+  const guarded = (action: () => void) => () =>
+    canEdit ? action() : introduce('SUBJECTS');
+  const liveClasses = classes.filter((item) => allows('CLASS_LIVE', item));
+  const antiCheatAllowed = allows(
+    'ANTI_CHEAT',
+    classes.find((item) => item.id === selectedClass),
+  );
+
   const open = (kind: Exclude<DialogKind, null>) => {
+    if (kind === 'live' && liveClasses.length === 0) {
+      introduce('CLASS_LIVE');
+      return;
+    }
     setError('');
     setAcademicYearError('');
     setDialog(kind);
@@ -130,7 +148,10 @@ export default function SubjectDetail() {
     if (kind === 'quiz') setSelectedQuiz(availableQuizzes[0]?.id ?? '');
     if (kind === 'assign' || kind === 'live') {
       setSelectedQuiz(subject?.quizzes[0]?.id ?? '');
-      setSelectedClass(classes[0]?.id ?? '');
+      setSelectedClass(
+        (kind === 'live' ? liveClasses : classes).find((c) => !c.archived)
+          ?.id ?? '',
+      );
       setAssignSettings(DEFAULT_ASSIGNMENT_SETTINGS);
       setShowAssignErrors(false);
     }
@@ -267,7 +288,10 @@ export default function SubjectDetail() {
       setError(t('detail.pickBoth'));
       return;
     }
-    const settings = toAssignmentSettings(assignSettings);
+    const settings = toAssignmentSettings({
+      ...assignSettings,
+      antiCheatOn: assignSettings.antiCheatOn && antiCheatAllowed,
+    });
     if (!settings) {
       setShowAssignErrors(true);
       return;
@@ -331,13 +355,17 @@ export default function SubjectDetail() {
       actions={
         subject && (
           <>
-            <Button variant="ghost" icon={Pencil} onClick={() => open('edit')}>
+            <Button
+              variant="ghost"
+              icon={Pencil}
+              onClick={guarded(() => open('edit'))}
+            >
               {tc('action.edit')}
             </Button>
             <Button
               variant="secondary"
               icon={Archive}
-              onClick={() => void archiveSubject()}
+              onClick={guarded(() => void archiveSubject())}
               disabled={busy}
             >
               {subject.archived ? t('detail.unarchive') : t('detail.archive')}
@@ -394,7 +422,7 @@ export default function SubjectDetail() {
                     size="sm"
                     variant="secondary"
                     icon={Plus}
-                    onClick={() => open('class')}
+                    onClick={guarded(() => open('class'))}
                     disabled={subject.archived}
                   >
                     {t('detail.createClass')}
@@ -453,7 +481,9 @@ export default function SubjectDetail() {
                                   size="sm"
                                   variant="secondary"
                                   disabled={subject.archived}
-                                  onClick={() => openExistingClass(item.id)}
+                                  onClick={guarded(() =>
+                                    openExistingClass(item.id),
+                                  )}
                                 >
                                   {t('detail.addToSubject')}
                                 </Button>
@@ -486,7 +516,7 @@ export default function SubjectDetail() {
                     size="sm"
                     variant="secondary"
                     icon={Plus}
-                    onClick={() => open('quiz')}
+                    onClick={guarded(() => open('quiz'))}
                     disabled={subject.archived || availableQuizzes.length === 0}
                   >
                     {t('detail.addQuiz')}
@@ -547,7 +577,7 @@ export default function SubjectDetail() {
                             title: quiz.title,
                           })}
                           disabled={subject.archived}
-                          onClick={() => void removeQuiz(quiz.id)}
+                          onClick={guarded(() => void removeQuiz(quiz.id))}
                         />
                       </div>
                     ))}
@@ -788,7 +818,7 @@ export default function SubjectDetail() {
           <SelectField
             label={t('detail.class')}
             value={selectedClass}
-            options={classes
+            options={(dialog === 'live' ? liveClasses : classes)
               .filter((item) => !item.archived)
               .map((item) => ({
                 value: item.id,
@@ -811,6 +841,7 @@ export default function SubjectDetail() {
               <AssignmentSettingsFields
                 value={assignSettings}
                 onChange={setAssignSettings}
+                antiCheatAllowed={antiCheatAllowed}
                 showErrors={showAssignErrors}
               />
             </div>

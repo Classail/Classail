@@ -5,6 +5,8 @@ import type { MeResponse, QuizDetail } from '@classail/contracts';
 import { tr, type MessageKey } from '@classail/web-core/i18n';
 import { dQuizHost } from '../../lib/i18n/messages/d-quiz-host';
 import { dAssignmentSettings } from '../../lib/i18n/messages/d-assignment-settings';
+import { usePlanDialog } from '../../lib/plan';
+import { plan } from '../../test/plan';
 import QuizHost from './QuizHost';
 
 const quizFn = jest.fn();
@@ -24,6 +26,7 @@ jest.mock('@classail/web-core/router', () => ({
 
 jest.mock('@classail/web-core/session', () => ({
   useMe: () => me,
+  useSession: { getState: () => ({ me }), setState: jest.fn() },
   canTeachClasses: (m: Partial<MeResponse> | null) => !!m?.canTeachClasses,
 }));
 
@@ -63,17 +66,17 @@ beforeEach(() => {
   classesFn.mockReset();
   apiMock.mockReset().mockResolvedValue({ id: 'assignment-1' });
   search = new URLSearchParams();
+  usePlanDialog.setState({ feature: null });
 });
 
 describe('QuizHost: danh sách lớp theo loại tài khoản', () => {
-  it('tài khoản cá nhân không gọi danh sách lớp và không báo lỗi tải (SCRUM-271)', async () => {
+  it('tài khoản quản trị tổ chức không gọi danh sách lớp và không báo lỗi tải (RB-43)', async () => {
     me = { canTeachClasses: false };
-    // Máy chủ từ chối GET /classes với tài khoản không dạy lớp trong tổ chức (ORG_ROLE_REQUIRED).
-    classesFn.mockRejectedValue(new Error('ORG_ROLE_REQUIRED'));
+    classesFn.mockRejectedValue(new Error('REGULAR_ACCOUNT_ONLY'));
     render(<QuizHost />);
 
     expect(
-      await screen.findByText(tr(dQuizHost, 'noClassesPersonal')),
+      await screen.findByText(tr(dQuizHost, 'openPin')),
     ).toBeInTheDocument();
     expect(classesFn).not.toHaveBeenCalled();
     expect(
@@ -81,8 +84,8 @@ describe('QuizHost: danh sách lớp theo loại tài khoản', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('giảng viên trong tổ chức vẫn thấy lớp để chọn', async () => {
-    me = { canTeachClasses: true };
+  it('gói Cá nhân Pro chọn được lớp để mở live', async () => {
+    me = { canTeachClasses: true, plan: plan('PRO') };
     classesFn.mockResolvedValue({
       data: [{ id: 'class-1', name: 'CSC10004 · Nhóm 2', memberCount: 31 }],
       meta: { page: 1, pageSize: 100, total: 1 },
@@ -95,8 +98,38 @@ describe('QuizHost: danh sách lớp theo loại tài khoản', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText(tr(dQuizHost, 'noClassesPersonal')),
+      screen.queryByText(tr(dQuizHost, 'classLiveMore')),
     ).not.toBeInTheDocument();
+  });
+
+  it('gói Miễn phí chỉ mở bằng PIN: lớp cá nhân ẩn, lớp cũ của tổ chức vẫn chọn được (RB-134, RB-135)', async () => {
+    me = { canTeachClasses: true, plan: plan('FREE') };
+    classesFn.mockResolvedValue({
+      data: [
+        {
+          id: 'class-1',
+          name: 'Ôn giải tích',
+          memberCount: 18,
+          orgName: null,
+        },
+        {
+          id: 'class-2',
+          name: 'CSC10004 · Nhóm 2',
+          memberCount: 31,
+          orgName: 'HCMUS',
+        },
+      ],
+      meta: { page: 1, pageSize: 100, total: 2 },
+    });
+    const user = userEvent.setup();
+    render(<QuizHost />);
+
+    expect(await screen.findByText('CSC10004 · Nhóm 2')).toBeInTheDocument();
+    expect(screen.queryByText('Ôn giải tích')).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: tr(dQuizHost, 'classLiveMore') }),
+    );
+    expect(usePlanDialog.getState().feature).toBe('CLASS_LIVE');
   });
 });
 
@@ -167,6 +200,25 @@ describe('QuizHost: giao bài kèm giới hạn thời gian và chống gian l�
         },
       },
     });
+  });
+
+  it('gói Miễn phí bấm Chống gian lận thì thấy giới thiệu gói, bài vẫn giao được không kèm chống gian lận (RB-134)', async () => {
+    me = { canTeachClasses: true, plan: plan('FREE') };
+    const user = userEvent.setup();
+    render(<QuizHost />);
+    const toggle = await screen.findByRole('switch', { name: ts('antiCheat') });
+    await user.click(toggle);
+    expect(usePlanDialog.getState().feature).toBe('ANTI_CHEAT');
+    expect(toggle).not.toBeChecked();
+    await user.click(
+      screen.getByRole('button', { name: tr(dQuizHost, 'assign') }),
+    );
+    expect(apiMock).toHaveBeenCalledWith(
+      '/assignments',
+      expect.objectContaining({
+        body: expect.objectContaining({ antiCheat: null }),
+      }),
+    );
   });
 
   it('số phút ngoài 1 đến 300 thì báo lỗi, không gọi API', async () => {
