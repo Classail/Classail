@@ -12,7 +12,7 @@ Classail là **tool** LTI 1.3; Moodle, Canvas, Blackboard, Brightspace… là **
 | Địa chỉ     | LMS đội vận hành thêm: `http` hoặc `https`                                                | Chỉ `https` công khai, kiểm ở mỗi lần gọi (mục 3)            |
 | Khoá ký     | LMS đội vận hành thêm: khoá chung `…/lti/jwks`                                            | Khoá riêng của người khai báo, `…/lti/jwks/{id}` (mục 3)     |
 
-LMS tự khai báo không được tin về danh tính vì người khai báo kiểm soát khoá ký: họ dựng được một LMS gửi email hay `sub` của bất kỳ ai. Màn khai báo và màn xác nhận trên web chưa có; hiện dùng qua API.
+LMS tự khai báo không được tin về danh tính vì người khai báo kiểm soát khoá ký: họ dựng được một LMS gửi email hay `sub` của bất kỳ ai. Trên web, khai báo LMS ở hộp **Cài đặt**, mục **Tích hợp LMS** (`LmsSection`: hướng dẫn thêm công cụ theo Moodle, Canvas, LMS khác, ba địa chỉ để dán, form, sửa, tắt, xoá); chưa có gói Pro thì mục này giới thiệu tính năng. Người mở bài đi qua trang `/lti/launch` (`LmsLaunch`): đăng nhập, xác nhận nối ở lần đầu, báo khi sai tài khoản. Mã lần mở (`#l=…`) giữ trong `sessionStorage` của tab để qua được bước đăng nhập, đăng ký, và bị xoá khi mở xong hay hết hạn.
 
 ## 1. Chuẩn bị máy chủ (một lần cho mỗi môi trường)
 

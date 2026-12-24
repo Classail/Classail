@@ -10,6 +10,7 @@ export const aAccount = defineMessages(
       section: {
         account: 'Tài khoản',
         plan: 'Gói',
+        lms: 'Tích hợp LMS',
         appearance: 'Giao diện',
         language: 'Ngôn ngữ',
         privacy: 'Quyền riêng tư',
@@ -146,6 +147,7 @@ export const aAccount = defineMessages(
       section: {
         account: 'Account',
         plan: 'Plan',
+        lms: 'LMS integration',
         appearance: 'Appearance',
         language: 'Language',
         privacy: 'Privacy',

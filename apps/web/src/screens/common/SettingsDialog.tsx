@@ -8,6 +8,7 @@ import {
   Languages,
   LogOut,
   Package,
+  Plug,
   ShieldCheck,
   SunMoon,
   User,
@@ -53,6 +54,7 @@ import {
 } from '../../routes';
 import { AppVersion } from '../../components/AppVersion';
 import { AccountPrivacyControls } from './AccountPrivacyControls';
+import { LmsSection } from './LmsSection';
 import { PlanSection } from './PlanSection';
 import { FEATURES } from '../../lib/features';
 
@@ -62,6 +64,7 @@ const orgRoleLabel = (role: OrgRole) => tr(aAccount, `account.orgRole.${role}`);
 const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
   account: User,
   plan: Package,
+  lms: Plug,
   appearance: SunMoon,
   language: Languages,
   privacy: ShieldCheck,
@@ -69,7 +72,7 @@ const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
 
 /**
  * C-07 Cài đặt (thay trang Tài khoản cũ): hộp thoại dùng chung cho mọi vai trò, gắn một lần ở Providers.
- * Danh sách mục bên trái (Tài khoản, Gói, Giao diện, Ngôn ngữ, Quyền riêng tư); dưới 768px hộp phủ cả màn hình
+ * Danh sách mục bên trái (Tài khoản, Gói, Tích hợp LMS, Giao diện, Ngôn ngữ, Quyền riêng tư); dưới 768px hộp phủ cả màn hình
  * và các mục thành hàng tab cuộn ngang. Mở bằng `useSettingsDialog().open(mục)` hoặc `?settings=<mục>`.
  */
 export function SettingsDialog() {
@@ -145,9 +148,11 @@ function SettingsModal({ section }: { section: SettingsSection }) {
   }, [pathname, close]);
 
   const label = (id: SettingsSection) => t(`settings.section.${id}`);
-  // Tài khoản quản trị tổ chức không có gói cá nhân (RB-43).
+  // Tài khoản quản trị tổ chức không có gói cá nhân (RB-43), nên cũng không tự nối LMS.
   const hasPlan = !!useMe()?.plan;
-  const sections = SETTINGS_SECTIONS.filter((id) => id !== 'plan' || hasPlan);
+  const sections = SETTINGS_SECTIONS.filter(
+    (id) => hasPlan || (id !== 'plan' && id !== 'lms'),
+  );
   // Vùng cuộn không phải flex: để các thẻ bên trong giữ chiều cao thật, không bị co lại rồi tự hiện thanh cuộn.
   const body = (
     <div
@@ -322,6 +327,8 @@ function SectionBody({ section }: { section: SettingsSection }) {
           <AccountPrivacyControls email={me.email} />
         ) : section === 'plan' && me.plan ? (
           <PlanSection plan={me.plan} />
+        ) : section === 'lms' && me.plan ? (
+          <LmsSection />
         ) : (
           <AccountBody me={me} />
         )

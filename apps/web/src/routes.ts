@@ -8,6 +8,7 @@ export const SETTINGS_PARAM = 'settings';
 export const SETTINGS_SECTIONS = [
   'account',
   'plan',
+  'lms',
   'appearance',
   'language',
   'privacy',
@@ -26,6 +27,7 @@ export const P = {
   login: (returnTo?: string) =>
     returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : '/login', // C-04
   register: '/register', // C-02
+  ltiLaunch: '/lti/launch',
   /** Đăng ký rồi xác minh email xong thì về `returnTo` (Chơi quiz công khai, RB-129). */
   registerFor: (returnTo: string) =>
     `/register?returnTo=${encodeURIComponent(returnTo)}`,
