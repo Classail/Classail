@@ -62,10 +62,28 @@ Giới hạn: Google không cam kết ảnh luôn hiện, và cách này chủ y
 
 ## 2. Cấu hình trên trang Supabase
 
+### 2a. Địa chỉ gửi theo môi trường
+
+Staging dùng địa chỉ gửi riêng để nhìn hộp thư là phân biệt được thư thử với thư thật (chủ dự án chốt 24/12/2026):
+
+| Mục trong SMTP Settings               | Production                | Staging                            |
+| ------------------------------------- | ------------------------- | ---------------------------------- |
+| Sender email                          | `no-reply@classail.live`  | `no-reply-staging@classail.live`   |
+| Sender name                           | Classail                  | Classail Staging                   |
+| Khoá API Resend (ô Password)          | Khoá riêng của production | Khoá riêng, tên `classail-staging` |
+| Avatar trong Gmail                    | Logo buồm bốn ô (mục 1c)  | Chữ cái đầu, không gắn logo        |
+| Tài khoản Google, quy tắc chuyển tiếp | Có, phải giữ              | Không cần                          |
+
+- Resend xác minh theo tên miền, nên địa chỉ của staging không cần thêm bản ghi DNS. Khoá API chỉ cần quyền **Sending access** cho `classail.live`; tách khoá để thu hồi được một bên mà không ảnh hưởng bên kia.
+- Hai môi trường dùng cùng tài khoản Resend thì chung hạn mức thư. Đặt Rate Limits của Supabase staging thấp (ví dụ 20 thư mỗi giờ) và không thử kích hoạt cả lớp trên staging, để production không hết lượt.
+- Không gửi từ staging tới địa chỉ không có thật: thư bị trả lại nhiều làm giảm uy tín của `classail.live`, thư production dễ vào thư rác hơn.
+
+### 2b. Các bước
+
 Làm cho từng dự án (dev, staging, release):
 
-1. **Authentication → Emails → SMTP Settings:** bật Custom SMTP, điền host, cổng, tài khoản, mật khẩu, tên người gửi "Classail", địa chỉ gửi (ví dụ `no-reply@<tên miền>`).
-2. **Authentication → Rate Limits:** tăng giới hạn email mỗi giờ (ví dụ 100) sau khi bật SMTP riêng.
+1. **Authentication → Emails → SMTP Settings:** bật Custom SMTP, điền host, cổng, tài khoản, mật khẩu, tên người gửi "Classail", địa chỉ gửi theo bảng ở mục 2a.
+2. **Authentication → Rate Limits:** tăng giới hạn email mỗi giờ (production ví dụ 100, staging ví dụ 20) sau khi bật SMTP riêng.
 3. **Authentication → URL Configuration:** Site URL là địa chỉ web; Redirect URLs thêm `<địa chỉ web>/**`. Supabase chỉ nhận `redirectTo` có trong danh sách này, so khớp cả đường dẫn, nên chỉ có `<địa chỉ web>/` là chưa đủ. Các đường dẫn đang dùng:
    - `/activate/{token}`: email kích hoạt (API, mẫu Invite user và Magic link);
    - `/login`: xác minh email khi tự đăng ký và gửi lại (web, mẫu Confirm signup);
