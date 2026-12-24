@@ -32,7 +32,7 @@ Lấy từ lời người dùng, ảnh họ gửi hoặc issue gốc. Thiếu m�
 | Thực tế               | điều đã xảy ra, chữ báo lỗi nguyên văn                                                                                               |
 | Bằng chứng            | ảnh, video; request, mã lỗi (`status`, `code`, `detail`) nếu có                                                                      |
 
-Commit đang chạy trên staging: lần chạy gần nhất của workflow `deploy-staging` (`gh run list --workflow deploy-staging -L 1`), nếu có `gh`. Không lấy được thì ghi "Không rõ".
+Commit đang chạy trên staging: trường `commit` của `https://api-staging.classail.live/api/v1/health`. Không lấy được thì ghi "Không rõ".
 
 ## 2. Bỏ qua phần không phải lỗi
 
