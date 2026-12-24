@@ -14,6 +14,36 @@ export const gLti = defineMessages(
       sessionFailed:
         'Không nhận được phiên đăng nhập từ LMS. Quay lại LMS và mở lại hoạt động.',
       loadFailed: 'Không tải được tài khoản Classail.',
+      selfLogin: {
+        title: 'Đăng nhập Classail để mở bài',
+        text: 'Bạn vừa mở một bài từ LMS. Đăng nhập xong bài tự mở.',
+        login: 'Đăng nhập',
+        register: 'Tạo tài khoản',
+        hint: 'Dùng email nào cũng được. Lần đầu, Classail hỏi bạn trước khi nối với tài khoản trên LMS.',
+      },
+      confirm: {
+        title: 'Hai tài khoản này đều là của bạn?',
+        onLms: 'Trên {platform}',
+        noName: 'LMS không gửi tên',
+        course: 'Khoá học {course}',
+        onClassail: 'Trên Classail',
+        text: 'Điểm bài làm sẽ gửi về đúng người dùng {lms} này. Classail chỉ hỏi một lần.',
+        textTeacher:
+          'Lần sau mở từ {lms} sẽ vào thẳng tài khoản này. Classail chỉ hỏi một lần.',
+        yes: 'Đúng, nối và mở bài',
+        yesTeacher: 'Đúng, nối tài khoản',
+        opening: 'Đang mở…',
+        hint: 'Tên trên {lms} không phải bạn? Đóng trang này và đăng nhập lại {lms}.',
+      },
+      mismatch: {
+        title: 'Bài này đã nối với tài khoản Classail khác',
+        signedIn: 'Đang đăng nhập Classail',
+        hint: 'Tên trên LMS không phải bạn? Đăng nhập lại LMS rồi mở lại hoạt động.',
+        login: 'Đăng nhập tài khoản khác',
+        home: 'Về trang chủ Classail',
+      },
+      otherAccount: 'Dùng tài khoản Classail khác',
+      retry: 'Thử lại',
     },
     deepLink: {
       title: 'Chọn bài Classail cho hoạt động',
@@ -45,9 +75,39 @@ export const gLti = defineMessages(
       sessionFailed:
         "We didn't get a sign-in from your LMS. Go back and open the activity again.",
       loadFailed: "Couldn't load your Classail account.",
+      selfLogin: {
+        title: 'Sign in to Classail to open the assignment',
+        text: 'You just opened an assignment from your LMS. It opens as soon as you sign in.',
+        login: 'Sign in',
+        register: 'Create an account',
+        hint: 'Any email works. The first time, Classail asks before linking your LMS account.',
+      },
+      confirm: {
+        title: 'Are both of these accounts yours?',
+        onLms: 'On {platform}',
+        noName: "Your LMS didn't send a name",
+        course: 'Course: {course}',
+        onClassail: 'On Classail',
+        text: 'Your grades will be sent to this {lms} user. Classail only asks once.',
+        textTeacher:
+          'Next time you open Classail from {lms}, you go straight to this account. Classail only asks once.',
+        yes: 'Yes, link and open',
+        yesTeacher: 'Yes, link accounts',
+        opening: 'Opening…',
+        hint: 'Not your name on {lms}? Close this page and sign in to {lms} again.',
+      },
+      mismatch: {
+        title: 'This is linked to another Classail account',
+        signedIn: 'Signed in to Classail as',
+        hint: 'Not your name on the LMS? Sign in to the LMS again, then reopen the activity.',
+        login: 'Sign in with another account',
+        home: 'Go to the Classail home page',
+      },
+      otherAccount: 'Use another Classail account',
+      retry: 'Try again',
     },
     deepLink: {
-      title: 'Choose an Classail assignment for this activity',
+      title: 'Choose a Classail assignment for this activity',
       course: 'Course on {platform}: {course}',
       loading: 'Loading open assignments…',
       missing:

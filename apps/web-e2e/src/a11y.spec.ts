@@ -78,6 +78,20 @@ test('a11y: Cài đặt, mục Gói (ha)', async ({ context, page }, info) => {
   expect(await seriousViolations(page, info)).toEqual([]);
 });
 
+test('a11y: Cài đặt, mục Tích hợp LMS (ha)', async ({
+  context,
+  page,
+}, info) => {
+  await loginAs(context, 'ha');
+  await page.goto('/quizzes?settings=lms');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Địa chỉ của Classail')).toBeVisible();
+  expect(await seriousViolations(page, info)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Thêm LMS' }).click();
+  await expect(dialog.getByLabel('Platform ID')).toBeVisible();
+  expect(await seriousViolations(page, info)).toEqual([]);
+});
+
 // Menu, tab và drawer ☰ dựng trên React Aria (ADR-0011): đi được bằng bàn phím, Esc trả con trỏ về nút mở, quét axe
 // cả lúc menu, drawer đang mở (bảng nổi gắn ở cuối trang nên lần quét trang đóng không thấy).
 test.describe('bàn phím: menu, tab và drawer', () => {
