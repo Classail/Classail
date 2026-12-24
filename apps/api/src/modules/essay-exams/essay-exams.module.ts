@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PlatformSystemModule } from '../platform-system/platform-system.module';
 import { EssayExamsController } from './essay-exams.controller';
 import {
   PAPER_SHEET_IMAGE_STORE,
@@ -17,6 +18,7 @@ import { ESSAY_EXAMS_REPOSITORY } from './essay-exams.repository';
 import { EssayExamsService } from './essay-exams.service';
 
 @Module({
+  imports: [PlatformSystemModule],
   controllers: [EssayExamsController],
   providers: [
     EssayExamsService,

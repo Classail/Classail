@@ -444,6 +444,7 @@ async function setup() {
   };
   // Gói của tổ chức (F69): mặc định cho tạo; test hạn mức đặt mockRejectedValue.
   const plans = {
+    requireFeature: jest.fn().mockResolvedValue(undefined),
     assertCanCreate: jest.fn().mockResolvedValue(undefined),
     usageOf: jest.fn(),
   };
@@ -1318,6 +1319,22 @@ describe('LiveService', () => {
         ),
       ).rejects.toMatchObject({ code: 'PLAN_LIMIT_REACHED' });
       expect(plans.assertCanCreate).toHaveBeenCalledWith(HA.id, 'live');
+      expect(createSession).not.toHaveBeenCalled();
+
+      // Gói không có live lớp thì chặn trước khi xét số phiên (RB-134).
+      plans.requireFeature.mockRejectedValueOnce(
+        new AppError('PLAN_FEATURE_REQUIRED', 'Cần gói Cá nhân Pro.'),
+      );
+      await expect(
+        service.create(HA, {
+          quizId: session().quizId,
+          kind: 'CLASS',
+          classId: classroom.id,
+          advanceMode: 'TEACHER',
+          questionDuration: 30,
+        }),
+      ).rejects.toMatchObject({ code: 'PLAN_FEATURE_REQUIRED' });
+      expect(plans.requireFeature).toHaveBeenCalledWith(HA.id, 'CLASS_LIVE');
       expect(createSession).not.toHaveBeenCalled();
     });
     it('live mở tự do không kiểm gói của tổ chức', async () => {

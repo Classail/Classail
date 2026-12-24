@@ -54,6 +54,8 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 | TC-CLS-046 | Màn Chọn người, chia nhóm trên web                                          | BR-TEA-23, RB-94, NFR-05                         | P3      | Web e2e  | Ứng viên |
 | TC-CLS-047 | Nhật ký thao tác của lớp                                                    | RB-69, NFR-07                                    | P2      | API e2e  | Ứng viên |
 | TC-CLS-048 | Trang lớp và bảng điểm ở màn hẹp, bằng bàn phím                             | NFR-05                                           | P3      | Kiểm tay | Kiểm tay |
+| TC-CLS-049 | Gói Miễn phí: chặn tính năng Pro, lớp thứ 4 và người học vượt hạn mức       | AC-60, AC-61, RB-125, RB-134                     | P1      | API e2e  | Đã có    |
+| TC-CLS-050 | Gán Cá nhân Pro, rồi Pro hết hạn quá 7 ngày                                 | AC-61, RB-125, RB-126                            | P1      | API e2e  | Đã có    |
 
 ## TC-CLS-001: Tạo lớp sinh mã tham gia
 
@@ -933,6 +935,42 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
   - Bước 1: không tràn ngang trang; bảng điểm cuộn ngang trong vùng riêng; nút "Vào lớp" có nhãn.
   - Bước 2: mọi thao tác làm được bằng bàn phím, tiêu điểm nhìn thấy được, Esc đóng hộp thoại.
   - Bước 3: bảng có tiêu đề "Bảng điểm CSC10004 · Nhóm 2"; trạng thái "Đã kích hoạt", "Chưa kích hoạt", "Đã rời lớp" đọc bằng chữ, không chỉ bằng màu.
+
+## TC-CLS-049: Gói Miễn phí chặn tính năng Pro, lớp thứ 4 và người học vượt hạn mức
+
+- Đối chiếu: AC-60, AC-61, RB-125, RB-134
+- Ưu tiên: P1
+- Loại: Phân quyền
+- Mức: API e2e
+- Tự động: Đã có: `apps/api-e2e/src/classes/personal-class.spec.ts` ("gói Miễn phí: tính năng Pro bị chặn, lớp thứ 4 bị chặn kèm hạn mức 3 lớp"; "đủ người học theo gói thì người mới nhận CLASS_FULL"); `apps/api/src/modules/platform-system/plans.service.spec.ts`
+- Tiền điều kiện: Khoa (`khoa.nd@hcmus.edu.vn`) chưa gán gói, có 2 lớp.
+- Bước:
+  1. Khoa `GET /me`.
+  2. Khoa mở bảng điểm, tải Excel, xem trước và nhập danh sách, thêm một sinh viên, tạo môn, tạo trò chơi, giao bài có bật "Ghi nhận rời trang".
+  3. Khoa tạo lớp thứ ba, rồi lớp thứ tư.
+  4. Chủ lớp đã đủ người học theo gói; Đạt nhập mã lớp; Yến (đang học lớp khác của Khoa) nhập cùng mã.
+- Kết quả mong đợi:
+  - Bước 1: `plan.code` là `personal-free`, hạn mức 3 lớp, 50 người học.
+  - Bước 2: mọi yêu cầu trả `403 PLAN_FEATURE_REQUIRED`.
+  - Bước 3: lớp thứ ba `201`; lớp thứ tư `422 PLAN_LIMIT_REACHED`, câu báo nêu "tối đa 3 lớp".
+  - Bước 4: Đạt nhận `422 CLASS_FULL` kèm câu báo cho chủ lớp; Yến vào được.
+
+## TC-CLS-050: Gán Cá nhân Pro, rồi Pro hết hạn quá 7 ngày
+
+- Đối chiếu: AC-61, RB-125, RB-126
+- Ưu tiên: P1
+- Loại: Chức năng
+- Mức: API e2e
+- Tự động: Đã có: `apps/api-e2e/src/classes/personal-class.spec.ts` ("được gán Cá nhân Pro thì tạo được lớp thứ 4, lớp cũ có ngay bảng điểm"; "Pro hết hạn quá 7 ngày")
+- Tiền điều kiện: Khoa đang ở gói Miễn phí, có 3 lớp; quản trị nền tảng `vanhanh@hcmus.edu.vn`.
+- Bước:
+  1. Khoa tự gọi `POST /platform-admin/accounts/{id}/subscriptions`; quản trị gán gói tổ chức cho Khoa.
+  2. Quản trị gán Cá nhân Pro không hết hạn. Khoa tạo lớp thứ tư, mở bảng điểm lớp đầu tiên.
+  3. Quản trị gán Cá nhân Pro đã hết hạn 8 ngày trước. Khoa mở bảng điểm, tải Excel, tạo lớp, mở live lớp, giao bài cho lớp cũ.
+- Kết quả mong đợi:
+  - Bước 1: `403 PLATFORM_ADMIN_ONLY`; `400 VALIDATION_FAILED`.
+  - Bước 2: lớp thứ tư tạo được, bảng điểm mở được.
+  - Bước 3: bảng điểm và Excel `200`; tạo lớp `422 PLAN_LIMIT_REACHED`; live lớp `403 PLAN_FEATURE_REQUIRED`; giao bài `201`.
 
 ## Ngoài phạm vi
 

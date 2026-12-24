@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PlatformSystemModule } from '../platform-system/platform-system.module';
 import {
   PAPER_SHEET_IMAGE_STORE,
   SupabasePaperSheetImageStore,
@@ -10,6 +11,7 @@ import { GAMES_REPOSITORY } from './games.repository';
 import { GamesService } from './games.service';
 
 @Module({
+  imports: [PlatformSystemModule],
   controllers: [GamesController],
   providers: [
     GamesService,

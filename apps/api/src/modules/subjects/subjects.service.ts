@@ -10,6 +10,7 @@ import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { newClassCode } from '../classes/classes.service';
+import { PlansService } from '../platform-system/plans.service';
 import type {
   AddSubjectQuizzesDto,
   AssignClassToSubjectDto,
@@ -31,6 +32,8 @@ import {
  * Use case của môn học và kho quiz theo môn (F10, SCRUM-145; BRD v0.7 BR-TEA-11, RB-54, RB-55).
  * Môn thuộc người tạo và nằm trong không gian cá nhân của họ (RB-122), không cần tổ chức hay vai trò (RB-46). Mẫu viết
  * hàm: list().
+ * Môn học và học kỳ là tính năng SUBJECTS của gói (RB-134): thiếu thì mọi thao tác ghi trả PLAN_FEATURE_REQUIRED; xem
+ * danh sách và chi tiết vẫn được để dữ liệu cũ không mất khi gói hết hạn (RB-126).
  * Lớp "Chưa phân loại" là lớp có subjectId null: GET /classes?subjectId=none (classes cũng thuộc F10).
  */
 @Injectable()
@@ -40,6 +43,7 @@ export class SubjectsService {
     private readonly repo: SubjectsRepository,
     private readonly policy: SubjectsPolicy,
     private readonly clock: ClockService,
+    private readonly plans: PlansService,
   ) {}
 
   /**
@@ -69,6 +73,8 @@ export class SubjectsService {
    * Quy tắc: tài khoản thường; môn nằm trong không gian cá nhân của người gọi, tự tạo khi chưa có (RB-122); mã môn đã có ở môn khác của người gọi (kể cả môn lưu trữ) thì SUBJECT_CODE_TAKEN.
    */
   async create(user: AuthUser, dto: CreateSubjectDto): Promise<SubjectDetail> {
+    this.policy.assertRegular(user);
+    await this.plans.requireAccountFeature(user.id, 'SUBJECTS', true);
     const orgId = await this.personalSpace(user);
     if (await this.repo.findByCode(user.id, dto.code))
       throw new AppError('SUBJECT_CODE_TAKEN', 'Mã môn đã được sử dụng.');
@@ -104,7 +110,7 @@ export class SubjectsService {
     subjectId: string,
     dto: UpdateSubjectDto,
   ): Promise<SubjectDetail> {
-    const subject = await this.findOwned(user, subjectId);
+    const subject = await this.findEditable(user, subjectId);
     if (dto.code && dto.code !== subject.code) {
       const duplicate = await this.repo.findByCode(user.id, dto.code);
       if (duplicate && duplicate.id !== subject.id)
@@ -136,7 +142,7 @@ export class SubjectsService {
     subjectId: string,
     dto: AddSubjectQuizzesDto,
   ): Promise<SubjectDetail> {
-    const subject = await this.findOwned(user, subjectId);
+    const subject = await this.findEditable(user, subjectId);
     this.assertNotArchived(subject.archivedAt !== null);
     const quizIds = [...new Set(dto.quizIds)];
     const ownedQuizIds = await this.repo.findOwnedQuizIds(user.id, quizIds);
@@ -152,7 +158,7 @@ export class SubjectsService {
     subjectId: string,
     quizId: string,
   ): Promise<void> {
-    const subject = await this.findOwned(user, subjectId);
+    const subject = await this.findEditable(user, subjectId);
     this.assertNotArchived(subject.archivedAt !== null);
     await this.repo.removeQuiz(subjectId, quizId);
   }
@@ -160,6 +166,7 @@ export class SubjectsService {
   /**
    * POST /subjects/{id}/classes — tạo lớp mới của môn (F10).
    * Quy tắc: môn lưu trữ thì SUBJECT_ARCHIVED; mã lớp sinh như ClassesService (generateClassCode, thử lại khi trùng);
+   * đủ số lớp chưa lưu trữ theo gói cá nhân thì PLAN_LIMIT_REACHED (RB-125);
    * copyLiveFormFromClassId phải là lớp của người gọi cùng môn (NOT_OWNER, CLASS_NOT_FOUND), chép liveForm.
    */
   async createClass(
@@ -167,7 +174,7 @@ export class SubjectsService {
     subjectId: string,
     dto: CreateSubjectClassDto,
   ): Promise<ClassSummary> {
-    const subject = await this.findOwned(user, subjectId);
+    const subject = await this.findEditable(user, subjectId);
     this.assertNotArchived(subject.archivedAt !== null);
     let liveForm: unknown = null;
     if (dto.copyLiveFormFromClassId) {
@@ -179,6 +186,7 @@ export class SubjectsService {
     }
     // Lớp mới luôn nằm trong không gian cá nhân, kể cả khi môn là môn cũ trong một tổ chức (RB-122, RB-135).
     const orgId = await this.personalSpace(user);
+    await this.plans.assertCanCreate(orgId, 'class');
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
         const classroom = await this.repo.createClass({
@@ -217,7 +225,7 @@ export class SubjectsService {
     classId: string,
     dto: AssignClassToSubjectDto,
   ): Promise<ClassSummary> {
-    const subject = await this.findOwned(user, subjectId);
+    const subject = await this.findEditable(user, subjectId);
     this.assertNotArchived(subject.archivedAt !== null);
     const classroom = await this.repo.findClassById(classId);
     if (!classroom)
@@ -254,6 +262,16 @@ export class SubjectsService {
       throw new AppError('SUBJECT_NOT_FOUND', 'Không tìm thấy môn học.');
     this.policy.assertOwner(user, subject);
     this.policy.assertRegular(user, subject.orgId);
+    return subject;
+  }
+
+  /** findOwned cho thao tác ghi: gói của chỗ chứa môn phải có SUBJECTS (RB-134, RB-135). */
+  private async findEditable(
+    user: AuthUser,
+    subjectId: string,
+  ): Promise<SubjectWithContent> {
+    const subject = await this.findOwned(user, subjectId);
+    await this.plans.requireFeature(subject.orgId, 'SUBJECTS');
     return subject;
   }
 

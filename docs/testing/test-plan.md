@@ -96,11 +96,11 @@ Dữ liệu mẫu chỉ dùng HCMUS theo seed (`apps/api/prisma/seed.ts`): email
 | [soan-quiz.md](test-cases/soan-quiz.md)                       | Soạn và xuất bản quiz, 8 dạng câu                | 46    | 17  | 23    | 1        | 18       | 4        | 0   |
 | [live.md](test-cases/live.md)                                 | Quiz trực tiếp                                   | 49    | 26  | 33    | 0        | 14       | 2        | 0   |
 | [bai-tu-lam.md](test-cases/bai-tu-lam.md)                     | Bài tự làm, giao bài, theo dõi                   | 47    | 26  | 17    | 2        | 26       | 2        | 0   |
-| [lop-mon.md](test-cases/lop-mon.md)                           | Lớp, môn, bảng điểm                              | 48    | 26  | 25    | 0        | 21       | 2        | 0   |
+| [lop-mon.md](test-cases/lop-mon.md)                           | Lớp, môn, bảng điểm                              | 50    | 28  | 27    | 0        | 21       | 2        | 0   |
 | [cong-khai-kiem-duyet.md](test-cases/cong-khai-kiem-duyet.md) | Quiz công khai, kiểm duyệt, quản trị nền tảng    | 49    | 19  | 21    | 0        | 27       | 1        | 0   |
 | [phi-chuc-nang.md](test-cases/phi-chuc-nang.md)               | Bảo mật, realtime, trợ năng, hiệu năng, vận hành | 47    | 33  | 18    | 1        | 14       | 12       | 2   |
 | [ky-thuat.md](test-cases/ky-thuat.md)                         | Hợp đồng API, database, CI/CD                    | 48    | 20  | 17    | 3        | 10       | 12       | 6   |
-| Tổng                                                          |                                                  | 425   | 203 | 188   | 8        | 175      | 45       | 9   |
+| Tổng                                                          |                                                  | 427   | 205 | 190   | 8        | 175      | 45       | 9   |
 
 ## 5. Môi trường và dữ liệu
 

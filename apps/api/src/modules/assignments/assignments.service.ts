@@ -65,6 +65,19 @@ import {
   type AssignmentWithProgress,
 } from './assignments.repository';
 
+/** Có bật mục nào của chống gian lận không (RB-107); mọi mục đều tắt thì không phải dùng tính năng Pro. */
+function usesAntiCheat(s: CreateAssignmentDto['antiCheat']): boolean {
+  return (
+    !!s &&
+    (s.detectLeavePage ||
+      s.requireFullscreen ||
+      s.blockCopy ||
+      s.blurOnLeave ||
+      s.watermark ||
+      s.maxViolations !== null)
+  );
+}
+
 /**
  * Bài giao: MỞ → ĐÓNG, giáo viên đóng thủ công (RB-12); mở lại bài đã đóng ĐÓNG → MỞ qua update() (RB-105).
  * close() chỉ OPEN → CLOSED. Chuyển sai: ASSIGNMENT_CLOSED.
@@ -113,6 +126,8 @@ export class AssignmentsService {
    * - Giao bằng link (classId null): danh sách được giao rỗng lúc giao; ai có link bắt đầu làm thì được thêm vào (startAttempt).
    * - Chụp câu hỏi của quiz thành QuestionSnapshot[] theo position (RB-04); title lấy tên quiz; openedAt = clock.now().
    * - Giao lại cùng quiz tạo hoạt động độc lập (RB-11). Tạo bài và danh sách trong một giao dịch (repo.create).
+   * - Bật chống gian lận (ít nhất một mục) cần tính năng ANTI_CHEAT của gói: giao lớp xét gói của chỗ chứa lớp, giao bằng
+   *   link xét gói của người giao; thiếu thì PLAN_FEATURE_REQUIRED (RB-134). Bài đã giao giữ cài đặt tới khi đóng (RB-126).
    * - Giao lớp khi gói của tổ chức READ_ONLY thì PLAN_READ_ONLY (RB-117); giao bằng link không thuộc tổ chức nên không kiểm.
    * - timeLimitMinutes (RB-109) và antiCheat (RB-107) chụp vào bài lúc giao, không sửa sau; thiếu là null.
    */
@@ -133,6 +148,12 @@ export class AssignmentsService {
       await this.plans.assertCanCreate(classroom.orgId, 'class', 0);
     } else {
       this.policy.assertCanAssign(user);
+    }
+
+    if (usesAntiCheat(dto.antiCheat)) {
+      if (classroom)
+        await this.plans.requireFeature(classroom.orgId, 'ANTI_CHEAT');
+      else await this.plans.requireAccountFeature(user.id, 'ANTI_CHEAT');
     }
 
     const quiz = await this.repo.findQuizForSnapshot(dto.quizId);

@@ -1,7 +1,9 @@
 import { Workbook } from 'exceljs';
+import { PlansService } from '../platform-system/plans.service';
 import { GradebookPrismaRepository } from './gradebook.prisma-repository';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { Test } from '@nestjs/testing';
+import { AppError } from '../../common/errors/app-error';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
   average10,
@@ -77,13 +79,18 @@ async function setup() {
     listMyPublishedActivities: jest.fn(),
     listMyClasses: jest.fn(),
   } satisfies Record<keyof GradebookRepository, jest.Mock>;
+  // Gói của chỗ chứa (RB-134): mặc định có đủ tính năng; test chặn đặt mockRejectedValue.
+  const plans = {
+    requireFeature: jest.fn().mockResolvedValue(undefined),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       GradebookService,
       { provide: GRADEBOOK_REPOSITORY, useValue: repo },
+      { provide: PlansService, useValue: plans },
     ],
   }).compile();
-  return { service: moduleRef.get(GradebookService), repo };
+  return { service: moduleRef.get(GradebookService), repo, plans };
 }
 
 describe('GradebookService', () => {
@@ -113,6 +120,23 @@ describe('GradebookService', () => {
       cells: [{ grade10: 4 }, null],
     });
     expect(average10([null, null])).toBeNull();
+  });
+
+  it('gói không có Bảng điểm thì chặn, hỏi quyền xem để gói Pro đã hết ân hạn vẫn đọc được (RB-126, RB-134)', async () => {
+    const { service, repo, plans } = await setup();
+    repo.findClass.mockResolvedValue(CLASS);
+    plans.requireFeature.mockRejectedValueOnce(
+      new AppError('PLAN_FEATURE_REQUIRED', 'Cần gói Cá nhân Pro.'),
+    );
+    await expect(service.getClassGradebook(HA, CLASS.id)).rejects.toMatchObject(
+      { code: 'PLAN_FEATURE_REQUIRED' },
+    );
+    expect(plans.requireFeature).toHaveBeenCalledWith(
+      CLASS.orgId,
+      'GRADEBOOK',
+      'read',
+    );
+    expect(repo.listStudents).not.toHaveBeenCalled();
   });
 
   it('chỉ chủ lớp xem bảng điểm, kể cả khi đã mất vai trò Giảng viên (RB-19, RB-46, AC-73)', async () => {

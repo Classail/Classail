@@ -83,7 +83,10 @@ export interface NewEssayPage {
 
 /** Bài làm cần gợi ý điểm: bài thi (câu, rubric, bật AI) và các câu trả lời. */
 export type ScriptForGrading = EssayScript & {
-  exam: EssayExam & { questions: EssayQuestion[] };
+  exam: EssayExam & {
+    questions: EssayQuestion[];
+    classroom: { orgId: string };
+  };
   answers: EssayAnswer[];
 };
 

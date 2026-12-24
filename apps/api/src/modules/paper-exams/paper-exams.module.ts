@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PlatformSystemModule } from '../platform-system/platform-system.module';
 import { PaperExamsController } from './paper-exams.controller';
 import {
   PAPER_SHEET_IMAGE_STORE,
@@ -16,6 +17,7 @@ import { PaperExamsService } from './paper-exams.service';
 import { PaperSheetsService } from './paper-sheets.service';
 
 @Module({
+  imports: [PlatformSystemModule],
   controllers: [PaperExamsController],
   providers: [
     PaperExamsService,

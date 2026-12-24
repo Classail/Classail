@@ -29,6 +29,7 @@ import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { shuffledIndexes, toQuestionSnapshot } from '../../common/questions';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { PlansService } from '../platform-system/plans.service';
 import type {
   CreatePaperExamDto,
   PaperExamQueryDto,
@@ -71,6 +72,7 @@ export class PaperExamsService {
     @Inject(PAPER_EXAM_PDF)
     private readonly renderer: PaperExamPdfRenderer,
     private readonly clock: ClockService,
+    private readonly plans: PlansService,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
@@ -106,6 +108,8 @@ export class PaperExamsService {
    * Quy tắc:
    * - Lớp phải tồn tại (CLASS_NOT_FOUND), chưa lưu trữ (CLASS_ARCHIVED), người gọi là tài khoản
    *   thường (policy.assertRegular) và là chủ lớp (NOT_OWNER).
+   * - Gói của chỗ chứa lớp có PAPER_EXAMS, không thì PLAN_FEATURE_REQUIRED (RB-134). Chỉ kiểm lúc tạo: bài đã tạo vẫn in,
+   *   quét và công bố được khi gói hết hạn.
    * - Quiz của người gọi (NOT_OWNER), đã xuất bản (QUIZ_NOT_PUBLISHED, RB-03).
    * - Chụp câu bằng toQuestionSnapshot (common/questions.ts); chỉ giữ dạng trong PAPER_QUESTION_TYPES, câu khác
    *   ghi vào excluded { quizIndex, type, text } (RB-47). Không còn câu nào: PAPER_EXAM_NO_QUESTIONS; nhiều hơn
@@ -126,6 +130,7 @@ export class PaperExamsService {
         'CLASS_ARCHIVED',
         'Lớp đã lưu trữ, không tạo bài mới được.',
       );
+    await this.plans.requireFeature(classroom.orgId, 'PAPER_EXAMS');
 
     const quiz = await this.repo.findQuizForPaper(dto.quizId);
     if (!quiz) throw new AppError('QUIZ_NOT_FOUND', 'Không tìm thấy quiz.');

@@ -1,5 +1,6 @@
-// SCRUM-323: lớp không phụ thuộc tổ chức (BRD mục 7.9, ADR-0015; AC-11, AC-59, AC-73, RB-46, RB-122, RB-123, RB-135).
-// Khoa chưa thuộc tổ chức nào: tạo lớp, giao bài, xem bảng điểm. Yến (tổ chức khác), Minh vào lớp bằng mã. Hà mất vai
+// SCRUM-323, SCRUM-324: lớp không phụ thuộc tổ chức, tính năng theo gói của chủ lớp (BRD mục 7.9, ADR-0015; AC-11,
+// AC-59, AC-60, AC-61, AC-73, RB-46, RB-122, RB-123, RB-125, RB-126, RB-134, RB-135).
+// Khoa chưa thuộc tổ chức nào: bắt đầu ở gói Miễn phí, được gán Cá nhân Pro, rồi Pro hết hạn. Yến (tổ chức khác), Minh vào lớp bằng mã. Hà mất vai
 // trò Giảng viên vẫn dùng lớp cũ của tổ chức. fixtures.ts xoá dữ liệu của Khoa ở mỗi lần chạy.
 import { ACCOUNTS, CLASSES, EMAILS, ORGS, QUIZZES } from '../support/data';
 import { count, hasDatabase, withDb } from '../support/db';
@@ -12,9 +13,33 @@ const personalSpaces = () =>
     ACCOUNTS.khoa,
   ]);
 
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
+/** Quản trị nền tảng gán gói cho Khoa. Gói đang dùng là dòng có startsAt muộn nhất. */
+async function assignToKhoa(
+  planId: string,
+  startsAt: string,
+  expiresAt: string | null,
+) {
+  const res = await as('vanhanh').post(
+    `/platform-admin/accounts/${ACCOUNTS.khoa}/subscriptions`,
+    { planId, startsAt, expiresAt },
+  );
+  expectStatus(res, [201], 'gán gói cho Khoa');
+}
+
+const planId = async (code: string): Promise<string> => {
+  const res = await as('vanhanh').get('/platform-admin/plans');
+  expectStatus(res, [200], 'xem danh mục gói');
+  return res.data.find((p: { code: string }) => p.code === code).id;
+};
+
 describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
   let classId = '';
   let code = '';
+  let secondCode = '';
+  let quizId = '';
 
   it('người ngoài tổ chức tạo lớp đầu tiên: tự có đúng một không gian cá nhân, kể cả khi tạo hai lớp cùng lúc (AC-59, RB-122)', async () => {
     const [a, b] = await Promise.all([
@@ -30,6 +55,7 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
     expect(b.data).toMatchObject({ kind: 'CLASS', orgName: null });
     classId = a.data.id;
     code = a.data.code;
+    secondCode = b.data.code;
     expect(await personalSpaces()).toBe(1);
   });
 
@@ -51,6 +77,105 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
       name: 'Nhóm ôn CSC10004',
       kind: 'CLASS',
     });
+  });
+
+  it('gói Miễn phí: tính năng Pro bị chặn, lớp thứ 4 bị chặn kèm hạn mức 3 lớp (AC-60, AC-61, RB-125, RB-134)', async () => {
+    const me = await as('khoa').get('/me');
+    expect(me.data.plan).toMatchObject({
+      code: 'personal-free',
+      state: 'NONE',
+      features: [],
+      limits: { maxClasses: 3, maxLearners: 50 },
+      used: { classes: 2, learners: 0 },
+    });
+    const student = {
+      studentId: '20129001',
+      name: 'Trần Minh',
+      email: EMAILS.minh,
+    };
+    const blocked = await Promise.all([
+      as('khoa').get(`/classes/${classId}/gradebook`),
+      as('khoa').get(`/classes/${classId}/gradebook.xlsx`),
+      as('khoa').post(`/classes/${classId}/members/import/preview`, {
+        students: [student],
+      }),
+      as('khoa').post(`/classes/${classId}/members/import`, {
+        students: [student],
+      }),
+      as('khoa').post(`/classes/${classId}/members`, student),
+      as('khoa').post('/subjects', {
+        code: 'CSC10004',
+        name: 'Cấu trúc dữ liệu',
+      }),
+      as('khoa').post('/games', { title: 'Ô chữ CSC10004', kind: 'KEYWORD' }),
+      as('khoa').post('/assignments', {
+        quizId: QUIZZES.avlPublic,
+        classId,
+        antiCheat: {
+          detectLeavePage: true,
+          requireFullscreen: false,
+          blockCopy: false,
+          blurOnLeave: false,
+          watermark: false,
+          maxViolations: null,
+        },
+      }),
+    ]);
+    blocked.forEach((res, i) => {
+      expectStatus(res, [403], `Khoa dùng tính năng Pro (${i})`);
+      expect(res.data.code).toBe('PLAN_FEATURE_REQUIRED');
+    });
+
+    expectStatus(
+      await as('khoa').post('/classes', { name: 'Nhóm thứ ba' }),
+      [201],
+      'Khoa tạo lớp thứ ba',
+    );
+    const fourth = await as('khoa').post('/classes', { name: 'Nhóm thứ tư' });
+    expectStatus(fourth, [422], 'Khoa tạo lớp thứ tư');
+    expect(fourth.data).toMatchObject({
+      code: 'PLAN_LIMIT_REACHED',
+      detail: expect.stringContaining('tối đa 3 lớp'),
+    });
+  });
+
+  it('người khác không gán được gói; gán gói tổ chức cho tài khoản bị từ chối (RB-111, DR-36)', async () => {
+    const pro = await planId('personal-pro');
+    const url = `/platform-admin/accounts/${ACCOUNTS.khoa}/subscriptions`;
+    const body = { startsAt: daysAgo(60), expiresAt: null };
+    const self = await as('khoa').post(url, { ...body, planId: pro });
+    expectStatus(self, [403], 'Khoa tự gán gói');
+    expect(self.data.code).toBe('PLATFORM_ADMIN_ONLY');
+    const wrong = await as('vanhanh').post(url, {
+      ...body,
+      planId: await planId('standard'),
+    });
+    expectStatus(wrong, [400], 'gán gói tổ chức cho Khoa');
+    const org = await as('vanhanh').post(
+      `/platform-admin/organizations/${ORGS.csc}/subscriptions`,
+      { ...body, planId: pro },
+    );
+    expectStatus(org, [400], 'gán gói cá nhân cho tổ chức');
+  });
+
+  it('được gán Cá nhân Pro thì tạo được lớp thứ 4, lớp cũ có ngay bảng điểm (AC-61)', async () => {
+    await assignToKhoa(await planId('personal-pro'), daysAgo(60), null);
+    const me = await as('khoa').get('/me');
+    expect(me.data.plan).toMatchObject({
+      code: 'personal-pro',
+      state: 'ACTIVE',
+      expiresAt: null,
+      limits: { maxClasses: 30, maxLearners: 500, maxLms: 3 },
+    });
+    expect(me.data.plan.features).toContain('GRADEBOOK');
+    const fourth = await as('khoa').post('/classes', { name: 'CSC10004 · 4' });
+    expectStatus(fourth, [201], 'Khoa tạo lớp thứ tư');
+    expect(fourth.data.kind).toBe('CLASS');
+    expectStatus(
+      await as('khoa').get(`/classes/${classId}/gradebook`),
+      [200],
+      'Khoa mở bảng điểm lớp cũ',
+    );
   });
 
   it('nhập danh sách bổ sung MSSV cho người đã vào bằng mã; chủ lớp không nhập được chính mình (RB-46, RB-123)', async () => {
@@ -108,8 +233,9 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
       [200],
       'Khoa xuất bản quiz',
     );
+    quizId = copy.data.id;
     const assignment = await as('khoa').post('/assignments', {
-      quizId: copy.data.id,
+      quizId,
       classId,
     });
     expectStatus(assignment, [201], 'Khoa giao bài cho lớp');
@@ -210,6 +336,69 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
 
     const book = await as('khoa').get(`/classes/${classId}/gradebook`);
     expect(book.data.columns).toHaveLength(2);
+  });
+
+  it('đủ người học theo gói thì người mới nhận CLASS_FULL; người đã học lớp khác của Khoa vẫn vào được (RB-125)', async () => {
+    const plan = await as('vanhanh').post('/platform-admin/plans', {
+      code: `e2e-${Date.now()}`,
+      name: 'Thử hai người',
+      kind: 'PERSONAL',
+      limits: {
+        maxMembers: 2,
+        maxClasses: 30,
+        maxConcurrentLive: 0,
+        aiCallsPerMonth: 0,
+      },
+    });
+    expectStatus(plan, [201], 'tạo gói cá nhân');
+    expect(plan.data).toMatchObject({ kind: 'PERSONAL', features: [] });
+    await assignToKhoa(plan.data.id, daysAgo(50), null);
+
+    const full = await as('dat').post('/class-enrollments', {
+      code: secondCode,
+    });
+    expectStatus(full, [422], 'Đạt vào lớp khi đã đủ người');
+    expect(full.data.code).toBe('CLASS_FULL');
+    expectStatus(
+      await as('yen').post('/class-enrollments', { code: secondCode }),
+      [200],
+      'Yến vào lớp thứ hai của Khoa',
+    );
+    const me = await as('khoa').get('/me');
+    expect(me.data.plan.used.learners).toBe(2);
+  });
+
+  it('Pro hết hạn quá 7 ngày: về Miễn phí, bảng điểm chỉ xem và xuất, lớp cũ giao bài bình thường (AC-61, RB-126)', async () => {
+    await assignToKhoa(await planId('personal-pro'), daysAgo(40), daysAgo(8));
+    const me = await as('khoa').get('/me');
+    expect(me.data.plan).toMatchObject({
+      code: 'personal-free',
+      state: 'READ_ONLY',
+      assignedPlanName: 'Cá nhân Pro',
+      features: [],
+      readOnlyFeatures: ['GRADEBOOK'],
+    });
+    for (const path of ['gradebook', 'gradebook.xlsx'])
+      expectStatus(
+        await as('khoa').get(`/classes/${classId}/${path}`),
+        [200],
+        `Khoa xem ${path} sau khi Pro hết hạn`,
+      );
+    const fifth = await as('khoa').post('/classes', { name: 'Nhóm thứ năm' });
+    expectStatus(fifth, [422], 'Khoa tạo lớp thứ năm');
+    expect(fifth.data.code).toBe('PLAN_LIMIT_REACHED');
+    const live = await as('khoa').post('/live-sessions', {
+      quizId,
+      kind: 'CLASS',
+      classId,
+    });
+    expectStatus(live, [403], 'Khoa mở live lớp sau khi Pro hết hạn');
+    expect(live.data.code).toBe('PLAN_FEATURE_REQUIRED');
+    expectStatus(
+      await as('khoa').post('/assignments', { quizId, classId }),
+      [201],
+      'Khoa giao bài cho lớp cũ',
+    );
   });
 });
 

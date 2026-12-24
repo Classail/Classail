@@ -870,4 +870,4 @@ Từ 23/12/2026 web ẩn đăng ký tổ chức, thẻ Tổ chức trong Cài đ
 - Đăng ký tài khoản, xác minh email, quên mật khẩu, CAPTCHA, đồng ý điều khoản, xoá tài khoản quản trị còn thành viên, tải dữ liệu (RB-62 đến RB-66, AC-23): thuộc mô-đun Tài khoản và quyền riêng tư.
 - Chọn Sáng, Tối, Theo máy (RB-97, AC-37): thuộc mô-đun Ngôn ngữ và giao diện.
 - App giảng viên và tài khoản quản trị không vào app (RB-71, AC-26), kiểm tra giấy, AI chấm tự luận, trò chơi, phòng thi: v1.1, ẩn sau cờ.
-- Giới hạn số thành viên theo gói (`maxMembers`, `ORG_MEMBER_LIMIT`) và thanh toán: chưa có ở v1.0, gói chỉ là dữ liệu mẫu.
+- Gói và hạn mức của tài khoản cá nhân (RB-125, RB-126, RB-134): thuộc mô-đun Lớp. Thanh toán: hệ thống không thu tiền, đội vận hành gán gói tay.

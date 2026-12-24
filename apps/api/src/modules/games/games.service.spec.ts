@@ -1,9 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { KeywordGameContent } from '@classail/contracts';
+import { AppError } from '../../common/errors/app-error';
 import type { AuthUser } from '../../common/auth/auth-user';
 import type { Game } from '../../generated/prisma/client';
 import { PAPER_SHEET_IMAGE_STORE } from '../paper-exams/paper-exams.image-store';
+import { PlansService } from '../platform-system/plans.service';
 import { GamesPolicy } from './games.policy';
 import { GAMES_REPOSITORY, type GamesRepository } from './games.repository';
 import { GamesService, parseContent } from './games.service';
@@ -81,15 +83,20 @@ async function setup() {
     remove: jest.fn().mockResolvedValue(undefined),
     get: jest.fn(),
   };
+  // Gói của chỗ chứa (RB-134): mặc định có đủ tính năng; test chặn đặt mockRejectedValue.
+  const plans = {
+    requireAccountFeature: jest.fn().mockResolvedValue(undefined),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       GamesService,
       GamesPolicy,
       { provide: GAMES_REPOSITORY, useValue: repo },
       { provide: PAPER_SHEET_IMAGE_STORE, useValue: images },
+      { provide: PlansService, useValue: plans },
     ],
   }).compile();
-  return { service: moduleRef.get(GamesService), repo, images };
+  return { service: moduleRef.get(GamesService), repo, images, plans };
 }
 
 describe('GamesService (RB-83)', () => {
@@ -109,6 +116,20 @@ describe('GamesService (RB-83)', () => {
     await expect(service.get(HA, GAME_ID)).rejects.toMatchObject({
       code: 'GAME_NOT_FOUND',
     });
+  });
+
+  it('gói không có Trò chơi thì không tạo được, trò chơi đã có vẫn mở được (RB-134)', async () => {
+    const { service, repo, plans } = await setup();
+    plans.requireAccountFeature.mockRejectedValue(
+      new AppError('PLAN_FEATURE_REQUIRED', 'Cần gói Cá nhân Pro.'),
+    );
+    await expect(
+      service.create(HA, { title: 'Ô chữ CSC10004', kind: 'KEYWORD' }),
+    ).rejects.toMatchObject({ code: 'PLAN_FEATURE_REQUIRED' });
+    expect(plans.requireAccountFeature).toHaveBeenCalledWith(HA.id, 'GAMES');
+    expect(repo.create).not.toHaveBeenCalled();
+    repo.findById.mockResolvedValue(game());
+    await expect(service.get(HA, GAME_ID)).resolves.toBeDefined();
   });
 
   it('tạo với nội dung trống: chưa hợp lệ, có danh sách lỗi', async () => {

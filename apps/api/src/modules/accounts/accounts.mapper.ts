@@ -4,6 +4,7 @@ import {
   type InvitationView,
   type MembershipView,
   type MeResponse,
+  type MyPlan,
   type Mode,
 } from '@classail/contracts';
 import type {
@@ -23,6 +24,8 @@ export interface MeExtras {
   modes: Mode[];
   /** policy.canTeachClasses(user), RB-46. */
   canTeachClasses: boolean;
+  /** plansService.myPlan(user.id); null với tài khoản quản trị tổ chức. */
+  plan: MyPlan | null;
 }
 
 export function toMembershipView(m: MembershipWithOrg): MembershipView {
@@ -47,6 +50,7 @@ export function toMeResponse(
     theme: profile.theme,
     locale: profile.locale,
     isPlatformAdmin: profile.isPlatformAdmin,
+    plan: extras.plan,
   };
 }
 

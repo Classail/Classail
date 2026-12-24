@@ -14,6 +14,7 @@ import { AppError } from '../../common/errors/app-error';
 import { reportError } from '../../common/errors/error-tracking';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
+import { PlansService } from '../platform-system/plans.service';
 import type {
   AcceptTermsDto,
   DeleteAccountDto,
@@ -48,6 +49,7 @@ export class AccountsService {
     private readonly clock: ClockService,
     private readonly supabase: SupabaseAdminService,
     protected readonly events: EventEmitter2,
+    private readonly plans: PlansService,
   ) {}
 
   /**
@@ -59,6 +61,7 @@ export class AccountsService {
    *   ['admin'] (RB-43). canTeachClasses = policy.canTeachClasses(user): true với mọi tài khoản thường (RB-46).
    * - emailVerified = supabase.isEmailConfirmed(user.id); khi supabase.isConfigured là false (chạy dev bằng
    *   X-Dev-Account-Id) trả false, không ném AUTH_NOT_CONFIGURED.
+   * - plan: gói cá nhân, tính năng và mức đã dùng (PlansService.myPlan, RB-125, RB-134); tài khoản quản trị tổ chức null.
    * - Ghép bằng toMeResponse ở accounts.mapper.ts.
    */
   async getMe(user: AuthUser): Promise<MeResponse> {
@@ -135,6 +138,7 @@ export class AccountsService {
       emailVerified,
       modes: this.policy.modes(user),
       canTeachClasses: this.policy.canTeachClasses(user),
+      plan: user.kind === 'REGULAR' ? await this.plans.myPlan(user.id) : null,
     });
   }
 

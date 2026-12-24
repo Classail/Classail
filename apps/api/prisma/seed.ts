@@ -37,6 +37,8 @@ if (admin && !SEED_PASSWORD)
     'Thiếu SEED_PASSWORD trong apps/api/.env: có Supabase Auth thì cần mật khẩu cho tài khoản mẫu (docs/backend/supabase.md).',
   );
 
+/** Gói Cá nhân Pro của migration 20261223200000. */
+const PLAN_PERSONAL_PRO = 'a0000000-0000-4000-8000-000000000012';
 const ORG_HCMUS = '0a000000-0000-4000-8000-000000000001';
 const ORG_CSC = '0a000000-0000-4000-8000-000000000002';
 
@@ -785,6 +787,30 @@ async function main() {
       domain: 'csc.hcmus.edu.vn',
     },
   });
+
+  // Giảng viên mẫu có gói Cá nhân Pro không hết hạn để thử mọi tính năng của lớp mới (RB-125); tài khoản khác dùng Miễn phí.
+  for (const key of ['ha', 'huy']) {
+    const { name } = PEOPLE.find((p) => p.key === key) as { name: string };
+    const space = await prisma.organization.upsert({
+      where: { ownerId: ids[key] },
+      update: {},
+      create: { name, kind: 'PERSONAL', ownerId: ids[key] },
+      include: { subscriptions: { select: { id: true }, take: 1 } },
+    });
+    if (space.subscriptions.length) continue;
+    await prisma.orgSubscription.create({
+      data: {
+        orgId: space.id,
+        planId: PLAN_PERSONAL_PRO,
+        startsAt: new Date(now),
+        note: 'Dữ liệu mẫu',
+      },
+    });
+    await prisma.organization.update({
+      where: { id: space.id },
+      data: { planId: PLAN_PERSONAL_PRO, planExpiresAt: null },
+    });
+  }
 
   // Thành viên: Vinh là tài khoản quản trị riêng (RB-43); Hà, Huy là Giảng viên; còn lại là Người học.
   const members: [key: string, org: string, role: OrgRole][] = [

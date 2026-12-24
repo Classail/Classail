@@ -7,6 +7,7 @@ import {
   requireOwner,
 } from '../../common/access/org-access';
 import { Workbook } from 'exceljs';
+import { PlansService } from '../platform-system/plans.service';
 import {
   average10,
   toActivityCell,
@@ -28,11 +29,13 @@ export class GradebookService {
   constructor(
     @Inject(GRADEBOOK_REPOSITORY)
     private readonly repo: GradebookRepository,
+    private readonly plans: PlansService,
   ) {}
 
   /**
    * GET /classes/{id}/gradebook — bảng điểm lớp (mẫu đã làm, dựa trên repository còn TODO).
    * Quy tắc: lớp không có thì CLASS_NOT_FOUND; chỉ chủ lớp (NOT_OWNER), không xét vai trò tổ chức (RB-46); chỗ chứa của lớp bị khoá thì ORG_SUSPENDED; dựng bằng toClassGradebook.
+   * Cần tính năng GRADEBOOK của gói (PLAN_FEATURE_REQUIRED, RB-134); gói Pro hết ân hạn vẫn xem và xuất được (RB-126).
    */
   async getClassGradebook(
     user: AuthUser,
@@ -43,6 +46,7 @@ export class GradebookService {
       throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
     requireClassAccess(user, classroom.orgId);
     requireOwner(user, classroom.ownerId);
+    await this.plans.requireFeature(classroom.orgId, 'GRADEBOOK', 'read');
     const [students, activities] = await Promise.all([
       this.repo.listStudents(classId),
       this.repo.listPublishedActivities(classId),

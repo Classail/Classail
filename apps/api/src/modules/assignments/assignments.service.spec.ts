@@ -107,6 +107,8 @@ async function setup() {
   };
   // Gói của tổ chức (F69): mặc định cho tạo; test hạn mức đặt mockRejectedValue.
   const plans = {
+    requireFeature: jest.fn().mockResolvedValue(undefined),
+    requireAccountFeature: jest.fn().mockResolvedValue(undefined),
     assertCanCreate: jest.fn().mockResolvedValue(undefined),
     usageOf: jest.fn(),
   };
@@ -502,6 +504,50 @@ describe('AssignmentsService', () => {
       service.create(HA, { quizId: 'quiz', classId: null }),
     ).rejects.toMatchObject({ code: 'QUIZ_NOT_FOUND' });
     expect(plans.assertCanCreate).not.toHaveBeenCalled();
+  });
+
+  it('bật chống gian lận cần tính năng của gói: lớp xét gói của lớp, link xét gói người giao; tắt hết thì không kiểm (RB-134)', async () => {
+    const { service, repo, plans } = await setup();
+    const off = {
+      detectLeavePage: false,
+      requireFullscreen: false,
+      blockCopy: false,
+      blurOnLeave: false,
+      watermark: false,
+      maxViolations: null,
+    };
+    const on = { ...off, blockCopy: true };
+    const refused = new AppError(
+      'PLAN_FEATURE_REQUIRED',
+      'Cần gói Cá nhân Pro.',
+    );
+    plans.requireFeature.mockRejectedValue(refused);
+    plans.requireAccountFeature.mockRejectedValue(refused);
+    repo.findQuizForSnapshot.mockResolvedValue(null);
+    repo.findClassWithRoster.mockResolvedValue({
+      id: 'class',
+      orgId: ORG,
+      ownerId: HA.id,
+      name: 'CSC10004 · Nhóm 2',
+      archivedAt: null,
+      members: [],
+    });
+
+    await expect(
+      service.create(HA, { quizId: 'quiz', classId: 'class', antiCheat: on }),
+    ).rejects.toMatchObject({ code: 'PLAN_FEATURE_REQUIRED' });
+    expect(plans.requireFeature).toHaveBeenCalledWith(ORG, 'ANTI_CHEAT');
+    await expect(
+      service.create(HA, { quizId: 'quiz', classId: null, antiCheat: on }),
+    ).rejects.toMatchObject({ code: 'PLAN_FEATURE_REQUIRED' });
+    expect(plans.requireAccountFeature).toHaveBeenCalledWith(
+      HA.id,
+      'ANTI_CHEAT',
+    );
+    for (const antiCheat of [off, null])
+      await expect(
+        service.create(HA, { quizId: 'quiz', classId: 'class', antiCheat }),
+      ).rejects.toMatchObject({ code: 'QUIZ_NOT_FOUND' });
   });
 
   it('create và get trả đúng lỗi tài nguyên, quyền và trạng thái', async () => {

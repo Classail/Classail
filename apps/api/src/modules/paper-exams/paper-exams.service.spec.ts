@@ -5,6 +5,7 @@ import {
   paperSheetQrPayload,
   type PaperRecognition,
 } from '@classail/contracts';
+import { PlansService } from '../platform-system/plans.service';
 import type { UploadedSheetFile } from './paper-exams.dto';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
@@ -215,6 +216,10 @@ async function setup() {
     renderSheets: jest.fn().mockResolvedValue(Buffer.from('%PDF-sheet')),
   };
   const events = { emit: jest.fn() };
+  // Gói của chỗ chứa (RB-134): mặc định có đủ tính năng; test chặn đặt mockRejectedValue.
+  const plans = {
+    requireFeature: jest.fn().mockResolvedValue(undefined),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       { provide: EventEmitter2, useValue: events },
@@ -226,6 +231,7 @@ async function setup() {
       { provide: SHEET_RECOGNIZER, useValue: recognizer },
       { provide: PAPER_SHEET_IMAGE_STORE, useValue: images },
       { provide: ClockService, useValue: { now: () => NOW } },
+      { provide: PlansService, useValue: plans },
     ],
   }).compile();
   return {
@@ -236,6 +242,7 @@ async function setup() {
     images,
     pdf,
     events,
+    plans,
   };
 }
 
@@ -334,7 +341,7 @@ describe('PaperExamsService', () => {
 
   describe('create (F21)', () => {
     it('chỉ chủ lớp, không xét vai trò trong tổ chức (RB-46)', async () => {
-      const { exams, repo } = await setup();
+      const { plans, exams, repo } = await setup();
       repo.findClassById.mockResolvedValue(mockClass());
       repo.findQuizForPaper.mockResolvedValue(mockQuiz());
 
@@ -367,6 +374,26 @@ describe('PaperExamsService', () => {
           shuffleOptions: false,
         }),
       ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+
+      // Gói của chỗ chứa lớp không có Kiểm tra giấy (RB-134)
+      repo.findClassById.mockResolvedValue(mockClass({ ownerId: HA.id }));
+      plans.requireFeature.mockRejectedValueOnce(
+        new AppError('PLAN_FEATURE_REQUIRED', 'Cần gói Cá nhân Pro.'),
+      );
+      await expect(
+        exams.create(HA, {
+          classId: mockClass().id,
+          quizId: mockQuiz().id,
+          layout: 'Q20',
+          versionCount: 1,
+          shuffleQuestions: false,
+          shuffleOptions: false,
+        }),
+      ).rejects.toMatchObject({ code: 'PLAN_FEATURE_REQUIRED' });
+      expect(plans.requireFeature).toHaveBeenCalledWith(
+        mockClass().orgId,
+        'PAPER_EXAMS',
+      );
 
       // Không phải chủ quiz
       repo.findClassById.mockResolvedValue(mockClass({ ownerId: HA.id }));

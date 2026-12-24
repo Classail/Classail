@@ -5,6 +5,7 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import { SupabaseJwtGuard } from '../../common/auth/supabase-jwt.guard';
+import { PlansService } from '../platform-system/plans.service';
 import { AccountsPolicy } from './accounts.policy';
 import {
   ACCOUNTS_REPOSITORY,
@@ -55,6 +56,7 @@ const ADMIN: AuthUser = {
 };
 const NOW = new Date('2026-11-07T08:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
+const MY_PLAN = { code: 'personal-free', name: 'Miễn phí', features: [] };
 
 const invitation = (
   patch: Partial<InvitationRecord> = {},
@@ -104,6 +106,10 @@ async function setup() {
     isEmailConfirmed: jest.fn(),
     deleteUser: jest.fn(),
   };
+  // Gói của chỗ chứa (RB-134): mặc định có đủ tính năng; test chặn đặt mockRejectedValue.
+  const plans = {
+    myPlan: jest.fn().mockResolvedValue(MY_PLAN),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       AccountsService,
@@ -112,6 +118,7 @@ async function setup() {
       { provide: ClockService, useValue: { now: () => NOW } },
       { provide: SupabaseAdminService, useValue: supabase },
       { provide: EventEmitter2, useValue: events },
+      { provide: PlansService, useValue: plans },
     ],
   }).compile();
   return {
@@ -120,6 +127,7 @@ async function setup() {
     repo,
     supabase,
     events,
+    plans,
   };
 }
 
@@ -235,6 +243,9 @@ describe('AccountsService', () => {
       });
       const meAdmin = await service.getMe(ADMIN);
       expect(meAdmin.modes).toEqual(['admin']);
+      // Tài khoản quản trị tổ chức không có gói cá nhân (RB-125).
+      expect(meTeacher.plan).toEqual(MY_PLAN);
+      expect(meAdmin.plan).toBeNull();
       expect(meAdmin.canTeachClasses).toBe(false);
     });
 

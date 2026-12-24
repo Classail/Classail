@@ -24,6 +24,8 @@ export const ACCOUNTS = {
   linh: seedAccount(7),
   manh: seedAccount(8),
   chi: seedAccount(9),
+  /** Quản trị nền tảng, không thuộc tổ chức nào (RB-111). */
+  vanhanh: seedAccount(37),
   /** Người học HCMUS không ở lớp A, không được giao bài (fixtures). */
   dat: e2e(1),
   /** Giảng viên HCMUS có quiz riêng, dùng cho thử loại thành viên (fixtures). */
@@ -46,6 +48,7 @@ export const EMAILS: Record<Who, string> = {
   linh: 'linh.vm@hcmus.edu.vn',
   manh: 'manh.dd@hcmus.edu.vn',
   chi: 'chi.hl@hcmus.edu.vn',
+  vanhanh: 'vanhanh@hcmus.edu.vn',
   dat: 'dat.kt@hcmus.edu.vn',
   tuan: 'tuan.ph@hcmus.edu.vn',
   khoa: 'khoa.nd@hcmus.edu.vn',

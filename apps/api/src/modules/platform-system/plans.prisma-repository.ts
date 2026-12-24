@@ -2,10 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
 import {
   Prisma,
+  type AccountKind,
+  type OrganizationKind,
   type OrgSubscription,
   type Plan,
 } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { ensurePersonalSpace } from '../classes/classes.prisma-repository';
 import type {
   NewPlan,
   OrgUsageCounts,
@@ -79,7 +82,7 @@ export class PlansPrismaRepository implements PlansRepository {
 
   async updatePlan(
     planId: string,
-    data: Partial<NewPlan> & { active?: boolean },
+    data: Partial<Omit<NewPlan, 'code' | 'kind'>> & { active?: boolean },
   ): Promise<PlanRow> {
     const plan = await this.prisma.db.plan.update({
       where: { id: planId },
@@ -89,8 +92,43 @@ export class PlansPrismaRepository implements PlansRepository {
     return toPlanRow(plan);
   }
 
+  findAccount(
+    accountId: string,
+  ): Promise<{ id: string; name: string; kind: AccountKind } | null> {
+    return this.prisma.db.account.findFirst({
+      where: { id: accountId, deletedAt: null },
+      select: { id: true, name: true, kind: true },
+    });
+  }
+
+  async findPersonalSpace(accountId: string): Promise<string | null> {
+    const space = await this.prisma.db.organization.findUnique({
+      where: { ownerId: accountId },
+      select: { id: true },
+    });
+    return space?.id ?? null;
+  }
+
+  ensurePersonalSpace(owner: { id: string; name: string }): Promise<string> {
+    return ensurePersonalSpace(this.prisma.db, owner);
+  }
+
+  async listOrgsTaughtBy(accountId: string): Promise<string[]> {
+    const mine = { some: { ownerId: accountId, archivedAt: null } };
+    const orgs = await this.prisma.db.organization.findMany({
+      where: {
+        kind: 'ENTERPRISE',
+        suspendedAt: null,
+        OR: [{ classes: mine }, { subjects: mine }],
+      },
+      select: { id: true },
+    });
+    return orgs.map((o) => o.id);
+  }
+
   async findOrg(orgId: string): Promise<{
     id: string;
+    kind: OrganizationKind;
     planId: string | null;
     planExpiresAt: Date | null;
     plan: Plan | null;
@@ -99,6 +137,7 @@ export class PlansPrismaRepository implements PlansRepository {
       where: { id: orgId },
       select: {
         id: true,
+        kind: true,
         planId: true,
         planExpiresAt: true,
         currentPlan: true,
@@ -151,26 +190,28 @@ export class PlansPrismaRepository implements PlansRepository {
   }
 
   async usageCounts(
-    orgId: string,
+    { id: orgId, kind }: { id: string; kind: OrganizationKind },
     now: Date,
     monthStart: Date,
   ): Promise<OrgUsageCounts> {
     const db = this.prisma.db;
     const [members, classes, concurrentLive, aiCallsThisMonth] =
       await Promise.all([
-        db.orgMember.count({
-          where: {
-            orgId,
-            removedAt: null,
-            OR: [
-              { status: 'JOINED' },
-              {
-                status: { in: ['PENDING', 'INACTIVE'] },
-                expiresAt: { gt: now },
+        kind === 'PERSONAL'
+          ? this.countLearners(orgId)
+          : db.orgMember.count({
+              where: {
+                orgId,
+                removedAt: null,
+                OR: [
+                  { status: 'JOINED' },
+                  {
+                    status: { in: ['PENDING', 'INACTIVE'] },
+                    expiresAt: { gt: now },
+                  },
+                ],
               },
-            ],
-          },
-        }),
+            }),
         db.classroom.count({ where: { orgId, archivedAt: null } }),
         db.liveSession.count({
           where: {
@@ -182,6 +223,25 @@ export class PlansPrismaRepository implements PlansRepository {
         db.aiCall.count({ where: { orgId, at: { gte: monthStart } } }),
       ]);
     return { members, classes, concurrentLive, aiCallsThisMonth };
+  }
+
+  async countNewLearners(orgId: string, accountIds: string[]): Promise<number> {
+    const ids = [...new Set(accountIds)];
+    if (ids.length === 0) return 0;
+    return ids.length - (await this.countLearners(orgId, ids));
+  }
+
+  /** Người đang học (chưa bị loại) ở các lớp của không gian, kể cả lớp lưu trữ, mỗi người một lần (RB-125). */
+  private async countLearners(orgId: string, ids?: string[]): Promise<number> {
+    const people = await this.prisma.db.classMember.groupBy({
+      by: ['accountId'],
+      where: {
+        removedAt: null,
+        classroom: { orgId },
+        ...(ids ? { accountId: { in: ids } } : {}),
+      },
+    });
+    return people.length;
   }
 
   /**

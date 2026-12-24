@@ -85,13 +85,48 @@ export interface OverviewTrendQuery {
 
 // ---------- Gói dịch vụ và hạn mức (F69, BR-35, RB-117) ----------
 
+/** Loại gói (DR-36): gói tổ chức chỉ gán cho tổ chức, gói cá nhân chỉ gán cho tài khoản. */
+export const PLAN_KINDS = ['ORGANIZATION', 'PERSONAL'] as const;
+export type PlanKind = (typeof PLAN_KINDS)[number];
+
+/**
+ * Tính năng của lớp theo gói của chủ lớp (RB-134). Việc không có ở đây (tạo lớp, mã và link vào lớp, giao bài, giới hạn
+ * thời gian, kết quả từng bài, live bằng PIN, giải đấu cấp lớp) mọi gói đều dùng được.
+ */
+export const PLAN_FEATURES = [
+  /** Môn học và học kỳ. */
+  'SUBJECTS',
+  /** Nhập danh sách lớp, thêm sinh viên theo MSSV. */
+  'ROSTER_IMPORT',
+  /** Live lớp ghép kết quả theo MSSV (RB-58). */
+  'CLASS_LIVE',
+  /** Bảng điểm lớp và xuất file. */
+  'GRADEBOOK',
+  /** Chống gian lận khi làm bài (RB-107). */
+  'ANTI_CHEAT',
+  /** Tích hợp LMS (BR-44). */
+  'LMS',
+  /** Kiểm tra giấy, trắc nghiệm và tự luận. */
+  'PAPER_EXAMS',
+  /** AI gợi ý điểm tự luận. */
+  'AI_GRADING',
+  /** Trò chơi lớp học. */
+  'GAMES',
+  /** Sơ đồ phòng thi và buổi thi. */
+  'EXAM_ROOMS',
+] as const;
+export type PlanFeature = (typeof PLAN_FEATURES)[number];
+
 export interface PlanLimits {
+  /** Gói tổ chức: thành viên. Gói cá nhân: người học, đếm mỗi người một lần trên mọi lớp của chủ (RB-125). */
   maxMembers: number;
   maxClasses: number;
   /** Phiên live lớp đang chạy cùng lúc. */
   maxConcurrentLive: number;
   /** Lượt gọi AI mỗi tháng (giờ Việt Nam). */
   aiCallsPerMonth: number;
+  /** LMS tài khoản tự khai báo (RB-125); response luôn có, bỏ trống khi tạo gói là 0. */
+  maxLms?: number;
 }
 
 /**
@@ -116,10 +151,12 @@ export interface PlanView {
   code: string;
   name: string;
   description: string | null;
+  kind: PlanKind;
+  features: PlanFeature[];
   limits: PlanLimits;
   priceNote: string | null;
   active: boolean;
-  /** Số tổ chức đang dùng gói. */
+  /** Số tổ chức (gói cá nhân: số tài khoản) đang dùng gói. */
   orgCount: number;
   createdAt: IsoDate;
   updatedAt: IsoDate;
@@ -130,6 +167,10 @@ export interface CreatePlanRequest {
   code: string;
   name: string;
   description?: string | null;
+  /** Mặc định ORGANIZATION; không đổi sau khi tạo. */
+  kind?: PlanKind;
+  /** Bỏ trống: gói tổ chức có mọi tính năng, gói cá nhân không có tính năng nào. */
+  features?: PlanFeature[];
   limits: PlanLimits;
   priceNote?: string | null;
 }
@@ -138,6 +179,7 @@ export interface CreatePlanRequest {
 export interface UpdatePlanRequest {
   name?: string;
   description?: string | null;
+  features?: PlanFeature[];
   limits?: Partial<PlanLimits>;
   priceNote?: string | null;
   /** false: ngừng bán; tổ chức đang dùng giữ nguyên gói. */
@@ -145,7 +187,8 @@ export interface UpdatePlanRequest {
 }
 
 /**
- * POST /platform-admin/organizations/{orgId}/subscriptions — gán, gia hạn hay đổi gói (RB-117). Thanh toán ghi nhận
+ * POST /platform-admin/organizations/{orgId}/subscriptions — gán, gia hạn hay đổi gói tổ chức (RB-117).
+ * POST /platform-admin/accounts/{accountId}/subscriptions — gán, gia hạn hay đổi gói cá nhân (RB-125). Thanh toán ghi nhận
  * tay qua `note`. `expiresAt` null: không hết hạn; phải sau `startsAt`.
  */
 export interface AssignPlanRequest {
@@ -166,6 +209,44 @@ export interface OrgSubscriptionView {
   /** null khi do migration hay script. */
   createdByName: string | null;
   createdAt: IsoDate;
+}
+
+/**
+ * Gói cá nhân của người đang đăng nhập (GET /me, RB-125, RB-126, RB-134): áp cho các lớp người này tạo. Lớp cũ nằm
+ * trong một tổ chức dùng gói của tổ chức đó (RB-135), không theo phần này.
+ */
+export interface MyPlan {
+  /** Gói đang có hiệu lực: Pro hết ân hạn thì là gói Miễn phí. */
+  code: string;
+  name: string;
+  /**
+   * NONE: chưa gán gói, dùng Miễn phí. EXPIRING, GRACE: web cảnh báo, vẫn dùng bình thường. READ_ONLY: gói đã gán hết
+   * ân hạn nên về Miễn phí.
+   */
+  state: PlanState;
+  /** Gói đội vận hành đã gán (kể cả khi đã hết ân hạn); null khi chưa gán. */
+  assignedPlanName: string | null;
+  expiresAt: IsoDate | null;
+  graceEndsAt: IsoDate | null;
+  /** Tính năng Pro dùng được. */
+  features: PlanFeature[];
+  /** Tính năng chỉ còn xem sau khi gói hết ân hạn (bảng điểm, RB-126); rỗng khi gói còn dùng được. */
+  readOnlyFeatures: PlanFeature[];
+  limits: {
+    maxClasses: number;
+    maxLearners: number;
+    maxConcurrentLive: number;
+    aiCallsPerMonth: number;
+    maxLms: number;
+  };
+  used: {
+    /** Lớp chưa lưu trữ. */
+    classes: number;
+    /** Người học đang ở các lớp của mình, mỗi người một lần. */
+    learners: number;
+    concurrentLive: number;
+    aiCallsThisMonth: number;
+  };
 }
 
 /**

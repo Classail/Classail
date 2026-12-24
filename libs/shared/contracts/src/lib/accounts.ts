@@ -1,5 +1,6 @@
 // Nhóm tài khoản và thông báo (SCRUM-90). Đăng ký, đăng nhập, xác minh, đặt lại mật khẩu do Supabase Auth xử lý.
 import type { Id, IsoDate } from './http';
+import type { MyPlan } from './platform-system';
 import type {
   MemberStatus,
   Mode,
@@ -38,6 +39,8 @@ export interface MeResponse {
   locale: Locale;
   /** Quản trị nền tảng (RB-98): hiện mục Quản trị nền tảng; đội vận hành đặt trong database. */
   isPlatformAdmin: boolean;
+  /** Gói cá nhân (RB-125); null với tài khoản quản trị tổ chức (RB-43). */
+  plan: MyPlan | null;
 }
 
 /** Ngôn ngữ giao diện web (RB-96, DR-27). Nội dung người dùng nhập và email của Supabase không dịch. */
