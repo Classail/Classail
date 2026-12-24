@@ -6,6 +6,16 @@ import type { Env } from '../../config/env.validation';
 import { AppError } from '../../common/errors/app-error';
 
 /**
+ * Điều kiện tìm email đúng từng chữ, chỉ bỏ qua hoa thường. Dùng hàm này thay cho `{ equals, mode: 'insensitive' }`:
+ * Prisma dịch `equals` không phân biệt hoa thường thành ILIKE mà không thoát ký tự, nên `_` và `%` trong email khớp cả
+ * email của người khác. `in` được dịch thành LOWER(email) IN (LOWER($1)), so đúng từng chữ (SCRUM-403).
+ */
+export const emailIs = (email: string) => ({
+  in: [email],
+  mode: 'insensitive' as const,
+});
+
+/**
  * Cửa duy nhất vào Postgres của Supabase. Repository gọi `this.prisma.db.<model>`;
  * giao dịch: `this.prisma.db.$transaction(async (tx) => { … })`.
  * Chưa có DATABASE_URL thì `db` ném 503 DATABASE_NOT_CONFIGURED thay vì làm API dừng.
