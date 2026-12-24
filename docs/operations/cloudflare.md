@@ -8,11 +8,10 @@ Hiện trạng kiểm ngày 18/12/2026: staging chạy qua Cloudflare từ 16/12
 
 ## 1. Tài khoản và người giữ quyền
 
-| Việc                            | Ai giữ                                                                                                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Tài khoản Cloudflare (zone, R2) | Chủ dự án (NamDinh), người trực mặc định                                                                                                   |
-| Người dự phòng                  | **[Cần chốt]** (SCRUM-333). Thêm ở **Manage Account → Members**, vai trò Administrator, rồi ghi vào [data-policy.md](data-policy.md) mục 5 |
-| Nhà đăng ký `classail.live`     | Chủ dự án. Đăng ký miễn phí năm đầu ngày 16/12/2026, hết hạn 16/12/2027, chỉ dùng cho đồ án nên **không gia hạn**                          |
+| Việc                            | Ai giữ                                                                                                            |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Tài khoản Cloudflare (zone, R2) | Chủ dự án (NamDinh), người trực duy nhất                                                                          |
+| Nhà đăng ký `classail.live`     | Chủ dự án. Đăng ký miễn phí năm đầu ngày 16/12/2026, hết hạn 16/12/2027, chỉ dùng cho đồ án nên **không gia hạn** |
 
 Việc còn mở ở nhà đăng ký: tắt tự gia hạn, và chép bản ghi DS khi bật DNSSEC (mục 3). Nameserver đã trỏ về Cloudflare: `margaret.ns.cloudflare.com`, `wells.ns.cloudflare.com`.
 
