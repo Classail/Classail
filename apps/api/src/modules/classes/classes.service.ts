@@ -712,8 +712,7 @@ export class ClassesService {
           name,
           email,
           outcome: 'EXISTING_ACCOUNT',
-          message:
-            'Đã có tài khoản Classail (sẽ mời lại vào tổ chức và thêm vào lớp)',
+          message: 'Đã có tài khoản Classail (sẽ mời lại và thêm vào lớp)',
         });
       } else {
         items.push({
@@ -1024,7 +1023,7 @@ export class ClassesService {
     if (item.outcome === 'DUPLICATE_STUDENT_ID_DIFF_EMAIL')
       throw new AppError(
         'STUDENT_ID_CONFLICT',
-        item.message ?? 'MSSV xung đột với thông tin đã có trong tổ chức.',
+        item.message ?? 'MSSV xung đột với thông tin đã có.',
       );
     if (item.outcome === 'ALREADY_IN_CLASS')
       throw new AppError(

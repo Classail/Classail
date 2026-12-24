@@ -122,6 +122,8 @@ export const RATE_LIMITS = {
   resendEmail: { limit: 5, windowSeconds: 3600, by: 'account' },
   reportQuiz: { limit: 10, windowSeconds: 3600, by: 'account' },
   exportData: { limit: 3, windowSeconds: 3600, by: 'account' },
+  /** Xuất PDF buổi thi (RB-90, RB-91): dựng PDF chạy trong tiến trình API. */
+  exportSeatingPdf: { limit: 30, windowSeconds: 600, by: 'account' },
   /** Tra mã lớp và vào lớp bằng mã: chặn dò mã lớp như dò PIN, cả lớp chung một IP vẫn vào được. */
   joinClass: { limit: 20, windowSeconds: 60, by: 'ip', countOnly: 'failures' },
   /** Xuất bản, xuất bản bản sửa, bật hay tắt công khai: mỗi lần bật công khai gọi AI kiểm duyệt (RB-99). */

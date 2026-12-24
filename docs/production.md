@@ -9,7 +9,7 @@ Production là nơi giảng viên và sinh viên HCMUS dùng thật (pilot, bả
 | Web (Next.js)            | Vercel, project riêng `classail-web-prod`, thư mục gốc `apps/web`        | Vercel build nhánh `release`; nhánh này chỉ workflow ghi, luôn là commit đang chạy          |
 | Trang quản trị (Next.js) | Vercel, project riêng `classail-admin-prod`, thư mục gốc `apps/admin`    | Như web: build nhánh `release`                                                              |
 | Database và Auth         | Dự án Supabase riêng `classail-prod`, vùng ap-southeast-1, gói Pro       | Migration do workflow chạy sau khi được duyệt (`prisma migrate deploy`); **không seed**     |
-| Image API                | Dùng lại image của staging, `ghcr.io/classail/classail-api:<commit>`     | Không build lại: thứ người dùng nhận là đúng thứ đã thử trên staging                        |
+| Image API                | Dùng lại image của staging, `ghcr.io/classail/classail-api:<commit>`     | Không build lại; gửi Render theo digest, chỉ nhận image `deploy-staging` build từ `main`    |
 | Tên miền, DNS            | `classail.live` trên Cloudflare gói Free; chỉ `api.` đi qua proxy        | Không cần deploy; bản ghi và quy tắc ở [operations/cloudflare.md](operations/cloudflare.md) |
 
 ## Khác staging ở đâu
@@ -140,6 +140,9 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
    | `NEXT_PUBLIC_SUPPORT_EMAIL`                   | email hỗ trợ hiện ở trang Trợ giúp `/help`                                       |
    | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống ở v1.0 (ẩn bài kiểm tra giấy); `on` ở v1.1 khi phát hành app giảng viên |
    | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống ở v1.0 (ẩn Trò chơi, Phòng thi); `on` ở v1.1                            |
+   | `NEXT_PUBLIC_ORGANIZATIONS`                   | để trống ở bản beta (ẩn đăng ký và chuyển tổ chức, xem ghi chú dưới bảng)        |
+
+   Khi `NEXT_PUBLIC_ORGANIZATIONS` trống, `/org/new` trả 404 nhưng lớp vẫn cần một tổ chức ở phía sau (RB-46). Tạo tổ chức đó một lần bằng một email chỉ dùng để quản trị: làm trên bản web còn hiện đăng ký tổ chức (v0.0.1), hoặc đặt tạm cờ thành `on` rồi Redeploy. Sau đó tài khoản quản trị đăng nhập là vào trang Thành viên `/org/members` để mời giảng viên; sinh viên vào lớp do giảng viên nhập danh sách.
 
    Không đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`: khung đăng nhập nhanh tự ẩn. Mọi biến `NEXT_PUBLIC_…` chọn kiểu **Config**: Vercel không cho biến có tiền tố này ở kiểu Secret, và Secret không đổi sang Config được (phải xoá, tạo lại). Đổi giá trị xong phải Redeploy vì biến gắn vào code lúc build.
 
@@ -157,9 +160,16 @@ Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sa
    - **Deployment branches and tags:** chọn **Selected branches and tags**, thêm nhánh `main` và tag `v*.*.*`.
    - Secret `PRODUCTION_DIRECT_URL`: Session pooler (cổng 5432) của `classail-prod`.
    - Secret `RENDER_PRODUCTION_DEPLOY_HOOK_URL`: Deploy Hook ở 1.2.
+   - Secret `RELEASE_DEPLOY_KEY`: khoá bí mật của deploy key ở bước 2. Phải đặt ở environment này, không đặt ở Repository secrets: chỉ job đã được duyệt mới đọc được.
    - Variable `PRODUCTION_API_URL`: địa chỉ API production, không có `/` ở cuối. Phải tạo ở mục **Variables**, không phải Secrets: workflow đọc `vars.PRODUCTION_API_URL`, đặt nhầm thành Secret thì job `deploy` dừng ngay vì báo thiếu `PRODUCTION_API_URL`.
    - Variable `PRODUCTION_WEB_URL`: địa chỉ web production (không bắt buộc, hiện trong tóm tắt và trang Environments; smoke sau deploy dùng để kiểm API mới nhận origin của web).
-2. Nhánh `release`: không ai push tay, không mở PR vào. Ruleset `main-owner-merge` và `main-quality` chỉ áp cho `main` nên workflow ghi được; không thêm ruleset chặn nhánh này.
+2. Nhánh `release`: không ai push tay, không mở PR vào. Ruleset `release-branch` chặn mọi người, kể cả chủ dự án; chỉ deploy key `classail-release` của workflow đi qua được. Tạo khoá:
+   - Org Classail → **Settings → Member privileges → Deploy keys:** **Enabled**.
+   - `ssh-keygen -t ed25519 -N "" -C "classail-release" -f ~/classail-release-key`
+   - Repo → **Settings → Deploy keys → Add deploy key:** dán tệp `.pub`, tích **Allow write access**. Repo chỉ nên có một deploy key được ghi, vì ruleset cho mọi deploy key đi qua.
+   - Dán tệp khoá bí mật vào secret `RELEASE_DEPLOY_KEY` (bước 1), rồi xoá hai tệp trên máy.
+   - Đổi khoá: làm lại các bước trên, thay secret, xoá deploy key cũ. Workflow thử khoá trước khi migrate, nên khoá hỏng thì production chưa bị đổi gì.
+   - Bật ruleset `release-branch` và `release-tag` theo [github-setup.md](github-setup.md). Chỉ bật `release-branch` khi workflow trên `main` đã dùng deploy key. Từ lúc đó, tag mới phải trỏ vào commit đã có workflow này, và quay lại bản cũ thì chạy **Run workflow** từ nhánh `main`: workflow ở commit cũ còn đẩy bằng token của Actions nên bị chặn ở bước cuối.
 3. **Settings → Secrets and variables → Actions → Variables:** thêm địa chỉ API production vào `HEALTH_CHECK_URLS` (cách địa chỉ staging bằng dấu cách) để `health-check` theo dõi cả hai ([runbook mục 8.4](operations/runbook.md)).
 
 ### 1.6 Lần phát hành đầu
@@ -188,7 +198,7 @@ Làm như mục 2. Lần đầu workflow áp toàn bộ migration lên database 
 
    Hoặc **Actions → deploy-production → Run workflow**, nhập mã commit hay tag.
 
-4. **Đọc tóm tắt của job `check`** trên trang lần chạy: commit, image, migration mới so với bản phát hành trước. Có migration mới thì mở Supabase → **Database → Backups** xem bản sao lưu gần nhất còn trong ngày.
+4. **Đọc tóm tắt của job `check`** trên trang lần chạy (job này kiểm image do `deploy-staging` build từ `main` đúng commit bằng attestation của GitHub, `tools/scripts/verify-api-image.sh`, rồi khoá digest để job `deploy` dùng): commit, image, migration mới so với bản phát hành trước. Có migration mới thì mở Supabase → **Database → Backups** xem bản sao lưu gần nhất còn trong ngày.
 5. **Approve:** trang lần chạy hiện **Review deployments**, chọn `production`, **Approve and deploy**. Workflow migrate, deploy API, chờ `/api/v1/health` báo `"database":"up"` và `commit` đúng commit đang phát hành (F82), rồi đẩy nhánh `release` để Vercel build web. Quay lại image build trước F82 (không ghi commit) thì workflow chỉ biết API sống và ghi cảnh báo.
 6. **Kiểm tra sau khi phát hành** (khoảng 5 phút sau khi workflow xanh): web mở được và đăng nhập được bằng tài khoản người trực, mở một phiên live thử với hai thiết bị, Sentry không có issue mới.
 7. Không phát hành trong giờ học đang có phiên live: deploy lại API làm rớt kết nối Socket.IO đang mở (thiết bị tự nối lại, nhưng mất vài giây).
@@ -197,12 +207,12 @@ Workflow chỉ dừng chờ duyệt ở job `deploy`; từ chối (**Reject**) t
 
 ## 3. Quay lại bản ổn định
 
-| Phần     | Cách làm                                                                                                                                                                                                        |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cả hai   | **Actions → deploy-production → Run workflow**, nhập tag hoặc commit ổn định trước đó, Approve. Workflow deploy lại image cũ và đưa nhánh `release` lùi về commit đó (web build lại).                           |
-| API gấp  | Render → `classail-api-prod` → **Events** → deploy trước → **Rollback** (vài chục giây, không chờ duyệt). Sau đó chạy workflow như dòng trên để web và nhánh `release` khớp lại.                                |
-| Web gấp  | Vercel → `classail-web-prod` → **Deployments** → bản ổn định → **Instant Rollback**.                                                                                                                            |
-| Database | Migration chỉ đi tiến: hoàn tác bằng một migration mới, đi qua staging rồi phát hành như thường. Mất hay hỏng dữ liệu thì khôi phục bản sao lưu (SCRUM-217), báo theo [runbook mục 5.1](operations/runbook.md). |
+| Phần     | Cách làm                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cả hai   | **Actions → deploy-production → Run workflow**, nhập tag hoặc commit ổn định trước đó, Approve. Workflow deploy lại image cũ và đưa nhánh `release` lùi về commit đó (web build lại). Bản phát hành trước khi có attestation (gồm `v0.0.1`): chạy tay `deploy-staging` với commit đó trước để build và ký lại image, phát hành xong thì chạy lại `deploy-staging` với đầu `main`; cần gấp thì dùng dòng dưới. |
+| API gấp  | Render → `classail-api-prod` → **Events** → deploy trước → **Rollback** (vài chục giây, không chờ duyệt). Sau đó chạy workflow như dòng trên để web và nhánh `release` khớp lại.                                                                                                                                                                                                                              |
+| Web gấp  | Vercel → `classail-web-prod` → **Deployments** → bản ổn định → **Instant Rollback**.                                                                                                                                                                                                                                                                                                                          |
+| Database | Migration chỉ đi tiến: hoàn tác bằng một migration mới, đi qua staging rồi phát hành như thường. Mất hay hỏng dữ liệu thì khôi phục bản sao lưu (SCRUM-217), báo theo [runbook mục 5.1](operations/runbook.md).                                                                                                                                                                                               |
 
 Quay API về bản cũ không đụng database. Bản cũ cần schema cũ thì phải viết migration hoàn tác trước, vì bản mới có thể đã ghi dữ liệu theo schema mới.
 

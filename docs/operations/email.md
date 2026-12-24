@@ -25,20 +25,65 @@ SMTP mặc định của Supabase chỉ gửi vài email mỗi giờ, chỉ tớ
 
 ## 1b. Bản ghi email trên Cloudflare
 
-DNS của `classail.live` ở Cloudflare ([cloudflare.md](cloudflare.md)), nên mọi bản ghi email thêm ở Cloudflare → **DNS → Records**, để **DNS only**. Chưa làm (F80, SCRUM-335).
+DNS của `classail.live` ở Cloudflare ([cloudflare.md](cloudflare.md)), nên mọi bản ghi email thêm ở Cloudflare → **DNS → Records**, để **DNS only**. Hiện trạng tra DNS ngày 24/12/2026 (F80, SCRUM-335):
+
+| Tên                               | Bản ghi                                                    | Dùng cho                                             |
+| --------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------- |
+| `classail.live`                   | MX `route1`, `route2`, `route3.mx.cloudflare.net`; TXT SPF | Nhận thư qua Email Routing                           |
+| `send.classail.live`              | MX, TXT SPF do Resend cấp                                  | Gửi thư qua Resend                                   |
+| `resend._domainkey.classail.live` | TXT khoá DKIM do Resend cấp                                | Ký thư gửi qua Resend                                |
+| `_dmarc.classail.live`            | TXT `v=DMARC1; p=none;`                                    | Chế độ theo dõi, chưa có `rua` nên chưa nhận báo cáo |
+
+Quy tắc khi thêm hay sửa:
 
 - **Gửi (SPF, DKIM):** nhà cung cấp SMTP đưa ra các bản ghi khi xác minh tên miền gửi. Chép đúng tên và giá trị. Nhiều nhà cung cấp dùng tên con riêng cho thư gửi đi (ví dụ `send.classail.live`) để không đụng bản ghi của tên gốc.
 - **Một tên chỉ có một bản ghi SPF** (TXT bắt đầu bằng `v=spf1`). Hai dịch vụ cùng gửi hay nhận ở một tên thì gộp các `include:` vào một bản ghi; hai bản ghi SPF làm cả hai không hợp lệ.
 - **DMARC:** TXT tên `_dmarc`, bắt đầu ở chế độ theo dõi `v=DMARC1; p=none; rua=mailto:<hộp thư của nhóm>`. Sau vài tuần thư gửi đều đạt SPF và DKIM thì nâng lên `p=quarantine`.
-- **Nhận thư (Email Routing):** Cloudflare → **Email → Email Routing** tự thêm MX và SPF cho tên gốc, chuyển thư gửi tới địa chỉ như `hotro@classail.live` về hộp thư của nhóm. Dùng cho email hỗ trợ (`NEXT_PUBLIC_SUPPORT_EMAIL`). Địa chỉ `no-reply@` không cần nhận thư.
+- **Nhận thư (Email Routing):** Cloudflare → **Email → Email Routing** tự thêm MX và SPF cho tên gốc, chuyển thư gửi tới địa chỉ như `hotro@classail.live` về hộp thư của nhóm. Dùng cho email hỗ trợ (`NEXT_PUBLIC_SUPPORT_EMAIL`). Địa chỉ `no-reply@classail.live` cũng có quy tắc chuyển tiếp: tài khoản Google giữ avatar người gửi nhận mã và cảnh báo bảo mật qua đây (mục 1c), không xoá quy tắc này.
 - Kiểm tra: gửi một email kích hoạt tới hộp thư Gmail của nhóm, mở **Show original**, thấy `SPF: PASS`, `DKIM: PASS`, `DMARC: PASS`.
+
+## 1c. Avatar người gửi
+
+Resend và Supabase không có chỗ đặt avatar; trình đọc thư tự chọn ảnh. Với Gmail, Classail dùng một tài khoản Google miễn phí đăng ký bằng chính địa chỉ gửi `no-reply@classail.live`, ảnh đại diện là logo buồm bốn ô. Đã làm và thấy logo hiện trong Gmail ngày 24/12/2026.
+
+Làm lại khi đổi địa chỉ gửi:
+
+1. Cloudflare → **Email → Email Routing → Routing rules:** chuyển tiếp địa chỉ gửi về hộp thư của nhóm, xác nhận hộp thư đích, gửi thử một thư.
+2. Mở `accounts.google.com/signup` trong cửa sổ ẩn danh, chọn **Use your existing email** (không tạo Gmail mới), nhập địa chỉ gửi và mã xác minh được chuyển tiếp về.
+3. `myaccount.google.com` → **Personal info:** tải logo lên, ảnh PNG vuông 512 × 512, nền đặc `#0B5471`, chừa lề vì Gmail cắt tròn (xuất từ `apps/web/public/brand/logo-boat-round.svg`). Nếu có mục chọn người xem thì chọn **Anyone**.
+4. Gửi một email mới tới Gmail khác để kiểm tra; ảnh có thể mất 1–2 ngày mới hiện.
+
+Cần giữ:
+
+- Bật xác minh 2 bước cho tài khoản này; mật khẩu và mã dự phòng lưu ở trình quản lý mật khẩu, không ghi vào repo. Thỉnh thoảng đăng nhập lại, vì Google có thể xoá tài khoản không hoạt động trong 2 năm.
+- Gmail tìm ảnh theo đúng địa chỉ gửi, nên dự án Supabase nào gửi từ địa chỉ khác sẽ không có logo này.
+
+Giới hạn: Google không cam kết ảnh luôn hiện, và cách này chủ yếu có tác dụng trên Gmail; Outlook, gồm email trường dùng Microsoft 365, có thể vẫn hiện chữ cái đầu. Cách chính thức là BIMI, chưa dùng vì Gmail đòi chứng chỉ trả phí (VMC cần nhãn hiệu đã đăng ký, CMC cần logo đã dùng công khai ít nhất 12 tháng) và DMARC phải ở `p=quarantine` hoặc `p=reject`.
 
 ## 2. Cấu hình trên trang Supabase
 
+### 2a. Địa chỉ gửi theo môi trường
+
+Staging dùng địa chỉ gửi riêng để nhìn hộp thư là phân biệt được thư thử với thư thật (chủ dự án chốt 24/12/2026):
+
+| Mục trong SMTP Settings               | Production                | Staging                            |
+| ------------------------------------- | ------------------------- | ---------------------------------- |
+| Sender email                          | `no-reply@classail.live`  | `no-reply-staging@classail.live`   |
+| Sender name                           | Classail                  | Classail Staging                   |
+| Khoá API Resend (ô Password)          | Khoá riêng của production | Khoá riêng, tên `classail-staging` |
+| Avatar trong Gmail                    | Logo buồm bốn ô (mục 1c)  | Chữ cái đầu, không gắn logo        |
+| Tài khoản Google, quy tắc chuyển tiếp | Có, phải giữ              | Không cần                          |
+
+- Resend xác minh theo tên miền, nên địa chỉ của staging không cần thêm bản ghi DNS. Khoá API chỉ cần quyền **Sending access** cho `classail.live`; tách khoá để thu hồi được một bên mà không ảnh hưởng bên kia.
+- Hai môi trường dùng cùng tài khoản Resend thì chung hạn mức thư. Đặt Rate Limits của Supabase staging thấp (ví dụ 20 thư mỗi giờ) và không thử kích hoạt cả lớp trên staging, để production không hết lượt.
+- Không gửi từ staging tới địa chỉ không có thật: thư bị trả lại nhiều làm giảm uy tín của `classail.live`, thư production dễ vào thư rác hơn.
+
+### 2b. Các bước
+
 Làm cho từng dự án (dev, staging, release):
 
-1. **Authentication → Emails → SMTP Settings:** bật Custom SMTP, điền host, cổng, tài khoản, mật khẩu, tên người gửi "Classail", địa chỉ gửi (ví dụ `no-reply@<tên miền>`).
-2. **Authentication → Rate Limits:** tăng giới hạn email mỗi giờ (ví dụ 100) sau khi bật SMTP riêng.
+1. **Authentication → Emails → SMTP Settings:** bật Custom SMTP, điền host, cổng, tài khoản, mật khẩu, tên người gửi và địa chỉ gửi theo bảng ở mục 2a.
+2. **Authentication → Rate Limits:** tăng giới hạn email mỗi giờ (production ví dụ 100, staging ví dụ 20) sau khi bật SMTP riêng.
 3. **Authentication → URL Configuration:** Site URL là địa chỉ web; Redirect URLs thêm `<địa chỉ web>/**`. Supabase chỉ nhận `redirectTo` có trong danh sách này, so khớp cả đường dẫn, nên chỉ có `<địa chỉ web>/` là chưa đủ. Các đường dẫn đang dùng:
    - `/activate/{token}`: email kích hoạt (API, mẫu Invite user và Magic link);
    - `/login`: xác minh email khi tự đăng ký và gửi lại (web, mẫu Confirm signup);

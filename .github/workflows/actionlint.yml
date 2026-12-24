@@ -1,20 +1,25 @@
 # Kiểm tra cú pháp và lỗi thường gặp của các workflow GitHub Actions (docs/testing/ci-cd.md mục 1): biểu thức
 # `${{ }}` sai, tham chiếu output hay job không có, sự kiện và tham số action sai tên, lỗi shell trong `run`
 # (shellcheck). Workflow sai chỉ lộ ra khi chạy thật, có khi đúng lúc deploy, nên chặn từ lúc mở PR.
-# Job check-commit-on-main chạy test của script mà hai workflow deploy dùng để chỉ nhận commit trên main.
+# Job deploy-scripts chạy test của ba script mà các workflow deploy dùng: chỉ nhận commit trên main, chỉ nhận image do
+# deploy-staging build, đẩy nhánh release bằng deploy key.
 name: actionlint
 
 on:
   pull_request:
     paths:
       - '.github/workflows/**'
+      - 'tools/scripts/push-release-branch*'
       - 'tools/scripts/check-commit-on-main*'
+      - 'tools/scripts/verify-api-image*'
   push:
     branches:
       - main
     paths:
       - '.github/workflows/**'
+      - 'tools/scripts/push-release-branch*'
       - 'tools/scripts/check-commit-on-main*'
+      - 'tools/scripts/verify-api-image*'
 
 permissions:
   contents: read
@@ -34,10 +39,14 @@ jobs:
         with:
           args: -color -ignore SC2086 -ignore SC2116 -ignore SC2001
 
-  check-commit-on-main:
+  deploy-scripts:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
       - name: Test script kiểm commit trên main (deploy-staging, deploy-production)
         run: bash tools/scripts/check-commit-on-main.test.sh
+      - name: Test script kiểm nguồn gốc image API (deploy-staging, deploy-production)
+        run: bash tools/scripts/verify-api-image.test.sh
+      - name: Test script đẩy nhánh release (deploy-production)
+        run: bash tools/scripts/push-release-branch.test.sh

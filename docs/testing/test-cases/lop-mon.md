@@ -401,7 +401,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Kết quả mong đợi:
   - Bước 1: `400 VALIDATION_FAILED`, "MSSV gồm đúng 8 chữ số.".
   - Bước 2: `400 VALIDATION_FAILED` ("Thiếu họ tên.", "Email không đúng định dạng.").
-  - Bước 3, 4: `409 STUDENT_ID_CONFLICT` kèm thông báo "MSSV đã được sử dụng bởi email khác trong tổ chức" hoặc "Email đã được liên kết với MSSV khác trong tổ chức".
+  - Bước 3, 4: `409 STUDENT_ID_CONFLICT` kèm thông báo "MSSV đã được sử dụng bởi email khác" hoặc "Email đã được liên kết với MSSV khác".
   - Bước 5: `409 CLASS_MEMBER_EXISTS`, "Sinh viên đã ở trong lớp này.".
   - Bước 6: `503 AUTH_NOT_CONFIGURED`, không ghi dòng nào.
   - Không bước nào làm đổi roster.

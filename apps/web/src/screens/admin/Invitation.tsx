@@ -27,6 +27,7 @@ import { P } from '../../routes';
 import { fmtDate, orgRoleLabel } from './hooks';
 import { useT } from '@classail/web-core/i18n';
 import { cAdmin } from '@/lib/i18n/messages/c-admin';
+import { FEATURES } from '../../lib/features';
 
 /** I-01 Lời mời vào tổ chức (TH1): chờ, đã chấp nhận, hết hạn, đã từ chối. Chỉ người nhận xem được (API kiểm). */
 export function InvitationPage() {
@@ -143,7 +144,9 @@ export function InvitationPage() {
               <span className="h3" style={{ display: 'block' }}>
                 {inv.orgName}
               </span>
-              <span className="sm muted">{t('enterprise')}</span>
+              {FEATURES.organizations && (
+                <span className="sm muted">{t('enterprise')}</span>
+              )}
             </span>
           </div>
           <div

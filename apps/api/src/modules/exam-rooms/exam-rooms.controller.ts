@@ -23,6 +23,7 @@ import type {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { CreatedLocation } from '../../common/http/paginated';
+import { RateLimit } from '../../common/http/rate-limit';
 import {
   ArrangeSeatsDto,
   AttendanceDto,
@@ -237,6 +238,7 @@ export class ExamRoomsController {
   }
 
   @Get('exam-seatings/:seatingId/pdf')
+  @RateLimit('exportSeatingPdf')
   @ApiOperation({
     summary: 'PDF: kind=seat-list | sign-sheet | minutes (RB-90, RB-91)',
   })

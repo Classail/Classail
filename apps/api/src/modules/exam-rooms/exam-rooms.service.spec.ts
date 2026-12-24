@@ -1,5 +1,10 @@
 import { Test } from '@nestjs/testing';
-import { blankRoomLayout, type RoomLayout } from '@classail/contracts';
+import { PDFFont } from 'pdf-lib';
+import {
+  blankRoomLayout,
+  ROOM_LIMITS,
+  type RoomLayout,
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { EXAM_SEATING_PDF, PdfLibExamSeatingRenderer } from './exam-rooms.pdf';
@@ -418,6 +423,55 @@ describe('coi thi (RB-91)', () => {
       expect(file.data.subarray(0, 5).toString()).toBe('%PDF-');
       expect(file.filename).toBe(`${kind}-I.42.pdf`);
     }
+  });
+});
+
+describe('biên bản có nội dung dài (SCRUM-400)', () => {
+  const incidents = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `i${i}`,
+      seatingId: SEATING_ID,
+      accountId: sv(1).accountId,
+      behavior: 'Sử dụng tài liệu '.repeat(28),
+      action: 'RECORD',
+      note: 'Đã nhắc nhở '.repeat(40),
+      createdBy: HA.id,
+      at: NOW,
+    })) as never;
+
+  it('cắt chữ cho vừa cột bằng ít lần đo, không đo lại sau từng ký tự', async () => {
+    const { service } = await setup(() =>
+      seating({ incidents: incidents(5), note: 'a'.repeat(2000) }),
+    );
+    const measure = jest.spyOn(PDFFont.prototype, 'widthOfTextAtSize');
+    try {
+      const file = await service.pdf(HA, SEATING_ID, { kind: 'minutes' });
+      expect(file.data.subarray(0, 5).toString()).toBe('%PDF-');
+      expect(measure.mock.calls.length).toBeLessThan(200);
+    } finally {
+      measure.mockRestore();
+    }
+  });
+
+  it('một buổi thi ghi tối đa số vi phạm cho phép', async () => {
+    const dto = {
+      accountId: sv(1).accountId,
+      behavior: 'Trao đổi bài',
+      action: 'RECORD' as const,
+    };
+    const full = await setup(() =>
+      seating({ incidents: incidents(ROOM_LIMITS.maxIncidents) }),
+    );
+    await expect(
+      full.service.createIncident(HA, SEATING_ID, dto),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(full.repo.createIncident).not.toHaveBeenCalled();
+
+    const almost = await setup(() =>
+      seating({ incidents: incidents(ROOM_LIMITS.maxIncidents - 1) }),
+    );
+    await almost.service.createIncident(HA, SEATING_ID, dto);
+    expect(almost.repo.createIncident).toHaveBeenCalledTimes(1);
   });
 });
 

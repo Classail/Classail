@@ -33,6 +33,7 @@ import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { aUi } from '@classail/web-core/i18n/messages/a-ui';
 import { gHelp } from '../lib/i18n/messages/g-help';
+import { FEATURES } from '../lib/features';
 
 /**
  * Menu tài khoản (Cài đặt, chuyển giao diện tài khoản được dùng, đăng xuất). Mặc định ở chân thanh bên, mở lên trên;
@@ -116,7 +117,7 @@ export function AccountMenu({
             {t('menu.switchTo', { mode: modeLabel(m, me).label })}
           </MenuItem>
         ))}
-      {canRegisterOrg(me) && (
+      {FEATURES.organizations && canRegisterOrg(me) && (
         <MenuItem icon={Building2} onAction={() => nav(P.orgCreate)}>
           {t('menu.registerOrg')}
         </MenuItem>
@@ -214,7 +215,7 @@ export function AccountMenu({
                 textOverflow: 'ellipsis',
               }}
             >
-              {org ? org.orgName : me.email}
+              {FEATURES.organizations && org ? org.orgName : me.email}
             </span>
           </span>
           <span

@@ -20,17 +20,17 @@ Việc còn mở ở nhà đăng ký: tắt tự gia hạn, và chép bản ghi 
 
 Chỉ dùng tên con một cấp (`api-staging`, không dùng `api.staging`): chứng chỉ miễn phí của Cloudflare (Universal SSL) chỉ phủ `classail.live` và `*.classail.live`.
 
-| Tên             | Bản ghi                                                        | Proxy              | Trỏ về                                      | Trạng thái 18/12 |
-| --------------- | -------------------------------------------------------------- | ------------------ | ------------------------------------------- | ---------------- |
-| `staging`       | CNAME, giá trị Vercel đưa ra cho project `classail-dev`        | DNS only (mây xám) | Web staging                                 | Đang chạy        |
-| `admin-staging` | CNAME, giá trị Vercel đưa ra cho project `classail-admin-dev`  | DNS only           | Trang quản trị staging                      | Đang chạy        |
-| `api-staging`   | CNAME `aquora-api-staging.onrender.com`                        | Proxied (mây cam)  | API staging trên Render                     | Đang chạy        |
-| `docs`          | CNAME `classail.github.io`                                     | DNS only           | Site tài liệu (repo `Classail/Classail`)    | Đang chạy        |
-| `design`        | CNAME `classail.github.io`                                     | DNS only           | Bản xem design (`Classail/classail-design`) | Đang chạy        |
-| `@` và `www`    | Bản ghi Vercel đưa ra cho project `classail-web-prod`          | DNS only           | Web production                              | Chưa có (F79)    |
-| `admin`         | CNAME, giá trị Vercel đưa ra cho project `classail-admin-prod` | DNS only           | Trang quản trị production                   | Chưa có (F79)    |
-| `api`           | CNAME `<dịch vụ production>.onrender.com`                      | Proxied            | API production trên Render                  | Chưa có (F79)    |
-| Email           | MX, SPF, DKIM, DMARC theo nhà cung cấp SMTP                    | DNS only           | Email gửi từ Supabase Auth                  | Chưa có (F80)    |
+| Tên             | Bản ghi                                                        | Proxy              | Trỏ về                                      | Trạng thái 18/12                   |
+| --------------- | -------------------------------------------------------------- | ------------------ | ------------------------------------------- | ---------------------------------- |
+| `staging`       | CNAME, giá trị Vercel đưa ra cho project `classail-dev`        | DNS only (mây xám) | Web staging                                 | Đang chạy                          |
+| `admin-staging` | CNAME, giá trị Vercel đưa ra cho project `classail-admin-dev`  | DNS only           | Trang quản trị staging                      | Đang chạy                          |
+| `api-staging`   | CNAME `aquora-api-staging.onrender.com`                        | Proxied (mây cam)  | API staging trên Render                     | Đang chạy                          |
+| `docs`          | CNAME `classail.github.io`                                     | DNS only           | Site tài liệu (repo `Classail/Classail`)    | Đang chạy                          |
+| `design`        | CNAME `classail.github.io`                                     | DNS only           | Bản xem design (`Classail/classail-design`) | Đang chạy                          |
+| `@` và `www`    | Bản ghi Vercel đưa ra cho project `classail-web-prod`          | DNS only           | Web production                              | Chưa có (F79)                      |
+| `admin`         | CNAME, giá trị Vercel đưa ra cho project `classail-admin-prod` | DNS only           | Trang quản trị production                   | Chưa có (F79)                      |
+| `api`           | CNAME `<dịch vụ production>.onrender.com`                      | Proxied            | API production trên Render                  | Chưa có (F79)                      |
+| Email           | MX, SPF, DKIM, DMARC theo nhà cung cấp SMTP                    | DNS only           | Email gửi từ Supabase Auth                  | Đã có, DMARC `p=none` (24/12/2026) |
 
 Quy tắc khi thêm bản ghi:
 
@@ -108,7 +108,7 @@ API không phục vụ đường dẫn nào bắt đầu bằng `/.` hay `/wp-` 
 | ----------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | R2                | Ảnh bìa quiz, bucket riêng tư mỗi môi trường                    | [ADR-0012](../adr/0012-luu-tru-tep-r2-va-supabase.md), [production.md](../production.md) mục 1.1b | Code đã có (F88); bucket staging chưa tạo |
 | Turnstile         | CAPTCHA ở đăng nhập, đăng ký, quên mật khẩu                     | [runbook.md](runbook.md) mục 8.2                                                                  | Chưa bật (F81)                            |
-| Email Routing     | Nhận thư gửi tới `@classail.live` và chuyển về hộp thư của nhóm | [email.md](email.md) mục 1b                                                                       | Chưa bật (F80)                            |
+| Email Routing     | Nhận thư gửi tới `@classail.live` và chuyển về hộp thư của nhóm | [email.md](email.md) mục 1b                                                                       | Đã bật (24/12/2026)                       |
 | Zero Trust Access | Lớp đăng nhập thêm cho trang quản trị và Swagger staging        | ADR-0014 mục "Ngoại lệ"                                                                           | Chưa làm (F87, không chặn phát hành)      |
 | Web Analytics     | Đếm lượt truy cập web production, không cookie                  | [data-policy.md](data-policy.md) (ghi vào khi bật)                                                | Chưa làm (F87)                            |
 

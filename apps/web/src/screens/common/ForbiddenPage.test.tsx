@@ -90,7 +90,7 @@ describe('Trang Không có quyền chọn thông báo theo ngữ cảnh', () => 
     expect(screen.queryByText('Vào lớp bằng mã')).not.toBeInTheDocument();
   });
 
-  it('Người học trong tổ chức mở /teacher/classes: báo cần vai trò Giảng viên, không báo "chỉ có trong tổ chức"', () => {
+  it('Người học trong tổ chức mở /teacher/classes: báo cần vai trò Giảng viên, không báo chung cho tài khoản chưa có vai trò', () => {
     me = learner();
     const text = followRedirect(
       <RequireOrgTeacher>
@@ -100,10 +100,10 @@ describe('Trang Không có quyền chọn thông báo theo ngữ cảnh', () => 
     expect(
       screen.getByRole('heading', { name: 'Trang này dành cho Giảng viên' }),
     ).toBeInTheDocument();
-    expect(text).not.toContain('Trang này chỉ có trong tổ chức');
+    expect(text).not.toContain('Trang này dành cho Giảng viên và Người học');
   });
 
-  it('Người học trong tổ chức mở /org/members: báo cần vai trò Quản trị tổ chức', () => {
+  it('Người học trong tổ chức mở /org/members: báo cần vai trò Quản trị viên', () => {
     me = learner();
     const text = followRedirect(
       <RequireMode mode="admin">
@@ -112,10 +112,10 @@ describe('Trang Không có quyền chọn thông báo theo ngữ cảnh', () => 
     );
     expect(
       screen.getByRole('heading', {
-        name: 'Trang này dành cho Quản trị tổ chức',
+        name: 'Trang này dành cho Quản trị viên',
       }),
     ).toBeInTheDocument();
-    expect(text).not.toContain('Trang này chỉ có trong tổ chức');
+    expect(text).not.toContain('Trang này dành cho Giảng viên và Người học');
   });
 
   it('API trả ORG_ROLE_REQUIRED ở màn lớp: báo cần vai trò Giảng viên', () => {
@@ -131,16 +131,19 @@ describe('Trang Không có quyền chọn thông báo theo ngữ cảnh', () => 
     ).toBeInTheDocument();
   });
 
-  it('Tài khoản chưa thuộc tổ chức nào mở /teacher/classes: vẫn báo trang chỉ có trong tổ chức', () => {
+  it('Tài khoản chưa thuộc tổ chức nào mở /teacher/classes: báo cần vai trò, không nhắc tới tổ chức', () => {
     me = outsider();
-    followRedirect(
+    const text = followRedirect(
       <RequireOrgTeacher>
         <p>Lớp của tôi</p>
       </RequireOrgTeacher>,
     );
     expect(
-      screen.getByRole('heading', { name: 'Trang này chỉ có trong tổ chức' }),
+      screen.getByRole('heading', {
+        name: 'Trang này dành cho Giảng viên và Người học',
+      }),
     ).toBeInTheDocument();
+    expect(text).not.toMatch(/tổ chức/i);
   });
 
   it('Học sinh mở bài của lớp khác: không ghi cứng tên lớp', () => {

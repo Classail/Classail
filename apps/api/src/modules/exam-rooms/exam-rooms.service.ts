@@ -353,6 +353,11 @@ export class ExamRoomsService {
         'Người này không ở trong buổi thi.',
         [{ field: 'accountId', message: 'Không có trong danh sách dự thi.' }],
       );
+    if (s.incidents.length >= ROOM_LIMITS.maxIncidents)
+      throw new AppError(
+        'VALIDATION_FAILED',
+        `Mỗi buổi thi ghi tối đa ${ROOM_LIMITS.maxIncidents} vi phạm.`,
+      );
     await this.repo.createIncident({
       seatingId: s.id,
       accountId: dto.accountId ?? null,

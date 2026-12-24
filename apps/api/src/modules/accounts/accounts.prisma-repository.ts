@@ -6,7 +6,10 @@ import type {
 } from '@classail/contracts';
 import { DELETED_ACCOUNT_NAME } from '@classail/contracts';
 import type { Prisma } from '../../generated/prisma/client';
-import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import {
+  emailIs,
+  PrismaService,
+} from '../../infrastructure/prisma/prisma.service';
 import type {
   AccountExportRecord,
   AccountProfile,
@@ -83,7 +86,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
         status: { in: ['PENDING', 'INACTIVE'] },
         removedAt: null,
         org: enterpriseOrg,
-        OR: [{ accountId }, { email: { equals: email, mode: 'insensitive' } }],
+        OR: [{ accountId }, { email: emailIs(email) }],
       },
       include: {
         org: { select: { name: true } },

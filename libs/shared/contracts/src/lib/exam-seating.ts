@@ -24,6 +24,8 @@ export const ROOM_LIMITS = {
   duration: { min: 5, max: 300 },
   noteMaxLength: 2000,
   incidentMaxLength: 500,
+  /** Số vi phạm tối đa của một buổi thi: biên bản in được hết và xuất PDF không giữ máy chủ lâu. */
+  maxIncidents: 200,
   /** Mở lại buổi thi đã kết thúc trong bao lâu (RB-91). */
   reopenHours: 24,
 } as const;

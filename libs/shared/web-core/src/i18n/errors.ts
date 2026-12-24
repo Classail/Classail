@@ -23,7 +23,7 @@ export const ERROR_MESSAGES_EN: Record<
   NOT_OWNER: 'Only the owner can do this.',
   ADMIN_ACCOUNT_ONLY: 'Only organization admin accounts can do this.',
   REGULAR_ACCOUNT_ONLY: "Organization admin accounts can't do this.",
-  ORG_ROLE_REQUIRED: "Your role in this organization doesn't allow this.",
+  ORG_ROLE_REQUIRED: "Your role doesn't allow this.",
   ACCOUNT_NOT_FOUND: "We couldn't find this account.",
   ACCOUNT_IN_USE: 'This account is already in use.',
   ORGANIZATION_NOT_FOUND: "We couldn't find this organization.",
@@ -32,7 +32,7 @@ export const ERROR_MESSAGES_EN: Record<
   MEMBER_NOT_FOUND: "We couldn't find this member.",
   ROLE_CHANGE_NOT_ALLOWED: "This member's role can't be changed.",
   LAST_ADMIN: 'An organization needs at least one admin.',
-  ORG_MEMBER_LIMIT: 'The organization has reached its member limit.',
+  ORG_MEMBER_LIMIT: 'The member limit has been reached.',
   INVITATION_NOT_FOUND: "We couldn't find this invitation.",
   INVITATION_EXPIRED: 'This invitation has expired. Ask for a new one.',
   INVITATION_ALREADY_ANSWERED: 'This invitation has already been answered.',
@@ -70,9 +70,9 @@ export const ERROR_MESSAGES_EN: Record<
     'A plan with this code already exists. Choose another code.',
   PLAN_INACTIVE: "This plan is no longer offered and can't be assigned.",
   PLAN_LIMIT_REACHED:
-    "The organization's plan limit has been reached. Ask the organization admin to upgrade.",
+    'The plan limit has been reached. Ask an admin to upgrade.',
   PLAN_READ_ONLY:
-    "The organization's plan has expired. You can view data but can't create anything new.",
+    "The plan has expired. You can view data but can't create anything new.",
   NOTICE_NOT_FOUND: "We couldn't find this notice.",
   LTI_DISABLED: 'The LMS integration is turned off.',
   LTI_PLATFORM_NOT_FOUND: "We couldn't find this LMS.",
@@ -144,7 +144,7 @@ export const ERROR_MESSAGES_EN: Record<
   STUDENT_ALREADY_LINKED: 'This student is already linked to an account.',
   STUDENT_ALREADY_JOINED: 'This student has already joined.',
   STUDENT_ID_CONFLICT:
-    'This student ID or email is already used by another student in the organization.',
+    'This student ID or email is already used by another student.',
   CLASS_MEMBER_EXISTS: 'This student is already in the class.',
   QUESTION_NOT_FILL_IN:
     'Accepted answers can only be added to fill-in questions.',

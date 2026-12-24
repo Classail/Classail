@@ -2,8 +2,9 @@
 # không tự chạy sau mỗi lần merge như staging.
 #
 # Hai job:
-#   check   không cần khoá: commit nằm trên main, đã deploy staging thành công, image đã có trên GHCR; ghi tóm tắt
-#           (commit, migration mới so với bản phát hành trước) để người duyệt đọc trước khi bấm Approve.
+#   check   không cần khoá: commit nằm trên main, đã deploy staging thành công, image do deploy-staging build từ main
+#           (attestation). Khoá digest của image cho job deploy, rồi ghi tóm tắt (commit, image, migration mới so với
+#           bản phát hành trước) để người duyệt đọc trước khi bấm Approve.
 #   deploy  environment `production` có Required reviewers nên dừng chờ duyệt; sau đó migrate database production,
 #           deploy API (Render) bằng đúng image đã chạy trên staging, chờ /health, rồi đẩy nhánh `release` để
 #           project Vercel production build web từ cùng commit.
@@ -14,6 +15,7 @@
 # Cấu hình (Settings → Environments → production). Production thiếu cấu hình thì job đỏ, không bỏ qua như staging:
 #   secrets.PRODUCTION_DIRECT_URL             chuỗi Session pooler (cổng 5432) của dự án Supabase production
 #   secrets.RENDER_PRODUCTION_DEPLOY_HOOK_URL Deploy Hook của dịch vụ API production trên Render
+#   secrets.RELEASE_DEPLOY_KEY                khoá bí mật của deploy key được ghi nhánh `release` (ruleset release-branch)
 #   vars.PRODUCTION_API_URL                   địa chỉ API production, không có `/` ở cuối
 #   vars.PRODUCTION_WEB_URL                   địa chỉ web production (tóm tắt, smoke kiểm CORS), không bắt buộc
 name: deploy-production
@@ -43,8 +45,10 @@ jobs:
       contents: read
       actions: read
       packages: read
+      attestations: read
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
+      digest: ${{ steps.image.outputs.digest }}
     env:
       REF: ${{ inputs.ref || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
@@ -93,12 +97,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Image của commit này phải có trên GHCR (không build lại cho production)
+      # Khoá digest ở đây: job deploy gửi Render đúng digest này, dù tag bị ghi đè trong lúc chờ duyệt.
+      - name: Image phải do deploy-staging build từ main (không build lại cho production)
+        id: image
         run: |
-          if ! docker manifest inspect "$IMAGE:$SHA" > /dev/null 2>&1; then
-            echo "::error::Không có image $IMAGE:$SHA. Image do deploy-staging build; production chỉ dùng lại image đó."
+          if ! DIGEST=$(tools/scripts/verify-api-image.sh "$IMAGE" "$SHA"); then
+            echo "::error::Image của $SHA chưa dùng được cho production (lý do ở trên). Chạy tay deploy-staging với commit này để build và ký lại, rồi phát hành lại (docs/production.md mục 3)."
             exit 1
           fi
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "DIGEST=$DIGEST" >> "$GITHUB_ENV"
 
       - name: Tóm tắt cho người duyệt
         run: |
@@ -107,7 +115,7 @@ jobs:
             echo "## Phát hành lên production"
             echo
             echo "- Commit: \`$SHA\` ($(git log -1 --format='%s' "$SHA"))"
-            echo "- Image: \`$IMAGE:$SHA\` (đã chạy trên staging)"
+            echo "- Image: \`$IMAGE@$DIGEST\` (do deploy-staging build từ main)"
             if [ -n "$PREV" ]; then
               echo "- So với bản phát hành trước: \`$PREV\`"
               MIGS=$(git diff --name-only --diff-filter=A "$PREV" "$SHA" -- apps/api/prisma/migrations \
@@ -131,20 +139,23 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Nhánh release đẩy bằng deploy key, không bằng token của Actions, nên token chỉ cần quyền đọc.
     permissions:
-      contents: write
+      contents: read
       packages: read
     environment:
       name: production
       url: ${{ vars.PRODUCTION_WEB_URL || vars.PRODUCTION_API_URL }}
     env:
       SHA: ${{ needs.check.outputs.sha }}
+      DIGEST: ${{ needs.check.outputs.digest }}
       DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
       DEPLOY_HOOK: ${{ secrets.RENDER_PRODUCTION_DEPLOY_HOOK_URL }}
       API_URL: ${{ vars.PRODUCTION_API_URL }}
     steps:
       - name: Kiểm tra cấu hình
         run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Job check không trả digest của image."; exit 1; }
           missing=""
           [ -n "$DIRECT_URL" ] || missing="$missing PRODUCTION_DIRECT_URL"
           [ -n "$DEPLOY_HOOK" ] || missing="$missing RENDER_PRODUCTION_DEPLOY_HOOK_URL"
@@ -160,6 +171,16 @@ jobs:
           ref: ${{ env.SHA }}
           fetch-depth: 0
 
+      # Thử khoá trước khi đụng tới database và API: khoá hỏng mà để tới bước cuối thì API mới, web cũ.
+      # Lấy script từ commit của workflow, vì SHA có thể là bản cũ chưa có script. Khoá chỉ đặt ở hai bước cần nó,
+      # để các script chạy lúc pnpm install không đọc được.
+      - name: Khoá ghi nhánh release phải dùng được
+        run: |
+          git show "$GITHUB_WORKFLOW_SHA:tools/scripts/push-release-branch.sh" > "$RUNNER_TEMP/push-release-branch.sh"
+          bash "$RUNNER_TEMP/push-release-branch.sh" --check "$SHA"
+        env:
+          RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
+
       - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v5
@@ -174,9 +195,9 @@ jobs:
 
       - name: Deploy API lên Render
         run: |
-          IMG=$(printf '%s' "$IMAGE:$SHA" | jq -sRr @uri)
+          IMG=$(printf '%s' "$IMAGE@$DIGEST" | jq -sRr @uri)
           curl -fsS -X POST "${DEPLOY_HOOK}&imgURL=${IMG}" > /dev/null
-          echo "Đã yêu cầu Render deploy $IMAGE:$SHA"
+          echo "Đã yêu cầu Render deploy $IMAGE@$DIGEST (commit $SHA)"
 
       - name: Chờ API production sẵn sàng
         run: |
@@ -214,9 +235,9 @@ jobs:
 
       - name: Đẩy nhánh release để Vercel build web production
         run: |
-          # Nhánh `release` chỉ workflow này ghi (không ai push tay): luôn trỏ vào commit đang chạy trên production.
-          # Quay lại bản cũ thì nhánh lùi về commit cũ, nên cần --force.
-          git push --force origin "$SHA:refs/heads/release"
+          # Nhánh `release` chỉ workflow này ghi (ruleset release-branch): luôn trỏ vào commit đang chạy trên production.
+          git show "$GITHUB_WORKFLOW_SHA:tools/scripts/push-release-branch.sh" > "$RUNNER_TEMP/push-release-branch.sh"
+          bash "$RUNNER_TEMP/push-release-branch.sh" "$SHA"
           {
             echo "## Đã phát hành \`$SHA\`"
             echo
@@ -225,3 +246,4 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
         env:
           PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+          RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}

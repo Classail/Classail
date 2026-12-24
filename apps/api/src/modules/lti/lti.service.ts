@@ -522,8 +522,8 @@ export class LtiService {
       throw new AppError(
         e.code,
         e.code === 'ORG_MEMBER_LIMIT'
-          ? 'Tổ chức của lớp đã đủ số thành viên theo gói dịch vụ nên chưa thêm được bạn. Báo giảng viên hoặc quản trị tổ chức.'
-          : 'Gói dịch vụ của tổ chức đã hết hạn nên không thêm được thành viên mới. Báo giảng viên hoặc quản trị tổ chức.',
+          ? 'Đã đủ số thành viên theo gói dịch vụ nên chưa thêm được bạn. Báo giảng viên của lớp.'
+          : 'Gói dịch vụ đã hết hạn nên không thêm được thành viên mới. Báo giảng viên của lớp.',
       );
     }
   }

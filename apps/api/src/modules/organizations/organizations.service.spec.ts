@@ -2068,7 +2068,7 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
     });
     expect(findMany.mock.calls[0][0].where.removedAt).toBeNull();
     expect(findMany.mock.calls[1][0].where.email).toEqual({
-      equals: 'a@hcmus.edu.vn',
+      in: ['a@hcmus.edu.vn'],
       mode: 'insensitive',
     });
     expect(findMany.mock.calls[1][0].where.removedAt).toBeNull();
@@ -2105,7 +2105,7 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
     expect(tx.orgMember.findFirst).toHaveBeenCalledWith({
       where: {
         orgId: ORG,
-        email: { equals: 'a@hcmus.edu.vn', mode: 'insensitive' },
+        email: { in: ['a@hcmus.edu.vn'], mode: 'insensitive' },
       },
       select: { id: true },
     });

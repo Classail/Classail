@@ -27,9 +27,12 @@ function client(headers: Record<string, string>): AxiosInstance {
   });
 }
 
+/** Gọi API như tài khoản có id này, cho tài khoản test tự tạo ngoài ACCOUNTS. */
+export const asAccount = (accountId: string): AxiosInstance =>
+  client({ 'X-Dev-Account-Id': accountId });
+
 /** Gọi API như tài khoản `who` đang đăng nhập. */
-export const as = (who: Who): AxiosInstance =>
-  client({ 'X-Dev-Account-Id': ACCOUNTS[who] });
+export const as = (who: Who): AxiosInstance => asAccount(ACCOUNTS[who]);
 
 /** Gọi API như người tham gia live đang giữ participantToken. */
 export const participant = (token: string): AxiosInstance =>

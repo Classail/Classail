@@ -9,6 +9,10 @@
  * - `tournaments`: giải đấu nhiều vòng trong tổ chức, lớp (F61, BRD v1.0 BR-31, RB-111 đến RB-113). API và giao
  *   diện đã nối dữ liệu thật (SCRUM-278); mặc định tắt tới khi kiểm thử xong, kịp thì bật ở v1.0. Bật bằng
  *   `NEXT_PUBLIC_TOURNAMENTS=on`.
+ * - `organizations`: đăng ký tổ chức, chuyển tổ chức đang làm việc, thẻ Tổ chức trong Cài đặt. Chủ dự án chốt 23/12/2026:
+ *   bản beta chỉ dành cho Giảng viên và Người học, nên ẩn mọi lối vào và `/org/new` trả 404. Lớp vẫn chạy trên một tổ chức
+ *   ở phía sau (RB-46): tài khoản quản trị đã có vẫn vào `/org/members`, người được mời vẫn mở được lời mời. Bật bằng
+ *   `NEXT_PUBLIC_ORGANIZATIONS=on`.
  */
 const on = (v: string | undefined) => v?.trim() === 'on';
 
@@ -17,4 +21,5 @@ export const FEATURES = {
   games: on(process.env.NEXT_PUBLIC_GAMES),
   examRooms: on(process.env.NEXT_PUBLIC_EXAM_ROOMS),
   tournaments: on(process.env.NEXT_PUBLIC_TOURNAMENTS),
+  organizations: on(process.env.NEXT_PUBLIC_ORGANIZATIONS),
 } as const;

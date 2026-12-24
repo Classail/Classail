@@ -168,6 +168,7 @@ API đếm theo `RATE_LIMITS` ở `libs/shared/contracts/src/lib/operations.ts` 
 | `resendEmail`      | 5 lần / 1 giờ    | IP cho route công khai   | Bảo vệ các route gửi lại email kích hoạt công khai; route lớp/tổ chức dùng thêm bộ đếm bền vững tối đa 5 lần/giờ theo từng người nhận |
 | `reportQuiz`       | 10 lần / 1 giờ   | Tài khoản                | Báo cáo quiz công khai                                                                                                                |
 | `exportData`       | 3 lần / 1 giờ    | Tài khoản                | Tải dữ liệu tài khoản                                                                                                                 |
+| `exportSeatingPdf` | 30 lần / 10 phút | Tài khoản                | `GET /exam-seatings/{seatingId}/pdf`                                                                                                  |
 | `joinClass`        | 20 lần / 1 phút  | IP, chỉ lần bị lỗi       | `GET /class-enrollments/{code}`, `POST /class-enrollments`                                                                            |
 | `publishQuiz`      | 30 lần / 1 giờ   | Tài khoản                | Xuất bản quiz, xuất bản bản sửa, bật hay tắt công khai (bật công khai gọi AI kiểm duyệt)                                              |
 | `recordPlay`       | 60 lần / 10 phút | Tài khoản, khách theo IP | `POST /public-quizzes/{id}/plays` (ghi lượt chơi quiz công khai)                                                                      |

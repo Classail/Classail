@@ -23,7 +23,7 @@ src/
       activities/ Hoạt động và báo cáo (/activities, /activities/[id]/report), RequireAuthor; host/ cũng vậy
       teacher/    giao diện Giảng viên trong tổ chức (/teacher/classes, /teacher/subjects…), layout.tsx bọc RequireMode teacher
       learn/      giao diện Người học (/learn, /learn/assignments/[aid]…), RequireMode learner
-      org/        Quản trị tổ chức (/org/members, /org/invite: RequireMode admin; /org/new: đăng ký tổ chức)
+      org/        Quản trị tổ chức (/org/members, /org/invite: RequireMode admin; /org/new: đăng ký tổ chức, ẩn sau cờ NEXT_PUBLIC_ORGANIZATIONS)
     layout.tsx    font Be Vietnam Pro và Bricolage Grotesque (Fontsource, đóng gói cục bộ), metadata, Providers; icon.svg, apple-icon.png, opengraph-image.png
     not-found.tsx 404 (C-06)
   screens/        màn hình theo nhóm: common · teacher · live (host + khách + live lớp) · learner · admin

@@ -55,7 +55,7 @@ Nhận dạng chạy ở API (`SharpSheetRecognizer`, `paper-exams.recognizer.ts
 
 **Số đo hiện tại** (bộ 40 ảnh chụp giả lập trong `paper-exams.recognizer.spec.ts`, chạy cùng test của API): 100% ô đọc đúng, không phiếu nào đọc sai mà không bị đánh dấu, QR đọc được 39/40, khoảng 0,5 giây mỗi ảnh. Khi có bộ ảnh chụp thật (F31) mà phải chỉnh ngưỡng thì ghi số mới ở đây.
 
-**PDF quét:** `POST …/sheet-files` lấy ảnh JPEG nhúng trong từng trang (`paper-exams.scan-pdf.ts`). Trang không đọc được vẫn tạo phiếu `NEEDS_REVIEW` để nhập tay; trang không có ảnh JPEG (quét đen trắng nén CCITT) thì cả tệp bị từ chối kèm số trang.
+**PDF quét:** `POST …/sheet-files` lấy ảnh JPEG nhúng trong từng trang (`paper-exams.scan-pdf.ts`). Trang không đọc được vẫn tạo phiếu `NEEDS_REVIEW` để nhập tay; trang không có ảnh JPEG (quét đen trắng nén CCITT) thì cả tệp bị từ chối kèm số trang; ảnh của một trang vượt 10 MB (`PAPER_LIMITS.maxImageBytes`, như ảnh tải lên lẻ) cũng vậy. `pdf-lib` chạy trong worker thread riêng, mỗi lúc một tệp, tối đa 20 giây và 128 MB: tệp hỏng bị từ chối mà không làm treo hay dừng API. Đã có 3 tệp đang đọc và chờ thì tệp sau nhận `429 RATE_LIMITED`.
 
 `PaperSheetsService` làm phần còn lại:
 
