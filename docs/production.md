@@ -115,12 +115,14 @@ Vì sao cần: sau Cloudflare, `X-Forwarded-For` mà API thấy qua `TRUST_PROXY
 
 ### 1.4 Vercel: web
 
-Production dùng **project Vercel thứ hai**, không dùng chung project với staging, để biến môi trường của production không bao giờ lọt vào bản xem trước của PR.
+Production dùng **project Vercel thứ hai**, không dùng chung project với staging, để biến môi trường của production không bao giờ lẫn vào bản staging hay bản xem trước.
 
 1. **Add New → Project**, import lại repo `Classail/Classail`, tên `classail-web-prod`.
 2. **Root Directory:** `apps/web`; Framework: Next.js; Node 24.
-3. **Settings → Git → Production Branch:** `release`.
-4. **Settings → Git → Ignored Build Step**, chọn **Custom**, lệnh dưới để project này chỉ build nhánh `release` (PR và `main` đã có project staging lo):
+3. **Settings → Environments:**
+   - **Production → Branch Tracking:** nhánh `release`.
+   - **Preview:** tắt **Branch Tracking**, bấm **Save**, để PR và `main` không tạo lượt deploy ở project này. Hạn mức 100 lượt mỗi ngày của gói Hobby tính chung với staging ([staging.md](staging.md) mục 5).
+4. **Settings → Build and Deployment → Ignored Build Step**, chọn **Custom**, lệnh dưới. Đây là lớp chặn thứ hai, phòng khi Preview bị bật lại; không thay được bước 3 vì lượt bị huỷ vẫn tính vào hạn mức:
 
    ```bash
    if [ "$VERCEL_GIT_COMMIT_REF" = "release" ]; then exit 1; else exit 0; fi
@@ -151,7 +153,7 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
 
 ### 1.4b Vercel: trang quản trị Classail
 
-Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sang. Làm như mục 1.4 với project thứ ba `classail-admin-prod`, tên miền `admin.classail.live` (DNS only): **Root Directory** `apps/admin`, Production Branch `release`, cùng lệnh Ignored Build Step. Biến môi trường giống web (bỏ các cờ tính năng và `NEXT_PUBLIC_SUPPORT_EMAIL`), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web production. Sau khi có địa chỉ: thêm vào `WEB_ORIGIN` trên Render (sau địa chỉ web), thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs của Supabase và hostname vào widget Turnstile.
+Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sang. Làm như mục 1.4 với project thứ ba `classail-admin-prod`, tên miền `admin.classail.live` (DNS only): **Root Directory** `apps/admin`, Production build nhánh `release`, tắt **Branch Tracking** của Preview, cùng lệnh Ignored Build Step. Biến môi trường giống web (bỏ các cờ tính năng và `NEXT_PUBLIC_SUPPORT_EMAIL`), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web production. Sau khi có địa chỉ: thêm vào `WEB_ORIGIN` trên Render (sau địa chỉ web), thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs của Supabase và hostname vào widget Turnstile.
 
 ### 1.5 GitHub
 
