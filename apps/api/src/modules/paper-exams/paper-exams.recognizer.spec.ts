@@ -2,6 +2,7 @@ import { PDFDocument } from 'pdf-lib';
 import QRCode from 'qrcode';
 import sharp from 'sharp';
 import {
+  PAPER_LIMITS,
   paperSheetGeometry,
   paperSheetQrPayload,
   type PaperSheetLayout,
@@ -441,6 +442,43 @@ describe('extractScannedPages', () => {
     expect(pages).toHaveLength(2);
     expect(pages[0]?.equals(jpeg)).toBe(true);
     expect(pages[1]).toBeNull();
+  });
+
+  /** PDF mà mọi trang cùng trỏ tới một ảnh JPEG nặng `bytes` byte. */
+  async function sharedImagePdf(pageCount: number, bytes: number) {
+    const jpeg = await sharp({
+      create: { width: 60, height: 80, channels: 3, background: '#ffffff' },
+    })
+      .jpeg()
+      .toBuffer();
+    const doc = await PDFDocument.create();
+    const img = await doc.embedJpg(
+      Buffer.concat([jpeg, Buffer.alloc(bytes - jpeg.length)]),
+    );
+    for (let i = 0; i < pageCount; i++)
+      doc
+        .addPage([595, 842])
+        .drawImage(img, { x: 0, y: 0, width: 595, height: 842 });
+    return Buffer.from(await doc.save());
+  }
+
+  it('nhiều trang dùng chung một ảnh thì không chép ảnh cho từng trang (SCRUM-399)', async () => {
+    const pages = await extractScannedPages(
+      await sharedImagePdf(PAPER_LIMITS.maxPdfPages, 1024 * 1024),
+    );
+    expect(pages).toHaveLength(PAPER_LIMITS.maxPdfPages);
+    expect(new Set(pages.map((p) => p?.buffer)).size).toBe(1);
+  });
+
+  it('ảnh trong PDF vượt dung lượng một ảnh thì từ chối cả tệp, báo số trang (SCRUM-399)', async () => {
+    await expect(
+      extractScannedPages(
+        await sharedImagePdf(1, PAPER_LIMITS.maxImageBytes + 1),
+      ),
+    ).rejects.toMatchObject({
+      code: 'PAPER_SHEET_IMAGE_INVALID',
+      message: expect.stringContaining('trang 1'),
+    });
   });
 
   it('tệp không phải PDF thì PAPER_SHEET_IMAGE_INVALID', async () => {
