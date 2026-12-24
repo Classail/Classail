@@ -50,6 +50,87 @@
   }
 }
 
+/* Sảnh chờ trên máy tính (SCRUM-407): khung chủ phiên cao đúng một màn, thanh nút Bắt đầu luôn ở đáy. Màn thấp thì cả
+   sảnh chờ cuộn trong khung; đủ cao thì hai cột chia chiều cao màn, danh sách người tham gia và cột cài đặt cuộn riêng. */
+.lobbyFit {
+  max-width: 1440px;
+  height: 100%;
+  overflow-y: auto;
+  padding-bottom: 16px;
+}
+
+@media (min-height: 620px) {
+  .lobbyFit {
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    overflow: hidden;
+  }
+  .lobbyFit .lobbyMain {
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+  .lobbyFit .waiting {
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+  .lobbyFit .waitingBody {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .lobbyFit .waitingEmpty {
+    align-content: center;
+  }
+  .lobbyFit .settings {
+    align-content: start;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Màn rộng (24 inch): cột cài đặt chia hai cột con, Lối chơi bên trái, Hiển thị và Âm thanh bên phải, để thấy hết mà không
+   phải cuộn. */
+@media (min-width: 1600px) and (min-height: 620px) {
+  .lobbyFit {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 680px);
+    max-width: 1720px;
+  }
+  .lobbyFit .settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+    column-gap: 32px;
+  }
+  .lobbyFit .settings > :nth-child(1) {
+    grid-column: 1 / -1;
+  }
+  .lobbyFit .settings > :nth-child(2) {
+    grid-row: 2 / span 2;
+    align-self: start;
+  }
+  .lobbyFit .settings > :nth-child(4) {
+    grid-column: 2;
+    align-self: start;
+  }
+}
+
+/* Màn thấp (laptop 768px): thu khung PIN và mã QR để danh sách người tham gia còn chỗ. */
+@media (min-height: 620px) and (max-height: 860px) {
+  .lobbyFit .joinCard {
+    gap: 20px;
+    padding: 20px 24px;
+  }
+  .lobbyFit .joinCard :global(.pin) {
+    font-size: clamp(28px, 13cqi, 76px);
+  }
+  .lobbyFit .qrCode {
+    width: 148px;
+  }
+  .lobbyFit .waiting {
+    gap: 12px;
+    padding: 20px 24px;
+  }
+}
+
 /* Khung tham gia: chữ và PIN bên trái, mã QR bên phải; màn hẹp thì QR xuống dưới. */
 .joinCard {
   display: grid;
