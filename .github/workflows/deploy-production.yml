@@ -2,8 +2,9 @@
 # không tự chạy sau mỗi lần merge như staging.
 #
 # Hai job:
-#   check   không cần khoá: commit nằm trên main, đã deploy staging thành công, image đã có trên GHCR; ghi tóm tắt
-#           (commit, migration mới so với bản phát hành trước) để người duyệt đọc trước khi bấm Approve.
+#   check   không cần khoá: commit nằm trên main, đã deploy staging thành công, image do deploy-staging build từ main
+#           (attestation). Khoá digest của image cho job deploy, rồi ghi tóm tắt (commit, image, migration mới so với
+#           bản phát hành trước) để người duyệt đọc trước khi bấm Approve.
 #   deploy  environment `production` có Required reviewers nên dừng chờ duyệt; sau đó migrate database production,
 #           deploy API (Render) bằng đúng image đã chạy trên staging, chờ /health, rồi đẩy nhánh `release` để
 #           project Vercel production build web từ cùng commit.
@@ -44,8 +45,10 @@ jobs:
       contents: read
       actions: read
       packages: read
+      attestations: read
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
+      digest: ${{ steps.image.outputs.digest }}
     env:
       REF: ${{ inputs.ref || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
@@ -94,12 +97,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Image của commit này phải có trên GHCR (không build lại cho production)
+      # Khoá digest ở đây: job deploy gửi Render đúng digest này, dù tag bị ghi đè trong lúc chờ duyệt.
+      - name: Image phải do deploy-staging build từ main (không build lại cho production)
+        id: image
         run: |
-          if ! docker manifest inspect "$IMAGE:$SHA" > /dev/null 2>&1; then
-            echo "::error::Không có image $IMAGE:$SHA. Image do deploy-staging build; production chỉ dùng lại image đó."
+          if ! DIGEST=$(tools/scripts/verify-api-image.sh "$IMAGE" "$SHA"); then
+            echo "::error::Image của $SHA chưa dùng được cho production (lý do ở trên). Chạy tay deploy-staging với commit này để build và ký lại, rồi phát hành lại (docs/production.md mục 3)."
             exit 1
           fi
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "DIGEST=$DIGEST" >> "$GITHUB_ENV"
 
       - name: Tóm tắt cho người duyệt
         run: |
@@ -108,7 +115,7 @@ jobs:
             echo "## Phát hành lên production"
             echo
             echo "- Commit: \`$SHA\` ($(git log -1 --format='%s' "$SHA"))"
-            echo "- Image: \`$IMAGE:$SHA\` (đã chạy trên staging)"
+            echo "- Image: \`$IMAGE@$DIGEST\` (do deploy-staging build từ main)"
             if [ -n "$PREV" ]; then
               echo "- So với bản phát hành trước: \`$PREV\`"
               MIGS=$(git diff --name-only --diff-filter=A "$PREV" "$SHA" -- apps/api/prisma/migrations \
@@ -141,12 +148,14 @@ jobs:
       url: ${{ vars.PRODUCTION_WEB_URL || vars.PRODUCTION_API_URL }}
     env:
       SHA: ${{ needs.check.outputs.sha }}
+      DIGEST: ${{ needs.check.outputs.digest }}
       DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
       DEPLOY_HOOK: ${{ secrets.RENDER_PRODUCTION_DEPLOY_HOOK_URL }}
       API_URL: ${{ vars.PRODUCTION_API_URL }}
     steps:
       - name: Kiểm tra cấu hình
         run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Job check không trả digest của image."; exit 1; }
           missing=""
           [ -n "$DIRECT_URL" ] || missing="$missing PRODUCTION_DIRECT_URL"
           [ -n "$DEPLOY_HOOK" ] || missing="$missing RENDER_PRODUCTION_DEPLOY_HOOK_URL"
@@ -186,9 +195,9 @@ jobs:
 
       - name: Deploy API lên Render
         run: |
-          IMG=$(printf '%s' "$IMAGE:$SHA" | jq -sRr @uri)
+          IMG=$(printf '%s' "$IMAGE@$DIGEST" | jq -sRr @uri)
           curl -fsS -X POST "${DEPLOY_HOOK}&imgURL=${IMG}" > /dev/null
-          echo "Đã yêu cầu Render deploy $IMAGE:$SHA"
+          echo "Đã yêu cầu Render deploy $IMAGE@$DIGEST (commit $SHA)"
 
       - name: Chờ API production sẵn sàng
         run: |

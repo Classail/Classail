@@ -3,7 +3,7 @@
 #
 #   bash tools/scripts/push-release-branch.test.sh
 #
-# Chạy trong CI ở workflow actionlint (job release-branch).
+# Chạy trong CI ở workflow actionlint (job deploy-scripts).
 set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/push-release-branch.sh"

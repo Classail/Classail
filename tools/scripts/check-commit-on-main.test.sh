@@ -4,7 +4,7 @@
 #
 #   bash tools/scripts/check-commit-on-main.test.sh
 #
-# Chạy trong CI ở workflow actionlint (job check-commit-on-main).
+# Chạy trong CI ở workflow actionlint (job deploy-scripts).
 set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check-commit-on-main.sh"
