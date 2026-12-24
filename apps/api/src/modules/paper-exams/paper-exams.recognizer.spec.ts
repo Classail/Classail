@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib';
 import { PDFDocument } from 'pdf-lib';
 import QRCode from 'qrcode';
 import sharp from 'sharp';
@@ -480,6 +481,86 @@ describe('extractScannedPages', () => {
       message: expect.stringContaining('trang 1'),
     });
   });
+
+  /** PDF tối thiểu từ các đối tượng viết tay, dùng cho tệp cố ý sai. */
+  const rawPdf = (...objects: (string | Buffer)[]) =>
+    Buffer.concat([
+      Buffer.from(
+        '%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+      ),
+      ...objects.map((o) => Buffer.from(o as string)),
+      Buffer.from('\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n'),
+    ]);
+  const stream = (dict: string, data: Buffer) =>
+    Buffer.concat([
+      Buffer.from(`9 0 obj\n<< ${dict} >>\nstream\n`),
+      data,
+      Buffer.from('\nendstream\nendobj\n'),
+    ]);
+
+  it.each([
+    [
+      'cây trang phân nhánh',
+      () =>
+        rawPdf(
+          ...Array.from(
+            { length: 50 },
+            (_, i) =>
+              `${i + 2} 0 obj\n<< /Type /Pages /Count 1 /Kids [${i + 3} 0 R ${i + 3} 0 R] >>\nendobj\n`,
+          ),
+          '52 0 obj\n<< /Type /Page >>\nendobj\n',
+        ),
+    ],
+    [
+      'khai số mục tham chiếu giả',
+      () =>
+        rawPdf(
+          stream(
+            '/Type /XRef /Size 999999999 /W [0 0 0] /Root 1 0 R /Length 1',
+            Buffer.from(' '),
+          ),
+        ),
+    ],
+    [
+      // Lùi đúng 43 byte về chữ endstream đứng trước đối tượng: pdf-lib đọc lại đối tượng này mãi.
+      'độ dài âm',
+      () =>
+        rawPdf(
+          'endstream\n9 0 obj\n<< /Length -43 >>\nstream\nendstream\nendobj\n',
+        ),
+    ],
+    [
+      'mục lục đối tượng bung ra quá lớn',
+      () => {
+        const packed = deflateSync(Buffer.alloc(200 * 1024 * 1024, 0x20));
+        return rawPdf(
+          stream(
+            `/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length ${packed.length}`,
+            packed,
+          ),
+        );
+      },
+    ],
+  ])(
+    'PDF hỏng (%s) bị từ chối, luồng chính vẫn chạy (SCRUM-399)',
+    async (_name, build) => {
+      let ticks = 0;
+      const timer = setInterval(() => ticks++, 20);
+      try {
+        await expect(extractScannedPages(build(), 3_000)).rejects.toMatchObject(
+          { code: 'PAPER_SHEET_IMAGE_INVALID' },
+        );
+        expect(ticks).toBeGreaterThan(0);
+      } finally {
+        clearInterval(timer);
+      }
+      // Tệp kế tiếp vẫn đọc được.
+      expect(
+        await extractScannedPages(await sharedImagePdf(1, 64 * 1024)),
+      ).toHaveLength(1);
+    },
+    20_000,
+  );
 
   it('tệp không phải PDF thì PAPER_SHEET_IMAGE_INVALID', async () => {
     await expect(
