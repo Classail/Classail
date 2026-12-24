@@ -70,6 +70,7 @@ import { isApiError } from '@classail/web-core/api';
 import { common, tr, useT } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { correctAnswerText, nextRetryDelay } from './outcome';
+import { betterClock, clockSample, type ClockSample } from './clockSync';
 import { roomNotice } from './roomNotice';
 import { useSoundPlayer } from '@/lib/sound/useSound';
 import { PLAYER_SOUNDS } from './liveSounds';
@@ -95,6 +96,7 @@ export default function RealRoom() {
     typeof performance === 'undefined' ? 0 : performance.now(),
   );
   const [clockOffset, setClockOffset] = useState(0);
+  const clock = useRef<ClockSample | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [room, setRoom] = useState<{ pin: string; title: string } | null>(null);
   const [ready, setReady] = useState(false);
@@ -172,7 +174,12 @@ export default function RealRoom() {
       return;
     latestServerTime.current = serverTime;
     setNow(receivedAt);
-    setClockOffset(serverTime - (sentAt + receivedAt) / 2);
+    // Giữ mẫu đo có khứ hồi ngắn nhất để thanh thời gian không lùi theo độ trễ mạng (SCRUM-406).
+    clock.current = betterClock(
+      clock.current,
+      clockSample(serverTime, sentAt, receivedAt),
+    );
+    setClockOffset(clock.current.offset);
     setState(next);
     setError('');
   }, [sid]);
@@ -189,9 +196,9 @@ export default function RealRoom() {
     ready && !!token && !state?.kicked && state?.status !== 'ENDED',
   );
   useEffect(() => {
-    const clock = setInterval(() => setNow(performance.now()), 250);
+    const ticker = setInterval(() => setNow(performance.now()), 250);
     return () => {
-      clearInterval(clock);
+      clearInterval(ticker);
     };
   }, []);
 
