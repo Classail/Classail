@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import type { LiveTheme } from '@classail/contracts';
 import { Link } from '@classail/web-core/router';
 import {
   Award,
@@ -18,6 +19,7 @@ import { RoleBadge, RoleDot, type Role } from '@classail/ui';
 import { WaveBand } from '@classail/ui';
 import { P } from '../routes';
 import { FEATURES } from '../lib/features';
+import { LiveBackdrop, liveStageProps } from '../lib/liveTheme';
 import { useIsMobile } from '../lib/useIsMobile';
 import { AccountMenu } from './AccountMenu';
 import { useSettingsDialog } from '../lib/settingsDialog';
@@ -68,6 +70,8 @@ type Props = {
   fixedHeight?: boolean;
   /** Sân khấu (`theme-stage`, nền tối): màn live của khách và người học (DESIGN.md §1, §5). */
   stage?: boolean;
+  /** Chủ đề Phòng Live (BRD mục 7.11), chỉ đi cùng `stage`: bộ màu và lớp icon nền. */
+  liveTheme?: LiveTheme;
   /**
    * Chỉ S-01 trên máy tính (có thanh bên): thanh tiêu đề thành dải sóng rộng hết vùng nội dung (DESIGN.md §2b), chữ
    * căn theo cột 760px như nội dung bên dưới. Điện thoại giữ thanh tiêu đề thường (dải sóng chưa có thiết kế).
@@ -96,8 +100,11 @@ export function LearnerShell({
   noBell,
   fixedHeight,
   stage,
+  liveTheme,
   wave,
 }: Props) {
+  const live = liveStageProps(liveTheme);
+  const backdrop = liveTheme && <LiveBackdrop theme={liveTheme} />;
   const mobile = useIsMobile();
   const t = useT(aShell);
   const themeCls = `role-${role === 'invite' ? 'admin' : role}${stage ? ' theme-stage' : ''}`;
@@ -121,7 +128,8 @@ export function LearnerShell({
   if (mobile) {
     return (
       <div
-        className={`aq m page-bg ${themeCls}`}
+        {...live}
+        className={`aq m page-bg ${themeCls}${live.className}`}
         style={{
           width: '100%',
           minHeight: fixedHeight ? undefined : '100dvh',
@@ -132,6 +140,7 @@ export function LearnerShell({
           overflow: fixedHeight ? 'hidden' : undefined,
         }}
       >
+        {backdrop}
         {withMenu ? (
           // Đầu trang có ☰ (artboard MobileHeader): cao 52, nền surface, viền dưới; ☰, tiêu đề, chuông.
           <header
@@ -261,7 +270,8 @@ export function LearnerShell({
   );
   return (
     <div
-      className={`aq page-bg ${themeCls}`}
+      {...live}
+      className={`aq page-bg ${themeCls}${live.className}`}
       style={{
         display: 'flex',
         flexWrap: 'wrap',
@@ -270,6 +280,7 @@ export function LearnerShell({
         position: 'relative',
       }}
     >
+      {backdrop}
       {sidebar && (
         <nav
           aria-label={t('navigation')}

@@ -28,6 +28,7 @@ import { tr, useT } from '@classail/web-core/i18n';
 import { useMe } from '@classail/web-core/session';
 import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
 import { dQuizHost } from '@/lib/i18n/messages/d-quiz-host';
+import { ThemePicker } from '@/lib/liveTheme';
 import type { SoundPlayer, SoundState } from '@/lib/sound/player';
 import { P } from '../../routes';
 import {
@@ -261,8 +262,9 @@ function useJoinedHere(sid: string) {
 
 /**
  * Cột cài đặt sảnh (RB-132). Lối chơi (cách chuyển câu, thời gian mỗi câu, điểm tốc độ) lưu ở máy chủ qua
- * PATCH /live-sessions/{id}, chỉ khi phòng còn CHỜ. Hiển thị: hiện nhân vật (máy chủ), bảng xếp hạng cuối phiên (chỉ
- * trình duyệt này). Âm thanh của máy chủ phòng. Không có chế độ đội, tắt tiếng máy người chơi, chỉ tên an toàn (v1.0).
+ * PATCH /live-sessions/{id}, chỉ khi phòng còn CHỜ. Hiển thị: chủ đề phòng (máy chủ, RB-139), hiện nhân vật (máy chủ),
+ * bảng xếp hạng cuối phiên (chỉ trình duyệt này). Âm thanh của máy chủ phòng. Không có chế độ đội, tắt tiếng máy người
+ * chơi, chỉ tên an toàn (v1.0).
  */
 function LobbySettings({
   sid,
@@ -323,6 +325,15 @@ function LobbySettings({
   const setMode = (mode: LiveAdvanceMode) => {
     if (mode !== session.advanceMode) save({ advanceMode: mode });
   };
+
+  const themePicker = (
+    <ThemePicker
+      choice={session.themeChoice}
+      theme={session.theme}
+      disabled={locked}
+      onChoose={(themeChoice) => save({ themeChoice })}
+    />
+  );
 
   const groups = (
     <>
@@ -389,6 +400,8 @@ function LobbySettings({
 
       <fieldset className={styles.settingsGroup}>
         <legend className="h3">{t('settings.display')}</legend>
+        {/* Điện thoại: dòng Chủ đề nằm ngoài hộp thoại này, hộp chọn không mở chồng lên nó. */}
+        {!phone && themePicker}
         <SettingSwitch
           label={t('lobby.showAvatars')}
           checked={!session.hideAvatars}
@@ -444,6 +457,7 @@ function LobbySettings({
           </Button>
         </div>
         <p className="sm muted">{t('settings.lockedOnStart')}</p>
+        {themePicker}
         {sheetOpen && (
           <Dialog
             title={t('settings.gameplay')}

@@ -293,6 +293,8 @@
   --choice-c: #ffd27a;
   --choice-d: #a8e87a;
   --on-choice: #010f18;
+  /* Màu phụ của icon nền Phòng Live (lib/liveTheme ở web) */
+  --live-c2: #40c2fb;
 
   /* Sân khấu không đổ bóng ra ngoài: viền mảnh */
   --shadow-sm: inset 0 0 0 1px var(--border);
@@ -300,6 +302,105 @@
   --shadow-inset-input: inset 0 0 0 1px var(--border);
 
   color-scheme: dark;
+}
+
+/*
+ * Chủ đề Phòng Live (BRD mục 7.11, DESIGN.md §2c; duyệt 24/12/2026, artboard Live-Themes-2412). Máy chủ chọn chủ đề, web
+ * đặt `data-live-theme` ở gốc màn. Mỗi chủ đề chỉ khai báo bảy màu của bản vẽ; các token còn lại của Sân khấu suy ra ở khối
+ * chung ngay dưới. DEEP_SEA (Biển đêm) là `.theme-stage` gốc nên không có khối riêng. Không chủ đề nào đổi `--choice-*`:
+ * màu đáp án A–D giống nhau ở mọi chủ đề. Tương phản kiểm ở liveThemes.test.ts.
+ */
+.theme-stage[data-live-theme]:not([data-live-theme='DEEP_SEA']) {
+  --muted: color-mix(in srgb, var(--surface) 92%, var(--ink));
+  --border-strong: color-mix(in srgb, var(--border) 85%, var(--ink));
+  --text-subtle: color-mix(in srgb, var(--text-muted) 92%, var(--bg));
+  --primary-face: var(--primary);
+  --ring: color-mix(in srgb, var(--primary) 45%, transparent);
+  --input-bg: color-mix(in srgb, var(--bg) 80%, #000000);
+
+  --ill-b: var(--primary);
+  --ill-c: color-mix(in srgb, var(--surface) 72%, var(--primary));
+  --ill-s: color-mix(in srgb, var(--surface) 45%, var(--primary));
+  --ill-cw: var(--surface);
+
+  --brand-logo-edge: var(--border);
+  --brand-word-ink: var(--ink);
+
+  --c-primary: var(--primary);
+  --c-primary-shade: color-mix(in srgb, var(--primary) 60%, #000000);
+  --on-primary: var(--bg);
+  --role-bg: color-mix(in srgb, var(--primary) 14%, transparent);
+  --role-ink: var(--primary);
+  --btn-edge: var(--bg);
+
+  --c-disabled: var(--muted);
+  --on-disabled: var(--text-subtle);
+  --disabled-edge: var(--border);
+
+  --info: var(--primary);
+  --info-bg: color-mix(in srgb, var(--primary) 12%, transparent);
+  --neutral: var(--text-muted);
+}
+
+/* Xuân */
+.theme-stage[data-live-theme='SPRING'] {
+  --bg: #30122a;
+  --surface: #43203b;
+  --border: #7d4c70;
+  --ink: #fff1f7;
+  --text-muted: #e5bdd3;
+  --primary: #ffb0d0;
+  --live-c2: #bde88e;
+}
+/* Hạ */
+.theme-stage[data-live-theme='SUMMER'] {
+  --bg: #07344f;
+  --surface: #0e4565;
+  --border: #3f7898;
+  --ink: #f1faff;
+  --text-muted: #b5d9ea;
+  --primary: #ffd95a;
+  --live-c2: #7fe0f5;
+}
+/* Thu */
+.theme-stage[data-live-theme='AUTUMN'] {
+  --bg: #371a07;
+  --surface: #4c290f;
+  --border: #855a36;
+  --ink: #fff3e6;
+  --text-muted: #e8c5a5;
+  --primary: #ffb066;
+  --live-c2: #ffdd8a;
+}
+/* Đông */
+.theme-stage[data-live-theme='WINTER'] {
+  --bg: #142a42;
+  --surface: #203a55;
+  --border: #4f6f90;
+  --ink: #f2f8ff;
+  --text-muted: #bcd2e8;
+  --primary: #bfe3ff;
+  --live-c2: #f6f0e7;
+}
+/* Tết Nguyên đán */
+.theme-stage[data-live-theme='TET'] {
+  --bg: #4b0810;
+  --surface: #63151c;
+  --border: #a04a4b;
+  --ink: #fff3e2;
+  --text-muted: #f2c3b8;
+  --primary: #ffd35e;
+  --live-c2: #ff9fb4;
+}
+/* Năm mới */
+.theme-stage[data-live-theme='NEW_YEAR'] {
+  --bg: #14121c;
+  --surface: #25222f;
+  --border: #5c5770;
+  --ink: #fbf8ff;
+  --text-muted: #ccc6dc;
+  --primary: #ffe08a;
+  --live-c2: #8fe3f5;
 }
 
 /*

@@ -37,6 +37,7 @@ import { HostChoice } from '@classail/ui';
 import styles from './live.module.css';
 import { common, tr, useT } from '@classail/web-core/i18n';
 import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
+import { supportedLiveTheme } from '@/lib/liveTheme';
 import { useSoundPlayer } from '@/lib/sound/useSound';
 import { HOST_SOUNDS, secondsUntil, useHostLiveSounds } from './liveSounds';
 import { SoundControl } from './SoundControl';
@@ -644,6 +645,7 @@ export default function RealHostLive() {
   return (
     <HostShell
       title={session.title}
+      liveTheme={supportedLiveTheme(session.theme)}
       fit={running || lobbyFit}
       badge={
         <StatusBadge

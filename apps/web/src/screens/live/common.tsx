@@ -5,6 +5,7 @@ import type {
   LiveAvatarCatalog,
   AnyQuestionForPlayer,
   AnswerValue,
+  LiveTheme,
 } from '@classail/contracts';
 import { LIVE_SOCKET } from '@classail/contracts';
 import { io, type Socket } from 'socket.io-client';
@@ -21,6 +22,7 @@ import {
 } from '@classail/ui';
 import { tr, useT } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
+import { LiveBackdrop, liveStageProps } from '@/lib/liveTheme';
 import { LogoMark } from '../../shells/parts';
 import { OrderingList } from './OrderingList';
 import styles from './live.module.css';
@@ -725,17 +727,23 @@ export function TimeBar({
  */
 export function StageFrame({
   compact,
+  liveTheme,
   children,
 }: {
   compact: boolean;
+  /** Chủ đề của phòng (BRD mục 7.11). Tự chơi (P-02) không có phòng nên bỏ trống, giữ Sân khấu trơn. */
+  liveTheme?: LiveTheme;
   children: React.ReactNode;
 }) {
+  const live = liveStageProps(liveTheme);
   return (
     <div
+      {...live}
       className={`aq page-bg role-guest theme-stage ${styles.stage} ${
         compact ? `m ${styles.compact}` : ''
-      }`}
+      }${live.className}`}
     >
+      {liveTheme && <LiveBackdrop theme={liveTheme} />}
       {children}
     </div>
   );

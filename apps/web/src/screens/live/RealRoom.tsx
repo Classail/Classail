@@ -71,6 +71,7 @@ import { common, tr, useT } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { correctAnswerText, nextRetryDelay } from './outcome';
 import { roomNotice } from './roomNotice';
+import { supportedLiveTheme } from '@/lib/liveTheme';
 import { useSoundPlayer } from '@/lib/sound/useSound';
 import { PLAYER_SOUNDS } from './liveSounds';
 import { SoundControl } from './SoundControl';
@@ -438,6 +439,7 @@ export default function RealRoom() {
       </GuestShell>
     );
   const avatar = state.participant.avatar as AvatarConfig;
+  const liveTheme = supportedLiveTheme(state.theme);
   const seconds = state.questionEndsAt
     ? Math.max(
         0,
@@ -551,7 +553,7 @@ export default function RealRoom() {
         </>
       ) : undefined;
     return (
-      <StageFrame compact={mobile}>
+      <StageFrame compact={mobile} liveTheme={liveTheme}>
         <StageHeader compact={mobile} title={title} role="guest">
           {mobile ? (
             <>
@@ -625,6 +627,7 @@ export default function RealRoom() {
 
   return (
     <GuestShell
+      liveTheme={liveTheme}
       title={room?.title ?? t('room.title')}
       right={
         <>

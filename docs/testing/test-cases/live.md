@@ -57,6 +57,7 @@ Phạm vi: mở phiên live mở và live lớp, PIN, link và mã QR, khách v�
 | TC-LIV-049 | Báo cáo live: thống kê từng câu, trung bình, CSV, chế độ chuyển câu | BR-TEA-08, AC-07                                                             | P1      | API e2e  | Ứng viên |
 | TC-LIV-050 | Đổi chủ đề phòng ở sảnh chờ, người tham gia thấy cùng chủ đề        | AC-74, BR-45, RB-139                                                         | P2      | API e2e  | Đã có    |
 | TC-LIV-051 | Chủ đề tự động theo mùa và ngày lễ, chốt lúc bắt đầu                | AC-75, RB-140                                                                | P2      | Unit     | Đã có    |
+| TC-LIV-052 | Màu và icon nền của từng chủ đề                                     | AC-76, RB-141, NFR-05                                                        | P2      | Unit     | Đã có    |
 
 ## TC-LIV-001: Tạo phiên live mở bằng PIN
 
@@ -999,7 +1000,7 @@ Phạm vi: mở phiên live mở và live lớp, PIN, link và mã QR, khách v�
 - Ưu tiên: P2
 - Loại: Chức năng
 - Mức: API e2e
-- Tự động: Đã có: `apps/api-e2e/src/live/live-flow.spec.ts` ("Hà đổi chủ đề phòng: người tham gia nhận cùng chủ đề; mã lạ, người khác bị chặn", "Hà bắt đầu: mở câu 0, đóng cửa phòng"); `apps/api/src/modules/live/live.service.spec.ts` (update); `apps/api/src/modules/live/live.gateway.spec.ts` (signalRooms)
+- Tự động: Đã có: `apps/api-e2e/src/live/live-flow.spec.ts` ("Hà đổi chủ đề phòng: người tham gia nhận cùng chủ đề; mã lạ, người khác bị chặn", "Hà bắt đầu: mở câu 0, đóng cửa phòng"); `apps/api/src/modules/live/live.service.spec.ts` (update); `apps/api/src/modules/live/live.gateway.spec.ts` (signalRooms); `apps/web-e2e/src/live-theme.spec.ts`
 - Tiền điều kiện: Hà vừa mở phòng live, phòng còn CHỜ, có khách Minh Anh trong phòng.
 - Bước:
   1. Hà và Minh Anh đọc trạng thái phòng.
@@ -1030,6 +1031,23 @@ Phạm vi: mở phiên live mở và live lớp, PIN, link và mã QR, khách v�
   2. Giỗ Tổ Hùng Vương, rồi Mừng đại lễ: dịp bắt đầu trước giữ tới khi hết.
   3. Chủ đề của mùa; lễ dương lịch vẫn áp dụng.
   4. Vẫn là Năm mới.
+
+## TC-LIV-052: Màu và icon nền của từng chủ đề
+
+- Đối chiếu: AC-76, RB-141, NFR-05
+- Ưu tiên: P2
+- Loại: Giao diện
+- Mức: Unit
+- Tự động: Đã có: `libs/shared/ui/src/liveThemes.test.ts` (tương phản, màu đáp án); `apps/web/src/lib/liveTheme/liveTheme.test.tsx` (đủ màu, icon, tên; hộp chọn). Kiểm bằng mắt phần thanh thời gian và giảm chuyển động.
+- Tiền điều kiện: Hà mở phòng live quiz "Ôn tập C++ cơ bản", Minh Anh vào phòng bằng điện thoại 360px.
+- Bước:
+  1. Hà đổi lần lượt từng chủ đề trong hộp chọn, xem sảnh chờ ở hai màn.
+  2. Bắt đầu phiên, xem màn câu hỏi của Hà và của Minh Anh, theo dõi thanh thời gian hết một câu.
+  3. Bật giảm chuyển động trên thiết bị rồi tải lại.
+- Kết quả mong đợi:
+  1. Nền, thẻ, chữ và icon đổi theo chủ đề; chữ đạt 4,5:1; icon nền không chặn thao tác.
+  2. Bốn màu đáp án A–D như nhau ở mọi chủ đề; thanh thời gian chạy đều.
+  3. Icon nền vẫn hiện và đứng yên.
 
 ## Ngoài phạm vi
 
