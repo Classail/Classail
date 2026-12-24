@@ -1905,6 +1905,24 @@ describe('ClassesPrismaRepository.importStudentsToClassBatch', () => {
     expect(joined.tx.orgMember.update).not.toHaveBeenCalled();
     expect(joined.tx.classMember.upsert).toHaveBeenCalled();
   });
+
+  it('dòng JOINED không bị đưa về INACTIVE hay PENDING và không nhận token (SCRUM-403)', async () => {
+    for (const p of [params('INACTIVE', 'hash-moi'), params('PENDING', null)]) {
+      const { repo, tx } = fakeDb(orgMember({ status: 'JOINED' }));
+      await repo.importStudentsToClassBatch([p]);
+      expect(tx.orgMember.update).not.toHaveBeenCalled();
+      expect(tx.classMember.upsert).toHaveBeenCalled();
+    }
+  });
+
+  it('dòng đang thuộc tài khoản khác thì báo lỗi, không ghi gì (SCRUM-403)', async () => {
+    const { repo, tx } = fakeDb(orgMember({ accountId: 'acc-khac' }));
+    await expect(
+      repo.importStudentsToClassBatch([params('INACTIVE', 'hash-moi')]),
+    ).rejects.toMatchObject({ code: 'STUDENT_ID_CONFLICT' });
+    expect(tx.orgMember.update).not.toHaveBeenCalled();
+    expect(tx.classMember.upsert).not.toHaveBeenCalled();
+  });
 });
 
 describe('ClassesService audit và transaction', () => {

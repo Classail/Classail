@@ -7,7 +7,11 @@ import type {
   Classroom,
   MemberStatus,
 } from '../../generated/prisma/client';
-import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import {
+  emailIs,
+  PrismaService,
+} from '../../infrastructure/prisma/prisma.service';
+import { AppError } from '../../common/errors/app-error';
 import type {
   ClassesRepository,
   ClassListFilter,
@@ -266,7 +270,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
       where: {
         orgId,
         removedAt: null,
-        email: { equals: email, mode: 'insensitive' },
+        email: emailIs(email),
       },
       select: {
         id: true,
@@ -287,7 +291,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
     email: string,
   ): Promise<Pick<Account, 'id' | 'name' | 'email'> | null> {
     return this.prisma.db.account.findFirst({
-      where: { email: { equals: email, mode: 'insensitive' } },
+      where: { email: emailIs(email) },
       select: { id: true, name: true, email: true },
     });
   }
@@ -376,9 +380,20 @@ export class ClassesPrismaRepository implements ClassesRepository {
     const existingOrgMember = await tx.orgMember.findFirst({
       where: {
         orgId: params.orgId,
-        email: { equals: params.email, mode: 'insensitive' },
+        email: emailIs(params.email),
       },
     });
+
+    // Chốt chặn cuối: không ghi trạng thái hay token kích hoạt vào dòng đang thuộc tài khoản khác (SCRUM-403).
+    if (
+      existingOrgMember?.accountId &&
+      !existingOrgMember.removedAt &&
+      existingOrgMember.accountId !== params.accountId
+    )
+      throw new AppError(
+        'STUDENT_ID_CONFLICT',
+        'Email này đang gắn với một tài khoản khác trong tổ chức.',
+      );
 
     let isNewMember = false;
     let orgMemberId: string;
@@ -432,6 +447,8 @@ export class ClassesPrismaRepository implements ClassesRepository {
             data.respondedAt = params.at;
             data.activationTokenHash = null;
           }
+        } else if (existingOrgMember.status === 'JOINED') {
+          // Đã tham gia (kể cả vừa kích hoạt xong trong lúc nhập): không đưa về INACTIVE, PENDING, không ghi token.
         } else if (
           params.status === 'INACTIVE' &&
           existingOrgMember.status === 'INACTIVE'
