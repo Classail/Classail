@@ -140,8 +140,14 @@ jobs:
           AUTH_DEV_BYPASS: 'true'
           # Mọi endpoint đã cài xong: endpoint nào trả 501 là lỗi, không còn ghi "đang chờ" (docs/testing/e2e.md).
           E2E_STRICT: 'true'
+          LTI_KEY_ID: e2e
+          LTI_TOOL_URL: http://localhost:3333/api/v1/lti/launch
+          LTI_WEB_URL: http://localhost:3000
         run: |
           if pnpm nx show projects --affected -t e2e | grep -q api-e2e; then
+            # Khoá LTI chỉ dùng cho lần chạy này (docs/testing/e2e.md mục 2).
+            LTI_PRIVATE_KEY="$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null)"
+            export LTI_PRIVATE_KEY
             pnpm nx run api:db-generate
             pnpm nx run api:db-migrate
             pnpm nx run api:db-seed

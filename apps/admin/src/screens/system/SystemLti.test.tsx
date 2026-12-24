@@ -54,8 +54,10 @@ const platform = (patch: Partial<LtiPlatformView> = {}): LtiPlatformView => ({
   tokenUrl: 'https://courses.fit.hcmus.edu.vn/mod/lti/token.php',
   jwksUrl: 'https://courses.fit.hcmus.edu.vn/mod/lti/certs.php',
   emailDomains: ['hcmus.edu.vn'],
-  orgId: null,
-  orgName: null,
+  status: 'VERIFIED',
+  verifiedAt: '2026-12-11T08:00:00.000Z',
+  ownerId: null,
+  ownerName: null,
   enabled: true,
   linkedUsers: 12,
   resourceLinks: 3,
@@ -180,7 +182,6 @@ describe('SystemLti', () => {
         expect.objectContaining({
           deploymentIds: ['12:abc', '13:def'],
           emailDomains: ['hcmus.edu.vn'],
-          orgId: null,
         }),
       ),
     );
@@ -203,7 +204,32 @@ describe('SystemLti', () => {
     expect(await screen.findByText('Chưa có LMS nào')).toBeTruthy();
   });
 
-  it('validateLtiDraft: URL, tên miền, UUID tổ chức', () => {
+  it('LMS tự khai báo: hiện người khai báo, tắt được dù không có tên miền email', async () => {
+    const mine = platform({
+      name: 'Moodle nhóm CSC10004',
+      status: 'SELF_DECLARED',
+      verifiedAt: null,
+      ownerId: 'a-1',
+      ownerName: 'Nguyễn Thu Hà',
+      emailDomains: [],
+    });
+    ltiFn.mockResolvedValue(state({ platforms: [mine] }));
+    updateFn.mockResolvedValue({ ...mine, enabled: false });
+    render(<SystemLti />);
+    expect(await screen.findByText('Nguyễn Thu Hà')).toBeTruthy();
+    expect(screen.getByText('Tự khai báo')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Bật Moodle nhóm CSC10004' }),
+    );
+    await waitFor(() =>
+      expect(updateFn).toHaveBeenCalledWith(
+        'p-1',
+        expect.objectContaining({ enabled: false, emailDomains: [] }),
+      ),
+    );
+  });
+
+  it('validateLtiDraft: URL, tên miền', () => {
     const base = {
       vendor: 'OTHER' as const,
       name: 'LMS',
@@ -214,14 +240,12 @@ describe('SystemLti', () => {
       tokenUrl: 'https://a',
       jwksUrl: 'https://a',
       emailDomains: 'not a domain',
-      orgId: 'abc',
       enabled: true,
     };
     const r = validateLtiDraft(base);
     expect('errors' in r && r.errors).toMatchObject({
       issuer: expect.any(String),
       emailDomains: expect.stringContaining('not a domain'),
-      orgId: expect.any(String),
     });
   });
 });

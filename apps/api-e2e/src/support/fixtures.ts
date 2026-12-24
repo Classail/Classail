@@ -61,6 +61,9 @@ export async function loadFixtures(db: Client): Promise<void> {
 /** Xoá dữ liệu test tạo ra ở lần chạy trước (chỉ trên database e2e). */
 async function cleanUp(db: Client) {
   const fixtureLive = Object.values(LIVE).map((l) => l.id);
+  // LMS do test khai báo, kèm ghép người dùng, liên kết hoạt động, phiên tạm (lti/self-declared-lms.spec.ts).
+  await db.query(`delete from lti_platforms`);
+  await db.query(`delete from lti_tool_keys`);
   // Phiên live, bài giao do test tạo qua API.
   await db.query(
     `delete from live_sessions where owner_id = any($1::uuid[]) and id <> all($2::uuid[])`,

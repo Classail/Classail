@@ -17,9 +17,16 @@ import {
   type LtiDeepLinkInfo,
   type LtiDeepLinkResponse,
   type LtiLaunchMode,
+  type LtiLaunchOpenRequest,
+  type LtiLaunchOpenResult,
+  type LtiLaunchPreview,
   type LtiTicketResult,
 } from '@classail/contracts';
 import type { Env } from '../../config/env.validation';
+import {
+  orgSuspended,
+  requireRegularAccount,
+} from '../../common/access/org-access';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import {
@@ -34,6 +41,7 @@ import { LtiToolKeys, type LtiToolConfig } from './lti-tool';
 import {
   LTI_REPOSITORY,
   type LtiAccountRow,
+  type LtiAssignmentRow,
   type LtiPlatformRow,
   type LtiRepository,
 } from './lti.repository';
@@ -52,12 +60,22 @@ export const LTI_FEATURE_KEY = 'lti';
 /** user_metadata.created_via của tài khoản Supabase do LMS tạo. */
 export const LTI_CREATED_VIA = 'lti';
 
-/** Hàm trả khoá công khai của một LMS theo Public keyset URL (JWKS từ xa; test dùng JWKS cục bộ). */
+/**
+ * Hàm trả khoá công khai của một LMS theo Public keyset URL (JWKS từ xa; test dùng JWKS cục bộ). `publicOnly`: chỉ gọi
+ * địa chỉ https công khai (fetchPublicHttps).
+ */
 export const LTI_PLATFORM_KEYS = Symbol('LTI_PLATFORM_KEYS');
-export type PlatformKeysFn = (jwksUrl: string) => JWTVerifyGetKey;
-/** fetch để gọi LMS (token, Score); test thay bằng hàm giả. */
+export type PlatformKeysFn = (
+  jwksUrl: string,
+  publicOnly: boolean,
+) => JWTVerifyGetKey;
+/** Gọi LMS (token, Score), `publicOnly` như trên; test thay bằng hàm giả. */
 export const LTI_FETCH = Symbol('LTI_FETCH');
-type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
+export type LtiFetchFn = (
+  url: string,
+  init: RequestInit,
+  publicOnly: boolean,
+) => Promise<Response>;
 
 /** Hạn state và nonce từ bước login tới launch. */
 const STATE_TTL_MS = 10 * 60_000;
@@ -68,6 +86,8 @@ const CLOCK_TOLERANCE_S = 60;
 const MAX_TOKEN_AGE_S = 120;
 /** Hạn để giảng viên chọn bài trong hộp chọn nội dung của LMS. */
 const DEEP_LINK_TTL_MS = 30 * 60_000;
+/** Hạn để người mở từ LMS tự khai báo đăng nhập hoặc đăng ký rồi xác nhận nối tài khoản. */
+const LAUNCH_TTL_MS = 30 * 60_000;
 /** Hạn của JWT LtiDeepLinkingResponse gửi về LMS. */
 const DEEP_LINK_RESPONSE_TTL_S = 300;
 const UUID_RE =
@@ -93,15 +113,32 @@ export interface LtiLaunch {
   lineitem: string | null;
 }
 
+/** Phần của lần mở cần để vào bài hoặc chọn nội dung; LMS tự khai báo lưu tạm phần này (LAUNCH) tới khi người mở đăng nhập. */
+type LaunchEntry = Pick<
+  LtiLaunch,
+  | 'deploymentId'
+  | 'sub'
+  | 'name'
+  | 'isInstructor'
+  | 'resourceLinkId'
+  | 'deepLinking'
+  | 'contextId'
+  | 'contextTitle'
+  | 'lineitem'
+> & { assignmentId: string | null };
+
 interface StateData {
   nonce: string;
 }
 
-interface TicketData {
-  accountId: string;
-  email: string;
+interface Destination {
   path: string;
   mode: LtiLaunchMode;
+}
+
+interface TicketData extends Destination {
+  accountId: string;
+  email: string;
 }
 
 interface DeepLinkData {
@@ -123,6 +160,14 @@ const trimSlash = (s: string) => s.replace(/\/+$/, '');
 const sameUrl = (a: string, b: string) => trimSlash(a) === trimSlash(b);
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
+/**
+ * LMS do người dùng khai báo: chỉ gọi địa chỉ https công khai, kể cả sau khi được xác minh (RB-136). LMS đội vận hành
+ * khai báo gọi như cũ (Moodle Docker ở localhost khi phát triển).
+ */
+const publicOnly = (p: LtiPlatformRow) => p.ownerId !== null;
+
+const isOn = (p: LtiPlatformRow) => p.enabled && !p.lockedAt;
+
 /** Email thuộc một trong các tên miền (kể cả tên miền con): x@fit.hcmus.edu.vn thuộc hcmus.edu.vn, x@evilhcmus.edu.vn thì không. */
 export function emailInDomains(email: string, domains: string[]): boolean {
   const at = email.lastIndexOf('@');
@@ -141,16 +186,20 @@ export function emailInDomains(email: string, domains: string[]): boolean {
  *   khi thiếu khoá) để LMS đăng ký trước khi bật.
  * - Nền tảng tra theo `iss` + `client_id`; `deployment_id` phải nằm trong danh sách đã khai báo. id_token kiểm theo
  *   bảng mục 2.4 của báo cáo; state dùng một lần (lưu ở lti_sessions, xoá khi đọc).
- * - Ghép tài khoản: (nền tảng, sub) đã ghép thì dùng luôn; không thì theo email, chỉ email thuộc tên miền đã khai báo
- *   của nền tảng (kể cả tên miền con), khớp nguyên văn. Chưa có tài khoản mà có Supabase thì tạo người dùng đã xác minh
- *   email (user_metadata.created_via = lti). Không có email: báo LMS chưa chia sẻ email.
- * - Người học mở hoạt động: thêm vào tổ chức (của lớp, hoặc tổ chức của nền tảng khi bài giao bằng link) với vai trò
- *   Người học nếu chưa có dòng thành viên. Thành viên mới tính vào hạn mức gói như mời thành viên (RB-117): gói READ_ONLY
- *   trả 403 PLAN_READ_ONLY, đủ hạn mức trả 422 ORG_MEMBER_LIMIT, không thêm gì; người đã là thành viên không bị kiểm.
- *   Bài theo lớp còn mở thì thêm vào danh sách được giao; nhớ `sub` để gửi điểm.
- *   Giảng viên không được tự nâng quyền: mở màn theo dõi bài, trang Classail tự kiểm chủ bài.
- * - Chọn nội dung (Deep Linking): chỉ vai trò Instructor; chọn bài giao đang mở của chính mình; phản hồi ký bằng khoá
- *   của Classail, cột điểm thang 10.
+ * - LMS Đã xác minh, ghép tài khoản: (nền tảng, sub) đã ghép thì dùng luôn; không thì theo email, chỉ email thuộc tên
+ *   miền đã khai báo của nền tảng (kể cả tên miền con), khớp nguyên văn. Chưa có tài khoản mà có Supabase thì tạo người
+ *   dùng đã xác minh email (user_metadata.created_via = lti). Không có email: báo LMS chưa chia sẻ email.
+ * - LMS Tự khai báo không được tin về danh tính (RB-137): không cấp phiên, không tạo tài khoản, không đọc email. Launch chỉ
+ *   lưu tạm lần mở; người mở tự đăng nhập Classail rồi xác nhận nối lần đầu (previewLaunch, openLaunch). `sub` đã nối với
+ *   tài khoản khác tài khoản đang đăng nhập, hoặc tài khoản đang đăng nhập đã nối với `sub` khác: 409 LTI_ACCOUNT_MISMATCH.
+ * - Bài mở được (RB-138): LMS có người khai báo thì chỉ bài của người đó, tham số classail_assignment trỏ bài khác bị từ
+ *   chối như bài không tồn tại. Hoạt động mở lần đầu cần chủ bài có tính năng LMS; hoạt động đã mở trước đó vẫn chạy và gửi
+ *   điểm khi chủ bài hết gói.
+ * - Người học mở bài theo lớp còn mở: vào lớp và danh sách được giao, tính vào hạn mức người học của chủ lớp (CLASS_FULL,
+ *   RB-125); không thêm vào tổ chức nào. Nhớ `sub` để gửi điểm. Chủ bài mở với vai trò nào cũng vào màn theo dõi. Giảng
+ *   viên khác không được tự nâng quyền: trang Classail tự kiểm chủ bài.
+ * - Chọn nội dung (Deep Linking): chỉ vai trò Instructor có tính năng LMS, với LMS có người khai báo thì chỉ người đó; chọn
+ *   bài giao đang mở của chính mình; phản hồi ký bằng khoá của Classail, cột điểm thang 10.
  * - Bài đóng: gửi Score `grade10` (số câu đúng / số câu chấm × 10, làm tròn 2 chữ số) cho người học đã mở hoạt động có
  *   cột điểm; chấm lại sau khi đóng thì gửi lại cho người được tăng điểm. Lỗi chỉ ghi log và lưu mã trả về.
  */
@@ -173,7 +222,7 @@ export class LtiService {
     private readonly clock: ClockService,
     private readonly supabase: SupabaseAdminService,
     @Inject(LTI_PLATFORM_KEYS) private readonly platformKeys: PlatformKeysFn,
-    @Inject(LTI_FETCH) private readonly fetchFn: FetchFn,
+    @Inject(LTI_FETCH) private readonly fetchFn: LtiFetchFn,
     private readonly plans: PlansService,
   ) {}
 
@@ -199,7 +248,7 @@ export class LtiService {
   }
 
   private assertPlatformEnabled(platform: LtiPlatformRow): void {
-    if (!platform.enabled)
+    if (!isOn(platform))
       throw new AppError(
         'LTI_DISABLED',
         `Kết nối giữa ${platform.name} và Classail đang tắt. Liên hệ quản trị Classail.`,
@@ -215,7 +264,10 @@ export class LtiService {
       : [];
     const found = clientId
       ? candidates.find((p) => p.clientId === clientId)
-      : (candidates.find((p) => p.enabled) ?? candidates[0]);
+      : // LMS không gửi client_id: LMS đã xác minh đứng trước, để người khác khai báo cùng Platform ID không chen vào.
+        (candidates.find((p) => isOn(p) && p.status === 'VERIFIED') ??
+        candidates.find(isOn) ??
+        candidates[0]);
     if (!found)
       throw new AppError(
         'UNAUTHENTICATED',
@@ -238,9 +290,17 @@ export class LtiService {
     return platform;
   }
 
-  /** GET /lti/jwks — khoá công khai của Classail; luôn trả (rỗng khi thiếu khoá). */
+  /** GET /lti/jwks — khoá chung, cho LMS đội vận hành khai báo; luôn trả (rỗng khi thiếu khoá). */
   jwks() {
     return this.keys.jwks();
+  }
+
+  /** GET /lti/jwks/{keyId} — khoá riêng của một người tự khai báo LMS; không có thì rỗng. */
+  async ownerJwks(keyId: string): Promise<{ keys: Record<string, unknown>[] }> {
+    const jwk = UUID_RE.test(keyId)
+      ? await this.repo.findPublicJwk(keyId)
+      : null;
+    return { keys: jwk ? [jwk] : [] };
   }
 
   /**
@@ -320,7 +380,7 @@ export class LtiService {
     try {
       ({ payload: t } = await jwtVerify(
         idToken,
-        this.platformKeys(platform.jwksUrl),
+        this.platformKeys(platform.jwksUrl, publicOnly(platform)),
         {
           algorithms: ['RS256'],
           issuer: platform.issuer,
@@ -430,102 +490,159 @@ export class LtiService {
   }
 
   /**
-   * POST /lti/launch — kiểm id_token, ghép hoặc tạo tài khoản, ghi hoạt động và người học, tạo vé 60 giây rồi trả URL
-   * trang /lti/launch của web (vé ở phần # nên không vào log máy chủ).
+   * POST /lti/launch — kiểm id_token rồi trả URL trang /lti/launch của web, mã ở phần # nên không vào log máy chủ.
+   * LMS Đã xác minh: ghép hoặc tạo tài khoản, vào bài, tạo vé 60 giây (`#t=`). LMS Tự khai báo: lưu tạm lần mở 30 phút
+   * (`#l=`), chưa ghi gì khác.
    */
   async handleLaunch(idToken: string, state: string): Promise<string> {
     const launch = await this.verifyLaunch(idToken, state);
     const { platform } = launch;
     await this.repo.touchPlatform(platform.id, this.clock.now());
-    const account = await this.accountFor(launch);
-    await this.repo.linkUser(platform.id, launch.sub, account.id);
-    if (launch.deepLinking) return this.startDeepLink(launch, account);
-
     // classail_assignment do Deep Linking gửi. aquora_assignment là tên trước 17/12/2026 (hoạt động Moodle đã thêm
     // trước khi đổi tên vẫn mở được); assignment_id là tên cũ của bản thử.
-    const assignmentId =
-      launch.custom['classail_assignment'] ??
-      launch.custom['aquora_assignment'] ??
-      launch.custom['assignment_id'];
-    if (!assignmentId || !UUID_RE.test(assignmentId))
+    const entry: LaunchEntry = {
+      deploymentId: launch.deploymentId,
+      sub: launch.sub,
+      name: launch.name,
+      isInstructor: launch.isInstructor,
+      resourceLinkId: launch.resourceLinkId,
+      deepLinking: launch.deepLinking,
+      contextId: launch.contextId,
+      contextTitle: launch.contextTitle,
+      lineitem: launch.lineitem,
+      assignmentId:
+        launch.custom['classail_assignment'] ??
+        launch.custom['aquora_assignment'] ??
+        launch.custom['assignment_id'] ??
+        null,
+    };
+    if (platform.status !== 'VERIFIED')
+      return this.issueCode(platform, 'LAUNCH', entry, LAUNCH_TTL_MS);
+
+    const account = await this.accountFor(launch);
+    await this.repo.linkUser(platform.id, launch.sub, account.id);
+    const destination = await this.enter(platform, entry, account);
+    return this.issueCode(
+      platform,
+      'TICKET',
+      {
+        ...destination,
+        accountId: account.id,
+        email: account.email,
+      } satisfies TicketData,
+      TICKET_TTL_MS,
+    );
+  }
+
+  /** Vào bài hoặc hộp chọn nội dung với tài khoản đã xác định; trả trang web cần mở. */
+  private async enter(
+    platform: LtiPlatformRow,
+    entry: LaunchEntry,
+    account: Pick<LtiAccountRow, 'id' | 'name'>,
+  ): Promise<Destination> {
+    if (entry.deepLinking)
+      return this.startDeepLink(platform, entry, entry.deepLinking, account);
+
+    const assignment = await this.assignmentFor(platform, entry);
+    const link = await this.repo.upsertResourceLink({
+      platformId: platform.id,
+      resourceLinkId: entry.resourceLinkId as string,
+      assignmentId: assignment.id,
+      contextId: entry.contextId,
+      contextTitle: entry.contextTitle,
+      lineitemUrl: entry.lineitem,
+    });
+    const teacher = entry.isInstructor || account.id === assignment.ownerId;
+    if (!teacher) {
+      if (assignment.classId && assignment.status === 'OPEN') {
+        await this.joinClass(assignment, account.id);
+        await this.repo.addRecipient(assignment.id, account.id, account.name);
+      }
+      await this.repo.addLinkMember(link.id, account.id, entry.sub);
+    }
+    this.logger.log(
+      `Launch LTI ${platform.name}: ${teacher ? 'giảng viên' : 'người học'} sub=${entry.sub} → bài ${assignment.id}` +
+        (entry.lineitem ? ' (có cột điểm)' : ''),
+    );
+    return teacher
+      ? { path: `/teacher/assignments/${assignment.id}`, mode: 'teacher' }
+      : { path: `/learn/assignments/${assignment.id}`, mode: 'learner' };
+  }
+
+  /** Bài gắn với hoạt động, đã kiểm LMS này được mở bài đó (RB-138). Không ghi gì. */
+  private async assignmentFor(
+    platform: LtiPlatformRow,
+    entry: LaunchEntry,
+  ): Promise<LtiAssignmentRow> {
+    const id = entry.assignmentId;
+    if (!id || !UUID_RE.test(id))
       throw new AppError(
         'VALIDATION_FAILED',
         'Hoạt động trên LMS chưa gắn bài Classail (tham số classail_assignment). Giảng viên chọn lại nội dung cho hoạt động.',
       );
-    const assignment = await this.repo.findAssignment(assignmentId);
-    if (!assignment)
+    const assignment = await this.repo.findAssignment(id);
+    if (
+      !assignment ||
+      (platform.ownerId && assignment.ownerId !== platform.ownerId)
+    )
       throw new AppError(
         'ASSIGNMENT_NOT_FOUND',
-        'Bài Classail gắn với hoạt động này không còn tồn tại.',
+        platform.ownerId
+          ? `Bài Classail gắn với hoạt động này không còn tồn tại, hoặc không phải bài của người đã nối ${platform.name}.`
+          : 'Bài Classail gắn với hoạt động này không còn tồn tại.',
       );
-    const link = await this.repo.upsertResourceLink({
-      platformId: platform.id,
-      resourceLinkId: launch.resourceLinkId as string,
-      assignmentId,
-      contextId: launch.contextId,
-      contextTitle: launch.contextTitle,
-      lineitemUrl: launch.lineitem,
-    });
-
-    if (!launch.isInstructor) {
-      // Chỉ ghi danh bạ thành viên cho tổ chức dùng LMS; quyền làm bài theo danh sách được giao, không cần dòng này (RB-46).
-      // Lớp trong không gian cá nhân không thuộc tổ chức nào nên không ghi.
-      const orgId = assignment.classId ? assignment.classOrgId : platform.orgId;
-      if (orgId && !(await this.repo.isOrgMember(orgId, account.email))) {
-        await this.assertOrgCanAdmit(orgId, platform);
-        const added = await this.repo.admitLearnerToOrg({
-          orgId,
-          accountId: account.id,
-          email: account.email,
-          name: account.name,
-          now: this.clock.now(),
-        });
-        if (added)
-          this.logger.log(
-            `Thêm ${account.id} vào tổ chức ${orgId} (Người học) từ ${platform.name}`,
-          );
-      }
-      if (assignment.classId && assignment.status === 'OPEN')
-        await this.repo.addRecipient(assignmentId, account.id, account.name);
-      await this.repo.addLinkMember(link.id, account.id, launch.sub);
-    }
-    this.logger.log(
-      `Launch LTI ${platform.name}: ${launch.isInstructor ? 'giảng viên' : 'người học'} sub=${launch.sub} → bài ${assignmentId}` +
-        (launch.lineitem ? ' (có cột điểm)' : ''),
+    const linked = await this.repo.findLinkedAssignmentId(
+      platform.id,
+      entry.resourceLinkId as string,
     );
-
-    return this.issueTicket(platform, {
-      accountId: account.id,
-      email: account.email,
-      path: launch.isInstructor
-        ? `/teacher/assignments/${assignmentId}`
-        : `/learn/assignments/${assignmentId}`,
-      mode: launch.isInstructor ? 'teacher' : 'learner',
-    });
+    if (linked !== assignment.id)
+      await this.assertLmsFeature(
+        platform,
+        assignment.ownerId,
+        'Gói của chủ bài không có tính năng nối LMS nên hoạt động này chưa mở được. Báo giảng viên.',
+      );
+    return assignment;
   }
 
-  /**
-   * Thành viên mới từ LMS tính vào hạn mức gói của tổ chức như mời thành viên (RB-117). Câu báo của PlansService viết
-   * cho quản trị tổ chức; người học thấy trang HTML nên đổi sang câu chỉ việc cần làm, giữ nguyên mã lỗi.
-   */
-  private async assertOrgCanAdmit(
-    orgId: string,
+  /** LMS tự khai báo là tính năng của gói cá nhân; LMS đội vận hành khai báo thì giảng viên còn dạy ở tổ chức vẫn dùng được (RB-135). */
+  private async assertLmsFeature(
     platform: LtiPlatformRow,
+    accountId: string,
+    message: string,
   ): Promise<void> {
     try {
-      await this.plans.assertCanCreate(orgId, 'member', 1);
+      await this.plans.requireAccountFeature(
+        accountId,
+        'LMS',
+        platform.ownerId !== null,
+      );
     } catch (e) {
-      if (!(e instanceof AppError)) throw e;
-      this.logger.warn(
-        `Không thêm người học từ ${platform.name} vào tổ chức ${orgId}: ${e.code}`,
-      );
-      throw new AppError(
-        e.code,
-        e.code === 'ORG_MEMBER_LIMIT'
-          ? 'Đã đủ số thành viên theo gói dịch vụ nên chưa thêm được bạn. Báo giảng viên của lớp.'
-          : 'Gói dịch vụ đã hết hạn nên không thêm được thành viên mới. Báo giảng viên của lớp.',
-      );
+      if (e instanceof AppError && e.code === 'PLAN_FEATURE_REQUIRED')
+        throw new AppError('PLAN_FEATURE_REQUIRED', message);
+      throw e;
     }
+  }
+
+  /** Người học vào lớp của bài như vào bằng mã (RB-138): đang học thì bỏ qua, không thì kiểm lớp và hạn mức của chủ lớp. */
+  private async joinClass(
+    assignment: LtiAssignmentRow,
+    accountId: string,
+  ): Promise<void> {
+    const { classId, classroom } = assignment;
+    if (!classId || !classroom) return;
+    if (await this.repo.isClassMember(classId, accountId)) return;
+    if (classroom.orgSuspended) throw orgSuspended();
+    if (classroom.archived)
+      throw new AppError(
+        'CLASS_ARCHIVED',
+        'Lớp của bài này đã được lưu trữ. Báo giảng viên.',
+      );
+    await this.plans.assertCanAddLearners(
+      classroom.orgId,
+      { accountIds: [accountId] },
+      'learner',
+    );
+    await this.repo.addClassMember(classId, accountId, this.clock.now());
   }
 
   /** Ghép tài khoản Classail: (nền tảng, sub) đã ghép, rồi theo email thuộc tên miền của nền tảng, rồi tạo mới. */
@@ -578,58 +695,148 @@ export class LtiService {
     return account;
   }
 
-  /** Giảng viên bấm chọn nội dung khi thêm hoạt động: lưu phiên chọn 30 phút rồi mở trang /lti/deep-link bằng vé. */
+  /** Giảng viên bấm chọn nội dung khi thêm hoạt động: lưu phiên chọn 30 phút rồi mở trang /lti/deep-link. */
   private async startDeepLink(
-    launch: LtiLaunch,
-    account: LtiAccountRow,
-  ): Promise<string> {
-    if (!launch.isInstructor)
+    platform: LtiPlatformRow,
+    entry: LaunchEntry,
+    settings: NonNullable<LtiLaunch['deepLinking']>,
+    account: Pick<LtiAccountRow, 'id'>,
+  ): Promise<Destination> {
+    if (!entry.isInstructor)
       throw new AppError(
         'NOT_OWNER',
         'Chỉ giảng viên của khoá học mới chọn được bài Classail cho hoạt động.',
       );
+    await this.assertCanPick(platform, account.id);
     const id = randomUUID();
-    const settings = launch.deepLinking as NonNullable<
-      LtiLaunch['deepLinking']
-    >;
     await this.repo.createSession({
       id,
       kind: 'DEEP_LINK',
-      platformId: launch.platform.id,
+      platformId: platform.id,
       data: {
         returnUrl: settings.returnUrl,
         data: settings.data,
         accountId: account.id,
-        deploymentId: launch.deploymentId,
-        contextTitle: launch.contextTitle,
+        deploymentId: entry.deploymentId,
+        contextTitle: entry.contextTitle,
       } satisfies DeepLinkData,
       expiresAt: new Date(this.nowMs() + DEEP_LINK_TTL_MS),
     });
     this.logger.log(
-      `Chọn nội dung ${launch.platform.name}: giảng viên sub=${launch.sub}, khoá ${launch.contextTitle ?? launch.contextId ?? '?'}`,
+      `Chọn nội dung ${platform.name}: giảng viên sub=${entry.sub}, khoá ${entry.contextTitle ?? entry.contextId ?? '?'}`,
     );
-    return this.issueTicket(launch.platform, {
-      accountId: account.id,
-      email: account.email,
-      path: `/lti/deep-link?c=${id}`,
-      mode: 'teacher',
-    });
+    return { path: `/lti/deep-link?c=${id}`, mode: 'teacher' };
   }
 
-  private async issueTicket(
+  /** Chọn bài cho hoạt động mới: người khai báo LMS (khi có) và gói có tính năng LMS (RB-138). */
+  private async assertCanPick(
     platform: LtiPlatformRow,
-    data: TicketData,
+    accountId: string,
+  ): Promise<void> {
+    if (platform.ownerId && platform.ownerId !== accountId)
+      throw new AppError(
+        'NOT_OWNER',
+        `Chỉ người đã nối ${platform.name} với Classail mới chọn được bài. Đăng nhập tài khoản đó, hoặc tự nối LMS bằng tài khoản của bạn.`,
+      );
+    await this.assertLmsFeature(
+      platform,
+      accountId,
+      'Chọn bài cho LMS cần gói Cá nhân Pro. Bài đã gắn từ trước vẫn dùng được.',
+    );
+  }
+
+  /** Lưu dữ liệu tạm theo một mã ngẫu nhiên (chỉ lưu SHA-256 của mã), trả URL trang /lti/launch mang mã đó. */
+  private async issueCode(
+    platform: LtiPlatformRow,
+    kind: 'TICKET' | 'LAUNCH',
+    data: TicketData | LaunchEntry,
+    ttlMs: number,
   ): Promise<string> {
     const cfg = await this.ready();
-    const ticket = randomBytes(32).toString('base64url');
+    const code = randomBytes(32).toString('base64url');
     await this.repo.createSession({
-      id: sha256(ticket),
-      kind: 'TICKET',
+      id: sha256(code),
+      kind,
       platformId: platform.id,
       data,
-      expiresAt: new Date(this.nowMs() + TICKET_TTL_MS),
+      expiresAt: new Date(this.nowMs() + ttlMs),
     });
-    return `${cfg.webUrl}/lti/launch#t=${ticket}`;
+    return `${cfg.webUrl}/lti/launch#${kind === 'TICKET' ? 't' : 'l'}=${code}`;
+  }
+
+  /**
+   * Lần mở từ LMS tự khai báo, đã đối chiếu với tài khoản đang đăng nhập (RB-137, AC-71). Mã hết hạn trả NOT_FOUND chứ
+   * không phải 401: phiên Classail của người gọi vẫn đúng.
+   */
+  private async launchFor(user: AuthUser, code: string) {
+    await this.ready();
+    requireRegularAccount(user);
+    const session = code
+      ? await this.repo.peekSession('LAUNCH', sha256(code))
+      : null;
+    if (!session || session.expiresAt.getTime() < this.nowMs())
+      throw new AppError('NOT_FOUND', EXPIRED_LAUNCH);
+    const platform = await this.platformById(session.platformId);
+    const entry = session.data as LaunchEntry;
+    const linked = await this.repo.findLinkedAccount(platform.id, entry.sub);
+    if (linked && linked.id !== user.id)
+      throw new AppError(
+        'LTI_ACCOUNT_MISMATCH',
+        `Người dùng này trên ${platform.name} đã nối với một tài khoản Classail khác. Đăng nhập đúng tài khoản đó rồi mở lại.`,
+      );
+    if (!linked) {
+      const sub = await this.repo.findLinkedSub(platform.id, user.id);
+      if (sub !== null)
+        throw new AppError(
+          'LTI_ACCOUNT_MISMATCH',
+          `Tài khoản Classail đang đăng nhập đã nối với một người dùng khác trên ${platform.name}. Đăng nhập tài khoản của bạn rồi mở lại.`,
+        );
+    }
+    return { platform, entry, needsConfirm: !linked };
+  }
+
+  /** POST /lti/launches/preview — nội dung màn xác nhận nối tài khoản; không ghi gì, gọi lại được. */
+  async previewLaunch(user: AuthUser, code: string): Promise<LtiLaunchPreview> {
+    const { platform, entry, needsConfirm } = await this.launchFor(user, code);
+    return {
+      platformName: platform.name,
+      vendor: platform.vendor,
+      lmsUserName: entry.name,
+      contextTitle: entry.contextTitle,
+      mode: entry.isInstructor ? 'teacher' : 'learner',
+      needsConfirm,
+    };
+  }
+
+  /**
+   * POST /lti/launches/open — nối tài khoản đang đăng nhập (lần đầu cần `confirm`) rồi vào bài. Kiểm được mở bài hay chọn
+   * nội dung trước khi nối, để lần mở hỏng không để lại ghép.
+   */
+  async openLaunch(
+    user: AuthUser,
+    dto: LtiLaunchOpenRequest,
+  ): Promise<LtiLaunchOpenResult> {
+    const { platform, entry, needsConfirm } = await this.launchFor(
+      user,
+      dto.launch,
+    );
+    if (needsConfirm && dto.confirm !== true)
+      throw new AppError(
+        'VALIDATION_FAILED',
+        `Xác nhận nối tài khoản Classail của bạn với ${platform.name} trước khi mở.`,
+        [{ field: 'confirm', message: 'Cần xác nhận nối tài khoản.' }],
+      );
+    if (entry.deepLinking) await this.assertCanPick(platform, user.id);
+    else await this.assignmentFor(platform, entry);
+    // Hai tài khoản cùng xác nhận một `sub`: chỉ một bên ghép được.
+    if (!(await this.repo.linkUserOnce(platform.id, entry.sub, user.id)))
+      throw new AppError(
+        'LTI_ACCOUNT_MISMATCH',
+        `Người dùng này trên ${platform.name} vừa được nối với một tài khoản Classail khác.`,
+      );
+    const destination = await this.enter(platform, entry, user);
+    await this.repo.takeSession('LAUNCH', sha256(dto.launch));
+    return { ...destination, platformName: platform.name };
   }
 
   /**
@@ -717,11 +924,13 @@ export class LtiService {
         'NOT_OWNER',
         'Chỉ chọn được bài do chính bạn giao trên Classail.',
       );
+    await this.assertCanPick(platform, user.id);
     if (assignment.status !== 'OPEN')
       throw new AppError(
         'ASSIGNMENT_CLOSED',
         'Bài đã đóng. Mở lại bài trên Classail hoặc chọn bài khác.',
       );
+    const signer = await this.keys.signerFor(platform, this.repo);
     if (!(await this.repo.takeSession('DEEP_LINK', id)))
       throw new AppError(
         'UNAUTHENTICATED',
@@ -753,13 +962,13 @@ export class LtiService {
       [`${LTI_DL_CLAIM}msg`]: `Đã chọn bài Classail "${assignment.title}".`,
       ...(data.data ? { [`${LTI_DL_CLAIM}data`]: data.data } : {}),
     })
-      .setProtectedHeader({ alg: 'RS256', kid: cfg.keyId, typ: 'JWT' })
+      .setProtectedHeader({ alg: 'RS256', kid: signer.keyId, typ: 'JWT' })
       .setIssuer(platform.clientId)
       .setAudience(platform.issuer)
       .setIssuedAt(now)
       .setExpirationTime(now + DEEP_LINK_RESPONSE_TTL_S)
       .setJti(randomUUID())
-      .sign(cfg.privateKey);
+      .sign(signer.privateKey);
     this.logger.log(
       `Chọn nội dung ${platform.name}: gửi bài ${assignmentId} (${data.contextTitle ?? '?'})`,
     );
@@ -796,8 +1005,7 @@ export class LtiService {
     const targets = await this.repo.findScoreTargets(assignmentId);
     if (!targets.length) return [];
     const flag = await this.repo.getFlag(LTI_FEATURE_KEY);
-    const cfg = this.keys.config;
-    if (!flag?.enabled || !cfg) {
+    if (!flag?.enabled || !this.keys.config) {
       this.logger.warn(
         `Không gửi điểm bài ${assignmentId}: tích hợp LMS đang tắt hoặc thiếu khoá.`,
       );
@@ -805,7 +1013,7 @@ export class LtiService {
     }
     const results: ScorePushResult[] = [];
     for (const target of targets) {
-      if (!target.platform.enabled) continue;
+      if (!isOn(target.platform)) continue;
       const accountIds = target.members
         .map((m) => m.accountId)
         .filter((id) => !onlyAccountIds || onlyAccountIds.includes(id));
@@ -815,7 +1023,16 @@ export class LtiService {
         accountIds,
       );
       if (!graded?.attempts.length) continue;
-      const token = await this.getAgsToken(cfg, target.platform);
+      let token: string;
+      try {
+        token = await this.getAgsToken(target.platform);
+      } catch (err) {
+        // Một LMS hỏng không chặn các LMS còn lại của bài.
+        this.logger.error(
+          `Không xin được token gửi điểm của ${target.platform.name} cho bài ${assignmentId}: ${(err as Error).message}`,
+        );
+        continue;
+      }
       const subs = new Map(target.members.map((m) => [m.accountId, m.sub]));
       const questions = graded.questions as AnyQuestionSnapshot[];
       const gradedCount = questions.filter((q) =>
@@ -841,21 +1058,25 @@ export class LtiService {
         const at = this.clock.now();
         let status: number | 'ERROR' = 'ERROR';
         try {
-          const res = await this.fetchFn(url.toString(), {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/vnd.ims.lis.v1.score+json',
+          const res = await this.fetchFn(
+            url.toString(),
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/vnd.ims.lis.v1.score+json',
+              },
+              body: JSON.stringify({
+                userId: subs.get(attempt.accountId),
+                scoreGiven: grade10,
+                scoreMaximum: 10,
+                activityProgress: 'Completed',
+                gradingProgress: 'FullyGraded',
+                timestamp: at.toISOString(),
+              }),
             },
-            body: JSON.stringify({
-              userId: subs.get(attempt.accountId),
-              scoreGiven: grade10,
-              scoreMaximum: 10,
-              activityProgress: 'Completed',
-              gradingProgress: 'FullyGraded',
-              timestamp: at.toISOString(),
-            }),
-          });
+            publicOnly(target.platform),
+          );
           status = res.status;
           if (!res.ok)
             this.logger.warn(
@@ -883,35 +1104,37 @@ export class LtiService {
   }
 
   /** Access token AGS theo client credentials + client_assertion ký bằng khoá của Classail (Security Framework 4.1). */
-  private async getAgsToken(
-    cfg: LtiToolConfig,
-    platform: LtiPlatformRow,
-  ): Promise<string> {
+  private async getAgsToken(platform: LtiPlatformRow): Promise<string> {
     const cacheKey = `${platform.id} ${platform.clientId} ${platform.tokenUrl}`;
     const nowMs = this.nowMs();
     const cached = this.agsTokens.get(cacheKey);
     if (cached && cached.exp > nowMs + 30_000) return cached.value;
     const now = Math.floor(nowMs / 1000);
+    const signer = await this.keys.signerFor(platform, this.repo);
     const assertion = await new SignJWT({})
-      .setProtectedHeader({ alg: 'RS256', kid: cfg.keyId, typ: 'JWT' })
+      .setProtectedHeader({ alg: 'RS256', kid: signer.keyId, typ: 'JWT' })
       .setIssuer(platform.clientId)
       .setSubject(platform.clientId)
       .setAudience(platform.tokenUrl)
       .setIssuedAt(now)
       .setExpirationTime(now + 300)
       .setJti(randomUUID())
-      .sign(cfg.privateKey);
-    const res = await this.fetchFn(platform.tokenUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        grant_type: 'client_credentials',
-        client_assertion_type:
-          'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
-        client_assertion: assertion,
-        scope: LTI_AGS_SCOPE_SCORE,
-      }).toString(),
-    });
+      .sign(signer.privateKey);
+    const res = await this.fetchFn(
+      platform.tokenUrl,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_assertion_type:
+            'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+          client_assertion: assertion,
+          scope: LTI_AGS_SCOPE_SCORE,
+        }).toString(),
+      },
+      publicOnly(platform),
+    );
     const text = await res.text();
     if (!res.ok)
       throw new Error(

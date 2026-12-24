@@ -3,10 +3,14 @@ import {
   Body,
   Catch,
   Controller,
+  Delete,
   Get,
   HttpCode,
+  HttpStatus,
   Logger,
   Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
   Redirect,
   Req,
@@ -24,14 +28,25 @@ import type { Request, Response } from 'express';
 import type {
   LtiDeepLinkInfo,
   LtiDeepLinkResponse,
+  LtiLaunchOpenResult,
+  LtiLaunchPreview,
   LtiTicketResult,
+  MyLtiPlatformView,
+  MyLtiState,
 } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { Public } from '../../common/auth/public.decorator';
 import { AppError } from '../../common/errors/app-error';
 import { RateLimit } from '../../common/http/rate-limit';
-import { LtiDeepLinkResponseDto, LtiTicketDto } from './lti.dto';
+import { LtiAdminService } from './lti-admin.service';
+import {
+  LtiDeepLinkResponseDto,
+  LtiLaunchOpenDto,
+  LtiLaunchPreviewDto,
+  LtiTicketDto,
+  SaveMyLtiPlatformDto,
+} from './lti.dto';
 import { LtiService } from './lti.service';
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -72,19 +87,31 @@ class LtiHtmlErrorFilter implements ExceptionFilter {
 }
 
 /**
- * Tích hợp LMS qua LTI 1.3 (F95, ADR-0013). Route mở cho LMS (login, launch, jwks) và cho trang /lti/* của web.
- * Quản trị LMS và công tắc: lti-admin.controller.ts. Endpoint: docs/backend/rest-api.md, mục Tích hợp LMS.
+ * Tích hợp LMS qua LTI 1.3 (F95, ADR-0013). Route mở cho LMS (login, launch, jwks), route cho trang /lti/* của web, và
+ * LMS của tôi (F96, RB-136). Quản trị LMS và công tắc: lti-admin.controller.ts. Endpoint: docs/backend/rest-api.md, mục Tích hợp LMS.
  */
 @ApiTags('lti')
 @Controller('lti')
 export class LtiController {
-  constructor(private readonly lti: LtiService) {}
+  constructor(
+    private readonly lti: LtiService,
+    private readonly platforms: LtiAdminService,
+  ) {}
 
   @Public()
   @Get('jwks')
   @ApiOperation({ summary: 'JWKS công khai của Classail (LMS kiểm chữ ký)' })
   jwks() {
     return this.lti.jwks();
+  }
+
+  @Public()
+  @Get('jwks/:keyId')
+  @ApiOperation({
+    summary: 'JWKS riêng của một người tự khai báo LMS (LMS kiểm chữ ký)',
+  })
+  ownerJwks(@Param('keyId') keyId: string) {
+    return this.lti.ownerJwks(keyId);
   }
 
   /** LMS gửi OIDC initiation bằng GET hoặc POST form. */
@@ -107,7 +134,7 @@ export class LtiController {
   @ApiConsumes('application/x-www-form-urlencoded')
   @ApiOperation({
     summary:
-      'LMS gửi id_token (form POST); chuyển tới web /lti/launch#t=<vé>, lỗi trả trang HTML',
+      'LMS gửi id_token (form POST); chuyển tới web /lti/launch#t=<vé> hoặc #l=<mã>, lỗi trả trang HTML',
   })
   @RateLimit('ltiLaunch')
   @UseFilters(LtiHtmlErrorFilter)
@@ -135,6 +162,71 @@ export class LtiController {
   })
   redeem(@Body() dto: LtiTicketDto): Promise<LtiTicketResult> {
     return this.lti.redeem(dto.ticket);
+  }
+
+  @Post('launches/preview')
+  @HttpCode(200)
+  @RateLimit('ltiLaunch')
+  @ApiOperation({
+    summary: 'Lần mở từ LMS tự khai báo: nội dung màn xác nhận nối tài khoản',
+  })
+  previewLaunch(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: LtiLaunchPreviewDto,
+  ): Promise<LtiLaunchPreview> {
+    return this.lti.previewLaunch(user, dto.launch);
+  }
+
+  @Post('launches/open')
+  @HttpCode(200)
+  @RateLimit('ltiLaunch')
+  @ApiOperation({
+    summary: 'Nối tài khoản đang đăng nhập (lần đầu) rồi vào bài từ LMS',
+  })
+  openLaunch(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: LtiLaunchOpenDto,
+  ): Promise<LtiLaunchOpenResult> {
+    return this.lti.openLaunch(user, dto);
+  }
+
+  @Get('platforms')
+  @ApiOperation({ summary: 'LMS của tôi, địa chỉ của Classail để dán vào LMS' })
+  myPlatforms(@CurrentUser() user: AuthUser): Promise<MyLtiState> {
+    return this.platforms.myState(user);
+  }
+
+  @Post('platforms')
+  @RateLimit('saveLms')
+  @ApiOperation({ summary: 'Khai báo LMS của mình (cần gói Cá nhân Pro)' })
+  createPlatform(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: SaveMyLtiPlatformDto,
+  ): Promise<MyLtiPlatformView> {
+    return this.platforms.createMine(user, dto);
+  }
+
+  @Patch('platforms/:platformId')
+  @RateLimit('saveLms')
+  @ApiOperation({ summary: 'Sửa, bật hay tắt LMS của mình' })
+  updatePlatform(
+    @CurrentUser() user: AuthUser,
+    @Param('platformId', ParseUUIDPipe) platformId: string,
+    @Body() dto: SaveMyLtiPlatformDto,
+  ): Promise<MyLtiPlatformView> {
+    return this.platforms.updateMine(user, platformId, dto);
+  }
+
+  @Delete('platforms/:platformId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Xoá LMS của mình (kèm ghép người dùng, liên kết hoạt động)',
+  })
+  removePlatform(
+    @CurrentUser() user: AuthUser,
+    @Param('platformId', ParseUUIDPipe) platformId: string,
+  ): Promise<void> {
+    return this.platforms.removeMine(user, platformId);
   }
 
   @Get('deep-links/:id')

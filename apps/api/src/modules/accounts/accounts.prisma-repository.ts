@@ -172,6 +172,9 @@ export class AccountsPrismaRepository implements AccountsRepository {
       // Ghép với người dùng LMS (sub) và danh sách người đã mở hoạt động LMS (ADR-0013): không gửi điểm, không ghép lại.
       await tx.ltiUserLink.deleteMany({ where: { accountId } });
       await tx.ltiResourceLinkMember.deleteMany({ where: { accountId } });
+      // LMS người này tự khai báo (RB-136): không còn ai quản lý nên xoá, kèm ghép và liên kết hoạt động.
+      await tx.ltiPlatform.deleteMany({ where: { ownerId: accountId } });
+      await tx.ltiToolKey.deleteMany({ where: { ownerId: accountId } });
       return [];
     });
   }

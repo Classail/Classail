@@ -6,7 +6,6 @@
 @adminEmail = huy.pq@hcmus.edu.vn
 @adminToken = {{loginAdmin.response.body.$.access_token}}
 @platformId = {{createPlatform.response.body.$.id}}
-@orgId = 0a000000-0000-4000-8000-000000000001
 
 ### Đăng nhập quản trị nền tảng
 # @name loginAdmin
@@ -21,6 +20,9 @@ Content-Type: application/json
 
 ### Khoá công khai của Classail (LMS đọc khi kiểm phản hồi chọn nội dung và client_assertion)
 GET {{baseUrl}}/lti/jwks
+
+### JWKS riêng của một người tự khai báo LMS (địa chỉ ở tool.jwksUrl của GET /lti/platforms); không có thì rỗng
+GET {{baseUrl}}/lti/jwks/00000000-0000-4000-8000-000000000000
 
 ### Trạng thái: công tắc chung, địa chỉ của Classail cho LMS, danh sách LMS
 GET {{baseUrl}}/platform-admin/lti
@@ -48,8 +50,7 @@ Content-Type: application/json
   "authUrl": "http://localhost:8000/mod/lti/auth.php",
   "tokenUrl": "http://localhost:8000/mod/lti/token.php",
   "jwksUrl": "http://localhost:8000/mod/lti/certs.php",
-  "emailDomains": ["hcmus.edu.vn"],
-  "orgId": "{{orgId}}"
+  "emailDomains": ["hcmus.edu.vn"]
 }
 
 ### Thêm Canvas Cloud: issuer chung, nhiều Deployment ID; trùng (issuer, clientId) trả 409 LTI_PLATFORM_EXISTS
@@ -85,12 +86,71 @@ Content-Type: application/json
   "tokenUrl": "http://localhost:8000/mod/lti/token.php",
   "jwksUrl": "http://localhost:8000/mod/lti/certs.php",
   "emailDomains": ["hcmus.edu.vn"],
-  "orgId": "{{orgId}}",
   "enabled": false
+}
+
+### Xác minh LMS tự khai báo (Huy thêm ở dưới): cần tên miền email, xoá ghép cũ. status SELF_DECLARED để bỏ xác minh
+PATCH {{baseUrl}}/platform-admin/lti/platforms/{{createMine.response.body.$.id}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Moodle nhóm CSC10004",
+  "vendor": "MOODLE",
+  "issuer": "https://courses.fit.hcmus.edu.vn",
+  "clientId": "dan-client-id-moodle",
+  "deploymentIds": ["1"],
+  "authUrl": "https://courses.fit.hcmus.edu.vn/mod/lti/auth.php",
+  "tokenUrl": "https://courses.fit.hcmus.edu.vn/mod/lti/token.php",
+  "jwksUrl": "https://courses.fit.hcmus.edu.vn/mod/lti/certs.php",
+  "status": "VERIFIED",
+  "emailDomains": ["hcmus.edu.vn"]
 }
 
 ### Xoá LMS (xoá ghép người dùng, liên kết hoạt động; tài khoản Classail giữ nguyên)
 DELETE {{baseUrl}}/platform-admin/lti/platforms/{{platformId}}
+Authorization: Bearer {{adminToken}}
+
+### LMS của tôi: địa chỉ của Classail để dán vào LMS, số LMS được thêm theo gói (0 khi gói Miễn phí)
+GET {{baseUrl}}/lti/platforms
+Authorization: Bearer {{adminToken}}
+
+### Tự khai báo LMS (gói Cá nhân Pro; https công khai): 403 PLAN_FEATURE_REQUIRED, 422 PLAN_LIMIT_REACHED
+# @name createMine
+POST {{baseUrl}}/lti/platforms
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Moodle nhóm CSC10004",
+  "vendor": "MOODLE",
+  "issuer": "https://courses.fit.hcmus.edu.vn",
+  "clientId": "dan-client-id-moodle",
+  "deploymentIds": ["1"],
+  "authUrl": "https://courses.fit.hcmus.edu.vn/mod/lti/auth.php",
+  "tokenUrl": "https://courses.fit.hcmus.edu.vn/mod/lti/token.php",
+  "jwksUrl": "https://courses.fit.hcmus.edu.vn/mod/lti/certs.php"
+}
+
+### Tắt LMS của mình (gửi lại toàn bộ cấu hình; đổi địa chỉ thì cần gói Pro, 403 LTI_PLATFORM_LOCKED khi đội vận hành đã tắt)
+PATCH {{baseUrl}}/lti/platforms/{{createMine.response.body.$.id}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Moodle nhóm CSC10004",
+  "vendor": "MOODLE",
+  "issuer": "https://courses.fit.hcmus.edu.vn",
+  "clientId": "dan-client-id-moodle",
+  "deploymentIds": ["1"],
+  "authUrl": "https://courses.fit.hcmus.edu.vn/mod/lti/auth.php",
+  "tokenUrl": "https://courses.fit.hcmus.edu.vn/mod/lti/token.php",
+  "jwksUrl": "https://courses.fit.hcmus.edu.vn/mod/lti/certs.php",
+  "enabled": false
+}
+
+### Xoá LMS của mình
+DELETE {{baseUrl}}/lti/platforms/{{createMine.response.body.$.id}}
 Authorization: Bearer {{adminToken}}
 
 ### Tắt công tắc chung: mọi LMS thấy trang "tích hợp đang tắt", không gửi điểm
@@ -105,6 +165,23 @@ POST {{baseUrl}}/lti/tickets/redeem
 Content-Type: application/json
 
 { "ticket": "dan-ve-tu-url" }
+
+# LMS tự khai báo: launch chuyển tới /lti/launch#l=<mã> (30 phút). Người mở đăng nhập Classail rồi gọi hai request dưới.
+@launchCode = dan-ma-tu-url
+
+### Màn xác nhận: tên LMS, tên người dùng bên LMS, needsConfirm (409 LTI_ACCOUNT_MISMATCH, 404 khi mã hết hạn)
+POST {{baseUrl}}/lti/launches/preview
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "launch": "{{launchCode}}" }
+
+### Nối tài khoản (lần đầu cần confirm) rồi vào bài
+POST {{baseUrl}}/lti/launches/open
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "launch": "{{launchCode}}", "confirm": true }
 
 # Phiên chọn nội dung: giảng viên bấm "chọn nội dung" trên LMS, web mở /lti/deep-link?c=<id>; id sống 30 phút, dùng một
 # lần. Token là phiên của chính giảng viên đó (đổi vé xong); tài khoản khác trả 401.

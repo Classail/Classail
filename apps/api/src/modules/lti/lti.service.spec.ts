@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import {
   createLocalJWKSet,
+  decodeJwt,
   exportJWK,
   generateKeyPair,
   jwtVerify,
@@ -28,6 +29,7 @@ import type {
   LtiScoreTarget,
   LtiSessionKind,
   LtiSessionRow,
+  LtiToolKeyRow,
 } from './lti.repository';
 import {
   LTI_AGS_CLAIM,
@@ -47,7 +49,8 @@ const NOW = new Date('2026-12-15T02:00:00.000Z');
 const NOW_S = Math.floor(NOW.getTime() / 1000);
 const MINH = '0b000000-0000-4000-8000-000000000003';
 const HA = '0b000000-0000-4000-8000-000000000001';
-const ORG = '0a000000-0000-4000-8000-000000000001';
+const SPACE = '0a000000-0000-4000-8000-000000000001';
+const CLASS = '0c000000-0000-4000-8000-000000000001';
 const ASSIGNMENT = '0d000000-0000-4000-8000-0000000000aa';
 const RETURN_URL = `${MOODLE}/mod/lti/contentitem_return.php?course=2&id=1`;
 const LEARNER = 'http://purl.imsglobal.org/vocab/lis/v2/membership#Learner';
@@ -99,8 +102,11 @@ function platform(over: Partial<LtiPlatformRow> = {}): LtiPlatformRow {
     tokenUrl: `${MOODLE}/mod/lti/token.php`,
     jwksUrl: `${MOODLE}/mod/lti/certs.php`,
     emailDomains: ['hcmus.edu.vn'],
-    orgId: ORG,
+    ownerId: null,
+    status: 'VERIFIED',
+    verifiedAt: NOW,
     enabled: true,
+    lockedAt: null,
     lastLaunchAt: null,
     createdAt: NOW,
     updatedAt: NOW,
@@ -118,7 +124,6 @@ const CANVAS_PLATFORM = platform({
   authUrl: 'https://sso.canvaslms.com/api/lti/authorize_redirect',
   tokenUrl: 'https://sso.canvaslms.com/login/oauth2/token',
   jwksUrl: 'https://sso.canvaslms.com/api/lti/security/jwks',
-  orgId: null,
 });
 
 /** Kho trong bộ nhớ thay cho Prisma. */
@@ -141,15 +146,15 @@ class FakeRepo implements LtiRepository {
     },
   ];
   userLinks = new Map<string, string>();
-  orgMembers: { orgId: string; email: string; accountId: string }[] = [];
+  classMembers: { classId: string; accountId: string }[] = [];
   recipients: { assignmentId: string; accountId: string }[] = [];
   assignment: LtiAssignmentRow | null = {
     id: ASSIGNMENT,
     ownerId: HA,
     title: 'Ngăn xếp và hàng đợi',
     status: 'OPEN',
-    classId: '0c000000-0000-4000-8000-000000000001',
-    classOrgId: ORG,
+    classId: CLASS,
+    classroom: { orgId: SPACE, orgSuspended: false, archived: false },
   };
   links: {
     id: string;
@@ -190,12 +195,18 @@ class FakeRepo implements LtiRepository {
       ) ?? null
     );
   }
+  async listOwnedPlatforms(ownerId: string) {
+    return this.platforms.filter((p) => p.ownerId === ownerId).map(admin);
+  }
+  async createOwnedPlatform(data: LtiPlatformData & { ownerId: string }) {
+    return this.createPlatform(data);
+  }
   async createPlatform(data: LtiPlatformData) {
     const row = platform({ ...data, id: `p-${this.platforms.length + 1}` });
     this.platforms.push(row);
     return admin(row);
   }
-  async updatePlatform(id: string, data: LtiPlatformData) {
+  async updatePlatform(id: string, data: Partial<LtiPlatformData>) {
     const i = this.platforms.findIndex((p) => p.id === id);
     this.platforms[i] = { ...this.platforms[i], ...data };
     return admin(this.platforms[i]);
@@ -206,8 +217,21 @@ class FakeRepo implements LtiRepository {
   async touchPlatform() {
     /* không cần */
   }
-  async orgExists(orgId: string) {
-    return orgId === ORG;
+  toolKeys = new Map<string, LtiToolKeyRow>();
+  async findToolKey(ownerId: string) {
+    return this.toolKeys.get(ownerId) ?? null;
+  }
+  async findPublicJwk(id: string) {
+    return (
+      [...this.toolKeys.values()].find((k) => k.id === id)?.publicJwk ?? null
+    );
+  }
+  async createToolKey(ownerId: string, key: LtiToolKeyRow) {
+    if (!this.toolKeys.has(ownerId)) this.toolKeys.set(ownerId, key);
+  }
+  async replaceToolKey(ownerId: string, oldKid: string, key: LtiToolKeyRow) {
+    if (this.toolKeys.get(ownerId)?.kid === oldKid)
+      this.toolKeys.set(ownerId, key);
   }
   async createSession(input: {
     id: string;
@@ -241,17 +265,32 @@ class FakeRepo implements LtiRepository {
   async linkUser(platformId: string, sub: string, accountId: string) {
     this.userLinks.set(`${platformId} ${sub}`, accountId);
   }
-  async isOrgMember(orgId: string, email: string) {
-    return this.orgMembers.some((m) => m.orgId === orgId && m.email === email);
+  async findLinkedSub(platformId: string, accountId: string) {
+    for (const [key, id] of this.userLinks)
+      if (id === accountId && key.startsWith(`${platformId} `))
+        return key.slice(platformId.length + 1);
+    return null;
   }
-  async admitLearnerToOrg(i: {
-    orgId: string;
-    accountId: string;
-    email: string;
-  }) {
-    if (await this.isOrgMember(i.orgId, i.email)) return false;
-    this.orgMembers.push(i);
-    return true;
+  async linkUserOnce(platformId: string, sub: string, accountId: string) {
+    const key = `${platformId} ${sub}`;
+    if (!this.userLinks.has(key)) this.userLinks.set(key, accountId);
+    return this.userLinks.get(key) === accountId;
+  }
+  async isClassMember(classId: string, accountId: string) {
+    return this.classMembers.some(
+      (m) => m.classId === classId && m.accountId === accountId,
+    );
+  }
+  async addClassMember(classId: string, accountId: string) {
+    this.classMembers.push({ classId, accountId });
+  }
+  async findLinkedAssignmentId(platformId: string, resourceLinkId: string) {
+    return (
+      this.links.find(
+        (l) =>
+          l.platformId === platformId && l.resourceLinkId === resourceLinkId,
+      )?.assignmentId ?? null
+    );
   }
   async findAssignment(id: string) {
     return this.assignment?.id === id ? this.assignment : null;
@@ -318,7 +357,7 @@ class FakeRepo implements LtiRepository {
 }
 
 function admin(p: LtiPlatformRow): LtiPlatformAdminRow {
-  return { ...p, orgName: null, linkedUsers: 0, resourceLinks: 0 };
+  return { ...p, ownerName: null, linkedUsers: 0, resourceLinks: 0 };
 }
 
 function makeService(
@@ -351,7 +390,10 @@ function makeService(
   };
   const fetchFn = opts.fetchFn ?? jest.fn();
   const keys = new LtiToolKeys(config);
-  const plans = { assertCanCreate: jest.fn().mockResolvedValue(undefined) };
+  const plans = {
+    assertCanAddLearners: jest.fn().mockResolvedValue(undefined),
+    requireAccountFeature: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new LtiService(
     repo,
     keys,
@@ -506,6 +548,70 @@ describe('Công tắc và khoá', () => {
       use: 'sig',
     });
     expect(key).not.toHaveProperty('d');
+  });
+});
+
+describe('Khoá riêng của người khai báo (DR-37)', () => {
+  it('mỗi tài khoản một khoá, dùng lại lần sau; database không có khoá riêng dạng đọc được', async () => {
+    const { keys, repo, service } = makeService();
+    const [a, again] = [
+      await keys.ownerKey(HA, repo),
+      await keys.ownerKey(HA, repo),
+    ];
+    const b = await keys.ownerKey(MINH, repo);
+    expect(again.row).toEqual(a.row);
+    expect(b.row.id).not.toBe(a.row.id);
+    expect(b.row.publicJwk.n).not.toBe(a.row.publicJwk.n);
+    const der = a.signer.privateKey.export({ format: 'der', type: 'pkcs8' });
+    expect(a.row.sealedPrivateKey).not.toContain(der.toString('base64url'));
+    const { keys: published } = await service.ownerJwks(a.row.id);
+    expect(published).toEqual([
+      expect.objectContaining({ kid: a.row.kid, alg: 'RS256', use: 'sig' }),
+    ]);
+    expect(Object.keys(published[0]).sort()).toEqual(
+      ['alg', 'e', 'kid', 'kty', 'n', 'use'].sort(),
+    );
+    expect(keys.infoFor(a.row).jwksUrl).toBe(
+      `http://localhost:3333/api/v1/lti/jwks/${a.row.id}`,
+    );
+    expect(keys.infoFor(null).jwksUrl).toBeNull();
+  });
+
+  it('id không có hay sai dạng: danh sách rỗng', async () => {
+    const { service } = makeService();
+    for (const id of ['x', ASSIGNMENT])
+      await expect(service.ownerJwks(id)).resolves.toEqual({ keys: [] });
+  });
+
+  it('hai request cùng lúc: cùng dùng khoá đã lưu', async () => {
+    const { keys, repo } = makeService();
+    const [a, b] = await Promise.all([
+      keys.ownerKey(HA, repo),
+      keys.ownerKey(HA, repo),
+    ]);
+    expect(a.signer.keyId).toBe(b.signer.keyId);
+  });
+
+  it('LTI_PRIVATE_KEY đổi: sinh khoá mới, giữ địa chỉ JWKS; đổi chỗ khoá giữa hai dòng không giải mã được', async () => {
+    const { keys, repo } = makeService();
+    const old = (await keys.ownerKey(HA, repo)).row;
+    const other = makeService({
+      env: {
+        LTI_PRIVATE_KEY: generateKeyPairSync('rsa', { modulusLength: 2048 })
+          .privateKey.export({ format: 'pem', type: 'pkcs8' })
+          .toString(),
+      },
+    }).keys;
+    const rotated = (await other.ownerKey(HA, repo)).row;
+    expect(rotated.id).toBe(old.id);
+    expect(rotated.kid).not.toBe(old.kid);
+
+    const minh = (await other.ownerKey(MINH, repo)).row;
+    repo.toolKeys.set(MINH, {
+      ...minh,
+      sealedPrivateKey: rotated.sealedPrivateKey,
+    });
+    expect((await other.ownerKey(MINH, repo)).row.kid).not.toBe(minh.kid);
   });
 });
 
@@ -693,13 +799,13 @@ describe('handleLaunch và redeem', () => {
     return ctx.service.handleLaunch(await sign(claims(nonce, over)), state);
   }
 
-  it('người học: ghép theo email, vào tổ chức của lớp, danh sách được giao, nhớ sub; vé mở trang làm bài một lần', async () => {
+  it('người học: ghép theo email, vào lớp, danh sách được giao, nhớ sub; vé mở trang làm bài một lần', async () => {
     const ctx = makeService();
     const url = await launch(ctx);
     expect(url).toMatch(/^http:\/\/localhost:3000\/lti\/launch#t=/);
     expect(ctx.repo.userLinks.get('p-moodle 5')).toBe(MINH);
-    expect(ctx.repo.orgMembers).toEqual([
-      expect.objectContaining({ orgId: ORG, accountId: MINH }),
+    expect(ctx.repo.classMembers).toEqual([
+      { classId: CLASS, accountId: MINH },
     ]);
     expect(ctx.repo.recipients).toEqual([
       { assignmentId: ASSIGNMENT, accountId: MINH },
@@ -722,54 +828,103 @@ describe('handleLaunch và redeem', () => {
     await expectCode(ctx.service.redeem(ticket));
   });
 
-  it('người học mới tính vào hạn mức gói như mời thành viên (RB-117); đã là thành viên thì không kiểm', async () => {
+  it('người học mới tính vào hạn mức người học của chủ lớp (RB-125, RB-138); đang học lớp thì không kiểm', async () => {
     const ctx = makeService();
     await launch(ctx);
-    expect(ctx.plans.assertCanCreate).toHaveBeenCalledWith(ORG, 'member', 1);
+    expect(ctx.plans.assertCanAddLearners).toHaveBeenCalledWith(
+      SPACE,
+      { accountIds: [MINH] },
+      'learner',
+    );
 
-    ctx.plans.assertCanCreate.mockClear();
+    ctx.plans.assertCanAddLearners.mockClear();
     await launch(ctx);
-    expect(ctx.plans.assertCanCreate).not.toHaveBeenCalled();
-    expect(ctx.repo.orgMembers).toHaveLength(1);
+    expect(ctx.plans.assertCanAddLearners).not.toHaveBeenCalled();
+    expect(ctx.repo.classMembers).toHaveLength(1);
   });
 
-  it('tổ chức đủ hạn mức hay gói READ_ONLY: từ chối với cùng mã lỗi, không thêm thành viên hay danh sách được giao', async () => {
-    const ctx = makeService();
-    ctx.plans.assertCanCreate.mockRejectedValueOnce(
-      new AppError('ORG_MEMBER_LIMIT', 'Gói Cơ bản cho tối đa 50 thành viên'),
-    );
-    await expectCode(launch(ctx), 'ORG_MEMBER_LIMIT');
-    expect(ctx.repo.orgMembers).toEqual([]);
-    expect(ctx.repo.recipients).toEqual([]);
-    expect(ctx.repo.members).toEqual([]);
+  it.each([
+    ['CLASS_FULL', { full: true }],
+    ['ORG_SUSPENDED', { orgSuspended: true }],
+    ['CLASS_ARCHIVED', { archived: true }],
+  ])(
+    'không vào được lớp (%s): từ chối, không thêm vào lớp hay danh sách được giao',
+    async (code, why: Record<string, boolean>) => {
+      const ctx = makeService();
+      if (why['full'])
+        ctx.plans.assertCanAddLearners.mockRejectedValueOnce(
+          new AppError('CLASS_FULL', 'Lớp đã đủ người học'),
+        );
+      else
+        ctx.repo.assignment = {
+          ...ctx.repo.assignment!,
+          classroom: {
+            orgId: SPACE,
+            orgSuspended: false,
+            archived: false,
+            ...why,
+          },
+        };
+      await expectCode(launch(ctx), code);
+      expect(ctx.repo.classMembers).toEqual([]);
+      expect(ctx.repo.recipients).toEqual([]);
+      expect(ctx.repo.members).toEqual([]);
+    },
+  );
 
-    ctx.plans.assertCanCreate.mockRejectedValueOnce(
-      new AppError('PLAN_READ_ONLY', 'Gói dịch vụ của tổ chức đã hết hạn'),
-    );
-    await expectCode(launch(ctx), 'PLAN_READ_ONLY');
-    expect(ctx.repo.orgMembers).toEqual([]);
-  });
-
-  it('bài giao bằng link: thêm vào tổ chức của nền tảng, không ghi danh sách được giao', async () => {
+  it('bài giao bằng link hay bài đã đóng: không thêm vào lớp hay danh sách được giao', async () => {
     const ctx = makeService();
     ctx.repo.assignment = {
       ...ctx.repo.assignment!,
       classId: null,
-      classOrgId: null,
+      classroom: null,
     };
     await launch(ctx);
-    expect(ctx.repo.orgMembers[0]).toMatchObject({ orgId: ORG });
+    const closed = makeService();
+    closed.repo.assignment = { ...closed.repo.assignment!, status: 'CLOSED' };
+    await launch(closed);
+    for (const { repo } of [ctx, closed]) {
+      expect(repo.classMembers).toEqual([]);
+      expect(repo.recipients).toEqual([]);
+      expect(repo.members).toHaveLength(1);
+    }
+  });
+
+  it('hoạt động mở lần đầu cần chủ bài có tính năng LMS; hoạt động đã mở vẫn chạy khi hết gói (RB-138)', async () => {
+    const ctx = makeService();
+    const expired = new AppError('PLAN_FEATURE_REQUIRED', 'x');
+    ctx.plans.requireAccountFeature.mockRejectedValueOnce(expired);
+    await expectCode(launch(ctx), 'PLAN_FEATURE_REQUIRED');
+    expect(ctx.repo.links).toEqual([]);
+
+    await launch(ctx);
+    expect(ctx.plans.requireAccountFeature).toHaveBeenLastCalledWith(
+      HA,
+      'LMS',
+      false,
+    );
+    ctx.plans.requireAccountFeature.mockRejectedValue(expired);
+    await expect(launch(ctx)).resolves.toBeTruthy();
+  });
+
+  it('chủ bài mở với vai trò người học: vào màn theo dõi, không thành người học của lớp mình', async () => {
+    const ctx = makeService();
+    const url = await launch(ctx, { sub: '3', email: 'ha.nt@hcmus.edu.vn' });
+    await expect(ctx.service.redeem(ticketOf(url))).resolves.toMatchObject({
+      mode: 'teacher',
+    });
+    expect(ctx.repo.classMembers).toEqual([]);
     expect(ctx.repo.recipients).toEqual([]);
   });
 
-  it('giảng viên: mở màn theo dõi, không tự thêm vào tổ chức hay danh sách', async () => {
+  it('giảng viên: mở màn theo dõi, không tự thêm vào lớp hay danh sách', async () => {
     const ctx = makeService();
     const url = await launch(ctx, {
       sub: '3',
       email: 'ha.nt@hcmus.edu.vn',
       [`${LTI_CLAIM}roles`]: [INSTRUCTOR],
     });
-    expect(ctx.repo.orgMembers).toEqual([]);
+    expect(ctx.repo.classMembers).toEqual([]);
     expect(ctx.repo.members).toEqual([]);
     await expect(ctx.service.redeem(ticketOf(url))).resolves.toMatchObject({
       path: `/teacher/assignments/${ASSIGNMENT}`,
@@ -959,6 +1114,250 @@ describe('Chọn nội dung (Deep Linking)', () => {
   });
 });
 
+describe('LMS tự khai báo (F96, RB-137, RB-138)', () => {
+  /** LMS của Hà: cùng khoá, cùng Platform ID như Moodle ở trên, nhưng chưa xác minh. */
+  function selfDeclared(opts: Parameters<typeof makeService>[0] = {}) {
+    const ctx = makeService(opts);
+    ctx.repo.platforms = [
+      platform({
+        name: 'Moodle của Hà',
+        ownerId: HA,
+        status: 'SELF_DECLARED',
+        verifiedAt: null,
+        emailDomains: [],
+      }),
+    ];
+    return ctx;
+  }
+  async function launch(
+    ctx: ReturnType<typeof makeService>,
+    over: Claims = {},
+  ) {
+    const { state, nonce } = await login(ctx.service);
+    const url = await ctx.service.handleLaunch(
+      await sign(claims(nonce, over)),
+      state,
+    );
+    expect(url).toMatch(/^http:\/\/localhost:3000\/lti\/launch#l=/);
+    return new URL(url).hash.replace('#l=', '');
+  }
+  const deepLink = {
+    sub: '3',
+    [`${LTI_CLAIM}message_type`]: 'LtiDeepLinkingRequest',
+    [`${LTI_CLAIM}resource_link`]: undefined,
+    [`${LTI_CLAIM}roles`]: [INSTRUCTOR],
+    [`${LTI_DL_CLAIM}deep_linking_settings`]: {
+      deep_link_return_url: RETURN_URL,
+      accept_types: ['ltiResourceLink'],
+    },
+  };
+
+  it('giả danh email (AC-71): không cấp phiên, không ghép hay tạo tài khoản; mã không đổi được thành vé', async () => {
+    const ctx = selfDeclared({ supabase: true });
+    const code = await launch(ctx, { email: 'ha.nt@hcmus.edu.vn' });
+    await launch(ctx, { sub: '9', email: 'nguoi.moi@hcmus.edu.vn' });
+    expect(ctx.repo.userLinks.size).toBe(0);
+    expect(ctx.repo.classMembers).toEqual([]);
+    expect(ctx.repo.links).toEqual([]);
+    expect(ctx.supabase.createUser).not.toHaveBeenCalled();
+    expect(ctx.supabase.magicLinkTokenHash).not.toHaveBeenCalled();
+    await expectCode(ctx.service.redeem(code));
+  });
+
+  it('không lưu email LMS gửi trong dữ liệu tạm', async () => {
+    const ctx = selfDeclared();
+    await launch(ctx);
+    expect(JSON.stringify([...ctx.repo.sessions.values()])).not.toContain('@');
+  });
+
+  it('lần đầu phải xác nhận rồi mới nối và vào lớp; lần sau vào thẳng (AC-69)', async () => {
+    const ctx = selfDeclared();
+    const code = await launch(ctx);
+    await expect(ctx.service.previewLaunch(user(MINH), code)).resolves.toEqual({
+      platformName: 'Moodle của Hà',
+      vendor: 'MOODLE',
+      lmsUserName: 'Trần Minh',
+      contextTitle: 'Cấu trúc dữ liệu và giải thuật',
+      mode: 'learner',
+      needsConfirm: true,
+    });
+    await expectCode(
+      ctx.service.openLaunch(user(MINH), { launch: code }),
+      'VALIDATION_FAILED',
+    );
+    expect(ctx.repo.userLinks.size).toBe(0);
+
+    await expect(
+      ctx.service.openLaunch(user(MINH), { launch: code, confirm: true }),
+    ).resolves.toEqual({
+      path: `/learn/assignments/${ASSIGNMENT}`,
+      mode: 'learner',
+      platformName: 'Moodle của Hà',
+    });
+    expect(ctx.repo.userLinks.get('p-moodle 5')).toBe(MINH);
+    expect(ctx.repo.classMembers).toEqual([
+      { classId: CLASS, accountId: MINH },
+    ]);
+    expect(ctx.repo.recipients).toHaveLength(1);
+    expect(ctx.repo.members).toEqual([
+      { linkId: 'l1', accountId: MINH, sub: '5' },
+    ]);
+    await expectCode(
+      ctx.service.openLaunch(user(MINH), { launch: code, confirm: true }),
+      'NOT_FOUND',
+    );
+
+    const again = await launch(ctx);
+    await expect(
+      ctx.service.previewLaunch(user(MINH), again),
+    ).resolves.toMatchObject({ needsConfirm: false });
+    await expect(
+      ctx.service.openLaunch(user(MINH), { launch: again }),
+    ).resolves.toMatchObject({ mode: 'learner' });
+  });
+
+  it('giả danh sub (AC-71): sub đã nối tài khoản khác bị từ chối, ghép cũ giữ nguyên', async () => {
+    const ctx = selfDeclared();
+    ctx.repo.userLinks.set('p-moodle 5', HA);
+    const code = await launch(ctx);
+    await expectCode(
+      ctx.service.previewLaunch(user(MINH), code),
+      'LTI_ACCOUNT_MISMATCH',
+    );
+    await expectCode(
+      ctx.service.openLaunch(user(MINH), { launch: code, confirm: true }),
+      'LTI_ACCOUNT_MISMATCH',
+    );
+    expect(ctx.repo.userLinks.get('p-moodle 5')).toBe(HA);
+    expect(ctx.repo.classMembers).toEqual([]);
+  });
+
+  it('máy dùng chung: tài khoản đang đăng nhập đã nối với người dùng LMS khác thì không nối thêm', async () => {
+    const ctx = selfDeclared();
+    ctx.repo.userLinks.set('p-moodle 7', MINH);
+    await expectCode(
+      ctx.service.openLaunch(user(MINH), {
+        launch: await launch(ctx),
+        confirm: true,
+      }),
+      'LTI_ACCOUNT_MISMATCH',
+    );
+  });
+
+  it('hai tài khoản cùng xác nhận một sub: chỉ một bên nối được', async () => {
+    const ctx = selfDeclared();
+    const code = await launch(ctx);
+    jest.spyOn(ctx.repo, 'linkUserOnce').mockResolvedValueOnce(false);
+    await expectCode(
+      ctx.service.openLaunch(user(MINH), { launch: code, confirm: true }),
+      'LTI_ACCOUNT_MISMATCH',
+    );
+    expect(ctx.repo.classMembers).toEqual([]);
+  });
+
+  it('chỉ mở được bài của người khai báo, không tin tham số classail_assignment; không để lại ghép', async () => {
+    const ctx = selfDeclared();
+    ctx.repo.assignment = { ...ctx.repo.assignment!, ownerId: MINH };
+    await expectCode(
+      ctx.service.openLaunch(user(MINH), {
+        launch: await launch(ctx),
+        confirm: true,
+      }),
+      'ASSIGNMENT_NOT_FOUND',
+    );
+    expect(ctx.repo.userLinks.size).toBe(0);
+    expect(ctx.repo.links).toEqual([]);
+  });
+
+  it('mã quá 30 phút, tài khoản quản trị tổ chức, LMS bị đội vận hành tắt: từ chối', async () => {
+    const ctx = selfDeclared();
+    const code = await launch(ctx);
+    await expectCode(
+      ctx.service.previewLaunch(
+        { id: MINH, kind: 'ORG_ADMIN' } as AuthUser,
+        code,
+      ),
+      'REGULAR_ACCOUNT_ONLY',
+    );
+    ctx.repo.platforms[0].lockedAt = NOW;
+    await expectCode(
+      ctx.service.previewLaunch(user(MINH), code),
+      'LTI_DISABLED',
+    );
+    ctx.repo.platforms[0].lockedAt = null;
+    ctx.setNow(new Date(NOW.getTime() + 31 * 60_000));
+    await expectCode(ctx.service.previewLaunch(user(MINH), code), 'NOT_FOUND');
+  });
+
+  it('chọn nội dung: chỉ người khai báo có gói; hết gói giữa chừng thì không gửi được', async () => {
+    const ctx = selfDeclared();
+    await expectCode(
+      ctx.service.openLaunch(user(MINH), {
+        launch: await launch(ctx, deepLink),
+        confirm: true,
+      }),
+      'NOT_OWNER',
+    );
+    expect(ctx.repo.userLinks.size).toBe(0);
+
+    const { path } = await ctx.service.openLaunch(user(HA), {
+      launch: await launch(ctx, deepLink),
+      confirm: true,
+    });
+    const id = new URL(path, 'http://x').searchParams.get('c')!;
+    expect(ctx.plans.requireAccountFeature).toHaveBeenCalledWith(
+      HA,
+      'LMS',
+      true,
+    );
+    ctx.plans.requireAccountFeature.mockRejectedValueOnce(
+      new AppError('PLAN_FEATURE_REQUIRED', 'x'),
+    );
+    await expectCode(
+      ctx.service.respondDeepLink(id, user(HA), ASSIGNMENT),
+      'PLAN_FEATURE_REQUIRED',
+    );
+    await expect(
+      ctx.service.respondDeepLink(id, user(HA), ASSIGNMENT),
+    ).resolves.toMatchObject({ returnUrl: RETURN_URL });
+  });
+
+  it('phản hồi chọn nội dung ký bằng khoá riêng của người khai báo, không bằng khoá chung', async () => {
+    const ctx = selfDeclared();
+    const { path } = await ctx.service.openLaunch(user(HA), {
+      launch: await launch(ctx, deepLink),
+      confirm: true,
+    });
+    const { jwt } = await ctx.service.respondDeepLink(
+      new URL(path, 'http://x').searchParams.get('c')!,
+      user(HA),
+      ASSIGNMENT,
+    );
+    await expect(
+      jwtVerify(jwt, createLocalJWKSet(ctx.service.jwks() as never), {
+        currentDate: NOW,
+      }),
+    ).rejects.toThrow();
+    const { id } = (await ctx.repo.findToolKey(HA))!;
+    await expect(
+      jwtVerify(
+        jwt,
+        createLocalJWKSet((await ctx.service.ownerJwks(id)) as never),
+        { currentDate: NOW },
+      ),
+    ).resolves.toBeDefined();
+  });
+
+  it('LMS không gửi client_id: LMS đã xác minh cùng Platform ID được chọn trước', async () => {
+    const ctx = selfDeclared();
+    ctx.repo.platforms.push(
+      platform({ id: 'p-school', clientId: 'truong', name: 'Moodle trường' }),
+    );
+    const { url } = await login(ctx.service, { client_id: undefined });
+    expect(url.searchParams.get('client_id')).toBe('truong');
+  });
+});
+
 describe('Gửi điểm (AGS)', () => {
   const QUESTIONS = [
     {
@@ -1042,6 +1441,53 @@ describe('Gửi điểm (AGS)', () => {
     expect(ctx.repo.members[0].status).toBe(200);
   });
 
+  /** client_assertion của lần xin token đầu tiên. */
+  const assertionOf = (fetchFn: jest.Mock) =>
+    new URLSearchParams(String(fetchFn.mock.calls[0][1].body)).get(
+      'client_assertion',
+    ) as string;
+
+  it('LMS tự khai báo mượn Client ID của trường khác: chữ ký không dùng được ở LMS của trường đó', async () => {
+    // Moodle cấp token theo `sub` và chữ ký, không kiểm `aud`: khoá phải khác nhau thì người nhận được yêu cầu ký cho LMS
+    // của mình mới không chuyển tiếp nó sang Moodle của trường để ghi điểm.
+    const fetchFn = okFetch();
+    const ctx = makeService({ fetchFn });
+    withLink(ctx);
+    Object.assign(ctx.repo.platforms[0], {
+      ownerId: HA,
+      status: 'SELF_DECLARED',
+      emailDomains: [],
+    });
+    await ctx.service.pushScores(ASSIGNMENT);
+    const assertion = assertionOf(fetchFn);
+    expect(decodeJwt(assertion).sub).toBe('moodle-client');
+    const shared = createLocalJWKSet(ctx.service.jwks() as never);
+    await expect(
+      jwtVerify(assertion, shared, { currentDate: NOW }),
+    ).rejects.toThrow();
+
+    const { id } = (await ctx.repo.findToolKey(HA))!;
+    const own = createLocalJWKSet((await ctx.service.ownerJwks(id)) as never);
+    await expect(
+      jwtVerify(assertion, own, { currentDate: NOW }),
+    ).resolves.toBeDefined();
+  });
+
+  it('LMS đội vận hành khai báo vẫn ký bằng khoá chung', async () => {
+    const fetchFn = okFetch();
+    const ctx = makeService({ fetchFn });
+    withLink(ctx);
+    await ctx.service.pushScores(ASSIGNMENT);
+    await expect(
+      jwtVerify(
+        assertionOf(fetchFn),
+        createLocalJWKSet(ctx.service.jwks() as never),
+        { currentDate: NOW },
+      ),
+    ).resolves.toBeDefined();
+    expect(ctx.repo.toolKeys.size).toBe(0);
+  });
+
   it('công tắc tắt hoặc nền tảng tắt: không gọi LMS', async () => {
     const fetchFn = okFetch();
     const ctx = makeService({ fetchFn });
@@ -1090,6 +1536,42 @@ describe('Gửi điểm (AGS)', () => {
       }),
     ).resolves.toBeUndefined();
     expect(ctx.repo.members[0].status).toBe(409);
+  });
+
+  it('LMS tự khai báo: mọi lần gọi chỉ tới địa chỉ công khai; LMS đội vận hành khai báo gọi như cũ', async () => {
+    const fetchFn = okFetch();
+    const ctx = makeService({ fetchFn });
+    withLink(ctx);
+    await ctx.service.pushScores(ASSIGNMENT);
+    ctx.repo.platforms[0].ownerId = HA;
+    ctx.repo.platforms[0].tokenUrl = `${MOODLE}/mod/lti/token.php?2`;
+    fetchFn.mockImplementation(
+      async () => new Response(JSON.stringify({ access_token: 'tok' })),
+    );
+    await ctx.service.pushScores(ASSIGNMENT);
+    expect(
+      (fetchFn.mock.calls as unknown as unknown[][]).map((c) => c[2]),
+    ).toEqual([false, false, true, true]);
+  });
+
+  it('một LMS không cấp token: các LMS khác của bài vẫn nhận điểm', async () => {
+    const fetchFn = jest.fn(async (url: string) =>
+      url.startsWith(MOODLE)
+        ? new Response('', { status: 500 })
+        : new Response(JSON.stringify({ access_token: 'tok' })),
+    );
+    const ctx = makeService({ fetchFn });
+    withLink(ctx);
+    ctx.repo.links.push({
+      id: 'l2',
+      platformId: 'p-canvas',
+      resourceLinkId: '9',
+      assignmentId: ASSIGNMENT,
+      lineitemUrl: 'https://canvas.instructure.com/api/lti/line_items/1',
+    });
+    ctx.repo.members.push({ linkId: 'l2', accountId: MINH, sub: 'c5' });
+    await expect(ctx.service.pushScores(ASSIGNMENT)).resolves.toHaveLength(1);
+    expect(ctx.repo.members[1].status).toBe(200);
   });
 
   it('bài chưa có hoạt động LMS: không đọc công tắc, không gọi LMS', async () => {

@@ -1194,6 +1194,8 @@ describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
       quizRating: many(),
       ltiUserLink: many(),
       ltiResourceLinkMember: many(),
+      ltiPlatform: many(),
+      ltiToolKey: many(),
     };
     const repo = new AccountsPrismaRepository({
       db: {
@@ -1210,6 +1212,12 @@ describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
     // Ghép với LMS (ADR-0013): xoá để LMS không mở lại vào tài khoản đã xoá, không gửi điểm.
     expect(tx.ltiUserLink.deleteMany).toHaveBeenCalledWith({
       where: { accountId: ACCOUNT_ID },
+    });
+    expect(tx.ltiPlatform.deleteMany).toHaveBeenCalledWith({
+      where: { ownerId: ACCOUNT_ID },
+    });
+    expect(tx.ltiToolKey.deleteMany).toHaveBeenCalledWith({
+      where: { ownerId: ACCOUNT_ID },
     });
     expect(tx.ltiResourceLinkMember.deleteMany).toHaveBeenCalledWith({
       where: { accountId: ACCOUNT_ID },
@@ -1235,6 +1243,8 @@ describe('AccountsPrismaRepository.anonymize kiểm lại lý do chặn (SCRUM-3
       quizRating: many(),
       ltiUserLink: many(),
       ltiResourceLinkMember: many(),
+      ltiPlatform: many(),
+      ltiToolKey: many(),
     };
     tx.liveSession.count.mockResolvedValue(1);
     tx.assignment.count.mockResolvedValue(1);
@@ -1307,6 +1317,8 @@ describe('AccountsPrismaRepository chặn xoá quản trị viên (SCRUM-288)', 
       quizRating: many(),
       ltiUserLink: many(),
       ltiResourceLinkMember: many(),
+      ltiPlatform: many(),
+      ltiToolKey: many(),
     };
     const repo = new AccountsPrismaRepository({
       db: { $transaction: (fn: (t: typeof tx) => Promise<void>) => fn(tx) },
