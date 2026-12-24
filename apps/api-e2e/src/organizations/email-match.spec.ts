@@ -2,7 +2,7 @@
 // giả lập Prisma không thấy câu SQL được sinh ra.
 // Mỗi cặp email chỉ khác nhau một ký tự: `-` của người có sẵn, `_` của người được thêm.
 import { LEGAL_TERMS_VERSION } from '@classail/contracts';
-import { ORGS } from '../support/data';
+import { CLASSES, ORGS } from '../support/data';
 import { hasDatabase, sha256, withDb } from '../support/db';
 import { as, asAccount, anon, expectStatus } from '../support/http';
 
@@ -106,13 +106,11 @@ describeDb('Khớp email đúng từng chữ (SCRUM-403)', () => {
   afterAll(cleanUp);
 
   it('thêm sinh viên vào lớp không đổi dòng của người có email gần giống', async () => {
-    const created = await as('ha').post('/classes', {
-      name: 'CSC10004 · Khớp email',
-    });
-    if (!expectStatus(created, [201], 'Hà tạo lớp thử khớp email')) return;
     const before = await memberRow(OWNER.member);
 
-    const res = await as('ha').post(`/classes/${created.data.id}/members`, {
+    // Lớp cũ của HCMUS: danh bạ của lớp là danh bạ HCMUS, nơi có người email gần giống. Lớp tạo mới nằm trong không
+    // gian cá nhân nên không gặp tình huống này.
+    const res = await as('ha').post(`/classes/${CLASSES.haClass}/members`, {
       studentId: '20129901',
       name: 'Sinh viên khác',
       email: OTHER.email,
