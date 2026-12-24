@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user';
-import { requireOwner } from '../../common/access/org-access';
+import {
+  requireOrgNotSuspended,
+  requireOwner,
+} from '../../common/access/org-access';
 import { AppError } from '../../common/errors/app-error';
 import type {
   Assignment,
@@ -23,10 +26,15 @@ export type LeaderboardViewer =
 export class ReportsPolicy {
   /**
    * Một dòng (đã làm): chỉ chủ phiên live hoặc chủ bài giao xem báo cáo đầy đủ và xuất CSV (RB-19, BR-TEA-08).
-   * Sai thì NOT_OWNER.
+   * Sai thì NOT_OWNER. Hoạt động của lớp đang bị khoá thì ORG_SUSPENDED (RB-116), như bảng điểm của lớp.
    */
-  assertOwner(user: AuthUser, activity: { ownerId: string }): void {
+  assertOwner(
+    user: AuthUser,
+    activity: { ownerId: string; classroom?: { orgId: string } | null },
+  ): void {
     requireOwner(user, activity.ownerId);
+    if (activity.classroom)
+      requireOrgNotSuspended(user, activity.classroom.orgId);
   }
 
   /**

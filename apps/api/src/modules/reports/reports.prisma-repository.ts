@@ -123,7 +123,7 @@ export class ReportsPrismaRepository implements ReportsRepository {
       where: { id: sessionId },
       include: {
         quiz: { select: { title: true } },
-        classroom: { select: { name: true } },
+        classroom: { select: { name: true, orgId: true } },
         participants: {
           orderBy: { joinedAt: 'asc' },
           include: { answers: { orderBy: { questionIndex: 'asc' } } },
@@ -138,7 +138,7 @@ export class ReportsPrismaRepository implements ReportsRepository {
     const assignment = await this.prisma.db.assignment.findUnique({
       where: { id: assignmentId },
       include: {
-        classroom: { select: { name: true } },
+        classroom: { select: { name: true, orgId: true } },
         recipients: true,
         attempts: {
           include: {

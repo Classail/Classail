@@ -633,6 +633,27 @@ describe('TournamentsService', () => {
   });
 
   describe('list, get, update', () => {
+    it('lớp hay tổ chức của giải đang bị khoá: người dẫn và người chơi đều nhận ORG_SUSPENDED (RB-116)', async () => {
+      const { service, repo } = await setup();
+      for (const scope of ['CLASS', 'ORG'] as const) {
+        repo.findById.mockResolvedValue(
+          tournament({ scope, classId: scope === 'CLASS' ? CLASS_ID : null }),
+        );
+        for (const who of [HA, MINH]) {
+          const user = { ...who, suspendedOrgIds: [ORG_ID] };
+          await expect(service.get(user, TOURNAMENT_ID)).rejects.toMatchObject({
+            code: 'ORG_SUSPENDED',
+          });
+          await expect(
+            service.standings(user, TOURNAMENT_ID),
+          ).rejects.toMatchObject({ code: 'ORG_SUSPENDED' });
+        }
+        await expect(
+          service.end({ ...HA, suspendedOrgIds: [ORG_ID] }, TOURNAMENT_ID),
+        ).rejects.toMatchObject({ code: 'ORG_SUSPENDED' });
+      }
+    });
+
     it('list: chưa chọn tổ chức vẫn thấy giải của lớp mình (RB-46); có tổ chức thì thêm giải của tổ chức đó', async () => {
       const { service, repo } = await setup();
       repo.listVisible.mockResolvedValue([]);

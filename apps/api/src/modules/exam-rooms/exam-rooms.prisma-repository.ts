@@ -14,7 +14,7 @@ import type {
 } from './exam-rooms.repository';
 
 const rowInclude = {
-  classroom: { select: { name: true } },
+  classroom: { select: { name: true, orgId: true } },
   paperExam: {
     select: {
       title: true,

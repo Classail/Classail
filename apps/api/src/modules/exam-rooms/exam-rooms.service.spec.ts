@@ -79,7 +79,7 @@ const seating = (patch: Partial<SeatingFull> = {}): SeatingFull =>
     status: 'OPEN',
     finishedAt: null,
     createdAt: NOW,
-    classroom: { name: 'CSC10004 · Nhóm 2' },
+    classroom: { name: 'CSC10004 · Nhóm 2', orgId: 'org-1' },
     paperExam: {
       title: 'Kiểm tra giữa kỳ',
       versions: [{ code: '101' }, { code: '102' }],
@@ -191,6 +191,29 @@ describe('sơ đồ phòng (RB-87)', () => {
 });
 
 describe('buổi thi (RB-88)', () => {
+  it('lớp đang bị khoá thì không xem, sửa, xoá, xếp chỗ được; chủ lớp đã rời tổ chức vẫn dùng (RB-116, RB-135)', async () => {
+    const { service, repo } = await setup();
+    const suspended: AuthUser = { ...HA, suspendedOrgIds: ['org-1'] };
+    for (const run of [
+      () => service.getSeating(suspended, SEATING_ID),
+      () => service.updateSeating(suspended, SEATING_ID, { title: 'Đổi' }),
+      () =>
+        service.arrange(suspended, SEATING_ID, {
+          order: 'NAME',
+          spacing: 'EVERY',
+        }),
+      () => service.deleteSeating(suspended, SEATING_ID),
+    ])
+      await expect(run()).rejects.toMatchObject({ code: 'ORG_SUSPENDED' });
+    expect(repo.listRoster).not.toHaveBeenCalled();
+    expect(repo.updateSeating).not.toHaveBeenCalled();
+    expect(repo.deleteSeating).not.toHaveBeenCalled();
+
+    await expect(
+      service.getSeating({ ...HA, memberships: [] }, SEATING_ID),
+    ).resolves.toMatchObject({ id: SEATING_ID });
+  });
+
   it('lớp của người khác thì NOT_OWNER; tạo buổi bỏ người đã ở buổi khác cùng bài giấy', async () => {
     const { service, repo } = await setup();
     repo.findClass.mockResolvedValue({
