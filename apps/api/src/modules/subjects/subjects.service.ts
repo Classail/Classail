@@ -29,7 +29,8 @@ import {
 
 /**
  * Use case của môn học và kho quiz theo môn (F10, SCRUM-145; BRD v0.7 BR-TEA-11, RB-54, RB-55).
- * Môn thuộc tổ chức đang làm việc của người gọi (user.activeOrgId). Mẫu viết hàm: list().
+ * Môn thuộc người tạo và nằm trong không gian cá nhân của họ (RB-122), không cần tổ chức hay vai trò (RB-46). Mẫu viết
+ * hàm: list().
  * Lớp "Chưa phân loại" là lớp có subjectId null: GET /classes?subjectId=none (classes cũng thuộc F10).
  */
 @Injectable()
@@ -42,18 +43,17 @@ export class SubjectsService {
   ) {}
 
   /**
-   * GET /subjects — môn học của tôi trong tổ chức đang làm việc (mẫu đã làm).
-   * Quy tắc: cần activeOrgId và vai trò Giảng viên ở đó (ORG_ROLE_REQUIRED); archived mặc định false;
+   * GET /subjects — mọi môn học của tôi, kể cả môn cũ nằm trong một tổ chức (RB-135; mẫu đã làm).
+   * Quy tắc: tài khoản thường (REGULAR_ACCOUNT_ONLY, RB-43); archived mặc định false;
    * `q` tìm theo mã hoặc tên; sort code, name, createdAt (mặc định "code").
    */
   async list(
     user: AuthUser,
     query: SubjectQueryDto,
   ): Promise<Paginated<SubjectSummary>> {
-    const orgId = this.activeOrg(user);
+    this.policy.assertRegular(user);
     const { items, total } = await this.repo.list({
       ownerId: user.id,
-      orgId,
       archived: query.archived ?? false,
       q: query.q,
       ...toSkipTake(query),
@@ -66,10 +66,10 @@ export class SubjectsService {
 
   /**
    * POST /subjects — tạo môn (RB-54).
-   * Quy tắc: activeOrg; mã môn đã có ở môn khác của người gọi (kể cả môn lưu trữ) thì SUBJECT_CODE_TAKEN.
+   * Quy tắc: tài khoản thường; môn nằm trong không gian cá nhân của người gọi, tự tạo khi chưa có (RB-122); mã môn đã có ở môn khác của người gọi (kể cả môn lưu trữ) thì SUBJECT_CODE_TAKEN.
    */
   async create(user: AuthUser, dto: CreateSubjectDto): Promise<SubjectDetail> {
-    const orgId = this.activeOrg(user);
+    const orgId = await this.personalSpace(user);
     if (await this.repo.findByCode(user.id, dto.code))
       throw new AppError('SUBJECT_CODE_TAKEN', 'Mã môn đã được sử dụng.');
     try {
@@ -173,18 +173,16 @@ export class SubjectsService {
     if (dto.copyLiveFormFromClassId) {
       const source = await this.repo.findClassById(dto.copyLiveFormFromClassId);
       if (!source) throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
-      if (
-        source.ownerId !== user.id ||
-        source.orgId !== subject.orgId ||
-        source.subjectId !== subject.id
-      )
+      if (source.ownerId !== user.id || source.subjectId !== subject.id)
         throw new AppError('NOT_OWNER', 'Lớp mẫu không thuộc môn này.');
       liveForm = source.liveForm;
     }
+    // Lớp mới luôn nằm trong không gian cá nhân, kể cả khi môn là môn cũ trong một tổ chức (RB-122, RB-135).
+    const orgId = await this.personalSpace(user);
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
         const classroom = await this.repo.createClass({
-          orgId: subject.orgId,
+          orgId,
           ownerId: user.id,
           subjectId: subject.id,
           name: dto.name,
@@ -210,7 +208,7 @@ export class SubjectsService {
 
   /**
    * PUT /subjects/{id}/classes/{classId} — xếp lớp có sẵn vào môn (lớp "Chưa phân loại" hoặc đổi môn).
-   * Quy tắc: lớp của người gọi (NOT_OWNER) và cùng tổ chức với môn; lớp đã lưu trữ vẫn xếp được. Response là
+   * Quy tắc: lớp của người gọi (NOT_OWNER), không cần cùng chỗ chứa với môn (RB-135); lớp đã lưu trữ vẫn xếp được. Response là
    * ClassSummary với memberCount thật (số người đang học) do repository đếm cùng lúc ghi.
    */
   async assignClass(
@@ -224,7 +222,7 @@ export class SubjectsService {
     const classroom = await this.repo.findClassById(classId);
     if (!classroom)
       throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
-    if (classroom.ownerId !== user.id || classroom.orgId !== subject.orgId)
+    if (classroom.ownerId !== user.id)
       throw new AppError('NOT_OWNER', 'Bạn không sở hữu lớp này.');
     const updated = await this.repo.assignClass(
       classId,
@@ -238,15 +236,12 @@ export class SubjectsService {
     });
   }
 
-  /** Tổ chức đang làm việc; không có hoặc không phải Giảng viên ở đó thì ORG_ROLE_REQUIRED (RB-46). */
-  private activeOrg(user: AuthUser): string {
-    if (!user.activeOrgId)
-      throw new AppError(
-        'ORG_ROLE_REQUIRED',
-        'Cần vai trò Giảng viên để quản lý môn học.',
-      );
-    this.policy.assertTeacherIn(user, user.activeOrgId);
-    return user.activeOrgId;
+  /** Chỗ chứa cho môn, lớp mới: không gian cá nhân của người gọi, tự tạo khi chưa có (RB-122); đang bị khoá thì ORG_SUSPENDED. */
+  private async personalSpace(user: AuthUser): Promise<string> {
+    this.policy.assertRegular(user);
+    const orgId = await this.repo.ensurePersonalSpace(user);
+    this.policy.assertRegular(user, orgId);
+    return orgId;
   }
 
   /** Khung dựng sẵn: không có thì SUBJECT_NOT_FOUND; không phải chủ môn thì NOT_OWNER. */
@@ -258,7 +253,7 @@ export class SubjectsService {
     if (!subject)
       throw new AppError('SUBJECT_NOT_FOUND', 'Không tìm thấy môn học.');
     this.policy.assertOwner(user, subject);
-    this.policy.assertTeacherIn(user, subject.orgId);
+    this.policy.assertRegular(user, subject.orgId);
     return subject;
   }
 

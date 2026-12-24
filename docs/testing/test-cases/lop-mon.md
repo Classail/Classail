@@ -4,56 +4,56 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 
 ## Tóm tắt
 
-| Mã         | Tên                                                                | Đối chiếu                                        | Ưu tiên | Mức      | Tự động  |
-| ---------- | ------------------------------------------------------------------ | ------------------------------------------------ | ------- | -------- | -------- |
-| TC-CLS-001 | Tạo lớp sinh mã tham gia                                           | BR-09, BR-CLS-01, RB-21                          | P1      | Unit     | Đã có    |
-| TC-CLS-002 | Tên lớp rỗng hoặc quá dài bị từ chối                               | BR-CLS-01                                        | P3      | API e2e  | Ứng viên |
-| TC-CLS-003 | Tài khoản không có vai trò Giảng viên không tạo, không mở lớp      | AC-17, AC-18, RB-43, RB-46                       | P1      | API e2e  | Đã có    |
-| TC-CLS-004 | Đổi tên lớp                                                        | BR-CLS-01                                        | P2      | Unit     | Đã có    |
-| TC-CLS-005 | Lưu trữ lớp, lưu trữ lặp, không nhận người mới                     | BR-CLS-01, RB-21, RB-24                          | P1      | Unit     | Đã có    |
-| TC-CLS-006 | Lớp lưu trữ giữ lịch sử, chặn thay đổi; mở lại thì nhận lại        | AC-12, RB-24, BR-CLS-01                          | P1      | API e2e  | Ứng viên |
-| TC-CLS-007 | Mở lại lớp đã lưu trữ                                              | BR-CLS-01, RB-24, RB-69                          | P2      | Unit     | Đã có    |
-| TC-CLS-008 | Đổi mã lớp, mã cũ bị chặn                                          | AC-11, BR-CLS-02, RB-21                          | P1      | Unit     | Đã có    |
-| TC-CLS-009 | Tra cứu và nhập mã: chuẩn hóa, mã sai, không lộ dữ liệu            | RB-19, RB-21, NFR-02                             | P1      | Unit     | Đã có    |
-| TC-CLS-010 | Giới hạn dò mã lớp                                                 | RB-70, NFR-10                                    | P2      | API e2e  | Ứng viên |
-| TC-CLS-011 | Chiếu mã QR, link vào lớp điền sẵn mã                              | BR-CLS-02, BR-LRN-02                             | P2      | Web e2e  | Ứng viên |
-| TC-CLS-012 | Người học vào lớp bằng mã, không thấy roster                       | AC-11, BR-CLS-02, BR-CLS-05                      | P1      | Web e2e  | Ứng viên |
-| TC-CLS-013 | Vào lớp lặp không tạo trùng                                        | AC-11, RB-21                                     | P1      | Unit     | Đã có    |
-| TC-CLS-014 | Hai yêu cầu vào lớp cùng lúc                                       | RB-21, NFR-03                                    | P2      | API e2e  | Ứng viên |
-| TC-CLS-015 | Ngoài tổ chức, giảng viên, quản trị nhập mã bị chặn                | AC-11, RB-43, RB-46                              | P1      | API e2e  | Đã có    |
-| TC-CLS-016 | Giảng viên khác, người học không đọc hay sửa lớp và roster         | AC-11, RB-19, BR-CLS-05, NFR-02                  | P1      | API e2e  | Đã có    |
-| TC-CLS-017 | Thêm một sinh viên chưa có tài khoản                               | AC-46, BR-27, RB-56, RB-106                      | P1      | API e2e  | Ứng viên |
-| TC-CLS-018 | Thêm một sinh viên đã có tài khoản                                 | AC-46, RB-95, RB-106                             | P2      | API e2e  | Ứng viên |
-| TC-CLS-019 | Từ chối thêm sinh viên sai hoặc trùng                              | AC-46, RB-106                                    | P1      | API e2e  | Ứng viên |
-| TC-CLS-020 | Thêm lại người đã bị loại, bài đã giao không đổi                   | RB-106, RB-23                                    | P2      | API e2e  | Ứng viên |
-| TC-CLS-021 | Xem trước nhập danh sách báo lỗi từng dòng                         | BR-TEA-12, RB-56                                 | P2      | Unit     | Đã có    |
-| TC-CLS-022 | MSSV không đủ 8 chữ số trong tệp bị báo lỗi                        | RB-56, BR-TEA-12                                 | P1      | API e2e  | Ứng viên |
-| TC-CLS-023 | Nhập lại cùng tệp không tạo trùng                                  | AC-21, RB-21, RB-56                              | P1      | Unit     | Đã có    |
-| TC-CLS-024 | Tệp sai định dạng, quá 500 dòng, tệp .xlsx                         | BR-TEA-12                                        | P2      | Web e2e  | Ứng viên |
-| TC-CLS-025 | Kịch bản môn CSC10004, hai lớp, nhập 100 sinh viên, kích hoạt      | AC-21, BR-TEA-11, BR-TEA-12, RB-54, RB-56, RB-57 | P1      | API e2e  | Ứng viên |
-| TC-CLS-026 | Email kích hoạt thật của Supabase, vào thẳng lớp                   | AC-35, RB-57, RB-62, RB-95                       | P1      | Kiểm tay | Kiểm tay |
-| TC-CLS-027 | Gửi lại email kích hoạt một người, mọi người                       | BR-TEA-12, RB-57                                 | P2      | Unit     | Đã có    |
-| TC-CLS-028 | Giới hạn gửi lại kích hoạt 5 lần mỗi giờ mỗi người                 | RB-57, RB-70                                     | P2      | API e2e  | Ứng viên |
-| TC-CLS-029 | Loại sinh viên khỏi lớp                                            | BR-TEA-12, BR-CLS-02, RB-23, RB-69               | P1      | Unit     | Đã có    |
-| TC-CLS-030 | Đổi roster sau khi giao không sửa bài cũ                           | AC-12, RB-23                                     | P1      | API e2e  | Ứng viên |
-| TC-CLS-031 | Tỷ lệ hoàn tất 66,67% với lớp 30 người                             | AC-12, RB-30, BR-CLS-04                          | P1      | API e2e  | Ứng viên |
-| TC-CLS-032 | Bảng điểm giữ dòng "Đã rời lớp"                                    | AC-36, RB-60                                     | P1      | Unit     | Đã có    |
-| TC-CLS-033 | Tạo môn học, mã môn trùng                                          | BR-TEA-11, RB-54                                 | P2      | Unit     | Đã có    |
-| TC-CLS-034 | Đầu vào môn, học kỳ, năm học sai; mã môn trùng của giảng viên khác | RB-54, RB-55                                     | P3      | API e2e  | Ứng viên |
-| TC-CLS-035 | Lớp của môn theo học kỳ, chép form live, xếp lớp chưa phân loại    | BR-TEA-11, RB-54, RB-55                          | P2      | Unit     | Đã có    |
-| TC-CLS-036 | Kho quiz của môn                                                   | BR-TEA-11, RB-55                                 | P2      | Unit     | Đã có    |
-| TC-CLS-037 | Lưu trữ môn không xoá lớp hay quiz                                 | RB-54                                            | P2      | Unit     | Đã có    |
-| TC-CLS-038 | Phân quyền môn học                                                 | AC-21, RB-19, RB-46                              | P1      | Unit     | Đã có    |
-| TC-CLS-039 | Bảng điểm tính đúng thang 10 và trung bình                         | BR-TEA-13, RB-60, RB-17a                         | P1      | Unit     | Đã có    |
-| TC-CLS-040 | Phân quyền bảng điểm và tệp Excel                                  | BR-TEA-13, RB-19, RB-46, NFR-02                  | P1      | Unit     | Đã có    |
-| TC-CLS-041 | Xuất Excel bảng điểm                                               | AC-22, BR-TEA-13                                 | P2      | Unit     | Đã có    |
-| TC-CLS-042 | Bảng điểm khớp kết quả từng hoạt động đã công bố                   | AC-22, BR-TEA-13, RB-60                          | P1      | API e2e  | Ứng viên |
-| TC-CLS-043 | Điểm của tôi                                                       | AC-22, BR-LRN-09, RB-60                          | P1      | Unit     | Đã có    |
-| TC-CLS-044 | Người học không xem được điểm người khác                           | AC-22, BR-LRN-09, RB-19, NFR-02                  | P1      | API e2e  | Ứng viên |
-| TC-CLS-045 | Chọn người không lặp, chia nhóm đều                                | AC-34, BR-TEA-23, RB-94                          | P3      | Unit     | Đã có    |
-| TC-CLS-046 | Màn Chọn người, chia nhóm trên web                                 | BR-TEA-23, RB-94, NFR-05                         | P3      | Web e2e  | Ứng viên |
-| TC-CLS-047 | Nhật ký thao tác của lớp                                           | RB-69, NFR-07                                    | P2      | API e2e  | Ứng viên |
-| TC-CLS-048 | Trang lớp và bảng điểm ở màn hẹp, bằng bàn phím                    | NFR-05                                           | P3      | Kiểm tay | Kiểm tay |
+| Mã         | Tên                                                                         | Đối chiếu                                        | Ưu tiên | Mức      | Tự động  |
+| ---------- | --------------------------------------------------------------------------- | ------------------------------------------------ | ------- | -------- | -------- |
+| TC-CLS-001 | Tạo lớp sinh mã tham gia                                                    | BR-09, BR-CLS-01, RB-21                          | P1      | Unit     | Đã có    |
+| TC-CLS-002 | Tên lớp rỗng hoặc quá dài bị từ chối                                        | BR-CLS-01                                        | P3      | API e2e  | Ứng viên |
+| TC-CLS-003 | Ai cũng tạo được lớp, trừ tài khoản quản trị tổ chức                        | AC-17, AC-18, RB-43, RB-46                       | P1      | API e2e  | Đã có    |
+| TC-CLS-004 | Đổi tên lớp                                                                 | BR-CLS-01                                        | P2      | Unit     | Đã có    |
+| TC-CLS-005 | Lưu trữ lớp, lưu trữ lặp, không nhận người mới                              | BR-CLS-01, RB-21, RB-24                          | P1      | Unit     | Đã có    |
+| TC-CLS-006 | Lớp lưu trữ giữ lịch sử, chặn thay đổi; mở lại thì nhận lại                 | AC-12, RB-24, BR-CLS-01                          | P1      | API e2e  | Ứng viên |
+| TC-CLS-007 | Mở lại lớp đã lưu trữ                                                       | BR-CLS-01, RB-24, RB-69                          | P2      | Unit     | Đã có    |
+| TC-CLS-008 | Đổi mã lớp, mã cũ bị chặn                                                   | AC-11, BR-CLS-02, RB-21                          | P1      | Unit     | Đã có    |
+| TC-CLS-009 | Tra cứu và nhập mã: chuẩn hóa, mã sai, không lộ dữ liệu                     | RB-19, RB-21, NFR-02                             | P1      | Unit     | Đã có    |
+| TC-CLS-010 | Giới hạn dò mã lớp                                                          | RB-70, NFR-10                                    | P2      | API e2e  | Ứng viên |
+| TC-CLS-011 | Chiếu mã QR, link vào lớp điền sẵn mã                                       | BR-CLS-02, BR-LRN-02                             | P2      | Web e2e  | Ứng viên |
+| TC-CLS-012 | Người học vào lớp bằng mã, không thấy roster                                | AC-11, BR-CLS-02, BR-CLS-05                      | P1      | Web e2e  | Ứng viên |
+| TC-CLS-013 | Vào lớp lặp không tạo trùng                                                 | AC-11, RB-21                                     | P1      | Unit     | Đã có    |
+| TC-CLS-014 | Hai yêu cầu vào lớp cùng lúc                                                | RB-21, NFR-03                                    | P2      | API e2e  | Ứng viên |
+| TC-CLS-015 | Ngoài tổ chức, giảng viên nhập mã đều vào được; chủ lớp, quản trị thì không | AC-11, RB-43, RB-46                              | P1      | API e2e  | Đã có    |
+| TC-CLS-016 | Giảng viên khác, người học không đọc hay sửa lớp và roster                  | AC-11, RB-19, BR-CLS-05, NFR-02                  | P1      | API e2e  | Đã có    |
+| TC-CLS-017 | Thêm một sinh viên chưa có tài khoản                                        | AC-46, BR-27, RB-56, RB-106                      | P1      | API e2e  | Ứng viên |
+| TC-CLS-018 | Thêm một sinh viên đã có tài khoản                                          | AC-46, RB-95, RB-106                             | P2      | API e2e  | Ứng viên |
+| TC-CLS-019 | Từ chối thêm sinh viên sai hoặc trùng                                       | AC-46, RB-106                                    | P1      | API e2e  | Ứng viên |
+| TC-CLS-020 | Thêm lại người đã bị loại, bài đã giao không đổi                            | RB-106, RB-23                                    | P2      | API e2e  | Ứng viên |
+| TC-CLS-021 | Xem trước nhập danh sách báo lỗi từng dòng                                  | BR-TEA-12, RB-56                                 | P2      | Unit     | Đã có    |
+| TC-CLS-022 | MSSV không đủ 8 chữ số trong tệp bị báo lỗi                                 | RB-56, BR-TEA-12                                 | P1      | API e2e  | Ứng viên |
+| TC-CLS-023 | Nhập lại cùng tệp không tạo trùng                                           | AC-21, RB-21, RB-56                              | P1      | Unit     | Đã có    |
+| TC-CLS-024 | Tệp sai định dạng, quá 500 dòng, tệp .xlsx                                  | BR-TEA-12                                        | P2      | Web e2e  | Ứng viên |
+| TC-CLS-025 | Kịch bản môn CSC10004, hai lớp, nhập 100 sinh viên, kích hoạt               | AC-21, BR-TEA-11, BR-TEA-12, RB-54, RB-56, RB-57 | P1      | API e2e  | Ứng viên |
+| TC-CLS-026 | Email kích hoạt thật của Supabase, vào thẳng lớp                            | AC-35, RB-57, RB-62, RB-95                       | P1      | Kiểm tay | Kiểm tay |
+| TC-CLS-027 | Gửi lại email kích hoạt một người, mọi người                                | BR-TEA-12, RB-57                                 | P2      | Unit     | Đã có    |
+| TC-CLS-028 | Giới hạn gửi lại kích hoạt 5 lần mỗi giờ mỗi người                          | RB-57, RB-70                                     | P2      | API e2e  | Ứng viên |
+| TC-CLS-029 | Loại sinh viên khỏi lớp                                                     | BR-TEA-12, BR-CLS-02, RB-23, RB-69               | P1      | Unit     | Đã có    |
+| TC-CLS-030 | Đổi roster sau khi giao không sửa bài cũ                                    | AC-12, RB-23                                     | P1      | API e2e  | Ứng viên |
+| TC-CLS-031 | Tỷ lệ hoàn tất 66,67% với lớp 30 người                                      | AC-12, RB-30, BR-CLS-04                          | P1      | API e2e  | Ứng viên |
+| TC-CLS-032 | Bảng điểm giữ dòng "Đã rời lớp"                                             | AC-36, RB-60                                     | P1      | Unit     | Đã có    |
+| TC-CLS-033 | Tạo môn học, mã môn trùng                                                   | BR-TEA-11, RB-54                                 | P2      | Unit     | Đã có    |
+| TC-CLS-034 | Đầu vào môn, học kỳ, năm học sai; mã môn trùng của giảng viên khác          | RB-54, RB-55                                     | P3      | API e2e  | Ứng viên |
+| TC-CLS-035 | Lớp của môn theo học kỳ, chép form live, xếp lớp chưa phân loại             | BR-TEA-11, RB-54, RB-55                          | P2      | Unit     | Đã có    |
+| TC-CLS-036 | Kho quiz của môn                                                            | BR-TEA-11, RB-55                                 | P2      | Unit     | Đã có    |
+| TC-CLS-037 | Lưu trữ môn không xoá lớp hay quiz                                          | RB-54                                            | P2      | Unit     | Đã có    |
+| TC-CLS-038 | Phân quyền môn học                                                          | AC-21, RB-19, RB-46                              | P1      | Unit     | Đã có    |
+| TC-CLS-039 | Bảng điểm tính đúng thang 10 và trung bình                                  | BR-TEA-13, RB-60, RB-17a                         | P1      | Unit     | Đã có    |
+| TC-CLS-040 | Phân quyền bảng điểm và tệp Excel                                           | BR-TEA-13, RB-19, RB-46, NFR-02                  | P1      | Unit     | Đã có    |
+| TC-CLS-041 | Xuất Excel bảng điểm                                                        | AC-22, BR-TEA-13                                 | P2      | Unit     | Đã có    |
+| TC-CLS-042 | Bảng điểm khớp kết quả từng hoạt động đã công bố                            | AC-22, BR-TEA-13, RB-60                          | P1      | API e2e  | Ứng viên |
+| TC-CLS-043 | Điểm của tôi                                                                | AC-22, BR-LRN-09, RB-60                          | P1      | Unit     | Đã có    |
+| TC-CLS-044 | Người học không xem được điểm người khác                                    | AC-22, BR-LRN-09, RB-19, NFR-02                  | P1      | API e2e  | Ứng viên |
+| TC-CLS-045 | Chọn người không lặp, chia nhóm đều                                         | AC-34, BR-TEA-23, RB-94                          | P3      | Unit     | Đã có    |
+| TC-CLS-046 | Màn Chọn người, chia nhóm trên web                                          | BR-TEA-23, RB-94, NFR-05                         | P3      | Web e2e  | Ứng viên |
+| TC-CLS-047 | Nhật ký thao tác của lớp                                                    | RB-69, NFR-07                                    | P2      | API e2e  | Ứng viên |
+| TC-CLS-048 | Trang lớp và bảng điểm ở màn hẹp, bằng bàn phím                             | NFR-05                                           | P3      | Kiểm tay | Kiểm tay |
 
 ## TC-CLS-001: Tạo lớp sinh mã tham gia
 
@@ -92,22 +92,21 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
   - Bước 3: `201`, tên lưu là "CSC10004 · Nhóm 4" (đã bỏ khoảng trắng hai đầu).
   - Bước 4: dưới ô hiện "Nhập tên lớp, ví dụ CSC10004 · Nhóm 2.", không có yêu cầu nào gửi lên máy chủ.
 
-## TC-CLS-003: Tài khoản không có vai trò Giảng viên không tạo, không mở lớp
+## TC-CLS-003: Ai cũng tạo được lớp, trừ tài khoản quản trị tổ chức
 
 - Đối chiếu: AC-17, AC-18, RB-43, RB-46
 - Ưu tiên: P1
 - Loại: Phân quyền
 - Mức: API e2e
-- Tự động: Đã có: `apps/api-e2e/src/organizations/organizations.spec.ts` ("tài khoản quản trị không soạn quiz, không mở lớp"); `apps/api/src/modules/classes/classes.service.spec.ts` (create › "chặn tài khoản ngoài tổ chức và tài khoản quản trị (RB-43, RB-46)"); `apps/web/src/screens/common/ForbiddenPage.test.tsx` ("Người học trong tổ chức mở /teacher/classes: báo cần vai trò Giảng viên, không báo \"chỉ có trong tổ chức\""; "Tài khoản chưa thuộc tổ chức nào mở /teacher/classes: vẫn báo trang chỉ có trong tổ chức")
+- Tự động: Đã có: `apps/api-e2e/src/organizations/organizations.spec.ts` ("tài khoản quản trị không soạn quiz, không mở lớp"); `apps/api/src/modules/classes/classes.service.spec.ts` (create › "tài khoản ngoài tổ chức tạo lớp được; tài khoản quản trị thì không (RB-43, RB-46)"); `apps/api-e2e/src/classes/personal-class.spec.ts` ("người ngoài tổ chức tạo lớp đầu tiên"); `apps/web/src/screens/common/ForbiddenPage.test.tsx` ("Người học trong tổ chức mở /teacher/classes: báo cần vai trò Giảng viên, không báo \"chỉ có trong tổ chức\""; "Tài khoản chưa thuộc tổ chức nào mở /teacher/classes: vẫn báo trang chỉ có trong tổ chức")
 - Tiền điều kiện: tài khoản `vinh.lq@hcmus.edu.vn`, `canhan@hcmus.edu.vn`, `minh.tran@hcmus.edu.vn`.
 - Bước:
   1. Với từng tài khoản, gọi `GET /api/v1/classes` và `POST /api/v1/classes` với `{ "name": "CSC10004 · Nhóm 9" }`.
   2. Đăng nhập web bằng `canhan@hcmus.edu.vn`, xem thanh bên, rồi mở thẳng `/teacher/classes`.
   3. Đăng nhập web bằng `minh.tran@hcmus.edu.vn`, mở `/teacher/classes`.
 - Kết quả mong đợi:
-  - Bước 1: mọi lời gọi trả `403 ORG_ROLE_REQUIRED`; không có lớp nào được tạo.
-  - Bước 2: thanh bên không có mục Lớp; trang hiện "Trang này dành cho Giảng viên và Người học".
-  - Bước 3: trang hiện "Trang này dành cho Giảng viên".
+  - Bước 1: Vinh nhận `403 REGULAR_ACCOUNT_ONLY`, không có lớp nào được tạo. Tài khoản cá nhân và Minh nhận `200` rồi `201`; lớp có `kind: "GROUP"`, `orgName: null`.
+  - Bước 2, 3: thanh bên có mục Lớp; trang hiện lớp của người đó.
   - Trang quản trị `vinh.lq@hcmus.edu.vn` không có lối vào lớp.
 
 ## TC-CLS-004: Đổi tên lớp
@@ -176,7 +175,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Ưu tiên: P2
 - Loại: Chức năng
 - Mức: Unit
-- Tự động: Đã có: `apps/api/src/modules/classes/classes.service.spec.ts` (unarchive › "mở lại lớp đã lưu trữ: xoá archivedAt, ghi nhật ký class.unarchive"; "lớp chưa lưu trữ thì CLASS_NOT_ARCHIVED, không ghi gì"; "giáo viên khác mở lại thì NOT_OWNER (RB-19)"; "chủ lớp không còn vai trò Giảng viên thì ORG_ROLE_REQUIRED (RB-46)"); `apps/web/src/screens/teacher/ClassDetail.manage.test.tsx` ("lớp đã lưu trữ có nút Mở lại lớp; bấm thì lớp hoạt động lại và có lại nút Lưu trữ"; "lớp đang hoạt động không có nút Mở lại lớp")
+- Tự động: Đã có: `apps/api/src/modules/classes/classes.service.spec.ts` (unarchive › "mở lại lớp đã lưu trữ: xoá archivedAt, ghi nhật ký class.unarchive"; "lớp chưa lưu trữ thì CLASS_NOT_ARCHIVED, không ghi gì"; "giáo viên khác mở lại thì NOT_OWNER (RB-19)"; "chỗ chứa của lớp bị khoá thì ORG_SUSPENDED (RB-116)"); `apps/web/src/screens/teacher/ClassDetail.manage.test.tsx` ("lớp đã lưu trữ có nút Mở lại lớp; bấm thì lớp hoạt động lại và có lại nút Lưu trữ"; "lớp đang hoạt động không có nút Mở lại lớp")
 - Tiền điều kiện: Hà có lớp đã lưu trữ và lớp đang hoạt động; Huy là giảng viên cùng tổ chức.
 - Bước:
   1. Hà mở chi tiết lớp đã lưu trữ, bấm "Mở lại lớp".
@@ -314,21 +313,21 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
   - Cả hai trả `200` (không có `500`); một yêu cầu có `alreadyMember: false`, yêu cầu kia `false` hoặc `true`.
   - Chỉ có đúng một dòng thành viên; số người học tăng đúng 1.
 
-## TC-CLS-015: Ngoài tổ chức, giảng viên, quản trị nhập mã bị chặn
+## TC-CLS-015: Ngoài tổ chức, giảng viên nhập mã đều vào được; chủ lớp, quản trị thì không
 
 - Đối chiếu: AC-11, RB-43, RB-46
 - Ưu tiên: P1
 - Loại: Phân quyền
 - Mức: API e2e
-- Tự động: Đã có: `apps/api-e2e/src/access/cross-access.spec.ts` (Lớp của giảng viên khác (AC-11) › "tài khoản ngoài tổ chức nhập mã lớp bị từ chối"); `apps/api/src/modules/classes/classes.service.spec.ts` (enroll › "tài khoản không có vai trò Người học thì ORG_ROLE_REQUIRED (AC-11)"; enroll › "Người học của tổ chức khác nhập đúng mã thì ORG_ROLE_REQUIRED (RB-46)")
+- Tự động: Đã có: `apps/api-e2e/src/access/cross-access.spec.ts` (Lớp của giảng viên khác (AC-11) › "nhập đúng mã thì vào được dù không thuộc tổ chức; chủ lớp, quản trị tổ chức thì không"); `apps/api/src/modules/classes/classes.service.spec.ts` (enroll › "không cần tổ chức hay vai trò: ai là tài khoản thường nhập đúng mã đều vào được (AC-11, RB-46)"; enroll › "chủ lớp không vào lớp của mình; chỗ chứa bị khoá thì ORG_SUSPENDED (RB-116, RB-123)")
 - Tiền điều kiện: lớp mã `K7M2QX` thuộc tổ chức HCMUS.
 - Bước:
   1. `yen.lh@csc.hcmus.edu.vn` (tổ chức khác) `POST /api/v1/class-enrollments` với `K7M2QX`.
-  2. Lặp với `canhan@hcmus.edu.vn`, `huy.pq@hcmus.edu.vn`, `vinh.lq@hcmus.edu.vn`.
+  2. Lặp với `canhan@hcmus.edu.vn`, `huy.pq@hcmus.edu.vn`, rồi `vinh.lq@hcmus.edu.vn` và chủ lớp.
   3. Trên web, `canhan@hcmus.edu.vn` mở `/learn/join-class?code=K7M2QX`, bấm "Vào lớp".
 - Kết quả mong đợi:
-  - Bước 1, 2: mọi lời gọi trả `403 ORG_ROLE_REQUIRED`; roster không đổi.
-  - Bước 3: chuyển sang trang không có quyền ("Trang này dành cho Giảng viên và Người học"), có lời giải thích.
+  - Bước 1, 2: Yến, tài khoản cá nhân và Huy nhận `200`, có trong roster với MSSV trống. Vinh nhận `403 REGULAR_ACCOUNT_ONLY`; chủ lớp nhận `400 VALIDATION_FAILED`.
+  - Bước 3: vào lớp được, thấy lớp ở "Lớp của tôi".
 
 ## TC-CLS-016: Giảng viên khác, người học không đọc hay sửa lớp và roster
 
@@ -746,7 +745,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Ưu tiên: P1
 - Loại: Phân quyền
 - Mức: Unit
-- Tự động: Đã có: `apps/api/src/modules/subjects/subjects.service.spec.ts` (khung dựng sẵn › "người học không có trang Môn học (ORG_ROLE_REQUIRED, RB-46)"; "giảng viên khác nhận NOT_OWNER; không có môn thì SUBJECT_NOT_FOUND"; create, update (F10) › "giảng viên khác không xem hoặc sửa được môn của người sở hữu khác")
+- Tự động: Đã có: `apps/api/src/modules/subjects/subjects.service.spec.ts` (khung dựng sẵn › "mọi tài khoản thường dùng trang Môn học; tài khoản quản trị thì không (RB-43, RB-46)"; "giảng viên khác nhận NOT_OWNER; không có môn thì SUBJECT_NOT_FOUND"; create, update (F10) › "giảng viên khác không xem hoặc sửa được môn của người sở hữu khác")
 - Tiền điều kiện: môn CSC10004 của Hà.
 - Bước:
   1. Huy `GET /subjects/{id}` và `PATCH /subjects/{id}` với `{ "name": "Đổi trái phép" }`.
@@ -756,7 +755,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Kết quả mong đợi:
   - Bước 1: `403 NOT_OWNER`, tên môn không đổi.
   - Bước 2: `404 SUBJECT_NOT_FOUND`.
-  - Bước 3: `403 ORG_ROLE_REQUIRED`.
+  - Bước 3: `200`, danh sách rỗng.
   - Bước 4: hiện "Không tìm thấy môn học" và "Môn học có thể đã bị xoá hoặc bạn không có quyền xem.", không lộ tên lớp hay quiz.
 
 ## TC-CLS-039: Bảng điểm tính đúng thang 10 và trung bình
@@ -781,7 +780,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Ưu tiên: P1
 - Loại: Phân quyền
 - Mức: Unit
-- Tự động: Đã có: `apps/api/src/modules/gradebook/gradebook.service.spec.ts` ("chủ lớp phải còn vai trò Giảng viên; sau đó chỉ chủ lớp xem bảng điểm (RB-19, RB-46)"; "xuất Excel kiểm tra quyền trước khi đọc kết quả")
+- Tự động: Đã có: `apps/api/src/modules/gradebook/gradebook.service.spec.ts` ("chỉ chủ lớp xem bảng điểm, kể cả khi đã mất vai trò Giảng viên (RB-19, RB-46, AC-73)"; "xuất Excel kiểm tra quyền trước khi đọc kết quả")
 - Tiền điều kiện: lớp "CSC10004 · Nhóm 2" của Hà có điểm đã công bố.
 - Bước:
   1. Huy `GET /classes/{id}/gradebook` và `GET /classes/{id}/gradebook.xlsx`.
@@ -790,7 +789,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Kết quả mong đợi:
   - Bước 1: `403 NOT_OWNER` cho cả hai; không trả tệp.
   - Bước 2: `404 CLASS_NOT_FOUND`.
-  - Bước 3: `403 ORG_ROLE_REQUIRED`.
+  - Bước 3: `200`, Hà vẫn xem được bảng điểm lớp của mình (AC-73).
 
 ## TC-CLS-041: Xuất Excel bảng điểm
 
@@ -856,7 +855,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
   3. Minh mở `/teacher/classes/{id lớp Huy}` trên web.
   4. `outside@hcmus.edu.vn` (không ở lớp nào) `GET /me/grades`.
 - Kết quả mong đợi:
-  - Bước 1: `403` (`NOT_OWNER` hoặc `ORG_ROLE_REQUIRED`), không trả tệp.
+  - Bước 1: `403 NOT_OWNER`, không trả tệp.
   - Bước 2: chỉ có ô của Minh; không có thông tin của Trang.
   - Bước 3: trang không có quyền ("Trang này dành cho Giảng viên").
   - Bước 4: `200 { "classes": [] }`; web hiện "Chưa có lớp đang học".

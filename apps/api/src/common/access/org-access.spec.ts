@@ -7,11 +7,10 @@ import {
   isOrgSuspended,
   modesFor,
   requireAdminOf,
-  requireLearnerRole,
+  requireClassAccess,
   requireOrgNotSuspended,
   requireOwner,
   requireRegularAccount,
-  requireTeacherRole,
 } from './org-access';
 
 const user = (
@@ -111,40 +110,35 @@ describe('org-access (RB-31, RB-43, RB-44, RB-46) [SCRUM-61]', () => {
   });
 
   describe('canTeachClasses (RB-46)', () => {
-    it('tài khoản ngoài tổ chức không dạy lớp được', () => {
-      const u = user([]);
-      expect(canTeachClasses(u)).toBe(false);
-    });
+    it.each([
+      ['không thuộc tổ chức nào', []],
+      ['là Người học ở một tổ chức', [{ orgId: ORG_A, role: 'LEARNER' }]],
+      ['là Giảng viên ở một tổ chức', [{ orgId: ORG_A, role: 'TEACHER' }]],
+    ] as [string, AuthUser['memberships']][])(
+      'tài khoản thường %s đều tạo lớp, giao bài được',
+      (_name, memberships) => {
+        expect(canTeachClasses(user(memberships))).toBe(true);
+      },
+    );
 
-    it('Người học không dạy lớp được', () => {
-      const u = user([{ orgId: ORG_A, role: 'LEARNER' }]);
-      expect(canTeachClasses(u)).toBe(false);
-    });
-
-    it('Giảng viên trong tổ chức dạy lớp được', () => {
-      const u = user([{ orgId: ORG_A, role: 'TEACHER' }]);
-      expect(canTeachClasses(u)).toBe(true);
+    it('tài khoản quản trị tổ chức thì không (RB-43)', () => {
+      expect(canTeachClasses(user([{ orgId: ORG_A, role: 'ADMIN' }]))).toBe(
+        false,
+      );
     });
   });
 
   describe('modesFor (RB-43, RB-46)', () => {
-    it('tài khoản ngoài tổ chức chỉ có giao diện soạn quiz (teacher)', () => {
-      const u = user([]);
-      expect(modesFor(u)).toEqual(['teacher']);
-    });
-
-    it('Người học trong tổ chức có thêm giao diện Người học', () => {
-      expect(modesFor(user([{ orgId: ORG_A, role: 'LEARNER' }]))).toEqual([
-        'teacher',
-        'learner',
-      ]);
-    });
-
-    it('Giảng viên có giao diện teacher', () => {
-      expect(modesFor(user([{ orgId: ORG_A, role: 'TEACHER' }]))).toEqual([
-        'teacher',
-      ]);
-    });
+    it.each([
+      ['không thuộc tổ chức nào', []],
+      ['là Người học ở một tổ chức', [{ orgId: ORG_A, role: 'LEARNER' }]],
+      ['là Giảng viên ở một tổ chức', [{ orgId: ORG_A, role: 'TEACHER' }]],
+    ] as [string, AuthUser['memberships']][])(
+      'tài khoản thường %s có cả giao diện dạy và học',
+      (_name, memberships) => {
+        expect(modesFor(user(memberships))).toEqual(['teacher', 'learner']);
+      },
+    );
 
     it('tài khoản quản trị thuần chỉ có giao diện Quản trị', () => {
       const u = user([{ orgId: ORG_A, role: 'ADMIN' }]);
@@ -160,41 +154,25 @@ describe('org-access (RB-31, RB-43, RB-44, RB-46) [SCRUM-61]', () => {
     });
   });
 
-  describe('requireTeacherRole (RB-46)', () => {
-    it('cho phép khi có vai trò TEACHER trong tổ chức được chỉ định', () => {
-      const u = user([{ orgId: ORG_A, role: 'TEACHER' }]);
-      expect(() => requireTeacherRole(u, ORG_A)).not.toThrow();
-      expect(() => requireTeacherRole(u)).not.toThrow();
+  describe('requireClassAccess (RB-43, RB-46, RB-123)', () => {
+    it('cho mọi tài khoản thường, không xét vai trò trong tổ chức', () => {
+      for (const memberships of [
+        [],
+        [{ orgId: ORG_A, role: 'LEARNER' as const }],
+        [{ orgId: ORG_B, role: 'TEACHER' as const }],
+      ]) {
+        expect(() => requireClassAccess(user(memberships))).not.toThrow();
+        expect(() =>
+          requireClassAccess(user(memberships), ORG_A),
+        ).not.toThrow();
+      }
     });
 
-    it('từ chối khi không có vai trò TEACHER ở tổ chức yêu cầu', () => {
-      const u = user([{ orgId: ORG_A, role: 'TEACHER' }]);
-      expect(() => requireTeacherRole(u, ORG_B)).toThrow(
-        expect.objectContaining({ code: 'ORG_ROLE_REQUIRED' }),
+    it('chặn tài khoản quản trị tổ chức bằng REGULAR_ACCOUNT_ONLY', () => {
+      const admin = user([{ orgId: ORG_A, role: 'ADMIN' }]);
+      expect(() => requireClassAccess(admin, ORG_A)).toThrow(
+        expect.objectContaining({ code: 'REGULAR_ACCOUNT_ONLY' }),
       );
-    });
-
-    it('từ chối tài khoản ngoài tổ chức', () => {
-      const u = user([]);
-      expect(() => requireTeacherRole(u)).toThrow(AppError);
-    });
-  });
-
-  describe('requireLearnerRole (RB-46)', () => {
-    it('cho phép khi có vai trò LEARNER trong tổ chức', () => {
-      const u = user([{ orgId: ORG_A, role: 'LEARNER' }]);
-      expect(() => requireLearnerRole(u, ORG_A)).not.toThrow();
-      expect(() => requireLearnerRole(u)).not.toThrow();
-    });
-
-    it('từ chối khi chỉ là TEACHER hoặc không thuộc tổ chức', () => {
-      const teacher = user([{ orgId: ORG_A, role: 'TEACHER' }]);
-      expect(() => requireLearnerRole(teacher, ORG_A)).toThrow(
-        expect.objectContaining({ code: 'ORG_ROLE_REQUIRED' }),
-      );
-
-      const guest = user([]);
-      expect(() => requireLearnerRole(guest)).toThrow(AppError);
     });
   });
 
@@ -288,41 +266,30 @@ describe('org-access (RB-31, RB-43, RB-44, RB-46) [SCRUM-61]', () => {
       });
     };
 
-    it('require* theo tổ chức bị khoá ném ORG_SUSPENDED trước khi kiểm vai trò', () => {
+    it('require* theo tổ chức bị khoá ném ORG_SUSPENDED', () => {
       const u = suspendedUser([], [{ orgId: ORG_A, role: 'TEACHER' }]);
-      expectSuspended(() => requireTeacherRole(u, ORG_A));
-      // Kể cả vai trò khác ở tổ chức bị khoá: báo khoá, không báo thiếu vai trò.
-      expectSuspended(() => requireLearnerRole(u, ORG_A));
+      expectSuspended(() => requireClassAccess(u, ORG_A));
       expectSuspended(() => requireAdminOf(u, ORG_A));
       expectSuspended(() => requireOrgNotSuspended(u, ORG_A));
       expect(isOrgSuspended(u, ORG_A)).toBe(true);
     });
 
+    it('chủ lớp không có dòng thành viên vẫn bị chặn khi chỗ chứa của lớp bị khoá (RB-124)', () => {
+      const owner: AuthUser = { ...user([]), suspendedOrgIds: [ORG_A] };
+      expectSuspended(() => requireClassAccess(owner, ORG_A));
+      expect(() => requireClassAccess(owner)).not.toThrow();
+    });
+
     it('tổ chức khác không bị khoá vẫn dùng bình thường', () => {
-      const u = suspendedUser(
-        [{ orgId: ORG_B, role: 'TEACHER' }],
-        [{ orgId: ORG_A, role: 'TEACHER' }],
-      );
-      expect(() => requireTeacherRole(u, ORG_B)).not.toThrow();
-      expect(() => requireTeacherRole(u)).not.toThrow();
+      const u = suspendedUser([], [{ orgId: ORG_A, role: 'TEACHER' }]);
+      expect(() => requireClassAccess(u, ORG_B)).not.toThrow();
+      expect(() => requireClassAccess(u)).not.toThrow();
       expect(isOrgSuspended(u, ORG_B)).toBe(false);
       expect(() => requireOrgNotSuspended(u, ORG_B)).not.toThrow();
     });
 
-    it('không chỉ định tổ chức: chỉ có vai trò ở tổ chức bị khoá thì ORG_SUSPENDED', () => {
-      const learner = suspendedUser([], [{ orgId: ORG_A, role: 'LEARNER' }]);
-      expectSuspended(() => requireLearnerRole(learner));
-      // Không có vai trò Giảng viên ở đâu cả: lỗi thiếu vai trò như cũ.
-      expect(() => requireTeacherRole(learner)).toThrow(
-        expect.objectContaining({ code: 'ORG_ROLE_REQUIRED' }),
-      );
-    });
-
-    it('người ngoài tổ chức bị khoá vẫn nhận lỗi vai trò, không biết tổ chức bị khoá', () => {
+    it('người ngoài tổ chức bị khoá nhận lỗi quản trị, không biết tổ chức bị khoá', () => {
       const outsider = user([{ orgId: ORG_B, role: 'TEACHER' }]);
-      expect(() => requireTeacherRole(outsider, ORG_A)).toThrow(
-        expect.objectContaining({ code: 'ORG_ROLE_REQUIRED' }),
-      );
       expect(() => requireAdminOf(outsider, ORG_A)).toThrow(
         expect.objectContaining({ code: 'ADMIN_ACCOUNT_ONLY' }),
       );

@@ -607,7 +607,7 @@ export class PaperSheetsService implements OnModuleInit, OnModuleDestroy {
         'PAPER_EXAM_NOT_FOUND',
         'Không tìm thấy bài kiểm tra giấy.',
       );
-    this.policy.assertTeacherIn(user, exam.classroom.orgId);
+    this.policy.assertRegular(user, exam.classroom.orgId);
     this.policy.assertOwner(user, exam);
     return exam;
   }
@@ -620,7 +620,7 @@ export class PaperSheetsService implements OnModuleInit, OnModuleDestroy {
     const sheet = await this.repo.findSheetById(sheetId);
     if (!sheet)
       throw new AppError('PAPER_SHEET_NOT_FOUND', 'Không tìm thấy phiếu.');
-    this.policy.assertTeacherIn(user, sheet.exam.classroom.orgId);
+    this.policy.assertRegular(user, sheet.exam.classroom.orgId);
     this.policy.assertOwner(user, sheet.exam);
     return sheet;
   }

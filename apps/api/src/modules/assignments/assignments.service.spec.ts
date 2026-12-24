@@ -170,12 +170,23 @@ describe('AssignmentsService', () => {
   });
 
   describe('policy (mẫu đã làm)', () => {
-    it('giao bài cần vai trò Giảng viên trong tổ chức (RB-46)', async () => {
+    it('giao bài: mọi tài khoản thường, chặn tài khoản quản trị và chỗ chứa bị khoá (RB-43, RB-46, RB-116)', async () => {
       const { policy } = await setup();
       expect(() => policy.assertCanAssign(HA, ORG)).not.toThrow();
-      expect(thrownBy(() => policy.assertCanAssign(MINH, ORG))).toMatchObject({
-        code: 'ORG_ROLE_REQUIRED',
-      });
+      expect(() => policy.assertCanAssign(MINH, ORG)).not.toThrow();
+      expect(
+        thrownBy(() =>
+          policy.assertCanAssign({ ...HA, kind: 'ORG_ADMIN' }, ORG),
+        ),
+      ).toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
+      expect(
+        thrownBy(() =>
+          policy.assertCanAssign(
+            { ...HA, memberships: [], suspendedOrgIds: [ORG] },
+            ORG,
+          ),
+        ),
+      ).toMatchObject({ code: 'ORG_SUSPENDED' });
     });
 
     it('chỉ người làm xem được lượt của mình (RB-19)', async () => {
@@ -527,7 +538,7 @@ describe('AssignmentsService', () => {
     );
   });
 
-  it('theo dõi bài lớp chặn chủ bài đã mất vai trò Giảng viên (ORG_ROLE_REQUIRED)', async () => {
+  it('chủ bài lớp đã mất vai trò Giảng viên vẫn theo dõi được (RB-46, AC-73)', async () => {
     const { service, repo } = await setup();
     repo.findWithProgress.mockResolvedValue({
       id: 'assignment',
@@ -547,12 +558,12 @@ describe('AssignmentsService', () => {
       ...HA,
       memberships: [{ orgId: ORG, role: 'LEARNER' as const }],
     };
-    await expect(service.get(learner, 'assignment')).rejects.toMatchObject({
-      code: 'ORG_ROLE_REQUIRED',
+    await expect(service.get(learner, 'assignment')).resolves.toMatchObject({
+      id: 'assignment',
     });
   });
 
-  it('đóng bài lớp chặn chủ bài đã mất vai trò Giảng viên (ORG_ROLE_REQUIRED)', async () => {
+  it('đóng bài lớp chặn khi chỗ chứa của lớp bị khoá (ORG_SUSPENDED, RB-116)', async () => {
     const { service, repo } = await setup();
     repo.findById.mockResolvedValue({
       id: 'assignment',
@@ -566,12 +577,9 @@ describe('AssignmentsService', () => {
       closedAt: null,
       classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
     } as AssignmentRecord);
-    const learner = {
-      ...HA,
-      memberships: [{ orgId: ORG, role: 'LEARNER' as const }],
-    };
-    await expect(service.close(learner, 'assignment')).rejects.toMatchObject({
-      code: 'ORG_ROLE_REQUIRED',
+    const owner = { ...HA, memberships: [], suspendedOrgIds: [ORG] };
+    await expect(service.close(owner, 'assignment')).rejects.toMatchObject({
+      code: 'ORG_SUSPENDED',
     });
     expect(repo.closeWithAttempts).not.toHaveBeenCalled();
   });
@@ -818,7 +826,7 @@ describe('AssignmentsService', () => {
     expect(repo.startAttempt).toHaveBeenCalled();
   });
 
-  it('bài theo lớp: thiếu vai trò Người học báo ORG_ROLE_REQUIRED trước, có vai trò mà ngoài danh sách báo NOT_A_RECIPIENT (RB-22, RB-46)', async () => {
+  it('bài theo lớp: tài khoản quản trị báo REGULAR_ACCOUNT_ONLY, tài khoản thường ngoài danh sách báo NOT_A_RECIPIENT (RB-22, RB-43)', async () => {
     const { service, repo } = await setup();
     const admin: AuthUser = {
       ...MINH,
@@ -845,7 +853,7 @@ describe('AssignmentsService', () => {
 
     await expect(
       service.startAttempt(admin, 'assignment'),
-    ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
+    ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
     await expect(
       service.startAttempt(MINH, 'assignment'),
     ).rejects.toMatchObject({ code: 'NOT_A_RECIPIENT' });
@@ -2195,18 +2203,15 @@ describe('SCRUM-50: tiến độ lớp theo danh sách đã giao', () => {
   );
 
   it.each([
-    [MINH, 'ORG_ROLE_REQUIRED'],
+    [MINH, 'NOT_OWNER'],
     [{ ...HA, id: 'other-teacher' }, 'NOT_OWNER'],
-  ] as const)(
-    'người không có vai trò hoặc không phải chủ bài bị chặn ($id)',
-    async (user, code) => {
-      const { service, repo } = await setup();
-      repo.findWithProgress.mockResolvedValue(fixture());
-      await expect(service.get(user, assignmentId)).rejects.toMatchObject({
-        code,
-      });
-    },
-  );
+  ] as const)('không phải chủ bài bị chặn ($id)', async (user, code) => {
+    const { service, repo } = await setup();
+    repo.findWithProgress.mockResolvedValue(fixture());
+    await expect(service.get(user, assignmentId)).rejects.toMatchObject({
+      code,
+    });
+  });
 
   it('danh sách rỗng trả 0%, không chia cho 0 hoặc tự sinh lượt', async () => {
     const { service, repo } = await setup();
@@ -2405,7 +2410,7 @@ describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', 
       .map(([, event]) => event.action);
   }
 
-  it('không có bài thì ASSIGNMENT_NOT_FOUND; mất vai trò Giảng viên thì ORG_ROLE_REQUIRED; không phải chủ bài thì NOT_OWNER (403)', async () => {
+  it('không có bài thì ASSIGNMENT_NOT_FOUND; không phải chủ bài thì NOT_OWNER (403)', async () => {
     const { service, repo, events } = await setup();
     repo.findById.mockResolvedValue(null);
     await expect(
@@ -2415,7 +2420,7 @@ describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', 
     repo.findById.mockResolvedValue(record(progress()));
     await expect(
       service.update(MINH, assignmentId, { status: 'OPEN' }),
-    ).rejects.toMatchObject({ status: 403, code: 'ORG_ROLE_REQUIRED' });
+    ).rejects.toMatchObject({ status: 403, code: 'NOT_OWNER' });
     for (const dto of [
       { title: 'CSC10003 · Tên mới' },
       { status: 'OPEN' as const },
@@ -2874,7 +2879,7 @@ describe('AssignmentsService.addAcceptedAnswer thêm đáp án rồi chấm lạ
     ...patch,
   });
 
-  it('không có bài thì ASSIGNMENT_NOT_FOUND; ORG_ROLE_REQUIRED; không phải chủ bài thì NOT_OWNER', async () => {
+  it('không có bài thì ASSIGNMENT_NOT_FOUND; không phải chủ bài thì NOT_OWNER', async () => {
     const { service, repo } = await setup();
     repo.findById.mockResolvedValueOnce(null);
     await expect(
@@ -2884,7 +2889,7 @@ describe('AssignmentsService.addAcceptedAnswer thêm đáp án rồi chấm lạ
     repo.findById.mockResolvedValue(recordOf([fillIn()]));
     await expect(
       service.addAcceptedAnswer(MINH, assignmentId, 0, { answer: 'log n' }),
-    ).rejects.toMatchObject({ code: 'ORG_ROLE_REQUIRED' });
+    ).rejects.toMatchObject({ code: 'NOT_OWNER' });
 
     const otherTeacher: AuthUser = {
       ...HA,

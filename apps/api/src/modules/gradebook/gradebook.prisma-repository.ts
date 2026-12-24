@@ -55,13 +55,17 @@ export class GradebookPrismaRepository implements GradebookRepository {
       orderBy: { accountId: 'asc' },
     });
     return members
-      .map(({ accountId, account, removedAt }) => ({
-        accountId,
-        name: account.name,
-        studentId: account.memberships[0]?.studentId ?? null,
-        activated: account.memberships[0]?.status === 'JOINED',
-        left: removedAt !== null || account.memberships[0]?.removedAt != null,
-      }))
+      .map(({ accountId, account, removedAt }) => {
+        // org_members chỉ là danh bạ (MSSV, kích hoạt): người vào lớp bằng mã có thể không có dòng nào (RB-46).
+        const entry = account.memberships[0];
+        return {
+          accountId,
+          name: account.name,
+          studentId: entry?.studentId ?? null,
+          activated: !entry || !!entry.removedAt || entry.status === 'JOINED',
+          left: removedAt !== null,
+        };
+      })
       .sort((a, b) => {
         if (a.studentId === null && b.studentId !== null) return 1;
         if (a.studentId !== null && b.studentId === null) return -1;

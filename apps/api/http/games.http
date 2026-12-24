@@ -1,5 +1,5 @@
 # Trò chơi lớp học trình chiếu (E14, F42, F43). Đặc tả: docs/backend/games.md, BRD v1.0 RB-83 đến RB-86.
-# Chạy "loginTeacher" (Nguyễn Thu Hà, Giảng viên trong tổ chức HCMUS) trước.
+# Chạy "loginTeacher" (Nguyễn Thu Hà) trước.
 # Cẩn thận: database dùng chung cả nhóm. Các request sửa, xoá dùng trò chơi mới tạo ở "createKeyword" hay "createPicture".
 
 @teacherEmail = ha.nt@hcmus.edu.vn

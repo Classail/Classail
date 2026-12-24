@@ -218,33 +218,10 @@ export class SupabaseJwtGuard implements CanActivate {
     accountId: string,
     allowOAuthActivation = false,
   ): Promise<AuthUser> {
-    const account = await this.prisma.db.account.findUnique({
-      where: { id: accountId },
-      select: {
-        id: true,
-        kind: true,
-        email: true,
-        name: true,
-        termsVersion: true,
-        deletedAt: true,
-        activeOrgId: true,
-        isPlatformAdmin: true,
-        suspendedAt: true,
-        memberships: {
-          where: {
-            status: { in: ['JOINED', 'INACTIVE'] },
-            removedAt: null,
-          },
-          select: {
-            orgId: true,
-            role: true,
-            status: true,
-            expiresAt: true,
-            org: { select: { suspendedAt: true } },
-          },
-        },
-      },
-    });
+    const [account, suspendedSpaces] = await Promise.all([
+      this.findAccount(accountId),
+      this.findSuspendedSpaces(accountId),
+    ]);
     if (!account)
       throw new AppError(
         'UNAUTHENTICATED',
@@ -284,26 +261,82 @@ export class SupabaseJwtGuard implements CanActivate {
         'UNAUTHENTICATED',
         'Tài khoản chưa được kích hoạt. Hãy dùng liên kết kích hoạt trong email.',
       );
+    // Không gian cá nhân của chủ lớp chỉ là danh bạ sinh viên, không phải tổ chức đã tham gia (RB-122, ADR-0015).
+    const joinedOrgs = joined.filter((m) => m.org.kind === 'ENTERPRISE');
     // Tổ chức bị quản trị nền tảng tạm khoá (RB-116): bỏ khỏi memberships, ghi vào suspendedOrgIds và
-    // suspendedMemberships để requireAdminOf, requireTeacherRole, requireLearnerRole ném 403 ORG_SUSPENDED.
-    const memberships = joined
+    // suspendedMemberships để requireAdminOf, requireClassAccess ném 403 ORG_SUSPENDED.
+    const memberships = joinedOrgs
       .filter((m) => !m.org.suspendedAt)
       .map(({ orgId, role }) => ({ orgId, role }));
-    const suspendedMemberships = joined
+    const suspendedMemberships = joinedOrgs
       .filter((m) => m.org.suspendedAt)
       .map(({ orgId, role }) => ({ orgId, role }));
+    const suspendedOrgIds = [
+      ...new Set([
+        ...suspendedMemberships.map((m) => m.orgId),
+        ...suspendedSpaces.map((org) => org.id),
+      ]),
+    ];
     const user: AuthUser = {
       ...profile,
       mustAcceptTerms: termsVersion !== LEGAL_TERMS_VERSION,
       memberships,
       ...(canActivate ? { hasInactiveMemberships: true } : {}),
-      ...(suspendedMemberships.length
-        ? {
-            suspendedOrgIds: suspendedMemberships.map((m) => m.orgId),
-            suspendedMemberships,
-          }
-        : {}),
+      ...(suspendedOrgIds.length ? { suspendedOrgIds } : {}),
+      ...(suspendedMemberships.length ? { suspendedMemberships } : {}),
     };
     return user;
+  }
+
+  private findAccount(accountId: string) {
+    return this.prisma.db.account.findUnique({
+      where: { id: accountId },
+      select: {
+        id: true,
+        kind: true,
+        email: true,
+        name: true,
+        termsVersion: true,
+        deletedAt: true,
+        activeOrgId: true,
+        isPlatformAdmin: true,
+        suspendedAt: true,
+        memberships: {
+          where: {
+            status: { in: ['JOINED', 'INACTIVE'] },
+            removedAt: null,
+          },
+          select: {
+            orgId: true,
+            role: true,
+            status: true,
+            expiresAt: true,
+            org: { select: { kind: true, suspendedAt: true } },
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Chỗ chứa đang bị khoá (RB-116, RB-124) của lớp người gọi làm chủ hay đang học, kể cả không gian cá nhân của họ:
+   * quyền trên lớp không cần dòng org_members nên không suy ra được từ memberships.
+   */
+  private findSuspendedSpaces(accountId: string) {
+    return this.prisma.db.organization.findMany({
+      where: {
+        suspendedAt: { not: null },
+        OR: [
+          { ownerId: accountId },
+          { classes: { some: { ownerId: accountId } } },
+          {
+            classes: {
+              some: { members: { some: { accountId, removedAt: null } } },
+            },
+          },
+        ],
+      },
+      select: { id: true },
+    });
   }
 }

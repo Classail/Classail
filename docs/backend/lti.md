@@ -57,7 +57,7 @@ Hai bên trao đổi giá trị: quản trị LMS dán địa chỉ của Classa
 Giá trị Canvas và Blackboard ở đây lấy từ tài liệu công khai của hai hãng, chưa thử trên hệ thống thật; luôn kiểm lại theo trang cấu hình của LMS.
 
 - **Tên miền email**: chỉ email thuộc các tên miền này (kể cả tên miền con) được ghép hoặc tạo tài khoản; ví dụ `hcmus.edu.vn` nhận cả `fit.hcmus.edu.vn`, `student.hcmus.edu.vn`.
-- **Tổ chức nhận người học** (tuỳ chọn): người học mở bài giao bằng link từ LMS được thêm vào tổ chức này với vai trò Người học. Bài theo lớp thì luôn vào tổ chức của lớp.
+- **Tổ chức nhận người học** (tuỳ chọn): người học mở bài giao bằng link từ LMS được thêm vào tổ chức này với vai trò Người học. Bài theo lớp của tổ chức thì vào tổ chức của lớp; lớp trong không gian cá nhân thì chỉ vào lớp, không thêm vào tổ chức nào.
 
 Một LMS dùng nhiều Client ID (ví dụ hai tool trên cùng Moodle) thì khai báo hai dòng; cặp (Platform ID, Client ID) là duy nhất.
 

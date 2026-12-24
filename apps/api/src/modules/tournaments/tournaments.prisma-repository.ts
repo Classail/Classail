@@ -135,18 +135,19 @@ export class TournamentsPrismaRepository implements TournamentsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async listVisible(query: {
-    orgId: string;
+    orgId: string | null;
     viewerId: string;
     classId?: string;
   }): Promise<TournamentListItem[]> {
     const rows = await this.prisma.db.tournament.findMany({
       where: {
-        orgId: query.orgId,
         ...(query.classId ? { scope: 'CLASS', classId: query.classId } : {}),
         OR: [
-          { scope: 'ORG' },
-          { ownerId: query.viewerId },
-          { hosts: { some: { accountId: query.viewerId } } },
+          ...(query.orgId
+            ? [{ scope: 'ORG' as const, orgId: query.orgId }]
+            : []),
+          { scope: 'CLASS', ownerId: query.viewerId },
+          { scope: 'CLASS', hosts: { some: { accountId: query.viewerId } } },
           { scope: 'CLASS', classroom: { ownerId: query.viewerId } },
           {
             scope: 'CLASS',

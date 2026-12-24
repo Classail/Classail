@@ -1,22 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import type { Id } from '@classail/contracts';
 import {
+  requireClassAccess,
   requireOwner,
-  requireTeacherRole,
 } from '../../common/access/org-access';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import type { EssayExam } from '../../generated/prisma/client';
 
-/** Quyền với bài tự luận (BR-TEA-15, RB-46, RB-75): Giảng viên trong tổ chức của lớp, chỉ chủ bài thao tác. */
+/** Quyền với bài tự luận (BR-TEA-15, RB-46, RB-75): chủ lớp tạo bài, chỉ chủ bài thao tác; không xét vai trò tổ chức. */
 @Injectable()
 export class EssayExamsPolicy {
-  assertTeacherIn(user: AuthUser, orgId: Id): void {
-    requireTeacherRole(user, orgId);
-  }
-
-  assertTeacherRole(user: AuthUser): void {
-    requireTeacherRole(user);
+  assertRegular(user: AuthUser, orgId?: Id): void {
+    requireClassAccess(user, orgId);
   }
 
   assertOwner(user: AuthUser, exam: Pick<EssayExam, 'ownerId'>): void {

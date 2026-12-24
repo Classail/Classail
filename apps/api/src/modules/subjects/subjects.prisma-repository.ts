@@ -3,6 +3,7 @@ import type { Semester } from '@classail/contracts';
 import { Prisma } from '../../generated/prisma/client';
 import type { Classroom, Subject } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { ensurePersonalSpace } from '../classes/classes.prisma-repository';
 import type {
   AssignedClass,
   NewSubject,
@@ -18,6 +19,10 @@ import type {
 @Injectable()
 export class SubjectsPrismaRepository implements SubjectsRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  ensurePersonalSpace(owner: { id: string; name: string }): Promise<string> {
+    return ensurePersonalSpace(this.prisma.db, owner);
+  }
 
   private readonly contentInclude = {
     _count: { select: { classes: true, quizzes: true } },
@@ -49,7 +54,6 @@ export class SubjectsPrismaRepository implements SubjectsRepository {
   ): Promise<{ items: SubjectListItem[]; total: number }> {
     const where = {
       ownerId: filter.ownerId,
-      orgId: filter.orgId,
       archivedAt:
         filter.archived === undefined
           ? undefined

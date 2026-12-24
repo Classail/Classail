@@ -79,7 +79,7 @@ export default function Tournaments() {
         .filter((c) => !c.archived)
         .map((c) => ({ id: c.id, label: c.name }));
     },
-    { enabled: !!me?.activeOrgId },
+    { enabled: !!me },
   );
 
   const visible = q.data ?? [];

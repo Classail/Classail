@@ -63,7 +63,7 @@ const NOTICE: Record<
     }),
     classMemberAdded: (e) => ({
       title: `Bạn được thêm vào lớp ${e.className}`,
-      text: `Giảng viên ${e.teacherName} đã thêm bạn vào lớp ${e.className} thuộc ${e.orgName}.`,
+      text: `Giảng viên ${e.teacherName} đã thêm bạn vào lớp ${e.className}${e.orgName ? ` thuộc ${e.orgName}` : ''}.`,
     }),
     essayAiBudgetReached: (e) => ({
       title: `AI dừng gợi ý: ${e.examTitle}`,
@@ -90,7 +90,7 @@ const NOTICE: Record<
     }),
     classMemberAdded: (e) => ({
       title: `You were added to class ${e.className}`,
-      text: `Teacher ${e.teacherName} added you to class ${e.className} at ${e.orgName}.`,
+      text: `Teacher ${e.teacherName} added you to class ${e.className}${e.orgName ? ` at ${e.orgName}` : ''}.`,
     }),
     essayAiBudgetReached: (e) => ({
       title: `AI suggestions stopped: ${e.examTitle}`,

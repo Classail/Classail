@@ -160,15 +160,15 @@ const classroom = (patch = {}) =>
   }) as never;
 
 describe('EssayExamsService', () => {
-  it('chặn chủ bài đã mất vai trò Giảng viên trong tổ chức (ORG_ROLE_REQUIRED)', async () => {
+  it('chủ bài đã mất vai trò Giảng viên vẫn mở được (RB-46, AC-73)', async () => {
     const { service, repo } = await setup();
     repo.findExamById.mockResolvedValue(examRow());
     const learner = {
       ...HA,
       memberships: [{ orgId: HCMUS, role: 'LEARNER' as const }],
     };
-    await expect(service.get(learner, EXAM_ID)).rejects.toMatchObject({
-      code: 'ORG_ROLE_REQUIRED',
+    await expect(service.get(learner, EXAM_ID)).resolves.toMatchObject({
+      id: EXAM_ID,
     });
   });
   describe('create', () => {

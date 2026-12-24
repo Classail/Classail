@@ -4,55 +4,55 @@ Mô-đun gồm giao bài cho lớp hoặc bằng link, vòng đời MỞ → Đ�
 
 ## Tóm tắt
 
-| Mã         | Tên                                                              | Đối chiếu                                        | Ưu tiên | Mức      | Tự động  |
-| ---------- | ---------------------------------------------------------------- | ------------------------------------------------ | ------- | -------- | -------- |
-| TC-ASG-001 | Giao bài cho lớp chụp danh sách được giao                        | BR-TEA-07, RB-22, RB-30, BR-04, BR-10, BR-CLS-03 | P1      | API e2e  | Đã có    |
-| TC-ASG-002 | Giao bằng link, người bắt đầu được thêm vào danh sách            | BR-TEA-07, RB-11, RB-46                          | P2      | API e2e  | Đã có    |
-| TC-ASG-003 | Giao bài bị từ chối khi quiz hoặc lớp không hợp lệ               | RB-03, RB-19, RB-21, RB-24, BR-CLS-03            | P1      | API e2e  | Ứng viên |
-| TC-ASG-004 | Thiếu vai trò thì không giao bài, không làm bài                  | RB-46, RB-43, BR-TEA-07                          | P1      | API e2e  | Ứng viên |
-| TC-ASG-005 | Giao lại cùng quiz tạo hoạt động độc lập                         | RB-11                                            | P2      | API e2e  | Ứng viên |
-| TC-ASG-006 | Danh sách được giao chốt lúc giao, đổi lớp không đổi bài cũ      | AC-12, RB-22, RB-23                              | P1      | API e2e  | Ứng viên |
-| TC-ASG-007 | Sửa và xuất bản lại quiz không đổi bài đã giao                   | AC-08, BR-07, RB-04                              | P1      | API e2e  | Ứng viên |
-| TC-ASG-008 | Vào link khi chưa đăng nhập, đăng nhập rồi quay lại đúng bài     | AC-04, BR-LRN-02                                 | P1      | Web e2e  | Ứng viên |
-| TC-ASG-009 | Bắt đầu lặp vẫn ra một lượt, không có đáp án đúng                | AC-04, RB-11, BR-LRN-03                          | P1      | API e2e  | Đã có    |
-| TC-ASG-010 | Hai thiết bị bắt đầu và nộp cùng lúc vẫn một lượt                | AC-04, RB-11, RB-14, NFR-03                      | P1      | API e2e  | Ứng viên |
-| TC-ASG-011 | Lưu theo version, bỏ chọn, mở lại ở thiết bị khác                | AC-04, RB-13, BR-LRN-04                          | P1      | API e2e  | Đã có    |
-| TC-ASG-012 | Lưu câu trả lời sai định dạng bị từ chối, không ghi              | RB-02, RB-13                                     | P2      | API e2e  | Ứng viên |
-| TC-ASG-013 | Màn làm bài: trạng thái lưu, xung đột thiết bị, mất mạng         | BR-LRN-04, RB-13, NFR-03                         | P2      | Web e2e  | Một phần |
-| TC-ASG-014 | Người ngoài danh sách bài lớp không bắt đầu được                 | RB-22, RB-19                                     | P1      | API e2e  | Đã có    |
-| TC-ASG-015 | Sinh viên chưa kích hoạt được giao, kích hoạt rồi làm được       | RB-59, RB-15                                     | P2      | API e2e  | Ứng viên |
-| TC-ASG-016 | Xác nhận nộp và cảnh báo câu trống                               | BR-LRN-05, RB-14                                 | P2      | Web e2e  | Một phần |
-| TC-ASG-017 | Nộp khoá sửa, nộp lặp trả cùng lượt                              | AC-05, RB-14, BR-LRN-05, BR-04                   | P1      | API e2e  | Đã có    |
-| TC-ASG-018 | Đã nộp thì chờ công bố, chưa thấy điểm                           | AC-05, RB-16, BR-LRN-06                          | P1      | Unit     | Đã có    |
-| TC-ASG-019 | Đóng bài chốt lượt đang làm, không tạo điểm 0                    | AC-05, RB-12, RB-15, RB-30                       | P1      | API e2e  | Đã có    |
-| TC-ASG-020 | Sau khi đóng không nhận đáp án, lượt cũ vẫn mở được              | AC-06, RB-20, RB-11                              | P1      | API e2e  | Đã có    |
-| TC-ASG-021 | Đóng trùng lúc lưu, nộp hoặc đóng khác                           | AC-06, RB-20, NFR-03                             | P1      | API e2e  | Ứng viên |
-| TC-ASG-022 | Giảng viên đóng bài trên trang theo dõi                          | BR-TEA-07, RB-15                                 | P2      | Web e2e  | Ứng viên |
-| TC-ASG-023 | Màn người học khi bài đã đóng                                    | BR-LRN-06, RB-15                                 | P2      | Web e2e  | Ứng viên |
-| TC-ASG-024 | Quiz 5 câu 3 đúng, 1 sai, 1 trống cho 300 điểm, 60%              | AC-07, BR-05, RB-17, RB-18                       | P1      | Unit     | Đã có    |
-| TC-ASG-025 | Kết quả sau công bố phân biệt tự nộp và bị chốt                  | RB-15, RB-16, BR-LRN-07                          | P1      | API e2e  | Đã có    |
-| TC-ASG-026 | Chấm các dạng câu khác ở bài tự làm                              | AC-19, RB-02b, RB-02d, RB-17a                    | P1      | API e2e  | Ứng viên |
-| TC-ASG-027 | Không lộ đáp án trong phản hồi người học trước công bố           | NFR-02, RB-16                                    | P1      | API e2e  | Đã có    |
-| TC-ASG-028 | Giải thích đáp án không có khi đang làm bài                      | AC-42, RB-103, RB-16                             | P1      | API e2e  | Ứng viên |
-| TC-ASG-029 | Giải thích hiện cạnh đáp án đúng sau khi đóng bài                | AC-42, BR-24, RB-103, RB-04                      | P2      | API e2e  | Ứng viên |
-| TC-ASG-030 | Đổi ID không đọc hay sửa được lượt và bài của người khác         | AC-08, RB-19, NFR-02                             | P1      | API e2e  | Đã có    |
-| TC-ASG-031 | Thêm đáp án chấp nhận cho bài đã đóng rồi chấm lại               | AC-43, BR-25, RB-104                             | P1      | API e2e  | Ứng viên |
-| TC-ASG-032 | Đáp án trùng theo cách so của câu bị từ chối                     | AC-43, RB-104, RB-02d                            | P2      | API e2e  | Ứng viên |
-| TC-ASG-033 | Thêm đáp án: sai dạng câu, sai đầu vào, sai quyền                | AC-43, RB-104, RB-19                             | P2      | API e2e  | Ứng viên |
-| TC-ASG-034 | Chấm lại: báo người tăng điểm, bài còn mở không báo, ghi nhật ký | AC-43, RB-104, RB-16, RB-69                      | P2      | API e2e  | Ứng viên |
-| TC-ASG-035 | Đổi tên bài đã giao                                              | AC-44, BR-26, RB-105                             | P2      | API e2e  | Ứng viên |
-| TC-ASG-036 | Sửa bài đã giao: đầu vào sai, lớp lưu trữ, gọi lặp               | RB-105, RB-24, RB-19                             | P2      | API e2e  | Ứng viên |
-| TC-ASG-037 | Mở lại bài đã đóng                                               | AC-44, RB-105, RB-16, RB-11                      | P1      | API e2e  | Ứng viên |
-| TC-ASG-038 | Đóng lại sau khi mở lại thì công bố lại                          | AC-44, RB-105, RB-16                             | P2      | API e2e  | Ứng viên |
-| TC-ASG-039 | Nhật ký giao, sửa, mở lại, đóng bài                              | RB-69, NFR-07                                    | P2      | API e2e  | Ứng viên |
-| TC-ASG-040 | Trang theo dõi: trạng thái từng người và tỷ lệ hoàn tất          | AC-12, RB-30, BR-TEA-07, BR-10, BR-CLS-04        | P1      | Unit     | Đã có    |
-| TC-ASG-041 | Trang chính và Lịch sử của người học                             | BR-LRN-06, BR-LRN-07, RB-16, RB-30               | P2      | Unit     | Đã có    |
-| TC-ASG-042 | Hoạt động và danh sách bài đã giao                               | BR-TEA-08, BR-TEA-07, RB-30                      | P2      | Unit     | Đã có    |
-| TC-ASG-043 | Báo cáo và CSV bài giao chỉ sau khi đóng                         | BR-TEA-08, BR-06, RB-30, AC-12                   | P1      | API e2e  | Đã có    |
-| TC-ASG-044 | Thời gian lưu và nộp dưới tải                                    | NFR-01, NFR-17                                   | P2      | Kiểm tay | Kiểm tay |
-| TC-ASG-045 | Làm bài ở màn 360px và bằng bàn phím                             | NFR-05, BR-LRN-04                                | P2      | Kiểm tay | Kiểm tay |
-| TC-ASG-046 | Sắp xếp và ghép cặp sai một vị trí là sai                        | AC-19, RB-02e, RB-02f, RB-17a                    | P1      | API e2e  | Ứng viên |
-| TC-ASG-047 | Hoạt động mở trước v0.7 vẫn xem được báo cáo                     | AC-19, RB-02, BR-TEA-08                          | P2      | API e2e  | Ứng viên |
+| Mã         | Tên                                                                | Đối chiếu                                        | Ưu tiên | Mức      | Tự động  |
+| ---------- | ------------------------------------------------------------------ | ------------------------------------------------ | ------- | -------- | -------- |
+| TC-ASG-001 | Giao bài cho lớp chụp danh sách được giao                          | BR-TEA-07, RB-22, RB-30, BR-04, BR-10, BR-CLS-03 | P1      | API e2e  | Đã có    |
+| TC-ASG-002 | Giao bằng link, người bắt đầu được thêm vào danh sách              | BR-TEA-07, RB-11, RB-46                          | P2      | API e2e  | Đã có    |
+| TC-ASG-003 | Giao bài bị từ chối khi quiz hoặc lớp không hợp lệ                 | RB-03, RB-19, RB-21, RB-24, BR-CLS-03            | P1      | API e2e  | Ứng viên |
+| TC-ASG-004 | Quyền giao bài, làm bài của tài khoản thường và tài khoản quản trị | RB-46, RB-43, BR-TEA-07                          | P1      | API e2e  | Ứng viên |
+| TC-ASG-005 | Giao lại cùng quiz tạo hoạt động độc lập                           | RB-11                                            | P2      | API e2e  | Ứng viên |
+| TC-ASG-006 | Danh sách được giao chốt lúc giao, đổi lớp không đổi bài cũ        | AC-12, RB-22, RB-23                              | P1      | API e2e  | Ứng viên |
+| TC-ASG-007 | Sửa và xuất bản lại quiz không đổi bài đã giao                     | AC-08, BR-07, RB-04                              | P1      | API e2e  | Ứng viên |
+| TC-ASG-008 | Vào link khi chưa đăng nhập, đăng nhập rồi quay lại đúng bài       | AC-04, BR-LRN-02                                 | P1      | Web e2e  | Ứng viên |
+| TC-ASG-009 | Bắt đầu lặp vẫn ra một lượt, không có đáp án đúng                  | AC-04, RB-11, BR-LRN-03                          | P1      | API e2e  | Đã có    |
+| TC-ASG-010 | Hai thiết bị bắt đầu và nộp cùng lúc vẫn một lượt                  | AC-04, RB-11, RB-14, NFR-03                      | P1      | API e2e  | Ứng viên |
+| TC-ASG-011 | Lưu theo version, bỏ chọn, mở lại ở thiết bị khác                  | AC-04, RB-13, BR-LRN-04                          | P1      | API e2e  | Đã có    |
+| TC-ASG-012 | Lưu câu trả lời sai định dạng bị từ chối, không ghi                | RB-02, RB-13                                     | P2      | API e2e  | Ứng viên |
+| TC-ASG-013 | Màn làm bài: trạng thái lưu, xung đột thiết bị, mất mạng           | BR-LRN-04, RB-13, NFR-03                         | P2      | Web e2e  | Một phần |
+| TC-ASG-014 | Người ngoài danh sách bài lớp không bắt đầu được                   | RB-22, RB-19                                     | P1      | API e2e  | Đã có    |
+| TC-ASG-015 | Sinh viên chưa kích hoạt được giao, kích hoạt rồi làm được         | RB-59, RB-15                                     | P2      | API e2e  | Ứng viên |
+| TC-ASG-016 | Xác nhận nộp và cảnh báo câu trống                                 | BR-LRN-05, RB-14                                 | P2      | Web e2e  | Một phần |
+| TC-ASG-017 | Nộp khoá sửa, nộp lặp trả cùng lượt                                | AC-05, RB-14, BR-LRN-05, BR-04                   | P1      | API e2e  | Đã có    |
+| TC-ASG-018 | Đã nộp thì chờ công bố, chưa thấy điểm                             | AC-05, RB-16, BR-LRN-06                          | P1      | Unit     | Đã có    |
+| TC-ASG-019 | Đóng bài chốt lượt đang làm, không tạo điểm 0                      | AC-05, RB-12, RB-15, RB-30                       | P1      | API e2e  | Đã có    |
+| TC-ASG-020 | Sau khi đóng không nhận đáp án, lượt cũ vẫn mở được                | AC-06, RB-20, RB-11                              | P1      | API e2e  | Đã có    |
+| TC-ASG-021 | Đóng trùng lúc lưu, nộp hoặc đóng khác                             | AC-06, RB-20, NFR-03                             | P1      | API e2e  | Ứng viên |
+| TC-ASG-022 | Giảng viên đóng bài trên trang theo dõi                            | BR-TEA-07, RB-15                                 | P2      | Web e2e  | Ứng viên |
+| TC-ASG-023 | Màn người học khi bài đã đóng                                      | BR-LRN-06, RB-15                                 | P2      | Web e2e  | Ứng viên |
+| TC-ASG-024 | Quiz 5 câu 3 đúng, 1 sai, 1 trống cho 300 điểm, 60%                | AC-07, BR-05, RB-17, RB-18                       | P1      | Unit     | Đã có    |
+| TC-ASG-025 | Kết quả sau công bố phân biệt tự nộp và bị chốt                    | RB-15, RB-16, BR-LRN-07                          | P1      | API e2e  | Đã có    |
+| TC-ASG-026 | Chấm các dạng câu khác ở bài tự làm                                | AC-19, RB-02b, RB-02d, RB-17a                    | P1      | API e2e  | Ứng viên |
+| TC-ASG-027 | Không lộ đáp án trong phản hồi người học trước công bố             | NFR-02, RB-16                                    | P1      | API e2e  | Đã có    |
+| TC-ASG-028 | Giải thích đáp án không có khi đang làm bài                        | AC-42, RB-103, RB-16                             | P1      | API e2e  | Ứng viên |
+| TC-ASG-029 | Giải thích hiện cạnh đáp án đúng sau khi đóng bài                  | AC-42, BR-24, RB-103, RB-04                      | P2      | API e2e  | Ứng viên |
+| TC-ASG-030 | Đổi ID không đọc hay sửa được lượt và bài của người khác           | AC-08, RB-19, NFR-02                             | P1      | API e2e  | Đã có    |
+| TC-ASG-031 | Thêm đáp án chấp nhận cho bài đã đóng rồi chấm lại                 | AC-43, BR-25, RB-104                             | P1      | API e2e  | Ứng viên |
+| TC-ASG-032 | Đáp án trùng theo cách so của câu bị từ chối                       | AC-43, RB-104, RB-02d                            | P2      | API e2e  | Ứng viên |
+| TC-ASG-033 | Thêm đáp án: sai dạng câu, sai đầu vào, sai quyền                  | AC-43, RB-104, RB-19                             | P2      | API e2e  | Ứng viên |
+| TC-ASG-034 | Chấm lại: báo người tăng điểm, bài còn mở không báo, ghi nhật ký   | AC-43, RB-104, RB-16, RB-69                      | P2      | API e2e  | Ứng viên |
+| TC-ASG-035 | Đổi tên bài đã giao                                                | AC-44, BR-26, RB-105                             | P2      | API e2e  | Ứng viên |
+| TC-ASG-036 | Sửa bài đã giao: đầu vào sai, lớp lưu trữ, gọi lặp                 | RB-105, RB-24, RB-19                             | P2      | API e2e  | Ứng viên |
+| TC-ASG-037 | Mở lại bài đã đóng                                                 | AC-44, RB-105, RB-16, RB-11                      | P1      | API e2e  | Ứng viên |
+| TC-ASG-038 | Đóng lại sau khi mở lại thì công bố lại                            | AC-44, RB-105, RB-16                             | P2      | API e2e  | Ứng viên |
+| TC-ASG-039 | Nhật ký giao, sửa, mở lại, đóng bài                                | RB-69, NFR-07                                    | P2      | API e2e  | Ứng viên |
+| TC-ASG-040 | Trang theo dõi: trạng thái từng người và tỷ lệ hoàn tất            | AC-12, RB-30, BR-TEA-07, BR-10, BR-CLS-04        | P1      | Unit     | Đã có    |
+| TC-ASG-041 | Trang chính và Lịch sử của người học                               | BR-LRN-06, BR-LRN-07, RB-16, RB-30               | P2      | Unit     | Đã có    |
+| TC-ASG-042 | Hoạt động và danh sách bài đã giao                                 | BR-TEA-08, BR-TEA-07, RB-30                      | P2      | Unit     | Đã có    |
+| TC-ASG-043 | Báo cáo và CSV bài giao chỉ sau khi đóng                           | BR-TEA-08, BR-06, RB-30, AC-12                   | P1      | API e2e  | Đã có    |
+| TC-ASG-044 | Thời gian lưu và nộp dưới tải                                      | NFR-01, NFR-17                                   | P2      | Kiểm tay | Kiểm tay |
+| TC-ASG-045 | Làm bài ở màn 360px và bằng bàn phím                               | NFR-05, BR-LRN-04                                | P2      | Kiểm tay | Kiểm tay |
+| TC-ASG-046 | Sắp xếp và ghép cặp sai một vị trí là sai                          | AC-19, RB-02e, RB-02f, RB-17a                    | P1      | API e2e  | Ứng viên |
+| TC-ASG-047 | Hoạt động mở trước v0.7 vẫn xem được báo cáo                       | AC-19, RB-02, BR-TEA-08                          | P2      | API e2e  | Ứng viên |
 
 ## TC-ASG-001: Giao bài cho lớp chụp danh sách được giao
 
@@ -108,7 +108,7 @@ Mô-đun gồm giao bài cho lớp hoặc bằng link, vòng đời MỞ → Đ�
   - Bước 1: 404 `QUIZ_NOT_FOUND`. Bước 2: 409 `QUIZ_NOT_PUBLISHED`. Bước 3: 403 `NOT_OWNER`. Bước 4: 403 `NOT_OWNER` (lớp cùng tổ chức HCMUS nhưng của Huy). Bước 5: 404 `CLASS_NOT_FOUND`. Bước 6: 409 `CLASS_ARCHIVED`. Bước 7: 400 `VALIDATION_FAILED`.
   - Không bước nào tạo dòng mới trong bảng `assignments` hay `assignment_recipients`.
 
-## TC-ASG-004: Thiếu vai trò thì không giao bài, không làm bài
+## TC-ASG-004: Quyền giao bài, làm bài của tài khoản thường và tài khoản quản trị
 
 - Đối chiếu: RB-46, RB-43, BR-TEA-07
 - Ưu tiên: P1
@@ -123,8 +123,8 @@ Mô-đun gồm giao bài cho lớp hoặc bằng link, vòng đời MỞ → Đ�
   4. Châu gọi `GET /me/assignments`.
   5. Trên web, Châu mở `/quizzes/<id>/host`; Vinh mở `/learn/assignments/<id bài CSC10004>`.
 - Kết quả mong đợi:
-  - Bước 1, 2, 3, 4 trả 403 `ORG_ROLE_REQUIRED`; không tạo bài, không tạo lượt.
-  - Bước 5: Châu thấy "Lớp học dành cho vai trò Giảng viên. Tài khoản của bạn mở live bằng mã PIN." và không giao được bài; Vinh được chuyển tới `/forbidden?type=org&need=learner` có lời giải thích.
+  - Bước 1: 201, giao được bằng link (RB-46). Bước 2: quiz không phải của Minh trả 403 `NOT_OWNER`; `GET /assignments` trả 200, danh sách rỗng. Bước 3: 403 `REGULAR_ACCOUNT_ONLY`, không tạo lượt. Bước 4: 200, danh sách rỗng.
+  - Bước 5: Châu chọn được Giao bài; Vinh được chuyển tới `/forbidden?type=org&need=learner` có lời giải thích.
 
 ## TC-ASG-005: Giao lại cùng quiz tạo hoạt động độc lập
 
@@ -569,7 +569,7 @@ Mô-đun gồm giao bài cho lớp hoặc bằng link, vòng đời MỞ → Đ�
   2. Huy gọi `GET /attempts/{id lượt của Minh}`, `GET /assignments/{id}`, `POST /assignments/{id}/close`, `GET /assignments/{id}/report`, `GET /assignments/{id}/report.csv`.
   3. Minh gọi `GET /assignments/{id}` và `GET /assignments/{id}/report`.
 - Kết quả mong đợi:
-  - Mọi yêu cầu trả 403 (`NOT_OWNER` hoặc `ORG_ROLE_REQUIRED`); không đổi dữ liệu của Minh; bài không bị đóng.
+  - Mọi yêu cầu trả 403 (`NOT_OWNER`); không đổi dữ liệu của Minh; bài không bị đóng.
   - Trên web, Trang mở `/learn/assignments/<id>/result` của bài không phải của mình thấy "Bạn không xem được kết quả này".
 
 ## TC-ASG-031: Thêm đáp án chấp nhận cho bài đã đóng rồi chấm lại
@@ -626,7 +626,7 @@ Mô-đun gồm giao bài cho lớp hoặc bằng link, vòng đời MỞ → Đ�
 - Kết quả mong đợi:
   - Bước 1: 422 `QUESTION_NOT_FILL_IN` "Chỉ thêm được đáp án cho câu điền.".
   - Bước 2, 3, 4: 400 `VALIDATION_FAILED`.
-  - Bước 5: 403 (`NOT_OWNER` với Huy, `ORG_ROLE_REQUIRED` với Minh).
+  - Bước 5: 403 `NOT_OWNER` với cả hai.
   - Bước 6: không có route xoá (404); đáp án cũ còn nguyên.
 
 ## TC-ASG-034: Chấm lại: báo người tăng điểm, bài còn mở không báo, ghi nhật ký

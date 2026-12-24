@@ -7,11 +7,12 @@ import {
   ATTEMPTS,
   CLASSES,
   LIVE,
+  ORGS,
   PARTICIPANTS,
   QUIZZES,
   type Who,
 } from '../support/data';
-import { hasDatabase } from '../support/db';
+import { count, hasDatabase } from '../support/db';
 import { as, anon, DENIED, expectStatus, participant } from '../support/http';
 
 const describeDb = hasDatabase() ? describe : describe.skip;
@@ -127,11 +128,37 @@ describeDb('Truy cập chéo (SCRUM-23, RB-19)', () => {
       ]);
     });
 
-    it('tài khoản ngoài tổ chức nhập mã lớp bị từ chối', async () => {
-      const res = await as('yen').post('/class-enrollments', {
-        code: CLASSES.haCode,
-      });
-      expectStatus(res, [403], 'Yến (tổ chức khác) vào lớp bằng mã');
+    it('nhập đúng mã thì vào được dù không thuộc tổ chức; chủ lớp, quản trị tổ chức thì không', async () => {
+      const enroll = (who: Who) =>
+        as(who).post('/class-enrollments', { code: CLASSES.haCode });
+      for (const who of ['yen', 'yen', 'khoa'] as const)
+        expectStatus(await enroll(who), [200], `${who} vào lớp bằng mã`);
+      // Không thêm ai vào tổ chức của lớp (RB-46), vào lặp không trùng (RB-21).
+      expect(
+        await count(`class_members where class_id = $1 and account_id = $2`, [
+          c,
+          ACCOUNTS.yen,
+        ]),
+      ).toBe(1);
+      expect(
+        await count(
+          `org_members where org_id = $1 and account_id = $2 and status = 'JOINED'`,
+          [ORGS.hcmus, ACCOUNTS.khoa],
+        ),
+      ).toBe(0);
+
+      const members = await as('ha').get(`/classes/${c}/members`);
+      if (expectStatus(members, [200], 'Hà đọc danh sách lớp'))
+        expect(
+          members.data.find(
+            (m: { accountId: string }) => m.accountId === ACCOUNTS.khoa,
+          ),
+        ).toMatchObject({ studentId: null });
+
+      expectStatus(await enroll('ha'), [400], 'chủ lớp vào lớp mình (RB-123)');
+      expectStatus(await enroll('vinh'), [403], 'quản trị tổ chức vào lớp');
+      for (const who of ['yen', 'khoa'] as const)
+        await as('ha').delete(`/classes/${c}/members/${ACCOUNTS[who]}`);
     });
 
     it('danh sách lớp của B không chứa lớp của A', async () => {

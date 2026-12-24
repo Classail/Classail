@@ -155,12 +155,12 @@ export interface TournamentRoundResult {
 /** Truy cập dữ liệu giải đấu. Service chỉ biết interface này (ADR-0002 mục 4). */
 export interface TournamentsRepository {
   /**
-   * Giải của tổ chức `orgId` mà `viewerId` thấy được, createdAt giảm dần: mọi giải scope ORG của tổ chức; giải scope
-   * CLASS của lớp `viewerId` phụ trách hoặc đang là thành viên (class_members.removed_at null); giải `viewerId` tạo
-   * hoặc dẫn. `classId` có thì chỉ lấy giải của lớp đó. `viewerEntry` theo `viewerId`.
+   * Giải `viewerId` thấy được, createdAt giảm dần: mọi giải scope ORG của tổ chức `orgId` (null thì không lấy); giải
+   * scope CLASS, ở mọi chỗ chứa, của lớp `viewerId` làm chủ hoặc đang là thành viên (class_members.removed_at null),
+   * hoặc do `viewerId` tạo hay dẫn. `classId` có thì chỉ lấy giải của lớp đó. `viewerEntry` theo `viewerId`.
    */
   listVisible(query: {
-    orgId: string;
+    orgId: string | null;
     viewerId: string;
     classId?: string;
   }): Promise<TournamentListItem[]>;

@@ -33,12 +33,6 @@ const HA: AuthUser = {
   memberships: [{ orgId: ORG_ID, role: 'TEACHER' }],
 };
 const HUY: AuthUser = { ...HA, id: '44444444-4444-4444-8444-444444444444' };
-const LEARNER: AuthUser = {
-  ...HA,
-  kind: 'REGULAR',
-  id: '22222222-2222-4222-8222-222222222222',
-  memberships: [{ orgId: ORG_ID, role: 'LEARNER' }],
-};
 
 const sv = (i: number) => ({
   accountId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
@@ -134,11 +128,11 @@ async function setup(current: () => SeatingFull = () => seating()) {
 }
 
 describe('sơ đồ phòng (RB-87)', () => {
-  it('chỉ Giảng viên; sơ đồ không có ghế bị từ chối kèm lỗi từng trường', async () => {
+  it('chỉ tài khoản thường (RB-43, RB-46); sơ đồ không có ghế bị từ chối kèm lỗi từng trường', async () => {
     const { service, repo } = await setup();
-    await expect(service.listRooms(LEARNER)).rejects.toMatchObject({
-      code: 'ORG_ROLE_REQUIRED',
-    });
+    await expect(
+      service.listRooms({ ...HA, kind: 'ORG_ADMIN' }),
+    ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
     const bad = blankRoomLayout(1, 2);
     bad.cells = ['AISLE', 'AISLE'];
     await expect(

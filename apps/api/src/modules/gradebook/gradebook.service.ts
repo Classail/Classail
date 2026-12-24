@@ -3,8 +3,8 @@ import type { ClassGradebook, MyGradesView } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import {
+  requireClassAccess,
   requireOwner,
-  requireTeacherRole,
 } from '../../common/access/org-access';
 import { Workbook } from 'exceljs';
 import {
@@ -32,7 +32,7 @@ export class GradebookService {
 
   /**
    * GET /classes/{id}/gradebook — bảng điểm lớp (mẫu đã làm, dựa trên repository còn TODO).
-   * Quy tắc: lớp không có thì CLASS_NOT_FOUND; cần vai trò Giảng viên ở tổ chức lớp (ORG_ROLE_REQUIRED) và là chủ lớp (NOT_OWNER); dựng bằng toClassGradebook.
+   * Quy tắc: lớp không có thì CLASS_NOT_FOUND; chỉ chủ lớp (NOT_OWNER), không xét vai trò tổ chức (RB-46); chỗ chứa của lớp bị khoá thì ORG_SUSPENDED; dựng bằng toClassGradebook.
    */
   async getClassGradebook(
     user: AuthUser,
@@ -41,7 +41,7 @@ export class GradebookService {
     const classroom = await this.repo.findClass(classId);
     if (!classroom)
       throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
-    requireTeacherRole(user, classroom.orgId);
+    requireClassAccess(user, classroom.orgId);
     requireOwner(user, classroom.ownerId);
     const [students, activities] = await Promise.all([
       this.repo.listStudents(classId),

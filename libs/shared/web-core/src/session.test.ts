@@ -1,7 +1,7 @@
 import { tr } from './i18n/core';
 import { common } from './i18n/messages/common';
 import { signOut } from './supabase';
-import { startSession, useSession } from './session';
+import { defaultMode, startSession, useSession } from './session';
 import { api } from './api';
 
 type AuthListener = (
@@ -235,5 +235,29 @@ describe('startSession: sự kiện đăng nhập của Supabase', () => {
     authListener?.('SIGNED_OUT', null);
     await flush();
     expect(meCalls()).toBe(before + 2);
+  });
+});
+
+describe('defaultMode: giao diện mở sau lần đăng nhập đầu (RB-46)', () => {
+  const account = (roles: string[], modes = ['teacher', 'learner']) =>
+    ({
+      ...me,
+      modes,
+      canTeachClasses: true,
+      memberships: roles.map((role, i) => ({ orgId: `org-${i}`, role })),
+    }) as unknown as Parameters<typeof defaultMode>[0];
+
+  it('người chỉ là Người học trong tổ chức mở giao diện Người học, dù tạo được lớp', () => {
+    expect(defaultMode(account(['LEARNER']))).toBe('learner');
+  });
+
+  it('giảng viên, người có cả hai vai trò và người ngoài tổ chức mở giao diện dạy', () => {
+    expect(defaultMode(account(['TEACHER']))).toBe('teacher');
+    expect(defaultMode(account(['LEARNER', 'TEACHER']))).toBe('teacher');
+    expect(defaultMode(account([]))).toBe('teacher');
+  });
+
+  it('tài khoản quản trị tổ chức mở giao diện Quản trị (RB-43)', () => {
+    expect(defaultMode(account(['ADMIN'], ['admin']))).toBe('admin');
   });
 });

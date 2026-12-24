@@ -1,4 +1,4 @@
-// Nhóm lớp học (SCRUM-92). Lớp chỉ có trong tổ chức (RB-46).
+// Nhóm lớp học (SCRUM-92). Mọi tài khoản thường tạo lớp và vào lớp, không cần tổ chức hay vai trò (RB-46, RB-122).
 import type { Id, IsoDate } from './http';
 import type { LiveForm } from './live';
 import type { MemberStatus } from './statuses';
@@ -13,10 +13,15 @@ export interface ClassQuery {
   pageSize?: number;
 }
 
+/** Tên gọi hiển thị của lớp (RB-127): Lớp học hoặc Nhóm học. Chỉ đổi chữ trên giao diện, không đổi tính năng. */
+export type ClassKind = 'CLASS' | 'GROUP';
+
 /** GET /classes (T-11) */
 export interface ClassSummary {
   id: Id;
   name: string;
+  /** Tên gọi Lớp học hay Nhóm học (RB-127). */
+  kind?: ClassKind;
   /** Môn của lớp (F10, RB-55); null là "Chưa phân loại". */
   subjectId?: Id | null;
   subjectCode?: string | null;
@@ -32,18 +37,23 @@ export interface ClassSummary {
 /** GET /classes/{id} (T-12) */
 export interface ClassDetail extends ClassSummary {
   orgId: Id;
-  orgName: string;
+  /** Tên tổ chức với lớp cũ thuộc một tổ chức (RB-135); null khi lớp nằm trong không gian cá nhân (RB-122). */
+  orgName: string | null;
   liveForm: LiveForm | null;
 }
 
 /** POST /classes */
 export interface CreateClassRequest {
   name: string;
+  /** Mặc định GROUP (RB-127). */
+  kind?: ClassKind;
 }
 
 /** PATCH /classes/{id} */
 export interface UpdateClassRequest {
   name: string;
+  /** Bỏ trống thì giữ tên gọi đang có (RB-127). */
+  kind?: ClassKind;
 }
 
 /** POST /classes/{id}/rotate-code */
@@ -64,8 +74,8 @@ export interface ClassMemberView {
   email: string;
   studentId?: string | null;
   /**
-   * Trạng thái dòng org_members của người học trong tổ chức của lớp: INACTIVE chưa kích hoạt (TH2), PENDING đã có
-   * tài khoản nhưng chưa nhận lời mời vào tổ chức, DECLINED đã từ chối, JOINED đã tham gia.
+   * JOINED đang dùng (kể cả người vào bằng mã), INACTIVE được nhập vào lớp nhưng chưa kích hoạt tài khoản (TH2). PENDING,
+   * DECLINED chỉ có ở lớp cũ trong một tổ chức: chưa trả lời hoặc đã từ chối lời mời vào tổ chức; vẫn học lớp được.
    */
   status?: MemberStatus;
   joinedAt: IsoDate;
@@ -154,7 +164,10 @@ export interface MyClassView {
   id: Id;
   name: string;
   teacherName: string;
-  orgName: string;
+  /** Tên gọi Lớp học hay Nhóm học (RB-127). */
+  kind?: ClassKind;
+  /** null khi lớp nằm trong không gian cá nhân của chủ lớp (RB-122). */
+  orgName: string | null;
   /** S-11 tách lớp đang học và lớp đã lưu trữ. */
   archived: boolean;
   memberCount: number;

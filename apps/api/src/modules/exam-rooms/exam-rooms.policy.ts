@@ -2,15 +2,15 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import {
+  requireClassAccess,
   requireOwner,
-  requireTeacherRole,
 } from '../../common/access/org-access';
 
-/** Quyền với sơ đồ phòng và buổi thi (BRD v1.0 RB-87, RB-88): Giảng viên trong tổ chức; chỉ chủ. */
+/** Quyền với sơ đồ phòng và buổi thi (BRD v1.0 RB-46, RB-87, RB-88): tài khoản thường; chỉ chủ. */
 @Injectable()
 export class ExamRoomsPolicy {
   assertTeacher(user: AuthUser, orgId?: string): void {
-    requireTeacherRole(user, orgId);
+    requireClassAccess(user, orgId);
   }
 
   assertOwner(user: AuthUser, row: { ownerId: string }): void {

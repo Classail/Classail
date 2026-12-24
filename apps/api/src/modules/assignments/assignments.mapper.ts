@@ -125,12 +125,13 @@ export function toRecipientProgress(
 ): RecipientProgress {
   const memberships =
     'account' in recipient ? recipient.account?.memberships : undefined;
+  // Danh sách được giao mới là căn cứ (RB-46): không có dòng trong danh bạ của chỗ chứa (vào lớp bằng mã) là tài khoản
+  // đang dùng; chỉ dòng INACTIVE là sinh viên được nhập mà chưa kích hoạt.
   const activated =
     orgId && memberships
-      ? memberships.some(
+      ? !memberships.some(
           (membership) =>
-            membership.orgId === orgId &&
-            (membership.status === 'PENDING' || membership.status === 'JOINED'),
+            membership.orgId === orgId && membership.status === 'INACTIVE',
         )
       : undefined;
   const activation = activated === undefined ? {} : { activated };

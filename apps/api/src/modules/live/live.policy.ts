@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
+  requireClassAccess,
   requireOwner,
   requireRegularAccount,
-  requireTeacherRole,
 } from '../../common/access/org-access';
 import { AppError } from '../../common/errors/app-error';
 import type {
@@ -64,13 +64,11 @@ export class LivePolicy {
   }
 
   /**
-   * Live lớp: tài khoản thường (RB-43), có vai trò Giảng viên ở tổ chức của lớp (requireTeacherRole với
-   * classroom.orgId, RB-46) và là chủ lớp (requireOwner với classroom.ownerId, RB-21).
-   * Sai thì REGULAR_ACCOUNT_ONLY, ORG_ROLE_REQUIRED hoặc NOT_OWNER.
+   * Live lớp: tài khoản thường (RB-43), chỗ chứa của lớp không bị khoá (RB-116) và là chủ lớp (requireOwner với
+   * classroom.ownerId, RB-21, RB-46). Sai thì REGULAR_ACCOUNT_ONLY, ORG_SUSPENDED hoặc NOT_OWNER.
    */
   assertCanCreateForClass(user: AuthUser, classroom: ClassForLive): void {
-    requireRegularAccount(user);
-    requireTeacherRole(user, classroom.orgId);
+    requireClassAccess(user, classroom.orgId);
     requireOwner(user, classroom.ownerId);
   }
 

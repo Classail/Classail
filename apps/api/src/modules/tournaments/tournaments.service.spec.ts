@@ -257,7 +257,7 @@ describe('TournamentsService', () => {
       ).toThrow(expect.objectContaining({ code: 'ADMIN_ACCOUNT_ONLY' }));
     });
 
-    it('giải cấp lớp: chỉ giảng viên phụ trách lớp, lớp chưa lưu trữ', () => {
+    it('giải cấp lớp: chỉ chủ lớp, lớp chưa lưu trữ (RB-46)', () => {
       expect(() =>
         policy.assertCanCreateClassTournament(HA, cls),
       ).not.toThrow();
@@ -265,7 +265,7 @@ describe('TournamentsService', () => {
         expect.objectContaining({ code: 'REGULAR_ACCOUNT_ONLY' }),
       );
       expect(() => policy.assertCanCreateClassTournament(MINH, cls)).toThrow(
-        expect.objectContaining({ code: 'ORG_ROLE_REQUIRED' }),
+        expect.objectContaining({ code: 'NOT_OWNER' }),
       );
       expect(() =>
         policy.assertCanCreateClassTournament(
@@ -633,12 +633,17 @@ describe('TournamentsService', () => {
   });
 
   describe('list, get, update', () => {
-    it('list: chưa chọn tổ chức trả rỗng; có tổ chức trả danh sách giải thấy được', async () => {
+    it('list: chưa chọn tổ chức vẫn thấy giải của lớp mình (RB-46); có tổ chức thì thêm giải của tổ chức đó', async () => {
       const { service, repo } = await setup();
+      repo.listVisible.mockResolvedValue([]);
       await expect(
         service.list({ ...HA, activeOrgId: null }, {}),
       ).resolves.toEqual([]);
-      expect(repo.listVisible).not.toHaveBeenCalled();
+      expect(repo.listVisible).toHaveBeenCalledWith({
+        orgId: null,
+        viewerId: HA.id,
+        classId: undefined,
+      });
 
       repo.listVisible.mockResolvedValue([tournament()]);
       const items = await service.list(HA, { classId: CLASS_ID });

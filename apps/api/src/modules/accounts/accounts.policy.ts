@@ -14,12 +14,12 @@ import { AppError } from '../../common/errors/app-error';
  */
 @Injectable()
 export class AccountsPolicy {
-  /** Giao diện được dùng: tài khoản quản trị chỉ có 'admin' (RB-43); Người học trong tổ chức thêm 'learner' (RB-46). */
+  /** Giao diện được dùng: tài khoản thường có 'teacher' và 'learner' (RB-46); tài khoản quản trị chỉ có 'admin' (RB-43). */
   modes(user: AuthUser): Mode[] {
     return modesFor(user);
   }
 
-  /** Có vai trò Giảng viên ở một tổ chức thì mở Lớp và Giao bài (RB-46). */
+  /** Lớp và Giao bài mở cho mọi tài khoản thường (RB-46). */
   canTeachClasses(user: AuthUser): boolean {
     return canTeachClasses(user);
   }

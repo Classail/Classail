@@ -1,17 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
+  requireClassAccess,
   requireOwner,
-  requireTeacherRole,
 } from '../../common/access/org-access';
 import type { Game } from '../../generated/prisma/client';
 
-/** Quyền với trò chơi lớp học (BRD v1.0 RB-83): tài khoản có vai trò Giảng viên trong tổ chức; chỉ chủ trò chơi. */
+/** Quyền với trò chơi lớp học (BRD v1.0 RB-83): tài khoản thường; chỉ chủ trò chơi. */
 @Injectable()
 export class GamesPolicy {
-  /** Cần vai trò Giảng viên ở ít nhất một tổ chức; thiếu thì ORG_ROLE_REQUIRED. */
+  /** Mọi tài khoản thường (RB-46); tài khoản quản trị tổ chức nhận REGULAR_ACCOUNT_ONLY (RB-43). */
   assertTeacher(user: AuthUser): void {
-    requireTeacherRole(user);
+    requireClassAccess(user);
   }
 
   /** Trò chơi của người khác: NOT_OWNER (RB-19). */

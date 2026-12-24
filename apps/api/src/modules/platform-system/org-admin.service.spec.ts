@@ -378,12 +378,12 @@ describe('OrgAdminPrismaRepository (F68)', () => {
     } as unknown as PrismaService);
     await expect(repo.setSuspended(ORG_ID, NOW, 'Vi phạm')).resolves.toBe(true);
     expect(updateMany).toHaveBeenLastCalledWith({
-      where: { id: ORG_ID, suspendedAt: null },
+      where: { id: ORG_ID, kind: 'ENTERPRISE', suspendedAt: null },
       data: { suspendedAt: NOW, suspendReason: 'Vi phạm' },
     });
     await expect(repo.setSuspended(ORG_ID, null, null)).resolves.toBe(false);
     expect(updateMany).toHaveBeenLastCalledWith({
-      where: { id: ORG_ID, suspendedAt: { not: null } },
+      where: { id: ORG_ID, kind: 'ENTERPRISE', suspendedAt: { not: null } },
       data: { suspendedAt: null, suspendReason: null },
     });
   });
@@ -403,6 +403,7 @@ describe('OrgAdminPrismaRepository (F68)', () => {
     });
     const where = {
       AND: [
+        { kind: 'ENTERPRISE' },
         {
           OR: [
             { name: { contains: 'HCMUS', mode: 'insensitive' } },

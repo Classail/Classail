@@ -119,12 +119,12 @@ export class EssayExamsService {
     private readonly clock: ClockService,
   ) {}
 
-  /** GET /essay-exams — cần vai trò Giảng viên ở một tổ chức (ORG_ROLE_REQUIRED); bài tôi tạo; lọc classId, status, q; mới tạo trước. */
+  /** GET /essay-exams — mọi tài khoản thường (RB-46); bài tôi tạo; lọc classId, status, q; mới tạo trước. */
   async list(
     user: AuthUser,
     query: EssayExamQueryDto,
   ): Promise<Paginated<EssayExamSummary>> {
-    this.policy.assertTeacherRole(user);
+    this.policy.assertRegular(user);
     const { items, total } = await this.repo.listExams({
       ownerId: user.id,
       classId: query.classId,
@@ -140,7 +140,7 @@ export class EssayExamsService {
 
   /**
    * POST /essay-exams — tạo bài tự luận cho một lớp (BR-TEA-15, RB-75).
-   * Quy tắc: lớp tồn tại và chưa lưu trữ; người gọi là Giảng viên trong tổ chức của lớp và là chủ lớp; câu hợp lệ
+   * Quy tắc: lớp tồn tại và chưa lưu trữ; người gọi là chủ lớp; câu hợp lệ
    * theo validateQuestions; số trang tính bằng essayLayout.
    */
   async create(
@@ -150,7 +150,7 @@ export class EssayExamsService {
     const classroom = await this.repo.findClassById(dto.classId);
     if (!classroom)
       throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
-    this.policy.assertTeacherIn(user, classroom.orgId);
+    this.policy.assertRegular(user, classroom.orgId);
     this.policy.assertOwner(user, classroom);
     if (classroom.archivedAt)
       throw new AppError(
@@ -638,7 +638,7 @@ export class EssayExamsService {
     if (!page)
       throw new AppError('ESSAY_PAGE_NOT_FOUND', 'Không tìm thấy trang ảnh.');
     const exam = page.exam;
-    this.policy.assertTeacherIn(user, exam.classroom.orgId);
+    this.policy.assertRegular(user, exam.classroom.orgId);
     this.policy.assertOwner(user, exam);
     this.policy.assertCollecting(exam);
     // Trang đang gắn bài làm thì chuyển hay bỏ phải gỡ khỏi bài đó: trang đã khớp (có thể gom nhầm sinh viên) gỡ cả
@@ -906,7 +906,7 @@ export class EssayExamsService {
     const script = await this.repo.findScriptById(scriptId);
     if (!script)
       throw new AppError('ESSAY_SCRIPT_NOT_FOUND', 'Không tìm thấy bài làm.');
-    this.policy.assertTeacherIn(user, script.exam.classroom.orgId);
+    this.policy.assertRegular(user, script.exam.classroom.orgId);
     this.policy.assertOwner(user, script.exam);
     return script;
   }
@@ -976,7 +976,7 @@ export class EssayExamsService {
     const exam = await this.repo.findExamById(examId);
     if (!exam)
       throw new AppError('ESSAY_EXAM_NOT_FOUND', 'Không tìm thấy bài tự luận.');
-    this.policy.assertTeacherIn(user, exam.classroom.orgId);
+    this.policy.assertRegular(user, exam.classroom.orgId);
     this.policy.assertOwner(user, exam);
     return exam;
   }

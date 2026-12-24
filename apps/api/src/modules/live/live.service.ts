@@ -1116,7 +1116,7 @@ export class LiveService {
     if (accountId && !student)
       throw new AppError(
         'NOT_IN_CLASS_ROSTER',
-        'Sinh viên không thuộc danh sách lớp có MSSV.',
+        'Người này không có trong danh sách lớp.',
       );
     try {
       await this.repo.matchParticipant(
@@ -1297,7 +1297,7 @@ export class LiveService {
           formAnswers: dto.formAnswers,
           identifierValue,
           linkedAccountId: student?.accountId,
-          linkedStudentId: student?.studentId,
+          linkedStudentId: student?.studentId ?? undefined,
           linkedAt: student ? this.clock.now() : undefined,
         });
         this.emitChanged(sessionId, 'participant.joined');

@@ -80,7 +80,7 @@ export class SystemNoticesPrismaRepository implements SystemNoticesRepository {
 
   async orgExists(orgId: string): Promise<boolean> {
     const org = await this.prisma.db.organization.findUnique({
-      where: { id: orgId },
+      where: { id: orgId, kind: 'ENTERPRISE' },
       select: { id: true },
     });
     return org !== null;

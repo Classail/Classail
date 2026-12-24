@@ -93,12 +93,15 @@ async function setup() {
 }
 
 describe('GamesService (RB-83)', () => {
-  it('chỉ Giảng viên trong tổ chức; người khác không đọc được trò chơi', async () => {
+  it('mọi tài khoản thường (RB-46); người khác không đọc được trò chơi', async () => {
     const { service, repo } = await setup();
     repo.findById.mockResolvedValue(game());
     await expect(service.get(LEARNER, GAME_ID)).rejects.toMatchObject({
-      code: 'ORG_ROLE_REQUIRED',
+      code: 'NOT_OWNER',
     });
+    await expect(
+      service.get({ ...HA, kind: 'ORG_ADMIN' }, GAME_ID),
+    ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
     await expect(service.get(HUY, GAME_ID)).rejects.toMatchObject({
       code: 'NOT_OWNER',
     });
