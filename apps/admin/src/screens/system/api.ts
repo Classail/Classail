@@ -75,6 +75,21 @@ export const systemApi = {
     api<PlatformAccountDetail>(`/platform-admin/accounts/${id}/unsuspend`, {
       method: 'POST',
     }),
+  assignPersonalPlan: (accountId: string, body: AssignPlanRequest) =>
+    api<OrgSubscriptionView>(
+      `/platform-admin/accounts/${accountId}/subscriptions`,
+      { method: 'POST', body },
+    ),
+  suspendAccountClasses: (id: string, reason: string) =>
+    api<PlatformAccountDetail>(
+      `/platform-admin/accounts/${id}/classes/suspend`,
+      { method: 'POST', body: { reason } },
+    ),
+  unsuspendAccountClasses: (id: string) =>
+    api<PlatformAccountDetail>(
+      `/platform-admin/accounts/${id}/classes/unsuspend`,
+      { method: 'POST' },
+    ),
   // F71
   aiUsage: (query: AiUsageQuery) =>
     api<AiUsageReport>('/platform-admin/ai-usage', { query: { ...query } }),

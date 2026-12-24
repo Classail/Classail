@@ -13,6 +13,9 @@ import { AppError } from '../errors/app-error';
 
 const ORG_SUSPENDED_DETAIL =
   'Tổ chức đang bị tạm khoá. Liên hệ đội vận hành Classail.';
+/** Người gọi không phải thành viên tổ chức nào bị khoá: chủ lớp cá nhân, người học, người vào lớp bằng mã (RB-122). */
+const CLASS_SUSPENDED_DETAIL =
+  'Lớp học đang bị tạm khoá. Liên hệ đội vận hành Classail.';
 
 export function hasRole(user: AuthUser, role: OrgRole, orgId?: Id): boolean {
   return user.memberships.some(
@@ -32,12 +35,14 @@ export function isOrgSuspended(user: AuthUser, orgId: Id): boolean {
 
 /** Tổ chức `orgId` của người gọi đang bị khoá thì 403 ORG_SUSPENDED (RB-116). */
 export function requireOrgNotSuspended(user: AuthUser, orgId: Id): void {
-  if (isOrgSuspended(user, orgId)) throw orgSuspended();
+  if (!isOrgSuspended(user, orgId)) return;
+  const member = user.suspendedMemberships?.some((m) => m.orgId === orgId);
+  throw orgSuspended(member ? ORG_SUSPENDED_DETAIL : CLASS_SUSPENDED_DETAIL);
 }
 
 /** Lỗi 403 ORG_SUSPENDED khi nơi gọi tự đọc `suspendedAt` của chỗ chứa (người gọi chưa liên quan tới lớp, ví dụ vào lớp bằng mã). */
-export function orgSuspended(): AppError {
-  return new AppError('ORG_SUSPENDED', ORG_SUSPENDED_DETAIL);
+export function orgSuspended(detail = CLASS_SUSPENDED_DETAIL): AppError {
+  return new AppError('ORG_SUSPENDED', detail);
 }
 
 /** Tài khoản quản trị tổ chức: kind ORG_ADMIN, chỉ dùng cổng quản trị (RB-43, DR-01). */

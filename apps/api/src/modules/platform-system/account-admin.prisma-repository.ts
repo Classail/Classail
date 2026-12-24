@@ -32,6 +32,12 @@ const ACCOUNT_SELECT = {
   },
 } as const satisfies Prisma.AccountSelect;
 
+const DETAIL_SELECT = {
+  ...ACCOUNT_SELECT,
+  kind: true,
+  personalSpace: { select: { suspendedAt: true, suspendReason: true } },
+} as const satisfies Prisma.AccountSelect;
+
 type AccountRecord = Prisma.AccountGetPayload<{
   select: typeof ACCOUNT_SELECT;
 }>;
@@ -107,7 +113,7 @@ export class AccountAdminPrismaRepository implements AccountAdminRepository {
       await Promise.all([
         this.prisma.db.account.findUnique({
           where: { id: accountId },
-          select: ACCOUNT_SELECT,
+          select: DETAIL_SELECT,
         }),
         this.prisma.db.quiz.count({
           where: {
@@ -127,7 +133,15 @@ export class AccountAdminPrismaRepository implements AccountAdminRepository {
         }),
       ]);
     if (!account) return null;
-    return { ...toRow(account), publicQuizCount, reportCount, auditLogs };
+    const { personalSpace: space, ...rest } = account;
+    return {
+      ...toRow(rest),
+      kind: account.kind,
+      space,
+      publicQuizCount,
+      reportCount,
+      auditLogs,
+    };
   }
 
   /**
@@ -149,6 +163,22 @@ export class AccountAdminPrismaRepository implements AccountAdminRepository {
       : { id: accountId, deletedAt: null, suspendedAt: { not: null } };
     const { count } = await this.prisma.db.account.updateMany({
       where,
+      data: { suspendedAt: at, suspendReason: at ? reason : null },
+    });
+    return count > 0;
+  }
+
+  async setSpaceSuspended(
+    accountId: string,
+    at: Date | null,
+    reason: string | null,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.db.organization.updateMany({
+      where: {
+        ownerId: accountId,
+        kind: 'PERSONAL',
+        suspendedAt: at ? null : { not: null },
+      },
       data: { suspendedAt: at, suspendReason: at ? reason : null },
     });
     return count > 0;

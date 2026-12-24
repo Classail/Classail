@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PlanView } from '@classail/contracts';
+import { PLAN_FEATURES, type PlanView } from '@classail/contracts';
 import { ApiError } from '@classail/web-core/api';
 import { tr } from '@classail/web-core/i18n';
 import { system } from '../../messages/system';
@@ -84,7 +84,7 @@ describe('SystemPlans', () => {
     const row = (await screen.findByText('Tiêu chuẩn')).closest('tr')!;
     expect(within(row).getByText('standard')).toBeTruthy();
     expect(within(row).getByText('50 lớp')).toBeTruthy();
-    expect(within(row).getByText('3')).toBeTruthy();
+    expect(within(row).getByText('3 tổ chức')).toBeTruthy();
     expect(within(row).getByText(t('plans.active'))).toBeTruthy();
     const retired = screen.getByText('Gói cũ khoa CNTT').closest('tr')!;
     expect(within(retired).getByText(t('plans.inactive'))).toBeTruthy();
@@ -142,6 +142,8 @@ describe('SystemPlans', () => {
       code: 'csc-khoa',
       name: 'Khoa CNTT',
       description: null,
+      kind: 'ORGANIZATION',
+      features: [...PLAN_FEATURES],
       limits: {
         maxMembers: 200,
         maxClasses: 60,
@@ -152,6 +154,87 @@ describe('SystemPlans', () => {
     });
     expect(await screen.findByText('Khoa CNTT')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('gói cá nhân: hiện số tài khoản, tính năng, số LMS; sửa giữ tính năng và hạn mức LMS (RB-125)', async () => {
+    const user = userEvent.setup();
+    const pro = plan({
+      id: 'p-pro',
+      code: 'personal-pro',
+      name: 'Cá nhân Pro',
+      kind: 'PERSONAL',
+      features: ['GRADEBOOK', 'LMS'],
+      limits: {
+        maxMembers: 500,
+        maxClasses: 30,
+        maxConcurrentLive: 3,
+        aiCallsPerMonth: 300,
+        maxLms: 3,
+      },
+      orgCount: 7,
+    });
+    plansFn.mockResolvedValue([plan(), pro]);
+    updatePlanFn.mockResolvedValue(pro);
+    render(<SystemPlans />);
+    const row = (await screen.findByText('Cá nhân Pro')).closest('tr')!;
+    expect(within(row).getByText('7 tài khoản')).toBeTruthy();
+    expect(within(row).getByText('500 người học')).toBeTruthy();
+    expect(within(row).getByText('3 LMS tự nối')).toBeTruthy();
+    expect(within(row).getByText('Bảng điểm, Tích hợp LMS')).toBeTruthy();
+    await user.click(within(row).getByRole('button'));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByLabelText('Loại gói')).toBeNull();
+    await user.click(within(dialog).getByLabelText('Môn học và học kỳ'));
+    await user.click(
+      within(dialog).getByRole('button', { name: t('plans.dialog.save') }),
+    );
+    expect(updatePlanFn).toHaveBeenCalledWith(
+      'p-pro',
+      expect.objectContaining({
+        features: ['GRADEBOOK', 'LMS', 'SUBJECTS'],
+        limits: pro.limits,
+      }),
+    );
+  });
+
+  it('tạo gói cá nhân: không bật sẵn tính năng nào, có ô số LMS', async () => {
+    const user = userEvent.setup();
+    createPlanFn.mockResolvedValue(plan({ id: 'p-2', kind: 'PERSONAL' }));
+    render(<SystemPlans />);
+    await screen.findByText('Tiêu chuẩn');
+    await user.click(
+      screen.getAllByRole('button', { name: t('plans.create') })[0],
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByLabelText('Số LMS tự nối tối đa')).toBeNull();
+    await user.selectOptions(
+      within(dialog).getByLabelText('Loại gói'),
+      'PERSONAL',
+    );
+    await user.type(
+      within(dialog).getByLabelText(t('plans.dialog.code')),
+      'personal-lite',
+    );
+    await user.type(
+      within(dialog).getByLabelText(t('plans.dialog.name')),
+      'Cá nhân Lite',
+    );
+    const lms = within(dialog).getByLabelText('Số LMS tự nối tối đa');
+    await user.clear(lms);
+    await user.type(lms, '1');
+    await user.click(within(dialog).getByLabelText('Tích hợp LMS'));
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: t('plans.dialog.createSubmit'),
+      }),
+    );
+    expect(createPlanFn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'PERSONAL',
+        features: ['LMS'],
+        limits: expect.objectContaining({ maxLms: 1 }),
+      }),
+    );
   });
 
   it('mã gói trùng thì báo ngay dưới ô mã gói', async () => {

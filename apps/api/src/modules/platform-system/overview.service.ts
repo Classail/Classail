@@ -118,6 +118,7 @@ export class OverviewService {
         reports: counts.openReports,
       },
       plans,
+      personal: { classOwners: counts.classOwners, pro: counts.proAccounts },
       aiBudget: this.aiBudget(monthCost),
       services: {
         database: databaseUp ? 'UP' : 'DOWN',

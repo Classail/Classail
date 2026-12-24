@@ -12,6 +12,10 @@ export interface OverviewCounts {
   newOrganizationsThisWeek: number;
   pendingModeration: number;
   openReports: number;
+  /** Tài khoản có lớp chưa lưu trữ. */
+  classOwners: number;
+  /** Tài khoản có gói cá nhân có tính năng Pro, chưa hết ân hạn (RB-125). */
+  proAccounts: number;
 }
 
 /** Một ngày (giờ Việt Nam) của biểu đồ xu hướng; ngày không có dữ liệu thì repository không trả, service điền 0. */

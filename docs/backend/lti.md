@@ -79,7 +79,7 @@ Vì sao mỗi người một khoá: Classail ký yêu cầu xin token gửi đi�
 
 Quản trị LMS nên biết: dán Public keyset URL của một người vào công cụ dùng cho cả trường là tin người đó với quyền gửi điểm của công cụ ở mọi khoá học. Muốn dùng chung cả trường thì nhờ đội vận hành khai báo LMS.
 
-**Xác minh một LMS tự khai báo**: `PATCH /platform-admin/lti/platforms/{platformId}` với `status: "VERIFIED"` và `emailDomains` (màn hình quản trị chưa có nút này). Chỉ xác minh khi đã liên hệ được với người quản trị LMS và cả bốn địa chỉ đúng là của trường, nhất là Public keyset URL: từ lúc đó LMS đăng nhập được mọi tài khoản Classail có email thuộc các tên miền. Xác minh xoá các ghép người dùng tạo trước đó. Người khai báo sửa kết nối thì LMS về Tự khai báo, cần xác minh lại.
+**Xác minh một LMS tự khai báo**: `PATCH /platform-admin/lti/platforms/{platformId}` với `status: "VERIFIED"` và `emailDomains`, hoặc nút **Xác minh** ở trang quản trị, mục Tích hợp LMS (có cảnh báo khi các địa chỉ nằm khác máy chủ với Platform ID hoặc Platform ID không thuộc tên miền đã nhập). Nút **Bỏ xác minh** đưa LMS về Tự khai báo và xoá danh sách tên miền. Chỉ xác minh khi đã liên hệ được với người quản trị LMS và cả bốn địa chỉ đúng là của trường, nhất là Public keyset URL: từ lúc đó LMS đăng nhập được mọi tài khoản Classail có email thuộc các tên miền. Xác minh xoá các ghép người dùng tạo trước đó. Người khai báo sửa kết nối thì LMS về Tự khai báo, cần xác minh lại.
 
 ## 4. Giảng viên và người học dùng thế nào
 

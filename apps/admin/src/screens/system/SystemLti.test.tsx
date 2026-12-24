@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react';
 import type { LtiAdminState, LtiPlatformView } from '@classail/contracts';
 import { ApiError } from '@classail/web-core/api';
-import SystemLti, { validateLtiDraft } from './SystemLti';
+import SystemLti, { validateLtiDraft, verifyWarnings } from './SystemLti';
 
 // F95: màn tích hợp LMS ở trang quản trị (công tắc chung, danh sách LMS, thêm, bật tắt, xoá).
 
@@ -227,6 +227,86 @@ describe('SystemLti', () => {
         expect.objectContaining({ enabled: false, emailDomains: [] }),
       ),
     );
+  });
+
+  it('xác minh LMS tự khai báo: bắt buộc tên miền email, cảnh báo địa chỉ khác máy chủ (RB-137)', async () => {
+    const mine = platform({
+      name: 'Moodle nhóm CSC10004',
+      status: 'SELF_DECLARED',
+      verifiedAt: null,
+      ownerId: 'a-1',
+      ownerName: 'Nguyễn Thu Hà',
+      emailDomains: [],
+      jwksUrl: 'https://keys.example.com/certs',
+    });
+    ltiFn.mockResolvedValue(state({ platforms: [mine] }));
+    updateFn.mockResolvedValue({
+      ...mine,
+      status: 'VERIFIED',
+      emailDomains: ['hcmus.edu.vn'],
+    });
+    render(<SystemLti />);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Xác minh Moodle nhóm CSC10004',
+      }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Địa chỉ nằm ở máy chủ khác')).toBeTruthy();
+    expect(within(dialog).getByText(/keys\.example\.com/)).toBeTruthy();
+    const submit = within(dialog).getByRole('button', { name: 'Xác minh' });
+    fireEvent.click(submit);
+    expect(within(dialog).getByText('Bắt buộc.')).toBeTruthy();
+    expect(updateFn).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText('Tên miền email'), {
+      target: { value: '@HCMUS.edu.vn' },
+    });
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(updateFn).toHaveBeenCalledWith(
+        'p-1',
+        expect.objectContaining({
+          status: 'VERIFIED',
+          emailDomains: ['hcmus.edu.vn'],
+        }),
+      ),
+    );
+    expect(await screen.findByText('Đã xác minh')).toBeTruthy();
+  });
+
+  it('bỏ xác minh gửi SELF_DECLARED và không còn tên miền; LMS đội vận hành thêm không có nút này', async () => {
+    const mine = platform({ ownerId: 'a-1', ownerName: 'Nguyễn Thu Hà' });
+    const ops = platform({ id: 'p-2', name: 'Canvas HCMUS' });
+    ltiFn.mockResolvedValue(state({ platforms: [mine, ops] }));
+    updateFn.mockResolvedValue({ ...mine, status: 'SELF_DECLARED' });
+    render(<SystemLti />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Bỏ xác minh Moodle HCMUS' }),
+    );
+    expect(
+      screen.queryByRole('button', { name: /xác minh Canvas HCMUS/i }),
+    ).toBeNull();
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Bỏ xác minh',
+      }),
+    );
+    await waitFor(() =>
+      expect(updateFn).toHaveBeenCalledWith(
+        'p-1',
+        expect.objectContaining({ status: 'SELF_DECLARED', emailDomains: [] }),
+      ),
+    );
+  });
+
+  it('verifyWarnings: tên miền con hợp lệ, tên miền chỉ giống đuôi thì cảnh báo', () => {
+    const p = platform();
+    expect(verifyWarnings(p, ['hcmus.edu.vn'])).toMatchObject({
+      otherHosts: [],
+      outside: false,
+    });
+    expect(verifyWarnings(p, ['us.edu.vn']).outside).toBe(true);
+    expect(verifyWarnings(p, []).outside).toBe(false);
   });
 
   it('validateLtiDraft: URL, tên miền', () => {

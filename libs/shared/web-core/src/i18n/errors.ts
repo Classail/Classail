@@ -60,11 +60,13 @@ export const ERROR_MESSAGES_EN: Record<
   MODERATION_NOT_FOUND: "We couldn't find this review.",
   MODERATION_ALREADY_DECIDED: 'This review has already been handled.',
   ORG_SUSPENDED:
-    'This organization is suspended. Contact the Classail team for details.',
+    'This class or organization is suspended. Contact the Classail team for details.',
   ACCOUNT_SUSPENDED:
     'This account is suspended. Contact the Classail team for details.',
   CANNOT_SUSPEND_PLATFORM_ADMIN:
     "Platform admin accounts can't be suspended here.",
+  ACCOUNT_HAS_NO_CLASSES:
+    "This account hasn't created any classes, so there is nothing to suspend.",
   PLAN_NOT_FOUND: "We couldn't find this plan.",
   PLAN_CODE_EXISTS:
     'A plan with this code already exists. Choose another code.',

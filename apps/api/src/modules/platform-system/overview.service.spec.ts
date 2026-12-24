@@ -47,6 +47,8 @@ const COUNTS: OverviewCounts = {
   newOrganizationsThisWeek: 1,
   pendingModeration: 2,
   openReports: 4,
+  classOwners: 64,
+  proAccounts: 9,
 };
 
 const day = (n: number) => new Date(NOW.getTime() + n * DAY_MS);
@@ -121,6 +123,7 @@ describe('OverviewService (F67, RB-115)', () => {
       pending: { moderation: 2, reports: 4 },
       // day(3): EXPIRING; day(-2): GRACE; day(-10), day(-40): READ_ONLY; còn lại NONE hoặc ACTIVE không đếm.
       plans: { expiring: 1, grace: 1, readOnly: 2 },
+      personal: { classOwners: 64, pro: 9 },
       aiBudget: { monthCostUsd: 12.5, budgetUsd: 50, ratio: 0.25, warn: false },
       services: { database: 'UP', redis: 'UP', version: 'abcdef1' },
       generatedAt: NOW.toISOString(),

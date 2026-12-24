@@ -130,6 +130,19 @@ Content-Type: application/json
 POST {{baseUrl}}/platform-admin/accounts/{{accountId}}/unsuspend
 Authorization: Bearer {{adminToken}}
 
+### Tạm khoá các lớp của tài khoản, vẫn cho đăng nhập (RB-124)
+POST {{baseUrl}}/platform-admin/accounts/{{accountId}}/classes/suspend
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "reason": "Lớp dùng để thu tiền người học."
+}
+
+### Mở khoá các lớp của tài khoản (RB-124)
+POST {{baseUrl}}/platform-admin/accounts/{{accountId}}/classes/unsuspend
+Authorization: Bearer {{adminToken}}
+
 ### Lượt gọi AI và chi phí tháng 12 (RB-119)
 GET {{baseUrl}}/platform-admin/ai-usage?from=2026-12-01T00:00:00%2B07:00&to=2027-01-01T00:00:00%2B07:00
 Authorization: Bearer {{adminToken}}

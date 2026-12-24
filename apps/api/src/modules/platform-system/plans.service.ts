@@ -317,6 +317,14 @@ export class PlansService {
     return rows.map(toSubscriptionView);
   }
 
+  /** Lịch sử gói cá nhân (chi tiết tài khoản F70); rỗng khi chưa có không gian cá nhân. Không kiểm quyền. */
+  async accountSubscriptions(
+    accountId: string,
+  ): Promise<OrgSubscriptionView[]> {
+    const spaceId = await this.repo.findPersonalSpace(accountId);
+    return spaceId ? this.subscriptionsOf(spaceId) : [];
+  }
+
   /**
    * Gói và mức đã dùng (chi tiết tổ chức F68; GET /organizations/{orgId}/plan cho quản trị tổ chức). Không kiểm quyền:
    * nơi gọi đã kiểm. Tổ chức không tồn tại: 404 ORGANIZATION_NOT_FOUND.
