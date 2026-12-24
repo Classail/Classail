@@ -643,7 +643,7 @@ export const system = defineMessages(
         undo: 'Bỏ xác minh',
         undoLabel: 'Bỏ xác minh {name}',
         title: 'Xác minh {name}',
-        text: 'Xác minh nghĩa là Classail tin email LMS này gửi sang: người học có email thuộc các tên miền dưới đây được đăng nhập thẳng từ LMS. Chỉ xác minh khi đã liên hệ được với người quản lý LMS.',
+        text: 'Xác minh nghĩa là Classail tin email LMS này gửi sang: người học có email thuộc các tên miền dưới đây được tạo tài khoản và đăng nhập thẳng từ LMS; ai đã có tài khoản thì xác nhận nối một lần. Chỉ xác minh khi đã liên hệ được với người quản lý LMS.',
         hostsTitle: 'Địa chỉ nằm ở máy chủ khác',
         hostsText:
           'Platform ID ở {issuer} nhưng có địa chỉ ở {hosts}. Bình thường với Canvas Cloud; với Moodle thì hãy hỏi lại người quản lý.',
@@ -1310,7 +1310,7 @@ export const system = defineMessages(
         undo: 'Remove verification',
         undoLabel: 'Remove verification from {name}',
         title: 'Verify {name}',
-        text: "Verifying means Classail trusts the emails this LMS sends: learners with an email in the domains below are signed in straight from the LMS. Only verify after you've reached the people who run the LMS.",
+        text: "Verifying means Classail trusts the emails this LMS sends: learners with an email in the domains below get an account and are signed in straight from the LMS; anyone who already has an account confirms the link once. Only verify after you've reached the people who run the LMS.",
         hostsTitle: 'Some URLs are on another host',
         hostsText:
           'The Platform ID is on {issuer} but some URLs are on {hosts}. That is normal for Canvas Cloud; for Moodle, check with its administrator.',

@@ -1,5 +1,5 @@
 // SCRUM-392: tự nối LMS theo gói Cá nhân Pro (BRD mục 7.9, ADR-0015; AC-69 đến AC-72, RB-136 đến RB-138), và luồng LMS Đã
-// xác minh giữ nguyên (ADR-0013) với một LMS giả chạy trong test.
+// xác minh (ADR-0013) với một LMS giả chạy trong test.
 // Huy có gói Pro, Khoa thì không, Vân Anh quản trị nền tảng. Cần LTI_PRIVATE_KEY, LTI_KEY_ID, LTI_TOOL_URL ở API
 // (docs/testing/e2e.md mục 2). LMS tự khai báo phải ở địa chỉ công khai nên lần mở được ghi thẳng vào database.
 import {
@@ -400,7 +400,7 @@ describeDb('LMS giả gọi Classail thật (SCRUM-392, ADR-0013)', () => {
     server.close();
   });
 
-  it('LMS Đã xác minh: tự đăng nhập theo email, vào lớp, đóng bài thì điểm về LMS như trước', async () => {
+  it('LMS Đã xác minh: tài khoản có sẵn xác nhận một lần, lần sau tự đăng nhập, đóng bài thì điểm về LMS', async () => {
     const created = await as('vanhanh').post('/platform-admin/lti/platforms', {
       ...lms('truong', host),
       jwksUrl: `${host}/certs`,
@@ -414,6 +414,31 @@ describeDb('LMS giả gọi Classail thật (SCRUM-392, ADR-0013)', () => {
     expect(created.data).toMatchObject({ status: 'VERIFIED', ownerId: null });
 
     const { classId, id } = await newAssignment();
+    // Đạt đã có tài khoản trùng email: không được cấp phiên trước khi chính Đạt đăng nhập và xác nhận.
+    const first = await openFromLms('truong', id);
+    expectStatus(first, [302], 'mở bài lần đầu');
+    const code = /#l=(.+)$/.exec(first.headers['location'])?.[1];
+    expect(code).toBeTruthy();
+    expectStatus(
+      await anon().post('/lti/tickets/redeem', { ticket: code }),
+      [401],
+      'mã mở không đổi được thành phiên',
+    );
+    const other = await as('huy').post('/lti/launches/open', {
+      launch: code,
+      confirm: true,
+    });
+    expectStatus(other, [409], 'người khác dùng mã mở của Đạt');
+    expect(other.data).toMatchObject({ code: 'LTI_ACCOUNT_MISMATCH' });
+    expectStatus(
+      await as('dat').post('/lti/launches/open', {
+        launch: code,
+        confirm: true,
+      }),
+      [200],
+      'Đạt xác nhận nối tài khoản',
+    );
+
     const res = await openFromLms('truong', id);
     expectStatus(res, [302], 'mở bài từ LMS');
     const ticket = /#t=(.+)$/.exec(res.headers['location'])?.[1];

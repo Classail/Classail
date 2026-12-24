@@ -77,6 +77,8 @@ export interface LtiAccountRow {
   email: string;
   name: string;
   deletedAt: Date | null;
+  /** Quản trị tổ chức hoặc quản trị nền tảng: LMS không được đăng nhập thay (RB-19). */
+  admin: boolean;
 }
 
 export interface LtiAssignmentRow {

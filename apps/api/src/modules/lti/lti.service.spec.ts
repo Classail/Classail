@@ -137,12 +137,14 @@ class FakeRepo implements LtiRepository {
       email: 'minh.tran@hcmus.edu.vn',
       name: 'Trần Minh',
       deletedAt: null,
+      admin: false,
     },
     {
       id: HA,
       email: 'ha.nt@hcmus.edu.vn',
       name: 'Nguyễn Thu Hà',
       deletedAt: null,
+      admin: false,
     },
   ];
   userLinks = new Map<string, string>();
@@ -383,6 +385,7 @@ function makeService(
         email: input.email,
         name: input.name,
         deletedAt: null,
+        admin: false,
       });
       return id;
     }),
@@ -492,6 +495,12 @@ async function expectCode(p: Promise<unknown>, code = 'UNAUTHENTICATED') {
 
 const ticketOf = (url: string) => new URL(url).hash.replace('#t=', '');
 const user = (id: string) => ({ id }) as AuthUser;
+
+/** Trần Minh (sub 5) và Nguyễn Thu Hà (sub 3) đã nối tài khoản với Moodle từ trước. */
+function remember({ repo }: { repo: FakeRepo }) {
+  repo.userLinks.set('p-moodle 5', MINH);
+  repo.userLinks.set('p-moodle 3', HA);
+}
 
 describe('Công tắc và khoá', () => {
   it('công tắc chung tắt (chưa có dòng): login trả 503 LTI_DISABLED', async () => {
@@ -799,8 +808,9 @@ describe('handleLaunch và redeem', () => {
     return ctx.service.handleLaunch(await sign(claims(nonce, over)), state);
   }
 
-  it('người học: ghép theo email, vào lớp, danh sách được giao, nhớ sub; vé mở trang làm bài một lần', async () => {
+  it('người học đã nối: vào lớp, danh sách được giao, nhớ sub; vé mở trang làm bài một lần', async () => {
     const ctx = makeService();
+    remember(ctx);
     const url = await launch(ctx);
     expect(url).toMatch(/^http:\/\/localhost:3000\/lti\/launch#t=/);
     expect(ctx.repo.userLinks.get('p-moodle 5')).toBe(MINH);
@@ -830,6 +840,7 @@ describe('handleLaunch và redeem', () => {
 
   it('người học mới tính vào hạn mức người học của chủ lớp (RB-125, RB-138); đang học lớp thì không kiểm', async () => {
     const ctx = makeService();
+    remember(ctx);
     await launch(ctx);
     expect(ctx.plans.assertCanAddLearners).toHaveBeenCalledWith(
       SPACE,
@@ -851,6 +862,7 @@ describe('handleLaunch và redeem', () => {
     'không vào được lớp (%s): từ chối, không thêm vào lớp hay danh sách được giao',
     async (code, why: Record<string, boolean>) => {
       const ctx = makeService();
+      remember(ctx);
       if (why['full'])
         ctx.plans.assertCanAddLearners.mockRejectedValueOnce(
           new AppError('CLASS_FULL', 'Lớp đã đủ người học'),
@@ -874,6 +886,7 @@ describe('handleLaunch và redeem', () => {
 
   it('bài giao bằng link hay bài đã đóng: không thêm vào lớp hay danh sách được giao', async () => {
     const ctx = makeService();
+    remember(ctx);
     ctx.repo.assignment = {
       ...ctx.repo.assignment!,
       classId: null,
@@ -881,6 +894,7 @@ describe('handleLaunch và redeem', () => {
     };
     await launch(ctx);
     const closed = makeService();
+    remember(closed);
     closed.repo.assignment = { ...closed.repo.assignment!, status: 'CLOSED' };
     await launch(closed);
     for (const { repo } of [ctx, closed]) {
@@ -892,6 +906,7 @@ describe('handleLaunch và redeem', () => {
 
   it('hoạt động mở lần đầu cần chủ bài có tính năng LMS; hoạt động đã mở vẫn chạy khi hết gói (RB-138)', async () => {
     const ctx = makeService();
+    remember(ctx);
     const expired = new AppError('PLAN_FEATURE_REQUIRED', 'x');
     ctx.plans.requireAccountFeature.mockRejectedValueOnce(expired);
     await expectCode(launch(ctx), 'PLAN_FEATURE_REQUIRED');
@@ -909,6 +924,7 @@ describe('handleLaunch và redeem', () => {
 
   it('chủ bài mở với vai trò người học: vào màn theo dõi, không thành người học của lớp mình', async () => {
     const ctx = makeService();
+    remember(ctx);
     const url = await launch(ctx, { sub: '3', email: 'ha.nt@hcmus.edu.vn' });
     await expect(ctx.service.redeem(ticketOf(url))).resolves.toMatchObject({
       mode: 'teacher',
@@ -919,6 +935,7 @@ describe('handleLaunch và redeem', () => {
 
   it('giảng viên: mở màn theo dõi, không tự thêm vào lớp hay danh sách', async () => {
     const ctx = makeService();
+    remember(ctx);
     const url = await launch(ctx, {
       sub: '3',
       email: 'ha.nt@hcmus.edu.vn',
@@ -988,6 +1005,7 @@ describe('handleLaunch và redeem', () => {
 
   it('hoạt động chưa gắn bài hay bài không còn: báo lỗi', async () => {
     const ctx = makeService();
+    remember(ctx);
     await expectCode(
       launch(ctx, { [`${LTI_CLAIM}custom`]: {} }),
       'VALIDATION_FAILED',
@@ -998,6 +1016,7 @@ describe('handleLaunch và redeem', () => {
 
   it('hoạt động thêm trước khi đổi tên (tham số aquora_assignment) vẫn mở được bài', async () => {
     const ctx = makeService();
+    remember(ctx);
     await expect(
       launch(ctx, {
         [`${LTI_CLAIM}custom`]: { aquora_assignment: ASSIGNMENT },
@@ -1007,6 +1026,7 @@ describe('handleLaunch và redeem', () => {
 
   it('vé quá 60 giây bị từ chối; tắt công tắc thì không đổi vé được', async () => {
     const ctx = makeService();
+    remember(ctx);
     const url = await launch(ctx);
     ctx.setNow(new Date(NOW.getTime() + 61_000));
     await expectCode(ctx.service.redeem(ticketOf(url)));
@@ -1018,6 +1038,7 @@ describe('handleLaunch và redeem', () => {
 
   it('không Supabase, không AUTH_DEV_BYPASS: không đổi được vé', async () => {
     const ctx = makeService({ env: { AUTH_DEV_BYPASS: undefined } });
+    remember(ctx);
     const url = await launch(ctx);
     await expectCode(ctx.service.redeem(ticketOf(url)), 'AUTH_NOT_CONFIGURED');
   });
@@ -1052,6 +1073,7 @@ describe('Chọn nội dung (Deep Linking)', () => {
 
   it('giảng viên chọn bài: phản hồi ký bằng khoá Classail, LMS kiểm được bằng JWKS', async () => {
     const ctx = makeService();
+    remember(ctx);
     const id = await deepLinkLaunch(ctx);
     await expect(ctx.service.getDeepLink(id, user(HA))).resolves.toEqual({
       contextTitle: 'Cấu trúc dữ liệu và giải thuật',
@@ -1082,11 +1104,13 @@ describe('Chọn nội dung (Deep Linking)', () => {
 
   it('người học gửi yêu cầu chọn nội dung bị từ chối', async () => {
     const ctx = makeService();
+    remember(ctx);
     await expectCode(deepLinkLaunch(ctx, [LEARNER]), 'NOT_OWNER');
   });
 
   it('tài khoản khác, bài không phải của mình, bài đã đóng: từ chối và giữ phiên', async () => {
     const ctx = makeService();
+    remember(ctx);
     const id = await deepLinkLaunch(ctx);
     await expectCode(ctx.service.getDeepLink(id, user(MINH)));
     ctx.repo.assignment = { ...ctx.repo.assignment!, ownerId: MINH };
@@ -1108,9 +1132,109 @@ describe('Chọn nội dung (Deep Linking)', () => {
 
   it('phiên chọn bài quá 30 phút bị từ chối', async () => {
     const ctx = makeService();
+    remember(ctx);
     const id = await deepLinkLaunch(ctx);
     ctx.setNow(new Date(NOW.getTime() + 31 * 60_000));
     await expectCode(ctx.service.getDeepLink(id, user(HA)));
+  });
+});
+
+describe('LMS Đã xác minh, tài khoản có sẵn (SCRUM-396, SCRUM-397)', () => {
+  async function launch(
+    ctx: ReturnType<typeof makeService>,
+    over: Claims = {},
+  ) {
+    const { state, nonce } = await login(ctx.service);
+    return ctx.service.handleLaunch(await sign(claims(nonce, over)), state);
+  }
+  const codeOf = (url: string) => {
+    expect(url).toMatch(/^http:\/\/localhost:3000\/lti\/launch#l=/);
+    return new URL(url).hash.replace('#l=', '');
+  };
+
+  it('email trùng tài khoản có sẵn: không cấp phiên, không nối; chủ tài khoản đăng nhập và xác nhận một lần', async () => {
+    const ctx = makeService({ supabase: true });
+    const code = codeOf(await launch(ctx));
+    expect(ctx.repo.userLinks.size).toBe(0);
+    expect(ctx.repo.classMembers).toEqual([]);
+    expect(ctx.supabase.magicLinkTokenHash).not.toHaveBeenCalled();
+    await expectCode(ctx.service.redeem(code));
+
+    await expect(
+      ctx.service.previewLaunch(user(MINH), code),
+    ).resolves.toMatchObject({ needsConfirm: true });
+    await expectCode(
+      ctx.service.openLaunch(user(MINH), { launch: code }),
+      'VALIDATION_FAILED',
+    );
+    await expect(
+      ctx.service.openLaunch(user(MINH), { launch: code, confirm: true }),
+    ).resolves.toMatchObject({ path: `/learn/assignments/${ASSIGNMENT}` });
+    expect(ctx.repo.userLinks.get('p-moodle 5')).toBe(MINH);
+
+    // Đã nối: lần sau vào thẳng bằng vé.
+    expect(await launch(ctx)).toContain('/lti/launch#t=');
+  });
+
+  it('chỉ tài khoản trùng email LMS gửi mới nối được: mã mở đưa cho người khác không dùng được', async () => {
+    const ctx = makeService();
+    const code = codeOf(await launch(ctx));
+    for (const run of [
+      () => ctx.service.previewLaunch(user(HA), code),
+      () => ctx.service.openLaunch(user(HA), { launch: code, confirm: true }),
+    ])
+      await expectCode(run(), 'LTI_ACCOUNT_MISMATCH');
+    expect(ctx.repo.userLinks.size).toBe(0);
+  });
+
+  it('LMS được xác minh giữa lúc mở và lúc xác nhận: mã cũ không nối được', async () => {
+    const ctx = makeService();
+    ctx.repo.platforms[0] = platform({ ownerId: HA, status: 'SELF_DECLARED' });
+    const code = codeOf(await launch(ctx));
+    ctx.repo.platforms[0] = platform({ ownerId: HA });
+    await expectCode(
+      ctx.service.openLaunch(user(MINH), { launch: code, confirm: true }),
+      'LTI_ACCOUNT_MISMATCH',
+    );
+  });
+
+  it('LMS tạo lại người dùng (sub mới, cùng email): xác nhận lại rồi nối thêm', async () => {
+    const ctx = makeService();
+    ctx.repo.userLinks.set('p-moodle 4', MINH);
+    const code = codeOf(await launch(ctx));
+    await ctx.service.openLaunch(user(MINH), { launch: code, confirm: true });
+    expect(ctx.repo.userLinks.get('p-moodle 5')).toBe(MINH);
+  });
+
+  it('tài khoản quản trị: không nối được, đã nối từ trước cũng không được cấp phiên', async () => {
+    const ctx = makeService();
+    ctx.repo.accounts[0].admin = true;
+    const code = codeOf(await launch(ctx));
+    await expectCode(
+      ctx.service.openLaunch(
+        { ...user(MINH), isPlatformAdmin: true },
+        { launch: code, confirm: true },
+      ),
+      'REGULAR_ACCOUNT_ONLY',
+    );
+    ctx.repo.userLinks.set('p-moodle 5', MINH);
+    await expectCode(launch(ctx), 'REGULAR_ACCOUNT_ONLY');
+  });
+
+  it('không tạo được tài khoản mới vì email vừa có người đăng ký: không nối vào tài khoản đó', async () => {
+    const ctx = makeService({ supabase: true });
+    ctx.supabase.createUser.mockImplementationOnce(async (input) => {
+      ctx.repo.accounts.push({
+        id: '0b000000-0000-4000-8000-0000000000ee',
+        email: input.email,
+        name: 'Người đăng ký trước',
+        deletedAt: null,
+        admin: false,
+      });
+      throw new Error('đã có email');
+    });
+    codeOf(await launch(ctx, { sub: '9', email: 'moi@hcmus.edu.vn' }));
+    expect(ctx.repo.userLinks.size).toBe(0);
   });
 });
 
