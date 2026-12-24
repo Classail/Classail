@@ -686,8 +686,8 @@ export function StageBar({
   max: number;
   label: string;
 }) {
-  const percent =
-    max > 0 ? Math.max(0, Math.min(100, Math.round((now / max) * 100))) : 0;
+  // Không làm tròn bề rộng: câu 120 giây mà làm tròn tới 1% thì thanh chỉ nhích mỗi 1,2 giây, trông như bị khựng.
+  const percent = max > 0 ? Math.max(0, Math.min(100, (now / max) * 100)) : 0;
   return (
     <div
       className={styles.tbar}
@@ -695,7 +695,7 @@ export function StageBar({
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={max}
-      aria-valuenow={Math.max(0, Math.min(max, now))}
+      aria-valuenow={Math.round(Math.max(0, Math.min(max, now)))}
     >
       <span style={{ width: `${percent}%` }} />
     </div>
@@ -716,9 +716,7 @@ export function TimeBar({
   label: string;
 }) {
   const percent =
-    total > 0
-      ? Math.max(0, Math.min(100, Math.round((remaining / total) * 100)))
-      : 0;
+    total > 0 ? Math.max(0, Math.min(100, (remaining / total) * 100)) : 0;
   return <StageBar now={percent} max={100} label={label} />;
 }
 

@@ -41,7 +41,6 @@ import { useSoundPlayer } from '@/lib/sound/useSound';
 import { HOST_SOUNDS, secondsUntil, useHostLiveSounds } from './liveSounds';
 import { SoundControl } from './SoundControl';
 import { HostLobby } from './HostLobby';
-import { betterClock, clockSample, type ClockSample } from './clockSync';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,7 +74,6 @@ export default function RealHostLive() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [clockOffset, setClockOffset] = useState(0);
-  const clock = useRef<ClockSample | null>(null);
   const latestServerTime = useRef(0);
   const expiredDeadline = useRef('');
   const [accessError, setAccessError] = useState<number | null>(null);
@@ -117,12 +115,7 @@ export default function RealHostLive() {
     if (serverTime < latestServerTime.current) return;
     latestServerTime.current = serverTime;
     setSession(nextSession);
-    // Giữ mẫu đo có khứ hồi ngắn nhất để thanh thời gian không lùi theo độ trễ mạng (SCRUM-406).
-    clock.current = betterClock(
-      clock.current,
-      clockSample(serverTime, sentAt, receivedAt),
-    );
-    setClockOffset(clock.current.offset);
+    setClockOffset(serverTime - (sentAt + receivedAt) / 2);
     setPeople(nextPeople);
     if (
       nextSession.currentIndex !== null &&
