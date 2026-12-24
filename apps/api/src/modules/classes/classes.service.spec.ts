@@ -2020,7 +2020,7 @@ describe('ClassesPrismaRepository.importStudentsToClassBatch', () => {
       const { repo, tx } = fakeDb(orgMember({ status: 'JOINED' }));
       await repo.importStudentsToClassBatch([p]);
       expect(tx.orgMember.update).not.toHaveBeenCalled();
-      expect(tx.classMember.upsert).toHaveBeenCalled();
+      expect(tx.classMember.createMany).toHaveBeenCalled();
     }
   });
 
@@ -2030,7 +2030,7 @@ describe('ClassesPrismaRepository.importStudentsToClassBatch', () => {
       repo.importStudentsToClassBatch([params('INACTIVE', 'hash-moi')]),
     ).rejects.toMatchObject({ code: 'STUDENT_ID_CONFLICT' });
     expect(tx.orgMember.update).not.toHaveBeenCalled();
-    expect(tx.classMember.upsert).not.toHaveBeenCalled();
+    expect(tx.classMember.createMany).not.toHaveBeenCalled();
   });
 });
 
