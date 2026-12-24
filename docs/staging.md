@@ -8,7 +8,7 @@ Staging chạy bản mới nhất của `main` trên hạ tầng thật để ki
 | Web (Next.js)            | Vercel, thư mục gốc `apps/web`                                      | Vercel tự deploy khi `main` đổi; mỗi PR có bản xem trước                                    |
 | Trang quản trị (Next.js) | Vercel, project riêng, thư mục gốc `apps/admin`                     | Như web: tự deploy khi `main` đổi                                                           |
 | Database và Auth         | Dự án Supabase riêng `classail-staging`, vùng ap-southeast-1        | Migration do workflow chạy (`prisma migrate deploy`); seed chạy tay khi cần                 |
-| Image API                | GitHub Container Registry, `ghcr.io/classail/classail-api:<commit>` | Mỗi commit trên `main` một image, dùng lại khi quay về bản cũ                               |
+| Image API                | GitHub Container Registry, `ghcr.io/classail/classail-api:<commit>` | Mỗi commit trên `main` một image, có attestation; gửi Render theo digest                    |
 
 API phải chạy ở nơi giữ được kết nối lâu (ADR-0003 mục 6), nên không dùng serverless. Image build từ [`docker/api.Dockerfile`](../docker/api.Dockerfile): target `api:prune` của Nx đóng gói `dist` cùng đúng các gói production khai báo trong `apps/api/package.json`.
 
@@ -227,11 +227,11 @@ Chưa làm trên staging: WAF và giới hạn tần suất của Cloudflare (F8
 
 ## 3. Quay lại bản ổn định
 
-| Phần     | Cách làm                                                                                                                                                                                             |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API      | **Actions → deploy-staging → Run workflow** (Use workflow from: `main`), nhập mã commit ổn định trên `main`: dùng lại image có sẵn, không build. Hoặc nút **Rollback** của deploy trước trên Render. |
-| Web      | Vercel → **Deployments** → bản ổn định → **Instant Rollback**.                                                                                                                                       |
-| Database | Migration chỉ đi tiến: sửa schema bằng một migration mới (cách rollback ghi trong PR có migration). Mất dữ liệu thì khôi phục bản sao lưu (SCRUM-56).                                                |
+| Phần     | Cách làm                                                                                                                                                                                                                                                                         |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API      | **Actions → deploy-staging → Run workflow** (Use workflow from: `main`), nhập mã commit ổn định trên `main`: dùng lại image có sẵn nếu có attestation của `deploy-staging` chạy từ `main`, không thì build lại từ commit đó. Hoặc nút **Rollback** của deploy trước trên Render. |
+| Web      | Vercel → **Deployments** → bản ổn định → **Instant Rollback**.                                                                                                                                                                                                                   |
+| Database | Migration chỉ đi tiến: sửa schema bằng một migration mới (cách rollback ghi trong PR có migration). Mất dữ liệu thì khôi phục bản sao lưu (SCRUM-56).                                                                                                                            |
 
 Quay API về commit cũ không đụng database: commit cũ không có migration mới hơn nên bước migrate không đổi gì. Commit cũ cần schema cũ thì phải viết migration hoàn tác trước.
 
