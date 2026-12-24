@@ -14,7 +14,6 @@ import {
   LIVE_THEME_ICONS,
   selectableThemeGroups,
   supportedLiveTheme,
-  type LiveThemeIcons,
 } from './themes';
 import styles from './liveTheme.module.css';
 
@@ -29,7 +28,7 @@ function ThemeSwatch({
   auto?: boolean;
   className?: string;
 }) {
-  const icons = LIVE_THEME_ICONS[theme] as LiveThemeIcons;
+  const icons = LIVE_THEME_ICONS[theme];
   return (
     <span
       className={`theme-stage ${styles.swatch} ${className}`}

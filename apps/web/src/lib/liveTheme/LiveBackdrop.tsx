@@ -2,7 +2,7 @@
 
 import { memo, useId } from 'react';
 import type { LiveTheme } from '@classail/contracts';
-import { LIVE_THEME_ICONS, type LiveThemeIcons } from './themes';
+import { LIVE_THEME_ICONS } from './themes';
 import styles from './liveTheme.module.css';
 
 /** Cạnh ô hoạ tiết lặp (px); trùng `--tile` ở liveTheme.module.css. */
@@ -36,8 +36,7 @@ export const LiveBackdrop = memo(function LiveBackdrop({
 }) {
   // useId có ký tự không dùng được trong url(#…).
   const id = `live-tile-${useId().replace(/\W/g, '')}`;
-  const icons = (LIVE_THEME_ICONS[theme] ??
-    LIVE_THEME_ICONS.DEEP_SEA) as LiveThemeIcons;
+  const icons = LIVE_THEME_ICONS[theme];
   return (
     <div className={styles.backdrop} aria-hidden="true">
       <svg className={styles.fall} focusable="false">

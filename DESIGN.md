@@ -110,15 +110,27 @@ Chủ dự án duyệt ngày 24/12/2026 (artboard `Live-Themes-2412`; BRD mục 
 - **Không đổi theo chủ đề:** bốn màu đáp án A–D và chữ cái, màu trạng thái (`success`, `warning`, `danger`, `live`), bố cục, cỡ chữ.
 - **Tương phản:** chữ trên nền, thẻ và nhãn từ 4,5:1 ở mọi chủ đề, kể cả khi icon nền nằm sau chữ. `liveThemes.test.ts` tính thẳng từ `tokens.css`, chủ đề mới tự được kiểm.
 
-| Chủ đề         | Mã         | `bg`      | `surface` | `border`  | `ink`     | `text-muted` | `primary` | `live-c2` |
-| -------------- | ---------- | --------- | --------- | --------- | --------- | ------------ | --------- | --------- |
-| Biển đêm       | `DEEP_SEA` | `#010F18` | `#0B1F2B` | `#334D5D` | `#F6F0E7` | `#A9C6D8`    | `#40C2FB` | `#40C2FB` |
-| Xuân           | `SPRING`   | `#30122A` | `#43203B` | `#7D4C70` | `#FFF1F7` | `#E5BDD3`    | `#FFB0D0` | `#BDE88E` |
-| Hạ             | `SUMMER`   | `#07344F` | `#0E4565` | `#3F7898` | `#F1FAFF` | `#B5D9EA`    | `#FFD95A` | `#7FE0F5` |
-| Thu            | `AUTUMN`   | `#371A07` | `#4C290F` | `#855A36` | `#FFF3E6` | `#E8C5A5`    | `#FFB066` | `#FFDD8A` |
-| Đông           | `WINTER`   | `#142A42` | `#203A55` | `#4F6F90` | `#F2F8FF` | `#BCD2E8`    | `#BFE3FF` | `#F6F0E7` |
-| Tết Nguyên đán | `TET`      | `#4B0810` | `#63151C` | `#A04A4B` | `#FFF3E2` | `#F2C3B8`    | `#FFD35E` | `#FF9FB4` |
-| Năm mới        | `NEW_YEAR` | `#14121C` | `#25222F` | `#5C5770` | `#FBF8FF` | `#CCC6DC`    | `#FFE08A` | `#8FE3F5` |
+| Chủ đề            | Mã              | `bg`      | `surface` | `border`  | `ink`     | `text-muted` | `primary` | `live-c2` |
+| ----------------- | --------------- | --------- | --------- | --------- | --------- | ------------ | --------- | --------- |
+| Biển đêm          | `DEEP_SEA`      | `#010F18` | `#0B1F2B` | `#334D5D` | `#F6F0E7` | `#A9C6D8`    | `#40C2FB` | `#40C2FB` |
+| Xuân              | `SPRING`        | `#30122A` | `#43203B` | `#7D4C70` | `#FFF1F7` | `#E5BDD3`    | `#FFB0D0` | `#BDE88E` |
+| Hạ                | `SUMMER`        | `#07344F` | `#0E4565` | `#3F7898` | `#F1FAFF` | `#B5D9EA`    | `#FFD95A` | `#7FE0F5` |
+| Thu               | `AUTUMN`        | `#371A07` | `#4C290F` | `#855A36` | `#FFF3E6` | `#E8C5A5`    | `#FFB066` | `#FFDD8A` |
+| Đông              | `WINTER`        | `#142A42` | `#203A55` | `#4F6F90` | `#F2F8FF` | `#BCD2E8`    | `#BFE3FF` | `#F6F0E7` |
+| Tết Nguyên đán    | `TET`           | `#4B0810` | `#63151C` | `#A04A4B` | `#FFF3E2` | `#F2C3B8`    | `#FFD35E` | `#FF9FB4` |
+| Năm mới           | `NEW_YEAR`      | `#14121C` | `#25222F` | `#5C5770` | `#FBF8FF` | `#CCC6DC`    | `#FFE08A` | `#8FE3F5` |
+| Giỗ Tổ Hùng Vương | `HUNG_KINGS`    | `#26220C` | `#39341A` | `#746A3A` | `#FBF6E2` | `#D9CFA2`    | `#E6C767` | `#B9D07E` |
+| Mừng đại lễ       | `NATIONAL_DAYS` | `#0D1E3C` | `#1A2E50` | `#4A628C` | `#F5F7FF` | `#BECDE8`    | `#FFDF3D` | `#FF9A8C` |
+| Tết Trung thu     | `MID_AUTUMN`    | `#2A1145` | `#3B2059` | `#6F5096` | `#FBF2FF` | `#D8C2EC`    | `#FFC24F` | `#FF9C8A` |
+| Nhà giáo Việt Nam | `TEACHERS_DAY`  | `#12372F` | `#1E4A40` | `#4F8374` | `#F6FBF3` | `#BEDACD`    | `#FFBBA8` | `#FFE29A` |
+| Giáng sinh        | `CHRISTMAS`     | `#0A3022` | `#164233` | `#4C7F6A` | `#FFF8EA` | `#BFDCCB`    | `#FFD66E` | `#FF9D92` |
+| Ngày của phụ nữ   | `WOMENS_DAY`    | `#541738` | `#6B274B` | `#A55C80` | `#FFF1FA` | `#EBC1DC`    | `#FFA8DA` | `#FFD9A0` |
+| Quốc tế Thiếu nhi | `CHILDRENS_DAY` | `#0B2D66` | `#173D7D` | `#4D74B8` | `#F4F8FF` | `#BFD3F5`    | `#FFE066` | `#FFACCB` |
+| Halloween         | `HALLOWEEN`     | `#1B0E26` | `#2E1C3C` | `#64497C` | `#FBF3FF` | `#D2BFE0`    | `#FFA14A` | `#B9E07A` |
+| Vũ trụ            | `SPACE`         | `#0D0F2B` | `#191C42` | `#454A85` | `#F3F1FF` | `#BDC0E8`    | `#A9B4FF` | `#A9B4FF` |
+| Rừng đêm          | `NIGHT_FOREST`  | `#07190F` | `#10291B` | `#365A45` | `#F2F5E9` | `#AFCDB8`    | `#7FE0A0` | `#7FE0A0` |
+| Phòng thí nghiệm  | `LABORATORY`    | `#101416` | `#1D2326` | `#4A5559` | `#F2F6F5` | `#B8C5C7`    | `#5CE6D2` | `#5CE6D2` |
+| Bảng đen          | `BLACKBOARD`    | `#17352C` | `#204438` | `#4D7566` | `#FBF8EC` | `#C3D8CC`    | `#FFD98A` | `#FFD98A` |
 
 **Lớp icon nền** (`LiveBackdrop`): ô 560×560 lặp kín màn, 12 chỗ cho 6 icon của chủ đề, nét 1.5, mờ 20%, xen kẽ `primary` và `live-c2`. Lớp trượt từ trên xuống đúng một ô trong 26 giây rồi lặp, chỉ đổi `transform`. Lớp nằm dưới nội dung, không nhận thao tác, trình đọc màn hình bỏ qua; `prefers-reduced-motion` thì đứng yên. Icon lấy từ lucide; thứ lucide không có thì vẽ cùng khung 24×24, nét tròn (`apps/web/src/lib/liveTheme/icons.ts`).
 

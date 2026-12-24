@@ -329,7 +329,7 @@
   --c-primary: var(--primary);
   --c-primary-shade: color-mix(in srgb, var(--primary) 60%, #000000);
   --on-primary: var(--bg);
-  --role-bg: color-mix(in srgb, var(--primary) 14%, transparent);
+  --role-bg: color-mix(in srgb, var(--primary) 12%, transparent);
   --role-ink: var(--primary);
   --btn-edge: var(--bg);
 
@@ -401,6 +401,126 @@
   --text-muted: #ccc6dc;
   --primary: #ffe08a;
   --live-c2: #8fe3f5;
+}
+/* Giỗ Tổ Hùng Vương */
+.theme-stage[data-live-theme='HUNG_KINGS'] {
+  --bg: #26220c;
+  --surface: #39341a;
+  --border: #746a3a;
+  --ink: #fbf6e2;
+  --text-muted: #d9cfa2;
+  --primary: #e6c767;
+  --live-c2: #b9d07e;
+}
+/* Mừng đại lễ */
+.theme-stage[data-live-theme='NATIONAL_DAYS'] {
+  --bg: #0d1e3c;
+  --surface: #1a2e50;
+  --border: #4a628c;
+  --ink: #f5f7ff;
+  --text-muted: #becde8;
+  --primary: #ffdf3d;
+  --live-c2: #ff9a8c;
+}
+/* Tết Trung thu */
+.theme-stage[data-live-theme='MID_AUTUMN'] {
+  --bg: #2a1145;
+  --surface: #3b2059;
+  --border: #6f5096;
+  --ink: #fbf2ff;
+  --text-muted: #d8c2ec;
+  --primary: #ffc24f;
+  --live-c2: #ff9c8a;
+}
+/* Nhà giáo Việt Nam */
+.theme-stage[data-live-theme='TEACHERS_DAY'] {
+  --bg: #12372f;
+  --surface: #1e4a40;
+  --border: #4f8374;
+  --ink: #f6fbf3;
+  --text-muted: #bedacd;
+  --primary: #ffbba8;
+  --live-c2: #ffe29a;
+}
+/* Giáng sinh */
+.theme-stage[data-live-theme='CHRISTMAS'] {
+  --bg: #0a3022;
+  --surface: #164233;
+  --border: #4c7f6a;
+  --ink: #fff8ea;
+  --text-muted: #bfdccb;
+  --primary: #ffd66e;
+  --live-c2: #ff9d92;
+}
+/* Ngày của phụ nữ */
+.theme-stage[data-live-theme='WOMENS_DAY'] {
+  --bg: #541738;
+  --surface: #6b274b;
+  --border: #a55c80;
+  --ink: #fff1fa;
+  --text-muted: #ebc1dc;
+  --primary: #ffa8da;
+  --live-c2: #ffd9a0;
+}
+/* Quốc tế Thiếu nhi */
+.theme-stage[data-live-theme='CHILDRENS_DAY'] {
+  --bg: #0b2d66;
+  --surface: #173d7d;
+  --border: #4d74b8;
+  --ink: #f4f8ff;
+  --text-muted: #bfd3f5;
+  --primary: #ffe066;
+  --live-c2: #ffaccb;
+}
+/* Halloween */
+.theme-stage[data-live-theme='HALLOWEEN'] {
+  --bg: #1b0e26;
+  --surface: #2e1c3c;
+  --border: #64497c;
+  --ink: #fbf3ff;
+  --text-muted: #d2bfe0;
+  --primary: #ffa14a;
+  --live-c2: #b9e07a;
+}
+/* Vũ trụ */
+.theme-stage[data-live-theme='SPACE'] {
+  --bg: #0d0f2b;
+  --surface: #191c42;
+  --border: #454a85;
+  --ink: #f3f1ff;
+  --text-muted: #bdc0e8;
+  --primary: #a9b4ff;
+  --live-c2: #a9b4ff;
+}
+/* Rừng đêm */
+.theme-stage[data-live-theme='NIGHT_FOREST'] {
+  --bg: #07190f;
+  --surface: #10291b;
+  --border: #365a45;
+  --ink: #f2f5e9;
+  --text-muted: #afcdb8;
+  --primary: #7fe0a0;
+  --live-c2: #7fe0a0;
+}
+/* Phòng thí nghiệm */
+.theme-stage[data-live-theme='LABORATORY'] {
+  --bg: #101416;
+  --surface: #1d2326;
+  --border: #4a5559;
+  --ink: #f2f6f5;
+  --text-muted: #b8c5c7;
+  --primary: #5ce6d2;
+  --live-c2: #5ce6d2;
+}
+/* Bảng đen */
+.theme-stage[data-live-theme='BLACKBOARD'] {
+  --bg: #17352c;
+  --surface: #204438;
+  --border: #4d7566;
+  --ink: #fbf8ec;
+  --text-muted: #c3d8cc;
+  --primary: #ffd98a;
+  --live-c2: #ffd98a;
 }
 
 /*
