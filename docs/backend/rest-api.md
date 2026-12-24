@@ -613,7 +613,7 @@ Sơ đồ phòng thi, buổi thi, xếp chỗ, mã đề theo chỗ, coi thi (BR
 | POST        | `/exam-seatings/{seatingId}/arrange`                | Chủ   | Xếp chỗ (`order`, `spacing`) và gán mã đề; thiếu ghế thì `409 SEATING_NOT_ENOUGH_SEATS` | F45, F46; RB-89, RB-90 |
 | POST        | `/exam-seatings/{seatingId}/move`                   | Chủ   | Chuyển một người sang ghế; ghế có người thì đổi chỗ                                     | F45; RB-89             |
 | PUT         | `/exam-seatings/{seatingId}/attendance`             | Chủ   | Điểm danh một người: `PRESENT`, `ABSENT`, `LATE` hay `null`                             | F47; RB-91             |
-| POST        | `/exam-seatings/{seatingId}/incidents`              | Chủ   | Ghi vi phạm                                                                             | F47; RB-91             |
+| POST        | `/exam-seatings/{seatingId}/incidents`              | Chủ   | Ghi vi phạm, tối đa 200 mỗi buổi thi (`400 VALIDATION_FAILED`)                          | F47; RB-91             |
 | DELETE      | `/exam-seatings/{seatingId}/incidents/{incidentId}` | Chủ   | Xoá một vi phạm ghi nhầm                                                                | F47; RB-91             |
 | POST        | `/exam-seatings/{seatingId}/finish`                 | Chủ   | Kết thúc buổi thi, chốt điểm danh và vi phạm                                            | F47; RB-91             |
 | POST        | `/exam-seatings/{seatingId}/reopen`                 | Chủ   | Mở lại trong 24 giờ sau khi kết thúc (`409 SEATING_REOPEN_EXPIRED`)                     | F47; RB-91             |
