@@ -562,6 +562,24 @@ describe('extractScannedPages', () => {
     20_000,
   );
 
+  it('quá nhiều tệp cùng chờ thì từ chối ngay, xong rồi nhận lại (SCRUM-399)', async () => {
+    const pdf = await sharedImagePdf(1, 64 * 1024);
+    const results = await Promise.allSettled(
+      Array.from({ length: 5 }, () => extractScannedPages(pdf)),
+    );
+    expect(results.map((r) => r.status)).toEqual([
+      'fulfilled',
+      'fulfilled',
+      'fulfilled',
+      'rejected',
+      'rejected',
+    ]);
+    expect((results[4] as PromiseRejectedResult).reason).toMatchObject({
+      code: 'RATE_LIMITED',
+    });
+    expect(await extractScannedPages(pdf)).toHaveLength(1);
+  });
+
   it('tệp không phải PDF thì PAPER_SHEET_IMAGE_INVALID', async () => {
     await expect(
       extractScannedPages(Buffer.from('không phải pdf')),

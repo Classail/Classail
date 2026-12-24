@@ -5,6 +5,8 @@ import { AppError } from '../../common/errors/app-error';
 
 /** Hạn đọc một tệp PDF (ms). Tệp quét 100 trang đọc dưới một giây trên máy dev; máy staging yếu hơn nhiều. */
 const READ_TIMEOUT_MS = 20_000;
+/** Số tệp tối đa cùng lúc, tính cả tệp đang đọc; quá thì RATE_LIMITED. */
+const MAX_PENDING_FILES = 3;
 /** Bộ nhớ tối đa cho đối tượng JavaScript khi đọc một tệp (MB). Nội dung ảnh nằm ngoài phần này. */
 const READER_HEAP_MB = 128;
 /** Tổng dung lượng tối đa của phần nén (mục lục đối tượng) sau khi bung. Ảnh JPEG lấy nguyên, không tính vào đây. */
@@ -110,19 +112,29 @@ function readInWorker(pdf: Buffer, timeoutMs: number): Promise<ReaderReply> {
 
 /** Mỗi lúc chỉ đọc một tệp: nhiều tệp nặng gửi cùng lúc không cộng dồn bộ nhớ. */
 let queue: Promise<unknown> = Promise.resolve();
+/** Số tệp đang đọc và đang chờ. Tệp chờ nằm trong bộ nhớ (tới 50 MB mỗi tệp) nên không cho xếp hàng vô hạn. */
+let pending = 0;
 
 /**
  * Lấy ảnh của từng trang trong PDF quét từ máy scan (F22). Máy scan thường nhúng mỗi trang một ảnh JPEG
  * (bộ lọc DCTDecode): lấy thẳng ảnh lớn nhất của trang, không cần dựng lại trang. Trang không có ảnh JPEG (quét đen
  * trắng nén CCITT, PDF xuất từ phần mềm) trả null để service báo trang đó cần chụp lại. Các trang dùng chung một ảnh
  * thì chung một vùng nhớ, không chép. Mỗi ảnh theo cùng giới hạn dung lượng như ảnh tải lên lẻ. Tệp hỏng, bung ra quá
- * lớn hay đọc quá `timeoutMs` thì PAPER_SHEET_IMAGE_INVALID.
+ * lớn hay đọc quá `timeoutMs` thì PAPER_SHEET_IMAGE_INVALID; đang có quá nhiều tệp chờ thì RATE_LIMITED.
  */
 export async function extractScannedPages(
   pdf: Buffer,
   timeoutMs = READ_TIMEOUT_MS,
 ): Promise<(Buffer | null)[]> {
-  const turn = queue.then(() => readInWorker(pdf, timeoutMs));
+  if (pending >= MAX_PENDING_FILES)
+    throw new AppError(
+      'RATE_LIMITED',
+      'Hệ thống đang đọc nhiều tệp PDF khác. Gửi lại sau ít phút.',
+    );
+  pending++;
+  const turn = queue
+    .then(() => readInWorker(pdf, timeoutMs))
+    .finally(() => pending--);
   queue = turn.catch(() => undefined);
   const reply = await turn;
   if ('pages' in reply)
