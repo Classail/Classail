@@ -140,6 +140,7 @@ function session(
 ): LiveSessionWithResults {
   return {
     speedScoring: false,
+    themeChoice: 'AUTO',
     id: SESSION_ID,
     ownerId: HA.id,
     quizId: 'quiz-1',

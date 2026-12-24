@@ -91,6 +91,7 @@ export function signalRooms(event: LiveChangedEvent): string[] {
             liveRooms.participant(sessionId, participantId),
           ]
         : [liveRooms.host(sessionId)];
+    case 'session.theme_changed':
     case 'session.started':
     case 'question.opened':
     case 'session.ended':

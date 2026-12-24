@@ -9,7 +9,7 @@ import {
   hasDatabase,
   withDb,
 } from '../support/db';
-import { anon, as, expectStatus, participant } from '../support/http';
+import { anon, as, DENIED, expectStatus, participant } from '../support/http';
 
 const describeDb = hasDatabase() ? describe : describe.skip;
 
@@ -113,6 +113,33 @@ describeDb('Live: luồng thành công (SCRUM-53)', () => {
     ]);
   });
 
+  it('Hà đổi chủ đề phòng: người tham gia nhận cùng chủ đề; mã lạ, người khác bị chặn (RB-139, AC-74)', async () => {
+    const url = `/live-sessions/${session()}`;
+    const myTheme = async () =>
+      (await participant(player('an').token).get(`${url}/participants/me`)).data
+        .theme;
+
+    const before = await as('ha').get(url);
+    if (!expectStatus(before, [200], 'Hà xem phòng mới tạo')) return;
+    expect(before.data.themeChoice).toBe('AUTO');
+    expect(await myTheme()).toBe(before.data.theme);
+
+    const picked = await as('ha').patch(url, { themeChoice: 'DEEP_SEA' });
+    if (!expectStatus(picked, [200], 'Hà chọn chủ đề Biển đêm')) return;
+    expect(picked.data).toMatchObject({
+      themeChoice: 'DEEP_SEA',
+      theme: 'DEEP_SEA',
+    });
+    expect(await myTheme()).toBe('DEEP_SEA');
+
+    const unknown = await as('ha').patch(url, { themeChoice: 'KHONG_CO' });
+    if (expectStatus(unknown, [400], 'Hà gửi mã chủ đề lạ'))
+      expect(unknown.data.code).toBe('VALIDATION_FAILED');
+    const other = await as('minh').patch(url, { themeChoice: 'TET' });
+    expectStatus(other, DENIED, 'người khác đổi chủ đề phòng của Hà');
+    expect(await myTheme()).toBe('DEEP_SEA');
+  });
+
   it('trước khi bắt đầu: chưa trả lời được, chưa có bảng xếp hạng (RB-16, RB-28)', async () => {
     const early = await answer('an', 0, 0);
     if (expectStatus(early, [409], 'khách trả lời khi phòng còn chờ'))
@@ -139,6 +166,12 @@ describeDb('Live: luồng thành công (SCRUM-53)', () => {
     const again = await as('ha').post(`/live-sessions/${session()}/start`);
     if (expectStatus(again, [409], 'Hà bấm bắt đầu lần hai'))
       expect(again.data.code).toBe('LIVE_ALREADY_STARTED');
+
+    const theme = await as('ha').patch(`/live-sessions/${session()}`, {
+      themeChoice: 'AUTO',
+    });
+    if (expectStatus(theme, [409], 'Hà đổi chủ đề khi phiên đang chạy'))
+      expect(theme.data.code).toBe('LIVE_ALREADY_STARTED');
 
     const late = await anon().post(`/live-sessions/${session()}/participants`, {
       name: 'Đến muộn',

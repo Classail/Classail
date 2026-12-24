@@ -126,6 +126,15 @@ Content-Type: application/json
   "speedScoring": true
 }
 
+### Đổi chủ đề của phòng khi còn CHỜ (RB-139): AUTO là tự động theo ngày; người tham gia nhận cùng chủ đề
+PATCH {{baseUrl}}/live-sessions/{{sessionId}}
+Authorization: Bearer {{hostToken}}
+Content-Type: application/json
+
+{
+  "themeChoice": "TET"
+}
+
 ### Người học mở phòng từ quiz công khai của người khác (RB-128): 201 resumed false; gọi lại khi phòng còn CHỜ thì 200 resumed true, cùng PIN (RB-129)
 POST {{baseUrl}}/live-sessions
 Authorization: Bearer {{learnerToken}}

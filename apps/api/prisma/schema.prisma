@@ -839,6 +839,9 @@ model LiveSession {
   hideAvatars       Boolean         @default(false) @map("hide_avatars")
   /// Điểm theo tốc độ (RB-110): chọn khi tạo phiên, mặc định tắt, không đổi sau khi bắt đầu.
   speedScoring      Boolean         @default(false) @map("speed_scoring")
+  /// Chủ đề chủ phòng chọn (RB-139): AUTO hoặc một mã trong LIVE_THEMES (@classail/contracts). Chủ đề đang dùng suy ra
+  /// từ cột này và startedAt (RB-140).
+  themeChoice       String          @default("AUTO") @map("theme_choice")
   questions         Json
   /// Câu đang mở ở chế độ giáo viên chuyển; null khi chưa bắt đầu.
   currentIndex      Int?            @map("current_index")
