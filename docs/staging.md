@@ -149,6 +149,7 @@ Lưu biến ở **Environment** làm Render deploy lại bằng **Image URL** tr
    | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `staging`                                                                              |
    | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống như bản v1.0; đặt `on` khi cần thử bài kiểm tra giấy                          |
    | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống như bản v1.0; đặt `on` khi cần thử Trò chơi, Phòng thi                        |
+   | `NEXT_PUBLIC_ORGANIZATIONS`                   | để trống như bản beta; đặt `on` khi cần thử đăng ký, chuyển tổ chức                    |
 
    Chọn kiểu **Config** cho mọi biến `NEXT_PUBLIC_…`. Vercel không cho lưu biến có tiền tố này ở kiểu **Secret** (giá trị luôn nằm trong code gửi về trình duyệt), và biến đã là Secret thì không đổi sang Config được: phải xoá rồi tạo lại. Biến `NEXT_PUBLIC_…` gắn vào code lúc build nên đổi giá trị xong phải **Redeploy** bản Production.
 

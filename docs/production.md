@@ -140,6 +140,9 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
    | `NEXT_PUBLIC_SUPPORT_EMAIL`                   | email hỗ trợ hiện ở trang Trợ giúp `/help`                                       |
    | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống ở v1.0 (ẩn bài kiểm tra giấy); `on` ở v1.1 khi phát hành app giảng viên |
    | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống ở v1.0 (ẩn Trò chơi, Phòng thi); `on` ở v1.1                            |
+   | `NEXT_PUBLIC_ORGANIZATIONS`                   | để trống ở bản beta (ẩn đăng ký và chuyển tổ chức, xem ghi chú dưới bảng)        |
+
+   Khi `NEXT_PUBLIC_ORGANIZATIONS` trống, `/org/new` trả 404 nhưng lớp vẫn cần một tổ chức ở phía sau (RB-46). Tạo tổ chức đó một lần bằng một email chỉ dùng để quản trị: làm trên bản web còn hiện đăng ký tổ chức (v0.0.1), hoặc đặt tạm cờ thành `on` rồi Redeploy. Sau đó tài khoản quản trị đăng nhập là vào trang Thành viên `/org/members` để mời giảng viên; sinh viên vào lớp do giảng viên nhập danh sách.
 
    Không đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`: khung đăng nhập nhanh tự ẩn. Mọi biến `NEXT_PUBLIC_…` chọn kiểu **Config**: Vercel không cho biến có tiền tố này ở kiểu Secret, và Secret không đổi sang Config được (phải xoá, tạo lại). Đổi giá trị xong phải Redeploy vì biến gắn vào code lúc build.
 

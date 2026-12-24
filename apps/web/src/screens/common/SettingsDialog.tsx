@@ -52,6 +52,7 @@ import {
 } from '../../routes';
 import { AppVersion } from '../../components/AppVersion';
 import { AccountPrivacyControls } from './AccountPrivacyControls';
+import { FEATURES } from '../../lib/features';
 
 /** Nhãn vai trò trong tổ chức; dịch lúc gọi (trong lúc vẽ hay trong toast). */
 const orgRoleLabel = (role: OrgRole) => tr(aAccount, `account.orgRole.${role}`);
@@ -444,7 +445,7 @@ function AccountBody({ me }: { me: MeResponse }) {
   const invitations = useApiQuery(
     ['me-invitations', me.id],
     () => api<InvitationView[]>('/me/invitations'),
-    { isEmpty: (d) => d.length === 0 },
+    { enabled: FEATURES.organizations, isEmpty: (d) => d.length === 0 },
   );
 
   const myOrgs = me.memberships;
@@ -545,85 +546,45 @@ function AccountBody({ me }: { me: MeResponse }) {
         </div>
       </Card>
 
-      <Card
-        style={{
-          padding: 20,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 8,
-        }}
-      >
-        <div
+      {FEATURES.organizations && (
+        <Card
           style={{
+            padding: 20,
             display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
+            flexDirection: 'column',
             gap: 8,
           }}
         >
-          <h2 className="h3">{t('account.orgs')}</h2>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setPick(me.activeOrgId ?? '');
-              setDialog(true);
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 8,
             }}
           >
-            {t('account.change')}
-          </Button>
-        </div>
-        <p className="sm muted">{t('account.orgsIntro')}</p>
-        {myOrgs.length === 0 ? (
-          <p className="sm" style={{ padding: '12px 0' }}>
-            {t('account.noOrgs')}
-          </p>
-        ) : (
-          <ul>
-            {myOrgs.map(({ orgId, orgName, role }) => (
-              <li
-                key={orgId}
-                style={{
-                  display: 'flex',
-                  gap: 12,
-                  alignItems: 'center',
-                  padding: '12px 0',
-                  borderBottom: '1px solid var(--border)',
-                }}
-              >
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span className="md" style={{ display: 'block' }}>
-                    {orgName}
-                  </span>
-                  <span className="sm muted">
-                    {t('account.roleLine', { role: orgRoleLabel(role) })}
-                  </span>
-                </span>
-                {me.activeOrgId === orgId ? (
-                  <Badge bg="var(--success-bg)">{t('account.activeOrg')}</Badge>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={switching}
-                    onClick={() => void switchTo(orgId)}
-                  >
-                    {t('account.switchTo')}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {invitations.state === 'ready' && invitations.data && (
-          <>
-            <h3 className="md" style={{ marginTop: 8 }}>
-              {t('account.pendingInvites')}
-            </h3>
+            <h2 className="h3">{t('account.orgs')}</h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setPick(me.activeOrgId ?? '');
+                setDialog(true);
+              }}
+            >
+              {t('account.change')}
+            </Button>
+          </div>
+          <p className="sm muted">{t('account.orgsIntro')}</p>
+          {myOrgs.length === 0 ? (
+            <p className="sm" style={{ padding: '12px 0' }}>
+              {t('account.noOrgs')}
+            </p>
+          ) : (
             <ul>
-              {invitations.data.map((inv) => (
+              {myOrgs.map(({ orgId, orgName, role }) => (
                 <li
-                  key={inv.memberId}
+                  key={orgId}
                   style={{
                     display: 'flex',
                     gap: 12,
@@ -634,49 +595,93 @@ function AccountBody({ me }: { me: MeResponse }) {
                 >
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span className="md" style={{ display: 'block' }}>
-                      {inv.orgName}
+                      {orgName}
                     </span>
                     <span className="sm muted">
-                      {t('account.inviteLine', {
-                        role: orgRoleLabel(inv.role),
-                        name: inv.invitedBy,
-                      })}
+                      {t('account.roleLine', { role: orgRoleLabel(role) })}
                     </span>
                   </span>
-                  {inv.expired ? (
-                    <Badge>{t('account.expired')}</Badge>
+                  {me.activeOrgId === orgId ? (
+                    <Badge bg="var(--success-bg)">
+                      {t('account.activeOrg')}
+                    </Badge>
                   ) : (
                     <Button
                       variant="secondary"
                       size="sm"
-                      to={P.invitation(inv.memberId)}
+                      disabled={switching}
+                      onClick={() => void switchTo(orgId)}
                     >
-                      {t('account.viewInvite')}
+                      {t('account.switchTo')}
                     </Button>
                   )}
                 </li>
               ))}
             </ul>
-          </>
-        )}
-        {invitations.state === 'error' && (
-          <p
-            className="sm muted"
-            style={{
-              display: 'flex',
-              gap: 8,
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              padding: '8px 0',
-            }}
-          >
-            {t('account.invitesFailed')}
-            <Button variant="ghost" size="sm" onClick={invitations.retry}>
-              {tc('action.retry')}
-            </Button>
-          </p>
-        )}
-      </Card>
+          )}
+          {invitations.state === 'ready' && invitations.data && (
+            <>
+              <h3 className="md" style={{ marginTop: 8 }}>
+                {t('account.pendingInvites')}
+              </h3>
+              <ul>
+                {invitations.data.map((inv) => (
+                  <li
+                    key={inv.memberId}
+                    style={{
+                      display: 'flex',
+                      gap: 12,
+                      alignItems: 'center',
+                      padding: '12px 0',
+                      borderBottom: '1px solid var(--border)',
+                    }}
+                  >
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span className="md" style={{ display: 'block' }}>
+                        {inv.orgName}
+                      </span>
+                      <span className="sm muted">
+                        {t('account.inviteLine', {
+                          role: orgRoleLabel(inv.role),
+                          name: inv.invitedBy,
+                        })}
+                      </span>
+                    </span>
+                    {inv.expired ? (
+                      <Badge>{t('account.expired')}</Badge>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        to={P.invitation(inv.memberId)}
+                      >
+                        {t('account.viewInvite')}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {invitations.state === 'error' && (
+            <p
+              className="sm muted"
+              style={{
+                display: 'flex',
+                gap: 8,
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                padding: '8px 0',
+              }}
+            >
+              {t('account.invitesFailed')}
+              <Button variant="ghost" size="sm" onClick={invitations.retry}>
+                {tc('action.retry')}
+              </Button>
+            </p>
+          )}
+        </Card>
+      )}
 
       <Card
         style={{

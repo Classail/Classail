@@ -21,8 +21,8 @@ export const gHelp = defineMessages(
     footer: 'Trợ giúp',
     version: 'Phiên bản {version}',
     teacher: {
-      noteTitle: 'Tài khoản cá nhân và tài khoản tổ chức',
-      note: 'Tài khoản cá nhân có Quiz và Hoạt động, tổ chức live bằng mã PIN. Môn học, lớp, nhập sinh viên, giao bài, và bảng điểm dành cho Giảng viên trong tổ chức do quản trị tổ chức mời.',
+      noteTitle: 'Tài khoản cá nhân và vai trò Giảng viên',
+      note: 'Tài khoản cá nhân có Quiz và Hoạt động, mở live bằng mã PIN. Môn học, lớp, nhập sinh viên, giao bài và bảng điểm dành cho tài khoản được quản trị viên cấp vai trò Giảng viên.',
       quiz: {
         title: 'Soạn quiz',
         s1: 'Mở Quiz ở thanh bên, bấm Tạo quiz. Có sẵn câu hỏi trong file thì bấm Nhập từ file (JSON, CSV UTF-8 hoặc .xlsx).',
@@ -121,7 +121,7 @@ export const gHelp = defineMessages(
         emailAfter:
           '. Ghi email tài khoản, trang đang dùng và mô tả lỗi, kèm ảnh chụp màn hình nếu có. Không gửi mật khẩu.',
         noEmail:
-          'Gặp lỗi hoặc cần giúp đỡ, liên hệ quản trị tổ chức (khoa, bộ môn) của bạn. Không gửi mật khẩu cho bất kỳ ai.',
+          'Gặp lỗi hoặc cần giúp đỡ, liên hệ khoa hoặc bộ môn của bạn. Không gửi mật khẩu cho bất kỳ ai.',
         learner:
           'Câu hỏi về lớp, bài hay điểm: liên hệ giảng viên phụ trách lớp.',
       },
@@ -142,8 +142,8 @@ export const gHelp = defineMessages(
     footer: 'Help',
     version: 'Version {version}',
     teacher: {
-      noteTitle: 'Personal and organization accounts',
-      note: 'A personal account has Quizzes and Activities and can host live sessions with a PIN. Courses, classes, importing students, assignments, and the gradebook are for teachers invited by an organization admin.',
+      noteTitle: 'Personal accounts and the Teacher role',
+      note: 'A personal account has Quizzes and Activities and can host live sessions with a PIN. Courses, classes, importing students, assignments, and the gradebook are for accounts an admin has given the Teacher role.',
       quiz: {
         title: 'Create a quiz',
         s1: 'Open Quizzes in the sidebar and select Create quiz. If your questions are in a file, select Import from file (JSON, UTF-8 CSV or .xlsx).',
@@ -242,7 +242,7 @@ export const gHelp = defineMessages(
         emailAfter:
           '. Include your account email, the page you were on and what happened, with a screenshot if you can. Never send your password.',
         noEmail:
-          'If something goes wrong or you need help, contact your organization admin (faculty or department). Never send your password to anyone.',
+          'If something goes wrong or you need help, contact your faculty or department. Never send your password to anyone.',
         learner:
           'Questions about a class, an assignment or grades: contact the teacher of that class.',
       },

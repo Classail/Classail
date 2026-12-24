@@ -18,6 +18,7 @@ import { MyQuizzes } from '../teacher/MyQuizzes';
 import { PublicQuizSection } from './PublicQuizzes';
 import { tr, useT } from '@classail/web-core/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
+import { FEATURES } from '../../lib/features';
 
 /**
  * C-01 Trang vào: ô PIN 6 số rất lớn; mobile 360 và web 1280 trong cùng một trang. Máy tính: dải sóng ngay dưới
@@ -68,7 +69,7 @@ export function Landing() {
   };
 
   // Lối vào đăng ký tổ chức (BR-ORG-01): trang chọn gói công khai, chọn gói mới cần đăng nhập.
-  const orgLine = (!me || canRegisterOrg(me)) && (
+  const orgLine = FEATURES.organizations && (!me || canRegisterOrg(me)) && (
     <p className="sm muted" style={{ textAlign: 'center' }}>
       {t('landing.orgBefore')}{' '}
       <Link to={P.orgCreate}>{t('landing.orgLink')}</Link>{' '}

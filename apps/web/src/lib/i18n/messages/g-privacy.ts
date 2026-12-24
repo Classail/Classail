@@ -44,7 +44,7 @@ export const gPrivacy = defineMessages(
         'Áp dụng cho giáo viên, người học và khách tham gia quiz live tại HCMUS. Bản này được soạn theo docs/operations/data-policy.md và cần chủ sản phẩm cùng giảng viên hướng dẫn duyệt trước khi áp dụng chính thức.',
       dataTitle: 'Dữ liệu và mục đích',
       dataBody:
-        'Classail xử lý email, tên hiển thị, vai trò tổ chức, lớp, mã sinh viên nếu được nhập, bài làm, câu trả lời, điểm, dữ liệu phiên live và thông tin điều khoản đã đồng ý để cung cấp đăng nhập, dạy học, chấm điểm và báo cáo. Khách vào live bằng PIN không cần email hay tài khoản.',
+        'Classail xử lý email, tên hiển thị, vai trò, lớp, mã sinh viên nếu được nhập, bài làm, câu trả lời, điểm, dữ liệu phiên live và thông tin điều khoản đã đồng ý để cung cấp đăng nhập, dạy học, chấm điểm và báo cáo. Khách vào live bằng PIN không cần email hay tài khoản.',
       accessTitle: 'Ai được xem',
       accessBody:
         'Giáo viên xem dữ liệu lớp, bài và báo cáo thuộc phạm vi của mình. Người học xem dữ liệu và kết quả của mình theo trạng thái công bố. Email không hiển thị trong bảng xếp hạng hoặc quiz công khai.',
@@ -129,7 +129,7 @@ export const gPrivacy = defineMessages(
         'This policy applies to teachers, learners, and guests who join live quizzes at HCMUS. It is based on the project data policy and requires approval by the product owner and academic supervisor before it takes effect.',
       dataTitle: 'Data and purpose',
       dataBody:
-        'Classail processes email, display name, organization role, class membership, student ID when provided, work, answers, scores, live session data, and records of accepted terms to provide sign-in, teaching, grading, and reports. Guests joining with a PIN do not need an email or account.',
+        'Classail processes email, display name, role, class membership, student ID when provided, work, answers, scores, live session data, and records of accepted terms to provide sign-in, teaching, grading, and reports. Guests joining with a PIN do not need an email or account.',
       accessTitle: 'Who can see your data',
       accessBody:
         'Teachers can see class, assignment, and report data within their scope. Learners can see their own data and results when released. Email addresses are not shown on leaderboards or public quizzes.',
