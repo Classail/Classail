@@ -537,11 +537,13 @@ export class LiveService {
    * - Chủ phiên (findHostedSession). Gửi trường nào đổi trường đó; không gửi trường nào thì VALIDATION_FAILED.
    * - hideAvatars đổi được ở mọi trạng thái (sảnh chờ và bảng xếp hạng cuối phiên); chỉ đổi cờ, không đổi dữ liệu
    *   nhân vật, không ảnh hưởng điện thoại người chơi (RB-42).
-   * - advanceMode, questionDuration (10 đến 300 giây, kiểm ở DTO), speedScoring chỉ đổi khi phiên còn WAITING
-   *   (RB-25, RB-37, RB-110, RB-132): đang chạy thì LIVE_ALREADY_STARTED, đã kết thúc thì LIVE_ENDED, và không ghi
-   *   trường nào của request (kể cả hideAvatars). repo.updateLobbySettings ghi có điều kiện status = WAITING nên bấm
-   *   Bắt đầu cùng lúc cũng không lọt cài đặt vào phiên đang chạy.
-   * - emitChanged 'session.updated' (màn chủ phòng ở tab khác cũng cập nhật). Trả như getHostView.
+   * - advanceMode, questionDuration (10 đến 300 giây, kiểm ở DTO), speedScoring, themeChoice (AUTO hoặc chủ đề đã phát
+   *   hành, kiểm ở DTO) chỉ đổi khi phiên còn WAITING (RB-25, RB-37, RB-110, RB-132, RB-139): đang chạy thì
+   *   LIVE_ALREADY_STARTED, đã kết thúc thì LIVE_ENDED, và không ghi trường nào của request (kể cả hideAvatars).
+   *   repo.updateLobbySettings ghi có điều kiện status = WAITING nên bấm Bắt đầu cùng lúc cũng không lọt cài đặt vào
+   *   phiên đang chạy.
+   * - emitChanged 'session.updated' (màn chủ phòng ở tab khác cũng cập nhật); request có themeChoice thì phát
+   *   'session.theme_changed' cho cả phòng để màn người tham gia cũng đổi (RB-139). Trả như getHostView.
    */
   async update(
     user: AuthUser,
@@ -549,21 +551,22 @@ export class LiveService {
     dto: UpdateLiveDto,
   ): Promise<LiveHostView> {
     const session = await this.findHostedSession(user, sessionId);
-    const gameplay = {
+    const lobbyOnly = {
       ...(dto.advanceMode !== undefined && { advanceMode: dto.advanceMode }),
       ...(dto.questionDuration !== undefined && {
         questionDuration: dto.questionDuration,
       }),
       ...(dto.speedScoring !== undefined && { speedScoring: dto.speedScoring }),
+      ...(dto.themeChoice !== undefined && { themeChoice: dto.themeChoice }),
     };
-    const hasGameplay = Object.keys(gameplay).length > 0;
-    if (!hasGameplay && dto.hideAvatars === undefined)
+    const hasLobbyOnly = Object.keys(lobbyOnly).length > 0;
+    if (!hasLobbyOnly && dto.hideAvatars === undefined)
       throw new AppError('VALIDATION_FAILED', 'Chưa có cài đặt nào để đổi.');
-    if (hasGameplay) {
+    if (hasLobbyOnly) {
       const written =
         session.status === 'WAITING' &&
         (await this.repo.updateLobbySettings(sessionId, {
-          ...gameplay,
+          ...lobbyOnly,
           ...(dto.hideAvatars !== undefined && {
             hideAvatars: dto.hideAvatars,
           }),
@@ -577,12 +580,17 @@ export class LiveService {
           throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
         throw new AppError(
           'LIVE_ALREADY_STARTED',
-          'Phòng đã bắt đầu, không đổi được cài đặt lối chơi.',
+          'Phòng đã bắt đầu, không đổi được cài đặt này.',
         );
       }
     } else if (dto.hideAvatars !== undefined)
       await this.repo.setHideAvatars(sessionId, dto.hideAvatars);
-    this.emitChanged(sessionId, 'session.updated');
+    this.emitChanged(
+      sessionId,
+      dto.themeChoice === undefined
+        ? 'session.updated'
+        : 'session.theme_changed',
+    );
     return this.getHostView(user, sessionId);
   }
 

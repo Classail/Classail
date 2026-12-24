@@ -5,7 +5,7 @@ Kế hoạch kiểm thử, test case, cách chạy các bộ kiểm thử tự �
 | Tệp                                                          | Nội dung                                                                                                                  |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | [test-plan.md](test-plan.md)                                 | Kế hoạch kiểm thử v1.0: 7 miền kiểm thử, môi trường, tiêu chí, lịch tới 25/12/2026, rủi ro, bảng đối chiếu AC.            |
-| [test-cases/](test-cases/)                                   | 427 test case theo 9 mô-đun, dẫn mã BRD, ghi ca nào đã tự động.                                                           |
+| [test-cases/](test-cases/)                                   | 429 test case theo 9 mô-đun, dẫn mã BRD, ghi ca nào đã tự động.                                                           |
 | [user-trial.md](user-trial.md)                               | Buổi thử với giáo viên và người học: điều kiện, lịch, nhiệm vụ, phiếu ghi, cách tính KPI-04 đến KPI-06, danh sách vấn đề. |
 | [e2e.md](e2e.md)                                             | Bộ e2e của API chạy trong CI trên Postgres tạm: cách chạy, cách viết test, bảng đối chiếu AC-01 đến AC-18.                |
 | [web-e2e.md](web-e2e.md)                                     | Bộ kiểm thử giao diện web bằng Playwright và quét trợ năng axe: cách chạy, cách viết spec.                                |

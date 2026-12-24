@@ -21,6 +21,8 @@ import {
 import {
   LIVE_ADVANCE_MODES,
   LIVE_KINDS,
+  LIVE_THEME_AUTO,
+  LIVE_THEMES_RELEASED,
   QUESTION_LIMITS,
   type AddAcceptedAnswerRequest,
   type AvatarInput,
@@ -32,6 +34,7 @@ import {
   type LiveAdvanceMode,
   type LiveAnswerRequest,
   type LiveKind,
+  type LiveThemeChoice,
   type UpdateLiveRequest,
   type UpdateParticipantRequest,
 } from '@classail/contracts';
@@ -39,6 +42,12 @@ import {
 // Request DTO của mô-đun live. Mỗi lớp `implements` kiểu ở @classail/contracts để không lệch hợp đồng.
 // DTO chỉ kiểm tra định dạng. Quy tắc theo trạng thái phiên (RB-06, RB-07, RB-36), độ dài tên sau khi trim
 // (RB-40, NAME_INVALID) và giá trị nhân vật có trong danh mục (RB-35) kiểm tra ở service.
+
+/** Lựa chọn chủ đề nhận qua API (RB-139): tự động hoặc một chủ đề đã phát hành. */
+const LIVE_THEME_CHOICES: LiveThemeChoice[] = [
+  LIVE_THEME_AUTO,
+  ...LIVE_THEMES_RELEASED,
+];
 
 export class AvatarInputDto implements AvatarInput {
   @ApiProperty({
@@ -166,6 +175,15 @@ export class UpdateLiveDto implements UpdateLiveRequest {
   @IsOptional()
   @IsBoolean()
   speedScoring?: boolean;
+
+  @ApiPropertyOptional({
+    enum: LIVE_THEME_CHOICES,
+    description:
+      'Chủ đề của phòng, AUTO là tự động theo ngày; chỉ đổi khi phòng còn CHỜ (RB-139), không thì LIVE_ALREADY_STARTED.',
+  })
+  @ValidateIf((dto: UpdateLiveDto) => dto.themeChoice !== undefined)
+  @IsIn(LIVE_THEME_CHOICES, { message: 'Chủ đề không có trong danh sách.' })
+  themeChoice?: LiveThemeChoice;
 }
 
 /** Tham số đường dẫn GET /live-rooms/{pin}. */

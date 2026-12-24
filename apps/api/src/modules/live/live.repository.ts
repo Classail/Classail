@@ -4,6 +4,7 @@ import type {
   AnyQuestionSnapshot,
   LiveForm,
   LiveFormAnswers,
+  LiveThemeChoice,
 } from '@classail/contracts';
 import type {
   Account,
@@ -44,12 +45,13 @@ export type QuizForSnapshot = Quiz & {
   owner: Pick<Account, 'suspendedAt'>;
 };
 
-/** Cài đặt phiên sửa được trong sảnh (RB-42, RB-132). Trường không có thì giữ nguyên. */
+/** Cài đặt phiên sửa được trong sảnh (RB-42, RB-132, RB-139). Trường không có thì giữ nguyên. */
 export interface LobbySettingsData {
   hideAvatars?: boolean;
   advanceMode?: LiveAdvanceMode;
   questionDuration?: number;
   speedScoring?: boolean;
+  themeChoice?: LiveThemeChoice;
 }
 
 /** Phần của lớp cần để kiểm tra quyền mở live lớp (RB-21, RB-46) và lớp lưu trữ. */

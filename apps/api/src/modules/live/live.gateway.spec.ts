@@ -253,6 +253,7 @@ describe('signalRooms: người nhận theo bảng ADR-0003 mục 4', () => {
   });
 
   it.each<LiveSignalReason>([
+    'session.theme_changed',
     'session.started',
     'question.opened',
     'session.ended',

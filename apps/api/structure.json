@@ -132,6 +132,8 @@
     "modules/live/live.repository.ts",
     "modules/live/live.service.spec.ts",
     "modules/live/live.service.ts",
+    "modules/live/live.theme.spec.ts",
+    "modules/live/live.theme.ts",
     "modules/lti/lti-admin.controller.ts",
     "modules/lti/lti-admin.service.spec.ts",
     "modules/lti/lti-admin.service.ts",

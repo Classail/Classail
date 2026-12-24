@@ -81,16 +81,17 @@ Máy chủ gán phòng, máy khách không tự chọn (RB-19):
 
 Gateway nghe `EVENTS.liveChanged` (`@OnEvent`) và phát theo bảng:
 
-| `reason`              | Người nhận             | Khi nào                                                   | Máy khách gọi lại                                                                                                          |
-| --------------------- | ---------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `participant.joined`  | Chủ phiên              | Có người vào sảnh                                         | `GET /live-sessions/{id}`, `GET …/participants`                                                                            |
-| `participant.updated` | Chủ phiên              | Người tham gia đổi nhân vật (RB-36)                       | `GET …/participants`                                                                                                       |
-| `participant.left`    | Chủ phiên và người rời | Chủ phiên loại người, hoặc người tự rời phòng CHỜ (RB-41) | Chủ phiên: `GET …/participants`. Người bị loại: `GET …/participants/me` (`kicked = true`), Gateway rồi ngắt kết nối của họ |
-| `answer.received`     | Chủ phiên              | Ghi nhận đáp án lần đầu (DUPLICATE không phát)            | `GET /live-sessions/{id}` (số đã trả lời); chế độ tự động thêm `GET …/participants` (tiến độ)                              |
-| `session.updated`     | Chủ phiên              | Ẩn hoặc hiện nhân vật trên màn chiếu (RB-42)              | `GET /live-sessions/{id}`                                                                                                  |
-| `session.started`     | Cả phòng               | Bắt đầu                                                   | Chủ phiên: `GET /live-sessions/{id}`. Người chơi: `GET …/participants/me`                                                  |
-| `question.opened`     | Cả phòng               | Chuyển câu ở chế độ giáo viên                             | Như `session.started`                                                                                                      |
-| `session.ended`       | Cả phòng               | Kết thúc tay, hết câu cuối, hoặc mọi người xong (RB-39)   | `GET …/leaderboard` (người chơi: top 10 và hạng mình, RB-29)                                                               |
+| `reason`                | Người nhận             | Khi nào                                                   | Máy khách gọi lại                                                                                                          |
+| ----------------------- | ---------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `participant.joined`    | Chủ phiên              | Có người vào sảnh                                         | `GET /live-sessions/{id}`, `GET …/participants`                                                                            |
+| `participant.updated`   | Chủ phiên              | Người tham gia đổi nhân vật (RB-36)                       | `GET …/participants`                                                                                                       |
+| `participant.left`      | Chủ phiên và người rời | Chủ phiên loại người, hoặc người tự rời phòng CHỜ (RB-41) | Chủ phiên: `GET …/participants`. Người bị loại: `GET …/participants/me` (`kicked = true`), Gateway rồi ngắt kết nối của họ |
+| `answer.received`       | Chủ phiên              | Ghi nhận đáp án lần đầu (DUPLICATE không phát)            | `GET /live-sessions/{id}` (số đã trả lời); chế độ tự động thêm `GET …/participants` (tiến độ)                              |
+| `session.updated`       | Chủ phiên              | Ẩn hoặc hiện nhân vật trên màn chiếu (RB-42)              | `GET /live-sessions/{id}`                                                                                                  |
+| `session.theme_changed` | Cả phòng               | Chủ phiên đổi chủ đề phòng khi còn CHỜ (RB-139)           | Như `session.started`                                                                                                      |
+| `session.started`       | Cả phòng               | Bắt đầu                                                   | Chủ phiên: `GET /live-sessions/{id}`. Người chơi: `GET …/participants/me`                                                  |
+| `question.opened`       | Cả phòng               | Chuyển câu ở chế độ giáo viên                             | Như `session.started`                                                                                                      |
+| `session.ended`         | Cả phòng               | Kết thúc tay, hết câu cuối, hoặc mọi người xong (RB-39)   | `GET …/leaderboard` (người chơi: top 10 và hạng mình, RB-29)                                                               |
 
 Đóng tab hay mất mạng không phải rời phòng: người tham gia vẫn còn và nối lại được (NFR-04). Rời phòng chỉ khi người tham gia bấm rời ở sảnh, qua REST `DELETE …/participants/me`. Không phát tín hiệu theo connect hoặc disconnect; MVP không hiển thị "đang trực tuyến".
 

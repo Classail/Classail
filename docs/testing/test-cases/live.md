@@ -55,6 +55,8 @@ Phạm vi: mở phiên live mở và live lớp, PIN, link và mã QR, khách v�
 | TC-LIV-047 | Khảo sát và trả lời mở trong live: không chấm, xem được câu trả lời | AC-19, RB-17a, RB-02g, RB-02h                                                | P2      | API e2e  | Ứng viên |
 | TC-LIV-048 | Thêm đáp án chấp nhận cho live đã kết thúc                          | AC-43, BR-25, RB-104                                                         | P2      | API e2e  | Ứng viên |
 | TC-LIV-049 | Báo cáo live: thống kê từng câu, trung bình, CSV, chế độ chuyển câu | BR-TEA-08, AC-07                                                             | P1      | API e2e  | Ứng viên |
+| TC-LIV-050 | Đổi chủ đề phòng ở sảnh chờ, người tham gia thấy cùng chủ đề        | AC-74, BR-45, RB-139                                                         | P2      | API e2e  | Đã có    |
+| TC-LIV-051 | Chủ đề tự động theo mùa và ngày lễ, chốt lúc bắt đầu                | AC-75, RB-140                                                                | P2      | Unit     | Đã có    |
 
 ## TC-LIV-001: Tạo phiên live mở bằng PIN
 
@@ -990,6 +992,44 @@ Phạm vi: mở phiên live mở và live lớp, PIN, link và mã QR, khách v�
   2. Mỗi câu có số đúng, sai, chưa trả lời và tỷ lệ từng lựa chọn khớp dữ liệu.
   3. CSV có một dòng mỗi người, mở bằng Excel không lỗi dấu tiếng Việt, số liệu khớp màn hình.
   4. 403 hoặc 404, không lộ dữ liệu.
+
+## TC-LIV-050: Đổi chủ đề phòng ở sảnh chờ, người tham gia thấy cùng chủ đề
+
+- Đối chiếu: AC-74, BR-45, RB-139
+- Ưu tiên: P2
+- Loại: Chức năng
+- Mức: API e2e
+- Tự động: Đã có: `apps/api-e2e/src/live/live-flow.spec.ts` ("Hà đổi chủ đề phòng: người tham gia nhận cùng chủ đề; mã lạ, người khác bị chặn", "Hà bắt đầu: mở câu 0, đóng cửa phòng"); `apps/api/src/modules/live/live.service.spec.ts` (update); `apps/api/src/modules/live/live.gateway.spec.ts` (signalRooms)
+- Tiền điều kiện: Hà vừa mở phòng live, phòng còn CHỜ, có khách Minh Anh trong phòng.
+- Bước:
+  1. Hà và Minh Anh đọc trạng thái phòng.
+  2. Hà gọi `PATCH /live-sessions/{id}` với `themeChoice` là `DEEP_SEA`.
+  3. Hà gửi một mã không có trong danh sách; Minh (giảng viên khác) đổi chủ đề phòng của Hà.
+  4. Hà bắt đầu phiên rồi đổi chủ đề.
+- Kết quả mong đợi:
+  1. `themeChoice` là `AUTO`; `theme` của hai người giống nhau.
+  2. 200, `theme` là `DEEP_SEA` ở cả hai người; cả phòng nhận tín hiệu `session.theme_changed`.
+  3. 400 `VALIDATION_FAILED`; 403 hoặc 404. Chủ đề vẫn là `DEEP_SEA`.
+  4. 409 `LIVE_ALREADY_STARTED`.
+
+## TC-LIV-051: Chủ đề tự động theo mùa và ngày lễ, chốt lúc bắt đầu
+
+- Đối chiếu: AC-75, RB-140
+- Ưu tiên: P2
+- Loại: Chức năng
+- Mức: Unit
+- Tự động: Đã có: `apps/api/src/modules/live/live.theme.spec.ts`
+- Tiền điều kiện: phiên để `themeChoice` là `AUTO`.
+- Bước:
+  1. Tính chủ đề ở ngày trước, ngày đầu, ngày cuối và ngày sau của từng dịp lễ, theo giờ Việt Nam.
+  2. Tính chủ đề ở ngày có hai dịp trùng nhau: 28/4/2034, 29/4/2034.
+  3. Tính chủ đề ở ngày thường và ở năm chưa có trong bảng âm lịch.
+  4. Bắt đầu phiên lúc 23:50 ngày cuối của dịp Năm mới, xem lại sau nửa đêm.
+- Kết quả mong đợi:
+  1. Đúng bảng ngày ở BRD mục 7.11.
+  2. Giỗ Tổ Hùng Vương, rồi Mừng đại lễ: dịp bắt đầu trước giữ tới khi hết.
+  3. Chủ đề của mùa; lễ dương lịch vẫn áp dụng.
+  4. Vẫn là Năm mới.
 
 ## Ngoài phạm vi
 

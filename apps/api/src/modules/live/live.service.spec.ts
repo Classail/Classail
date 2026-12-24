@@ -367,6 +367,7 @@ const session = (
   patch: Partial<LiveSessionWithQuiz> = {},
 ): LiveSessionWithQuiz => ({
   speedScoring: false,
+  themeChoice: 'AUTO',
   id: '44444444-4444-4444-8444-444444444444',
   ownerId: HA.id,
   title: 'Cây AVL và cây đỏ-đen',
@@ -1510,6 +1511,58 @@ describe('LiveService', () => {
         sessionId: session().id,
         reason: 'session.updated',
       });
+    });
+
+    it('phòng còn CHỜ: đổi chủ đề, báo cả phòng; chủ phòng và người tham gia nhận cùng chủ đề (RB-139, AC-74)', async () => {
+      const { service, repo, updateLobbySettings, events } =
+        await arrangeUpdate('WAITING');
+      updateLobbySettings.mockImplementation(async (_id, data) => {
+        repo.findSessionById.mockResolvedValue(session(data));
+        return true;
+      });
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValue(participantRow()),
+      });
+
+      const view = await service.update(HA, session().id, {
+        themeChoice: 'TET',
+      });
+      expect(updateLobbySettings).toHaveBeenCalledWith(session().id, {
+        themeChoice: 'TET',
+      });
+      expect(view).toMatchObject({ themeChoice: 'TET', theme: 'TET' });
+      const mine = await service.getMyState(session().id, 'token');
+      expect(mine.theme).toBe('TET');
+      expect(events.emit).toHaveBeenCalledWith('live.changed', {
+        sessionId: session().id,
+        reason: 'session.theme_changed',
+      });
+    });
+
+    it.each([
+      ['RUNNING', 'LIVE_ALREADY_STARTED'],
+      ['ENDED', 'LIVE_ENDED'],
+    ] as const)(
+      'phòng %s: đổi chủ đề bị chặn với %s (RB-139, AC-74)',
+      async (status, code) => {
+        const { service, updateLobbySettings, events } =
+          await arrangeUpdate(status);
+        await expect(
+          service.update(HA, session().id, { themeChoice: 'TET' }),
+        ).rejects.toMatchObject({ code });
+        expect(updateLobbySettings).not.toHaveBeenCalled();
+        expect(events.emit).not.toHaveBeenCalled();
+      },
+    );
+
+    it('người khác không đổi được chủ đề (NOT_OWNER, RB-139)', async () => {
+      const { service, updateLobbySettings } = await arrangeUpdate('WAITING');
+      await expect(
+        service.update(OTHER, session().id, { themeChoice: 'TET' }),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(updateLobbySettings).not.toHaveBeenCalled();
     });
 
     it('gửi kèm hideAvatars thì ghi cùng một lần', async () => {

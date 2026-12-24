@@ -8,6 +8,55 @@ import type {
 } from './question-types';
 import type { LiveAdvanceMode, LiveKind, LiveSessionStatus } from './statuses';
 
+/**
+ * Mã chủ đề Phòng Live (BRD mục 7.11, BR-45): bốn mùa, ngày lễ Việt Nam, ngày lễ quốc tế, nhóm quanh năm. Bộ màu và
+ * icon của từng chủ đề nằm ở web.
+ */
+export const LIVE_THEMES = [
+  'SPRING',
+  'SUMMER',
+  'AUTUMN',
+  'WINTER',
+  'TET',
+  'HUNG_KINGS',
+  'NATIONAL_DAYS',
+  'MID_AUTUMN',
+  'TEACHERS_DAY',
+  'CHRISTMAS',
+  'NEW_YEAR',
+  'WOMENS_DAY',
+  'CHILDRENS_DAY',
+  'HALLOWEEN',
+  'DEEP_SEA',
+  'SPACE',
+  'NIGHT_FOREST',
+  'LABORATORY',
+  'BLACKBOARD',
+] as const;
+export type LiveTheme = (typeof LIVE_THEMES)[number];
+
+/**
+ * Chủ đề đã phát hành: chủ phòng chọn được và tự bật được theo ngày. Làm xong giao diện một chủ đề ở web thì thêm mã vào
+ * đây trong cùng PR; trước đó dịp lễ của nó dùng chủ đề của mùa (RB-140).
+ */
+export const LIVE_THEMES_RELEASED: readonly LiveTheme[] = [
+  'SPRING',
+  'SUMMER',
+  'AUTUMN',
+  'WINTER',
+  'TET',
+  'NEW_YEAR',
+  'DEEP_SEA',
+];
+
+/** Tự động theo ngày: theo ngày lễ, không có thì theo mùa (RB-140). Mặc định của mọi phiên. */
+export const LIVE_THEME_AUTO = 'AUTO';
+export type LiveThemeChoice = typeof LIVE_THEME_AUTO | LiveTheme;
+
+export function isLiveTheme(value: unknown): value is LiveTheme {
+  return (LIVE_THEMES as readonly unknown[]).includes(value);
+}
+
 /** Biểu mẫu vào live lớp. ID ổn định để câu trả lời không phụ thuộc thứ tự trường. */
 export type LiveFormFieldType =
   'NUMBER' | 'LETTERS' | 'TEXT' | 'EMAIL' | 'SELECT';
@@ -86,8 +135,7 @@ export interface NextQuestionRequest {
 
 /**
  * PATCH /live-sessions/{id}: gửi trường nào đổi trường đó, cần ít nhất một trường.
- * hideAvatars đổi được ở mọi trạng thái (RB-42). advanceMode, questionDuration, speedScoring là cài đặt lối chơi,
- * chỉ đổi khi phòng còn CHỜ (RB-132); phòng đã bắt đầu thì LIVE_ALREADY_STARTED, đã kết thúc thì LIVE_ENDED.
+ * hideAvatars đổi được ở mọi trạng thái (RB-42). advanceMode, questionDuration, speedScoring, themeChoice chỉ đổi khi phòng còn CHỜ (RB-132); phòng đã bắt đầu thì LIVE_ALREADY_STARTED, đã kết thúc thì LIVE_ENDED.
  */
 export interface UpdateLiveRequest {
   hideAvatars?: boolean;
@@ -97,6 +145,8 @@ export interface UpdateLiveRequest {
   questionDuration?: number;
   /** RB-110. */
   speedScoring?: boolean;
+  /** AUTO hoặc một mã trong LIVE_THEMES_RELEASED (RB-139). */
+  themeChoice?: LiveThemeChoice;
 }
 
 export interface ParticipantView {
@@ -164,6 +214,10 @@ export interface LiveHostView extends WithServerTime {
   hideAvatars: boolean;
   /** Điểm theo tốc độ (RB-110). */
   speedScoring?: boolean;
+  /** Chủ đề chủ phòng chọn; AUTO là tự động theo ngày (RB-139). */
+  themeChoice: LiveThemeChoice;
+  /** Chủ đề đang dùng, luôn là một chủ đề cụ thể; chốt từ lúc bắt đầu (RB-140). */
+  theme: LiveTheme;
   questionCount: number;
   /** Chế độ giáo viên chuyển câu: câu đang mở. */
   currentIndex: number | null;
@@ -236,6 +290,8 @@ export interface UpdateParticipantRequest {
 export interface ParticipantStateView extends WithServerTime {
   sessionId: Id;
   status: LiveSessionStatus;
+  /** Chủ đề đang dùng của phiên, giống màn chủ phòng (BR-45). */
+  theme: LiveTheme;
   participant: ParticipantView;
   questionCount: number;
   /** Câu hiện tại của người này, không có đáp án (RB-16). */
@@ -347,6 +403,7 @@ export const LIVE_SIGNAL_REASONS = [
   'participant.left',
   'answer.received',
   'session.updated',
+  'session.theme_changed',
   'session.started',
   'question.opened',
   'session.ended',

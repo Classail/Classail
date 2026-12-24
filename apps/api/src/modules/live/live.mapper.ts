@@ -24,6 +24,7 @@ import type {
   LiveSessionWithQuiz,
   ParticipantWithAnswers,
 } from './live.repository';
+import { sessionTheme } from './live.theme';
 
 // Đổi bản ghi database sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Người chơi không bao giờ nhận correctIndex trong câu hỏi (RB-16): mọi câu hỏi gửi cho người chơi đi qua
@@ -128,6 +129,7 @@ export function toLiveHostView(
     status: session.status,
     hideAvatars: session.hideAvatars,
     speedScoring: session.speedScoring,
+    ...sessionTheme(session, serverTime),
     questionCount: questions.length,
     currentIndex:
       session.advanceMode === 'TEACHER' ? session.currentIndex : null,
@@ -200,6 +202,7 @@ export function toParticipantState(
   return {
     sessionId: session.id,
     status: session.status,
+    theme: sessionTheme(session, serverTime).theme,
     participant: toParticipantView(participant, progress),
     questionCount: readSnapshot(session).length,
     question:
