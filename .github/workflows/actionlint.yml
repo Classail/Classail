@@ -8,12 +8,14 @@ on:
   pull_request:
     paths:
       - '.github/workflows/**'
+      - 'tools/scripts/push-release-branch*'
       - 'tools/scripts/check-commit-on-main*'
   push:
     branches:
       - main
     paths:
       - '.github/workflows/**'
+      - 'tools/scripts/push-release-branch*'
       - 'tools/scripts/check-commit-on-main*'
 
 permissions:
@@ -33,6 +35,14 @@ jobs:
         uses: docker://rhysd/actionlint:1.7.7
         with:
           args: -color -ignore SC2086 -ignore SC2116 -ignore SC2001
+
+  release-branch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Test script đẩy nhánh release (deploy-production)
+        run: bash tools/scripts/push-release-branch.test.sh
 
   check-commit-on-main:
     runs-on: ubuntu-latest
