@@ -253,3 +253,60 @@ test('sảnh chờ: nút giải thích mở chú thích, bố cục không đè 
     await api.dispose();
   }
 });
+
+test('lưu cài đặt lỗi thì Bắt đầu phiên dừng lại, phòng còn CHỜ với cài đặt cũ', async ({
+  browser,
+  page: guest,
+}) => {
+  const api = await apiAs('ha');
+  const created = await api.post('live-sessions', {
+    data: { quizId: QUIZ_CPP, kind: 'OPEN', questionDuration: 30 },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  try {
+    await guest.goto(`/join?pin=${session.pin}`);
+    await guest.getByLabel('Tên hiển thị').fill('Khách E2E');
+    await guest.getByRole('button', { name: 'Vào phòng', exact: true }).click();
+    await expect(
+      guest.getByRole('heading', { name: 'Đã vào phòng' }),
+    ).toBeVisible();
+
+    const host = await pageAs(browser, 'ha');
+    await host.goto(`/host/${session.id}`);
+    const start = host.getByRole('button', { name: 'Bắt đầu phiên' });
+    await expect(start).toBeEnabled();
+
+    let fail: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => (fail = resolve));
+    await host.route(`**/live-sessions/${session.id}`, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.continue();
+      await held;
+      return route.abort();
+    });
+    let started = false;
+    host.on('request', (request) => {
+      if (request.url().endsWith(`/live-sessions/${session.id}/start`))
+        started = true;
+    });
+
+    const duration = host.getByRole('textbox', {
+      name: 'Thời gian mỗi câu (giây)',
+    });
+    await duration.fill('60');
+    await start.click();
+    await expect(start).toBeDisabled();
+    fail?.();
+
+    // Ô trở về giá trị máy chủ khi lượt lưu đã xong.
+    await expect(duration).toHaveValue('30');
+    await host.waitForTimeout(500);
+    expect(started).toBe(false);
+    const saved = await (await api.get(`live-sessions/${session.id}`)).json();
+    expect([saved.status, saved.questionDuration]).toEqual(['WAITING', 30]);
+  } finally {
+    await api.post(`live-sessions/${session.id}/end`);
+    await api.dispose();
+  }
+});
