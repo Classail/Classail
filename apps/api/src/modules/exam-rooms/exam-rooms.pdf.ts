@@ -218,12 +218,30 @@ class Writer {
   }
 
   private text(s: string, x: number, size: number, color = INK, maxW?: number) {
-    let t = s;
-    if (maxW)
-      while (t.length > 1 && this.font.widthOfTextAtSize(t, size) > maxW)
-        t = t.slice(0, -1);
-    if (t !== s && t.length > 1) t = `${t.slice(0, -1)}…`;
+    const t = maxW ? this.fit(s, size, maxW) : s;
     this.page.drawText(t, { x, y: this.y, size, font: this.font, color });
+  }
+
+  /**
+   * Cắt chuỗi cho vừa bề rộng, bỏ phần dư và thêm dấu "…". Mỗi lần đo phải dựng lại cả đoạn chữ, nên dò từ đoạn ngắn,
+   * nhân đôi tới khi tràn rồi tìm nhị phân: thời gian theo bề rộng cột, không theo độ dài nội dung.
+   */
+  private fit(s: string, size: number, maxW: number): string {
+    const fits = (n: number) =>
+      this.font.widthOfTextAtSize(s.slice(0, n), size) <= maxW;
+    let ok = 1;
+    let over = Math.min(16, s.length);
+    while (over > ok && fits(over)) {
+      ok = over;
+      over = Math.min(over * 2, s.length);
+    }
+    if (ok >= s.length) return s;
+    while (over - ok > 1) {
+      const mid = (ok + over) >> 1;
+      if (fits(mid)) ok = mid;
+      else over = mid;
+    }
+    return ok > 1 ? `${s.slice(0, ok - 1)}…` : s.slice(0, 1);
   }
 
   header(title: string, s: ExamSeatingDetail, printedAt: Date) {
