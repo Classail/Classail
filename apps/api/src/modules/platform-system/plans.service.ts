@@ -256,7 +256,7 @@ export class PlansService {
     if (planStateOf(org, now) === 'READ_ONLY')
       throw new AppError(
         'PLAN_READ_ONLY',
-        `Gói dịch vụ của tổ chức đã hết hạn quá ${PLAN_GRACE_DAYS} ngày nên chỉ xem được dữ liệu. Liên hệ Classail để gia hạn.`,
+        `Gói dịch vụ đã hết hạn quá ${PLAN_GRACE_DAYS} ngày nên chỉ xem được dữ liệu. Liên hệ Classail để gia hạn.`,
       );
     if (adding <= 0) return;
     const plan = await this.effectivePlan(org.plan);
@@ -266,14 +266,14 @@ export class PlansService {
       if (used.members + adding > limit)
         throw new AppError(
           'ORG_MEMBER_LIMIT',
-          `Gói ${plan.name} cho tối đa ${limit} thành viên, tính cả lời mời còn hạn; tổ chức đang có ${used.members}, không thêm được ${adding} người nữa.`,
+          `Gói ${plan.name} cho tối đa ${limit} thành viên, tính cả lời mời còn hạn; hiện có ${used.members}, không thêm được ${adding} người nữa.`,
         );
     } else if (kind === 'class') {
       const limit = plan.limits.maxClasses;
       if (used.classes + adding > limit)
         throw new AppError(
           'PLAN_LIMIT_REACHED',
-          `Gói ${plan.name} cho tối đa ${limit} lớp chưa lưu trữ. Lưu trữ lớp cũ hoặc liên hệ quản trị tổ chức để nâng gói.`,
+          `Gói ${plan.name} cho tối đa ${limit} lớp chưa lưu trữ. Lưu trữ lớp cũ hoặc liên hệ quản trị viên để nâng gói.`,
         );
     } else {
       const limit = plan.limits.maxConcurrentLive;

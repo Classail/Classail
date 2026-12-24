@@ -606,7 +606,7 @@ export class ClassesService {
           name,
           email,
           outcome: 'DUPLICATE_STUDENT_ID_DIFF_EMAIL',
-          message: 'MSSV đã được sử dụng bởi email khác trong tổ chức',
+          message: 'MSSV đã được sử dụng bởi email khác',
         });
         errorCount++;
         continue;
@@ -624,7 +624,7 @@ export class ClassesService {
           name,
           email,
           outcome: 'DUPLICATE_STUDENT_ID_DIFF_EMAIL',
-          message: 'Email đã được liên kết với MSSV khác trong tổ chức',
+          message: 'Email đã được liên kết với MSSV khác',
         });
         errorCount++;
         continue;
@@ -639,7 +639,7 @@ export class ClassesService {
           email,
           outcome: 'INVALID_EMAIL',
           message:
-            'Email thuộc giảng viên hoặc quản trị viên của tổ chức, không thêm làm người học được',
+            'Email thuộc giảng viên hoặc quản trị viên, không thêm làm người học được',
         });
         errorCount++;
         continue;
@@ -688,8 +688,7 @@ export class ClassesService {
           name,
           email,
           outcome: 'EXISTING_ACCOUNT',
-          message:
-            'Đã có tài khoản Classail (sẽ mời lại vào tổ chức và thêm vào lớp)',
+          message: 'Đã có tài khoản Classail (sẽ mời lại và thêm vào lớp)',
         });
       } else {
         items.push({
@@ -995,7 +994,7 @@ export class ClassesService {
     if (item.outcome === 'DUPLICATE_STUDENT_ID_DIFF_EMAIL')
       throw new AppError(
         'STUDENT_ID_CONFLICT',
-        item.message ?? 'MSSV xung đột với thông tin đã có trong tổ chức.',
+        item.message ?? 'MSSV xung đột với thông tin đã có.',
       );
     if (item.outcome === 'ALREADY_IN_CLASS')
       throw new AppError(
@@ -1163,7 +1162,7 @@ export class ClassesService {
     if (!user.activeOrgId)
       throw new AppError(
         'ORG_ROLE_REQUIRED',
-        'Cần chọn tổ chức đang làm việc để dùng lớp.',
+        'Cần vai trò Giảng viên để dùng lớp và giao bài.',
       );
     return user.activeOrgId;
   }

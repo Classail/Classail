@@ -42,7 +42,7 @@ describe('Gate: lỗi tải dữ liệu', () => {
       new ApiError(
         403,
         'ORG_ROLE_REQUIRED',
-        'Cần vai trò Giảng viên trong tổ chức để dùng lớp và giao bài.',
+        'Cần vai trò Giảng viên để dùng lớp và giao bài.',
       ),
     );
     expect(redirects).toEqual([P.forbiddenNeed('teacher')]);

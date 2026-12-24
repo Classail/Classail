@@ -7,6 +7,7 @@ Repo: `Classail/Classail` (public từ 11/12/2026; chuyển từ tài khoản c�
 Đã làm xong phần setup ở dưới:
 
 - Hai ruleset `main-owner-merge` và `main-quality` **đang bật từ 05/11/2026**, cấu hình đúng như `.github/rulesets/*.json`.
+- Ruleset `release-tag` **đang bật từ 24/12/2026**: chỉ quản trị repo tạo, sửa, xoá được tag `v*.*.*`. Ruleset `release-branch` (chỉ deploy key của workflow `deploy-production` ghi được nhánh `release`) bật sau khi workflow dùng deploy key lên `main` ([production.md](./production.md) mục 1.5).
 - Repo chỉ cho squash merge (tiêu đề commit là tiêu đề PR, nội dung commit là mô tả PR), tự xoá nhánh sau khi merge, không bật auto-merge. Vì nội dung commit lấy mô tả PR, mô tả chỉ ghi key Jira của chính task PR đó (`docs/git-workflow.md` mục 5).
 - Không dùng branch protection kiểu cũ (Settings → Branches). Lớp này từng bật thêm ngày 07/11/2026 (1 approval, review của Code Owners) và đã xoá cùng ngày vì chồng quy tắc với `main-quality`. Đừng bật lại; muốn đổi quy tắc thì sửa ruleset.
 
@@ -36,6 +37,16 @@ gh api -X POST repos/Classail/Classail/rulesets --input .github/rulesets/main-ow
 
 ```bash
 gh api -X POST repos/Classail/Classail/rulesets --input .github/rulesets/main-quality.json
+```
+
+```bash
+gh api -X POST repos/Classail/Classail/rulesets --input .github/rulesets/release-tag.json
+```
+
+Cần deploy key và secret `RELEASE_DEPLOY_KEY` trước ([production.md](./production.md) mục 1.5), không thì bước cuối của `deploy-production` bị chặn:
+
+```bash
+gh api -X POST repos/Classail/Classail/rulesets --input .github/rulesets/release-branch.json
 ```
 
 Chỉ cho phép squash merge và tự xoá nhánh sau khi merge:
@@ -79,6 +90,20 @@ gh api repos/Classail/Classail/rulesets --jq '.[] | .name + " " + .enforcement'
      - Add checks → `main` (job trong `.github/workflows/ci.yml`; phải có ít nhất 1 lần CI chạy thì mới tìm thấy)
 4. Create.
 
+### Ruleset 3: `release-tag`
+
+1. **New ruleset → New tag ruleset**, tên `release-tag`, **Active**.
+2. **Bypass list → Add bypass → Repository admin**, chế độ **Always allow**.
+3. Target tags → **Include by pattern** → `v*.*.*`.
+4. Tích **Restrict creations**, **Restrict updates**, **Restrict deletions**, **Block force pushes**. Create.
+
+### Ruleset 4: `release-branch`
+
+1. **New ruleset → New branch ruleset**, tên `release-branch`, **Active**.
+2. **Bypass list → Add bypass → Deploy keys**. Không thêm Repository admin.
+3. Target branches → **Include by pattern** → `release`.
+4. Tích bốn ô như `release-tag`. Create.
+
 ### Cài đặt merge
 
 **Settings → General → Pull Requests**:
@@ -96,6 +121,7 @@ gh api repos/Classail/Classail/rulesets --jq '.[] | .name + " " + .enforcement'
 - Thử `git push origin main` từ máy bạn → phải bị từ chối.
 - Mở một PR thử: khi CI đang chạy/đỏ, nút merge bị khoá; khi xanh, bạn merge được bằng Squash.
 - Nhờ collaborator mở trang PR: họ thấy merge bị chặn bởi ruleset `main-owner-merge`.
+- `gh api repos/Classail/Classail/rules/branches/release --jq '.[].type'` in ra `creation`, `update`, `deletion`, `non_fast_forward`. Không thử bằng cách push thật lên `release`: lọt qua là web production build lại.
 
 ## Khi cần sửa nhanh (hotfix)
 

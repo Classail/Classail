@@ -45,6 +45,7 @@ import { tr, useT } from '@classail/web-core/i18n';
 import { aAuth } from '@classail/web-core/i18n/messages/a-auth';
 import { common } from '@classail/web-core/i18n/messages/common';
 import { gPrivacy } from '../../lib/i18n/messages/g-privacy';
+import { FEATURES } from '../../lib/features';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const emailFormat = () => tr(aAuth, 'error.emailFormat');
@@ -493,7 +494,7 @@ export function RegisterPage() {
 
   // Gợi ý đăng ký tổ chức (A-01): desktop ở cuối form cạnh liên kết Đăng nhập; mobile ngay dưới nút Tạo tài khoản,
   // trong phần cuộn, vì thanh đáy chỉ giữ liên kết Đăng nhập (C-02 mobile).
-  const orgHint = (
+  const orgHint = FEATURES.organizations && (
     <p className="sm muted" style={{ textAlign: 'center' }}>
       {t('register.orgBefore')}{' '}
       <Link to={P.orgCreate}>{t('register.orgLink')}</Link>.

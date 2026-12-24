@@ -81,7 +81,7 @@ export const aAccount = defineMessages(
         'Máy chủ không phản hồi. Kiểm tra mạng rồi bấm Thử lại; lời mời và bài giao của bạn không bị mất.',
       emptyTitle: 'Chưa có thông báo',
       emptyText:
-        'Lời mời vào tổ chức, bài mới được giao và kết quả được công bố sẽ hiện ở đây.',
+        'Lời mời tham gia, bài mới được giao và kết quả được công bố sẽ hiện ở đây.',
       new: 'Mới',
       newCount: '{count} mới',
       home: 'Về trang chính',
@@ -94,13 +94,12 @@ export const aAccount = defineMessages(
         'Classail · Quiz cho lớp học. Bạn nhận email này vì địa chỉ của bạn được dùng ở Classail. Nếu không phải bạn, hãy bỏ qua email.',
       demo: 'Đây là bản xem trước trong demo; ứng dụng chưa gửi email thật.',
       invitation: {
-        tag: 'Mời vào tổ chức, email đã có tài khoản',
+        tag: 'Lời mời tham gia, email đã có tài khoản',
         subject:
           'Trung tâm Tin học, Trường ĐH Khoa học Tự nhiên mời bạn vào Classail',
         title:
           'Bạn được mời vào Trung tâm Tin học, Trường ĐH Khoa học Tự nhiên',
-        body1:
-          'Lương Hải Yến đã mời bạn tham gia tổ chức với vai trò Giảng viên.',
+        body1: 'Lương Hải Yến đã mời bạn tham gia với vai trò Giảng viên.',
         body2:
           'Chấp nhận hoặc từ chối trong Classail. Lời mời hết hạn sau 7 ngày.',
         cta: 'Xem lời mời',
@@ -219,7 +218,7 @@ export const aAccount = defineMessages(
         "The server isn't responding. Check your connection, then select Try again; your invitations and assignments are safe.",
       emptyTitle: 'No notifications yet',
       emptyText:
-        'Organization invitations, new assignments and published results will show up here.',
+        'Invitations, new assignments and published results will show up here.',
       new: 'New',
       newCount: '{count} new',
       home: 'Go to home',
@@ -232,13 +231,12 @@ export const aAccount = defineMessages(
         "Classail · Quizzes for the classroom. You're receiving this email because your address was used on Classail. If this wasn't you, ignore this email.",
       demo: "This is a demo preview; the app doesn't send real emails yet.",
       invitation: {
-        tag: 'Organization invitation, email already has an account',
+        tag: 'Invitation, email already has an account',
         subject:
           'Trung tâm Tin học, Trường ĐH Khoa học Tự nhiên invited you to Classail',
         title:
           "You've been invited to Trung tâm Tin học, Trường ĐH Khoa học Tự nhiên",
-        body1:
-          'Lương Hải Yến invited you to join the organization as a Teacher.',
+        body1: 'Lương Hải Yến invited you to join as a Teacher.',
         body2:
           'Accept or decline in Classail. The invitation expires in 7 days.',
         cta: 'View invitation',

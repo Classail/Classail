@@ -4,7 +4,10 @@ import type {
   OrgMember,
   OrgRole,
 } from '../../generated/prisma/client';
-import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import {
+  emailIs,
+  PrismaService,
+} from '../../infrastructure/prisma/prisma.service';
 import type {
   AccountWithUsage,
   CreateOrganizationData,
@@ -223,7 +226,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
       const existing = await tx.orgMember.findFirst({
         where: {
           orgId: data.orgId,
-          email: { equals: data.email, mode: 'insensitive' },
+          email: emailIs(data.email),
         },
         select: { id: true },
       });
@@ -454,7 +457,7 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
 
   findMembersByEmailAcrossOrgs(email: string): Promise<MemberRecord[]> {
     return this.prisma.db.orgMember.findMany({
-      where: { email: { equals: email, mode: 'insensitive' }, removedAt: null },
+      where: { email: emailIs(email), removedAt: null },
       include: withOrgAndInviter,
       orderBy: { invitedAt: 'desc' },
     });

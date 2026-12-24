@@ -15,6 +15,7 @@
 # Cấu hình (Settings → Environments → production). Production thiếu cấu hình thì job đỏ, không bỏ qua như staging:
 #   secrets.PRODUCTION_DIRECT_URL             chuỗi Session pooler (cổng 5432) của dự án Supabase production
 #   secrets.RENDER_PRODUCTION_DEPLOY_HOOK_URL Deploy Hook của dịch vụ API production trên Render
+#   secrets.RELEASE_DEPLOY_KEY                khoá bí mật của deploy key được ghi nhánh `release` (ruleset release-branch)
 #   vars.PRODUCTION_API_URL                   địa chỉ API production, không có `/` ở cuối
 #   vars.PRODUCTION_WEB_URL                   địa chỉ web production (tóm tắt, smoke kiểm CORS), không bắt buộc
 name: deploy-production
@@ -138,8 +139,9 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Nhánh release đẩy bằng deploy key, không bằng token của Actions, nên token chỉ cần quyền đọc.
     permissions:
-      contents: write
+      contents: read
       packages: read
     environment:
       name: production
@@ -168,6 +170,16 @@ jobs:
         with:
           ref: ${{ env.SHA }}
           fetch-depth: 0
+
+      # Thử khoá trước khi đụng tới database và API: khoá hỏng mà để tới bước cuối thì API mới, web cũ.
+      # Lấy script từ commit của workflow, vì SHA có thể là bản cũ chưa có script. Khoá chỉ đặt ở hai bước cần nó,
+      # để các script chạy lúc pnpm install không đọc được.
+      - name: Khoá ghi nhánh release phải dùng được
+        run: |
+          git show "$GITHUB_WORKFLOW_SHA:tools/scripts/push-release-branch.sh" > "$RUNNER_TEMP/push-release-branch.sh"
+          bash "$RUNNER_TEMP/push-release-branch.sh" --check "$SHA"
+        env:
+          RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
       - uses: pnpm/action-setup@v4
 
@@ -223,9 +235,9 @@ jobs:
 
       - name: Đẩy nhánh release để Vercel build web production
         run: |
-          # Nhánh `release` chỉ workflow này ghi (không ai push tay): luôn trỏ vào commit đang chạy trên production.
-          # Quay lại bản cũ thì nhánh lùi về commit cũ, nên cần --force.
-          git push --force origin "$SHA:refs/heads/release"
+          # Nhánh `release` chỉ workflow này ghi (ruleset release-branch): luôn trỏ vào commit đang chạy trên production.
+          git show "$GITHUB_WORKFLOW_SHA:tools/scripts/push-release-branch.sh" > "$RUNNER_TEMP/push-release-branch.sh"
+          bash "$RUNNER_TEMP/push-release-branch.sh" "$SHA"
           {
             echo "## Đã phát hành \`$SHA\`"
             echo
@@ -234,3 +246,4 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
         env:
           PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+          RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}

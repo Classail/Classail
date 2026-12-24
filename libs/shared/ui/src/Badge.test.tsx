@@ -31,8 +31,8 @@ describe('vai trò bằng màu và biểu tượng', () => {
     expect(avatar?.querySelector('.role-avatar-badge svg')).not.toBeNull();
   });
 
-  it('trang lời mời giữ nhãn chữ "Tổ chức"', () => {
+  it('trang lời mời giữ nhãn chữ "Lời mời"', () => {
     render(<RoleBadge role="invite" />);
-    expect(screen.getByText('Tổ chức')).toBeInTheDocument();
+    expect(screen.getByText('Lời mời')).toBeInTheDocument();
   });
 });
