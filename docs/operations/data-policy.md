@@ -57,11 +57,11 @@ Kết nối dùng HTTPS. Khoá secret của Supabase chỉ nằm ở API trên R
 
 ## 5. Truy cập hỗ trợ
 
-- Người được vào database, log và dashboard của môi trường pilot: người trực (chủ dự án) và một người dự phòng. **[Cần chốt]** tên người dự phòng.
+- Người được vào database, log và dashboard của môi trường pilot: chỉ người trực, là chủ dự án (chốt 24/12/2026: không có người dự phòng).
 - Chỉ mở dữ liệu người dùng khi điều tra một sự cố hay yêu cầu hỗ trợ cụ thể (ví dụ giáo viên báo sai điểm), xem đúng phần cần thiết, ưu tiên truy vấn chỉ đọc.
 - Mỗi lần truy cập dữ liệu người dùng ghi một dòng vào bảng dưới (lưu ngoài repo, trong tài liệu nội bộ của nhóm): ngày, người truy cập, lý do (mã Bug hay yêu cầu), dữ liệu đã xem.
 - Không xuất dữ liệu người dùng ra máy cá nhân, trừ bản sao lưu theo SCRUM-56 lưu ở nơi đã thống nhất.
-- Thêm hay bớt người có quyền phải được chủ dự án đồng ý; khi pilot kết thúc thu hồi quyền của người dự phòng.
+- Thêm hay bớt người có quyền phải được chủ dự án đồng ý và ghi vào mục này; khi không còn cần thì thu hồi.
 
 | Ngày | Người truy cập | Lý do | Dữ liệu đã xem |
 | ---- | -------------- | ----- | -------------- |

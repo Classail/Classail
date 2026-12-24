@@ -21,7 +21,7 @@ Production là nơi giảng viên và sinh viên HCMUS dùng thật (pilot, bả
 | Đăng nhập nhanh, bypass | Có thể bật `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`                                                                   | Không bao giờ đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD`, `AUTH_DEV_BYPASS` |
 | Gói dịch vụ             | Render Free (ngủ sau 15 phút); Supabase hiện Free, dự kiến nâng tổ chức lên Pro để có backup hằng ngày 7 ngày | Không ngủ; Supabase Pro có sao lưu hằng ngày                          |
 | Thiếu cấu hình          | Workflow bỏ qua bước đó                                                                                       | Workflow đỏ                                                           |
-| Ai có khoá              | Nhóm dự án                                                                                                    | Chỉ người trực và người dự phòng (data-policy.md mục 5)               |
+| Ai có khoá              | Nhóm dự án                                                                                                    | Chỉ người trực (data-policy.md mục 5)                                 |
 
 ## 1. Dựng lần đầu (chủ dự án, làm một lần)
 
@@ -156,7 +156,7 @@ Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sa
 ### 1.5 GitHub
 
 1. **Settings → Environments → New environment `production`:**
-   - **Required reviewers:** `namdin05` (người trực dự phòng thêm vào nếu cần). Đây là bước duyệt trước khi động tới database production.
+   - **Required reviewers:** `namdin05`. Đây là bước duyệt trước khi động tới database production.
    - **Deployment branches and tags:** chọn **Selected branches and tags**, thêm nhánh `main` và tag `v*.*.*`.
    - Secret `PRODUCTION_DIRECT_URL`: Session pooler (cổng 5432) của `classail-prod`.
    - Secret `RENDER_PRODUCTION_DEPLOY_HOOK_URL`: Deploy Hook ở 1.2.

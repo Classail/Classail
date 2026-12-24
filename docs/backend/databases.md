@@ -57,7 +57,7 @@ Bộ e2e trong CI không dùng database nào ở trên: mỗi lần chạy có m
 **Lợi ích**
 
 - **Dữ liệu thật được bảo vệ riêng:** không lẫn dữ liệu test, báo cáo của giáo viên chính xác, không lộ tài khoản mẫu cho người dùng.
-- **Giới hạn người truy cập:** chỉ người trực và người dự phòng có khoá và quyền vào dashboard, theo chính sách dữ liệu pilot (`docs/operations/data-policy.md` mục 5). Khoá không nằm trên máy các thành viên.
+- **Giới hạn người truy cập:** chỉ người trực (chủ dự án) có khoá và quyền vào dashboard, theo chính sách dữ liệu pilot (`docs/operations/data-policy.md` mục 5). Khoá không nằm trên máy các thành viên.
 - **Sao lưu và khôi phục nghiêm túc** (NFR-06): đây là database duy nhất bắt buộc phải có bản sao lưu.
 - **Chỉ nhận code đã chạy ổn trên staging:** lỗi phát hiện ở staging không bao giờ chạm tới người dùng.
 - **Xoá dữ liệu đúng hạn sau pilot** theo chính sách, không ảnh hưởng dev hay staging.

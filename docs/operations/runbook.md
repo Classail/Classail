@@ -1,6 +1,6 @@
 # Sổ tay vận hành
 
-Dành cho người trực staging và pilot. Người trực mặc định là chủ dự án (NamDinh); người dự phòng do chủ dự án chỉ định trước mỗi buổi dùng thật.
+Dành cho người trực staging và pilot. Người trực là chủ dự án (NamDinh), không có người dự phòng (chốt 24/12/2026).
 
 ## 1. Môi trường
 
@@ -50,7 +50,7 @@ Làm trước buổi thử hay buổi pilot ít nhất 30 phút:
 Quy tắc (NFR-06, NFR-07):
 
 - API không ghi mật khẩu, access token hay `participantToken` vào log; database chỉ lưu băm SHA-256 của token. Thêm log mới thì không đưa header `Authorization`, `X-Participant-Token`, body đăng nhập hay token kích hoạt (trường `activationToken` của sự kiện `invitation.created`).
-- Chỉ người trực và người dự phòng có quyền xem log Render, Supabase, Vercel của staging. Thêm người vào các dashboard này phải được chủ dự án đồng ý và ghi vào bảng truy cập ở [data-policy.md](data-policy.md) mục 5.
+- Chỉ người trực có quyền xem log Render, Supabase, Vercel của staging. Thêm người vào các dashboard này phải được chủ dự án đồng ý và ghi vào bảng truy cập ở [data-policy.md](data-policy.md) mục 5.
 - Log có thể chứa email, tên người dùng: không chép log ra kênh chat chung; cần chia sẻ thì cắt đúng dòng lỗi và che email.
 
 ## 5. Sự cố thường gặp
@@ -86,11 +86,11 @@ Quy tắc (NFR-06, NFR-07):
 - [ ] Kịch bản mất mạng, lệch đồng hồ đạt ([testing/network-and-clock.md](../testing/network-and-clock.md)); đo tải đạt NFR-01 (SCRUM-54).
 - [ ] Render production ở gói không ngủ; SMTP riêng cho Supabase Auth và email mời trên `classail-prod`.
 - [ ] Production dựng xong theo [production.md](../production.md) mục 1: dự án Supabase `classail-prod` chưa từng chạy seed, khoá `sb_secret_…` chỉ người trực giữ, không đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` hay `AUTH_DEV_BYPASS`.
-- [ ] Người trực và người dự phòng có quyền vào Render, Supabase, Vercel; danh sách truy cập cập nhật.
+- [ ] Người trực có quyền vào Render, Supabase, Vercel, Cloudflare, Sentry; ngoài người trực không ai có quyền vào production ([data-policy.md](data-policy.md) mục 5).
 - [ ] Nhật ký thao tác quan trọng đã có (mục 7).
 - [ ] Chấm tự luận có AI: dự án Google Cloud của `GEMINI_API_KEY` đã bật Cloud Billing (Gemini API gói Paid Services, ADR-0007 mục "Điều khoản dữ liệu"); chưa bật thì để trống `GEMINI_API_KEY` trên môi trường dùng thật.
 - [ ] Giới hạn tần suất, CAPTCHA, Sentry và `health-check` đã bật trên môi trường dùng thật, thử theo mục 8.
-- [ ] Cloudflare cho production theo [cloudflare.md](cloudflare.md): bản ghi `@`, `www`, `admin`, `api`; header bí mật và `TRUSTED_EDGE`; WAF chặn dò tệp và Swagger; DNSSEC đã Active; người dự phòng có quyền vào tài khoản Cloudflare.
+- [ ] Cloudflare cho production theo [cloudflare.md](cloudflare.md): bản ghi `@`, `www`, `admin`, `api`; header bí mật và `TRUSTED_EDGE`; WAF chặn dò tệp và Swagger; DNSSEC đã Active.
 
 ### Backup database staging
 
