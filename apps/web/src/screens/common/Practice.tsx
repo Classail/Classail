@@ -117,7 +117,7 @@ export function PracticePage() {
 
   if (q.state === 'loading')
     return (
-      <PublicShell width={640} guestNavOnPhone={false}>
+      <PublicShell width={640}>
         <Card
           aria-busy="true"
           aria-label={t('practice.loading')}
@@ -142,7 +142,7 @@ export function PracticePage() {
     !isApiError(q.error, 'QUIZ_NOT_PUBLIC', 'NOT_FOUND', 'VALIDATION_FAILED')
   )
     return (
-      <PublicShell width={640} guestNavOnPhone={false}>
+      <PublicShell width={640}>
         <ErrorState
           title={t('practice.loadFailed')}
           text={errorMessage(q.error, t('practice.serverDown'))}
@@ -153,7 +153,7 @@ export function PracticePage() {
 
   if (!quiz)
     return (
-      <PublicShell width={640} guestNavOnPhone={false}>
+      <PublicShell width={640}>
         <EmptyState
           title={t('practice.notPublicTitle')}
           text={t('practice.notPublicText')}
@@ -214,7 +214,7 @@ export function PracticePage() {
       </>
     );
     return (
-      <PublicShell width={640} guestNavOnPhone={false}>
+      <PublicShell width={640}>
         <Card
           style={{
             padding: phone ? 24 : 28,
@@ -281,7 +281,7 @@ export function PracticePage() {
       </>
     );
     return (
-      <PublicShell width={640} guestNavOnPhone={false}>
+      <PublicShell width={640}>
         <Card
           className={phone ? styles.doneCard : undefined}
           style={{

@@ -4,9 +4,12 @@ import { useNavigate } from '@classail/web-core/router';
 import {
   Building2,
   ChevronDown,
+  GraduationCap,
   LifeBuoy,
   LogOut,
+  Presentation,
   Settings,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   Ic,
@@ -23,14 +26,24 @@ import {
   useMe,
   useSession,
 } from '@classail/web-core/session';
+import type { Mode } from '@classail/contracts';
 import { P, homeFor } from '../routes';
 import { useSettingsDialog } from '../lib/settingsDialog';
-import { modeLabel } from './WorkspaceLinks';
-import { useT } from '@classail/web-core/i18n';
+import { tr, useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { aUi } from '@classail/web-core/i18n/messages/a-ui';
 import { gHelp } from '../lib/i18n/messages/g-help';
 import { FEATURES } from '../lib/features';
+
+/** Tên và biểu tượng của từng giao diện (biểu tượng trùng biểu tượng vai trò ở ui/Badge.tsx). */
+function modeLabel(mode: Mode) {
+  // Dịch lúc gọi (trong lúc vẽ) theo ngôn ngữ hiện tại.
+  if (mode === 'admin')
+    return { label: tr(aShell, 'mode.admin'), icon: ShieldCheck };
+  if (mode === 'learner')
+    return { label: tr(aShell, 'mode.learner'), icon: GraduationCap };
+  return { label: tr(aShell, 'mode.teacher'), icon: Presentation };
+}
 
 /**
  * Menu tài khoản (Cài đặt, chuyển giao diện tài khoản được dùng, đăng xuất). Mặc định ở chân thanh bên, mở lên trên;
@@ -39,6 +52,7 @@ import { FEATURES } from '../lib/features';
  *
  * Ảnh đại diện mang màu và biểu tượng của vai trò đang dùng (`role`, mặc định theo giao diện đang dùng); nút đọc
  * "Tài khoản: <tên>, <vai trò>". `roleAvatar={false}` giữ ảnh đại diện màu cát khi đầu trang đã có ô vai trò (RoleDot).
+ * `noRole`: trang ngoài khu làm việc (PublicHeader), nơi tài khoản không mang vai trò: ảnh màu cát, nút chỉ đọc tên.
  * `onSettings` thay cách mở hộp Cài đặt: drawer mobile đóng mình trước để focus vào được hộp Cài đặt.
  */
 export function AccountMenu({
@@ -46,12 +60,14 @@ export function AccountMenu({
   rail = false,
   role: roleProp,
   roleAvatar = true,
+  noRole = false,
   onSettings,
 }: {
   compact?: boolean;
   rail?: boolean;
   role?: Role;
   roleAvatar?: boolean;
+  noRole?: boolean;
   onSettings?: () => void;
 }) {
   const me = useMe();
@@ -69,15 +85,18 @@ export function AccountMenu({
     roleProp ??
     (mode === 'admin' ? 'admin' : mode === 'learner' ? 'learner' : 'teacher');
   const roleName = tu(`role.${role}`);
-  const accountLabel = t('menu.open', { name: me.name, role: roleName });
-  const roleTitle = tu('roleMark', { role: roleName });
-  const avatar = roleAvatar ? (
-    <RoleAvatar role={role} initials={initials(me.name)} />
-  ) : (
-    <span className="avatar" aria-hidden="true">
-      {initials(me.name)}
-    </span>
-  );
+  const accountLabel = noRole
+    ? t('menu.openPlain', { name: me.name })
+    : t('menu.open', { name: me.name, role: roleName });
+  const roleTitle = noRole ? undefined : tu('roleMark', { role: roleName });
+  const avatar =
+    roleAvatar && !noRole ? (
+      <RoleAvatar role={role} initials={initials(me.name)} />
+    ) : (
+      <span className="avatar" aria-hidden="true">
+        {initials(me.name)}
+      </span>
+    );
   const items = (
     <>
       <MenuItem icon={Settings} onAction={onSettings ?? (() => openSettings())}>

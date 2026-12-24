@@ -522,11 +522,11 @@ Mô-đun này gồm: chủ quiz bật Công khai khi xuất bản hoặc ở tra
 - Tiền điều kiện: có ít nhất 7 quiz công khai; một quiz có 2 lượt đánh giá, một quiz có 3 lượt.
 - Bước:
   1. Khách mở `http://localhost:3000/`.
-  2. Bấm "Xem tất cả ({total})" để sang `/explore`.
+  2. Bấm "Xem tất cả {total} quiz" hoặc tab Cộng đồng để sang `/explore`.
   3. Gõ "do thi" vào ô "Tìm quiz"; gõ "xyzkhongco".
   4. Khi có hơn 24 quiz, bấm "Tải thêm".
 - Kết quả mong đợi:
-  - Bước 1: mục "Quiz công khai" hiện tối đa 6 thẻ, sắp nhiều lượt chơi trước; quiz 2 lượt hiện "Chưa đủ đánh giá", quiz 3 lượt hiện trung bình và số lượt.
+  - Bước 1: mục "Từ Cộng đồng" hiện tối đa 4 thẻ (điện thoại 3), sắp nhiều lượt chơi trước; quiz 2 lượt hiện "Chưa đủ đánh giá", quiz 3 lượt hiện trung bình và số lượt.
   - Bước 3: "Tìm thấy {n} quiz." rồi "Không thấy quiz phù hợp" kèm gợi ý thử từ khoá khác.
   - Bước 4: nút "Tải thêm (đã hiện 24/{total})" nạp thêm, không trùng thẻ.
 

@@ -26,7 +26,7 @@ import { QuizRatingBadge } from './QuizRating';
 import { PlayQuizActions } from './PlayPublicQuiz';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 
-/** Số quiz mỗi lần tải ở trang Khám phá; nút Tải thêm lấy trang tiếp theo. */
+/** Số quiz mỗi lần tải ở trang Cộng đồng; nút Tải thêm lấy trang tiếp theo. */
 const EXPLORE_PAGE_SIZE = 24;
 /** Chờ người dùng ngừng gõ rồi mới gửi `q` lên API. */
 const SEARCH_DEBOUNCE_MS = 350;
@@ -123,7 +123,7 @@ const phoneList: React.CSSProperties = {
 };
 
 /**
- * Khối "Quiz công khai" ở trang vào: ô tìm quiz (BR-GST-06) gửi từ khoá sang trang Khám phá, vài quiz nhiều lượt chơi
+ * Khối "Từ Cộng đồng" ở trang vào: ô tìm quiz (BR-GST-06) gửi từ khoá sang trang Cộng đồng, vài quiz nhiều lượt chơi
  * nhất và nút Xem tất cả khi còn quiz chưa hiện. Ô tìm hiện ngay cả lúc đang tải (API staging khởi động nguội mất cả
  * phút); lỗi hay chưa có quiz nào thì ẩn cả khối, không chắn ô PIN.
  */
@@ -152,14 +152,14 @@ export function PublicQuizSection({ limit = 6 }: { limit?: number }) {
       >
         <div>
           <h2 id="public-quizzes" className="h2">
-            {t('quizzes.title')}
+            {t('quizzes.fromCommunity')}
           </h2>
           <p className="sm muted">{t('quizzes.sectionHint')}</p>
         </div>
         {!phone && total > limit && (
-          <Button variant="secondary" size="sm" to={P.explore}>
+          <Link to={P.explore} className="tap-link">
             {t('quizzes.seeAll', { total })}
-          </Button>
+          </Link>
         )}
       </div>
       {!phone && <PublicQuizSearch />}
@@ -180,7 +180,7 @@ export function PublicQuizSection({ limit = 6 }: { limit?: number }) {
 }
 
 /**
- * Ô tìm ở trang vào: Enter hoặc nút Tìm mở trang Khám phá với `?q=`; ô trống thì mở Khám phá không lọc. Màn hẹp
+ * Ô tìm ở trang vào: Enter hoặc nút Tìm mở trang Cộng đồng với `?q=`; ô trống thì mở Cộng đồng không lọc. Màn hẹp
  * (dưới 480px) nút Tìm chỉ còn icon để ô nhập đủ chỗ cho chữ gợi ý.
  */
 function PublicQuizSearch() {
@@ -241,7 +241,7 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 /**
- * Khám phá: quiz công khai, tìm trên máy chủ theo tên quiz, mô tả, tác giả (không phân biệt dấu,
+ * Cộng đồng: quiz công khai, tìm trên máy chủ theo tên quiz, mô tả, tác giả (không phân biệt dấu,
  * GET /public-quizzes?q=), Tải thêm theo trang. Đổi từ khoá thì tải lại từ trang 1.
  */
 export function ExplorePage() {
@@ -299,7 +299,7 @@ export function ExplorePage() {
   }
 
   return (
-    <PublicShell width={1600} guestNavOnPhone={false}>
+    <PublicShell width={1200}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <h1 className="h1">{tl('quizzes.title')}</h1>
         <p className="muted" style={{ fontWeight: 600 }}>
@@ -394,7 +394,7 @@ export function ExplorePage() {
           )}
         </>
       )}
-      {/* Điện thoại: đầu trang chỉ còn logo, lối đăng nhập cho khách nằm cuối danh sách (P-01 · 360). */}
+      {/* Điện thoại: lối đăng nhập trong ☰ không quay lại trang này, nên khách có thêm một lối ở cuối danh sách. */}
       {phone && !me && (
         <p className="sm muted" style={{ textAlign: 'center' }}>
           {tl('landing.haveAccount')}{' '}

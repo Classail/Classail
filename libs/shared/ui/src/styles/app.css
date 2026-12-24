@@ -392,19 +392,88 @@
   background: var(--border);
 }
 
-/* Trang chung trên điện thoại (PublicShell): logo một hàng, chọn ngôn ngữ, giao diện và nút đăng nhập xuống hàng dưới
-   thay vì tràn ngang khỏi màn hình. */
-@media (max-width: 479px) {
-  .public-header {
-    flex-wrap: wrap;
-    row-gap: 8px;
-    padding: 12px 16px !important;
+/*
+ * Đầu trang của các trang ngoài khu làm việc (PublicHeader, màn MG-03, MG-12): logo, tab, hành động bên phải; nội dung
+ * tối đa 1280, lề 40. Dưới 768px thay bằng `.mhead` có ☰.
+ */
+@layer components {
+  .topnav {
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    color: var(--ink);
   }
-  .public-header-nav {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px !important;
-    margin-left: auto;
+  .topnav-in {
+    box-sizing: border-box;
+    max-width: 1280px;
+    height: 68px;
+    margin: 0 auto;
+    padding: 0 40px;
+    display: flex;
+    align-items: center;
+    gap: 36px;
+  }
+  .aq a.topnav-logo {
+    display: flex;
+    align-items: center;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .aq a.topnav-logo:hover {
+    text-decoration: none;
+  }
+  .topnav-tabs {
+    flex: 1;
+    min-width: 0;
+    align-self: stretch;
+    display: flex;
+    gap: 28px;
+  }
+  .aq a.topnav-tab {
+    display: flex;
+    align-items: center;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .aq a.topnav-tab:hover {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .aq a.topnav-on {
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: inset 0 -3px 0 var(--side-active-bar);
+  }
+  .topnav-end {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .topnav-page {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 40px;
+  }
+  .mhead.public-mhead {
+    background: var(--bg);
+  }
+  .public-main {
+    padding: 16px 16px 48px;
+  }
+  @media (max-width: 1023.98px) {
+    .topnav-in {
+      padding: 0 16px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .public-main {
+      padding: 32px 40px 48px;
+    }
   }
 }
 /* Màn chủ phiên (HostShell) trên điện thoại (T-05 · 360, chốt 16/12/2026): lề 16 thay cho 36, thanh đáy kẻ trên. */
@@ -423,13 +492,6 @@
     border-top: 1px solid var(--border);
   }
 }
-/* Trang chung chỉ có logo ở đầu trang khi khách xem trên điện thoại (PublicShell `guestNavOnPhone={false}`). */
-@media (max-width: 767.98px) {
-  .public-header-nav-guest {
-    display: none !important;
-  }
-}
-
 /* T-09 tab Theo câu (ActivityReport.tsx): mỗi câu một hàng lưới số câu, nội dung, thanh tỷ lệ, tỷ lệ đúng. Trên điện
    thoại thanh tỷ lệ xuống hàng dưới và cột nội dung co lại, để thẻ không rộng hơn màn hình và kéo tràn ngang cả trang. */
 @layer components {

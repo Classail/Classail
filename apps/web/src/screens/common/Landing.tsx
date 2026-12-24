@@ -2,21 +2,22 @@
 
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from '@classail/web-core/router';
-import { TriangleAlert } from 'lucide-react';
-import { Button, Ic, WaveBand, Wordmark } from '@classail/ui';
+import { ArrowRight, TriangleAlert } from 'lucide-react';
+import { Button, Ic, WaveBand } from '@classail/ui';
 import { useIsMobile } from '../../lib/useIsMobile';
 import type { LiveRoomLookup } from '@classail/contracts';
 import { api, errorMessage, isApiError } from '@classail/web-core/api';
-import { canRegisterOrg, useMe } from '@classail/web-core/session';
-import { P } from '../../routes';
-import { AccountMenu, LogoMark, WorkspaceLinks } from '../../shells';
+import { canRegisterOrg, useMe, useSession } from '@classail/web-core/session';
+import { P, homeFor } from '../../routes';
+import { PublicFooter, PublicHeader } from '../../shells';
 import { PublicQuizSection } from './PublicQuizzes';
 import { tr, useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { bPublic } from '@/lib/i18n/messages/b-public';
 import { FEATURES } from '../../lib/features';
 
 /**
- * C-01 Trang vào: ô PIN 6 số rất lớn; mobile 360 và web 1280 trong cùng một trang. Máy tính: dải sóng ngay dưới
+ * C-01 Trang chủ: đầu trang có tab (PublicHeader), ô PIN 6 số rất lớn; mobile 360 và web 1280 trong cùng một trang. Máy tính: dải sóng ngay dưới
  * header (DESIGN.md §2b), thẻ nhập mã viền mực bóng cứng đè mép bờ, lấn xuống phần cát 112px; điện thoại chưa có dải
  * sóng.
  */
@@ -24,7 +25,9 @@ export function Landing() {
   const mobile = useIsMobile();
   const nav = useNavigate();
   const me = useMe();
+  const mode = useSession((s) => s.mode);
   const t = useT(bPublic);
+  const ts = useT(aShell);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(false);
@@ -151,43 +154,17 @@ export function Landing() {
           flexDirection: 'column',
         }}
       >
-        <header
-          style={{
-            height: 52,
-            flex: 'none',
-            padding: '0 16px',
-            display: 'flex',
-            alignItems: 'center',
-            background: 'var(--bg)',
-          }}
-        >
-          <span className="sm md" style={{ flex: 1 }}>
-            {t('landing.join')}
-          </span>
-          {/* Ngôn ngữ, giao diện: khách theo trình duyệt; người đã đăng nhập đổi trong Cài đặt (RB-96, RB-97). */}
-          {me && <AccountMenu compact />}
-        </header>
+        <PublicHeader />
+        <h1 className="sr-only">{t('landing.join')}</h1>
         <form
           onSubmit={(e) => void submit(e)}
           style={{
-            flex: 1,
             padding: 16,
             display: 'flex',
             flexDirection: 'column',
             gap: 16,
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 4,
-              padding: '24px 0 8px',
-            }}
-          >
-            <Wordmark size={22} />
-            <span className="sm muted">{t('landing.tagline')}</span>
-          </div>
           <div className="field">
             <span className="label">{t('landing.pin')}</span>
             {boxes}
@@ -196,39 +173,22 @@ export function Landing() {
           <Button type="submit" full disabled={checking}>
             {t('landing.join')}
           </Button>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '8px 0',
-            }}
-          >
-            <span style={{ flex: 1, height: 2, background: 'var(--border)' }} />
-            <span className="sm muted">
-              {me ? t('landing.signedIn') : t('landing.haveAccount')}
-            </span>
-            <span style={{ flex: 1, height: 2, background: 'var(--border)' }} />
-          </div>
           {me ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <WorkspaceLinks full />
-            </div>
+            <Button to={homeFor(mode)} variant="secondary" full>
+              {ts('publicNav.work')}
+              <Ic i={ArrowRight} size={18} />
+            </Button>
           ) : (
-            <div style={{ display: 'flex', gap: 12 }}>
-              <Button to={P.login()} variant="secondary" className="flex-1">
-                {t('landing.signIn')}
-              </Button>
-              <Button to={P.register} variant="secondary" className="flex-1">
-                {t('landing.signUp')}
-              </Button>
-            </div>
+            <p className="sm muted" style={{ textAlign: 'center' }}>
+              {t('landing.noAccount')}
+            </p>
           )}
         </form>
-        <div style={{ padding: '8px 16px 32px' }}>
+        <div style={{ flex: 1, padding: '8px 16px 32px' }}>
           <PublicQuizSection limit={3} />
         </div>
         {orgLine && <div style={{ padding: '0 16px 32px' }}>{orgLine}</div>}
+        <PublicFooter />
       </div>
     );
   }
@@ -238,37 +198,7 @@ export function Landing() {
       className="aq page-bg"
       style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
     >
-      <header
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 12,
-          minHeight: 72,
-          padding: '12px 48px',
-          background: 'var(--bg)',
-          borderBottom: '1.5px solid var(--border)',
-        }}
-      >
-        <LogoMark wordmark />
-        <span style={{ flex: 1 }} />
-        {/* Ngôn ngữ, giao diện: khách theo trình duyệt; người đã đăng nhập đổi trong Cài đặt (RB-96, RB-97). */}
-        {me ? (
-          <>
-            <WorkspaceLinks />
-            <AccountMenu compact />
-          </>
-        ) : (
-          <>
-            <Button to={P.login()} variant="ghost">
-              {t('landing.signIn')}
-            </Button>
-            <Button to={P.register} variant="secondary">
-              {t('landing.signUp')}
-            </Button>
-          </>
-        )}
-      </header>
+      <PublicHeader />
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
         <WaveBand
           aria-labelledby="landing-title"
@@ -343,29 +273,11 @@ export function Landing() {
         {/* Chừa chỗ cho phần thẻ nhập mã lấn xuống (112px) cộng khoảng thở. */}
         <div aria-hidden="true" style={{ flex: 1, minHeight: 188 }} />
       </main>
-      <div style={{ padding: '0 48px 48px' }}>
-        <PublicQuizSection />
+      <div className="topnav-page" style={{ paddingBottom: 48 }}>
+        <PublicQuizSection limit={4} />
       </div>
-      {(!me || orgLine) && (
-        <footer
-          style={{
-            borderTop: '1.5px dashed var(--border)',
-            padding: '16px 48px 24px',
-            textAlign: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-          }}
-        >
-          {!me && (
-            <p className="sm muted">
-              <Link to={P.login()}>{t('landing.signIn')}</Link>{' '}
-              {t('landing.hostAfter')}
-            </p>
-          )}
-          {orgLine}
-        </footer>
-      )}
+      {orgLine && <div style={{ padding: '0 40px 24px' }}>{orgLine}</div>}
+      <PublicFooter />
     </div>
   );
 }
