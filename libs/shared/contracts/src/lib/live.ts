@@ -45,8 +45,20 @@ export const LIVE_THEMES_RELEASED: readonly LiveTheme[] = [
   'AUTUMN',
   'WINTER',
   'TET',
+  'HUNG_KINGS',
+  'NATIONAL_DAYS',
+  'MID_AUTUMN',
+  'TEACHERS_DAY',
+  'CHRISTMAS',
   'NEW_YEAR',
+  'WOMENS_DAY',
+  'CHILDRENS_DAY',
+  'HALLOWEEN',
   'DEEP_SEA',
+  'SPACE',
+  'NIGHT_FOREST',
+  'LABORATORY',
+  'BLACKBOARD',
 ];
 
 /** Tự động theo ngày: theo ngày lễ, không có thì theo mùa (RB-140). Mặc định của mọi phiên. */

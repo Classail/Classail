@@ -929,6 +929,46 @@
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
     overflow-y: auto;
   }
+  /* Nút icon info và chú thích của nó (InfoTip.tsx). Vùng chạm 40px nhờ ::after, hình chỉ 24px. */
+  .info-tip {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: help;
+  }
+  .info-tip::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+  .info-tip[data-hovered],
+  .info-tip[aria-describedby] {
+    color: var(--ink);
+  }
+  .info-tip[data-focus-visible] {
+    outline: 3px solid var(--primary);
+    outline-offset: 1px;
+  }
+  .tip {
+    max-width: 260px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    text-wrap: pretty;
+  }
   .menu {
     display: flex;
     flex-direction: column;

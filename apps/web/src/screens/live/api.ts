@@ -139,12 +139,6 @@ export const liveApi = {
       { method: 'PATCH', body: patch },
       'host',
     ),
-  updateHost: (id: string, hideAvatars: boolean) =>
-    request<LiveHostView>(
-      `/live-sessions/${id}`,
-      { method: 'PATCH', body: { hideAvatars } },
-      'host',
-    ),
   start: (id: string) =>
     request<LiveHostView>(
       `/live-sessions/${id}/start`,

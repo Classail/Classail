@@ -77,7 +77,9 @@ test('người học bấm Chơi vào sảnh, đổi thời gian mỗi câu, b�
     ).toBeVisible();
 
     // Cài đặt lối chơi lưu ở máy chủ khi phòng còn CHỜ (RB-132).
-    const duration = host.getByLabel('Thời gian mỗi câu (giây)');
+    const duration = host.getByRole('textbox', {
+      name: 'Thời gian mỗi câu (giây)',
+    });
     await duration.fill('20');
     await duration.press('Enter');
     await expect

@@ -20,6 +20,7 @@ import {
   Dialog,
   Ic,
   IllPaperBoat,
+  InfoTip,
   Radio,
   Switch,
   toast,
@@ -31,12 +32,7 @@ import { dQuizHost } from '@/lib/i18n/messages/d-quiz-host';
 import { ThemePicker } from '@/lib/liveTheme';
 import type { SoundPlayer, SoundState } from '@/lib/sound/player';
 import { P } from '../../routes';
-import {
-  getParticipantToken,
-  isCodeHidden,
-  liveApi,
-  saveCodeHidden,
-} from './api';
+import { getParticipantToken, isCodeHidden, saveCodeHidden } from './api';
 import { SoundControl } from './SoundControl';
 import { useIsMobile } from '../../lib/useIsMobile';
 import styles from './live.module.css';
@@ -58,7 +54,7 @@ export function HostLobby({
   people,
   busy,
   blocked,
-  act,
+  onSave,
   boardHidden,
   onBoardHidden,
   sound,
@@ -73,8 +69,8 @@ export function HostLobby({
   busy: boolean;
   /** Đang có lỗi kết nối: khoá các nút đổi cài đặt. */
   blocked: boolean;
-  /** Chạy thao tác của màn chủ phiên: khoá nút, tải lại phòng, báo lỗi. */
-  act: (operation: () => Promise<unknown>) => void;
+  /** Lưu cài đặt ở nền; `session` nhận giá trị mới ngay (useSettingsQueue). */
+  onSave: (patch: UpdateLiveRequest) => void;
   boardHidden: boolean;
   onBoardHidden: (hidden: boolean) => void;
   sound: { player: SoundPlayer; state: SoundState };
@@ -228,11 +224,10 @@ export function HostLobby({
       </div>
 
       <LobbySettings
-        sid={sid}
         session={session}
         busy={busy}
         blocked={blocked}
-        act={act}
+        onSave={onSave}
         boardHidden={boardHidden}
         onBoardHidden={onBoardHidden}
         sound={sound}
@@ -267,20 +262,18 @@ function useJoinedHere(sid: string) {
  * chơi, chỉ tên an toàn (v1.0).
  */
 function LobbySettings({
-  sid,
   session,
   busy,
   blocked,
-  act,
+  onSave,
   boardHidden,
   onBoardHidden,
   sound,
 }: {
-  sid: string;
   session: LiveHostView;
   busy: boolean;
   blocked: boolean;
-  act: (operation: () => Promise<unknown>) => void;
+  onSave: (patch: UpdateLiveRequest) => void;
   boardHidden: boolean;
   onBoardHidden: (hidden: boolean) => void;
   sound: { player: SoundPlayer; state: SoundState };
@@ -295,14 +288,12 @@ function LobbySettings({
   const [editing, setEditing] = useState(false);
   const phone = useIsMobile(768);
   const gameplayTitleId = useId();
+  const legendId = useId();
   const [sheetOpen, setSheetOpen] = useState(false);
   // Giá trị máy chủ đổi (lần lưu xong, tab khác đổi) thì ô theo, trừ khi đang gõ.
   useEffect(() => {
     if (!editing) setDuration(String(session.questionDuration));
   }, [session.questionDuration, editing]);
-
-  const save = (patch: UpdateLiveRequest) =>
-    act(() => liveApi.updateSettings(sid, patch));
 
   const commitDuration = () => {
     const text = duration.trim();
@@ -319,11 +310,11 @@ function LobbySettings({
     setEditing(false);
     setDurationError('');
     if (seconds !== session.questionDuration)
-      save({ questionDuration: seconds });
+      onSave({ questionDuration: seconds });
   };
 
   const setMode = (mode: LiveAdvanceMode) => {
-    if (mode !== session.advanceMode) save({ advanceMode: mode });
+    if (mode !== session.advanceMode) onSave({ advanceMode: mode });
   };
 
   const themePicker = (
@@ -331,38 +322,62 @@ function LobbySettings({
       choice={session.themeChoice}
       theme={session.theme}
       disabled={locked}
-      onChoose={(themeChoice) => save({ themeChoice })}
+      onChoose={(themeChoice) => onSave({ themeChoice })}
     />
+  );
+
+  const lockTip = (
+    <InfoTip label={t('settings.gameplay')}>
+      {t('settings.lockedOnStart')}
+    </InfoTip>
   );
 
   const groups = (
     <>
-      <fieldset className={styles.settingsGroup} disabled={locked}>
+      <fieldset
+        className={styles.settingsGroup}
+        disabled={locked}
+        aria-labelledby={legendId}
+      >
         {/* Điện thoại: hộp thoại đã có tiêu đề Lối chơi, legend chỉ còn cho trình đọc màn hình. */}
         <legend className={phone ? 'sr-only' : 'h3'}>
-          {t('settings.gameplay')}
+          <span className={styles.withInfo}>
+            <span id={legendId}>{t('settings.gameplay')}</span>
+            {!phone && lockTip}
+          </span>
         </legend>
         <fieldset className={styles.plainFieldset}>
           <legend className="label">{tq('advanceMode')}</legend>
-          <Radio
-            name={radioName}
-            label={tq('teacherPaced')}
-            sub={tq('teacherPacedSub')}
-            checked={session.advanceMode === 'TEACHER'}
-            onChange={() => setMode('TEACHER')}
-          />
-          <Radio
-            name={radioName}
-            label={tq('selfPaced')}
-            sub={tq('selfPacedSub')}
-            checked={session.advanceMode === 'AUTO'}
-            onChange={() => setMode('AUTO')}
-          />
+          <div className={styles.withInfo}>
+            <Radio
+              name={radioName}
+              label={tq('teacherPaced')}
+              checked={session.advanceMode === 'TEACHER'}
+              onChange={() => setMode('TEACHER')}
+            />
+            <InfoTip label={tq('teacherPaced')}>
+              {tq('teacherPacedSub')}
+            </InfoTip>
+          </div>
+          <div className={styles.withInfo}>
+            <Radio
+              name={radioName}
+              label={tq('selfPaced')}
+              checked={session.advanceMode === 'AUTO'}
+              onChange={() => setMode('AUTO')}
+            />
+            <InfoTip label={tq('selfPaced')}>{tq('selfPacedSub')}</InfoTip>
+          </div>
         </fieldset>
         <div className="field">
-          <label className="label" htmlFor={durationId}>
-            {tq('duration')}
-          </label>
+          <div className={styles.withInfo}>
+            <label className="label" htmlFor={durationId}>
+              {tq('duration')}
+            </label>
+            <InfoTip label={tq('duration')}>
+              {t('settings.durationHint')}
+            </InfoTip>
+          </div>
           <input
             id={durationId}
             className={`input ${durationError ? 'input-error' : ''}`}
@@ -382,7 +397,7 @@ function LobbySettings({
           />
           <div
             id={`${durationId}-msg`}
-            className={durationError ? 'hint hint-error' : 'hint'}
+            className={durationError ? 'hint hint-error' : 'sr-only'}
             role={durationError ? 'alert' : undefined}
           >
             <span>{durationError || t('settings.durationHint')}</span>
@@ -393,9 +408,8 @@ function LobbySettings({
           hint={t('settings.speedHint')}
           checked={!!session.speedScoring}
           disabled={locked}
-          onChange={(value) => save({ speedScoring: value })}
+          onChange={(value) => onSave({ speedScoring: value })}
         />
-        <p className="sm muted">{t('settings.lockedOnStart')}</p>
       </fieldset>
 
       <fieldset className={styles.settingsGroup}>
@@ -406,7 +420,7 @@ function LobbySettings({
           label={t('lobby.showAvatars')}
           checked={!session.hideAvatars}
           disabled={locked}
-          onChange={(value) => act(() => liveApi.updateHost(sid, !value))}
+          onChange={(value) => onSave({ hideAvatars: !value })}
         />
         <SettingSwitch
           label={t('lobby.showBoard')}
@@ -437,9 +451,12 @@ function LobbySettings({
         className={`card-host ${styles.settings}`}
         aria-labelledby={gameplayTitleId}
       >
-        <h2 id={gameplayTitleId} className="h3">
-          {t('settings.gameplay')}
-        </h2>
+        <div className={styles.withInfo}>
+          <h2 id={gameplayTitleId} className="h3">
+            {t('settings.gameplay')}
+          </h2>
+          {lockTip}
+        </div>
         <ul className={styles.chips}>
           {chips.map((chip) => (
             <li key={chip} className={styles.chip}>
@@ -456,7 +473,6 @@ function LobbySettings({
             {t('settings.change')}
           </Button>
         </div>
-        <p className="sm muted">{t('settings.lockedOnStart')}</p>
         {themePicker}
         {sheetOpen && (
           <Dialog
@@ -493,7 +509,7 @@ function LobbySettings({
   );
 }
 
-/** Một dòng công tắc: nhãn (và chú thích) bên trái, Switch bên phải. */
+/** Một dòng công tắc: nhãn (và nút giải thích) bên trái, Switch bên phải. */
 function SettingSwitch({
   label,
   hint,
@@ -509,9 +525,9 @@ function SettingSwitch({
 }) {
   return (
     <div className={styles.switchRow}>
-      <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <span className={styles.withInfo}>
         <span className="label">{label}</span>
-        {hint && <span className="sm muted">{hint}</span>}
+        {hint && <InfoTip label={label}>{hint}</InfoTip>}
       </span>
       <Switch
         checked={checked}

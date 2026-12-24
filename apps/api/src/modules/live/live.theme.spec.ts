@@ -211,10 +211,10 @@ describe('autoLiveTheme: chủ đề chưa phát hành', () => {
     );
   });
 
-  it('bốn mùa luôn đã phát hành, nên chủ đề tự động luôn dùng được', () => {
-    expect(LIVE_THEMES_RELEASED).toEqual(
-      expect.arrayContaining(['SPRING', 'SUMMER', 'AUTUMN', 'WINTER']),
-    );
+  it('cả 19 chủ đề đã phát hành: ngày lễ tự bật đúng chủ đề của nó (AC-74)', () => {
+    expect([...LIVE_THEMES_RELEASED].sort()).toEqual([...LIVE_THEMES].sort());
+    expect(autoLiveTheme(vn('2026-12-24'))).toBe('CHRISTMAS');
+    expect(autoLiveTheme(vn('2027-01-04'))).toBe('WINTER');
   });
 });
 
@@ -283,11 +283,4 @@ describe('UpdateLiveDto.themeChoice (RB-139)', () => {
       ]);
     },
   );
-
-  it('từ chối chủ đề chưa phát hành', async () => {
-    for (const theme of LIVE_THEMES.filter(
-      (t) => !LIVE_THEMES_RELEASED.includes(t),
-    ))
-      expect(await errors(theme)).toHaveLength(1);
-  });
 });

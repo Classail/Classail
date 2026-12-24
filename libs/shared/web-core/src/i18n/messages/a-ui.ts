@@ -79,6 +79,7 @@ export const aUi = defineMessages(
       wrong: 'Sai',
       correctAnswer: 'Đáp án đúng',
       qr: 'Mã QR',
+      explain: 'Giải thích: {label}',
     },
     activity: {
       ASSIGNMENT: 'Bài về nhà',
@@ -168,6 +169,7 @@ export const aUi = defineMessages(
       wrong: 'Wrong',
       correctAnswer: 'Correct answer',
       qr: 'QR code',
+      explain: 'About: {label}',
     },
     activity: {
       ASSIGNMENT: 'Homework',

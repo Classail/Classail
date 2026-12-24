@@ -1,33 +1,69 @@
 import {
-  Balloon,
   Anchor,
+  Atom,
+  Balloon,
   Bell,
   Bird,
+  BookHeart,
+  BookOpen,
+  Calculator,
+  Candy,
+  CandyCane,
+  Cat,
   Cherry,
   Clock12,
-  Clover,
   CloudSnow,
+  Clover,
+  Dna,
   Fish,
+  FlaskConical,
   Flower,
   Flower2,
+  Ghost,
+  Gift,
+  GraduationCap,
+  Heart,
   IceCreamCone,
+  Landmark,
   Leaf,
+  Lollipop,
+  Magnet,
+  MailOpen,
+  Microscope,
   Moon,
   MoonStar,
+  Mountain,
   MountainSnow,
+  Orbit,
+  Origami,
   PartyPopper,
+  PenLine,
+  Pencil,
+  Puzzle,
+  Rabbit,
+  Rainbow,
+  Rocket,
+  Rose,
+  Ruler,
   Sailboat,
+  Satellite,
   Shell,
   Snowflake,
+  Sparkle,
   Sparkles,
   Sprout,
+  Squirrel,
   Star,
   Sun,
+  Telescope,
+  Tent,
+  ToyBrick,
   TreeDeciduous,
   TreePalm,
   TreePine,
   Umbrella,
   Waves,
+  Wheat,
   Wind,
   type LucideIcon,
 } from 'lucide-react';
@@ -35,9 +71,17 @@ import { LIVE_THEMES_RELEASED, type LiveTheme } from '@classail/contracts';
 import {
   ApricotBlossom,
   BanhChung,
+  Bat,
+  Bauble,
+  BronzeDrum,
+  ConicalHat,
   Firework,
   Lantern,
   LuckyEnvelope,
+  Mooncake,
+  Pumpkin,
+  StarLantern,
+  Stocking,
 } from './icons';
 
 /** Sáu icon của một chủ đề, theo thứ tự trên bản vẽ; ba icon đầu là ô xem trước ở hộp chọn. */
@@ -55,7 +99,7 @@ export type LiveThemeIcons = readonly [
  * dòng ở đây, khối màu `[data-live-theme]` ở ui/styles/tokens.css, tên ở b-live-theme.ts và mã trong
  * LIVE_THEMES_RELEASED của contracts; liveTheme.test.tsx báo nếu thiếu chỗ nào.
  */
-export const LIVE_THEME_ICONS: Partial<Record<LiveTheme, LiveThemeIcons>> = {
+export const LIVE_THEME_ICONS: Record<LiveTheme, LiveThemeIcons> = {
   SPRING: [Flower, Sprout, Bird, Flower2, Cherry, Clover],
   SUMMER: [Sun, Waves, Sailboat, Shell, TreePalm, IceCreamCone],
   AUTUMN: [Leaf, Wind, Moon, TreeDeciduous, Star, Umbrella],
@@ -69,7 +113,19 @@ export const LIVE_THEME_ICONS: Partial<Record<LiveTheme, LiveThemeIcons>> = {
     ApricotBlossom,
   ],
   NEW_YEAR: [Firework, Clock12, PartyPopper, Sparkles, Balloon, Bell],
+  HUNG_KINGS: [BronzeDrum, Landmark, Wheat, BanhChung, Mountain, Bird],
+  NATIONAL_DAYS: [Star, Firework, Bird, ConicalHat, Sparkles, Star],
+  MID_AUTUMN: [StarLantern, MoonStar, Mooncake, Rabbit, Lantern, Star],
+  TEACHERS_DAY: [Rose, BookHeart, MailOpen, GraduationCap, PenLine, Flower2],
+  CHRISTMAS: [TreePine, Bauble, CandyCane, Stocking, Bell, Snowflake],
+  WOMENS_DAY: [Rose, Heart, Gift, Flower, Sparkle, Rose],
+  CHILDRENS_DAY: [Balloon, ToyBrick, Lollipop, Origami, Rainbow, Puzzle],
+  HALLOWEEN: [Pumpkin, Ghost, Bat, Candy, Moon, Cat],
   DEEP_SEA: [Sailboat, Waves, Shell, Fish, Anchor, Waves],
+  SPACE: [Rocket, Star, Orbit, Satellite, Moon, Telescope],
+  NIGHT_FOREST: [TreePine, Leaf, Bird, Sprout, Squirrel, Tent],
+  LABORATORY: [FlaskConical, Atom, Dna, Microscope, Magnet, Atom],
+  BLACKBOARD: [Pencil, Ruler, BookOpen, Calculator, GraduationCap, Pencil],
 };
 
 /** Nhóm ở hộp chọn, theo thứ tự trên bản vẽ. */
@@ -104,13 +160,12 @@ export const LIVE_THEME_GROUPS = [
   themes: readonly LiveTheme[];
 }[];
 
-/** Các nhóm chỉ còn chủ đề chọn được: đã phát hành và web có giao diện. */
+/** Các nhóm chỉ còn chủ đề chọn được, tức đã phát hành. */
 export const selectableThemeGroups = () =>
   LIVE_THEME_GROUPS.map((group) => ({
     id: group.id,
-    themes: (group.themes as readonly LiveTheme[]).filter(
-      (theme) =>
-        LIVE_THEMES_RELEASED.includes(theme) && !!LIVE_THEME_ICONS[theme],
+    themes: (group.themes as readonly LiveTheme[]).filter((theme) =>
+      LIVE_THEMES_RELEASED.includes(theme),
     ),
   })).filter((group) => group.themes.length > 0);
 

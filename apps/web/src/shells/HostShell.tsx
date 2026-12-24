@@ -1,17 +1,14 @@
 'use client';
 
 import type { LiveTheme } from '@classail/contracts';
-import { RoleDot } from '@classail/ui';
 import { LiveBackdrop, liveStageProps } from '../lib/liveTheme';
 
 /**
  * Host khi chiếu (T-05 → T-07): Sân khấu (`theme-stage`, nền tối phẳng), không thanh bên, chữ từ 20px trở lên.
- * Trên cùng: tên quiz + nhãn trạng thái + ô vai trò (màu + biểu tượng) + số người + công cụ (âm thanh). Dưới: hàng
- * điều khiển ở góc phải. `fit` (màn câu hỏi T-06): khung cao đúng một màn, không cuộn, lề 24px, đầu trang 68, chân 84.
+ * Trên cùng: tên quiz + số người + công cụ (âm thanh). Dưới: hàng điều khiển ở góc phải. `fit` (màn câu hỏi T-06): khung cao đúng một màn, không cuộn, lề 24px, đầu trang 68, chân 84.
  */
 export function HostShell({
   title,
-  badge,
   right,
   tools,
   children,
@@ -21,7 +18,6 @@ export function HostShell({
   liveTheme,
 }: {
   title: React.ReactNode;
-  badge?: React.ReactNode;
   right?: React.ReactNode;
   /** Nút luôn thấy ở góc phải đầu trang, ví dụ bật tắt âm thanh (SCRUM-344). */
   tools?: React.ReactNode;
@@ -61,8 +57,6 @@ export function HostShell({
         }}
       >
         <h1 className="h3">{title}</h1>
-        {badge}
-        <RoleDot role="teacher" />
         <span style={{ flex: 1 }} />
         <span className="md" style={{ color: 'var(--text-muted)' }}>
           {right}

@@ -63,7 +63,7 @@ Quy tắc:
   | Khách             | `#52525B`             | `#D4D4D8` 16% / `#E4E4E7`          | `user`           |
   | Quản trị nền tảng | `#B45309`             | `#FBBF24` 20% / `#FDE68A`          | `crown`          |
 
-  Máy tính: ảnh đại diện ở chân thanh bên (và ở menu tài khoản đầu trang) nền màu vai trò, chữ trắng, huy hiệu 18px nền trắng chứa biểu tượng ở góc dưới phải (`RoleAvatar`); nút tài khoản có `aria-label` "Tài khoản: <tên>, <vai trò>", `title` "Vai trò: <vai trò>". Điện thoại và phòng Live: ô tròn 28px màu vai trò chứa biểu tượng, `role="img"`, `aria-label` "Vai trò: …" (`RoleDot`); riêng đầu trang mobile của người học không có ô này, vai trò chỉ hiện ở huy hiệu ảnh đại diện trong drawer. Tên vai trò bằng chữ chỉ còn ở Cài đặt → Tài khoản. Trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò). Màu vai trò không dùng một mình (WCAG 1.4.1) và tránh xanh lá, cam đỏ của trạng thái; hổ phách của Quản trị nền tảng do chủ dự án chọn. Tài khoản soạn quiz ngoài tổ chức ("Cá nhân") dùng màu, biểu tượng của Giảng viên; trang `/platform` hiện vai trò Quản trị nền tảng.
+  Máy tính: ảnh đại diện ở chân thanh bên (và ở menu tài khoản đầu trang) nền màu vai trò, chữ trắng, huy hiệu 18px nền trắng chứa biểu tượng ở góc dưới phải (`RoleAvatar`); nút tài khoản có `aria-label` "Tài khoản: <tên>, <vai trò>", `title` "Vai trò: <vai trò>". Điện thoại và phòng Live của người tham gia: ô tròn 28px màu vai trò chứa biểu tượng, `role="img"`, `aria-label` "Vai trò: …" (`RoleDot`); riêng đầu trang mobile của người học không có ô này, vai trò chỉ hiện ở huy hiệu ảnh đại diện trong drawer. Tên vai trò bằng chữ chỉ còn ở Cài đặt → Tài khoản. Trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò). Màu vai trò không dùng một mình (WCAG 1.4.1) và tránh xanh lá, cam đỏ của trạng thái; hổ phách của Quản trị nền tảng do chủ dự án chọn. Tài khoản soạn quiz ngoài tổ chức ("Cá nhân") dùng màu, biểu tượng của Giảng viên; trang `/platform` hiện vai trò Quản trị nền tảng.
 
 - Chữ trên mặt nút nổi sáng (Sóng, San hô) là `sea-ink`; chỉ nút Khơi (`sea-deep`) dùng chữ trắng. Nút phẳng chữ `ink`.
 - Bảng màu "Biển + nhấn" (chốt 01/12/2026): mọi cặp chữ / nền ở bảng trên đạt ≥ 4,5:1 ở cả Sáng, Tối và Sân khấu. Màn hình không viết lại mã màu ngữ nghĩa (kể cả làm giá trị dự phòng trong `var()`); dùng token hoặc `Badge tone`.
@@ -110,19 +110,31 @@ Chủ dự án duyệt ngày 24/12/2026 (artboard `Live-Themes-2412`; BRD mục 
 - **Không đổi theo chủ đề:** bốn màu đáp án A–D và chữ cái, màu trạng thái (`success`, `warning`, `danger`, `live`), bố cục, cỡ chữ.
 - **Tương phản:** chữ trên nền, thẻ và nhãn từ 4,5:1 ở mọi chủ đề, kể cả khi icon nền nằm sau chữ. `liveThemes.test.ts` tính thẳng từ `tokens.css`, chủ đề mới tự được kiểm.
 
-| Chủ đề         | Mã         | `bg`      | `surface` | `border`  | `ink`     | `text-muted` | `primary` | `live-c2` |
-| -------------- | ---------- | --------- | --------- | --------- | --------- | ------------ | --------- | --------- |
-| Biển đêm       | `DEEP_SEA` | `#010F18` | `#0B1F2B` | `#334D5D` | `#F6F0E7` | `#A9C6D8`    | `#40C2FB` | `#40C2FB` |
-| Xuân           | `SPRING`   | `#30122A` | `#43203B` | `#7D4C70` | `#FFF1F7` | `#E5BDD3`    | `#FFB0D0` | `#BDE88E` |
-| Hạ             | `SUMMER`   | `#07344F` | `#0E4565` | `#3F7898` | `#F1FAFF` | `#B5D9EA`    | `#FFD95A` | `#7FE0F5` |
-| Thu            | `AUTUMN`   | `#371A07` | `#4C290F` | `#855A36` | `#FFF3E6` | `#E8C5A5`    | `#FFB066` | `#FFDD8A` |
-| Đông           | `WINTER`   | `#142A42` | `#203A55` | `#4F6F90` | `#F2F8FF` | `#BCD2E8`    | `#BFE3FF` | `#F6F0E7` |
-| Tết Nguyên đán | `TET`      | `#4B0810` | `#63151C` | `#A04A4B` | `#FFF3E2` | `#F2C3B8`    | `#FFD35E` | `#FF9FB4` |
-| Năm mới        | `NEW_YEAR` | `#14121C` | `#25222F` | `#5C5770` | `#FBF8FF` | `#CCC6DC`    | `#FFE08A` | `#8FE3F5` |
+| Chủ đề            | Mã              | `bg`      | `surface` | `border`  | `ink`     | `text-muted` | `primary` | `live-c2` |
+| ----------------- | --------------- | --------- | --------- | --------- | --------- | ------------ | --------- | --------- |
+| Biển đêm          | `DEEP_SEA`      | `#010F18` | `#0B1F2B` | `#334D5D` | `#F6F0E7` | `#A9C6D8`    | `#40C2FB` | `#40C2FB` |
+| Xuân              | `SPRING`        | `#30122A` | `#43203B` | `#7D4C70` | `#FFF1F7` | `#E5BDD3`    | `#FFB0D0` | `#BDE88E` |
+| Hạ                | `SUMMER`        | `#07344F` | `#0E4565` | `#3F7898` | `#F1FAFF` | `#B5D9EA`    | `#FFD95A` | `#7FE0F5` |
+| Thu               | `AUTUMN`        | `#371A07` | `#4C290F` | `#855A36` | `#FFF3E6` | `#E8C5A5`    | `#FFB066` | `#FFDD8A` |
+| Đông              | `WINTER`        | `#142A42` | `#203A55` | `#4F6F90` | `#F2F8FF` | `#BCD2E8`    | `#BFE3FF` | `#F6F0E7` |
+| Tết Nguyên đán    | `TET`           | `#4B0810` | `#63151C` | `#A04A4B` | `#FFF3E2` | `#F2C3B8`    | `#FFD35E` | `#FF9FB4` |
+| Năm mới           | `NEW_YEAR`      | `#14121C` | `#25222F` | `#5C5770` | `#FBF8FF` | `#CCC6DC`    | `#FFE08A` | `#8FE3F5` |
+| Giỗ Tổ Hùng Vương | `HUNG_KINGS`    | `#26220C` | `#39341A` | `#746A3A` | `#FBF6E2` | `#D9CFA2`    | `#E6C767` | `#B9D07E` |
+| Mừng đại lễ       | `NATIONAL_DAYS` | `#0D1E3C` | `#1A2E50` | `#4A628C` | `#F5F7FF` | `#BECDE8`    | `#FFDF3D` | `#FF9A8C` |
+| Tết Trung thu     | `MID_AUTUMN`    | `#2A1145` | `#3B2059` | `#6F5096` | `#FBF2FF` | `#D8C2EC`    | `#FFC24F` | `#FF9C8A` |
+| Nhà giáo Việt Nam | `TEACHERS_DAY`  | `#12372F` | `#1E4A40` | `#4F8374` | `#F6FBF3` | `#BEDACD`    | `#FFBBA8` | `#FFE29A` |
+| Giáng sinh        | `CHRISTMAS`     | `#0A3022` | `#164233` | `#4C7F6A` | `#FFF8EA` | `#BFDCCB`    | `#FFD66E` | `#FF9D92` |
+| Ngày của phụ nữ   | `WOMENS_DAY`    | `#541738` | `#6B274B` | `#A55C80` | `#FFF1FA` | `#EBC1DC`    | `#FFA8DA` | `#FFD9A0` |
+| Quốc tế Thiếu nhi | `CHILDRENS_DAY` | `#0B2D66` | `#173D7D` | `#4D74B8` | `#F4F8FF` | `#BFD3F5`    | `#FFE066` | `#FFACCB` |
+| Halloween         | `HALLOWEEN`     | `#1B0E26` | `#2E1C3C` | `#64497C` | `#FBF3FF` | `#D2BFE0`    | `#FFA14A` | `#B9E07A` |
+| Vũ trụ            | `SPACE`         | `#0D0F2B` | `#191C42` | `#454A85` | `#F3F1FF` | `#BDC0E8`    | `#A9B4FF` | `#A9B4FF` |
+| Rừng đêm          | `NIGHT_FOREST`  | `#07190F` | `#10291B` | `#365A45` | `#F2F5E9` | `#AFCDB8`    | `#7FE0A0` | `#7FE0A0` |
+| Phòng thí nghiệm  | `LABORATORY`    | `#101416` | `#1D2326` | `#4A5559` | `#F2F6F5` | `#B8C5C7`    | `#5CE6D2` | `#5CE6D2` |
+| Bảng đen          | `BLACKBOARD`    | `#17352C` | `#204438` | `#4D7566` | `#FBF8EC` | `#C3D8CC`    | `#FFD98A` | `#FFD98A` |
 
 **Lớp icon nền** (`LiveBackdrop`): ô 560×560 lặp kín màn, 12 chỗ cho 6 icon của chủ đề, nét 1.5, mờ 20%, xen kẽ `primary` và `live-c2`. Lớp trượt từ trên xuống đúng một ô trong 26 giây rồi lặp, chỉ đổi `transform`. Lớp nằm dưới nội dung, không nhận thao tác, trình đọc màn hình bỏ qua; `prefers-reduced-motion` thì đứng yên. Icon lấy từ lucide; thứ lucide không có thì vẽ cùng khung 24×24, nét tròn (`apps/web/src/lib/liveTheme/icons.ts`).
 
-**Chọn chủ đề** (`ThemePicker`): dòng "Chủ đề" ở nhóm Hiển thị của sảnh chờ có ô xem trước 3 icon, tên và chữ Đổi; trên điện thoại dòng này nằm ngay trong thẻ Lối chơi. Hộp chọn rộng 880, trên cùng là "Tự động theo ngày", dưới là các nhóm, ô vẽ bằng màu của chính chủ đề đó; máy tính 5 cột, điện thoại 2 cột. Bấm là lưu, cả phòng đổi theo.
+**Chọn chủ đề** (`ThemePicker`): dòng "Chủ đề" ở nhóm Hiển thị của sảnh chờ có ô xem trước 3 icon, tên và chữ Đổi; trên điện thoại dòng này nằm ngay trong thẻ Lối chơi. Hộp chọn rộng 1240, trên cùng là "Tự động theo ngày", dưới là bốn nhóm, mỗi nhóm một hàng ngang để thấy hết mà không cuộn dọc: từ 1180px hai nhóm cạnh nhau, hẹp hơn thì mỗi nhóm một hàng, dưới 640px vuốt ngang trong từng hàng và mở ra ở chủ đề đang chọn. Ô vẽ bằng màu của chính chủ đề đó. Bấm là lưu, cả phòng đổi theo.
 
 ## 3. Chữ
 
@@ -194,6 +206,7 @@ Web dùng bộ component của Classail (React, ở `libs/shared/ui` (`@classail
 - **Hộp thoại** (`Dialog`, `ui/Layout.tsx`): desktop là thẻ ở giữa lớp phủ, rộng tối đa 512 (tuỳ hộp), lề trong 24, nút Đóng icon `x` ở góc phải, nút xếp ngang ở góc dưới phải. Dưới 768px mở từ đáy màn (bottom sheet, chốt 14/12/2026): rộng hết màn, góc trên bo 24, lề trong 12 / 16 / 24 (cộng vùng an toàn đáy), thanh kéo 36×4 `border-strong` ở giữa đầu, tiêu đề `h2`, nút Đóng 44×44, nội dung 16/24, nút trải hết chiều ngang xếp dọc, nút chính (nút cuối trong `actions`) ở trên cùng. Trượt lên 200ms ease-out; `prefers-reduced-motion` thì chỉ hiện dần.
 - **Tabs**: ray pill nền `muted`; tab đang chọn là viên `surface`. Mũi tên trái, phải chọn tab, Home, End; nội dung tab truyền làm `children` (vẽ trong `tabpanel`). Chọn một giá trị cho ô bên cạnh (chia nhóm, công cụ vẽ ô) dùng `Segmented`: cùng hình, là nhóm nút chọn một.
 - **Menu**: nút mở (`MenuButton`) và bảng nổi `.menu-panel` (nền `surface-raised`, viền `border`, bo 16; mọi menu dùng một hình này, kể cả menu tài khoản và menu dòng trong bảng), mục kiểu dòng `.navitem`, mục xoá, loại chữ `danger`. Mũi tên, Home, End chuyển mục, gõ chữ nhảy tới mục, Esc đóng và trả con trỏ về nút mở. Menu tài khoản là modal (phủ lớp trong suốt, khoá cuộn); menu dòng trong bảng truyền `isNonModal` để bấm nút của dòng khác vẫn ăn.
+- **Nút giải thích** (`InfoTip`): icon `info` 16 trong nút 24px (vùng chạm 40px), đặt cạnh nhãn, thay cho dòng ghi chú dưới từng cài đặt. Chú thích nền `ink`, chữ `bg` 14/20, rộng tối đa 260px. Mở bằng rê chuột, focus bàn phím hoặc chạm; đóng bằng Esc, chạm lại hay chạm ra ngoài. Lỗi nhập liệu và điều bắt buộc phải biết vẫn hiện thẳng trên màn, không giấu trong chú thích.
 - **Nhãn trạng thái**: pill cao 26, chữ 12/16 weight 500, nền `-bg`, chấm 6px. **Nhãn "Tổ chức"** (trang lời mời): cùng khung, có icon, nền `role-bg`, chữ `role-ink`. **Avatar chữ viết tắt**: nền `sand`, chữ `on-sand`; avatar của tài khoản đang đăng nhập lấy màu vai trò (§2).
 - **Thanh tiến độ**: cao 8, bo 999, nền `muted`, phần đầy `sea-sky`.
 - **Lựa chọn A–D**: Biển: thẻ `surface` viền `border`, ô chữ cái 40 bo 8 nền `choice-x` viền 2px `btn-edge`; đã chọn nền `role-bg` viền 2px `c-primary`. Sân khấu: cả khối là mặt `choice-x`, chữ `on-choice`, ô chữ cái Bricolage 800; đã chọn có vòng `ink` 3px cách khối 3px, các ô khác mờ 40%. Host: khối cao 112, chữ 26/34, ô chữ cái 56.
@@ -281,7 +294,7 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 ## 5. Bố cục theo bề mặt
 
 - **Khu làm việc (≥1024, Biển)**: thanh bên cát 256px có lằn ranh, nội dung trên nền cát trắng rộng tối đa 1120px, căn trái. Đầu trang: tiêu đề `h1`, một dòng mô tả, chuông thông báo và nút chính bên phải; riêng T-01 đầu trang là dải sóng (§2b).
-- **Host khi chiếu (T-05 → T-07, Sân khấu)**: 1280 × 720, nền `bg` phẳng, không thanh bên. Header 76px; giữa là PIN và mã QR (sảnh), câu hỏi và 4 khối đáp án (đang chạy), bục ba hạng đầu (kết thúc); footer 92px hàng điều khiển ở góc phải. Chữ không dưới 20px.
+- **Host khi chiếu (T-05 → T-07, Sân khấu)**: 1280 × 720, nền `bg` phẳng, không thanh bên. Header 76px chỉ có tên quiz, số người và nút âm thanh, không nhãn trạng thái hay ô vai trò (chủ dự án chốt 24/12/2026); giữa là PIN và mã QR (sảnh), câu hỏi và 4 khối đáp án (đang chạy), bục ba hạng đầu (kết thúc); footer 92px hàng điều khiển ở góc phải. Chữ không dưới 20px.
 - **Chuẩn điện thoại (dưới 768px, chốt 14/12/2026)**: chữ thường 16/24; nút 52 chữ 16 đậm 600, `sm` 44, `lg` 56, nút icon 44×44, nút ở đầu trang 44; ô nhập 52 chữ 16, `textarea` tối thiểu 96; mọi thứ chạm được tối thiểu 44×44 (nút Đóng hộp thoại, Thử kết nối lại, ô lọc, liên kết chân trang). Hộp thoại mở từ đáy màn (§3b). Chân trang pháp lý (Điều khoản sử dụng · Chính sách quyền riêng tư · Trợ giúp): chữ 14, mỗi liên kết cao 44, cách nhau 20, được xuống dòng. Đầu trang mobile không có ô tròn vai trò, cả người học lẫn khách Phòng Live; vai trò xem ở ảnh đại diện trong drawer.
 - **Khách và live lớp (360 và desktop, Sân khấu)**: một cột, header 60px, nội dung, khối trạng thái hoặc nút ở đáy. Bản desktop rộng tối đa 640px. Đầu trang điện thoại: logo 28 (bản nhỏ, buồm liền khối), tên quiz, nhãn trạng thái (không có ô vai trò); bản desktop giữ ô vai trò. Trên điện thoại tiêu đề màn trạng thái (Đã vào phòng, Đã làm hết, Phiên đã kết thúc, Bị mời ra) 26px, tiêu đề câu hỏi 22px.
 - **Người học làm bài tự do (360, Biển)**: một cột, header 60px, khối hành động nổi ở đáy chứa Câu trước, Câu tiếp và Nộp bài. Không có thanh tab dưới: màn điều hướng chính có đầu trang 52px với ☰ mở drawer (§3b); Trang chính có nút chính Nhập mã PIN tham gia dưới lời chào (nút nổi duy nhất của màn, hiện cả khi đang tải và khi lỗi).
@@ -392,7 +405,7 @@ Chủ dự án chốt ngày 12/12/2026 (canvas bản 159, C-02 và C-04 web):
 Chủ dự án chốt ngày 14/12/2026 (đồng bộ mobile; duyệt canvas 16/12, ghi chú "Chốt 14/12: đồng bộ mobile" ở trang Mobile · Chung):
 
 - **Một chuẩn kích thước cho mọi màn dưới 768px:** nút 52 chữ 16, nút nhỏ 44, nút lớn 56, ô nhập 52 chữ 16 (iPhone không tự phóng to), chữ thường 16/24, mọi thứ chạm được tối thiểu 44×44 (§4, §5). Trước đó chuẩn này chỉ có ở khung mang lớp `.m`, còn nút Đóng hộp thoại 32, Thử kết nối lại 30, ô lọc 40 trên canvas.
-- **Đầu trang mobile không còn ô tròn vai trò, kể cả khách Phòng Live:** khách còn logo, tên quiz, nhãn trạng thái; chủ phòng và giảng viên, desktop không đổi.
+- **Đầu trang mobile không còn ô tròn vai trò, kể cả khách Phòng Live:** khách còn logo, tên quiz, nhãn trạng thái; giảng viên, desktop không đổi. (Từ 24/12/2026 màn chủ phòng cũng bỏ ô vai trò và nhãn trạng thái, §5.)
 - **Hộp thoại trên điện thoại mở từ đáy màn** (bottom sheet, §3b): gần ngón cái, nút trải ngang dễ bấm; desktop giữ hộp ở giữa.
 - **Tiêu đề màn trạng thái Phòng Live 26px**, tiêu đề câu hỏi 22px; chân trang pháp lý mobile chữ 14, liên kết cao 44.
 
