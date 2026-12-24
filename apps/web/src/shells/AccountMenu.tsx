@@ -53,6 +53,7 @@ function modeLabel(mode: Mode) {
  * Ảnh đại diện mang màu và biểu tượng của vai trò đang dùng (`role`, mặc định theo giao diện đang dùng); nút đọc
  * "Tài khoản: <tên>, <vai trò>". `roleAvatar={false}` giữ ảnh đại diện màu cát khi đầu trang đã có ô vai trò (RoleDot).
  * `noRole`: trang ngoài khu làm việc (PublicHeader), nơi tài khoản không mang vai trò: ảnh màu cát, nút chỉ đọc tên.
+ * `onNavigate` chạy trước khi mục nào đó mở trang khác: drawer của trang ngoài đóng mình cả khi mục trỏ về trang đang mở.
  * `onSettings` thay cách mở hộp Cài đặt: drawer mobile đóng mình trước để focus vào được hộp Cài đặt.
  */
 export function AccountMenu({
@@ -62,6 +63,7 @@ export function AccountMenu({
   roleAvatar = true,
   noRole = false,
   onSettings,
+  onNavigate,
 }: {
   compact?: boolean;
   rail?: boolean;
@@ -69,6 +71,7 @@ export function AccountMenu({
   roleAvatar?: boolean;
   noRole?: boolean;
   onSettings?: () => void;
+  onNavigate?: () => void;
 }) {
   const me = useMe();
   const mode = useSession((s) => s.mode);
@@ -76,7 +79,11 @@ export function AccountMenu({
   const org = activeOrg(me);
   const setMode = useSession((s) => s.setMode);
   const signOut = useSession((s) => s.signOut);
-  const nav = useNavigate();
+  const navigate = useNavigate();
+  const nav = (to: string) => {
+    onNavigate?.();
+    navigate(to);
+  };
   const openSettings = useSettingsDialog((s) => s.open);
   const t = useT(aShell);
   const th = useT(gHelp);

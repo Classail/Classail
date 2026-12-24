@@ -184,6 +184,7 @@ function PublicDrawer({ active }: { active: TabId | null }) {
           {me ? (
             <AccountMenu
               noRole
+              onNavigate={close}
               onSettings={() => {
                 close();
                 openSettings();

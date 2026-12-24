@@ -17,9 +17,9 @@ import { bPublic } from '@/lib/i18n/messages/b-public';
 import { FEATURES } from '../../lib/features';
 
 /**
- * C-01 Trang chủ: đầu trang có tab (PublicHeader), ô PIN 6 số rất lớn; mobile 360 và web 1280 trong cùng một trang. Máy tính: dải sóng ngay dưới
- * header (DESIGN.md §2b), thẻ nhập mã viền mực bóng cứng đè mép bờ, lấn xuống phần cát 112px; điện thoại chưa có dải
- * sóng.
+ * C-01 Trang chủ: đầu trang có tab (PublicHeader), ô PIN 6 số rất lớn; mobile 360 và web 1280 trong cùng một trang. Máy
+ * tính: dải sóng ngay dưới header (DESIGN.md §2b), thẻ nhập mã viền mực bóng cứng đè mép bờ, lấn xuống phần cát 112px;
+ * điện thoại chưa có dải sóng.
  */
 export function Landing() {
   const mobile = useIsMobile();

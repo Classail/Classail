@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes } from 'react';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MeResponse, Mode } from '@classail/contracts';
 import { useSession } from '@classail/web-core/session';
@@ -131,5 +131,21 @@ describe('PublicHeader: điện thoại', () => {
       menu.getByRole('button', { name: 'Tài khoản: Trần Minh Anh' }),
     ).toBeTruthy();
     expect(menu.queryByRole('link', { name: 'Đăng nhập' })).toBeNull();
+  });
+
+  it('chọn Trợ giúp trong menu tài khoản thì ☰ đóng, kể cả khi đang ở trang Trợ giúp', async () => {
+    path = '/help';
+    signIn('teacher');
+    render(<PublicHeader />);
+    const menu = await openMenu();
+    await userEvent.click(
+      menu.getByRole('button', { name: 'Tài khoản: Trần Minh Anh' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Trợ giúp' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull(),
+    );
   });
 });
