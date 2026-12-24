@@ -31,12 +31,7 @@ import { dQuizHost } from '@/lib/i18n/messages/d-quiz-host';
 import { ThemePicker } from '@/lib/liveTheme';
 import type { SoundPlayer, SoundState } from '@/lib/sound/player';
 import { P } from '../../routes';
-import {
-  getParticipantToken,
-  isCodeHidden,
-  liveApi,
-  saveCodeHidden,
-} from './api';
+import { getParticipantToken, isCodeHidden, saveCodeHidden } from './api';
 import { SoundControl } from './SoundControl';
 import { useIsMobile } from '../../lib/useIsMobile';
 import styles from './live.module.css';
@@ -58,7 +53,7 @@ export function HostLobby({
   people,
   busy,
   blocked,
-  act,
+  onSave,
   boardHidden,
   onBoardHidden,
   sound,
@@ -73,8 +68,8 @@ export function HostLobby({
   busy: boolean;
   /** Đang có lỗi kết nối: khoá các nút đổi cài đặt. */
   blocked: boolean;
-  /** Chạy thao tác của màn chủ phiên: khoá nút, tải lại phòng, báo lỗi. */
-  act: (operation: () => Promise<unknown>) => void;
+  /** Lưu cài đặt ở nền; `session` nhận giá trị mới ngay (useSettingsQueue). */
+  onSave: (patch: UpdateLiveRequest) => void;
   boardHidden: boolean;
   onBoardHidden: (hidden: boolean) => void;
   sound: { player: SoundPlayer; state: SoundState };
@@ -228,11 +223,10 @@ export function HostLobby({
       </div>
 
       <LobbySettings
-        sid={sid}
         session={session}
         busy={busy}
         blocked={blocked}
-        act={act}
+        onSave={onSave}
         boardHidden={boardHidden}
         onBoardHidden={onBoardHidden}
         sound={sound}
@@ -267,20 +261,18 @@ function useJoinedHere(sid: string) {
  * chơi, chỉ tên an toàn (v1.0).
  */
 function LobbySettings({
-  sid,
   session,
   busy,
   blocked,
-  act,
+  onSave,
   boardHidden,
   onBoardHidden,
   sound,
 }: {
-  sid: string;
   session: LiveHostView;
   busy: boolean;
   blocked: boolean;
-  act: (operation: () => Promise<unknown>) => void;
+  onSave: (patch: UpdateLiveRequest) => void;
   boardHidden: boolean;
   onBoardHidden: (hidden: boolean) => void;
   sound: { player: SoundPlayer; state: SoundState };
@@ -301,9 +293,6 @@ function LobbySettings({
     if (!editing) setDuration(String(session.questionDuration));
   }, [session.questionDuration, editing]);
 
-  const save = (patch: UpdateLiveRequest) =>
-    act(() => liveApi.updateSettings(sid, patch));
-
   const commitDuration = () => {
     const text = duration.trim();
     const seconds = Number(text);
@@ -319,11 +308,11 @@ function LobbySettings({
     setEditing(false);
     setDurationError('');
     if (seconds !== session.questionDuration)
-      save({ questionDuration: seconds });
+      onSave({ questionDuration: seconds });
   };
 
   const setMode = (mode: LiveAdvanceMode) => {
-    if (mode !== session.advanceMode) save({ advanceMode: mode });
+    if (mode !== session.advanceMode) onSave({ advanceMode: mode });
   };
 
   const themePicker = (
@@ -331,7 +320,7 @@ function LobbySettings({
       choice={session.themeChoice}
       theme={session.theme}
       disabled={locked}
-      onChoose={(themeChoice) => save({ themeChoice })}
+      onChoose={(themeChoice) => onSave({ themeChoice })}
     />
   );
 
@@ -393,7 +382,7 @@ function LobbySettings({
           hint={t('settings.speedHint')}
           checked={!!session.speedScoring}
           disabled={locked}
-          onChange={(value) => save({ speedScoring: value })}
+          onChange={(value) => onSave({ speedScoring: value })}
         />
         <p className="sm muted">{t('settings.lockedOnStart')}</p>
       </fieldset>
@@ -406,7 +395,7 @@ function LobbySettings({
           label={t('lobby.showAvatars')}
           checked={!session.hideAvatars}
           disabled={locked}
-          onChange={(value) => act(() => liveApi.updateHost(sid, !value))}
+          onChange={(value) => onSave({ hideAvatars: !value })}
         />
         <SettingSwitch
           label={t('lobby.showBoard')}

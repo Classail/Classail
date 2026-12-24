@@ -8,6 +8,7 @@ import type {
   LiveQuestionResults,
   ClassMemberView,
   LeaderboardView,
+  UpdateLiveRequest,
 } from '@classail/contracts';
 import { useParams, useSearchParams } from '@classail/web-core/router';
 import { HostShell } from '../../shells';
@@ -41,6 +42,7 @@ import { supportedLiveTheme } from '@/lib/liveTheme';
 import { useSoundPlayer } from '@/lib/sound/useSound';
 import { HOST_SOUNDS, secondsUntil, useHostLiveSounds } from './liveSounds';
 import { SoundControl } from './SoundControl';
+import { useSettingsQueue, withSettingsDraft } from './useSettingsQueue';
 import { HostLobby } from './HostLobby';
 import { useIsMobile } from '../../lib/useIsMobile';
 
@@ -54,7 +56,8 @@ export default function RealHostLive() {
   const tournamentId = rawTid && UUID_RE.test(rawTid) ? rawTid : null;
   const t = useT(bLiveHost);
   const tc = useT(common);
-  const [session, setSession] = useState<LiveHostView | null>(null);
+  /** Bản máy chủ trả về; `session` bên dưới là bản này kèm cài đặt đang lưu. */
+  const [savedSession, setSession] = useState<LiveHostView | null>(null);
   const [people, setPeople] = useState<ParticipantView[]>([]);
   /** Tới 1000px sảnh chờ xếp một cột và cuộn cả trang; rộng hơn thì sảnh chờ vừa một màn (SCRUM-407). */
   const narrow = useIsMobile(1001);
@@ -132,6 +135,29 @@ export default function RealHostLive() {
     setError('');
   }, [sid]);
 
+  /** Cài đặt sảnh chờ lưu ở nền, không dùng `busy`: khoá màn mỗi lần gạt làm mọi nút nháy. */
+  const sendSettings = useCallback(
+    async (patch: UpdateLiveRequest) => {
+      try {
+        await liveApi.updateSettings(sid, patch);
+        await refresh();
+      } catch (e) {
+        handleError(e);
+        toast(liveErrorText(e, tr(bLiveHost, 'error.actionFailed')), 'danger');
+      }
+    },
+    [sid, refresh, handleError],
+  );
+  const {
+    draft: settingsDraft,
+    save: saveSettings,
+    settled: settingsSettled,
+  } = useSettingsQueue(sendSettings);
+  const session = useMemo(
+    () => savedSession && withSettingsDraft(savedSession, settingsDraft),
+    [savedSession, settingsDraft],
+  );
+
   useEffect(() => {
     stopPolling.current = false;
     setAccessError(null);
@@ -183,6 +209,7 @@ export default function RealHostLive() {
       busyRef.current = true;
       setBusy(true);
       try {
+        await settingsSettled();
         await operation();
         await refresh();
       } catch (e) {
@@ -211,7 +238,7 @@ export default function RealHostLive() {
         });
       }
     },
-    [refresh, handleError],
+    [refresh, handleError, settingsSettled],
   );
 
   // Hàm ổn định cho từng dòng người tham gia (memo): luôn gọi act của lần dựng mới nhất.
@@ -810,7 +837,7 @@ export default function RealHostLive() {
           people={<ul className={styles.lobbyPeople}>{personRows}</ul>}
           busy={busy}
           blocked={!!error}
-          act={(operation) => void act(operation)}
+          onSave={saveSettings}
           boardHidden={boardHidden}
           onBoardHidden={changeBoardHidden}
           sound={sound}

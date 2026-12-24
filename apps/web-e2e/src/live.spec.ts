@@ -147,3 +147,58 @@ test('PIN không có thì báo lỗi, không vào phòng', async ({ page }) => {
     page.getByText('Không tìm thấy phòng với PIN này.'),
   ).toBeVisible();
 });
+
+test('gạt cài đặt ở sảnh chờ: nút đổi ngay, các nút khác không bị khoá trong lúc lưu', async ({
+  browser,
+}) => {
+  const api = await apiAs('ha');
+  const created = await api.post('live-sessions', {
+    data: { quizId: QUIZ_CPP, kind: 'OPEN' },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  try {
+    const host = await pageAs(browser, 'ha');
+    await host.goto(`/host/${session.id}`);
+    const speed = host.getByRole('switch', {
+      name: 'Tính điểm theo tốc độ trả lời',
+    });
+    const avatars = host.getByRole('switch', {
+      name: 'Hiện nhân vật trên màn chiếu',
+    });
+    await expect(speed).toHaveAttribute('aria-checked', 'false');
+
+    // Giữ yêu cầu lưu lại để xem màn trong lúc chờ máy chủ.
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await host.route(`**/live-sessions/${session.id}`, async (route) => {
+      if (route.request().method() === 'PATCH') await held;
+      await route.continue();
+    });
+    await speed.click();
+    await expect(speed).toHaveAttribute('aria-checked', 'true', {
+      timeout: 2_000,
+    });
+    await expect(avatars).toBeEnabled();
+    await avatars.click();
+    await expect(avatars).toHaveAttribute('aria-checked', 'false', {
+      timeout: 2_000,
+    });
+    release?.();
+
+    // Cả hai lần gạt đều tới máy chủ.
+    await expect
+      .poll(async () => {
+        const saved = await (
+          await api.get(`live-sessions/${session.id}`)
+        ).json();
+        return [saved.speedScoring, saved.hideAvatars];
+      })
+      .toEqual([true, true]);
+    await expect(speed).toHaveAttribute('aria-checked', 'true');
+  } finally {
+    await api.post(`live-sessions/${session.id}/end`);
+    await api.dispose();
+  }
+});
