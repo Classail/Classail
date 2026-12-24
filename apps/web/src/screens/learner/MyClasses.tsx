@@ -106,7 +106,7 @@ export function MyClasses() {
             />
           </div>
           <p className="sm muted">
-            {t('classes.teacherLine', {
+            {t(`classes.ownerLine.${c.kind ?? 'CLASS'}`, {
               teacher: c.teacherName,
               count: c.memberCount,
             })}

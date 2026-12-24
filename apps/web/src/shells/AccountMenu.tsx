@@ -6,7 +6,6 @@ import {
   ChevronDown,
   LifeBuoy,
   LogOut,
-  Play,
   Settings,
 } from 'lucide-react';
 import {
@@ -20,9 +19,7 @@ import {
 import {
   activeOrg,
   canRegisterOrg,
-  canTeachClasses,
   initials,
-  isPersonalAuthor,
   useMe,
   useSession,
 } from '@classail/web-core/session';
@@ -70,13 +67,7 @@ export function AccountMenu({
   if (!me) return null;
   const role: Role =
     roleProp ??
-    (mode === 'admin'
-      ? 'admin'
-      : mode === 'learner'
-        ? 'learner'
-        : canTeachClasses(me)
-          ? 'teacher'
-          : 'personal');
+    (mode === 'admin' ? 'admin' : mode === 'learner' ? 'learner' : 'teacher');
   const roleName = tu(`role.${role}`);
   const accountLabel = t('menu.open', { name: me.name, role: roleName });
   const roleTitle = tu('roleMark', { role: roleName });
@@ -89,11 +80,6 @@ export function AccountMenu({
   );
   const items = (
     <>
-      {isPersonalAuthor(me) && (
-        <MenuItem icon={Play} onAction={() => nav(P.activities)}>
-          {t('menu.activities')}
-        </MenuItem>
-      )}
       <MenuItem icon={Settings} onAction={onSettings ?? (() => openSettings())}>
         {t('menu.settings')}
       </MenuItem>
@@ -108,13 +94,13 @@ export function AccountMenu({
         .map((m) => (
           <MenuItem
             key={m}
-            icon={modeLabel(m, me).icon}
+            icon={modeLabel(m).icon}
             onAction={() => {
               setMode(m);
-              nav(homeFor(m, isPersonalAuthor(me)));
+              nav(homeFor(m));
             }}
           >
-            {t('menu.switchTo', { mode: modeLabel(m, me).label })}
+            {t('menu.switchTo', { mode: modeLabel(m).label })}
           </MenuItem>
         ))}
       {FEATURES.organizations && canRegisterOrg(me) && (

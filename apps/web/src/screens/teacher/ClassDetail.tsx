@@ -1,8 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type {
+  AssignmentSummary,
   ClassDetail as ClassDetailView,
+  ClassKind,
   ClassMemberView,
   Paginated,
   QuizSummary,
@@ -14,6 +16,7 @@ import FormEditor from '../live/FormEditor';
 import { Link, useNavigate, useParams } from '@classail/web-core/router';
 import {
   ArchiveRestore,
+  ChevronRight,
   Link2,
   Mail,
   Pencil,
@@ -26,18 +29,20 @@ import {
 } from 'lucide-react';
 import { refreshTeacherClasses, TeacherShell } from '../../shells';
 import {
+  Badge,
   Button,
   Card,
   Dialog,
   EmptyState,
   ErrorState,
+  Ic,
   IllNoMembers,
+  Notice,
   QrCard,
   SkelTable,
   StatusBadge,
   TextField,
   toast,
-  type BadgeKind,
 } from '@classail/ui';
 import { P, BASE_URL } from '../../routes';
 import { FEATURES } from '../../lib/features';
@@ -50,6 +55,11 @@ import {
 import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
 import { Forbidden } from './Gate';
 import { dayShort, dmy } from './format';
+import { KindField } from './Classes';
+import { ProChip } from '../../components/ProChip';
+import { refreshPlan, usePlan, usePlanDialog } from '../../lib/plan';
+import { useSettingsDialog } from '../../lib/settingsDialog';
+import { useIsMobile } from '../../lib/useIsMobile';
 import {
   addClassMember,
   classQueryKey,
@@ -66,19 +76,10 @@ import { ClassGradebook } from './ClassGradebook';
 import { ImportStudentsDialog } from './ImportStudentsDialog';
 import { common, useT } from '@classail/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
+import { ePlan } from '../../lib/i18n/messages/e-plan';
 
 /** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
 const NAV = 'classes' as const;
-
-type Act = {
-  id: string;
-  title: string;
-  /** Khoá chữ loại hoạt động, dịch lúc vẽ. */
-  kind: 'detail.kindAssignment';
-  at: number;
-  badge: BadgeKind;
-  to: string;
-};
 
 /** Lớp, danh sách người học và hoạt động của lớp (hiện chỉ có bài giao, xem loadClass). */
 async function loadClass(classId: string) {
@@ -98,7 +99,10 @@ async function loadPublished() {
   return page.data;
 }
 
-/** T-12 Chi tiết lớp: mã tham gia, QR, roster, hoạt động, lưu trữ. */
+/**
+ * T-12 Chi tiết lớp: mã tham gia, QR, bài của lớp, người học, lưu trữ. Bảng điểm, nhập danh sách, live lớp theo gói của
+ * chủ lớp (RB-134): thiếu thì gom ở mục Mở thêm với Cá nhân Pro thay vì ẩn hẳn.
+ */
 export default function ClassDetail() {
   const { classId = '' } = useParams();
   const nav = useNavigate();
@@ -112,8 +116,11 @@ export default function ClassDetail() {
   const [rotate, setRotate] = useState(false);
   const [removing, setRemoving] = useState<ClassMemberView | null>(null);
   const [archive, setArchive] = useState(false);
-  /** Tên đang sửa trong hộp Đổi tên lớp; null là hộp đóng. */
-  const [renaming, setRenaming] = useState<string | null>(null);
+  /** Tên và tên gọi đang sửa trong hộp Đổi tên; null là hộp đóng. */
+  const [renaming, setRenaming] = useState<{
+    name: string;
+    kind: ClassKind;
+  } | null>(null);
   const [renameErr, setRenameErr] = useState('');
   const [picker, setPicker] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -132,21 +139,12 @@ export default function ClassDetail() {
   const [busy, setBusy] = useState(false);
   const [formDraft, setFormDraft] = useState<LiveForm | null>(null);
   const t = useT(eClass);
+  const tp = useT(ePlan);
   const tc = useT(common);
-
-  const assignments = q.data?.assignments;
-  const acts = useMemo<Act[]>(
-    () =>
-      (assignments ?? []).map((x) => ({
-        id: x.id,
-        title: x.title,
-        kind: 'detail.kindAssignment',
-        at: ts(x.openedAt),
-        badge: x.status === 'OPEN' ? 'assign-open' : 'assign-closed',
-        to: x.status === 'OPEN' ? P.assignment(x.id) : P.report(x.id),
-      })),
-    [assignments],
-  );
+  const { plan, allows, readOnly } = usePlan();
+  const introduce = usePlanDialog((x) => x.open);
+  const openSettings = useSettingsDialog((x) => x.open);
+  const mobile = useIsMobile(768);
 
   if (q.error && isClassForbidden(q.error))
     return <Forbidden error={q.error} kind="class" />;
@@ -173,14 +171,35 @@ export default function ClassDetail() {
     );
 
   const data = q.data;
-  const { cls, members } = data;
+  const { cls, members, assignments } = data;
+  const kind = cls.kind ?? 'CLASS';
+  const noun = t(`noun.${kind}`);
+  const canGrade = allows('GRADEBOOK', cls);
+  const gradesReadOnly = readOnly('GRADEBOOK', cls);
+  const canImport = allows('ROSTER_IMPORT', cls);
+  const canLive = allows('CLASS_LIVE', cls);
+  /** Tính năng Pro chưa có ở lớp này, theo thứ tự hay cần. */
+  const locked: ('GRADEBOOK' | 'ROSTER_IMPORT' | 'CLASS_LIVE')[] = [
+    ...(canGrade || gradesReadOnly ? [] : (['GRADEBOOK'] as const)),
+    ...(canImport ? [] : (['ROSTER_IMPORT'] as const)),
+    ...(canLive ? [] : (['CLASS_LIVE'] as const)),
+  ];
+  // Lớp cũ của tổ chức tính theo hạn mức của tổ chức (RB-135), không theo gói cá nhân.
+  const learnersFull =
+    !cls.orgName &&
+    !cls.archived &&
+    !!plan &&
+    plan.used.learners >= plan.limits.maxLearners;
   /** Sửa dữ liệu đang hiện sau khi ghi thành công, không tải lại cả trang. */
   const patch = (fn: (d: typeof data) => typeof data) =>
     q.setData((d) => fn(d ?? data));
   const setCls = (next: Partial<ClassDetailView>) =>
     patch((d) => ({ ...d, cls: { ...d.cls, ...next } }));
   /** Danh sách lớp vừa đổi (nhập, loại người học): làm mới ngầm mọi khung theo khoá lớp, gồm Bảng điểm. */
-  const rosterChanged = () => invalidateApiQueries(classQueryKey(cls.id));
+  const rosterChanged = () => {
+    void refreshPlan();
+    return invalidateApiQueries(classQueryKey(cls.id));
+  };
 
   /** Chạy một thao tác ghi; lỗi hiện toast, lớp không còn quyền thì tải lại để sang trang Không có quyền. */
   const run = async (fn: () => Promise<void>, fallback: string) => {
@@ -273,18 +292,18 @@ export default function ClassDetail() {
 
   const openRename = () => {
     setRenameErr('');
-    setRenaming(cls.name);
+    setRenaming({ name: cls.name, kind });
   };
 
-  /** Đổi tên lớp (PATCH /classes/{id}); lỗi của ô tên hiện ngay dưới ô, lỗi khác hiện toast. */
+  /** Đổi tên, tên gọi Lớp học hay Nhóm học (PATCH /classes/{id}); lỗi của ô tên hiện ngay dưới ô, lỗi khác hiện toast. */
   const submitRename = async () => {
     if (busy || renaming === null) return;
-    const name = renaming.trim();
+    const name = renaming.name.trim();
     if (!name) {
       setRenameErr(t('list.nameRequired'));
       return;
     }
-    if (name === cls.name) {
+    if (name === cls.name && renaming.kind === kind) {
       setRenaming(null);
       return;
     }
@@ -292,7 +311,7 @@ export default function ClassDetail() {
     try {
       const next = await api<ClassDetailView>(`/classes/${cls.id}`, {
         method: 'PATCH',
-        body: { name },
+        body: { name, kind: renaming.kind },
       });
       setCls(next);
       setRenaming(null);
@@ -318,22 +337,21 @@ export default function ClassDetail() {
       });
       setCls(next);
       refreshTeacherClasses();
+      void refreshPlan();
       toast(t('detail.unarchive.done'));
     }, t('detail.unarchive.failed'));
   };
 
   const link = `${BASE_URL}${P.joinClass(cls.code)}`;
-  const shortLink = link.replace(/^https?:\/\//, '');
   const copy = () => {
     void navigator.clipboard?.writeText(link);
     toast(t('detail.linkCopied'));
   };
-  const sub = cls.archived
-    ? t('detail.subArchived', { date: dmy(ts(cls.createdAt)) })
-    : t(
-        cls.memberCount === 1 ? 'detail.subActiveOne' : 'detail.subActiveMany',
-        { date: dmy(ts(cls.createdAt)), count: cls.memberCount },
-      );
+  const sub = t(cls.archived ? 'detail.subArchived' : 'detail.subActive', {
+    kind: t(`kind.${kind}`),
+    date: dmy(ts(cls.createdAt)),
+    count: cls.memberCount,
+  });
 
   const head = (actions?: React.ReactNode) => ({
     title: cls.name,
@@ -346,7 +364,10 @@ export default function ClassDetail() {
       active={NAV}
       {...head(
         cls.archived ? undefined : (
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Button variant="ghost" icon={Pencil} onClick={openRename}>
+              {t('detail.rename.button')}
+            </Button>
             {FEATURES.paperExams && (
               <>
                 <Button variant="secondary" to={P.paperExams(cls.id)}>
@@ -366,80 +387,40 @@ export default function ClassDetail() {
               </Button>
             )}
             <Button
-              variant="secondary"
-              icon={Upload}
-              onClick={() => setImporting(true)}
-            >
-              {t('detail.importStudents')}
-            </Button>
-            <Button
               onClick={() => setPicker(true)}
               disabled={published.length === 0}
             >
-              {t('detail.assign')}
+              {t('detail.assign', { noun })}
             </Button>
           </div>
         ),
       )}
     >
-      <ClassGradebook classId={classId} />
-      <Card style={{ padding: 20, marginBottom: 20 }}>
-        <h2 className="h3">{t('detail.form.title')}</h2>
-        <p className="sm muted">{t('detail.form.hint')}</p>
-        {formDraft === null ? (
-          <>
-            <p>
-              {cls.liveForm
-                ? t(
-                    cls.liveForm.fields.length === 1
-                      ? 'detail.form.fieldsSavedOne'
-                      : 'detail.form.fieldsSavedMany',
-                    { count: cls.liveForm.fields.length },
-                  )
-                : t('detail.form.none')}
-            </p>
-            {!cls.archived && (
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  setFormDraft(structuredClone(cls.liveForm ?? { fields: [] }))
-                }
-              >
-                {t('detail.form.edit')}
-              </Button>
-            )}
-          </>
-        ) : (
-          <>
-            <FormEditor value={formDraft} onChange={setFormDraft} />
-            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-              <Button
-                variant="secondary"
-                disabled={busy || validateLiveForm(formDraft).length > 0}
-                onClick={() =>
-                  void run(async () => {
-                    const saved = await api<ClassDetailView>(
-                      `/classes/${classId}/live-form`,
-                      { method: 'PATCH', body: { form: formDraft } },
-                    );
-                    setCls(saved);
-                    setFormDraft(null);
-                    toast(t('detail.form.saved'));
-                  }, t('detail.form.saveFailed'))
-                }
-              >
-                {t('detail.form.save')}
-              </Button>
-              <Button variant="secondary" onClick={() => setFormDraft(null)}>
-                {t('detail.form.cancel')}
-              </Button>
-            </div>
-          </>
-        )}
-      </Card>
+      {learnersFull && plan && (
+        <Notice
+          tone="warning"
+          icon={Users}
+          title={tp('limit.full', {
+            max: plan.limits.maxLearners,
+            plan: plan.name,
+          })}
+        >
+          {tp('limit.fullText')}{' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => openSettings('plan')}
+          >
+            {tp('see')}
+          </button>
+        </Notice>
+      )}
+      {(canGrade || gradesReadOnly) && (
+        <ClassGradebook classId={classId} readOnly={gradesReadOnly} />
+      )}
       {cls.archived ? (
         <Card style={{ padding: '20px 24px' }}>
-          <span className="label muted">{t('detail.code.label')}</span>
+          <h2 className="h2">{t('detail.code.label')}</h2>
           <p className="sm muted" style={{ marginTop: 6 }}>
             {t('detail.code.archivedText')}
           </p>
@@ -457,13 +438,13 @@ export default function ClassDetail() {
           <div
             style={{
               flex: 1,
-              minWidth: 280,
+              minWidth: 260,
               display: 'flex',
               flexDirection: 'column',
-              gap: 8,
+              gap: 4,
             }}
           >
-            <span className="label muted">{t('detail.code.label')}</span>
+            <h2 className="h2">{t('detail.code.label')}</h2>
             <div
               className="num"
               style={{
@@ -476,14 +457,13 @@ export default function ClassDetail() {
               {cls.code}
             </div>
             <p className="sm muted">{t('detail.code.help')}</p>
-            <span className="sm md num muted">{shortLink}</span>
           </div>
           <div
             style={{
               display: 'flex',
-              flexDirection: 'column',
-              gap: 12,
-              alignItems: 'stretch',
+              flexWrap: 'wrap',
+              gap: 10,
+              alignItems: 'center',
             }}
           >
             <Button
@@ -497,7 +477,7 @@ export default function ClassDetail() {
               {t('detail.code.copyLink')}
             </Button>
             <Button
-              variant="secondary"
+              variant="ghost"
               icon={RefreshCw}
               onClick={() => setRotate(true)}
             >
@@ -507,246 +487,171 @@ export default function ClassDetail() {
         </Card>
       )}
 
-      <div
-        style={{
-          display: 'flex',
-          gap: 24,
-          alignItems: 'flex-start',
-          flexWrap: 'wrap',
-        }}
-        className={qr ? 'blur-pii' : undefined}
-      >
-        <Card style={{ flex: '1 1 420px', minWidth: 0, overflow: 'hidden' }}>
+      <ClassWork assignments={assignments} noun={noun} />
+      <div className={qr ? 'blur-pii' : undefined}>
+        <Card style={{ padding: 20 }}>
+          <div className="section-head">
+            <div>
+              <h2 className="h2">
+                {t('detail.roster.count', { count: members.length })}
+              </h2>
+              {members.length > 0 && (
+                <p className="sm muted">{t('detail.roster.removeNote')}</p>
+              )}
+            </div>
+            {!cls.archived && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {members.some((m) => m.status === 'INACTIVE') && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={Mail}
+                    disabled={busy}
+                    onClick={handleResendAll}
+                  >
+                    {t('detail.roster.resendAll')}
+                  </Button>
+                )}
+                {canImport && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={UserPlus}
+                    onClick={openAddStudent}
+                  >
+                    {t('detail.addStudent.button')}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={Upload}
+                  onClick={() =>
+                    canImport ? setImporting(true) : introduce('ROSTER_IMPORT')
+                  }
+                >
+                  {t('detail.importStudents')}
+                  {!canImport && <ProChip />}
+                </Button>
+              </div>
+            )}
+          </div>
           {members.length === 0 ? (
             <EmptyState
               illustration={<IllNoMembers size={120} />}
               icon={Users}
               title={t('detail.roster.emptyTitle')}
-              text={t('detail.roster.emptyText')}
+              text={t(
+                canImport
+                  ? 'detail.roster.emptyText'
+                  : 'detail.roster.emptyTextCode',
+              )}
               action={
                 cls.archived ? undefined : (
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <Button
-                      variant="secondary"
-                      icon={QrCode}
-                      onClick={() => setQr(true)}
-                    >
-                      {t('detail.code.showQr')}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      icon={UserPlus}
-                      onClick={openAddStudent}
-                    >
-                      {t('detail.addStudent.button')}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      icon={Upload}
-                      onClick={() => setImporting(true)}
-                    >
-                      {t('detail.importStudents')}
-                    </Button>
-                  </div>
+                  <Button
+                    variant="secondary"
+                    icon={QrCode}
+                    onClick={() => setQr(true)}
+                  >
+                    {t('detail.code.showQr')}
+                  </Button>
                 )
               }
             />
           ) : (
+            <Roster
+              cls={cls}
+              members={members}
+              noun={noun}
+              mobile={mobile}
+              withStudentId={canImport || members.some((m) => !!m.studentId)}
+              busy={busy}
+              onResend={handleResendOne}
+              onRemove={setRemoving}
+            />
+          )}
+        </Card>
+      </div>
+      {canLive && (
+        <Card style={{ padding: 20 }}>
+          <h2 className="h3">{t('detail.form.title')}</h2>
+          <p className="sm muted">{t('detail.form.hint')}</p>
+          {formDraft === null ? (
             <>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '12px 16px',
-                  borderBottom: '1px solid var(--border)',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                }}
-              >
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <span className="label">
-                    {t('detail.roster.count', { count: members.length })}
-                  </span>
-                  <span className="cap muted">
-                    {t('detail.roster.removeNote')}
-                  </span>
-                </div>
-                {!cls.archived && (
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    {members.some((m) => m.status === 'INACTIVE') && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon={Mail}
-                        disabled={busy}
-                        onClick={handleResendAll}
-                      >
-                        {t('detail.roster.resendAll')}
-                      </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      icon={UserPlus}
-                      onClick={openAddStudent}
-                    >
-                      {t('detail.addStudent.button')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      icon={Upload}
-                      onClick={() => setImporting(true)}
-                    >
-                      {t('detail.importStudents')}
-                    </Button>
-                  </div>
-                )}
-              </div>
-              <div style={{ maxHeight: 420, overflow: 'auto' }}>
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>{t('detail.roster.name')}</th>
-                      <th>{t('detail.roster.studentId')}</th>
-                      <th>{t('detail.roster.email')}</th>
-                      <th>{t('detail.roster.status')}</th>
-                      <th>{t('detail.roster.joined')}</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {members.map((m) => (
-                      <tr key={m.accountId}>
-                        <td className="md">
-                          <Link to={P.classLearner(cls.id, m.accountId)}>
-                            {m.name}
-                          </Link>
-                        </td>
-                        <td className="num">{m.studentId || '—'}</td>
-                        <td className="muted">{m.email}</td>
-                        <td>
-                          {m.status === 'INACTIVE' ? (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 4,
-                                padding: '2px 8px',
-                                borderRadius: 4,
-                                fontSize: 12,
-                                fontWeight: 500,
-                                color: 'var(--warning)',
-                                backgroundColor: 'var(--warning-bg)',
-                              }}
-                            >
-                              {t('detail.roster.inactive')}
-                            </span>
-                          ) : (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 4,
-                                padding: '2px 8px',
-                                borderRadius: 4,
-                                fontSize: 12,
-                                fontWeight: 500,
-                                color: 'var(--success)',
-                                backgroundColor: 'var(--success-bg)',
-                              }}
-                            >
-                              {t('detail.roster.active')}
-                            </span>
-                          )}
-                        </td>
-                        <td className="muted">
-                          {t('detail.roster.joinedOn', {
-                            date: dmy(ts(m.joinedAt)),
-                          })}
-                        </td>
-                        <td style={{ textAlign: 'right' }}>
-                          {!cls.archived && (
-                            <div
-                              style={{
-                                display: 'inline-flex',
-                                gap: 6,
-                                alignItems: 'center',
-                              }}
-                            >
-                              {m.status === 'INACTIVE' && (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  icon={Mail}
-                                  disabled={busy}
-                                  onClick={() => handleResendOne(m)}
-                                >
-                                  {t('detail.roster.resendOne')}
-                                </Button>
-                              )}
-                              <Button
-                                size="sm"
-                                variant="danger-flat"
-                                icon={UserX}
-                                onClick={() => setRemoving(m)}
-                              >
-                                {t('detail.roster.remove')}
-                              </Button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <p>
+                {cls.liveForm
+                  ? t(
+                      cls.liveForm.fields.length === 1
+                        ? 'detail.form.fieldsSavedOne'
+                        : 'detail.form.fieldsSavedMany',
+                      { count: cls.liveForm.fields.length },
+                    )
+                  : t('detail.form.none')}
+              </p>
+              {!cls.archived && (
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    setFormDraft(
+                      structuredClone(cls.liveForm ?? { fields: [] }),
+                    )
+                  }
+                >
+                  {t('detail.form.edit')}
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              <FormEditor value={formDraft} onChange={setFormDraft} />
+              <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                <Button
+                  variant="secondary"
+                  disabled={busy || validateLiveForm(formDraft).length > 0}
+                  onClick={() =>
+                    void run(async () => {
+                      const saved = await api<ClassDetailView>(
+                        `/classes/${classId}/live-form`,
+                        { method: 'PATCH', body: { form: formDraft } },
+                      );
+                      setCls(saved);
+                      setFormDraft(null);
+                      toast(t('detail.form.saved'));
+                    }, t('detail.form.saveFailed'))
+                  }
+                >
+                  {t('detail.form.save')}
+                </Button>
+                <Button variant="secondary" onClick={() => setFormDraft(null)}>
+                  {t('detail.form.cancel')}
+                </Button>
               </div>
             </>
           )}
         </Card>
-        <Card
-          style={{ flex: '0 1 360px', minWidth: 280, padding: '16px 20px' }}
-        >
-          <span className="label">{t('detail.acts.title')}</span>
-          {acts.length === 0 ? (
-            <p className="sm muted" style={{ marginTop: 8 }}>
-              {t('detail.acts.empty')}
-            </p>
-          ) : (
-            <ul>
-              {acts.map((a) => (
-                <li
-                  key={a.id}
-                  style={{
-                    display: 'flex',
-                    gap: 12,
-                    alignItems: 'center',
-                    padding: '12px 0',
-                    borderBottom: '1px solid var(--border)',
-                  }}
-                >
-                  <Link
-                    to={a.to}
-                    className="md"
-                    style={{
-                      flex: 1,
-                      color: 'var(--text)',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    {a.title}
-                  </Link>
-                  <span className="sm muted">
-                    {t(a.kind)} · {dayShort(a.at)}
+      )}
+      {locked.length > 0 && !cls.archived && (
+        <section aria-labelledby="class-pro">
+          <h2 id="class-pro" className="h2" style={{ marginBottom: 8 }}>
+            {t('pro.title')}
+          </h2>
+          <ul className="pro-list">
+            {locked.map((feature) => (
+              <li key={feature}>
+                <button type="button" onClick={() => introduce(feature)}>
+                  <span>
+                    <span className="pro-list-name">
+                      {t(`pro.${feature}.title`)} <ProChip />
+                    </span>
+                    <span className="sm muted">{t(`pro.${feature}.text`)}</span>
                   </span>
-                  <StatusBadge kind={a.badge} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+                  <Ic i={ChevronRight} size={18} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {cls.archived ? (
         <div
@@ -765,7 +670,7 @@ export default function ClassDetail() {
             disabled={busy}
             onClick={handleUnarchive}
           >
-            {t('detail.unarchive.button')}
+            {t('detail.unarchive.button', { noun })}
           </Button>
         </div>
       ) : (
@@ -777,15 +682,12 @@ export default function ClassDetail() {
             flexWrap: 'wrap',
           }}
         >
-          <Button variant="ghost" icon={Pencil} onClick={openRename}>
-            {t('detail.rename.button')}
-          </Button>
           <Button
             variant="ghost"
             style={{ color: 'var(--danger)' }}
             onClick={() => setArchive(true)}
           >
-            {t('detail.archive.button')}
+            {t('detail.archive.button', { noun })}
           </Button>
         </div>
       )}
@@ -875,7 +777,7 @@ export default function ClassDetail() {
       )}
       {removing && (
         <Dialog
-          title={t('detail.remove.title', { name: removing.name })}
+          title={t('detail.remove.title', { name: removing.name, noun })}
           onClose={() => setRemoving(null)}
           actions={
             <>
@@ -899,11 +801,11 @@ export default function ClassDetail() {
                     }));
                     void rosterChanged();
                     setRemoving(null);
-                    toast(t('detail.remove.done'));
+                    toast(t('detail.remove.done', { noun }));
                   }, t('detail.remove.failed'))
                 }
               >
-                {t('detail.roster.remove')}
+                {t('detail.roster.remove', { noun })}
               </Button>
             </>
           }
@@ -926,16 +828,20 @@ export default function ClassDetail() {
             </>
           }
         >
+          <KindField
+            value={renaming.kind}
+            onChange={(next) => setRenaming({ ...renaming, kind: next })}
+          />
           <TextField
             label={t('list.nameLabel')}
-            value={renaming}
+            value={renaming.name}
             placeholder={t('list.namePlaceholder')}
             error={renameErr || undefined}
             hint={t('detail.rename.hint')}
             maxLength={80}
             autoFocus
             onChange={(e) => {
-              setRenaming(e.target.value);
+              setRenaming({ ...renaming, name: e.target.value });
               setRenameErr('');
             }}
             onKeyDown={(e) => e.key === 'Enter' && void submitRename()}
@@ -944,7 +850,7 @@ export default function ClassDetail() {
       )}
       {archive && (
         <Dialog
-          title={t('detail.archive.title')}
+          title={t('detail.archive.title', { noun })}
           onClose={() => setArchive(false)}
           actions={
             <>
@@ -963,11 +869,12 @@ export default function ClassDetail() {
                     setCls(next);
                     setArchive(false);
                     refreshTeacherClasses();
-                    toast(t('detail.archive.done'));
+                    void refreshPlan();
+                    toast(t('detail.archive.done', { noun }));
                   }, t('detail.archive.failed'))
                 }
               >
-                {t('detail.archive.button')}
+                {t('detail.archive.button', { noun })}
               </Button>
             </>
           }
@@ -977,7 +884,7 @@ export default function ClassDetail() {
       )}
       {picker && (
         <Dialog
-          title={t('detail.picker.title')}
+          title={t('detail.picker.title', { noun })}
           onClose={() => setPicker(false)}
           actions={
             <Button variant="ghost" onClick={() => setPicker(false)}>
@@ -1102,5 +1009,177 @@ export default function ClassDetail() {
         />
       )}
     </TeacherShell>
+  );
+}
+
+/** Bài đã giao cho lớp, mới nhất trước: đang mở kèm số người đã nộp, đã đóng kèm ngày đóng. */
+function ClassWork({
+  assignments,
+  noun,
+}: {
+  assignments: AssignmentSummary[];
+  noun: string;
+}) {
+  const t = useT(eClass);
+  return (
+    <Card style={{ padding: 20 }}>
+      <h2 className="h2">{t('detail.acts.title', { noun })}</h2>
+      {assignments.length === 0 ? (
+        <p className="sm muted" style={{ marginTop: 8 }}>
+          {t('detail.acts.empty', { noun })}
+        </p>
+      ) : (
+        <ul className="class-rows">
+          {assignments.map((a) => {
+            const open = a.status === 'OPEN';
+            return (
+              <li key={a.id}>
+                <span>
+                  <Link
+                    to={open ? P.assignment(a.id) : P.report(a.id)}
+                    className="md"
+                  >
+                    {a.title}
+                  </Link>
+                  <span className="sm muted">
+                    {open
+                      ? t('detail.acts.openSub', {
+                          date: dayShort(ts(a.openedAt)),
+                          done: a.submittedCount,
+                          total: a.recipientCount,
+                        })
+                      : t('detail.acts.closedSub', {
+                          date: dayShort(ts(a.closedAt ?? a.openedAt)),
+                        })}
+                  </span>
+                </span>
+                <StatusBadge kind={open ? 'assign-open' : 'assign-closed'} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** Danh sách người học: bảng trên máy tính, từng dòng gọn trên điện thoại. */
+function Roster({
+  cls,
+  members,
+  noun,
+  mobile,
+  withStudentId,
+  busy,
+  onResend,
+  onRemove,
+}: {
+  cls: ClassDetailView;
+  members: ClassMemberView[];
+  noun: string;
+  mobile: boolean;
+  withStudentId: boolean;
+  busy: boolean;
+  onResend: (member: ClassMemberView) => void;
+  onRemove: (member: ClassMemberView) => void;
+}) {
+  const t = useT(eClass);
+  const name = (m: ClassMemberView) => (
+    <Link to={P.classLearner(cls.id, m.accountId)} className="md">
+      {m.name}
+    </Link>
+  );
+  const inactive = (m: ClassMemberView) =>
+    m.status === 'INACTIVE' && (
+      <Badge tone="warning">{t('detail.roster.inactive')}</Badge>
+    );
+  const actions = (m: ClassMemberView) =>
+    !cls.archived && (
+      <span className="roster-actions">
+        {m.status === 'INACTIVE' && (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Mail}
+            iconOnly={mobile}
+            aria-label={
+              mobile
+                ? t('detail.roster.resendAria', { name: m.name })
+                : undefined
+            }
+            disabled={busy}
+            onClick={() => onResend(m)}
+          >
+            {mobile ? null : t('detail.roster.resendOne')}
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="danger-flat"
+          icon={UserX}
+          iconOnly={mobile}
+          aria-label={
+            mobile
+              ? t('detail.roster.removeAria', { name: m.name, noun })
+              : undefined
+          }
+          onClick={() => onRemove(m)}
+        >
+          {mobile ? null : t('detail.roster.remove', { noun })}
+        </Button>
+      </span>
+    );
+  if (mobile)
+    return (
+      <ul className="class-rows">
+        {members.map((m) => (
+          <li key={m.accountId}>
+            <span>
+              {name(m)}
+              <span className="sm muted">
+                {withStudentId && m.studentId ? `${m.studentId}, ` : ''}
+                {m.email}
+              </span>
+              {inactive(m)}
+            </span>
+            {actions(m)}
+          </li>
+        ))}
+      </ul>
+    );
+  return (
+    <div style={{ maxHeight: 446, overflow: 'auto' }}>
+      <table className="table">
+        <thead>
+          <tr>
+            <th scope="col">{t('detail.roster.name')}</th>
+            {withStudentId && (
+              <th scope="col">{t('detail.roster.studentId')}</th>
+            )}
+            <th scope="col">{t('detail.roster.email')}</th>
+            <th scope="col">{t('detail.roster.joined')}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {members.map((m) => (
+            <tr key={m.accountId}>
+              <td>
+                <span className="roster-name">
+                  {name(m)}
+                  {inactive(m)}
+                </span>
+              </td>
+              {withStudentId && <td className="num">{m.studentId || '—'}</td>}
+              <td className="muted">{m.email}</td>
+              <td className="muted">
+                {t('detail.roster.joinedOn', { date: dmy(ts(m.joinedAt)) })}
+              </td>
+              <td style={{ textAlign: 'right' }}>{actions(m)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

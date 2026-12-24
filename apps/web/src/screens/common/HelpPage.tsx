@@ -15,6 +15,7 @@ import { Ic } from '@classail/ui';
 import { useSearchParams } from '@classail/web-core/router';
 import { useSession } from '@classail/web-core/session';
 import { useT, type MessageKey } from '@classail/web-core/i18n';
+import { SUPPORT_EMAIL } from '../../lib/support';
 import { gHelp } from '@/lib/i18n/messages/g-help';
 import { useIsMobile } from '@/lib/useIsMobile';
 import styles from './help.module.css';
@@ -149,9 +150,6 @@ const ACCOUNT: Section[] = [
     steps: ['account.report.s1', 'account.report.s2'],
   },
 ];
-
-/** Email hỗ trợ (F24): đặt NEXT_PUBLIC_SUPPORT_EMAIL ở môi trường release; để trống thì hướng về quản trị tổ chức. */
-const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() ?? '';
 
 function isGroup(v: string | null): v is Group {
   return v === 'teacher' || v === 'learner' || v === 'account';

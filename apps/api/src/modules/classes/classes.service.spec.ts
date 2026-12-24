@@ -439,6 +439,21 @@ describe('ClassesService', () => {
       const result = await service.list(HA, {});
       expect(result.data[0].memberCount).toBe(2);
     });
+    it('orgName chỉ có ở lớp cũ thuộc tổ chức; lớp trong không gian cá nhân là null (RB-122, RB-135)', async () => {
+      const { service, repo } = await setup();
+      repo.listByOwner.mockResolvedValue({
+        items: [
+          classroom(),
+          classroom({ org: { name: 'Không gian', kind: 'PERSONAL' } }),
+        ],
+        total: 2,
+      });
+      const result = await service.list(HA, {});
+      expect(result.data.map((c) => c.orgName)).toEqual([
+        'Trường ĐH Khoa học Tự nhiên, ĐHQG-HCM',
+        null,
+      ]);
+    });
   });
 
   describe('create', () => {

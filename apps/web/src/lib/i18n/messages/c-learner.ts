@@ -61,7 +61,10 @@ export const cLearner = defineMessages(
         'Máy chủ không phản hồi. Bài của bạn vẫn được lưu; bấm Thử lại.',
       emptyTitle: 'Bạn chưa vào lớp nào',
       emptyText: 'Nhập mã lớp hoặc quét mã QR của giáo viên để vào lớp.',
-      teacherLine: 'Giáo viên: {teacher} · {count} người học',
+      ownerLine: {
+        CLASS: 'Giảng viên: {teacher}, {count} người học',
+        GROUP: 'Trưởng nhóm: {teacher}, {count} người học',
+      },
       archivedNote:
         'Lớp đã lưu trữ: không nhận bài hay live mới, lịch sử của bạn vẫn được giữ.',
       classAssignments: 'Bài được giao của lớp',
@@ -214,7 +217,10 @@ export const cLearner = defineMessages(
       emptyTitle: "You haven't joined any classes",
       emptyText:
         "Enter a class code or scan your teacher's QR code to join a class.",
-      teacherLine: 'Teacher: {teacher} · Learners: {count}',
+      ownerLine: {
+        CLASS: 'Teacher: {teacher}, learners: {count}',
+        GROUP: 'Group leader: {teacher}, learners: {count}',
+      },
       archivedNote:
         'This class is archived: no new assignments or live sessions, and your history is kept.',
       classAssignments: 'Class assignments',

@@ -19,6 +19,8 @@ import {
 } from '@classail/ui';
 import { Gate } from './Gate';
 import { subjectApi } from './subjectApi';
+import { ProChip } from '../../components/ProChip';
+import { usePlan, usePlanDialog } from '../../lib/plan';
 import { common, useT } from '@classail/web-core/i18n';
 import { eSubject } from '../../lib/i18n/messages/e-subject';
 
@@ -34,6 +36,8 @@ export default function Subjects() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const canEdit = usePlan().allows('SUBJECTS');
+  const introduce = usePlanDialog((s) => s.open);
   const t = useT(eSubject);
   const tc = useT(common);
   const q = useApiQuery(
@@ -44,6 +48,15 @@ export default function Subjects() {
     },
   );
 
+  /** Gói chưa có môn học (RB-134): giới thiệu gói thay vì mở hộp tạo rồi báo lỗi. */
+  const openCreate = () => {
+    if (!canEdit) {
+      introduce('SUBJECTS');
+      return;
+    }
+    setError('');
+    setOpen(true);
+  };
   const submit = async () => {
     if (busy) return;
     if (!code.trim() || !name.trim()) {
@@ -90,12 +103,11 @@ export default function Subjects() {
           </Button>
           <Button
             icon={Plus}
-            onClick={() => {
-              setError('');
-              setOpen(true);
-            }}
+            variant={canEdit ? 'primary' : 'secondary'}
+            onClick={openCreate}
           >
             {t('list.create')}
+            {!canEdit && <ProChip />}
           </Button>
         </div>
       }
@@ -114,12 +126,9 @@ export default function Subjects() {
               title={t('list.emptyTitle')}
               text={t('list.emptyText')}
               action={
-                <Button
-                  variant="secondary"
-                  icon={Plus}
-                  onClick={() => setOpen(true)}
-                >
+                <Button variant="secondary" icon={Plus} onClick={openCreate}>
                   {t('list.createFirst')}
+                  {!canEdit && <ProChip />}
                 </Button>
               }
             />

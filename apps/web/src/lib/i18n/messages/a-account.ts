@@ -5,10 +5,11 @@ export const aAccount = defineMessages(
   {
     settings: {
       title: 'Cài đặt',
-      sub: 'Tài khoản, giao diện, ngôn ngữ và quyền riêng tư',
+      sub: 'Tài khoản, gói và cách Classail hiện với bạn.',
       navLabel: 'Các mục cài đặt',
       section: {
         account: 'Tài khoản',
+        plan: 'Gói',
         appearance: 'Giao diện',
         language: 'Ngôn ngữ',
         privacy: 'Quyền riêng tư',
@@ -140,10 +141,11 @@ export const aAccount = defineMessages(
   {
     settings: {
       title: 'Settings',
-      sub: 'Account, appearance, language and privacy',
+      sub: 'Your account, plan and how Classail looks to you.',
       navLabel: 'Settings sections',
       section: {
         account: 'Account',
+        plan: 'Plan',
         appearance: 'Appearance',
         language: 'Language',
         privacy: 'Privacy',

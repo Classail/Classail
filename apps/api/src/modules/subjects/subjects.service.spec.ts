@@ -43,6 +43,7 @@ const subject = (
   name: 'Cấu trúc dữ liệu và giải thuật',
   archivedAt: null,
   createdAt: NOW,
+  org: { name: 'Nguyễn Thu Hà', kind: 'PERSONAL' },
   _count: { classes: 0, quizzes: 0 },
   classes: [],
   quizzes: [],
@@ -195,6 +196,7 @@ describe('SubjectsService', () => {
         liveForm: null,
         archivedAt: null,
         createdAt: NOW,
+        org: { name: 'HCMUS', kind: 'PERSONAL' as const },
         _count: { members: 3 },
       });
       const detail = toSubjectDetail(
@@ -209,6 +211,12 @@ describe('SubjectsService', () => {
       expect(
         detail.terms.map((t) => `${t.academicYear} ${t.semester}`),
       ).toEqual(['2026-2027 HK1', '2025-2026 HK2', 'null null']);
+      expect(detail.terms[0].classes[0].orgName).toBeNull();
+      expect(detail.orgName).toBeNull();
+      expect(
+        toSubjectDetail(subject({ org: { name: 'HCMUS', kind: 'ENTERPRISE' } }))
+          .orgName,
+      ).toBe('HCMUS');
     });
   });
 
@@ -381,6 +389,7 @@ describe('SubjectsService', () => {
         academicYear: '2026-2027',
         archivedAt: null,
         createdAt: NOW,
+        org: { name: 'HCMUS', kind: 'ENTERPRISE' as const },
         _count: { members: 37 },
         subject: { id: subject().id, code: 'CSC10004' },
       };
@@ -398,6 +407,7 @@ describe('SubjectsService', () => {
         subjectId: subject().id,
         subjectCode: 'CSC10004',
         memberCount: 37,
+        orgName: 'HCMUS',
       });
 
       repo.findClassById.mockResolvedValue({

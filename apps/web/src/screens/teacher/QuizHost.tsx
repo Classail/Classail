@@ -38,6 +38,8 @@ import {
   toast,
 } from '@classail/ui';
 import { P } from '../../routes';
+import { ProChip } from '../../components/ProChip';
+import { usePlan, usePlanDialog } from '../../lib/plan';
 import { liveApi, liveErrorText } from '../live/api';
 import { isApiError } from '@classail/web-core/api';
 import { common, tr, useT } from '@classail/web-core/i18n';
@@ -47,16 +49,18 @@ type HostMode = 'live' | 'assign';
 
 /**
  * T-04: tổ chức một quiz đã xuất bản. Quiz trực tiếp tạo phiên live (POST /live-sessions);
- * Giao bài (chỉ Giảng viên trong tổ chức, RB-46) tạo bài giao cho lớp hoặc bằng link (POST /assignments).
+ * Giao bài tạo bài giao cho lớp hoặc bằng link (POST /assignments). Live lớp và chống gian lận theo gói (RB-134).
  */
 export default function QuizHost() {
   const { quizId = '' } = useParams();
   const [sp] = useSearchParams();
   const nav = useNavigate();
   const me = useMe();
-  const orgTeacher = canTeachClasses(me);
+  const canTeach = canTeachClasses(me);
+  const { allows } = usePlan();
+  const introduce = usePlanDialog((s) => s.open);
   const [mode, setMode] = useState<HostMode>(
-    sp.get('mode') === 'assign' && orgTeacher ? 'assign' : 'live',
+    sp.get('mode') === 'assign' && canTeach ? 'assign' : 'live',
   );
   const [assignTo, setAssignTo] = useState<string>(sp.get('class') ?? 'open');
   const [assigning, setAssigning] = useState(false);
@@ -99,7 +103,7 @@ export default function QuizHost() {
   // Tài khoản quản trị tổ chức không dạy lớp nên không gọi GET /classes (máy chủ trả REGULAR_ACCOUNT_ONLY, RB-43),
   // nếu gọi thì lỗi đó hiện thành "chưa tải được danh sách lớp" dù không có gì để tải.
   useEffect(() => {
-    if (!orgTeacher) {
+    if (!canTeach) {
       setClasses([]);
       setClassError('');
       return;
@@ -111,8 +115,13 @@ export default function QuizHost() {
       },
       () => setClassError(tr(dQuizHost, 'classesFailed')),
     );
-  }, [orgTeacher]);
+  }, [canTeach]);
 
+  // Bài giao bằng link theo gói của người giao; bài giao cho lớp theo gói của lớp đó.
+  const antiCheatAllowed = allows(
+    'ANTI_CHEAT',
+    classes.find((c) => c.id === assignTo),
+  );
   const seconds = Number(duration);
   const validDuration =
     /^\d+$/.test(duration.trim()) && seconds >= 10 && seconds <= 300;
@@ -149,7 +158,10 @@ export default function QuizHost() {
 
   const assign = async () => {
     if (!quiz || assigning) return;
-    const settings = toAssignmentSettings(assignSettings);
+    const settings = toAssignmentSettings({
+      ...assignSettings,
+      antiCheatOn: assignSettings.antiCheatOn && antiCheatAllowed,
+    });
     if (!settings) {
       setShowAssignErrors(true);
       return;
@@ -255,7 +267,7 @@ export default function QuizHost() {
             {t('backToQuizzes')}
           </Button>
         )}
-        {!loading && quiz?.status === 'PUBLISHED' && orgTeacher && (
+        {!loading && quiz?.status === 'PUBLISHED' && canTeach && (
           <div
             style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}
             role="radiogroup"
@@ -317,6 +329,7 @@ export default function QuizHost() {
             <AssignmentSettingsFields
               value={assignSettings}
               onChange={setAssignSettings}
+              antiCheatAllowed={antiCheatAllowed}
               showErrors={showAssignErrors}
             />
             <div
@@ -372,26 +385,37 @@ export default function QuizHost() {
                         setFormDraft(null);
                       }}
                     />
-                    {classes.map((item) => (
-                      <Radio
-                        key={item.id}
-                        name="aud"
-                        label={t('className', { name: item.name })}
-                        sub={t('learnerCount', { count: item.memberCount })}
-                        checked={audience === item.id}
-                        onChange={() => {
-                          setAudience(item.id);
-                          setFormDraft(null);
-                        }}
-                      />
-                    ))}
+                    {classes
+                      .filter((item) => allows('CLASS_LIVE', item))
+                      .map((item) => (
+                        <Radio
+                          key={item.id}
+                          name="aud"
+                          label={t('className', { name: item.name })}
+                          sub={t('learnerCount', { count: item.memberCount })}
+                          checked={audience === item.id}
+                          onChange={() => {
+                            setAudience(item.id);
+                            setFormDraft(null);
+                          }}
+                        />
+                      ))}
+                    {canTeach && !allows('CLASS_LIVE') && (
+                      <p className="sm muted">
+                        <ProChip /> {t('classLivePro')}{' '}
+                        <button
+                          type="button"
+                          className="link-button"
+                          onClick={() => introduce('CLASS_LIVE')}
+                        >
+                          {t('classLiveMore')}
+                        </button>
+                      </p>
+                    )}
                     {classError && (
                       <p className="sm muted" role="status">
                         {classError}
                       </p>
-                    )}
-                    {me && !orgTeacher && (
-                      <p className="sm muted">{t('noClassesPersonal')}</p>
                     )}
                   </fieldset>
                   {audience !== 'open' && (

@@ -201,6 +201,7 @@ export class SubjectsService {
         });
         return toClassSummary({
           ...classroom,
+          org: { name: '', kind: 'PERSONAL' },
           subject: { id: subject.id, code: subject.code },
           _count: { members: 0 },
         });

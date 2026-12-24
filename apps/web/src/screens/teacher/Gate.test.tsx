@@ -61,6 +61,13 @@ describe('Gate: lỗi tải dữ liệu', () => {
     expect(screen.getByText(detail)).toBeInTheDocument();
   });
 
+  it('403 PLAN_FEATURE_REQUIRED (gói vừa hết hạn) hiện câu của máy chủ tại chỗ (RB-134)', () => {
+    const detail = 'Bảng điểm có trong gói Cá nhân Pro.';
+    renderGate(new ApiError(403, 'PLAN_FEATURE_REQUIRED', detail));
+    expect(redirects).toEqual([]);
+    expect(screen.getByText(detail)).toBeInTheDocument();
+  });
+
   it('lỗi nghiệp vụ khác hiện thông báo của máy chủ, không gọi là lỗi mạng', () => {
     renderGate(new ApiError(404, 'SUBJECT_NOT_FOUND', 'Không có môn này.'));
     expect(redirects).toEqual([]);

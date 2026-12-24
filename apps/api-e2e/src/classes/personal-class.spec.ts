@@ -464,6 +464,12 @@ describeDb('Lớp cũ của tổ chức (AC-73, RB-135)', () => {
     expect(list.data.data.map((c: { id: string }) => c.id)).toContain(
       CLASSES.haClass,
     );
+    // Lớp cũ theo gói của tổ chức: web nhận ra nhờ orgName. Lớp mới trong không gian cá nhân thì là null.
+    const own = await as('khoa').get('/classes', { params: { pageSize: 100 } });
+    const orgNames = (r: typeof own) =>
+      new Set(r.data.data.map((c: { orgName: string | null }) => c.orgName));
+    expect([...orgNames(own)]).toEqual([null]);
+    expect([...orgNames(list)]).not.toContain(null);
     for (const path of ['', '/members', '/gradebook'])
       expectStatus(
         await as('ha').get(`/classes/${CLASSES.haClass}${path}`),

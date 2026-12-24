@@ -2,15 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from '@classail/web-core/router';
-import {
-  Copy,
-  FileDown,
-  Pencil,
-  Play,
-  Plus,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { Copy, FileDown, Plus, Search, Trash2 } from 'lucide-react';
 import type { QuizSummary } from '@classail/contracts';
 import {
   Button,
@@ -33,7 +25,6 @@ import { ImportQuestionsDialog } from './ImportQuestionsDialog';
 import { ExportQuestionsDialog } from './ExportQuestionsDialog';
 import { quizApi } from './quizApi';
 import { QuizCover } from '../common/QuizCover';
-import { QuizRatingBadge } from '../common/QuizRating';
 import { common, tr, useT } from '@classail/web-core/i18n';
 import { dQuizLibrary } from '../../lib/i18n/messages/d-quiz-library';
 import { moderation } from '../../lib/i18n/messages/moderation';
@@ -90,16 +81,12 @@ export function QuizCreateActions() {
 }
 
 /**
- * Danh sách quiz của tôi: GET /quizzes, tạo, nhập từ file, nhân bản, xoá, mở, mở live. Dùng ở hai nơi:
- * thư viện quiz của giảng viên trong tổ chức (`table`) và trang chính của tài khoản soạn quiz ngoài tổ chức
- * (`cards`, có tiêu đề mục riêng). `createInHeader`: nút Nhập từ file, Tạo quiz đã nằm ở đầu trang
- * (`QuizCreateActions`) nên thanh tìm kiếm không vẽ lại.
+ * Danh sách quiz của tôi (T-01): GET /quizzes, tạo, nhập từ file, nhân bản, xoá, mở, mở live. `createInHeader`: nút
+ * Nhập từ file, Tạo quiz đã nằm ở đầu trang (`QuizCreateActions`) nên thanh tìm kiếm không vẽ lại.
  */
 export function MyQuizzes({
-  layout,
   createInHeader = false,
 }: {
-  layout: 'table' | 'cards';
   createInHeader?: boolean;
 }) {
   const nav = useNavigate();
@@ -170,11 +157,6 @@ export function MyQuizzes({
         flexWrap: 'wrap',
       }}
     >
-      {layout === 'cards' && (
-        <h2 className="h2" style={{ marginRight: 8 }}>
-          {t('title')}
-        </h2>
-      )}
       <SearchBox term={term} setTerm={setTerm} />
       {count !== undefined && (
         <span className="sm muted">{t('quizCount', { count })}</span>
@@ -185,13 +167,7 @@ export function MyQuizzes({
           <Button variant="secondary" onClick={openImport}>
             {t('importFromFile')}
           </Button>
-          {/* Ở trang chủ (cards), nút nổi duy nhất là Tham gia của ô nhập PIN. */}
-          <Button
-            variant={layout === 'cards' ? 'secondary' : 'primary'}
-            icon={Plus}
-            onClick={() => void create()}
-            disabled={creating}
-          >
+          <Button icon={Plus} onClick={() => void create()} disabled={creating}>
             {t('createQuiz')}
           </Button>
         </>
@@ -207,18 +183,12 @@ export function MyQuizzes({
         <Button
           size="sm"
           variant="secondary"
-          icon={layout === 'cards' ? Play : undefined}
           to={P.quizHost(quiz.id)}
           disabled={!published}
         >
           {t('host')}
         </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={layout === 'cards' ? Pencil : undefined}
-          to={P.quizEdit(quiz.id)}
-        >
+        <Button size="sm" variant="secondary" to={P.quizEdit(quiz.id)}>
           {tc('action.open')}
         </Button>
       </>
@@ -281,33 +251,20 @@ export function MyQuizzes({
         loading={
           <>
             {toolbar()}
-            {layout === 'table' ? (
-              <SkelTable
-                heads={[
-                  t('col.name'),
-                  t('col.status'),
-                  t('col.questions'),
-                  t('col.updated'),
-                  '',
-                ]}
-                rows={4}
-              />
-            ) : (
-              <div style={GRID} aria-busy="true">
-                {[0, 1, 2].map((i) => (
-                  <span
-                    key={i}
-                    className="skel skel-pulse"
-                    style={{ height: 168, borderRadius: 'var(--radius-xl)' }}
-                  />
-                ))}
-              </div>
-            )}
+            <SkelTable
+              heads={[
+                t('col.name'),
+                t('col.status'),
+                t('col.questions'),
+                t('col.updated'),
+                '',
+              ]}
+              rows={4}
+            />
           </>
         }
         empty={
           <>
-            {layout === 'cards' && <h2 className="h2">{t('title')}</h2>}
             <Card>
               <EmptyState
                 illustration={<IllNoQuizzes />}
@@ -334,223 +291,94 @@ export function MyQuizzes({
         }
       >
         {toolbar(shown.length)}
-        {layout === 'table' ? (
-          <Card style={{ overflowX: 'auto' }}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{t('col.name')}</th>
-                  <th>{t('col.status')}</th>
-                  <th>{t('col.questions')}</th>
-                  <th>{t('col.updated')}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((quiz) => (
-                  <tr key={quiz.id}>
-                    <td style={{ minWidth: 200 }}>
-                      <span
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 12,
-                        }}
-                      >
-                        <QuizCover
-                          id={quiz.id}
-                          title={quiz.title}
-                          url={quiz.coverImageUrl}
-                          className="quiz-cover-thumb"
-                          decorative
-                        />
-                        <Link
-                          className="md"
-                          to={P.quizEdit(quiz.id)}
-                          style={{
-                            color: 'var(--text)',
-                            textDecoration: 'none',
-                          }}
-                        >
-                          {quiz.title}
-                        </Link>
-                      </span>
-                    </td>
-                    <td style={{ maxWidth: 280 }}>
-                      <span
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 4,
-                        }}
-                      >
-                        <QuizBadges quiz={quiz} />
-                        <RejectedReason quiz={quiz} />
-                      </span>
-                    </td>
-                    <td className="num" style={{ whiteSpace: 'nowrap' }}>
-                      {quiz.questionCount === 1
-                        ? t('questionOne')
-                        : t('questionCount', { n: quiz.questionCount })}
-                    </td>
-                    <td className="muted" style={{ whiteSpace: 'nowrap' }}>
-                      {ago(Date.parse(quiz.updatedAt))}
-                    </td>
-                    <td>
-                      <div
-                        style={{
-                          display: 'flex',
-                          gap: 8,
-                          justifyContent: 'flex-end',
-                        }}
-                      >
-                        {actions(quiz)}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {shown.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="muted"
-                      style={{ textAlign: 'center', height: 80 }}
-                    >
-                      {t('noMatch', { term })}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </Card>
-        ) : (
-          <ul style={GRID}>
-            <li style={{ display: 'flex' }}>
-              <button
-                type="button"
-                onClick={() => void create()}
-                disabled={creating}
-                className="card"
-                style={{
-                  flex: 1,
-                  minHeight: 168,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 10,
-                  cursor: 'pointer',
-                  border: '2px dashed var(--border)',
-                  background: 'transparent',
-                  boxShadow: 'none',
-                  color: 'var(--ink)',
-                }}
-              >
-                <span
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: 999,
-                    background: 'var(--c-primary)',
-                    color: 'var(--on-primary)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: 'var(--face-light), var(--face-dark)',
-                  }}
-                >
-                  <Ic i={Plus} size={24} />
-                </span>
-                <span className="md">{t('createQuiz')}</span>
-              </button>
-            </li>
-            {shown.map((quiz) => (
-              <li key={quiz.id} style={{ display: 'flex' }}>
-                <Card
-                  style={{
-                    flex: 1,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    minWidth: 0,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <QuizCover
-                    id={quiz.id}
-                    title={quiz.title}
-                    url={quiz.coverImageUrl}
-                  />
-                  <div
-                    style={{
-                      flex: 1,
-                      padding: 18,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 10,
-                    }}
-                  >
-                    <div
+        <Card style={{ overflowX: 'auto' }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>{t('col.name')}</th>
+                <th>{t('col.status')}</th>
+                <th>{t('col.questions')}</th>
+                <th>{t('col.updated')}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((quiz) => (
+                <tr key={quiz.id}>
+                  <td style={{ minWidth: 200 }}>
+                    <span
                       style={{
                         display: 'flex',
-                        alignItems: 'flex-start',
+                        alignItems: 'center',
+                        gap: 12,
+                      }}
+                    >
+                      <QuizCover
+                        id={quiz.id}
+                        title={quiz.title}
+                        url={quiz.coverImageUrl}
+                        className="quiz-cover-thumb"
+                        decorative
+                      />
+                      <Link
+                        className="md"
+                        to={P.quizEdit(quiz.id)}
+                        style={{
+                          color: 'var(--text)',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        {quiz.title}
+                      </Link>
+                    </span>
+                  </td>
+                  <td style={{ maxWidth: 280 }}>
+                    <span
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
                         gap: 4,
                       }}
                     >
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <QuizBadges quiz={quiz} />
-                      </span>
-                      {extraActions(quiz)}
-                    </div>
-                    <Link
-                      to={P.quizEdit(quiz.id)}
-                      className="h3"
-                      style={{
-                        color: 'var(--ink)',
-                        textDecoration: 'none',
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      {quiz.title}
-                    </Link>
-                    <span className="sm muted">
-                      {quiz.questionCount === 1
-                        ? t('questionOne')
-                        : t('questionCount', { n: quiz.questionCount })}{' '}
-                      · {ago(Date.parse(quiz.updatedAt))}
+                      <QuizBadges quiz={quiz} />
+                      <RejectedReason quiz={quiz} />
                     </span>
-                    <RejectedReason quiz={quiz} />
-                    {/* Đánh giá chỉ có ở quiz từng công khai (RB-102); quiz riêng tư chưa có lượt nào thì không hiện. */}
-                    {(quiz.visibility === 'PUBLIC' || quiz.ratingCount > 0) && (
-                      <QuizRatingBadge
-                        average={quiz.ratingAverage}
-                        count={quiz.ratingCount}
-                      />
-                    )}
-                    <span style={{ flex: 1 }} />
+                  </td>
+                  <td className="num" style={{ whiteSpace: 'nowrap' }}>
+                    {quiz.questionCount === 1
+                      ? t('questionOne')
+                      : t('questionCount', { n: quiz.questionCount })}
+                  </td>
+                  <td className="muted" style={{ whiteSpace: 'nowrap' }}>
+                    {ago(Date.parse(quiz.updatedAt))}
+                  </td>
+                  <td>
                     <div
                       style={{
                         display: 'flex',
-                        gap: 6,
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
+                        gap: 8,
+                        justifyContent: 'flex-end',
                       }}
                     >
-                      {mainActions(quiz)}
+                      {actions(quiz)}
                     </div>
-                  </div>
-                </Card>
-              </li>
-            ))}
-            {shown.length === 0 && (
-              <li className="muted" style={{ alignSelf: 'center' }}>
-                {t('noMatch', { term })}
-              </li>
-            )}
-          </ul>
-        )}
+                  </td>
+                </tr>
+              ))}
+              {shown.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="muted"
+                    style={{ textAlign: 'center', height: 80 }}
+                  >
+                    {t('noMatch', { term })}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </Card>
       </Gate>
 
       {dup && (
@@ -607,12 +435,6 @@ export function MyQuizzes({
     </section>
   );
 }
-
-const GRID: React.CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
-  gap: 16,
-};
 
 function QuizBadges({ quiz }: { quiz: QuizSummary }) {
   const t = useT(dQuizLibrary);

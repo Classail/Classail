@@ -3,12 +3,7 @@
 import { useEffect } from 'react';
 import type { Mode } from '@classail/contracts';
 import { Navigate, useLocation } from '@classail/web-core/router';
-import {
-  canTeachClasses,
-  isAdminAccount,
-  useMe,
-  useSession,
-} from '@classail/web-core/session';
+import { isAdminAccount, useMe, useSession } from '@classail/web-core/session';
 import { P } from '@/routes';
 import { ErrorState, SkelCards } from '@classail/ui';
 import { useT } from '@classail/web-core/i18n';
@@ -178,8 +173,8 @@ export function RequireMode({
 
 /**
  * Soạn quiz, Hoạt động, báo cáo và host live: mọi tài khoản thường đều có (chế độ soạn quiz, `modesFor` ở API),
- * kể cả Người học trong tổ chức và tài khoản cá nhân. Khác RequireMode, không đổi giao diện đang dùng: người học mở
- * Hoạt động của quiz cá nhân vẫn ở giao diện Người học, lần đăng nhập sau không bị mở sang giao diện khác.
+ * kể cả người đang ở giao diện Người học. Khác RequireMode, không đổi giao diện đang dùng: người học mở
+ * Hoạt động của quiz mình soạn vẫn ở giao diện Người học, lần đăng nhập sau không bị mở sang giao diện khác.
  * Tài khoản quản trị tổ chức (RB-43) sang C-06. Dùng bên trong RequireAuth.
  */
 export function RequireAuthor({ children }: { children: React.ReactNode }) {
@@ -191,14 +186,6 @@ export function RequireAuthor({ children }: { children: React.ReactNode }) {
         replace
       />
     );
-  return <>{children}</>;
-}
-
-/** Lớp và giao bài chỉ có trong tổ chức: cần vai trò Giảng viên ở một tổ chức. Dùng trong RequireMode teacher. */
-export function RequireOrgTeacher({ children }: { children: React.ReactNode }) {
-  const me = useMe();
-  if (!canTeachClasses(me))
-    return <Navigate to={P.forbiddenNeed('teacher')} replace />;
   return <>{children}</>;
 }
 

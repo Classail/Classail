@@ -5,8 +5,9 @@ export const dQuizHost = defineMessages(
   {
     loadFailed: 'Không tải được quiz.',
     classesFailed: 'Chưa tải được danh sách lớp. Bạn vẫn có thể tạo phòng mở.',
-    noClassesPersonal:
-      'Lớp học dành cho vai trò Giảng viên. Tài khoản của bạn mở live bằng mã PIN.',
+    classLivePro:
+      'Mở live cho đúng danh sách lớp, kết quả ghép theo MSSV, có trong gói Cá nhân Pro.',
+    classLiveMore: 'Tìm hiểu',
     createFailed: 'Không tạo được phiên.',
     assigned: 'Đã giao bài',
     assignFailed: 'Chưa giao được bài. Thử lại.',
@@ -26,7 +27,7 @@ export const dQuizHost = defineMessages(
     },
     assignSetup: 'Thiết lập bài giao',
     assignTo: 'Giao cho',
-    className: 'Lớp {name}',
+    className: '{name}',
     classAssignSub:
       '{count} người học. Danh sách chốt khi giao; người vào lớp sau không nhận bài này.',
     openLink: 'Link mở',
@@ -79,8 +80,9 @@ export const dQuizHost = defineMessages(
     loadFailed: "Couldn't load the quiz.",
     classesFailed:
       "Couldn't load your classes. You can still create an open room.",
-    noClassesPersonal:
-      'Classes need the Teacher role. Your account runs live sessions with a PIN.',
+    classLivePro:
+      'Running live for a class list, with results matched by student ID, is part of Personal Pro.',
+    classLiveMore: 'Learn more',
     createFailed: "Couldn't create the session.",
     assigned: 'Assignment created',
     assignFailed: "Couldn't create the assignment. Try again.",

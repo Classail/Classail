@@ -7,6 +7,7 @@ import type { Mode } from '@classail/contracts';
 export const SETTINGS_PARAM = 'settings';
 export const SETTINGS_SECTIONS = [
   'account',
+  'plan',
   'appearance',
   'language',
   'privacy',
@@ -39,7 +40,7 @@ export const P = {
   reset: '/reset-password', // C-05 (đặt mật khẩu mới)
   forbidden: '/forbidden', // C-06
   forbiddenRole: '/forbidden?type=role', // C-06: trang thuộc giao diện khác
-  forbiddenOrg: '/forbidden?type=org', // C-06: lớp, giao bài, Người học chỉ có trong tổ chức
+  forbiddenOrg: '/forbidden?type=org', // C-06: trang chỉ có trong tổ chức (giải đấu)
   // C-06: trang cần vai trò `need` trong tổ chức. Người đã ở trong tổ chức thấy "cần vai trò …";
   // người chưa thuộc tổ chức nào thấy như forbiddenOrg.
   forbiddenNeed: (need: Mode) => `/forbidden?type=org&need=${need}`,
@@ -162,16 +163,13 @@ export const P = {
 /**
  * Trang đầu của từng giao diện (Giáo viên, Người học, Quản trị). Chỉ dùng khi người dùng chủ động chọn
  * giao diện; trang mặc định sau đăng nhập và các nút "Về trang chính" là trang vào P.enter (người chơi thường).
- * Tài khoản soạn quiz ngoài tổ chức (`personal`) không có thư viện riêng: quiz của họ nằm ở trang vào.
  */
-export const homeFor = (mode: Mode, personal = false) =>
+export const homeFor = (mode: Mode) =>
   mode === 'admin'
     ? P.orgMembers
     : mode === 'learner'
       ? P.learnerHome
-      : personal
-        ? P.enter
-        : P.quizzes;
+      : P.quizzes;
 
 export const BASE_URL =
   typeof window !== 'undefined'

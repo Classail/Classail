@@ -5,6 +5,7 @@ import type {
   SubjectSummary,
   SubjectTermGroup,
 } from '@classail/contracts';
+import { orgNameOf } from '../classes/classes.mapper';
 import type {
   SubjectListItem,
   SubjectWithContent,
@@ -47,6 +48,7 @@ export function toSubjectDetail(subject: SubjectWithContent): SubjectDetail {
       subjectCode: subject.code,
       semester: c.semester,
       academicYear: c.academicYear,
+      orgName: orgNameOf(c.org),
     };
     group.classes.push(summary);
     groups.set(key, group);
@@ -59,6 +61,7 @@ export function toSubjectDetail(subject: SubjectWithContent): SubjectDetail {
   return {
     ...toSubjectSummary(subject),
     orgId: subject.orgId,
+    orgName: orgNameOf(subject.org),
     terms: [...groups.values()].sort((a, b) => rank(b) - rank(a)),
     quizzes: subject.quizzes.map((sq) => ({
       id: sq.quiz.id,

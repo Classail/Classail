@@ -7,12 +7,13 @@ import { startLocale } from '@classail/web-core/i18n';
 import { AriaProvider, Toaster } from '@classail/ui';
 import { SettingsDialog } from '@/screens/common/SettingsDialog';
 import { RequireTermsAccepted } from './Guards';
+import { PlanDialog } from './PlanDialog';
 import { SystemNotices } from './SystemNotices';
 
 /**
  * Chỉ dựng giao diện sau khi trình duyệt đã gắn: phiên đăng nhập (Supabase hoặc tài khoản dev) nằm ở
- * trình duyệt, tránh lệch giữa SSR và client. Khi gắn thì tải hồ sơ từ GET /me. Hộp Cài đặt (C-07) gắn ở đây để
- * mở được từ mọi trang. Dải thông báo hệ thống (F72) nằm trên cùng mọi trang, tự ẩn ở màn live. `AriaProvider` đặt
+ * trình duyệt, tránh lệch giữa SSR và client. Khi gắn thì tải hồ sơ từ GET /me. Hộp Cài đặt (C-07) và hộp
+ * giới thiệu gói Pro gắn ở đây để mở được từ mọi trang. Dải thông báo hệ thống (F72) nằm trên cùng mọi trang, tự ẩn ở màn live. `AriaProvider` đặt
  * ngôn ngữ và chuỗi dựng sẵn cho lớp hành vi React Aria (ADR-0011). `RequireTermsAccepted` chặn mọi trang khi tài
  * khoản chưa đồng ý điều khoản (RB-62), kể cả trang khách.
  */
@@ -30,6 +31,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <SystemNotices />
       <RequireTermsAccepted>{children}</RequireTermsAccepted>
       <SettingsDialog />
+      <PlanDialog />
       <Toaster />
     </AriaProvider>
   );

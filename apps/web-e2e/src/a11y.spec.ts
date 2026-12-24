@@ -33,6 +33,7 @@ const PAGES: { path: string; who: Who | null }[] = [
   { path: '/join', who: null },
   { path: '/explore', who: null },
   { path: '/quizzes', who: 'ha' },
+  { path: '/teacher/classes', who: 'ha' },
   { path: '/learn', who: 'trang' },
 ];
 
@@ -66,6 +67,16 @@ for (const { path, who } of PAGES) {
     expect(await seriousViolations(page, info)).toEqual([]);
   });
 }
+
+test('a11y: Cài đặt, mục Gói (ha)', async ({ context, page }, info) => {
+  await loginAs(context, 'ha');
+  await page.goto('/quizzes?settings=plan');
+  // Hộp thoại mở thì trang phía sau bị ẩn khỏi cây trợ năng: chờ chữ trong hộp thoại.
+  await expect(
+    page.getByRole('dialog').getByText('Gói đang dùng'),
+  ).toBeVisible();
+  expect(await seriousViolations(page, info)).toEqual([]);
+});
 
 // Menu, tab và drawer ☰ dựng trên React Aria (ADR-0011): đi được bằng bàn phím, Esc trả con trỏ về nút mở, quét axe
 // cả lúc menu, drawer đang mở (bảng nổi gắn ở cuối trang nên lần quét trang đóng không thấy).

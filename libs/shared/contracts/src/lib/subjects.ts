@@ -51,6 +51,8 @@ export interface SubjectQuizItem {
 /** GET /subjects/{id} */
 export interface SubjectDetail extends SubjectSummary {
   orgId: Id;
+  /** Tên tổ chức của môn cũ thuộc tổ chức (theo gói của tổ chức, RB-135); null: môn cá nhân, theo gói của chủ môn. */
+  orgName?: string | null;
   terms: SubjectTermGroup[];
   quizzes: SubjectQuizItem[];
 }

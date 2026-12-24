@@ -10,16 +10,15 @@ import type {
 } from '../../generated/prisma/client';
 import type { LiveForm } from '@classail/contracts';
 
-/** Một dòng ở trang Lớp học (T-11): kèm số người học đang trong lớp (removedAt null). */
+/** Một dòng ở trang Lớp học (T-11): kèm chỗ chứa và số người học đang trong lớp (removedAt null). */
 export type ClassListItem = Classroom & {
+  org: Pick<Organization, 'name' | 'kind'>;
   _count: { members: number };
   subject?: Pick<Subject, 'id' | 'code'> | null;
 };
 
 /** Lớp kèm tên tổ chức và số người học đang trong lớp (T-12). */
-export type ClassroomWithStats = ClassListItem & {
-  org: Pick<Organization, 'name' | 'kind'>;
-};
+export type ClassroomWithStats = ClassListItem;
 
 /** Lớp tìm theo mã, kèm trạng thái khoá của chỗ chứa: người nhập mã chưa liên quan tới lớp nên guard chưa biết (RB-116). */
 export type ClassroomForJoin = Classroom & {

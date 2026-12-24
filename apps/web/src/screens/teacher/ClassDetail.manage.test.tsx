@@ -4,12 +4,16 @@ import userEvent from '@testing-library/user-event';
 import type { ClassDetail as ClassDetailView } from '@classail/contracts';
 import { tr } from '@classail/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
+import { ePlan } from '../../lib/i18n/messages/e-plan';
+import { usePlanDialog } from '../../lib/plan';
+import { plan } from '../../test/plan';
 import ClassDetail from './ClassDetail';
 
 const CLASS_ID = 'class-1';
 
 /** Lớp phía "máy chủ": PATCH và unarchive trong test sửa biến này rồi trả bản mới. */
 let server: ClassDetailView;
+let me: { id: string; plan: ReturnType<typeof plan> };
 const apiMock = jest.fn();
 const refreshTeacherClasses = jest.fn();
 
@@ -20,6 +24,14 @@ jest.mock('@classail/web-core/router', () => ({
   useNavigate: () => jest.fn(),
   useParams: () => ({ classId: 'class-1' }),
 }));
+
+jest.mock('@classail/web-core/session', () => ({
+  useMe: () => me,
+  useSession: { getState: () => ({ me }), setState: jest.fn() },
+}));
+
+// jsdom không có matchMedia.
+jest.mock('../../lib/useIsMobile', () => ({ useIsMobile: () => false }));
 
 jest.mock('../../shells', () => ({
   refreshTeacherClasses: () => refreshTeacherClasses(),
@@ -45,7 +57,11 @@ jest.mock('@classail/web-core/api', () => ({
   api: (...a: unknown[]) => apiMock(...a),
 }));
 
-jest.mock('./ClassGradebook', () => ({ ClassGradebook: () => null }));
+jest.mock('./ClassGradebook', () => ({
+  ClassGradebook: ({ readOnly }: { readOnly?: boolean }) => (
+    <p>{readOnly ? 'bảng điểm chỉ xem' : 'bảng điểm'}</p>
+  ),
+}));
 
 function classView(patch: Partial<ClassDetailView> = {}): ClassDetailView {
   return {
@@ -64,6 +80,8 @@ function classView(patch: Partial<ClassDetailView> = {}): ClassDetailView {
 
 beforeEach(() => {
   server = classView();
+  me = { id: 'acc-ha', plan: plan('FREE') };
+  usePlanDialog.setState({ feature: null });
   apiMock.mockReset();
   refreshTeacherClasses.mockReset();
   apiMock.mockImplementation(
@@ -111,7 +129,7 @@ describe('ClassDetail: đổi tên và mở lại lớp', () => {
 
     expect(apiMock).toHaveBeenCalledWith(`/classes/${CLASS_ID}`, {
       method: 'PATCH',
-      body: { name: 'CSC22101 · Nhóm 2' },
+      body: { name: 'CSC22101 · Nhóm 2', kind: 'CLASS' },
     });
     expect(
       await screen.findByRole('heading', { name: 'CSC22101 · Nhóm 2' }),
@@ -152,7 +170,7 @@ describe('ClassDetail: đổi tên và mở lại lớp', () => {
 
     await user.click(
       await screen.findByRole('button', {
-        name: tr(eClass, 'detail.unarchive.button'),
+        name: tr(eClass, 'detail.unarchive.button', { noun: 'lớp' }),
       }),
     );
 
@@ -161,13 +179,13 @@ describe('ClassDetail: đổi tên và mở lại lớp', () => {
     });
     expect(
       await screen.findByRole('button', {
-        name: tr(eClass, 'detail.archive.button'),
+        name: tr(eClass, 'detail.archive.button', { noun: 'lớp' }),
       }),
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(
         screen.queryByRole('button', {
-          name: tr(eClass, 'detail.unarchive.button'),
+          name: tr(eClass, 'detail.unarchive.button', { noun: 'lớp' }),
         }),
       ).not.toBeInTheDocument(),
     );
@@ -178,13 +196,115 @@ describe('ClassDetail: đổi tên và mở lại lớp', () => {
     render(<ClassDetail />);
     expect(
       await screen.findByRole('button', {
-        name: tr(eClass, 'detail.archive.button'),
+        name: tr(eClass, 'detail.archive.button', { noun: 'lớp' }),
       }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', {
-        name: tr(eClass, 'detail.unarchive.button'),
+        name: tr(eClass, 'detail.unarchive.button', { noun: 'lớp' }),
       }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('ClassDetail: tính năng theo gói của chủ lớp (RB-134)', () => {
+  const personal = (patch: Partial<ClassDetailView> = {}) =>
+    classView({ orgName: null, ...patch });
+
+  it('nhóm của gói Miễn phí: không có bảng điểm, bấm mục Pro thì mở giới thiệu gói', async () => {
+    server = personal({ kind: 'GROUP' });
+    const user = userEvent.setup();
+    render(<ClassDetail />);
+    await screen.findByRole('heading', { name: 'CSC22101 · Nhóm 1' });
+    expect(screen.queryByText(/bảng điểm/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(tr(eClass, 'detail.form.title')),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: tr(eClass, 'detail.assign', { noun: 'nhóm' }),
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: new RegExp(tr(eClass, 'pro.GRADEBOOK.title')),
+      }),
+    );
+    expect(usePlanDialog.getState().feature).toBe('GRADEBOOK');
+    await user.click(
+      screen.getByRole('button', {
+        name: `${tr(eClass, 'detail.importStudents')} ${tr(ePlan, 'pro')}`,
+      }),
+    );
+    expect(usePlanDialog.getState().feature).toBe('ROSTER_IMPORT');
+  });
+
+  it('Cá nhân Pro: đủ bảng điểm, biểu mẫu live, không còn mục mở thêm', async () => {
+    me.plan = plan('PRO');
+    server = personal();
+    render(<ClassDetail />);
+    expect(await screen.findByText('bảng điểm')).toBeInTheDocument();
+    expect(
+      screen.getByText(tr(eClass, 'detail.form.title')),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(tr(eClass, 'pro.title'))).not.toBeInTheDocument();
+  });
+
+  it('Pro hết hạn: bảng điểm chỉ xem (RB-126)', async () => {
+    me.plan = plan('EXPIRED');
+    server = personal();
+    render(<ClassDetail />);
+    expect(await screen.findByText('bảng điểm chỉ xem')).toBeInTheDocument();
+  });
+
+  it('lớp cũ của tổ chức không khoá theo gói cá nhân (RB-135)', async () => {
+    render(<ClassDetail />);
+    expect(await screen.findByText('bảng điểm')).toBeInTheDocument();
+    expect(screen.queryByText(tr(eClass, 'pro.title'))).not.toBeInTheDocument();
+  });
+
+  it('đủ 50 người học thì báo người mới không vào được', async () => {
+    me.plan = plan('FREE', {
+      used: {
+        classes: 1,
+        learners: 50,
+        concurrentLive: 0,
+        aiCallsThisMonth: 0,
+      },
+    });
+    server = personal();
+    render(<ClassDetail />);
+    expect(
+      await screen.findByText(
+        tr(ePlan, 'limit.full', { max: 50, plan: 'Miễn phí' }),
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('đổi Nhóm học thành Lớp học mà giữ tên thì vẫn lưu (RB-127)', async () => {
+    server = personal({ kind: 'GROUP' });
+    const user = userEvent.setup();
+    render(<ClassDetail />);
+    await user.click(
+      await screen.findByRole('button', {
+        name: tr(eClass, 'detail.rename.button'),
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('radio', {
+        name: new RegExp(tr(eClass, 'kind.CLASS')),
+      }),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: tr(eClass, 'detail.rename.save'),
+      }),
+    );
+    expect(apiMock).toHaveBeenCalledWith(`/classes/${CLASS_ID}`, {
+      method: 'PATCH',
+      body: { name: 'CSC22101 · Nhóm 1', kind: 'CLASS' },
+    });
   });
 });

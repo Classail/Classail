@@ -43,6 +43,7 @@ export function toClassSummary(item: ClassListItem): ClassSummary {
     archived: item.archivedAt !== null,
     memberCount: item._count.members,
     createdAt: item.createdAt.toISOString(),
+    orgName: orgNameOf(item.org),
   };
 }
 

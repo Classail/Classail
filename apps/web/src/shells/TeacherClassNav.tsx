@@ -6,6 +6,7 @@ import { Link, useLocation } from '@classail/web-core/router';
 import { Plus, Users } from 'lucide-react';
 import { Ic } from '@classail/ui';
 import { P } from '../routes';
+import { usePlan } from '../lib/plan';
 import { api } from '@classail/web-core/api';
 import { useMe } from '@classail/web-core/session';
 import { useT } from '@classail/web-core/i18n';
@@ -116,6 +117,12 @@ export function ClassNavGroup({
 }) {
   const t = useT(aShell);
   const { pathname } = useLocation();
+  // Gói có live lớp là gói dạy học: tạo ra mặc định là Lớp học (RB-127).
+  const newLabel = t(
+    usePlan().allows('CLASS_LIVE')
+      ? 'teacherNav.newClass'
+      : 'teacherNav.newClassOrGroup',
+  );
   const classes = useTeacherClasses(true);
   const current = /^\/teacher\/classes\/([^/]+)/.exec(pathname ?? '')?.[1];
 
@@ -153,10 +160,10 @@ export function ClassNavGroup({
       <Link
         to={`${P.classes}?new=1`}
         className="navitem"
-        title={collapsed ? t('teacherNav.newClass') : undefined}
+        title={collapsed ? newLabel : undefined}
       >
         <Ic i={Plus} size={18} />
-        <span className="navtext">{t('teacherNav.newClass')}</span>
+        <span className="navtext">{newLabel}</span>
       </Link>
     </>
   );
