@@ -1,7 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Copy, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
+import {
+  Copy,
+  Pencil,
+  Plug,
+  Plus,
+  ShieldCheck,
+  ShieldOff,
+  Trash2,
+} from 'lucide-react';
 import {
   LTI_LIMITS,
   LTI_VENDOR_LABELS,
@@ -143,7 +151,7 @@ export function validateLtiDraft(
 
 /**
  * Tích hợp LMS (F95, ADR-0013): công tắc chung, địa chỉ của Classail để dán vào LMS, danh sách LMS (thêm, sửa, bật tắt,
- * xoá có xác nhận). Mọi thay đổi có hiệu lực ngay ở lần mở kế tiếp, không cần deploy lại.
+ * xoá có xác nhận), xác minh hay bỏ xác minh LMS giảng viên tự khai báo (F77, RB-137). Mọi thay đổi có hiệu lực ngay ở lần mở kế tiếp, không cần deploy lại.
  */
 export default function SystemLti() {
   const t = useT(system);
@@ -151,6 +159,7 @@ export default function SystemLti() {
   const q = useApiQuery(['system-lti'], () => systemApi.lti());
   const [editing, setEditing] = useState<LtiPlatformView | 'new' | null>(null);
   const [removing, setRemoving] = useState<LtiPlatformView | null>(null);
+  const [verifying, setVerifying] = useState<LtiPlatformView | null>(null);
   const [busy, setBusy] = useState(false);
 
   /** Sửa trạng thái đã tải; chỉ gọi sau khi tải xong (nút chỉ hiện khi có dữ liệu). */
@@ -231,7 +240,7 @@ export default function SystemLti() {
     const s = q.data;
     body = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <Card>
+        <Card style={{ padding: 20 }}>
           <div
             style={{
               display: 'flex',
@@ -293,6 +302,7 @@ export default function SystemLti() {
               onToggle={(p, v) => void setPlatformEnabled(p, v)}
               onEdit={setEditing}
               onRemove={setRemoving}
+              onVerify={setVerifying}
             />
           )}
         </section>
@@ -319,6 +329,16 @@ export default function SystemLti() {
           onSaved={(p) => {
             upsert(p);
             setEditing(null);
+          }}
+        />
+      )}
+      {verifying && (
+        <VerifyDialog
+          platform={verifying}
+          onClose={() => setVerifying(null)}
+          onSaved={(p) => {
+            upsert(p);
+            setVerifying(null);
           }}
         />
       )}
@@ -367,7 +387,7 @@ function ToolCard({ tool }: { tool: LtiToolInfo }) {
     }
   };
   return (
-    <Card>
+    <Card style={{ padding: 20 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <h2 className="h3" style={{ margin: 0 }}>
@@ -431,12 +451,14 @@ function PlatformTable({
   onToggle,
   onEdit,
   onRemove,
+  onVerify,
 }: {
   items: LtiPlatformView[];
   fmt: (iso: string) => string;
   onToggle: (p: LtiPlatformView, enabled: boolean) => void;
   onEdit: (p: LtiPlatformView) => void;
   onRemove: (p: LtiPlatformView) => void;
+  onVerify: (p: LtiPlatformView) => void;
 }) {
   const t = useT(system);
   return (
@@ -462,7 +484,7 @@ function PlatformTable({
                 <div className="sm md">{p.name}</div>
                 <div className="sm muted">{LTI_VENDOR_LABELS[p.vendor]}</div>
               </td>
-              <td className="sm" style={{ maxWidth: 260 }}>
+              <td className="sm" style={{ minWidth: 200, maxWidth: 260 }}>
                 <div style={{ overflowWrap: 'anywhere' }}>{p.issuer}</div>
                 <div className="muted">{p.clientId}</div>
               </td>
@@ -476,6 +498,28 @@ function PlatformTable({
                       : 'lti.platforms.selfDeclared',
                   )}
                 </div>
+                {/* LMS đội vận hành thêm luôn ở trạng thái đã xác minh. */}
+                {p.ownerId && (
+                  <Button
+                    variant="secondary"
+                    style={{ marginTop: 6 }}
+                    size="sm"
+                    icon={p.status === 'VERIFIED' ? ShieldOff : ShieldCheck}
+                    aria-label={t(
+                      p.status === 'VERIFIED'
+                        ? 'lti.verify.undoLabel'
+                        : 'lti.verify.openLabel',
+                      { name: p.name },
+                    )}
+                    onClick={() => onVerify(p)}
+                  >
+                    {t(
+                      p.status === 'VERIFIED'
+                        ? 'lti.verify.undo'
+                        : 'lti.verify.open',
+                    )}
+                  </Button>
+                )}
               </td>
               <td className="sm">
                 <div>
@@ -535,6 +579,157 @@ function PlatformTable({
         </tbody>
       </table>
     </Card>
+  );
+}
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return url;
+  }
+};
+
+/** Tên miền `host` là `domain` hoặc tên miền con của nó. */
+const within = (host: string, domain: string) =>
+  host === domain || host.endsWith(`.${domain}`);
+
+/**
+ * Điều cần xem lại trước khi xác minh (RB-137): địa chỉ nằm khác máy chủ với Platform ID, và Platform ID không thuộc tên
+ * miền email đã nhập. Chỉ cảnh báo, vì Canvas Cloud và LMS thuê ngoài khác tên miền là bình thường.
+ */
+export function verifyWarnings(p: LtiPlatformView, domains: string[]) {
+  const issuer = hostOf(p.issuer);
+  const otherHosts = [
+    ...new Set([p.authUrl, p.tokenUrl, p.jwksUrl].map(hostOf)),
+  ].filter((host) => host !== issuer);
+  return {
+    issuer,
+    otherHosts,
+    outside: domains.length > 0 && !domains.some((d) => within(issuer, d)),
+  };
+}
+
+/** Xác minh LMS tự khai báo kèm tên miền email, hoặc bỏ xác minh. */
+function VerifyDialog({
+  platform: p,
+  onClose,
+  onSaved,
+}: {
+  platform: LtiPlatformView;
+  onClose: () => void;
+  onSaved: (p: LtiPlatformView) => void;
+}) {
+  const t = useT(system);
+  const undo = p.status === 'VERIFIED';
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const domains = lines(text).map((x) => x.replace(/^@/, '').toLowerCase());
+  const { issuer, otherHosts, outside } = verifyWarnings(p, domains);
+
+  const save = async () => {
+    const result = validateLtiDraft(
+      { ...draftOf(p), emailDomains: undo ? '' : text },
+      undo,
+    );
+    if ('errors' in result) {
+      setError(result.errors.emailDomains ?? t('lti.verify.invalid'));
+      return;
+    }
+    setBusy(true);
+    try {
+      const saved = await systemApi.updateLtiPlatform(p.id, {
+        ...result.body,
+        status: undo ? 'SELF_DECLARED' : 'VERIFIED',
+      });
+      toast(t(undo ? 'lti.verify.undone' : 'lti.verify.done'));
+      onSaved(saved);
+    } catch (e) {
+      const field = fieldErrors(e).emailDomains;
+      if (field) setError(field);
+      else toast(errorMessage(e, t('lti.toast.failed')), 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      title={t(undo ? 'lti.verify.undoTitle' : 'lti.verify.title', {
+        name: p.name,
+      })}
+      width={600}
+      onClose={onClose}
+      actions={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            {tr(common, 'action.cancel')}
+          </Button>
+          <Button disabled={busy} onClick={() => void save()}>
+            {t(undo ? 'lti.verify.undo' : 'lti.verify.open')}
+          </Button>
+        </>
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <p className="sm" style={{ margin: 0 }}>
+          {t(undo ? 'lti.verify.undoText' : 'lti.verify.text')}
+        </p>
+        {!undo && (
+          <>
+            <dl
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'max-content 1fr',
+                gap: '6px 16px',
+                margin: 0,
+              }}
+            >
+              <dt className="sm muted">{t('lti.platforms.col.owner')}</dt>
+              <dd className="sm" style={{ margin: 0 }}>
+                {p.ownerName}
+              </dd>
+              <dt className="sm muted">{t('lti.platforms.col.issuer')}</dt>
+              <dd
+                className="sm"
+                style={{ margin: 0, overflowWrap: 'anywhere' }}
+              >
+                {p.issuer}
+              </dd>
+            </dl>
+            <TextArea
+              label={t('lti.form.emailDomains')}
+              hint={t('lti.form.emailHint')}
+              value={text}
+              error={error}
+              rows={2}
+              spellCheck={false}
+              onChange={(e) => {
+                setText(e.target.value);
+                setError('');
+              }}
+            />
+            {otherHosts.length > 0 && (
+              <Notice tone="warning" title={t('lti.verify.hostsTitle')}>
+                {t('lti.verify.hostsText', {
+                  issuer,
+                  hosts: otherHosts.join(', '),
+                })}
+              </Notice>
+            )}
+            {outside && (
+              <Notice tone="warning" title={t('lti.verify.outsideTitle')}>
+                {t('lti.verify.outsideText', { issuer })}
+              </Notice>
+            )}
+            <p className="sm muted" style={{ margin: 0 }}>
+              {t('lti.verify.unlink')}
+            </p>
+          </>
+        )}
+      </div>
+    </Dialog>
   );
 }
 

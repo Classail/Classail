@@ -208,6 +208,27 @@ export class PlatformSystemController {
     return this.accounts.unsuspend(user, accountId);
   }
 
+  @Post('accounts/:accountId/classes/suspend')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Tạm khoá các lớp của tài khoản (RB-124)' })
+  suspendAccountClasses(
+    @CurrentUser() user: AuthUser,
+    @Param('accountId', ParseUUIDPipe) accountId: string,
+    @Body() dto: SuspendDto,
+  ): Promise<PlatformAccountDetail> {
+    return this.accounts.suspendClasses(user, accountId, dto);
+  }
+
+  @Post('accounts/:accountId/classes/unsuspend')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Mở khoá các lớp của tài khoản (RB-124)' })
+  unsuspendAccountClasses(
+    @CurrentUser() user: AuthUser,
+    @Param('accountId', ParseUUIDPipe) accountId: string,
+  ): Promise<PlatformAccountDetail> {
+    return this.accounts.unsuspendClasses(user, accountId);
+  }
+
   // ---------- F71 AI ----------
 
   @Get('ai-usage')

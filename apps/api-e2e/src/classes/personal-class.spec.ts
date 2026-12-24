@@ -178,6 +178,51 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
     );
   });
 
+  it('đội vận hành khoá các lớp của Khoa: lớp bị chặn, soạn quiz vẫn được; mở khoá thì dùng lại (RB-124)', async () => {
+    const url = `/platform-admin/accounts/${ACCOUNTS.khoa}/classes`;
+    expectStatus(
+      await as('khoa').post(`${url}/suspend`, { reason: 'Tự khoá' }),
+      [403],
+      'Khoa tự khoá lớp',
+    );
+    const locked = await as('vanhanh').post(`${url}/suspend`, {
+      reason: 'Thử khoá lớp',
+    });
+    expectStatus(locked, [200], 'khoá lớp của Khoa');
+    expect(locked.data).toMatchObject({
+      status: 'ACTIVE',
+      personal: {
+        plan: { code: 'personal-pro' },
+        space: { suspendReason: 'Thử khoá lớp' },
+      },
+    });
+    expect(locked.data.auditLogs).toEqual(expect.any(Array));
+    try {
+      for (const res of [
+        await as('khoa').get(`/classes/${classId}`),
+        await as('khoa').post('/classes', { name: 'CSC10004 · khoá' }),
+      ]) {
+        expectStatus(res, [403], 'Khoa dùng lớp khi bị khoá');
+        expect(res.data).toMatchObject({
+          code: 'ORG_SUSPENDED',
+          detail: expect.stringContaining('Lớp học đang bị tạm khoá'),
+        });
+      }
+      expectStatus(await as('khoa').get('/quizzes'), [200], 'Khoa xem quiz');
+    } finally {
+      expectStatus(
+        await as('vanhanh').post(`${url}/unsuspend`),
+        [200],
+        'mở khoá lớp của Khoa',
+      );
+    }
+    expectStatus(
+      await as('khoa').get(`/classes/${classId}`),
+      [200],
+      'Khoa mở lại lớp',
+    );
+  });
+
   it('nhập danh sách bổ sung MSSV cho người đã vào bằng mã; chủ lớp không nhập được chính mình (RB-46, RB-123)', async () => {
     for (const who of ['minh', 'yen'] as const)
       expectStatus(

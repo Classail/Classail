@@ -10,6 +10,7 @@ import type {
 } from './account-admin.repository';
 import { AccountAdminService } from './account-admin.service';
 import type { PlatformAccountQueryDto } from './platform-system.dto';
+import type { PlansService } from './plans.service';
 
 // F70: quản lý và khoá tài khoản (RB-118). Repository và Supabase giả, không cần database.
 
@@ -36,10 +37,13 @@ const ORG_ADMIN: AuthUser = {
 };
 const HA_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const HCMUS_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const MY_PLAN = { code: 'personal-pro', state: 'ACTIVE' };
 
 function account(patch: Partial<AccountDetailRow> = {}): AccountDetailRow {
   return {
     id: HA_ID,
+    kind: 'REGULAR',
+    space: { suspendedAt: null, suspendReason: null },
     email: 'ha.nt@hcmus.edu.vn',
     name: 'Nguyễn Thu Hà',
     isPlatformAdmin: false,
@@ -73,6 +77,22 @@ function setup(row: AccountDetailRow | null = account()) {
         return true;
       },
     ),
+    setSpaceSuspended: jest.fn(
+      async (_id: string, at: Date | null, reason: string | null) => {
+        if (!current?.space) return false;
+        const was = current.space.suspendedAt !== null;
+        if (at ? was : !was) return false;
+        current = {
+          ...current,
+          space: { suspendedAt: at, suspendReason: reason },
+        };
+        return true;
+      },
+    ),
+  };
+  const plans = {
+    myPlan: jest.fn().mockResolvedValue(MY_PLAN),
+    accountSubscriptions: jest.fn().mockResolvedValue([]),
   };
   const supabase = {
     setBanned: jest.fn().mockResolvedValue(undefined),
@@ -85,8 +105,9 @@ function setup(row: AccountDetailRow | null = account()) {
     supabase as unknown as SupabaseAdminService,
     clock,
     events as unknown as EventEmitter2,
+    plans as unknown as PlansService,
   );
-  return { service, repo, supabase, events };
+  return { service, repo, supabase, events, plans };
 }
 
 const query = (patch: Partial<PlatformAccountQueryDto> = {}) =>
@@ -108,12 +129,15 @@ describe('AccountAdminService (F70, RB-118)', () => {
       () => service.get(ORG_ADMIN, HA_ID),
       () => service.suspend(ORG_ADMIN, HA_ID, { reason: 'Lừa đảo' }),
       () => service.unsuspend(ORG_ADMIN, HA_ID),
+      () => service.suspendClasses(ORG_ADMIN, HA_ID, { reason: 'Spam' }),
+      () => service.unsuspendClasses(ORG_ADMIN, HA_ID),
     ])
       await expect(call()).rejects.toMatchObject({
         code: 'PLATFORM_ADMIN_ONLY',
       });
     expect(repo.list).not.toHaveBeenCalled();
     expect(repo.setSuspended).not.toHaveBeenCalled();
+    expect(repo.setSpaceSuspended).not.toHaveBeenCalled();
     expect(supabase.setBanned).not.toHaveBeenCalled();
   });
 
@@ -346,5 +370,60 @@ describe('AccountAdminService (F70, RB-118)', () => {
     });
     expect(deleted.repo.setSuspended).not.toHaveBeenCalled();
     expect(deleted.supabase.setBanned).not.toHaveBeenCalled();
+  });
+
+  it('chi tiết kèm gói cá nhân; tài khoản quản trị tổ chức và đã xoá thì null (RB-125)', async () => {
+    const regular = setup();
+    await expect(regular.service.get(OPS, HA_ID)).resolves.toMatchObject({
+      personal: {
+        plan: MY_PLAN,
+        subscriptions: [],
+        space: { suspendedAt: null, suspendReason: null },
+      },
+    });
+    const fresh = setup(account({ space: null }));
+    await expect(fresh.service.get(OPS, HA_ID)).resolves.toMatchObject({
+      personal: { plan: MY_PLAN, space: null },
+    });
+    for (const patch of [{ kind: 'ORG_ADMIN' as const }, { deletedAt: NOW }]) {
+      const other = setup(account(patch));
+      await expect(other.service.get(OPS, HA_ID)).resolves.toMatchObject({
+        personal: null,
+      });
+      expect(other.plans.myPlan).not.toHaveBeenCalled();
+    }
+  });
+
+  it('khoá lớp của tài khoản: không cấm đăng nhập, ghi nhật ký một lần (RB-124)', async () => {
+    const { service, repo, supabase, events } = setup();
+    const reason = 'Thu tiền người học';
+    const locked = await service.suspendClasses(OPS, HA_ID, { reason });
+    expect(repo.setSpaceSuspended).toHaveBeenCalledWith(HA_ID, NOW, reason);
+    expect(locked).toMatchObject({
+      status: 'ACTIVE',
+      personal: {
+        space: { suspendedAt: NOW.toISOString(), suspendReason: reason },
+      },
+    });
+    await service.suspendClasses(OPS, HA_ID, { reason: 'Lần hai' });
+    const opened = await service.unsuspendClasses(OPS, HA_ID);
+    expect(opened.personal?.space).toEqual({
+      suspendedAt: null,
+      suspendReason: null,
+    });
+    expect(events.emit.mock.calls.map(([, e]) => e.action)).toEqual([
+      'account.classes_suspend',
+      'account.classes_unsuspend',
+    ]);
+    expect(supabase.setBanned).not.toHaveBeenCalled();
+    expect(repo.setSuspended).not.toHaveBeenCalled();
+  });
+
+  it('tài khoản chưa tạo lớp thì ACCOUNT_HAS_NO_CLASSES', async () => {
+    const { service, events } = setup(account({ space: null }));
+    await expect(
+      service.suspendClasses(OPS, HA_ID, { reason: 'Spam' }),
+    ).rejects.toMatchObject({ code: 'ACCOUNT_HAS_NO_CLASSES' });
+    expect(events.emit).not.toHaveBeenCalled();
   });
 });

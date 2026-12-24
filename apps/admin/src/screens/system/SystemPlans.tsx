@@ -5,9 +5,13 @@ import { Package, Pencil, Plus } from 'lucide-react';
 import {
   PLAN_CODE_PATTERN,
   PLAN_DESCRIPTION_MAX_LENGTH,
+  PLAN_FEATURES,
   PLAN_NAME_MAX_LENGTH,
   PLAN_PRICE_NOTE_MAX_LENGTH,
+  PLAN_KINDS,
   type CreatePlanRequest,
+  type PlanFeature,
+  type PlanKind,
   type PlanLimits,
   type PlanView,
   type UpdatePlanRequest,
@@ -20,6 +24,7 @@ import {
   ErrorState,
   IllForbidden,
   Notice,
+  SelectField,
   SkelTable,
   Switch,
   TextArea,
@@ -28,7 +33,7 @@ import {
 } from '@classail/ui';
 import { errorMessage, fieldErrors, isApiError } from '@classail/web-core/api';
 import { useApiQuery } from '@classail/web-core/query';
-import { useLocaleTag, useT } from '@classail/web-core/i18n';
+import { useT } from '@classail/web-core/i18n';
 import { AdminShell } from '../../components/AdminShell';
 import { system } from '../../messages/system';
 import { systemApi } from './api';
@@ -40,6 +45,7 @@ const LIMIT_KEYS = [
   'maxClasses',
   'maxConcurrentLive',
   'aiCallsPerMonth',
+  'maxLms',
 ] as const satisfies readonly (keyof PlanLimits)[];
 
 type LimitKey = (typeof LIMIT_KEYS)[number];
@@ -47,6 +53,8 @@ type LimitKey = (typeof LIMIT_KEYS)[number];
 /** Form đang soạn: số giữ dạng chuỗi để ô nhập để trống được trong lúc gõ. */
 interface Draft {
   code: string;
+  kind: PlanKind;
+  features: PlanFeature[];
   name: string;
   description: string;
   priceNote: string;
@@ -56,8 +64,18 @@ interface Draft {
 
 type DraftErrors = Partial<Record<'code' | 'name' | LimitKey, string>>;
 
+/** Tính năng bật sẵn khi tạo gói, như mặc định của máy chủ (CreatePlanRequest.features). */
+const defaultFeatures = (kind: PlanKind): PlanFeature[] =>
+  kind === 'ORGANIZATION' ? [...PLAN_FEATURES] : [];
+
+/** Hạn mức số LMS chỉ có nghĩa với gói cá nhân (RB-125). */
+const limitKeysOf = (kind: PlanKind) =>
+  LIMIT_KEYS.filter((key) => key !== 'maxLms' || kind === 'PERSONAL');
+
 const EMPTY: Draft = {
   code: '',
+  kind: 'ORGANIZATION',
+  features: defaultFeatures('ORGANIZATION'),
   name: '',
   description: '',
   priceNote: '',
@@ -67,12 +85,15 @@ const EMPTY: Draft = {
     maxClasses: '50',
     maxConcurrentLive: '5',
     aiCallsPerMonth: '2000',
+    maxLms: '0',
   },
 };
 
 function draftOf(plan: PlanView): Draft {
   return {
     code: plan.code,
+    kind: plan.kind,
+    features: plan.features,
     name: plan.name,
     description: plan.description ?? '',
     priceNote: plan.priceNote ?? '',
@@ -82,6 +103,7 @@ function draftOf(plan: PlanView): Draft {
       maxClasses: String(plan.limits.maxClasses),
       maxConcurrentLive: String(plan.limits.maxConcurrentLive),
       aiCallsPerMonth: String(plan.limits.aiCallsPerMonth),
+      maxLms: String(plan.limits.maxLms ?? 0),
     },
   };
 }
@@ -94,8 +116,8 @@ function parseLimit(value: string): number | null {
 }
 
 /**
- * Gói dịch vụ (F69, RB-117): danh mục gói kèm số tổ chức đang dùng, tạo gói, sửa tên, hạn mức, ghi chú giá, ngừng
- * bán. Gán gói cho tổ chức nằm ở màn chi tiết tổ chức (F68).
+ * Gói dịch vụ (F69, F77, RB-117, RB-125): danh mục gói tổ chức và gói cá nhân kèm số nơi đang dùng, tạo gói, sửa tên,
+ * tính năng, hạn mức, ghi chú giá, ngừng bán. Gán gói nằm ở màn chi tiết tổ chức (F68) và chi tiết tài khoản (F70).
  */
 export default function SystemPlans() {
   const t = useT(system);
@@ -137,6 +159,7 @@ export default function SystemPlans() {
         heads={[
           t('plans.head.plan'),
           t('plans.head.limits'),
+          t('plans.head.features'),
           t('plans.head.price'),
           t('plans.head.orgs'),
           t('plans.head.status'),
@@ -214,7 +237,6 @@ function PlanTable({
   onEdit: (plan: PlanView) => void;
 }) {
   const t = useT(system);
-  const tag = useLocaleTag();
   return (
     <Card style={{ padding: 0, overflowX: 'auto' }}>
       <table className="table">
@@ -222,6 +244,7 @@ function PlanTable({
           <tr>
             <th>{t('plans.head.plan')}</th>
             <th>{t('plans.head.limits')}</th>
+            <th>{t('plans.head.features')}</th>
             <th>{t('plans.head.price')}</th>
             <th style={{ textAlign: 'right' }}>{t('plans.head.orgs')}</th>
             <th>{t('plans.head.status')}</th>
@@ -233,16 +256,23 @@ function PlanTable({
             <tr key={p.id}>
               <td>
                 <div className="md">{p.name}</div>
-                <code className="sm muted">{p.code}</code>
+                <div className="sm muted">
+                  {t(`plans.kind.${p.kind}`)} <code>{p.code}</code>
+                </div>
                 {p.description && (
                   <div className="sm muted" style={{ marginTop: 2 }}>
                     {p.description}
                   </div>
                 )}
               </td>
-              <td className="sm">
+              <td className="sm" style={{ minWidth: 180 }}>
                 <div>
-                  {t('plans.limit.members', { n: p.limits.maxMembers })}
+                  {t(
+                    p.kind === 'PERSONAL'
+                      ? 'plans.limit.learners'
+                      : 'plans.limit.members',
+                    { n: p.limits.maxMembers },
+                  )}
                 </div>
                 <div>
                   {t('plans.limit.classes', { n: p.limits.maxClasses })}
@@ -253,14 +283,33 @@ function PlanTable({
                 <div>
                   {t('plans.limit.ai', { n: p.limits.aiCallsPerMonth })}
                 </div>
+                {p.kind === 'PERSONAL' && (
+                  <div>{t('plans.limit.lms', { n: p.limits.maxLms ?? 0 })}</div>
+                )}
+              </td>
+              <td className="sm" style={{ minWidth: 180 }}>
+                {p.features.length === 0 ? (
+                  <span className="muted">{t('plans.featuresNone')}</span>
+                ) : p.features.length === PLAN_FEATURES.length ? (
+                  t('plans.featuresAll')
+                ) : (
+                  PLAN_FEATURES.filter((f) => p.features.includes(f))
+                    .map((f) => t(`plans.feature.${f}`))
+                    .join(', ')
+                )}
               </td>
               <td className="sm">
                 {p.priceNote ?? (
                   <span className="muted">{t('plans.noPrice')}</span>
                 )}
               </td>
-              <td style={{ textAlign: 'right' }}>
-                {p.orgCount.toLocaleString(tag)}
+              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                {t(
+                  p.kind === 'PERSONAL'
+                    ? 'plans.usedByAccounts'
+                    : 'plans.usedByOrgs',
+                  { n: p.orgCount },
+                )}
               </td>
               <td>
                 <span
@@ -315,7 +364,7 @@ function PlanDialog({
       errs.code = t('plans.dialog.codeInvalid');
     if (!draft.name.trim()) errs.name = t('plans.dialog.nameRequired');
     const limits = {} as PlanLimits;
-    for (const key of LIMIT_KEYS) {
+    for (const key of limitKeysOf(draft.kind)) {
       const n = parseLimit(draft.limits[key]);
       if (n === null)
         errs[key] = t('plans.dialog.limitInvalid', {
@@ -336,6 +385,7 @@ function PlanDialog({
         const body: UpdatePlanRequest = {
           name: draft.name.trim(),
           description: draft.description.trim() || null,
+          features: draft.features,
           limits,
           priceNote: draft.priceNote.trim() || null,
           active: draft.active,
@@ -346,6 +396,8 @@ function PlanDialog({
           code: draft.code.trim(),
           name: draft.name.trim(),
           description: draft.description.trim() || null,
+          kind: draft.kind,
+          features: draft.features,
           limits,
           priceNote: draft.priceNote.trim() || null,
         };
@@ -394,6 +446,23 @@ function PlanDialog({
         }}
         style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
       >
+        {plan ? (
+          <p className="sm muted">{t(`plans.kind.${plan.kind}`)}</p>
+        ) : (
+          <SelectField
+            label={t('plans.dialog.kind')}
+            hint={t('plans.dialog.kindHint')}
+            value={draft.kind}
+            options={PLAN_KINDS.map((kind) => ({
+              value: kind,
+              label: t(`plans.kind.${kind}`),
+            }))}
+            onChange={(e) => {
+              const kind = e.target.value as PlanKind;
+              setDraft({ ...draft, kind, features: defaultFeatures(kind) });
+            }}
+          />
+        )}
         <TextField
           label={t('plans.dialog.code')}
           value={draft.code}
@@ -447,7 +516,7 @@ function PlanDialog({
               alignItems: 'start',
             }}
           >
-            {LIMIT_KEYS.map((key) => (
+            {limitKeysOf(draft.kind).map((key) => (
               <TextField
                 key={key}
                 type="number"
@@ -455,7 +524,11 @@ function PlanDialog({
                 min={0}
                 max={LIMIT_MAX}
                 step={1}
-                label={t(`plans.dialog.${key}`)}
+                label={t(
+                  key === 'maxMembers' && draft.kind === 'PERSONAL'
+                    ? 'plans.dialog.maxLearners'
+                    : `plans.dialog.${key}`,
+                )}
                 value={draft.limits[key]}
                 error={errors[key]}
                 onChange={(e) => setLimit(key, e.target.value)}
@@ -463,6 +536,40 @@ function PlanDialog({
             ))}
           </div>
           <span className="sm muted">{t('plans.dialog.limitsHint')}</span>
+        </fieldset>
+        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="label" style={{ marginBottom: 8 }}>
+            {t('plans.dialog.features')}
+          </legend>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+              gap: 8,
+            }}
+          >
+            {PLAN_FEATURES.map((f) => (
+              <label
+                key={f}
+                className="sm"
+                style={{ display: 'flex', gap: 8, alignItems: 'center' }}
+              >
+                <input
+                  type="checkbox"
+                  checked={draft.features.includes(f)}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      features: e.target.checked
+                        ? [...draft.features, f]
+                        : draft.features.filter((x) => x !== f),
+                    })
+                  }
+                />
+                {t(`plans.feature.${f}`)}
+              </label>
+            ))}
+          </div>
         </fieldset>
         <TextField
           label={t('plans.dialog.priceNote')}

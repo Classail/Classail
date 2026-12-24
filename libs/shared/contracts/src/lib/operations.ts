@@ -65,6 +65,8 @@ export const AUDIT_ACTIONS = [
   'plan.update',
   'account.suspend',
   'account.unsuspend',
+  'account.classes_suspend',
+  'account.classes_unsuspend',
   'notice.create',
   'notice.update',
   'notice.remove',

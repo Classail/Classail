@@ -252,7 +252,7 @@ describe('org-access (RB-31, RB-43, RB-44, RB-46) [SCRUM-61]', () => {
       suspendedOrgIds: suspended.map((m) => m.orgId),
       suspendedMemberships: suspended,
     });
-    const expectSuspended = (fn: () => void) => {
+    const expectSuspended = (fn: () => void, message = SUSPENDED_DETAIL) => {
       let err: unknown;
       try {
         fn();
@@ -262,7 +262,7 @@ describe('org-access (RB-31, RB-43, RB-44, RB-46) [SCRUM-61]', () => {
       expect(err).toBeInstanceOf(AppError);
       expect(err).toMatchObject({
         code: 'ORG_SUSPENDED',
-        message: SUSPENDED_DETAIL,
+        message,
       });
     };
 
@@ -276,7 +276,11 @@ describe('org-access (RB-31, RB-43, RB-44, RB-46) [SCRUM-61]', () => {
 
     it('chủ lớp không có dòng thành viên vẫn bị chặn khi chỗ chứa của lớp bị khoá (RB-124)', () => {
       const owner: AuthUser = { ...user([]), suspendedOrgIds: [ORG_A] };
-      expectSuspended(() => requireClassAccess(owner, ORG_A));
+      // Chủ lớp cá nhân không thuộc tổ chức nào: câu báo nói về lớp, không nói về tổ chức.
+      expectSuspended(
+        () => requireClassAccess(owner, ORG_A),
+        'Lớp học đang bị tạm khoá. Liên hệ đội vận hành Classail.',
+      );
       expect(() => requireClassAccess(owner)).not.toThrow();
     });
 

@@ -62,6 +62,8 @@ export interface SystemOverview {
   pending: { moderation: number; reports: number };
   /** Tổ chức sắp hết hạn gói, đang ân hạn, đã chỉ đọc (RB-117). */
   plans: { expiring: number; grace: number; readOnly: number };
+  /** Tài khoản có lớp chưa lưu trữ, và tài khoản đang dùng gói cá nhân có tính năng Pro, kể cả đang ân hạn (RB-125). */
+  personal: { classOwners: number; pro: number };
   /** Ngân sách AI tháng này (RB-119); `warn` khi vượt AI_BUDGET_WARN_RATIO. */
   aiBudget: AiBudgetStatus;
   services: ServiceStatus;
@@ -319,7 +321,10 @@ export interface PlatformOrgDetail extends PlatformOrgListItem {
   auditLogs: AuditLogEntry[];
 }
 
-/** POST /platform-admin/organizations/{orgId}/suspend, /platform-admin/accounts/{accountId}/suspend. */
+/**
+ * POST /platform-admin/organizations/{orgId}/suspend, /platform-admin/accounts/{accountId}/suspend,
+ * /platform-admin/accounts/{accountId}/classes/suspend.
+ */
 export interface SuspendRequest {
   reason: string;
 }
@@ -365,8 +370,19 @@ export interface PlatformAccountDetail extends PlatformAccountListItem {
   publicQuizCount: number;
   /** Báo cáo vi phạm (mọi trạng thái) nhắm vào quiz của tài khoản này. */
   reportCount: number;
+  /** null với tài khoản quản trị tổ chức (không dùng gói cá nhân) và tài khoản đã xoá. */
+  personal: PlatformAccountPersonal | null;
   /** 20 thao tác gần nhất của quản trị nền tảng với tài khoản này. */
   auditLogs: AuditLogEntry[];
+}
+
+/** Gói cá nhân và các lớp do tài khoản làm chủ, như đội vận hành thấy (RB-124, RB-125). */
+export interface PlatformAccountPersonal {
+  plan: MyPlan;
+  /** Lịch sử gói, mới nhất trước. */
+  subscriptions: OrgSubscriptionView[];
+  /** Chỗ chứa lớp của tài khoản (RB-122); null khi chưa từng tạo lớp, môn hay được gán gói nên chưa có gì để khoá. */
+  space: { suspendedAt: IsoDate | null; suspendReason: string | null } | null;
 }
 
 // ---------- Lượt gọi AI và chi phí (F71, BR-37, RB-119) ----------

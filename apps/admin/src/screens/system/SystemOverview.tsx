@@ -109,7 +109,7 @@ export default function SystemOverview() {
     const o = q.data;
     body = (
       <>
-        <section aria-label={t('overview.totals.label')} style={grid(160, 3)}>
+        <section aria-label={t('overview.totals.label')} style={grid(160, 4)}>
           <Stat
             label={t('overview.totals.accounts')}
             value={num(o.totals.accounts)}
@@ -145,6 +145,15 @@ export default function SystemOverview() {
           <Stat
             label={t('overview.totals.attempts')}
             value={num(o.totals.attempts)}
+          />
+          <Stat
+            label={t('overview.totals.classOwners')}
+            value={num(o.personal.classOwners)}
+          />
+          <Stat
+            label={t('overview.totals.pro')}
+            value={num(o.personal.pro)}
+            sub={t('overview.totals.proSub')}
           />
         </section>
         <div style={grid(260, 2)}>

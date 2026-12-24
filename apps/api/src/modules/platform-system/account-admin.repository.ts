@@ -1,4 +1,8 @@
-import type { AuditLog, OrgRole } from '../../generated/prisma/client';
+import type {
+  AccountKind,
+  AuditLog,
+  OrgRole,
+} from '../../generated/prisma/client';
 
 export interface AccountListFilter {
   q?: string;
@@ -20,6 +24,9 @@ export interface AccountListRow {
 }
 
 export interface AccountDetailRow extends AccountListRow {
+  kind: AccountKind;
+  /** Không gian cá nhân (RB-122); null khi chưa có. */
+  space: { suspendedAt: Date | null; suspendReason: string | null } | null;
   publicQuizCount: number;
   reportCount: number;
   auditLogs: AuditLog[];
@@ -38,6 +45,12 @@ export interface AccountAdminRepository {
    * Khoá thì quiz công khai của tài khoản thôi hiện ở trang công khai (đọc theo suspendedAt của chủ quiz, không sửa quiz).
    */
   setSuspended(
+    accountId: string,
+    at: Date | null,
+    reason: string | null,
+  ): Promise<boolean>;
+  /** Như setSuspended nhưng cho không gian cá nhân của tài khoản (RB-124); chưa có không gian thì false. */
+  setSpaceSuspended(
     accountId: string,
     at: Date | null,
     reason: string | null,

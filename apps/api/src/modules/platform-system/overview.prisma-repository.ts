@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PLAN_GRACE_DAYS } from '@classail/contracts';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
   OverviewCounts,
@@ -19,6 +20,7 @@ export class OverviewPrismaRepository implements OverviewRepository {
    *   live_sessions; attempts đã nộp (SUBMITTED hoặc AUTO_CLOSED khi hết hạn).
    * - Tài khoản hoạt động: khác nhau trong quizzes (updatedAt), attempts (startedAt), live_participants (joinedAt),
    *   live_sessions (createdAt) trong 7 và 30 ngày, gộp bằng UNION ALL.
+   * - Gói cá nhân: đếm theo gói đang ghi ở không gian cá nhân, chưa quá ân hạn.
    * - Hàng chờ: quiz_moderations PENDING; quiz có báo cáo chưa xử lý, đếm theo quiz như hàng chờ báo cáo.
    */
   async counts(now: Date, weekStart: Date): Promise<OverviewCounts> {
@@ -37,6 +39,8 @@ export class OverviewPrismaRepository implements OverviewRepository {
       pendingModeration,
       [reports],
       [active],
+      classOwners,
+      proAccounts,
     ] = await Promise.all([
       db.account.count({ where: { deletedAt: null } }),
       // Không gian cá nhân không tính là tổ chức (RB-122).
@@ -75,6 +79,27 @@ export class OverviewPrismaRepository implements OverviewRepository {
           UNION ALL
           SELECT owner_id, created_at FROM live_sessions WHERE created_at >= ${since30}
         ) activity`,
+      db.account.count({
+        where: {
+          deletedAt: null,
+          classesOwned: { some: { archivedAt: null } },
+        },
+      }),
+      db.organization.count({
+        where: {
+          kind: 'PERSONAL',
+          owner: { deletedAt: null },
+          currentPlan: { features: { isEmpty: false } },
+          OR: [
+            { planExpiresAt: null },
+            {
+              planExpiresAt: {
+                gt: new Date(now.getTime() - PLAN_GRACE_DAYS * DAY_MS),
+              },
+            },
+          ],
+        },
+      }),
     ]);
     return {
       accounts,
@@ -89,6 +114,8 @@ export class OverviewPrismaRepository implements OverviewRepository {
       newOrganizationsThisWeek,
       pendingModeration,
       openReports: reports?.n ?? 0,
+      classOwners,
+      proAccounts,
     };
   }
 

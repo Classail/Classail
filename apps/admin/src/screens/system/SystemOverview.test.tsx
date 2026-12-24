@@ -60,6 +60,7 @@ const OVERVIEW: SystemOverview = {
   newThisWeek: { accounts: 25, organizations: 1 },
   pending: { moderation: 2, reports: 4 },
   plans: { expiring: 1, grace: 2, readOnly: 3 },
+  personal: { classOwners: 64, pro: 9 },
   aiBudget: { monthCostUsd: 42, budgetUsd: 50, ratio: 0.84, warn: true },
   services: { database: 'UP', redis: 'DISABLED', version: 'abcdef1' },
   generatedAt: '2026-12-07T05:00:00.000Z',
@@ -96,6 +97,12 @@ describe('SystemOverview (F67)', () => {
     expect(within(totals).getByText('Tài khoản')).toBeInTheDocument();
     expect(within(totals).getByText('+25 từ thứ Hai')).toBeInTheDocument();
     expect(within(totals).getByText('310')).toBeInTheDocument();
+    expect(
+      within(totals).getByText('Tài khoản có lớp').parentElement,
+    ).toHaveTextContent('64');
+    expect(
+      within(totals).getByText('Đang dùng Pro').parentElement,
+    ).toHaveTextContent('9');
 
     const pending = screen.getByRole('region', { name: 'Việc đang chờ' });
     expect(within(pending).getByText('Quiz chờ duyệt')).toBeInTheDocument();
