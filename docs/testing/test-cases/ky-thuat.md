@@ -593,7 +593,8 @@ Mô-đun này kiểm phần nền mà mọi mô-đun nghiệp vụ dựa vào. H
   2. Lặp với commit trên `main` chưa deploy staging.
   3. Lặp với commit hợp lệ nhưng xoá image GHCR của commit đó trên repo thử.
   4. Lặp với commit hợp lệ có migration mới so với tag trước.
-- Kết quả mong đợi: Bước 1 job `check` đỏ: "Commit ... không nằm trên main". Bước 2 đỏ: "Chưa có lần deploy-staging thành công". Bước 3 đỏ: "Không có image ... production chỉ dùng lại image đó". Bước 4 job `check` xanh, tóm tắt liệt kê tên migration mới và nhắc kiểm bản sao lưu. Không bước nào chạm database production trước khi duyệt.
+  5. Merge PR B ngay khi CI trên `main` của PR A đang chạy, chờ `deploy-staging` của A xong rồi lặp với commit của A.
+- Kết quả mong đợi: Bước 1 job `check` đỏ: "Commit ... không nằm trên main". Bước 2 đỏ: "Commit ... chưa có dấu đã chạy trên staging". Bước 3 đỏ: "Không có image ... production chỉ dùng lại image đó". Bước 4 job `check` xanh, tóm tắt liệt kê tên migration mới và nhắc kiểm bản sao lưu. Bước 5 job `check` xanh dù GitHub ghi lần `deploy-staging` đó dưới commit của B. Không bước nào chạm database production trước khi duyệt.
 
 ## TC-TEC-041: deploy-production dừng chờ duyệt
 

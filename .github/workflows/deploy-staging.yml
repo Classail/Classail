@@ -39,6 +39,8 @@ permissions:
   # Ký nguồn gốc image (attestation) để production chỉ nhận image build ở đây.
   id-token: write
   attestations: write
+  # Gắn status `deploy-staging` vào commit vừa deploy để production nhận ra commit đã chạy trên staging.
+  statuses: write
 
 jobs:
   deploy:
@@ -76,6 +78,8 @@ jobs:
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "SHA=$SHA" >> "$GITHUB_ENV"
           echo "Deploy commit $SHA"
+          # Giữ lại script của main cho bước cuối: commit cũ cần deploy có thể chưa có script này.
+          cp tools/scripts/staging-deploy-status.sh "$RUNNER_TEMP/"
 
       - name: Kiểm tra cấu hình
         id: config
@@ -200,3 +204,10 @@ jobs:
         env:
           WEB_URL: ${{ vars.STAGING_WEB_URL }}
         run: node tools/scripts/smoke-after-deploy.mjs
+
+      # deploy-production chỉ phát hành commit có dấu này. Đặt sau smoke: deploy hỏng thì không có dấu.
+      - name: Ghi dấu commit đã chạy trên staging
+        if: steps.config.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$RUNNER_TEMP/staging-deploy-status.sh" mark "$SHA"

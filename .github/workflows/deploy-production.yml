@@ -43,9 +43,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: read
       packages: read
       attestations: read
+      statuses: read
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
       digest: ${{ steps.image.outputs.digest }}
@@ -82,14 +82,10 @@ jobs:
               fi ;;
           esac
 
+      # deploy-staging gắn status vào đúng commit nó deploy; không tìm theo lần chạy vì GitHub ghi nhầm commit khi main
+      # đi tiếp trong lúc chờ (lý do ở đầu script).
       - name: Commit phải đã deploy staging thành công
-        run: |
-          n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy-staging.yml --commit "$SHA" \
-            --status success --limit 1 --json databaseId --jq length)
-          if [ "$n" = "0" ]; then
-            echo "::error::Chưa có lần deploy-staging thành công cho $SHA. Chờ staging deploy xong và thử trên staging trước (docs/production.md mục 2)."
-            exit 1
-          fi
+        run: tools/scripts/staging-deploy-status.sh check "$SHA"
 
       - uses: docker/login-action@v3
         with:

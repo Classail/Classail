@@ -30,10 +30,14 @@ gh release list --repo Classail/Classail
 Lấy commit mới nhất trên `main` đã deploy staging thành công, trừ khi người dùng chỉ commit khác:
 
 ```bash
-gh run list --repo Classail/Classail --workflow deploy-staging.yml --status success -L 5 --json headSha,createdAt,displayTitle
+curl -sS -m 90 https://api-staging.classail.live/api/v1/health
 ```
 
-- `https://api-staging.classail.live/api/v1/health` phải trả `"database":"up"` và `commit` đúng commit này.
+```bash
+gh api repos/Classail/Classail/commits/<commit>/statuses --jq '.[] | select(.context == "deploy-staging") | "\(.state) \(.target_url)"'
+```
+
+- Lệnh đầu phải trả `"database":"up"` và `commit` đúng commit này; lệnh sau phải có dòng `success`, vì `deploy-production` chỉ nhận commit có status này. Không chọn commit theo `headSha` của `gh run list`: `main` đi tiếp trong lúc chờ thì GitHub ghi lần chạy dưới commit khác.
 - Commit mới nhất trên `main` chưa lên staging thì chờ xong, hoặc nói rõ bản này bỏ lại PR nào.
 - Thử nhanh trên staging những thay đổi người dùng nhìn thấy. Có lỗi thì dừng và báo, không tạo bản nháp.
 - Xem migration mới. Có thì báo người dùng kiểm bản sao lưu trước khi Approve:
