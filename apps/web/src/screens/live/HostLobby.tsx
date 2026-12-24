@@ -62,6 +62,7 @@ export function HostLobby({
   onBoardHidden,
   sound,
   status,
+  fit = false,
 }: {
   sid: string;
   session: LiveHostView;
@@ -78,6 +79,11 @@ export function HostLobby({
   sound: { player: SoundPlayer; state: SoundState };
   /** Dòng báo mất kết nối, lỗi kèm nút thử lại. */
   status?: React.ReactNode;
+  /**
+   * Khung chủ phiên cao đúng một màn (máy tính): sảnh chờ chia chiều cao màn, cột cài đặt và danh sách người tham gia
+   * cuộn trong khung của mình để thanh nút Bắt đầu luôn thấy (SCRUM-407).
+   */
+  fit?: boolean;
 }) {
   const t = useT(bLiveHost);
   const me = useMe();
@@ -107,7 +113,7 @@ export function HostLobby({
   };
 
   return (
-    <div className={styles.lobby}>
+    <div className={`${styles.lobby} ${fit ? styles.lobbyFit : ''}`}>
       <div className={styles.lobbyMain}>
         <section
           className={`card-host ${styles.joinCard}`}
@@ -196,13 +202,13 @@ export function HostLobby({
             </span>
           </div>
           {peopleCount === 0 ? (
-            <div className={styles.waitingEmpty}>
+            <div className={`${styles.waitingBody} ${styles.waitingEmpty}`}>
               <IllPaperBoat size={104} />
               <p className="h3">{t('lobby.waiting')}</p>
               <p className="muted">{t('lobby.needOne')}</p>
             </div>
           ) : (
-            people
+            <div className={styles.waitingBody}>{people}</div>
           )}
           {open && (
             <div className={styles.joinHere}>

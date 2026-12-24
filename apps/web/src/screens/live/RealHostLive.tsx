@@ -41,6 +41,7 @@ import { useSoundPlayer } from '@/lib/sound/useSound';
 import { HOST_SOUNDS, secondsUntil, useHostLiveSounds } from './liveSounds';
 import { SoundControl } from './SoundControl';
 import { HostLobby } from './HostLobby';
+import { useIsMobile } from '@/lib/useIsMobile';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,6 +55,8 @@ export default function RealHostLive() {
   const tc = useT(common);
   const [session, setSession] = useState<LiveHostView | null>(null);
   const [people, setPeople] = useState<ParticipantView[]>([]);
+  /** Dưới 1000px sảnh chờ xếp một cột và cuộn cả trang; từ 1000px trở lên sảnh chờ vừa một màn (SCRUM-407). */
+  const narrow = useIsMobile(1000);
   const [results, setResults] = useState<LiveQuestionResults | null>(null);
   const [reviewingAnswers, setReviewingAnswers] = useState(false);
   const [showResponses, setShowResponses] = useState(false);
@@ -636,10 +639,12 @@ export default function RealHostLive() {
   const progressTotal = Math.max(people.length, 0);
   const progressValue = teacherMode ? session.answeredCount : done;
 
+  const lobbyFit = session.status === 'WAITING' && !narrow;
+
   return (
     <HostShell
       title={session.title}
-      fit={running}
+      fit={running || lobbyFit}
       badge={
         <StatusBadge
           kind={
@@ -797,6 +802,7 @@ export default function RealHostLive() {
       {session.status === 'WAITING' ? (
         <HostLobby
           sid={sid}
+          fit={lobbyFit}
           session={session}
           peopleCount={people.length}
           people={<ul className={styles.lobbyPeople}>{personRows}</ul>}
