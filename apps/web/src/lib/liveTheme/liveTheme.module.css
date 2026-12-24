@@ -59,8 +59,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  height: 84px;
   overflow: hidden;
   border-radius: 10px;
   background: var(--bg);
@@ -69,8 +67,6 @@
 
 .swatch > svg {
   flex: none;
-  width: 32px;
-  height: 32px;
 }
 
 /* Dòng Chủ đề ở sảnh chờ */
@@ -132,25 +128,36 @@
   font-weight: 600;
 }
 
-/* Hộp chọn */
+/*
+ * Hộp chọn: mỗi nhóm là một hàng ngang, thấy hết chủ đề mà không cuộn dọc. Màn rộng xếp hai nhóm cạnh nhau, màn vừa để
+ * tên nhóm bên trái hàng, điện thoại vuốt ngang trong từng hàng.
+ */
 .picker {
   display: grid;
-  gap: 20px;
+  gap: 18px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
+.groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 32px;
+}
+
 .group {
   display: grid;
-  gap: 10px;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
 }
 
 .options {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 .option {
@@ -158,7 +165,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 6px 6px 10px;
+  padding: 5px 5px 8px;
   border-radius: 14px;
   background: var(--bg);
   box-shadow: inset 0 0 0 1px var(--border);
@@ -190,14 +197,24 @@
   cursor: default;
 }
 
+.option .swatch {
+  gap: 8px;
+  height: 64px;
+}
+
+.option .swatch > svg {
+  width: 24px;
+  height: 24px;
+}
+
 .optionName {
-  padding: 0 6px;
-  font-size: 15px;
-  line-height: 22px;
+  padding: 0 5px;
+  font-size: 14px;
+  line-height: 20px;
   font-weight: 600;
 }
 
-/* Dấu chọn nằm trên góc ô để không che icon và tên dài vẫn đủ một dòng. */
+/* Dấu chọn nằm trên góc ô để không che icon và tên dài vẫn đủ chỗ. */
 .tick {
   position: absolute;
   top: -8px;
@@ -219,8 +236,8 @@
 .auto {
   flex-direction: row;
   align-items: center;
-  gap: 18px;
-  padding: 10px 20px 10px 10px;
+  gap: 16px;
+  padding: 6px 18px 6px 6px;
 }
 
 .auto .tick {
@@ -228,44 +245,84 @@
   flex: none;
 }
 
-.autoSwatch {
+.auto .autoSwatch {
   flex: none;
-  width: 164px;
+  width: 116px;
+  height: 56px;
 }
 
 .autoText {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
   min-width: 0;
 }
 
 .autoText b {
-  font-size: 17px;
+  font-size: 16px;
   line-height: 24px;
   font-weight: 600;
 }
 
+@media (max-width: 1179.98px) {
+  .groups {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .group {
+    grid-template-columns: 124px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+}
+
 @media (max-width: 767.98px) {
-  .options {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+  .picker {
+    gap: 14px;
   }
-  .swatch {
+  .group {
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-    height: 76px;
-  }
-  .swatch > svg {
-    width: 28px;
-    height: 28px;
   }
   .auto {
     gap: 12px;
-    padding: 8px;
+    padding-right: 12px;
   }
-  .autoSwatch {
-    gap: 3px;
-    width: 96px;
+  .auto .autoSwatch {
+    width: 92px;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .picker {
+    gap: 8px;
+  }
+  .groups {
+    gap: 2px;
+  }
+  .group {
+    gap: 0;
+  }
+  /* Đệm quanh hàng chừa chỗ cho dấu chọn và viền focus, vì khung cuộn cắt phần lấn ra ngoài. */
+  .options {
+    display: flex;
+    margin: 0 -8px;
+    padding: 8px 8px 10px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .options > .option {
+    flex: none;
+    min-width: 126px;
+  }
+  .option .swatch {
+    height: 46px;
+  }
+  .optionName {
+    white-space: nowrap;
+  }
+  .auto .autoSwatch {
+    height: 48px;
   }
 }

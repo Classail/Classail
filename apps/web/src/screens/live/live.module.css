@@ -77,8 +77,13 @@
     min-height: 0;
     overflow-y: auto;
   }
+  /* Thẻ thấp (laptop) thì hình thu nhỏ theo chỗ còn lại, không đè lên chữ. */
   .lobbyFit .waitingEmpty {
+    grid-template-rows: minmax(0, 104px) auto auto;
     align-content: center;
+  }
+  .lobbyFit .waitingEmpty > svg {
+    height: 100%;
   }
   .lobbyFit .settings {
     align-content: start;
@@ -276,7 +281,8 @@
   border-top: 1px solid var(--border);
 }
 
-.settingsGroup > legend {
+/* Legend ẩn (sr-only) giữ cỡ 1px, rộng 100% sẽ đẩy trang điện thoại cuộn ngang. */
+.settingsGroup > legend:not(:global(.sr-only)) {
   float: left;
   width: 100%;
   padding: 0;
@@ -289,9 +295,17 @@
   border: 0;
 }
 
+/* Nhãn kèm nút giải thích (InfoTip). */
+.withInfo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .switchRow {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
 }

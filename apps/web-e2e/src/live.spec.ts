@@ -202,3 +202,54 @@ test('gạt cài đặt ở sảnh chờ: nút đổi ngay, các nút khác khô
     await api.dispose();
   }
 });
+
+test('sảnh chờ: nút giải thích mở chú thích, bố cục không đè chữ và không tràn ngang', async ({
+  browser,
+}) => {
+  const api = await apiAs('ha');
+  const created = await api.post('live-sessions', {
+    data: { quizId: QUIZ_CPP, kind: 'OPEN' },
+  });
+  expect(created.status()).toBe(201);
+  const session = await created.json();
+
+  try {
+    const host = await pageAs(browser, 'ha');
+    await host.setViewportSize({ width: 1366, height: 768 });
+    await host.goto(`/host/${session.id}`);
+
+    // Laptop: thẻ Người tham gia thấp, hình thuyền phải thu lại chứ không đè lên chữ.
+    const waiting = host.getByText('Đang chờ người chơi…');
+    await expect(waiting).toBeVisible();
+    const boat = waiting.locator('xpath=preceding-sibling::*[1]');
+    const boatBox = await boat.boundingBox();
+    const textBox = await waiting.boundingBox();
+    expect(boatBox && textBox).toBeTruthy();
+    if (boatBox && textBox)
+      expect(boatBox.y + boatBox.height).toBeLessThanOrEqual(textBox.y);
+
+    const speedInfo = host.getByRole('button', {
+      name: 'Giải thích: Tính điểm theo tốc độ trả lời',
+    });
+    await speedInfo.click();
+    await expect(host.getByRole('tooltip')).toHaveText(
+      'Câu đúng trả lời nhanh được nhiều điểm hơn (50 đến 100).',
+    );
+    await host.keyboard.press('Escape');
+    await expect(host.getByRole('tooltip')).toHaveCount(0);
+
+    // Điện thoại: tiêu đề ẩn trong hộp thoại không được rộng hơn màn. Esc đóng chú thích trước, hộp thoại còn mở.
+    await host.setViewportSize({ width: 390, height: 844 });
+    await host.getByRole('button', { name: 'Đổi lối chơi' }).click();
+    const legend = host.getByRole('dialog').locator('legend').first();
+    expect((await legend.boundingBox())?.width).toBeLessThanOrEqual(1);
+    await speedInfo.click();
+    await expect(host.getByRole('tooltip')).toBeVisible();
+    await host.keyboard.press('Escape');
+    await expect(host.getByRole('tooltip')).toHaveCount(0);
+    await expect(host.getByRole('dialog')).toBeVisible();
+  } finally {
+    await api.post(`live-sessions/${session.id}/end`);
+    await api.dispose();
+  }
+});

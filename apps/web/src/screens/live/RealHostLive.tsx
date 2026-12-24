@@ -18,7 +18,6 @@ import {
   Ic,
   IllBoatAshore,
   RankMark,
-  StatusBadge,
   toast,
 } from '@classail/ui';
 import { Dialog } from '@classail/ui';
@@ -674,18 +673,6 @@ export default function RealHostLive() {
       title={session.title}
       liveTheme={supportedLiveTheme(session.theme)}
       fit={running || lobbyFit}
-      badge={
-        <StatusBadge
-          kind={
-            session.status === 'WAITING'
-              ? 'live-waiting'
-              : session.status === 'RUNNING'
-                ? 'live-running'
-                : 'live-ended'
-          }
-          dark
-        />
-      }
       right={
         running && teacherMode ? (
           <button

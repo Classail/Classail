@@ -52,6 +52,13 @@ function ThemeSwatch({
   );
 }
 
+/** Điện thoại: mỗi nhóm là một hàng vuốt ngang, mở hộp ra thì kéo hàng tới chủ đề đang chọn. */
+const revealChosen = (picker: HTMLFieldSetElement | null) =>
+  picker
+    ?.querySelector('input:checked')
+    ?.closest('label')
+    ?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+
 /**
  * Dòng Chủ đề ở sảnh chờ của chủ phòng (RB-132, RB-139): ô xem trước, tên chủ đề đang dùng, bấm để mở hộp chọn. Chọn là
  * lưu ngay và cả phòng đổi theo, nên hộp chọn không có nút Lưu.
@@ -98,8 +105,12 @@ export function ThemePicker({
         </button>
       </div>
       {open && (
-        <Dialog title={t('label')} width={880} onClose={() => setOpen(false)}>
-          <fieldset className={styles.picker} disabled={disabled}>
+        <Dialog title={t('label')} width={1240} onClose={() => setOpen(false)}>
+          <fieldset
+            className={styles.picker}
+            disabled={disabled}
+            ref={revealChosen}
+          >
             <legend className="sr-only">{t('legend')}</legend>
             <label className={`${styles.option} ${styles.auto}`}>
               <input
@@ -123,35 +134,37 @@ export function ThemePicker({
               </span>
               <Tick />
             </label>
-            {selectableThemeGroups().map((group) => (
-              <div
-                key={group.id}
-                role="group"
-                aria-labelledby={`${name}-${group.id}`}
-                className={styles.group}
-              >
-                <h3 id={`${name}-${group.id}`} className="label">
-                  {t(`group.${group.id}`)}
-                </h3>
-                <div className={styles.options}>
-                  {group.themes.map((item) => (
-                    <label key={item} className={styles.option}>
-                      <input
-                        type="radio"
-                        name={name}
-                        checked={choice === item}
-                        onChange={() => select(item)}
-                      />
-                      <ThemeSwatch theme={item} />
-                      <span className={styles.optionName}>
-                        {t(`name.${item}`)}
-                      </span>
-                      <Tick />
-                    </label>
-                  ))}
+            <div className={styles.groups}>
+              {selectableThemeGroups().map((group) => (
+                <div
+                  key={group.id}
+                  role="group"
+                  aria-labelledby={`${name}-${group.id}`}
+                  className={styles.group}
+                >
+                  <h3 id={`${name}-${group.id}`} className="label">
+                    {t(`group.${group.id}`)}
+                  </h3>
+                  <div className={styles.options}>
+                    {group.themes.map((item) => (
+                      <label key={item} className={styles.option}>
+                        <input
+                          type="radio"
+                          name={name}
+                          checked={choice === item}
+                          onChange={() => select(item)}
+                        />
+                        <ThemeSwatch theme={item} />
+                        <span className={styles.optionName}>
+                          {t(`name.${item}`)}
+                        </span>
+                        <Tick />
+                      </label>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
             <p className="sm muted">{t('scope')}</p>
           </fieldset>
         </Dialog>
