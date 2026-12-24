@@ -82,7 +82,7 @@ Staging dùng địa chỉ gửi riêng để nhìn hộp thư là phân biệt 
 
 Làm cho từng dự án (dev, staging, release):
 
-1. **Authentication → Emails → SMTP Settings:** bật Custom SMTP, điền host, cổng, tài khoản, mật khẩu, tên người gửi "Classail", địa chỉ gửi theo bảng ở mục 2a.
+1. **Authentication → Emails → SMTP Settings:** bật Custom SMTP, điền host, cổng, tài khoản, mật khẩu, tên người gửi và địa chỉ gửi theo bảng ở mục 2a.
 2. **Authentication → Rate Limits:** tăng giới hạn email mỗi giờ (production ví dụ 100, staging ví dụ 20) sau khi bật SMTP riêng.
 3. **Authentication → URL Configuration:** Site URL là địa chỉ web; Redirect URLs thêm `<địa chỉ web>/**`. Supabase chỉ nhận `redirectTo` có trong danh sách này, so khớp cả đường dẫn, nên chỉ có `<địa chỉ web>/` là chưa đủ. Các đường dẫn đang dùng:
    - `/activate/{token}`: email kích hoạt (API, mẫu Invite user và Magic link);
