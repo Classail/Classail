@@ -19,7 +19,7 @@ export const gLti = defineMessages(
         text: 'Bạn vừa mở một bài từ LMS. Đăng nhập xong bài tự mở.',
         login: 'Đăng nhập',
         register: 'Tạo tài khoản',
-        hint: 'Dùng email nào cũng được. Lần đầu, Classail hỏi bạn trước khi nối với tài khoản trên LMS.',
+        hint: 'Đã có tài khoản Classail cùng email với LMS thì dùng tài khoản đó. Lần đầu, Classail hỏi bạn trước khi nối.',
       },
       confirm: {
         title: 'Hai tài khoản này đều là của bạn?',
@@ -36,7 +36,7 @@ export const gLti = defineMessages(
         hint: 'Tên trên {lms} không phải bạn? Đóng trang này và đăng nhập lại {lms}.',
       },
       mismatch: {
-        title: 'Bài này đã nối với tài khoản Classail khác',
+        title: 'Chưa đúng tài khoản Classail',
         signedIn: 'Đang đăng nhập Classail',
         hint: 'Tên trên LMS không phải bạn? Đăng nhập lại LMS rồi mở lại hoạt động.',
         login: 'Đăng nhập tài khoản khác',
@@ -80,7 +80,7 @@ export const gLti = defineMessages(
         text: 'You just opened an assignment from your LMS. It opens as soon as you sign in.',
         login: 'Sign in',
         register: 'Create an account',
-        hint: 'Any email works. The first time, Classail asks before linking your LMS account.',
+        hint: 'If you already have a Classail account with your LMS email, use it. The first time, Classail asks before linking.',
       },
       confirm: {
         title: 'Are both of these accounts yours?',
@@ -97,7 +97,7 @@ export const gLti = defineMessages(
         hint: 'Not your name on {lms}? Close this page and sign in to {lms} again.',
       },
       mismatch: {
-        title: 'This is linked to another Classail account',
+        title: 'Wrong Classail account',
         signedIn: 'Signed in to Classail as',
         hint: 'Not your name on the LMS? Sign in to the LMS again, then reopen the activity.',
         login: 'Sign in with another account',

@@ -30,7 +30,20 @@ const accountSelect = {
   email: true,
   name: true,
   deletedAt: true,
+  kind: true,
+  isPlatformAdmin: true,
 } as const;
+
+const toAccountRow = ({
+  kind,
+  isPlatformAdmin,
+  ...row
+}: Prisma.AccountGetPayload<{
+  select: typeof accountSelect;
+}>): LtiAccountRow => ({
+  ...row,
+  admin: kind === 'ORG_ADMIN' || isPlatformAdmin,
+});
 
 /** Cài đặt LtiRepository bằng Prisma (F95). */
 @Injectable()
@@ -260,14 +273,15 @@ export class LtiPrismaRepository implements LtiRepository {
       where: { platformId_sub: { platformId, sub } },
       select: { account: { select: accountSelect } },
     });
-    return link?.account ?? null;
+    return link ? toAccountRow(link.account) : null;
   }
 
   async findAccountByEmail(email: string): Promise<LtiAccountRow | null> {
-    return this.db.account.findUnique({
+    const account = await this.db.account.findUnique({
       where: { email },
       select: accountSelect,
     });
+    return account ? toAccountRow(account) : null;
   }
 
   async linkUser(

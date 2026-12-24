@@ -113,7 +113,7 @@ export interface LtiLaunch {
   lineitem: string | null;
 }
 
-/** Phần của lần mở cần để vào bài hoặc chọn nội dung; LMS tự khai báo lưu tạm phần này (LAUNCH) tới khi người mở đăng nhập. */
+/** Phần của lần mở cần để vào bài hoặc chọn nội dung; lưu tạm (LAUNCH) khi người mở phải tự đăng nhập và xác nhận. */
 type LaunchEntry = Pick<
   LtiLaunch,
   | 'deploymentId'
@@ -125,7 +125,11 @@ type LaunchEntry = Pick<
   | 'contextId'
   | 'contextTitle'
   | 'lineitem'
-> & { assignmentId: string | null };
+> & {
+  assignmentId: string | null;
+  /** LMS Đã xác minh: tài khoản trùng email LMS gửi, chỉ tài khoản này được nối. null với LMS Tự khai báo. */
+  accountId: string | null;
+};
 
 interface StateData {
   nonce: string;
@@ -166,6 +170,12 @@ const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
  */
 const publicOnly = (p: LtiPlatformRow) => p.ownerId !== null;
 
+const adminNotFromLms = () =>
+  new AppError(
+    'REGULAR_ACCOUNT_ONLY',
+    'Tài khoản quản trị không mở được bài từ LMS. Dùng một tài khoản Classail thường.',
+  );
+
 const isOn = (p: LtiPlatformRow) => p.enabled && !p.lockedAt;
 
 /** Email thuộc một trong các tên miền (kể cả tên miền con): x@fit.hcmus.edu.vn thuộc hcmus.edu.vn, x@evilhcmus.edu.vn thì không. */
@@ -188,7 +198,10 @@ export function emailInDomains(email: string, domains: string[]): boolean {
  *   bảng mục 2.4 của báo cáo; state dùng một lần (lưu ở lti_sessions, xoá khi đọc).
  * - LMS Đã xác minh, ghép tài khoản: (nền tảng, sub) đã ghép thì dùng luôn; không thì theo email, chỉ email thuộc tên
  *   miền đã khai báo của nền tảng (kể cả tên miền con), khớp nguyên văn. Chưa có tài khoản mà có Supabase thì tạo người
- *   dùng đã xác minh email (user_metadata.created_via = lti). Không có email: báo LMS chưa chia sẻ email.
+ *   dùng đã xác minh email (user_metadata.created_via = lti) và vào thẳng. Không có email: báo LMS chưa chia sẻ email.
+ * - LMS Đã xác minh, email trùng tài khoản có sẵn mà chưa ghép: không cấp phiên. Người mở tự đăng nhập đúng tài khoản đó
+ *   rồi xác nhận nối một lần (previewLaunch, openLaunch); tài khoản khác thì 409 LTI_ACCOUNT_MISMATCH. Tài khoản quản trị
+ *   tổ chức, quản trị nền tảng không nối và không được cấp phiên (RB-19).
  * - LMS Tự khai báo không được tin về danh tính (RB-137): không cấp phiên, không tạo tài khoản, không đọc email. Launch chỉ
  *   lưu tạm lần mở; người mở tự đăng nhập Classail rồi xác nhận nối lần đầu (previewLaunch, openLaunch). `sub` đã nối với
  *   tài khoản khác tài khoản đang đăng nhập, hoặc tài khoản đang đăng nhập đã nối với `sub` khác: 409 LTI_ACCOUNT_MISMATCH.
@@ -515,11 +528,20 @@ export class LtiService {
         launch.custom['aquora_assignment'] ??
         launch.custom['assignment_id'] ??
         null,
+      accountId: null,
     };
     if (platform.status !== 'VERIFIED')
       return this.issueCode(platform, 'LAUNCH', entry, LAUNCH_TTL_MS);
 
-    const account = await this.accountFor(launch);
+    const { account, trusted } = await this.accountFor(launch);
+    if (!trusted)
+      return this.issueCode(
+        platform,
+        'LAUNCH',
+        { ...entry, accountId: account.id },
+        LAUNCH_TTL_MS,
+      );
+    if (account.admin) throw adminNotFromLms();
     await this.repo.linkUser(platform.id, launch.sub, account.id);
     const destination = await this.enter(platform, entry, account);
     return this.issueCode(
@@ -645,11 +667,16 @@ export class LtiService {
     await this.repo.addClassMember(classId, accountId, this.clock.now());
   }
 
-  /** Ghép tài khoản Classail: (nền tảng, sub) đã ghép, rồi theo email thuộc tên miền của nền tảng, rồi tạo mới. */
-  private async accountFor(launch: LtiLaunch): Promise<LtiAccountRow> {
+  /**
+   * Tài khoản Classail của người mở: (nền tảng, sub) đã ghép, rồi theo email thuộc tên miền của nền tảng, rồi tạo mới.
+   * `trusted` false: tài khoản có sẵn chỉ trùng email, chủ tài khoản phải tự đăng nhập và xác nhận trước khi ghép.
+   */
+  private async accountFor(
+    launch: LtiLaunch,
+  ): Promise<{ account: LtiAccountRow; trusted: boolean }> {
     const { platform } = launch;
     const linked = await this.repo.findLinkedAccount(platform.id, launch.sub);
-    if (linked && !linked.deletedAt) return linked;
+    if (linked && !linked.deletedAt) return { account: linked, trusted: true };
 
     if (!launch.email)
       throw new AppError(
@@ -668,22 +695,23 @@ export class LtiService {
         'NOT_FOUND',
         'Tài khoản Classail trùng email của bạn đã bị xoá.',
       );
-    if (account) return account;
+    if (account) return { account, trusted: false };
     if (!this.supabase.isConfigured)
       throw new AppError(
         'NOT_FOUND',
         'Chưa có tài khoản Classail trùng email của bạn, và máy chủ chưa nối Supabase để tạo tài khoản.',
       );
+    let createdId: string | null = null;
     try {
-      const id = await this.supabase.createUser({
+      createdId = await this.supabase.createUser({
         email,
         name: launch.name?.trim() || email.split('@')[0],
         emailConfirmed: true,
         metadata: { created_via: LTI_CREATED_VIA, lti_platform: platform.id },
       });
-      this.logger.log(`Tạo tài khoản từ ${platform.name}: ${id}`);
+      this.logger.log(`Tạo tài khoản từ ${platform.name}: ${createdId}`);
     } catch (e) {
-      // Hai launch cùng lúc của cùng người: lần sau gặp "đã có email" thì đọc lại.
+      // Email vừa có người đăng ký, hoặc hai launch cùng lúc: đọc lại và coi như tài khoản có sẵn.
       this.logger.warn(`Không tạo được tài khoản: ${(e as Error).message}`);
     }
     account = await this.repo.findAccountByEmail(email);
@@ -692,7 +720,7 @@ export class LtiService {
         'NOT_FOUND',
         'Không tạo được tài khoản Classail cho email của bạn. Thử lại sau.',
       );
-    return account;
+    return { account, trusted: account.id === createdId };
   }
 
   /** Giảng viên bấm chọn nội dung khi thêm hoạt động: lưu phiên chọn 30 phút rồi mở trang /lti/deep-link. */
@@ -765,8 +793,9 @@ export class LtiService {
   }
 
   /**
-   * Lần mở từ LMS tự khai báo, đã đối chiếu với tài khoản đang đăng nhập (RB-137, AC-71). Mã hết hạn trả NOT_FOUND chứ
-   * không phải 401: phiên Classail của người gọi vẫn đúng.
+   * Lần mở chờ xác nhận, đã đối chiếu với tài khoản đang đăng nhập (RB-137, AC-71). Mã hết hạn trả NOT_FOUND chứ không
+   * phải 401: phiên Classail của người gọi vẫn đúng. LMS Đã xác minh cấp phiên theo ghép, nên chỉ ghép đúng tài khoản
+   * trùng email LMS gửi: mã mở của người này đưa cho người khác bấm không nối được.
    */
   private async launchFor(user: AuthUser, code: string) {
     await this.ready();
@@ -778,13 +807,21 @@ export class LtiService {
       throw new AppError('NOT_FOUND', EXPIRED_LAUNCH);
     const platform = await this.platformById(session.platformId);
     const entry = session.data as LaunchEntry;
+    const verified = platform.status === 'VERIFIED';
+    if (verified && user.isPlatformAdmin) throw adminNotFromLms();
+    if (verified && entry.accountId !== user.id)
+      throw new AppError(
+        'LTI_ACCOUNT_MISMATCH',
+        `Đăng nhập tài khoản Classail có cùng email với tài khoản ${platform.name} của bạn, rồi mở lại hoạt động.`,
+      );
     const linked = await this.repo.findLinkedAccount(platform.id, entry.sub);
     if (linked && linked.id !== user.id)
       throw new AppError(
         'LTI_ACCOUNT_MISMATCH',
         `Người dùng này trên ${platform.name} đã nối với một tài khoản Classail khác. Đăng nhập đúng tài khoản đó rồi mở lại.`,
       );
-    if (!linked) {
+    // LMS Đã xác minh gửi đúng email của tài khoản này: người dùng được tạo lại trên LMS (sub mới) nối thêm được.
+    if (!linked && !verified) {
       const sub = await this.repo.findLinkedSub(platform.id, user.id);
       if (sub !== null)
         throw new AppError(
