@@ -65,6 +65,9 @@ export const ERROR_CODES = [
   'PLAN_INACTIVE',
   'PLAN_LIMIT_REACHED',
   'PLAN_READ_ONLY',
+  // Gói cá nhân (RB-125, RB-134): tính năng cần gói Pro; lớp hết chỗ theo gói của chủ lớp
+  'PLAN_FEATURE_REQUIRED',
+  'CLASS_FULL',
   'NOTICE_NOT_FOUND',
   // Tích hợp LMS qua LTI (F95)
   'LTI_DISABLED',

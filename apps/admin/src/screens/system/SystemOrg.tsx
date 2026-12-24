@@ -537,7 +537,9 @@ function AssignDialog({
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<AssignErrors>({});
   const [busy, setBusy] = useState(false);
-  const active = (plans.data ?? []).filter((p) => p.active);
+  const active = (plans.data ?? []).filter(
+    (p) => p.active && p.kind === 'ORGANIZATION',
+  );
 
   const submit = async () => {
     const errs: AssignErrors = {};

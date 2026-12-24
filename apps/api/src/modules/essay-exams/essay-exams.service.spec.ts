@@ -1,6 +1,8 @@
 import { Test } from '@nestjs/testing';
+import { AppError } from '../../common/errors/app-error';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { PlansService } from '../platform-system/plans.service';
 import type { EssayQuestionDto } from './essay-exams.dto';
 import { PAPER_SHEET_IMAGE_STORE } from '../paper-exams/paper-exams.image-store';
 import { EssayGradingQueue } from './essay-exams.grading';
@@ -127,6 +129,10 @@ async function setup() {
   };
   const grading = { enqueue: jest.fn() };
   const pdf = { render: jest.fn().mockResolvedValue(Buffer.from('%PDF')) };
+  // Gói của chỗ chứa (RB-134): mặc định có đủ tính năng; test chặn đặt mockRejectedValue.
+  const plans = {
+    requireFeature: jest.fn().mockResolvedValue(undefined),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       EssayExamsService,
@@ -137,6 +143,7 @@ async function setup() {
       { provide: PAPER_SHEET_IMAGE_STORE, useValue: images },
       { provide: EssayGradingQueue, useValue: grading },
       { provide: ClockService, useValue: { now: () => NOW } },
+      { provide: PlansService, useValue: plans },
     ],
   }).compile();
   return {
@@ -146,6 +153,7 @@ async function setup() {
     reader,
     images,
     grading,
+    plans,
   };
 }
 
@@ -188,6 +196,26 @@ describe('EssayExamsService', () => {
           pageCount: 2,
         }),
       );
+    });
+
+    it('gói của chỗ chứa lớp không có Kiểm tra giấy thì PLAN_FEATURE_REQUIRED (RB-134)', async () => {
+      const { service, repo, plans } = await setup();
+      repo.findClassById.mockResolvedValue(classroom());
+      plans.requireFeature.mockRejectedValueOnce(
+        new AppError('PLAN_FEATURE_REQUIRED', 'Cần gói Cá nhân Pro.'),
+      );
+      await expect(
+        service.create(HA, {
+          classId: CLASS_ID,
+          title: 'Bài',
+          questions: [question()],
+        }),
+      ).rejects.toMatchObject({ code: 'PLAN_FEATURE_REQUIRED' });
+      expect(plans.requireFeature).toHaveBeenCalledWith(
+        (classroom() as { orgId: string }).orgId,
+        'PAPER_EXAMS',
+      );
+      expect(repo.createExam).not.toHaveBeenCalled();
     });
 
     it('lớp của giảng viên khác thì NOT_OWNER; lớp lưu trữ thì CLASS_ARCHIVED', async () => {

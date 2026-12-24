@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PlatformSystemModule } from '../platform-system/platform-system.module';
 import { AccountsController } from './accounts.controller';
 import { AccountsPolicy } from './accounts.policy';
 import { AccountsPrismaRepository } from './accounts.prisma-repository';
@@ -7,6 +8,7 @@ import { AccountsService } from './accounts.service';
 
 // ClockService, PrismaService, SupabaseAdminService đến từ mô-đun @Global() ở infrastructure, không cần import.
 @Module({
+  imports: [PlatformSystemModule],
   controllers: [AccountsController],
   providers: [
     AccountsService,

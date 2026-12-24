@@ -70,9 +70,12 @@ export const ERROR_MESSAGES_EN: Record<
     'A plan with this code already exists. Choose another code.',
   PLAN_INACTIVE: "This plan is no longer offered and can't be assigned.",
   PLAN_LIMIT_REACHED:
-    'The plan limit has been reached. Ask an admin to upgrade.',
+    'The plan limit has been reached. Archive or finish something you no longer need, or upgrade the plan.',
   PLAN_READ_ONLY:
     "The plan has expired. You can view data but can't create anything new.",
+  PLAN_FEATURE_REQUIRED: 'This feature needs the Personal Pro plan.',
+  CLASS_FULL:
+    "This class is full on its owner's plan. Let the class owner know.",
   NOTICE_NOT_FOUND: "We couldn't find this notice.",
   LTI_DISABLED: 'The LMS integration is turned off.',
   LTI_PLATFORM_NOT_FOUND: "We couldn't find this LMS.",

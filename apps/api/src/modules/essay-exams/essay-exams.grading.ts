@@ -20,6 +20,7 @@ import {
   PAPER_SHEET_IMAGE_STORE,
   type PaperSheetImageStore,
 } from '../paper-exams/paper-exams.image-store';
+import { PlansService } from '../platform-system/plans.service';
 import {
   ESSAY_GRADER,
   EssayGraderError,
@@ -83,6 +84,7 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
     private readonly images: PaperSheetImageStore,
     private readonly clock: ClockService,
     config: ConfigService<Env, true>,
+    private readonly plans: PlansService,
     @Optional() private readonly events?: EventEmitter2,
   ) {
     this.budgetExam =
@@ -167,6 +169,8 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
    * Gợi ý mọi câu chưa có điểm AI của một bài làm, rồi chuyển bài sang NEEDS_REVIEW.
    * Quy tắc:
    * - AI tắt cho bài (NFR-14) hoặc chưa cấu hình khoá: mọi câu "Cần chấm tay" lý do AI_DISABLED (RB-79), không gọi AI.
+   * - Gói của chỗ chứa lớp không có AI_GRADING thì như AI tắt (AI_DISABLED, RB-134); hết lượt AI của tháng theo gói thì
+   *   như chạm hạn mức chi phí tháng (BUDGET, RB-117, RB-125). Kiểm trước mỗi lần gọi.
    * - Trước mỗi lần gọi: tổng chi phí của bài hoặc của tháng (từ đầu tháng giờ Việt Nam) chạm hạn mức thì dừng, câu
    *   còn lại chấm tay lý do BUDGET, báo chủ bài một thông báo (mỗi bài tối đa một lần mỗi tháng) (RB-81). Hai bài làm
    *   chạy song song có thể vượt hạn mức tối đa CONCURRENCY lần gọi.
@@ -206,7 +210,10 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
       if (!script || script.status !== 'AI_PENDING') return;
       const todo = waiting(script, tried);
       if (!todo.length) break;
-      if (!script.exam.aiEnabled) {
+      const access = await this.plans.aiGradingAccess(
+        script.exam.classroom.orgId,
+      );
+      if (!script.exam.aiEnabled || access === 'NO_FEATURE') {
         await this.repo.markManual(
           todo.map((a) => a.id),
           'AI_DISABLED',
@@ -214,7 +221,8 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
         todo.forEach((a) => done.add(a.id));
         break;
       }
-      const over = await this.overBudget(script.exam.id);
+      const over =
+        access === 'NO_QUOTA' ? 'MONTH' : await this.overBudget(script.exam.id);
       if (over) {
         this.logger.warn(
           `Chạm hạn mức chi phí AI (${over}) ở bài ${script.exam.id}; ${todo.length} câu chuyển chấm tay`,

@@ -1,5 +1,6 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
+import { PLAN_FEATURES } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { EVENTS } from '../../common/events';
@@ -20,6 +21,7 @@ import { PlansService, vnMonthStart } from './plans.service';
 const NOW = new Date('2026-12-07T03:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
 const ORG_ID = '0a000000-0000-4000-8000-000000000001';
+const SPACE_ID = '0b000000-0000-4000-8000-000000000001';
 const OPS: AuthUser = {
   kind: 'REGULAR',
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -46,6 +48,9 @@ const plan = (patch: Partial<Plan> = {}): Plan => ({
   maxClasses: 50,
   maxConcurrentLive: 5,
   aiCallsPerMonth: 2000,
+  maxLms: 0,
+  kind: 'ORGANIZATION',
+  features: [...PLAN_FEATURES],
   priceNote: null,
   active: true,
   createdAt: NOW,
@@ -66,6 +71,7 @@ const row = (p: Plan, orgCount = 0): PlanRow => ({ ...p, orgCount });
 
 const org = (p: Plan | null, planExpiresAt: Date | null = null) => ({
   id: ORG_ID,
+  kind: 'ENTERPRISE' as const,
   planId: p?.id ?? null,
   planExpiresAt,
   plan: p,
@@ -91,6 +97,13 @@ function fakeRepo(): jest.Mocked<PlansRepository> {
     addSubscription: jest.fn(),
     applyDueSubscription: jest.fn().mockResolvedValue(undefined),
     usageCounts: jest.fn().mockResolvedValue(usage()),
+    findAccount: jest.fn(),
+    findPersonalSpace: jest.fn().mockResolvedValue(null),
+    ensurePersonalSpace: jest.fn().mockResolvedValue(SPACE_ID),
+    listOrgsTaughtBy: jest.fn().mockResolvedValue([]),
+    countNewLearners: jest.fn((_org: string, ids: string[]) =>
+      Promise.resolve(ids.length),
+    ),
   };
 }
 
@@ -173,10 +186,13 @@ describe('PlansService (F69, RB-117)', () => {
       code: 'csc-khoa',
       name: 'Khoa CNTT',
       description: null,
+      kind: 'ORGANIZATION',
+      features: [...PLAN_FEATURES],
       maxMembers: 300,
       maxClasses: 60,
       maxConcurrentLive: 6,
       aiCallsPerMonth: 0,
+      maxLms: 0,
       priceNote: null,
     });
     expect(view.id).toBe('p-new');
@@ -429,7 +445,7 @@ describe('PlansService (F69, RB-117)', () => {
     repo.findOrg.mockResolvedValue(org(TRIAL, expiresAt));
     const u = await service.usageOf(ORG_ID);
     expect(repo.usageCounts).toHaveBeenCalledWith(
-      ORG_ID,
+      expect.objectContaining({ id: ORG_ID, kind: 'ENTERPRISE' }),
       NOW,
       vnMonthStart(NOW),
     );
@@ -444,6 +460,7 @@ describe('PlansService (F69, RB-117)', () => {
         maxClasses: 10,
         maxConcurrentLive: 2,
         aiCallsPerMonth: 200,
+        maxLms: 0,
       },
       used: usage(),
     });
@@ -459,5 +476,311 @@ describe('PlansService (F69, RB-117)', () => {
     expect(vnMonthStart(new Date('2026-11-30T18:00:00.000Z'))).toEqual(
       new Date('2026-11-30T17:00:00.000Z'),
     );
+  });
+});
+
+// F75: gói cá nhân (BR-40, RB-125, RB-126, RB-134).
+describe('PlansService: gói cá nhân', () => {
+  const ACCOUNT = '0c000000-0000-4000-8000-000000000001';
+  const FREE = plan({
+    id: 'a0000000-0000-4000-8000-000000000011',
+    code: 'personal-free',
+    name: 'Miễn phí',
+    kind: 'PERSONAL',
+    features: [],
+    maxMembers: 50,
+    maxClasses: 3,
+    maxConcurrentLive: 0,
+    aiCallsPerMonth: 0,
+  });
+  const PRO = plan({
+    id: 'a0000000-0000-4000-8000-000000000012',
+    code: 'personal-pro',
+    name: 'Cá nhân Pro',
+    kind: 'PERSONAL',
+    maxMembers: 500,
+    maxClasses: 30,
+    maxConcurrentLive: 3,
+    aiCallsPerMonth: 500,
+    maxLms: 3,
+  });
+  const space = (p: Plan | null, planExpiresAt: Date | null = null) => ({
+    ...org(p, planExpiresAt),
+    id: SPACE_ID,
+    kind: 'PERSONAL' as const,
+  });
+  const expiredDays = (days: number) => new Date(NOW.getTime() - days * DAY);
+
+  beforeEach(() => {
+    repo.findPlanByCode.mockImplementation(async (code) =>
+      code === 'personal-free' ? FREE : STANDARD,
+    );
+    repo.findOrg.mockImplementation(async (id) =>
+      id === SPACE_ID ? space(null) : org(STANDARD),
+    );
+    repo.usageCounts.mockResolvedValue(
+      usage({ members: 49, classes: 3, aiCallsThisMonth: 0 }),
+    );
+  });
+
+  it('chưa gán gói thì dùng Miễn phí: chặn mọi tính năng Pro, lớp thứ 4 báo hạn mức 3 lớp (RB-125, AC-60, AC-61)', async () => {
+    for (const feature of PLAN_FEATURES)
+      await expectCode(
+        service.requireFeature(SPACE_ID, feature, 'read'),
+        'PLAN_FEATURE_REQUIRED',
+      );
+    const cls = service.assertCanCreate(SPACE_ID, 'class');
+    await expectCode(cls, 'PLAN_LIMIT_REACHED');
+    await expect(cls).rejects.toMatchObject({
+      detail: expect.stringContaining('Gói Miễn phí cho tối đa 3 lớp'),
+    });
+    await expect(service.defaultClassKind(SPACE_ID)).resolves.toBe('GROUP');
+  });
+
+  it('có Cá nhân Pro thì mở mọi tính năng và hạn mức Pro, cả trong 7 ngày ân hạn (RB-126)', async () => {
+    for (const expiresAt of [null, expiredDays(6)]) {
+      repo.findOrg.mockResolvedValue(space(PRO, expiresAt));
+      for (const feature of PLAN_FEATURES)
+        await expect(
+          service.requireFeature(SPACE_ID, feature),
+        ).resolves.toBeUndefined();
+      await expect(
+        service.assertCanCreate(SPACE_ID, 'class'),
+      ).resolves.toBeUndefined();
+      await expect(service.defaultClassKind(SPACE_ID)).resolves.toBe('CLASS');
+    }
+  });
+
+  it('hết 7 ngày ân hạn thì về Miễn phí: chỉ xem được bảng điểm, vẫn giao bài, không bao giờ PLAN_READ_ONLY (RB-126, AC-61)', async () => {
+    repo.findOrg.mockResolvedValue(space(PRO, expiredDays(8)));
+    await expect(
+      service.requireFeature(SPACE_ID, 'GRADEBOOK', 'read'),
+    ).resolves.toBeUndefined();
+    await expectCode(
+      service.requireFeature(SPACE_ID, 'GRADEBOOK'),
+      'PLAN_FEATURE_REQUIRED',
+    );
+    await expectCode(
+      service.requireFeature(SPACE_ID, 'ROSTER_IMPORT', 'read'),
+      'PLAN_FEATURE_REQUIRED',
+    );
+    await expect(
+      service.assertCanCreate(SPACE_ID, 'class', 0),
+    ).resolves.toBeUndefined();
+    await expectCode(
+      service.assertCanCreate(SPACE_ID, 'class'),
+      'PLAN_LIMIT_REACHED',
+    );
+  });
+
+  it('người học: chỉ tính người mới của chủ lớp; chủ nhận PLAN_LIMIT_REACHED, người học nhận CLASS_FULL (RB-125)', async () => {
+    // Đang có 49 trên 50.
+    await expect(
+      service.assertCanAddLearners(SPACE_ID, { accountIds: ['a'] }),
+    ).resolves.toBeUndefined();
+    await expectCode(
+      service.assertCanAddLearners(SPACE_ID, {
+        accountIds: ['a'],
+        newPeople: 1,
+      }),
+      'PLAN_LIMIT_REACHED',
+    );
+    repo.usageCounts.mockResolvedValue(usage({ members: 50 }));
+    await expectCode(
+      service.assertCanAddLearners(SPACE_ID, { accountIds: ['a'] }, 'learner'),
+      'CLASS_FULL',
+    );
+    // Đã học lớp khác của cùng chủ thì vào được dù đang đủ người.
+    repo.countNewLearners.mockResolvedValue(0);
+    await expect(
+      service.assertCanAddLearners(SPACE_ID, { accountIds: ['a'] }, 'learner'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('lớp của tổ chức không áp hạn mức người học cá nhân; tính năng theo gói tổ chức (RB-135)', async () => {
+    repo.usageCounts.mockResolvedValue(usage({ members: 9999 }));
+    await expect(
+      service.assertCanAddLearners(ORG_ID, { accountIds: ['a'] }),
+    ).resolves.toBeUndefined();
+    await expect(
+      service.requireFeature(ORG_ID, 'GRADEBOOK'),
+    ).resolves.toBeUndefined();
+    repo.findOrg.mockResolvedValue(org(plan({ features: [] })));
+    await expectCode(
+      service.requireFeature(ORG_ID, 'GRADEBOOK'),
+      'PLAN_FEATURE_REQUIRED',
+    );
+  });
+
+  it('tính năng theo tài khoản: gói cá nhân, hoặc tổ chức còn lớp và gói còn hạn (RB-135)', async () => {
+    await expectCode(
+      service.requireAccountFeature(ACCOUNT, 'GAMES'),
+      'PLAN_FEATURE_REQUIRED',
+    );
+    expect(repo.ensurePersonalSpace).not.toHaveBeenCalled();
+
+    repo.listOrgsTaughtBy.mockResolvedValue([ORG_ID]);
+    await expect(
+      service.requireAccountFeature(ACCOUNT, 'GAMES'),
+    ).resolves.toBeUndefined();
+    await expectCode(
+      service.requireAccountFeature(ACCOUNT, 'SUBJECTS', true),
+      'PLAN_FEATURE_REQUIRED',
+    );
+    repo.findOrg.mockResolvedValue(org(STANDARD, expiredDays(8)));
+    await expectCode(
+      service.requireAccountFeature(ACCOUNT, 'GAMES'),
+      'PLAN_FEATURE_REQUIRED',
+    );
+
+    repo.listOrgsTaughtBy.mockResolvedValue([]);
+    repo.findPersonalSpace.mockResolvedValue(SPACE_ID);
+    repo.findOrg.mockResolvedValue(space(PRO));
+    await expect(
+      service.requireAccountFeature(ACCOUNT, 'SUBJECTS', true),
+    ).resolves.toBeUndefined();
+  });
+
+  it('lượt AI: gói không có AI, còn lượt, hết lượt của tháng (RB-117, RB-134)', async () => {
+    await expect(service.aiGradingAccess(SPACE_ID)).resolves.toBe('NO_FEATURE');
+    repo.findOrg.mockResolvedValue(space(PRO));
+    repo.usageCounts.mockResolvedValue(usage({ aiCallsThisMonth: 499 }));
+    await expect(service.aiGradingAccess(SPACE_ID)).resolves.toBe('OK');
+    repo.usageCounts.mockResolvedValue(usage({ aiCallsThisMonth: 500 }));
+    await expect(service.aiGradingAccess(SPACE_ID)).resolves.toBe('NO_QUOTA');
+  });
+
+  it('myPlan: chưa có không gian là Miễn phí chưa dùng gì; Pro hết ân hạn ghi gói đã gán và tính năng chỉ xem', async () => {
+    await expect(service.myPlan(ACCOUNT)).resolves.toMatchObject({
+      code: 'personal-free',
+      state: 'NONE',
+      assignedPlanName: null,
+      features: [],
+      limits: { maxClasses: 3, maxLearners: 50, maxLms: 0 },
+      used: { classes: 0, learners: 0 },
+    });
+    expect(repo.usageCounts).not.toHaveBeenCalled();
+    expect(repo.ensurePersonalSpace).not.toHaveBeenCalled();
+
+    repo.findPersonalSpace.mockResolvedValue(SPACE_ID);
+    const expiresAt = expiredDays(8);
+    repo.findOrg.mockResolvedValue(space(PRO, expiresAt));
+    await expect(service.myPlan(ACCOUNT)).resolves.toMatchObject({
+      code: 'personal-free',
+      name: 'Miễn phí',
+      state: 'READ_ONLY',
+      assignedPlanName: 'Cá nhân Pro',
+      expiresAt: expiresAt.toISOString(),
+      features: [],
+      readOnlyFeatures: ['GRADEBOOK'],
+      used: { classes: 3, learners: 49 },
+    });
+
+    repo.findOrg.mockResolvedValue(
+      space(PRO, new Date(NOW.getTime() + 3 * DAY)),
+    );
+    await expect(service.myPlan(ACCOUNT)).resolves.toMatchObject({
+      code: 'personal-pro',
+      state: 'EXPIRING',
+      features: [...PLAN_FEATURES],
+      readOnlyFeatures: [],
+    });
+  });
+
+  it('database chưa có gói Miễn phí thì vẫn dùng hạn mức mặc định, không mở tính năng nào', async () => {
+    repo.findPlanByCode.mockResolvedValue(null);
+    await expect(service.myPlan(ACCOUNT)).resolves.toMatchObject({
+      code: 'personal-free',
+      features: [],
+      limits: { maxClasses: 3, maxLearners: 50 },
+    });
+  });
+
+  describe('gán gói cho tài khoản', () => {
+    const dto = {
+      planId: PRO.id,
+      startsAt: NOW.toISOString(),
+      expiresAt: null,
+    };
+    beforeEach(() => {
+      repo.findPlan.mockResolvedValue(row(PRO));
+      repo.findAccount.mockResolvedValue({
+        id: ACCOUNT,
+        name: 'Nguyễn Thu Hà',
+        kind: 'REGULAR',
+      });
+      repo.addSubscription.mockResolvedValue({
+        id: 'sub',
+        planId: PRO.id,
+        startsAt: NOW,
+        expiresAt: null,
+        note: null,
+        createdAt: NOW,
+        plan: { name: PRO.name },
+        createdBy: { name: OPS.name },
+      } as unknown as SubscriptionRow);
+    });
+
+    it('chỉ quản trị nền tảng; tạo không gian cá nhân, ghi lịch sử và nhật ký account.plan_assign', async () => {
+      await expectCode(
+        service.assignPersonalPlan(ORG_ADMIN, ACCOUNT, dto),
+        'PLATFORM_ADMIN_ONLY',
+      );
+      await expect(
+        service.assignPersonalPlan(OPS, ACCOUNT, dto),
+      ).resolves.toMatchObject({ planName: 'Cá nhân Pro' });
+      expect(repo.addSubscription).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orgId: SPACE_ID,
+          planId: PRO.id,
+          expiresAt: null,
+          createdById: OPS.id,
+        }),
+      );
+      expect(auditCalls()).toEqual([
+        [
+          EVENTS.auditAction,
+          {
+            actorId: OPS.id,
+            action: 'account.plan_assign',
+            targetId: ACCOUNT,
+            orgId: null,
+          },
+        ],
+      ]);
+    });
+
+    it('sai loại gói, tài khoản quản trị tổ chức, tài khoản không có thì từ chối, không tạo không gian (DR-36)', async () => {
+      repo.findPlan.mockResolvedValue(row(STANDARD));
+      await expectCode(
+        service.assignPersonalPlan(OPS, ACCOUNT, dto),
+        'VALIDATION_FAILED',
+      );
+      repo.findPlan.mockResolvedValue(row(PRO));
+      await expectCode(
+        service.assignPlan(OPS, ORG_ID, dto),
+        'VALIDATION_FAILED',
+      );
+      await expectCode(
+        service.assignPlan(OPS, SPACE_ID, dto),
+        'ORGANIZATION_NOT_FOUND',
+      );
+      repo.findAccount.mockResolvedValue({
+        id: ACCOUNT,
+        name: 'Lê Quang Vinh',
+        kind: 'ORG_ADMIN',
+      });
+      await expectCode(
+        service.assignPersonalPlan(OPS, ACCOUNT, dto),
+        'VALIDATION_FAILED',
+      );
+      repo.findAccount.mockResolvedValue(null);
+      await expectCode(
+        service.assignPersonalPlan(OPS, ACCOUNT, dto),
+        'ACCOUNT_NOT_FOUND',
+      );
+      expect(repo.ensurePersonalSpace).not.toHaveBeenCalled();
+      expect(repo.addSubscription).not.toHaveBeenCalled();
+    });
   });
 });

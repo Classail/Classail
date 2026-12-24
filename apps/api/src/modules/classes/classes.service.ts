@@ -177,22 +177,23 @@ export class ClassesService {
    * Quy tắc:
    * - mọi tài khoản thường, không cần tổ chức hay vai trò (RB-46; tài khoản quản trị không tạo lớp, RB-43);
    * - lớp luôn nằm trong không gian cá nhân của người gọi, tự tạo khi chưa có (RB-122); đang bị khoá thì ORG_SUSPENDED;
-   * - tên gọi `kind` mặc định GROUP (RB-127);
+   * - tên gọi `kind` mặc định GROUP với gói Miễn phí, CLASS với gói Cá nhân Pro (RB-127);
    * - chủ lớp là người gọi (RB-21); tên đã trim ở DTO;
    * - mã sinh bằng newClassCode(), trùng (repo.codeExists) thì sinh lại, tối đa 5 lần (RB-21).
-   * - gói của chỗ chứa: READ_ONLY thì PLAN_READ_ONLY, đủ số lớp chưa lưu trữ thì PLAN_LIMIT_REACHED (RB-117).
+   * - đủ số lớp chưa lưu trữ theo gói thì PLAN_LIMIT_REACHED (RB-125).
    */
   async create(user: AuthUser, dto: CreateClassDto): Promise<ClassDetail> {
     this.policy.assertRegular(user);
     const orgId = await this.repo.ensurePersonalSpace(user);
     this.policy.assertRegular(user, orgId);
     await this.plans.assertCanCreate(orgId, 'class');
+    const kind = dto.kind ?? (await this.plans.defaultClassKind(orgId));
     const { result } = await this.withAvailableCode((code) =>
       this.repo.create({
         orgId,
         ownerId: user.id,
         name: dto.name,
-        kind: dto.kind ?? 'GROUP',
+        kind,
         code,
       }),
     );
@@ -257,6 +258,7 @@ export class ClassesService {
    * Quy tắc:
    * - chủ lớp (findOwned: NOT_OWNER, ORG_SUSPENDED như các thao tác khác);
    * - lớp chưa lưu trữ thì CLASS_NOT_ARCHIVED (409), không ghi gì;
+   * - lớp mở lại tính vào hạn mức lớp chưa lưu trữ của gói như tạo lớp: PLAN_LIMIT_REACHED, PLAN_READ_ONLY (RB-117, RB-125);
    * - xoá archivedAt: lớp nhận thành viên bằng mã hiện tại và hoạt động mới như trước; roster, lịch sử giữ nguyên;
    * - ghi nhật ký class.unarchive (RB-69).
    */
@@ -264,6 +266,7 @@ export class ClassesService {
     const classroom = await this.findOwned(user, classId);
     if (classroom.archivedAt === null)
       throw new AppError('CLASS_NOT_ARCHIVED', 'Lớp chưa được lưu trữ.');
+    await this.plans.assertCanCreate(classroom.orgId, 'class');
     const reopened = await this.repo.unarchive(classId);
     this.audit(user.id, 'class.unarchive', classId, classroom.orgId);
     return toClassDetail(reopened);
@@ -339,6 +342,8 @@ export class ClassesService {
    * - đang là thành viên (removedAt null) thì alreadyMember true, không tạo trùng (RB-21);
    * - chưa có, hoặc đã bị loại, thì repo.upsertMember(…, clock.now()), alreadyMember false (giống mock:
    *   người bị loại nhập lại mã thì vào lại; muốn chặn thì giáo viên đổi mã). Trả toEnrollResponse.
+   * - chủ lớp đã đủ người học theo gói thì CLASS_FULL, câu báo nhắc báo cho chủ lớp (RB-125); người đang học lớp khác
+   *   của cùng chủ vẫn vào được.
    */
   async enroll(user: AuthUser, dto: EnrollDto): Promise<EnrollResponse> {
     this.policy.assertRegular(user);
@@ -357,6 +362,11 @@ export class ClassesService {
     const member = await this.repo.findMember(classroom.id, user.id);
     if (member?.removedAt === null) return toEnrollResponse(classroom, true);
 
+    await this.plans.assertCanAddLearners(
+      classroom.orgId,
+      { accountIds: [user.id] },
+      'learner',
+    );
     await this.repo.upsertMember(classroom.id, user.id, this.clock.now());
     return toEnrollResponse(classroom, false);
   }
@@ -740,6 +750,7 @@ export class ClassesService {
   ): Promise<ImportStudentsPreviewResponse> {
     const classroom = await this.findOwned(user, classId);
     this.assertNotArchived(classroom.archivedAt !== null);
+    await this.plans.requireFeature(classroom.orgId, 'ROSTER_IMPORT');
 
     const ctx = await this.loadImportContext(classroom, user, dto.students);
     return this.validateStudents(dto.students, ctx);
@@ -755,6 +766,26 @@ export class ClassesService {
   private isNewOrgMember(item: ImportPreviewItem, ctx: ImportContext): boolean {
     const member = ctx.byEmail.get(item.email.toLowerCase());
     return !member || member.status === 'DECLINED';
+  }
+
+  /** Hạn mức gói cho các sinh viên sắp thêm: thành viên của tổ chức (RB-117) hoặc người học của gói cá nhân (RB-125). */
+  private async assertRoomFor(
+    orgId: string,
+    items: ImportPreviewItem[],
+    ctx: ImportContext,
+  ): Promise<void> {
+    await this.plans.assertCanCreate(
+      orgId,
+      'member',
+      items.filter((item) => this.isNewOrgMember(item, ctx)).length,
+    );
+    const accountIds = items
+      .map((item) => ctx.accountByEmail.get(item.email.toLowerCase())?.id)
+      .filter((id): id is string => id !== undefined);
+    await this.plans.assertCanAddLearners(orgId, {
+      accountIds,
+      newPeople: items.length - accountIds.length,
+    });
   }
 
   /**
@@ -911,6 +942,8 @@ export class ClassesService {
    * (TH1, RB-32). Email của chủ lớp và của tài khoản quản trị tổ chức bị từ chối (INVALID_EMAIL, RB-43, RB-123).
    * Gói của tổ chức (RB-117): READ_ONLY thì PLAN_READ_ONLY; số người sẽ thành thành viên mới của tổ chức (chưa có dòng
    * org_members hoặc dòng đã từ chối) vượt hạn mức thì ORG_MEMBER_LIMIT, không nhập dòng nào.
+   * Gói cá nhân: cần tính năng ROSTER_IMPORT (PLAN_FEATURE_REQUIRED, RB-134); vượt hạn mức người học thì
+   * PLAN_LIMIT_REACHED, không nhập dòng nào (RB-125). Xem trước (previewImportStudents) cũng cần tính năng này.
    */
   async importStudents(
     user: AuthUser,
@@ -919,16 +952,19 @@ export class ClassesService {
   ): Promise<ImportStudentsResponse> {
     const classroom = await this.findOwned(user, classId);
     this.assertNotArchived(classroom.archivedAt !== null);
+    await this.plans.requireFeature(classroom.orgId, 'ROSTER_IMPORT');
     const orgId = classroom.orgId;
 
     const ctx = await this.loadImportContext(classroom, user, dto.students);
     const preview = this.validateStudents(dto.students, ctx);
-    const newMembers = preview.items.filter(
-      (item) =>
-        (item.outcome === 'VALID' || item.outcome === 'EXISTING_ACCOUNT') &&
-        this.isNewOrgMember(item, ctx),
-    ).length;
-    await this.plans.assertCanCreate(orgId, 'member', newMembers);
+    await this.assertRoomFor(
+      orgId,
+      preview.items.filter(
+        (item) =>
+          item.outcome === 'VALID' || item.outcome === 'EXISTING_ACCOUNT',
+      ),
+      ctx,
+    );
 
     const now = this.clock.now();
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
@@ -989,6 +1025,7 @@ export class ClassesService {
    * Quy tắc (giống một dòng của importStudents, RB-56; dùng lại loadImportContext, validateStudents và phần ghi của
    * importStudents: prepareStudentWrite, toStudentBatchParam, notifyInvited, notifyClassMembersAdded):
    * - findOwned (CLASS_NOT_FOUND, NOT_OWNER, ORG_SUSPENDED như importStudents); lớp lưu trữ thì CLASS_ARCHIVED.
+   * - Gói cá nhân: cần ROSTER_IMPORT và còn chỗ trong hạn mức người học, như importStudents (RB-125, RB-134).
    * - DTO đã kiểm tra MSSV 8 chữ số (STUDENT_ID_PATTERN), họ tên, email; email so không phân biệt hoa thường.
    * - outcome DUPLICATE_STUDENT_ID_DIFF_EMAIL (MSSV đã thuộc email khác trong tổ chức, hoặc email đã gắn MSSV khác):
    *   STUDENT_ID_CONFLICT với message của validateStudents.
@@ -1010,6 +1047,7 @@ export class ClassesService {
   ): Promise<AddClassMemberResponse> {
     const classroom = await this.findOwned(user, classId);
     this.assertNotArchived(classroom.archivedAt !== null);
+    await this.plans.requireFeature(classroom.orgId, 'ROSTER_IMPORT');
     const orgId = classroom.orgId;
 
     const row: ImportStudentRow = {
@@ -1036,11 +1074,7 @@ export class ClassesService {
         item.message ?? 'Thông tin sinh viên chưa hợp lệ.',
       );
 
-    await this.plans.assertCanCreate(
-      orgId,
-      'member',
-      this.isNewOrgMember(item, ctx) ? 1 : 0,
-    );
+    await this.assertRoomFor(orgId, [item], ctx);
 
     const prepared = await this.prepareStudentWrite(item, ctx);
     if (!prepared.ok)

@@ -257,7 +257,12 @@ export class EssayExamsPrismaRepository implements EssayExamsRepository {
     return this.prisma.db.essayScript.findUnique({
       where: { id: scriptId },
       include: {
-        exam: { include: { questions: { orderBy: { position: 'asc' } } } },
+        exam: {
+          include: {
+            questions: { orderBy: { position: 'asc' } },
+            classroom: { select: { orgId: true } },
+          },
+        },
         answers: { orderBy: { questionIndex: 'asc' } },
       },
     });

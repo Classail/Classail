@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type, type TransformFnParams } from 'class-transformer';
 import {
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -19,6 +21,8 @@ import {
   NOTICE_TEXT_MAX_LENGTH,
   PLAN_CODE_PATTERN,
   PLAN_DESCRIPTION_MAX_LENGTH,
+  PLAN_FEATURES,
+  PLAN_KINDS,
   PLAN_NAME_MAX_LENGTH,
   PLAN_PRICE_NOTE_MAX_LENGTH,
   PLAN_STATES,
@@ -31,6 +35,8 @@ import {
   type AssignPlanRequest,
   type CreatePlanRequest,
   type OverviewTrendQuery,
+  type PlanFeature,
+  type PlanKind,
   type PlanLimits,
   type PlanState,
   type PlatformAccountQuery,
@@ -142,6 +148,16 @@ export class PlanLimitsDto implements PlanLimits {
   @Min(0)
   @Max(LIMIT_MAX)
   aiCallsPerMonth!: number;
+
+  @ApiPropertyOptional({
+    example: 3,
+    description: 'LMS tự khai báo (RB-125); bỏ trống là 0.',
+  })
+  @IsOptional()
+  @IsInt({ message: 'Hạn mức LMS phải là số nguyên.' })
+  @Min(0)
+  @Max(LIMIT_MAX)
+  maxLms?: number;
 }
 
 export class PartialPlanLimitsDto implements Partial<PlanLimits> {
@@ -172,6 +188,13 @@ export class PartialPlanLimitsDto implements Partial<PlanLimits> {
   @Min(0)
   @Max(LIMIT_MAX)
   aiCallsPerMonth?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(LIMIT_MAX)
+  maxLms?: number;
 }
 
 export class CreatePlanDto implements CreatePlanRequest {
@@ -201,6 +224,18 @@ export class CreatePlanDto implements CreatePlanRequest {
     message: `Mô tả tối đa ${PLAN_DESCRIPTION_MAX_LENGTH} ký tự.`,
   })
   description?: string | null;
+
+  @ApiPropertyOptional({ enum: PLAN_KINDS, default: 'ORGANIZATION' })
+  @IsOptional()
+  @IsIn(PLAN_KINDS, { message: 'Loại gói không hợp lệ.' })
+  kind?: PlanKind;
+
+  @ApiPropertyOptional({ enum: PLAN_FEATURES, isArray: true })
+  @IsOptional()
+  @IsArray({ message: 'Danh sách tính năng không hợp lệ.' })
+  @ArrayUnique({ message: 'Tính năng bị lặp.' })
+  @IsIn(PLAN_FEATURES, { each: true, message: 'Tính năng không hợp lệ.' })
+  features?: PlanFeature[];
 
   @ApiProperty({ type: PlanLimitsDto })
   @ValidateNested()
@@ -235,6 +270,13 @@ export class UpdatePlanDto implements UpdatePlanRequest {
   @IsString()
   @MaxLength(PLAN_DESCRIPTION_MAX_LENGTH)
   description?: string | null;
+
+  @ApiPropertyOptional({ enum: PLAN_FEATURES, isArray: true })
+  @IsOptional()
+  @IsArray({ message: 'Danh sách tính năng không hợp lệ.' })
+  @ArrayUnique({ message: 'Tính năng bị lặp.' })
+  @IsIn(PLAN_FEATURES, { each: true, message: 'Tính năng không hợp lệ.' })
+  features?: PlanFeature[];
 
   @ApiPropertyOptional({ type: PartialPlanLimitsDto })
   @IsOptional()

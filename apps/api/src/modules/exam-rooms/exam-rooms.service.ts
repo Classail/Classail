@@ -18,6 +18,7 @@ import { AppError } from '../../common/errors/app-error';
 import { EVENTS, type AuditActionEvent } from '../../common/events';
 import type { Prisma } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { PlansService } from '../platform-system/plans.service';
 import type {
   ArrangeSeatsDto,
   AttendanceDto,
@@ -54,6 +55,8 @@ const REOPEN_MS = ROOM_LIMITS.reopenHours * 60 * 60 * 1000;
  * Use case sơ đồ phòng thi và buổi thi (F45 đến F47; BRD v1.0 BR-19, BR-TEA-19 đến BR-TEA-21, RB-87 đến RB-92).
  * Quy tắc chung:
  * - Mọi tài khoản thường (RB-43, RB-46); chỉ chủ sơ đồ, chủ buổi thao tác (NOT_OWNER).
+ * - Tạo sơ đồ, tạo buổi thi cần tính năng EXAM_ROOMS của gói (PLAN_FEATURE_REQUIRED, RB-134); sơ đồ, buổi thi đã có
+ *   vẫn dùng được khi gói hết hạn.
  * - Buổi thi chụp bản sao sơ đồ và danh sách lớp lúc tạo (RB-88, RISK-13); xếp chỗ ở máy chủ (RB-89).
  * - Buổi đã kết thúc thì không sửa (SEATING_FINISHED); mở lại được trong 24 giờ, kết thúc và mở lại ghi nhật ký (RB-91).
  */
@@ -65,6 +68,7 @@ export class ExamRoomsService {
     private readonly clock: ClockService,
     @Inject(EXAM_SEATING_PDF)
     private readonly pdfRenderer: ExamSeatingPdfRenderer,
+    private readonly plans: PlansService,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
@@ -78,6 +82,7 @@ export class ExamRoomsService {
   /** POST /exam-rooms — sơ đồ phải hợp lệ theo validateRoom (VALIDATION_FAILED kèm từng ô). */
   async createRoom(user: AuthUser, dto: ExamRoomDto): Promise<ExamRoomView> {
     this.policy.assertTeacher(user);
+    await this.plans.requireAccountFeature(user.id, 'EXAM_ROOMS');
     const layout = this.checkRoom(dto.name, dto.layout);
     return toExamRoomView(
       await this.repo.createRoom({
@@ -142,6 +147,7 @@ export class ExamRoomsService {
         'CLASS_ARCHIVED',
         'Lớp đã lưu trữ, không tạo buổi thi được.',
       );
+    await this.plans.requireFeature(cls.orgId, 'EXAM_ROOMS');
     const room = await this.findRoom(user, dto.roomId);
     let taken = new Set<string>();
     if (dto.paperExamId) {

@@ -418,19 +418,31 @@ model Organization {
   @@map("organizations")
 }
 
-/// DR-33. Gói dịch vụ do quản trị nền tảng tạo trong trang quản trị (RB-117); giá chỉ là ghi chú, chưa thu tiền qua hệ thống.
+/// DR-36. ORGANIZATION: gói của tổ chức (RB-117); PERSONAL: gói của tài khoản cá nhân (RB-125).
+enum PlanKind {
+  ORGANIZATION
+  PERSONAL
+}
+
+/// DR-33, DR-36. Gói dịch vụ do quản trị nền tảng tạo trong trang quản trị (RB-117); giá chỉ là ghi chú, chưa thu tiền qua hệ thống.
 model Plan {
   id                String   @id @default(uuid()) @db.Uuid
   /// Mã ngắn duy nhất, chữ thường, số, gạch ngang (ví dụ standard).
   code              String   @unique
   name              String
   description       String?
+  kind              PlanKind @default(ORGANIZATION)
+  /// Tính năng của lớp theo gói (RB-134), các mã trong PLAN_FEATURES ở @classail/contracts.
+  features          String[] @default([])
+  /// Gói tổ chức: thành viên. Gói cá nhân: người học, mỗi người đếm một lần trên mọi lớp của chủ (RB-125).
   maxMembers        Int      @map("max_members")
   maxClasses        Int      @map("max_classes")
   /// Số phiên live lớp đang chạy cùng lúc của tổ chức.
   maxConcurrentLive Int      @map("max_concurrent_live")
   /// Lượt gọi AI mỗi tháng (giờ Việt Nam) của tổ chức.
   aiCallsPerMonth   Int      @map("ai_calls_per_month")
+  /// Số LMS tài khoản tự khai báo (RB-125, RB-136); gói tổ chức là 0 vì LMS của tổ chức do đội vận hành khai báo.
+  maxLms            Int      @default(0) @map("max_lms")
   /// Giá, điều khoản ghi tay (ví dụ "2.000.000 đ/năm"); không dùng để tính tiền.
   priceNote         String?  @map("price_note")
   /// false: ngừng bán, không gán cho tổ chức mới; tổ chức đang dùng giữ nguyên.

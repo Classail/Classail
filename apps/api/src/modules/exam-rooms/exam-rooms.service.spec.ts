@@ -5,8 +5,10 @@ import {
   ROOM_LIMITS,
   type RoomLayout,
 } from '@classail/contracts';
+import { AppError } from '../../common/errors/app-error';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { PlansService } from '../platform-system/plans.service';
 import { EXAM_SEATING_PDF, PdfLibExamSeatingRenderer } from './exam-rooms.pdf';
 import { ExamRoomsPolicy } from './exam-rooms.policy';
 import {
@@ -112,6 +114,11 @@ async function setup(current: () => SeatingFull = () => seating()) {
     listConfirmedSheets: jest.fn().mockResolvedValue([]),
   } satisfies Record<keyof ExamRoomsRepository, jest.Mock>;
   const events = { emit: jest.fn() };
+  // Gói của chỗ chứa (RB-134): mặc định có đủ tính năng; test chặn đặt mockRejectedValue.
+  const plans = {
+    requireFeature: jest.fn().mockResolvedValue(undefined),
+    requireAccountFeature: jest.fn().mockResolvedValue(undefined),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       ExamRoomsService,
@@ -120,14 +127,44 @@ async function setup(current: () => SeatingFull = () => seating()) {
       { provide: EXAM_SEATING_PDF, useClass: PdfLibExamSeatingRenderer },
       { provide: ClockService, useValue: { now: () => NOW } },
       { provide: 'EventEmitter2', useValue: events },
+      { provide: PlansService, useValue: plans },
     ],
   }).compile();
   const service = moduleRef.get(ExamRoomsService);
   (service as unknown as { events: typeof events }).events = events;
-  return { service, repo, events };
+  return { service, repo, events, plans };
 }
 
 describe('sơ đồ phòng (RB-87)', () => {
+  it('gói không có Phòng thi thì không tạo được sơ đồ, buổi thi (RB-134)', async () => {
+    const { service, repo, plans } = await setup();
+    const refused = new AppError(
+      'PLAN_FEATURE_REQUIRED',
+      'Cần gói Cá nhân Pro.',
+    );
+    plans.requireAccountFeature.mockRejectedValue(refused);
+    plans.requireFeature.mockRejectedValue(refused);
+    await expect(
+      service.createRoom(HA, { name: 'I.42', layout: smallRoom() }),
+    ).rejects.toMatchObject({ code: 'PLAN_FEATURE_REQUIRED' });
+    expect(repo.createRoom).not.toHaveBeenCalled();
+    repo.findClass.mockResolvedValue({
+      id: CLASS_ID,
+      orgId: ORG_ID,
+      ownerId: HA.id,
+      archivedAt: null,
+    });
+    await expect(
+      service.createSeating(HA, {
+        classId: CLASS_ID,
+        roomId: ROOM_ID,
+        title: 'Giữa kỳ',
+      }),
+    ).rejects.toMatchObject({ code: 'PLAN_FEATURE_REQUIRED' });
+    expect(plans.requireFeature).toHaveBeenCalledWith(ORG_ID, 'EXAM_ROOMS');
+    expect(repo.createSeating).not.toHaveBeenCalled();
+  });
+
   it('chỉ tài khoản thường (RB-43, RB-46); sơ đồ không có ghế bị từ chối kèm lỗi từng trường', async () => {
     const { service, repo } = await setup();
     await expect(

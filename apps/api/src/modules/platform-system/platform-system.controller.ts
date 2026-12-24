@@ -177,6 +177,16 @@ export class PlatformSystemController {
     return this.accounts.get(user, accountId);
   }
 
+  @Post('accounts/:accountId/subscriptions')
+  @ApiOperation({ summary: 'Gán, gia hạn, đổi gói cá nhân (RB-125)' })
+  assignPersonalPlan(
+    @CurrentUser() user: AuthUser,
+    @Param('accountId', ParseUUIDPipe) accountId: string,
+    @Body() dto: AssignPlanDto,
+  ): Promise<OrgSubscriptionView> {
+    return this.plans.assignPersonalPlan(user, accountId, dto);
+  }
+
   @Post('accounts/:accountId/suspend')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Khoá tài khoản (RB-118)' })

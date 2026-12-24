@@ -41,6 +41,8 @@ function plan(over: Partial<PlanView> = {}): PlanView {
   return {
     id: 'a0000000-0000-4000-8000-000000000002',
     code: 'standard',
+    kind: 'ORGANIZATION',
+    features: [],
     name: 'Tiêu chuẩn',
     description: 'Một khoa hoặc bộ môn.',
     limits: {

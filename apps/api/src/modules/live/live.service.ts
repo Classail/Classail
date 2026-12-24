@@ -391,7 +391,7 @@ export class LiveService {
    *   chọn cài đặt mỗi lần nên luôn nhận phòng mới đúng cài đặt vừa chọn.
    * - OPEN: policy.assertCanCreateOpen (tài khoản quản trị tổ chức không mở live, RB-43); bỏ qua dto.classId.
    * - CLASS: lớp phải có (CLASS_NOT_FOUND), chưa lưu trữ (CLASS_ARCHIVED); policy.assertCanCreateForClass
-   *   (Giảng viên trong tổ chức của lớp, chủ lớp; RB-21, RB-46). Gói của tổ chức: READ_ONLY thì PLAN_READ_ONLY, đủ
+   *   (chủ lớp; RB-21, RB-46). Gói của chỗ chứa lớp: thiếu CLASS_LIVE thì PLAN_FEATURE_REQUIRED (RB-134), READ_ONLY thì PLAN_READ_ONLY, đủ
    *   số phiên live lớp đang mở (WAITING, RUNNING) thì PLAN_LIMIT_REACHED (RB-117).
    * - Chụp câu hỏi theo position thành QuestionSnapshot[] (RB-04); sửa quiz sau đó không đổi phiên.
    * - questionDuration 10 đến 300 giây đã kiểm ở DTO (RB-25), mặc định 30; advanceMode mặc định TEACHER (RB-37,
@@ -428,6 +428,7 @@ export class LiveService {
       if (classroom.archivedAt)
         throw new AppError('CLASS_ARCHIVED', 'Lớp đã được lưu trữ.');
       this.policy.assertCanCreateForClass(user, classroom);
+      await this.plans.requireFeature(classroom.orgId, 'CLASS_LIVE');
       await this.plans.assertCanCreate(classroom.orgId, 'live');
       classId = classroom.id;
       joinForm =

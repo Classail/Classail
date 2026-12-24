@@ -119,6 +119,8 @@ function detail(over: Partial<PlatformOrgDetail> = {}): PlatformOrgDetail {
 const plan = (over: Partial<PlanView>): PlanView => ({
   id: PLAN_ID,
   code: 'standard',
+  kind: 'ORGANIZATION',
+  features: [],
   name: 'Tiêu chuẩn',
   description: null,
   limits: {
@@ -142,6 +144,12 @@ beforeEach(() => {
   plansFn.mockResolvedValue([
     plan({}),
     plan({ id: OLD_PLAN_ID, code: 'legacy', name: 'Gói cũ', active: false }),
+    plan({
+      id: 'a0000000-0000-4000-8000-000000000012',
+      code: 'personal-pro',
+      name: 'Cá nhân Pro',
+      kind: 'PERSONAL',
+    }),
   ]);
 });
 
@@ -246,6 +254,10 @@ describe('SystemOrg (F68)', () => {
     ).toBeInTheDocument();
     expect(assignFn).not.toHaveBeenCalled();
 
+    // Gói cá nhân không gán cho tổ chức (DR-36).
+    expect(
+      within(dialog).queryByRole('option', { name: 'Cá nhân Pro' }),
+    ).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText('Gói'), PLAN_ID);
     const starts = within(dialog).getByLabelText('Ngày bắt đầu');
     await user.clear(starts);

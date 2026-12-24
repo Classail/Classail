@@ -32,6 +32,7 @@ const script = (
     exam: {
       id: EXAM_ID,
       ownerId: OWNER_ID,
+      classroom: { orgId: 'org-1' },
       title: 'Giữa kỳ CSC10004',
       aiEnabled,
       aiBudgetNotifiedAt: null,
@@ -121,15 +122,18 @@ function setup(
   };
   const config = { get: jest.fn().mockReturnValue(undefined) };
   const events = { emit: jest.fn() };
+  // Gói của lớp (RB-134): mặc định có AI và còn lượt.
+  const plans = { aiGradingAccess: jest.fn().mockResolvedValue('OK') };
   const queue = new EssayGradingQueue(
     repo as never,
     grader as never,
     images as never,
     { now: () => NOW } as never,
     config as never,
+    plans as never,
     events as never,
   );
-  return { queue, repo, grader, images, events };
+  return { queue, repo, grader, images, events, plans };
 }
 
 describe('EssayGradingQueue.gradeScript', () => {
@@ -241,6 +245,29 @@ describe('EssayGradingQueue.gradeScript', () => {
     );
     expect(repo.markManual).toHaveBeenCalledWith(['a0'], 'AI_ERROR');
     expect(repo.saveSuggestion).toHaveBeenCalledWith('a1', expect.anything());
+  });
+
+  it('gói không có AI thì chấm tay như AI tắt; hết lượt tháng thì BUDGET, báo scope MONTH (RB-117, RB-134)', async () => {
+    const none = setup();
+    none.plans.aiGradingAccess.mockResolvedValue('NO_FEATURE');
+    none.repo.findScriptForGrading.mockResolvedValue(script());
+    await none.queue.gradeScript('s1');
+    expect(none.grader.suggest).not.toHaveBeenCalled();
+    expect(none.repo.markManual).toHaveBeenCalledWith(
+      ['a0', 'a1'],
+      'AI_DISABLED',
+    );
+
+    const out = setup();
+    out.plans.aiGradingAccess.mockResolvedValue('NO_QUOTA');
+    out.repo.findScriptForGrading.mockResolvedValue(script());
+    await out.queue.gradeScript('s1');
+    expect(out.grader.suggest).not.toHaveBeenCalled();
+    expect(out.repo.markManual).toHaveBeenCalledWith(['a0', 'a1'], 'BUDGET');
+    expect(out.events.emit).toHaveBeenCalledWith(
+      'essay.ai-budget-reached',
+      expect.objectContaining({ scope: 'MONTH' }),
+    );
   });
 
   it('chạm hạn mức chi phí của bài thì dừng, câu còn lại chấm tay, không gọi AI (RB-81)', async () => {

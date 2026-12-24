@@ -1,4 +1,10 @@
-import type { OrgSubscription, Plan } from '../../generated/prisma/client';
+import type {
+  AccountKind,
+  OrganizationKind,
+  OrgSubscription,
+  Plan,
+  PlanKind,
+} from '../../generated/prisma/client';
 
 export type PlanRow = Plan & { orgCount: number };
 
@@ -7,8 +13,9 @@ export type SubscriptionRow = OrgSubscription & {
   createdByName: string | null;
 };
 
-/** Số đã dùng của tổ chức để so với hạn mức gói (RB-117). */
+/** Số đã dùng của tổ chức hay không gian cá nhân để so với hạn mức gói (RB-117, RB-125). */
 export interface OrgUsageCounts {
+  /** Tổ chức: thành viên. Không gian cá nhân: người học đang ở các lớp, mỗi người một lần. */
   members: number;
   classes: number;
   concurrentLive: number;
@@ -19,10 +26,13 @@ export interface NewPlan {
   code: string;
   name: string;
   description: string | null;
+  kind: PlanKind;
+  features: string[];
   maxMembers: number;
   maxClasses: number;
   maxConcurrentLive: number;
   aiCallsPerMonth: number;
+  maxLms: number;
   priceNote: string | null;
 }
 
@@ -37,11 +47,23 @@ export interface PlansRepository {
   createPlan(data: NewPlan): Promise<PlanRow>;
   updatePlan(
     planId: string,
-    data: Partial<NewPlan> & { active?: boolean },
+    data: Partial<Omit<NewPlan, 'code' | 'kind'>> & { active?: boolean },
   ): Promise<PlanRow>;
+
+  /** Tài khoản chưa xoá; null khi không có. */
+  findAccount(
+    accountId: string,
+  ): Promise<{ id: string; name: string; kind: AccountKind } | null>;
+  /** Id không gian cá nhân của tài khoản (RB-122); null khi chưa tạo lớp hay môn nào. */
+  findPersonalSpace(accountId: string): Promise<string | null>;
+  /** Như findPersonalSpace nhưng tạo khi chưa có: gán gói cho tài khoản chưa có lớp. */
+  ensurePersonalSpace(owner: { id: string; name: string }): Promise<string>;
+  /** Tổ chức cũ, không bị khoá, có lớp hay môn chưa lưu trữ của tài khoản (RB-135). */
+  listOrgsTaughtBy(accountId: string): Promise<string[]>;
 
   findOrg(orgId: string): Promise<{
     id: string;
+    kind: OrganizationKind;
     planId: string | null;
     planExpiresAt: Date | null;
     plan: Plan | null;
@@ -69,8 +91,10 @@ export interface PlansRepository {
   applyDueSubscription(orgId: string, at: Date): Promise<void>;
   /** `monthStart`: 00:00 ngày 1 tháng này giờ Việt Nam. */
   usageCounts(
-    orgId: string,
+    org: { id: string; kind: OrganizationKind },
     now: Date,
     monthStart: Date,
   ): Promise<OrgUsageCounts>;
+  /** Trong `accountIds`, bao nhiêu người chưa học lớp nào của không gian này. */
+  countNewLearners(orgId: string, accountIds: string[]): Promise<number>;
 }

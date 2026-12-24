@@ -17,6 +17,7 @@ import {
   PAPER_SHEET_IMAGE_STORE,
   type PaperSheetImageStore,
 } from '../paper-exams/paper-exams.image-store';
+import { PlansService } from '../platform-system/plans.service';
 import type { CreateGameDto, GameQueryDto, UpdateGameDto } from './games.dto';
 import { toGameDetail, toGameSummary } from './games.mapper';
 import { GamesPolicy } from './games.policy';
@@ -49,6 +50,7 @@ export class GamesService {
     private readonly policy: GamesPolicy,
     @Inject(PAPER_SHEET_IMAGE_STORE)
     private readonly images: PaperSheetImageStore,
+    private readonly plans: PlansService,
   ) {}
 
   /** GET /games — trò chơi của tôi, mới sửa trước; lọc theo loại, tìm theo tên. */
@@ -69,9 +71,13 @@ export class GamesService {
     return paginate(items.map(toGameSummary), total, query);
   }
 
-  /** POST /games — tạo trò chơi với nội dung trống theo loại (ô chữ 5 hàng, lưới 3×3). */
+  /**
+   * POST /games — tạo trò chơi với nội dung trống theo loại (ô chữ 5 hàng, lưới 3×3). Cần tính năng GAMES của gói
+   * (PLAN_FEATURE_REQUIRED, RB-134); trò chơi đã có vẫn mở, sửa và trình chiếu được khi gói hết hạn.
+   */
   async create(user: AuthUser, dto: CreateGameDto): Promise<GameDetail> {
     this.policy.assertTeacher(user);
+    await this.plans.requireAccountFeature(user.id, 'GAMES');
     const game = await this.repo.create({
       ownerId: user.id,
       kind: dto.kind,

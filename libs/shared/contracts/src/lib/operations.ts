@@ -60,6 +60,7 @@ export const AUDIT_ACTIONS = [
   'org.suspend',
   'org.unsuspend',
   'org.plan_assign',
+  'account.plan_assign',
   'plan.create',
   'plan.update',
   'account.suspend',

@@ -97,6 +97,18 @@ Content-Type: application/json
   "note": "Đã nhận chuyển khoản HĐ CSC-2026-01."
 }
 
+### Gán, gia hạn gói cá nhân cho tài khoản (RB-125)
+POST {{baseUrl}}/platform-admin/accounts/{{accountId}}/subscriptions
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "planId": "a0000000-0000-4000-8000-000000000012",
+  "startsAt": "2026-12-28T00:00:00+07:00",
+  "expiresAt": "2027-06-30T23:59:59+07:00",
+  "note": "Dùng thử Cá nhân Pro học kỳ 2."
+}
+
 ### Tra cứu tài khoản (RB-118)
 GET {{baseUrl}}/platform-admin/accounts?q=hcmus.edu.vn&status=ACTIVE
 Authorization: Bearer {{adminToken}}

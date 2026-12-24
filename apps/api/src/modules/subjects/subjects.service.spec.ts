@@ -1,8 +1,10 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { Test } from '@nestjs/testing';
+import { AppError } from '../../common/errors/app-error';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { PlansService } from '../platform-system/plans.service';
 import { toSubjectDetail } from './subjects.mapper';
 import { SubjectsPolicy } from './subjects.policy';
 import {
@@ -62,15 +64,22 @@ async function setup() {
     createClass: jest.fn(),
     assignClass: jest.fn(),
   } satisfies Record<keyof SubjectsRepository, jest.Mock>;
+  // Gói của chỗ chứa (RB-134): mặc định có đủ tính năng; test chặn đặt mockRejectedValue.
+  const plans = {
+    requireFeature: jest.fn().mockResolvedValue(undefined),
+    requireAccountFeature: jest.fn().mockResolvedValue(undefined),
+    assertCanCreate: jest.fn().mockResolvedValue(undefined),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       SubjectsService,
       SubjectsPolicy,
       { provide: SUBJECTS_REPOSITORY, useValue: repo },
       { provide: ClockService, useValue: { now: () => NOW } },
+      { provide: PlansService, useValue: plans },
     ],
   }).compile();
-  return { service: moduleRef.get(SubjectsService), repo };
+  return { service: moduleRef.get(SubjectsService), repo, plans };
 }
 
 describe('SubjectsService', () => {
@@ -215,6 +224,33 @@ describe('SubjectsService', () => {
         }),
       ).rejects.toMatchObject({ code: 'SUBJECT_CODE_TAKEN' });
       expect(repo.create).not.toHaveBeenCalled();
+    });
+
+    it('gói không có Môn học thì không tạo, không sửa được; vẫn xem được môn đã có (RB-126, RB-134)', async () => {
+      const { service, repo, plans } = await setup();
+      const refused = new AppError(
+        'PLAN_FEATURE_REQUIRED',
+        'Cần gói Cá nhân Pro.',
+      );
+      plans.requireAccountFeature.mockRejectedValue(refused);
+      plans.requireFeature.mockRejectedValue(refused);
+      repo.findById.mockResolvedValue(subject());
+
+      await expect(
+        service.create(HA, { code: 'CSC10004', name: 'Cấu trúc dữ liệu' }),
+      ).rejects.toMatchObject({ code: 'PLAN_FEATURE_REQUIRED' });
+      expect(plans.requireAccountFeature).toHaveBeenCalledWith(
+        HA.id,
+        'SUBJECTS',
+        true,
+      );
+      // Chưa đủ gói thì không tạo không gian cá nhân.
+      expect(repo.create).not.toHaveBeenCalled();
+      await expect(
+        service.update(HA, subject().id, { archived: true }),
+      ).rejects.toMatchObject({ code: 'PLAN_FEATURE_REQUIRED' });
+      expect(repo.update).not.toHaveBeenCalled();
+      await expect(service.get(HA, subject().id)).resolves.toBeDefined();
     });
 
     it('lưu trữ môn đặt archivedAt theo giờ máy chủ, không đụng lớp hay quiz', async () => {

@@ -181,6 +181,9 @@ async function setup() {
   };
   // Gói của tổ chức (F69): mặc định cho tạo; test hạn mức đặt mockRejectedValue.
   const plans = {
+    assertCanAddLearners: jest.fn().mockResolvedValue(undefined),
+    requireFeature: jest.fn().mockResolvedValue(undefined),
+    defaultClassKind: jest.fn().mockResolvedValue('GROUP'),
     assertCanCreate: jest.fn().mockResolvedValue(undefined),
     usageOf: jest.fn(),
   };
@@ -462,6 +465,18 @@ describe('ClassesService', () => {
         events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
       ).toHaveLength(1);
     });
+    it('tên gọi mặc định của lớp theo gói: Pro là Lớp học, chọn tay thì giữ (RB-127)', async () => {
+      const { service, repo, plans } = await setup();
+      repo.codeExists.mockResolvedValue(false);
+      repo.create.mockResolvedValue(classroom());
+      plans.defaultClassKind.mockResolvedValue('CLASS');
+      await service.create(HA, { name: 'CSC10004 · Nhóm 3' });
+      await service.create(HA, { name: 'Nhóm tự học', kind: 'GROUP' });
+      expect(repo.create.mock.calls.map(([d]) => d.kind)).toEqual([
+        'CLASS',
+        'GROUP',
+      ]);
+    });
     it('kiểm gói của không gian cá nhân trước khi tạo; chạm hạn mức thì không tạo (RB-117)', async () => {
       const { service, repo, plans } = await setup();
       repo.codeExists.mockResolvedValue(false);
@@ -563,6 +578,17 @@ describe('ClassesService', () => {
         targetId: classroom().id,
         orgId: HCMUS,
       });
+    });
+    it('mở lại tính vào hạn mức lớp của gói: đã đủ thì PLAN_LIMIT_REACHED, lớp vẫn lưu trữ (RB-125)', async () => {
+      const { service, repo, plans } = await setup();
+      repo.findById.mockResolvedValue(classroom({ archivedAt: NOW }));
+      plans.assertCanCreate.mockRejectedValueOnce(
+        new AppError('PLAN_LIMIT_REACHED', 'Tối đa 3 lớp.'),
+      );
+      await expect(service.unarchive(HA, classroom().id)).rejects.toMatchObject(
+        { code: 'PLAN_LIMIT_REACHED' },
+      );
+      expect(repo.unarchive).not.toHaveBeenCalled();
     });
     it('lớp chưa lưu trữ thì CLASS_NOT_ARCHIVED, không ghi gì', async () => {
       const { service, repo, events } = await setup();
@@ -786,6 +812,28 @@ describe('ClassesService', () => {
         alreadyMember: true,
       });
       expect(repo.upsertMember).not.toHaveBeenCalled();
+    });
+    it('chủ lớp đã đủ người học theo gói thì CLASS_FULL; người đã ở trong lớp không bị chặn (RB-125)', async () => {
+      const { service, repo, plans } = await setup();
+      repo.findByCode.mockResolvedValue(joinable());
+      repo.findMember.mockResolvedValue(null);
+      plans.assertCanAddLearners.mockRejectedValue(
+        new AppError('CLASS_FULL', 'Lớp đã đủ người học.'),
+      );
+      await expect(
+        service.enroll(NH, { code: classroom().code }),
+      ).rejects.toMatchObject({ code: 'CLASS_FULL' });
+      expect(plans.assertCanAddLearners).toHaveBeenCalledWith(
+        classroom().orgId,
+        { accountIds: [NH.id] },
+        'learner',
+      );
+      expect(repo.upsertMember).not.toHaveBeenCalled();
+
+      repo.findMember.mockResolvedValue(classMember());
+      await expect(
+        service.enroll(NH, { code: classroom().code }),
+      ).resolves.toMatchObject({ alreadyMember: true });
     });
     it('người đã bị loại nhập lại mã thì vào lại, alreadyMember false', async () => {
       const { service, repo, clock } = await setup();
@@ -1457,6 +1505,64 @@ describe('ClassesService', () => {
       ).rejects.toMatchObject({ code: 'ORG_MEMBER_LIMIT' });
       // Người đã là thành viên không tính thêm; chỉ một người mới.
       expect(plans.assertCanCreate).toHaveBeenCalledWith(HCMUS, 'member', 1);
+      expect(createUser).not.toHaveBeenCalled();
+      expect(repo.importStudentsToClassBatch).not.toHaveBeenCalled();
+    });
+
+    it('gói không có Nhập danh sách thì xem trước, nhập và thêm tay đều bị chặn (RB-134)', async () => {
+      const { service, repo, plans } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      plans.requireFeature.mockRejectedValue(
+        new AppError('PLAN_FEATURE_REQUIRED', 'Cần gói Cá nhân Pro.'),
+      );
+      const one = {
+        studentId: '20120099',
+        name: 'Nguyễn Tân Binh',
+        email: 'newbie@hcmus.edu.vn',
+      };
+      for (const call of [
+        () =>
+          service.previewImportStudents(HA, classroom().id, {
+            students: [one],
+          }),
+        () => service.importStudents(HA, classroom().id, { students: [one] }),
+        () => service.addMember(HA, classroom().id, one),
+      ])
+        await expect(call()).rejects.toMatchObject({
+          code: 'PLAN_FEATURE_REQUIRED',
+        });
+      expect(plans.requireFeature).toHaveBeenCalledWith(
+        classroom().orgId,
+        'ROSTER_IMPORT',
+      );
+      // Dừng trước khi tra email, MSSV của người khác.
+      expect(repo.findAccountsByEmails).not.toHaveBeenCalled();
+    });
+
+    it('vượt hạn mức người học của gói cá nhân thì không nhập dòng nào (RB-125)', async () => {
+      const { service, repo, supabase, plans } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.listMembers.mockResolvedValue([]);
+      const createUser = jest.fn();
+      Object.assign(supabase, { isConfigured: true, createUser });
+      plans.assertCanAddLearners.mockRejectedValueOnce(
+        new AppError('PLAN_LIMIT_REACHED', 'Tối đa 500 người học.'),
+      );
+      await expect(
+        service.importStudents(HA, classroom().id, {
+          students: [
+            {
+              studentId: '20120099',
+              name: 'Nguyễn Tân Binh',
+              email: 'newbie@hcmus.edu.vn',
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({ code: 'PLAN_LIMIT_REACHED' });
+      expect(plans.assertCanAddLearners).toHaveBeenCalledWith(
+        classroom().orgId,
+        { accountIds: [], newPeople: 1 },
+      );
       expect(createUser).not.toHaveBeenCalled();
       expect(repo.importStudentsToClassBatch).not.toHaveBeenCalled();
     });

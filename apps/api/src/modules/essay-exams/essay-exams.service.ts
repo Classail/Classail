@@ -29,6 +29,7 @@ import {
   PAPER_SHEET_IMAGE_STORE,
   type PaperSheetImageStore,
 } from '../paper-exams/paper-exams.image-store';
+import { PlansService } from '../platform-system/plans.service';
 import type {
   CreateEssayExamDto,
   EssayExamQueryDto,
@@ -117,6 +118,7 @@ export class EssayExamsService {
     private readonly images: PaperSheetImageStore,
     private readonly grading: EssayGradingQueue,
     private readonly clock: ClockService,
+    private readonly plans: PlansService,
   ) {}
 
   /** GET /essay-exams — mọi tài khoản thường (RB-46); bài tôi tạo; lọc classId, status, q; mới tạo trước. */
@@ -142,6 +144,7 @@ export class EssayExamsService {
    * POST /essay-exams — tạo bài tự luận cho một lớp (BR-TEA-15, RB-75).
    * Quy tắc: lớp tồn tại và chưa lưu trữ; người gọi là chủ lớp; câu hợp lệ
    * theo validateQuestions; số trang tính bằng essayLayout.
+   * Gói của chỗ chứa lớp có PAPER_EXAMS, không thì PLAN_FEATURE_REQUIRED (RB-134); bài đã tạo vẫn chấm được khi gói hết hạn.
    */
   async create(
     user: AuthUser,
@@ -157,6 +160,7 @@ export class EssayExamsService {
         'CLASS_ARCHIVED',
         'Lớp đã lưu trữ, không tạo bài mới được.',
       );
+    await this.plans.requireFeature(classroom.orgId, 'PAPER_EXAMS');
     const questions = this.validateQuestions(dto.questions);
     const exam = await this.repo.createExam({
       ownerId: user.id,
