@@ -50,7 +50,7 @@ export type LiveParticipantWithAnswers = LiveParticipant & {
 /** Phiên live đủ dữ liệu cho leaderboard và báo cáo: tên quiz, tên lớp, mọi người tham gia (cả người bị mời ra) kèm đáp án. */
 export type LiveSessionWithResults = LiveSession & {
   quiz: Pick<Quiz, 'title'>;
-  classroom: Pick<Classroom, 'name'> | null;
+  classroom: Pick<Classroom, 'name' | 'orgId'> | null;
   participants: LiveParticipantWithAnswers[];
 };
 
@@ -63,7 +63,7 @@ export type AttemptWithAnswers = Attempt & {
 
 /** Bài giao đủ dữ liệu cho báo cáo: tên lớp, danh sách được giao, mọi lượt làm kèm đáp án và tên tài khoản. */
 export type AssignmentWithResults = Assignment & {
-  classroom: Pick<Classroom, 'name'> | null;
+  classroom: Pick<Classroom, 'name' | 'orgId'> | null;
   recipients: AssignmentRecipient[];
   attempts: (AttemptWithAnswers & { account: Pick<Account, 'name'> })[];
 };

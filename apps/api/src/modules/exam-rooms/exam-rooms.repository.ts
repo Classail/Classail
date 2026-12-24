@@ -14,7 +14,8 @@ import type {
 
 /** Buổi thi kèm tên lớp, bài giấy (tên, mã đề theo thứ tự) và số người. */
 export type SeatingRow = ExamSeating & {
-  classroom: Pick<Classroom, 'name'>;
+  /** `orgId`: chỗ chứa của lớp, để chặn lớp đang bị khoá (RB-116). */
+  classroom: Pick<Classroom, 'name' | 'orgId'>;
   paperExam: { title: string; versions: { code: string }[] } | null;
   _count: { participants: number };
   participants: Pick<ExamParticipant, 'seatIndex'>[];

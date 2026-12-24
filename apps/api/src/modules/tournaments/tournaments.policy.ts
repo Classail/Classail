@@ -33,6 +33,11 @@ export class TournamentsPolicy {
     requireRegularAccount(user);
   }
 
+  /** Tổ chức hay chỗ chứa lớp của giải đang bị khoá thì ORG_SUSPENDED (RB-116), kể cả với người tạo và người dẫn. */
+  assertNotSuspended(user: AuthUser, tournament: Pick<Tournament, 'orgId'>) {
+    requireOrgNotSuspended(user, tournament.orgId);
+  }
+
   isCreator(user: AuthUser, tournament: Pick<Tournament, 'ownerId'>): boolean {
     return tournament.ownerId === user.id;
   }

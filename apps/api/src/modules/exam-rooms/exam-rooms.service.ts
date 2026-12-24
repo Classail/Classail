@@ -569,11 +569,12 @@ export class ExamRoomsService {
     return room;
   }
 
+  /** Không có thì EXAM_SEATING_NOT_FOUND; lớp đang bị khoá thì ORG_SUSPENDED (RB-116); không phải chủ thì NOT_OWNER. */
   private async findSeating(user: AuthUser, seatingId: string) {
-    this.policy.assertTeacher(user);
     const s = await this.repo.findSeating(seatingId);
     if (!s)
       throw new AppError('EXAM_SEATING_NOT_FOUND', 'Không tìm thấy buổi thi.');
+    this.policy.assertTeacher(user, s.classroom.orgId);
     this.policy.assertOwner(user, s);
     return s;
   }

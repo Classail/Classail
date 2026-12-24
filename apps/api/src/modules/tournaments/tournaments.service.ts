@@ -268,7 +268,7 @@ export class TournamentsService {
   }
 
   async get(user: AuthUser, tournamentId: string): Promise<TournamentDetail> {
-    const found = await this.findOrThrow(tournamentId, user.id);
+    const found = await this.findOrThrow(tournamentId, user);
     await this.assertCanView(user, found);
     return toTournamentDetail(found, user.id);
   }
@@ -278,7 +278,7 @@ export class TournamentsService {
     tournamentId: string,
     dto: UpdateTournamentDto,
   ): Promise<TournamentDetail> {
-    const found = await this.findOrThrow(tournamentId, user.id);
+    const found = await this.findOrThrow(tournamentId, user);
     this.policy.assertManager(user, found);
     if (found.status === 'ENDED') {
       throw new AppError('TOURNAMENT_ENDED', 'Giải đấu đã kết thúc.');
@@ -357,7 +357,7 @@ export class TournamentsService {
     tournamentId: string,
     participantId: string,
   ): Promise<void> {
-    const found = await this.findOrThrow(tournamentId, user.id);
+    const found = await this.findOrThrow(tournamentId, user);
     this.policy.assertManager(user, found);
     if (found.status === 'ENDED') {
       throw new AppError('TOURNAMENT_ENDED', 'Giải đấu đã kết thúc.');
@@ -393,7 +393,7 @@ export class TournamentsService {
     dto: AddTournamentRoundDto,
   ): Promise<TournamentDetail> {
     this.policy.assertRegularAccount(user);
-    const found = await this.findOrThrow(tournamentId, user.id);
+    const found = await this.findOrThrow(tournamentId, user);
     this.policy.assertHost(user, found);
     if (found.status === 'ENDED') {
       throw new AppError('TOURNAMENT_ENDED', 'Giải đấu đã kết thúc.');
@@ -440,7 +440,7 @@ export class TournamentsService {
       settings,
     });
     this.audit(user.id, 'tournament.round_add', tournamentId, found.orgId);
-    const updated = await this.findOrThrow(tournamentId, user.id);
+    const updated = await this.findOrThrow(tournamentId, user);
     return toTournamentDetail(updated, user.id);
   }
 
@@ -450,7 +450,7 @@ export class TournamentsService {
     roundIndex: number,
   ): Promise<StartTournamentRoundResponse> {
     this.policy.assertRegularAccount(user);
-    const found = await this.findOrThrow(tournamentId, user.id);
+    const found = await this.findOrThrow(tournamentId, user);
     this.policy.assertHost(user, found);
     if (found.status === 'ENDED') {
       throw new AppError('TOURNAMENT_ENDED', 'Giải đấu đã kết thúc.');
@@ -557,7 +557,7 @@ export class TournamentsService {
     dto: FinishTournamentRoundDto,
   ): Promise<TournamentStandings> {
     this.policy.assertRegularAccount(user);
-    const found = await this.findOrThrow(tournamentId, user.id);
+    const found = await this.findOrThrow(tournamentId, user);
     this.policy.assertHost(user, found);
     if (found.status === 'ENDED') {
       throw new AppError('TOURNAMENT_ENDED', 'Giải đấu đã kết thúc.');
@@ -632,7 +632,7 @@ export class TournamentsService {
   }
 
   async end(user: AuthUser, tournamentId: string): Promise<TournamentDetail> {
-    const found = await this.findOrThrow(tournamentId, user.id);
+    const found = await this.findOrThrow(tournamentId, user);
     this.policy.assertManager(user, found);
     assertTransition(
       TOURNAMENT_TRANSITIONS,
@@ -654,7 +654,7 @@ export class TournamentsService {
       );
     }
     this.audit(user.id, 'tournament.end', tournamentId, found.orgId);
-    const updated = await this.findOrThrow(tournamentId, user.id);
+    const updated = await this.findOrThrow(tournamentId, user);
     return toTournamentDetail(updated, user.id);
   }
 
@@ -662,7 +662,7 @@ export class TournamentsService {
     user: AuthUser,
     tournamentId: string,
   ): Promise<TournamentStandings> {
-    const found = await this.findOrThrow(tournamentId, user.id);
+    const found = await this.findOrThrow(tournamentId, user);
     const isManager = this.policy.isManager(user, found);
     if (!isManager && found.viewerEntry === null) {
       await this.assertCanView(user, found);
@@ -714,7 +714,7 @@ export class TournamentsService {
     tournamentId: string,
     rawNameInput?: string,
   ): Promise<JoinTournamentResponse> {
-    const found = await this.findOrThrow(tournamentId, user.id);
+    const found = await this.findOrThrow(tournamentId, user);
     if (this.policy.isManager(user, found)) {
       return { tournamentId: found.id };
     }
@@ -756,14 +756,16 @@ export class TournamentsService {
     return { tournamentId: found.id };
   }
 
+  /** Không có thì TOURNAMENT_NOT_FOUND; tổ chức hay lớp của giải đang bị khoá thì ORG_SUSPENDED (RB-116). */
   private async findOrThrow(
     tournamentId: string,
-    viewerId: string,
+    user: AuthUser,
   ): Promise<TournamentWithContent> {
-    const found = await this.repo.findById(tournamentId, viewerId);
+    const found = await this.repo.findById(tournamentId, user.id);
     if (!found) {
       throw new AppError('TOURNAMENT_NOT_FOUND', 'Không tìm thấy giải đấu.');
     }
+    this.policy.assertNotSuspended(user, found);
     return found;
   }
 

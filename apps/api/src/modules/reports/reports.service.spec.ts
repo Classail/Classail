@@ -234,7 +234,7 @@ function assignment(
     status: 'OPEN',
     openedAt: CREATED,
     closedAt: null,
-    classroom: { name: 'CSC10004 · Nhóm 2' },
+    classroom: { name: 'CSC10004 · Nhóm 2', orgId: 'org-1' },
     recipients: [],
     attempts: [],
     ...overrides,
@@ -1269,6 +1269,32 @@ describe('ReportsService', () => {
   });
 
   describe('getAssignmentReport (T-09)', () => {
+    it('lớp đang bị khoá thì không xem, xuất báo cáo của lớp; live mở bằng PIN vẫn xem được (RB-116)', async () => {
+      const { service, repo } = await setup();
+      const suspended: AuthUser = { ...HA, suspendedOrgIds: ['org-1'] };
+      repo.findAssignmentWithResults.mockResolvedValue(
+        assignment({ status: 'CLOSED', closedAt: ENDED }),
+      );
+      repo.findLiveWithResults.mockResolvedValue(
+        session({
+          kind: 'CLASS',
+          classroom: { name: 'CSC10004 · Nhóm 2', orgId: 'org-1' },
+        }),
+      );
+      for (const run of [
+        () => service.getAssignmentReport(suspended, ASSIGNMENT_ID),
+        () => service.exportAssignmentReportCsv(suspended, ASSIGNMENT_ID),
+        () => service.getLiveReport(suspended, SESSION_ID),
+        () => service.exportLiveReportCsv(suspended, SESSION_ID),
+      ])
+        await expect(run()).rejects.toMatchObject({ code: 'ORG_SUSPENDED' });
+
+      repo.findLiveWithResults.mockResolvedValue(session());
+      await expect(
+        service.getLiveReport(suspended, SESSION_ID),
+      ).resolves.toBeDefined();
+    });
+
     it('SCRUM-282: response sai hình đã lưu từ trước không làm báo cáo lỗi, câu đó tính là chưa trả lời', async () => {
       const { service, repo } = await setup();
       const multi = [
