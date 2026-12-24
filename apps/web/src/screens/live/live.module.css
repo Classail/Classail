@@ -88,6 +88,31 @@
   }
 }
 
+/* Màn rộng (24 inch): cột cài đặt chia hai cột con, Lối chơi bên trái, Hiển thị và Âm thanh bên phải, để thấy hết mà không
+   phải cuộn. */
+@media (min-width: 1600px) and (min-height: 620px) {
+  .lobbyFit {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 680px);
+    max-width: 1720px;
+  }
+  .lobbyFit .settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+    column-gap: 32px;
+  }
+  .lobbyFit .settings > :nth-child(1) {
+    grid-column: 1 / -1;
+  }
+  .lobbyFit .settings > :nth-child(2) {
+    grid-row: 2 / span 2;
+    align-self: start;
+  }
+  .lobbyFit .settings > :nth-child(4) {
+    grid-column: 2;
+    align-self: start;
+  }
+}
+
 /* Màn thấp (laptop 768px): thu khung PIN và mã QR để danh sách người tham gia còn chỗ. */
 @media (min-height: 620px) and (max-height: 860px) {
   .lobbyFit .joinCard {
