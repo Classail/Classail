@@ -160,9 +160,16 @@ Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sa
    - **Deployment branches and tags:** chọn **Selected branches and tags**, thêm nhánh `main` và tag `v*.*.*`.
    - Secret `PRODUCTION_DIRECT_URL`: Session pooler (cổng 5432) của `classail-prod`.
    - Secret `RENDER_PRODUCTION_DEPLOY_HOOK_URL`: Deploy Hook ở 1.2.
+   - Secret `RELEASE_DEPLOY_KEY`: khoá bí mật của deploy key ở bước 2. Phải đặt ở environment này, không đặt ở Repository secrets: chỉ job đã được duyệt mới đọc được.
    - Variable `PRODUCTION_API_URL`: địa chỉ API production, không có `/` ở cuối. Phải tạo ở mục **Variables**, không phải Secrets: workflow đọc `vars.PRODUCTION_API_URL`, đặt nhầm thành Secret thì job `deploy` dừng ngay vì báo thiếu `PRODUCTION_API_URL`.
    - Variable `PRODUCTION_WEB_URL`: địa chỉ web production (không bắt buộc, hiện trong tóm tắt và trang Environments; smoke sau deploy dùng để kiểm API mới nhận origin của web).
-2. Nhánh `release`: không ai push tay, không mở PR vào. Ruleset `main-owner-merge` và `main-quality` chỉ áp cho `main` nên workflow ghi được; không thêm ruleset chặn nhánh này.
+2. Nhánh `release`: không ai push tay, không mở PR vào. Ruleset `release-branch` chặn mọi người, kể cả chủ dự án; chỉ deploy key `classail-release` của workflow đi qua được. Tạo khoá:
+   - Org Classail → **Settings → Member privileges → Deploy keys:** **Enabled**.
+   - `ssh-keygen -t ed25519 -N "" -C "classail-release" -f ~/classail-release-key`
+   - Repo → **Settings → Deploy keys → Add deploy key:** dán tệp `.pub`, tích **Allow write access**. Repo chỉ nên có một deploy key được ghi, vì ruleset cho mọi deploy key đi qua.
+   - Dán tệp khoá bí mật vào secret `RELEASE_DEPLOY_KEY` (bước 1), rồi xoá hai tệp trên máy.
+   - Đổi khoá: làm lại các bước trên, thay secret, xoá deploy key cũ. Workflow thử khoá trước khi migrate, nên khoá hỏng thì production chưa bị đổi gì.
+   - Bật ruleset `release-branch` và `release-tag` theo [github-setup.md](github-setup.md). Chỉ bật `release-branch` khi workflow trên `main` đã dùng deploy key. Từ lúc đó, tag mới phải trỏ vào commit đã có workflow này, và quay lại bản cũ thì chạy **Run workflow** từ nhánh `main`: workflow ở commit cũ còn đẩy bằng token của Actions nên bị chặn ở bước cuối.
 3. **Settings → Secrets and variables → Actions → Variables:** thêm địa chỉ API production vào `HEALTH_CHECK_URLS` (cách địa chỉ staging bằng dấu cách) để `health-check` theo dõi cả hai ([runbook mục 8.4](operations/runbook.md)).
 
 ### 1.6 Lần phát hành đầu
