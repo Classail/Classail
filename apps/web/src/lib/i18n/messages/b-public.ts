@@ -1,6 +1,6 @@
 import { defineMessages } from '@classail/web-core/i18n';
 
-/** Trang công khai: trang vào (Landing), quiz công khai và Khám phá (PublicQuizzes), tự chơi (Practice). */
+/** Trang công khai: trang vào (Landing), Cộng đồng (PublicQuizzes), tự chơi (Practice). */
 export const bPublic = defineMessages(
   {
     landing: {
@@ -10,13 +10,12 @@ export const bPublic = defineMessages(
       pinGroup: 'Mã PIN 6 số',
       pin: 'Mã PIN',
       join: 'Vào phòng',
-      tagline: 'Quiz cho lớp học',
-      signedIn: 'Đã đăng nhập?',
+      noAccount:
+        'Không cần tài khoản. Bước tiếp theo bạn đặt tên và chọn nhân vật.',
       haveAccount: 'Có tài khoản?',
       signIn: 'Đăng nhập',
       signUp: 'Đăng ký',
       intro: 'Nhập mã PIN hoặc quét mã QR để vào phòng.',
-      hostAfter: 'để soạn quiz và mở phòng.',
       orgBefore: 'Đại diện trường, đơn vị?',
       orgLink: 'Đăng ký tổ chức Enterprise',
       orgAfter: 'bằng một tài khoản quản trị riêng.',
@@ -37,11 +36,12 @@ export const bPublic = defineMessages(
       signIn: 'Đăng nhập rồi chơi hết quiz để chấm sao.',
     },
     quizzes: {
-      title: 'Quiz công khai',
+      title: 'Cộng đồng',
+      fromCommunity: 'Từ Cộng đồng',
       questions: '{count} câu',
       plays: '{count} lượt chơi',
-      sectionHint: 'Tự chơi một mình, không cần tài khoản.',
-      seeAll: 'Xem tất cả ({total})',
+      sectionHint: 'Quiz công khai được chơi nhiều.',
+      seeAll: 'Xem tất cả {total} quiz',
       shared: 'Quiz được chia sẻ công khai.',
       sharedCount: '{total} quiz được chia sẻ công khai.',
       howTo:
@@ -136,13 +136,11 @@ export const bPublic = defineMessages(
       pinGroup: '6-digit PIN',
       pin: 'PIN',
       join: 'Join',
-      tagline: 'Quizzes for the classroom',
-      signedIn: 'Signed in?',
+      noAccount: 'No account needed. Next, pick a name and a character.',
       haveAccount: 'Have an account?',
       signIn: 'Sign in',
       signUp: 'Sign up',
       intro: 'Enter the PIN or scan the QR code to join.',
-      hostAfter: 'to create quizzes and host rooms.',
       orgBefore: 'Representing a school or unit?',
       orgLink: 'Register an Enterprise organization',
       orgAfter: 'with a separate admin account.',
@@ -166,11 +164,12 @@ export const bPublic = defineMessages(
       signIn: 'Sign in and finish the quiz to rate it.',
     },
     quizzes: {
-      title: 'Public quizzes',
+      title: 'Community',
+      fromCommunity: 'From the community',
       questions: 'Questions: {count}',
       plays: 'Plays: {count}',
-      sectionHint: 'Play solo, no account needed.',
-      seeAll: 'See all ({total})',
+      sectionHint: 'Most played public quizzes.',
+      seeAll: 'See all {total} quizzes',
       shared: 'Quizzes shared publicly.',
       sharedCount: 'Quizzes shared publicly: {total}.',
       howTo:

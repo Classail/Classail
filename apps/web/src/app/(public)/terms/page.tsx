@@ -12,7 +12,7 @@ import {
 export default function TermsPage() {
   const t = useT(gPrivacy);
   return (
-    <PublicShell width={900} top guestNavOnPhone={false}>
+    <PublicShell width={900} top>
       <LegalDocument
         title={t('terms.title')}
         meta={t('terms.version', {

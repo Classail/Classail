@@ -59,7 +59,7 @@ export const P = {
 
   // Quiz công khai (ai cũng xem và tự chơi)
   explore: '/explore',
-  /** Khám phá lọc sẵn theo từ khoá (ô tìm ở trang vào); từ khoá trống thì như `explore`. */
+  /** Cộng đồng lọc sẵn theo từ khoá (ô tìm ở trang vào); từ khoá trống thì như `explore`. */
   exploreSearch: (q: string) =>
     q ? `/explore?${new URLSearchParams({ q })}` : '/explore',
   practice: (quizId: string) => `/practice/${quizId}`,

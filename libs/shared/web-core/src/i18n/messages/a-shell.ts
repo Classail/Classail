@@ -62,7 +62,13 @@ export const aShell = defineMessages(
       switchTo: 'Sang {mode}',
       registerOrg: 'Đăng ký tổ chức',
       open: 'Tài khoản: {name}, {role}',
+      openPlain: 'Tài khoản: {name}',
       signOut: 'Đăng xuất',
+    },
+    publicNav: {
+      home: 'Trang chủ',
+      community: 'Cộng đồng',
+      work: 'Vào làm việc',
     },
     public: {
       signIn: 'Đăng nhập',
@@ -169,7 +175,13 @@ export const aShell = defineMessages(
       switchTo: 'Switch to {mode}',
       registerOrg: 'Register an organization',
       open: 'Account: {name}, {role}',
+      openPlain: 'Account: {name}',
       signOut: 'Sign out',
+    },
+    publicNav: {
+      home: 'Home',
+      community: 'Community',
+      work: 'Go to workspace',
     },
     public: {
       signIn: 'Sign in',

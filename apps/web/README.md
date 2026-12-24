@@ -58,7 +58,7 @@ Tài khoản tự đăng ký (chưa thuộc tổ chức) chỉ có giao diện *
 
 Quiz công khai (BRD RB-45): bật ở trang xuất bản; hiện ở trang vào `/` và `/explore`; ô tìm ở trang vào mở `/explore?q=<từ khoá>` (BR-GST-06); thẻ quiz có hai nút: **Tự chơi** tới `/practice/[quizId]` (không lưu kết quả, chỉ tăng lượt chơi), **Chơi** mở phòng live mở từ quiz đó rồi vào sảnh chờ `/host/[sid]` (BR-42, RB-129; chưa đăng nhập thì popup nhắc Đăng nhập, Đăng ký hoặc tự chơi với tư cách khách, đăng nhập xong về `/play/[quizId]` để mở phòng). Sảnh chờ của mọi phiên live (`HostLobby`) có khung tham gia, Ẩn mã, "Tham gia trên thiết bị này" và cột cài đặt lối chơi, hiển thị, âm thanh (RB-130 đến RB-132); người soạn quiz khác bấm "Nhân bản về thư viện". Thư viện chỉ hiện quiz của chính mình; mở trang soạn, xuất bản, tổ chức của quiz người khác thì API trả lỗi không có quyền và màn chuyển sang trang Không có quyền.
 
-Vai trò chỉ có nghĩa trong một tổ chức, nên sau khi đăng nhập (không có `returnTo`), bấm logo hay nút "Về trang chính" đều về trang vào `/` (người chơi thường, nhập PIN). Từ đó người dùng chọn giao diện qua các nút `WorkspaceLinks` (Giáo viên, Người học, Quản trị tổ chức tuỳ tài khoản).
+Vai trò chỉ có nghĩa trong một tổ chức, nên sau khi đăng nhập (không có `returnTo`), bấm logo hay nút "Về trang chính" đều về trang vào `/` (người chơi thường, nhập PIN). Trang này và mọi trang dùng `PublicShell` có chung đầu trang `PublicHeader`: tab Trang chủ, Cộng đồng (`/explore`), nút Vào làm việc mở giao diện dùng gần nhất (`aq-mode`), chuông và menu tài khoản; khách thấy Đăng nhập, Đăng ký. Điện thoại: các mục nằm trong ☰. Đổi giao diện ở menu tài khoản.
 
 ## Quy ước
 

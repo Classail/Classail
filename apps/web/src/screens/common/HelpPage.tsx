@@ -253,7 +253,7 @@ export default function HelpPage() {
   const phone = useIsMobile(768);
 
   return (
-    <PublicShell width={900} top guestNavOnPhone={false}>
+    <PublicShell width={900} top>
       <header style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <h1 className="h1">{t('title')}</h1>
         <p className="muted">{t('intro')}</p>
