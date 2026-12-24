@@ -30,6 +30,13 @@ Mỗi terminal chạy e2e đặt biến môi trường trỏ vào container. Bi�
 export DATABASE_URL=postgresql://postgres@localhost:55432/classail_e2e DIRECT_URL=postgresql://postgres@localhost:55432/classail_e2e AUTH_DEV_BYPASS=true
 ```
 
+Bộ LMS (`lti/self-declared-lms.spec.ts`) cần thêm khoá LTI, chỉ dùng cho lần chạy đó:
+
+```bash
+pem="$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048)"
+export LTI_KEY_ID=e2e LTI_TOOL_URL=http://localhost:3333/api/v1/lti/launch LTI_WEB_URL=http://localhost:3000 LTI_PRIVATE_KEY=$pem
+```
+
 Lần đầu (và mỗi khi có migration mới):
 
 ```bash
@@ -85,6 +92,10 @@ Bảng chỉ đối chiếu AC-01 đến AC-18 (Sprint 0). AC-19 trở đi (cậ
 | AC-59 | Người ngoài tổ chức tạo hai lớp cùng lúc chỉ có một không gian cá nhân, hồ sơ không hiện không gian đó (`classes/personal-class.spec.ts`)                                                                         | Màn hình web không nhắc tới tổ chức                                                      |
 | AC-60 | Vào lớp bằng mã, làm bài, thấy điểm sau khi đóng bài; chủ lớp gói Miễn phí bị chặn bảng điểm, nhập danh sách, chống gian lận, môn, trò chơi (`classes/personal-class.spec.ts`)                                    | Màn hình web giải thích cần gói Pro                                                      |
 | AC-61 | Lớp thứ 4 bị chặn, gán Pro thì tạo được và lớp cũ có bảng điểm; Pro hết hạn quá 7 ngày thì bảng điểm chỉ xem, xuất, lớp cũ giao bài bình thường; đủ người học trả `CLASS_FULL` (`classes/personal-class.spec.ts`) | Cảnh báo trước hạn 7 ngày trên web                                                       |
+| AC-69 | Tài khoản Pro khai báo LMS, người học đăng nhập, xác nhận nối, vào lớp, làm bài (`lti/self-declared-lms.spec.ts`); gửi điểm kiểm với LMS giả Đã xác minh                                                          | Mở từ Moodle công khai thật; màn hình web                                                |
+| AC-70 | Gói Miễn phí gọi API khai báo bị từ chối (`lti/self-declared-lms.spec.ts`)                                                                                                                                        | Màn hình web giải thích cần gói Pro                                                      |
+| AC-71 | `sub` đã nối tài khoản khác bị từ chối, mã mở không đổi được thành phiên (`lti/self-declared-lms.spec.ts`); email giả không đăng nhập được (unit)                                                                 |                                                                                          |
+| AC-72 | `http://`, `localhost`, IP nội bộ bị từ chối khi lưu; dòng trỏ vào máy cục bộ có sẵn trong database không được gọi (`lti/self-declared-lms.spec.ts`); chuyển hướng không được theo (unit)                         |                                                                                          |
 | AC-73 | Chủ lớp cũ mất vai trò Giảng viên vẫn mở lớp, danh sách và bảng điểm (`classes/personal-class.spec.ts`)                                                                                                           | Lớp mới nằm trong không gian cá nhân (kiểm ở unit)                                       |
 
 ## 5. Kiểm tra hợp đồng, database, bảo mật và realtime

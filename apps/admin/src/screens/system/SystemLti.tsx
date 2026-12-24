@@ -33,8 +33,6 @@ import { AdminShell } from '../../components/AdminShell';
 import { system } from '../../messages/system';
 import { systemApi } from './api';
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const URL_RE = /^https?:\/\/\S+$/i;
 const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z0-9-]{2,}$/;
 
@@ -48,7 +46,6 @@ interface Draft {
   tokenUrl: string;
   jwksUrl: string;
   emailDomains: string;
-  orgId: string;
   enabled: boolean;
 }
 
@@ -64,7 +61,6 @@ const EMPTY: Draft = {
   tokenUrl: '',
   jwksUrl: '',
   emailDomains: '',
-  orgId: '',
   enabled: true,
 };
 
@@ -79,7 +75,6 @@ function draftOf(p: LtiPlatformView): Draft {
     tokenUrl: p.tokenUrl,
     jwksUrl: p.jwksUrl,
     emailDomains: p.emailDomains.join('\n'),
-    orgId: p.orgId ?? '',
     enabled: p.enabled,
   };
 }
@@ -91,9 +86,13 @@ const lines = (text: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-/** Kiểm như API (SaveLtiPlatformDto) để báo lỗi ngay ở ô; trả lỗi hoặc request đã chuẩn hoá. */
+/**
+ * Kiểm như API (SaveLtiPlatformDto) để báo lỗi ngay ở ô; trả lỗi hoặc request đã chuẩn hoá. LMS tự khai báo không có tên
+ * miền email (RB-137).
+ */
 export function validateLtiDraft(
   d: Draft,
+  selfDeclared = false,
 ): { errors: DraftErrors } | { body: SaveLtiPlatformRequest } {
   const errors: DraftErrors = {};
   const required = tr(system, 'lti.form.required');
@@ -116,7 +115,7 @@ export function validateLtiDraft(
     x.replace(/^@/, '').toLowerCase(),
   );
   const badDomain = emailDomains.find((x) => !DOMAIN_RE.test(x));
-  if (!emailDomains.length) errors.emailDomains = required;
+  if (!emailDomains.length && !selfDeclared) errors.emailDomains = required;
   else if (badDomain)
     errors.emailDomains = tr(system, 'lti.form.domainInvalid', {
       value: badDomain,
@@ -125,9 +124,6 @@ export function validateLtiDraft(
     errors.emailDomains = tr(system, 'lti.form.tooMany', {
       max: LTI_LIMITS.emailDomainsMax,
     });
-  const orgId = d.orgId.trim();
-  if (orgId && !UUID_RE.test(orgId))
-    errors.orgId = tr(system, 'lti.form.orgInvalid');
   if (Object.keys(errors).length) return { errors };
   return {
     body: {
@@ -140,7 +136,6 @@ export function validateLtiDraft(
       tokenUrl: d.tokenUrl.trim(),
       jwksUrl: d.jwksUrl.trim(),
       emailDomains,
-      orgId: orgId || null,
       enabled: d.enabled,
     },
   };
@@ -182,7 +177,10 @@ export default function SystemLti() {
   };
 
   const setPlatformEnabled = async (p: LtiPlatformView, enabled: boolean) => {
-    const result = validateLtiDraft({ ...draftOf(p), enabled });
+    const result = validateLtiDraft(
+      { ...draftOf(p), enabled },
+      p.status === 'SELF_DECLARED',
+    );
     if (!('body' in result)) return;
     try {
       upsert(await systemApi.updateLtiPlatform(p.id, result.body));
@@ -449,7 +447,7 @@ function PlatformTable({
             <th>{t('lti.platforms.col.name')}</th>
             <th>{t('lti.platforms.col.issuer')}</th>
             <th>{t('lti.platforms.col.domains')}</th>
-            <th>{t('lti.platforms.col.org')}</th>
+            <th>{t('lti.platforms.col.owner')}</th>
             <th>{t('lti.platforms.col.usage')}</th>
             <th>{t('lti.platforms.col.state')}</th>
             <th style={{ textAlign: 'right' }}>
@@ -468,13 +466,16 @@ function PlatformTable({
                 <div style={{ overflowWrap: 'anywhere' }}>{p.issuer}</div>
                 <div className="muted">{p.clientId}</div>
               </td>
-              <td className="sm">{p.emailDomains.join(', ')}</td>
+              <td className="sm">{p.emailDomains.join(', ') || '—'}</td>
               <td className="sm">
-                {p.orgId ? (
-                  <span title={p.orgId}>{p.orgName ?? p.orgId}</span>
-                ) : (
-                  <span className="muted">{t('lti.platforms.noOrg')}</span>
-                )}
+                <div>{p.ownerName ?? t('lti.platforms.byOps')}</div>
+                <div className="muted">
+                  {t(
+                    p.status === 'VERIFIED'
+                      ? 'lti.platforms.verified'
+                      : 'lti.platforms.selfDeclared',
+                  )}
+                </div>
               </td>
               <td className="sm">
                 <div>
@@ -554,9 +555,10 @@ function PlatformDialog({
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
   const title = t(platform ? 'lti.form.editTitle' : 'lti.form.createTitle');
+  const selfDeclared = platform?.status === 'SELF_DECLARED';
 
   const save = async () => {
-    const result = validateLtiDraft(draft);
+    const result = validateLtiDraft(draft, selfDeclared);
     if ('errors' in result) {
       setErrors(result.errors);
       return;
@@ -571,8 +573,6 @@ function PlatformDialog({
       onSaved(saved);
     } catch (e) {
       const fields = fieldErrors(e) as DraftErrors;
-      if (isApiError(e, 'ORGANIZATION_NOT_FOUND'))
-        fields.orgId = t('lti.form.orgNotFound');
       if (isApiError(e, 'LTI_PLATFORM_EXISTS'))
         fields.clientId = t('lti.form.exists');
       if (Object.keys(fields).length) setErrors(fields);
@@ -677,24 +677,17 @@ function PlatformDialog({
         {field('authUrl', LTI_LIMITS.urlMaxLength)}
         {field('tokenUrl', LTI_LIMITS.urlMaxLength)}
         {field('jwksUrl', LTI_LIMITS.urlMaxLength)}
-        <TextArea
-          label={t('lti.form.emailDomains')}
-          hint={t('lti.form.emailHint')}
-          value={draft.emailDomains}
-          error={errors.emailDomains}
-          rows={2}
-          spellCheck={false}
-          onChange={(e) => set({ emailDomains: e.target.value })}
-        />
-        <TextField
-          label={t('lti.form.orgId')}
-          hint={t('lti.form.orgHint')}
-          placeholder={t('lti.form.orgPlaceholder')}
-          value={draft.orgId}
-          error={errors.orgId}
-          spellCheck={false}
-          onChange={(e) => set({ orgId: e.target.value })}
-        />
+        {!selfDeclared && (
+          <TextArea
+            label={t('lti.form.emailDomains')}
+            hint={t('lti.form.emailHint')}
+            value={draft.emailDomains}
+            error={errors.emailDomains}
+            rows={2}
+            spellCheck={false}
+            onChange={(e) => set({ emailDomains: e.target.value })}
+          />
+        )}
         <label
           style={{ display: 'flex', gap: 12, alignItems: 'center' }}
           className="label"

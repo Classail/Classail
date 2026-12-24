@@ -71,6 +71,7 @@ export const AUDIT_ACTIONS = [
   'lti.settings_update',
   'lti.platform_create',
   'lti.platform_update',
+  'lti.platform_verify',
   'lti.platform_delete',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -144,10 +145,12 @@ export const RATE_LIMITS = {
     countOnly: 'failures',
   },
   /**
-   * Route mở của LTI (/lti/login, /lti/launch, /lti/tickets/redeem): chỉ đếm lần bị từ chối, vì cả lớp mở hoạt động
+   * Route của LTI (/lti/login, /lti/launch, /lti/tickets/redeem, /lti/launches/*): chỉ đếm lần bị từ chối, vì cả lớp mở hoạt động
    * từ LMS cùng lúc qua một IP của trường.
    */
   ltiLaunch: { limit: 30, windowSeconds: 60, by: 'ip', countOnly: 'failures' },
+  /** Khai báo, sửa LMS của mình (RB-136): mỗi lần lưu máy chủ tra tên miền của ba địa chỉ. */
+  saveLms: { limit: 20, windowSeconds: 600, by: 'account' },
   /**
    * Mở phòng live (POST /live-sessions), mọi loại phòng (RB-70, RB-128, RISK-18): chặn tạo phòng hàng loạt giữ PIN.
    * Chỉ tính lần tạo phòng mới; bấm Chơi lại vào phòng CHỜ cũ (200, `resumed`) không tính. 20 lần mỗi 10 phút đủ

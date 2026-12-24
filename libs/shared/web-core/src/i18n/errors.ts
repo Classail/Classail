@@ -81,6 +81,9 @@ export const ERROR_MESSAGES_EN: Record<
   LTI_PLATFORM_NOT_FOUND: "We couldn't find this LMS.",
   LTI_PLATFORM_EXISTS:
     'An LMS with this Platform ID and Client ID is already registered.',
+  LTI_PLATFORM_LOCKED: 'Classail turned this LMS off. Contact support.',
+  LTI_ACCOUNT_MISMATCH:
+    'This LMS user is linked to a different Classail account. Sign in with that account.',
   MODERATION_OUTDATED:
     'The quiz changed or is no longer pending, so this review no longer applies.',
   CLASS_NOT_FOUND: "We couldn't find this class.",

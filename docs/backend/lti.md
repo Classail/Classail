@@ -1,8 +1,18 @@
 # Tích hợp LMS qua LTI 1.3: vận hành
 
-Hướng dẫn cho người vận hành Classail và quản trị LMS của trường. Thiết kế và lý do: [ADR-0013](../adr/0013-tich-hop-lms-lti.md); endpoint: [rest-api.md](rest-api.md) mục "Tích hợp LMS"; nghiên cứu, kết quả bản thử với Moodle: [docs/research/lti-moodle.md](../research/lti-moodle.md).
+Hướng dẫn cho người vận hành Classail và quản trị LMS của trường. Thiết kế và lý do: [ADR-0013](../adr/0013-tich-hop-lms-lti.md), phần tự nối theo gói ở BRD mục 7.9 (RB-136 đến RB-138, ADR-0015); endpoint: [rest-api.md](rest-api.md) mục "Tích hợp LMS"; nghiên cứu, kết quả bản thử với Moodle: [docs/research/lti-moodle.md](../research/lti-moodle.md).
 
-Classail là **tool** LTI 1.3; Moodle, Canvas, Blackboard, Brightspace… là **platform**. Một Classail phục vụ nhiều LMS cùng lúc; mỗi LMS khai báo một lần trong trang quản trị, không cần sửa code hay deploy lại.
+Classail là **tool** LTI 1.3; Moodle, Canvas, Blackboard, Brightspace… là **platform**. Một Classail phục vụ nhiều LMS cùng lúc; mỗi LMS khai báo một lần, không cần sửa code hay deploy lại. Hai cách khai báo:
+
+|             | Đã xác minh (`VERIFIED`)                                                                  | Tự khai báo (`SELF_DECLARED`)                                |
+| ----------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Ai thêm     | Đội vận hành ở trang quản trị, hoặc xác minh một LMS tự khai báo                          | Tài khoản gói Cá nhân Pro, tối đa 3 LMS, dùng được ngay      |
+| Người mở    | Tự đăng nhập, chưa có tài khoản thì tạo theo email trong các tên miền đã khai báo         | Phải tự đăng nhập Classail, xác nhận nối tài khoản ở lần đầu |
+| Bài mở được | Bài của người khai báo; LMS đội vận hành thêm thì bài của mọi giảng viên có tính năng LMS | Chỉ bài của người khai báo                                   |
+| Địa chỉ     | LMS đội vận hành thêm: `http` hoặc `https`                                                | Chỉ `https` công khai, kiểm ở mỗi lần gọi (mục 3)            |
+| Khoá ký     | LMS đội vận hành thêm: khoá chung `…/lti/jwks`                                            | Khoá riêng của người khai báo, `…/lti/jwks/{id}` (mục 3)     |
+
+LMS tự khai báo không được tin về danh tính vì người khai báo kiểm soát khoá ký: họ dựng được một LMS gửi email hay `sub` của bất kỳ ai. Màn khai báo và màn xác nhận trên web chưa có; hiện dùng qua API.
 
 ## 1. Chuẩn bị máy chủ (một lần cho mỗi môi trường)
 
@@ -24,9 +34,9 @@ Trang `/lti/deep-link` của web chạy trong iframe của LMS: không thêm `X-
 Trang quản trị (`apps/admin`) → **Hệ thống → Tích hợp LMS**:
 
 - **Công tắc chung** (mặc định tắt): tắt thì mọi LMS thấy trang "Tích hợp LMS của Classail đang tắt", Classail không gửi điểm. Bật lại có hiệu lực ngay ở lần mở kế tiếp.
-- **Công tắc từng LMS**: tạm dừng một trường mà không ảnh hưởng trường khác. Tắt thay vì xoá khi chỉ muốn dừng: xoá LMS xoá luôn ghép tài khoản và liên kết hoạt động, các hoạt động đã tạo trên LMS không mở được nữa.
+- **Công tắc từng LMS**: tạm dừng một LMS mà không ảnh hưởng LMS khác. Tắt LMS tự khai báo là khoá: người khai báo không tự bật, sửa hay xoá được tới khi đội vận hành bật lại. Tắt thay vì xoá khi chỉ muốn dừng: xoá LMS xoá luôn ghép tài khoản và liên kết hoạt động, các hoạt động đã tạo trên LMS không mở được nữa.
 
-Mọi thay đổi ghi nhật ký (`lti.settings_update`, `lti.platform_create`, `lti.platform_update`, `lti.platform_delete`), xem ở **Nền tảng → Nhật ký**.
+Mọi thay đổi ghi nhật ký (`lti.settings_update`, `lti.platform_create`, `lti.platform_update`, `lti.platform_verify`, `lti.platform_delete`), xem ở **Nền tảng → Nhật ký**.
 
 ## 3. Thêm một LMS
 
@@ -57,15 +67,27 @@ Hai bên trao đổi giá trị: quản trị LMS dán địa chỉ của Classa
 Giá trị Canvas và Blackboard ở đây lấy từ tài liệu công khai của hai hãng, chưa thử trên hệ thống thật; luôn kiểm lại theo trang cấu hình của LMS.
 
 - **Tên miền email**: chỉ email thuộc các tên miền này (kể cả tên miền con) được ghép hoặc tạo tài khoản; ví dụ `hcmus.edu.vn` nhận cả `fit.hcmus.edu.vn`, `student.hcmus.edu.vn`.
-- **Tổ chức nhận người học** (tuỳ chọn): người học mở bài giao bằng link từ LMS được thêm vào tổ chức này với vai trò Người học. Bài theo lớp của tổ chức thì vào tổ chức của lớp; lớp trong không gian cá nhân thì chỉ vào lớp, không thêm vào tổ chức nào.
 
 Một LMS dùng nhiều Client ID (ví dụ hai tool trên cùng Moodle) thì khai báo hai dòng; cặp (Platform ID, Client ID) là duy nhất.
+
+**LMS tự khai báo** (`/lti/platforms`) thêm các ràng buộc sau; sai thì báo lỗi ngay ở ô đó:
+
+- Mọi địa chỉ là `https` và mở được từ Internet. Máy chủ từ chối `localhost`, IP nội bộ, link-local (gồm địa chỉ metadata của máy chủ đám mây), không theo chuyển hướng, và kiểm lại ở mỗi lần gọi. Moodle trong mạng nội bộ của trường thì nhờ đội vận hành khai báo.
+- Public keyset URL của Classail để dán vào LMS là địa chỉ riêng của từng người, lấy ở `tool.jwksUrl` của `GET /lti/platforms`. Dán địa chỉ chung `…/lti/jwks` thì LMS báo sai chữ ký.
+
+Vì sao mỗi người một khoá: Classail ký yêu cầu xin token gửi điểm rồi gửi tới Access token URL đã khai báo, và Moodle cấp token theo Client ID cùng chữ ký mà không kiểm yêu cầu đó ký cho ai (`aud`; đọc `mod/lti/token.php` ngày 24/12/2026). Nếu dùng khoá chung, một người khai báo LMS của mình với Client ID của trường khác sẽ nhận được yêu cầu đã ký và chuyển tiếp sang Moodle của trường đó để ghi điểm giả. Khoá riêng lưu ở bảng `lti_tool_keys`, mã hoá AES-256-GCM bằng khoá suy ra từ `LTI_PRIVATE_KEY`; đổi `LTI_PRIVATE_KEY` thì khoá của từng người được thay ở lần dùng kế tiếp, địa chỉ giữ nguyên nên không phải sửa trên LMS.
+
+Quản trị LMS nên biết: dán Public keyset URL của một người vào công cụ dùng cho cả trường là tin người đó với quyền gửi điểm của công cụ ở mọi khoá học. Muốn dùng chung cả trường thì nhờ đội vận hành khai báo LMS.
+
+**Xác minh một LMS tự khai báo**: `PATCH /platform-admin/lti/platforms/{platformId}` với `status: "VERIFIED"` và `emailDomains` (màn hình quản trị chưa có nút này). Chỉ xác minh khi đã liên hệ được với người quản trị LMS và cả bốn địa chỉ đúng là của trường, nhất là Public keyset URL: từ lúc đó LMS đăng nhập được mọi tài khoản Classail có email thuộc các tên miền. Xác minh xoá các ghép người dùng tạo trước đó. Người khai báo sửa kết nối thì LMS về Tự khai báo, cần xác minh lại.
 
 ## 4. Giảng viên và người học dùng thế nào
 
 1. Giảng viên thêm hoạt động "External tool" Classail vào khoá học, bấm **Chọn nội dung** (Select content), chọn một bài giao đang mở của mình. LMS điền sẵn tên hoạt động và cột điểm thang 10.
-2. Người học bấm hoạt động: Classail ghép tài khoản theo email (chưa có thì tạo, khi máy chủ có Supabase), thêm vào tổ chức và danh sách được giao, mở trang làm bài.
+2. Người học bấm hoạt động: Classail ghép tài khoản theo email (chưa có thì tạo, khi máy chủ có Supabase), thêm vào lớp và danh sách được giao, mở trang làm bài. LMS Tự khai báo: người học đăng nhập Classail và xác nhận nối tài khoản ở lần đầu.
 3. Giảng viên đóng bài trên Classail: điểm thang 10 về sổ điểm LMS. Chấm lại câu sau khi đóng: gửi lại cho người được tăng điểm. Người học không làm bài thì để trống (RB-60).
+
+Người học vào lớp bằng LMS tính vào hạn mức người học của chủ lớp như vào bằng mã (RB-125). Chủ bài hết gói Pro (sau 7 ngày gia hạn): không khai báo LMS, không gắn bài mới; hoạt động đã mở vẫn chạy và gửi điểm tới khi đóng bài (RB-138). Hoạt động của LMS tự khai báo nên đặt mở ở **cửa sổ mới**: trình duyệt chặn cookie bên thứ ba nên không giữ được phiên đăng nhập trong iframe.
 
 ## 5. Xử lý sự cố
 
@@ -76,14 +98,18 @@ Một LMS dùng nhiều Client ID (ví dụ hai tool trên cùng Moodle) thì kh
 | "LMS này chưa được đăng ký với Classail", "Client ID không khớp…"               | Platform ID, Client ID hoặc Deployment ID trên Classail khác giá trị LMS gửi                                                                                                             |
 | "chưa chia sẻ email"                                                            | Quyền riêng tư của tool trên LMS chưa đặt gửi email luôn luôn                                                                                                                            |
 | `NOT_FOUND` khi người học mở                                                    | Email ngoài tên miền đã khai báo, hoặc máy chủ chưa có Supabase nên không tạo được tài khoản mới                                                                                         |
-| "đã đủ số thành viên theo gói" hoặc "Gói dịch vụ của tổ chức đã hết hạn"        | Người học chưa là thành viên tổ chức và tổ chức đã chạm hạn mức gói (`422 ORG_MEMBER_LIMIT`) hoặc gói READ_ONLY (`403 PLAN_READ_ONLY`, RB-117); nâng gói hoặc bớt thành viên rồi mở lại  |
+| `422 CLASS_FULL` khi người học mở                                               | Chủ lớp đã đủ số người học theo gói (RB-125): nâng gói hoặc bớt người học rồi mở lại                                                                                                     |
+| `403 PLAN_FEATURE_REQUIRED` khi mở hoạt động mới                                | Chủ bài không có gói Cá nhân Pro (RB-138)                                                                                                                                                |
+| `409 LTI_ACCOUNT_MISMATCH`                                                      | Người dùng LMS đã nối với tài khoản Classail khác, hoặc trình duyệt đang đăng nhập tài khoản của người khác (máy dùng chung): đăng nhập đúng tài khoản rồi mở lại từ LMS                 |
+| `ASSIGNMENT_NOT_FOUND` dù bài còn                                               | Bài không phải của người khai báo LMS (RB-138)                                                                                                                                           |
+| LMS tự khai báo mở được trước đó, nay lỗi ở bước mở hoặc điểm không về          | Địa chỉ LMS không còn công khai, chuyển hướng sang nơi khác, hoặc chứng chỉ `https` hỏng                                                                                                 |
 | LMS báo không kiểm được chữ ký phản hồi chọn nội dung                           | LMS không đọc được `…/lti/jwks` (Moodle chặn dải IP riêng, cổng lạ ở cURL security: _Site administration > General > Security > HTTP security_)                                          |
 | Điểm không về                                                                   | Hoạt động không có cột điểm (không có claim AGS), người học chưa mở hoạt động từ LMS, hoặc LMS trả lỗi: log API `LtiService` ghi mã trả về, cột `lti_resource_link_members.score_status` |
 | Moodle trả 409 khi gửi điểm                                                     | `timestamp` không mới hơn bản đã ghi (Moodle so theo giây); thường do gửi lại trong cùng giây, bản sau sẽ được nhận                                                                      |
 
 ## 6. Dữ liệu và quyền riêng tư
 
-Classail lưu: cấu hình LMS (`lti_platforms`, không có bí mật), ghép (LMS, `sub`) → tài khoản (`lti_user_links`), hoạt động LMS → bài giao và URL cột điểm (`lti_resource_links`), người đã mở và mã trả về lần gửi điểm cuối (`lti_resource_link_members`), state và vé ngắn hạn (`lti_sessions`, tự dọn). Không lưu tên, vai trò hay khoá học từ LMS. Tài khoản tạo từ LMS có `user_metadata.created_via = 'lti'` trong Supabase Auth. Xoá tài khoản Classail xoá luôn các ghép của tài khoản đó.
+Classail lưu: cấu hình LMS (`lti_platforms`, không có bí mật; người khai báo, mức tin, người và lúc xác minh), ghép (LMS, `sub`) → tài khoản (`lti_user_links`), hoạt động LMS → bài giao và URL cột điểm (`lti_resource_links`), người đã mở và mã trả về lần gửi điểm cuối (`lti_resource_link_members`), state và vé ngắn hạn (`lti_sessions`, tự dọn). Tên khoá học lưu cùng hoạt động. Không lưu id_token, email từ LMS. Riêng lần mở từ LMS Tự khai báo giữ tên người dùng, vai trò, khoá học tối đa 30 phút để hiện màn xác nhận. Tài khoản tạo từ LMS có `user_metadata.created_via = 'lti'` trong Supabase Auth. Xoá tài khoản Classail xoá luôn các ghép và các LMS tự khai báo của tài khoản đó.
 
 ## 7. Hướng dẫn cho LMS, demo, dọn dữ liệu thử
 

@@ -13,10 +13,11 @@ import type {
   LtiScoreTarget,
   LtiSessionKind,
   LtiSessionRow,
+  LtiToolKeyRow,
 } from './lti.repository';
 
 const adminInclude = {
-  org: { select: { name: true } },
+  owner: { select: { name: true } },
   _count: { select: { userLinks: true, resourceLinks: true } },
 } as const;
 
@@ -92,6 +93,32 @@ export class LtiPrismaRepository implements LtiRepository {
     });
   }
 
+  async listOwnedPlatforms(ownerId: string): Promise<LtiPlatformAdminRow[]> {
+    const rows = await this.db.ltiPlatform.findMany({
+      where: { ownerId },
+      orderBy: { createdAt: 'desc' },
+      include: adminInclude,
+    });
+    return rows.map(toAdminRow);
+  }
+
+  async createOwnedPlatform(
+    data: LtiPlatformData & { ownerId: string; createdById: string },
+    max: number,
+  ): Promise<LtiPlatformAdminRow | null> {
+    return this.db.$transaction(async (tx) => {
+      // Khoá dòng tài khoản để hai lần thêm cùng lúc đếm lần lượt.
+      await tx.$queryRaw`SELECT 1 FROM "accounts" WHERE "id" = ${data.ownerId}::uuid FOR UPDATE`;
+      const count = await tx.ltiPlatform.count({
+        where: { ownerId: data.ownerId },
+      });
+      if (count >= max) return null;
+      return toAdminRow(
+        await tx.ltiPlatform.create({ data, include: adminInclude }),
+      );
+    });
+  }
+
   async createPlatform(
     data: LtiPlatformData & { createdById: string },
   ): Promise<LtiPlatformAdminRow> {
@@ -102,15 +129,25 @@ export class LtiPrismaRepository implements LtiRepository {
 
   async updatePlatform(
     id: string,
-    data: LtiPlatformData,
+    data: Partial<LtiPlatformData>,
+    forget?: 'users' | 'all',
   ): Promise<LtiPlatformAdminRow> {
-    return toAdminRow(
-      await this.db.ltiPlatform.update({
-        where: { id },
-        data,
-        include: adminInclude,
-      }),
-    );
+    return this.db.$transaction(async (tx) => {
+      if (forget) {
+        await tx.ltiUserLink.deleteMany({ where: { platformId: id } });
+        // Lần mở đang chờ xác nhận sẽ ghép lại theo cấu hình cũ nên bỏ luôn.
+        await tx.ltiSession.deleteMany({ where: { platformId: id } });
+      }
+      if (forget === 'all')
+        await tx.ltiResourceLink.deleteMany({ where: { platformId: id } });
+      return toAdminRow(
+        await tx.ltiPlatform.update({
+          where: { id },
+          data,
+          include: adminInclude,
+        }),
+      );
+    });
   }
 
   async deletePlatform(id: string): Promise<void> {
@@ -124,12 +161,50 @@ export class LtiPrismaRepository implements LtiRepository {
     });
   }
 
-  async orgExists(orgId: string): Promise<boolean> {
+  async findToolKey(ownerId: string): Promise<LtiToolKeyRow | null> {
+    const row = await this.db.ltiToolKey.findUnique({
+      where: { ownerId },
+      select: { id: true, kid: true, publicJwk: true, sealedPrivateKey: true },
+    });
     return (
-      (await this.db.organization.count({
-        where: { id: orgId, kind: 'ENTERPRISE' },
-      })) > 0
+      row && { ...row, publicJwk: row.publicJwk as Record<string, unknown> }
     );
+  }
+
+  async findPublicJwk(id: string): Promise<Record<string, unknown> | null> {
+    const row = await this.db.ltiToolKey.findUnique({
+      where: { id },
+      select: { publicJwk: true },
+    });
+    return (row?.publicJwk as Record<string, unknown> | undefined) ?? null;
+  }
+
+  async createToolKey(ownerId: string, key: LtiToolKeyRow): Promise<void> {
+    await this.db.ltiToolKey.createMany({
+      data: [
+        {
+          ...key,
+          ownerId,
+          publicJwk: key.publicJwk as Prisma.InputJsonValue,
+        },
+      ],
+      skipDuplicates: true,
+    });
+  }
+
+  async replaceToolKey(
+    ownerId: string,
+    oldKid: string,
+    key: LtiToolKeyRow,
+  ): Promise<void> {
+    await this.db.ltiToolKey.updateMany({
+      where: { ownerId, kid: oldKid },
+      data: {
+        kid: key.kid,
+        publicJwk: key.publicJwk as Prisma.InputJsonValue,
+        sealedPrivateKey: key.sealedPrivateKey,
+      },
+    });
   }
 
   async createSession(input: {
@@ -207,47 +282,32 @@ export class LtiPrismaRepository implements LtiRepository {
     });
   }
 
-  async isOrgMember(orgId: string, email: string): Promise<boolean> {
-    const existing = await this.db.orgMember.findUnique({
-      where: { orgId_email: { orgId, email } },
-      select: { id: true },
+  async findLinkedSub(
+    platformId: string,
+    accountId: string,
+  ): Promise<string | null> {
+    const link = await this.db.ltiUserLink.findFirst({
+      where: { platformId, accountId },
+      orderBy: { createdAt: 'asc' },
+      select: { sub: true },
     });
-    return existing !== null;
+    return link?.sub ?? null;
   }
 
-  async admitLearnerToOrg(input: {
-    orgId: string;
-    accountId: string;
-    email: string;
-    name: string;
-    now: Date;
-  }): Promise<boolean> {
-    const { orgId, accountId, email, name, now } = input;
-    return this.db.$transaction(async (tx) => {
-      // createMany + skipDuplicates: hai launch cùng lúc chỉ một bên ghi được (unique org_id + email), bên kia count = 0.
-      const { count } = await tx.orgMember.createMany({
-        data: [
-          {
-            orgId,
-            email,
-            name,
-            role: 'LEARNER',
-            status: 'JOINED',
-            accountId,
-            invitedAt: now,
-            expiresAt: now,
-            respondedAt: now,
-          },
-        ],
-        skipDuplicates: true,
-      });
-      if (count === 0) return false;
-      await tx.account.updateMany({
-        where: { id: accountId, activeOrgId: null },
-        data: { activeOrgId: orgId },
-      });
-      return true;
+  async linkUserOnce(
+    platformId: string,
+    sub: string,
+    accountId: string,
+  ): Promise<boolean> {
+    await this.db.ltiUserLink.createMany({
+      data: [{ platformId, sub, accountId }],
+      skipDuplicates: true,
     });
+    const link = await this.db.ltiUserLink.findUnique({
+      where: { platformId_sub: { platformId, sub } },
+      select: { accountId: true },
+    });
+    return link?.accountId === accountId;
   }
 
   async findAssignment(id: string): Promise<LtiAssignmentRow | null> {
@@ -259,15 +319,56 @@ export class LtiPrismaRepository implements LtiRepository {
         title: true,
         status: true,
         classId: true,
-        classroom: { select: { orgId: true, org: { select: { kind: true } } } },
+        classroom: {
+          select: {
+            orgId: true,
+            archivedAt: true,
+            org: { select: { suspendedAt: true } },
+          },
+        },
       },
     });
     if (!row) return null;
     const { classroom, ...rest } = row;
     return {
       ...rest,
-      classOrgId: classroom?.org.kind === 'ENTERPRISE' ? classroom.orgId : null,
+      classroom: classroom && {
+        orgId: classroom.orgId,
+        orgSuspended: classroom.org.suspendedAt !== null,
+        archived: classroom.archivedAt !== null,
+      },
     };
+  }
+
+  async isClassMember(classId: string, accountId: string): Promise<boolean> {
+    return (
+      (await this.db.classMember.count({
+        where: { classId, accountId, removedAt: null },
+      })) > 0
+    );
+  }
+
+  async addClassMember(
+    classId: string,
+    accountId: string,
+    at: Date,
+  ): Promise<void> {
+    await this.db.classMember.upsert({
+      where: { classId_accountId: { classId, accountId } },
+      create: { classId, accountId, joinedAt: at },
+      update: { joinedAt: at, removedAt: null },
+    });
+  }
+
+  async findLinkedAssignmentId(
+    platformId: string,
+    resourceLinkId: string,
+  ): Promise<string | null> {
+    const link = await this.db.ltiResourceLink.findUnique({
+      where: { platformId_resourceLinkId: { platformId, resourceLinkId } },
+      select: { assignmentId: true },
+    });
+    return link?.assignmentId ?? null;
   }
 
   async addRecipient(
@@ -370,10 +471,10 @@ export class LtiPrismaRepository implements LtiRepository {
 }
 
 function toAdminRow(row: PlatformWithCounts): LtiPlatformAdminRow {
-  const { org, _count, ...rest } = row;
+  const { owner, _count, ...rest } = row;
   return {
     ...rest,
-    orgName: org?.name ?? null,
+    ownerName: owner?.name ?? null,
     linkedUsers: _count.userLinks,
     resourceLinks: _count.resourceLinks,
   };

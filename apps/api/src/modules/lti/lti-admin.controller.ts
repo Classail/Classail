@@ -51,7 +51,7 @@ export class LtiAdminController {
   }
 
   @Patch('platforms/:platformId')
-  @ApiOperation({ summary: 'Sửa, bật hay tắt một LMS' })
+  @ApiOperation({ summary: 'Sửa, bật, tắt hay xác minh một LMS' })
   update(
     @CurrentUser() user: AuthUser,
     @Param('platformId', ParseUUIDPipe) platformId: string,
