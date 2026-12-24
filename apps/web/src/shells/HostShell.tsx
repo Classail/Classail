@@ -1,6 +1,8 @@
 'use client';
 
+import type { LiveTheme } from '@classail/contracts';
 import { RoleDot } from '@classail/ui';
+import { LiveBackdrop, liveStageProps } from '../lib/liveTheme';
 
 /**
  * Host khi chiếu (T-05 → T-07): Sân khấu (`theme-stage`, nền tối phẳng), không thanh bên, chữ từ 20px trở lên.
@@ -16,6 +18,7 @@ export function HostShell({
   footer,
   banner,
   fit = false,
+  liveTheme,
 }: {
   title: React.ReactNode;
   badge?: React.ReactNode;
@@ -26,10 +29,14 @@ export function HostShell({
   footer?: React.ReactNode;
   banner?: React.ReactNode;
   fit?: boolean;
+  /** Chủ đề của phòng (BRD mục 7.11): bộ màu và lớp icon nền. Chưa biết (đang tải, không vào được) thì Sân khấu trơn. */
+  liveTheme?: LiveTheme;
 }) {
+  const live = liveStageProps(liveTheme);
   return (
     <div
-      className="aq m role-teacher theme-stage page-bg"
+      {...live}
+      className={`aq m role-teacher theme-stage page-bg${live.className}`}
       style={{
         minHeight: fit ? undefined : '100vh',
         height: fit ? '100dvh' : undefined,
@@ -40,6 +47,7 @@ export function HostShell({
         position: 'relative',
       }}
     >
+      {liveTheme && <LiveBackdrop theme={liveTheme} />}
       <header
         className="host-shell-head"
         style={{

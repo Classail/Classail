@@ -101,6 +101,29 @@ Chưa áp:
 - Điện thoại chưa có thiết kế dải sóng: T-01, S-01, C-01 dưới 1024px giữ đầu trang thường.
 - Quản trị tổ chức (A-02) và Quản trị nền tảng (X-01) chỉ đổi nền và bề mặt, không có dải sóng.
 
+## 2c. Chủ đề Phòng Live
+
+Chủ dự án duyệt ngày 24/12/2026 (artboard `Live-Themes-2412`; BRD mục 7.11). Phòng Live vẫn là Sân khấu, nhưng mỗi phiên mặc một chủ đề theo mùa, ngày lễ hoặc dùng quanh năm. Máy chủ quyết định chủ đề; web chỉ vẽ mã nhận được, không tự tính theo ngày.
+
+- **Nơi áp dụng:** mọi màn host và người tham gia khi đã vào phòng: sảnh chờ, câu hỏi, đáp án, kết quả, bảng xếp hạng, kết thúc, mất kết nối. Trang vào phòng, Tự chơi, đồng hồ phòng thi và Trò chơi giữ Biển đêm, không có icon trượt.
+- **Màu:** gốc màn là `theme-stage` kèm `data-live-theme="<MÃ>"`. Mỗi chủ đề chỉ khai báo bảy token; các token còn lại của Sân khấu suy ra từ bảy màu này ở một khối chung trong `tokens.css`. `DEEP_SEA` là Sân khấu gốc.
+- **Không đổi theo chủ đề:** bốn màu đáp án A–D và chữ cái, màu trạng thái (`success`, `warning`, `danger`, `live`), bố cục, cỡ chữ.
+- **Tương phản:** chữ trên nền, thẻ và nhãn từ 4,5:1 ở mọi chủ đề, kể cả khi icon nền nằm sau chữ. `liveThemes.test.ts` tính thẳng từ `tokens.css`, chủ đề mới tự được kiểm.
+
+| Chủ đề         | Mã         | `bg`      | `surface` | `border`  | `ink`     | `text-muted` | `primary` | `live-c2` |
+| -------------- | ---------- | --------- | --------- | --------- | --------- | ------------ | --------- | --------- |
+| Biển đêm       | `DEEP_SEA` | `#010F18` | `#0B1F2B` | `#334D5D` | `#F6F0E7` | `#A9C6D8`    | `#40C2FB` | `#40C2FB` |
+| Xuân           | `SPRING`   | `#30122A` | `#43203B` | `#7D4C70` | `#FFF1F7` | `#E5BDD3`    | `#FFB0D0` | `#BDE88E` |
+| Hạ             | `SUMMER`   | `#07344F` | `#0E4565` | `#3F7898` | `#F1FAFF` | `#B5D9EA`    | `#FFD95A` | `#7FE0F5` |
+| Thu            | `AUTUMN`   | `#371A07` | `#4C290F` | `#855A36` | `#FFF3E6` | `#E8C5A5`    | `#FFB066` | `#FFDD8A` |
+| Đông           | `WINTER`   | `#142A42` | `#203A55` | `#4F6F90` | `#F2F8FF` | `#BCD2E8`    | `#BFE3FF` | `#F6F0E7` |
+| Tết Nguyên đán | `TET`      | `#4B0810` | `#63151C` | `#A04A4B` | `#FFF3E2` | `#F2C3B8`    | `#FFD35E` | `#FF9FB4` |
+| Năm mới        | `NEW_YEAR` | `#14121C` | `#25222F` | `#5C5770` | `#FBF8FF` | `#CCC6DC`    | `#FFE08A` | `#8FE3F5` |
+
+**Lớp icon nền** (`LiveBackdrop`): ô 560×560 lặp kín màn, 12 chỗ cho 6 icon của chủ đề, nét 1.5, mờ 20%, xen kẽ `primary` và `live-c2`. Lớp trượt từ trên xuống đúng một ô trong 26 giây rồi lặp, chỉ đổi `transform`. Lớp nằm dưới nội dung, không nhận thao tác, trình đọc màn hình bỏ qua; `prefers-reduced-motion` thì đứng yên. Icon lấy từ lucide; thứ lucide không có thì vẽ cùng khung 24×24, nét tròn (`apps/web/src/lib/liveTheme/icons.ts`).
+
+**Chọn chủ đề** (`ThemePicker`): dòng "Chủ đề" ở nhóm Hiển thị của sảnh chờ có ô xem trước 3 icon, tên và chữ Đổi; trên điện thoại dòng này nằm ngay trong thẻ Lối chơi. Hộp chọn rộng 880, trên cùng là "Tự động theo ngày", dưới là các nhóm, ô vẽ bằng màu của chính chủ đề đó; máy tính 5 cột, điện thoại 2 cột. Bấm là lưu, cả phòng đổi theo.
+
 ## 3. Chữ
 
 Hai họ chữ, cả hai có bộ chữ tiếng Việt, đóng gói bằng Fontsource (`@fontsource/be-vietnam-pro` 400–700, `@fontsource-variable/bricolage-grotesque`) để build không cần mạng; `--font` và `--font-display` ở `tokens.css`.
@@ -293,7 +316,7 @@ Tám dạng câu (BRD RB-02a đến RB-02h), vẽ ở page "Dạng câu hỏi" (
 
 ## 7. Chuyển động
 
-Chỉ phản hồi hành động: hover nhấc 1px; nhấn lún 4px (100ms); chọn đáp án ở live → các ô còn lại mờ dần 160ms; chuyển câu mờ dần 200ms; 5 giây cuối timer nhịp nhẹ 1 lần/giây; màn chờ tải giọt nước rơi và sóng lan (1,6 giây). Không confetti, không hạt bay. Tôn trọng `prefers-reduced-motion`: tắt nhấc, lún, nhịp timer, giọt rơi, hoạt ảnh nhân vật và chuyển động vào trang đăng nhập, đăng ký; âm thanh màn chiếu cũng mặc định tắt (§3e).
+Chỉ phản hồi hành động: hover nhấc 1px; nhấn lún 4px (100ms); chọn đáp án ở live → các ô còn lại mờ dần 160ms; chuyển câu mờ dần 200ms; 5 giây cuối timer nhịp nhẹ 1 lần/giây; màn chờ tải giọt nước rơi và sóng lan (1,6 giây). Không confetti, không hạt bay. Lớp icon nền trượt chậm của Phòng Live (§2c) là chuyển động nền duy nhất. Tôn trọng `prefers-reduced-motion`: tắt nhấc, lún, nhịp timer, giọt rơi, hoạt ảnh nhân vật và chuyển động vào trang đăng nhập, đăng ký; âm thanh màn chiếu cũng mặc định tắt (§3e).
 
 Ngoại lệ duy nhất không gắn với một hành động là lúc **vào trang đăng nhập, đăng ký** (chủ dự án chốt lại 12/12/2026, canvas bản 162): cả khung màn hình trượt xuống một khối từ phía trên cửa sổ, `translateY(-100%)` → vị trí cũ trong 600ms, easing `cubic-bezier(.16, 1, .3, 1)`.
 
@@ -334,7 +357,7 @@ Chủ sản phẩm xác nhận ngày 30/11/2026 khi chốt v3.0:
 - **Giữ kiểu nút nổi** (viền mực, bóng đặc, bấm lún) của các bản trước nhưng dùng nhiều tầng xanh: năm nút Sóng, Bọt, Trời, Khơi, San hô (artboard `Buttons` 30/11, đã gỡ khỏi canvas ngày 09/12/2026). Thay ngày 09/12/2026: chỉ nút chính là nút nổi, Bọt và Trời thành nút phẳng (xem dưới, artboard `Buttons-0912`).
 - **Thanh bên có lằn ranh** phân biệt với vùng nội dung (chủ dự án thấy thanh bên cùng nền, không lằn ranh thì khó quan sát). Từ 01/12/2026 thanh bên nền cát `#F7EFDF` trơn trên nền trang cát trắng (§2b); bản thử có hạt chấm cát bị bỏ.
 - **Vai trò không còn màu riêng:** cả web dùng một bảng xanh; nhãn vai trò bằng chữ và icon. (Thay ngày 01/12/2026: vai trò bằng màu + biểu tượng ở ảnh đại diện và ô tròn, xem §2.)
-- **Phòng Live dùng Sân khấu biển đêm** cho cả màn host lẫn màn khách và người học khi chơi live.
+- **Phòng Live dùng Sân khấu** cho cả màn host lẫn màn khách và người học khi chơi live; từ 24/12/2026 màu và icon nền đổi theo chủ đề của phiên (§2c), Biển đêm là một trong các chủ đề.
 - **Chữ:** Be Vietnam Pro thay Lexend; Bricolage Grotesque thay Unbounded cho tiêu đề và số lớn. Thay ngày 09/12/2026: tiêu đề chuyển sang Be Vietnam Pro, Bricolage chỉ còn cho số lớn và chữ cái A–D (xem dưới).
 - **Logo Giọt hỏi** và bộ vẽ tay 33 chỗ dùng theo kế hoạch asset duyệt 30/11 (19 hình đổi màu, 12 hình vẽ mới, 2 hình dùng lại). Ngày 01/12 logo đổi sang Thuyền giấy và chữ "Classail" vẽ tay; ngày 09/12 đổi tiếp sang thuyền gấp phẳng và chữ gõ; ngày 23/12 đổi sang buồm bốn ô (§3d).
 - **Logo, chữ thương hiệu và dải sóng hình học (09/12/2026):** chủ dự án yêu cầu làm lại logo và chữ thương hiệu không dùng nét vẽ tay. Trong ba hướng (A thuyền gấp phẳng, B chữ q đuôi sóng, C chữ A gạch ngang là sóng), chủ dự án chọn B rồi đổi sang A cùng ngày: A giữ ý thuyền giấy người dùng đã quen từ 01/12, ô đặc rõ ở 16px, một bộ tệp dùng cho mọi chỗ. Chữ "Classail" gõ Be Vietnam Pro 700. Cùng ngày, dải sóng đổi sang cung tròn lặp đều (sóng Bézier kéo giãn bị dẹt ở màn rộng) và thuyền ở ba hình vẽ tay đổi sang thuyền gấp phẳng, để logo, dải sóng và hình minh hoạ dùng chung một chiếc thuyền. Đồ vật lớp học trong bộ vẽ tay vẫn giữ nét tay (§2b, §3d).

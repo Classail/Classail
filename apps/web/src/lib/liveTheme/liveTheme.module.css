@@ -1,0 +1,271 @@
+/*
+ * Chủ đề Phòng Live (DESIGN.md §2c). Khung gốc tạo ngữ cảnh xếp lớp riêng để lớp icon nằm trên nền màn và dưới mọi nội
+ * dung mà không phải đặt z-index cho từng phần.
+ */
+.liveStageRoot {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Cố định theo cửa sổ: trang dài (danh sách 120 người) không kéo lớp icon dài theo. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Cao hơn màn đúng một ô và bắt đầu ở phía trên, trượt xuống một ô thì trùng khít chỗ cũ. Chỉ đổi transform nên trình
+   duyệt không phải vẽ lại, thanh thời gian vẫn chạy đều. */
+.fall {
+  --tile: 560px;
+  position: absolute;
+  top: calc(-1 * var(--tile));
+  left: 0;
+  width: 100%;
+  height: calc(100% + var(--tile));
+  color: var(--primary);
+  opacity: 0.2;
+  will-change: transform;
+  animation: liveFall 26s linear infinite;
+}
+
+.second {
+  color: var(--live-c2);
+}
+
+@keyframes liveFall {
+  to {
+    transform: translateY(var(--tile));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fall {
+    will-change: auto;
+    animation: none;
+  }
+}
+
+@media print {
+  .backdrop {
+    display: none;
+  }
+}
+
+/* Ô xem trước (token của chính chủ đề nhờ data-live-theme trên ô). */
+.swatch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 84px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--primary);
+}
+
+.swatch > svg {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+/* Dòng Chủ đề ở sảnh chờ */
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--muted);
+}
+
+.row .rowSwatch {
+  flex: none;
+  gap: 5px;
+  width: 88px;
+  height: 56px;
+}
+
+.row .rowSwatch > svg {
+  width: 22px;
+  height: 22px;
+}
+
+.rowText {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rowText b {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.rowChange {
+  flex: none;
+  color: var(--primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Hộp chọn */
+.picker {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group {
+  display: grid;
+  gap: 10px;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 6px 10px;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--muted);
+}
+
+.option:has(input:checked) {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.option:has(input:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.option > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.picker:disabled .option {
+  cursor: default;
+}
+
+.optionName {
+  padding: 0 6px;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+/* Dấu chọn nằm trên góc ô để không che icon và tên dài vẫn đủ một dòng. */
+.tick {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--bg);
+}
+
+.option:has(input:checked) .tick {
+  display: inline-flex;
+}
+
+.auto {
+  flex-direction: row;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 20px 10px 10px;
+}
+
+.auto .tick {
+  position: static;
+  flex: none;
+}
+
+.autoSwatch {
+  flex: none;
+  width: 164px;
+}
+
+.autoText {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.autoText b {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+@media (max-width: 767.98px) {
+  .options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .swatch {
+    gap: 8px;
+    height: 76px;
+  }
+  .swatch > svg {
+    width: 28px;
+    height: 28px;
+  }
+  .auto {
+    gap: 12px;
+    padding: 8px;
+  }
+  .autoSwatch {
+    gap: 3px;
+    width: 96px;
+  }
+}
