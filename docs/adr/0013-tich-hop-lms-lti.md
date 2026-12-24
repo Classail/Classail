@@ -5,7 +5,7 @@
 - Căn cứ: báo cáo khả thi [docs/research/lti-moodle.md](../research/lti-moodle.md) (mục 2 đến 5, kết quả bản thử ở mục 10); BRD v1.0 RB-16 (điểm thang 10), RB-60 (không làm bài thì không có điểm), RB-62 đến RB-66 (quyền riêng tư); ADR-0002 (khung backend, Adapter cho dịch vụ ngoài), ADR-0009 (trang quản trị riêng)
 - Mã nguồn: `apps/api/src/modules/lti/` (`LtiService` luồng LTI, `LtiAdminService` quản trị, `LtiToolKeys` khoá của Classail), `apps/admin/src/screens/system/SystemLti.tsx`, `apps/web/src/app/(public)/lti/`, migration `20261211120000_lti_integration`
 - Task Jira: SCRUM-351
-- Bổ sung 23/12/2026: người dùng gói Cá nhân Pro tự khai báo LMS; quyết định 3, 6, 7 đọc cùng [ADR-0015](0015-quyen-theo-goi-va-lms-tu-khai-bao.md)
+- Bổ sung 23/12/2026: người dùng gói Cá nhân Pro tự khai báo LMS; quyết định 3, 4, 6, 7 đọc cùng [ADR-0015](0015-quyen-theo-goi-va-lms-tu-khai-bao.md)
 
 ## Bối cảnh
 

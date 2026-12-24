@@ -587,7 +587,7 @@ Về dữ liệu, mỗi tài khoản có lớp được cấp một không gian 
 | Mã | Dữ liệu | Thuộc tính chính |
 | :---: | :---- | :---- |
 | **DR-36** | Loại tổ chức, chủ không gian, loại gói, tên gọi lớp | Tổ chức thêm loại (Enterprise, Cá nhân) và chủ (chỉ với loại Cá nhân; mỗi tài khoản tối đa một). Gói thêm loại (Tổ chức, Cá nhân) và danh sách tính năng (RB-134). Lớp thêm tên gọi (Lớp học, Nhóm học). Mở rộng DR-11, DR-33 (RB-122, RB-125, RB-127). |
-| **DR-37** | LMS của người dùng | LMS thêm tài khoản khai báo và trạng thái (Tự khai báo, Đã xác minh, thời điểm và người xác minh); tên miền email chỉ có ở LMS đã xác minh. Không lưu khoá riêng hay id_token (RB-136, RB-137). |
+| **DR-37** | LMS của người dùng | LMS thêm tài khoản khai báo và trạng thái (Tự khai báo, Đã xác minh, thời điểm và người xác minh); tên miền email chỉ có ở LMS đã xác minh. Mỗi người khai báo có một khoá ký riêng của Classail cho các LMS của họ; phần bí mật của khoá chỉ lưu ở dạng mã hoá, không hiện ở API, giao diện hay nhật ký, và xoá cùng tài khoản. Không lưu khoá riêng của LMS hay id_token (RB-136, RB-137). |
 
 | Mã | Tiêu chí | Quy tắc |
 | :---: | :---- | :---- |
@@ -886,7 +886,7 @@ Chủ sản phẩm đã yêu cầu lớp học/danh sách lớp, timer và leade
 | **RISK-16** | Giảng viên kỳ vọng chống gian lận chặn được mọi cách chụp màn hình hay tra cứu. | Ghi giới hạn trên màn cài đặt và trong RB-107; tập trung phát hiện và truy vết; giám sát thi chính thức nằm ngoài phạm vi (mục 5.2). |
 | **RISK-17** | Lạm dụng gói Cá nhân miễn phí (mở nhiều tài khoản để vượt hạn mức) hoặc nhiều giảng viên dùng chung một tài khoản Cá nhân Pro. | Mỗi tài khoản một không gian, hạn mức miễn phí nhỏ (RB-125); đội vận hành theo dõi trên tổng quan (RB-115) và tạm khoá khi vi phạm (RB-116). |
 | **RISK-18** | Mở phòng từ quiz công khai bị lạm dụng: tạo phòng hàng loạt giữ PIN, phát tán quiz bị ẩn qua phòng đã mở. | Mở phòng cần tài khoản (RB-128); giới hạn tần suất theo tài khoản (RB-70); bấm Chơi lại thì vào phòng CHỜ cũ của cùng quiz (RB-129); quiz bị ẩn không mở phòng mới; quản trị nền tảng khoá tài khoản vi phạm (RB-118). |
-| **RISK-19** | Người dùng tự khai báo một LMS do mình kiểm soát để giả danh người khác, hoặc khiến máy chủ Classail gọi vào mạng nội bộ. | LMS tự khai báo không cấp phiên, không ghép tài khoản theo email (RB-137); chỉ nhận địa chỉ https công khai, kiểm mỗi lần gọi (RB-136); đội vận hành tắt được từng LMS; có test cho AC-71, AC-72. |
+| **RISK-19** | Người dùng tự khai báo một LMS do mình kiểm soát để giả danh người khác, ghi điểm giả vào LMS của trường khác dưới tên Classail, hoặc khiến máy chủ Classail gọi vào mạng nội bộ. | LMS tự khai báo không cấp phiên, không ghép tài khoản theo email (RB-137); mỗi người khai báo một khoá ký riêng, không dùng chung với LMS của trường (DR-37); chỉ nhận địa chỉ https công khai, kiểm mỗi lần gọi (RB-136); đội vận hành tắt được từng LMS; có test cho AC-71, AC-72. |
 
 # **12** **Chỉ số thành công và tiêu chí nghiệm thu**
 

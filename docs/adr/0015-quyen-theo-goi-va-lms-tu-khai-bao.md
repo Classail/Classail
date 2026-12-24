@@ -2,7 +2,7 @@
 
 - Ngày: 23/12/2026
 - Trạng thái: **đề xuất** (mô hình nghiệp vụ chủ dự án đã chốt 23/12; phần kỹ thuật chờ duyệt)
-- Căn cứ: BRD v1.0 mục 7.9 (BR-39 đến BR-41, BR-44, RB-46, RB-122 đến RB-127, RB-134 đến RB-138); sửa quyết định 3, 6 và 7 của [ADR-0013](0013-tich-hop-lms-lti.md)
+- Căn cứ: BRD v1.0 mục 7.9 (BR-39 đến BR-41, BR-44, RB-46, RB-122 đến RB-127, RB-134 đến RB-138); sửa quyết định 3, 4, 6 và 7 của [ADR-0013](0013-tich-hop-lms-lti.md)
 - Task Jira: epic SCRUM-321
 
 ## Bối cảnh
@@ -22,6 +22,7 @@ Hai ràng buộc kỹ thuật:
 4. **LMS có hai mức tin cậy.** `Tự khai báo`: không cấp phiên, không tạo tài khoản, không ghép theo email; launch chỉ nhận người đang đăng nhập Classail và so với tài khoản đã nối (RB-137). `Đã xác minh`: giữ luồng của ADR-0013. LMS đang có do đội vận hành khai báo chuyển thành Đã xác minh.
 5. **Launch của LMS tự khai báo chỉ mở bài của người khai báo.** Tham số `classail_assignment` do LMS gửi nên không được tin; máy chủ so chủ bài với người khai báo LMS (RB-138).
 6. **Chặn gọi vào mạng nội bộ** với `jwksUrl` và `tokenUrl` do người dùng nhập, cả cột điểm (`lineitem`) lấy từ launch: chỉ https, phân giải tên rồi từ chối địa chỉ riêng, loopback, link-local, kết nối đúng địa chỉ đã kiểm, không theo chuyển hướng, có giới hạn thời gian và dung lượng.
+7. **Mỗi người khai báo một khoá ký riêng** (bổ sung 24/12/2026), công bố ở địa chỉ JWKS riêng `/lti/jwks/{id}`; khoá chung ở biến môi trường (ADR-0013 quyết định 4) chỉ dùng cho LMS đội vận hành khai báo. Lý do: Moodle cấp token gửi điểm theo Client ID và chữ ký mà không kiểm `aud`, nên với khoá chung, người khai báo LMS của mình bằng Client ID của trường khác nhận được yêu cầu đã ký rồi chuyển tiếp sang Moodle của trường đó để ghi điểm giả. Khoá lưu trong database, mã hoá AES-256-GCM bằng khoá suy ra từ `LTI_PRIVATE_KEY` (DR-37); đổi `LTI_PRIVATE_KEY` thì khoá của từng người được thay, địa chỉ giữ nguyên.
 
 ## Phương án đã cân nhắc
 
@@ -31,6 +32,8 @@ Hai ràng buộc kỹ thuật:
 | Tự cấp vai trò Giảng viên trong không gian cá nhân cho mọi người | Vẫn phụ thuộc vai trò; gói Miễn phí có ngay mọi tính năng dạy                                                                                                |
 | Đội vận hành duyệt từng LMS trước khi dùng                       | Trái yêu cầu "có gói Pro là dùng được ngay"                                                                                                                  |
 | Tự xác minh LMS bằng bản ghi DNS của tên miền                    | Giảng viên thường không quản DNS của trường; làm sau cùng phần tổ chức nếu cần                                                                               |
+| Một khoá ký chung, bắt bốn địa chỉ của LMS cùng máy chủ          | Không chặn được việc chuyển tiếp chữ ký ở quyết định 7; còn chặn nhầm LMS dùng nhiều máy chủ                                                                 |
+| Nhiều khoá trong cùng một địa chỉ JWKS                           | Moodle nhận mọi khoá có trong địa chỉ đó nên không tách được quyền                                                                                           |
 
 ## Hệ quả
 
