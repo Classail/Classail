@@ -5,7 +5,7 @@ Staging chạy bản mới nhất của `main` trên hạ tầng thật để ki
 | Phần                     | Chạy ở                                                              | Deploy                                                                                      |
 | ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | API (NestJS + Socket.IO) | Render, Web Service từ image Docker, vùng Singapore                 | Workflow `deploy-staging` sau khi CI của `main` xanh: build image, migrate, gọi Deploy Hook |
-| Web (Next.js)            | Vercel, thư mục gốc `apps/web`                                      | Vercel tự deploy khi `main` đổi; mỗi PR có bản xem trước                                    |
+| Web (Next.js)            | Vercel, thư mục gốc `apps/web`                                      | Vercel tự deploy khi `main` đổi; PR không có bản xem trước (mục 1.4 bước 5)                 |
 | Trang quản trị (Next.js) | Vercel, project riêng, thư mục gốc `apps/admin`                     | Như web: tự deploy khi `main` đổi                                                           |
 | Database và Auth         | Dự án Supabase riêng `classail-staging`, vùng ap-southeast-1        | Migration do workflow chạy (`prisma migrate deploy`); seed chạy tay khi cần                 |
 | Image API                | GitHub Container Registry, `ghcr.io/classail/classail-api:<commit>` | Mỗi commit trên `main` một image, có attestation; gửi Render theo digest                    |
@@ -154,6 +154,9 @@ Lưu biến ở **Environment** làm Render deploy lại bằng **Image URL** tr
    Chọn kiểu **Config** cho mọi biến `NEXT_PUBLIC_…`. Vercel không cho lưu biến có tiền tố này ở kiểu **Secret** (giá trị luôn nằm trong code gửi về trình duyệt), và biến đã là Secret thì không đổi sang Config được: phải xoá rồi tạo lại. Biến `NEXT_PUBLIC_…` gắn vào code lúc build nên đổi giá trị xong phải **Redeploy** bản Production.
 
 4. Production branch: `main`. Sau khi có địa chỉ, cập nhật `WEB_ORIGIN` trên Render và Redirect URLs của Supabase (1.1 bước 4).
+5. **Settings → Environments → Preview:** tắt **Branch Tracking**, bấm **Save**. Từ 24/12/2026 chỉ `main` tạo lượt deploy, PR và nhánh khác thì không. Lý do:
+   - Gói Hobby cho [100 lượt deploy mỗi ngày](https://vercel.com/docs/limits), tính chung mọi project của tài khoản. Để bật thì mỗi lần push lên PR tốn thêm lượt, ngày nhiều PR là hết hạn mức và staging không cập nhật được (mục 5).
+   - Bản xem trước không dùng để thử được: mở ra phải đăng nhập Vercel, và API staging từ chối CORS vì địa chỉ của nó không có trong `WEB_ORIGIN`.
 
 ### 1.4b Vercel: trang quản trị Classail
 
@@ -162,7 +165,7 @@ Trang quản trị Classail (`apps/admin`, chỉ Quản trị nền tảng) là 
 1. **Add New → Project**, import lại repo `Classail/Classail`, tên ví dụ `classail-admin-dev`.
 2. **Root Directory:** `apps/admin`; Framework: Next.js; Node 24.
 3. **Environment Variables** (Production và Preview): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_AUTH_DEV_BYPASS`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` giống web (mục 1.4), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web staging, `https://staging.classail.live` (nút "Mở Classail", quên mật khẩu, điều khoản trỏ về web).
-4. Production branch: `main`. Sau khi có địa chỉ:
+4. Production branch: `main`; tắt **Branch Tracking** của Preview như mục 1.4 bước 5. Sau khi có địa chỉ:
    - Render: thêm địa chỉ này vào sau địa chỉ web trong `WEB_ORIGIN` (mục 1.3).
    - Supabase: thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs.
    - Cloudflare Turnstile: thêm hostname trang quản trị vào widget (runbook mục 8.2).
@@ -188,7 +191,7 @@ Chạy lại **Actions → deploy-staging → Run workflow**: lần này workflo
 - ô `sha` là commit không nằm trên `main` (nhánh chưa merge, PR đang mở): "Commit <SHA> không nằm trên main. Chỉ deploy code đã merge vào main.";
 - ô `sha` không phải commit có trong repo: "Không tìm thấy commit hoặc tag…".
 
-Muốn thử nhánh chưa merge trên hạ tầng thật thì dùng bản xem trước của Vercel ở PR, hoặc Docker local (`docs/docker.md`), không dùng staging. Test của bước kiểm: `bash tools/scripts/check-commit-on-main.test.sh`, chạy trong CI ở workflow `actionlint`.
+Muốn thử nhánh chưa merge thì chạy trên máy hoặc bằng Docker local (`docs/docker.md`), không dùng staging. Test của bước kiểm: `bash tools/scripts/check-commit-on-main.test.sh`, chạy trong CI ở workflow `actionlint`.
 
 `STAGING_API_URL` phải là **Variable**, không phải Secret: workflow đọc `vars.STAGING_API_URL`, đặt nhầm thành Secret thì bước deploy bị bỏ qua mà không báo đỏ. Có cả Secret cùng tên thì xoá Secret đi, tránh nhầm khi đổi địa chỉ.
 
@@ -223,6 +226,7 @@ Chưa làm trên staging: WAF và giới hạn tần suất của Cloudflare (F8
 ## 2. Hằng ngày
 
 - Merge vào `main` → CI xanh → `deploy-staging` deploy API; Vercel deploy web. Theo dõi ở tab **Actions** và trang Vercel.
+- Cần staging đứng yên (buổi thử, demo) thì ngừng merge vào `main`, vì mỗi lần merge đều khởi động lại API và làm rớt phiên live đang mở vài giây.
 - Sau deploy, `deploy-staging` tự chạy smoke chỉ đọc (health, route mở, 401 khi chưa đăng nhập, CORS, trang web). Chạy tay: `API_URL=<API> WEB_URL=<web> node tools/scripts/smoke-after-deploy.mjs`.
 - Lỗi thấy trên staging (log Render, log Supabase): tạo Bug nhãn `staging` theo `docs/bug-workflow.md`.
 
@@ -268,6 +272,18 @@ Việc của chủ dự án (agent không tự đổi cấu hình Render, Vercel
 - Đổi hay thêm tên miền web trên Vercel thì cập nhật `WEB_ORIGIN` trên Render cùng lúc (mục 1.3, 1.4 bước 4), rồi thử lệnh `curl` ở trên.
 - Lịch cron của GitHub không giữ được API thức: từ 22/11 đến 02/12 workflow `health-check` chỉ chạy 27 lần (vài lần mỗi ngày, có khi cách nhau hơn 10 giờ) dù đặt 5 phút. Muốn API không ngủ thì nâng Render lên gói trả phí thấp nhất, ít nhất trong ngày kiểm thử, đo tải và buổi thử; hoặc dùng dịch vụ gọi định kỳ bên ngoài GitHub.
 - API không phản hồi nhiều phút liền (lâu hơn một lần khởi động): xem **Events** và **Logs** của dịch vụ trên Render quanh thời điểm đó, và mục dùng giờ miễn phí của workspace (gói Free có hạn giờ chạy mỗi tháng, hết thì Render dừng dịch vụ tới đầu tháng sau).
+
+### Vercel báo `Deployment rate limited`
+
+Dấu hiệu: commit trên GitHub có mục `Vercel – …` đỏ, ghi "Deployment rate limited — retry in 24 hours"; API đã lên bản mới nhưng web hay trang quản trị vẫn là bản cũ.
+
+Nguyên nhân: tài khoản đã dùng hết 100 lượt deploy mỗi ngày của gói Hobby. Mọi project dùng chung hạn mức này, và lượt bị **Ignored Build Step** huỷ [vẫn bị tính](https://vercel.com/docs/project-configuration/project-settings). Ngày 24/12/2026 hết lượt vì mỗi lần push tạo tới 4 lượt, một lượt cho mỗi project.
+
+Cách sửa:
+
+1. Kiểm **Settings → Environments → Preview → Branch Tracking** đang tắt ở cả bốn project (`classail-dev`, `classail-admin-dev`, `classail-web-prod`, `classail-admin-prod`).
+2. Ngừng merge vào `main` và chờ có lượt lại. Ngày 24/12/2026 Vercel nhận lại khoảng 15 phút một lượt; đây là số quan sát được, Vercel không công bố cách trả lượt.
+3. Lần deploy bị từ chối không tự chạy lại: vào từng project → **Deployments** → nút **⋯** → **Create Deployment**, chọn `main` (project production thì chọn `release`). Lần merge sau có đổi web hay trang quản trị cũng tự đưa phần đó lên bản mới.
 
 ### API chạy bản cũ sau khi lưu biến trên Render
 
