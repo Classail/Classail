@@ -715,6 +715,93 @@ describe('AssignmentsService', () => {
     ).toEqual(['new', 'closed']);
   });
 
+  describe('getMine: thông tin bài trước khi bắt đầu (S-03, SCRUM-415)', () => {
+    const link = (over: Partial<AssignmentRecord> = {}): AssignmentRecord =>
+      ({
+        id: 'link',
+        ownerId: HA.id,
+        quizId: 'quiz',
+        title: 'Ôn tập C++ cơ bản',
+        classId: null,
+        classroom: null,
+        tournamentRound: null,
+        status: 'OPEN',
+        questions: SNAPSHOT,
+        openedAt: NOW,
+        closedAt: null,
+        timeLimitMinutes: 15,
+        antiCheat: null,
+        ...over,
+      }) as unknown as AssignmentRecord;
+
+    it('bài giao bằng link chưa bắt đầu: có tên, số câu, giới hạn giờ; không tạo lượt, không lộ đáp án', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(link());
+      repo.findRecipient.mockResolvedValue(null);
+      repo.findAttemptOf.mockResolvedValue(null);
+
+      const view = await service.getMine(MINH, 'link');
+
+      expect(view).toMatchObject({
+        id: 'link',
+        title: 'Ôn tập C++ cơ bản',
+        className: null,
+        status: 'OPEN',
+        questionCount: 1,
+        timeLimitMinutes: 15,
+        attemptId: null,
+        attemptStatus: null,
+        answeredCount: 0,
+        correctCount: null,
+      });
+      expect(JSON.stringify(view)).not.toMatch(/"correctIndex"|"questions"/);
+      expect(repo.startAttempt).not.toHaveBeenCalled();
+    });
+
+    it('đã có lượt: trả lượt và số câu đã trả lời; bài còn mở thì chưa có số câu đúng (RB-16)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(link());
+      repo.findRecipient.mockResolvedValue({ accountId: MINH.id } as never);
+      repo.findAttemptOf.mockResolvedValue({
+        id: 'att',
+        status: 'IN_PROGRESS',
+        answers: [{ questionIndex: 0, choice: 0, response: null }],
+      } as unknown as AttemptWithAnswers);
+
+      await expect(service.getMine(MINH, 'link')).resolves.toMatchObject({
+        attemptId: 'att',
+        attemptStatus: 'IN_PROGRESS',
+        answeredCount: 1,
+        correctCount: null,
+      });
+    });
+
+    it.each([
+      ['không có bài', null, 'ASSIGNMENT_NOT_FOUND'],
+      [
+        'bài giao cho lớp khác',
+        link({
+          classId: 'lop-b',
+          classroom: { name: 'CSC10004 Nhóm 2', orgId: ORG },
+        }),
+        'NOT_A_RECIPIENT',
+      ],
+      [
+        'vòng giải đấu không có tên',
+        link({ tournamentRound: { tournamentId: 'giai' } }),
+        'NOT_A_TOURNAMENT_PLAYER',
+      ],
+    ])('%s: từ chối, không trả thông tin bài', async (_, found, code) => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(found);
+      repo.findRecipient.mockResolvedValue(null);
+
+      await expect(service.getMine(MINH, 'link')).rejects.toMatchObject({
+        code,
+      });
+    });
+  });
+
   it('listMine cho người vừa kích hoạt thấy bài đã chốt theo lớp (RB-59)', async () => {
     const { service, repo } = await setup();
     repo.listForRecipient.mockResolvedValue([

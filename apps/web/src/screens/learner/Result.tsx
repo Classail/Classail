@@ -31,11 +31,17 @@ import { P } from '../../routes';
 import { useT } from '@classail/web-core/i18n';
 import { cAttempt } from '../../lib/i18n/messages/c-attempt';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
-import { dmy, findMyAssignment, fmtPct, hm } from './data';
+import {
+  dmy,
+  fetchMyAssignment,
+  fmtPct,
+  hm,
+  isAssignmentNotFound,
+} from './data';
 import { resultAnswerText } from './resultAnswer';
 
 type Loaded =
-  /** Bài không có trong danh sách của tôi (RB-19). */
+  /** Không có bài, hoặc bài không giao cho tôi (RB-19). */
   | { kind: 'none' }
   | { kind: 'no-attempt'; row: MyAssignmentView }
   /** Bài còn mở: API trả RESULT_NOT_PUBLISHED (RB-16), lấy lượt để biết đã nộp lúc nào. */
@@ -43,8 +49,18 @@ type Loaded =
   | { kind: 'result'; row: MyAssignmentView; result: AttemptResult };
 
 async function loadResult(aid: string): Promise<Loaded> {
-  const row = await findMyAssignment(aid);
-  if (!row) return { kind: 'none' };
+  let row: MyAssignmentView;
+  try {
+    row = await fetchMyAssignment(aid);
+  } catch (e) {
+    if (
+      isAssignmentNotFound(e) ||
+      isApiError(e, 'NOT_A_RECIPIENT') ||
+      isApiError(e, 'NOT_A_TOURNAMENT_PLAYER')
+    )
+      return { kind: 'none' };
+    throw e;
+  }
   if (!row.attemptId) return { kind: 'no-attempt', row };
   try {
     const result = await api<AttemptResult>(
@@ -117,7 +133,7 @@ export function Result() {
         <SkelCards n={2} />
       </>,
     );
-  // GET /me/assignments trả 403 khi tài khoản không phải Người học trong tổ chức nào (RB-46).
+  // GET /me/assignments/{id} trả 403 khi tài khoản không phải Người học trong tổ chức nào (RB-46).
   // Tổ chức bị tạm khoá (RB-116): hiện câu của máy chủ, không sang trang Không có quyền.
   const suspended = isApiError(q.error, 'ORG_SUSPENDED');
   if (q.state === 'error' && q.error?.status === 403 && !suspended)

@@ -8,7 +8,7 @@ import type {
   Paginated,
 } from '@classail/contracts';
 import { Link } from '@classail/web-core/router';
-import { api } from '@classail/web-core/api';
+import { api, isApiError } from '@classail/web-core/api';
 import { StatusBadge, type BadgeKind } from '@classail/ui';
 import { P } from '../../routes';
 import { localeTag, tr, useT } from '@classail/web-core/i18n';
@@ -62,6 +62,18 @@ export async function findMyAssignment(
   const rows = await fetchMyAssignments();
   return rows.find((r) => r.id === aid) ?? null;
 }
+
+/**
+ * GET /me/assignments/{id} (S-03): một bài của tôi, gồm cả bài giao bằng link chưa bắt đầu (chưa có trong danh sách của
+ * fetchMyAssignments). Không được giao thì ném NOT_A_RECIPIENT hay NOT_A_TOURNAMENT_PLAYER, không có bài thì
+ * ASSIGNMENT_NOT_FOUND.
+ */
+export const fetchMyAssignment = (aid: string) =>
+  api<MyAssignmentView>(`/me/assignments/${aid}`);
+
+/** Lỗi của fetchMyAssignment nghĩa là không có bài này; id trên URL sai định dạng (400) cũng vậy. */
+export const isAssignmentNotFound = (e: unknown) =>
+  isApiError(e, 'ASSIGNMENT_NOT_FOUND') || (isApiError(e) && e.status === 400);
 
 // ---- Trạng thái thẻ bài ----
 
