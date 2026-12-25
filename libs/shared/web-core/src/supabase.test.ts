@@ -139,7 +139,7 @@ describe('signInWithOAuth (F65)', () => {
     });
   });
 
-  it('yêu cầu email scope khi bắt đầu đăng nhập Microsoft', async () => {
+  it('xin email và họ tên khi bắt đầu đăng nhập Microsoft', async () => {
     const { signInWithOAuth } = loadModule();
     authSignInWithOAuth.mockResolvedValue({ data: {}, error: null });
 
@@ -149,7 +149,7 @@ describe('signInWithOAuth (F65)', () => {
       provider: 'azure',
       options: {
         redirectTo: 'http://localhost/auth/callback',
-        scopes: 'email',
+        scopes: 'email profile',
       },
     });
   });

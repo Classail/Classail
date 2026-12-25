@@ -138,7 +138,8 @@ export async function signInWithOAuth(
     provider,
     options: {
       redirectTo: callback.toString(),
-      ...(provider === 'azure' ? { scopes: 'email' } : {}),
+      // Supabase chỉ tự xin `openid` với Microsoft; thiếu `profile` thì Microsoft không gửi họ tên (SCRUM-374).
+      ...(provider === 'azure' ? { scopes: 'email profile' } : {}),
     },
   });
   if (error) throw error;
