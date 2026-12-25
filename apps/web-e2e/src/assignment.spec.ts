@@ -6,7 +6,7 @@ import { QUIZ_CPP, apiAs, loginAs } from './support/fixtures';
 test('người học làm và nộp bài giao qua link', async ({ context, page }) => {
   const api = await apiAs('ha');
   const created = await api.post('assignments', {
-    data: { quizId: QUIZ_CPP, classId: null },
+    data: { quizId: QUIZ_CPP, classId: null, timeLimitMinutes: 15 },
   });
   expect(created.status()).toBe(201);
   const assignment = await created.json();
@@ -15,6 +15,11 @@ test('người học làm và nộp bài giao qua link', async ({ context, page 
     await loginAs(context, 'trang');
     await page.goto(`/learn/assignments/${assignment.id}`);
     await expect(page.getByText('Chưa bắt đầu')).toBeVisible();
+    // Bài qua link chưa có trong danh sách của tôi: vẫn báo tên bài và giới hạn giờ trước khi bắt đầu (SCRUM-415).
+    await expect(
+      page.getByRole('heading', { name: assignment.title }).first(),
+    ).toBeVisible();
+    await expect(page.getByText('Giới hạn 15 phút')).toBeVisible();
     await page.getByRole('button', { name: 'Bắt đầu làm bài' }).click();
     await expect(page).toHaveURL(/\/attempt$/);
 

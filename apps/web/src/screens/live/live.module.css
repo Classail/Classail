@@ -325,15 +325,64 @@
   }
 }
 
-/* Màn khách Phòng Live trên điện thoại (RealRoom, chốt 14/12/2026): tiêu đề màn trạng thái (Đã vào phòng, Đã làm hết,
-   Phiên đã kết thúc, Bị mời ra) 26px. Câu hỏi dùng .qText của màn câu hỏi. */
+/* Tiêu đề màn trạng thái Phòng Live (Đã vào phòng, Đã làm hết, Phiên đã kết thúc, Bị mời ra) của người chơi và của chủ
+   phiên (T-07): 28px, điện thoại 26px. Tailwind preflight bỏ cỡ chữ của h1, h2 nên phải đặt ở mọi bề rộng (SCRUM-416,
+   SCRUM-417). Câu hỏi dùng .qText của màn câu hỏi. */
+.statusTitle {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-wrap: balance;
+}
+
 @media (max-width: 767.98px) {
   .statusTitle {
     font-size: 26px;
     line-height: 34px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
   }
+}
+
+/* Viên "Trong phòng: hình, tên" ở màn chờ của người chơi (G-02, SCRUM-416): một hàng, tên dài thì cắt bớt. */
+.inRoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.inRoom > :not(strong) {
+  flex: none;
+}
+
+.inRoom > strong {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Phần đầu thẻ kết thúc phiên của chủ phiên (T-07, SCRUM-417): hình, tiêu đề, số người và nút hiện bảng căn giữa. */
+.endedHead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.endedHead > svg {
+  margin-bottom: 8px;
+}
+
+.endedHead > label {
+  text-align: start;
 }
 
 /*
@@ -1188,6 +1237,7 @@ button.ans:focus-visible {
   text-align: center;
 }
 
+/* Câu mô tả dưới tiêu đề màn trạng thái và câu báo lỗi: căn giữa cả khi xuống dòng. */
 .statusNoticeText {
   max-width: 52ch;
   text-align: center;

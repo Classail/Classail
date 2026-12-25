@@ -58,6 +58,11 @@ Authorization: Bearer {{teacherToken}}
 GET {{baseUrl}}/me/assignments
 Authorization: Bearer {{learnerToken}}
 
+### Người học: một bài trước khi bắt đầu, gồm bài giao bằng link chưa có trong danh sách (S-03)
+# Bài giao cho lớp khác: 403 NOT_A_RECIPIENT. Không có bài: 404 ASSIGNMENT_NOT_FOUND.
+GET {{baseUrl}}/me/assignments/{{assignmentId}}
+Authorization: Bearer {{learnerToken}}
+
 ### Bắt đầu hoặc tiếp tục lượt làm; mỗi tài khoản một lượt (RB-11)
 # @name startAttempt
 POST {{baseUrl}}/assignments/{{assignmentId}}/attempts

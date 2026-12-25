@@ -150,11 +150,15 @@ export const cLearner = defineMessages(
       answeredBefore: 'Đã trả lời',
       answeredAfter: 'câu.',
       startHint: 'Bấm Bắt đầu để tạo lượt. Có thể dừng và tiếp tục sau.',
+      startHintTimed:
+        'Bấm Bắt đầu thì đồng hồ {minutes} phút bắt đầu chạy. Thoát ra đồng hồ vẫn chạy.',
       oneAttemptTitle: 'Mỗi tài khoản một lượt',
       resumeText:
         'Bạn tiếp tục đúng chỗ đã dừng, trên bất kỳ thiết bị nào. Câu đã chọn được lưu ngay.',
       startText:
         'Nộp xong không sửa được. Chưa nộp thì bài vẫn mở đến khi giáo viên đóng.',
+      startTextTimed:
+        'Nộp xong không sửa được. Hết giờ thì bài tự chốt với các câu đã lưu.',
     },
   },
   {
@@ -311,11 +315,15 @@ export const cLearner = defineMessages(
       answeredAfter: '{count, plural, one {question.} other {questions.}}',
       startHint:
         'Select Start to create your attempt. You can stop and continue later.',
+      startHintTimed:
+        'The {minutes}-minute timer begins when you select Start. It keeps running if you leave.',
       oneAttemptTitle: 'One attempt per account',
       resumeText:
         'You pick up exactly where you left off, on any device. Your choices are saved instantly.',
       startText:
         "You can't make changes after submitting. Until you submit, the assignment stays open until your teacher closes it.",
+      startTextTimed:
+        "You can't make changes after submitting. When time runs out, your saved answers are submitted as they are.",
     },
   },
 );
