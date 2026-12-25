@@ -8,13 +8,36 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { PageQuery, Paginated } from '@classail/contracts';
-import type { Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { type Observable, tap } from 'rxjs';
 
 export const DEFAULT_PAGE_SIZE = 20;
 
 /** Các header phản hồi mà trình duyệt khác origin được đọc qua CORS (main.ts). */
 export const CORS_EXPOSED_HEADERS = ['Retry-After', 'Location'];
+
+/**
+ * Số giây trình duyệt được giữ kết quả preflight (Access-Control-Max-Age). Web và API khác origin, request nào có
+ * X-Participant-Token, Authorization hay thân JSON cũng phải hỏi OPTIONS trước; không gửi header này thì Chromium chỉ
+ * giữ 5 giây, nên gần như mỗi lần gọi lại REST sau tín hiệu live tốn thêm một lượt đi về. Trình duyệt tự cắt theo
+ * trần riêng (Chromium 2 giờ, Firefox 24 giờ, Safari 10 phút).
+ */
+export const CORS_MAX_AGE_SECONDS = 24 * 3600;
+
+/**
+ * Mọi response của API mang `Cache-Control: no-store`: dữ liệu theo tài khoản và đổi theo từng giây, trình duyệt và
+ * proxy không được giữ lại. Đặt ở máy chủ để web không phải gọi fetch với `cache: 'no-store'`: ở chế độ đó Chromium
+ * bỏ qua luôn cache preflight, nên request nào cũng tốn thêm một lượt OPTIONS dù đã có Access-Control-Max-Age.
+ * Route nào cần cho cache thì tự đặt lại header.
+ */
+export function noStore(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+}
 
 export const CREATED_LOCATION_METADATA = 'classail:created-location';
 

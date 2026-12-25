@@ -128,7 +128,9 @@ async function send(path: string, opts: ApiOptions): Promise<Response> {
           : form
             ? (opts.body as FormData)
             : JSON.stringify(opts.body),
-      cache: 'no-store',
+      // Không đặt `cache: 'no-store'`: ở chế độ đó Chromium bỏ qua cache preflight, request khác origin nào cũng tốn
+      // thêm một lượt OPTIONS dù API đã gửi Access-Control-Max-Age. API tự gửi `Cache-Control: no-store` nên response
+      // vẫn không bị lưu; API bản cũ chưa có header đó thì response chỉ có ETag, trình duyệt luôn hỏi lại máy chủ.
       signal: opts.signal,
     });
   } catch (e) {
@@ -169,7 +171,14 @@ async function send(path: string, opts: ApiOptions): Promise<Response> {
 export async function api<T>(path: string, opts: ApiOptions = {}): Promise<T> {
   const response = await send(path, opts);
   if (response.status === 204) return undefined as T;
-  const text = await response.text();
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (e) {
+    // Đứt mạng hoặc hết hạn chờ giữa lúc đọc thân response: cũng là lỗi mạng như khi fetch không tới được máy chủ.
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    throw new ApiError(0, 'NETWORK', networkErrorText());
+  }
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
