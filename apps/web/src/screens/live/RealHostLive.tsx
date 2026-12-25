@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   LiveForm,
   LiveHostView,
+  LiveSignal,
   ParticipantView,
   LiveQuestionResults,
   ClassMemberView,
@@ -31,8 +32,14 @@ import {
 } from 'lucide-react';
 import { P } from '../../routes';
 import { AnswerGrid, TimeBar, isChoiceQuestion, useLiveSync } from './common';
-import { isBoardHidden, liveApi, liveErrorText, saveBoardHidden } from './api';
-import { ApiError } from '@classail/web-core/api';
+import {
+  isBoardHidden,
+  liveApi,
+  liveErrorText,
+  RESULT_RETRY_DELAYS_MS,
+  saveBoardHidden,
+} from './api';
+import { ApiError, retryTransient } from '@classail/web-core/api';
 import { HostChoice } from '@classail/ui';
 import styles from './live.module.css';
 import { common, tr, useT } from '@classail/web-core/i18n';
@@ -40,6 +47,14 @@ import { bLiveHost } from '@/lib/i18n/messages/b-live-host';
 import { supportedLiveTheme } from '@/lib/liveTheme';
 import { useSoundPlayer } from '@/lib/sound/useSound';
 import { HOST_SOUNDS, secondsUntil, useHostLiveSounds } from './liveSounds';
+import { nextRetryDelay } from './outcome';
+import {
+  hostNeedsRefreshAfterWrite,
+  mergeHostView,
+  routeHostSignal,
+  type DeferredHostSignals,
+  type SignalHandling,
+} from './signalState';
 import { SoundControl } from './SoundControl';
 import { useSettingsQueue, withSettingsDraft } from './useSettingsQueue';
 import { HostLobby } from './HostLobby';
@@ -57,7 +72,13 @@ export default function RealHostLive() {
   const tc = useT(common);
   /** Bản máy chủ trả về; `session` bên dưới là bản này kèm cài đặt đang lưu. */
   const [savedSession, setSession] = useState<LiveHostView | null>(null);
+  /** Bản mới nhất của `savedSession`, đọc được ngay trong callback của socket (không chờ lượt vẽ lại). */
+  const sessionRef = useRef<LiveHostView | null>(null);
   const [people, setPeople] = useState<ParticipantView[]>([]);
+  /** Số thứ tự lượt tải danh sách người: lượt cũ về sau lượt mới thì bỏ (danh sách không có serverTime để so). */
+  const peopleRequest = useRef(0);
+  /** Đã có danh sách người lần đầu chưa (xem refresh). */
+  const peopleLoaded = useRef(false);
   /** Tới 1000px sảnh chờ xếp một cột và cuộn cả trang; rộng hơn thì sảnh chờ vừa một màn (SCRUM-407). */
   const narrow = useIsMobile(1001);
   const [results, setResults] = useState<LiveQuestionResults | null>(null);
@@ -65,6 +86,10 @@ export default function RealHostLive() {
   const [showResponses, setShowResponses] = useState(false);
   /** T-06: cột "Người tham gia" bên phải màn câu hỏi (chế độ giáo viên chuyển câu); mặc định đóng để lưới rộng hết. */
   const [peopleOpen, setPeopleOpen] = useState(false);
+  const peopleOpenRef = useRef(false);
+  useEffect(() => {
+    peopleOpenRef.current = peopleOpen;
+  }, [peopleOpen]);
   useEffect(() => {
     setShowResponses(false);
     setReviewingAnswers(false);
@@ -82,6 +107,20 @@ export default function RealHostLive() {
   const [clockOffset, setClockOffset] = useState(0);
   const latestServerTime = useRef(0);
   const expiredDeadline = useRef('');
+  /** Số lần đã gọi lại sau mốc hết giờ của câu `deadline` vì máy chủ chưa khoá câu (lệch đồng hồ). */
+  const lockRetry = useRef({ deadline: '', count: 0 });
+  /** Số thao tác ghi của tab này đang chạy (nút điều khiển và lưu cài đặt sảnh); xem onSignal. */
+  const writing = useRef(0);
+  /**
+   * Tín hiệu tới trong lúc một thao tác ghi của tab này đang chạy: `viewAt` là serverTime lớn nhất của các tín hiệu
+   * mà host view phủ hết, `people` là có tín hiệu đổi danh sách người.
+   */
+  const pendingSignals = useRef<DeferredHostSignals>({
+    viewAt: 0,
+    people: false,
+  });
+  /** serverTime của host view mới nhất nhận từ response của chính một thao tác ghi (dựng sau tín hiệu của thao tác đó). */
+  const ownViewAt = useRef(0);
   const [accessError, setAccessError] = useState<number | null>(null);
   /** Công tắc bảng xếp hạng trên màn chiếu: chỉ ở trình duyệt này, mặc định hiện (xem saveBoardHidden). */
   const [boardHidden, setBoardHidden] = useState(false);
@@ -99,7 +138,9 @@ export default function RealHostLive() {
     ) {
       stopPolling.current = true;
       setAccessError(failure.status);
+      sessionRef.current = null;
       setSession(null);
+      peopleLoaded.current = false;
       setPeople([]);
     }
     setError(liveErrorText(failure, tr(bLiveHost, 'error.connect')));
@@ -109,45 +150,113 @@ export default function RealHostLive() {
     { kind: 'next'; fromIndex: number } | { kind: 'end' } | null
   >(null);
 
+  const putSession = useCallback((next: LiveHostView) => {
+    sessionRef.current = next;
+    setSession(next);
+  }, []);
+  /**
+   * Áp một LiveHostView máy chủ trả về, từ GET lẫn từ response của thao tác ghi (start, next, end, cài đặt). Bản có
+   * serverTime cũ hơn bản đang hiển thị thì bỏ (ADR-0003 mục 2). `timing` chỉ truyền với GET: độ lệch đồng hồ đo
+   * quanh đúng request đó, không gộp thời gian của request khác (NFR-09).
+   */
+  const applyHostView = useCallback(
+    (next: LiveHostView, timing?: { sentAt: number; receivedAt: number }) => {
+      const serverTime = Date.parse(next.serverTime);
+      if (serverTime < latestServerTime.current) return false;
+      latestServerTime.current = serverTime;
+      // Số đã trả lời không nhảy lùi khi một GET đếm trước các tín hiệu vừa áp về sau (mergeHostView).
+      putSession(mergeHostView(sessionRef.current, next));
+      if (timing)
+        setClockOffset(serverTime - (timing.sentAt + timing.receivedAt) / 2);
+      return true;
+    },
+    [putSession],
+  );
+  /** Thống kê của câu đang mở chỉ đọc được khi câu đã khoá theo giờ máy chủ (RB-16); câu còn mở thì bỏ bản cũ. */
+  const loadResults = useCallback(
+    async (view: LiveHostView) => {
+      if (
+        view.currentIndex !== null &&
+        view.questionEndsAt &&
+        Date.parse(view.serverTime) >= Date.parse(view.questionEndsAt)
+      )
+        setResults(await liveApi.questionResults(sid, view.currentIndex));
+      else if (view.advanceMode !== 'AUTO') setResults(null);
+    },
+    [sid],
+  );
+  const refreshPeople = useCallback(async () => {
+    const request = ++peopleRequest.current;
+    const next = await liveApi.participants(sid);
+    if (request === peopleRequest.current) setPeople(next);
+  }, [sid]);
   const refresh = useCallback(async () => {
     if (stopPolling.current) return;
+    if (!peopleLoaded.current) {
+      // Lần tải đầu: áp phiên và danh sách người trong cùng một lượt vẽ. Áp phiên trước thì màn có một nhịp "0 người"
+      // (nút Bắt đầu khoá, và bước 0 → N bị coi là có người vừa vào nên phát tiếng join).
+      const request = ++peopleRequest.current;
+      const sentAt = performance.now();
+      // Mốc nhận lấy ngay khi GET host về: độ lệch đồng hồ chỉ đo quanh request đó, như các lượt sau.
+      const [[nextSession, receivedAt], nextPeople] = await Promise.all([
+        liveApi.host(sid).then((view) => [view, performance.now()] as const),
+        liveApi.participants(sid),
+      ]);
+      // Chưa có danh sách nào thì nhận luôn danh sách của lượt về trước; lượt mới hơn về sau vẫn ghi đè, lượt cũ
+      // về sau khi đã có danh sách thì bỏ.
+      if (request === peopleRequest.current || !peopleLoaded.current)
+        setPeople(nextPeople);
+      peopleLoaded.current = true;
+      if (applyHostView(nextSession, { sentAt, receivedAt }))
+        await loadResults(nextSession);
+      setError('');
+      return;
+    }
+    // Các lần sau: danh sách người (nặng hơn) tải song song nhưng không giữ chân màn chính, host view về trước thì
+    // hiện trước.
+    const peopleTask = refreshPeople();
+    peopleTask.catch(() => undefined);
     const sentAt = performance.now();
-    const [nextSession, nextPeople] = await Promise.all([
-      liveApi.host(sid),
-      liveApi.participants(sid),
-    ]);
+    const nextSession = await liveApi.host(sid);
     const receivedAt = performance.now();
-    const serverTime = Date.parse(nextSession.serverTime);
-    if (serverTime < latestServerTime.current) return;
-    latestServerTime.current = serverTime;
-    setSession(nextSession);
-    setClockOffset(serverTime - (sentAt + receivedAt) / 2);
-    setPeople(nextPeople);
-    if (
-      nextSession.currentIndex !== null &&
-      nextSession.questionEndsAt &&
-      Date.parse(nextSession.serverTime) >=
-        Date.parse(nextSession.questionEndsAt)
-    ) {
-      setResults(await liveApi.questionResults(sid, nextSession.currentIndex));
-    } else if (nextSession.advanceMode !== 'AUTO') setResults(null);
+    if (applyHostView(nextSession, { sentAt, receivedAt }))
+      await loadResults(nextSession);
+    await peopleTask;
     setError('');
-  }, [sid]);
+  }, [sid, applyHostView, loadResults, refreshPeople]);
+  /**
+   * Một thao tác ghi của tab này vừa xong. Khi không còn thao tác nào chạy: tín hiệu đã gác lại trong lúc đó mà bản
+   * đang hiển thị chưa phủ (đổi danh sách người, hoặc mới hơn host view vừa áp) thì giờ mới đồng bộ.
+   */
+  const settleWrite = useCallback(() => {
+    writing.current = Math.max(0, writing.current - 1);
+    if (writing.current > 0) return;
+    const pending = pendingSignals.current;
+    pendingSignals.current = { viewAt: 0, people: false };
+    if (hostNeedsRefreshAfterWrite(pending, latestServerTime.current))
+      void refresh().catch(handleError);
+  }, [refresh, handleError]);
 
   /** Cài đặt sảnh chờ lưu ở nền, không dùng `busy`: khoá màn mỗi lần gạt làm mọi nút nháy. */
   const sendSettings = useCallback(
     async (patch: UpdateLiveRequest) => {
+      writing.current += 1;
       try {
-        await liveApi.updateSettings(sid, patch);
-        await refresh();
+        // PATCH đã trả LiveHostView sau khi lưu: dùng luôn, không gọi lại hai GET cho mỗi lần gạt.
+        const view = await liveApi.updateSettings(sid, patch);
+        if (applyHostView(view))
+          ownViewAt.current = Date.parse(view.serverTime);
+        setError('');
         return true;
       } catch (e) {
         handleError(e);
         toast(liveErrorText(e, tr(bLiveHost, 'error.actionFailed')), 'danger');
         return false;
+      } finally {
+        settleWrite();
       }
     },
-    [sid, refresh, handleError],
+    [sid, applyHostView, handleError, settleWrite],
   );
   const {
     draft: settingsDraft,
@@ -164,12 +273,33 @@ export default function RealHostLive() {
     setAccessError(null);
   }, [sid]);
 
-  const connected = useLiveSync(
+  /** Tín hiệu tới màn chủ phiên: quyết định ở routeHostSignal (signalState.ts), ở đây chỉ áp kết quả. */
+  const onSignal = useCallback(
+    (signal: LiveSignal): SignalHandling => {
+      const route = routeHostSignal(signal, {
+        session: sessionRef.current,
+        writing: writing.current > 0,
+        peopleOpen: peopleOpenRef.current,
+        ownViewAt: ownViewAt.current,
+      });
+      if (route.session) putSession(route.session);
+      if (route.defer === 'people') pendingSignals.current.people = true;
+      else if (route.defer === 'view')
+        pendingSignals.current.viewAt = Math.max(
+          pendingSignals.current.viewAt,
+          Date.parse(signal.serverTime),
+        );
+      return route.handling;
+    },
+    [putSession],
+  );
+  const { connected } = useLiveSync(
     sid,
     undefined,
     refresh,
     handleError,
     !accessError && session?.status !== 'ENDED',
+    onSignal,
   );
   useEffect(() => {
     // Tiến độ AUTO được máy chủ tính khi đọc, kể cả lúc không có tín hiệu (ADR-0003).
@@ -200,26 +330,74 @@ export default function RealHostLive() {
     }, delay);
     return () => clearTimeout(timeout);
   }, [session?.questionEndsAt, clockOffset, refresh, handleError]);
+  // Lượt gọi lại ở mốc hết giờ có thể tới trước giờ máy chủ (lệch đồng hồ): máy chủ chưa khoá câu nên chưa có đáp
+  // án và thống kê, mà sau hạn không còn tín hiệu nào kéo màn chiếu. Gọi lại theo serverTime của phản hồi, như màn
+  // người chơi (nextRetryDelay), tới khi câu khoá, đổi câu hay hết số lần cho phép.
+  const lockPending =
+    session?.status === 'RUNNING' &&
+    session.advanceMode === 'TEACHER' &&
+    !!session.questionEndsAt &&
+    expiredDeadline.current === session.questionEndsAt &&
+    Date.parse(session.serverTime) < Date.parse(session.questionEndsAt);
+  const sessionServerTime = session?.serverTime;
+  useEffect(() => {
+    const deadline = session?.questionEndsAt;
+    if (!lockPending || !deadline || !sessionServerTime) return;
+    if (lockRetry.current.deadline !== deadline)
+      lockRetry.current = { deadline, count: 0 };
+    const delay = nextRetryDelay(
+      Date.parse(sessionServerTime),
+      deadline,
+      lockRetry.current.count,
+    );
+    if (delay === null) return;
+    const timer = setTimeout(() => {
+      lockRetry.current.count += 1;
+      void refresh().catch(handleError);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [
+    lockPending,
+    session?.questionEndsAt,
+    sessionServerTime,
+    refresh,
+    handleError,
+  ]);
 
   /** Hàng nút điều khiển: đích trả focus khi nút vừa bấm bị khoá hoặc hộp thoại xác nhận đã đóng. */
   const controlsRef = useRef<HTMLDivElement>(null);
+  /**
+   * Chạy một thao tác của chủ phiên dưới khoá `busy`. `after` nói cách đưa kết quả lên màn:
+   * - bỏ trống: thao tác không trả trạng thái (loại người, duyệt câu trả lời, ghép sinh viên) nên tải lại.
+   * - hàm: thao tác đã trả trạng thái mới (start, next, end trả LiveHostView), áp luôn, không tải lại.
+   * - null: bản thân thao tác đã là tải lại (nút thử lại).
+   */
   const act = useCallback(
-    async (operation: () => Promise<unknown>) => {
+    async <T,>(
+      operation: () => Promise<T>,
+      after?: ((result: T) => void) | null,
+    ) => {
       if (busyRef.current) return;
       const origin = document.activeElement as HTMLElement | null;
       busyRef.current = true;
+      writing.current += 1;
       setBusy(true);
       try {
         // Lưu cài đặt lỗi thì đã có thông báo; dừng để chủ phòng xem lại, không bắt đầu với cài đặt cũ.
         if (!(await settingsSettled())) return;
-        await operation();
-        await refresh();
+        const result = await operation();
+        // Lượt tải danh sách người bắt đầu từ đây (refresh, hoặc refreshPeople trong applyActionView) phủ mọi tín
+        // hiệu đổi danh sách đã tới trước lúc này; chỉ tín hiệu tới sau mới cần tải thêm lần nữa.
+        if (after !== null) pendingSignals.current.people = false;
+        if (after === undefined) await refresh();
+        else after?.(result);
       } catch (e) {
         handleError(e);
         toast(liveErrorText(e, tr(bLiveHost, 'error.actionFailed')), 'danger');
       } finally {
         busyRef.current = false;
         setBusy(false);
+        settleWrite();
         // Nút bị khoá trong lúc chờ nên focus rơi về body: trả về nút cũ, hoặc nút điều khiển đầu tiên còn bật.
         requestAnimationFrame(() => {
           if (
@@ -240,7 +418,23 @@ export default function RealHostLive() {
         });
       }
     },
-    [refresh, handleError, settingsSettled],
+    [refresh, handleError, settingsSettled, settleWrite],
+  );
+  /**
+   * Áp LiveHostView mà start, next, end trả về: màn chiếu đổi ngay khi response về, không thêm hai GET. Danh sách
+   * người (đã trả lời câu mới hay chưa) và thống kê tải ở nền, không giữ khoá nút.
+   */
+  const applyActionView = useCallback(
+    (view: LiveHostView) => {
+      // Danh sách người (ai đã trả lời câu mới) tải ở nền dù view có được áp hay không: act đã coi lượt tải này là
+      // lượt phủ các tín hiệu đổi danh sách tới trong lúc thao tác.
+      void refreshPeople().catch(handleError);
+      if (!applyHostView(view)) return;
+      ownViewAt.current = Date.parse(view.serverTime);
+      setError('');
+      void loadResults(view).catch(handleError);
+    },
+    [applyHostView, loadResults, refreshPeople, handleError],
   );
 
   // Hàm ổn định cho từng dòng người tham gia (memo): luôn gọi act của lần dựng mới nhất.
@@ -294,7 +488,9 @@ export default function RealHostLive() {
     if (session?.status !== 'ENDED') return;
     let active = true;
     setBoardError('');
-    liveApi.hostLeaderboard(sid).then(
+    retryTransient(() => liveApi.hostLeaderboard(sid), {
+      delays: RESULT_RETRY_DELAYS_MS,
+    }).then(
       (next) => {
         if (active) setBoard(next);
       },
@@ -354,7 +550,7 @@ export default function RealHostLive() {
       <HostShell title={t('title')}>
         <p className="card-host" style={{ padding: 24 }}>
           {error}{' '}
-          <Button onClick={() => void act(refresh)}>
+          <Button onClick={() => void act(refresh, null)}>
             {tc('action.retry')}
           </Button>
           <Button variant="secondary" to={P.enter}>
@@ -386,7 +582,7 @@ export default function RealHostLive() {
           <Button
             variant="secondary"
             disabled={busy}
-            onClick={() => void act(refresh)}
+            onClick={() => void act(refresh, null)}
           >
             {t('action.reconnect')}
           </Button>
@@ -643,7 +839,7 @@ export default function RealHostLive() {
             variant="ghost"
             size="sm"
             disabled={busy}
-            onClick={() => void act(refresh)}
+            onClick={() => void act(refresh, null)}
           >
             {t('action.reconnect')}
           </Button>
@@ -657,7 +853,7 @@ export default function RealHostLive() {
               variant="ghost"
               size="sm"
               disabled={busy}
-              onClick={() => void act(refresh)}
+              onClick={() => void act(refresh, null)}
             >
               {t('action.reconnect')}
             </Button>
@@ -684,7 +880,15 @@ export default function RealHostLive() {
             aria-expanded={peopleOpen}
             aria-controls={peopleOpen ? 'live-people' : undefined}
             aria-label={t('people.toggle', { count: people.length })}
-            onClick={() => setPeopleOpen((open) => !open)}
+            onClick={() => {
+              const open = !peopleOpenRef.current;
+              // Đặt ref ngay: tín hiệu tới trước lượt vẽ kế tiếp phải thấy đúng trạng thái cột.
+              peopleOpenRef.current = open;
+              setPeopleOpen(open);
+              // Cột đóng thì answer.received không tải lại danh sách (onSignal): mở ra phải tải, nếu không từng
+              // dòng vẫn hiện "Chưa trả lời" của lúc mở câu.
+              if (open) void refreshPeople().catch(handleError);
+            }}
           >
             <Ic i={Users} size={20} />
             {t('peopleCount', { count: people.length })}
@@ -773,7 +977,9 @@ export default function RealHostLive() {
             <Button
               className={styles.hostStart}
               disabled={busy || !!error || people.length === 0}
-              onClick={() => void act(() => liveApi.start(sid))}
+              onClick={() =>
+                void act(() => liveApi.start(sid), applyActionView)
+              }
             >
               {t('action.start')}
             </Button>
@@ -798,7 +1004,7 @@ export default function RealHostLive() {
                 if (index === null) return;
                 if (secondsUntil(session.questionEndsAt, clockOffset) > 0)
                   setConfirmation({ kind: 'next', fromIndex: index });
-                else void act(() => liveApi.next(sid, index));
+                else void act(() => liveApi.next(sid, index), applyActionView);
               }}
             >
               {t('action.next')}
@@ -1008,8 +1214,11 @@ export default function RealHostLive() {
                         toast(tr(bLiveHost, 'error.questionChanged'));
                         return;
                       }
-                      void act(() => liveApi.next(sid, pending.fromIndex));
-                    } else void act(() => liveApi.end(sid));
+                      void act(
+                        () => liveApi.next(sid, pending.fromIndex),
+                        applyActionView,
+                      );
+                    } else void act(() => liveApi.end(sid), applyActionView);
                   }}
                 >
                   {confirmation.kind === 'next'

@@ -55,10 +55,40 @@ export const liveErrorText = (failure: unknown, fallback: string) =>
  * X-Dev-Account-Id, báo UNAUTHENTICATED ngay khi chưa đăng nhập); chuỗi khác là vé người tham gia
  * (X-Participant-Token); bỏ trống là route công khai.
  */
+/**
+ * Hạn chờ của request trong phòng live. Request treo (mạng nửa mở, proxy không trả lời) không tự kết thúc: nó giữ
+ * chân đường đồng bộ và khoá nút gửi đáp án của câu sau. Quá hạn thì fetch báo lỗi mạng (ApiError NETWORK), các nơi
+ * gọi xử lý như mất mạng: đồng bộ tự thử lại.
+ *
+ * Chỉ áp cho lời gọi trong phòng mà gọi lại không sinh dữ liệu trùng: đọc trạng thái, PUT đáp án (RB-09, RB-10),
+ * bắt đầu, chuyển câu theo fromIndex (AC-03), kết thúc, bảng xếp hạng, cài đặt sảnh, đổi nhân vật, rời phòng, loại
+ * người, cho vào lại, ghép sinh viên, ẩn hiện câu trả lời mở. Không áp cho tra PIN, vào phòng, tạo phiên và các lời
+ * gọi chuẩn bị trước khi vào phòng (quiz, lớp, hồ sơ): máy chủ đang khởi động lại có thể mất cả phút mới trả lời, và
+ * huỷ một POST vào phòng đã tới máy chủ rồi bấm lại sẽ tạo người trùng.
+ */
+export const LIVE_REQUEST_TIMEOUT_MS = 12_000;
+/** Tham số thứ tư của request(): lời gọi trong phòng, có hạn chờ. */
+const IN_ROOM = true;
+
+/**
+ * Thời gian chờ (ms) giữa các lần tự thử lại khi tải kết quả cuối phiên lỗi tạm thời. Lúc phiên kết thúc cả phòng gọi
+ * cùng lúc và máy chủ gộp các lượt đọc trùng nhau, nên một lượt đọc lỗi rơi vào nhiều người: thử lại vài lần ngắn
+ * trước khi hiện nút "Thử lại".
+ */
+export const RESULT_RETRY_DELAYS_MS: readonly number[] = [500, 1500, 3000];
+
+function timeoutSignal(): AbortSignal | undefined {
+  return typeof AbortSignal !== 'undefined' &&
+    typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(LIVE_REQUEST_TIMEOUT_MS)
+    : undefined;
+}
+
 async function request<T>(
   path: string,
   init: Pick<ApiOptions, 'method' | 'body' | 'query'> = {},
   credentials?: 'host' | string,
+  bounded = false,
 ): Promise<T> {
   let headers: Record<string, string> = {};
   if (credentials === 'host') {
@@ -72,7 +102,12 @@ async function request<T>(
   } else if (credentials) {
     headers = { 'X-Participant-Token': credentials };
   }
-  return api<T>(path, { ...init, auth: false, headers });
+  return api<T>(path, {
+    ...init,
+    auth: false,
+    headers,
+    ...(bounded ? { signal: timeoutSignal() } : {}),
+  });
 }
 
 export const liveApi = {
@@ -81,6 +116,7 @@ export const liveApi = {
       `/live-sessions/${id}/questions/${index}/results`,
       {},
       'host',
+      IN_ROOM,
     ),
   moderate: (
     id: string,
@@ -92,6 +128,7 @@ export const liveApi = {
       `/live-sessions/${id}/questions/${index}/answers/${participantId}`,
       { method: 'PATCH', body: { hidden } },
       'host',
+      IN_ROOM,
     ),
   joinProfile: (id: string) =>
     request<LiveJoinProfile>(`/live-sessions/${id}/join-profile`, {}, 'host'),
@@ -102,12 +139,14 @@ export const liveApi = {
       `/live-sessions/${id}/participants/${participantId}/allow-rejoin`,
       { method: 'POST' },
       'host',
+      IN_ROOM,
     ),
   matchStudent: (id: string, participantId: string, accountId: string | null) =>
     request<ParticipantView>(
       `/live-sessions/${id}/participants/${participantId}/link`,
       { method: 'PATCH', body: { accountId } },
       'host',
+      IN_ROOM,
     ),
   classes: () =>
     request<Paginated<ClassSummary>>(
@@ -129,39 +168,49 @@ export const liveApi = {
       'host',
     ),
   host: (id: string) =>
-    request<LiveHostView>(`/live-sessions/${id}`, {}, 'host'),
+    request<LiveHostView>(`/live-sessions/${id}`, {}, 'host', IN_ROOM),
   participants: (id: string) =>
-    request<ParticipantView[]>(`/live-sessions/${id}/participants`, {}, 'host'),
+    request<ParticipantView[]>(
+      `/live-sessions/${id}/participants`,
+      {},
+      'host',
+      IN_ROOM,
+    ),
   /** Cài đặt lối chơi trong sảnh khi phòng còn CHỜ (RB-132); đã bắt đầu thì máy chủ trả 409 LIVE_ALREADY_STARTED. */
   updateSettings: (id: string, patch: UpdateLiveRequest) =>
     request<LiveHostView>(
       `/live-sessions/${id}`,
       { method: 'PATCH', body: patch },
       'host',
+      IN_ROOM,
     ),
   start: (id: string) =>
     request<LiveHostView>(
       `/live-sessions/${id}/start`,
       { method: 'POST' },
       'host',
+      IN_ROOM,
     ),
   next: (id: string, fromIndex: number) =>
     request<LiveHostView>(
       `/live-sessions/${id}/next-question`,
       { method: 'POST', body: { fromIndex } },
       'host',
+      IN_ROOM,
     ),
   end: (id: string) =>
     request<LiveHostView>(
       `/live-sessions/${id}/end`,
       { method: 'POST' },
       'host',
+      IN_ROOM,
     ),
   kick: (id: string, participantId: string) =>
     request<void>(
       `/live-sessions/${id}/participants/${participantId}`,
       { method: 'DELETE' },
       'host',
+      IN_ROOM,
     ),
   lookup: (pin: string) => request<LiveRoomLookup>(`/live-rooms/${pin}`),
   join: (id: string, data: JoinLiveRequest, authenticated = false) =>
@@ -178,12 +227,14 @@ export const liveApi = {
       `/live-sessions/${id}/participants/me`,
       {},
       token,
+      IN_ROOM,
     ),
   avatar: (id: string, token: string, data: UpdateParticipantRequest) =>
     request<ParticipantStateView>(
       `/live-sessions/${id}/participants/me`,
       { method: 'PATCH', body: data },
       token,
+      IN_ROOM,
     ),
   /** Tự rời phòng khi còn CHỜ: máy chủ gỡ người này khỏi danh sách của chủ phiên (RB-41). */
   leave: (id: string, token: string) =>
@@ -191,6 +242,7 @@ export const liveApi = {
       `/live-sessions/${id}/participants/me`,
       { method: 'DELETE' },
       token,
+      IN_ROOM,
     ),
   answer: (
     id: string,
@@ -208,19 +260,31 @@ export const liveApi = {
             : { response: answer },
       },
       token,
+      IN_ROOM,
     ),
   /** Bảng xếp hạng cuối phiên của người chơi: top 10 và dòng của mình (G-05, RB-28, RB-29). */
   leaderboard: (id: string, token: string) =>
-    request<LeaderboardView>(`/live-sessions/${id}/leaderboard`, {}, token),
+    request<LeaderboardView>(
+      `/live-sessions/${id}/leaderboard`,
+      {},
+      token,
+      IN_ROOM,
+    ),
   myResult: (id: string, token: string) =>
     request<LiveParticipantResult>(
       `/live-sessions/${id}/participants/me/result`,
       {},
       token,
+      IN_ROOM,
     ),
   /** Bảng xếp hạng cuối phiên cho màn chiếu của chủ phiên: toàn bộ người tham gia (T-07, RB-28, RB-29). */
   hostLeaderboard: (id: string) =>
-    request<LeaderboardView>(`/live-sessions/${id}/leaderboard`, {}, 'host'),
+    request<LeaderboardView>(
+      `/live-sessions/${id}/leaderboard`,
+      {},
+      'host',
+      IN_ROOM,
+    ),
 };
 
 const boardHiddenKey = (id: string) => `aq-live-board-hidden-${id}`;

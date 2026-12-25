@@ -1,15 +1,16 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type {
   LiveAvatarCatalog,
   AnyQuestionForPlayer,
   AnswerValue,
+  LiveSignal,
   LiveTheme,
 } from '@classail/contracts';
 import { LIVE_SOCKET } from '@classail/contracts';
 import { io, type Socket } from 'socket.io-client';
-import { authHeaders } from '@classail/web-core/api';
+import { authHeaders, isTransientError } from '@classail/web-core/api';
 import { Button, LETTERS, RoleDot, type Role } from '@classail/ui';
 import { Check, Clock, Dices, Info, Timer, User, X } from 'lucide-react';
 import {
@@ -25,6 +26,7 @@ import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { LiveBackdrop, liveStageProps } from '@/lib/liveTheme';
 import { LogoMark } from '../../shells/parts';
 import { OrderingList } from './OrderingList';
+import type { SignalHandling } from './signalState';
 import styles from './live.module.css';
 
 /** Thời gian còn lại dạng mm:ss, làm tròn lên theo giây. Màn live không dùng dữ liệu mẫu (mock/store) nữa. */
@@ -520,38 +522,110 @@ function Group({
   );
 }
 
-/** Socket chỉ báo thay đổi; dữ liệu và thời gian vẫn lấy từ REST (ADR-0003). */
+/** Mã lỗi bắt tay không tự hết: nối lại cũng bị từ chối y như vậy, nên không thử lại. */
+const PERMANENT_CONNECT_ERRORS: readonly string[] = [
+  'PARTICIPANT_KICKED',
+  'PARTICIPANT_NOT_FOUND',
+  'LIVE_NOT_FOUND',
+  'NOT_OWNER',
+];
+
+/**
+ * Lịch đồng bộ của màn live (ADR-0003, ADR-0016). Đơn vị ms.
+ * - Người chơi, tín hiệu cả phòng không kèm trạng thái: rải 100–300 ms để cả phòng không dồn request cùng lúc.
+ * - Tín hiệu đã áp trạng thái tại chỗ: màn hình đổi ngay, lượt đối chiếu REST rải 1–3 giây vì không còn ai chờ nó.
+ * - Chủ phiên: gần như ngay, gộp các tín hiệu trong 250 ms (một máy, không có chuyện dồn request).
+ * - Vừa rớt socket: người chơi hỏi lại REST một lần, rải 0,25–2 giây. Mất quá 5 giây: hỏi lại REST mỗi 3 giây tới
+ *   khi nối lại, và lúc đó màn hình mới báo mất kết nối.
+ */
+export const LIVE_SYNC = {
+  signalJitter: [100, 300],
+  reconcile: [1000, 3000],
+  hostWindow: 250,
+  /** Gộp hai tín hiệu phát liền nhau (session.started và question.opened) thành một lượt gọi. */
+  pairWindow: 20,
+  afterDisconnect: [250, 2000],
+  lostAfter: 5000,
+  fallbackEvery: 3000,
+  /** Bắt tay bị máy chủ từ chối vì lỗi tạm thời (database, token vừa hết hạn): tự nối lại, giãn dần. */
+  reconnectAfterRefusal: [1000, 2000, 5000, 10000],
+  /**
+   * Lượt gọi lại REST lỗi tạm thời (mạng chớp, máy chủ đang khởi động lại) khi socket vẫn nối: tự thử lại, giãn dần,
+   * thay vì để màn hình ở trạng thái lỗi tới tín hiệu kế tiếp. Mỗi lần cộng thêm tới 500 ms ngẫu nhiên.
+   */
+  retryAfterError: [1000, 2000, 4000],
+} as const;
+
+const between = ([min, max]: readonly [number, number]) =>
+  min + Math.floor(Math.random() * (max - min));
+
+/**
+ * Giữ kết nối Socket.IO của một phiên live và quyết định khi nào gọi lại REST (ADR-0003). REST vẫn là nguồn sự thật;
+ * tín hiệu kèm trạng thái thì `onSignal` áp ngay tại chỗ và hook chỉ đối chiếu lại ở nền (ADR-0016).
+ *
+ * `onSignal` trả về việc cần làm tiếp (SignalHandling); không truyền thì mọi tín hiệu đều gọi lại REST như trước.
+ *
+ * Trả về:
+ * - `connected`: false khi socket đã mất quá `LIVE_SYNC.lostAfter`; lần bắt tay đầu và các lần chớp mạng ngắn không
+ *   làm hiện dải "mất kết nối".
+ * - `markFresh()`: màn hình vừa nhận trạng thái mới từ máy chủ qua đường khác (response của PUT đáp án), nên lượt đối
+ *   chiếu ở nền đang hẹn là thừa và được huỷ. Lượt gọi gấp (không phải đối chiếu) thì giữ nguyên.
+ */
 export function useLiveSync(
   sessionId: string,
   participantToken: string | null | undefined,
   refresh: () => Promise<void>,
   onError: (error: unknown) => void,
   enabled = true,
+  onSignal?: (signal: LiveSignal) => SignalHandling,
 ) {
-  const [connected, setConnected] = useState(false);
-  const latest = useRef({ refresh, onError });
+  const [connected, setConnected] = useState(true);
+  const freshRef = useRef<() => void>(() => undefined);
+  const markFresh = useCallback(() => freshRef.current(), []);
+  const latest = useRef({ refresh, onError, onSignal });
   useEffect(() => {
-    latest.current = { refresh, onError };
-  }, [refresh, onError]);
+    latest.current = { refresh, onError, onSignal };
+  }, [refresh, onError, onSignal]);
   useEffect(() => {
-    setConnected(false);
+    setConnected(true);
     if (!enabled || !sessionId) return;
+    const host = !participantToken;
     let disposed = false;
     let socket: Socket | undefined;
     let fetching = false;
     let pending = false;
-    let signalTimer: ReturnType<typeof setTimeout> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timerDue = 0;
+    /** Lượt đang hẹn chỉ là đối chiếu ở nền (không ai chờ): huỷ được khi đã có trạng thái mới qua đường khác. */
+    let timerLazy = false;
+    let lastSyncAt = Number.NEGATIVE_INFINITY;
+    /** Lúc socket bắt đầu mất (kể cả khi chưa nối được lần nào); null khi đang nối. */
+    let downSince: number | null = performance.now();
+    let lostTimer: ReturnType<typeof setTimeout> | undefined;
+    let refusals = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
     const sync = async () => {
       if (disposed) return;
       if (fetching) {
         pending = true;
         return;
       }
+      // Lượt gọi này bắt đầu sau mọi tín hiệu đã nhận, nên thay luôn cho lượt đang hẹn.
+      clearTimeout(timer);
+      timer = undefined;
       fetching = true;
+      lastSyncAt = performance.now();
       try {
         await latest.current.refresh();
+        failures = 0;
       } catch (error) {
-        if (!disposed) latest.current.onError(error);
+        if (!disposed) {
+          latest.current.onError(error);
+          const delays = LIVE_SYNC.retryAfterError;
+          if (isTransientError(error) && failures < delays.length)
+            schedule(delays[failures++] + Math.floor(Math.random() * 500));
+        }
       } finally {
         fetching = false;
         if (pending && !disposed) {
@@ -559,6 +633,41 @@ export function useLiveSync(
           void sync();
         }
       }
+    };
+    /** Hẹn một lượt đồng bộ sau `delay`; lượt đã hẹn sớm hơn thì giữ, muộn hơn thì thay bằng lượt này. */
+    const schedule = (delay: number, lazy = false) => {
+      const due = performance.now() + delay;
+      if (timer !== undefined && timerDue <= due) {
+        // Lượt đã hẹn sớm hơn sẽ lo luôn việc này; có việc gấp ghép vào thì lượt đó không còn huỷ được.
+        if (!lazy) timerLazy = false;
+        return;
+      }
+      clearTimeout(timer);
+      timerDue = due;
+      timerLazy = lazy;
+      timer = setTimeout(() => {
+        timer = undefined;
+        void sync();
+      }, delay);
+    };
+    freshRef.current = () => {
+      if (timer === undefined || !timerLazy) return;
+      clearTimeout(timer);
+      timer = undefined;
+    };
+    const markUp = () => {
+      downSince = null;
+      refusals = 0;
+      clearTimeout(lostTimer);
+      lostTimer = undefined;
+      setConnected(true);
+    };
+    const markDown = () => {
+      if (downSince === null) downSince = performance.now();
+      if (lostTimer === undefined)
+        lostTimer = setTimeout(() => {
+          if (!disposed) setConnected(false);
+        }, LIVE_SYNC.lostAfter);
     };
     const connect = async () => {
       const initialHeaders = participantToken ? {} : await authHeaders();
@@ -594,37 +703,67 @@ export function useLiveSync(
         reconnectionDelayMax: 5000,
       });
       socket.on('connect', () => {
-        setConnected(true);
+        markUp();
         void sync();
       });
-      socket.on(LIVE_SOCKET.event, (signal: { sessionId: string }) => {
-        if (signal.sessionId !== sessionId || signalTimer) return;
-        // Gộp tín hiệu và rải nhẹ 100–300 ms để tránh dồn request khi phòng đông.
-        const delay = 100 + Math.floor(Math.random() * 200);
-        signalTimer = setTimeout(() => {
-          signalTimer = undefined;
-          void sync();
-        }, delay);
+      socket.on(LIVE_SOCKET.event, (signal: LiveSignal) => {
+        if (signal.sessionId !== sessionId) return;
+        const handling = latest.current.onSignal?.(signal) ?? 'refresh';
+        if (handling === 'handled') return;
+        if (handling === 'reconcile')
+          schedule(between(LIVE_SYNC.reconcile), true);
+        else if (host)
+          schedule(
+            Math.max(
+              LIVE_SYNC.pairWindow,
+              LIVE_SYNC.hostWindow - (performance.now() - lastSyncAt),
+            ),
+          );
+        else if (handling === 'refresh-now') schedule(LIVE_SYNC.pairWindow);
+        else schedule(between(LIVE_SYNC.signalJitter));
       });
       socket.on('disconnect', () => {
-        setConnected(false);
-        void sync();
+        markDown();
+        // Máy chủ khởi động lại thì cả phòng rớt cùng lúc: người chơi rải lượt hỏi lại, không dồn vào một thời điểm.
+        schedule(host ? 0 : between(LIVE_SYNC.afterDisconnect));
       });
-      socket.on('connect_error', () => {
-        setConnected(false);
-      });
+      socket.on(
+        'connect_error',
+        (error: Error & { data?: { code?: string } }) => {
+          markDown();
+          // Lỗi đường truyền thì socket.io tự nối lại (socket.active). Máy chủ từ chối bắt tay thì không: tự thử lại,
+          // trừ khi lý do từ chối không tự hết (bị loại, không phải chủ phiên).
+          if (!socket || socket.active || disposed) return;
+          const code = error.data?.code;
+          if (code && PERMANENT_CONNECT_ERRORS.includes(code)) return;
+          const delays = LIVE_SYNC.reconnectAfterRefusal;
+          const delay = delays[Math.min(refusals, delays.length - 1)];
+          refusals += 1;
+          clearTimeout(retryTimer);
+          retryTimer = setTimeout(() => {
+            if (!disposed && !socket?.connected) socket?.connect();
+          }, delay);
+        },
+      );
     };
+    markDown();
     void sync();
     void connect().catch((error) => latest.current.onError(error));
     const fallback = setInterval(() => {
-      if (!socket?.connected) void sync();
-    }, 10000);
+      if (downSince === null) return;
+      const now = performance.now();
+      if (
+        now - downSince >= LIVE_SYNC.lostAfter &&
+        now - lastSyncAt >= LIVE_SYNC.fallbackEvery
+      )
+        void sync();
+    }, 1000);
     const online = () => {
       socket?.connect();
       void sync();
     };
     const offline = () => {
-      setConnected(false);
+      markDown();
     };
     const visible = () => {
       if (document.visibilityState === 'visible') online();
@@ -634,8 +773,11 @@ export function useLiveSync(
     document.addEventListener('visibilitychange', visible);
     return () => {
       disposed = true;
+      freshRef.current = () => undefined;
       clearInterval(fallback);
-      clearTimeout(signalTimer);
+      clearTimeout(timer);
+      clearTimeout(lostTimer);
+      clearTimeout(retryTimer);
       socket?.removeAllListeners();
       socket?.disconnect();
       window.removeEventListener('online', online);
@@ -643,7 +785,7 @@ export function useLiveSync(
       document.removeEventListener('visibilitychange', visible);
     };
   }, [sessionId, participantToken, enabled]);
-  return connected;
+  return { connected, markFresh };
 }
 
 /** Màu nền của ô lựa chọn thứ `index`: A–D, từ E trở đi dùng lại màu A–D. */

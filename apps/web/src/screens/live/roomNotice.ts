@@ -10,7 +10,7 @@ export interface RoomNoticeInput {
 }
 
 export interface RoomNotice {
-  /** `error`: khối báo lỗi có nút thử lại; `fallback`: câu đang cập nhật dự phòng mỗi 10 giây. */
+  /** `error`: khối báo lỗi có nút thử lại; `fallback`: câu đang cập nhật dự phòng mỗi 3 giây. */
   notice: 'error' | 'fallback' | null;
   /** Có hiện nội dung theo trạng thái phòng (phòng chờ, chờ câu tiếp, đã làm hết…) dưới thông báo không. */
   showBody: boolean;
