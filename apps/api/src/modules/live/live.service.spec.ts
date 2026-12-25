@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   LIVE_LIMITS,
@@ -88,7 +89,14 @@ import { hashToken } from '../../common/auth/participant-token.decorator';
 import { canTransition } from '../../common/state-machine';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PlansService } from '../platform-system/plans.service';
-import { readSnapshot, toQuestionForPlayer } from './live.mapper';
+import type { LiveSignalState } from '@classail/contracts';
+import type { LiveChangedEvent } from '../../common/events';
+import {
+  ENDED_SIGNAL_STATE,
+  readSnapshot,
+  toOpenedSignalState,
+  toQuestionForPlayer,
+} from './live.mapper';
 import { LivePolicy } from './live.policy';
 import { LivePrismaRepository } from './live.prisma-repository';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
@@ -432,13 +440,79 @@ const participantRow = (
     ...patch,
   }) as ParticipantWithAnswers;
 
+/** Người tham gia sau khi đáp án đã lưu: lượt đọc lại của getMyState thấy thêm dòng live_answers này. */
+const withAnswer = (
+  person: ParticipantWithAnswers,
+  choice: number,
+  correct: boolean | null,
+  questionIndex = 0,
+): ParticipantWithAnswers => ({
+  ...person,
+  answers: [
+    ...person.answers,
+    {
+      participantId: person.id,
+      questionIndex,
+      choice,
+      response: null,
+      hiddenAt: null,
+      answeredAt: NOW,
+      correct,
+      points: correct ? 100 : 0,
+    },
+  ] as ParticipantWithAnswers['answers'],
+});
+
+/**
+ * insertAnswerIfAbsent giả cho lần ghi đầu: trả đúng dòng live_answers vừa tạo, đủ cột như repository thật. Chế độ
+ * giáo viên dựng `state` của response từ chính dòng này (ADR-0016), nên dòng thiếu questionIndex sẽ cho state sai.
+ */
+const insertingAnswer = () =>
+  jest.fn(async (data: Record<string, unknown>) => ({
+    created: true,
+    answer: { ...data, hiddenAt: null },
+  }));
+
 const twoQuestions = (): LiveSessionWithQuiz['questions'] =>
   [
     readSnapshot(session())[0],
     readSnapshot(session())[0],
   ] as unknown as LiveSessionWithQuiz['questions'];
 
-async function setup() {
+// ADR-0016: tín hiệu cả phòng kèm trạng thái chung của câu vừa mở. Giá trị mong đợi dựng từ fixture bằng đúng mapper
+// của REST (toQuestionForPlayer, RB-16), không gọi lại toOpenedSignalState, để test đỏ khi tín hiệu lệch khỏi REST.
+const openedState = (
+  live: Pick<LiveSessionWithQuiz, 'questions' | 'questionDuration'>,
+  index: number,
+  openedAt: Date = NOW,
+): LiveSignalState => ({
+  status: 'RUNNING',
+  question: toQuestionForPlayer(readSnapshot(live)[index], index),
+  questionEndsAt: new Date(
+    openedAt.getTime() + live.questionDuration * 1000,
+  ).toISOString(),
+});
+
+/** Trạng thái chung kèm session.ended (ADR-0016): viết tay, không dùng lại ENDED_SIGNAL_STATE của mã nguồn. */
+const ENDED_STATE: LiveSignalState = {
+  status: 'ENDED',
+  question: null,
+  questionEndsAt: null,
+};
+
+/** Payload của mọi lần phát live.changed, theo thứ tự phát. */
+const liveChanged = (events: { emit: jest.Mock }): LiveChangedEvent[] =>
+  events.emit.mock.calls
+    .filter(([name]) => name === 'live.changed')
+    .map(([, payload]) => payload as LiveChangedEvent);
+
+/** Đồng hồ giả mỗi lần gọi now() trả một mốc sau mốc trước 1 giây, bắt đầu từ NOW (thứ tự đọc giờ, ADR-0016). */
+const tickingClock = () => {
+  let calls = 0;
+  return { now: jest.fn(() => new Date(NOW.getTime() + calls++ * 1000)) };
+};
+
+async function setup(clock: Pick<ClockService, 'now'> = { now: () => NOW }) {
   const repo: jest.Mocked<Pick<LiveRepository, 'findSessionById'>> = {
     findSessionById: jest.fn(),
     ...{ listStudents: jest.fn().mockResolvedValue([]) },
@@ -455,7 +529,7 @@ async function setup() {
       LiveService,
       LivePolicy,
       { provide: LIVE_REPOSITORY, useValue: repo },
-      { provide: ClockService, useValue: { now: () => NOW } },
+      { provide: ClockService, useValue: clock },
       { provide: EventEmitter2, useValue: events },
       { provide: PlansService, useValue: plans },
     ],
@@ -729,7 +803,7 @@ describe('LiveService', () => {
       expect(methods.addParticipant).not.toHaveBeenCalled();
     });
     it('host cho vào lại thì giữ nguyên người chơi và tiến độ khi đang chạy', async () => {
-      const { service, methods } = await setupClass('RUNNING');
+      const { service, methods, events } = await setupClass('RUNNING');
       const original = participantRow({ currentIndex: 3 });
       methods.findParticipantByIdentifier.mockResolvedValue(original);
       methods.consumeRejoin.mockResolvedValue(original);
@@ -741,6 +815,24 @@ describe('LiveService', () => {
         hashToken(result.participantToken),
       );
       expect(methods.addParticipant).not.toHaveBeenCalled();
+      // Vé cũ hết hiệu lực giữa phiên đang chạy: Gateway phải ngắt kết nối của thiết bị cũ, nếu không thiết bị đó vẫn
+      // nhận nội dung từng câu kèm tín hiệu (ADR-0016). Sự kiện chỉ mang bản băm của vé mới.
+      expect(events.emit).toHaveBeenCalledWith('live.participant-token', {
+        sessionId: session().id,
+        participantId: original.id,
+        tokenHash: hashToken(result.participantToken),
+      });
+    });
+    it('vào lại bị từ chối (chưa được host cho phép) thì không báo đổi vé', async () => {
+      const { service, methods, events } = await setupClass('RUNNING');
+      methods.findParticipantByIdentifier.mockResolvedValue(participantRow());
+      await expect(
+        service.join(undefined, session().id, dto),
+      ).rejects.toMatchObject({ code: 'STUDENT_ALREADY_JOINED' });
+      expect(events.emit).not.toHaveBeenCalledWith(
+        'live.participant-token',
+        expect.anything(),
+      );
     });
     it('không cho token phòng khác dùng để nối lại', async () => {
       const { service, methods } = await setupClass();
@@ -1460,10 +1552,9 @@ describe('LiveService', () => {
       const view = await service.getHostView(HA, running.id);
       expect(view.status).toBe('ENDED');
       expect(endSession).toHaveBeenCalledWith(running.id, false, NOW);
-      expect(events.emit).toHaveBeenCalledWith('live.changed', {
-        sessionId: running.id,
-        reason: 'session.ended',
-      });
+      expect(liveChanged(events)).toStrictEqual([
+        { sessionId: running.id, reason: 'session.ended', state: ENDED_STATE },
+      ]);
       expect(events.emit).toHaveBeenCalledWith('audit.action', {
         actorId: null,
         action: 'live.end',
@@ -1728,10 +1819,20 @@ describe('LiveService', () => {
       expect(view.status).toBe('RUNNING');
       expect(view.currentIndex).toBe(0);
       expect(startSession).toHaveBeenCalledWith(waiting.id, 'TEACHER', NOW);
-      expect(events.emit).toHaveBeenCalledWith('live.changed', {
-        sessionId: waiting.id,
-        reason: 'session.started',
-      });
+      // ADR-0016: cả hai tín hiệu kèm trạng thái chung của câu 0, câu hỏi dạng người chơi (RB-16), hạn theo RB-26.
+      const state = {
+        status: 'RUNNING',
+        question: {
+          index: 0,
+          text: 'Chiều cao của cây AVL có n nút là?',
+          options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
+        },
+        questionEndsAt: new Date(NOW.getTime() + 30000).toISOString(),
+      };
+      expect(liveChanged(events)).toStrictEqual([
+        { sessionId: waiting.id, reason: 'session.started', state },
+        { sessionId: waiting.id, reason: 'question.opened', state },
+      ]);
       expect(events.emit).toHaveBeenCalledWith('audit.action', {
         actorId: HA.id,
         action: 'live.start',
@@ -1815,10 +1916,22 @@ describe('LiveService', () => {
           NOW,
         ),
       ).toBe(true);
-      expect(events.emit).toHaveBeenCalledWith('live.changed', {
-        sessionId: first.id,
-        reason: 'question.opened',
-      });
+      // ADR-0016: kèm trạng thái chung của câu vừa mở (fromIndex + 1), không có correctIndex (RB-16).
+      expect(liveChanged(events)).toStrictEqual([
+        {
+          sessionId: first.id,
+          reason: 'question.opened',
+          state: {
+            status: 'RUNNING',
+            question: {
+              index: 1,
+              text: 'Câu 2?',
+              options: ['A', 'B', 'C', 'D'],
+            },
+            questionEndsAt: new Date(NOW.getTime() + 30000).toISOString(),
+          },
+        },
+      ]);
       expect(events.emit).toHaveBeenCalledWith('audit.action', {
         actorId: HA.id,
         action: 'live.next_question',
@@ -1855,10 +1968,9 @@ describe('LiveService', () => {
       const view = await service.nextQuestion(HA, running.id, { fromIndex: 0 });
       expect(view.status).toBe('ENDED');
       expect(endSession).toHaveBeenCalledWith(running.id, false, NOW);
-      expect(events.emit).toHaveBeenCalledWith('live.changed', {
-        sessionId: running.id,
-        reason: 'session.ended',
-      });
+      expect(liveChanged(events)).toStrictEqual([
+        { sessionId: running.id, reason: 'session.ended', state: ENDED_STATE },
+      ]);
       expect(events.emit).toHaveBeenCalledWith('audit.action', {
         actorId: HA.id,
         action: 'live.end',
@@ -1918,10 +2030,9 @@ describe('LiveService', () => {
           status === 'WAITING',
           NOW,
         );
-        expect(events.emit).toHaveBeenCalledWith('live.changed', {
-          sessionId: before.id,
-          reason: 'session.ended',
-        });
+        expect(liveChanged(events)).toStrictEqual([
+          { sessionId: before.id, reason: 'session.ended', state: ENDED_STATE },
+        ]);
       },
     );
     it('gọi kết thúc lặp trả phiên đã kết thúc và không phát thêm tín hiệu', async () => {
@@ -2410,6 +2521,15 @@ describe('LiveService', () => {
         sessionId: session().id,
         reason: 'participant.joined',
       });
+      // Báo Gateway vé đang có hiệu lực (chỉ bản băm) để kết nối còn dùng vé cũ của người này rời phòng (ADR-0016).
+      expect(events.emit).toHaveBeenCalledWith('live.participant-token', {
+        sessionId: session().id,
+        participantId: result.participant.id,
+        tokenHash: hashToken(result.participantToken),
+      });
+      expect(JSON.stringify(events.emit.mock.calls)).not.toContain(
+        result.participantToken,
+      );
     });
     it('khách ngoài danh sách vẫn vào được và không bị gắn sang tài khoản khác', async () => {
       const { service, repo } = await setup();
@@ -2662,10 +2782,9 @@ describe('LiveService', () => {
         expect.objectContaining({ currentIndex: 1, finishedAt: NOW }),
       );
       expect(endSession).toHaveBeenCalledWith(running.id, false, NOW);
-      expect(events.emit).toHaveBeenCalledWith('live.changed', {
-        sessionId: running.id,
-        reason: 'session.ended',
-      });
+      expect(liveChanged(events)).toStrictEqual([
+        { sessionId: running.id, reason: 'session.ended', state: ENDED_STATE },
+      ]);
       expect(state.status).toBe('ENDED');
       expect(state.participant.finished).toBe(true);
       expect(state.question).toBeNull();
@@ -3140,20 +3259,45 @@ describe('LiveService', () => {
             }),
           ),
           insertAnswerIfAbsent: jest.fn(),
+          countAnswers: jest.fn(),
         });
+        // Giáo viên đã chuyển sang câu 1 (RB-27) rồi người chơi mới gửi lại câu 0.
         repo.findSessionById.mockResolvedValue(
-          session({ status, currentIndex: 1 }),
+          session({
+            status,
+            questions: twoQuestions(),
+            currentIndex: 1,
+            questionStartedAt: NOW,
+          }),
         );
-        const result = await service.answer(session().id, 'token', 0, {
-          choice: 2,
-        });
+        const { state, ...result } = await service.answer(
+          session().id,
+          'token',
+          0,
+          { choice: 2 },
+        );
         expect(result).toEqual({
           outcome: 'DUPLICATE',
           choice: 1,
           answeredAt: answeredAt.toISOString(),
         });
+        // ADR-0016: DUPLICATE cũng kèm trạng thái như GET …/participants/me, không có đúng sai (RB-16).
+        expect(state).toEqual(await service.getMyState(session().id, 'token'));
+        expect(state).toMatchObject({
+          sessionId: session().id,
+          status,
+          myChoice: null,
+          lastResult: null,
+        });
+        expect(state?.question?.index ?? null).toBe(
+          status === 'RUNNING' ? 1 : null,
+        );
+        expect(JSON.stringify(state)).not.toMatch(/correctIndex|"correct"/);
         expect(
           (repo as unknown as LiveRepository).insertAnswerIfAbsent,
+        ).not.toHaveBeenCalled();
+        expect(
+          (repo as unknown as LiveRepository).countAnswers,
         ).not.toHaveBeenCalled();
         expect(events.emit).not.toHaveBeenCalled();
       },
@@ -3196,35 +3340,46 @@ describe('LiveService', () => {
 
     it('ghi lần đầu trả ACCEPTED, 100 điểm nếu đúng (RB-17)', async () => {
       const { service, repo, events } = await setup();
-      const person = {
-        id: '55555555-5555-4555-8555-555555555555',
-        sessionId: session().id,
-        kickedAt: null,
-        finishedAt: null,
-        currentIndex: 0,
-        questionStartedAt: NOW,
-        answers: [],
-      };
+      const person = participantRow({ questionStartedAt: NOW });
       const live = session({
         status: 'RUNNING',
         currentIndex: 0,
         questionStartedAt: NOW,
       });
       repo.findSessionById.mockResolvedValue(live);
-      const insertAnswerIfAbsent = jest.fn().mockResolvedValue({
-        created: true,
-        answer: { choice: 1, answeredAt: NOW },
-      });
+      const insertAnswerIfAbsent = insertingAnswer();
+      const countAnswers = jest.fn().mockResolvedValue(1);
+      // Lượt đọc đầu là trước khi ghi; lượt đọc sau (GET …/participants/me của test) đã thấy đáp án vừa lưu.
+      const findParticipantByTokenHash = jest
+        .fn()
+        .mockResolvedValueOnce(person)
+        .mockResolvedValue(withAnswer(person, 1, true));
       Object.assign(repo, {
-        findParticipantByTokenHash: jest.fn().mockResolvedValue(person),
+        findParticipantByTokenHash,
         insertAnswerIfAbsent,
+        countAnswers,
       });
-      await expect(
-        service.answer(live.id, 'token', 0, { choice: 1 }),
-      ).resolves.toEqual({
+      const { state, ...result } = await service.answer(live.id, 'token', 0, {
+        choice: 1,
+      });
+      expect(result).toEqual({
         outcome: 'ACCEPTED',
         choice: 1,
         answeredAt: NOW.toISOString(),
+      });
+      // ADR-0016: kèm trạng thái như GET …/participants/me để máy khách không gọi thêm một lượt REST. Chế độ giáo
+      // viên dựng trạng thái từ dữ liệu vừa đọc cộng đáp án vừa ghi: không đọc lại người tham gia.
+      expect(findParticipantByTokenHash).toHaveBeenCalledTimes(1);
+      expect(state).toEqual(await service.getMyState(live.id, 'token'));
+      expect(state).toMatchObject({
+        sessionId: live.id,
+        status: 'RUNNING',
+        participant: { answeredCurrent: true },
+        question: { index: 0 },
+        questionEndsAt: new Date(NOW.getTime() + 30000).toISOString(),
+        myChoice: 1,
+        lastResult: null,
+        serverTime: NOW.toISOString(),
       });
       expect(insertAnswerIfAbsent).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -3234,10 +3389,15 @@ describe('LiveService', () => {
           points: 100,
         }),
       );
-      expect(events.emit).toHaveBeenCalledWith('live.changed', {
-        sessionId: live.id,
-        reason: 'answer.received',
-      });
+      // Chế độ giáo viên: chủ phiên nhận luôn số người đã trả lời câu này (ADR-0016).
+      expect(countAnswers).toHaveBeenCalledWith(live.id, 0);
+      expect(liveChanged(events)).toStrictEqual([
+        {
+          sessionId: live.id,
+          reason: 'answer.received',
+          answered: { questionIndex: 0, count: 1 },
+        },
+      ]);
     });
     it('đáp án sai lưu 0 điểm và không lộ kết quả chấm (RB-16, RB-17)', async () => {
       const { service, repo } = await setup();
@@ -3247,23 +3407,36 @@ describe('LiveService', () => {
         questionStartedAt: NOW,
       });
       repo.findSessionById.mockResolvedValue(live);
-      const insertAnswerIfAbsent = jest.fn().mockResolvedValue({
-        created: true,
-        answer: { choice: 0, answeredAt: NOW },
-      });
+      const insertAnswerIfAbsent = insertingAnswer();
       Object.assign(repo, {
         findParticipantByTokenHash: jest
           .fn()
-          .mockResolvedValue(participantRow()),
+          .mockResolvedValueOnce(participantRow())
+          .mockResolvedValue(withAnswer(participantRow(), 0, false)),
         insertAnswerIfAbsent,
+        countAnswers: jest.fn().mockResolvedValue(1),
       });
-      await expect(
-        service.answer(live.id, 'token', 0, { choice: 0 }),
-      ).resolves.toEqual({
+      const response = await service.answer(live.id, 'token', 0, { choice: 0 });
+      const { state, ...result } = response;
+      expect(result).toEqual({
         outcome: 'ACCEPTED',
         choice: 0,
         answeredAt: NOW.toISOString(),
       });
+      // `state` kèm theo (ADR-0016) chỉ có lựa chọn đã gửi; câu chưa khoá nên không có đúng sai, điểm hay đáp án, dù
+      // dòng đáp án dùng để dựng state có đủ correct và points.
+      expect(state).toEqual(await service.getMyState(live.id, 'token'));
+      expect(state).toMatchObject({
+        sessionId: live.id,
+        participant: { answeredCurrent: true },
+        question: { index: 0 },
+        myChoice: 0,
+        lastResult: null,
+      });
+      expect(state?.question).not.toHaveProperty('correctIndex');
+      expect(JSON.stringify(response)).not.toMatch(
+        /correctIndex|correctAnswer|"correct"|"points"|explanation/,
+      );
       expect(insertAnswerIfAbsent).toHaveBeenCalledWith(
         expect.objectContaining({
           choice: 0,
@@ -3275,23 +3448,51 @@ describe('LiveService', () => {
 
     it('gửi lặp trả DUPLICATE với lựa chọn cũ, kể cả khi phiên đã kết thúc (RB-09, RB-10)', async () => {
       const { service, repo, events } = await setup();
-      const person = {
-        id: '55555555-5555-4555-8555-555555555555',
-        sessionId: session().id,
-        kickedAt: null,
-        answers: [{ questionIndex: 0, choice: 2, answeredAt: NOW }],
-      };
+      const person = withAnswer(participantRow(), 2, false);
+      const insertAnswerIfAbsent = jest.fn();
       Object.assign(repo, {
         findParticipantByTokenHash: jest.fn().mockResolvedValue(person),
+        insertAnswerIfAbsent,
       });
-      await expect(
-        service.answer(session().id, 'token', 0, { choice: 1 }),
-      ).resolves.toEqual({
+      // Quyết định DUPLICATE chỉ dựa vào đáp án đã lưu, không cần đọc được phiên: phiên đọc lỗi vẫn trả đúng bản cũ.
+      // Phiên chỉ được đọc sau đó để dựng `state` (ADR-0016), đọc lỗi thì response không có `state`.
+      repo.findSessionById.mockRejectedValueOnce(new Error('P1001'));
+      const unreadable = await service.answer(session().id, 'token', 0, {
+        choice: 1,
+      });
+      expect(unreadable).toStrictEqual({
         outcome: 'DUPLICATE',
         choice: 2,
         answeredAt: NOW.toISOString(),
       });
-      expect(repo.findSessionById).not.toHaveBeenCalled();
+      // Phiên đã kết thúc: vẫn DUPLICATE (không phải LIVE_ENDED), kèm trạng thái ENDED.
+      repo.findSessionById.mockResolvedValue(
+        session({
+          status: 'ENDED',
+          currentIndex: 0,
+          questionStartedAt: NOW,
+          endedAt: NOW,
+        }),
+      );
+      const { state, ...result } = await service.answer(
+        session().id,
+        'token',
+        0,
+        { choice: 1 },
+      );
+      expect(result).toEqual({
+        outcome: 'DUPLICATE',
+        choice: 2,
+        answeredAt: NOW.toISOString(),
+      });
+      expect(state).toEqual(await service.getMyState(session().id, 'token'));
+      expect(state).toMatchObject({
+        sessionId: session().id,
+        status: 'ENDED',
+        question: null,
+        lastResult: null,
+      });
+      expect(insertAnswerIfAbsent).not.toHaveBeenCalled();
       expect(events.emit).not.toHaveBeenCalled();
     });
     it('gửi đồng thời trả DUPLICATE với đáp án đã lưu, không phát tín hiệu', async () => {
@@ -3299,23 +3500,40 @@ describe('LiveService', () => {
       repo.findSessionById.mockResolvedValue(
         session({ status: 'RUNNING', currentIndex: 0, questionStartedAt: NOW }),
       );
+      const countAnswers = jest.fn();
       Object.assign(repo, {
+        // Yêu cầu kia của cùng người đã ghi choice 2 trước: lượt đọc lại để dựng `state` thấy đáp án đó.
         findParticipantByTokenHash: jest
           .fn()
-          .mockResolvedValue(participantRow()),
+          .mockResolvedValueOnce(participantRow())
+          .mockResolvedValue(withAnswer(participantRow(), 2, false)),
         insertAnswerIfAbsent: jest.fn().mockResolvedValue({
           created: false,
           answer: { choice: 2, answeredAt: NOW },
         }),
+        countAnswers,
       });
-      const response = await service.answer(session().id, 'token', 0, {
-        choice: 1,
-      });
+      const { state, ...response } = await service.answer(
+        session().id,
+        'token',
+        0,
+        { choice: 1 },
+      );
       expect(response).toEqual({
         outcome: 'DUPLICATE',
         choice: 2,
         answeredAt: NOW.toISOString(),
       });
+      // `state` (ADR-0016) theo đáp án đã lưu, không theo lựa chọn vừa gửi lại.
+      expect(state).toEqual(await service.getMyState(session().id, 'token'));
+      expect(state).toMatchObject({
+        sessionId: session().id,
+        status: 'RUNNING',
+        question: { index: 0 },
+        myChoice: 2,
+        lastResult: null,
+      });
+      expect(countAnswers).not.toHaveBeenCalled();
       expect(events.emit).not.toHaveBeenCalled();
     });
     it('tại mốc hết giờ trả ANSWER_LOCKED theo giờ máy chủ (RB-26, NFR-09)', async () => {
@@ -3409,28 +3627,55 @@ describe('LiveService', () => {
           answer: { choice: 1, answeredAt: NOW },
         }),
         moveParticipant,
+        countAnswers: jest.fn().mockResolvedValue(3),
       });
-      expect(
-        (await service.answer(session().id, 'token', 0, { choice: 1 })).outcome,
-      ).toBe('ACCEPTED');
+      const response = await service.answer(session().id, 'token', 0, {
+        choice: 1,
+      });
+      expect(response.outcome).toBe('ACCEPTED');
+      // Vẫn ở câu 0: `state` kèm theo (ADR-0016) không nhảy sang câu sau như chế độ tự động.
+      expect(response.state?.question?.index).toBe(0);
       expect(moveParticipant).not.toHaveBeenCalled();
-      expect(events.emit).toHaveBeenCalledWith('live.changed', {
-        sessionId: session().id,
-        reason: 'answer.received',
-      });
+      expect(liveChanged(events)).toStrictEqual([
+        {
+          sessionId: session().id,
+          reason: 'answer.received',
+          answered: { questionIndex: 0, count: 3 },
+        },
+      ]);
     });
     it('chế độ tự động chuyển câu sau đáp án và người cuối xong thì kết thúc (RB-38, RB-39)', async () => {
       const { service, repo, events } = await setup();
-      repo.findSessionById.mockResolvedValue(
-        session({ status: 'RUNNING', advanceMode: 'AUTO' }),
-      );
+      // Lượt đọc đầu: phiên còn chạy; sau endSession lượt đọc lại (dựng `state`, ADR-0016) thấy phiên đã kết thúc.
+      repo.findSessionById
+        .mockResolvedValueOnce(
+          session({ status: 'RUNNING', advanceMode: 'AUTO' }),
+        )
+        .mockResolvedValue(
+          session({ status: 'ENDED', advanceMode: 'AUTO', endedAt: NOW }),
+        );
       const me = participantRow({ questionStartedAt: NOW });
       const moveParticipant = jest.fn().mockResolvedValue(true);
       const endSession = jest.fn().mockResolvedValue(true);
       const listActiveParticipants = jest.fn().mockResolvedValue([me]);
       const listActiveProgress = jest.fn().mockResolvedValue([me]);
+      const countAnswers = jest.fn();
       Object.assign(repo, {
-        findParticipantByTokenHash: jest.fn().mockResolvedValue(me),
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValueOnce(me)
+          .mockResolvedValue(
+            withAnswer(
+              {
+                ...me,
+                currentIndex: 1,
+                questionStartedAt: null,
+                finishedAt: NOW,
+              },
+              1,
+              true,
+            ),
+          ),
         countUnfinished: jest.fn().mockResolvedValue(0),
         listActiveParticipants,
         listActiveProgress,
@@ -3440,11 +3685,20 @@ describe('LiveService', () => {
         }),
         moveParticipant,
         endSession,
+        countAnswers,
       });
       const response = await service.answer(session().id, 'token', 0, {
         choice: 1,
       });
       expect(response.outcome).toBe('ACCEPTED');
+      // `state` kèm theo đã là màn kết thúc: người chơi không phải chờ tín hiệu hay gọi lại REST (ADR-0016).
+      expect(response.state).toMatchObject({
+        sessionId: session().id,
+        status: 'ENDED',
+        question: null,
+        questionEndsAt: null,
+        participant: { finished: true },
+      });
       // Trả lời không bù tiến độ cả phòng (ADR-0003 mục 3): chỉ một lần ghi tiến độ của chính mình.
       expect(listActiveParticipants).not.toHaveBeenCalled();
       expect(listActiveProgress).not.toHaveBeenCalled();
@@ -3454,11 +3708,17 @@ describe('LiveService', () => {
         0,
         expect.objectContaining({ currentIndex: 1, finishedAt: NOW }),
       );
+      expect(endSession).toHaveBeenCalledTimes(1);
       expect(endSession).toHaveBeenCalledWith(session().id, false, NOW);
-      expect(events.emit).toHaveBeenCalledWith('live.changed', {
-        sessionId: session().id,
-        reason: 'session.ended',
-      });
+      // Phiên tự kết thúc thì chỉ phát session.ended (kèm trạng thái ENDED), không phát answer.received.
+      expect(countAnswers).not.toHaveBeenCalled();
+      expect(liveChanged(events)).toStrictEqual([
+        {
+          sessionId: session().id,
+          reason: 'session.ended',
+          state: ENDED_STATE,
+        },
+      ]);
       expect(events.emit).toHaveBeenCalledWith('audit.action', {
         actorId: null,
         action: 'live.end',
@@ -3872,10 +4132,9 @@ describe('LiveService', () => {
       expect(countTimedOut).toHaveBeenCalledWith(live.id, cutoffs);
       expect(finishTimedOut).toHaveBeenCalledWith(live.id, cutoffs, NOW);
       expect(endSession).toHaveBeenCalledWith(live.id, false, NOW);
-      expect(events.emit).toHaveBeenCalledWith('live.changed', {
-        sessionId: live.id,
-        reason: 'session.ended',
-      });
+      expect(liveChanged(events)).toStrictEqual([
+        { sessionId: live.id, reason: 'session.ended', state: ENDED_STATE },
+      ]);
       expect(state.status).toBe('ENDED');
     });
 
@@ -4937,17 +5196,978 @@ describe('Điểm theo tốc độ trong live (RB-110)', () => {
       }),
     );
     full.insertAnswerIfAbsent = jest.fn();
+    // Giáo viên đã chuyển sớm sang câu 1 (RB-27): câu 0 gửi lại vẫn là bản đã lưu.
+    full.findSessionById.mockResolvedValue(
+      session({
+        status: 'RUNNING',
+        speedScoring: true,
+        questions: twoQuestions(),
+        currentIndex: 1,
+        questionStartedAt: NOW,
+      }),
+    );
 
-    const res = await service.answer(session().id, 'tok', 0, { choice: 1 });
+    const { state, ...res } = await service.answer(session().id, 'tok', 0, {
+      choice: 1,
+    });
     expect(res).toEqual({
       outcome: 'DUPLICATE',
       choice: 1,
       answeredAt: earlier.toISOString(),
     });
+    // `state` kèm theo (ADR-0016) là câu đang mở, không có điểm đã nhận hay đúng sai của câu cũ (RB-16).
+    expect(state).toMatchObject({
+      sessionId: session().id,
+      question: { index: 1 },
+      myChoice: null,
+      lastResult: null,
+    });
+    expect(JSON.stringify(state)).not.toMatch(/"points"|"correct"/);
     expect(full.insertAnswerIfAbsent).not.toHaveBeenCalled();
   });
 
   it.todo(
     'thêm đáp án chấp nhận sau khi kết thúc: câu được tính đúng nhận điểm theo t đã lưu (RB-104)',
   );
+});
+
+// ADR-0016: tín hiệu live.changed kèm bản sao sớm của trạng thái mà người nhận đằng nào cũng đọc được qua REST, và PUT
+// đáp án trả kèm `state`. REST vẫn là nguồn sự thật. Các test dưới đây ghim ba điều: dữ liệu kèm đúng bằng thứ REST trả,
+// không lộ gì thêm (RB-16, RISK-04), và thiếu dữ liệu kèm thì mọi thứ vẫn chạy như trước.
+describe('LiveService: tín hiệu kèm trạng thái và response kèm state (ADR-0016)', () => {
+  const EXPLANATION = 'GIẢI THÍCH CHỈ HIỆN SAU KHI KẾT THÚC';
+  /** Mỗi dạng câu một bản chụp có đủ đáp án và giải thích (docs/backend/question-types.md). */
+  const ALL_TYPES: AnyQuestionSnapshot[] = [
+    {
+      text: 'Tìm kiếm trên cây AVL có n nút tốn bao nhiêu?',
+      options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
+      correctIndex: 1,
+      explanation: EXPLANATION,
+    },
+    {
+      type: 'MULTIPLE_CHOICE',
+      text: 'Chọn các cấu trúc tuyến tính',
+      options: ['Mảng', 'Cây', 'Danh sách', 'Đồ thị'],
+      correctIndexes: [0, 2],
+      explanation: EXPLANATION,
+    },
+    {
+      type: 'TRUE_FALSE',
+      text: 'Ngăn xếp hoạt động theo LIFO',
+      correct: true,
+      explanation: EXPLANATION,
+    },
+    {
+      type: 'FILL_IN',
+      text: 'Mã môn Cấu trúc dữ liệu và giải thuật ở HCMUS là gì?',
+      acceptedAnswers: ['CSC10004'],
+      caseSensitive: false,
+      ignoreDiacritics: false,
+      ignoreWhitespace: false,
+      numeric: false,
+      explanation: EXPLANATION,
+    },
+    {
+      type: 'ORDERING',
+      text: 'Sắp xếp các bước của Quick Sort',
+      items: ['Chọn chốt', 'Phân hoạch', 'Gọi đệ quy'],
+      displayOrder: [2, 0, 1],
+      explanation: EXPLANATION,
+    },
+    {
+      type: 'MATCHING',
+      text: 'Ghép thuật ngữ với tên tiếng Anh',
+      pairs: [
+        { left: 'Mảng', right: 'Array' },
+        { left: 'Cây', right: 'Tree' },
+      ],
+      rightOrder: [1, 0],
+      explanation: EXPLANATION,
+    },
+    {
+      type: 'POLL',
+      text: 'Bạn muốn ôn chương nào của môn CSC10007?',
+      options: ['Tiến trình', 'Bộ nhớ'],
+      explanation: EXPLANATION,
+    },
+    {
+      type: 'OPEN_ENDED',
+      text: 'Ý kiến của bạn về buổi học',
+      maxLength: 200,
+      explanation: EXPLANATION,
+    },
+  ];
+  const allTypes = () =>
+    ALL_TYPES as unknown as LiveSessionWithQuiz['questions'];
+  /**
+   * Thứ không bao giờ được nằm trong tín hiệu gửi cả phòng: khoá chứa đáp án của từng dạng, thứ tự đúng của câu sắp xếp
+   * và ghép cặp, giải thích (RB-16, RB-103, RISK-04), cùng chính giá trị đáp án câu điền và nội dung giải thích.
+   */
+  const LEAKS =
+    /correctIndex|acceptedAnswers|correctAnswer|explanation|"correct"|displayOrder|rightOrder|GIẢI THÍCH|CSC10004/;
+
+  const threeQuestions = () =>
+    [1, 2, 3].map((n) => ({
+      text: `Câu ${n}?`,
+      options: ['A', 'B', 'C', 'D'],
+      correctIndex: n,
+    })) as unknown as LiveSessionWithQuiz['questions'];
+
+  describe('toOpenedSignalState và ENDED_SIGNAL_STATE (mapper)', () => {
+    it('câu trong bản chụp: câu hỏi đúng như toQuestionForPlayer, hạn = mốc mở + questionDuration (RB-16, RB-26)', () => {
+      const live = { questions: allTypes(), questionDuration: 45 };
+      const openedAt = new Date('2026-11-07T08:15:00.000Z');
+      ALL_TYPES.forEach((snapshot, index) => {
+        const state = toOpenedSignalState(live, index, openedAt);
+        expect(state).toStrictEqual({
+          status: 'RUNNING',
+          question: toQuestionForPlayer(snapshot, index),
+          questionEndsAt: '2026-11-07T08:15:45.000Z',
+        });
+        expect(JSON.stringify(state)).not.toMatch(LEAKS);
+      });
+      // Bản chụp fixture thật sự có đáp án: nếu LEAKS không khớp gì ở đây thì phép soi phía trên vô nghĩa.
+      expect(JSON.stringify(ALL_TYPES)).toMatch(LEAKS);
+    });
+
+    it('câu sắp xếp và ghép cặp đi theo thứ tự đã trộn, không theo thứ tự đúng (RB-16)', () => {
+      const live = { questions: allTypes(), questionDuration: 30 };
+      expect(toOpenedSignalState(live, 4, NOW)?.question).toStrictEqual({
+        index: 4,
+        type: 'ORDERING',
+        text: 'Sắp xếp các bước của Quick Sort',
+        items: ['Gọi đệ quy', 'Chọn chốt', 'Phân hoạch'],
+      });
+      expect(toOpenedSignalState(live, 5, NOW)?.question).toStrictEqual({
+        index: 5,
+        type: 'MATCHING',
+        text: 'Ghép thuật ngữ với tên tiếng Anh',
+        left: ['Mảng', 'Cây'],
+        right: ['Tree', 'Array'],
+      });
+    });
+
+    it.each([8, 9, -1, 100])(
+      'chỉ số %i ngoài bản chụp thì trả undefined (tín hiệu đi không kèm state)',
+      (index) => {
+        expect(
+          toOpenedSignalState(
+            { questions: allTypes(), questionDuration: 30 },
+            index,
+            NOW,
+          ),
+        ).toBeUndefined();
+      },
+    );
+
+    it('bản chụp rỗng thì câu 0 cũng trả undefined', () => {
+      expect(
+        toOpenedSignalState({ questions: [], questionDuration: 30 }, 0, NOW),
+      ).toBeUndefined();
+    });
+
+    it('ENDED_SIGNAL_STATE: phiên kết thúc, không còn câu và mốc khoá nào', () => {
+      expect(ENDED_SIGNAL_STATE).toStrictEqual({
+        status: 'ENDED',
+        question: null,
+        questionEndsAt: null,
+      });
+    });
+  });
+
+  describe('start', () => {
+    it('TEACHER: session.started và question.opened cùng kèm câu 0; hạn tính từ đúng mốc đã ghi xuống database (RB-26)', async () => {
+      const clock = tickingClock();
+      const { service, repo, events } = await setup(clock);
+      const waiting = session({
+        questions: threeQuestions(),
+        questionDuration: 45,
+      });
+      repo.findSessionById.mockResolvedValueOnce(waiting).mockResolvedValue(
+        session({
+          ...waiting,
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: NOW,
+          startedAt: NOW,
+        }),
+      );
+      const startSession = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, {
+        countActiveParticipants: jest.fn().mockResolvedValue(2),
+        countAnswers: jest.fn().mockResolvedValue(0),
+        startSession,
+      });
+      await service.start(HA, waiting.id);
+      const startedAt = startSession.mock.calls[0][2] as Date;
+      expect(startSession).toHaveBeenCalledTimes(1);
+      // getHostView trả về sau đó đọc giờ thêm lần nữa: tín hiệu phải dùng mốc đã ghi, không phải mốc đọc sau.
+      expect(clock.now.mock.calls.length).toBeGreaterThan(1);
+      const state = {
+        status: 'RUNNING',
+        question: { index: 0, text: 'Câu 1?', options: ['A', 'B', 'C', 'D'] },
+        questionEndsAt: new Date(startedAt.getTime() + 45000).toISOString(),
+      };
+      expect(liveChanged(events)).toStrictEqual([
+        { sessionId: waiting.id, reason: 'session.started', state },
+        { sessionId: waiting.id, reason: 'question.opened', state },
+      ]);
+    });
+
+    it('AUTO: chỉ phát session.started, kèm câu 0 mà mọi người cùng nhận một mốc (RB-38)', async () => {
+      const { service, repo, events } = await setup();
+      const waiting = session({
+        advanceMode: 'AUTO',
+        questions: threeQuestions(),
+        questionDuration: 20,
+      });
+      repo.findSessionById
+        .mockResolvedValueOnce(waiting)
+        .mockResolvedValue(
+          session({ ...waiting, status: 'RUNNING', startedAt: NOW }),
+        );
+      const startSession = jest.fn().mockResolvedValue(true);
+      Object.assign(repo, {
+        countActiveParticipants: jest.fn().mockResolvedValue(2),
+        startSession,
+        listActiveProgress: jest.fn().mockResolvedValue([]),
+        countUnfinished: jest.fn().mockResolvedValue(2),
+      });
+      await service.start(HA, waiting.id);
+      expect(startSession).toHaveBeenCalledWith(waiting.id, 'AUTO', NOW);
+      expect(liveChanged(events)).toStrictEqual([
+        {
+          sessionId: waiting.id,
+          reason: 'session.started',
+          state: {
+            status: 'RUNNING',
+            question: {
+              index: 0,
+              text: 'Câu 1?',
+              options: ['A', 'B', 'C', 'D'],
+            },
+            questionEndsAt: new Date(NOW.getTime() + 20000).toISOString(),
+          },
+        },
+      ]);
+    });
+
+    it('bản chụp không có câu 0: tín hiệu vẫn phát nhưng không có khoá state (máy khách gọi lại REST)', async () => {
+      const { service, repo, events } = await setup();
+      const waiting = session({ questions: [] });
+      repo.findSessionById.mockResolvedValueOnce(waiting).mockResolvedValue(
+        session({
+          questions: [],
+          status: 'RUNNING',
+          currentIndex: 0,
+          questionStartedAt: NOW,
+          startedAt: NOW,
+        }),
+      );
+      Object.assign(repo, {
+        countActiveParticipants: jest.fn().mockResolvedValue(1),
+        countAnswers: jest.fn().mockResolvedValue(0),
+        startSession: jest.fn().mockResolvedValue(true),
+      });
+      await service.start(HA, waiting.id);
+      // toStrictEqual: `state: undefined` cũng bị coi là sai, payload chỉ có đúng hai khoá.
+      expect(liveChanged(events)).toStrictEqual([
+        { sessionId: waiting.id, reason: 'session.started' },
+        { sessionId: waiting.id, reason: 'question.opened' },
+      ]);
+    });
+  });
+
+  describe('tín hiệu mở câu với mọi dạng câu hỏi (RB-16, RISK-04)', () => {
+    it.each<[string, number]>(
+      ALL_TYPES.map((question, index) => [
+        question.type ?? 'SINGLE_CHOICE',
+        index,
+      ]),
+    )(
+      'câu %s (vị trí %i): state là câu hỏi dạng người chơi, không có đáp án, thứ tự đúng hay giải thích',
+      async (_type, index) => {
+        const { service, repo, events } = await setup();
+        // Câu 0 mở bằng start, các câu sau mở bằng nextQuestion từ câu liền trước.
+        const before =
+          index === 0
+            ? session({ questions: allTypes() })
+            : session({
+                status: 'RUNNING',
+                questions: allTypes(),
+                currentIndex: index - 1,
+                questionStartedAt: new Date(NOW.getTime() - 5000),
+                startedAt: new Date(NOW.getTime() - 60000),
+              });
+        repo.findSessionById.mockResolvedValueOnce(before).mockResolvedValue(
+          session({
+            status: 'RUNNING',
+            questions: allTypes(),
+            currentIndex: index,
+            questionStartedAt: NOW,
+            startedAt: NOW,
+          }),
+        );
+        Object.assign(repo, {
+          countActiveParticipants: jest.fn().mockResolvedValue(1),
+          countAnswers: jest.fn().mockResolvedValue(0),
+          startSession: jest.fn().mockResolvedValue(true),
+          openNextQuestion: jest.fn().mockResolvedValue(true),
+        });
+        if (index === 0) await service.start(HA, before.id);
+        else
+          await service.nextQuestion(HA, before.id, { fromIndex: index - 1 });
+
+        const signals = liveChanged(events);
+        expect(signals.map((signal) => signal.reason)).toEqual(
+          index === 0
+            ? ['session.started', 'question.opened']
+            : ['question.opened'],
+        );
+        for (const signal of signals) {
+          expect(Object.keys(signal).sort()).toEqual([
+            'reason',
+            'sessionId',
+            'state',
+          ]);
+          expect(signal.state).toStrictEqual(openedState(before, index));
+          expect(signal.state?.question?.index).toBe(index);
+          expect(JSON.stringify(signal)).not.toMatch(LEAKS);
+        }
+      },
+    );
+  });
+
+  describe('nextQuestion', () => {
+    const arrange = async (written: boolean, currentIndex = 1) => {
+      const clock = tickingClock();
+      const ctx = await setup(clock);
+      const before = session({
+        status: 'RUNNING',
+        questions: threeQuestions(),
+        questionDuration: 20,
+        currentIndex,
+        questionStartedAt: new Date(NOW.getTime() - 10000),
+      });
+      ctx.repo.findSessionById.mockResolvedValueOnce(before).mockResolvedValue(
+        written
+          ? session({
+              ...before,
+              currentIndex: currentIndex + 1,
+              questionStartedAt: NOW,
+            })
+          : before,
+      );
+      const openNextQuestion = jest.fn().mockResolvedValue(written);
+      Object.assign(ctx.repo, {
+        openNextQuestion,
+        countActiveParticipants: jest.fn().mockResolvedValue(1),
+        countAnswers: jest.fn().mockResolvedValue(0),
+      });
+      return { ...ctx, clock, before, openNextQuestion };
+    };
+
+    it('state là câu fromIndex + 1, hạn tính từ đúng mốc mở đã ghi xuống database (RB-26, RB-27)', async () => {
+      const { service, events, clock, before, openNextQuestion } =
+        await arrange(true);
+      const view = await service.nextQuestion(HA, before.id, { fromIndex: 1 });
+      expect(view.currentIndex).toBe(2);
+      const openedAt = openNextQuestion.mock.calls[0][2] as Date;
+      expect(openNextQuestion).toHaveBeenCalledTimes(1);
+      expect(openNextQuestion).toHaveBeenCalledWith(before.id, 1, openedAt);
+      expect(clock.now.mock.calls.length).toBeGreaterThan(1);
+      expect(liveChanged(events)).toStrictEqual([
+        {
+          sessionId: before.id,
+          reason: 'question.opened',
+          state: {
+            status: 'RUNNING',
+            question: {
+              index: 2,
+              text: 'Câu 3?',
+              options: ['A', 'B', 'C', 'D'],
+            },
+            questionEndsAt: new Date(openedAt.getTime() + 20000).toISOString(),
+          },
+        },
+      ]);
+    });
+
+    it('bấm lặp với fromIndex cũ: không ghi, không phát tín hiệu hay nhật ký nào (AC-03)', async () => {
+      // Không có lần ghi nào nên lượt đọc lại vẫn thấy phiên ở câu 1.
+      const { service, events, before, openNextQuestion } =
+        await arrange(false);
+      const view = await service.nextQuestion(HA, before.id, { fromIndex: 0 });
+      expect(view.currentIndex).toBe(1);
+      expect(openNextQuestion).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+
+    it('hai lần bấm đồng thời, lần ghi có điều kiện trượt: không phát question.opened lần hai (AC-03)', async () => {
+      const { service, events, before, openNextQuestion } =
+        await arrange(false);
+      await service.nextQuestion(HA, before.id, { fromIndex: 1 });
+      expect(openNextQuestion).toHaveBeenCalledTimes(1);
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('session.ended', () => {
+    it('chủ phiên kết thúc phiên tự động giữa chừng: kèm { status: ENDED, question: null, questionEndsAt: null }', async () => {
+      const { service, repo, events } = await setup();
+      const running = session({ status: 'RUNNING', advanceMode: 'AUTO' });
+      repo.findSessionById
+        .mockResolvedValueOnce(running)
+        .mockResolvedValue(
+          session({ status: 'ENDED', advanceMode: 'AUTO', endedAt: NOW }),
+        );
+      Object.assign(repo, {
+        listActiveProgress: jest.fn().mockResolvedValue([]),
+        countUnfinished: jest.fn().mockResolvedValue(1),
+        countActiveParticipants: jest.fn().mockResolvedValue(1),
+        endSession: jest.fn().mockResolvedValue(true),
+      });
+      await service.end(HA, running.id);
+      expect(liveChanged(events)).toStrictEqual([
+        {
+          sessionId: running.id,
+          reason: 'session.ended',
+          state: { status: 'ENDED', question: null, questionEndsAt: null },
+        },
+      ]);
+    });
+
+    it('yêu cầu khác vừa kết thúc phiên (ghi có điều kiện trượt): không phát session.ended lần hai', async () => {
+      const { service, repo, events } = await setup();
+      const running = session({
+        status: 'RUNNING',
+        currentIndex: 0,
+        questionStartedAt: NOW,
+      });
+      repo.findSessionById
+        .mockResolvedValueOnce(running)
+        .mockResolvedValue(
+          session({ status: 'ENDED', currentIndex: 0, endedAt: NOW }),
+        );
+      Object.assign(repo, {
+        endSession: jest.fn().mockResolvedValue(false),
+        countActiveParticipants: jest.fn().mockResolvedValue(1),
+        countAnswers: jest.fn().mockResolvedValue(0),
+      });
+      expect((await service.end(HA, running.id)).status).toBe('ENDED');
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('tín hiệu chỉ chủ phiên nhận không kèm gì thêm', () => {
+    it('session.updated chỉ có sessionId và reason', async () => {
+      const { service, repo, events } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      Object.assign(repo, {
+        setHideAvatars: jest.fn().mockResolvedValue(undefined),
+        countActiveParticipants: jest.fn().mockResolvedValue(0),
+        countAnswers: jest.fn().mockResolvedValue(0),
+      });
+      await service.update(HA, session().id, { hideAvatars: true });
+      expect(liveChanged(events)).toStrictEqual([
+        { sessionId: session().id, reason: 'session.updated' },
+      ]);
+    });
+  });
+
+  describe('answer', () => {
+    /** Phiên giáo viên đang mở câu `currentIndex`, người chơi chưa trả lời câu đó và chọn lựa chọn 1. */
+    const teacherRoom = async (
+      currentIndex = 0,
+      clock?: Pick<ClockService, 'now'>,
+    ) => {
+      const ctx = await setup(clock);
+      const live = session({
+        status: 'RUNNING',
+        questions: threeQuestions(),
+        currentIndex,
+        questionStartedAt: NOW,
+      });
+      ctx.repo.findSessionById.mockResolvedValue(live);
+      const me = participantRow();
+      const insertAnswerIfAbsent = insertingAnswer();
+      // Lượt đọc đầu: chưa có đáp án. Lượt đọc sau đó (nếu có): repository đã thấy đáp án vừa ghi.
+      const findParticipantByTokenHash = jest
+        .fn()
+        .mockResolvedValueOnce(me)
+        .mockResolvedValue(withAnswer(me, 1, currentIndex === 0, currentIndex));
+      const countAnswers = jest.fn().mockResolvedValue(2);
+      Object.assign(ctx.repo, {
+        findParticipantByTokenHash,
+        insertAnswerIfAbsent,
+        countAnswers,
+      });
+      return {
+        ...ctx,
+        live,
+        me,
+        insertAnswerIfAbsent,
+        findParticipantByTokenHash,
+        countAnswers,
+      };
+    };
+    /** Phiên tự động ba câu; người chơi đang ở câu 0, trả lời xong thì được giao câu 1 lúc NOW (RB-38). */
+    const autoRoom = async () => {
+      const ctx = await setup();
+      const live = session({
+        status: 'RUNNING',
+        advanceMode: 'AUTO',
+        questions: threeQuestions(),
+      });
+      const me = participantRow({
+        questionStartedAt: new Date(NOW.getTime() - 5000),
+      });
+      const moved = withAnswer(
+        { ...me, currentIndex: 1, questionStartedAt: NOW },
+        1,
+        true,
+      );
+      const insertAnswerIfAbsent = insertingAnswer();
+      const moveParticipant = jest.fn().mockResolvedValue(true);
+      const countAnswers = jest.fn();
+      Object.assign(ctx.repo, {
+        insertAnswerIfAbsent,
+        moveParticipant,
+        countAnswers,
+        countUnfinished: jest.fn().mockResolvedValue(1),
+      });
+      return {
+        ...ctx,
+        live,
+        me,
+        moved,
+        insertAnswerIfAbsent,
+        moveParticipant,
+        countAnswers,
+      };
+    };
+    const ACCEPTED = {
+      outcome: 'ACCEPTED',
+      choice: 1,
+      answeredAt: NOW.toISOString(),
+    };
+
+    it('TEACHER: answer.received kèm số người đã trả lời đúng câu vừa nhận đáp án, lấy từ repo.countAnswers', async () => {
+      const { service, events, live, countAnswers } = await teacherRoom(1);
+      const response = await service.answer(live.id, 'token', 1, { choice: 1 });
+      expect(response.outcome).toBe('ACCEPTED');
+      expect(countAnswers).toHaveBeenCalledTimes(1);
+      expect(countAnswers).toHaveBeenCalledWith(live.id, 1);
+      expect(liveChanged(events)).toStrictEqual([
+        {
+          sessionId: live.id,
+          reason: 'answer.received',
+          answered: { questionIndex: 1, count: 2 },
+        },
+      ]);
+      // Tín hiệu chỉ có con số: không có ai trả lời, chọn gì hay đúng sai (RISK-04).
+      expect(JSON.stringify(liveChanged(events))).not.toMatch(
+        /participantId|choice|correct|points|Minh/,
+      );
+    });
+
+    it('TEACHER: đếm lỗi thì vẫn phát answer.received (không có khoá answered) và response vẫn ACCEPTED kèm state', async () => {
+      const { service, events, live, countAnswers, insertAnswerIfAbsent } =
+        await teacherRoom();
+      countAnswers.mockRejectedValue(new Error('P1001'));
+      const { state, ...response } = await service.answer(live.id, 'token', 0, {
+        choice: 1,
+      });
+      expect(response).toStrictEqual(ACCEPTED);
+      expect(state).toMatchObject({
+        sessionId: live.id,
+        question: { index: 0 },
+        myChoice: 1,
+      });
+      expect(insertAnswerIfAbsent).toHaveBeenCalledTimes(1);
+      expect(liveChanged(events)).toStrictEqual([
+        { sessionId: live.id, reason: 'answer.received' },
+      ]);
+    });
+
+    it('TEACHER: đếm lỗi được ghi log bằng nhãn lỗi, không kèm message của tầng database (NFR-06)', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        const { service, live, countAnswers } = await teacherRoom();
+        countAnswers.mockRejectedValue(
+          new Error('Invalid invocation: token_hash = 9f86d081884c7d65'),
+        );
+        await service.answer(live.id, 'token', 0, { choice: 1 });
+        expect(warn).toHaveBeenCalledTimes(1);
+        const message = String(warn.mock.calls[0][0]);
+        expect(message).toContain(live.id);
+        expect(message).toContain('Error');
+        expect(message).not.toContain('token_hash');
+        expect(message).not.toContain('9f86d081884c7d65');
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('TEACHER ghi lần đầu: state dựng từ dữ liệu vừa đọc cộng đáp án vừa ghi, không đọc lại người tham gia hay phiên, không có đúng sai (RB-16)', async () => {
+      const { service, repo, live, me, findParticipantByTokenHash } =
+        await teacherRoom();
+      const response = await service.answer(live.id, 'token', 0, { choice: 1 });
+      // Cả request chỉ có một lượt đọc người tham gia và một lượt đọc phiên: không gọi getMyState sau khi ghi.
+      expect(findParticipantByTokenHash).toHaveBeenCalledTimes(1);
+      expect(repo.findSessionById).toHaveBeenCalledTimes(1);
+      expect(response.state).toMatchObject({
+        sessionId: live.id,
+        status: 'RUNNING',
+        participant: {
+          id: me.id,
+          currentIndex: 0,
+          answeredCurrent: true,
+          finished: false,
+        },
+        questionCount: 3,
+        question: { index: 0, text: 'Câu 1?', options: ['A', 'B', 'C', 'D'] },
+        questionEndsAt: new Date(NOW.getTime() + 30000).toISOString(),
+        myChoice: 1,
+        myResponse: null,
+        lastResult: null,
+        kicked: false,
+        serverTime: NOW.toISOString(),
+      });
+      // Dòng đáp án dùng để dựng state có correct và points, nhưng response không được mang theo (RB-16).
+      expect(JSON.stringify(response)).not.toMatch(
+        /correctIndex|correctAnswer|"correct"|"points"/,
+      );
+      // Cùng mapper với REST: khi repository đã thấy đáp án mới, GET …/participants/me trả đúng trạng thái này.
+      expect(response.state).toStrictEqual(
+        await service.getMyState(live.id, 'token'),
+      );
+    });
+
+    it('TEACHER ghi lần đầu, câu trả lời dạng response: state có myResponse vừa ghi, myChoice null', async () => {
+      const { service, repo } = await setup();
+      const live = session({
+        status: 'RUNNING',
+        questions: [
+          ALL_TYPES[1],
+        ] as unknown as LiveSessionWithQuiz['questions'],
+        currentIndex: 0,
+        questionStartedAt: NOW,
+      });
+      repo.findSessionById.mockResolvedValue(live);
+      const me = participantRow();
+      const stored = {
+        ...withAnswer(me, 0, true).answers[0],
+        choice: null,
+        response: { choices: [2, 0] },
+      };
+      const findParticipantByTokenHash = jest
+        .fn()
+        .mockResolvedValueOnce(me)
+        .mockResolvedValue({ ...me, answers: [stored] });
+      Object.assign(repo, {
+        findParticipantByTokenHash,
+        insertAnswerIfAbsent: insertingAnswer(),
+        countAnswers: jest.fn().mockResolvedValue(1),
+      });
+      const response = await service.answer(live.id, 'token', 0, {
+        response: { choices: [2, 0] },
+      });
+      expect(findParticipantByTokenHash).toHaveBeenCalledTimes(1);
+      expect(response).toMatchObject({
+        outcome: 'ACCEPTED',
+        choice: null,
+        response: { choices: [2, 0] },
+        state: {
+          participant: { answeredCurrent: true },
+          question: { index: 0, type: 'MULTIPLE_CHOICE' },
+          myChoice: null,
+          myResponse: { choices: [2, 0] },
+          lastResult: null,
+        },
+      });
+      expect(JSON.stringify(response)).not.toMatch(LEAKS);
+      expect(response.state).toStrictEqual(
+        await service.getMyState(live.id, 'token'),
+      );
+    });
+
+    it('TEACHER ghi lần đầu: serverTime của state là mốc đọc giờ đầu tiên của request, trước mọi lượt đọc (NFR-09)', async () => {
+      const clock = tickingClock();
+      const {
+        service,
+        repo,
+        live,
+        findParticipantByTokenHash,
+        insertAnswerIfAbsent,
+      } = await teacherRoom(0, clock);
+      const response = await service.answer(live.id, 'token', 0, { choice: 1 });
+      expect(response.state?.serverTime).toBe(NOW.toISOString());
+      const stamped = clock.now.mock.invocationCallOrder[0];
+      expect(stamped).toBeLessThan(
+        findParticipantByTokenHash.mock.invocationCallOrder[0],
+      );
+      expect(stamped).toBeLessThan(
+        repo.findSessionById.mock.invocationCallOrder[0],
+      );
+      // Mốc chấm và ghi đáp án là lần đọc giờ sau đó: serverTime không lấy theo mốc muộn hơn này.
+      const answeredAt = insertAnswerIfAbsent.mock.calls[0][0]
+        .answeredAt as Date;
+      expect(answeredAt.getTime()).toBeGreaterThan(NOW.getTime());
+      expect(response.answeredAt).toBe(answeredAt.toISOString());
+    });
+
+    it('AUTO: answer.received không kèm answered, không đếm; state là câu kế tiếp của riêng người này (RB-38, RB-39)', async () => {
+      const {
+        service,
+        repo,
+        events,
+        live,
+        me,
+        moved,
+        moveParticipant,
+        countAnswers,
+      } = await autoRoom();
+      repo.findSessionById.mockResolvedValue(live);
+      Object.assign(repo, {
+        // Sau khi ghi đáp án câu 0, người này được giao câu 1 lúc NOW: lượt đọc lại thấy tiến độ mới.
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValueOnce(me)
+          .mockResolvedValue(moved),
+      });
+      const { state, ...response } = await service.answer(live.id, 'token', 0, {
+        choice: 1,
+      });
+      expect(response).toStrictEqual(ACCEPTED);
+      expect(moveParticipant).toHaveBeenCalledWith(me.id, 0, {
+        currentIndex: 1,
+        questionStartedAt: NOW,
+        finishedAt: null,
+      });
+      expect(state).toEqual(await service.getMyState(live.id, 'token'));
+      expect(state).toMatchObject({
+        sessionId: live.id,
+        status: 'RUNNING',
+        participant: { currentIndex: 1, answeredCurrent: false },
+        question: { index: 1, text: 'Câu 2?' },
+        questionEndsAt: new Date(NOW.getTime() + 30000).toISOString(),
+        myChoice: null,
+        lastResult: null,
+      });
+      // Chế độ tự động không báo đúng sai khi phiên còn chạy (RB-39).
+      expect(JSON.stringify(state)).not.toMatch(/correctIndex|"correct"/);
+      expect(countAnswers).not.toHaveBeenCalled();
+      expect(liveChanged(events)).toStrictEqual([
+        { sessionId: live.id, reason: 'answer.received' },
+      ]);
+    });
+
+    it.each<[string, 'participant' | 'session']>([
+      ['đọc lại người tham gia lỗi', 'participant'],
+      ['đọc lại phiên lỗi', 'session'],
+    ])(
+      'AUTO: đáp án đã ghi mà %s thì vẫn trả ACCEPTED không có state, không ném lỗi, chủ phiên vẫn được báo',
+      async (_title, failing) => {
+        const {
+          service,
+          repo,
+          events,
+          live,
+          me,
+          moved,
+          insertAnswerIfAbsent,
+          moveParticipant,
+        } = await autoRoom();
+        const findParticipantByTokenHash = jest.fn().mockResolvedValueOnce(me);
+        repo.findSessionById.mockResolvedValueOnce(live);
+        if (failing === 'participant') {
+          findParticipantByTokenHash.mockRejectedValue(new Error('P1001'));
+          repo.findSessionById.mockResolvedValue(live);
+        } else {
+          findParticipantByTokenHash.mockResolvedValue(moved);
+          repo.findSessionById.mockRejectedValue(new Error('P1001'));
+        }
+        Object.assign(repo, { findParticipantByTokenHash });
+        const response = await service.answer(live.id, 'token', 0, {
+          choice: 1,
+        });
+        // toStrictEqual: không có khoá state, kể cả `state: undefined`. Máy khách tự gọi GET …/participants/me.
+        expect(response).toStrictEqual(ACCEPTED);
+        expect(insertAnswerIfAbsent).toHaveBeenCalledTimes(1);
+        expect(moveParticipant).toHaveBeenCalledTimes(1);
+        expect(liveChanged(events)).toStrictEqual([
+          { sessionId: live.id, reason: 'answer.received' },
+        ]);
+      },
+    );
+
+    it('DUPLICATE do gửi đồng thời mà đọc lại trạng thái lỗi: vẫn trả bản đã lưu, không có state, không phát tín hiệu', async () => {
+      const { service, repo, events, live, me, countAnswers } =
+        await teacherRoom();
+      const saved = withAnswer(me, 2, false).answers[0];
+      const insertAnswerIfAbsent = jest
+        .fn()
+        .mockResolvedValue({ created: false, answer: saved });
+      Object.assign(repo, {
+        findParticipantByTokenHash: jest
+          .fn()
+          .mockResolvedValueOnce(me)
+          .mockRejectedValue(new Error('P1001')),
+        insertAnswerIfAbsent,
+      });
+      await expect(
+        service.answer(live.id, 'token', 0, { choice: 1 }),
+      ).resolves.toStrictEqual({
+        outcome: 'DUPLICATE',
+        choice: 2,
+        answeredAt: NOW.toISOString(),
+      });
+      expect(insertAnswerIfAbsent).toHaveBeenCalledTimes(1);
+      expect(countAnswers).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+
+    it('lỗi trước khi ghi (câu đã khoá) vẫn ném như cũ: không trả state thay cho lỗi', async () => {
+      const { service, events, live, insertAnswerIfAbsent } =
+        await teacherRoom(1);
+      await expect(
+        service.answer(live.id, 'token', 0, { choice: 1 }),
+      ).rejects.toMatchObject({ code: 'ANSWER_LOCKED' });
+      expect(insertAnswerIfAbsent).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('serverTime lấy trước mọi lượt đọc (NFR-09)', () => {
+    // Phản hồi đọc trước một lần chuyển câu phải có serverTime nhỏ hơn tín hiệu của lần chuyển câu đó. Đồng hồ giả mỗi
+    // lần gọi trả một mốc mới: serverTime phải là mốc ĐẦU TIÊN và mốc đó phải được lấy trước khi chạm repository.
+    it.each(['TEACHER', 'AUTO'] as const)(
+      'getMyState (%s): serverTime là mốc đọc đầu tiên, trước findParticipantByTokenHash và findSessionById',
+      async (advanceMode) => {
+        const clock = tickingClock();
+        const { service, repo } = await setup(clock);
+        repo.findSessionById.mockResolvedValue(
+          session({
+            status: 'RUNNING',
+            advanceMode,
+            questions: twoQuestions(),
+            currentIndex: advanceMode === 'TEACHER' ? 0 : null,
+            questionStartedAt: advanceMode === 'TEACHER' ? NOW : null,
+          }),
+        );
+        const findParticipantByTokenHash = jest.fn().mockResolvedValue(
+          participantRow({
+            questionStartedAt: new Date(NOW.getTime() - 5000),
+          }),
+        );
+        Object.assign(repo, { findParticipantByTokenHash });
+        const state = await service.getMyState(session().id, 'token');
+        expect(state.serverTime).toBe(NOW.toISOString());
+        expect(state.question?.index).toBe(0);
+        const stamped = clock.now.mock.invocationCallOrder[0];
+        expect(stamped).toBeLessThan(
+          findParticipantByTokenHash.mock.invocationCallOrder[0],
+        );
+        expect(stamped).toBeLessThan(
+          repo.findSessionById.mock.invocationCallOrder[0],
+        );
+      },
+    );
+
+    it.each(['TEACHER', 'AUTO'] as const)(
+      'getHostView (%s): serverTime là mốc đọc đầu tiên, trước mọi lượt đọc repository',
+      async (advanceMode) => {
+        const clock = tickingClock();
+        const { service, repo } = await setup(clock);
+        repo.findSessionById.mockResolvedValue(
+          session({
+            status: 'RUNNING',
+            advanceMode,
+            questions: twoQuestions(),
+            currentIndex: advanceMode === 'TEACHER' ? 0 : null,
+            questionStartedAt: advanceMode === 'TEACHER' ? NOW : null,
+          }),
+        );
+        const reads = {
+          countActiveParticipants: jest.fn().mockResolvedValue(2),
+          countAnswers: jest.fn().mockResolvedValue(1),
+          countUnfinished: jest.fn().mockResolvedValue(1),
+          listActiveProgress: jest.fn().mockResolvedValue([]),
+        };
+        Object.assign(repo, reads);
+        const view = await service.getHostView(HA, session().id);
+        expect(view.serverTime).toBe(NOW.toISOString());
+        const stamped = clock.now.mock.invocationCallOrder[0];
+        const firstRead = Math.min(
+          repo.findSessionById.mock.invocationCallOrder[0],
+          ...Object.values(reads).flatMap(
+            (read) => read.mock.invocationCallOrder,
+          ),
+        );
+        expect(stamped).toBeLessThan(firstRead);
+      },
+    );
+  });
+
+  describe('getHostView: hai truy vấn đếm chạy song song', () => {
+    it('TEACHER: đếm đáp án được gọi khi đếm người tham gia còn chưa trả về', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ status: 'RUNNING', currentIndex: 0, questionStartedAt: NOW }),
+      );
+      let release!: (count: number) => void;
+      const countActiveParticipants = jest.fn(
+        () =>
+          new Promise<number>((resolve) => {
+            release = resolve;
+          }),
+      );
+      const countAnswers = jest.fn().mockResolvedValue(2);
+      Object.assign(repo, { countActiveParticipants, countAnswers });
+      const pending = service.getHostView(HA, session().id);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(countActiveParticipants).toHaveBeenCalledTimes(1);
+      expect(countAnswers).toHaveBeenCalledWith(session().id, 0);
+      release(3);
+      await expect(pending).resolves.toMatchObject({
+        participantCount: 3,
+        answeredCount: 2,
+      });
+    });
+
+    it('AUTO: answeredCount = số người chưa bị loại trừ số người chưa xong', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(
+        session({ status: 'RUNNING', advanceMode: 'AUTO' }),
+      );
+      const countAnswers = jest.fn();
+      Object.assign(repo, {
+        listActiveProgress: jest.fn().mockResolvedValue([]),
+        countActiveParticipants: jest.fn().mockResolvedValue(5),
+        countUnfinished: jest.fn().mockResolvedValue(2),
+        countAnswers,
+      });
+      await expect(
+        service.getHostView(HA, session().id),
+      ).resolves.toMatchObject({ participantCount: 5, answeredCount: 3 });
+      expect(countAnswers).not.toHaveBeenCalled();
+    });
+
+    it('phòng chờ chưa có câu mở: answeredCount 0, không đếm đáp án', async () => {
+      const { service, repo } = await setup();
+      repo.findSessionById.mockResolvedValue(session());
+      const countAnswers = jest.fn();
+      Object.assign(repo, {
+        countActiveParticipants: jest.fn().mockResolvedValue(4),
+        countAnswers,
+      });
+      await expect(
+        service.getHostView(HA, session().id),
+      ).resolves.toMatchObject({ participantCount: 4, answeredCount: 0 });
+      expect(countAnswers).not.toHaveBeenCalled();
+    });
+  });
 });

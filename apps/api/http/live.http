@@ -266,6 +266,8 @@ Authorization: Bearer {{hostToken}}
 
 
 ### Khách trả lời câu 0; gửi lặp trả DUPLICATE, sau mốc hết giờ trả 409 ANSWER_LOCKED (RB-09, RB-26)
+# Response kèm `state` (trạng thái của người chơi ngay sau khi ghi, cùng dạng GET …/participants/me, ADR-0016):
+# không cần gọi thêm GET; ở chế độ tự động `state.question` đã là câu kế tiếp.
 PUT {{baseUrl}}/live-sessions/{{sessionId}}/participants/me/answers/0
 X-Participant-Token: {{participantToken}}
 Content-Type: application/json

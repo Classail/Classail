@@ -1,7 +1,8 @@
 import {
+  Logger,
+  NotImplementedException,
   type ExecutionContext,
   type INestApplication,
-  NotImplementedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
@@ -13,7 +14,9 @@ import {
   LIVE_SOCKET,
   LEGAL_TERMS_VERSION,
   type LiveSignal,
+  type LiveSignalAnswered,
   type LiveSignalReason,
+  type LiveSignalState,
 } from '@classail/contracts';
 import type { AddressInfo } from 'node:net';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
@@ -21,11 +24,20 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import { hashToken } from '../../common/auth/participant-token.decorator';
 import { SupabaseJwtGuard } from '../../common/auth/supabase-jwt.guard';
 import { AppError } from '../../common/errors/app-error';
-import { EVENTS, type LiveChangedEvent } from '../../common/events';
+import {
+  EVENTS,
+  type LiveChangedEvent,
+  type LiveParticipantTokenEvent,
+} from '../../common/events';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { AccountsController } from '../accounts/accounts.controller';
 import { LiveController } from './live.controller';
-import { LiveGateway, liveRooms, signalRooms } from './live.gateway';
+import {
+  LiveGateway,
+  liveRooms,
+  signalExtras,
+  signalRooms,
+} from './live.gateway';
 import { LivePolicy } from './live.policy';
 import { LIVE_REPOSITORY, type LiveRepository } from './live.repository';
 
@@ -38,6 +50,39 @@ jest.mock('jose', () => ({}));
 const NOW = new Date('2026-11-07T08:00:00.000Z');
 const SESSION = '44444444-4444-4444-8444-444444444444';
 const OTHER_SESSION = '55555555-5555-4555-8555-555555555555';
+
+// Dữ liệu kèm tín hiệu (ADR-0016). `state`: trạng thái chung của cả phòng, câu hỏi dạng người chơi không có đáp án
+// (RB-16). `answered`: số người đã trả lời, chỉ chủ phiên được nhận.
+const OPENED: LiveSignalState = {
+  status: 'RUNNING',
+  question: {
+    index: 0,
+    text: 'Chiều cao của cây AVL có n nút là?',
+    options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
+  },
+  questionEndsAt: new Date(NOW.getTime() + 30000).toISOString(),
+};
+const ENDED: LiveSignalState = {
+  status: 'ENDED',
+  question: null,
+  questionEndsAt: null,
+};
+const ANSWERED: LiveSignalAnswered = { questionIndex: 0, count: 2 };
+/** Lý do có tín hiệu cả phòng kèm `state`; mọi lý do còn lại không bao giờ kèm `state`. */
+const WITH_STATE: LiveSignalReason[] = [
+  'session.started',
+  'question.opened',
+  'session.ended',
+];
+const WITHOUT_STATE: LiveSignalReason[] = [
+  'participant.joined',
+  'participant.updated',
+  'participant.left',
+  'answer.received',
+  'session.updated',
+  'session.theme_changed',
+];
+const SIGNAL_KEYS = ['reason', 'serverTime', 'sessionId'];
 
 describe('SupabaseJwtGuard: chặn API khi chưa đồng ý điều khoản (RB-62)', () => {
   // Reflector thật đọc metadata do @AllowWithoutTerms() và @Public() gắn lên controller thật, nên test chứng minh
@@ -216,6 +261,12 @@ const repo = {
   findParticipantByTokenHash: jest.fn(
     async (hash: string) => BY_HASH.get(hash) ?? null,
   ),
+  // Lượt kiểm lại sau khi vào phòng (recheckParticipant): dòng của người tham gia kèm bản băm vé đang có hiệu lực.
+  findParticipant: jest.fn(async (sessionId: string, id: string) => {
+    for (const [tokenHash, p] of BY_HASH)
+      if (p.id === id && p.sessionId === sessionId) return { ...p, tokenHash };
+    return null;
+  }),
   findSessionById: jest.fn(async (id: string) =>
     id === SESSION || id === OTHER_SESSION ? { id, ownerId: HA.id } : null,
   ),
@@ -277,6 +328,223 @@ describe('signalRooms: người nhận theo bảng ADR-0003 mục 4', () => {
         signalRooms({ sessionId: SESSION, reason }).length,
       ).toBeGreaterThan(0);
   });
+});
+
+describe('signalExtras: dữ liệu kèm theo từng lý do (ADR-0016, RISK-04)', () => {
+  /** Sự kiện mà service lỡ gắn cả hai phần dữ liệu: Gateway phải tự lọc theo lý do. */
+  const withBoth = (reason: LiveSignalReason): LiveChangedEvent => ({
+    sessionId: SESSION,
+    reason,
+    participantId: P.an.id,
+    state: OPENED,
+    answered: ANSWERED,
+  });
+
+  it('hai danh sách lý do trong test phủ hết hợp đồng, không trùng nhau', () => {
+    expect([...WITH_STATE, ...WITHOUT_STATE].sort()).toEqual(
+      [...LIVE_SIGNAL_REASONS].sort(),
+    );
+  });
+
+  it.each(WITH_STATE)('%s: chuyển tiếp state, bỏ answered', (reason) => {
+    expect(signalExtras(withBoth(reason))).toStrictEqual({ state: OPENED });
+  });
+
+  it('answer.received: chuyển tiếp answered, bỏ state', () => {
+    expect(signalExtras(withBoth('answer.received'))).toStrictEqual({
+      answered: ANSWERED,
+    });
+  });
+
+  it.each(WITHOUT_STATE)(
+    '%s: bỏ state dù sự kiện có gắn (đáp án, câu hỏi không tới nhầm phòng)',
+    (reason) => {
+      expect(signalExtras(withBoth(reason))).not.toHaveProperty('state');
+    },
+  );
+
+  it.each(LIVE_SIGNAL_REASONS.filter((r) => r !== 'answer.received'))(
+    '%s: bỏ answered dù sự kiện có gắn',
+    (reason) => {
+      expect(signalExtras(withBoth(reason))).not.toHaveProperty('answered');
+    },
+  );
+
+  it.each(WITHOUT_STATE.filter((r) => r !== 'answer.received'))(
+    '%s: không kèm gì',
+    (reason) => {
+      expect(signalExtras(withBoth(reason))).toStrictEqual({});
+    },
+  );
+
+  it.each([...LIVE_SIGNAL_REASONS])(
+    '%s: sự kiện không có dữ liệu kèm thì trả {} (không sinh khoá undefined)',
+    (reason) => {
+      expect(signalExtras({ sessionId: SESSION, reason })).toStrictEqual({});
+      expect(
+        signalExtras({
+          sessionId: SESSION,
+          reason,
+          state: undefined,
+          answered: undefined,
+        }),
+      ).toStrictEqual({});
+    },
+  );
+
+  it('bất biến người nhận: answered chỉ tới phòng chủ phiên, state chỉ tới phòng chung của phiên', () => {
+    for (const reason of LIVE_SIGNAL_REASONS) {
+      const event = withBoth(reason);
+      const extras = signalExtras(event);
+      if ('answered' in extras)
+        expect(signalRooms(event)).toEqual([liveRooms.host(SESSION)]);
+      if ('state' in extras)
+        expect(signalRooms(event)).toEqual([liveRooms.all(SESSION)]);
+    }
+  });
+});
+
+describe('LiveGateway.handleLiveChanged (server giả): phòng nhận, payload và thứ tự ngắt kết nối', () => {
+  // Server giả ghi lại thứ tự gọi: Socket.IO thật với adapter trong bộ nhớ không phân biệt được ngắt tại instance này
+  // (server.local) với ngắt toàn cụm qua Redis adapter (server.in).
+  function fakeGateway() {
+    const calls: string[] = [];
+    const emitted: { rooms: string[]; event: string; signal: LiveSignal }[] =
+      [];
+    const server = {
+      to: jest.fn((rooms: string[]) => ({
+        emit: (event: string, signal: LiveSignal) => {
+          calls.push('emit');
+          emitted.push({ rooms, event, signal });
+        },
+      })),
+      local: {
+        in: jest.fn((room: string) => ({
+          disconnectSockets: () => {
+            calls.push(`local:${room}`);
+          },
+        })),
+      },
+      in: jest.fn((room: string) => ({
+        disconnectSockets: () => {
+          calls.push(`cluster:${room}`);
+        },
+      })),
+    };
+    const gateway = new LiveGateway(
+      repo as unknown as LiveRepository,
+      policy,
+      guard as unknown as SupabaseJwtGuard,
+      { now: () => NOW } as ClockService,
+    );
+    (gateway as unknown as { server: typeof server }).server = server;
+    return { gateway, server, calls, emitted };
+  }
+  const room = liveRooms.participant(SESSION, P.an.id);
+
+  it('participant.left kèm participantId: phát tín hiệu trước, rồi ngắt ngay tại instance này, rồi ngắt toàn cụm (RB-41)', () => {
+    const { gateway, server, calls, emitted } = fakeGateway();
+    gateway.handleLiveChanged({
+      sessionId: SESSION,
+      reason: 'participant.left',
+      participantId: P.an.id,
+    });
+    // Tín hiệu đi trước cả hai lệnh ngắt nên người bị loại vẫn nhận được lý do; ngắt cục bộ không chờ một vòng Redis.
+    expect(calls).toEqual(['emit', `local:${room}`, `cluster:${room}`]);
+    expect(server.local.in).toHaveBeenCalledTimes(1);
+    expect(server.local.in).toHaveBeenCalledWith(room);
+    expect(server.in).toHaveBeenCalledTimes(1);
+    expect(server.in).toHaveBeenCalledWith(room);
+    expect(emitted).toStrictEqual([
+      {
+        rooms: [liveRooms.host(SESSION), room],
+        event: LIVE_SOCKET.event,
+        signal: {
+          sessionId: SESSION,
+          reason: 'participant.left',
+          serverTime: NOW.toISOString(),
+        },
+      },
+    ]);
+  });
+
+  it('participant.left không kèm participantId: chỉ báo chủ phiên, không ngắt kết nối nào', () => {
+    const { gateway, server, calls, emitted } = fakeGateway();
+    gateway.handleLiveChanged({
+      sessionId: SESSION,
+      reason: 'participant.left',
+    });
+    expect(calls).toEqual(['emit']);
+    expect(emitted[0].rooms).toEqual([liveRooms.host(SESSION)]);
+    expect(server.local.in).not.toHaveBeenCalled();
+    expect(server.in).not.toHaveBeenCalled();
+  });
+
+  it.each(LIVE_SIGNAL_REASONS.filter((r) => r !== 'participant.left'))(
+    '%s: không ngắt kết nối của ai, kể cả khi sự kiện có participantId',
+    (reason) => {
+      const { gateway, server, calls } = fakeGateway();
+      gateway.handleLiveChanged({
+        sessionId: SESSION,
+        reason,
+        participantId: P.an.id,
+      });
+      expect(calls).toEqual(['emit']);
+      expect(server.local.in).not.toHaveBeenCalled();
+      expect(server.in).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(WITH_STATE)(
+    '%s: gửi phòng chung của phiên, payload thêm đúng một khoá state (ADR-0016)',
+    (reason) => {
+      const { gateway, emitted } = fakeGateway();
+      const state = reason === 'session.ended' ? ENDED : OPENED;
+      gateway.handleLiveChanged({ sessionId: SESSION, reason, state });
+      expect(emitted).toStrictEqual([
+        {
+          rooms: [liveRooms.all(SESSION)],
+          event: LIVE_SOCKET.event,
+          signal: {
+            sessionId: SESSION,
+            reason,
+            serverTime: NOW.toISOString(),
+            state,
+          },
+        },
+      ]);
+    },
+  );
+
+  it('answer.received: chỉ gửi phòng chủ phiên, payload thêm đúng một khoá answered (ADR-0016)', () => {
+    const { gateway, emitted } = fakeGateway();
+    gateway.handleLiveChanged({
+      sessionId: SESSION,
+      reason: 'answer.received',
+      answered: ANSWERED,
+    });
+    expect(emitted).toStrictEqual([
+      {
+        rooms: [liveRooms.host(SESSION)],
+        event: LIVE_SOCKET.event,
+        signal: {
+          sessionId: SESSION,
+          reason: 'answer.received',
+          serverTime: NOW.toISOString(),
+          answered: ANSWERED,
+        },
+      },
+    ]);
+  });
+
+  it.each([...LIVE_SIGNAL_REASONS])(
+    '%s không có dữ liệu kèm: payload chỉ có sessionId, reason, serverTime (RISK-04)',
+    (reason) => {
+      const { gateway, emitted } = fakeGateway();
+      gateway.handleLiveChanged({ sessionId: SESSION, reason });
+      expect(Object.keys(emitted[0].signal).sort()).toEqual(SIGNAL_KEYS);
+    },
+  );
 });
 
 describe('LiveGateway (Socket.IO thật)', () => {
@@ -386,6 +654,24 @@ describe('LiveGateway (Socket.IO thật)', () => {
     );
   }
 
+  /** Như settle nhưng trả nguyên payload đã nhận trước mốc đồng bộ. Không dùng khi test tự phát session.ended. */
+  async function settleSignals(...cs: ClientSocket[]): Promise<LiveSignal[][]> {
+    await settle(...cs);
+    return cs.map((c) => (inbox.get(c) ?? []).slice(0, -1));
+  }
+
+  /** Chờ tới khi máy khách nhận đủ `count` tín hiệu, tối đa 2 giây. */
+  async function received(c: ClientSocket, count: number): Promise<void> {
+    const deadline = Date.now() + 2000;
+    while ((inbox.get(c)?.length ?? 0) < count) {
+      if (Date.now() > deadline)
+        throw new Error(
+          `Chỉ nhận ${inbox.get(c)?.length ?? 0}/${count} tín hiệu`,
+        );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  }
+
   describe('bắt tay', () => {
     it('người tham gia vào bằng participantToken của đúng phiên', async () => {
       await expect(player('an')).resolves.toBeTruthy();
@@ -467,19 +753,299 @@ describe('LiveGateway (Socket.IO thật)', () => {
     });
   });
 
+  describe('kết nối hết quyền không ở lại phòng (ADR-0016, RB-19, RB-41)', () => {
+    /** Chờ máy chủ ngắt kết nối, tối đa 2 giây; quá hạn thì báo còn nối. */
+    function disconnected(c: ClientSocket): Promise<'ngắt' | 'còn nối'> {
+      return new Promise((resolve) => {
+        if (c.disconnected) return resolve('ngắt');
+        const timer = setTimeout(() => resolve('còn nối'), 2000);
+        c.once('disconnect', () => {
+          clearTimeout(timer);
+          resolve('ngắt');
+        });
+      });
+    }
+    function tokenIssued(event: LiveParticipantTokenEvent): void {
+      events.emit(EVENTS.liveParticipantToken, event);
+    }
+    const opened: LiveChangedEvent = {
+      sessionId: SESSION,
+      reason: 'question.opened',
+      state: {
+        status: 'RUNNING',
+        question: null,
+        questionEndsAt: NOW.toISOString(),
+      },
+    };
+
+    it('người tham gia: kiểm lại quyền ngay sau khi vào phòng; chủ phiên không cần', async () => {
+      await player('an');
+      await host();
+      expect(repo.findParticipant).toHaveBeenCalledTimes(1);
+      expect(repo.findParticipant).toHaveBeenCalledWith(SESSION, P.an.id);
+    });
+
+    it('bị loại đúng lúc đang bắt tay (lệnh ngắt chạy trước khi kết nối vào phòng): lượt kiểm lại ngắt kết nối', async () => {
+      // Bắt tay đọc thấy chưa bị loại; tới lượt kiểm lại thì dòng đã có kickedAt.
+      repo.findParticipant.mockResolvedValueOnce({
+        ...P.an,
+        kickedAt: NOW,
+        tokenHash: hashToken('token-an'),
+      });
+      const c = connect({ sessionId: SESSION, participantToken: 'token-an' });
+      await connected(c);
+      await expect(disconnected(c)).resolves.toBe('ngắt');
+      // Tín hiệu kèm câu hỏi phát sau đó không tới kết nối này.
+      emit(opened);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(inbox.get(c)).toEqual([]);
+    });
+
+    it('vé bị thay đúng lúc đang bắt tay: lượt kiểm lại thấy bản băm khác thì ngắt', async () => {
+      repo.findParticipant.mockResolvedValueOnce({
+        ...P.an,
+        tokenHash: hashToken('token-an-thiet-bi-moi'),
+      });
+      const c = connect({ sessionId: SESSION, participantToken: 'token-an' });
+      await connected(c);
+      await expect(disconnected(c)).resolves.toBe('ngắt');
+    });
+
+    it('người tham gia không còn trong phiên: lượt kiểm lại ngắt', async () => {
+      repo.findParticipant.mockResolvedValueOnce(null);
+      const c = connect({ sessionId: SESSION, participantToken: 'token-an' });
+      await connected(c);
+      await expect(disconnected(c)).resolves.toBe('ngắt');
+    });
+
+    it('lượt kiểm lại lỗi database thì giữ kết nối và không ghi vé hay message của lỗi vào log (NFR-06)', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        repo.findParticipant.mockRejectedValueOnce(
+          new Error(`token_hash = ${hashToken('token-an')}`),
+        );
+        const c = await player('an');
+        emit(opened);
+        await received(c, 1);
+        expect(c.connected).toBe(true);
+        expect(warn).toHaveBeenCalledTimes(1);
+        const message = String(warn.mock.calls[0][0]);
+        expect(message).not.toContain('token');
+        expect(message).not.toContain(hashToken('token-an'));
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('vé được thay (live lớp vào lại từ thiết bị khác): kết nối dùng vé cũ bị ngắt và không nhận câu hỏi nữa, người khác không bị ảnh hưởng', async () => {
+      const old = await player('an');
+      const other = await player('binh');
+      tokenIssued({
+        sessionId: SESSION,
+        participantId: P.an.id,
+        tokenHash: hashToken('token-an-thiet-bi-moi'),
+      });
+      await expect(disconnected(old)).resolves.toBe('ngắt');
+      emit(opened);
+      await received(other, 1);
+      expect(inbox.get(old)).toEqual([]);
+      expect(other.connected).toBe(true);
+    });
+
+    it('vé vừa cấp trùng với vé kết nối đang dùng (người mới vào, hoặc thiết bị mới đã nối): giữ kết nối', async () => {
+      const c = await player('an');
+      tokenIssued({
+        sessionId: SESSION,
+        participantId: P.an.id,
+        tokenHash: hashToken('token-an'),
+      });
+      emit(opened);
+      await received(c, 1);
+      expect(c.connected).toBe(true);
+    });
+  });
+
   describe('tín hiệu', () => {
-    it('payload chỉ có sessionId, reason và serverTime theo giờ máy chủ (RISK-04, NFR-09)', async () => {
+    it('tín hiệu không có dữ liệu kèm: payload chỉ có sessionId, reason và serverTime theo giờ máy chủ (RISK-04, NFR-09)', async () => {
       const h = await host();
       const received = new Promise<LiveSignal>((resolve) =>
         h.once(LIVE_SOCKET.event, resolve),
       );
       emit({ sessionId: SESSION, reason: 'participant.joined' });
 
-      expect(await received).toEqual({
+      const signal = await received;
+      expect(signal).toEqual({
         sessionId: SESSION,
         reason: 'participant.joined',
         serverTime: NOW.toISOString(),
       });
+      expect(Object.keys(signal).sort()).toEqual(SIGNAL_KEYS);
+    });
+
+    it('session.started, question.opened kèm state tới chủ phiên và người tham gia của phiên; phiên khác không nhận (ADR-0016, RB-19)', async () => {
+      const [h, an, stranger] = await Promise.all([
+        host(),
+        player('an'),
+        player('stranger', OTHER_SESSION),
+      ]);
+      emit({ sessionId: SESSION, reason: 'session.started', state: OPENED });
+      emit({ sessionId: SESSION, reason: 'question.opened', state: OPENED });
+
+      const expected = (['session.started', 'question.opened'] as const).map(
+        (reason) => ({
+          sessionId: SESSION,
+          reason,
+          serverTime: NOW.toISOString(),
+          state: OPENED,
+        }),
+      );
+      const [hostGot, anGot, strangerGot] = await settleSignals(
+        h,
+        an,
+        stranger,
+      );
+      expect(hostGot).toEqual(expected);
+      expect(anGot).toEqual(expected);
+      expect(strangerGot).toEqual([]);
+      for (const signal of [...hostGot, ...anGot]) {
+        expect(Object.keys(signal).sort()).toEqual([...SIGNAL_KEYS, 'state']);
+        // Câu hỏi trong tín hiệu là dạng người chơi: không có đáp án (RB-16).
+        expect(JSON.stringify(signal)).not.toMatch(/correct|explanation/);
+      }
+    });
+
+    it('session.ended kèm state ENDED tới cả phòng (ADR-0016)', async () => {
+      const [h, an] = await Promise.all([host(), player('an')]);
+      emit({ sessionId: SESSION, reason: 'session.ended', state: ENDED });
+
+      await Promise.all([received(h, 1), received(an, 1)]);
+      for (const c of [h, an])
+        expect(inbox.get(c)).toEqual([
+          {
+            sessionId: SESSION,
+            reason: 'session.ended',
+            serverTime: NOW.toISOString(),
+            state: { status: 'ENDED', question: null, questionEndsAt: null },
+          },
+        ]);
+    });
+
+    it('answer.received kèm answered chỉ tới chủ phiên (mọi tab); người tham gia không nhận gì (ADR-0016, RISK-04)', async () => {
+      const [tab1, tab2, an, binh] = await Promise.all([
+        host(),
+        host(),
+        player('an'),
+        player('binh'),
+      ]);
+      emit({
+        sessionId: SESSION,
+        reason: 'answer.received',
+        answered: { questionIndex: 0, count: 1 },
+      });
+      emit({
+        sessionId: SESSION,
+        reason: 'answer.received',
+        answered: { questionIndex: 0, count: 2 },
+      });
+
+      const [got1, got2, anGot, binhGot] = await settleSignals(
+        tab1,
+        tab2,
+        an,
+        binh,
+      );
+      const expected = [1, 2].map((count) => ({
+        sessionId: SESSION,
+        reason: 'answer.received',
+        serverTime: NOW.toISOString(),
+        answered: { questionIndex: 0, count },
+      }));
+      expect(got1).toEqual(expected);
+      expect(got2).toEqual(expected);
+      expect(anGot).toEqual([]);
+      expect(binhGot).toEqual([]);
+      // Kể cả tín hiệu đồng bộ cuối: không payload nào tới người tham gia có answered.
+      for (const c of [an, binh])
+        for (const signal of inbox.get(c) ?? [])
+          expect(signal).not.toHaveProperty('answered');
+    });
+
+    it('sự kiện gắn nhầm dữ liệu kèm: Gateway lọc theo lý do trước khi gửi, không lọt sang phòng khác (RISK-04)', async () => {
+      const [h, an] = await Promise.all([host(), player('an')]);
+      const rogue = { state: OPENED, answered: ANSWERED };
+      const reasons: LiveSignalReason[] = [
+        'participant.joined',
+        'participant.updated',
+        'session.updated',
+        'answer.received',
+        'session.theme_changed',
+        'session.started',
+        'question.opened',
+      ];
+      for (const reason of reasons)
+        emit({ sessionId: SESSION, reason, ...rogue });
+
+      const [hostGot, anGot] = await settleSignals(h, an);
+      const keysOf = (signals: LiveSignal[]) =>
+        signals.map((s) => [s.reason, Object.keys(s).sort()]);
+      expect(keysOf(hostGot)).toEqual([
+        ['participant.joined', SIGNAL_KEYS],
+        ['participant.updated', SIGNAL_KEYS],
+        ['session.updated', SIGNAL_KEYS],
+        ['answer.received', ['answered', ...SIGNAL_KEYS]],
+        ['session.theme_changed', SIGNAL_KEYS],
+        ['session.started', [...SIGNAL_KEYS, 'state']],
+        ['question.opened', [...SIGNAL_KEYS, 'state']],
+      ]);
+      // Người tham gia chỉ nhận tín hiệu cả phòng và không bao giờ thấy answered.
+      expect(keysOf(anGot)).toEqual([
+        ['session.theme_changed', SIGNAL_KEYS],
+        ['session.started', [...SIGNAL_KEYS, 'state']],
+        ['question.opened', [...SIGNAL_KEYS, 'state']],
+      ]);
+    });
+
+    it('người vừa bị loại không nhận tín hiệu kèm câu hỏi phát ngay sau đó (RB-41, ADR-0016)', async () => {
+      const [h, an, binh] = await Promise.all([
+        host(),
+        player('an'),
+        player('binh'),
+      ]);
+      const anDisconnected = new Promise<string>((resolve) =>
+        an.once('disconnect', resolve),
+      );
+
+      // Hai sự kiện phát liền nhau trong cùng một lượt: an phải rời phòng chung trước khi câu hỏi được gửi.
+      emit({
+        sessionId: SESSION,
+        reason: 'participant.left',
+        participantId: P.an.id,
+      });
+      emit({ sessionId: SESSION, reason: 'question.opened', state: OPENED });
+
+      expect(await anDisconnected).toBe('io server disconnect');
+      const [hostGot, binhGot] = await settleSignals(h, binh);
+      expect(hostGot.map((s) => s.reason)).toEqual([
+        'participant.left',
+        'question.opened',
+      ]);
+      expect(binhGot).toEqual([
+        {
+          sessionId: SESSION,
+          reason: 'question.opened',
+          serverTime: NOW.toISOString(),
+          state: OPENED,
+        },
+      ]);
+      expect(inbox.get(an)).toEqual([
+        {
+          sessionId: SESSION,
+          reason: 'participant.left',
+          serverTime: NOW.toISOString(),
+        },
+      ]);
     });
 
     it('participant.joined, participant.updated, answer.received, session.updated chỉ tới chủ phiên (mọi tab)', async () => {

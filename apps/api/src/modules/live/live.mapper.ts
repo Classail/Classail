@@ -8,6 +8,7 @@ import type {
   LiveHostView,
   LiveQuestionOutcome,
   LiveRoomLookup,
+  LiveSignalState,
   ParticipantStateView,
   ParticipantView,
   AnyQuestionForPlayer,
@@ -52,6 +53,35 @@ export function toQuestionForPlayer(
 ): AnyQuestionForPlayer {
   return toPlayerQuestion(snapshot, index);
 }
+
+/**
+ * Phần trạng thái chung gửi kèm tín hiệu khi câu `index` vừa mở cho cả phòng lúc `openedAt` (ADR-0016): câu hỏi dạng
+ * người chơi qua toQuestionForPlayer (không có đáp án, RB-16) và mốc khoá câu openedAt + questionDuration (RB-26),
+ * đúng như GET …/participants/me sẽ trả cho mọi người trong phòng. undefined khi bản chụp không có câu đó: tín hiệu
+ * đi không kèm trạng thái và máy khách gọi lại REST.
+ */
+export function toOpenedSignalState(
+  session: Pick<LiveSession, 'questions' | 'questionDuration'>,
+  index: number,
+  openedAt: Date,
+): LiveSignalState | undefined {
+  const snapshot = readSnapshot(session)[index];
+  if (!snapshot) return undefined;
+  return {
+    status: 'RUNNING',
+    question: toQuestionForPlayer(snapshot, index),
+    questionEndsAt: new Date(
+      openedAt.getTime() + session.questionDuration * 1000,
+    ).toISOString(),
+  };
+}
+
+/** Phần trạng thái chung gửi kèm tín hiệu session.ended: không còn câu nào mở (ADR-0016). */
+export const ENDED_SIGNAL_STATE: LiveSignalState = {
+  status: 'ENDED',
+  question: null,
+  questionEndsAt: null,
+};
 
 /** Mẫu đã làm: kết quả tìm phòng theo PIN (G-01, G-07). Chỉ phòng CHỜ nhận người mới (RB-06, RB-07). */
 export function toRoomLookup(session: LiveSessionWithQuiz): LiveRoomLookup {
